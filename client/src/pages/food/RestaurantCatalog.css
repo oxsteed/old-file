@@ -1,0 +1,138 @@
+/* Tenant catalog/inventory only. Existing operator shell owns brand identity,
+   navigation and location selection. No selector escapes these surfaces. */
+.food-experience :is(.fd-catalog-surface,.fd-inventory-workspace) {
+  min-width:0;
+  color:var(--food-ink);
+}
+.food-experience .fd-menu-manager { gap:1rem; }
+.food-experience .fd-menu-manager-header { align-items:flex-end; flex-wrap:wrap; }
+.food-experience .fd-menu-manager-header h2 {
+  font-family:var(--food-display); color:var(--food-ink);
+  font-size:clamp(1.8rem,3vw,2.75rem); line-height:1.12; font-weight:700; letter-spacing:-.025em;
+}
+.food-experience .fd-menu-manager-header p:last-child { max-width:65ch; font-size:14px; line-height:1.5; color:var(--food-muted); }
+.food-experience .fd-menu-manager-kicker { display:none; }
+.fd-catalog-scope {
+  background:color-mix(in srgb, var(--food-surface, var(--color-surface)) 87%, #4575a8);
+  border:1px solid var(--food-border, var(--color-border)); border-radius:10px;
+  display:flex; flex-direction:column; gap:.25rem; padding:1rem;
+}
+.fd-catalog-scope strong { font-size:15px; }
+.fd-catalog-scope p { color:var(--food-muted, var(--color-text-muted)); margin:0; font-size:13px; line-height:1.5; }
+.food-experience :is(.fd-menu-manager-stats,.fd-menu-manager-tools,.fd-menu-category,.fd-menu-food-cost,.fd-catalog-filters) {
+  background:var(--food-surface); color:var(--food-ink); border:1px solid var(--food-border); border-radius:12px; overflow:clip;
+}
+.food-experience .fd-menu-manager-stats span { min-width:0; flex-wrap:wrap; padding:10px; color:var(--food-muted); }
+.food-experience .fd-menu-manager-tools { padding:12px; }
+.fd-catalog-tabs { display:flex; flex-wrap:wrap; gap:6px; align-items:center; border-bottom:1px solid var(--food-border,var(--color-border)); padding:0 12px; }
+.fd-catalog-tabs button {
+  background:none; border:0; border-bottom:3px solid transparent; color:var(--food-muted,var(--color-text-muted));
+  font:inherit; min-height:48px; padding:8px 16px; cursor:pointer;
+}
+.fd-catalog-tabs button[aria-pressed=true] { border-bottom-color:var(--food-brand,var(--color-primary)); color:var(--food-ink,var(--color-text)); font-weight:700; }
+.fd-catalog-filter-grid { padding:14px; display:grid; grid-template-columns:minmax(150px,1.35fr) repeat(3,minmax(110px,1fr)); gap:12px; align-items:end; }
+.fd-catalog-filter-grid label { min-width:0; display:flex; gap:5px; flex-direction:column; color:var(--food-muted,var(--color-text-muted)); font-size:12px; font-weight:650; }
+.fd-catalog-filter-grid .fd-catalog-search { position:relative; display:flex; flex-direction:row; align-items:center; }
+.fd-catalog-search svg { position:absolute; inset-inline-start:12px; pointer-events:none; }
+.fd-catalog-filter-grid :is(input,select),.fd-store-menu form select {
+  width:100%; min-width:0; min-height:44px; border:1px solid var(--food-border,var(--color-border)); border-radius:8px;
+  background:var(--food-surface,var(--color-surface)); color:var(--food-ink,var(--color-text)); padding:9px 10px; font:inherit; font-size:14px;
+}
+.fd-catalog-filter-grid .fd-catalog-search input { padding-inline-start:38px; }
+.fd-catalog-count { font-size:13px; margin:0 0 -.4rem; color:var(--food-muted,var(--color-text-muted)); }
+.food-experience .fd-menu-category-header {
+  background:var(--food-surface); border-color:var(--food-border); padding:12px 16px;
+}
+.food-experience .fd-menu-category-header h3 { font-size:16px; font-weight:700; }
+.food-experience .fd-menu-category-header span { font-size:13px; color:var(--food-muted); }
+.food-experience .fd-menu-owner-item {
+  grid-template-columns:44px 62px minmax(170px,1fr) minmax(132px,auto);
+  padding:12px 16px; gap:10px;
+  border-color:var(--food-border);
+}
+.food-experience .fd-menu-owner-item--readonly { grid-template-columns:62px minmax(0,1fr); }
+.food-experience .fd-menu-owner-item--selected { outline:1px solid var(--food-brand); outline-offset:-1px; background:var(--food-accent-bg); }
+.food-experience .fd-menu-owner-item--archived { opacity:1; background:color-mix(in srgb,var(--food-surface) 92%,var(--food-muted)); }
+.food-experience .fd-menu-owner-select { width:44px; min-height:44px; display:grid; place-items:center; cursor:pointer; }
+.food-experience .fd-menu-owner-select input { width:20px; height:20px; }
+.food-experience .fd-menu-owner-thumb { height:60px; width:60px; border-radius:8px; color:var(--food-accent-text); }
+.food-experience .fd-menu-owner-copy > p { color:var(--food-muted); white-space:normal; overflow-wrap:anywhere; }
+.food-experience .fd-menu-owner-title-row { gap:10px; flex-wrap:wrap; font-size:15px; }
+.food-experience .fd-menu-owner-title-row strong { overflow-wrap:anywhere; white-space:normal; }
+.food-experience .fd-menu-owner-title-row span { font-variant-numeric:tabular-nums; font-weight:650; white-space:nowrap; }
+.food-experience .fd-menu-owner-badges span { font-size:12px; font-weight:600; padding:3px 8px; border-radius:6px; }
+html.dark .food-experience .fd-menu-owner-badges .fd-state-live { color:#86efac; }
+html.dark .food-experience .fd-menu-owner-badges .fd-state-draft { color:#fde68a; }
+html.dark .food-experience .fd-menu-owner-badges .fd-state-soldout { color:#fca5a5; }
+.food-experience :is(.fd-menu-owner-actions,.fd-menu-category-actions,.fd-modifier-summary-row,.fd-menu-bulkbar) button {
+  min-width:44px; min-height:44px; padding:7px 11px; font-size:13px; border-radius:8px;
+}
+.food-experience .fd-menu-owner-actions { justify-content:flex-end; max-width:250px; }
+.food-experience .fd-menu-manager-toggle { min-height:44px; margin:0; padding-inline:6px; cursor:pointer; }
+.fd-catalog-modifier-list { padding-inline-start:16px; color:var(--food-muted,var(--color-text-muted)); font-size:13px; }
+.food-experience .fd-catalog-surface :is(.fd-owner-editor-overlay,.fd-modal-overlay) { z-index:1100; backdrop-filter:none; }
+.food-experience .fd-catalog-surface .fd-owner-editor-overlay { justify-content:flex-end; padding:0; }
+.food-experience .fd-catalog-surface .fd-owner-editor {
+  width:min(560px,100%); height:100%; max-height:var(--pwa-viewport-height,100dvh); border-radius:12px 0 0 12px;
+  background:var(--food-surface); color:var(--food-ink); border:1px solid var(--food-border);
+  grid-template-rows:auto minmax(0,1fr) auto;
+}
+[dir=rtl] .food-experience .fd-catalog-surface .fd-owner-editor { border-radius:0 12px 12px 0; }
+.food-experience .fd-catalog-surface .fd-owner-editor:has(>p[role=alert]) { grid-template-rows:auto auto minmax(0,1fr) auto; }
+.food-experience .fd-catalog-surface .fd-owner-editor > header { padding:16px; }
+.food-experience .fd-catalog-surface .fd-owner-editor > header > button { width:44px; height:44px; border-radius:8px; }
+.food-experience .fd-catalog-surface .fd-owner-editor-body { min-height:0; padding:16px; overflow-y:auto; overscroll-behavior:contain; }
+.food-experience .fd-catalog-surface .fd-owner-editor > footer { background:var(--food-surface); padding:12px 16px max(12px,env(safe-area-inset-bottom)); }
+.food-experience .fd-catalog-surface .fd-owner-editor > footer button { flex:1; }
+.food-experience .fd-catalog-surface .fd-menu-editor-advanced summary { min-height:44px; align-content:center; }
+.food-experience .fd-catalog-surface .fd-modifier-option-row button { min-width:44px; min-height:44px; }
+.food-experience .fd-store-menu form { display:grid; gap:12px; }
+.fd-store-menu label { font-weight:600; }
+.food-experience .fd-catalog-empty { border:1px dashed var(--food-border); color:var(--food-muted); padding:20px; border-radius:10px; margin:10px 0; }
+.food-experience .fd-catalog-form { background:var(--food-surface); border:1px solid var(--food-border); border-radius:12px; padding:16px; margin:12px 0; gap:12px; min-width:0; }
+.food-experience .fd-catalog-surface :is(.fd-setup-steps,.fd-list) { display:grid; gap:0; border:1px solid var(--food-border); border-radius:10px; padding:0; overflow:hidden; }
+.food-experience .fd-catalog-surface :is(.fd-setup-step,.fd-list-row) { padding:12px 14px; background:var(--food-surface); border:0; border-bottom:1px solid var(--food-border); min-width:0; overflow-wrap:anywhere; }
+.food-experience .fd-catalog-surface :is(.fd-setup-step,.fd-list-row):last-child { border-bottom:0; }
+.food-experience .fd-catalog-surface .fd-table-wrap { border:1px solid var(--food-border); border-radius:10px; max-width:100%; overflow-x:auto; }
+.food-experience .fd-catalog-surface .fd-table { border-collapse:collapse; width:100%; }
+.food-experience .fd-catalog-surface .fd-table :is(th,td) { padding:10px 12px; border-bottom:1px solid var(--food-border); text-align:start; }
+.food-experience .fd-catalog-surface .fd-table th { background:color-mix(in srgb,var(--food-surface) 94%,var(--food-muted)); font-size:12px; color:var(--food-muted); white-space:nowrap; }
+.food-experience .fd-gift-fulfillment { border-top:1px solid var(--food-border); }
+.food-experience .fd-inventory-workspace, .fd-inventory-workspace.food-experience { background:var(--food-bg); min-height:100dvh; }
+.fd-inventory-workspace .fd-page { max-width:1440px; padding:clamp(16px,3vw,32px); margin-inline:auto; }
+.fd-inventory-workspace .fd-hero { padding:0 0 16px; background:transparent; color:var(--food-ink); }
+.fd-inventory-workspace :is(.fd-inv-kpi,.fd-inv-setup,.fd-inv-item) {
+  background:var(--food-surface); color:var(--food-ink); border:1px solid var(--food-border); border-radius:10px;
+}
+.fd-inventory-workspace .fd-inv-kpi--warn, .fd-inventory-workspace .fd-inv-item--low { border-inline-start:3px solid var(--food-brand); }
+.fd-inventory-workspace .fd-inv-kpi-val { color:var(--food-ink); font-variant-numeric:tabular-nums; }
+.fd-inventory-workspace .fd-inv-kpi-label { color:var(--food-muted); }
+.fd-inventory-workspace .fd-inv-tabs { border-bottom:1px solid var(--food-border); gap:6px; }
+.fd-inventory-workspace .fd-inv-tab { min-height:44px; padding:8px 14px; }
+.fd-inventory-workspace .fd-inv-tab.fd-active { background:var(--food-accent-bg); color:var(--food-accent-text); border-color:var(--food-brand); }
+.fd-inventory-workspace .fd-inv-bar { gap:10px; flex-wrap:wrap; align-items:center; }
+.fd-inventory-workspace .fd-inv-bar .fd-searchbar { flex:1 1 240px; min-width:0; min-height:44px; }
+.fd-inventory-workspace .fd-inv-list { gap:0; border:1px solid var(--food-border); border-radius:10px; background:var(--food-surface); overflow:clip; }
+.fd-inventory-workspace .fd-inv-list .fd-inv-item { border-width:0 0 1px; border-radius:0; margin:0; min-height:62px; padding:12px 16px; }
+.fd-inventory-workspace .fd-inv-list .fd-inv-item--low { border-inline-start:3px solid var(--food-brand); }
+.fd-inventory-workspace .fd-inv-item-main { min-width:min(170px,100%); overflow-wrap:anywhere; }
+.fd-inventory-workspace .fd-inv-item-stock { color:var(--food-ink); font-variant-numeric:tabular-nums; }
+.fd-inventory-workspace .fd-modal-overlay { z-index:1100; }
+.fd-inventory-workspace .fd-modal { max-height:calc(var(--pwa-viewport-height,100dvh) - 2rem); overflow:auto; overscroll-behavior:contain; background:var(--food-surface); color:var(--food-ink); }
+.fd-inventory-workspace .fd-pos-modal-actions { position:sticky; bottom:0; padding-block:12px; background:var(--food-surface); }
+@media(max-width:850px){
+  .fd-catalog-filter-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .food-experience .fd-menu-owner-item { grid-template-columns:44px 56px minmax(0,1fr); }
+  .food-experience .fd-menu-owner-item--readonly { grid-template-columns:56px minmax(0,1fr); }
+  .food-experience .fd-menu-owner-item .fd-menu-owner-actions { grid-column:2/-1; max-width:none; justify-content:flex-start; }
+}
+@media(max-width:520px){
+  .fd-catalog-filter-grid { gap:8px; padding:10px; }
+  .fd-catalog-filter-grid .fd-catalog-search { grid-column:1/-1; }
+  .fd-catalog-tabs button { padding-inline:10px; }
+  .food-experience .fd-menu-owner-item { padding:10px; gap:6px; }
+  .food-experience .fd-catalog-surface .fd-owner-editor { height:auto; max-height:98dvh; align-self:flex-end; border-radius:12px 12px 0 0; }
+  .food-experience .fd-menu-editor-grid { grid-template-columns:1fr; }
+  .food-experience .fd-menu-owner-title-row { flex-direction:column; align-items:flex-start; gap:4px; }
+  .food-experience .fd-catalog-surface .fd-catalog-form { padding:12px; }
+}

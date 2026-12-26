@@ -1,3 +1,4 @@
+import './MerchantToolPanels.css';
 // Local Food Directory — Operations panels (Phase 2): Checklists + SOP library.
 // Mounted inside FoodMerchantPage's Operations tab. Talks to /api/restaurants.
 //
@@ -98,7 +99,7 @@ export function ChecklistsPanel({ t, restaurant, bare, onStats, staffMode = fals
   if (loading) return <div className="fd-empty">{t('food.common.loading', 'Loading…')}</div>;
 
   return (
-    <div>
+    <div className="merchant-tool merchant-tool--checklists">
       <OperationStorePicker t={t} selection={selection}/>
       {loadError && <p role="alert">{t('restaurants.ops.shared.loadError')} <button type="button" className="fd-btn fd-btn-sm" onClick={load} data-track="ui.52793f2559.29">{t('restaurants.ops.shared.retry')}</button></p>}
       {activeRun && (
@@ -145,7 +146,7 @@ export function ChecklistsPanel({ t, restaurant, bare, onStats, staffMode = fals
         />
       )}
 
-      {checklists.length === 0 && !showCreate && (
+      {!loadError && checklists.length === 0 && !showCreate && (
         <div className="fd-empty">{t('restaurants.ops.checklists.empty', 'No checklists yet. Create your first opening or closing checklist.')}</div>
       )}
 
@@ -175,7 +176,7 @@ export function ChecklistsPanel({ t, restaurant, bare, onStats, staffMode = fals
       </div>
 
       <h3 className="fd-ops-subhead">{t('restaurants.ops.checklists.history', 'Recent runs')}</h3>
-      {runs.length === 0 ? (
+      {runs.length === 0 && !loadError ? (
         <p className="fd-card-meta">{t('restaurants.ops.checklists.noRuns', 'No completed runs yet.')}</p>
       ) : (
         <div className="fd-ops-run-list">
@@ -288,7 +289,29 @@ function ManageTasks({ t, restaurantId, checklist, onChanged }) {
   );
 }
 
+// The existing dialogs stay in their current workflow; manage focus locally
+// so keyboard users can enter, exit, and return to the invoking action.
+function useOperationsDialog(initialSelector) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const opener = document.activeElement;
+    (ref.current?.querySelector(initialSelector) || ref.current)?.focus();
+    return () => { if (opener?.isConnected) opener.focus(); };
+  }, [initialSelector]);
+  return ref;
+}
+
+function trapOperationsDialog(event, onClose) {
+  if (event.key === 'Escape') { event.stopPropagation(); onClose(); return; }
+  if (event.key !== 'Tab') return;
+  const elements = Array.from(event.currentTarget.querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),a[href]')).filter((el) => el.getClientRects().length > 0);
+  const first = elements[0], last = elements.at(-1);
+  if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+  else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+}
+
 function RunModal({ t, restaurantId, run: initialRun, onClose }) {
+  const dialogRef = useOperationsDialog('button');
   const [run, setRun] = useState(initialRun);
   const [busy, setBusy] = useState(false);
 
@@ -338,10 +361,11 @@ function RunModal({ t, restaurantId, run: initialRun, onClose }) {
 
   return (
     <div
-      role="dialog" aria-modal="true"
-      className="fd-ops-modal-overlay"
+      ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true"
+      aria-label={t('restaurants.ops.checklists.runningTitle', 'Running checklist')}
+      className="fd-ops-modal-overlay merchant-tool-modal"
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
-      onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}
+      onKeyDown={(e) => trapOperationsDialog(e, onClose)}
     >
       <div className="fd-ops-modal">
         <div className="fd-ops-modal-head">
@@ -416,7 +440,7 @@ export function SopsPanel({ t, restaurant, bare, onStats, staffMode = false }) {
   }
 
   return (
-    <div>
+    <div className="merchant-tool merchant-tool--sops">
       <div className={`fd-ops-toolbar${bare ? ' fd-ops-toolbar--end' : ''}`}>
         {!bare && <h3 className="fd-ops-panel-title">{t('restaurants.ops.sops.title', 'SOP library')}</h3>}
         {!staffMode && (
@@ -435,7 +459,7 @@ export function SopsPanel({ t, restaurant, bare, onStats, staffMode = false }) {
           onCancel={() => setConfirmDelete(null)}
         />
       )}
-      {sops.length === 0 ? (
+      {sops.length === 0 && !loadError ? (
         <div className="fd-empty">{t('restaurants.ops.sops.empty', 'No SOPs yet. Document how your team does things.')}</div>
       ) : (
         <div className="fd-ops-sop-list">
@@ -563,7 +587,7 @@ export function InventoryPanel({ t, restaurant, bare, onStats }) {
   const lowCount = items.filter((i) => i.is_low).length;
 
   return (
-    <div>
+    <div className="merchant-tool merchant-tool--inventory">
       {adjusting && (
         <AdjustModal t={t} item={adjusting} onClose={() => setAdjusting(null)} onApply={applyAdjust} />
       )}
@@ -585,7 +609,7 @@ export function InventoryPanel({ t, restaurant, bare, onStats }) {
 
       {showCreate && <NewItemForm t={t} onCancel={() => setShowCreate(false)} onCreate={create} />}
 
-      {items.length === 0 && !showCreate ? (
+      {items.length === 0 && !showCreate && !loadError ? (
         <div className="fd-empty">{t('restaurants.ops.inventory.empty', 'No inventory items yet. Add your key ingredients and supplies.')}</div>
       ) : (
         <div className="fd-ops-inventory-list">
@@ -665,6 +689,7 @@ function NewItemForm({ t, onCreate, onCancel }) {
 }
 
 function AdjustModal({ t, item, onClose, onApply }) {
+  const dialogRef = useOperationsDialog('#adj-val');
   const [type, setType] = useState('receive');
   const [value, setValue] = useState('');
   const [note, setNote] = useState('');
@@ -682,10 +707,11 @@ function AdjustModal({ t, item, onClose, onApply }) {
 
   return (
     <div
-      role="dialog" aria-modal="true"
-      className="fd-ops-modal-overlay"
+      ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true"
+      aria-label={t('restaurants.ops.inventory.adjustTitle', 'Adjust stock')}
+      className="fd-ops-modal-overlay merchant-tool-modal"
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
-      onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}
+      onKeyDown={(e) => trapOperationsDialog(e, onClose)}
     >
       <form onSubmit={submit} className="fd-ops-modal fd-ops-modal--narrow" data-track="ui.52793f2559.26">
         <h3 className="fd-ops-form-title">{t('restaurants.ops.inventory.adjustTitle', 'Adjust stock')}: {item.name}</h3>
@@ -700,7 +726,7 @@ function AdjustModal({ t, item, onClose, onApply }) {
         </div>
         <div className="fd-field">
           <label htmlFor="adj-val">{type === 'count' ? t('restaurants.ops.inventory.countedLabel', 'Counted quantity') : t('restaurants.ops.inventory.amountLabel', 'Amount')}</label>
-          <input id="adj-val" type="number" step="any" value={value} onChange={(e) => setValue(e.target.value)} autoFocus />
+          <input id="adj-val" type="number" step="any" value={value} onChange={(e) => setValue(e.target.value)} />
         </div>
         <div className="fd-field">
           <label htmlFor="adj-note">{t('restaurants.ops.inventory.noteLabel', 'Note (optional)')}</label>
@@ -827,7 +853,7 @@ export function TemperatureLogsPanel({ t, restaurant, bare, onStats, staffMode =
   if (loadError) return <div className="fd-empty"><SectionLoadError onRetry={load} /></div>;
 
   return (
-    <div className="fd-ops-panel">
+    <div className="fd-ops-panel merchant-tool merchant-tool--temperature">
       {!bare && <h3 className="fd-ops-panel-title">{t('restaurants.ops.temperature.title', 'Temperature logs')}</h3>}
       {actionsError && <SectionLoadError compact onRetry={load} />}
       {summary && (

@@ -1,3 +1,5 @@
+import '../styles/FoodExperience.css';
+import './RestaurantSupportExperience.css';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -355,10 +357,10 @@ function WorkflowCard({ item }) {
         <span style={workflowIconStyle}><Icon size={24} /></span>
         <div>
           <h3 style={{ margin: '0 0 6px', fontSize: 22, letterSpacing: '-.04em' }}>{title}</h3>
-          <p style={{ margin: 0, color: '#64748b', lineHeight: 1.55 }}>{summary}</p>
+          <p style={{ margin: 0, color: 'var(--food-muted)', lineHeight: 1.55 }}>{summary}</p>
         </div>
       </div>
-      <ol style={{ margin: '18px 0 0', paddingLeft: 20, color: '#334155', lineHeight: 1.7 }}>
+      <ol style={{ margin: '18px 0 0', paddingInlineStart: 20, color: 'var(--food-muted)', lineHeight: 1.7 }}>
         {steps.map((step) => <li key={step}>{step}</li>)}
       </ol>
     </article>
@@ -385,50 +387,41 @@ export default function InventoryHelpCenterPage({ appKey }) {
         url={`https://oxsteed.com/help/${resolvedKey}`}
       />
 
-      <div style={{
-        background:
-          'radial-gradient(circle at 12% 0%, rgba(249,115,22,.20), transparent 28rem), radial-gradient(circle at 88% 10%, rgba(15,23,42,.10), transparent 24rem), #f8fafc',
+      <div className="food-experience restaurant-help-experience" style={{
+        background: 'var(--food-bg)',
         overflowX: 'hidden',
         width: '100%',
         maxWidth: '100vw',
         boxSizing: 'border-box',
       }}>
-        <section style={{
+        <section className="restaurant-help-intro" style={{
           maxWidth: 1120,
           margin: '0 auto',
           padding: 'clamp(42px, 8vw, 86px) clamp(18px, 4vw, 44px) 34px',
           width: '100%',
           boxSizing: 'border-box',
         }}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 28, alignItems: 'stretch', width: '100%', minWidth: 0 }}>
-            <div style={{
-              borderRadius: 34,
-              background: '#0f172a',
-              color: '#fff',
+          <div className="restaurant-help-intro__grid" style={{ display: 'grid', gap: 20, alignItems: 'stretch', width: '100%', minWidth: 0 }}>
+            <div className="restaurant-help-hero" style={{
+              borderRadius: 12,
+              background: 'var(--food-surface)',
+              color: 'var(--food-ink)',
+              border: '1px solid var(--food-border)',
               padding: 'clamp(28px, 5vw, 56px)',
-              boxShadow: '0 28px 80px rgba(15,23,42,.22)',
+              boxShadow: 'none',
               position: 'relative',
               overflow: 'hidden',
               minWidth: 0,
               width: '100%',
               boxSizing: 'border-box',
             }}>
-              <div style={{
-                position: 'absolute',
-                right: -80,
-                top: -80,
-                width: 240,
-                height: 240,
-                borderRadius: '50%',
-                background: 'rgba(249,115,22,.22)',
-              }} />
               <div style={{ position: 'relative' }}>
                 <span style={eyebrowStyle}>{guide.eyebrow}</span>
                 <h1 style={{
                   margin: '16px 0',
-                  fontSize: 'clamp(42px, 8vw, 82px)',
-	                  lineHeight: .92,
-	                  letterSpacing: '-.08em',
+                  fontSize: 'clamp(32px, 4.5vw, 56px)',
+	                  lineHeight: 1.12,
+	                  letterSpacing: '-.025em',
 	                  overflowWrap: 'anywhere',
 	                }}>
                   {guide.title}
@@ -436,7 +429,7 @@ export default function InventoryHelpCenterPage({ appKey }) {
                 <p style={{
                   margin: 0,
                   maxWidth: 780,
-                  color: '#cbd5e1',
+                  color: 'var(--food-muted)',
                   fontSize: 'clamp(17px, 2vw, 21px)',
 	                  lineHeight: 1.65,
 	                  overflowWrap: 'break-word',
@@ -451,20 +444,20 @@ export default function InventoryHelpCenterPage({ appKey }) {
             </div>
 
             <aside style={{
-              borderRadius: 34,
-              background: '#fff',
+              borderRadius: 12,
+              background: 'var(--food-surface)',
               padding: 26,
-              boxShadow: '0 24px 70px rgba(15,23,42,.10)',
-	              border: '1px solid #e2e8f0',
+              boxShadow: 'none',
+	              border: '1px solid var(--food-border)',
 	              minWidth: 0,
 	              width: '100%',
 	              boxSizing: 'border-box',
 	            }}>
-              <h2 style={{ margin: '0 0 16px', fontSize: 24, letterSpacing: '-.04em', color: '#0f172a' }}>{t('inventoryHelpCenter.whatThisGuideCovers')}</h2>
+              <h2 style={{ margin: '0 0 16px', fontSize: 24, letterSpacing: '-.04em', color: 'var(--food-ink)' }}>{t('inventoryHelpCenter.whatThisGuideCovers')}</h2>
               <div style={{ display: 'grid', gap: 12 }}>
                 {guide.coverage.map((item) => (
-                  <div key={item} style={{ display: 'flex', gap: 10, alignItems: 'center', color: '#334155' }}>
-                    <CheckCircle2 size={18} color="#f97316" />
+                  <div key={item} style={{ display: 'flex', gap: 10, alignItems: 'center', color: 'var(--food-muted)' }}>
+                    <CheckCircle2 size={18} color="var(--food-accent-text)" />
                     <span>{item}</span>
                   </div>
                 ))}
@@ -507,12 +500,12 @@ export default function InventoryHelpCenterPage({ appKey }) {
                 gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 150px), 1fr))',
                 gap: 16,
                 padding: 18,
-                borderRadius: 20,
-                background: '#fff',
-                border: '1px solid #e2e8f0',
+                borderRadius: 12,
+                background: 'var(--food-surface)',
+                border: '1px solid var(--food-border)',
               }}>
-                <strong style={{ color: '#0f172a' }}>{role}</strong>
-                <span style={{ color: '#475569', lineHeight: 1.55 }}>{detail}</span>
+                <strong style={{ color: 'var(--food-ink)' }}>{role}</strong>
+                <span style={{ color: 'var(--food-muted)', lineHeight: 1.55 }}>{detail}</span>
               </div>
             ))}
           </div>
@@ -528,14 +521,14 @@ export default function InventoryHelpCenterPage({ appKey }) {
             alignItems: 'stretch',
           }}>
             <div style={{
-              borderRadius: 28,
-              background: '#fff7ed',
-              border: '1px solid #fed7aa',
+              borderRadius: 12,
+              background: 'var(--food-accent-bg)',
+              border: '1px solid var(--food-border)',
               padding: 24,
             }}>
-              <LifeBuoy size={34} color="#f97316" />
+              <LifeBuoy size={34} color="var(--food-accent-text)" />
               <h3 style={{ margin: '14px 0 8px', fontSize: 26, letterSpacing: '-.05em' }}>{t('inventoryHelpCenter.needHelp')}</h3>
-              <p style={{ margin: 0, color: '#9a3412', lineHeight: 1.6 }}>
+              <p style={{ margin: 0, color: 'var(--food-accent-text)', lineHeight: 1.6 }}>
                 If the guide does not solve it, open a support request from the app or email support with
                 your restaurant name, account email, app name, workspace, and what you expected to happen.
               </p>
@@ -544,9 +537,9 @@ export default function InventoryHelpCenterPage({ appKey }) {
                 alignItems: 'center',
                 gap: 8,
                 marginTop: 18,
-                color: '#fff',
-                background: '#f97316',
-                borderRadius: 999,
+                color: 'var(--food-on-action)',
+                background: 'var(--food-action)',
+                borderRadius: 8,
                 padding: '12px 16px',
                 fontWeight: 900,
                 textDecoration: 'none',
@@ -555,15 +548,15 @@ export default function InventoryHelpCenterPage({ appKey }) {
               </a>
             </div>
             <div style={{
-              borderRadius: 28,
-              background: '#fff',
-              border: '1px solid #e2e8f0',
+              borderRadius: 12,
+              background: 'var(--food-surface)',
+              border: '1px solid var(--food-border)',
               padding: 24,
             }}>
               <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'grid', gap: 14 }}>
                 {guide.troubleshooting.map((rule) => (
-                  <li key={rule} style={{ display: 'flex', gap: 12, color: '#334155', lineHeight: 1.55 }}>
-                    <CheckCircle2 size={20} color="#16a34a" style={{ flex: '0 0 auto', marginTop: 2 }} />
+                  <li key={rule} style={{ display: 'flex', gap: 12, color: 'var(--food-muted)', lineHeight: 1.55 }}>
+                    <CheckCircle2 size={20} color="var(--color-success)" style={{ flex: '0 0 auto', marginTop: 2 }} />
                     <span>{rule}</span>
                   </li>
                 ))}
@@ -580,8 +573,8 @@ const eyebrowStyle = {
   display: 'inline-flex',
   borderRadius: 999,
   padding: '8px 12px',
-  background: 'rgba(249,115,22,.16)',
-  color: '#fed7aa',
+  background: 'var(--food-accent-bg)',
+  color: 'var(--food-accent-text)',
   fontWeight: 900,
   letterSpacing: '.08em',
   textTransform: 'uppercase',
@@ -600,7 +593,7 @@ const sectionStyle = {
 
 const sectionKickerStyle = {
   display: 'inline-flex',
-  color: '#f97316',
+  color: 'var(--food-accent-text)',
   fontWeight: 900,
   letterSpacing: '.08em',
   textTransform: 'uppercase',
@@ -610,16 +603,16 @@ const sectionKickerStyle = {
 
 const sectionTitleStyle = {
   margin: '0 0 10px',
-  color: '#0f172a',
-  fontSize: 'clamp(30px, 5vw, 54px)',
-  lineHeight: 1,
-  letterSpacing: '-.07em',
+  color: 'var(--food-ink)',
+  fontSize: 'clamp(24px, 3.5vw, 38px)',
+  lineHeight: 1.18,
+  letterSpacing: '-.025em',
 };
 
 const sectionIntroStyle = {
   margin: '0 0 22px',
   maxWidth: 780,
-  color: '#64748b',
+  color: 'var(--food-muted)',
   fontSize: 18,
   lineHeight: 1.65,
 };
@@ -631,11 +624,11 @@ const gridStyle = {
 };
 
 const cardStyle = {
-  borderRadius: 26,
-  background: '#fff',
-  border: '1px solid #e2e8f0',
+  borderRadius: 12,
+  background: 'var(--food-surface)',
+  border: '1px solid var(--food-border)',
   padding: 22,
-  boxShadow: '0 18px 48px rgba(15,23,42,.07)',
+  boxShadow: 'none',
   minWidth: 0,
   boxSizing: 'border-box',
 };
@@ -643,32 +636,32 @@ const cardStyle = {
 const iconShellStyle = {
   width: 52,
   height: 52,
-  borderRadius: 18,
+  borderRadius: 8,
   display: 'grid',
   placeItems: 'center',
-  background: '#fff7ed',
-  color: '#f97316',
+  background: 'var(--food-accent-bg)',
+  color: 'var(--food-accent-text)',
 };
 
 const cardTitleStyle = {
   margin: '16px 0 8px',
-  color: '#0f172a',
+  color: 'var(--food-ink)',
   fontSize: 21,
   letterSpacing: '-.04em',
 };
 
 const cardTextStyle = {
   margin: 0,
-  color: '#64748b',
+  color: 'var(--food-muted)',
   lineHeight: 1.6,
 };
 
 const workflowCardStyle = {
-  borderRadius: 28,
-  background: '#fff',
-  border: '1px solid #e2e8f0',
+  borderRadius: 12,
+  background: 'var(--food-surface)',
+  border: '1px solid var(--food-border)',
   padding: 24,
-  boxShadow: '0 20px 55px rgba(15,23,42,.08)',
+  boxShadow: 'none',
   minWidth: 0,
   boxSizing: 'border-box',
 };
@@ -676,11 +669,11 @@ const workflowCardStyle = {
 const workflowIconStyle = {
   width: 52,
   height: 52,
-  borderRadius: 18,
+  borderRadius: 8,
   display: 'grid',
   placeItems: 'center',
-  background: '#0f172a',
-  color: '#fb923c',
+  background: 'var(--food-accent-bg)',
+  color: 'var(--food-accent-text)',
   flex: '0 0 auto',
 };
 
@@ -688,9 +681,9 @@ const primaryCtaStyle = {
   display: 'inline-flex',
   alignItems: 'center',
   gap: 8,
-  color: '#0f172a',
-  background: '#fb923c',
-  borderRadius: 999,
+  color: 'var(--food-on-action)',
+  background: 'var(--food-action)',
+  borderRadius: 8,
   padding: '13px 18px',
   fontWeight: 900,
   textDecoration: 'none',
@@ -699,9 +692,10 @@ const primaryCtaStyle = {
 const secondaryCtaStyle = {
   display: 'inline-flex',
   alignItems: 'center',
-  color: '#fff',
-  border: '1px solid rgba(255,255,255,.24)',
-  borderRadius: 999,
+  color: 'var(--food-ink)',
+  background: 'var(--food-surface)',
+  border: '1px solid var(--food-border)',
+  borderRadius: 8,
   padding: '13px 18px',
   fontWeight: 900,
   textDecoration: 'none',

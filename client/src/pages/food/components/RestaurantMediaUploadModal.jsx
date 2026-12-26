@@ -8,7 +8,9 @@
 // fetch cannot report upload progress. Client-side pre-checks (size caps
 // 10 MB photo / 200 MB video + MIME allowlist) run before anything is sent.
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import '../../../styles/FoodExperience.css';
+import './RestaurantMediaUploadModal.css';
 import {
   MEDIA_UPLOAD_TABS,
   validateUploadFile,
@@ -22,8 +24,8 @@ const CAPTION_MAX = 280;
 const tabStyle = (active) => ({
   flex: 1, padding: '10px 0', border: 'none', borderRadius: 10, fontSize: 14,
   fontWeight: 700, cursor: 'pointer',
-  background: active ? '#f97316' : 'var(--color-surface-2, #f1f5f9)',
-  color: active ? '#fff' : 'var(--color-text-muted, #64748b)',
+  background: active ? 'var(--food-action)' : 'var(--food-bg)',
+  color: active ? 'var(--food-on-action)' : 'var(--food-muted)',
 });
 
 function DishPicker({ liveDishes, selected, onToggle, t }) {
@@ -56,6 +58,14 @@ function DishPicker({ liveDishes, selected, onToggle, t }) {
 
 export default function RestaurantMediaUploadModal({ liveDishes, onClose, onPostLink, onUploadFile, t }) {
   const [tab, setTab] = useState('link');
+  const uid = useId();
+  const dialogRef = useRef(null);
+  const closeRef = useRef(null);
+  useEffect(() => {
+    const previous = document.activeElement;
+    closeRef.current?.focus();
+    return () => { if (previous?.isConnected) previous.focus(); };
+  }, []);
   // Link tab
   const [url, setUrl] = useState('');
   // Shared
@@ -162,11 +172,20 @@ export default function RestaurantMediaUploadModal({ liveDishes, onClose, onPost
 
   return (
     <div
-      role="dialog" aria-modal="true" aria-label={t('food.restaurant.media.postModal.title')}
+      className="food-experience media-upload-overlay" role="dialog" aria-modal="true" aria-labelledby={`${uid}-title`}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') { event.stopPropagation(); onClose(); return; }
+        if (event.key !== 'Tab') return;
+        const targets = Array.from(dialogRef.current?.querySelectorAll('button:not(:disabled), input:not(:disabled):not([type=hidden]), textarea:not(:disabled), select:not(:disabled), a[href]') || []).filter((el) => el.getClientRects().length > 0);
+        const first = targets[0], last = targets.at(-1);
+        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+      }}
       style={{ position: 'fixed', inset: 0, zIndex: 60, background: 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}
       onClick={onClose}
     >
       <div
+        ref={dialogRef} className="media-upload-dialog"
         onClick={(e) => e.stopPropagation()}
         style={{
           background: 'var(--color-surface, #fff)', width: '100%', maxWidth: 560, maxHeight: '92vh',
@@ -174,18 +193,27 @@ export default function RestaurantMediaUploadModal({ liveDishes, onClose, onPost
         }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-          <h3 style={{ fontSize: 17, fontWeight: 700, color: 'var(--color-text, #0f172a)' }}>
+          <h3 id={`${uid}-title`} style={{ fontSize: 17, fontWeight: 700, color: 'var(--color-text, #0f172a)' }}>
             {t('food.restaurant.media.postModal.title')}
           </h3>
-          <button onClick={onClose} aria-label={t('food.restaurant.media.cancel')}
+          <button ref={closeRef} className="media-upload-close" onClick={onClose} aria-label={t('food.restaurant.media.cancel')}
             style={{ width: 32, height: 32, borderRadius: '50%', border: 'none', background: 'var(--color-surface-2, #f1f5f9)', fontSize: 18, cursor: 'pointer', color: 'var(--color-text-muted, #64748b)' }} data-track="ui.4d36af1f8a.2">×</button>
         </div>
 
-        <div role="tablist" aria-label={t('food.restaurant.media.postModal.title')} style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
+        <div className="media-upload-tabs" role="tablist" aria-label={t('food.restaurant.media.postModal.title')} style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
           {MEDIA_UPLOAD_TABS.map((key) => (
             <button
               key={key}
-              role="tab"
+              role="tab" id={`${uid}-${key}`} aria-controls={`${uid}-panel`}
+              tabIndex={tab === key ? 0 : -1}
+              onKeyDown={(event) => {
+                if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key) || posting) return;
+                event.preventDefault();
+                const backwards = (event.key === 'ArrowLeft') !== (getComputedStyle(event.currentTarget).direction === 'rtl');
+                const idx = MEDIA_UPLOAD_TABS.indexOf(key);
+                const next = event.key === 'Home' ? MEDIA_UPLOAD_TABS[0] : event.key === 'End' ? MEDIA_UPLOAD_TABS.at(-1) : MEDIA_UPLOAD_TABS[(idx + (backwards ? -1 : 1) + MEDIA_UPLOAD_TABS.length) % MEDIA_UPLOAD_TABS.length];
+                switchTab(next); document.getElementById(`${uid}-${next}`)?.focus();
+              }}
               aria-selected={tab === key}
               onClick={() => switchTab(key)}
               style={tabStyle(tab === key)} data-track="ui.4d36af1f8a.3"
@@ -195,13 +223,14 @@ export default function RestaurantMediaUploadModal({ liveDishes, onClose, onPost
           ))}
         </div>
 
+        <div role="tabpanel" id={`${uid}-panel`} aria-labelledby={`${uid}-${tab}`}>
         {tab === 'link' && (
           <>
-            <label style={{ display: 'block', fontSize: 13, fontWeight: 700, color: 'var(--color-text, #0f172a)', marginBottom: 6 }}>
+            <label htmlFor={`${uid}-url`} style={{ display: 'block', fontSize: 13, fontWeight: 700, color: 'var(--color-text, #0f172a)', marginBottom: 6 }}>
               {t('food.restaurant.media.postModal.urlLabel')}
             </label>
             <input
-              value={url}
+              id={`${uid}-url`} value={url}
               onChange={(e) => setUrl(e.target.value)}
               placeholder={t('food.restaurant.media.postModal.urlPlaceholder')}
               inputMode="url"
@@ -299,11 +328,12 @@ export default function RestaurantMediaUploadModal({ liveDishes, onClose, onPost
           </>
         )}
 
-        <label style={{ display: 'block', fontSize: 13, fontWeight: 700, color: 'var(--color-text, #0f172a)', margin: '10px 0 6px' }}>
+        </div>
+        <label htmlFor={`${uid}-caption`} style={{ display: 'block', fontSize: 13, fontWeight: 700, color: 'var(--color-text, #0f172a)', margin: '10px 0 6px' }}>
           {t('food.restaurant.media.postModal.captionLabel')}
         </label>
         <textarea
-          value={caption}
+          id={`${uid}-caption`} value={caption}
           onChange={(e) => setCaption(e.target.value.slice(0, CAPTION_MAX))}
           rows={3}
           style={{
@@ -319,11 +349,11 @@ export default function RestaurantMediaUploadModal({ liveDishes, onClose, onPost
         <DishPicker liveDishes={liveDishes} selected={selected} onToggle={toggleDish} t={t} />
 
         <div style={{ display: 'flex', gap: 10, marginTop: 18 }}>
-          <button onClick={onClose}
+          <button className="media-upload-cancel" onClick={onClose}
             style={{ flex: 1, padding: '12px 0', borderRadius: 12, border: '1.5px solid var(--color-border, #e2e8f0)', background: 'none', fontSize: 15, fontWeight: 600, cursor: 'pointer', color: 'var(--color-text, #0f172a)' }} data-track="ui.4d36af1f8a.6">
             {t('food.restaurant.media.cancel')}
           </button>
-          <button onClick={handleSubmit} disabled={submitDisabled}
+          <button className="media-upload-submit" onClick={handleSubmit} disabled={submitDisabled}
             style={{
               flex: 2, padding: '12px 0', borderRadius: 12, border: 'none', fontSize: 15, fontWeight: 700,
               cursor: !submitDisabled ? 'pointer' : 'not-allowed', background: '#f97316', color: '#fff',

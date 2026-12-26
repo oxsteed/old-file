@@ -1,0 +1,65 @@
+.restaurant-support-experience.food-experience {
+  background:var(--food-bg);color:var(--food-ink);min-width:0;overflow-wrap:anywhere;
+}
+.restaurant-support-experience h1 { margin:10px 0 6px;color:var(--food-ink);line-height:1.25;font-size:clamp(1.65rem,3.5vw,2.25rem);font-weight:750; }
+.restaurant-support-experience h2,.restaurant-support-experience h3 { color:var(--food-ink);line-height:1.4; }
+.restaurant-support-experience .restaurant-support-panel {
+  min-width:0;background:var(--food-surface);border:1px solid var(--food-border);
+  border-radius:12px;padding:clamp(14px,2.8vw,22px);box-shadow:none;
+}
+.restaurant-support-experience .restaurant-support-record {
+  border:1px solid var(--food-border);border-radius:8px;background:var(--food-bg);color:var(--food-ink);padding:14px;min-height:64px;text-decoration:none;
+}
+.restaurant-support-experience .restaurant-support-record:hover { border-color:var(--food-action); }
+.restaurant-support-experience .restaurant-support-status {
+ display:inline-flex;align-items:center;max-width:100%;border-radius:999px;padding:5px 10px;
+ color:var(--food-muted);background:var(--food-bg);border:1px solid var(--food-border);font-size:.75rem;
+ font-weight:700;text-transform:none;letter-spacing:normal;line-height:1.4;overflow-wrap:anywhere;
+}
+.restaurant-support-experience .restaurant-support-status:is([data-case-status="resolved"],[data-case-status="closed"]) {
+ color:var(--color-success);background:var(--color-success-bg);border-color:transparent;
+}
+.restaurant-support-experience .restaurant-support-status:is([data-case-status="new"],[data-case-status="awaiting_restaurant"],[data-case-status="awaiting_customer"],[data-case-status="investigating"],[data-case-status="resolution_offered"]) {
+ color:var(--food-accent-text);background:var(--food-accent-bg);border-color:transparent;
+}
+.restaurant-support-experience .restaurant-support-status:is([data-case-status="reopened"],[data-case-status="escalated"]) {
+ color:var(--color-error);background:var(--color-error-bg);border-color:transparent;
+}
+.restaurant-support-experience .restaurant-support-filter,
+.restaurant-support-experience .restaurant-support-action-row {
+ display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-block:14px;
+}
+.restaurant-support-experience .restaurant-support-action-row { padding-block-end:12px;border-block-end:1px solid var(--food-border); }
+.restaurant-support-experience .restaurant-support-action-row :is(input,select),.restaurant-support-experience .restaurant-support-filter select { flex:1 1 150px;min-width:0; }
+.restaurant-support-experience :is(input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]),select,textarea) {
+ min-height:44px;max-width:100%;background:var(--food-surface);color:var(--food-ink);
+ border:1px solid var(--food-border);border-radius:8px;padding:10px 12px;font-size:16px;
+}
+.restaurant-support-experience textarea { resize:vertical; }
+.restaurant-support-experience :is(button,a[role="button"]) { min-height:44px;min-width:44px;border-radius:8px; }
+.restaurant-support-experience button:not(.bg-solid-orange) { border:1px solid var(--food-border);color:var(--food-ink); }
+.restaurant-support-experience button.bg-solid-orange { background:var(--food-action);color:var(--food-on-action); }
+.restaurant-support-experience button.bg-solid-orange:hover:not(:disabled) { background:var(--food-action-hover); }
+.restaurant-support-experience button:disabled { opacity:.6;cursor:not-allowed; }
+.restaurant-support-experience :is(a,button,input,textarea,select):focus-visible { outline:2px solid var(--food-action);outline-offset:3px; }
+.restaurant-support-experience .restaurant-support-case-meta { display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-block:10px; }
+.restaurant-support-experience .restaurant-support-case-header { margin-block:10px 20px;padding:16px 20px;border:1px solid var(--food-border);background:var(--food-surface);border-radius:12px; }
+.restaurant-support-experience .restaurant-support-queue-layout { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:24px;align-items:start; }
+.restaurant-support-experience .ti-powered-by { margin-block-start:24px;justify-content:center; }
+.restaurant-support-experience .ti-identity { margin-block-end:12px; }
+.restaurant-support-experience :is(.space-y-6,.space-y-3) > * { min-width:0; }
+@media(max-width:800px) {
+ .restaurant-support-experience .restaurant-support-queue-layout { grid-template-columns:minmax(0,1fr); }
+ .restaurant-support-experience .restaurant-support-action-row :is(input,select) { flex-basis:100%; }
+ .restaurant-support-experience .restaurant-support-action-row button { flex:1; }
+}
+.restaurant-help-experience { color:var(--food-ink); }
+.restaurant-help-experience h1,.restaurant-help-experience h2 { font-family:var(--food-display);letter-spacing:normal; }
+.restaurant-help-experience .restaurant-help-intro__grid { grid-template-columns:minmax(0,1fr); }
+.restaurant-help-experience a { min-height:44px;align-items:center; }
+.restaurant-help-experience a:focus-visible { outline:2px solid var(--food-action);outline-offset:3px; }
+.restaurant-help-experience section[id] { scroll-margin-block-start:96px; }
+.restaurant-help-experience :is(article,section,aside) { min-width:0;overflow-wrap:anywhere; }
+@media(min-width:850px) {
+ .restaurant-help-experience .restaurant-help-intro__grid { grid-template-columns:minmax(0,1.65fr) minmax(0,1fr); }
+}

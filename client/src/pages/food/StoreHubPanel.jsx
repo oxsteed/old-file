@@ -1,3 +1,4 @@
+import './MerchantToolPanels.css';
 import React, { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Ban, Play, RefreshCw, RotateCcw, Router, WifiOff } from 'lucide-react';
@@ -184,8 +185,8 @@ export default function StoreHubPanel({ t, restaurant }) {
   if (error) return <div className="fd-empty" role="alert">{error}</div>;
 
   return (
-    <div>
-      <div className="fd-row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+    <div className="merchant-tool merchant-tool--store-hub">
+      <div className="fd-row merchant-tool__header" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
         <div>
           <h3 className="fd-ops-subhead">{t('restaurants.ops.storeHub.title')}</h3>
           <p className="fd-card-meta">{t('restaurants.ops.storeHub.subtitle')}</p>
@@ -201,16 +202,16 @@ export default function StoreHubPanel({ t, restaurant }) {
           <p>{t('restaurants.ops.storeHub.noHubs')}</p>
         </div>
       ) : (
-        <div className="fd-table-wrap" style={{ marginTop: '1rem' }}>
+        <div className="fd-table-wrap merchant-tool__table" style={{ marginTop: '1rem' }}>
           <table className="fd-table">
             <thead>
               <tr>
-                <th>{t('restaurants.ops.storeHub.hub')}</th>
-                <th>{t('restaurants.ops.storeHub.store')}</th>
-                <th>{t('restaurants.ops.storeHub.lastHeartbeat')}</th>
-                <th>{t('restaurants.ops.storeHub.queued')}</th>
-                <th>{t('restaurants.ops.storeHub.held')}</th>
-                <th>{t('restaurants.ops.storeHub.actions')}</th>
+                <th scope="col">{t('restaurants.ops.storeHub.hub')}</th>
+                <th scope="col">{t('restaurants.ops.storeHub.store')}</th>
+                <th scope="col">{t('restaurants.ops.storeHub.lastHeartbeat')}</th>
+                <th scope="col">{t('restaurants.ops.storeHub.queued')}</th>
+                <th scope="col">{t('restaurants.ops.storeHub.held')}</th>
+                <th scope="col">{t('restaurants.ops.storeHub.actions')}</th>
               </tr>
             </thead>
             <tbody>
@@ -226,7 +227,7 @@ export default function StoreHubPanel({ t, restaurant }) {
                       <button
                         type="button"
                         className="fd-btn fd-btn-sm"
-                        onClick={() => setSelectedHubId(String(hub.id))} data-track="ui.a36306f4d3.2"
+                        aria-pressed={String(hub.id) === selectedHubId} onClick={() => setSelectedHubId(String(hub.id))} data-track="ui.a36306f4d3.2"
                        
                       >
                         {t('restaurants.ops.storeHub.viewSales')}
@@ -300,15 +301,15 @@ export default function StoreHubPanel({ t, restaurant }) {
           ) : sales.length === 0 ? (
             <div className="fd-empty"><p>{t('restaurants.ops.storeHub.noSales')}</p></div>
           ) : (
-            <div className="fd-table-wrap" style={{ marginTop: '0.75rem' }}>
+            <div className="fd-table-wrap merchant-tool__table" style={{ marginTop: '0.75rem' }}>
               <table className="fd-table">
                 <thead>
                   <tr>
-                    <th>{t('restaurants.ops.storeHub.total')}</th>
-                    <th>{t('restaurants.ops.storeHub.tendered')}</th>
-                    <th>{t('restaurants.ops.storeHub.statusLabel')}</th>
-                    <th>{t('restaurants.ops.storeHub.note')}</th>
-                    <th>{t('restaurants.ops.storeHub.actions')}</th>
+                    <th scope="col">{t('restaurants.ops.storeHub.total')}</th>
+                    <th scope="col">{t('restaurants.ops.storeHub.tendered')}</th>
+                    <th scope="col">{t('restaurants.ops.storeHub.statusLabel')}</th>
+                    <th scope="col">{t('restaurants.ops.storeHub.note')}</th>
+                    <th scope="col">{t('restaurants.ops.storeHub.actions')}</th>
                   </tr>
                 </thead>
                 <tbody>

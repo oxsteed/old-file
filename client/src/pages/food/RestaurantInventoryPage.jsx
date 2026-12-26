@@ -1,3 +1,6 @@
+import './RestaurantCatalog.css';
+import '../../styles/FoodExperience.css';
+import { useCatalogDialog } from './RestaurantCatalogDialog';
 // RestaurantInventoryPage — operator inventory home for one restaurant.
 // Usable stock (untracked plus active, unexpired lots, minus reservations)
 // is the number every KPI, low-stock flag, and reorder draft uses; expired
@@ -116,9 +119,10 @@ function isLow(item) {
 }
 
 function Modal({ title, onClose, children }) {
+  const panelRef = useCatalogDialog(onClose);
   return (
     <div className="fd-modal-overlay" role="presentation" onClick={onClose} onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}>
-      <div className="fd-modal" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
+      <div className="fd-modal" ref={panelRef} data-catalog-dialog role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
         <h3>{title}</h3>
         {children}
       </div>
@@ -1416,7 +1420,7 @@ function RestaurantInventoryPageInner() {
   if (loading) {
     return (
       <PageShell hideNav hideFooter>
-        <div className="fd-page fd-empty">{t('food.common.loading')}</div>
+        <div className="food-experience food-experience--operator fd-page fd-empty fd-inventory-workspace" role="status">{t('food.common.loading')}</div>
       </PageShell>
     );
   }
@@ -1456,6 +1460,7 @@ function RestaurantInventoryPageInner() {
 
   return (
     <PageShell hideNav hideFooter>
+      <div className="food-experience food-experience--operator fd-inventory-workspace">
       <div className="fd-page ox-density-operator">
         <div className="fd-hero">
           <TenantIdentity
@@ -1563,7 +1568,7 @@ function RestaurantInventoryPageInner() {
 
         <div className="fd-inv-tabs">
           {TABS.map((tb) => (
-            <button key={tb} className={`fd-inv-tab${tab === tb ? ' fd-active' : ''}`} onClick={() => setTab(tb)} data-track="ui.a4070f708e.7">
+            <button key={tb} className={`fd-inv-tab${tab === tb ? ' fd-active' : ''}`} aria-pressed={tab === tb} onClick={() => setTab(tb)} data-track="ui.a4070f708e.7">
               {t(`food.inv.tab_${tb}`)}
             </button>
           ))}
@@ -2146,6 +2151,7 @@ function RestaurantInventoryPageInner() {
         />
       )}
       <PoweredByOxSteed />
+      </div>
     </PageShell>
   );
 }

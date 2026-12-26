@@ -10,10 +10,10 @@ test('store menu edits preserve store scope, clear overrides and fit English/Fre
   const root = path.resolve(__dirname, '..');
   const resources = Object.fromEntries(['en', 'fr', 'ar'].map((locale) => {
     const { food } = JSON.parse(fs.readFileSync(path.join(root, `src/locales/${locale}.json`)));
-    return [locale, { food: { storeMenu: food.storeMenu, common: food.common, merchant: { locationSaveChanges: food.merchant.locationSaveChanges } } }];
+    return [locale, { food: { storeMenu: food.storeMenu, common: food.common, catalog: food.catalog, merchant: { locationSaveChanges: food.merchant.locationSaveChanges } } }];
   }));
   const mocks = {
-    '../../api/axios': `export default { get: async url => ({data:{items:[{id:11,name:'Synthetic soup',currency_code:'USD',brand_price_cents:1000,store_override:window.override||{}}]}}),
+    '../../api/axios': `export default { get: async url => {if(window.failRead)throw Error('synthetic outage');return {data:{items:window.emptyRead?[]:[{id:11,name:'Synthetic soup',currency_code:'USD',brand_price_cents:1000,store_override:window.override||{}}]}}},
       patch: async (url,body) => { window.writes.push({url,body});window.override={price_cents:body.priceCents,is_available:body.isAvailable,available_again_at:body.availableAgainAt};return {data:{}};} };`,
     '../../api/food': `export const formatFoodMoney = (amount,currency) => new Intl.NumberFormat('en',{style:'currency',currency}).format(amount/100);`,
     './foodShared': `export const apiErrorMessage=(_error,fallback)=>fallback;`,
@@ -23,13 +23,13 @@ test('store menu edits preserve store scope, clear overrides and fit English/Fre
     stdin: { resolveDir: root, loader: 'jsx', contents: `import React from 'react';import{createRoot}from'react-dom/client';
       import StoreMenuPanel from './src/pages/food/StoreMenuPanel';
       const resources=${JSON.stringify(resources)};const root=createRoot(document.getElementById('root'));
-      window.errors=[];window.writes=[];window.render=locale=>{const t=(key,args={})=>Object.entries(args).reduce((text,[name,value])=>text.replaceAll('{{'+name+'}}',String(value)),key.split('.').reduce((node,part)=>node?.[part],resources[locale])||key);root.render(<StoreMenuPanel key={locale} restaurant={{id:3}} locationId={7} t={t}/>);};window.render('en');` },
+      window.errors=[];window.writes=[];window.render=locale=>{const t=(key,args={})=>Object.entries(args).reduce((text,[name,value])=>text.replaceAll('{{'+name+'}}',String(value)),key.split('.').reduce((node,part)=>node?.[part],resources[locale])||key);root.render(<div className="food-experience food-experience--operator"><StoreMenuPanel key={locale} restaurant={{id:3}} locationId={7} t={t}/></div>);};window.render('en');` },
     bundle: true, write: false, jsx: 'automatic', plugins: [{ name: 'store-fixtures', setup(builder) {
       builder.onResolve({ filter: /.*/ }, ({ path: target }) => Object.hasOwn(mocks, target) ? { path: target, namespace: 'fixture' } : undefined);
       builder.onLoad({ filter: /.*/, namespace: 'fixture' }, ({ path: target }) => ({ contents: mocks[target], loader: 'js' }));
     } }],
   });
-  const css = fs.readFileSync(path.join(root, 'src/styles/FoodPages.css'), 'utf8');
+  const css = ['src/styles/FoodPages.css','src/styles/FoodExperience.css','src/pages/food/RestaurantCatalog.css'].map(file => fs.readFileSync(path.join(root,file),'utf8')).join('\n');
   const server = http.createServer((req, res) => {
     if (req.url === '/app.js') { res.setHeader('Content-Type', 'text/javascript'); res.end(bundle.outputFiles[0].contents); }
     else { res.setHeader('Content-Type', 'text/html; charset=utf-8'); res.end(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;padding:8px}*{box-sizing:border-box}input,select{max-width:100%}${css}</style><div id="root"></div><script type="module" src="/app.js"></script>`); }
@@ -39,6 +39,7 @@ test('store menu edits preserve store scope, clear overrides and fit English/Fre
   try {
     browser = await chromium.launch({ headless: true, channel: 'chrome' });
     const page = await browser.newPage();
+    page.setDefaultTimeout(8000);
     const pageErrors = []; page.on('pageerror', (error) => { pageErrors.push(error.message); console.error(error.message); });
     await page.goto(`http://127.0.0.1:${server.address().port}`);
     await page.locator('#store-menu-item option[value="11"]').waitFor({ state: 'attached', timeout: 5000 }).catch(async (error) => { console.error(await page.locator('body').innerText()); throw error; });
@@ -66,6 +67,16 @@ test('store menu edits preserve store scope, clear overrides and fit English/Fre
     }
     assert.deepEqual(pageErrors, []);
     assert.deepEqual(await page.evaluate(() => window.errors), []);
+    await page.evaluate(() => { window.failRead=true; window.render('en'); });
+    await page.getByRole('alert').filter({hasText:resources.en.food.storeMenu.failed}).waitFor();
+    assert.equal(await page.locator('form').count(),0,'outage blocks edits instead of showing empty picker');
+    await page.evaluate(() => { window.failRead=false; });
+    await page.getByRole('button',{name:resources.en.food.common.retry,exact:true}).click();
+    await page.locator('#store-menu-item option[value="11"]').waitFor({state:'attached'});
+    await page.evaluate(() => { window.emptyRead=true; window.render('fr'); });
+    await page.getByText(resources.fr.food.catalog.emptyStore,{exact:true}).waitFor();
+    assert.equal(await page.getByRole('alert').count(),0,'successful empty read is distinct');
+    assert.deepEqual(pageErrors, []);
   } finally {
     if (browser) await browser.close();
     await new Promise((resolve) => server.close(resolve));

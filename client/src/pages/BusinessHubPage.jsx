@@ -134,6 +134,8 @@ import {
 } from '../utils/businessProfileForm';
 import { normalizeWebsite, DESCRIPTION_MAX } from '../utils/businessProfileEditor';
 import '../styles/BusinessHubPage.css';
+import '../styles/FoodExperience.css';
+import '../styles/FoodOperatorExperience.css';
 import './food/OxsteedCreditPage.css';
 import OxsteedCreditTopupPanel from '../components/credit/OxsteedCreditTopupPanel';
 import { getBusinessCreditRevenue, listBusinessCreditTopups } from '../api/businesses';
@@ -2106,7 +2108,7 @@ function BusinessHubInner() {
             )}
 
             {currentBiz && canEditBizProfile && (isRestaurantBusiness || tab !== 'overview') && (
-              <section className={`bh-mode-center ${isRestaurantBusiness ? 'restaurant' : 'service'}`}>
+              <section className={`bh-mode-center ${isRestaurantBusiness ? 'restaurant food-experience food-experience--operator' : 'service'}`}>
                 <div className="bh-mode-center-copy">
                   <span className="bh-mode-kicker">{isRestaurantBusiness
                     ? t('businessHub.restaurantMode')

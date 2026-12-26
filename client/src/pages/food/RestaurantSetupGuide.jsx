@@ -12,6 +12,9 @@ import { defaultWeekdayHours } from './FoodSetupWizard';
 import CountrySelect from '../../components/CountrySelect';
 import { getDefaultCurrency } from '../../lib/countries';
 import AddressAutocomplete from '../../components/AddressAutocomplete';
+import TenantIdentity from '../../components/TenantIdentity';
+import '../../styles/FoodExperience.css';
+import '../../styles/FoodOperatorExperience.css';
 
 const STEPS = ['profile', 'ordering', 'menu', 'review'];
 
@@ -282,10 +285,11 @@ export default function RestaurantSetupGuide({ t, restaurants, selected, onClose
   const readiness = progress?.steps || [];
 
   return (
-    <div className="fd-owner-setup-overlay" role="dialog" aria-modal="true" aria-labelledby="restaurant-setup-title">
+    <div className="fd-owner-setup-overlay food-experience food-experience--operator" role="dialog" aria-modal="true" aria-labelledby="restaurant-setup-title">
       <div className="fd-owner-setup">
         <header className="fd-owner-setup-header">
           <div>
+            {restaurant?.display_name && <TenantIdentity name={restaurant.display_name} logoUrl={restaurant.logo_url} accentHex={restaurant.brand_accent_hex} size="sm" headingLevel={null} className="fd-setup-tenant" />}
             <p>{t('food.setup.kicker', 'Restaurant setup')}</p>
             <h2 id="restaurant-setup-title">{setupTitle(step, t)}</h2>
           </div>
@@ -294,7 +298,7 @@ export default function RestaurantSetupGuide({ t, restaurants, selected, onClose
 
         <nav className="fd-owner-setup-progress" aria-label={t('food.setup.progress', 'Setup progress')}>
           {STEPS.map((entry, index) => (
-            <button key={entry} type="button" className={index === stepIndex ? 'fd-active' : index < stepIndex ? 'fd-complete' : ''} onClick={() => { if (restaurant || index === 0) setStep(entry); }} disabled={!restaurant && index > 0} data-track="ui.95c5f759d4.2">
+            <button key={entry} type="button" className={index === stepIndex ? 'fd-active' : index < stepIndex ? 'fd-complete' : ''} onClick={() => { if (restaurant || index === 0) setStep(entry); }} disabled={!restaurant && index > 0} aria-current={index === stepIndex ? 'step' : undefined} data-track="ui.95c5f759d4.2">
               <span>{index < stepIndex ? '✓' : index + 1}</span>
               {setupShortTitle(entry, t)}
             </button>

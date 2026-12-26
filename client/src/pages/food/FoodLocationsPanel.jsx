@@ -305,7 +305,7 @@ export default function LocationsPanel({ t, restaurant, onChanged, bare }) {
   };
 
   return (
-    <div style={bare ? undefined : { marginTop: '1.5rem' }}>
+    <div className="fd-location-workspace" style={bare ? undefined : { marginTop: '1.5rem' }}>
       {!bare && (
         <>
           <h3>{t('food.merchant.locationsTitle')}</h3>
@@ -314,16 +314,18 @@ export default function LocationsPanel({ t, restaurant, onChanged, bare }) {
       )}
       {(sectionErrors.locations || sectionErrors.regions) && <SectionLoadError compact onRetry={load} />}
       {locations.length > 0 && (
-        <ul className="fd-setup-steps">
+        <ul className="fd-setup-steps fd-location-list">
           {locations.map((loc) => (
-            <li key={loc.id} className="fd-setup-step fd-complete">
-              <span>
-                {loc.is_primary ? '★ ' : ''}{loc.name}
-                {[loc.address_city, loc.address_state].filter(Boolean).join(', ')}
-                {' · '}{t(statusLabelKey(loc.status))}
-                {loc.timezone ? ` · ${loc.timezone}` : ''}
-                {loc.region_name ? ` · ${loc.region_name}` : ''}
-              </span>
+            <li key={loc.id} className="fd-setup-step fd-location-card">
+              <div className="fd-location-identity">
+                <strong>{loc.is_primary ? '★ ' : ''}{loc.name}</strong>
+                <span className="fd-card-meta">
+                  {[loc.address_city, loc.address_state].filter(Boolean).join(', ')}
+                  {loc.timezone ? ` · ${loc.timezone}` : ''}
+                  {loc.region_name ? ` · ${loc.region_name}` : ''}
+                </span>
+                <span className={`fd-location-status fd-location-status--${loc.status}`}>{t(statusLabelKey(loc.status))}</span>
+              </div>
               <button type="button" className="fd-btn fd-btn-secondary fd-btn-sm" onClick={() => startEdit(loc)} data-track="ui.dbbd615872.4">
                 {t('food.merchant.locationEdit')}
               </button>
@@ -331,7 +333,7 @@ export default function LocationsPanel({ t, restaurant, onChanged, bare }) {
           ))}
         </ul>
       )}
-      <form onSubmit={submit} style={{ marginTop: '0.75rem' }} data-track="ui.dbbd615872.1">
+      <form className="fd-location-form" onSubmit={submit} style={{ marginTop: '0.75rem' }} data-track="ui.dbbd615872.1">
         <div className="fd-row" style={{ flexWrap: 'wrap', gap: '0.75rem' }}>
           <div className="fd-field" style={{ flex: '1 1 160px' }}>
             <label htmlFor="fd-loc-name">{t('food.merchant.locationName')} *</label>

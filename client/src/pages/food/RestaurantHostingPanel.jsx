@@ -1,3 +1,4 @@
+import './MerchantToolPanels.css';
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import toast from "react-hot-toast";
@@ -375,7 +376,7 @@ export default function RestaurantHostingPanel({ t, restaurant }) {
       timeStyle: "short",
     }).format(new Date(iso));
   return (
-    <div className="fd-section" data-testid="restaurant-hosting-panel">
+    <div className="fd-section merchant-tool merchant-tool--host" data-testid="restaurant-hosting-panel">
       <h3>{text("title", "Host stand")}</h3>
       <OperationStorePicker t={t} selection={selection} />
       {timeZone && <p className="fd-card-meta">{timeZone}</p>}
@@ -400,7 +401,7 @@ export default function RestaurantHostingPanel({ t, restaurant }) {
         </p>
       )}
       {locationId && timeZone && loadState === "ready" && loadedFor === String(locationId) && (
-      <div className="fd-settings-grid">
+      <div className="fd-settings-grid merchant-tool__host-grid">
         <section className="fd-settings-card">
           <h4>{text("tablesTitle", "Tables")}</h4>
           {canEdit && (
@@ -479,7 +480,9 @@ export default function RestaurantHostingPanel({ t, restaurant }) {
             </form>
           )}
           <p className="fd-card-meta">{shared("moveHint")}</p>
+          <div className="merchant-tool__floor-wrap">
           <div
+            className="merchant-tool__floor"
             ref={canvas}
             onDragOver={(event) => event.preventDefault()}
             onDrop={drop}
@@ -506,7 +509,7 @@ export default function RestaurantHostingPanel({ t, restaurant }) {
                   <button
                     key={item.id}
                     type="button"
-                    className="fd-btn"
+                    className={`fd-btn merchant-tool__floor-table${occupancy ? " merchant-tool__floor-table--occupied" : ""}`}
                     disabled={busy}
                     draggable={canEdit}
                     aria-label={`${item.name} (${item.capacity})`}
@@ -596,7 +599,7 @@ export default function RestaurantHostingPanel({ t, restaurant }) {
                   </button>
                 );
               })}
-          </div>
+          </div></div>
           {tableDetail && (
             <section className="fd-settings-card" data-testid="restaurant-table-detail" aria-label={t("restaurants.ops.hosting.tableTab")}>
               <div className="fd-row" style={{ justifyContent: "space-between" }}>

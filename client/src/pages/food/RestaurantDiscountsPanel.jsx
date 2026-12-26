@@ -116,7 +116,7 @@ export default function RestaurantDiscountsPanel({ t, restaurant }) {
     : formatFoodMoney(d.value, currency));
 
   return (
-    <div className="fd-discounts-panel">
+    <div className="fd-discounts-panel fd-catalog-surface">
       <p className="fd-card-meta">{t('restaurantDiscounts.intro')}</p>
 
       {loadError && <SectionLoadError compact onRetry={load} />}
@@ -149,7 +149,7 @@ export default function RestaurantDiscountsPanel({ t, restaurant }) {
         </ul>
       )}
 
-      <form onSubmit={submit} className="fd-discount-form" aria-label={t('restaurantDiscounts.addTitle')} data-track="ui.abb202390b.1">
+      <form onSubmit={submit} className="fd-discount-form fd-catalog-form" aria-label={t('restaurantDiscounts.addTitle')} data-track="ui.abb202390b.1">
         <h4>{t('restaurantDiscounts.addTitle')}</h4>
         <div className="fd-row">
           <div className="fd-field" style={{ flex: 1 }}>

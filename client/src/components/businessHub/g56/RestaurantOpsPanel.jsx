@@ -28,10 +28,12 @@ export default function RestaurantOpsPanel({ restaurantId }) {
   const selected = locationId || (locations[0] ? String(locations[0].id) : '');
   const base = `/restaurants/${restaurantId}/ops`;
   return (
-    <section className="g56-panel" aria-label="operations console">
+    <section className="g56-panel food-operator-persona-ops" aria-label="operations console">
       <h3>{locs.tr('title')}</h3>
       <p className="g56-muted">{locs.tr('subtitle')}</p>
-      {locs.errorText && <p className="g56-error">{locs.errorText}</p>}
+      {locs.errorText && <p role="alert" className="g56-error">{locs.errorText}</p>}
+      {!locs.data && !locs.errorText && <p role="status" className="g56-muted">{locs.t('common.loading')}</p>}
+      {locs.data && locations.length === 0 && <p className="g56-muted">{locs.common('empty')}</p>}
       {locations.length > 0 && (
         <label>{locs.common('location')}
           <select value={selected} onChange={(e) => setLocationId(e.target.value)}>
@@ -66,7 +68,7 @@ function ReadinessSection({ base, locationId, locations }) {
   const [copyFrom, setCopyFrom] = useState('');
   const [hoursForm, setHoursForm] = useState({ on_date: '', closed: false, opens_at: '', closes_at: '', label: '' });
   const current = settings ?? s.data;
-  if (!r.data) return r.errorText ? <p className="g56-error">{r.errorText}</p> : null;
+  if (!r.data) return <p role={r.errorText ? "alert" : "status"} className={r.errorText ? "g56-error" : "g56-muted"}>{r.errorText || r.t("common.loading")}</p>;
   const setCheck = (key, done) => r.send('post', `${base}/locations/${locationId}/readiness/${key}`, { done });
   const saveSettings = async (e) => {
     e.preventDefault();
@@ -107,14 +109,14 @@ function ReadinessSection({ base, locationId, locations }) {
           <li key={c.key}>
             {r.tr(`check.${c.key}`)} · {c.done ? r.tr('ready') : r.tr('notReady')}
             {c.source === 'manual' && (
-              <button type="button" disabled={r.busy} onClick={() => setCheck(c.key, !c.done)} data-track="ui.f17c022f60.1">{r.tr('markDone')}</button>
+              <button className="food-button food-button--secondary" type="button" disabled={r.busy} onClick={() => setCheck(c.key, !c.done)} data-track="ui.f17c022f60.1">{r.tr('markDone')}</button>
             )}
           </li>
         ))}
       </ul>
       {!r.data.launched_at && (
         <>
-          <button type="button" disabled={r.busy || !r.data.ready} onClick={() => r.send('post', `${base}/locations/${locationId}/launch`, {})} data-track="ui.f17c022f60.2">{r.tr('launch')}</button>
+          <button className="food-button food-button--secondary" type="button" disabled={r.busy || !r.data.ready} onClick={() => r.send('post', `${base}/locations/${locationId}/launch`, {})} data-track="ui.f17c022f60.2">{r.tr('launch')}</button>
           {!r.data.ready && <p className="g56-muted">{r.tr('launchNotReady')}</p>}
         </>
       )}
@@ -125,7 +127,7 @@ function ReadinessSection({ base, locationId, locations }) {
             {locations.filter((l) => String(l.id) !== String(locationId)).map((l) => <option key={l.id} value={String(l.id)}>{l.name}</option>)}
           </select>
         </label>
-        <button type="button" disabled={r.busy || !copyFrom} onClick={() => r.send('post', `${base}/locations/${locationId}/copy-settings`, { from_location_id: Number(copyFrom) })} data-track="ui.f17c022f60.3">{r.tr('copySettings')}</button>
+        <button className="food-button food-button--secondary" type="button" disabled={r.busy || !copyFrom} onClick={() => r.send('post', `${base}/locations/${locationId}/copy-settings`, { from_location_id: Number(copyFrom) })} data-track="ui.f17c022f60.3">{r.tr('copySettings')}</button>
       </div>
       <h5>{s.tr('settings')}</h5>
       <Notice p={s} />
@@ -139,7 +141,7 @@ function ReadinessSection({ base, locationId, locations }) {
           <label>{s.tr('parkingNote')}<input value={current.pickup_parking_note || ''} maxLength={500} onChange={(e) => setSettings({ ...current, pickup_parking_note: e.target.value })} /></label>
           <label><input type="checkbox" checked={Boolean(current.curbside_enabled)} onChange={(e) => setSettings({ ...current, curbside_enabled: e.target.checked })} data-track="ui.f17c022f60.5" /> {s.tr('curbside')}</label>
           <label>{s.tr('substitution')}<select value={current.substitution_policy || ''} onChange={(e) => setSettings({ ...current, substitution_policy: e.target.value })}><option value="">—</option>{SUBSTITUTION.map((v) => <option key={v} value={v}>{s.tr(`sub.${v}`)}</option>)}</select></label>
-          <button type="submit" disabled={s.busy} data-track="ui.f17c022f60.6">{s.tr('saveSettings')}</button>
+          <button className="food-button food-button--primary" type="submit" disabled={s.busy} data-track="ui.f17c022f60.6">{s.tr('saveSettings')}</button>
         </form>
       )}
       <h5>{h.tr('specialHours')}</h5>
@@ -148,7 +150,7 @@ function ReadinessSection({ base, locationId, locations }) {
         <ul className="g56-list">{h.data.special_hours.map((row) => (
           <li key={row.id}>
             {row.on_date} · {row.closed ? h.tr('closed') : `${row.opens_at}–${row.closes_at}`}{row.label ? ` · ${row.label}` : ''}
-            {' '}<button type="button" disabled={h.busy} onClick={() => h.send('delete', `${base}/special-hours/${row.id}`)} data-track="ui.f17c022f60.7">{h.common('delete')}</button>
+            {' '}<button className="food-button food-button--danger" type="button" disabled={h.busy} onClick={() => h.send('delete', `${base}/special-hours/${row.id}`)} data-track="ui.f17c022f60.7">{h.common('delete')}</button>
           </li>
         ))}</ul>
       )}
@@ -162,7 +164,7 @@ function ReadinessSection({ base, locationId, locations }) {
           </>
         )}
         <label>{h.tr('label')}<input value={hoursForm.label} maxLength={80} onChange={(e) => setHoursForm({ ...hoursForm, label: e.target.value })} /></label>
-        <button type="submit" disabled={h.busy || !hoursForm.on_date} data-track="ui.f17c022f60.10">{h.tr('addHours')}</button>
+        <button className="food-button food-button--primary" type="submit" disabled={h.busy || !hoursForm.on_date} data-track="ui.f17c022f60.10">{h.tr('addHours')}</button>
       </form>
     </div>
   );
@@ -201,17 +203,17 @@ function MenuSection({ base, locationId, restaurantId }) {
       <Notice p={m} />
       <h5>{m.tr('scheduledChanges')}</h5>
       {!m.data ? (m.errorText && <p className="g56-error">{m.errorText}</p>) : m.data.changes.length === 0 ? <p>{m.common('empty')}</p> : (
-        <table className="g56-table">
+        <div className="g56-table-wrap"><table className="g56-table">
           <thead><tr><th scope="col">{m.common('item')}</th><th scope="col">{m.common('location')}</th><th scope="col">{m.tr('changeType')}</th><th scope="col">{m.tr('effectiveAt')}</th><th scope="col">{m.common('status')}</th><th scope="col"><span className="g56-sr">{m.tr('cancelChange')}</span></th></tr></thead>
           <tbody>{m.data.changes.map((c) => (
             <tr key={c.id}>
               <td>{c.item_name}</td><td>{c.location_name || '—'}</td>
               <td>{c.price_cents != null ? moneyFmt(c.price_cents, c.currency_code || m.data.currency_code) : ''}{c.is_available != null ? ` · ${c.is_available ? m.tr('ready') : m.tr('closed')}` : ''}</td>
               <td>{m.time(c.effective_at)}</td><td>{c.status}</td>
-              <td>{c.status === 'pending' && <button type="button" disabled={m.busy} onClick={() => m.send('delete', `${base}/menu/scheduled/${c.id}`)} data-track="ui.f17c022f60.11">{m.tr('cancelChange')}</button>}</td>
+              <td>{c.status === 'pending' && <button className="food-button food-button--danger" type="button" disabled={m.busy} onClick={() => m.send('delete', `${base}/menu/scheduled/${c.id}`)} data-track="ui.f17c022f60.11">{m.tr('cancelChange')}</button>}</td>
             </tr>
           ))}</tbody>
-        </table>
+        </table></div>
       )}
       <form onSubmit={schedule} className="g56-row" data-track="ui.f17c022f60.12">
         <label>{m.common('item')}
@@ -223,7 +225,7 @@ function MenuSection({ base, locationId, restaurantId }) {
         <label>{m.common('amount')}<input inputMode="decimal" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} dir="ltr" /></label>
         <label>{m.tr('changeType')}<select value={form.is_available} onChange={(e) => setForm({ ...form, is_available: e.target.value })}><option value="">—</option><option value="true">{m.tr('ready')}</option><option value="false">{m.tr('closed')}</option></select></label>
         <label>{m.tr('effectiveAt')}<input type="datetime-local" value={form.effective_at} onChange={(e) => setForm({ ...form, effective_at: e.target.value })} /></label>
-        <button type="submit" disabled={m.busy} data-track="ui.f17c022f60.13">{m.tr('scheduleChange')}</button>
+        <button className="food-button food-button--primary" type="submit" disabled={m.busy} data-track="ui.f17c022f60.13">{m.tr('scheduleChange')}</button>
       </form>
       {menuItems.errorText && <p className="g56-error">{menuItems.errorText}</p>}
       <h5>{hist.tr('menuHistory')}</h5>
@@ -263,7 +265,7 @@ function MenuImportSection({ base }) {
       <form onSubmit={doPreview} className="g56-row" data-track="ui.f17c022f60.28">
         <label>{m.tr('importUpload')}<input type="file" accept=".csv,text/csv" onChange={readFile} /></label>
         <label>{m.tr('importPaste')}<textarea value={csv} rows={4} maxLength={500000} onChange={(e) => setCsv(e.target.value)} dir="ltr" /></label>
-        <button type="submit" disabled={m.busy || !csv.trim()} data-track="ui.f17c022f60.35">{m.tr('importPreview')}</button>
+        <button className="food-button food-button--primary" type="submit" disabled={m.busy || !csv.trim()} data-track="ui.f17c022f60.35">{m.tr('importPreview')}</button>
       </form>
       {preview && (
         <div>
@@ -271,7 +273,7 @@ function MenuImportSection({ base }) {
             {preview.dry_run ? m.tr('importPreview') : m.tr('importConfirm')} · {m.tr('importCreated')}: {preview.create ?? preview.created ?? 0} · {m.tr('importSkipped')}: {preview.skipped ?? 0}
           </p>
           {preview.rows?.length > 0 && (
-            <table className="g56-table">
+            <div className="g56-table-wrap"><table className="g56-table">
               <thead><tr><th scope="col">{m.common('item')}</th><th scope="col">{m.common('amount')}</th><th scope="col">{m.common('status')}</th></tr></thead>
               <tbody>{preview.rows.map((row) => (
                 <tr key={row.line}>
@@ -280,10 +282,10 @@ function MenuImportSection({ base }) {
                   <td>{row.status}{row.errors?.length > 0 ? ` · ${row.errors.join(', ')}` : ''}</td>
                 </tr>
               ))}</tbody>
-            </table>
+            </table></div>
           )}
           {preview.dry_run && (preview.create ?? 0) > 0 && (
-            <button type="button" disabled={m.busy} onClick={confirm} data-track="ui.f17c022f60.29">{m.tr('importConfirm')}</button>
+            <button className="food-button food-button--secondary" type="button" disabled={m.busy} onClick={confirm} data-track="ui.f17c022f60.29">{m.tr('importConfirm')}</button>
           )}
         </div>
       )}
@@ -310,28 +312,28 @@ function ReportsSection({ base, locationId }) {
       )}
       <h5>{can.tr('cancellations')}</h5>
       {!can.data ? (can.errorText && <p className="g56-error">{can.errorText}</p>) : can.data.orders.length === 0 ? <p>{can.common('empty')}</p> : (
-        <table className="g56-table">
+        <div className="g56-table-wrap"><table className="g56-table">
           <thead><tr><th scope="col">{can.tr('orders')}</th><th scope="col">{can.common('created')}</th><th scope="col">{can.common('status')}</th><th scope="col">{can.tr('followUp')}</th></tr></thead>
           <tbody>{can.data.orders.map((o) => (
             <tr key={o.id}>
               <td>#{o.queue_number || o.id} · {o.guest_name || ''}</td><td>{can.time(o.cancelled_at)}</td><td>{o.follow_up_status || 'pending'}</td>
               <td>
-                <button type="button" disabled={can.busy} onClick={() => can.send('post', `${base}/cancellations/${o.id}/follow-up`, { status: 'contacted' })} data-track="ui.f17c022f60.14">{can.tr('followUp')}</button>
+                <button className="food-button food-button--secondary" type="button" disabled={can.busy} onClick={() => can.send('post', `${base}/cancellations/${o.id}/follow-up`, { status: 'contacted' })} data-track="ui.f17c022f60.14">{can.tr('followUp')}</button>
                 {' '}
-                <button type="button" disabled={can.busy} onClick={() => can.send('post', `${base}/cancellations/${o.id}/follow-up`, { status: 'resolved' })} data-track="ui.f17c022f60.15">{can.tr('resolution')}</button>
+                <button className="food-button food-button--secondary" type="button" disabled={can.busy} onClick={() => can.send('post', `${base}/cancellations/${o.id}/follow-up`, { status: 'resolved' })} data-track="ui.f17c022f60.15">{can.tr('resolution')}</button>
               </td>
             </tr>
           ))}</tbody>
-        </table>
+        </table></div>
       )}
       <h5>{dis.tr('dispatchDelays')}</h5>
       {!dis.data ? (dis.errorText && <p className="g56-error">{dis.errorText}</p>) : (
         <>
           {dis.data.locations.length > 0 && (
-            <table className="g56-table">
+            <div className="g56-table-wrap"><table className="g56-table">
               <thead><tr><th scope="col">{dis.common('location')}</th><th scope="col">{dis.tr('orders')}</th><th scope="col">{dis.tr('lateDeliveries')}</th></tr></thead>
               <tbody>{dis.data.locations.map((row) => <tr key={row.location_id}><td>{row.location_name}</td><td>{row.tasks}</td><td>{row.late_deliveries ?? '—'}</td></tr>)}</tbody>
-            </table>
+            </table></div>
           )}
           {dis.data.worst.length > 0 && <ul className="g56-list">{dis.data.worst.map((w) => <li key={w.id}>{w.order_reference} · {w.late_minutes} {dis.tr('minutesLate')}</li>)}</ul>}
         </>
@@ -340,10 +342,10 @@ function ReportsSection({ base, locationId }) {
       {!prep.data ? (prep.errorText && <p className="g56-error">{prep.errorText}</p>) : (
         <>
           {prep.data.by_day.length > 0 && (
-            <table className="g56-table">
+            <div className="g56-table-wrap"><table className="g56-table">
               <thead><tr><th scope="col">{prep.common('date')}</th><th scope="col">{prep.tr('orders')}</th><th scope="col">{prep.tr('avgMinutes')}</th></tr></thead>
               <tbody>{prep.data.by_day.slice(-7).map((row) => <tr key={row.day}><td>{String(row.day).slice(0, 10)}</td><td>{row.orders}</td><td>{row.avg_minutes}</td></tr>)}</tbody>
-            </table>
+            </table></div>
           )}
           {prep.data.by_location.length > 0 && (
             <ul className="g56-list">{prep.data.by_location.map((row) => <li key={row.location_id}>{row.location_name || '—'} · {row.orders} · {row.avg_minutes} {prep.tr('avgMinutes')}</li>)}</ul>
@@ -377,10 +379,10 @@ function ReportsSection({ base, locationId }) {
         <>
           <p className="g56-muted">{cap.tr('days')}: {cap.data.date} · {cap.tr('capacity')}: {cap.data.under_hours} under</p>
           {cap.data.hours.filter((row) => row.status === 'under').length > 0 && (
-            <table className="g56-table">
+            <div className="g56-table-wrap"><table className="g56-table">
               <thead><tr><th scope="col">{cap.tr('hour')}</th><th scope="col">{cap.tr('orders')}</th><th scope="col">{cap.tr('staff')}</th><th scope="col">{cap.tr('needed')}</th></tr></thead>
               <tbody>{cap.data.hours.filter((row) => row.status === 'under').map((row) => <tr key={row.hour}><td>{row.hour}:00</td><td>{row.forecast_orders}</td><td>{row.scheduled_staff}</td><td>{row.needed_staff}</td></tr>)}</tbody>
-            </table>
+            </table></div>
           )}
         </>
       )}
@@ -413,7 +415,7 @@ function DowntimeSection({ base, locationId, restaurantId }) {
       <h4>{d.tr('downtime')}</h4>
       <Notice p={d} />
       {!d.data ? (d.errorText && <p className="g56-error">{d.errorText}</p>) : d.data.downtime.length === 0 ? <p>{d.common('empty')}</p> : (
-        <table className="g56-table">
+        <div className="g56-table-wrap"><table className="g56-table">
           <thead><tr><th scope="col">{d.tr('equipment')}</th><th scope="col">{d.common('location')}</th><th scope="col">{d.tr('station')}</th><th scope="col">{d.tr('affectedItems')}</th><th scope="col">{d.common('status')}</th><th scope="col">{d.common('created')}</th><th scope="col"><span className="g56-sr">{d.tr('restoreDowntime')}</span></th></tr></thead>
           <tbody>{d.data.downtime.map((row) => (
             <tr key={row.id}>
@@ -421,7 +423,7 @@ function DowntimeSection({ base, locationId, restaurantId }) {
               <td>{row.status === 'down' && <RestoreDowntime base={base} id={row.id} d={d} />}</td>
             </tr>
           ))}</tbody>
-        </table>
+        </table></div>
       )}
       <form onSubmit={report} className="g56-row" data-track="ui.f17c022f60.16">
         <label>{d.tr('equipment')}<input value={form.equipment} maxLength={120} onChange={(e) => setForm({ ...form, equipment: e.target.value })} /></label>
@@ -447,7 +449,7 @@ function DowntimeSection({ base, locationId, restaurantId }) {
             ))}
           </ul>
         </fieldset>
-        <button type="submit" disabled={d.busy || !form.equipment.trim()} data-track="ui.f17c022f60.17">{d.tr('reportDowntime')}</button>
+        <button className="food-button food-button--primary" type="submit" disabled={d.busy || !form.equipment.trim()} data-track="ui.f17c022f60.17">{d.tr('reportDowntime')}</button>
       </form>
     </div>
   );
@@ -467,7 +469,7 @@ function StationsSection({ restaurantId, locationId }) {
     if (!st.is_active) body.reopening_checks = Object.fromEntries(STATION_REOPEN_CHECKS.map((k) => [k, Boolean(checks[`${st.id}:${k}`])]));
     await p.send('post', `/restaurants/${restaurantId}/kitchen/stations`, body);
   };
-  if (!p.data) return p.errorText ? <p className="g56-error">{p.errorText}</p> : null;
+  if (!p.data) return <p role={p.errorText ? "alert" : "status"} className={p.errorText ? "g56-error" : "g56-muted"}>{p.errorText || p.t("common.loading")}</p>;
   return (
     <div>
       <h4>{p.tr('stations')}</h4>
@@ -485,7 +487,7 @@ function StationsSection({ restaurantId, locationId }) {
                   {' '}{p.tr(`stationCheck.${k}`)}
                 </label>
               ))}
-              {' '}<button type="button" disabled={p.busy || (!st.is_active && !allChecked)} onClick={() => toggle(st)} data-track="ui.f17c022f60.42">
+              {' '}<button className="food-button food-button--secondary" type="button" disabled={p.busy || (!st.is_active && !allChecked)} onClick={() => toggle(st)} data-track="ui.f17c022f60.42">
                 {st.is_active ? p.tr('closeStation') : p.tr('reopenStation')}
               </button>
             </li>
@@ -513,7 +515,7 @@ function TransfersSection({ base, restaurantId, locationId, locations }) {
       <h4>{t.tr('transfers')}</h4>
       <Notice p={t} />
       {!t.data ? (t.errorText && <p className="g56-error">{t.errorText}</p>) : t.data.transfers.length === 0 ? <p>{t.common('empty')}</p> : (
-        <table className="g56-table">
+        <div className="g56-table-wrap"><table className="g56-table">
           <thead><tr><th scope="col">{t.tr('orders')}</th><th scope="col">{t.tr('fromLocation')}</th><th scope="col">{t.tr('toLocation')}</th><th scope="col">{t.common('status')}</th><th scope="col"><span className="g56-sr">{t.tr('decide')}</span></th></tr></thead>
           <tbody>{t.data.transfers.map((row) => (
             <tr key={row.id}>
@@ -521,15 +523,15 @@ function TransfersSection({ base, restaurantId, locationId, locations }) {
               <td>
                 {row.status === 'requested' && (
                   <>
-                    <button type="button" disabled={t.busy} onClick={() => t.send('post', `${base}/transfers/${row.id}/decision`, { decision: 'accepted' })} data-track="ui.f17c022f60.18">{t.common('approve')}</button>
+                    <button className="food-button food-button--secondary" type="button" disabled={t.busy} onClick={() => t.send('post', `${base}/transfers/${row.id}/decision`, { decision: 'accepted' })} data-track="ui.f17c022f60.18">{t.common('approve')}</button>
                     {' '}
-                    <button type="button" disabled={t.busy} onClick={() => t.send('post', `${base}/transfers/${row.id}/decision`, { decision: 'declined' })} data-track="ui.f17c022f60.19">{t.common('decline')}</button>
+                    <button className="food-button food-button--secondary" type="button" disabled={t.busy} onClick={() => t.send('post', `${base}/transfers/${row.id}/decision`, { decision: 'declined' })} data-track="ui.f17c022f60.19">{t.common('decline')}</button>
                   </>
                 )}
               </td>
             </tr>
           ))}</tbody>
-        </table>
+        </table></div>
       )}
       <form onSubmit={request} className="g56-row" data-track="ui.f17c022f60.20">
         <label>{t.tr('orderId')}
@@ -540,7 +542,7 @@ function TransfersSection({ base, restaurantId, locationId, locations }) {
         </label>
         <label>{t.tr('toLocation')}<select value={form.to_location_id} onChange={(e) => setForm({ ...form, to_location_id: e.target.value })}><option value="">—</option>{locations.filter((l) => String(l.id) !== String(locationId)).map((l) => <option key={l.id} value={String(l.id)}>{l.name}</option>)}</select></label>
         <label>{t.common('reason')}<input value={form.reason} maxLength={500} onChange={(e) => setForm({ ...form, reason: e.target.value })} /></label>
-        <button type="submit" disabled={t.busy} data-track="ui.f17c022f60.21">{t.tr('requestTransfer')}</button>
+        <button className="food-button food-button--primary" type="submit" disabled={t.busy} data-track="ui.f17c022f60.21">{t.tr('requestTransfer')}</button>
       </form>
     </div>
   );
@@ -552,7 +554,7 @@ function ClosureSection({ base, locationId }) {
   const [form, setForm] = useState({ reason: 'other', note: '' });
   const [notice, setNotice] = useState('');
   const [disps, setDisps] = useState(null);
-  if (!c.data) return c.errorText ? <p className="g56-error">{c.errorText}</p> : null;
+  if (!c.data) return <p role={c.errorText ? "alert" : "status"} className={c.errorText ? "g56-error" : "g56-muted"}>{c.errorText || c.t("common.loading")}</p>;
   const closure = c.data.closure;
   const checks = closure?.reopen_checklist || {};
   const openOrders = c.data.open_orders || [];
@@ -589,11 +591,11 @@ function ClosureSection({ base, locationId }) {
             {REOPEN_KEYS.map((key) => (
               <li key={key}>
                 {c.tr(`reopenCheck.${key}`)} · {checks[key]?.done ? c.tr('ready') : c.tr('notReady')}
-                {' '}<button type="button" disabled={c.busy} onClick={() => c.send('post', `${base}/locations/${locationId}/closure/checks/${key}`, { done: !checks[key]?.done })} data-track="ui.f17c022f60.22">{c.tr('markDone')}</button>
+                {' '}<button className="food-button food-button--secondary" type="button" disabled={c.busy} onClick={() => c.send('post', `${base}/locations/${locationId}/closure/checks/${key}`, { done: !checks[key]?.done })} data-track="ui.f17c022f60.22">{c.tr('markDone')}</button>
               </li>
             ))}
           </ul>
-          <button type="button" disabled={c.busy} onClick={() => c.send('post', `${base}/locations/${locationId}/reopen`, {})} data-track="ui.f17c022f60.23">{c.tr('reopen')}</button>
+          <button className="food-button food-button--secondary" type="button" disabled={c.busy} onClick={() => c.send('post', `${base}/locations/${locationId}/reopen`, {})} data-track="ui.f17c022f60.23">{c.tr('reopen')}</button>
         </>
       ) : (
         <form onSubmit={close} className="g56-row" data-track="ui.f17c022f60.24">
@@ -618,7 +620,7 @@ function ClosureSection({ base, locationId }) {
               <p className="g56-muted">{c.tr('customerNoticeHint')}</p>
             </>
           )}
-          <button type="submit" disabled={c.busy || (openOrders.length > 0 && (!notice.trim() || !allDispositioned))} data-track="ui.f17c022f60.25">{c.tr('closeNow')}</button>
+          <button className="food-button food-button--danger" type="submit" disabled={c.busy || (openOrders.length > 0 && (!notice.trim() || !allDispositioned))} data-track="ui.f17c022f60.25">{c.tr('closeNow')}</button>
         </form>
       )}
     </div>
@@ -646,7 +648,7 @@ function PackageLabelSection({ restaurantId, locationId }) {
             {(pick.data?.orders || []).map((o) => <option key={o.id} value={String(o.id)}>{orderLabel(o)}</option>)}
           </select>
         </label>
-        <button type="submit" disabled={t.busy || !orderId.trim()} data-track="ui.f17c022f60.36">{t.tr('labelLoad')}</button>
+        <button className="food-button food-button--primary" type="submit" disabled={t.busy || !orderId.trim()} data-track="ui.f17c022f60.36">{t.tr('labelLoad')}</button>
       </form>
       {t.data && (
         <div className="g56-print-area">
@@ -658,7 +660,7 @@ function PackageLabelSection({ restaurantId, locationId }) {
             <li key={i}>{item.quantity}× {item.name}{item.note ? ` · ${item.note}` : ''}{item.allergens?.length > 0 ? ` · ${item.allergens.join(', ')}` : ''}</li>
           ))}</ul>
           {t.data.allergens?.length > 0 && <p>{t.data.allergens.join(', ')}</p>}
-          <button type="button" onClick={() => window.print()} data-track="ui.f17c022f60.31">{t.tr('printLabel')}</button>
+          <button className="food-button food-button--secondary" type="button" onClick={() => window.print()} data-track="ui.f17c022f60.31">{t.tr('printLabel')}</button>
         </div>
       )}
     </div>
@@ -667,13 +669,13 @@ function PackageLabelSection({ restaurantId, locationId }) {
 
 function DriverArrivalsSection({ restaurantId, locationId }) {
   const a = useBizG56(locationId ? `/restaurants/${restaurantId}/shift/driver-arrivals?location_id=${locationId}` : null, 'ops');
-  if (!a.data) return a.errorText ? <p className="g56-error">{a.errorText}</p> : null;
+  if (!a.data) return <p role={a.errorText ? "alert" : "status"} className={a.errorText ? "g56-error" : "g56-muted"}>{a.errorText || a.t("common.loading")}</p>;
   return (
     <div>
       <h4>{a.tr('driverArrivals')}</h4>
       <Notice p={a} />
       {a.data.drivers.length === 0 ? <p>{a.common('empty')}</p> : (
-        <table className="g56-table">
+        <div className="g56-table-wrap"><table className="g56-table">
           <thead><tr><th scope="col">{a.tr('driverName')}</th><th scope="col">{a.tr('orders')}</th><th scope="col">{a.common('status')}</th><th scope="col">{a.tr('etaMinutes')}</th><th scope="col">{a.tr('distance')}</th><th scope="col">{a.tr('arrived')}</th></tr></thead>
           <tbody>{a.data.drivers.map((d) => (
             <tr key={d.id}>
@@ -685,7 +687,7 @@ function DriverArrivalsSection({ restaurantId, locationId }) {
               <td>{d.arrived ? a.tr('arrived') : a.tr('notArrived')}</td>
             </tr>
           ))}</tbody>
-        </table>
+        </table></div>
       )}
     </div>
   );
@@ -715,10 +717,10 @@ function KitchenTicketsSection({ base, restaurantId, locationId }) {
             {(k.data?.stations || []).map((s) => <option key={s.id} value={s.name}>{s.name}</option>)}
           </select>
         </label>
-        <button type="button" disabled={k.busy || !tickets.length} onClick={printVisible} data-track="ui.f17c022f60.33">{k.tr('batchPrintVisible')}</button>
+        <button className="food-button food-button--secondary" type="button" disabled={k.busy || !tickets.length} onClick={printVisible} data-track="ui.f17c022f60.33">{k.tr('batchPrintVisible')}</button>
       </form>
       {!k.data ? (k.errorText && <p className="g56-error">{k.errorText}</p>) : tickets.length === 0 ? <p>{k.common('empty')}</p> : (
-        <table className="g56-table">
+        <div className="g56-table-wrap"><table className="g56-table">
           <thead><tr><th scope="col">{k.tr('orders')}</th><th scope="col">{k.common('status')}</th><th scope="col">{k.tr('ticketOwner')}</th><th scope="col">{k.tr('ticketItems')}</th><th scope="col">{k.tr('packProgress')}</th><th scope="col"><span className="g56-sr">{k.tr('ticketDetail')}</span></th></tr></thead>
           <tbody>{tickets.map((t) => (
             <tr key={t.id}>
@@ -727,10 +729,10 @@ function KitchenTicketsSection({ base, restaurantId, locationId }) {
               <td>{t.owner_name || '—'}</td>
               <td>{t.items.map((i) => `${i.quantity}× ${i.name}${i.station_label ? ` (${i.station_label})` : ''}`).join(', ')}</td>
               <td>{packDone(t)}/5</td>
-              <td><button type="button" disabled={k.busy} onClick={() => setDetailId(detailId === String(t.id) ? '' : String(t.id))} data-track="ui.f17c022f60.34">{k.tr('ticketDetail')}</button></td>
+              <td><button className="food-button food-button--secondary" type="button" disabled={k.busy} onClick={() => setDetailId(detailId === String(t.id) ? '' : String(t.id))} data-track="ui.f17c022f60.34">{k.tr('ticketDetail')}</button></td>
             </tr>
           ))}</tbody>
-        </table>
+        </table></div>
       )}
       {detailId && d.data && (
         <div>
@@ -760,7 +762,7 @@ function RestoreDowntime({ base, id, d }) {
         </label>
       ))}
       {' '}
-      <button type="button" disabled={d.busy || !allDone} onClick={() => d.send('post', `${base}/downtime/${id}/restore`, { checks })} data-track="ui.f17c022f60.27">{d.tr('restoreDowntime')}</button>
+      <button className="food-button food-button--secondary" type="button" disabled={d.busy || !allDone} onClick={() => d.send('post', `${base}/downtime/${id}/restore`, { checks })} data-track="ui.f17c022f60.27">{d.tr('restoreDowntime')}</button>
     </span>
   );
 }

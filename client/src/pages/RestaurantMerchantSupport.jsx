@@ -1,3 +1,6 @@
+import TenantIdentity, { PoweredByOxSteed } from '../components/TenantIdentity';
+import '../styles/FoodExperience.css';
+import './RestaurantSupportExperience.css';
 import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -115,26 +118,28 @@ export default function RestaurantMerchantSupport() {
     }
   };
 
+  const selectedRestaurant = restaurants.find((restaurant) => String(restaurant.id) === String(restaurantId));
   const supportCase = detail?.case || null;
   const messages = detail?.messages || [];
   const from = total === 0 ? 0 : offset + 1;
   const to = Math.min(offset + PAGE_LIMIT, total);
 
   return (
-    <div className="min-h-screen bg-surf-slate-950 text-fg-white">
+    <div className="min-h-screen food-experience food-experience--operator restaurant-support-experience restaurant-support-experience--merchant">
       <PageMeta title={t('restaurantSupport.merchantTitle')} />
-      <div className="mx-auto max-w-4xl px-4 py-8">
+      <div className="mx-auto max-w-5xl px-4 py-8">
+        {selectedRestaurant && <TenantIdentity name={selectedRestaurant.display_name || selectedRestaurant.name} logoUrl={selectedRestaurant.logo_url} headingLevel={null} size="md" />}
         <h1 className="text-2xl font-bold">{t('restaurantSupport.merchantTitle')}</h1>
         <p className="mt-1 text-sm text-fg-slate-muted">{t('restaurantSupport.merchantSubtitle')}</p>
 
         {restaurantsError && <div className="mt-4"><SectionLoadError compact onRetry={loadRestaurants} /></div>}
-        <div className="mt-4 flex flex-wrap gap-2">
-          <select value={restaurantId} onChange={(event) => { setRestaurantId(event.target.value); setOffset(0); }} className="rounded-lg bg-surf-slate-800 px-3 py-2 text-sm text-fg-white">
+        <div className="restaurant-support-filter">
+          <select aria-label={t('support.restaurant')} value={restaurantId} onChange={(event) => { setRestaurantId(event.target.value); setOffset(0); }} className="rounded-lg bg-surf-slate-800 px-3 py-2 text-sm text-fg-white">
             {restaurants.map((restaurant) => (
               <option key={restaurant.id} value={restaurant.id}>{restaurant.display_name || restaurant.name || `#${restaurant.id}`}</option>
             ))}
           </select>
-          <select value={status} onChange={(event) => { setStatus(event.target.value); setOffset(0); }} className="rounded-lg bg-surf-slate-800 px-3 py-2 text-sm text-fg-white">
+          <select aria-label={t('restaurantSupport.allStatuses')} value={status} onChange={(event) => { setStatus(event.target.value); setOffset(0); }} className="rounded-lg bg-surf-slate-800 px-3 py-2 text-sm text-fg-white">
             <option value="">{t('restaurantSupport.allStatuses')}</option>
             {['new', 'awaiting_restaurant', 'awaiting_customer', 'awaiting_oxsteed', 'investigating', 'resolution_offered', 'resolved', 'closed', 'reopened', 'escalated'].map((value) => (
               <option key={value} value={value}>{value}</option>
@@ -153,44 +158,44 @@ export default function RestaurantMerchantSupport() {
               <>
                 <div>
                   <h2 className="text-xl font-bold">{supportCase.public_case_number || `#${supportCase.id}`} · {supportCase.title || supportCase.issue_type}</h2>
-                  <p className="mt-1 text-sm text-fg-slate-muted">{supportCase.status} · {supportCase.owner_type}</p>
+                  <div className="restaurant-support-case-meta"><span className="restaurant-support-status" data-case-status={supportCase.status}>{String(supportCase.status || "").replace(/_/g, " ")}</span><span className="text-sm text-fg-slate-muted">{supportCase.owner_type}</span></div>
                   <p className="mt-2 text-sm text-fg-slate">{supportCase.description}</p>
                 </div>
                 {actionError && <p role="alert" className="rounded border border-line-red-500/65 bg-red-500/10 px-4 py-3 text-sm text-fg-red">{actionError}</p>}
                 {notice && <p role="status" className="rounded border border-line-emerald-500/65 bg-emerald-500/10 px-4 py-3 text-sm text-fg-emerald">{notice}</p>}
-                <section className="rounded-3xl border border-veil/10 bg-surf-slate-950/75 p-5">
+                <section className="restaurant-support-panel">
                   <h3 className="font-semibold">{t('restaurantSupport.respondTitle')}</h3>
-                  <textarea value={reply} onChange={(event) => setReply(event.target.value)} rows={4} className="mt-2 w-full rounded-lg bg-surf-slate-800 px-3 py-2 text-fg-white" />
+                  <textarea aria-label={t('restaurantSupport.respondTitle')} value={reply} onChange={(event) => setReply(event.target.value)} rows={4} className="mt-2 w-full rounded-lg bg-surf-slate-800 px-3 py-2 text-fg-white" />
                   <button type="button" disabled={busy || !reply.trim() || Boolean(detailError)} onClick={() => { runAction('/respond', { message: reply.trim() }, 'restaurantSupport.responded'); setReply(''); }} className="mt-2 rounded-lg bg-solid-orange px-4 py-2 text-sm font-semibold text-on-solid disabled:opacity-85">
                     {t('restaurantSupport.respond')}
                   </button>
                 </section>
-                <section className="rounded-3xl border border-veil/10 bg-surf-slate-950/75 p-5">
+                <section className="restaurant-support-panel">
                   <h3 className="font-semibold">{t('restaurantSupport.manageTitle')}</h3>
-                  <div className="mt-3 flex flex-wrap items-center gap-2">
-                    <input value={assignTo} onChange={(event) => setAssignTo(event.target.value)} placeholder={t('restaurantSupport.assignPlaceholder')} className="rounded-lg bg-surf-slate-800 px-3 py-2 text-sm text-fg-white" />
+                  <div className="restaurant-support-action-row">
+                    <input aria-label={t('restaurantSupport.assignPlaceholder')} value={assignTo} onChange={(event) => setAssignTo(event.target.value)} placeholder={t('restaurantSupport.assignPlaceholder')} className="rounded-lg bg-surf-slate-800 px-3 py-2 text-sm text-fg-white" />
                     <button type="button" disabled={busy || Boolean(detailError)} onClick={() => runAction('/assign', { assignedToUserId: assignTo || null }, 'restaurantSupport.assigned')} className="rounded-lg bg-surf-slate-800 px-3 py-2 text-sm font-semibold">{t('restaurantSupport.assign')}</button>
                   </div>
-                  <div className="mt-3 flex flex-wrap items-center gap-2">
-                    <select value={offerResolution} onChange={(event) => setOfferResolution(event.target.value)} className="rounded-lg bg-surf-slate-800 px-3 py-2 text-sm text-fg-white">
+                  <div className="restaurant-support-action-row">
+                    <select aria-label={t('restaurantSupport.offerPlaceholder')} value={offerResolution} onChange={(event) => setOfferResolution(event.target.value)} className="rounded-lg bg-surf-slate-800 px-3 py-2 text-sm text-fg-white">
                       <option value="">{t('restaurantSupport.offerPlaceholder')}</option>
                       {['refund', 'partial_refund', 'store_credit', 'apology_only', 'replacement'].map((value) => (
                         <option key={value} value={value}>{value}</option>
                       ))}
                     </select>
-                    <input value={offerAmount} onChange={(event) => setOfferAmount(event.target.value.replace(/[^0-9]/g, ''))} placeholder={t('restaurantSupport.amountPlaceholder')} inputMode="numeric" className="rounded-lg bg-surf-slate-800 px-3 py-2 text-sm text-fg-white" />
+                    <input aria-label={t('restaurantSupport.amountPlaceholder')} value={offerAmount} onChange={(event) => setOfferAmount(event.target.value.replace(/[^0-9]/g, ''))} placeholder={t('restaurantSupport.amountPlaceholder')} inputMode="numeric" className="rounded-lg bg-surf-slate-800 px-3 py-2 text-sm text-fg-white" />
                     <button type="button" disabled={busy || !offerResolution || Boolean(detailError)} onClick={() => runAction('/offer-resolution', { resolution: offerResolution, amountCents: offerAmount ? Number(offerAmount) : null }, 'restaurantSupport.offered')} className="rounded-lg bg-surf-slate-800 px-3 py-2 text-sm font-semibold">{t('restaurantSupport.offer')}</button>
                   </div>
-                  <div className="mt-3 flex flex-wrap items-center gap-2">
-                    <input value={resolveNote} onChange={(event) => setResolveNote(event.target.value)} placeholder={t('restaurantSupport.resolveNotePlaceholder')} className="rounded-lg bg-surf-slate-800 px-3 py-2 text-sm text-fg-white" />
+                  <div className="restaurant-support-action-row">
+                    <input aria-label={t('restaurantSupport.resolveNotePlaceholder')} value={resolveNote} onChange={(event) => setResolveNote(event.target.value)} placeholder={t('restaurantSupport.resolveNotePlaceholder')} className="rounded-lg bg-surf-slate-800 px-3 py-2 text-sm text-fg-white" />
                     <button type="button" disabled={busy} onClick={() => { if (window.confirm(t('restaurantSupport.confirmResolve'))) runAction('/resolve', { note: resolveNote }, 'restaurantSupport.resolved'); }} className="rounded-lg bg-surf-slate-800 px-3 py-2 text-sm font-semibold">{t('restaurantSupport.resolve')}</button>
                   </div>
-                  <div className="mt-3 flex flex-wrap items-center gap-2">
-                    <input value={escalateReason} onChange={(event) => setEscalateReason(event.target.value)} placeholder={t('restaurantSupport.escalatePlaceholder')} className="rounded-lg bg-surf-slate-800 px-3 py-2 text-sm text-fg-white" />
+                  <div className="restaurant-support-action-row">
+                    <input aria-label={t('restaurantSupport.escalatePlaceholder')} value={escalateReason} onChange={(event) => setEscalateReason(event.target.value)} placeholder={t('restaurantSupport.escalatePlaceholder')} className="rounded-lg bg-surf-slate-800 px-3 py-2 text-sm text-fg-white" />
                     <button type="button" disabled={busy} onClick={() => { if (window.confirm(t('restaurantSupport.confirmEscalate'))) runAction('/escalate', { reason: escalateReason }, 'restaurantSupport.escalated'); }} className="rounded-lg bg-surf-slate-800 px-3 py-2 text-sm font-semibold">{t('restaurantSupport.escalate')}</button>
                   </div>
                 </section>
-                <section className="rounded-3xl border border-veil/10 bg-surf-slate-950/75 p-5">
+                <section className="restaurant-support-panel">
                   <h3 className="font-semibold">{t('restaurantSupport.messagesTitle')}</h3>
                   {messages.length === 0 && <p className="mt-2 text-sm text-fg-slate-muted">{t('restaurantSupport.noMessages')}</p>}
                   <div className="mt-2 space-y-3">
@@ -206,7 +211,7 @@ export default function RestaurantMerchantSupport() {
             )}
           </div>
         ) : (
-          <section className="mt-6 rounded-3xl border border-veil/10 bg-surf-slate-950/75 p-5">
+          <section className="restaurant-support-panel mt-6">
             {loading && <p className="text-sm text-fg-slate-muted">{t('common.loading')}</p>}
             {loadError && !loading && (
               <div>
@@ -218,10 +223,10 @@ export default function RestaurantMerchantSupport() {
             {!loading && cases.length > 0 && (
               <div className="space-y-3">
                 {cases.map((supportCase) => (
-                  <Link key={supportCase.id} to={`/restaurants/merchant/support/cases/${supportCase.id}?restaurantId=${restaurantId}`} className="block rounded-xl border border-veil/10 bg-surf-slate-900 p-4 hover:border-line-orange-500/85">
+                  <Link key={supportCase.id} to={`/restaurants/merchant/support/cases/${supportCase.id}?restaurantId=${restaurantId}`} className="restaurant-support-record block">
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
                       <span className="font-semibold">{supportCase.public_case_number || `#${supportCase.id}`} · {supportCase.title || supportCase.issue_type}</span>
-                      <span className="text-xs text-fg-slate-muted">{supportCase.status}</span>
+                      <span className="restaurant-support-status" data-case-status={supportCase.status}>{String(supportCase.status || "").replace(/_/g, " ")}</span>
                     </div>
                     <p className="mt-1 text-sm text-fg-slate-muted">{supportCase.customer_email || ''}</p>
                   </Link>
@@ -237,6 +242,7 @@ export default function RestaurantMerchantSupport() {
             )}
           </section>
         )}
+        <PoweredByOxSteed />
       </div>
     </div>
   );

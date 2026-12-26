@@ -256,3 +256,12 @@ html[data-theme="dark"] .food-experience {
     transition: none;
   }
 }
+
+/* Marketplace dashboard food entry, without changing the skills hero. */
+.food-experience.food-dashboard-hero {
+  background: var(--food-surface);
+  border: 1px solid var(--food-border);
+  border-radius: var(--food-panel-radius);
+}
+.food-dashboard-hero .food-dashboard-kicker { color: var(--food-accent-text); }
+.food-dashboard-hero .food-section-heading { margin-block: .7rem; font-family: var(--food-body); }
