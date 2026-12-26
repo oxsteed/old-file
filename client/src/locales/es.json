@@ -3275,7 +3275,7 @@
     "resumeCode": "Código de 6 dígitos",
     "resumeFailed": "Ese correo y código no coinciden. Revísalos e inténtalo de nuevo.",
     "resumeHelp": "¿Empezaste en otro dispositivo? Ingresa el correo y el código de 6 dígitos de ese registro para continuar donde quedaste.",
-    "resumeRestored": "Tus datos de registro se restauraron. Ingresa tu contraseña para continuar.",
+    "resumeRestored": "Se restauraron tus datos de registro. Introduce el mismo código de verificación de correo para terminar.",
     "resumeSubmit": "Continuar registro",
     "resumeTitle": "Continúa un registro que empezaste",
     "title": "Crea tu cuenta",
@@ -3368,7 +3368,10 @@
       "claimConflict": "Otro socio ya tiene tu atribución activa, así que nada cambió.",
       "claimSelf": "No puedes atribuir tus compras a tu propio enlace de socio.",
       "claimFailed": "No pudimos confirmar a este socio. Nada cambió."
-    }
+    },
+    "inviteLoadFailed": "No se pudo comprobar tu invitación. Inténtalo de nuevo.",
+    "inviteActionFailed": "No se pudo confirmar la acción de invitación. Vuelve a comprobar la invitación pendiente.",
+    "referralPreviewFailed": "No se pudo cargar la información de referencia. Puedes reintentar o continuar sin ella."
   },
   "statementCenter": {
     "delegatedReadPermission": "Solo lectura de estados de cuenta emitidos",
@@ -4535,7 +4538,17 @@
     "idleSignout": "Se cerró tu sesión después de 30 minutos sin actividad. Inicia sesión de nuevo para continuar.",
     "twoFactorInvalid": "No se pudo verificar el código de autenticación",
     "twoFactorSubmit": "Verificar e iniciar sesión",
-    "twoFactorBack": "Volver al correo y la contraseña"
+    "twoFactorBack": "Volver al correo y la contraseña",
+    "agreementHeading": "Acuerdo y firma",
+    "rememberPasswordOnly": "Se aplica al inicio de sesión con contraseña. Las llaves de acceso usan la sesión estándar.",
+    "authenticatorCode": "Código de autenticación",
+    "backupCode": "Código de respaldo",
+    "authenticatorPlaceholder": "Código de 6 dígitos",
+    "backupCodePlaceholder": "Código de respaldo de 8 caracteres",
+    "passkeyCancelled": "Se canceló el inicio de sesión con llave de acceso. Puedes volver a intentarlo o usar tu contraseña.",
+    "tryLater": "Demasiados intentos o solicitudes. Inténtalo más tarde.",
+    "accountLocked": "Esta cuenta está bloqueada temporalmente. Inténtalo más tarde.",
+    "accountUnavailable": "No se puede iniciar sesión en esta cuenta. Contacta con soporte si necesitas ayuda."
   },
   "forgotPassword": {
     "title": "Restablecer tu contraseña",
@@ -4848,7 +4861,8 @@
     "signInRegister": "Iniciar sesión / Registrarse",
     "helpCenter": "Centro de ayuda",
     "systemStatus": "Estado del sistema",
-    "contactSupport": "Contactar con soporte"
+    "contactSupport": "Contactar con soporte",
+    "vortexRoleUnavailable": "No disponible"
   },
   "newsletter": {
     "title": "Mantente al tanto de los servicios y empleos locales",

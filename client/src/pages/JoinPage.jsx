@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, useCallback, useEffect, useRef } from 'react';
+import { lazy, Suspense, useState, useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { UserRound, Users, Briefcase, ArrowRight, MapPin } from 'lucide-react';
@@ -22,6 +22,9 @@ import { normalizeSignupRegion, validateSignup, SIGNUP_FIELD_KEYS } from '../uti
 import { SIGNUP_INTENT_VALUES, signupEntryForParams } from '../utils/signupPersonas';
 import { fetchAccessAreas } from '../api/accessControl';
 import { isSectorKey, welcomeSector } from '../utils/accessAreas';
+import { cleanOtp, hasPendingTeamHandoff } from '../utils/accountAuthExperience';
+import '../styles/AccountExperience.css';
+import '../styles/AccountAuthExperience.css';
 import './JoinPage.css';
 
 const DRAFT_KEY = 'oxsteed:join-draft:v1';
@@ -37,36 +40,44 @@ function InvitationAcceptPanel({ inviteId }) {
   const msg = (key, vars) => t(`signupUpgrade.${key}`, vars);
   const [state, setState] = useState({ status: 'loading', invitation: null });
   const [busy, setBusy] = useState(false);
+  const [readVersion,setReadVersion]=useState(0);
+  const lock=useRef(false);
+  const mounted=useRef(false);
+  useLayoutEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
   useEffect(() => {
     let cancelled = false;
+    const epoch=currentAuthEpoch();
+    setState({status:'loading',invitation:null});
     listMyInvitations()
       .then((invitations) => {
-        if (cancelled) return;
+        if (cancelled || !isCurrentAuthEpoch(epoch)) return;
         const found = (invitations || []).find((inv) => String(inv.id) === String(inviteId));
         setState(found ? { status: 'found', invitation: found } : { status: 'missing', invitation: null });
       })
-      .catch(() => { if (!cancelled) setState({ status: 'error', invitation: null }); });
+      .catch(() => { if (!cancelled&&isCurrentAuthEpoch(epoch)) setState({ status: 'error', invitation: null }); });
     return () => { cancelled = true; };
-  }, [inviteId]);
+  }, [inviteId,readVersion]);
   const decide = async (action) => {
-    if (busy || !state.invitation) return;
-    setBusy(true);
+    if (lock.current || state.status!=='found' || !state.invitation) return;
+    lock.current=true;setBusy(true);
+    const epoch=currentAuthEpoch();
     try {
       if (action === 'accept') await acceptInvitation(state.invitation.id);
       else await declineInvitation(state.invitation.id);
-      setState({ status: action === 'accept' ? 'accepted' : 'declined', invitation: state.invitation });
+      if(mounted.current&&isCurrentAuthEpoch(epoch))setState({ status: action === 'accept' ? 'accepted' : 'declined', invitation: state.invitation });
     } catch {
-      setState({ status: 'error', invitation: state.invitation });
+      if(mounted.current&&isCurrentAuthEpoch(epoch))setState({status:'action_error',invitation:state.invitation});
     } finally {
-      setBusy(false);
+      lock.current=false;if(mounted.current&&isCurrentAuthEpoch(epoch))setBusy(false);
     }
   };
   if (state.status === 'loading') return <p role="status" className="signup-help">{msg('inviteLoading')}</p>;
-  if (state.status === 'missing' || state.status === 'error') {
+  if (state.status === 'missing' || state.status === 'error' || state.status === 'action_error') {
     return (
       <section className="signup-intent-confirmation" aria-labelledby="signup-invite-title">
         <h3 id="signup-invite-title">{msg('inviteTitle')}</h3>
-        <p>{msg('inviteMissing')}</p>
+        <p role={state.status==='missing'?undefined:'alert'}>{msg(state.status==='missing'?'inviteMissing':state.status==='error'?'inviteLoadFailed':'inviteActionFailed')}</p>
+        {state.status!=='missing'&&<button type="button" className="signup-secondary" onClick={()=>setReadVersion(value=>value+1)}>{t('common.retry')}</button>}
         <Link className="signup-primary signup-primary-link" to="/settings/access">{msg('viewNextStep')}</Link>
       </section>
     );
@@ -93,7 +104,7 @@ function InvitationAcceptPanel({ inviteId }) {
   return (
     <section className="signup-intent-confirmation" aria-labelledby="signup-invite-title">
       <h3 id="signup-invite-title">{msg('inviteTitle')}</h3>
-      <p>{msg('inviteFound', { business: inv.business_name || '', role: inv.role || '' })}</p>
+      <p>{msg('inviteFound', { business: inv.business_name || '', role: ['owner','manager','representative','employee','support_agent'].includes(inv.role)?t(`vortex.roles.${inv.role}`):t('footer.vortexRoleUnavailable') })}</p>
       <div className="signup-invite-actions">
         <button type="button" className="signup-primary" disabled={busy} onClick={() => decide('accept')} data-track="ui.663f47c956.11">{msg('inviteAccept')}</button>
         <button type="button" className="signup-secondary" disabled={busy} onClick={() => decide('decline')} data-track="ui.663f47c956.12">{msg('inviteDecline')}</button>
@@ -116,7 +127,7 @@ function loadDraft() {
       if (typeof draft.form?.[key] === typeof EMPTY[key]) form[key] = draft.form[key];
     });
     return { form, registrationToken: typeof draft.registrationToken === 'string' ? draft.registrationToken : '',
-      otpSent: draft.otpSent === true, metadata: draft.metadata || {} };
+      otpSent: draft.otpSent === true, metadata: draft.metadata || {}, scope:typeof draft.scope==='string'?draft.scope:null };
   } catch { return null; }
 }
 function milliseconds(value) {
@@ -125,10 +136,6 @@ function milliseconds(value) {
 }
 
 export default function JoinPage({ embedded = false, embeddedSearch } = {}) {
-  const { t } = useTranslation();
-  const { user, setUser } = useAuth();
-  const { loading: capabilitiesLoading } = useCapabilities();
-  const navigate = useNavigate();
   const [pageParams] = useSearchParams();
   const params = embedded ? new URLSearchParams(embeddedSearch) : pageParams;
   // Carry only the referral identifier understood by the signup API. Other
@@ -153,11 +160,27 @@ export default function JoinPage({ embedded = false, embeddedSearch } = {}) {
   // welcome the person into. The invite itself unlocks on the server, and only
   // for the verified email it was sent to; the URL never grants anything.
   const invitedSector = isSectorKey(params.get('sector')) ? params.get('sector') : null;
+  const scope=JSON.stringify([presetIntent||null,inviteId,invitedSector,referralRef,referralLinkCode]);
+  return <JoinExperience key={scope} embedded={embedded} entryScope={scope} presetIntent={presetIntent} inviteId={inviteId}
+    invitedSector={invitedSector} referralRef={referralRef} referralLinkCode={referralLinkCode}/>;
+}
+
+function JoinExperience({embedded,entryScope,presetIntent,inviteId,invitedSector,referralRef,referralLinkCode}) {
+  const {t}=useTranslation();
+  const {user,setUser}=useAuth();
+  const {loading:capabilitiesLoading}=useCapabilities();
+  const navigate=useNavigate();
   const [draft] = useState(loadDraft);
-  const initialIntent = presetIntent || (SIGNUP_INTENT_VALUES.includes(draft?.form?.signupIntent) ? draft.form.signupIntent : 'find_help');
-  const [form, setForm] = useState(() => { const initial = { ...EMPTY, country: detectCountryFromLocale(), ...draft?.form, password: '', signupIntent: initialIntent }; if (!SIGNUP_COUNTRY_ALLOWLIST.includes(initial.country)) initial.country = 'US'; return initial; });
-  const [errors, setErrors] = useState({});
-  const draftMatchesGoal = !presetIntent || draft?.form?.signupIntent === presetIntent;
+  const draftMatchesGoal = (!presetIntent || draft?.form?.signupIntent === presetIntent)
+    && (draft?.scope === entryScope || (!draft?.scope && !presetIntent && !inviteId && !invitedSector && !referralRef && !referralLinkCode));
+  const initialIntent = presetIntent || (draftMatchesGoal&&SIGNUP_INTENT_VALUES.includes(draft?.form?.signupIntent) ? draft.form.signupIntent : 'find_help');
+  const [form,setForm]=useState(()=>{
+    const initial={...EMPTY,country:detectCountryFromLocale(),...draft?.form,password:'',signupIntent:initialIntent};
+    if(!SIGNUP_COUNTRY_ALLOWLIST.includes(initial.country))initial.country='US';
+    if(draft&&!draftMatchesGoal){initial.ageConfirmed=false;initial.termsAccepted=false;}
+    return initial;
+  });
+  const [errors,setErrors]=useState({});
   const [registrationToken, setRegistrationToken] = useState(draftMatchesGoal ? draft?.registrationToken || '' : '');
   const [otpSent, setOtpSent] = useState(Boolean(draftMatchesGoal && draft?.otpSent && draft?.registrationToken));
   const [continuation, setContinuation] = useState(null);
@@ -176,15 +199,18 @@ export default function JoinPage({ embedded = false, embeddedSearch } = {}) {
   // redirected past it. Nothing is recorded without the tap.
   const [claimState, setClaimState] = useState('idle'); // idle|busy|done|already|error
   const [claimErrorKey, setClaimErrorKey] = useState('claimFailed');
-  const [referralPreviewSettled, setReferralPreviewSettled] = useState(false);
+  const [referralPreviewSettled,setReferralPreviewSettled]=useState(false);
+  const [referralPreviewError,setReferralPreviewError]=useState(false);
+  const [referralRead,setReferralRead]=useState(0);
   useEffect(() => {
     if (!referralLinkCode) return;
     let cancelled = false;
+    setReferralPreviewSettled(false);setReferralPreviewError(false);setReferralPreview(null);
     api.get('/affiliate/referral-links/preview', { params: { code: referralLinkCode } })
       .then((r) => { if (!cancelled) { setReferralPreview(r.data.data || null); setReferralPreviewSettled(true); } })
-      .catch(() => { if (!cancelled) { setReferralPreview(null); setReferralPreviewSettled(true); } });
+      .catch(error=>{if(!cancelled){setReferralPreview(null);setReferralPreviewSettled(true);setReferralPreviewError(error?.response?.status!==404);}});
     return () => { cancelled = true; };
-  }, [referralLinkCode]);
+  }, [referralLinkCode,referralRead]);
   // G-31: resume a signup started on another device. The typed draft is
   // already server-side (pending_registrations); the emailed OTP code is
   // the proof that unlocks it here. The password is never restored.
@@ -194,30 +220,39 @@ export default function JoinPage({ embedded = false, embeddedSearch } = {}) {
   const [resumeError, setResumeError] = useState('');
   const [resumeBusy, setResumeBusy] = useState(false);
   const [busy, setBusy] = useState('');
+  const [deferFooter,setDeferFooter]=useState(false);
+  const navigating=useRef(false);
   const [now, setNow] = useState(Date.now);
   const operation = useRef(false);
+  const mounted=useRef(false);
+  const claimLock=useRef(false);
+  const claimGeneration=useRef(0);
+  useLayoutEffect(()=>{claimGeneration.current++;claimLock.current=false;setClaimState('idle');setClaimErrorKey('claimFailed');},[user?.id]);
+  useLayoutEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
   const completed = useRef(false);
   const formRef = useRef(null);
 
-  const msg = key => t(`signupUpgrade.${key}`);
+  const msg = (key, vars) => t(`signupUpgrade.${key}`,vars);
   const Layout = embedded ? 'div' : 'main';
   useEffect(() => {
     if (completed.current) return;
     try {
+      if(user?.id){sessionStorage.removeItem(DRAFT_KEY);return;}
       const { password: omitted, ...safeForm } = form;
-      sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ form: safeForm, registrationToken, otpSent, metadata }));
+      if(!registrationToken&&!['firstName','lastName','email','phone','addressLine1','city','state','zipCode','ageConfirmed','termsAccepted'].some(key=>Boolean(safeForm[key]))){sessionStorage.removeItem(DRAFT_KEY);return;}
+      sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ scope:entryScope,form:safeForm, registrationToken, otpSent, metadata }));
     } catch { /* Tab-scoped recovery is optional when storage is unavailable. */ }
-  }, [form, registrationToken, otpSent, metadata]);
+  }, [form, registrationToken, otpSent, metadata,entryScope,user?.id]);
   useEffect(() => {
     if (user?.email_verified && referralLinkCode && !embedded
-      && (!referralPreviewSettled || (referralPreview && claimState !== 'dismissed'))) return;
+      && (!referralPreviewSettled || ((referralPreview||referralPreviewError) && claimState !== 'dismissed'))) return;
     if (user?.email_verified && !inviteId && (!completed.current || (continuation && !isCurrentAuthEpoch(continuation.epoch)))) {
       // WP-104: every account lands in the customer workspace; the intent
       // application (if any) is handled by the continuation panel, not by a
       // mode-specific landing route.
       navigate('/dashboard', { replace: true });
     }
-  }, [user, navigate, continuation, inviteId, referralLinkCode, claimState, embedded, referralPreview, referralPreviewSettled]);
+  }, [user, navigate, continuation, inviteId, referralLinkCode, claimState, embedded, referralPreview, referralPreviewSettled,referralPreviewError]);
   useEffect(() => {
     if (!registrationToken) return undefined;
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
@@ -237,6 +272,7 @@ export default function JoinPage({ embedded = false, embeddedSearch } = {}) {
   };
   const focusErrors = fields => requestAnimationFrame(() => focusField(Object.keys(fields)[0]));
   const set = useCallback((field, value) => {
+    if(operation.current)return;
     setForm(previous => ({ ...previous, [field]: value }));
     setErrors(previous => ({ ...previous, [field]: undefined, general: undefined }));
     // A pending registration belongs to the submitted details, not later edits.
@@ -246,13 +282,13 @@ export default function JoinPage({ embedded = false, embeddedSearch } = {}) {
     setNotice('');
   }, []);
 
-  const mergeMetadata = data => {
+  const mergeMetadata = (data,{replace=false}={}) => {
     const values = {};
-    for (const key of METADATA_KEYS) if (data?.[key]) values[key] = data[key];
+    for (const key of METADATA_KEYS) if (data&&Object.hasOwn(data,key)) values[key] = data[key];
     if (data?.retryAfterMs && data.code === 'resend_cooldown' && !values.resendAvailableAt) {
       values.resendAvailableAt = new Date(Date.now() + data.retryAfterMs).toISOString();
     }
-    setMetadata(previous => ({ ...previous, ...values }));
+    setMetadata(previous => ({ ...(replace?{}:previous), ...values }));
     setNow(Date.now());
   };
   const recoveryMessage = (error, { registrationAttempt = false } = {}) => {
@@ -293,13 +329,13 @@ export default function JoinPage({ embedded = false, embeddedSearch } = {}) {
       if (!data.retryAfterMs && !data.resendAvailableAt) setMetadata(previous => ({ ...previous, resendAvailableAt: new Date(Date.now() + 60000).toISOString() }));
       return msg('cooldown');
     }
-    if (data.code === 'otp_expired') return msg('otpExpired');
+    if (data.code === 'otp_expired') {setMetadata(previous=>({...previous,otpExpiresAt:new Date().toISOString()}));return msg('otpExpired');}
     if (data.code === 'otp_invalid' || /invalid.*otp|invalid.*code/i.test(data.error || '')) return msg('invalidCode');
     return msg(error?.response ? 'requestFailed' : 'networkError');
   };
   const handleSubmit = async event => {
     event.preventDefault();
-    if (operation.current || capabilitiesLoading) return;
+    if (operation.current || capabilitiesLoading || user?.email_verified) return;
     // A draft-restored token whose 30-minute window already passed can never
     // verify. Drop it and start a fresh registration below instead of
     // failing every submit with the same expired-token error.
@@ -315,7 +351,7 @@ export default function JoinPage({ embedded = false, embeddedSearch } = {}) {
       setErrors(Object.fromEntries(Object.entries(invalid).map(([field, key]) => [field, msg(key)])));
       focusErrors(invalid); return;
     }
-    operation.current = true; setBusy('submit'); setErrors({}); setNotice('');
+    operation.current = true; const epoch=currentAuthEpoch(); const current=()=>mounted.current&&isCurrentAuthEpoch(epoch); setBusy('submit'); setErrors({}); setNotice('');
     try {
       let token = staleToken ? '' : registrationToken;
       if (!token) {
@@ -331,17 +367,20 @@ export default function JoinPage({ embedded = false, embeddedSearch } = {}) {
           ...(referralRef ? { ref: referralRef } : {}),
           ...(referralLinkCode ? { aff: referralLinkCode } : {}),
         });
+        if(!current())return;
         if (!data?.token) throw new Error('Missing registration response');
-        token = data.token; setRegistrationToken(token); mergeMetadata(data);
+        token = data.token; setRegistrationToken(token); mergeMetadata(data,{replace:true});
       }
       const { data } = await api.post('/auth/register/accept-terms', {
         token, email: form.email.trim().toLowerCase(), termsAccepted: form.termsAccepted, privacyAccepted: form.termsAccepted,
         electronicSignature: { firstName: form.firstName.trim(), lastName: form.lastName.trim(), date: new Date().toISOString() },
       });
+      if(!current())return;
       mergeMetadata(data);
       if (!data?.resendAvailableAt) setMetadata(previous => ({ ...previous, resendAvailableAt: new Date(Date.now() + 60000).toISOString() }));
       setOtpSent(true); setOtpError(''); setNotice(msg('codeSent'));
     } catch (error) {
+      if(!current())return;
       const data = error?.response?.data || {};
       if (error?.response?.status === 409) {
         setErrors({ email: msg('emailTaken') }); focusErrors({ email: true });
@@ -354,17 +393,20 @@ export default function JoinPage({ embedded = false, embeddedSearch } = {}) {
         setErrors(Object.keys(mapped).length ? mapped : { general: msg('requestFailed') });
         if (Object.keys(mapped).length) focusErrors(mapped);
       } else setErrors({ general: recoveryMessage(error, { registrationAttempt: true }) });
-    } finally { operation.current = false; setBusy(''); }
+    } finally { operation.current = false; if(mounted.current)setBusy(''); }
   };
   const handleOtpComplete = async code => {
-    if (operation.current || registrationExpired || lockedUntil > Date.now()) return;
-    operation.current = true; setBusy('verify'); setOtpError(''); setNotice('');
+    if (operation.current || user?.email_verified || !registrationToken || !/^\d{6}$/.test(code) || registrationExpired || otpExpired || lockedUntil > Date.now()) return;
+    operation.current = true; setBusy('verify'); setOtpError(''); setNotice('');setDeferFooter(hasPendingTeamHandoff());
     try {
-      const { data } = await api.post('/auth/register/verify-otp', { token: registrationToken, otp: code, email: form.email.trim().toLowerCase() });
-      if (!data?.user) throw new Error('Missing verification response');
+      const response = await api.post('/auth/register/verify-otp', { token: registrationToken, otp: code, email: form.email.trim().toLowerCase() });
+      if(!mounted.current||(response.config?._authEpoch!=null&&!isCurrentAuthEpoch(response.config._authEpoch)))return;
+      const {data}=response;
+      if (!data?.user?.id) throw new Error('Missing verification response');
       persistSessionPayload(data); completed.current = true;
       try { sessionStorage.removeItem(DRAFT_KEY); } catch { /* storage unavailable */ }
       setUser(data.user);
+      const establishedEpoch=currentAuthEpoch();
       // Progressive access (WP-001..003): with customer-first signup the server
       // returns access.nextStep; an owner/helper intent continues as an
       // application on the customer account instead of a role switch.
@@ -393,17 +435,18 @@ export default function JoinPage({ embedded = false, embeddedSearch } = {}) {
         ]);
         welcome = welcomeSector(areas, invitedSector);
       } catch { welcome = null; }
-      navigate(welcome ? `/access/welcome/${welcome}` : '/dashboard', { replace: true });
-    } catch (error) { setOtpError(recoveryMessage(error)); setOtpDigits(Array(6).fill('')); }
-    finally { operation.current = false; setBusy(''); }
+      if(mounted.current&&isCurrentAuthEpoch(establishedEpoch)){navigating.current=true;navigate(welcome ? `/access/welcome/${welcome}` : '/dashboard', { replace: true });}
+    } catch (error) { if(mounted.current&&(error?.config?._authEpoch==null||isCurrentAuthEpoch(error.config._authEpoch))){setOtpError(recoveryMessage(error));setOtpDigits(Array(6).fill(''));} }
+    finally { operation.current=false;if(mounted.current){setBusy('');if(!navigating.current)setDeferFooter(false);} }
   };
   const handleClaimPartner = async () => {
-    if (!referralLinkCode || claimState === 'busy') return;
-    setClaimState('busy');
+    if (!user?.email_verified||!referralLinkCode||claimLock.current||claimState==='busy') return;
+    claimLock.current=true;const epoch=currentAuthEpoch();const generation=claimGeneration.current;const current=()=>mounted.current&&isCurrentAuthEpoch(epoch)&&generation===claimGeneration.current;setClaimState('busy');
     try {
       const { data } = await api.post('/affiliate/referral-attributions/claim', { code: referralLinkCode });
-      setClaimState(data?.data?.alreadyClaimed ? 'already' : 'done');
+      if(current())setClaimState(data?.data?.alreadyClaimed ? 'already' : 'done');
     } catch (error) {
+      if(!current())return;
       const code = error?.response?.data?.code;
       setClaimErrorKey(code === 'attribution_already_active' || code === 'attribution_already_recorded'
         ? 'claimConflict'
@@ -411,46 +454,46 @@ export default function JoinPage({ embedded = false, embeddedSearch } = {}) {
           ? 'claimSelf'
           : 'claimFailed');
       setClaimState('error');
-    }
+    } finally {if(generation===claimGeneration.current)claimLock.current=false;}
   };
   const handleResend = async () => {
-    if (operation.current || registrationExpired || waitSeconds > 0) return;
-    operation.current = true; setBusy('resend'); setOtpError(''); setNotice('');
+    if (operation.current || user?.email_verified || !registrationToken || registrationExpired || waitSeconds > 0) return;
+    operation.current=true;const epoch=currentAuthEpoch();const current=()=>mounted.current&&isCurrentAuthEpoch(epoch);setBusy('resend'); setOtpError(''); setNotice('');
     try {
       const { data } = await api.post('/auth/register/resend-otp', { token: registrationToken, email: form.email.trim().toLowerCase() });
+      if(!current())return;
       mergeMetadata(data);
       if (!data?.resendAvailableAt) setMetadata(previous => ({ ...previous, resendAvailableAt: new Date(Date.now() + 60000).toISOString() }));
       setOtpDigits(Array(6).fill('')); setNotice(msg('codeSent'));
-    } catch (error) { setOtpError(recoveryMessage(error)); }
-    finally { operation.current = false; setBusy(''); }
+    } catch (error) { if(current())setOtpError(recoveryMessage(error)); }
+    finally { operation.current=false;if(mounted.current)setBusy(''); }
   };
   const handleResume = async (event) => {
     event.preventDefault();
-    if (resumeBusy) return;
-    setResumeBusy(true);
-    setResumeError('');
-    try {
-      const { data } = await api.post('/auth/register/resume', {
-        email: resumeEmail.trim().toLowerCase(),
-        otp: resumeCode.trim(),
+    const email=resumeEmail.trim().toLowerCase();
+    const otp=cleanOtp(resumeCode);
+    if(operation.current||resumeBusy||user?.email_verified||!email.includes('@')||otp.length!==6)return;
+    operation.current=true;setBusy('resume');setResumeBusy(true);setResumeError('');
+    const epoch=currentAuthEpoch();
+    const current=()=>mounted.current&&isCurrentAuthEpoch(epoch);
+    try{
+      const {data}=await api.post('/auth/register/resume',{email,otp});
+      if(!current())return;
+      if(!data?.token||!data?.draft)throw new Error('Missing resume response');
+      // The API intentionally omits email/password; bind the recovered
+      // registration to the email explicitly proved by the resume OTP.
+      const safeDraft={};
+      Object.keys(EMPTY).filter(key=>!['password','email','termsAccepted'].includes(key)).forEach(key=>{
+        if(typeof data.draft[key]===typeof EMPTY[key])safeDraft[key]=data.draft[key];
       });
-      if (!data?.token || !data?.draft) throw new Error('Missing resume response');
-      // Restore typed fields only; the password is never restored from a
-      // draft and the code itself is not consumed, so the OTP screen below
-      // still verifies with the same code.
-      setForm((previous) => ({ ...previous, ...data.draft, password: '' }));
-      setRegistrationToken(data.token);
-      mergeMetadata(data);
-      setOtpSent(true);
-      setOtpDigits(Array(6).fill(''));
-      setShowResume(false);
+      setForm({...EMPTY,...safeDraft,email,password:'',termsAccepted:false});
+      setRegistrationToken(data.token);mergeMetadata(data,{replace:true});
+      setExpired(false);setOtpSent(true);setOtpDigits(Array(6).fill(''));setOtpError('');
+      setResumeCode('');setResumeEmail('');setShowResume(false);
       setNotice(msg('resumeRestored'));
-    } catch (error) {
-      const code = error?.response?.data?.code;
-      setResumeError(code === 'otp_locked' ? msg('locked') : msg('resumeFailed'));
-    } finally {
-      setResumeBusy(false);
-    }
+    }catch(error){
+      if(current())setResumeError(error?.response?.data?.code==='otp_locked'?msg('locked'):msg('resumeFailed'));
+    }finally{operation.current=false;if(mounted.current){setResumeBusy(false);setBusy('');}}
   };
   const editDetails = () => {
     if (operation.current) return;
@@ -458,7 +501,7 @@ export default function JoinPage({ embedded = false, embeddedSearch } = {}) {
     setRegistrationToken(''); setMetadata({}); setExpired(false);
     // Ordinary edits retain in-memory input. Expiry requires fresh credentials
     // and consent; neither password nor OTP is ever restored from a draft.
-    if (registrationExpired) setForm(previous => ({ ...previous, password: '', ageConfirmed: false }));
+    if (registrationExpired) setForm(previous => ({ ...previous, password: '', ageConfirmed: false, termsAccepted:false }));
     requestAnimationFrame(() => formRef.current?.querySelector('#firstName')?.focus());
   };
   const aria = field => ({ 'aria-invalid': Boolean(errors[field]) || undefined,
@@ -474,9 +517,9 @@ export default function JoinPage({ embedded = false, embeddedSearch } = {}) {
     {!embedded && <><PageMeta title={msg('title')} description={msg('intro')} url="https://oxsteed.com/join" />
       <AuthNavbar links={[{ to: '/how-it-works', label: t('nav.howItWorks'), hideOnSmall: true }]}
         cta={continuation ? null : { to: '/login', label: t('nav.signIn') }} /></>}
-    <Layout className="signup-layout">
+    <Layout className="signup-layout ox-account-container">
       {!embedded && <aside className="signup-intro">
-        <h1>{msg('headline')} <span>{msg('headlineAccent')}</span></h1>
+        <h2>{msg('headline')} <span>{msg('headlineAccent')}</span></h2>
         <p className="signup-intro-copy">{msg('intro')}</p>
         <p className="signup-mobile-intro">{msg('mobileIntro')}</p>
         <div className="signup-benefits">{[[Users, 'benefitHelp', 'benefitHelpText'], [UserRound, 'benefitSkills', 'benefitSkillsText'],
@@ -484,11 +527,17 @@ export default function JoinPage({ embedded = false, embeddedSearch } = {}) {
           <span><Icon size={26} aria-hidden="true" /></span><div><h2>{msg(title)}</h2><p>{msg(description)}</p></div>
         </div>)}</div>
       </aside>}
-      <section className="signup-card" aria-labelledby={embedded ? 'media-link-title' : 'signup-title'}>
+      <section className="signup-card ox-account-panel" aria-labelledby={embedded ? 'media-link-title' : 'signup-title'}>
         <header className="signup-card-header">
-          {!embedded && <h2 id="signup-title">{msg('title')}</h2>}
+          {!embedded && <h1 id="signup-title" className="ox-account-heading">{msg('title')}</h1>}
           <p>{msg('subtitle')}</p>
         </header>
+        {referralLinkCode&&!referralPreviewSettled&&<p role="status" className="signup-help">{t('common.loading')}</p>}
+        {referralLinkCode&&referralPreviewError&&<section className="signup-referral-terms">
+          <p role="alert">{msg('referralPreviewFailed')}</p>
+          <button type="button" className="signup-secondary" onClick={()=>setReferralRead(value=>value+1)}>{t('common.retry')}</button>
+          {user?.email_verified&&<button type="button" className="signup-secondary" onClick={()=>{setClaimState('dismissed');navigate('/dashboard',{replace:true});}}>{msg('continueToAccount')}</button>}
+        </section>}
         {referralPreview && (
           <section className="signup-referral-terms" aria-label={msg('referralLink.termsTitle')}>
             <p>{msg('referralLink.referredBy', { name: referralPreview.referrerFirstName || '' })}</p>
@@ -507,12 +556,12 @@ export default function JoinPage({ embedded = false, embeddedSearch } = {}) {
                 {msg('referralLink.claimButton')}
               </button>
             )}
-            <button type="button" className="signup-secondary" onClick={() => { setClaimState('dismissed'); navigate('/dashboard', { replace: true }); }} data-track="ui.663f47c956.17">
+            <button type="button" className="signup-secondary" disabled={claimState==='busy'} onClick={() => { setClaimState('dismissed'); navigate('/dashboard', { replace: true }); }} data-track="ui.663f47c956.17">
               {msg('referralLink.claimDecline')}
             </button>
           </section>
         )}
-        {continuation && isCurrentAuthEpoch(continuation.epoch) && continuation.step?.type === 'application' && (
+        {continuation && isCurrentAuthEpoch(continuation.epoch) && (!user?.id||String(user.id)===String(continuation.accountId)) && continuation.step?.type === 'application' && (
           <Suspense fallback={<p role="status">{t('common.loading')}</p>}>
             <SignupApplication continuation={continuation} serviceArea={{
               country: form.country, region: normalizeSignupRegion(form.country, form.state),
@@ -520,7 +569,7 @@ export default function JoinPage({ embedded = false, embeddedSearch } = {}) {
             }} />
           </Suspense>
         )}
-        {continuation && isCurrentAuthEpoch(continuation.epoch) && continuation.step?.type === 'none' && (
+        {continuation && isCurrentAuthEpoch(continuation.epoch) && (!user?.id||String(user.id)===String(continuation.accountId)) && continuation.step?.type === 'none' && (
           <section className="signup-intent-confirmation" aria-labelledby="signup-intent-confirmation-title">
             <h3 id="signup-intent-confirmation-title">{msg('intentConfirmed')}</h3>
             <p>{msg(`admission.${continuation.step.kind}`)}</p>
@@ -555,9 +604,16 @@ export default function JoinPage({ embedded = false, embeddedSearch } = {}) {
               className="signup-input" required {...aria('country')} />{fieldError('country')}</div>
             <div className="signup-field"><label htmlFor="addressLine1">{t('register.streetAddress')}</label><AddressAutocomplete
               id="addressLine1" name="addressLine1" value={form.addressLine1} onChange={value => set('addressLine1', value)}
-              onSelect={place => { setForm(previous => ({ ...previous, addressLine1: place.addressLine1 || place.display,
-                city: place.city || previous.city, state: place.state || previous.state, zipCode: place.zip || previous.zipCode,
-                country: SIGNUP_COUNTRY_ALLOWLIST.includes(place.country) ? place.country : previous.country })); setRegistrationToken(''); setMetadata({}); setErrors({}); }}
+              onSelect={place=>{
+                if(operation.current)return;
+                if(place.country&&!SIGNUP_COUNTRY_ALLOWLIST.includes(place.country)){setErrors(previous=>({...previous,country:msg('countryError')}));return;}
+                setForm(previous=>{
+                  const country=SIGNUP_COUNTRY_ALLOWLIST.includes(place.country)?place.country:previous.country;
+                  const same=country===previous.country;
+                  return {...previous,addressLine1:place.addressLine1||place.display,city:place.city||(same?previous.city:''),state:place.state||(same?previous.state:''),zipCode:place.zip||(same?previous.zipCode:''),country};
+                });
+                setRegistrationToken('');setMetadata({});setExpired(false);setNotice('');setErrors({});
+              }}
               inputClassName="signup-input signup-address-input" ariaLabel={t('register.streetAddress')} required maxLength={255}
               ariaInvalid={Boolean(errors.addressLine1)} ariaDescribedBy={errors.addressLine1 ? 'error-addressLine1' : undefined}
               leading={<MapPin size={18} aria-hidden="true" />} />{fieldError('addressLine1')}</div>
@@ -591,7 +647,8 @@ export default function JoinPage({ embedded = false, embeddedSearch } = {}) {
           {(otpError || registrationExpired || otpExpired || isLocked) && <p id="signup-otp-error" className="signup-error-summary" role="alert">
             {registrationExpired ? msg('registrationExpired') : isLocked ? msg('locked') : otpError || msg('otpExpired')}</p>}
           <OTPInput value={otpDigits} onChange={setOtpDigits} onComplete={handleOtpComplete}
-            disabled={Boolean(busy) || registrationExpired || isLocked}
+            disabled={Boolean(busy) || registrationExpired || otpExpired || isLocked}
+            normalizeDigits={cleanOtp}
             className="signup-input signup-otp-input" describedBy={'signup-otp-help' + (otpError || registrationExpired || otpExpired || isLocked ? ' signup-otp-error' : '')}
             invalid={Boolean(otpError || registrationExpired || otpExpired || isLocked)} />
           {notice && <p className="signup-notice" role="status">{notice}</p>}
@@ -601,25 +658,25 @@ export default function JoinPage({ embedded = false, embeddedSearch } = {}) {
               {waitSeconds > 0 ? t('signupUpgrade.resendWait', { seconds: waitSeconds }) : t('join.resend')}</button>
               <button type="button" className="signup-text-button" onClick={editDetails} disabled={Boolean(busy)} data-track="ui.663f47c956.10">{t('join.editDetails')}</button></>}
         </section>)}
-        {!continuation && <p className="signup-signin">{msg('alreadyMember')} <Link to="/login">{t('nav.signIn')}</Link></p>}
-        {!continuation && !otpSent && (
+        {!continuation&&!user?.email_verified && <p className="signup-signin">{msg('alreadyMember')} <Link to="/login">{t('nav.signIn')}</Link></p>}
+        {!continuation && !otpSent && !user?.email_verified && (
           <section className="signup-resume" aria-labelledby="signup-resume-title">
-            <button type="button" className="signup-text-button" onClick={() => setShowResume((v) => !v)} data-track="ui.663f47c956.13">
+            <button id="signup-resume-title" type="button" className="signup-text-button" aria-expanded={showResume} disabled={Boolean(busy)} onClick={() => setShowResume((v) => !v)} data-track="ui.663f47c956.13">
               {msg('resumeTitle')}
             </button>
             {showResume && (
-              <form onSubmit={handleResume} noValidate data-track="ui.663f47c956.15">
+              <form onSubmit={handleResume} noValidate aria-busy={resumeBusy} data-track="ui.663f47c956.15" data-track-private>
                 <p className="signup-help">{msg('resumeHelp')}</p>
                 <div className="signup-field">
                   <label htmlFor="resumeEmail">{t('register.emailAddress')}</label>
-                  <input id="resumeEmail" name="resumeEmail" type="email" value={resumeEmail} onChange={(event) => setResumeEmail(event.target.value)} className="signup-input" required autoComplete="email" />
+                  <input id="resumeEmail" name="resumeEmail" type="email" value={resumeEmail} onChange={(event) => setResumeEmail(event.target.value)} className="signup-input" required disabled={Boolean(busy)} autoComplete="email" dir="ltr" />
                 </div>
                 <div className="signup-field">
                   <label htmlFor="resumeCode">{msg('resumeCode')}</label>
-                  <input id="resumeCode" name="resumeCode" type="text" inputMode="numeric" value={resumeCode} onChange={(event) => setResumeCode(event.target.value.replace(/[^0-9]/g, '').slice(0, 6))} className="signup-input" required autoComplete="one-time-code" />
+                  <input id="resumeCode" name="resumeCode" type="text" inputMode="numeric" value={resumeCode} onChange={(event) => setResumeCode(cleanOtp(event.target.value))} className="signup-input" required disabled={Boolean(busy)} autoComplete="one-time-code" dir="ltr" />
                 </div>
                 {resumeError && <p className="signup-field-error" role="alert">{resumeError}</p>}
-                <button type="submit" className="signup-secondary" disabled={resumeBusy || resumeCode.length !== 6 || !resumeEmail.includes('@')} data-track="ui.663f47c956.14">
+                <button type="submit" className="signup-secondary" disabled={Boolean(busy) || resumeCode.length !== 6 || !resumeEmail.includes('@')} data-track="ui.663f47c956.14">
                   {resumeBusy ? msg('verifying') : msg('resumeSubmit')}
                 </button>
               </form>
@@ -628,6 +685,6 @@ export default function JoinPage({ embedded = false, embeddedSearch } = {}) {
         )}
       </section>
     </Layout>
-    {!embedded && <Footer />}
+    {!embedded && !deferFooter && <Footer />}
   </div>;
 }
