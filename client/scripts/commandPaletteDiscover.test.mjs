@@ -20,11 +20,11 @@ test('Discover builds its Pages & actions section from the shared pure index', a
   assert.match(source, /useAccessProjection\(user\)/);
   assert.match(source, /t\('discover\.pagesActions'\)/);
   // The section ranks the index against the same query and caps at 8.
-  assert.match(source, /searchItems\(entries, query\)\.slice\(0, 8\)/);
+  assert.match(source, /searchItems\(entries,query\)\.slice\(0,8\)/);
   // The /discover entry itself is dropped: it would link to this page.
   assert.match(source, /entry\.path !== '\/discover'/);
   // The section shows even when no typed results match.
-  assert.match(source, /!loading && !error && q\.trim\(\) && pageMatches\.length > 0/);
+  assert.match(source, /scope\.q&&pageMatches\.length>0/);
 });
 
 test('Discover never imports the admin-layout-bound palette module', async () => {

@@ -33,9 +33,11 @@ test('D-2475 search: typed location carried, Discover geo and guest save guarded
   assert.match(read('client/src/pages/HomePage.jsx'), /p\.set\('location', locInput\.trim\(\)\)/);
   assert.match(read('client/src/pages/HelpersDirectoryPage.tsx'), /filters\.locationText/);
   const discover = read('client/src/pages/DiscoverPage.jsx');
-  assert.match(discover, /searchLat === 0 && searchLng === 0/);
-  assert.match(discover, /lat == null/);
-  assert.match(discover, /!user && q\.trim\(\)/);
+  const scope = read('client/src/utils/discoverSearchScope.js');
+  assert.match(scope, /searchLat === 0 && searchLng === 0/);
+  assert.match(scope, /!numeric\(lat\) \|\| !numeric\(lng\)/);
+  assert.match(discover, /!user&&scope\.q/);
+  assert.match(discover, /!user\|\|!current\(\)\|\|lock\.current/);
   assert.match(discover, /\/login\?next=/);
   assert.doesNotMatch(discover, /toast\.error\(t\('discover\.signInToSave'\)\)/);
 });
