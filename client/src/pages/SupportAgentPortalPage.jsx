@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
@@ -20,6 +20,11 @@ import {
   Users,
 } from 'lucide-react';
 import PageShell from '../components/PageShell';
+import AccountDashboardDialog from '../components/AccountDashboardDialog';
+import {currentAuthEpoch,isCurrentAuthEpoch} from '../api/authSessionEpoch';
+import {actualTotal} from '../lib/creditCustomerRead';
+import '../styles/AccountExperience.css';
+import '../styles/SupportCaseExperience.css';
 import { SuggestDropdown } from '../components/SuggestDropdown';
 import { useAuth } from '../context/AuthContext';
 import api from '../api/axios';
@@ -112,8 +117,8 @@ function OpportunityCard({ item, onApply, t, applyDisabled }) {
   const isAlreadyAgent = Boolean(item.existing_agent_id);
 
   return (
-    <article className="rounded-3xl border border-veil/10 bg-white/[0.04] p-5 shadow-[0_18px_50px_rgba(0,0,0,0.28)]">
-      <div className="flex items-start justify-between gap-4">
+    <article className="ox-account-panel shadow-[0_18px_50px_rgba(0,0,0,0.28)]">
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-lg font-semibold text-fg-white">{item.business_name}</h3>
@@ -142,7 +147,7 @@ function OpportunityCard({ item, onApply, t, applyDisabled }) {
             </span>
           </div>
         </div>
-        <div className="text-right">
+        <div className="text-end">
           {isAlreadyAgent ? (
             <span className="inline-flex items-center gap-1 rounded-full border border-line-emerald-500/65 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-fg-emerald-strong">
               <CheckCircle2 size={14} />
@@ -151,7 +156,7 @@ function OpportunityCard({ item, onApply, t, applyDisabled }) {
           ) : isApplied ? (
             <span className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-semibold ${statusBadge(item.my_application_status)}`}>
               <Clock3 size={14} />
-              {titleCase(item.my_application_status)}
+              {t(`supportAgentPortal.recordLabels.${item.my_application_status}`,{defaultValue:titleCase(item.my_application_status)})}
             </span>
           ) : (
             <span className="inline-flex items-center gap-1 rounded-full border border-line-sky-500/65 bg-sky-500/10 px-3 py-1 text-xs font-semibold text-fg-sky-strong">
@@ -187,12 +192,12 @@ function OpportunityCard({ item, onApply, t, applyDisabled }) {
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <div className="rounded-2xl border border-veil/10 bg-surf-slate-950/40 p-3">
           <p className="text-[11px] uppercase tracking-[0.18em] text-fg-slate-muted">{t('supportAgentPortal.supportVolume')}</p>
-          <p className="mt-2 text-2xl font-semibold text-fg-white">{item.conversation_count_30d || 0}</p>
+          <p className="mt-2 text-2xl font-semibold text-fg-white">{actualTotal(item.conversation_count_30d)??'—'}</p>
           <p className="mt-1 text-xs text-fg-slate-muted">{t('supportAgentPortal.supportVolumeBody')}</p>
         </div>
         <div className="rounded-2xl border border-veil/10 bg-surf-slate-950/40 p-3">
           <p className="text-[11px] uppercase tracking-[0.18em] text-fg-slate-muted">{t('supportAgentPortal.currentTeam')}</p>
-          <p className="mt-2 text-2xl font-semibold text-fg-white">{item.active_agents_count || 0}</p>
+          <p className="mt-2 text-2xl font-semibold text-fg-white">{actualTotal(item.active_agents_count)??'—'}</p>
           <p className="mt-1 text-xs text-fg-slate-muted">{t('supportAgentPortal.currentTeamBody')}</p>
         </div>
       </div>
@@ -264,6 +269,10 @@ function OpportunityCard({ item, onApply, t, applyDisabled }) {
 }
 
 export default function SupportAgentPortalPage() {
+  const {user}=useAuth();
+  return user?.id?<SupportAgentPortalContent key={JSON.stringify([user.id,currentAuthEpoch()])}/>:null;
+}
+function SupportAgentPortalContent(){
   const { t } = useTranslation();
   const { hasHelperAccess } = useAuth();
   const [employments, setEmployments] = useState([]);
@@ -281,7 +290,11 @@ export default function SupportAgentPortalPage() {
   const [form, setForm] = useState(defaultFormState);
   const [submittingApplication, setSubmittingApplication] = useState(false);
 
+  const epoch=currentAuthEpoch(),mounted=useRef(false),sequence=useRef(0),writeLock=useRef(false);
+  const current=useCallback(()=>mounted.current&&isCurrentAuthEpoch(epoch),[epoch]);
   const load = useCallback(async () => {
+    if(!current())return;
+    const token=++sequence.current;
     setLoading(true);
     // D-3152: employments, opportunities, applications, and managed
     // businesses settle apart; stale rows stay under their warning and
@@ -292,11 +305,13 @@ export default function SupportAgentPortalPage() {
       api.get('/support/agent/applications'),
       api.get('/support/hiring/my-businesses'),
     ]);
+    if(!current()||token!==sequence.current)return;
     const nextErrors = {};
     const settle = (result, section, apply) => {
-      if (result.status === 'fulfilled') apply(result.value);
+      if (result.status === 'fulfilled'&&!result.value?.data?.degraded&&Array.isArray(result.value?.data?.data)) apply(result.value);
       else nextErrors[section] = true;
     };
+    setEmployments([]);setOpportunities([]);setApplications([]);setManagedBusinesses([]);
     settle(employmentRes, 'employments', (res) => setEmployments(Array.isArray(res?.data?.data) ? res.data.data : []));
     settle(opportunitiesRes, 'opportunities', (res) => setOpportunities(Array.isArray(res?.data?.data) ? res.data.data : []));
     settle(applicationsRes, 'applications', (res) => setApplications(Array.isArray(res?.data?.data) ? res.data.data : []));
@@ -305,23 +320,25 @@ export default function SupportAgentPortalPage() {
     ));
     setSectionErrors(nextErrors);
     setLoading(false);
-  }, []);
+  }, [current]);
 
   useEffect(() => {
-    load();
+    mounted.current=true;load();return()=>{mounted.current=false;sequence.current++;};
   }, [load]);
 
   const setGlobalAvailability = async (isAvailable) => {
-    setSavingAvailability(true);
+    if(!current()||writeLock.current||loading||sectionErrors.employments||!employments.some(row=>row.status==='active'))return;
+    writeLock.current=true;setSavingAvailability(true);
     setError(null);
     try {
-      await api.patch('/support/agent/me/availability', { is_available: isAvailable });
+      const {data}=await api.patch('/support/agent/me/availability', { is_available: isAvailable });
+      if(!current())return;if(data?.degraded)throw new Error('Availability unavailable');
       toast.success(isAvailable ? t('supportAgentPortal.online') : t('supportAgentPortal.offline'));
       await load();
     } catch (e) {
       setError(t('common.sectionLoadFailed')); // D-3152 translated only
     } finally {
-      setSavingAvailability(false);
+      writeLock.current=false;if(current())setSavingAvailability(false);
     }
   };
 
@@ -336,10 +353,11 @@ export default function SupportAgentPortalPage() {
   };
 
   const saveHiringProfile = async (business) => {
-    setSavingBusinessId(business.business_id);
+    if(!current()||writeLock.current||loading||sectionErrors.managedBusinesses||!managedBusinesses.some(row=>row.business_id===business.business_id))return;
+    writeLock.current=true;setSavingBusinessId(business.business_id);
     setError(null);
     try {
-      await api.put(`/support/${business.business_id}/settings/hiring`, {
+      const {data}=await api.put(`/support/${business.business_id}/settings/hiring`, {
         is_accepting_applications: Boolean(business.is_accepting_applications),
         hiring_title: business.hiring_title,
         hiring_description: business.hiring_description,
@@ -352,16 +370,18 @@ export default function SupportAgentPortalPage() {
         compensation_summary: business.compensation_summary,
         response_time_expectation: business.response_time_expectation,
       });
+      if(!current())return;if(data?.degraded)throw new Error('Hiring profile unavailable');
       toast.success(t('supportAgentPortal.profileUpdated').replace('{business_name}', business.business_name));
       await load();
     } catch (e) {
       setError(t('common.sectionLoadFailed')); // D-3152 translated only
     } finally {
-      setSavingBusinessId(null);
+      writeLock.current=false;if(current())setSavingBusinessId(null);
     }
   };
 
   const openApply = (business) => {
+    if(loading||sectionErrors.opportunities||sectionErrors.employments||sectionErrors.applications)return;
     setApplyTarget(business);
     setForm({
       ...defaultFormState(),
@@ -377,9 +397,10 @@ export default function SupportAgentPortalPage() {
 
   const submitApplication = async (event) => {
     event.preventDefault();
-    if (!applyTarget) return;
-
-    setSubmittingApplication(true);
+    if(!applyTarget||!current()||writeLock.current||loading||sectionErrors.opportunities||sectionErrors.employments||sectionErrors.applications)return;
+    const opportunity=opportunities.find(row=>row.business_id===applyTarget.business_id);
+    if(!opportunity||opportunity.existing_agent_id||['pending','hired'].includes(opportunity.my_application_status))return;
+    writeLock.current=true;setSubmittingApplication(true);
     setError(null);
     try {
       await api.post('/support/apply', {
@@ -394,6 +415,7 @@ export default function SupportAgentPortalPage() {
         resumeUrl: form.resumeUrl.trim() || null,
         coverLetter: form.coverLetter.trim() || null,
       });
+      if(!current())return;
       toast.success(t('supportAgentPortal.applicationSent').replace('{business_name}', applyTarget.business_name));
       setApplyTarget(null);
       setForm(defaultFormState());
@@ -401,14 +423,15 @@ export default function SupportAgentPortalPage() {
     } catch (e) {
       setError(t('common.sectionLoadFailed')); // D-3152 translated only
     } finally {
-      setSubmittingApplication(false);
+      writeLock.current=false;if(current())setSubmittingApplication(false);
     }
   };
 
-  const anyOnline = employments.some((row) => row.is_available);
-  const activeRolesCount = sectionErrors.employments && employments.length === 0 ? '—' : employments.length;
-  const pendingApplicationsCount = sectionErrors.applications && applications.length === 0 ? '—' : applications.filter((item) => item.status === 'pending').length;
-  const openOpportunitiesCount = sectionErrors.opportunities && opportunities.length === 0 ? '—' : opportunities.filter((item) => !item.existing_agent_id && item.my_application_status !== 'pending').length;
+  const activeEmployments=employments.filter(row=>row.status==='active');
+  const anyOnline = activeEmployments.some((row) => row.is_available);
+  const activeRolesCount = loading||sectionErrors.employments ? '—' : activeEmployments.length;
+  const pendingApplicationsCount = loading||sectionErrors.applications ? '—' : applications.filter((item) => item.status === 'pending').length;
+  const openOpportunitiesCount = loading||sectionErrors.opportunities ? '—' : opportunities.filter((item) => !item.existing_agent_id && !['pending','hired'].includes(item.my_application_status)).length;
 
   const visibleOpportunities = opportunities.filter((item) => {
     const haystack = [
@@ -447,16 +470,16 @@ export default function SupportAgentPortalPage() {
 
   return (
     <PageShell>
-      <div className="min-h-screen bg-[radial-gradient(circle_at_top_left,_rgba(249,115,22,0.16),_transparent_28%),radial-gradient(circle_at_top_right,_rgba(14,165,233,0.14),_transparent_30%),linear-gradient(180deg,_var(--surf-hex-08111f)_0%,_var(--surf-hex-050b14)_52%,_var(--surf-hex-03070d)_100%)]">
-        <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-          <div className="rounded-[2rem] border border-veil/10 bg-surf-slate-950/45 p-6 shadow-[0_30px_80px_rgba(0,0,0,0.35)] backdrop-blur xl:p-8">
+      <div className="min-h-screen ox-support-agent-page">
+        <div className="ox-account-container ox-support-body ox-support-agent">
+          <div className="ox-account-panel">
             <div className="grid gap-8 xl:grid-cols-[1.3fr_0.7fr]">
               <div>
                 <div className="inline-flex items-center gap-2 rounded-full border border-line-orange-500/65 bg-orange-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-fg-orange-strong">
                   <Headphones size={14} />
                   {t('supportAgentPortal.badge')}
                 </div>
-                <h1 className="mt-4 text-4xl font-semibold tracking-tight text-fg-white sm:text-5xl">
+                <h1 className="mt-4 ox-account-heading">
                   {t('supportAgentPortal.title')}
                 </h1>
                 <p className="mt-4 max-w-3xl text-base leading-7 text-fg-slate sm:text-lg">
@@ -466,7 +489,7 @@ export default function SupportAgentPortalPage() {
                 <div className="mt-6 flex flex-wrap gap-3">
                   <button
                     type="button"
-                    disabled={savingAvailability || anyOnline || sectionErrors.employments}
+                    disabled={loading||activeEmployments.length===0||savingAvailability || anyOnline || sectionErrors.employments}
                     onClick={() => setGlobalAvailability(true)}
                     className="rounded-full bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:bg-surf-slate-700 disabled:text-fg-slate-muted"
                   >
@@ -474,7 +497,7 @@ export default function SupportAgentPortalPage() {
                   </button>
                   <button
                     type="button"
-                    disabled={savingAvailability || !anyOnline || sectionErrors.employments}
+                    disabled={loading||savingAvailability || !anyOnline || sectionErrors.employments}
                     onClick={() => setGlobalAvailability(false)}
                     className="rounded-full border border-veil/15 px-5 py-2.5 text-sm font-semibold text-fg-white transition hover:border-line-orange-400/75 disabled:cursor-not-allowed disabled:text-fg-slate-muted"
                   >
@@ -500,17 +523,17 @@ export default function SupportAgentPortalPage() {
               </div>
 
               <div className="grid gap-4 sm:grid-cols-3 xl:grid-cols-1">
-                <div className="rounded-3xl border border-veil/10 bg-white/[0.04] p-5">
+                <div className="ox-account-panel">
                   <p className="text-[11px] uppercase tracking-[0.2em] text-fg-slate-muted">{t('supportAgentPortal.activeRoles')}</p>
                   <p className="mt-3 text-4xl font-semibold text-fg-white">{activeRolesCount}</p>
                   <p className="mt-2 text-sm text-fg-slate-muted">{t('supportAgentPortal.activeRolesBody')}</p>
                 </div>
-                <div className="rounded-3xl border border-veil/10 bg-white/[0.04] p-5">
+                <div className="ox-account-panel">
                   <p className="text-[11px] uppercase tracking-[0.2em] text-fg-slate-muted">{t('supportAgentPortal.pendingApplications')}</p>
                   <p className="mt-3 text-4xl font-semibold text-fg-white">{pendingApplicationsCount}</p>
                   <p className="mt-2 text-sm text-fg-slate-muted">{t('supportAgentPortal.pendingApplicationsBody')}</p>
                 </div>
-                <div className="rounded-3xl border border-veil/10 bg-white/[0.04] p-5">
+                <div className="ox-account-panel">
                   <p className="text-[11px] uppercase tracking-[0.2em] text-fg-slate-muted">{t('supportAgentPortal.openOpportunities')}</p>
                   <p className="mt-3 text-4xl font-semibold text-fg-white">{openOpportunitiesCount}</p>
                   <p className="mt-2 text-sm text-fg-slate-muted">{t('supportAgentPortal.openOpportunitiesBody')}</p>
@@ -543,7 +566,7 @@ export default function SupportAgentPortalPage() {
                 body: t('supportAgentPortal.step3Body'),
               },
             ].map((step) => (
-              <div key={step.title} className="rounded-3xl border border-veil/10 bg-white/[0.04] p-5">
+              <div key={step.title} className="ox-account-panel">
                 <p className="text-sm font-semibold text-fg-white">{step.title}</p>
                 <p className="mt-2 text-sm leading-6 text-fg-slate">{step.body}</p>
               </div>
@@ -552,8 +575,8 @@ export default function SupportAgentPortalPage() {
 
           <div className="mt-10 grid gap-8 xl:grid-cols-[0.95fr_1.05fr]">
             <section className="space-y-8">
-              <div className="rounded-[1.75rem] border border-veil/10 bg-surf-slate-950/45 p-6 shadow-[0_24px_60px_rgba(0,0,0,0.28)]">
-                <div className="flex items-center justify-between gap-4">
+              <div className="ox-account-panel">
+                <div className="flex flex-wrap items-center justify-between gap-4">
                   <div>
                     <p className="text-sm font-semibold text-fg-white">{t('supportAgentPortal.activeSupportRoles')}</p>
                     <p className="mt-1 text-sm text-fg-slate-muted">{t('supportAgentPortal.activeSupportRolesBody')}</p>
@@ -578,7 +601,7 @@ export default function SupportAgentPortalPage() {
                     {employments.map((row) => (
                       <div
                         key={row.agent_id}
-                        className="rounded-3xl border border-veil/10 bg-white/[0.04] p-5"
+                        className="ox-account-panel"
                       >
                         <div className="flex flex-wrap items-start justify-between gap-3">
                           <div>
@@ -592,9 +615,9 @@ export default function SupportAgentPortalPage() {
                               </p>
                             )}
                           </div>
-                          <div className="text-right">
+                          <div className="text-end">
                             <span className={`inline-flex rounded-full border px-3 py-1 text-xs font-semibold ${statusBadge(row.status)}`}>
-                              {titleCase(row.status)}
+                              {t(`supportAgentPortal.recordLabels.${row.status}`,{defaultValue:titleCase(row.status)})}
                             </span>
                             <p className={`mt-3 text-sm font-medium ${row.is_available ? 'text-fg-emerald' : 'text-fg-slate-muted'}`}>
                               {row.is_available ? t('common.available') : t('common.unavailable')}
@@ -602,7 +625,7 @@ export default function SupportAgentPortalPage() {
                           </div>
                         </div>
                         <div className="mt-4 flex flex-wrap gap-4 text-sm text-fg-slate-muted">
-                          <span>{t('supportAgentPortal.role')} {titleCase(row.role)}</span>
+                          <span>{t('supportAgentPortal.role')} {t(`supportAgentPortal.recordLabels.${row.role}`,{defaultValue:titleCase(row.role)})}</span>
                           <span>{t('supportAgentPortal.hired')} {formatDate(row.hire_date) || '-'}</span>
                           <span>{t('supportAgentPortal.maxChats')} {row.max_concurrent_chats ?? '-'}</span>
                         </div>
@@ -621,8 +644,8 @@ export default function SupportAgentPortalPage() {
                 )}
               </div>
 
-              <div className="rounded-[1.75rem] border border-veil/10 bg-surf-slate-950/45 p-6 shadow-[0_24px_60px_rgba(0,0,0,0.28)]">
-                <div className="flex items-center justify-between gap-4">
+              <div className="ox-account-panel">
+                <div className="flex flex-wrap items-center justify-between gap-4">
                   <div>
                     <p className="text-sm font-semibold text-fg-white">{t('supportAgentPortal.myApplications')}</p>
                     <p className="mt-1 text-sm text-fg-slate-muted">{t('supportAgentPortal.myApplicationsBody')}</p>
@@ -643,16 +666,16 @@ export default function SupportAgentPortalPage() {
               ) : (
                 <div className="mt-6 space-y-4">
                   {applications.map((item) => (
-                      <div key={item.id} className="rounded-3xl border border-veil/10 bg-white/[0.04] p-5">
+                      <div key={item.id} className="ox-account-panel">
                         <div className="flex flex-wrap items-start justify-between gap-4">
                           <div>
                             <p className="text-lg font-semibold text-fg-white">{item.business_name}</p>
                             <p className="mt-1 text-sm text-fg-slate-muted">
-                              {item.job_title} · {titleCase(item.experience_level)}
+                              {item.job_title} · {t(`supportAgentPortal.${item.experience_level}`,{defaultValue:titleCase(item.experience_level)})}
                             </p>
                           </div>
                           <span className={`inline-flex rounded-full border px-3 py-1 text-xs font-semibold ${statusBadge(item.status)}`}>
-                            {titleCase(item.status)}
+                            {t(`supportAgentPortal.recordLabels.${item.status}`,{defaultValue:titleCase(item.status)})}
                           </span>
                         </div>
                         <div className="mt-3 flex flex-wrap gap-4 text-sm text-fg-slate-muted">
@@ -680,7 +703,7 @@ export default function SupportAgentPortalPage() {
               </div>
             </section>
 
-            <section className="rounded-[1.75rem] border border-veil/10 bg-surf-slate-950/45 p-6 shadow-[0_24px_60px_rgba(0,0,0,0.28)]">
+            <section className="ox-account-panel">
               <div className="flex flex-wrap items-end justify-between gap-4">
                 <div>
                   <p className="text-sm font-semibold text-fg-white">{t('supportAgentPortal.hiringBoard')}</p>
@@ -711,7 +734,7 @@ export default function SupportAgentPortalPage() {
 
               <SuggestDropdown
                 id="support-agent-business-search"
-                className="sd-theme-dark mt-6"
+                className="mt-6"
                 items={businessSuggestItems}
                 value={search}
                 onQueryChange={setSearch}
@@ -731,7 +754,7 @@ export default function SupportAgentPortalPage() {
               ) : (
                 <div className="mt-6 space-y-4">
                   {visibleOpportunities.map((item) => (
-                    <OpportunityCard key={item.business_id} item={item} onApply={openApply} t={t} applyDisabled={Boolean(sectionErrors.applications || sectionErrors.employments)} />
+                    <OpportunityCard key={item.business_id} item={item} onApply={openApply} t={t} applyDisabled={Boolean(loading||sectionErrors.opportunities||sectionErrors.applications || sectionErrors.employments)} />
                   ))}
                 </div>
               )}
@@ -739,7 +762,7 @@ export default function SupportAgentPortalPage() {
           </div>
 
           {(managedBusinesses.length > 0 || sectionErrors.managedBusinesses) && (
-            <section className="mt-10 rounded-[1.75rem] border border-veil/10 bg-surf-slate-950/45 p-6 shadow-[0_24px_60px_rgba(0,0,0,0.28)]">
+            <section className="mt-10 ox-account-panel">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
                   <p className="text-sm font-semibold text-fg-white">{t('supportAgentPortal.publishHiring')}</p>
@@ -753,7 +776,7 @@ export default function SupportAgentPortalPage() {
 
               <div className="mt-6 grid gap-5 xl:grid-cols-2">
                 {managedBusinesses.map((business) => (
-                  <article key={business.business_id} className="rounded-3xl border border-veil/10 bg-white/[0.04] p-5">
+                  <article key={business.business_id} className="ox-account-panel">
                     <div className="flex flex-wrap items-start justify-between gap-4">
                       <div>
                         <h3 className="text-lg font-semibold text-fg-white">{business.business_name}</h3>
@@ -852,7 +875,7 @@ export default function SupportAgentPortalPage() {
                       <button
                         type="button"
                         onClick={() => saveHiringProfile(business)}
-                        disabled={savingBusinessId === business.business_id || sectionErrors.managedBusinesses}
+                        disabled={loading||savingBusinessId!==null||sectionErrors.managedBusinesses}
                         className="inline-flex items-center gap-2 rounded-full bg-solid-orange px-4 py-2 text-sm font-semibold text-on-solid transition hover:bg-solid-orange-hover disabled:cursor-not-allowed disabled:bg-surf-slate-700 disabled:text-fg-slate-muted"
                       >
                         <SendHorizonal size={15} />
@@ -868,25 +891,9 @@ export default function SupportAgentPortalPage() {
       </div>
 
       {applyTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-surf-slate-950/80 p-4 backdrop-blur">
-          <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-[2rem] border border-veil/10 bg-surf-hex-07111e p-6 shadow-[0_30px_90px_rgba(0,0,0,0.45)]">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.22em] text-fg-orange-strong">{t('supportAgentPortal.applyToBusiness')}</p>
-                <h2 className="mt-3 text-2xl font-semibold text-fg-white">{applyTarget.business_name}</h2>
-                <p className="mt-2 text-sm leading-6 text-fg-slate">
-                  {t('supportAgentPortal.applyBody')}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={closeApply}
-                className="rounded-full border border-veil/10 px-3 py-1.5 text-sm text-fg-slate hover:border-line-orange-400/75 hover:text-fg-white"
-              >
-                {t('supportAgentPortal.close')}
-              </button>
-            </div>
-
+        <AccountDashboardDialog open onClose={closeApply} title={applyTarget.business_name}>
+          <p className="ox-account-lead">{t('supportAgentPortal.applyBody')}</p>
+          {error&&<p role="alert" className="text-fg-red-strong">{error}</p>}
             <form className="mt-6 space-y-4" onSubmit={submitApplication}>
               <div className="grid gap-4 sm:grid-cols-2">
                 <label className="block">
@@ -971,7 +978,7 @@ export default function SupportAgentPortalPage() {
                 </button>
                 <button
                   type="submit"
-                  disabled={submittingApplication || !form.jobTitle.trim() || sectionErrors.applications || sectionErrors.employments}
+                  disabled={loading||submittingApplication || !form.jobTitle.trim() || sectionErrors.opportunities||sectionErrors.applications || sectionErrors.employments}
                   className="inline-flex items-center gap-2 rounded-full bg-solid-orange px-5 py-2.5 text-sm font-semibold text-on-solid transition hover:bg-solid-orange-hover disabled:cursor-not-allowed disabled:bg-surf-slate-700 disabled:text-fg-slate-muted"
                 >
                   <SendHorizonal size={15} />
@@ -979,8 +986,7 @@ export default function SupportAgentPortalPage() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
+        </AccountDashboardDialog>
       )}
     </PageShell>
   );

@@ -39,6 +39,7 @@ export default function StationPinForm({ pinSet = false, onSaved }) {
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const mounted = useRef(true);
+  const submitLock=useRef(false);
 
   const clearSecrets = () => setForm({
     pin: '', repeatPin: '', currentPassword: '', totpCode: '',
@@ -50,6 +51,7 @@ export default function StationPinForm({ pinSet = false, onSaved }) {
 
   const submit = async (e) => {
     e.preventDefault();
+    if(submitLock.current||!mounted.current)return;
     setError(''); setNotice('');
     if (form.pin !== form.repeatPin) {
       clearSecrets();
@@ -57,7 +59,7 @@ export default function StationPinForm({ pinSet = false, onSaved }) {
       return;
     }
     const newPin = form.pin;
-    setBusy(true);
+    submitLock.current=true;setBusy(true);
     try {
       // The repeat value is never sent to the server.
       await api.post('/credit-cashback/pin', {
@@ -69,11 +71,12 @@ export default function StationPinForm({ pinSet = false, onSaved }) {
       if (mounted.current) setNotice(t('oxsteedVerify.stationPinSaved'));
       // The confirm flow uses the just-set PIN for its single retry,
       // then drops it. The settings surface ignores the value.
-      if (onSaved) await onSaved(newPin);
+      if (mounted.current && onSaved) await onSaved(newPin);
     } catch (err) {
       clearSecrets();
       if (mounted.current) setError(pinErrorMessage(t, err));
     } finally {
+      submitLock.current=false;
       if (mounted.current) setBusy(false);
     }
   };

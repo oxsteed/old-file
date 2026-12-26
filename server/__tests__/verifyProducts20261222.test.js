@@ -231,9 +231,17 @@ describe('printed card fulfillment', () => {
     expect(service).toContain('token: paidDue ? null : token');
     expect(service).toContain("paymentStatus === 'due'");
     expect(routes).toContain("'/print-jobs/:id/printed'");
-    expect(page).toContain('printedPaidStation');
+    // Paid reissues now display exact server currency/amount, not a hardcoded station price.
+    expect(page).toContain('capabilities.printedCardNextPriceMinor');
+    expect(page).toContain('capabilities.printedCardCurrency');
+    expect(page).toContain('moneyMinor(priceMinor,printCurrency,i18n.language)');
+    expect(page).toContain('printPaid&&!printStationId.trim()');
+    expect(page).toContain('!printPriceKnown');
+    expect(page).toContain("stationId: kind === 'printed_card' && printStationId");
+    expect(page).toMatch(/else if \(out\.printJob\?\.paymentStatus === 'due'\) \{\s*setNotice\(t\('oxsteedVerify\.printedOrdered'\)\);\s*\} else if \(out\.token\) \{/);
     expect(page).toContain('stationPrintTitle');
-    expect(page).toContain('paymentCollected');
+    expect(page).toContain("job.paymentStatus==='due'&&!paymentCollected[job.id]");
+    expect(page).toContain('paymentCollected: Boolean(paymentCollected[job.id])');
   });
   test('migration carries sessions, deliveries, print jobs, no biometric column', () => {
     for (const table of [
