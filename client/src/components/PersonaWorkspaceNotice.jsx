@@ -13,12 +13,16 @@ import { familyForMode, primaryRouteForFamily } from '../utils/personaNavigation
 // landing. A backed preference whose workspace is not ready (activation
 // incomplete, reporting without an audience) renders nothing: the setup
 // path in nav covers it.
-export default function PersonaWorkspaceNotice({ preferredMode, projection }) {
+export default function PersonaWorkspaceNotice({ preferredMode, projection, showUnavailable = false }) {
   const { t } = useTranslation();
   const { t: accessT } = useTranslation('common');
-  if (!projectionActive(projection)) return null;
+  if (!projectionActive(projection)) {
+    if (showUnavailable && projection?.status === 'temporary_failure') return <p role="status" className="ox-account-state">{accessT('progressiveAccess.home.workspaceLinksUnavailable')}</p>;
+    if (showUnavailable && projection?.status === 'restricted') return <p role="status" className="ox-account-state">{accessT('progressiveAccess.home.workspaceLinksUnavailableNoRetry')}</p>;
+    return null;
+  }
   if (!preferredMode || preferredMode === 'customer') return null;
-  if (!modeBackedByAccess(preferredMode, projection.access)) return null;
+  if (!modeBackedByAccess(preferredMode, projection.access)) return showUnavailable ? <p role="status" className="ox-account-state">{accessT('progressiveAccess.home.workspaceUnavailable')}</p> : null;
   const family = familyForMode(preferredMode);
   const primaryTo = family ? primaryRouteForFamily(family.id, projection) : null;
   if (family?.capability && !primaryTo) return null;

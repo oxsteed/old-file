@@ -5816,7 +5816,10 @@
       "statusPending": "An atant",
       "statusProcessing": "Ap trete",
       "statusPaid": "Peye"
-    }
+    },
+    "trialAccessNote": "Tout nouvo kont kòmanse ak aksè Pro gratis, ansanm ak zouti verifikasyon kont yo.",
+    "accountRecordsNote": "Estati kont èd ou, verifikasyon ak dosye règleman yo rete vizib nan aplikasyon an san ou pa bezwen konfigire yon kont peman.",
+    "backgroundCheckAccessNote": "Disponib pou tout kont, avèk oswa san Pro."
   },
   "adminUsers": {
     "list": {
@@ -8808,6 +8811,10 @@
       "sharedLoadFailed": "Nou pa t ka chaje enfòmasyon sa yo.",
       "sharedRetry": "Eseye ankò",
       "territoryInvitePageUnavailable": "Envitasyon sa a pa disponib ankò."
+    },
+    "toolOwner": {
+      "partialHistory": "Gen kèk dosye ki poko chaje. Kantite yo limite ak dosye ki parèt yo; total konplè yo pa disponib.",
+      "currencyUnavailable": "Total la pa disponib paske omwen yon rezèvasyon pa gen pri oswa lajan ki anrejistre."
     }
   },
   "franchiseIntakePage": {
@@ -9064,5 +9071,9 @@
   },
   "checkout": {
     "currencyUnsupported": "Peman nan mache a sipòte USD sèlman pou kounye a. Retounen nan panye ou epi sèvi ak yon panye an USD ki gen sèlman atik ak pri an USD anvan ou kòmanse peman. Panye sa a pa ka kòmanse yon nouvo peman."
+  },
+  "businessRoleDashboard": {
+    "pendingWorkspaces": "Espas travay annatant",
+    "pendingWorkspacesHint": "Afilyasyon sa yo annatant. Louvri Sant Biznis la pou tcheke estati yo; yo poko bay aksè nan espas travay la."
   }
 }

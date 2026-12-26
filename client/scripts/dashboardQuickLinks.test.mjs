@@ -22,6 +22,9 @@ const launchContext = vm.createContext({
   LAUNCH_VISIBILITY: { personalLifeDashboard: false },
   QuickPostHomeEntry: () => React.createElement('div', { 'data-quick-post-entry': '' }),
   formatCreditMinorUnits,
+  exactWhole: v=>v==null?null:BigInt(v),
+  formatMinorExact: formatCreditMinorUnits,
+  SectionLoadError: ()=>React.createElement('div',{role:'alert'}),
   formatFoodMoney: (amount, currency = 'USD') => formatCreditMinorUnits(amount, currency),
 });
 vm.runInContext(ts.transpileModule(`${launchSource}\nglobalThis.launchDashboard = LaunchCustomerDashboard;`, {
@@ -35,6 +38,7 @@ const launchProps = {
   activeJobs: [],
   foodOrders: [],
   wallets: [],
+  activityCounts:{jobs:0,orders:0},
   unreadMsgs: 0,
   unreadNotifs: 0,
   error: false,
@@ -90,5 +94,23 @@ test('all supported locales contain the Pro quick-link label', () => {
   for (const locale of ['en', 'es', 'fr', 'ht', 'ar']) {
     const catalog = JSON.parse(fs.readFileSync(new URL(`../src/locales/${locale}.json`, import.meta.url), 'utf8'));
     assert.equal(catalog.dashboard.customer.quickLinksPro, 'Pro', `${locale} is missing dashboard.customer.quickLinksPro`);
+  }
+});
+
+test('Account dashboard additions stay identical in both active display catalogs', () => {
+  const keys = [
+    'helperDashboard.trialAccessNote', 'helperDashboard.accountRecordsNote',
+    'helperDashboard.backgroundCheckAccessNote', 'dashboards.toolOwner.partialHistory',
+    'dashboards.toolOwner.currencyUnavailable', 'businessRoleDashboard.pendingWorkspaces',
+    'businessRoleDashboard.pendingWorkspacesHint',
+  ];
+  const get = (dict, key) => key.split('.').reduce((node, part) => node?.[part], dict);
+  for (const lang of ['en', 'es', 'fr', 'ht', 'ar']) {
+    const legacy = JSON.parse(fs.readFileSync(new URL(`../src/locales/${lang}.json`, import.meta.url)));
+    const common = JSON.parse(fs.readFileSync(new URL(`../src/i18n/locales/${lang}/common.json`, import.meta.url)));
+    for (const key of keys) {
+      assert.ok(typeof get(legacy, key) === 'string' && get(legacy, key).length, `${lang}:${key}`);
+      assert.equal(get(common, key), get(legacy,key), `${lang}:${key}`);
+    }
   }
 });

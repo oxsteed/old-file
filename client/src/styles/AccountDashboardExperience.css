@@ -1,0 +1,77 @@
+/* Dashboard body only, never shared navigation/footer. */
+.ox-dashboard-body { min-width:0; color:var(--color-text); overflow-wrap:anywhere; }
+.ox-dashboard-body :where(h1,h2,h3) { overflow-wrap:anywhere; }
+.ox-dashboard-body :where(button,input:not([type=checkbox]):not([type=radio]),select,textarea,summary) { min-height:44px; max-width:100%; }
+.ox-dashboard-body :where(button,summary) { min-width:44px; }
+.ox-dashboard-body :where(a[class*="underline"],a[class*="text-xs"]) { min-height:44px; display:inline-flex; align-items:center; }
+.ox-dashboard-body :where(button,input,select,textarea,a,summary):focus-visible { outline:2px solid var(--color-primary); outline-offset:2px; }
+.ox-dashboard-body :where(input,select,textarea) { min-width:0; }
+.ox-dashboard-body :where(.grid,.flex) > * { min-width:0; }
+.ox-dashboard-body .ox-dashboard-masthead { min-width:0; }
+.ox-dashboard-intro:empty { display:none; }
+.ox-dashboard-intro:not(:empty) { display:grid; gap:.75rem; margin-block:.5rem 1rem; }
+.ox-dashboard-meta { color:var(--color-text-muted); font-size:.875rem; line-height:1.45; }
+.ox-dashboard-stat-value { font-size:clamp(1.35rem,2.4vw,1.9rem); font-weight:750; letter-spacing:-.025em; line-height:1.2; overflow-wrap:anywhere; }
+.ox-dashboard-card { color:var(--color-text); background:var(--color-surface); border:1px solid var(--color-border); border-radius:var(--radius-xl); min-width:0; }
+.ox-dashboard-card-header { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.625rem; }
+.ox-dashboard-card-header h3 { font-size:1.05rem; line-height:1.4; overflow-wrap:anywhere; }
+.ox-dashboard-quick-actions > a { min-height:56px; background:var(--color-surface); border:1px solid var(--color-border-strong); border-radius:var(--radius-md); padding:.8rem 1rem; text-align:start; }
+.ox-dashboard-quick-actions > a:first-child { background:var(--color-action); color:var(--color-on-action); border-color:transparent; }
+.ox-dashboard-quick-actions > a:first-child :where(svg,span) { color:var(--color-on-action); }
+.ox-dashboard-quick-actions > a:first-child:hover { background:var(--color-action-hover); }
+.ox-dashboard-count-badge { margin-inline-start:auto; padding:.125rem .45rem; font-size:.75rem; font-variant-numeric:tabular-nums; }
+.ox-dashboard-money-lines { display:grid; gap:.25rem; font-size:clamp(1rem,1.8vw,1.45rem); }
+.ox-life-stat-row { flex-wrap:wrap; gap:.5rem; }
+.ox-life-card-body { min-width:0; }
+.ox-dashboard-list { list-style:disc; padding-inline-start:1.5rem; }
+.ox-dashboard-error { overflow-wrap:anywhere; }
+.ox-helper-dashboard .helper-dashboard-hero { background:var(--color-surface); border-color:var(--color-border); border-radius:var(--radius-xl); padding:clamp(1rem,3vw,1.75rem); gap:1rem; }
+.ox-helper-dashboard .helper-dashboard-hero__title { font-size:clamp(1.625rem,2.6vw,2.25rem); line-height:1.15; }
+.ox-helper-dashboard .helper-dashboard-customer-card__action { border-radius:var(--radius-md); min-height:44px; }
+.ox-helper-dashboard .helper-dashboard-customer-card__action--primary { background:var(--color-action); color:var(--color-on-action); }
+.ox-helper-dashboard .helper-dashboard-customer-card__action--primary:hover { background:var(--color-action-hover); }
+.ox-helper-dashboard .helper-dashboard-customer-card__action--primary svg { color:inherit; }
+.ox-dashboard-body .dashboard-tabs button { white-space:normal; text-transform:none; letter-spacing:normal; }
+.ox-dashboard-dialog-overlay { position:fixed; inset:0; z-index:100; display:grid; place-items:center; padding:1rem; background:rgb(0 0 0 / .6); }
+.ox-dashboard-dialog { width:min(100%,32rem); max-height:calc(100dvh - 2rem); overflow:auto; overscroll-behavior:contain; color:var(--color-text); background:var(--color-surface); border:1px solid var(--color-border); border-radius:var(--radius-xl); padding:clamp(1rem,4vw,1.5rem); }
+.ox-dashboard-dialog-heading { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.75rem; margin-block-end:1rem; }
+.ox-dashboard-dialog-heading h2 { font-size:1.125rem; font-weight:700; margin:0; min-width:0; }
+.ox-dashboard-dialog :where(button,input:not([type=checkbox]):not([type=radio]),select,textarea) { min-height:44px; max-width:100%; }
+.ox-dashboard-dialog :focus-visible { outline:2px solid var(--color-primary); outline-offset:2px; }
+@media(max-width:480px) {
+  .ox-dashboard-body :where(input:not([type=checkbox]):not([type=radio]),select,textarea) { font-size:1rem; }
+  .ox-dashboard-body .ox-dashboard-quick-actions,.ox-tool-dashboard .grid.grid-cols-2,.ox-dashboard-body .grid:has(>.customer-dashboard-summary-card) { grid-template-columns:minmax(0,1fr); }
+  .ox-dashboard-body .ox-dashboard-stat-value { font-size:1.4rem; }
+  .ox-dashboard-body .ox-account-actions > * { flex:1 1 100%; }
+  .ox-dashboard-dialog :where(input,select,textarea) { font-size:1rem; }
+}
+/* Never squeeze the helper's many real destination tabs into one row. */
+.ox-helper-dashboard .helper-dashboard-overview-area__tabs {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));
+  overflow:visible; gap:.35rem;
+}
+.ox-helper-dashboard .helper-dashboard-overview-area__tabs > button {
+  width:100%; white-space:normal; min-width:44px; min-height:44px;
+  overflow-wrap:anywhere; line-height:1.35; padding:.5rem .65rem;
+}
+.ox-helper-dashboard .helper-dashboard-overview-area__tabs > button[aria-current=page],
+html:not(.dark) .ox-helper-dashboard .helper-dashboard-customer-card__action--primary,
+[data-theme='light'] .ox-helper-dashboard .helper-dashboard-customer-card__action--primary {
+  background:var(--color-action); color:var(--color-on-action); border-color:transparent;
+}
+.ox-helper-dashboard .helper-dashboard-overview-area__tabs > button[aria-current=page]:hover,
+html:not(.dark) .ox-helper-dashboard .helper-dashboard-customer-card__action--primary:hover {
+  background:var(--color-action-hover);
+}
+@media(max-width:360px) {
+  .ox-life-dashboard > .grid.grid-cols-2 { grid-template-columns:minmax(0,1fr); }
+}
+@media(max-width:767px) {
+  .ox-helper-dashboard .helper-dashboard-overview-area__tabs { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .ox-helper-dashboard .helper-dashboard-hero { padding:.5rem; gap:.75rem; }
+  .ox-helper-dashboard .helper-dashboard-hero__main,
+  .ox-helper-dashboard .helper-dashboard-customer-card { padding:1rem; box-shadow:none; }
+  .ox-helper-dashboard .helper-dashboard-hero__eyebrow,
+  .ox-helper-dashboard .helper-dashboard-customer-card__eyebrow { letter-spacing:normal; }
+  .ox-helper-dashboard .helper-overview-summary-stats { grid-template-columns:minmax(0,1fr); }
+}

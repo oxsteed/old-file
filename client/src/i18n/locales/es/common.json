@@ -5816,7 +5816,10 @@
       "statusPending": "Pendiente",
       "statusProcessing": "En proceso",
       "statusPaid": "Pagado"
-    }
+    },
+    "trialAccessNote": "Todas las cuentas nuevas comienzan con acceso Pro gratuito, incluidas las herramientas de verificación de cuenta.",
+    "accountRecordsNote": "El estado de tu cuenta de ayudante, la verificación y los registros de liquidación siguen visibles en la aplicación sin necesidad de configurar una cuenta de pago.",
+    "backgroundCheckAccessNote": "Disponible en todas las cuentas, con o sin Pro."
   },
   "adminUsers": {
     "list": {
@@ -8808,6 +8811,10 @@
       "sharedLoadFailed": "No se pudo cargar esta información.",
       "sharedRetry": "Intentar de nuevo",
       "territoryInvitePageUnavailable": "Esta invitación ya no está disponible."
+    },
+    "toolOwner": {
+      "partialHistory": "Todavía faltan registros por cargar. Los recuentos se limitan a los registros mostrados; los totales completos no están disponibles.",
+      "currencyUnavailable": "No se puede mostrar un total porque al menos una reserva no tiene precio o moneda registrados."
     }
   },
   "franchiseIntakePage": {
@@ -9064,5 +9071,9 @@
   },
   "checkout": {
     "currencyUnsupported": "El pago del marketplace actualmente solo admite USD. Vuelve a tu carrito y usa un carrito en USD que contenga únicamente artículos con precio en USD antes de iniciar el pago. Este carrito no puede iniciar un nuevo pago."
+  },
+  "businessRoleDashboard": {
+    "pendingWorkspaces": "Espacios de trabajo pendientes",
+    "pendingWorkspacesHint": "Estas membresías están pendientes. Abre el Centro de negocios para consultar su estado; aún no conceden acceso al espacio de trabajo."
   }
 }
