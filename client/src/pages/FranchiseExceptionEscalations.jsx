@@ -37,7 +37,7 @@ export default function FranchiseExceptionEscalations({
     }
   }
 
-  if(readState!=="ready")return <section className="fr-detail-card" data-franchise-section="ExceptionEscalations"><h2 className="fr-detail-title">{copy("escalationTitle")}</h2>{readState==="loading"?<p role="status">{copy("sharedLoading")}</p>:<div role="alert" className="fr-detail-error">{copy("sharedLoadFailed")} {onRetry&&<button className="fr-btn-ghost" type="button" onClick={onRetry}>{copy("sharedRetry")}</button>}</div>}</section>;
+  if(readState!=="ready")return <section className="fr-detail-card" data-franchise-section="ExceptionEscalations"><h2 className="fr-detail-title">{copy("escalationTitle")}</h2>{readState==="loading"?<p role="status">{copy("sharedLoading")}</p>:<div role="alert" className="fr-detail-error">{copy("sharedLoadFailed")} {onRetry&&<button className="fr-btn-ghost" type="button" onClick={onRetry} data-track="ui.41b9c828a0.3">{copy("sharedRetry")}</button>}</div>}</section>;
   return (
     <section className="fr-detail-card" data-franchise-section="ExceptionEscalations">
       <div className="fr-detail-heading">

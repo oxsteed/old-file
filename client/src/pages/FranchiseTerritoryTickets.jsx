@@ -80,7 +80,7 @@ export default function FranchiseTerritoryTickets({
         </div>
       </div>
 
-      {readState==="loading"?<p role="status" className="fr-detail-empty">{copy("sharedLoading")}</p>:readState==="error"?<div role="alert" className="fr-detail-error">{copy("sharedLoadFailed")} {onRetry&&<button type="button" className="fr-btn-ghost" onClick={onRetry}>{copy("sharedRetry")}</button>}</div>:tickets.length === 0 ? (
+      {readState==="loading"?<p role="status" className="fr-detail-empty">{copy("sharedLoading")}</p>:readState==="error"?<div role="alert" className="fr-detail-error">{copy("sharedLoadFailed")} {onRetry&&<button type="button" className="fr-btn-ghost" onClick={onRetry} data-track="ui.7646bcf7dc.3">{copy("sharedRetry")}</button>}</div>:tickets.length === 0 ? (
         <p className="fr-detail-empty">{copy('ticketsEmpty')}</p>
       ) : (
         <>

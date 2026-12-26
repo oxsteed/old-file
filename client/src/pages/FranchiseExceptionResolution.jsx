@@ -165,7 +165,7 @@ export default function FranchiseExceptionResolution({
     }
   }
 
-  if(readState!=="ready")return <section className="fr-detail-card" data-franchise-section="ExceptionResolution"><h2 className="fr-detail-title">{copy("resolutionTitle")}</h2>{readState==="loading"?<p role="status">{copy("sharedLoading")}</p>:<div role="alert" className="fr-detail-error">{copy("sharedLoadFailed")} {onRetry&&<button className="fr-btn-ghost" type="button" onClick={onRetry}>{copy("sharedRetry")}</button>}</div>}</section>;
+  if(readState!=="ready")return <section className="fr-detail-card" data-franchise-section="ExceptionResolution"><h2 className="fr-detail-title">{copy("resolutionTitle")}</h2>{readState==="loading"?<p role="status">{copy("sharedLoading")}</p>:<div role="alert" className="fr-detail-error">{copy("sharedLoadFailed")} {onRetry&&<button className="fr-btn-ghost" type="button" onClick={onRetry} data-track="ui.4c732161d6.13">{copy("sharedRetry")}</button>}</div>}</section>;
   return (
     <section className="fr-detail-card" data-franchise-section="ExceptionResolution">
       <div className="fr-detail-heading">

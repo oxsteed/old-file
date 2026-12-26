@@ -126,7 +126,7 @@ export default function FranchiseStandards({
         </div>
       </div>
 
-      {canCurate&&guidesFailed&&<div role="alert" className="fr-detail-error">{copy("sharedLoadFailed")} <button className="fr-btn-ghost" type="button" onClick={()=>setGuideReload(n=>n+1)}>{copy("sharedRetry")}</button></div>}
+      {canCurate&&guidesFailed&&<div role="alert" className="fr-detail-error">{copy("sharedLoadFailed")} <button className="fr-btn-ghost" type="button" onClick={()=>setGuideReload(n=>n+1)} data-track="ui.38c01b89e3.8">{copy("sharedRetry")}</button></div>}
       {canCurate&&guides===null&&<p role="status" className="fr-detail-empty">{copy("sharedLoading")}</p>}
       {canCurate && onCurate && (
         <form onSubmit={submit} className="fr-doc-list" data-track="ui.38c01b89e3.3">

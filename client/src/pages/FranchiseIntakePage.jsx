@@ -201,7 +201,7 @@ function FranchiseIntakeContent() {
               <div className="fr-chip"><Flag size={15}/>{t('franchiseIntakePage.hero.badge')}</div>
               <h1>{t('franchiseIntakePage.hero.heading')}</h1>
               <p className="fr-muted">{t('franchiseIntakePage.hero.description')}</p>
-              {!authLoading&&<div>{user?<a className="fr-primary" href="#fr-intake-start">{t('dashboards.franchise.startApp')}</a>:<Link className="fr-primary" to="/login?next=/franchise/apply">{t('franchiseIntakePage.signInRequired.cta.signIn')}</Link>}</div>}
+              {!authLoading&&<div>{user?<a className="fr-primary" href="#fr-intake-start" data-track="ui.ecc5611e10.3">{t('dashboards.franchise.startApp')}</a>:<Link className="fr-primary" to="/login?next=/franchise/apply">{t('franchiseIntakePage.signInRequired.cta.signIn')}</Link>}</div>}
               <div className="fr-grid">
                 {heroCards.map(card=><div key={card.title} className="fr-panel"><h3 className="font-semibold">{card.title}</h3><p className="fr-muted text-sm">{card.body}</p></div>)}
               </div>

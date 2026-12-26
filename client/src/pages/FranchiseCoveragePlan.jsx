@@ -25,7 +25,7 @@ export default function FranchiseCoveragePlan({ coverage = null,readState="ready
           <p className="fr-detail-subtitle">{copy('coverageSubtitle')}</p>
         </div>
       </div>
-      {readState==="loading"?<p role="status" className="fr-detail-empty">{copy("sharedLoading")}</p>:(!coverage||readState==="error")&&<div role="alert" className="fr-detail-error">{copy("sharedLoadFailed")} {onRetry&&<button className="fr-btn-ghost" type="button" onClick={onRetry}>{copy("sharedRetry")}</button>}</div>}
+      {readState==="loading"?<p role="status" className="fr-detail-empty">{copy("sharedLoading")}</p>:(!coverage||readState==="error")&&<div role="alert" className="fr-detail-error">{copy("sharedLoadFailed")} {onRetry&&<button className="fr-btn-ghost" type="button" onClick={onRetry} data-track="ui.64cabac361.1">{copy("sharedRetry")}</button>}</div>}
 
       {!coverage ? (
         (coverage&&<p className="fr-detail-empty">{copy('coverageEmpty')}</p>)

@@ -900,7 +900,7 @@ function ApplicationDetailContent({ applicationId }) {
     }
   }
 
-  if (!detail) return <section className="fr-detail-card">{detailFailed ? <div role="alert" className="fr-detail-error">{copy("sharedLoadFailed")} <button type="button" className="fr-secondary" onClick={()=>setDetailReload(n=>n+1)}>{copy("sharedRetry")}</button></div> : <p role="status" className="fr-detail-empty">{copy("sharedLoading")}</p>}</section>;
+  if (!detail) return <section className="fr-detail-card">{detailFailed ? <div role="alert" className="fr-detail-error">{copy("sharedLoadFailed")} <button type="button" className="fr-secondary" onClick={()=>setDetailReload(n=>n+1)} data-track="ui.38155fa446.11">{copy("sharedRetry")}</button></div> : <p role="status" className="fr-detail-empty">{copy("sharedLoading")}</p>}</section>;
 
   const interviews = detail.interviews || [];
   const booked = interviews.find((slot) => slot.status === 'booked');

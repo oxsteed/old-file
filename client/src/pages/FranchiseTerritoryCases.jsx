@@ -101,7 +101,7 @@ export default function FranchiseTerritoryCases({
         </div>
       </div>
 
-      {readState==="loading"?<p role="status" className="fr-detail-empty">{copy("sharedLoading")}</p>:readState==="error"?<div role="alert" className="fr-detail-error">{copy("sharedLoadFailed")} {onRetry&&<button type="button" className="fr-btn-ghost" onClick={onRetry}>{copy("sharedRetry")}</button>}</div>:cases.length === 0 ? (
+      {readState==="loading"?<p role="status" className="fr-detail-empty">{copy("sharedLoading")}</p>:readState==="error"?<div role="alert" className="fr-detail-error">{copy("sharedLoadFailed")} {onRetry&&<button type="button" className="fr-btn-ghost" onClick={onRetry} data-track="ui.44c4e76140.2">{copy("sharedRetry")}</button>}</div>:cases.length === 0 ? (
         <p className="fr-detail-empty">{copy('casesEmpty')}</p>
       ) : (
         <>

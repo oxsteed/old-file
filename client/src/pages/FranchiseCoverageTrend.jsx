@@ -28,7 +28,7 @@ export default function FranchiseCoverageTrend({ trend = null,readState="ready",
           <p className="fr-detail-subtitle">{copy('trendSubtitle')}</p>
         </div>
       </div>
-      {readState==="loading"?<p role="status" className="fr-detail-empty">{copy("sharedLoading")}</p>:(!trend||readState==="error")&&<div role="alert" className="fr-detail-error">{copy("sharedLoadFailed")} {onRetry&&<button className="fr-btn-ghost" type="button" onClick={onRetry}>{copy("sharedRetry")}</button>}</div>}
+      {readState==="loading"?<p role="status" className="fr-detail-empty">{copy("sharedLoading")}</p>:(!trend||readState==="error")&&<div role="alert" className="fr-detail-error">{copy("sharedLoadFailed")} {onRetry&&<button className="fr-btn-ghost" type="button" onClick={onRetry} data-track="ui.220ca86831.1">{copy("sharedRetry")}</button>}</div>}
 
       {!trend ? (
         (trend&&<p className="fr-detail-empty">{copy('trendEmpty')}</p>)
