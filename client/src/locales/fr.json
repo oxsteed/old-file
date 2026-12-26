@@ -8881,6 +8881,10 @@
     }
   },
   "helpersDir": {
+    "cityStateLabel": "Ville ou région",
+    "postalUnavailable": "Le code postal {{zip}} ne peut pas être recherché sans localisation résolue. Saisissez une ville ou région.",
+    "addLocationHint": "Ajoutez une ville ou région pour trouver des prestataires près de chez vous.",
+    "loadedCount": "{{count}} prestataires chargés affichés",
     "title": "Trouvez un prestataire local",
     "subtitle": "Parcourez les prestataires locaux vérifiés dans votre région",
     "searchPlaceholder": "Rechercher par compétence ou nom…",
@@ -9029,6 +9033,8 @@
     "compareLimit": "Comparez jusqu’à 3 aidants"
   },
   "jobsDir": {
+    "loadedCount": "{{count}} missions chargées affichées",
+    "noLoadedMatches": "Aucune mission correspondante sur les pages chargées. Chargez-en davantage pour poursuivre la recherche.",
     "metaTitle": "Parcourir les missions ouvertes",
     "metaDescription": "Trouvez des missions locales publiées par des particuliers et des entreprises. Soumissionnez sur des travaux qui correspondent à vos compétences, votre disponibilité et votre budget.",
     "heroEyebrow": "Missions OxSteed",

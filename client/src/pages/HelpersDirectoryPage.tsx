@@ -38,7 +38,14 @@ import { getPublicSiteUrl } from '../utils/seoDescription';
 import { fetchHelpers } from '../api/helpers';
 import api from '../api/axios';
 import toast from 'react-hot-toast';
+import { formatMajorExact, currencyCode } from '../lib/creditCustomerRead';
 import PageMeta from '../components/PageMeta';
+import DirectoryDrawer from '../components/explore/DirectoryDrawer';
+import useDirectoryPages from '../components/explore/useDirectoryPages';
+import useAuth from '../hooks/useAuth';
+import { currentAuthEpoch } from '../api/authSessionEpoch';
+import '../styles/ExploreExperience.css';
+import '../styles/ExploreDirectory.css';
 
 const PAGE_SIZE = 9;
 
@@ -162,69 +169,6 @@ const CardSkeleton: React.FC = () => (
 );
 
 // ── Mobile filter drawer ──────────────────────────────────────────────────────
-const FilterDrawer: React.FC<{
-  open: boolean;
-  onClose: () => void;
-  children: React.ReactNode;
-  activeCount: number;
-}> = ({ open, onClose, children, activeCount }) => {
-  const { t } = useTranslation();
-  useEffect(() => {
-    document.body.style.overflow = open ? 'hidden' : '';
-    return () => { document.body.style.overflow = ''; };
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
-
-  if (!open) return null;
-
-  return (
-    <div className="fixed inset-0 z-50 flex flex-col" role="dialog" aria-modal="true" aria-label={t('helpersDir.filters')}>
-      <div className="absolute inset-0 bg-black/70" onClick={onClose} aria-hidden="true" />
-      <div className="relative mt-auto bg-surf-gray-950 rounded-t-2xl flex flex-col max-h-[90vh] shadow-2xl">
-        {/* Handle */}
-        <div className="flex justify-center pt-3 pb-1 flex-shrink-0">
-          <div className="w-10 h-1 rounded-full bg-surf-gray-700" aria-hidden="true" />
-        </div>
-        {/* Drawer header */}
-        <div className="flex items-center justify-between px-4 py-3 border-b border-line-gray-800 flex-shrink-0">
-          <h2 className="font-semibold text-fg-white flex items-center gap-2">
-            {t('helpersDir.filters')}
-            {activeCount > 0 && (
-              <span className="w-5 h-5 rounded-full bg-solid-brand text-on-solid text-xs flex items-center justify-center font-bold">
-                {activeCount}
-              </span>
-            )}
-          </h2>
-          <button
-            onClick={onClose}
-            className="p-1.5 rounded-lg text-fg-gray-muted hover:text-fg-white hover:bg-surf-gray-800 transition-colors"
-            aria-label={t('common.close')} data-track="ui.184cdf1d7c.1"
-          >
-            <X className="w-5 h-5" aria-hidden="true" />
-          </button>
-        </div>
-        <div className="overflow-y-auto flex-1 p-4">
-          {children}
-        </div>
-        <div className="px-4 py-3 border-t border-line-gray-800 flex-shrink-0">
-          <button
-            onClick={onClose}
-            className="w-full py-3 bg-solid-brand hover:bg-solid-brand-hover text-on-solid font-semibold rounded-xl transition-colors" data-track="ui.184cdf1d7c.2"
-          >
-            {t('helpersDir.showResults')}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-};
-
 // ── Skill tile grid ───────────────────────────────────────────────────────────
 const SkillTileGrid: React.FC<{
   tiles: ReturnType<typeof getSkillTilesTranslated>;
@@ -232,13 +176,15 @@ const SkillTileGrid: React.FC<{
   onSelect: (id: string | null) => void;
 }> = ({ tiles, selectedId, onSelect }) => {
   const { t } = useTranslation();
+  const [expanded, setExpanded] = useState(false);
   return (
-  <section className="bg-surf-gray-900 border-b border-line-gray-800" aria-label={t('helpersDir.browseBySkill')}>
+  <section className="ox-directory-categories bg-surf-gray-900 border-b border-line-gray-800" aria-label={t('helpersDir.browseBySkill')}>
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
       <p className="text-xs font-semibold text-fg-gray-muted uppercase tracking-widest mb-4">
         {t('helpersDir.browseBySkill')}
       </p>
-      <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10 gap-2">
+      <button type="button" className="ox-directory-category-toggle ox-explore-action ox-explore-action--secondary" aria-expanded={expanded} onClick={() => setExpanded(v => !v)}>{t('helpersDir.browseBySkill')} <ChevronDown aria-hidden="true" size={16} /></button>
+        <div className={"ox-directory-tiles grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10 gap-2 "+(expanded ? "ox-directory-tiles-expanded" : "")}>
         {tiles.map((tile) => {
           const active = selectedId === tile.id;
           return (
@@ -324,6 +270,9 @@ const SubSkillStrip: React.FC<{
 const DirectoryHero: React.FC<{
   searchValue: string;
   onSearch: (v: string) => void;
+  onCategory: (key: string) => void;
+  onTile: (id: string) => void;
+  onSkill: (skill: string) => void;
   categoryLabels: { key: string; label: string }[];
   tiles?: { id: string; label: string; icon?: React.ReactNode }[];
   entryPoint?: 'helpers' | 'direct';
@@ -331,6 +280,9 @@ const DirectoryHero: React.FC<{
 }> = ({
   searchValue,
   onSearch,
+  onCategory,
+  onTile,
+  onSkill,
   categoryLabels,
   tiles,
   entryPoint = 'helpers',
@@ -339,7 +291,7 @@ const DirectoryHero: React.FC<{
   const { t } = useTranslation();
   const isDirect = entryPoint === 'direct';
   return (
-  <div className="relative bg-surf-gray-900 border-b border-line-gray-800 overflow-hidden">
+  <div className={`ox-directory-hero relative bg-surf-gray-900 border-b border-line-gray-800 ${isDirect ? "" : "ox-explore-hero"}`}>
     {/* BG texture */}
     <div className="absolute inset-0 opacity-5" aria-hidden="true">
       <svg width="100%" height="100%">
@@ -353,7 +305,7 @@ const DirectoryHero: React.FC<{
     </div>
     <div className="absolute inset-y-0 left-0 w-1 bg-brand-500" aria-hidden="true" />
 
-    <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14">
+    <div className={`ox-directory-hero-content relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14 ${isDirect ? "" : "ox-explore-hero"}`}>
       <div className="max-w-2xl">
         <div className="flex items-center gap-2 mb-3">
           <Sparkles className="w-4 h-4 text-fg-brand-muted" aria-hidden="true" />
@@ -361,10 +313,10 @@ const DirectoryHero: React.FC<{
             {isDirect ? t('directCatalog.skillsDirectoryEyebrow', { defaultValue: 'OxSteed Direct' }) : t('helpersDir.heroEyebrow')}
           </span>
         </div>
-        <h1 className="text-3xl sm:text-4xl font-bold text-fg-white leading-tight">
+        <h1 className={`ox-directory-title text-3xl sm:text-4xl font-bold text-fg-white leading-tight ${isDirect ? "" : "ox-explore-title"}`}>
           {isDirect ? t('directCatalog.skillsDirectoryTitle', { defaultValue: 'Find the right skills and helpers' }) : t('helpersDir.heroTitle')}
         </h1>
-        <p className="text-fg-gray-muted mt-2 text-base leading-relaxed">
+        <p className={`ox-directory-subtitle text-fg-gray-muted mt-2 text-base leading-relaxed ${isDirect ? "" : "ox-explore-subtitle"}`}>
           {isDirect ? t('directCatalog.skillsDirectorySubtitle', { defaultValue: 'Browse trusted helper skills connected to Direct work.' }) : t('helpersDir.heroSubtitle')}
         </p>
 
@@ -373,6 +325,9 @@ const DirectoryHero: React.FC<{
           <SearchBar
             value={searchValue}
             onChange={onSearch}
+            onCategory={onCategory}
+            onTile={onTile}
+            onSkill={onSkill}
             placeholder={t('helpersDir.heroSearchPlaceholder')}
             tiles={tiles}
             categories={categoryLabels}
@@ -389,12 +344,12 @@ const DirectoryHero: React.FC<{
         </div>
 
         {/* Popular categories */}
-        <div className="mt-4 flex flex-wrap gap-2">
+        <div className="ox-directory-hero-shortcuts mt-4 flex flex-wrap gap-2">
           {categoryLabels.map(({ key, label }) => (
             <button
               key={key}
               type="button"
-              onClick={() => onSearch(key)}
+              onClick={() => { onSearch(''); onCategory(key); }}
               className="min-h-[44px] px-3 py-1.5 bg-surf-gray-800 hover:bg-surf-gray-700 border border-line-gray-700 rounded-full text-xs text-fg-gray hover:text-fg-white transition-colors" data-track="ui.184cdf1d7c.6"
             >
               {label}
@@ -452,9 +407,9 @@ function getInitialState(): { filters: DirectoryFilters; tileId: string | null }
   const lngParam  = params.get('lng');
   const radParam  = params.get('radius');
   if (latParam && lngParam) {
-    const lat = parseFloat(latParam);
-    const lng = parseFloat(lngParam);
-    if (!isNaN(lat) && !isNaN(lng) && !(lat === 0 && lng === 0)) {
+    const lat = Number(latParam);
+    const lng = Number(lngParam);
+    if (Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && !(lat === 0 && lng === 0)) {
       filters.lat = lat;
       filters.lng = lng;
     }
@@ -469,7 +424,7 @@ function getInitialState(): { filters: DirectoryFilters; tileId: string | null }
   // ── requiredSkillIds from job ──
   const skillIdsParam = params.get('requiredSkillIds');
   if (skillIdsParam) {
-    const ids = skillIdsParam.split(',').map(id => parseInt(id, 10)).filter(Number.isInteger);
+    const ids = skillIdsParam.split(',').map(id => Number(id)).filter(id => Number.isSafeInteger(id) && id > 0);
     filters.requiredSkillIds = ids;
   }
 
@@ -494,6 +449,10 @@ function mergeGridItems(
 
 // ── Main page ─────────────────────────────────────────────────────────────────
 const HelpersDirectoryPage: React.FC<{ entryPoint?: 'helpers' | 'direct' }> = ({ entryPoint = 'helpers' }) => {
+  const { user } = useAuth();
+  return <HelpersDirectory key={JSON.stringify([entryPoint, user?.id, currentAuthEpoch()])} entryPoint={entryPoint} />;
+};
+const HelpersDirectory: React.FC<{ entryPoint: 'helpers' | 'direct' }> = ({ entryPoint }) => {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const [, setSearchParams] = useSearchParams();
@@ -503,11 +462,15 @@ const HelpersDirectoryPage: React.FC<{ entryPoint?: 'helpers' | 'direct' }> = ({
   const [{ filters: _initFilters, tileId: _initTileId }] = useState(() => {const defaults=getInitialState();return savedList && (!window.location.search || window.location.search===savedList.search) ? {filters:{...defaults.filters,...savedList.filters},tileId:savedList.tileId} : defaults;});
   const [filters, setFilters]           = useState<DirectoryFilters>(_initFilters);
   const [sort, setSort]                 = useState<SortOption>(savedList?.sort || 'best_match');
-  const [helpers, setHelpers]           = useState<HelperCardData[]>([]);
-  const [businesses, setBusinesses]     = useState<HelperCardData[]>([]);
-  const [total, setTotal]               = useState(0);
-  const [page, setPage]                 = useState(1);
-  const [loadState, setLoadState]       = useState<'loading' | 'success' | 'error'>('loading');
+  const scope = JSON.stringify([filters, sort, entryPoint, currentAuthEpoch()]);
+  const request = useCallback(async (p: number) => {
+    const res = await fetchHelpers(filters, sort, p, PAGE_SIZE, filters.requiredSkillIds);
+    return { rows: res.helpers, extras: res.businesses ?? [], total: res.total, limit: PAGE_SIZE };
+  }, [filters, sort]);
+  const directory = useDirectoryPages(scope, request, Math.min(5, Math.max(1, savedList?.page || 1)));
+  const helpers: HelperCardData[] = directory.rows;
+  const businesses: HelperCardData[] = directory.extras;
+  const { total, page, state: loadState, hasMore } = directory;
   const [drawerOpen, setDrawerOpen]     = useState(false);
   const [selectedTileId, setSelectedTileId] = useState<string | null>(_initTileId);
   // Group 1, items 4-5: provider shortlist (saved helpers, server-backed)
@@ -519,6 +482,7 @@ const HelpersDirectoryPage: React.FC<{ entryPoint?: 'helpers' | 'direct' }> = ({
   const [saveNoteTarget, setSaveNoteTarget] = useState<{ id: string; name: string } | null>(null);
   const [saveNoteDraft, setSaveNoteDraft] = useState('');
   const [saveNoteBusy, setSaveNoteBusy] = useState(false);
+  const noteLock = useRef(false);
   const [saveNoteError, setSaveNoteError] = useState(false);
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [showComparison, setShowComparison] = useState(false);
@@ -559,7 +523,8 @@ const HelpersDirectoryPage: React.FC<{ entryPoint?: 'helpers' | 'direct' }> = ({
   }, [savedByHelper, loadSaved, helpers, businesses]);
 
   const confirmSaveHelper = useCallback(async () => {
-    if (!saveNoteTarget || saveNoteBusy) return;
+    if (!saveNoteTarget || noteLock.current) return;
+    noteLock.current = true;
     setSaveNoteBusy(true);
     setSaveNoteError(false);
     try {
@@ -577,6 +542,7 @@ const HelpersDirectoryPage: React.FC<{ entryPoint?: 'helpers' | 'direct' }> = ({
       // lost to a transient failure.
       setSaveNoteError(true);
     } finally {
+      noteLock.current = false;
       setSaveNoteBusy(false);
     }
   }, [saveNoteTarget, saveNoteBusy, saveNoteDraft, loadSaved]);
@@ -598,36 +564,6 @@ const HelpersDirectoryPage: React.FC<{ entryPoint?: 'helpers' | 'direct' }> = ({
   }, [compareIds, t]);
 
   useEffect(()=>{saveNavigationState('helpers:'+entryPoint,{filters,sort,page,tileId:selectedTileId,search:rememberedSearch});},[filters,sort,page,selectedTileId,entryPoint,rememberedSearch]);
-
-  // Debounce filter/sort changes; skip debounce on first render for instant load
-  const debounceRef  = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const initialSignature = useRef(JSON.stringify([filters,sort]));
-  const loadSequence = useRef(0);
-
-  const load = useCallback(async (f: DirectoryFilters, s: SortOption, p: number, append = false) => {
-    const sequence=++loadSequence.current;
-    setLoadState('loading');
-    try {
-      const res = await fetchHelpers(f, s, p, PAGE_SIZE, f.requiredSkillIds);
-      if(sequence!==loadSequence.current)return;
-      setHelpers((prev) => append ? [...prev, ...res.helpers] : res.helpers);
-      // Businesses are only included on page 1 (first load / filter change)
-      if (!append) setBusinesses(res.businesses ?? []);
-      setTotal(res.total);
-      setLoadState('success');
-    } catch {
-      if(sequence===loadSequence.current)setLoadState('error');
-    }
-  }, []);
-
-  // Rebuild only the previously opened pages; results are freshly authorized.
-  useEffect(() => {
-    let active=true;
-    const initial=JSON.stringify([filters,sort])===initialSignature.current;
-    const run=async()=>{const target=initial?Math.min(5,Math.max(1,savedList?.page||1)):1;for(let p=1;p<=target&&active;p++){await load(filters,sort,p,p>1);if(active)setPage(p);}};
-    debounceRef.current=setTimeout(run,initial?0:300);
-    return()=>{active=false;loadSequence.current++;if(debounceRef.current)clearTimeout(debounceRef.current);};
-  }, [filters,sort,load]);
 
   // Keep the URL shareable: mirror the main in-session filters (query,
   // skill tile / categories, location, availability) back into the query
@@ -666,6 +602,10 @@ const HelpersDirectoryPage: React.FC<{ entryPoint?: 'helpers' | 'direct' }> = ({
 
   const updateFilters = useCallback((partial: Partial<DirectoryFilters>) => {
     setFilters((prev) => ({ ...prev, ...partial }));
+    if (partial.categories !== undefined) setSelectedTileId((id) => {
+      const tile = SKILL_TILES.find(x => x.id === id);
+      return tile && partial.categories?.length === 1 && partial.categories[0] === tile.category ? id : null;
+    });
   }, []);
 
   const resetFilters = useCallback(() => {
@@ -735,15 +675,11 @@ const HelpersDirectoryPage: React.FC<{ entryPoint?: 'helpers' | 'direct' }> = ({
   })();
 
   const displayed = mergeGridItems(sortedHelpers, filteredBusinesses);
-  const hasMore          = helpers.length < total;
   const activeFilterCount = countActiveFilters(filters);
+  useEffect(() => { setCompareIds([]); setShowComparison(false); }, [scope]);
   const isDirect = entryPoint === 'direct';
 
-  const handleShowMore = useCallback(() => {
-    const nextPage = page + 1;
-    setPage(nextPage);
-    load(filters, sort, nextPage, true);
-  }, [filters, sort, page, load]);
+  const handleShowMore = directory.showMore;
 
   const handleMessage = useCallback((id: string) => {
     if (id.startsWith('biz_')) {
@@ -771,11 +707,15 @@ const HelpersDirectoryPage: React.FC<{ entryPoint?: 'helpers' | 'direct' }> = ({
         return { name: helper.businessName || helper.ownerName, url: absolute };
       }))} />
 
+      <div className={isDirect ? "ox-directory-direct" : "ox-directory ox-explore-container"}>
       {/* Hero + search */}
       <DirectoryHero
         entryPoint={entryPoint}
         searchValue={filters.query}
         onSearch={(q) => updateFilters({ query: q })}
+        onTile={handleTileSelect}
+        onCategory={(key) => { setSelectedTileId(null); updateFilters({ categories: [key as DirectoryFilters['categories'][number]], skills: [] }); }}
+        onSkill={(skill) => { setSelectedTileId(null); updateFilters({ categories: [], skills: [skill] }); }}
         categoryLabels={categoryHeroChips}
         tiles={translatedTiles}
         filters={filters}
@@ -795,17 +735,17 @@ const HelpersDirectoryPage: React.FC<{ entryPoint?: 'helpers' | 'direct' }> = ({
       )}
 
       {/* ZIP notice - shown when a skill is selected but no zip is entered */}
-      {selectedTile && !filters.zipCode && (
+      {selectedTile && !filters.locationText && filters.lat == null && (
         <div className="bg-surf-gray-900/60 border-b border-line-gray-800">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex items-center gap-2 text-xs text-fg-gray-muted">
             <MapPin className="w-3.5 h-3.5 text-fg-brand-muted flex-shrink-0" aria-hidden="true" />
-            {t('helpersDir.addZipHint')}
+            {t('helpersDir.addLocationHint')}
           </div>
         </div>
       )}
 
       {/* Mobile filter bar */}
-      <div className="lg:hidden sticky top-[3.75rem] z-20 min-w-0 bg-surf-gray-950/95 backdrop-blur border-b border-line-gray-800 px-4 py-2.5 flex items-center gap-3">
+      <div className="ox-directory-mobile-tools lg:hidden sticky top-[3.75rem] z-20 min-w-0 bg-surf-gray-950/95 backdrop-blur border-b border-line-gray-800 px-4 py-2.5 flex items-center gap-3">
         <button
           onClick={() => setDrawerOpen(true)}
           className="flex min-h-[44px] shrink-0 items-center gap-2 px-4 py-2 rounded-xl bg-surf-gray-800 border border-line-gray-700 text-sm text-fg-gray-strong hover:bg-surf-gray-700 transition-colors"
@@ -829,14 +769,14 @@ const HelpersDirectoryPage: React.FC<{ entryPoint?: 'helpers' | 'direct' }> = ({
           <SortControls
             value={sort}
             onChange={setSort}
-            resultCount={total}
+            resultCount={loadState === "loading" || loadState === "error" ? null : businesses.length > 0 ? displayed.length : total} partial={businesses.length > 0}
           />
         </div>
       </div>
 
       {/* Page body */}
       <main
-        className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8"
+        className="ox-directory-results max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8"
         id="main-content"
       >
         <div className="flex gap-8">
@@ -846,7 +786,7 @@ const HelpersDirectoryPage: React.FC<{ entryPoint?: 'helpers' | 'direct' }> = ({
             className="hidden lg:block w-72 flex-shrink-0"
             aria-label={t('helpersDir.filterAsideAria')}
           >
-            <div className="sticky top-6">
+            <div className={`ox-directory-filters sticky top-6 ${isDirect ? "" : "ox-explore-panel"}`}>
               <FilterPanel
                 filters={filters}
                 onChange={updateFilters}
@@ -859,11 +799,11 @@ const HelpersDirectoryPage: React.FC<{ entryPoint?: 'helpers' | 'direct' }> = ({
           <div className="flex-1 min-w-0 space-y-5">
 
             {/* Sort + active tags - desktop */}
-            <div className="hidden lg:flex flex-col gap-3">
+            <div className={`ox-directory-toolbar hidden lg:flex flex-col gap-3 ${isDirect ? "" : "ox-explore-panel"}`}>
               <SortControls
                 value={sort}
                 onChange={setSort}
-                resultCount={total}
+                resultCount={loadState === "loading" || loadState === "error" ? null : businesses.length > 0 ? displayed.length : total} partial={businesses.length > 0}
               />
               <ActiveFilterTags filters={filters} onChange={updateFilters} />
             </div>
@@ -936,13 +876,13 @@ const HelpersDirectoryPage: React.FC<{ entryPoint?: 'helpers' | 'direct' }> = ({
                         <tr className="border-b border-line-gray-800">
                           <td className="p-2 text-fg-gray-muted">{t('helpersDir.comparePrice')}</td>
                           {displayed.filter((h) => compareIds.includes(h.id)).map((h) => (
-                            <td key={h.id} className="p-2">{h.startingPrice != null ? `$${h.startingPrice}` : '—'}</td>
+                            <td key={h.id} className="p-2">{h.startingPriceExactUnit !== 'hour' || !currencyCode(h.currencyCode) || h.startingPriceExact == null ? t('helpersDir.getQuote') : formatMajorExact(h.startingPriceExact, h.currencyCode, i18n.language) + t('helpersDir.perHour')}</td>
                           ))}
                         </tr>
                         <tr className="border-b border-line-gray-800">
                           <td className="p-2 text-fg-gray-muted">{t('helpersDir.compareServices')}</td>
                           {displayed.filter((h) => compareIds.includes(h.id)).map((h) => (
-                            <td key={h.id} className="p-2">{(h.topServices || []).slice(0, 3).join(', ') || '—'}</td>
+                            <td key={h.id} className="p-2">{(h.topServices || []).slice(0, 3).map(s => typeof s === 'string' ? s : s.name).join(', ') || '—'}</td>
                           ))}
                         </tr>
                         <tr>
@@ -959,9 +899,9 @@ const HelpersDirectoryPage: React.FC<{ entryPoint?: 'helpers' | 'direct' }> = ({
             )}
 
             {/* Grid */}
-            {loadState === 'loading' && displayed.length === 0 ? (
+            {loadState === 'loading' ? (
               <div
-                className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5"
+                className="ox-directory-grid grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5"
                 aria-busy="true"
                 aria-label={t('helpersDir.loadingHelpersAria')}
               >
@@ -970,32 +910,32 @@ const HelpersDirectoryPage: React.FC<{ entryPoint?: 'helpers' | 'direct' }> = ({
                 ))}
               </div>
             ) : loadState === 'error' ? (
-              <div className="text-center py-16 text-fg-gray-muted">
+              <div className={`ox-directory-error text-center py-16 text-fg-gray-muted ${isDirect ? "" : "ox-explore-state"}`} role="alert">
                 <p className="text-lg font-medium text-fg-white mb-2">{t('errors.generic')}</p>
                 <p className="text-sm mb-4">{t('helpersDir.loadError')}</p>
                 <button
-                  onClick={() => load(filters, sort, 1)}
+                  onClick={directory.reload}
                   className="px-6 py-2.5 rounded-xl bg-solid-brand hover:bg-solid-brand-hover text-on-solid font-medium text-sm transition-colors" data-track="ui.184cdf1d7c.8"
                 >
                   {t('common.retry')}
                 </button>
               </div>
-            ) : displayed.length === 0 ? (
+            ) : displayed.length === 0 && !hasMore ? (
               <EmptyState
                 query={filters.query}
                 hasFilters={activeFilterCount > 0}
                 onReset={resetFilters}
                 selectedCategory={selectedTile?.category}
                 translatedTiles={translatedTiles}
-                maxDistance={filters.maxDistance}
+                maxDistance={filters.lat != null && filters.lng != null ? filters.maxDistance : undefined}
                 onExpandRadius={() => updateFilters({ maxDistance: Math.min((filters.maxDistance || 25) * 2, 100) })}
               />
             ) : (
               <>
                 <div
-                  className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5"
+                  className="ox-directory-grid grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5"
                   role="list"
-                  aria-label={t('helpersDir.helpersFoundAria', { count: total })}
+                  aria-label={t('helpersDir.helpersFoundAria', { count: displayed.length })}
                 >
                   {displayed.map((helper) => (
                     <div key={helper.id} role="listitem">
@@ -1012,21 +952,22 @@ const HelpersDirectoryPage: React.FC<{ entryPoint?: 'helpers' | 'direct' }> = ({
                   ))}
                 </div>
 
+                {loadState === 'append-error' && <p role="alert">{t('helpersDir.loadError')}</p>}
                 {/* Load more */}
                 {hasMore && (
                   <div className="flex justify-center pt-4">
                     <button
                       onClick={handleShowMore}
-                      disabled={loadState === 'loading'}
+                      disabled={loadState === 'appending'}
                       className="flex items-center gap-2 px-8 py-3 rounded-xl border border-line-gray-700 text-fg-gray hover:bg-surf-gray-800 hover:text-fg-white transition-colors text-sm font-medium disabled:opacity-85"
                       aria-label={t('helpersDir.loadMoreHelpersAria', {
-                        count: total - displayed.length,
+                        count: Math.max(0, (total ?? 0) - helpers.length),
                       })} data-track="ui.184cdf1d7c.9"
                     >
-                      {loadState === 'loading' ? t('common.loading') : t('helpersDir.showMore')}
+                      {loadState === 'appending' ? t('common.loading') : loadState === 'append-error' ? t('common.retry') : t('helpersDir.showMore')}
                       <ChevronDown className="w-4 h-4" aria-hidden="true" />
                       <span className="text-fg-gray-muted text-xs">
-                        {t('helpersDir.moreCount', { count: total - displayed.length })}
+                        {t('helpersDir.moreCount', { count: Math.max(0, (total ?? 0) - helpers.length) })}
                       </span>
                     </button>
                   </div>
@@ -1044,6 +985,7 @@ const HelpersDirectoryPage: React.FC<{ entryPoint?: 'helpers' | 'direct' }> = ({
         </div>
       </main>
 
+      </div>
       <Footer />
 
       {/* G1-A5: save-with-note dialog */}
@@ -1095,7 +1037,7 @@ const HelpersDirectoryPage: React.FC<{ entryPoint?: 'helpers' | 'direct' }> = ({
       )}
 
       {/* Mobile filter drawer */}
-      <FilterDrawer
+      <DirectoryDrawer namespace="helpersDir"
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
         activeCount={activeFilterCount}
@@ -1105,7 +1047,7 @@ const HelpersDirectoryPage: React.FC<{ entryPoint?: 'helpers' | 'direct' }> = ({
           onChange={updateFilters}
           onReset={resetFilters}
         />
-      </FilterDrawer>
+      </DirectoryDrawer>
     </div>
   );
 };

@@ -15,16 +15,17 @@ const SORT_OPTIONS: SortOption[] = [
 interface SortControlsProps {
   value: SortOption;
   onChange: (v: SortOption) => void;
-  resultCount: number;
+  resultCount: number | null;
+  partial?: boolean;
 }
 
-const SortControls: React.FC<SortControlsProps> = ({ value, onChange, resultCount }) => {
+const SortControls: React.FC<SortControlsProps> = ({ value, onChange, resultCount, partial = false }) => {
   const { t } = useTranslation();
 
   return (
     <div className="directory-sort-controls flex min-w-0 items-center justify-between gap-3">
-      <p className="directory-sort-count text-sm text-fg-gray-muted flex-shrink-0">
-        {t('helpersDir.helperCount', { count: resultCount })}
+      <p className="directory-sort-count text-sm text-fg-gray-muted" aria-live="polite">
+        {resultCount === null ? '' : partial ? t('helpersDir.loadedCount', { count: resultCount }) : t('helpersDir.helperCount', { count: resultCount })}
       </p>
       <div className="directory-sort-field relative flex min-w-0 items-center gap-2">
         <ArrowUpDown className="directory-sort-icon w-4 h-4 text-fg-gray-muted flex-shrink-0" aria-hidden="true" />

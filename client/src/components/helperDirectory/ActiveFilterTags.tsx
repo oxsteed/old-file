@@ -52,9 +52,10 @@ const ActiveFilterTags: React.FC<ActiveFilterTagsProps> = ({ filters, onChange }
   if (filters.minRating > 0)
     tags.push({ key: 'rating', label: t('helpersDir.starsMin', { count: filters.minRating }), onRemove: () => onChange({ minRating: 0 }) });
 
-  if (filters.maxDistance > 0)
-    tags.push({ key: 'distance', label: t('helpersDir.withinMiles', { miles: filters.maxDistance }), onRemove: () => onChange({ maxDistance: 0 }) });
+  if (filters.lat != null && filters.lng != null && filters.maxDistance > 0)
+    tags.push({ key: 'distance', label: t('helpersDir.withinMiles', { miles: filters.maxDistance }), onRemove: () => onChange({ lat: null, lng: null, maxDistance: 60 }) });
 
+  if (filters.locationText) tags.push({ key: 'location', label: filters.locationText, onRemove: () => onChange({ locationText: '' }) });
   if (filters.priceRange) {
     const [min, max] = filters.priceRange;
     const label = max >= 9999

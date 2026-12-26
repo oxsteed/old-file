@@ -8881,6 +8881,10 @@
     }
   },
   "helpersDir": {
+    "cityStateLabel": "City or state",
+    "postalUnavailable": "Postal code {{zip}} cannot be searched without a resolved location. Enter a city or state instead.",
+    "addLocationHint": "Add a city or state to find providers in your area.",
+    "loadedCount": "Showing {{count}} loaded providers",
     "title": "Find a Local Helper",
     "subtitle": "Browse verified local helpers in your area",
     "searchPlaceholder": "Search by skill or name…",
@@ -9029,6 +9033,8 @@
     "compareLimit": "Compare up to 3 helpers"
   },
   "jobsDir": {
+    "loadedCount": "Showing {{count}} loaded jobs",
+    "noLoadedMatches": "No matching jobs on the loaded pages. Load more to continue searching.",
     "metaTitle": "Browse Open Jobs",
     "metaDescription": "Find local jobs posted by homeowners and businesses. Bid on work that matches your skills, schedule, and budget.",
     "heroEyebrow": "OxSteed Jobs",
