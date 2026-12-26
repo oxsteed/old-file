@@ -69,3 +69,11 @@ idempotency is scoped to the returned boost ID. Closing/reopening after an
 ambiguous settlement result can generate another creation key. Keep the
 marketplace deferred and review durable exact-scope retry/confirmation before
 launch. No automatic retries, new money semantics or real payments in this work.
+- Actual compiled /media/messages route (loopback fixture): 390px English
+  light, 320px Arabic dark and 1320px desktop all passed loaded thread/draft,
+  no horizontal overflow, composer above nav and simulated visualViewport
+  keyboard handling without losing the draft. Screenshot directory
+  /tmp/media-embedded-messages-yTXGmF. No shared MessagingWorkspace edits.
+- Guest and signed phone welcome action can be centered and hit-tested without
+  any interference from the existing floating support launcher or navigation:
+  source scope scroll spacing only; reference layout browser proof passed.

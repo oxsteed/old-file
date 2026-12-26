@@ -30,6 +30,14 @@ test('reference layouts render on phones and desktops with working location, fee
         assert.ok(welcome.y + welcome.height < navigation.y, 'Guest welcome title must be visible above phone navigation');
       }
       await page.screenshot({ path: path.join(screenshots, scenario.name + '.png'), fullPage: false });
+      if(scenario.width<701) {
+        const cta=page.locator('.media-welcome-actions a').first();
+        await cta.evaluate(el=>el.scrollIntoView({block:'center',inline:'nearest'}));
+        const clickable=await cta.evaluate(el=>{const r=el.getBoundingClientRect();const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return el.contains(hit);});
+        assert.ok(clickable,'Welcome action can scroll fully clear of floating support and navigation');
+        await page.evaluate(()=>window.scrollTo(0,0));
+      }
+
       const overflow = await page.evaluate(() => [...document.querySelectorAll('body *')].filter(el => { const rect=el.getBoundingClientRect();return rect.width && (rect.right>innerWidth+1||rect.left< -1); }).map(el=>({tag:el.tagName,cls:el.className,width:el.getBoundingClientRect().width})).slice(0,12));
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, JSON.stringify(overflow));
       assert.deepEqual(errors, []);

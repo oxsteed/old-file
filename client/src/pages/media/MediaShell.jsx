@@ -60,12 +60,16 @@ function MediaShellContent({ children }) {
       shell.classList.toggle('media-keyboard-open', Boolean(editing && window.innerHeight - viewport.height > 120 && viewport.scale === 1));
     };
     const nav = shell.querySelector('.media-bottom-nav');
+    const header = shell.querySelector('.media-app-header');
     const measureNav = () => {
       const height = nav?.getBoundingClientRect().height;
       if (height > 0) shell.style.setProperty('--media-nav-height', `${Math.ceil(height)}px`);
+      const headerHeight = header?.getBoundingClientRect().height;
+      if (headerHeight > 0) shell.style.setProperty('--media-header-height', `${Math.ceil(headerHeight)}px`);
     };
     const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(measureNav) : null;
     if (nav) observer?.observe(nav);
+    if (header) observer?.observe(header);
     measureNav();
     sync();
     viewport.addEventListener('resize', sync);
