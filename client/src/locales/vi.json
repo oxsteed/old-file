@@ -57631,7 +57631,35 @@
         "title": "Cách tham gia"
       }
     },
-    "title": "Bảng cộng đồng"
+    "title": "Bảng cộng đồng",
+    "resources": {
+      "aboutBody": "Các tài nguyên này kết nối bạn với những tính năng đã có sẵn trên OxSteed. Không có bảng tin hay diễn đàn cộng đồng riêng để tham gia.",
+      "aboutTitle": "Tham gia vào cộng đồng của bạn",
+      "reportBody": "Hãy cho chúng tôi biết nếu có điều gì cần chú ý.",
+      "reportTitle": "Báo cáo vấn đề",
+      "respectBody": "Những kỳ vọng của cộng đồng chúng ta.",
+      "respectTitle": "Tôn trọng",
+      "privacyBody": "Cách chúng tôi xử lý thông tin của bạn.",
+      "privacyTitle": "Quyền riêng tư",
+      "welcomeTitle": "Hãy giữ cộng đồng của chúng ta luôn thân thiện.",
+      "storiesCta": "Đọc blog",
+      "storiesBody": "Những ví dụ thực tế và góc nhìn hữu ích từ những người đang làm việc trong cộng đồng của họ.",
+      "storiesTitle": "Câu chuyện địa phương",
+      "learnCta": "Khám phá hướng dẫn tự làm",
+      "learnBody": "Xây dựng kỹ năng thực tế với các hướng dẫn rõ ràng, từng bước cho công việc thực tế.",
+      "learnTitle": "Học một kỹ năng",
+      "careersCta": "Xem cơ hội việc làm",
+      "careersBody": "Khám phá các vị trí đang tuyển và cách tham gia cùng các doanh nghiệp trong khu vực của bạn.",
+      "careersTitle": "Tìm cơ hội tại địa phương",
+      "offerBody": "Đăng những gì bạn cần, từ dự án ngắn hạn đến hỗ trợ lâu dài.",
+      "offerTitle": "Đề nghị hoặc yêu cầu giúp đỡ",
+      "helpersCta": "Xem người giúp việc",
+      "helpersBody": "Kết nối với người giúp việc địa phương cho các công việc hằng ngày quanh nhà, tài sản hoặc doanh nghiệp của bạn.",
+      "helpersTitle": "Tìm trợ giúp tại địa phương",
+      "lead": "Tìm những con người, cơ hội và câu chuyện làm nên khu phố của bạn.",
+      "headline": "Kết nối với cộng đồng của bạn.",
+      "kicker": "Tài nguyên địa phương"
+    }
   },
   "adminWebhookReceipts": {
     "title": "Biên nhận webhook",
@@ -58053,5 +58081,35 @@
     "unknownInvoiceCurrency": "{{count}} hóa đơn không có loại tiền tệ được ghi nhận và bị loại khỏi các tổng này.",
     "pageAmountsNote": "Số tiền được nhóm theo loại tiền tệ đã ghi nhận, chỉ áp dụng cho các hóa đơn đã tải.",
     "loadedInvoiceTotals": "Tổng trên trang này"
+  },
+  "adminRestaurantSupport": {
+    "ownerLabels": {
+      "shared": "Dùng chung",
+      "runner": "Người giao hàng",
+      "oxsteed": "OxSteed",
+      "restaurant": "Nhà hàng"
+    },
+    "statusLabels": {
+      "escalated": "Đã chuyển cấp",
+      "reopened": "Đã mở lại",
+      "closed": "Đã đóng",
+      "resolved": "Đã giải quyết",
+      "resolution_offered": "Đã đề xuất giải quyết",
+      "investigating": "Đang điều tra",
+      "awaiting_oxsteed": "Đang chờ OxSteed",
+      "awaiting_customer": "Đang chờ khách hàng",
+      "awaiting_restaurant": "Đang chờ nhà hàng",
+      "new": "Mới"
+    },
+    "ownerLabel": "Người phụ trách",
+    "statusLabel": "Trạng thái",
+    "title": "Các phiếu hỗ trợ nhà hàng",
+    "subtitle": "Các phiếu do khách hàng nhà hàng gửi, được nhà hàng và OxSteed xử lý.",
+    "allStatuses": "Tất cả trạng thái",
+    "allOwners": "Tất cả người phụ trách",
+    "restaurantIdPlaceholder": "Mã nhà hàng",
+    "loadFailed": "Không tải được các phiếu hỗ trợ.",
+    "empty": "Không có phiếu hỗ trợ nào khớp với các bộ lọc này.",
+    "restaurant": "Nhà hàng {{id}}"
   }
 }

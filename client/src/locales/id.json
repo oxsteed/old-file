@@ -57656,7 +57656,35 @@
     },
     "findHelp": "Cari bantuan",
     "postJob": "Pasang pekerjaan",
-    "learn": "Belajar"
+    "learn": "Belajar",
+    "resources": {
+      "aboutBody": "Sumber daya ini menghubungkan Anda dengan fitur yang sudah tersedia di OxSteed. Tidak ada umpan atau papan komunitas terpisah untuk diikuti.",
+      "aboutTitle": "Ikut berperan dalam komunitas Anda",
+      "careersBody": "Jelajahi lowongan pekerjaan dan cara terlibat dengan bisnis di daerah Anda.",
+      "careersCta": "Telusuri karier",
+      "careersTitle": "Temukan peluang lokal",
+      "headline": "Terhubung dengan komunitas Anda.",
+      "helpersBody": "Terhubung dengan pembantu lokal untuk pekerjaan sehari-hari di sekitar rumah, properti, atau bisnis Anda.",
+      "helpersCta": "Telusuri pembantu",
+      "helpersTitle": "Temukan bantuan lokal",
+      "kicker": "Sumber daya lokal",
+      "lead": "Temukan orang, peluang, dan kisah yang membuat lingkungan Anda berjalan.",
+      "learnBody": "Bangun keterampilan praktis dengan panduan yang jelas dan langkah demi langkah untuk pekerjaan nyata.",
+      "learnCta": "Jelajahi panduan DIY",
+      "learnTitle": "Pelajari keterampilan",
+      "offerBody": "Posting apa yang Anda butuhkan, dari proyek jangka pendek hingga dukungan berkelanjutan.",
+      "offerTitle": "Tawarkan atau minta bantuan",
+      "privacyBody": "Cara kami menangani informasi Anda.",
+      "privacyTitle": "Privasi",
+      "reportBody": "Beri tahu kami jika ada hal yang perlu diperhatikan.",
+      "reportTitle": "Laporkan masalah",
+      "respectBody": "Harapan kami untuk komunitas.",
+      "respectTitle": "Saling menghormati",
+      "storiesBody": "Contoh nyata dan wawasan bermanfaat dari orang-orang yang bekerja di komunitas mereka.",
+      "storiesCta": "Baca blog",
+      "storiesTitle": "Kisah lokal",
+      "welcomeTitle": "Jaga komunitas kita tetap ramah."
+    }
   },
   "adminWebhookReceipts": {
     "title": "Tanda terima webhook",
@@ -58078,5 +58106,35 @@
     "unknownInvoiceCurrency": "{{count}} faktur tidak memiliki mata uang tercatat dan tidak termasuk dalam total ini.",
     "pageAmountsNote": "Jumlah dikelompokkan berdasarkan mata uang tercatat hanya untuk faktur yang dimuat.",
     "loadedInvoiceTotals": "Total di halaman ini"
+  },
+  "adminRestaurantSupport": {
+    "allOwners": "Semua pemilik",
+    "allStatuses": "Semua status",
+    "empty": "Tidak ada kasus dukungan yang cocok dengan filter ini.",
+    "loadFailed": "Gagal memuat kasus dukungan.",
+    "ownerLabel": "Pemilik",
+    "ownerLabels": {
+      "oxsteed": "OxSteed",
+      "restaurant": "Restoran",
+      "runner": "Runner",
+      "shared": "Bersama"
+    },
+    "restaurant": "Restoran {{id}}",
+    "restaurantIdPlaceholder": "ID restoran",
+    "statusLabel": "Status",
+    "statusLabels": {
+      "awaiting_customer": "Menunggu pelanggan",
+      "awaiting_oxsteed": "Menunggu OxSteed",
+      "awaiting_restaurant": "Menunggu restoran",
+      "closed": "Ditutup",
+      "escalated": "Dieskalasikan",
+      "investigating": "Sedang diselidiki",
+      "new": "Baru",
+      "reopened": "Dibuka kembali",
+      "resolution_offered": "Resolusi ditawarkan",
+      "resolved": "Terselesaikan"
+    },
+    "subtitle": "Kasus yang diajukan oleh pelanggan restoran, ditangani oleh restoran dan OxSteed.",
+    "title": "Kasus dukungan restoran"
   }
 }

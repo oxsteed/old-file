@@ -57631,7 +57631,35 @@
         "title": "如何参与"
       }
     },
-    "title": "社区公告板"
+    "title": "社区公告板",
+    "resources": {
+      "aboutBody": "这些资源可将您与 OxSteed 上已有的功能连接起来。无需加入单独的社区动态或公告板。",
+      "aboutTitle": "参与您的社区",
+      "reportBody": "如果有需要关注的事项，请告诉我们。",
+      "reportTitle": "报告问题",
+      "respectBody": "我们的社区准则。",
+      "respectTitle": "尊重",
+      "privacyBody": "我们如何处理您的信息。",
+      "privacyTitle": "隐私",
+      "welcomeTitle": "保持社区的友善氛围。",
+      "storiesCta": "阅读博客",
+      "storiesBody": "来自在社区中工作的人们的真实案例和实用见解。",
+      "storiesTitle": "本地故事",
+      "learnCta": "浏览 DIY 指南",
+      "learnBody": "通过清晰的分步指南，为实际工作培养实用技能。",
+      "learnTitle": "学习一项技能",
+      "careersCta": "浏览职位",
+      "careersBody": "探索职位空缺和参与您所在地区商家的方式。",
+      "careersTitle": "寻找本地机会",
+      "offerBody": "发布您的需求，从短期项目到长期支持。",
+      "offerTitle": "提供或请求帮助",
+      "helpersCta": "浏览帮手",
+      "helpersBody": "与本地帮手联系，处理您家中、物业或企业周围的日常工作。",
+      "helpersTitle": "寻找本地帮助",
+      "lead": "找到让您的社区运转起来的人、机会和故事。",
+      "headline": "与您的社区建立联系。",
+      "kicker": "本地资源"
+    }
   },
   "adminWebhookReceipts": {
     "account": "账户 {{id}}",
@@ -58053,5 +58081,35 @@
     "statusUnavailable": "状态不可用",
     "taxCurrencyUnknown": "该报告没有记录货币或换算依据。以下数值仅为报告数据，并非按货币标准化后的金额。",
     "unknownInvoiceCurrency": "{{count}} 张发票未记录货币，未计入这些总计。"
+  },
+  "adminRestaurantSupport": {
+    "ownerLabels": {
+      "shared": "共享",
+      "runner": "跑堂",
+      "oxsteed": "OxSteed",
+      "restaurant": "餐厅"
+    },
+    "statusLabels": {
+      "escalated": "已升级",
+      "reopened": "已重新打开",
+      "closed": "已关闭",
+      "resolved": "已解决",
+      "resolution_offered": "已提供解决方案",
+      "investigating": "调查中",
+      "awaiting_oxsteed": "等待 OxSteed",
+      "awaiting_customer": "等待客户",
+      "awaiting_restaurant": "等待餐厅",
+      "new": "新"
+    },
+    "ownerLabel": "负责人",
+    "statusLabel": "状态",
+    "title": "餐厅支持工单",
+    "subtitle": "由餐厅顾客提交、由餐厅和 OxSteed 处理的工单。",
+    "allStatuses": "所有状态",
+    "allOwners": "所有负责人",
+    "restaurantIdPlaceholder": "餐厅 ID",
+    "loadFailed": "无法加载支持工单。",
+    "empty": "没有符合这些筛选条件的支持工单。",
+    "restaurant": "餐厅 {{id}}"
   }
 }
