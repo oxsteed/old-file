@@ -752,7 +752,7 @@ test('careers marketplace: secondary useLoad errors render, never false-empty (D
   const settingsTab = read(files.settingsTab);
   assert.match(settingsTab, /defaults\.error/);
   assert.match(settingsTab, /referrals\.error/);
-  assert.match(settingsTab, /disabled=\{Boolean\(defaults\.error\)\}/);
+  assert.match(settingsTab, /disabled=\{defaults\.loading \|\| !defaults\.data \|\| Boolean\(defaults\.error\)\}/);
   const company = read(files.company);
   assert.match(company, /reviews\.error/);
   assert.match(company, /questions\.error/);
@@ -776,7 +776,7 @@ test('careers marketplace: secondary useLoad errors render, never false-empty (D
   assert.match(applications, /tracker\.error/);
   const privacy = read(files.privacy);
   assert.match(privacy, /profile\.error/);
-  assert.match(privacy, /!profile\.error \? <Empty>\{t\('careers\.privacy\.noDisputes'\)\}/);
+  assert.match(privacy, /profile\.loading \? <Loading \/> : profile\.data && !profile\.error \? <Empty>\{t\('careers\.privacy\.noDisputes'\)\}/);
   const jobs = read('src/components/careers/JobsForYouStrip.jsx');
   const banner = read('src/components/careers/WorkProfileBanner.jsx');
   const counts = read('src/components/careers/useDepartmentCounts.js');

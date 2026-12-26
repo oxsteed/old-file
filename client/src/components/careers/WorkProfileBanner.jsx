@@ -10,7 +10,7 @@ import SectionLoadError from '../SectionLoadError';
  * stays out of the way when there is nothing to show; a failed call
  * is named with retry (D-3141), never rendered as no profile.
  */
-export default function WorkProfileBanner({ user }) {
+export default function WorkProfileBanner({ user, profilePath = "/careers/me" }) {
   const { t } = useTranslation();
   const [summary, setSummary] = useState(null);
   const [loadError, setLoadError] = useState(false);
@@ -42,7 +42,7 @@ export default function WorkProfileBanner({ user }) {
           {chips.map((c) => <li key={c} className="ox-careers-chip ok">{c}</li>)}
         </ul>
       </div>
-      <Link className="ox-careers-btn" to="/careers/me">{t('careers.hub.profile.open')}</Link>
+      <Link className="ox-careers-btn" to={profilePath}>{t('careers.hub.profile.open')}</Link>
     </section>
   );
 }
