@@ -3352,6 +3352,24 @@
     }
   },
   "logistics": {
+    "fulfillment": {
+      "viewAllocation": "View allocation",
+      "activeReceipts": "Active receipts",
+      "location": "Location",
+      "tracking": "Tracking number",
+      "carrier": "Carrier",
+      "deliveryMethod": "Delivery method",
+      "destination": "Destination",
+      "products": "Products",
+      "quality": "Quality score",
+      "previous": "Previous",
+      "pagination": "Results pages",
+      "limitedRecords": "Only the records returned by this view are shown.",
+      "loadedRecords": "{{count}} loaded records.",
+      "listRange": "Showing {{from}}–{{to}} of {{total}} records.",
+      "receiptAccess": "Inventory receipts are available to warehouse operations staff.",
+      "accessUnavailable": "This section is not available for your current access."
+    },
     "marketplace": {
       "inactiveRules": "Inactive or unconfirmed rules",
       "publishedRulesHint": "Published rules may apply alongside product, category and account-specific checks. This list is not an approval.",
@@ -4053,6 +4071,8 @@
       }
     },
     "finance": {
+      "loadedScopeUnknown": "Showing {{loaded}} orders. The total is unavailable; figures are for loaded orders only.",
+      "loadedScope": "Showing {{loaded}} of {{total}} orders. Figures are for these loaded orders only.",
       "title": "Logistics Finance",
       "subtitle": "Overview of committed value, fees, and order economics.",
       "totalCommitted": "Total Committed",
@@ -4060,6 +4080,9 @@
       "orderCount": "Order Count",
       "inTransit": "In Transit Value",
       "simulator": {
+        "splitFulfillment": "Split fulfillment",
+        "estimateNote": "Estimate only; not a quote or a payment request.",
+        "unavailable": "A complete landed-cost estimate is unavailable. Try again.",
         "title": "Landed Cost Simulator",
         "productCost": "Product Cost / Unit (USD)",
         "quantity": "Quantity",
@@ -4092,6 +4115,7 @@
       },
       "error": "We couldn't load finance data right now. Please try again.",
       "kpis": {
+        "landedValue": "Loaded order landed value",
         "totalCommitted": "Total Committed",
         "depositsPaid": "Deposits Paid",
         "orders": "Orders",
@@ -4108,6 +4132,7 @@
         "status": "Status"
       },
       "refundForm": {
+        "invalid": "Select an available order, enter a reason, and enter a positive USD amount with up to two decimal places.",
         "title": "Request a Refund Review",
         "purchaseOrder": "Purchase Order",
         "selectOrder": "— Select order —",
@@ -5334,6 +5359,7 @@
       },
       "missingSubject": "No order or campaign was selected for checkout.",
       "payments": {
+        "pageCount": "Showing {{from}}–{{to}} of {{total}} payment attempts.",
         "awaitingBadge": "Awaiting settlement",
         "empty": "No payment attempts yet.",
         "headers": {
@@ -8191,5 +8217,74 @@
     "depositFraction": "Enter a fraction from 0 to 1 (for example, 0.30 means 30%).",
     "pricingUnknown": "Some current pricing was not returned. Leave those fields unchanged to keep the saved amounts.",
     "searchPartial": "Searching the first {{searched}} of {{total}} campaigns. Narrow the lane or status to search more precisely."
+  },
+  "logisticsFulfillment": {
+    "freight": {
+      "express": "Express",
+      "courier": "Courier",
+      "multimodal": "Multimodal freight",
+      "rail": "Rail freight",
+      "road": "Road freight",
+      "sea_lcl": "Sea freight (LCL)",
+      "sea_fcl": "Sea freight (FCL)",
+      "air": "Air freight"
+    },
+    "noMatchingListings": "No approved listings match this search.",
+    "volume": "Volume (m³)",
+    "status": {
+      "refund_pending": "Refund pending",
+      "restocked": "Restocked",
+      "inspected": "Inspected",
+      "in_custody": "In custody",
+      "dropped_off": "Dropped off",
+      "requested": "Requested",
+      "archived": "Archived",
+      "paused": "Paused",
+      "active": "Active",
+      "distributed": "Distributed",
+      "allocation_ready": "Ready for allocation",
+      "receiving": "Receiving",
+      "delivered_to_warehouse": "Delivered to warehouse",
+      "transshipment": "Transshipment",
+      "consolidating": "Consolidating",
+      "origin_received": "Received at origin"
+    },
+    "cadenceValue": {
+      "monthly": "Monthly",
+      "biweekly": "Every two weeks",
+      "weekly": "Weekly",
+      "daily": "Daily"
+    },
+    "dispositionValue": {
+      "return_to_seller": "Return to seller",
+      "dispose": "Dispose",
+      "resale": "Resale",
+      "restock": "Restock"
+    },
+    "reason": {
+      "other": "Other",
+      "changed_mind": "Changed mind",
+      "quality": "Quality issue",
+      "wrong_item": "Wrong item",
+      "damaged": "Damaged"
+    },
+    "documentError": "Could not open this document. Try again.",
+    "downloadDocument": "Download",
+    "documents": "Documents",
+    "weekday": "Day of the week",
+    "cadence": "Frequency",
+    "disposition": "Disposition",
+    "conditionNotes": "Condition notes (optional)",
+    "productId": "Supplier product ID (optional)",
+    "orderId": "Purchase order ID (optional)",
+    "optionalReferences": "Order and product references are optional.",
+    "quantity": "Quantity",
+    "latest100": "Showing up to the 100 most recent records.",
+    "invalidValues": "Check the required fields and enter valid values.",
+    "saved": "Saved successfully.",
+    "category": "Category",
+    "searchTitle": "Search product titles",
+    "listingCount": "{{count}} approved listings",
+    "shipmentCount": "{{count}} shipments"
   }
 }
