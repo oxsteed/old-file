@@ -43,35 +43,7 @@ const requireOperationsWorkspace = requireInternalLogisticsWorkspace('operations
 const requireComplianceWorkspace = requireInternalLogisticsWorkspace('compliance');
 const requireOperationsOrComplianceRead = requireAnyInternalLogisticsWorkspace('operations', 'compliance');
 const requireAdminRole = requireRole('admin', 'super_admin');
-const { hasGlobalGrant } = require('../middleware/adminAuth');
-
-// Audit fix (finding 21): procurement surfaces move real money (lane
-// pricing, trade rules, supplier onboarding/approval, purchase orders).
-// A hard-coded role check let every admin approve spend; regular admins now
-// need an explicit 'logistics.procurement' grant (issuable by super-admins),
-// super-admins bypass, and everything else fails closed.
-function requireLogisticsProcurement(req, res, next) {
-  (async () => {
-    if (req.user?.role === 'super_admin') return next();
-    if (req.user?.id && await hasGlobalGrant(req.user.id, 'logistics.procurement')) return next();
-    const err = new Error('Procurement access requires the logistics.procurement grant');
-    err.status = 403;
-    err.code = 'logistics_procurement_forbidden';
-    return next(err);
-  })().catch(next);
-}
-
-// Audit fix (finding 21): money-releasing PO transitions ('approved',
-// 'placed_with_supplier') need a fresh TOTP step-up, mirroring refund
-// approvals. Non-releasing transitions (draft, cancelled, ...) keep the
-// session gate only.
-const requirePoMoneyStepUp = (req, res, next) => {
-  const target = String(req.body?.status || '').toLowerCase();
-  if (target === 'approved' || target === 'placed_with_supplier') {
-    return requireFreshAuth('logistics_po_approve')(req, res, next);
-  }
-  return next();
-};
+const { requireLogisticsProcurement, requirePoMoneyStepUp } = require('../middleware/logisticsProcurementGates');
 // Markup/fee rules mutate platform pricing: super-admin only (the permission
 // grant catalogue has no pricing/fee scope, so we fail closed to super-admin).
 const requireSuperAdminRole = requireRole('super_admin');
