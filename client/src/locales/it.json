@@ -16576,7 +16576,9 @@
     "promptTruncated": "Primi 3000 caratteri del prompt di sistema. Le risposte dal vivo possono variare leggermente.",
     "sandboxDisclaimer": "Questa è una chat di test che utilizza la stessa AI del tuo profilo pubblico. Non è visibile ai clienti.",
     "invalidBusiness": "Attività non valida.",
-    "notAuthorized": "Non hai accesso a questa attività."
+    "notAuthorized": "Non hai accesso a questa attività.",
+    "unavailableTitle": "Questa pagina non è disponibile al momento",
+    "unavailableBody": "Torna più tardi oppure contatta l'assistenza se hai bisogno di aiuto."
   },
   "bidAccept": {
     "title": "Scegli un orario con {{name}}",
@@ -17107,7 +17109,9 @@
     "addEvidence": "Aggiungi",
     "validationError": "Si prega di fornire almeno 50 caratteri nel ricorso",
     "submit": "Presentare ricorso",
-    "submitting": "Invio..."
+    "submitting": "Invio...",
+    "resubmitTooSoon": "Il tuo ultimo ricorso per questa restrizione è stato respinto. Puoi inviarne uno nuovo il {{date}}, 30 giorni dopo tale decisione.",
+    "resubmitTooSoonNoDate": "Il tuo ultimo ricorso per questa restrizione è stato respinto. Puoi inviarne uno nuovo 30 giorni dopo tale decisione."
   },
   "reviewReport": {
     "title": "Segnala questa recensione",

@@ -16576,7 +16576,9 @@
     "promptTruncated": "Erste 3000 Zeichen des System-Prompts. Live-Antworten können leicht abweichen.",
     "sandboxDisclaimer": "Dies ist ein Testchat mit derselben KI wie Ihr öffentliches Profil. Er ist für Kunden nicht sichtbar.",
     "invalidBusiness": "Ungültiges Unternehmen.",
-    "notAuthorized": "Sie haben keinen Zugriff auf dieses Unternehmen."
+    "notAuthorized": "Sie haben keinen Zugriff auf dieses Unternehmen.",
+    "unavailableTitle": "Diese Seite ist derzeit nicht verfügbar",
+    "unavailableBody": "Bitte schauen Sie später wieder vorbei oder kontaktieren Sie den Support, wenn Sie Hilfe benötigen."
   },
   "bidAccept": {
     "title": "Wählen Sie eine Zeit mit {{name}}",
@@ -17107,7 +17109,9 @@
     "addEvidence": "Hinzufügen",
     "validationError": "Bitte geben Sie in Ihrem Widerspruch mindestens 50 Zeichen an",
     "submit": "Widerspruch einreichen",
-    "submitting": "Wird eingereicht..."
+    "submitting": "Wird eingereicht...",
+    "resubmitTooSoon": "Ihr letzter Widerspruch gegen diese Einschränkung wurde abgelehnt. Sie können ihn am {{date}} erneut einreichen, 30 Tage nach dieser Entscheidung.",
+    "resubmitTooSoonNoDate": "Ihr letzter Widerspruch gegen diese Einschränkung wurde abgelehnt. Sie können ihn 30 Tage nach dieser Entscheidung erneut einreichen."
   },
   "reviewReport": {
     "title": "Diese Bewertung melden",

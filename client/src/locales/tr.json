@@ -16576,7 +16576,9 @@
     "promptTruncated": "Sistem isteminin ilk 3000 karakteri. Canlı yanıtlar biraz farklılık gösterebilir.",
     "sandboxDisclaimer": "Bu, herkese açık profilinizle aynı yapay zekayı kullanan bir test sohbetidir. Müşterilere görünmez.",
     "invalidBusiness": "Geçersiz işletme.",
-    "notAuthorized": "Bu işletmeye erişiminiz yok."
+    "notAuthorized": "Bu işletmeye erişiminiz yok.",
+    "unavailableTitle": "Bu sayfa şu anda kullanılamıyor",
+    "unavailableBody": "Lütfen daha sonra tekrar deneyin veya yardıma ihtiyacınız olursa destek ekibiyle iletişime geçin."
   },
   "bidAccept": {
     "title": "{{name}} ile bir saat seçin",
@@ -17107,7 +17109,9 @@
     "addEvidence": "Ekle",
     "validationError": "Lütfen itirazınızda en az 50 karakter belirtin",
     "submit": "İtirazı Gönderin",
-    "submitting": "Gönderiliyor..."
+    "submitting": "Gönderiliyor...",
+    "resubmitTooSoon": "Bu kısıtlamaya ilişkin son itirazınız reddedildi. Bu karardan 30 gün sonra, {{date}} tarihinde yeniden başvurabilirsiniz.",
+    "resubmitTooSoonNoDate": "Bu kısıtlamaya ilişkin son itirazınız reddedildi. Bu karardan 30 gün sonra yeniden başvurabilirsiniz."
   },
   "reviewReport": {
     "title": "Bu Değerlendirmeyi Bildir",

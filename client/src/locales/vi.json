@@ -16576,7 +16576,9 @@
     "promptTruncated": "3000 ký tự đầu của system prompt. Câu trả lời trực tiếp có thể hơi khác.",
     "sandboxDisclaimer": "Đây là trò chuyện kiểm tra dùng cùng AI với hồ sơ công khai của quý khách. Khách hàng không thấy được.",
     "invalidBusiness": "Doanh nghiệp không hợp lệ.",
-    "notAuthorized": "Quý khách không có quyền truy cập doanh nghiệp này."
+    "notAuthorized": "Quý khách không có quyền truy cập doanh nghiệp này.",
+    "unavailableTitle": "Trang này hiện không khả dụng",
+    "unavailableBody": "Vui lòng quay lại sau, hoặc liên hệ bộ phận hỗ trợ nếu quý khách cần trợ giúp."
   },
   "bidAccept": {
     "title": "Chọn giờ với {{name}}",
@@ -17107,7 +17109,9 @@
     "addEvidence": "Thêm",
     "validationError": "Vui lòng cung cấp ít nhất 50 ký tự trong kháng cáo của bạn",
     "submit": "Gửi kháng cáo",
-    "submitting": "Đang gửi..."
+    "submitting": "Đang gửi...",
+    "resubmitTooSoon": "Kháng cáo gần nhất của bạn đối với hạn chế này đã bị từ chối. Bạn có thể gửi lại vào {{date}}, 30 ngày sau quyết định đó.",
+    "resubmitTooSoonNoDate": "Kháng cáo gần nhất của bạn đối với hạn chế này đã bị từ chối. Bạn có thể gửi lại 30 ngày sau quyết định đó."
   },
   "reviewReport": {
     "title": "Báo cáo Đánh giá Này",

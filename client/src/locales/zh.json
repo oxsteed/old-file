@@ -16576,7 +16576,9 @@
     "promptTruncated": "系统提示词的前 3000 个字符，实际回复可能略有差异。",
     "sandboxDisclaimer": "这是使用与您公开资料相同 AI 的测试对话，客户不可见。",
     "invalidBusiness": "无效的企业。",
-    "notAuthorized": "您无权访问此企业。"
+    "notAuthorized": "您无权访问此企业。",
+    "unavailableTitle": "此页面目前不可用",
+    "unavailableBody": "请稍后再查看，如需帮助，请联系支持团队。"
   },
   "bidAccept": {
     "title": "选择 {{name}} 的时间",
@@ -17107,7 +17109,9 @@
     "addEvidence": "添加",
     "validationError": "请在申诉中提供至少50个字符",
     "submit": "提交申诉",
-    "submitting": "提交中…"
+    "submitting": "提交中…",
+    "resubmitTooSoon": "您上次针对此限制的申诉已被驳回。您可在该决定作出 30 天后的 {{date}} 重新提交。",
+    "resubmitTooSoonNoDate": "您上次针对此限制的申诉已被驳回。您可在该决定作出 30 天后重新提交。"
   },
   "reviewReport": {
     "title": "举报此评价",

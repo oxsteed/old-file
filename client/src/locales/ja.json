@@ -16576,7 +16576,9 @@
     "promptTruncated": "システムプロンプトの最初の3000文字。実際の回答は多少異なる場合があります。",
     "sandboxDisclaimer": "これは公開プロフィールと同じAIを使ったテストチャットです。顧客には表示されません。",
     "invalidBusiness": "無効なビジネスです。",
-    "notAuthorized": "このビジネスへのアクセス権がありません。"
+    "notAuthorized": "このビジネスへのアクセス権がありません。",
+    "unavailableTitle": "このページは現在ご利用いただけません",
+    "unavailableBody": "後ほど再度ご確認ください。お困りの場合はサポートまでお問い合わせください。"
   },
   "bidAccept": {
     "title": "{{name}}さんと時間を選ぶ",
@@ -17107,7 +17109,9 @@
     "addEvidence": "追加",
     "validationError": "異議申し立て内容は50文字以上でご記入ください。",
     "submit": "異議申し立てを送信する",
-    "submitting": "送信しています..."
+    "submitting": "送信しています...",
+    "resubmitTooSoon": "この制限に対する前回の異議申し立ては却下されました。再提出は{{date}}（その決定から30日後）以降に可能です。",
+    "resubmitTooSoonNoDate": "この制限に対する前回の異議申し立ては却下されました。再提出は、その決定から30日後以降に可能です。"
   },
   "reviewReport": {
     "title": "このレビューを報告する",

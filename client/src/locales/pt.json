@@ -16576,7 +16576,9 @@
     "promptTruncated": "Primeiros 3000 caracteres do prompt do sistema. Respostas ao vivo podem variar um pouco.",
     "sandboxDisclaimer": "Este é um chat de teste usando a mesma IA do seu perfil público. Não é visível para os clientes.",
     "invalidBusiness": "Empresa inválida.",
-    "notAuthorized": "Você não tem acesso a esta empresa."
+    "notAuthorized": "Você não tem acesso a esta empresa.",
+    "unavailableTitle": "Esta página não está disponível no momento",
+    "unavailableBody": "Volte mais tarde ou entre em contato com o suporte se precisar de ajuda."
   },
   "bidAccept": {
     "title": "Escolha um horário com {{name}}",
@@ -17107,7 +17109,9 @@
     "addEvidence": "Adicionar",
     "validationError": "Por favor, informe pelo menos 50 caracteres no seu recurso",
     "submit": "Enviar Recurso",
-    "submitting": "Enviando..."
+    "submitting": "Enviando...",
+    "resubmitTooSoon": "Seu último recurso para esta restrição foi negado. Você pode reenviá-lo em {{date}}, 30 dias após essa decisão.",
+    "resubmitTooSoonNoDate": "Seu último recurso para esta restrição foi negado. Você pode reenviá-lo 30 dias após essa decisão."
   },
   "reviewReport": {
     "title": "Denunciar esta avaliação",

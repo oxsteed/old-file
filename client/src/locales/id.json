@@ -16576,7 +16576,9 @@
     "promptTruncated": "3000 karakter pertama dari prompt sistem. Balasan langsung mungkin sedikit berbeda.",
     "sandboxDisclaimer": "Ini adalah chat uji coba yang menggunakan AI yang sama dengan profil publik Anda. Tidak terlihat oleh pelanggan.",
     "invalidBusiness": "Bisnis tidak valid.",
-    "notAuthorized": "Anda tidak memiliki akses ke bisnis ini."
+    "notAuthorized": "Anda tidak memiliki akses ke bisnis ini.",
+    "unavailableTitle": "Halaman ini tidak tersedia saat ini",
+    "unavailableBody": "Silakan periksa kembali nanti, atau hubungi dukungan jika Anda memerlukan bantuan."
   },
   "bidAccept": {
     "title": "Pilih waktu dengan {{name}}",
@@ -17107,7 +17109,9 @@
     "addEvidence": "Tambah",
     "validationError": "Berikan setidaknya 50 karakter dalam banding Anda",
     "submit": "Kirim Banding",
-    "submitting": "Mengirim..."
+    "submitting": "Mengirim...",
+    "resubmitTooSoon": "Banding terakhir Anda untuk pembatasan ini ditolak. Anda dapat mengajukan kembali pada {{date}}, 30 hari setelah keputusan tersebut.",
+    "resubmitTooSoonNoDate": "Banding terakhir Anda untuk pembatasan ini ditolak. Anda dapat mengajukan kembali 30 hari setelah keputusan tersebut."
   },
   "reviewReport": {
     "title": "Laporkan Ulasan Ini",

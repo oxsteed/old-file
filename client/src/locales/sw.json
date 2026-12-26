@@ -16438,7 +16438,9 @@
     "promptTruncated": "Herufi 3000 za kwanza za kidokezo cha mfumo. Majibu halisi yanaweza kutofautiana kidogo.",
     "sandboxDisclaimer": "Huu ni mazungumzo ya majaribio yanayotumia AI sawa na wasifu wako wa umma. Hauonekani kwa wateja.",
     "invalidBusiness": "Biashara batili.",
-    "notAuthorized": "Huna ufikiaji wa biashara hii."
+    "notAuthorized": "Huna ufikiaji wa biashara hii.",
+    "unavailableTitle": "Ukurasa huu haupatikani kwa sasa",
+    "unavailableBody": "Tafadhali rudi baadaye, au wasiliana na timu ya msaada ikiwa unahitaji msaada."
   },
   "bidAccept": {
     "title": "Chagua muda na {{name}}",
@@ -16969,7 +16971,9 @@
     "addEvidence": "Ongeza",
     "validationError": "Tafadhali toa angalau herufi 50 katika rufaa yako",
     "submit": "Wasilisha Rufaa",
-    "submitting": "Inawasilisha..."
+    "submitting": "Inawasilisha...",
+    "resubmitTooSoon": "Rufaa yako ya mwisho kwa kizuizi hiki ilikataliwa. Unaweza kuwasilisha tena tarehe {{date}}, siku 30 baada ya uamuzi huo.",
+    "resubmitTooSoonNoDate": "Rufaa yako ya mwisho kwa kizuizi hiki ilikataliwa. Unaweza kuwasilisha tena siku 30 baada ya uamuzi huo."
   },
   "reviewReport": {
     "title": "Ripoti Ukaguzi Huu",
