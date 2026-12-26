@@ -365,6 +365,38 @@ describeDb('Franchise Tier 1: FRA-01 launch maker-checker + FRA-02 Didit', () =>
       expect((await launchRow(applicationId)).status).toBe('inquiry');
     });
 
+    test('HQ generic PATCH cannot assert applicant signature or use that assertion to launch', async () => {
+      const applicant = await addUser();
+      const admin = await addUser('super_admin');
+      const applicationId = await makeApplication(applicant);
+      await adminPatch(admin, applicationId, { status: 'approved', training_status: 'completed' }).expect(200);
+      await accept(applicant, applicationId).expect(200);
+      const before = (await adminBundle(admin, applicationId).expect(200)).body;
+      expect(before.application.agreement_status).not.toBe('signed');
+
+      for (const fields of [{ agreement_status: 'signed' }, { status: 'launched', agreement_status: 'signed' }]) {
+        const rejected = await adminPatch(admin, applicationId, fields).expect(409);
+        expect(rejected.body.code).toBe('franchise_signature_requires_applicant');
+      }
+      const after = (await adminBundle(admin, applicationId).expect(200)).body;
+      expect(after.application.status).toBe('approved');
+      expect(after.application.agreement_status).toBe(before.application.agreement_status);
+      expect(after.agreement?.signed_at ?? null).toBe(before.agreement?.signed_at ?? null);
+      expect(await grantStatus(applicant, applicationId)).toBeNull();
+
+      await request(app)
+        .post(`/api/franchise/applications/${applicationId}/agreement/sign`)
+        .set('x-test-user', applicant)
+        .send({ signed_by_name: 'Franchise Fixture' })
+        .expect(200);
+      // Normal HQ review still works; preserving an existing signature
+      // must not require an admin to re-assert applicant consent.
+      await adminPatch(admin, applicationId, { training_status: 'completed' }).expect(200);
+      const signed = (await adminBundle(admin, applicationId).expect(200)).body;
+      expect(signed.application.agreement_status).toBe('signed');
+      expect(signed.agreement.signed_at).toBeTruthy();
+    });
+
     test('a launch without an accepted agreement is rejected', async () => {
       const applicant = await addUser();
       const admin = await addUser('super_admin');
