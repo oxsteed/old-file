@@ -1,194 +1,66 @@
-import React, { useEffect, useState } from 'react';
-import { useTranslation } from 'react-i18next';
-import { adminApproveSupplier, adminUpdateSupplier } from '../../../api/logistics';
+import React,{useState} from 'react';
+import {useTranslation} from 'react-i18next';
+import {adminApproveSupplier,adminUpdateSupplier} from '../../../api/logistics';
 import axios from '../../../api/axios';
 import toast from 'react-hot-toast';
-import { useAbortableFetch } from '../../lib/useAbortableFetch';
 import ConfirmDialog from '../../lib/ConfirmDialog';
-import AdminErrorState from '../../lib/AdminErrorState';
-import '../../../styles/logistics/LogisticsHomePage.css';
-import '../../../styles/logistics/LogisticsWorkspaces.css';
-
-const NS = 'adminSuppliers';
-
-export default function SuppliersManagement() {
-  const { t } = useTranslation();
-  const [filter, setFilter]       = useState({ country:'', trust_rating:'', is_active:'' });
-  const [selected, setSelected]   = useState(null);
-  const [confirmAction, setConfirmAction] = useState(null); // { type: 'approve'|'deactivate', id, name }
-
-  const { data, loading, error, reload } = useAbortableFetch(async (signal) => {
-    // Direct request (not the api wrapper) so the abort signal reaches the network call.
-    const { data: payload } = await axios.get('/admin/logistics/suppliers', {
-      params: {
-        country:      filter.country || undefined,
-        trust_rating: filter.trust_rating || undefined,
-        is_active:    filter.is_active !== '' ? filter.is_active : undefined,
-      },
-      signal,
-    });
-    return { suppliers: payload.suppliers || [], total: payload.total || 0 };
-  }, [filter]);
-  const suppliers = data?.suppliers || [];
-
-  const doConfirmAction = async () => {
-    const { type, id } = confirmAction;
-    try {
-      if (type === 'approve') await adminApproveSupplier(id);
-      else await adminUpdateSupplier(id, { is_active: false });
-      toast.success(type === 'approve'
-        ? t(`${NS}.approvedToast`, { defaultValue: 'Supplier approved' })
-        : t(`${NS}.deactivatedToast`, { defaultValue: 'Supplier deactivated' }));
-      reload();
-    } catch (err) {
-      throw new Error(err.response?.data?.error || err.message || t(`${NS}.actionFailed`, { defaultValue: 'Action failed' }));
-    }
-  };
-
-  return (
-    <div className="lx-page">
-      <div className="lx-page-header">
-        <h1 className="lx-page-title">🏭 {t(`${NS}.title`, { defaultValue: 'Suppliers Management' })}</h1>
-        <p className="lx-page-sub">{t(`${NS}.subtitle`, { defaultValue: 'Approve, rate, and manage supplier profiles and their product catalogs.' })}</p>
-      </div>
-
-      <div className="lx-filter-bar">
-        <input className="lx-input" placeholder={t(`${NS}.countryPlaceholder`, { defaultValue: 'Country (e.g. CN)' })} maxLength={2}
-          value={filter.country} onChange={e => setFilter(f => ({...f, country: e.target.value.toUpperCase()}))}
-          style={{ maxWidth: 120 }} />
-        <select className="lx-select" value={filter.trust_rating}
-          onChange={e => setFilter(f => ({...f, trust_rating: e.target.value}))}>
-          <option value="">{t(`${NS}.allTrustRatings`, { defaultValue: 'All Trust Ratings' })}</option>
-          {[1,2,3,4,5].map(n => <option key={n} value={n}>{t(`${NS}.minStars`, { defaultValue: '≥ {{n}} stars', n })}</option>)}
-        </select>
-        <select className="lx-select" value={filter.is_active}
-          onChange={e => setFilter(f => ({...f, is_active: e.target.value}))}>
-          <option value="">{t(`${NS}.allStatus`, { defaultValue: 'All Status' })}</option>
-          <option value="true">{t(`${NS}.statusActive`, { defaultValue: 'Active' })}</option>
-          <option value="false">{t(`${NS}.statusInactive`, { defaultValue: 'Inactive' })}</option>
-        </select>
-      </div>
-
-      {loading && <div className="lx-loading">{t('common.loading')}</div>}
-      {!loading && error && <AdminErrorState onRetry={reload} />}
-
-      <div className="lx-table-wrap">
-        <table className="lx-table">
-          <thead>
-            <tr>
-              <th>{t(`${NS}.thSupplier`, { defaultValue: 'Supplier' })}</th><th>{t(`${NS}.thCountry`, { defaultValue: 'Country' })}</th><th>{t(`${NS}.thCategories`, { defaultValue: 'Categories' })}</th>
-              <th>{t(`${NS}.thTrust`, { defaultValue: 'Trust' })}</th><th>{t(`${NS}.thQuality`, { defaultValue: 'Quality' })}</th><th>{t(`${NS}.thKyb`, { defaultValue: 'KYB' })}</th><th>{t(`${NS}.thStatus`, { defaultValue: 'Status' })}</th><th>{t(`${NS}.thProducts`, { defaultValue: 'Products' })}</th><th>{t(`${NS}.thActions`, { defaultValue: 'Actions' })}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {suppliers.map(s => (
-              <tr key={s.id} onClick={() => setSelected(s)} style={{ cursor:'pointer' }}>
-                <td>
-                  <div style={{ fontWeight:700 }}>{s.company_name}</div>
-                  <div style={{ fontSize:'.75rem', color:'var(--color-text-muted)' }}>{s.contact_email}</div>
-                </td>
-                <td>{s.country} {s.city && `· ${s.city}`}</td>
-                <td style={{ fontSize:'.75rem' }}>{s.approved_categories?.slice(0,2).join(', ')}</td>
-                <td>
-                  {'★'.repeat(s.internal_trust_rating||0)}
-                  {'☆'.repeat(5-(s.internal_trust_rating||0))}
-                </td>
-                <td>{parseFloat(s.quality_score||0).toFixed(1)}/5</td>
-                <td>
-                  <span style={{ color: s.kyb_verified ? 'var(--color-success)' : 'var(--color-error)', fontWeight:700, fontSize:'.8rem' }}>
-                    {s.kyb_verified ? '✓' : '✗'}
-                  </span>
-                </td>
-                <td>
-                  <span style={{ color: s.is_active ? 'var(--color-success)' : 'var(--color-error)', fontWeight:700, fontSize:'.8rem' }}>
-                    {s.is_active ? t(`${NS}.statusActive`, { defaultValue: 'Active' }) : t(`${NS}.statusInactive`, { defaultValue: 'Inactive' })}
-                  </span>
-                </td>
-                <td>{s.product_count || 0}</td>
-                <td onClick={e => e.stopPropagation()} style={{ display:'flex', gap:'.35rem', flexWrap:'wrap' }}>
-                  {!s.approved_at && (
-                    <button className="lx-btn-primary" style={{ fontSize:'.72rem', padding:'.25rem .65rem' }}
-                      onClick={() => setConfirmAction({ type:'approve', id:s.id, name:s.company_name })}>{t(`${NS}.approve`, { defaultValue: 'Approve' })}</button>
-                  )}
-                  {s.is_active && (
-                    <button className="lx-btn-secondary" style={{ fontSize:'.72rem', padding:'.25rem .65rem' }}
-                      onClick={() => setConfirmAction({ type:'deactivate', id:s.id, name:s.company_name })}>{t(`${NS}.deactivate`, { defaultValue: 'Deactivate' })}</button>
-                  )}
-                </td>
-              </tr>
-            ))}
-            {suppliers.length === 0 && !loading && !error && (
-              <tr><td colSpan={9} className="lx-table-empty-cell">{t(`${NS}.noSuppliers`, { defaultValue: 'No suppliers found.' })}</td></tr>
-            )}
-          </tbody>
-        </table>
-      </div>
-
-      {/* Detail drawer */}
-      {selected && (
-        <div style={{
-          position:'fixed', right:0, top:0, bottom:0, width:420, maxWidth:'100vw',
-          background:'var(--color-card-bg)', boxShadow:'-4px 0 24px rgba(0,0,0,.15)',
-          overflow:'auto', padding:'1.5rem', zIndex:9999,
-        }}>
-          <div style={{ display:'flex', justifyContent:'space-between', marginBottom:'1rem' }}>
-            <h2 style={{ fontWeight:800, margin:0 }}>{selected.company_name}</h2>
-            <button onClick={() => setSelected(null)} aria-label={t('common.close')} style={{ border:'none', background:'none', fontSize:'1.25rem', cursor:'pointer' }}>✕</button>
-          </div>
-          {[
-            [t(`${NS}.detailLegalName`, { defaultValue: 'Legal Name' }), selected.legal_name],
-            [t(`${NS}.detailCountry`, { defaultValue: 'Country' }), selected.country],
-            [t(`${NS}.detailCity`, { defaultValue: 'City' }), selected.city],
-            [t(`${NS}.detailAddress`, { defaultValue: 'Address' }), selected.address],
-            [t(`${NS}.detailContact`, { defaultValue: 'Contact' }), selected.contact_name],
-            [t(`${NS}.detailEmail`, { defaultValue: 'Email' }), selected.contact_email],
-            [t(`${NS}.detailPhone`, { defaultValue: 'Phone' }), selected.contact_phone],
-            [t(`${NS}.detailWebsite`, { defaultValue: 'Website' }), selected.website],
-            [t(`${NS}.detailPaymentTerms`, { defaultValue: 'Payment Terms' }), selected.payment_terms],
-            [t(`${NS}.detailTrustRating`, { defaultValue: 'Trust Rating' }), `${selected.internal_trust_rating}/5`],
-            [t(`${NS}.detailQualityScore`, { defaultValue: 'Quality Score' }), `${parseFloat(selected.quality_score||0).toFixed(1)}/5`],
-            [t(`${NS}.detailCommunication`, { defaultValue: 'Communication' }), `${parseFloat(selected.communication_score||0).toFixed(1)}/5`],
-            [t(`${NS}.detailOnTimeRate`, { defaultValue: 'On-Time Rate' }), `${((parseFloat(selected.on_time_rate||0))*100).toFixed(0)}%`],
-            [t(`${NS}.detailDisputes`, { defaultValue: 'Disputes' }), selected.dispute_count || 0],
-            [t(`${NS}.detailKybVerified`, { defaultValue: 'KYB Verified' }), selected.kyb_verified ? (selected.kyb_verified_at ? t(`${NS}.kybYes`, { defaultValue: 'Yes ({{date}})', date: new Date(selected.kyb_verified_at).toLocaleDateString() }) : t('common.yes')) : t('common.no')],
-            [t(`${NS}.detailApproved`, { defaultValue: 'Approved' }), selected.approved_at ? new Date(selected.approved_at).toLocaleDateString() : t(`${NS}.pendingApproval`, { defaultValue: 'Pending' })],
-          ].filter(([,v]) => v).map(([k,v]) => (
-            <div key={k} style={{ display:'flex', justifyContent:'space-between', padding:'.4rem 0', borderBottom:'1px solid var(--color-surface-2)', fontSize:'.85rem' }}>
-              <span style={{ color:'var(--color-text-muted)' }}>{k}</span>
-              <span style={{ fontWeight:600 }}>{v}</span>
-            </div>
-          ))}
-          {selected.approved_categories?.length > 0 && (
-            <div style={{ marginTop:'.75rem' }}>
-              <div style={{ fontWeight:700, fontSize:'.85rem', marginBottom:'.4rem' }}>{t(`${NS}.approvedCategories`, { defaultValue: 'Approved Categories' })}</div>
-              <div style={{ display:'flex', gap:'.35rem', flexWrap:'wrap' }}>
-                {selected.approved_categories.map(c => (
-                  <span key={c} style={{ background:'var(--color-surface-2)', borderRadius:999, padding:'.15rem .6rem', fontSize:'.72rem', fontWeight:700 }}>{c}</span>
-                ))}
-              </div>
-            </div>
-          )}
-          {selected.compliance_notes && (
-            <div style={{ marginTop:'.75rem', background:'var(--color-error-bg)', borderRadius:'.5rem', padding:'.75rem', fontSize:'.82rem', color:'var(--color-error)' }}>
-              <strong>{t(`${NS}.complianceNotes`, { defaultValue: 'Compliance Notes:' })}</strong> {selected.compliance_notes}
-            </div>
-          )}
-        </div>
-      )}
-
-      <ConfirmDialog
-        open={confirmAction != null}
-        title={confirmAction?.type === 'deactivate' ? t(`${NS}.confirmDeactivateTitle`, { defaultValue: 'Deactivate supplier' }) : t(`${NS}.confirmApproveTitle`, { defaultValue: 'Approve supplier' })}
-        message={
-          confirmAction?.type === 'deactivate'
-            ? t(`${NS}.confirmDeactivateMessage`, { defaultValue: 'Deactivate {{name}}? They will no longer be available for new sourcing.', name: confirmAction?.name || t(`${NS}.thisSupplier`, { defaultValue: 'this supplier' }) })
-            : t(`${NS}.confirmApproveMessage`, { defaultValue: 'Approve {{name}} as an approved supplier?', name: confirmAction?.name || t(`${NS}.thisSupplier`, { defaultValue: 'this supplier' }) })
-        }
-        danger={confirmAction?.type === 'deactivate'}
-        confirmLabel={confirmAction?.type === 'deactivate' ? t(`${NS}.deactivate`, { defaultValue: 'Deactivate' }) : t(`${NS}.confirmApproveButton`, { defaultValue: 'Approve supplier' })}
-        onConfirm={doConfirmAction}
-        onClose={() => setConfirmAction(null)}
-      />
-    </div>
-  );
+import {useHasGrant} from '../../lib/GrantGuard';
+import LogisticsModal from '../../../components/logistics/LogisticsModal';
+import { Field,Header,Metric,RecordTable,ReadState,ScopedAdminPage,Status,expectRecords,countValue,formatCount,formatPercent,knownNumber,rootClass,usePolicyRead } from './LogisticsAdminRecords';
+const NS='adminSuppliers', PAGE_SIZE=50;
+export default function SuppliersManagement(){return <ScopedAdminPage component={SuppliersBody}/>;}
+function SuppliersBody({user}){
+ const {t,i18n}=useTranslation(),tx=k=>t(`${NS}.${k}`),lang=i18n.language;
+ const grant=useHasGrant('logistics.procurement');
+ const canEdit=user?.role==='super_admin'||(user?.role==='admin'&&!grant.loading&&grant.allowed);
+ const [filter,setFilter]=useState({country:'',trust_rating:'',is_active:''}),[page,setPage]=useState(0),[selectedId,setSelectedId]=useState(null),[confirmAction,setConfirmAction]=useState(null);
+ const scope=JSON.stringify([filter,page]);
+ const read=usePolicyRead(async signal=>{
+  const {data:p}=await axios.get('/admin/logistics/suppliers',{params:{country:filter.country||undefined,trust_rating:filter.trust_rating||undefined,is_active:filter.is_active!==''?filter.is_active:undefined,limit:PAGE_SIZE,offset:page*PAGE_SIZE},signal});
+  return {suppliers:expectRecords(p.suppliers),total:countValue(p.total)};
+ },scope);
+ const suppliers=read.value?.suppliers||[],total=read.value?.total??null,selected=suppliers.find(s=>s.id===selectedId);
+ const update=(k,v)=>{setSelectedId(null);setConfirmAction(null);setPage(0);setFilter(f=>({...f,[k]:v}));};
+ const score=v=>knownNumber(v)===null?'—':`${new Intl.NumberFormat(lang,{maximumFractionDigits:2}).format(Number(v))}/5`;
+ const detail=selected&&[
+  ['detailLegalName',selected.legal_name],['detailCountry',selected.country],['detailCity',selected.city],['detailAddress',selected.address],['detailContact',selected.contact_name],['detailEmail',selected.contact_email],['detailPhone',selected.contact_phone],['detailWebsite',selected.website],['detailPaymentTerms',selected.payment_terms],
+  ['detailTrustRating',score(selected.internal_trust_rating)],['detailQualityScore',score(selected.quality_score)],['detailCommunication',score(selected.communication_score)],['detailOnTimeRate',formatPercent(selected.on_time_rate,lang)],['detailDisputes',formatCount(selected.dispute_count,lang)],
+  ['detailKybVerified',selected.kyb_verified===true?(selected.kyb_verified_at? t(`${NS}.kybYes`,{date:new Date(selected.kyb_verified_at).toLocaleDateString(lang)}):t('common.yes')):selected.kyb_verified===false?t('common.no'):'—'],
+  ['detailApproved',selected.approved_at?new Date(selected.approved_at).toLocaleDateString(lang):selected.approved_at===null?tx('pendingApproval'):'—']
+ ];
+ const doConfirmAction=async()=>{
+  const s=suppliers.find(row=>row.id===confirmAction?.id);
+  if(!canEdit||!read.current||!s||!(confirmAction.type==='approve'?s.approved_at===null:s.is_active===true))throw new Error(tx('actionFailed'));
+  try{
+   if(confirmAction.type==='approve')await adminApproveSupplier(s.id);else await adminUpdateSupplier(s.id,{is_active:false});
+   toast.success(tx(confirmAction.type==='approve'?'approvedToast':'deactivatedToast'));setSelectedId(null);read.reload();
+  }catch(err){throw new Error(err.response?.data?.error||err.message||tx('actionFailed'));}
+ };
+ return <div className={rootClass}>
+  <Header title={tx('title')} subtitle={tx('subtitle')}/>
+  <div className="lx-policy-form-grid">
+   <Field label={tx('thCountry')}><input className="lx-input" maxLength={2} value={filter.country} placeholder={tx('countryPlaceholder')} onChange={e=>update('country',e.target.value.toUpperCase())} data-track-private/></Field>
+   <Field label={tx('thTrust')}><select className="lx-select" value={filter.trust_rating} onChange={e=>update('trust_rating',e.target.value)} data-track-private><option value="">{tx('allTrustRatings')}</option>{[1,2,3,4,5].map(n=><option key={n} value={n}>{t(`${NS}.minStars`,{n})}</option>)}</select></Field>
+   <Field label={tx('thStatus')}><select className="lx-select" value={filter.is_active} onChange={e=>update('is_active',e.target.value)} data-track-private><option value="">{tx('allStatus')}</option><option value="true">{tx('statusActive')}</option><option value="false">{tx('statusInactive')}</option></select></Field>
+  </div>
+  <ReadState read={read}/>
+  {read.current&&<>
+   <div className="lx-kpi-grid"><Metric label={tx('title')} value={formatCount(total,lang)} detail={total===null?t('logistics.workspace.dataError.title'):null}/><Metric label={t('logistics.marketplace.loadedRecords')} value={suppliers.length}/></div>
+   <RecordTable columns={[tx('thSupplier'),tx('thCountry'),tx('thCategories'),tx('thTrust'),tx('thQuality'),tx('thKyb'),tx('thStatus'),tx('thProducts'),tx('thActions')]} rows={suppliers} empty={tx('noSuppliers')} render={s=>[
+    <div><strong>{s.company_name}</strong><small className="lx-policy-sub">{s.contact_email}</small><small className="lx-policy-sub">{s.approved_at?tx('detailApproved'):s.approved_at===null?tx('pendingApproval'):'—'}</small></div>,
+    [s.country,s.city].filter(Boolean).join(' · '),Array.isArray(s.approved_categories)?s.approved_categories.join(', ')||'—':'—',score(s.internal_trust_rating),score(s.quality_score),
+    <Status value={s.kyb_verified} yes={t('common.yes')} no={t('common.no')}/>,<Status value={s.is_active} yes={tx('statusActive')} no={tx('statusInactive')}/>,formatCount(s.product_count,lang),
+    <div className="lx-btn-row"><button type="button" className="lx-btn-secondary" onClick={()=>setSelectedId(s.id)} data-track-private>{tx('viewSupplier')}</button>{canEdit&&s.approved_at===null&&<button type="button" className="lx-btn-primary" onClick={()=>setConfirmAction({type:'approve',id:s.id,name:s.company_name})} data-track-private>{tx('approve')}</button>}{canEdit&&s.is_active===true&&<button type="button" className="lx-btn-secondary" onClick={()=>setConfirmAction({type:'deactivate',id:s.id,name:s.company_name})} data-track-private>{tx('deactivate')}</button>}</div>
+   ]}/>
+   <div className="lx-btn-row" role="group" aria-label={t('logistics.fulfillment.pagination')}><button type="button" className="lx-btn-secondary" disabled={page===0} onClick={()=>{setPage(p=>p-1);setSelectedId(null);setConfirmAction(null);}} data-track-private>{t('logistics.fulfillment.previous')}</button>{total!==null&&<span className="lx-policy-sub">{t('logistics.fulfillment.listRange',{from:suppliers.length?page*PAGE_SIZE+1:0,to:Math.min(page*PAGE_SIZE+suppliers.length,total),total})}</span>}<button type="button" className="lx-btn-secondary" disabled={total===null?suppliers.length<PAGE_SIZE:(page+1)*PAGE_SIZE>=total} onClick={()=>{setPage(p=>p+1);setSelectedId(null);setConfirmAction(null);}} data-track-private>{t('common.next')}</button></div>
+  </>}
+  <LogisticsModal open={!!selected&&read.current} title={selected?.company_name} onClose={()=>setSelectedId(null)}>
+   {selected&&<div className="logistics-experience logistics-operator logistics-admin-experience lx-policy-admin">
+    <dl className="lx-policy-detail">{detail.map(([k,v])=><div key={k}><dt>{tx(k)}</dt><dd>{v??'—'}</dd></div>)}</dl>
+    {!!selected.approved_categories?.length&&<div className="lx-card"><h3>{tx('approvedCategories')}</h3><p>{selected.approved_categories.join(', ')}</p></div>}
+    {selected.compliance_notes&&<div className="lx-policy-note"><strong>{tx('complianceNotes')}</strong> {selected.compliance_notes}</div>}
+   </div>}
+  </LogisticsModal>
+  <ConfirmDialog open={!!confirmAction&&read.current&&canEdit} title={tx(confirmAction?.type==='deactivate'?'confirmDeactivateTitle':'confirmApproveTitle')} message={t(`${NS}.${confirmAction?.type==='deactivate'?'confirmDeactivateMessage':'confirmApproveActivateMessage'}`,{name:confirmAction?.name||tx('thisSupplier')})} danger={confirmAction?.type==='deactivate'} confirmLabel={tx(confirmAction?.type==='deactivate'?'deactivate':'confirmApproveButton')} onConfirm={doConfirmAction} onClose={()=>setConfirmAction(null)}/>
+ </div>;
 }
