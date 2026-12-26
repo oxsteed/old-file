@@ -49562,7 +49562,11 @@
     "common": {
       "loading": "Loading…",
       "notAvailable": "The Lender sector is not available for your account yet.",
-      "inviteRequired": "Lender access is invite-only. You need an approved lender invitation before you can view raises or fund slices."
+      "inviteRequired": "Lender access is invite-only. You need an approved lender invitation before you can view raises or fund slices.",
+      "actionFailed": "ไม่สามารถยืนยันการดำเนินการได้",
+      "loadFailed": "ไม่สามารถโหลดข้อมูลนี้ได้",
+      "cancel": "ยกเลิก",
+      "retry": "ลองอีกครั้ง"
     },
     "calculator": {
       "interestStartNotice": "Interest starts when your funds are confirmed by OxSteed, not when you reserve a slice.",
@@ -49599,7 +49603,9 @@
         "raise_fully_funded": "This raise is fully funded.",
         "below_minimum_slice": "Your amount is below the minimum slice for this raise.",
         "exceeds_remaining": "Your amount exceeds the remaining raise capacity."
-      }
+      },
+      "invalidTerms": "ไม่สามารถคำนวณเงื่อนไขหรือวงเงินคงเหลือได้อย่างแม่นยำ",
+      "illustrationNotice": "เป็นเพียงตัวอย่างประกอบเท่านั้น ผลตอบแทนและวันที่คำนวณตามเงื่อนไขที่ระบุและการชำระคืนเต็มจำนวน ไม่มีการรับประกัน"
     },
     "dashboard": {
       "title": "Lender dashboard",
@@ -49626,7 +49632,11 @@
       },
       "loadTax": "ดูตัวอย่างใบแจ้งยอดปี {{year}}",
       "loadingTax": "กำลังโหลด…",
-      "principalLabel": "เงินต้นที่คืนแล้ว"
+      "principalLabel": "เงินต้นที่คืนแล้ว",
+      "noTax": "ยังไม่มีการบันทึกใบแจ้งยอดภาษี",
+      "noWithdrawals": "ไม่มีการบันทึกคำขอถอนเงิน",
+      "noPayout": "ไม่มีการบันทึกการจ่ายเงินที่กำลังจะมาถึง",
+      "noPositions": "ยังไม่มีการบันทึกสถานะ"
     },
     "raise": {
       "terms": "{{rate}}% APR · {{term}} months · goal {{goal}}",
@@ -49641,7 +49651,25 @@
       "reserveSlice": "Reserve slice",
       "fundReserved": "Slice reserved. Commitment {{id}}.",
       "payNext": "ชำระเงินด้านล่างให้เสร็จสมบูรณ์เพื่อเปิดใช้งานส่วนแบ่งของคุณ",
-      "proofNext": "อัปโหลดหลักฐานการชำระเงินเพื่อเข้าสู่การตรวจสอบของผู้ดูแลระบบ"
+      "proofNext": "อัปโหลดหลักฐานการชำระเงินเพื่อเข้าสู่การตรวจสอบของผู้ดูแลระบบ",
+      "fundingResumeUnavailable": "ไม่มีการชำระเงินหรือการดำเนินการเกี่ยวกับหลักฐานเพิ่มเติมที่นี่ ตรวจสอบแดชบอร์ดของคุณเพื่อดูสถานะปัจจุบัน",
+      "commitmentStatus": "ข้อผูกพัน {{id}} · สถานะที่บันทึก: {{status}}",
+      "status": {
+        "pending_open_approval": "รอการอนุมัติ",
+        "draft": "ฉบับร่าง",
+        "closed": "ปิดแล้ว",
+        "fully_funded": "ระดมทุนครบแล้ว",
+        "open": "เปิดอยู่"
+      },
+      "paymentSubmitted": "ส่งการชำระเงินแล้ว ตรวจสอบสถานะของคุณเพื่อดูการยืนยัน ดอกเบี้ยจะเริ่มเมื่อเงินได้รับการยืนยันเท่านั้น",
+      "retryReservation": "ลองจองรายการเดิมอีกครั้ง",
+      "fundingUnknown": "เราไม่สามารถยืนยันผลการจองได้ ลองส่งคำขอเดิมอีกครั้งหรือตรวจสอบแดชบอร์ดของคุณก่อนสร้างคำขอใหม่",
+      "confirmReservation": "ยืนยันการจอง",
+      "reviewDetails": "จอง {{amount}} โดยมีรอบการจ่ายเงินทุก {{interval}} เดือน ผ่าน {{method}}",
+      "reviewTitle": "ตรวจสอบการจอง",
+      "reserved": "จองแล้ว",
+      "funded": "ระดมทุนแล้ว",
+      "remaining": "วงเงินคงเหลือ"
     },
     "admin": {
       "title": "Lender oversight",
@@ -49796,7 +49824,24 @@
           "notConfigured": "ยังไม่ได้ตั้งค่าผู้ขอการจ่ายเงิน ดังนั้นการจ่ายดอกเบี้ยที่ถึงกำหนดจึงไม่ถูกเข้าคิว โปรดตั้งค่า LENDER_PAYOUT_WORKER_REQUESTER_ID",
           "dueOn": "ครบกำหนด {{date}}",
           "attempts": "พยายาม {{count}} ครั้ง"
-        }
+        },
+        "identityStatus": {
+          "required": "จำเป็น",
+          "pending": "รอดำเนินการ",
+          "verified": "ยืนยันแล้ว"
+        },
+        "noLoadedSweepFailures": "ไม่มีความล้มเหลวในการกวาดบัญชีที่ยังเปิดอยู่ส่งกลับมา",
+        "directoryScope": "โหลดโปรไฟล์ผู้ให้กู้ {{count}} รายการ สูงสุด 500 โปรไฟล์ล่าสุด",
+        "queueScope": "โหลด {{count}} รายการ สูงสุด 100 รายการต่อคิว",
+        "loadedDue": "การจ่ายเงินที่ครบกำหนดที่โหลดแล้วแต่ยังไม่เข้าคิว",
+        "loadedPending": "รายการในคิวที่โหลดแล้ว ไม่ใช่ยอดรวมทั้งหมด",
+        "permissionRequired": "คุณไม่มีสิทธิ์ที่จำเป็นสำหรับการดำเนินการหรือการดูข้อมูลนี้",
+        "closeCheck": "ขอปิดการระดมทุน {{id}} ก่อนกำหนดหรือไม่? เซิร์ฟเวอร์จะตรวจสอบสถานะปัจจุบันก่อนอนุญาตให้ปิด",
+        "invalidRaise": "กรอกชื่อเรื่อง เป้าหมาย USD ที่เป็นบวกอย่างถูกต้อง อัตราและระยะเวลาที่ถูกต้อง",
+        "confirmRaise": "สร้างฉบับร่าง {{title}} โดยมีเป้าหมาย {{goal}} อัตราต่อปี {{rate}} เบสิสพอยต์ และระยะเวลา {{term}} เดือนหรือไม่?",
+        "confirmInvite": "เสนอคำเชิญสำหรับ {{email}} หรือไม่? ผู้ดูแลระบบอีกคนต้องอนุมัติการส่งคำเชิญนี้",
+        "confirmAction": "{{action}} สำหรับ {{record}} จำนวนเงิน: {{amount}}",
+        "confirmTitle": "ยืนยันการดำเนินการของผู้ดูแลระบบ"
       }
     },
     "invite": {
@@ -49828,7 +49873,13 @@
       "emailLabel": "ที่อยู่อีเมลที่ได้รับเชิญ",
       "codeLabel": "รหัสคำเชิญ",
       "verificationLabel": "รหัสยืนยันอีเมล",
-      "passwordLabel": "รหัสผ่านลูกค้า"
+      "passwordLabel": "รหัสผ่านลูกค้า",
+      "restart": "เริ่มการยืนยันคำเชิญใหม่",
+      "steps": {
+        "done": "เสร็จสมบูรณ์",
+        "email": "ยืนยันและสร้าง",
+        "invite": "คำเชิญ"
+      }
     },
     "email": {
       "ctaDashboard": "Open Lender dashboard",
@@ -49926,7 +49977,30 @@
       "withdrawalMaturity": "เมื่อครบกำหนด",
       "withdrawalAmount": "จำนวนเงิน (USD)",
       "withdrawalSubmit": "ขอถอนเงิน",
-      "saved": "บันทึกแล้ว"
+      "saved": "บันทึกแล้ว",
+      "withdrawalStatus": {
+        "cancelled": "ยกเลิกแล้ว",
+        "rejected": "ถูกปฏิเสธ",
+        "released": "ปล่อยเงินแล้ว",
+        "pending_second_approval": "รอการอนุมัติครั้งที่สอง",
+        "pending_first_approval": "รอการอนุมัติครั้งแรก",
+        "notice_period": "ระยะเวลาแจ้งล่วงหน้า"
+      },
+      "retryWithdrawal": "ลองถอนรายการเดิมอีกครั้ง",
+      "withdrawalUnknown": "ไม่สามารถยืนยันผลคำขอถอนเงินได้ ลองส่งคำขอเดิมอีกครั้งแทนการสร้างคำขอใหม่",
+      "withdrawalConfirm": "ยืนยันคำขอถอนเงิน",
+      "withdrawalReviewDetails": "ขอ {{amount}} จาก {{position}} ({{kind}})",
+      "withdrawalReview": "ตรวจสอบคำขอถอนเงิน",
+      "withdrawalInvalid": "กรอกจำนวนเงิน USD ที่ถูกต้องภายในสถานะที่เลือก",
+      "noActivePosition": "ไม่มีสถานะที่ใช้งานอยู่สำหรับการถอนเงิน",
+      "bankLinked": "เชื่อมโยงบัญชีธนาคารแล้ว · ลงท้ายด้วย {{lastFour}}",
+      "reviewAgreement": "ตรวจสอบข้อตกลง",
+      "agreementVersion": "ข้อตกลงเวอร์ชันปัจจุบัน {{version}}",
+      "agreementSigned": "เวอร์ชันที่ลงนามแล้ว {{version}}"
+    },
+    "raises": {
+      "empty": "ขณะนี้ไม่มีการระดมทุนที่เปิดอยู่",
+      "intro": "ตรวจสอบการระดมทุนที่เปิดอยู่และเงื่อนไขก่อนประเมินผลตอบแทน"
     }
   },
   "accessControl": {
@@ -58423,5 +58497,71 @@
       "90d": "90 วันที่ผ่านมา",
       "1y": "12 เดือนที่ผ่านมา"
     }
+  },
+  "consultingUx": {
+    "initialTier": "เริ่มต้น",
+    "actionUnavailable": "การดำเนินการนี้ไม่พร้อมใช้งานสำหรับรายการปัจจุบัน",
+    "activePackages": "แพ็กเกจที่ใช้งานอยู่",
+    "analyticsIntro": "ตรวจสอบข้อมูลการรับเรื่อง การนัดหมาย ข้อเสนอแนะ และผลการทำงานของที่ปรึกษาที่บันทึกไว้",
+    "changeRequestOnly": "วันที่นัดหมายที่มีอยู่จะเปลี่ยนได้ผ่านคำขอเปลี่ยนแปลงที่ได้รับอนุมัติเท่านั้น",
+    "confirmCutDecision": "{{action}}คำขออัตราค่าบริการสำหรับ {{name}} หรือไม่?",
+    "confirmFollowUp": "ส่งข้อความติดตามผลถึง {{name}} หรือไม่?",
+    "confirmProfileDecision": "{{action}}โปรไฟล์ของ {{name}} หรือไม่?",
+    "confirmReminder": "ส่งการแจ้งเตือนเซสชันถึง {{name}} หรือไม่?",
+    "confirmed": "ยืนยันแล้ว",
+    "conversionPeriod": "30 วันที่ผ่านมา",
+    "createRequestDetail": "การดำเนินการนี้จะสร้างคำขอที่รอดำเนินการ โปรดยืนยันการนัดหมายแยกต่างหากในตัวจัดตารางนัดหมาย",
+    "createSessionOptionalSchedule": "เลือกทั้งวันที่และเวลาเพื่อนัดหมาย หรือเว้นว่างทั้งสองช่องเพื่อสร้างคำขอที่รอดำเนินการ",
+    "createSessionRequest": "สร้างคำขอเซสชัน",
+    "currency": "สกุลเงิน",
+    "currentAssignment": "งานที่มอบหมายปัจจุบัน",
+    "detail": {
+      "actionItems": "รายการดำเนินการ",
+      "actions": "การดำเนินการของเซสชัน",
+      "areas": "ด้านที่ให้ความสำคัญ",
+      "assign": "มอบหมายที่ปรึกษา",
+      "bookingConfirmed": "ยืนยันการจองแล้ว",
+      "business": "ชื่อธุรกิจ",
+      "chooseConsultant": "เลือกที่ปรึกษา",
+      "consultation": "รายละเอียดการให้คำปรึกษา",
+      "contact": "ข้อมูลติดต่อ",
+      "currentAssignee": "ปัจจุบันมอบหมายให้ {{name}}",
+      "description": "คำอธิบาย",
+      "email": "อีเมล",
+      "loadingConsultants": "กำลังโหลดที่ปรึกษา…",
+      "noAreas": "ไม่ได้เลือกด้านใด",
+      "noDescription": "ไม่มีคำอธิบาย",
+      "noShow": "ทำเครื่องหมายว่าไม่มาตามนัด",
+      "notes": "บันทึกภายใน",
+      "phase": "ขั้นตอนปัจจุบัน",
+      "phone": "โทรศัพท์",
+      "preference": "ความต้องการด้านการนัดหมาย",
+      "preferredDate": "วันที่ต้องการ",
+      "preferredTime": "เวลาที่ต้องการ",
+      "saveNotes": "บันทึกหมายเหตุ",
+      "tier": "ระดับบริการ",
+      "updateStatus": "อัปเดตสถานะ"
+    },
+    "feedbackPeriod": "12 สัปดาห์ที่ผ่านมา",
+    "initialScheduleOnly": "ยืนยันการนัดหมายครั้งแรกในตัวจัดตารางนัดหมาย",
+    "invalidSessionDetails": "กรอกวันที่และเวลาที่ถูกต้อง ลิงก์การประชุม และเลือกที่ปรึกษา",
+    "loadedRecords": "โหลดแล้ว {{count}} จาก {{total}} รายการ",
+    "localTime": "เวลาที่แสดงเป็นเขตเวลาท้องถิ่นของคุณ",
+    "noPendingLoaded": "ไม่มีคำขอที่รอดำเนินการในรายการที่โหลด",
+    "noRecords": "ไม่มีรายการส่งกลับมา",
+    "noScheduledLoaded": "ไม่มีเซสชันที่นัดหมายไว้ในรายการที่โหลด",
+    "pendingLoaded": "คำขอที่รอดำเนินการ (โหลดแล้ว)",
+    "permissionRequired": "คุณไม่มีสิทธิ์ที่จำเป็น",
+    "preferredTime": "เวลาที่ต้องการ",
+    "retry": "ลองอีกครั้ง",
+    "revenueLegacyScope": "รายงานนี้ไม่ได้ระบุสกุลเงินของการชำระเงินทั้งหมด ยอดรวมเป็นเงินจึงไม่พร้อมใช้งาน",
+    "revenueNoCurrency": "ไม่มีจำนวนเงินแยกตามสกุลเงินส่งกลับมา",
+    "revenueUnknownCurrency": "การชำระเงินเหล่านี้ไม่มีการบันทึกสกุลเงินไว้ จึงไม่แสดงจำนวนเงิน",
+    "saveSessionDetails": "บันทึกรายละเอียดเซสชัน",
+    "scheduledLoaded": "เซสชันที่นัดหมายไว้ (โหลดแล้ว)",
+    "schedulerIntro": "ตรวจสอบคำขอ ยืนยันการนัดหมายครั้งแรก และดูเซสชันที่นัดหมายไว้ในรายการที่โหลด",
+    "timeChoices": "เหล่านี้เป็นตัวเลือกเวลา ไม่ใช่การตรวจสอบเวลาว่างแบบเรียลไทม์",
+    "usdGrossRevenue": "รายได้รวมที่บันทึกไว้ (USD)",
+    "weekOf": "สัปดาห์ของวันที่ {{date}}"
   }
 }

@@ -49469,7 +49469,11 @@
     "common": {
       "loading": "Loading…",
       "notAvailable": "The Lender sector is not available for your account yet.",
-      "inviteRequired": "Lender access is invite-only. You need an approved lender invitation before you can view raises or fund slices."
+      "inviteRequired": "Lender access is invite-only. You need an approved lender invitation before you can view raises or fund slices.",
+      "actionFailed": "क्रिया की पुष्टि नहीं हो सकी।",
+      "loadFailed": "यह जानकारी लोड नहीं हो सकी।",
+      "cancel": "रद्द करें",
+      "retry": "पुनः प्रयास करें"
     },
     "calculator": {
       "interestStartNotice": "Interest starts when your funds are confirmed by OxSteed, not when you reserve a slice.",
@@ -49506,7 +49510,9 @@
         "raise_fully_funded": "This raise is fully funded.",
         "below_minimum_slice": "Your amount is below the minimum slice for this raise.",
         "exceeds_remaining": "Your amount exceeds the remaining raise capacity."
-      }
+      },
+      "invalidTerms": "शर्तों या शेष क्षमता की सटीक गणना नहीं हो सकती।",
+      "illustrationNotice": "केवल उदाहरण के लिए। रिटर्न और तिथियां बताई गई शर्तों और पूर्ण पुनर्भुगतान पर आधारित हैं; इनकी गारंटी नहीं है।"
     },
     "dashboard": {
       "title": "Lender dashboard",
@@ -49533,7 +49539,11 @@
       },
       "loadTax": "{{year}} विवरण का पूर्वावलोकन",
       "loadingTax": "लोड हो रहा है…",
-      "principalLabel": "मूलधन वापस किया गया"
+      "principalLabel": "मूलधन वापस किया गया",
+      "noTax": "अभी तक कोई कर विवरण दर्ज नहीं हैं।",
+      "noWithdrawals": "कोई निकासी अनुरोध दर्ज नहीं हैं।",
+      "noPayout": "कोई आगामी भुगतान दर्ज नहीं है।",
+      "noPositions": "अभी तक कोई पोज़िशन दर्ज नहीं हैं।"
     },
     "raise": {
       "terms": "{{rate}}% APR · {{term}} months · goal {{goal}}",
@@ -49548,7 +49558,25 @@
       "reserveSlice": "Reserve slice",
       "fundReserved": "Slice reserved. Commitment {{id}}.",
       "payNext": "अपना हिस्सा सक्रिय करने के लिए नीचे भुगतान पूरा करें।",
-      "proofNext": "प्रशासक समीक्षा में प्रवेश के लिए भुगतान का प्रमाण अपलोड करें।"
+      "proofNext": "प्रशासक समीक्षा में प्रवेश के लिए भुगतान का प्रमाण अपलोड करें।",
+      "fundingResumeUnavailable": "यहां आगे कोई भुगतान या प्रमाण क्रिया उपलब्ध नहीं है। वर्तमान पोज़िशन के लिए अपना डैशबोर्ड देखें।",
+      "commitmentStatus": "प्रतिबद्धता {{id}} · दर्ज स्थिति: {{status}}",
+      "status": {
+        "pending_open_approval": "अनुमोदन की प्रतीक्षा में",
+        "draft": "ड्राफ़्ट",
+        "closed": "बंद",
+        "fully_funded": "पूरी तरह वित्तपोषित",
+        "open": "खुला"
+      },
+      "paymentSubmitted": "भुगतान जमा किया गया। पुष्टि के लिए अपनी पोज़िशन देखें; ब्याज धनराशि की पुष्टि होने के बाद ही शुरू होता है।",
+      "retryReservation": "वही आरक्षण पुनः प्रयास करें",
+      "fundingUnknown": "हम आरक्षण के परिणाम की पुष्टि नहीं कर सके। वही अनुरोध पुनः प्रयास करें या दूसरा बनाने से पहले अपना डैशबोर्ड देखें।",
+      "confirmReservation": "आरक्षण की पुष्टि करें",
+      "reviewDetails": "{{method}} का उपयोग करके {{interval}}-महीने के भुगतान अंतराल के साथ {{amount}} आरक्षित करें।",
+      "reviewTitle": "आरक्षण की समीक्षा करें",
+      "reserved": "आरक्षित",
+      "funded": "पहले से वित्तपोषित",
+      "remaining": "शेष क्षमता"
     },
     "admin": {
       "title": "Lender oversight",
@@ -49703,7 +49731,24 @@
           "notConfigured": "कोई भुगतान अनुरोधकर्ता कॉन्फ़िगर नहीं है, इसलिए देय ब्याज भुगतान कतार में नहीं लग रहे हैं। LENDER_PAYOUT_WORKER_REQUESTER_ID सेट करें।",
           "dueOn": "देय {{date}}",
           "attempts": "{{count}} प्रयास"
-        }
+        },
+        "identityStatus": {
+          "required": "आवश्यक",
+          "pending": "लंबित",
+          "verified": "सत्यापित"
+        },
+        "noLoadedSweepFailures": "कोई खुली स्वीप विफलता वापस नहीं मिली।",
+        "directoryScope": "{{count}} ऋणदाता प्रोफ़ाइल लोड हुईं; अधिकतम 500 हाल की प्रोफ़ाइल।",
+        "queueScope": "{{count}} रिकॉर्ड लोड हुए; प्रति कतार अधिकतम 100।",
+        "loadedDue": "लोड किए गए देय भुगतान, अभी कतार में नहीं",
+        "loadedPending": "लोड किए गए कतार आइटम, वैश्विक कुल नहीं",
+        "permissionRequired": "आपके पास इस क्रिया या पढ़ने के लिए आवश्यक अनुमति नहीं है।",
+        "closeCheck": "रेज़ {{id}} को समय से पहले बंद करने का अनुरोध करें? सर्वर बंद करने की अनुमति देने से पहले इसकी वर्तमान स्थिति जांचता है।",
+        "invalidRaise": "शीर्षक, सटीक सकारात्मक USD लक्ष्य, मान्य दर और अवधि दर्ज करें।",
+        "confirmRaise": "लक्ष्य {{goal}}, वार्षिक दर {{rate}} आधार अंक और अवधि {{term}} महीनों के साथ ड्राफ़्ट {{title}} बनाएं?",
+        "confirmInvite": "{{email}} के लिए आमंत्रण प्रस्तावित करें? इसे भेजने का अनुमोदन किसी अन्य प्रशासक को करना होगा।",
+        "confirmAction": "{{record}} के लिए {{action}}। राशि: {{amount}}।",
+        "confirmTitle": "प्रशासनिक क्रिया की पुष्टि करें"
       }
     },
     "invite": {
@@ -49735,7 +49780,13 @@
       "emailLabel": "आमंत्रित ईमेल पता",
       "codeLabel": "आमंत्रण कोड",
       "verificationLabel": "ईमेल सत्यापन कोड",
-      "passwordLabel": "ग्राहक पासवर्ड"
+      "passwordLabel": "ग्राहक पासवर्ड",
+      "restart": "आमंत्रण सत्यापन फिर से शुरू करें",
+      "steps": {
+        "done": "पूर्ण",
+        "email": "सत्यापित करें और बनाएं",
+        "invite": "आमंत्रण"
+      }
     },
     "email": {
       "ctaDashboard": "Open Lender dashboard",
@@ -49833,7 +49884,30 @@
       "withdrawalMaturity": "परिपक्वता पर",
       "withdrawalAmount": "राशि (USD)",
       "withdrawalSubmit": "निकासी का अनुरोध करें",
-      "saved": "सहेजा गया।"
+      "saved": "सहेजा गया।",
+      "withdrawalStatus": {
+        "cancelled": "रद्द किया गया",
+        "rejected": "अस्वीकृत",
+        "released": "रिलीज़ किया गया",
+        "pending_second_approval": "दूसरे अनुमोदन की प्रतीक्षा में",
+        "pending_first_approval": "पहले अनुमोदन की प्रतीक्षा में",
+        "notice_period": "सूचना अवधि"
+      },
+      "retryWithdrawal": "वही निकासी पुनः प्रयास करें",
+      "withdrawalUnknown": "निकासी अनुरोध के परिणाम की पुष्टि नहीं हो सकी। दूसरा बनाने के बजाय वही अनुरोध पुनः प्रयास करें।",
+      "withdrawalConfirm": "निकासी अनुरोध की पुष्टि करें",
+      "withdrawalReviewDetails": "{{position}} ({{kind}}) से {{amount}} का अनुरोध करें।",
+      "withdrawalReview": "निकासी अनुरोध की समीक्षा करें",
+      "withdrawalInvalid": "चयनित पोज़िशन के भीतर मान्य USD राशि दर्ज करें।",
+      "noActivePosition": "निकासी के लिए कोई सक्रिय पोज़िशन उपलब्ध नहीं है।",
+      "bankLinked": "बैंक खाता लिंक किया गया · अंतिम {{lastFour}}",
+      "reviewAgreement": "समझौते की समीक्षा करें",
+      "agreementVersion": "वर्तमान समझौता संस्करण {{version}}",
+      "agreementSigned": "हस्ताक्षरित संस्करण {{version}}"
+    },
+    "raises": {
+      "empty": "अभी कोई खुले रेज़ उपलब्ध नहीं हैं।",
+      "intro": "रिटर्न का अनुमान लगाने से पहले उपलब्ध रेज़ और उनकी शर्तों की समीक्षा करें।"
     }
   },
   "accessControl": {
@@ -58398,5 +58472,71 @@
       "90d": "पिछले 90 दिन",
       "1y": "पिछले 12 महीने"
     }
+  },
+  "consultingUx": {
+    "initialTier": "प्रारंभिक",
+    "actionUnavailable": "यह क्रिया वर्तमान रिकॉर्ड के लिए उपलब्ध नहीं है।",
+    "activePackages": "सक्रिय पैकेज",
+    "analyticsIntro": "दर्ज इंटेक, शेड्यूलिंग, फ़ीडबैक और सलाहकार प्रदर्शन की समीक्षा करें।",
+    "changeRequestOnly": "मौजूदा अपॉइंटमेंट की तिथि केवल अनुमोदित परिवर्तन अनुरोध के माध्यम से बदल सकती है।",
+    "confirmCutDecision": "{{name}} के दर अनुरोध को {{action}} करें?",
+    "confirmFollowUp": "{{name}} को फ़ॉलो-अप भेजें?",
+    "confirmProfileDecision": "{{name}} की प्रोफ़ाइल को {{action}} करें?",
+    "confirmReminder": "{{name}} को सत्र रिमाइंडर भेजें?",
+    "confirmed": "पुष्टि हुई",
+    "conversionPeriod": "पिछले 30 दिन",
+    "createRequestDetail": "इससे एक लंबित अनुरोध बनता है। शेड्यूलर में अपॉइंटमेंट की अलग से पुष्टि करें।",
+    "createSessionOptionalSchedule": "अपॉइंटमेंट शेड्यूल करने के लिए तिथि और समय दोनों चुनें, या लंबित अनुरोध बनाने के लिए दोनों खाली छोड़ दें।",
+    "createSessionRequest": "सत्र अनुरोध बनाएं",
+    "currency": "मुद्रा",
+    "currentAssignment": "वर्तमान असाइनमेंट",
+    "detail": {
+      "actionItems": "क्रिया आइटम",
+      "actions": "सत्र क्रियाएं",
+      "areas": "फ़ोकस के क्षेत्र",
+      "assign": "सलाहकार असाइन करें",
+      "bookingConfirmed": "बुकिंग की पुष्टि हुई",
+      "business": "बिज़नेस का नाम",
+      "chooseConsultant": "सलाहकार चुनें",
+      "consultation": "परामर्श विवरण",
+      "contact": "संपर्क जानकारी",
+      "currentAssignee": "वर्तमान में {{name}} को असाइन किया गया",
+      "description": "विवरण",
+      "email": "ईमेल",
+      "loadingConsultants": "सलाहकार लोड हो रहे हैं…",
+      "noAreas": "कोई क्षेत्र चयनित नहीं",
+      "noDescription": "कोई विवरण नहीं दिया गया",
+      "noShow": "नो-शो चिह्नित करें",
+      "notes": "आंतरिक नोट्स",
+      "phase": "वर्तमान चरण",
+      "phone": "फ़ोन",
+      "preference": "शेड्यूलिंग प्राथमिकताएं",
+      "preferredDate": "पसंदीदा तिथि",
+      "preferredTime": "पसंदीदा समय",
+      "saveNotes": "नोट्स सहेजें",
+      "tier": "सेवा स्तर",
+      "updateStatus": "स्थिति अपडेट करें"
+    },
+    "feedbackPeriod": "पिछले 12 सप्ताह",
+    "initialScheduleOnly": "शेड्यूलर में प्रारंभिक अपॉइंटमेंट की पुष्टि करें।",
+    "invalidSessionDetails": "मान्य तिथि और समय, मीटिंग लिंक और सलाहकार चयन दर्ज करें।",
+    "loadedRecords": "{{total}} में से {{count}} रिकॉर्ड लोड हुए।",
+    "localTime": "समय आपके स्थानीय समय क्षेत्र में दिखाए गए हैं।",
+    "noPendingLoaded": "लोड किए गए रिकॉर्ड में कोई लंबित अनुरोध नहीं हैं।",
+    "noRecords": "कोई रिकॉर्ड वापस नहीं मिले।",
+    "noScheduledLoaded": "लोड किए गए रिकॉर्ड में कोई शेड्यूल किए गए सत्र नहीं हैं।",
+    "pendingLoaded": "लंबित अनुरोध (लोड किए गए)",
+    "permissionRequired": "आपके पास आवश्यक अनुमति नहीं है।",
+    "preferredTime": "पसंदीदा समय",
+    "retry": "पुनः प्रयास करें",
+    "revenueLegacyScope": "यह रिपोर्ट प्रत्येक भुगतान मुद्रा की पहचान नहीं करती। मौद्रिक कुल उपलब्ध नहीं हैं।",
+    "revenueNoCurrency": "कोई मुद्रा-विशिष्ट राशि वापस नहीं मिली।",
+    "revenueUnknownCurrency": "इन भुगतानों का कोई दर्ज मूल्यवर्ग नहीं है। मौद्रिक राशियां नहीं दिखाई गई हैं।",
+    "saveSessionDetails": "सत्र विवरण सहेजें",
+    "scheduledLoaded": "शेड्यूल किए गए सत्र (लोड किए गए)",
+    "schedulerIntro": "अनुरोधों की समीक्षा करें, प्रारंभिक अपॉइंटमेंट की पुष्टि करें, और लोड किए गए रिकॉर्ड में शेड्यूल किए गए सत्र देखें।",
+    "timeChoices": "ये समय विकल्प हैं, लाइव उपलब्धता जांच नहीं।",
+    "usdGrossRevenue": "दर्ज सकल राजस्व (USD)",
+    "weekOf": "{{date}} का सप्ताह"
   }
 }

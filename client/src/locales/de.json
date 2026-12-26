@@ -49561,7 +49561,11 @@
     "common": {
       "loading": "Loading…",
       "notAvailable": "The Lender sector is not available for your account yet.",
-      "inviteRequired": "Lender access is invite-only. You need an approved lender invitation before you can view raises or fund slices."
+      "inviteRequired": "Lender access is invite-only. You need an approved lender invitation before you can view raises or fund slices.",
+      "actionFailed": "Die Aktion konnte nicht bestätigt werden.",
+      "loadFailed": "Diese Informationen konnten nicht geladen werden.",
+      "cancel": "Abbrechen",
+      "retry": "Erneut versuchen"
     },
     "calculator": {
       "interestStartNotice": "Interest starts when your funds are confirmed by OxSteed, not when you reserve a slice.",
@@ -49598,7 +49602,9 @@
         "raise_fully_funded": "This raise is fully funded.",
         "below_minimum_slice": "Your amount is below the minimum slice for this raise.",
         "exceeds_remaining": "Your amount exceeds the remaining raise capacity."
-      }
+      },
+      "invalidTerms": "Die Bedingungen oder die verbleibende Kapazität können nicht exakt berechnet werden.",
+      "illustrationNotice": "Nur zur Veranschaulichung. Renditen und Termine setzen die angegebenen Bedingungen und eine vollständige Rückzahlung voraus; sie sind nicht garantiert."
     },
     "dashboard": {
       "title": "Lender dashboard",
@@ -49625,7 +49631,11 @@
       },
       "loadTax": "Vorschau der Abrechnung {{year}}",
       "loadingTax": "Wird geladen…",
-      "principalLabel": "zurückgezahltes Kapital"
+      "principalLabel": "zurückgezahltes Kapital",
+      "noTax": "Noch keine Steuerunterlagen erfasst.",
+      "noWithdrawals": "Keine Abhebungsanträge erfasst.",
+      "noPayout": "Keine bevorstehende Auszahlung erfasst.",
+      "noPositions": "Noch keine Positionen erfasst."
     },
     "raise": {
       "terms": "{{rate}}% APR · {{term}} months · goal {{goal}}",
@@ -49640,7 +49650,25 @@
       "reserveSlice": "Reserve slice",
       "fundReserved": "Slice reserved. Commitment {{id}}.",
       "payNext": "Schließen Sie die Zahlung unten ab, um Ihren Anteil zu aktivieren.",
-      "proofNext": "Laden Sie einen Zahlungsnachweis hoch, um die Prüfung durch einen Administrator zu starten."
+      "proofNext": "Laden Sie einen Zahlungsnachweis hoch, um die Prüfung durch einen Administrator zu starten.",
+      "fundingResumeUnavailable": "Hier ist keine weitere Zahlungs- oder Nachweishandlung verfügbar. Prüfen Sie Ihre aktuelle Position in Ihrem Dashboard.",
+      "commitmentStatus": "Zusage {{id}} · erfasster Status: {{status}}",
+      "status": {
+        "pending_open_approval": "Genehmigung ausstehend",
+        "draft": "Entwurf",
+        "closed": "Geschlossen",
+        "fully_funded": "Vollständig finanziert",
+        "open": "Offen"
+      },
+      "paymentSubmitted": "Zahlung übermittelt. Prüfen Sie Ihre Position zur Bestätigung; Zinsen beginnen erst, nachdem die Mittel bestätigt wurden.",
+      "retryReservation": "Gleiche Reservierung erneut versuchen",
+      "fundingUnknown": "Wir konnten das Ergebnis der Reservierung nicht bestätigen. Versuchen Sie dieselbe Anfrage erneut oder prüfen Sie Ihr Dashboard, bevor Sie eine neue erstellen.",
+      "confirmReservation": "Reservierung bestätigen",
+      "reviewDetails": "{{amount}} mit einem Auszahlungsintervall von {{interval}} Monaten über {{method}} reservieren.",
+      "reviewTitle": "Reservierung prüfen",
+      "reserved": "Reserviert",
+      "funded": "Bereits finanziert",
+      "remaining": "Verbleibende Kapazität"
     },
     "admin": {
       "title": "Lender oversight",
@@ -49795,7 +49823,24 @@
           "notConfigured": "Es ist kein Auszahlungs-Antragsteller konfiguriert, daher werden fällige Zinsauszahlungen nicht eingereiht. Setzen Sie LENDER_PAYOUT_WORKER_REQUESTER_ID.",
           "dueOn": "Fällig am {{date}}",
           "attempts": "{{count}} Versuch(e)"
-        }
+        },
+        "identityStatus": {
+          "required": "Erforderlich",
+          "pending": "Ausstehend",
+          "verified": "Verifiziert"
+        },
+        "noLoadedSweepFailures": "Es wurden keine offenen Fehler beim Auszahlungslauf zurückgegeben.",
+        "directoryScope": "{{count}} Kreditgeberprofile geladen; bis zu 500 aktuelle Profile.",
+        "queueScope": "{{count}} Datensätze geladen; bis zu 100 pro Warteschlange.",
+        "loadedDue": "Geladene fällige Auszahlungen, noch nicht eingereiht",
+        "loadedPending": "Geladene Warteschlangeneinträge, keine Gesamtzahl",
+        "permissionRequired": "Sie haben nicht die für diese Aktion oder diesen Lesezugriff erforderliche Berechtigung.",
+        "closeCheck": "Vorzeitige Schließung der Finanzierungsrunde {{id}} anfordern? Der Server prüft ihren aktuellen Status, bevor er die Schließung zulässt.",
+        "invalidRaise": "Geben Sie einen Titel, ein genaues positives USD-Ziel, einen gültigen Zinssatz und eine gültige Laufzeit ein.",
+        "confirmRaise": "Entwurf {{title}} mit Ziel {{goal}}, jährlichem Zinssatz von {{rate}} Basispunkten und Laufzeit von {{term}} Monaten erstellen?",
+        "confirmInvite": "Eine Einladung für {{email}} vorschlagen? Ein anderer Administrator muss den Versand genehmigen.",
+        "confirmAction": "{{action}} für {{record}}. Betrag: {{amount}}.",
+        "confirmTitle": "Administrative Aktion bestätigen"
       }
     },
     "invite": {
@@ -49827,7 +49872,13 @@
       "emailLabel": "Eingeladene E-Mail-Adresse",
       "codeLabel": "Einladungscode",
       "verificationLabel": "Code zur E-Mail-Bestätigung",
-      "passwordLabel": "Kundenpasswort"
+      "passwordLabel": "Kundenpasswort",
+      "restart": "Einladungsprüfung erneut starten",
+      "steps": {
+        "done": "Abgeschlossen",
+        "email": "Prüfen und erstellen",
+        "invite": "Einladung"
+      }
     },
     "email": {
       "ctaDashboard": "Open Lender dashboard",
@@ -49925,7 +49976,30 @@
       "withdrawalMaturity": "Bei Fälligkeit",
       "withdrawalAmount": "Betrag (USD)",
       "withdrawalSubmit": "Abhebung anfordern",
-      "saved": "Gespeichert."
+      "saved": "Gespeichert.",
+      "withdrawalStatus": {
+        "cancelled": "Abgebrochen",
+        "rejected": "Abgelehnt",
+        "released": "Freigegeben",
+        "pending_second_approval": "Zweite Genehmigung ausstehend",
+        "pending_first_approval": "Erste Genehmigung ausstehend",
+        "notice_period": "Kündigungsfrist"
+      },
+      "retryWithdrawal": "Gleiche Abhebung erneut versuchen",
+      "withdrawalUnknown": "Das Ergebnis des Abhebungsantrags konnte nicht bestätigt werden. Versuchen Sie dieselbe Anfrage erneut, statt eine neue zu erstellen.",
+      "withdrawalConfirm": "Abhebungsantrag bestätigen",
+      "withdrawalReviewDetails": "{{amount}} aus {{position}} ({{kind}}) anfordern.",
+      "withdrawalReview": "Abhebungsantrag prüfen",
+      "withdrawalInvalid": "Geben Sie einen gültigen USD-Betrag innerhalb der ausgewählten Position ein.",
+      "noActivePosition": "Keine aktive Position für eine Abhebung verfügbar.",
+      "bankLinked": "Bankkonto verknüpft · endet auf {{lastFour}}",
+      "reviewAgreement": "Vereinbarung prüfen",
+      "agreementVersion": "Aktuelle Version der Vereinbarung {{version}}",
+      "agreementSigned": "Unterzeichnete Version {{version}}"
+    },
+    "raises": {
+      "empty": "Derzeit sind keine offenen Finanzierungsrunden verfügbar.",
+      "intro": "Prüfen Sie die verfügbaren Finanzierungsrunden und ihre Bedingungen, bevor Sie Renditen schätzen."
     }
   },
   "accessControl": {
@@ -58422,5 +58496,71 @@
       "90d": "die letzten 90 Tage",
       "1y": "die letzten 12 Monate"
     }
+  },
+  "consultingUx": {
+    "initialTier": "Einstieg",
+    "actionUnavailable": "Diese Aktion ist für den aktuellen Datensatz nicht verfügbar.",
+    "activePackages": "Aktive Pakete",
+    "analyticsIntro": "Prüfen Sie erfasste Anfragen, Terminplanung, Feedback und Beraterleistung.",
+    "changeRequestOnly": "Ein bestehender Termin kann nur über einen genehmigten Änderungsantrag geändert werden.",
+    "confirmCutDecision": "{{action}} die Honoraranfrage für {{name}}?",
+    "confirmFollowUp": "Eine Nachfrage an {{name}} senden?",
+    "confirmProfileDecision": "{{action}} das Profil von {{name}}?",
+    "confirmReminder": "Eine Sitzungserinnerung an {{name}} senden?",
+    "confirmed": "Bestätigt",
+    "conversionPeriod": "Letzte 30 Tage",
+    "createRequestDetail": "Dadurch wird eine ausstehende Anfrage erstellt. Bestätigen Sie den Termin separat im Terminplaner.",
+    "createSessionOptionalSchedule": "Wählen Sie Datum und Uhrzeit, um einen Termin zu planen, oder lassen Sie beides leer, um eine ausstehende Anfrage zu erstellen.",
+    "createSessionRequest": "Sitzungsanfrage erstellen",
+    "currency": "Währung",
+    "currentAssignment": "Aktuelle Zuweisung",
+    "detail": {
+      "actionItems": "Aufgabenpunkte",
+      "actions": "Sitzungsaktionen",
+      "areas": "Schwerpunkte",
+      "assign": "Berater zuweisen",
+      "bookingConfirmed": "Buchung bestätigt",
+      "business": "Firmenname",
+      "chooseConsultant": "Wählen Sie einen Berater",
+      "consultation": "Beratungsdetails",
+      "contact": "Kontaktinformationen",
+      "currentAssignee": "Derzeit zugewiesen an {{name}}",
+      "description": "Beschreibung",
+      "email": "E-Mail",
+      "loadingConsultants": "Berater werden geladen…",
+      "noAreas": "Keine Bereiche ausgewählt",
+      "noDescription": "Keine Beschreibung angegeben",
+      "noShow": "Nichterscheinen markieren",
+      "notes": "Interne Notizen",
+      "phase": "Aktuelle Phase",
+      "phone": "Telefon",
+      "preference": "Terminpräferenzen",
+      "preferredDate": "Wunschdatum",
+      "preferredTime": "Wunschzeit",
+      "saveNotes": "Notizen speichern",
+      "tier": "Servicestufe",
+      "updateStatus": "Status aktualisieren"
+    },
+    "feedbackPeriod": "Letzte 12 Wochen",
+    "initialScheduleOnly": "Bestätigen Sie den ersten Termin im Terminplaner.",
+    "invalidSessionDetails": "Geben Sie ein gültiges Datum und eine gültige Uhrzeit, einen Besprechungslink und eine Beraterauswahl ein.",
+    "loadedRecords": "{{count}} von {{total}} Datensätzen geladen.",
+    "localTime": "Zeiten werden in Ihrer lokalen Zeitzone angezeigt.",
+    "noPendingLoaded": "Keine ausstehenden Anfragen in den geladenen Datensätzen.",
+    "noRecords": "Es wurden keine Datensätze zurückgegeben.",
+    "noScheduledLoaded": "Keine geplanten Sitzungen in den geladenen Datensätzen.",
+    "pendingLoaded": "Ausstehende Anfragen (geladen)",
+    "permissionRequired": "Sie haben nicht die erforderliche Berechtigung.",
+    "preferredTime": "Wunschzeit",
+    "retry": "Erneut versuchen",
+    "revenueLegacyScope": "Dieser Bericht weist nicht jede Zahlungswährung aus. Geldsummen sind nicht verfügbar.",
+    "revenueNoCurrency": "Es wurden keine währungsspezifischen Beträge zurückgegeben.",
+    "revenueUnknownCurrency": "Für diese Zahlungen ist keine Währung erfasst. Geldbeträge werden nicht angezeigt.",
+    "saveSessionDetails": "Sitzungsdetails speichern",
+    "scheduledLoaded": "Geplante Sitzungen (geladen)",
+    "schedulerIntro": "Prüfen Sie Anfragen, bestätigen Sie erste Termine und sehen Sie geplante Sitzungen in den geladenen Datensätzen.",
+    "timeChoices": "Dies sind Zeitoptionen, keine Live-Verfügbarkeitsprüfung.",
+    "usdGrossRevenue": "Erfasster Bruttoumsatz (USD)",
+    "weekOf": "Woche vom {{date}}"
   }
 }

@@ -49468,7 +49468,11 @@
     "common": {
       "loading": "Loading…",
       "notAvailable": "The Lender sector is not available for your account yet.",
-      "inviteRequired": "Lender access is invite-only. You need an approved lender invitation before you can view raises or fund slices."
+      "inviteRequired": "Lender access is invite-only. You need an approved lender invitation before you can view raises or fund slices.",
+      "actionFailed": "اس عمل کی تصدیق نہیں ہو سکی۔",
+      "loadFailed": "یہ معلومات لوڈ نہیں ہو سکیں۔",
+      "cancel": "منسوخ کریں",
+      "retry": "دوبارہ کوشش کریں"
     },
     "calculator": {
       "interestStartNotice": "Interest starts when your funds are confirmed by OxSteed, not when you reserve a slice.",
@@ -49505,7 +49509,9 @@
         "raise_fully_funded": "This raise is fully funded.",
         "below_minimum_slice": "Your amount is below the minimum slice for this raise.",
         "exceeds_remaining": "Your amount exceeds the remaining raise capacity."
-      }
+      },
+      "invalidTerms": "شرائط یا باقی گنجائش کا درست حساب نہیں لگایا جا سکتا۔",
+      "illustrationNotice": "صرف مثال کے طور پر۔ منافع اور تاریخیں بیان کردہ شرائط اور مکمل واپسی کی بنیاد پر ہیں؛ ان کی کوئی ضمانت نہیں ہے۔"
     },
     "dashboard": {
       "title": "Lender dashboard",
@@ -49532,7 +49538,11 @@
       },
       "loadTax": "{{year}} کی اسٹیٹمنٹ کا پیش نظارہ کریں",
       "loadingTax": "لوڈ ہو رہا ہے…",
-      "principalLabel": "واپس شدہ اصل رقم"
+      "principalLabel": "واپس شدہ اصل رقم",
+      "noTax": "ابھی تک کوئی ٹیکس اسٹیٹمنٹ درج نہیں ہے۔",
+      "noWithdrawals": "کوئی رقم نکلوانے کی درخواست درج نہیں ہے۔",
+      "noPayout": "کوئی آئندہ ادائیگی درج نہیں ہے۔",
+      "noPositions": "ابھی تک کوئی پوزیشن درج نہیں ہے۔"
     },
     "raise": {
       "terms": "{{rate}}% APR · {{term}} months · goal {{goal}}",
@@ -49547,7 +49557,25 @@
       "reserveSlice": "Reserve slice",
       "fundReserved": "Slice reserved. Commitment {{id}}.",
       "payNext": "اپنا حصہ فعال کرنے کے لیے نیچے ادائیگی مکمل کریں۔",
-      "proofNext": "منتظم کے جائزے میں شامل ہونے کے لیے ادائیگی کا ثبوت اپ لوڈ کریں۔"
+      "proofNext": "منتظم کے جائزے میں شامل ہونے کے لیے ادائیگی کا ثبوت اپ لوڈ کریں۔",
+      "fundingResumeUnavailable": "یہاں مزید ادائیگی یا ثبوت کا کوئی عمل دستیاب نہیں ہے۔ موجودہ پوزیشن کے لیے اپنا ڈیش بورڈ دیکھیں۔",
+      "commitmentStatus": "وعدہ {{id}} · درج شدہ اسٹیٹس: {{status}}",
+      "status": {
+        "pending_open_approval": "منظوری کا منتظر",
+        "draft": "ڈرافٹ",
+        "closed": "بند",
+        "fully_funded": "مکمل فنڈ شدہ",
+        "open": "کھلا"
+      },
+      "paymentSubmitted": "ادائیگی جمع کرا دی گئی ہے۔ تصدیق کے لیے اپنی پوزیشن دیکھیں؛ سود فنڈز کی تصدیق کے بعد ہی شروع ہوتا ہے۔",
+      "retryReservation": "اسی ریزرویشن کی دوبارہ کوشش کریں",
+      "fundingUnknown": "ہم ریزرویشن کے نتیجے کی تصدیق نہیں کر سکے۔ نئی درخواست بنانے سے پہلے اسی درخواست کی دوبارہ کوشش کریں یا اپنا ڈیش بورڈ دیکھیں۔",
+      "confirmReservation": "ریزرویشن کی تصدیق کریں",
+      "reviewDetails": "{{method}} کے ذریعے {{interval}} ماہ کے ادائیگی وقفے کے ساتھ {{amount}} محفوظ کریں۔",
+      "reviewTitle": "ریزرویشن کا جائزہ لیں",
+      "reserved": "محفوظ",
+      "funded": "پہلے ہی فنڈ شدہ",
+      "remaining": "باقی گنجائش"
     },
     "admin": {
       "title": "Lender oversight",
@@ -49702,7 +49730,24 @@
           "notConfigured": "کوئی ادائیگی درخواست گزار ترتیب نہیں دیا گیا، لہٰذا واجب الادا سود کی ادائیگیاں قطار میں نہیں لگ رہیں۔ LENDER_PAYOUT_WORKER_REQUESTER_ID مقرر کریں۔",
           "dueOn": "واجب الادا {{date}}",
           "attempts": "{{count}} کوشش(یں)"
-        }
+        },
+        "identityStatus": {
+          "required": "درکار",
+          "pending": "زیر التواء",
+          "verified": "تصدیق شدہ"
+        },
+        "noLoadedSweepFailures": "کوئی کھلی سویپ ناکامی واپس نہیں آئی۔",
+        "directoryScope": "{{count}} قرض دہندہ پروفائلز لوڈ ہو گئے؛ زیادہ سے زیادہ 500 حالیہ پروفائلز۔",
+        "queueScope": "{{count}} ریکارڈز لوڈ ہو گئے؛ فی قطار زیادہ سے زیادہ 100۔",
+        "loadedDue": "لوڈ شدہ واجب الادا ادائیگیاں جو ابھی قطار میں نہیں لگیں",
+        "loadedPending": "لوڈ شدہ قطار آئٹمز، مجموعی کل نہیں",
+        "permissionRequired": "آپ کے پاس اس عمل یا مطالعے کے لیے درکار اجازت نہیں ہے۔",
+        "closeCheck": "ریز {{id}} کو قبل از وقت بند کرنے کی درخواست کریں؟ سرور بند کرنے کی اجازت دینے سے پہلے اس کا موجودہ اسٹیٹس جانچتا ہے۔",
+        "invalidRaise": "عنوان، درست مثبت USD ہدف، درست شرح اور مدت درج کریں۔",
+        "confirmRaise": "ہدف {{goal}}، سالانہ شرح {{rate}} بیسس پوائنٹس اور مدت {{term}} ماہ کے ساتھ ڈرافٹ {{title}} بنائیں؟",
+        "confirmInvite": "{{email}} کے لیے دعوت تجویز کریں؟ اسے بھیجنے کی منظوری کسی دوسرے منتظم کو دینی ہوگی۔",
+        "confirmAction": "{{record}} کے لیے {{action}}۔ رقم: {{amount}}۔",
+        "confirmTitle": "انتظامی عمل کی تصدیق کریں"
       }
     },
     "invite": {
@@ -49734,7 +49779,13 @@
       "emailLabel": "مدعو ای میل پتہ",
       "codeLabel": "دعوتی کوڈ",
       "verificationLabel": "ای میل تصدیقی کوڈ",
-      "passwordLabel": "کسٹمر پاس ورڈ"
+      "passwordLabel": "کسٹمر پاس ورڈ",
+      "restart": "دعوت کی تصدیق دوبارہ شروع کریں",
+      "steps": {
+        "done": "مکمل",
+        "email": "تصدیق کریں اور بنائیں",
+        "invite": "دعوت"
+      }
     },
     "email": {
       "ctaDashboard": "Open Lender dashboard",
@@ -49832,7 +49883,30 @@
       "withdrawalMaturity": "میچورٹی پر",
       "withdrawalAmount": "رقم (USD)",
       "withdrawalSubmit": "رقم نکلوانے کی درخواست کریں",
-      "saved": "محفوظ ہو گیا۔"
+      "saved": "محفوظ ہو گیا۔",
+      "withdrawalStatus": {
+        "cancelled": "منسوخ",
+        "rejected": "مسترد",
+        "released": "جاری شدہ",
+        "pending_second_approval": "دوسری منظوری کا منتظر",
+        "pending_first_approval": "پہلی منظوری کا منتظر",
+        "notice_period": "نوٹس کی مدت"
+      },
+      "retryWithdrawal": "اسی رقم نکلوانے کی دوبارہ کوشش کریں",
+      "withdrawalUnknown": "رقم نکلوانے کی درخواست کے نتیجے کی تصدیق نہیں ہو سکی۔ نئی درخواست بنانے کے بجائے اسی درخواست کی دوبارہ کوشش کریں۔",
+      "withdrawalConfirm": "رقم نکلوانے کی درخواست کی تصدیق کریں",
+      "withdrawalReviewDetails": "{{position}} ({{kind}}) سے {{amount}} کی درخواست کریں۔",
+      "withdrawalReview": "رقم نکلوانے کی درخواست کا جائزہ لیں",
+      "withdrawalInvalid": "منتخب پوزیشن کے اندر درست USD رقم درج کریں۔",
+      "noActivePosition": "رقم نکلوانے کے لیے کوئی فعال پوزیشن دستیاب نہیں ہے۔",
+      "bankLinked": "بینک اکاؤنٹ منسلک · آخر میں {{lastFour}}",
+      "reviewAgreement": "معاہدے کا جائزہ لیں",
+      "agreementVersion": "معاہدے کا موجودہ ورژن {{version}}",
+      "agreementSigned": "دستخط شدہ ورژن {{version}}"
+    },
+    "raises": {
+      "empty": "اس وقت کوئی کھلی ریز دستیاب نہیں ہے۔",
+      "intro": "منافع کا اندازہ لگانے سے پہلے دستیاب ریزز اور ان کی شرائط کا جائزہ لیں۔"
     }
   },
   "accessControl": {
@@ -58397,5 +58471,71 @@
       "90d": "پچھلے 90 دن",
       "1y": "پچھلے 12 ماہ"
     }
+  },
+  "consultingUx": {
+    "initialTier": "ابتدائی",
+    "actionUnavailable": "یہ عمل موجودہ ریکارڈ کے لیے دستیاب نہیں ہے۔",
+    "activePackages": "فعال پیکیجز",
+    "analyticsIntro": "درج شدہ انٹیک، شیڈولنگ، تاثرات اور کنسلٹنٹ کی کارکردگی کا جائزہ لیں۔",
+    "changeRequestOnly": "موجودہ اپائنٹمنٹ کی تاریخ صرف منظور شدہ تبدیلی کی درخواست کے ذریعے بدل سکتی ہے۔",
+    "confirmCutDecision": "{{name}} کی شرح کی درخواست {{action}} کریں؟",
+    "confirmFollowUp": "{{name}} کو فالو اپ بھیجیں؟",
+    "confirmProfileDecision": "{{name}} کی پروفائل {{action}} کریں؟",
+    "confirmReminder": "{{name}} کو سیشن کی یاد دہانی بھیجیں؟",
+    "confirmed": "تصدیق شدہ",
+    "conversionPeriod": "پچھلے 30 دن",
+    "createRequestDetail": "اس سے ایک زیر التواء درخواست بنتی ہے۔ شیڈولر میں اپائنٹمنٹ کی الگ سے تصدیق کریں۔",
+    "createSessionOptionalSchedule": "اپائنٹمنٹ شیڈول کرنے کے لیے تاریخ اور وقت دونوں منتخب کریں، یا زیر التواء درخواست بنانے کے لیے دونوں خالی چھوڑ دیں۔",
+    "createSessionRequest": "سیشن کی درخواست بنائیں",
+    "currency": "کرنسی",
+    "currentAssignment": "موجودہ تفویض",
+    "detail": {
+      "actionItems": "عملی نکات",
+      "actions": "سیشن کے اعمال",
+      "areas": "توجہ کے شعبے",
+      "assign": "کنسلٹنٹ تفویض کریں",
+      "bookingConfirmed": "بکنگ کی تصدیق ہو گئی",
+      "business": "کاروبار کا نام",
+      "chooseConsultant": "ایک کنسلٹنٹ منتخب کریں",
+      "consultation": "مشاورت کی تفصیلات",
+      "contact": "رابطے کی معلومات",
+      "currentAssignee": "فی الحال {{name}} کو تفویض شدہ",
+      "description": "تفصیل",
+      "email": "ای میل",
+      "loadingConsultants": "کنسلٹنٹس لوڈ ہو رہے ہیں…",
+      "noAreas": "کوئی شعبہ منتخب نہیں",
+      "noDescription": "کوئی تفصیل فراہم نہیں کی گئی",
+      "noShow": "عدم حاضری نشان زد کریں",
+      "notes": "اندرونی نوٹس",
+      "phase": "موجودہ مرحلہ",
+      "phone": "فون",
+      "preference": "شیڈولنگ کی ترجیحات",
+      "preferredDate": "ترجیحی تاریخ",
+      "preferredTime": "ترجیحی وقت",
+      "saveNotes": "نوٹس محفوظ کریں",
+      "tier": "سروس کا درجہ",
+      "updateStatus": "اسٹیٹس اپ ڈیٹ کریں"
+    },
+    "feedbackPeriod": "پچھلے 12 ہفتے",
+    "initialScheduleOnly": "شیڈولر میں ابتدائی اپائنٹمنٹ کی تصدیق کریں۔",
+    "invalidSessionDetails": "درست تاریخ اور وقت، میٹنگ لنک اور کنسلٹنٹ کا انتخاب درج کریں۔",
+    "loadedRecords": "{{total}} میں سے {{count}} ریکارڈز لوڈ ہو گئے۔",
+    "localTime": "اوقات آپ کے مقامی ٹائم زون میں دکھائے گئے ہیں۔",
+    "noPendingLoaded": "لوڈ شدہ ریکارڈز میں کوئی زیر التواء درخواست نہیں ہے۔",
+    "noRecords": "کوئی ریکارڈ واپس نہیں آیا۔",
+    "noScheduledLoaded": "لوڈ شدہ ریکارڈز میں کوئی شیڈول شدہ سیشن نہیں ہے۔",
+    "pendingLoaded": "زیر التواء درخواستیں (لوڈ شدہ)",
+    "permissionRequired": "آپ کے پاس درکار اجازت نہیں ہے۔",
+    "preferredTime": "ترجیحی وقت",
+    "retry": "دوبارہ کوشش کریں",
+    "revenueLegacyScope": "یہ رپورٹ ہر ادائیگی کی کرنسی کی نشاندہی نہیں کرتی۔ مالی مجموعے دستیاب نہیں ہیں۔",
+    "revenueNoCurrency": "کوئی کرنسی کے لحاظ سے مخصوص رقوم واپس نہیں آئیں۔",
+    "revenueUnknownCurrency": "ان ادائیگیوں کی کوئی کرنسی درج نہیں ہے۔ مالی رقوم نہیں دکھائی گئیں۔",
+    "saveSessionDetails": "سیشن کی تفصیلات محفوظ کریں",
+    "scheduledLoaded": "شیڈول شدہ سیشنز (لوڈ شدہ)",
+    "schedulerIntro": "درخواستوں کا جائزہ لیں، ابتدائی اپائنٹمنٹس کی تصدیق کریں، اور لوڈ شدہ ریکارڈز میں شیڈول شدہ سیشنز دیکھیں۔",
+    "timeChoices": "یہ وقت کے انتخاب ہیں، براہ راست دستیابی کی جانچ نہیں۔",
+    "usdGrossRevenue": "درج شدہ مجموعی آمدنی (USD)",
+    "weekOf": "{{date}} کا ہفتہ"
   }
 }

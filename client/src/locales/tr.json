@@ -49562,7 +49562,11 @@
     "common": {
       "loading": "Loading…",
       "notAvailable": "The Lender sector is not available for your account yet.",
-      "inviteRequired": "Lender access is invite-only. You need an approved lender invitation before you can view raises or fund slices."
+      "inviteRequired": "Lender access is invite-only. You need an approved lender invitation before you can view raises or fund slices.",
+      "actionFailed": "İşlem onaylanamadı.",
+      "loadFailed": "Bu bilgiler yüklenemedi.",
+      "cancel": "İptal",
+      "retry": "Tekrar dene"
     },
     "calculator": {
       "interestStartNotice": "Interest starts when your funds are confirmed by OxSteed, not when you reserve a slice.",
@@ -49599,7 +49603,9 @@
         "raise_fully_funded": "This raise is fully funded.",
         "below_minimum_slice": "Your amount is below the minimum slice for this raise.",
         "exceeds_remaining": "Your amount exceeds the remaining raise capacity."
-      }
+      },
+      "invalidTerms": "Koşullar veya kalan kapasite tam olarak hesaplanamıyor.",
+      "illustrationNotice": "Yalnızca örnek amaçlıdır. Getiriler ve tarihler, belirtilen koşulları ve tam geri ödemeyi varsayar; garanti edilmez."
     },
     "dashboard": {
       "title": "Lender dashboard",
@@ -49626,7 +49632,11 @@
       },
       "loadTax": "{{year}} ekstresini önizle",
       "loadingTax": "Yükleniyor…",
-      "principalLabel": "iade edilen anapara"
+      "principalLabel": "iade edilen anapara",
+      "noTax": "Henüz kaydedilmiş vergi ekstresi yok.",
+      "noWithdrawals": "Kaydedilmiş para çekme talebi yok.",
+      "noPayout": "Kaydedilmiş yaklaşan ödeme yok.",
+      "noPositions": "Henüz kaydedilmiş pozisyon yok."
     },
     "raise": {
       "terms": "{{rate}}% APR · {{term}} months · goal {{goal}}",
@@ -49641,7 +49651,25 @@
       "reserveSlice": "Reserve slice",
       "fundReserved": "Slice reserved. Commitment {{id}}.",
       "payNext": "Diliminizi etkinleştirmek için aşağıdaki ödemeyi tamamlayın.",
-      "proofNext": "Yönetici incelemesine girmek için ödeme kanıtını yükleyin."
+      "proofNext": "Yönetici incelemesine girmek için ödeme kanıtını yükleyin.",
+      "fundingResumeUnavailable": "Burada başka ödeme veya kanıt işlemi mevcut değil. Güncel pozisyon için panelinizi kontrol edin.",
+      "commitmentStatus": "Taahhüt {{id}} · kaydedilen durum: {{status}}",
+      "status": {
+        "pending_open_approval": "Onay bekleniyor",
+        "draft": "Taslak",
+        "closed": "Kapalı",
+        "fully_funded": "Tamamen fonlandı",
+        "open": "Açık"
+      },
+      "paymentSubmitted": "Ödeme gönderildi. Onay için pozisyonunuzu kontrol edin; faiz yalnızca fonlar onaylandıktan sonra başlar.",
+      "retryReservation": "Aynı rezervasyonu tekrar dene",
+      "fundingUnknown": "Rezervasyon sonucunu onaylayamadık. Yeni bir tane oluşturmadan önce aynı talebi tekrar deneyin veya panelinizi kontrol edin.",
+      "confirmReservation": "Rezervasyonu onayla",
+      "reviewDetails": "{{method}} kullanarak {{interval}} aylık ödeme aralığıyla {{amount}} rezerve edin.",
+      "reviewTitle": "Rezervasyonu gözden geçir",
+      "reserved": "Rezerve edildi",
+      "funded": "Zaten fonlandı",
+      "remaining": "Kalan kapasite"
     },
     "admin": {
       "title": "Lender oversight",
@@ -49796,7 +49824,24 @@
           "notConfigured": "Hiçbir ödeme talep edeni yapılandırılmadı; bu nedenle vadesi gelen faiz ödemeleri kuyruğa alınmıyor. LENDER_PAYOUT_WORKER_REQUESTER_ID değerini ayarlayın.",
           "dueOn": "Vade: {{date}}",
           "attempts": "{{count}} deneme"
-        }
+        },
+        "identityStatus": {
+          "required": "Gerekli",
+          "pending": "Beklemede",
+          "verified": "Doğrulandı"
+        },
+        "noLoadedSweepFailures": "Açık tarama hatası döndürülmedi.",
+        "directoryScope": "{{count}} borç veren profili yüklendi; en fazla 500 güncel profil.",
+        "queueScope": "{{count}} kayıt yüklendi; kuyruk başına en fazla 100.",
+        "loadedDue": "Yüklenen, henüz kuyruğa alınmamış vadesi gelen ödemeler",
+        "loadedPending": "Yüklenen kuyruk öğeleri, genel toplam değildir",
+        "permissionRequired": "Bu işlem veya okuma için gerekli izne sahip değilsiniz.",
+        "closeCheck": "{{id}} sermaye toplamasının erken kapatılması talep edilsin mi? Sunucu, kapatmaya izin vermeden önce güncel durumunu kontrol eder.",
+        "invalidRaise": "Bir başlık, tam pozitif USD hedefi, geçerli oran ve vade girin.",
+        "confirmRaise": "Hedefi {{goal}}, yıllık oranı {{rate}} baz puan ve vadesi {{term}} ay olan {{title}} taslağı oluşturulsun mu?",
+        "confirmInvite": "{{email}} için davet önerilsin mi? Gönderilmesini farklı bir yönetici onaylamalıdır.",
+        "confirmAction": "{{record}} için {{action}}. Tutar: {{amount}}.",
+        "confirmTitle": "Yönetim işlemini onayla"
       }
     },
     "invite": {
@@ -49828,7 +49873,13 @@
       "emailLabel": "Davet edilen e-posta adresi",
       "codeLabel": "Davet kodu",
       "verificationLabel": "E-posta doğrulama kodu",
-      "passwordLabel": "Müşteri parolası"
+      "passwordLabel": "Müşteri parolası",
+      "restart": "Davet doğrulamasını yeniden başlat",
+      "steps": {
+        "done": "Tamamlandı",
+        "email": "Doğrula ve oluştur",
+        "invite": "Davet"
+      }
     },
     "email": {
       "ctaDashboard": "Open Lender dashboard",
@@ -49926,7 +49977,30 @@
       "withdrawalMaturity": "Vadede",
       "withdrawalAmount": "Tutar (USD)",
       "withdrawalSubmit": "Para çekme talebinde bulunun",
-      "saved": "Kaydedildi."
+      "saved": "Kaydedildi.",
+      "withdrawalStatus": {
+        "cancelled": "İptal edildi",
+        "rejected": "Reddedildi",
+        "released": "Serbest bırakıldı",
+        "pending_second_approval": "İkinci onay bekleniyor",
+        "pending_first_approval": "İlk onay bekleniyor",
+        "notice_period": "Bildirim süresi"
+      },
+      "retryWithdrawal": "Aynı para çekmeyi tekrar dene",
+      "withdrawalUnknown": "Para çekme talebinin sonucu onaylanamadı. Yeni bir tane oluşturmak yerine aynı talebi tekrar deneyin.",
+      "withdrawalConfirm": "Para çekme talebini onayla",
+      "withdrawalReviewDetails": "{{position}} pozisyonundan {{amount}} talep edin ({{kind}}).",
+      "withdrawalReview": "Para çekme talebini gözden geçir",
+      "withdrawalInvalid": "Seçilen pozisyon dahilinde geçerli bir USD tutarı girin.",
+      "noActivePosition": "Para çekme için aktif pozisyon mevcut değil.",
+      "bankLinked": "Banka hesabı bağlı · {{lastFour}} ile bitiyor",
+      "reviewAgreement": "Sözleşmeyi gözden geçir",
+      "agreementVersion": "Geçerli sözleşme sürümü {{version}}",
+      "agreementSigned": "İmzalanan sürüm {{version}}"
+    },
+    "raises": {
+      "empty": "Şu anda açık sermaye toplama yok.",
+      "intro": "Getirileri tahmin etmeden önce mevcut sermaye toplamaları ve koşullarını inceleyin."
     }
   },
   "accessControl": {
@@ -58423,5 +58497,71 @@
       "90d": "son 90 gün",
       "1y": "son 12 ay"
     }
+  },
+  "consultingUx": {
+    "initialTier": "Başlangıç",
+    "actionUnavailable": "Bu işlem geçerli kayıt için kullanılamıyor.",
+    "activePackages": "Aktif paketler",
+    "analyticsIntro": "Kaydedilen başvuruları, planlamayı, geri bildirimleri ve danışman performansını inceleyin.",
+    "changeRequestOnly": "Mevcut bir randevu tarihi yalnızca onaylanmış bir değişiklik talebiyle değişebilir.",
+    "confirmCutDecision": "{{name}} için ücret talebi {{action}}?",
+    "confirmFollowUp": "{{name}} kişisine takip mesajı gönderilsin mi?",
+    "confirmProfileDecision": "{{name}} profili {{action}}?",
+    "confirmReminder": "{{name}} kişisine oturum hatırlatması gönderilsin mi?",
+    "confirmed": "Onaylandı",
+    "conversionPeriod": "Son 30 gün",
+    "createRequestDetail": "Bu, bekleyen bir talep oluşturur. Randevuyu planlayıcıda ayrıca onaylayın.",
+    "createSessionOptionalSchedule": "Randevu planlamak için hem tarihi hem saati seçin veya bekleyen bir talep oluşturmak için ikisini de boş bırakın.",
+    "createSessionRequest": "Oturum talebi oluştur",
+    "currency": "Para birimi",
+    "currentAssignment": "Geçerli atama",
+    "detail": {
+      "actionItems": "Eylem öğeleri",
+      "actions": "Oturum işlemleri",
+      "areas": "Odak alanları",
+      "assign": "Danışman ata",
+      "bookingConfirmed": "Rezervasyon onaylandı",
+      "business": "İşletme adı",
+      "chooseConsultant": "Bir danışman seçin",
+      "consultation": "Danışmanlık ayrıntıları",
+      "contact": "İletişim bilgileri",
+      "currentAssignee": "Şu anda {{name}} kişisine atanmış",
+      "description": "Açıklama",
+      "email": "E-posta",
+      "loadingConsultants": "Danışmanlar yükleniyor…",
+      "noAreas": "Alan seçilmedi",
+      "noDescription": "Açıklama girilmedi",
+      "noShow": "Gelmedi olarak işaretle",
+      "notes": "İç notlar",
+      "phase": "Geçerli aşama",
+      "phone": "Telefon",
+      "preference": "Planlama tercihleri",
+      "preferredDate": "Tercih edilen tarih",
+      "preferredTime": "Tercih edilen saat",
+      "saveNotes": "Notları kaydet",
+      "tier": "Hizmet kademesi",
+      "updateStatus": "Durumu güncelle"
+    },
+    "feedbackPeriod": "Son 12 hafta",
+    "initialScheduleOnly": "İlk randevuyu planlayıcıda onaylayın.",
+    "invalidSessionDetails": "Geçerli bir tarih ve saat, toplantı bağlantısı ve danışman seçimi girin.",
+    "loadedRecords": "{{total}} kayıttan {{count}} tanesi yüklendi.",
+    "localTime": "Saatler yerel saat diliminizde gösterilir.",
+    "noPendingLoaded": "Yüklenen kayıtlarda bekleyen talep yok.",
+    "noRecords": "Kayıt döndürülmedi.",
+    "noScheduledLoaded": "Yüklenen kayıtlarda planlanmış oturum yok.",
+    "pendingLoaded": "Bekleyen talepler (yüklenen)",
+    "permissionRequired": "Gerekli izne sahip değilsiniz.",
+    "preferredTime": "Tercih edilen saat",
+    "retry": "Tekrar dene",
+    "revenueLegacyScope": "Bu rapor her ödeme para birimini tanımlamaz. Parasal toplamlar kullanılamıyor.",
+    "revenueNoCurrency": "Para birimine özgü tutar döndürülmedi.",
+    "revenueUnknownCurrency": "Bu ödemelerin kaydedilmiş bir para birimi yok. Parasal tutarlar gösterilmez.",
+    "saveSessionDetails": "Oturum ayrıntılarını kaydet",
+    "scheduledLoaded": "Planlanmış oturumlar (yüklenen)",
+    "schedulerIntro": "Talepleri inceleyin, ilk randevuları onaylayın ve yüklenen kayıtlardaki planlanmış oturumları görün.",
+    "timeChoices": "Bunlar saat seçenekleridir, canlı müsaitlik kontrolü değildir.",
+    "usdGrossRevenue": "Kaydedilen brüt gelir (USD)",
+    "weekOf": "{{date}} haftası"
   }
 }

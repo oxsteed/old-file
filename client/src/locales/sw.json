@@ -49468,7 +49468,11 @@
     "common": {
       "loading": "Loading…",
       "notAvailable": "The Lender sector is not available for your account yet.",
-      "inviteRequired": "Lender access is invite-only. You need an approved lender invitation before you can view raises or fund slices."
+      "inviteRequired": "Lender access is invite-only. You need an approved lender invitation before you can view raises or fund slices.",
+      "actionFailed": "Kitendo hakikuweza kuthibitishwa.",
+      "loadFailed": "Imeshindwa kupakia taarifa hii.",
+      "cancel": "Ghairi",
+      "retry": "Jaribu tena"
     },
     "calculator": {
       "interestStartNotice": "Interest starts when your funds are confirmed by OxSteed, not when you reserve a slice.",
@@ -49505,7 +49509,9 @@
         "raise_fully_funded": "This raise is fully funded.",
         "below_minimum_slice": "Your amount is below the minimum slice for this raise.",
         "exceeds_remaining": "Your amount exceeds the remaining raise capacity."
-      }
+      },
+      "invalidTerms": "Masharti au uwezo uliobaki hauwezi kukokotolewa kwa usahihi.",
+      "illustrationNotice": "Mfano tu. Faida na tarehe huchukulia masharti yaliyotajwa na ulipaji kamili; hazijahakikishwa."
     },
     "dashboard": {
       "title": "Lender dashboard",
@@ -49532,7 +49538,11 @@
       },
       "loadTax": "Hakiki taarifa ya {{year}}",
       "loadingTax": "Inapakia…",
-      "principalLabel": "mtaji uliorejeshwa"
+      "principalLabel": "mtaji uliorejeshwa",
+      "noTax": "Hakuna taarifa za kodi zilizorekodiwa bado.",
+      "noWithdrawals": "Hakuna maombi ya kutoa pesa yaliyorekodiwa.",
+      "noPayout": "Hakuna malipo yajayo yaliyorekodiwa.",
+      "noPositions": "Hakuna nafasi zilizorekodiwa bado."
     },
     "raise": {
       "terms": "{{rate}}% APR · {{term}} months · goal {{goal}}",
@@ -49547,7 +49557,25 @@
       "reserveSlice": "Reserve slice",
       "fundReserved": "Slice reserved. Commitment {{id}}.",
       "payNext": "Kamilisha malipo hapa chini ili kuwasha kipande chako.",
-      "proofNext": "Pakia uthibitisho wa malipo ili kuingia katika ukaguzi wa msimamizi."
+      "proofNext": "Pakia uthibitisho wa malipo ili kuingia katika ukaguzi wa msimamizi.",
+      "fundingResumeUnavailable": "Hakuna kitendo zaidi cha malipo au uthibitisho kinachopatikana hapa. Angalia dashibodi yako kwa nafasi ya sasa.",
+      "commitmentStatus": "Ahadi {{id}} · hali iliyorekodiwa: {{status}}",
+      "status": {
+        "pending_open_approval": "Inasubiri idhini",
+        "draft": "Rasimu",
+        "closed": "Imefungwa",
+        "fully_funded": "Imefadhiliwa kikamilifu",
+        "open": "Wazi"
+      },
+      "paymentSubmitted": "Malipo yamewasilishwa. Angalia nafasi yako kwa uthibitisho; riba huanza tu baada ya fedha kuthibitishwa.",
+      "retryReservation": "Jaribu tena nafasi hiyo hiyo",
+      "fundingUnknown": "Hatukuweza kuthibitisha matokeo ya nafasi iliyowekwa. Jaribu tena ombi lile lile au angalia dashibodi yako kabla ya kuunda jingine.",
+      "confirmReservation": "Thibitisha nafasi iliyowekwa",
+      "reviewDetails": "Weka nafasi ya {{amount}} kwa kipindi cha malipo cha miezi {{interval}} ukitumia {{method}}.",
+      "reviewTitle": "Kagua nafasi iliyowekwa",
+      "reserved": "Imehifadhiwa",
+      "funded": "Tayari imefadhiliwa",
+      "remaining": "Uwezo uliobaki"
     },
     "admin": {
       "title": "Lender oversight",
@@ -49702,7 +49730,24 @@
           "notConfigured": "Hakuna mwombaji wa malipo aliyesanidiwa, kwa hivyo malipo ya riba yanayostahili hayawekwi kwenye foleni. Weka LENDER_PAYOUT_WORKER_REQUESTER_ID.",
           "dueOn": "Inastahili {{date}}",
           "attempts": "Majaribio {{count}}"
-        }
+        },
+        "identityStatus": {
+          "required": "Inahitajika",
+          "pending": "Inasubiri",
+          "verified": "Imethibitishwa"
+        },
+        "noLoadedSweepFailures": "Hakuna hitilafu za usafishaji zilizo wazi zilizorejeshwa.",
+        "directoryScope": "Wasifu {{count}} wa wakopeshaji umepakiwa; hadi wasifu 500 wa hivi karibuni.",
+        "queueScope": "Rekodi {{count}} zimepakiwa; hadi 100 kwa kila foleni.",
+        "loadedDue": "Malipo yaliyopakiwa yanayodaiwa bado hayajawekwa kwenye foleni",
+        "loadedPending": "Vipengee vya foleni vilivyopakiwa, si jumla ya ujumla",
+        "permissionRequired": "Huna ruhusa inayohitajika kwa kitendo hiki au usomaji huu.",
+        "closeCheck": "Omba kufunga mapema mkusanyo {{id}}? Seva huangalia hali yake ya sasa kabla ya kuruhusu kufungwa.",
+        "invalidRaise": "Weka kichwa, lengo kamili chanya la USD, kiwango halali na muda.",
+        "confirmRaise": "Unda rasimu {{title}} yenye lengo {{goal}}, kiwango cha mwaka cha pointi {{rate}} za msingi na muda wa miezi {{term}}?",
+        "confirmInvite": "Pendekeza mwaliko kwa {{email}}? Msimamizi mwingine lazima aidhinishe kuutuma.",
+        "confirmAction": "{{action}} kwa {{record}}. Kiasi: {{amount}}.",
+        "confirmTitle": "Thibitisha kitendo cha usimamizi"
       }
     },
     "invite": {
@@ -49734,7 +49779,13 @@
       "emailLabel": "Anwani ya barua pepe iliyoalikwa",
       "codeLabel": "Msimbo wa mwaliko",
       "verificationLabel": "Msimbo wa uthibitishaji wa barua pepe",
-      "passwordLabel": "Nenosiri la mteja"
+      "passwordLabel": "Nenosiri la mteja",
+      "restart": "Anza tena uthibitishaji wa mwaliko",
+      "steps": {
+        "done": "Imekamilika",
+        "email": "Thibitisha na uunde",
+        "invite": "Mwaliko"
+      }
     },
     "email": {
       "ctaDashboard": "Open Lender dashboard",
@@ -49832,7 +49883,30 @@
       "withdrawalMaturity": "Wakati wa ukomavu",
       "withdrawalAmount": "Kiasi (USD)",
       "withdrawalSubmit": "Omba uondoaji",
-      "saved": "Imehifadhiwa."
+      "saved": "Imehifadhiwa.",
+      "withdrawalStatus": {
+        "cancelled": "Imeghairiwa",
+        "rejected": "Imekataliwa",
+        "released": "Imeachiliwa",
+        "pending_second_approval": "Inasubiri idhini ya pili",
+        "pending_first_approval": "Inasubiri idhini ya kwanza",
+        "notice_period": "Kipindi cha notisi"
+      },
+      "retryWithdrawal": "Jaribu tena utoaji ule ule",
+      "withdrawalUnknown": "Matokeo ya ombi la kutoa pesa hayakuweza kuthibitishwa. Jaribu tena ombi lile lile badala ya kuunda jingine.",
+      "withdrawalConfirm": "Thibitisha ombi la kutoa pesa",
+      "withdrawalReviewDetails": "Omba {{amount}} kutoka {{position}} ({{kind}}).",
+      "withdrawalReview": "Kagua ombi la kutoa pesa",
+      "withdrawalInvalid": "Weka kiasi halali cha USD ndani ya nafasi iliyochaguliwa.",
+      "noActivePosition": "Hakuna nafasi hai inayopatikana kwa kutoa pesa.",
+      "bankLinked": "Akaunti ya benki imeunganishwa · inaishia {{lastFour}}",
+      "reviewAgreement": "Kagua makubaliano",
+      "agreementVersion": "Toleo la sasa la makubaliano {{version}}",
+      "agreementSigned": "Toleo lililotiwa saini {{version}}"
+    },
+    "raises": {
+      "empty": "Hakuna mikusanyo iliyo wazi inayopatikana kwa sasa.",
+      "intro": "Kagua mikusanyo inayopatikana na masharti yake kabla ya kukadiria faida."
     }
   },
   "accessControl": {
@@ -58397,5 +58471,71 @@
       "90d": "siku 90 zilizopita",
       "1y": "miezi 12 iliyopita"
     }
+  },
+  "consultingUx": {
+    "initialTier": "Ya awali",
+    "actionUnavailable": "Kitendo hiki hakipatikani kwa rekodi ya sasa.",
+    "activePackages": "Vifurushi hai",
+    "analyticsIntro": "Kagua upokeaji uliorekodiwa, uratibu, maoni na utendaji wa mshauri.",
+    "changeRequestOnly": "Tarehe ya miadi iliyopo inaweza kubadilika tu kupitia ombi la mabadiliko lililoidhinishwa.",
+    "confirmCutDecision": "{{action}} ombi la kiwango la {{name}}?",
+    "confirmFollowUp": "Tuma ufuatiliaji kwa {{name}}?",
+    "confirmProfileDecision": "{{action}} wasifu wa {{name}}?",
+    "confirmReminder": "Tuma kikumbusho cha kikao kwa {{name}}?",
+    "confirmed": "Imethibitishwa",
+    "conversionPeriod": "Siku 30 zilizopita",
+    "createRequestDetail": "Hii huunda ombi linalosubiri. Thibitisha miadi kando katika kipangaji.",
+    "createSessionOptionalSchedule": "Chagua tarehe na wakati ili kupanga miadi, au acha yote wazi ili kuunda ombi linalosubiri.",
+    "createSessionRequest": "Unda ombi la kikao",
+    "currency": "Sarafu",
+    "currentAssignment": "Mgawo wa sasa",
+    "detail": {
+      "actionItems": "Vipengee vya vitendo",
+      "actions": "Vitendo vya kikao",
+      "areas": "Maeneo ya kulenga",
+      "assign": "Kabidhi mshauri",
+      "bookingConfirmed": "Nafasi imethibitishwa",
+      "business": "Jina la biashara",
+      "chooseConsultant": "Chagua mshauri",
+      "consultation": "Maelezo ya ushauri",
+      "contact": "Taarifa za mawasiliano",
+      "currentAssignee": "Kwa sasa imekabidhiwa kwa {{name}}",
+      "description": "Maelezo",
+      "email": "Barua pepe",
+      "loadingConsultants": "Inapakia washauri…",
+      "noAreas": "Hakuna maeneo yaliyochaguliwa",
+      "noDescription": "Hakuna maelezo yaliyotolewa",
+      "noShow": "Weka alama ya kutofika",
+      "notes": "Madokezo ya ndani",
+      "phase": "Awamu ya sasa",
+      "phone": "Simu",
+      "preference": "Mapendeleo ya uratibu",
+      "preferredDate": "Tarehe inayopendelewa",
+      "preferredTime": "Wakati unaopendelewa",
+      "saveNotes": "Hifadhi madokezo",
+      "tier": "Ngazi ya huduma",
+      "updateStatus": "Sasisha hali"
+    },
+    "feedbackPeriod": "Wiki 12 zilizopita",
+    "initialScheduleOnly": "Thibitisha miadi ya awali katika kipangaji.",
+    "invalidSessionDetails": "Weka tarehe na wakati halali, kiungo cha mkutano, na uchaguzi wa mshauri.",
+    "loadedRecords": "Imepakia rekodi {{count}} kati ya {{total}}.",
+    "localTime": "Nyakati zinaonyeshwa katika eneo lako la saa.",
+    "noPendingLoaded": "Hakuna maombi yanayosubiri katika rekodi zilizopakiwa.",
+    "noRecords": "Hakuna rekodi zilizorejeshwa.",
+    "noScheduledLoaded": "Hakuna vikao vilivyopangwa katika rekodi zilizopakiwa.",
+    "pendingLoaded": "Maombi yanayosubiri (yaliyopakiwa)",
+    "permissionRequired": "Huna ruhusa inayohitajika.",
+    "preferredTime": "Wakati unaopendelewa",
+    "retry": "Jaribu tena",
+    "revenueLegacyScope": "Ripoti hii haitambui kila sarafu ya malipo. Jumla za fedha hazipatikani.",
+    "revenueNoCurrency": "Hakuna kiasi maalum kwa sarafu kilichorejeshwa.",
+    "revenueUnknownCurrency": "Malipo haya hayana sarafu iliyorekodiwa. Kiasi cha fedha hakionyeshwi.",
+    "saveSessionDetails": "Hifadhi maelezo ya kikao",
+    "scheduledLoaded": "Vikao vilivyopangwa (vilivyopakiwa)",
+    "schedulerIntro": "Kagua maombi, thibitisha miadi ya awali, na uone vikao vilivyopangwa katika rekodi zilizopakiwa.",
+    "timeChoices": "Hizi ni chaguo za wakati, si ukaguzi wa upatikanaji wa moja kwa moja.",
+    "usdGrossRevenue": "Mapato ghafi yaliyorekodiwa (USD)",
+    "weekOf": "Wiki ya {{date}}"
   }
 }

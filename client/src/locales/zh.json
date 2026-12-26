@@ -49469,7 +49469,11 @@
     "common": {
       "loading": "Loading…",
       "notAvailable": "The Lender sector is not available for your account yet.",
-      "inviteRequired": "Lender access is invite-only. You need an approved lender invitation before you can view raises or fund slices."
+      "inviteRequired": "Lender access is invite-only. You need an approved lender invitation before you can view raises or fund slices.",
+      "actionFailed": "无法确认该操作。",
+      "loadFailed": "无法加载此信息。",
+      "cancel": "取消",
+      "retry": "重试"
     },
     "calculator": {
       "interestStartNotice": "Interest starts when your funds are confirmed by OxSteed, not when you reserve a slice.",
@@ -49506,7 +49510,9 @@
         "raise_fully_funded": "This raise is fully funded.",
         "below_minimum_slice": "Your amount is below the minimum slice for this raise.",
         "exceeds_remaining": "Your amount exceeds the remaining raise capacity."
-      }
+      },
+      "invalidTerms": "无法精确计算条款或剩余额度。",
+      "illustrationNotice": "仅供说明。收益和日期基于所述条款及全额偿还的假设，不构成保证。"
     },
     "dashboard": {
       "title": "Lender dashboard",
@@ -49533,7 +49539,11 @@
       },
       "loadTax": "预览 {{year}} 年对账单",
       "loadingTax": "加载中…",
-      "principalLabel": "已返还本金"
+      "principalLabel": "已返还本金",
+      "noTax": "尚无税务对账单记录。",
+      "noWithdrawals": "暂无取款申请记录。",
+      "noPayout": "暂无即将到来的付款记录。",
+      "noPositions": "尚无头寸记录。"
     },
     "raise": {
       "terms": "{{rate}}% APR · {{term}} months · goal {{goal}}",
@@ -49548,7 +49558,25 @@
       "reserveSlice": "Reserve slice",
       "fundReserved": "Slice reserved. Commitment {{id}}.",
       "payNext": "完成下方付款以激活您的份额。",
-      "proofNext": "上传付款凭证以进入管理员审核。"
+      "proofNext": "上传付款凭证以进入管理员审核。",
+      "fundingResumeUnavailable": "此处无法进行进一步的付款或凭证操作。请在仪表板中查看当前头寸。",
+      "commitmentStatus": "承诺 {{id}} · 记录状态：{{status}}",
+      "status": {
+        "pending_open_approval": "等待审批",
+        "draft": "草稿",
+        "closed": "已关闭",
+        "fully_funded": "已全额出资",
+        "open": "开放中"
+      },
+      "paymentSubmitted": "付款已提交。请查看您的头寸以确认；资金确认后才开始计息。",
+      "retryReservation": "重试同一预留",
+      "fundingUnknown": "我们无法确认预留结果。请重试同一请求，或在创建新请求前查看您的仪表板。",
+      "confirmReservation": "确认预留",
+      "reviewDetails": "使用 {{method}} 预留 {{amount}}，付款间隔为 {{interval}} 个月。",
+      "reviewTitle": "查看预留",
+      "reserved": "已预留",
+      "funded": "已出资",
+      "remaining": "剩余额度"
     },
     "admin": {
       "title": "Lender oversight",
@@ -49703,7 +49731,24 @@
           "notConfigured": "未配置付款申请人，因此到期利息付款未在排队。请设置 LENDER_PAYOUT_WORKER_REQUESTER_ID。",
           "dueOn": "{{date}} 到期",
           "attempts": "{{count}} 次尝试"
-        }
+        },
+        "identityStatus": {
+          "required": "必需",
+          "pending": "待处理",
+          "verified": "已验证"
+        },
+        "noLoadedSweepFailures": "未返回任何未解决的清扫失败。",
+        "directoryScope": "已加载 {{count}} 个出借人资料；最多显示 500 个最近的资料。",
+        "queueScope": "已加载 {{count}} 条记录；每个队列最多 100 条。",
+        "loadedDue": "已加载尚未排队的到期付款",
+        "loadedPending": "已加载的队列事项，并非全局总数",
+        "permissionRequired": "您没有执行此操作或查看所需的权限。",
+        "closeCheck": "申请提前关闭募资 {{id}}？服务器会先检查其当前状态，然后才允许关闭。",
+        "invalidRaise": "请输入标题、准确的正数美元目标、有效的利率和期限。",
+        "confirmRaise": "创建草稿 {{title}}，目标 {{goal}}，年利率 {{rate}} 个基点，期限 {{term}} 个月？",
+        "confirmInvite": "为 {{email}} 提议邀请？必须由另一位管理员批准后才能发送。",
+        "confirmAction": "对 {{record}} 执行{{action}}。金额：{{amount}}。",
+        "confirmTitle": "确认管理操作"
       }
     },
     "invite": {
@@ -49735,7 +49780,13 @@
       "emailLabel": "受邀邮箱地址",
       "codeLabel": "邀请码",
       "verificationLabel": "邮箱验证码",
-      "passwordLabel": "客户密码"
+      "passwordLabel": "客户密码",
+      "restart": "重新开始邀请验证",
+      "steps": {
+        "done": "完成",
+        "email": "验证并创建",
+        "invite": "邀请"
+      }
     },
     "email": {
       "ctaDashboard": "Open Lender dashboard",
@@ -49833,7 +49884,30 @@
       "withdrawalMaturity": "到期时",
       "withdrawalAmount": "金额（USD）",
       "withdrawalSubmit": "申请取款",
-      "saved": "已保存。"
+      "saved": "已保存。",
+      "withdrawalStatus": {
+        "cancelled": "已取消",
+        "rejected": "已拒绝",
+        "released": "已释放",
+        "pending_second_approval": "等待第二道审批",
+        "pending_first_approval": "等待第一道审批",
+        "notice_period": "通知期"
+      },
+      "retryWithdrawal": "重试同一取款",
+      "withdrawalUnknown": "无法确认取款申请的结果。请重试同一请求，不要创建新请求。",
+      "withdrawalConfirm": "确认取款申请",
+      "withdrawalReviewDetails": "从 {{position}} 申请 {{amount}}（{{kind}}）。",
+      "withdrawalReview": "查看取款申请",
+      "withdrawalInvalid": "请输入所选头寸范围内的有效美元金额。",
+      "noActivePosition": "没有可用于取款的活跃头寸。",
+      "bankLinked": "银行账户已关联 · 尾号 {{lastFour}}",
+      "reviewAgreement": "查看协议",
+      "agreementVersion": "当前协议版本 {{version}}",
+      "agreementSigned": "已签署版本 {{version}}"
+    },
+    "raises": {
+      "empty": "目前没有可参与的开放募资。",
+      "intro": "在估算收益之前，请先查看可参与的募资及其条款。"
     }
   },
   "accessControl": {
@@ -58398,5 +58472,71 @@
       "90d": "过去 90 天",
       "1y": "过去 12 个月"
     }
+  },
+  "consultingUx": {
+    "initialTier": "初始",
+    "actionUnavailable": "此操作不适用于当前记录。",
+    "activePackages": "活跃套餐",
+    "analyticsIntro": "查看已记录的申请、安排、反馈和顾问表现。",
+    "changeRequestOnly": "现有预约日期只能通过已批准的变更申请进行更改。",
+    "confirmCutDecision": "{{action}}{{name}}的费率申请？",
+    "confirmFollowUp": "向 {{name}} 发送跟进消息？",
+    "confirmProfileDecision": "{{action}}{{name}}的资料？",
+    "confirmReminder": "向 {{name}} 发送会话提醒？",
+    "confirmed": "已确认",
+    "conversionPeriod": "过去 30 天",
+    "createRequestDetail": "这将创建一个待处理请求。请在日程安排工具中单独确认预约。",
+    "createSessionOptionalSchedule": "选择日期和时间以安排预约，或两者都留空以创建待处理请求。",
+    "createSessionRequest": "创建会话请求",
+    "currency": "货币",
+    "currentAssignment": "当前指派",
+    "detail": {
+      "actionItems": "待办事项",
+      "actions": "会话操作",
+      "areas": "关注领域",
+      "assign": "指派顾问",
+      "bookingConfirmed": "预约已确认",
+      "business": "企业名称",
+      "chooseConsultant": "选择顾问",
+      "consultation": "咨询详情",
+      "contact": "联系方式",
+      "currentAssignee": "当前指派给 {{name}}",
+      "description": "描述",
+      "email": "邮箱",
+      "loadingConsultants": "正在加载顾问…",
+      "noAreas": "未选择任何领域",
+      "noDescription": "未提供描述",
+      "noShow": "标记为未出席",
+      "notes": "内部备注",
+      "phase": "当前阶段",
+      "phone": "电话",
+      "preference": "时间安排偏好",
+      "preferredDate": "首选日期",
+      "preferredTime": "首选时间",
+      "saveNotes": "保存备注",
+      "tier": "服务级别",
+      "updateStatus": "更新状态"
+    },
+    "feedbackPeriod": "过去 12 周",
+    "initialScheduleOnly": "请在日程安排工具中确认首次预约。",
+    "invalidSessionDetails": "请输入有效的日期和时间、会议链接，并选择顾问。",
+    "loadedRecords": "已加载 {{total}} 条记录中的 {{count}} 条。",
+    "localTime": "时间按您当地时区显示。",
+    "noPendingLoaded": "已加载的记录中没有待处理请求。",
+    "noRecords": "未返回任何记录。",
+    "noScheduledLoaded": "已加载的记录中没有已安排的会话。",
+    "pendingLoaded": "待处理请求（已加载）",
+    "permissionRequired": "您没有所需的权限。",
+    "preferredTime": "首选时间",
+    "retry": "重试",
+    "revenueLegacyScope": "本报告未标明每笔付款的货币。金额总计不可用。",
+    "revenueNoCurrency": "未返回按货币区分的金额。",
+    "revenueUnknownCurrency": "这些付款没有记录币种。不显示金额。",
+    "saveSessionDetails": "保存会话详情",
+    "scheduledLoaded": "已安排的会话（已加载）",
+    "schedulerIntro": "查看请求、确认首次预约，并查看已加载记录中已安排的会话。",
+    "timeChoices": "这些是时间选项，并非实时可用情况查询。",
+    "usdGrossRevenue": "已记录的总收入（美元）",
+    "weekOf": "{{date}} 所在周"
   }
 }

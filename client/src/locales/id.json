@@ -49562,7 +49562,11 @@
     "common": {
       "loading": "Loading…",
       "notAvailable": "The Lender sector is not available for your account yet.",
-      "inviteRequired": "Lender access is invite-only. You need an approved lender invitation before you can view raises or fund slices."
+      "inviteRequired": "Lender access is invite-only. You need an approved lender invitation before you can view raises or fund slices.",
+      "actionFailed": "Tindakan tidak dapat dikonfirmasi.",
+      "loadFailed": "Tidak dapat memuat informasi ini.",
+      "cancel": "Batal",
+      "retry": "Coba lagi"
     },
     "calculator": {
       "interestStartNotice": "Interest starts when your funds are confirmed by OxSteed, not when you reserve a slice.",
@@ -49599,7 +49603,9 @@
         "raise_fully_funded": "This raise is fully funded.",
         "below_minimum_slice": "Your amount is below the minimum slice for this raise.",
         "exceeds_remaining": "Your amount exceeds the remaining raise capacity."
-      }
+      },
+      "invalidTerms": "Ketentuan atau kapasitas yang tersisa tidak dapat dihitung secara tepat.",
+      "illustrationNotice": "Hanya ilustrasi. Imbal hasil dan tanggal mengasumsikan ketentuan yang dinyatakan dan pelunasan penuh; tidak dijamin."
     },
     "dashboard": {
       "title": "Lender dashboard",
@@ -49626,7 +49632,11 @@
       },
       "loadTax": "Pratinjau laporan {{year}}",
       "loadingTax": "Memuat…",
-      "principalLabel": "pokok yang dikembalikan"
+      "principalLabel": "pokok yang dikembalikan",
+      "noTax": "Belum ada laporan pajak yang tercatat.",
+      "noWithdrawals": "Tidak ada permintaan penarikan yang tercatat.",
+      "noPayout": "Tidak ada pembayaran mendatang yang tercatat.",
+      "noPositions": "Belum ada posisi yang tercatat."
     },
     "raise": {
       "terms": "{{rate}}% APR · {{term}} months · goal {{goal}}",
@@ -49641,7 +49651,25 @@
       "reserveSlice": "Reserve slice",
       "fundReserved": "Slice reserved. Commitment {{id}}.",
       "payNext": "Selesaikan pembayaran di bawah ini untuk mengaktifkan bagian Anda.",
-      "proofNext": "Unggah bukti pembayaran untuk masuk ke peninjauan administrator."
+      "proofNext": "Unggah bukti pembayaran untuk masuk ke peninjauan administrator.",
+      "fundingResumeUnavailable": "Tidak ada tindakan pembayaran atau bukti lebih lanjut yang tersedia di sini. Periksa dasbor Anda untuk posisi saat ini.",
+      "commitmentStatus": "Komitmen {{id}} · status tercatat: {{status}}",
+      "status": {
+        "pending_open_approval": "Menunggu persetujuan",
+        "draft": "Draf",
+        "closed": "Ditutup",
+        "fully_funded": "Sepenuhnya terdanai",
+        "open": "Terbuka"
+      },
+      "paymentSubmitted": "Pembayaran terkirim. Periksa posisi Anda untuk konfirmasi; bunga mulai berlaku hanya setelah dana terkonfirmasi.",
+      "retryReservation": "Coba lagi reservasi yang sama",
+      "fundingUnknown": "Kami tidak dapat mengonfirmasi hasil reservasi. Coba lagi permintaan yang sama atau periksa dasbor Anda sebelum membuat yang lain.",
+      "confirmReservation": "Konfirmasi reservasi",
+      "reviewDetails": "Reservasi {{amount}} dengan interval pembayaran {{interval}} bulan menggunakan {{method}}.",
+      "reviewTitle": "Tinjau reservasi",
+      "reserved": "Direservasi",
+      "funded": "Sudah terdanai",
+      "remaining": "Kapasitas tersisa"
     },
     "admin": {
       "title": "Lender oversight",
@@ -49796,7 +49824,24 @@
           "notConfigured": "Tidak ada pemohon pembayaran yang dikonfigurasi, jadi pembayaran bunga yang jatuh tempo tidak diantrekan. Atur LENDER_PAYOUT_WORKER_REQUESTER_ID.",
           "dueOn": "Jatuh tempo {{date}}",
           "attempts": "{{count}} percobaan"
-        }
+        },
+        "identityStatus": {
+          "required": "Wajib",
+          "pending": "Tertunda",
+          "verified": "Terverifikasi"
+        },
+        "noLoadedSweepFailures": "Tidak ada kegagalan sweep terbuka yang dikembalikan.",
+        "directoryScope": "{{count}} profil pemberi pinjaman dimuat; hingga 500 profil terbaru.",
+        "queueScope": "Dimuat {{count}} catatan; hingga 100 per antrean.",
+        "loadedDue": "Pembayaran jatuh tempo yang dimuat belum masuk antrean",
+        "loadedPending": "Item antrean yang dimuat, bukan total global",
+        "permissionRequired": "Anda tidak memiliki izin yang diperlukan untuk tindakan atau pembacaan ini.",
+        "closeCheck": "Minta penutupan awal penggalangan {{id}}? Server memeriksa statusnya saat ini sebelum mengizinkan penutupan.",
+        "invalidRaise": "Masukkan judul, target USD positif yang tepat, suku bunga dan jangka waktu yang valid.",
+        "confirmRaise": "Buat draf {{title}} dengan target {{goal}}, suku bunga tahunan {{rate}} basis poin dan jangka waktu {{term}} bulan?",
+        "confirmInvite": "Usulkan undangan untuk {{email}}? Administrator lain harus menyetujui pengirimannya.",
+        "confirmAction": "{{action}} untuk {{record}}. Jumlah: {{amount}}.",
+        "confirmTitle": "Konfirmasi tindakan administratif"
       }
     },
     "invite": {
@@ -49828,7 +49873,13 @@
       "emailLabel": "Alamat email yang diundang",
       "codeLabel": "Kode undangan",
       "verificationLabel": "Kode verifikasi email",
-      "passwordLabel": "Kata sandi pelanggan"
+      "passwordLabel": "Kata sandi pelanggan",
+      "restart": "Mulai verifikasi undangan lagi",
+      "steps": {
+        "done": "Selesai",
+        "email": "Verifikasi dan buat",
+        "invite": "Undangan"
+      }
     },
     "email": {
       "ctaDashboard": "Open Lender dashboard",
@@ -49926,7 +49977,30 @@
       "withdrawalMaturity": "Saat jatuh tempo",
       "withdrawalAmount": "Jumlah (USD)",
       "withdrawalSubmit": "Minta penarikan",
-      "saved": "Tersimpan."
+      "saved": "Tersimpan.",
+      "withdrawalStatus": {
+        "cancelled": "Dibatalkan",
+        "rejected": "Ditolak",
+        "released": "Dirilis",
+        "pending_second_approval": "Menunggu persetujuan kedua",
+        "pending_first_approval": "Menunggu persetujuan pertama",
+        "notice_period": "Masa pemberitahuan"
+      },
+      "retryWithdrawal": "Coba lagi penarikan yang sama",
+      "withdrawalUnknown": "Hasil permintaan penarikan tidak dapat dikonfirmasi. Coba lagi permintaan yang sama daripada membuat yang baru.",
+      "withdrawalConfirm": "Konfirmasi permintaan penarikan",
+      "withdrawalReviewDetails": "Minta {{amount}} dari {{position}} ({{kind}}).",
+      "withdrawalReview": "Tinjau permintaan penarikan",
+      "withdrawalInvalid": "Masukkan jumlah USD yang valid dalam posisi yang dipilih.",
+      "noActivePosition": "Tidak ada posisi aktif yang tersedia untuk penarikan.",
+      "bankLinked": "Rekening bank terhubung · berakhiran {{lastFour}}",
+      "reviewAgreement": "Tinjau perjanjian",
+      "agreementVersion": "Versi perjanjian saat ini {{version}}",
+      "agreementSigned": "Versi yang ditandatangani {{version}}"
+    },
+    "raises": {
+      "empty": "Tidak ada penggalangan terbuka yang tersedia saat ini.",
+      "intro": "Tinjau penggalangan yang tersedia beserta ketentuannya sebelum memperkirakan imbal hasil."
     }
   },
   "accessControl": {
@@ -58423,5 +58497,71 @@
       "90d": "90 hari terakhir",
       "1y": "12 bulan terakhir"
     }
+  },
+  "consultingUx": {
+    "initialTier": "Awal",
+    "actionUnavailable": "Tindakan ini tidak tersedia untuk catatan saat ini.",
+    "activePackages": "Paket aktif",
+    "analyticsIntro": "Tinjau intake, penjadwalan, umpan balik, dan kinerja konsultan yang tercatat.",
+    "changeRequestOnly": "Tanggal janji temu yang sudah ada hanya dapat berubah melalui permintaan perubahan yang disetujui.",
+    "confirmCutDecision": "{{action}} permintaan tarif untuk {{name}}?",
+    "confirmFollowUp": "Kirim tindak lanjut ke {{name}}?",
+    "confirmProfileDecision": "{{action}} profil {{name}}?",
+    "confirmReminder": "Kirim pengingat sesi ke {{name}}?",
+    "confirmed": "Terkonfirmasi",
+    "conversionPeriod": "30 hari terakhir",
+    "createRequestDetail": "Ini membuat permintaan tertunda. Konfirmasi janji temu secara terpisah di penjadwal.",
+    "createSessionOptionalSchedule": "Pilih tanggal dan waktu untuk menjadwalkan janji temu, atau kosongkan keduanya untuk membuat permintaan tertunda.",
+    "createSessionRequest": "Buat permintaan sesi",
+    "currency": "Mata uang",
+    "currentAssignment": "Penugasan saat ini",
+    "detail": {
+      "actionItems": "Item tindakan",
+      "actions": "Tindakan sesi",
+      "areas": "Area fokus",
+      "assign": "Tugaskan konsultan",
+      "bookingConfirmed": "Pemesanan terkonfirmasi",
+      "business": "Nama bisnis",
+      "chooseConsultant": "Pilih konsultan",
+      "consultation": "Detail konsultasi",
+      "contact": "Informasi kontak",
+      "currentAssignee": "Saat ini ditugaskan ke {{name}}",
+      "description": "Deskripsi",
+      "email": "Email",
+      "loadingConsultants": "Memuat konsultan…",
+      "noAreas": "Tidak ada area yang dipilih",
+      "noDescription": "Tidak ada deskripsi yang diberikan",
+      "noShow": "Tandai tidak hadir",
+      "notes": "Catatan internal",
+      "phase": "Fase saat ini",
+      "phone": "Telepon",
+      "preference": "Preferensi penjadwalan",
+      "preferredDate": "Tanggal pilihan",
+      "preferredTime": "Waktu pilihan",
+      "saveNotes": "Simpan catatan",
+      "tier": "Tingkat layanan",
+      "updateStatus": "Perbarui status"
+    },
+    "feedbackPeriod": "12 minggu terakhir",
+    "initialScheduleOnly": "Konfirmasi janji temu awal di penjadwal.",
+    "invalidSessionDetails": "Masukkan tanggal dan waktu yang valid, tautan rapat, dan pilihan konsultan.",
+    "loadedRecords": "Dimuat {{count}} dari {{total}} catatan.",
+    "localTime": "Waktu ditampilkan dalam zona waktu lokal Anda.",
+    "noPendingLoaded": "Tidak ada permintaan tertunda dalam catatan yang dimuat.",
+    "noRecords": "Tidak ada catatan yang dikembalikan.",
+    "noScheduledLoaded": "Tidak ada sesi terjadwal dalam catatan yang dimuat.",
+    "pendingLoaded": "Permintaan tertunda (dimuat)",
+    "permissionRequired": "Anda tidak memiliki izin yang diperlukan.",
+    "preferredTime": "Waktu pilihan",
+    "retry": "Coba lagi",
+    "revenueLegacyScope": "Laporan ini tidak mengidentifikasi setiap mata uang pembayaran. Total moneter tidak tersedia.",
+    "revenueNoCurrency": "Tidak ada jumlah berdasarkan mata uang tertentu yang dikembalikan.",
+    "revenueUnknownCurrency": "Pembayaran ini tidak memiliki denominasi yang tercatat. Jumlah moneter tidak ditampilkan.",
+    "saveSessionDetails": "Simpan detail sesi",
+    "scheduledLoaded": "Sesi terjadwal (dimuat)",
+    "schedulerIntro": "Tinjau permintaan, konfirmasi janji temu awal, dan lihat sesi terjadwal dalam catatan yang dimuat.",
+    "timeChoices": "Ini adalah pilihan waktu, bukan pemeriksaan ketersediaan langsung.",
+    "usdGrossRevenue": "Pendapatan kotor tercatat (USD)",
+    "weekOf": "Minggu {{date}}"
   }
 }

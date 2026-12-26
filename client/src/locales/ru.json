@@ -49561,7 +49561,11 @@
     "common": {
       "loading": "Loading…",
       "notAvailable": "The Lender sector is not available for your account yet.",
-      "inviteRequired": "Lender access is invite-only. You need an approved lender invitation before you can view raises or fund slices."
+      "inviteRequired": "Lender access is invite-only. You need an approved lender invitation before you can view raises or fund slices.",
+      "actionFailed": "Не удалось подтвердить действие.",
+      "loadFailed": "Не удалось загрузить эту информацию.",
+      "cancel": "Отмена",
+      "retry": "Повторить"
     },
     "calculator": {
       "interestStartNotice": "Interest starts when your funds are confirmed by OxSteed, not when you reserve a slice.",
@@ -49598,7 +49602,9 @@
         "raise_fully_funded": "This raise is fully funded.",
         "below_minimum_slice": "Your amount is below the minimum slice for this raise.",
         "exceeds_remaining": "Your amount exceeds the remaining raise capacity."
-      }
+      },
+      "invalidTerms": "Условия или оставшийся доступный объём невозможно рассчитать точно.",
+      "illustrationNotice": "Только для иллюстрации. Доходность и даты рассчитаны исходя из указанных условий и полного погашения; они не гарантируются."
     },
     "dashboard": {
       "title": "Lender dashboard",
@@ -49625,7 +49631,11 @@
       },
       "loadTax": "Предпросмотр выписки за {{year}} год",
       "loadingTax": "Загрузка…",
-      "principalLabel": "возвращённая основная сумма"
+      "principalLabel": "возвращённая основная сумма",
+      "noTax": "Налоговых выписок пока нет.",
+      "noWithdrawals": "Запросов на вывод средств пока нет.",
+      "noPayout": "Предстоящая выплата не записана.",
+      "noPositions": "Позиций пока не записано."
     },
     "raise": {
       "terms": "{{rate}}% APR · {{term}} months · goal {{goal}}",
@@ -49640,7 +49650,25 @@
       "reserveSlice": "Reserve slice",
       "fundReserved": "Slice reserved. Commitment {{id}}.",
       "payNext": "Завершите оплату ниже, чтобы активировать свою долю.",
-      "proofNext": "Загрузите подтверждение оплаты, чтобы отправить долю на проверку администратору."
+      "proofNext": "Загрузите подтверждение оплаты, чтобы отправить долю на проверку администратору.",
+      "fundingResumeUnavailable": "Здесь недоступны дальнейшие действия по оплате или подтверждению. Текущую позицию смотрите в панели управления.",
+      "commitmentStatus": "Обязательство {{id}} · записанный статус: {{status}}",
+      "status": {
+        "pending_open_approval": "Ожидает подтверждения",
+        "draft": "Черновик",
+        "closed": "Закрыт",
+        "fully_funded": "Полностью профинансирован",
+        "open": "Открыт"
+      },
+      "paymentSubmitted": "Оплата отправлена. Проверьте свою позицию для подтверждения; проценты начисляются только после подтверждения средств.",
+      "retryReservation": "Повторить то же резервирование",
+      "fundingUnknown": "Не удалось подтвердить результат резервирования. Повторите тот же запрос или проверьте панель управления, прежде чем создавать новый.",
+      "confirmReservation": "Подтвердить резервирование",
+      "reviewDetails": "Зарезервировать {{amount}} с интервалом выплат {{interval}} мес. через {{method}}.",
+      "reviewTitle": "Проверка резервирования",
+      "reserved": "Зарезервировано",
+      "funded": "Уже профинансировано",
+      "remaining": "Оставшийся доступный объём"
     },
     "admin": {
       "title": "Lender oversight",
@@ -49795,7 +49823,24 @@
           "notConfigured": "Заявитель выплат не настроен, поэтому процентные выплаты к сроку не ставятся в очередь. Установите LENDER_PAYOUT_WORKER_REQUESTER_ID.",
           "dueOn": "Срок {{date}}",
           "attempts": "Попыток: {{count}}"
-        }
+        },
+        "identityStatus": {
+          "required": "Требуется",
+          "pending": "Ожидает",
+          "verified": "Подтверждено"
+        },
+        "noLoadedSweepFailures": "Не возвращено открытых сбоев обработки выплат.",
+        "directoryScope": "Загружено {{count}} профилей кредиторов; не более 500 недавних профилей.",
+        "queueScope": "Загружено записей: {{count}}; до 100 на очередь.",
+        "loadedDue": "Загруженные выплаты к сроку, ещё не поставленные в очередь",
+        "loadedPending": "Загруженные элементы очереди, а не общий итог",
+        "permissionRequired": "У вас нет разрешения, необходимого для этого действия или просмотра.",
+        "closeCheck": "Запросить досрочное закрытие сбора {{id}}? Сервер проверит его текущий статус, прежде чем разрешить закрытие.",
+        "invalidRaise": "Введите название, точную положительную цель в USD, допустимую ставку и срок.",
+        "confirmRaise": "Создать черновик {{title}} с целью {{goal}}, годовой ставкой {{rate}} базисных пунктов и сроком {{term}} мес.?",
+        "confirmInvite": "Предложить приглашение для {{email}}? Отправку должен подтвердить другой администратор.",
+        "confirmAction": "{{action}} для {{record}}. Сумма: {{amount}}.",
+        "confirmTitle": "Подтверждение административного действия"
       }
     },
     "invite": {
@@ -49827,7 +49872,13 @@
       "emailLabel": "Email приглашённого",
       "codeLabel": "Код приглашения",
       "verificationLabel": "Код подтверждения email",
-      "passwordLabel": "Пароль клиента"
+      "passwordLabel": "Пароль клиента",
+      "restart": "Начать проверку приглашения заново",
+      "steps": {
+        "done": "Завершено",
+        "email": "Подтверждение и создание",
+        "invite": "Приглашение"
+      }
     },
     "email": {
       "ctaDashboard": "Open Lender dashboard",
@@ -49925,7 +49976,30 @@
       "withdrawalMaturity": "По сроку погашения",
       "withdrawalAmount": "Сумма (USD)",
       "withdrawalSubmit": "Запросить вывод",
-      "saved": "Сохранено."
+      "saved": "Сохранено.",
+      "withdrawalStatus": {
+        "cancelled": "Отменён",
+        "rejected": "Отклонён",
+        "released": "Выдан",
+        "pending_second_approval": "Ожидает второго подтверждения",
+        "pending_first_approval": "Ожидает первого подтверждения",
+        "notice_period": "Период уведомления"
+      },
+      "retryWithdrawal": "Повторить тот же вывод средств",
+      "withdrawalUnknown": "Не удалось подтвердить результат запроса на вывод средств. Повторите тот же запрос, а не создавайте новый.",
+      "withdrawalConfirm": "Подтвердить запрос на вывод средств",
+      "withdrawalReviewDetails": "Запросить {{amount}} из {{position}} ({{kind}}).",
+      "withdrawalReview": "Проверка запроса на вывод средств",
+      "withdrawalInvalid": "Введите допустимую сумму в USD в пределах выбранной позиции.",
+      "noActivePosition": "Нет активной позиции, доступной для вывода средств.",
+      "bankLinked": "Банковский счёт привязан · оканчивается на {{lastFour}}",
+      "reviewAgreement": "Проверить соглашение",
+      "agreementVersion": "Текущая версия соглашения: {{version}}",
+      "agreementSigned": "Подписанная версия: {{version}}"
+    },
+    "raises": {
+      "empty": "Сейчас нет доступных открытых сборов средств.",
+      "intro": "Изучите доступные сборы средств и их условия, прежде чем оценивать доходность."
     }
   },
   "accessControl": {
@@ -58422,5 +58496,71 @@
       "90d": "последние 90 дней",
       "1y": "последние 12 месяцев"
     }
+  },
+  "consultingUx": {
+    "initialTier": "Начальный",
+    "actionUnavailable": "Это действие недоступно для текущей записи.",
+    "activePackages": "Активные пакеты",
+    "analyticsIntro": "Просматривайте зафиксированные заявки, планирование, обратную связь и показатели работы консультантов.",
+    "changeRequestOnly": "Дата существующей встречи может измениться только через одобренный запрос на изменение.",
+    "confirmCutDecision": "{{action}} запрос ставки для {{name}}?",
+    "confirmFollowUp": "Отправить повторное сообщение для {{name}}?",
+    "confirmProfileDecision": "{{action}} профиль {{name}}?",
+    "confirmReminder": "Отправить напоминание о сессии для {{name}}?",
+    "confirmed": "Подтверждено",
+    "conversionPeriod": "Последние 30 дней",
+    "createRequestDetail": "Это создаёт запрос в ожидании. Подтвердите встречу отдельно в планировщике.",
+    "createSessionOptionalSchedule": "Выберите дату и время, чтобы запланировать встречу, или оставьте оба поля пустыми, чтобы создать запрос в ожидании.",
+    "createSessionRequest": "Создать запрос на сессию",
+    "currency": "Валюта",
+    "currentAssignment": "Текущее назначение",
+    "detail": {
+      "actionItems": "Задачи",
+      "actions": "Действия сессии",
+      "areas": "Области фокуса",
+      "assign": "Назначить консультанта",
+      "bookingConfirmed": "Бронирование подтверждено",
+      "business": "Название компании",
+      "chooseConsultant": "Выберите консультанта",
+      "consultation": "Сведения о консультации",
+      "contact": "Контактная информация",
+      "currentAssignee": "Сейчас назначено: {{name}}",
+      "description": "Описание",
+      "email": "Email",
+      "loadingConsultants": "Загрузка консультантов…",
+      "noAreas": "Области не выбраны",
+      "noDescription": "Описание не указано",
+      "noShow": "Отметить неявку",
+      "notes": "Внутренние заметки",
+      "phase": "Текущий этап",
+      "phone": "Телефон",
+      "preference": "Предпочтения по расписанию",
+      "preferredDate": "Предпочтительная дата",
+      "preferredTime": "Предпочтительное время",
+      "saveNotes": "Сохранить заметки",
+      "tier": "Уровень обслуживания",
+      "updateStatus": "Обновить статус"
+    },
+    "feedbackPeriod": "Последние 12 недель",
+    "initialScheduleOnly": "Подтвердите первоначальную встречу в планировщике.",
+    "invalidSessionDetails": "Введите допустимые дату и время, ссылку на встречу и выберите консультанта.",
+    "loadedRecords": "Загружено {{count}} из {{total}} записей.",
+    "localTime": "Время указано в вашем местном часовом поясе.",
+    "noPendingLoaded": "В загруженных записях нет ожидающих запросов.",
+    "noRecords": "Записей не возвращено.",
+    "noScheduledLoaded": "В загруженных записях нет запланированных сессий.",
+    "pendingLoaded": "Ожидающие запросы (загруженные)",
+    "permissionRequired": "У вас нет необходимого разрешения.",
+    "preferredTime": "Предпочтительное время",
+    "retry": "Повторить",
+    "revenueLegacyScope": "Этот отчёт не определяет валюту каждого платежа. Денежные итоги недоступны.",
+    "revenueNoCurrency": "Суммы по конкретным валютам не возвращены.",
+    "revenueUnknownCurrency": "У этих платежей не записана валюта. Денежные суммы не отображаются.",
+    "saveSessionDetails": "Сохранить сведения о сессии",
+    "scheduledLoaded": "Запланированные сессии (загруженные)",
+    "schedulerIntro": "Просматривайте запросы, подтверждайте первоначальные встречи и смотрите запланированные сессии в загруженных записях.",
+    "timeChoices": "Это варианты времени, а не проверка доступности в реальном времени.",
+    "usdGrossRevenue": "Записанная валовая выручка (USD)",
+    "weekOf": "Неделя с {{date}}"
   }
 }

@@ -49469,7 +49469,11 @@
     "common": {
       "loading": "Loading…",
       "notAvailable": "The Lender sector is not available for your account yet.",
-      "inviteRequired": "Lender access is invite-only. You need an approved lender invitation before you can view raises or fund slices."
+      "inviteRequired": "Lender access is invite-only. You need an approved lender invitation before you can view raises or fund slices.",
+      "actionFailed": "작업을 확인할 수 없었습니다.",
+      "loadFailed": "이 정보를 불러올 수 없습니다.",
+      "cancel": "취소",
+      "retry": "다시 시도"
     },
     "calculator": {
       "interestStartNotice": "Interest starts when your funds are confirmed by OxSteed, not when you reserve a slice.",
@@ -49506,7 +49510,9 @@
         "raise_fully_funded": "This raise is fully funded.",
         "below_minimum_slice": "Your amount is below the minimum slice for this raise.",
         "exceeds_remaining": "Your amount exceeds the remaining raise capacity."
-      }
+      },
+      "invalidTerms": "조건이나 남은 한도를 정확히 계산할 수 없습니다.",
+      "illustrationNotice": "예시용으로만 제공됩니다. 수익과 날짜는 명시된 조건과 전액 상환을 가정한 것으로, 보장되지 않습니다."
     },
     "dashboard": {
       "title": "Lender dashboard",
@@ -49533,7 +49539,11 @@
       },
       "loadTax": "{{year}}년 명세서 미리보기",
       "loadingTax": "로딩 중…",
-      "principalLabel": "반환된 원금"
+      "principalLabel": "반환된 원금",
+      "noTax": "아직 기록된 세금 명세서가 없습니다.",
+      "noWithdrawals": "기록된 출금 요청이 없습니다.",
+      "noPayout": "기록된 예정 지급이 없습니다.",
+      "noPositions": "아직 기록된 포지션이 없습니다."
     },
     "raise": {
       "terms": "{{rate}}% APR · {{term}} months · goal {{goal}}",
@@ -49548,7 +49558,25 @@
       "reserveSlice": "Reserve slice",
       "fundReserved": "Slice reserved. Commitment {{id}}.",
       "payNext": "지분을 활성화하려면 아래에서 결제를 완료하세요.",
-      "proofNext": "관리자 검토를 받으려면 결제 증빙을 업로드하세요."
+      "proofNext": "관리자 검토를 받으려면 결제 증빙을 업로드하세요.",
+      "fundingResumeUnavailable": "여기에서는 추가 결제나 증빙 작업을 진행할 수 없습니다. 현재 포지션은 대시보드에서 확인하세요.",
+      "commitmentStatus": "약정 {{id}} · 기록된 상태: {{status}}",
+      "status": {
+        "pending_open_approval": "승인 대기 중",
+        "draft": "초안",
+        "closed": "종료됨",
+        "fully_funded": "모금 완료",
+        "open": "진행 중"
+      },
+      "paymentSubmitted": "결제가 제출되었습니다. 포지션에서 확인 상태를 확인하세요. 이자는 자금이 확인된 후부터 발생합니다.",
+      "retryReservation": "같은 예약 다시 시도",
+      "fundingUnknown": "예약 결과를 확인할 수 없었습니다. 새 예약을 만들기 전에 같은 요청을 다시 시도하거나 대시보드를 확인하세요.",
+      "confirmReservation": "예약 확인",
+      "reviewDetails": "{{method}}(으)로 {{amount}}을(를) 예약합니다. 지급 간격: {{interval}}개월.",
+      "reviewTitle": "예약 검토",
+      "reserved": "예약됨",
+      "funded": "이미 모금됨",
+      "remaining": "남은 한도"
     },
     "admin": {
       "title": "Lender oversight",
@@ -49703,7 +49731,24 @@
           "notConfigured": "지급 요청자가 구성되어 있지 않아 도래한 이자 지급이 대기열에 추가되지 않고 있습니다. LENDER_PAYOUT_WORKER_REQUESTER_ID를 설정하세요.",
           "dueOn": "도래일 {{date}}",
           "attempts": "시도 {{count}}회"
-        }
+        },
+        "identityStatus": {
+          "required": "필수",
+          "pending": "대기 중",
+          "verified": "인증 완료"
+        },
+        "noLoadedSweepFailures": "반환된 미해결 스윕 실패가 없습니다.",
+        "directoryScope": "투자자 프로필 {{count}}개를 불러왔습니다. 최근 프로필은 최대 500개까지 표시됩니다.",
+        "queueScope": "기록 {{count}}개를 불러왔습니다. 대기열당 최대 100개까지 표시됩니다.",
+        "loadedDue": "불러온 만기 지급 중 아직 대기열에 없는 항목",
+        "loadedPending": "불러온 대기열 항목이며 전체 합계가 아닙니다",
+        "permissionRequired": "이 작업이나 조회에 필요한 권한이 없습니다.",
+        "closeCheck": "모금 {{id}}의 조기 종료를 요청하시겠습니까? 서버에서 현재 상태를 확인한 후 종료를 허용합니다.",
+        "invalidRaise": "제목, 정확한 양의 USD 목표 금액, 유효한 금리와 기간을 입력하세요.",
+        "confirmRaise": "목표 {{goal}}, 연 금리 {{rate}} 베이시스 포인트, 기간 {{term}}개월로 {{title}} 초안을 만드시겠습니까?",
+        "confirmInvite": "{{email}}에 대한 초대를 제안하시겠습니까? 다른 관리자가 발송을 승인해야 합니다.",
+        "confirmAction": "{{record}}에 대해 {{action}}을(를) 진행합니다. 금액: {{amount}}.",
+        "confirmTitle": "관리 작업 확인"
       }
     },
     "invite": {
@@ -49735,7 +49780,13 @@
       "emailLabel": "초대된 이메일 주소",
       "codeLabel": "초대 코드",
       "verificationLabel": "이메일 인증 코드",
-      "passwordLabel": "고객 비밀번호"
+      "passwordLabel": "고객 비밀번호",
+      "restart": "초대 인증 다시 시작",
+      "steps": {
+        "done": "완료",
+        "email": "인증하고 만들기",
+        "invite": "초대"
+      }
     },
     "email": {
       "ctaDashboard": "Open Lender dashboard",
@@ -49833,7 +49884,30 @@
       "withdrawalMaturity": "만기 시",
       "withdrawalAmount": "금액 (USD)",
       "withdrawalSubmit": "출금 요청",
-      "saved": "저장되었습니다."
+      "saved": "저장되었습니다.",
+      "withdrawalStatus": {
+        "cancelled": "취소됨",
+        "rejected": "거부됨",
+        "released": "지급됨",
+        "pending_second_approval": "2차 승인 대기 중",
+        "pending_first_approval": "1차 승인 대기 중",
+        "notice_period": "사전 통지 기간"
+      },
+      "retryWithdrawal": "같은 출금 다시 시도",
+      "withdrawalUnknown": "출금 요청 결과를 확인할 수 없었습니다. 새 요청을 만들지 말고 같은 요청을 다시 시도하세요.",
+      "withdrawalConfirm": "출금 요청 확인",
+      "withdrawalReviewDetails": "{{position}}에서 {{amount}} 출금을 요청합니다 ({{kind}}).",
+      "withdrawalReview": "출금 요청 검토",
+      "withdrawalInvalid": "선택한 포지션 범위 내에서 유효한 USD 금액을 입력하세요.",
+      "noActivePosition": "출금할 수 있는 활성 포지션이 없습니다.",
+      "bankLinked": "은행 계좌 연결됨 · 끝자리 {{lastFour}}",
+      "reviewAgreement": "계약 검토",
+      "agreementVersion": "현재 계약 버전 {{version}}",
+      "agreementSigned": "서명된 버전 {{version}}"
+    },
+    "raises": {
+      "empty": "현재 이용 가능한 진행 중인 모금이 없습니다.",
+      "intro": "수익을 예상하기 전에 이용 가능한 모금과 그 조건을 검토하세요."
     }
   },
   "accessControl": {
@@ -58398,5 +58472,71 @@
       "90d": "지난 90일",
       "1y": "지난 12개월"
     }
+  },
+  "consultingUx": {
+    "initialTier": "초기",
+    "actionUnavailable": "현재 기록에서는 이 작업을 사용할 수 없습니다.",
+    "activePackages": "활성 패키지",
+    "analyticsIntro": "기록된 접수, 일정, 피드백과 컨설턴트 성과를 검토하세요.",
+    "changeRequestOnly": "기존 약속 날짜는 승인된 변경 요청을 통해서만 변경할 수 있습니다.",
+    "confirmCutDecision": "{{name}}님의 요금 요청을 {{action}}하시겠습니까?",
+    "confirmFollowUp": "{{name}}님에게 후속 연락을 보내시겠습니까?",
+    "confirmProfileDecision": "{{name}}님의 프로필을 {{action}}하시겠습니까?",
+    "confirmReminder": "{{name}}님에게 세션 알림을 보내시겠습니까?",
+    "confirmed": "확인됨",
+    "conversionPeriod": "최근 30일",
+    "createRequestDetail": "대기 중인 요청이 생성됩니다. 스케줄러에서 약속을 별도로 확정하세요.",
+    "createSessionOptionalSchedule": "약속을 예약하려면 날짜와 시간을 모두 선택하고, 대기 중인 요청을 만들려면 둘 다 비워 두세요.",
+    "createSessionRequest": "세션 요청 만들기",
+    "currency": "통화",
+    "currentAssignment": "현재 배정",
+    "detail": {
+      "actionItems": "실행 항목",
+      "actions": "세션 작업",
+      "areas": "중점 분야",
+      "assign": "컨설턴트 배정",
+      "bookingConfirmed": "예약 확정됨",
+      "business": "비즈니스 이름",
+      "chooseConsultant": "컨설턴트를 선택하세요",
+      "consultation": "상담 상세 정보",
+      "contact": "연락처 정보",
+      "currentAssignee": "현재 {{name}}님에게 배정됨",
+      "description": "설명",
+      "email": "이메일",
+      "loadingConsultants": "컨설턴트를 불러오는 중…",
+      "noAreas": "선택된 분야 없음",
+      "noDescription": "설명이 제공되지 않았습니다",
+      "noShow": "노쇼로 표시",
+      "notes": "내부 메모",
+      "phase": "현재 단계",
+      "phone": "전화번호",
+      "preference": "일정 선호 사항",
+      "preferredDate": "선호 날짜",
+      "preferredTime": "선호 시간",
+      "saveNotes": "메모 저장",
+      "tier": "서비스 등급",
+      "updateStatus": "상태 업데이트"
+    },
+    "feedbackPeriod": "최근 12주",
+    "initialScheduleOnly": "스케줄러에서 초기 약속을 확정하세요.",
+    "invalidSessionDetails": "유효한 날짜와 시간, 회의 링크, 컨설턴트 선택을 입력하세요.",
+    "loadedRecords": "전체 {{total}}개 중 {{count}}개의 기록을 불러왔습니다.",
+    "localTime": "시간은 현지 시간대로 표시됩니다.",
+    "noPendingLoaded": "불러온 기록에 대기 중인 요청이 없습니다.",
+    "noRecords": "반환된 기록이 없습니다.",
+    "noScheduledLoaded": "불러온 기록에 예약된 세션이 없습니다.",
+    "pendingLoaded": "대기 중인 요청 (불러온 항목)",
+    "permissionRequired": "필요한 권한이 없습니다.",
+    "preferredTime": "선호 시간",
+    "retry": "다시 시도",
+    "revenueLegacyScope": "이 보고서는 모든 결제 통화를 식별하지 않습니다. 금액 합계를 사용할 수 없습니다.",
+    "revenueNoCurrency": "통화별 금액이 반환되지 않았습니다.",
+    "revenueUnknownCurrency": "이 결제에는 기록된 통화가 없습니다. 금액은 표시되지 않습니다.",
+    "saveSessionDetails": "세션 상세 정보 저장",
+    "scheduledLoaded": "예약된 세션 (불러온 항목)",
+    "schedulerIntro": "요청을 검토하고, 초기 약속을 확정하고, 불러온 기록에서 예약된 세션을 확인하세요.",
+    "timeChoices": "이것은 시간 선택지이며 실시간 예약 가능 여부 확인이 아닙니다.",
+    "usdGrossRevenue": "기록된 총수익 (USD)",
+    "weekOf": "{{date}} 주"
   }
 }

@@ -49562,7 +49562,11 @@
     "common": {
       "loading": "Loading…",
       "notAvailable": "The Lender sector is not available for your account yet.",
-      "inviteRequired": "Lender access is invite-only. You need an approved lender invitation before you can view raises or fund slices."
+      "inviteRequired": "Lender access is invite-only. You need an approved lender invitation before you can view raises or fund slices.",
+      "actionFailed": "ক্রিয়াটি নিশ্চিত করা যায়নি।",
+      "loadFailed": "এই তথ্য লোড করা যায়নি।",
+      "cancel": "বাতিল করুন",
+      "retry": "আবার চেষ্টা করুন"
     },
     "calculator": {
       "interestStartNotice": "Interest starts when your funds are confirmed by OxSteed, not when you reserve a slice.",
@@ -49599,7 +49603,9 @@
         "raise_fully_funded": "This raise is fully funded.",
         "below_minimum_slice": "Your amount is below the minimum slice for this raise.",
         "exceeds_remaining": "Your amount exceeds the remaining raise capacity."
-      }
+      },
+      "invalidTerms": "শর্তাবলী বা অবশিষ্ট ক্ষমতা সঠিকভাবে হিসাব করা যাচ্ছে না।",
+      "illustrationNotice": "শুধুমাত্র চিত্রণ। রিটার্ন ও তারিখগুলো উল্লিখিত শর্তাবলী ও সম্পূর্ণ পরিশোধ ধরে নেওয়া হয়েছে; এগুলো নিশ্চিত নয়।"
     },
     "dashboard": {
       "title": "Lender dashboard",
@@ -49626,7 +49632,11 @@
       },
       "loadTax": "{{year}} সালের বিবরণীর প্রিভিউ",
       "loadingTax": "লোড হচ্ছে…",
-      "principalLabel": "ফেরত দেওয়া মূলধন"
+      "principalLabel": "ফেরত দেওয়া মূলধন",
+      "noTax": "এখনও কোনো কর বিবৃতি রেকর্ড করা হয়নি।",
+      "noWithdrawals": "কোনো উত্তোলনের অনুরোধ রেকর্ড করা হয়নি।",
+      "noPayout": "কোনো আসন্ন পেআউট রেকর্ড করা হয়নি।",
+      "noPositions": "এখনও কোনো পজিশন রেকর্ড করা হয়নি।"
     },
     "raise": {
       "terms": "{{rate}}% APR · {{term}} months · goal {{goal}}",
@@ -49641,7 +49651,25 @@
       "reserveSlice": "Reserve slice",
       "fundReserved": "Slice reserved. Commitment {{id}}.",
       "payNext": "আপনার স্লাইস সক্রিয় করতে নিচে পেমেন্ট সম্পন্ন করুন।",
-      "proofNext": "প্রশাসকের পর্যালোচনায় যেতে পেমেন্টের প্রমাণ আপলোড করুন।"
+      "proofNext": "প্রশাসকের পর্যালোচনায় যেতে পেমেন্টের প্রমাণ আপলোড করুন।",
+      "fundingResumeUnavailable": "এখানে আর কোনো পেমেন্ট বা প্রমাণের ক্রিয়া পাওয়া যাচ্ছে না। বর্তমান পজিশনের জন্য আপনার ড্যাশবোর্ড দেখুন।",
+      "commitmentStatus": "প্রতিশ্রুতি {{id}} · রেকর্ডকৃত অবস্থা: {{status}}",
+      "status": {
+        "pending_open_approval": "অনুমোদনের অপেক্ষায়",
+        "draft": "খসড়া",
+        "closed": "বন্ধ",
+        "fully_funded": "সম্পূর্ণ অর্থায়িত",
+        "open": "খোলা"
+      },
+      "paymentSubmitted": "পেমেন্ট জমা দেওয়া হয়েছে। নিশ্চিতকরণের জন্য আপনার পজিশন দেখুন; তহবিল নিশ্চিত হওয়ার পরই সুদ শুরু হয়।",
+      "retryReservation": "একই রিজার্ভেশন আবার চেষ্টা করুন",
+      "fundingUnknown": "আমরা রিজার্ভেশনের ফলাফল নিশ্চিত করতে পারিনি। আরেকটি তৈরি করার আগে একই অনুরোধ আবার চেষ্টা করুন অথবা আপনার ড্যাশবোর্ড দেখুন।",
+      "confirmReservation": "রিজার্ভেশন নিশ্চিত করুন",
+      "reviewDetails": "{{method}} ব্যবহার করে {{interval}}-মাসের পেআউট ব্যবধানে {{amount}} রিজার্ভ করুন।",
+      "reviewTitle": "রিজার্ভেশন পর্যালোচনা করুন",
+      "reserved": "রিজার্ভ করা হয়েছে",
+      "funded": "ইতিমধ্যে অর্থায়িত",
+      "remaining": "অবশিষ্ট ক্ষমতা"
     },
     "admin": {
       "title": "Lender oversight",
@@ -49796,7 +49824,24 @@
           "notConfigured": "কোনো পেআউট অনুরোধকারী কনফিগার করা নেই, তাই বকেয়া সুদের পেআউট সারিতে রাখা হচ্ছে না। LENDER_PAYOUT_WORKER_REQUESTER_ID সেট করুন।",
           "dueOn": "বকেয়া {{date}}",
           "attempts": "{{count}}টি প্রচেষ্টা"
-        }
+        },
+        "identityStatus": {
+          "required": "আবশ্যক",
+          "pending": "মুলতুবি",
+          "verified": "যাচাইকৃত"
+        },
+        "noLoadedSweepFailures": "কোনো খোলা সুইপ ব্যর্থতা ফেরত আসেনি।",
+        "directoryScope": "{{count}}টি ঋণদাতা প্রোফাইল লোড হয়েছে; সর্বোচ্চ 500টি সাম্প্রতিক প্রোফাইল।",
+        "queueScope": "{{count}}টি রেকর্ড লোড হয়েছে; প্রতি কিউতে সর্বোচ্চ 100টি।",
+        "loadedDue": "লোড হওয়া বকেয়া পেআউট এখনও কিউতে নেই",
+        "loadedPending": "লোড হওয়া কিউ আইটেম, বৈশ্বিক মোট নয়",
+        "permissionRequired": "এই ক্রিয়া বা পড়ার জন্য প্রয়োজনীয় অনুমতি আপনার নেই।",
+        "closeCheck": "রেইজ {{id}} আগেভাগে বন্ধ করার অনুরোধ করবেন? বন্ধের অনুমতি দেওয়ার আগে সার্ভার এর বর্তমান অবস্থা যাচাই করে।",
+        "invalidRaise": "একটি শিরোনাম, সঠিক ধনাত্মক USD লক্ষ্য, বৈধ হার ও মেয়াদ লিখুন।",
+        "confirmRaise": "{{goal}} লক্ষ্য, বার্ষিক হার {{rate}} বেসিস পয়েন্ট এবং {{term}} মাসের মেয়াদসহ খসড়া {{title}} তৈরি করবেন?",
+        "confirmInvite": "{{email}}-এর জন্য একটি আমন্ত্রণ প্রস্তাব করবেন? এটি পাঠানোর অনুমোদন অন্য একজন প্রশাসককে দিতে হবে।",
+        "confirmAction": "{{record}}-এর জন্য {{action}}। পরিমাণ: {{amount}}।",
+        "confirmTitle": "প্রশাসনিক ক্রিয়া নিশ্চিত করুন"
       }
     },
     "invite": {
@@ -49828,7 +49873,13 @@
       "emailLabel": "আমন্ত্রিত ইমেল ঠিকানা",
       "codeLabel": "আমন্ত্রণ কোড",
       "verificationLabel": "ইমেল যাচাইকরণ কোড",
-      "passwordLabel": "গ্রাহকের পাসওয়ার্ড"
+      "passwordLabel": "গ্রাহকের পাসওয়ার্ড",
+      "restart": "আমন্ত্রণ যাচাইকরণ আবার শুরু করুন",
+      "steps": {
+        "done": "সম্পূর্ণ",
+        "email": "যাচাই করুন ও তৈরি করুন",
+        "invite": "আমন্ত্রণ"
+      }
     },
     "email": {
       "ctaDashboard": "Open Lender dashboard",
@@ -49926,7 +49977,30 @@
       "withdrawalMaturity": "মেয়াদপূর্তিতে",
       "withdrawalAmount": "পরিমাণ (USD)",
       "withdrawalSubmit": "উত্তোলনের অনুরোধ করুন",
-      "saved": "সংরক্ষিত হয়েছে।"
+      "saved": "সংরক্ষিত হয়েছে।",
+      "withdrawalStatus": {
+        "cancelled": "বাতিল করা হয়েছে",
+        "rejected": "প্রত্যাখ্যাত",
+        "released": "ছাড় দেওয়া হয়েছে",
+        "pending_second_approval": "দ্বিতীয় অনুমোদনের অপেক্ষায়",
+        "pending_first_approval": "প্রথম অনুমোদনের অপেক্ষায়",
+        "notice_period": "নোটিশের মেয়াদ"
+      },
+      "retryWithdrawal": "একই উত্তোলন আবার চেষ্টা করুন",
+      "withdrawalUnknown": "উত্তোলনের অনুরোধের ফলাফল নিশ্চিত করা যায়নি। আরেকটি তৈরি না করে একই অনুরোধ আবার চেষ্টা করুন।",
+      "withdrawalConfirm": "উত্তোলনের অনুরোধ নিশ্চিত করুন",
+      "withdrawalReviewDetails": "{{position}} ({{kind}}) থেকে {{amount}} অনুরোধ করুন।",
+      "withdrawalReview": "উত্তোলনের অনুরোধ পর্যালোচনা করুন",
+      "withdrawalInvalid": "নির্বাচিত পজিশনের মধ্যে একটি বৈধ USD পরিমাণ লিখুন।",
+      "noActivePosition": "উত্তোলনের জন্য কোনো সক্রিয় পজিশন পাওয়া যাচ্ছে না।",
+      "bankLinked": "ব্যাংক অ্যাকাউন্ট সংযুক্ত · শেষ {{lastFour}}",
+      "reviewAgreement": "চুক্তি পর্যালোচনা করুন",
+      "agreementVersion": "বর্তমান চুক্তির সংস্করণ {{version}}",
+      "agreementSigned": "স্বাক্ষরিত সংস্করণ {{version}}"
+    },
+    "raises": {
+      "empty": "এই মুহূর্তে কোনো খোলা রেইজ পাওয়া যাচ্ছে না।",
+      "intro": "রিটার্ন অনুমান করার আগে উপলব্ধ রেইজ ও তাদের শর্তাবলী পর্যালোচনা করুন।"
     }
   },
   "accessControl": {
@@ -58423,5 +58497,71 @@
       "90d": "গত 90 দিন",
       "1y": "গত 12 মাস"
     }
+  },
+  "consultingUx": {
+    "initialTier": "প্রাথমিক",
+    "actionUnavailable": "বর্তমান রেকর্ডের জন্য এই ক্রিয়াটি পাওয়া যাচ্ছে না।",
+    "activePackages": "সক্রিয় প্যাকেজ",
+    "analyticsIntro": "রেকর্ডকৃত ইনটেক, সময়সূচি, প্রতিক্রিয়া ও পরামর্শকের কর্মক্ষমতা পর্যালোচনা করুন।",
+    "changeRequestOnly": "বিদ্যমান অ্যাপয়েন্টমেন্টের তারিখ শুধুমাত্র অনুমোদিত পরিবর্তনের অনুরোধের মাধ্যমেই বদলানো যায়।",
+    "confirmCutDecision": "{{name}}-এর জন্য হার অনুরোধটি {{action}} করবেন?",
+    "confirmFollowUp": "{{name}}-কে একটি ফলো-আপ পাঠাবেন?",
+    "confirmProfileDecision": "{{name}}-এর প্রোফাইলটি {{action}} করবেন?",
+    "confirmReminder": "{{name}}-কে একটি সেশন রিমাইন্ডার পাঠাবেন?",
+    "confirmed": "নিশ্চিত হয়েছে",
+    "conversionPeriod": "গত 30 দিন",
+    "createRequestDetail": "এটি একটি মুলতুবি অনুরোধ তৈরি করে। শিডিউলারে অ্যাপয়েন্টমেন্টটি আলাদাভাবে নিশ্চিত করুন।",
+    "createSessionOptionalSchedule": "অ্যাপয়েন্টমেন্ট নির্ধারণ করতে তারিখ ও সময় উভয়ই বেছে নিন, অথবা মুলতুবি অনুরোধ তৈরি করতে দুটোই ফাঁকা রাখুন।",
+    "createSessionRequest": "সেশন অনুরোধ তৈরি করুন",
+    "currency": "মুদ্রা",
+    "currentAssignment": "বর্তমান নিয়োগ",
+    "detail": {
+      "actionItems": "করণীয় আইটেম",
+      "actions": "সেশনের ক্রিয়া",
+      "areas": "মনোযোগের ক্ষেত্র",
+      "assign": "পরামর্শক নিয়োগ করুন",
+      "bookingConfirmed": "বুকিং নিশ্চিত হয়েছে",
+      "business": "ব্যবসার নাম",
+      "chooseConsultant": "একজন পরামর্শক নির্বাচন করুন",
+      "consultation": "পরামর্শের বিবরণ",
+      "contact": "যোগাযোগের তথ্য",
+      "currentAssignee": "বর্তমানে {{name}}-এর কাছে নিয়োগপ্রাপ্ত",
+      "description": "বিবরণ",
+      "email": "ইমেল",
+      "loadingConsultants": "পরামর্শক লোড হচ্ছে…",
+      "noAreas": "কোনো ক্ষেত্র নির্বাচিত হয়নি",
+      "noDescription": "কোনো বিবরণ দেওয়া হয়নি",
+      "noShow": "অনুপস্থিত হিসেবে চিহ্নিত করুন",
+      "notes": "অভ্যন্তরীণ নোট",
+      "phase": "বর্তমান পর্যায়",
+      "phone": "ফোন",
+      "preference": "সময়সূচির পছন্দ",
+      "preferredDate": "পছন্দের তারিখ",
+      "preferredTime": "পছন্দের সময়",
+      "saveNotes": "নোট সংরক্ষণ করুন",
+      "tier": "সেবার স্তর",
+      "updateStatus": "অবস্থা আপডেট করুন"
+    },
+    "feedbackPeriod": "গত 12 সপ্তাহ",
+    "initialScheduleOnly": "শিডিউলারে প্রাথমিক অ্যাপয়েন্টমেন্টটি নিশ্চিত করুন।",
+    "invalidSessionDetails": "একটি বৈধ তারিখ ও সময়, মিটিং লিংক এবং পরামর্শক নির্বাচন লিখুন।",
+    "loadedRecords": "{{total}}টি রেকর্ডের মধ্যে {{count}}টি লোড হয়েছে।",
+    "localTime": "সময় আপনার স্থানীয় সময় অঞ্চলে দেখানো হয়েছে।",
+    "noPendingLoaded": "লোড হওয়া রেকর্ডে কোনো মুলতুবি অনুরোধ নেই।",
+    "noRecords": "কোনো রেকর্ড ফেরত আসেনি।",
+    "noScheduledLoaded": "লোড হওয়া রেকর্ডে কোনো নির্ধারিত সেশন নেই।",
+    "pendingLoaded": "মুলতুবি অনুরোধ (লোড হওয়া)",
+    "permissionRequired": "আপনার প্রয়োজনীয় অনুমতি নেই।",
+    "preferredTime": "পছন্দের সময়",
+    "retry": "আবার চেষ্টা করুন",
+    "revenueLegacyScope": "এই প্রতিবেদনটি প্রতিটি পেমেন্ট মুদ্রা চিহ্নিত করে না। আর্থিক মোট পাওয়া যাচ্ছে না।",
+    "revenueNoCurrency": "কোনো মুদ্রা-নির্দিষ্ট পরিমাণ ফেরত আসেনি।",
+    "revenueUnknownCurrency": "এই পেমেন্টগুলোর কোনো রেকর্ডকৃত মুদ্রা নেই। আর্থিক পরিমাণ দেখানো হয় না।",
+    "saveSessionDetails": "সেশনের বিবরণ সংরক্ষণ করুন",
+    "scheduledLoaded": "নির্ধারিত সেশন (লোড হওয়া)",
+    "schedulerIntro": "অনুরোধ পর্যালোচনা করুন, প্রাথমিক অ্যাপয়েন্টমেন্ট নিশ্চিত করুন এবং লোড হওয়া রেকর্ডে নির্ধারিত সেশন দেখুন।",
+    "timeChoices": "এগুলো সময়ের পছন্দ, সরাসরি প্রাপ্যতা যাচাই নয়।",
+    "usdGrossRevenue": "রেকর্ডকৃত মোট আয় (USD)",
+    "weekOf": "{{date}}-এর সপ্তাহ"
   }
 }

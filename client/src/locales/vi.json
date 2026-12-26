@@ -49469,7 +49469,11 @@
     "common": {
       "loading": "Loading…",
       "notAvailable": "The Lender sector is not available for your account yet.",
-      "inviteRequired": "Lender access is invite-only. You need an approved lender invitation before you can view raises or fund slices."
+      "inviteRequired": "Lender access is invite-only. You need an approved lender invitation before you can view raises or fund slices.",
+      "actionFailed": "Không thể xác nhận hành động.",
+      "loadFailed": "Không thể tải thông tin này.",
+      "cancel": "Hủy",
+      "retry": "Thử lại"
     },
     "calculator": {
       "interestStartNotice": "Interest starts when your funds are confirmed by OxSteed, not when you reserve a slice.",
@@ -49506,7 +49510,9 @@
         "raise_fully_funded": "This raise is fully funded.",
         "below_minimum_slice": "Your amount is below the minimum slice for this raise.",
         "exceeds_remaining": "Your amount exceeds the remaining raise capacity."
-      }
+      },
+      "invalidTerms": "Không thể tính toán chính xác các điều khoản hoặc hạn mức còn lại.",
+      "illustrationNotice": "Chỉ mang tính minh họa. Lợi nhuận và ngày tháng dựa trên các điều khoản đã nêu và việc hoàn trả đầy đủ; chúng không được đảm bảo."
     },
     "dashboard": {
       "title": "Lender dashboard",
@@ -49533,7 +49539,11 @@
       },
       "loadTax": "Xem trước bản sao kê {{year}}",
       "loadingTax": "Đang tải…",
-      "principalLabel": "gốc đã hoàn trả"
+      "principalLabel": "gốc đã hoàn trả",
+      "noTax": "Chưa ghi nhận bản sao kê thuế nào.",
+      "noWithdrawals": "Không có yêu cầu rút tiền nào được ghi nhận.",
+      "noPayout": "Không có khoản thanh toán sắp tới nào được ghi nhận.",
+      "noPositions": "Chưa ghi nhận vị thế nào."
     },
     "raise": {
       "terms": "{{rate}}% APR · {{term}} months · goal {{goal}}",
@@ -49548,7 +49558,25 @@
       "reserveSlice": "Reserve slice",
       "fundReserved": "Slice reserved. Commitment {{id}}.",
       "payNext": "Hoàn tất thanh toán bên dưới để kích hoạt phần của bạn.",
-      "proofNext": "Tải lên bằng chứng thanh toán để vào bước xét duyệt của quản trị viên."
+      "proofNext": "Tải lên bằng chứng thanh toán để vào bước xét duyệt của quản trị viên.",
+      "fundingResumeUnavailable": "Không có thêm hành động thanh toán hoặc bằng chứng nào tại đây. Kiểm tra bảng điều khiển của bạn để xem vị thế hiện tại.",
+      "commitmentStatus": "Cam kết {{id}} · trạng thái đã ghi nhận: {{status}}",
+      "status": {
+        "pending_open_approval": "Đang chờ phê duyệt",
+        "draft": "Bản nháp",
+        "closed": "Đã đóng",
+        "fully_funded": "Đã huy động đủ",
+        "open": "Đang mở"
+      },
+      "paymentSubmitted": "Đã gửi thanh toán. Kiểm tra vị thế của bạn để xác nhận; lãi chỉ bắt đầu sau khi tiền được xác nhận.",
+      "retryReservation": "Thử lại cùng đặt chỗ",
+      "fundingUnknown": "Chúng tôi không thể xác nhận kết quả đặt chỗ. Thử lại cùng yêu cầu hoặc kiểm tra bảng điều khiển của bạn trước khi tạo yêu cầu khác.",
+      "confirmReservation": "Xác nhận đặt chỗ",
+      "reviewDetails": "Đặt trước {{amount}} với khoảng thời gian thanh toán {{interval}} tháng bằng {{method}}.",
+      "reviewTitle": "Xem lại đặt chỗ",
+      "reserved": "Đã đặt trước",
+      "funded": "Đã được tài trợ",
+      "remaining": "Hạn mức còn lại"
     },
     "admin": {
       "title": "Lender oversight",
@@ -49703,7 +49731,24 @@
           "notConfigured": "Chưa cấu hình người yêu cầu chi trả, vì vậy các khoản chi trả lãi đến hạn không được đưa vào hàng đợi. Hãy đặt LENDER_PAYOUT_WORKER_REQUESTER_ID.",
           "dueOn": "Đến hạn {{date}}",
           "attempts": "{{count}} lần thử"
-        }
+        },
+        "identityStatus": {
+          "required": "Bắt buộc",
+          "pending": "Đang chờ",
+          "verified": "Đã xác minh"
+        },
+        "noLoadedSweepFailures": "Không có lỗi quét đang mở nào được trả về.",
+        "directoryScope": "Đã tải {{count}} hồ sơ người cho vay; tối đa 500 hồ sơ gần đây.",
+        "queueScope": "Đã tải {{count}} bản ghi; tối đa 100 mỗi hàng đợi.",
+        "loadedDue": "Các khoản thanh toán đến hạn đã tải nhưng chưa vào hàng đợi",
+        "loadedPending": "Các mục trong hàng đợi đã tải, không phải tổng toàn cục",
+        "permissionRequired": "Bạn không có quyền cần thiết cho hành động hoặc việc đọc này.",
+        "closeCheck": "Yêu cầu đóng sớm đợt huy động {{id}}? Máy chủ sẽ kiểm tra trạng thái hiện tại trước khi cho phép đóng.",
+        "invalidRaise": "Nhập tiêu đề, mục tiêu USD dương chính xác, lãi suất và kỳ hạn hợp lệ.",
+        "confirmRaise": "Tạo bản nháp {{title}} với mục tiêu {{goal}}, lãi suất hàng năm {{rate}} điểm cơ bản và kỳ hạn {{term}} tháng?",
+        "confirmInvite": "Đề xuất lời mời cho {{email}}? Một quản trị viên khác phải phê duyệt việc gửi.",
+        "confirmAction": "{{action}} cho {{record}}. Số tiền: {{amount}}.",
+        "confirmTitle": "Xác nhận hành động quản trị"
       }
     },
     "invite": {
@@ -49735,7 +49780,13 @@
       "emailLabel": "Địa chỉ email được mời",
       "codeLabel": "Mã mời",
       "verificationLabel": "Mã xác minh email",
-      "passwordLabel": "Mật khẩu khách hàng"
+      "passwordLabel": "Mật khẩu khách hàng",
+      "restart": "Bắt đầu lại xác minh lời mời",
+      "steps": {
+        "done": "Hoàn thành",
+        "email": "Xác minh và tạo",
+        "invite": "Lời mời"
+      }
     },
     "email": {
       "ctaDashboard": "Open Lender dashboard",
@@ -49833,7 +49884,30 @@
       "withdrawalMaturity": "Khi đáo hạn",
       "withdrawalAmount": "Số tiền (USD)",
       "withdrawalSubmit": "Yêu cầu rút tiền",
-      "saved": "Đã lưu."
+      "saved": "Đã lưu.",
+      "withdrawalStatus": {
+        "cancelled": "Đã hủy",
+        "rejected": "Đã bị từ chối",
+        "released": "Đã giải ngân",
+        "pending_second_approval": "Đang chờ phê duyệt thứ hai",
+        "pending_first_approval": "Đang chờ phê duyệt đầu tiên",
+        "notice_period": "Thời gian thông báo"
+      },
+      "retryWithdrawal": "Thử lại cùng yêu cầu rút tiền",
+      "withdrawalUnknown": "Không thể xác nhận kết quả yêu cầu rút tiền. Thử lại cùng yêu cầu thay vì tạo yêu cầu khác.",
+      "withdrawalConfirm": "Xác nhận yêu cầu rút tiền",
+      "withdrawalReviewDetails": "Yêu cầu {{amount}} từ {{position}} ({{kind}}).",
+      "withdrawalReview": "Xem lại yêu cầu rút tiền",
+      "withdrawalInvalid": "Nhập số tiền USD hợp lệ trong vị thế đã chọn.",
+      "noActivePosition": "Không có vị thế đang hoạt động nào để rút tiền.",
+      "bankLinked": "Đã liên kết tài khoản ngân hàng · kết thúc bằng {{lastFour}}",
+      "reviewAgreement": "Xem lại thỏa thuận",
+      "agreementVersion": "Phiên bản thỏa thuận hiện tại {{version}}",
+      "agreementSigned": "Đã ký phiên bản {{version}}"
+    },
+    "raises": {
+      "empty": "Hiện không có đợt huy động nào đang mở.",
+      "intro": "Xem các đợt huy động hiện có và điều khoản của chúng trước khi ước tính lợi nhuận."
     }
   },
   "accessControl": {
@@ -58398,5 +58472,71 @@
       "90d": "90 ngày qua",
       "1y": "12 tháng qua"
     }
+  },
+  "consultingUx": {
+    "initialTier": "Ban đầu",
+    "actionUnavailable": "Hành động này không khả dụng cho bản ghi hiện tại.",
+    "activePackages": "Gói đang hoạt động",
+    "analyticsIntro": "Xem lại thông tin tiếp nhận, lịch hẹn, phản hồi và hiệu suất tư vấn viên đã ghi nhận.",
+    "changeRequestOnly": "Ngày hẹn hiện tại chỉ có thể thay đổi thông qua yêu cầu thay đổi đã được phê duyệt.",
+    "confirmCutDecision": "{{action}} yêu cầu lãi suất cho {{name}}?",
+    "confirmFollowUp": "Gửi tin nhắn theo dõi tới {{name}}?",
+    "confirmProfileDecision": "{{action}} hồ sơ của {{name}}?",
+    "confirmReminder": "Gửi nhắc nhở buổi tư vấn tới {{name}}?",
+    "confirmed": "Đã xác nhận",
+    "conversionPeriod": "30 ngày qua",
+    "createRequestDetail": "Thao tác này tạo một yêu cầu đang chờ. Xác nhận lịch hẹn riêng trong trình lên lịch.",
+    "createSessionOptionalSchedule": "Chọn cả ngày và giờ để lên lịch hẹn, hoặc để trống cả hai để tạo yêu cầu đang chờ.",
+    "createSessionRequest": "Tạo yêu cầu buổi tư vấn",
+    "currency": "Tiền tệ",
+    "currentAssignment": "Phân công hiện tại",
+    "detail": {
+      "actionItems": "Mục hành động",
+      "actions": "Hành động buổi tư vấn",
+      "areas": "Lĩnh vực trọng tâm",
+      "assign": "Chỉ định tư vấn viên",
+      "bookingConfirmed": "Đã xác nhận đặt lịch",
+      "business": "Tên doanh nghiệp",
+      "chooseConsultant": "Chọn tư vấn viên",
+      "consultation": "Chi tiết buổi tư vấn",
+      "contact": "Thông tin liên hệ",
+      "currentAssignee": "Hiện được phân công cho {{name}}",
+      "description": "Mô tả",
+      "email": "Email",
+      "loadingConsultants": "Đang tải tư vấn viên…",
+      "noAreas": "Chưa chọn lĩnh vực nào",
+      "noDescription": "Không có mô tả",
+      "noShow": "Đánh dấu vắng mặt",
+      "notes": "Ghi chú nội bộ",
+      "phase": "Giai đoạn hiện tại",
+      "phone": "Điện thoại",
+      "preference": "Tùy chọn lịch hẹn",
+      "preferredDate": "Ngày mong muốn",
+      "preferredTime": "Giờ mong muốn",
+      "saveNotes": "Lưu ghi chú",
+      "tier": "Cấp dịch vụ",
+      "updateStatus": "Cập nhật trạng thái"
+    },
+    "feedbackPeriod": "12 tuần qua",
+    "initialScheduleOnly": "Xác nhận lịch hẹn ban đầu trong trình lên lịch.",
+    "invalidSessionDetails": "Nhập ngày và giờ hợp lệ, liên kết cuộc họp và lựa chọn tư vấn viên.",
+    "loadedRecords": "Đã tải {{count}} trong số {{total}} bản ghi.",
+    "localTime": "Giờ hiển thị theo múi giờ địa phương của bạn.",
+    "noPendingLoaded": "Không có yêu cầu đang chờ trong các bản ghi đã tải.",
+    "noRecords": "Không có bản ghi nào được trả về.",
+    "noScheduledLoaded": "Không có buổi tư vấn đã lên lịch trong các bản ghi đã tải.",
+    "pendingLoaded": "Yêu cầu đang chờ (đã tải)",
+    "permissionRequired": "Bạn không có quyền cần thiết.",
+    "preferredTime": "Giờ mong muốn",
+    "retry": "Thử lại",
+    "revenueLegacyScope": "Báo cáo này không xác định mọi loại tiền tệ thanh toán. Tổng số tiền không khả dụng.",
+    "revenueNoCurrency": "Không có số tiền theo loại tiền tệ cụ thể nào được trả về.",
+    "revenueUnknownCurrency": "Các khoản thanh toán này không có đơn vị tiền tệ được ghi nhận. Số tiền không được hiển thị.",
+    "saveSessionDetails": "Lưu chi tiết buổi tư vấn",
+    "scheduledLoaded": "Buổi tư vấn đã lên lịch (đã tải)",
+    "schedulerIntro": "Xem lại yêu cầu, xác nhận lịch hẹn ban đầu và xem các buổi tư vấn đã lên lịch trong các bản ghi đã tải.",
+    "timeChoices": "Đây là các lựa chọn giờ, không phải kiểm tra tình trạng trống trực tiếp.",
+    "usdGrossRevenue": "Doanh thu gộp đã ghi nhận (USD)",
+    "weekOf": "Tuần của {{date}}"
   }
 }

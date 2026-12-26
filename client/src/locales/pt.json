@@ -49469,7 +49469,11 @@
     "common": {
       "loading": "Loading…",
       "notAvailable": "The Lender sector is not available for your account yet.",
-      "inviteRequired": "Lender access is invite-only. You need an approved lender invitation before you can view raises or fund slices."
+      "inviteRequired": "Lender access is invite-only. You need an approved lender invitation before you can view raises or fund slices.",
+      "actionFailed": "Não foi possível confirmar a ação.",
+      "loadFailed": "Não foi possível carregar estas informações.",
+      "cancel": "Cancelar",
+      "retry": "Tentar novamente"
     },
     "calculator": {
       "interestStartNotice": "Interest starts when your funds are confirmed by OxSteed, not when you reserve a slice.",
@@ -49506,7 +49510,9 @@
         "raise_fully_funded": "This raise is fully funded.",
         "below_minimum_slice": "Your amount is below the minimum slice for this raise.",
         "exceeds_remaining": "Your amount exceeds the remaining raise capacity."
-      }
+      },
+      "invalidTerms": "Os termos ou a capacidade restante não podem ser calculados com precisão.",
+      "illustrationNotice": "Apenas ilustrativo. Os retornos e as datas pressupõem os termos informados e o reembolso integral; não são garantidos."
     },
     "dashboard": {
       "title": "Lender dashboard",
@@ -49533,7 +49539,11 @@
       },
       "loadTax": "Visualizar extrato de {{year}}",
       "loadingTax": "Carregando…",
-      "principalLabel": "principal devolvido"
+      "principalLabel": "principal devolvido",
+      "noTax": "Nenhum informe fiscal registrado ainda.",
+      "noWithdrawals": "Nenhuma solicitação de saque registrada.",
+      "noPayout": "Nenhum pagamento futuro registrado.",
+      "noPositions": "Nenhuma posição registrada ainda."
     },
     "raise": {
       "terms": "{{rate}}% APR · {{term}} months · goal {{goal}}",
@@ -49548,7 +49558,25 @@
       "reserveSlice": "Reserve slice",
       "fundReserved": "Slice reserved. Commitment {{id}}.",
       "payNext": "Conclua o pagamento abaixo para ativar sua parcela.",
-      "proofNext": "Envie o comprovante de pagamento para entrar na análise do administrador."
+      "proofNext": "Envie o comprovante de pagamento para entrar na análise do administrador.",
+      "fundingResumeUnavailable": "Nenhuma outra ação de pagamento ou comprovante está disponível aqui. Verifique seu painel para ver a posição atual.",
+      "commitmentStatus": "Compromisso {{id}} · status registrado: {{status}}",
+      "status": {
+        "pending_open_approval": "Aguardando aprovação",
+        "draft": "Rascunho",
+        "closed": "Encerrada",
+        "fully_funded": "Totalmente financiada",
+        "open": "Aberta"
+      },
+      "paymentSubmitted": "Pagamento enviado. Verifique sua posição para confirmação; os juros começam somente após a confirmação dos fundos.",
+      "retryReservation": "Tentar a mesma reserva novamente",
+      "fundingUnknown": "Não foi possível confirmar o resultado da reserva. Tente a mesma solicitação novamente ou verifique seu painel antes de criar outra.",
+      "confirmReservation": "Confirmar reserva",
+      "reviewDetails": "Reservar {{amount}} com intervalo de pagamento de {{interval}} meses usando {{method}}.",
+      "reviewTitle": "Revisar reserva",
+      "reserved": "Reservado",
+      "funded": "Já financiado",
+      "remaining": "Capacidade restante"
     },
     "admin": {
       "title": "Lender oversight",
@@ -49703,7 +49731,24 @@
           "notConfigured": "Nenhum solicitante de pagamentos está configurado, portanto os pagamentos de juros vencidos não estão sendo enfileirados. Defina LENDER_PAYOUT_WORKER_REQUESTER_ID.",
           "dueOn": "Vence em {{date}}",
           "attempts": "{{count}} tentativa(s)"
-        }
+        },
+        "identityStatus": {
+          "required": "Obrigatório",
+          "pending": "Pendente",
+          "verified": "Verificado"
+        },
+        "noLoadedSweepFailures": "Nenhuma falha de varredura aberta foi retornada.",
+        "directoryScope": "{{count}} perfis de credores carregados; até 500 perfis recentes.",
+        "queueScope": "{{count}} registros carregados; até 100 por fila.",
+        "loadedDue": "Pagamentos vencidos carregados ainda não enfileirados",
+        "loadedPending": "Itens da fila carregados, não um total global",
+        "permissionRequired": "Você não tem a permissão necessária para esta ação ou leitura.",
+        "closeCheck": "Solicitar o encerramento antecipado da captação {{id}}? O servidor verifica o status atual antes de permitir o encerramento.",
+        "invalidRaise": "Insira um título, uma meta exata e positiva em USD, uma taxa e um prazo válidos.",
+        "confirmRaise": "Criar rascunho {{title}} com meta {{goal}}, taxa anual de {{rate}} pontos-base e prazo de {{term}} meses?",
+        "confirmInvite": "Propor um convite para {{email}}? Um administrador diferente deve aprovar o envio.",
+        "confirmAction": "{{action}} para {{record}}. Valor: {{amount}}.",
+        "confirmTitle": "Confirmar ação administrativa"
       }
     },
     "invite": {
@@ -49735,7 +49780,13 @@
       "emailLabel": "Endereço de e-mail do convidado",
       "codeLabel": "Código do convite",
       "verificationLabel": "Código de verificação de e-mail",
-      "passwordLabel": "Senha do cliente"
+      "passwordLabel": "Senha do cliente",
+      "restart": "Reiniciar a verificação do convite",
+      "steps": {
+        "done": "Concluído",
+        "email": "Verificar e criar",
+        "invite": "Convite"
+      }
     },
     "email": {
       "ctaDashboard": "Open Lender dashboard",
@@ -49833,7 +49884,30 @@
       "withdrawalMaturity": "No vencimento",
       "withdrawalAmount": "Valor (USD)",
       "withdrawalSubmit": "Solicitar saque",
-      "saved": "Salvo."
+      "saved": "Salvo.",
+      "withdrawalStatus": {
+        "cancelled": "Cancelado",
+        "rejected": "Rejeitado",
+        "released": "Liberado",
+        "pending_second_approval": "Aguardando segunda aprovação",
+        "pending_first_approval": "Aguardando primeira aprovação",
+        "notice_period": "Período de aviso"
+      },
+      "retryWithdrawal": "Tentar o mesmo saque novamente",
+      "withdrawalUnknown": "Não foi possível confirmar o resultado da solicitação de saque. Tente a mesma solicitação novamente em vez de criar outra.",
+      "withdrawalConfirm": "Confirmar solicitação de saque",
+      "withdrawalReviewDetails": "Solicitar {{amount}} de {{position}} ({{kind}}).",
+      "withdrawalReview": "Revisar solicitação de saque",
+      "withdrawalInvalid": "Insira um valor válido em USD dentro da posição selecionada.",
+      "noActivePosition": "Nenhuma posição ativa está disponível para saque.",
+      "bankLinked": "Conta bancária vinculada · final {{lastFour}}",
+      "reviewAgreement": "Revisar contrato",
+      "agreementVersion": "Versão atual do contrato {{version}}",
+      "agreementSigned": "Versão assinada {{version}}"
+    },
+    "raises": {
+      "empty": "Nenhuma captação aberta está disponível no momento.",
+      "intro": "Revise as captações disponíveis e seus termos antes de estimar os retornos."
     }
   },
   "accessControl": {
@@ -58398,5 +58472,71 @@
       "90d": "os últimos 90 dias",
       "1y": "os últimos 12 meses"
     }
+  },
+  "consultingUx": {
+    "initialTier": "Inicial",
+    "actionUnavailable": "Esta ação não está disponível para o registro atual.",
+    "activePackages": "Pacotes ativos",
+    "analyticsIntro": "Revise o cadastro registrado, o agendamento, o feedback e o desempenho dos consultores.",
+    "changeRequestOnly": "A data de um compromisso existente só pode mudar por meio de uma solicitação de alteração aprovada.",
+    "confirmCutDecision": "{{action}} a solicitação de taxa para {{name}}?",
+    "confirmFollowUp": "Enviar um acompanhamento para {{name}}?",
+    "confirmProfileDecision": "{{action}} o perfil de {{name}}?",
+    "confirmReminder": "Enviar um lembrete de sessão para {{name}}?",
+    "confirmed": "Confirmado",
+    "conversionPeriod": "Últimos 30 dias",
+    "createRequestDetail": "Isso cria uma solicitação pendente. Confirme o compromisso separadamente no agendador.",
+    "createSessionOptionalSchedule": "Escolha data e horário para agendar um compromisso, ou deixe ambos em branco para criar uma solicitação pendente.",
+    "createSessionRequest": "Criar solicitação de sessão",
+    "currency": "Moeda",
+    "currentAssignment": "Atribuição atual",
+    "detail": {
+      "actionItems": "Itens de ação",
+      "actions": "Ações da sessão",
+      "areas": "Áreas de foco",
+      "assign": "Atribuir consultor",
+      "bookingConfirmed": "Reserva confirmada",
+      "business": "Nome da empresa",
+      "chooseConsultant": "Selecione um consultor",
+      "consultation": "Detalhes da consulta",
+      "contact": "Informações de contato",
+      "currentAssignee": "Atualmente atribuído a {{name}}",
+      "description": "Descrição",
+      "email": "E-mail",
+      "loadingConsultants": "Carregando consultores…",
+      "noAreas": "Nenhuma área selecionada",
+      "noDescription": "Nenhuma descrição fornecida",
+      "noShow": "Marcar ausência",
+      "notes": "Notas internas",
+      "phase": "Fase atual",
+      "phone": "Telefone",
+      "preference": "Preferências de agendamento",
+      "preferredDate": "Data preferida",
+      "preferredTime": "Horário preferido",
+      "saveNotes": "Salvar notas",
+      "tier": "Nível de serviço",
+      "updateStatus": "Atualizar status"
+    },
+    "feedbackPeriod": "Últimas 12 semanas",
+    "initialScheduleOnly": "Confirme o compromisso inicial no agendador.",
+    "invalidSessionDetails": "Insira data e horário válidos, link da reunião e seleção de consultor.",
+    "loadedRecords": "{{count}} de {{total}} registros carregados.",
+    "localTime": "Horários exibidos no seu fuso horário local.",
+    "noPendingLoaded": "Nenhuma solicitação pendente nos registros carregados.",
+    "noRecords": "Nenhum registro foi retornado.",
+    "noScheduledLoaded": "Nenhuma sessão agendada nos registros carregados.",
+    "pendingLoaded": "Solicitações pendentes (carregadas)",
+    "permissionRequired": "Você não tem a permissão necessária.",
+    "preferredTime": "Horário preferido",
+    "retry": "Tentar novamente",
+    "revenueLegacyScope": "Este relatório não identifica a moeda de todos os pagamentos. Os totais monetários não estão disponíveis.",
+    "revenueNoCurrency": "Nenhum valor específico por moeda foi retornado.",
+    "revenueUnknownCurrency": "Estes pagamentos não têm denominação registrada. Os valores monetários não são exibidos.",
+    "saveSessionDetails": "Salvar detalhes da sessão",
+    "scheduledLoaded": "Sessões agendadas (carregadas)",
+    "schedulerIntro": "Revise solicitações, confirme compromissos iniciais e veja as sessões agendadas nos registros carregados.",
+    "timeChoices": "Estas são opções de horário, não uma verificação de disponibilidade em tempo real.",
+    "usdGrossRevenue": "Receita bruta registrada (USD)",
+    "weekOf": "Semana de {{date}}"
   }
 }

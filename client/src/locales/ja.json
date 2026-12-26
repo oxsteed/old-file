@@ -49468,7 +49468,11 @@
     "common": {
       "loading": "Loading…",
       "notAvailable": "The Lender sector is not available for your account yet.",
-      "inviteRequired": "Lender access is invite-only. You need an approved lender invitation before you can view raises or fund slices."
+      "inviteRequired": "Lender access is invite-only. You need an approved lender invitation before you can view raises or fund slices.",
+      "actionFailed": "操作を確認できませんでした。",
+      "loadFailed": "この情報を読み込めませんでした。",
+      "cancel": "キャンセル",
+      "retry": "再試行"
     },
     "calculator": {
       "interestStartNotice": "Interest starts when your funds are confirmed by OxSteed, not when you reserve a slice.",
@@ -49505,7 +49509,9 @@
         "raise_fully_funded": "This raise is fully funded.",
         "below_minimum_slice": "Your amount is below the minimum slice for this raise.",
         "exceeds_remaining": "Your amount exceeds the remaining raise capacity."
-      }
+      },
+      "invalidTerms": "条件または残りの枠を正確に計算できません。",
+      "illustrationNotice": "これは試算例です。収益と日付は、記載の条件と全額返済を前提としており、保証されるものではありません。"
     },
     "dashboard": {
       "title": "Lender dashboard",
@@ -49532,7 +49538,11 @@
       },
       "loadTax": "{{year}}年の明細をプレビュー",
       "loadingTax": "読み込み中…",
-      "principalLabel": "返還済み元本"
+      "principalLabel": "返還済み元本",
+      "noTax": "税務明細はまだ記録されていません。",
+      "noWithdrawals": "出金リクエストは記録されていません。",
+      "noPayout": "今後の支払いは記録されていません。",
+      "noPositions": "ポジションはまだ記録されていません。"
     },
     "raise": {
       "terms": "{{rate}}% APR · {{term}} months · goal {{goal}}",
@@ -49547,7 +49557,25 @@
       "reserveSlice": "Reserve slice",
       "fundReserved": "Slice reserved. Commitment {{id}}.",
       "payNext": "スライスを有効化するには、以下で支払いを完了してください。",
-      "proofNext": "支払い証明をアップロードすると、管理者の審査に進みます。"
+      "proofNext": "支払い証明をアップロードすると、管理者の審査に進みます。",
+      "fundingResumeUnavailable": "ここでは追加の支払いや証明の操作はできません。現在のポジションはダッシュボードでご確認ください。",
+      "commitmentStatus": "コミットメント {{id}} · 記録されたステータス: {{status}}",
+      "status": {
+        "pending_open_approval": "承認待ち",
+        "draft": "下書き",
+        "closed": "終了",
+        "fully_funded": "全額調達済み",
+        "open": "公開中"
+      },
+      "paymentSubmitted": "支払いを送信しました。確認状況はポジションでご確認ください。利息は資金が確認された後にのみ発生します。",
+      "retryReservation": "同じ予約を再試行",
+      "fundingUnknown": "予約の結果を確認できませんでした。新しい予約を作成する前に、同じリクエストを再試行するか、ダッシュボードをご確認ください。",
+      "confirmReservation": "予約を確認",
+      "reviewDetails": "{{method}}で、{{interval}}か月ごとの支払い間隔で{{amount}}を予約します。",
+      "reviewTitle": "予約内容の確認",
+      "reserved": "予約済み",
+      "funded": "すでに調達済み",
+      "remaining": "残りの枠"
     },
     "admin": {
       "title": "Lender oversight",
@@ -49702,7 +49730,24 @@
           "notConfigured": "支払いリクエスト者が設定されていないため、期日到来の利息支払いがキューに入っていません。LENDER_PAYOUT_WORKER_REQUESTER_ID を設定してください。",
           "dueOn": "期日 {{date}}",
           "attempts": "試行 {{count}} 回"
-        }
+        },
+        "identityStatus": {
+          "required": "必須",
+          "pending": "保留中",
+          "verified": "確認済み"
+        },
+        "noLoadedSweepFailures": "未処理のスイープ失敗は見つかりませんでした。",
+        "directoryScope": "貸し手プロフィールを{{count}}件読み込みました。最近のプロフィールは最大500件です。",
+        "queueScope": "{{count}}件のレコードを読み込みました。キューごとに最大100件です。",
+        "loadedDue": "読み込み済みの期日到来の支払い（まだキューに入っていません）",
+        "loadedPending": "読み込み済みのキュー項目（全体の合計ではありません）",
+        "permissionRequired": "この操作または閲覧に必要な権限がありません。",
+        "closeCheck": "資金調達 {{id}} の早期終了をリクエストしますか？サーバーは終了を許可する前に現在のステータスを確認します。",
+        "invalidRaise": "タイトル、正確なプラスのUSD目標額、有効な利率と期間を入力してください。",
+        "confirmRaise": "目標 {{goal}}、年利率 {{rate}} ベーシスポイント、期間 {{term}} か月で、下書き「{{title}}」を作成しますか？",
+        "confirmInvite": "{{email}} への招待を提案しますか？送信には別の管理者の承認が必要です。",
+        "confirmAction": "{{record}} に対する{{action}}。金額: {{amount}}。",
+        "confirmTitle": "管理操作の確認"
       }
     },
     "invite": {
@@ -49734,7 +49779,13 @@
       "emailLabel": "招待されたメールアドレス",
       "codeLabel": "招待コード",
       "verificationLabel": "メール確認コード",
-      "passwordLabel": "顧客パスワード"
+      "passwordLabel": "顧客パスワード",
+      "restart": "招待の確認を最初からやり直す",
+      "steps": {
+        "done": "完了",
+        "email": "確認して作成",
+        "invite": "招待"
+      }
     },
     "email": {
       "ctaDashboard": "Open Lender dashboard",
@@ -49832,7 +49883,30 @@
       "withdrawalMaturity": "満期時",
       "withdrawalAmount": "金額（USD）",
       "withdrawalSubmit": "出金をリクエスト",
-      "saved": "保存しました。"
+      "saved": "保存しました。",
+      "withdrawalStatus": {
+        "cancelled": "キャンセル済み",
+        "rejected": "却下",
+        "released": "解放済み",
+        "pending_second_approval": "二次承認待ち",
+        "pending_first_approval": "一次承認待ち",
+        "notice_period": "通知期間"
+      },
+      "retryWithdrawal": "同じ出金を再試行",
+      "withdrawalUnknown": "出金リクエストの結果を確認できませんでした。新しいリクエストを作成せず、同じリクエストを再試行してください。",
+      "withdrawalConfirm": "出金リクエストを確認",
+      "withdrawalReviewDetails": "{{position}}（{{kind}}）から{{amount}}をリクエストします。",
+      "withdrawalReview": "出金リクエストの確認",
+      "withdrawalInvalid": "選択したポジションの範囲内で、有効なUSD金額を入力してください。",
+      "noActivePosition": "出金に利用できるアクティブなポジションはありません。",
+      "bankLinked": "銀行口座が連携済み · 末尾 {{lastFour}}",
+      "reviewAgreement": "契約を確認",
+      "agreementVersion": "現在の契約バージョン {{version}}",
+      "agreementSigned": "署名済みバージョン {{version}}"
+    },
+    "raises": {
+      "empty": "現在、公開中の資金調達はありません。",
+      "intro": "収益を見積もる前に、利用可能な資金調達とその条件をご確認ください。"
     }
   },
   "accessControl": {
@@ -58397,5 +58471,71 @@
       "90d": "過去90日間",
       "1y": "過去12か月"
     }
+  },
+  "consultingUx": {
+    "initialTier": "初期",
+    "actionUnavailable": "この操作は現在のレコードでは利用できません。",
+    "activePackages": "アクティブなパッケージ",
+    "analyticsIntro": "記録された受付、スケジュール、フィードバック、コンサルタントの実績を確認します。",
+    "changeRequestOnly": "既存の予約日は、承認された変更リクエストを通じてのみ変更できます。",
+    "confirmCutDecision": "{{name}} の料金リクエストを{{action}}しますか？",
+    "confirmFollowUp": "{{name}} にフォローアップを送信しますか？",
+    "confirmProfileDecision": "{{name}} のプロフィールを{{action}}しますか？",
+    "confirmReminder": "{{name}} にセッションのリマインダーを送信しますか？",
+    "confirmed": "確認済み",
+    "conversionPeriod": "過去30日間",
+    "createRequestDetail": "これにより保留中のリクエストが作成されます。予約はスケジューラーで別途確認してください。",
+    "createSessionOptionalSchedule": "予約をスケジュールするには日付と時刻の両方を選択し、保留中のリクエストを作成するには両方を空白のままにしてください。",
+    "createSessionRequest": "セッションリクエストを作成",
+    "currency": "通貨",
+    "currentAssignment": "現在の担当",
+    "detail": {
+      "actionItems": "アクションアイテム",
+      "actions": "セッションの操作",
+      "areas": "注力分野",
+      "assign": "コンサルタントを割り当て",
+      "bookingConfirmed": "予約が確認されました",
+      "business": "ビジネス名",
+      "chooseConsultant": "コンサルタントを選択",
+      "consultation": "相談の詳細",
+      "contact": "連絡先情報",
+      "currentAssignee": "現在の担当: {{name}}",
+      "description": "説明",
+      "email": "メール",
+      "loadingConsultants": "コンサルタントを読み込み中…",
+      "noAreas": "分野が選択されていません",
+      "noDescription": "説明が入力されていません",
+      "noShow": "ノーショーとして記録",
+      "notes": "社内メモ",
+      "phase": "現在のフェーズ",
+      "phone": "電話番号",
+      "preference": "スケジュールの希望",
+      "preferredDate": "希望日",
+      "preferredTime": "希望時刻",
+      "saveNotes": "メモを保存",
+      "tier": "サービスティア",
+      "updateStatus": "ステータスを更新"
+    },
+    "feedbackPeriod": "過去12週間",
+    "initialScheduleOnly": "初回の予約はスケジューラーで確認してください。",
+    "invalidSessionDetails": "有効な日付と時刻、ミーティングリンク、コンサルタントの選択を入力してください。",
+    "loadedRecords": "{{total}}件中{{count}}件のレコードを読み込みました。",
+    "localTime": "時刻はお住まいの地域のタイムゾーンで表示されます。",
+    "noPendingLoaded": "読み込まれたレコードに保留中のリクエストはありません。",
+    "noRecords": "返されたレコードはありません。",
+    "noScheduledLoaded": "読み込まれたレコードにスケジュール済みのセッションはありません。",
+    "pendingLoaded": "保留中のリクエスト（読み込み済み）",
+    "permissionRequired": "必要な権限がありません。",
+    "preferredTime": "希望時刻",
+    "retry": "再試行",
+    "revenueLegacyScope": "このレポートではすべての支払い通貨を特定できません。金額の合計は利用できません。",
+    "revenueNoCurrency": "通貨別の金額は返されませんでした。",
+    "revenueUnknownCurrency": "これらの支払いには通貨単位が記録されていません。金額は表示されません。",
+    "saveSessionDetails": "セッションの詳細を保存",
+    "scheduledLoaded": "スケジュール済みのセッション（読み込み済み）",
+    "schedulerIntro": "リクエストを確認し、初回の予約を確定し、読み込まれたレコード内のスケジュール済みセッションを表示します。",
+    "timeChoices": "これらは時刻の選択肢であり、リアルタイムの空き状況確認ではありません。",
+    "usdGrossRevenue": "記録された総収益（USD）",
+    "weekOf": "{{date}} の週"
   }
 }
