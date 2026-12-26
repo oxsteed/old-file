@@ -15612,7 +15612,10 @@
     "plannedNeeds": "계획된 요구사항 보기",
     "ownerEmptyBody": "현지 고객이 임대할 수 있도록 이미 소유하고 있는 도구를 나열하세요. 요청이 도착하면 여기에서 청구서를 보내고 임대 상태를 관리할 수 있습니다.",
     "listTool": "도구 나열",
-    "openAnalytics": "분석 열기"
+    "openAnalytics": "분석 열기",
+    "sponsorshipsTab": "내 후원",
+    "noSponsorships": "아직 후원이 없습니다",
+    "sponsorshipsEmptyBody": "방문을 후원하면 결제 상태와 함께 여기에 표시됩니다."
   },
   "bookService": {
     "errors": {
@@ -17720,6 +17723,11 @@
             "description": "허용된 포털에서 지원 작업을 처리합니다."
           }
         }
+      },
+      "redesign": {
+        "guidesTitle": "체험 가이드를 살펴보세요.",
+        "lead": "OxSteed를 어떻게 사용할지 선택하고 처음부터 끝까지 단계를 따라가세요.",
+        "kicker": "실용적인 가이드"
       }
     },
     "metaTitle": "OxSteed 작동 방식 - 기능, 작업 흐름 및 실제 사용 사례",

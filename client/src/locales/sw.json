@@ -15474,7 +15474,10 @@
     "plannedNeeds": "Tazama mahitaji yaliyopangwa",
     "ownerEmptyBody": "Orodhesha zana ambazo tayari unamiliki ili wateja wa karibu waweze kuzikodi. Baada ya ombi kuwasili, unaweza kutuma ankara na kudhibiti hali ya ukodishaji hapa.",
     "listTool": "Orodhesha chombo",
-    "openAnalytics": "Fungua uchanganuzi"
+    "openAnalytics": "Fungua uchanganuzi",
+    "sponsorshipsTab": "Ufadhili wangu",
+    "noSponsorships": "Hakuna ufadhili bado",
+    "sponsorshipsEmptyBody": "Unapofadhili ziara, itaonekana hapa pamoja na hali yake ya malipo."
   },
   "bookService": {
     "errors": {
@@ -17582,6 +17585,11 @@
             "description": "Shikilia kazi ya usaidizi kutoka kwa lango lake linaloruhusiwa."
           }
         }
+      },
+      "redesign": {
+        "guidesTitle": "Chunguza miongozo ya uzoefu.",
+        "lead": "Chagua jinsi unavyotumia OxSteed na ufuate hatua kuanzia mwanzo hadi mwisho.",
+        "kicker": "Mwongozo wa vitendo"
       }
     },
     "metaTitle": "Jinsi OxSteed Inafanya kazi - Vipengele, Mitiririko ya Kazi na Kesi za Matumizi ya Maisha Halisi",

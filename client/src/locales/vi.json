@@ -15612,7 +15612,10 @@
     "plannedNeeds": "Xem nhu cầu dự kiến",
     "ownerEmptyBody": "Liệt kê công cụ quý khách đã sở hữu để khách hàng địa phương có thể thuê. Khi có yêu cầu đến, quý khách có thể gửi hóa đơn và quản lý trạng thái thuê tại đây.",
     "listTool": "Liệt kê một công cụ",
-    "openAnalytics": "Mở phân tích"
+    "openAnalytics": "Mở phân tích",
+    "sponsorshipsTab": "Tài trợ của tôi",
+    "noSponsorships": "Chưa có khoản tài trợ nào",
+    "sponsorshipsEmptyBody": "Khi bạn tài trợ một chuyến thăm, khoản tài trợ sẽ hiển thị tại đây cùng trạng thái thanh toán."
   },
   "bookService": {
     "errors": {
@@ -17720,6 +17723,11 @@
             "description": "Xử lý công việc hỗ trợ từ cổng được phép của nó."
           }
         }
+      },
+      "redesign": {
+        "guidesTitle": "Khám phá các hướng dẫn trải nghiệm.",
+        "lead": "Chọn cách bạn sử dụng OxSteed và làm theo các bước từ đầu đến cuối.",
+        "kicker": "Hướng dẫn thực tế"
       }
     },
     "metaTitle": "Cách OxSteed hoạt động - Tính năng, Quy trình và Trường hợp sử dụng thực tế",

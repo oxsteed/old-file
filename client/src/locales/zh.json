@@ -15612,7 +15612,10 @@
     "plannedNeeds": "查看计划需求",
     "ownerEmptyBody": "列出您已经拥有的工具，以便本地客户可以租用它们。收到请求后，您可以在此处发送发票并管理租赁状态。",
     "listTool": "列出一个工具",
-    "openAnalytics": "开放分析"
+    "openAnalytics": "开放分析",
+    "sponsorshipsTab": "我的赞助",
+    "noSponsorships": "暂无赞助",
+    "sponsorshipsEmptyBody": "当您赞助一次访问时，它将连同其付款状态一起显示在这里。"
   },
   "bookService": {
     "errors": {
@@ -17720,6 +17723,11 @@
             "description": "从其允许的门户处理支持工作。"
           }
         }
+      },
+      "redesign": {
+        "guidesTitle": "探索体验指南。",
+        "lead": "选择您使用 OxSteed 的方式，并从头到尾按照步骤操作。",
+        "kicker": "实用指南"
       }
     },
     "metaTitle": "OxSteed 的工作原理 - 功能、工作流程和实际用例",

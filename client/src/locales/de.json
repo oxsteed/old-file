@@ -15612,7 +15612,10 @@
     "plannedNeeds": "Geplante Bedarfe ansehen",
     "ownerEmptyBody": "Listen Sie Werkzeuge auf, die Sie bereits besitzen, damit lokale Kunden sie mieten können. Sobald eine Anfrage eintrifft, können Sie eine Rechnung senden und den Mietstatus hier verwalten.",
     "listTool": "Werkzeug listen",
-    "openAnalytics": "Analysen öffnen"
+    "openAnalytics": "Analysen öffnen",
+    "sponsorshipsTab": "Meine Sponsorings",
+    "noSponsorships": "Noch keine Sponsorings",
+    "sponsorshipsEmptyBody": "Wenn Sie einen Besuch sponsern, erscheint er hier mit seinem Zahlungsstatus."
   },
   "bookService": {
     "errors": {
@@ -17720,6 +17723,11 @@
             "description": "Support-Arbeiten über das zugelassene Portal abwickeln."
           }
         }
+      },
+      "redesign": {
+        "guidesTitle": "Entdecken Sie Erlebnis-Guides.",
+        "lead": "Wählen Sie, wie Sie OxSteed nutzen, und folgen Sie den Schritten von Anfang bis Ende.",
+        "kicker": "Ein praktischer Leitfaden"
       }
     },
     "metaTitle": "So funktioniert OxSteed - Funktionen, Arbeitsabläufe und Anwendungsfälle aus dem echten Leben",

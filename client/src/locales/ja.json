@@ -15612,7 +15612,10 @@
     "plannedNeeds": "計画ニーズを見る",
     "ownerEmptyBody": "すでに所有しているツールを掲載し、地域の顧客がレンタルできるようにします。リクエストが届いたら、請求書を送り、レンタル状況をここで管理できます。",
     "listTool": "ツールを掲載",
-    "openAnalytics": "分析を開く"
+    "openAnalytics": "分析を開く",
+    "sponsorshipsTab": "私のスポンサーシップ",
+    "noSponsorships": "まだスポンサーシップはありません",
+    "sponsorshipsEmptyBody": "訪問をスポンサーすると、支払い状況とともにここに表示されます。"
   },
   "bookService": {
     "errors": {
@@ -17720,6 +17723,11 @@
             "description": "許可されたポータルからサポート業務を処理します。"
           }
         }
+      },
+      "redesign": {
+        "guidesTitle": "体験ガイドを見てみましょう。",
+        "lead": "OxSteedの使い方を選び、最初から最後まで手順に沿って進めましょう。",
+        "kicker": "実用ガイド"
       }
     },
     "metaTitle": "OxSteedの仕組み - 機能、ワークフロー、実際のユースケース",

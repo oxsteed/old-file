@@ -15612,7 +15612,10 @@
     "plannedNeeds": "Visualizza necessità pianificate",
     "ownerEmptyBody": "Elenchi gli strumenti che già possiede affinché i clienti locali possano noleggiarli. Quando arriva una richiesta, puoi inviare una fattura e gestire lo stato del noleggio qui.",
     "listTool": "Elenca uno strumento",
-    "openAnalytics": "Apri analisi"
+    "openAnalytics": "Apri analisi",
+    "sponsorshipsTab": "Le mie sponsorizzazioni",
+    "noSponsorships": "Nessuna sponsorizzazione ancora",
+    "sponsorshipsEmptyBody": "Quando sponsorizzi una visita, apparirà qui insieme al suo stato di pagamento."
   },
   "bookService": {
     "errors": {
@@ -17720,6 +17723,11 @@
             "description": "Gestisci il lavoro di supporto dal suo portale autorizzato."
           }
         }
+      },
+      "redesign": {
+        "guidesTitle": "Esplora le guide sulle esperienze.",
+        "lead": "Scegli come usare OxSteed e segui i passaggi dall'inizio alla fine.",
+        "kicker": "Una guida pratica"
       }
     },
     "metaTitle": "Come funziona OxSteed - Funzionalità, flussi di lavoro e casi d'uso reali",

@@ -15612,7 +15612,10 @@
     "plannedNeeds": "Lihat kebutuhan terencana",
     "ownerEmptyBody": "Daftarkan alat yang sudah Anda miliki agar pelanggan lokal dapat menyewanya. Setelah permintaan tiba, Anda dapat mengirim faktur dan mengelola status sewa di sini.",
     "listTool": "Daftarkan alat",
-    "openAnalytics": "Buka analitik"
+    "openAnalytics": "Buka analitik",
+    "sponsorshipsTab": "Sponsorship Saya",
+    "noSponsorships": "Belum ada sponsorship",
+    "sponsorshipsEmptyBody": "Saat Anda mensponsori sebuah kunjungan, kunjungan itu akan muncul di sini beserta status pembayarannya."
   },
   "bookService": {
     "errors": {
@@ -17720,6 +17723,11 @@
             "description": "Tangani pekerjaan dukungan dari portal yang diizinkan."
           }
         }
+      },
+      "redesign": {
+        "guidesTitle": "Jelajahi panduan pengalaman.",
+        "lead": "Pilih cara Anda menggunakan OxSteed dan ikuti langkah-langkahnya dari awal hingga akhir.",
+        "kicker": "Panduan praktis"
       }
     },
     "metaTitle": "Cara Kerja OxSteed - Fitur, Alur Kerja, dan Kasus Penggunaan Nyata",

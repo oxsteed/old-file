@@ -15612,7 +15612,10 @@
     "plannedNeeds": "Planlanan ihtiyaçları görüntüleyin",
     "ownerEmptyBody": "Zaten sahip olduğunuz aletleri listeleyin, böylece yerel müşteriler bunları kiralayabilir. Bir talep geldiğinde fatura gönderebilir ve kiralama durumunu buradan yönetebilirsiniz.",
     "listTool": "Alet listeleyin",
-    "openAnalytics": "Analitiği açın"
+    "openAnalytics": "Analitiği açın",
+    "sponsorshipsTab": "Sponsorluklarım",
+    "noSponsorships": "Henüz sponsorluk yok",
+    "sponsorshipsEmptyBody": "Bir ziyarete sponsor olduğunuzda, ödeme durumuyla birlikte burada görünür."
   },
   "bookService": {
     "errors": {
@@ -17720,6 +17723,11 @@
             "description": "Destek işlerini izinli portalından yönetin."
           }
         }
+      },
+      "redesign": {
+        "guidesTitle": "Deneyim rehberlerini keşfedin.",
+        "lead": "OxSteed'i nasıl kullandığınızı seçin ve adımları baştan sona izleyin.",
+        "kicker": "Pratik bir rehber"
       }
     },
     "metaTitle": "OxSteed Nasıl Çalışır - Özellikler, İş Akışları ve Gerçek Hayat Kullanım Örnekleri",
