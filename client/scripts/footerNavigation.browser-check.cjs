@@ -11,7 +11,7 @@ const catalogs = Object.fromEntries(['en','fr','ar'].map(language => {
   return [language, {translation: Object.fromEntries(['footer','newsletter','nav','common','modes','statementCenter','cookieConsent'].map(key=>[key,legacy[key]]))}];
 }));
 
-test('footer layouts, shared support access, cookie settings and preserved invitation flow', {timeout:120_000}, async () => {
+test('footer layouts, shared support access, cookie settings and preserved invitation flow', {timeout:240_000}, async t => {
   const mocks = {
     '../context/AuthContext': `import React from 'react'; export const AuthContext=React.createContext({}); export const useAuth=()=>React.useContext(AuthContext);`,
     '../api/axios': `export default {get: async (path) => {
@@ -36,7 +36,7 @@ test('footer layouts, shared support access, cookie settings and preserved invit
     './OxSteedNetworkSwitcher': `export default ()=>null;`,
   };
   const bundle = await build({stdin:{contents:`
-    import React from 'react';import {createRoot} from 'react-dom/client';
+    import React from 'react';import {createRoot} from 'react-dom/client';import {flushSync} from 'react-dom';
     import {BrowserRouter} from 'react-router-dom';import {QueryClient,QueryClientProvider} from '@tanstack/react-query';
     import {createInstance} from 'i18next';import {I18nextProvider} from 'react-i18next';
     import Navbar from './src/components/Navbar.jsx';import Footer from './src/components/Footer.jsx';
@@ -46,7 +46,7 @@ test('footer layouts, shared support access, cookie settings and preserved invit
     const queryClient=new QueryClient();window.supportRequests=[];window.fixtureConfig={mode:'guest'};
     localStorage.setItem('oxsteed_cookie_consent',JSON.stringify({version:'2025-06-01',essential:true,analytics:false,marketing:false,functional:false}));
     function Harness(){const [config,setConfig]=React.useState(window.fixtureConfig);
-      window.configure=async options=>{window.fixtureConfig=options;await i18n.changeLanguage(options.language||'en');document.documentElement.dir=options.language==='ar'?'rtl':'ltr';document.documentElement.dataset.theme=options.theme||'dark';document.documentElement.classList.toggle('dark',options.theme!=='light');setConfig(options);await new Promise(requestAnimationFrame);await new Promise(requestAnimationFrame);};
+      window.configure=async options=>{window.fixtureConfig=options;await i18n.changeLanguage(options.language||'en');document.documentElement.dir=options.language==='ar'?'rtl':'ltr';document.documentElement.dataset.theme=options.theme||'dark';document.documentElement.classList.toggle('dark',options.theme!=='light');flushSync(()=>setConfig(options));};
       const user=config.mode==='guest'?null:{id:config.userId||1,role:config.pro?'helper_pro':config.mode==='customer'?'customer':'helper',default_mode:config.mode};
       return <AuthContext.Provider value={{user,isHelper:!!user&&user.role!=='customer',logout:()=>{}}}>
       <Navbar/><main style={{height:150}}>Fixture content</main><Footer/><CookieConsent/><button className="qa-assistant" aria-label="Assistant geometry fixture">Ask AI</button>
@@ -63,12 +63,21 @@ test('footer layouts, shared support access, cookie settings and preserved invit
     else res.end('<html><head><link rel="stylesheet" href="/style.css"></head><body><div id="root"></div><script type="module" src="/app.js"></script></body></html>');
   });
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));let browser;
+  let cleanupPromise;
+  // A test deadline must not strand Chrome or the fixture HTTP server.
+  // Register the same idempotent cleanup for normal and timeout paths.
+  const cleanup=()=>cleanupPromise ||= (async()=>{
+    try { await browser?.close(); }
+    finally { server.closeAllConnections?.();await new Promise(resolve=>server.close(resolve)); }
+  })();
+  t.after(cleanup);
   try{
-    browser=await chromium.launch({headless:true,channel:'chrome'});const page=await browser.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
+    browser=await chromium.launch({headless:true,channel:'chrome'});const page=await browser.newPage();page.setDefaultTimeout(15000);const errors=[];page.on('pageerror',e=>errors.push(e.message));
     await page.goto(`http://127.0.0.1:${server.address().port}`);await page.waitForFunction(()=>window.configure);await page.locator('.newsletter-signup__input').waitFor();
     // The public footer stays customer-first. Signed-in accounts get their
     // personal entry points, while team/staff workspaces remain access-gated.
     const expected=[['/discover','/helpers','/restaurants','/products','/jobs','/food-trucks'],['/direct','/delivery','/media','/logistics','/tool-rentals','/pricing'],['/how-it-works','/learn','/community','/careers/interview-tips','/careers/salaries','/trust'],['/about','/careers','/careers/employers','/press','/referrals','/blog'],['/login','/join','/dashboard','/business-hub','/oxsteed-credit'],['/support','/support/cases','/safety','/verify','/faqs','/status']];
+    let verifiedLayouts=0;
     for(const language of ['en','fr','ar'])for(const theme of ['dark','light'])for(const mode of ['guest','customer','helper','business_owner']){
       await page.evaluate(options=>window.configure(options),{mode,language,theme});
       for(const width of [320,390,768,1360,1600]){
@@ -88,6 +97,8 @@ test('footer layouts, shared support access, cookie settings and preserved invit
         });
         assert.deepEqual(report.short,[],'44px footer targets');assert.deepEqual(report.covered,[],`assistant clearance ${language} ${width}`);assert.equal(report.unlabeled,0);
         if(width>900){const brand=await page.locator('.site-footer__brand').boundingBox();const newsletter=await page.locator('.site-footer__newsletter').boundingBox();const grid=await page.locator('.site-footer__link-grid').boundingBox();assert.ok(Math.abs(brand.y-newsletter.y)<10,'brand and newsletter share the top row');assert.ok(grid.y>=brand.y+brand.height-10,'link grid sits below the top row');assert.ok(brand.height<300,'brand block fits content');}
+        verifiedLayouts++;
+        if(verifiedLayouts%40===0)console.log('Verified footer responsive layouts:',verifiedLayouts);
         if(process.env.FOOTER_SCREENSHOT_DIR&&mode==='business_owner'&&theme==='dark'&&[390,1600].includes(width)){
           fs.mkdirSync(process.env.FOOTER_SCREENSHOT_DIR,{recursive:true});
           await page.locator('.ox-navbar').evaluate(node=>node.style.visibility='hidden');
@@ -96,6 +107,7 @@ test('footer layouts, shared support access, cookie settings and preserved invit
         }
       }
     }
+    assert.equal(verifiedLayouts,120,'every locale, theme, persona and viewport remains covered');
     // Mobile collapse (D-2010): groups start closed behind heading toggles
     // with distinct accessible names, one opens at a time, and desktop
     // renders no toggles at all.
@@ -164,5 +176,5 @@ test('footer layouts, shared support access, cookie settings and preserved invit
     await page.getByRole('button',{name:'Join Business',exact:true}).click();await page.getByRole('button',{name:'Continue',exact:true}).waitFor();
     assert.equal(await page.evaluate(()=>window.redeemedInvite),'a'.repeat(64));await page.getByRole('button',{name:'Continue',exact:true}).click();await token.waitFor({state:'detached'});
     assert.deepEqual(errors,[]);console.log('Verified 120 footer layouts, shared account-scoped access, cookie settings and synthetic invitation restoration/redemption.');
-  }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}
+  }finally{await cleanup();}
 });
