@@ -9335,7 +9335,8 @@
       "testSentToast": "Arifa ya majaribio imetumwa - itazame!",
       "deniedToast": "Ruhusa imekataliwa. Ruhusu arifa katika mipangilio ya kivinjari chako.",
       "setupHelp": "Msimamizi lazima asanidi kushinikiza kwa kivinjari kwenye seva kabla ya kivinjari hiki kuwashwa.",
-      "checkAgain": "Angalia tena"
+      "checkAgain": "Angalia tena",
+      "iosInstallRequired": "Kwenye iPhone, arifa za kivinjari hufanya kazi tu kutoka kwenye programu iliyosakinishwa. Ongeza OxSteed kwenye Skrini yako ya Mwanzo kwanza, kisha washa arifa hapa."
     },
     "groups": {
       "in_app": {
@@ -9353,6 +9354,14 @@
       "masters": {
         "label": "Swichi kuu",
         "description": "Washa au zima chaneli nzima. Hizi hubatilisha vitufe vya kibinafsi vilivyo chini."
+      },
+      "sms": {
+        "label": "Ujumbe wa Maandishi",
+        "description": "Arifa za SMS zinazotumwa kwenye simu yako."
+      },
+      "restaurant": {
+        "label": "Arifa za Mgahawa",
+        "description": "Arifa za kurekodi muda, halijoto, na ripoti zilizoratibiwa kwa migahawa unayoisimamia."
       }
     },
     "prefs": {
@@ -9385,7 +9394,21 @@
       "push_notifications": "Arifa za Push",
       "push_notificationsDesc": "Arifa zote za push kwenye kila kifaa (programu na kivinjari).",
       "sms_notifications": "Arifa za SMS",
-      "sms_notificationsDesc": "Ujumbe wa maandishi kwa nambari yako ya simu iliyothibitishwa."
+      "sms_notificationsDesc": "Ujumbe wa maandishi kwa nambari yako ya simu iliyothibitishwa.",
+      "in_app_staff_time_entry_system_closed": "Mahudhurio yaliyosahaulika yamefungwa kiotomatiki",
+      "in_app_staff_time_entry_missing_punch": "Mahudhurio yanayokosekana kwa zamu zilizoratibiwa",
+      "in_app_staff_time_entry_closeout_failed": "Kufunga mahudhurio kiotomatiki kumeshindwa",
+      "in_app_restaurant_temperature_breach": "Arifa za uvunjaji wa halijoto",
+      "in_app_restaurant_scheduled_report": "Ripoti za mgahawa zilizoratibiwa",
+      "in_app_restaurant_erasure_requested": "Ufutaji umeombwa",
+      "in_app_restaurant_erasure_decided": "Ufutaji umeamuliwa",
+      "in_app_restaurant_erasure_completed": "Ufutaji umekamilika",
+      "in_app_notifications": "Arifa za ndani ya programu",
+      "in_app_notificationsDesc": "Zima arifa zote za ndani ya programu. Arifa za kusukuma na barua pepe haziathiriwi.",
+      "in_app_media_creator_update": "Masasisho ya waundaji wa maudhui",
+      "in_app_media_creator_updateDesc": "Masasisho kuhusu maudhui yako ya uundaji wa maudhui",
+      "sms_support_replies": "Ujumbe wa majibu ya usaidizi",
+      "sms_support_repliesDesc": "Ujumbe wa maandishi wakati usaidizi unapojibu ombi lako"
     },
     "quietHours": {
       "title": "Saa za kimya",
@@ -9400,6 +9423,172 @@
       "saved": "Saa za kimya zimesasishwa",
       "failedLoad": "Imeshindwa kupakia mipangilio ya saa za kimya",
       "failedSave": "Imeshindwa kuhifadhi mipangilio ya saa za kimya"
+    },
+    "staff": {
+      "crew_task_assigned": {
+        "title": "Kazi mpya imekabidhiwa",
+        "body": "{{taskTitle}} katika {{restaurantName}}"
+      },
+      "training_assigned": {
+        "title": "Mafunzo mapya yamekabidhiwa",
+        "body": "{{moduleTitle}} katika {{restaurantName}}"
+      },
+      "training_recertification_due": {
+        "title": "Wakati wa kufanya upya cheti cha mafunzo umefika",
+        "body": "Cheti chako cha {{moduleTitle}} kimeisha muda wake. Tafadhali kamilisha mafunzo tena."
+      },
+      "crew_shift_published": {
+        "title": "Zamu mpya imechapishwa",
+        "body": "{{shiftLabel}} · {{startsAt}} katika {{restaurantName}}"
+      },
+      "crew_shift_changed": {
+        "title": "Zamu yako imebadilika",
+        "body": "{{shiftLabel}} · {{startsAt}} katika {{businessName}}"
+      },
+      "crew_shift_cancelled": {
+        "title": "Zamu imeghairiwa",
+        "body": "{{shiftLabel}} · {{startsAt}} katika {{restaurantName}}"
+      },
+      "restaurant_announcement": {
+        "title": "Tangazo kutoka {{restaurantName}}",
+        "body": "{{announcementTitle}}"
+      },
+      "crew_task_completed": {
+        "title": "Kazi imekamilika",
+        "body": "{{taskTitle}} katika {{restaurantName}}"
+      },
+      "training_completed": {
+        "title": "Mafunzo yamekamilika",
+        "body": "{{moduleTitle}} imekamilika"
+      },
+      "member_invite": {
+        "title": "Umealikwa kujiunga na {{businessName}}",
+        "body": "Umealikwa kujiunga na \"{{businessName}}\" kama {{role}}."
+      },
+      "member_invite_resent": {
+        "title": "Mwaliko umetumwa tena kutoka {{businessName}}",
+        "body": "Mwaliko wako wa kujiunga na \"{{businessName}}\" kama {{role}} umetumwa tena."
+      },
+      "member_invite_withdrawn": {
+        "title": "Mwaliko umeondolewa na {{businessName}}",
+        "body": "Mwaliko wako wa kujiunga na \"{{businessName}}\" kama {{role}} uliondolewa kabla ya kuukubali."
+      },
+      "member_removed": {
+        "title": "Umeondolewa kutoka {{businessName}}",
+        "body": "Umeondolewa kama {{role}} kutoka \"{{businessName}}\"."
+      },
+      "member_role_changed": {
+        "title": "Ufikiaji umebadilika katika {{businessName}}",
+        "body": "Jukumu au ruhusa zako katika \"{{businessName}}\" zimebadilika. Jukumu lako sasa ni {{role}}."
+      },
+      "membership_expiring": {
+        "title": "Ufikiaji wa {{businessName}} unaisha hivi karibuni",
+        "body": "Ufikiaji wako wa \"{{businessName}}\" kama {{role}} unaisha tarehe {{expiresAt}}."
+      },
+      "member_rehired": {
+        "title": "Karibu tena katika {{businessName}}",
+        "body": "Umeajiriwa tena katika \"{{businessName}}\" kama {{role}}."
+      },
+      "career_hired": {
+        "title": "Umeajiriwa katika {{businessName}}",
+        "body": "Ombi lako la {{openingTitle}} sasa limeajiriwa kama {{role}}."
+      },
+      "crew_task_reviewed": {
+        "approved": {
+          "title": "Kazi imeidhinishwa",
+          "body": "{{taskTitle}} katika {{restaurantName}} imeidhinishwa"
+        },
+        "rejected": {
+          "title": "Kazi imerudishwa",
+          "body": "{{taskTitle}} katika {{restaurantName}} inahitaji kazi zaidi"
+        }
+      },
+      "roles": {
+        "owner": "mmiliki",
+        "manager": "meneja",
+        "representative": "mwakilishi",
+        "employee": "mfanyakazi",
+        "support_agent": "wakala wa usaidizi"
+      }
+    },
+    "emailPrefs": {
+      "title": "Mapendeleo ya barua pepe",
+      "description": "Chagua barua pepe unazopokea. Barua pepe za akaunti na usalama hutumwa kila wakati.",
+      "unsubscribedTitle": "Umejiondoa kutoka kwa barua pepe zote",
+      "unsubscribedBody": "Hutapokea barua pepe za hiari. Kuhifadhi mapendeleo yako mengine hakutakusajili tena.",
+      "resubscribe": "Jisajili tena kwa barua pepe zote",
+      "resubscribedToast": "Umesajiliwa tena kwa barua pepe zote",
+      "subscribedTitle": "Unapokea barua pepe za hiari",
+      "subscribedBody": "Kujiondoa husitisha barua pepe zote za hiari. Barua pepe za akaunti na usalama bado hutumwa.",
+      "unsubscribeAll": "Jiondoe kutoka kwa barua pepe zote",
+      "unsubscribedToast": "Umejiondolewa kutoka kwa barua pepe zote",
+      "failedLoad": "Imeshindwa kupakia mapendeleo ya barua pepe",
+      "failedAction": "Hiyo haikufanikiwa. Tafadhali jaribu tena.",
+      "savedToast": "Mapendeleo ya barua pepe yamehifadhiwa.",
+      "marketingTitle": "Barua pepe za masoko",
+      "marketingBody": "Matoleo, vipengele vipya, na habari kutoka OxSteed. Barua pepe za miamala kuhusu uhifadhi na malipo yako haziathiriwi.",
+      "frequencyTitle": "Marudio ya barua pepe",
+      "frequencyBody": "Ni mara ngapi barua pepe za muhtasari hufika. Barua pepe za uhifadhi na malipo hufika mara moja kila wakati.",
+      "frequency": {
+        "real-time": "Wakati zinapotokea",
+        "daily": "Kila siku",
+        "weekly": "Kila wiki",
+        "off": "Zima"
+      }
+    },
+    "typeGroups": {
+      "work": {
+        "label": "Kazi na uhifadhi",
+        "description": "Kazi zilizoagizwa, zabuni, zamu na ratiba."
+      },
+      "payments": {
+        "label": "Malipo na utoaji wa fedha",
+        "description": "Fedha zinazoingia na kutoka, urejeshaji na usajili."
+      },
+      "orders": {
+        "label": "Maagizo na utoaji",
+        "description": "Maagizo ya chakula, utoaji na vikumbusho vya kikapu."
+      },
+      "appointments": {
+        "label": "Miadi",
+        "description": "Uthibitisho wa miadi na vikumbusho."
+      },
+      "messages": {
+        "label": "Ujumbe",
+        "description": "Ujumbe wa gumzo."
+      },
+      "media": {
+        "label": "Maudhui",
+        "description": "Machapisho, wafuasi na masasisho ya waundaji."
+      },
+      "restaurant": {
+        "label": "Mgahawa",
+        "description": "Uendeshaji na arifa za mgahawa."
+      },
+      "credit": {
+        "label": "Mkopo na uzingatiaji",
+        "description": "Utambulisho wa mkopo, vikwazo na arifa za utekelezaji."
+      },
+      "support": {
+        "label": "Usaidizi na migogoro",
+        "description": "Tiketi za usaidizi, migogoro, ukaguzi na dhamana."
+      },
+      "account": {
+        "label": "Akaunti",
+        "description": "Mabadiliko ya akaunti, ukaguzi na uanachama."
+      },
+      "other": {
+        "label": "Nyingine",
+        "description": "Kila kitu kingine."
+      }
+    },
+    "typeOptOuts": {
+      "title": "Aina za arifa",
+      "description": "Zima aina mahususi za arifa. Chochote unachoacha kikiwa kimewashwa hubaki kimewashwa.",
+      "inApp": "Ndani ya programu",
+      "push": "Kusukuma",
+      "email": "Barua pepe",
+      "failedLoad": "Haikuweza kupakia aina za arifa"
     }
   },
   "plannedNeeds": {
@@ -9915,7 +10104,9 @@
       "dayBooked": "Imehifadhiwa",
       "dayTimeOff": "Likizo",
       "dayClosed": "Imefungwa",
-      "dayNotSet": "Haijawekwa"
+      "dayNotSet": "Haijawekwa",
+      "statusUnavailable": "Haipatikani kwa sasa",
+      "statusUnavailableSub": "Msaidizi huyu amesitisha kazi mpya"
     },
     "faq": {
       "title": "Maswali Yanayoulizwa Mara kwa Mara"
@@ -10034,7 +10225,10 @@
       "providerBackOnline": "{{name}} amerudi mtandaoni.",
       "connectLiveCta": "Ungana na {{name}} moja kwa moja",
       "connectedLiveToast": "Imeunganishwa. Ujumbe wako unaofuata utaenda kwa {{name}} moja kwa moja.",
-      "escalationPanelAria": "Chaguo za kuinua msaada"
+      "escalationPanelAria": "Chaguo za kuinua msaada",
+      "helperOfflinePlain": "Hayuko mtandaoni. Acha ujumbe",
+      "oxsteedSupportPlain": "Usaidizi wa OxSteed",
+      "rateCurrencyNotRecorded": "Sarafu haijakumbukwa kwa kiwango hiki. Ithibitishe na msaidizi."
     },
     "messenger": {
       "message": "Ujumbe",
@@ -10231,7 +10425,148 @@
       "agreementOpenRecords": "Fungua mkataba wa kazi uliosainiwa kwa kazi hii",
       "agreementCreateRecords": "Tengeneza mkataba wa kazi uliosainiwa kwa kazi hii",
       "quoteFinishOnJob": "Maliza kuajiri kwenye ukurasa wa kazi",
-      "slotBookingDisabled": "Msaidizi huyu hapokei miadi kwa sasa."
+      "slotBookingDisabled": "Msaidizi huyu hapokei miadi kwa sasa.",
+      "bookingCancel": "Ghairi uhifadhi",
+      "guestOfflinePlain": "{{name}} hayuko mtandaoni sasa hivi. Acha ujumbe na atakurudia.",
+      "creditPayRemainder": "Credit inashughulikia {{credit}} kati ya {{total}}. {{remainder}} inabaki baada ya Credit.",
+      "creditPayRemainderCovered": "Credit inashughulikia kiasi kizima. Hakuna kinachobaki kulipwa.",
+      "creditPayRemainderShortfall": "Malipo haya yanatumia Credit pekee, kwa hivyo salio linalobaki linamaanisha hayawezi kukamilika kama inavyoonyeshwa.",
+      "v2AssistantName": "Msaidizi wa {{name}}",
+      "v2AssistantGreeting": "Habari! Ninaweza kujibu maswali kuhusu huduma za {{name}}, upatikanaji, na bei, au kuupeleka ujumbe wako moja kwa moja kwake.",
+      "v2HelperGreeting": "Habari! Niulize chochote kuhusu kazi, au tuma picha ya tatizo nami nitaliangalia.",
+      "v2AssistantFooter": "Unazungumza na msaidizi wa {{name}}. {{name}} anaweza kusoma na kujibu hapa wakati wowote.",
+      "v2ProtectionFooter": "Ujumbe huenda kwa {{name}} kwenye OxSteed. Weka malipo kwenye OxSteed ili ubaki umelindwa.",
+      "v2StatusOnline": "Yuko mtandaoni sasa",
+      "v2StatusAssistant": "Msaidizi hujibu mara moja",
+      "v2StatusOffline": "Hayuko mtandaoni sasa hivi",
+      "v2StatusMessage": "Tuma ujumbe",
+      "v2QuickAvailability": "Angalia upatikanaji",
+      "v2QuickPricing": "Uliza kuhusu bei",
+      "v2QuickQuote": "Pata nukuu ya bei",
+      "v2QuickPricingMessage": "Habari {{name}}, bei ingekuwaje kwa kazi hii?",
+      "v2QuickQuoteMessage": "Habari {{name}}, naweza kupata nukuu ya bei kwa kazi hii?",
+      "v2QuickAvailabilityMessage": "Habari {{name}}, unapatikana hivi karibuni? Ni nyakati zipi zinazokufaa?",
+      "v2Minimize": "Punguza gumzo",
+      "v2Restore": "Rejesha gumzo",
+      "v2OpenFullPage": "Fungua ukurasa mzima",
+      "v2Verified": "Kitambulisho kimethibitishwa",
+      "v2JobsDone": "Kazi {{count}} zimekamilika",
+      "v2YearsOnOxsteed": "Miaka {{count}} kwenye OxSteed",
+      "v2JobCardAria": "Fungua uhifadhi: {{title}}",
+      "v2MoreActions": "Vitendo zaidi",
+      "v2ToolQuote": "Nukuu ya bei",
+      "v2ToolSchedule": "Ratiba",
+      "v2ToolAgreement": "Mkataba",
+      "v2ToolPayment": "Malipo",
+      "v2ToolProof": "Uthibitisho wa malipo",
+      "v2ToolContact": "Mawasiliano"
+    },
+    "skillsTitle": "Ujuzi",
+    "licensesTitle": "Leseni na bima",
+    "insuranceTitle": "Bima",
+    "licenseExpires": "Inaisha {{date}}",
+    "redesign": {
+      "sections": {
+        "about": "Kuhusu",
+        "services": "Huduma",
+        "availability": "Upatikanaji",
+        "location": "Mahali",
+        "gallery": "Picha",
+        "trust": "Imani",
+        "skills": "Ujuzi",
+        "reviews": "Maoni",
+        "reliability": "Kutegemewa",
+        "faqs": "Maswali Yanayoulizwa Mara kwa Mara",
+        "policies": "Sera"
+      },
+      "about": {
+        "emptySummary": "Hakuna wasifu bado",
+        "emptyBody": "{{name}} hajaongeza utambulisho bado. Uliza kuhusu uzoefu na kazi za awali kabla ya kuweka nafasi.",
+        "askExperience": "Uliza kuhusu uzoefu"
+      },
+      "services": {
+        "none": "0 zimeorodheshwa",
+        "summary_one": "Huduma {{count}}, kuanzia {{price}}",
+        "summary_other": "Huduma {{count}}, kuanzia {{price}}",
+        "count_one": "Huduma {{count}}",
+        "count_other": "Huduma {{count}}",
+        "emptyTitle": "Hakuna huduma zilizoorodheshwa bado",
+        "emptyBody": "Mtumie {{name}} ujumbe kuuliza anachoweza kufanya na kupata nukuu ya bei kabla ya kuweka nafasi."
+      },
+      "availability": {
+        "notAvailable": "Hapatikani sasa hivi"
+      },
+      "location": {
+        "notListed": "Haijaorodheshwa"
+      },
+      "gallery": {
+        "none": "Hakuna picha bado",
+        "count_one": "Picha {{count}}",
+        "count_other": "Picha {{count}}",
+        "emptyTitle": "Hakuna picha bado",
+        "emptyBody": "Mwombe {{name}} ashiriki picha za kazi za hivi karibuni."
+      },
+      "trust": {
+        "idVerified": "Kitambulisho kimethibitishwa",
+        "idNotVerified": "Kitambulisho bado hakijathibitishwa",
+        "licensed": "Ana leseni",
+        "insured": "Ana bima",
+        "idVerifiedBody": "Kitambulisho cha serikali kimekaguliwa na OxSteed.",
+        "idNotVerifiedBody": "Msaidizi huyu bado hajathibitisha utambulisho wake.",
+        "noLicenses": "Hakuna leseni zilizoorodheshwa kwenye wasifu huu.",
+        "noInsurance": "Hakuna bima iliyoorodheshwa kwenye wasifu huu."
+      },
+      "skills": {
+        "none": "Hakuna ujuzi ulioorodheshwa",
+        "count_one": "Ujuzi {{count}}",
+        "count_other": "Ujuzi {{count}}",
+        "emptyTitle": "Hakuna ujuzi ulioorodheshwa bado",
+        "emptyBody": "Mwulize {{name}} anachobobea."
+      },
+      "reviews": {
+        "summary_one": "{{rating}} kutoka oni {{count}}",
+        "summary_other": "{{rating}} kutoka maoni {{count}}",
+        "emptyTitle": "Hakuna maoni bado",
+        "emptyBody": "Maoni huonekana baada ya kazi za OxSteed kukamilika, kwa hivyo wasaidizi wapya huanza bila ukadiriaji."
+      },
+      "reliability": {
+        "none": "Hakuna historia ya uhifadhi bado",
+        "emptyTitle": "Hakuna historia ya uhifadhi bado",
+        "emptyBody": "Kazi zilizokamilika, kughairiwa, na historia ya majibu vitaonekana hapa mara msaidizi huyu atakapoanza kazi."
+      },
+      "faqs": {
+        "none": "Hakuna maswali yaliyojibiwa",
+        "count": "{{count}} yamejibiwa",
+        "emptyTitle": "Hakuna maswali yaliyojibiwa bado",
+        "emptyBody": "Mtumie {{name}} ujumbe wenye swali lako na jibu linaweza kuonekana hapa."
+      },
+      "policies": {
+        "count_one": "Sera {{count}}",
+        "count_other": "Sera {{count}}"
+      },
+      "stats": {
+        "response": "Muda wa kawaida wa kujibu",
+        "replyRate": "Kiwango cha kujibu {{rate}}%",
+        "radius": "Wigo wa huduma"
+      },
+      "hero": {
+        "newHelperTagline": "Msaidizi mpya kwenye OxSteed. Wasifu bado unajazwa."
+      },
+      "rail": {
+        "contactForPricing": "Wasiliana kwa bei",
+        "askForQuote": "Omba nukuu ya bei",
+        "identityPending": "Utambulisho bado haujathibitishwa",
+        "servesWithin": "Hutoa huduma ndani ya {{radius}} kutoka {{place}}",
+        "servesWithinNoPlace": "Hutoa huduma ndani ya {{radius}}",
+        "otherWayTitle": "Unahitaji ifanywe kwa njia nyingine?",
+        "otherWayBody": "Eleza kazi mara moja na waache wasaidizi wakujie, au itangaze kama kazi iliyo wazi."
+      },
+      "report": {
+        "footerLink": "Kuna tatizo na wasifu huu? Ripoti wasifu huu"
+      },
+      "nav": {
+        "aria": "Sehemu za wasifu"
+      }
     }
   },
   "disputes": {
