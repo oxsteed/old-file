@@ -38504,7 +38504,10 @@
     "outboxRowLabel": "{{attempts}} majaribio · {{error}}",
     "outboxRetryOne": "Jaribu tena",
     "outboxRetryAll": "Jaribu zote tena",
-    "outboxFailedCount": "Arifa za ujumbe zisizofika: {{count}}"
+    "outboxFailedCount": "Arifa za ujumbe zisizofika: {{count}}",
+    "blockStepupTitle": "Thibitisha kuzuia mazungumzo haya",
+    "blockStepupBody": "Kuzuia au kufungulia mazungumzo kunahitaji uthibitishaji mpya. Weka msimbo wa tarakimu 6 kutoka programu yako ya uthibitishaji.",
+    "blockStepupCode": "Msimbo wa uthibitishaji"
   },
   "superCountryPacks": {
     "activate": "Washa",
@@ -39363,7 +39366,10 @@
     "type.all": "Aina Zote",
     "type.dataAccess": "Ufikiaji wa Data",
     "type.deletion": "Ufutaji",
-    "type.optOut": "Chagua Kutoka"
+    "type.optOut": "Chagua Kutoka",
+    "modal.prepareDownload": "Andaa upakuaji salama",
+    "modal.downloadPrepared": "Upakuaji salama umeandaliwa na arifa imetumwa",
+    "modal.downloadFailed": "Imeshindwa kuandaa upakuaji salama"
   },
   "adminConsultingDashboard": {
     "areas.acquisitionPreparation": "maandalizi ya upatikanaji",

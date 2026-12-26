@@ -38643,7 +38643,10 @@
     "tryAgain": "Tekrar deneyin",
     "unknownSender": "Bilinmiyor",
     "updatedAt": "{{time}} güncellendi",
-    "whyPlaceholder": "Erişime neden ihtiyacınız var? (en az 10 karakter)"
+    "whyPlaceholder": "Erişime neden ihtiyacınız var? (en az 10 karakter)",
+    "blockStepupTitle": "Bu konuşmayı engellemeyi doğrulayın",
+    "blockStepupBody": "Bir konuşmayı engellemek veya engelini kaldırmak yeni bir kimlik doğrulama gerektirir. Kimlik doğrulayıcı uygulamanızdaki 6 haneli kodu girin.",
+    "blockStepupCode": "Kimlik doğrulayıcı kodu"
   },
   "superCountryPacks": {
     "activate": "Etkinleştir",
@@ -39502,7 +39505,10 @@
     "type.all": "Tüm Türler",
     "type.dataAccess": "Veri Erişimi",
     "type.deletion": "Silme",
-    "type.optOut": "Vazgeçme"
+    "type.optOut": "Vazgeçme",
+    "modal.prepareDownload": "Güvenli indirmeyi hazırlayın",
+    "modal.downloadPrepared": "Güvenli indirme hazırlandı ve bildirim gönderildi",
+    "modal.downloadFailed": "Güvenli indirme hazırlanamadı"
   },
   "adminConsultingDashboard": {
     "areas.acquisitionPreparation": "satın alma hazırlığı",

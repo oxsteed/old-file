@@ -38643,7 +38643,10 @@
     "tryAgain": "पुनः प्रयास करें",
     "unknownSender": "अज्ञात",
     "updatedAt": "{{time}} को अपडेट किया गया",
-    "whyPlaceholder": "आपको एक्सेस क्यों चाहिए? (न्यूनतम 10 अक्षर)"
+    "whyPlaceholder": "आपको एक्सेस क्यों चाहिए? (न्यूनतम 10 अक्षर)",
+    "blockStepupTitle": "इस वार्तालाप को ब्लॉक करना सत्यापित करें",
+    "blockStepupBody": "किसी वार्तालाप को ब्लॉक या अनब्लॉक करने के लिए नया प्रमाणीकरण आवश्यक है। अपने ऑथेंटिकेटर ऐप से 6 अंकों का कोड दर्ज करें।",
+    "blockStepupCode": "ऑथेंटिकेटर कोड"
   },
   "superCountryPacks": {
     "activate": "सक्रिय करें",
@@ -39502,7 +39505,10 @@
     "type.all": "सभी प्रकार",
     "type.dataAccess": "डेटा एक्सेस",
     "type.deletion": "हटाना",
-    "type.optOut": "ऑप्ट-आउट"
+    "type.optOut": "ऑप्ट-आउट",
+    "modal.prepareDownload": "सुरक्षित डाउनलोड तैयार करें",
+    "modal.downloadPrepared": "सुरक्षित डाउनलोड तैयार किया गया और सूचना भेज दी गई",
+    "modal.downloadFailed": "सुरक्षित डाउनलोड तैयार करने में विफल"
   },
   "adminConsultingDashboard": {
     "areas.acquisitionPreparation": "अधिग्रहण तैयारी",

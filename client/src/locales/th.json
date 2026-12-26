@@ -38643,7 +38643,10 @@
     "tryAgain": "ลองอีกครั้ง",
     "unknownSender": "ไม่ทราบ",
     "updatedAt": "อัปเดตเมื่อ {{time}}",
-    "whyPlaceholder": "ท่านต้องการเข้าถึงเพราะเหตุใด (อย่างน้อย 10 ตัวอักษร)"
+    "whyPlaceholder": "ท่านต้องการเข้าถึงเพราะเหตุใด (อย่างน้อย 10 ตัวอักษร)",
+    "blockStepupTitle": "ยืนยันการบล็อกบทสนทนานี้",
+    "blockStepupBody": "การบล็อกหรือเลิกบล็อกบทสนทนาต้องมีการยืนยันตัวตนใหม่ กรุณากรอกรหัส 6 หลักจากแอปยืนยันตัวตนของคุณ",
+    "blockStepupCode": "รหัสจากแอปยืนยันตัวตน"
   },
   "superCountryPacks": {
     "activate": "เปิดใช้งาน",
@@ -39502,7 +39505,10 @@
     "type.all": "ประเภททั้งหมด",
     "type.dataAccess": "การเข้าถึงข้อมูล",
     "type.deletion": "การลบ",
-    "type.optOut": "การเลือกไม่รับ"
+    "type.optOut": "การเลือกไม่รับ",
+    "modal.prepareDownload": "เตรียมการดาวน์โหลดที่ปลอดภัย",
+    "modal.downloadPrepared": "เตรียมการดาวน์โหลดที่ปลอดภัยเรียบร้อยแล้ว และส่งการแจ้งเตือนแล้ว",
+    "modal.downloadFailed": "ไม่สามารถเตรียมการดาวน์โหลดที่ปลอดภัยได้"
   },
   "adminConsultingDashboard": {
     "areas.acquisitionPreparation": "การเตรียมการเข้าซื้อกิจการ",

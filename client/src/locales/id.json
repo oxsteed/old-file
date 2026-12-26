@@ -38643,7 +38643,10 @@
     "tryAgain": "Coba lagi",
     "unknownSender": "Tidak dikenal",
     "updatedAt": "Diperbarui {{time}}",
-    "whyPlaceholder": "Mengapa Anda memerlukan akses? (min 10 karakter)"
+    "whyPlaceholder": "Mengapa Anda memerlukan akses? (min 10 karakter)",
+    "blockStepupTitle": "Verifikasi pemblokiran percakapan ini",
+    "blockStepupBody": "Memblokir atau membuka blokir percakapan memerlukan autentikasi baru. Masukkan kode 6 digit dari aplikasi autentikator Anda.",
+    "blockStepupCode": "Kode autentikator"
   },
   "superCountryPacks": {
     "activate": "Aktifkan",
@@ -39502,7 +39505,10 @@
     "type.all": "Semua Jenis",
     "type.dataAccess": "Akses Data",
     "type.deletion": "Penghapusan",
-    "type.optOut": "Opt-Out"
+    "type.optOut": "Opt-Out",
+    "modal.prepareDownload": "Siapkan unduhan aman",
+    "modal.downloadPrepared": "Unduhan aman disiapkan dan pemberitahuan terkirim",
+    "modal.downloadFailed": "Gagal menyiapkan unduhan aman"
   },
   "adminConsultingDashboard": {
     "areas.acquisitionPreparation": "persiapan akuisisi",

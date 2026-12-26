@@ -38642,7 +38642,10 @@
     "tryAgain": "Erneut versuchen",
     "unknownSender": "Unbekannt",
     "updatedAt": "Aktualisiert {{time}}",
-    "whyPlaceholder": "Warum benötigen Sie Zugriff? (min. 10 Zeichen)"
+    "whyPlaceholder": "Warum benötigen Sie Zugriff? (min. 10 Zeichen)",
+    "blockStepupTitle": "Blockieren dieser Unterhaltung bestätigen",
+    "blockStepupBody": "Das Blockieren oder Aufheben der Blockierung einer Unterhaltung erfordert eine frische Authentifizierung. Geben Sie den 6-stelligen Code aus Ihrer Authenticator-App ein.",
+    "blockStepupCode": "Authenticator-Code"
   },
   "superCountryPacks": {
     "activate": "Aktivieren",
@@ -39501,7 +39504,10 @@
     "type.all": "Alle Typen",
     "type.dataAccess": "Datenauskunft",
     "type.deletion": "Löschung",
-    "type.optOut": "Widerspruch"
+    "type.optOut": "Widerspruch",
+    "modal.prepareDownload": "Sicheren Download vorbereiten",
+    "modal.downloadPrepared": "Sicherer Download vorbereitet und Benachrichtigung gesendet",
+    "modal.downloadFailed": "Der sichere Download konnte nicht vorbereitet werden"
   },
   "adminConsultingDashboard": {
     "areas.acquisitionPreparation": "Vorbereitung auf Übernahme",

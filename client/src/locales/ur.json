@@ -38642,7 +38642,10 @@
     "tryAgain": "دوبارہ کوشش کریں",
     "unknownSender": "نامعلوم",
     "updatedAt": "{{time}} کو اپ ڈیٹ ہوا",
-    "whyPlaceholder": "آپ کو رسائی کیوں درکار ہے؟ (کم از کم 10 حروف)"
+    "whyPlaceholder": "آپ کو رسائی کیوں درکار ہے؟ (کم از کم 10 حروف)",
+    "blockStepupTitle": "اس گفتگو کو بلاک کرنے کی تصدیق کریں",
+    "blockStepupBody": "کسی گفتگو کو بلاک یا ان بلاک کرنے کے لیے نئی تصدیق درکار ہے۔ اپنی آتھنٹیکیٹر ایپ سے 6 ہندسوں کا کوڈ درج کریں۔",
+    "blockStepupCode": "آتھنٹیکیٹر کوڈ"
   },
   "superCountryPacks": {
     "activate": "فعال کریں",
@@ -39501,7 +39504,10 @@
     "type.all": "تمام اقسام",
     "type.dataAccess": "ڈیٹا رسائی",
     "type.deletion": "حذف",
-    "type.optOut": "آپٹ آؤٹ"
+    "type.optOut": "آپٹ آؤٹ",
+    "modal.prepareDownload": "محفوظ ڈاؤن لوڈ تیار کریں",
+    "modal.downloadPrepared": "محفوظ ڈاؤن لوڈ تیار ہو گیا اور نوٹس بھیج دیا گیا",
+    "modal.downloadFailed": "محفوظ ڈاؤن لوڈ تیار نہیں ہو سکا"
   },
   "adminConsultingDashboard": {
     "areas.acquisitionPreparation": "حصول کی تیاری",

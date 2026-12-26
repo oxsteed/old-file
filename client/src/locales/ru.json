@@ -38642,7 +38642,10 @@
     "tryAgain": "Повторить",
     "unknownSender": "Неизвестно",
     "updatedAt": "Обновлено {{time}}",
-    "whyPlaceholder": "Зачем вам нужен доступ? (мин. 10 символов)"
+    "whyPlaceholder": "Зачем вам нужен доступ? (мин. 10 символов)",
+    "blockStepupTitle": "Подтвердите блокировку этой беседы",
+    "blockStepupBody": "Блокировка или разблокировка беседы требует повторной аутентификации. Введите 6-значный код из вашего приложения-аутентификатора.",
+    "blockStepupCode": "Код аутентификатора"
   },
   "superCountryPacks": {
     "activate": "Активировать",
@@ -39501,7 +39504,10 @@
     "type.all": "Все типы",
     "type.dataAccess": "Доступ к данным",
     "type.deletion": "Удаление",
-    "type.optOut": "Отказ"
+    "type.optOut": "Отказ",
+    "modal.prepareDownload": "Подготовить защищённую загрузку",
+    "modal.downloadPrepared": "Защищённая загрузка подготовлена, уведомление отправлено",
+    "modal.downloadFailed": "Не удалось подготовить защищённую загрузку"
   },
   "adminConsultingDashboard": {
     "areas.acquisitionPreparation": "подготовка к поглощению",

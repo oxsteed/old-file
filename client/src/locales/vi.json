@@ -38643,7 +38643,10 @@
     "tryAgain": "Thử lại",
     "unknownSender": "Không xác định",
     "updatedAt": "Đã cập nhật {{time}}",
-    "whyPlaceholder": "Tại sao quý khách cần truy cập? (tối thiểu 10 ký tự)"
+    "whyPlaceholder": "Tại sao quý khách cần truy cập? (tối thiểu 10 ký tự)",
+    "blockStepupTitle": "Xác minh việc chặn cuộc trò chuyện này",
+    "blockStepupBody": "Việc chặn hoặc bỏ chặn một cuộc trò chuyện yêu cầu xác thực mới. Nhập mã 6 chữ số từ ứng dụng xác thực của bạn.",
+    "blockStepupCode": "Mã xác thực"
   },
   "superCountryPacks": {
     "activate": "Kích hoạt",
@@ -39502,7 +39505,10 @@
     "type.all": "Tất cả các loại",
     "type.dataAccess": "Truy cập dữ liệu",
     "type.deletion": "Xóa",
-    "type.optOut": "Từ chối"
+    "type.optOut": "Từ chối",
+    "modal.prepareDownload": "Chuẩn bị tải xuống an toàn",
+    "modal.downloadPrepared": "Đã chuẩn bị tải xuống an toàn và đã gửi thông báo",
+    "modal.downloadFailed": "Không thể chuẩn bị tải xuống an toàn"
   },
   "adminConsultingDashboard": {
     "areas.acquisitionPreparation": "chuẩn bị mua lại",

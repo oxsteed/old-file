@@ -38643,7 +38643,10 @@
     "tryAgain": "再试一次",
     "unknownSender": "未知",
     "updatedAt": "已更新{{time}}",
-    "whyPlaceholder": "您为什么需要访问权限？ （最少10个字符）"
+    "whyPlaceholder": "您为什么需要访问权限？ （最少10个字符）",
+    "blockStepupTitle": "验证屏蔽此对话",
+    "blockStepupBody": "屏蔽或取消屏蔽对话需要重新进行身份验证。请输入身份验证器应用中的 6 位代码。",
+    "blockStepupCode": "身份验证器代码"
   },
   "superCountryPacks": {
     "activate": "激活",
@@ -39502,7 +39505,10 @@
     "type.all": "所有类型",
     "type.dataAccess": "数据访问",
     "type.deletion": "删除",
-    "type.optOut": "选择退出"
+    "type.optOut": "选择退出",
+    "modal.prepareDownload": "准备安全下载",
+    "modal.downloadPrepared": "安全下载已准备好，通知已发送",
+    "modal.downloadFailed": "准备安全下载失败"
   },
   "adminConsultingDashboard": {
     "areas.acquisitionPreparation": "收购准备",

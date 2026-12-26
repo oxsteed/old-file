@@ -38643,7 +38643,10 @@
     "tryAgain": "Riprova",
     "unknownSender": "Sconosciuto",
     "updatedAt": "Aggiornato {{time}}",
-    "whyPlaceholder": "Perché Le serve l'accesso? (min 10 caratteri)"
+    "whyPlaceholder": "Perché Le serve l'accesso? (min 10 caratteri)",
+    "blockStepupTitle": "Verifica il blocco di questa conversazione",
+    "blockStepupBody": "Il blocco o lo sblocco di una conversazione richiede una nuova autenticazione. Inserisci il codice a 6 cifre dalla tua app di autenticazione.",
+    "blockStepupCode": "Codice di autenticazione"
   },
   "superCountryPacks": {
     "activate": "Attiva",
@@ -39502,7 +39505,10 @@
     "type.all": "Tutti i tipi",
     "type.dataAccess": "Accesso ai dati",
     "type.deletion": "Cancellazione",
-    "type.optOut": "Rinuncia"
+    "type.optOut": "Rinuncia",
+    "modal.prepareDownload": "Prepara il download sicuro",
+    "modal.downloadPrepared": "Download sicuro preparato e avviso inviato",
+    "modal.downloadFailed": "Impossibile preparare il download sicuro"
   },
   "adminConsultingDashboard": {
     "areas.acquisitionPreparation": "preparazione all'acquisizione",

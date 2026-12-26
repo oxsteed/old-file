@@ -38643,7 +38643,10 @@
     "tryAgain": "আবার চেষ্টা করুন",
     "unknownSender": "অজানা",
     "updatedAt": "আপডেট {{time}}",
-    "whyPlaceholder": "আপনার অ্যাক্সেস কেন প্রয়োজন? (সর্বনিম্ন ১০ অক্ষর)"
+    "whyPlaceholder": "আপনার অ্যাক্সেস কেন প্রয়োজন? (সর্বনিম্ন ১০ অক্ষর)",
+    "blockStepupTitle": "এই কথোপকথন ব্লক করা যাচাই করুন",
+    "blockStepupBody": "একটি কথোপকথন ব্লক বা আনব্লক করতে নতুন প্রমাণীকরণ প্রয়োজন। আপনার প্রমাণীকরণকারী অ্যাপ থেকে ৬-সংখ্যার কোডটি লিখুন।",
+    "blockStepupCode": "প্রমাণীকরণকারী কোড"
   },
   "superCountryPacks": {
     "activate": "সক্রিয় করুন",
@@ -39502,7 +39505,10 @@
     "type.all": "সকল প্রকার",
     "type.dataAccess": "ডেটা অ্যাক্সেস",
     "type.deletion": "মুছে ফেলা",
-    "type.optOut": "অপ্ট-আউট"
+    "type.optOut": "অপ্ট-আউট",
+    "modal.prepareDownload": "নিরাপদ ডাউনলোড প্রস্তুত করুন",
+    "modal.downloadPrepared": "নিরাপদ ডাউনলোড প্রস্তুত করা হয়েছে এবং বিজ্ঞপ্তি পাঠানো হয়েছে",
+    "modal.downloadFailed": "নিরাপদ ডাউনলোড প্রস্তুত করতে ব্যর্থ হয়েছে"
   },
   "adminConsultingDashboard": {
     "areas.acquisitionPreparation": "অধিগ্রহণ প্রস্তুতি",

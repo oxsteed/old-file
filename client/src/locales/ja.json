@@ -38642,7 +38642,10 @@
     "tryAgain": "もう一度試す",
     "unknownSender": "不明",
     "updatedAt": "{{time}}に更新",
-    "whyPlaceholder": "アクセスが必要な理由は？（10文字以上）"
+    "whyPlaceholder": "アクセスが必要な理由は？（10文字以上）",
+    "blockStepupTitle": "この会話のブロックを確認",
+    "blockStepupBody": "会話をブロックまたはブロック解除するには、新たな認証が必要です。認証アプリの6桁のコードを入力してください。",
+    "blockStepupCode": "認証アプリのコード"
   },
   "superCountryPacks": {
     "activate": "有効化",
@@ -39501,7 +39504,10 @@
     "type.all": "すべての種別",
     "type.dataAccess": "データアクセス",
     "type.deletion": "削除",
-    "type.optOut": "オプトアウト"
+    "type.optOut": "オプトアウト",
+    "modal.prepareDownload": "安全なダウンロードを準備",
+    "modal.downloadPrepared": "安全なダウンロードを準備し、通知を送信しました",
+    "modal.downloadFailed": "安全なダウンロードの準備に失敗しました"
   },
   "adminConsultingDashboard": {
     "areas.acquisitionPreparation": "買収準備",
