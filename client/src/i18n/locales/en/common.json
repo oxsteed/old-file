@@ -8497,5 +8497,137 @@
     "reportedMinorUnits": "reported smallest-unit amount",
     "perCurrency": "Reported by currency",
     "metricUnknown": "Status unavailable"
+  },
+  "investorDashboard": {
+    "freshness": {
+      "sources": {
+        "franchise_applications": "Franchise applications"
+      },
+      "recordsUnverified": "No records returned. Data completeness has not been confirmed."
+    }
+  },
+  "affiliateQueues": {
+    "loadedRecords": "{{count}} records loaded",
+    "ownCommission": "A different administrator must decide your own commission."
+  },
+  "affiliateDashboard": {
+    "workspace": {
+      "periodPreview": "UTC period: {{from}} to {{to}} (end exclusive, or current time for this month).",
+      "grossCommission": "Gross commission",
+      "recentPayouts": "Recent payouts · all programs",
+      "invalidPeriod": "Choose a valid past or current month.",
+      "pendingNotGuaranteed": "Subject to claim eligibility",
+      "allPrograms": "Account overview · all programs",
+      "selectProgram": "Select a program",
+      "settings": "Program closure",
+      "catalog": "Kits & catalog",
+      "fulfillment": "Orders & returns",
+      "earnings": "Earnings & statements",
+      "referrals": "Referral links & outcomes",
+      "overview": "Overview",
+      "sections": "Partner workspace"
+    }
+  },
+  "lender": {
+    "admin": {
+      "ov": {
+        "identityStatus": {
+          "required": "Required",
+          "pending": "Pending",
+          "verified": "Verified"
+        },
+        "noLoadedSweepFailures": "No open sweep failures were returned.",
+        "directoryScope": "{{count}} lender profiles loaded; up to 500 recent profiles.",
+        "queueScope": "Loaded {{count}} records; up to 100 per queue.",
+        "loadedDue": "Loaded due payouts not yet queued",
+        "loadedPending": "Loaded queue items, not a global total",
+        "permissionRequired": "You do not have the permission required for this action or read.",
+        "closeCheck": "Request early closure of raise {{id}}? The server checks its current status before allowing closure.",
+        "invalidRaise": "Enter a title, exact positive USD goal, valid rate and term.",
+        "confirmRaise": "Create draft {{title}} with goal {{goal}}, annual rate {{rate}} basis points and term {{term}} months?",
+        "confirmInvite": "Propose an invitation for {{email}}? A different administrator must approve sending it.",
+        "confirmAction": "{{action}} for {{record}}. Amount: {{amount}}.",
+        "confirmTitle": "Confirm administrative action"
+      }
+    },
+    "setup": {
+      "withdrawalStatus": {
+        "cancelled": "Cancelled",
+        "rejected": "Rejected",
+        "released": "Released",
+        "pending_second_approval": "Awaiting second approval",
+        "pending_first_approval": "Awaiting first approval",
+        "notice_period": "Notice period"
+      },
+      "retryWithdrawal": "Retry same withdrawal",
+      "withdrawalUnknown": "The withdrawal request outcome could not be confirmed. Retry the same request rather than create another.",
+      "withdrawalConfirm": "Confirm withdrawal request",
+      "withdrawalReviewDetails": "Request {{amount}} from {{position}} ({{kind}}).",
+      "withdrawalReview": "Review withdrawal request",
+      "withdrawalInvalid": "Enter a valid USD amount within the selected position.",
+      "noActivePosition": "No active position is available for withdrawal.",
+      "bankLinked": "Bank account linked · ending {{lastFour}}",
+      "reviewAgreement": "Review agreement",
+      "agreementVersion": "Current agreement version {{version}}",
+      "agreementSigned": "Signed version {{version}}"
+    },
+    "invite": {
+      "restart": "Start invitation verification again",
+      "steps": {
+        "done": "Complete",
+        "email": "Verify and create",
+        "invite": "Invitation"
+      }
+    },
+    "dashboard": {
+      "noTax": "No tax statements recorded yet.",
+      "noWithdrawals": "No withdrawal requests recorded.",
+      "noPayout": "No upcoming payout is recorded.",
+      "noPositions": "No positions recorded yet."
+    },
+    "calculator": {
+      "invalidTerms": "The terms or remaining capacity cannot be calculated precisely.",
+      "illustrationNotice": "Illustration only. Returns and dates assume the stated terms and full repayment; they are not guaranteed."
+    },
+    "raise": {
+      "status": {
+        "pending_open_approval": "Awaiting approval",
+        "draft": "Draft",
+        "closed": "Closed",
+        "fully_funded": "Fully funded",
+        "open": "Open"
+      },
+      "paymentSubmitted": "Payment submitted. Check your position for confirmation; interest begins only after funds are confirmed.",
+      "retryReservation": "Retry same reservation",
+      "fundingUnknown": "We could not confirm the reservation outcome. Retry the same request or check your dashboard before creating another.",
+      "confirmReservation": "Confirm reservation",
+      "reviewDetails": "Reserve {{amount}} with a {{interval}}-month payout interval using {{method}}.",
+      "reviewTitle": "Review reservation",
+      "reserved": "Reserved",
+      "funded": "Already funded",
+      "remaining": "Remaining capacity"
+    },
+    "raises": {
+      "empty": "No open raises are available right now.",
+      "intro": "Review available raises and their terms before estimating returns."
+    },
+    "common": {
+      "actionFailed": "The action could not be confirmed.",
+      "loadFailed": "Unable to load this information.",
+      "cancel": "Cancel",
+      "retry": "Retry"
+    }
+  },
+  "invest": {
+    "application": {
+      "reapply": "Start a new application"
+    },
+    "common": {
+      "draftOutcomeUnknown": "The draft outcome could not be confirmed. Check your raises before trying to create it again.",
+      "agreementReapply": "An approved application cannot accept a new agreement here. If you have no live commitment, you can withdraw it and start a new application.",
+      "agreementRead": "I have read the controlling agreement shown above.",
+      "agreementUnavailable": "The current agreement cannot be reviewed or verified here. Acceptance and investment actions that require it are unavailable until the controlling agreement is accessible.",
+      "sectionLoadFailed": "This information could not be loaded. Try again before continuing."
+    }
   }
 }

@@ -16,15 +16,19 @@ import PageShell from '../../components/PageShell';
 import EmptyState from '../../components/EmptyState';
 import { Inbox } from 'lucide-react';
 import {
-  getOpportunity, getOpportunityPreview, submitOpportunityForReview,
+  getOpportunity, getOpportunityPreview, submitOpportunityForReview, listMyOpportunities,
   listQuestions, answerQuestion, listUpdates, createUpdate, publishUpdate,
   listAmendments, createAmendment, proposeAmendment,
   listAgreementVersions, createAgreementVersion,
 } from '../../api/invest';
-import { investAccessFromProjection, formatInvestCents, fundingProgress, opportunityStatusLabel, amendmentStatusLabel, updateStatusLabel } from '../../utils/invest';
-import { InvestAnswers, InvestVerificationNote, InvestError, InvestLoading, InvestNotice, InvestSection, InvestField, formatInvestDate, investButtonClassName, investInputClassName, investSecondaryButtonClassName } from './InvestShared';
+import { investAccessFromProjection } from '../../utils/invest';
+import { opportunityStatusLabel, amendmentStatusLabel, updateStatusLabel, InvestPageScope, useInvestLifecycle, investList, investRecord, projectionPending, formatInvestCents, fundingProgress, InvestAnswers, InvestVerificationNote, InvestError, InvestLoading, InvestNotice, InvestSection, InvestField, formatInvestDate, investButtonClassName, investInputClassName, investSecondaryButtonClassName } from './InvestShared';
 
 export default function InvestEntityManagePage() {
+  return <InvestPageScope Content={InvestEntityManagePageContent} />;
+}
+function InvestEntityManagePageContent() {
+  const life = useInvestLifecycle();
   const { id } = useParams();
   const { user } = useAuth();
   const { t } = useTranslation();
@@ -48,9 +52,13 @@ export default function InvestEntityManagePage() {
   const [agreementBody, setAgreementBody] = useState('');
 
   const load = useCallback(async () => {
-    setLoading(true);
+    const token = life.readStart();
+    setLoading(true); setDetail(null); setQuestions([]); setUpdates([]); setAmendments([]); setVersions([]); setPreview(null);
     setError(null);
     try {
+      const mine = await listMyOpportunities();
+      if (!life.readCurrent(token)) return;
+      if (!investList(mine?.opportunities).some(opp => String(opp.id) === String(id))) throw new Error('Raise not in current entity scope');
       const [detailData, questionData, updateData, amendmentData, versionData] = await Promise.all([
         getOpportunity(id),
         listQuestions(id),
@@ -58,32 +66,36 @@ export default function InvestEntityManagePage() {
         listAmendments(id),
         listAgreementVersions(id),
       ]);
-      setDetail(detailData);
-      setQuestions(Array.isArray(questionData?.questions) ? questionData.questions : []);
-      setUpdates(Array.isArray(updateData?.updates) ? updateData.updates : []);
-      setAmendments(Array.isArray(amendmentData?.amendments) ? amendmentData.amendments : []);
-      setVersions(Array.isArray(versionData?.agreementVersions) ? versionData.agreementVersions : []);
+      if (!life.readCurrent(token)) return;
+      investRecord(detailData?.opportunity,id); setDetail(detailData);
+      setQuestions(investList(questionData?.questions).filter(row => String(row.opportunityId) === String(id)));
+      setUpdates(investList(updateData?.updates).filter(row => String(row.opportunityId) === String(id)));
+      setAmendments(investList(amendmentData?.amendments).filter(row => String(row.opportunityId) === String(id)));
+      setVersions(investList(versionData?.agreementVersions).filter(row => String(row.opportunityId) === String(id)));
     } catch (e) {
-      setError(e?.response?.data?.error || e.message || t('invest.entity.manage.error.loadFailed'));
+      if (life.readCurrent(token)) setError(e?.response?.data?.error || e.message || t('invest.entity.manage.error.loadFailed'));
     } finally {
-      setLoading(false);
+      if (life.readCurrent(token)) setLoading(false);
     }
-  }, [id, t]);
+  }, [id, t, life]);
 
-  useEffect(() => { if (access.investEnabled) load(); else if (projection) setLoading(false); }, [access.investEnabled, projection, load]);
+  useEffect(() => { if (access.investEnabled) load(); else if (!projectionPending(projection)) setLoading(false); return () => life.invalidate(); }, [access.investEnabled, projection, load, life]);
 
   const run = async (fn, successKey) => {
+    if (loading || error || !access.investEnabled || String(detail?.opportunity?.id) !== String(id)) return;
+    const token = life.actionStart(); if (!token) return;
     setBusy(true);
     setNotice(null);
     setActionError(null);
     try {
       await fn();
+      if (!life.actionCurrent(token)) return;
       if (successKey) setNotice(t(successKey));
       await load();
     } catch (e) {
-      setActionError(e?.response?.data?.error || e.message || t('invest.entity.manage.error.actionFailed'));
+      if (life.actionCurrent(token)) setActionError(e?.response?.data?.error || e.message || t('invest.entity.manage.error.actionFailed'));
     } finally {
-      setBusy(false);
+      life.actionFinish(token); if (life.alive()) setBusy(false);
     }
   };
 
@@ -94,30 +106,39 @@ export default function InvestEntityManagePage() {
   const answeredQuestions = questions.filter((q) => q.status !== 'open');
 
   const showPreview = async () => {
-    setBusy(true);
+    if (loading || error || !access.investEnabled || !opportunity) return;
+    const token = life.actionStart(); if (!token) return;
+    setBusy(true); setPreview(null);
     setActionError(null);
     try {
-      setPreview(await getOpportunityPreview(id));
+      const loaded = await getOpportunityPreview(id);
+      if (life.actionCurrent(token)) { investRecord(loaded?.opportunity,id); setPreview(loaded); }
     } catch (e) {
-      setActionError(e?.response?.data?.error || e.message || t('invest.entity.manage.error.previewFailed'));
+      if (life.actionCurrent(token)) setActionError(e?.response?.data?.error || e.message || t('invest.entity.manage.error.previewFailed'));
     } finally {
-      setBusy(false);
+      life.actionFinish(token); if (life.alive()) setBusy(false);
     }
   };
 
-  const submitForReview = () => run(
-    () => submitOpportunityForReview(id),
+  const submitForReview = () => opportunity?.status === 'draft' && opportunity.currentAgreementVersionId && run(
+    async () => { const result = await submitOpportunityForReview(id); const next = investRecord(result?.opportunity,id); if (next.status !== 'submitted' || result.published !== false) throw new Error('Review submission not confirmed'); },
     'invest.entity.manage.submitted',
   );
 
+  const scopedResult = (result, field, expectedId) => {
+    const record = investRecord(result?.[field], expectedId);
+    if (String(record.opportunityId) !== String(id)) throw new Error('Invest record scope mismatch');
+    return record;
+  };
   const submitAnswer = (questionId) => {
+    if (!questions.some(q => q.id === questionId && q.status === 'open')) return;
     const answer = (answers[questionId] || '').trim();
     if (!answer) {
       setActionError(t('invest.entity.manage.questions.answerRequired'));
       return;
     }
     return run(
-      () => answerQuestion(id, questionId, answer),
+      async () => { const record = scopedResult(await answerQuestion(id, questionId, answer), 'question',questionId); if (record.status !== 'answered') throw new Error('Answer not confirmed'); },
       'invest.entity.manage.questions.answered',
     );
   };
@@ -133,7 +154,7 @@ export default function InvestEntityManagePage() {
         title: updateForm.title.trim(),
         body: updateForm.body.trim(),
         dueAt: updateForm.dueAt ? new Date(updateForm.dueAt).toISOString() : null,
-      }).then(() => setUpdateForm({ title: '', body: '', dueAt: '' })),
+      }).then(result => { scopedResult(result, 'update'); if (life.alive()) setUpdateForm({ title: '', body: '', dueAt: '' }); }),
       'invest.entity.manage.updates.created',
     );
   };
@@ -148,19 +169,20 @@ export default function InvestEntityManagePage() {
       () => createAmendment(id, {
         changes: { summary: amendmentForm.summary.trim() },
         newAgreementVersionId: amendmentForm.newAgreementVersionId || null,
-      }).then(() => setAmendmentForm({ summary: '', newAgreementVersionId: '' })),
+      }).then(result => { scopedResult(result, 'amendment'); if (life.alive()) setAmendmentForm({ summary: '', newAgreementVersionId: '' }); }),
       'invest.entity.manage.amendments.created',
     );
   };
 
   const submitPropose = (amendmentId) => {
+    if (!amendments.some(a => a.id === amendmentId && a.status === 'draft')) return;
     const deadline = proposeDeadline[amendmentId];
     if (!deadline || Number.isNaN(new Date(deadline).getTime()) || new Date(deadline) <= new Date()) {
       setActionError(t('invest.entity.manage.amendments.deadlineRequired'));
       return;
     }
     return run(
-      () => proposeAmendment(id, amendmentId, new Date(deadline).toISOString()),
+      async () => { const record = scopedResult(await proposeAmendment(id, amendmentId, new Date(deadline).toISOString()), 'amendment',amendmentId); if (record.status !== 'proposed') throw new Error('Amendment proposal not confirmed'); },
       'invest.entity.manage.amendments.proposed',
     );
   };
@@ -172,21 +194,21 @@ export default function InvestEntityManagePage() {
       return;
     }
     return run(
-      () => createAgreementVersion(id, agreementBody.trim()).then(() => setAgreementBody('')),
+      () => createAgreementVersion(id, agreementBody.trim()).then(result => { scopedResult(result, 'agreementVersion'); if (life.alive()) setAgreementBody(''); }),
       'invest.entity.manage.agreements.created',
     );
   };
 
   return (
     <PageShell>
-      <div className="mx-auto max-w-5xl px-4 py-8">
+      <div className="invest-experience mx-auto max-w-5xl px-4 py-8">
         <h1 className="text-2xl font-bold text-fg-white">{t('invest.entity.manage.title')}</h1>
         {opportunity ? (
           <p className="mt-2 text-sm text-fg-gray-muted leading-relaxed">{opportunity.title}</p>
         ) : null}
 
-        {!projection && loading ? <InvestLoading label={t('invest.common.loading')} /> : null}
-        {projection && !access.investEnabled ? (
+        {(projectionPending(projection) || loading) ? <InvestLoading label={t('invest.common.loading')} /> : null}
+        {!projectionPending(projection) && !access.investEnabled ? (
           <div className="mt-6"><InvestNotice tone="warn">{t('invest.common.notAvailable')}</InvestNotice></div>
         ) : null}
         {error ? <div className="mt-6"><InvestError message={error} retryLabel={t('invest.common.retry')} onRetry={load} /></div> : null}
@@ -205,7 +227,7 @@ export default function InvestEntityManagePage() {
                 {' - '}
                 {t('invest.entity.manage.status.completed', { amount: formatInvestCents(progress.completedCents, 'USD') })}
                 {' - '}
-                {t('invest.entity.manage.status.progress', { percent: progress.percent })}
+                {t('invest.entity.manage.status.progress', { percent: progress.percent ?? '—' })}
               </p>
               <p className="text-xs text-fg-gray-muted">
                 {t('invest.entity.manage.status.deadline', { date: formatInvestDate(opportunity.deadlineAt) || t('invest.common.notSet') })}
@@ -223,7 +245,7 @@ export default function InvestEntityManagePage() {
                     <Link to={`/invest/entity/raises/${opportunity.id}/edit`} className={investSecondaryButtonClassName}>
                       {t('invest.entity.raises.card.edit')}
                     </Link>
-                    <button type="button" disabled={busy} onClick={submitForReview} className={investButtonClassName}>
+                    <button type="button" disabled={busy || !opportunity.currentAgreementVersionId} onClick={submitForReview} className={investButtonClassName}>
                       {t('invest.entity.raise.submitReview')}
                     </button>
                   </div>
@@ -319,7 +341,7 @@ export default function InvestEntityManagePage() {
                   </p>
                   {u.status !== 'published' ? (
                     <div className="mt-2">
-                      <button type="button" disabled={busy} onClick={() => run(() => publishUpdate(id, u.id), 'invest.entity.manage.updates.published')} className={investSecondaryButtonClassName}>
+                      <button type="button" disabled={busy} onClick={() => run(async () => { const record = scopedResult(await publishUpdate(id, u.id), 'update',u.id); if (record.status !== 'published') throw new Error('Publication not confirmed'); }, 'invest.entity.manage.updates.published')} className={investSecondaryButtonClassName}>
                         {t('invest.entity.manage.updates.publish')}
                       </button>
                     </div>

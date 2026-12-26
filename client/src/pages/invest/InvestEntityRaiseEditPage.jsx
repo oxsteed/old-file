@@ -22,9 +22,9 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../hooks/useAuth';
 import useAccessProjection from '../../hooks/useAccessProjection';
 import PageShell from '../../components/PageShell';
-import { getOpportunity, getOpportunityPreview, submitOpportunityForReview, updateOpportunity } from '../../api/invest';
-import { investAccessFromProjection, parseAmountToCents, formatInvestCents, opportunityStatusLabel } from '../../utils/invest';
-import { InvestAnswers, InvestVerificationNote, InvestError, InvestLoading, InvestNotice, InvestSection, InvestField, formatInvestDate, investButtonClassName, investInputClassName, investSecondaryButtonClassName } from './InvestShared';
+import { getOpportunity, getOpportunityPreview, submitOpportunityForReview, updateOpportunity, listMyOpportunities } from '../../api/invest';
+import { investAccessFromProjection } from '../../utils/invest';
+import { opportunityStatusLabel, InvestPageScope, useInvestLifecycle, investList, investRecord, projectionPending, investUsdInput, formatInvestCents, parseInvestUsd as parseAmountToCents, InvestAnswers, InvestVerificationNote, InvestError, InvestLoading, InvestNotice, InvestSection, InvestField, formatInvestDate, investButtonClassName, investInputClassName, investSecondaryButtonClassName } from './InvestShared';
 
 const EMPTY_FORM = {
   title: '',
@@ -42,15 +42,12 @@ const EMPTY_FORM = {
   relatedParties: '',
 };
 
-/** ISO timestamp to a local YYYY-MM-DD date-input value. */
+/** ISO timestamp to its UTC calendar date; unchanged timestamps are preserved. */
 function toDateInputValue(value) {
   if (!value) return '';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '';
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
+  return date.toISOString().slice(0,10);
 }
 
 function formFromOpportunity(opportunity) {
@@ -58,21 +55,25 @@ function formFromOpportunity(opportunity) {
   return {
     title: opportunity.title || '',
     purpose: opportunity.purpose || '',
-    target: opportunity.targetCents ? String(Number(opportunity.targetCents) / 100) : '',
-    minimum: opportunity.minimumCents ? String(Number(opportunity.minimumCents) / 100) : '',
+    target: investUsdInput(opportunity.targetCents),
+    minimum: investUsdInput(opportunity.minimumCents),
     deadline: toDateInputValue(opportunity.deadlineAt),
     valuationRule: opportunity.valuationRule || '',
     useOfProceeds: opportunity.useOfProceeds || '',
     intermediaryRef: opportunity.intermediaryRef || '',
-    legalDetails: details.legalDetails || '',
-    financials: details.financials || '',
-    ownership: details.ownership || '',
-    risks: details.risks || '',
-    relatedParties: details.relatedParties || '',
+    legalDetails: details.legalDetails == null ? '' : typeof details.legalDetails === 'string' ? details.legalDetails : JSON.stringify(details.legalDetails,null,2),
+    financials: details.financials == null ? '' : typeof details.financials === 'string' ? details.financials : JSON.stringify(details.financials,null,2),
+    ownership: details.ownership == null ? '' : typeof details.ownership === 'string' ? details.ownership : JSON.stringify(details.ownership,null,2),
+    risks: details.risks == null ? '' : typeof details.risks === 'string' ? details.risks : JSON.stringify(details.risks,null,2),
+    relatedParties: details.relatedParties == null ? '' : typeof details.relatedParties === 'string' ? details.relatedParties : JSON.stringify(details.relatedParties,null,2),
   };
 }
 
 export default function InvestEntityRaiseEditPage() {
+  return <InvestPageScope Content={InvestEntityRaiseEditPageContent} />;
+}
+function InvestEntityRaiseEditPageContent() {
+  const life = useInvestLifecycle();
   const { id } = useParams();
   const { user } = useAuth();
   const { t } = useTranslation();
@@ -89,29 +90,34 @@ export default function InvestEntityRaiseEditPage() {
   const [submitted, setSubmitted] = useState(false);
 
   const load = useCallback(async () => {
-    setLoading(true);
+    const token = life.readStart();
+    setLoading(true); setOpportunity(null); setPreview(null); setSaved(false);
     setError(null);
     try {
+      const mine = await listMyOpportunities();
+      if (!life.readCurrent(token)) return;
+      if (!investList(mine?.opportunities).some(opp => String(opp.id) === String(id))) throw new Error('Raise not in current entity scope');
       const { opportunity: loaded } = await getOpportunity(id);
-      setOpportunity(loaded);
+      if (!life.readCurrent(token)) return;
+      investRecord(loaded,id); setOpportunity(loaded);
       setForm(formFromOpportunity(loaded));
     } catch (e) {
-      setError(e?.response?.data?.error || e.message || t('invest.entity.edit.error.loadFailed'));
+      if (life.readCurrent(token)) setError(e?.response?.data?.error || e.message || t('invest.entity.edit.error.loadFailed'));
     } finally {
-      setLoading(false);
+      if (life.readCurrent(token)) setLoading(false);
     }
-  }, [id, t]);
+  }, [id, t, life]);
 
-  useEffect(() => { if (access.investEnabled) load(); else if (projection) setLoading(false); }, [access.investEnabled, projection, load]);
+  useEffect(() => { if (access.investEnabled) load(); else if (!projectionPending(projection)) setLoading(false); return () => life.invalidate(); }, [access.investEnabled, projection, load, life]);
 
-  const setField = (name, value) => setForm((prev) => ({ ...prev, [name]: value }));
+  const setField = (name, value) => { if (!busy) { setSaved(false); setPreview(null); setForm(prev => ({ ...prev, [name]: value })); } };
 
   const validate = () => {
     if (!form.title.trim()) return t('invest.entity.raise.errors.title');
     if (!form.purpose.trim()) return t('invest.entity.raise.errors.purpose');
     const targetCents = parseAmountToCents(form.target);
     if (!targetCents) return t('invest.entity.raise.errors.target');
-    const minimumCents = form.minimum.trim() ? parseAmountToCents(form.minimum) : 0;
+    const minimumCents = form.minimum.trim() ? parseAmountToCents(form.minimum, true) : 0;
     if (minimumCents === null || minimumCents > targetCents) return t('invest.entity.raise.errors.minimum');
     if (!form.deadline || Number.isNaN(new Date(form.deadline).getTime()) || new Date(form.deadline) <= new Date()) {
       return t('invest.entity.raise.errors.deadline');
@@ -123,59 +129,63 @@ export default function InvestEntityRaiseEditPage() {
 
   const submit = async (event) => {
     event.preventDefault();
+    if (!access.investEnabled || loading || error || opportunity?.status !== 'draft') return;
     const problem = validate();
     if (problem) {
       setFormError(problem);
       return;
     }
-    setFormError(null);
-    setBusy(true);
+    const token = life.actionStart(); if (!token) return;
+    setFormError(null); setBusy(true);
     try {
-      const details = {};
-      for (const key of ['legalDetails', 'financials', 'ownership', 'risks', 'relatedParties']) {
-        if (form[key].trim()) details[key] = form[key].trim();
+      const original = formFromOpportunity(opportunity);
+      const payload = { expectedVersion: opportunity.expectedVersion };
+      for (const key of ['title','purpose','valuationRule','useOfProceeds','intermediaryRef']) {
+        if (form[key] !== original[key]) payload[key] = form[key].trim() || null;
       }
-      const { opportunity: updated } = await updateOpportunity(id, {
-        title: form.title.trim(),
-        purpose: form.purpose.trim(),
-        targetCents: parseAmountToCents(form.target),
-        minimumCents: form.minimum.trim() ? parseAmountToCents(form.minimum) : 0,
-        deadlineAt: new Date(form.deadline).toISOString(),
-        valuationRule: form.valuationRule.trim(),
-        useOfProceeds: form.useOfProceeds.trim(),
-        intermediaryRef: form.intermediaryRef.trim() || null,
-        details,
-        expectedVersion: opportunity.expectedVersion,
-      });
-      setOpportunity(updated);
-      setSaved(true);
+      if (form.target !== original.target) payload.targetCents = parseAmountToCents(form.target);
+      if (form.minimum !== original.minimum) payload.minimumCents = form.minimum.trim() ? parseAmountToCents(form.minimum,true) : 0;
+      if (form.deadline !== original.deadline) payload.deadlineAt = new Date(form.deadline).toISOString();
+      const details = { ...(opportunity.details || {}) };
+      let detailChanged = false;
+      for (const key of ['legalDetails','financials','ownership','risks','relatedParties']) if (form[key] !== original[key]) {
+        detailChanged = true; if (form[key].trim()) details[key] = form[key].trim(); else delete details[key];
+      }
+      if (detailChanged) payload.details = details;
+      const { opportunity: updated } = await updateOpportunity(id, payload);
+      if (!life.actionCurrent(token)) return;
+      investRecord(updated,id); setOpportunity(updated); setForm(formFromOpportunity(updated)); setSaved(true);
       try {
-        setPreview(await getOpportunityPreview(id));
-      } catch {
-        setPreview(null);
-      }
+        const loaded = await getOpportunityPreview(id);
+        if (life.actionCurrent(token)) { investRecord(loaded?.opportunity,id); setPreview(loaded); }
+      } catch { if (life.actionCurrent(token)) { setPreview(null); setFormError(t('invest.common.sectionLoadFailed')); } }
     } catch (e) {
+      if (!life.actionCurrent(token)) return;
       if (e?.response?.data?.code === 'invest_opportunity_amendment_required') {
         setFormError(t('invest.entity.edit.error.amendmentRequired'));
       } else {
         setFormError(e?.response?.data?.error || e.message || t('invest.entity.edit.error.saveFailed'));
       }
     } finally {
-      setBusy(false);
+      life.actionFinish(token); if (life.alive()) setBusy(false);
     }
   };
 
   const submitForReview = async () => {
-    if (!opportunity) return;
+    if (!opportunity || !saved || submitted || !access.investEnabled || opportunity.status !== 'draft' || !opportunity.currentAgreementVersionId) return;
+    const token = life.actionStart(); if (!token) return;
     setBusy(true);
     setFormError(null);
     try {
-      await submitOpportunityForReview(opportunity.id);
-      setSubmitted(true);
+      const result = await submitOpportunityForReview(opportunity.id);
+      if (!life.actionCurrent(token)) return;
+      const next = investRecord(result?.opportunity,id);
+      if (next.status !== 'submitted' || result.published !== false) throw new Error('Review submission not confirmed');
+      setOpportunity(next); setSubmitted(true);
     } catch (e) {
-      setFormError(e?.response?.data?.error || e.message || t('invest.entity.raise.error.submitFailed'));
+      if (life.actionCurrent(token)) setFormError(e?.response?.data?.error || e.message || t('invest.entity.raise.error.submitFailed'));
     } finally {
-      setBusy(false);
+      life.actionFinish(token); if (life.alive()) setBusy(false);
     }
   };
 
@@ -183,12 +193,12 @@ export default function InvestEntityRaiseEditPage() {
 
   return (
     <PageShell>
-      <div className="mx-auto max-w-5xl px-4 py-8">
+      <div className="invest-experience mx-auto max-w-5xl px-4 py-8">
         <h1 className="text-2xl font-bold text-fg-white">{t('invest.entity.edit.title')}</h1>
         <p className="mt-2 text-sm text-fg-gray-muted leading-relaxed">{t('invest.entity.edit.intro')}</p>
 
-        {!projection && loading ? <InvestLoading label={t('invest.common.loading')} /> : null}
-        {projection && !access.investEnabled ? (
+        {(projectionPending(projection) || loading) ? <InvestLoading label={t('invest.common.loading')} /> : null}
+        {!projectionPending(projection) && !access.investEnabled ? (
           <div className="mt-6"><InvestNotice tone="warn">{t('invest.common.notAvailable')}</InvestNotice></div>
         ) : null}
         {error ? <div className="mt-6"><InvestError message={error} retryLabel={t('invest.common.retry')} onRetry={load} /></div> : null}
@@ -264,7 +274,7 @@ export default function InvestEntityRaiseEditPage() {
           </form>
         ) : null}
 
-        {saved && opportunity ? (
+        {saved && opportunity && access.investEnabled ? (
           <div className="mt-6 flex flex-col gap-6">
             <InvestNotice tone="ok">{t('invest.entity.edit.saved.title')}</InvestNotice>
             <InvestSection title={opportunity.title} hint={t('invest.entity.edit.saved.copy')}>
@@ -281,7 +291,7 @@ export default function InvestEntityRaiseEditPage() {
                 <>
                   <InvestNotice tone="warn">{t('invest.entity.raise.submitReviewNote')}</InvestNotice>
                   <div>
-                    <button type="button" disabled={busy} onClick={submitForReview} className={investButtonClassName}>
+                    <button type="button" disabled={busy || !opportunity.currentAgreementVersionId} onClick={submitForReview} className={investButtonClassName}>
                       {t('invest.entity.raise.submitReview')}
                     </button>
                   </div>
