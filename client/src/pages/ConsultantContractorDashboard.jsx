@@ -274,7 +274,7 @@ function PortfolioManager() {
       {error ? <p role="alert" className="mb-3 text-sm text-fg-red-strong">{error}</p> : null}
       {loading ? (
         <p className="text-sm text-fg-gray-muted">{t('consultantContractorDashboard.portfolio.loading')}</p>
-      ) : !readReady ? <button type="button" className="co-secondary" onClick={load}>{t("common.retry")}</button> : items.length ? (
+      ) : !readReady ? <button type="button" className="co-secondary" onClick={load} data-track="ui.c62ffb2364.38">{t("common.retry")}</button> : items.length ? (
         <ul className="space-y-3">
           {items.map((item) => (
             <li key={item.id} className="rounded-2xl border border-line-gray-800 bg-surf-hex-111318 px-4 py-3">
@@ -452,7 +452,7 @@ function ReferralAttachments({ referral, userId, tx }) {
           </div>
         ))}
         {readReady&&!attachments.length&&!error ? <p className="text-xs text-fg-gray-muted">{tx('consultantContractorDashboard.attachments.empty', 'No case attachments yet.')}</p> : null}
-        {readPending?<p role="status">{t("common.loading")}</p>:null}{error ? <p role="alert" className="text-xs text-fg-orange-strong">{error}</p> : null}{!readReady&&!readPending&&<button className="co-secondary" type="button" onClick={loadAttachments}>{t("common.retry")}</button>}
+        {readPending?<p role="status">{t("common.loading")}</p>:null}{error ? <p role="alert" className="text-xs text-fg-orange-strong">{error}</p> : null}{!readReady&&!readPending&&<button className="co-secondary" type="button" onClick={loadAttachments} data-track="ui.c62ffb2364.39">{t("common.retry")}</button>}
       </div>
 
       <label className="mt-3 inline-flex cursor-pointer items-center rounded-xl border border-line-gray-700 bg-surf-gray-900 px-3 py-2 text-xs font-semibold text-fg-gray-strong transition hover:border-gray-500">
@@ -643,7 +643,7 @@ function ReferralScreening({ referralId, tx }) {
           {savedNote && <p role="status" className="text-sm text-fg-emerald">{savedNote}</p>}
           {(loading||readPending) ? (
             <p className="text-sm text-fg-gray-muted">{tx('consultantContractorDashboard.screening.loading', 'Loading…')}</p>
-          ) : !readReady ? <button type="button" className="co-secondary" onClick={loadScreen}>{tx("common.retry","Retry")}</button> : (
+          ) : !readReady ? <button type="button" className="co-secondary" onClick={loadScreen} data-track="ui.c62ffb2364.40">{tx("common.retry","Retry")}</button> : (
             <>
               <section>
                 <h4 className="mb-3 text-sm font-semibold text-fg-white">{tx('consultantContractorDashboard.screening.fitTitle', 'Fit assessment')}</h4>
@@ -1002,7 +1002,7 @@ function ReferralProposal({ referralId, tx, onProposalChanged }) {
           {savedNote && <p role="status" className="text-sm text-fg-emerald">{savedNote}</p>}
           {(loading||readPending) ? (
             <p className="text-sm text-fg-gray-muted">{tx('consultantProposal.loading', 'Loading…')}</p>
-          ) : !readReady ? <button type="button" className="co-secondary" onClick={loadProposals}>{tx("common.retry","Retry")}</button> : (
+          ) : !readReady ? <button type="button" className="co-secondary" onClick={loadProposals} data-track="ui.c62ffb2364.41">{tx("common.retry","Retry")}</button> : (
             <>
               {editingId !== null && (
                 <section>
@@ -1655,15 +1655,15 @@ function ContractorWorkspace({user}) {
 
           {!dashboard ? <div className="co-state mt-6" role={loadError?'alert':'status'}>
             {loadError || t('common.loading')}
-            {loadError && <button type="button" className="co-secondary" onClick={loadDashboard}>{t('common.retry')}</button>}
+            {loadError && <button type="button" className="co-secondary" onClick={loadDashboard} data-track="ui.c62ffb2364.42">{t('common.retry')}</button>}
           </div> : <>
           <nav aria-label={t('consultingWorkspace.workspaceNavigation')} className="co-dashboard-links mt-5">
-            <a href="#co-profile" className="co-secondary">{t('consultantContractorDashboard.coverageProfile.label')}</a>
-            <a href="#co-referrals" className="co-secondary">{t('consultantContractorDashboard.pipeline.label')}</a>
-            <a href="#co-sessions" className="co-secondary">{t('consultantContractorDashboard.sessions.label')}</a>
-            <a href="#co-engagements" className="co-secondary">{t('consultantContractorDashboard.engagements.label')}</a>
-            <a href="#co-portfolio" className="co-secondary">{t('consultantContractorDashboard.portfolio.label')}</a>
-            <a href="#co-payouts" className="co-secondary">{t('consultantContractorDashboard.payouts.label')}</a>
+            <a href="#co-profile" className="co-secondary" data-track="ui.c62ffb2364.43">{t('consultantContractorDashboard.coverageProfile.label')}</a>
+            <a href="#co-referrals" className="co-secondary" data-track="ui.c62ffb2364.44">{t('consultantContractorDashboard.pipeline.label')}</a>
+            <a href="#co-sessions" className="co-secondary" data-track="ui.c62ffb2364.45">{t('consultantContractorDashboard.sessions.label')}</a>
+            <a href="#co-engagements" className="co-secondary" data-track="ui.c62ffb2364.46">{t('consultantContractorDashboard.engagements.label')}</a>
+            <a href="#co-portfolio" className="co-secondary" data-track="ui.c62ffb2364.47">{t('consultantContractorDashboard.portfolio.label')}</a>
+            <a href="#co-payouts" className="co-secondary" data-track="ui.c62ffb2364.48">{t('consultantContractorDashboard.payouts.label')}</a>
           </nav>
           <section className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <DashboardCard

@@ -365,7 +365,7 @@ function AvailabilityWorkspace({consultantId}) {
                 </div>
               }
             >
-              {availabilityState==='loading'?<p role="status" className="co-state">{t('common.loading')}</p>:availabilityState==='error'?<div className="co-state"><p role="alert">{t('consultantAvailabilityPage.errorLoadingAvailability')}</p><button type="button" className="co-secondary" onClick={loadAvailability}>{t('common.retry')}</button></div>:availability.length ? (
+              {availabilityState==='loading'?<p role="status" className="co-state">{t('common.loading')}</p>:availabilityState==='error'?<div className="co-state"><p role="alert">{t('consultantAvailabilityPage.errorLoadingAvailability')}</p><button type="button" className="co-secondary" onClick={loadAvailability} data-track="ui.b5abfc3c26.5">{t('common.retry')}</button></div>:availability.length ? (
                 <div className="grid gap-3 md:grid-cols-2">
                   {DAYS_OF_WEEK.map((day) => {
                     const daySlots = slotsByDay.get(day.value) || [];
@@ -486,7 +486,7 @@ function AvailabilityWorkspace({consultantId}) {
                 </div>
               }
             >
-              {blockedState==='loading'?<p role="status" className="co-state">{t('common.loading')}</p>:blockedState==='error'?<div className="co-state"><p role="alert">{t('consultantAvailabilityPage.errorLoadingBlockedDates')}</p><button className="co-secondary" type="button" onClick={loadBlockedDates}>{t('common.retry')}</button></div>:blockedDates.length ? (
+              {blockedState==='loading'?<p role="status" className="co-state">{t('common.loading')}</p>:blockedState==='error'?<div className="co-state"><p role="alert">{t('consultantAvailabilityPage.errorLoadingBlockedDates')}</p><button className="co-secondary" type="button" onClick={loadBlockedDates} data-track="ui.b5abfc3c26.6">{t('common.retry')}</button></div>:blockedDates.length ? (
                 <div className="space-y-3">
                   {[...blockedDates]
                     .sort((a, b) => new Date(a.blocked_date) - new Date(b.blocked_date))

@@ -603,7 +603,7 @@ function ConsultingIntakeForm() {
                 background: 'var(--color-warning-bg, #fffbeb)', border: '1px solid var(--color-warning-border, #fde68a)',
                 color: 'var(--color-text)', fontSize: '0.95rem', lineHeight: 1.5,
               }}>
-                {t('consulting.intake.addressedUnavailable')} <button className="co-secondary" type="button" onClick={() => { setAddressed(null); setConsultantRetry(n => n + 1); }}>{t('consulting.intake.redesign.retry')}</button>
+                {t('consulting.intake.addressedUnavailable')} <button className="co-secondary" type="button" onClick={() => { setAddressed(null); setConsultantRetry(n => n + 1); }} data-track="ui.b0ba1057d1.13">{t('consulting.intake.redesign.retry')}</button>
               </div>
             )}
 
@@ -1239,7 +1239,7 @@ function Step4PackageSelection({ form, setForm, packages, locale, t }) {
               backgroundColor: form.package_selected === key ? 'rgba(249, 115, 22, 0.05)' : 'var(--color-bg)',
             }}
           >
-            <input type="radio" name="package_selected" checked={form.package_selected === key} onChange={() => setForm(prev => ({ ...prev, package_selected: key }))} value={key} />
+            <input type="radio" name="package_selected" checked={form.package_selected === key} onChange={() => setForm(prev => ({ ...prev, package_selected: key }))} value={key} data-track="ui.b0ba1057d1.14" />
             {pkg.popular && (
               <div style={{ position: 'absolute', top: '-12px', left: '50%', transform: 'translateX(-50%)', background: 'var(--color-primary)', color: 'white', padding: '0.25rem 0.75rem', borderRadius: '999px', fontSize: '0.75rem', fontWeight: 600 }}>
                 {t('consulting.intake.packageDetails.mostPopular')}
