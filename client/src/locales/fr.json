@@ -3275,7 +3275,7 @@
     "resumeCode": "Code à 6 chiffres",
     "resumeFailed": "Cet e-mail et ce code ne correspondent pas. Vérifiez-les et réessayez.",
     "resumeHelp": "Commencé sur un autre appareil ? Saisissez l'e-mail et le code à 6 chiffres de cette inscription pour reprendre où vous vous étiez arrêté.",
-    "resumeRestored": "Vos informations d’inscription ont été restaurées. Saisissez votre mot de passe pour continuer.",
+    "resumeRestored": "Vos données d’inscription ont été restaurées. Saisissez le même code de vérification envoyé par e-mail pour terminer.",
     "resumeSubmit": "Continuer l'inscription",
     "resumeTitle": "Reprendre une inscription commencée",
     "title": "Créez votre compte",
@@ -3368,7 +3368,10 @@
       "claimConflict": "Un autre partenaire détient déjà votre attribution active, rien n’a changé.",
       "claimSelf": "Vous ne pouvez pas attribuer vos achats à votre propre lien partenaire.",
       "claimFailed": "Nous n’avons pas pu confirmer ce partenaire. Rien n’a changé."
-    }
+    },
+    "inviteLoadFailed": "Impossible de vérifier votre invitation. Réessayez.",
+    "inviteActionFailed": "L’action sur l’invitation n’a pas pu être confirmée. Vérifiez à nouveau l’invitation en attente.",
+    "referralPreviewFailed": "Impossible de charger les informations de parrainage. Vous pouvez réessayer ou continuer sans celles-ci."
   },
   "statementCenter": {
     "delegatedReadPermission": "Consulter uniquement les relevés émis",
@@ -4535,7 +4538,17 @@
     "idleSignout": "Vous avez été déconnecté après 30 minutes sans activité. Connectez-vous de nouveau pour continuer.",
     "twoFactorInvalid": "Le code d'authentification n'a pas pu être vérifié",
     "twoFactorSubmit": "Vérifier et se connecter",
-    "twoFactorBack": "Retour à l'e-mail et au mot de passe"
+    "twoFactorBack": "Retour à l'e-mail et au mot de passe",
+    "agreementHeading": "Accord et signature",
+    "rememberPasswordOnly": "S’applique à la connexion par mot de passe. Les clés d’accès utilisent la session standard.",
+    "authenticatorCode": "Code d’authentification",
+    "backupCode": "Code de secours",
+    "authenticatorPlaceholder": "Code à 6 chiffres",
+    "backupCodePlaceholder": "Code de secours à 8 caractères",
+    "passkeyCancelled": "La connexion par clé d’accès a été annulée. Réessayez ou utilisez votre mot de passe.",
+    "tryLater": "Trop de tentatives ou de demandes. Réessayez plus tard.",
+    "accountLocked": "Ce compte est temporairement verrouillé. Réessayez plus tard.",
+    "accountUnavailable": "La connexion à ce compte est indisponible. Contactez l’assistance si nécessaire."
   },
   "forgotPassword": {
     "title": "Réinitialiser votre mot de passe",
@@ -4848,7 +4861,8 @@
     "signInRegister": "Se connecter / S’inscrire",
     "helpCenter": "Centre d’aide",
     "systemStatus": "État du système",
-    "contactSupport": "Contacter l’assistance"
+    "contactSupport": "Contacter l’assistance",
+    "vortexRoleUnavailable": "Indisponible"
   },
   "newsletter": {
     "title": "Restez informé des services et emplois locaux",
@@ -7056,7 +7070,7 @@
     },
     "summary": {
       "netThisMonth": "Net ce mois",
-      "inOut": "${{in}} entré · ${{out}} sorti",
+      "inOut": "{{in}} entré · {{out}} sorti",
       "unreadMessages_one": "{{count}} message non lu",
       "unreadMessages_other": "{{count}} messages non lus",
       "allCaughtUp": "Tout à jour",
@@ -7746,6 +7760,9 @@
     "openConversation": "Ouvrir la conversation"
   },
   "helperDashboard": {
+    "trialAccessNote": "Tous les nouveaux comptes bénéficient d’un accès Pro gratuit, y compris aux outils de vérification de compte.",
+    "accountRecordsNote": "Votre statut de prestataire, vos vérifications et vos relevés de règlement restent visibles dans l’application sans configuration préalable d’un compte de paiement.",
+    "backgroundCheckAccessNote": "Disponible pour tous les comptes, avec ou sans Pro.",
     "jobEarnings": {
       "title": "Gains des missions",
       "lifetime": "Gains totaux",
@@ -8127,6 +8144,18 @@
     "assignedMaintenanceScheduled": "Planifié"
   },
   "postJob": {
+    "checkedJobsStartNew": "J’ai vérifié Mes missions ; créer une nouvelle publication",
+    "budgetCurrency": "Devise du budget : {{currency}}",
+    "budgetCurrencyUnavailable": "Les missions à prix fixé ne sont pas encore disponibles dans cette devise. Acceptez les offres ou actualisez la devise de votre compte.",
+    "publishUncertain": "Nous n’avons pas pu confirmer la publication de votre mission. Réessayez la même soumission ou vérifiez Mes missions avant d’en créer une autre.",
+    "retrySamePost": "Réessayer la même publication",
+    "urgencyThisMonth": "Ce mois-ci",
+    "reviewBudgetCurrency": "Vérifiez et confirmez la devise du budget avant de publier.",
+    "confirmBudgetCurrency": "Confirmer la devise",
+    "reviewTiming": "Vérifiez le délai et sélectionnez une option prise en charge.",
+    "prefillFromBookingError": "Impossible de charger la mission d’origine.",
+    "otherDraftPreserved": "Votre brouillon existant a été conservé. Choisissez de le remplacer avant d’enregistrer cette mission.",
+    "replaceDraftConfirm": "Autoriser le remplacement du brouillon",
     "title": "Publier une mission",
     "subtitle": "Décrivez ce dont vous avez besoin et recevez des propositions de prestataires locaux",
     "jobTitle": "Titre de la mission",
@@ -8486,7 +8515,7 @@
     },
     "whatHappensNext": "Prochaine étape",
     "whatHappensNextBody": "Une fois l’annonce publiée, les prestataires correspondant au lieu, à la catégorie et aux exigences peuvent envoyer des offres. Comparez-les, posez des questions et engagez quelqu’un lorsque vous êtes prêt.",
-    "mediaSkipped": "{{dropped}} fichier(s) ignoré(s) : type non pris en charge ou limite par onglet dépassée.",
+    "mediaSkipped": "{{dropped}} fichier(s) ignoré(s) : type non pris en charge, plus de 10 Mo ou limite par onglet dépassée.",
     "reviewFixNeeded": "Corrigez ces informations avant de publier.",
     "draftSaved": "Brouillon enregistré.",
     "draftSaveFailed": "Impossible d'enregistrer le brouillon."
@@ -22500,7 +22529,9 @@
       "pickup": "Retrait",
       "yourListings": "Vos annonces",
       "noListings": "Vous n'avez pas encore publié d'outils.",
-      "listFirst": "Publiez votre premier outil"
+      "listFirst": "Publiez votre premier outil",
+      "partialHistory": "Certains dossiers ne sont pas encore chargés. Les nombres se limitent aux dossiers affichés ; les totaux complets ne sont pas disponibles.",
+      "currencyUnavailable": "Le total est indisponible car au moins une réservation n’a pas de prix ou de devise enregistrés."
     },
     "franchise": {
       "heroTitle": "Lancez votre candidature de franchise OxSteed",
@@ -28207,7 +28238,9 @@
         "Vérifiez messages ou mises à jour de l’équipe avant de commencer.",
         "Utilisez l’espace partagé pour rester aligné sur les horaires et prochaines étapes."
       ]
-    }
+    },
+    "pendingWorkspaces": "Espaces de travail en attente",
+    "pendingWorkspacesHint": "Ces adhésions sont en attente. Consultez leur statut dans le Centre d’affaires ; elles ne donnent pas encore accès aux espaces de travail."
   },
   "jobMaterialsPanel": {
     "title": "Sources de fournitures",

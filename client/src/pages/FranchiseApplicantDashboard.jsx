@@ -1,3 +1,4 @@
+import { AccountDashboardIntro } from '../components/AccountDashboardIntro';
 import { useEffect, useMemo, useState, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -261,6 +262,7 @@ function FranchiseApplicantContent() {
     return (
       <div className="franchise-experience fr-applicant-workspace min-h-screen flex flex-col" style={{ background: 'var(--color-bg)', color: 'var(--color-text)' }}>
         <main className="flex-1 max-w-4xl w-full mx-auto px-4 py-16">
+          <AccountDashboardIntro />
           <section className="rounded-xl border p-8 text-center" style={{ borderColor: 'var(--color-border)', background: 'var(--color-card-bg)' }}>
             <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold" style={{ background: 'var(--color-primary-bg)', color: 'var(--color-primary)' }}>
               <Flag size={15} />
@@ -301,6 +303,7 @@ function FranchiseApplicantContent() {
   return (
     <div className="franchise-experience fr-applicant-workspace min-h-screen flex flex-col" >
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-8 flex flex-col gap-6">
+          <AccountDashboardIntro />
         <section className="fr-masthead rounded-xl border p-6 lg:p-8" style={{ borderColor: 'var(--color-border)', background: 'var(--color-card-bg)' }}>
           <div className="flex flex-wrap items-start justify-between gap-6">
             <div className="max-w-3xl">

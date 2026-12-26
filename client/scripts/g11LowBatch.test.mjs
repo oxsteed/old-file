@@ -15,7 +15,7 @@ test('G11-A10/B1 (D-622): the owner dashboard derives return-ness from dates and
   assert.ok(!src.includes("status === 'in_progress'"), 'the dead in_progress test must be gone');
   assert.ok(src.includes("b._handoffKind === 'return'"), 'handoffs read the util tag');
   assert.ok(!src.includes('daily_rate_cents'), 'the card must not read the dollars field as cents');
-  assert.ok(src.includes('Math.round(Number(l.daily_rate) * 100)'), 'the card converts dollars to cents');
+  assert.ok(src.includes('formatMajorExact(l.daily_rate,l.currency,locale)'), 'the card formats the actual major-unit rate without assuming two native minor digits');
   assert.ok(src.includes('invoicedHint'), 'the earnings tile names the invoiced total');
   assert.ok(src.includes('loadMoreListings'), 'listings load more');
   assert.ok(src.includes('/tool-rentals/bookings/owner?limit=100'), 'dashboard stats fetch at the 100 cap');

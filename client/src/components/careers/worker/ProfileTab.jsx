@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
+import { currentAuthEpoch, isCurrentAuthEpoch } from '../../../api/authSessionEpoch';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import CountrySelect from '../../CountrySelect';
 import {
-  createCareerDispute, deleteCareerResume, getCareerProfile, getCareerResumeUrl, previewCareerProfile,
+  createCareerDispute, deleteCareerResume, getCareerResumeUrl, previewCareerProfile,
   updateCareerProfile, uploadCareerResume,
 } from '../../../api/careers';
 import {
   availabilityToForm, factValueText, fieldErrorsFrom, formToAvailability, PAY_PERIODS, VISIBILITY_LEVELS, WEEKDAYS,
 } from '../../../features/careers/careersModel';
-import { ActionButton, Check, ErrorNotice, Field, Loading, LoadError, Notice, useCareerErrors, useLoad } from '../ui';
+import { ActionButton, Check, ErrorNotice, Field, Loading, LoadError, Notice, useCareerErrors } from '../ui';
 
 const DESIRED = ['shift', 'part_time', 'full_time', 'seasonal', 'temporary'];
 const joinList = (v) => (Array.isArray(v) ? v.join(', ') : '');
@@ -72,10 +73,10 @@ function DisputeForm({ fact, onDone }) {
   );
 }
 
-export default function ProfileTab({ previewBusinesses = [] }) {
+export default function ProfileTab({ read, previewBusinesses = [], focusResume, onChanged }) {
   const { t, i18n } = useTranslation();
   const errorText = useCareerErrors();
-  const { data, loading, error, reload, setData } = useLoad(() => getCareerProfile(), []);
+  const { data, loading, error, reload, setData } = read;
   const [form, setForm] = useState(null);
   const [errors, setErrors] = useState({});
   const [saveError, setSaveError] = useState(null);
@@ -84,9 +85,14 @@ export default function ProfileTab({ previewBusinesses = [] }) {
   const [disputing, setDisputing] = useState(null);
   const [preview, setPreview] = useState(null);
   const [previewFor, setPreviewFor] = useState('');
-  const fileRef = useRef(null);
+  const fileRef = useRef(null), uploadRef = useRef(null);
+  const previewSequence = useRef(0), saveLock = useRef(false), uploadLock = useRef(false);
+  const epoch = useRef(currentAuthEpoch()).current, mounted = useRef(true);
+  const current = () => mounted.current && isCurrentAuthEpoch(epoch);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
 
   useEffect(() => { if (data?.profile) setForm(toForm(data.profile)); }, [data]);
+  useEffect(() => { if (focusResume && form && !loading) { uploadRef.current?.focus(); uploadRef.current?.scrollIntoView({ block:'center' }); } }, [focusResume, Boolean(form), loading]);
   if (loading && !data) return <Loading />;
   if (error) return <LoadError error={error} onRetry={reload} />;
   if (!form) return null;
@@ -96,18 +102,23 @@ export default function ProfileTab({ previewBusinesses = [] }) {
 
   const save = async (e) => {
     e?.preventDefault();
+    if (saveLock.current || !current()) return;
+    saveLock.current = true;
     setErrors({});
     setSaveError(null);
     setSaving(true);
     try {
       const r = await updateCareerProfile({ ...toPayload(form), profile_locale: i18n.language?.slice(0, 2) });
+      if (!current()) return;
       setData({ profile: r.profile, facts: r.facts, disputes: r.disputes, mutes: r.mutes });
       setSuggestions(r.skill_suggestions);
+      onChanged?.();
       toast.success(t('careers.profile.saved'));
     } catch (err) {
       setErrors(fieldErrorsFrom(err));
       setSaveError(err);
     } finally {
+      saveLock.current = false;
       setSaving(false);
     }
   };
@@ -188,7 +199,7 @@ export default function ProfileTab({ previewBusinesses = [] }) {
         </fieldset>
         <div className="ox-careers-form-grid">
           <Field label={t('careers.fields.country')} htmlFor="p-country" error={errors.country_code}>
-            <CountrySelect id="p-country" value={form.country_code} onChange={set("country_code")} />
+            <CountrySelect localizeLabels id="p-country" value={form.country_code} onChange={set("country_code")} />
           </Field>
           <Field label={t('careers.profile.postal')} htmlFor="p-postal" hint={t('careers.profile.postalHint')} error={errors.postal_code}>
             <input id="p-postal" value={form.postal_code} onChange={(e) => set('postal_code')(e.target.value)} />
@@ -211,14 +222,14 @@ export default function ProfileTab({ previewBusinesses = [] }) {
         <h2>{t('careers.profile.factsTitle')}</h2>
         <p className="ox-careers-subtle">{t('careers.profile.factsIntro')}</p>
         {!facts.length ? <p className="ox-careers-empty">{t('careers.profile.noFacts')}</p> : (
-          <table className="ox-careers-table">
+          <table className="ox-careers-table" role="table">
             <thead><tr><th>{t('careers.profile.fact')}</th><th>{t('careers.profile.value')}</th><th>{t('careers.profile.shown')}</th><th /></tr></thead>
             <tbody>
               {facts.map((f) => (
                 <tr key={f.id}>
-                  <td>{t(`careers.facts.${f.fact_type}`)}</td>
-                  <td>{factValueText(f, i18n.language)}</td>
-                  <td>
+                  <td data-label={t('careers.profile.fact')}>{t(`careers.facts.${f.fact_type}`)}</td>
+                  <td data-label={t('careers.profile.value')}>{factValueText(f, i18n.language)}</td>
+                  <td data-label={t('careers.profile.shown')}>
                     <input
                       type="checkbox"
                       aria-label={t('careers.profile.showFact', { fact: t(`careers.facts.${f.fact_type}`) })}
@@ -245,16 +256,17 @@ export default function ProfileTab({ previewBusinesses = [] }) {
         <input ref={fileRef} type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden onChange={async (e) => {
           const file = e.target.files?.[0];
           e.target.value = '';
-          if (!file) return;
+          if (!file || uploadLock.current || !current()) return;
           if (file.size > 5 * 1024 * 1024) { toast.error(t('careers.profile.resumeTooBig')); return; }
-          try { await uploadCareerResume(file); toast.success(t('careers.profile.resumeUploaded')); reload(); } catch (err) { toast.error(errorText(err)); }
+          uploadLock.current = true;
+          try { await uploadCareerResume(file); if (current()) { toast.success(t('careers.profile.resumeUploaded')); reload(); } } catch (err) { if (current()) toast.error(errorText(err)); } finally { uploadLock.current = false; }
         }}
         />
         <div className="ox-careers-actions">
-          <button type="button" className="ox-careers-btn" onClick={() => fileRef.current?.click()} data-track="ui.cef9bb0cb7.7">{data.profile.has_resume ? t('careers.profile.resumeReplace') : t('careers.profile.resumeUpload')}</button>
+          <button type="button" className="ox-careers-btn" ref={uploadRef} onClick={() => fileRef.current?.click()} data-track="ui.cef9bb0cb7.7">{data.profile.has_resume ? t('careers.profile.resumeReplace') : t('careers.profile.resumeUpload')}</button>
           {data.profile.has_resume ? (
             <>
-              <ActionButton onClick={async () => { const r = await getCareerResumeUrl(); if (r.url) window.open(r.url, '_blank', 'noopener'); }}>{t('careers.profile.resumeDownload')}</ActionButton>
+              <ActionButton onClick={async () => { const r = await getCareerResumeUrl(); if (r.url && current()) window.open(r.url, '_blank', 'noopener'); }}>{t('careers.profile.resumeDownload')}</ActionButton>
               <ActionButton danger confirm={t('careers.profile.resumeDeleteConfirm')} onClick={async () => { await deleteCareerResume(); reload(); }}>{t('careers.profile.resumeDelete')}</ActionButton>
             </>
           ) : null}
@@ -265,11 +277,11 @@ export default function ProfileTab({ previewBusinesses = [] }) {
         <section className="ox-careers-panel">
           <h2>{t('careers.profile.previewTitle')}</h2>
           <div className="ox-careers-row">
-            <select aria-label={t('careers.profile.previewAs')} value={previewFor} onChange={(e) => setPreviewFor(e.target.value)}>
+            <select aria-label={t('careers.profile.previewAs')} value={previewFor} onChange={(e) => { previewSequence.current++; setPreview(null); setPreviewFor(e.target.value); }}>
               <option value="">{t('careers.profile.previewAs')}</option>
               {previewBusinesses.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
             </select>
-            <ActionButton disabled={!previewFor} onClick={async () => setPreview(await previewCareerProfile(`business:${previewFor}`))}>{t('careers.profile.preview')}</ActionButton>
+            <ActionButton disabled={!previewFor} onClick={async () => { const seq=++previewSequence.current; const result=await previewCareerProfile(`business:${previewFor}`); if(current()&&seq===previewSequence.current) setPreview(result); }}>{t('careers.profile.preview')}</ActionButton>
           </div>
           {preview ? (
             <div className="ox-careers-app">

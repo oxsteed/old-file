@@ -1795,7 +1795,8 @@
     "needHand": "Besoin d'aide ?",
     "needHandBody": "Discutez avec le support, ou joignez-nous à l'e-mail et au téléphone ci-dessus.",
     "chatWithSupport": "Discuter avec le support",
-    "systemStatus": "État du système"
+    "systemStatus": "État du système",
+    "vortexRoleUnavailable": "Indisponible"
   },
   "nav": {
     "findHelp": "Trouver de l’aide",
@@ -1918,9 +1919,12 @@
     "resumeCode": "Code à 6 chiffres",
     "resumeFailed": "Cet e-mail et ce code ne correspondent pas. Vérifiez-les et réessayez.",
     "resumeHelp": "Commencé sur un autre appareil ? Saisissez l'e-mail et le code à 6 chiffres de cette inscription pour reprendre où vous vous étiez arrêté.",
-    "resumeRestored": "Vos informations d’inscription ont été restaurées. Saisissez votre mot de passe pour continuer.",
+    "resumeRestored": "Vos données d’inscription ont été restaurées. Saisissez le même code de vérification envoyé par e-mail pour terminer.",
     "resumeSubmit": "Continuer l'inscription",
-    "resumeTitle": "Reprendre une inscription commencée"
+    "resumeTitle": "Reprendre une inscription commencée",
+    "inviteLoadFailed": "Impossible de vérifier votre invitation. Réessayez.",
+    "inviteActionFailed": "L’action sur l’invitation n’a pas pu être confirmée. Vérifiez à nouveau l’invitation en attente.",
+    "referralPreviewFailed": "Impossible de charger les informations de parrainage. Vous pouvez réessayer ou continuer sans celles-ci."
   },
   "actions": {
     "cancel": "Annuler",
@@ -5812,7 +5816,10 @@
       "statusPending": "En attente",
       "statusProcessing": "En cours",
       "statusPaid": "Payé"
-    }
+    },
+    "trialAccessNote": "Tous les nouveaux comptes bénéficient d’un accès Pro gratuit, y compris aux outils de vérification de compte.",
+    "accountRecordsNote": "Votre statut de prestataire, vos vérifications et vos relevés de règlement restent visibles dans l’application sans configuration préalable d’un compte de paiement.",
+    "backgroundCheckAccessNote": "Disponible pour tous les comptes, avec ou sans Pro."
   },
   "adminUsers": {
     "list": {
@@ -8804,6 +8811,10 @@
       "sharedLoadFailed": "Impossible de charger ces informations.",
       "sharedRetry": "Réessayer",
       "territoryInvitePageUnavailable": "Cette invitation n’est plus disponible."
+    },
+    "toolOwner": {
+      "partialHistory": "Certains dossiers ne sont pas encore chargés. Les nombres se limitent aux dossiers affichés ; les totaux complets ne sont pas disponibles.",
+      "currencyUnavailable": "Le total est indisponible car au moins une réservation n’a pas de prix ou de devise enregistrés."
     }
   },
   "franchiseIntakePage": {
@@ -9046,7 +9057,23 @@
     "subtitle": "Trouvez des outils, matériaux et fournitures. Comparez les prix dans une devise et préparez un panier brouillon.",
     "defaultBrowseOrder": "Par défaut (populaires)"
   },
+  "login": {
+    "agreementHeading": "Accord et signature",
+    "rememberPasswordOnly": "S’applique à la connexion par mot de passe. Les clés d’accès utilisent la session standard.",
+    "authenticatorCode": "Code d’authentification",
+    "backupCode": "Code de secours",
+    "authenticatorPlaceholder": "Code à 6 chiffres",
+    "backupCodePlaceholder": "Code de secours à 8 caractères",
+    "passkeyCancelled": "La connexion par clé d’accès a été annulée. Réessayez ou utilisez votre mot de passe.",
+    "tryLater": "Trop de tentatives ou de demandes. Réessayez plus tard.",
+    "accountLocked": "Ce compte est temporairement verrouillé. Réessayez plus tard.",
+    "accountUnavailable": "La connexion à ce compte est indisponible. Contactez l’assistance si nécessaire."
+  },
   "checkout": {
     "currencyUnsupported": "Le paiement de la place de marché est actuellement limité à l’USD. Retournez à votre panier et utilisez un panier en USD contenant uniquement des articles dont les prix sont en USD avant de lancer le paiement. Ce panier ne peut pas lancer de nouveau paiement."
+  },
+  "businessRoleDashboard": {
+    "pendingWorkspaces": "Espaces de travail en attente",
+    "pendingWorkspacesHint": "Ces adhésions sont en attente. Consultez leur statut dans le Centre d’affaires ; elles ne donnent pas encore accès aux espaces de travail."
   }
 }

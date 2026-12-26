@@ -36,15 +36,15 @@ export default function MyCareersStats({ apps, invitations, tracker, alerts, fac
               ? t('careers.my.stats.applicationsValueNone')
               : t('careers.my.stats.applicationsValue', { active, completed })}
           </p>
-        ) : null}
-        <ol className="ox-careers-stepper">
+        ) : <p className="ox-careers-stat-value">—</p>}
+        {applications && applications.length > 0 ? <ol className="ox-careers-stepper">
           {STEP_LABELS.map((key, i) => (
             <li key={key} className={`ox-careers-step${step >= i ? ' reached' : ''}`}>
               <span className="ox-careers-step-dot" aria-hidden="true" />
               <span>{t(`careers.my.stats.${key}`)}</span>
             </li>
           ))}
-        </ol>
+        </ol> : null}
         <p className="ox-careers-subtle">
           {t('careers.my.stats.readyToApply')}{' '}
           <Link className="ox-careers-link" to="/careers">{t('careers.browseRoles')}</Link>
@@ -55,7 +55,7 @@ export default function MyCareersStats({ apps, invitations, tracker, alerts, fac
         <h2>{t('careers.my.stats.invitations')}</h2>
         {pending != null ? (
           <p className="ox-careers-stat-value">{t('careers.my.stats.invitationsValue', { pending, archived })}</p>
-        ) : null}
+        ) : <p className="ox-careers-stat-value">—</p>}
         <p className="ox-careers-subtle">{t('careers.my.stats.invitationsHint')}</p>
       </article>
 
@@ -63,7 +63,7 @@ export default function MyCareersStats({ apps, invitations, tracker, alerts, fac
         <h2>{t('careers.my.stats.saved')}</h2>
         {saved != null && alertCount != null ? (
           <p className="ox-careers-stat-value">{t('careers.my.stats.savedValue', { saved, alerts: alertCount })}</p>
-        ) : null}
+        ) : <p className="ox-careers-stat-value">—</p>}
       </article>
 
       <article className="ox-careers-panel ox-careers-stat">
@@ -74,7 +74,7 @@ export default function MyCareersStats({ apps, invitations, tracker, alerts, fac
               ? t('careers.my.stats.historyEmpty')
               : t('careers.my.stats.historyValue', { count: factCount })}
           </p>
-        ) : null}
+        ) : <p className="ox-careers-stat-value">—</p>}
         <p className="ox-careers-subtle">{t('careers.my.stats.historyHint')}</p>
       </article>
     </div>

@@ -94,7 +94,9 @@ test('dashboard sections: secondary fetches fail named, never false-empty (D-297
     assert.ok(dashboard.includes(guard), guard);
   }
   // One load path: snapshot failure raises the banner and retry reruns it.
-  assert.match(dashboard, /fetchDashboardSnapshot\(\)[\s\S]*if \(!snapshot\) setError\(true\)/);
+  assert.match(dashboard, /fetchDashboardSnapshot\(\)/);
+  assert.match(dashboard, /if\(snapshot\?\.summary\?\.finances\)setLifeReady\(true\);else failed\.life=true/);
+  assert.match(dashboard, /setReadErrors\(failed\);setError\(Object\.keys\(failed\)\.length>0\)/);
   // Hook: failures recorded by section, stale rows kept, no server English.
   assert.match(hook, /sectionErrors/);
   assert.doesNotMatch(hook, /setExpenses\(\[\]\)/);
@@ -207,8 +209,10 @@ test('learn and post job: secondary reads fail named, never false-empty (D-3020.
   // Pulled-from-booking banner only after a prefill actually applied,
   // and server autosave stays off while draft state is unknown: the
   // failure path never sets serverDraftReady.
-  assert.match(postJob, /fromBookingId && prefillApplied && !prefillError/);
-  assert.match(postJob, /catch \{\n\s*\/\/ D-3022: unknown server draft state\.[\s\S]*?if\(active\)setDraftLoadError\(true\);/);
+  assert.match(postJob, /prefillApplied && !prefillError/);
+  assert.match(postJob, /if \(cancelled \|\| !activeSession\(\)\) return;/);
+  assert.match(postJob, /catch \{\n\s*\/\/ D-3022: unknown server draft state\.[\s\S]*?if\(active\)\{setDraftLoadError\(true\);setServerDraftChecked\(true\);\}/);
+  assert.match(postJob, /!serverDraftReady \|\| isolatedEntry \|\| existingOtherDraft \|\| form\.submitted/);
 });
 
 test('career, credit apply, direct admin sections fail named (D-3010..D-3012)', () => {
@@ -477,9 +481,11 @@ test('tool owner, payment layers, logistics remainder, media: secondary reads fa
     assert.match(toolDash, new RegExp(`markSectionError\\('${section}'\\)`), section);
     assert.match(toolDash, new RegExp(`sectionErrors\\.${section}`), section);
   }
-  assert.match(toolDash, /pendingRequests\.length === 0 && !sectionErrors\.bookings/);
-  assert.match(toolDash, /listings\.length === 0 && !sectionErrors\.listings/);
-  assert.match(toolDash, /sectionErrors\.bookings && bookings\.length === 0 \? '—'/);
+  assert.match(toolDash, /!bookingsReady \?[^\n]+: pendingRequests\.length === 0 \?/);
+  assert.match(toolDash, /!listingsReady \?[^\n]+: listings\.length === 0 \?/);
+  assert.match(toolDash, /bookingsReady=bookingsState==='ready'/);
+  assert.match(toolDash, /count\(stats\.pending,bookingsReady,bookingsPartial\)/);
+  assert.match(toolDash, /earnings==null\?'—'/);
   // Maintain panel: per-read errors, wrong-context rows clear on tool
   // switch, checklist renders on error, flip blocks while unknown.
   for (const section of ['events', 'docs', 'checklist', 'repeatRenters']) {
@@ -752,7 +758,7 @@ test('careers marketplace: secondary useLoad errors render, never false-empty (D
   const settingsTab = read(files.settingsTab);
   assert.match(settingsTab, /defaults\.error/);
   assert.match(settingsTab, /referrals\.error/);
-  assert.match(settingsTab, /disabled=\{Boolean\(defaults\.error\)\}/);
+  assert.match(settingsTab, /disabled=\{defaults\.loading \|\| !defaults\.data \|\| Boolean\(defaults\.error\)\}/);
   const company = read(files.company);
   assert.match(company, /reviews\.error/);
   assert.match(company, /questions\.error/);
@@ -776,7 +782,7 @@ test('careers marketplace: secondary useLoad errors render, never false-empty (D
   assert.match(applications, /tracker\.error/);
   const privacy = read(files.privacy);
   assert.match(privacy, /profile\.error/);
-  assert.match(privacy, /!profile\.error \? <Empty>\{t\('careers\.privacy\.noDisputes'\)\}/);
+  assert.match(privacy, /profile\.loading \? <Loading \/> : profile\.data && !profile\.error \? <Empty>\{t\('careers\.privacy\.noDisputes'\)\}/);
   const jobs = read('src/components/careers/JobsForYouStrip.jsx');
   const banner = read('src/components/careers/WorkProfileBanner.jsx');
   const counts = read('src/components/careers/useDepartmentCounts.js');

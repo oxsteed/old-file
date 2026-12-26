@@ -1795,7 +1795,8 @@
     "needHand": "Ou bezwen èd?",
     "needHandBody": "Pale ak sipò, oswa kontakte nou nan imèl ak telefòn anwo a.",
     "chatWithSupport": "Pale ak sipò",
-    "systemStatus": "Eta sistèm nan"
+    "systemStatus": "Eta sistèm nan",
+    "vortexRoleUnavailable": "Pa disponib"
   },
   "nav": {
     "findHelp": "Jwenn èd",
@@ -1918,9 +1919,12 @@
     "resumeCode": "Kòd 6 chif",
     "resumeFailed": "Imèl sa a ak kòd sa a pa koresponn. Tcheke yo epi eseye ankò.",
     "resumeHelp": "Ou te kòmanse sou yon lòt aparèy? Mete imèl la ak kòd 6 chif enskripsyon sa a pou ou kontinye kote ou te rete a.",
-    "resumeRestored": "Enfòmasyon enskripsyon ou yo te retabli. Mete modpas ou pou kontinye.",
+    "resumeRestored": "Nou retabli enfòmasyon enskripsyon ou yo. Antre menm kòd verifikasyon imèl la pou fini.",
     "resumeSubmit": "Kontinye enskripsyon",
-    "resumeTitle": "Kontinye yon enskripsyon ou te kòmanse"
+    "resumeTitle": "Kontinye yon enskripsyon ou te kòmanse",
+    "inviteLoadFailed": "Nou pa t kapab verifye envitasyon ou a. Eseye ankò.",
+    "inviteActionFailed": "Nou pa t kapab konfime aksyon sou envitasyon an. Verifye envitasyon ki annatant lan ankò.",
+    "referralPreviewFailed": "Nou pa t kapab chaje enfòmasyon referans lan. Ou ka eseye ankò oswa kontinye san li."
   },
   "actions": {
     "cancel": "Anile",
@@ -5812,7 +5816,10 @@
       "statusPending": "An atant",
       "statusProcessing": "Ap trete",
       "statusPaid": "Peye"
-    }
+    },
+    "trialAccessNote": "Tout nouvo kont kòmanse ak aksè Pro gratis, ansanm ak zouti verifikasyon kont yo.",
+    "accountRecordsNote": "Estati kont èd ou, verifikasyon ak dosye règleman yo rete vizib nan aplikasyon an san ou pa bezwen konfigire yon kont peman.",
+    "backgroundCheckAccessNote": "Disponib pou tout kont, avèk oswa san Pro."
   },
   "adminUsers": {
     "list": {
@@ -8804,6 +8811,10 @@
       "sharedLoadFailed": "Nou pa t ka chaje enfòmasyon sa yo.",
       "sharedRetry": "Eseye ankò",
       "territoryInvitePageUnavailable": "Envitasyon sa a pa disponib ankò."
+    },
+    "toolOwner": {
+      "partialHistory": "Gen kèk dosye ki poko chaje. Kantite yo limite ak dosye ki parèt yo; total konplè yo pa disponib.",
+      "currencyUnavailable": "Total la pa disponib paske omwen yon rezèvasyon pa gen pri oswa lajan ki anrejistre."
     }
   },
   "franchiseIntakePage": {
@@ -9046,7 +9057,23 @@
     "subtitle": "Jwenn zouti, materyèl ak founiti. Konpare pri nan yon sèl lajan epi prepare yon panye bouyon.",
     "defaultBrowseOrder": "Pa defo (popilè)"
   },
+  "login": {
+    "agreementHeading": "Akò ak siyati",
+    "rememberPasswordOnly": "Sa aplike lè ou konekte ak modpas. Kle aksè yo itilize sesyon estanda a.",
+    "authenticatorCode": "Kòd otantifikasyon",
+    "backupCode": "Kòd sekou",
+    "authenticatorPlaceholder": "Kòd 6 chif",
+    "backupCodePlaceholder": "Kòd sekou 8 karaktè",
+    "passkeyCancelled": "Koneksyon ak kle aksè a anile. Ou ka eseye ankò oswa itilize modpas ou.",
+    "tryLater": "Twòp tantativ oswa demann. Tanpri eseye pita.",
+    "accountLocked": "Kont sa a bloke pou yon ti tan. Eseye pita.",
+    "accountUnavailable": "Koneksyon pa disponib pou kont sa a. Kontakte sipò si ou bezwen èd."
+  },
   "checkout": {
     "currencyUnsupported": "Peman nan mache a sipòte USD sèlman pou kounye a. Retounen nan panye ou epi sèvi ak yon panye an USD ki gen sèlman atik ak pri an USD anvan ou kòmanse peman. Panye sa a pa ka kòmanse yon nouvo peman."
+  },
+  "businessRoleDashboard": {
+    "pendingWorkspaces": "Espas travay annatant",
+    "pendingWorkspacesHint": "Afilyasyon sa yo annatant. Louvri Sant Biznis la pou tcheke estati yo; yo poko bay aksè nan espas travay la."
   }
 }

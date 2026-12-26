@@ -3275,7 +3275,7 @@
     "resumeCode": "Kòd 6 chif",
     "resumeFailed": "Imèl sa a ak kòd sa a pa koresponn. Tcheke yo epi eseye ankò.",
     "resumeHelp": "Ou te kòmanse sou yon lòt aparèy? Mete imèl la ak kòd 6 chif enskripsyon sa a pou ou kontinye kote ou te rete a.",
-    "resumeRestored": "Enfòmasyon enskripsyon ou yo te retabli. Mete modpas ou pou kontinye.",
+    "resumeRestored": "Nou retabli enfòmasyon enskripsyon ou yo. Antre menm kòd verifikasyon imèl la pou fini.",
     "resumeSubmit": "Kontinye enskripsyon",
     "resumeTitle": "Kontinye yon enskripsyon ou te kòmanse",
     "title": "Kreye kont ou",
@@ -3368,7 +3368,10 @@
       "claimConflict": "Yon lòt patnè deja gen atribisyon aktif ou, anyen pa chanje.",
       "claimSelf": "Ou pa ka atribiye acha ou yo bay pwòp lyen patnè ou.",
       "claimFailed": "Nou pa t ka konfime patnè sa a. Anyen pa chanje."
-    }
+    },
+    "inviteLoadFailed": "Nou pa t kapab verifye envitasyon ou a. Eseye ankò.",
+    "inviteActionFailed": "Nou pa t kapab konfime aksyon sou envitasyon an. Verifye envitasyon ki annatant lan ankò.",
+    "referralPreviewFailed": "Nou pa t kapab chaje enfòmasyon referans lan. Ou ka eseye ankò oswa kontinye san li."
   },
   "statementCenter": {
     "delegatedReadPermission": "Li deklarasyon ki deja pibliye sèlman",
@@ -4836,7 +4839,17 @@
     "idleSignout": "Yo dekonekte w apre 30 minit san aktivite. Konekte ankò pou kontinye.",
     "twoFactorInvalid": "Nou pa t kapab verifye kòd otantifikasyon an",
     "twoFactorSubmit": "Verifye epi konekte",
-    "twoFactorBack": "Retounen nan imel ak modpas"
+    "twoFactorBack": "Retounen nan imel ak modpas",
+    "agreementHeading": "Akò ak siyati",
+    "rememberPasswordOnly": "Sa aplike lè ou konekte ak modpas. Kle aksè yo itilize sesyon estanda a.",
+    "authenticatorCode": "Kòd otantifikasyon",
+    "backupCode": "Kòd sekou",
+    "authenticatorPlaceholder": "Kòd 6 chif",
+    "backupCodePlaceholder": "Kòd sekou 8 karaktè",
+    "passkeyCancelled": "Koneksyon ak kle aksè a anile. Ou ka eseye ankò oswa itilize modpas ou.",
+    "tryLater": "Twòp tantativ oswa demann. Tanpri eseye pita.",
+    "accountLocked": "Kont sa a bloke pou yon ti tan. Eseye pita.",
+    "accountUnavailable": "Koneksyon pa disponib pou kont sa a. Kontakte sipò si ou bezwen èd."
   },
   "forgotPassword": {
     "title": "Reyinisyalize modpas ou",
@@ -5149,7 +5162,8 @@
     "signInRegister": "Konekte / Enskri",
     "helpCenter": "Sant èd",
     "systemStatus": "Eta sistèm nan",
-    "contactSupport": "Kontakte sipò"
+    "contactSupport": "Kontakte sipò",
+    "vortexRoleUnavailable": "Pa disponib"
   },
   "newsletter": {
     "title": "Rete enfòme sou sèvis ak travay lokal yo",
@@ -7357,7 +7371,7 @@
     },
     "summary": {
       "netThisMonth": "Nèt mwa sa a",
-      "inOut": "${{in}} antre · ${{out}} soti",
+      "inOut": "{{in}} antre · {{out}} soti",
       "unreadMessages_one": "{{count}} mesaj ki pa li",
       "unreadMessages_other": "{{count}} mesaj ki pa li",
       "allCaughtUp": "Tout bagay ajou",
@@ -8047,6 +8061,9 @@
     "openConversation": "Louvri konvèsasyon"
   },
   "helperDashboard": {
+    "trialAccessNote": "Tout nouvo kont kòmanse ak aksè Pro gratis, ansanm ak zouti verifikasyon kont yo.",
+    "accountRecordsNote": "Estati kont èd ou, verifikasyon ak dosye règleman yo rete vizib nan aplikasyon an san ou pa bezwen konfigire yon kont peman.",
+    "backgroundCheckAccessNote": "Disponib pou tout kont, avèk oswa san Pro.",
     "jobEarnings": {
       "title": "Kòb travay yo",
       "lifetime": "Tout kòb ou fè",
@@ -8428,6 +8445,18 @@
     "assignedMaintenanceScheduled": "Pwograme"
   },
   "postJob": {
+    "checkedJobsStartNew": "Mwen verifye Travay mwen yo; kòmanse yon nouvo piblikasyon",
+    "budgetCurrency": "Lajan bidjè a: {{currency}}",
+    "budgetCurrencyUnavailable": "Travay ak pri fiks poko disponib nan lajan sa a. Chwazi resevwa òf oswa mete lajan kont ou ajou.",
+    "publishUncertain": "Nou pa t ka konfime si travay ou a te pibliye. Eseye menm soumisyon an ankò oswa verifye Travay mwen yo anvan ou kòmanse yon lòt.",
+    "retrySamePost": "Eseye menm piblikasyon an ankò",
+    "urgencyThisMonth": "Mwa sa a",
+    "reviewBudgetCurrency": "Revize epi konfime lajan bidjè a anvan ou pibliye.",
+    "confirmBudgetCurrency": "Konfime lajan",
+    "reviewTiming": "Revize delè a epi chwazi yon opsyon ki sipòte.",
+    "prefillFromBookingError": "Nou pa t ka chaje travay orijinal la.",
+    "otherDraftPreserved": "Nou kenbe bouyon ou te genyen an. Chwazi si w vle ranplase li anvan ou sove travay sa a.",
+    "replaceDraftConfirm": "Pèmèt ranplase bouyon ki egziste a",
     "title": "Pibliye yon Travay",
     "subtitle": "Dekri sa ou bezwen epi resevwa òf nan men pwofesyonèl lokal",
     "jobTitle": "Tit Travay",
@@ -8787,7 +8816,7 @@
     },
     "whatHappensNext": "Sa k ap pase apre",
     "whatHappensNextBody": "Lè travay la an dirèk, moun ki mache ak kote, kategori, ak kondisyon yo ka voye òf. Ou ka konpare òf, poze lòt kesyon, epi anboche lè ou pare.",
-    "mediaSkipped": "{{dropped}} fichye yo sote: kalite pa sipòte oswa limit pou chak onglet depase.",
+    "mediaSkipped": "{{dropped}} fichye sote: kalite pa sipòte, plis pase 10 MB oswa limit pa onglet depase.",
     "reviewFixNeeded": "Korije enfòmasyon sa yo anvan ou pibliye.",
     "draftSaved": "Bouyon an sove.",
     "draftSaveFailed": "Bouyon an pa t sove."
@@ -22500,7 +22529,9 @@
       "pickup": "Koleksyon",
       "yourListings": "Lis ou yo",
       "noListings": "Ou poko liste okenn zouti.",
-      "listFirst": "Liste premye zouti ou"
+      "listFirst": "Liste premye zouti ou",
+      "partialHistory": "Gen kèk dosye ki poko chaje. Kantite yo limite ak dosye ki parèt yo; total konplè yo pa disponib.",
+      "currencyUnavailable": "Total la pa disponib paske omwen yon rezèvasyon pa gen pri oswa lajan ki anrejistre."
     },
     "franchise": {
       "heroTitle": "Kòmanse aplikasyon franchiz OxSteed ou",
@@ -28207,7 +28238,9 @@
         "Revize mesaj oswa mizajou ekip la avan ou kòmanse travay.",
         "Sèvi ak espas pataje a pou rete aligne sou orè ak pwochen etape yo."
       ]
-    }
+    },
+    "pendingWorkspaces": "Espas travay annatant",
+    "pendingWorkspacesHint": "Afilyasyon sa yo annatant. Louvri Sant Biznis la pou tcheke estati yo; yo poko bay aksè nan espas travay la."
   },
   "jobMaterialsPanel": {
     "title": "Sous materyel",
