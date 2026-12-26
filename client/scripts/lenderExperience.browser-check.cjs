@@ -40,7 +40,7 @@ export default {
  },
  async post(url,body,options){
  window.requests.push({method:'POST',url,body,options});
- if(url.endsWith('/fund')){if(window.failFundOnce){window.failFundOnce=false;throw Error('unknown outcome');}return response({commitment:{id:'c2',raise_id:url.split('/')[3],amount_cents:body.amountCents,payout_interval_months:body.payoutIntervalMonths,payment_method:body.paymentMethod,status:'reserved'},payment:null});}
+ if(url.endsWith('/fund')){if(window.failFundOnce){window.failFundOnce=false;throw Error('unknown outcome');}const status=location.search.includes('terminalReplay')?'active':location.search.includes('awaitingProof')?'awaiting_proof_review':location.search.includes('processingReplay')?'pending_payment':location.search.includes('failedResume')?'failed':'reserved';return response({commitment:{id:'c2',raise_id:url.split('/')[3],amount_cents:body.amountCents,payout_interval_months:body.payoutIntervalMonths,payment_method:body.paymentMethod,status},payment:location.search.includes('failedResume')?{clientSecret:'SYNTHETIC-PI-SECRET'}:null});}
  if(url==='/lender/withdrawals')return response({withdrawal:{id:'w1',commitment_id:body.commitmentId,amount_cents:body.amountCents,kind:body.kind}});
  if(url==='/lender-invitations/verify')return response({proof:'SYNTHETIC-PROOF',email:body.email});
  if(url==='/lender-invitations/accept')return response({});
@@ -111,6 +111,20 @@ test('lender actual journeys: exact amount and illustrative schedule, retries, s
   assert.equal(await amount.isDisabled(),true);await retry.click();await page.getByText('Fixture proof c2',{exact:true}).waitFor();
   const funds=await page.evaluate(()=>window.requests.filter(x=>x.url.endsWith('/fund')));
   assert.equal(funds.length,2);assert.deepEqual(funds[0].body,{amountCents:10029,payoutIntervalMonths:1,paymentMethod:'proof'});assert.equal(funds[0].options.headers['Idempotency-Key'],funds[1].options.headers['Idempotency-Key']);assert.deepEqual(funds[1].body,funds[0].body);
+  // A same-key replay can return an already active proof commitment.
+  // A terminal status must not send a second deposit/upload or show a payment.
+  await page.goto('http://localhost/lender/raises/r1?terminalReplay');
+  await page.getByPlaceholder('1000.00').fill('100.29');await page.locator('select').selectOption('proof');
+  await page.evaluate(()=>window.failFundOnce=true);await page.getByRole('button',{name:'lender.raise.reserveSlice'}).click();await page.getByRole('button',{name:'lender.raise.confirmReservation'}).click();
+  await page.getByRole('button',{name:'lender.raise.retryReservation'}).click();await page.getByText('lender.raise.fundingResumeUnavailable',{exact:true}).waitFor();
+  assert.equal(await page.getByText('Fixture proof c2',{exact:true}).count(),0);assert.equal(await page.getByText('Fixture Stripe',{exact:true}).count(),0);
+  const terminal=await page.evaluate(()=>window.requests.filter(x=>x.url.endsWith('/fund')));assert.equal(terminal.length,2);assert.deepEqual(terminal[0].body,terminal[1].body);assert.equal(terminal[0].options.headers['Idempotency-Key'],terminal[1].options.headers['Idempotency-Key']);
+  for(const [query,method,canPay] of [['awaitingProof','proof',false],['processingReplay','card',false],['failedResume','ach',true]]){
+    await page.goto('http://localhost/lender/raises/r1?'+query);await page.getByPlaceholder('1000.00').fill('100.29');await page.locator('select').selectOption(method);await page.getByRole('button',{name:'lender.raise.reserveSlice'}).click();await page.getByRole('button',{name:'lender.raise.confirmReservation'}).click();
+    if(canPay)await page.getByText('Fixture Stripe',{exact:true}).waitFor();
+    else{await page.getByText('lender.raise.fundingResumeUnavailable',{exact:true}).waitFor();assert.equal(await page.getByText('Fixture Stripe',{exact:true}).count(),0);}
+    assert.equal(await page.getByText('Fixture proof c2',{exact:true}).count(),0);
+  }
   await page.goto('http://localhost/lender/raises?deny');await page.getByText('Fixture not found',{exact:true}).waitFor();assert.equal(await page.evaluate(()=>window.requests.length),0);
   await page.goto('http://localhost/lender/raises?fail');await page.getByText('lender.common.loadFailed',{exact:true}).waitFor();assert.equal(await page.getByText('lender.raises.empty',{exact:true}).count(),0);
   await page.goto('http://localhost/lender/raises/r1?scopeTest');
