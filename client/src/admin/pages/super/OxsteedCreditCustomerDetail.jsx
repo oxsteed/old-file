@@ -6,14 +6,12 @@ import { AlertTriangle, ArrowDownLeft, ArrowUpRight, Clock3, Download, RefreshCw
 import { useTranslation } from 'react-i18next';
 import adminApi from '../../../lib/adminApi';
 import i18n from '../../../i18n';
-import { formatCreditMinorUnits } from '../../../lib/creditCurrency';
+import { money } from './oxsteedCredit/shared';
 import { beginCreditRequest, invalidateCreditRequest, isCurrentCreditRequest } from './creditRequestGuards';
 import { createStableIdempotencyKeyStore } from './creditIdempotency';
 import { formatCreditDateTime } from '../../../lib/creditDateTime';
 import { localizeCreditOrderTypes, localizeCreditStatus } from '../../../lib/creditStatus';
 import { safeCreditErrorMessage } from '../../../lib/creditErrors';
-
-const money = formatCreditMinorUnits;
 
 function dateTime(value, t) {
   const key = value ? 'adminUnknownDate' : 'adminNotPosted';
