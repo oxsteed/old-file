@@ -58741,5 +58741,51 @@
     "loadFailedBody": "Dies ist ein Ladeproblem, kein leerer Posteingang. Versuchen Sie es erneut.",
     "retry": "Erneut versuchen",
     "markReadFailed": "Diese Benachrichtigung konnte nicht als gelesen markiert werden und ist daher weiterhin ungelesen. Versuchen Sie es erneut."
+  },
+  "press": {
+    "kicker": "Für Journalisten",
+    "metaTitle": "Presse & Newsroom | OxSteed",
+    "metaDesc": "Fakten über OxSteed, Ansprechpartner und die neuesten Nachrichten.",
+    "title": "Presse & Newsroom",
+    "lead": "Fakten über OxSteed, Ansprechpartner und die neuesten Nachrichten.",
+    "sections": {
+      "about": {
+        "title": "Über OxSteed",
+        "body": "OxSteed ist ein Marktplatz für Dienstleistungen, der Nachbarn verbindet: Kunden veröffentlichen Aufträge und bestellen Essen, lokale Helfer und Unternehmen erledigen die Arbeit, und alle bauen gemeinsam eine verifizierte Historie auf. Das Unternehmen hat seinen Sitz in Springfield, Ohio, und ist für lokale Gemeinschaften gebaut."
+      },
+      "contact": {
+        "title": "Pressekontakt",
+        "body": "Für Presseanfragen, Interviews oder Stellungnahmen schreiben Sie dem OxSteed-Team eine E-Mail. Wir beantworten Pressepost an dieser Adresse."
+      },
+      "brand": {
+        "title": "Name und Logo",
+        "body": "OxSteed wird mit großem O und S geschrieben. Für Logos und Markenmaterialien wenden Sie sich an den oben genannten Pressekontakt und teilen Sie uns mit, wo der Beitrag erscheinen wird."
+      },
+      "releases": {
+        "title": "Pressemitteilungen",
+        "body": "Mitteilungen von OxSteed, neueste zuerst.",
+        "empty": "Es wurden noch keine Pressemitteilungen veröffentlicht. Wenn OxSteed Neuigkeiten zu teilen hat, erscheinen sie hier."
+      }
+    },
+    "aboutOxsteed": "Über OxSteed",
+    "contactPress": "Presse kontaktieren"
+  },
+  "adminOpsAudit": {
+    "bulkFailed": "Fehlgeschlagene Benutzer-IDs: {{ids}}. Diese Benutzer bleiben für einen erneuten Versuch ausgewählt.",
+    "fulfillmentTitle": "Kartenerfüllung bestätigen",
+    "fulfillmentConfirm": "Diese Karte als {{status}} markieren? Bestätigen Sie, dass dieser physische Schritt abgeschlossen ist. Wurde sie zu früh markiert, setzen Sie sie in der Kartenzeile zurück, bevor die Karte aktiviert wird.",
+    "showing": "Anzeige von {{from}}–{{to}} von {{total}}",
+    "previous": "Zurück",
+    "next": "Weiter",
+    "foodRefund": "Rückerstattung für Essensbestellung",
+    "stepupPrompt": "Geben Sie den aktuellen Code aus Ihrer Authenticator-App ein.",
+    "stepupRequired": "Ein aktueller Authenticator-Code ist erforderlich.",
+    "refundQueued": "Rückerstattung für einen zweiten Administrator vorgemerkt. Es wurden noch keine Gelder bewegt.",
+    "refundDone": "Rückerstattung erfolgreich erfasst.",
+    "recordOnlyRevocation": "Diesen Annahmenachweis widerrufen? Dies aktualisiert nur den rechtlichen Nachweis. Der Kontozugriff wird nicht eingeschränkt, und der Benutzer muss nicht erneut annehmen.",
+    "onCall": "Bereitschaft für Sicherheits-SOS-Alarme",
+    "incidentTypes": "Vorfallstypen (kommagetrennt; * für alle)",
+    "fulfillmentMoveBackTitle": "Kartenerfüllung zurücksetzen",
+    "fulfillmentMoveBackConfirm": "Diese Karte auf {{status}} zurücksetzen? Verwenden Sie dies nur, um einen Schritt zu korrigieren, der markiert wurde, bevor er stattgefunden hat. Eine bereits aktive Karte kann nicht zurückgesetzt werden."
   }
 }

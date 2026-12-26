@@ -58716,5 +58716,51 @@
     "loadFailedBody": "Hili ni tatizo la kupakia, si kisanduku kisicho na kitu. Jaribu tena.",
     "retry": "Jaribu tena",
     "markReadFailed": "Arifa hiyo haikuweza kuwekewa alama kuwa imesomwa, kwa hivyo bado haijasomwa. Jaribu tena."
+  },
+  "press": {
+    "kicker": "Kwa waandishi wa habari",
+    "metaTitle": "Vyombo vya Habari na Chumba cha Habari | OxSteed",
+    "metaDesc": "Ukweli kuhusu OxSteed, wa kuwasiliana nao, na habari za hivi karibuni.",
+    "title": "Vyombo vya Habari na Chumba cha Habari",
+    "lead": "Ukweli kuhusu OxSteed, wa kuwasiliana nao, na habari za hivi karibuni.",
+    "sections": {
+      "about": {
+        "title": "Kuhusu OxSteed",
+        "body": "OxSteed ni soko la huduma linalowaunganisha majirani: wateja hutuma kazi na kuagiza chakula, wasaidizi na biashara za eneo hilo hufanya kazi hiyo, na kila mtu hujenga historia iliyothibitishwa pamoja. Kampuni hii iko Springfield, Ohio, na imejengwa kwa ajili ya jamii za eneo hilo."
+      },
+      "contact": {
+        "title": "Mawasiliano ya vyombo vya habari",
+        "body": "Kwa maswali ya vyombo vya habari, mahojiano, au maoni, tuma barua pepe kwa timu ya OxSteed. Tunajibu barua za vyombo vya habari kupitia anwani hii."
+      },
+      "brand": {
+        "title": "Jina na nembo",
+        "body": "OxSteed huandikwa kwa herufi kubwa O na S. Kwa nembo na nyenzo za chapa, andika kwa mawasiliano ya vyombo vya habari hapo juu na utuambie habari hiyo itachapishwa wapi."
+      },
+      "releases": {
+        "title": "Taarifa kwa vyombo vya habari",
+        "body": "Taarifa kutoka OxSteed, mpya zaidi kwanza.",
+        "empty": "Hakuna taarifa kwa vyombo vya habari zilizochapishwa bado. OxSteed itakapokuwa na habari za kushiriki, zitaonekana hapa."
+      }
+    },
+    "aboutOxsteed": "Kuhusu OxSteed",
+    "contactPress": "Wasiliana na vyombo vya habari"
+  },
+  "adminOpsAudit": {
+    "bulkFailed": "Vitambulisho vya watumiaji vilivyoshindwa: {{ids}}. Watumiaji hawa wanabaki wamechaguliwa kwa kujaribu tena.",
+    "fulfillmentTitle": "Thibitisha utekelezaji wa kadi",
+    "fulfillmentConfirm": "Weka kadi hii kama {{status}}? Thibitisha kuwa hatua hii ya kimwili imekamilika. Ikiwa hii iliwekwa alama mapema sana, irudishe kutoka kwenye safu ya kadi kabla ya kadi kuwashwa.",
+    "showing": "Inaonyesha {{from}}–{{to}} kati ya {{total}}",
+    "previous": "Iliyotangulia",
+    "next": "Inayofuata",
+    "foodRefund": "Marejesho ya oda ya chakula",
+    "stepupPrompt": "Weka msimbo wa sasa kutoka kwenye programu yako ya uthibitishaji.",
+    "stepupRequired": "Msimbo wa sasa wa uthibitishaji unahitajika.",
+    "refundQueued": "Marejesho yamepangwa kwa msimamizi wa pili. Hakuna fedha zilizohamishwa.",
+    "refundDone": "Marejesho yamerekodiwa kwa mafanikio.",
+    "recordOnlyRevocation": "Batilisha rekodi hii ya kukubali? Hii inasasisha rekodi ya kisheria tu. Haizuii ufikiaji wa akaunti wala haimhitaji mtumiaji kukubali tena.",
+    "onCall": "Kwenye zamu kwa arifa za SOS za usalama",
+    "incidentTypes": "Aina za matukio (zimetenganishwa kwa koma; * kwa zote)",
+    "fulfillmentMoveBackTitle": "Rudisha utekelezaji wa kadi nyuma",
+    "fulfillmentMoveBackConfirm": "Rudisha kadi hii hadi {{status}}? Tumia hii tu kurekebisha hatua iliyowekwa alama kabla ya kutokea. Kadi ambayo tayari inatumika haiwezi kurudishwa nyuma."
   }
 }

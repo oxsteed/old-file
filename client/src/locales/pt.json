@@ -58717,5 +58717,51 @@
     "loadFailedBody": "Isso é um problema de carregamento, não uma caixa de entrada vazia. Tente novamente.",
     "retry": "Tentar novamente",
     "markReadFailed": "Não foi possível marcar essa notificação como lida, então ela continua não lida. Tente novamente."
+  },
+  "press": {
+    "kicker": "Para jornalistas",
+    "metaTitle": "Imprensa e Sala de Imprensa | OxSteed",
+    "metaDesc": "Fatos sobre a OxSteed, quem contatar e as notícias mais recentes.",
+    "title": "Imprensa e Sala de Imprensa",
+    "lead": "Fatos sobre a OxSteed, quem contatar e as notícias mais recentes.",
+    "sections": {
+      "about": {
+        "title": "Sobre a OxSteed",
+        "body": "A OxSteed é um marketplace de serviços que conecta vizinhos: clientes publicam trabalhos e pedem comida, prestadores e empresas locais fazem o trabalho, e todos constroem juntos um histórico verificado. A empresa tem sede em Springfield, Ohio, e foi criada para comunidades locais."
+      },
+      "contact": {
+        "title": "Contato de imprensa",
+        "body": "Para consultas de imprensa, entrevistas ou comentários, envie um e-mail para a equipe da OxSteed. Respondemos às mensagens de imprensa neste endereço."
+      },
+      "brand": {
+        "title": "Nome e logotipo",
+        "body": "OxSteed se escreve com O e S maiúsculos. Para logotipos e materiais da marca, escreva para o contato de imprensa acima e nos diga onde a matéria será publicada."
+      },
+      "releases": {
+        "title": "Comunicados de imprensa",
+        "body": "Comunicados da OxSteed, do mais recente para o mais antigo.",
+        "empty": "Nenhum comunicado de imprensa foi publicado ainda. Quando a OxSteed tiver novidades para compartilhar, elas aparecerão aqui."
+      }
+    },
+    "aboutOxsteed": "Sobre a OxSteed",
+    "contactPress": "Contato de imprensa"
+  },
+  "adminOpsAudit": {
+    "bulkFailed": "IDs de usuários com falha: {{ids}}. Esses usuários permanecem selecionados para nova tentativa.",
+    "fulfillmentTitle": "Confirmar processamento do cartão",
+    "fulfillmentConfirm": "Marcar este cartão como {{status}}? Confirme que esta etapa física foi concluída. Se isso foi marcado cedo demais, mova-o de volta a partir da linha do cartão antes que o cartão seja ativado.",
+    "showing": "Mostrando {{from}}–{{to}} de {{total}}",
+    "previous": "Anterior",
+    "next": "Próximo",
+    "foodRefund": "Reembolso de pedido de comida",
+    "stepupPrompt": "Digite o código atual do seu aplicativo autenticador.",
+    "stepupRequired": "É necessário um código atual do autenticador.",
+    "refundQueued": "Reembolso na fila para um segundo administrador. Nenhum valor foi movimentado.",
+    "refundDone": "Reembolso registrado com sucesso.",
+    "recordOnlyRevocation": "Revogar este registro de aceitação? Isso atualiza apenas o registro legal. Não restringe o acesso à conta nem exige que o usuário aceite novamente.",
+    "onCall": "De plantão para alertas SOS de segurança",
+    "incidentTypes": "Tipos de incidente (separados por vírgula; * para todos)",
+    "fulfillmentMoveBackTitle": "Mover o processamento do cartão de volta",
+    "fulfillmentMoveBackConfirm": "Mover este cartão de volta para {{status}}? Use isso apenas para corrigir uma etapa que foi marcada antes de acontecer. Um cartão que já está ativo não pode ser movido de volta."
   }
 }

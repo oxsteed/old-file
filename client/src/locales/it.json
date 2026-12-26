@@ -58717,5 +58717,51 @@
     "loadFailedBody": "È un problema di caricamento, non una casella vuota. Riprova.",
     "retry": "Riprova",
     "markReadFailed": "Impossibile segnare quella notifica come letta, quindi è ancora non letta. Riprova."
+  },
+  "press": {
+    "kicker": "Per i giornalisti",
+    "metaTitle": "Stampa e redazione | OxSteed",
+    "metaDesc": "Informazioni su OxSteed, chi contattare e le ultime notizie.",
+    "title": "Stampa e redazione",
+    "lead": "Informazioni su OxSteed, chi contattare e le ultime notizie.",
+    "sections": {
+      "about": {
+        "title": "Informazioni su OxSteed",
+        "body": "OxSteed è un marketplace di servizi che mette in contatto i vicini: i clienti pubblicano lavori e ordinano cibo, gli aiutanti e le attività locali svolgono il lavoro, e tutti insieme costruiscono una storia verificata. L'azienda ha sede a Springfield, Ohio, ed è pensata per le comunità locali."
+      },
+      "contact": {
+        "title": "Contatto stampa",
+        "body": "Per richieste stampa, interviste o commenti, scrivi al team di OxSteed. Rispondiamo alla posta stampa a questo indirizzo."
+      },
+      "brand": {
+        "title": "Nome e logo",
+        "body": "OxSteed si scrive con la O e la S maiuscole. Per loghi e materiali del marchio, scrivi al contatto stampa sopra e indicaci dove verrà pubblicata la storia."
+      },
+      "releases": {
+        "title": "Comunicati stampa",
+        "body": "Comunicati di OxSteed, dal più recente.",
+        "empty": "Non è ancora stato pubblicato alcun comunicato stampa. Quando OxSteed avrà notizie da condividere, appariranno qui."
+      }
+    },
+    "aboutOxsteed": "Informazioni su OxSteed",
+    "contactPress": "Contatta la stampa"
+  },
+  "adminOpsAudit": {
+    "bulkFailed": "ID utente non riusciti: {{ids}}. Questi utenti restano selezionati per un nuovo tentativo.",
+    "fulfillmentTitle": "Conferma evasione della carta",
+    "fulfillmentConfirm": "Contrassegnare questa carta come {{status}}? Conferma che questo passaggio fisico è completo. Se è stato contrassegnato troppo presto, riportalo indietro dalla riga della carta prima che la carta venga attivata.",
+    "showing": "Visualizzazione di {{from}}–{{to}} di {{total}}",
+    "previous": "Precedente",
+    "next": "Successivo",
+    "foodRefund": "Rimborso ordine di cibo",
+    "stepupPrompt": "Inserisci il codice attuale dalla tua app di autenticazione.",
+    "stepupRequired": "È richiesto un codice di autenticazione attuale.",
+    "refundQueued": "Rimborso in coda per un secondo amministratore. Nessun fondo è stato spostato.",
+    "refundDone": "Rimborso registrato con successo.",
+    "recordOnlyRevocation": "Revocare questo record di accettazione? Aggiorna solo il record legale. Non limita l'accesso all'account né richiede all'utente di accettare di nuovo.",
+    "onCall": "Reperibile per gli avvisi SOS di sicurezza",
+    "incidentTypes": "Tipi di incidente (separati da virgola; * per tutti)",
+    "fulfillmentMoveBackTitle": "Sposta indietro l'evasione della carta",
+    "fulfillmentMoveBackConfirm": "Spostare questa carta indietro a {{status}}? Usalo solo per correggere un passaggio contrassegnato prima che avvenisse. Una carta già attiva non può essere spostata indietro."
   }
 }

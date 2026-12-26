@@ -58742,5 +58742,51 @@
     "loadFailedBody": "Ini masalah pemuatan, bukan kotak masuk kosong. Coba lagi.",
     "retry": "Coba lagi",
     "markReadFailed": "Notifikasi tersebut tidak dapat ditandai sebagai dibaca, jadi masih belum dibaca. Coba lagi."
+  },
+  "press": {
+    "kicker": "Untuk jurnalis",
+    "metaTitle": "Pers & Ruang Berita | OxSteed",
+    "metaDesc": "Fakta tentang OxSteed, siapa yang dapat dihubungi, dan berita terbaru.",
+    "title": "Pers & Ruang Berita",
+    "lead": "Fakta tentang OxSteed, siapa yang dapat dihubungi, dan berita terbaru.",
+    "sections": {
+      "about": {
+        "title": "Tentang OxSteed",
+        "body": "OxSteed adalah pasar layanan yang menghubungkan tetangga: pelanggan memposting pekerjaan dan memesan makanan, helper dan bisnis lokal melakukan pekerjaannya, dan semua orang membangun riwayat terverifikasi bersama. Perusahaan ini berbasis di Springfield, Ohio, dan dibuat untuk komunitas lokal."
+      },
+      "contact": {
+        "title": "Kontak pers",
+        "body": "Untuk pertanyaan pers, wawancara, atau komentar, kirim email ke tim OxSteed. Kami membalas email pers di alamat ini."
+      },
+      "brand": {
+        "title": "Nama dan logo",
+        "body": "OxSteed ditulis dengan huruf kapital O dan S. Untuk logo dan aset merek, tulis ke kontak pers di atas dan beri tahu kami di mana berita tersebut akan diterbitkan."
+      },
+      "releases": {
+        "title": "Siaran pers",
+        "body": "Siaran dari OxSteed, yang terbaru terlebih dahulu.",
+        "empty": "Belum ada siaran pers yang diterbitkan. Saat OxSteed memiliki berita untuk dibagikan, berita tersebut akan muncul di sini."
+      }
+    },
+    "aboutOxsteed": "Tentang OxSteed",
+    "contactPress": "Hubungi pers"
+  },
+  "adminOpsAudit": {
+    "bulkFailed": "ID pengguna yang gagal: {{ids}}. Pengguna ini tetap dipilih untuk dicoba lagi.",
+    "fulfillmentTitle": "Konfirmasi pemenuhan kartu",
+    "fulfillmentConfirm": "Tandai kartu ini sebagai {{status}}? Konfirmasikan bahwa langkah fisik ini telah selesai. Jika ini ditandai terlalu awal, pindahkan kembali dari baris kartu sebelum kartu diaktifkan.",
+    "showing": "Menampilkan {{from}}–{{to}} dari {{total}}",
+    "previous": "Sebelumnya",
+    "next": "Berikutnya",
+    "foodRefund": "Pengembalian dana pesanan makanan",
+    "stepupPrompt": "Masukkan kode saat ini dari aplikasi autentikator Anda.",
+    "stepupRequired": "Kode autentikator saat ini diperlukan.",
+    "refundQueued": "Pengembalian dana dalam antrean untuk administrator kedua. Tidak ada dana yang dipindahkan.",
+    "refundDone": "Pengembalian dana berhasil dicatat.",
+    "recordOnlyRevocation": "Cabut catatan penerimaan ini? Ini hanya memperbarui catatan hukum. Ini tidak membatasi akses akun atau mengharuskan pengguna untuk menerima lagi.",
+    "onCall": "Siaga untuk peringatan SOS keselamatan",
+    "incidentTypes": "Jenis insiden (dipisahkan koma; * untuk semua)",
+    "fulfillmentMoveBackTitle": "Pindahkan pemenuhan kartu kembali",
+    "fulfillmentMoveBackConfirm": "Pindahkan kartu ini kembali ke {{status}}? Gunakan ini hanya untuk memperbaiki langkah yang ditandai sebelum terjadi. Kartu yang sudah aktif tidak dapat dipindahkan kembali."
   }
 }

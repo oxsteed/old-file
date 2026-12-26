@@ -58717,5 +58717,51 @@
     "loadFailedBody": "这是加载问题，并非没有通知。请重试。",
     "retry": "重试",
     "markReadFailed": "该通知无法标为已读，因此仍为未读状态。请重试。"
+  },
+  "press": {
+    "kicker": "面向记者",
+    "metaTitle": "媒体与新闻中心 | OxSteed",
+    "metaDesc": "了解 OxSteed 的基本情况、联系人信息以及最新动态。",
+    "title": "媒体与新闻中心",
+    "lead": "了解 OxSteed 的基本情况、联系人信息以及最新动态。",
+    "sections": {
+      "about": {
+        "title": "关于 OxSteed",
+        "body": "OxSteed 是一个连接邻里居民的服务市场：顾客发布任务并订购餐食，本地帮手和商家完成工作，每个人共同建立经过验证的记录。公司总部位于俄亥俄州斯普林菲尔德，致力于服务本地社区。"
+      },
+      "contact": {
+        "title": "媒体联系人",
+        "body": "如需媒体咨询、采访或评论，请发送电子邮件至 OxSteed 团队。我们会在此地址回复媒体邮件。"
+      },
+      "brand": {
+        "title": "名称与标志",
+        "body": "OxSteed 的拼写为大写 O 和 S。如需标志和品牌素材，请联系上方媒体联系人，并告知我们报道将在何处发布。"
+      },
+      "releases": {
+        "title": "新闻稿",
+        "body": "OxSteed 的新闻稿，按最新优先排序。",
+        "empty": "尚未发布任何新闻稿。当 OxSteed 有消息要分享时，将会在此处显示。"
+      }
+    },
+    "aboutOxsteed": "关于 OxSteed",
+    "contactPress": "联系媒体"
+  },
+  "adminOpsAudit": {
+    "bulkFailed": "失败的用户 ID：{{ids}}。这些用户仍保持选中状态以便重试。",
+    "fulfillmentTitle": "确认卡片履约",
+    "fulfillmentConfirm": "将此卡片标记为 {{status}}？请确认该实体步骤已完成。如果标记过早，请在卡片激活前从卡片行将其移回。",
+    "showing": "显示第 {{from}}–{{to}} 条，共 {{total}} 条",
+    "previous": "上一页",
+    "next": "下一页",
+    "foodRefund": "餐食订单退款",
+    "stepupPrompt": "输入身份验证器应用中的当前验证码。",
+    "stepupRequired": "需要当前身份验证器验证码。",
+    "refundQueued": "退款已排队，等待第二位管理员处理。资金尚未移动。",
+    "refundDone": "退款记录成功。",
+    "recordOnlyRevocation": "撤销此接受记录？这仅更新法律记录，不会限制账户访问，也不需要用户再次接受。",
+    "onCall": "值班处理安全 SOS 警报",
+    "incidentTypes": "事件类型（以逗号分隔；* 表示全部）",
+    "fulfillmentMoveBackTitle": "移回卡片履约",
+    "fulfillmentMoveBackConfirm": "将此卡片移回 {{status}}？仅用于更正在实际完成前就被标记的步骤。已激活的卡片无法移回。"
   }
 }

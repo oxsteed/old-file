@@ -58717,5 +58717,51 @@
     "loadFailedBody": "받은편지함이 비어 있는 것이 아니라 로드 문제입니다. 다시 시도해 주세요.",
     "retry": "다시 시도",
     "markReadFailed": "해당 알림을 읽음으로 표시할 수 없어 아직 읽지 않은 상태로 남아 있습니다. 다시 시도해 주세요."
+  },
+  "press": {
+    "kicker": "언론인을 위한",
+    "metaTitle": "언론 & 뉴스룸 | OxSteed",
+    "metaDesc": "OxSteed에 대한 사실, 문의처, 최신 소식.",
+    "title": "언론 & 뉴스룸",
+    "lead": "OxSteed에 대한 사실, 문의처, 최신 소식.",
+    "sections": {
+      "about": {
+        "title": "OxSteed 소개",
+        "body": "OxSteed는 이웃을 연결하는 서비스 마켓플레이스입니다. 고객은 작업을 게시하고 음식을 주문하고, 지역 헬퍼와 비즈니스가 일을 수행하며, 모두가 함께 검증된 기록을 쌓아갑니다. 회사는 오하이오주 스프링필드에 본사를 두고 지역 커뮤니티를 위해 만들어졌습니다."
+      },
+      "contact": {
+        "title": "언론 문의",
+        "body": "언론 문의, 인터뷰 또는 코멘트를 원하시면 OxSteed 팀에 이메일을 보내주세요. 언론 메일은 이 주소로 답변드립니다."
+      },
+      "brand": {
+        "title": "이름과 로고",
+        "body": "OxSteed는 대문자 O와 S로 표기합니다. 로고와 브랜드 자료가 필요하시면 위의 언론 문의처로 연락해 기사가 실릴 매체를 알려주세요."
+      },
+      "releases": {
+        "title": "보도자료",
+        "body": "OxSteed의 보도자료입니다. 최신순으로 정렬되어 있습니다.",
+        "empty": "아직 게시된 보도자료가 없습니다. OxSteed에 공유할 소식이 생기면 여기에 표시됩니다."
+      }
+    },
+    "aboutOxsteed": "OxSteed 소개",
+    "contactPress": "언론 문의하기"
+  },
+  "adminOpsAudit": {
+    "bulkFailed": "실패한 사용자 ID: {{ids}}. 이 사용자는 재시도를 위해 선택된 상태로 유지됩니다.",
+    "fulfillmentTitle": "카드 발급 완료 확인",
+    "fulfillmentConfirm": "이 카드를 {{status}}(으)로 표시하시겠습니까? 이 물리적 단계가 완료되었는지 확인하세요. 너무 일찍 표시한 경우, 카드가 활성화되기 전에 카드 행에서 되돌리세요.",
+    "showing": "전체 {{total}}개 중 {{from}}–{{to}} 표시",
+    "previous": "이전",
+    "next": "다음",
+    "foodRefund": "음식 주문 환불",
+    "stepupPrompt": "인증 앱의 현재 코드를 입력하세요.",
+    "stepupRequired": "현재 인증 코드가 필요합니다.",
+    "refundQueued": "환불이 두 번째 관리자를 위해 대기 중입니다. 아직 자금이 이동하지 않았습니다.",
+    "refundDone": "환불이 성공적으로 기록되었습니다.",
+    "recordOnlyRevocation": "이 수락 기록을 취소하시겠습니까? 이는 법적 기록만 업데이트합니다. 계정 접근을 제한하거나 사용자가 다시 수락해야 하는 것은 아닙니다.",
+    "onCall": "안전 SOS 알림 대기 중",
+    "incidentTypes": "사고 유형 (쉼표로 구분; 전체는 *)",
+    "fulfillmentMoveBackTitle": "카드 발급 단계 되돌리기",
+    "fulfillmentMoveBackConfirm": "이 카드를 {{status}}(으)로 되돌리시겠습니까? 이는 실제로 일어나기 전에 표시된 단계를 정정할 때만 사용하세요. 이미 활성화된 카드는 되돌릴 수 없습니다."
   }
 }

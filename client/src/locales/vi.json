@@ -58717,5 +58717,51 @@
     "loadFailedBody": "Đây là lỗi tải, không phải hộp thư trống. Vui lòng thử lại.",
     "retry": "Thử lại",
     "markReadFailed": "Không thể đánh dấu thông báo đó là đã đọc nên nó vẫn ở trạng thái chưa đọc. Vui lòng thử lại."
+  },
+  "press": {
+    "kicker": "Dành cho nhà báo",
+    "metaTitle": "Báo chí & Phòng tin tức | OxSteed",
+    "metaDesc": "Thông tin về OxSteed, người cần liên hệ và tin tức mới nhất.",
+    "title": "Báo chí & Phòng tin tức",
+    "lead": "Thông tin về OxSteed, người cần liên hệ và tin tức mới nhất.",
+    "sections": {
+      "about": {
+        "title": "Giới thiệu về OxSteed",
+        "body": "OxSteed là một chợ dịch vụ kết nối những người hàng xóm: khách hàng đăng việc và đặt đồ ăn, người giúp việc và doanh nghiệp địa phương thực hiện công việc, và mọi người cùng nhau xây dựng một lịch sử đã được xác minh. Công ty có trụ sở tại Springfield, Ohio, và được xây dựng cho các cộng đồng địa phương."
+      },
+      "contact": {
+        "title": "Liên hệ báo chí",
+        "body": "Đối với các yêu cầu báo chí, phỏng vấn hoặc bình luận, hãy gửi email cho đội ngũ OxSteed. Chúng tôi trả lời thư báo chí tại địa chỉ này."
+      },
+      "brand": {
+        "title": "Tên và logo",
+        "body": "OxSteed được viết với chữ O và S viết hoa. Đối với logo và tài sản thương hiệu, hãy viết thư cho đầu mối liên hệ báo chí ở trên và cho chúng tôi biết bài viết sẽ được đăng ở đâu."
+      },
+      "releases": {
+        "title": "Thông cáo báo chí",
+        "body": "Các thông cáo từ OxSteed, mới nhất trước.",
+        "empty": "Chưa có thông cáo báo chí nào được đăng. Khi OxSteed có tin tức để chia sẻ, chúng sẽ xuất hiện tại đây."
+      }
+    },
+    "aboutOxsteed": "Giới thiệu về OxSteed",
+    "contactPress": "Liên hệ báo chí"
+  },
+  "adminOpsAudit": {
+    "bulkFailed": "ID người dùng không thành công: {{ids}}. Những người dùng này vẫn được chọn để thử lại.",
+    "fulfillmentTitle": "Xác nhận hoàn tất thẻ",
+    "fulfillmentConfirm": "Đánh dấu thẻ này là {{status}}? Hãy xác nhận bước vật lý này đã hoàn tất. Nếu việc này được đánh dấu quá sớm, hãy chuyển nó trở lại từ hàng thẻ trước khi thẻ được kích hoạt.",
+    "showing": "Hiển thị {{from}}–{{to}} trong tổng số {{total}}",
+    "previous": "Trước",
+    "next": "Tiếp theo",
+    "foodRefund": "Hoàn tiền đơn đồ ăn",
+    "stepupPrompt": "Nhập mã hiện tại từ ứng dụng xác thực của bạn.",
+    "stepupRequired": "Cần có mã xác thực hiện tại.",
+    "refundQueued": "Khoản hoàn tiền đã được xếp hàng chờ quản trị viên thứ hai. Chưa có khoản tiền nào được chuyển.",
+    "refundDone": "Đã ghi lại khoản hoàn tiền thành công.",
+    "recordOnlyRevocation": "Thu hồi bản ghi chấp nhận này? Việc này chỉ cập nhật hồ sơ pháp lý. Nó không hạn chế quyền truy cập tài khoản và không yêu cầu người dùng chấp nhận lại.",
+    "onCall": "Trực sẵn sàng cho các cảnh báo SOS an toàn",
+    "incidentTypes": "Loại sự cố (phân tách bằng dấu phẩy; * cho tất cả)",
+    "fulfillmentMoveBackTitle": "Chuyển hoàn tất thẻ trở lại",
+    "fulfillmentMoveBackConfirm": "Chuyển thẻ này trở lại {{status}}? Chỉ dùng việc này để sửa một bước đã bị đánh dấu trước khi nó diễn ra. Thẻ đã hoạt động không thể chuyển trở lại."
   }
 }

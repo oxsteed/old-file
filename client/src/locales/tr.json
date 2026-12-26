@@ -58742,5 +58742,51 @@
     "loadFailedBody": "Bu bir yükleme sorunudur, boş bir gelen kutusu değil. Tekrar deneyin.",
     "retry": "Tekrar deneyin",
     "markReadFailed": "Bu bildirim okundu olarak işaretlenemedi, bu yüzden hâlâ okunmamış durumda. Tekrar deneyin."
+  },
+  "press": {
+    "kicker": "Gazeteciler için",
+    "metaTitle": "Basın ve Haber Odası | OxSteed",
+    "metaDesc": "OxSteed hakkında bilgiler, kiminle iletişime geçileceği ve en son haberler.",
+    "title": "Basın ve Haber Odası",
+    "lead": "OxSteed hakkında bilgiler, kiminle iletişime geçileceği ve en son haberler.",
+    "sections": {
+      "about": {
+        "title": "OxSteed Hakkında",
+        "body": "OxSteed, komşuları birbirine bağlayan bir hizmet pazaryeridir: müşteriler iş ilanları yayınlar ve yemek siparişi verir, yerel yardımcılar ve işletmeler işi yapar ve herkes birlikte doğrulanmış bir geçmiş oluşturur. Şirket Springfield, Ohio merkezlidir ve yerel topluluklar için kurulmuştur."
+      },
+      "contact": {
+        "title": "Basın iletişimi",
+        "body": "Basın soruları, röportajlar veya yorumlar için OxSteed ekibine e-posta gönderin. Basın e-postalarına bu adresten yanıt veririz."
+      },
+      "brand": {
+        "title": "Ad ve logo",
+        "body": "OxSteed, büyük O ve S harfleriyle yazılır. Logolar ve marka materyalleri için yukarıdaki basın iletişim adresine yazın ve haberin nerede yayınlanacağını bize bildirin."
+      },
+      "releases": {
+        "title": "Basın bültenleri",
+        "body": "OxSteed'den bültenler, en yenisi önce.",
+        "empty": "Henüz hiç basın bülteni yayınlanmadı. OxSteed'in paylaşacak bir haberi olduğunda burada görünecektir."
+      }
+    },
+    "aboutOxsteed": "OxSteed Hakkında",
+    "contactPress": "Basın ile iletişime geçin"
+  },
+  "adminOpsAudit": {
+    "bulkFailed": "Başarısız kullanıcı kimlikleri: {{ids}}. Bu kullanıcılar yeniden deneme için seçili kalır.",
+    "fulfillmentTitle": "Kart teslimini onayla",
+    "fulfillmentConfirm": "Bu kart {{status}} olarak işaretlensin mi? Bu fiziksel adımın tamamlandığını onaylayın. Çok erken işaretlendiyse, kart etkinleştirilmeden önce kart satırından geri alın.",
+    "showing": "{{total}} öğeden {{from}}–{{to}} arası gösteriliyor",
+    "previous": "Önceki",
+    "next": "Sonraki",
+    "foodRefund": "Yemek siparişi iadesi",
+    "stepupPrompt": "Kimlik doğrulama uygulamanızdaki güncel kodu girin.",
+    "stepupRequired": "Güncel bir kimlik doğrulama kodu gereklidir.",
+    "refundQueued": "İade, ikinci bir yönetici için sıraya alındı. Henüz hiçbir fon hareket etmedi.",
+    "refundDone": "İade başarıyla kaydedildi.",
+    "recordOnlyRevocation": "Bu kabul kaydı iptal edilsin mi? Bu yalnızca yasal kaydı günceller. Hesap erişimini kısıtlamaz veya kullanıcının yeniden kabul etmesini gerektirmez.",
+    "onCall": "Güvenlik SOS uyarıları için nöbette",
+    "incidentTypes": "Olay türleri (virgülle ayırın; tümü için *)",
+    "fulfillmentMoveBackTitle": "Kart teslimini geri al",
+    "fulfillmentMoveBackConfirm": "Bu kart {{status}} durumuna geri alınsın mı? Bunu yalnızca gerçekleşmeden önce işaretlenmiş bir adımı düzeltmek için kullanın. Zaten etkin olan bir kart geri alınamaz."
   }
 }
