@@ -40559,7 +40559,15 @@
     "scopeGlobal": "Global",
     "editTitleAttr": "Sunting",
     "endAssignmentTitle": "Akhiri tugas",
-    "endAssignmentMessage": "Akhiri tugas ini? Pengguna akan kehilangan izin terkaitnya."
+    "endAssignmentMessage": "Akhiri tugas ini? Pengguna akan kehilangan izin terkaitnya.",
+    "globalCountryOption": "Global — semua negara",
+    "regionHint": "Mempersempit cakupan dalam negara yang dipilih. Hanya wilayah yang ditandai untuk negara tersebut, ditambah wilayah global, yang ditampilkan.",
+    "boundaryZipRange": "Rentang kode pos",
+    "boundaryCityState": "Kota / negara bagian",
+    "boundaryGeoRadius": "Radius geografis",
+    "boundaryCountryRegion": "Negara + wilayah",
+    "boundaryCountryOnly": "Negara saja",
+    "boundaryCustom": "Kustom"
   },
   "adminBusinessLaunchDetail": {
     "loadConsultantsFailed": "Gagal memuat konsultan",
@@ -59750,5 +59758,16 @@
     "invalidProposalPrice": "Masukkan jumlah yang valid untuk mata uang yang dipilih.",
     "followUpTimezone": "Tindak lanjut ({{zone}})",
     "invalidFollowUp": "Pilih waktu tindak lanjut lokal yang valid."
+  },
+  "foodAcceptance": {
+    "quoteUnavailable": "Tidak dapat memverifikasi total Anda. Edit pesanan Anda atau coba lagi.",
+    "modifierRange": "Pilih {{min}}–{{max}}",
+    "modifierExact": "Pilih {{count}}",
+    "cancelPreviewUnavailable": "Detail pembatalan tidak dapat diverifikasi. Tutup dan coba lagi.",
+    "cancelConsentRequired": "Restoran harus menyetujui pembatalan setelah menerima pesanan. Hubungi dukungan untuk meminta bantuan.",
+    "cancelBonusPreview": "Bonus yang akan dikembalikan: {{amount}}",
+    "cancelFeePreview": "Biaya pembatalan persiapan: {{amount}}",
+    "cancelChanged": "Pesanan telah berubah. Tutup dan tinjau estimasi pembatalan baru.",
+    "paidDraftChanged": "Pembayaran berhasil untuk checkout sebelumnya. Pulihkan pesanan tersebut atau hubungi dukungan; jangan bayar lagi."
   }
 }

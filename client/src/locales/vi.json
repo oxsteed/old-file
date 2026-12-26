@@ -40539,7 +40539,15 @@
     "scopeGlobal": "Toàn cầu",
     "editTitleAttr": "Chỉnh sửa",
     "endAssignmentTitle": "Kết thúc bổ nhiệm",
-    "endAssignmentMessage": "Kết thúc bổ nhiệm này? Người dùng sẽ mất các quyền liên quan."
+    "endAssignmentMessage": "Kết thúc bổ nhiệm này? Người dùng sẽ mất các quyền liên quan.",
+    "globalCountryOption": "Toàn cầu — mọi quốc gia",
+    "regionHint": "Thu hẹp phạm vi trong quốc gia đã chọn. Chỉ các khu vực được gắn thẻ cho quốc gia đó, cùng với các khu vực toàn cầu, mới được liệt kê.",
+    "boundaryZipRange": "Khoảng mã ZIP",
+    "boundaryCityState": "Thành phố / tiểu bang",
+    "boundaryGeoRadius": "Bán kính địa lý",
+    "boundaryCountryRegion": "Quốc gia + khu vực",
+    "boundaryCountryOnly": "Chỉ quốc gia",
+    "boundaryCustom": "Tùy chỉnh"
   },
   "adminBusinessLaunchDetail": {
     "loadConsultantsFailed": "Không thể tải danh sách cố vấn",
@@ -59725,5 +59733,16 @@
     "invalidProposalPrice": "Nhập số tiền hợp lệ cho loại tiền tệ đã chọn.",
     "followUpTimezone": "Theo dõi tiếp ({{zone}})",
     "invalidFollowUp": "Vui lòng chọn thời gian theo dõi tiếp hợp lệ theo giờ địa phương."
+  },
+  "foodAcceptance": {
+    "quoteUnavailable": "Không thể xác minh tổng số tiền của bạn. Hãy chỉnh sửa đơn hàng hoặc thử lại.",
+    "modifierRange": "Chọn {{min}}–{{max}}",
+    "modifierExact": "Chọn {{count}}",
+    "cancelPreviewUnavailable": "Không thể xác minh chi tiết hủy. Hãy đóng và thử lại.",
+    "cancelConsentRequired": "Nhà hàng phải đồng ý hủy sau khi đã nhận đơn. Hãy liên hệ bộ phận hỗ trợ để yêu cầu trợ giúp.",
+    "cancelBonusPreview": "Tiền thưởng sẽ hoàn lại: {{amount}}",
+    "cancelFeePreview": "Phí hủy khâu chuẩn bị: {{amount}}",
+    "cancelChanged": "Đơn hàng đã thay đổi. Hãy đóng và xem lại ước tính hủy mới.",
+    "paidDraftChanged": "Thanh toán cho lần thanh toán trước đã thành công. Hãy khôi phục đơn hàng đó hoặc liên hệ bộ phận hỗ trợ; đừng thanh toán lại."
   }
 }

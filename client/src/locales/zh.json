@@ -40539,7 +40539,15 @@
     "scopeGlobal": "全球的",
     "editTitleAttr": "编辑",
     "endAssignmentTitle": "结束作业",
-    "endAssignmentMessage": "结束这个任务吗？用户将失去其关联的权限。"
+    "endAssignmentMessage": "结束这个任务吗？用户将失去其关联的权限。",
+    "globalCountryOption": "全球 — 所有国家",
+    "regionHint": "缩小所选国家内的范围。仅列出标记为该国家的地区，以及全球地区。",
+    "boundaryZipRange": "邮编范围",
+    "boundaryCityState": "城市 / 州",
+    "boundaryGeoRadius": "地理半径",
+    "boundaryCountryRegion": "国家 + 地区",
+    "boundaryCountryOnly": "仅国家",
+    "boundaryCustom": "自定义"
   },
   "adminBusinessLaunchDetail": {
     "loadConsultantsFailed": "无法加载顾问",
@@ -59725,5 +59733,16 @@
     "invalidProposalPrice": "请输入适用于所选币种的有效金额。",
     "followUpTimezone": "跟进（{{zone}}）",
     "invalidFollowUp": "请选择有效的本地跟进时间。"
+  },
+  "foodAcceptance": {
+    "quoteUnavailable": "无法核实您的订单总额。请修改订单或重试。",
+    "modifierRange": "请选择 {{min}}–{{max}} 项",
+    "modifierExact": "请选择 {{count}} 项",
+    "cancelPreviewUnavailable": "无法核实取消详情。请关闭后重试。",
+    "cancelConsentRequired": "餐厅在接受订单后必须同意才能取消。请联系客服寻求帮助。",
+    "cancelBonusPreview": "将退还的奖励金：{{amount}}",
+    "cancelFeePreview": "备餐取消费用：{{amount}}",
+    "cancelChanged": "订单已变更。请关闭并查看最新的取消费用估算。",
+    "paidDraftChanged": "之前的结账已付款成功。请恢复该订单或联系客服；请勿重复付款。"
   }
 }

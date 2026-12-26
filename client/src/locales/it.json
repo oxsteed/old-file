@@ -40539,7 +40539,15 @@
     "scopeGlobal": "Globale",
     "editTitleAttr": "Modifica",
     "endAssignmentTitle": "Termina l’assegnazione",
-    "endAssignmentMessage": "Terminare questa assegnazione? L’utente perderà le autorizzazioni associate."
+    "endAssignmentMessage": "Terminare questa assegnazione? L’utente perderà le autorizzazioni associate.",
+    "globalCountryOption": "Globale — tutti i paesi",
+    "regionHint": "Restringe l'ambito all'interno del paese selezionato. Sono elencate solo le regioni contrassegnate per quel paese, oltre alle regioni globali.",
+    "boundaryZipRange": "Intervallo CAP",
+    "boundaryCityState": "Città / stato",
+    "boundaryGeoRadius": "Raggio geografico",
+    "boundaryCountryRegion": "Paese + regione",
+    "boundaryCountryOnly": "Solo paese",
+    "boundaryCustom": "Personalizzato"
   },
   "adminBusinessLaunchDetail": {
     "loadConsultantsFailed": "Caricamento dei consulenti non riuscito",
@@ -59725,5 +59733,16 @@
     "invalidProposalPrice": "Inserisci un importo valido per la valuta selezionata.",
     "followUpTimezone": "Follow-up ({{zone}})",
     "invalidFollowUp": "Scegli un orario locale valido per il follow-up."
+  },
+  "foodAcceptance": {
+    "quoteUnavailable": "Impossibile verificare il totale. Modifica l'ordine o riprova.",
+    "modifierRange": "Scegli {{min}}–{{max}}",
+    "modifierExact": "Scegli {{count}}",
+    "cancelPreviewUnavailable": "Impossibile verificare i dettagli dell'annullamento. Chiudi e riprova.",
+    "cancelConsentRequired": "Il ristorante deve accettare l'annullamento dopo aver accettato l'ordine. Contatta l'assistenza per richiedere aiuto.",
+    "cancelBonusPreview": "Bonus da restituire: {{amount}}",
+    "cancelFeePreview": "Commissione di annullamento per la preparazione: {{amount}}",
+    "cancelChanged": "L'ordine è cambiato. Chiudi e rivedi una nuova stima di annullamento.",
+    "paidDraftChanged": "Il pagamento è riuscito per il checkout precedente. Ripristina quell'ordine o contatta l'assistenza; non pagare di nuovo."
   }
 }

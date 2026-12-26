@@ -40400,7 +40400,15 @@
     "scopeGlobal": "Ulimwenguni",
     "editTitleAttr": "Hariri",
     "endAssignmentTitle": "Maliza kazi",
-    "endAssignmentMessage": "Je, ungependa kumaliza kazi hii? Mtumiaji atapoteza ruhusa zake zinazohusiana."
+    "endAssignmentMessage": "Je, ungependa kumaliza kazi hii? Mtumiaji atapoteza ruhusa zake zinazohusiana.",
+    "globalCountryOption": "Ulimwenguni — nchi zote",
+    "regionHint": "Hupunguza wigo ndani ya nchi iliyochaguliwa. Maeneo yaliyotambulishwa kwa nchi hiyo pekee, pamoja na maeneo ya ulimwenguni, ndiyo yameorodheshwa.",
+    "boundaryZipRange": "Masafa ya ZIP",
+    "boundaryCityState": "Jiji / jimbo",
+    "boundaryGeoRadius": "Radi ya kijiografia",
+    "boundaryCountryRegion": "Nchi + eneo",
+    "boundaryCountryOnly": "Nchi pekee",
+    "boundaryCustom": "Maalum"
   },
   "adminBusinessLaunchDetail": {
     "loadConsultantsFailed": "Imeshindwa kupakia washauri",
@@ -59724,5 +59732,16 @@
     "invalidProposalPrice": "Weka kiasi halali kwa sarafu iliyochaguliwa.",
     "followUpTimezone": "Ufuatiliaji ({{zone}})",
     "invalidFollowUp": "Chagua muda halali wa ufuatiliaji wa eneo lako."
+  },
+  "foodAcceptance": {
+    "quoteUnavailable": "Hatukuweza kuthibitisha jumla yako. Hariri oda yako au jaribu tena.",
+    "modifierRange": "Chagua {{min}}–{{max}}",
+    "modifierExact": "Chagua {{count}}",
+    "cancelPreviewUnavailable": "Maelezo ya kughairi hayakuweza kuthibitishwa. Funga na ujaribu tena.",
+    "cancelConsentRequired": "Mgahawa lazima ukubali kughairi baada ya kupokea oda. Wasiliana na msaada kuomba usaidizi.",
+    "cancelBonusPreview": "Bonasi itakayorejeshwa: {{amount}}",
+    "cancelFeePreview": "Ada ya kughairi maandalizi: {{amount}}",
+    "cancelChanged": "Oda imebadilika. Funga na ukague makadirio mapya ya kughairi.",
+    "paidDraftChanged": "Malipo yamefaulu kwa malipo ya awali. Rejesha oda hiyo au wasiliana na msaada; usilipe tena."
   }
 }

@@ -40559,7 +40559,15 @@
     "scopeGlobal": "গ্লোবাল",
     "editTitleAttr": "সম্পাদনা",
     "endAssignmentTitle": "বরাদ্দ শেষ করুন",
-    "endAssignmentMessage": "এই বরাদ্দ শেষ করবেন? ব্যবহারকারী এর সংশ্লিষ্ট অনুমতি হারাবে।"
+    "endAssignmentMessage": "এই বরাদ্দ শেষ করবেন? ব্যবহারকারী এর সংশ্লিষ্ট অনুমতি হারাবে।",
+    "globalCountryOption": "বৈশ্বিক — সব দেশ",
+    "regionHint": "নির্বাচিত দেশের মধ্যে পরিধি সংকীর্ণ করে। শুধুমাত্র সেই দেশের জন্য ট্যাগ করা অঞ্চলগুলো এবং বৈশ্বিক অঞ্চলগুলো তালিকাভুক্ত থাকে।",
+    "boundaryZipRange": "ZIP পরিসর",
+    "boundaryCityState": "শহর / রাজ্য",
+    "boundaryGeoRadius": "ভূ-ব্যাসার্ধ",
+    "boundaryCountryRegion": "দেশ + অঞ্চল",
+    "boundaryCountryOnly": "শুধুমাত্র দেশ",
+    "boundaryCustom": "কাস্টম"
   },
   "adminBusinessLaunchDetail": {
     "loadConsultantsFailed": "পরামর্শদাতা লোড করা যায়নি",
@@ -59750,5 +59758,16 @@
     "invalidProposalPrice": "নির্বাচিত মুদ্রার জন্য একটি বৈধ পরিমাণ লিখুন।",
     "followUpTimezone": "ফলো-আপ ({{zone}})",
     "invalidFollowUp": "একটি বৈধ স্থানীয় ফলো-আপ সময় বেছে নিন।"
+  },
+  "foodAcceptance": {
+    "quoteUnavailable": "আপনার মোট পরিমাণ যাচাই করা যায়নি। আপনার অর্ডার সম্পাদনা করুন অথবা আবার চেষ্টা করুন।",
+    "modifierRange": "বেছে নিন {{min}}–{{max}}",
+    "modifierExact": "বেছে নিন {{count}}",
+    "cancelPreviewUnavailable": "বাতিলের বিবরণ যাচাই করা যায়নি। বন্ধ করে আবার চেষ্টা করুন।",
+    "cancelConsentRequired": "অর্ডার গ্রহণ করার পর বাতিল করতে রেস্টুরেন্টকে অবশ্যই সম্মত হতে হবে। সাহায্যের অনুরোধ করতে সহায়তা দলের সাথে যোগাযোগ করুন।",
+    "cancelBonusPreview": "ফেরত দেওয়ার বোনাস: {{amount}}",
+    "cancelFeePreview": "প্রস্তুতি বাতিলের ফি: {{amount}}",
+    "cancelChanged": "অর্ডারটি পরিবর্তিত হয়েছে। বন্ধ করুন এবং নতুন করে বাতিলের হিসাব পর্যালোচনা করুন।",
+    "paidDraftChanged": "পূর্ববর্তী চেকআউটের পেমেন্ট সফল হয়েছে। সেই অর্ডারটি পুনরুদ্ধার করুন অথবা সহায়তা দলের সাথে যোগাযোগ করুন; আবার পেমেন্ট করবেন না।"
   }
 }

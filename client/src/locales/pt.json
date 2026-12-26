@@ -40539,7 +40539,15 @@
     "scopeGlobal": "Global",
     "editTitleAttr": "Editar",
     "endAssignmentTitle": "Encerrar designação",
-    "endAssignmentMessage": "Encerrar esta designação? O usuário perderá as permissões associadas."
+    "endAssignmentMessage": "Encerrar esta designação? O usuário perderá as permissões associadas.",
+    "globalCountryOption": "Global — todos os países",
+    "regionHint": "Restringe o escopo dentro do país selecionado. Somente regiões marcadas para esse país, além das regiões globais, são listadas.",
+    "boundaryZipRange": "Faixa de CEP",
+    "boundaryCityState": "Cidade / estado",
+    "boundaryGeoRadius": "Raio geográfico",
+    "boundaryCountryRegion": "País + região",
+    "boundaryCountryOnly": "Somente o país",
+    "boundaryCustom": "Personalizado"
   },
   "adminBusinessLaunchDetail": {
     "loadConsultantsFailed": "Falha ao carregar consultores",
@@ -59725,5 +59733,16 @@
     "invalidProposalPrice": "Digite um valor válido para a moeda selecionada.",
     "followUpTimezone": "Retorno ({{zone}})",
     "invalidFollowUp": "Escolha um horário local de retorno válido."
+  },
+  "foodAcceptance": {
+    "quoteUnavailable": "Não foi possível verificar o seu total. Edite o seu pedido ou tente novamente.",
+    "modifierRange": "Escolha {{min}}–{{max}}",
+    "modifierExact": "Escolha {{count}}",
+    "cancelPreviewUnavailable": "Não foi possível verificar os detalhes do cancelamento. Feche e tente novamente.",
+    "cancelConsentRequired": "O restaurante precisa concordar com o cancelamento após aceitar o pedido. Entre em contato com o suporte para solicitar ajuda.",
+    "cancelBonusPreview": "Bônus a ser devolvido: {{amount}}",
+    "cancelFeePreview": "Taxa de cancelamento de preparo: {{amount}}",
+    "cancelChanged": "O pedido mudou. Feche e revise uma nova estimativa de cancelamento.",
+    "paidDraftChanged": "O pagamento foi concluído para a finalização de compra anterior. Restaure esse pedido ou entre em contato com o suporte; não pague novamente."
   }
 }

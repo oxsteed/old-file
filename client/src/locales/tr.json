@@ -40559,7 +40559,15 @@
     "scopeGlobal": "Genel",
     "editTitleAttr": "Düzenle",
     "endAssignmentTitle": "Atamayı sonlandırın",
-    "endAssignmentMessage": "Bu atama sonlandırılsın mı? Kullanıcı buna bağlı izinleri kaybedecek."
+    "endAssignmentMessage": "Bu atama sonlandırılsın mı? Kullanıcı buna bağlı izinleri kaybedecek.",
+    "globalCountryOption": "Genel — tüm ülkeler",
+    "regionHint": "Kapsamı seçilen ülke içinde daraltır. Yalnızca o ülke için etiketlenmiş bölgeler ve genel bölgeler listelenir.",
+    "boundaryZipRange": "ZIP aralığı",
+    "boundaryCityState": "Şehir / eyalet",
+    "boundaryGeoRadius": "Coğrafi yarıçap",
+    "boundaryCountryRegion": "Ülke + bölge",
+    "boundaryCountryOnly": "Yalnızca ülke",
+    "boundaryCustom": "Özel"
   },
   "adminBusinessLaunchDetail": {
     "loadConsultantsFailed": "Danışmanlar yüklenemedi",
@@ -59750,5 +59758,16 @@
     "invalidProposalPrice": "Seçilen para birimi için geçerli bir tutar girin.",
     "followUpTimezone": "Takip ({{zone}})",
     "invalidFollowUp": "Geçerli bir yerel takip saati seçin."
+  },
+  "foodAcceptance": {
+    "quoteUnavailable": "Toplamınız doğrulanamadı. Siparişinizi düzenleyin veya tekrar deneyin.",
+    "modifierRange": "Seçin {{min}}–{{max}}",
+    "modifierExact": "Seçin {{count}}",
+    "cancelPreviewUnavailable": "İptal ayrıntıları doğrulanamadı. Kapatın ve tekrar deneyin.",
+    "cancelConsentRequired": "Restoran, siparişi kabul ettikten sonra iptali onaylamalıdır. Yardım istemek için destek ekibiyle iletişime geçin.",
+    "cancelBonusPreview": "İade edilecek bonus: {{amount}}",
+    "cancelFeePreview": "Hazırlık iptal ücreti: {{amount}}",
+    "cancelChanged": "Sipariş değişti. Kapatın ve yeni bir iptal tahminini inceleyin.",
+    "paidDraftChanged": "Önceki ödeme için ödeme başarılı oldu. O siparişi geri yükleyin veya destek ekibiyle iletişime geçin; tekrar ödeme yapmayın."
   }
 }

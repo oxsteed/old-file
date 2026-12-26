@@ -40558,7 +40558,15 @@
     "scopeGlobal": "Global",
     "editTitleAttr": "Bearbeiten",
     "endAssignmentTitle": "Zuweisung beenden",
-    "endAssignmentMessage": "Diese Zuweisung beenden? Der Benutzer verliert die zugehörigen Berechtigungen."
+    "endAssignmentMessage": "Diese Zuweisung beenden? Der Benutzer verliert die zugehörigen Berechtigungen.",
+    "globalCountryOption": "Global — alle Länder",
+    "regionHint": "Schränkt den Bereich innerhalb des ausgewählten Landes ein. Es werden nur Regionen aufgelistet, die für dieses Land markiert sind, sowie globale Regionen.",
+    "boundaryZipRange": "PLZ-Bereich",
+    "boundaryCityState": "Stadt / Bundesland",
+    "boundaryGeoRadius": "Geo-Radius",
+    "boundaryCountryRegion": "Land + Region",
+    "boundaryCountryOnly": "Nur Land",
+    "boundaryCustom": "Benutzerdefiniert"
   },
   "adminBusinessLaunchDetail": {
     "loadConsultantsFailed": "Berater konnten nicht geladen werden",
@@ -59749,5 +59757,16 @@
     "invalidProposalPrice": "Geben Sie einen gültigen Betrag für die ausgewählte Währung ein.",
     "followUpTimezone": "Nachverfolgung ({{zone}})",
     "invalidFollowUp": "Wählen Sie eine gültige lokale Zeit für die Nachverfolgung."
+  },
+  "foodAcceptance": {
+    "quoteUnavailable": "Ihre Gesamtsumme konnte nicht überprüft werden. Bearbeiten Sie Ihre Bestellung oder versuchen Sie es erneut.",
+    "modifierRange": "Wählen Sie {{min}}–{{max}}",
+    "modifierExact": "Wählen Sie {{count}}",
+    "cancelPreviewUnavailable": "Die Stornierungsdetails konnten nicht überprüft werden. Schließen und erneut versuchen.",
+    "cancelConsentRequired": "Das Restaurant muss der Stornierung zustimmen, nachdem es die Bestellung angenommen hat. Wenden Sie sich an den Support, um Hilfe anzufordern.",
+    "cancelBonusPreview": "Zurückzugebender Bonus: {{amount}}",
+    "cancelFeePreview": "Stornierungsgebühr für die Zubereitung: {{amount}}",
+    "cancelChanged": "Die Bestellung wurde geändert. Schließen und eine neue Stornierungsschätzung prüfen.",
+    "paidDraftChanged": "Die Zahlung für den früheren Checkout war erfolgreich. Stellen Sie diese Bestellung wieder her oder wenden Sie sich an den Support; zahlen Sie nicht erneut."
   }
 }

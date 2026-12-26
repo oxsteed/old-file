@@ -40539,7 +40539,15 @@
     "scopeGlobal": "글로벌",
     "editTitleAttr": "편집하다",
     "endAssignmentTitle": "과제 종료",
-    "endAssignmentMessage": "이 임무를 종료하시겠습니까? 사용자는 관련 권한을 잃게 됩니다."
+    "endAssignmentMessage": "이 임무를 종료하시겠습니까? 사용자는 관련 권한을 잃게 됩니다.",
+    "globalCountryOption": "전역 — 모든 국가",
+    "regionHint": "선택한 국가 내에서 범위를 좁힙니다. 해당 국가로 태그된 지역과 전역 지역만 표시됩니다.",
+    "boundaryZipRange": "우편번호 범위",
+    "boundaryCityState": "도시 / 주",
+    "boundaryGeoRadius": "지리적 반경",
+    "boundaryCountryRegion": "국가 + 지역",
+    "boundaryCountryOnly": "국가만",
+    "boundaryCustom": "사용자 지정"
   },
   "adminBusinessLaunchDetail": {
     "loadConsultantsFailed": "컨설턴트를 로드하지 못함",
@@ -59725,5 +59733,16 @@
     "invalidProposalPrice": "선택한 통화에 맞는 유효한 금액을 입력하세요.",
     "followUpTimezone": "후속 조치 ({{zone}})",
     "invalidFollowUp": "유효한 현지 후속 조치 시간을 선택하세요."
+  },
+  "foodAcceptance": {
+    "quoteUnavailable": "합계 금액을 확인할 수 없습니다. 주문을 수정하거나 다시 시도하십시오.",
+    "modifierRange": "{{min}}–{{max}}개 선택",
+    "modifierExact": "{{count}}개 선택",
+    "cancelPreviewUnavailable": "취소 세부 정보를 확인할 수 없습니다. 닫고 다시 시도하십시오.",
+    "cancelConsentRequired": "주문을 수락한 후에는 레스토랑이 취소에 동의해야 합니다. 도움이 필요하면 지원팀에 문의하세요.",
+    "cancelBonusPreview": "반환될 보너스: {{amount}}",
+    "cancelFeePreview": "조리 취소 수수료: {{amount}}",
+    "cancelChanged": "주문이 변경되었습니다. 닫고 새 취소 예상 내역을 확인하십시오.",
+    "paidDraftChanged": "이전 결제에 대한 결제가 완료되었습니다. 해당 주문을 복원하거나 지원팀에 문의하세요. 다시 결제하지 마세요."
   }
 }

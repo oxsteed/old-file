@@ -40539,7 +40539,15 @@
     "scopeGlobal": "वैश्विक",
     "editTitleAttr": "संपादित करें",
     "endAssignmentTitle": "असाइनमेंट समाप्त करें",
-    "endAssignmentMessage": "यह असाइनमेंट समाप्त करें? उपयोगकर्ता इसकी संबद्ध अनुमतियां खो देगा।"
+    "endAssignmentMessage": "यह असाइनमेंट समाप्त करें? उपयोगकर्ता इसकी संबद्ध अनुमतियां खो देगा।",
+    "globalCountryOption": "वैश्विक — सभी देश",
+    "regionHint": "चुने गए देश के भीतर दायरा सीमित करता है। केवल उस देश के लिए टैग किए गए क्षेत्र, साथ ही वैश्विक क्षेत्र, सूचीबद्ध हैं।",
+    "boundaryZipRange": "ZIP सीमा",
+    "boundaryCityState": "शहर / राज्य",
+    "boundaryGeoRadius": "भू-त्रिज्या",
+    "boundaryCountryRegion": "देश + क्षेत्र",
+    "boundaryCountryOnly": "केवल देश",
+    "boundaryCustom": "कस्टम"
   },
   "adminBusinessLaunchDetail": {
     "loadConsultantsFailed": "परामर्शदाता लोड करने में विफल",
@@ -59725,5 +59733,16 @@
     "invalidProposalPrice": "चयनित मुद्रा के लिए एक मान्य राशि दर्ज करें।",
     "followUpTimezone": "फॉलो-अप ({{zone}})",
     "invalidFollowUp": "एक मान्य स्थानीय फॉलो-अप समय चुनें।"
+  },
+  "foodAcceptance": {
+    "quoteUnavailable": "आपका कुल सत्यापित नहीं किया जा सका। अपना ऑर्डर संपादित करें या फिर से कोशिश करें।",
+    "modifierRange": "{{min}}–{{max}} चुनें",
+    "modifierExact": "{{count}} चुनें",
+    "cancelPreviewUnavailable": "रद्दीकरण विवरण सत्यापित नहीं किया जा सका। बंद करें और फिर से कोशिश करें।",
+    "cancelConsentRequired": "ऑर्डर स्वीकार करने के बाद रद्द करने के लिए रेस्टोरेंट को सहमत होना होगा। मदद के लिए सहायता से संपर्क करें।",
+    "cancelBonusPreview": "वापस किया जाने वाला बोनस: {{amount}}",
+    "cancelFeePreview": "तैयारी रद्दीकरण शुल्क: {{amount}}",
+    "cancelChanged": "ऑर्डर बदल गया है। बंद करें और नया रद्दीकरण अनुमान देखें।",
+    "paidDraftChanged": "पिछले चेकआउट के लिए भुगतान सफल रहा। वह ऑर्डर बहाल करें या सहायता से संपर्क करें; फिर से भुगतान न करें।"
   }
 }

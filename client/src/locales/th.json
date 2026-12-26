@@ -40559,7 +40559,15 @@
     "scopeGlobal": "ทั่วโลก",
     "editTitleAttr": "แก้ไข",
     "endAssignmentTitle": "สิ้นสุดการมอบหมาย",
-    "endAssignmentMessage": "สิ้นสุดการมอบหมายนี้หรือไม่ ผู้ใช้จะสูญเสียสิทธิ์ที่เกี่ยวข้อง"
+    "endAssignmentMessage": "สิ้นสุดการมอบหมายนี้หรือไม่ ผู้ใช้จะสูญเสียสิทธิ์ที่เกี่ยวข้อง",
+    "globalCountryOption": "ทั่วโลก — ทุกประเทศ",
+    "regionHint": "จำกัดขอบเขตให้แคบลงภายในประเทศที่เลือก แสดงเฉพาะภูมิภาคที่ติดแท็กไว้สำหรับประเทศนั้น รวมถึงภูมิภาคทั่วโลก",
+    "boundaryZipRange": "ช่วงรหัสไปรษณีย์",
+    "boundaryCityState": "เมือง / รัฐ",
+    "boundaryGeoRadius": "รัศมีตามภูมิศาสตร์",
+    "boundaryCountryRegion": "ประเทศ + ภูมิภาค",
+    "boundaryCountryOnly": "ประเทศเท่านั้น",
+    "boundaryCustom": "กำหนดเอง"
   },
   "adminBusinessLaunchDetail": {
     "loadConsultantsFailed": "โหลดที่ปรึกษาไม่สำเร็จ",
@@ -59750,5 +59758,16 @@
     "invalidProposalPrice": "กรอกจำนวนเงินที่ถูกต้องสำหรับสกุลเงินที่เลือก",
     "followUpTimezone": "การติดตามผล ({{zone}})",
     "invalidFollowUp": "เลือกเวลาติดตามผลในท้องถิ่นที่ถูกต้อง"
+  },
+  "foodAcceptance": {
+    "quoteUnavailable": "ไม่สามารถยืนยันยอดรวมของคุณได้ แก้ไขคำสั่งซื้อของคุณหรือลองอีกครั้ง",
+    "modifierRange": "เลือก {{min}}–{{max}}",
+    "modifierExact": "เลือก {{count}}",
+    "cancelPreviewUnavailable": "ไม่สามารถยืนยันรายละเอียดการยกเลิกได้ ปิดแล้วลองอีกครั้ง",
+    "cancelConsentRequired": "ร้านอาหารต้องยินยอมให้ยกเลิกหลังจากรับคำสั่งซื้อแล้ว ติดต่อฝ่ายสนับสนุนเพื่อขอความช่วยเหลือ",
+    "cancelBonusPreview": "โบนัสที่จะคืนให้: {{amount}}",
+    "cancelFeePreview": "ค่าธรรมเนียมการยกเลิกช่วงเตรียมอาหาร: {{amount}}",
+    "cancelChanged": "คำสั่งซื้อมีการเปลี่ยนแปลง ปิดแล้วตรวจสอบประมาณการยกเลิกใหม่",
+    "paidDraftChanged": "การชำระเงินสำหรับการชำระเงินครั้งก่อนสำเร็จแล้ว กู้คืนคำสั่งซื้อนั้นหรือติดต่อฝ่ายสนับสนุน อย่าชำระเงินซ้ำอีก"
   }
 }

@@ -40538,7 +40538,15 @@
     "scopeGlobal": "عالمی",
     "editTitleAttr": "ترمیم کریں",
     "endAssignmentTitle": "تفویض ختم کریں۔",
-    "endAssignmentMessage": "اس اسائنمنٹ کو ختم کریں؟ صارف اپنی متعلقہ اجازتوں سے محروم ہو جائے گا۔"
+    "endAssignmentMessage": "اس اسائنمنٹ کو ختم کریں؟ صارف اپنی متعلقہ اجازتوں سے محروم ہو جائے گا۔",
+    "globalCountryOption": "عالمی — تمام ممالک",
+    "regionHint": "منتخب ملک کے اندر دائرہ کار محدود کرتا ہے۔ صرف اس ملک کے لیے ٹیگ کیے گئے علاقے، نیز عالمی علاقے، فہرست میں شامل ہیں۔",
+    "boundaryZipRange": "ZIP رینج",
+    "boundaryCityState": "شہر / ریاست",
+    "boundaryGeoRadius": "جغرافیائی رداس",
+    "boundaryCountryRegion": "ملک + علاقہ",
+    "boundaryCountryOnly": "صرف ملک",
+    "boundaryCustom": "حسب ضرورت"
   },
   "adminBusinessLaunchDetail": {
     "loadConsultantsFailed": "کنسلٹنٹس لوڈ کرنے میں ناکام",
@@ -59724,5 +59732,16 @@
     "invalidProposalPrice": "منتخب کرنسی کے لیے درست رقم درج کریں۔",
     "followUpTimezone": "فالو اپ ({{zone}})",
     "invalidFollowUp": "درست مقامی فالو اپ وقت منتخب کریں۔"
+  },
+  "foodAcceptance": {
+    "quoteUnavailable": "آپ کے کل کی تصدیق نہیں ہو سکی۔ اپنا آرڈر تبدیل کریں یا دوبارہ کوشش کریں۔",
+    "modifierRange": "{{min}}–{{max}} منتخب کریں",
+    "modifierExact": "{{count}} منتخب کریں",
+    "cancelPreviewUnavailable": "منسوخی کی تفصیلات کی تصدیق نہیں ہو سکی۔ بند کریں اور دوبارہ کوشش کریں۔",
+    "cancelConsentRequired": "آرڈر قبول کرنے کے بعد منسوخ کرنے کے لیے ریستوراں کی رضامندی ضروری ہے۔ مدد کے لیے سپورٹ سے رابطہ کریں۔",
+    "cancelBonusPreview": "واپس کیا جانے والا بونس: {{amount}}",
+    "cancelFeePreview": "تیاری کی منسوخی فیس: {{amount}}",
+    "cancelChanged": "آرڈر تبدیل ہو گیا ہے۔ بند کریں اور منسوخی کا نیا تخمینہ دیکھیں۔",
+    "paidDraftChanged": "پچھلی چیک آؤٹ کی ادائیگی کامیاب ہو گئی تھی۔ وہ آرڈر بحال کریں یا سپورٹ سے رابطہ کریں؛ دوبارہ ادائیگی نہ کریں۔"
   }
 }

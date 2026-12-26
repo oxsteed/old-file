@@ -40538,7 +40538,15 @@
     "scopeGlobal": "グローバル",
     "editTitleAttr": "編集する",
     "endAssignmentTitle": "割り当てを終了する",
-    "endAssignmentMessage": "この割り当てを終了しますか? ユーザーは関連する権限を失います。"
+    "endAssignmentMessage": "この割り当てを終了しますか? ユーザーは関連する権限を失います。",
+    "globalCountryOption": "グローバル — すべての国",
+    "regionHint": "選択した国内でスコープを絞り込みます。その国にタグ付けされた地域と、グローバル地域のみが表示されます。",
+    "boundaryZipRange": "郵便番号の範囲",
+    "boundaryCityState": "市区町村 / 州",
+    "boundaryGeoRadius": "ジオ半径",
+    "boundaryCountryRegion": "国 + 地域",
+    "boundaryCountryOnly": "国のみ",
+    "boundaryCustom": "カスタム"
   },
   "adminBusinessLaunchDetail": {
     "loadConsultantsFailed": "コンサルタントの読み込みに失敗しました",
@@ -59724,5 +59732,16 @@
     "invalidProposalPrice": "選択した通貨で有効な金額を入力してください。",
     "followUpTimezone": "フォローアップ（{{zone}}）",
     "invalidFollowUp": "有効な現地のフォローアップ時刻を選択してください。"
+  },
+  "foodAcceptance": {
+    "quoteUnavailable": "合計金額を確認できませんでした。注文を編集するか、もう一度お試しください。",
+    "modifierRange": "{{min}}〜{{max}}個を選択してください",
+    "modifierExact": "{{count}}個を選択してください",
+    "cancelPreviewUnavailable": "キャンセルの詳細を確認できませんでした。閉じてもう一度お試しください。",
+    "cancelConsentRequired": "レストランが注文を受け付けた後のキャンセルには、レストランの同意が必要です。サポートに連絡して対応を依頼してください。",
+    "cancelBonusPreview": "返却されるボーナス：{{amount}}",
+    "cancelFeePreview": "調理キャンセル手数料：{{amount}}",
+    "cancelChanged": "注文内容が変更されました。閉じて、新しいキャンセル見積もりを確認してください。",
+    "paidDraftChanged": "以前のチェックアウトで支払いが完了しています。その注文を復元するか、サポートに連絡してください。再度支払わないでください。"
   }
 }
