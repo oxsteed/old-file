@@ -58095,7 +58095,15 @@
     "reportTitle": "发现破坏信任的行为？",
     "reportBody": "虚假资料、虚假评价，或任何要求您在 OxSteed 之外付款的人，都应举报。请附上链接或姓名，以便支持团队快速处理。",
     "reportCta": "举报问题",
-    "safetyCta": "安全中心"
+    "safetyCta": "安全中心",
+    "safetySummary": "获取有关在 OxSteed 上雇佣他人、与他人合作以及保持安全的实用建议。",
+    "safetyPrompt": "需要安全建议？",
+    "workLabel": "评价与已完成的工作",
+    "identityLabel": "身份验证",
+    "knowWhatTitle": "了解需要注意的事项",
+    "guestStatus": "登录以查看您的状态",
+    "redesignLead": "了解验证的含义、您可以核查的内容，以及获取帮助的途径。",
+    "headline": "信任靠赢得，而非宣称。"
   },
   "msgA11y": {
     "altTextLabel": "为屏幕阅读器描述此图片",
@@ -59744,5 +59752,15 @@
     "cancelFeePreview": "备餐取消费用：{{amount}}",
     "cancelChanged": "订单已变更。请关闭并查看最新的取消费用估算。",
     "paidDraftChanged": "之前的结账已付款成功。请恢复该订单或联系客服；请勿重复付款。"
+  },
+  "logisticsOperatorExperience": {
+    "useAuthenticator": "使用身份验证器代码",
+    "useBackup": "使用备用代码",
+    "passwordPrompt": "使用您关联的 OxSteed 账户密码登录。",
+    "identityPrompt": "使用向您发放的内部名称和安全密钥。",
+    "additionalVerification": "2FA（如需要）",
+    "enterPassword": "输入密码",
+    "verifyIdentity": "验证访问身份",
+    "steps": "登录步骤"
   }
 }

@@ -58094,7 +58094,15 @@
     "reportTitle": "Unaona kitu kinachovunja imani?",
     "reportBody": "Wasifu bandia, maoni bandia, au mtu yeyote anayekuomba ulipe nje ya OxSteed anapaswa kuripotiwa. Jumuisha viungo au majina ili usaidizi uweze kuchukua hatua haraka.",
     "reportCta": "Ripoti tatizo",
-    "safetyCta": "Kituo cha Usalama"
+    "safetyCta": "Kituo cha Usalama",
+    "safetySummary": "Pata vidokezo vya vitendo kuhusu kuajiri, kufanya kazi na wengine, na kubaki salama kwenye OxSteed.",
+    "safetyPrompt": "Unahitaji ushauri wa usalama?",
+    "workLabel": "Mapitio na kazi iliyokamilika",
+    "identityLabel": "Uthibitishaji wa utambulisho",
+    "knowWhatTitle": "Jua cha kuzingatia",
+    "guestStatus": "Ingia ili kuona hali yako",
+    "redesignLead": "Elewa uthibitishaji unamaanisha nini, unachoweza kukagua, na mahali pa kupata msaada.",
+    "headline": "Imani hupatikana, si kudaiwa."
   },
   "msgA11y": {
     "settingsTitle": "Mipangilio ya ujumbe",
@@ -59743,5 +59751,15 @@
     "cancelFeePreview": "Ada ya kughairi maandalizi: {{amount}}",
     "cancelChanged": "Oda imebadilika. Funga na ukague makadirio mapya ya kughairi.",
     "paidDraftChanged": "Malipo yamefaulu kwa malipo ya awali. Rejesha oda hiyo au wasiliana na msaada; usilipe tena."
+  },
+  "logisticsOperatorExperience": {
+    "useAuthenticator": "Tumia msimbo wa uthibitishaji",
+    "useBackup": "Tumia msimbo mbadala",
+    "passwordPrompt": "Ingia kwa kutumia nenosiri la akaunti yako ya OxSteed iliyounganishwa.",
+    "identityPrompt": "Tumia jina la ndani na ufunguo wa usalama uliopewa.",
+    "additionalVerification": "2FA ikihitajika",
+    "enterPassword": "Weka nenosiri",
+    "verifyIdentity": "Thibitisha utambulisho wa ufikiaji",
+    "steps": "Hatua za kuingia"
   }
 }

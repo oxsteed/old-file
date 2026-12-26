@@ -58120,7 +58120,15 @@
     "upgradeCta": "Lihat Pro dan verifikasi",
     "verifiedBadge": "Identitas terverifikasi",
     "yourStatusBody": "Ini adalah status verifikasi Anda saat ini di OxSteed. Pemeriksaan identitas dan pemeriksaan latar belakang dikelola dari halaman peningkatan dan pengaturan Anda.",
-    "yourStatusTitle": "Verifikasi Anda"
+    "yourStatusTitle": "Verifikasi Anda",
+    "safetySummary": "Dapatkan tips praktis tentang merekrut, bekerja sama dengan orang lain, dan tetap aman di OxSteed.",
+    "safetyPrompt": "Butuh saran keselamatan?",
+    "workLabel": "Ulasan dan pekerjaan yang selesai",
+    "identityLabel": "Verifikasi identitas",
+    "knowWhatTitle": "Ketahui apa yang perlu diperhatikan",
+    "guestStatus": "Masuk untuk melihat status Anda",
+    "redesignLead": "Pahami arti verifikasi, apa yang dapat Anda periksa, dan di mana mendapatkan bantuan.",
+    "headline": "Kepercayaan diraih, bukan sekadar diklaim."
   },
   "msgA11y": {
     "settingsTitle": "Pengaturan pesan",
@@ -59769,5 +59777,15 @@
     "cancelFeePreview": "Biaya pembatalan persiapan: {{amount}}",
     "cancelChanged": "Pesanan telah berubah. Tutup dan tinjau estimasi pembatalan baru.",
     "paidDraftChanged": "Pembayaran berhasil untuk checkout sebelumnya. Pulihkan pesanan tersebut atau hubungi dukungan; jangan bayar lagi."
+  },
+  "logisticsOperatorExperience": {
+    "useAuthenticator": "Gunakan kode autentikator",
+    "useBackup": "Gunakan kode cadangan",
+    "passwordPrompt": "Masuk menggunakan kata sandi akun OxSteed Anda yang tertaut.",
+    "identityPrompt": "Gunakan nama internal dan kunci keamanan yang diberikan kepada Anda.",
+    "additionalVerification": "2FA jika diperlukan",
+    "enterPassword": "Masukkan kata sandi",
+    "verifyIdentity": "Verifikasi identitas akses",
+    "steps": "Langkah-langkah masuk"
   }
 }

@@ -58095,7 +58095,15 @@
     "reportTitle": "Thấy điều gì đó phá vỡ niềm tin?",
     "reportBody": "Hồ sơ giả, nhận xét giả, hoặc bất kỳ ai yêu cầu bạn thanh toán ngoài OxSteed đều cần được báo cáo. Hãy kèm theo liên kết hoặc tên để bộ phận hỗ trợ có thể xử lý nhanh chóng.",
     "reportCta": "Báo cáo sự cố",
-    "safetyCta": "Trung tâm An toàn"
+    "safetyCta": "Trung tâm An toàn",
+    "safetySummary": "Nhận các mẹo thực tế về tuyển dụng, làm việc với người khác và giữ an toàn trên OxSteed.",
+    "safetyPrompt": "Cần tư vấn về an toàn?",
+    "workLabel": "Đánh giá và công việc đã hoàn thành",
+    "identityLabel": "Xác minh danh tính",
+    "knowWhatTitle": "Biết những điều cần lưu ý",
+    "guestStatus": "Đăng nhập để xem trạng thái của bạn",
+    "redesignLead": "Hiểu xác minh có nghĩa là gì, những gì bạn có thể kiểm tra và nơi nhận trợ giúp.",
+    "headline": "Niềm tin phải được gây dựng, không thể tự nhận."
   },
   "msgA11y": {
     "settingsTitle": "Cài đặt tin nhắn",
@@ -59744,5 +59752,15 @@
     "cancelFeePreview": "Phí hủy khâu chuẩn bị: {{amount}}",
     "cancelChanged": "Đơn hàng đã thay đổi. Hãy đóng và xem lại ước tính hủy mới.",
     "paidDraftChanged": "Thanh toán cho lần thanh toán trước đã thành công. Hãy khôi phục đơn hàng đó hoặc liên hệ bộ phận hỗ trợ; đừng thanh toán lại."
+  },
+  "logisticsOperatorExperience": {
+    "useAuthenticator": "Dùng mã xác thực",
+    "useBackup": "Dùng mã dự phòng",
+    "passwordPrompt": "Đăng nhập bằng mật khẩu tài khoản OxSteed đã liên kết của bạn.",
+    "identityPrompt": "Dùng tên nội bộ và khóa bảo mật được cấp cho bạn.",
+    "additionalVerification": "2FA nếu được yêu cầu",
+    "enterPassword": "Nhập mật khẩu",
+    "verifyIdentity": "Xác minh danh tính truy cập",
+    "steps": "Các bước đăng nhập"
   }
 }

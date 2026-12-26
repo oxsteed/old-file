@@ -58120,7 +58120,15 @@
     "reportTitle": "Güveni zedeleyen bir şey mi gördünüz?",
     "reportBody": "Sahte profiller, sahte yorumlar veya sizden OxSteed dışında ödeme yapmanızı isteyen herkes bildirilmelidir. Desteğin hızlı hareket edebilmesi için bağlantıları veya isimleri ekleyin.",
     "reportCta": "Bir sorun bildir",
-    "safetyCta": "Güvenlik Merkezi"
+    "safetyCta": "Güvenlik Merkezi",
+    "safetySummary": "OxSteed'de işe alım, başkalarıyla çalışma ve güvende kalma hakkında pratik ipuçları alın.",
+    "safetyPrompt": "Güvenlik tavsiyesine mi ihtiyacınız var?",
+    "workLabel": "Değerlendirmeler ve tamamlanan işler",
+    "identityLabel": "Kimlik doğrulama",
+    "knowWhatTitle": "Nelere dikkat edeceğinizi bilin",
+    "guestStatus": "Durumunuzu görmek için giriş yapın",
+    "redesignLead": "Doğrulamanın ne anlama geldiğini, neleri kontrol edebileceğinizi ve nereden yardım alabileceğinizi anlayın.",
+    "headline": "Güven kazanılır, iddia edilmez."
   },
   "msgA11y": {
     "settingsTitle": "Mesaj ayarları",
@@ -59769,5 +59777,15 @@
     "cancelFeePreview": "Hazırlık iptal ücreti: {{amount}}",
     "cancelChanged": "Sipariş değişti. Kapatın ve yeni bir iptal tahminini inceleyin.",
     "paidDraftChanged": "Önceki ödeme için ödeme başarılı oldu. O siparişi geri yükleyin veya destek ekibiyle iletişime geçin; tekrar ödeme yapmayın."
+  },
+  "logisticsOperatorExperience": {
+    "useAuthenticator": "Kimlik doğrulayıcı kodu kullanın",
+    "useBackup": "Yedek kod kullanın",
+    "passwordPrompt": "Bağlı OxSteed hesap şifrenizi kullanarak giriş yapın.",
+    "identityPrompt": "Size verilen dahili adı ve güvenlik anahtarını kullanın.",
+    "additionalVerification": "Gerekirse 2FA",
+    "enterPassword": "Şifreyi girin",
+    "verifyIdentity": "Erişim kimliğini doğrulayın",
+    "steps": "Giriş adımları"
   }
 }

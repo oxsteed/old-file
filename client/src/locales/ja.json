@@ -58094,7 +58094,15 @@
     "upgradeCta": "Pro と本人確認を見る",
     "verifiedBadge": "本人確認済み",
     "yourStatusBody": "これは OxSteed におけるあなたの現在の本人確認の状態です。本人確認と身元調査は、アップグレードページと設定ページから管理できます。",
-    "yourStatusTitle": "あなたの本人確認"
+    "yourStatusTitle": "あなたの本人確認",
+    "safetySummary": "OxSteed で人を雇ったり、他の人と働いたりする際の実用的なヒントと、安全を守る方法をご紹介します。",
+    "safetyPrompt": "安全に関するアドバイスが必要ですか？",
+    "workLabel": "レビューと完了した仕事",
+    "identityLabel": "本人確認",
+    "knowWhatTitle": "何に注意すべきかを知る",
+    "guestStatus": "ステータスを見るにはサインインしてください",
+    "redesignLead": "本人確認の意味、確認できること、サポートを受けられる場所を理解しましょう。",
+    "headline": "信頼は主張ではなく、積み重ねで得るものです。"
   },
   "msgA11y": {
     "settingsTitle": "メッセージ設定",
@@ -59743,5 +59751,15 @@
     "cancelFeePreview": "調理キャンセル手数料：{{amount}}",
     "cancelChanged": "注文内容が変更されました。閉じて、新しいキャンセル見積もりを確認してください。",
     "paidDraftChanged": "以前のチェックアウトで支払いが完了しています。その注文を復元するか、サポートに連絡してください。再度支払わないでください。"
+  },
+  "logisticsOperatorExperience": {
+    "useAuthenticator": "認証アプリのコードを使用",
+    "useBackup": "バックアップコードを使用",
+    "passwordPrompt": "連携済みの OxSteed アカウントのパスワードでサインインしてください。",
+    "identityPrompt": "発行された内部名とセキュリティキーをご使用ください。",
+    "additionalVerification": "必要に応じて 2FA",
+    "enterPassword": "パスワードを入力",
+    "verifyIdentity": "アクセス用の本人確認",
+    "steps": "サインインの手順"
   }
 }

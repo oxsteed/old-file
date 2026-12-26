@@ -58095,7 +58095,15 @@
     "upgradeCta": "Vedi Pro e la verifica",
     "verifiedBadge": "Identità verificata",
     "yourStatusBody": "Questo è il tuo stato di verifica attuale su OxSteed. Le verifiche dell'identità e i controlli dei precedenti si gestiscono dalle pagine di upgrade e delle impostazioni.",
-    "yourStatusTitle": "La tua verifica"
+    "yourStatusTitle": "La tua verifica",
+    "safetySummary": "Ottieni consigli pratici su come assumere, lavorare con gli altri e restare al sicuro su OxSteed.",
+    "safetyPrompt": "Hai bisogno di consigli sulla sicurezza?",
+    "workLabel": "Recensioni e lavori completati",
+    "identityLabel": "Verifica dell'identità",
+    "knowWhatTitle": "Scopri cosa cercare",
+    "guestStatus": "Accedi per visualizzare il tuo stato",
+    "redesignLead": "Capisci cosa significa la verifica, cosa puoi controllare e dove trovare aiuto.",
+    "headline": "La fiducia si guadagna, non si dichiara."
   },
   "msgA11y": {
     "settingsTitle": "Impostazioni dei messaggi",
@@ -59744,5 +59752,15 @@
     "cancelFeePreview": "Commissione di annullamento per la preparazione: {{amount}}",
     "cancelChanged": "L'ordine è cambiato. Chiudi e rivedi una nuova stima di annullamento.",
     "paidDraftChanged": "Il pagamento è riuscito per il checkout precedente. Ripristina quell'ordine o contatta l'assistenza; non pagare di nuovo."
+  },
+  "logisticsOperatorExperience": {
+    "useAuthenticator": "Usare un codice di autenticazione",
+    "useBackup": "Usare un codice di backup",
+    "passwordPrompt": "Accedi con la password del tuo account OxSteed collegato.",
+    "identityPrompt": "Usa il nome interno e la chiave di sicurezza che ti sono stati assegnati.",
+    "additionalVerification": "2FA se richiesta",
+    "enterPassword": "Inserisci la password",
+    "verifyIdentity": "Verifica l'identità di accesso",
+    "steps": "Passaggi per l'accesso"
   }
 }

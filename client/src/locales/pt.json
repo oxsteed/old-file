@@ -58095,7 +58095,15 @@
     "reportTitle": "Viu algo que quebra a confiança?",
     "reportBody": "Perfis falsos, avaliações falsas ou qualquer pessoa pedindo pagamento fora da OxSteed devem ser denunciados. Inclua links ou nomes para que o suporte possa agir rapidamente.",
     "reportCta": "Relatar um problema",
-    "safetyCta": "Central de Segurança"
+    "safetyCta": "Central de Segurança",
+    "safetySummary": "Receba dicas práticas sobre contratação, trabalho com outras pessoas e como se manter seguro na OxSteed.",
+    "safetyPrompt": "Precisa de conselhos de segurança?",
+    "workLabel": "Avaliações e trabalhos concluídos",
+    "identityLabel": "Verificação de identidade",
+    "knowWhatTitle": "Saiba o que observar",
+    "guestStatus": "Entre para ver seu status",
+    "redesignLead": "Entenda o que significa a verificação, o que você pode checar e onde obter ajuda.",
+    "headline": "Confiança se conquista, não se declara."
   },
   "msgA11y": {
     "altTextLabel": "Descreva esta imagem para leitores de tela",
@@ -59744,5 +59752,15 @@
     "cancelFeePreview": "Taxa de cancelamento de preparo: {{amount}}",
     "cancelChanged": "O pedido mudou. Feche e revise uma nova estimativa de cancelamento.",
     "paidDraftChanged": "O pagamento foi concluído para a finalização de compra anterior. Restaure esse pedido ou entre em contato com o suporte; não pague novamente."
+  },
+  "logisticsOperatorExperience": {
+    "useAuthenticator": "Usar um código do autenticador",
+    "useBackup": "Usar um código de backup",
+    "passwordPrompt": "Entre usando a senha da sua conta OxSteed vinculada.",
+    "identityPrompt": "Use o nome interno e a chave de segurança emitidos para você.",
+    "additionalVerification": "2FA, se necessário",
+    "enterPassword": "Digite a senha",
+    "verifyIdentity": "Verificar identidade de acesso",
+    "steps": "Etapas de login"
   }
 }

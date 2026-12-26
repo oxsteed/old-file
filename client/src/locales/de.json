@@ -58119,7 +58119,15 @@
     "reportTitle": "Sehen Sie etwas, das Vertrauen bricht?",
     "reportBody": "Gefälschte Profile, gefälschte Bewertungen oder jeder, der Sie bittet, außerhalb von OxSteed zu zahlen, sollte gemeldet werden. Fügen Sie Links oder Namen hinzu, damit der Support schnell handeln kann.",
     "reportCta": "Ein Problem melden",
-    "safetyCta": "Sicherheitszentrum"
+    "safetyCta": "Sicherheitszentrum",
+    "safetySummary": "Erhalten Sie praktische Tipps zum Beauftragen, zur Zusammenarbeit mit anderen und zu Ihrer Sicherheit auf OxSteed.",
+    "safetyPrompt": "Brauchen Sie Rat zur Sicherheit?",
+    "workLabel": "Bewertungen und abgeschlossene Arbeit",
+    "identityLabel": "Identitätsverifizierung",
+    "knowWhatTitle": "Worauf Sie achten sollten",
+    "guestStatus": "Melden Sie sich an, um Ihren Status zu sehen",
+    "redesignLead": "Verstehen Sie, was Verifizierung bedeutet, was Sie prüfen können und wo Sie Hilfe erhalten.",
+    "headline": "Vertrauen wird verdient, nicht behauptet."
   },
   "msgA11y": {
     "altTextLabel": "Beschreiben Sie dieses Bild für Screenreader",
@@ -59768,5 +59776,15 @@
     "cancelFeePreview": "Stornierungsgebühr für die Zubereitung: {{amount}}",
     "cancelChanged": "Die Bestellung wurde geändert. Schließen und eine neue Stornierungsschätzung prüfen.",
     "paidDraftChanged": "Die Zahlung für den früheren Checkout war erfolgreich. Stellen Sie diese Bestellung wieder her oder wenden Sie sich an den Support; zahlen Sie nicht erneut."
+  },
+  "logisticsOperatorExperience": {
+    "useAuthenticator": "Authenticator-Code verwenden",
+    "useBackup": "Backup-Code verwenden",
+    "passwordPrompt": "Melden Sie sich mit dem Passwort Ihres verknüpften OxSteed-Kontos an.",
+    "identityPrompt": "Verwenden Sie den internen Namen und den Sicherheitsschlüssel, die Ihnen zugeteilt wurden.",
+    "additionalVerification": "2FA, falls erforderlich",
+    "enterPassword": "Passwort eingeben",
+    "verifyIdentity": "Zugriffsidentität verifizieren",
+    "steps": "Anmeldeschritte"
   }
 }
