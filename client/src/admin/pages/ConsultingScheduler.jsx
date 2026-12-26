@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import React,{useRef,useState} from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import axios from '../../api/axios';
@@ -6,582 +6,172 @@ import toast from 'react-hot-toast';
 import { useAbortableFetch } from '../lib/useAbortableFetch';
 import AdminErrorState from '../lib/AdminErrorState';
 import ConfirmDialog from '../lib/ConfirmDialog';
+import { useHasGrant } from '../lib/GrantGuard';
+import { ConsultingBadge,ConsultingModal,localConsultingDateTime,safeConsultingLink,useConsultingCurrent,useConsultingScopeKey } from '../lib/ConsultingAdminScope';
+import '../../styles/ConsultingExperience.css';
+import './ConsultingAdminExperience.css';
 
-const SESSION_STATUS_COLORS = {
-  pending: '#FFA500',
-  scheduled: '#0EA5E9',
-  confirmed: '#10B981',
-  completed: '#6B7280',
-  cancelled: '#EF4444',
-  no_show: '#DC2626',
-};
+const TIME_SLOTS=['09:00','09:30','10:00','10:30','11:00','11:30','13:00','13:30','14:00','14:30','15:00','15:30','16:00','16:30','17:00'];
+const statuses=['pending','scheduled','confirmed','completed','cancelled','no_show'];
+const tierKeys={initial:'tierInitial',foundation:'tierFoundation',implementation:'tierImplementation',transformation:'tierTransformation'};
+const statusKey=status=>status==='no_show'?'noShow':status==='in_progress'?'inProgress':status;
+const name=s=>[s.first_name,s.last_name].filter(Boolean).join(' ')||'—';
+const localDateISO=(d=new Date())=>[String(d.getFullYear()).padStart(4,'0'),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+const localTimeISO=d=>[String(d.getHours()).padStart(2,'0'),String(d.getMinutes()).padStart(2,'0')].join(':');
+const actualDate=v=>{const d=v?new Date(v):null;return d&&!Number.isNaN(d.getTime())?d:null;};
+function parseLocalDate(value){return actualDate(/^\d{4}-\d{2}-\d{2}$/.test(value||'')?value+'T12:00:00':value);}
+const monday=d=>{const x=new Date(d);x.setDate(x.getDate()-((x.getDay()+6)%7));x.setHours(0,0,0,0);return x;};
+const plusDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x;};
+function SessionStatus({status}){const {t}=useTranslation();return <ConsultingBadge status={status} label={status==='confirmed'?t('consultingUx.confirmed'):t('adminConsultingSessions.status.'+statusKey(status),{defaultValue:status||'—'})}/>;}
 
-const TIME_SLOTS = [
-  '09:00', '09:30', '10:00', '10:30', '11:00', '11:30',
-  '13:00', '13:30', '14:00', '14:30', '15:00', '15:30',
-  '16:00', '16:30', '17:00',
-];
-
-function getWeekDays(weekStart) {
-  return Array.from({ length: 7 }, (_, i) => {
-    const d = new Date(weekStart);
-    d.setDate(d.getDate() + i);
-    return d;
-  });
+function ScheduleModal({session,consultants,allowed,onClose,onScheduled}){
+ const {t}=useTranslation();
+ const appointment=useAbortableFetch(async signal=>{try{const {data}=await axios.get('/scheduling/sessions/by-consulting/'+encodeURIComponent(session.id),{signal});if(!data||!Object.hasOwn(data,'scheduled'))throw Error('Appointment status unavailable');return data;}catch(err){if(err.response?.status===404)return {scheduled:null};throw err;}},[session.id]);
+ const appointmentReady=!appointment.loading&&!appointment.error&&!!appointment.data;
+ const initial=appointmentReady&&['pending','contacted'].includes(session.status)&&!appointment.data.scheduled;
+ const statusOnly=appointmentReady&&session.status==='scheduled';
+ const scheduled=actualDate(session.scheduled_at);
+ const [selectedDate,setSelectedDate]=useState(scheduled?localDateISO(scheduled):''),[selectedTime,setSelectedTime]=useState(scheduled?localTimeISO(scheduled):'');
+ const [meetingUrl,setMeetingUrl]=useState(session.meeting_url||''),[consultant,setConsultant]=useState(session.consultant_id==null?'':String(session.consultant_id));
+ const [busy,setBusy]=useState(''),[confirmDeclineOpen,setConfirmDeclineOpen]=useState(false),[confirmInvite,setConfirmInvite]=useState(false);
+ const lock=useRef(false),current=useConsultingCurrent(allowed);
+ const proposed=localConsultingDateTime(selectedDate,selectedTime),eligibleConsultant=!consultant||consultants.some(c=>String(c.id)===consultant);
+ const unchangedConsultant=consultant===String(session.consultant_id??'');
+ const valid=(initial?proposed&&proposed>=new Date():statusOnly)&&(!meetingUrl||safeConsultingLink(meetingUrl))&&(eligibleConsultant||unchangedConsultant);
+ async function run(key,fn,onDone,errorKey){
+  if(lock.current||!current())return false;lock.current=true;setBusy(key);
+  try{await fn();if(!current())return false;onDone();return true;}catch{if(current())toast.error(t(errorKey));return false;}finally{lock.current=false;if(current())setBusy('');}
+ }
+ async function doSchedule(e){
+  e.preventDefault();if(!valid||!current())return;
+  await run('schedule',()=>axios.patch('/consulting/admin/requests/'+encodeURIComponent(session.id)+'/status',{
+   status:'scheduled',...(initial?{scheduled_at:proposed.toISOString()}:{}),meeting_url:meetingUrl,...(consultant&&eligibleConsultant?{consultant_id:consultant}:{})
+  }),()=>{toast.success(t('adminConsultingScheduler.toast.sessionScheduled'));onScheduled();onClose();},'adminConsultingScheduler.toast.scheduleFailed');
+ }
+ async function sendCalendarInvite(){
+  const done=await run('invite',()=>axios.post('/consulting/admin/sessions/'+encodeURIComponent(session.id)+'/send-invite'),()=>toast.success(t('adminConsultingScheduler.toast.reminderSent')),'adminConsultingScheduler.toast.inviteFailed');
+  if(!done)throw Error(t('adminConsultingScheduler.toast.inviteFailed'));
+ }
+ async function confirmDecline(){
+  const done=await run('decline',()=>axios.post('/consulting/admin/sessions/'+encodeURIComponent(session.id)+'/cancel',{reason:null,refund_requested:false}),()=>{toast.success(t('adminConsultingScheduler.toast.requestDeclined'));onScheduled();onClose();},'adminConsultingScheduler.toast.declineFailed');
+  if(!done)throw Error(t('adminConsultingScheduler.toast.declineFailed'));
+ }
+ const slots=selectedTime&&!TIME_SLOTS.includes(selectedTime)?[selectedTime,...TIME_SLOTS]:TIME_SLOTS;
+ return <ConsultingModal title={t('adminConsultingScheduler.scheduleModal.title',{name:name(session)})} onClose={onClose} busy={!!busy||confirmDeclineOpen||confirmInvite}>
+  <form className="co-stack co-schedule-form" data-track-private onSubmit={doSchedule}>
+   <p className="co-muted">{session.email||'—'} · {session.service_tier==='initial'?t('consultingUx.initialTier'):t('adminConsultingScheduler.'+(tierKeys[session.service_tier]||'tierLabel'),{defaultValue:session.service_tier})} · {session.phone||t('adminConsultingScheduler.scheduleModal.noPhone')}</p>
+   {session.description&&<div className="co-panel">{session.description}</div>}
+   {appointment.loading&&<p role="status">{t('common.loading')}</p>}{appointment.error&&<AdminErrorState onRetry={appointment.reload}/>}
+   {!initial&&appointmentReady&&<div className="co-state"><p>{t('consultingUx.changeRequestOnly')}</p><p>{scheduled?scheduled.toLocaleString():t('adminConsultingScheduler.scheduled.notSet')}</p><Link className="co-secondary" to="/admin/consulting/sessions">{t('adminConsultingSessions.title')}</Link></div>}
+   {initial&&<><p className="co-muted">{t('consultingUx.localTime')} · {t('consultingUx.timeChoices')}</p>
+   <label>{t('adminConsultingScheduler.scheduleModal.selectDate')}<input type="date" className="co-input" required min={localDateISO()} value={selectedDate} disabled={!!busy} onChange={e=>setSelectedDate(e.target.value)}/></label>
+   <fieldset><legend>{t('adminConsultingScheduler.scheduleModal.selectTime')}</legend><div className="co-slot-grid">{slots.map(slot=><button type="button" key={slot} className="co-secondary" aria-pressed={selectedTime===slot} disabled={!!busy} onClick={()=>setSelectedTime(slot)}>{slot}</button>)}</div></fieldset></>}
+   <label>{t('adminConsultingScheduler.scheduleModal.meetingUrlLabel')}<input type="url" className="co-input" placeholder={t('adminConsultingScheduler.scheduleModal.meetingUrlPlaceholder')} value={meetingUrl} disabled={!!busy} onChange={e=>setMeetingUrl(e.target.value)}/></label>
+   <label>{t('adminConsultingScheduler.scheduleModal.assignConsultant')}<select className="co-input" value={consultant} disabled={!!busy} onChange={e=>setConsultant(e.target.value)}>
+    <option value="">{t('adminConsultingScheduler.scheduleModal.selectConsultantPlaceholder')}</option>
+    {consultant&&!consultants.some(c=>String(c.id)===consultant)&&<option value={consultant}>{t('consultingUx.currentAssignment')}</option>}
+    {consultants.map(c=><option key={c.id} value={c.id}>{name(c)} ({c.role||'—'})</option>)}
+   </select></label>
+   <div className="co-actions"><button type="submit" className="co-primary" disabled={!!busy||!valid||!allowed}>{busy==='schedule'?t('adminConsultingScheduler.scheduleModal.scheduling'):initial?t('adminConsultingScheduler.scheduleModal.confirm'):t('consultingUx.saveSessionDetails')}</button>
+    <button type="button" className="co-secondary" disabled={!!busy||!allowed} onClick={()=>setConfirmInvite(true)}>{t('adminConsultingScheduler.scheduled.remind')}</button>
+    <button type="button" className="co-danger" disabled={!!busy||!allowed} onClick={()=>setConfirmDeclineOpen(true)}>{t('adminConsultingScheduler.scheduleModal.decline')}</button></div>
+  </form>
+  <ConfirmDialog open={confirmInvite} title={t('consultingUx.confirmReminder',{name:name(session)})} onConfirm={sendCalendarInvite} onClose={()=>setConfirmInvite(false)}/>
+  <ConfirmDialog open={confirmDeclineOpen} danger title={t('adminConsultingScheduler.confirm.decline')} onConfirm={confirmDecline} onClose={()=>setConfirmDeclineOpen(false)}/>
+ </ConsultingModal>;
 }
 
-function isSameDay(d1, d2) {
-  return d1.getFullYear() === d2.getFullYear() &&
-    d1.getMonth() === d2.getMonth() &&
-    d1.getDate() === d2.getDate();
+function NewSessionModal({consultants,allowed,onClose,onCreated}){
+ const {t}=useTranslation(),current=useConsultingCurrent(allowed),lock=useRef(false);
+ const [form,setForm]=useState({first_name:'',last_name:'',email:'',service_tier:'initial',scheduled_date:'',scheduled_time:'',meeting_url:'',consultant_id:'',description:''}),[saving,setSaving]=useState(false);
+ const set=(key,value)=>setForm(f=>({...f,[key]:value}));
+ const date=localConsultingDateTime(form.scheduled_date,form.scheduled_time),valid=date&&date>=new Date()&&form.email.trim()&&(!form.meeting_url||safeConsultingLink(form.meeting_url))&&(!form.consultant_id||consultants.some(c=>String(c.id)===form.consultant_id));
+ async function handleSubmit(e){
+  e.preventDefault();if(!valid||lock.current||!current())return;lock.current=true;setSaving(true);
+  try{
+   // Existing API creates a pending parent request; confirmation is a
+   // separate scheduling action and must not be described as booked.
+   await axios.post('/consulting/admin/sessions/create',{...form,email:form.email.trim(),scheduled_at:date.toISOString()});
+   if(current()){toast.success(t('adminConsultingScheduler.toast.sessionCreated'));onCreated();onClose();}
+  }catch{if(current())toast.error(t('adminConsultingScheduler.toast.createFailed'));}
+  finally{lock.current=false;if(current())setSaving(false);}
+ }
+ const fields='adminConsultingScheduler.newSessionModal.fields.';
+ return <ConsultingModal title={t('consultingUx.createSessionRequest')} onClose={onClose} busy={saving}>
+  <form className="co-stack co-schedule-form" onSubmit={handleSubmit} data-track-private>
+   <p className="co-muted">{t('consultingUx.createRequestDetail')}</p>
+   <div className="co-form-grid"><label>{t(fields+'firstName')}<input className="co-input" value={form.first_name} disabled={saving} onChange={e=>set('first_name',e.target.value)}/></label><label>{t(fields+'lastName')}<input className="co-input" value={form.last_name} disabled={saving} onChange={e=>set('last_name',e.target.value)}/></label></div>
+   <label>{t(fields+'email')}<input className="co-input" type="email" required value={form.email} disabled={saving} onChange={e=>set('email',e.target.value)}/></label>
+   <label>{t(fields+'serviceTier')}<select className="co-input" value={form.service_tier} disabled={saving} onChange={e=>set('service_tier',e.target.value)}>{Object.entries(tierKeys).map(([tier,key])=><option key={tier} value={tier}>{tier==='initial'?t('consultingUx.initialTier'):t('adminConsultingScheduler.'+key)}</option>)}</select></label>
+   <div className="co-form-grid"><label>{t(fields+'date')}<input className="co-input" type="date" required min={localDateISO()} value={form.scheduled_date} disabled={saving} onChange={e=>set('scheduled_date',e.target.value)}/></label><label>{t(fields+'time')}<select required className="co-input" value={form.scheduled_time} disabled={saving} onChange={e=>set('scheduled_time',e.target.value)}><option value="">{t(fields+'timePlaceholder')}</option>{TIME_SLOTS.map(slot=><option key={slot} value={slot}>{slot}</option>)}</select></label></div>
+   <p className="co-muted">{t('consultingUx.localTime')} · {t('consultingUx.timeChoices')}</p>
+   <label>{t(fields+'meetingUrl')}<input className="co-input" type="url" value={form.meeting_url} disabled={saving} onChange={e=>set('meeting_url',e.target.value)}/></label>
+   <label>{t(fields+'assignConsultant')}<select className="co-input" value={form.consultant_id} disabled={saving} onChange={e=>set('consultant_id',e.target.value)}><option value="">{t(fields+'unassigned')}</option>{consultants.map(c=><option key={c.id} value={c.id}>{name(c)} ({c.role||'—'})</option>)}</select></label>
+   <label>{t(fields+'notes')}<textarea className="co-input" rows={3} value={form.description} disabled={saving} onChange={e=>set('description',e.target.value)}/></label>
+   <div className="co-actions"><button type="button" className="co-secondary" disabled={saving} onClick={onClose}>{t('adminConsultingScheduler.actions.cancel')}</button><button type="submit" className="co-primary" disabled={saving||!valid||!allowed}>{saving?t('adminConsultingScheduler.newSessionModal.actions.creating'):t('consultingUx.createSessionRequest')}</button></div>
+  </form>
+ </ConsultingModal>;
 }
 
-function getMonday(date) {
-  const d = new Date(date);
-  const day = d.getDay();
-  const diff = d.getDate() - day + (day === 0 ? -6 : 1);
-  d.setDate(diff);
-  d.setHours(0, 0, 0, 0);
-  return d;
-}
-
-// Build a local YYYY-MM-DD date (never UTC) for <input type="date"> minimums.
-function localDateISO(date = new Date()) {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
-
-// Parse a date-only string (YYYY-MM-DD) as a local date so the displayed
-// day is never shifted by the viewer's UTC offset.
-function parseLocalDate(value) {
-  if (!value) return null;
-  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return new Date(`${value}T12:00:00`);
-  const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime()) ? null : parsed;
-}
-
-function CalendarEvent({ session, onClick }) {
-  const color = SESSION_STATUS_COLORS[session.status] || '#6B7280';
-  return (
-    <div
-      onClick={() => onClick(session)}
-      title={`${session.first_name} ${session.last_name}: ${session.service_tier}`}
-      style={{
-        background: color,
-        color: 'white',
-        borderRadius: '4px',
-        padding: '0.2rem 0.4rem',
-        fontSize: '0.72rem',
-        fontWeight: 600,
-        cursor: 'pointer',
-        marginBottom: '2px',
-        whiteSpace: 'nowrap',
-        overflow: 'hidden',
-        textOverflow: 'ellipsis',
-      }}
-    >
-      {session.scheduled_at
-        ? `${new Date(session.scheduled_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} `
-        : ''}
-      {session.first_name} {session.last_name}
-    </div>
-  );
-}
-
-function ScheduleModal({ session, consultants, onClose, onScheduled }) {
-  const { t } = useTranslation();
-  const [selectedDate, setSelectedDate] = useState('');
-  const [selectedTime, setSelectedTime] = useState('');
-  const [meetingUrl, setMeetingUrl] = useState('');
-  const [consultant, setConsultant] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [confirmDeclineOpen, setConfirmDeclineOpen] = useState(false);
-
-  async function doSchedule() {
-    if (!selectedDate || !selectedTime) {
-      toast.error(t('adminConsultingScheduler.toast.selectDateTime'));
-      return;
-    }
-    try {
-      setSaving(true);
-      const scheduled_at = new Date(`${selectedDate}T${selectedTime}`).toISOString();
-      await axios.patch(`/consulting/admin/requests/${session.id}/status`, {
-        status: 'scheduled',
-        scheduled_at,
-        meeting_url: meetingUrl,
-        ...(consultant && { consultant_id: consultant }),
-      });
-      toast.success(t('adminConsultingScheduler.toast.sessionScheduled'));
-      onScheduled();
-      onClose();
-    } catch {
-      toast.error(t('adminConsultingScheduler.toast.scheduleFailed'));
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  async function sendCalendarInvite() {
-    try {
-      await axios.post(`/consulting/admin/sessions/${session.id}/send-invite`);
-      toast.success(t('adminConsultingScheduler.toast.inviteSent'));
-    } catch {
-      toast.error(t('adminConsultingScheduler.toast.inviteFailed'));
-    }
-  }
-
-  // Decline is confirmation-gated via the shared ConfirmDialog.
-  async function confirmDecline() {
-    try {
-      await axios.post(`/consulting/admin/sessions/${session.id}/cancel`, { reason: null, refund_requested: false });
-      toast.success(t('adminConsultingScheduler.toast.requestDeclined'));
-      onScheduled();
-      onClose();
-    } catch {
-      toast.error(t('adminConsultingScheduler.toast.declineFailed'));
-      throw new Error(t('adminConsultingScheduler.toast.declineFailed'));
-    }
-  }
-
-  const inputStyle = { width: '100%', padding: '0.6rem 0.75rem', borderRadius: '6px', border: '1px solid var(--color-border)', background: 'var(--color-bg)', color: 'var(--color-text)', fontSize: '0.9rem', boxSizing: 'border-box' };
-  const labelStyle = { display: 'block', fontWeight: 600, marginBottom: '0.35rem', fontSize: '0.85rem' };
-
-  return (
-    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.75)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '1rem' }}>
-      <div style={{ background: 'var(--color-surface)', borderRadius: '10px', padding: '2rem', maxWidth: '540px', width: '100%', maxHeight: '90vh', overflowY: 'auto' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1.5rem' }}>
-          <div>
-            <h2 style={{ margin: '0 0 0.25rem', fontSize: '1.2rem', fontWeight: 700 }}>
-              {t('adminConsultingScheduler.scheduleModal.title', { name: `${session.first_name} ${session.last_name}` })}
-            </h2>
-            <p style={{ margin: 0, color: 'var(--color-text-muted)', fontSize: '0.85rem' }}>
-              {session.email} · {session.service_tier} · {session.phone || t('adminConsultingScheduler.scheduleModal.noPhone')}
-            </p>
-          </div>
-          <button onClick={onClose} aria-label={t('common.aria.closeButton')} style={{ background: 'none', border: 'none', fontSize: '1.5rem', cursor: 'pointer', color: 'var(--color-text-muted)' }}>×</button>
-        </div>
-
-        {session.description && (
-          <div style={{ background: 'var(--color-bg)', padding: '0.75rem', borderRadius: '6px', marginBottom: '1.25rem', fontSize: '0.85rem', color: 'var(--color-text-muted)', lineHeight: 1.5 }}>
-            {session.description}
-          </div>
-        )}
-
-        <div style={{ marginBottom: '1rem' }}>
-          <label style={labelStyle}>{t('adminConsultingScheduler.scheduleModal.selectDate')}</label>
-          <input type="date" style={inputStyle} value={selectedDate} onChange={e => setSelectedDate(e.target.value)} min={localDateISO()} />
-        </div>
-
-        <div style={{ marginBottom: '1rem' }}>
-          <label style={labelStyle}>{t('adminConsultingScheduler.scheduleModal.selectTime')}</label>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '0.35rem' }}>
-            {TIME_SLOTS.map(t => (
-              <button key={t} onClick={() => setSelectedTime(t)} style={{
-                padding: '0.4rem 0',
-                borderRadius: '5px',
-                border: selectedTime === t ? 'none' : '1px solid var(--color-border)',
-                background: selectedTime === t ? 'var(--color-primary)' : 'var(--color-bg)',
-                color: selectedTime === t ? 'white' : 'var(--color-text)',
-                cursor: 'pointer',
-                fontSize: '0.8rem',
-                fontWeight: selectedTime === t ? 600 : 400,
-              }}>{t}</button>
-            ))}
-          </div>
-        </div>
-
-        <div style={{ marginBottom: '1rem' }}>
-          <label style={labelStyle}>{t('adminConsultingScheduler.scheduleModal.meetingUrlLabel')}</label>
-          <input type="url" placeholder={t('adminConsultingScheduler.scheduleModal.meetingUrlPlaceholder')} style={inputStyle} value={meetingUrl} onChange={e => setMeetingUrl(e.target.value)} />
-        </div>
-
-        <div style={{ marginBottom: '1.5rem' }}>
-          <label style={labelStyle}>{t('adminConsultingScheduler.scheduleModal.assignConsultant')}</label>
-          <select style={inputStyle} value={consultant} onChange={e => setConsultant(e.target.value)}>
-            <option value="">{t('adminConsultingScheduler.scheduleModal.selectConsultantPlaceholder')}</option>
-            {consultants.map(c => (
-              <option key={c.id} value={c.id}>{c.first_name} {c.last_name} ({c.role}) - {c.active_sessions || 0} active</option>
-            ))}
-          </select>
-        </div>
-
-        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-          <button onClick={doSchedule} disabled={saving} style={{ padding: '0.6rem 1.25rem', borderRadius: '6px', border: 'none', background: 'var(--color-primary)', color: 'white', fontWeight: 600, cursor: 'pointer', flex: 1 }}>
-            {saving ? t('adminConsultingScheduler.scheduleModal.scheduling') : t('adminConsultingScheduler.scheduleModal.confirm')}
-          </button>
-          <button onClick={sendCalendarInvite} style={{ padding: '0.6rem 1rem', borderRadius: '6px', border: '1px solid var(--color-primary)', background: 'none', color: 'var(--color-primary)', fontWeight: 600, cursor: 'pointer' }}>
-            {t('adminConsultingScheduler.scheduleModal.sendInvite')}
-          </button>
-          <button onClick={() => setConfirmDeclineOpen(true)} style={{ padding: '0.6rem 1rem', borderRadius: '6px', border: '1px solid #EF4444', background: 'none', color: '#EF4444', fontWeight: 600, cursor: 'pointer' }}>
-            {t('adminConsultingScheduler.scheduleModal.decline')}
-          </button>
-        </div>
-      </div>
-
-      <ConfirmDialog
-        open={confirmDeclineOpen}
-        danger
-        title={t('adminConsultingScheduler.confirm.decline')}
-        onConfirm={confirmDecline}
-        onClose={() => setConfirmDeclineOpen(false)}
-      />
-    </div>
-  );
-}
-
-function NewSessionModal({ consultants, onClose, onCreated }) {
-  const { t } = useTranslation();
-  const [form, setForm] = useState({ first_name: '', last_name: '', email: '', service_tier: 'initial', scheduled_date: '', scheduled_time: '', meeting_url: '', consultant_id: '', description: '' });
-  const [saving, setSaving] = useState(false);
-
-  async function handleSubmit(e) {
-    e.preventDefault();
-    if (!form.email || !form.scheduled_date || !form.scheduled_time) {
-      toast.error(t('adminConsultingScheduler.toast.createRequiredFields'));
-      return;
-    }
-    try {
-      setSaving(true);
-      const scheduled_at = new Date(`${form.scheduled_date}T${form.scheduled_time}`).toISOString();
-      await axios.post('/consulting/admin/sessions/create', { ...form, scheduled_at });
-      toast.success(t('adminConsultingScheduler.toast.sessionCreated'));
-      onCreated();
-      onClose();
-    } catch (err) {
-      toast.error(err?.response?.data?.error || t('adminConsultingScheduler.toast.createFailed'));
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  const inputStyle = { width: '100%', padding: '0.6rem 0.75rem', borderRadius: '6px', border: '1px solid var(--color-border)', background: 'var(--color-bg)', color: 'var(--color-text)', fontSize: '0.9rem', boxSizing: 'border-box' };
-  const labelStyle = { display: 'block', fontWeight: 600, marginBottom: '0.35rem', fontSize: '0.85rem' };
-  const fieldStyle = { marginBottom: '1rem' };
-
-  return (
-    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.75)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '1rem' }}>
-      <div style={{ background: 'var(--color-surface)', borderRadius: '10px', padding: '2rem', maxWidth: '560px', width: '100%', maxHeight: '90vh', overflowY: 'auto' }}>
-        <h2 style={{ margin: '0 0 1.5rem', fontSize: '1.3rem', fontWeight: 700 }}>{t('adminConsultingScheduler.newSessionModal.title')}</h2>
-        <form onSubmit={handleSubmit}>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0 1rem' }}>
-            <div style={fieldStyle}>
-              <label style={labelStyle}>{t('adminConsultingScheduler.newSessionModal.fields.firstName')}</label>
-              <input style={inputStyle} value={form.first_name} onChange={e => setForm({ ...form, first_name: e.target.value })} />
-            </div>
-            <div style={fieldStyle}>
-              <label style={labelStyle}>{t('adminConsultingScheduler.newSessionModal.fields.lastName')}</label>
-              <input style={inputStyle} value={form.last_name} onChange={e => setForm({ ...form, last_name: e.target.value })} />
-            </div>
-          </div>
-          <div style={fieldStyle}>
-            <label style={labelStyle}>{t('adminConsultingScheduler.newSessionModal.fields.email')}</label>
-            <input type="email" style={inputStyle} value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} required />
-          </div>
-          <div style={fieldStyle}>
-            <label style={labelStyle}>{t('adminConsultingScheduler.newSessionModal.fields.serviceTier')}</label>
-            <select style={inputStyle} value={form.service_tier} onChange={e => setForm({ ...form, service_tier: e.target.value })}>
-              <option value="initial">{t('adminConsultingScheduler.tierInitial')}</option>
-              <option value="foundation">{t('adminConsultingScheduler.tierFoundation')}</option>
-              <option value="implementation">{t('adminConsultingScheduler.tierImplementation')}</option>
-              <option value="transformation">{t('adminConsultingScheduler.tierTransformation')}</option>
-            </select>
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0 1rem' }}>
-            <div style={fieldStyle}>
-              <label style={labelStyle}>{t('adminConsultingScheduler.newSessionModal.fields.date')}</label>
-              <input type="date" style={inputStyle} value={form.scheduled_date} onChange={e => setForm({ ...form, scheduled_date: e.target.value })} required />
-            </div>
-            <div style={fieldStyle}>
-              <label style={labelStyle}>{t('adminConsultingScheduler.newSessionModal.fields.time')}</label>
-              <select style={inputStyle} value={form.scheduled_time} onChange={e => setForm({ ...form, scheduled_time: e.target.value })} required>
-                <option value="">{t('adminConsultingScheduler.newSessionModal.fields.timePlaceholder')}</option>
-                {TIME_SLOTS.map(t => <option key={t} value={t}>{t}</option>)}
-              </select>
-            </div>
-          </div>
-          <div style={fieldStyle}>
-            <label style={labelStyle}>{t('adminConsultingScheduler.newSessionModal.fields.meetingUrl')}</label>
-            <input type="url" placeholder={t('adminConsultingScheduler.newSessionModal.fields.meetingUrlPlaceholder')} style={inputStyle} value={form.meeting_url} onChange={e => setForm({ ...form, meeting_url: e.target.value })} />
-          </div>
-          <div style={fieldStyle}>
-            <label style={labelStyle}>{t('adminConsultingScheduler.newSessionModal.fields.assignConsultant')}</label>
-            <select style={inputStyle} value={form.consultant_id} onChange={e => setForm({ ...form, consultant_id: e.target.value })}>
-              <option value="">{t('adminConsultingScheduler.newSessionModal.fields.unassigned')}</option>
-              {consultants.map(c => <option key={c.id} value={c.id}>{c.first_name} {c.last_name} ({c.role})</option>)}
-            </select>
-          </div>
-          <div style={fieldStyle}>
-            <label style={labelStyle}>{t('adminConsultingScheduler.newSessionModal.fields.notes')}</label>
-            <textarea style={{ ...inputStyle, minHeight: '70px', resize: 'vertical', fontFamily: 'inherit' }} value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} />
-          </div>
-          <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'flex-end' }}>
-            <button type="button" onClick={onClose} style={{ padding: '0.6rem 1.25rem', borderRadius: '6px', border: '1px solid var(--color-border)', background: 'none', cursor: 'pointer', color: 'var(--color-text)' }}>{t('adminConsultingScheduler.actions.cancel')}</button>
-            <button type="submit" disabled={saving} style={{ padding: '0.6rem 1.25rem', borderRadius: '6px', border: 'none', background: 'var(--color-primary)', color: 'white', fontWeight: 600, cursor: 'pointer' }}>
-              {saving ? t('adminConsultingScheduler.newSessionModal.actions.creating') : t('adminConsultingScheduler.newSessionModal.actions.create')}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
-  );
-}
-
-export default function ConsultingScheduler() {
-  const { t } = useTranslation();
-  const [weekStart, setWeekStart] = useState(() => getMonday(new Date()));
-  const [selectedSession, setSelectedSession] = useState(null);
-  const [showNewSession, setShowNewSession] = useState(false);
-  const [view, setView] = useState('week');
-
-  const { data, error, loading, reload } = useAbortableFetch(async (signal) => {
-    const [sesRes, consRes] = await Promise.all([
-      axios.get('/consulting/admin/requests?limit=200', { signal }),
-      axios.get('/consulting/admin/consultants', { signal }),
-    ]);
-    return {
-      sessions: sesRes.data.requests || [],
-      consultants: consRes.data || [],
-    };
-  }, []);
-
-  const sessions = data?.sessions ?? [];
-  const consultants = data?.consultants ?? [];
-
-  const weekDays = getWeekDays(weekStart);
-  const pendingSessions = sessions.filter(s => s.status === 'pending');
-  const scheduledSessions = sessions.filter(s => s.status === 'scheduled' || s.status === 'confirmed');
-
-  const prevWeek = () => { const d = new Date(weekStart); d.setDate(d.getDate() - 7); setWeekStart(d); };
-  const nextWeek = () => { const d = new Date(weekStart); d.setDate(d.getDate() + 7); setWeekStart(d); };
-  const today = () => setWeekStart(getMonday(new Date()));
-
-  async function sendReminder(session) {
-    try {
-      await axios.post(`/consulting/admin/sessions/${session.id}/send-reminder`);
-      toast.success(t('adminConsultingScheduler.toast.reminderSent'));
-    } catch {
-      toast.error(t('adminConsultingScheduler.toast.reminderFailed'));
-    }
-  }
-
-  const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-  const now = new Date();
-
-  if (loading) {
-    return (
-      <div style={{ maxWidth: '1300px', margin: '0 auto', padding: '2rem', color: 'var(--color-text-muted)' }}>{t('adminConsultingScheduler.loading')}</div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div style={{ maxWidth: '1300px', margin: '0 auto', padding: '2rem' }}>
-        <AdminErrorState onRetry={reload} />
-      </div>
-    );
-  }
-
-  return (
-    <div style={{ maxWidth: '1300px', margin: '0 auto', padding: '2rem' }}>
-      {/* Breadcrumb */}
-      <nav style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)', marginBottom: '1.25rem' }}>
-        <Link to="/admin" style={{ color: 'var(--color-primary)', textDecoration: 'none' }}>{t('adminConsultingScheduler.breadcrumb.admin')}</Link>
-        {' / '}
-        <Link to="/admin/consulting" style={{ color: 'var(--color-primary)', textDecoration: 'none' }}>{t('adminConsultingScheduler.breadcrumb.consulting')}</Link>
-        {' / '}
-        <span>{t('adminConsultingScheduler.breadcrumb.scheduling')}</span>
-      </nav>
-
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1.75rem', flexWrap: 'wrap', gap: '1rem' }}>
-        <h1 style={{ margin: 0, fontSize: '1.75rem', fontWeight: 700 }}>{t('adminConsultingScheduler.title')}</h1>
-        <button onClick={() => setShowNewSession(true)} style={{ padding: '0.65rem 1.25rem', borderRadius: '8px', border: 'none', background: 'var(--color-primary)', color: 'white', fontWeight: 600, cursor: 'pointer' }}>
-          {t('adminConsultingScheduler.actions.scheduleSession')}
-        </button>
-      </div>
-
-      {/* Legend */}
-      <div style={{ display: 'flex', gap: '1rem', marginBottom: '1.5rem', flexWrap: 'wrap' }}>
-        {Object.entries(SESSION_STATUS_COLORS).map(([status, color]) => (
-          <div key={status} style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem' }}>
-            <div style={{ width: '12px', height: '12px', borderRadius: '3px', background: color, flexShrink: 0 }} />
-            <span style={{ textTransform: 'capitalize' }}>{status.replace('_', ' ')}</span>
-          </div>
-        ))}
-      </div>
-
-      {/* Calendar Header */}
-      <div style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: '10px', overflow: 'hidden', marginBottom: '2.5rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '1rem 1.25rem', borderBottom: '1px solid var(--color-border)', flexWrap: 'wrap', gap: '0.5rem' }}>
-          <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-            <button onClick={prevWeek} style={{ padding: '0.4rem 0.75rem', borderRadius: '6px', border: '1px solid var(--color-border)', background: 'none', cursor: 'pointer', color: 'var(--color-text)' }}>{'← '}{t('adminConsultingScheduler.prevWeek')}</button>
-            <button onClick={today} style={{ padding: '0.4rem 0.75rem', borderRadius: '6px', border: '1px solid var(--color-border)', background: 'none', cursor: 'pointer', color: 'var(--color-text)' }}>{t('adminConsultingScheduler.today')}</button>
-            <button onClick={nextWeek} style={{ padding: '0.4rem 0.75rem', borderRadius: '6px', border: '1px solid var(--color-border)', background: 'none', cursor: 'pointer', color: 'var(--color-text)' }}>{t('adminConsultingScheduler.nextWeek')} {'→'}</button>
-          </div>
-          <h2 style={{ margin: 0, fontSize: '1rem', fontWeight: 600 }}>
-            Week of {weekStart.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}
-          </h2>
-        </div>
-
-        {/* Calendar Grid */}
-        <div style={{ display: 'grid', gridTemplateColumns: `repeat(7, 1fr)`, minHeight: '200px' }}>
-          {weekDays.map((day, i) => {
-            const isToday = isSameDay(day, now);
-            const daySessions = scheduledSessions.filter(s => {
-              if (!s.scheduled_at) return false;
-              return isSameDay(new Date(s.scheduled_at), day);
-            });
-            return (
-              <div key={i} style={{ borderRight: i < 6 ? '1px solid var(--color-border)' : 'none', minHeight: '140px' }}>
-                <div style={{ padding: '0.5rem 0.75rem', borderBottom: '1px solid var(--color-border)', fontWeight: 600, fontSize: '0.85rem', background: isToday ? 'var(--color-primary)' : 'var(--color-bg)', color: isToday ? 'white' : 'var(--color-text)' }}>
-                  <span>{DAY_NAMES[i]}</span>
-                  <span style={{ marginLeft: '0.4rem', opacity: 0.7 }}>{day.getDate()}</span>
-                </div>
-                <div style={{ padding: '0.4rem 0.4rem' }}>
-                  {daySessions.length === 0 ? (
-                    <div style={{ fontSize: '0.75rem', color: 'var(--color-border)', textAlign: 'center', paddingTop: '0.5rem' }}>-</div>
-                  ) : (
-                    daySessions.map(s => (
-                      <CalendarEvent key={s.id} session={s} onClick={setSelectedSession} />
-                    ))
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Pending Sessions */}
-      <h2 style={{ fontSize: '1.15rem', fontWeight: 700, marginBottom: '1.25rem' }}>
-        Pending Sessions to Schedule ({pendingSessions.length})
-      </h2>
-
-      {pendingSessions.length === 0 ? (
-        <div style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: '10px', padding: '2.5rem', textAlign: 'center', marginBottom: '2.5rem' }}>
-          <p style={{ color: 'var(--color-text-muted)' }}>{t('adminConsultingScheduler.noPendingSessions')}</p>
-        </div>
-      ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '1.25rem', marginBottom: '2.5rem' }}>
-          {pendingSessions.map(session => (
-            <div key={session.id} style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: '10px', padding: '1.25rem' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.75rem' }}>
-                <div>
-                  <div style={{ fontWeight: 700, fontSize: '1rem' }}>{session.first_name} {session.last_name}</div>
-                  <div style={{ color: 'var(--color-text-muted)', fontSize: '0.85rem' }}>{session.email}</div>
-                </div>
-                <span style={{ background: '#FFA500', color: 'white', padding: '0.2rem 0.6rem', borderRadius: '12px', fontSize: '0.75rem', fontWeight: 600 }}>{t('adminConsultingScheduler.pendingBadge')}</span>
-              </div>
-              <div style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)', marginBottom: '0.5rem' }}>
-                <strong>{t('adminConsultingScheduler.tierLabel')}:</strong> {session.service_tier} &nbsp;|&nbsp; <strong>{t('adminConsultingScheduler.phoneLabel')}:</strong> {session.phone || 'N/A'}
-              </div>
-              <div style={{ fontSize: '0.85rem', marginBottom: '0.5rem' }}>
-                <strong>Submitted:</strong> {new Date(session.created_at).toLocaleDateString()}
-              </div>
-              {session.preferred_date && (
-                <div style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)', marginBottom: '0.75rem' }}>
-                  <strong>Preferred:</strong> {parseLocalDate(session.preferred_date)?.toLocaleDateString() || ''} {session.preferred_time_slot ? `at ${session.preferred_time_slot}` : ''}
-                </div>
-              )}
-              <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
-                <button onClick={() => setSelectedSession(session)} style={{ padding: '0.4rem 0.85rem', borderRadius: '6px', border: 'none', background: 'var(--color-primary)', color: 'white', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer' }}>
-                  Confirm Time
-                </button>
-                <button onClick={() => sendReminder(session)} style={{ padding: '0.4rem 0.8rem', borderRadius: '6px', border: '1px solid var(--color-primary)', background: 'none', color: 'var(--color-primary)', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer' }}>
-                  Send Reminder
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* Scheduled Sessions Table */}
-      <h2 style={{ fontSize: '1.15rem', fontWeight: 700, marginBottom: '1.25rem' }}>
-        Scheduled Sessions ({scheduledSessions.length})
-      </h2>
-
-      {scheduledSessions.length === 0 ? (
-        <div style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: '10px', padding: '2.5rem', textAlign: 'center' }}>
-          <p style={{ color: 'var(--color-text-muted)' }}>{t('adminConsultingScheduler.scheduled.empty')}</p>
-        </div>
-      ) : (
-        <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', background: 'var(--color-surface)', borderRadius: '10px', overflow: 'hidden' }}>
-            <thead>
-              <tr>
-                {['client', 'dateTime', 'tier', 'consultant', 'meeting', 'status', 'reminders', 'actions'].map((key) => (
-                  <th key={key} style={{ background: 'var(--color-bg)', padding: '0.85rem 1rem', textAlign: 'left', borderBottom: '2px solid var(--color-border)', fontWeight: 600, fontSize: '0.85rem', whiteSpace: 'nowrap' }}>
-                    {t(`adminConsultingScheduler.scheduled.table.${key}`)}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {scheduledSessions.map(s => (
-                <tr key={s.id} style={{ borderBottom: '1px solid var(--color-border)' }}>
-                  <td style={{ padding: '0.85rem 1rem' }}>
-                    <div style={{ fontWeight: 600 }}>{s.first_name} {s.last_name}</div>
-                    <div style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>{s.email}</div>
-                  </td>
-                  <td style={{ padding: '0.85rem 1rem', whiteSpace: 'nowrap', fontSize: '0.9rem' }}>
-                    {s.scheduled_at ? new Date(s.scheduled_at).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : t('adminConsultingScheduler.scheduled.notSet')}
-                  </td>
-                  <td style={{ padding: '0.85rem 1rem' }}>
-                    <span style={{ background: '#8B5CF6', color: 'white', padding: '0.2rem 0.6rem', borderRadius: '12px', fontSize: '0.78rem', fontWeight: 600 }}>{s.service_tier}</span>
-                  </td>
-                  <td style={{ padding: '0.85rem 1rem', fontSize: '0.85rem', color: s.consultant_id ? 'var(--color-text)' : 'var(--color-text-muted)' }}>
-                    {s.consultant_name || (s.consultant_id ? t('adminConsultingScheduler.scheduled.assigned') : t('adminConsultingScheduler.scheduled.unassigned'))}
-                  </td>
-                  <td style={{ padding: '0.85rem 1rem' }}>
-                    {s.meeting_url ? (
-                      <a href={s.meeting_url} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--color-primary)', fontSize: '0.85rem', fontWeight: 600, textDecoration: 'none' }}>
-                        {t('adminConsultingScheduler.scheduled.join')}
-                      </a>
-                    ) : <span style={{ color: 'var(--color-text-muted)', fontSize: '0.85rem' }}>{t('adminConsultingScheduler.scheduled.noLink')}</span>}
-                  </td>
-                  <td style={{ padding: '0.85rem 1rem' }}>
-                    <span style={{ background: SESSION_STATUS_COLORS[s.status] || '#6B7280', color: 'white', padding: '0.2rem 0.6rem', borderRadius: '12px', fontSize: '0.78rem', fontWeight: 600 }}>
-                      {s.status}
-                    </span>
-                  </td>
-                  <td style={{ padding: '0.85rem 1rem', fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>
-                    {s.reminder_sent ? t('adminConsultingScheduler.scheduled.reminderSent') : t('adminConsultingScheduler.scheduled.reminderNotSent')}
-                  </td>
-                  <td style={{ padding: '0.85rem 1rem' }}>
-                    <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
-                      <button onClick={() => setSelectedSession(s)} style={{ padding: '0.3rem 0.6rem', borderRadius: '5px', border: '1px solid var(--color-primary)', background: 'none', color: 'var(--color-primary)', fontSize: '0.78rem', cursor: 'pointer', fontWeight: 600 }}>
-                        {t('adminConsultingScheduler.scheduled.edit')}
-                      </button>
-                      <button onClick={() => sendReminder(s)} style={{ padding: '0.3rem 0.6rem', borderRadius: '5px', border: '1px solid var(--color-border)', background: 'none', color: 'var(--color-text-muted)', fontSize: '0.78rem', cursor: 'pointer' }}>
-                        {t('adminConsultingScheduler.scheduled.remind')}
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {selectedSession && (
-        <ScheduleModal
-          session={selectedSession}
-          consultants={consultants}
-          onClose={() => setSelectedSession(null)}
-          onScheduled={reload}
-        />
-      )}
-
-      {showNewSession && (
-        <NewSessionModal
-          consultants={consultants}
-          onClose={() => setShowNewSession(false)}
-          onCreated={reload}
-        />
-      )}
-    </div>
-  );
+export default function ConsultingScheduler(){const scope=useConsultingScopeKey();return <SchedulerBody key={scope}/>;}
+function SchedulerBody(){
+ const {t,i18n}=useTranslation(),locale=i18n.resolvedLanguage||i18n.language||'en';
+ const ops=useHasGrant('manage_operations'),allowed=ops.allowed&&!ops.loading;
+ const current=useConsultingCurrent(allowed),reminderLock=useRef(false);
+ const [weekStart,setWeekStart]=useState(()=>monday(new Date())),[selectedId,setSelectedId]=useState(null),[showNewSession,setShowNewSession]=useState(false),[reminderTarget,setReminderTarget]=useState(null);
+ const requestRead=useAbortableFetch(async signal=>{
+  const {data}=await axios.get('/consulting/admin/requests?limit=200',{signal});
+  if(!Array.isArray(data?.requests))throw Error('Invalid session records');return data;
+ },[]);
+ const consultantRead=useAbortableFetch(async signal=>{const {data}=await axios.get('/consulting/admin/consultants',{signal});if(!Array.isArray(data))throw Error('Invalid consultants');return data;},[]);
+ const ready=!requestRead.loading&&!requestRead.error&&!!requestRead.data;
+ const consultantsReady=!consultantRead.loading&&!consultantRead.error&&Array.isArray(consultantRead.data);
+ const sessions=ready?requestRead.data.requests:[],consultants=consultantsReady?consultantRead.data:[];
+ const selectedSession=sessions.find(s=>String(s.id)===String(selectedId)),pendingSessions=sessions.filter(s=>['pending','contacted'].includes(s.status)),scheduledSessions=sessions.filter(s=>['scheduled','confirmed'].includes(s.status));
+ const weekDays=Array.from({length:7},(_,i)=>plusDays(weekStart,i)),today=localDateISO();
+ const canSchedule=ready&&consultantsReady&&allowed;
+ const reload=()=>{setSelectedId(null);setReminderTarget(null);setShowNewSession(false);requestRead.reload();consultantRead.reload();};
+ const reminder=async()=>{
+  if(reminderLock.current||!current()||!ready||!reminderTarget||!sessions.some(s=>String(s.id)===String(reminderTarget.id)))throw Error(t('consultingUx.actionUnavailable'));
+  reminderLock.current=true;
+  try{await axios.post('/consulting/admin/sessions/'+encodeURIComponent(reminderTarget.id)+'/send-reminder');if(current())toast.success(t('adminConsultingScheduler.toast.reminderSent'));}
+  catch{if(current())toast.error(t('adminConsultingScheduler.toast.reminderFailed'));throw Error(t('adminConsultingScheduler.toast.reminderFailed'));}
+  finally{reminderLock.current=false;}
+ };
+ const dateTime=v=>actualDate(v)?.toLocaleString(locale,{dateStyle:'medium',timeStyle:'short'})||'—';
+ const tier=s=>s.service_tier==='initial'?t('consultingUx.initialTier'):tierKeys[s.service_tier]?t('adminConsultingScheduler.'+tierKeys[s.service_tier]):s.service_tier||'—';
+ const cols=['client','dateTime','tier','consultant','meeting','status','reminders','actions'];
+ const label=k=>t('adminConsultingScheduler.scheduled.table.'+k);
+ return <main className="consulting-experience co-admin-scheduler"><div className="co-shell">
+  <nav className="co-nav" aria-label={t('adminConsultingScheduler.breadcrumb.scheduling')}><Link className="co-tertiary" to="/admin">{t('adminConsultingScheduler.breadcrumb.admin')}</Link><Link className="co-tertiary" to="/admin/consulting">{t('adminConsultingScheduler.breadcrumb.consulting')}</Link><Link className="co-secondary" to="/admin/consulting/sessions">{t('adminConsultingSessions.title')}</Link></nav>
+  <header className="co-header"><div><h1>{t('adminConsultingScheduler.title')}</h1><p>{t('consultingUx.schedulerIntro')}</p></div><div className="co-actions"><button className="co-secondary" type="button" onClick={reload}>{t('common.refresh')}</button><button className="co-primary" type="button" disabled={!canSchedule} onClick={()=>setShowNewSession(true)}>{t('consultingUx.createSessionRequest')}</button></div></header>
+  {!consultantsReady&&<div className="co-state">{consultantRead.error?<AdminErrorState onRetry={consultantRead.reload}/>:<p role="status">{t('common.loading')}</p>}</div>}
+  {requestRead.loading?<div className="co-state" role="status">{t('adminConsultingScheduler.loading')}</div>:requestRead.error?<div className="co-state"><AdminErrorState onRetry={requestRead.reload}/></div>:ready&&<>
+  <section className="co-grid"><article className="co-card"><p className="co-muted">{t('consultingUx.loadedRecords',{count:sessions.length,total:requestRead.data.total??'—'})}</p><h2 className="co-amount">{sessions.length}</h2></article><article className="co-card"><p className="co-muted">{t('consultingUx.pendingLoaded')}</p><h2>{pendingSessions.length}</h2></article><article className="co-card"><p className="co-muted">{t('consultingUx.scheduledLoaded')}</p><h2>{scheduledSessions.length}</h2></article></section>
+  <section className="co-card co-stack">
+   <div className="co-actions"><button type="button" className="co-secondary" onClick={()=>setWeekStart(d=>plusDays(d,-7))}>{t('adminConsultingScheduler.prevWeek')}</button><button type="button" className="co-secondary" onClick={()=>setWeekStart(monday(new Date()))}>{t('adminConsultingScheduler.today')}</button><button type="button" className="co-secondary" onClick={()=>setWeekStart(d=>plusDays(d,7))}>{t('adminConsultingScheduler.nextWeek')}</button></div>
+   <h2>{t('consultingUx.weekOf',{date:weekStart.toLocaleDateString(locale,{dateStyle:'long'})})}</h2><p className="co-muted">{t('consultingUx.localTime')}</p>
+   <div className="co-actions">{statuses.map(s=><SessionStatus key={s} status={s}/>)}</div>
+   <div className="co-calendar">{weekDays.map(day=>{
+    const key=localDateISO(day),daySessions=scheduledSessions.filter(s=>actualDate(s.scheduled_at)&&localDateISO(new Date(s.scheduled_at))===key);
+    return <article key={key} className="co-calendar-day" data-today={key===today}><h3>{day.toLocaleDateString(locale,{weekday:'short',day:'numeric',month:'short'})}</h3>{daySessions.length===0?<p className="co-muted">—</p>:daySessions.map(s=><button type="button" key={s.id} className="co-calendar-event" disabled={!canSchedule} onClick={()=>setSelectedId(s.id)}><span>{actualDate(s.scheduled_at)?.toLocaleTimeString(locale,{hour:'2-digit',minute:'2-digit'})||'—'}</span><strong>{name(s)}</strong><SessionStatus status={s.status}/></button>)}</article>;
+   })}</div>
+  </section>
+  <section className="co-stack"><h2 className="co-section-title">{t('consultingUx.pendingLoaded')} ({pendingSessions.length})</h2>
+   {pendingSessions.length===0?<div className="co-state">{t('consultingUx.noPendingLoaded')}</div>:<div className="co-grid">{pendingSessions.map(s=><article key={s.id} className="co-card co-stack" data-track-private><SessionStatus status={s.status}/><h3>{name(s)}</h3><p className="co-muted">{s.email||'—'} · {tier(s)}</p><p className="co-muted">{t('adminConsultingScheduler.phoneLabel')}: {s.phone||'—'}</p><p className="co-muted">{t('adminConsultingSessions.table.submitted')}: {dateTime(s.created_at)}</p>{s.preferred_date&&<p>{t('consultingUx.preferredTime')}: {parseLocalDate(s.preferred_date)?.toLocaleDateString(locale)||'—'} {s.preferred_time_slot||''}</p>}<div className="co-actions"><button type="button" className="co-primary" disabled={!canSchedule} onClick={()=>setSelectedId(s.id)}>{t('adminConsultingScheduler.scheduleModal.confirm')}</button><button className="co-secondary" type="button" disabled={!allowed} onClick={()=>setReminderTarget(s)}>{t('adminConsultingScheduler.scheduled.remind')}</button></div></article>)}</div>}
+  </section>
+  <section className="co-stack"><h2 className="co-section-title">{t('consultingUx.scheduledLoaded')} ({scheduledSessions.length})</h2>
+   {scheduledSessions.length===0?<div className="co-state">{t('consultingUx.noScheduledLoaded')}</div>:<div className="co-table-wrap co-table-mobile" data-track-private><table className="co-table" role="table"><thead><tr>{cols.map(c=><th key={c} scope="col">{label(c)}</th>)}</tr></thead><tbody>{scheduledSessions.map(s=>{
+    const url=safeConsultingLink(s.meeting_url);
+    return <tr key={s.id}>
+     <td data-label={label('client')}><span><strong>{name(s)}</strong><p className="co-muted">{s.email||'—'}</p></span></td><td data-label={label('dateTime')}>{dateTime(s.scheduled_at)}</td><td data-label={label('tier')}>{tier(s)}</td><td data-label={label('consultant')}>{s.consultant_name||(s.consultant_id?t('adminConsultingScheduler.scheduled.assigned'):t('adminConsultingScheduler.scheduled.unassigned'))}</td>
+     <td data-label={label('meeting')}>{url?<a className="co-tertiary" href={url} target="_blank" rel="noopener noreferrer">{t('adminConsultingScheduler.scheduled.join')}</a>:t('adminConsultingScheduler.scheduled.noLink')}</td><td data-label={label('status')}><SessionStatus status={s.status}/></td><td data-label={label('reminders')}>{s.reminder_sent===true?t('adminConsultingScheduler.scheduled.reminderSent'):s.reminder_sent===false?t('adminConsultingScheduler.scheduled.reminderNotSent'):'—'}</td>
+     <td data-label={label('actions')}><div className="co-actions"><button className="co-secondary" type="button" disabled={!canSchedule} onClick={()=>setSelectedId(s.id)}>{t('adminConsultingScheduler.scheduled.edit')}</button><button className="co-secondary" type="button" disabled={!allowed} onClick={()=>setReminderTarget(s)}>{t('adminConsultingScheduler.scheduled.remind')}</button></div></td>
+    </tr>;})}</tbody></table></div>}
+  </section>
+  </>}
+  {selectedSession&&canSchedule&&<ScheduleModal key={selectedSession.id} session={selectedSession} consultants={consultants} allowed={canSchedule} onClose={()=>setSelectedId(null)} onScheduled={reload}/>}
+  {showNewSession&&canSchedule&&<NewSessionModal consultants={consultants} allowed={canSchedule} onClose={()=>setShowNewSession(false)} onCreated={reload}/>}
+  <ConfirmDialog open={!!reminderTarget&&ready} title={t('consultingUx.confirmReminder',{name:reminderTarget?name(reminderTarget):''})} confirmDisabled={!allowed||!ready} onConfirm={reminder} onClose={()=>setReminderTarget(null)}/>
+ </div></main>;
 }

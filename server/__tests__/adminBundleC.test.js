@@ -206,6 +206,7 @@ describe('ADM-011: consultant BIGINT id goes into consultant_id, not UUID consul
   test('updateRequestStatusById creates the scheduler row when admin schedules a session', async () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [{ status: 'pending', consultant_assigned_id: null }] })
+      .mockResolvedValueOnce({ rows: [] }) // no canonical scheduled child
       .mockResolvedValueOnce({ rows: [{ id: 42, user_id: 'consultant-user-1' }] })
       .mockResolvedValueOnce({ rows: [{ user_id: 'consultant-user-1', approval_status: 'approved', is_active: true }] }) // eligible profile
       .mockResolvedValueOnce({ rows: [{ id: 5, status: 'scheduled' }] })
@@ -226,12 +227,13 @@ describe('ADM-011: consultant BIGINT id goes into consultant_id, not UUID consul
       res
     );
 
-    const mirrorSql = mockQuery.mock.calls[4][0];
+    const mirrorSql = mockQuery.mock.calls[5][0];
     expect(mirrorSql).toContain('INSERT INTO consulting_sessions_scheduled');
-    expect(mirrorSql).toContain('ON CONFLICT (session_id) DO UPDATE');
-    expect(mockQuery.mock.calls[4][1]).toEqual([
+    expect(mirrorSql).toContain('ON CONFLICT (session_id) DO NOTHING');
+    expect(mirrorSql).toContain("'confirmed', 'UTC'");
+    expect(mockQuery.mock.calls[5][1]).toEqual([
       '5', '2026-11-20', '15:30:00', 'consultant-user-1',
-      'https://meet.example/session-5', 'confirmed',
+      'https://meet.example/session-5',
     ]);
   });
 

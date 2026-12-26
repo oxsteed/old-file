@@ -1,0 +1,52 @@
+/* Portal content only; preserve the shared navbar and footer wrappers. */
+.consulting-experience.co-portal { max-width: 1260px; min-width: 0; }
+.co-portal .co-card { background: var(--co-surface) !important; border-color: var(--co-border) !important; padding: var(--co-pad); box-shadow: none; }
+.co-portal .co-portal-empty { border-block-start: 3px solid var(--co-action) !important; background: var(--co-surface) !important; }
+.co-portal .co-portal-empty > div { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); }
+.co-portal .co-portal-empty h1 { font-size: clamp(1.65rem, 3.2vw, 2.8rem); line-height: 1.15; color: var(--co-ink); }
+.co-portal .co-card h3 { font-size: 1.05rem; }
+.co-portal .co-card h2 { font-size: 1.25rem; }
+.co-portal .co-card .co-card { padding: 1rem; background: var(--co-bg) !important; }
+.co-portal .co-card :is(p,li,div,span) { overflow-wrap: anywhere; min-width: 0; }
+.co-portal .co-portal-hero-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 280px); gap: 1.5rem; align-items: start; }
+.co-portal .co-portal-next { min-width: 0; align-items: start; }
+.co-portal .co-portal-next > div[style*="border-color"] { width: 100%; text-align: start !important; }
+.co-portal .co-portal-phases { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: .75rem; list-style: none; margin: 0; padding: 0; }
+.co-portal .co-portal-phases li { flex-direction: column; align-items: center; gap: .35rem; text-align: center; min-width: 0; background: var(--co-bg); border: 1px solid var(--co-border); border-radius: 8px; padding: .6rem .25rem; }
+.co-portal .co-portal-phases li[aria-current="step"] { background: var(--co-accent-bg); border-color: var(--co-accent-fg); }
+.co-portal .co-portal-phases li > svg { display: none; }
+.co-portal .co-portal-phases li span { white-space: normal; line-height: 1.4; color: var(--co-ink) !important; }
+.co-portal :is(button,summary,a[href]) { min-height: 44px; min-width: 44px; max-width: 100%; overflow-wrap: anywhere; align-items: center; }
+.co-portal a[href]:not(.co-primary), .co-portal button:not(.co-primary) { border-radius: 8px; }
+.co-portal .co-card button:not(.co-primary) { padding-block: .55rem; }
+.co-portal .co-portal-session-row > div:last-child { flex-wrap: wrap; }
+.co-portal .co-portal-session-row > div { min-width: 0; }
+.co-portal .co-card ul > li { border-color: var(--co-border); }
+.co-portal .co-portal-empty [style*="rgba(255,255,255,0.03)"] { background: var(--co-bg) !important; border-color: var(--co-border) !important; }
+.co-portal .co-portal-empty [style*="color: rgb(253"] { color: var(--co-accent-fg) !important; }
+/* Keep contrast on both themes for the orange/amber/urgent text. */
+.co-portal [style*="color: rgb(253, 186, 116)"] { color: var(--co-accent-fg) !important; }
+.co-portal [style*="color: rgb(252, 165, 165)"] { color: var(--co-danger) !important; }
+.co-portal [style*="color: rgb(239, 68, 68)"] { color: var(--co-danger) !important; }
+.co-portal .co-card [style*="font-weight"] { overflow-wrap: anywhere; }
+.co-portal-modal .ox-modal-panel { max-height: calc(100dvh - 1rem); overflow-y: auto; box-sizing: border-box; }
+.co-portal-modal .ox-modal-close { width: 44px; height: 44px; }
+.co-portal-modal .ox-modal-panel button { min-height: 44px; max-width: 100%; }
+.co-portal-modal .ox-modal-panel :is(input,select,textarea) { min-height: 44px; font-size: 16px; max-width: 100%; }
+@media(max-width: 800px) {
+  .co-portal .co-portal-empty > div, .co-portal .co-portal-hero-layout { grid-template-columns: minmax(0, 1fr); }
+  .co-portal .co-portal-next { grid-template-columns: auto minmax(0,1fr); align-items: center; }
+  .co-portal .co-portal-next button { grid-column: 1/-1; width: 100%; }
+}
+@media(max-width: 480px) {
+  .co-portal .co-portal-phases { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .co-portal .co-portal-session-row { flex-direction: column; align-items: stretch; gap: .5rem; }
+  .co-portal .co-portal-session-row > div:last-child { display: flex; gap: .5rem; }
+  .co-portal .co-portal-empty a.co-primary { width: 100%; }
+  .co-portal .co-card li > div { max-width: 100%; }
+  .co-portal .co-card li:has(button) { flex-wrap: wrap; }
+  .co-portal-modal .ox-modal-overlay { align-items: flex-end; padding: .5rem; }
+}
+/* co-shell lives on the portal root itself, so keep its inline gutters
+   even when the root is also the opt-in theme container. */
+.consulting-experience.co-portal.co-shell { padding: clamp(.75rem, 2.5vw, 2rem); gap: var(--co-gap); }

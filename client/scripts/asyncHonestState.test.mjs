@@ -296,13 +296,13 @@ test('applications and consulting: secondary reads fail named, never false-empty
   }
   assert.match(consulting, /dashboardError && <SectionLoadError onRetry=\{loadPortal\}/);
   assert.match(consulting, /!dashboardError && \(<>/);
-  assert.match(consulting, /packages\.length > 0 \|\| packagesError/);
-  assert.match(consulting, /actionItemsError \? '—' : openItems\.length/);
-  assert.match(consulting, /actionItemsError \? '—' : overdueOpen\.length/);
+  assert.match(consulting, /!packagesError && packages\.length === 0/);
+  assert.match(consulting, /actionItemsError \|\| actionItemsLoading \|\| dashboardLoading \|\| dashboardError \? '—' : openItems\.length/);
+  assert.match(consulting, /actionItemsError \|\| actionItemsLoading \|\| dashboardLoading \|\| dashboardError \? '—' : overdueOpen\.length/);
   assert.match(consulting, /openItems\.length === 0 && recentDone\.length === 0 && !actionItemsError/);
   assert.match(consulting, /detailError \? <SectionLoadError compact onRetry=\{onRetryDetail\}/);
   assert.match(consulting, /engagements\.length === 0 && !listError/);
-  assert.match(consulting, /pending\.length === 0 && !detail\.confidentialityError/);
+  assert.match(consulting, /pending\.length === 0 && !listError && !detail\.confidentialityError && Array\.isArray\(detail\.confidentiality\?\.parties\) && parties\.length > 0/);
   assert.match(consulting, /!detail\.confidentialityError && \(!myAck/);
 });
 

@@ -7,6 +7,8 @@ const path = require('node:path');
 const fs = require('node:fs');
 const { build } = require('esbuild');
 const { chromium } = require('playwright-core');
+const postcss = require('postcss');
+const tailwind = require('@tailwindcss/postcss');
 
 const root = path.resolve(__dirname, '..');
 
@@ -76,16 +78,31 @@ async function fixture() {
       plugin.onLoad({ filter: /.*/, namespace: 'fixture' }, args => ({ contents: mocks[args.path], loader: 'jsx', resolveDir: root }));
     } }],
   });
+  // The consulting intake uses the real scoped grid/aside CSS. Stripping
+  // every stylesheet leaves a sticky service rail in normal flow and can
+  // intercept pointer actions that are accessible in the actual page.
+  // Preserve the existing isolated service mocks; render its actual theme
+  // and layout rather than relying on an artificial unstyled document.
+  const indexPath = path.join(root, 'src/index.css');
+  const index = fs.readFileSync(indexPath, 'utf8').replace('@import "tailwindcss";',
+    '@import "tailwindcss" source(none);\n@source "./pages/ConsultingIntakePage.jsx";\n@source "./components";');
+  const theme = (await postcss([tailwind({ base: root, optimize: false })]).process(index, { from: indexPath })).css;
+  const consultingCSS = [theme, 'body{margin:0}', ...['src/styles/ConsultingExperience.css', 'src/pages/ConsultingIntakePage.css'].map(file => fs.readFileSync(path.join(root, file), 'utf8'))].join('\n');
   const server = http.createServer((request, response) => {
     if (request.url === '/app.js') {
       response.setHeader('Content-Type', 'text/javascript');
       response.end(bundle.outputFiles[0].contents);
       return;
     }
-    const language = new URL(request.url, 'http://localhost').searchParams.get('lang') || 'en';
+    if (request.url === '/consulting-style.css') {
+      response.setHeader('Content-Type', 'text/css; charset=utf-8');
+      return response.end(consultingCSS);
+    }
+    const requestURL = new URL(request.url, 'http://localhost');
+    const language = requestURL.searchParams.get('lang') || 'en';
     const catalog = JSON.parse(fs.readFileSync(path.join(root, 'src/locales', `${language}.json`), 'utf8'));
     response.setHeader('Content-Type', 'text/html; charset=utf-8');
-    response.end(`<html lang="${language}" dir="${language === 'ar' ? 'rtl' : 'ltr'}"><body><div id="root"></div>
+    response.end(`<!doctype html><html lang="${language}" dir="${language === 'ar' ? 'rtl' : 'ltr'}"><head><meta name="viewport" content="width=device-width,initial-scale=1">${requestURL.pathname === '/consulting-intake' ? '<link rel="stylesheet" href="/consulting-style.css">' : ''}</head><body><div id="root"></div>
       <script>window.fixtureLanguage=${JSON.stringify(language)};window.fixtureCatalog=${JSON.stringify(catalog).replace(/</g, '\\u003c')};</script>
       <script type="module" src="/app.js"></script></body></html>`);
   });
@@ -140,7 +157,14 @@ test('consulting select-all/deselect-all works in every locale and allows advanc
       await page.locator('main button').last().click();
       await page.locator('select').first().selectOption({ label: 'Cleaning' });
       await page.locator('input[name="target_market"]').fill('Synthetic local business');
-      await page.locator('input[name="has_revenue"][value="no"]').check();
+      // The desktop rail must not overlay form controls in either direction.
+      const revenueChoice = page.locator('input[name="has_revenue"][value="no"]');
+      await revenueChoice.scrollIntoViewIfNeeded();
+      assert.ok(await revenueChoice.evaluate(el => {
+        const r=el.getBoundingClientRect(), hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+        return hit===el || el.contains(hit) || hit?.closest('label')?.contains(el);
+      }), language+' revenue radio is unobstructed by the services rail');
+      await revenueChoice.check();
       await page.locator('input[name="business_name_decided"][value="no"]').check();
       await page.locator('main button').last().click();
       const checkboxes = page.locator('input[type="checkbox"]');

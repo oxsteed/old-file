@@ -1,4 +1,9 @@
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect,useState,useMemo,useRef } from 'react';
+import { useHasGrant } from '../lib/GrantGuard';
+import { ConsultingBadge,ConsultingModal,useConsultingCurrent,useConsultingScopeKey } from '../lib/ConsultingAdminScope';
+import { exactAdminInteger,formatAdminMinor,formatReportedInteger } from '../lib/creditAdminAmounts';
+import '../../styles/ConsultingExperience.css';
+import './ConsultingAdminExperience.css';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import axios from '../../api/axios';
@@ -36,8 +41,8 @@ const STATUS_I18N_KEYS = {
 // cancelled, and archived move through their dedicated endpoints and
 // never render as buttons here.
 const STATUS_TRANSITIONS = {
-  pending: ['contacted', 'scheduled'],
-  contacted: ['pending', 'scheduled', 'in_progress'],
+  pending:['contacted'],
+  contacted:['pending','in_progress'],
   scheduled: ['contacted', 'in_progress'],
   in_progress: ['scheduled'],
 };
@@ -63,39 +68,13 @@ const AREA_I18N_KEYS = {
 };
 
 function StatCard({ label, value, color, sub }) {
-  return (
-    <div style={{
-      background: 'var(--color-surface)',
-      border: '1px solid var(--color-border)',
-      borderRadius: '10px',
-      padding: '1.25rem 1.5rem',
-      display: 'flex',
-      flexDirection: 'column',
-      gap: '0.25rem',
-    }}>
-      <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{label}</p>
-      <div style={{ fontSize: '2rem', fontWeight: 700, color: color || 'var(--color-primary)' }}>{value}</div>
-      {sub && <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>{sub}</p>}
-    </div>
-  );
+  return <article className="co-card co-stat-card"><p className="co-muted">{label}</p><strong className="co-amount">{value??'—'}</strong>{sub&&<p className="co-muted">{sub}</p>}</article>;
 }
 
 function Badge({ status }) {
   const { t } = useTranslation();
   const i18nKey = STATUS_I18N_KEYS[status];
-  return (
-    <span style={{
-      display: 'inline-block',
-      background: STATUS_COLORS[status] || '#6B7280',
-      color: 'white',
-      padding: '0.2rem 0.65rem',
-      borderRadius: '12px',
-      fontSize: '0.78rem',
-      fontWeight: 600,
-    }}>
-      {i18nKey ? t(`adminConsultingDashboard.${i18nKey}`) : status}
-    </span>
-  );
+  return <ConsultingBadge status={status} label={i18nKey?t(`adminConsultingDashboard.${i18nKey}`):status}/>;
 }
 
 // Group 10 item 504: admin approval workflow for consultant contractor
@@ -104,7 +83,8 @@ function Badge({ status }) {
 // consultant sees on their dashboard.
 function ProfileApprovals() {
   const { t } = useTranslation();
-  const { user } = useAuth();
+  const {user}=useAuth(),grant=useHasGrant('review_access_requests'),canWrite=grant.allowed&&!grant.loading,current=useConsultingCurrent(canWrite),readCurrent=useConsultingCurrent(),lock=useRef(false);
+  const [loadedStatus,setLoadedStatus]=useState(null),[decision,setDecision]=useState(null);
   const [status, setStatus] = useState('pending');
   const [profiles, setProfiles] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -122,22 +102,26 @@ function ProfileApprovals() {
         setLoading(true);
         setError('');
         const { data } = await axios.get('/consulting/contractor/admin/profiles', { params: { status } });
-        if (!cancelled) setProfiles(data?.profiles || []);
+        if(!Array.isArray(data?.profiles))throw Error('Profiles unavailable');
+        if(!cancelled&&readCurrent()){setProfiles(data.profiles);setLoadedStatus(status);}
       } catch (err) {
-        if (!cancelled) setError(err.response?.data?.error || t('adminConsultingDashboard.profileApprovals.loadError'));
+        if(!cancelled&&readCurrent())setError(t('adminConsultingDashboard.profileApprovals.loadError'));
       } finally {
-        if (!cancelled) setLoading(false);
+        if(!cancelled&&readCurrent())setLoading(false);
       }
     }
     load();
     return () => { cancelled = true; };
   }, [status, refresh, t]);
 
+  const ready=!loading&&!error&&loadedStatus===status;
   async function decide(userId, action) {
-    setDeciding(`${userId}:${action}`);
+    const profile=profiles.find(p=>String(p.user_id)===String(userId));
+    if(!ready||!profile||String(userId)===String(user?.id)||!current()||lock.current||!((profile.approval_status==='pending'&&['approve','decline'].includes(action))||(profile.approval_status==='approved'&&action==='revoke'&&(notes[userId]||'').trim())))throw Error(t('consultingUx.actionUnavailable'));
+    lock.current=true;setDeciding(`${userId}:${action}`);
     try {
       await axios.post(`/consulting/contractor/admin/profiles/${userId}/decision`, { action, note: (notes[userId] || '').trim() || null });
-      toast.success(t(action === 'approve'
+      if(!current())return;toast.success(t(action === 'approve'
         ? 'adminConsultingDashboard.profileApprovals.approved'
         : action === 'revoke'
           ? 'adminConsultingDashboard.profileApprovals.revoked'
@@ -145,9 +129,8 @@ function ProfileApprovals() {
       setNotes((prev) => { const next = { ...prev }; delete next[userId]; return next; });
       setRefresh((value) => value + 1);
     } catch (err) {
-      toast.error(err.response?.data?.error || t('adminConsultingDashboard.profileApprovals.decideFailed'));
-    } finally {
-      setDeciding(null);
+      if(current())toast.error(t('adminConsultingDashboard.profileApprovals.decideFailed'));throw Error(t('adminConsultingDashboard.profileApprovals.decideFailed'));
+    } finally {lock.current=false;if(readCurrent())setDeciding(null);
     }
   }
 
@@ -157,7 +140,7 @@ function ProfileApprovals() {
         <h2 id="consultant-profile-approvals-title" className="cpa-title">
           {t('adminConsultingDashboard.profileApprovals.title')}
         </h2>
-        <select className="cpa-input" value={status} onChange={(e) => setStatus(e.target.value)} aria-label={t('adminConsultingDashboard.profileApprovals.filterLabel')}>
+        <select className="cpa-input" value={status} disabled={!!deciding||!!decision} onChange={e=>{setLoadedStatus(null);setStatus(e.target.value);setNotes({});setDecision(null);}} aria-label={t('adminConsultingDashboard.profileApprovals.filterLabel')}>
           <option value="pending">{t('adminConsultingDashboard.profileApprovals.pending')}</option>
           <option value="approved">{t('adminConsultingDashboard.profileApprovals.approvedFilter')}</option>
           <option value="declined">{t('adminConsultingDashboard.profileApprovals.declinedFilter')}</option>
@@ -167,10 +150,10 @@ function ProfileApprovals() {
       <p className="cpa-description">
         {t('adminConsultingDashboard.profileApprovals.description')}
       </p>
-      {loading ? (
+      {loading||(!ready&&!error) ? (
         <p className="cpa-muted">{t('adminConsultingDashboard.loading')}</p>
       ) : error ? (
-        <p role="alert" className="cpa-error">{error}</p>
+        <div role="alert" className="cpa-error"><p>{error}</p><button type="button" className="co-secondary" onClick={()=>setRefresh(v=>v+1)}>{t('consultingUx.retry')}</button></div>
       ) : profiles.length === 0 ? (
         <p className="cpa-muted">{t('adminConsultingDashboard.profileApprovals.empty')}</p>
       ) : (
@@ -207,45 +190,45 @@ function ProfileApprovals() {
                 <p className="cpa-meta" role="status">
                   {t('adminConsultingDashboard.profileApprovals.ownProfile')}
                 </p>
-              ) : profile.approval_status === 'pending' ? (
+              ) : canWrite&&profile.approval_status === 'pending' ? (
                 <div className="cpa-decide">
                   <input
                     className="cpa-input cpa-note-input"
                     value={notes[profile.user_id] || ''}
                     onChange={(e) => setNotes((prev) => ({ ...prev, [profile.user_id]: e.target.value }))}
-                    placeholder={t('adminConsultingDashboard.profileApprovals.notePlaceholder')}
+                    aria-label={t('adminConsultingDashboard.profileApprovals.notePlaceholder')} placeholder={t('adminConsultingDashboard.profileApprovals.notePlaceholder')}
                     maxLength={1000}
                   />
                   <button
                     type="button"
-                    disabled={Boolean(deciding)}
-                    onClick={() => decide(profile.user_id, 'approve')}
+                    disabled={!ready||!canWrite||Boolean(deciding)}
+                    onClick={()=>setDecision({userId:profile.user_id,action:'approve',name:[profile.first_name,profile.last_name].filter(Boolean).join(' ')})}
                     className="cpa-btn cpa-btn--approve"
                   >
                     {t('adminConsultingDashboard.profileApprovals.approve')}
                   </button>
                   <button
                     type="button"
-                    disabled={Boolean(deciding)}
-                    onClick={() => decide(profile.user_id, 'decline')}
+                    disabled={!ready||!canWrite||Boolean(deciding)}
+                    onClick={()=>setDecision({userId:profile.user_id,action:'decline',name:[profile.first_name,profile.last_name].filter(Boolean).join(' ')})}
                     className="cpa-btn cpa-btn--decline"
                   >
                     {t('adminConsultingDashboard.profileApprovals.decline')}
                   </button>
                 </div>
-              ) : profile.approval_status === 'approved' ? (
+              ) : canWrite&&profile.approval_status === 'approved' ? (
                 <div className="cpa-decide">
                   <input
                     className="cpa-input cpa-note-input"
                     value={notes[profile.user_id] || ''}
                     onChange={(e) => setNotes((prev) => ({ ...prev, [profile.user_id]: e.target.value }))}
-                    placeholder={t('adminConsultingDashboard.profileApprovals.revokeNotePlaceholder')}
+                    aria-label={t('adminConsultingDashboard.profileApprovals.revokeNotePlaceholder')} placeholder={t('adminConsultingDashboard.profileApprovals.revokeNotePlaceholder')}
                     maxLength={1000}
                   />
                   <button
                     type="button"
-                    disabled={Boolean(deciding) || !(notes[profile.user_id] || '').trim()}
-                    onClick={() => decide(profile.user_id, 'revoke')}
+                    disabled={!ready||!canWrite||Boolean(deciding)||!(notes[profile.user_id]||'').trim()}
+                    onClick={()=>setDecision({userId:profile.user_id,action:'revoke',name:[profile.first_name,profile.last_name].filter(Boolean).join(' ')})}
                     className="cpa-btn cpa-btn--decline"
                   >
                     {t('adminConsultingDashboard.profileApprovals.revoke')}
@@ -256,6 +239,7 @@ function ProfileApprovals() {
           ))}
         </div>
       )}
+      <ConfirmDialog open={!!decision&&ready} title={t('consultingUx.confirmProfileDecision',{action:decision?t('adminConsultingDashboard.profileApprovals.'+decision.action):'',name:decision?.name||''})} danger={decision?.action==='revoke'||decision?.action==='decline'} confirmDisabled={!canWrite||!ready} onConfirm={()=>decide(decision.userId,decision.action)} onClose={()=>setDecision(null)}/>
     </section>
   );
 }
@@ -265,7 +249,8 @@ function ProfileApprovals() {
 // below-floor value; a denial leaves the consultant's current cut in
 // place. Every decision is written to the cut audit trail.
 function CutRequests() {
-  const { t } = useTranslation();
+  const {t}=useTranslation(),{user}=useAuth(),grant=useHasGrant('manage_operations'),canWrite=grant.allowed&&!grant.loading,current=useConsultingCurrent(canWrite),readCurrent=useConsultingCurrent(),lock=useRef(false);
+  const [decision,setDecision]=useState(null);
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -282,28 +267,29 @@ function CutRequests() {
         setLoading(true);
         setError('');
         const { data } = await axios.get('/consulting/contractor/admin/cut-requests');
-        if (!cancelled) setRequests(data?.requests || []);
+        if(!Array.isArray(data?.requests))throw Error('Cut requests unavailable');if(!cancelled&&readCurrent())setRequests(data.requests);
       } catch (err) {
-        if (!cancelled) setError(err.response?.data?.error || t('adminConsultingDashboard.cutRequests.loadError'));
+        if(!cancelled&&readCurrent())setError(t('adminConsultingDashboard.cutRequests.loadError'));
       } finally {
-        if (!cancelled) setLoading(false);
+        if(!cancelled&&readCurrent())setLoading(false);
       }
     }
     load();
     return () => { cancelled = true; };
   }, [refresh, t]);
 
-  async function decide(requestId, action) {
-    setDeciding(`${requestId}:${action}`);
+  const ready=!loading&&!error;
+  async function decide(requestId,action){
+    const rec=requests.find(r=>String(r.id)===String(requestId));if(!ready||!rec||String(rec.consultant_id)===String(user?.id)||!current()||lock.current||!['approve','deny'].includes(action))throw Error(t('consultingUx.actionUnavailable'));
+    lock.current=true;setDeciding(`${requestId}:${action}`);
     try {
       await axios.post(`/consulting/contractor/admin/cut-requests/${requestId}/decision`, { action, note: (notes[requestId] || '').trim() || null });
-      toast.success(t(action === 'approve' ? 'adminConsultingDashboard.cutRequests.approved' : 'adminConsultingDashboard.cutRequests.denied'));
+      if(!current())return;toast.success(t(action === 'approve' ? 'adminConsultingDashboard.cutRequests.approved' : 'adminConsultingDashboard.cutRequests.denied'));
       setNotes((prev) => { const next = { ...prev }; delete next[requestId]; return next; });
       setRefresh((value) => value + 1);
     } catch (err) {
-      toast.error(err.response?.data?.error || t('adminConsultingDashboard.cutRequests.decideFailed'));
-    } finally {
-      setDeciding(null);
+      if(current())toast.error(t('adminConsultingDashboard.cutRequests.decideFailed'));throw Error(t('adminConsultingDashboard.cutRequests.decideFailed'));
+    } finally {lock.current=false;if(readCurrent())setDeciding(null);
     }
   }
 
@@ -320,7 +306,7 @@ function CutRequests() {
       {loading ? (
         <p className="cpa-muted">{t('adminConsultingDashboard.loading')}</p>
       ) : error ? (
-        <p role="alert" className="cpa-error">{error}</p>
+        <div role="alert" className="cpa-error"><p>{error}</p><button type="button" className="co-secondary" onClick={()=>setRefresh(v=>v+1)}>{t('consultingUx.retry')}</button></div>
       ) : requests.length === 0 ? (
         <p className="cpa-muted">{t('adminConsultingDashboard.cutRequests.empty')}</p>
       ) : (
@@ -332,7 +318,7 @@ function CutRequests() {
                   <p className="cpa-name">{request.first_name} {request.last_name}</p>
                   <p className="cpa-email">{request.email}</p>
                   <p className="cpa-meta">
-                    {t('adminConsultingDashboard.cutRequests.requested', { percent: ((Number(request.requested_cut_bps) || 0) / 100).toFixed(2), currentPercent: ((Number(request.current_cut_bps) || 0) / 100).toFixed(2) })}
+                    {t('adminConsultingDashboard.cutRequests.requested', { percent: request.requested_cut_bps!=null&&Number.isFinite(Number(request.requested_cut_bps))?(Number(request.requested_cut_bps)/100).toFixed(2):'—', currentPercent: request.current_cut_bps!=null&&Number.isFinite(Number(request.current_cut_bps))?(Number(request.current_cut_bps)/100).toFixed(2):'—' })}
                   </p>
                   {request.reason && (
                     <p className="cpa-meta">
@@ -354,16 +340,16 @@ function CutRequests() {
                 />
                 <button
                   type="button"
-                  disabled={Boolean(deciding)}
-                  onClick={() => decide(request.id, 'approve')}
+                  disabled={!ready||!canWrite||String(request.consultant_id)===String(user?.id)||Boolean(deciding)}
+                  onClick={()=>setDecision({id:request.id,action:'approve',name:[request.first_name,request.last_name].filter(Boolean).join(' ')})}
                   className="cpa-btn cpa-btn--approve"
                 >
                   {t('adminConsultingDashboard.cutRequests.approve')}
                 </button>
                 <button
                   type="button"
-                  disabled={Boolean(deciding)}
-                  onClick={() => decide(request.id, 'deny')}
+                  disabled={!ready||!canWrite||String(request.consultant_id)===String(user?.id)||Boolean(deciding)}
+                  onClick={()=>setDecision({id:request.id,action:'deny',name:[request.first_name,request.last_name].filter(Boolean).join(' ')})}
                   className="cpa-btn cpa-btn--decline"
                 >
                   {t('adminConsultingDashboard.cutRequests.deny')}
@@ -373,34 +359,33 @@ function CutRequests() {
           ))}
         </div>
       )}
+      <ConfirmDialog open={!!decision&&ready} title={t('consultingUx.confirmCutDecision',{action:decision?t('adminConsultingDashboard.cutRequests.'+decision.action):'',name:decision?.name||''})} danger={decision?.action==='deny'} confirmDisabled={!canWrite||!ready} onConfirm={()=>decide(decision.id,decision.action)} onClose={()=>setDecision(null)}/>
     </section>
   );
 }
 
-function CreateRequestModal({ consultants, onClose, onCreated }) {
+function CreateRequestModal({ consultants, allowed,onClose,onCreated }) {
   const { t } = useTranslation();
   const [form, setForm] = useState({
     first_name: '', last_name: '', email: '', phone: '',
     business_name: '', service_tier: 'initial', description: '', consultant_id: '',
   });
-  const [saving, setSaving] = useState(false);
+  const [saving,setSaving]=useState(false);const current=useConsultingCurrent(allowed),lock=useRef(false);
 
   async function handleSubmit(e) {
-    e.preventDefault();
-    if (!form.first_name || !form.last_name || !form.email) {
+    e.preventDefault();if(!current()||lock.current)return;
+    if(!form.first_name.trim()||!form.last_name.trim()||!form.email.trim()||(form.consultant_id&&!consultants.some(c=>String(c.id)===String(form.consultant_id)))) {
       toast.error(t('adminConsultingDashboard.create.validationRequired'));
       return;
     }
-    try {
+    lock.current=true;try {
       setSaving(true);
       await axios.post('/consulting/admin/requests/create', form);
-      toast.success(t('adminConsultingDashboard.create.createdSuccess'));
-      onCreated();
-      onClose();
+      if(current()){toast.success(t('adminConsultingDashboard.create.createdSuccess'));onCreated();onClose();}
     } catch (err) {
-      toast.error(err?.response?.data?.error || t('adminConsultingDashboard.create.createFailed'));
+      if(current())toast.error(t('adminConsultingDashboard.create.createFailed'));
     } finally {
-      setSaving(false);
+      lock.current=false;if(current())setSaving(false);
     }
   }
 
@@ -419,36 +404,34 @@ function CreateRequestModal({ consultants, onClose, onCreated }) {
   const fieldStyle = { marginBottom: '1rem' };
 
   return (
-    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '1rem' }}>
-      <div style={{ background: 'var(--color-surface)', borderRadius: '10px', padding: '2rem', maxWidth: '560px', width: '100%', maxHeight: '90vh', overflowY: 'auto' }}>
-        <h2 style={{ margin: '0 0 1.5rem', fontSize: '1.3rem', fontWeight: 700 }}>{t('adminConsultingDashboard.create.title')}</h2>
-        <form onSubmit={handleSubmit}>
+    <ConsultingModal title={t('adminConsultingDashboard.create.title')} busy={saving} onClose={onClose}>
+        <form onSubmit={handleSubmit} className="co-schedule-form" data-track-private>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0 1rem' }}>
             <div style={fieldStyle}>
               <label style={labelStyle}>{t('adminConsultingDashboard.create.fieldFirstName')}</label>
-              <input style={inputStyle} value={form.first_name} onChange={e => setForm({ ...form, first_name: e.target.value })} required />
+            <input aria-label={t('adminConsultingDashboard.create.fieldFirstName')} className="co-input" disabled={saving} value={form.first_name} onChange={e => setForm({ ...form, first_name: e.target.value })} required />
             </div>
             <div style={fieldStyle}>
               <label style={labelStyle}>{t('adminConsultingDashboard.create.fieldLastName')}</label>
-              <input style={inputStyle} value={form.last_name} onChange={e => setForm({ ...form, last_name: e.target.value })} required />
+            <input aria-label={t('adminConsultingDashboard.create.fieldLastName')} className="co-input" disabled={saving} value={form.last_name} onChange={e => setForm({ ...form, last_name: e.target.value })} required />
             </div>
           </div>
           <div style={fieldStyle}>
             <label style={labelStyle}>{t('adminConsultingDashboard.create.fieldEmail')}</label>
-            <input type="email" style={inputStyle} value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} required />
+            <input aria-label={t('adminConsultingDashboard.create.fieldEmail')} type="email" className="co-input" disabled={saving} value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} required />
           </div>
           <div style={fieldStyle}>
             <label style={labelStyle}>{t('adminConsultingDashboard.create.fieldPhone')}</label>
-            <input type="tel" style={inputStyle} value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} />
+            <input aria-label={t('adminConsultingDashboard.create.fieldPhone')} type="tel" className="co-input" disabled={saving} value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} />
           </div>
           <div style={fieldStyle}>
             <label style={labelStyle}>{t('adminConsultingDashboard.create.fieldBusinessName')}</label>
-            <input style={inputStyle} value={form.business_name} onChange={e => setForm({ ...form, business_name: e.target.value })} />
+            <input aria-label={t('adminConsultingDashboard.create.fieldBusinessName')} className="co-input" disabled={saving} value={form.business_name} onChange={e => setForm({ ...form, business_name: e.target.value })} />
           </div>
           <div style={fieldStyle}>
             <label style={labelStyle}>{t('adminConsultingDashboard.create.fieldServiceTier')}</label>
-            <select style={inputStyle} value={form.service_tier} onChange={e => setForm({ ...form, service_tier: e.target.value })}>
-              <option value="initial">{t('adminConsultingDashboard.create.tier.initial')}</option>
+            <select aria-label={t('adminConsultingDashboard.create.fieldServiceTier')} className="co-input" disabled={saving} value={form.service_tier} onChange={e => setForm({ ...form, service_tier: e.target.value })}>
+              <option value="initial">{t('consultingUx.initialTier')}</option>
               <option value="foundation">{t('adminConsultingDashboard.create.tier.foundation')}</option>
               <option value="implementation">{t('adminConsultingDashboard.create.tier.implementation')}</option>
               <option value="transformation">{t('adminConsultingDashboard.create.tier.transformation')}</option>
@@ -456,7 +439,7 @@ function CreateRequestModal({ consultants, onClose, onCreated }) {
           </div>
           <div style={fieldStyle}>
             <label style={labelStyle}>{t('adminConsultingDashboard.create.fieldAssignConsultant')}</label>
-            <select style={inputStyle} value={form.consultant_id} onChange={e => setForm({ ...form, consultant_id: e.target.value })}>
+            <select aria-label={t('adminConsultingDashboard.create.fieldAssignConsultant')} className="co-input" disabled={saving} value={form.consultant_id} onChange={e => setForm({ ...form, consultant_id: e.target.value })}>
               <option value="">{t('adminConsultingDashboard.create.unassigned')}</option>
               {consultants.map(c => (
                 <option key={c.id} value={c.id}>{c.first_name} {c.last_name} ({c.role})</option>
@@ -465,7 +448,7 @@ function CreateRequestModal({ consultants, onClose, onCreated }) {
           </div>
           <div style={fieldStyle}>
             <label style={labelStyle}>{t('adminConsultingDashboard.create.fieldDescription')}</label>
-            <textarea style={{ ...inputStyle, minHeight: '80px', resize: 'vertical', fontFamily: 'inherit' }} value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} />
+            <textarea aria-label={t('adminConsultingDashboard.create.fieldDescription')} className="co-input" rows={4} disabled={saving} value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} />
           </div>
           <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'flex-end', marginTop: '0.5rem' }}>
             <button type="button" onClick={onClose} style={{ padding: '0.6rem 1.25rem', borderRadius: '6px', border: '1px solid var(--color-border)', background: 'none', cursor: 'pointer', color: 'var(--color-text)' }}>
@@ -476,13 +459,12 @@ function CreateRequestModal({ consultants, onClose, onCreated }) {
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </ConsultingModal>
   );
 }
 
-function RequestDetailModal({ request, consultants, onClose, onRefresh }) {
-  const { t } = useTranslation();
+function RequestDetailModal({request,consultants,allowed,onClose,onRefresh}) {
+  const {t}=useTranslation(),current=useConsultingCurrent(allowed),lock=useRef(false);
   const [status, setStatus] = useState(request.status);
   const [updating, setUpdating] = useState(false);
   const [assigningTo, setAssigningTo] = useState(request.consultant_id || '');
@@ -497,7 +479,7 @@ function RequestDetailModal({ request, consultants, onClose, onRefresh }) {
   };
   const tierLabel = (v) => {
     const key = TIER_I18N_KEYS[v];
-    return key ? t(`adminConsultingDashboard.${key}`) : v;
+    return v==='initial'?t('consultingUx.initialTier'):key ? t(`adminConsultingDashboard.${key}`) : v;
   };
   const areaLabel = (a) => {
     const key = AREA_I18N_KEYS[a];
@@ -505,10 +487,12 @@ function RequestDetailModal({ request, consultants, onClose, onRefresh }) {
   };
 
   async function updateStatus(newStatus) {
+    if(!current()||lock.current||!(STATUS_TRANSITIONS[status]||[]).includes(newStatus))throw Error(t('consultingUx.actionUnavailable'));lock.current=true;
     try {
       setUpdating(true);
       await axios.patch(`/consulting/admin/requests/${request.id}/status`, { status: newStatus });
       setStatus(newStatus);
+      if(!current())return;
       toast.success(t('adminConsultingDashboard.detail.statusUpdated'));
       onRefresh();
     } catch (err) {
@@ -516,15 +500,17 @@ function RequestDetailModal({ request, consultants, onClose, onRefresh }) {
       // of closing as if the status change succeeded.
       toast.error(t('adminConsultingDashboard.detail.statusUpdateFailed'));
       throw err;
-    } finally {
+    } finally {lock.current=false;
       setUpdating(false);
     }
   }
 
   async function doAssign() {
+    if(!current()||lock.current||!consultants.some(c=>String(c.id)===String(assigningTo)))return;lock.current=true;
     try {
       setAssigning(true);
       await axios.post('/consulting/admin/assign', { session_id: request.id, consultant_id: assigningTo });
+      if(!current())return;
       toast.success(t('adminConsultingDashboard.detail.consultantAssigned'));
       onRefresh();
     } catch (err) {
@@ -533,21 +519,23 @@ function RequestDetailModal({ request, consultants, onClose, onRefresh }) {
       // surface its reason so the admin knows what to fix instead of a
       // bare generic failure.
       toast.error(err.response?.data?.error || t('adminConsultingDashboard.detail.consultantAssignFailed'));
-    } finally {
+    } finally {lock.current=false;
       setAssigning(false);
     }
   }
 
   async function addNote() {
     if (!note.trim()) return;
+    if(!current()||lock.current||!note.trim())return;lock.current=true;
     try {
       setAddingNote(true);
       await axios.patch(`/consulting/admin/sessions/${request.id}`, { notes: note });
+      if(!current())return;
       toast.success(t('adminConsultingDashboard.detail.noteSaved'));
       setNote('');
     } catch {
       toast.error(t('adminConsultingDashboard.detail.noteSaveFailed'));
-    } finally {
+    } finally {lock.current=false;
       setAddingNote(false);
     }
   }
@@ -559,21 +547,10 @@ function RequestDetailModal({ request, consultants, onClose, onRefresh }) {
   const inputStyle = { width: '100%', padding: '0.6rem 0.75rem', borderRadius: '6px', border: '1px solid var(--color-border)', background: 'var(--color-bg)', color: 'var(--color-text)', fontSize: '0.9rem', boxSizing: 'border-box' };
 
   return (
-    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.75)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '1rem' }}>
-      <div style={{ background: 'var(--color-surface)', borderRadius: '10px', padding: '2rem', maxWidth: '680px', width: '100%', maxHeight: '92vh', overflowY: 'auto' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1.5rem', gap: '1rem' }}>
-          <div>
-            <h2 style={{ margin: '0 0 0.4rem', fontSize: '1.4rem', fontWeight: 700 }}>{request.first_name} {request.last_name}</h2>
-            <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'center' }}>
-              <Badge status={status} />
-              <span style={{ color: 'var(--color-text-muted)', fontSize: '0.85rem' }}>{tierLabel(request.service_tier)}</span>
-              <span style={{ color: 'var(--color-text-muted)', fontSize: '0.85rem' }}>{t('adminConsultingDashboard.detail.submitted', { date: new Date(request.created_at).toLocaleDateString() })}</span>
-            </div>
-          </div>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', fontSize: '1.5rem', cursor: 'pointer', color: 'var(--color-text-muted)', flexShrink: 0 }}>×</button>
-        </div>
-
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem', marginBottom: '1.5rem' }}>
+    <ConsultingModal title={[request.first_name,request.last_name].filter(Boolean).join(' ')||t('adminConsultingDashboard.row.view')} busy={updating||assigning||addingNote||!!pendingStatus} onClose={onClose} wide>
+    <div className="co-actions"><Badge status={status}/><span className="co-muted">{tierLabel(request.service_tier)}</span></div>
+    <div className="co-stack" data-track-private>
+    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem', marginBottom: '1.5rem' }}>
           <div>
             <h4 style={{ margin: '0 0 0.5rem', fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--color-text-muted)' }}>{t('adminConsultingDashboard.detail.sectionContact')}</h4>
             {p('email', request.email)}
@@ -582,7 +559,7 @@ function RequestDetailModal({ request, consultants, onClose, onRefresh }) {
           <div>
             <h4 style={{ margin: '0 0 0.5rem', fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--color-text-muted)' }}>{t('adminConsultingDashboard.detail.sectionBusiness')}</h4>
             {p('businessName', request.business_name)}
-            {p('currentPhase', request.current_phase ? `${request.current_phase}/30` : null)}
+            {p('currentPhase', request.current_phase ?? null)}
           </div>
         </div>
 
@@ -606,13 +583,12 @@ function RequestDetailModal({ request, consultants, onClose, onRefresh }) {
           </div>
         )}
 
-        <div style={{ borderTop: '1px solid var(--color-border)', paddingTop: '1.25rem', marginBottom: '1.25rem' }}>
-          <h4 style={{ margin: '0 0 0.75rem', fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--color-text-muted)' }}>{t('adminConsultingDashboard.detail.updateStatus')}</h4>
+        <div className="co-panel"><h4>{t('adminConsultingDashboard.detail.updateStatus')}</h4>{['pending','contacted'].includes(status)&&<p className="co-muted">{t('consultingUx.initialScheduleOnly')} <Link className="co-secondary" to="/admin/consulting/scheduler">{t('adminConsultingScheduler.title')}</Link></p>}
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
             {Object.entries(STATUS_I18N_KEYS)
               .filter(([s]) => s === status || (STATUS_TRANSITIONS[status] || []).includes(s))
               .map(([s, key]) => (
-              <button key={s} disabled={updating || s === status} onClick={() => setPendingStatus(s)} style={{
+              <button key={s} disabled={!allowed||updating||assigning||addingNote||s===status} onClick={() => setPendingStatus(s)} style={{
                 padding: '0.4rem 0.9rem', borderRadius: '8px', border: `2px solid ${STATUS_COLORS[s] || '#6B7280'}`,
                 background: s === status ? STATUS_COLORS[s] : 'transparent',
                 color: s === status ? 'white' : STATUS_COLORS[s],
@@ -625,13 +601,13 @@ function RequestDetailModal({ request, consultants, onClose, onRefresh }) {
         <div style={{ borderTop: '1px solid var(--color-border)', paddingTop: '1.25rem', marginBottom: '1.25rem' }}>
           <h4 style={{ margin: '0 0 0.75rem', fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--color-text-muted)' }}>{t('adminConsultingDashboard.detail.assignConsultant')}</h4>
           <div style={{ display: 'flex', gap: '0.5rem' }}>
-            <select style={{ ...inputStyle, flex: 1 }} value={assigningTo} onChange={e => setAssigningTo(e.target.value)}>
+            <select className="co-input" aria-label={t('adminConsultingDashboard.detail.assignConsultant')} value={assigningTo} onChange={e => setAssigningTo(e.target.value)}>
               <option value="">{t('adminConsultingDashboard.create.unassigned')}</option>
               {consultants.map(c => (
                 <option key={c.id} value={c.id}>{c.first_name} {c.last_name} ({c.role})</option>
               ))}
             </select>
-            <button onClick={doAssign} disabled={assigning || !assigningTo} style={{ padding: '0.6rem 1rem', borderRadius: '6px', border: 'none', background: 'var(--color-primary)', color: 'white', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>
+            <button onClick={doAssign} disabled={!allowed||updating||assigning||addingNote||!assigningTo||!consultants.some(c=>String(c.id)===String(assigningTo))} style={{ padding: '0.6rem 1rem', borderRadius: '6px', border: 'none', background: 'var(--color-primary)', color: 'white', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>
               {assigning ? t('adminConsultingDashboard.detail.assigning') : t('adminConsultingDashboard.detail.assign')}
             </button>
           </div>
@@ -640,11 +616,11 @@ function RequestDetailModal({ request, consultants, onClose, onRefresh }) {
         <div style={{ borderTop: '1px solid var(--color-border)', paddingTop: '1.25rem' }}>
           <h4 style={{ margin: '0 0 0.75rem', fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--color-text-muted)' }}>{t('adminConsultingDashboard.detail.addNote')}</h4>
           <textarea
-            value={note} onChange={e => setNote(e.target.value)}
+            aria-label={t('adminConsultingDashboard.detail.addNote')} value={note} onChange={e => setNote(e.target.value)}
             placeholder={t('adminConsultingDashboard.detail.notePlaceholder')}
             style={{ ...inputStyle, minHeight: '80px', resize: 'vertical', fontFamily: 'inherit', display: 'block', marginBottom: '0.5rem' }}
           />
-          <button onClick={addNote} disabled={addingNote || !note.trim()} style={{ padding: '0.5rem 1rem', borderRadius: '6px', border: 'none', background: 'var(--color-primary)', color: 'white', fontWeight: 600, cursor: 'pointer' }}>
+          <button onClick={addNote} disabled={!allowed||updating||assigning||addingNote||!note.trim()} style={{ padding: '0.5rem 1rem', borderRadius: '6px', border: 'none', background: 'var(--color-primary)', color: 'white', fontWeight: 600, cursor: 'pointer' }}>
             {addingNote ? t('adminConsultingDashboard.detail.saving') : t('adminConsultingDashboard.detail.saveNote')}
           </button>
         </div>
@@ -657,12 +633,13 @@ function RequestDetailModal({ request, consultants, onClose, onRefresh }) {
         onConfirm={async () => { await updateStatus(pendingStatus); }}
         onClose={() => setPendingStatus(null)}
       />
-    </div>
+    </ConsultingModal>
   );
 }
 
-export default function ConsultingDashboard() {
-  const { t } = useTranslation();
+export default function ConsultingDashboard(){const scope=useConsultingScopeKey();return <DashboardBody key={scope}/>;}
+function DashboardBody(){
+ const {t,i18n}=useTranslation(),{user}=useAuth(),locale=i18n.resolvedLanguage||i18n.language||'en';const grant=useHasGrant('manage_operations'),allowed=grant.allowed&&!grant.loading,current=useConsultingCurrent(allowed),lock=useRef(false);
   const [selectedRequest, setSelectedRequest] = useState(null);
   const [showCreate, setShowCreate] = useState(false);
   const [search, setSearch] = useState('');
@@ -671,23 +648,13 @@ export default function ConsultingDashboard() {
   const [archiveTarget, setArchiveTarget] = useState(null);
   const [contactTarget, setContactTarget] = useState(null);
 
-  const { data, error, loading, reload } = useAbortableFetch(async (signal) => {
-    const [reqRes, consRes, statsRes] = await Promise.all([
-      axios.get('/consulting/admin/requests?limit=200', { signal }),
-      axios.get('/consulting/admin/consultants', { signal }),
-      axios.get('/consulting/admin/dashboard-stats', { signal }),
-    ]);
-    return {
-      requests: reqRes.data.requests || [],
-      consultants: consRes.data || [],
-      stats: statsRes.data,
-    };
-  }, []);
-
-  const requests = data?.requests ?? [];
-  const consultants = data?.consultants ?? [];
-  const stats = data?.stats ?? null;
-
+  const requestsRead=useAbortableFetch(async signal=>{const {data}=await axios.get('/consulting/admin/requests?limit=200',{signal});if(!Array.isArray(data?.requests))throw Error('Requests unavailable');return data;},[]);
+  const directoryRead=useAbortableFetch(async signal=>{const {data}=await axios.get('/consulting/admin/consultants',{signal});if(!Array.isArray(data))throw Error('Directory unavailable');return data;},[]);
+  const statsRead=useAbortableFetch(async signal=>{const {data}=await axios.get('/consulting/admin/dashboard-stats',{signal});if(!data||typeof data!=='object')throw Error('Stats unavailable');return data;},[]);
+  const ready=!requestsRead.loading&&!requestsRead.error&&!!requestsRead.data,directoryReady=!directoryRead.loading&&!directoryRead.error&&Array.isArray(directoryRead.data);
+  const requests=ready?requestsRead.data.requests:[],consultants=directoryReady?directoryRead.data:[],stats=!statsRead.loading&&!statsRead.error?statsRead.data:null;
+  const reload=()=>{setSelectedRequest(null);setContactTarget(null);setArchiveTarget(null);setShowCreate(false);requestsRead.reload();directoryRead.reload();statsRead.reload();};
+  const canAct=item=>allowed&&ready&&item&&requests.some(r=>String(r.id)===String(item.id)&&r.status===item.status);
   // Typeahead suggestions from the latest loaded consulting-request rows.
   const consultingRequestSuggestItems = useMemo(() => {
     const seen = new Set();
@@ -715,54 +682,33 @@ export default function ConsultingDashboard() {
   // Mark Contacted goes through a confirmation dialog; ConfirmDialog keeps
   // itself open and shows the error if the PATCH fails.
   async function confirmMarkContacted() {
-    if (!contactTarget) return;
-    await axios.patch(`/consulting/admin/requests/${contactTarget.id}/status`, { status: 'contacted' });
-    toast.success(t('adminConsultingDashboard.toast.contacted'));
-    reload();
+    if(!canAct(contactTarget)||lock.current||!current())throw Error(t('consultingUx.actionUnavailable'));lock.current=true;try{await axios.patch(`/consulting/admin/requests/${contactTarget.id}/status`, { status: 'contacted' });
+    if(current()){toast.success(t('adminConsultingDashboard.toast.contacted'));reload();}}finally{lock.current=false;}
   }
 
   // Archive goes through a confirmation dialog; ConfirmDialog keeps itself
   // open and shows the error if the PATCH fails.
   async function confirmArchive() {
-    if (!archiveTarget) return;
+    if(!canAct(archiveTarget)||lock.current||!current())throw Error(t('consultingUx.actionUnavailable'));lock.current=true;try{
     // Archiving runs the closeout checklist on the dedicated
     // endpoint; the generic status PATCH refuses 'archived'.
     await axios.post(`/consulting/admin/sessions/${archiveTarget.id}/archive`, {});
-    toast.success(t('adminConsultingDashboard.toast.archived'));
-    reload();
+    if(current()){toast.success(t('adminConsultingDashboard.toast.archived'));reload();}}finally{lock.current=false;}
   }
 
   const inputStyle = { padding: '0.55rem 0.75rem', borderRadius: '6px', border: '1px solid var(--color-border)', background: 'var(--color-bg)', color: 'var(--color-text)', fontSize: '0.9rem' };
 
   const tierLabel = (v) => {
     const key = TIER_I18N_KEYS[v];
-    return key ? t(`adminConsultingDashboard.${key}`) : v;
+    return v==='initial'?t('consultingUx.initialTier'):key ? t(`adminConsultingDashboard.${key}`) : v;
   };
 
-  if (loading) {
-    return (
-      <div style={{ maxWidth: '1300px', margin: '0 auto', padding: '2rem' }}>
-        <div style={{ color: 'var(--color-text-muted)' }}>{t('adminConsultingDashboard.loading')}</div>
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div style={{ maxWidth: '1300px', margin: '0 auto', padding: '2rem' }}>
-        <AdminErrorState onRetry={reload} />
-      </div>
-    );
-  }
-
-  const totalRevenue = stats?.total_revenue_cents ? `$${(stats.total_revenue_cents / 100).toLocaleString()}` : '$0';
-  const conversionDenominator = (stats?.active_packages || 0) + (stats?.pending_requests || 0);
-  const conversionRate = conversionDenominator > 0
-    ? `${Math.round(((stats.active_packages || 0) / conversionDenominator) * 100)}%`
-    : 'N/A';
-
+  const totalRevenue=stats?.revenue_currency==='USD'?formatAdminMinor(stats.total_revenue_cents,'USD',locale):'—';
+  const count=value=>formatReportedInteger(value,locale);
+  const nps=stats?.avg_nps!=null&&Number.isFinite(Number(stats.avg_nps))?Number(stats.avg_nps).toFixed(1):'—';
+  const cancellation=(exactAdminInteger(stats?.completed_sessions)??0n)+(exactAdminInteger(stats?.cancelled_sessions)??0n)>0n&&stats?.cancellation_rate!=null?stats.cancellation_rate+'%':'—';
   return (
-    <div style={{ maxWidth: '1300px', margin: '0 auto', padding: '2rem' }}>
+    <main className="consulting-experience co-admin-dashboard"><div className="co-shell">
       {/* Breadcrumb */}
       <nav style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)', marginBottom: '1.25rem' }}>
         <Link to="/admin" style={{ color: 'var(--color-primary)', textDecoration: 'none' }}>{t('adminConsultingDashboard.breadcrumb.admin')}</Link>
@@ -770,23 +716,23 @@ export default function ConsultingDashboard() {
         <span>{t('adminConsultingDashboard.breadcrumb.here')}</span>
       </nav>
 
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '2rem', flexWrap: 'wrap', gap: '1rem' }}>
+      <header className="co-header">
         <h1 style={{ margin: 0, fontSize: '1.75rem', fontWeight: 700 }}>{t('adminConsultingDashboard.title')}</h1>
-        <button onClick={() => setShowCreate(true)} style={{ padding: '0.65rem 1.25rem', borderRadius: '8px', border: 'none', background: 'var(--color-primary)', color: 'white', fontWeight: 600, cursor: 'pointer', fontSize: '0.9rem' }}>
+        <button disabled={!allowed||!ready||!directoryReady} onClick={()=>setShowCreate(true)} style={{ padding: '0.65rem 1.25rem', borderRadius: '8px', border: 'none', background: 'var(--color-primary)', color: 'white', fontWeight: 600, cursor: 'pointer', fontSize: '0.9rem' }}>
           + {t('adminConsultingDashboard.create.submit')}
         </button>
-      </div>
-
+      </header>
+      {statsRead.loading&&<div className="co-state" role="status">{t('common.loading')}</div>}{statsRead.error&&<AdminErrorState onRetry={statsRead.reload}/>}
       {/* Stats Grid */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '1rem', marginBottom: '2.5rem' }}>
-        <StatCard label={t('adminConsultingDashboard.stats.pendingRequests')} value={stats?.pending_requests || 0} color="#FFA500" />
-        <StatCard label={t('adminConsultingDashboard.stats.scheduledSessions')} value={stats?.scheduled_sessions || 0} color="#0EA5E9" />
-        <StatCard label={t('adminConsultingDashboard.stats.sessionsCompleted')} value={stats?.completed_sessions || 0} color="#10B981" />
-        <StatCard label={t('adminConsultingDashboard.stats.activeClients')} value={stats?.total_clients || 0} />
-        <StatCard label={t('adminConsultingDashboard.stats.totalRevenue')} value={totalRevenue} color="#10B981" />
-        <StatCard label={t('adminConsultingDashboard.stats.avgNps')} value={stats?.avg_nps ? stats.avg_nps.toFixed(1) : 'N/A'} />
-        <StatCard label={t('adminConsultingDashboard.stats.cancellationRate')} value={stats?.cancellation_rate ? `${stats.cancellation_rate}%` : 'N/A'} color="#EF4444" />
-        <StatCard label={t('adminConsultingDashboard.stats.conversionRate')} value={conversionRate} color="#8B5CF6" sub={t('adminConsultingDashboard.stats.conversionSub')} />
+      <div className="co-grid co-dashboard-kpis">
+        <StatCard label={t('adminConsultingDashboard.stats.pendingRequests')} value={count(stats?.pending_requests)} color="#FFA500" />
+        <StatCard label={t('adminConsultingDashboard.stats.scheduledSessions')} value={count(stats?.scheduled_sessions)} color="#0EA5E9" />
+        <StatCard label={t('adminConsultingDashboard.stats.sessionsCompleted')} value={count(stats?.completed_sessions)} color="#10B981" />
+        <StatCard label={t('adminConsultingDashboard.stats.activeClients')} value={count(stats?.total_clients)} />
+        <StatCard label={t('consultingUx.usdGrossRevenue')} value={totalRevenue} color="#10B981" />
+        <StatCard label={t('adminConsultingDashboard.stats.avgNps')} value={nps} />
+        <StatCard label={t('adminConsultingDashboard.stats.cancellationRate')} value={cancellation} color="#EF4444" />
+        <StatCard label={t('consultingUx.activePackages')} value={count(stats?.active_packages)} />
       </div>
 
       {/* Group 10 item 504: consultant profile approvals */}
@@ -796,29 +742,31 @@ export default function ConsultingDashboard() {
       <CutRequests />
 
       {/* Requests Table */}
+      {directoryRead.error&&<AdminErrorState onRetry={directoryRead.reload}/>}
+      {ready&&<p className="co-muted">{t('consultingUx.loadedRecords',{count:requests.length,total:requestsRead.data.total??'—'})}</p>}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '0.75rem' }}>
         <h2 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 700 }}>{t('adminConsultingDashboard.requestsTitle', { count: filteredRequests.length })}</h2>
         <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
-          <div style={{ minWidth: '220px' }}>
+          <div className="co-filter-search">
             <SuggestDropdown
               id="consulting-dashboard-search"
               items={consultingRequestSuggestItems}
               value={search}
               onQueryChange={setSearch}
               onSelect={(item) => setSearch(item.title || '')}
-              recentsKey="oxsteed_admin_consulting_dashboard_search_recents"
+              recentsKey={'oxsteed_admin_consulting_dashboard_search_recents:'+String(user?.id||'')}
               placeholder={t('adminConsultingDashboard.filters.searchPlaceholder')}
               ariaLabel={t('adminConsultingDashboard.filters.searchPlaceholder')}
               className="sd-admin-adaptive"
             />
           </div>
-          <select style={inputStyle} value={filterStatus} onChange={e => setFilterStatus(e.target.value)}>
+          <select className="co-input" aria-label={t('adminConsultingDashboard.filters.allStatus')} value={filterStatus} onChange={e => setFilterStatus(e.target.value)}>
             <option value="">{t('adminConsultingDashboard.filters.allStatus')}</option>
             {Object.entries(STATUS_I18N_KEYS).map(([s, key]) => <option key={s} value={s}>{t(`adminConsultingDashboard.${key}`)}</option>)}
           </select>
-          <select style={inputStyle} value={filterTier} onChange={e => setFilterTier(e.target.value)}>
+          <select className="co-input" aria-label={t('adminConsultingDashboard.filters.allTiers')} value={filterTier} onChange={e => setFilterTier(e.target.value)}>
             <option value="">{t('adminConsultingDashboard.filters.allTiers')}</option>
-            <option value="initial">{t('adminConsultingDashboard.create.tier.initial')}</option>
+            <option value="initial">{t('consultingUx.initialTier')}</option>
             <option value="foundation">{t('adminConsultingDashboard.create.tier.foundation')}</option>
             <option value="implementation">{t('adminConsultingDashboard.create.tier.implementation')}</option>
             <option value="transformation">{t('adminConsultingDashboard.create.tier.transformation')}</option>
@@ -831,13 +779,13 @@ export default function ConsultingDashboard() {
         </div>
       </div>
 
-      {filteredRequests.length === 0 ? (
+      {requestsRead.loading?<div className="co-state" role="status">{t('common.loading')}</div>:requestsRead.error?<AdminErrorState onRetry={requestsRead.reload}/>:filteredRequests.length === 0 ? (
         <div style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: '10px', padding: '3rem', textAlign: 'center' }}>
           {requests.length === 0 ? (
             <>
               <p style={{ fontSize: '1.1rem', fontWeight: 600, marginBottom: '0.5rem' }}>{t('adminConsultingDashboard.empty.title')}</p>
               <p style={{ color: 'var(--color-text-muted)', marginBottom: '1.5rem' }}>{t('adminConsultingDashboard.empty.subtitle')}</p>
-              <button onClick={() => setShowCreate(true)} style={{ padding: '0.65rem 1.5rem', borderRadius: '8px', border: 'none', background: 'var(--color-primary)', color: 'white', fontWeight: 600, cursor: 'pointer' }}>
+              <button disabled={!allowed||!ready||!directoryReady} onClick={()=>setShowCreate(true)} style={{ padding: '0.65rem 1.5rem', borderRadius: '8px', border: 'none', background: 'var(--color-primary)', color: 'white', fontWeight: 600, cursor: 'pointer' }}>
                 {t('adminConsultingDashboard.empty.createFirst')}
               </button>
             </>
@@ -846,8 +794,7 @@ export default function ConsultingDashboard() {
           )}
         </div>
       ) : (
-        <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', background: 'var(--color-surface)', borderRadius: '10px', overflow: 'hidden' }}>
+        <div className="co-table-wrap co-table-mobile" data-track-private><table className="co-table" role="table">
             <thead>
               <tr>
                 {['table.name', 'table.email', 'table.serviceTier', 'table.status', 'table.submitted', 'table.consultant', 'table.actions'].map(key => (
@@ -860,33 +807,33 @@ export default function ConsultingDashboard() {
             <tbody>
               {filteredRequests.map(req => (
                 <tr key={req.id} style={{ borderBottom: '1px solid var(--color-border)' }}>
-                  <td style={{ padding: '0.85rem 1rem', fontWeight: 600, whiteSpace: 'nowrap' }}>{req.first_name} {req.last_name}</td>
-                  <td style={{ padding: '0.85rem 1rem', fontSize: '0.9rem' }}>{req.email}</td>
-                  <td style={{ padding: '0.85rem 1rem' }}>
+                  <td data-label={t('adminConsultingDashboard.table.name')} style={{ padding: '0.85rem 1rem', fontWeight: 600, whiteSpace: 'nowrap' }}>{req.first_name} {req.last_name}</td>
+                  <td data-label={t('adminConsultingDashboard.table.email')} style={{ padding: '0.85rem 1rem', fontSize: '0.9rem' }}>{req.email}</td>
+                  <td data-label={t('adminConsultingDashboard.table.serviceTier')} style={{ padding: '0.85rem 1rem' }}>
                     <span style={{ background: 'var(--color-bg)', padding: '0.2rem 0.6rem', borderRadius: '6px', fontSize: '0.8rem', fontWeight: 600 }}>{tierLabel(req.service_tier)}</span>
                   </td>
-                  <td style={{ padding: '0.85rem 1rem' }}><Badge status={req.status} /></td>
-                  <td style={{ padding: '0.85rem 1rem', fontSize: '0.85rem', whiteSpace: 'nowrap', color: 'var(--color-text-muted)' }}>
+                  <td data-label={t('adminConsultingDashboard.table.status')} style={{ padding: '0.85rem 1rem' }}><Badge status={req.status} /></td>
+                  <td data-label={t('adminConsultingDashboard.table.submitted')} style={{ padding: '0.85rem 1rem', fontSize: '0.85rem', whiteSpace: 'nowrap', color: 'var(--color-text-muted)' }}>
                     {req.created_at ? new Date(req.created_at).toLocaleDateString() : '-'}
                   </td>
-                  <td style={{ padding: '0.85rem 1rem', fontSize: '0.85rem' }}>
+                  <td data-label={t('adminConsultingDashboard.table.consultant')} style={{ padding: '0.85rem 1rem', fontSize: '0.85rem' }}>
                     {req.consultant_id ? (
                       <span style={{ color: '#10B981', fontWeight: 600 }}>{t('adminConsultingDashboard.table.assigned')}</span>
                     ) : (
                       <span style={{ color: 'var(--color-text-muted)' }}>{t('adminConsultingDashboard.table.unassigned')}</span>
                     )}
                   </td>
-                  <td style={{ padding: '0.85rem 1rem' }}>
+                  <td data-label={t('adminConsultingDashboard.table.actions')} style={{ padding: '0.85rem 1rem' }}>
                     <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
                       <button onClick={() => setSelectedRequest(req)} style={{ padding: '0.35rem 0.7rem', borderRadius: '5px', border: '1px solid var(--color-primary)', background: 'none', color: 'var(--color-primary)', fontSize: '0.8rem', cursor: 'pointer', fontWeight: 600 }}>
                         {t('adminConsultingDashboard.row.view')}
                       </button>
                       {req.status === 'pending' && (
-                        <button onClick={() => setContactTarget(req)} style={{ padding: '0.35rem 0.7rem', borderRadius: '5px', border: '1px solid #4F46E5', background: 'none', color: '#4F46E5', fontSize: '0.8rem', cursor: 'pointer', fontWeight: 600 }}>
+                        <button disabled={!canAct(req)} onClick={()=>setContactTarget(req)} style={{ padding: '0.35rem 0.7rem', borderRadius: '5px', border: '1px solid #4F46E5', background: 'none', color: '#4F46E5', fontSize: '0.8rem', cursor: 'pointer', fontWeight: 600 }}>
                           {t('adminConsultingDashboard.row.markContacted')}
                         </button>
                       )}
-                      <button onClick={() => setArchiveTarget(req)} style={{ padding: '0.35rem 0.7rem', borderRadius: '5px', border: '1px solid var(--color-border)', background: 'none', color: 'var(--color-text-muted)', fontSize: '0.8rem', cursor: 'pointer' }}>
+                      <button disabled={!canAct(req)} onClick={()=>setArchiveTarget(req)} style={{ padding: '0.35rem 0.7rem', borderRadius: '5px', border: '1px solid var(--color-border)', background: 'none', color: 'var(--color-text-muted)', fontSize: '0.8rem', cursor: 'pointer' }}>
                         {t('adminConsultingDashboard.row.archive')}
                       </button>
                     </div>
@@ -898,25 +845,24 @@ export default function ConsultingDashboard() {
         </div>
       )}
 
-      {selectedRequest && (
+      {selectedRequest&&ready&&requests.some(r=>String(r.id)===String(selectedRequest.id))&&(
         <RequestDetailModal
-          request={selectedRequest}
-          consultants={consultants}
+          key={selectedRequest.id} request={requests.find(r=>String(r.id)===String(selectedRequest.id))} allowed={allowed} consultants={consultants}
           onClose={() => setSelectedRequest(null)}
           onRefresh={reload}
         />
       )}
 
-      {showCreate && (
+      {showCreate&&allowed&&ready&&directoryReady&&(
         <CreateRequestModal
-          consultants={consultants}
+          consultants={consultants} allowed={allowed}
           onClose={() => setShowCreate(false)}
           onCreated={reload}
         />
       )}
 
       <ConfirmDialog
-        open={!!contactTarget}
+        open={!!contactTarget&&ready} confirmDisabled={!canAct(contactTarget)}
         title={t('adminConsultingDashboard.dialog.markContactedTitle')}
         message={contactTarget ? t('adminConsultingDashboard.dialog.markContactedMessage', { firstName: contactTarget.first_name, lastName: contactTarget.last_name }) : ''}
         onConfirm={confirmMarkContacted}
@@ -924,13 +870,13 @@ export default function ConsultingDashboard() {
       />
 
       <ConfirmDialog
-        open={!!archiveTarget}
+        open={!!archiveTarget&&ready} confirmDisabled={!canAct(archiveTarget)}
         danger
         title={t('adminConsultingDashboard.dialog.archiveTitle')}
         message={archiveTarget ? t('adminConsultingDashboard.dialog.archiveMessage', { firstName: archiveTarget.first_name, lastName: archiveTarget.last_name }) : ''}
         onConfirm={confirmArchive}
         onClose={() => setArchiveTarget(null)}
       />
-    </div>
+    </div></main>
   );
 }

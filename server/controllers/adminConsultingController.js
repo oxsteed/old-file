@@ -1007,6 +1007,28 @@ exports.markNoShow = async (req, res) => {
  * POST /api/consulting/admin/requests/create
  * POST /api/consulting/admin/sessions/create
  */
+// Dates from the admin scheduling controls are instants (ISO timestamps).
+// Mirror UTC date/time with an explicit UTC timezone so the appointment's
+// canonical slot and the requested instant cannot differ by a local offset.
+async function insertInitialScheduledRow(client, sessionId, scheduledDate, consultantUserId, meetingUrl) {
+  const iso = scheduledDate.toISOString();
+  const result = await client.query(
+    `INSERT INTO consulting_sessions_scheduled
+       (session_id, scheduled_date, scheduled_time, duration_minutes,
+        consultant_assigned_id, meeting_url, status, timezone)
+     VALUES ($1, $2::date, $3::time, 120, $4, $5, 'confirmed', 'UTC')
+     ON CONFLICT (session_id) DO NOTHING
+     RETURNING id`,
+    [sessionId, iso.slice(0, 10), iso.slice(11, 19), consultantUserId || null, meetingUrl ?? null],
+  );
+  if (!result.rows.length) {
+    // A concurrent canonical booking wins; roll back the parent change.
+    const error = new Error('Move the engagement date through an approved change request');
+    error.code = 'scheduled_at_change_request_only';
+    throw error;
+  }
+}
+
 exports.createSessionManually = async (req, res) => {
   const {
     first_name, last_name, email, phone, business_name,
@@ -1014,44 +1036,55 @@ exports.createSessionManually = async (req, res) => {
     consultant_id, scheduled_at, meeting_url, status = 'pending',
   } = req.body;
 
-  if (!email) {
-    return res.status(400).json({ error: 'Email is required' });
+  if (!email) return res.status(400).json({ error: 'Email is required' });
+  if (!['pending', 'contacted', 'scheduled'].includes(status)) {
+    return res.status(409).json({ error: 'Create a request before moving it through its existing lifecycle actions', code: 'invalid_initial_status' });
+  }
+  const scheduledDate = scheduled_at ? new Date(scheduled_at) : null;
+  if (scheduled_at && Number.isNaN(scheduledDate.getTime())) {
+    return res.status(400).json({ error: 'scheduled_at must be a valid date' });
+  }
+  if (status === 'scheduled' && !scheduledDate) {
+    return res.status(400).json({ error: 'A scheduled session requires a date and time', code: 'scheduled_at_required' });
   }
 
   try {
-    // ADM-011: consultant_id is the consultants-table BIGINT id (matches the
-    // BIGINT consulting_sessions.consultant_id column, not the UUID
-    // consultant_assigned_id).
-    if (consultant_id) {
-      // F1b: the legacy row alone is not eligibility; the consultant
-      // must pass the shared gate before a session is created for them.
-      const eligibility = await checkLegacyConsultantEligibility(db, consultant_id);
-      if (!eligibility.eligible) {
-        if (eligibility.code === 'consultant_not_found') {
-          return res.status(400).json({ error: 'Invalid consultant_id: no such consultant.' });
+    const outcome = await withTransaction(db, async (client) => {
+      let consultantUserId = null;
+      // consultant_id is the legacy consultants-table BIGINT id, not UUID.
+      if (consultant_id) {
+        const eligibility = await checkLegacyConsultantEligibility(client, consultant_id);
+        if (!eligibility.eligible) {
+          if (eligibility.code === 'consultant_not_found') {
+            return { refusal: { status: 400, body: { error: 'Invalid consultant_id: no such consultant.' } } };
+          }
+          return { refusal: { status: 409, body: { error: 'This consultant is not eligible for a new assignment.', code: eligibility.code } } };
         }
-        return res.status(409).json({
-          error: 'This consultant is not eligible for a new assignment.',
-          code: eligibility.code,
-        });
+        consultantUserId = eligibility.legacy.user_id || null;
       }
-    }
-    const result = await db.query(
-      `INSERT INTO consulting_sessions
-         (first_name, last_name, email, phone, business_name, service_tier, description, areas_of_help,
-          consultant_id, scheduled_at, meeting_url, status, created_at, updated_at)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,NOW(),NOW())
-       RETURNING *`,
-      [
-        first_name || '', last_name || '', email, phone || null, business_name || null,
-        service_tier, description,
-        areas_of_help.length ? areas_of_help : null,
-        consultant_id || null, scheduled_at || null, meeting_url || null, status,
-      ]
-    );
-
-    logger.info('Consulting session created manually', { adminId: req.user?.id, sessionId: result.rows[0].id });
-    return res.status(201).json(result.rows[0]);
+      const result = await client.query(
+        `INSERT INTO consulting_sessions
+           (first_name, last_name, email, phone, business_name, service_tier, description, areas_of_help,
+            consultant_id, scheduled_at, meeting_url, status, created_at, updated_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,NOW(),NOW())
+         RETURNING *`,
+        [
+          first_name || '', last_name || '', email, phone || null, business_name || null,
+          service_tier, description, areas_of_help.length ? areas_of_help : null,
+          consultant_id || null, scheduledDate?.toISOString() || null, meeting_url || null, status,
+        ]
+      );
+      const session = result.rows[0];
+      // A proposed date for a pending request is not a booked appointment.
+      // Only explicit initial scheduling creates the scheduler child.
+      if (status === 'scheduled') {
+        await insertInitialScheduledRow(client, session.id, scheduledDate, consultantUserId, meeting_url);
+      }
+      return { session };
+    }, 'consulting_create_manual_session');
+    if (outcome.refusal) return res.status(outcome.refusal.status).json(outcome.refusal.body);
+    logger.info('Consulting session created manually', { adminId: req.user?.id, sessionId: outcome.session.id });
+    return res.status(201).json(outcome.session);
   } catch (err) {
     logger.error('Error creating consulting session manually', { err });
     return res.status(500).json({ error: 'Failed to create session' });
@@ -1066,119 +1099,100 @@ exports.updateRequestStatusById = async (req, res) => {
   const { id } = req.params;
   const { status, scheduled_at, meeting_url, consultant_id } = req.body;
 
-  if (!status) {
-    return res.status(400).json({ error: 'Status is required' });
-  }
-
+  if (!status) return res.status(400).json({ error: 'Status is required' });
   if (!VALID_CONSULTING_STATUSES.includes(status)) {
     return res.status(400).json({
       error: `Invalid status. Must be one of: ${VALID_CONSULTING_STATUSES.join(', ')}`,
     });
   }
+  const scheduledDate = scheduled_at ? new Date(scheduled_at) : null;
+  if (scheduled_at && Number.isNaN(scheduledDate.getTime())) {
+    return res.status(400).json({ error: 'scheduled_at must be a valid date' });
+  }
+  const dateRefusal = {
+    status: 400, body: {
+      error: 'Move the engagement date through an approved change request',
+      code: 'scheduled_at_change_request_only',
+    },
+  };
 
   try {
-    const { rows: existing } = await db.query(
-      'SELECT status, consultant_assigned_id FROM consulting_sessions WHERE id = $1',
-      [id]
-    );
-    if (!existing.length) {
-      return res.status(404).json({ error: 'Request not found' });
-    }
-    const previousStatus = existing[0].status;
-    // F9: same allowlist as updateSessionDetails. Completed,
-    // cancelled, and archived used to land here with no gate at all;
-    // they move only through their dedicated endpoints now.
-    const statusRefusal = sessionStatusPatchRefusal(previousStatus, status);
-    if (statusRefusal) {
-      return res.status(statusRefusal.status).json(statusRefusal.body);
-    }
-    const scheduledDate = scheduled_at ? new Date(scheduled_at) : null;
-    if (scheduled_at && Number.isNaN(scheduledDate.getTime())) {
-      return res.status(400).json({ error: 'scheduled_at must be a valid date' });
-    }
-
-    const updates = ['status = $1', 'updated_at = NOW()'];
-    const values = [status];
-    let idx = 2;
-
-    if (scheduled_at) { updates.push(`scheduled_at = $${idx++}`); values.push(scheduled_at); }
-    if (meeting_url !== undefined) { updates.push(`meeting_url = $${idx++}`); values.push(meeting_url); }
-    // ADM-011: body consultant_id is the consultants-table BIGINT id — it must
-    // go into the BIGINT consultant_id column, not the UUID consultant_assigned_id.
-    if (consultant_id) {
-      // F1b: same shared eligibility gate as every assignment write;
-      // the legacy row alone never assigns.
-      const eligibility = await checkLegacyConsultantEligibility(db, consultant_id);
-      if (!eligibility.eligible) {
-        if (eligibility.code === 'consultant_not_found') {
-          return res.status(400).json({ error: 'Invalid consultant_id: no such consultant.' });
-        }
-        return res.status(409).json({
-          error: 'This consultant is not eligible for a new assignment.',
-          code: eligibility.code,
-        });
-      }
-      updates.push(`consultant_id = $${idx++}`); values.push(consultant_id);
-      // consulting_sessions keeps the legacy BIGINT consultant_id while the
-      // scheduler mirror uses the assigned consultant's UUID.
-      existing[0].consultant_assigned_id = eligibility.legacy.user_id || null;
-    }
-
-    values.push(id);
-    const result = await db.query(
-      `UPDATE consulting_sessions SET ${updates.join(', ')} WHERE id = $${idx} RETURNING *`,
-      values
-    );
-
-    if (result.rows.length === 0) {
-      return res.status(404).json({ error: 'Request not found' });
-    }
-
-    // Keep the scheduler's canonical child row connected to the admin
-    // workflow. Without this upsert, the admin UI reports a scheduled
-    // session but availability, payment, reminders, and book-slot all see
-    // no schedulable record.
-    if (scheduled_at) {
-      const scheduledDateIso = scheduledDate.toISOString();
-      await db.query(
-        `INSERT INTO consulting_sessions_scheduled
-           (session_id, scheduled_date, scheduled_time, duration_minutes,
-            consultant_assigned_id, meeting_url, status)
-         VALUES ($1, $2::date, $3::time, 120, $4, $5, $6)
-         ON CONFLICT (session_id) DO UPDATE SET
-           scheduled_date = EXCLUDED.scheduled_date,
-           scheduled_time = EXCLUDED.scheduled_time,
-           duration_minutes = EXCLUDED.duration_minutes,
-           consultant_assigned_id = EXCLUDED.consultant_assigned_id,
-           meeting_url = EXCLUDED.meeting_url,
-           status = EXCLUDED.status,
-           updated_at = NOW()`,
-        [
-          id,
-          scheduledDateIso.slice(0, 10),
-          scheduledDateIso.slice(11, 19),
-          existing[0].consultant_assigned_id || null,
-          meeting_url === undefined ? null : meeting_url,
-          status === 'cancelled' ? 'cancelled' : 'confirmed',
-        ]
+    const outcome = await withTransaction(db, async (client) => {
+      const { rows: existing } = await client.query(
+        'SELECT status, consultant_assigned_id FROM consulting_sessions WHERE id = $1 FOR UPDATE',
+        [id]
       );
-    }
+      if (!existing.length) return { refusal: { status: 404, body: { error: 'Request not found' } } };
+      const previousStatus = existing[0].status;
+      const statusRefusal = sessionStatusPatchRefusal(previousStatus, status);
+      if (statusRefusal) return { refusal: statusRefusal };
 
+      // The alias is an INITIAL scheduling entry point only. In particular
+      // a same-status edit (including terminal status) or a return to
+      // contacted cannot silently change an existing child appointment.
+      if (scheduledDate) {
+        if (status !== 'scheduled' || !['pending', 'contacted'].includes(previousStatus)) {
+          return { refusal: dateRefusal };
+        }
+        const { rows: canonical } = await client.query(
+          'SELECT id FROM consulting_sessions_scheduled WHERE session_id = $1 FOR UPDATE',
+          [id],
+        );
+        if (canonical.length) return { refusal: dateRefusal };
+      }
+
+      const updates = ['status = $1', 'updated_at = NOW()'];
+      const values = [status];
+      let idx = 2;
+      if (scheduledDate) { updates.push(`scheduled_at = $${idx++}`); values.push(scheduledDate.toISOString()); }
+      if (meeting_url !== undefined) { updates.push(`meeting_url = $${idx++}`); values.push(meeting_url); }
+      let consultantUserId = existing[0].consultant_assigned_id || null;
+      // The legacy consultant ID stays in its BIGINT column, with the
+      // eligible actual user UUID passed to the scheduler child.
+      if (consultant_id) {
+        const eligibility = await checkLegacyConsultantEligibility(client, consultant_id);
+        if (!eligibility.eligible) {
+          if (eligibility.code === 'consultant_not_found') {
+            return { refusal: { status: 400, body: { error: 'Invalid consultant_id: no such consultant.' } } };
+          }
+          return { refusal: { status: 409, body: { error: 'This consultant is not eligible for a new assignment.', code: eligibility.code } } };
+        }
+        updates.push(`consultant_id = $${idx++}`); values.push(consultant_id);
+        consultantUserId = eligibility.legacy.user_id || null;
+      }
+      values.push(id);
+      const result = await client.query(
+        `UPDATE consulting_sessions SET ${updates.join(', ')} WHERE id = $${idx} RETURNING *`,
+        values
+      );
+      if (!result.rows.length) return { refusal: { status: 404, body: { error: 'Request not found' } } };
+
+      // Parent update + new canonical appointment commit together. Never
+      // overwrite a child (or its date/zone/meeting/duration) through this alias.
+      if (scheduledDate) {
+        await insertInitialScheduledRow(client, id, scheduledDate, consultantUserId, meeting_url);
+      }
+      return { session: result.rows[0], previousStatus };
+    }, 'consulting_update_request_status');
+
+    if (outcome.refusal) return res.status(outcome.refusal.status).json(outcome.refusal.body);
     try {
       await logAdminAction({
         adminId: req.user?.id,
         action: 'consulting_request_status_updated',
         targetType: 'consulting_session',
         targetId: String(id),
-        before: { status: previousStatus },
+        before: { status: outcome.previousStatus },
         after: { status },
         req,
       });
     } catch (e) {}
-
     logger.info('Consulting request status updated', { adminId: req.user?.id, id, status });
-    return res.json(result.rows[0]);
+    return res.json(outcome.session);
   } catch (err) {
+    if (err.code === 'scheduled_at_change_request_only') {
+      return res.status(dateRefusal.status).json(dateRefusal.body);
+    }
     logger.error('Error updating request status by id', { id, err });
     return res.status(500).json({ error: 'Failed to update status' });
   }
