@@ -53495,7 +53495,7 @@
     "assign": "Bay",
     "assigned": "Ka a bay.",
     "offerPlaceholder": "Pwopoze yon rezolisyon",
-    "amountPlaceholder": "Montan an santim",
+    "amountPlaceholder": "Montan an inite minè (opsyonèl)",
     "offer": "Pwopoze rezolisyon an",
     "offered": "Rezolisyon pwopoze.",
     "resolveNotePlaceholder": "Nòt rezolisyon",
@@ -53617,7 +53617,9 @@
     "previousPage": "Anvan",
     "nextPage": "Pwochen",
     "caseSummary": "Rezime dosye a",
-    "chooseFile": "Chwazi fichye"
+    "chooseFile": "Chwazi fichye",
+    "amountMinorInvalid": "Antre yon kantite antye ki pa negatif an inite minè nan lajan ki anrejistre a.",
+    "noRestaurants": "Pa gen restoran aksesib."
   },
   "seoRoute": {
     "home": {

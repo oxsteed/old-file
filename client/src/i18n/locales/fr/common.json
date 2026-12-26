@@ -8938,6 +8938,9 @@
     "previousPage": "Précédent",
     "nextPage": "Suivant",
     "caseSummary": "Résumé du dossier",
-    "chooseFile": "Choisir un fichier"
+    "chooseFile": "Choisir un fichier",
+    "amountPlaceholder": "Montant en unités mineures (facultatif)",
+    "amountMinorInvalid": "Saisissez un nombre entier non négatif d’unités mineures dans la devise enregistrée.",
+    "noRestaurants": "Aucun restaurant accessible."
   }
 }

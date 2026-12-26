@@ -8938,6 +8938,9 @@
     "previousPage": "السابق",
     "nextPage": "التالي",
     "caseSummary": "ملخص الحالة",
-    "chooseFile": "اختر ملفًا"
+    "chooseFile": "اختر ملفًا",
+    "amountPlaceholder": "المبلغ بالوحدات الصغرى (اختياري)",
+    "amountMinorInvalid": "أدخل عددًا صحيحًا غير سالب من الوحدات الصغرى بالعملة المسجلة.",
+    "noRestaurants": "لا توجد مطاعم متاحة لك."
   }
 }

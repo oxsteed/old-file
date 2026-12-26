@@ -53495,7 +53495,7 @@
     "assign": "Assign",
     "assigned": "Case assigned.",
     "offerPlaceholder": "Offer a resolution",
-    "amountPlaceholder": "Amount in cents",
+    "amountPlaceholder": "Amount in minor units (optional)",
     "offer": "Offer resolution",
     "offered": "Resolution offered.",
     "resolveNotePlaceholder": "Resolution note",
@@ -53617,7 +53617,9 @@
     "previousPage": "Previous",
     "nextPage": "Next",
     "caseSummary": "Case summary",
-    "chooseFile": "Choose file"
+    "chooseFile": "Choose file",
+    "amountMinorInvalid": "Enter a nonnegative whole number of minor units in the recorded currency.",
+    "noRestaurants": "No accessible restaurants."
   },
   "seoRoute": {
     "home": {

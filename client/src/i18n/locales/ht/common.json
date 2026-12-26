@@ -8938,6 +8938,9 @@
     "previousPage": "Anvan",
     "nextPage": "Pwochen",
     "caseSummary": "Rezime dosye a",
-    "chooseFile": "Chwazi fichye"
+    "chooseFile": "Chwazi fichye",
+    "amountPlaceholder": "Montan an inite minè (opsyonèl)",
+    "amountMinorInvalid": "Antre yon kantite antye ki pa negatif an inite minè nan lajan ki anrejistre a.",
+    "noRestaurants": "Pa gen restoran aksesib."
   }
 }

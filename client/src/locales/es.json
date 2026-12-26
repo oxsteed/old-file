@@ -53495,7 +53495,7 @@
     "assign": "Asignar",
     "assigned": "Caso asignado.",
     "offerPlaceholder": "Ofrecer una resolución",
-    "amountPlaceholder": "Monto en centavos",
+    "amountPlaceholder": "Importe en unidades menores (opcional)",
     "offer": "Ofrecer resolución",
     "offered": "Resolución ofrecida.",
     "resolveNotePlaceholder": "Nota de resolución",
@@ -53617,7 +53617,9 @@
     "previousPage": "Anterior",
     "nextPage": "Siguiente",
     "caseSummary": "Resumen del caso",
-    "chooseFile": "Elegir archivo"
+    "chooseFile": "Elegir archivo",
+    "amountMinorInvalid": "Introduce un número entero no negativo de unidades menores en la moneda registrada.",
+    "noRestaurants": "No hay restaurantes accesibles."
   },
   "seoRoute": {
     "home": {

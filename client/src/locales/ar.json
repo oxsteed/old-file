@@ -53653,7 +53653,7 @@
     "assign": "تعيين",
     "assigned": "تم تعيين الحالة.",
     "offerPlaceholder": "اقتراح حل",
-    "amountPlaceholder": "المبلغ بالسنت",
+    "amountPlaceholder": "المبلغ بالوحدات الصغرى (اختياري)",
     "offer": "اقتراح الحل",
     "offered": "تم اقتراح الحل.",
     "resolveNotePlaceholder": "ملاحظة الحل",
@@ -53775,7 +53775,9 @@
     "previousPage": "السابق",
     "nextPage": "التالي",
     "caseSummary": "ملخص الحالة",
-    "chooseFile": "اختر ملفًا"
+    "chooseFile": "اختر ملفًا",
+    "amountMinorInvalid": "أدخل عددًا صحيحًا غير سالب من الوحدات الصغرى بالعملة المسجلة.",
+    "noRestaurants": "لا توجد مطاعم متاحة لك."
   },
   "seoRoute": {
     "home": {

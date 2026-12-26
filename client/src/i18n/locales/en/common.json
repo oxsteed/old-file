@@ -8938,6 +8938,9 @@
     "previousPage": "Previous",
     "nextPage": "Next",
     "caseSummary": "Case summary",
-    "chooseFile": "Choose file"
+    "chooseFile": "Choose file",
+    "amountPlaceholder": "Amount in minor units (optional)",
+    "amountMinorInvalid": "Enter a nonnegative whole number of minor units in the recorded currency.",
+    "noRestaurants": "No accessible restaurants."
   }
 }

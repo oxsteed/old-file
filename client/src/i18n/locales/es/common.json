@@ -8938,6 +8938,9 @@
     "previousPage": "Anterior",
     "nextPage": "Siguiente",
     "caseSummary": "Resumen del caso",
-    "chooseFile": "Elegir archivo"
+    "chooseFile": "Elegir archivo",
+    "amountPlaceholder": "Importe en unidades menores (opcional)",
+    "amountMinorInvalid": "Introduce un número entero no negativo de unidades menores en la moneda registrada.",
+    "noRestaurants": "No hay restaurantes accesibles."
   }
 }

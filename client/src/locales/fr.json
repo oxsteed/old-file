@@ -53495,7 +53495,7 @@
     "assign": "Attribuer",
     "assigned": "Cas attribué.",
     "offerPlaceholder": "Proposer une résolution",
-    "amountPlaceholder": "Montant en centimes",
+    "amountPlaceholder": "Montant en unités mineures (facultatif)",
     "offer": "Proposer la résolution",
     "offered": "Résolution proposée.",
     "resolveNotePlaceholder": "Note de résolution",
@@ -53617,7 +53617,9 @@
     "previousPage": "Précédent",
     "nextPage": "Suivant",
     "caseSummary": "Résumé du dossier",
-    "chooseFile": "Choisir un fichier"
+    "chooseFile": "Choisir un fichier",
+    "amountMinorInvalid": "Saisissez un nombre entier non négatif d’unités mineures dans la devise enregistrée.",
+    "noRestaurants": "Aucun restaurant accessible."
   },
   "seoRoute": {
     "home": {
