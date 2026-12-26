@@ -512,7 +512,7 @@ function CashbackStationsBody({user}) {
       {signedIn&&<>
       <section id="cashback-wallet" aria-label={t('cashback.bonusBalance')}>
         <h2>{t('cashback.bonusBalance')}</h2>
-        {!sectionReady.wallet && !sectionErrors.wallet && <p className="credit-experience-muted" role="status">{t('common:common.loading')}</p>}
+        {!sectionReady.wallet && !sectionErrors.wallet && <p className="credit-experience-muted" role="status">{t('loading')}</p>}
         {sectionErrors.wallet && <SectionLoadError compact onRetry={loadWallet} />}
         {!wallet?.balances?.length && !sectionErrors.wallet && sectionReady.wallet && <p>{t('cashback.emptyBonus')}</p>}
         {wallet?.balances?.map((b) => (
@@ -550,7 +550,7 @@ function CashbackStationsBody({user}) {
           <p>{pinStatus.pinLocked ? t('cashback.pinLockedStatus')
             : pinStatus.pinSet ? t('cashback.pinSetStatus') : t('cashback.pinNotSetStatus')}</p>
         )}
-        {!sectionReady.pin && !sectionErrors.pin && <p className="credit-experience-muted" role="status">{t('common:common.loading')}</p>}
+        {!sectionReady.pin && !sectionErrors.pin && <p className="credit-experience-muted" role="status">{t('loading')}</p>}
         {sectionErrors.pin && <SectionLoadError compact onRetry={loadPinStatus} />}
       </section>
 
@@ -560,7 +560,7 @@ function CashbackStationsBody({user}) {
         <h2>{t('cashback.finder')}</h2>
         <p>{t('cashback.parNote')} {t('cashback.receiptNote')}</p>
         <h3>{t('cashback.postedRates')}</h3>
-        {!sectionReady.fxRates && !sectionErrors.fxRates && <p className="credit-experience-muted" role="status">{t('common:common.loading')}</p>}
+        {!sectionReady.fxRates && !sectionErrors.fxRates && <p className="credit-experience-muted" role="status">{t('loading')}</p>}
         {sectionErrors.fxRates && <SectionLoadError compact onRetry={loadFxRates} />}
         {!fxRates.length && !sectionErrors.fxRates && sectionReady.fxRates && <p>{t('cashback.noPostedRates')}</p>}
         <ul>
@@ -570,7 +570,7 @@ function CashbackStationsBody({user}) {
             </li>
           ))}
         </ul>
-        {!sectionReady.finder && !sectionErrors.finder && <p className="credit-experience-muted" role="status">{t('common:common.loading')}</p>}
+        {!sectionReady.finder && !sectionErrors.finder && <p className="credit-experience-muted" role="status">{t('loading')}</p>}
         {sectionErrors.finder && <SectionLoadError compact onRetry={loadFinder} />}
         {sectionReady.finder&&!sectionErrors.finder&&!stations.length&&<p>{t('cashback.noStationsFound')}</p>}
         <ul>
@@ -587,7 +587,7 @@ function CashbackStationsBody({user}) {
 
         {signedIn&&<fieldset className="cashback-owner-controls" disabled={running||confirming}>
         <h3>{t('cashback.myStations')}</h3>
-        {!sectionReady.mine && !sectionErrors.mine && <p className="credit-experience-muted" role="status">{t('common:common.loading')}</p>}
+        {!sectionReady.mine && !sectionErrors.mine && <p className="credit-experience-muted" role="status">{t('loading')}</p>}
         {sectionErrors.mine && <SectionLoadError compact onRetry={loadMine} />}
         <ul>
           {mine.map((s) => (
@@ -665,7 +665,7 @@ function CashbackStationsBody({user}) {
                 ))}
               </select>
             </label>
-            {selectedStation && !sectionReady.workspace && !sectionErrors.workspace && <p className="credit-experience-muted" role="status">{t('common:common.loading')}</p>}
+            {selectedStation && !sectionReady.workspace && !sectionErrors.workspace && <p className="credit-experience-muted" role="status">{t('loading')}</p>}
         {sectionErrors.workspace && (
               <SectionLoadError compact onRetry={() => loadStationWorkspace(selectedStationId)} />
             )}
@@ -859,7 +859,7 @@ function CashbackStationsBody({user}) {
         {issuedCode && (
           <p role="status">{t('cashback.claimCodeOnce')} <strong>{issuedCode}</strong></p>
         )}
-        {selectedStation && !sectionReady.claims && !sectionErrors.claims && <p className="credit-experience-muted" role="status">{t('common:common.loading')}</p>}
+        {selectedStation && !sectionReady.claims && !sectionErrors.claims && <p className="credit-experience-muted" role="status">{t('loading')}</p>}
         {sectionErrors.claims && selectedStation && (
           <SectionLoadError compact onRetry={() => loadClaims(selectedStationId)} />
         )}
@@ -900,7 +900,7 @@ function CashbackStationsBody({user}) {
       {signedIn&&<>
       <section id="cashback-history" aria-label={t('cashback.myStationTx')}>
         <h2>{t('cashback.myStationTx')}</h2>
-        {!sectionReady.myTx && !sectionErrors.myTx && <p className="credit-experience-muted" role="status">{t('common:common.loading')}</p>}
+        {!sectionReady.myTx && !sectionErrors.myTx && <p className="credit-experience-muted" role="status">{t('loading')}</p>}
         {sectionErrors.myTx && <SectionLoadError compact onRetry={loadMyTx} />}
         {!myTx.length && !sectionErrors.myTx && sectionReady.myTx && <p>{t('cashback.noStationTx')}</p>}
         <ul>
@@ -972,7 +972,7 @@ function CashbackStationsBody({user}) {
       <section id="cashback-circles" aria-label={t('cashback.circles')} className="circle-section">
         <h2>{t('cashback.circles')}</h2>
         <p>{t('cashback.circleSubtitle')}</p>
-        {!sectionReady.circles && !sectionErrors.circles && <p className="credit-experience-muted" role="status">{t('common:common.loading')}</p>}
+        {!sectionReady.circles && !sectionErrors.circles && <p className="credit-experience-muted" role="status">{t('loading')}</p>}
         {sectionErrors.circles && <SectionLoadError compact onRetry={loadCircles} />}
 
         {invitedCircles.length > 0 && (
@@ -1028,7 +1028,7 @@ function CashbackStationsBody({user}) {
           ))}
         </ul>
 
-        {circleDetailRead.loading&&<p role="status" className="credit-experience-muted">{t('common:common.loading')}</p>}
+        {circleDetailRead.loading&&<p role="status" className="credit-experience-muted">{t('loading')}</p>}
         {circleDetailRead.error&&<SectionLoadError compact onRetry={()=>loadCircleDetail(circleDetailRead.id)}/>}
         {circleDetail && (
           <div className="circle-card circle-detail">
@@ -1147,7 +1147,7 @@ function CashbackStationsBody({user}) {
             <input value={memberQuery} onChange={(e) => {setMemberResults([]);setSectionReady(r=>({...r,memberSearch:false}));setMemberQuery(e.target.value);}} />
           </label>
           <p>{t('cashback.circleMemberSearchHint')}</p>
-          {memberQuery.trim().length>=2 && !sectionReady.memberSearch && !sectionErrors.memberSearch && <p className="credit-experience-muted" role="status">{t('common:common.loading')}</p>}
+          {memberQuery.trim().length>=2 && !sectionReady.memberSearch && !sectionErrors.memberSearch && <p className="credit-experience-muted" role="status">{t('loading')}</p>}
         {sectionErrors.memberSearch && (
             <SectionLoadError compact onRetry={() => setMemberSearchRetry((n) => n + 1)} />
           )}
