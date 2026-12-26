@@ -18,6 +18,9 @@ export interface CategorySuggestItem {
 interface SearchBarProps {
   value: string;
   onChange: (v: string) => void;
+  onTile?: (id: string) => void;
+  onCategory?: (key: string) => void;
+  onSkill?: (skill: string) => void;
   placeholder?: string;
   /** Skill tiles shown as prefix-matched typeahead suggestions */
   tiles?: SkillSuggestTile[];
@@ -28,6 +31,9 @@ interface SearchBarProps {
 const SearchBar: React.FC<SearchBarProps> = ({
   value,
   onChange,
+  onTile,
+  onCategory,
+  onSkill,
   placeholder,
   tiles,
   categories,
@@ -94,7 +100,12 @@ const SearchBar: React.FC<SearchBarProps> = ({
           items={suggestItems}
           value={value}
           onQueryChange={onChange}
-          onSelect={(item) => onChange(item.title)}
+          onSelect={(item) => {
+            if (item.id.startsWith('tile:') && onTile) { onChange(''); onTile(item.id.slice(5)); }
+            else if (item.id.startsWith('category:') && onCategory) { onChange(''); onCategory(item.id.slice(9)); }
+            else if (item.id.startsWith('skill:') && onSkill) { onChange(''); onSkill(item.id.slice(6)); }
+            else onChange(item.title);
+          }}
           recentsKey="oxsteed_helper_recent_searches"
           placeholder={resolvedPlaceholder}
           ariaLabel={t('helpersDir.searchAria')}

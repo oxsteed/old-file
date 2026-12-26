@@ -199,6 +199,7 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
             </span>
             <button
               role="switch"
+              aria-label={t('helpersDir.availableToday')}
               aria-checked={filters.availableToday}
               onClick={() => onChange({ availableToday: !filters.availableToday })}
               className={`relative w-9 h-5 rounded-full transition-colors ${
@@ -219,6 +220,7 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
             </span>
             <button
               role="switch"
+              aria-label={t('helpersDir.backgroundChecked')}
               aria-checked={filters.backgroundChecked}
               onClick={() => onChange({ backgroundChecked: !filters.backgroundChecked })}
               className={`relative w-9 h-5 rounded-full transition-colors ${
@@ -239,6 +241,7 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
             </span>
             <button
               role="switch"
+              aria-label={t('helpersDir.oxsteedVerified')}
               aria-checked={filters.verified}
               onClick={() => onChange({ verified: !filters.verified })}
               className={`relative w-9 h-5 rounded-full transition-colors ${
@@ -258,28 +261,25 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
         <FilterSection title={t('helpersDir.locationDistance')} icon={MapPin}>
           <div className="space-y-3">
             <div>
-              <label htmlFor="zip-filter" className="text-xs text-fg-gray-muted mb-1.5 block">
-                {t('helpersDir.yourZip')}
+              <label htmlFor="helper-location-filter" className="text-xs text-fg-gray-muted mb-1.5 block">
+                {t('helpersDir.cityStateLabel')}
               </label>
-              <input
-                id="zip-filter"
-                type="text"
-                inputMode="numeric"
-                maxLength={5}
-                value={filters.zipCode}
-                onChange={(e) => onChange({ zipCode: e.target.value.replace(/\D/g, '') })}
-                placeholder={t('helpersDir.zipPlaceholder')}
+              <input id="helper-location-filter" type="text" maxLength={120}
+                value={filters.locationText}
+                onChange={(e) => onChange({ locationText: e.target.value, zipCode: '', lat: null, lng: null })}
+                placeholder={t('helpersDir.cityStateLabel')}
                 className="w-full bg-surf-gray-800 border border-line-gray-700 rounded-xl px-3 py-2 text-sm text-fg-white placeholder:text-fg-gray-muted focus:outline-none focus:ring-1 focus:ring-brand-500"
               />
+              {filters.zipCode && filters.lat == null && <p className="text-xs text-fg-gray-muted mt-2">{t('helpersDir.postalUnavailable', { zip: filters.zipCode })}</p>}
             </div>
-            <div>
+            {filters.lat != null && filters.lng != null && <div>
               <p className="text-xs text-fg-gray-muted mb-2">{t('helpersDir.maxDistance')}</p>
               <div className="flex flex-wrap gap-2">
                 {DISTANCE_OPTIONS.map((d) => (
                   <button
                     key={d}
                     onClick={() =>
-                      onChange({ maxDistance: filters.maxDistance === d ? 0 : d })
+                      onChange({ maxDistance: d })
                     }
                     className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-colors ${
                       filters.maxDistance === d
@@ -291,7 +291,7 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
                   </button>
                 ))}
               </div>
-            </div>
+            </div>}
           </div>
         </FilterSection>
 

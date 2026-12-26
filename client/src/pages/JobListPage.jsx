@@ -29,7 +29,11 @@ import {
 
 import PageShell from '../components/PageShell';
 import PageMeta from '../components/PageMeta';
-import useJobs from '../hooks/useJobs';
+import useDirectoryPages from '../components/explore/useDirectoryPages';
+import DirectoryDrawer from '../components/explore/DirectoryDrawer';
+import { currentAuthEpoch } from '../api/authSessionEpoch';
+import '../styles/ExploreExperience.css';
+import '../styles/ExploreDirectory.css';
 import useAuth from '../hooks/useAuth';
 import api from '../api/axios';
 import { DISCOVERY_CHANGED_EVENT } from '../components/HelperDiscoverySettings';
@@ -81,6 +85,8 @@ function getInitialState(defaultCountry, defaultState) {
     }
   }
 
+  const categoryParam = params.get('category');
+  if (categoryParam && CATEGORIES.includes(categoryParam)) { filters.category = categoryParam; if (tileId && SKILL_TILES.find(t => t.id === tileId)?.category !== categoryParam) tileId = null; }
   const qParam = params.get('q');
   if (qParam) filters.query = qParam;
 
@@ -148,73 +154,18 @@ const CardSkeleton = () => (
 );
 
 // ── Mobile filter drawer ──────────────────────────────────────────────────────
-const FilterDrawer = ({ open, onClose, children, activeCount }) => {
-  const { t } = useTranslation();
-
-  useEffect(() => {
-    document.body.style.overflow = open ? 'hidden' : '';
-    return () => { document.body.style.overflow = ''; };
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
-
-  if (!open) return null;
-
-  return (
-    <div className="fixed inset-0 z-50 flex flex-col" role="dialog" aria-modal="true" aria-label={t('jobsDir.filters')}>
-      <div className="absolute inset-0 bg-black/70" onClick={onClose} aria-hidden="true" />
-      <div className="relative mt-auto bg-surf-gray-950 rounded-t-2xl flex flex-col max-h-[90vh] shadow-2xl">
-        <div className="flex justify-center pt-3 pb-1 flex-shrink-0">
-          <div className="w-10 h-1 rounded-full bg-surf-gray-700" aria-hidden="true" />
-        </div>
-        <div className="flex items-center justify-between px-4 py-3 border-b border-line-gray-800 flex-shrink-0">
-          <h2 className="font-semibold text-fg-white flex items-center gap-2">
-            {t('jobsDir.filters')}
-            {activeCount > 0 && (
-              <span className="w-5 h-5 rounded-full bg-solid-brand text-on-solid text-xs flex items-center justify-center font-bold">
-                {activeCount}
-              </span>
-            )}
-          </h2>
-          <button
-            onClick={onClose}
-            className="p-1.5 rounded-lg text-fg-gray-muted hover:text-fg-white hover:bg-surf-gray-800 transition-colors"
-            aria-label={t('common.close')} data-track="ui.0302836077.1"
-          >
-            <X className="w-5 h-5" aria-hidden="true" />
-          </button>
-        </div>
-        <div className="overflow-y-auto flex-1 p-4">
-          {children}
-        </div>
-        <div className="px-4 py-3 border-t border-line-gray-800 flex-shrink-0">
-          <button
-            onClick={onClose}
-            className="w-full py-3 bg-solid-brand hover:bg-solid-brand-hover text-on-solid font-semibold rounded-xl transition-colors" data-track="ui.0302836077.2"
-          >
-            {t('jobsDir.showResults')}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-};
-
 // ── Skill tile grid ───────────────────────────────────────────────────────────
 const SkillTileGrid = ({ tiles, selectedId, onSelect }) => {
   const { t } = useTranslation();
+  const [expanded, setExpanded] = useState(false);
   return (
-    <section className="bg-surf-gray-900 border-b border-line-gray-800" aria-label={t('jobsDir.browseByCategory')}>
+    <section className="ox-directory-categories bg-surf-gray-900 border-b border-line-gray-800" aria-label={t('jobsDir.browseByCategory')}>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
         <p className="text-xs font-semibold text-fg-gray-muted uppercase tracking-widest mb-4">
           {t('jobsDir.browseByCategory')}
         </p>
-        <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10 gap-2">
+        <button type="button" className="ox-directory-category-toggle ox-explore-action ox-explore-action--secondary" aria-expanded={expanded} onClick={() => setExpanded(v => !v)}>{t('jobsDir.browseByCategory')} <ChevronDown aria-hidden="true" size={16} /></button>
+        <div className={"ox-directory-tiles grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10 gap-2 "+(expanded ? "ox-directory-tiles-expanded" : "")}>
           {tiles.map((tile) => {
             const active = selectedId === tile.id;
             return (
@@ -288,10 +239,10 @@ const SubSkillStrip = ({ tile, selectedSkills, onToggleSkill, onClearTile }) => 
 };
 
 // ── Hero banner ───────────────────────────────────────────────────────────────
-const DirectoryHero = ({ searchValue, onSearch, categoryLabels, suggestTiles, filters }) => {
+const DirectoryHero = ({ searchValue, onSearch, onCategory, onTile, categoryLabels, suggestTiles, filters }) => {
   const { t } = useTranslation();
   return (
-    <div className="relative bg-surf-gray-900 border-b border-line-gray-800 overflow-hidden">
+    <div className="ox-explore-hero ox-directory-hero relative bg-surf-gray-900 border-b border-line-gray-800">
       <div className="absolute inset-0 opacity-5" aria-hidden="true">
         <svg width="100%" height="100%">
           <defs>
@@ -304,7 +255,7 @@ const DirectoryHero = ({ searchValue, onSearch, categoryLabels, suggestTiles, fi
       </div>
       <div className="absolute inset-y-0 left-0 w-1 bg-brand-500" aria-hidden="true" />
 
-      <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14">
+      <div className="ox-directory-hero-content relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14">
         <div className="max-w-2xl">
           <div className="flex items-center gap-2 mb-3">
             <Sparkles className="w-4 h-4 text-fg-brand-muted" aria-hidden="true" />
@@ -312,10 +263,10 @@ const DirectoryHero = ({ searchValue, onSearch, categoryLabels, suggestTiles, fi
               {t('jobsDir.heroEyebrow')}
             </span>
           </div>
-          <h1 className="text-3xl sm:text-4xl font-bold text-fg-white leading-tight">
+          <h1 className="ox-explore-title ox-directory-title text-3xl sm:text-4xl font-bold text-fg-white leading-tight">
             {t('jobsDir.heroTitle')}
           </h1>
-          <p className="text-fg-gray-muted mt-2 text-base leading-relaxed">
+          <p className="ox-explore-subtitle ox-directory-subtitle text-fg-gray-muted mt-2 text-base leading-relaxed">
             {t('jobsDir.heroSubtitle')}
           </p>
 
@@ -323,6 +274,8 @@ const DirectoryHero = ({ searchValue, onSearch, categoryLabels, suggestTiles, fi
             <SearchBar
               value={searchValue}
               onChange={onSearch}
+              onCategory={onCategory}
+              onTile={onTile}
               placeholder={t('jobsDir.heroSearchPlaceholder')}
               tiles={suggestTiles}
               categories={categoryLabels}
@@ -338,12 +291,12 @@ const DirectoryHero = ({ searchValue, onSearch, categoryLabels, suggestTiles, fi
             />
           </div>
 
-          <div className="mt-4 flex flex-wrap gap-2">
+          <div className="ox-directory-hero-shortcuts mt-4 flex flex-wrap gap-2">
             {categoryLabels.map(({ key, label }) => (
               <button
                 key={key}
                 type="button"
-                onClick={() => onSearch(key)}
+                onClick={() => { onSearch(''); onCategory(key); }}
                 className="min-h-[44px] px-3 py-1.5 bg-surf-gray-800 hover:bg-surf-gray-700 border border-line-gray-700 rounded-full text-xs text-fg-gray hover:text-fg-white transition-colors" data-track="ui.0302836077.6"
               >
                 {label}
@@ -358,9 +311,12 @@ const DirectoryHero = ({ searchValue, onSearch, categoryLabels, suggestTiles, fi
 
 // ── Main page ─────────────────────────────────────────────────────────────────
 export default function JobListPage() {
+  const { user } = useAuth();
+  return <JobsDirectory key={JSON.stringify([user?.id, currentAuthEpoch()])} />;
+}
+function JobsDirectory() {
   const { t, i18n } = useTranslation();
   const { user, hasHelperAccess } = useAuth();
-  const { jobs, loading, error, pagination, fetchJobs } = useJobs();
   const [, setSearchParams] = useSearchParams();
   const { search: rememberedSearch } = useLocation();
 
@@ -376,12 +332,11 @@ export default function JobListPage() {
     const defaults=getInitialState(defaultCountry,defaultState);
     // A supplied URL wins over remembered filters.
     return savedList && (!window.location.search || window.location.search===savedList.search)
-      ? {filters:{...defaults.filters,...savedList.filters},tileId:savedList.tileId} : defaults;
+      ? {filters:{...defaults.filters,...savedList.filters},tileId:savedList.tileId,urlRadius:defaults.urlRadius} : defaults;
   });
 
   const [filters, setFilters] = useState(_initFilters);
   const [sort, setSort] = useState(savedList?.sort || 'newest');
-  const [page, setPage] = useState(1);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [selectedTileId, setSelectedTileId] = useState(_initTileId);
 
@@ -391,11 +346,15 @@ export default function JobListPage() {
   // preference is re-applied when it changes in settings. The feed still
   // works on the default when the preference read fails.
   const discoveryRadiusSeededRef = useRef(false);
+  const radiusRevision = useRef(0);
   const discoveryRadiusRef = useRef(null);
   const applyDiscoveryRadius = useCallback(async (savedRadius = null) => {
     if (!hasHelperAccess) return;
+    const revision = radiusRevision.current;
+    const epoch = currentAuthEpoch();
     try {
       const { data } = await api.get('/helpers/me/discovery');
+      if (revision !== radiusRevision.current || epoch !== currentAuthEpoch()) return;
       const preference = data?.preferences?.opportunity_radius_miles;
       if (Number.isInteger(preference) && preference >= 1 && preference <= 250) {
         discoveryRadiusRef.current = preference;
@@ -414,11 +373,6 @@ export default function JobListPage() {
     window.addEventListener(DISCOVERY_CHANGED_EVENT, onChanged);
     return () => window.removeEventListener(DISCOVERY_CHANGED_EVENT, onChanged);
   }, [hasHelperAccess, applyDiscoveryRadius, savedList]);
-
-  const debounceRef = useRef(null);
-  const isFirstLoad = useRef(true);
-
-  useEffect(() => { saveNavigationState('jobs',{filters,sort,page,tileId:selectedTileId,search:rememberedSearch}); }, [filters,sort,page,selectedTileId,rememberedSearch]);
 
   // Build server-side params from current filters + sort + page.
   const buildServerParams = useCallback((f, s, p) => {
@@ -460,28 +414,23 @@ export default function JobListPage() {
     return params;
   }, []);
 
-  // Single effect: immediate on first render, debounced on subsequent changes.
-  useEffect(() => {
-    const runFetch = (p = 1) => {
-      const params = buildServerParams(filters, sort, p);
-      fetchJobs(params);
-      setPage(p);
-    };
-    if (isFirstLoad.current) {
-      isFirstLoad.current = false;
-      runFetch(Math.min(20,Math.max(1,savedList?.page||1)));
-      return undefined;
-    }
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => runFetch(1), 300);
-    return () => { if (debounceRef.current) clearTimeout(debounceRef.current); };
-  }, [filters, sort, fetchJobs, buildServerParams]);
+  const scope = JSON.stringify([filters, sort, user?.id, currentAuthEpoch()]);
+  const request = useCallback(async (p) => {
+    const { data } = await api.get('/jobs?' + new URLSearchParams(buildServerParams(filters, sort, p)));
+    return { rows: data.jobs, total: data.total, limit: data.limit };
+  }, [filters, sort, buildServerParams]);
+  const directory = useDirectoryPages(scope, request, Math.min(20, Math.max(1, savedList?.page || 1)));
+  const { rows: jobs, page, hasMore } = directory;
+  const loading = directory.state === 'loading' || directory.state === 'appending';
+  const error = directory.state === 'error';
+  useEffect(() => { saveNavigationState('jobs',{filters,sort,page,tileId:selectedTileId,search:rememberedSearch}); }, [filters,sort,page,selectedTileId,rememberedSearch]);
 
   // Keep URL in sync with the few "shareable" params (q, category, skill, state).
   useEffect(() => {
     const next = new URLSearchParams();
     if (filters.query) next.set('q', filters.query);
     if (selectedTileId) next.set('skill', selectedTileId);
+    else if (filters.category) next.set('category', filters.category);
     if (filters.city) next.set('city', filters.city);
     if (filters.state) next.set('state', filters.state);
     if (filters.urgentOnly) next.set('urgent', 'true');
@@ -493,7 +442,7 @@ export default function JobListPage() {
       next.set('radius', String(filters.radiusMiles));
     }
     setSearchParams(next, { replace: true });
-  }, [filters.query, selectedTileId, filters.city, filters.state, filters.urgentOnly, filters.userLat, filters.userLng, filters.radiusMiles, setSearchParams]);
+  }, [filters.query, selectedTileId, filters.category, filters.city, filters.state, filters.urgentOnly, filters.userLat, filters.userLng, filters.radiusMiles, setSearchParams]);
 
   // Persist state + country across sessions (matches old behaviour).
   useEffect(() => {
@@ -503,10 +452,16 @@ export default function JobListPage() {
   }, [filters.state, filters.country]);
 
   const updateFilters = useCallback((partial) => {
+    if (partial.radiusMiles !== undefined) radiusRevision.current++;
     setFilters((prev) => ({ ...prev, ...partial }));
+    if (partial.category !== undefined) setSelectedTileId((id) => {
+      const tile = SKILL_TILES.find(x => x.id === id);
+      return tile && partial.category === tile.category ? id : null;
+    });
   }, []);
 
   const resetFilters = useCallback(() => {
+    radiusRevision.current++;
     setFilters({ ...DEFAULT_JOB_FILTERS, country: defaultCountry, userLat: null, userLng: null, radiusMiles: discoveryRadiusRef.current ?? 25 });
     setSelectedTileId(null);
   }, [defaultCountry]);
@@ -581,19 +536,12 @@ export default function JobListPage() {
     return list;
   }, [jobs, filters.urgentOnly, filters.hasBids, filters.noBidsYet, filters.postedWithin, sort]);
 
-  const totalPages = Math.max(1, Math.ceil((pagination.total || 0) / (pagination.limit || PAGE_SIZE)));
-  const hasMore = page < totalPages;
   const activeFilterCount = countActiveJobFilters(filters);
-
-  const handleShowMore = useCallback(() => {
-    if (!hasMore) return;
-    const nextPage = page + 1;
-    const params = buildServerParams(filters, sort, nextPage);
-    fetchJobs(params);
-    setPage(nextPage);
-  }, [hasMore, page, filters, sort, fetchJobs, buildServerParams]);
-
-  const showSkeletons = loading && filteredJobs.length === 0;
+  const postFiltered = filters.urgentOnly || filters.hasBids || filters.noBidsYet || (filters.postedWithin && filters.postedWithin !== 'any');
+  const localSort = sort === 'most_bids' || sort === 'fewest_bids';
+  const resultCount = directory.state === 'loading' || error ? null : (postFiltered || localSort ? filteredJobs.length : directory.total);
+  const showSkeletons = directory.state === 'loading';
+  const handleShowMore = directory.showMore;
 
   return (
     <PageShell>
@@ -613,10 +561,13 @@ export default function JobListPage() {
         </div>
       )}
 
+      <div className="ox-directory ox-explore-container">
       {/* Hero + search */}
       <DirectoryHero
         searchValue={filters.query}
         onSearch={(q) => updateFilters({ query: q })}
+        onTile={handleTileSelect}
+        onCategory={(category) => { setSelectedTileId(null); updateFilters({ category, skills: [] }); }}
         categoryLabels={categoryHeroChips}
         suggestTiles={translatedTiles}
         filters={filters}
@@ -653,10 +604,10 @@ export default function JobListPage() {
       )}
 
       {/* Mobile filter bar */}
-      <div className="lg:hidden sticky top-[3.75rem] z-20 min-w-0 bg-surf-gray-950/95 backdrop-blur border-b border-line-gray-800 px-4 py-2.5 flex items-center gap-3">
+      <div className="ox-directory-mobile-tools lg:hidden sticky top-[3.75rem] z-20 min-w-0 bg-surf-gray-950/95 backdrop-blur border-b border-line-gray-800 px-4 py-2.5 flex items-center gap-3">
         <button
           onClick={() => setDrawerOpen(true)}
-          className="flex min-h-[44px] shrink-0 items-center gap-2 px-4 py-2 rounded-xl bg-surf-gray-800 border border-line-gray-700 text-sm text-fg-gray-strong hover:bg-surf-gray-700 transition-colors"
+          className="ox-explore-action ox-explore-action--secondary flex min-h-[44px] shrink-0 items-center gap-2 px-4 py-2 rounded-xl bg-surf-gray-800 border border-line-gray-700 text-sm text-fg-gray-strong hover:bg-surf-gray-700 transition-colors"
           aria-label={`${t('jobsDir.filters')}${activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}`} data-track="ui.0302836077.8"
         >
           <SlidersHorizontal className="w-4 h-4" aria-hidden="true" />
@@ -671,7 +622,7 @@ export default function JobListPage() {
           <SortControls
             value={sort}
             onChange={setSort}
-            resultCount={pagination.total || filteredJobs.length}
+            resultCount={resultCount} partial={Boolean((postFiltered || localSort) && hasMore)}
             hasGeoFilter={filters.userLat !== null}
           />
         </div>
@@ -679,7 +630,7 @@ export default function JobListPage() {
 
       {/* Page body */}
       <main
-        className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8"
+        className="ox-directory-results max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8"
         id="main-content"
       >
         <div className="flex gap-8">
@@ -688,7 +639,7 @@ export default function JobListPage() {
             className="hidden lg:block w-72 flex-shrink-0"
             aria-label={t('jobsDir.filterAria')}
           >
-            <div className="sticky top-6">
+            <div className="ox-explore-panel ox-directory-filters sticky top-6">
               <FilterPanel
                 filters={filters}
                 onChange={updateFilters}
@@ -701,11 +652,11 @@ export default function JobListPage() {
           <div className="flex-1 min-w-0 space-y-5">
 
             {/* Sort + active tags - desktop */}
-            <div className="hidden lg:flex flex-col gap-3">
+            <div className="ox-explore-panel ox-directory-toolbar hidden lg:flex flex-col gap-3">
               <SortControls
                 value={sort}
                 onChange={setSort}
-                resultCount={pagination.total || filteredJobs.length}
+                resultCount={resultCount} partial={Boolean((postFiltered || localSort) && hasMore)}
                 hasGeoFilter={filters.userLat !== null}
               />
               <ActiveFilterTags filters={filters} onChange={updateFilters} />
@@ -719,7 +670,7 @@ export default function JobListPage() {
             {/* Grid */}
             {showSkeletons ? (
               <div
-                className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5"
+                className="ox-directory-grid grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5"
                 aria-busy="true"
                 aria-label={t('jobsDir.loadingAria')}
               >
@@ -728,17 +679,17 @@ export default function JobListPage() {
                 ))}
               </div>
             ) : error ? (
-              <div className="text-center py-16 text-fg-gray-muted">
+              <div className="ox-explore-state ox-directory-error text-center py-16 text-fg-gray-muted" role="alert">
                 <p className="text-lg font-medium text-fg-white mb-2">{t('errors.generic')}</p>
                 <p className="text-sm mb-4">{t('jobsDir.loadError')}</p>
                 <button
-                  onClick={() => fetchJobs(buildServerParams(filters, sort, 1))}
-                  className="px-6 py-2.5 rounded-xl bg-solid-brand hover:bg-solid-brand-hover text-on-solid font-medium text-sm transition-colors" data-track="ui.0302836077.9"
+                  onClick={directory.reload}
+                  className="ox-explore-action ox-explore-action--primary px-6 py-2.5 rounded-xl bg-solid-brand hover:bg-solid-brand-hover text-on-solid font-medium text-sm transition-colors" data-track="ui.0302836077.9"
                 >
                   {t('common.retry')}
                 </button>
               </div>
-            ) : filteredJobs.length === 0 ? (
+            ) : filteredJobs.length === 0 && !hasMore ? (
               <EmptyState
                 query={filters.query}
                 hasFilters={activeFilterCount > 0}
@@ -751,9 +702,9 @@ export default function JobListPage() {
             ) : (
               <>
                 <div
-                  className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5"
+                  className="ox-directory-grid grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5"
                   role="list"
-                  aria-label={t('jobsDir.resultsAria', { count: pagination.total || filteredJobs.length })}
+                  aria-label={t('jobsDir.resultsAria', { count: filteredJobs.length })}
                 >
                   {filteredJobs.map((job) => (
                     <div key={job.id} role="listitem">
@@ -765,15 +716,17 @@ export default function JobListPage() {
                   ))}
                 </div>
 
+                {!filteredJobs.length && hasMore && <p className="ox-explore-state">{t('jobsDir.noLoadedMatches')}</p>}
+                {directory.state === 'append-error' && <p role="alert">{t('jobsDir.loadError')}</p>}
                 {/* Show more */}
                 {hasMore && (
                   <div className="flex justify-center pt-4">
                     <button
                       onClick={handleShowMore}
                       disabled={loading}
-                      className="flex items-center gap-2 px-8 py-3 rounded-xl border border-line-gray-700 text-fg-gray hover:bg-surf-gray-800 hover:text-fg-white transition-colors text-sm font-medium disabled:opacity-85" data-track="ui.0302836077.10"
+                      className="ox-explore-action ox-explore-action--secondary flex items-center gap-2 px-8 py-3 rounded-xl border border-line-gray-700 text-fg-gray hover:bg-surf-gray-800 hover:text-fg-white transition-colors text-sm font-medium disabled:opacity-85" data-track="ui.0302836077.10"
                     >
-                      {loading ? t('common.loading') : t('jobsDir.showMore')}
+                      {loading ? t('common.loading') : directory.state === 'append-error' ? t('common.retry') : t('jobsDir.showMore')}
                       <ChevronDown className="w-4 h-4" aria-hidden="true" />
                     </button>
                   </div>
@@ -791,7 +744,7 @@ export default function JobListPage() {
       </main>
 
       {/* Mobile filter drawer */}
-      <FilterDrawer
+      <DirectoryDrawer namespace="jobsDir"
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
         activeCount={activeFilterCount}
@@ -801,7 +754,8 @@ export default function JobListPage() {
           onChange={updateFilters}
           onReset={resetFilters}
         />
-      </FilterDrawer>
+      </DirectoryDrawer>
+      </div>
     </PageShell>
   );
 }

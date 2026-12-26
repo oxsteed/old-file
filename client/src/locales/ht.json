@@ -9182,6 +9182,10 @@
     }
   },
   "helpersDir": {
+    "cityStateLabel": "Vil oswa eta",
+    "postalUnavailable": "Kòd postal {{zip}} pa ka sèvi pou rechèch san yon kote ki detèmine. Antre yon vil oswa eta.",
+    "addLocationHint": "Ajoute yon vil oswa eta pou jwenn founisè nan zòn ou.",
+    "loadedCount": "Ap montre {{count}} founisè ki chaje",
     "title": "Jwenn yon Pwofesyonèl Lokal",
     "subtitle": "Eksplore pwofesyonèl lokal verifye nan zòn ou",
     "searchPlaceholder": "Chèche pa ladrès oswa non…",
@@ -9330,6 +9334,8 @@
     "compareLimit": "Konpare jiska 3 edè"
   },
   "jobsDir": {
+    "loadedCount": "Ap montre {{count}} travay ki chaje",
+    "noLoadedMatches": "Pa gen travay ki koresponn nan paj ki chaje yo. Chaje plis pou kontinye chèche.",
     "metaTitle": "Gade travay ki disponib",
     "metaDescription": "Jwenn travay lokal pibliye pa pwopriyetè kay ak antrepriz. Fè òf sou travay ki ale ak konpetans, orè, ak bidjè ou.",
     "heroEyebrow": "Travay OxSteed",

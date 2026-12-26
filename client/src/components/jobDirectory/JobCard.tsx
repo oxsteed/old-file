@@ -12,7 +12,7 @@ import {
 import type { JobCardData } from '../../types/jobDirectory';
 import { translateJobCategory } from '../../utils/jobsTaxonomy';
 import CustomerReliabilityBadge from '../CustomerReliabilityBadge';
-import { formatMoney } from '../../lib/format';
+import { formatMajorExact, formatMinorExact, currencyCode } from '../../lib/creditCustomerRead';
 
 interface JobCardProps {
   job: JobCardData;
@@ -20,35 +20,20 @@ interface JobCardProps {
 }
 
 /** Format a budget range with safe fallbacks */
-function formatBudget(
-  min?: number | null,
-  max?: number | null,
-  t?: (key: string, opts?: Record<string, unknown>) => string,
-): string {
-  const hasMin = min != null && !Number.isNaN(Number(min)) && Number(min) > 0;
-  const hasMax = max != null && !Number.isNaN(Number(max)) && Number(max) > 0;
-
-  if (!hasMin && !hasMax) return t ? t('jobsDir.budgetTBD') : 'Budget TBD';
-  if (hasMin && !hasMax) {
-    const amount = formatMoney(Number(min), { minimumFractionDigits: 0, maximumFractionDigits: 0 });
-    return t ? t('jobsDir.budgetFrom', { amount }) : `From ${amount}`;
-  }
-  if (!hasMin && hasMax) {
-    const amount = formatMoney(Number(max), { minimumFractionDigits: 0, maximumFractionDigits: 0 });
-    return t ? t('jobsDir.budgetUpTo', { amount }) : `Up to ${amount}`;
-  }
-  if (Number(min) === Number(max)) {
-    const amount = formatMoney(Number(min), { minimumFractionDigits: 0, maximumFractionDigits: 0 });
-    return t ? t('jobsDir.budgetExact', { amount }) : amount;
-  }
-  const formattedMin = formatMoney(Number(min), { minimumFractionDigits: 0, maximumFractionDigits: 0 });
-  const formattedMax = formatMoney(Number(max), { minimumFractionDigits: 0, maximumFractionDigits: 0 });
-  return t
-    ? t('jobsDir.budgetBetween', {
-        min: formattedMin,
-        max: formattedMax,
-      })
-    : `${formattedMin} – ${formattedMax}`;
+function formatBudget(job: JobCardData, locale: string, t: (key: string, opts?: Record<string, unknown>) => string): string {
+  const currency = currencyCode(job.currencyCode);
+  if (!currency) return t('jobsDir.budgetTBD');
+  const amount = (minor: number | string | null | undefined, major: number | null | undefined) => {
+    if (minor != null) return formatMinorExact(minor, currency, locale);
+    return formatMajorExact(major, currency, locale);
+  };
+  const low = amount(job.budgetMinMinor, job.budgetMin);
+  const high = amount(job.budgetMaxMinor, job.budgetMax);
+  if (low === '—' && high === '—') return t('jobsDir.budgetTBD');
+  if (high === '—') return t('jobsDir.budgetFrom', { amount: low });
+  if (low === '—') return t('jobsDir.budgetUpTo', { amount: high });
+  if (low === high) return t('jobsDir.budgetExact', { amount: low });
+  return t('jobsDir.budgetBetween', { min: low, max: high });
 }
 
 function formatLocation(city?: string | null, state?: string | null, t?: (k: string) => string): string {
@@ -67,7 +52,7 @@ function daysSince(iso?: string): number | null {
 }
 
 const JobCard: React.FC<JobCardProps> = ({ job, highlightCategory }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const isExactMatch = highlightCategory && job.category === highlightCategory;
   const days = daysSince(job.createdAt);
   const postedLabel = days == null
@@ -140,7 +125,7 @@ const JobCard: React.FC<JobCardProps> = ({ job, highlightCategory }) => {
             {t('jobsDir.budgetLabel')}
           </p>
           <p className="text-sm font-semibold text-fg-white tabular-nums">
-            {formatBudget(job.budgetMin, job.budgetMax, t)}
+            {formatBudget(job, i18n.language, t)}
           </p>
         </div>
         <Link

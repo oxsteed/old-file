@@ -8881,6 +8881,10 @@
     }
   },
   "helpersDir": {
+    "cityStateLabel": "Ciudad o estado",
+    "postalUnavailable": "No se puede buscar el código postal {{zip}} sin una ubicación resuelta. Escribe una ciudad o estado.",
+    "addLocationHint": "Añade una ciudad o estado para buscar proveedores en tu zona.",
+    "loadedCount": "Se muestran {{count}} proveedores cargados",
     "title": "Encuentra un ayudante local",
     "subtitle": "Explora ayudantes locales verificados en tu área",
     "searchPlaceholder": "Buscar por habilidad o nombre…",
@@ -9029,6 +9033,8 @@
     "compareLimit": "Compara hasta 3 ayudantes"
   },
   "jobsDir": {
+    "loadedCount": "Se muestran {{count}} trabajos cargados",
+    "noLoadedMatches": "No hay trabajos coincidentes en las páginas cargadas. Carga más para seguir buscando.",
     "metaTitle": "Explorar trabajos abiertos",
     "metaDescription": "Encuentra trabajos locales publicados por dueños de hogares y empresas. Oferta por trabajos que coincidan con tus habilidades, horario y presupuesto.",
     "heroEyebrow": "Trabajos OxSteed",
