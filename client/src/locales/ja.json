@@ -58798,5 +58798,42 @@
     "incidentTypes": "インシデント種別（カンマ区切り。すべては *）",
     "fulfillmentMoveBackTitle": "カード発行手続きを戻す",
     "fulfillmentMoveBackConfirm": "このカードを{{status}}に戻しますか？これは、実際に行われる前にマークされた手順を修正する場合にのみ使用してください。すでに有効化されているカードは戻せません。"
+  },
+  "myCallbacks": {
+    "title": "コールバックリクエスト",
+    "subtitle": "あなたがリクエストしたコールバックと、それぞれの状況です。",
+    "emptyTitle": "まだコールバックリクエストはありません",
+    "emptyBody": "サポートに折り返しの電話をリクエストすると、ここに表示されます。",
+    "loadFailed": "コールバックリクエストを読み込めませんでした。もう一度お試しください。",
+    "window": "希望時間帯",
+    "timezone": "タイムゾーン",
+    "requestedOn": "リクエスト日",
+    "contactedOn": "連絡日",
+    "completedOn": "完了日",
+    "channelPhone": "電話",
+    "channelInApp": "アプリ内",
+    "status": {
+      "pending": "保留中",
+      "contacted": "連絡済み",
+      "completed": "完了",
+      "cancelled": "キャンセル済み"
+    }
+  },
+  "reservationRequest": {
+    "eyebrow": "ご来店プラン",
+    "steps": "予約リクエストの手順",
+    "visit": "ご来店内容",
+    "contact": "連絡先",
+    "arrival": "到着日時",
+    "departure": "出発日時",
+    "editVisit": "来店内容を編集",
+    "contactHint": "レストランから返信できるよう、電話番号またはメールアドレスを追加してください。",
+    "contactRequired": "続行するには電話番号またはメールアドレスを追加してください。",
+    "addNote": "メモを追加（任意）",
+    "notePlaceholder": "バリアフリーのご要望、特別な記念日、その他ご希望など…",
+    "continue": "続行",
+    "invalidWindow": "到着時刻より後の出発時刻を選択してください。",
+    "bookingAs": "{{name}}（{{contact}}）として予約しています。",
+    "changeContact": "変更"
   }
 }

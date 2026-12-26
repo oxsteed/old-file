@@ -58823,5 +58823,42 @@
     "incidentTypes": "Vorfallstypen (kommagetrennt; * für alle)",
     "fulfillmentMoveBackTitle": "Kartenerfüllung zurücksetzen",
     "fulfillmentMoveBackConfirm": "Diese Karte auf {{status}} zurücksetzen? Verwenden Sie dies nur, um einen Schritt zu korrigieren, der markiert wurde, bevor er stattgefunden hat. Eine bereits aktive Karte kann nicht zurückgesetzt werden."
+  },
+  "myCallbacks": {
+    "title": "Meine Rückrufanfragen",
+    "subtitle": "Rückrufanfragen, die Sie gestellt haben, und der aktuelle Stand jeder Anfrage.",
+    "emptyTitle": "Noch keine Rückrufanfragen",
+    "emptyBody": "Wenn Sie den Support um einen Rückruf bitten, erscheint Ihre Anfrage hier.",
+    "loadFailed": "Ihre Rückrufanfragen konnten nicht geladen werden. Bitte versuchen Sie es erneut.",
+    "window": "Zeitfenster",
+    "timezone": "Zeitzone",
+    "requestedOn": "Angefordert",
+    "contactedOn": "Kontaktiert",
+    "completedOn": "Abgeschlossen",
+    "channelPhone": "Telefonanruf",
+    "channelInApp": "In-App",
+    "status": {
+      "pending": "Ausstehend",
+      "contacted": "Kontaktiert",
+      "completed": "Abgeschlossen",
+      "cancelled": "Abgebrochen"
+    }
+  },
+  "reservationRequest": {
+    "eyebrow": "Planen Sie Ihren Besuch",
+    "steps": "Schritte der Reservierungsanfrage",
+    "visit": "Ihr Besuch",
+    "contact": "Kontaktdaten",
+    "arrival": "Ankunftsdatum & Uhrzeit",
+    "departure": "Abreisedatum & Uhrzeit",
+    "editVisit": "Besuchsdetails bearbeiten",
+    "contactHint": "Fügen Sie eine Telefonnummer oder E-Mail-Adresse hinzu, damit das Restaurant antworten kann.",
+    "contactRequired": "Fügen Sie eine Telefonnummer oder E-Mail-Adresse hinzu, um fortzufahren.",
+    "addNote": "Notiz hinzufügen (optional)",
+    "notePlaceholder": "Barrierefreiheit, ein besonderer Anlass oder sonstige Hinweise…",
+    "continue": "Weiter",
+    "invalidWindow": "Wählen Sie eine Abreisezeit nach Ihrer Ankunft.",
+    "bookingAs": "Buchung als {{name}} ({{contact}}).",
+    "changeContact": "Ändern"
   }
 }

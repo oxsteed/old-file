@@ -58798,5 +58798,42 @@
     "incidentTypes": "Aina za matukio (zimetenganishwa kwa koma; * kwa zote)",
     "fulfillmentMoveBackTitle": "Rudisha utekelezaji wa kadi nyuma",
     "fulfillmentMoveBackConfirm": "Rudisha kadi hii hadi {{status}}? Tumia hii tu kurekebisha hatua iliyowekwa alama kabla ya kutokea. Kadi ambayo tayari inatumika haiwezi kurudishwa nyuma."
+  },
+  "myCallbacks": {
+    "title": "Maombi yangu ya kupigiwa simu",
+    "subtitle": "Maombi ya kupigiwa simu uliyofanya na hali ya kila moja.",
+    "emptyTitle": "Hakuna maombi ya kupigiwa simu bado",
+    "emptyBody": "Unapoomba usaidizi wakupigie simu, ombi lako litaonekana hapa.",
+    "loadFailed": "Imeshindwa kupakia maombi yako ya kupigiwa simu. Tafadhali jaribu tena.",
+    "window": "Dirisha",
+    "timezone": "Saa za eneo",
+    "requestedOn": "Iliombwa",
+    "contactedOn": "Aliwasiliana",
+    "completedOn": "Imekamilika",
+    "channelPhone": "Simu",
+    "channelInApp": "Ndani ya programu",
+    "status": {
+      "pending": "Inasubiri",
+      "contacted": "Amewasiliana",
+      "completed": "Imekamilika",
+      "cancelled": "Imeghairiwa"
+    }
+  },
+  "reservationRequest": {
+    "eyebrow": "Panga ziara yako",
+    "steps": "Hatua za ombi la kuweka nafasi",
+    "visit": "Ziara yako",
+    "contact": "Maelezo ya mawasiliano",
+    "arrival": "Tarehe na saa ya kuwasili",
+    "departure": "Tarehe na saa ya kuondoka",
+    "editVisit": "Badilisha maelezo ya ziara",
+    "contactHint": "Ongeza nambari ya simu au barua pepe ili mgahawa uweze kujibu.",
+    "contactRequired": "Ongeza nambari ya simu au barua pepe ili kuendelea.",
+    "addNote": "Ongeza maelezo (hiari)",
+    "notePlaceholder": "Mahitaji ya ufikiaji, tukio maalum, au kitu kingine chochote…",
+    "continue": "Endelea",
+    "invalidWindow": "Chagua muda wa kuondoka baada ya kuwasili kwako.",
+    "bookingAs": "Unaweka nafasi kama {{name}} ({{contact}}).",
+    "changeContact": "Badilisha"
   }
 }

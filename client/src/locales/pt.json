@@ -58799,5 +58799,42 @@
     "incidentTypes": "Tipos de incidente (separados por vírgula; * para todos)",
     "fulfillmentMoveBackTitle": "Mover o processamento do cartão de volta",
     "fulfillmentMoveBackConfirm": "Mover este cartão de volta para {{status}}? Use isso apenas para corrigir uma etapa que foi marcada antes de acontecer. Um cartão que já está ativo não pode ser movido de volta."
+  },
+  "myCallbacks": {
+    "title": "Minhas solicitações de ligação de retorno",
+    "subtitle": "Solicitações de ligação de retorno que você fez e a situação de cada uma.",
+    "emptyTitle": "Nenhuma solicitação de ligação de retorno ainda",
+    "emptyBody": "Quando você pedir ao suporte que ligue de volta para você, sua solicitação aparecerá aqui.",
+    "loadFailed": "Não foi possível carregar suas solicitações de ligação de retorno. Tente novamente.",
+    "window": "Janela",
+    "timezone": "Fuso horário",
+    "requestedOn": "Solicitado",
+    "contactedOn": "Contatado",
+    "completedOn": "Concluído",
+    "channelPhone": "Ligação telefônica",
+    "channelInApp": "No aplicativo",
+    "status": {
+      "pending": "Pendente",
+      "contacted": "Contatado",
+      "completed": "Concluído",
+      "cancelled": "Cancelado"
+    }
+  },
+  "reservationRequest": {
+    "eyebrow": "Planeje sua visita",
+    "steps": "Etapas da solicitação de reserva",
+    "visit": "Sua visita",
+    "contact": "Dados de contato",
+    "arrival": "Data e hora de chegada",
+    "departure": "Data e hora de saída",
+    "editVisit": "Editar detalhes da visita",
+    "contactHint": "Adicione um número de telefone ou e-mail para que o restaurante possa responder.",
+    "contactRequired": "Adicione um número de telefone ou e-mail para continuar.",
+    "addNote": "Adicionar uma observação (opcional)",
+    "notePlaceholder": "Necessidades de acessibilidade, uma ocasião especial ou qualquer outra coisa…",
+    "continue": "Continuar",
+    "invalidWindow": "Escolha um horário de saída posterior à sua chegada.",
+    "bookingAs": "Reservando como {{name}} ({{contact}}).",
+    "changeContact": "Alterar"
   }
 }

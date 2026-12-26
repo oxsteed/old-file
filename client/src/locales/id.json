@@ -58824,5 +58824,42 @@
     "incidentTypes": "Jenis insiden (dipisahkan koma; * untuk semua)",
     "fulfillmentMoveBackTitle": "Pindahkan pemenuhan kartu kembali",
     "fulfillmentMoveBackConfirm": "Pindahkan kartu ini kembali ke {{status}}? Gunakan ini hanya untuk memperbaiki langkah yang ditandai sebelum terjadi. Kartu yang sudah aktif tidak dapat dipindahkan kembali."
+  },
+  "myCallbacks": {
+    "title": "Permintaan panggilan balik saya",
+    "subtitle": "Permintaan panggilan balik yang telah Anda buat dan status masing-masing.",
+    "emptyTitle": "Belum ada permintaan panggilan balik",
+    "emptyBody": "Saat Anda meminta dukungan untuk menghubungi Anda kembali, permintaan Anda akan muncul di sini.",
+    "loadFailed": "Tidak dapat memuat permintaan panggilan balik Anda. Silakan coba lagi.",
+    "window": "Jangka waktu",
+    "timezone": "Zona waktu",
+    "requestedOn": "Diminta",
+    "contactedOn": "Dihubungi",
+    "completedOn": "Selesai",
+    "channelPhone": "Panggilan telepon",
+    "channelInApp": "Dalam aplikasi",
+    "status": {
+      "pending": "Menunggu",
+      "contacted": "Dihubungi",
+      "completed": "Selesai",
+      "cancelled": "Dibatalkan"
+    }
+  },
+  "reservationRequest": {
+    "eyebrow": "Rencanakan kunjungan Anda",
+    "steps": "Langkah-langkah permintaan reservasi",
+    "visit": "Kunjungan Anda",
+    "contact": "Detail kontak",
+    "arrival": "Tanggal & waktu kedatangan",
+    "departure": "Tanggal & waktu keberangkatan",
+    "editVisit": "Ubah detail kunjungan",
+    "contactHint": "Tambahkan nomor telepon atau email agar restoran dapat membalas.",
+    "contactRequired": "Tambahkan nomor telepon atau email untuk melanjutkan.",
+    "addNote": "Tambahkan catatan (opsional)",
+    "notePlaceholder": "Kebutuhan aksesibilitas, acara khusus, atau hal lainnya…",
+    "continue": "Lanjutkan",
+    "invalidWindow": "Pilih waktu keberangkatan setelah waktu kedatangan Anda.",
+    "bookingAs": "Memesan sebagai {{name}} ({{contact}}).",
+    "changeContact": "Ubah"
   }
 }

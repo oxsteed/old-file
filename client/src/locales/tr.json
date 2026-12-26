@@ -58824,5 +58824,42 @@
     "incidentTypes": "Olay türleri (virgülle ayırın; tümü için *)",
     "fulfillmentMoveBackTitle": "Kart teslimini geri al",
     "fulfillmentMoveBackConfirm": "Bu kart {{status}} durumuna geri alınsın mı? Bunu yalnızca gerçekleşmeden önce işaretlenmiş bir adımı düzeltmek için kullanın. Zaten etkin olan bir kart geri alınamaz."
+  },
+  "myCallbacks": {
+    "title": "Geri arama isteklerim",
+    "subtitle": "Yaptığınız geri arama istekleri ve her birinin durumu.",
+    "emptyTitle": "Henüz geri arama isteği yok",
+    "emptyBody": "Destekten sizi geri aramasını istediğinizde isteğiniz burada görünür.",
+    "loadFailed": "Geri arama istekleriniz yüklenemedi. Lütfen tekrar deneyin.",
+    "window": "Zaman aralığı",
+    "timezone": "Saat dilimi",
+    "requestedOn": "Talep edildi",
+    "contactedOn": "İletişim kuruldu",
+    "completedOn": "Tamamlandı",
+    "channelPhone": "Telefon araması",
+    "channelInApp": "Uygulama içi",
+    "status": {
+      "pending": "Beklemede",
+      "contacted": "İletişim kuruldu",
+      "completed": "Tamamlandı",
+      "cancelled": "İptal edildi"
+    }
+  },
+  "reservationRequest": {
+    "eyebrow": "Ziyaretinizi planlayın",
+    "steps": "Rezervasyon isteği adımları",
+    "visit": "Ziyaretiniz",
+    "contact": "İletişim bilgileri",
+    "arrival": "Varış tarihi ve saati",
+    "departure": "Ayrılış tarihi ve saati",
+    "editVisit": "Ziyaret ayrıntılarını düzenle",
+    "contactHint": "Restoranın size yanıt verebilmesi için bir telefon numarası veya e-posta ekleyin.",
+    "contactRequired": "Devam etmek için bir telefon numarası veya e-posta ekleyin.",
+    "addNote": "Not ekle (isteğe bağlı)",
+    "notePlaceholder": "Erişilebilirlik ihtiyaçları, özel bir gün veya başka bir şey…",
+    "continue": "Devam et",
+    "invalidWindow": "Varışınızdan sonra bir ayrılış saati seçin.",
+    "bookingAs": "{{name}} ({{contact}}) olarak rezervasyon yapılıyor.",
+    "changeContact": "Değiştir"
   }
 }

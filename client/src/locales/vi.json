@@ -58799,5 +58799,42 @@
     "incidentTypes": "Loại sự cố (phân tách bằng dấu phẩy; * cho tất cả)",
     "fulfillmentMoveBackTitle": "Chuyển hoàn tất thẻ trở lại",
     "fulfillmentMoveBackConfirm": "Chuyển thẻ này trở lại {{status}}? Chỉ dùng việc này để sửa một bước đã bị đánh dấu trước khi nó diễn ra. Thẻ đã hoạt động không thể chuyển trở lại."
+  },
+  "myCallbacks": {
+    "title": "Yêu cầu gọi lại của tôi",
+    "subtitle": "Các yêu cầu gọi lại bạn đã gửi và trạng thái của từng yêu cầu.",
+    "emptyTitle": "Chưa có yêu cầu gọi lại nào",
+    "emptyBody": "Khi bạn yêu cầu bộ phận hỗ trợ gọi lại cho bạn, yêu cầu của bạn sẽ hiển thị tại đây.",
+    "loadFailed": "Không thể tải các yêu cầu gọi lại của bạn. Vui lòng thử lại.",
+    "window": "Khung giờ",
+    "timezone": "Múi giờ",
+    "requestedOn": "Đã yêu cầu",
+    "contactedOn": "Đã liên hệ",
+    "completedOn": "Đã hoàn thành",
+    "channelPhone": "Cuộc gọi điện thoại",
+    "channelInApp": "Trong ứng dụng",
+    "status": {
+      "pending": "Đang chờ",
+      "contacted": "Đã liên hệ",
+      "completed": "Đã hoàn thành",
+      "cancelled": "Đã hủy"
+    }
+  },
+  "reservationRequest": {
+    "eyebrow": "Lên kế hoạch cho chuyến thăm của bạn",
+    "steps": "Các bước yêu cầu đặt chỗ",
+    "visit": "Chuyến thăm của bạn",
+    "contact": "Thông tin liên hệ",
+    "arrival": "Ngày & giờ đến",
+    "departure": "Ngày & giờ đi",
+    "editVisit": "Chỉnh sửa thông tin chuyến thăm",
+    "contactHint": "Thêm số điện thoại hoặc email để nhà hàng có thể phản hồi.",
+    "contactRequired": "Thêm số điện thoại hoặc email để tiếp tục.",
+    "addNote": "Thêm ghi chú (không bắt buộc)",
+    "notePlaceholder": "Nhu cầu hỗ trợ tiếp cận, dịp đặc biệt, hoặc bất kỳ điều gì khác…",
+    "continue": "Tiếp tục",
+    "invalidWindow": "Chọn giờ đi sau giờ đến của bạn.",
+    "bookingAs": "Đặt chỗ với tên {{name}} ({{contact}}).",
+    "changeContact": "Thay đổi"
   }
 }

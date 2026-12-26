@@ -58799,5 +58799,42 @@
     "incidentTypes": "事件类型（以逗号分隔；* 表示全部）",
     "fulfillmentMoveBackTitle": "移回卡片履约",
     "fulfillmentMoveBackConfirm": "将此卡片移回 {{status}}？仅用于更正在实际完成前就被标记的步骤。已激活的卡片无法移回。"
+  },
+  "myCallbacks": {
+    "title": "我的回电请求",
+    "subtitle": "您提交的回电请求及其当前状态。",
+    "emptyTitle": "暂无回电请求",
+    "emptyBody": "当您请求客服回电时，您的请求会显示在这里。",
+    "loadFailed": "无法加载您的回电请求。请重试。",
+    "window": "时间窗口",
+    "timezone": "时区",
+    "requestedOn": "请求时间",
+    "contactedOn": "联系时间",
+    "completedOn": "完成时间",
+    "channelPhone": "电话通话",
+    "channelInApp": "应用内",
+    "status": {
+      "pending": "待处理",
+      "contacted": "已联系",
+      "completed": "已完成",
+      "cancelled": "已取消"
+    }
+  },
+  "reservationRequest": {
+    "eyebrow": "规划您的到访",
+    "steps": "预订申请步骤",
+    "visit": "您的到访",
+    "contact": "联系方式",
+    "arrival": "到达日期和时间",
+    "departure": "离开日期和时间",
+    "editVisit": "编辑到访详情",
+    "contactHint": "添加电话号码或电子邮箱，以便餐厅回复您。",
+    "contactRequired": "添加电话号码或电子邮箱以继续。",
+    "addNote": "添加备注（可选）",
+    "notePlaceholder": "无障碍需求、特殊场合，或其他任何事项…",
+    "continue": "继续",
+    "invalidWindow": "请选择晚于到达时间的离开时间。",
+    "bookingAs": "以 {{name}}（{{contact}}）的身份预订。",
+    "changeContact": "更改"
   }
 }

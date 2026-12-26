@@ -58799,5 +58799,42 @@
     "incidentTypes": "사고 유형 (쉼표로 구분; 전체는 *)",
     "fulfillmentMoveBackTitle": "카드 발급 단계 되돌리기",
     "fulfillmentMoveBackConfirm": "이 카드를 {{status}}(으)로 되돌리시겠습니까? 이는 실제로 일어나기 전에 표시된 단계를 정정할 때만 사용하세요. 이미 활성화된 카드는 되돌릴 수 없습니다."
+  },
+  "myCallbacks": {
+    "title": "내 콜백 요청",
+    "subtitle": "내가 요청한 콜백과 각 요청의 진행 상황입니다.",
+    "emptyTitle": "아직 콜백 요청이 없습니다",
+    "emptyBody": "고객지원에 콜백을 요청하면 여기에 표시됩니다.",
+    "loadFailed": "콜백 요청을 불러올 수 없습니다. 다시 시도해 주세요.",
+    "window": "연락 가능 시간",
+    "timezone": "시간대",
+    "requestedOn": "요청일",
+    "contactedOn": "연락일",
+    "completedOn": "완료일",
+    "channelPhone": "전화 통화",
+    "channelInApp": "앱 내 메시지",
+    "status": {
+      "pending": "대기 중",
+      "contacted": "연락 완료",
+      "completed": "완료",
+      "cancelled": "취소됨"
+    }
+  },
+  "reservationRequest": {
+    "eyebrow": "방문 계획하기",
+    "steps": "예약 요청 단계",
+    "visit": "방문 정보",
+    "contact": "연락처 정보",
+    "arrival": "도착 날짜 및 시간",
+    "departure": "출발 날짜 및 시간",
+    "editVisit": "방문 정보 수정",
+    "contactHint": "음식점에서 답변할 수 있도록 전화번호나 이메일을 추가하세요.",
+    "contactRequired": "계속하려면 전화번호나 이메일을 추가하세요.",
+    "addNote": "메모 추가 (선택 사항)",
+    "notePlaceholder": "접근성 요구 사항, 특별한 기념일, 기타 사항…",
+    "continue": "계속",
+    "invalidWindow": "도착 시간 이후의 출발 시간을 선택하세요.",
+    "bookingAs": "{{name}}({{contact}}) 님으로 예약 중입니다.",
+    "changeContact": "변경"
   }
 }

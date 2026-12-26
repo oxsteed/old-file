@@ -58799,5 +58799,42 @@
     "incidentTypes": "Tipi di incidente (separati da virgola; * per tutti)",
     "fulfillmentMoveBackTitle": "Sposta indietro l'evasione della carta",
     "fulfillmentMoveBackConfirm": "Spostare questa carta indietro a {{status}}? Usalo solo per correggere un passaggio contrassegnato prima che avvenisse. Una carta già attiva non può essere spostata indietro."
+  },
+  "myCallbacks": {
+    "title": "Le mie richieste di richiamata",
+    "subtitle": "Le richieste di richiamata che hai inviato e lo stato di ciascuna.",
+    "emptyTitle": "Ancora nessuna richiesta di richiamata",
+    "emptyBody": "Quando chiedi al supporto di richiamarti, la tua richiesta apparirà qui.",
+    "loadFailed": "Impossibile caricare le tue richieste di richiamata. Riprova.",
+    "window": "Fascia oraria",
+    "timezone": "Fuso orario",
+    "requestedOn": "Richiesta",
+    "contactedOn": "Contattato",
+    "completedOn": "Completato",
+    "channelPhone": "Telefonata",
+    "channelInApp": "In-app",
+    "status": {
+      "pending": "In attesa",
+      "contacted": "Contattato",
+      "completed": "Completato",
+      "cancelled": "Annullato"
+    }
+  },
+  "reservationRequest": {
+    "eyebrow": "Pianifica la tua visita",
+    "steps": "Passaggi della richiesta di prenotazione",
+    "visit": "La tua visita",
+    "contact": "Dati di contatto",
+    "arrival": "Data e ora di arrivo",
+    "departure": "Data e ora di partenza",
+    "editVisit": "Modifica i dettagli della visita",
+    "contactHint": "Aggiungi un numero di telefono o un indirizzo email in modo che il ristorante possa risponderti.",
+    "contactRequired": "Aggiungi un numero di telefono o un indirizzo email per continuare.",
+    "addNote": "Aggiungi una nota (facoltativo)",
+    "notePlaceholder": "Esigenze di accessibilità, un'occasione speciale o qualsiasi altra cosa…",
+    "continue": "Continua",
+    "invalidWindow": "Scegli un orario di partenza successivo all'arrivo.",
+    "bookingAs": "Prenotazione come {{name}} ({{contact}}).",
+    "changeContact": "Modifica"
   }
 }
