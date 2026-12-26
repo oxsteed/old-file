@@ -57282,5 +57282,69 @@
     },
     "title": "Pembayaran afiliasi",
     "total": "{{total}} pembayaran"
+  },
+  "adminChargebacks": {
+    "amount": "Jumlah: {{amount}}",
+    "autoSubmitNote": "Tugas otomatis sudah mengirim bukti sebelum batas waktu. Gunakan halaman ini untuk meninjau chargeback yang terbuka dan mengirim secara manual bila diperlukan.",
+    "autoSubmitted": "Terkirim otomatis",
+    "cancelSubmit": "Batal",
+    "dispute": "Chargeback {{id}}",
+    "dueBy": "Batas waktu bukti: {{date}}",
+    "empty": "Tidak ada chargeback dalam tampilan ini.",
+    "lastError": "Kesalahan terakhir: {{error}}",
+    "loadFailed": "Gagal memuat chargeback.",
+    "notSubmitted": "Belum dikirim",
+    "noteLabel": "Catatan (opsional)",
+    "notePlaceholder": "Teks tambahan untuk disertakan bersama bukti, jika ada",
+    "reason": "Alasan: {{reason}}",
+    "reviewSubmit": "Tinjau pengiriman",
+    "showAll": "Semua",
+    "showOpen": "Terbuka",
+    "submissions": "Pengiriman: {{count}}",
+    "submit": "Kirim bukti",
+    "submitConfirmBody": "Ini akan mengirim bukti yang telah disiapkan untuk {{id}} ke Stripe. Bukti yang sudah dikirim tidak dapat dikirim lagi.",
+    "submitConfirmTitle": "Kirim bukti?",
+    "submitFailed": "Gagal mengirim bukti.",
+    "submitTitle": "Kirim bukti",
+    "submittedAt": "Terkirim: {{date}}",
+    "submittedNotice": "Bukti terkirim untuk {{id}}.",
+    "submitting": "Mengirim...",
+    "subtitle": "Chargeback Stripe yang menunggu bukti. Kirim bukti secara manual untuk chargeback yang memerlukan tanggapan.",
+    "title": "Chargeback"
+  },
+  "profileVisibilityAppeal": {
+    "alreadyPending": "Banding untuk profil ini sudah menunggu peninjauan.",
+    "appealButton": "Ajukan banding atas penangguhan ini",
+    "blockersNote": "Halaman Anda telah diterbitkan, tetapi pelanggan tidak dapat memesan hingga item di bawah ini diperbaiki. Menjeda layanan tidak membatalkan penerbitan halaman Anda.",
+    "cancelButton": "Batal",
+    "hiddenNotice": "OxSteed telah menyembunyikan profil ini dari daftar publik. Anda dapat mengajukan banding atas penangguhan di bawah ini.",
+    "hiddenReason": "Alasan yang diberikan: {{reason}}.",
+    "messageLabel": "Mengapa penangguhan ini harus dicabut?",
+    "messagePlaceholder": "Jelaskan apa yang berubah atau mengapa penangguhan ini tidak seharusnya berlaku. Bersikaplah spesifik dan jujur.",
+    "messageTooShort": "Harap tulis setidaknya 10 karakter agar peninjau memahami banding Anda.",
+    "notHidden": "Profil ini tidak berada dalam penangguhan visibilitas admin, jadi tidak ada yang perlu dibanding.",
+    "notHiddenNotice": "Profil ini tidak lagi berada dalam penangguhan visibilitas admin.",
+    "reason": {
+      "admin_decision": "Keputusan admin",
+      "incomplete_profile": "Profil tidak lengkap",
+      "non_compliance": "Ketidakpatuhan",
+      "other": "Lainnya"
+    },
+    "reviewNote": "Catatan peninjau: {{note}}",
+    "status": {
+      "approved": "Banding disetujui. Penangguhan telah dicabut.",
+      "denied": "Banding ditolak. Penangguhan tetap berlaku.",
+      "pending": "Banding menunggu peninjauan."
+    },
+    "submitButton": "Kirim banding",
+    "submitFailed": "Gagal mengirim banding Anda. Silakan coba lagi.",
+    "submitted": "Banding Anda telah dikirim. Admin yang tidak menyembunyikan profil Anda akan meninjaunya.",
+    "submitting": "Mengirim...",
+    "title": "Visibilitas profil",
+    "type": {
+      "business": "Profil bisnis",
+      "helper": "Profil helper",
+      "restaurant": "Profil restoran"
+    }
   }
 }

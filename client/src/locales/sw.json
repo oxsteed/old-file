@@ -57256,5 +57256,69 @@
       "failed": "Imeshindwa",
       "reversed": "Imerejeshwa"
     }
+  },
+  "adminChargebacks": {
+    "title": "Urejeshaji Malipo",
+    "subtitle": "Malipo yaliyorejeshwa ya Stripe yanayosubiri ushahidi. Wasilisha ushahidi mwenyewe kwa urejeshaji malipo unaohitaji jibu.",
+    "autoSubmitNote": "Kazi ya kiotomatiki tayari huwasilisha ushahidi kabla ya tarehe ya mwisho. Tumia ukurasa huu kukagua malipo yaliyorejeshwa yaliyo wazi na kuwasilisha mwenyewe inapohitajika.",
+    "empty": "Hakuna malipo yaliyorejeshwa katika mwonekano huu.",
+    "loadFailed": "Imeshindwa kupakia malipo yaliyorejeshwa.",
+    "showOpen": "Wazi",
+    "showAll": "Yote",
+    "submit": "Wasilisha ushahidi",
+    "submitTitle": "Wasilisha ushahidi",
+    "noteLabel": "Kumbuka (si lazima)",
+    "notePlaceholder": "Maandishi ya ziada ya kujumuisha pamoja na ushahidi, ikiwa yapo",
+    "reviewSubmit": "Kagua uwasilishaji",
+    "cancelSubmit": "Ghairi",
+    "submitConfirmTitle": "Wasilisha ushahidi?",
+    "submitConfirmBody": "Hii itawasilisha ushahidi ulioandaliwa wa {{id}} kwa Stripe. Ushahidi ambao tayari umewasilishwa hauwezi kuwasilishwa tena.",
+    "submittedNotice": "Ushahidi umewasilishwa kwa {{id}}.",
+    "submitFailed": "Imeshindwa kuwasilisha ushahidi.",
+    "submitting": "Inawasilisha...",
+    "dispute": "Urejeshaji malipo {{id}}",
+    "amount": "Kiasi: {{amount}}",
+    "reason": "Sababu: {{reason}}",
+    "dueBy": "Ushahidi unahitajika kufikia: {{date}}",
+    "submittedAt": "Imewasilishwa: {{date}}",
+    "notSubmitted": "Haijawasilishwa",
+    "submissions": "Mawasilisho: {{count}}",
+    "autoSubmitted": "Imewasilishwa kiotomatiki",
+    "lastError": "Hitilafu ya mwisho: {{error}}"
+  },
+  "profileVisibilityAppeal": {
+    "title": "Mwonekano wa wasifu",
+    "hiddenNotice": "OxSteed imeficha wasifu huu kwenye orodha za umma. Unaweza kukata rufaa dhidi ya kikwazo hiki hapa chini.",
+    "hiddenReason": "Sababu iliyotolewa: {{reason}}.",
+    "notHiddenNotice": "Wasifu huu hauko tena chini ya kikwazo cha mwonekano cha msimamizi.",
+    "appealButton": "Kata rufaa dhidi ya kikwazo hiki",
+    "messageLabel": "Kwa nini kikwazo kiondolewe?",
+    "messagePlaceholder": "Eleza kilichobadilika au kwa nini kikwazo hakipaswi kutumika. Kuwa mahususi na mkweli.",
+    "submitButton": "Wasilisha rufaa",
+    "submitting": "Inawasilisha...",
+    "cancelButton": "Ghairi",
+    "submitted": "Rufaa yako imewasilishwa. Msimamizi ambaye hakuficha wasifu wako ataikagua.",
+    "messageTooShort": "Tafadhali andika angalau herufi 10 ili mkaguzi aelewe rufaa yako.",
+    "alreadyPending": "Rufaa ya wasifu huu tayari inasubiri ukaguzi.",
+    "notHidden": "Wasifu huu hauko chini ya kikwazo cha mwonekano cha msimamizi, kwa hivyo hakuna cha kukata rufaa.",
+    "submitFailed": "Imeshindwa kuwasilisha rufaa yako. Tafadhali jaribu tena.",
+    "reviewNote": "Dokezo la mkaguzi: {{note}}",
+    "type": {
+      "helper": "Wasifu wa msaidizi",
+      "business": "Wasifu wa biashara",
+      "restaurant": "Wasifu wa mgahawa"
+    },
+    "reason": {
+      "incomplete_profile": "Wasifu haujakamilika",
+      "non_compliance": "Kutofuata masharti",
+      "admin_decision": "Uamuzi wa msimamizi",
+      "other": "Nyingine"
+    },
+    "status": {
+      "pending": "Rufaa inasubiri ukaguzi.",
+      "approved": "Rufaa imekubaliwa. Kikwazo kimeondolewa.",
+      "denied": "Rufaa imekataliwa. Kikwazo kinaendelea kutumika."
+    },
+    "blockersNote": "Ukurasa wako umechapishwa, lakini wateja hawawezi kuweka nafasi hadi vipengee vilivyo hapa chini virekebishwe. Kusitisha huduma hakubatilishi uchapishaji wa ukurasa wako."
   }
 }

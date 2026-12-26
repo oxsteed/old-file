@@ -57257,5 +57257,69 @@
     },
     "title": "联盟付款",
     "total": "共 {{total}} 笔付款"
+  },
+  "adminChargebacks": {
+    "title": "拒付",
+    "subtitle": "等待提交证据的 Stripe 拒付。对于需要回复的拒付，可手动提交证据。",
+    "autoSubmitNote": "系统已有一个自动任务会在截止日期前提交证据。使用此页面查看未处理的拒付，并在需要时手动提交。",
+    "empty": "此视图中没有拒付。",
+    "loadFailed": "无法加载拒付。",
+    "showOpen": "待处理",
+    "showAll": "全部",
+    "submit": "提交证据",
+    "submitTitle": "提交证据",
+    "noteLabel": "备注（可选）",
+    "notePlaceholder": "随证据一同提交的补充文字（如有）",
+    "reviewSubmit": "检查提交内容",
+    "cancelSubmit": "取消",
+    "submitConfirmTitle": "提交证据？",
+    "submitConfirmBody": "这会将 {{id}} 已暂存的证据提交给 Stripe。已提交过的证据无法再次提交。",
+    "submittedNotice": "已为 {{id}} 提交证据。",
+    "submitFailed": "无法提交证据。",
+    "submitting": "正在提交...",
+    "dispute": "拒付 {{id}}",
+    "amount": "金额：{{amount}}",
+    "reason": "原因：{{reason}}",
+    "dueBy": "证据截止日期：{{date}}",
+    "submittedAt": "提交时间：{{date}}",
+    "notSubmitted": "未提交",
+    "submissions": "提交次数：{{count}}",
+    "autoSubmitted": "自动提交",
+    "lastError": "最近错误：{{error}}"
+  },
+  "profileVisibilityAppeal": {
+    "title": "资料可见性",
+    "hiddenNotice": "OxSteed 已将此资料从公开列表中隐藏。您可以在下方对该隐藏提出申诉。",
+    "hiddenReason": "给出的原因：{{reason}}。",
+    "notHiddenNotice": "此资料已不再处于管理员可见性隐藏状态。",
+    "appealButton": "对此隐藏提出申诉",
+    "messageLabel": "为什么应解除该隐藏？",
+    "messagePlaceholder": "请说明发生了哪些变化，或为什么该隐藏不应适用。请具体且如实说明。",
+    "submitButton": "提交申诉",
+    "submitting": "正在提交...",
+    "cancelButton": "取消",
+    "submitted": "您的申诉已提交。将由一位未隐藏您资料的管理员进行审核。",
+    "messageTooShort": "请至少填写 10 个字符，以便审核人理解您的申诉。",
+    "alreadyPending": "此资料已有一项申诉正在等待审核。",
+    "notHidden": "此资料未处于管理员可见性隐藏状态，因此没有可申诉的内容。",
+    "submitFailed": "无法提交您的申诉。请重试。",
+    "reviewNote": "审核人备注：{{note}}",
+    "type": {
+      "helper": "帮手资料",
+      "business": "企业资料",
+      "restaurant": "餐厅资料"
+    },
+    "reason": {
+      "incomplete_profile": "资料不完整",
+      "non_compliance": "不合规",
+      "admin_decision": "管理员决定",
+      "other": "其他"
+    },
+    "status": {
+      "pending": "申诉等待审核中。",
+      "approved": "申诉已批准。隐藏已解除。",
+      "denied": "申诉被驳回。隐藏仍然有效。"
+    },
+    "blockersNote": "您的页面已发布，但在修复下方项目之前，客户无法预订。暂停某项服务不会取消发布您的页面。"
   }
 }

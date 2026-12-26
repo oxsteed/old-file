@@ -57281,5 +57281,69 @@
       "failed": "Fehlgeschlagen",
       "reversed": "Zurückgebucht"
     }
+  },
+  "adminChargebacks": {
+    "amount": "Betrag: {{amount}}",
+    "autoSubmitNote": "Ein automatischer Job reicht Nachweise bereits vor der Frist ein. Nutzen Sie diese Seite, um offene Rückbuchungen zu prüfen und bei Bedarf manuell einzureichen.",
+    "autoSubmitted": "Automatisch eingereicht",
+    "cancelSubmit": "Abbrechen",
+    "dispute": "Rückbuchung {{id}}",
+    "dueBy": "Nachweise fällig: {{date}}",
+    "empty": "Keine Rückbuchungen in dieser Ansicht.",
+    "lastError": "Letzter Fehler: {{error}}",
+    "loadFailed": "Rückbuchungen konnten nicht geladen werden.",
+    "notSubmitted": "Nicht eingereicht",
+    "noteLabel": "Notiz (optional)",
+    "notePlaceholder": "Zusätzlicher Text, der den Nachweisen beigefügt wird, falls vorhanden",
+    "reason": "Grund: {{reason}}",
+    "reviewSubmit": "Einreichung prüfen",
+    "showAll": "Alle",
+    "showOpen": "Offen",
+    "submissions": "Einreichungen: {{count}}",
+    "submit": "Nachweise einreichen",
+    "submitConfirmBody": "Dadurch werden die vorbereiteten Nachweise für {{id}} an Stripe übermittelt. Bereits eingereichte Nachweise können nicht erneut eingereicht werden.",
+    "submitConfirmTitle": "Nachweise einreichen?",
+    "submitFailed": "Nachweise konnten nicht eingereicht werden.",
+    "submitTitle": "Nachweise einreichen",
+    "submittedAt": "Eingereicht: {{date}}",
+    "submittedNotice": "Nachweise für {{id}} eingereicht.",
+    "submitting": "Wird eingereicht…",
+    "subtitle": "Stripe-Rückbuchungen, die auf Nachweise warten. Reichen Sie Nachweise manuell für eine Rückbuchung ein, die eine Antwort erfordert.",
+    "title": "Rückbuchungen"
+  },
+  "profileVisibilityAppeal": {
+    "alreadyPending": "Ein Widerspruch für dieses Profil wartet bereits auf Prüfung.",
+    "appealButton": "Widerspruch gegen diese Sperre einlegen",
+    "blockersNote": "Ihre Seite ist veröffentlicht, aber Kunden können erst buchen, wenn die unten aufgeführten Punkte behoben sind. Das Pausieren eines Dienstes nimmt Ihre Seite nicht offline.",
+    "cancelButton": "Abbrechen",
+    "hiddenNotice": "OxSteed hat dieses Profil aus den öffentlichen Einträgen ausgeblendet. Sie können unten Widerspruch gegen die Sperre einlegen.",
+    "hiddenReason": "Angegebener Grund: {{reason}}.",
+    "messageLabel": "Warum sollte die Sperre aufgehoben werden?",
+    "messagePlaceholder": "Erklären Sie, was sich geändert hat oder warum die Sperre nicht gelten sollte. Seien Sie konkret und ehrlich.",
+    "messageTooShort": "Bitte schreiben Sie mindestens 10 Zeichen, damit die prüfende Person Ihren Widerspruch versteht.",
+    "notHidden": "Für dieses Profil besteht keine Sichtbarkeitssperre durch einen Admin, daher gibt es nichts, wogegen Widerspruch eingelegt werden könnte.",
+    "notHiddenNotice": "Für dieses Profil besteht keine Sichtbarkeitssperre durch einen Admin mehr.",
+    "reason": {
+      "admin_decision": "Admin-Entscheidung",
+      "incomplete_profile": "Unvollständiges Profil",
+      "non_compliance": "Verstoß gegen die Regeln",
+      "other": "Sonstiges"
+    },
+    "reviewNote": "Notiz der prüfenden Person: {{note}}",
+    "status": {
+      "approved": "Widerspruch genehmigt. Die Sperre wurde aufgehoben.",
+      "denied": "Widerspruch abgelehnt. Die Sperre bleibt bestehen.",
+      "pending": "Widerspruch wartet auf Prüfung."
+    },
+    "submitButton": "Widerspruch einreichen",
+    "submitFailed": "Ihr Widerspruch konnte nicht eingereicht werden. Bitte versuchen Sie es erneut.",
+    "submitted": "Ihr Widerspruch wurde eingereicht. Ein Admin, der Ihr Profil nicht ausgeblendet hat, wird ihn prüfen.",
+    "submitting": "Wird eingereicht…",
+    "title": "Profilsichtbarkeit",
+    "type": {
+      "business": "Unternehmensprofil",
+      "helper": "Helferprofil",
+      "restaurant": "Restaurantprofil"
+    }
   }
 }

@@ -57256,5 +57256,69 @@
       "failed": "失敗",
       "reversed": "取り消し済み"
     }
+  },
+  "adminChargebacks": {
+    "title": "チャージバック",
+    "subtitle": "証拠の提出を待っているStripeのチャージバックです。対応が必要なチャージバックについては、手動で証拠を提出してください。",
+    "autoSubmitNote": "自動ジョブが期限前に証拠をすでに提出します。このページでは、未処理のチャージバックを確認し、必要に応じて手動で提出できます。",
+    "empty": "このビューにはチャージバックがありません。",
+    "loadFailed": "チャージバックを読み込めませんでした。",
+    "showOpen": "未処理",
+    "showAll": "すべて",
+    "submit": "証拠を提出",
+    "submitTitle": "証拠を提出",
+    "noteLabel": "メモ（任意）",
+    "notePlaceholder": "証拠に含める追加のテキスト（任意）",
+    "reviewSubmit": "提出内容を確認",
+    "cancelSubmit": "キャンセル",
+    "submitConfirmTitle": "証拠を提出しますか？",
+    "submitConfirmBody": "{{id}}の準備済み証拠をStripeに提出します。すでに提出済みの証拠は再提出できません。",
+    "submittedNotice": "{{id}}の証拠を提出しました。",
+    "submitFailed": "証拠を提出できませんでした。",
+    "submitting": "提出中…",
+    "dispute": "チャージバック {{id}}",
+    "amount": "金額：{{amount}}",
+    "reason": "理由：{{reason}}",
+    "dueBy": "証拠の提出期限：{{date}}",
+    "submittedAt": "提出日時：{{date}}",
+    "notSubmitted": "未提出",
+    "submissions": "提出回数：{{count}}",
+    "autoSubmitted": "自動提出済み",
+    "lastError": "最後のエラー：{{error}}"
+  },
+  "profileVisibilityAppeal": {
+    "title": "プロフィールの表示",
+    "hiddenNotice": "OxSteedはこのプロフィールを公開リストから非表示にしています。以下から保留に対して異議を申し立てることができます。",
+    "hiddenReason": "提示された理由：{{reason}}。",
+    "notHiddenNotice": "このプロフィールは管理者による表示保留の対象ではなくなりました。",
+    "appealButton": "この保留に異議を申し立てる",
+    "messageLabel": "保留を解除すべき理由は何ですか？",
+    "messagePlaceholder": "何が変わったのか、または保留が適用されるべきでない理由を説明してください。具体的かつ正直にお書きください。",
+    "submitButton": "異議申し立てを提出",
+    "submitting": "提出中…",
+    "cancelButton": "キャンセル",
+    "submitted": "異議申し立てが提出されました。あなたのプロフィールを非表示にした管理者ではない管理者が審査します。",
+    "messageTooShort": "審査担当者が異議申し立てを理解できるよう、10文字以上でお書きください。",
+    "alreadyPending": "このプロフィールに対する異議申し立てはすでに審査待ちです。",
+    "notHidden": "このプロフィールは管理者による表示保留の対象ではないため、異議申し立ての対象はありません。",
+    "submitFailed": "異議申し立てを提出できませんでした。もう一度お試しください。",
+    "reviewNote": "審査担当者のメモ：{{note}}",
+    "type": {
+      "helper": "ヘルパープロフィール",
+      "business": "ビジネスプロフィール",
+      "restaurant": "レストランプロフィール"
+    },
+    "reason": {
+      "incomplete_profile": "不完全なプロフィール",
+      "non_compliance": "コンプライアンス違反",
+      "admin_decision": "管理者の判断",
+      "other": "その他"
+    },
+    "status": {
+      "pending": "異議申し立ては審査待ちです。",
+      "approved": "異議申し立てが承認されました。保留は解除されました。",
+      "denied": "異議申し立てが却下されました。保留は引き続き有効です。"
+    },
+    "blockersNote": "ページは公開されていますが、以下の項目が修正されるまでお客様は予約できません。サービスを一時停止してもページの公開は停止されません。"
   }
 }
