@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import adminApi from '../../../lib/adminApi';
@@ -7,6 +7,7 @@ import ConfirmDialog from '../../lib/ConfirmDialog';
 import { getInternalWorkspaceMeta, internalWorkspaceSlug } from '../../../utils/internalWorkspaces';
 import { SuggestDropdown } from '../../../components/SuggestDropdown';
 import '../../lib/suggestDropdownAdmin.css';
+import '../../../styles/logistics/LogisticsAdminExperience.css';
 
 const EMPTY_FORM = {
   internal_name: '',
@@ -71,9 +72,11 @@ function statusTone(record) {
   return 'ready';
 }
 
-export default function LogisticsInternalAccess() {
+export default function LogisticsInternalAccess(){const {user}=useAuth();return <InternalAccessWorkspace key={JSON.stringify([user?.id,user?.role,user?.internal_access_route])} me={user}/>;}
+function InternalAccessWorkspace({me}) {
   const { t } = useTranslation();
-  const { user: me } = useAuth();
+  const live=useRef(true),saveLock=useRef(false),preferredId=useRef(null);
+  useEffect(()=>{live.current=true;return()=>{live.current=false;}},[]);
   const [records, setRecords] = useState([]);
 
   // Typeahead suggestions from the loaded internal-access rows.
@@ -108,19 +111,21 @@ export default function LogisticsInternalAccess() {
     let active = true;
     setLoading(true);
     setLoadError(false);
+    setRecords([]);setSelectedUserId(null);setForm(EMPTY_FORM);setConfirmSave(false);
     adminApi.get('/admin/super/logistics-internal-access')
       .then(({ data }) => {
         if (!active) return;
-        const nextRecords = data?.records || [];
+        if(!Array.isArray(data?.records))throw Error('Unavailable records');
+        const nextRecords = data.records;
         setRecords(nextRecords);
-        const preferred = nextRecords.find((record) => record.user_id === me?.id) || nextRecords[0] || null;
+        const preferred = nextRecords.find((record)=>String(record.user_id)===String(preferredId.current)) || nextRecords.find((record) => record.user_id === me?.id) || nextRecords[0] || null;
         setSelectedUserId(preferred?.user_id || null);
         setForm(makeForm(preferred));
       })
       .catch((err) => {
         if (!active) return;
         setLoadError(true);
-        toast.error(err?.response?.data?.error || t('adminLogisticsAccessLoadFailed'));
+        toast.error(t('adminLogisticsAccessLoadFailed'));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -136,18 +141,6 @@ export default function LogisticsInternalAccess() {
 
   const updateField = (key, value) => {
     setForm((current) => ({ ...current, [key]: value }));
-  };
-
-  const refreshRecords = async (targetUserId = selectedUserId) => {
-    const { data } = await adminApi.get('/admin/super/logistics-internal-access');
-    const nextRecords = data?.records || [];
-    setRecords(nextRecords);
-    const nextSelected = nextRecords.find((record) => record.user_id === targetUserId)
-      || nextRecords.find((record) => record.user_id === me?.id)
-      || nextRecords[0]
-      || null;
-    setSelectedUserId(nextSelected?.user_id || null);
-    setForm(makeForm(nextSelected));
   };
 
   const filteredRecords = useMemo(() => {
@@ -212,28 +205,29 @@ export default function LogisticsInternalAccess() {
 
   const handleSubmit = (event) => {
     event.preventDefault();
-    if (!selectedRecord) {
+    if (!selectedRecord || loading || loadError || saveLock.current) {
       toast.error(t('adminLogisticsAccessChooseAccount'));
       return;
     }
-    setConfirmSave(true);
+    setConfirmSave({userId:selectedRecord.user_id,record:{...selectedRecord},form:{...form}});
   };
 
   const doSave = async () => {
-    setSaving(true);
+    const snapshot=confirmSave;
+    if(!snapshot||loading||loadError||saveLock.current||String(snapshot.userId)!==String(selectedUserId))throw new Error(t('adminLogisticsAccessChooseAccount'));
+    saveLock.current=true;setSaving(true);
     try {
-      await adminApi.put(`/admin/super/logistics-internal-access/${selectedRecord.user_id}`, form);
-      await refreshRecords(selectedRecord.user_id);
+      await adminApi.put(`/admin/super/logistics-internal-access/${snapshot.userId}`,snapshot.form);
+      if(!live.current)return;
       toast.success(t('adminLogisticsAccessUpdated'));
-    } catch (err) {
-      throw new Error(err?.response?.data?.error || t('adminLogisticsAccessSaveFailed'));
-    } finally {
-      setSaving(false);
-    }
+      preferredId.current=snapshot.userId;
+      setConfirmSave(false);setForm(EMPTY_FORM);setLoading(true);setRecords([]);setSelectedUserId(null);setRetryKey(n=>n+1);
+    } catch {throw new Error(t('adminLogisticsAccessSaveFailed'));}
+    finally {saveLock.current=false;if(live.current)setSaving(false);}
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 logistics-experience logistics-operator logistics-admin-experience logistics-internal-access">
       <header className="space-y-3">
         <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white">{t('adminLogisticsAccessTitle')}</h1>
         <p className="max-w-5xl text-sm text-fg-gray dark:text-gray-400">
@@ -244,22 +238,22 @@ export default function LogisticsInternalAccess() {
       <section className="grid grid-cols-1 gap-4 xl:grid-cols-4">
         <div className="rounded-xl border border-gray-200 dark:border-gray-800 bg-white/50 dark:bg-gray-900/50 p-5">
           <div className="text-xs uppercase tracking-[0.22em] text-fg-gray-muted">{t('adminLogisticsAccessStaff')}</div>
-          <div className="mt-3 text-3xl font-semibold text-gray-900 dark:text-white">{summary.total}</div>
+          <div className="mt-3 text-3xl font-semibold text-gray-900 dark:text-white">{loading||loadError?'—':summary.total}</div>
           <div className="mt-2 text-sm text-fg-gray dark:text-gray-400">{t('adminLogisticsAccessStaffHint')}</div>
         </div>
         <div className="rounded-xl border border-emerald-900/50 bg-emerald-500/11 p-5">
           <div className="text-xs uppercase tracking-[0.22em] text-fg-emerald/70">{t('adminLogisticsAccessActiveRecords')}</div>
-          <div className="mt-3 text-3xl font-semibold text-gray-900 dark:text-white">{summary.active}</div>
+          <div className="mt-3 text-3xl font-semibold text-gray-900 dark:text-white">{loading||loadError?'—':summary.active}</div>
           <div className="mt-2 text-sm text-fg-emerald-strong/80">{t('adminLogisticsAccessActiveRecordsHint')}</div>
         </div>
         <div className="rounded-xl border border-amber-900/50 bg-amber-500/11 p-5">
           <div className="text-xs uppercase tracking-[0.22em] text-fg-amber/70">{t('adminLogisticsAccessNeedsSetup')}</div>
-          <div className="mt-3 text-3xl font-semibold text-gray-900 dark:text-white">{summary.needsSetup}</div>
+          <div className="mt-3 text-3xl font-semibold text-gray-900 dark:text-white">{loading||loadError?'—':summary.needsSetup}</div>
           <div className="mt-2 text-sm text-fg-amber-strong/80">{t('adminLogisticsAccessNeedsSetupHint')}</div>
         </div>
         <div className="rounded-xl border border-sky-900/50 bg-sky-500/11 p-5">
           <div className="text-xs uppercase tracking-[0.22em] text-fg-sky/70">{t('adminLogisticsAccessDeptUsers')}</div>
-          <div className="mt-3 text-3xl font-semibold text-gray-900 dark:text-white">{summary.internalDepartmentUsers}</div>
+          <div className="mt-3 text-3xl font-semibold text-gray-900 dark:text-white">{loading||loadError?'—':summary.internalDepartmentUsers}</div>
           <div className="mt-2 text-sm text-fg-sky-strong/80">{t('adminLogisticsAccessDeptUsersHint')}</div>
         </div>
       </section>
@@ -332,14 +326,14 @@ export default function LogisticsInternalAccess() {
                     <h3 className="text-sm font-semibold text-gray-900 dark:text-white">{t('adminLogisticsAccessQueue')}</h3>
                     <p className="mt-1 text-xs text-fg-gray-muted">{t('adminLogisticsAccessQueueHint')}</p>
                   </div>
-                  <div className="text-xs text-fg-amber">{t('adminLogisticsAccessQueued', { count: provisioningQueue.length })}</div>
+                  <div className="text-xs text-fg-amber">{t('logistics.operatorOverview.previewCount', { shown: provisioningQueue.length, total: summary.needsSetup })}</div>
                 </div>
                 <div className="mt-4 space-y-2">
                   {provisioningQueue.length ? provisioningQueue.map((record) => (
                     <button
                       key={`queue-${record.user_id}`}
                       type="button"
-                      onClick={() => setSelectedUserId(record.user_id)}
+                      disabled={saving||!!confirmSave} onClick={() => setSelectedUserId(record.user_id)}
                       className="w-full rounded-lg border border-gray-200 dark:border-gray-800 bg-white/60 dark:bg-gray-900/60 px-3 py-3 text-left transition hover:border-line-amber-500/75 hover:bg-amber-500/5"
                     >
                       <div className="flex items-center justify-between gap-3">
@@ -374,7 +368,7 @@ export default function LogisticsInternalAccess() {
                       <button
                         key={record.user_id}
                         type="button"
-                        onClick={() => setSelectedUserId(record.user_id)}
+                        disabled={saving||!!confirmSave} onClick={() => setSelectedUserId(record.user_id)}
                         className={`w-full px-4 py-4 text-left transition ${
                           isSelected ? 'bg-orange-500/10' : 'hover:bg-white/60 dark:hover:bg-gray-900/60'
                         }`}
@@ -501,6 +495,8 @@ export default function LogisticsInternalAccess() {
                       </label>
                       <input
                         id="security_key"
+                        autoComplete="new-password"
+
                         type="password"
                         value={form.security_key}
                         onChange={(event) => updateField('security_key', event.target.value)}
@@ -626,7 +622,7 @@ export default function LogisticsInternalAccess() {
                     </div>
                     <button
                       type="submit"
-                      disabled={saving}
+                      disabled={saving||loading||loadError||!!confirmSave}
                       className="inline-flex items-center justify-center rounded-lg bg-solid-orange px-5 py-3 text-sm font-semibold text-on-solid transition hover:bg-solid-orange-hover disabled:opacity-85"
                     >
                       {saving ? t('adminLogisticsAccessSaving') : selectedRecord.has_record ? t('adminLogisticsAccessUpdate') : t('adminLogisticsAccessCreate')}
@@ -640,14 +636,14 @@ export default function LogisticsInternalAccess() {
       </section>
 
       <ConfirmDialog
-        open={confirmSave}
+        open={!!confirmSave}
         title={t('adminLogisticsAccessConfirmTitle')}
-        message={selectedRecord
-          ? t('adminLogisticsAccessConfirmMessage', { name: `${selectedRecord.first_name || ''} ${selectedRecord.last_name || ''}`.trim() || selectedRecord.email })
+        message={confirmSave?.record
+          ? t('adminLogisticsAccessConfirmMessage', { name: `${confirmSave.record.first_name || ''} ${confirmSave.record.last_name || ''}`.trim() || confirmSave.record.email })
           : t('adminLogisticsAccessConfirmMessageGeneric')}
-        confirmLabel={selectedRecord?.has_record ? t('adminLogisticsAccessUpdate') : t('adminLogisticsAccessCreate')}
+        confirmLabel={confirmSave?.record?.has_record ? t('adminLogisticsAccessUpdate') : t('adminLogisticsAccessCreate')}
         onConfirm={doSave}
-        onClose={() => setConfirmSave(false)}
+        onClose={() => {if(!saveLock.current)setConfirmSave(false);}}
       />
     </div>
   );

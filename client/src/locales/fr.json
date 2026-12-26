@@ -24290,6 +24290,7 @@
       }
     },
     "admin": {
+      "claimInvalidAmount": "Saisissez un montant USD non négatif avec deux décimales maximum.",
       "title": "Operations logistiques",
       "subtitle": "Controle total sur les voies, fournisseurs, commandes, expeditions, entrepots, tarification et conformite.",
       "loading": "Chargement des statistiques…",
@@ -24323,6 +24324,7 @@
         "claims": "Reclamations"
       },
       "warehouseTable": {
+        "totalReceipts": "Total des réceptions",
         "title": "Entrepots",
         "warehouse": "Entrepot",
         "activeReceipts": "Receptions actives",
@@ -24450,6 +24452,21 @@
       }
     },
     "status": {
+      "active": "Actif",
+      "private_label": "Marque privée",
+      "procurement": "Approvisionnement",
+      "pooled": "Groupé",
+      "direct_order": "Commande directe",
+      "converting": "Conversion en cours",
+      "quoting": "Devis en cours",
+      "distributing": "Distribution",
+      "receiving": "Réception",
+      "refunding": "Remboursement en cours",
+      "allocated": "Alloué",
+      "ready_for_pickup": "Prêt à enlever",
+      "production_complete": "Production terminée",
+      "deposit_collected": "Acompte reçu",
+      "awaiting_deposit": "En attente d’acompte",
       "pending_review": "En cours d'examen",
       "revisions_requested": "Révisions demandées",
       "draft": "Brouillon",
@@ -25818,6 +25835,9 @@
       "raised_note": "Échéance de financement manquée ; transmis au personnel pour résolution. La campagne n'a pas avancé."
     },
     "staff": {
+      "poStepup": "Saisissez un nouveau code d’authentification pour autoriser cette transition de commande.",
+      "selfReviewBlocked": "L’organisateur ne peut pas examiner sa propre campagne.",
+      "totalRecords": "{{count}} dossiers au total",
       "actionRecorded": "Action enregistrée.",
       "loadedRecords": "{{count}} dossiers chargés",
       "exceptions": "Exceptions à examiner",
@@ -46129,6 +46149,17 @@
     "systemEmailFallback": "system@oxsteed.com"
   },
   "adminLogisticsRestrictions": {
+    "noCountryRules": "Aucune règle d'accès par pays retournée.",
+    "allBuyerTypes": "Sans sélection, tous les types d'acheteurs sont autorisés.",
+    "buyerTypes": "Types d'acheteurs autorisés",
+    "approvalRequired": "Approbation requise",
+    "purchasable": "Disponible à l'achat",
+    "visible": "Visible",
+    "categoryRequired": "Saisissez une catégorie.",
+    "category": "Catégorie",
+    "editExisting": "Modifier la règle d'accès par pays",
+    "policyExplanation": "Ces règles concernent un pays et une catégorie précis. La visibilité, l'achat et l'approbation sont des paramètres distincts ; d'autres contrôles de route, de produit et d'acheteur peuvent s'appliquer.",
+    "policySubtitle": "Gérez les règles de visibilité, d'achat et d'approbation par catégorie et par pays.",
     "invalidCountryCode": "Le code pays doit comporter 2 lettres (p. ex. US, CN, HT)",
     "ruleSaved": "Règle de restriction enregistrée",
     "title": "Restrictions par pays",
@@ -46463,6 +46494,9 @@
     "next": "Suivant"
   },
   "adminLogisticsLanes": {
+    "invalidPricingFields": "Saisissez une marge décimale positive ou nulle et une complexité douanière de 1 à 5.",
+    "noActiveLanes": "Aucune route active retournée.",
+    "activeOnly": "Cette vue affiche uniquement les routes actives. Les routes inactives ne sont pas listées ici.",
     "toastMissingFields": "code, nom, pays d'origine et pays de destination requis",
     "toastLaneUpdated": "Corridor mis à jour",
     "toastLaneCreated": "Corridor créé",
@@ -49349,6 +49383,10 @@
     "title": "Indicateurs de conformité"
   },
   "adminPricing": {
+    "fixedUsdCents": "Montant fixe (cents USD)",
+    "maxUsd": "Maximum (USD)",
+    "fixedUsd": "Fixe (USD)",
+    "invalidAmounts": "Saisissez un taux décimal positif ou nul (quatre décimales maximum) ou un montant entier en cents USD dans la plage autorisée.",
     "activeLabel": "Actif",
     "edit": "Modifier",
     "editFeeTitle": "Modifier la règle de commission",
@@ -49378,6 +49416,8 @@
     "title": "Règles de tarification et de commission"
   },
   "adminSuppliers": {
+    "confirmApproveActivateMessage": "Approuver et activer {{name}} pour l’approvisionnement ?",
+    "viewSupplier": "Voir le fournisseur",
     "actionFailed": "L'action a échoué",
     "allStatus": "Tous les statuts",
     "allTrustRatings": "Toutes les notes de confiance",
@@ -58366,6 +58406,15 @@
     "payoutBoostLine": "Bonus de versement en Crédit : les versements réglés en Crédit OxSteed rapportent 2 % en Crédit Bonus. Les versements par banque ou carte ne rapportent pas ce bonus."
   },
   "oxsteedParcels": {
+    "adminDisable": "Désactiver",
+    "adminEnable": "Activer",
+    "adminSwitchLabel": {
+      "merchant_enabled": "Services aux commerçants",
+      "diaspora_enabled": "Envois de la diaspora",
+      "last_mile_enabled": "Livraison du dernier kilomètre",
+      "station_parcels_enabled": "Colis en point relais",
+      "enabled": "Logistique activée"
+    },
     "updateDriverBond": "Mettre à jour la caution du chauffeur",
     "offersEmpty": "Aucun trajet de colis disponible pour le moment.",
     "driverNotRegistered": "Inscrivez-vous comme chauffeur pour consulter les trajets disponibles.",
@@ -58436,12 +58485,12 @@
     "status_returned": "Retourné",
     "status_cancelled": "Annulé",
     "adminTitle": "Logistique OxSteed",
-    "adminSwitches": "Interrupteurs de service, activés au lancement",
+    "adminSwitches": "Commandes des services",
     "adminToggle": "Basculer",
     "adminByStatus": "Colis par statut",
     "adminEscrowHeld": "Séquestre retenu",
     "adminInsurancePool": "Fonds d'assurance",
-    "adminPoolLine": "primes {{premiums}}, paiements {{payouts}}, cautions confisquées {{forfeitures}}, solde {{balance}}, plafond {{cap}}, remboursements partenaire dus {{partnerRefunds}} (unités mineures)",
+    "adminPoolLine": "Primes {{premiums}}, versements {{payouts}}, cautions confisquées {{forfeitures}}, solde {{balance}}, plafond {{cap}}, remboursements dus aux partenaires {{partnerRefunds}}",
     "adminExceptions": "Exceptions de garde",
     "adminClaims": "Réclamations ouvertes",
     "adminNone": "Aucune.",
@@ -58497,7 +58546,7 @@
     "attribution_station_custody": "Garde de la station, la caution est libérée",
     "attribution_unattributed": "Sans attribution, la caution est libérée",
     "attribution_exculpated": "Chauffeur disculpé, la caution est libérée",
-    "adminBondEvidence": "preuve de garde : {{custodian}}, caution réservée {{reserved}} {{currency}}, confiscation prévue {{slash}} (unités mineures)",
+    "adminBondEvidence": "Preuve de garde : {{custodian}} ; caution réservée {{reserved}} ; réduction prévue {{slash}}",
     "bondCustodian_driver": "étape chauffeur",
     "bondCustodian_station": "étape station",
     "bondCustodian_unknown": "sans attribution",
@@ -59438,5 +59487,26 @@
     "enterPassword": "Saisir le mot de passe",
     "verifyIdentity": "Vérifier l’identité d’accès",
     "steps": "Étapes de connexion"
+  },
+  "logisticsAdminFulfillment": {
+    "nextPage": "Suivant",
+    "previousPage": "Précédent",
+    "noEligibleAllocation": "Aucune allocation prête ou libérée ne figure dans cette liste chargée.",
+    "currentStatus": "Statut actuel :",
+    "releaseMessage": "Enregistrer cette allocation comme libérée pour son destinataire désigné ? Le serveur vérifie le solde final et les exigences d’exécution avant la libération.",
+    "scheduledDate": "Date prévue",
+    "receiptRef": "Référence de réception",
+    "receiptsNotClosed": "Réceptions non clôturées",
+    "areaSqft": "Surface au sol (pi²)",
+    "warehouseCode": "Code d’entrepôt *",
+    "actionUnavailable": "Cette action n’est pas disponible pour le dossier ou les autorisations actuelles.",
+    "actionFailed": "Impossible de terminer l’action. Vérifiez le dossier actuel et réessayez.",
+    "actionSaved": "Mise à jour enregistrée.",
+    "noApprovalRule": "Cette règle n’exige pas d’approbation",
+    "purchaseBlocked": "Achat non autorisé par la règle",
+    "rulesNotice": "Les règles nationales indiquent les politiques applicables, sans confirmer le dédouanement de l’expédition.",
+    "readOnly": "Votre rôle actuel ne permet pas ces actions. Les dossiers peuvent être limités à votre périmètre autorisé.",
+    "showing": "Affichage de {{shown}} sur {{total}}",
+    "loaded": "{{count}} dossiers chargés"
   }
 }

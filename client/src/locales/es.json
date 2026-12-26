@@ -24290,6 +24290,7 @@
       }
     },
     "admin": {
+      "claimInvalidAmount": "Introduce un importe no negativo en USD con hasta dos decimales.",
       "title": "Operaciones de logistica",
       "subtitle": "Control total sobre carriles, proveedores, ordenes, envios, almacenes, precios y cumplimiento.",
       "loading": "Cargando estadisticas…",
@@ -24323,6 +24324,7 @@
         "claims": "Reclamaciones"
       },
       "warehouseTable": {
+        "totalReceipts": "Total de recepciones",
         "title": "Almacenes",
         "warehouse": "Almacen",
         "activeReceipts": "Recepciones activas",
@@ -24450,6 +24452,21 @@
       }
     },
     "status": {
+      "active": "Activo",
+      "private_label": "Marca privada",
+      "procurement": "Compras",
+      "pooled": "Agrupado",
+      "direct_order": "Pedido directo",
+      "converting": "En conversión",
+      "quoting": "Cotizando",
+      "distributing": "Distribución",
+      "receiving": "Recepción",
+      "refunding": "En reembolso",
+      "allocated": "Asignado",
+      "ready_for_pickup": "Listo para recoger",
+      "production_complete": "Producción finalizada",
+      "deposit_collected": "Depósito recibido",
+      "awaiting_deposit": "Pendiente de depósito",
       "pending_review": "En revisión",
       "revisions_requested": "Cambios solicitados",
       "draft": "Borrador",
@@ -25818,6 +25835,9 @@
       "raised_note": "Vencimiento de fondos incumplido; elevado para resolución del personal. La campaña no avanzó."
     },
     "staff": {
+      "poStepup": "Introduce un código de autenticación nuevo para autorizar esta transición del pedido de compra.",
+      "selfReviewBlocked": "El organizador no puede revisar su propia campaña.",
+      "totalRecords": "{{count}} registros en total",
       "actionRecorded": "Acción registrada.",
       "loadedRecords": "{{count}} registros cargados",
       "exceptions": "Excepciones de revisión",
@@ -46129,6 +46149,17 @@
     "systemEmailFallback": "system@oxsteed.com"
   },
   "adminLogisticsRestrictions": {
+    "noCountryRules": "No se devolvieron reglas de acceso por país.",
+    "allBuyerTypes": "Si no seleccionas ningún tipo, se permiten todos.",
+    "buyerTypes": "Tipos de compradores permitidos",
+    "approvalRequired": "Requiere aprobación",
+    "purchasable": "Comprable",
+    "visible": "Visible",
+    "categoryRequired": "Introduce una categoría.",
+    "category": "Categoría",
+    "editExisting": "Editar regla de acceso por país",
+    "policyExplanation": "Estas reglas se aplican a un país y una categoría concretos. La visibilidad, la compra y la aprobación son ajustes distintos; pueden aplicarse otras comprobaciones de ruta, producto y comprador.",
+    "policySubtitle": "Gestiona las reglas de visibilidad, compra y aprobación por categoría y país.",
     "invalidCountryCode": "El código de país debe tener 2 letras (p. ej., US, CN, HT)",
     "ruleSaved": "Regla de restricción guardada",
     "title": "Restricciones de país",
@@ -46463,6 +46494,9 @@
     "next": "Siguiente"
   },
   "adminLogisticsLanes": {
+    "invalidPricingFields": "Introduce un margen decimal no negativo y una complejidad aduanera del 1 al 5.",
+    "noActiveLanes": "No se devolvieron rutas activas.",
+    "activeOnly": "Esta vista solo muestra rutas activas. Las rutas inactivas no aparecen aquí.",
     "toastMissingFields": "Se requieren código, nombre, país de origen y país de destino",
     "toastLaneUpdated": "Corredor actualizado",
     "toastLaneCreated": "Corredor creado",
@@ -49349,6 +49383,10 @@
     "title": "Métricas de cumplimiento"
   },
   "adminPricing": {
+    "fixedUsdCents": "Importe fijo (centavos de USD)",
+    "maxUsd": "Máximo (USD)",
+    "fixedUsd": "Fijo (USD)",
+    "invalidAmounts": "Introduce una tasa decimal no negativa (hasta cuatro decimales) o centavos de USD enteros dentro del rango.",
     "activeLabel": "Activo",
     "edit": "Editar",
     "editFeeTitle": "Editar regla de comisión",
@@ -49378,6 +49416,8 @@
     "title": "Reglas de precios y comisiones"
   },
   "adminSuppliers": {
+    "confirmApproveActivateMessage": "¿Aprobar y activar a {{name}} para el abastecimiento?",
+    "viewSupplier": "Ver proveedor",
     "actionFailed": "La acción falló",
     "allStatus": "Todos los estados",
     "allTrustRatings": "Todas las calificaciones de confianza",
@@ -58366,6 +58406,15 @@
     "payoutBoostLine": "Impulso de pago en Crédito: los pagos liquidados en Crédito OxSteed ganan 2% en Crédito Bonus. Los pagos por banco o tarjeta no ganan el impulso."
   },
   "oxsteedParcels": {
+    "adminDisable": "Desactivar",
+    "adminEnable": "Activar",
+    "adminSwitchLabel": {
+      "merchant_enabled": "Servicios para comercios",
+      "diaspora_enabled": "Envíos de la diáspora",
+      "last_mile_enabled": "Entrega de última milla",
+      "station_parcels_enabled": "Paquetes en estaciones",
+      "enabled": "Logística activa"
+    },
     "updateDriverBond": "Actualizar la fianza del conductor",
     "offersEmpty": "No hay recorridos de paquetes disponibles ahora.",
     "driverNotRegistered": "Regístrate como conductor para ver los recorridos disponibles.",
@@ -58436,12 +58485,12 @@
     "status_returned": "Devuelto",
     "status_cancelled": "Cancelado",
     "adminTitle": "Logística OxSteed",
-    "adminSwitches": "Interruptores de servicio, activos al lanzar",
+    "adminSwitches": "Controles de servicio",
     "adminToggle": "Cambiar",
     "adminByStatus": "Paquetes por estado",
     "adminEscrowHeld": "Depósito retenido",
     "adminInsurancePool": "Fondo de seguro",
-    "adminPoolLine": "primas {{premiums}}, pagos {{payouts}}, fianzas confiscadas {{forfeitures}}, saldo {{balance}}, límite {{cap}}, reembolsos al socio {{partnerRefunds}} (unidades menores)",
+    "adminPoolLine": "Primas {{premiums}}, pagos {{payouts}}, garantías confiscadas {{forfeitures}}, saldo {{balance}}, límite {{cap}}, reembolsos pendientes a socios {{partnerRefunds}}",
     "adminExceptions": "Excepciones de custodia",
     "adminClaims": "Reclamos abiertos",
     "adminNone": "Ninguno.",
@@ -58497,7 +58546,7 @@
     "attribution_station_custody": "Custodia de la estación, la fianza se libera",
     "attribution_unattributed": "Sin atribución, la fianza se libera",
     "attribution_exculpated": "Conductor exculpado, la fianza se libera",
-    "adminBondEvidence": "evidencia de custodia: {{custodian}}, fianza reservada {{reserved}} {{currency}}, confiscación prevista {{slash}} (unidades menores)",
+    "adminBondEvidence": "Prueba de custodia: {{custodian}}; garantía reservada {{reserved}}; reducción prevista {{slash}}",
     "bondCustodian_driver": "tramo del conductor",
     "bondCustodian_station": "tramo de la estación",
     "bondCustodian_unknown": "sin atribución",
@@ -59438,5 +59487,26 @@
     "enterPassword": "Introducir contraseña",
     "verifyIdentity": "Verificar identidad de acceso",
     "steps": "Pasos de inicio de sesión"
+  },
+  "logisticsAdminFulfillment": {
+    "nextPage": "Siguiente",
+    "previousPage": "Anterior",
+    "noEligibleAllocation": "No hay una asignación lista o liberada en esta lista cargada.",
+    "currentStatus": "Estado actual:",
+    "releaseMessage": "¿Registrar esta asignación como liberada al destinatario designado? El servidor comprueba el saldo final y los requisitos de cumplimiento antes de liberarla.",
+    "scheduledDate": "Fecha programada",
+    "receiptRef": "Referencia de recepción",
+    "receiptsNotClosed": "Recepciones no cerradas",
+    "areaSqft": "Superficie (ft²)",
+    "warehouseCode": "Código de almacén *",
+    "actionUnavailable": "Esta acción no está disponible para el registro o los permisos actuales.",
+    "actionFailed": "No se pudo completar la acción. Revisa el registro actual e inténtalo de nuevo.",
+    "actionSaved": "Actualización guardada.",
+    "noApprovalRule": "Esta regla no requiere aprobación",
+    "purchaseBlocked": "Compra no permitida por la regla",
+    "rulesNotice": "Las reglas del país indican políticas; no confirman el despacho del envío.",
+    "readOnly": "Tu rol actual no permite estas acciones. Los registros pueden limitarse a tu ámbito autorizado.",
+    "showing": "Mostrando {{shown}} de {{total}}",
+    "loaded": "{{count}} registros cargados"
   }
 }
