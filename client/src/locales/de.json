@@ -14711,7 +14711,19 @@
     "feedbackCount": "Feedback-Anzahl",
     "positive": "Positiv",
     "negative": "Negativ",
-    "date": "Datum"
+    "date": "Datum",
+    "consultantRevenue": {
+      "viewRevenue": "Umsatz ansehen",
+      "title": "Umsatz für {{name}}",
+      "totalRevenue": "Umsatz gesamt",
+      "pendingRevenue": "Ausstehender Umsatz",
+      "refundedRevenue": "Erstatteter Umsatz",
+      "completedPayments": "{{count}} abgeschlossene Zahlungen",
+      "pendingPayments": "{{count}} ausstehende Zahlungen",
+      "refundedPayments": "{{count}} erstattete Zahlungen",
+      "mixedCurrencies": "Diese Zahlungen mischen Währungen ({{currencies}}), daher gilt keine einzelne Währung.",
+      "loadError": "Der Umsatz dieses Beraters konnte nicht geladen werden."
+    }
   },
   "scheduling": {
     "paymentRequired": "Zahlen Sie diese Sitzung, bevor Sie einen Termin buchen.",
@@ -35411,7 +35423,16 @@
         "submit": "Gehalt teilen",
         "thanks": "Danke. Deine Gehaltsangabe ist anonym.",
         "noneHere": "Noch keine Gehaltsdaten für dieses Unternehmen.",
-        "range": "Spanne (stündlich)"
+        "range": "Spanne (stündlich)",
+        "locationHint": "Wird für den Link zu offenen Stellen verwendet, nicht für die Berechnung der Bezahlung.",
+        "findInsightsBody": "Suche einen Jobtitel und wähle eine Währung oder ein Land, um verfügbare Gehaltsdaten zu sehen.",
+        "findInsights": "Gehaltseinblicke finden",
+        "aggregation": "Wie Berichte verwendet werden",
+        "workerReports": "Anonyme Gehaltsberichte",
+        "postedRangesBody": "Gehaltsspannen aus OxSteed-Stellenausschreibungen mit Angaben zur Vergütung.",
+        "postedRanges": "Ausgeschriebene Gehaltsspannen",
+        "howInsightsWork": "So funktionieren Gehaltseinblicke",
+        "insightTitle": "Verstehe, was Arbeit zahlt."
       },
       "tips": {
         "metaTitle": "Tipps fürs Vorstellungsgespräch",
@@ -35709,7 +35730,8 @@
         "markPaid": "Als ausgezahlt markieren",
         "void": "Für ungültig erklären",
         "voidReason": "Warum soll diese Provision ungültig werden?"
-      }
+      },
+      "resourcesKicker": "Karriereressourcen"
     }
   },
   "profileStudio": {

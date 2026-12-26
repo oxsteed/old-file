@@ -14711,7 +14711,19 @@
     "feedbackCount": "フィードバック数",
     "positive": "ポジティブ",
     "negative": "ネガティブ",
-    "date": "日付"
+    "date": "日付",
+    "consultantRevenue": {
+      "viewRevenue": "収益を見る",
+      "title": "{{name}}の収益",
+      "totalRevenue": "総収益",
+      "pendingRevenue": "保留中の収益",
+      "refundedRevenue": "返金済みの収益",
+      "completedPayments": "完了済みの支払い {{count}}件",
+      "pendingPayments": "保留中の支払い {{count}}件",
+      "refundedPayments": "返金済みの支払い {{count}}件",
+      "mixedCurrencies": "これらの支払いには複数の通貨（{{currencies}}）が含まれているため、単一の通貨は適用されません。",
+      "loadError": "このコンサルタントの収益を読み込めませんでした。"
+    }
   },
   "scheduling": {
     "paymentRequired": "時間を予約する前に、このセッションの料金をお支払いください。",
@@ -35411,7 +35423,16 @@
         "submit": "給与を共有",
         "thanks": "ありがとうございます。給与レポートは匿名です。",
         "noneHere": "この企業の給与データはまだありません。",
-        "range": "範囲（時給）"
+        "range": "範囲（時給）",
+        "locationHint": "募集中の求人リンクに使用され、給与計算には使用されません。",
+        "findInsightsBody": "職種を検索し、通貨または国を選択して、利用可能な給与データを表示します。",
+        "findInsights": "給与インサイトを探す",
+        "aggregation": "レポートの使用方法",
+        "workerReports": "匿名の給与レポート",
+        "postedRangesBody": "報酬詳細のあるOxSteed求人掲載の給与範囲です。",
+        "postedRanges": "掲載された給与範囲",
+        "howInsightsWork": "給与インサイトの仕組み",
+        "insightTitle": "仕事の給与を理解しましょう。"
       },
       "tips": {
         "metaTitle": "面接のコツ",
@@ -35709,7 +35730,8 @@
         "markPaid": "支払い済みにする",
         "void": "無効にする",
         "voidReason": "このコミッションを無効にする理由"
-      }
+      },
+      "resourcesKicker": "キャリアリソース"
     }
   },
   "profileStudio": {

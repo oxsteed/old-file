@@ -14711,7 +14711,19 @@
     "feedbackCount": "Số lượng phản hồi",
     "positive": "Tích cực",
     "negative": "Tiêu cực",
-    "date": "Ngày"
+    "date": "Ngày",
+    "consultantRevenue": {
+      "viewRevenue": "Xem doanh thu",
+      "title": "Doanh thu của {{name}}",
+      "totalRevenue": "Tổng doanh thu",
+      "pendingRevenue": "Doanh thu đang chờ",
+      "refundedRevenue": "Doanh thu đã hoàn tiền",
+      "completedPayments": "{{count}} khoản thanh toán đã hoàn tất",
+      "pendingPayments": "{{count}} khoản thanh toán đang chờ",
+      "refundedPayments": "{{count}} khoản thanh toán đã hoàn tiền",
+      "mixedCurrencies": "Các khoản thanh toán này gồm nhiều loại tiền tệ ({{currencies}}), nên không áp dụng một loại tiền tệ duy nhất.",
+      "loadError": "Không thể tải doanh thu của nhà tư vấn này."
+    }
   },
   "scheduling": {
     "paymentRequired": "Thanh toán cho buổi này trước khi đặt lịch.",
@@ -35412,7 +35424,16 @@
         "submit": "Chia sẻ mức lương",
         "thanks": "Cảm ơn bạn. Báo cáo lương của bạn là ẩn danh.",
         "noneHere": "Chưa có dữ liệu lương cho doanh nghiệp này.",
-        "range": "Khoảng (theo giờ)"
+        "range": "Khoảng (theo giờ)",
+        "locationHint": "Được dùng cho liên kết các vị trí đang tuyển, không dùng để tính mức lương.",
+        "findInsightsBody": "Tìm một chức danh công việc và chọn loại tiền tệ hoặc quốc gia để xem dữ liệu lương hiện có.",
+        "findInsights": "Tìm thông tin chi tiết về lương",
+        "aggregation": "Cách sử dụng các báo cáo",
+        "workerReports": "Báo cáo lương ẩn danh",
+        "postedRangesBody": "Khoảng lương từ các tin tuyển dụng OxSteed có chi tiết thù lao.",
+        "postedRanges": "Khoảng lương đã đăng",
+        "howInsightsWork": "Cách hoạt động của thông tin chi tiết về lương",
+        "insightTitle": "Hiểu rõ mức lương của công việc."
       },
       "tips": {
         "metaTitle": "Mẹo phỏng vấn",
@@ -35710,7 +35731,8 @@
         "markPaid": "Đánh dấu đã trả",
         "void": "Hủy bỏ",
         "voidReason": "Vì sao hủy khoản hoa hồng này?"
-      }
+      },
+      "resourcesKicker": "Tài nguyên nghề nghiệp"
     }
   },
   "profileStudio": {

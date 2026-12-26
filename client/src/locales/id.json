@@ -14711,7 +14711,19 @@
     "feedbackCount": "Jumlah Masukan",
     "positive": "Positif",
     "negative": "Negatif",
-    "date": "Tanggal"
+    "date": "Tanggal",
+    "consultantRevenue": {
+      "viewRevenue": "Lihat pendapatan",
+      "title": "Pendapatan untuk {{name}}",
+      "totalRevenue": "Total pendapatan",
+      "pendingRevenue": "Pendapatan tertunda",
+      "refundedRevenue": "Pendapatan yang dikembalikan",
+      "completedPayments": "{{count}} pembayaran selesai",
+      "pendingPayments": "{{count}} pembayaran tertunda",
+      "refundedPayments": "{{count}} pembayaran yang dikembalikan",
+      "mixedCurrencies": "Pembayaran ini mencampur mata uang ({{currencies}}), sehingga tidak ada satu mata uang yang berlaku.",
+      "loadError": "Tidak dapat memuat pendapatan konsultan ini."
+    }
   },
   "scheduling": {
     "paymentRequired": "Bayar sesi ini sebelum memesan waktu.",
@@ -35412,7 +35424,16 @@
         "submit": "Bagikan gaji",
         "thanks": "Terima kasih. Laporan gaji Anda bersifat anonim.",
         "noneHere": "Belum ada data gaji untuk perusahaan ini.",
-        "range": "Kisaran (per jam)"
+        "range": "Kisaran (per jam)",
+        "locationHint": "Digunakan untuk tautan posisi terbuka, bukan perhitungan gaji.",
+        "findInsightsBody": "Cari jabatan dan pilih mata uang atau negara untuk melihat data gaji yang tersedia.",
+        "findInsights": "Temukan wawasan gaji",
+        "aggregation": "Cara laporan digunakan",
+        "workerReports": "Laporan gaji anonim",
+        "postedRangesBody": "Rentang gaji dari lowongan pekerjaan OxSteed dengan detail kompensasi.",
+        "postedRanges": "Rentang gaji yang dipasang",
+        "howInsightsWork": "Cara kerja wawasan gaji",
+        "insightTitle": "Pahami berapa gaji suatu pekerjaan."
       },
       "tips": {
         "metaTitle": "Tips wawancara",
@@ -35710,7 +35731,8 @@
         "markPaid": "Tandai dibayar",
         "void": "Batalkan",
         "voidReason": "Mengapa membatalkan komisi ini?"
-      }
+      },
+      "resourcesKicker": "Sumber daya karier"
     }
   },
   "profileStudio": {

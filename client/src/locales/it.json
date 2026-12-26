@@ -14711,7 +14711,19 @@
     "feedbackCount": "Conteggio feedback",
     "positive": "Positivi",
     "negative": "Negativi",
-    "date": "Data"
+    "date": "Data",
+    "consultantRevenue": {
+      "viewRevenue": "Vedi ricavi",
+      "title": "Ricavi di {{name}}",
+      "totalRevenue": "Ricavi totali",
+      "pendingRevenue": "Ricavi in attesa",
+      "refundedRevenue": "Ricavi rimborsati",
+      "completedPayments": "{{count}} pagamenti completati",
+      "pendingPayments": "{{count}} pagamenti in attesa",
+      "refundedPayments": "{{count}} pagamenti rimborsati",
+      "mixedCurrencies": "Questi pagamenti includono più valute ({{currencies}}), quindi non si applica una singola valuta.",
+      "loadError": "Impossibile caricare i ricavi di questo consulente."
+    }
   },
   "scheduling": {
     "paymentRequired": "Paga questa sessione prima di prenotare un orario.",
@@ -35412,7 +35424,16 @@
         "submit": "Condividi retribuzione",
         "thanks": "Grazie. La tua segnalazione retributiva è anonima.",
         "noneHere": "Nessun dato retributivo per questa azienda ancora.",
-        "range": "Fascia (oraria)"
+        "range": "Fascia (oraria)",
+        "locationHint": "Utilizzato per il link alle posizioni aperte, non per il calcolo della retribuzione.",
+        "findInsightsBody": "Cerca un titolo di lavoro e scegli una valuta o un paese per vedere i dati retributivi disponibili.",
+        "findInsights": "Trova dati sulla retribuzione",
+        "aggregation": "Come vengono usate le segnalazioni",
+        "workerReports": "Segnalazioni retributive anonime",
+        "postedRangesBody": "Fasce retributive dagli annunci di lavoro OxSteed con dettagli sulla retribuzione.",
+        "postedRanges": "Fasce retributive pubblicate",
+        "howInsightsWork": "Come funzionano i dati sulla retribuzione",
+        "insightTitle": "Capisci quanto paga il lavoro."
       },
       "tips": {
         "metaTitle": "Consigli per i colloqui",
@@ -35710,7 +35731,8 @@
         "markPaid": "Segna come pagata",
         "void": "Annulla",
         "voidReason": "Perché annullare questa commissione?"
-      }
+      },
+      "resourcesKicker": "Risorse per la carriera"
     }
   },
   "profileStudio": {

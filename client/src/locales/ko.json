@@ -14711,7 +14711,19 @@
     "feedbackCount": "피드백 수",
     "positive": "긍정",
     "negative": "부정",
-    "date": "날짜"
+    "date": "날짜",
+    "consultantRevenue": {
+      "viewRevenue": "수익 보기",
+      "title": "{{name}}님의 수익",
+      "totalRevenue": "총수익",
+      "pendingRevenue": "대기 중인 수익",
+      "refundedRevenue": "환불된 수익",
+      "completedPayments": "완료된 결제 {{count}}건",
+      "pendingPayments": "대기 중인 결제 {{count}}건",
+      "refundedPayments": "환불된 결제 {{count}}건",
+      "mixedCurrencies": "이 결제에는 여러 통화({{currencies}})가 섞여 있어 단일 통화를 적용할 수 없습니다.",
+      "loadError": "이 컨설턴트의 수익을 불러올 수 없습니다."
+    }
   },
   "scheduling": {
     "paymentRequired": "시간을 예약하기 전에 이 세션을 결제하세요.",
@@ -35412,7 +35424,16 @@
         "submit": "급여 공유",
         "thanks": "감사합니다. 급여 보고는 익명으로 처리됩니다.",
         "noneHere": "이 회사에 대한 급여 데이터가 아직 없습니다.",
-        "range": "범위 (시간당)"
+        "range": "범위 (시간당)",
+        "locationHint": "급여 계산이 아닌 채용 중 직무 링크에 사용됩니다.",
+        "findInsightsBody": "직무명을 검색하고 통화 또는 국가를 선택하면 이용 가능한 급여 데이터를 확인할 수 있습니다.",
+        "findInsights": "급여 인사이트 찾기",
+        "aggregation": "보고서 활용 방식",
+        "workerReports": "익명 급여 보고서",
+        "postedRangesBody": "보상 정보가 포함된 OxSteed 채용 공고의 급여 범위입니다.",
+        "postedRanges": "게시된 급여 범위",
+        "howInsightsWork": "급여 인사이트 작동 방식",
+        "insightTitle": "업무 급여를 알아보세요."
       },
       "tips": {
         "metaTitle": "면접 팁",
@@ -35710,7 +35731,8 @@
         "markPaid": "지급 완료로 표시",
         "void": "무효 처리",
         "voidReason": "이 수수료를 무효 처리하는 이유는 무엇인가요?"
-      }
+      },
+      "resourcesKicker": "커리어 자료"
     }
   },
   "profileStudio": {

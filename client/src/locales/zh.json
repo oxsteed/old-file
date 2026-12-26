@@ -14711,7 +14711,19 @@
     "feedbackCount": "反馈数",
     "positive": "正面",
     "negative": "负面",
-    "date": "日期"
+    "date": "日期",
+    "consultantRevenue": {
+      "viewRevenue": "查看收入",
+      "title": "{{name}} 的收入",
+      "totalRevenue": "总收入",
+      "pendingRevenue": "待处理收入",
+      "refundedRevenue": "已退款收入",
+      "completedPayments": "{{count}} 笔已完成付款",
+      "pendingPayments": "{{count}} 笔待处理付款",
+      "refundedPayments": "{{count}} 笔已退款付款",
+      "mixedCurrencies": "这些付款涉及多种货币（{{currencies}}），因此不适用单一货币。",
+      "loadError": "无法加载该顾问的收入。"
+    }
   },
   "scheduling": {
     "paymentRequired": "预约时间前请先为本次会话付款。",
@@ -35412,7 +35424,16 @@
         "submit": "分享薪资",
         "thanks": "谢谢。您的薪资报告是匿名的。",
         "noneHere": "该公司暂无薪资数据。",
-        "range": "范围（时薪）"
+        "range": "范围（时薪）",
+        "locationHint": "用于在招职位链接，不用于薪资计算。",
+        "findInsightsBody": "搜索职位名称，并选择货币或国家/地区，以查看可用的薪资数据。",
+        "findInsights": "查找薪资洞察",
+        "aggregation": "报告的用途",
+        "workerReports": "匿名薪资报告",
+        "postedRangesBody": "来自 OxSteed 招聘信息中附有薪酬详情的薪资范围。",
+        "postedRanges": "已发布的薪资范围",
+        "howInsightsWork": "薪资洞察的运作方式",
+        "insightTitle": "了解不同工作的薪资水平。"
       },
       "tips": {
         "metaTitle": "面试技巧",
@@ -35710,7 +35731,8 @@
         "markPaid": "标记为已支付",
         "void": "作废",
         "voidReason": "为什么作废此佣金？"
-      }
+      },
+      "resourcesKicker": "职业资源"
     }
   },
   "profileStudio": {

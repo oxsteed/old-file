@@ -14573,7 +14573,19 @@
     "feedbackCount": "Idadi ya Maoni",
     "positive": "Chanya",
     "negative": "Hasi",
-    "date": "Tarehe"
+    "date": "Tarehe",
+    "consultantRevenue": {
+      "viewRevenue": "Tazama mapato",
+      "title": "Mapato ya {{name}}",
+      "totalRevenue": "Jumla ya mapato",
+      "pendingRevenue": "Mapato yanayosubiri",
+      "refundedRevenue": "Mapato yaliyorejeshwa",
+      "completedPayments": "Malipo {{count}} yaliyokamilika",
+      "pendingPayments": "Malipo {{count}} yanayosubiri",
+      "refundedPayments": "Malipo {{count}} yaliyorejeshwa",
+      "mixedCurrencies": "Malipo haya yanachanganya sarafu ({{currencies}}), kwa hivyo hakuna sarafu moja inayotumika.",
+      "loadError": "Haikuweza kupakia mapato ya mshauri huyu."
+    }
   },
   "scheduling": {
     "selectTime": "Chagua Wakati wa Kikao Chako",
@@ -35273,7 +35285,16 @@
         "submit": "Shiriki malipo",
         "thanks": "Asante. Ripoti yako ya malipo haina jina.",
         "noneHere": "Hakuna data ya malipo ya kampuni hii bado.",
-        "range": "Kiwango (kwa saa)"
+        "range": "Kiwango (kwa saa)",
+        "locationHint": "Inatumika kwa kiungo cha nafasi zilizo wazi, si kwa hesabu ya malipo.",
+        "findInsightsBody": "Tafuta cheo cha kazi na uchague sarafu au nchi ili kuona data ya malipo inayopatikana.",
+        "findInsights": "Tafuta ufahamu wa malipo",
+        "aggregation": "Jinsi ripoti zinavyotumika",
+        "workerReports": "Ripoti za malipo zisizo na majina",
+        "postedRangesBody": "Viwango vya malipo kutoka matangazo ya kazi ya OxSteed yenye maelezo ya fidia.",
+        "postedRanges": "Viwango vya malipo vilivyochapishwa",
+        "howInsightsWork": "Jinsi ufahamu wa malipo unavyofanya kazi",
+        "insightTitle": "Elewa kile kazi inalipa."
       },
       "tips": {
         "metaTitle": "Vidokezo vya usaili",
@@ -35571,7 +35592,8 @@
         "markPaid": "Weka kuwa imelipwa",
         "void": "Batilisha",
         "voidReason": "Kwa nini ubatilishe kamisheni hii?"
-      }
+      },
+      "resourcesKicker": "Rasilimali za kazi"
     }
   },
   "profileStudio": {

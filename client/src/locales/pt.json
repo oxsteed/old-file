@@ -14711,7 +14711,19 @@
     "feedbackCount": "Número de Avaliações",
     "positive": "Positivo",
     "negative": "Negativo",
-    "date": "Data"
+    "date": "Data",
+    "consultantRevenue": {
+      "viewRevenue": "Ver receita",
+      "title": "Receita de {{name}}",
+      "totalRevenue": "Receita total",
+      "pendingRevenue": "Receita pendente",
+      "refundedRevenue": "Receita reembolsada",
+      "completedPayments": "{{count}} pagamentos concluídos",
+      "pendingPayments": "{{count}} pagamentos pendentes",
+      "refundedPayments": "{{count}} pagamentos reembolsados",
+      "mixedCurrencies": "Esses pagamentos misturam moedas ({{currencies}}), então nenhuma moeda única se aplica.",
+      "loadError": "Não foi possível carregar a receita deste consultor."
+    }
   },
   "scheduling": {
     "paymentRequired": "Pague esta sessão antes de agendar um horário.",
@@ -35412,7 +35424,16 @@
         "submit": "Compartilhar pagamento",
         "thanks": "Obrigado. Seu relato de pagamento é anônimo.",
         "noneHere": "Nenhum dado de pagamento para esta empresa ainda.",
-        "range": "Faixa (por hora)"
+        "range": "Faixa (por hora)",
+        "locationHint": "Usado para o link de vagas abertas, não para o cálculo de remuneração.",
+        "findInsightsBody": "Pesquise um cargo e escolha uma moeda ou um país para ver os dados de remuneração disponíveis.",
+        "findInsights": "Buscar informações de remuneração",
+        "aggregation": "Como os relatórios são usados",
+        "workerReports": "Relatórios anônimos de remuneração",
+        "postedRangesBody": "Faixas de remuneração de vagas publicadas na OxSteed com detalhes de remuneração.",
+        "postedRanges": "Faixas de remuneração publicadas",
+        "howInsightsWork": "Como funcionam as informações de remuneração",
+        "insightTitle": "Entenda quanto o trabalho paga."
       },
       "tips": {
         "metaTitle": "Dicas de entrevista",
@@ -35710,7 +35731,8 @@
         "markPaid": "Marcar como pago",
         "void": "Anular",
         "voidReason": "Por que anular esta comissão?"
-      }
+      },
+      "resourcesKicker": "Recursos de carreira"
     }
   },
   "profileStudio": {

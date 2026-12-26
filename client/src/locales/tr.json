@@ -14711,7 +14711,19 @@
     "feedbackCount": "Geri Bildirim Sayısı",
     "positive": "Olumlu",
     "negative": "Olumsuz",
-    "date": "Tarih"
+    "date": "Tarih",
+    "consultantRevenue": {
+      "viewRevenue": "Geliri görüntüle",
+      "title": "{{name}} için gelir",
+      "totalRevenue": "Toplam gelir",
+      "pendingRevenue": "Bekleyen gelir",
+      "refundedRevenue": "İade edilen gelir",
+      "completedPayments": "{{count}} tamamlanan ödeme",
+      "pendingPayments": "{{count}} bekleyen ödeme",
+      "refundedPayments": "{{count}} iade edilen ödeme",
+      "mixedCurrencies": "Bu ödemeler farklı para birimleri içeriyor ({{currencies}}), bu nedenle tek bir para birimi geçerli değil.",
+      "loadError": "Bu danışmanın geliri yüklenemedi."
+    }
   },
   "scheduling": {
     "paymentRequired": "Zaman ayırtmadan önce bu oturumun ücretini ödeyin.",
@@ -35412,7 +35424,16 @@
         "submit": "Ücreti paylaş",
         "thanks": "Teşekkürler. Ücret bildiriminiz anonimdir.",
         "noneHere": "Bu şirket için henüz ücret verisi yok.",
-        "range": "Aralık (saatlik)"
+        "range": "Aralık (saatlik)",
+        "locationHint": "Ücret hesaplaması için değil, açık pozisyonlar bağlantısı için kullanılır.",
+        "findInsightsBody": "Mevcut ücret verilerini görmek için bir pozisyon adı arayın ve bir para birimi veya ülke seçin.",
+        "findInsights": "Ücret bilgilerini bulun",
+        "aggregation": "Bildirimler nasıl kullanılır",
+        "workerReports": "Anonim ücret bildirimleri",
+        "postedRangesBody": "Ücret ayrıntıları içeren OxSteed iş ilanlarındaki ücret aralıkları.",
+        "postedRanges": "İlan edilen ücret aralıkları",
+        "howInsightsWork": "Ücret bilgileri nasıl çalışır",
+        "insightTitle": "İşin ne kadar kazandırdığını anlayın."
       },
       "tips": {
         "metaTitle": "Mülakat ipuçları",
@@ -35710,7 +35731,8 @@
         "markPaid": "Ödendi olarak işaretle",
         "void": "Geçersiz kıl",
         "voidReason": "Bu komisyon neden geçersiz kılınıyor?"
-      }
+      },
+      "resourcesKicker": "Kariyer kaynakları"
     }
   },
   "profileStudio": {
