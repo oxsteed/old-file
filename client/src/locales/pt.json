@@ -27955,7 +27955,8 @@
       "reviewsLoadError": "Não foi possível carregar as avaliações.",
       "reviewsShowing": "Mostrando {{shown}} de {{total}} avaliações",
       "loadMoreReviews": "Carregar mais avaliações",
-      "reviewResponse": "Resposta do restaurante: {{response}}"
+      "reviewResponse": "Resposta do restaurante: {{response}}",
+      "customizeItem": "Personalizar"
     },
     "order": {
       "specialInstructions": "Instruções especiais (opcional)",
@@ -28635,7 +28636,10 @@
       "none": "Nenhum por enquanto",
       "payHint": "Pagar no caixa",
       "enableSound": "Ativar som de pronto",
-      "soundOn": "Som de pronto ativado"
+      "soundOn": "Som de pronto ativado",
+      "readyHint": "Esses pedidos estão prontos no balcão.",
+      "preparingHint": "Estamos preparando esses pedidos.",
+      "title": "Status do pedido"
     },
     "kiosk": {
       "touchToStart": "Toque para iniciar seu pedido",
@@ -28647,7 +28651,8 @@
       "tapForNext": "Toque em qualquer lugar para o próximo cliente",
       "nameForOrder": "Nome para o pedido (opcional)",
       "addMore": "Adicionar mais itens",
-      "offlineSaved": "Você está offline. Pedido salvo e será enviado quando a conexão voltar."
+      "offlineSaved": "Você está offline. Pedido salvo e será enviado quando a conexão voltar.",
+      "orderHere": "Peça aqui"
     },
     "pos": {
       "title": "Ponto de Venda",
@@ -30063,7 +30068,8 @@
           "high": "Prioridade alta",
           "overdue": "Vencidos"
         }
-      }
+      },
+      "todayAt": "Hoje em {{name}}"
     },
     "timeClock": {
       "title": "Relógio de ponto",
@@ -30252,7 +30258,8 @@
           "confirmed": "Confirmada",
           "rejected": "Rejeitada"
         },
-        "declareInvalid": "Digite um valor e uma data e tente novamente."
+        "declareInvalid": "Digite um valor e uma data e tente novamente.",
+        "declareReviewHint": "Uma declaração só conta para o pagamento depois que um gerente a confirmar."
       },
       "myPay": {
         "hours": "Horas trabalhadas",
@@ -30423,6 +30430,19 @@
         },
         "safetySubmit": "Enviar relato de segurança",
         "safetySent": "Enviado. Seu gerente foi notificado."
+      },
+      "scheduleRedesign": {
+        "noSwapTargets": "Nenhum colega elegível está disponível para uma troca.",
+        "disputesLoadError": "Não foi possível carregar suas contestações. Tente novamente antes de abrir uma nova contestação.",
+        "weekView": "Visualização semanal",
+        "noPublishedShift": "Nenhum turno publicado",
+        "today": "Hoje",
+        "nextWeek": "Próxima semana",
+        "previousWeek": "Semana anterior",
+        "week": "Semana",
+        "thisWeek": "Esta semana",
+        "allPublished": "Todos os turnos publicados",
+        "upcoming": "Próximo turno"
       }
     },
     "offlineCard": {
@@ -30469,6 +30489,28 @@
       "noRecipe": "Sem receita",
       "currencyMismatch": "Moedas mistas",
       "itemFoodCost": "Custo {{cost}} · Margem {{margin}}%"
+    },
+    "posDevice": {
+      "customTable": "Rótulo personalizado da mesa",
+      "moreQty": "Aumentar a quantidade de {{name}}",
+      "lessQty": "Diminuir a quantidade de {{name}}",
+      "shiftSince": "Desde {{time}}",
+      "updated": "Cardápio atualizado {{time}}",
+      "degraded": "Precisa de atenção",
+      "offline": "Offline",
+      "connected": "Rede disponível",
+      "activeTicket": "Comanda ativa"
+    },
+    "catalog": {
+      "emptyTaxRules": "Nenhuma regra de imposto foi configurada.",
+      "emptyPromotions": "Nenhuma promoção ainda.",
+      "emptyStore": "Nenhum item do cardápio está disponível para esta loja ainda.",
+      "draft": "Rascunho",
+      "published": "Publicado",
+      "categories": "Categorias",
+      "brandScopeBody": "Você está editando o cardápio de todo o restaurante. Para alterar um preço ou a disponibilidade de uma unidade, use a substituição do cardápio da loja dela.",
+      "brandScopeTitle": "Catálogo do restaurante (compartilhado)",
+      "title": "Gerenciador de cardápio"
     }
   },
   "network": {
@@ -57974,5 +58016,42 @@
     "searchTitle": "Buscar títulos de produtos",
     "listingCount": "{{count}} anúncios aprovados",
     "shipmentCount": "{{count}} remessas"
+  },
+  "creditRecords": {
+    "payoutMethodStatus": {
+      "no_available_balance": "Sem saldo disponível",
+      "in_transit": "Em trânsito",
+      "cancelled": "Cancelado",
+      "canceled": "Cancelado",
+      "failed": "Falhou",
+      "paid": "Pago",
+      "created": "Criado",
+      "requested": "Solicitado",
+      "inactive": "Inativo",
+      "active": "Ativo",
+      "verified": "Verificado",
+      "pending": "Pendente"
+    },
+    "instantAmountNote": "O valor final é determinado a partir do saldo instantâneo disponível quando o repasse é processado.",
+    "payoutResult": "Resultado do repasse",
+    "payoutAccessPending": "Alterações no destino do repasse exigem acesso de prestador ativo e integração concluída.",
+    "instantPayoutTitle": "Repasse instantâneo",
+    "statusUnavailable": "Status indisponível",
+    "recentPayoutRequests": "Solicitações de repasse recentes",
+    "minimumPayout": "Mínimo de {{amount}}",
+    "noCurrencyBalances": "Nenhum saldo em moeda registrado disponível.",
+    "payoutPrimaryCurrency": "Saldo principal · {{currency}}",
+    "reportedFormFlag": "Indicador de exigência do formulário 1099 do relatório",
+    "reportNotice": "Aviso do relatório",
+    "expenseBreakdown": "Detalhamento das despesas declaradas",
+    "taxCurrencyUnknown": "O relatório não tem moeda registrada nem base de conversão. Os valores abaixo são apenas os valores declarados, não valores normalizados por moeda.",
+    "openBooking": "Abrir reserva",
+    "invoiceNotFound": "Esta fatura não está disponível para a sua conta.",
+    "showingRecords": "Mostrando {{shown}} de {{total}}",
+    "overdueOnPage": "{{count}} faturas vencidas nesta página",
+    "currencyUnavailable": "Moeda não registrada",
+    "unknownInvoiceCurrency": "{{count}} faturas não têm moeda registrada e estão excluídas destes totais.",
+    "pageAmountsNote": "Os valores são agrupados pela moeda registrada apenas para as faturas carregadas.",
+    "loadedInvoiceTotals": "Totais nesta página"
   }
 }

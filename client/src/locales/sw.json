@@ -27816,7 +27816,8 @@
       "reviewsLoadError": "Imeshindwa kupakia maoni.",
       "reviewsShowing": "Inaonyesha {{shown}} kati ya maoni {{total}}",
       "loadMoreReviews": "Pakia maoni zaidi",
-      "reviewResponse": "Jibu la mgahawa: {{response}}"
+      "reviewResponse": "Jibu la mgahawa: {{response}}",
+      "customizeItem": "Binafsisha"
     },
     "order": {
       "specialInstructions": "Maelekezo maalum (hiari)",
@@ -28496,7 +28497,10 @@
       "none": "Hakuna bado",
       "payHint": "Lipa kaunta",
       "enableSound": "Washa sauti ya tayari",
-      "soundOn": "Sauti ya tayari imewashwa"
+      "soundOn": "Sauti ya tayari imewashwa",
+      "readyHint": "Maagizo haya yako tayari kaunta.",
+      "preparingHint": "Tunaandaa maagizo haya.",
+      "title": "Hali ya agizo"
     },
     "kiosk": {
       "touchToStart": "Gusa ili kuanza oda yako",
@@ -28508,7 +28512,8 @@
       "tapForNext": "Gusa popote kwa mteja anayefuata",
       "nameForOrder": "Jina la oda (hiari)",
       "addMore": "Ongeza vipengee zaidi",
-      "offlineSaved": "Uko nje ya mtandao. Oda imehifadhiwa na itatumwa muunganisho unaporudi."
+      "offlineSaved": "Uko nje ya mtandao. Oda imehifadhiwa na itatumwa muunganisho unaporudi.",
+      "orderHere": "Agiza hapa"
     },
     "pos": {
       "title": "Sehemu ya Mauzo",
@@ -29924,7 +29929,8 @@
           "high": "Kipaumbele cha juu",
           "overdue": "Zimepitwa na wakati"
         }
-      }
+      },
+      "todayAt": "Leo katika {{name}}"
     },
     "timeClock": {
       "title": "Saa ya muda wa kazi",
@@ -30113,7 +30119,8 @@
           "confirmed": "Imethibitishwa",
           "rejected": "Imekataliwa"
         },
-        "declareInvalid": "Weka kiasi na tarehe, kisha jaribu tena."
+        "declareInvalid": "Weka kiasi na tarehe, kisha jaribu tena.",
+        "declareReviewHint": "Tamko huhesabika kwenye malipo tu baada ya meneja kulithibitisha."
       },
       "myPay": {
         "hours": "Saa zilizofanyiwa kazi",
@@ -30284,6 +30291,19 @@
         },
         "safetySubmit": "Tuma ripoti ya usalama",
         "safetySent": "Imetumwa. Meneja wako amejulishwa."
+      },
+      "scheduleRedesign": {
+        "noSwapTargets": "Hakuna wafanyakazi wenza wanaostahiki wanaopatikana kwa kubadilishana.",
+        "disputesLoadError": "Imeshindwa kupakia migogoro yako. Jaribu tena kabla ya kufungua mzozo mpya.",
+        "weekView": "Mwonekano wa wiki",
+        "noPublishedShift": "Hakuna shifti iliyochapishwa",
+        "today": "Leo",
+        "nextWeek": "Wiki ijayo",
+        "previousWeek": "Wiki iliyopita",
+        "week": "Wiki",
+        "thisWeek": "Wiki hii",
+        "allPublished": "Shifti zote zilizochapishwa",
+        "upcoming": "Shifti ijayo"
       }
     },
     "offlineCard": {
@@ -30330,6 +30350,28 @@
       "noRecipe": "Hakuna mapishi",
       "currencyMismatch": "Sarafu mchanganyiko",
       "itemFoodCost": "Gharama {{cost}} · Faida {{margin}}%"
+    },
+    "posDevice": {
+      "customTable": "Lebo maalum ya meza",
+      "moreQty": "Ongeza idadi ya {{name}}",
+      "lessQty": "Punguza idadi ya {{name}}",
+      "shiftSince": "Tangu {{time}}",
+      "updated": "Menyu imesasishwa {{time}}",
+      "degraded": "Inahitaji uangalizi",
+      "offline": "Nje ya mtandao",
+      "connected": "Mtandao unapatikana",
+      "activeTicket": "Tiketi hai"
+    },
+    "catalog": {
+      "emptyTaxRules": "Hakuna sheria za kodi zilizowekwa.",
+      "emptyPromotions": "Hakuna promosheni bado.",
+      "emptyStore": "Hakuna vipengee vya menyu vinavyopatikana kwa duka hili bado.",
+      "draft": "Rasimu",
+      "published": "Imechapishwa",
+      "categories": "Kategoria",
+      "brandScopeBody": "Unahariri menyu ya mgahawa mzima. Kubadilisha bei au upatikanaji wa eneo moja, tumia ubatilishaji wa menyu ya duka lake.",
+      "brandScopeTitle": "Katalogi ya mgahawa (ya pamoja)",
+      "title": "Msimamizi wa menyu"
     }
   },
   "network": {
@@ -57973,5 +58015,42 @@
     "searchTitle": "Tafuta majina ya bidhaa",
     "listingCount": "Orodha {{count}} zilizoidhinishwa",
     "shipmentCount": "Shehena {{count}}"
+  },
+  "creditRecords": {
+    "payoutMethodStatus": {
+      "no_available_balance": "Hakuna salio linalopatikana",
+      "in_transit": "Safarini",
+      "cancelled": "Imeghairiwa",
+      "canceled": "Imeghairiwa",
+      "failed": "Imeshindwa",
+      "paid": "Imelipwa",
+      "created": "Imeundwa",
+      "requested": "Imeombwa",
+      "inactive": "Haitumiki",
+      "active": "Hai",
+      "verified": "Imethibitishwa",
+      "pending": "Inasubiri"
+    },
+    "instantAmountNote": "Kiasi cha mwisho huamuliwa kutoka kwa salio la papo hapo linalopatikana wakati malipo yanapochakatwa.",
+    "payoutResult": "Matokeo ya malipo",
+    "payoutAccessPending": "Mabadiliko ya mahali pa malipo yanahitaji ufikiaji hai wa msaidizi na kukamilisha uandikishaji.",
+    "instantPayoutTitle": "Malipo ya papo hapo",
+    "statusUnavailable": "Hali haipatikani",
+    "recentPayoutRequests": "Maombi ya malipo ya hivi karibuni",
+    "minimumPayout": "Kiwango cha chini {{amount}}",
+    "noCurrencyBalances": "Hakuna salio za sarafu zilizorekodiwa zinazopatikana.",
+    "payoutPrimaryCurrency": "Salio kuu · {{currency}}",
+    "reportedFormFlag": "Alama ya mahitaji ya 1099 ya ripoti",
+    "reportNotice": "Ilani ya kuripoti",
+    "expenseBreakdown": "Mgawanyo wa gharama zilizoripotiwa",
+    "taxCurrencyUnknown": "Ripoti haina sarafu iliyorekodiwa wala msingi wa ubadilishaji. Thamani zilizo hapa chini ni takwimu zilizoripotiwa tu, si kiasi kilichorekebishwa kwa sarafu.",
+    "openBooking": "Fungua uhifadhi",
+    "invoiceNotFound": "Ankara hii haipatikani kwa akaunti yako.",
+    "showingRecords": "Inaonyesha {{shown}} kati ya {{total}}",
+    "overdueOnPage": "Ankara {{count}} zilizochelewa kwenye ukurasa huu",
+    "currencyUnavailable": "Sarafu haijarekodiwa",
+    "unknownInvoiceCurrency": "Ankara {{count}} hazina sarafu iliyorekodiwa na zimeondolewa kwenye jumla hizi.",
+    "pageAmountsNote": "Kiasi vimepangwa kwa sarafu iliyorekodiwa kwa ankara zilizopakiwa tu.",
+    "loadedInvoiceTotals": "Jumla kwenye ukurasa huu"
   }
 }

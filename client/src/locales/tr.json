@@ -27955,7 +27955,8 @@
       "reviewsLoadError": "Yorumlar yüklenemedi.",
       "reviewsShowing": "{{total}} yorumdan {{shown}} tanesi gösteriliyor",
       "loadMoreReviews": "Daha fazla yorum yükle",
-      "reviewResponse": "Restoran yanıtı: {{response}}"
+      "reviewResponse": "Restoran yanıtı: {{response}}",
+      "customizeItem": "Özelleştir"
     },
     "order": {
       "specialInstructions": "Özel talimatlar (isteğe bağlı)",
@@ -28635,7 +28636,10 @@
       "none": "Henüz yok",
       "payHint": "Kasada ödeyin",
       "enableSound": "Hazır sesini etkinleştirin",
-      "soundOn": "Hazır sesi açık"
+      "soundOn": "Hazır sesi açık",
+      "preparingHint": "Bu siparişleri hazırlıyoruz.",
+      "readyHint": "Bu siparişler tezgahta hazır.",
+      "title": "Sipariş durumu"
     },
     "kiosk": {
       "touchToStart": "Siparişinize başlamak için dokunun",
@@ -28647,7 +28651,8 @@
       "tapForNext": "Sonraki müşteri için herhangi bir yere dokunun",
       "nameForOrder": "Sipariş için ad (isteğe bağlı)",
       "addMore": "Daha fazla ürün ekleyin",
-      "offlineSaved": "Çevrimdışısınız. Sipariş kaydedildi ve bağlantı döndüğünde gönderilecek."
+      "offlineSaved": "Çevrimdışısınız. Sipariş kaydedildi ve bağlantı döndüğünde gönderilecek.",
+      "orderHere": "Buradan sipariş verin"
     },
     "pos": {
       "title": "Satış Noktası",
@@ -30063,7 +30068,8 @@
           "high": "Yüksek öncelikli",
           "overdue": "Gecikmiş"
         }
-      }
+      },
+      "todayAt": "Bugün {{name}} konumunda"
     },
     "timeClock": {
       "title": "Zaman saati",
@@ -30252,7 +30258,8 @@
           "confirmed": "Onaylandı",
           "rejected": "Reddedildi"
         },
-        "declareInvalid": "Bir tutar ve tarih girin, sonra tekrar deneyin."
+        "declareInvalid": "Bir tutar ve tarih girin, sonra tekrar deneyin.",
+        "declareReviewHint": "Bir beyan, ancak bir yönetici onayladıktan sonra ücrete dahil edilir."
       },
       "myPay": {
         "hours": "Çalışılan saatler",
@@ -30423,6 +30430,19 @@
         },
         "safetySubmit": "Güvenlik bildirimini gönder",
         "safetySent": "Gönderildi. Yöneticinize bildirildi."
+      },
+      "scheduleRedesign": {
+        "allPublished": "Yayınlanmış tüm vardiyalar",
+        "disputesLoadError": "Anlaşmazlıklarınız yüklenemedi. Yeni bir anlaşmazlık açmadan önce tekrar deneyin.",
+        "nextWeek": "Gelecek hafta",
+        "noPublishedShift": "Yayınlanmış vardiya yok",
+        "noSwapTargets": "Takas için uygun çalışma arkadaşı yok.",
+        "previousWeek": "Önceki hafta",
+        "thisWeek": "Bu hafta",
+        "today": "Bugün",
+        "upcoming": "Yaklaşan vardiya",
+        "week": "Hafta",
+        "weekView": "Hafta görünümü"
       }
     },
     "offlineCard": {
@@ -30469,6 +30489,28 @@
       "noRecipe": "Tarif yok",
       "currencyMismatch": "Karışık para birimleri",
       "itemFoodCost": "Maliyet {{cost}} · Marj %{{margin}}"
+    },
+    "catalog": {
+      "brandScopeBody": "Restoranın genel menüsünü düzenliyorsunuz. Tek bir konumun fiyatını veya uygunluğunu değiştirmek için o konumun mağaza menüsü geçersiz kılmasını kullanın.",
+      "brandScopeTitle": "Restoran kataloğu (paylaşılan)",
+      "categories": "Kategoriler",
+      "draft": "Taslak",
+      "emptyPromotions": "Henüz promosyon yok.",
+      "emptyStore": "Bu mağaza için henüz kullanılabilir menü öğesi yok.",
+      "emptyTaxRules": "Henüz yapılandırılmış vergi kuralı yok.",
+      "published": "Yayınlandı",
+      "title": "Menü yöneticisi"
+    },
+    "posDevice": {
+      "activeTicket": "Aktif adisyon",
+      "connected": "Ağ kullanılabilir",
+      "customTable": "Özel masa etiketi",
+      "degraded": "İlgilenilmesi gerekiyor",
+      "lessQty": "{{name}} miktarını azalt",
+      "moreQty": "{{name}} miktarını artır",
+      "offline": "Çevrimdışı",
+      "shiftSince": "{{time}} tarihinden beri",
+      "updated": "Menü {{time}} tarihinde güncellendi"
     }
   },
   "network": {
@@ -57999,5 +58041,42 @@
     "searchTitle": "Ürün başlıklarında ara",
     "listingCount": "{{count}} onaylı ilan",
     "shipmentCount": "{{count}} sevkiyat"
+  },
+  "creditRecords": {
+    "currencyUnavailable": "Para birimi kaydedilmedi",
+    "expenseBreakdown": "Bildirilen gider dökümü",
+    "instantAmountNote": "Nihai tutar, ödeme işlendiğinde kullanılabilir anlık bakiyeden belirlenir.",
+    "instantPayoutTitle": "Anında ödeme",
+    "invoiceNotFound": "Bu fatura hesabınız için kullanılamıyor.",
+    "loadedInvoiceTotals": "Bu sayfadaki toplamlar",
+    "minimumPayout": "Minimum {{amount}}",
+    "noCurrencyBalances": "Kayıtlı para birimi bakiyesi yok.",
+    "openBooking": "Rezervasyonu aç",
+    "overdueOnPage": "Bu sayfada vadesi geçmiş {{count}} fatura",
+    "pageAmountsNote": "Tutarlar, yalnızca yüklenen faturalar için kayıtlı para birimine göre gruplandırılır.",
+    "payoutAccessPending": "Ödeme hedefi değişiklikleri için etkin yardımcı erişimi ve tamamlanmış kayıt süreci gerekir.",
+    "payoutMethodStatus": {
+      "active": "Etkin",
+      "canceled": "İptal edildi",
+      "cancelled": "İptal edildi",
+      "created": "Oluşturuldu",
+      "failed": "Başarısız",
+      "in_transit": "Yolda",
+      "inactive": "Etkin değil",
+      "no_available_balance": "Kullanılabilir bakiye yok",
+      "paid": "Ödendi",
+      "pending": "Bekliyor",
+      "requested": "Talep edildi",
+      "verified": "Doğrulandı"
+    },
+    "payoutPrimaryCurrency": "Ana bakiye · {{currency}}",
+    "payoutResult": "Ödeme sonucu",
+    "recentPayoutRequests": "Son ödeme talepleri",
+    "reportNotice": "Raporlama bildirimi",
+    "reportedFormFlag": "Raporun 1099 gereklilik işareti",
+    "showingRecords": "{{total}} kayıttan {{shown}} tanesi gösteriliyor",
+    "statusUnavailable": "Durum kullanılamıyor",
+    "taxCurrencyUnknown": "Raporda kayıtlı bir para birimi veya dönüştürme esası yok. Aşağıdaki değerler yalnızca bildirilen rakamlardır; para birimine göre normalize edilmiş tutarlar değildir.",
+    "unknownInvoiceCurrency": "{{count}} faturanın kayıtlı para birimi yok ve bu toplamlara dahil edilmedi."
   }
 }

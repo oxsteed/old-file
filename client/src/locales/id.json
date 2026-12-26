@@ -27955,7 +27955,8 @@
       "reviewsLoadError": "Tidak dapat memuat ulasan.",
       "reviewsShowing": "Menampilkan {{shown}} dari {{total}} ulasan",
       "loadMoreReviews": "Muat lebih banyak ulasan",
-      "reviewResponse": "Tanggapan restoran: {{response}}"
+      "reviewResponse": "Tanggapan restoran: {{response}}",
+      "customizeItem": "Sesuaikan"
     },
     "order": {
       "specialInstructions": "Instruksi khusus (opsional)",
@@ -28635,7 +28636,10 @@
       "none": "Belum ada",
       "payHint": "Bayar di kasir",
       "enableSound": "Aktifkan suara siap",
-      "soundOn": "Suara siap aktif"
+      "soundOn": "Suara siap aktif",
+      "readyHint": "Pesanan ini sudah siap di konter.",
+      "preparingHint": "Kami sedang menyiapkan pesanan ini.",
+      "title": "Status pesanan"
     },
     "kiosk": {
       "touchToStart": "Sentuh untuk mulai memesan",
@@ -28647,7 +28651,8 @@
       "tapForNext": "Ketuk di mana saja untuk pelanggan berikutnya",
       "nameForOrder": "Nama untuk pesanan (opsional)",
       "addMore": "Tambah item lagi",
-      "offlineSaved": "Anda sedang offline. Pesanan tersimpan dan akan dikirim saat koneksi kembali."
+      "offlineSaved": "Anda sedang offline. Pesanan tersimpan dan akan dikirim saat koneksi kembali.",
+      "orderHere": "Pesan di sini"
     },
     "pos": {
       "title": "Kasir",
@@ -30063,7 +30068,8 @@
           "high": "Prioritas tinggi",
           "overdue": "Lewat waktu"
         }
-      }
+      },
+      "todayAt": "Hari ini di {{name}}"
     },
     "timeClock": {
       "title": "Jam waktu",
@@ -30252,7 +30258,8 @@
           "confirmed": "Dikonfirmasi",
           "rejected": "Ditolak"
         },
-        "declareInvalid": "Masukkan jumlah dan tanggal, lalu coba lagi."
+        "declareInvalid": "Masukkan jumlah dan tanggal, lalu coba lagi.",
+        "declareReviewHint": "Deklarasi hanya dihitung ke dalam gaji setelah manajer mengonfirmasinya."
       },
       "myPay": {
         "hours": "Jam kerja",
@@ -30423,6 +30430,19 @@
         },
         "safetySubmit": "Kirim laporan keselamatan",
         "safetySent": "Terkirim. Manajer Anda telah diberi tahu."
+      },
+      "scheduleRedesign": {
+        "noSwapTargets": "Tidak ada rekan kerja yang memenuhi syarat untuk pertukaran.",
+        "disputesLoadError": "Tidak dapat memuat sanggahan Anda. Coba lagi sebelum membuka sanggahan baru.",
+        "weekView": "Tampilan minggu",
+        "noPublishedShift": "Tidak ada shift yang diterbitkan",
+        "today": "Hari ini",
+        "nextWeek": "Minggu depan",
+        "previousWeek": "Minggu sebelumnya",
+        "week": "Minggu",
+        "thisWeek": "Minggu ini",
+        "allPublished": "Semua shift yang diterbitkan",
+        "upcoming": "Shift berikutnya"
       }
     },
     "offlineCard": {
@@ -30469,6 +30489,28 @@
       "noRecipe": "Tidak ada resep",
       "currencyMismatch": "Mata uang campuran",
       "itemFoodCost": "Biaya {{cost}} · Margin {{margin}}%"
+    },
+    "posDevice": {
+      "customTable": "Label meja khusus",
+      "moreQty": "Tambah jumlah {{name}}",
+      "lessQty": "Kurangi jumlah {{name}}",
+      "shiftSince": "Sejak {{time}}",
+      "updated": "Menu diperbarui {{time}}",
+      "degraded": "Perlu perhatian",
+      "offline": "Offline",
+      "connected": "Jaringan tersedia",
+      "activeTicket": "Tiket aktif"
+    },
+    "catalog": {
+      "emptyTaxRules": "Belum ada aturan pajak yang dikonfigurasi.",
+      "emptyPromotions": "Belum ada promosi.",
+      "emptyStore": "Belum ada item menu yang tersedia untuk toko ini.",
+      "draft": "Draf",
+      "published": "Diterbitkan",
+      "categories": "Kategori",
+      "brandScopeBody": "Anda sedang mengedit menu untuk seluruh restoran. Untuk mengubah harga atau ketersediaan di satu lokasi, gunakan penggantian menu tokonya.",
+      "brandScopeTitle": "Katalog restoran (bersama)",
+      "title": "Pengelola menu"
     }
   },
   "network": {
@@ -57999,5 +58041,42 @@
     "searchTitle": "Cari judul produk",
     "listingCount": "{{count}} listing yang disetujui",
     "shipmentCount": "{{count}} pengiriman"
+  },
+  "creditRecords": {
+    "payoutMethodStatus": {
+      "no_available_balance": "Tidak ada saldo tersedia",
+      "in_transit": "Dalam perjalanan",
+      "cancelled": "Dibatalkan",
+      "canceled": "Dibatalkan",
+      "failed": "Gagal",
+      "paid": "Dibayar",
+      "created": "Dibuat",
+      "requested": "Diminta",
+      "inactive": "Tidak aktif",
+      "active": "Aktif",
+      "verified": "Terverifikasi",
+      "pending": "Tertunda"
+    },
+    "instantAmountNote": "Jumlah akhir ditentukan dari saldo instan yang tersedia saat pembayaran diproses.",
+    "payoutResult": "Hasil pembayaran",
+    "payoutAccessPending": "Perubahan tujuan pembayaran memerlukan akses helper aktif dan onboarding yang selesai.",
+    "instantPayoutTitle": "Pembayaran instan",
+    "statusUnavailable": "Status tidak tersedia",
+    "recentPayoutRequests": "Permintaan pembayaran terbaru",
+    "minimumPayout": "Minimum {{amount}}",
+    "noCurrencyBalances": "Tidak ada saldo mata uang yang tercatat.",
+    "payoutPrimaryCurrency": "Saldo utama · {{currency}}",
+    "reportedFormFlag": "Penanda persyaratan 1099 laporan",
+    "reportNotice": "Pemberitahuan pelaporan",
+    "expenseBreakdown": "Rincian pengeluaran yang dilaporkan",
+    "taxCurrencyUnknown": "Laporan ini tidak memiliki mata uang atau dasar konversi yang tercatat. Nilai di bawah ini hanya angka yang dilaporkan, bukan jumlah yang dinormalisasi mata uang.",
+    "openBooking": "Buka booking",
+    "invoiceNotFound": "Faktur ini tidak tersedia untuk akun Anda.",
+    "showingRecords": "Menampilkan {{shown}} dari {{total}}",
+    "overdueOnPage": "{{count}} faktur telah jatuh tempo di halaman ini",
+    "currencyUnavailable": "Mata uang tidak tercatat",
+    "unknownInvoiceCurrency": "{{count}} faktur tidak memiliki mata uang tercatat dan tidak termasuk dalam total ini.",
+    "pageAmountsNote": "Jumlah dikelompokkan berdasarkan mata uang tercatat hanya untuk faktur yang dimuat.",
+    "loadedInvoiceTotals": "Total di halaman ini"
   }
 }

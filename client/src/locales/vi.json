@@ -27955,7 +27955,8 @@
       "reviewsLoadError": "Không thể tải đánh giá.",
       "reviewsShowing": "Đang hiển thị {{shown}} trong số {{total}} đánh giá",
       "loadMoreReviews": "Tải thêm đánh giá",
-      "reviewResponse": "Phản hồi của nhà hàng: {{response}}"
+      "reviewResponse": "Phản hồi của nhà hàng: {{response}}",
+      "customizeItem": "Tùy chỉnh"
     },
     "order": {
       "specialInstructions": "Hướng dẫn đặc biệt (không bắt buộc)",
@@ -28635,7 +28636,10 @@
       "none": "Chưa có",
       "payHint": "Thanh toán tại quầy",
       "enableSound": "Bật âm thanh báo sẵn sàng",
-      "soundOn": "Âm thanh báo sẵn sàng đang bật"
+      "soundOn": "Âm thanh báo sẵn sàng đang bật",
+      "readyHint": "Các đơn hàng này đã sẵn sàng tại quầy.",
+      "preparingHint": "Chúng tôi đang chuẩn bị các đơn hàng này.",
+      "title": "Trạng thái đơn hàng"
     },
     "kiosk": {
       "touchToStart": "Chạm để bắt đầu đặt món",
@@ -28647,7 +28651,8 @@
       "tapForNext": "Chạm bất cứ đâu cho khách tiếp theo",
       "nameForOrder": "Tên cho đơn hàng (không bắt buộc)",
       "addMore": "Thêm món",
-      "offlineSaved": "Bạn đang ngoại tuyến. Đơn đã được lưu và sẽ gửi khi có kết nối trở lại."
+      "offlineSaved": "Bạn đang ngoại tuyến. Đơn đã được lưu và sẽ gửi khi có kết nối trở lại.",
+      "orderHere": "Đặt món tại đây"
     },
     "pos": {
       "title": "Điểm bán hàng",
@@ -30063,7 +30068,8 @@
           "high": "Ưu tiên cao",
           "overdue": "Quá hạn"
         }
-      }
+      },
+      "todayAt": "Hôm nay tại {{name}}"
     },
     "timeClock": {
       "title": "Chấm công",
@@ -30252,7 +30258,8 @@
           "confirmed": "Đã xác nhận",
           "rejected": "Đã từ chối"
         },
-        "declareInvalid": "Hãy nhập số tiền và ngày, rồi thử lại."
+        "declareInvalid": "Hãy nhập số tiền và ngày, rồi thử lại.",
+        "declareReviewHint": "Bản kê khai chỉ được tính vào lương sau khi quản lý xác nhận."
       },
       "myPay": {
         "hours": "Giờ đã làm",
@@ -30423,6 +30430,19 @@
         },
         "safetySubmit": "Gửi báo cáo an toàn",
         "safetySent": "Đã gửi. Quản lý của bạn đã được thông báo."
+      },
+      "scheduleRedesign": {
+        "noSwapTargets": "Không có đồng nghiệp nào đủ điều kiện để đổi ca.",
+        "disputesLoadError": "Không thể tải các tranh chấp của bạn. Hãy thử lại trước khi mở một tranh chấp mới.",
+        "weekView": "Xem theo tuần",
+        "noPublishedShift": "Không có ca đã công bố",
+        "today": "Hôm nay",
+        "nextWeek": "Tuần tới",
+        "previousWeek": "Tuần trước",
+        "week": "Tuần",
+        "thisWeek": "Tuần này",
+        "allPublished": "Tất cả ca đã công bố",
+        "upcoming": "Ca sắp tới"
       }
     },
     "offlineCard": {
@@ -30469,6 +30489,28 @@
       "noRecipe": "Không có công thức",
       "currencyMismatch": "Nhiều loại tiền tệ",
       "itemFoodCost": "Chi phí {{cost}} · Biên lợi nhuận {{margin}}%"
+    },
+    "posDevice": {
+      "customTable": "Nhãn bàn tùy chỉnh",
+      "moreQty": "Tăng số lượng của {{name}}",
+      "lessQty": "Giảm số lượng của {{name}}",
+      "shiftSince": "Từ {{time}}",
+      "updated": "Thực đơn đã cập nhật {{time}}",
+      "degraded": "Cần chú ý",
+      "offline": "Ngoại tuyến",
+      "connected": "Mạng khả dụng",
+      "activeTicket": "Phiếu đang hoạt động"
+    },
+    "catalog": {
+      "emptyTaxRules": "Chưa có quy tắc thuế nào được cấu hình.",
+      "emptyPromotions": "Chưa có chương trình khuyến mãi nào.",
+      "emptyStore": "Chưa có món nào trong thực đơn của cửa hàng này.",
+      "draft": "Bản nháp",
+      "published": "Đã xuất bản",
+      "categories": "Danh mục",
+      "brandScopeBody": "Bạn đang chỉnh sửa thực đơn chung cho toàn bộ nhà hàng. Để thay đổi giá hoặc tình trạng còn món cho một địa điểm, hãy dùng phần ghi đè thực đơn của cửa hàng đó.",
+      "brandScopeTitle": "Danh mục nhà hàng (dùng chung)",
+      "title": "Quản lý thực đơn"
     }
   },
   "network": {
@@ -57974,5 +58016,42 @@
     "searchTitle": "Tìm kiếm tiêu đề sản phẩm",
     "listingCount": "{{count}} danh sách đã phê duyệt",
     "shipmentCount": "{{count}} lô hàng"
+  },
+  "creditRecords": {
+    "payoutMethodStatus": {
+      "no_available_balance": "Không có số dư khả dụng",
+      "in_transit": "Đang chuyển",
+      "cancelled": "Đã hủy",
+      "canceled": "Đã hủy",
+      "failed": "Thất bại",
+      "paid": "Đã chi trả",
+      "created": "Đã tạo",
+      "requested": "Đã yêu cầu",
+      "inactive": "Không hoạt động",
+      "active": "Đang hoạt động",
+      "verified": "Đã xác minh",
+      "pending": "Đang chờ"
+    },
+    "instantAmountNote": "Số tiền cuối cùng được xác định từ số dư tức thì khả dụng tại thời điểm khoản chi trả được xử lý.",
+    "payoutResult": "Kết quả chi trả",
+    "payoutAccessPending": "Việc thay đổi điểm đến chi trả yêu cầu quyền truy cập helper đang hoạt động và đã hoàn tất quá trình thiết lập.",
+    "instantPayoutTitle": "Chi trả tức thì",
+    "statusUnavailable": "Trạng thái không khả dụng",
+    "recentPayoutRequests": "Yêu cầu chi trả gần đây",
+    "minimumPayout": "Tối thiểu {{amount}}",
+    "noCurrencyBalances": "Không có số dư theo loại tiền tệ nào được ghi nhận.",
+    "payoutPrimaryCurrency": "Số dư chính · {{currency}}",
+    "reportedFormFlag": "Cờ yêu cầu biểu mẫu 1099 của báo cáo",
+    "reportNotice": "Thông báo báo cáo",
+    "expenseBreakdown": "Chi tiết chi phí đã báo cáo",
+    "taxCurrencyUnknown": "Báo cáo không có loại tiền tệ hoặc cơ sở quy đổi được ghi nhận. Các giá trị dưới đây chỉ là số liệu đã báo cáo, không phải số tiền đã chuẩn hóa theo tiền tệ.",
+    "openBooking": "Mở đặt chỗ",
+    "invoiceNotFound": "Hóa đơn này không khả dụng cho tài khoản của bạn.",
+    "showingRecords": "Hiển thị {{shown}} trong số {{total}}",
+    "overdueOnPage": "{{count}} hóa đơn quá hạn trên trang này",
+    "currencyUnavailable": "Tiền tệ không được ghi nhận",
+    "unknownInvoiceCurrency": "{{count}} hóa đơn không có loại tiền tệ được ghi nhận và bị loại khỏi các tổng này.",
+    "pageAmountsNote": "Số tiền được nhóm theo loại tiền tệ đã ghi nhận, chỉ áp dụng cho các hóa đơn đã tải.",
+    "loadedInvoiceTotals": "Tổng trên trang này"
   }
 }

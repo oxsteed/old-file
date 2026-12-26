@@ -27954,7 +27954,8 @@
       "reviewsLoadError": "Bewertungen konnten nicht geladen werden.",
       "reviewsShowing": "{{shown}} von {{total}} Bewertungen werden angezeigt",
       "loadMoreReviews": "Weitere Bewertungen laden",
-      "reviewResponse": "Antwort des Restaurants: {{response}}"
+      "reviewResponse": "Antwort des Restaurants: {{response}}",
+      "customizeItem": "Anpassen"
     },
     "order": {
       "specialInstructions": "Besondere Hinweise (optional)",
@@ -28634,7 +28635,10 @@
       "none": "Noch keine",
       "payHint": "An der Kasse zahlen",
       "enableSound": "Bereit-Ton aktivieren",
-      "soundOn": "Bereit-Ton eingeschaltet"
+      "soundOn": "Bereit-Ton eingeschaltet",
+      "readyHint": "Diese Bestellungen sind an der Theke bereit.",
+      "preparingHint": "Wir bereiten diese Bestellungen gerade vor.",
+      "title": "Bestellstatus"
     },
     "kiosk": {
       "touchToStart": "Tippen Sie, um Ihre Bestellung zu starten",
@@ -28646,7 +28650,8 @@
       "tapForNext": "Tippen Sie irgendwo für den nächsten Kunden",
       "nameForOrder": "Name für die Bestellung (optional)",
       "addMore": "Weitere Artikel hinzufügen",
-      "offlineSaved": "Sie sind offline. Die Bestellung wurde gespeichert und wird gesendet, sobald die Verbindung wiederhergestellt ist."
+      "offlineSaved": "Sie sind offline. Die Bestellung wurde gespeichert und wird gesendet, sobald die Verbindung wiederhergestellt ist.",
+      "orderHere": "Hier bestellen"
     },
     "pos": {
       "title": "Kasse",
@@ -30062,7 +30067,8 @@
           "high": "Hohe Priorität",
           "overdue": "Überfällig"
         }
-      }
+      },
+      "todayAt": "Heute bei {{name}}"
     },
     "timeClock": {
       "title": "Zeiterfassung",
@@ -30251,7 +30257,8 @@
           "confirmed": "Bestätigt",
           "rejected": "Abgelehnt"
         },
-        "declareInvalid": "Geben Sie einen Betrag und ein Datum ein und versuchen Sie es erneut."
+        "declareInvalid": "Geben Sie einen Betrag und ein Datum ein und versuchen Sie es erneut.",
+        "declareReviewHint": "Eine Angabe zählt erst dann für die Vergütung, wenn ein Manager sie bestätigt hat."
       },
       "myPay": {
         "hours": "Gearbeitete Stunden",
@@ -30422,6 +30429,19 @@
         },
         "safetySubmit": "Sicherheitsbericht senden",
         "safetySent": "Gesendet. Ihr Manager wurde benachrichtigt."
+      },
+      "scheduleRedesign": {
+        "noSwapTargets": "Es sind keine geeigneten Kollegen für einen Tausch verfügbar.",
+        "disputesLoadError": "Ihre Streitfälle konnten nicht geladen werden. Versuchen Sie es erneut, bevor Sie einen neuen Streitfall eröffnen.",
+        "weekView": "Wochenansicht",
+        "noPublishedShift": "Keine veröffentlichte Schicht",
+        "today": "Heute",
+        "nextWeek": "Nächste Woche",
+        "previousWeek": "Vorherige Woche",
+        "week": "Woche",
+        "thisWeek": "Diese Woche",
+        "allPublished": "Alle veröffentlichten Schichten",
+        "upcoming": "Anstehende Schicht"
       }
     },
     "offlineCard": {
@@ -30468,6 +30488,28 @@
       "noRecipe": "Kein Rezept",
       "currencyMismatch": "Gemischte Währungen",
       "itemFoodCost": "Kosten {{cost}} · Marge {{margin}}%"
+    },
+    "posDevice": {
+      "customTable": "Benutzerdefinierte Tischbezeichnung",
+      "moreQty": "Menge von {{name}} erhöhen",
+      "lessQty": "Menge von {{name}} verringern",
+      "shiftSince": "Seit {{time}}",
+      "updated": "Speisekarte aktualisiert {{time}}",
+      "degraded": "Benötigt Aufmerksamkeit",
+      "offline": "Offline",
+      "connected": "Netzwerk verfügbar",
+      "activeTicket": "Aktives Ticket"
+    },
+    "catalog": {
+      "emptyTaxRules": "Es wurden keine Steuerregeln konfiguriert.",
+      "emptyPromotions": "Noch keine Aktionen.",
+      "emptyStore": "Für diese Filiale sind noch keine Menüartikel verfügbar.",
+      "draft": "Entwurf",
+      "published": "Veröffentlicht",
+      "categories": "Kategorien",
+      "brandScopeBody": "Sie bearbeiten die Speisekarte für das gesamte Restaurant. Um einen Preis oder die Verfügbarkeit für einen einzelnen Standort zu ändern, nutzen Sie die dortige Überschreibung der Filial-Speisekarte.",
+      "brandScopeTitle": "Restaurantkatalog (gemeinsam)",
+      "title": "Speisekartenverwaltung"
     }
   },
   "network": {
@@ -57998,5 +58040,42 @@
     },
     "volume": "Volumen (m³)",
     "weekday": "Wochentag"
+  },
+  "creditRecords": {
+    "payoutMethodStatus": {
+      "no_available_balance": "Kein verfügbares Guthaben",
+      "in_transit": "Unterwegs",
+      "cancelled": "Abgebrochen",
+      "canceled": "Abgebrochen",
+      "failed": "Fehlgeschlagen",
+      "paid": "Bezahlt",
+      "created": "Erstellt",
+      "requested": "Angefordert",
+      "inactive": "Inaktiv",
+      "active": "Aktiv",
+      "verified": "Verifiziert",
+      "pending": "Ausstehend"
+    },
+    "instantAmountNote": "Der endgültige Betrag wird aus dem verfügbaren Sofortguthaben bestimmt, wenn die Auszahlung verarbeitet wird.",
+    "payoutResult": "Auszahlungsergebnis",
+    "payoutAccessPending": "Änderungen des Auszahlungsziels erfordern aktiven Helferzugang und abgeschlossenes Onboarding.",
+    "instantPayoutTitle": "Sofortauszahlung",
+    "statusUnavailable": "Status nicht verfügbar",
+    "recentPayoutRequests": "Aktuelle Auszahlungsanfragen",
+    "minimumPayout": "Mindestens {{amount}}",
+    "noCurrencyBalances": "Keine erfassten Währungsguthaben verfügbar.",
+    "payoutPrimaryCurrency": "Hauptguthaben · {{currency}}",
+    "reportedFormFlag": "Kennzeichen für die 1099-Pflicht des Berichts",
+    "reportNotice": "Hinweis zur Berichterstattung",
+    "expenseBreakdown": "Aufschlüsselung der gemeldeten Ausgaben",
+    "taxCurrencyUnknown": "Der Bericht hat keine erfasste Währung oder Umrechnungsgrundlage. Die folgenden Werte sind nur die gemeldeten Beträge, keine währungsnormalisierten Beträge.",
+    "openBooking": "Buchung öffnen",
+    "invoiceNotFound": "Diese Rechnung ist für Ihr Konto nicht verfügbar.",
+    "showingRecords": "Es werden {{shown}} von {{total}} angezeigt",
+    "overdueOnPage": "{{count}} überfällige Rechnungen auf dieser Seite",
+    "currencyUnavailable": "Währung nicht erfasst",
+    "unknownInvoiceCurrency": "{{count}} Rechnungen haben keine erfasste Währung und sind von diesen Summen ausgeschlossen.",
+    "pageAmountsNote": "Beträge sind nur für geladene Rechnungen nach erfasster Währung gruppiert.",
+    "loadedInvoiceTotals": "Summen auf dieser Seite"
   }
 }

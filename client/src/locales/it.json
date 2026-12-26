@@ -27955,7 +27955,8 @@
       "reviewsLoadError": "Impossibile caricare le recensioni.",
       "reviewsShowing": "Visualizzate {{shown}} recensioni su {{total}}",
       "loadMoreReviews": "Carichi altre recensioni",
-      "reviewResponse": "Risposta del ristorante: {{response}}"
+      "reviewResponse": "Risposta del ristorante: {{response}}",
+      "customizeItem": "Personalizza"
     },
     "order": {
       "specialInstructions": "Istruzioni speciali (facoltative)",
@@ -28635,7 +28636,10 @@
       "none": "Nessuno ancora",
       "payHint": "Paghi allo sportello",
       "enableSound": "Abiliti suono pronto",
-      "soundOn": "Suono pronto attivato"
+      "soundOn": "Suono pronto attivato",
+      "readyHint": "Questi ordini sono pronti al banco.",
+      "preparingHint": "Stiamo preparando questi ordini.",
+      "title": "Stato dell'ordine"
     },
     "kiosk": {
       "touchToStart": "Tocchi per iniziare l'ordine",
@@ -28647,7 +28651,8 @@
       "tapForNext": "Tocchi ovunque per il cliente successivo",
       "nameForOrder": "Nome per l'ordine (facoltativo)",
       "addMore": "Aggiungi più elementi",
-      "offlineSaved": "Sei offline. Ordine salvato e verrà inviato al ripristino della connessione."
+      "offlineSaved": "Sei offline. Ordine salvato e verrà inviato al ripristino della connessione.",
+      "orderHere": "Ordina qui"
     },
     "pos": {
       "title": "Punto vendita",
@@ -30063,7 +30068,8 @@
           "high": "Priorità alta",
           "overdue": "In ritardo"
         }
-      }
+      },
+      "todayAt": "Oggi da {{name}}"
     },
     "timeClock": {
       "title": "Timbratura",
@@ -30252,7 +30258,8 @@
           "confirmed": "Confermata",
           "rejected": "Rifiutata"
         },
-        "declareInvalid": "Inserisca un importo e una data, poi riprovi."
+        "declareInvalid": "Inserisca un importo e una data, poi riprovi.",
+        "declareReviewHint": "Una dichiarazione conta ai fini della retribuzione solo dopo che un responsabile la conferma."
       },
       "myPay": {
         "hours": "Ore lavorate",
@@ -30423,6 +30430,19 @@
         },
         "safetySubmit": "Invia segnalazione di sicurezza",
         "safetySent": "Inviata. Il Suo responsabile è stato avvisato."
+      },
+      "scheduleRedesign": {
+        "noSwapTargets": "Nessun collega idoneo è disponibile per uno scambio.",
+        "disputesLoadError": "Impossibile caricare le tue contestazioni. Riprova prima di aprirne una nuova.",
+        "weekView": "Vista settimanale",
+        "noPublishedShift": "Nessun turno pubblicato",
+        "today": "Oggi",
+        "nextWeek": "Settimana prossima",
+        "previousWeek": "Settimana precedente",
+        "week": "Settimana",
+        "thisWeek": "Questa settimana",
+        "allPublished": "Tutti i turni pubblicati",
+        "upcoming": "Prossimo turno"
       }
     },
     "offlineCard": {
@@ -30469,6 +30489,28 @@
       "noRecipe": "Nessuna ricetta",
       "currencyMismatch": "Valute miste",
       "itemFoodCost": "Costo {{cost}} · Margine {{margin}}%"
+    },
+    "posDevice": {
+      "customTable": "Etichetta tavolo personalizzata",
+      "moreQty": "Aumenta la quantità di {{name}}",
+      "lessQty": "Riduci la quantità di {{name}}",
+      "shiftSince": "Da {{time}}",
+      "updated": "Menu aggiornato {{time}}",
+      "degraded": "Richiede attenzione",
+      "offline": "Offline",
+      "connected": "Rete disponibile",
+      "activeTicket": "Comanda attiva"
+    },
+    "catalog": {
+      "emptyTaxRules": "Nessuna regola fiscale è stata configurata.",
+      "emptyPromotions": "Nessuna promozione ancora.",
+      "emptyStore": "Nessun articolo del menu è ancora disponibile per questo punto vendita.",
+      "draft": "Bozza",
+      "published": "Pubblicato",
+      "categories": "Categorie",
+      "brandScopeBody": "Stai modificando il menu valido per tutto il ristorante. Per cambiare un prezzo o la disponibilità per una singola sede, usa la sostituzione del menu di quel punto vendita.",
+      "brandScopeTitle": "Catalogo del ristorante (condiviso)",
+      "title": "Gestione menu"
     }
   },
   "network": {
@@ -57974,5 +58016,42 @@
     "searchTitle": "Cerca nei titoli dei prodotti",
     "listingCount": "{{count}} annunci approvati",
     "shipmentCount": "{{count}} spedizioni"
+  },
+  "creditRecords": {
+    "payoutMethodStatus": {
+      "no_available_balance": "Nessun saldo disponibile",
+      "in_transit": "In transito",
+      "cancelled": "Annullato",
+      "canceled": "Annullato",
+      "failed": "Non riuscito",
+      "paid": "Pagato",
+      "created": "Creato",
+      "requested": "Richiesto",
+      "inactive": "Inattivo",
+      "active": "Attivo",
+      "verified": "Verificato",
+      "pending": "In attesa"
+    },
+    "instantAmountNote": "L'importo finale viene determinato in base al saldo istantaneo disponibile al momento dell'elaborazione del pagamento.",
+    "payoutResult": "Esito del pagamento",
+    "payoutAccessPending": "Le modifiche alla destinazione del pagamento richiedono un accesso helper attivo e il completamento dell'onboarding.",
+    "instantPayoutTitle": "Pagamento istantaneo",
+    "statusUnavailable": "Stato non disponibile",
+    "recentPayoutRequests": "Richieste di pagamento recenti",
+    "minimumPayout": "Minimo {{amount}}",
+    "noCurrencyBalances": "Nessun saldo in valuta registrato disponibile.",
+    "payoutPrimaryCurrency": "Saldo principale · {{currency}}",
+    "reportedFormFlag": "Flag del requisito 1099 del report",
+    "reportNotice": "Avviso di segnalazione",
+    "expenseBreakdown": "Dettaglio delle spese segnalate",
+    "taxCurrencyUnknown": "Il report non ha una valuta registrata né una base di conversione. I valori seguenti sono solo le cifre segnalate, non importi normalizzati per valuta.",
+    "openBooking": "Apri la prenotazione",
+    "invoiceNotFound": "Questa fattura non è disponibile per il tuo account.",
+    "showingRecords": "Visualizzate {{shown}} di {{total}}",
+    "overdueOnPage": "{{count}} fatture scadute in questa pagina",
+    "currencyUnavailable": "Valuta non registrata",
+    "unknownInvoiceCurrency": "{{count}} fatture non hanno una valuta registrata e sono escluse da questi totali.",
+    "pageAmountsNote": "Gli importi sono raggruppati per valuta registrata solo per le fatture caricate.",
+    "loadedInvoiceTotals": "Totali in questa pagina"
   }
 }
