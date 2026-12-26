@@ -24311,7 +24311,12 @@
         "İşe başlamadan önce ekipten gelen mesajları veya güncellemeleri inceleyin.",
         "Programlar ve sonraki adımlar konusunda uyumlu kalmak için paylaşılan çalışma alanını kullanın."
       ]
-    }
+    },
+    "rolePermissionsTitle": "Rolünüz ve izinleriniz",
+    "permissionsLabel": "İzinler",
+    "noPermissions": "Ek izin yok",
+    "pendingWorkspaces": "Bekleyen çalışma alanları",
+    "pendingWorkspacesHint": "Bu üyelikler beklemede. Durumlarını kontrol etmek için Business Hub'ı açın; henüz çalışma alanı erişimi vermezler."
   },
   "jobMaterialsPanel": {
     "title": "Malzeme tedariki",
@@ -42232,7 +42237,12 @@
     "npsValue": "NPS {{score}}/10",
     "foundHelpful": "{{count}} kişi yararlı buldu",
     "noAgentData": "Bu dönem için görevli verisi yok.",
-    "noSentimentData": "Bu dönem için duygu verisi yok."
+    "noSentimentData": "Bu dönem için duygu verisi yok.",
+    "npsIndexTitle": "NPS (destekleyenler − eleştirenler)",
+    "npsResponses_one": "{{count}} NPS yanıtı bu dönemde",
+    "npsResponses_other": "{{count}} NPS yanıtı bu dönemde",
+    "legacyAvgNps": "Önceki başlık, ortalama 0-10 puanı (NPS değil): {{value}}",
+    "viewEvidence": "Altta yatan yorumları görüntüle"
   },
   "adminSupportQA": {
     "eyebrow": "Destek kalitesi",
@@ -59812,5 +59822,39 @@
     "enterPassword": "Şifreyi girin",
     "verifyIdentity": "Erişim kimliğini doğrulayın",
     "steps": "Giriş adımları"
+  },
+  "adminOperationalNotices": {
+    "regionLabel": "Operasyonel bildirimler",
+    "dismiss": "Anladım",
+    "regionGeoSource": {
+      "switchedTitle": "Bölgesel analizler artık GeoNames posta merkezlerini kullanıyor",
+      "switchedBody": "Bazı bölgesel sayılar değişti: daha önce {{usersBefore}} hesap bir bölgeye yerleştirilmişti, şimdi {{usersAfter}}. Önce/sonra farkı saklanır ve bir operatör tek adımda geri alabilir.",
+      "rolledBackTitle": "Bölgesel analiz coğrafi kaynağı geri alındı",
+      "rolledBackBody": "Bölgesel analizler önceki konum kaynağına döndü. Sayılar önceki esasa geri döner."
+    }
+  },
+  "quickConsulting": {
+    "applied": "Muhtemelen ihtiyacınız olacakları önceden seçtik. Sonraki adımlarda gözden geçirin.",
+    "apply": "Açıklamamdan doldur",
+    "hint": "İsteğe bağlı: bir veya iki cümle, kurulum öğelerinizi önceden seçer.",
+    "label": "İşletmenizi bir veya iki cümleyle anlatın",
+    "placeholder": "Ev temizliği yapıyorum ve bir LLC, bir web sitesi ve bir işletme banka hesabı istiyorum",
+    "suggestedPackage": "Açıklamanıza göre {{name}} uygun olabilir. Paketi siz seçersiniz."
+  },
+  "quickReceipt": {
+    "caveat": "Fotoğraf okuma sayıları kaçırabilir. Kaydetmeden önce kontrol edin.",
+    "failed": "O makbuz okunamadı. Bilgileri elle girin.",
+    "filled": "Makbuzdan dolduruldu. Tutarı ve tarihi kontrol edin.",
+    "nothingFound": "O makbuzda bir toplam bulamadık.",
+    "snap": "Makbuz fotoğrafı çek",
+    "unavailable": "Makbuz okuma şu anda kullanılamıyor. Bilgileri elle girin."
+  },
+  "bonusTender": {
+    "applyLine": "{{amount}} Bonus Credit kullan",
+    "balanceLine": "Bonus bakiyesi: {{balance}}. Bonus Credit yalnızca OxSteed içinde harcanır.",
+    "dueLine": "Şimdi {{amount}} ödersiniz. Satıcı yine de tam tutarı alır.",
+    "summaryLine": "Bonus Credit uygulandı",
+    "dueLabel": "Şimdi ödenecek",
+    "payoutBoostLine": "Credit ödeme artışı: OxSteed Credit ile ödenen ödemeler, Bonus Credit olarak %2 geri kazandırır. Banka ve kart ödemeleri bu artışı kazandırmaz."
   }
 }

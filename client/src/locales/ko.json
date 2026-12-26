@@ -24311,7 +24311,12 @@
         "작업을 시작하기 전에 팀의 메시지나 업데이트를 검토하세요.",
         "공유 작업 공간을 사용하여 일정과 다음 단계를 계속 조정하세요."
       ]
-    }
+    },
+    "rolePermissionsTitle": "내 역할 및 권한",
+    "permissionsLabel": "권한",
+    "noPermissions": "추가 권한 없음",
+    "pendingWorkspaces": "보류 중인 작업공간",
+    "pendingWorkspacesHint": "이 멤버십은 보류 중입니다. 비즈니스 허브를 열어 상태를 확인하세요. 아직 작업공간 액세스 권한이 부여되지 않습니다."
   },
   "jobMaterialsPanel": {
     "title": "소스 자료",
@@ -42212,7 +42217,12 @@
     "npsValue": "NPS {{score}}/10",
     "foundHelpful": "{{count}}명이 유용하다고 평가",
     "noAgentData": "이 기간의 상담원 데이터 없음.",
-    "noSentimentData": "이 기간의 감정 데이터 없음."
+    "noSentimentData": "이 기간의 감정 데이터 없음.",
+    "npsIndexTitle": "NPS (추천자 − 비추천자)",
+    "npsResponses_one": "이 기간의 NPS 응답 {{count}}개",
+    "npsResponses_other": "이 기간의 NPS 응답 {{count}}개",
+    "legacyAvgNps": "이전 헤드라인, 평균 0-10점 점수 (NPS 아님): {{value}}",
+    "viewEvidence": "근거 리뷰 보기"
   },
   "adminSupportQA": {
     "eyebrow": "지원 품질",
@@ -59787,5 +59797,39 @@
     "enterPassword": "비밀번호 입력",
     "verifyIdentity": "액세스 신원 확인",
     "steps": "로그인 단계"
+  },
+  "adminOperationalNotices": {
+    "regionLabel": "운영 공지",
+    "dismiss": "확인",
+    "regionGeoSource": {
+      "switchedTitle": "지역 분석이 이제 GeoNames 우편 중심지를 사용합니다",
+      "switchedBody": "일부 지역 수치가 변경되었습니다. 이전에는 {{usersBefore}}개의 계정이 한 지역에 배치되었고, 현재는 {{usersAfter}}개입니다. 변경 전후 차이는 보관되며, 운영자가 한 단계로 롤백할 수 있습니다.",
+      "rolledBackTitle": "지역 분석 지리 소스가 롤백되었습니다",
+      "rolledBackBody": "지역 분석이 이전 위치 소스로 돌아갔습니다. 수치가 이전 기준으로 복귀합니다."
+    }
+  },
+  "quickConsulting": {
+    "applied": "필요하실 만한 항목을 미리 선택해 두었습니다. 다음 단계에서 검토해 주세요.",
+    "apply": "내 설명으로 채우기",
+    "hint": "선택 사항: 한두 문장으로 설정 항목을 미리 선택할 수 있습니다.",
+    "label": "한두 문장으로 비즈니스를 설명해 주세요",
+    "placeholder": "주택 청소를 하고 있으며 LLC, 웹사이트, 사업용 은행 계좌가 필요합니다",
+    "suggestedPackage": "설명을 바탕으로 {{name}}이(가) 적합할 수 있습니다. 패키지는 직접 선택하실 수 있습니다."
+  },
+  "quickReceipt": {
+    "caveat": "사진 판독은 숫자를 놓칠 수 있습니다. 저장하기 전에 확인하세요.",
+    "failed": "해당 영수증을 읽을 수 없습니다. 세부 정보를 직접 입력하세요.",
+    "filled": "영수증에서 입력되었습니다. 금액과 날짜를 확인하세요.",
+    "nothingFound": "해당 영수증에서 합계를 찾을 수 없었습니다.",
+    "snap": "영수증 촬영",
+    "unavailable": "현재 영수증 읽기를 사용할 수 없습니다. 세부 정보를 직접 입력하세요."
+  },
+  "bonusTender": {
+    "applyLine": "{{amount}} Bonus Credit 사용",
+    "balanceLine": "보너스 잔액: {{balance}}. Bonus Credit은 OxSteed 내에서만 사용할 수 있습니다.",
+    "dueLine": "지금 {{amount}}을(를) 결제합니다. 판매자는 여전히 전액을 받습니다.",
+    "summaryLine": "Bonus Credit 적용됨",
+    "dueLabel": "지금 결제할 금액",
+    "payoutBoostLine": "크레딧 정산 부스트: OxSteed Credit으로 정산된 지급금은 2%를 Bonus Credit으로 돌려받습니다. 은행 및 카드 지급금은 부스트 대상이 아닙니다."
   }
 }

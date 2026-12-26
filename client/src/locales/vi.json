@@ -24311,7 +24311,12 @@
         "Xem lại tin nhắn hoặc cập nhật từ nhóm trước khi bắt đầu làm việc.",
         "Dùng không gian làm việc chung để luôn đồng bộ về lịch và các bước tiếp theo."
       ]
-    }
+    },
+    "rolePermissionsTitle": "Vai trò và quyền của bạn",
+    "permissionsLabel": "Quyền",
+    "noPermissions": "Không có quyền bổ sung",
+    "pendingWorkspaces": "Không gian làm việc đang chờ",
+    "pendingWorkspacesHint": "Các tư cách thành viên này đang chờ. Mở Business Hub để kiểm tra trạng thái của chúng; chúng chưa cấp quyền truy cập không gian làm việc."
   },
   "jobMaterialsPanel": {
     "title": "Tìm nguồn vật tư",
@@ -42212,7 +42217,12 @@
     "npsValue": "NPS {{score}}/10",
     "foundHelpful": "{{count}} thấy hữu ích",
     "noAgentData": "Không có dữ liệu đại lý cho giai đoạn này.",
-    "noSentimentData": "Không có dữ liệu tình cảm cho giai đoạn này."
+    "noSentimentData": "Không có dữ liệu tình cảm cho giai đoạn này.",
+    "npsIndexTitle": "NPS (người ủng hộ − người phản đối)",
+    "npsResponses_one": "{{count}} phản hồi NPS trong kỳ này",
+    "npsResponses_other": "{{count}} phản hồi NPS trong kỳ này",
+    "legacyAvgNps": "Chỉ số chính trước đây, điểm trung bình thang 0-10 (không phải NPS): {{value}}",
+    "viewEvidence": "Xem các đánh giá gốc"
   },
   "adminSupportQA": {
     "eyebrow": "Chất lượng hỗ trợ",
@@ -59787,5 +59797,39 @@
     "enterPassword": "Nhập mật khẩu",
     "verifyIdentity": "Xác minh danh tính truy cập",
     "steps": "Các bước đăng nhập"
+  },
+  "adminOperationalNotices": {
+    "regionLabel": "Thông báo vận hành",
+    "dismiss": "Đã hiểu",
+    "regionGeoSource": {
+      "switchedTitle": "Phân tích khu vực hiện dùng trung tâm bưu chính GeoNames",
+      "switchedBody": "Một số số liệu khu vực đã thay đổi: trước đây có {{usersBefore}} tài khoản được xếp vào một khu vực, nay là {{usersAfter}}. Chênh lệch trước/sau được giữ lại, và người vận hành có thể khôi phục lại trong một bước.",
+      "rolledBackTitle": "Đã khôi phục nguồn địa lý của phân tích khu vực",
+      "rolledBackBody": "Phân tích khu vực đã trở lại nguồn vị trí trước đó. Các số liệu quay về cơ sở tính toán trước đây."
+    }
+  },
+  "quickConsulting": {
+    "applied": "Chúng tôi đã chọn sẵn những mục bạn có thể cần. Hãy xem lại ở các bước tiếp theo.",
+    "apply": "Điền từ mô tả của tôi",
+    "hint": "Không bắt buộc: một hoặc hai câu sẽ chọn sẵn các mục thiết lập cho bạn.",
+    "label": "Mô tả doanh nghiệp của bạn trong một hoặc hai câu",
+    "placeholder": "Tôi dọn dẹp nhà cửa và muốn có một LLC, một trang web và một tài khoản ngân hàng doanh nghiệp",
+    "suggestedPackage": "Dựa trên mô tả của bạn, {{name}} có thể phù hợp. Bạn là người chọn gói."
+  },
+  "quickReceipt": {
+    "caveat": "Đọc ảnh có thể bỏ sót số. Hãy kiểm tra trước khi lưu.",
+    "failed": "Không thể đọc biên lai đó. Hãy nhập thông tin thủ công.",
+    "filled": "Đã điền từ biên lai. Hãy kiểm tra số tiền và ngày.",
+    "nothingFound": "Không tìm thấy tổng số tiền trên biên lai đó.",
+    "snap": "Chụp biên lai",
+    "unavailable": "Tính năng đọc biên lai hiện không khả dụng. Hãy nhập thông tin thủ công."
+  },
+  "bonusTender": {
+    "applyLine": "Dùng {{amount}} Bonus Credit",
+    "balanceLine": "Số dư Bonus: {{balance}}. Bonus Credit chỉ dùng được trong OxSteed.",
+    "dueLine": "Bạn thanh toán {{amount}} ngay bây giờ. Người bán vẫn nhận đủ số tiền.",
+    "summaryLine": "Đã áp dụng Bonus Credit",
+    "dueLabel": "Cần thanh toán ngay",
+    "payoutBoostLine": "Ưu đãi thanh toán bằng Credit: các khoản thanh toán qua OxSteed Credit nhận lại 2% bằng Bonus Credit. Thanh toán qua ngân hàng và thẻ không được hưởng ưu đãi này."
   }
 }

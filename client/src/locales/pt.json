@@ -24311,7 +24311,12 @@
         "Revise mensagens ou atualizações da equipe antes de começar o trabalho.",
         "Use o espaço de trabalho compartilhado para se manter alinhado sobre agendas e próximas etapas."
       ]
-    }
+    },
+    "rolePermissionsTitle": "Sua função e permissões",
+    "permissionsLabel": "Permissões",
+    "noPermissions": "Sem permissões extras",
+    "pendingWorkspaces": "Espaços de trabalho pendentes",
+    "pendingWorkspacesHint": "Estas associações estão pendentes. Abra o Business Hub para verificar o status delas; elas ainda não concedem acesso ao espaço de trabalho."
   },
   "jobMaterialsPanel": {
     "title": "Obter materiais",
@@ -42212,7 +42217,12 @@
     "npsValue": "NPS {{score}}/10",
     "foundHelpful": "{{count}} acharam útil",
     "noAgentData": "Sem dados de agentes neste período.",
-    "noSentimentData": "Sem dados de sentimento neste período."
+    "noSentimentData": "Sem dados de sentimento neste período.",
+    "npsIndexTitle": "NPS (promotores − detratores)",
+    "npsResponses_one": "{{count}} resposta de NPS neste período",
+    "npsResponses_other": "{{count}} respostas de NPS neste período",
+    "legacyAvgNps": "Título anterior, pontuação média de 0 a 10 (não é um NPS): {{value}}",
+    "viewEvidence": "Ver avaliações subjacentes"
   },
   "adminSupportQA": {
     "eyebrow": "Qualidade do suporte",
@@ -59787,5 +59797,39 @@
     "enterPassword": "Digite a senha",
     "verifyIdentity": "Verificar identidade de acesso",
     "steps": "Etapas de login"
+  },
+  "adminOperationalNotices": {
+    "regionLabel": "Avisos operacionais",
+    "dismiss": "Entendi",
+    "regionGeoSource": {
+      "switchedTitle": "As análises regionais agora usam os centros postais do GeoNames",
+      "switchedBody": "Alguns números regionais mudaram: {{usersBefore}} contas estavam alocadas em uma região antes, agora são {{usersAfter}}. A comparação de antes e depois é mantida, e um operador pode reverter em uma única etapa.",
+      "rolledBackTitle": "Fonte geográfica das análises regionais revertida",
+      "rolledBackBody": "As análises regionais voltaram à fonte de localização anterior. Os números retornam à base anterior."
+    }
+  },
+  "quickConsulting": {
+    "applied": "Pré-selecionamos o que você provavelmente vai precisar. Revise nas próximas etapas.",
+    "apply": "Preencher a partir da minha descrição",
+    "hint": "Opcional: uma ou duas frases pré-selecionam os itens da sua configuração.",
+    "label": "Descreva seu negócio em uma ou duas frases",
+    "placeholder": "Eu faço limpeza de casas e quero uma LLC, um site e uma conta bancária comercial",
+    "suggestedPackage": "Com base na sua descrição, {{name}} pode ser uma boa opção. Você escolhe o pacote."
+  },
+  "quickReceipt": {
+    "caveat": "A leitura da foto pode errar números. Confira-os antes de salvar.",
+    "failed": "Não foi possível ler esse recibo. Insira os dados manualmente.",
+    "filled": "Preenchido a partir do recibo. Confira o valor e a data.",
+    "nothingFound": "Não encontramos um total nesse recibo.",
+    "snap": "Fotografar um recibo",
+    "unavailable": "A leitura de recibos não está disponível no momento. Insira os dados manualmente."
+  },
+  "bonusTender": {
+    "applyLine": "Usar {{amount}} de Bonus Credit",
+    "balanceLine": "Saldo de bônus: {{balance}}. O Bonus Credit só pode ser gasto dentro do OxSteed.",
+    "dueLine": "Você paga {{amount}} agora. O vendedor ainda recebe o valor total.",
+    "summaryLine": "Bonus Credit aplicado",
+    "dueLabel": "A pagar agora",
+    "payoutBoostLine": "Impulso de repasse em crédito: repasses liquidados em OxSteed Credit rendem 2% de volta em Bonus Credit. Repasses para banco e cartão não rendem o impulso."
   }
 }

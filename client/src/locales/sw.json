@@ -24172,7 +24172,12 @@
         "Kagua ujumbe au masasisho kutoka kwa timu kabla ya kuanza kazi.",
         "Tumia nafasi ya kazi iliyoshirikiwa ili kusalia kulingana na ratiba na hatua zinazofuata."
       ]
-    }
+    },
+    "rolePermissionsTitle": "Jukumu lako na ruhusa",
+    "permissionsLabel": "Ruhusa",
+    "noPermissions": "Hakuna ruhusa za ziada",
+    "pendingWorkspaces": "Maeneo ya kazi yanayosubiri",
+    "pendingWorkspacesHint": "Uanachama huu unasubiri. Fungua Business Hub ili kuangalia hali yake; bado hautoi ufikiaji wa eneo la kazi."
   },
   "jobMaterialsPanel": {
     "title": "Nyenzo za chanzo",
@@ -42030,7 +42035,12 @@
     "npsValue": "NPS {{score}}/10",
     "foundHelpful": "{{count}} waliona kuwa muhimu",
     "noAgentData": "Hakuna data ya wakala kwa kipindi hiki.",
-    "noSentimentData": "Hakuna data ya hisia kwa kipindi hiki."
+    "noSentimentData": "Hakuna data ya hisia kwa kipindi hiki.",
+    "npsIndexTitle": "NPS (watetezi − wakosoaji)",
+    "npsResponses_one": "Jibu {{count}} la NPS katika kipindi hiki",
+    "npsResponses_other": "Majibu {{count}} ya NPS katika kipindi hiki",
+    "legacyAvgNps": "Kichwa cha awali, wastani wa alama 0-10 (si NPS): {{value}}",
+    "viewEvidence": "Tazama maoni ya msingi"
   },
   "adminSupportQA": {
     "eyebrow": "Ubora wa msaada",
@@ -59786,5 +59796,39 @@
     "enterPassword": "Weka nenosiri",
     "verifyIdentity": "Thibitisha utambulisho wa ufikiaji",
     "steps": "Hatua za kuingia"
+  },
+  "adminOperationalNotices": {
+    "regionLabel": "Arifa za uendeshaji",
+    "dismiss": "Nimeelewa",
+    "regionGeoSource": {
+      "switchedTitle": "Takwimu za kikanda sasa zinatumia vituo vya posta vya GeoNames",
+      "switchedBody": "Baadhi ya namba za kikanda zimebadilika: akaunti {{usersBefore}} ziliwekwa kwenye eneo awali, {{usersAfter}} sasa. Tofauti ya kabla/baada imehifadhiwa, na mwendeshaji anaweza kurejesha kwa hatua moja.",
+      "rolledBackTitle": "Chanzo cha kijiografia cha takwimu za kikanda kimerejeshwa",
+      "rolledBackBody": "Takwimu za kikanda zimerejea kwenye chanzo cha awali cha eneo. Namba zinarudi kwenye msingi wa awali."
+    }
+  },
+  "quickConsulting": {
+    "applied": "Tumechagua mapema kile utakachoweza kuhitaji. Kikague katika hatua zinazofuata.",
+    "apply": "Jaza kutoka kwa maelezo yangu",
+    "hint": "Hiari: sentensi moja au mbili huchagua mapema vipengee vyako vya usanidi.",
+    "label": "Eleza biashara yako kwa sentensi moja au mbili",
+    "placeholder": "Ninasafisha nyumba na ninataka LLC, tovuti na akaunti ya benki ya biashara",
+    "suggestedPackage": "Kulingana na maelezo yako, {{name}} inaweza kufaa. Unachagua kifurushi."
+  },
+  "quickReceipt": {
+    "caveat": "Kusoma picha kunaweza kukosa nambari. Zikague kabla ya kuhifadhi.",
+    "failed": "Hatukuweza kusoma risiti hiyo. Ingiza maelezo kwa mkono.",
+    "filled": "Imejazwa kutoka kwenye risiti. Kagua kiasi na tarehe.",
+    "nothingFound": "Hatukuweza kupata jumla kwenye risiti hiyo.",
+    "snap": "Piga picha ya risiti",
+    "unavailable": "Kusoma risiti hakupatikani kwa sasa. Ingiza maelezo kwa mkono."
+  },
+  "bonusTender": {
+    "applyLine": "Tumia {{amount}} Bonus Credit",
+    "balanceLine": "Salio la bonasi: {{balance}}. Bonus Credit hutumika ndani ya OxSteed pekee.",
+    "dueLine": "Unalipa {{amount}} sasa. Muuzaji bado anapokea kiasi kamili.",
+    "summaryLine": "Bonus Credit imetumika",
+    "dueLabel": "Inayolipwa sasa",
+    "payoutBoostLine": "Nyongeza ya malipo ya Credit: malipo yanayolipwa kwa OxSteed Credit hupata 2% nyuma katika Bonus Credit. Malipo ya benki na kadi hayapati nyongeza."
   }
 }

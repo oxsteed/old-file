@@ -24311,7 +24311,12 @@
         "在开始工作之前查看团队的消息或更新。",
         "使用共享工作空间来保持日程安排和后续步骤的一致。"
       ]
-    }
+    },
+    "rolePermissionsTitle": "您的角色和权限",
+    "permissionsLabel": "权限",
+    "noPermissions": "无额外权限",
+    "pendingWorkspaces": "待处理的工作空间",
+    "pendingWorkspacesHint": "这些会员资格正在等待处理。打开业务中心查看其状态；它们尚未授予工作空间访问权限。"
   },
   "jobMaterialsPanel": {
     "title": "原材料",
@@ -42212,7 +42217,12 @@
     "npsValue": "NPS {{score}}/10",
     "foundHelpful": "{{count}}人认为有帮助",
     "noAgentData": "此期间暂无客服数据。",
-    "noSentimentData": "此期间暂无情绪数据。"
+    "noSentimentData": "此期间暂无情绪数据。",
+    "npsIndexTitle": "NPS（推荐者 − 批评者）",
+    "npsResponses_one": "{{count}} 条本期 NPS 回复",
+    "npsResponses_other": "{{count}} 条本期 NPS 回复",
+    "legacyAvgNps": "先前的标题数据，平均 0-10 分（并非 NPS）：{{value}}",
+    "viewEvidence": "查看相关评价"
   },
   "adminSupportQA": {
     "eyebrow": "支持质量",
@@ -59787,5 +59797,39 @@
     "enterPassword": "输入密码",
     "verifyIdentity": "验证访问身份",
     "steps": "登录步骤"
+  },
+  "adminOperationalNotices": {
+    "regionLabel": "运营通知",
+    "dismiss": "知道了",
+    "regionGeoSource": {
+      "switchedTitle": "区域分析现已使用 GeoNames 邮政中心数据",
+      "switchedBody": "部分区域数据已发生变化：之前有 {{usersBefore}} 个账户被划分到某个区域，现在为 {{usersAfter}} 个。变更前后的差异已保留，运营人员可一步回滚。",
+      "rolledBackTitle": "区域分析地理数据源已回滚",
+      "rolledBackBody": "区域分析已恢复使用之前的位置数据源，数据将回到先前的统计口径。"
+    }
+  },
+  "quickConsulting": {
+    "applied": "我们已预先选好您可能需要的内容，请在后续步骤中确认。",
+    "apply": "根据我的描述填写",
+    "hint": "可选：用一两句话预先选定您的设置项目。",
+    "label": "用一两句话描述您的业务",
+    "placeholder": "我做房屋清洁服务，想要注册一家 LLC、建一个网站，并开一个企业银行账户",
+    "suggestedPackage": "根据您的描述，{{name}} 可能适合您。套餐由您自行选择。"
+  },
+  "quickReceipt": {
+    "caveat": "拍照识别可能会漏读数字。保存前请仔细核对。",
+    "failed": "无法读取这张收据。请手动输入详细信息。",
+    "filled": "已根据收据填写。请核对金额和日期。",
+    "nothingFound": "我们在这张收据上没有找到总金额。",
+    "snap": "拍一张收据",
+    "unavailable": "收据识别目前不可用。请手动输入详细信息。"
+  },
+  "bonusTender": {
+    "applyLine": "使用 {{amount}} Bonus Credit",
+    "balanceLine": "奖励余额：{{balance}}。Bonus Credit 仅可在 OxSteed 内使用。",
+    "dueLine": "您现在支付 {{amount}}。卖家仍将收到全额款项。",
+    "summaryLine": "已使用 Bonus Credit",
+    "dueLabel": "现在应付",
+    "payoutBoostLine": "信用结算奖励：以 OxSteed Credit 结算的付款可获得 2% 的 Bonus Credit 返还。银行和银行卡结算不享受此奖励。"
   }
 }

@@ -24311,7 +24311,12 @@
         "Tinjau pesan atau pembaruan dari tim sebelum mulai bekerja.",
         "Gunakan ruang kerja bersama agar tetap selaras dengan jadwal dan langkah berikutnya."
       ]
-    }
+    },
+    "rolePermissionsTitle": "Peran dan izin Anda",
+    "permissionsLabel": "Izin",
+    "noPermissions": "Tidak ada izin tambahan",
+    "pendingWorkspaces": "Ruang kerja tertunda",
+    "pendingWorkspacesHint": "Keanggotaan ini masih tertunda. Buka Business Hub untuk memeriksa statusnya; keanggotaan ini belum memberikan akses ruang kerja."
   },
   "jobMaterialsPanel": {
     "title": "Sumber Bahan",
@@ -42232,7 +42237,12 @@
     "npsValue": "NPS {{score}}/10",
     "foundHelpful": "{{count}} menganggap bermanfaat",
     "noAgentData": "Tidak ada data agen untuk periode ini.",
-    "noSentimentData": "Tidak ada data sentimen untuk periode ini."
+    "noSentimentData": "Tidak ada data sentimen untuk periode ini.",
+    "npsIndexTitle": "NPS (promotor − detraktor)",
+    "npsResponses_one": "{{count}} respons NPS dalam periode ini",
+    "npsResponses_other": "{{count}} respons NPS dalam periode ini",
+    "legacyAvgNps": "Judul utama sebelumnya, skor rata-rata 0-10 (bukan NPS): {{value}}",
+    "viewEvidence": "Lihat ulasan yang mendasarinya"
   },
   "adminSupportQA": {
     "eyebrow": "Kualitas dukungan",
@@ -59812,5 +59822,39 @@
     "enterPassword": "Masukkan kata sandi",
     "verifyIdentity": "Verifikasi identitas akses",
     "steps": "Langkah-langkah masuk"
+  },
+  "adminOperationalNotices": {
+    "regionLabel": "Pemberitahuan operasional",
+    "dismiss": "Mengerti",
+    "regionGeoSource": {
+      "switchedTitle": "Analitik regional kini menggunakan pusat kode pos GeoNames",
+      "switchedBody": "Beberapa angka regional berubah: sebelumnya {{usersBefore}} akun ditempatkan pada suatu wilayah, kini {{usersAfter}}. Selisih sebelum/sesudah tetap disimpan, dan operator dapat mengembalikan dalam satu langkah.",
+      "rolledBackTitle": "Sumber geo analitik regional dikembalikan",
+      "rolledBackBody": "Analitik regional kembali menggunakan sumber lokasi sebelumnya. Angka kembali ke dasar perhitungan sebelumnya."
+    }
+  },
+  "quickConsulting": {
+    "applied": "Kami telah memilihkan lebih dulu apa yang kemungkinan Anda perlukan. Tinjau pada langkah berikutnya.",
+    "apply": "Isi dari deskripsi saya",
+    "hint": "Opsional: satu atau dua kalimat memilihkan item penyiapan Anda lebih dulu.",
+    "label": "Jelaskan bisnis Anda dalam satu atau dua kalimat",
+    "placeholder": "Saya membersihkan rumah dan ingin LLC, situs web, dan rekening bank bisnis",
+    "suggestedPackage": "Berdasarkan deskripsi Anda, {{name}} mungkin cocok. Anda yang memilih paketnya."
+  },
+  "quickReceipt": {
+    "caveat": "Pembacaan foto bisa melewatkan angka. Periksa sebelum menyimpan.",
+    "failed": "Tidak dapat membaca struk itu. Masukkan detailnya secara manual.",
+    "filled": "Diisi dari struk. Periksa jumlah dan tanggalnya.",
+    "nothingFound": "Kami tidak menemukan total pada struk itu.",
+    "snap": "Foto struk",
+    "unavailable": "Pembacaan struk belum tersedia saat ini. Masukkan detailnya secara manual."
+  },
+  "bonusTender": {
+    "applyLine": "Gunakan {{amount}} Bonus Credit",
+    "balanceLine": "Saldo bonus: {{balance}}. Bonus Credit hanya dapat digunakan di dalam OxSteed.",
+    "dueLine": "Anda membayar {{amount}} sekarang. Penjual tetap menerima jumlah penuh.",
+    "summaryLine": "Bonus Credit diterapkan",
+    "dueLabel": "Jatuh tempo sekarang",
+    "payoutBoostLine": "Peningkatan pembayaran Credit: pembayaran yang diselesaikan dengan OxSteed Credit mendapatkan kembali 2% dalam Bonus Credit. Pembayaran ke bank dan kartu tidak mendapatkan peningkatan ini."
   }
 }

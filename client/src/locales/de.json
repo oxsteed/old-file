@@ -24311,7 +24311,12 @@
         "Überprüfen Sie Nachrichten oder Aktualisierungen des Teams, bevor Sie mit der Arbeit beginnen.",
         "Nutzen Sie den gemeinsamen Arbeitsbereich, um über Zeitpläne und nächste Schritte auf dem Laufenden zu bleiben."
       ]
-    }
+    },
+    "rolePermissionsTitle": "Ihre Rolle und Berechtigungen",
+    "permissionsLabel": "Berechtigungen",
+    "noPermissions": "Keine zusätzlichen Berechtigungen",
+    "pendingWorkspaces": "Ausstehende Arbeitsbereiche",
+    "pendingWorkspacesHint": "Diese Mitgliedschaften sind ausstehend. Öffnen Sie den Business Hub, um ihren Status zu prüfen; sie gewähren noch keinen Zugriff auf den Arbeitsbereich."
   },
   "jobMaterialsPanel": {
     "title": "Materialien beschaffen",
@@ -42231,7 +42236,12 @@
     "npsValue": "NPS {{score}}/10",
     "foundHelpful": "{{count}} fanden es hilfreich",
     "noAgentData": "Keine Agentdaten für diesen Zeitraum.",
-    "noSentimentData": "Keine Sentiment-Daten für diesen Zeitraum."
+    "noSentimentData": "Keine Sentiment-Daten für diesen Zeitraum.",
+    "npsIndexTitle": "NPS (Promotoren − Kritiker)",
+    "npsResponses_one": "{{count}} NPS-Antwort in diesem Zeitraum",
+    "npsResponses_other": "{{count}} NPS-Antworten in diesem Zeitraum",
+    "legacyAvgNps": "Frühere Hauptkennzahl, durchschnittlicher Score von 0-10 (kein NPS): {{value}}",
+    "viewEvidence": "Zugrunde liegende Bewertungen anzeigen"
   },
   "adminSupportQA": {
     "eyebrow": "Supportqualität",
@@ -59811,5 +59821,39 @@
     "enterPassword": "Passwort eingeben",
     "verifyIdentity": "Zugriffsidentität verifizieren",
     "steps": "Anmeldeschritte"
+  },
+  "adminOperationalNotices": {
+    "regionLabel": "Betriebshinweise",
+    "dismiss": "Verstanden",
+    "regionGeoSource": {
+      "switchedTitle": "Regionale Analysen nutzen jetzt die Postleitzahlzentren von GeoNames",
+      "switchedBody": "Einige regionale Zahlen haben sich geändert: {{usersBefore}} Konten waren zuvor einer Region zugeordnet, jetzt {{usersAfter}}. Der Vorher/Nachher-Vergleich bleibt erhalten, und ein Betreiber kann dies in einem Schritt rückgängig machen.",
+      "rolledBackTitle": "Geo-Quelle der regionalen Analysen zurückgesetzt",
+      "rolledBackBody": "Regionale Analysen nutzen wieder die vorherige Standortquelle. Die Zahlen kehren zur früheren Grundlage zurück."
+    }
+  },
+  "quickConsulting": {
+    "applied": "Wir haben vorausgewählt, was Sie voraussichtlich benötigen. Überprüfen Sie es in den nächsten Schritten.",
+    "apply": "Aus meiner Beschreibung ausfüllen",
+    "hint": "Optional: Ein oder zwei Sätze wählen Ihre Einrichtungspunkte vorab aus.",
+    "label": "Beschreiben Sie Ihr Unternehmen in ein oder zwei Sätzen",
+    "placeholder": "Ich reinige Häuser und möchte eine LLC, eine Website und ein Geschäftskonto",
+    "suggestedPackage": "Basierend auf Ihrer Beschreibung könnte {{name}} passen. Sie wählen das Paket."
+  },
+  "quickReceipt": {
+    "caveat": "Beim Lesen von Fotos können Zahlen übersehen werden. Prüfen Sie sie vor dem Speichern.",
+    "failed": "Dieser Beleg konnte nicht gelesen werden. Geben Sie die Angaben manuell ein.",
+    "filled": "Aus dem Beleg übernommen. Prüfen Sie Betrag und Datum.",
+    "nothingFound": "Auf diesem Beleg wurde keine Gesamtsumme gefunden.",
+    "snap": "Beleg fotografieren",
+    "unavailable": "Das Lesen von Belegen ist derzeit nicht verfügbar. Geben Sie die Angaben manuell ein."
+  },
+  "bonusTender": {
+    "applyLine": "{{amount}} Bonus Credit verwenden",
+    "balanceLine": "Bonusguthaben: {{balance}}. Bonus Credit kann nur innerhalb von OxSteed ausgegeben werden.",
+    "dueLine": "Sie zahlen jetzt {{amount}}. Der Verkäufer erhält weiterhin den vollen Betrag.",
+    "summaryLine": "Bonus Credit angewendet",
+    "dueLabel": "Jetzt fällig",
+    "payoutBoostLine": "Credit-Auszahlungsbonus: Auszahlungen, die in OxSteed Credit abgewickelt werden, bringen 2% als Bonus Credit zurück. Auszahlungen auf Bankkonto und Karte erhalten diesen Bonus nicht."
   }
 }

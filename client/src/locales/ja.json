@@ -24311,7 +24311,12 @@
         "作業を開始する前に、チームからのメッセージや最新情報を確認してください。",
         "共有ワークスペースでスケジュールと次のステップを共有する。"
       ]
-    }
+    },
+    "rolePermissionsTitle": "あなたのロールと権限",
+    "permissionsLabel": "権限",
+    "noPermissions": "追加の権限はありません",
+    "pendingWorkspaces": "保留中のワークスペース",
+    "pendingWorkspacesHint": "これらのメンバーシップは保留中です。Business Hubを開いてステータスを確認してください。まだワークスペースへのアクセスは付与されません。"
   },
   "jobMaterialsPanel": {
     "title": "材料を調達",
@@ -42211,7 +42216,12 @@
     "npsValue": "NPS {{score}}/10",
     "foundHelpful": "{{count}}人が役立ったと回答",
     "noAgentData": "この期間のエージェントデータがありません。",
-    "noSentimentData": "この期間の感情データがありません。"
+    "noSentimentData": "この期間の感情データがありません。",
+    "npsIndexTitle": "NPS（推奨者 − 批判者）",
+    "npsResponses_one": "この期間のNPS回答は{{count}}件",
+    "npsResponses_other": "この期間のNPS回答は{{count}}件",
+    "legacyAvgNps": "以前のヘッドライン、平均0-10スコア（NPSではありません）: {{value}}",
+    "viewEvidence": "元のレビューを見る"
   },
   "adminSupportQA": {
     "eyebrow": "サポート品質",
@@ -59786,5 +59796,39 @@
     "enterPassword": "パスワードを入力",
     "verifyIdentity": "アクセス用の本人確認",
     "steps": "サインインの手順"
+  },
+  "adminOperationalNotices": {
+    "regionLabel": "運用に関するお知らせ",
+    "dismiss": "了解しました",
+    "regionGeoSource": {
+      "switchedTitle": "地域分析で GeoNames の郵便番号の中心地を使用するようになりました",
+      "switchedBody": "一部の地域の数値が変わりました。以前は {{usersBefore}} 件のアカウントが地域に配置されていましたが、現在は {{usersAfter}} 件です。変更前後の差分は保持されており、オペレーターはワンステップでロールバックできます。",
+      "rolledBackTitle": "地域分析の地理ソースをロールバックしました",
+      "rolledBackBody": "地域分析は以前の位置情報ソースに戻りました。数値は以前の基準に戻ります。"
+    }
+  },
+  "quickConsulting": {
+    "applied": "必要と思われる項目を事前に選択しました。次のステップでご確認ください。",
+    "apply": "説明から入力する",
+    "hint": "任意：1〜2文で入力すると、セットアップ項目が事前に選択されます。",
+    "label": "あなたのビジネスを1〜2文で説明してください",
+    "placeholder": "ハウスクリーニングをしており、LLC、ウェブサイト、ビジネス用銀行口座が必要です",
+    "suggestedPackage": "ご説明に基づくと、{{name}} が適しているかもしれません。パッケージはご自身でお選びください。"
+  },
+  "quickReceipt": {
+    "caveat": "写真の読み取りでは数字を読み落とすことがあります。保存する前に確認してください。",
+    "failed": "そのレシートを読み取れませんでした。詳細を手入力してください。",
+    "filled": "レシートから入力しました。金額と日付を確認してください。",
+    "nothingFound": "そのレシートで合計金額が見つかりませんでした。",
+    "snap": "レシートを撮影",
+    "unavailable": "現在、レシートの読み取りは利用できません。詳細を手入力してください。"
+  },
+  "bonusTender": {
+    "applyLine": "{{amount}} Bonus Credit を使用",
+    "balanceLine": "ボーナス残高：{{balance}}。Bonus Credit は OxSteed 内でのみ使用できます。",
+    "dueLine": "現在の支払い額は {{amount}} です。販売者には全額が支払われます。",
+    "summaryLine": "Bonus Credit が適用されました",
+    "dueLabel": "現在の支払い額",
+    "payoutBoostLine": "クレジット支払いブースト：OxSteed Credit で決済された支払いは、2% が Bonus Credit として還元されます。銀行およびカードへの支払いはブーストの対象外です。"
   }
 }
