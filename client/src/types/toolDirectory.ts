@@ -1,3 +1,4 @@
+import {CURRENCY_EXPONENTS} from '../shared/money';
 /**
  * Tool Rental Directory types and constants.
  *
@@ -198,10 +199,10 @@ export const TOOL_SORT_OPTIONS: ToolSortOption[] = [
 // ─── Distance / price presets ────────────────────────────────────────────────
 
 export const TOOL_PRICE_PRESETS = [
-  { key: 'priceUnder25',   range: [0, 25]   as [number, number] },
-  { key: 'price25to75',    range: [25, 75]  as [number, number] },
-  { key: 'price75to150',   range: [75, 150] as [number, number] },
-  { key: 'price150plus',   range: [150, 9999] as [number, number] },
+  { key: 'priceUnder25',   range: [null, 25] as [number|null,number|null] },
+  { key: 'price25to75',    range: [25, 75] as [number|null,number|null] },
+  { key: 'price75to150',   range: [75, 150] as [number|null,number|null] },
+  { key: 'price150plus',   range: [150, null] as [number|null,number|null] },
 ] as const;
 
 // ─── Filter state ────────────────────────────────────────────────────────────
@@ -211,14 +212,14 @@ export type DistanceRadius = (typeof DISTANCE_RADIUS_OPTIONS)[number] | null;
 
 export interface ToolDirectoryFilters {
   query: string;
-  /** Active categories (any-of). For now backend supports a single value; client picks the first. */
+  /** A single active category, matching the existing browse endpoint. */
   categories: string[];
-  /** Active sub-types (any-of). Client-side refinement. */
+  /** Active sub-types (any-of), server filtered. */
   subTypes: string[];
-  /** Active conditions (any-of). Client-side filter. */
+  /** Active conditions (any-of), server filtered. */
   conditions: ToolCondition[];
   /** [min, max] per day in priceCurrency; null = no restriction */
-  priceRange: [number, number] | null;
+  priceRange: [number|null,number|null] | null;
   /** Currency the price range is scoped to (G11S-A4); never cross-currency. */
   priceCurrency: string;
   /** Free-text city filter; sent to the backend as `city` */
@@ -263,7 +264,7 @@ export function defaultPriceCurrency(): string {
   }
 }
 
-export const TOOL_PRICE_CURRENCIES = ['USD', 'HTG', 'EUR', 'CAD', 'GBP', 'DOP', 'MXN', 'BRL'] as const;
+export const TOOL_PRICE_CURRENCIES = [...new Set(['USD','HTG','EUR','CAD','GBP','DOP','MXN','BRL',...Object.keys(CURRENCY_EXPONENTS)])].sort();
 
 export const DEFAULT_TOOL_FILTERS: ToolDirectoryFilters = {
   query: '',
@@ -301,8 +302,7 @@ export function countActiveToolFilters(f: ToolDirectoryFilters): number {
   if (f.startDate || f.endDate) n++;
   if (f.capacityMin !== null || f.capacityUnit) n++;
   if (f.weightMax !== null || f.lengthMax !== null || f.widthMax !== null || f.heightMax !== null) n++;
-  if (f.radius !== null)    n++;
-  if (f.lat !== null || f.lng !== null) n++;
+  if (f.radius !== null && f.lat !== null && f.lng !== null) n++;
   if (f.availableNow)       n++;
   if (f.deliveryAvailable)  n++;
   if (f.requiresDeposit !== null) n++;

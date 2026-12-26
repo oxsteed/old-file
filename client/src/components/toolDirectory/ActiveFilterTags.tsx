@@ -71,15 +71,13 @@ const ActiveFilterTags: React.FC<ActiveFilterTagsProps> = ({ filters, onChange }
   if (filters.heightMax !== null)
     tags.push({ key: 'height', label: t('toolRentalsDir.heightTag', { value: filters.heightMax }), onRemove: () => onChange({ heightMax: null }) });
 
-  if (filters.radius !== null)
+  if (filters.radius !== null && filters.lat !== null && filters.lng !== null)
     tags.push({ key: 'radius', label: t('toolRentalsDir.radiusMi', { miles: filters.radius }), onRemove: () => onChange({ radius: null, lat: null, lng: null }) });
 
   if (filters.priceRange) {
     const [min, max] = filters.priceRange;
-    const label = max >= 9999
-      ? t('toolRentalsDir.priceRangeOpenTag', { min })
-      : t('toolRentalsDir.priceRangeTag', { min, max });
-    tags.push({ key: 'price', label, onRemove: () => onChange({ priceRange: null }) });
+    const label = max===null ? t('toolRentalsDir.priceRangeOpenTag',{min}) : min===null?t('toolRentalsDir.priceRangeMaxTag',{max}):t('toolRentalsDir.priceRangeTag',{min,max});
+    tags.push({ key: 'price', label:filters.priceCurrency+' '+label, onRemove: () => onChange({ priceRange: null }) });
   }
 
   filters.categories.forEach((cat) =>

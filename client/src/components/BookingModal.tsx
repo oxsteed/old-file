@@ -1,12 +1,16 @@
-import React, { useState } from 'react';
+import React, { useState,useRef,useCallback,useEffect } from 'react';
+import useAuth from '../hooks/useAuth';
+import {currentAuthEpoch,isCurrentAuthEpoch} from '../api/authSessionEpoch';
+import useToolDialog from './toolDirectory/useToolDialog';
+import {listedRentalMoney,rentalEstimate,actualRentalAmount,knownRentalCurrency} from './toolDirectory/listedRentalMoney';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { X, DollarSign, ShieldAlert, Clock } from 'lucide-react';
+import { X, ShieldAlert, Clock } from 'lucide-react';
 import { toolRentalsApi } from '../api/toolRentals';
 import toast from 'react-hot-toast';
 import './BookingModal.css';
-import { toolRentalDatesOverlap } from '../utils/toolRentalDates';
-import { formatRentalMoney } from '../utils/toolRentalMoney';
+import { toolRentalDatesOverlap,toolRentalRangeHasBooked } from '../utils/toolRentalDates';
+
 import ToolRentalCalendar from './ToolRentalCalendar';
 
 interface BookingModalProps {
@@ -39,16 +43,44 @@ interface BookingModalProps {
     cleaning_instructions?: string | null;
   };
   isOpen: boolean;
+  initialStart?: string;
+  initialEnd?: string;
   onClose: () => void;
 }
 
-const BookingModal: React.FC<BookingModalProps> = ({ tool, isOpen, onClose }) => {
-  const { t } = useTranslation();
-  const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate] = useState('');
+const BookingModal: React.FC<BookingModalProps> = ({ tool, isOpen, onClose, initialStart="",initialEnd="" }) => {
+  const { t,i18n } = useTranslation();
+  const {user}=useAuth();
+  const epoch=useRef(currentAuthEpoch()).current;
+  const mounted=useRef(true);
+  const active=useCallback(()=>mounted.current&&isCurrentAuthEpoch(epoch),[epoch]);
+  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
+  const panel=useRef<HTMLDivElement>(null),formRef=useRef<HTMLFormElement>(null);
+  const submitLock=useRef(false);
+  const markerKey='oxsteed:rental-request:'+String(user?.id||'guest')+':'+tool.id;
+  const marker=()=>{try{return sessionStorage.getItem(markerKey)==='pending';}catch{return false;}};
+  const mark=(pending:boolean)=>{try{pending?sessionStorage.setItem(markerKey,'pending'):sessionStorage.removeItem(markerKey);}catch{}};
+  const [uncertain,setUncertain]=useState(marker);
+  const [submitError,setSubmitError]=useState('');
+  const money=(v:number|string|null|undefined)=>listedRentalMoney(v,tool.currency,i18n.language,t('toolRentalsDir.compareNotListed'),t('toolRentalsDir.currencyUnknown'));
+  const seeded=Boolean(rentalEstimate(tool.daily_rate,initialStart,initialEnd)&&initialStart>=new Date().toISOString().slice(0,10));
+  const [startDate, setStartDate] = useState(seeded?initialStart:'');
+  const [endDate, setEndDate] = useState(seeded?initialEnd:'');
   const [loading, setLoading] = useState(false);
+  const viewport=useToolDialog(isOpen,onClose,panel,!loading);
+  useEffect(()=>{if(formRef.current)formRef.current.inert=loading||uncertain;},[loading,uncertain]);
+  const [availabilityState,setAvailabilityState]=useState('loading');
+  const [overdue,setOverdue]=useState(false);
+  const [availabilityRetry,setAvailabilityRetry]=useState(0);
+  const [safetyState,setSafetyState]=useState('loading');
+  const [safetyRetry,setSafetyRetry]=useState(0);
+  const [identityState,setIdentityState]=useState('loading');
+  const [identityRetry,setIdentityRetry]=useState(0);
+  const [alternativesError,setAlternativesError]=useState(false);
+  const altGeneration=useRef(0);
   const [agreementAccepted, setAgreementAccepted] = useState(false);
   const [fulfillment, setFulfillment] = useState<'pickup' | 'delivery'>('pickup');
+  const [showCalendarOnMobile,setShowCalendarOnMobile]=useState(false);
   const [bookedDates, setBookedDates] = useState<Array<{ start_date: string; end_date: string }>>([]);
   // Group 11 item 574: pickup appointment time (HH:MM).
   const [pickupTime, setPickupTime] = useState('');
@@ -68,18 +100,26 @@ const BookingModal: React.FC<BookingModalProps> = ({ tool, isOpen, onClose }) =>
   // is complete. The pickup confirm is still the enforcement point;
   // this is the warning, not a second gate.
   const [identity, setIdentity] = useState<{ verified?: boolean } | null>(null);
-  React.useEffect(() => {
-    if (!isOpen) return;
-    toolRentalsApi.getMyRentalIdentity()
-      .then((r) => setIdentity(r))
-      .catch(() => setIdentity(null));
-  }, [isOpen]);
-  React.useEffect(() => {
-    if (!isOpen || !tool?.id) return;
-    toolRentalsApi.getPublicSafetyDocuments(tool.id)
-      .then((r) => setSafetyDocs(r.documents || []))
-      .catch(() => setSafetyDocs([]));
-  }, [isOpen, tool?.id]);
+  useEffect(()=>{
+    if(!isOpen||!user?.id)return;
+    let current=true;setIdentity(null);setIdentityState('loading');
+    toolRentalsApi.getMyRentalIdentity().then(r=>{
+      if(!current||!active())return;
+      if(typeof r?.verified!=='boolean'){setIdentityState('error');return;}
+      setIdentity(r);setIdentityState('ready');
+    }).catch(()=>{if(current&&active())setIdentityState('error');});
+    return()=>{current=false;};
+  },[isOpen,user?.id,identityRetry,active]);
+  useEffect(()=>{
+    if(!isOpen||!tool.id)return;
+    let current=true;setSafetyDocs([]);setSafetyState('loading');
+    toolRentalsApi.getPublicSafetyDocuments(tool.id).then(r=>{
+      if(!current||!active())return;
+      if(!Array.isArray(r?.documents)||r.documents.some((doc:any)=>String(doc.tool_id)!==String(tool.id))){setSafetyState('error');return;}
+      setSafetyDocs(r.documents);setSafetyState('ready');
+    }).catch(()=>{if(current&&active())setSafetyState('error');});
+    return()=>{current=false;};
+  },[isOpen,tool.id,safetyRetry,active]);
 
   const formatWindowTime = (value: string | null | undefined): string => {
     if (!value) return '';
@@ -92,53 +132,37 @@ const BookingModal: React.FC<BookingModalProps> = ({ tool, isOpen, onClose }) =>
   // pickup-only; pickup is always available.
   const deliveryAvailable = tool.delivery_available === true && tool.pickup_only !== true;
 
-  // Load booked dates on mount
-  React.useEffect(() => {
-    if (isOpen && tool.id) {
-      loadBookedDates();
-    }
-  }, [isOpen, tool.id]);
+  useEffect(()=>{
+    if(!isOpen||!tool.id)return;
+    let current=true;setBookedDates([]);setOverdue(false);setAvailabilityState('loading');
+    toolRentalsApi.getAvailability(tool.id).then(data=>{
+      if(!current||!active())return;
+      if(typeof data?.overdue_unreturned!=='boolean'||!Array.isArray(data?.booked_dates)||data.booked_dates.some((row:any)=>!/^\d{4}-\d{2}-\d{2}$/.test(row?.start_date)||!/^\d{4}-\d{2}-\d{2}$/.test(row?.end_date))){setAvailabilityState('error');return;}
+      setBookedDates(data.booked_dates);setOverdue(data.overdue_unreturned===true);setAvailabilityState('ready');
+    }).catch(()=>{if(current&&active())setAvailabilityState('error');});
+    return()=>{current=false;};
+  },[isOpen,tool.id,availabilityRetry,active]);
 
-  const loadBookedDates = async () => {
-    try {
-      const data = await toolRentalsApi.getAvailability(tool.id);
-      setBookedDates(data.booked_dates || []);
-    } catch (err) {
-      console.error('Failed to load booked dates:', err);
-    }
+  const handleCalendarChange=(nextStart:string,nextEnd:string)=>{
+    altGeneration.current++;setAlternatives([]);setAlternativesLoading(false);setAlternativesError(false);
+    setStartDate(nextStart);setEndDate(nextEnd);setAgreementAccepted(false);
   };
-
-  const isDateBooked = (date: string): boolean => {
-    const checkDate = new Date(date);
-    return bookedDates.some((booking) => {
-      const start = new Date(booking.start_date);
-      const end = new Date(booking.end_date);
-      return checkDate >= start && checkDate <= end;
-    });
+  const estimate=rentalEstimate(tool.daily_rate,startDate,endDate);
+  const days=estimate?.days||0;
+  const hasConflict=Boolean(estimate&&availabilityState==='ready'&&toolRentalRangeHasBooked(startDate,endDate,bookedDates));
+  const canRequest=Boolean(!hasConflict&&user?.id&&String(user.id)!==String(tool.owner_id)&&knownRentalCurrency(tool.currency)&&(tool.requires_deposit!==true||actualRentalAmount(tool.deposit_amount))&&estimate&&availabilityState==='ready'&&!overdue&&safetyState==='ready'&&!uncertain);
+  const loadAlternatives=async()=>{
+    const token=++altGeneration.current;setAlternativesLoading(true);setAlternativesError(false);setAlternatives([]);
+    try{const found=await toolRentalsApi.getAlternatives(tool.id,{startDate,endDate});if(active()&&token===altGeneration.current){if(!Array.isArray(found))throw Error('Invalid alternatives');setAlternatives(found);}}
+    catch{if(active()&&token===altGeneration.current)setAlternativesError(true);}
+    finally{if(active()&&token===altGeneration.current)setAlternativesLoading(false);}
   };
-
-  // 566: the calendar is the date picker; the native inputs are gone.
-  // The overlap preflight in handleSubmit still runs, and the server
-  // re-checks the range under the per-tool lock.
-  const handleCalendarChange = (nextStart: string, nextEnd: string) => {
-    setStartDate(nextStart);
-    setEndDate(nextEnd);
-  };
-
-  const calculateDays = (): number => {
-    if (!startDate || !endDate) return 0;
-    const start = new Date(startDate);
-    const end = new Date(endDate);
-    const diffTime = Math.abs(end.getTime() - start.getTime());
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
-    return Math.max(0, diffDays);
-  };
-
-  const days = calculateDays();
-  const totalPrice = days * tool.daily_rate;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if(submitLock.current||!active()||!canRequest||!estimate)return;
+    setSubmitError('');
+    if(startDate<new Date().toISOString().slice(0,10)){toast.error(t('toolRentals.invalidDateRange'));return;}
 
     if (!startDate || !endDate) {
       toast.error(t('toolRentals.selectDates'));
@@ -202,26 +226,23 @@ const BookingModal: React.FC<BookingModalProps> = ({ tool, isOpen, onClose }) =>
         toast.error(t('toolRentals.dateConflict'));
         // 584: the dates are taken; offer replacement listings for the
         // same dates instead of leaving the renter at a dead end.
-        setAlternativesLoading(true);
-        try {
-          const found = await toolRentalsApi.getAlternatives(tool.id, { startDate, endDate });
-          setAlternatives(found);
-        } catch {
-          setAlternatives([]);
-        } finally {
-          setAlternativesLoading(false);
-        }
+        await loadAlternatives();
         return;
       }
     }
 
-    setLoading(true);
+    submitLock.current=true;setLoading(true);mark(true);
     try {
-      await toolRentalsApi.createBooking(tool.id, startDate, endDate, totalPrice, agreementAccepted, tool.equipment_version, fulfillment, fulfillment === 'pickup' ? (pickupTime || null) : null, returnTime || null, fulfillment === 'pickup' && pickupArrangeInChat);
+      const booking=await toolRentalsApi.createBooking(tool.id, startDate, endDate, estimate.wire, agreementAccepted, tool.equipment_version, fulfillment, fulfillment === 'pickup' ? (pickupTime || null) : null, returnTime || null, fulfillment === 'pickup' && pickupArrangeInChat);
 
-      toast.success(t('toolRentals.bookingConfirmed'));
+      if(!active())return;
+      if(!booking?.id||String(booking.tool_id)!==String(tool.id)||String(booking.customer_id)!==String(user?.id)||booking.status!=='pending'){setUncertain(true);return;}
+      mark(false);toast.success(t('toolRentalsDir.bookingRequested'));
       onClose();
     } catch (err: any) {
+      if(!active())return;
+      if(!err?.response||Number(err.response.status)>=500){setUncertain(true);return;}
+      mark(false);
       if (err.response?.data?.code === 'equipment_changed') {
         toast.error(t('equipmentOperations.changed'));
       } else if (err.response?.data?.code === 'fulfillment_not_available') {
@@ -231,15 +252,7 @@ const BookingModal: React.FC<BookingModalProps> = ({ tool, isOpen, onClose }) =>
         // cannot book it on any dates until the return is recorded. Offer
         // replacement listings for the same dates, like the conflict path.
         toast.error(t('toolRentals.previousRentalOverdue'));
-        setAlternativesLoading(true);
-        try {
-          const found = await toolRentalsApi.getAlternatives(tool.id, { startDate, endDate });
-          setAlternatives(found);
-        } catch {
-          setAlternatives([]);
-        } finally {
-          setAlternativesLoading(false);
-        }
+        await loadAlternatives();
       } else if (err.response?.data?.code === 'owner_access_revoked') {
         // G11-A6 (D-610): the owner's equipment-owner grant was revoked
         // after the detail page loaded; the listing is unpublished now.
@@ -252,32 +265,25 @@ const BookingModal: React.FC<BookingModalProps> = ({ tool, isOpen, onClose }) =>
         // 584: the dates are taken; offer replacement listings for the
         // same dates instead of leaving the renter at a dead end.
         toast.error(t('toolRentals.dateConflict'));
-        setAlternativesLoading(true);
-        try {
-          const found = await toolRentalsApi.getAlternatives(tool.id, { startDate, endDate });
-          setAlternatives(found);
-        } catch {
-          setAlternatives([]);
-        } finally {
-          setAlternativesLoading(false);
-        }
+        await loadAlternatives();
       } else if (err.response?.status === 409) {
-        toast.error(t('toolRentals.dateConflict'));
+        setSubmitError(t('toolRentalsDir.bookingUnavailable'));
       } else {
         toast.error(t('toolRentals.bookingFailed'));
       }
     } finally {
-      setLoading(false);
+      submitLock.current=false;if(active())setLoading(false);
     }
   };
 
+  if(!isOpen)return null;
   return (
-    <div className="booking-modal-overlay" onClick={onClose}>
-      <div className="booking-modal-content" onClick={(e) => e.stopPropagation()}>
+    <div className="booking-modal-overlay ox-tools-dialog" style={viewport||undefined} onClick={e=>{e.stopPropagation();if(e.target===e.currentTarget&&!loading)onClose();}}>
+      <div ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-label={t('toolRentals.booking')} className="booking-modal-content" onClick={(e) => e.stopPropagation()}>
         {/* Header */}
         <div className="booking-modal-header">
           <h2 className="booking-modal-title">{t('toolRentals.booking')}</h2>
-          <button onClick={onClose} className="booking-modal-close-btn" aria-label={t('common.aria.closeButton')} data-track="ui.043dee9378.1">
+          <button onClick={onClose} disabled={loading} className="booking-modal-close-btn" aria-label={t('common.aria.closeButton')} data-track="ui.043dee9378.1">
             <X className="w-6 h-6" />
           </button>
         </div>
@@ -287,8 +293,7 @@ const BookingModal: React.FC<BookingModalProps> = ({ tool, isOpen, onClose }) =>
           <div className="booking-tool-info">
             <h3 className="booking-tool-name">{tool.name}</h3>
             <div className="booking-rate">
-              <DollarSign className="w-4 h-4" />
-              <span>{tool.daily_rate}/day</span>
+              <span>{money(tool.daily_rate)}{t('toolRentalsDir.perDay')}</span>
             </div>
           </div>
 
@@ -309,24 +314,37 @@ const BookingModal: React.FC<BookingModalProps> = ({ tool, isOpen, onClose }) =>
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="booking-form" data-track="ui.043dee9378.2">
+          {identityState==='error'&&<p role="status">{t('toolRentalsDir.identityUnknown')} <button type="button" className="ox-explore-action ox-explore-action--secondary" onClick={()=>setIdentityRetry(n=>n+1)}>{t('common.retry')}</button></p>}
+          {uncertain&&<div className="ox-explore-state" role="alert">{t('toolRentalsDir.bookingUncertain')} <Link to="/my-bookings" className="ox-explore-action ox-explore-action--primary">{t('toolRentals.myBookings')}</Link><button type="button" className="ox-explore-action ox-explore-action--secondary" onClick={()=>{mark(false);setUncertain(false);setAgreementAccepted(false);setAvailabilityRetry(n=>n+1);}}>{t('toolRentalsDir.checkedBookings')}</button></div>}
+          {submitError&&<p role="alert">{submitError}</p>}
+          <form onSubmit={handleSubmit} ref={formRef} aria-busy={loading} className="booking-form" data-track="ui.043dee9378.2">
             {/* 566: month-view availability calendar. Booked days are
                 blocked, past days disabled, and a range crossing a booked
                 day cannot be picked. */}
             <div className="booking-form-group">
               <label id="booking-calendar-label">{t('toolRentals.calendarTitle')}</label>
-              <ToolRentalCalendar
+              {overdue?<p role="alert">{t('toolRentals.previousRentalOverdue')}</p>:availabilityState==='loading'?<p role="status">{t('common.loading')}</p>:availabilityState==='error'?<div role="alert">{t('toolRentalsDir.availabilityLoadError')} <button type="button" className="ox-explore-action ox-explore-action--secondary" onClick={()=>setAvailabilityRetry(n=>n+1)}>{t('common.retry')}</button></div>:<>
+                <div className="booking-native-dates">
+                  <label htmlFor="booking-native-start">{t('toolRentalsDir.startDateLabel')}</label>
+                  <input id="booking-native-start" type="date" min={new Date().toISOString().slice(0,10)} value={startDate} onChange={e=>handleCalendarChange(e.target.value,endDate)} />
+                  <label htmlFor="booking-native-end">{t('toolRentalsDir.endDateLabel')}</label>
+                  <input id="booking-native-end" type="date" min={startDate||new Date().toISOString().slice(0,10)} value={endDate} onChange={e=>handleCalendarChange(startDate,e.target.value)} />
+                  <button type="button" className="ox-explore-action ox-explore-action--secondary" aria-expanded={showCalendarOnMobile} onClick={()=>setShowCalendarOnMobile(v=>!v)}>{t('toolRentals.calendarTitle')}</button>
+                </div>
+                <div className={"booking-calendar-view"+(showCalendarOnMobile?" show-calendar":"")}>
+                <ToolRentalCalendar
                 bookedRanges={bookedDates}
                 startDate={startDate}
                 endDate={endDate}
                 onChange={handleCalendarChange}
                 disabled={loading}
-              />
+              /></div></>}
+              {hasConflict&&<div role="alert">{t('toolRentals.dateConflict')} <button type="button" className="ox-explore-action ox-explore-action--secondary" onClick={loadAlternatives}>{t('toolRentalsDir.findAlternatives')}</button></div>}
               <p className="booking-calendar-selection" aria-live="polite">
                 {startDate && endDate
                   ? t('toolRentals.calendarSelectedRange', {
-                      start: new Date(`${startDate}T12:00:00`).toLocaleDateString(),
-                      end: new Date(`${endDate}T12:00:00`).toLocaleDateString(),
+                      start: new Date(`${startDate}T12:00:00Z`).toLocaleDateString(i18n.language,{timeZone:'UTC'}),
+                      end: new Date(`${endDate}T12:00:00Z`).toLocaleDateString(i18n.language,{timeZone:'UTC'}),
                     })
                   : startDate
                     ? t('toolRentals.calendarPickEnd')
@@ -456,7 +474,7 @@ const BookingModal: React.FC<BookingModalProps> = ({ tool, isOpen, onClose }) =>
                   {alternatives.map((alt) => (
                     <li key={alt.id}>
                       <Link to={`/tool-rentals/${alt.id}`} onClick={onClose} data-track="ui.043dee9378.7">
-                        {alt.name} · {formatRentalMoney(alt.daily_rate, alt.currency)}/day
+                        {alt.name} · {listedRentalMoney(alt.daily_rate,alt.currency,i18n.language,t('toolRentalsDir.compareNotListed'),t('toolRentalsDir.currencyUnknown'))}{t('toolRentalsDir.perDay')}
                         {alt.distance_miles != null ? ` · ${Number(alt.distance_miles).toFixed(1)} mi` : ''}
                       </Link>
                     </li>
@@ -467,20 +485,21 @@ const BookingModal: React.FC<BookingModalProps> = ({ tool, isOpen, onClose }) =>
             {alternativesLoading && (
               <p className="booking-fulfillment-hint" role="status">{t('common.loading')}</p>
             )}
-            {days > 0 && (
+            {alternativesError&&<p role="alert">{t('toolRentalsDir.loadError')} <button type="button" className="ox-explore-action ox-explore-action--secondary" onClick={loadAlternatives}>{t('common.retry')}</button></p>}
+            {estimate && days > 0 && (
               <div className="booking-price-summary">
                 <div className="booking-price-row">
                   <span>{t('toolRentals.days', { count: days })}</span>
-                  <span>{formatRentalMoney(days * tool.daily_rate, tool.currency)}</span>
+                  <span>{money(estimate.amount)}</span>
                 </div>
                 <div className="booking-price-row booking-total">
-                  <span>{t('toolRentals.totalPrice')}</span>
-                  <span className="booking-total-amount">{formatRentalMoney(totalPrice, tool.currency)}</span>
+                  <span>{t('toolRentalsDir.rentalEstimate')}</span>
+                  <span className="booking-total-amount">{money(estimate.amount)}</span>
                 </div>
                 {tool.requires_deposit && (
                   <div className="booking-price-row">
                     <span>{t('toolRentals.depositLabel')}</span>
-                    <span>{formatRentalMoney(tool.deposit_amount || 0, tool.currency)}</span>
+                    <span>{money(tool.deposit_amount)}</span>
                   </div>
                 )}
               </div>
@@ -503,7 +522,7 @@ const BookingModal: React.FC<BookingModalProps> = ({ tool, isOpen, onClose }) =>
                 <div className="booking-peer-tool-snapshot">
                   {tool.brand || tool.model ? <p><strong>{t('toolRentals.makeModel')}:</strong> {[tool.brand, tool.model].filter(Boolean).join(' ')}</p> : null}
                   {tool.condition ? <p><strong>{t('toolRentals.condition')}:</strong> {tool.condition}</p> : null}
-                  {tool.replacement_value ? <p><strong>{t('toolRentals.replacementValue')}:</strong> {formatRentalMoney(tool.replacement_value, tool.currency)}</p> : null}
+                  {tool.replacement_value ? <p><strong>{t('toolRentals.replacementValue')}:</strong> {money(tool.replacement_value)}</p> : null}
                   {tool.owner_rules ? <p><strong>{t('toolRentals.ownerRules')}:</strong> {tool.owner_rules}</p> : null}
                 </div>
               )}
@@ -514,6 +533,8 @@ const BookingModal: React.FC<BookingModalProps> = ({ tool, isOpen, onClose }) =>
                 </div>
               )}
               {/* Group 11 item 594: safety documents for this listing. */}
+              {safetyState==='loading'&&<p role="status">{t('common.loading')}</p>}
+              {safetyState==='error'&&<p role="alert">{t('toolRentalsDir.safetyLoadError')} <button type="button" className="ox-explore-action ox-explore-action--secondary" onClick={()=>setSafetyRetry(n=>n+1)}>{t('common.retry')}</button></p>}
               {safetyDocs.length > 0 && (
                 <div className="booking-peer-tool-snapshot">
                   <p><strong>{t('toolRentals.safetyDocsTitle')}:</strong></p>
@@ -546,10 +567,10 @@ const BookingModal: React.FC<BookingModalProps> = ({ tool, isOpen, onClose }) =>
 
             <button
               type="submit"
-              disabled={loading || !startDate || !endDate || !agreementAccepted}
+              disabled={loading || !canRequest || !agreementAccepted}
               className="booking-submit-btn" data-track="ui.043dee9378.4"
             >
-              {loading ? t('common.loading') : t('toolRentals.confirmBooking')}
+              {loading ? t('common.loading') : t('toolRentalsDir.requestBooking')}
             </button>
           </form>
 
