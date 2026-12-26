@@ -1,4 +1,84 @@
 {
+  "creditRecords": {
+    "payoutMethodStatus": {
+      "no_available_balance": "لا يوجد رصيد متاح",
+      "in_transit": "قيد التحويل",
+      "cancelled": "ملغى",
+      "canceled": "ملغى",
+      "failed": "فشل",
+      "paid": "مدفوع",
+      "created": "تم الإنشاء",
+      "requested": "تم الطلب",
+      "inactive": "غير نشط",
+      "active": "نشط",
+      "verified": "تم التحقق",
+      "pending": "قيد الانتظار"
+    },
+    "instantAmountNote": "يُحدد المبلغ النهائي بناءً على الرصيد الفوري المتاح عند معالجة الصرف.",
+    "payoutResult": "نتيجة الصرف",
+    "payoutAccessPending": "تتطلب تغييرات وجهة الصرف وصولًا نشطًا كمساعد وإكمال الإعداد.",
+    "instantPayoutTitle": "الصرف الفوري",
+    "statusUnavailable": "الحالة غير متاحة",
+    "recentPayoutRequests": "طلبات صرف حديثة",
+    "minimumPayout": "الحد الأدنى {{amount}}",
+    "noCurrencyBalances": "لا توجد أرصدة متاحة بعملة مسجلة.",
+    "payoutPrimaryCurrency": "الرصيد الرئيسي · {{currency}}",
+    "reportedFormFlag": "مؤشر متطلبات 1099 في التقرير",
+    "reportNotice": "تنبيه التقرير",
+    "expenseBreakdown": "تفصيل المصروفات الواردة في التقرير",
+    "taxCurrencyUnknown": "لا يتضمن التقرير عملة مسجلة أو أساس تحويل. القيم أدناه هي الأرقام الواردة في التقرير فقط، وليست مبالغ موحدة العملة.",
+    "openBooking": "فتح الحجز",
+    "invoiceNotFound": "هذه الفاتورة غير متاحة لحسابك.",
+    "showingRecords": "عرض {{shown}} من {{total}}",
+    "overdueOnPage": "{{count}} فاتورة متأخرة في هذه الصفحة",
+    "currencyUnavailable": "العملة غير مسجلة",
+    "unknownInvoiceCurrency": "{{count}} فاتورة بلا عملة مسجلة، وهي مستثناة من هذه الإجماليات.",
+    "pageAmountsNote": "تُجمع المبالغ حسب العملة المسجلة للفواتير المحمّلة فقط.",
+    "loadedInvoiceTotals": "الإجماليات في هذه الصفحة"
+  },
+  "qrLanding": {
+    "receivingFinalDesc": "تحقق من الوصول المعتمد وإعداد الدفع. ثم أنشئ رمزًا للمشاركة.",
+    "receivingFinalTitle": "هل أنت جاهز لإعداد رمز دفع؟",
+    "receivingFees": "تطبق رسوم المنصة ومعالجة المدفوعات المناسبة عند الدفع بالبطاقة. راجع الأسعار وتفاصيل الدفع قبل التحصيل.",
+    "receivingAudienceDesc": "أنشئ روابط دفع لمنتجاتك أو خدماتك بعد جاهزية الوصول والإعداد.",
+    "receivingAudienceTitle": "أصحاب الأنشطة التجارية المؤهلون",
+    "receivingFaq": "تُعالج مدفوعات البطاقات عبر حساب الدفع المرتبط. أكمل الإعداد وتحقق من حالة التحويل قبل استلام المدفوعات.",
+    "receivingStep3": "يمسح العملاء الرمز ويدفعون في المتصفح. تعتمد المعالجة ومواعيد التحويل على مزود الدفع.",
+    "receivingStep1": "بعد اعتماد وصول مقدم الخدمات أو النشاط التجاري وتفعيل التحصيل، حدد مبلغًا ثابتًا أو اسمح للعميل بإدخاله.",
+    "receivingCta": "إعداد رمز QR للدفع",
+    "studioCta": "فتح QR Studio",
+    "receivingSubtitle": "أنشئ رابط دفع بعد جاهزية وصولك المهني وإعداد استلام المدفوعات. أو أنشئ رمز QR لرابط أو ملصق في QR Studio."
+  },
+  "qrGenerator": {
+    "templateOptions": "قوالب الملصقات",
+    "pageRange": "عرض {{from}}–{{to}} من أصل {{total}} رمز محفوظ",
+    "loadedCodes": "الرموز المحملة",
+    "noSavedCodes": "لا توجد رموز محفوظة في هذا العرض بعد. أنشئ رمزًا واحفظه لإعادة استخدامه."
+  },
+  "invoices": {
+    "stripeConfirmRetry": "أكد Stripe دفعتك بالبطاقة. لم يكتمل تأكيد الفاتورة. أعد محاولة التأكيد دون الدفع مجدداً."
+  },
+  "escrowPolicy": {
+    "timeline": {
+      "fiveSevenBusinessDays": "5–7 أيام عمل",
+      "threeBusinessDays": "3 أيام عمل",
+      "dayZero": "اليوم 0"
+    },
+    "acceptance": {
+      "readOnlyNotice": "هذه الصفحة لأغراض المعلومات فقط. لا تسجل أي توقيع أو قبول."
+    }
+  },
+  "qrPay": {
+    "accessApplications": "فتح الطلبات",
+    "accessUnknown": "لم نتمكن بعد من تأكيد الوصول لاستلام المدفوعات. حاول مرة أخرى قبل إنشاء رمز دفع.",
+    "accessChecking": "جارٍ التحقق من الوصول لاستلام المدفوعات",
+    "accessRequired": "يتطلب إنشاء رموز الدفع وإعادة تفعيلها وصولًا معتمدًا كمقدم خدمات أو نشاط تجاري. لا يزال بإمكانك تعطيل الرموز الموجودة.",
+    "accessTitle": "يلزم الوصول المهني",
+    "amountCurrency": "المبلغ ({{currency}})",
+    "creditPaidConfirmed": "تم استلام دفعتك باستخدام OxSteed Credit.",
+    "receiptUnavailable": "تعذر التحقق من هذا الإيصال. تحقق من الرابط أو حاول مجدداً.",
+    "amountRange": "أدخل مبلغاً بين {{min}} و{{max}}."
+  },
   "logisticsAdminFulfillment": {
     "nextPage": "التالي",
     "previousPage": "السابق",
@@ -2207,6 +2287,7 @@
     "success": "تم تأكيد الحجز!"
   },
   "publicInvoice": {
+    "loadUnavailable": "تعذر تحميل هذه الفاتورة الآن. يرجى المحاولة مرة أخرى.",
     "loadingTitle": "جار تحميل الفاتورة",
     "unavailableTitle": "الفاتورة غير متاحة",
     "notFound": "لم يتم العثور على الفاتورة أو انتهت صلاحيتها",
@@ -2249,6 +2330,7 @@
     "clarityBody": "تواصل مع {{business}} قبل الدفع إذا بدا أحد البنود غير مألوف.",
     "poweredBy": "مدعوم بفواتير OxSteed الآمنة.",
     "statusLabels": {
+      "partial": "مدفوعة جزئياً",
       "draft": "مسودة",
       "sent": "مرسلة",
       "issued": "صادرة",

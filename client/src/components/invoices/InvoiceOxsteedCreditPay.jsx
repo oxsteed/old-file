@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import { Loader2, Wallet } from 'lucide-react';
 import invoicesApi from '../../api/invoices';
+import {toMinor,isMinorAmount} from '../../shared/money.js';
+import {createSubmitGuard} from '../../utils/submitGuard';
 
 function formatMoneyFromCents(cents, language, currencyCode = 'USD') {
   const value = Number(cents || 0) / 100;
@@ -19,13 +21,9 @@ function formatMoneyFromCents(cents, language, currencyCode = 'USD') {
 }
 
 function parseDollarsToCents(input) {
-  const normalized = String(input || '').trim().replace(/,/g, '');
-  if (!normalized) return null;
-  const value = Number(normalized);
-  if (!Number.isFinite(value) || value <= 0) return null;
-  return Math.round(value * 100);
+  const normalized=String(input||'').trim();
+  return /^\d+(?:\.\d+)?$/.test(normalized)?toMinor(normalized,'USD'):null;
 }
-
 export default function InvoiceOxsteedCreditPay({
   invoiceId,
   balanceCents: balanceCentsProp,
@@ -38,23 +36,29 @@ export default function InvoiceOxsteedCreditPay({
   const [eligibility, setEligibility] = useState(null);
   const [payMode, setPayMode] = useState('full');
   const [partialAmount, setPartialAmount] = useState('');
+  const readSeq=useRef(0);
+  const submitGuard=useRef(createSubmitGuard());
+  const requests=useRef(new Map());
+  const [eligibilityScope,setEligibilityScope]=useState(null);
 
   const loadEligibility = useCallback(async () => {
     if (!invoiceId) return;
+    const seq=++readSeq.current;
     try {
-      setLoading(true);
+      setLoading(true);setEligibilityScope(null);
       const { data } = await invoicesApi.getInvoiceCreditEligibility(invoiceId);
-      setEligibility(data);
+      if(seq===readSeq.current){setEligibility(data);setEligibilityScope(String(invoiceId));}
     } catch {
-      setEligibility({ eligible: false });
+      if(seq===readSeq.current)setEligibility({ eligible: false });
     } finally {
-      setLoading(false);
+      if(seq===readSeq.current)setLoading(false);
     }
   }, [invoiceId]);
 
   useEffect(() => {
-    loadEligibility();
-  }, [loadEligibility]);
+    setPayMode('full');setPartialAmount('');
+    loadEligibility();return()=>{readSeq.current+=1;};
+  }, [loadEligibility,balanceCentsProp]);
 
   const balanceCents = useMemo(() => {
     if (eligibility?.balanceCents != null) return eligibility.balanceCents;
@@ -73,28 +77,33 @@ export default function InvoiceOxsteedCreditPay({
     || payAmountCents > balanceCents
   );
 
-  if (loading || !eligibility?.eligible) {
+  if (loading || eligibilityScope!==String(invoiceId) || !eligibility?.eligible) {
     return null;
   }
 
   const handlePay = async () => {
-    if (partialInvalid) {
+    if(submitGuard.current.isHeld || loading || eligibilityScope!==String(invoiceId) || !eligibility?.eligible)return;
+    if (partialInvalid || !isMinorAmount(payAmountCents) || payAmountCents<=0 || payAmountCents>balanceCents) {
       toast.error(t('invoices.creditPayAmountInvalid', {
         defaultValue: 'Enter an amount greater than zero and no more than the balance due.',
       }));
       return;
     }
-    const idempotencyKey =
-      typeof crypto !== 'undefined' && crypto.randomUUID
-        ? crypto.randomUUID()
-        : `invoice-credit-${Date.now()}`;
+    if(!submitGuard.current.tryAcquire())return;
+    const fingerprint=JSON.stringify([invoiceId,payAmountCents]);
+    if(!requests.current.has(fingerprint))requests.current.set(fingerprint,
+      typeof crypto!=='undefined'&&crypto.randomUUID?crypto.randomUUID():`invoice-credit-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+    const idempotencyKey=requests.current.get(fingerprint);
     try {
       setPaying(true);
-      await invoicesApi.payInvoiceWithCredit(invoiceId, {
+      const response=await invoicesApi.payInvoiceWithCredit(invoiceId, {
         idempotencyKey,
         amountCents: payAmountCents,
       });
-      const isPartial = payAmountCents < balanceCents;
+      const updated=response?.data?.data?.invoice;
+      if(response?.data?.success!==true)throw new Error(t('invoices.creditPayError'));
+      requests.current.delete(fingerprint);
+      const isPartial = updated?.status ? updated.status!=='paid' : true;
       toast.success(
         isPartial
           ? t('invoices.creditPayPartialSuccess')
@@ -110,7 +119,7 @@ export default function InvoiceOxsteedCreditPay({
         t('invoices.creditPayError');
       toast.error(message);
     } finally {
-      setPaying(false);
+      submitGuard.current.release();setPaying(false);
     }
   };
 
@@ -128,7 +137,7 @@ export default function InvoiceOxsteedCreditPay({
           <input
             type="radio"
             name={`credit-pay-mode-${invoiceId}`}
-            checked={payMode === 'full'}
+            checked={payMode === 'full'} disabled={paying}
             onChange={() => setPayMode('full')} data-track-private
           />
           <span>
@@ -142,7 +151,7 @@ export default function InvoiceOxsteedCreditPay({
           <input
             type="radio"
             name={`credit-pay-mode-${invoiceId}`}
-            checked={payMode === 'partial'}
+            checked={payMode === 'partial'} disabled={paying}
             onChange={() => setPayMode('partial')} data-track-private
           />
           <span>{t('invoices.creditPayPartial')}</span>
@@ -159,6 +168,7 @@ export default function InvoiceOxsteedCreditPay({
             type="text"
             inputMode="decimal"
             value={partialAmount}
+            disabled={paying}
             onChange={(event) => setPartialAmount(event.target.value)}
             placeholder={formatMoneyFromCents(Math.min(balanceCents, 1000), i18n.language, displayCurrency)}
             aria-invalid={partialInvalid}
@@ -176,7 +186,7 @@ export default function InvoiceOxsteedCreditPay({
         type="button"
         className="piv-button piv-button-primary invoice-credit-pay-btn"
         onClick={handlePay}
-        disabled={paying || partialInvalid} data-track-private
+        disabled={paying || partialInvalid || !isMinorAmount(payAmountCents) || payAmountCents<=0 || payAmountCents>balanceCents} data-track-private
       >
         {paying ? <Loader2 size={16} className="spin" aria-hidden="true" /> : <Wallet size={16} aria-hidden="true" />}
         {paying

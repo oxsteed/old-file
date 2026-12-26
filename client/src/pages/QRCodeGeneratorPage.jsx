@@ -2,6 +2,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
+import { currentAuthEpoch } from '../api/authSessionEpoch';
+import { scopedCreditKey, sessionCurrent } from './creditQrSurface';
 import toast from 'react-hot-toast';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
@@ -10,6 +12,8 @@ import qrCodesApi from '../api/qrCodes';
 import QRCodeStyling from 'qr-code-styling';
 import logger from '../utils/logger';
 import './QRCodeGeneratorPage.css';
+import '../styles/CreditCustomerExperience.css';
+import './CreditQrSurface.css';
 import { canUseQrGenerator } from '../utils/modeAccess';
 import { prepareQrLogo } from '../utils/qrLogo';
 import { composeQrDownload, qrDownloadFileName } from '../utils/qrExport';
@@ -103,8 +107,16 @@ function formatLogoBytes(bytes) {
 }
 
 const QRCodeGeneratorPage = () => {
+  const {user}=useAuth();
+  return <QRGeneratorBody key={scopedCreditKey(user)} user={user}/>;
+};
+const QRGeneratorBody = ({user}) => {
   const { t } = useTranslation();
-  const { user } = useAuth();
+  const epoch=useRef(currentAuthEpoch()).current;
+  const alive=useRef(true),savedSequence=useRef(0),saveLock=useRef(false),exportLock=useRef(false),dialogRef=useRef(null);
+  const pendingKey=`${QR_PENDING_EXPORT_KEY}:${String(user?.id??'')}`;
+  useEffect(()=>{alive.current=true;return()=>{alive.current=false;}},[]);
+  const current=()=>alive.current&&sessionCurrent(epoch);
   const qrRef = useRef(null);
   const logoInputRef = useRef(null);
   const logoUploadRef = useRef(null);
@@ -126,6 +138,10 @@ const QRCodeGeneratorPage = () => {
 
   // Saved QR codes list
   const [savedQRs, setSavedQRs] = useState([]);
+  const [savedLoading,setSavedLoading]=useState(true);
+  const [savedError,setSavedError]=useState('');
+  const [savedPage,setSavedPage]=useState(0);
+  const [savedPagination,setSavedPagination]=useState(null);
   const [loading, setLoading] = useState(false);
   const [showSaveModal, setShowSaveModal] = useState(false);
   const [copiedId, setCopiedId] = useState(null);
@@ -144,6 +160,7 @@ const QRCodeGeneratorPage = () => {
   const [watermarkChoice, setWatermarkChoice] = useState('watermarked');
   const [paymentLoading, setPaymentLoading] = useState(false);
   const [templateKey, setTemplateKey] = useState('custom');
+  const [mobileTemplatesOpen,setMobileTemplatesOpen]=useState(false);
   const [templateData, setTemplateData] = useState({});
   const [savedFilter, setSavedFilter] = useState('all');
   const [savedSearch, setSavedSearch] = useState('');
@@ -302,29 +319,29 @@ const QRCodeGeneratorPage = () => {
 
   // Fetch saved QR codes only after the same Pro entitlement check used by
   // the API. This prevents a generic load error for regular helpers.
-  const fetchSavedQRs = async () => {
+  const fetchSavedQRs = async (offset=savedPage) => {
+    const seq=++savedSequence.current;
     try {
-      setLoading(true);
-      const { data } = await qrCodesApi.getAll(100, 0);
-      setSavedQRs(data.data || []);
+      setSavedLoading(true);setSavedError('');
+      const { data } = await qrCodesApi.getAll(100, offset);
+      if(!current()||seq!==savedSequence.current)return;
+      if(!Array.isArray(data?.data))throw new Error('Saved QR list unavailable');
+      setSavedQRs(data.data);
+      setSavedPagination(data.pagination||null);
     } catch (err) {
-      logger.error('QRCodeGeneratorPage: failed to fetch saved QRs', {
-        err: err.message,
-        status: err.response?.status,
-      });
-      toast.error(
-        err.response?.status === 403
-          ? t('qrGenerator.proRequired')
-          : t('qrGenerator.loadError'),
-      );
+      if(!current()||seq!==savedSequence.current)return;
+      logger.error('QRCodeGeneratorPage: failed to fetch saved QRs', {err:err.message,status:err.response?.status});
+      const code=err.response?.data?.code;
+      setSavedError(code==='access_required'||code==='activation_incomplete'?'access':err.response?.status===403?'pro':'read');
     } finally {
-      setLoading(false);
+      if(current()&&seq===savedSequence.current)setSavedLoading(false);
     }
   };
-
-  useEffect(() => {
-    if (canUseQr) fetchSavedQRs();
-  }, [canUseQr]);
+  useEffect(() => {if(canUseQr)fetchSavedQRs(savedPage);}, [canUseQr,savedPage]);
+  useEffect(()=>{
+    const dialog=dialogRef.current;
+    if(showSaveModal&&dialog&&!dialog.open)dialog.showModal();
+  },[showSaveModal]);
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
@@ -476,6 +493,7 @@ const QRCodeGeneratorPage = () => {
 
 
   const handleSaveQR = async () => {
+    if (!current()||saveLock.current) return;
     if (!formData.title.trim()) {
       toast.error(t('qrGenerator.titleRequired'));
       return;
@@ -487,7 +505,7 @@ const QRCodeGeneratorPage = () => {
     }
 
     try {
-      setLoading(true);
+      saveLock.current=true;setLoading(true);
 
       // Get current QR code image
       const blob = await qrInstance.getRawData('png');
@@ -514,14 +532,16 @@ const QRCodeGeneratorPage = () => {
         labelData: templateData,
       };
 
+      if(!current())return;
       await qrCodesApi.create(payload);
+      if(!current())return;
       toast.success(t('qrGenerator.savedSuccess'));
       setFormData((prev) => ({
         ...prev,
         title: '',
       }));
       setShowSaveModal(false);
-      fetchSavedQRs();
+      if(savedPage!==0){setSavedLoading(true);setSavedPage(0);}else fetchSavedQRs(0);
     } catch (err) {
       logger.error('QRCodeGeneratorPage: failed to save QR', {
         err: err.message,
@@ -533,14 +553,16 @@ const QRCodeGeneratorPage = () => {
           : t('qrGenerator.saveError'),
       );
     } finally {
-      setLoading(false);
+      saveLock.current=false;setLoading(false);
     }
   };
 
   const handleDownloadSavedQR = async (qr) => {
+    if(!current()||savedLoading||savedError)return;
     try {
       const format = qr.image_format === 'svg' ? 'svg' : 'png';
       const { data } = await qrCodesApi.download(qr.id, format);
+      if(!current())return;
       const imageUrl = data.data?.imageUrl || qr.image_url;
 
       if (!imageUrl) {
@@ -552,6 +574,7 @@ const QRCodeGeneratorPage = () => {
       const blob = await response.blob();
       if (!blob.type.startsWith('image/')) throw new Error('Saved QR image is invalid');
       const titledBlob = await composeQrDownload(blob, qr.title, format, { watermark: true });
+      if(!current())return;
       const objectUrl = URL.createObjectURL(titledBlob);
       const link = document.createElement('a');
       link.href = objectUrl;
@@ -592,6 +615,7 @@ const QRCodeGeneratorPage = () => {
       accentColor,
       watermark,
     });
+    if(!current())return;
     const url = URL.createObjectURL(titledBlob);
     const a = document.createElement('a');
     a.href = url;
@@ -620,6 +644,8 @@ const QRCodeGeneratorPage = () => {
   });
 
   const handleDownloadQR = async () => {
+    if(!current()||exportLock.current)return;
+    exportLock.current=true;
     try {
       if (!previewReady) {
         toast.error(t('qrGenerator.errorGenerating'));
@@ -632,6 +658,7 @@ const QRCodeGeneratorPage = () => {
         return;
       }
       const rawBlob = await qrInstance.getRawData(selection.rawFormat);
+      if(!current())return;
       if (watermarkChoice === 'watermarked') {
         await performExportDownload({ rawBlob, formatKey: downloadFormat, watermark: true });
         return;
@@ -641,6 +668,7 @@ const QRCodeGeneratorPage = () => {
       const qrKey = await createQrExportKey(buildExportPayload());
       const pending = {
         qrKey,
+        ownerId:String(user?.id??''),
         formatKey: downloadFormat,
           rawImage: await blobToDataUrl(rawBlob),
         codeType,
@@ -651,20 +679,22 @@ const QRCodeGeneratorPage = () => {
         backgroundColor: formData.backgroundColor,
         accentColor: formData.dotColor || DEFAULT_QR_ORANGE,
       };
+      if(!current())return;
       const { data } = await qrCodesApi.createExportCheckout({ qrKey, format: downloadFormat });
       if (data.data?.paid || data.data?.alreadyPaid) {
         await performExportDownload({ rawBlob, formatKey: downloadFormat, watermark: false });
         return;
       }
 
-      window.sessionStorage.setItem(QR_PENDING_EXPORT_KEY, JSON.stringify(pending));
+      if(!current())return;
       if (!data.data?.url) throw new Error('Checkout URL is unavailable');
+      window.sessionStorage.setItem(pendingKey, JSON.stringify(pending));
       window.location.assign(data.data.url);
     } catch (err) {
       logger.error('QRCodeGeneratorPage: download error', { err: err.message });
       toast.error(err.response?.data?.error || t('qrGenerator.downloadError'));
     } finally {
-      setPaymentLoading(false);
+      exportLock.current=false;setPaymentLoading(false);
     }
   };
 
@@ -689,15 +719,19 @@ const QRCodeGeneratorPage = () => {
     const recoverPaidExport = async () => {
       setPaymentLoading(true);
       try {
-        const pendingRaw = window.sessionStorage.getItem(QR_PENDING_EXPORT_KEY);
+        // Old in-flight exports are recoverable only after the existing server
+        // verifies the session belongs to this authenticated owner and qrKey.
+        const storedKey=window.sessionStorage.getItem(pendingKey)?pendingKey:QR_PENDING_EXPORT_KEY;
+        const pendingRaw = window.sessionStorage.getItem(storedKey);
         if (!pendingRaw) throw new Error(t('qrGenerator.paymentSessionMissing'));
         const pending = JSON.parse(pendingRaw);
+        if(pending.ownerId!=null&&pending.ownerId!==String(user?.id??''))throw new Error(t('qrGenerator.paymentSessionMissing'));
         const { data } = await qrCodesApi.verifyExportCheckout({
           sessionId: params.get('session_id'),
           qrKey: pending.qrKey,
         });
         if (!data.data?.paid) throw new Error(t('qrGenerator.paymentNotCompleted'));
-        if (cancelled) return;
+        if (cancelled||!current()) return;
         await performExportDownload({
           rawBlob: dataUrlToBlob(pending.rawImage),
           formatKey: pending.formatKey,
@@ -708,7 +742,8 @@ const QRCodeGeneratorPage = () => {
           backgroundColor: pending.backgroundColor,
           accentColor: pending.accentColor,
         });
-        window.sessionStorage.removeItem(QR_PENDING_EXPORT_KEY);
+        if(!current())return;
+        window.sessionStorage.removeItem(storedKey);
         window.history.replaceState({}, document.title, window.location.pathname);
       } catch (err) {
         if (!cancelled) {
@@ -725,12 +760,13 @@ const QRCodeGeneratorPage = () => {
   }, [canUseQr, t]);
 
   const handleDeleteQR = async (id) => {
-    if (!confirm(t('qrGenerator.confirmDelete'))) return;
+    if (!current()||savedLoading||savedError||!confirm(t('qrGenerator.confirmDelete'))) return;
 
     try {
       await qrCodesApi.delete(id);
+      if(!current())return;
       toast.success(t('qrGenerator.deleteSuccess'));
-      fetchSavedQRs();
+      if(savedQRs.length===1&&savedPage>0){setSavedLoading(true);setSavedPage(Math.max(0,savedPage-100));}else fetchSavedQRs();
     } catch (err) {
       logger.error('QRCodeGeneratorPage: delete error', { err: err.message });
       toast.error(t('qrGenerator.deleteError'));
@@ -760,7 +796,7 @@ const QRCodeGeneratorPage = () => {
       <>
         <PageMeta title={t('qrGenerator.pageTitle')} description={t('qrGenerator.pageDescription')} />
         <Navbar />
-        <div className="qrg-container">
+        <div className="qrg-container credit-customer-experience credit-qr-surface">
           <div className="qrg-hero">
             <h1 className="qrg-title">{t('qrGenerator.title')}</h1>
             <p className="qrg-subtitle">{t('qrGenerator.subtitle')}</p>
@@ -780,7 +816,7 @@ const QRCodeGeneratorPage = () => {
       <PageMeta title={t('qrGenerator.pageTitle')} description={t('qrGenerator.pageDescription')} />
       <Navbar />
 
-      <div className="qrg-container">
+      <div className="qrg-container credit-customer-experience credit-qr-surface">
         <div className="qrg-hero">
           <span className="qrg-eyebrow">{t('qrGenerator.studioEyebrow')}</span>
           <h1 className="qrg-title">{t('qrGenerator.title')}</h1>
@@ -839,7 +875,8 @@ const QRCodeGeneratorPage = () => {
               ))}
             </div>
           </div>
-          <div className="qrg-template-grid">
+          <button type="button" className="credit-experience-secondary qrg-mobile-template-toggle" aria-expanded={mobileTemplatesOpen} aria-controls="qrg-template-options" onClick={()=>setMobileTemplatesOpen(v=>!v)} data-track-private>{t('qrGenerator.templateOptions')}: {t(getQrOperationTemplate(templateKey).titleKey)}</button>
+          <div id="qrg-template-options" className={`qrg-template-grid${mobileTemplatesOpen?' is-mobile-open':''}`}>
             {QR_OPERATION_TEMPLATES.map((template) => {
               const Icon = OPERATION_ICONS[template.icon] || Sparkles;
               return (
@@ -847,7 +884,7 @@ const QRCodeGeneratorPage = () => {
                   key={template.key}
                   type="button"
                   className={`qrg-template-card ${templateKey === template.key ? 'is-selected' : ''}`}
-                  onClick={() => applyOperationalTemplate(template.key)}
+                  onClick={() => {applyOperationalTemplate(template.key);setMobileTemplatesOpen(false);}}
                   aria-pressed={templateKey === template.key} data-track="ui.9d2f611605.2"
                 >
                   <span className="qrg-template-icon"><Icon size={18} /></span>
@@ -1185,8 +1222,9 @@ const QRCodeGeneratorPage = () => {
         </div>
 
         {/* Saved QR Codes */}
-        {savedQRs.length > 0 && (
-          <div className="qrg-saved-section">
+        <section className="qrg-saved-section">
+          {savedLoading ? <p className="credit-experience-loading" role="status">{t('common.loading')}</p> : savedError ? <div className="credit-experience-error" role="alert"><p>{t(savedError==='access'?'qrPay.accessRequired':savedError==='pro'?'qrGenerator.proRequired':'qrGenerator.loadError')}</p>{savedError==='access'?<Link to="/settings/applications" className="credit-experience-secondary">{t('qrPay.accessApplications')}</Link>:<button type="button" className="credit-experience-secondary" onClick={()=>fetchSavedQRs()} data-track-private>{t('common.retry')}</button>}</div> : savedQRs.length===0 ? <><h2 className="qrg-section-title">{t('qrGenerator.savedQRs')}</h2><p className="credit-experience-card">{t('qrGenerator.noSavedCodes')}</p>{savedPage>0&&<button className="credit-experience-secondary" type="button" onClick={()=>{setSavedLoading(true);setSavedPage(0);}} data-track-private>{t('common.previous')}</button>}</> : <>
+          <div>
             <div className="qrg-management-header">
               <div>
                 <span className="qrg-section-kicker">{t('qrGenerator.operations.managementKicker')}</span>
@@ -1194,9 +1232,8 @@ const QRCodeGeneratorPage = () => {
                 <p>{t('qrGenerator.operations.managementSubtitle')}</p>
               </div>
               <div className="qrg-management-stats" aria-label={t('qrGenerator.operations.managementStats')}>
-                <span><b>{savedQRs.length}</b>{t('qrGenerator.operations.totalLabels')}</span>
-                <span><b>{savedWorkspaceCount('warehouse')}</b>{t('qrGenerator.operations.warehouseLabels')}</span>
-                <span><b>{savedWorkspaceCount('restaurant')}</b>{t('qrGenerator.operations.restaurantLabels')}</span>
+                <span><b>{savedPagination?.total??'—'}</b>{t('qrGenerator.operations.totalLabels')}</span>
+                <span><b>{savedQRs.length}</b>{t('qrGenerator.loadedCodes')}</span>
               </div>
             </div>
             <div className="qrg-management-toolbar">
@@ -1281,14 +1318,18 @@ const QRCodeGeneratorPage = () => {
               </div>
             )}
           </div>
-        )}
+          <div className="credit-qr-pagination">
+            <button type="button" className="credit-experience-secondary" disabled={savedPage===0} onClick={()=>{setSavedLoading(true);setSavedPage(p=>Math.max(0,p-100));}} data-track-private>{t('common.previous')}</button>
+            <span>{t('qrGenerator.pageRange',{from:savedPage+1,to:savedPage+savedQRs.length,total:savedPagination?.total??'—'})}</span>
+            <button type="button" className="credit-experience-secondary" disabled={!(savedPagination?.hasMore??savedQRs.length===100)} onClick={()=>{setSavedLoading(true);setSavedPage(p=>p+100);}} data-track-private>{t('common.next')}</button>
+          </div></>}
+        </section>
       </div>
 
       {/* Save Modal */}
       {showSaveModal && (
-        <div className="qrg-modal-overlay" onClick={() => setShowSaveModal(false)}>
-          <div className="qrg-modal" onClick={(e) => e.stopPropagation()}>
-            <h2>{t('qrGenerator.confirmSave')}</h2>
+        <dialog ref={dialogRef} className="qrg-modal credit-customer-experience credit-qr-surface" aria-labelledby="qr-save-title" onCancel={(e)=>{e.preventDefault();if(!loading)setShowSaveModal(false);}} onClick={(e)=>{if(e.target===e.currentTarget&&!loading)setShowSaveModal(false);}}>
+            <h2 id="qr-save-title">{t('qrGenerator.confirmSave')}</h2>
             <p className="qrg-modal-text">{t('qrGenerator.savingWith')}</p>
             <div className="qrg-modal-details">
               <p>
@@ -1314,8 +1355,7 @@ const QRCodeGeneratorPage = () => {
                 {loading ? t('common.saving') : t('qrGenerator.save')}
               </button>
             </div>
-          </div>
-        </div>
+        </dialog>
       )}
 
       <Footer />

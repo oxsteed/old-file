@@ -1,4 +1,41 @@
 {
+  "creditRecords": {
+    "payoutMethodStatus": {
+      "no_available_balance": "Pa gen balans disponib",
+      "in_transit": "An transpò",
+      "cancelled": "Anile",
+      "canceled": "Anile",
+      "failed": "Echwe",
+      "paid": "Peye",
+      "created": "Kreye",
+      "requested": "Mande",
+      "inactive": "Inaktif",
+      "active": "Aktif",
+      "verified": "Verifye",
+      "pending": "Annatant"
+    },
+    "instantAmountNote": "Montan final la depann de balans enstantane ki disponib lè yo trete vèsman an.",
+    "payoutResult": "Rezilta vèsman an",
+    "payoutAccessPending": "Chanjman destinasyon vèsman mande aksè èd aktif ak enskripsyon konplè.",
+    "instantPayoutTitle": "Vèsman enstantane",
+    "statusUnavailable": "Estati pa disponib",
+    "recentPayoutRequests": "Dènye demann vèsman yo",
+    "minimumPayout": "Minimòm {{amount}}",
+    "noCurrencyBalances": "Pa gen balans ki gen lajan anrejistre ki disponib.",
+    "payoutPrimaryCurrency": "Balans prensipal · {{currency}}",
+    "reportedFormFlag": "Endikatè 1099 nan rapò a",
+    "reportNotice": "Avi sou rapò a",
+    "expenseBreakdown": "Detay depans ki nan rapò a",
+    "taxCurrencyUnknown": "Rapò a pa gen lajan ki anrejistre oswa baz konvèsyon. Valè ki anba yo se chif ki nan rapò a sèlman, se pa montan konvèti.",
+    "openBooking": "Ouvri rezèvasyon an",
+    "invoiceNotFound": "Fakti sa a pa disponib pou kont ou.",
+    "showingRecords": "Ap montre {{shown}} sou {{total}}",
+    "overdueOnPage": "{{count}} fakti anreta sou paj sa a",
+    "currencyUnavailable": "Lajan an pa anrejistre",
+    "unknownInvoiceCurrency": "{{count}} fakti pa gen lajan ki anrejistre epi yo pa ladan total sa yo.",
+    "pageAmountsNote": "Montan yo gwoupe selon lajan ki anrejistre pou fakti ki chaje yo sèlman.",
+    "loadedInvoiceTotals": "Total sou paj sa a"
+  },
   "logisticsAdminFulfillment": {
     "nextPage": "Apre",
     "previousPage": "Anvan",
@@ -5757,6 +5794,9 @@
       "disputeDesc": "Si gen diferan, fon rete sekèstè pandan ankèt."
     },
     "timeline": {
+      "fiveSevenBusinessDays": "5–7 jou ouvrab",
+      "threeBusinessDays": "3 jou ouvrab",
+      "dayZero": "Jou 0",
       "authorized": "Peyman otorive",
       "authorizedDesc": "Peyman kliyè otorive ak mèt sekèstè avèk Stripe.",
       "completed": "Travay konplete",
@@ -5792,6 +5832,7 @@
       "a8": "Fon sekèstè rete pwopriyete legal yo."
     },
     "acceptance": {
+      "readOnlyNotice": "Paj sa a bay enfòmasyon sèlman. Li pa anrejistre siyati ni akseptasyon.",
       "title": "Konpreyansyon ak rekonesans",
       "intro": "Lè ou itilize sistèm peyman OxSteed, ou rekonèt ou konprann.",
       "checkbox": "Mwen konprann ak aksepte polis sekèstè OxSteed.",
@@ -17142,6 +17183,10 @@
     "buttonLabel": "Kalkil IA"
   },
   "qrGenerator": {
+    "templateOptions": "Modèl etikèt",
+    "pageRange": "Ap montre {{from}}–{{to}} sou {{total}} kòd ki anrejistre",
+    "loadedCodes": "Kòd ki chaje",
+    "noSavedCodes": "Pa gen kòd ki anrejistre nan vi sa a. Kreye epi anrejistre yon kòd pou itilize li ankò.",
     "pageTitle": "Jeneratè Kòd QR | OxSteed",
     "pageDescription": "Jenere kòd QR ki adaptable pou biznis ou avèk entegrasyon lojotipi ak opsyon stil avanse.",
     "title": "Jeneratè Kòd QR",
@@ -18527,6 +18572,7 @@
     "consultingChargeFallback": "Konsiltan ou travay an {{requested}}, men yo chaje pakè sa a an {{currency}}."
   },
   "invoices": {
+    "stripeConfirmRetry": "Stripe konfime peman kat ou a. Konfimasyon fakti a pa fini. Eseye konfime ankò; pa peye ankò.",
     "title": "Fakti Mwen",
     "recordCount": "{{count}} dosye",
     "recordCount_other": "{{count}} dosye",
@@ -40945,6 +40991,7 @@
     "searchFailed": "Rechèch la pa t fini. Eseye ankò."
   },
   "publicInvoice": {
+    "loadUnavailable": "Nou pa t kapab chaje fakti sa a kounye a. Eseye ankò.",
     "loadingTitle": "Fakti",
     "unavailableTitle": "Fakti pa disponib",
     "notFound": "Nou pa jwenn fakti a",
@@ -40993,6 +41040,7 @@
     "clarityBody": "Kontakte {{business}} si w gen kesyon sou fakti sa a.",
     "poweredBy": "Powered by OxSteed",
     "statusLabels": {
+      "partial": "Peye an pati",
       "draft": "Brouyon",
       "sent": "Voye",
       "paid": "Peye",
@@ -42065,6 +42113,15 @@
     }
   },
   "qrPay": {
+    "accessApplications": "Louvri Demann yo",
+    "accessUnknown": "Nou poko ka konfime aksè pou resevwa peman. Eseye ankò anvan ou kreye yon kòd.",
+    "accessChecking": "Ap verifye aksè pou resevwa peman",
+    "accessRequired": "Pou kreye oswa reyaktive kòd peman, ou bezwen aksè apwouve kòm founisè sèvis oswa biznis. Ou ka toujou dezaktive kòd ki egziste deja.",
+    "accessTitle": "Aksè pwofesyonèl obligatwa",
+    "amountCurrency": "Montan ({{currency}})",
+    "creditPaidConfirmed": "Nou resevwa peman ou ak OxSteed Credit.",
+    "receiptUnavailable": "Nou pa t kapab verifye resi sa a. Tcheke lyen an oswa eseye ankò.",
+    "amountRange": "Antre yon montan ant {{min}} ak {{max}}.",
     "tryAgain": "Eseye ankò",
     "expiredBody": "Peman sa a pa t fini, kidonk yo pa t chaje w.",
     "expiredTitle": "Peman an ekspire",
@@ -50623,6 +50680,17 @@
     "finalCtaSubtitle": "Mande premye livrezon ou an mwens pase yon minit, oswa vin chofè epi kòmanse touche."
   },
   "qrLanding": {
+    "receivingFinalDesc": "Verifye aksè apwouve ak paramèt peman ou. Apre sa kreye yon kòd pou pataje.",
+    "receivingFinalTitle": "Pare pou konfigire yon kòd peman?",
+    "receivingFees": "Frè platfòm ak frè tretman ki aplikab yo aplike pou peman ak kat. Tcheke pri ak detay peman anvan ou resevwa peman.",
+    "receivingAudienceDesc": "Kreye lyen peman pou pwodwi oswa sèvis ou lè aksè ak paramèt ou yo pare.",
+    "receivingAudienceTitle": "Pwopriyetè biznis ki elijib",
+    "receivingFaq": "Peman ak kat pase nan kont peman konekte ou. Fini paramèt yo epi verifye estati peman anvan ou resevwa peman.",
+    "receivingStep3": "Kliyan eskane epi peye nan navigatè yo. Pwosesis ak delè peman depann de founisè peman an.",
+    "receivingStep1": "Avèk aksè apwouve kòm founisè sèvis oswa biznis epi resepsyon peman aktive, fikse yon montan oswa kite kliyan an antre li.",
+    "receivingCta": "Konfigire QR peman",
+    "studioCta": "Louvri QR Studio",
+    "receivingSubtitle": "Kreye yon lyen peman lè aksè pwofesyonèl ou ak paramèt resepsyon peman yo pare. Oswa kreye yon kòd QR pou lyen oswa etikèt nan QR Studio.",
     "metaTitle": "Jeneratè QR | Touche ak yon kòd QR",
     "metaDescription": "Kreye yon kòd QR pou peman nan kèk segonn. Kliyan an eskane, peye ak kat, lajan an rive sou kont ou.",
     "heroEyebrow": "Peman QR OxSteed",

@@ -1,4 +1,84 @@
 {
+  "creditRecords": {
+    "payoutMethodStatus": {
+      "no_available_balance": "No available balance",
+      "in_transit": "In transit",
+      "cancelled": "Cancelled",
+      "canceled": "Cancelled",
+      "failed": "Failed",
+      "paid": "Paid",
+      "created": "Created",
+      "requested": "Requested",
+      "inactive": "Inactive",
+      "active": "Active",
+      "verified": "Verified",
+      "pending": "Pending"
+    },
+    "instantAmountNote": "The final amount is determined from the available instant balance when the payout is processed.",
+    "payoutResult": "Payout result",
+    "payoutAccessPending": "Payout destination changes require active helper access and completed onboarding.",
+    "instantPayoutTitle": "Instant payout",
+    "statusUnavailable": "Status unavailable",
+    "recentPayoutRequests": "Recent payout requests",
+    "minimumPayout": "Minimum {{amount}}",
+    "noCurrencyBalances": "No recorded currency balances available.",
+    "payoutPrimaryCurrency": "Headline balance · {{currency}}",
+    "reportedFormFlag": "Report’s 1099 requirement flag",
+    "reportNotice": "Reporting notice",
+    "expenseBreakdown": "Reported expense breakdown",
+    "taxCurrencyUnknown": "The report has no recorded currency or conversion basis. Values below are the reported figures only, not currency-normalized amounts.",
+    "openBooking": "Open booking",
+    "invoiceNotFound": "This invoice is unavailable to your account.",
+    "showingRecords": "Showing {{shown}} of {{total}}",
+    "overdueOnPage": "{{count}} overdue invoices on this page",
+    "currencyUnavailable": "Currency not recorded",
+    "unknownInvoiceCurrency": "{{count}} invoices have no recorded currency and are excluded from these totals.",
+    "pageAmountsNote": "Amounts are grouped by recorded currency for loaded invoices only.",
+    "loadedInvoiceTotals": "Totals on this page"
+  },
+  "qrLanding": {
+    "receivingFinalDesc": "Check your approved receiving access and payment setup. Then create a code to share.",
+    "receivingFinalTitle": "Ready to set up a payment code?",
+    "receivingFees": "Applicable platform and payment processing fees apply when customers pay by card. Check the pricing and payment details before collecting payment.",
+    "receivingAudienceDesc": "Create payment links for your products or services once your receiving access and payout setup are ready.",
+    "receivingAudienceTitle": "Eligible business owners",
+    "receivingFaq": "Card payments are processed through your connected payment account. Complete the setup and check your payout status before receiving payments.",
+    "receivingStep3": "Customers scan and pay in their browser. Payment processing and payout timing depend on the payment provider.",
+    "receivingStep1": "With approved helper or business access and charges enabled, set a fixed amount or let the customer enter it.",
+    "receivingCta": "Set up payment QR",
+    "studioCta": "Open QR Studio",
+    "receivingSubtitle": "Create a payment link after your professional receiving access and payout setup are ready. Or make a QR code for a link or label in QR Studio."
+  },
+  "qrGenerator": {
+    "templateOptions": "Label templates",
+    "pageRange": "Showing {{from}}–{{to}} of {{total}} saved codes",
+    "loadedCodes": "Codes loaded",
+    "noSavedCodes": "No saved codes in this view yet. Create and save a code to reuse it later."
+  },
+  "invoices": {
+    "stripeConfirmRetry": "Your card payment was confirmed by Stripe. Invoice confirmation did not finish. Retry confirmation; do not pay again."
+  },
+  "escrowPolicy": {
+    "timeline": {
+      "fiveSevenBusinessDays": "5–7 business days",
+      "threeBusinessDays": "3 business days",
+      "dayZero": "Day 0"
+    },
+    "acceptance": {
+      "readOnlyNotice": "This page is informational only. It does not record a signature or acceptance."
+    }
+  },
+  "qrPay": {
+    "accessApplications": "Open Applications",
+    "accessUnknown": "We couldn't confirm receiving access yet. Try again before creating a payment code.",
+    "accessChecking": "Checking receiving access",
+    "accessRequired": "Creating and reactivating payment codes requires approved helper or business access. You can still turn off existing codes.",
+    "accessTitle": "Professional access required",
+    "amountCurrency": "Amount ({{currency}})",
+    "creditPaidConfirmed": "Your OxSteed Credit payment was received.",
+    "receiptUnavailable": "This receipt could not be verified. Check the link or try again.",
+    "amountRange": "Enter an amount between {{min}} and {{max}}."
+  },
   "logisticsAdminFulfillment": {
     "nextPage": "Next",
     "previousPage": "Previous",
@@ -2207,6 +2287,7 @@
     "success": "Booking confirmed!"
   },
   "publicInvoice": {
+    "loadUnavailable": "We couldn’t load this invoice right now. Please try again.",
     "loadingTitle": "Loading invoice",
     "unavailableTitle": "Invoice unavailable",
     "notFound": "Invoice not found or has expired",
@@ -2249,6 +2330,7 @@
     "clarityBody": "Contact {{business}} before paying if a line item looks unfamiliar.",
     "poweredBy": "Powered by OxSteed secure invoices.",
     "statusLabels": {
+      "partial": "Partially paid",
       "draft": "Draft",
       "sent": "Sent",
       "issued": "Issued",

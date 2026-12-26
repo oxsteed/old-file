@@ -1,4 +1,41 @@
 {
+  "creditRecords": {
+    "payoutMethodStatus": {
+      "no_available_balance": "Aucun solde disponible",
+      "in_transit": "En transit",
+      "cancelled": "Annulé",
+      "canceled": "Annulé",
+      "failed": "Échoué",
+      "paid": "Payé",
+      "created": "Créé",
+      "requested": "Demandé",
+      "inactive": "Inactif",
+      "active": "Actif",
+      "verified": "Vérifié",
+      "pending": "En attente"
+    },
+    "instantAmountNote": "Le montant final dépend du solde instantané disponible au moment du traitement du versement.",
+    "payoutResult": "Résultat du versement",
+    "payoutAccessPending": "Les modifications de destination de versement exigent un accès helper actif et un onboarding terminé.",
+    "instantPayoutTitle": "Versement instantané",
+    "statusUnavailable": "Statut indisponible",
+    "recentPayoutRequests": "Demandes de versement récentes",
+    "minimumPayout": "Minimum {{amount}}",
+    "noCurrencyBalances": "Aucun solde avec devise enregistrée n’est disponible.",
+    "payoutPrimaryCurrency": "Solde principal · {{currency}}",
+    "reportedFormFlag": "Indicateur 1099 du rapport",
+    "reportNotice": "Avis relatif au rapport",
+    "expenseBreakdown": "Ventilation des dépenses déclarées",
+    "taxCurrencyUnknown": "Le rapport ne précise ni devise ni base de conversion. Les valeurs ci-dessous sont les chiffres déclarés, sans normalisation des devises.",
+    "openBooking": "Ouvrir la réservation",
+    "invoiceNotFound": "Cette facture n’est pas accessible à votre compte.",
+    "showingRecords": "Affichage de {{shown}} sur {{total}}",
+    "overdueOnPage": "{{count}} factures en retard sur cette page",
+    "currencyUnavailable": "Devise non renseignée",
+    "unknownInvoiceCurrency": "{{count}} factures n’ont pas de devise enregistrée et sont exclues de ces totaux.",
+    "pageAmountsNote": "Les montants sont regroupés par devise enregistrée pour les seules factures chargées.",
+    "loadedInvoiceTotals": "Totaux de cette page"
+  },
   "logisticsAdminFulfillment": {
     "nextPage": "Suivant",
     "previousPage": "Précédent",
@@ -5456,6 +5493,9 @@
       "disputeDesc": "S'il y a un différend, les fonds restent en séquestre pendant l'enquête."
     },
     "timeline": {
+      "fiveSevenBusinessDays": "5 à 7 jours ouvrables",
+      "threeBusinessDays": "3 jours ouvrables",
+      "dayZero": "Jour 0",
       "authorized": "Paiement autorisé",
       "authorizedDesc": "Le paiement du client est autorisé et mis en séquestre avec Stripe.",
       "completed": "Travail complété",
@@ -5491,6 +5531,7 @@
       "a8": "Les fonds en séquestre restent la propriété de leurs propriétaires légitimes."
     },
     "acceptance": {
+      "readOnlyNotice": "Cette page est informative uniquement. Elle n’enregistre aucune signature ni acceptation.",
       "title": "Compréhension et reconnaissance",
       "intro": "En utilisant le système de paiement d'OxSteed, vous reconnaissez que vous comprenez comment fonctionne le séquestre.",
       "checkbox": "Je comprends et accepte la politique de séquestre d'OxSteed.",
@@ -17142,6 +17183,10 @@
     "buttonLabel": "Calculatrice IA"
   },
   "qrGenerator": {
+    "templateOptions": "Modèles d’étiquettes",
+    "pageRange": "Affichage de {{from}} à {{to}} sur {{total}} codes enregistrés",
+    "loadedCodes": "Codes chargés",
+    "noSavedCodes": "Aucun code enregistré dans cette vue. Créez et enregistrez un code pour le réutiliser.",
     "pageTitle": "Générateur de Code QR | OxSteed",
     "pageDescription": "Générez des codes QR personnalisés pour votre entreprise avec intégration de logo et options de style avancées.",
     "title": "Générateur de Code QR",
@@ -18527,6 +18572,7 @@
     "consultingChargeFallback": "Votre consultant travaille en {{requested}}, mais ce forfait est facturé en {{currency}}."
   },
   "invoices": {
+    "stripeConfirmRetry": "Stripe a confirmé votre paiement par carte. La confirmation de la facture n’a pas abouti. Réessayez la confirmation sans repayer.",
     "title": "Mes Factures",
     "recordCount": "{{count}} enregistrement",
     "recordCount_other": "{{count}} enregistrements",
@@ -40945,6 +40991,7 @@
     "searchFailed": "La recherche n’a pas abouti. Réessayez."
   },
   "publicInvoice": {
+    "loadUnavailable": "Nous n’avons pas pu charger cette facture. Réessayez.",
     "loadingTitle": "Facture",
     "unavailableTitle": "Facture indisponible",
     "notFound": "Facture introuvable",
@@ -40993,6 +41040,7 @@
     "clarityBody": "Contactez {{business}} si vous avez des questions sur cette facture.",
     "poweredBy": "Propulsé par OxSteed",
     "statusLabels": {
+      "partial": "Partiellement payée",
       "draft": "Brouillon",
       "sent": "Envoyée",
       "paid": "Payée",
@@ -42065,6 +42113,15 @@
     }
   },
   "qrPay": {
+    "accessApplications": "Ouvrir les demandes",
+    "accessUnknown": "Nous n’avons pas encore pu confirmer l’accès aux encaissements. Réessayez avant de créer un code de paiement.",
+    "accessChecking": "Vérification de l’accès aux encaissements",
+    "accessRequired": "La création ou la réactivation de codes de paiement nécessite un accès approuvé comme prestataire ou entreprise. Vous pouvez toujours désactiver les codes existants.",
+    "accessTitle": "Accès professionnel requis",
+    "amountCurrency": "Montant ({{currency}})",
+    "creditPaidConfirmed": "Votre paiement avec OxSteed Credit a été reçu.",
+    "receiptUnavailable": "Ce reçu n’a pas pu être vérifié. Vérifiez le lien ou réessayez.",
+    "amountRange": "Saisissez un montant compris entre {{min}} et {{max}}.",
     "tryAgain": "Réessayer",
     "expiredBody": "Ce paiement n'a pas été finalisé, vous n'avez donc pas été débité.",
     "expiredTitle": "Le paiement a expiré",
@@ -50623,6 +50680,17 @@
     "finalCtaSubtitle": "Demandez votre première livraison en moins d’une minute, ou rejoignez-nous comme livreur."
   },
   "qrLanding": {
+    "receivingFinalDesc": "Vérifiez votre accès approuvé et la configuration des paiements. Créez ensuite un code à partager.",
+    "receivingFinalTitle": "Prêt à configurer un code de paiement ?",
+    "receivingFees": "Les frais applicables de plateforme et de traitement s’appliquent aux paiements par carte. Consultez les tarifs et les détails avant d’encaisser.",
+    "receivingAudienceDesc": "Créez des liens de paiement pour vos produits ou services lorsque l’accès et la configuration sont prêts.",
+    "receivingAudienceTitle": "Propriétaires d’entreprise éligibles",
+    "receivingFaq": "Les paiements par carte sont traités via votre compte de paiement connecté. Terminez la configuration et vérifiez l’état des versements avant d’encaisser.",
+    "receivingStep3": "Les clients scannent et paient dans leur navigateur. Le traitement et les délais de versement dépendent du prestataire de paiement.",
+    "receivingStep1": "Avec un accès prestataire ou entreprise approuvé et les encaissements activés, fixez un montant ou laissez le client le saisir.",
+    "receivingCta": "Configurer un QR de paiement",
+    "studioCta": "Ouvrir QR Studio",
+    "receivingSubtitle": "Créez un lien de paiement lorsque votre accès professionnel et vos encaissements sont configurés. Ou créez un code QR pour un lien ou une étiquette dans QR Studio.",
     "metaTitle": "Générateur QR | Payé par code QR",
     "metaDescription": "Créez un code QR de paiement en quelques secondes. Le client scanne, paie par carte, l’argent arrive sur votre compte.",
     "heroEyebrow": "Paiements QR OxSteed",

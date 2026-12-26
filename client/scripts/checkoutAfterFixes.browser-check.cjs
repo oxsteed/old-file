@@ -55,7 +55,7 @@ test('checkout after-fixes: gating, invalidation, truth rows, mobile and dark', 
               fulfillmentMethod: 'shipping',
             } } };
           }
-          return { data: { data: { orderId: 42, status: 'paid' } } };
+          return { data: { success:true,data: { orderId: 42, status: 'paid' } } };
         },
       };`,
     '../components/PageMeta': 'export default () => null;',
@@ -66,7 +66,7 @@ test('checkout after-fixes: gating, invalidation, truth rows, mobile and dark', 
     '@stripe/stripe-js': 'export const loadStripe = async () => ({});',
     '@stripe/react-stripe-js': `
       import React from 'react';
-      export const CardElement = () => <div data-testid="card-element">Card</div>;
+      export const CardElement = ({onChange}) => {React.useEffect(()=>{onChange?.({complete:true});},[]);return <div data-testid="card-element">Card</div>;};
       export const ExpressCheckoutElement = ({ onReady }) => {
         React.useEffect(() => { onReady?.({ availablePaymentMethods: {} }); }, []);
         return null;
@@ -118,7 +118,7 @@ test('checkout after-fixes: gating, invalidation, truth rows, mobile and dark', 
       },
     }],
   });
-  const css = fs.readFileSync(path.join(root, 'src/pages/CheckoutPage.css'), 'utf8');
+  const css = ['src/pages/CheckoutPage.css','src/styles/CreditCustomerExperience.css','src/styles/CreditPaymentPages.css'].map(file=>fs.readFileSync(path.join(root,file),'utf8')).join('\n');
   const server = http.createServer((req, res) => {
     if (req.url === '/app.js') {
       res.setHeader('Content-Type', 'application/javascript');
