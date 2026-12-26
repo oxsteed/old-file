@@ -256,11 +256,9 @@ const REVIEWED = {
   // never reads across businesses.
   'services/ptoBalances.js': SCOPED_CALLER,
   // Phase 7 compliance services: called only from the compliance
-  // controller after it resolved the restaurant access and the
-  // location scope; every write carries the caller's restaurant_id
-  // and location_id. The temperature service's breach alert notifies
-  // managers of the same business only.
-  'services/restaurantTemperatureService.js': SCOPED_CALLER,
+  // controller after it resolved restaurant access and location scope.
+  // Temperature service now has explicit locationIds predicates and
+  // is checked directly by SCOPE_RE instead of the reviewed exceptions.
   'services/restaurantRetentionService.js': SCOPED_CALLER,
   'services/restaurantRollupCache.js': SCOPED_CALLER,
   'services/restaurantTerminalOffline.js': DEVICE_BOUND,
