@@ -44901,5 +44901,831 @@
       "moreBody": "使用 OxSteed 的新方式准备好后会显示在这里。您无需做任何事。",
       "browseAll": "浏览全部"
     }
+  },
+  "invest": {
+    "workspace": {
+      "title": "投资",
+      "intro": "在一个工作区中查看经验证的报告、符合条件的机会，以及您的出资和对账单。",
+      "reports": {
+        "title": "报告",
+        "description": "查看您有权查看的关系中，经验证的实体业绩、动态和报告记录。"
+      },
+      "opportunities": {
+        "title": "投资机会",
+        "description": "浏览符合条件的实体发布的投资机会。在申请参与之前，请先查看条款和资格要求。"
+      },
+      "contributions": {
+        "title": "出资与对账单",
+        "description": "查看您的 OxSteed Credit 出资、分配、协议、对账单和不可更改的活动记录。"
+      },
+      "actions": {
+        "open": "打开",
+        "setup": "完成设置"
+      },
+      "status": {
+        "available": "可用",
+        "readOnly": "只读",
+        "setup": "需要设置"
+      }
+    },
+    "entity": {
+      "raise": {
+        "title": "募集资金",
+        "intro": "申请为您的一家企业向投资者募集资金。在审核人批准发布之前，您的申请将保持私密。",
+        "documentsNotice": "请勿在此表单中包含敏感的身份或财务文件。这类文件应通过受限制的验证和文件流程提交，绝不能出现在公开的机会说明中。",
+        "business": {
+          "label": "企业",
+          "choose": "选择一家企业",
+          "empty": {
+            "title": "没有可募资的企业",
+            "copy": "您目前还不代表任何企业。请先创建一家企业，然后再回来募集资金。"
+          }
+        },
+        "authority": {
+          "label": "我有权代表该实体，并有权代表其提交此募资申请。",
+          "hint": "只有企业的所有者、经理或授权代表才能为其募集资金。"
+        },
+        "sections": {
+          "entity": {
+            "title": "实体",
+            "hint": "由谁募资，以及依据什么授权。"
+          },
+          "raise": {
+            "title": "本次募资",
+            "hint": "资金用途、目标金额和条款。仅限收入分成，仅限美国。"
+          },
+          "details": {
+            "title": "实体详情",
+            "hint": "供审核人和投资者参考的辅助信息。请保持内容真实；此处不应包含预测或收益承诺。"
+          },
+          "agreement": {
+            "title": "协议",
+            "hint": "投资者接受的具有约束力的协议。投资者在承诺时接受的确切版本将约束该承诺。"
+          }
+        },
+        "form": {
+          "title": {
+            "label": "机会标题"
+          },
+          "purpose": {
+            "label": "募资用途",
+            "hint": "该企业从事什么业务，以及为何募资。"
+          },
+          "target": {
+            "label": "目标金额（USD）",
+            "hint": "本次募资旨在募集的全部金额。"
+          },
+          "minimum": {
+            "label": "最低出资金额（USD）",
+            "hint": "单个投资者可以承诺的最小金额。不得高于目标金额。"
+          },
+          "deadline": {
+            "label": "截止日期",
+            "hint": "交割采用全有或全无方式：目标金额、截止日期和经批准的交割条件必须全部满足。"
+          },
+          "valuation": {
+            "label": "估值规则",
+            "hint": "收入分成的计算方式，例如月收入的一定百分比。"
+          },
+          "useOfProceeds": {
+            "label": "资金用途"
+          },
+          "intermediary": {
+            "label": "中介机构参考编号",
+            "hint": "已注册中介机构的参考编号（如已指定）。"
+          },
+          "legal": {
+            "label": "法律实体详情、经营活动和经营历史",
+            "hint": "法律形式、司法管辖区、企业经营内容以及经营时长。"
+          },
+          "financials": {
+            "label": "财务信息",
+            "hint": "支持本次募资的财务摘要。请勿在此粘贴敏感文件。"
+          },
+          "ownership": {
+            "label": "所有权信息"
+          },
+          "risks": {
+            "label": "重大风险"
+          },
+          "relatedParties": {
+            "label": "关联方关系",
+            "hint": "实体、其所有者与其他各方之间任何投资者应当知晓的关系。"
+          },
+          "agreement": {
+            "label": "协议文本"
+          }
+        },
+        "submit": "创建私密草稿",
+        "creating": "正在创建草稿...",
+        "created": {
+          "title": "私密草稿已创建",
+          "copy": "此草稿为私密状态。只有您和审核人可以查看。",
+          "target": "目标 {{amount}}"
+        },
+        "preview": {
+          "title": "投资者预览",
+          "hint": "机会发布后，投资者将看到的样子。"
+        },
+        "submitReview": "提交审核",
+        "submitReviewNote": "提交并不等于发布该机会。审核人必须先批准，发布是另一个独立步骤。",
+        "submitted": {
+          "copy": "已提交审核。该机会尚未发布。"
+        },
+        "manageLink": "管理本次募资",
+        "error": {
+          "loadFailed": "无法加载您的企业。请重试。",
+          "createFailed": "无法创建草稿。请重试。",
+          "agreementFailed": "草稿已创建，但协议版本无法保存。请在管理页面中添加。",
+          "submitFailed": "无法提交审核。请重试。"
+        },
+        "errors": {
+          "business": "请为本次募资选择一家企业。",
+          "authority": "请确认您有权代表该实体。",
+          "title": "机会标题为必填项。",
+          "purpose": "募资用途为必填项。",
+          "target": "请输入大于零的有效目标金额。",
+          "minimum": "最低出资金额必须介于零和目标金额之间。",
+          "deadline": "请选择未来的截止日期。",
+          "valuation": "估值规则为必填项。",
+          "useOfProceeds": "请说明资金用途。",
+          "agreement": "协议文本为必填项。"
+        }
+      },
+      "edit": {
+        "title": "编辑募资草稿",
+        "intro": "修改下方的草稿字段。保存后，该机会仍为私密草稿。协议文本在管理页面中管理，保存绝不会发布任何内容。",
+        "draftNotice": "此草稿为私密状态。只有您和审核人可以查看。保存更改绝不会发布该机会。",
+        "save": "保存草稿更改",
+        "saving": "正在保存草稿...",
+        "saved": {
+          "title": "草稿已保存",
+          "copy": "您的更改已保存。草稿仍为私密状态。"
+        },
+        "notEditable": {
+          "copy": "只有草稿可以直接编辑。提交后，更改须通过修订流程进行，并通知投资者重新确认。"
+        },
+        "error": {
+          "loadFailed": "无法加载此草稿。请重试。",
+          "saveFailed": "无法保存草稿。请重试。",
+          "amendmentRequired": "只有草稿可以直接编辑。该机会已经进入后续阶段，因此更改须通过修订流程进行。"
+        }
+      },
+      "raises": {
+        "title": "我的募资",
+        "intro": "您的实体募资申请，从私密草稿到已发布的募资。",
+        "newRaise": "发起新的募资",
+        "error": {
+          "loadFailed": "无法加载您的募资。请重试。"
+        },
+        "empty": {
+          "title": "暂无募资",
+          "copy": "发起新的募资，为您的一家企业申请资金。"
+        },
+        "card": {
+          "target": "目标 {{amount}}",
+          "committed": "已认缴 {{amount}}",
+          "completed": "已完成 {{amount}}",
+          "progress": "已募资 {{percent}}%",
+          "deadline": "截止日期 {{date}}",
+          "manage": "管理",
+          "edit": "编辑草稿",
+          "viewPublic": "查看公开页面"
+        }
+      },
+      "manage": {
+        "title": "管理募资",
+        "error": {
+          "loadFailed": "无法加载此次募资。请重试。",
+          "actionFailed": "该操作无法完成。请重试。",
+          "previewFailed": "无法加载投资者预览。请重试。"
+        },
+        "status": {
+          "title": "募资状态",
+          "target": "目标 {{amount}}",
+          "committed": "已认缴 {{amount}}",
+          "completed": "已完成 {{amount}}",
+          "progress": "已募资 {{percent}}%",
+          "deadline": "截止日期 {{date}}",
+          "conditionsApproved": "交割条件已批准。",
+          "closedAt": "已关闭 {{date}}"
+        },
+        "submitted": "已提交审核。该机会尚未发布。",
+        "preview": {
+          "button": "显示投资者预览"
+        },
+        "questions": {
+          "title": "投资者提问",
+          "hint": "申请人与投资者就此机会提出的问题。请在此处回答。",
+          "empty": {
+            "title": "暂无问题",
+            "copy": "投资者的问题将在收到后显示在此处。"
+          },
+          "answerLabel": "您的回答",
+          "answerButton": "发送回答",
+          "answered": "回答已发送。",
+          "answeredLabel": "已回答",
+          "answerRequired": "请先写下回答再发送。"
+        },
+        "updates": {
+          "title": "动态与报告时间表",
+          "hint": "为投资者发布动态。错过的到期日将显示为逾期，且不会消失。",
+          "empty": {
+            "title": "暂无动态",
+            "copy": "为此次募资创建第一条动态。"
+          },
+          "required": "动态标题和正文为必填项。",
+          "created": "动态已创建为草稿。",
+          "published": "动态已发布。",
+          "publish": "发布",
+          "overdue": "自 {{date}} 起逾期",
+          "status": {
+            "draft": "草稿",
+            "published": "已发布",
+            "overdue": "已逾期"
+          },
+          "form": {
+            "title": "动态标题",
+            "body": "动态内容",
+            "due": "到期日期",
+            "dueHint": "此动态应向投资者发布的到期时间。",
+            "submit": "创建动态"
+          }
+        },
+        "amendments": {
+          "title": "重大变更",
+          "hint": "在已有出资承诺后，条款不得悄然更改。重大变更须通过此受控流程进行：起草、通知投资者，然后重新确认。",
+          "empty": {
+            "title": "暂无修订",
+            "copy": "尚未针对此机会提出任何重大变更。"
+          },
+          "required": "请先说明变更内容，再创建修订。",
+          "created": "修订草稿已创建。",
+          "proposed": "修订已提出。已向投资者发送通知。",
+          "untitled": "修订",
+          "proposedState": "通知已于 {{sent}} 发送。投资者必须在 {{deadline}} 前重新确认。",
+          "effectiveState": "已生效。变更已应用于该机会。",
+          "rejectedState": "已被审核人拒绝。",
+          "deadlineRequired": "请选择未来的重新确认截止日期。",
+          "status": {
+            "draft": "草稿",
+            "proposed": "已提出",
+            "effective": "已生效",
+            "withdrawn": "已撤回",
+            "rejected": "已拒绝"
+          },
+          "form": {
+            "summary": "变更内容",
+            "summaryHint": "请用通俗语言说明这项重大变更。",
+            "version": "新的协议版本",
+            "versionHint": "选择此变更将投资者迁移到的协议版本（如有）。",
+            "noNewVersion": "无新的协议版本",
+            "submit": "创建修订"
+          },
+          "propose": {
+            "deadline": "重新确认截止日期",
+            "button": "提出修订并通知投资者"
+          }
+        },
+        "agreements": {
+          "title": "协议版本",
+          "hint": "投资者接受的确切协议版本。每项出资承诺都会记录所接受的确切版本。",
+          "empty": {
+            "title": "尚无协议版本",
+            "copy": "添加第一个协议版本。没有协议版本的机会无法获得批准。"
+          },
+          "required": "协议文本为必填项。",
+          "created": "协议版本已创建。",
+          "current": "当前版本",
+          "form": {
+            "body": "协议文本",
+            "submit": "添加协议版本"
+          }
+        },
+        "obligations": {
+          "title": "交割后：报告与义务",
+          "hint": "募资已完成交割。这些义务仍由该实体承担。",
+          "item1": "按照上方的报告时间表发布动态。错过的动态将显示为逾期。",
+          "item2": "通过经批准的结算流程支付分配款。不向投资者承诺任何分配。",
+          "item3": "保存募资记录、所接受的协议以及所有报告。"
+        }
+      }
+    },
+    "review": {
+      "title": "投资审核队列",
+      "intro": "参与申请、机会发布审核、交割批准和募集资金释放。每个队列仅显示您的审核权限所涵盖的内容。",
+      "empty": "您的权限下没有可用的审核队列。",
+      "emptyType": "此队列中暂无待处理事项。",
+      "select": "选择一项进行审核。",
+      "tabs": {
+        "applications": "申请",
+        "opportunities": "机会",
+        "amendments": "修订",
+        "closing": "交割",
+        "proceeds": "募集资金"
+      },
+      "errors": {
+        "loadFailed": "无法加载审核队列。请重试。",
+        "generic": "该审核操作无法完成。请重试。",
+        "notPermitted": "您没有投资审核权限，因此此队列对您为空。",
+        "selfApproval": "您不能审核自己的申请、机会或交割。必须由另一位审核人决定。",
+        "versionConflict": "此项目自加载后已发生变化。已重新加载；请查看最新版本后重试。",
+        "proceedsBlocked": "募集资金尚不能释放。该机会必须先在交割条件获批准后完成交割。",
+        "noAgreement": "没有协议版本的机会无法获得批准。",
+        "transitionInvalid": "此项目无法从当前状态转为该状态。",
+        "reconfirmationPending": "部分投资者尚未重新确认此修订。请等待重新确认完成，或等待重新确认截止日期过后，再使其生效。",
+        "escrowNothingPending": "此出资承诺没有待确认的托管预期。它可能已被确认。"
+      },
+      "actions": {
+        "approve": "批准",
+        "decline": "拒绝",
+        "needsInformation": "需要更多信息",
+        "claim": "领取审核",
+        "publish": "发布"
+      },
+      "application": {
+        "applicant": "申请人",
+        "identity": "身份已验证",
+        "authority": "授权已验证",
+        "agreementAccepted": "协议已接受",
+        "version": "预期版本",
+        "eligibility": "资格",
+        "note": "审核备注",
+        "confirmIdentity": "身份已验证",
+        "confirmAuthority": "授权已验证",
+        "no": "否",
+        "noteRequired": "要求提供更多信息时，必须填写备注。",
+        "verifyRequired": "批准需要完成身份和授权验证。"
+      },
+      "opportunity": {
+        "target": "目标金额",
+        "minimum": "最低出资金额",
+        "committed": "已认缴",
+        "progress": "已募资 {{percent}}%",
+        "purpose": "募资用途",
+        "valuation": "估值规则",
+        "useOfProceeds": "资金用途",
+        "version": "预期版本",
+        "details": "实体详情",
+        "detail": {
+          "legalDetails": "法律详情",
+          "financials": "财务信息",
+          "ownership": "所有权",
+          "risks": "风险",
+          "relatedParties": "关联方"
+        },
+        "decideTitle": "审核决定",
+        "note": "审核备注",
+        "verifiedItems": "已验证事项（每行一项）",
+        "publishNote": "发布与批准是两个独立步骤。实体代表不能发布自己的机会。"
+      },
+      "closing": {
+        "title": "交割",
+        "conditionsApproved": "交割条件已于 {{date}} 批准。",
+        "conditionsPending": "交割条件尚未批准。",
+        "reviewApproved": "审核阶段已由 {{approver}} 批准。",
+        "reviewPending": "交割审核尚未批准。",
+        "executionApproved": "执行阶段已由 {{approver}} 批准。",
+        "executionPending": "交割执行尚未批准。",
+        "gateOff": "正式出资通道处于关闭状态。在正式出资试点获批准之前，交割、募集资金释放和分配均不会生效。",
+        "note": "交割备注",
+        "approveConditions": "批准交割条件",
+        "approveReview": "批准审核阶段",
+        "approveExecution": "批准执行阶段",
+        "close": "执行机会交割",
+        "separateApprovers": "审核和执行需要不同的批准人，且两人均不能是实体代表。只有经批准的执行批准人才能执行交割。",
+        "currentVersionOnly": "交割仅涵盖当前协议版本下的出资承诺。旧版本下的承诺将保持预留状态，必须另行取消。"
+      },
+      "proceeds": {
+        "title": "募集资金与分配",
+        "release": "释放募集资金",
+        "blockedNote": "在机会以经批准的交割条件完成交割之前，募集资金释放将保持阻止状态。"
+      },
+      "amendments": {
+        "changes": "拟议变更",
+        "reconfirmationTitle": "投资者重新确认",
+        "reconfirmation": "{{total}} 位投资者中已有 {{reconfirmed}} 位重新确认，{{pending}} 位尚待重新确认。",
+        "reconfirmationPendingUsers": "等待重新确认（投资者用户 ID）：",
+        "reconfirmationNone": "此修订不包含新的协议版本，因此无需重新确认。",
+        "deadline": "重新确认截止日期：{{date}}",
+        "note": "审核备注",
+        "makeEffective": "标记为生效",
+        "reject": "拒绝",
+        "effectiveNote": "使修订生效将把其变更应用于该机会，并使其新的协议版本成为当前版本。拒绝则不会应用任何变更。"
+      },
+      "failClose": {
+        "title": "未能成功交割",
+        "copy": "失败关闭会将每一项仍处于预留状态的出资承诺释放回其原始 Credit 批次，并将该机会标记为未成功。当募资无法交割时使用此功能。",
+        "reason": "原因",
+        "button": "失败关闭该机会",
+        "note": "失败关闭的机会无法重新开启。对于已过截止日期且目标未达成的募资，每小时运行的清扫程序会自动执行此操作。"
+      },
+      "distributions": {
+        "position": "持仓",
+        "choosePosition": "选择持仓",
+        "amount": "分配金额（USD）",
+        "submit": "申请分配",
+        "empty": "此机会尚无持仓。",
+        "required": "请选择持仓并输入有效金额。",
+        "queued": "分配已排队。在任何 Credit 转移之前，必须由第二位管理员在资金审批中批准。",
+        "dualApprovalNote": "分配需要第二位管理员批准。在此之前不会入账任何金额，且总额不得超过该机会的募集资金。"
+      },
+      "escrow": {
+        "title": "合作伙伴托管确认",
+        "copy": "记录合作伙伴关于某持仓的已承诺资金已被托管的确认。交割会有意将此项保持为待确认状态：只有合作伙伴的明确输入才能确认它。",
+        "position": "持仓",
+        "choosePosition": "选择持仓",
+        "partnerRefLabel": "合作伙伴参考编号",
+        "partnerRefPlaceholder": "合作伙伴确认参考编号",
+        "noteLabel": "备注",
+        "confirm": "确认托管",
+        "confirmed": "此出资承诺的托管已确认。",
+        "partnerRefRequired": "合作伙伴参考编号为必填项。"
+      }
+    },
+    "application": {
+      "agreementAccepted": "协议版本已被接受并记录。",
+      "choose": {
+        "title": "选择要申请的机会"
+      },
+      "currentStatus": "申请状态：{{status}}",
+      "draftSaved": "您的草稿已保存。您可以随时回来继续填写。",
+      "error": {
+        "acceptFailed": "协议无法被接受。",
+        "loadFailed": "申请无法加载。",
+        "saveFailed": "草稿无法保存。",
+        "saveFirst": "请先保存草稿再提交。",
+        "submitFailed": "申请无法提交。",
+        "withdrawFailed": "申请无法撤回。"
+      },
+      "intro": "申请将符合条件的 OxSteed Credit 投资于某个实体机会。以下每个部分相互独立：身份和授权由审核人验证，资格是您自己的声明，协议接受则单独记录。",
+      "noApplicationYet": "您尚未针对此机会提交申请。保存草稿即可开始。",
+      "noBlockNotice": "申请不会对您的账户产生其他任何影响。在申请处于开启状态期间，您仍可以雇佣帮手、订餐、发送消息，并使用所有普通的客户功能。",
+      "saveDraft": "保存草稿",
+      "sections": {
+        "agreement": {
+          "acceptButton": "接受此协议版本",
+          "acceptedAt": "协议已于 {{date}} 接受。",
+          "hash": "内容指纹（SHA-256）",
+          "hint": "协议接受与其他部分分开记录，并针对此处显示的确切协议版本。",
+          "none": "此机会尚未发布任何协议版本。",
+          "notAccepted": "协议尚未被接受。",
+          "title": "5. 协议接受",
+          "version": "协议版本"
+        },
+        "documents": {
+          "hint": "您作为申请人可以查看的文件。访问权限按投资者和机会分别授予。",
+          "title": "4. 机密文件访问"
+        },
+        "eligibility": {
+          "actingAs": "我以以下身份投资",
+          "actingAsOrganization": "作为组织的授权代表",
+          "actingAsSelf": "以我本人名义",
+          "adult": "我已年满 18 周岁。",
+          "creditOnlyAck": "我理解，投资只能使用符合条件的 OxSteed Credit。不使用银行卡、银行或现金付款。",
+          "hint": "您本人关于资格的声明。在您作出出资承诺时以及交割时，都会再次核查。",
+          "organizationName": "组织名称",
+          "riskAck": "我理解，投资涉及风险，包括可能损失所承诺的金额，且不保证任何回报。",
+          "title": "2. 参与资格",
+          "usResident": "我是美国居民。"
+        },
+        "identity": {
+          "authorityVerified": "组织授权已验证",
+          "hint": "这些是审核人的核查结论。审核人将验证您的身份；如果您代表组织行事，还会验证您代表该组织的授权。本表单不会决定此处任何事项。",
+          "identityVerified": "身份已验证",
+          "note": "如果需要更多信息，审核人会将申请连同备注退回，您可以进行更新。",
+          "title": "1. 身份与组织授权"
+        },
+        "requirements": {
+          "ack": "我已阅读此机会的要求，并符合这些要求。",
+          "hint": "此机会的要求。请在申请前确认您已阅读。",
+          "title": "3. 特定机会要求"
+        }
+      },
+      "status": {
+        "approved": "已批准",
+        "declined": "已拒绝",
+        "draft": "草稿",
+        "needsInformation": "需要更多信息",
+        "submitted": "已提交",
+        "underReview": "审核中",
+        "withdrawn": "已撤回"
+      },
+      "submit": "提交申请",
+      "submitted": "您的申请已提交。",
+      "title": "申请投资者访问权限",
+      "withdraw": "撤回申请",
+      "withdrawn": "您的申请已撤回。"
+    },
+    "commit": {
+      "amount": {
+        "aboveEligible": "该金额超过了您符合条件的 Credit 额度 {{eligible}}。",
+        "belowMinimum": "该金额低于最低出资金额 {{minimum}}。",
+        "hint": "输入要预留的符合条件的 Credit 金额。必须至少达到最低出资金额，且不得超过您符合条件的余额。",
+        "invalid": "请输入有效金额，例如 250.00。",
+        "label": "以美元计的金额（最低 {{minimum}}）",
+        "riskAck": "我理解，此投资涉及风险，包括可能损失所承诺的金额，且不保证任何回报。",
+        "riskRequired": "请先确认风险告知再继续。",
+        "title": "金额"
+      },
+      "backButton": "返回金额",
+      "confirmButton": "确认投资承诺",
+      "eligibleBalance": "可用的符合条件的 Credit：{{amount}}",
+      "error": {
+        "confirmFailed": "出资承诺无法记录。",
+        "loadFailed": "承诺页面无法加载。"
+      },
+      "gateOff": "投资承诺尚未开放。只有在法律顾问和结算合作伙伴批准后，承诺才会向获批准的试点开放。您仍可以查看该机会并提交申请。",
+      "intro": "为此机会预留符合条件的 OxSteed Credit。在机会交割之前，该承诺将保持待处理状态。请在确认前仔细查看以下每一行。",
+      "noApprovedApplication": "在作出出资承诺之前，您需要针对此机会获得已批准的参与申请。",
+      "receipt": {
+        "hint": "您的待处理承诺记录如下。只有在该机会完成交割时，它才会完成。",
+        "replayed": "此确认已被记录。未创建重复的承诺。",
+        "title": "承诺已记录"
+      },
+      "review": {
+        "agreementVersion": "已接受的协议版本",
+        "agreementVersionValue": "版本 {{version}}（SHA-256 {{hash}}...）",
+        "amount": "符合条件的 Credit 金额",
+        "cancellation": "取消",
+        "cancellationTerms": "已预留的承诺在其仍处于预留状态时可以取消。取消后，预留的 Credit 将释放回原始余额分类和限制，承诺将被记录为已取消。已完成的承诺无法取消。",
+        "fees": "费用",
+        "feesNote": "此版本不收取任何投资者费用。尚未制定中介费用表，因此不会在上述金额之外增加任何费用。",
+        "hint": "请检查每一行。在您确认之前，一切都不具最终效力。",
+        "incomplete": "部分审核行缺失。请返回并补全承诺详情。",
+        "noFees": "无费用。",
+        "referenceValue": "货币参考价值",
+        "referenceValueNote": "货币参考价值在预留时按当时有效的 Credit 参考汇率设定。您确认后，它会显示在您的确认回执上。",
+        "rights": "您的权利",
+        "rightsSummary": "权利受协议版本 {{version}}（SHA-256 {{hash}}）约束。完整的协议文本是具有约束力的文件。",
+        "rightsSummaryFallback": "权利受承诺中记录的具有约束力的协议版本约束。",
+        "risk": "风险",
+        "riskNote": "投资涉及风险，包括可能损失所承诺的金额。不保证任何回报，也不承诺任何分配。",
+        "status": "状态",
+        "statusNote": "这是一项待处理的承诺，而不是已完成的投资。Credit 已被预留，只有在该机会完成交割时，该承诺才会完成。",
+        "statusPending": "待处理承诺",
+        "title": "查看您的承诺",
+        "valuationRule": "估值规则",
+        "valuationRuleFallback": "收入分成。确切规则见具有约束力的协议。"
+      },
+      "reviewButton": "查看承诺",
+      "title": "作出投资承诺"
+    },
+    "common": {
+      "country": {
+        "usOnly": "仅限美国"
+      },
+      "loading": "正在加载投资信息。",
+      "notAvailable": "OxSteed Invest 目前不可用。请稍后重试。",
+      "notSet": "未设置",
+      "notYet": "尚未",
+      "retry": "重试",
+      "riskNotice": "投资涉及风险，包括可能损失所承诺的金额。不保证任何回报，也不承诺任何分配。",
+      "status": {
+        "approved": "已批准",
+        "cancelled": "已取消",
+        "closed": "已关闭",
+        "closing": "交割中",
+        "draft": "草稿",
+        "paused": "已暂停",
+        "published": "已发布",
+        "submitted": "已提交",
+        "underReview": "审核中",
+        "unsuccessful": "未成功",
+        "withdrawn": "已撤回"
+      },
+      "structure": {
+        "revenueShare": "收入分成"
+      },
+      "yes": "是"
+    },
+    "detail": {
+      "actions": {
+        "apply": "申请投资者访问权限",
+        "commit": "作出出资承诺",
+        "viewApplication": "查看我的申请"
+      },
+      "answers": {
+        "hint": "每个答案都标注了来源。实体提供的材料是实体自己的声明。经核查的材料是根据投资记录计算得出的。",
+        "title": "关于此机会",
+        "q": {
+          "what": "这是什么机会？",
+          "who": "由谁募资？",
+          "howMuch": "募资金额是多少？",
+          "returnOffered": "提供什么回报？",
+          "useOfProceeds": "资金将用于什么？",
+          "risks": "有哪些风险？",
+          "whenCloses": "何时交割？",
+          "agreement": "受什么协议约束？"
+        },
+        "a": {
+          "notProvided": "未提供。",
+          "whoNamedLocation": "{{name}}（{{location}}）",
+          "whoUnnamed": "实体企业 {{businessId}}",
+          "legalDetails": "法律详情：{{details}}",
+          "ownership": "所有权：{{ownership}}",
+          "howMuch": "目标 {{target}}，最低 {{minimum}}。迄今已预留的承诺：来自 {{count}} 位投资者的 {{reserved}}。已预留的承诺为待处理状态，并非已完成的融资。",
+          "returnDefault": "收入分成。确切规则见具有约束力的协议。",
+          "risksDefault": "风险列于具有约束力的协议中。投资涉及风险，包括可能损失所承诺的金额。不保证任何回报。",
+          "whenCloses": "截止日期 {{date}}。状态：{{status}}。交割采用全有或全无方式：目标金额、截止日期和经批准的交割条件必须全部满足。",
+          "agreementVersion": "协议版本 {{versionId}}。投资者在承诺时接受的确切版本将约束该承诺。",
+          "agreementNone": "尚未发布任何协议版本。"
+        }
+      },
+      "applicationStatus": "您对此机会的申请状态为 {{status}}。",
+      "backToDirectory": "返回全部投资",
+      "documents": {
+        "confidential": "机密",
+        "empty": {
+          "copy": "目前没有您可以查看的此机会文件。",
+          "title": "暂无可用文件"
+        },
+        "hint": "仅列出您有权查看的文件。机密文件仅向此机会的申请人和投资者展示。",
+        "title": "文件",
+        "visibility": {
+          "applicants": "申请人",
+          "committed": "已作出承诺的投资者",
+          "public": "公开",
+          "reviewers": "审核人"
+        }
+      },
+      "error": {
+        "loadFailed": "此机会无法加载。"
+      },
+      "exit": {
+        "cancellation": "已预留的承诺在其仍处于预留状态时可以取消。取消后，预留的 Credit 将释放回原始余额分类和限制，承诺将被记录为已取消。已完成的承诺无法取消。",
+        "distributions": "分配不作承诺。如果实体进行支付，分配将通过经批准的结算流程以 Credit 形式返还，并留有可追溯的记录。不承诺任何分配、现金赎回或本金保护。",
+        "hint": "承诺如何结束，以及 Credit 将如何处理。",
+        "title": "取消、转让与退出",
+        "transfer": "承诺不能转让给他人。交割后，退出取决于具有约束力的协议的条款。"
+      },
+      "funding": {
+        "completed": "已完成的融资",
+        "pendingNote": "待处理承诺是对 Credit 的预留。它们不是已完成的融资，只有在该机会完成交割时才会完成。",
+        "reserved": "待处理承诺",
+        "title": "迄今融资情况"
+      },
+      "provenance": {
+        "checked": "来源：已与投资记录核对",
+        "entityProvided": "来源：由实体提供"
+      },
+      "qa": {
+        "askButton": "提问",
+        "askFailed": "您的问题无法发送。",
+        "askLabel": "向实体提问",
+        "asked": "您的问题已发送。",
+        "empty": {
+          "copy": "尚未有人就此机会提问。",
+          "title": "暂无问题"
+        },
+        "hint": "此机会的投资者提出的问题以及实体的回答。",
+        "notAvailable": "问答仅对此机会的投资者可见。",
+        "questionRequired": "请先写下问题。",
+        "title": "问答",
+        "unanswered": "正在等待实体的回答。"
+      },
+      "verification": {
+        "notVerifiedTitle": "未经 OxSteed 验证",
+        "verifiedTitle": "OxSteed 已验证的内容",
+        "noteReviewed": "OxSteed 已审核所列事项。对文件的验证并不保证任何回报，也不意味着该投资是安全的。",
+        "noteNotVerified": "此机会的任何部分都尚未经过 OxSteed 验证。下方实体提供的材料是实体自己的声明，而不是 OxSteed 的核查结论。"
+      }
+    },
+    "directory": {
+      "card": {
+        "committed": "待处理承诺 {{reserved}}，已完成融资 {{completed}}。",
+        "deadline": "融资截止日期",
+        "minimum": "最低出资金额",
+        "progress": "迄今承诺已覆盖融资目标的 {{percent}}%。",
+        "structure": "投资结构",
+        "target": "融资目标",
+        "view": "查看机会"
+      },
+      "empty": {
+        "copy": "目前没有已发布的机会。请稍后再来查看。",
+        "title": "目前暂无投资机会"
+      },
+      "entityUnknown": "未提供实体名称",
+      "error": {
+        "loadFailed": "投资目录无法加载。"
+      },
+      "intro": "来自符合条件的实体的机会，使用符合条件的 OxSteed Credit 出资。机会按发布或交割顺序列出。OxSteed 不对投资进行排名或推荐。",
+      "myInvestments": "我的投资",
+      "participation": {
+        "creditOnly": "出资仅使用符合条件的 OxSteed Credit。不使用银行卡、银行或现金付款。",
+        "gateOff": "承诺尚未开放。只有在法律顾问和结算合作伙伴批准后，承诺才会向获批准的试点开放。您仍可以查看机会并提交申请。",
+        "gateOn": "承诺已向获批准的参与者开放。在作出承诺之前，您需要一份已批准的申请。",
+        "pending": "在机会交割之前，承诺将保持待处理状态。交割采用全有或全无方式：目标金额、截止日期和经批准的交割条件必须全部满足。",
+        "structure": "每个机会都是对一家美国实体的收入分成投资。",
+        "title": "参与方式"
+      },
+      "requestAccess": "申请投资者访问权限",
+      "sort": {
+        "closingDate": "交割日期",
+        "label": "排序方式",
+        "publicationDate": "发布日期"
+      },
+      "title": "浏览投资"
+    },
+    "my": {
+      "agreementVersion": "协议版本 {{version}}",
+      "agreements": {
+        "empty": {
+          "copy": "您尚未接受任何协议版本。",
+          "title": "暂无协议"
+        },
+        "hint": "您接受的确切协议版本及其内容指纹。",
+        "title": "协议与对账单"
+      },
+      "applications": {
+        "empty": {
+          "copy": "您尚未申请投资。",
+          "title": "暂无申请"
+        },
+        "title": "申请",
+        "view": "查看申请"
+      },
+      "cancelled": {
+        "empty": {
+          "copy": "您没有已取消或未成功的承诺。",
+          "title": "暂无已取消的承诺"
+        },
+        "hint": "已取消或在交割时未完成的承诺。Credit 已释放回原始余额。",
+        "title": "已取消和未成功的承诺"
+      },
+      "cancelledNotice": "该承诺已被取消，预留的 Credit 已释放回原始余额。",
+      "completed": {
+        "empty": {
+          "copy": "您尚无已完成的投资。",
+          "title": "暂无已完成的投资"
+        },
+        "hint": "在交割时完成的承诺。",
+        "status": "已完成",
+        "title": "已完成的投资"
+      },
+      "distributions": {
+        "empty": {
+          "copy": "尚无分配款计入您的账户。",
+          "title": "暂无分配"
+        },
+        "hint": "以 Credit 形式返还的价值。分配不作承诺，也不保证任何回报。",
+        "title": "分配与调整"
+      },
+      "eligibleBalance": "可用的符合条件的 Credit：{{amount}}",
+      "error": {
+        "cancelFailed": "该承诺无法取消。",
+        "loadFailed": "您的投资无法加载。",
+        "reconfirmFailed": "该修订无法重新确认。"
+      },
+      "intro": "您的待处理承诺、已完成的投资、已取消的承诺、实体动态、分配、协议和支持请求。所示金额为已承诺或已分配的金额。不显示市场价值。",
+      "pending": {
+        "cancel": "取消承诺",
+        "empty": {
+          "copy": "您目前没有已预留的承诺。",
+          "title": "暂无待处理承诺"
+        },
+        "hint": "已预留的 Credit。这些不是已完成的投资。",
+        "status": "待处理",
+        "title": "待处理承诺"
+      },
+      "reconfirmation": {
+        "button": "重新确认",
+        "hint": "您的一项机会被提出了重大变更。重新确认即表示您为仍处于预留状态的承诺接受新的协议版本。",
+        "item": "有一项重大变更需要您重新确认。",
+        "title": "需要重新确认"
+      },
+      "reconfirmed": "该修订已针对新的协议版本重新确认。",
+      "support": {
+        "category": "类别",
+        "categoryAgreement": "协议",
+        "categoryComplaint": "投诉",
+        "categoryDistribution": "分配",
+        "categoryInvestment": "投资问题",
+        "details": "详情",
+        "empty": {
+          "copy": "您尚未发送任何投资支持请求。",
+          "title": "暂无支持请求"
+        },
+        "failed": "您的支持请求无法发送。",
+        "hint": "就某项投资提问或提出投诉。投诉将被视为高优先级处理。",
+        "required": "请先填写主题和详情。",
+        "sent": "您的支持请求已发送。",
+        "subject": "主题",
+        "submit": "发送支持请求",
+        "ticket": "工单 {{number}} - {{status}}",
+        "title": "支持请求"
+      },
+      "suspendedNotice": "您的账户已被暂停。您的投资记录以只读方式显示。您的所有权、对账单和义务仍然有效。写入功能不可用。",
+      "title": "我的投资",
+      "updates": {
+        "empty": {
+          "copy": "目前您的投资没有实体动态。",
+          "title": "暂无动态"
+        },
+        "hint": "您投资的实体发布的动态。错过的动态将保持显示为逾期。",
+        "overdue": "已逾期",
+        "title": "实体动态"
+      }
+    }
   }
 }

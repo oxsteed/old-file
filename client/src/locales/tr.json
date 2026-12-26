@@ -44930,5 +44930,831 @@
       "moreBody": "OxSteed'i kullanmanın yeni yolları hazır olduklarında burada görünecek. Yapmanız gereken bir şey yok.",
       "browseAll": "Her şeye göz at"
     }
+  },
+  "invest": {
+    "workspace": {
+      "title": "Yatırımlar",
+      "intro": "Doğrulanmış raporlar, uygun fırsatlar ile katkılarınız ve ekstreleriniz için tek bir çalışma alanı.",
+      "reports": {
+        "title": "Raporlar",
+        "description": "Görüntüleme yetkiniz olan ilişkiler için doğrulanmış kuruluş performansını, güncellemeleri ve raporlama kayıtlarını inceleyin."
+      },
+      "opportunities": {
+        "title": "Yatırım fırsatları",
+        "description": "Uygun kuruluşlar tarafından yayımlanan fırsatları keşfedin. Katılım talebinde bulunmadan önce koşulları ve uygunluğu inceleyin."
+      },
+      "contributions": {
+        "title": "Katkılar ve ekstreler",
+        "description": "OxSteed Credit katkılarınızı, tahsislerinizi, sözleşmelerinizi, ekstrelerinizi ve değiştirilemez işlem geçmişinizi inceleyin."
+      },
+      "actions": {
+        "open": "Aç",
+        "setup": "Kurulumu tamamla"
+      },
+      "status": {
+        "available": "Kullanılabilir",
+        "readOnly": "Salt okunur",
+        "setup": "Kurulum gerekli"
+      }
+    },
+    "entity": {
+      "raise": {
+        "title": "Sermaye topla",
+        "intro": "İşletmelerinizden biri için yatırımcılardan sermaye toplamak üzere başvurun. Başvurunuz, bir incelemeci yayımlanmasını onaylayana kadar gizli kalır.",
+        "documentsNotice": "Bu forma hassas kimlik veya finansal belgeler eklemeyin. Bunlar kısıtlı doğrulama ve belge süreçlerinden geçer; asla herkese açık bir fırsat açıklamasına eklenmez.",
+        "business": {
+          "label": "İşletme",
+          "choose": "Bir işletme seçin",
+          "empty": {
+            "title": "Sermaye toplanacak işletme yok",
+            "copy": "Henüz bir işletmeyi temsil etmiyorsunuz. Önce bir işletme oluşturun, ardından sermaye toplamak için geri gelin."
+          }
+        },
+        "authority": {
+          "label": "Bu kuruluşu temsil etmeye ve bu bağış toplama başvurusunu onun adına sunmaya yetkiliyim.",
+          "hint": "Bir işletme için yalnızca işletmenin sahibi, yöneticisi veya yetkili temsilcisi sermaye toplayabilir."
+        },
+        "sections": {
+          "entity": {
+            "title": "Kuruluş",
+            "hint": "Kim, hangi yetkiyle sermaye topluyor."
+          },
+          "raise": {
+            "title": "Sermaye toplama",
+            "hint": "Finansman amacı, hedef ve koşullar. Yalnızca gelir paylaşımı, yalnızca Amerika Birleşik Devletleri."
+          },
+          "details": {
+            "title": "Kuruluş bilgileri",
+            "hint": "İncelemeciler ve yatırımcılar için destekleyici bilgiler. Gerçeklere dayalı tutun; tahminler ve getiri vaatleri buraya ait değildir."
+          },
+          "agreement": {
+            "title": "Sözleşme",
+            "hint": "Yatırımcıların kabul ettiği bağlayıcı sözleşme. Taahhüdü, taahhüt sırasında kabul edilen tam sürüm bağlar."
+          }
+        },
+        "form": {
+          "title": {
+            "label": "Fırsat başlığı"
+          },
+          "purpose": {
+            "label": "Finansman amacı",
+            "hint": "İşletme ne yapıyor ve neden sermaye topluyor."
+          },
+          "target": {
+            "label": "Hedef tutar (USD)",
+            "hint": "Sermaye toplamanın ulaşmayı amaçladığı toplam tutar."
+          },
+          "minimum": {
+            "label": "Asgari katkı (USD)",
+            "hint": "Tek bir yatırımcının taahhüt edebileceği en küçük tutar. Hedeften fazla olamaz."
+          },
+          "deadline": {
+            "label": "Son tarih",
+            "hint": "Kapanış ya hep ya hiç esasına dayanır: hedefin, son tarihin ve onaylanmış kapanış koşullarının tümünün karşılanması gerekir."
+          },
+          "valuation": {
+            "label": "Değerleme kuralı",
+            "hint": "Gelir paylaşımının nasıl hesaplandığı; örneğin aylık gelirin bir yüzdesi."
+          },
+          "useOfProceeds": {
+            "label": "Gelirlerin kullanımı"
+          },
+          "intermediary": {
+            "label": "Aracı referansı",
+            "hint": "Zaten atanmışsa, kayıtlı aracıya ait referans."
+          },
+          "legal": {
+            "label": "Tüzel kişilik bilgileri, ticari faaliyet ve faaliyet geçmişi",
+            "hint": "Yasal biçim, yargı bölgesi, işletmenin ne yaptığı ve ne kadar süredir faaliyet gösterdiği."
+          },
+          "financials": {
+            "label": "Finansal bilgiler",
+            "hint": "Sermaye toplamayı destekleyen özet finansal bilgiler. Hassas belgeleri buraya yapıştırmayın."
+          },
+          "ownership": {
+            "label": "Sahiplik bilgileri"
+          },
+          "risks": {
+            "label": "Önemli riskler"
+          },
+          "relatedParties": {
+            "label": "İlişkili taraf ilişkileri",
+            "hint": "Kuruluş, sahipleri ve bir yatırımcının bilmesi gereken diğer taraflar arasındaki her türlü ilişki."
+          },
+          "agreement": {
+            "label": "Sözleşme metni"
+          }
+        },
+        "submit": "Gizli taslak oluştur",
+        "creating": "Taslak oluşturuluyor...",
+        "created": {
+          "title": "Gizli taslak oluşturuldu",
+          "copy": "Bu taslak gizlidir. Yalnızca siz ve incelemeciler görebilir.",
+          "target": "Hedef {{amount}}"
+        },
+        "preview": {
+          "title": "Yatırımcı önizlemesi",
+          "hint": "Fırsat yayımlandıktan sonra yatırımcıların onu nasıl göreceği."
+        },
+        "submitReview": "İncelemeye gönder",
+        "submitReviewNote": "Göndermek fırsatı yayımlamaz. Önce bir incelemecinin onaylaması gerekir ve yayımlama ayrı bir adımdır.",
+        "submitted": {
+          "copy": "İncelemeye gönderildi. Fırsat yayımlanmadı."
+        },
+        "manageLink": "Bu sermaye toplamayı yönet",
+        "error": {
+          "loadFailed": "İşletmeleriniz yüklenemedi. Lütfen tekrar deneyin.",
+          "createFailed": "Taslak oluşturulamadı. Lütfen tekrar deneyin.",
+          "agreementFailed": "Taslak oluşturuldu, ancak sözleşme sürümü kaydedilemedi. Yönetim sayfasından ekleyin.",
+          "submitFailed": "İncelemeye gönderilemedi. Lütfen tekrar deneyin."
+        },
+        "errors": {
+          "business": "Bu sermaye toplama için bir işletme seçin.",
+          "authority": "Bu kuruluşu temsil etmeye yetkili olduğunuzu onaylayın.",
+          "title": "Bir fırsat başlığı gereklidir.",
+          "purpose": "Bir finansman amacı gereklidir.",
+          "target": "Sıfırdan büyük, geçerli bir hedef tutar girin.",
+          "minimum": "Asgari katkı sıfır ile hedef arasında olmalıdır.",
+          "deadline": "Gelecekte bir son tarih seçin.",
+          "valuation": "Bir değerleme kuralı gereklidir.",
+          "useOfProceeds": "Gelirlerin kullanımını açıklayın.",
+          "agreement": "Sözleşme metni gereklidir."
+        }
+      },
+      "edit": {
+        "title": "Taslak sermaye toplamayı düzenle",
+        "intro": "Aşağıdaki taslak alanlarını değiştirin. Kaydetmek, fırsatı gizli bir taslak olarak tutar. Sözleşme metni yönetim sayfasından yönetilir ve kaydetmek hiçbir şeyi yayımlamaz.",
+        "draftNotice": "Bu taslak gizlidir. Yalnızca siz ve incelemeciler görebilir. Değişiklikleri kaydetmek fırsatı asla yayımlamaz.",
+        "save": "Taslak değişikliklerini kaydet",
+        "saving": "Taslak kaydediliyor...",
+        "saved": {
+          "title": "Taslak kaydedildi",
+          "copy": "Değişiklikleriniz kaydedildi. Taslak hâlâ gizli."
+        },
+        "notEditable": {
+          "copy": "Yalnızca bir taslak doğrudan düzenlenebilir. Gönderildikten sonra değişiklikler, yatırımcı bildirimi ve yeniden onay içeren değişiklik sürecinden geçer."
+        },
+        "error": {
+          "loadFailed": "Bu taslak yüklenemedi. Lütfen tekrar deneyin.",
+          "saveFailed": "Taslak kaydedilemedi. Lütfen tekrar deneyin.",
+          "amendmentRequired": "Yalnızca bir taslak doğrudan düzenlenebilir. Bu fırsat zaten ilerlemiş durumda, bu nedenle değişiklikler değişiklik sürecinden geçer."
+        }
+      },
+      "raises": {
+        "title": "Sermaye toplamalarım",
+        "intro": "Gizli taslaktan yayımlanmış sermaye toplamaya kadar kuruluş bağış toplama başvurularınız.",
+        "newRaise": "Yeni bir sermaye toplama başlat",
+        "error": {
+          "loadFailed": "Sermaye toplamalarınız yüklenemedi. Lütfen tekrar deneyin."
+        },
+        "empty": {
+          "title": "Henüz sermaye toplama yok",
+          "copy": "İşletmelerinizden biri için sermaye başvurusu yapmak üzere yeni bir sermaye toplama başlatın."
+        },
+        "card": {
+          "target": "Hedef {{amount}}",
+          "committed": "Taahhüt edilen {{amount}}",
+          "completed": "Tamamlanan {{amount}}",
+          "progress": "%{{percent}} finanse edildi",
+          "deadline": "Son tarih {{date}}",
+          "manage": "Yönet",
+          "edit": "Taslağı düzenle",
+          "viewPublic": "Herkese açık sayfayı görüntüle"
+        }
+      },
+      "manage": {
+        "title": "Sermaye toplamayı yönet",
+        "error": {
+          "loadFailed": "Bu sermaye toplama yüklenemedi. Lütfen tekrar deneyin.",
+          "actionFailed": "Bu işlem tamamlanamadı. Lütfen tekrar deneyin.",
+          "previewFailed": "Yatırımcı önizlemesi yüklenemedi. Lütfen tekrar deneyin."
+        },
+        "status": {
+          "title": "Bağış toplama durumu",
+          "target": "Hedef {{amount}}",
+          "committed": "Taahhüt edilen {{amount}}",
+          "completed": "Tamamlanan {{amount}}",
+          "progress": "%{{percent}} finanse edildi",
+          "deadline": "Son tarih {{date}}",
+          "conditionsApproved": "Kapanış koşulları onaylandı.",
+          "closedAt": "Kapanış {{date}}"
+        },
+        "submitted": "İncelemeye gönderildi. Fırsat yayımlanmadı.",
+        "preview": {
+          "button": "Yatırımcı önizlemesini göster"
+        },
+        "questions": {
+          "title": "Yatırımcı soruları",
+          "hint": "Bu fırsattaki başvuru sahiplerinden ve yatırımcılardan gelen sorular. Onları burada yanıtlayın.",
+          "empty": {
+            "title": "Henüz soru yok",
+            "copy": "Yatırımcı soruları geldikçe burada görünecek."
+          },
+          "answerLabel": "Yanıtınız",
+          "answerButton": "Yanıtı gönder",
+          "answered": "Yanıt gönderildi.",
+          "answeredLabel": "Yanıtlandı",
+          "answerRequired": "Göndermeden önce bir yanıt yazın."
+        },
+        "updates": {
+          "title": "Güncellemeler ve raporlama takvimi",
+          "hint": "Yatırımcılar için güncellemeler yayımlayın. Kaçırılan bir son tarih gecikmiş olarak görünür ve asla kaybolmaz.",
+          "empty": {
+            "title": "Henüz güncelleme yok",
+            "copy": "Bu sermaye toplama için ilk güncellemeyi oluşturun."
+          },
+          "required": "Bir güncelleme başlığı ve metni gereklidir.",
+          "created": "Güncelleme taslak olarak oluşturuldu.",
+          "published": "Güncelleme yayımlandı.",
+          "publish": "Yayımla",
+          "overdue": "{{date}} tarihinden beri gecikmiş",
+          "status": {
+            "draft": "Taslak",
+            "published": "Yayımlandı",
+            "overdue": "Gecikmiş"
+          },
+          "form": {
+            "title": "Güncelleme başlığı",
+            "body": "Güncelleme",
+            "due": "Son tarih",
+            "dueHint": "Bu güncellemenin yatırımcılara ne zaman sunulması gerektiği.",
+            "submit": "Güncelleme oluştur"
+          }
+        },
+        "amendments": {
+          "title": "Esaslı değişiklikler",
+          "hint": "Taahhütler mevcut olduktan sonra koşullar sessizce değiştirilemez. Esaslı bir değişiklik bu kontrollü süreçten geçer: taslak, yatırımcı bildirimi, ardından yeniden onay.",
+          "empty": {
+            "title": "Değişiklik yok",
+            "copy": "Bu fırsat için hiçbir esaslı değişiklik önerilmedi."
+          },
+          "required": "Değişikliği oluşturmadan önce açıklayın.",
+          "created": "Değişiklik taslağı oluşturuldu.",
+          "proposed": "Değişiklik önerildi. Yatırımcı bildirimi gönderildi.",
+          "untitled": "Değişiklik",
+          "proposedState": "Bildirim {{sent}} tarihinde gönderildi. Yatırımcıların {{deadline}} tarihine kadar yeniden onaylaması gerekir.",
+          "effectiveState": "Yürürlükte. Değişiklikler fırsata uygulandı.",
+          "rejectedState": "Bir incelemeci tarafından reddedildi.",
+          "deadlineRequired": "Gelecekte bir yeniden onay son tarihi seçin.",
+          "status": {
+            "draft": "Taslak",
+            "proposed": "Önerildi",
+            "effective": "Yürürlükte",
+            "withdrawn": "Geri çekildi",
+            "rejected": "Reddedildi"
+          },
+          "form": {
+            "summary": "Ne değişiyor",
+            "summaryHint": "Esaslı değişikliği sade bir dille açıklayın.",
+            "version": "Yeni sözleşme sürümü",
+            "versionHint": "Varsa, değişikliğin yatırımcıları taşıyacağı sözleşme sürümünü seçin.",
+            "noNewVersion": "Yeni sözleşme sürümü yok",
+            "submit": "Değişiklik oluştur"
+          },
+          "propose": {
+            "deadline": "Yeniden onay son tarihi",
+            "button": "Öner ve yatırımcıları bilgilendir"
+          }
+        },
+        "agreements": {
+          "title": "Sözleşme sürümleri",
+          "hint": "Yatırımcıların kabul ettiği tam sözleşme sürümleri. Bir taahhüt, kabul edilen tam sürümü kaydeder.",
+          "empty": {
+            "title": "Henüz sözleşme sürümü yok",
+            "copy": "İlk sözleşme sürümünü ekleyin. Bir fırsat, sözleşme sürümü olmadan onaylanamaz."
+          },
+          "required": "Sözleşme metni gereklidir.",
+          "created": "Sözleşme sürümü oluşturuldu.",
+          "current": "Geçerli sürüm",
+          "form": {
+            "body": "Sözleşme metni",
+            "submit": "Sözleşme sürümü ekle"
+          }
+        },
+        "obligations": {
+          "title": "Kapanış sonrası: raporlama ve yükümlülükler",
+          "hint": "Sermaye toplama kapandı. Bu yükümlülükler kuruluşta kalır.",
+          "item1": "Güncellemeleri yukarıdaki raporlama takvimine göre yayımlayın. Kaçırılan güncellemeler gecikmiş olarak görünür.",
+          "item2": "Dağıtımları onaylanmış uzlaşma akışı üzerinden ödeyin. Yatırımcılara hiçbir dağıtım vaat edilmez.",
+          "item3": "Sermaye toplamanın, kabul edilen sözleşmelerin ve tüm raporların kayıtlarını saklayın."
+        }
+      }
+    },
+    "review": {
+      "title": "Yatırım inceleme kuyruğu",
+      "intro": "Katılım başvuruları, fırsat yayımlama incelemeleri, kapanış onayları ve gelirlerin serbest bırakılması. Her kuyruk yalnızca inceleme izinlerinizin kapsadığı öğeleri gösterir.",
+      "empty": "İzinleriniz için kullanılabilir inceleme kuyruğu yok.",
+      "emptyType": "Bu kuyrukta bekleyen hiçbir şey yok.",
+      "select": "İncelemek için bir öğe seçin.",
+      "tabs": {
+        "applications": "Başvurular",
+        "opportunities": "Fırsatlar",
+        "amendments": "Değişiklikler",
+        "closing": "Kapanış",
+        "proceeds": "Gelirler"
+      },
+      "errors": {
+        "loadFailed": "İnceleme kuyruğu yüklenemedi. Lütfen tekrar deneyin.",
+        "generic": "Bu inceleme işlemi tamamlanamadı. Lütfen tekrar deneyin.",
+        "notPermitted": "Bir yatırım inceleme izniniz yok, bu nedenle bu kuyruk sizin için boş.",
+        "selfApproval": "Kendi başvurunuzu, fırsatınızı veya kapanışınızı inceleyemezsiniz. Başka bir incelemeci karar vermelidir.",
+        "versionConflict": "Bu öğe yüklendiğinden beri değişti. Yeniden yüklendi; en son sürümü inceleyin ve tekrar deneyin.",
+        "proceedsBlocked": "Gelirler henüz serbest bırakılamaz. Fırsat önce onaylanmış kapanış koşullarıyla kapatılmalıdır.",
+        "noAgreement": "Bu fırsat, bir sözleşme sürümü olmadan onaylanamaz.",
+        "transitionInvalid": "Bu öğe, şu anki durumundan o duruma geçemez.",
+        "reconfirmationPending": "Bazı yatırımcılar bu değişikliği henüz yeniden onaylamadı. Yürürlüğe koymadan önce yeniden onayı veya yeniden onay son tarihinin geçmesini bekleyin.",
+        "escrowNothingPending": "Bu taahhüt için bekleyen bir emanet beklentisi yok. Zaten onaylanmış olabilir."
+      },
+      "actions": {
+        "approve": "Onayla",
+        "decline": "Reddet",
+        "needsInformation": "Bilgi gerekli",
+        "claim": "İncelemek üzere al",
+        "publish": "Yayımla"
+      },
+      "application": {
+        "applicant": "Başvuru sahibi",
+        "identity": "Kimlik doğrulandı",
+        "authority": "Yetki doğrulandı",
+        "agreementAccepted": "Sözleşme kabul edildi",
+        "version": "Beklenen sürüm",
+        "eligibility": "Uygunluk",
+        "note": "İnceleme notu",
+        "confirmIdentity": "Kimlik doğrulandı",
+        "confirmAuthority": "Yetki doğrulandı",
+        "no": "Hayır",
+        "noteRequired": "Daha fazla bilgi istenirken bir not gereklidir.",
+        "verifyRequired": "Onay, kimlik ve yetki doğrulaması gerektirir."
+      },
+      "opportunity": {
+        "target": "Hedef",
+        "minimum": "Asgari katkı",
+        "committed": "Taahhüt edilen",
+        "progress": "%{{percent}} finanse edildi",
+        "purpose": "Finansman amacı",
+        "valuation": "Değerleme kuralı",
+        "useOfProceeds": "Gelirlerin kullanımı",
+        "version": "Beklenen sürüm",
+        "details": "Kuruluş bilgileri",
+        "detail": {
+          "legalDetails": "Yasal bilgiler",
+          "financials": "Finansal bilgiler",
+          "ownership": "Sahiplik",
+          "risks": "Riskler",
+          "relatedParties": "İlişkili taraflar"
+        },
+        "decideTitle": "İnceleme kararı",
+        "note": "İnceleme notu",
+        "verifiedItems": "Doğrulanmış öğeler (her satıra bir tane)",
+        "publishNote": "Yayımlama, onaydan ayrıdır. Kuruluş temsilcisi kendi fırsatını yayımlayamaz."
+      },
+      "closing": {
+        "title": "Kapanış",
+        "conditionsApproved": "Kapanış koşulları {{date}} tarihinde onaylandı.",
+        "conditionsPending": "Kapanış koşulları henüz onaylanmadı.",
+        "reviewApproved": "İnceleme {{approver}} tarafından onaylandı.",
+        "reviewPending": "Kapanış incelemesi henüz onaylanmadı.",
+        "executionApproved": "Yürütme {{approver}} tarafından onaylandı.",
+        "executionPending": "Kapanış yürütmesi henüz onaylanmadı.",
+        "gateOff": "Canlı taahhütler kapalı. Canlı taahhüt kapısı bir pilot için onaylanana kadar kapanış, gelirlerin serbest bırakılması ve dağıtımlar etkisizdir.",
+        "note": "Kapanış notu",
+        "approveConditions": "Kapanış koşullarını onayla",
+        "approveReview": "İnceleme aşamasını onayla",
+        "approveExecution": "Yürütme aşamasını onayla",
+        "close": "Fırsatı kapat",
+        "separateApprovers": "İnceleme ve yürütme farklı onaylayıcılar gerektirir ve ikisi de kuruluş temsilcisi olamaz. Kapanışı yalnızca onaylanmış yürütme onaylayıcısı gerçekleştirebilir.",
+        "currentVersionOnly": "Kapanış yalnızca geçerli sözleşme sürümündeki taahhütleri kapsar. Eski bir sürümdeki taahhütler ayrılmış olarak kalır ve ayrıca iptal edilmelidir."
+      },
+      "proceeds": {
+        "title": "Gelirler ve dağıtımlar",
+        "release": "Gelirleri serbest bırak",
+        "blockedNote": "Gelirlerin serbest bırakılması, fırsat onaylanmış kapanış koşullarıyla kapatılana kadar engelli kalır."
+      },
+      "amendments": {
+        "changes": "Önerilen değişiklikler",
+        "reconfirmationTitle": "Yatırımcı yeniden onayı",
+        "reconfirmation": "{{total}} yatırımcıdan {{reconfirmed}} tanesi yeniden onayladı, {{pending}} tanesi hâlâ yeniden onaylayacak.",
+        "reconfirmationPendingUsers": "Yeniden onay bekleniyor (yatırımcı kullanıcı kimlikleri):",
+        "reconfirmationNone": "Bu değişiklik yeni bir sözleşme sürümü içermiyor, bu nedenle yeniden onaylanacak bir şey yok.",
+        "deadline": "Yeniden onay son tarihi: {{date}}",
+        "note": "İnceleme notu",
+        "makeEffective": "Yürürlüğe koy",
+        "reject": "Reddet",
+        "effectiveNote": "Bir değişikliği yürürlüğe koymak, değişikliklerini fırsata uygular ve yeni sözleşme sürümünü geçerli sürüm yapar. Reddetmek hiçbir şey uygulamaz."
+      },
+      "failClose": {
+        "title": "Başarısız kapanış",
+        "copy": "Başarısız kapatma, hâlâ ayrılmış olan her taahhüdü asıl Credit lotlarına geri serbest bırakır ve fırsatı başarısız olarak işaretler. Sermaye toplama kapanmayacaksa kullanın.",
+        "reason": "Neden",
+        "button": "Fırsatı başarısız kapat",
+        "note": "Başarısız kapatılmış bir fırsat yeniden açılamaz. Saatlik tarama işlemi, hedefi karşılanmadan son tarihi geçen sermaye toplamalar için bunu otomatik olarak yapar."
+      },
+      "distributions": {
+        "position": "Pozisyon",
+        "choosePosition": "Bir pozisyon seçin",
+        "amount": "Dağıtım tutarı (USD)",
+        "submit": "Dağıtım iste",
+        "empty": "Bu fırsat için henüz pozisyon yok.",
+        "required": "Bir pozisyon seçin ve geçerli bir tutar girin.",
+        "queued": "Dağıtım sıraya alındı. Herhangi bir Credit hareket etmeden önce ikinci bir yöneticinin bunu Para Onayları bölümünde onaylaması gerekir.",
+        "dualApprovalNote": "Dağıtımlar ikinci bir yönetici onayı gerektirir. O zamana kadar hiçbir şey kredilendirilmez ve toplam, fırsat gelirlerini aşamaz."
+      },
+      "escrow": {
+        "title": "Ortak emanet onayı",
+        "copy": "Bir pozisyon için taahhüt edilen fonların emanette tutulduğuna dair ortağın onayını kaydedin. Kapanış bunu kasıtlı olarak beklemede bırakır: yalnızca açık ortak girişi bunu onaylar.",
+        "position": "Pozisyon",
+        "choosePosition": "Bir pozisyon seçin",
+        "partnerRefLabel": "Ortak referansı",
+        "partnerRefPlaceholder": "Ortak onay referansı",
+        "noteLabel": "Not",
+        "confirm": "Emaneti onayla",
+        "confirmed": "Bu taahhüt için emanet onaylandı.",
+        "partnerRefRequired": "Bir ortak referansı gereklidir."
+      }
+    },
+    "application": {
+      "agreementAccepted": "Sözleşme sürümü kabul edildi ve kaydedildi.",
+      "choose": {
+        "title": "Başvurmak için bir fırsat seçin"
+      },
+      "currentStatus": "Başvuru durumu: {{status}}",
+      "draftSaved": "Taslağınız kaydedildi. İstediğiniz zaman geri gelip devam edebilirsiniz.",
+      "error": {
+        "acceptFailed": "Sözleşme kabul edilemedi.",
+        "loadFailed": "Başvuru yüklenemedi.",
+        "saveFailed": "Taslak kaydedilemedi.",
+        "saveFirst": "Göndermeden önce bir taslak kaydedin.",
+        "submitFailed": "Başvuru gönderilemedi.",
+        "withdrawFailed": "Başvuru geri çekilemedi."
+      },
+      "intro": "Bir kuruluş fırsatına uygun OxSteed Credit yatırmak için başvurun. Aşağıdaki her bölüm ayrıdır: kimlik ve yetki bir incelemeci tarafından doğrulanır, uygunluk kendi beyanınızdır ve sözleşme kabulü kendi başına kaydedilir.",
+      "noApplicationYet": "Bu fırsat için henüz bir başvurunuz yok. Bir tane başlatmak için taslak kaydedin.",
+      "noBlockNotice": "Başvurmak, hesabınızla ilgili başka hiçbir şeyi değiştirmez. Başvurunuz açıkken yine de yardım kiralayabilir, yemek sipariş edebilir, mesaj gönderebilir ve tüm olağan müşteri özelliklerini kullanabilirsiniz.",
+      "saveDraft": "Taslağı kaydet",
+      "sections": {
+        "agreement": {
+          "acceptButton": "Bu sözleşme sürümünü kabul et",
+          "acceptedAt": "Sözleşme {{date}} tarihinde kabul edildi.",
+          "hash": "İçerik parmak izi (SHA-256)",
+          "hint": "Kabul, diğer bölümlerden ayrı olarak, burada gösterilen tam sözleşme sürümüne karşı kaydedilir.",
+          "none": "Bu fırsat için henüz bir sözleşme sürümü yayımlanmadı.",
+          "notAccepted": "Sözleşme henüz kabul edilmedi.",
+          "title": "5. Sözleşme kabulü",
+          "version": "Sözleşme sürümü"
+        },
+        "documents": {
+          "hint": "Başvuru sahibi olarak görebildiğiniz belgeler. Erişim, yatırımcı başına ve fırsat başınadır.",
+          "title": "4. Gizli belge erişimi"
+        },
+        "eligibility": {
+          "actingAs": "Yatırım yapıyorum",
+          "actingAsOrganization": "Bir kuruluşun yetkili temsilcisi olarak",
+          "actingAsSelf": "Kendi adıma",
+          "adult": "18 yaşında veya daha büyüğüm.",
+          "creditOnlyAck": "Yatırımların yalnızca uygun OxSteed Credit ile yapıldığını anlıyorum. Kart, banka veya nakit ödeme kullanılmaz.",
+          "hint": "Uygunlukla ilgili kendi beyanlarınız. Taahhüt ettiğinizde ve kapanışta yeniden kontrol edilirler.",
+          "organizationName": "Kuruluş adı",
+          "riskAck": "Yatırım yapmanın, taahhüt edilen tutarın olası kaybı dahil olmak üzere risk içerdiğini ve hiçbir getirinin garanti edilmediğini anlıyorum.",
+          "title": "2. Katılım uygunluğu",
+          "usResident": "Amerika Birleşik Devletleri'nde ikamet ediyorum."
+        },
+        "identity": {
+          "authorityVerified": "Kuruluş yetkisi doğrulandı",
+          "hint": "Bunlar incelemeci bulgularıdır. Bir incelemeci kimliğinizi ve bir kuruluş adına hareket ediyorsanız, onun adına hareket etme yetkinizi doğrular. Buradaki hiçbir şeye bu form karar vermez.",
+          "identityVerified": "Kimlik doğrulandı",
+          "note": "Daha fazla bilgi gerekirse, incelemeci başvuruyu bir notla size geri gönderir ve güncelleyebilirsiniz.",
+          "title": "1. Kimlik ve kuruluş yetkisi"
+        },
+        "requirements": {
+          "ack": "Bu fırsatın gerekliliklerini okudum ve onları karşılıyorum.",
+          "hint": "Bu fırsatın gereklilikleri. Başvurmadan önce onları okuduğunuzu onaylayın.",
+          "title": "3. Fırsata özgü gereklilikler"
+        }
+      },
+      "status": {
+        "approved": "Onaylandı",
+        "declined": "Reddedildi",
+        "draft": "Taslak",
+        "needsInformation": "Bilgi gerekli",
+        "submitted": "Gönderildi",
+        "underReview": "İnceleniyor",
+        "withdrawn": "Geri çekildi"
+      },
+      "submit": "Başvuruyu gönder",
+      "submitted": "Başvurunuz gönderildi.",
+      "title": "Yatırımcı erişimi iste",
+      "withdraw": "Başvuruyu geri çek",
+      "withdrawn": "Başvurunuz geri çekildi."
+    },
+    "commit": {
+      "amount": {
+        "aboveEligible": "Tutar, uygun Credit tutarınız olan {{eligible}} tutarından fazla.",
+        "belowMinimum": "Tutar, asgari katkı olan {{minimum}} tutarının altında.",
+        "hint": "Ayrılacak uygun Credit tutarını girin. Asgari katkıya eşit veya ondan büyük ve uygun bakiyenizden fazla olmamalıdır.",
+        "invalid": "Geçerli bir tutar girin, örneğin 250.00.",
+        "label": "ABD doları cinsinden tutar (asgari {{minimum}})",
+        "riskAck": "Bu yatırımın, taahhüt edilen tutarın olası kaybı dahil olmak üzere risk içerdiğini ve hiçbir getirinin garanti edilmediğini anlıyorum.",
+        "riskRequired": "Devam etmeden önce risk bildirimini onaylayın.",
+        "title": "Tutar"
+      },
+      "backButton": "Tutara geri dön",
+      "confirmButton": "Yatırım taahhüdünü onayla",
+      "eligibleBalance": "Kullanılabilir uygun Credit: {{amount}}",
+      "error": {
+        "confirmFailed": "Taahhüt kaydedilemedi.",
+        "loadFailed": "Taahhüt sayfası yüklenemedi."
+      },
+      "gateOff": "Yatırım taahhütleri henüz kullanılabilir değil. Taahhütler yalnızca onaylanmış pilot için, hukuk danışmanı ve uzlaşma ortağı onayladıktan sonra açılır. Fırsatı yine de inceleyebilir ve başvurabilirsiniz.",
+      "intro": "Bu fırsat için uygun OxSteed Credit ayırın. Taahhüt, fırsat kapanana kadar beklemede kalır. Onaylamadan önce aşağıdaki her satırı inceleyin.",
+      "noApprovedApplication": "Taahhütte bulunabilmeniz için önce bu fırsata yönelik onaylanmış bir katılım başvurunuz olmalıdır.",
+      "receipt": {
+        "hint": "Bekleyen taahhüdünüz aşağıda kaydedilmiştir. Yalnızca fırsat kapanırsa tamamlanır.",
+        "replayed": "Bu onay zaten kaydedilmişti. Yinelenen bir taahhüt oluşturulmadı.",
+        "title": "Taahhüt kaydedildi"
+      },
+      "review": {
+        "agreementVersion": "Kabul edilen sözleşme sürümü",
+        "agreementVersionValue": "Sürüm {{version}} (SHA-256 {{hash}}...)",
+        "amount": "Uygun Credit tutarı",
+        "cancellation": "İptal",
+        "cancellationTerms": "Ayrılmış bir taahhüt, hâlâ ayrılmış durumdayken iptal edilebilir. İptal durumunda ayrılan Credit, asıl bakiye sınıflandırmasına ve kısıtlamalarına geri bırakılır ve taahhüt iptal edilmiş olarak kaydedilir. Tamamlanmış bir taahhüt iptal edilemez.",
+        "fees": "Ücretler",
+        "feesNote": "Bu sürümde yatırımcı ücreti alınmaz. Bir aracı ücret tarifesi tanımlanmadığından, yukarıdaki tutara hiçbir ücret eklenmez.",
+        "hint": "Her satırı kontrol edin. Onaylayana kadar hiçbir şey kesin değildir.",
+        "incomplete": "Bazı inceleme satırları eksik. Lütfen geri dönüp taahhüt bilgilerini tamamlayın.",
+        "noFees": "Ücret yok.",
+        "referenceValue": "Parasal referans değeri",
+        "referenceValueNote": "Parasal referans değeri, ayırma sırasında, o sırada yürürlükte olan Credit referans kuruna göre belirlenir. Onayladıktan sonra onay makbuzunuzda gösterilir.",
+        "rights": "Haklarınız",
+        "rightsSummary": "Haklar, {{version}} sürümü sözleşmeye (SHA-256 {{hash}}) tabidir. Tam sözleşme metni bağlayıcı belgedir.",
+        "rightsSummaryFallback": "Haklar, taahhüde kaydedilen bağlayıcı sözleşme sürümüne tabidir.",
+        "risk": "Risk",
+        "riskNote": "Yatırım yapmak, taahhüt edilen tutarın olası kaybı dahil olmak üzere risk içerir. Hiçbir getiri garanti edilmez ve dağıtımlar vaat edilmez.",
+        "status": "Durum",
+        "statusNote": "Bu bekleyen bir taahhüttür, tamamlanmış bir yatırım değildir. Credit ayrılmıştır ve taahhüt yalnızca fırsat kapanırsa tamamlanır.",
+        "statusPending": "Bekleyen taahhüt",
+        "title": "Taahhüdünüzü inceleyin",
+        "valuationRule": "Değerleme kuralı",
+        "valuationRuleFallback": "Gelir paylaşımı. Tam kural bağlayıcı sözleşmededir."
+      },
+      "reviewButton": "Taahhüdü incele",
+      "title": "Bir yatırım taahhüdünde bulunun"
+    },
+    "common": {
+      "country": {
+        "usOnly": "Yalnızca Amerika Birleşik Devletleri"
+      },
+      "loading": "Yatırımlar yükleniyor.",
+      "notAvailable": "OxSteed Invest şu anda kullanılamıyor. Lütfen daha sonra tekrar deneyin.",
+      "notSet": "Ayarlanmadı",
+      "notYet": "Henüz değil",
+      "retry": "Tekrar deneyin",
+      "riskNotice": "Yatırım yapmak, taahhüt edilen tutarın olası kaybı dahil olmak üzere risk içerir. Hiçbir getiri garanti edilmez ve dağıtımlar vaat edilmez.",
+      "status": {
+        "approved": "Onaylandı",
+        "cancelled": "İptal edildi",
+        "closed": "Kapandı",
+        "closing": "Kapanıyor",
+        "draft": "Taslak",
+        "paused": "Duraklatıldı",
+        "published": "Yayımlandı",
+        "submitted": "Gönderildi",
+        "underReview": "İnceleniyor",
+        "unsuccessful": "Başarısız",
+        "withdrawn": "Geri çekildi"
+      },
+      "structure": {
+        "revenueShare": "Gelir paylaşımı"
+      },
+      "yes": "Evet"
+    },
+    "detail": {
+      "actions": {
+        "apply": "Yatırımcı erişimi iste",
+        "commit": "Taahhütte bulun",
+        "viewApplication": "Başvurumu görüntüle"
+      },
+      "answers": {
+        "hint": "Her yanıt, nereden geldiğiyle etiketlenmiştir. Kuruluş tarafından sağlanan materyal, kuruluşun kendi beyanıdır. Kontrol edilen materyal, yatırım kayıtlarından hesaplanmıştır.",
+        "title": "Bu fırsat hakkında",
+        "q": {
+          "what": "Bu fırsat nedir?",
+          "who": "Kim sermaye topluyor?",
+          "howMuch": "Ne kadar toplanıyor?",
+          "returnOffered": "Hangi getiri sunuluyor?",
+          "useOfProceeds": "Fonlar ne için kullanılacak?",
+          "risks": "Riskler nelerdir?",
+          "whenCloses": "Ne zaman kapanıyor?",
+          "agreement": "Onu hangi sözleşme bağlar?"
+        },
+        "a": {
+          "notProvided": "Sağlanmadı.",
+          "whoNamedLocation": "{{name}} ({{location}})",
+          "whoUnnamed": "Kuruluş işletmesi {{businessId}}",
+          "legalDetails": "Yasal bilgiler: {{details}}",
+          "ownership": "Sahiplik: {{ownership}}",
+          "howMuch": "Hedef {{target}}, asgari {{minimum}}. Şu ana kadar ayrılan taahhütler: {{count}} yatırımcıdan {{reserved}}. Ayrılan taahhütler beklemededir, tamamlanmış finansman değildir.",
+          "returnDefault": "Gelir paylaşımı. Tam kural bağlayıcı sözleşmededir.",
+          "risksDefault": "Riskler bağlayıcı sözleşmede listelenmiştir. Yatırım yapmak, taahhüt edilen tutarın olası kaybı dahil olmak üzere risk içerir. Hiçbir getiri garanti edilmez.",
+          "whenCloses": "Son tarih {{date}}. Durum: {{status}}. Kapanış ya hep ya hiç esasına dayanır: hedefin, son tarihin ve onaylanmış kapanış koşullarının tümünün karşılanması gerekir.",
+          "agreementVersion": "Sözleşme sürümü {{versionId}}. Taahhüdü, taahhüt sırasında kabul edilen tam sürüm bağlar.",
+          "agreementNone": "Henüz bir sözleşme sürümü yayımlanmadı."
+        }
+      },
+      "applicationStatus": "Bu fırsata başvurunuz {{status}}.",
+      "backToDirectory": "Tüm yatırımlara geri dön",
+      "documents": {
+        "confidential": "Gizli",
+        "empty": {
+          "copy": "Şu anda bu fırsat için görüntüleyebileceğiniz belge yok.",
+          "title": "Kullanılabilir belge yok"
+        },
+        "hint": "Yalnızca görmenize izin verilen belgeler listelenir. Gizli belgeler yalnızca bu fırsatın başvuru sahiplerine ve yatırımcılarına gösterilir.",
+        "title": "Belgeler",
+        "visibility": {
+          "applicants": "Başvuru sahipleri",
+          "committed": "Taahhüdü olan yatırımcılar",
+          "public": "Herkese açık",
+          "reviewers": "İncelemeciler"
+        }
+      },
+      "error": {
+        "loadFailed": "Bu fırsat yüklenemedi."
+      },
+      "exit": {
+        "cancellation": "Ayrılmış bir taahhüt, hâlâ ayrılmış durumdayken iptal edilebilir. İptal durumunda ayrılan Credit, asıl bakiye sınıflandırmasına ve kısıtlamalarına geri bırakılır ve taahhüt iptal edilmiş olarak kaydedilir. Tamamlanmış bir taahhüt iptal edilemez.",
+        "distributions": "Dağıtımlar vaat edilmez. Kuruluş ödeme yaparsa, dağıtım izlenebilir bir kayıtla onaylanmış uzlaşma akışı üzerinden Credit olarak geri kredilendirilir. Dağıtım, nakde çevrilebilirlik veya anapara koruması vaadi yoktur.",
+        "hint": "Bir taahhüdün nasıl sona erebileceği ve Credit'e ne olacağı.",
+        "title": "İptal, devir ve çıkış",
+        "transfer": "Bir taahhüt başka bir kişiye devredilemez. Kapanıştan sonra çıkış, bağlayıcı sözleşmenin koşullarına bağlıdır."
+      },
+      "funding": {
+        "completed": "Tamamlanan finansman",
+        "pendingNote": "Bekleyen taahhütler Credit ayırmalarıdır. Tamamlanmış finansman değildirler ve yalnızca fırsat kapanırsa tamamlanırlar.",
+        "reserved": "Bekleyen taahhütler",
+        "title": "Şu ana kadarki finansman"
+      },
+      "provenance": {
+        "checked": "Kaynak: yatırım kayıtlarına göre kontrol edildi",
+        "entityProvided": "Kaynak: kuruluş tarafından sağlandı"
+      },
+      "qa": {
+        "askButton": "Soru sor",
+        "askFailed": "Sorunuz gönderilemedi.",
+        "askLabel": "Kuruluşa bir soru sorun",
+        "asked": "Sorunuz gönderildi.",
+        "empty": {
+          "copy": "Bu fırsat için hiç soru sorulmadı.",
+          "title": "Henüz soru yok"
+        },
+        "hint": "Bu fırsattaki yatırımcılardan gelen sorular ve kuruluşun yanıtları.",
+        "notAvailable": "Sorular ve yanıtlar, bu fırsattaki yatırımcılara görünür.",
+        "questionRequired": "Önce bir soru yazın.",
+        "title": "Sorular ve yanıtlar",
+        "unanswered": "Kuruluştan yanıt bekleniyor."
+      },
+      "verification": {
+        "notVerifiedTitle": "OxSteed tarafından doğrulanmadı",
+        "verifiedTitle": "OxSteed'in doğruladıkları",
+        "noteReviewed": "OxSteed listelenen öğeleri inceledi. Bir belgenin doğrulanması hiçbir getirinin garantisi değildir ve yatırımın güvenli olduğu anlamına gelmez.",
+        "noteNotVerified": "Bu fırsatın hiçbir kısmı OxSteed tarafından henüz doğrulanmadı. Aşağıdaki kuruluş tarafından sağlanan materyal, kuruluşun kendi beyanıdır, bir OxSteed bulgusu değildir."
+      }
+    },
+    "directory": {
+      "card": {
+        "committed": "Bekleyen taahhütlerde {{reserved}} ve tamamlanan finansmanda {{completed}}.",
+        "deadline": "Finansman son tarihi",
+        "minimum": "Asgari katkı",
+        "progress": "Finansman hedefinin %{{percent}} kadarı şu ana kadarki taahhütlerle karşılanıyor.",
+        "structure": "Yatırım yapısı",
+        "target": "Finansman hedefi",
+        "view": "Fırsatı görüntüle"
+      },
+      "empty": {
+        "copy": "Şu anda yayımlanmış fırsat yok. Lütfen daha sonra tekrar kontrol edin.",
+        "title": "Şu anda yatırım fırsatı yok"
+      },
+      "entityUnknown": "Kuruluş adı sağlanmadı",
+      "error": {
+        "loadFailed": "Yatırım dizini yüklenemedi."
+      },
+      "intro": "Uygun kuruluşlardan, uygun OxSteed Credit ile finanse edilen fırsatlar. Fırsatlar yayımlanma veya kapanış sırasına göre listelenir. OxSteed yatırımları sıralamaz veya önermez.",
+      "myInvestments": "Yatırımlarım",
+      "participation": {
+        "creditOnly": "Katkılar yalnızca uygun OxSteed Credit kullanır. Kart, banka veya nakit ödeme kullanılmaz.",
+        "gateOff": "Taahhütler henüz açık değil. Yalnızca onaylanmış pilot için, hukuk danışmanı ve uzlaşma ortağı onayladıktan sonra açılır. Fırsatları yine de inceleyebilir ve başvurabilirsiniz.",
+        "gateOn": "Taahhütler onaylanmış katılımcılara açık. Taahhütte bulunabilmeniz için önce onaylanmış bir başvurunuz olmalıdır.",
+        "pending": "Bir taahhüt, fırsat kapanana kadar beklemede kalır. Kapanış ya hep ya hiç esasına dayanır: hedefin, son tarihin ve onaylanmış kapanış koşullarının tümünün karşılanması gerekir.",
+        "structure": "Her fırsat, Amerika Birleşik Devletleri'ndeki bir kuruluşa yapılan gelir paylaşımı yatırımıdır.",
+        "title": "Katılım nasıl çalışır"
+      },
+      "requestAccess": "Yatırımcı erişimi iste",
+      "sort": {
+        "closingDate": "Kapanış tarihi",
+        "label": "Sırala",
+        "publicationDate": "Yayımlanma tarihi"
+      },
+      "title": "Yatırımları keşfet"
+    },
+    "my": {
+      "agreementVersion": "Sözleşme sürümü {{version}}",
+      "agreements": {
+        "empty": {
+          "copy": "Henüz bir sözleşme sürümü kabul etmediniz.",
+          "title": "Sözleşme yok"
+        },
+        "hint": "Kabul ettiğiniz tam sözleşme sürümleri ve içerik parmak izleri.",
+        "title": "Sözleşmeler ve ekstreler"
+      },
+      "applications": {
+        "empty": {
+          "copy": "Henüz yatırım başvurusunda bulunmadınız.",
+          "title": "Başvuru yok"
+        },
+        "title": "Başvurular",
+        "view": "Başvuruyu görüntüle"
+      },
+      "cancelled": {
+        "empty": {
+          "copy": "İptal edilmiş veya başarısız taahhüdünüz yok.",
+          "title": "İptal edilmiş taahhüt yok"
+        },
+        "hint": "İptal edilen veya kapanışta tamamlanmayan taahhütler. Credit, asıl bakiyeye geri bırakıldı.",
+        "title": "İptal edilmiş ve başarısız taahhütler"
+      },
+      "cancelledNotice": "Taahhüt iptal edildi ve ayrılan Credit asıl bakiyeye geri bırakıldı.",
+      "completed": {
+        "empty": {
+          "copy": "Henüz tamamlanmış yatırımınız yok.",
+          "title": "Tamamlanmış yatırım yok"
+        },
+        "hint": "Kapanışta tamamlanan taahhütler.",
+        "status": "Tamamlandı",
+        "title": "Tamamlanmış yatırımlar"
+      },
+      "distributions": {
+        "empty": {
+          "copy": "Henüz size hiçbir dağıtım kredilendirilmedi.",
+          "title": "Dağıtım yok"
+        },
+        "hint": "Credit olarak geri kredilendirilen değer. Dağıtımlar vaat edilmez ve hiçbir getiri garanti edilmez.",
+        "title": "Dağıtımlar ve düzeltmeler"
+      },
+      "eligibleBalance": "Kullanılabilir uygun Credit: {{amount}}",
+      "error": {
+        "cancelFailed": "Taahhüt iptal edilemedi.",
+        "loadFailed": "Yatırımlarınız yüklenemedi.",
+        "reconfirmFailed": "Değişiklik yeniden onaylanamadı."
+      },
+      "intro": "Bekleyen taahhütleriniz, tamamlanmış yatırımlarınız, iptal edilmiş taahhütleriniz, kuruluş güncellemeleri, dağıtımlar, sözleşmeler ve destek talepleri. Gösterilen tutarlar taahhüt edilen veya dağıtılan tutarlardır. Piyasa değeri gösterilmez.",
+      "pending": {
+        "cancel": "Taahhüdü iptal et",
+        "empty": {
+          "copy": "Şu anda ayrılmış taahhüdünüz yok.",
+          "title": "Bekleyen taahhüt yok"
+        },
+        "hint": "Ayrılmış Credit. Bunlar tamamlanmış yatırımlar değildir.",
+        "status": "Beklemede",
+        "title": "Bekleyen taahhütler"
+      },
+      "reconfirmation": {
+        "button": "Yeniden onayla",
+        "hint": "Fırsatlarınızdan biri için esaslı bir değişiklik önerildi. Hâlâ ayrılmış taahhütleriniz için yeni sözleşme sürümünü kabul etmek üzere yeniden onaylayın.",
+        "item": "Esaslı bir değişikliğin yeniden onayınıza ihtiyacı var.",
+        "title": "Yeniden onay gerekli"
+      },
+      "reconfirmed": "Değişiklik, yeni sözleşme sürümüne karşı yeniden onaylandı.",
+      "support": {
+        "category": "Kategori",
+        "categoryAgreement": "Sözleşme",
+        "categoryComplaint": "Şikayet",
+        "categoryDistribution": "Dağıtım",
+        "categoryInvestment": "Yatırım sorusu",
+        "details": "Ayrıntılar",
+        "empty": {
+          "copy": "Henüz bir yatırım destek talebi göndermediniz.",
+          "title": "Destek talebi yok"
+        },
+        "failed": "Destek talebiniz gönderilemedi.",
+        "hint": "Bir yatırımla ilgili soru sorun veya şikayette bulunun. Şikayetler yüksek öncelikli olarak ele alınır.",
+        "required": "Önce bir konu ve ayrıntılar ekleyin.",
+        "sent": "Destek talebiniz gönderildi.",
+        "subject": "Konu",
+        "submit": "Destek talebi gönder",
+        "ticket": "Talep {{number}} - {{status}}",
+        "title": "Destek talepleri"
+      },
+      "suspendedNotice": "Hesabınız askıya alındı. Yatırım kayıtlarınız salt okunur olarak gösterilir. Sahipliğiniz, ekstreleriniz ve yükümlülükleriniz devam eder. Yazma işlemleri kullanılamaz.",
+      "title": "Yatırımlarım",
+      "updates": {
+        "empty": {
+          "copy": "Şu anda yatırımlarınız için kuruluş güncellemesi yok.",
+          "title": "Güncelleme yok"
+        },
+        "hint": "Yatırım yaptığınız kuruluşlardan yayımlanan güncellemeler. Kaçırılan güncellemeler gecikmiş olarak görünür kalır.",
+        "overdue": "Gecikmiş",
+        "title": "Kuruluş güncellemeleri"
+      }
+    }
   }
 }

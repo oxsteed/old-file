@@ -44901,5 +44901,831 @@
       "moreBody": "Những cách mới để sử dụng OxSteed sẽ xuất hiện tại đây khi sẵn sàng. Bạn không cần làm gì cả.",
       "browseAll": "Duyệt mọi thứ"
     }
+  },
+  "invest": {
+    "workspace": {
+      "title": "Đầu tư",
+      "intro": "Một không gian làm việc cho các báo cáo đã xác minh, các cơ hội đủ điều kiện, cùng các khoản đóng góp và sao kê của bạn.",
+      "reports": {
+        "title": "Báo cáo",
+        "description": "Xem hiệu quả hoạt động đã được xác minh của tổ chức, các bản cập nhật và hồ sơ báo cáo cho những mối quan hệ mà bạn được phép xem."
+      },
+      "opportunities": {
+        "title": "Cơ hội đầu tư",
+        "description": "Khám phá các cơ hội đã công bố từ các tổ chức đủ điều kiện. Hãy xem kỹ các điều khoản và điều kiện tham gia trước khi yêu cầu tham gia."
+      },
+      "contributions": {
+        "title": "Đóng góp và sao kê",
+        "description": "Xem các khoản đóng góp bằng OxSteed Credit, phân bổ, thỏa thuận, sao kê và lịch sử hoạt động không thể thay đổi của bạn."
+      },
+      "actions": {
+        "open": "Mở",
+        "setup": "Hoàn tất thiết lập"
+      },
+      "status": {
+        "available": "Khả dụng",
+        "readOnly": "Chỉ đọc",
+        "setup": "Cần thiết lập"
+      }
+    },
+    "entity": {
+      "raise": {
+        "title": "Huy động vốn",
+        "intro": "Đăng ký huy động vốn từ nhà đầu tư cho một trong các doanh nghiệp của bạn. Đơn đăng ký của bạn sẽ ở chế độ riêng tư cho đến khi người xét duyệt phê duyệt để công bố.",
+        "documentsNotice": "Không đưa tài liệu danh tính hoặc tài chính nhạy cảm vào biểu mẫu này. Những tài liệu đó phải đi qua các quy trình xác minh và tài liệu bị hạn chế, không bao giờ nằm trong phần mô tả cơ hội công khai.",
+        "business": {
+          "label": "Doanh nghiệp",
+          "choose": "Chọn một doanh nghiệp",
+          "empty": {
+            "title": "Không có doanh nghiệp để huy động vốn",
+            "copy": "Bạn chưa đại diện cho doanh nghiệp nào. Hãy tạo doanh nghiệp trước, sau đó quay lại để huy động vốn."
+          }
+        },
+        "authority": {
+          "label": "Tôi được ủy quyền đại diện cho tổ chức này và nộp đơn huy động vốn này thay mặt tổ chức.",
+          "hint": "Chỉ chủ sở hữu, quản lý hoặc đại diện được ủy quyền của doanh nghiệp mới có thể huy động vốn cho doanh nghiệp."
+        },
+        "sections": {
+          "entity": {
+            "title": "Tổ chức",
+            "hint": "Ai đang huy động vốn và với thẩm quyền nào."
+          },
+          "raise": {
+            "title": "Đợt huy động",
+            "hint": "Mục đích huy động, mục tiêu và điều khoản. Chỉ chia sẻ doanh thu, chỉ tại Hoa Kỳ."
+          },
+          "details": {
+            "title": "Chi tiết tổ chức",
+            "hint": "Thông tin hỗ trợ cho người xét duyệt và nhà đầu tư. Hãy trình bày đúng sự thật; dự báo và hứa hẹn lợi nhuận không thuộc phần này."
+          },
+          "agreement": {
+            "title": "Thỏa thuận",
+            "hint": "Thỏa thuận có hiệu lực ràng buộc mà nhà đầu tư chấp nhận. Phiên bản chính xác được chấp nhận tại thời điểm cam kết sẽ điều chỉnh cam kết đó."
+          }
+        },
+        "form": {
+          "title": {
+            "label": "Tiêu đề cơ hội"
+          },
+          "purpose": {
+            "label": "Mục đích huy động vốn",
+            "hint": "Doanh nghiệp làm gì và vì sao đang huy động vốn."
+          },
+          "target": {
+            "label": "Số tiền mục tiêu (USD)",
+            "hint": "Tổng số tiền mà đợt huy động hướng tới."
+          },
+          "minimum": {
+            "label": "Khoản đóng góp tối thiểu (USD)",
+            "hint": "Số tiền nhỏ nhất mà một nhà đầu tư có thể cam kết. Không được lớn hơn mục tiêu."
+          },
+          "deadline": {
+            "label": "Hạn chót",
+            "hint": "Việc kết thúc theo nguyên tắc tất cả hoặc không có gì: mục tiêu, hạn chót và các điều kiện kết thúc đã phê duyệt đều phải đạt được."
+          },
+          "valuation": {
+            "label": "Quy tắc định giá",
+            "hint": "Cách tính phần chia sẻ doanh thu, ví dụ một tỷ lệ phần trăm của doanh thu hằng tháng."
+          },
+          "useOfProceeds": {
+            "label": "Mục đích sử dụng số tiền huy động"
+          },
+          "intermediary": {
+            "label": "Tham chiếu bên trung gian",
+            "hint": "Tham chiếu cho bên trung gian đã đăng ký, nếu đã được chỉ định."
+          },
+          "legal": {
+            "label": "Chi tiết pháp nhân, hoạt động kinh doanh và lịch sử vận hành",
+            "hint": "Hình thức pháp lý, khu vực tài phán, hoạt động của doanh nghiệp và thời gian đã vận hành."
+          },
+          "financials": {
+            "label": "Thông tin tài chính",
+            "hint": "Số liệu tài chính tóm tắt hỗ trợ cho đợt huy động. Không dán tài liệu nhạy cảm vào đây."
+          },
+          "ownership": {
+            "label": "Thông tin quyền sở hữu"
+          },
+          "risks": {
+            "label": "Các rủi ro trọng yếu"
+          },
+          "relatedParties": {
+            "label": "Quan hệ với bên liên quan",
+            "hint": "Bất kỳ mối quan hệ nào giữa tổ chức, các chủ sở hữu của tổ chức và các bên khác mà nhà đầu tư cần biết."
+          },
+          "agreement": {
+            "label": "Nội dung thỏa thuận"
+          }
+        },
+        "submit": "Tạo bản nháp riêng tư",
+        "creating": "Đang tạo bản nháp...",
+        "created": {
+          "title": "Đã tạo bản nháp riêng tư",
+          "copy": "Bản nháp này là riêng tư. Chỉ bạn và người xét duyệt mới có thể xem.",
+          "target": "Mục tiêu {{amount}}"
+        },
+        "preview": {
+          "title": "Bản xem trước cho nhà đầu tư",
+          "hint": "Cách nhà đầu tư sẽ nhìn thấy cơ hội này sau khi được công bố."
+        },
+        "submitReview": "Gửi để xét duyệt",
+        "submitReviewNote": "Việc gửi đi không đồng nghĩa với công bố cơ hội. Người xét duyệt phải phê duyệt trước, và việc công bố là một bước riêng.",
+        "submitted": {
+          "copy": "Đã gửi để xét duyệt. Cơ hội chưa được công bố."
+        },
+        "manageLink": "Quản lý đợt huy động này",
+        "error": {
+          "loadFailed": "Không thể tải danh sách doanh nghiệp của bạn. Vui lòng thử lại.",
+          "createFailed": "Không thể tạo bản nháp. Vui lòng thử lại.",
+          "agreementFailed": "Bản nháp đã được tạo, nhưng không thể lưu phiên bản thỏa thuận. Hãy thêm từ trang quản lý.",
+          "submitFailed": "Không thể gửi để xét duyệt. Vui lòng thử lại."
+        },
+        "errors": {
+          "business": "Hãy chọn một doanh nghiệp cho đợt huy động này.",
+          "authority": "Hãy xác nhận rằng bạn được ủy quyền đại diện cho tổ chức này.",
+          "title": "Cần có tiêu đề cơ hội.",
+          "purpose": "Cần có mục đích huy động vốn.",
+          "target": "Hãy nhập số tiền mục tiêu hợp lệ lớn hơn 0.",
+          "minimum": "Khoản đóng góp tối thiểu phải nằm trong khoảng từ 0 đến mục tiêu.",
+          "deadline": "Hãy chọn một hạn chót trong tương lai.",
+          "valuation": "Cần có quy tắc định giá.",
+          "useOfProceeds": "Hãy mô tả mục đích sử dụng số tiền huy động.",
+          "agreement": "Cần có nội dung thỏa thuận."
+        }
+      },
+      "edit": {
+        "title": "Chỉnh sửa bản nháp huy động",
+        "intro": "Thay đổi các trường nháp bên dưới. Việc lưu sẽ giữ cơ hội ở dạng bản nháp riêng tư. Nội dung thỏa thuận được quản lý từ trang quản lý, và việc lưu không bao giờ công bố bất cứ điều gì.",
+        "draftNotice": "Bản nháp này là riêng tư. Chỉ bạn và người xét duyệt mới có thể xem. Việc lưu thay đổi không bao giờ công bố cơ hội.",
+        "save": "Lưu thay đổi bản nháp",
+        "saving": "Đang lưu bản nháp...",
+        "saved": {
+          "title": "Đã lưu bản nháp",
+          "copy": "Các thay đổi của bạn đã được lưu. Bản nháp vẫn ở chế độ riêng tư."
+        },
+        "notEditable": {
+          "copy": "Chỉ bản nháp mới có thể chỉnh sửa trực tiếp. Sau khi đã gửi, các thay đổi phải đi qua quy trình sửa đổi kèm thông báo cho nhà đầu tư và xác nhận lại."
+        },
+        "error": {
+          "loadFailed": "Không thể tải bản nháp này. Vui lòng thử lại.",
+          "saveFailed": "Không thể lưu bản nháp. Vui lòng thử lại.",
+          "amendmentRequired": "Chỉ bản nháp mới có thể chỉnh sửa trực tiếp. Cơ hội này đã tiến triển xa hơn, vì vậy các thay đổi phải đi qua quy trình sửa đổi."
+        }
+      },
+      "raises": {
+        "title": "Các đợt huy động của tôi",
+        "intro": "Các đơn huy động vốn của tổ chức bạn, từ bản nháp riêng tư đến đợt huy động đã công bố.",
+        "newRaise": "Bắt đầu đợt huy động mới",
+        "error": {
+          "loadFailed": "Không thể tải các đợt huy động của bạn. Vui lòng thử lại."
+        },
+        "empty": {
+          "title": "Chưa có đợt huy động nào",
+          "copy": "Bắt đầu một đợt huy động mới để đăng ký vốn cho một trong các doanh nghiệp của bạn."
+        },
+        "card": {
+          "target": "Mục tiêu {{amount}}",
+          "committed": "Đã cam kết {{amount}}",
+          "completed": "Đã hoàn thành {{amount}}",
+          "progress": "Đã huy động {{percent}}%",
+          "deadline": "Hạn chót {{date}}",
+          "manage": "Quản lý",
+          "edit": "Chỉnh sửa bản nháp",
+          "viewPublic": "Xem trang công khai"
+        }
+      },
+      "manage": {
+        "title": "Quản lý đợt huy động",
+        "error": {
+          "loadFailed": "Không thể tải đợt huy động này. Vui lòng thử lại.",
+          "actionFailed": "Không thể hoàn thành hành động đó. Vui lòng thử lại.",
+          "previewFailed": "Không thể tải bản xem trước cho nhà đầu tư. Vui lòng thử lại."
+        },
+        "status": {
+          "title": "Trạng thái huy động vốn",
+          "target": "Mục tiêu {{amount}}",
+          "committed": "Đã cam kết {{amount}}",
+          "completed": "Đã hoàn thành {{amount}}",
+          "progress": "Đã huy động {{percent}}%",
+          "deadline": "Hạn chót {{date}}",
+          "conditionsApproved": "Các điều kiện kết thúc đã được phê duyệt.",
+          "closedAt": "Đã kết thúc {{date}}"
+        },
+        "submitted": "Đã gửi để xét duyệt. Cơ hội chưa được công bố.",
+        "preview": {
+          "button": "Hiển thị bản xem trước cho nhà đầu tư"
+        },
+        "questions": {
+          "title": "Câu hỏi của nhà đầu tư",
+          "hint": "Câu hỏi từ người nộp đơn và nhà đầu tư trong cơ hội này. Hãy trả lời tại đây.",
+          "empty": {
+            "title": "Chưa có câu hỏi nào",
+            "copy": "Câu hỏi của nhà đầu tư sẽ xuất hiện tại đây khi được gửi đến."
+          },
+          "answerLabel": "Câu trả lời của bạn",
+          "answerButton": "Gửi câu trả lời",
+          "answered": "Đã gửi câu trả lời.",
+          "answeredLabel": "Đã trả lời",
+          "answerRequired": "Hãy viết câu trả lời trước khi gửi."
+        },
+        "updates": {
+          "title": "Cập nhật và lịch báo cáo",
+          "hint": "Công bố các bản cập nhật cho nhà đầu tư. Ngày đến hạn bị bỏ lỡ sẽ hiển thị là quá hạn và không bao giờ biến mất.",
+          "empty": {
+            "title": "Chưa có bản cập nhật nào",
+            "copy": "Tạo bản cập nhật đầu tiên cho đợt huy động này."
+          },
+          "required": "Cần có tiêu đề và nội dung bản cập nhật.",
+          "created": "Đã tạo bản cập nhật dưới dạng bản nháp.",
+          "published": "Đã công bố bản cập nhật.",
+          "publish": "Công bố",
+          "overdue": "Quá hạn từ {{date}}",
+          "status": {
+            "draft": "Bản nháp",
+            "published": "Đã công bố",
+            "overdue": "Quá hạn"
+          },
+          "form": {
+            "title": "Tiêu đề bản cập nhật",
+            "body": "Bản cập nhật",
+            "due": "Ngày đến hạn",
+            "dueHint": "Thời điểm bản cập nhật này phải gửi đến nhà đầu tư.",
+            "submit": "Tạo bản cập nhật"
+          }
+        },
+        "amendments": {
+          "title": "Thay đổi trọng yếu",
+          "hint": "Các điều khoản không thể thay đổi lặng lẽ sau khi đã có cam kết. Một thay đổi trọng yếu phải đi qua quy trình có kiểm soát này: soạn thảo, thông báo cho nhà đầu tư, rồi xác nhận lại.",
+          "empty": {
+            "title": "Không có sửa đổi nào",
+            "copy": "Chưa có thay đổi trọng yếu nào được đề xuất cho cơ hội này."
+          },
+          "required": "Hãy mô tả thay đổi trước khi tạo sửa đổi.",
+          "created": "Đã tạo bản nháp sửa đổi.",
+          "proposed": "Đã đề xuất sửa đổi. Thông báo cho nhà đầu tư đã được gửi.",
+          "untitled": "Sửa đổi",
+          "proposedState": "Đã gửi thông báo {{sent}}. Nhà đầu tư phải xác nhận lại trước {{deadline}}.",
+          "effectiveState": "Đã có hiệu lực. Các thay đổi đã được áp dụng cho cơ hội.",
+          "rejectedState": "Đã bị người xét duyệt từ chối.",
+          "deadlineRequired": "Hãy chọn một hạn chót xác nhận lại trong tương lai.",
+          "status": {
+            "draft": "Bản nháp",
+            "proposed": "Đã đề xuất",
+            "effective": "Đã có hiệu lực",
+            "withdrawn": "Đã rút lại",
+            "rejected": "Đã bị từ chối"
+          },
+          "form": {
+            "summary": "Nội dung thay đổi",
+            "summaryHint": "Mô tả thay đổi trọng yếu bằng ngôn ngữ dễ hiểu.",
+            "version": "Phiên bản thỏa thuận mới",
+            "versionHint": "Chọn phiên bản thỏa thuận mà thay đổi này chuyển nhà đầu tư sang, nếu có.",
+            "noNewVersion": "Không có phiên bản thỏa thuận mới",
+            "submit": "Tạo sửa đổi"
+          },
+          "propose": {
+            "deadline": "Hạn chót xác nhận lại",
+            "button": "Đề xuất và thông báo cho nhà đầu tư"
+          }
+        },
+        "agreements": {
+          "title": "Các phiên bản thỏa thuận",
+          "hint": "Các phiên bản thỏa thuận chính xác mà nhà đầu tư chấp nhận. Một cam kết ghi lại phiên bản chính xác đã được chấp nhận.",
+          "empty": {
+            "title": "Chưa có phiên bản thỏa thuận nào",
+            "copy": "Thêm phiên bản thỏa thuận đầu tiên. Cơ hội không thể được phê duyệt nếu không có phiên bản thỏa thuận."
+          },
+          "required": "Cần có nội dung thỏa thuận.",
+          "created": "Đã tạo phiên bản thỏa thuận.",
+          "current": "Phiên bản hiện tại",
+          "form": {
+            "body": "Nội dung thỏa thuận",
+            "submit": "Thêm phiên bản thỏa thuận"
+          }
+        },
+        "obligations": {
+          "title": "Sau khi kết thúc: báo cáo và nghĩa vụ",
+          "hint": "Đợt huy động đã kết thúc. Các nghĩa vụ này vẫn thuộc về tổ chức.",
+          "item1": "Công bố các bản cập nhật theo lịch báo cáo ở trên. Các bản cập nhật bị bỏ lỡ sẽ hiển thị là quá hạn.",
+          "item2": "Thanh toán các khoản phân phối qua quy trình thanh toán đã phê duyệt. Không khoản phân phối nào được hứa hẹn với nhà đầu tư.",
+          "item3": "Lưu giữ hồ sơ về đợt huy động, các thỏa thuận đã chấp nhận và mọi báo cáo."
+        }
+      }
+    },
+    "review": {
+      "title": "Hàng đợi xét duyệt đầu tư",
+      "intro": "Đơn xin tham gia, xét duyệt công bố cơ hội, phê duyệt kết thúc và giải ngân số tiền huy động. Mỗi hàng đợi chỉ hiển thị những nội dung thuộc phạm vi quyền xét duyệt của bạn.",
+      "empty": "Không có hàng đợi xét duyệt nào khả dụng với quyền của bạn.",
+      "emptyType": "Không có nội dung nào đang chờ trong hàng đợi này.",
+      "select": "Chọn một mục để xét duyệt.",
+      "tabs": {
+        "applications": "Đơn đăng ký",
+        "opportunities": "Cơ hội",
+        "amendments": "Sửa đổi",
+        "closing": "Kết thúc",
+        "proceeds": "Số tiền huy động"
+      },
+      "errors": {
+        "loadFailed": "Không thể tải hàng đợi xét duyệt. Vui lòng thử lại.",
+        "generic": "Không thể hoàn thành hành động xét duyệt đó. Vui lòng thử lại.",
+        "notPermitted": "Bạn không có quyền xét duyệt đầu tư, vì vậy hàng đợi này trống đối với bạn.",
+        "selfApproval": "Bạn không thể xét duyệt đơn đăng ký, cơ hội hoặc việc kết thúc của chính mình. Một người xét duyệt khác phải quyết định.",
+        "versionConflict": "Mục này đã thay đổi kể từ khi được tải. Mục đã được tải lại; hãy xem phiên bản mới nhất và thử lại.",
+        "proceedsBlocked": "Chưa thể giải ngân số tiền huy động. Cơ hội phải được kết thúc với các điều kiện kết thúc đã phê duyệt trước.",
+        "noAgreement": "Cơ hội này không thể được phê duyệt nếu không có phiên bản thỏa thuận.",
+        "transitionInvalid": "Mục này không thể chuyển sang trạng thái đó từ trạng thái hiện tại.",
+        "reconfirmationPending": "Một số nhà đầu tư chưa xác nhận lại sửa đổi này. Hãy chờ xác nhận lại, hoặc chờ đến khi hạn chót xác nhận lại qua đi, trước khi cho sửa đổi có hiệu lực.",
+        "escrowNothingPending": "Không có kỳ vọng ký quỹ đang chờ cho cam kết này. Có thể cam kết đã được xác nhận."
+      },
+      "actions": {
+        "approve": "Phê duyệt",
+        "decline": "Từ chối",
+        "needsInformation": "Cần thêm thông tin",
+        "claim": "Nhận xét duyệt",
+        "publish": "Công bố"
+      },
+      "application": {
+        "applicant": "Người nộp đơn",
+        "identity": "Đã xác minh danh tính",
+        "authority": "Đã xác minh thẩm quyền",
+        "agreementAccepted": "Đã chấp nhận thỏa thuận",
+        "version": "Phiên bản dự kiến",
+        "eligibility": "Điều kiện tham gia",
+        "note": "Ghi chú xét duyệt",
+        "confirmIdentity": "Đã xác minh danh tính",
+        "confirmAuthority": "Đã xác minh thẩm quyền",
+        "no": "Không",
+        "noteRequired": "Cần có ghi chú khi yêu cầu thêm thông tin.",
+        "verifyRequired": "Việc phê duyệt yêu cầu xác minh danh tính và thẩm quyền."
+      },
+      "opportunity": {
+        "target": "Mục tiêu",
+        "minimum": "Khoản đóng góp tối thiểu",
+        "committed": "Đã cam kết",
+        "progress": "Đã huy động {{percent}}%",
+        "purpose": "Mục đích huy động vốn",
+        "valuation": "Quy tắc định giá",
+        "useOfProceeds": "Mục đích sử dụng số tiền huy động",
+        "version": "Phiên bản dự kiến",
+        "details": "Chi tiết tổ chức",
+        "detail": {
+          "legalDetails": "Chi tiết pháp lý",
+          "financials": "Tài chính",
+          "ownership": "Quyền sở hữu",
+          "risks": "Rủi ro",
+          "relatedParties": "Bên liên quan"
+        },
+        "decideTitle": "Quyết định xét duyệt",
+        "note": "Ghi chú xét duyệt",
+        "verifiedItems": "Các mục đã xác minh (mỗi dòng một mục)",
+        "publishNote": "Việc công bố tách biệt với việc phê duyệt. Đại diện của tổ chức không thể tự công bố cơ hội của mình."
+      },
+      "closing": {
+        "title": "Kết thúc",
+        "conditionsApproved": "Các điều kiện kết thúc đã được phê duyệt {{date}}.",
+        "conditionsPending": "Các điều kiện kết thúc chưa được phê duyệt.",
+        "reviewApproved": "Giai đoạn xét duyệt đã được phê duyệt bởi {{approver}}.",
+        "reviewPending": "Việc xét duyệt kết thúc chưa được phê duyệt.",
+        "executionApproved": "Giai đoạn thực hiện đã được phê duyệt bởi {{approver}}.",
+        "executionPending": "Việc thực hiện kết thúc chưa được phê duyệt.",
+        "gateOff": "Cam kết trực tiếp đang tắt. Việc kết thúc, giải ngân số tiền huy động và phân phối sẽ không hoạt động cho đến khi cổng cam kết trực tiếp được phê duyệt cho chương trình thí điểm.",
+        "note": "Ghi chú kết thúc",
+        "approveConditions": "Phê duyệt điều kiện kết thúc",
+        "approveReview": "Phê duyệt giai đoạn xét duyệt",
+        "approveExecution": "Phê duyệt giai đoạn thực hiện",
+        "close": "Kết thúc cơ hội",
+        "separateApprovers": "Giai đoạn xét duyệt và thực hiện cần những người phê duyệt khác nhau, và không ai trong số họ được là đại diện của tổ chức. Chỉ người phê duyệt thực hiện đã được phê duyệt mới có thể thực hiện việc kết thúc.",
+        "currentVersionOnly": "Việc kết thúc chỉ ghi nhận các cam kết trên phiên bản thỏa thuận hiện tại. Các cam kết trên phiên bản cũ hơn vẫn được giữ và phải được hủy riêng."
+      },
+      "proceeds": {
+        "title": "Số tiền huy động và phân phối",
+        "release": "Giải ngân số tiền huy động",
+        "blockedNote": "Việc giải ngân số tiền huy động vẫn bị chặn cho đến khi cơ hội được kết thúc với các điều kiện kết thúc đã phê duyệt."
+      },
+      "amendments": {
+        "changes": "Các thay đổi được đề xuất",
+        "reconfirmationTitle": "Xác nhận lại của nhà đầu tư",
+        "reconfirmation": "{{reconfirmed}} trong số {{total}} nhà đầu tư đã xác nhận lại, {{pending}} nhà đầu tư vẫn chưa xác nhận lại.",
+        "reconfirmationPendingUsers": "Đang chờ xác nhận lại (ID người dùng nhà đầu tư):",
+        "reconfirmationNone": "Sửa đổi này không kèm theo phiên bản thỏa thuận mới, vì vậy không có gì cần xác nhận lại.",
+        "deadline": "Hạn chót xác nhận lại: {{date}}",
+        "note": "Ghi chú xét duyệt",
+        "makeEffective": "Cho có hiệu lực",
+        "reject": "Từ chối",
+        "effectiveNote": "Việc cho sửa đổi có hiệu lực sẽ áp dụng các thay đổi của sửa đổi cho cơ hội và biến phiên bản thỏa thuận mới của sửa đổi thành phiên bản hiện tại. Việc từ chối không áp dụng điều gì."
+      },
+      "failClose": {
+        "title": "Kết thúc không thành công",
+        "copy": "Đóng thất bại sẽ giải phóng mọi cam kết còn đang giữ về các lô Credit gốc của chúng và đánh dấu cơ hội là không thành công. Hãy dùng khi đợt huy động sẽ không kết thúc được.",
+        "reason": "Lý do",
+        "button": "Đóng cơ hội ở trạng thái thất bại",
+        "note": "Một cơ hội đã đóng thất bại không thể mở lại. Trình quét hằng giờ tự động thực hiện việc này đối với các đợt huy động đã qua hạn chót mà chưa đạt mục tiêu."
+      },
+      "distributions": {
+        "position": "Vị thế",
+        "choosePosition": "Chọn một vị thế",
+        "amount": "Số tiền phân phối (USD)",
+        "submit": "Yêu cầu phân phối",
+        "empty": "Chưa có vị thế nào cho cơ hội này.",
+        "required": "Hãy chọn một vị thế và nhập số tiền hợp lệ.",
+        "queued": "Khoản phân phối đã được xếp hàng. Một quản trị viên thứ hai phải phê duyệt trong phần Phê duyệt tiền trước khi bất kỳ Credit nào được chuyển.",
+        "dualApprovalNote": "Các khoản phân phối cần được quản trị viên thứ hai phê duyệt. Chưa có gì được ghi có cho đến lúc đó, và tổng số tiền không được vượt quá số tiền huy động của cơ hội."
+      },
+      "escrow": {
+        "title": "Xác nhận ký quỹ của đối tác",
+        "copy": "Ghi lại xác nhận của đối tác rằng số tiền đã cam kết cho một vị thế đang được giữ trong ký quỹ. Việc kết thúc cố ý để việc này ở trạng thái chờ: chỉ thông tin rõ ràng từ đối tác mới xác nhận được.",
+        "position": "Vị thế",
+        "choosePosition": "Chọn một vị thế",
+        "partnerRefLabel": "Tham chiếu đối tác",
+        "partnerRefPlaceholder": "Tham chiếu xác nhận của đối tác",
+        "noteLabel": "Ghi chú",
+        "confirm": "Xác nhận ký quỹ",
+        "confirmed": "Đã xác nhận ký quỹ cho cam kết này.",
+        "partnerRefRequired": "Cần có tham chiếu đối tác."
+      }
+    },
+    "application": {
+      "agreementAccepted": "Phiên bản thỏa thuận đã được chấp nhận và ghi lại.",
+      "choose": {
+        "title": "Chọn một cơ hội để nộp đơn"
+      },
+      "currentStatus": "Trạng thái đơn đăng ký: {{status}}",
+      "draftSaved": "Bản nháp của bạn đã được lưu. Bạn có thể quay lại và tiếp tục bất cứ lúc nào.",
+      "error": {
+        "acceptFailed": "Không thể chấp nhận thỏa thuận.",
+        "loadFailed": "Không thể tải đơn đăng ký.",
+        "saveFailed": "Không thể lưu bản nháp.",
+        "saveFirst": "Hãy lưu bản nháp trước khi gửi.",
+        "submitFailed": "Không thể gửi đơn đăng ký.",
+        "withdrawFailed": "Không thể rút đơn đăng ký."
+      },
+      "intro": "Đăng ký đầu tư OxSteed Credit đủ điều kiện vào một cơ hội của tổ chức. Mỗi phần dưới đây tách biệt: danh tính và thẩm quyền được người xét duyệt xác minh, điều kiện tham gia là tuyên bố của chính bạn, và việc chấp nhận thỏa thuận được ghi lại riêng.",
+      "noApplicationYet": "Bạn chưa có đơn đăng ký cho cơ hội này. Hãy lưu bản nháp để bắt đầu.",
+      "noBlockNotice": "Việc nộp đơn không thay đổi điều gì khác về tài khoản của bạn. Bạn vẫn có thể thuê người giúp việc, đặt đồ ăn, gửi tin nhắn và sử dụng mọi tính năng khách hàng thông thường trong khi đơn đăng ký đang mở.",
+      "saveDraft": "Lưu bản nháp",
+      "sections": {
+        "agreement": {
+          "acceptButton": "Chấp nhận phiên bản thỏa thuận này",
+          "acceptedAt": "Thỏa thuận đã được chấp nhận vào {{date}}.",
+          "hash": "Dấu vân tay nội dung (SHA-256)",
+          "hint": "Việc chấp nhận được ghi lại tách biệt với các phần khác, gắn với phiên bản thỏa thuận chính xác hiển thị tại đây.",
+          "none": "Chưa có phiên bản thỏa thuận nào được công bố cho cơ hội này.",
+          "notAccepted": "Thỏa thuận chưa được chấp nhận.",
+          "title": "5. Chấp nhận thỏa thuận",
+          "version": "Phiên bản thỏa thuận"
+        },
+        "documents": {
+          "hint": "Các tài liệu bạn có thể xem với tư cách người nộp đơn. Quyền truy cập được cấp theo từng nhà đầu tư và từng cơ hội.",
+          "title": "4. Truy cập tài liệu bảo mật"
+        },
+        "eligibility": {
+          "actingAs": "Tôi đang đầu tư",
+          "actingAsOrganization": "Với tư cách đại diện được ủy quyền của một tổ chức",
+          "actingAsSelf": "Cho chính tôi",
+          "adult": "Tôi từ 18 tuổi trở lên.",
+          "creditOnlyAck": "Tôi hiểu rằng các khoản đầu tư chỉ được thực hiện bằng OxSteed Credit đủ điều kiện. Không sử dụng thẻ, ngân hàng hay tiền mặt.",
+          "hint": "Các tuyên bố của chính bạn về điều kiện tham gia. Chúng sẽ được kiểm tra lại khi bạn cam kết và một lần nữa khi kết thúc.",
+          "organizationName": "Tên tổ chức",
+          "riskAck": "Tôi hiểu rằng đầu tư có rủi ro, bao gồm khả năng mất số tiền đã cam kết, và không có lợi nhuận nào được đảm bảo.",
+          "title": "2. Điều kiện tham gia",
+          "usResident": "Tôi là cư dân của Hoa Kỳ."
+        },
+        "identity": {
+          "authorityVerified": "Đã xác minh thẩm quyền đối với tổ chức",
+          "hint": "Đây là các kết quả của người xét duyệt. Người xét duyệt xác minh danh tính của bạn và, nếu bạn hành động thay mặt một tổ chức, thẩm quyền của bạn đối với tổ chức đó. Biểu mẫu này không quyết định điều gì ở đây.",
+          "identityVerified": "Đã xác minh danh tính",
+          "note": "Nếu cần thêm thông tin, người xét duyệt sẽ gửi trả đơn đăng ký kèm ghi chú và bạn có thể cập nhật.",
+          "title": "1. Danh tính và thẩm quyền đối với tổ chức"
+        },
+        "requirements": {
+          "ack": "Tôi đã đọc các yêu cầu của cơ hội này và tôi đáp ứng các yêu cầu đó.",
+          "hint": "Các yêu cầu của cơ hội này. Hãy xác nhận rằng bạn đã đọc trước khi nộp đơn.",
+          "title": "3. Yêu cầu riêng của cơ hội"
+        }
+      },
+      "status": {
+        "approved": "Đã phê duyệt",
+        "declined": "Đã bị từ chối",
+        "draft": "Bản nháp",
+        "needsInformation": "Cần thêm thông tin",
+        "submitted": "Đã gửi",
+        "underReview": "Đang xét duyệt",
+        "withdrawn": "Đã rút lại"
+      },
+      "submit": "Gửi đơn đăng ký",
+      "submitted": "Đơn đăng ký của bạn đã được gửi.",
+      "title": "Yêu cầu quyền truy cập nhà đầu tư",
+      "withdraw": "Rút đơn đăng ký",
+      "withdrawn": "Đơn đăng ký của bạn đã được rút."
+    },
+    "commit": {
+      "amount": {
+        "aboveEligible": "Số tiền lớn hơn mức Credit đủ điều kiện của bạn là {{eligible}}.",
+        "belowMinimum": "Số tiền thấp hơn khoản đóng góp tối thiểu là {{minimum}}.",
+        "hint": "Nhập số Credit đủ điều kiện muốn giữ. Số tiền phải ít nhất bằng khoản đóng góp tối thiểu và không vượt quá số dư đủ điều kiện của bạn.",
+        "invalid": "Hãy nhập số tiền hợp lệ, ví dụ 250.00.",
+        "label": "Số tiền bằng đô la Mỹ (tối thiểu {{minimum}})",
+        "riskAck": "Tôi hiểu rằng khoản đầu tư này có rủi ro, bao gồm khả năng mất số tiền đã cam kết, và không có lợi nhuận nào được đảm bảo.",
+        "riskRequired": "Hãy xác nhận việc thừa nhận rủi ro trước khi tiếp tục.",
+        "title": "Số tiền"
+      },
+      "backButton": "Quay lại phần số tiền",
+      "confirmButton": "Xác nhận cam kết đầu tư",
+      "eligibleBalance": "Credit đủ điều kiện khả dụng: {{amount}}",
+      "error": {
+        "confirmFailed": "Không thể ghi lại cam kết.",
+        "loadFailed": "Không thể tải trang cam kết."
+      },
+      "gateOff": "Cam kết đầu tư chưa khả dụng. Cam kết chỉ mở cho chương trình thí điểm đã được phê duyệt, sau khi cố vấn pháp lý và đối tác thanh toán phê duyệt. Bạn vẫn có thể xem cơ hội và nộp đơn.",
+      "intro": "Giữ OxSteed Credit đủ điều kiện cho cơ hội này. Cam kết vẫn ở trạng thái chờ cho đến khi cơ hội kết thúc. Hãy xem kỹ từng hàng bên dưới trước khi xác nhận.",
+      "noApprovedApplication": "Bạn cần có đơn đăng ký tham gia đã được phê duyệt cho cơ hội này trước khi có thể cam kết.",
+      "receipt": {
+        "hint": "Cam kết đang chờ của bạn được ghi lại bên dưới. Cam kết chỉ hoàn thành nếu cơ hội kết thúc.",
+        "replayed": "Xác nhận này đã được ghi lại trước đó. Không có cam kết trùng lặp nào được tạo.",
+        "title": "Đã ghi lại cam kết"
+      },
+      "review": {
+        "agreementVersion": "Phiên bản thỏa thuận đã chấp nhận",
+        "agreementVersionValue": "Phiên bản {{version}} (SHA-256 {{hash}}...)",
+        "amount": "Số Credit đủ điều kiện",
+        "cancellation": "Hủy bỏ",
+        "cancellationTerms": "Một cam kết đã giữ có thể được hủy trong khi vẫn đang được giữ. Khi hủy, Credit đã giữ sẽ được giải phóng về phân loại và hạn chế số dư ban đầu, và cam kết được ghi lại là đã hủy. Một cam kết đã hoàn thành không thể hủy.",
+        "fees": "Phí",
+        "feesNote": "Không tính phí cho nhà đầu tư trong bản dựng này. Chưa có biểu phí trung gian nào được xác định, vì vậy không có khoản phí nào được cộng vào số tiền ở trên.",
+        "hint": "Hãy kiểm tra từng hàng. Chưa có gì là cuối cùng cho đến khi bạn xác nhận.",
+        "incomplete": "Một số hàng trong phần xem lại còn thiếu. Vui lòng quay lại và hoàn thành chi tiết cam kết.",
+        "noFees": "Không có phí.",
+        "referenceValue": "Giá trị tham chiếu bằng tiền",
+        "referenceValueNote": "Giá trị tham chiếu bằng tiền được ấn định tại thời điểm giữ, theo tỷ giá tham chiếu Credit có hiệu lực tại thời điểm đó. Giá trị này hiển thị trên biên nhận xác nhận của bạn sau khi bạn xác nhận.",
+        "rights": "Quyền của bạn",
+        "rightsSummary": "Các quyền được điều chỉnh bởi phiên bản thỏa thuận {{version}} (SHA-256 {{hash}}). Toàn văn thỏa thuận là tài liệu có hiệu lực ràng buộc.",
+        "rightsSummaryFallback": "Các quyền được điều chỉnh bởi phiên bản thỏa thuận có hiệu lực ràng buộc được ghi lại trên cam kết.",
+        "risk": "Rủi ro",
+        "riskNote": "Đầu tư có rủi ro, bao gồm khả năng mất số tiền đã cam kết. Không có lợi nhuận nào được đảm bảo và các khoản phân phối không được hứa hẹn.",
+        "status": "Trạng thái",
+        "statusNote": "Đây là cam kết đang chờ, không phải khoản đầu tư đã hoàn thành. Credit đang được giữ và cam kết chỉ hoàn thành nếu cơ hội kết thúc.",
+        "statusPending": "Cam kết đang chờ",
+        "title": "Xem lại cam kết của bạn",
+        "valuationRule": "Quy tắc định giá",
+        "valuationRuleFallback": "Chia sẻ doanh thu. Quy tắc chính xác nằm trong thỏa thuận có hiệu lực ràng buộc."
+      },
+      "reviewButton": "Xem lại cam kết",
+      "title": "Thực hiện cam kết đầu tư"
+    },
+    "common": {
+      "country": {
+        "usOnly": "Chỉ tại Hoa Kỳ"
+      },
+      "loading": "Đang tải các khoản đầu tư.",
+      "notAvailable": "OxSteed Invest hiện không khả dụng. Vui lòng thử lại sau.",
+      "notSet": "Chưa thiết lập",
+      "notYet": "Chưa",
+      "retry": "Thử lại",
+      "riskNotice": "Đầu tư có rủi ro, bao gồm khả năng mất số tiền đã cam kết. Không có lợi nhuận nào được đảm bảo và các khoản phân phối không được hứa hẹn.",
+      "status": {
+        "approved": "Đã phê duyệt",
+        "cancelled": "Đã hủy",
+        "closed": "Đã kết thúc",
+        "closing": "Đang kết thúc",
+        "draft": "Bản nháp",
+        "paused": "Đã tạm dừng",
+        "published": "Đã công bố",
+        "submitted": "Đã gửi",
+        "underReview": "Đang xét duyệt",
+        "unsuccessful": "Không thành công",
+        "withdrawn": "Đã rút lại"
+      },
+      "structure": {
+        "revenueShare": "Chia sẻ doanh thu"
+      },
+      "yes": "Có"
+    },
+    "detail": {
+      "actions": {
+        "apply": "Yêu cầu quyền truy cập nhà đầu tư",
+        "commit": "Thực hiện cam kết",
+        "viewApplication": "Xem đơn đăng ký của tôi"
+      },
+      "answers": {
+        "hint": "Mỗi câu trả lời đều được ghi rõ nguồn gốc. Tài liệu do tổ chức cung cấp là tuyên bố của chính tổ chức. Tài liệu đã kiểm tra được tính toán từ hồ sơ đầu tư.",
+        "title": "Về cơ hội này",
+        "q": {
+          "what": "Cơ hội này là gì?",
+          "who": "Ai đang huy động vốn?",
+          "howMuch": "Số tiền đang huy động là bao nhiêu?",
+          "returnOffered": "Lợi nhuận được chào là gì?",
+          "useOfProceeds": "Số tiền sẽ được sử dụng vào việc gì?",
+          "risks": "Các rủi ro là gì?",
+          "whenCloses": "Khi nào cơ hội kết thúc?",
+          "agreement": "Thỏa thuận nào điều chỉnh cơ hội này?"
+        },
+        "a": {
+          "notProvided": "Chưa cung cấp.",
+          "whoNamedLocation": "{{name}} ({{location}})",
+          "whoUnnamed": "Doanh nghiệp của tổ chức {{businessId}}",
+          "legalDetails": "Chi tiết pháp lý: {{details}}",
+          "ownership": "Quyền sở hữu: {{ownership}}",
+          "howMuch": "Mục tiêu {{target}}, tối thiểu {{minimum}}. Các cam kết đã giữ cho đến nay: {{reserved}} từ {{count}} nhà đầu tư. Các cam kết đã giữ đang ở trạng thái chờ, chưa phải là vốn đã hoàn thành.",
+          "returnDefault": "Chia sẻ doanh thu. Quy tắc chính xác nằm trong thỏa thuận có hiệu lực ràng buộc.",
+          "risksDefault": "Các rủi ro được liệt kê trong thỏa thuận có hiệu lực ràng buộc. Đầu tư có rủi ro, bao gồm khả năng mất số tiền đã cam kết. Không có lợi nhuận nào được đảm bảo.",
+          "whenCloses": "Hạn chót {{date}}. Trạng thái: {{status}}. Việc kết thúc theo nguyên tắc tất cả hoặc không có gì: mục tiêu, hạn chót và các điều kiện kết thúc đã phê duyệt đều phải đạt được.",
+          "agreementVersion": "Phiên bản thỏa thuận {{versionId}}. Phiên bản chính xác được chấp nhận tại thời điểm cam kết sẽ điều chỉnh cam kết đó.",
+          "agreementNone": "Chưa có phiên bản thỏa thuận nào được công bố."
+        }
+      },
+      "applicationStatus": "Đơn đăng ký của bạn cho cơ hội này đang ở trạng thái {{status}}.",
+      "backToDirectory": "Quay lại tất cả các khoản đầu tư",
+      "documents": {
+        "confidential": "Bảo mật",
+        "empty": {
+          "copy": "Hiện không có tài liệu nào bạn có thể xem cho cơ hội này.",
+          "title": "Không có tài liệu nào khả dụng"
+        },
+        "hint": "Chỉ những tài liệu bạn được phép xem mới được liệt kê. Tài liệu bảo mật chỉ hiển thị cho người nộp đơn và nhà đầu tư của cơ hội này.",
+        "title": "Tài liệu",
+        "visibility": {
+          "applicants": "Người nộp đơn",
+          "committed": "Nhà đầu tư đã có cam kết",
+          "public": "Công khai",
+          "reviewers": "Người xét duyệt"
+        }
+      },
+      "error": {
+        "loadFailed": "Không thể tải cơ hội này."
+      },
+      "exit": {
+        "cancellation": "Một cam kết đã giữ có thể được hủy trong khi vẫn đang được giữ. Khi hủy, Credit đã giữ sẽ được giải phóng về phân loại và hạn chế số dư ban đầu, và cam kết được ghi lại là đã hủy. Một cam kết đã hoàn thành không thể hủy.",
+        "distributions": "Các khoản phân phối không được hứa hẹn. Nếu tổ chức thanh toán, khoản phân phối sẽ được ghi có trở lại dưới dạng Credit qua quy trình thanh toán đã phê duyệt, kèm hồ sơ có thể truy vết. Không có hứa hẹn nào về phân phối, khả năng đổi thành tiền mặt hay bảo vệ vốn gốc.",
+        "hint": "Cách một cam kết có thể kết thúc và điều gì xảy ra với Credit.",
+        "title": "Hủy bỏ, chuyển nhượng và thoát",
+        "transfer": "Một cam kết không thể chuyển nhượng cho người khác. Sau khi kết thúc, việc thoát phụ thuộc vào các điều khoản của thỏa thuận có hiệu lực ràng buộc."
+      },
+      "funding": {
+        "completed": "Vốn đã hoàn thành",
+        "pendingNote": "Các cam kết đang chờ là khoản giữ Credit. Chúng không phải là vốn đã hoàn thành và chỉ hoàn thành nếu cơ hội kết thúc.",
+        "reserved": "Các cam kết đang chờ",
+        "title": "Vốn huy động cho đến nay"
+      },
+      "provenance": {
+        "checked": "Nguồn: đã kiểm tra đối chiếu với hồ sơ đầu tư",
+        "entityProvided": "Nguồn: do tổ chức cung cấp"
+      },
+      "qa": {
+        "askButton": "Đặt câu hỏi",
+        "askFailed": "Không thể gửi câu hỏi của bạn.",
+        "askLabel": "Đặt câu hỏi cho tổ chức",
+        "asked": "Câu hỏi của bạn đã được gửi.",
+        "empty": {
+          "copy": "Chưa có câu hỏi nào được đặt cho cơ hội này.",
+          "title": "Chưa có câu hỏi nào"
+        },
+        "hint": "Câu hỏi từ các nhà đầu tư trong cơ hội này và câu trả lời của tổ chức.",
+        "notAvailable": "Hỏi đáp chỉ hiển thị cho các nhà đầu tư trong cơ hội này.",
+        "questionRequired": "Hãy viết câu hỏi trước.",
+        "title": "Hỏi và đáp",
+        "unanswered": "Đang chờ câu trả lời từ tổ chức."
+      },
+      "verification": {
+        "notVerifiedTitle": "Chưa được OxSteed xác minh",
+        "verifiedTitle": "Những gì OxSteed đã xác minh",
+        "noteReviewed": "OxSteed đã xem xét các mục được liệt kê. Việc xác minh một tài liệu không phải là bảo đảm cho bất kỳ lợi nhuận nào, và không có nghĩa là khoản đầu tư an toàn.",
+        "noteNotVerified": "Chưa có phần nào của cơ hội này được OxSteed xác minh. Tài liệu do tổ chức cung cấp dưới đây là tuyên bố của chính tổ chức, không phải kết luận của OxSteed."
+      }
+    },
+    "directory": {
+      "card": {
+        "committed": "{{reserved}} trong các cam kết đang chờ và {{completed}} trong vốn đã hoàn thành.",
+        "deadline": "Hạn chót huy động",
+        "minimum": "Khoản đóng góp tối thiểu",
+        "progress": "{{percent}}% mục tiêu huy động đã được bao phủ bởi các cam kết cho đến nay.",
+        "structure": "Cấu trúc đầu tư",
+        "target": "Mục tiêu huy động",
+        "view": "Xem cơ hội"
+      },
+      "empty": {
+        "copy": "Hiện không có cơ hội nào được công bố. Vui lòng quay lại sau.",
+        "title": "Hiện không có cơ hội đầu tư nào"
+      },
+      "entityUnknown": "Chưa cung cấp tên tổ chức",
+      "error": {
+        "loadFailed": "Không thể tải danh mục đầu tư."
+      },
+      "intro": "Các cơ hội từ các tổ chức đủ điều kiện, được huy động bằng OxSteed Credit đủ điều kiện. Các cơ hội được liệt kê theo thứ tự công bố hoặc kết thúc. OxSteed không xếp hạng hay khuyến nghị các khoản đầu tư.",
+      "myInvestments": "Các khoản đầu tư của tôi",
+      "participation": {
+        "creditOnly": "Các khoản đóng góp chỉ sử dụng OxSteed Credit đủ điều kiện. Không sử dụng thẻ, ngân hàng hay tiền mặt.",
+        "gateOff": "Cam kết chưa mở. Cam kết chỉ mở cho chương trình thí điểm đã được phê duyệt, sau khi cố vấn pháp lý và đối tác thanh toán phê duyệt. Bạn vẫn có thể xem các cơ hội và nộp đơn.",
+        "gateOn": "Cam kết đang mở cho những người tham gia đã được phê duyệt. Bạn cần có đơn đăng ký đã được phê duyệt trước khi có thể cam kết.",
+        "pending": "Một cam kết vẫn ở trạng thái chờ cho đến khi cơ hội kết thúc. Việc kết thúc theo nguyên tắc tất cả hoặc không có gì: mục tiêu, hạn chót và các điều kiện kết thúc đã phê duyệt đều phải đạt được.",
+        "structure": "Mỗi cơ hội là một khoản đầu tư chia sẻ doanh thu vào một tổ chức tại Hoa Kỳ.",
+        "title": "Cách thức tham gia"
+      },
+      "requestAccess": "Yêu cầu quyền truy cập nhà đầu tư",
+      "sort": {
+        "closingDate": "Ngày kết thúc",
+        "label": "Sắp xếp theo",
+        "publicationDate": "Ngày công bố"
+      },
+      "title": "Khám phá đầu tư"
+    },
+    "my": {
+      "agreementVersion": "Phiên bản thỏa thuận {{version}}",
+      "agreements": {
+        "empty": {
+          "copy": "Bạn chưa chấp nhận phiên bản thỏa thuận nào.",
+          "title": "Không có thỏa thuận nào"
+        },
+        "hint": "Các phiên bản thỏa thuận chính xác mà bạn đã chấp nhận, kèm dấu vân tay nội dung của chúng.",
+        "title": "Thỏa thuận và sao kê"
+      },
+      "applications": {
+        "empty": {
+          "copy": "Bạn chưa nộp đơn đầu tư nào.",
+          "title": "Không có đơn đăng ký nào"
+        },
+        "title": "Đơn đăng ký",
+        "view": "Xem đơn đăng ký"
+      },
+      "cancelled": {
+        "empty": {
+          "copy": "Bạn không có cam kết nào bị hủy hoặc không thành công.",
+          "title": "Không có cam kết bị hủy nào"
+        },
+        "hint": "Các cam kết đã bị hủy hoặc không hoàn thành khi kết thúc. Credit đã được giải phóng về số dư ban đầu.",
+        "title": "Các cam kết đã hủy và không thành công"
+      },
+      "cancelledNotice": "Cam kết đã bị hủy và Credit đã giữ đã được giải phóng về số dư ban đầu.",
+      "completed": {
+        "empty": {
+          "copy": "Bạn chưa có khoản đầu tư nào hoàn thành.",
+          "title": "Không có khoản đầu tư hoàn thành nào"
+        },
+        "hint": "Các cam kết đã hoàn thành khi kết thúc.",
+        "status": "Đã hoàn thành",
+        "title": "Các khoản đầu tư đã hoàn thành"
+      },
+      "distributions": {
+        "empty": {
+          "copy": "Chưa có khoản phân phối nào được ghi có cho bạn.",
+          "title": "Không có khoản phân phối nào"
+        },
+        "hint": "Giá trị được ghi có trở lại dưới dạng Credit. Các khoản phân phối không được hứa hẹn và không có lợi nhuận nào được đảm bảo.",
+        "title": "Phân phối và điều chỉnh"
+      },
+      "eligibleBalance": "Credit đủ điều kiện khả dụng: {{amount}}",
+      "error": {
+        "cancelFailed": "Không thể hủy cam kết.",
+        "loadFailed": "Không thể tải các khoản đầu tư của bạn.",
+        "reconfirmFailed": "Không thể xác nhận lại sửa đổi."
+      },
+      "intro": "Các cam kết đang chờ, khoản đầu tư đã hoàn thành, cam kết đã hủy, bản cập nhật của tổ chức, phân phối, thỏa thuận và yêu cầu hỗ trợ của bạn. Các số tiền hiển thị là số tiền đã cam kết hoặc đã phân phối. Không hiển thị giá trị thị trường.",
+      "pending": {
+        "cancel": "Hủy cam kết",
+        "empty": {
+          "copy": "Hiện bạn không có cam kết đã giữ nào.",
+          "title": "Không có cam kết đang chờ nào"
+        },
+        "hint": "Credit đã giữ. Đây không phải là các khoản đầu tư đã hoàn thành.",
+        "status": "Đang chờ",
+        "title": "Các cam kết đang chờ"
+      },
+      "reconfirmation": {
+        "button": "Xác nhận lại",
+        "hint": "Một thay đổi trọng yếu đã được đề xuất cho một trong các cơ hội của bạn. Hãy xác nhận lại để chấp nhận phiên bản thỏa thuận mới cho các cam kết vẫn đang được giữ của bạn.",
+        "item": "Một thay đổi trọng yếu cần bạn xác nhận lại.",
+        "title": "Cần xác nhận lại"
+      },
+      "reconfirmed": "Sửa đổi đã được xác nhận lại theo phiên bản thỏa thuận mới.",
+      "support": {
+        "category": "Danh mục",
+        "categoryAgreement": "Thỏa thuận",
+        "categoryComplaint": "Khiếu nại",
+        "categoryDistribution": "Phân phối",
+        "categoryInvestment": "Câu hỏi về đầu tư",
+        "details": "Chi tiết",
+        "empty": {
+          "copy": "Bạn chưa gửi yêu cầu hỗ trợ đầu tư nào.",
+          "title": "Không có yêu cầu hỗ trợ nào"
+        },
+        "failed": "Không thể gửi yêu cầu hỗ trợ của bạn.",
+        "hint": "Đặt câu hỏi hoặc nêu khiếu nại về một khoản đầu tư. Các khiếu nại được xử lý với mức độ ưu tiên cao.",
+        "required": "Hãy thêm chủ đề và chi tiết trước.",
+        "sent": "Yêu cầu hỗ trợ của bạn đã được gửi.",
+        "subject": "Chủ đề",
+        "submit": "Gửi yêu cầu hỗ trợ",
+        "ticket": "Phiếu {{number}} - {{status}}",
+        "title": "Yêu cầu hỗ trợ"
+      },
+      "suspendedNotice": "Tài khoản của bạn đã bị tạm ngưng. Hồ sơ đầu tư của bạn hiển thị ở chế độ chỉ đọc. Quyền sở hữu, sao kê và nghĩa vụ của bạn vẫn còn. Các thao tác ghi không khả dụng.",
+      "title": "Các khoản đầu tư của tôi",
+      "updates": {
+        "empty": {
+          "copy": "Hiện không có bản cập nhật nào của tổ chức cho các khoản đầu tư của bạn.",
+          "title": "Không có bản cập nhật nào"
+        },
+        "hint": "Các bản cập nhật đã công bố từ các tổ chức bạn đã đầu tư. Các bản cập nhật bị bỏ lỡ vẫn hiển thị là quá hạn.",
+        "overdue": "Quá hạn",
+        "title": "Bản cập nhật của tổ chức"
+      }
+    }
   }
 }

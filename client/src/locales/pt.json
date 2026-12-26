@@ -44901,5 +44901,831 @@
       "moreBody": "Novas formas de usar a OxSteed aparecerão aqui quando estiverem prontas. Você não precisa fazer nada.",
       "browseAll": "Navegar por tudo"
     }
+  },
+  "invest": {
+    "workspace": {
+      "title": "Investimentos",
+      "intro": "Um só espaço para relatórios verificados, oportunidades elegíveis e suas contribuições e extratos.",
+      "reports": {
+        "title": "Relatórios",
+        "description": "Analise o desempenho verificado da entidade, atualizações e registros de relatórios das relações que você está autorizado a ver."
+      },
+      "opportunities": {
+        "title": "Oportunidades de investimento",
+        "description": "Explore oportunidades publicadas de entidades elegíveis. Analise os termos e a elegibilidade antes de solicitar participação."
+      },
+      "contributions": {
+        "title": "Contribuições e extratos",
+        "description": "Analise suas contribuições em OxSteed Credit, alocações, acordos, extratos e histórico de atividades imutável."
+      },
+      "actions": {
+        "open": "Abrir",
+        "setup": "Concluir configuração"
+      },
+      "status": {
+        "available": "Disponível",
+        "readOnly": "Somente leitura",
+        "setup": "Configuração necessária"
+      }
+    },
+    "entity": {
+      "raise": {
+        "title": "Captar capital",
+        "intro": "Solicite a captação de capital de investidores para um dos seus negócios. Sua solicitação permanece privada até que um revisor a aprove para publicação.",
+        "documentsNotice": "Não inclua documentos sensíveis de identidade ou financeiros neste formulário. Eles passam por fluxos restritos de verificação e documentos, nunca em uma descrição pública de oportunidade.",
+        "business": {
+          "label": "Negócio",
+          "choose": "Escolha um negócio",
+          "empty": {
+            "title": "Nenhum negócio para captar",
+            "copy": "Você ainda não representa um negócio. Crie um negócio primeiro e depois volte para captar capital."
+          }
+        },
+        "authority": {
+          "label": "Estou autorizado a representar esta entidade e a enviar esta solicitação de captação em nome dela.",
+          "hint": "Somente um proprietário, gerente ou representante autorizado do negócio pode captar capital para ele."
+        },
+        "sections": {
+          "entity": {
+            "title": "Entidade",
+            "hint": "Quem está captando e sob qual autoridade."
+          },
+          "raise": {
+            "title": "A captação",
+            "hint": "Finalidade do financiamento, meta e termos. Somente participação na receita, somente Estados Unidos."
+          },
+          "details": {
+            "title": "Detalhes da entidade",
+            "hint": "Informações de apoio para revisores e investidores. Mantenha os fatos; previsões e promessas de retorno não pertencem aqui."
+          },
+          "agreement": {
+            "title": "Acordo",
+            "hint": "O acordo vigente que os investidores aceitam. A versão exata aceita no momento do compromisso rege o compromisso."
+          }
+        },
+        "form": {
+          "title": {
+            "label": "Título da oportunidade"
+          },
+          "purpose": {
+            "label": "Finalidade do financiamento",
+            "hint": "O que o negócio faz e por que está captando."
+          },
+          "target": {
+            "label": "Valor-alvo (USD)",
+            "hint": "O valor total que a captação pretende arrecadar."
+          },
+          "minimum": {
+            "label": "Contribuição mínima (USD)",
+            "hint": "O menor valor que um investidor pode comprometer. Não pode ser maior que o valor-alvo."
+          },
+          "deadline": {
+            "label": "Prazo",
+            "hint": "O fechamento é tudo ou nada: o valor-alvo, o prazo e as condições de fechamento aprovadas precisam ser cumpridos."
+          },
+          "valuation": {
+            "label": "Regra de avaliação",
+            "hint": "Como a participação na receita é calculada, por exemplo um percentual da receita mensal."
+          },
+          "useOfProceeds": {
+            "label": "Uso dos recursos"
+          },
+          "intermediary": {
+            "label": "Referência do intermediário",
+            "hint": "Referência do intermediário registrado, se um já tiver sido atribuído."
+          },
+          "legal": {
+            "label": "Detalhes da entidade jurídica, atividade do negócio e histórico operacional",
+            "hint": "Forma jurídica, jurisdição, o que o negócio faz e há quanto tempo opera."
+          },
+          "financials": {
+            "label": "Informações financeiras",
+            "hint": "Resumo financeiro que sustenta a captação. Não cole documentos sensíveis aqui."
+          },
+          "ownership": {
+            "label": "Informações de propriedade"
+          },
+          "risks": {
+            "label": "Riscos relevantes"
+          },
+          "relatedParties": {
+            "label": "Relações com partes relacionadas",
+            "hint": "Qualquer relação entre a entidade, seus proprietários e outras partes que um investidor deva conhecer."
+          },
+          "agreement": {
+            "label": "Texto do acordo"
+          }
+        },
+        "submit": "Criar rascunho privado",
+        "creating": "Criando rascunho...",
+        "created": {
+          "title": "Rascunho privado criado",
+          "copy": "Este rascunho é privado. Somente você e os revisores podem vê-lo.",
+          "target": "Meta {{amount}}"
+        },
+        "preview": {
+          "title": "Prévia para investidores",
+          "hint": "Como os investidores verão esta oportunidade quando ela for publicada."
+        },
+        "submitReview": "Enviar para revisão",
+        "submitReviewNote": "O envio não publica a oportunidade. Um revisor precisa aprová-la primeiro, e a publicação é uma etapa separada.",
+        "submitted": {
+          "copy": "Enviado para revisão. A oportunidade não foi publicada."
+        },
+        "manageLink": "Gerenciar esta captação",
+        "error": {
+          "loadFailed": "Não foi possível carregar seus negócios. Tente novamente.",
+          "createFailed": "Não foi possível criar o rascunho. Tente novamente.",
+          "agreementFailed": "O rascunho foi criado, mas a versão do acordo não pôde ser salva. Adicione-a na página de gerenciamento.",
+          "submitFailed": "Não foi possível enviar para revisão. Tente novamente."
+        },
+        "errors": {
+          "business": "Escolha um negócio para esta captação.",
+          "authority": "Confirme que você está autorizado a representar esta entidade.",
+          "title": "Um título de oportunidade é obrigatório.",
+          "purpose": "Uma finalidade de financiamento é obrigatória.",
+          "target": "Insira um valor-alvo válido maior que zero.",
+          "minimum": "A contribuição mínima precisa estar entre zero e o valor-alvo.",
+          "deadline": "Escolha um prazo futuro.",
+          "valuation": "Uma regra de avaliação é obrigatória.",
+          "useOfProceeds": "Descreva o uso dos recursos.",
+          "agreement": "O texto do acordo é obrigatório."
+        }
+      },
+      "edit": {
+        "title": "Editar rascunho de captação",
+        "intro": "Altere os campos do rascunho abaixo. Salvar mantém a oportunidade como rascunho privado. O texto do acordo é gerenciado na página de gerenciamento, e salvar nunca publica nada.",
+        "draftNotice": "Este rascunho é privado. Somente você e os revisores podem vê-lo. Salvar alterações nunca publica a oportunidade.",
+        "save": "Salvar alterações do rascunho",
+        "saving": "Salvando rascunho...",
+        "saved": {
+          "title": "Rascunho salvo",
+          "copy": "Suas alterações foram salvas. O rascunho continua privado."
+        },
+        "notEditable": {
+          "copy": "Somente um rascunho pode ser editado diretamente. Depois do envio, as alterações passam pelo processo de alteração com aviso aos investidores e reconfirmação."
+        },
+        "error": {
+          "loadFailed": "Não foi possível carregar este rascunho. Tente novamente.",
+          "saveFailed": "Não foi possível salvar o rascunho. Tente novamente.",
+          "amendmentRequired": "Somente um rascunho pode ser editado diretamente. Esta oportunidade já avançou, portanto as alterações passam pelo processo de alteração."
+        }
+      },
+      "raises": {
+        "title": "Minhas captações",
+        "intro": "Suas solicitações de captação da entidade, do rascunho privado à captação publicada.",
+        "newRaise": "Iniciar uma nova captação",
+        "error": {
+          "loadFailed": "Não foi possível carregar suas captações. Tente novamente."
+        },
+        "empty": {
+          "title": "Nenhuma captação ainda",
+          "copy": "Inicie uma nova captação para solicitar capital para um dos seus negócios."
+        },
+        "card": {
+          "target": "Meta {{amount}}",
+          "committed": "Comprometido {{amount}}",
+          "completed": "Concluído {{amount}}",
+          "progress": "{{percent}}% financiado",
+          "deadline": "Prazo {{date}}",
+          "manage": "Gerenciar",
+          "edit": "Editar rascunho",
+          "viewPublic": "Ver página pública"
+        }
+      },
+      "manage": {
+        "title": "Gerenciar captação",
+        "error": {
+          "loadFailed": "Não foi possível carregar esta captação. Tente novamente.",
+          "actionFailed": "Essa ação não pôde ser concluída. Tente novamente.",
+          "previewFailed": "Não foi possível carregar a prévia para investidores. Tente novamente."
+        },
+        "status": {
+          "title": "Status da captação",
+          "target": "Meta {{amount}}",
+          "committed": "Comprometido {{amount}}",
+          "completed": "Concluído {{amount}}",
+          "progress": "{{percent}}% financiado",
+          "deadline": "Prazo {{date}}",
+          "conditionsApproved": "Condições de fechamento aprovadas.",
+          "closedAt": "Fechada em {{date}}"
+        },
+        "submitted": "Enviado para revisão. A oportunidade não foi publicada.",
+        "preview": {
+          "button": "Mostrar prévia para investidores"
+        },
+        "questions": {
+          "title": "Perguntas dos investidores",
+          "hint": "Perguntas de solicitantes e investidores nesta oportunidade. Responda aqui.",
+          "empty": {
+            "title": "Nenhuma pergunta ainda",
+            "copy": "As perguntas dos investidores aparecerão aqui quando chegarem."
+          },
+          "answerLabel": "Sua resposta",
+          "answerButton": "Enviar resposta",
+          "answered": "Resposta enviada.",
+          "answeredLabel": "Respondida",
+          "answerRequired": "Escreva uma resposta antes de enviar."
+        },
+        "updates": {
+          "title": "Atualizações e cronograma de relatórios",
+          "hint": "Publique atualizações para os investidores. Uma data de vencimento perdida aparece como em atraso e nunca desaparece.",
+          "empty": {
+            "title": "Nenhuma atualização ainda",
+            "copy": "Crie a primeira atualização para esta captação."
+          },
+          "required": "Um título e um corpo de atualização são obrigatórios.",
+          "created": "Atualização criada como rascunho.",
+          "published": "Atualização publicada.",
+          "publish": "Publicar",
+          "overdue": "Em atraso desde {{date}}",
+          "status": {
+            "draft": "Rascunho",
+            "published": "Publicada",
+            "overdue": "Em atraso"
+          },
+          "form": {
+            "title": "Título da atualização",
+            "body": "Atualização",
+            "due": "Data de vencimento",
+            "dueHint": "Quando esta atualização deve ser entregue aos investidores.",
+            "submit": "Criar atualização"
+          }
+        },
+        "amendments": {
+          "title": "Alterações relevantes",
+          "hint": "Os termos não podem mudar silenciosamente depois que existem compromissos. Uma alteração relevante passa por este processo controlado: rascunho, aviso aos investidores e depois reconfirmação.",
+          "empty": {
+            "title": "Nenhuma alteração",
+            "copy": "Nenhuma alteração relevante foi proposta para esta oportunidade."
+          },
+          "required": "Descreva a mudança antes de criar a alteração.",
+          "created": "Rascunho de alteração criado.",
+          "proposed": "Alteração proposta. O aviso aos investidores foi enviado.",
+          "untitled": "Alteração",
+          "proposedState": "Aviso enviado em {{sent}}. Os investidores precisam reconfirmar até {{deadline}}.",
+          "effectiveState": "Efetiva. As alterações foram aplicadas à oportunidade.",
+          "rejectedState": "Rejeitada por um revisor.",
+          "deadlineRequired": "Escolha um prazo de reconfirmação futuro.",
+          "status": {
+            "draft": "Rascunho",
+            "proposed": "Proposta",
+            "effective": "Efetiva",
+            "withdrawn": "Retirada",
+            "rejected": "Rejeitada"
+          },
+          "form": {
+            "summary": "O que muda",
+            "summaryHint": "Descreva a alteração relevante em linguagem simples.",
+            "version": "Nova versão do acordo",
+            "versionHint": "Escolha a versão do acordo para a qual a alteração move os investidores, se houver.",
+            "noNewVersion": "Nenhuma nova versão do acordo",
+            "submit": "Criar alteração"
+          },
+          "propose": {
+            "deadline": "Prazo de reconfirmação",
+            "button": "Propor e avisar os investidores"
+          }
+        },
+        "agreements": {
+          "title": "Versões do acordo",
+          "hint": "As versões exatas do acordo que os investidores aceitam. Um compromisso registra a versão exata aceita.",
+          "empty": {
+            "title": "Nenhuma versão do acordo ainda",
+            "copy": "Adicione a primeira versão do acordo. Uma oportunidade não pode ser aprovada sem uma."
+          },
+          "required": "O texto do acordo é obrigatório.",
+          "created": "Versão do acordo criada.",
+          "current": "Versão atual",
+          "form": {
+            "body": "Texto do acordo",
+            "submit": "Adicionar versão do acordo"
+          }
+        },
+        "obligations": {
+          "title": "Após o fechamento: relatórios e obrigações",
+          "hint": "A captação está fechada. Estas obrigações permanecem com a entidade.",
+          "item1": "Publique atualizações no cronograma de relatórios acima. Atualizações perdidas aparecem como em atraso.",
+          "item2": "Pague as distribuições pelo fluxo de liquidação aprovado. Nenhuma distribuição é prometida aos investidores.",
+          "item3": "Mantenha registros da captação, dos acordos aceitos e de todos os relatórios."
+        }
+      }
+    },
+    "review": {
+      "title": "Fila de revisão de investimentos",
+      "intro": "Solicitações de participação, revisões de publicação de oportunidades, aprovações de fechamento e liberação de recursos. Cada fila mostra apenas o que suas permissões de revisão abrangem.",
+      "empty": "Nenhuma fila de revisão está disponível para suas permissões.",
+      "emptyType": "Nada está aguardando nesta fila.",
+      "select": "Escolha um item para revisá-lo.",
+      "tabs": {
+        "applications": "Solicitações",
+        "opportunities": "Oportunidades",
+        "amendments": "Alterações",
+        "closing": "Fechamento",
+        "proceeds": "Recursos"
+      },
+      "errors": {
+        "loadFailed": "Não foi possível carregar a fila de revisão. Tente novamente.",
+        "generic": "Essa ação de revisão não pôde ser concluída. Tente novamente.",
+        "notPermitted": "Você não tem permissão de revisão de investimentos, portanto esta fila está vazia para você.",
+        "selfApproval": "Você não pode revisar sua própria solicitação, oportunidade ou fechamento. Outro revisor precisa decidir.",
+        "versionConflict": "Este item mudou desde que foi carregado. Ele foi recarregado; revise a versão mais recente e tente novamente.",
+        "proceedsBlocked": "Os recursos ainda não podem ser liberados. A oportunidade precisa estar fechada com as condições de fechamento aprovadas primeiro.",
+        "noAgreement": "Esta oportunidade não pode ser aprovada sem uma versão do acordo.",
+        "transitionInvalid": "Este item não pode passar para esse estado a partir do estado atual.",
+        "reconfirmationPending": "Alguns investidores ainda não reconfirmaram esta alteração. Aguarde a reconfirmação, ou o prazo de reconfirmação passar, antes de torná-la efetiva.",
+        "escrowNothingPending": "Nenhuma expectativa de caução pendente para este compromisso. Ela já pode ter sido confirmada."
+      },
+      "actions": {
+        "approve": "Aprovar",
+        "decline": "Recusar",
+        "needsInformation": "Precisa de informações",
+        "claim": "Assumir para revisão",
+        "publish": "Publicar"
+      },
+      "application": {
+        "applicant": "Solicitante",
+        "identity": "Identidade verificada",
+        "authority": "Autoridade verificada",
+        "agreementAccepted": "Acordo aceito",
+        "version": "Versão esperada",
+        "eligibility": "Elegibilidade",
+        "note": "Nota da revisão",
+        "confirmIdentity": "Identidade verificada",
+        "confirmAuthority": "Autoridade verificada",
+        "no": "Não",
+        "noteRequired": "Uma nota é obrigatória ao solicitar mais informações.",
+        "verifyRequired": "A aprovação exige verificação de identidade e de autoridade."
+      },
+      "opportunity": {
+        "target": "Meta",
+        "minimum": "Contribuição mínima",
+        "committed": "Comprometido",
+        "progress": "{{percent}}% financiado",
+        "purpose": "Finalidade do financiamento",
+        "valuation": "Regra de avaliação",
+        "useOfProceeds": "Uso dos recursos",
+        "version": "Versão esperada",
+        "details": "Detalhes da entidade",
+        "detail": {
+          "legalDetails": "Detalhes jurídicos",
+          "financials": "Dados financeiros",
+          "ownership": "Propriedade",
+          "risks": "Riscos",
+          "relatedParties": "Partes relacionadas"
+        },
+        "decideTitle": "Decisão da revisão",
+        "note": "Nota da revisão",
+        "verifiedItems": "Itens verificados (um por linha)",
+        "publishNote": "A publicação é separada da aprovação. O representante da entidade não pode publicar a própria oportunidade."
+      },
+      "closing": {
+        "title": "Fechamento",
+        "conditionsApproved": "Condições de fechamento aprovadas em {{date}}.",
+        "conditionsPending": "As condições de fechamento ainda não foram aprovadas.",
+        "reviewApproved": "Revisão aprovada por {{approver}}.",
+        "reviewPending": "A revisão do fechamento ainda não foi aprovada.",
+        "executionApproved": "Execução aprovada por {{approver}}.",
+        "executionPending": "A execução do fechamento ainda não foi aprovada.",
+        "gateOff": "Os compromissos ativos estão desligados. Fechamento, liberação de recursos e distribuições ficam inertes até que a liberação de compromissos ativos seja aprovada para um piloto.",
+        "note": "Nota do fechamento",
+        "approveConditions": "Aprovar condições de fechamento",
+        "approveReview": "Aprovar etapa de revisão",
+        "approveExecution": "Aprovar etapa de execução",
+        "close": "Fechar oportunidade",
+        "separateApprovers": "A revisão e a execução precisam de aprovadores diferentes, e nenhum dos dois pode ser o representante da entidade. Somente o aprovador de execução aprovado pode executar o fechamento.",
+        "currentVersionOnly": "O fechamento captura apenas compromissos na versão atual do acordo. Compromissos em uma versão anterior permanecem reservados e precisam ser cancelados separadamente."
+      },
+      "proceeds": {
+        "title": "Recursos e distribuições",
+        "release": "Liberar recursos",
+        "blockedNote": "A liberação de recursos permanece bloqueada até que a oportunidade seja fechada com as condições de fechamento aprovadas."
+      },
+      "amendments": {
+        "changes": "Alterações propostas",
+        "reconfirmationTitle": "Reconfirmação dos investidores",
+        "reconfirmation": "{{reconfirmed}} de {{total}} investidores reconfirmaram, {{pending}} ainda precisam reconfirmar.",
+        "reconfirmationPendingUsers": "Aguardando reconfirmação (ids de usuário dos investidores):",
+        "reconfirmationNone": "Esta alteração não traz uma nova versão do acordo, portanto não há nada para reconfirmar.",
+        "deadline": "Prazo de reconfirmação: {{date}}",
+        "note": "Nota da revisão",
+        "makeEffective": "Marcar como efetiva",
+        "reject": "Rejeitar",
+        "effectiveNote": "Tornar uma alteração efetiva aplica suas mudanças à oportunidade e torna sua nova versão do acordo a versão atual. A rejeição não aplica nada."
+      },
+      "failClose": {
+        "title": "Fechamento sem sucesso",
+        "copy": "O fechamento sem sucesso libera cada compromisso ainda reservado de volta aos seus lotes de Credit originais e marca a oportunidade como sem sucesso. Use quando a captação não for fechada.",
+        "reason": "Motivo",
+        "button": "Encerrar oportunidade sem sucesso",
+        "note": "Uma oportunidade encerrada sem sucesso não pode ser reaberta. A rotina automática faz isso a cada hora para captações após o prazo com a meta não atingida."
+      },
+      "distributions": {
+        "position": "Posição",
+        "choosePosition": "Escolha uma posição",
+        "amount": "Valor da distribuição (USD)",
+        "submit": "Solicitar distribuição",
+        "empty": "Ainda não há posições para esta oportunidade.",
+        "required": "Escolha uma posição e insira um valor válido.",
+        "queued": "Distribuição enfileirada. Um segundo administrador precisa aprová-la em Money Approvals antes que qualquer Credit seja movimentado.",
+        "dualApprovalNote": "As distribuições precisam da aprovação de um segundo administrador. Nada é creditado até lá, e o total não pode exceder os recursos da oportunidade."
+      },
+      "escrow": {
+        "title": "Confirmação de caução do parceiro",
+        "copy": "Registre a confirmação do parceiro de que os fundos comprometidos de uma posição estão retidos em caução. O fechamento deixa isso pendente de propósito: somente uma informação explícita do parceiro o confirma.",
+        "position": "Posição",
+        "choosePosition": "Escolha uma posição",
+        "partnerRefLabel": "Referência do parceiro",
+        "partnerRefPlaceholder": "Referência de confirmação do parceiro",
+        "noteLabel": "Nota",
+        "confirm": "Confirmar caução",
+        "confirmed": "Caução confirmada para este compromisso.",
+        "partnerRefRequired": "Uma referência do parceiro é obrigatória."
+      }
+    },
+    "application": {
+      "agreementAccepted": "A versão do acordo foi aceita e registrada.",
+      "choose": {
+        "title": "Escolha uma oportunidade para solicitar participação"
+      },
+      "currentStatus": "Status da solicitação: {{status}}",
+      "draftSaved": "Seu rascunho foi salvo. Você pode voltar e retomá-lo a qualquer momento.",
+      "error": {
+        "acceptFailed": "Não foi possível aceitar o acordo.",
+        "loadFailed": "Não foi possível carregar a solicitação.",
+        "saveFailed": "Não foi possível salvar o rascunho.",
+        "saveFirst": "Salve um rascunho antes de enviar.",
+        "submitFailed": "Não foi possível enviar a solicitação.",
+        "withdrawFailed": "Não foi possível retirar a solicitação."
+      },
+      "intro": "Solicite investir OxSteed Credit elegível em uma oportunidade de entidade. Cada seção abaixo é separada: identidade e autoridade são verificadas por um revisor, a elegibilidade é sua própria declaração e o aceite do acordo é registrado separadamente.",
+      "noApplicationYet": "Você ainda não tem uma solicitação para esta oportunidade. Salve um rascunho para começar uma.",
+      "noBlockNotice": "Solicitar acesso não altera mais nada na sua conta. Você ainda pode contratar ajuda, pedir comida, enviar mensagens e usar todos os recursos comuns de cliente enquanto sua solicitação estiver aberta.",
+      "saveDraft": "Salvar rascunho",
+      "sections": {
+        "agreement": {
+          "acceptButton": "Aceitar esta versão do acordo",
+          "acceptedAt": "Acordo aceito em {{date}}.",
+          "hash": "Impressão digital do conteúdo (SHA-256)",
+          "hint": "O aceite é registrado separadamente das outras seções, em relação à versão exata do acordo mostrada aqui.",
+          "none": "Nenhuma versão do acordo foi publicada para esta oportunidade ainda.",
+          "notAccepted": "O acordo ainda não foi aceito.",
+          "title": "5. Aceite do acordo",
+          "version": "Versão do acordo"
+        },
+        "documents": {
+          "hint": "Documentos que você pode ver como solicitante. O acesso é por investidor e por oportunidade.",
+          "title": "4. Acesso a documentos confidenciais"
+        },
+        "eligibility": {
+          "actingAs": "Estou investindo",
+          "actingAsOrganization": "Como representante autorizado de uma organização",
+          "actingAsSelf": "Para mim",
+          "adult": "Tenho 18 anos ou mais.",
+          "creditOnlyAck": "Entendo que os investimentos são feitos apenas com OxSteed Credit elegível. Nenhum pagamento com cartão, banco ou dinheiro é usado.",
+          "hint": "Suas próprias declarações sobre elegibilidade. Elas são verificadas novamente quando você assume um compromisso e novamente no fechamento.",
+          "organizationName": "Nome da organização",
+          "riskAck": "Entendo que investir envolve risco, incluindo a possível perda do valor comprometido, e que nenhum retorno é garantido.",
+          "title": "2. Elegibilidade de participação",
+          "usResident": "Sou residente dos Estados Unidos."
+        },
+        "identity": {
+          "authorityVerified": "Autoridade da organização verificada",
+          "hint": "Estas são conclusões do revisor. Um revisor verifica sua identidade e, se você agir por uma organização, sua autoridade para agir por ela. Nada aqui é decidido por este formulário.",
+          "identityVerified": "Identidade verificada",
+          "note": "Se mais informações forem necessárias, o revisor devolverá a solicitação com uma nota e você poderá atualizá-la.",
+          "title": "1. Identidade e autoridade da organização"
+        },
+        "requirements": {
+          "ack": "Li os requisitos desta oportunidade e os atendo.",
+          "hint": "Os requisitos desta oportunidade. Confirme que você os leu antes de solicitar.",
+          "title": "3. Requisitos específicos da oportunidade"
+        }
+      },
+      "status": {
+        "approved": "Aprovada",
+        "declined": "Recusada",
+        "draft": "Rascunho",
+        "needsInformation": "Precisa de informações",
+        "submitted": "Enviada",
+        "underReview": "Em análise",
+        "withdrawn": "Retirada"
+      },
+      "submit": "Enviar solicitação",
+      "submitted": "Sua solicitação foi enviada.",
+      "title": "Solicitar acesso de investidor",
+      "withdraw": "Retirar solicitação",
+      "withdrawn": "Sua solicitação foi retirada."
+    },
+    "commit": {
+      "amount": {
+        "aboveEligible": "O valor é maior que seu Credit elegível de {{eligible}}.",
+        "belowMinimum": "O valor está abaixo da contribuição mínima de {{minimum}}.",
+        "hint": "Insira o valor de Credit elegível a reservar. Ele precisa ser pelo menos a contribuição mínima e não mais que seu saldo elegível.",
+        "invalid": "Insira um valor válido, por exemplo 250.00.",
+        "label": "Valor em dólares americanos (mínimo {{minimum}})",
+        "riskAck": "Entendo que este investimento envolve risco, incluindo a possível perda do valor comprometido, e que nenhum retorno é garantido.",
+        "riskRequired": "Confirme o reconhecimento de risco antes de continuar.",
+        "title": "Valor"
+      },
+      "backButton": "Voltar ao valor",
+      "confirmButton": "Confirmar compromisso de investimento",
+      "eligibleBalance": "Credit elegível disponível: {{amount}}",
+      "error": {
+        "confirmFailed": "Não foi possível registrar o compromisso.",
+        "loadFailed": "Não foi possível carregar a página de compromisso."
+      },
+      "gateOff": "Os compromissos de investimento ainda não estão disponíveis. Os compromissos abrem apenas para o piloto aprovado, depois que a assessoria jurídica e o parceiro de liquidação aprovarem. Você ainda pode analisar a oportunidade e solicitar participação.",
+      "intro": "Reserve OxSteed Credit elegível para esta oportunidade. O compromisso permanece pendente até a oportunidade fechar. Analise cada linha abaixo antes de confirmar.",
+      "noApprovedApplication": "Você precisa de uma solicitação de participação aprovada para esta oportunidade antes de poder assumir um compromisso.",
+      "receipt": {
+        "hint": "Seu compromisso pendente está registrado abaixo. Ele só é concluído se a oportunidade fechar.",
+        "replayed": "Esta confirmação já foi registrada. Nenhum compromisso duplicado foi criado.",
+        "title": "Compromisso registrado"
+      },
+      "review": {
+        "agreementVersion": "Versão do acordo aceita",
+        "agreementVersionValue": "Versão {{version}} (SHA-256 {{hash}}...)",
+        "amount": "Valor de Credit elegível",
+        "cancellation": "Cancelamento",
+        "cancellationTerms": "Um compromisso reservado pode ser cancelado enquanto ainda estiver reservado. No cancelamento, o Credit reservado é liberado de volta à classificação e às restrições de saldo originais, e o compromisso é registrado como cancelado. Um compromisso concluído não pode ser cancelado.",
+        "fees": "Taxas",
+        "feesNote": "Nenhuma taxa é cobrada do investidor nesta versão. Nenhuma tabela de taxas de intermediário foi definida, portanto nenhuma taxa é adicionada ao valor acima.",
+        "hint": "Verifique cada linha. Nada é definitivo até você confirmar.",
+        "incomplete": "Algumas linhas de revisão estão faltando. Volte e complete os detalhes do compromisso.",
+        "noFees": "Sem taxas.",
+        "referenceValue": "Valor monetário de referência",
+        "referenceValueNote": "O valor monetário de referência é definido na reserva, pela taxa de referência do Credit vigente naquele momento. Ele é exibido no seu recibo de confirmação depois que você confirmar.",
+        "rights": "Seus direitos",
+        "rightsSummary": "Os direitos são regidos pela versão {{version}} do acordo (SHA-256 {{hash}}). O texto completo do acordo é o documento vigente.",
+        "rightsSummaryFallback": "Os direitos são regidos pela versão do acordo vigente registrada no compromisso.",
+        "risk": "Risco",
+        "riskNote": "Investir envolve risco, incluindo a possível perda do valor comprometido. Nenhum retorno é garantido e as distribuições não são prometidas.",
+        "status": "Status",
+        "statusNote": "Este é um compromisso pendente, não um investimento concluído. O Credit está reservado e o compromisso só é concluído se a oportunidade fechar.",
+        "statusPending": "Compromisso pendente",
+        "title": "Revise seu compromisso",
+        "valuationRule": "Regra de avaliação",
+        "valuationRuleFallback": "Participação na receita. A regra exata está no acordo vigente."
+      },
+      "reviewButton": "Revisar compromisso",
+      "title": "Fazer um compromisso de investimento"
+    },
+    "common": {
+      "country": {
+        "usOnly": "Somente Estados Unidos"
+      },
+      "loading": "Carregando investimentos.",
+      "notAvailable": "O OxSteed Invest não está disponível no momento. Tente novamente mais tarde.",
+      "notSet": "Não definido",
+      "notYet": "Ainda não",
+      "retry": "Tentar novamente",
+      "riskNotice": "Investir envolve risco, incluindo a possível perda do valor comprometido. Nenhum retorno é garantido e as distribuições não são prometidas.",
+      "status": {
+        "approved": "Aprovado",
+        "cancelled": "Cancelado",
+        "closed": "Fechado",
+        "closing": "Em fechamento",
+        "draft": "Rascunho",
+        "paused": "Pausado",
+        "published": "Publicado",
+        "submitted": "Enviado",
+        "underReview": "Em análise",
+        "unsuccessful": "Sem sucesso",
+        "withdrawn": "Retirado"
+      },
+      "structure": {
+        "revenueShare": "Participação na receita"
+      },
+      "yes": "Sim"
+    },
+    "detail": {
+      "actions": {
+        "apply": "Solicitar acesso de investidor",
+        "commit": "Fazer um compromisso",
+        "viewApplication": "Ver minha solicitação"
+      },
+      "answers": {
+        "hint": "Cada resposta é identificada com sua origem. O material fornecido pela entidade é a declaração da própria entidade. O material verificado foi calculado a partir dos registros de investimento.",
+        "title": "Sobre esta oportunidade",
+        "q": {
+          "what": "O que é esta oportunidade?",
+          "who": "Quem está captando?",
+          "howMuch": "Quanto está sendo captado?",
+          "returnOffered": "Qual retorno é oferecido?",
+          "useOfProceeds": "Para que os fundos serão usados?",
+          "risks": "Quais são os riscos?",
+          "whenCloses": "Quando ela fecha?",
+          "agreement": "Qual acordo a rege?"
+        },
+        "a": {
+          "notProvided": "Não fornecido.",
+          "whoNamedLocation": "{{name}} ({{location}})",
+          "whoUnnamed": "Negócio da entidade {{businessId}}",
+          "legalDetails": "Detalhes jurídicos: {{details}}",
+          "ownership": "Propriedade: {{ownership}}",
+          "howMuch": "Meta {{target}}, mínimo {{minimum}}. Compromissos reservados até agora: {{reserved}} de {{count}} investidores. Compromissos reservados estão pendentes, não são captação concluída.",
+          "returnDefault": "Participação na receita. A regra exata está no acordo vigente.",
+          "risksDefault": "Os riscos estão listados no acordo vigente. Investir envolve risco, incluindo a possível perda do valor comprometido. Nenhum retorno é garantido.",
+          "whenCloses": "Prazo {{date}}. Status: {{status}}. O fechamento é tudo ou nada: a meta, o prazo e as condições de fechamento aprovadas precisam ser cumpridos.",
+          "agreementVersion": "Versão do acordo {{versionId}}. A versão exata aceita no momento do compromisso rege o compromisso.",
+          "agreementNone": "Nenhuma versão do acordo foi publicada ainda."
+        }
+      },
+      "applicationStatus": "O status da sua solicitação para esta oportunidade é {{status}}.",
+      "backToDirectory": "Voltar para todos os investimentos",
+      "documents": {
+        "confidential": "Confidencial",
+        "empty": {
+          "copy": "Não há documentos que você possa ver para esta oportunidade no momento.",
+          "title": "Nenhum documento disponível"
+        },
+        "hint": "Somente os documentos que você tem permissão para ver são listados. Documentos confidenciais são mostrados apenas a solicitantes e investidores desta oportunidade.",
+        "title": "Documentos",
+        "visibility": {
+          "applicants": "Solicitantes",
+          "committed": "Investidores com compromisso",
+          "public": "Público",
+          "reviewers": "Revisores"
+        }
+      },
+      "error": {
+        "loadFailed": "Não foi possível carregar esta oportunidade."
+      },
+      "exit": {
+        "cancellation": "Um compromisso reservado pode ser cancelado enquanto ainda estiver reservado. No cancelamento, o Credit reservado é liberado de volta à classificação e às restrições de saldo originais, e o compromisso é registrado como cancelado. Um compromisso concluído não pode ser cancelado.",
+        "distributions": "As distribuições não são prometidas. Se a entidade pagar, a distribuição é creditada de volta como Credit pelo fluxo de liquidação aprovado, com um registro rastreável. Não há promessa de distribuições, resgate em dinheiro ou proteção do principal.",
+        "hint": "Como um compromisso pode terminar e o que acontece com o Credit.",
+        "title": "Cancelamento, transferência e saída",
+        "transfer": "Um compromisso não pode ser transferido para outra pessoa. Após o fechamento, a saída depende dos termos do acordo vigente."
+      },
+      "funding": {
+        "completed": "Captação concluída",
+        "pendingNote": "Compromissos pendentes são reservas de Credit. Eles não são captação concluída e só são concluídos se a oportunidade fechar.",
+        "reserved": "Compromissos pendentes",
+        "title": "Captação até agora"
+      },
+      "provenance": {
+        "checked": "Fonte: verificado nos registros de investimento",
+        "entityProvided": "Fonte: fornecido pela entidade"
+      },
+      "qa": {
+        "askButton": "Fazer pergunta",
+        "askFailed": "Não foi possível enviar sua pergunta.",
+        "askLabel": "Faça uma pergunta à entidade",
+        "asked": "Sua pergunta foi enviada.",
+        "empty": {
+          "copy": "Nenhuma pergunta foi feita para esta oportunidade.",
+          "title": "Nenhuma pergunta ainda"
+        },
+        "hint": "Perguntas de investidores nesta oportunidade e as respostas da entidade.",
+        "notAvailable": "Perguntas e respostas são visíveis para investidores nesta oportunidade.",
+        "questionRequired": "Escreva uma pergunta primeiro.",
+        "title": "Perguntas e respostas",
+        "unanswered": "Aguardando resposta da entidade."
+      },
+      "verification": {
+        "notVerifiedTitle": "Não verificado pela OxSteed",
+        "verifiedTitle": "O que a OxSteed verificou",
+        "noteReviewed": "A OxSteed analisou os itens listados. A verificação de um documento não é garantia de retorno algum e não significa que o investimento seja seguro.",
+        "noteNotVerified": "Nenhuma parte desta oportunidade foi verificada pela OxSteed ainda. O material fornecido pela entidade abaixo é a declaração da própria entidade, não uma conclusão da OxSteed."
+      }
+    },
+    "directory": {
+      "card": {
+        "committed": "{{reserved}} em compromissos pendentes e {{completed}} em captação concluída.",
+        "deadline": "Prazo de captação",
+        "minimum": "Contribuição mínima",
+        "progress": "{{percent}}% da meta de captação está coberta por compromissos até agora.",
+        "structure": "Estrutura do investimento",
+        "target": "Meta de captação",
+        "view": "Ver oportunidade"
+      },
+      "empty": {
+        "copy": "Não há oportunidades publicadas no momento. Volte mais tarde.",
+        "title": "Nenhuma oportunidade de investimento no momento"
+      },
+      "entityUnknown": "Nome da entidade não fornecido",
+      "error": {
+        "loadFailed": "Não foi possível carregar o diretório de investimentos."
+      },
+      "intro": "Oportunidades de entidades elegíveis, financiadas com OxSteed Credit elegível. As oportunidades são listadas em ordem de publicação ou fechamento. A OxSteed não classifica nem recomenda investimentos.",
+      "myInvestments": "Meus investimentos",
+      "participation": {
+        "creditOnly": "As contribuições usam apenas OxSteed Credit elegível. Nenhum pagamento com cartão, banco ou dinheiro é usado.",
+        "gateOff": "Os compromissos ainda não estão abertos. Eles abrem apenas para o piloto aprovado, depois que a assessoria jurídica e o parceiro de liquidação aprovarem. Você ainda pode analisar as oportunidades e solicitar participação.",
+        "gateOn": "Os compromissos estão abertos para participantes aprovados. Você precisa de uma solicitação aprovada antes de poder assumir um compromisso.",
+        "pending": "Um compromisso permanece pendente até a oportunidade fechar. O fechamento é tudo ou nada: a meta, o prazo e as condições de fechamento aprovadas precisam ser cumpridos.",
+        "structure": "Cada oportunidade é um investimento de participação na receita em uma entidade dos Estados Unidos.",
+        "title": "Como funciona a participação"
+      },
+      "requestAccess": "Solicitar acesso de investidor",
+      "sort": {
+        "closingDate": "Data de fechamento",
+        "label": "Ordenar por",
+        "publicationDate": "Data de publicação"
+      },
+      "title": "Explorar investimentos"
+    },
+    "my": {
+      "agreementVersion": "Versão do acordo {{version}}",
+      "agreements": {
+        "empty": {
+          "copy": "Você ainda não aceitou nenhuma versão do acordo.",
+          "title": "Nenhum acordo"
+        },
+        "hint": "As versões exatas do acordo que você aceitou, com suas impressões digitais de conteúdo.",
+        "title": "Acordos e extratos"
+      },
+      "applications": {
+        "empty": {
+          "copy": "Você ainda não solicitou investir.",
+          "title": "Nenhuma solicitação"
+        },
+        "title": "Solicitações",
+        "view": "Ver solicitação"
+      },
+      "cancelled": {
+        "empty": {
+          "copy": "Você não tem compromissos cancelados ou sem sucesso.",
+          "title": "Nenhum compromisso cancelado"
+        },
+        "hint": "Compromissos que foram cancelados ou não foram concluídos no fechamento. O Credit foi liberado de volta ao saldo original.",
+        "title": "Compromissos cancelados e sem sucesso"
+      },
+      "cancelledNotice": "O compromisso foi cancelado e o Credit reservado foi liberado de volta ao saldo original.",
+      "completed": {
+        "empty": {
+          "copy": "Você ainda não tem investimentos concluídos.",
+          "title": "Nenhum investimento concluído"
+        },
+        "hint": "Compromissos concluídos no fechamento.",
+        "status": "Concluído",
+        "title": "Investimentos concluídos"
+      },
+      "distributions": {
+        "empty": {
+          "copy": "Nenhuma distribuição foi creditada para você ainda.",
+          "title": "Nenhuma distribuição"
+        },
+        "hint": "Valor creditado de volta como Credit. As distribuições não são prometidas e nenhum retorno é garantido.",
+        "title": "Distribuições e ajustes"
+      },
+      "eligibleBalance": "Credit elegível disponível: {{amount}}",
+      "error": {
+        "cancelFailed": "Não foi possível cancelar o compromisso.",
+        "loadFailed": "Não foi possível carregar seus investimentos.",
+        "reconfirmFailed": "Não foi possível reconfirmar a alteração."
+      },
+      "intro": "Seus compromissos pendentes, investimentos concluídos, compromissos cancelados, atualizações das entidades, distribuições, acordos e solicitações de suporte. Os valores exibidos são valores comprometidos ou distribuídos. Nenhum valor de mercado é exibido.",
+      "pending": {
+        "cancel": "Cancelar compromisso",
+        "empty": {
+          "copy": "Você não tem compromissos reservados no momento.",
+          "title": "Nenhum compromisso pendente"
+        },
+        "hint": "Credit reservado. Estes não são investimentos concluídos.",
+        "status": "Pendente",
+        "title": "Compromissos pendentes"
+      },
+      "reconfirmation": {
+        "button": "Reconfirmar",
+        "hint": "Uma alteração relevante foi proposta para uma das suas oportunidades. Reconfirme para aceitar a nova versão do acordo para seus compromissos ainda reservados.",
+        "item": "Uma alteração relevante precisa da sua reconfirmação.",
+        "title": "Reconfirmação necessária"
+      },
+      "reconfirmed": "A alteração foi reconfirmada em relação à nova versão do acordo.",
+      "support": {
+        "category": "Categoria",
+        "categoryAgreement": "Acordo",
+        "categoryComplaint": "Reclamação",
+        "categoryDistribution": "Distribuição",
+        "categoryInvestment": "Pergunta sobre investimento",
+        "details": "Detalhes",
+        "empty": {
+          "copy": "Você ainda não enviou uma solicitação de suporte sobre investimentos.",
+          "title": "Nenhuma solicitação de suporte"
+        },
+        "failed": "Não foi possível enviar sua solicitação de suporte.",
+        "hint": "Faça uma pergunta ou registre uma reclamação sobre um investimento. Reclamações são tratadas como alta prioridade.",
+        "required": "Adicione um assunto e os detalhes primeiro.",
+        "sent": "Sua solicitação de suporte foi enviada.",
+        "subject": "Assunto",
+        "submit": "Enviar solicitação de suporte",
+        "ticket": "Ticket {{number}} - {{status}}",
+        "title": "Solicitações de suporte"
+      },
+      "suspendedNotice": "Sua conta está suspensa. Seus registros de investimento são exibidos somente para leitura. Sua titularidade, extratos e obrigações permanecem. Não é possível fazer alterações.",
+      "title": "Meus investimentos",
+      "updates": {
+        "empty": {
+          "copy": "Não há atualizações de entidades para seus investimentos no momento.",
+          "title": "Nenhuma atualização"
+        },
+        "hint": "Atualizações publicadas das entidades em que você investiu. Atualizações perdidas permanecem visíveis como em atraso.",
+        "overdue": "Em atraso",
+        "title": "Atualizações das entidades"
+      }
+    }
   }
 }
