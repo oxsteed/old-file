@@ -20,7 +20,7 @@ test('Credit admin operator surfaces use translated labels', () => {
     'adminStatusFilter',
     'adminCurrencyFilter',
     'adminNoCreditMovements',
-    'adminRestaurantParty',
+    'adminPartner',
     'adminFundingSpendingTransferLimits',
     'adminRiskGuardrailsDescription',
     'adminPerTransaction',
