@@ -12404,7 +12404,28 @@
       "prevPage": "Trang trước",
       "nextPage": "Tiếp theo",
       "pageOf": "Trang {{page}} trên {{pages}}"
-    }
+    },
+    "moderationFlagsAlreadyDecided": "Cờ này đã được một quản trị viên khác quyết định.",
+    "moderationFlagsCount": "{{count}} cờ ở trạng thái này",
+    "moderationFlagsDismiss": "Bỏ qua",
+    "moderationFlagsDismissMessage": "Bỏ qua sẽ đóng cờ mà không thực hiện hành động nào. Cần có lý do và lý do sẽ được lưu trong hồ sơ.",
+    "moderationFlagsDismissReasonLabel": "Lý do bỏ qua",
+    "moderationFlagsDismissReasonPlaceholder": "Vì sao không cần thực hiện hành động nào?",
+    "moderationFlagsDismissTitle": "Bỏ qua cờ này?",
+    "moderationFlagsEmpty": "Không có cờ nào ở trạng thái này.",
+    "moderationFlagsLoading": "Đang tải cờ…",
+    "moderationFlagsNext": "Tiếp",
+    "moderationFlagsPage": "Trang {{page}} trên {{pages}}",
+    "moderationFlagsPrevious": "Trước",
+    "moderationFlagsReportedBy": "Được báo cáo bởi",
+    "moderationFlagsResolutionLabel": "Ghi chú giải quyết",
+    "moderationFlagsResolutionPlaceholder": "Quyết định đã đưa ra, để lưu hồ sơ",
+    "moderationFlagsResolve": "Giải quyết",
+    "moderationFlagsReviewFailed": "Việc xem xét cờ không thành công. Vui lòng thử lại.",
+    "moderationFlagsStatus": "Trạng thái",
+    "moderationFlagsTab": "Cờ nội dung",
+    "moderationFlagsTitle": "Cờ nội dung",
+    "moderationJobsTab": "Công việc"
   },
   "auditLogFilter": {
     "filter": "Lọc",
@@ -58111,5 +58132,27 @@
     "loadFailed": "Không tải được các phiếu hỗ trợ.",
     "empty": "Không có phiếu hỗ trợ nào khớp với các bộ lọc này.",
     "restaurant": "Nhà hàng {{id}}"
+  },
+  "helperCapacity": {
+    "buffer": "Thời gian chuyển tiếp giữa các cuộc hẹn (phút, 0–240)",
+    "conflict": "Sức chứa đã thay đổi trên thiết bị khác. Tải lại và xem xét trước khi lưu.",
+    "daily": "Số lượt đặt tối đa mỗi ngày (1–30)",
+    "existing": "Các lượt đặt hiện có được giữ nguyên. Lượt đặt mới và việc đổi lịch phải tuân theo các giới hạn này; các lượt đặt đã hoàn thành vẫn tính vào giới hạn hàng ngày.",
+    "help": "Đặt số lượt đặt bạn có thể nhận mỗi ngày và khoảng thời gian di chuyển xung quanh các cuộc hẹn.",
+    "helper_daily_capacity": "Người hỗ trợ này đã đạt giới hạn đặt lịch hàng ngày. Hãy chọn ngày khác.",
+    "helper_travel_conflict": "Thời gian này không để cho người hỗ trợ đủ thời gian di chuyển. Hãy chọn khung giờ khác.",
+    "helper_unavailable": "Người hỗ trợ này không rảnh vào thời gian đó. Hãy chọn khung giờ khác.",
+    "limits": "Giới hạn đặt lịch",
+    "loadError": "Không thể tải sức chứa. Kiểm tra quyền truy cập của bạn và thử lại.",
+    "loading": "Đang tải sức chứa…",
+    "reload": "Tải lại sức chứa",
+    "reloadHelp": "Tải lại sẽ thay thế các thay đổi sức chứa chưa lưu.",
+    "save": "Lưu sức chứa",
+    "saveError": "Không thể lưu sức chứa. Kiểm tra các giới hạn và thử lại.",
+    "saved": "Đã lưu sức chứa.",
+    "timezone": "Giới hạn hàng ngày sử dụng múi giờ trong hồ sơ của bạn, hoặc UTC khi chưa đặt múi giờ hợp lệ.",
+    "title": "Sức chứa đặt lịch và di chuyển",
+    "travel": "Khoảng thời gian di chuyển trước và sau mỗi cuộc hẹn (phút, 0–240)",
+    "unlimited": "Để trống nếu không muốn giới hạn hàng ngày. Các yêu cầu giữ thời gian sẽ tính vào sức chứa."
   }
 }

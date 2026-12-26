@@ -12404,7 +12404,28 @@
       "prevPage": "Precedente",
       "nextPage": "Successiva",
       "pageOf": "Pagina {{page}} di {{pages}}"
-    }
+    },
+    "moderationJobsTab": "Lavori",
+    "moderationFlagsTab": "Segnalazioni contenuti",
+    "moderationFlagsTitle": "Segnalazioni contenuti",
+    "moderationFlagsCount": "{{count}} segnalazioni in questo stato",
+    "moderationFlagsStatus": "Stato",
+    "moderationFlagsEmpty": "Nessuna segnalazione in questo stato.",
+    "moderationFlagsLoading": "Caricamento segnalazioni…",
+    "moderationFlagsReportedBy": "Segnalato da",
+    "moderationFlagsResolve": "Risolvi",
+    "moderationFlagsDismiss": "Archivia",
+    "moderationFlagsDismissTitle": "Archiviare questa segnalazione?",
+    "moderationFlagsDismissMessage": "Archiviare chiude la segnalazione senza alcuna azione. È richiesto un motivo, che resta agli atti.",
+    "moderationFlagsDismissReasonLabel": "Motivo dell'archiviazione",
+    "moderationFlagsDismissReasonPlaceholder": "Perché non è necessaria alcuna azione?",
+    "moderationFlagsResolutionLabel": "Nota di risoluzione",
+    "moderationFlagsResolutionPlaceholder": "Cosa è stato deciso, per il registro",
+    "moderationFlagsAlreadyDecided": "Questa segnalazione è già stata decisa da un altro amministratore.",
+    "moderationFlagsReviewFailed": "La revisione della segnalazione non è riuscita. Riprova.",
+    "moderationFlagsPage": "Pagina {{page}} di {{pages}}",
+    "moderationFlagsPrevious": "Precedente",
+    "moderationFlagsNext": "Successiva"
   },
   "auditLogFilter": {
     "filter": "Filtro",
@@ -58111,5 +58132,27 @@
     "loadFailed": "Impossibile caricare i casi di assistenza.",
     "empty": "Nessun caso di assistenza corrisponde a questi filtri.",
     "restaurant": "Ristorante {{id}}"
+  },
+  "helperCapacity": {
+    "title": "Capacità di prenotazione e spostamenti",
+    "help": "Imposta il numero di prenotazioni da aiutante che puoi accettare ogni giorno e l'intervallo di spostamento intorno agli appuntamenti.",
+    "timezone": "I limiti giornalieri usano il fuso orario del tuo profilo, oppure UTC quando non è impostato un fuso orario valido.",
+    "existing": "Le prenotazioni esistenti vengono mantenute. Le nuove prenotazioni e le riprogrammazioni devono rispettare questi limiti; le prenotazioni completate contano comunque ai fini del limite giornaliero.",
+    "limits": "Limiti di prenotazione",
+    "daily": "Prenotazioni massime al giorno (1–30)",
+    "unlimited": "Lascia vuoto per nessun limite giornaliero. Le richieste che riservano tempo contano ai fini della capacità.",
+    "travel": "Intervallo di spostamento prima e dopo ogni appuntamento (minuti, 0–240)",
+    "save": "Salva capacità",
+    "reload": "Ricarica capacità",
+    "reloadHelp": "La ricarica sostituisce le modifiche alla capacità non salvate.",
+    "loading": "Caricamento capacità…",
+    "saved": "Capacità salvata.",
+    "loadError": "Impossibile caricare la capacità. Controlla il tuo accesso e riprova.",
+    "saveError": "Impossibile salvare la capacità. Controlla i limiti e riprova.",
+    "conflict": "La capacità è stata modificata su un altro dispositivo. Ricarica e controlla prima di salvare.",
+    "helper_daily_capacity": "Questo aiutante ha raggiunto il limite giornaliero di prenotazioni. Scegli un altro giorno.",
+    "helper_travel_conflict": "Questo orario non lascia all'aiutante tempo sufficiente per lo spostamento. Scegli un'altra fascia oraria.",
+    "buffer": "Tempo di intervallo tra un appuntamento e l'altro (minuti, 0–240)",
+    "helper_unavailable": "Questo aiutante non è disponibile a quell'orario. Scegli un'altra fascia oraria."
   }
 }

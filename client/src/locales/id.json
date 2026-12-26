@@ -12404,7 +12404,28 @@
       "prevPage": "Sebelumnya",
       "nextPage": "Berikutnya",
       "pageOf": "Halaman {{page}} dari {{pages}}"
-    }
+    },
+    "moderationFlagsAlreadyDecided": "Tanda ini sudah diputuskan oleh admin lain.",
+    "moderationFlagsCount": "{{count}} tanda dalam status ini",
+    "moderationFlagsDismiss": "Abaikan",
+    "moderationFlagsDismissMessage": "Mengabaikan akan menutup tanda tanpa tindakan apa pun. Alasan wajib diisi dan tetap tercatat.",
+    "moderationFlagsDismissReasonLabel": "Alasan mengabaikan",
+    "moderationFlagsDismissReasonPlaceholder": "Mengapa tidak perlu tindakan?",
+    "moderationFlagsDismissTitle": "Abaikan tanda ini?",
+    "moderationFlagsEmpty": "Tidak ada tanda dalam status ini.",
+    "moderationFlagsLoading": "Memuat tanda…",
+    "moderationFlagsNext": "Berikutnya",
+    "moderationFlagsPage": "Halaman {{page}} dari {{pages}}",
+    "moderationFlagsPrevious": "Sebelumnya",
+    "moderationFlagsReportedBy": "Dilaporkan oleh",
+    "moderationFlagsResolutionLabel": "Catatan penyelesaian",
+    "moderationFlagsResolutionPlaceholder": "Apa yang diputuskan, untuk catatan",
+    "moderationFlagsResolve": "Selesaikan",
+    "moderationFlagsReviewFailed": "Tinjauan tanda gagal. Silakan coba lagi.",
+    "moderationFlagsStatus": "Status",
+    "moderationFlagsTab": "Tanda konten",
+    "moderationFlagsTitle": "Tanda konten",
+    "moderationJobsTab": "Pekerjaan"
   },
   "auditLogFilter": {
     "filter": "Filter",
@@ -58136,5 +58157,27 @@
     },
     "subtitle": "Kasus yang diajukan oleh pelanggan restoran, ditangani oleh restoran dan OxSteed.",
     "title": "Kasus dukungan restoran"
+  },
+  "helperCapacity": {
+    "buffer": "Waktu jeda antar janji temu (menit, 0–240)",
+    "conflict": "Kapasitas berubah di perangkat lain. Muat ulang dan tinjau sebelum menyimpan.",
+    "daily": "Maksimum pemesanan per hari (1–30)",
+    "existing": "Pemesanan yang sudah ada tetap dipertahankan. Pemesanan baru dan penjadwalan ulang harus mengikuti batas ini; pemesanan yang selesai tetap dihitung dalam batas harian.",
+    "help": "Atur jumlah pemesanan helper yang dapat Anda terima setiap hari dan jeda perjalanan di sekitar janji temu.",
+    "helper_daily_capacity": "Helper ini telah mencapai batas pemesanan hariannya. Pilih hari lain.",
+    "helper_travel_conflict": "Waktu ini tidak memberi helper cukup waktu perjalanan. Pilih slot lain.",
+    "helper_unavailable": "Helper ini tidak tersedia pada waktu tersebut. Pilih slot lain.",
+    "limits": "Batas pemesanan",
+    "loadError": "Kapasitas tidak dapat dimuat. Periksa akses Anda dan coba lagi.",
+    "loading": "Memuat kapasitas…",
+    "reload": "Muat ulang kapasitas",
+    "reloadHelp": "Memuat ulang akan mengganti perubahan kapasitas yang belum disimpan.",
+    "save": "Simpan kapasitas",
+    "saveError": "Kapasitas tidak dapat disimpan. Periksa batasnya dan coba lagi.",
+    "saved": "Kapasitas disimpan.",
+    "timezone": "Batas harian menggunakan zona waktu profil Anda, atau UTC jika tidak ada zona waktu yang valid.",
+    "title": "Kapasitas pemesanan dan perjalanan",
+    "travel": "Jeda perjalanan sebelum dan sesudah setiap janji temu (menit, 0–240)",
+    "unlimited": "Kosongkan untuk tanpa batas harian. Permintaan yang memesan waktu dihitung dalam kapasitas."
   }
 }
