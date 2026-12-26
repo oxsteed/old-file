@@ -58677,5 +58677,45 @@
     "pagination": "显示 {{from}}–{{to}}，共 {{total}} 个任务",
     "pagination.next": "下一页",
     "pagination.previous": "上一页"
+  },
+  "adminSupportCallbacks": {
+    "title": "回电请求",
+    "subtitle": "用户请求回电时会提供时间窗口、时区和联系渠道。优先使用应用内联系；仅在用户要求时才打电话。",
+    "empty": "此状态下没有回电请求。",
+    "window": "时间窗口",
+    "agent": "客服",
+    "unknownRequester": "未知请求人",
+    "channelPhone": "电话",
+    "channelInApp": "应用内",
+    "markContacted": "标记为已联系",
+    "markCompleted": "标记为已完成",
+    "cancel": "取消",
+    "truncated": "正在显示 {{total}} 条回电请求中最早的 {{shown}} 条。处理完这些后将显示其余请求。",
+    "status": {
+      "pending": "待处理",
+      "contacted": "已联系",
+      "completed": "已完成",
+      "cancelled": "已取消",
+      "all": "全部"
+    }
+  },
+  "notificationPanel": {
+    "title": "通知",
+    "bellLabelUnread": "通知，{{count}} 条未读",
+    "unreadCount": "{{count}} 条未读",
+    "markAllRead": "全部标为已读",
+    "close": "关闭通知",
+    "loading": "正在加载通知...",
+    "emptyTitle": "您已查看全部通知",
+    "emptyBody": "新通知将显示在这里。",
+    "unread": "未读",
+    "markRead": "标为已读",
+    "markReadLabel": "标为已读：{{title}}",
+    "viewAll": "查看全部",
+    "preferences": "通知设置",
+    "loadFailedTitle": "无法加载通知",
+    "loadFailedBody": "这是加载问题，并非没有通知。请重试。",
+    "retry": "重试",
+    "markReadFailed": "该通知无法标为已读，因此仍为未读状态。请重试。"
   }
 }

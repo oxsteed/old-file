@@ -58677,5 +58677,45 @@
     "pagination": "Hiển thị {{from}} đến {{to}} trong số {{total}} công việc",
     "pagination.next": "Tiếp theo",
     "pagination.previous": "Trước"
+  },
+  "adminSupportCallbacks": {
+    "title": "Yêu cầu gọi lại",
+    "subtitle": "Người dùng yêu cầu gọi lại kèm khung giờ, múi giờ và kênh liên hệ. Ưu tiên trong ứng dụng; chỉ gọi điện khi được yêu cầu.",
+    "empty": "Không có yêu cầu gọi lại nào ở trạng thái này.",
+    "window": "Khung giờ",
+    "agent": "Nhân viên",
+    "unknownRequester": "Người yêu cầu không xác định",
+    "channelPhone": "Cuộc gọi điện thoại",
+    "channelInApp": "Trong ứng dụng",
+    "markContacted": "Đánh dấu đã liên hệ",
+    "markCompleted": "Đánh dấu hoàn thành",
+    "cancel": "Hủy",
+    "truncated": "Đang hiển thị {{shown}} yêu cầu gọi lại cũ nhất trong số {{total}}. Hãy xử lý các yêu cầu này để xem phần còn lại.",
+    "status": {
+      "pending": "Đang chờ",
+      "contacted": "Đã liên hệ",
+      "completed": "Đã hoàn thành",
+      "cancelled": "Đã hủy",
+      "all": "Tất cả"
+    }
+  },
+  "notificationPanel": {
+    "title": "Thông báo",
+    "bellLabelUnread": "Thông báo, {{count}} chưa đọc",
+    "unreadCount": "{{count}} chưa đọc",
+    "markAllRead": "Đánh dấu tất cả đã đọc",
+    "close": "Đóng thông báo",
+    "loading": "Đang tải thông báo...",
+    "emptyTitle": "Bạn đã xem hết",
+    "emptyBody": "Thông báo mới sẽ hiển thị tại đây.",
+    "unread": "Chưa đọc",
+    "markRead": "Đánh dấu đã đọc",
+    "markReadLabel": "Đánh dấu đã đọc: {{title}}",
+    "viewAll": "Xem tất cả",
+    "preferences": "Cài đặt thông báo",
+    "loadFailedTitle": "Không thể tải thông báo",
+    "loadFailedBody": "Đây là lỗi tải, không phải hộp thư trống. Vui lòng thử lại.",
+    "retry": "Thử lại",
+    "markReadFailed": "Không thể đánh dấu thông báo đó là đã đọc nên nó vẫn ở trạng thái chưa đọc. Vui lòng thử lại."
   }
 }

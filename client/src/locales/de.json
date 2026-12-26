@@ -58701,5 +58701,45 @@
     "pagination": "Anzeige von {{from}} bis {{to}} von {{total}} Aufträgen",
     "pagination.next": "Weiter",
     "pagination.previous": "Zurück"
+  },
+  "adminSupportCallbacks": {
+    "title": "Rückrufanfragen",
+    "subtitle": "Nutzer bitten um einen Rückruf mit Zeitfenster, Zeitzone und Kanal. Zuerst in der App; Telefon nur auf Wunsch.",
+    "empty": "Keine Rückrufanfragen mit diesem Status.",
+    "window": "Zeitfenster",
+    "agent": "Agent",
+    "unknownRequester": "Unbekannter Anfragender",
+    "channelPhone": "Telefonanruf",
+    "channelInApp": "In-App",
+    "markContacted": "Als kontaktiert markieren",
+    "markCompleted": "Als abgeschlossen markieren",
+    "cancel": "Abbrechen",
+    "truncated": "Es werden die ältesten {{shown}} von {{total}} Rückrufanfragen angezeigt. Arbeiten Sie diese ab, um den Rest einzublenden.",
+    "status": {
+      "pending": "Ausstehend",
+      "contacted": "Kontaktiert",
+      "completed": "Abgeschlossen",
+      "cancelled": "Abgebrochen",
+      "all": "Alle"
+    }
+  },
+  "notificationPanel": {
+    "title": "Benachrichtigungen",
+    "bellLabelUnread": "Benachrichtigungen, {{count}} ungelesen",
+    "unreadCount": "{{count}} ungelesen",
+    "markAllRead": "Alle als gelesen markieren",
+    "close": "Benachrichtigungen schließen",
+    "loading": "Benachrichtigungen werden geladen...",
+    "emptyTitle": "Sie sind auf dem neuesten Stand!",
+    "emptyBody": "Neue Benachrichtigungen erscheinen hier.",
+    "unread": "Ungelesen",
+    "markRead": "Als gelesen markieren",
+    "markReadLabel": "Als gelesen markieren: {{title}}",
+    "viewAll": "Alle ansehen",
+    "preferences": "Benachrichtigungseinstellungen",
+    "loadFailedTitle": "Benachrichtigungen konnten nicht geladen werden",
+    "loadFailedBody": "Dies ist ein Ladeproblem, kein leerer Posteingang. Versuchen Sie es erneut.",
+    "retry": "Erneut versuchen",
+    "markReadFailed": "Diese Benachrichtigung konnte nicht als gelesen markiert werden und ist daher weiterhin ungelesen. Versuchen Sie es erneut."
   }
 }

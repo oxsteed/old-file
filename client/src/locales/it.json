@@ -58677,5 +58677,45 @@
     "pagination": "Visualizzazione da {{from}} a {{to}} di {{total}} operazioni",
     "pagination.next": "Avanti",
     "pagination.previous": "Precedente"
+  },
+  "adminSupportCallbacks": {
+    "title": "Richieste di richiamata",
+    "subtitle": "Gli utenti richiedono una richiamata indicando fascia oraria, fuso orario e canale. Prima nell'app; telefonata solo se richiesta.",
+    "empty": "Nessuna richiesta di richiamata in questo stato.",
+    "window": "Fascia oraria",
+    "agent": "Agente",
+    "unknownRequester": "Richiedente sconosciuto",
+    "channelPhone": "Telefonata",
+    "channelInApp": "Nell'app",
+    "markContacted": "Segna come contattato",
+    "markCompleted": "Segna come completato",
+    "cancel": "Annulla",
+    "truncated": "Visualizzazione delle {{shown}} richieste di richiamata più vecchie su {{total}}. Elaborale per visualizzare le altre.",
+    "status": {
+      "pending": "In sospeso",
+      "contacted": "Contattato",
+      "completed": "Completato",
+      "cancelled": "Annullato",
+      "all": "Tutti"
+    }
+  },
+  "notificationPanel": {
+    "title": "Notifiche",
+    "bellLabelUnread": "Notifiche, {{count}} non lette",
+    "unreadCount": "{{count}} non lette",
+    "markAllRead": "Segna tutte come lette",
+    "close": "Chiudi notifiche",
+    "loading": "Caricamento notifiche...",
+    "emptyTitle": "Sei aggiornato su tutto",
+    "emptyBody": "Le nuove notifiche appariranno qui.",
+    "unread": "Non lette",
+    "markRead": "Segna come letta",
+    "markReadLabel": "Segna come letta: {{title}}",
+    "viewAll": "Vedi tutte",
+    "preferences": "Impostazioni di notifica",
+    "loadFailedTitle": "Impossibile caricare le notifiche",
+    "loadFailedBody": "È un problema di caricamento, non una casella vuota. Riprova.",
+    "retry": "Riprova",
+    "markReadFailed": "Impossibile segnare quella notifica come letta, quindi è ancora non letta. Riprova."
   }
 }

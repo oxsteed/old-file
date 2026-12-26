@@ -58676,5 +58676,45 @@
     "pagination": "Inaonyesha kazi {{from}} hadi {{to}} kati ya kazi {{total}}",
     "pagination.next": "Inayofuata",
     "pagination.previous": "Iliyotangulia"
+  },
+  "adminSupportCallbacks": {
+    "title": "Maombi ya kupigiwa simu",
+    "subtitle": "Watumiaji huomba kupigiwa simu tena wakiwa na dirisha, saa za eneo, na chaneli. Ndani ya programu kwanza; simu tu inapoulizwa.",
+    "empty": "Hakuna maombi ya kupigiwa simu katika hali hii.",
+    "window": "Dirisha",
+    "agent": "Wakala",
+    "unknownRequester": "Muombaji asiyejulikana",
+    "channelPhone": "Simu",
+    "channelInApp": "Ndani ya programu",
+    "markContacted": "Weka alama kuwa amewasiliana",
+    "markCompleted": "Weka alama kuwa kamili",
+    "cancel": "Ghairi",
+    "truncated": "Inaonyesha {{shown}} za zamani zaidi kati ya maombi {{total}} ya kupigiwa simu. Shughulikia haya ili kuonyesha yaliyobaki.",
+    "status": {
+      "pending": "Inasubiri",
+      "contacted": "Amewasiliana",
+      "completed": "Imekamilika",
+      "cancelled": "Imeghairiwa",
+      "all": "Zote"
+    }
+  },
+  "notificationPanel": {
+    "title": "Arifa",
+    "bellLabelUnread": "Arifa, {{count}} ambazo hazijasomwa",
+    "unreadCount": "{{count}} hazijasomwa",
+    "markAllRead": "Weka alama kuwa zote zimesomwa",
+    "close": "Funga arifa",
+    "loading": "Inapakia arifa...",
+    "emptyTitle": "Umesoma zote",
+    "emptyBody": "Arifa mpya zitaonekana hapa.",
+    "unread": "Hazijasomwa",
+    "markRead": "Weka alama kuwa imesomwa",
+    "markReadLabel": "Weka alama kuwa imesomwa: {{title}}",
+    "viewAll": "Tazama Zote",
+    "preferences": "Mipangilio ya Arifa",
+    "loadFailedTitle": "Arifa hazikuweza kupakia",
+    "loadFailedBody": "Hili ni tatizo la kupakia, si kisanduku kisicho na kitu. Jaribu tena.",
+    "retry": "Jaribu tena",
+    "markReadFailed": "Arifa hiyo haikuweza kuwekewa alama kuwa imesomwa, kwa hivyo bado haijasomwa. Jaribu tena."
   }
 }

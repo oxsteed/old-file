@@ -58677,5 +58677,45 @@
     "pagination": "Exibindo {{from}} a {{to}} de {{total}} trabalhos",
     "pagination.next": "Próximo",
     "pagination.previous": "Anterior"
+  },
+  "adminSupportCallbacks": {
+    "title": "Solicitações de ligação de retorno",
+    "subtitle": "Os usuários pedem uma ligação de retorno com uma janela, um fuso horário e um canal. Primeiro no aplicativo; por telefone somente quando solicitado.",
+    "empty": "Nenhuma solicitação de ligação de retorno neste status.",
+    "window": "Janela",
+    "agent": "Atendente",
+    "unknownRequester": "Solicitante desconhecido",
+    "channelPhone": "Ligação telefônica",
+    "channelInApp": "No aplicativo",
+    "markContacted": "Marcar como contatado",
+    "markCompleted": "Marcar como concluído",
+    "cancel": "Cancelar",
+    "truncated": "Mostrando as {{shown}} mais antigas de {{total}} solicitações de ligação de retorno. Trabalhe nelas para revelar o restante.",
+    "status": {
+      "pending": "Pendente",
+      "contacted": "Contatado",
+      "completed": "Concluído",
+      "cancelled": "Cancelado",
+      "all": "Todos"
+    }
+  },
+  "notificationPanel": {
+    "title": "Notificações",
+    "bellLabelUnread": "Notificações, {{count}} não lidas",
+    "unreadCount": "{{count}} não lidas",
+    "markAllRead": "Marcar todas como lidas",
+    "close": "Fechar notificações",
+    "loading": "Carregando notificações...",
+    "emptyTitle": "Você está em dia",
+    "emptyBody": "Novas notificações aparecerão aqui.",
+    "unread": "Não lidas",
+    "markRead": "Marcar como lida",
+    "markReadLabel": "Marcar como lida: {{title}}",
+    "viewAll": "Ver tudo",
+    "preferences": "Configurações de notificação",
+    "loadFailedTitle": "Não foi possível carregar as notificações",
+    "loadFailedBody": "Isso é um problema de carregamento, não uma caixa de entrada vazia. Tente novamente.",
+    "retry": "Tentar novamente",
+    "markReadFailed": "Não foi possível marcar essa notificação como lida, então ela continua não lida. Tente novamente."
   }
 }

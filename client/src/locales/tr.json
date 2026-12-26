@@ -58702,5 +58702,45 @@
     "pagination": "{{total}} işten {{from}} - {{to}} arası gösteriliyor",
     "pagination.next": "Sonraki",
     "pagination.previous": "Önceki"
+  },
+  "adminSupportCallbacks": {
+    "title": "Geri arama istekleri",
+    "subtitle": "Kullanıcılar bir zaman aralığı, saat dilimi ve kanal belirterek geri arama ister. Önce uygulama içi; telefon yalnızca istendiğinde.",
+    "empty": "Bu durumda geri arama isteği yok.",
+    "window": "Zaman aralığı",
+    "agent": "Temsilci",
+    "unknownRequester": "Bilinmeyen talep sahibi",
+    "channelPhone": "Telefon araması",
+    "channelInApp": "Uygulama içi",
+    "markContacted": "İletişim kuruldu olarak işaretle",
+    "markCompleted": "Tamamlandı olarak işaretle",
+    "cancel": "İptal",
+    "truncated": "{{total}} geri arama isteğinin en eski {{shown}} tanesi gösteriliyor. Geri kalanını görmek için bunları tamamlayın.",
+    "status": {
+      "pending": "Beklemede",
+      "contacted": "İletişim kuruldu",
+      "completed": "Tamamlandı",
+      "cancelled": "İptal edildi",
+      "all": "Tümü"
+    }
+  },
+  "notificationPanel": {
+    "title": "Bildirimler",
+    "bellLabelUnread": "Bildirimler, {{count}} okunmamış",
+    "unreadCount": "{{count}} okunmamış",
+    "markAllRead": "Tümünü okundu işaretle",
+    "close": "Bildirimleri kapat",
+    "loading": "Bildirimler yükleniyor...",
+    "emptyTitle": "Her şeyi yakaladınız",
+    "emptyBody": "Yeni bildirimler burada görünecek.",
+    "unread": "Okunmamış",
+    "markRead": "Okundu olarak işaretle",
+    "markReadLabel": "Okundu olarak işaretle: {{title}}",
+    "viewAll": "Tümünü görüntüle",
+    "preferences": "Bildirim ayarları",
+    "loadFailedTitle": "Bildirimler yüklenemedi",
+    "loadFailedBody": "Bu bir yükleme sorunudur, boş bir gelen kutusu değil. Tekrar deneyin.",
+    "retry": "Tekrar deneyin",
+    "markReadFailed": "Bu bildirim okundu olarak işaretlenemedi, bu yüzden hâlâ okunmamış durumda. Tekrar deneyin."
   }
 }

@@ -58676,5 +58676,45 @@
     "pagination": "{{total}}件のジョブのうち{{from}}から{{to}}を表示しています",
     "pagination.next": "次へ",
     "pagination.previous": "前へ"
+  },
+  "adminSupportCallbacks": {
+    "title": "コールバックリクエスト",
+    "subtitle": "ユーザーは希望時間帯、タイムゾーン、連絡手段を指定してコールバックをリクエストします。まずアプリ内連絡を行い、電話はリクエストされた場合のみ使用します。",
+    "empty": "このステータスのコールバックリクエストはありません。",
+    "window": "希望時間帯",
+    "agent": "エージェント",
+    "unknownRequester": "不明なリクエスト者",
+    "channelPhone": "電話",
+    "channelInApp": "アプリ内",
+    "markContacted": "連絡済みにする",
+    "markCompleted": "完了にする",
+    "cancel": "キャンセル",
+    "truncated": "全{{total}}件のコールバックリクエストのうち、古い順に{{shown}}件を表示しています。これらに対応すると残りが表示されます。",
+    "status": {
+      "pending": "保留中",
+      "contacted": "連絡済み",
+      "completed": "完了",
+      "cancelled": "キャンセル済み",
+      "all": "すべて"
+    }
+  },
+  "notificationPanel": {
+    "title": "通知",
+    "bellLabelUnread": "通知、未読{{count}}件",
+    "unreadCount": "未読{{count}}件",
+    "markAllRead": "すべて既読にする",
+    "close": "通知を閉じる",
+    "loading": "通知を読み込み中...",
+    "emptyTitle": "すべて確認済みです",
+    "emptyBody": "新しい通知はここに表示されます。",
+    "unread": "未読",
+    "markRead": "既読にする",
+    "markReadLabel": "既読にする：{{title}}",
+    "viewAll": "すべての通知を見る",
+    "preferences": "通知設定",
+    "loadFailedTitle": "通知を読み込めませんでした",
+    "loadFailedBody": "これは受信トレイが空なのではなく、読み込みの問題です。もう一度お試しください。",
+    "retry": "もう一度試す",
+    "markReadFailed": "その通知を既読にできなかったため、未読のままです。もう一度お試しください。"
   }
 }

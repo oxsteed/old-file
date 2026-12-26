@@ -58702,5 +58702,45 @@
     "pagination": "Menampilkan {{from}} sampai {{to}} dari {{total}} tugas",
     "pagination.next": "Berikutnya",
     "pagination.previous": "Sebelumnya"
+  },
+  "adminSupportCallbacks": {
+    "title": "Permintaan panggilan balik",
+    "subtitle": "Pengguna meminta panggilan balik dengan jendela waktu, zona waktu, dan saluran. Di dalam aplikasi terlebih dahulu; telepon hanya bila diminta.",
+    "empty": "Tidak ada permintaan panggilan balik dengan status ini.",
+    "window": "Jendela waktu",
+    "agent": "Agen",
+    "unknownRequester": "Peminta tidak dikenal",
+    "channelPhone": "Panggilan telepon",
+    "channelInApp": "Dalam aplikasi",
+    "markContacted": "Tandai telah dihubungi",
+    "markCompleted": "Tandai selesai",
+    "cancel": "Batal",
+    "truncated": "Menampilkan {{shown}} permintaan panggilan balik tertua dari {{total}}. Kerjakan ini untuk menampilkan sisanya.",
+    "status": {
+      "pending": "Menunggu",
+      "contacted": "Telah dihubungi",
+      "completed": "Selesai",
+      "cancelled": "Dibatalkan",
+      "all": "Semua"
+    }
+  },
+  "notificationPanel": {
+    "title": "Notifikasi",
+    "bellLabelUnread": "Notifikasi, {{count}} belum dibaca",
+    "unreadCount": "{{count}} belum dibaca",
+    "markAllRead": "Tandai semua dibaca",
+    "close": "Tutup notifikasi",
+    "loading": "Memuat notifikasi...",
+    "emptyTitle": "Anda sudah mengikuti semua",
+    "emptyBody": "Notifikasi baru akan muncul di sini.",
+    "unread": "Belum dibaca",
+    "markRead": "Tandai sebagai dibaca",
+    "markReadLabel": "Tandai sebagai dibaca: {{title}}",
+    "viewAll": "Lihat semua",
+    "preferences": "Pengaturan Notifikasi",
+    "loadFailedTitle": "Notifikasi tidak dapat dimuat",
+    "loadFailedBody": "Ini masalah pemuatan, bukan kotak masuk kosong. Coba lagi.",
+    "retry": "Coba lagi",
+    "markReadFailed": "Notifikasi tersebut tidak dapat ditandai sebagai dibaca, jadi masih belum dibaca. Coba lagi."
   }
 }

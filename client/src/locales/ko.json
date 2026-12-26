@@ -58677,5 +58677,45 @@
     "pagination": "{{total}}개 작업 중 {{from}}~{{to}} 표시 중",
     "pagination.next": "다음",
     "pagination.previous": "이전"
+  },
+  "adminSupportCallbacks": {
+    "title": "콜백 요청",
+    "subtitle": "사용자는 원하는 시간 구간, 시간대, 채널을 지정해 콜백을 요청합니다. 인앱을 우선으로 하며, 전화는 요청한 경우에만 사용합니다.",
+    "empty": "이 상태의 콜백 요청이 없습니다.",
+    "window": "시간 구간",
+    "agent": "상담원",
+    "unknownRequester": "알 수 없는 요청자",
+    "channelPhone": "전화 통화",
+    "channelInApp": "인앱",
+    "markContacted": "연락 완료로 표시",
+    "markCompleted": "완료로 표시",
+    "cancel": "취소",
+    "truncated": "콜백 요청 {{total}}개 중 가장 오래된 {{shown}}개를 표시하고 있습니다. 이 항목들을 처리하면 나머지가 표시됩니다.",
+    "status": {
+      "pending": "대기 중",
+      "contacted": "연락 완료",
+      "completed": "완료됨",
+      "cancelled": "취소됨",
+      "all": "전체"
+    }
+  },
+  "notificationPanel": {
+    "title": "알림",
+    "bellLabelUnread": "알림, 읽지 않은 알림 {{count}}개",
+    "unreadCount": "읽지 않은 알림 {{count}}개",
+    "markAllRead": "모두 읽음으로 표시",
+    "close": "알림 닫기",
+    "loading": "알림을 로드 중...",
+    "emptyTitle": "모두 확인했습니다",
+    "emptyBody": "새 알림이 여기에 표시됩니다.",
+    "unread": "읽지 않음",
+    "markRead": "읽음으로 표시",
+    "markReadLabel": "읽음으로 표시: {{title}}",
+    "viewAll": "모두 보기",
+    "preferences": "알림 설정",
+    "loadFailedTitle": "알림을 로드할 수 없습니다",
+    "loadFailedBody": "받은편지함이 비어 있는 것이 아니라 로드 문제입니다. 다시 시도해 주세요.",
+    "retry": "다시 시도",
+    "markReadFailed": "해당 알림을 읽음으로 표시할 수 없어 아직 읽지 않은 상태로 남아 있습니다. 다시 시도해 주세요."
   }
 }
