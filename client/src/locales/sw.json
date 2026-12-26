@@ -24074,7 +24074,11 @@
       "notesLabel": "Vidokezo vya rufaa hii",
       "notesPlaceholder": "Nasa madokezo ya uvumbuzi, muktadha wa soko la ndani, hatua zinazofuata na chochote OxSteed kinafaa kujua.",
       "targetMarketLabel": "Soko lengwa",
-      "targetMarketMissing": "Haijatolewa"
+      "targetMarketMissing": "Haijatolewa",
+      "acceptButton": "Kubali rufaa",
+      "declineButton": "Kataa rufaa",
+      "confirmDeclineButton": "Bofya tena kukataa",
+      "cancelDeclineButton": "Weka rufaa"
     },
     "referralStatus": {
       "assigned": "Imekabidhiwa",
@@ -24086,7 +24090,8 @@
       "won": "Ameshinda",
       "lost": "Imepotea",
       "completed": "Imekamilika",
-      "paused": "Imesitishwa"
+      "paused": "Imesitishwa",
+      "declined": "Imekataliwa"
     },
     "profile": {
       "fields": {
@@ -24113,7 +24118,9 @@
         "yearsExperience": "Uzoefu wa miaka",
         "defaultCut": "Chaguo-msingi OxSteed kata (bps)",
         "referralLimit": "Kikomo cha rufaa",
-        "minimumPackageCents": "Kima cha chini cha senti za kifurushi"
+        "minimumPackageCents": "Kima cha chini cha senti za kifurushi",
+        "defaultMeetingLink": "Kiungo chaguomsingi cha mkutano",
+        "defaultMeetingLinkPlaceholder": "https://zoom.us/j/..."
       },
       "toggles": {
         "acceptingReferrals": "Kukubali rufaa",
@@ -24138,6 +24145,164 @@
       "step2Body": "Sehemu ya rufaa ya OxSteed iliyokubaliwa inakiliwa kwenye uongozi wakati wa kazi, kwa hivyo sehemu yako na ushiriki wa jukwaa zisalie kufungwa kwa rufaa hiyo.",
       "step3Title": "3. Utekelezaji wa bomba",
       "step3Body": "Tumia dashibodi yako kuhamisha vidokezo kutoka utangulizi hadi ugunduzi, pendekezo, uchumba na ukamilisho huku ukiendelea kujua OxSteed."
+    },
+    "readiness": {
+      "label": "Utayari wa kazi",
+      "title": "Uko tayari kupokea kazi?",
+      "ready": "Tayari",
+      "notReady": "Bado hujawa tayari",
+      "pendingApproval": "Wasifu wako unasubiri idhini ya msimamizi. Utaonekana katika ulinganishaji na kwenye wasifu wako wa umma mara utakapoidhinishwa.",
+      "declined": "Wasifu wako umekataliwa. Maelezo ya mkaguzi: {{note}}",
+      "hint": "Kamilisha kila kipengee ili uonekane kwa wateja na ustahiki ulinganishaji.",
+      "items": {
+        "profileComplete": "Wasifu umekamilika: kichwa, maelezo mafupi, utaalamu, maeneo ya huduma, na lugha",
+        "specialtiesDeclared": "Angalau utaalamu mmoja umetangazwa",
+        "availabilitySet": "Upatikanaji umewekwa kwa angalau siku moja",
+        "pricingSet": "Bei ya chini ya kifurushi imewekwa",
+        "profileApproved": "Wasifu umeidhinishwa na msimamizi"
+      },
+      "declinedReapply": "Sasisha wasifu wako kwa mabadiliko muhimu na uhifadhi ili uombe tena."
+    },
+    "pricing": {
+      "label": "Bei zako",
+      "minimum": "Bei ya chini ya kifurushi: {{amount}}",
+      "cut": "Kato la rufaa la OxSteed: {{percent}}%",
+      "cutFloor": "Kato la chini la OxSteed: {{percent}}% (limewekwa na OxSteed)",
+      "cutEffective": "Kato linalotumika kwa rufaa mpya: {{percent}}%",
+      "cutPending": "Ombi lako la kato la {{percent}}% linasubiri idhini ya msimamizi. Kato lako la sasa linabaki {{currentPercent}}% hadi wakati huo.",
+      "cutFloorHint": "Kato la OxSteed haliwezi kushuka chini ya {{percent}}% bila idhini ya msimamizi. Kuhifadhi thamani ya chini hutuma ombi badala yake.",
+      "limit": "Kikomo cha rufaa zinazoendelea: {{count}}",
+      "viewPublic": "Tazama wasifu wako wa umma",
+      "minPackageFloor": "Kiwango cha chini cha kifurushi: {{amount}}",
+      "currencyLabel": "Sarafu ya bei ya chini ya kifurushi",
+      "currencyHint": "Bei yako ya chini huhifadhiwa na kuonyeshwa katika sarafu hii. Ulinganishaji huibadilisha kwa kiwango cha ubadilishaji (FX) kilichotangazwa.",
+      "currencyNotice": "Bei yako ya chini ya kifurushi imehifadhiwa katika USD. Awali iliandikwa katika sarafu yako ya nyumbani huku ulinganishaji ukiitekeleza kama USD, kwa hivyo imebaki kama USD. Ikiwa ulimaanisha kiasi katika sarafu yako ya nyumbani, weka upya kiasi hicho na uchague sarafu hiyo hapo juu.",
+      "referralLimitCap": "Kiwango cha juu cha kikomo cha rufaa: {{count}}"
+    },
+    "portfolio": {
+      "label": "Kazi za mfano",
+      "title": "Mifano ya kazi",
+      "description": "Ongeza mifano ya kazi kwenye wasifu wako. Vipengee vya umma huonekana kwenye wasifu wako wa umma wa utaalamu; vipengee vilivyofichwa hubaki katika eneo hili la kazi.",
+      "loading": "Inapakia kazi za mfano…",
+      "loadError": "Kazi za mfano hazikuweza kupakiwa.",
+      "saveError": "Kipengee cha kazi za mfano hakikuweza kuhifadhiwa.",
+      "removeError": "Kipengee cha kazi za mfano hakikuweza kuondolewa.",
+      "empty": "Hakuna vipengee vya kazi za mfano bado. Ongeza mfano wa kazi hapa chini.",
+      "visiblePublic": "Ya umma",
+      "hidden": "Imefichwa",
+      "hiddenByDefault": "Vipengee vipya huanza vimefichwa. Chagua Ya umma unapotaka kipengee kiwe kwenye wasifu wako wa umma.",
+      "edit": "Hariri",
+      "remove": "Ondoa",
+      "editTitle": "Hariri kipengee cha kazi za mfano",
+      "addTitle": "Ongeza kipengee cha kazi za mfano",
+      "add": "Ongeza kipengee",
+      "saveChanges": "Hifadhi mabadiliko",
+      "fields": {
+        "title": "Kichwa",
+        "description": "Maelezo",
+        "link": "Kiungo cha kazi (https://…)",
+        "image": "URL ya picha (https://…)",
+        "visibility": "Uonekanaji",
+        "order": "Mpangilio"
+      }
+    },
+    "screening": {
+      "title": "Kagua swali hili",
+      "show": "Onyesha",
+      "hide": "Ficha",
+      "loading": "Inapakia…",
+      "loadError": "Imeshindwa kupakia ukaguzi.",
+      "saveError": "Imeshindwa kuhifadhi.",
+      "fitTitle": "Tathmini ya ufaafu",
+      "fitHint": "Ni ushauri tu. Tathmini ya ufaafu haizuii kamwe kupanga ratiba au kukubali rufaa.",
+      "fitBudget": "Ufaafu wa bajeti",
+      "fitScope": "Ufaafu wa wigo",
+      "fitTiming": "Ufaafu wa muda",
+      "fitOverall": "Ufaafu wa jumla",
+      "fitDecision": "Uamuzi",
+      "fitDecisionFit": "Inafaa vizuri",
+      "fitDecisionNoFit": "Haifai",
+      "fitDecisionNeedsInfo": "Inahitaji maelezo zaidi",
+      "fitNotes": "Maelezo",
+      "fitNotesPlaceholder": "Kwa nini hii inafaa au haifai.",
+      "fitSave": "Hifadhi tathmini ya ufaafu",
+      "fitSaved": "Tathmini ya ufaafu imehifadhiwa.",
+      "conflictTitle": "Migongano ya maslahi",
+      "conflictBlocks": "Migongano iliyo wazi huzuia kusonga mbele kwa rufaa hii hadi uisafishe au uikatae rufaa.",
+      "conflictHas": "Nina migongano ya maslahi na swali hili",
+      "conflictDescription": "Maelezo",
+      "conflictDescriptionPlaceholder": "Eleza migongano, kwa mfano mteja anayeshindana au uhusiano wa kibinafsi.",
+      "conflictSave": "Hifadhi tamko",
+      "conflictSaved": "Tamko la migongano limehifadhiwa.",
+      "replyTitle": "Jibu swali",
+      "replyTemplate": "Kiolezo",
+      "replyTemplateCustom": "Ujumbe maalum",
+      "replySubject": "Mada",
+      "replyBody": "Ujumbe",
+      "replySend": "Tuma jibu",
+      "replySent": "Jibu limetumwa.",
+      "messagesTitle": "Historia ya ujumbe",
+      "messagesEmpty": "Hakuna ujumbe bado.",
+      "messageFromConsultant": "Kutoka kwako",
+      "messageFromTeam": "Kutoka kwa timu ya OxSteed",
+      "conflictClearanceReason": "Kwa nini migongano hii imesafishwa?",
+      "conflictClearanceReasonPlaceholder": "Kwa mfano, kazi iliyokuwa ikishindana iliisha. Sababu hii imerekodiwa.",
+      "conflictRequired": "Tamko la migongano linahitajika kabla ya kukubali au kusongesha rufaa hii mbele. Hifadhi moja hapa kwanza."
+    },
+    "payouts": {
+      "label": "Malipo",
+      "title": "Malipo ya ushauri katika OxSteed Credit",
+      "description": "Kazi inapokamilika, sehemu yako hulipwa kiotomatiki katika OxSteed Credit. Malipo ambayo bado hayawezi kusonga hubaki yakionekana hapa pamoja na sababu yake hadi yatakaposafishwa.",
+      "paidTotal": "Imelipwa hadi sasa",
+      "loading": "Inapakia malipo…",
+      "unknownEngagement": "Kazi ya uzinduzi wa biashara",
+      "pendingNote": "Malipo yanashughulikiwa.",
+      "emptyTitle": "Hakuna malipo bado",
+      "emptyDescription": "Kazi zilizokamilika hulipa hapa kiotomatiki katika OxSteed Credit.",
+      "status": {
+        "pending": "Inasubiri",
+        "paid": "Imelipwa",
+        "parked": "Inangoja",
+        "failed": "Inahitaji uangalizi"
+      }
+    },
+    "sessions": {
+      "label": "Miadi",
+      "title": "Vipindi vyako",
+      "description": "Miadi iliyothibitishwa na wateja, ikijumuisha mapendekezo ya kupanga upya, mahudhurio, na kughairi.",
+      "loading": "Inapakia vipindi…",
+      "emptyTitle": "Hakuna vipindi bado",
+      "emptyDescription": "Mteja akishaweka kipindi na wewe, kitaonekana hapa pamoja na muda wake, mapendekezo, na mahudhurio.",
+      "clientFallback": "Mteja",
+      "pendingProposals": "Imependekezwa kupangwa upya",
+      "proposedBy": "Imependekezwa na {{role}}",
+      "status": {
+        "pending_confirmation": "Inasubiri uthibitisho",
+        "confirmed": "Imethibitishwa",
+        "completed": "Imekamilika",
+        "no_show": "Hakutokea",
+        "cancelled": "Imeghairiwa"
+      }
+    },
+    "engagements": {
+      "label": "Kazi",
+      "title": "Ubao wa hatua muhimu",
+      "description": "Kazi inayoendelea na wateja wako: hatua muhimu, rasimu, na nyaraka."
+    },
+    "sessionPayouts": {
+      "label": "Malipo ya vipindi",
+      "title": "Malipo ya vipindi, yanayolipwa kwa mikono",
+      "description": "Kipindi kinapokamilika, sehemu yako hurekodiwa kama inayolipwa. Msimamizi huilipa kwa mikono baada ya wasimamizi wawili kuidhinisha; hakuna kinachosonga kiotomatiki. Sehemu inayosubiri imekokotolewa, haijalipwa.",
+      "settledTotal": "Imelipwa hadi sasa",
+      "loading": "Inapakia malipo ya vipindi…",
+      "unknownSession": "Kipindi cha ushauri",
+      "pendingNote": "Sehemu yako imerekodiwa na inasubiri msimamizi ailipie kwa mikono.",
+      "emptyTitle": "Hakuna malipo ya vipindi bado",
+      "emptyDescription": "Vipindi vilivyokamilika hurekodi sehemu yako hapa, na msimamizi huilipa kwa mikono.",
+      "status": {
+        "pending": "Inasubiri kulipwa",
+        "paid": "Imelipwa"
+      }
     }
   },
   "learn": {

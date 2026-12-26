@@ -24213,7 +24213,11 @@
       "notesLabel": "Bu yönlendirme için notlar",
       "notesPlaceholder": "Keşif notlarını, yerel pazar bağlamını, sonraki adımları ve OxSteed'in bilmesi gereken her şeyi kaydedin.",
       "targetMarketLabel": "Hedef pazar",
-      "targetMarketMissing": "Sağlanmadı"
+      "targetMarketMissing": "Sağlanmadı",
+      "acceptButton": "Yönlendirmeyi kabul et",
+      "declineButton": "Yönlendirmeyi reddet",
+      "confirmDeclineButton": "Reddetmek için tekrar tıklayın",
+      "cancelDeclineButton": "Yönlendirmeyi koru"
     },
     "referralStatus": {
       "assigned": "Atandı",
@@ -24225,7 +24229,8 @@
       "won": "Kazanıldı",
       "lost": "Kaybedildi",
       "completed": "Tamamlandı",
-      "paused": "Duraklatıldı"
+      "paused": "Duraklatıldı",
+      "declined": "Reddedildi"
     },
     "profile": {
       "fields": {
@@ -24252,7 +24257,9 @@
         "yearsExperience": "Deneyim yılı",
         "defaultCut": "Varsayılan OxSteed kesintisi (bps)",
         "referralLimit": "Yönlendirme limiti",
-        "minimumPackageCents": "Minimum paket cent"
+        "minimumPackageCents": "Minimum paket cent",
+        "defaultMeetingLink": "Varsayılan toplantı bağlantısı",
+        "defaultMeetingLinkPlaceholder": "https://zoom.us/j/..."
       },
       "toggles": {
         "acceptingReferrals": "Yönlendirme kabul ediliyor",
@@ -24277,6 +24284,164 @@
       "step2Body": "Anlaşılan OxSteed yönlendirme kesintisi atama sırasında adaya kopyalanır; böylece payınız ve platform payı o yönlendirme için kilitlenir.",
       "step3Title": "3. Hat uygulaması",
       "step3Body": "Lidleri tanışmadan keşfe, teklife, anlaşmaya ve tamamlamaya taşımak için panelinizi kullanın; OxSteed'i de döngüde tutun."
+    },
+    "readiness": {
+      "label": "Hazır olma durumu",
+      "title": "Çalışma almaya hazır mısınız?",
+      "ready": "Hazır",
+      "notReady": "Henüz hazır değil",
+      "pendingApproval": "Profiliniz yönetici onayını bekliyor. Onaylandığında eşleştirmede ve herkese açık profilinizde görüneceksiniz.",
+      "declined": "Profiliniz reddedildi. İnceleyen notu: {{note}}",
+      "hint": "Müşterilere görünür olmak ve eşleştirme için uygun olmak için her öğeyi tamamlayın.",
+      "items": {
+        "profileComplete": "Profil tamamlandı: başlık, biyografi, uzmanlıklar, kapsama ve diller",
+        "specialtiesDeclared": "En az bir uzmanlık belirtildi",
+        "availabilitySet": "En az bir gün için müsaitlik ayarlandı",
+        "pricingSet": "Minimum paket fiyatı ayarlandı",
+        "profileApproved": "Profil bir yönetici tarafından onaylandı"
+      },
+      "declinedReapply": "Profilinizi önemli değişikliklerle güncelleyin ve tekrar başvurmak için kaydedin."
+    },
+    "pricing": {
+      "label": "Fiyatlandırmanız",
+      "minimum": "Minimum paket fiyatı: {{amount}}",
+      "cut": "OxSteed yönlendirme kesintisi: %{{percent}}",
+      "cutFloor": "Minimum OxSteed kesintisi: %{{percent}} (OxSteed tarafından belirlenir)",
+      "cutEffective": "Yeni yönlendirmelere uygulanan kesinti: %{{percent}}",
+      "cutPending": "%{{percent}} kesinti talebiniz yönetici onayını bekliyor. O zamana kadar mevcut kesintiniz %{{currentPercent}} olarak kalır.",
+      "cutFloorHint": "OxSteed kesintisi, yönetici onayı olmadan %{{percent}} oranının altına inemez. Daha düşük bir değer kaydetmek bunun yerine bir talep gönderir.",
+      "limit": "Aktif yönlendirme limiti: {{count}}",
+      "viewPublic": "Herkese açık profilinizi görüntüleyin",
+      "minPackageFloor": "Minimum paket alt sınırı: {{amount}}",
+      "currencyLabel": "Minimum paket fiyatı para birimi",
+      "currencyHint": "Minimum tutarınız bu para biriminde saklanır ve gösterilir. Eşleştirme, bunu yayınlanan döviz kuruyla dönüştürür.",
+      "currencyNotice": "Minimum paket fiyatınız USD olarak saklanıyor. Daha önce ana para biriminizde etiketleniyordu ancak eşleştirme bunu USD olarak uyguluyordu; bu nedenle USD olarak korundu. Tutarı ana para biriminizde kastettiyseniz, tutarı yeniden ayarlayın ve yukarıdan o para birimini seçin.",
+      "referralLimitCap": "Yönlendirme limiti üst sınırı: {{count}}"
+    },
+    "portfolio": {
+      "label": "Portföy",
+      "title": "Çalışma örnekleri",
+      "description": "Profilinize çalışma örnekleri ekleyin. Herkese açık öğeler, herkese açık uzmanlık profilinizde görünür; gizli öğeler bu çalışma alanında kalır.",
+      "loading": "Portföy yükleniyor…",
+      "loadError": "Portföy yüklenemedi.",
+      "saveError": "Portföy öğesi kaydedilemedi.",
+      "removeError": "Portföy öğesi kaldırılamadı.",
+      "empty": "Henüz portföy öğesi yok. Aşağıya bir çalışma örneği ekleyin.",
+      "visiblePublic": "Herkese açık",
+      "hidden": "Gizli",
+      "hiddenByDefault": "Yeni öğeler gizli başlar. Bir öğenin herkese açık profilinizde olmasını istediğinizde Herkese açık seçeneğini belirleyin.",
+      "edit": "Düzenle",
+      "remove": "Kaldır",
+      "editTitle": "Portföy öğesini düzenle",
+      "addTitle": "Portföy öğesi ekle",
+      "add": "Öğe ekle",
+      "saveChanges": "Değişiklikleri kaydet",
+      "fields": {
+        "title": "Başlık",
+        "description": "Açıklama",
+        "link": "Çalışmanın bağlantısı (https://…)",
+        "image": "Görsel URL'si (https://…)",
+        "visibility": "Görünürlük",
+        "order": "Sıra"
+      }
+    },
+    "screening": {
+      "title": "Bu başvuruyu inceleyin",
+      "show": "Göster",
+      "hide": "Gizle",
+      "loading": "Yükleniyor…",
+      "loadError": "İnceleme yüklenemedi.",
+      "saveError": "Kaydedilemedi.",
+      "fitTitle": "Uygunluk değerlendirmesi",
+      "fitHint": "Yalnızca tavsiye niteliğindedir. Uygunluk değerlendirmesi, planlamayı veya yönlendirmeyi kabul etmeyi asla engellemez.",
+      "fitBudget": "Bütçe uygunluğu",
+      "fitScope": "Kapsam uygunluğu",
+      "fitTiming": "Zamanlama uygunluğu",
+      "fitOverall": "Genel uygunluk",
+      "fitDecision": "Karar",
+      "fitDecisionFit": "Uygun",
+      "fitDecisionNoFit": "Uygun değil",
+      "fitDecisionNeedsInfo": "Daha fazla bilgi gerekli",
+      "fitNotes": "Notlar",
+      "fitNotesPlaceholder": "Bunun neden uygun olduğunu veya olmadığını belirtin.",
+      "fitSave": "Uygunluk değerlendirmesini kaydet",
+      "fitSaved": "Uygunluk değerlendirmesi kaydedildi.",
+      "conflictTitle": "Çıkar çatışması",
+      "conflictBlocks": "Açık bir çıkar çatışması, siz bunu giderene veya yönlendirmeyi reddedene kadar bu yönlendirmenin ilerlemesini engeller.",
+      "conflictHas": "Bu başvuruyla ilgili bir çıkar çatışmam var",
+      "conflictDescription": "Açıklama",
+      "conflictDescriptionPlaceholder": "Çatışmayı açıklayın; örneğin rakip bir müşteri veya kişisel bir ilişki.",
+      "conflictSave": "Beyanı kaydet",
+      "conflictSaved": "Çıkar çatışması beyanı kaydedildi.",
+      "replyTitle": "Başvuruyu yanıtlayın",
+      "replyTemplate": "Şablon",
+      "replyTemplateCustom": "Özel mesaj",
+      "replySubject": "Konu",
+      "replyBody": "Mesaj",
+      "replySend": "Yanıtı gönder",
+      "replySent": "Yanıt gönderildi.",
+      "messagesTitle": "Mesaj geçmişi",
+      "messagesEmpty": "Henüz mesaj yok.",
+      "messageFromConsultant": "Sizden",
+      "messageFromTeam": "OxSteed ekibinden",
+      "conflictClearanceReason": "Bu çatışma neden giderildi?",
+      "conflictClearanceReasonPlaceholder": "Örneğin, rakip çalışma sona erdi. Bu gerekçe kaydedilir.",
+      "conflictRequired": "Bu yönlendirmeyi kabul etmeden veya ilerletmeden önce bir çıkar çatışması beyanı gereklidir. Önce buraya bir tane kaydedin."
+    },
+    "payouts": {
+      "label": "Ödemeler",
+      "title": "OxSteed Credit ile danışmanlık ödemeleri",
+      "description": "Bir çalışma tamamlandığında payınız otomatik olarak OxSteed Credit ile ödenir. Henüz ilerleyemeyen bir ödeme, gerçekleşene kadar gerekçesiyle birlikte burada görünür kalır.",
+      "paidTotal": "Bugüne kadar ödenen",
+      "loading": "Ödemeler yükleniyor…",
+      "unknownEngagement": "İş kurulum çalışması",
+      "pendingNote": "Ödeme işleniyor.",
+      "emptyTitle": "Henüz ödeme yok",
+      "emptyDescription": "Tamamlanan çalışmaların ödemeleri burada otomatik olarak OxSteed Credit ile yapılır.",
+      "status": {
+        "pending": "Bekliyor",
+        "paid": "Ödendi",
+        "parked": "Beklemede",
+        "failed": "İlgi gerekiyor"
+      }
+    },
+    "sessions": {
+      "label": "Randevular",
+      "title": "Oturumlarınız",
+      "description": "Yeniden planlama önerileri, katılım ve iptal dahil, müşterilerle onaylanmış randevular.",
+      "loading": "Oturumlar yükleniyor…",
+      "emptyTitle": "Henüz oturum yok",
+      "emptyDescription": "Bir müşteri sizinle bir oturum ayırtığında, saati, önerileri ve katılımıyla birlikte burada görünecektir.",
+      "clientFallback": "Müşteri",
+      "pendingProposals": "Yeniden planlama önerildi",
+      "proposedBy": "Öneren: {{role}}",
+      "status": {
+        "pending_confirmation": "Onay bekliyor",
+        "confirmed": "Onaylandı",
+        "completed": "Tamamlandı",
+        "no_show": "Gelmedi",
+        "cancelled": "İptal edildi"
+      }
+    },
+    "engagements": {
+      "label": "Çalışmalar",
+      "title": "Kilometre taşı panosu",
+      "description": "Müşterilerinizle devam eden çalışmalar: kilometre taşları, taslaklar ve belgeler."
+    },
+    "sessionPayouts": {
+      "label": "Oturum ödemeleri",
+      "title": "Oturum ödemeleri, manuel olarak ödenir",
+      "description": "Bir oturum tamamlandığında payınız ödenecek tutar olarak kaydedilir. İki yönetici onayladıktan sonra bir yönetici bunu manuel olarak öder; hiçbir şey otomatik olarak ilerlemez. Bekleyen bir pay hesaplanmıştır, ödenmemiştir.",
+      "settledTotal": "Bugüne kadar ödenen",
+      "loading": "Oturum ödemeleri yükleniyor…",
+      "unknownSession": "Danışmanlık oturumu",
+      "pendingNote": "Payınız kaydedildi ve bir yöneticinin manuel olarak ödemesini bekliyor.",
+      "emptyTitle": "Henüz oturum ödemesi yok",
+      "emptyDescription": "Tamamlanan oturumlar payınızı buraya kaydeder ve bir yönetici bunu manuel olarak öder.",
+      "status": {
+        "pending": "Ödeme bekliyor",
+        "paid": "Ödendi"
+      }
     }
   },
   "learn": {

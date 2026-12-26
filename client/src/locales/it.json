@@ -24213,7 +24213,11 @@
       "notesLabel": "Note per questo rinvio",
       "notesPlaceholder": "Cattura note di scoperta, contesto del mercato locale, passaggi successivi e tutto ciò che OxSteed dovrebbe sapere.",
       "targetMarketLabel": "Mercato di riferimento",
-      "targetMarketMissing": "Non fornito"
+      "targetMarketMissing": "Non fornito",
+      "acceptButton": "Accetta segnalazione",
+      "declineButton": "Rifiuta segnalazione",
+      "confirmDeclineButton": "Fai di nuovo clic per rifiutare",
+      "cancelDeclineButton": "Mantieni segnalazione"
     },
     "referralStatus": {
       "assigned": "Assegnato",
@@ -24225,7 +24229,8 @@
       "won": "Vinto",
       "lost": "Perduto",
       "completed": "Completato",
-      "paused": "In pausa"
+      "paused": "In pausa",
+      "declined": "Rifiutata"
     },
     "profile": {
       "fields": {
@@ -24252,7 +24257,9 @@
         "yearsExperience": "Anni di esperienza",
         "defaultCut": "Taglio OxSteed predefinito (bps)",
         "referralLimit": "Limite di riferimento",
-        "minimumPackageCents": "Centesimi minimi del pacchetto"
+        "minimumPackageCents": "Centesimi minimi del pacchetto",
+        "defaultMeetingLink": "Collegamento predefinito per le riunioni",
+        "defaultMeetingLinkPlaceholder": "https://zoom.us/j/..."
       },
       "toggles": {
         "acceptingReferrals": "Accettare rinvii",
@@ -24277,6 +24284,164 @@
       "step2Body": "Il taglio dei referral OxSteed concordato viene copiato sul lead al momento dell'assegnazione, quindi la tua condivisione e quella della piattaforma rimangono bloccate per quel referral.",
       "step3Title": "3. Esecuzione della pipeline",
       "step3Body": "Utilizza la tua dashboard per spostare i lead dall'introduzione alla scoperta, alla proposta, al coinvolgimento e al completamento mantenendo OxSteed aggiornato."
+    },
+    "readiness": {
+      "label": "Idoneità agli incarichi",
+      "title": "Pronto ad accettare incarichi?",
+      "ready": "Pronto",
+      "notReady": "Non ancora pronto",
+      "pendingApproval": "Il tuo profilo è in attesa di approvazione da parte di un amministratore. Comparirai negli abbinamenti e sul tuo profilo pubblico una volta approvato.",
+      "declined": "Il tuo profilo è stato rifiutato. Nota del revisore: {{note}}",
+      "hint": "Completa ogni elemento per diventare visibile ai clienti e idoneo agli abbinamenti.",
+      "items": {
+        "profileComplete": "Profilo completo: titolo, biografia, specializzazioni, aree di copertura e lingue",
+        "specialtiesDeclared": "Almeno una specializzazione indicata",
+        "availabilitySet": "Disponibilità impostata per almeno un giorno",
+        "pricingSet": "Prezzo minimo del pacchetto impostato",
+        "profileApproved": "Profilo approvato da un amministratore"
+      },
+      "declinedReapply": "Aggiorna il tuo profilo con modifiche sostanziali e salva per candidarti di nuovo."
+    },
+    "pricing": {
+      "label": "Le tue tariffe",
+      "minimum": "Prezzo minimo del pacchetto: {{amount}}",
+      "cut": "Commissione di segnalazione OxSteed: {{percent}}%",
+      "cutFloor": "Commissione OxSteed minima: {{percent}}% (stabilita da OxSteed)",
+      "cutEffective": "Commissione applicata alle nuove segnalazioni: {{percent}}%",
+      "cutPending": "La tua richiesta di una commissione del {{percent}}% è in attesa di approvazione da parte di un amministratore. Fino ad allora, la tua commissione attuale resta del {{currentPercent}}%.",
+      "cutFloorHint": "La commissione OxSteed non può scendere sotto il {{percent}}% senza l'approvazione di un amministratore. Salvando un valore inferiore verrà invece inviata una richiesta.",
+      "limit": "Limite di segnalazioni attive: {{count}}",
+      "viewPublic": "Visualizza il tuo profilo pubblico",
+      "minPackageFloor": "Soglia minima del pacchetto: {{amount}}",
+      "currencyLabel": "Valuta del prezzo minimo del pacchetto",
+      "currencyHint": "Il tuo minimo viene salvato e mostrato in questa valuta. L'abbinamento lo converte al tasso di cambio pubblicato.",
+      "currencyNotice": "Il prezzo minimo del tuo pacchetto è salvato in USD. In precedenza era indicato nella tua valuta locale, ma l'abbinamento lo applicava come USD, quindi è stato mantenuto in USD. Se intendevi l'importo nella tua valuta locale, reimposta l'importo e scegli quella valuta qui sopra.",
+      "referralLimitCap": "Limite massimo di segnalazioni: {{count}}"
+    },
+    "portfolio": {
+      "label": "Portfolio",
+      "title": "Esempi di lavoro",
+      "description": "Aggiungi esempi di lavoro al tuo profilo. Gli elementi pubblici compaiono sul tuo profilo pubblico di specializzazione; gli elementi nascosti restano in questo spazio di lavoro.",
+      "loading": "Caricamento del portfolio…",
+      "loadError": "Impossibile caricare il portfolio.",
+      "saveError": "Impossibile salvare l'elemento del portfolio.",
+      "removeError": "Impossibile rimuovere l'elemento del portfolio.",
+      "empty": "Nessun elemento nel portfolio. Aggiungi un esempio di lavoro qui sotto.",
+      "visiblePublic": "Pubblico",
+      "hidden": "Nascosto",
+      "hiddenByDefault": "I nuovi elementi iniziano nascosti. Scegli Pubblico quando vuoi che un elemento compaia sul tuo profilo pubblico.",
+      "edit": "Modifica",
+      "remove": "Rimuovi",
+      "editTitle": "Modifica elemento del portfolio",
+      "addTitle": "Aggiungi un elemento al portfolio",
+      "add": "Aggiungi elemento",
+      "saveChanges": "Salva modifiche",
+      "fields": {
+        "title": "Titolo",
+        "description": "Descrizione",
+        "link": "Collegamento al lavoro (https://…)",
+        "image": "URL dell'immagine (https://…)",
+        "visibility": "Visibilità",
+        "order": "Ordine"
+      }
+    },
+    "screening": {
+      "title": "Valuta questa richiesta",
+      "show": "Mostra",
+      "hide": "Nascondi",
+      "loading": "Caricamento…",
+      "loadError": "Impossibile caricare la valutazione.",
+      "saveError": "Impossibile salvare.",
+      "fitTitle": "Valutazione di idoneità",
+      "fitHint": "Solo a titolo consultivo. Una valutazione di idoneità non impedisce mai di pianificare o accettare la segnalazione.",
+      "fitBudget": "Idoneità del budget",
+      "fitScope": "Idoneità dell'ambito",
+      "fitTiming": "Idoneità delle tempistiche",
+      "fitOverall": "Idoneità complessiva",
+      "fitDecision": "Decisione",
+      "fitDecisionFit": "Buona idoneità",
+      "fitDecisionNoFit": "Non idoneo",
+      "fitDecisionNeedsInfo": "Servono più informazioni",
+      "fitNotes": "Note",
+      "fitNotesPlaceholder": "Perché è idoneo o non lo è.",
+      "fitSave": "Salva valutazione di idoneità",
+      "fitSaved": "Valutazione di idoneità salvata.",
+      "conflictTitle": "Conflitto di interessi",
+      "conflictBlocks": "Un conflitto aperto impedisce di far avanzare questa segnalazione finché non lo risolvi o non rifiuti la segnalazione.",
+      "conflictHas": "Ho un conflitto di interessi con questa richiesta",
+      "conflictDescription": "Descrizione",
+      "conflictDescriptionPlaceholder": "Descrivi il conflitto, ad esempio un cliente concorrente o una relazione personale.",
+      "conflictSave": "Salva dichiarazione",
+      "conflictSaved": "Dichiarazione di conflitto salvata.",
+      "replyTitle": "Rispondi alla richiesta",
+      "replyTemplate": "Modello",
+      "replyTemplateCustom": "Messaggio personalizzato",
+      "replySubject": "Oggetto",
+      "replyBody": "Messaggio",
+      "replySend": "Invia risposta",
+      "replySent": "Risposta inviata.",
+      "messagesTitle": "Cronologia messaggi",
+      "messagesEmpty": "Nessun messaggio ancora.",
+      "messageFromConsultant": "Da te",
+      "messageFromTeam": "Dal team OxSteed",
+      "conflictClearanceReason": "Perché questo conflitto è risolto?",
+      "conflictClearanceReasonPlaceholder": "Ad esempio, l'incarico concorrente è terminato. Questa motivazione viene registrata.",
+      "conflictRequired": "È necessaria una dichiarazione di conflitto prima di poter accettare o far avanzare questa segnalazione. Salvane una qui prima."
+    },
+    "payouts": {
+      "label": "Pagamenti",
+      "title": "Pagamenti di consulenza in OxSteed Credit",
+      "description": "Quando un incarico viene completato, la tua quota viene pagata automaticamente in OxSteed Credit. Un pagamento che non può ancora essere trasferito resta visibile qui con la sua motivazione finché non viene sbloccato.",
+      "paidTotal": "Pagato finora",
+      "loading": "Caricamento dei pagamenti…",
+      "unknownEngagement": "Incarico di avvio attività",
+      "pendingNote": "Il pagamento è in elaborazione.",
+      "emptyTitle": "Nessun pagamento ancora",
+      "emptyDescription": "Gli incarichi completati vengono pagati qui automaticamente in OxSteed Credit.",
+      "status": {
+        "pending": "In attesa",
+        "paid": "Pagato",
+        "parked": "In sospeso",
+        "failed": "Richiede attenzione"
+      }
+    },
+    "sessions": {
+      "label": "Appuntamenti",
+      "title": "Le tue sessioni",
+      "description": "Appuntamenti confermati con i clienti, incluse proposte di riprogrammazione, presenze e cancellazioni.",
+      "loading": "Caricamento delle sessioni…",
+      "emptyTitle": "Nessuna sessione ancora",
+      "emptyDescription": "Quando un cliente prenoterà una sessione con te, comparirà qui con orario, proposte e presenze.",
+      "clientFallback": "Cliente",
+      "pendingProposals": "Riprogrammazione proposta",
+      "proposedBy": "Proposto da {{role}}",
+      "status": {
+        "pending_confirmation": "In attesa di conferma",
+        "confirmed": "Confermato",
+        "completed": "Completato",
+        "no_show": "Mancata presentazione",
+        "cancelled": "Annullato"
+      }
+    },
+    "engagements": {
+      "label": "Incarichi",
+      "title": "Bacheca delle tappe",
+      "description": "Lavori in corso con i tuoi clienti: tappe, bozze e documenti."
+    },
+    "sessionPayouts": {
+      "label": "Pagamenti delle sessioni",
+      "title": "Pagamenti delle sessioni, liquidati manualmente",
+      "description": "Quando una sessione viene completata, la tua quota viene registrata come importo dovuto. Un amministratore la liquida manualmente dopo l'approvazione di due amministratori; nulla si muove automaticamente. Una quota in attesa è calcolata, non liquidata.",
+      "settledTotal": "Liquidato finora",
+      "loading": "Caricamento dei pagamenti delle sessioni…",
+      "unknownSession": "Sessione di consulenza",
+      "pendingNote": "La tua quota è registrata e in attesa che un amministratore la liquidi manualmente.",
+      "emptyTitle": "Nessun pagamento di sessione ancora",
+      "emptyDescription": "Le sessioni completate registrano qui la tua quota, che un amministratore liquida manualmente.",
+      "status": {
+        "pending": "In attesa di liquidazione",
+        "paid": "Liquidato"
+      }
     }
   },
   "learn": {

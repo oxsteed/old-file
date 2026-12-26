@@ -24212,7 +24212,11 @@
       "notesLabel": "Notizen zu dieser Empfehlung",
       "notesPlaceholder": "Halten Sie Gesprächsnotizen, lokalen Marktkontext, nächste Schritte und alles fest, was OxSteed wissen sollte.",
       "targetMarketLabel": "Zielmarkt",
-      "targetMarketMissing": "Nicht angegeben"
+      "targetMarketMissing": "Nicht angegeben",
+      "acceptButton": "Vermittlung annehmen",
+      "declineButton": "Vermittlung ablehnen",
+      "confirmDeclineButton": "Zum Ablehnen erneut klicken",
+      "cancelDeclineButton": "Vermittlung behalten"
     },
     "referralStatus": {
       "assigned": "Zugewiesen",
@@ -24224,7 +24228,8 @@
       "won": "Gewonnen",
       "lost": "Verloren",
       "completed": "Abgeschlossen",
-      "paused": "Pausiert"
+      "paused": "Pausiert",
+      "declined": "Abgelehnt"
     },
     "profile": {
       "fields": {
@@ -24251,7 +24256,9 @@
         "yearsExperience": "Jahre Erfahrung",
         "defaultCut": "Standard-OxSteed-Anteil (bps)",
         "referralLimit": "Empfehlungslimit",
-        "minimumPackageCents": "Mindestpaket in Cent"
+        "minimumPackageCents": "Mindestpaket in Cent",
+        "defaultMeetingLink": "Standard-Meeting-Link",
+        "defaultMeetingLinkPlaceholder": "https://zoom.us/j/..."
       },
       "toggles": {
         "acceptingReferrals": "Empfehlungen werden angenommen",
@@ -24276,6 +24283,164 @@
       "step2Body": "Der vereinbarte OxSteed-Empfehlungsanteil wird zum Zuweisungszeitpunkt auf den Lead übertragen, sodass Ihr Anteil und der Plattformanteil für diese Empfehlung feststehen.",
       "step3Title": "3. Pipeline-Umsetzung",
       "step3Body": "Nutzen Sie Ihr Dashboard, um Leads von der Vorstellung über das Erstgespräch, das Angebot und die Beauftragung bis zum Abschluss zu führen und OxSteed auf dem Laufenden zu halten."
+    },
+    "readiness": {
+      "label": "Mandatsbereitschaft",
+      "title": "Bereit, Mandate zu übernehmen?",
+      "ready": "Bereit",
+      "notReady": "Noch nicht bereit",
+      "pendingApproval": "Ihr Profil wartet auf die Freigabe durch einen Admin. Sobald es freigegeben ist, erscheinen Sie im Matching und auf Ihrem öffentlichen Profil.",
+      "declined": "Ihr Profil wurde abgelehnt. Hinweis des Prüfers: {{note}}",
+      "hint": "Erledigen Sie jeden Punkt, um für Kunden sichtbar zu werden und für das Matching infrage zu kommen.",
+      "items": {
+        "profileComplete": "Profil vollständig: Überschrift, Kurzprofil, Fachgebiete, Abdeckung und Sprachen",
+        "specialtiesDeclared": "Mindestens ein Fachgebiet angegeben",
+        "availabilitySet": "Verfügbarkeit für mindestens einen Tag festgelegt",
+        "pricingSet": "Mindestpaketpreis festgelegt",
+        "profileApproved": "Profil von einem Admin freigegeben"
+      },
+      "declinedReapply": "Aktualisieren Sie Ihr Profil mit wesentlichen Änderungen und speichern Sie es, um sich erneut zu bewerben."
+    },
+    "pricing": {
+      "label": "Ihre Preise",
+      "minimum": "Mindestpaketpreis: {{amount}}",
+      "cut": "OxSteed-Vermittlungsanteil: {{percent}}%",
+      "cutFloor": "Mindestanteil für OxSteed: {{percent}}% (von OxSteed festgelegt)",
+      "cutEffective": "Anteil für neue Vermittlungen: {{percent}}%",
+      "cutPending": "Ihre Anfrage für einen Anteil von {{percent}}% wartet auf die Freigabe durch einen Admin. Bis dahin bleibt Ihr aktueller Anteil bei {{currentPercent}}%.",
+      "cutFloorHint": "Der OxSteed-Anteil kann ohne Freigabe durch einen Admin nicht unter {{percent}}% sinken. Wenn Sie einen niedrigeren Wert speichern, wird stattdessen eine Anfrage gesendet.",
+      "limit": "Limit aktiver Vermittlungen: {{count}}",
+      "viewPublic": "Ihr öffentliches Profil ansehen",
+      "minPackageFloor": "Untergrenze für den Mindestpaketpreis: {{amount}}",
+      "currencyLabel": "Währung des Mindestpaketpreises",
+      "currencyHint": "Ihr Mindestpreis wird in dieser Währung gespeichert und angezeigt. Das Matching rechnet ihn zum ausgewiesenen Wechselkurs um.",
+      "currencyNotice": "Ihr Mindestpaketpreis ist in USD gespeichert. Früher war er in Ihrer Heimatwährung beschriftet, während das Matching ihn als USD durchsetzte, daher wurde er als USD beibehalten. Wenn Sie den Betrag in Ihrer Heimatwährung gemeint haben, legen Sie den Betrag neu fest und wählen Sie oben diese Währung.",
+      "referralLimitCap": "Obergrenze für Vermittlungen: {{count}}"
+    },
+    "portfolio": {
+      "label": "Portfolio",
+      "title": "Arbeitsproben",
+      "description": "Fügen Sie Ihrem Profil Arbeitsproben hinzu. Öffentliche Einträge erscheinen auf Ihrem öffentlichen Fachgebietsprofil; verborgene Einträge bleiben in diesem Arbeitsbereich.",
+      "loading": "Portfolio wird geladen …",
+      "loadError": "Portfolio konnte nicht geladen werden.",
+      "saveError": "Portfolio-Eintrag konnte nicht gespeichert werden.",
+      "removeError": "Portfolio-Eintrag konnte nicht entfernt werden.",
+      "empty": "Noch keine Portfolio-Einträge. Fügen Sie unten eine Arbeitsprobe hinzu.",
+      "visiblePublic": "Öffentlich",
+      "hidden": "Verborgen",
+      "hiddenByDefault": "Neue Einträge sind zunächst verborgen. Wählen Sie „Öffentlich“, wenn ein Eintrag auf Ihrem öffentlichen Profil erscheinen soll.",
+      "edit": "Bearbeiten",
+      "remove": "Entfernen",
+      "editTitle": "Portfolio-Eintrag bearbeiten",
+      "addTitle": "Portfolio-Eintrag hinzufügen",
+      "add": "Eintrag hinzufügen",
+      "saveChanges": "Änderungen speichern",
+      "fields": {
+        "title": "Titel",
+        "description": "Beschreibung",
+        "link": "Link zur Arbeit (https://…)",
+        "image": "Bild-URL (https://…)",
+        "visibility": "Sichtbarkeit",
+        "order": "Reihenfolge"
+      }
+    },
+    "screening": {
+      "title": "Diese Anfrage prüfen",
+      "show": "Anzeigen",
+      "hide": "Ausblenden",
+      "loading": "Wird geladen …",
+      "loadError": "Prüfung konnte nicht geladen werden.",
+      "saveError": "Speichern fehlgeschlagen.",
+      "fitTitle": "Bewertung der Passung",
+      "fitHint": "Nur beratend. Eine Bewertung der Passung blockiert niemals die Terminplanung oder die Annahme der Vermittlung.",
+      "fitBudget": "Passung: Budget",
+      "fitScope": "Passung: Umfang",
+      "fitTiming": "Passung: Zeitplanung",
+      "fitOverall": "Gesamtpassung",
+      "fitDecision": "Entscheidung",
+      "fitDecisionFit": "Gute Passung",
+      "fitDecisionNoFit": "Keine Passung",
+      "fitDecisionNeedsInfo": "Mehr Informationen nötig",
+      "fitNotes": "Notizen",
+      "fitNotesPlaceholder": "Warum dies eine Passung ist oder nicht.",
+      "fitSave": "Bewertung der Passung speichern",
+      "fitSaved": "Bewertung der Passung gespeichert.",
+      "conflictTitle": "Interessenkonflikt",
+      "conflictBlocks": "Ein offener Konflikt blockiert den weiteren Verlauf dieser Vermittlung, bis Sie ihn klären oder die Vermittlung ablehnen.",
+      "conflictHas": "Ich habe einen Interessenkonflikt mit dieser Anfrage",
+      "conflictDescription": "Beschreibung",
+      "conflictDescriptionPlaceholder": "Beschreiben Sie den Konflikt, zum Beispiel einen konkurrierenden Kunden oder eine persönliche Beziehung.",
+      "conflictSave": "Erklärung speichern",
+      "conflictSaved": "Erklärung zum Interessenkonflikt gespeichert.",
+      "replyTitle": "Auf die Anfrage antworten",
+      "replyTemplate": "Vorlage",
+      "replyTemplateCustom": "Eigene Nachricht",
+      "replySubject": "Betreff",
+      "replyBody": "Nachricht",
+      "replySend": "Antwort senden",
+      "replySent": "Antwort gesendet.",
+      "messagesTitle": "Nachrichtenverlauf",
+      "messagesEmpty": "Noch keine Nachrichten.",
+      "messageFromConsultant": "Von Ihnen",
+      "messageFromTeam": "Vom OxSteed-Team",
+      "conflictClearanceReason": "Warum ist dieser Konflikt geklärt?",
+      "conflictClearanceReasonPlaceholder": "Zum Beispiel: Das konkurrierende Mandat ist beendet. Dieser Grund wird aufgezeichnet.",
+      "conflictRequired": "Eine Erklärung zu Interessenkonflikten ist erforderlich, bevor Sie diese Vermittlung annehmen oder weiterführen können. Speichern Sie zuerst hier eine Erklärung."
+    },
+    "payouts": {
+      "label": "Auszahlungen",
+      "title": "Beratungsauszahlungen in OxSteed Credit",
+      "description": "Wenn ein Mandat abgeschlossen ist, wird Ihr Anteil automatisch in OxSteed Credit ausgezahlt. Eine Auszahlung, die sich noch nicht bewegen kann, bleibt hier mit ihrem Grund sichtbar, bis sie frei wird.",
+      "paidTotal": "Bisher ausgezahlt",
+      "loading": "Auszahlungen werden geladen …",
+      "unknownEngagement": "Mandat zur Unternehmensgründung",
+      "pendingNote": "Die Zahlung wird bearbeitet.",
+      "emptyTitle": "Noch keine Auszahlungen",
+      "emptyDescription": "Abgeschlossene Mandate werden hier automatisch in OxSteed Credit ausgezahlt.",
+      "status": {
+        "pending": "Ausstehend",
+        "paid": "Ausgezahlt",
+        "parked": "Wartend",
+        "failed": "Aufmerksamkeit erforderlich"
+      }
+    },
+    "sessions": {
+      "label": "Termine",
+      "title": "Ihre Sitzungen",
+      "description": "Bestätigte Termine mit Kunden, einschließlich Vorschlägen zur Terminverschiebung, Anwesenheit und Absagen.",
+      "loading": "Sitzungen werden geladen …",
+      "emptyTitle": "Noch keine Sitzungen",
+      "emptyDescription": "Sobald ein Kunde eine Sitzung bei Ihnen bucht, erscheint sie hier mit ihrer Zeit, Vorschlägen und Anwesenheit.",
+      "clientFallback": "Kunde",
+      "pendingProposals": "Terminverschiebung vorgeschlagen",
+      "proposedBy": "Vorgeschlagen von {{role}}",
+      "status": {
+        "pending_confirmation": "Bestätigung ausstehend",
+        "confirmed": "Bestätigt",
+        "completed": "Abgeschlossen",
+        "no_show": "Nicht erschienen",
+        "cancelled": "Abgesagt"
+      }
+    },
+    "engagements": {
+      "label": "Mandate",
+      "title": "Meilenstein-Übersicht",
+      "description": "Laufende Arbeit mit Ihren Kunden: Meilensteine, Entwürfe und Dokumente."
+    },
+    "sessionPayouts": {
+      "label": "Sitzungsauszahlungen",
+      "title": "Sitzungsauszahlungen, manuell abgerechnet",
+      "description": "Wenn eine Sitzung abgeschlossen ist, wird Ihr Anteil als zahlbarer Betrag erfasst. Ein Admin rechnet ihn manuell ab, nachdem zwei Admins ihn freigegeben haben; nichts bewegt sich automatisch. Ein ausstehender Anteil ist berechnet, nicht abgerechnet.",
+      "settledTotal": "Bisher abgerechnet",
+      "loading": "Sitzungsauszahlungen werden geladen …",
+      "unknownSession": "Beratungssitzung",
+      "pendingNote": "Ihr Anteil ist erfasst und wartet darauf, dass ein Admin ihn manuell abrechnet.",
+      "emptyTitle": "Noch keine Sitzungsauszahlungen",
+      "emptyDescription": "Abgeschlossene Sitzungen erfassen Ihren Anteil hier, und ein Admin rechnet ihn manuell ab.",
+      "status": {
+        "pending": "Abrechnung ausstehend",
+        "paid": "Abgerechnet"
+      }
     }
   },
   "learn": {

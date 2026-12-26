@@ -24213,7 +24213,11 @@
       "notesLabel": "Ghi chú cho giới thiệu này",
       "notesPlaceholder": "Ghi lại ghi chú khám phá, bối cảnh thị trường địa phương, các bước tiếp theo và bất kỳ điều gì OxSteed nên biết.",
       "targetMarketLabel": "Thị trường mục tiêu",
-      "targetMarketMissing": "Chưa cung cấp"
+      "targetMarketMissing": "Chưa cung cấp",
+      "acceptButton": "Chấp nhận giới thiệu",
+      "declineButton": "Từ chối giới thiệu",
+      "confirmDeclineButton": "Nhấn lại để từ chối",
+      "cancelDeclineButton": "Giữ lại giới thiệu"
     },
     "referralStatus": {
       "assigned": "Đã giao",
@@ -24225,7 +24229,8 @@
       "won": "Thắng",
       "lost": "Thua",
       "completed": "Đã hoàn thành",
-      "paused": "Đã tạm dừng"
+      "paused": "Đã tạm dừng",
+      "declined": "Đã từ chối"
     },
     "profile": {
       "fields": {
@@ -24252,7 +24257,9 @@
         "yearsExperience": "Số năm kinh nghiệm",
         "defaultCut": "Phần cắt OxSteed mặc định (bps)",
         "referralLimit": "Giới hạn giới thiệu",
-        "minimumPackageCents": "Gói tối thiểu (cent)"
+        "minimumPackageCents": "Gói tối thiểu (cent)",
+        "defaultMeetingLink": "Liên kết cuộc họp mặc định",
+        "defaultMeetingLinkPlaceholder": "https://zoom.us/j/..."
       },
       "toggles": {
         "acceptingReferrals": "Đang nhận giới thiệu",
@@ -24277,6 +24284,164 @@
       "step2Body": "Phần cắt giới thiệu OxSteed đã thỏa thuận được sao chép vào khách hàng tiềm năng tại thời điểm giao, để phần của quý khách và phần của nền tảng được khóa cho giới thiệu đó.",
       "step3Title": "3. Thực hiện đường ống",
       "step3Body": "Dùng bảng điều khiển để đưa khách hàng tiềm năng từ giới thiệu đến khám phá, đề xuất, hợp tác và hoàn thành, đồng thời giữ OxSteed trong vòng lặp."
+    },
+    "readiness": {
+      "label": "Sẵn sàng nhận dự án",
+      "title": "Bạn đã sẵn sàng nhận dự án chưa?",
+      "ready": "Đã sẵn sàng",
+      "notReady": "Chưa sẵn sàng",
+      "pendingApproval": "Hồ sơ của bạn đang chờ quản trị viên phê duyệt. Bạn sẽ xuất hiện trong kết quả ghép nối và trên hồ sơ công khai sau khi được phê duyệt.",
+      "declined": "Hồ sơ của bạn đã bị từ chối. Ghi chú của người xét duyệt: {{note}}",
+      "hint": "Hoàn thành mọi mục để hiển thị với khách hàng và đủ điều kiện được ghép nối.",
+      "items": {
+        "profileComplete": "Hồ sơ hoàn chỉnh: tiêu đề, giới thiệu, chuyên môn, khu vực phục vụ và ngôn ngữ",
+        "specialtiesDeclared": "Đã khai báo ít nhất một chuyên môn",
+        "availabilitySet": "Đã đặt lịch trống cho ít nhất một ngày",
+        "pricingSet": "Đã đặt giá gói tối thiểu",
+        "profileApproved": "Hồ sơ đã được quản trị viên phê duyệt"
+      },
+      "declinedReapply": "Cập nhật hồ sơ với những thay đổi đáng kể và lưu lại để nộp đơn lại."
+    },
+    "pricing": {
+      "label": "Bảng giá của bạn",
+      "minimum": "Giá gói tối thiểu: {{amount}}",
+      "cut": "Phần trích giới thiệu của OxSteed: {{percent}}%",
+      "cutFloor": "Phần trích tối thiểu của OxSteed: {{percent}}% (do OxSteed đặt)",
+      "cutEffective": "Phần trích áp dụng cho các lượt giới thiệu mới: {{percent}}%",
+      "cutPending": "Yêu cầu phần trích {{percent}}% của bạn đang chờ quản trị viên phê duyệt. Phần trích hiện tại của bạn vẫn là {{currentPercent}}% cho đến lúc đó.",
+      "cutFloorHint": "Phần trích của OxSteed không thể thấp hơn {{percent}}% nếu không có sự phê duyệt của quản trị viên. Lưu giá trị thấp hơn sẽ gửi một yêu cầu thay thế.",
+      "limit": "Giới hạn giới thiệu đang hoạt động: {{count}}",
+      "viewPublic": "Xem hồ sơ công khai của bạn",
+      "minPackageFloor": "Mức sàn giá gói tối thiểu: {{amount}}",
+      "currencyLabel": "Đơn vị tiền tệ của giá gói tối thiểu",
+      "currencyHint": "Mức tối thiểu của bạn được lưu và hiển thị bằng đơn vị tiền tệ này. Việc ghép nối sẽ quy đổi theo tỷ giá FX đã niêm yết.",
+      "currencyNotice": "Giá gói tối thiểu của bạn được lưu bằng USD. Trước đây nó được ghi nhãn bằng đơn vị tiền tệ quê nhà của bạn trong khi việc ghép nối áp dụng nó như USD, nên nó đã được giữ nguyên là USD. Nếu bạn muốn số tiền tính bằng đơn vị tiền tệ quê nhà, hãy đặt lại số tiền và chọn đơn vị tiền tệ đó ở trên.",
+      "referralLimitCap": "Giới hạn tối đa lượt giới thiệu: {{count}}"
+    },
+    "portfolio": {
+      "label": "Hồ sơ năng lực",
+      "title": "Mẫu công việc",
+      "description": "Thêm mẫu công việc vào hồ sơ của bạn. Các mục công khai xuất hiện trên hồ sơ chuyên môn công khai của bạn; các mục ẩn chỉ ở trong không gian làm việc này.",
+      "loading": "Đang tải hồ sơ năng lực…",
+      "loadError": "Không thể tải hồ sơ năng lực.",
+      "saveError": "Không thể lưu mục trong hồ sơ năng lực.",
+      "removeError": "Không thể xóa mục trong hồ sơ năng lực.",
+      "empty": "Chưa có mục nào trong hồ sơ năng lực. Thêm một mẫu công việc bên dưới.",
+      "visiblePublic": "Công khai",
+      "hidden": "Ẩn",
+      "hiddenByDefault": "Các mục mới bắt đầu ở trạng thái ẩn. Chọn Công khai khi bạn muốn một mục xuất hiện trên hồ sơ công khai của mình.",
+      "edit": "Chỉnh sửa",
+      "remove": "Xóa",
+      "editTitle": "Chỉnh sửa mục hồ sơ năng lực",
+      "addTitle": "Thêm một mục vào hồ sơ năng lực",
+      "add": "Thêm mục",
+      "saveChanges": "Lưu thay đổi",
+      "fields": {
+        "title": "Tiêu đề",
+        "description": "Mô tả",
+        "link": "Liên kết tới công việc (https://…)",
+        "image": "URL hình ảnh (https://…)",
+        "visibility": "Chế độ hiển thị",
+        "order": "Thứ tự"
+      }
+    },
+    "screening": {
+      "title": "Sàng lọc yêu cầu này",
+      "show": "Hiện",
+      "hide": "Ẩn",
+      "loading": "Đang tải…",
+      "loadError": "Không tải được phần sàng lọc.",
+      "saveError": "Không lưu được.",
+      "fitTitle": "Đánh giá mức độ phù hợp",
+      "fitHint": "Chỉ mang tính tham khảo. Đánh giá mức độ phù hợp không bao giờ chặn việc lên lịch hoặc chấp nhận giới thiệu.",
+      "fitBudget": "Phù hợp ngân sách",
+      "fitScope": "Phù hợp phạm vi",
+      "fitTiming": "Phù hợp thời gian",
+      "fitOverall": "Phù hợp tổng thể",
+      "fitDecision": "Quyết định",
+      "fitDecisionFit": "Phù hợp tốt",
+      "fitDecisionNoFit": "Không phù hợp",
+      "fitDecisionNeedsInfo": "Cần thêm thông tin",
+      "fitNotes": "Ghi chú",
+      "fitNotesPlaceholder": "Vì sao yêu cầu này phù hợp hoặc không phù hợp.",
+      "fitSave": "Lưu đánh giá phù hợp",
+      "fitSaved": "Đã lưu đánh giá phù hợp.",
+      "conflictTitle": "Xung đột lợi ích",
+      "conflictBlocks": "Một xung đột đang mở sẽ chặn việc tiếp tục xử lý giới thiệu này cho đến khi bạn giải quyết nó hoặc từ chối giới thiệu.",
+      "conflictHas": "Tôi có xung đột lợi ích với yêu cầu này",
+      "conflictDescription": "Mô tả",
+      "conflictDescriptionPlaceholder": "Mô tả xung đột, ví dụ một khách hàng cạnh tranh hoặc một mối quan hệ cá nhân.",
+      "conflictSave": "Lưu khai báo",
+      "conflictSaved": "Đã lưu khai báo xung đột.",
+      "replyTitle": "Trả lời yêu cầu",
+      "replyTemplate": "Mẫu",
+      "replyTemplateCustom": "Tin nhắn tùy chỉnh",
+      "replySubject": "Chủ đề",
+      "replyBody": "Nội dung tin nhắn",
+      "replySend": "Gửi trả lời",
+      "replySent": "Đã gửi trả lời.",
+      "messagesTitle": "Lịch sử tin nhắn",
+      "messagesEmpty": "Chưa có tin nhắn nào.",
+      "messageFromConsultant": "Từ bạn",
+      "messageFromTeam": "Từ đội ngũ OxSteed",
+      "conflictClearanceReason": "Vì sao xung đột này đã được giải quyết?",
+      "conflictClearanceReasonPlaceholder": "Ví dụ, dự án cạnh tranh đã kết thúc. Lý do này sẽ được ghi lại.",
+      "conflictRequired": "Cần có khai báo xung đột trước khi bạn có thể chấp nhận hoặc tiếp tục xử lý giới thiệu này. Hãy lưu một khai báo tại đây trước."
+    },
+    "payouts": {
+      "label": "Chi trả",
+      "title": "Chi trả tư vấn bằng OxSteed Credit",
+      "description": "Khi một dự án hoàn thành, phần của bạn được thanh toán tự động bằng OxSteed Credit. Một khoản chi trả chưa thể thực hiện sẽ vẫn hiển thị tại đây cùng lý do cho đến khi được giải quyết.",
+      "paidTotal": "Đã chi trả đến nay",
+      "loading": "Đang tải các khoản chi trả…",
+      "unknownEngagement": "Dự án khởi nghiệp kinh doanh",
+      "pendingNote": "Khoản thanh toán đang được xử lý.",
+      "emptyTitle": "Chưa có khoản chi trả nào",
+      "emptyDescription": "Các dự án đã hoàn thành sẽ tự động chi trả tại đây bằng OxSteed Credit.",
+      "status": {
+        "pending": "Đang chờ",
+        "paid": "Đã chi trả",
+        "parked": "Đang chờ xử lý",
+        "failed": "Cần chú ý"
+      }
+    },
+    "sessions": {
+      "label": "Lịch hẹn",
+      "title": "Các buổi hẹn của bạn",
+      "description": "Các lịch hẹn đã xác nhận với khách hàng, bao gồm đề xuất đổi lịch, điểm danh và hủy hẹn.",
+      "loading": "Đang tải các buổi hẹn…",
+      "emptyTitle": "Chưa có buổi hẹn nào",
+      "emptyDescription": "Khi một khách hàng đặt buổi hẹn với bạn, nó sẽ xuất hiện tại đây cùng thời gian, các đề xuất và thông tin điểm danh.",
+      "clientFallback": "Khách hàng",
+      "pendingProposals": "Đã đề xuất đổi lịch",
+      "proposedBy": "Được đề xuất bởi {{role}}",
+      "status": {
+        "pending_confirmation": "Đang chờ xác nhận",
+        "confirmed": "Đã xác nhận",
+        "completed": "Đã hoàn thành",
+        "no_show": "Vắng mặt",
+        "cancelled": "Đã hủy"
+      }
+    },
+    "engagements": {
+      "label": "Dự án",
+      "title": "Bảng cột mốc",
+      "description": "Công việc đang thực hiện với khách hàng của bạn: các cột mốc, bản nháp và tài liệu."
+    },
+    "sessionPayouts": {
+      "label": "Chi trả theo buổi hẹn",
+      "title": "Chi trả theo buổi hẹn, quyết toán thủ công",
+      "description": "Khi một buổi hẹn hoàn thành, phần của bạn được ghi nhận là khoản phải trả. Quản trị viên sẽ quyết toán thủ công sau khi hai quản trị viên phê duyệt; không có gì được chuyển tự động. Phần đang chờ là khoản đã tính, chưa được quyết toán.",
+      "settledTotal": "Đã quyết toán đến nay",
+      "loading": "Đang tải chi trả theo buổi hẹn…",
+      "unknownSession": "Buổi tư vấn",
+      "pendingNote": "Phần của bạn đã được ghi nhận và đang chờ quản trị viên quyết toán thủ công.",
+      "emptyTitle": "Chưa có khoản chi trả theo buổi hẹn nào",
+      "emptyDescription": "Các buổi hẹn đã hoàn thành sẽ ghi nhận phần của bạn tại đây, và quản trị viên sẽ quyết toán thủ công.",
+      "status": {
+        "pending": "Đang chờ quyết toán",
+        "paid": "Đã quyết toán"
+      }
     }
   },
   "learn": {

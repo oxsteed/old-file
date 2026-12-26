@@ -24213,7 +24213,11 @@
       "notesLabel": "Catatan untuk rujukan ini",
       "notesPlaceholder": "Catat catatan penemuan, konteks pasar lokal, langkah selanjutnya, dan apa pun yang perlu diketahui OxSteed.",
       "targetMarketLabel": "Pasar target",
-      "targetMarketMissing": "Tidak diberikan"
+      "targetMarketMissing": "Tidak diberikan",
+      "acceptButton": "Terima referral",
+      "declineButton": "Tolak referral",
+      "confirmDeclineButton": "Klik lagi untuk menolak",
+      "cancelDeclineButton": "Pertahankan referral"
     },
     "referralStatus": {
       "assigned": "Ditetapkan",
@@ -24225,7 +24229,8 @@
       "won": "Menang",
       "lost": "Kalah",
       "completed": "Selesai",
-      "paused": "Dijeda"
+      "paused": "Dijeda",
+      "declined": "Ditolak"
     },
     "profile": {
       "fields": {
@@ -24252,7 +24257,9 @@
         "yearsExperience": "Tahun pengalaman",
         "defaultCut": "Potongan default OxSteed (bps)",
         "referralLimit": "Batas rujukan",
-        "minimumPackageCents": "Sen paket minimum"
+        "minimumPackageCents": "Sen paket minimum",
+        "defaultMeetingLink": "Tautan rapat default",
+        "defaultMeetingLinkPlaceholder": "https://zoom.us/j/..."
       },
       "toggles": {
         "acceptingReferrals": "Menerima rujukan",
@@ -24277,6 +24284,164 @@
       "step2Body": "Potongan rujukan OxSteed yang disepakati disalin ke prospek saat penugasan, sehingga bagian Anda dan bagian platform tetap terkunci untuk rujukan tersebut.",
       "step3Title": "3. Eksekusi pipa",
       "step3Body": "Gunakan dasbor Anda untuk memindahkan prospek dari perkenalan ke penemuan, proposal, keterlibatan, dan penyelesaian sambil membuat OxSteed tetap terlibat."
+    },
+    "readiness": {
+      "label": "Kesiapan engagement",
+      "title": "Siap menerima engagement?",
+      "ready": "Siap",
+      "notReady": "Belum siap",
+      "pendingApproval": "Profil Anda sedang menunggu persetujuan admin. Anda akan muncul di pencocokan dan di profil publik Anda setelah disetujui.",
+      "declined": "Profil Anda ditolak. Catatan peninjau: {{note}}",
+      "hint": "Selesaikan setiap item agar terlihat oleh klien dan memenuhi syarat untuk pencocokan.",
+      "items": {
+        "profileComplete": "Profil lengkap: headline, bio, spesialisasi, cakupan, dan bahasa",
+        "specialtiesDeclared": "Setidaknya satu spesialisasi dinyatakan",
+        "availabilitySet": "Ketersediaan diatur untuk setidaknya satu hari",
+        "pricingSet": "Harga paket minimum diatur",
+        "profileApproved": "Profil disetujui oleh admin"
+      },
+      "declinedReapply": "Perbarui profil Anda dengan perubahan yang berarti dan simpan untuk mengajukan lagi."
+    },
+    "pricing": {
+      "label": "Harga Anda",
+      "minimum": "Harga paket minimum: {{amount}}",
+      "cut": "Potongan referral OxSteed: {{percent}}%",
+      "cutFloor": "Potongan minimum OxSteed: {{percent}}% (ditetapkan oleh OxSteed)",
+      "cutEffective": "Potongan yang berlaku untuk referral baru: {{percent}}%",
+      "cutPending": "Permintaan Anda untuk potongan {{percent}}% sedang menunggu persetujuan admin. Potongan Anda saat ini tetap {{currentPercent}}% hingga saat itu.",
+      "cutFloorHint": "Potongan OxSteed tidak dapat turun di bawah {{percent}}% tanpa persetujuan admin. Menyimpan nilai yang lebih rendah akan mengirimkan permintaan sebagai gantinya.",
+      "limit": "Batas referral aktif: {{count}}",
+      "viewPublic": "Lihat profil publik Anda",
+      "minPackageFloor": "Batas bawah paket minimum: {{amount}}",
+      "currencyLabel": "Mata uang harga paket minimum",
+      "currencyHint": "Minimum Anda disimpan dan ditampilkan dalam mata uang ini. Pencocokan mengonversinya pada kurs FX yang dipublikasikan.",
+      "currencyNotice": "Harga paket minimum Anda disimpan dalam USD. Sebelumnya harga ini dilabeli dalam mata uang asal Anda sementara pencocokan menerapkannya sebagai USD, jadi harga ini dipertahankan sebagai USD. Jika yang Anda maksud adalah jumlah dalam mata uang asal Anda, atur ulang jumlahnya dan pilih mata uang tersebut di atas.",
+      "referralLimitCap": "Batas maksimum referral: {{count}}"
+    },
+    "portfolio": {
+      "label": "Portofolio",
+      "title": "Contoh karya",
+      "description": "Tambahkan contoh karya ke profil Anda. Item publik muncul di profil spesialisasi publik Anda; item tersembunyi tetap berada di ruang kerja ini.",
+      "loading": "Memuat portofolio…",
+      "loadError": "Portofolio tidak dapat dimuat.",
+      "saveError": "Item portofolio tidak dapat disimpan.",
+      "removeError": "Item portofolio tidak dapat dihapus.",
+      "empty": "Belum ada item portofolio. Tambahkan contoh karya di bawah ini.",
+      "visiblePublic": "Publik",
+      "hidden": "Tersembunyi",
+      "hiddenByDefault": "Item baru mulai dalam keadaan tersembunyi. Pilih Publik bila Anda ingin item tersebut ada di profil publik Anda.",
+      "edit": "Ubah",
+      "remove": "Hapus",
+      "editTitle": "Ubah item portofolio",
+      "addTitle": "Tambahkan item portofolio",
+      "add": "Tambah item",
+      "saveChanges": "Simpan perubahan",
+      "fields": {
+        "title": "Judul",
+        "description": "Deskripsi",
+        "link": "Tautan ke karya (https://…)",
+        "image": "URL gambar (https://…)",
+        "visibility": "Visibilitas",
+        "order": "Urutan"
+      }
+    },
+    "screening": {
+      "title": "Saring pertanyaan ini",
+      "show": "Tampilkan",
+      "hide": "Sembunyikan",
+      "loading": "Memuat…",
+      "loadError": "Gagal memuat penyaringan.",
+      "saveError": "Gagal menyimpan.",
+      "fitTitle": "Penilaian kesesuaian",
+      "fitHint": "Hanya bersifat saran. Penilaian kesesuaian tidak pernah menghalangi penjadwalan atau penerimaan referral.",
+      "fitBudget": "Kesesuaian anggaran",
+      "fitScope": "Kesesuaian ruang lingkup",
+      "fitTiming": "Kesesuaian waktu",
+      "fitOverall": "Kesesuaian keseluruhan",
+      "fitDecision": "Keputusan",
+      "fitDecisionFit": "Cocok",
+      "fitDecisionNoFit": "Tidak cocok",
+      "fitDecisionNeedsInfo": "Butuh info lebih lanjut",
+      "fitNotes": "Catatan",
+      "fitNotesPlaceholder": "Mengapa ini cocok atau tidak cocok.",
+      "fitSave": "Simpan penilaian kesesuaian",
+      "fitSaved": "Penilaian kesesuaian disimpan.",
+      "conflictTitle": "Konflik kepentingan",
+      "conflictBlocks": "Konflik yang masih terbuka menghalangi referral ini untuk dilanjutkan sampai Anda menyelesaikannya atau menolak referral tersebut.",
+      "conflictHas": "Saya memiliki konflik kepentingan dengan pertanyaan ini",
+      "conflictDescription": "Deskripsi",
+      "conflictDescriptionPlaceholder": "Jelaskan konfliknya, misalnya klien pesaing atau hubungan pribadi.",
+      "conflictSave": "Simpan deklarasi",
+      "conflictSaved": "Deklarasi konflik disimpan.",
+      "replyTitle": "Balas pertanyaan",
+      "replyTemplate": "Templat",
+      "replyTemplateCustom": "Pesan khusus",
+      "replySubject": "Subjek",
+      "replyBody": "Pesan",
+      "replySend": "Kirim balasan",
+      "replySent": "Balasan terkirim.",
+      "messagesTitle": "Riwayat pesan",
+      "messagesEmpty": "Belum ada pesan.",
+      "messageFromConsultant": "Dari Anda",
+      "messageFromTeam": "Dari tim OxSteed",
+      "conflictClearanceReason": "Mengapa konflik ini diselesaikan?",
+      "conflictClearanceReasonPlaceholder": "Misalnya, engagement pesaing telah berakhir. Alasan ini dicatat.",
+      "conflictRequired": "Deklarasi konflik diperlukan sebelum Anda dapat menerima atau melanjutkan referral ini. Simpan satu di sini terlebih dahulu."
+    },
+    "payouts": {
+      "label": "Pembayaran",
+      "title": "Pembayaran konsultasi dalam OxSteed Credit",
+      "description": "Ketika sebuah engagement selesai, bagian Anda dibayarkan secara otomatis dalam OxSteed Credit. Pembayaran yang belum dapat bergerak tetap terlihat di sini beserta alasannya sampai selesai.",
+      "paidTotal": "Total dibayarkan hingga saat ini",
+      "loading": "Memuat pembayaran…",
+      "unknownEngagement": "Engagement peluncuran bisnis",
+      "pendingNote": "Pembayaran sedang diproses.",
+      "emptyTitle": "Belum ada pembayaran",
+      "emptyDescription": "Engagement yang selesai dibayarkan di sini secara otomatis dalam OxSteed Credit.",
+      "status": {
+        "pending": "Tertunda",
+        "paid": "Dibayar",
+        "parked": "Menunggu",
+        "failed": "Perlu perhatian"
+      }
+    },
+    "sessions": {
+      "label": "Janji temu",
+      "title": "Sesi Anda",
+      "description": "Janji temu yang dikonfirmasi dengan klien, termasuk usulan penjadwalan ulang, kehadiran, dan pembatalan.",
+      "loading": "Memuat sesi…",
+      "emptyTitle": "Belum ada sesi",
+      "emptyDescription": "Setelah klien memesan sesi dengan Anda, sesi tersebut akan muncul di sini beserta waktu, usulan, dan kehadirannya.",
+      "clientFallback": "Klien",
+      "pendingProposals": "Penjadwalan ulang diusulkan",
+      "proposedBy": "Diusulkan oleh {{role}}",
+      "status": {
+        "pending_confirmation": "Menunggu konfirmasi",
+        "confirmed": "Dikonfirmasi",
+        "completed": "Selesai",
+        "no_show": "Tidak hadir",
+        "cancelled": "Dibatalkan"
+      }
+    },
+    "engagements": {
+      "label": "Engagement",
+      "title": "Papan milestone",
+      "description": "Pekerjaan yang sedang berjalan dengan klien Anda: milestone, draf, dan dokumen."
+    },
+    "sessionPayouts": {
+      "label": "Pembayaran sesi",
+      "title": "Pembayaran sesi, diselesaikan secara manual",
+      "description": "Ketika sebuah sesi selesai, bagian Anda dicatat sebagai hutang pembayaran. Admin menyelesaikannya secara manual setelah dua admin menyetujuinya; tidak ada yang bergerak secara otomatis. Bagian yang tertunda dihitung, bukan diselesaikan.",
+      "settledTotal": "Total diselesaikan hingga saat ini",
+      "loading": "Memuat pembayaran sesi…",
+      "unknownSession": "Sesi konsultasi",
+      "pendingNote": "Bagian Anda telah dicatat dan menunggu admin untuk menyelesaikannya secara manual.",
+      "emptyTitle": "Belum ada pembayaran sesi",
+      "emptyDescription": "Sesi yang selesai mencatat bagian Anda di sini, dan admin menyelesaikannya secara manual.",
+      "status": {
+        "pending": "Menunggu penyelesaian",
+        "paid": "Diselesaikan"
+      }
     }
   },
   "learn": {
