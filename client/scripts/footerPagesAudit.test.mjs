@@ -200,9 +200,9 @@ test('audited regressions stay fixed', async () => {
   const en = JSON.parse(await read('src/locales/en.json'));
   assert.equal(en.pricingPage.channels.retail, 'Retail products', 'pricing: retail is a label, not a sentence');
 
-  const statusOrder = status.indexOf("check.critical && check.status === 'outage'")
-    < status.indexOf("check.status === 'checking'");
-  assert.ok(statusOrder, 'status: known outage outranks checking');
+  const { overallStatus } = await import('../src/pages/statusPageState.js');
+  assert.equal(overallStatus([{ critical: true, status: 'outage' }, { critical: false, status: 'checking' }]), 'outage', 'status: known outage outranks checking');
+  assert.equal(overallStatus([{ critical: false, status: 'degraded' }, { critical: true, status: 'checking' }]), 'degraded', 'status: known degradation outranks checking');
 
   const dashboardTiles = await read('src/pages/Dashboard.jsx');
   assert.ok(dashboardTiles.includes('lifeAmount(s?.finances?.net)'), 'dashboard: no false zero money tile');
