@@ -1,5 +1,6 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),http=require('node:http');
 const {build}=require('esbuild'),{chromium}=require('playwright-core');
+const {verifyLayout}=require('./uxAcceptanceVisual.cjs');
 const root=path.resolve(__dirname,'..');
 test('credit application read gates, exact scoped submissions, terms currency and informational escrow',async()=>{
  const mocks={
@@ -32,7 +33,8 @@ test('credit application read gates, exact scoped submissions, terms currency an
   for(const lang of ['en','es','fr','ht','ar'])for(const dark of [false,true])for(const route of ['apply','terms','escrow']){
     await page.setViewportSize({width:320,height:844});await page.goto(base+'/'+route+'?lang='+lang+(dark?'&dark':''));await page.locator('.credit-customer-experience').waitFor();await page.waitForTimeout(230);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,route+' '+lang);const b=page.locator('.credit-experience-primary').first();if(await b.count())assert.equal(await b.evaluate(el=>el.getBoundingClientRect().height>=44),true);
   }
-  await page.setViewportSize({width:1360,height:900});await page.goto(base+'/terms?lang=en');await page.getByText('Fixture USD terms').waitFor();await page.screenshot({path:path.join(require('node:os').tmpdir(),'credit-terms-experience-desktop.png'),fullPage:true});
+  await page.setViewportSize({width:320,height:844});await page.goto(base+'/terms?lang=ar&dark');await page.getByText('Fixture USD terms').waitFor();await verifyLayout(page,'credit-terms-320-ar',{large:true});
+  await page.setViewportSize({width:1360,height:900});await page.goto(base+'/terms?lang=en');await page.getByText('Fixture USD terms').waitFor();await page.screenshot({path:path.join(require('node:os').tmpdir(),'credit-terms-experience-desktop.png'),fullPage:true});await verifyLayout(page,'credit-terms-desktop');
   await page.setViewportSize({width:390,height:844});await page.goto(base+'/apply?lang=en&dark');await page.locator('#credit-apply-business').waitFor();await page.screenshot({path:path.join(require('node:os').tmpdir(),'credit-application-experience-mobile.png'),fullPage:true});
   assert.deepEqual(errors,[]);
  }finally{if(browser)await browser.close();await new Promise(r=>server.close(r));}
