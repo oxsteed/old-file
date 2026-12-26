@@ -24188,7 +24188,9 @@
     "successTitle": "请求已收到",
     "successMessage": "您的请求已记录待审核。此浏览器中的营销功能已禁用。如需跟进，请联系 privacy@oxsteed.com。",
     "errorRequired": "请输入您的邮箱地址。",
-    "errorFailed": "无法提交您的请求。请稍后再试。"
+    "errorFailed": "无法提交您的请求。请稍后再试。",
+    "localOptOutApplied": "此浏览器中的营销已禁用。",
+    "accountOptOutApplied": "您账户的出售/共享退出选择也已记录。"
   },
   "cookiePolicyPage": {
     "title": "Cookie 政策",
@@ -59723,7 +59725,9 @@
     "errorTitle": "链接无效或已过期",
     "errorInvalidLink": "此下载链接无效。请联系客服获取新的导出文件。",
     "errorExpired": "此下载链接已过期或已被使用（链接仅可使用一次，有效期为 24 小时）。请联系客服获取新的导出文件。",
-    "backToPrivacy": "返回隐私设置"
+    "backToPrivacy": "返回隐私设置",
+    "downloadFailed": "下载未能完成。该链接可能已被使用过。请联系客服获取新的导出。",
+    "downloadStartedBody": "您的浏览器已收到保存隐私数据文件的请求。请将其妥善保管。"
   },
   "quickAdd": {
     "add": "添加",
@@ -60031,5 +60035,11 @@
   },
   "adminRsd": {
     "showing": "显示第 {{from}} 至 {{to}} 项，共 {{total}} 项"
+  },
+  "quickCareers": {
+    "remembered": "我们已用您上次申请中的答案填写了您的工作许可相关问题。请确认这些答案仍然适用。"
+  },
+  "statements": {
+    "link": "对账单"
   }
 }

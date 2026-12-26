@@ -24188,7 +24188,9 @@
     "successTitle": "요청 접수됨",
     "successMessage": "요청이 접수되어 검토 중입니다. 이 브라우저에서는 마케팅이 비활성화됩니다. 후속 문의는 privacy@oxsteed.com으로 연락하십시오.",
     "errorRequired": "이메일 주소를 입력해 주십시오.",
-    "errorFailed": "요청을 제출하지 못했습니다. 나중에 다시 시도해 주십시오."
+    "errorFailed": "요청을 제출하지 못했습니다. 나중에 다시 시도해 주십시오.",
+    "localOptOutApplied": "이 브라우저에서 마케팅이 비활성화되었습니다.",
+    "accountOptOutApplied": "계정의 판매/공유 거부도 기록되었습니다."
   },
   "cookiePolicyPage": {
     "title": "쿠키 정책",
@@ -59723,7 +59725,9 @@
     "errorTitle": "링크가 유효하지 않거나 만료되었습니다",
     "errorInvalidLink": "이 다운로드 링크는 유효하지 않습니다. 지원팀에 새 내보내기를 요청하세요.",
     "errorExpired": "이 다운로드 링크는 만료되었거나 이미 사용되었습니다(링크는 한 번만 사용할 수 있으며 24시간 동안 유효합니다). 지원팀에 새 내보내기를 요청하세요.",
-    "backToPrivacy": "개인정보 설정으로 돌아가기"
+    "backToPrivacy": "개인정보 설정으로 돌아가기",
+    "downloadFailed": "다운로드를 완료할 수 없습니다. 링크가 이미 사용되었을 수 있습니다. 고객지원에 새 내보내기를 요청하세요.",
+    "downloadStartedBody": "브라우저에 개인정보 데이터 파일 저장이 요청되었습니다. 안전한 곳에 보관하세요."
   },
   "quickAdd": {
     "add": "추가",
@@ -60031,5 +60035,11 @@
   },
   "adminRsd": {
     "showing": "{{total}}개 중 {{from}}–{{to}} 표시 중"
+  },
+  "quickCareers": {
+    "remembered": "지난 지원서의 취업 자격 답변을 불러와 입력했습니다. 여전히 적용되는지 확인하세요."
+  },
+  "statements": {
+    "link": "명세서"
   }
 }

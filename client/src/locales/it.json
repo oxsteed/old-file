@@ -24188,7 +24188,9 @@
     "successTitle": "Richiesta ricevuta",
     "successMessage": "La tua richiesta è stata registrata per la revisione. Il marketing è disabilitato in questo browser. Contatta privacy@oxsteed.com per ulteriori informazioni.",
     "errorRequired": "Inserisci il tuo indirizzo email.",
-    "errorFailed": "Non è stato possibile inviare la tua richiesta. Riprova più tardi."
+    "errorFailed": "Non è stato possibile inviare la tua richiesta. Riprova più tardi.",
+    "localOptOutApplied": "Il marketing è disabilitato in questo browser.",
+    "accountOptOutApplied": "Anche l'opt-out dalla vendita/condivisione del tuo account è stato registrato."
   },
   "cookiePolicyPage": {
     "title": "Politica sui cookie",
@@ -59723,7 +59725,9 @@
     "errorTitle": "Link non valido o scaduto",
     "errorInvalidLink": "Questo link di download non è valido. Chiedi all'assistenza una nuova esportazione.",
     "errorExpired": "Questo link di download è scaduto o è già stato usato (i link funzionano una sola volta e durano 24 ore). Chiedi all'assistenza una nuova esportazione.",
-    "backToPrivacy": "Torna alle impostazioni sulla privacy"
+    "backToPrivacy": "Torna alle impostazioni sulla privacy",
+    "downloadFailed": "Non è stato possibile completare il download. Il link potrebbe essere già stato usato. Chiedi all'assistenza una nuova esportazione.",
+    "downloadStartedBody": "Al tuo browser è stato chiesto di salvare il file dei tuoi dati sulla privacy. Conservalo in un luogo sicuro."
   },
   "quickAdd": {
     "add": "Aggiungi",
@@ -60031,5 +60035,11 @@
   },
   "adminRsd": {
     "showing": "Visualizzazione di {{from}} a {{to}} di {{total}}"
+  },
+  "quickCareers": {
+    "remembered": "Abbiamo compilato le risposte sulla tua autorizzazione al lavoro dalla tua ultima candidatura. Verifica che siano ancora valide."
+  },
+  "statements": {
+    "link": "Estratti conto"
   }
 }

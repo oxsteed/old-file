@@ -24188,7 +24188,9 @@
     "successTitle": "İstek alındı",
     "successMessage": "İsteğiniz incelenmek üzere kaydedildi. Bu tarayıcıda pazarlama devre dışı. Takip için privacy@oxsteed.com ile iletişime geçin.",
     "errorRequired": "Lütfen e-posta adresinizi girin.",
-    "errorFailed": "İsteğinizi gönderemedik. Lütfen daha sonra tekrar deneyin."
+    "errorFailed": "İsteğinizi gönderemedik. Lütfen daha sonra tekrar deneyin.",
+    "localOptOutApplied": "Bu tarayıcıda pazarlama devre dışı bırakıldı.",
+    "accountOptOutApplied": "Hesabınızın satış/paylaşım vazgeçme tercihi de kaydedildi."
   },
   "cookiePolicyPage": {
     "title": "Çerez Politikası",
@@ -59748,7 +59750,9 @@
     "errorTitle": "Bağlantı Geçersiz veya Süresi Dolmuş",
     "errorInvalidLink": "Bu indirme bağlantısı geçersiz. Yeni bir dışa aktarım için destek ekibine başvurun.",
     "errorExpired": "Bu indirme bağlantısının süresi dolmuş veya zaten kullanılmış (bağlantılar bir kez çalışır ve 24 saat geçerlidir). Yeni bir dışa aktarım için destek ekibine başvurun.",
-    "backToPrivacy": "Gizlilik ayarlarına geri dön"
+    "backToPrivacy": "Gizlilik ayarlarına geri dön",
+    "downloadFailed": "İndirme tamamlanamadı. Bağlantı zaten kullanılmış olabilir. Yeni bir dışa aktarım için destek ekibine başvurun.",
+    "downloadStartedBody": "Tarayıcınızdan gizlilik verileri dosyasını kaydetmesi istendi. Güvenli bir yerde saklayın."
   },
   "quickAdd": {
     "add": "Ekle",
@@ -60056,5 +60060,11 @@
   },
   "adminRsd": {
     "showing": "{{total}} kayıttan {{from}}–{{to}} arası gösteriliyor"
+  },
+  "quickCareers": {
+    "remembered": "Çalışma izni yanıtlarınızı son başvurunuzdan doldurduk. Hâlâ geçerli olduklarını kontrol edin."
+  },
+  "statements": {
+    "link": "Ekstreler"
   }
 }

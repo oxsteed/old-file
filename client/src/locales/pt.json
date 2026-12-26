@@ -24188,7 +24188,9 @@
     "successTitle": "Solicitação recebida",
     "successMessage": "Sua solicitação foi registrada para revisão. O marketing está desativado neste navegador. Fale com privacy@oxsteed.com para acompanhamento.",
     "errorRequired": "Digite seu e-mail.",
-    "errorFailed": "Não conseguimos enviar sua solicitação. Tente novamente mais tarde."
+    "errorFailed": "Não conseguimos enviar sua solicitação. Tente novamente mais tarde.",
+    "localOptOutApplied": "O marketing está desativado neste navegador.",
+    "accountOptOutApplied": "A recusa de venda/compartilhamento da sua conta também foi registrada."
   },
   "cookiePolicyPage": {
     "title": "Política de Cookies",
@@ -59723,7 +59725,9 @@
     "errorTitle": "Link inválido ou expirado",
     "errorInvalidLink": "Este link de download é inválido. Peça uma nova exportação ao suporte.",
     "errorExpired": "Este link de download expirou ou já foi usado (os links funcionam uma vez e duram 24 horas). Peça uma nova exportação ao suporte.",
-    "backToPrivacy": "Voltar às configurações de privacidade"
+    "backToPrivacy": "Voltar às configurações de privacidade",
+    "downloadFailed": "O download não pôde ser concluído. O link pode já ter sido usado. Peça uma nova exportação ao suporte.",
+    "downloadStartedBody": "Seu navegador foi solicitado a salvar o arquivo de dados de privacidade. Guarde-o em um local seguro."
   },
   "quickAdd": {
     "add": "Adicionar",
@@ -60031,5 +60035,11 @@
   },
   "adminRsd": {
     "showing": "Exibindo {{from}} a {{to}} de {{total}}"
+  },
+  "quickCareers": {
+    "remembered": "Preenchemos suas respostas de autorização de trabalho a partir da sua última candidatura. Verifique se elas ainda se aplicam."
+  },
+  "statements": {
+    "link": "Extratos"
   }
 }

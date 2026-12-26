@@ -24188,7 +24188,9 @@
     "successTitle": "Permintaan diterima",
     "successMessage": "Permintaan Anda telah dicatat untuk ditinjau. Pemasaran dinonaktifkan di browser ini. Hubungi privacy@oxsteed.com untuk tindak lanjut.",
     "errorRequired": "Silakan masukkan alamat email Anda.",
-    "errorFailed": "Kami tidak dapat mengirimkan permintaan Anda. Silakan coba lagi nanti."
+    "errorFailed": "Kami tidak dapat mengirimkan permintaan Anda. Silakan coba lagi nanti.",
+    "localOptOutApplied": "Pemasaran dinonaktifkan di browser ini.",
+    "accountOptOutApplied": "Opt-out penjualan/pembagian akun Anda juga telah dicatat."
   },
   "cookiePolicyPage": {
     "title": "Kebijakan Cookie",
@@ -59748,7 +59750,9 @@
     "errorTitle": "Tautan Tidak Valid atau Kedaluwarsa",
     "errorInvalidLink": "Tautan unduhan ini tidak valid. Minta ekspor baru kepada dukungan.",
     "errorExpired": "Tautan unduhan ini telah kedaluwarsa atau sudah digunakan (tautan hanya berfungsi sekali dan berlaku 24 jam). Minta ekspor baru kepada dukungan.",
-    "backToPrivacy": "Kembali ke pengaturan privasi"
+    "backToPrivacy": "Kembali ke pengaturan privasi",
+    "downloadFailed": "Unduhan tidak dapat diselesaikan. Tautan mungkin sudah digunakan. Minta ekspor baru kepada dukungan.",
+    "downloadStartedBody": "Browser Anda diminta untuk menyimpan file data privasi. Simpan di tempat yang aman."
   },
   "quickAdd": {
     "add": "Tambah",
@@ -60056,5 +60060,11 @@
   },
   "adminRsd": {
     "showing": "Menampilkan {{from}} sampai {{to}} dari {{total}}"
+  },
+  "quickCareers": {
+    "remembered": "Kami telah mengisi jawaban izin kerja Anda dari lamaran terakhir Anda. Periksa apakah jawaban tersebut masih berlaku."
+  },
+  "statements": {
+    "link": "Pernyataan"
   }
 }

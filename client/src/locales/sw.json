@@ -24049,7 +24049,10 @@
     "successTitle": "Ombi limepokelewa",
     "successMessage": "Ombi lako limerekodiwa kwa uhakiki. Uuzaji umezimwa katika kivinjari hiki. Wasiliana na privacy@oxsteed.com kwa ufuatiliaji.",
     "errorRequired": "Tafadhali weka anwani yako ya barua pepe.",
-    "errorFailed": "Hatukuweza kutuma ombi lako. Tafadhali jaribu tena baadaye."
+    "errorFailed": "Hatukuweza kutuma ombi lako. Tafadhali jaribu tena baadaye.",
+    "emailPlaceholder": "you@example.com",
+    "localOptOutApplied": "Masoko yamezimwa katika kivinjari hiki.",
+    "accountOptOutApplied": "Kujitoa kwa akaunti yako dhidi ya uuzaji/kushiriki pia kumerekodiwa."
   },
   "cookiePolicyPage": {
     "title": "Sera ya Vidakuzi",
@@ -59722,7 +59725,9 @@
     "errorTitle": "Kiungo si sahihi au kimeisha muda",
     "errorInvalidLink": "Kiungo hiki cha kupakua si sahihi. Omba faili mpya ya data kutoka timu ya msaada.",
     "errorExpired": "Kiungo hiki cha kupakua kimeisha muda au tayari kimetumika (viungo hufanya kazi mara moja na hudumu saa 24). Omba faili mpya ya data kutoka timu ya msaada.",
-    "backToPrivacy": "Rudi kwenye mipangilio ya faragha"
+    "backToPrivacy": "Rudi kwenye mipangilio ya faragha",
+    "downloadFailed": "Upakuaji haukuweza kukamilika. Kiungo kinaweza kuwa tayari kimetumika. Omba msaada kwa uhamishaji mpya.",
+    "downloadStartedBody": "Kivinjari chako kiliombwa kuhifadhi faili ya data ya faragha. Ihifadhi mahali salama."
   },
   "quickAdd": {
     "add": "Ongeza",
@@ -60030,5 +60035,11 @@
   },
   "adminRsd": {
     "showing": "Inaonyesha {{from}} hadi {{to}} kati ya {{total}}"
+  },
+  "quickCareers": {
+    "remembered": "Tulijaza majibu yako ya idhini ya kufanya kazi kutoka kwenye ombi lako la mwisho. Hakikisha bado yanatumika."
+  },
+  "statements": {
+    "link": "Taarifa"
   }
 }

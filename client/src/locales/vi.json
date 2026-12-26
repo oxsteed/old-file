@@ -24188,7 +24188,9 @@
     "successTitle": "Đã nhận yêu cầu",
     "successMessage": "Yêu cầu của bạn đã được ghi nhận để xem xét. Tiếp thị đã bị tắt trên trình duyệt này. Liên hệ privacy@oxsteed.com để được hỗ trợ tiếp.",
     "errorRequired": "Vui lòng nhập địa chỉ email của bạn.",
-    "errorFailed": "Chúng tôi không thể gửi yêu cầu của bạn. Vui lòng thử lại sau."
+    "errorFailed": "Chúng tôi không thể gửi yêu cầu của bạn. Vui lòng thử lại sau.",
+    "localOptOutApplied": "Tiếp thị đã bị tắt trong trình duyệt này.",
+    "accountOptOutApplied": "Lựa chọn từ chối bán/chia sẻ của tài khoản của bạn cũng đã được ghi nhận."
   },
   "cookiePolicyPage": {
     "title": "Chính sách Cookie",
@@ -59723,7 +59725,9 @@
     "errorTitle": "Liên kết không hợp lệ hoặc đã hết hạn",
     "errorInvalidLink": "Liên kết tải xuống này không hợp lệ. Hãy liên hệ bộ phận hỗ trợ để xin bản xuất mới.",
     "errorExpired": "Liên kết tải xuống này đã hết hạn hoặc đã được sử dụng (liên kết chỉ hoạt động một lần và có hiệu lực 24 giờ). Hãy liên hệ bộ phận hỗ trợ để xin bản xuất mới.",
-    "backToPrivacy": "Quay lại cài đặt quyền riêng tư"
+    "backToPrivacy": "Quay lại cài đặt quyền riêng tư",
+    "downloadFailed": "Không thể hoàn tất việc tải xuống. Liên kết có thể đã được sử dụng. Hãy liên hệ bộ phận hỗ trợ để yêu cầu bản xuất mới.",
+    "downloadStartedBody": "Trình duyệt của bạn đã được yêu cầu lưu tệp dữ liệu riêng tư. Hãy cất giữ tệp ở nơi an toàn."
   },
   "quickAdd": {
     "add": "Thêm",
@@ -60031,5 +60035,11 @@
   },
   "adminRsd": {
     "showing": "Hiển thị {{from}} đến {{to}} trong tổng số {{total}}"
+  },
+  "quickCareers": {
+    "remembered": "Chúng tôi đã điền sẵn các câu trả lời về giấy phép làm việc của bạn từ đơn ứng tuyển gần nhất. Hãy kiểm tra xem chúng vẫn còn phù hợp."
+  },
+  "statements": {
+    "link": "Sao kê"
   }
 }

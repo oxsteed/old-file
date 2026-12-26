@@ -24188,7 +24188,9 @@
     "successTitle": "Anfrage erhalten",
     "successMessage": "Ihre Anfrage wurde zur Prüfung erfasst. Marketing ist in diesem Browser deaktiviert. Wenden Sie sich für Rückfragen an privacy@oxsteed.com.",
     "errorRequired": "Bitte geben Sie Ihre E-Mail-Adresse ein.",
-    "errorFailed": "Ihre Anfrage konnte nicht eingereicht werden. Bitte versuchen Sie es später erneut."
+    "errorFailed": "Ihre Anfrage konnte nicht eingereicht werden. Bitte versuchen Sie es später erneut.",
+    "localOptOutApplied": "Marketing ist in diesem Browser deaktiviert.",
+    "accountOptOutApplied": "Das Opt-out Ihres Kontos für Verkauf/Weitergabe wurde ebenfalls erfasst."
   },
   "cookiePolicyPage": {
     "title": "Cookie-Richtlinie",
@@ -59748,7 +59750,9 @@
     "errorTitle": "Link ungültig oder abgelaufen",
     "errorInvalidLink": "Dieser Download-Link ist ungültig. Fordern Sie beim Support einen neuen Export an.",
     "errorExpired": "Dieser Download-Link ist abgelaufen oder wurde bereits verwendet (Links funktionieren einmal und gelten 24 Stunden). Fordern Sie beim Support einen neuen Export an.",
-    "backToPrivacy": "Zurück zu den Datenschutzeinstellungen"
+    "backToPrivacy": "Zurück zu den Datenschutzeinstellungen",
+    "downloadFailed": "Der Download konnte nicht abgeschlossen werden. Der Link wurde möglicherweise bereits verwendet. Fordern Sie beim Support einen neuen Export an.",
+    "downloadStartedBody": "Ihr Browser wurde aufgefordert, die Datenschutzdatei zu speichern. Bewahren Sie sie an einem sicheren Ort auf."
   },
   "quickAdd": {
     "add": "Hinzufügen",
@@ -60056,5 +60060,11 @@
   },
   "adminRsd": {
     "showing": "Anzeige von {{from}}–{{to}} von {{total}}"
+  },
+  "quickCareers": {
+    "remembered": "Wir haben Ihre Angaben zur Arbeitserlaubnis aus Ihrer letzten Bewerbung übernommen. Prüfen Sie, ob sie noch zutreffen."
+  },
+  "statements": {
+    "link": "Abrechnungen"
   }
 }
