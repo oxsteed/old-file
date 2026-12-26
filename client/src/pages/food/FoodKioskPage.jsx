@@ -547,11 +547,6 @@ export default function FoodKioskPage({ managed = null, preview = false, managed
       <div
         className="fd-kiosk-start food-experience food-experience--device fd-kiosk-experience"
         ref={rootRef}
-        onClick={(event) => {
-          // Preserve tap-to-start without activating the guest flow when a
-          // staff or device utility button is clicked or keyboard-activated.
-          if (!event.target.closest('button, a, input, select, textarea, [role=button]')) setStep("mode");
-        }}
       >
         {!managedTenantVisible && <TenantIdentity
           name={data.restaurant.display_name}

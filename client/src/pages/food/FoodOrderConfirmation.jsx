@@ -110,6 +110,7 @@ export default function FoodOrderConfirmation({
                 type="button"
                 className={`fd-star-btn${star <= rating ? ' fd-star-on' : ''}`}
                 onClick={() => setRating(star)}
+                aria-label={t('starRating.ariaLabel', { rating: star, max: 5 })}
                 aria-pressed={star <= rating} data-track="ui.bd869f102b.1"
               >
                 ★
@@ -120,6 +121,7 @@ export default function FoodOrderConfirmation({
             className="fd-review-text"
             value={body}
             onChange={(e) => setBody(e.target.value)}
+            aria-label={t('food.order.reviewOptional')}
             placeholder={t('food.order.reviewOptional')}
             maxLength={500}
             rows={3}
@@ -153,16 +155,8 @@ export default function FoodOrderConfirmation({
     return (
       <div
         className={wrapperClass}
-        onClick={showReview ? undefined : (event) => {
-          // The dedicated Start over button is keyboard-accessible. Do not
-          // duplicate its click or intercept a nested control's interaction.
-          if (!event.target.closest('button, a, input, textarea, select, [role=button]')) onDismiss?.();
-        }}
       >
         {content}
-        {!showReview && (
-          <p style={{ fontSize: '0.95rem', color: '#94a3b8' }}>{t('food.kiosk.tapForNext')}</p>
-        )}
       </div>
     );
   }
