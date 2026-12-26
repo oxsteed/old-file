@@ -105,7 +105,7 @@ export default function StatusPage(){
           <h1 className="ox-explore-title">{t(overall.titleKey)}</h1>
           <p className="ox-explore-subtitle">{t(overall.messageKey)}</p>
           <p className="support-status__local-note">{t('statusPage.localCheckNote')}</p>
-          {typeof window!=='undefined'&&window.location.hostname!=='status.oxsteed.com'&&<a href="https://status.oxsteed.com/" className="ox-explore-action ox-explore-action--secondary"><ExternalLink size={18} aria-hidden="true"/>{t('statusPage.independentPage')}</a>}
+          {typeof window!=='undefined'&&window.location.hostname!=='status.oxsteed.com'&&<a href="https://status.oxsteed.com/" className="ox-explore-action ox-explore-action--secondary" data-track="ui.e42bf47766.4"><ExternalLink size={18} aria-hidden="true"/>{t('statusPage.independentPage')}</a>}
         </div>
         <div className="support-status__signal" aria-hidden="true"><OverallIcon size={34}/></div>
         <div className="support-status__meta">
