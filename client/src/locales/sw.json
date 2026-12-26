@@ -16850,7 +16850,8 @@
     "appealDenyTitle": "Kataa rufaa",
     "appealNotes": "Vidokezo vya mapitio",
     "appealNotesPlaceholder": "Eleza uamuzi kwa ajili ya kumbukumbu",
-    "appealReviewHint": "Unapitia rufaa kutoka kwa {name}. Kuidhinisha huondoa kizuizi mara moja."
+    "appealReviewHint": "Unapitia rufaa kutoka kwa {name}. Kuidhinisha huondoa kizuizi mara moja.",
+    "appealSelfDecision": "Wewe ndiye uliyetoa hatua hii ya utekelezaji, kwa hivyo msimamizi mwingine lazima aamue rufaa yake."
   },
   "cancellationConfirm": {
     "title": "Ghairi kazi hii?",
@@ -16870,7 +16871,8 @@
     "confirmCancel": "Thibitisha kughairi",
     "cancelling": "Inaghairi…",
     "cancelled": "Kazi imeghairiwa.",
-    "feeNotice": "Ada ya shukrani ya {{fee}} itaenda kwa {{helper}}."
+    "feeNotice": "Ada ya shukrani ya {{fee}} itaenda kwa {{helper}}.",
+    "feeCorrectionNotice": "Ilani ya marekebisho ya ada, ya tarehe Desemba 11, 2026: kuanzia Desemba 19, 2026, ada hii ni kiasi kamili cha ratiba, asilimia 10 ya zabuni iliyowekewa kikomo cha 100.00, ikipangwa kulingana na muda. Ughairi wa awali ulitozwa kidogo kwa sababu ya hitilafu ya ukokotoaji. Hautatozwa tena."
   },
   "helperCancelConfirm": {
     "title": "Ungependa kughairi kazi hii?",
@@ -17160,7 +17162,8 @@
     "editInvalidates": "Ulibadilisha taarifa za malipo, kwa hivyo jumla ya awali ya malipo imefutwa. Kagua jumla mpya kabla ya kulipa.",
     "intentReady": "Fomu salama ya kadi iko tayari. Lipa tu ikiwa kiasi kinalingana na ulichokagua.",
     "acceptedMethods": "Njia za malipo zinazokubaliwa",
-    "orderSummaryItems": "Muhtasari wa Oda"
+    "orderSummaryItems": "Muhtasari wa Oda",
+    "currencyUnsupported": "Malipo ya soko kwa sasa yanakubali USD pekee. Rudi kwenye kikapu chako na utumie kikapu cha USD chenye bidhaa zenye bei za USD pekee kabla ya kuanza malipo. Kikapu hiki hakiwezi kuanza malipo mapya."
   },
   "myBids": {
     "title": "Zabuni Zangu",
@@ -25621,7 +25624,7 @@
     "fieldPrice": "Bei ya msingi",
     "fieldCapacity": "Uwezo wa juu",
     "fieldNotice": "Notisi ya chini (saa)",
-    "fieldOnlineBooking": "Available for online booking",
+    "fieldOnlineBooking": "Inapatikana kwa kuweka nafasi mtandaoni",
     "capacityPrefix": "Uwezo:",
     "staffAssigned": "wafanyakazi waliopewa",
     "btnCancel": "Ghairi",

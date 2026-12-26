@@ -16988,7 +16988,8 @@
     "appealDenyTitle": "Negar recurso",
     "appealNotes": "Notas da revisão",
     "appealNotesPlaceholder": "Explique a decisão para registro",
-    "appealReviewHint": "Revisando o recurso de {name}. Aprovar remove a restrição imediatamente."
+    "appealReviewHint": "Revisando o recurso de {name}. Aprovar remove a restrição imediatamente.",
+    "appealSelfDecision": "Você emitiu esta ação de fiscalização, portanto outro administrador deve decidir sobre o recurso dela."
   },
   "cancellationConfirm": {
     "title": "Cancelar este trabalho?",
@@ -17008,7 +17009,8 @@
     "confirmCancel": "Confirmar cancelamento",
     "cancelling": "Cancelando…",
     "cancelled": "Trabalho cancelado.",
-    "feeNotice": "Uma taxa de reconhecimento de {{fee}} irá para {{helper}}."
+    "feeNotice": "Uma taxa de reconhecimento de {{fee}} irá para {{helper}}.",
+    "feeCorrectionNotice": "Aviso de correção de taxa, datado de 11 de dezembro de 2026: a partir de 19 de dezembro de 2026, esta taxa corresponde ao valor integral da tabela, 10% do orçamento, limitado a 100.00, escalonado conforme o momento do cancelamento. Cancelamentos anteriores foram cobrados a menos devido a um erro de cálculo. Eles não serão cobrados novamente."
   },
   "helperCancelConfirm": {
     "title": "Cancelar este trabalho?",
@@ -17298,7 +17300,8 @@
     "editInvalidates": "Você alterou os dados da compra, então o total do pagamento anterior foi apagado. Confira o novo total antes de pagar.",
     "intentReady": "Formulário de cartão seguro pronto. Pague somente se o valor corresponder ao que você conferiu.",
     "acceptedMethods": "Métodos de pagamento aceitos",
-    "orderSummaryItems": "Resumo do pedido"
+    "orderSummaryItems": "Resumo do pedido",
+    "currencyUnsupported": "Atualmente, a finalização de compra do marketplace aceita apenas USD. Volte ao seu carrinho e use um carrinho em USD contendo apenas itens com preços em USD antes de iniciar o pagamento. Este carrinho não pode iniciar um novo pagamento."
   },
   "myBids": {
     "title": "Minhas propostas",
@@ -25760,7 +25763,7 @@
     "fieldPrice": "Preço base",
     "fieldCapacity": "Capacidade máx.",
     "fieldNotice": "Aviso mínimo (horas)",
-    "fieldOnlineBooking": "Available for online booking",
+    "fieldOnlineBooking": "Disponível para agendamento online",
     "fieldBuffer": "Intervalo entre agendamentos (minutos)",
     "bufferHint": "Bloqueado antes e depois de cada agendamento para que as reservas nunca se encostem.",
     "bufferPrefix": "Intervalo:",

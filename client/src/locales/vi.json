@@ -16988,7 +16988,8 @@
     "appealDenyTitle": "Từ chối kháng nghị",
     "appealNotes": "Ghi chú xem xét",
     "appealNotesPlaceholder": "Giải thích quyết định để lưu hồ sơ",
-    "appealReviewHint": "Đang xem xét khiếu nại từ {name}. Việc chấp thuận sẽ gỡ bỏ hạn chế ngay lập tức."
+    "appealReviewHint": "Đang xem xét khiếu nại từ {name}. Việc chấp thuận sẽ gỡ bỏ hạn chế ngay lập tức.",
+    "appealSelfDecision": "Bạn đã ban hành hành động cưỡng chế này, vì vậy một quản trị viên khác phải quyết định đơn kháng nghị của nó."
   },
   "cancellationConfirm": {
     "title": "Hủy công việc này?",
@@ -17008,7 +17009,8 @@
     "confirmCancel": "Xác nhận hủy",
     "cancelling": "Đang hủy…",
     "cancelled": "Đã hủy công việc.",
-    "feeNotice": "Một khoản phí ghi nhận {{fee}} sẽ chuyển cho {{helper}}."
+    "feeNotice": "Một khoản phí ghi nhận {{fee}} sẽ chuyển cho {{helper}}.",
+    "feeCorrectionNotice": "Thông báo điều chỉnh phí, ngày 11 tháng 12 năm 2026: từ ngày 19 tháng 12 năm 2026, phí này là toàn bộ số tiền theo biểu phí, 10% giá thầu và giới hạn ở mức 100.00, phân bậc theo thời điểm hủy. Các lần hủy trước đó bị tính phí ít hơn do lỗi tính toán. Chúng sẽ không bị tính phí lại."
   },
   "helperCancelConfirm": {
     "title": "Hủy công việc này?",
@@ -17298,7 +17300,8 @@
     "editInvalidates": "Bạn đã thay đổi thông tin thanh toán, nên tổng số tiền thanh toán trước đó đã bị xóa. Hãy xem lại tổng số tiền mới trước khi thanh toán.",
     "intentReady": "Biểu mẫu thẻ an toàn đã sẵn sàng. Chỉ thanh toán nếu số tiền khớp với thông tin bạn đã xem lại.",
     "acceptedMethods": "Phương thức thanh toán được chấp nhận",
-    "orderSummaryItems": "Tóm tắt đơn hàng"
+    "orderSummaryItems": "Tóm tắt đơn hàng",
+    "currencyUnsupported": "Hiện tại, thanh toán trên sàn chỉ hỗ trợ USD. Hãy quay lại giỏ hàng của bạn và dùng giỏ hàng USD chỉ chứa các mặt hàng có giá bằng USD trước khi bắt đầu thanh toán. Giỏ hàng này không thể bắt đầu một khoản thanh toán mới."
   },
   "myBids": {
     "title": "Đấu thầu của tôi",
@@ -25760,7 +25763,7 @@
     "fieldPrice": "Giá cơ bản",
     "fieldCapacity": "Sức chứa tối đa",
     "fieldNotice": "Thông báo tối thiểu (giờ)",
-    "fieldOnlineBooking": "Available for online booking",
+    "fieldOnlineBooking": "Có thể đặt trực tuyến",
     "fieldBuffer": "Khoảng đệm giữa các lịch hẹn (phút)",
     "bufferHint": "Chặn trước và sau mỗi lịch hẹn để các lịch đặt không bao giờ chạm nhau.",
     "bufferPrefix": "Thời gian đệm:",

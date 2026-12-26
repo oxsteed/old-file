@@ -16988,7 +16988,8 @@
     "appealDenyTitle": "İtirazı reddet",
     "appealNotes": "İnceleme notları",
     "appealNotesPlaceholder": "Kararı kayda geçirmesi için açıklayın",
-    "appealReviewHint": "{name} kullanıcısının itirazı inceleniyor. Onaylama, kısıtlamayı hemen kaldırır."
+    "appealReviewHint": "{name} kullanıcısının itirazı inceleniyor. Onaylama, kısıtlamayı hemen kaldırır.",
+    "appealSelfDecision": "Bu yaptırım işlemini siz uyguladınız, bu nedenle itirazını başka bir yönetici karara bağlamalıdır."
   },
   "cancellationConfirm": {
     "title": "Bu iş iptal edilsin mi?",
@@ -17008,7 +17009,8 @@
     "confirmCancel": "İptali onayla",
     "cancelling": "İptal ediliyor…",
     "cancelled": "İş iptal edildi.",
-    "feeNotice": "{{fee}} takdir ücreti {{helper}}'e gidecek."
+    "feeNotice": "{{fee}} takdir ücreti {{helper}}'e gidecek.",
+    "feeCorrectionNotice": "Ücret düzeltme bildirimi, 11 Aralık 2026 tarihli: 19 Aralık 2026 tarihinden itibaren bu ücret, zamanlamaya göre kademelendirilen, teklifin yüzde 10'u tutarındaki ve 100.00 ile sınırlı tam tarife tutarıdır. Daha önceki iptaller bir hesaplama hatası nedeniyle daha düşük ücretlendirilmişti. Bunlar tekrar ücretlendirilmeyecektir."
   },
   "helperCancelConfirm": {
     "title": "Bu iş iptal edilsin mi?",
@@ -17298,7 +17300,8 @@
     "editInvalidates": "Ödeme ayrıntılarını değiştirdiğiniz için önceki ödeme toplamı temizlendi. Ödemeden önce yeni toplamı inceleyin.",
     "intentReady": "Güvenli kart formu hazır. Yalnızca tutar incelemenizle eşleşiyorsa ödeyin.",
     "acceptedMethods": "Kabul edilen ödeme yöntemleri",
-    "orderSummaryItems": "Sipariş özeti"
+    "orderSummaryItems": "Sipariş özeti",
+    "currencyUnsupported": "Pazaryeri ödemesi şu anda yalnızca USD desteklemektedir. Sepetinize dönün ve ödemeyi başlatmadan önce yalnızca USD ile fiyatlandırılmış ürünler içeren bir USD sepeti kullanın. Bu sepet yeni bir ödeme başlatamaz."
   },
   "myBids": {
     "title": "Tekliflerim",
@@ -25760,7 +25763,7 @@
     "fieldPrice": "Taban fiyat",
     "fieldCapacity": "Maks. kapasite",
     "fieldNotice": "Minimum önceden bildirim (saat)",
-    "fieldOnlineBooking": "Available for online booking",
+    "fieldOnlineBooking": "Çevrimiçi rezervasyona uygun",
     "fieldBuffer": "Randevular arası tampon süre (dakika)",
     "bufferHint": "Her randevunun öncesi ve sonrası bloklanır, böylece rezervasyonlar asla çakışmaz.",
     "bufferPrefix": "Tampon süre:",

@@ -16988,7 +16988,8 @@
     "appealDenyTitle": "Tolak banding",
     "appealNotes": "Catatan tinjauan",
     "appealNotesPlaceholder": "Jelaskan keputusan untuk catatan",
-    "appealReviewHint": "Meninjau banding dari {name}. Menyetujui akan mencabut pembatasan segera."
+    "appealReviewHint": "Meninjau banding dari {name}. Menyetujui akan mencabut pembatasan segera.",
+    "appealSelfDecision": "Anda yang menerbitkan tindakan penegakan ini, jadi admin lain yang harus memutuskan bandingnya."
   },
   "cancellationConfirm": {
     "title": "Batalkan pekerjaan ini?",
@@ -17008,7 +17009,8 @@
     "confirmCancel": "Konfirmasi pembatalan",
     "cancelling": "Membatalkan…",
     "cancelled": "Pekerjaan dibatalkan.",
-    "feeNotice": "Biaya penghargaan sebesar {{fee}} akan diberikan kepada {{helper}}."
+    "feeNotice": "Biaya penghargaan sebesar {{fee}} akan diberikan kepada {{helper}}.",
+    "feeCorrectionNotice": "Pemberitahuan koreksi biaya, tertanggal 11 Desember 2026: mulai 19 Desember 2026, biaya ini adalah jumlah penuh sesuai jadwal, 10 persen dari tawaran, dibatasi maksimum 100.00, bertingkat menurut waktu. Pembatalan sebelumnya dikenakan biaya lebih rendah karena kesalahan perhitungan. Pembatalan tersebut tidak akan dikenakan biaya lagi."
   },
   "helperCancelConfirm": {
     "title": "Batalkan pekerjaan ini?",
@@ -17298,7 +17300,8 @@
     "editInvalidates": "Anda mengubah detail checkout, sehingga total pembayaran sebelumnya dihapus. Tinjau total baru sebelum membayar.",
     "intentReady": "Formulir kartu aman siap. Bayar hanya jika jumlahnya sesuai dengan tinjauan Anda.",
     "acceptedMethods": "Metode pembayaran yang diterima",
-    "orderSummaryItems": "Ringkasan pesanan"
+    "orderSummaryItems": "Ringkasan pesanan",
+    "currencyUnsupported": "Checkout marketplace saat ini hanya mendukung USD. Kembali ke keranjang Anda dan gunakan keranjang USD yang hanya berisi item berharga USD sebelum memulai pembayaran. Keranjang ini tidak dapat memulai pembayaran baru."
   },
   "myBids": {
     "title": "Tawaran Saya",
@@ -25760,7 +25763,7 @@
     "fieldPrice": "Harga dasar",
     "fieldCapacity": "Kapasitas maks",
     "fieldNotice": "Pemberitahuan minimum (jam)",
-    "fieldOnlineBooking": "Available for online booking",
+    "fieldOnlineBooking": "Tersedia untuk pemesanan online",
     "fieldBuffer": "Buffer antar janji temu (menit)",
     "bufferHint": "Diblokir sebelum dan sesudah setiap janji temu agar pemesanan tidak pernah bersentuhan.",
     "bufferPrefix": "Buffer:",

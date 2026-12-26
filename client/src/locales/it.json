@@ -16988,7 +16988,8 @@
     "appealDenyTitle": "Respingi il ricorso",
     "appealNotes": "Note di revisione",
     "appealNotesPlaceholder": "Spiega la decisione per il verbale",
-    "appealReviewHint": "Revisione del ricorso di {name}. L'approvazione rimuove immediatamente la restrizione."
+    "appealReviewHint": "Revisione del ricorso di {name}. L'approvazione rimuove immediatamente la restrizione.",
+    "appealSelfDecision": "Sei stato tu a emettere questa azione di enforcement, quindi il suo ricorso deve essere deciso da un altro amministratore."
   },
   "cancellationConfirm": {
     "title": "Vuoi annullare questo lavoro?",
@@ -17008,7 +17009,8 @@
     "confirmCancel": "Conferma l'annullamento",
     "cancelling": "Annullamento in corso…",
     "cancelled": "Lavoro annullato.",
-    "feeNotice": "Una commissione di riconoscimento di {{fee}} andrà a {{helper}}."
+    "feeNotice": "Una commissione di riconoscimento di {{fee}} andrà a {{helper}}.",
+    "feeCorrectionNotice": "Avviso di correzione della commissione, datato 11 dicembre 2026: dal 19 dicembre 2026, questa commissione corrisponde all'importo completo previsto dalla tabella, pari al 10% dell'offerta con un massimo di 100.00, scaglionato in base al momento dell'annullamento. Le cancellazioni precedenti sono state addebitate a un importo inferiore a causa di un errore di calcolo. Non verranno addebitate nuovamente."
   },
   "helperCancelConfirm": {
     "title": "Annullare questo lavoro?",
@@ -17298,7 +17300,8 @@
     "editInvalidates": "Hai modificato i dettagli del checkout, quindi il totale di pagamento precedente è stato azzerato. Controlla il nuovo totale prima di pagare.",
     "intentReady": "Modulo carta sicuro pronto. Paga solo se l'importo corrisponde a quello che hai controllato.",
     "acceptedMethods": "Metodi di pagamento accettati",
-    "orderSummaryItems": "Riepilogo dell'ordine"
+    "orderSummaryItems": "Riepilogo dell'ordine",
+    "currencyUnsupported": "Attualmente il checkout del marketplace supporta solo USD. Torna al tuo carrello e usa un carrello in USD contenente solo articoli con prezzi in USD prima di avviare il pagamento. Questo carrello non può avviare un nuovo pagamento."
   },
   "myBids": {
     "title": "Le mie offerte",
@@ -25760,7 +25763,7 @@
     "fieldPrice": "Prezzo base",
     "fieldCapacity": "Capacità massima",
     "fieldNotice": "Preavviso minimo (ore)",
-    "fieldOnlineBooking": "Available for online booking",
+    "fieldOnlineBooking": "Disponibile per la prenotazione online",
     "fieldBuffer": "Intervallo tra appuntamenti (minuti)",
     "bufferHint": "Bloccato prima e dopo ogni appuntamento, così le prenotazioni non si toccano mai.",
     "bufferPrefix": "Intervallo:",

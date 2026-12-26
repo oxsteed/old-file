@@ -16988,7 +16988,8 @@
     "appealDenyTitle": "이의 제기 거부",
     "appealNotes": "검토 메모",
     "appealNotesPlaceholder": "기록을 위해 결정 사유를 설명하십시오",
-    "appealReviewHint": "{name}님의 이의 제기를 검토 중입니다. 승인하면 제한이 즉시 해제됩니다."
+    "appealReviewHint": "{name}님의 이의 제기를 검토 중입니다. 승인하면 제한이 즉시 해제됩니다.",
+    "appealSelfDecision": "이 집행 조치를 내린 관리자이므로, 해당 조치에 대한 이의 신청은 다른 관리자가 결정해야 합니다."
   },
   "cancellationConfirm": {
     "title": "이 작업을 취소하시겠습니까?",
@@ -17008,7 +17009,8 @@
     "confirmCancel": "취소 확인",
     "cancelling": "취소 중…",
     "cancelled": "작업이 취소되었습니다.",
-    "feeNotice": "{{fee}}의 감사 수수료가 {{helper}}에게 지급됩니다."
+    "feeNotice": "{{fee}}의 감사 수수료가 {{helper}}에게 지급됩니다.",
+    "feeCorrectionNotice": "수수료 정정 안내 (2026년 12월 11일자): 2026년 12월 19일부터 이 수수료는 전체 요금표 금액으로, 입찰 금액의 10퍼센트이며 최대 100.00까지, 취소 시점에 따라 차등 적용됩니다. 이전 취소 건은 계산 오류로 인해 더 적게 청구되었습니다. 해당 건은 다시 청구되지 않습니다."
   },
   "helperCancelConfirm": {
     "title": "이 작업을 취소하시겠습니까?",
@@ -17298,7 +17300,8 @@
     "editInvalidates": "결제 정보를 변경하여 이전 결제 총액이 초기화되었습니다. 결제 전에 새 총액을 확인하세요.",
     "intentReady": "안전한 카드 입력 양식이 준비되었습니다. 금액이 확인한 내용과 일치할 때만 결제하세요.",
     "acceptedMethods": "사용 가능한 결제 수단",
-    "orderSummaryItems": "주문 요약"
+    "orderSummaryItems": "주문 요약",
+    "currencyUnsupported": "마켓플레이스 결제는 현재 USD만 지원합니다. 장바구니로 돌아가 USD로 가격이 책정된 상품만 담은 USD 장바구니를 사용한 뒤 결제를 시작해 주세요. 이 장바구니로는 새 결제를 시작할 수 없습니다."
   },
   "myBids": {
     "title": "내 입찰",
@@ -25760,7 +25763,7 @@
     "fieldPrice": "기본 가격",
     "fieldCapacity": "최대 용량",
     "fieldNotice": "최소 통지 시간(시간)",
-    "fieldOnlineBooking": "Available for online booking",
+    "fieldOnlineBooking": "온라인 예약 가능",
     "fieldBuffer": "예약 간 버퍼 (분)",
     "bufferHint": "예약이 겹치지 않도록 각 예약 전후로 차단됩니다.",
     "bufferPrefix": "버퍼:",

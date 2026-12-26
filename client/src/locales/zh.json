@@ -16988,7 +16988,8 @@
     "appealDenyTitle": "驳回申诉",
     "appealNotes": "审核备注",
     "appealNotesPlaceholder": "说明决定以便存档",
-    "appealReviewHint": "正在审核 {name} 的申诉。批准后将立即解除限制。"
+    "appealReviewHint": "正在审核 {name} 的申诉。批准后将立即解除限制。",
+    "appealSelfDecision": "您发出了此执法操作，因此其申诉必须由另一位管理员裁定。"
   },
   "cancellationConfirm": {
     "title": "要取消这项工作吗？",
@@ -17008,7 +17009,8 @@
     "confirmCancel": "确认取消",
     "cancelling": "取消中…",
     "cancelled": "工作已取消。",
-    "feeNotice": "{{fee}} 的答谢费将支付给 {{helper}}。"
+    "feeNotice": "{{fee}} 的答谢费将支付给 {{helper}}。",
+    "feeCorrectionNotice": "费用更正通知，日期为2026年12月11日：自2026年12月19日起，此费用为完整的价目表金额，即出价的10%，上限为100.00，并按取消时间分级。此前的取消因计算错误而收取了较少的费用。不会再次收取。"
   },
   "helperCancelConfirm": {
     "title": "要取消此作业吗？",
@@ -17298,7 +17300,8 @@
     "editInvalidates": "您修改了结账信息，之前的付款总额已被清除。付款前请查看新的总额。",
     "intentReady": "安全银行卡表单已就绪。仅当金额与您查看的一致时才付款。",
     "acceptedMethods": "接受的付款方式",
-    "orderSummaryItems": "订单摘要"
+    "orderSummaryItems": "订单摘要",
+    "currencyUnsupported": "市场结账目前仅支持 USD。请返回购物车，使用仅包含以 USD 定价的商品的 USD 购物车，然后再开始付款。此购物车无法发起新的付款。"
   },
   "myBids": {
     "title": "我的出价",
@@ -25760,7 +25763,7 @@
     "fieldPrice": "基价",
     "fieldCapacity": "最大容量",
     "fieldNotice": "最短通知时间（小时）",
-    "fieldOnlineBooking": "Available for online booking",
+    "fieldOnlineBooking": "可在线预订",
     "fieldBuffer": "预约间隔缓冲（分钟）",
     "bufferHint": "每个预约前后都会预留缓冲时间，确保预约之间不会衔接过紧。",
     "bufferPrefix": "缓冲：",

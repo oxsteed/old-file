@@ -16988,7 +16988,8 @@
     "appealDenyTitle": "Einspruch ablehnen",
     "appealNotes": "Prüfnotizen",
     "appealNotesPlaceholder": "Erläutern Sie die Entscheidung für das Protokoll",
-    "appealReviewHint": "Sie prüfen den Einspruch von {name}. Durch die Genehmigung wird die Einschränkung sofort aufgehoben."
+    "appealReviewHint": "Sie prüfen den Einspruch von {name}. Durch die Genehmigung wird die Einschränkung sofort aufgehoben.",
+    "appealSelfDecision": "Sie haben diese Durchsetzungsmaßnahme erlassen, daher muss ein anderer Admin über ihren Einspruch entscheiden."
   },
   "cancellationConfirm": {
     "title": "Diesen Auftrag stornieren?",
@@ -17008,7 +17009,8 @@
     "confirmCancel": "Absage bestätigen",
     "cancelling": "Wird storniert …",
     "cancelled": "Auftrag storniert.",
-    "feeNotice": "Eine Anerkennungsgebühr von {{fee}} geht an {{helper}}."
+    "feeNotice": "Eine Anerkennungsgebühr von {{fee}} geht an {{helper}}.",
+    "feeCorrectionNotice": "Hinweis zur Gebührenkorrektur, datiert auf den 11. Dezember 2026: Ab dem 19. Dezember 2026 entspricht diese Gebühr dem vollen Betrag laut Gebührenordnung, 10 % des Gebots, begrenzt auf 100.00, gestaffelt nach Zeitpunkt. Frühere Stornierungen wurden aufgrund eines Berechnungsfehlers mit einem geringeren Betrag belastet. Sie werden nicht erneut belastet."
   },
   "helperCancelConfirm": {
     "title": "Diesen Auftrag stornieren?",
@@ -17298,7 +17300,8 @@
     "editInvalidates": "Sie haben Details zum Kaufabschluss geändert, sodass der vorherige Zahlungsbetrag gelöscht wurde. Prüfen Sie den neuen Gesamtbetrag, bevor Sie zahlen.",
     "intentReady": "Sicheres Kartenformular bereit. Zahlen Sie nur, wenn der Betrag mit Ihrer Prüfung übereinstimmt.",
     "acceptedMethods": "Akzeptierte Zahlungsmethoden",
-    "orderSummaryItems": "Bestellübersicht"
+    "orderSummaryItems": "Bestellübersicht",
+    "currencyUnsupported": "Die Marktplatz-Kasse unterstützt derzeit nur USD. Kehren Sie zu Ihrem Warenkorb zurück und verwenden Sie einen USD-Warenkorb, der nur Artikel mit USD-Preisen enthält, bevor Sie die Zahlung starten. Mit diesem Warenkorb kann keine neue Zahlung gestartet werden."
   },
   "myBids": {
     "title": "Meine Gebote",
@@ -25797,7 +25800,8 @@
     "toastBlockSaved": "Zeit blockiert.",
     "toastBlockRemoved": "Blockierung entfernt.",
     "toastBlockFailed": "Diese Änderung konnte nicht gespeichert werden.",
-    "toastBlockInvalid": "Geben Sie ein gültiges Datum ein, bei dem die Endzeit nach der Startzeit liegt."
+    "toastBlockInvalid": "Geben Sie ein gültiges Datum ein, bei dem die Endzeit nach der Startzeit liegt.",
+    "fieldOnlineBooking": "Für Online-Buchung verfügbar"
   },
   "businessClients": {
     "modalEdit": "Kunden bearbeiten",

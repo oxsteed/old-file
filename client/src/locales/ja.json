@@ -16988,7 +16988,8 @@
     "appealDenyTitle": "異議申し立てを拒否",
     "appealNotes": "レビューメモ",
     "appealNotesPlaceholder": "記録のために決定を説明してください",
-    "appealReviewHint": "{name}からの異議申し立てをレビュー中です。承認すると制限がすぐに解除されます。"
+    "appealReviewHint": "{name}からの異議申し立てをレビュー中です。承認すると制限がすぐに解除されます。",
+    "appealSelfDecision": "この執行措置はあなたが発行したため、その異議申し立てについては別の管理者が判断する必要があります。"
   },
   "cancellationConfirm": {
     "title": "この仕事をキャンセルしますか？",
@@ -17008,7 +17009,8 @@
     "confirmCancel": "キャンセルを確定",
     "cancelling": "キャンセル中…",
     "cancelled": "仕事をキャンセルしました。",
-    "feeNotice": "{{fee}}の謝礼が{{helper}}に支払われます。"
+    "feeNotice": "{{fee}}の謝礼が{{helper}}に支払われます。",
+    "feeCorrectionNotice": "手数料訂正のお知らせ（2026年12月11日付）：2026年12月19日より、この手数料は規定の全額となります。入札額の10%（上限100.00）で、タイミングに応じて段階的に設定されます。それ以前のキャンセルでは計算エラーのため請求額が少なくなっていました。再度請求されることはありません。"
   },
   "helperCancelConfirm": {
     "title": "この仕事をキャンセルしますか？",
@@ -17298,7 +17300,8 @@
     "editInvalidates": "チェックアウトの内容を変更したため、以前の支払い合計はクリアされました。お支払いの前に新しい合計をご確認ください。",
     "intentReady": "安全なカード入力フォームの準備ができました。金額が確認内容と一致する場合にのみお支払いください。",
     "acceptedMethods": "利用可能な支払い方法",
-    "orderSummaryItems": "注文概要"
+    "orderSummaryItems": "注文概要",
+    "currencyUnsupported": "マーケットプレイスの決済は現在USDのみに対応しています。カートに戻り、USD価格の商品のみを含むUSDカートを使用してから支払いを開始してください。このカートでは新しい支払いを開始できません。"
   },
   "myBids": {
     "title": "マイビッド",
@@ -25797,7 +25800,8 @@
     "toastBlockSaved": "時間をブロックしました。",
     "toastBlockRemoved": "ブロックを解除しました。",
     "toastBlockFailed": "この変更を保存できませんでした。",
-    "toastBlockInvalid": "開始時刻より後の終了時刻を含む有効な日付を入力してください。"
+    "toastBlockInvalid": "開始時刻より後の終了時刻を含む有効な日付を入力してください。",
+    "fieldOnlineBooking": "オンライン予約可能"
   },
   "businessClients": {
     "modalEdit": "顧客を編集",
