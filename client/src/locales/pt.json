@@ -56794,5 +56794,89 @@
     },
     "subtitle": "Decida solicitações de ações restritas dentro de um modo. Aprovações, rejeições e revogações são registradas.",
     "title": "Aprovações de modo"
+  },
+  "consultantPublicProfile": {
+    "bookLink": "Inicie uma solicitação de consultoria com este consultor",
+    "empty": {
+      "availability": "Nenhuma disponibilidade futura listada.",
+      "coverage": "Não listado",
+      "languages": "Não listado",
+      "portfolio": "Nenhuma amostra de trabalho pública ainda.",
+      "specialties": "Nenhuma especialidade listada ainda."
+    },
+    "errors": {
+      "load": "Não foi possível carregar o perfil do consultor."
+    },
+    "experienceYears": "{{count}} anos de experiência",
+    "eyebrow": "Consultor da OxSteed",
+    "fields": {
+      "basedIn": "Baseado em",
+      "coverage": "Cobertura",
+      "experience": "Experiência",
+      "languages": "Idiomas",
+      "virtual": "Consultoria virtual"
+    },
+    "loading": "Carregando perfil do consultor…",
+    "notAccepting": "Este consultor não está aceitando novas indicações no momento.",
+    "notFound": {
+      "body": "Este perfil de consultor não está disponível. Ele pode ainda não ter sido aprovado ou pode ter sido removido.",
+      "intakeLink": "Inicie uma solicitação de consultoria",
+      "title": "Consultor não encontrado"
+    },
+    "page": {
+      "fallbackDescription": "Veja as especialidades, o portfólio e os preços deste consultor da OxSteed.",
+      "fallbackTitle": "Perfil do consultor",
+      "title": "{{name}} | Consultor"
+    },
+    "portfolio": {
+      "viewWork": "Ver trabalho"
+    },
+    "pricing": {
+      "minimum": "Preço mínimo do pacote: {{amount}}",
+      "note": "O preço final depende do pacote e do escopo que você acordar com o consultor."
+    },
+    "sections": {
+      "about": "Sobre",
+      "availability": "Disponibilidade",
+      "portfolio": "Portfólio",
+      "pricing": "Preços",
+      "specialties": "Especialidades e cobertura"
+    },
+    "virtualYes": "Disponível para consultoria virtual"
+  },
+  "kitPreview": {
+    "addingKit": "Adicionando kit ao carrinho…",
+    "availabilityFull": "Totalmente disponível",
+    "availabilityNone": "Indisponível no momento",
+    "availabilityPartial": "Parcialmente disponível",
+    "availabilityPaused": "Pausado",
+    "available": "Disponível",
+    "browseProducts": "Explorar produtos",
+    "buyFailed": "Não foi possível adicionar este kit ao seu carrinho.",
+    "buyKit": "Comprar este kit",
+    "estimatedTotal": "Total estimado: {total}",
+    "fallbackWithProgram": "{label} — veja o programa {programType}",
+    "leadTimeDays_one": "Prazo de entrega: {{count}} dia",
+    "leadTimeDays_other": "Prazo de entrega: {{count}} dias",
+    "loadFailed": "Não foi possível carregar o kit. Tente novamente.",
+    "loading": "Carregando o kit…",
+    "noItems": "Este kit ainda não tem itens.",
+    "notFoundBody": "Ele pode ter sido retirado ou o link pode estar errado.",
+    "notFoundTitle": "Este kit não está disponível",
+    "pageTitle": "Pré-visualização do kit",
+    "paused": "Pausado",
+    "pausedBanner": "Este kit está pausado no momento.",
+    "pausedWithReason": "Este kit está pausado: {reason}",
+    "signInToBuy": "Entre para comprar este kit",
+    "substitutedWith": "Substituído por {name}: {reason}",
+    "table": {
+      "lineTotal": "Total da linha",
+      "product": "Produto",
+      "quantity": "Qtd.",
+      "status": "Status",
+      "unitPrice": "Preço unitário"
+    },
+    "unavailable": "Indisponível",
+    "unknownProduct": "Produto desconhecido"
   }
 }

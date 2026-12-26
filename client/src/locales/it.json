@@ -56794,5 +56794,89 @@
     },
     "subtitle": "Decidi le richieste per le azioni protette all'interno di una modalità. Approvazioni, rifiuti e revoche vengono registrati.",
     "title": "Approvazioni modalità"
+  },
+  "consultantPublicProfile": {
+    "page": {
+      "title": "{{name}} | Consulente",
+      "fallbackTitle": "Profilo del consulente",
+      "fallbackDescription": "Visualizza le specializzazioni, il portfolio e i prezzi di questo consulente OxSteed."
+    },
+    "eyebrow": "Consulente OxSteed",
+    "loading": "Caricamento del profilo del consulente…",
+    "notFound": {
+      "title": "Consulente non trovato",
+      "body": "Questo profilo del consulente non è disponibile. Potrebbe non essere ancora stato approvato o essere stato rimosso.",
+      "intakeLink": "Avvia invece una richiesta di consulenza"
+    },
+    "notAccepting": "Questo consulente al momento non accetta nuove segnalazioni.",
+    "sections": {
+      "about": "Informazioni",
+      "specialties": "Specializzazioni e copertura",
+      "pricing": "Prezzi",
+      "portfolio": "Portfolio",
+      "availability": "Disponibilità"
+    },
+    "fields": {
+      "coverage": "Copertura",
+      "languages": "Lingue",
+      "experience": "Esperienza",
+      "basedIn": "Sede",
+      "virtual": "Consulenza virtuale"
+    },
+    "experienceYears": "{{count}} anni di esperienza",
+    "virtualYes": "Disponibile per consulenza virtuale",
+    "pricing": {
+      "minimum": "Prezzo minimo del pacchetto: {{amount}}",
+      "note": "Il prezzo finale dipende dal pacchetto e dall'ambito concordati con il consulente."
+    },
+    "portfolio": {
+      "viewWork": "Visualizza i lavori"
+    },
+    "empty": {
+      "specialties": "Nessuna specializzazione elencata al momento.",
+      "coverage": "Non elencato",
+      "languages": "Non elencate",
+      "portfolio": "Nessun esempio di lavoro pubblico al momento.",
+      "availability": "Nessuna disponibilità imminente elencata."
+    },
+    "bookLink": "Avvia una richiesta di consulenza con questo consulente",
+    "errors": {
+      "load": "Impossibile caricare il profilo del consulente."
+    }
+  },
+  "kitPreview": {
+    "pageTitle": "Anteprima del kit",
+    "loading": "Caricamento del kit…",
+    "loadFailed": "Impossibile caricare il kit. Riprova.",
+    "notFoundTitle": "Questo kit non è disponibile",
+    "notFoundBody": "Potrebbe essere stato ritirato o il link potrebbe essere errato.",
+    "browseProducts": "Sfoglia i prodotti",
+    "buyKit": "Acquista questo kit",
+    "signInToBuy": "Accedi per acquistare questo kit",
+    "buyFailed": "Impossibile aggiungere questo kit al carrello.",
+    "addingKit": "Aggiunta del kit al carrello…",
+    "availabilityFull": "Completamente disponibile",
+    "availabilityPartial": "Parzialmente disponibile",
+    "availabilityNone": "Non disponibile al momento",
+    "estimatedTotal": "Totale stimato: {total}",
+    "noItems": "Questo kit non contiene ancora articoli.",
+    "unknownProduct": "Prodotto sconosciuto",
+    "available": "Disponibile",
+    "unavailable": "Non disponibile",
+    "availabilityPaused": "In pausa",
+    "pausedBanner": "Questo kit è attualmente in pausa.",
+    "pausedWithReason": "Questo kit è in pausa: {reason}",
+    "paused": "In pausa",
+    "leadTimeDays_one": "Tempo di consegna: {{count}} giorno",
+    "leadTimeDays_other": "Tempo di consegna: {{count}} giorni",
+    "substitutedWith": "Sostituito con {name}: {reason}",
+    "fallbackWithProgram": "{label} — vedi il programma {programType}",
+    "table": {
+      "product": "Prodotto",
+      "quantity": "Qtà",
+      "unitPrice": "Prezzo unitario",
+      "lineTotal": "Totale riga",
+      "status": "Stato"
+    }
   }
 }

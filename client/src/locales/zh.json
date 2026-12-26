@@ -56794,5 +56794,89 @@
     },
     "subtitle": "处理模式内受限操作的请求。批准、拒绝和撤销都会被记录。",
     "title": "模式批准"
+  },
+  "consultantPublicProfile": {
+    "page": {
+      "title": "{{name}} | 顾问",
+      "fallbackTitle": "顾问资料",
+      "fallbackDescription": "查看这位 OxSteed 顾问的专长、作品集和价格。"
+    },
+    "eyebrow": "OxSteed 顾问",
+    "loading": "正在加载顾问资料…",
+    "notFound": {
+      "title": "未找到该顾问",
+      "body": "该顾问资料不可用。可能尚未获批或已被移除。",
+      "intakeLink": "改为开始咨询申请"
+    },
+    "notAccepting": "该顾问目前不接受新的推荐。",
+    "sections": {
+      "about": "关于",
+      "specialties": "专长与覆盖范围",
+      "pricing": "价格",
+      "portfolio": "作品集",
+      "availability": "可用性"
+    },
+    "fields": {
+      "coverage": "覆盖范围",
+      "languages": "语言",
+      "experience": "经验",
+      "basedIn": "所在地",
+      "virtual": "线上咨询"
+    },
+    "experienceYears": "{{count}} 年经验",
+    "virtualYes": "可提供线上咨询",
+    "pricing": {
+      "minimum": "套餐最低价格：{{amount}}",
+      "note": "最终价格取决于您与顾问商定的套餐和服务范围。"
+    },
+    "portfolio": {
+      "viewWork": "查看作品"
+    },
+    "empty": {
+      "specialties": "尚未列出专长。",
+      "coverage": "未列出",
+      "languages": "未列出",
+      "portfolio": "暂无公开作品示例。",
+      "availability": "未列出近期可用时间。"
+    },
+    "bookLink": "向该顾问开始咨询申请",
+    "errors": {
+      "load": "无法加载顾问资料。"
+    }
+  },
+  "kitPreview": {
+    "pageTitle": "套装预览",
+    "loading": "正在加载套装…",
+    "loadFailed": "无法加载套装。请重试。",
+    "notFoundTitle": "该套装不可用",
+    "notFoundBody": "它可能已被下架，或链接有误。",
+    "browseProducts": "浏览产品",
+    "buyKit": "购买此套装",
+    "signInToBuy": "登录以购买此套装",
+    "buyFailed": "无法将此套装加入购物车。",
+    "addingKit": "正在将套装加入购物车…",
+    "availabilityFull": "全部可购",
+    "availabilityPartial": "部分可购",
+    "availabilityNone": "目前不可购",
+    "estimatedTotal": "预计总价：{total}",
+    "noItems": "此套装暂无商品。",
+    "unknownProduct": "未知产品",
+    "available": "可购",
+    "unavailable": "不可购",
+    "availabilityPaused": "已暂停",
+    "pausedBanner": "此套装目前已暂停。",
+    "pausedWithReason": "此套装已暂停：{reason}",
+    "paused": "已暂停",
+    "leadTimeDays_one": "交货周期：{{count}} 天",
+    "leadTimeDays_other": "交货周期：{{count}} 天",
+    "substitutedWith": "已替换为 {name}：{reason}",
+    "fallbackWithProgram": "{label} — 查看{programType}计划",
+    "table": {
+      "product": "产品",
+      "quantity": "数量",
+      "unitPrice": "单价",
+      "lineTotal": "小计",
+      "status": "状态"
+    }
   }
 }

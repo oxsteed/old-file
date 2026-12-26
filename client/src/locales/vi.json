@@ -56794,5 +56794,89 @@
     },
     "subtitle": "Quyết định các yêu cầu cho hành động bị giới hạn trong một chế độ. Phê duyệt, từ chối và thu hồi đều được ghi lại.",
     "title": "Phê duyệt chế độ"
+  },
+  "consultantPublicProfile": {
+    "page": {
+      "title": "{{name}} | Nhà tư vấn",
+      "fallbackTitle": "Hồ sơ nhà tư vấn",
+      "fallbackDescription": "Xem chuyên môn, danh mục công việc và bảng giá của nhà tư vấn OxSteed này."
+    },
+    "eyebrow": "Nhà tư vấn OxSteed",
+    "loading": "Đang tải hồ sơ nhà tư vấn…",
+    "notFound": {
+      "title": "Không tìm thấy nhà tư vấn",
+      "body": "Hồ sơ nhà tư vấn này không khả dụng. Có thể hồ sơ chưa được duyệt hoặc đã bị xóa.",
+      "intakeLink": "Thay vào đó, hãy bắt đầu yêu cầu tư vấn"
+    },
+    "notAccepting": "Nhà tư vấn này hiện không nhận giới thiệu mới.",
+    "sections": {
+      "about": "Giới thiệu",
+      "specialties": "Chuyên môn và phạm vi phủ sóng",
+      "pricing": "Bảng giá",
+      "portfolio": "Danh mục công việc",
+      "availability": "Lịch trống"
+    },
+    "fields": {
+      "coverage": "Phạm vi phủ sóng",
+      "languages": "Ngôn ngữ",
+      "experience": "Kinh nghiệm",
+      "basedIn": "Sinh sống tại",
+      "virtual": "Tư vấn trực tuyến"
+    },
+    "experienceYears": "{{count}} năm kinh nghiệm",
+    "virtualYes": "Sẵn sàng tư vấn trực tuyến",
+    "pricing": {
+      "minimum": "Giá gói tối thiểu: {{amount}}",
+      "note": "Giá cuối cùng phụ thuộc vào gói và phạm vi quý khách thỏa thuận với nhà tư vấn."
+    },
+    "portfolio": {
+      "viewWork": "Xem công việc"
+    },
+    "empty": {
+      "specialties": "Chưa liệt kê chuyên môn nào.",
+      "coverage": "Chưa liệt kê",
+      "languages": "Chưa liệt kê",
+      "portfolio": "Chưa có mẫu công việc công khai nào.",
+      "availability": "Chưa liệt kê lịch trống sắp tới."
+    },
+    "bookLink": "Bắt đầu yêu cầu tư vấn với nhà tư vấn này",
+    "errors": {
+      "load": "Không tải được hồ sơ nhà tư vấn."
+    }
+  },
+  "kitPreview": {
+    "pageTitle": "Xem trước bộ kit",
+    "loading": "Đang tải bộ kit…",
+    "loadFailed": "Không tải được bộ kit. Vui lòng thử lại.",
+    "notFoundTitle": "Bộ kit này không khả dụng",
+    "notFoundBody": "Có thể bộ kit đã bị rút lại hoặc liên kết không đúng.",
+    "browseProducts": "Duyệt sản phẩm",
+    "buyKit": "Mua bộ kit này",
+    "signInToBuy": "Đăng nhập để mua bộ kit này",
+    "buyFailed": "Không thêm được bộ kit này vào giỏ hàng của quý khách.",
+    "addingKit": "Đang thêm bộ kit vào giỏ…",
+    "availabilityFull": "Có sẵn đầy đủ",
+    "availabilityPartial": "Có sẵn một phần",
+    "availabilityNone": "Hiện không khả dụng",
+    "estimatedTotal": "Tổng ước tính: {total}",
+    "noItems": "Bộ kit này chưa có mục nào.",
+    "unknownProduct": "Sản phẩm không xác định",
+    "available": "Có sẵn",
+    "unavailable": "Không khả dụng",
+    "availabilityPaused": "Đã tạm dừng",
+    "pausedBanner": "Bộ kit này hiện đang tạm dừng.",
+    "pausedWithReason": "Bộ kit này bị tạm dừng: {reason}",
+    "paused": "Đã tạm dừng",
+    "leadTimeDays_one": "Thời gian chuẩn bị: {{count}} ngày",
+    "leadTimeDays_other": "Thời gian chuẩn bị: {{count}} ngày",
+    "substitutedWith": "Đã thay thế bằng {name}: {reason}",
+    "fallbackWithProgram": "{label} — xem chương trình {programType}",
+    "table": {
+      "product": "Sản phẩm",
+      "quantity": "SL",
+      "unitPrice": "Đơn giá",
+      "lineTotal": "Thành tiền",
+      "status": "Trạng thái"
+    }
   }
 }
