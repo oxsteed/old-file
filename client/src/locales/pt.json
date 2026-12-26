@@ -2954,7 +2954,23 @@
         "label": "Rejunte de banheira",
         "hint": "Selante, removedor, fita e ferramentas de acabamento para uma vedação limpa."
       }
-    }
+    },
+    "checkout": "Checkout",
+    "saveTemplate": "Salvar como modelo",
+    "templateSaved": "Modelo salvo.",
+    "removedItem": "{{name}} removido.",
+    "required": "Obrigatório",
+    "available": "Disponível",
+    "unavailable": "Indisponível",
+    "suppliedBy": "Fornecido por {{seller}}",
+    "inStock": "{{count}} em estoque",
+    "lowStock": "Restam apenas {{count}}",
+    "approvalPending": "Aprovação do cliente pendente",
+    "taxUnknown": "Imposto calculado no checkout",
+    "returnsNote": "As devoluções seguem a política do vendedor exibida no checkout.",
+    "itemsCount": "Itens",
+    "subtotal": "Subtotal",
+    "openSharedCart": "Abrir carrinho compartilhado"
   },
   "messages": {
     "title": "Mensagens",
@@ -24282,7 +24298,8 @@
       "entryPreference": "Preferência de entrada",
       "bestUpdateChannel": "Melhor canal para atualizações",
       "contactPhone": "Melhor número de telefone",
-      "billableParty": "Destinatário padrão da cobrança"
+      "billableParty": "Destinatário padrão da cobrança",
+      "property": "Imóvel"
     },
     "placeholders": {
       "title": "Pia da cozinha vazando sob o armário",
@@ -24295,7 +24312,8 @@
       "preferredWindows": "Dias úteis após as 16h, sábado de manhã, etc.",
       "accessNotes": "Animais de estimação, código do portão, estacionamento, regras de permissão ou como entrar em contato com você.",
       "entryPreference": "Ligue antes, chave do administrador autorizada, envie mensagem ao chegar",
-      "contactPhone": "Opcional"
+      "contactPhone": "Opcional",
+      "selectProperty": "Selecione um imóvel"
     },
     "issueCategories": [
       "Encanamento",
@@ -24347,6 +24365,24 @@
       "loadFailed": "Não foi possível carregar este perfil do imóvel.",
       "sent": "Solicitação de manutenção enviada.",
       "sendFailed": "Não foi possível enviar a solicitação de manutenção."
+    },
+    "myRequests": {
+      "title": "Minhas solicitações",
+      "empty": "Você ainda não tem nenhuma solicitação de manutenção para este negócio.",
+      "viewEntry": "Escolher janela de entrada",
+      "hideEntry": "Ocultar janelas de entrada"
+    },
+    "entryWindows": {
+      "title": "Janelas de entrada",
+      "empty": "Nenhuma janela de entrada foi oferecida ainda.",
+      "notified": "Você foi notificado",
+      "selected": "Janela selecionada",
+      "select": "Selecionar esta janela",
+      "noEntry": "Ainda não há registro de entrada.",
+      "consent": "Permissão para entrar",
+      "consentAlreadyGranted": "Permissão de entrada já concedida.",
+      "consentGrant": "Permito a entrada durante a janela selecionada.",
+      "saved": "Janela selecionada."
     }
   },
   "franchiseIntakePage": {

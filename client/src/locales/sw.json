@@ -2843,7 +2843,23 @@
         "label": "Kuweka tena caulk kwenye beseni",
         "hint": "Caulk, kiondoaji, tepu, na zana za kumalizia kwa muhuri safi."
       }
-    }
+    },
+    "checkout": "Lipia",
+    "saveTemplate": "Hifadhi kama kiolezo",
+    "templateSaved": "Kiolezo kimehifadhiwa.",
+    "removedItem": "{{name}} kimeondolewa.",
+    "required": "Inahitajika",
+    "available": "Inapatikana",
+    "unavailable": "Haipatikani",
+    "suppliedBy": "Imetolewa na {{seller}}",
+    "inStock": "{{count}} zipo kwenye akiba",
+    "lowStock": "Zimebaki {{count}} tu",
+    "approvalPending": "Idhini ya mteja inasubiriwa",
+    "taxUnknown": "Kodi huhesabiwa wakati wa kulipia",
+    "returnsNote": "Urejeshaji hufuata sera ya muuzaji inayoonyeshwa wakati wa kulipia.",
+    "itemsCount": "Vipengee",
+    "subtotal": "Jumla ndogo",
+    "openSharedCart": "Fungua rukwama iliyoshirikiwa"
   },
   "messages": {
     "title": "Ujumbe",
@@ -24143,7 +24159,8 @@
       "entryPreference": "Upendeleo wa kuingia",
       "bestUpdateChannel": "Njia bora ya masasisho",
       "contactPhone": "Nambari bora ya simu",
-      "billableParty": "Ankara chaguo-msingi kwa"
+      "billableParty": "Ankara chaguo-msingi kwa",
+      "property": "Mali"
     },
     "placeholders": {
       "title": "Sinki ya jikoni inavuja chini ya kabati",
@@ -24156,7 +24173,8 @@
       "preferredWindows": "Siku za kazi baada ya saa 10 jioni, Jumamosi asubuhi, n.k.",
       "accessNotes": "Wanyama, msimbo wa geti, maegesho, sheria za ruhusa, au jinsi ya kukufikia.",
       "entryPreference": "Piga simu kwanza, ufunguo wa meneja sawa, tuma ujumbe ukifika",
-      "contactPhone": "Hiari"
+      "contactPhone": "Hiari",
+      "selectProperty": "Chagua mali"
     },
     "issueCategories": [
       "Mabomba",
@@ -24208,6 +24226,24 @@
       "loadFailed": "Haikuweza kupakia wasifu huu wa mali.",
       "sent": "Ombi la matengenezo limetumwa.",
       "sendFailed": "Haikuweza kutuma ombi la matengenezo."
+    },
+    "myRequests": {
+      "title": "Maombi yangu",
+      "empty": "Bado huna maombi ya matengenezo kwa biashara hii.",
+      "viewEntry": "Chagua kipindi cha kuingia",
+      "hideEntry": "Ficha vipindi vya kuingia"
+    },
+    "entryWindows": {
+      "title": "Vipindi vya kuingia",
+      "empty": "Hakuna vipindi vya kuingia vilivyotolewa bado.",
+      "notified": "Uliarifiwa",
+      "selected": "Kipindi kilichochaguliwa",
+      "select": "Chagua kipindi hiki",
+      "noEntry": "Hakuna rekodi ya kuingia bado.",
+      "consent": "Ruhusa ya kuingia",
+      "consentAlreadyGranted": "Ruhusa ya kuingia tayari imetolewa.",
+      "consentGrant": "Ninaruhusu kuingia wakati wa kipindi kilichochaguliwa.",
+      "saved": "Kipindi kimechaguliwa."
     }
   },
   "franchiseIntakePage": {

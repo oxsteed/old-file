@@ -2954,7 +2954,23 @@
         "label": "Küvet silikon yenileme",
         "hint": "Temiz bir yalıtım için silikon, sökücü, bant ve düzeltme aletleri."
       }
-    }
+    },
+    "checkout": "Ödemeye geç",
+    "saveTemplate": "Şablon olarak kaydet",
+    "templateSaved": "Şablon kaydedildi.",
+    "removedItem": "{{name}} kaldırıldı.",
+    "required": "Gerekli",
+    "available": "Mevcut",
+    "unavailable": "Mevcut değil",
+    "suppliedBy": "{{seller}} tarafından temin edilir",
+    "inStock": "{{count}} adet stokta",
+    "lowStock": "Sadece {{count}} kaldı",
+    "approvalPending": "Müşteri onayı bekleniyor",
+    "taxUnknown": "Vergi ödeme sırasında hesaplanır",
+    "returnsNote": "İadeler, ödeme sırasında gösterilen satıcı politikasına göre yapılır.",
+    "itemsCount": "Öğeler",
+    "subtotal": "Ara toplam",
+    "openSharedCart": "Paylaşılan sepeti aç"
   },
   "messages": {
     "title": "Mesajlar",
@@ -24282,7 +24298,8 @@
       "entryPreference": "Giriş tercihi",
       "bestUpdateChannel": "En uygun bilgilendirme kanalı",
       "contactPhone": "En uygun telefon numarası",
-      "billableParty": "Varsayılan fatura tarafı"
+      "billableParty": "Varsayılan fatura tarafı",
+      "property": "Mülk"
     },
     "placeholders": {
       "title": "Dolap altında sızdıran mutfak lavabosu",
@@ -24295,7 +24312,8 @@
       "preferredWindows": "Hafta içi 16.00'dan sonra, cumartesi sabahı vb.",
       "accessNotes": "Evcil hayvanlar, kapı kodu, park yeri, izin kuralları veya size nasıl ulaşılacağı.",
       "entryPreference": "Önce arayın, yönetici anahtarı uygun, varışta mesaj atın",
-      "contactPhone": "İsteğe bağlı"
+      "contactPhone": "İsteğe bağlı",
+      "selectProperty": "Bir mülk seçin"
     },
     "issueCategories": [
       "Tesisat",
@@ -24347,6 +24365,24 @@
       "loadFailed": "Bu mülk profili yüklenemedi.",
       "sent": "Bakım talebi gönderildi.",
       "sendFailed": "Bakım talebi gönderilemedi."
+    },
+    "myRequests": {
+      "title": "Taleplerim",
+      "empty": "Bu işletme için henüz bir bakım talebiniz yok.",
+      "viewEntry": "Giriş aralığını seçin",
+      "hideEntry": "Giriş aralıklarını gizle"
+    },
+    "entryWindows": {
+      "title": "Giriş aralıkları",
+      "empty": "Henüz bir giriş aralığı önerilmedi.",
+      "notified": "Size bildirim gönderildi",
+      "selected": "Seçilen aralık",
+      "select": "Bu aralığı seçin",
+      "noEntry": "Henüz giriş kaydı yok.",
+      "consent": "Giriş izni",
+      "consentAlreadyGranted": "Giriş izni zaten verildi.",
+      "consentGrant": "Seçilen aralıkta girişe izin veriyorum.",
+      "saved": "Aralık seçildi."
     }
   },
   "franchiseIntakePage": {

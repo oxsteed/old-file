@@ -2954,7 +2954,23 @@
         "label": "욕조 재코킹",
         "hint": "깨끗한 마감을 위한 코크, 제거제, 테이프 및 마감 도구."
       }
-    }
+    },
+    "checkout": "결제",
+    "saveTemplate": "템플릿으로 저장",
+    "templateSaved": "템플릿이 저장되었습니다.",
+    "removedItem": "{{name}}을(를) 제거했습니다.",
+    "required": "필수",
+    "available": "사용 가능",
+    "unavailable": "사용 불가",
+    "suppliedBy": "{{seller}} 제공",
+    "inStock": "재고 {{count}}개",
+    "lowStock": "{{count}}개만 남음",
+    "approvalPending": "고객 승인 대기 중",
+    "taxUnknown": "세금은 결제 시 계산됩니다",
+    "returnsNote": "반품은 결제 시 표시되는 판매자 정책을 따릅니다.",
+    "itemsCount": "항목",
+    "subtotal": "소계",
+    "openSharedCart": "공유 장바구니 열기"
   },
   "messages": {
     "title": "메시지",
@@ -24282,7 +24298,8 @@
       "entryPreference": "출입 선호",
       "bestUpdateChannel": "최적의 업데이트 채널",
       "contactPhone": "최적의 전화번호",
-      "billableParty": "기본 청구 대상"
+      "billableParty": "기본 청구 대상",
+      "property": "부동산"
     },
     "placeholders": {
       "title": "싱크대 아래 캐비닛에서 누수",
@@ -24295,7 +24312,8 @@
       "preferredWindows": "평일 오후 4시 이후, 토요일 오전 등",
       "accessNotes": "반려동물, 게이트 코드, 주차, 허가 규칙 또는 연락 방법.",
       "entryPreference": "먼저 전화, 관리자 열쇠 가능, 도착 시 문자",
-      "contactPhone": "선택 사항"
+      "contactPhone": "선택 사항",
+      "selectProperty": "부동산 선택"
     },
     "issueCategories": [
       "배관",
@@ -24347,6 +24365,24 @@
       "loadFailed": "이 부동산 프로필을 불러올 수 없습니다.",
       "sent": "유지보수 요청이 전송되었습니다.",
       "sendFailed": "유지보수 요청을 보낼 수 없습니다."
+    },
+    "myRequests": {
+      "title": "내 요청",
+      "empty": "이 업체에 대한 유지보수 요청이 아직 없습니다.",
+      "viewEntry": "출입 시간 선택",
+      "hideEntry": "출입 시간 숨기기"
+    },
+    "entryWindows": {
+      "title": "출입 시간",
+      "empty": "아직 제안된 출입 시간이 없습니다.",
+      "notified": "알림을 받았습니다",
+      "selected": "선택한 시간",
+      "select": "이 시간 선택",
+      "noEntry": "아직 출입 기록이 없습니다.",
+      "consent": "출입 허가",
+      "consentAlreadyGranted": "이미 출입 허가가 부여되었습니다.",
+      "consentGrant": "선택한 시간 동안의 출입을 허용합니다.",
+      "saved": "시간이 선택되었습니다."
     }
   },
   "franchiseIntakePage": {

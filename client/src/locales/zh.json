@@ -2954,7 +2954,23 @@
         "label": "浴缸重新打胶",
         "hint": "胶、除胶剂、胶带和修整工具，确保密封整洁。"
       }
-    }
+    },
+    "checkout": "结账",
+    "saveTemplate": "保存为模板",
+    "templateSaved": "模板已保存。",
+    "removedItem": "已移除 {{name}}。",
+    "required": "必需",
+    "available": "可用",
+    "unavailable": "不可用",
+    "suppliedBy": "由 {{seller}} 供应",
+    "inStock": "库存 {{count}} 件",
+    "lowStock": "仅剩 {{count}} 件",
+    "approvalPending": "等待客户批准",
+    "taxUnknown": "税费在结账时计算",
+    "returnsNote": "退货遵循结账时显示的卖家政策。",
+    "itemsCount": "项目",
+    "subtotal": "小计",
+    "openSharedCart": "打开共享购物车"
   },
   "messages": {
     "title": "留言",
@@ -24282,7 +24298,8 @@
       "entryPreference": "进入偏好",
       "bestUpdateChannel": "最佳更新渠道",
       "contactPhone": "最佳联系电话",
-      "billableParty": "默认账单对象"
+      "billableParty": "默认账单对象",
+      "property": "物业"
     },
     "placeholders": {
       "title": "厨房水槽在橱柜下方漏水",
@@ -24295,7 +24312,8 @@
       "preferredWindows": "工作日下午 4 点后、周六上午等",
       "accessNotes": "宠物、大门密码、停车、许可规则或如何联系您。",
       "entryPreference": "先打电话，经理钥匙可以，到达时发短信",
-      "contactPhone": "选填"
+      "contactPhone": "选填",
+      "selectProperty": "选择物业"
     },
     "issueCategories": [
       "管道",
@@ -24347,6 +24365,24 @@
       "loadFailed": "无法加载此物业资料。",
       "sent": "维修请求已发送。",
       "sendFailed": "无法发送维修请求。"
+    },
+    "myRequests": {
+      "title": "我的请求",
+      "empty": "您还没有针对此商家的维修请求。",
+      "viewEntry": "选择进入时间段",
+      "hideEntry": "隐藏进入时间段"
+    },
+    "entryWindows": {
+      "title": "进入时间段",
+      "empty": "尚未提供进入时间段。",
+      "notified": "已通知您",
+      "selected": "已选择的时间段",
+      "select": "选择此时间段",
+      "noEntry": "暂无进入记录。",
+      "consent": "进入许可",
+      "consentAlreadyGranted": "已授予进入许可。",
+      "consentGrant": "我允许在所选时间段内进入。",
+      "saved": "时间段已选择。"
     }
   },
   "franchiseIntakePage": {

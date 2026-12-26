@@ -2954,7 +2954,23 @@
         "label": "Trát lại keo bồn tắm",
         "hint": "Keo, chất tẩy keo, băng dính và dụng cụ hoàn thiện để có đường keo sạch."
       }
-    }
+    },
+    "checkout": "Thanh toán",
+    "saveTemplate": "Lưu làm mẫu",
+    "templateSaved": "Đã lưu mẫu.",
+    "removedItem": "Đã xóa {{name}}.",
+    "required": "Bắt buộc",
+    "available": "Có sẵn",
+    "unavailable": "Không có sẵn",
+    "suppliedBy": "Được cung cấp bởi {{seller}}",
+    "inStock": "Còn {{count}} trong kho",
+    "lowStock": "Chỉ còn {{count}}",
+    "approvalPending": "Đang chờ khách hàng phê duyệt",
+    "taxUnknown": "Thuế được tính khi thanh toán",
+    "returnsNote": "Việc trả hàng tuân theo chính sách của người bán hiển thị khi thanh toán.",
+    "itemsCount": "Các mục",
+    "subtotal": "Tạm tính",
+    "openSharedCart": "Mở giỏ hàng được chia sẻ"
   },
   "messages": {
     "title": "Tin nhắn",
@@ -24282,7 +24298,8 @@
       "entryPreference": "Ưu tiên vào nhà",
       "bestUpdateChannel": "Kênh cập nhật tốt nhất",
       "contactPhone": "Số điện thoại tốt nhất",
-      "billableParty": "Mặc định tính cho"
+      "billableParty": "Mặc định tính cho",
+      "property": "Bất động sản"
     },
     "placeholders": {
       "title": "Vòi nước bồn rửa bếp bị rò rỉ dưới tủ",
@@ -24295,7 +24312,8 @@
       "preferredWindows": "Các ngày trong tuần sau 4 giờ chiều, sáng thứ Bảy, v.v.",
       "accessNotes": "Thú cưng, mã cổng, chỗ đỗ xe, quy tắc cho phép, hoặc cách liên lạc với quý khách.",
       "entryPreference": "Gọi trước, dùng chìa khóa của quản lý được, nhắn tin khi đến",
-      "contactPhone": "Tùy chọn"
+      "contactPhone": "Tùy chọn",
+      "selectProperty": "Chọn bất động sản"
     },
     "issueCategories": [
       "Ống nước",
@@ -24347,6 +24365,24 @@
       "loadFailed": "Không thể tải hồ sơ bất động sản này.",
       "sent": "Đã gửi yêu cầu bảo trì.",
       "sendFailed": "Không thể gửi yêu cầu bảo trì."
+    },
+    "myRequests": {
+      "title": "Yêu cầu của tôi",
+      "empty": "Bạn chưa có yêu cầu bảo trì nào cho doanh nghiệp này.",
+      "viewEntry": "Chọn khung giờ vào nhà",
+      "hideEntry": "Ẩn khung giờ vào nhà"
+    },
+    "entryWindows": {
+      "title": "Khung giờ vào nhà",
+      "empty": "Chưa có khung giờ vào nhà nào được đề xuất.",
+      "notified": "Bạn đã được thông báo",
+      "selected": "Khung giờ đã chọn",
+      "select": "Chọn khung giờ này",
+      "noEntry": "Chưa có hồ sơ vào nhà.",
+      "consent": "Cho phép vào nhà",
+      "consentAlreadyGranted": "Đã cấp phép vào nhà.",
+      "consentGrant": "Tôi cho phép vào nhà trong khung giờ đã chọn.",
+      "saved": "Đã chọn khung giờ."
     }
   },
   "franchiseIntakePage": {

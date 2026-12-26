@@ -2954,7 +2954,23 @@
         "label": "Ricalafataggio vasca",
         "hint": "Sigillante, rimuovente, nastro e strumenti di finitura per una sigillatura pulita."
       }
-    }
+    },
+    "checkout": "Vai alla cassa",
+    "saveTemplate": "Salva come modello",
+    "templateSaved": "Modello salvato.",
+    "removedItem": "Rimosso {{name}}.",
+    "required": "Obbligatorio",
+    "available": "Disponibile",
+    "unavailable": "Non disponibile",
+    "suppliedBy": "Fornito da {{seller}}",
+    "inStock": "{{count}} in magazzino",
+    "lowStock": "Ne restano solo {{count}}",
+    "approvalPending": "Approvazione del cliente in attesa",
+    "taxUnknown": "Imposte calcolate alla cassa",
+    "returnsNote": "I resi seguono la politica del venditore mostrata alla cassa.",
+    "itemsCount": "Articoli",
+    "subtotal": "Subtotale",
+    "openSharedCart": "Apri carrello condiviso"
   },
   "messages": {
     "title": "Messaggi",
@@ -24282,7 +24298,8 @@
       "entryPreference": "Preferenza di ingresso",
       "bestUpdateChannel": "Miglior canale di aggiornamento",
       "contactPhone": "Miglior numero di telefono",
-      "billableParty": "Fattura predefinita a"
+      "billableParty": "Fattura predefinita a",
+      "property": "Proprietà"
     },
     "placeholders": {
       "title": "Il lavello della cucina perde sotto il mobiletto",
@@ -24295,7 +24312,8 @@
       "preferredWindows": "Giorni feriali dopo le 16:00, sabato mattina, ecc.",
       "accessNotes": "Animali domestici, codice del cancello, parcheggio, regole di autorizzazione o come raggiungerti.",
       "entryPreference": "Chiami prima, va bene la chiave del gestore, SMS all'arrivo",
-      "contactPhone": "Opzionale"
+      "contactPhone": "Opzionale",
+      "selectProperty": "Seleziona una proprietà"
     },
     "issueCategories": [
       "Impianto idraulico",
@@ -24347,6 +24365,24 @@
       "loadFailed": "Impossibile caricare il profilo di questa proprietà.",
       "sent": "Richiesta di manutenzione inviata.",
       "sendFailed": "Impossibile inviare la richiesta di manutenzione."
+    },
+    "myRequests": {
+      "title": "Le mie richieste",
+      "empty": "Non hai ancora richieste di manutenzione per questa attività.",
+      "viewEntry": "Scegli la finestra di ingresso",
+      "hideEntry": "Nascondi le finestre di ingresso"
+    },
+    "entryWindows": {
+      "title": "Finestre di ingresso",
+      "empty": "Nessuna finestra di ingresso è stata ancora offerta.",
+      "notified": "Hai ricevuto una notifica",
+      "selected": "Finestra selezionata",
+      "select": "Seleziona questa finestra",
+      "noEntry": "Nessun record di ingresso ancora.",
+      "consent": "Autorizzazione all'ingresso",
+      "consentAlreadyGranted": "Autorizzazione all'ingresso già concessa.",
+      "consentGrant": "Autorizzo l'ingresso durante la finestra selezionata.",
+      "saved": "Finestra selezionata."
     }
   },
   "franchiseIntakePage": {

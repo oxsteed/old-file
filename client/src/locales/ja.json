@@ -2954,7 +2954,23 @@
         "label": "浴槽の再コーキング",
         "hint": "きれいな仕上げのためのコーキング、除去剤、テープ、仕上げ工具。"
       }
-    }
+    },
+    "checkout": "レジへ進む",
+    "saveTemplate": "テンプレートとして保存",
+    "templateSaved": "テンプレートを保存しました。",
+    "removedItem": "{{name}}を削除しました。",
+    "required": "必須",
+    "available": "利用可能",
+    "unavailable": "利用不可",
+    "suppliedBy": "{{seller}}が供給",
+    "inStock": "在庫{{count}}件",
+    "lowStock": "残り{{count}}件のみ",
+    "approvalPending": "顧客の承認待ち",
+    "taxUnknown": "税金はお会計時に計算されます",
+    "returnsNote": "返品はお会計時に表示される販売者のポリシーに従います。",
+    "itemsCount": "品目",
+    "subtotal": "小計",
+    "openSharedCart": "共有カートを開く"
   },
   "messages": {
     "title": "メッセージ",
@@ -24282,7 +24298,8 @@
       "entryPreference": "入室の希望",
       "bestUpdateChannel": "最適な連絡手段",
       "contactPhone": "一番つながりやすい電話番号",
-      "billableParty": "請求先の初期設定"
+      "billableParty": "請求先の初期設定",
+      "property": "物件"
     },
     "placeholders": {
       "title": "キャビネット下で台所のシンクが水漏れ",
@@ -24295,7 +24312,8 @@
       "preferredWindows": "平日16時以降、土曜午前など",
       "accessNotes": "ペット、ゲートの暗証番号、駐車場、許可ルール、連絡方法。",
       "entryPreference": "まず電話、管理人の鍵で可、到着時にテキスト",
-      "contactPhone": "任意"
+      "contactPhone": "任意",
+      "selectProperty": "物件を選択"
     },
     "issueCategories": [
       "水道",
@@ -24347,6 +24365,24 @@
       "loadFailed": "この物件プロフィールを読み込めませんでした。",
       "sent": "メンテナンスリクエストを送信しました。",
       "sendFailed": "メンテナンスリクエストを送信できませんでした。"
+    },
+    "myRequests": {
+      "title": "私のリクエスト",
+      "empty": "この事業者へのメンテナンスリクエストはまだありません。",
+      "viewEntry": "入室可能な時間帯を選択",
+      "hideEntry": "入室可能な時間帯を隠す"
+    },
+    "entryWindows": {
+      "title": "入室可能な時間帯",
+      "empty": "入室可能な時間帯はまだ提示されていません。",
+      "notified": "通知済み",
+      "selected": "選択した時間帯",
+      "select": "この時間帯を選択",
+      "noEntry": "入室記録はまだありません。",
+      "consent": "入室の許可",
+      "consentAlreadyGranted": "入室許可はすでに与えられています。",
+      "consentGrant": "選択した時間帯の入室を許可します。",
+      "saved": "時間帯を選択しました。"
     }
   },
   "franchiseIntakePage": {

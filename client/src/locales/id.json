@@ -2954,7 +2954,23 @@
         "label": "Pengaplikasian ulang dempul bak",
         "hint": "Dempul, penghilang, selotip, dan alat finishing untuk segel yang bersih."
       }
-    }
+    },
+    "checkout": "Checkout",
+    "saveTemplate": "Simpan sebagai templat",
+    "templateSaved": "Templat tersimpan.",
+    "removedItem": "{{name}} dihapus.",
+    "required": "Wajib",
+    "available": "Tersedia",
+    "unavailable": "Tidak tersedia",
+    "suppliedBy": "Disediakan oleh {{seller}}",
+    "inStock": "Stok tersedia {{count}}",
+    "lowStock": "Hanya tersisa {{count}}",
+    "approvalPending": "Menunggu persetujuan pelanggan",
+    "taxUnknown": "Pajak dihitung saat checkout",
+    "returnsNote": "Pengembalian mengikuti kebijakan penjual yang ditampilkan saat checkout.",
+    "itemsCount": "Item",
+    "subtotal": "Subtotal",
+    "openSharedCart": "Buka keranjang bersama"
   },
   "messages": {
     "title": "Pesan",
@@ -24282,7 +24298,8 @@
       "entryPreference": "Preferensi masuk",
       "bestUpdateChannel": "Saluran pembaruan terbaik",
       "contactPhone": "Nomor telepon terbaik",
-      "billableParty": "Tagihan default ke"
+      "billableParty": "Tagihan default ke",
+      "property": "Properti"
     },
     "placeholders": {
       "title": "Wastafel dapur bocor di bawah kabinet",
@@ -24295,7 +24312,8 @@
       "preferredWindows": "Hari kerja setelah jam 4 sore, Sabtu pagi, dll.",
       "accessNotes": "Hewan peliharaan, kode gerbang, parkir, aturan izin, atau cara menghubungi Anda.",
       "entryPreference": "Telepon dulu, kunci manajer boleh, SMS saat tiba",
-      "contactPhone": "Opsional"
+      "contactPhone": "Opsional",
+      "selectProperty": "Pilih properti"
     },
     "issueCategories": [
       "Ledeng",
@@ -24347,6 +24365,24 @@
       "loadFailed": "Tidak dapat memuat profil properti ini.",
       "sent": "Permintaan pemeliharaan terkirim.",
       "sendFailed": "Tidak dapat mengirim permintaan pemeliharaan."
+    },
+    "myRequests": {
+      "title": "Permintaan saya",
+      "empty": "Anda belum memiliki permintaan pemeliharaan untuk bisnis ini.",
+      "viewEntry": "Pilih jendela masuk",
+      "hideEntry": "Sembunyikan jendela masuk"
+    },
+    "entryWindows": {
+      "title": "Jendela masuk",
+      "empty": "Belum ada jendela masuk yang ditawarkan.",
+      "notified": "Anda telah diberi tahu",
+      "selected": "Jendela terpilih",
+      "select": "Pilih jendela ini",
+      "noEntry": "Belum ada catatan masuk.",
+      "consent": "Izin masuk",
+      "consentAlreadyGranted": "Izin masuk sudah diberikan.",
+      "consentGrant": "Saya mengizinkan masuk selama jendela yang dipilih.",
+      "saved": "Jendela dipilih."
     }
   },
   "franchiseIntakePage": {

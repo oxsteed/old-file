@@ -2954,7 +2954,23 @@
         "label": "Erneutes Verfugen der Wanne",
         "hint": "Fugenmasse, Entferner, Klebeband und Finish-Werkzeuge für eine saubere Fuge."
       }
-    }
+    },
+    "checkout": "Zur Kasse",
+    "saveTemplate": "Als Vorlage speichern",
+    "templateSaved": "Vorlage gespeichert.",
+    "removedItem": "{{name}} entfernt.",
+    "required": "Erforderlich",
+    "available": "Verfügbar",
+    "unavailable": "Nicht verfügbar",
+    "suppliedBy": "Geliefert von {{seller}}",
+    "inStock": "{{count}} auf Lager",
+    "lowStock": "Nur noch {{count}} übrig",
+    "approvalPending": "Kundengenehmigung ausstehend",
+    "taxUnknown": "Steuer wird an der Kasse berechnet",
+    "returnsNote": "Rückgaben richten sich nach der an der Kasse angezeigten Verkäuferrichtlinie.",
+    "itemsCount": "Artikel",
+    "subtotal": "Zwischensumme",
+    "openSharedCart": "Gemeinsamen Warenkorb öffnen"
   },
   "messages": {
     "title": "Nachrichten",
@@ -24282,7 +24298,8 @@
       "entryPreference": "Zutrittswunsch",
       "bestUpdateChannel": "Bester Update-Kanal",
       "contactPhone": "Beste Telefonnummer",
-      "billableParty": "Standard-Rechnungsempfänger"
+      "billableParty": "Standard-Rechnungsempfänger",
+      "property": "Immobilie"
     },
     "placeholders": {
       "title": "Küchenspüle tropft unter dem Schrank",
@@ -24295,7 +24312,8 @@
       "preferredWindows": "Wochentags nach 16 Uhr, Samstagvormittag usw.",
       "accessNotes": "Haustiere, Torcode, Parken, Genehmigungsregeln oder wie man Sie erreicht.",
       "entryPreference": "Zuerst anrufen, Hausmeisterschlüssel ok, Textnachricht bei Ankunft",
-      "contactPhone": "Optional"
+      "contactPhone": "Optional",
+      "selectProperty": "Immobilie auswählen"
     },
     "issueCategories": [
       "Sanitär",
@@ -24347,6 +24365,24 @@
       "loadFailed": "Dieses Immobilienprofil konnte nicht geladen werden.",
       "sent": "Wartungsanfrage gesendet.",
       "sendFailed": "Wartungsanfrage konnte nicht gesendet werden."
+    },
+    "myRequests": {
+      "title": "Meine Anfragen",
+      "empty": "Sie haben noch keine Wartungsanfragen für dieses Unternehmen.",
+      "viewEntry": "Zutrittszeitfenster auswählen",
+      "hideEntry": "Zutrittszeitfenster ausblenden"
+    },
+    "entryWindows": {
+      "title": "Zutrittszeitfenster",
+      "empty": "Es wurden noch keine Zutrittszeitfenster angeboten.",
+      "notified": "Sie wurden benachrichtigt",
+      "selected": "Ausgewähltes Zeitfenster",
+      "select": "Dieses Zeitfenster auswählen",
+      "noEntry": "Noch kein Zutrittsvermerk.",
+      "consent": "Zutrittserlaubnis",
+      "consentAlreadyGranted": "Zutrittserlaubnis bereits erteilt.",
+      "consentGrant": "Ich erlaube den Zutritt während des ausgewählten Zeitfensters.",
+      "saved": "Zeitfenster ausgewählt."
     }
   },
   "franchiseIntakePage": {
