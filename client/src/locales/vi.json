@@ -24016,7 +24016,8 @@
       "avgHelperRating": "Xếp hạng trung bình của người hỗ trợ",
       "verifiedHelpers": "{{value}} người hỗ trợ đã xác minh",
       "refunds": "Hoàn tiền",
-      "pendingPayouts": "{{value}} khoản chi trả đang chờ"
+      "pendingPayouts": "{{value}} khoản chi trả đang chờ",
+      "completionRates": "Tỷ lệ hoàn thành: {{period}} trong kỳ đã chọn · {{allTime}} mọi thời gian"
     },
     "charts": {
       "revenueBySource": "Doanh thu theo nguồn",
@@ -24043,7 +24044,15 @@
       "reviewing": "Đang xem xét",
       "approved": "Đã phê duyệt",
       "activated": "Đã kích hoạt",
-      "rejected": "Đã từ chối"
+      "rejected": "Đã từ chối",
+      "inquiry": "Tìm hiểu ban đầu",
+      "screening": "Sàng lọc",
+      "application_review": "Xét duyệt đơn",
+      "diligence": "Thẩm định",
+      "agreement_pending": "Chờ thỏa thuận",
+      "launched": "Đã ra mắt",
+      "archived": "Đã lưu trữ",
+      "unknown": "Giai đoạn khác"
     },
     "trends": {
       "weekly": "Xu hướng nguồn cung hằng tuần",
@@ -24057,7 +24066,169 @@
       "helpers": "Người hỗ trợ",
       "verifiedUsers": "Người dùng đã xác minh"
     },
-    "noData": "Chưa có dữ liệu"
+    "noData": "Chưa có dữ liệu",
+    "evidence": {
+      "title": "Cách các số liệu này được tạo thành",
+      "help": "Tổng số theo kỳ, loại tiền tệ và nguồn cho KPI đã chọn. Chỉ hiển thị số liệu tổng hợp: không hiển thị từng công việc, khoản thanh toán hay cá nhân nào.",
+      "loading": "Đang tải phân tích chi tiết…",
+      "loadError": "Không thể tải phân tích chi tiết.",
+      "allTime": "Mọi thời gian",
+      "allTimeNote": "KPI này bao quát mọi công việc đã hoàn thành, vì vậy không được chia theo kỳ.",
+      "bucket": "Kỳ",
+      "currency": "Loại tiền tệ",
+      "source": "Nguồn",
+      "records": "Bản ghi",
+      "amount": "Số tiền",
+      "suppressed_one": "Ít hơn {{count}} bản ghi; đã ẩn",
+      "suppressed_other": "Ít hơn {{count}} bản ghi; đã ẩn",
+      "gmvFee": "GMV {{gmv}} · phí {{fee}}",
+      "completedCancelled": "{{completed}} đã hoàn thành · {{cancelled}} đã hủy",
+      "metrics": {
+        "platform_revenue_cents": "Doanh thu nền tảng",
+        "job_completion_rate_pct": "Tỷ lệ hoàn thành",
+        "investor_gmv_cents": "GMV",
+        "investor_take_rate_pct": "Tỷ lệ hoa hồng"
+      },
+      "sources": {
+        "job_fee": "Phí công việc",
+        "subscription": "Gói đăng ký"
+      }
+    },
+    "reportingOnly": {
+      "action": "Khám phá cơ hội",
+      "copy": "Bạn đang xem ở chế độ chỉ báo cáo. Bạn có thể xem các báo cáo cho những tổ chức mà bạn được phép xem, nhưng không thể đưa ra cam kết đầu tư. Để tham gia, hãy khám phá các cơ hội và yêu cầu quyền truy cập.",
+      "title": "Chế độ chỉ báo cáo"
+    },
+    "datasetRecovery": {
+      "action": "Yêu cầu quyền truy cập trong Cài đặt",
+      "copy": "Tập dữ liệu {{dataset}} không nằm trong phạm vi báo cáo của bạn. Hãy yêu cầu quyền truy cập để khôi phục."
+    },
+    "scopeRecovery": {
+      "action": "Mở Cài đặt",
+      "copy": "Phạm vi báo cáo của bạn bị thiếu hoặc đã hết hạn. Hãy yêu cầu quyền truy cập lại từ Cài đặt để khôi phục.",
+      "copyDataset": "Tập dữ liệu {{dataset}} không nằm trong phạm vi báo cáo của bạn. Hãy yêu cầu quyền truy cập từ Cài đặt để khôi phục.",
+      "title": "Quyền truy cập báo cáo của bạn đang thiếu một số nội dung"
+    },
+    "scope": {
+      "platformWide": "Tổng số trên toàn nền tảng. Các số liệu này bao quát toàn bộ nền tảng, không chỉ các vị thế của bạn.",
+      "positionPlatformWide": "Tổng số người dùng và helper vẫn là trên toàn nền tảng: chúng không có phân tích theo từng vị thế.",
+      "position_one": "Giới hạn trong các vị thế của bạn ({{count}} tổ chức).",
+      "position_other": "Giới hạn trong các vị thế của bạn ({{count}} tổ chức)."
+    },
+    "freshness": {
+      "current": "Số liệu tính đến {{date}}.",
+      "partialTitle": "Một số số liệu có thể chưa đầy đủ",
+      "partialCopy": "Không thể tải {{sources}}, vì vậy các số liệu hiển thị bằng 0 có thể không phải giá trị thực.",
+      "sources": {
+        "users": "Tổng số người dùng",
+        "helper_profiles": "Hồ sơ helper",
+        "jobs": "Công việc",
+        "platform_ledger": "Doanh thu",
+        "subscriptions": "Gói đăng ký",
+        "payouts": "Chi trả"
+      }
+    },
+    "entityReporting": {
+      "title": "Báo cáo theo tổ chức",
+      "help": "Các tổ chức thuộc phạm vi báo cáo của bạn và các khoản nắm giữ đang hoạt động của bạn trong từng tổ chức.",
+      "audienceKey": "Phạm vi báo cáo: {{key}}",
+      "audienceExpires": "Quyền truy cập hết hạn {{date}}",
+      "audienceNoExpiry": "Quyền truy cập không hết hạn",
+      "loading": "Đang tải danh sách tổ chức…",
+      "loadError": "Không thể tải bản tóm tắt tổ chức.",
+      "empty": "Chưa có tổ chức nào trong phạm vi báo cáo của bạn.",
+      "opportunities": "{{live}} đang hoạt động trong số {{total}} đợt huy động",
+      "stakesPositions_one": "{{count}} vị thế",
+      "stakesPositions_other": "{{count}} vị thế",
+      "stakesCommitments_one": "{{count}} cam kết",
+      "stakesCommitments_other": "{{count}} cam kết",
+      "stakesApplications_one": "{{count}} đơn đăng ký",
+      "stakesApplications_other": "{{count}} đơn đăng ký",
+      "active": "Đang hoạt động",
+      "inactive": "Không hoạt động",
+      "types": {
+        "llc": "LLC",
+        "sole_prop": "Doanh nghiệp tư nhân",
+        "corp": "Công ty cổ phần",
+        "partnership": "Công ty hợp danh",
+        "unknown": "Doanh nghiệp"
+      },
+      "datasets": {
+        "title": "Các tập dữ liệu được ủy quyền",
+        "help": "Các tập dữ liệu báo cáo mà phạm vi của bạn cấp quyền, cùng nguồn dữ liệu đứng sau mỗi tập. Các tập dữ liệu bị giữ lại sẽ vẫn ẩn trên bảng điều khiển này.",
+        "granted": "Đã cấp",
+        "withheld": "Chưa cấp",
+        "noRoute": "Chưa có tuyến xuất dữ liệu nào phục vụ tập dữ liệu này.",
+        "loading": "Đang tải các tập dữ liệu…",
+        "loadError": "Không thể tải các tập dữ liệu được ủy quyền.",
+        "labels": {
+          "overview": "KPI tổng quan",
+          "revenue": "Doanh thu",
+          "franchise": "Quy trình nhượng quyền",
+          "supply_demand": "Cung và cầu",
+          "evidence": "Xem chi tiết bằng chứng",
+          "exports": "Xuất dữ liệu"
+        }
+      },
+      "documents": {
+        "title": "Tài liệu báo cáo",
+        "help": "Các tài liệu báo cáo bạn có thể mở: các lượt chia sẻ bằng chứng đang hoạt động, các tác vụ xuất dữ liệu của bạn và các tài liệu cơ hội thuộc phạm vi của bạn.",
+        "loading": "Đang tải tài liệu…",
+        "loadError": "Không thể tải các tài liệu báo cáo.",
+        "empty": "Chưa có tài liệu báo cáo nào.",
+        "exportTitle": "Bản xuất {{product}} ({{format}})",
+        "shareExpires": "Chia sẻ bằng chứng · hết hạn {{date}}",
+        "products": {
+          "oxsteed": "OxSteed Credit",
+          "restaurant": "Tín dụng nhà hàng",
+          "restaurant_settlement": "Quyết toán nhà hàng",
+          "helper_earnings": "Thu nhập helper",
+          "business": "Doanh nghiệp"
+        },
+        "exportStates": {
+          "pending": "Đang chờ từ {{date}}",
+          "freezing": "Đang chuẩn bị từ {{date}}",
+          "rendering": "Đang kết xuất từ {{date}}",
+          "complete": "Đã hoàn thành {{date}}",
+          "failed": "Thất bại {{date}}",
+          "cancelled": "Đã hủy {{date}}"
+        },
+        "cancelRequested": "Đã yêu cầu hủy {{date}}",
+        "opportunityConfidential": "Bảo mật",
+        "showing": "Đang hiển thị {{shown}} trong số {{total}} tài liệu",
+        "showMore": "Hiển thị thêm"
+      },
+      "accessHistory": {
+        "title": "Lịch sử truy cập báo cáo",
+        "help": "Thời điểm phạm vi báo cáo của bạn thay đổi và những nội dung nó bao gồm. Toàn bộ lịch sử đơn đăng ký nằm trong Cài đặt.",
+        "loading": "Đang tải lịch sử truy cập…",
+        "loadError": "Không thể tải lịch sử truy cập.",
+        "empty": "Chưa có thay đổi nào về quyền truy cập báo cáo.",
+        "viewFull": "Xem toàn bộ lịch sử truy cập trong Cài đặt",
+        "datasets": "Tập dữ liệu: {{list}}",
+        "entities": "{{count}} tổ chức",
+        "actions": {
+          "granted": "Đã cấp quyền truy cập báo cáo",
+          "changed": "Đã thay đổi quyền truy cập báo cáo",
+          "removed": "Đã thu hồi quyền truy cập báo cáo",
+          "suspended": "Đã tạm ngưng quyền truy cập báo cáo",
+          "reinstated": "Đã khôi phục quyền truy cập báo cáo",
+          "expired": "Quyền truy cập báo cáo đã hết hạn"
+        }
+      },
+      "contact": {
+        "show": "Hiển thị liên hệ",
+        "hide": "Ẩn liên hệ",
+        "loading": "Đang tải thông tin liên hệ…",
+        "loadError": "Không thể tải liên hệ báo cáo.",
+        "ownerRole": "Chủ sở hữu tổ chức — liên hệ khi có câu hỏi về tổ chức và các đợt huy động của tổ chức",
+        "adminRole": "Quản trị viên quyền truy cập báo cáo — liên hệ khi có câu hỏi về phạm vi báo cáo và các tập dữ liệu của bạn",
+        "noAdminOnRecord": "Chưa có quản trị viên báo cáo nào được ghi nhận",
+        "openMessages": "Mở tin nhắn"
+      },
+      "showing": "Đang hiển thị {{shown}} trong số {{total}} tổ chức",
+      "showMore": "Hiển thị thêm"
+    }
   },
   "healthAlertsDashboard": {
     "title": "Sức khỏe doanh nghiệp",

@@ -24015,7 +24015,8 @@
       "avgHelperRating": "Ø Helferbewertung",
       "verifiedHelpers": "{{value}} verifizierte Helfer",
       "refunds": "Rückerstattungen",
-      "pendingPayouts": "{{value}} ausstehende Auszahlungen"
+      "pendingPayouts": "{{value}} ausstehende Auszahlungen",
+      "completionRates": "Abschlussquote: {{period}} im ausgewählten Zeitraum · {{allTime}} im gesamten Zeitraum"
     },
     "charts": {
       "revenueBySource": "Umsatz nach Quelle",
@@ -24042,7 +24043,15 @@
       "reviewing": "In Prüfung",
       "approved": "Genehmigt",
       "activated": "Aktiviert",
-      "rejected": "Zurückgewiesen"
+      "rejected": "Zurückgewiesen",
+      "inquiry": "Anfrage",
+      "screening": "Vorprüfung",
+      "application_review": "Antragsprüfung",
+      "diligence": "Sorgfaltsprüfung",
+      "agreement_pending": "Vereinbarung ausstehend",
+      "launched": "Gestartet",
+      "archived": "Archiviert",
+      "unknown": "Andere Phase"
     },
     "trends": {
       "weekly": "Wöchentlicher Angebotstrend",
@@ -24056,7 +24065,169 @@
       "helpers": "Helfer",
       "verifiedUsers": "Verifizierte Benutzer"
     },
-    "noData": "Noch keine Daten verfügbar"
+    "noData": "Noch keine Daten verfügbar",
+    "evidence": {
+      "title": "Wie sich diese Zahlen zusammensetzen",
+      "help": "Summen nach Zeitraum, Währung und Quelle für die ausgewählte Kennzahl. Nur Aggregate: Es werden keine einzelnen Aufträge, Zahlungen oder Personen angezeigt.",
+      "loading": "Aufschlüsselung wird geladen…",
+      "loadError": "Die Aufschlüsselung konnte nicht geladen werden.",
+      "allTime": "Gesamter Zeitraum",
+      "allTimeNote": "Diese Kennzahl umfasst alle abgeschlossenen Aufträge und wird daher nicht nach Zeitraum aufgeschlüsselt.",
+      "bucket": "Zeitraum",
+      "currency": "Währung",
+      "source": "Quelle",
+      "records": "Datensätze",
+      "amount": "Betrag",
+      "suppressed_one": "Weniger als {{count}} Datensatz; ausgeblendet",
+      "suppressed_other": "Weniger als {{count}} Datensätze; ausgeblendet",
+      "gmvFee": "GMV {{gmv}} · Gebühren {{fee}}",
+      "completedCancelled": "{{completed}} abgeschlossen · {{cancelled}} storniert",
+      "metrics": {
+        "platform_revenue_cents": "Plattformumsatz",
+        "job_completion_rate_pct": "Abschlussquote",
+        "investor_gmv_cents": "GMV",
+        "investor_take_rate_pct": "Take Rate"
+      },
+      "sources": {
+        "job_fee": "Auftragsgebühren",
+        "subscription": "Abonnements"
+      }
+    },
+    "reportingOnly": {
+      "action": "Möglichkeiten entdecken",
+      "copy": "Sie sehen sich im Nur-Berichte-Modus um. Sie können Berichte für die Unternehmen prüfen, für die Sie eine Einsichtberechtigung haben, aber keine Investitionszusagen machen. Um teilzunehmen, entdecken Sie Möglichkeiten und fordern Sie Zugriff an.",
+      "title": "Nur-Berichte-Modus"
+    },
+    "datasetRecovery": {
+      "action": "Zugriff in den Einstellungen anfordern",
+      "copy": "Der Datensatz {{dataset}} ist nicht in Ihrem Berichtszugriff enthalten. Fordern Sie Zugriff an, um ihn wiederherzustellen."
+    },
+    "scopeRecovery": {
+      "action": "Einstellungen öffnen",
+      "copy": "Ihr Berichtszugriff fehlt oder ist abgelaufen. Fordern Sie den Zugriff in den Einstellungen erneut an, um ihn wiederherzustellen.",
+      "copyDataset": "Der Datensatz {{dataset}} ist nicht in Ihrem Berichtszugriff enthalten. Fordern Sie den Zugriff in den Einstellungen an, um ihn wiederherzustellen.",
+      "title": "Ihrem Berichtszugriff fehlt etwas"
+    },
+    "scope": {
+      "platformWide": "Plattformweite Summen. Diese Zahlen umfassen die gesamte Plattform, nicht nur Ihre Positionen.",
+      "positionPlatformWide": "Nutzer- und Helfersummen sind weiterhin plattformweit: Sie haben keine Aufschlüsselung nach Position.",
+      "position_one": "Auf Ihre Positionen beschränkt ({{count}} Unternehmen).",
+      "position_other": "Auf Ihre Positionen beschränkt ({{count}} Unternehmen)."
+    },
+    "freshness": {
+      "current": "Zahlen Stand {{date}}.",
+      "partialTitle": "Einige Zahlen sind möglicherweise unvollständig",
+      "partialCopy": "{{sources}} konnten nicht geladen werden, sodass als null angezeigte Zahlen möglicherweise keine echten Werte sind.",
+      "sources": {
+        "users": "Nutzersummen",
+        "helper_profiles": "Helferprofile",
+        "jobs": "Aufträge",
+        "platform_ledger": "Umsatz",
+        "subscriptions": "Abonnements",
+        "payouts": "Auszahlungen"
+      }
+    },
+    "entityReporting": {
+      "title": "Unternehmensberichte",
+      "help": "Die Unternehmen, die Ihr Berichtszugriff abdeckt, und Ihre laufenden Beteiligungen an jedem einzelnen.",
+      "audienceKey": "Berichtszugriff: {{key}}",
+      "audienceExpires": "Zugriff läuft ab am {{date}}",
+      "audienceNoExpiry": "Zugriff läuft nicht ab",
+      "loading": "Unternehmen werden geladen…",
+      "loadError": "Die Unternehmensübersicht konnte nicht geladen werden.",
+      "empty": "Noch keine Unternehmen in Ihrem Berichtszugriff.",
+      "opportunities": "{{live}} von {{total}} Kapitalbeschaffungen aktiv",
+      "stakesPositions_one": "{{count}} Position",
+      "stakesPositions_other": "{{count}} Positionen",
+      "stakesCommitments_one": "{{count}} Zusage",
+      "stakesCommitments_other": "{{count}} Zusagen",
+      "stakesApplications_one": "{{count}} Antrag",
+      "stakesApplications_other": "{{count}} Anträge",
+      "active": "Aktiv",
+      "inactive": "Inaktiv",
+      "types": {
+        "llc": "LLC",
+        "sole_prop": "Einzelunternehmen",
+        "corp": "Kapitalgesellschaft",
+        "partnership": "Personengesellschaft",
+        "unknown": "Unternehmen"
+      },
+      "datasets": {
+        "title": "Berechtigte Datensätze",
+        "help": "Die Berichtsdatensätze, die Ihr Zugriff gewährt, und die Datenquelle hinter jedem einzelnen. Nicht gewährte Datensätze bleiben auf diesem Dashboard ausgeblendet.",
+        "granted": "Gewährt",
+        "withheld": "Nicht gewährt",
+        "noRoute": "Für diesen Datensatz gibt es noch keinen Exportweg.",
+        "loading": "Datensätze werden geladen…",
+        "loadError": "Die berechtigten Datensätze konnten nicht geladen werden.",
+        "labels": {
+          "overview": "Übersichts-Kennzahlen",
+          "revenue": "Umsatz",
+          "franchise": "Franchise-Pipeline",
+          "supply_demand": "Angebot und Nachfrage",
+          "evidence": "Nachweis-Drilldown",
+          "exports": "Exporte"
+        }
+      },
+      "documents": {
+        "title": "Berichtsunterlagen",
+        "help": "Die Berichtsunterlagen, die Sie öffnen können: Ihre aktiven Nachweisfreigaben, Ihre Exportaufträge und die Unterlagen zu Möglichkeiten, die Ihr Zugriff abdeckt.",
+        "loading": "Unterlagen werden geladen…",
+        "loadError": "Die Berichtsunterlagen konnten nicht geladen werden.",
+        "empty": "Noch keine Berichtsunterlagen.",
+        "exportTitle": "{{product}}-Export ({{format}})",
+        "shareExpires": "Nachweisfreigabe · läuft ab am {{date}}",
+        "products": {
+          "oxsteed": "OxSteed Credit",
+          "restaurant": "Restaurantkredit",
+          "restaurant_settlement": "Restaurantabrechnung",
+          "helper_earnings": "Helferverdienste",
+          "business": "Unternehmen"
+        },
+        "exportStates": {
+          "pending": "Ausstehend seit {{date}}",
+          "freezing": "Wird vorbereitet seit {{date}}",
+          "rendering": "Wird erstellt seit {{date}}",
+          "complete": "Abgeschlossen am {{date}}",
+          "failed": "Fehlgeschlagen am {{date}}",
+          "cancelled": "Abgebrochen am {{date}}"
+        },
+        "cancelRequested": "Abbruch angefordert am {{date}}",
+        "opportunityConfidential": "Vertraulich",
+        "showing": "{{shown}} von {{total}} Unterlagen werden angezeigt",
+        "showMore": "Mehr anzeigen"
+      },
+      "accessHistory": {
+        "title": "Verlauf des Berichtszugriffs",
+        "help": "Wann sich Ihr Berichtszugriff geändert hat und was er abdeckte. Der vollständige Antragsverlauf befindet sich in den Einstellungen.",
+        "loading": "Zugriffsverlauf wird geladen…",
+        "loadError": "Der Zugriffsverlauf konnte nicht geladen werden.",
+        "empty": "Noch keine Änderungen am Berichtszugriff.",
+        "viewFull": "Vollständigen Zugriffsverlauf in den Einstellungen ansehen",
+        "datasets": "Datensätze: {{list}}",
+        "entities": "{{count}} Unternehmen",
+        "actions": {
+          "granted": "Berichtszugriff gewährt",
+          "changed": "Berichtszugriff geändert",
+          "removed": "Berichtszugriff entfernt",
+          "suspended": "Berichtszugriff ausgesetzt",
+          "reinstated": "Berichtszugriff wiederhergestellt",
+          "expired": "Berichtszugriff abgelaufen"
+        }
+      },
+      "contact": {
+        "show": "Kontakt anzeigen",
+        "hide": "Kontakt ausblenden",
+        "loading": "Kontakt wird geladen…",
+        "loadError": "Der Berichtskontakt konnte nicht geladen werden.",
+        "ownerRole": "Unternehmensinhaber — Fragen zum Unternehmen und seinen Kapitalbeschaffungen",
+        "adminRole": "Berichtszugriff — Fragen zu Ihrem Zugriff und Ihren Datensätzen",
+        "noAdminOnRecord": "Kein Berichtsadministrator hinterlegt",
+        "openMessages": "Nachrichten öffnen"
+      },
+      "showing": "{{shown}} von {{total}} Unternehmen werden angezeigt",
+      "showMore": "Mehr anzeigen"
+    }
   },
   "healthAlertsDashboard": {
     "title": "Unternehmensgesundheit",

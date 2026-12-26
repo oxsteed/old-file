@@ -24015,7 +24015,8 @@
       "avgHelperRating": "ヘルパーの平均評価",
       "verifiedHelpers": "確認済みヘルパー{{value}}人",
       "refunds": "返金",
-      "pendingPayouts": "保留中の支払い{{value}}件"
+      "pendingPayouts": "保留中の支払い{{value}}件",
+      "completionRates": "完了率：選択期間 {{period}} ・ 全期間 {{allTime}}"
     },
     "charts": {
       "revenueBySource": "収益源別の収益",
@@ -24042,7 +24043,15 @@
       "reviewing": "審査中",
       "approved": "承認済み",
       "activated": "アクティベート済み",
-      "rejected": "却下済み"
+      "rejected": "却下済み",
+      "inquiry": "問い合わせ",
+      "screening": "スクリーニング",
+      "application_review": "申請審査",
+      "diligence": "デューデリジェンス",
+      "agreement_pending": "契約待ち",
+      "launched": "公開済み",
+      "archived": "アーカイブ済み",
+      "unknown": "その他のステージ"
     },
     "trends": {
       "weekly": "週次供給トレンド",
@@ -24056,7 +24065,169 @@
       "helpers": "ヘルパー",
       "verifiedUsers": "確認済みユーザー"
     },
-    "noData": "データはまだありません"
+    "noData": "データはまだありません",
+    "evidence": {
+      "title": "これらの数値の内訳",
+      "help": "選択したKPIについて、期間・通貨・ソース別の合計を表示します。集計値のみで、個別の仕事、支払い、個人は表示されません。",
+      "loading": "内訳を読み込んでいます…",
+      "loadError": "内訳を読み込めませんでした。",
+      "allTime": "全期間",
+      "allTimeNote": "このKPIは完了したすべての仕事を対象とするため、期間別には分割されません。",
+      "bucket": "期間",
+      "currency": "通貨",
+      "source": "ソース",
+      "records": "レコード",
+      "amount": "金額",
+      "suppressed_one": "{{count}}件未満のレコードのため非表示",
+      "suppressed_other": "{{count}}件未満のレコードのため非表示",
+      "gmvFee": "GMV {{gmv}} ・ 手数料 {{fee}}",
+      "completedCancelled": "完了 {{completed}}件 ・ キャンセル {{cancelled}}件",
+      "metrics": {
+        "platform_revenue_cents": "プラットフォーム収益",
+        "job_completion_rate_pct": "完了率",
+        "investor_gmv_cents": "GMV",
+        "investor_take_rate_pct": "テイクレート"
+      },
+      "sources": {
+        "job_fee": "仕事の手数料",
+        "subscription": "サブスクリプション"
+      }
+    },
+    "reportingOnly": {
+      "action": "投資機会を見る",
+      "copy": "レポート専用モードで閲覧しています。閲覧権限のある事業体についてレポートを確認できますが、投資コミットメントは行えません。参加するには、投資機会をご覧のうえアクセスをリクエストしてください。",
+      "title": "レポート専用モード"
+    },
+    "datasetRecovery": {
+      "action": "設定でアクセスをリクエスト",
+      "copy": "{{dataset}}データセットはあなたのレポート対象に含まれていません。アクセスをリクエストすると復旧できます。"
+    },
+    "scopeRecovery": {
+      "action": "設定を開く",
+      "copy": "レポート対象が未設定か、有効期限が切れています。設定から再度アクセスをリクエストすると復旧できます。",
+      "copyDataset": "{{dataset}}データセットはあなたのレポート対象に含まれていません。設定からアクセスをリクエストすると復旧できます。",
+      "title": "レポートアクセスに不足があります"
+    },
+    "scope": {
+      "platformWide": "プラットフォーム全体の合計です。これらの数値はプラットフォーム全体を対象としており、あなたのポジションだけのものではありません。",
+      "positionPlatformWide": "ユーザーとヘルパーの合計は引き続きプラットフォーム全体のものです。ポジション別の内訳はありません。",
+      "position_one": "あなたのポジション（{{count}}事業体）に限定されています。",
+      "position_other": "あなたのポジション（{{count}}事業体）に限定されています。"
+    },
+    "freshness": {
+      "current": "{{date}}時点の数値です。",
+      "partialTitle": "一部の数値が不完全な場合があります",
+      "partialCopy": "{{sources}}を読み込めなかったため、ゼロと表示されている数値が実際の値でない場合があります。",
+      "sources": {
+        "users": "ユーザー合計",
+        "helper_profiles": "ヘルパープロフィール",
+        "jobs": "仕事",
+        "platform_ledger": "収益",
+        "subscriptions": "サブスクリプション",
+        "payouts": "支払い"
+      }
+    },
+    "entityReporting": {
+      "title": "事業体レポート",
+      "help": "あなたのレポート対象に含まれる事業体と、各事業体における現在のステークです。",
+      "audienceKey": "レポート対象：{{key}}",
+      "audienceExpires": "アクセスの有効期限：{{date}}",
+      "audienceNoExpiry": "アクセスに有効期限はありません",
+      "loading": "事業体を読み込んでいます…",
+      "loadError": "事業体の概要を読み込めませんでした。",
+      "empty": "レポート対象に事業体はまだありません。",
+      "opportunities": "調達 {{total}}件中 {{live}}件が公開中",
+      "stakesPositions_one": "ポジション {{count}}件",
+      "stakesPositions_other": "ポジション {{count}}件",
+      "stakesCommitments_one": "コミットメント {{count}}件",
+      "stakesCommitments_other": "コミットメント {{count}}件",
+      "stakesApplications_one": "申請 {{count}}件",
+      "stakesApplications_other": "申請 {{count}}件",
+      "active": "アクティブ",
+      "inactive": "非アクティブ",
+      "types": {
+        "llc": "LLC",
+        "sole_prop": "個人事業",
+        "corp": "法人",
+        "partnership": "パートナーシップ",
+        "unknown": "事業"
+      },
+      "datasets": {
+        "title": "承認済みデータセット",
+        "help": "あなたの対象に付与されているレポート用データセットと、それぞれのデータソースです。付与されていないデータセットはこのダッシュボードでは非表示のままとなります。",
+        "granted": "付与済み",
+        "withheld": "未付与",
+        "noRoute": "このデータセットに対応するエクスポート経路はまだありません。",
+        "loading": "データセットを読み込んでいます…",
+        "loadError": "承認済みデータセットを読み込めませんでした。",
+        "labels": {
+          "overview": "概要KPI",
+          "revenue": "収益",
+          "franchise": "フランチャイズパイプライン",
+          "supply_demand": "需要と供給",
+          "evidence": "エビデンスのドリルスルー",
+          "exports": "エクスポート"
+        }
+      },
+      "documents": {
+        "title": "レポート書類",
+        "help": "開くことができるレポート書類です。有効なエビデンス共有、エクスポートジョブ、対象に含まれる投資機会の書類が含まれます。",
+        "loading": "書類を読み込んでいます…",
+        "loadError": "レポート書類を読み込めませんでした。",
+        "empty": "レポート書類はまだありません。",
+        "exportTitle": "{{product}}のエクスポート（{{format}}）",
+        "shareExpires": "エビデンス共有 ・ 有効期限 {{date}}",
+        "products": {
+          "oxsteed": "OxSteed Credit",
+          "restaurant": "レストランクレジット",
+          "restaurant_settlement": "レストラン精算",
+          "helper_earnings": "ヘルパーの収益",
+          "business": "事業"
+        },
+        "exportStates": {
+          "pending": "{{date}}から保留中",
+          "freezing": "{{date}}から準備中",
+          "rendering": "{{date}}からレンダリング中",
+          "complete": "{{date}}に完了",
+          "failed": "{{date}}に失敗",
+          "cancelled": "{{date}}にキャンセル"
+        },
+        "cancelRequested": "{{date}}にキャンセルをリクエスト済み",
+        "opportunityConfidential": "機密",
+        "showing": "書類 {{total}}件中 {{shown}}件を表示",
+        "showMore": "さらに表示"
+      },
+      "accessHistory": {
+        "title": "レポートアクセス履歴",
+        "help": "あなたのレポート対象がいつ変更され、何が含まれていたかを表示します。申請履歴の全体は設定で確認できます。",
+        "loading": "アクセス履歴を読み込んでいます…",
+        "loadError": "アクセス履歴を読み込めませんでした。",
+        "empty": "レポートアクセスの変更はまだありません。",
+        "viewFull": "設定でアクセス履歴の全体を見る",
+        "datasets": "データセット：{{list}}",
+        "entities": "{{count}}事業体",
+        "actions": {
+          "granted": "レポートアクセスが付与されました",
+          "changed": "レポートアクセスが変更されました",
+          "removed": "レポートアクセスが削除されました",
+          "suspended": "レポートアクセスが停止されました",
+          "reinstated": "レポートアクセスが再開されました",
+          "expired": "レポートアクセスの有効期限が切れました"
+        }
+      },
+      "contact": {
+        "show": "連絡先を表示",
+        "hide": "連絡先を隠す",
+        "loading": "連絡先を読み込んでいます…",
+        "loadError": "レポート連絡先を読み込めませんでした。",
+        "ownerRole": "事業体の所有者 — 事業体とその調達に関する質問はこちら",
+        "adminRole": "レポートアクセス — 対象とデータセットに関する質問はこちら",
+        "noAdminOnRecord": "レポート管理者の登録がありません",
+        "openMessages": "メッセージを開く"
+      },
+      "showing": "事業体 {{total}}件中 {{shown}}件を表示",
+      "showMore": "さらに表示"
+    }
   },
   "healthAlertsDashboard": {
     "title": "ビジネスの健康",

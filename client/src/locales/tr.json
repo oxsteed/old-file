@@ -24016,7 +24016,8 @@
       "avgHelperRating": "Ort Görevli Puanı",
       "verifiedHelpers": "{{value}} doğrulanmış görevli",
       "refunds": "İadeler",
-      "pendingPayouts": "{{value}} bekleyen ödeme"
+      "pendingPayouts": "{{value}} bekleyen ödeme",
+      "completionRates": "Tamamlanma oranı: seçili dönemde {{period}} · tüm zamanlarda {{allTime}}"
     },
     "charts": {
       "revenueBySource": "Kaynağa Göre Gelir",
@@ -24043,7 +24044,15 @@
       "reviewing": "İnceleniyor",
       "approved": "Onaylandı",
       "activated": "Etkinleştirildi",
-      "rejected": "Reddedildi"
+      "rejected": "Reddedildi",
+      "inquiry": "Sorgu",
+      "screening": "Ön eleme",
+      "application_review": "Başvuru incelemesi",
+      "diligence": "Durum tespiti",
+      "agreement_pending": "Sözleşme bekliyor",
+      "launched": "Başlatıldı",
+      "archived": "Arşivlendi",
+      "unknown": "Diğer aşama"
     },
     "trends": {
       "weekly": "Haftalık Arz Trendi",
@@ -24057,7 +24066,169 @@
       "helpers": "Görevliler",
       "verifiedUsers": "Doğrulanmış Kullanıcılar"
     },
-    "noData": "Henüz veri yok."
+    "noData": "Henüz veri yok.",
+    "evidence": {
+      "title": "Bu rakamlar nasıl oluşuyor",
+      "help": "Seçili KPI için döneme, para birimine ve kaynağa göre toplamlar. Yalnızca toplu veriler: tek tek işler, ödemeler veya kişiler gösterilmez.",
+      "loading": "Ayrıntı yükleniyor…",
+      "loadError": "Ayrıntı yüklenemedi.",
+      "allTime": "Tüm zamanlar",
+      "allTimeNote": "Bu KPI tamamlanan tüm işleri kapsar, bu nedenle döneme göre ayrılmaz.",
+      "bucket": "Dönem",
+      "currency": "Para birimi",
+      "source": "Kaynak",
+      "records": "Kayıtlar",
+      "amount": "Tutar",
+      "suppressed_one": "{{count}} kayıttan az; gizli",
+      "suppressed_other": "{{count}} kayıttan az; gizli",
+      "gmvFee": "GMV {{gmv}} · ücretler {{fee}}",
+      "completedCancelled": "{{completed}} tamamlandı · {{cancelled}} iptal edildi",
+      "metrics": {
+        "platform_revenue_cents": "Platform geliri",
+        "job_completion_rate_pct": "Tamamlanma oranı",
+        "investor_gmv_cents": "GMV",
+        "investor_take_rate_pct": "Komisyon oranı"
+      },
+      "sources": {
+        "job_fee": "İş ücretleri",
+        "subscription": "Abonelikler"
+      }
+    },
+    "reportingOnly": {
+      "action": "Fırsatları keşfedin",
+      "copy": "Salt raporlama modunda görüntülüyorsunuz. Görme yetkiniz olan kuruluşlara ait raporları inceleyebilirsiniz, ancak yatırım taahhüdünde bulunamazsınız. Katılmak için fırsatları keşfedin ve erişim talebinde bulunun.",
+      "title": "Salt raporlama modu"
+    },
+    "datasetRecovery": {
+      "action": "Ayarlar'dan erişim talep edin",
+      "copy": "{{dataset}} veri kümesi raporlama kitlenizde yer almıyor. Geri yüklemek için erişim talebinde bulunun."
+    },
+    "scopeRecovery": {
+      "action": "Ayarlar'ı açın",
+      "copy": "Raporlama kitleniz eksik veya süresi dolmuş. Geri yüklemek için Ayarlar'dan yeniden erişim talebinde bulunun.",
+      "copyDataset": "{{dataset}} veri kümesi raporlama kitlenizde yer almıyor. Geri yüklemek için Ayarlar'dan erişim talebinde bulunun.",
+      "title": "Raporlama erişiminizde bir şeyler eksik"
+    },
+    "scope": {
+      "platformWide": "Platform geneli toplamlar. Bu rakamlar yalnızca pozisyonlarınızı değil, tüm platformu kapsar.",
+      "positionPlatformWide": "Kullanıcı ve yardımcı toplamları hâlâ platform genelidir: pozisyon bazında ayrıntıları yoktur.",
+      "position_one": "Pozisyonlarınızla sınırlı ({{count}} kuruluş).",
+      "position_other": "Pozisyonlarınızla sınırlı ({{count}} kuruluş)."
+    },
+    "freshness": {
+      "current": "{{date}} itibarıyla rakamlar.",
+      "partialTitle": "Bazı rakamlar eksik olabilir",
+      "partialCopy": "{{sources}} yüklenemedi, bu nedenle sıfır olarak gösterilen rakamlar gerçek değerler olmayabilir.",
+      "sources": {
+        "users": "Kullanıcı toplamları",
+        "helper_profiles": "Yardımcı profilleri",
+        "jobs": "İşler",
+        "platform_ledger": "Gelir",
+        "subscriptions": "Abonelikler",
+        "payouts": "Ödemeler"
+      }
+    },
+    "entityReporting": {
+      "title": "Kuruluş raporlaması",
+      "help": "Raporlama kitlenizin kapsadığı kuruluşlar ve her birindeki canlı paylarınız.",
+      "audienceKey": "Raporlama kitlesi: {{key}}",
+      "audienceExpires": "Erişim {{date}} tarihinde sona eriyor",
+      "audienceNoExpiry": "Erişimin süresi dolmaz",
+      "loading": "Kuruluşlar yükleniyor…",
+      "loadError": "Kuruluş özeti yüklenemedi.",
+      "empty": "Raporlama kitlenizde henüz kuruluş yok.",
+      "opportunities": "{{total}} sermaye toplamadan {{live}} tanesi canlı",
+      "stakesPositions_one": "{{count}} pozisyon",
+      "stakesPositions_other": "{{count}} pozisyon",
+      "stakesCommitments_one": "{{count}} taahhüt",
+      "stakesCommitments_other": "{{count}} taahhüt",
+      "stakesApplications_one": "{{count}} başvuru",
+      "stakesApplications_other": "{{count}} başvuru",
+      "active": "Etkin",
+      "inactive": "Etkin değil",
+      "types": {
+        "llc": "LLC",
+        "sole_prop": "Şahıs işletmesi",
+        "corp": "Şirket",
+        "partnership": "Ortaklık",
+        "unknown": "İşletme"
+      },
+      "datasets": {
+        "title": "Yetkili veri kümeleri",
+        "help": "Kitlenizin izin verdiği raporlama veri kümeleri ve her birinin arkasındaki veri kaynağı. İzin verilmeyen veri kümeleri bu panelde gizli kalır.",
+        "granted": "İzin verildi",
+        "withheld": "İzin verilmedi",
+        "noRoute": "Bu veri kümesine henüz hizmet veren bir dışa aktarma yolu yok.",
+        "loading": "Veri kümeleri yükleniyor…",
+        "loadError": "Yetkili veri kümeleri yüklenemedi.",
+        "labels": {
+          "overview": "Genel bakış KPI'ları",
+          "revenue": "Gelir",
+          "franchise": "Franchise süreci",
+          "supply_demand": "Arz ve talep",
+          "evidence": "Kanıt ayrıntıları",
+          "exports": "Dışa aktarımlar"
+        }
+      },
+      "documents": {
+        "title": "Raporlama belgeleri",
+        "help": "Açabileceğiniz raporlama belgeleri: etkin kanıt paylaşımlarınız, dışa aktarma işleriniz ve kitlenizin kapsadığı fırsat belgeleri.",
+        "loading": "Belgeler yükleniyor…",
+        "loadError": "Raporlama belgeleri yüklenemedi.",
+        "empty": "Henüz raporlama belgesi yok.",
+        "exportTitle": "{{product}} dışa aktarımı ({{format}})",
+        "shareExpires": "Kanıt paylaşımı · {{date}} tarihinde sona eriyor",
+        "products": {
+          "oxsteed": "OxSteed Credit",
+          "restaurant": "Restoran kredisi",
+          "restaurant_settlement": "Restoran mutabakatı",
+          "helper_earnings": "Yardımcı kazançları",
+          "business": "İşletme"
+        },
+        "exportStates": {
+          "pending": "{{date}} tarihinden beri bekliyor",
+          "freezing": "{{date}} tarihinden beri hazırlanıyor",
+          "rendering": "{{date}} tarihinden beri oluşturuluyor",
+          "complete": "{{date}} tarihinde tamamlandı",
+          "failed": "{{date}} tarihinde başarısız oldu",
+          "cancelled": "{{date}} tarihinde iptal edildi"
+        },
+        "cancelRequested": "{{date}} tarihinde iptal talep edildi",
+        "opportunityConfidential": "Gizli",
+        "showing": "{{total}} belgeden {{shown}} tanesi gösteriliyor",
+        "showMore": "Daha fazla göster"
+      },
+      "accessHistory": {
+        "title": "Raporlama erişim geçmişi",
+        "help": "Raporlama kitlenizin ne zaman değiştiği ve neleri kapsadığı. Başvuru geçmişinin tamamı Ayarlar'dadır.",
+        "loading": "Erişim geçmişi yükleniyor…",
+        "loadError": "Erişim geçmişi yüklenemedi.",
+        "empty": "Henüz raporlama erişimi değişikliği yok.",
+        "viewFull": "Tam erişim geçmişini Ayarlar'da görüntüleyin",
+        "datasets": "Veri kümeleri: {{list}}",
+        "entities": "{{count}} kuruluş",
+        "actions": {
+          "granted": "Raporlama erişimi verildi",
+          "changed": "Raporlama erişimi değiştirildi",
+          "removed": "Raporlama erişimi kaldırıldı",
+          "suspended": "Raporlama erişimi askıya alındı",
+          "reinstated": "Raporlama erişimi geri yüklendi",
+          "expired": "Raporlama erişiminin süresi doldu"
+        }
+      },
+      "contact": {
+        "show": "İletişimi göster",
+        "hide": "İletişimi gizle",
+        "loading": "İletişim yükleniyor…",
+        "loadError": "Raporlama iletişim bilgisi yüklenemedi.",
+        "ownerRole": "Kuruluş sahibi — kuruluş ve sermaye toplamaları hakkındaki sorular için",
+        "adminRole": "Raporlama erişimi — kitleniz ve veri kümeleriniz hakkındaki sorular için",
+        "noAdminOnRecord": "Kayıtlı raporlama yöneticisi yok",
+        "openMessages": "Mesajları açın"
+      },
+      "showing": "{{total}} kuruluştan {{shown}} tanesi gösteriliyor",
+      "showMore": "Daha fazla göster"
+    }
   },
   "healthAlertsDashboard": {
     "title": "İşletme sağlığı",

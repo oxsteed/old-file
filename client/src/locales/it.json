@@ -24016,7 +24016,8 @@
       "avgHelperRating": "Valutazione media degli aiutante",
       "verifiedHelpers": "{{value}} aiutante verificati",
       "refunds": "Rimborsi",
-      "pendingPayouts": "{{value}} pagamenti in sospeso"
+      "pendingPayouts": "{{value}} pagamenti in sospeso",
+      "completionRates": "Tasso di completamento: {{period}} nel periodo selezionato · {{allTime}} da sempre"
     },
     "charts": {
       "revenueBySource": "Ricavi per fonte",
@@ -24043,7 +24044,15 @@
       "reviewing": "In revisione",
       "approved": "Approvato",
       "activated": "Attivato",
-      "rejected": "Rifiutato"
+      "rejected": "Rifiutato",
+      "inquiry": "Richiesta di informazioni",
+      "screening": "Valutazione preliminare",
+      "application_review": "Revisione della richiesta",
+      "diligence": "Due diligence",
+      "agreement_pending": "Accordo in attesa",
+      "launched": "Avviata",
+      "archived": "Archiviata",
+      "unknown": "Altra fase"
     },
     "trends": {
       "weekly": "Andamento settimanale dell'offerta",
@@ -24057,7 +24066,169 @@
       "helpers": "Aiutante",
       "verifiedUsers": "Utenti verificati"
     },
-    "noData": "Nessun dato ancora disponibile"
+    "noData": "Nessun dato ancora disponibile",
+    "evidence": {
+      "title": "Come sono composti questi numeri",
+      "help": "Totali per periodo, valuta e fonte per il KPI selezionato. Solo dati aggregati: non vengono mostrati singoli lavori, pagamenti o persone.",
+      "loading": "Caricamento del dettaglio…",
+      "loadError": "Impossibile caricare il dettaglio.",
+      "allTime": "Da sempre",
+      "allTimeNote": "Questo KPI copre tutti i lavori completati, quindi non è suddiviso per periodo.",
+      "bucket": "Periodo",
+      "currency": "Valuta",
+      "source": "Fonte",
+      "records": "Record",
+      "amount": "Importo",
+      "suppressed_one": "Meno di {{count}} record; nascosto",
+      "suppressed_other": "Meno di {{count}} record; nascosti",
+      "gmvFee": "GMV {{gmv}} · commissioni {{fee}}",
+      "completedCancelled": "{{completed}} completati · {{cancelled}} annullati",
+      "metrics": {
+        "platform_revenue_cents": "Ricavi della piattaforma",
+        "job_completion_rate_pct": "Tasso di completamento",
+        "investor_gmv_cents": "GMV",
+        "investor_take_rate_pct": "Take rate"
+      },
+      "sources": {
+        "job_fee": "Commissioni sui lavori",
+        "subscription": "Abbonamenti"
+      }
+    },
+    "reportingOnly": {
+      "action": "Esplora le opportunità",
+      "copy": "Stai visualizzando in modalità di sola rendicontazione. Puoi consultare i report delle entità che sei autorizzato a vedere, ma non puoi assumere impegni di investimento. Per partecipare, esplora le opportunità e richiedi l'accesso.",
+      "title": "Modalità di sola rendicontazione"
+    },
+    "datasetRecovery": {
+      "action": "Richiedi l'accesso in Impostazioni",
+      "copy": "Il dataset {{dataset}} non fa parte del tuo pubblico di rendicontazione. Richiedi l'accesso per ripristinarlo."
+    },
+    "scopeRecovery": {
+      "action": "Apri Impostazioni",
+      "copy": "Il tuo pubblico di rendicontazione è mancante o scaduto. Richiedi di nuovo l'accesso da Impostazioni per ripristinarlo.",
+      "copyDataset": "Il dataset {{dataset}} non fa parte del tuo pubblico di rendicontazione. Richiedi l'accesso da Impostazioni per ripristinarlo.",
+      "title": "Al tuo accesso alla rendicontazione manca qualcosa"
+    },
+    "scope": {
+      "platformWide": "Totali a livello di piattaforma. Queste cifre coprono l'intera piattaforma, non solo le tue posizioni.",
+      "positionPlatformWide": "I totali di utenti e helper restano a livello di piattaforma: non hanno una suddivisione per posizione.",
+      "position_one": "Limitato alle tue posizioni ({{count}} entità).",
+      "position_other": "Limitato alle tue posizioni ({{count}} entità)."
+    },
+    "freshness": {
+      "current": "Dati aggiornati al {{date}}.",
+      "partialTitle": "Alcuni dati potrebbero essere incompleti",
+      "partialCopy": "Non è stato possibile caricare {{sources}}, quindi i valori mostrati come zero potrebbero non essere reali.",
+      "sources": {
+        "users": "Totali utenti",
+        "helper_profiles": "Profili helper",
+        "jobs": "Lavori",
+        "platform_ledger": "Ricavi",
+        "subscriptions": "Abbonamenti",
+        "payouts": "Pagamenti in uscita"
+      }
+    },
+    "entityReporting": {
+      "title": "Rendicontazione delle entità",
+      "help": "Le entità coperte dal tuo pubblico di rendicontazione e le tue partecipazioni attive in ciascuna.",
+      "audienceKey": "Pubblico di rendicontazione: {{key}}",
+      "audienceExpires": "L'accesso scade il {{date}}",
+      "audienceNoExpiry": "L'accesso non scade",
+      "loading": "Caricamento delle entità…",
+      "loadError": "Impossibile caricare il riepilogo delle entità.",
+      "empty": "Ancora nessuna entità nel tuo pubblico di rendicontazione.",
+      "opportunities": "{{live}} raccolte attive su {{total}}",
+      "stakesPositions_one": "{{count}} posizione",
+      "stakesPositions_other": "{{count}} posizioni",
+      "stakesCommitments_one": "{{count}} impegno",
+      "stakesCommitments_other": "{{count}} impegni",
+      "stakesApplications_one": "{{count}} richiesta",
+      "stakesApplications_other": "{{count}} richieste",
+      "active": "Attiva",
+      "inactive": "Inattiva",
+      "types": {
+        "llc": "LLC",
+        "sole_prop": "Ditta individuale",
+        "corp": "Società per azioni",
+        "partnership": "Società di persone",
+        "unknown": "Attività"
+      },
+      "datasets": {
+        "title": "Dataset autorizzati",
+        "help": "I dataset di rendicontazione concessi al tuo pubblico e la fonte dati dietro ciascuno. I dataset non concessi restano nascosti in questa dashboard.",
+        "granted": "Concesso",
+        "withheld": "Non concesso",
+        "noRoute": "Nessun percorso di esportazione serve ancora questo dataset.",
+        "loading": "Caricamento dei dataset…",
+        "loadError": "Impossibile caricare i dataset autorizzati.",
+        "labels": {
+          "overview": "KPI di panoramica",
+          "revenue": "Ricavi",
+          "franchise": "Pipeline franchising",
+          "supply_demand": "Domanda e offerta",
+          "evidence": "Dettaglio delle evidenze",
+          "exports": "Esportazioni"
+        }
+      },
+      "documents": {
+        "title": "Documenti di rendicontazione",
+        "help": "I documenti di rendicontazione che puoi aprire: le tue condivisioni di evidenze attive, i tuoi processi di esportazione e i documenti delle opportunità coperti dal tuo pubblico.",
+        "loading": "Caricamento dei documenti…",
+        "loadError": "Impossibile caricare i documenti di rendicontazione.",
+        "empty": "Ancora nessun documento di rendicontazione.",
+        "exportTitle": "Esportazione {{product}} ({{format}})",
+        "shareExpires": "Condivisione evidenze · scade il {{date}}",
+        "products": {
+          "oxsteed": "OxSteed Credit",
+          "restaurant": "Credito ristorante",
+          "restaurant_settlement": "Liquidazione ristorante",
+          "helper_earnings": "Guadagni degli helper",
+          "business": "Attività"
+        },
+        "exportStates": {
+          "pending": "In attesa dal {{date}}",
+          "freezing": "In preparazione dal {{date}}",
+          "rendering": "In elaborazione dal {{date}}",
+          "complete": "Completata il {{date}}",
+          "failed": "Non riuscita il {{date}}",
+          "cancelled": "Annullata il {{date}}"
+        },
+        "cancelRequested": "Annullamento richiesto il {{date}}",
+        "opportunityConfidential": "Riservato",
+        "showing": "Visualizzati {{shown}} di {{total}} documenti",
+        "showMore": "Mostra altri"
+      },
+      "accessHistory": {
+        "title": "Cronologia degli accessi alla rendicontazione",
+        "help": "Quando il tuo pubblico di rendicontazione è cambiato e cosa copriva. La cronologia completa delle richieste è in Impostazioni.",
+        "loading": "Caricamento della cronologia degli accessi…",
+        "loadError": "Impossibile caricare la cronologia degli accessi.",
+        "empty": "Ancora nessuna modifica all'accesso alla rendicontazione.",
+        "viewFull": "Visualizza la cronologia completa degli accessi in Impostazioni",
+        "datasets": "Dataset: {{list}}",
+        "entities": "{{count}} entità",
+        "actions": {
+          "granted": "Accesso alla rendicontazione concesso",
+          "changed": "Accesso alla rendicontazione modificato",
+          "removed": "Accesso alla rendicontazione rimosso",
+          "suspended": "Accesso alla rendicontazione sospeso",
+          "reinstated": "Accesso alla rendicontazione ripristinato",
+          "expired": "Accesso alla rendicontazione scaduto"
+        }
+      },
+      "contact": {
+        "show": "Mostra contatto",
+        "hide": "Nascondi contatto",
+        "loading": "Caricamento del contatto…",
+        "loadError": "Impossibile caricare il contatto di rendicontazione.",
+        "ownerRole": "Proprietario dell'entità — domande sull'entità e le sue raccolte",
+        "adminRole": "Accesso alla rendicontazione — domande sul tuo pubblico e sui dataset",
+        "noAdminOnRecord": "Nessun amministratore di rendicontazione registrato",
+        "openMessages": "Apri i messaggi"
+      },
+      "showing": "Visualizzate {{shown}} di {{total}} entità",
+      "showMore": "Mostra altre"
+    }
   },
   "healthAlertsDashboard": {
     "title": "Salute dell'attività",

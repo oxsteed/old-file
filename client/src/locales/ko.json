@@ -24016,7 +24016,8 @@
       "avgHelperRating": "도우미 평균 평점",
       "verifiedHelpers": "인증된 도우미 {{value}}명",
       "refunds": "환불",
-      "pendingPayouts": "지급 대기 {{value}}건"
+      "pendingPayouts": "지급 대기 {{value}}건",
+      "completionRates": "완료율: 선택 기간 {{period}} · 전체 기간 {{allTime}}"
     },
     "charts": {
       "revenueBySource": "출처별 수익",
@@ -24043,7 +24044,15 @@
       "reviewing": "검토 중",
       "approved": "승인됨",
       "activated": "활성화됨",
-      "rejected": "거부됨"
+      "rejected": "거부됨",
+      "inquiry": "문의",
+      "screening": "심사",
+      "application_review": "신청 검토",
+      "diligence": "실사",
+      "agreement_pending": "계약 대기 중",
+      "launched": "게시됨",
+      "archived": "보관됨",
+      "unknown": "기타 단계"
     },
     "trends": {
       "weekly": "주간 공급 추이",
@@ -24057,7 +24066,169 @@
       "helpers": "도우미",
       "verifiedUsers": "인증된 사용자"
     },
-    "noData": "아직 이용 가능한 데이터가 없습니다"
+    "noData": "아직 이용 가능한 데이터가 없습니다",
+    "evidence": {
+      "title": "이 수치의 산출 방식",
+      "help": "선택한 KPI에 대한 기간, 통화, 출처별 합계입니다. 집계만 표시되며 개별 작업, 결제, 사람은 표시되지 않습니다.",
+      "loading": "세부 내역 불러오는 중…",
+      "loadError": "세부 내역을 불러오지 못했습니다.",
+      "allTime": "전체 기간",
+      "allTimeNote": "이 KPI는 완료된 모든 작업을 포함하므로 기간별로 나누지 않습니다.",
+      "bucket": "기간",
+      "currency": "통화",
+      "source": "출처",
+      "records": "기록",
+      "amount": "금액",
+      "suppressed_one": "{{count}}건 미만의 기록; 숨김 처리됨",
+      "suppressed_other": "{{count}}건 미만의 기록; 숨김 처리됨",
+      "gmvFee": "GMV {{gmv}} · 수수료 {{fee}}",
+      "completedCancelled": "{{completed}}건 완료 · {{cancelled}}건 취소",
+      "metrics": {
+        "platform_revenue_cents": "플랫폼 수익",
+        "job_completion_rate_pct": "완료율",
+        "investor_gmv_cents": "GMV",
+        "investor_take_rate_pct": "수수료율"
+      },
+      "sources": {
+        "job_fee": "작업 수수료",
+        "subscription": "구독"
+      }
+    },
+    "reportingOnly": {
+      "action": "투자 기회 살펴보기",
+      "copy": "보고 전용 모드로 보고 있습니다. 열람 권한이 있는 법인의 보고서를 검토할 수 있지만 투자 약정은 할 수 없습니다. 참여하려면 투자 기회를 살펴보고 접근 권한을 요청하세요.",
+      "title": "보고 전용 모드"
+    },
+    "datasetRecovery": {
+      "action": "설정에서 접근 권한 요청",
+      "copy": "{{dataset}} 데이터셋이 귀하의 보고 대상에 포함되어 있지 않습니다. 접근 권한을 요청하여 복원하세요."
+    },
+    "scopeRecovery": {
+      "action": "설정 열기",
+      "copy": "보고 대상이 없거나 만료되었습니다. 설정에서 다시 접근 권한을 요청하여 복원하세요.",
+      "copyDataset": "{{dataset}} 데이터셋이 귀하의 보고 대상에 포함되어 있지 않습니다. 설정에서 접근 권한을 요청하여 복원하세요.",
+      "title": "보고 접근 권한에 누락된 항목이 있습니다"
+    },
+    "scope": {
+      "platformWide": "플랫폼 전체 합계입니다. 이 수치는 귀하의 포지션만이 아니라 플랫폼 전체를 포함합니다.",
+      "positionPlatformWide": "사용자 및 헬퍼 합계는 여전히 플랫폼 전체 기준입니다. 포지션별 세부 내역이 없습니다.",
+      "position_one": "귀하의 포지션 기준 (법인 {{count}}개).",
+      "position_other": "귀하의 포지션 기준 (법인 {{count}}개)."
+    },
+    "freshness": {
+      "current": "{{date}} 기준 수치입니다.",
+      "partialTitle": "일부 수치가 불완전할 수 있습니다",
+      "partialCopy": "{{sources}}을(를) 불러오지 못했으므로 0으로 표시된 수치가 실제 값이 아닐 수 있습니다.",
+      "sources": {
+        "users": "사용자 합계",
+        "helper_profiles": "헬퍼 프로필",
+        "jobs": "작업",
+        "platform_ledger": "수익",
+        "subscriptions": "구독",
+        "payouts": "지급"
+      }
+    },
+    "entityReporting": {
+      "title": "법인 보고",
+      "help": "귀하의 보고 대상에 포함된 법인과 각 법인에 대한 귀하의 실시간 지분입니다.",
+      "audienceKey": "보고 대상: {{key}}",
+      "audienceExpires": "접근 권한 만료일: {{date}}",
+      "audienceNoExpiry": "접근 권한이 만료되지 않습니다",
+      "loading": "법인 불러오는 중…",
+      "loadError": "법인 요약을 불러오지 못했습니다.",
+      "empty": "아직 보고 대상에 포함된 법인이 없습니다.",
+      "opportunities": "자본 조달 {{total}}건 중 {{live}}건 진행 중",
+      "stakesPositions_one": "포지션 {{count}}개",
+      "stakesPositions_other": "포지션 {{count}}개",
+      "stakesCommitments_one": "약정 {{count}}건",
+      "stakesCommitments_other": "약정 {{count}}건",
+      "stakesApplications_one": "신청 {{count}}건",
+      "stakesApplications_other": "신청 {{count}}건",
+      "active": "활성",
+      "inactive": "비활성",
+      "types": {
+        "llc": "LLC",
+        "sole_prop": "개인 사업자",
+        "corp": "주식회사",
+        "partnership": "파트너십",
+        "unknown": "사업체"
+      },
+      "datasets": {
+        "title": "승인된 데이터셋",
+        "help": "귀하의 대상에 부여된 보고 데이터셋과 각 데이터셋의 데이터 출처입니다. 부여되지 않은 데이터셋은 이 대시보드에 표시되지 않습니다.",
+        "granted": "부여됨",
+        "withheld": "부여되지 않음",
+        "noRoute": "아직 이 데이터셋을 제공하는 내보내기 경로가 없습니다.",
+        "loading": "데이터셋 불러오는 중…",
+        "loadError": "승인된 데이터셋을 불러오지 못했습니다.",
+        "labels": {
+          "overview": "개요 KPI",
+          "revenue": "수익",
+          "franchise": "프랜차이즈 파이프라인",
+          "supply_demand": "수요와 공급",
+          "evidence": "근거 상세 조회",
+          "exports": "내보내기"
+        }
+      },
+      "documents": {
+        "title": "보고 문서",
+        "help": "열 수 있는 보고 문서: 활성 근거 공유, 내보내기 작업, 그리고 귀하의 대상에 포함된 투자 기회 문서입니다.",
+        "loading": "문서 불러오는 중…",
+        "loadError": "보고 문서를 불러오지 못했습니다.",
+        "empty": "아직 보고 문서가 없습니다.",
+        "exportTitle": "{{product}} 내보내기 ({{format}})",
+        "shareExpires": "근거 공유 · {{date}} 만료",
+        "products": {
+          "oxsteed": "OxSteed Credit",
+          "restaurant": "레스토랑 크레딧",
+          "restaurant_settlement": "레스토랑 정산",
+          "helper_earnings": "헬퍼 수익",
+          "business": "비즈니스"
+        },
+        "exportStates": {
+          "pending": "{{date}}부터 대기 중",
+          "freezing": "{{date}}부터 준비 중",
+          "rendering": "{{date}}부터 렌더링 중",
+          "complete": "{{date}} 완료",
+          "failed": "{{date}} 실패",
+          "cancelled": "{{date}} 취소됨"
+        },
+        "cancelRequested": "{{date}} 취소 요청됨",
+        "opportunityConfidential": "기밀",
+        "showing": "문서 {{total}}개 중 {{shown}}개 표시 중",
+        "showMore": "더 보기"
+      },
+      "accessHistory": {
+        "title": "보고 접근 기록",
+        "help": "귀하의 보고 대상이 변경된 시점과 그 범위입니다. 전체 신청 기록은 설정에 있습니다.",
+        "loading": "접근 기록 불러오는 중…",
+        "loadError": "접근 기록을 불러오지 못했습니다.",
+        "empty": "아직 보고 접근 변경 내역이 없습니다.",
+        "viewFull": "설정에서 전체 접근 기록 보기",
+        "datasets": "데이터셋: {{list}}",
+        "entities": "법인 {{count}}개",
+        "actions": {
+          "granted": "보고 접근 권한 부여됨",
+          "changed": "보고 접근 권한 변경됨",
+          "removed": "보고 접근 권한 삭제됨",
+          "suspended": "보고 접근 권한 정지됨",
+          "reinstated": "보고 접근 권한 복원됨",
+          "expired": "보고 접근 권한 만료됨"
+        }
+      },
+      "contact": {
+        "show": "연락처 표시",
+        "hide": "연락처 숨기기",
+        "loading": "연락처 불러오는 중…",
+        "loadError": "보고 연락처를 불러오지 못했습니다.",
+        "ownerRole": "법인 소유자 — 법인과 자본 조달에 관한 문의",
+        "adminRole": "보고 접근 — 귀하의 대상과 데이터셋에 관한 문의",
+        "noAdminOnRecord": "등록된 보고 관리자가 없습니다",
+        "openMessages": "메시지 열기"
+      },
+      "showing": "법인 {{total}}개 중 {{shown}}개 표시 중",
+      "showMore": "더 보기"
+    }
   },
   "healthAlertsDashboard": {
     "title": "비즈니스 상태",
