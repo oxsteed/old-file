@@ -2,23 +2,96 @@ const pool = require('../db');
 const { sendError, sendSuccess } = require('../utils/apiError');
 const logger = require('../utils/logger');
 const { isPageHidden } = require('../services/pageVisibility');
+const { normalizeCurrencyCode, isValidCurrencyCode } = require('../utils/currencyPrecision');
+
+const MAX_PRODUCT_PRICE_MINOR = 2147483647; // PostgreSQL marketplace_products.price_cents INTEGER.
+
+function exactMinorBound(value) {
+  if (typeof value !== 'string' || !/^\d+$/.test(value)) return null;
+  const amount = Number(value);
+  return Number.isSafeInteger(amount) && amount >= 0 && amount <= MAX_PRODUCT_PRICE_MINOR ? amount : null;
+}
+
+// New single-currency search contract. Values are already minor units;
+// no rounding or conversion. Preserve the legacy unscoped major-price
+// behavior for old clients that did not request a currency.
+function parsePriceScope(query) {
+  const { currency, minPriceMinor, maxPriceMinor, minPrice, maxPrice } = query;
+  const hasMinor = minPriceMinor !== undefined || maxPriceMinor !== undefined;
+  if (currency === undefined) {
+    if (hasMinor) return { error: 'A currency is required for minor-unit price filters' };
+    return {
+      currency: null,
+      min: minPrice ? Math.ceil(parseFloat(minPrice) * 100) : null,
+      max: maxPrice ? Math.floor(parseFloat(maxPrice) * 100) : null,
+    };
+  }
+  const code = normalizeCurrencyCode(currency);
+  if (!code || !isValidCurrencyCode(code)) return { error: 'A valid currency is required' };
+  if (minPrice !== undefined || maxPrice !== undefined) {
+    return { error: 'Use minor-unit price filters with a currency' };
+  }
+  const min = minPriceMinor === undefined ? null : exactMinorBound(minPriceMinor);
+  const max = maxPriceMinor === undefined ? null : exactMinorBound(maxPriceMinor);
+  if ((minPriceMinor !== undefined && min === null) || (maxPriceMinor !== undefined && max === null)
+      || (min !== null && max !== null && min > max)) {
+    return { error: 'Price bounds must be nonnegative whole minor units in range, with min no greater than max' };
+  }
+  return { currency: code, min, max };
+}
+
+function appendPriceScope(sql, params, scope) {
+  if (scope.currency) {
+    params.push(scope.currency);
+    sql += ` AND UPPER(mp.currency) = $${params.length}`;
+  }
+  if (scope.min !== null) {
+    params.push(scope.min);
+    sql += ` AND mp.price_cents >= $${params.length}`;
+  }
+  if (scope.max !== null) {
+    params.push(scope.max);
+    sql += ` AND mp.price_cents <= $${params.length}`;
+  }
+  return sql;
+}
+
+// Calculate offsets against the effective capped page size, not the raw
+// requested limit, and reject values that cannot be represented safely.
+function productPagination(page, limit) {
+  const pageNumber = Number(page);
+  const requestedLimit = Number(limit);
+  if (!Number.isSafeInteger(pageNumber) || pageNumber < 1 || !Number.isSafeInteger(requestedLimit) || requestedLimit < 1) return null;
+  const safeLimit = Math.min(requestedLimit, 100);
+  const offset = (pageNumber - 1) * safeLimit;
+  if (!Number.isSafeInteger(offset)) return null;
+  return { pageNumber, safeLimit, offset };
+}
+
 
 /**
  * Browse marketplace products with advanced filtering and sorting
  * GET /api/marketplace/products/browse?minPrice=X&maxPrice=Y&skillIds=1,2&sortBy=rating&page=1&limit=20
+ * Exact native-currency alternative: currency=JPY&minPriceMinor=100&maxPriceMinor=500
  */
 const browseProducts = async (req, res) => {
   try {
     const { minPrice, maxPrice, skillIds, sortBy = 'newest', category, page = 1, limit = 20 } = req.query;
-    const offset = (parseInt(page) - 1) * parseInt(limit);
-    const safeLimit = Math.min(parseInt(limit), 100);
+    const pagination = productPagination(page, limit);
+    const priceScope = parsePriceScope(req.query);
+    if (!pagination || priceScope.error) {
+      return sendError(res, 400, priceScope.error || 'Invalid page or limit', 'validation_failed');
+    }
+    const { pageNumber, safeLimit, offset } = pagination;
 
     // Parse skill IDs array
     const skillIdArray = skillIds ? skillIds.split(',').map(id => parseInt(id)).filter(id => !isNaN(id)) : [];
 
+    // GROUP BY mp.id already produces one row per product. A top-level
+    // DISTINCT on the JSON aggregate fails PostgreSQL equality lookup.
     let query = `
-      SELECT DISTINCT
-        mp.id, mp.name, mp.description, mp.category, mp.sku, mp.price_cents,
+      SELECT
+        mp.id, mp.name, mp.description, mp.category, mp.sku, mp.price_cents, mp.currency,
         mp.product_image_url, mp.is_available, mp.source, mp.external_id,
         mp.avg_rating, mp.rating_count, mp.in_carts_count,
         COALESCE(
@@ -36,17 +109,8 @@ const browseProducts = async (req, res) => {
     let paramCount = 1;
 
     // Filter by price range
-    if (minPrice) {
-      query += ` AND mp.price_cents >= $${paramCount}`;
-      params.push(Math.ceil(parseFloat(minPrice) * 100));
-      paramCount++;
-    }
-
-    if (maxPrice) {
-      query += ` AND mp.price_cents <= $${paramCount}`;
-      params.push(Math.floor(parseFloat(maxPrice) * 100));
-      paramCount++;
-    }
+    query = appendPriceScope(query, params, priceScope);
+    paramCount = params.length + 1;
 
     // Filter by multiple skill IDs (ALL of them must match)
     if (skillIdArray.length > 0) {
@@ -72,17 +136,8 @@ const browseProducts = async (req, res) => {
     const countParams = [];
     let countParamCount = 1;
 
-    if (minPrice) {
-      countQuery += ` AND mp.price_cents >= $${countParamCount}`;
-      countParams.push(Math.ceil(parseFloat(minPrice) * 100));
-      countParamCount++;
-    }
-
-    if (maxPrice) {
-      countQuery += ` AND mp.price_cents <= $${countParamCount}`;
-      countParams.push(Math.floor(parseFloat(maxPrice) * 100));
-      countParamCount++;
-    }
+    countQuery = appendPriceScope(countQuery, countParams, priceScope);
+    countParamCount = countParams.length + 1;
 
     if (skillIdArray.length > 0) {
       countQuery += ` AND mps.skill_id = ANY($${countParamCount}::int[])`;
@@ -104,10 +159,10 @@ const browseProducts = async (req, res) => {
     // Apply sorting
     switch (sortBy) {
       case 'price_asc':
-        query += `mp.price_cents ASC`;
+        query += `mp.price_cents ASC${priceScope.currency ? ' NULLS LAST' : ''}`;
         break;
       case 'price_desc':
-        query += `mp.price_cents DESC`;
+        query += `mp.price_cents DESC${priceScope.currency ? ' NULLS LAST' : ''}`;
         break;
       case 'rating':
         query += `mp.avg_rating DESC NULLS LAST, mp.rating_count DESC`;
@@ -120,7 +175,7 @@ const browseProducts = async (req, res) => {
         query += `mp.updated_at DESC`;
     }
 
-    query += ` LIMIT $${paramCount} OFFSET $${paramCount + 1}`;
+    query += `, mp.id ASC LIMIT $${paramCount} OFFSET $${paramCount + 1}`;
     params.push(safeLimit, offset);
 
     const result = await pool.query(query, params);
@@ -130,7 +185,7 @@ const browseProducts = async (req, res) => {
     sendSuccess(res, {
       data: result.rows,
       pagination: {
-        page: parseInt(page),
+        page: pageNumber,
         limit: safeLimit,
         total,
         hasMore: offset + safeLimit < total,
@@ -220,7 +275,7 @@ const getBySkill = async (req, res) => {
 
     const query = `
       SELECT DISTINCT
-        mp.id, mp.name, mp.description, mp.category, mp.price_cents,
+        mp.id, mp.name, mp.description, mp.category, mp.price_cents, mp.currency,
         mp.product_image_url, mp.is_available, mp.avg_rating, mp.rating_count,
         mp.in_carts_count, mps.relevance_score
       FROM marketplace_products mp
@@ -316,9 +371,13 @@ const getSearchSuggestions = async (req, res) => {
  */
 const searchProducts = async (req, res) => {
   try {
-    const { q, skillIds, minPrice, maxPrice, page = 1, limit = 20, sortBy = 'best_match', category } = req.query;
-    const offset = (parseInt(page) - 1) * parseInt(limit);
-    const safeLimit = Math.min(parseInt(limit), 100);
+    const { q, skillIds, page = 1, limit = 20, sortBy = 'best_match', category } = req.query;
+    const pagination = productPagination(page, limit);
+    const priceScope = parsePriceScope(req.query);
+    if (!pagination || priceScope.error) {
+      return sendError(res, 400, priceScope.error || 'Invalid page or limit', 'validation_failed');
+    }
+    const { pageNumber, safeLimit, offset } = pagination;
 
     if (!q || q.trim().length < 2) {
       return sendError(res, 400, 'Search query must be at least 2 characters');
@@ -328,8 +387,8 @@ const searchProducts = async (req, res) => {
     const skillIdArray = skillIds ? skillIds.split(',').map(id => parseInt(id)).filter(id => !isNaN(id)) : [];
 
     let query = `
-      SELECT DISTINCT
-        mp.id, mp.name, mp.description, mp.category, mp.price_cents,
+      SELECT
+        mp.id, mp.name, mp.description, mp.category, mp.price_cents, mp.currency,
         mp.product_image_url, mp.is_available,
         mp.avg_rating, mp.rating_count, mp.in_carts_count,
         ts_rank(to_tsvector('english', mp.name || ' ' || COALESCE(mp.description, '')),
@@ -351,17 +410,8 @@ const searchProducts = async (req, res) => {
     const params = [q];
     let paramCount = 2;
 
-    if (minPrice) {
-      query += ` AND mp.price_cents >= $${paramCount}`;
-      params.push(Math.ceil(parseFloat(minPrice) * 100));
-      paramCount++;
-    }
-
-    if (maxPrice) {
-      query += ` AND mp.price_cents <= $${paramCount}`;
-      params.push(Math.floor(parseFloat(maxPrice) * 100));
-      paramCount++;
-    }
+    query = appendPriceScope(query, params, priceScope);
+    paramCount = params.length + 1;
 
     if (skillIdArray.length > 0) {
       query += ` AND mps.skill_id = ANY($${paramCount}::int[])`;
@@ -387,17 +437,8 @@ const searchProducts = async (req, res) => {
     const countParams = [q];
     let countParamCount = 2;
 
-    if (minPrice) {
-      countQuery += ` AND mp.price_cents >= $${countParamCount}`;
-      countParams.push(Math.ceil(parseFloat(minPrice) * 100));
-      countParamCount++;
-    }
-
-    if (maxPrice) {
-      countQuery += ` AND mp.price_cents <= $${countParamCount}`;
-      countParams.push(Math.floor(parseFloat(maxPrice) * 100));
-      countParamCount++;
-    }
+    countQuery = appendPriceScope(countQuery, countParams, priceScope);
+    countParamCount = countParams.length + 1;
 
     if (skillIdArray.length > 0) {
       countQuery += ` AND mps.skill_id = ANY($${countParamCount}::int[])`;
@@ -416,10 +457,10 @@ const searchProducts = async (req, res) => {
     let orderBy = 'relevance DESC, mp.name ASC';
     switch (sortBy) {
       case 'price_asc':
-        orderBy = 'mp.price_cents ASC, relevance DESC, mp.name ASC';
+        orderBy = `mp.price_cents ASC${priceScope.currency ? ' NULLS LAST' : ''}, relevance DESC, mp.name ASC`;
         break;
       case 'price_desc':
-        orderBy = 'mp.price_cents DESC, relevance DESC, mp.name ASC';
+        orderBy = `mp.price_cents DESC${priceScope.currency ? ' NULLS LAST' : ''}, relevance DESC, mp.name ASC`;
         break;
       case 'rating':
         orderBy = 'mp.avg_rating DESC NULLS LAST, mp.rating_count DESC, relevance DESC';
@@ -436,7 +477,7 @@ const searchProducts = async (req, res) => {
     }
 
     query += ` GROUP BY mp.id
-              ORDER BY ${orderBy}
+              ORDER BY ${orderBy}, mp.id ASC
               LIMIT $${paramCount} OFFSET $${paramCount + 1}`;
     params.push(safeLimit, offset);
 
@@ -447,7 +488,7 @@ const searchProducts = async (req, res) => {
     sendSuccess(res, {
       data: result.rows,
       pagination: {
-        page: parseInt(page),
+        page: pageNumber,
         limit: safeLimit,
         total,
         hasMore: offset + safeLimit < total,
@@ -488,7 +529,7 @@ const getRelatedProducts = async (req, res) => {
     // Get related products with same skills
     const query = `
       SELECT DISTINCT
-        mp.id, mp.name, mp.description, mp.category, mp.price_cents,
+        mp.id, mp.name, mp.description, mp.category, mp.price_cents, mp.currency,
         mp.product_image_url, mp.is_available,
         mp.avg_rating, mp.rating_count, mp.in_carts_count,
         COUNT(DISTINCT mps.skill_id) as matching_skills
@@ -526,7 +567,7 @@ const getFrequentlyBoughtWith = async (req, res) => {
 
     const query = `
       SELECT
-        mp.id, mp.name, mp.description, mp.category, mp.price_cents,
+        mp.id, mp.name, mp.description, mp.category, mp.price_cents, mp.currency,
         mp.product_image_url, mp.is_available,
         mp.avg_rating, mp.rating_count, mp.in_carts_count,
         fbt.frequency, fbt.co_purchase_count
@@ -663,7 +704,7 @@ const getRecommendedProducts = async (req, res) => {
 
     const query = `
       SELECT DISTINCT
-        mp.id, mp.name, mp.description, mp.category, mp.price_cents,
+        mp.id, mp.name, mp.description, mp.category, mp.price_cents, mp.currency,
         mp.product_image_url, mp.is_available,
         mp.avg_rating, mp.rating_count, mp.in_carts_count,
         COUNT(DISTINCT mps.skill_id) as matching_skills
