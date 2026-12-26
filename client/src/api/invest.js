@@ -45,10 +45,10 @@ export async function listApplications() {
   return data;
 }
 
-export async function createApplication(opportunityId, agreementVersionId) {
+export async function createApplication(opportunityId, agreementVersionId, idempotencyKey) {
   const body = { opportunityId };
   if (agreementVersionId) body.agreementVersionId = agreementVersionId;
-  const { data } = await api.post('/invest/applications', body, idemHeaders());
+  const { data } = await api.post('/invest/applications', body, idemHeaders(idempotencyKey));
   return data;
 }
 
@@ -67,8 +67,8 @@ export async function withdrawApplication(id) {
   return data;
 }
 
-export async function acceptAgreement(id) {
-  const { data } = await api.post(`/invest/applications/${id}/accept-agreement`, {});
+export async function acceptAgreement(id, agreementVersionId) {
+  const { data } = await api.post(`/invest/applications/${id}/accept-agreement`, agreementVersionId ? { agreementVersionId } : {});
   return data;
 }
 
@@ -92,11 +92,11 @@ export async function getMyInvestments() {
   return data;
 }
 
-export async function createSupportRequest({ opportunityId, commitmentId, category, subject, details }) {
+export async function createSupportRequest({ opportunityId, commitmentId, category, subject, details, idempotencyKey }) {
   const body = { category, subject, details };
   if (opportunityId) body.opportunityId = opportunityId;
   if (commitmentId) body.commitmentId = commitmentId;
-  const { data } = await api.post('/invest/support-requests', body, idemHeaders());
+  const { data } = await api.post('/invest/support-requests', body, idemHeaders(idempotencyKey));
   return data;
 }
 
@@ -251,10 +251,10 @@ export async function releaseProceeds(id) {
   return data;
 }
 
-export async function recordDistribution(opportunityId, { positionId, userId, amountCents }) {
+export async function recordDistribution(opportunityId, { positionId, userId, amountCents, currencyCode }, idempotencyKey) {
   const { data } = await api.post(`/invest/opportunities/${opportunityId}/distributions`, {
-    positionId, userId, amountCents,
-  }, idemHeaders());
+    positionId, userId, amountCents, ...(currencyCode ? {currencyCode} : {}),
+  }, idemHeaders(idempotencyKey));
   return data;
 }
 

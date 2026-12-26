@@ -7,6 +7,7 @@ import useAccessProjection from '../hooks/useAccessProjection';
 import PageShell from '../components/PageShell';
 import { investAccessFromProjection, investorWorkspaceSections } from '../utils/invest';
 import { InvestLoading, InvestNotice } from './invest/InvestShared';
+import '../styles/InvestorExperience.css';
 
 const ICONS = {
   reports: FileText,
@@ -25,10 +26,10 @@ export default function InvestmentsWorkspacePage() {
 
   return (
     <PageShell>
-      <div className="min-h-screen bg-surf-gray-950 px-4 py-8 text-fg-white md:px-8">
+      <div className="investor-experience investor-workspace px-4 py-8 md:px-8">
         <div className="mx-auto max-w-6xl space-y-8">
           <header className="max-w-3xl">
-            <p className="text-xs uppercase tracking-[0.2em] text-fg-emerald-muted">
+            <p className="investor-eyebrow">
               {t('investorDashboard.header.mode')}
             </p>
             <h1 className="mt-2 text-3xl font-bold tracking-tight">
@@ -59,13 +60,13 @@ export default function InvestmentsWorkspacePage() {
                 return (
                   <section
                     key={section.id}
-                    className="flex min-h-[250px] flex-col rounded-2xl border border-line-gray-700 bg-surf-gray-900 p-6 shadow-lg"
+                    className="investor-panel investor-workspace-card flex flex-col p-5 sm:p-6"
                   >
                     <div className="flex items-start justify-between gap-4">
-                      <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-500/10 text-fg-emerald">
+                      <div className="investor-auth-mark">
                         <Icon size={22} aria-hidden="true" />
                       </div>
-                      <span className={`rounded-full px-3 py-1 text-xs font-semibold ${section.available ? 'bg-emerald-500/15 text-fg-emerald' : 'bg-amber-500/15 text-fg-amber-strong'}`}>
+                      <span className={`investor-badge ${section.available ? 'bg-emerald-500/15 text-fg-emerald' : 'bg-amber-500/15 text-fg-amber-strong'}`}>
                         {t(statusKey)}
                       </span>
                     </div>
@@ -74,8 +75,8 @@ export default function InvestmentsWorkspacePage() {
                       {t(section.descriptionKey)}
                     </p>
                     <Link
-                      to={section.to}
-                      className="mt-6 inline-flex items-center justify-center rounded-lg bg-solid-orange px-4 py-2.5 text-sm font-semibold text-on-solid transition hover:bg-solid-orange-hover focus:outline-none focus:ring-2 focus:ring-line-orange-400 focus:ring-offset-2 focus:ring-offset-gray-900"
+                      to={section.id==='reports' && section.available ? '/investor/dashboard' : section.to}
+                      className="investor-primary mt-6"
                     >
                       {t(actionKey)}
                     </Link>

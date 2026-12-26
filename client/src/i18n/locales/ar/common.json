@@ -8497,5 +8497,137 @@
     "reportedMinorUnits": "المبلغ بالوحدة الصغرى المبلّغ عنه",
     "perCurrency": "البيانات بحسب العملة",
     "metricUnknown": "الحالة غير متاحة"
+  },
+  "investorDashboard": {
+    "freshness": {
+      "sources": {
+        "franchise_applications": "طلبات الامتياز التجاري"
+      },
+      "recordsUnverified": "لم تُرجع أي سجلات. لم يتم التأكد من اكتمال البيانات."
+    }
+  },
+  "affiliateQueues": {
+    "loadedRecords": "تم تحميل {{count}} سجلاً",
+    "ownCommission": "يجب أن يتخذ مسؤول آخر القرار بشأن عمولتك الخاصة."
+  },
+  "affiliateDashboard": {
+    "workspace": {
+      "periodPreview": "الفترة بالتوقيت العالمي: من {{from}} إلى {{to}} (النهاية غير مشمولة، أو الوقت الحالي لهذا الشهر).",
+      "grossCommission": "إجمالي العمولة",
+      "recentPayouts": "الدفعات الأخيرة · جميع البرامج",
+      "invalidPeriod": "اختر شهرًا ماضيًا أو حاليًا صالحًا.",
+      "pendingNotGuaranteed": "خاضع لأهلية المطالبة",
+      "allPrograms": "نظرة عامة على الحساب · جميع البرامج",
+      "selectProgram": "اختر برنامجًا",
+      "settings": "إغلاق البرنامج",
+      "catalog": "المجموعات والكتالوج",
+      "fulfillment": "الطلبات والمرتجعات",
+      "earnings": "الأرباح والكشوف",
+      "referrals": "روابط الإحالة ونتائجها",
+      "overview": "نظرة عامة",
+      "sections": "مساحة عمل الشريك"
+    }
+  },
+  "lender": {
+    "admin": {
+      "ov": {
+        "identityStatus": {
+          "required": "مطلوب",
+          "pending": "قيد الانتظار",
+          "verified": "تم التحقق"
+        },
+        "noLoadedSweepFailures": "لم تُرجع أي حالات فشل معالجة مفتوحة.",
+        "directoryScope": "تم تحميل {{count}} ملفًا للمقرضين؛ حتى 500 ملف حديث.",
+        "queueScope": "تم تحميل {{count}} سجلًا؛ حتى 100 لكل قائمة انتظار.",
+        "loadedDue": "المدفوعات المستحقة المحمّلة التي لم تُدرج بعد",
+        "loadedPending": "عناصر قائمة الانتظار المحمّلة وليست الإجمالي العام",
+        "permissionRequired": "ليس لديك الإذن المطلوب لهذا الإجراء أو الاطلاع.",
+        "closeCheck": "طلب الإغلاق المبكر لجولة {{id}}؟ يتحقق الخادم من حالتها الحالية قبل السماح بالإغلاق.",
+        "invalidRaise": "أدخل عنوانًا وهدفًا إيجابيًا دقيقًا بالدولار ومعدلًا ومدة صالحين.",
+        "confirmRaise": "إنشاء مسودة {{title}} بهدف {{goal}} ومعدل سنوي {{rate}} نقطة أساس ومدة {{term}} شهرًا؟",
+        "confirmInvite": "اقتراح دعوة لـ {{email}}؟ يجب أن يوافق مسؤول آخر على إرسالها.",
+        "confirmAction": "{{action}} لـ {{record}}. المبلغ: {{amount}}.",
+        "confirmTitle": "تأكيد الإجراء الإداري"
+      }
+    },
+    "setup": {
+      "withdrawalStatus": {
+        "cancelled": "ملغى",
+        "rejected": "مرفوض",
+        "released": "تم الإفراج",
+        "pending_second_approval": "بانتظار الموافقة الثانية",
+        "pending_first_approval": "بانتظار الموافقة الأولى",
+        "notice_period": "فترة الإشعار"
+      },
+      "retryWithdrawal": "إعادة محاولة السحب نفسه",
+      "withdrawalUnknown": "تعذر تأكيد نتيجة طلب السحب. أعد محاولة الطلب نفسه بدلًا من إنشاء طلب آخر.",
+      "withdrawalConfirm": "تأكيد طلب السحب",
+      "withdrawalReviewDetails": "اطلب {{amount}} من {{position}} ({{kind}}).",
+      "withdrawalReview": "مراجعة طلب السحب",
+      "withdrawalInvalid": "أدخل مبلغًا صالحًا بالدولار ضمن حدود المركز المحدد.",
+      "noActivePosition": "لا يوجد مركز نشط متاح للسحب.",
+      "bankLinked": "الحساب البنكي مرتبط · ينتهي بـ {{lastFour}}",
+      "reviewAgreement": "مراجعة الاتفاقية",
+      "agreementVersion": "إصدار الاتفاقية الحالي {{version}}",
+      "agreementSigned": "تم توقيع الإصدار {{version}}"
+    },
+    "invite": {
+      "restart": "إعادة التحقق من الدعوة",
+      "steps": {
+        "done": "اكتمال",
+        "email": "التحقق والإنشاء",
+        "invite": "الدعوة"
+      }
+    },
+    "dashboard": {
+      "noTax": "لا توجد كشوف ضريبية مسجلة بعد.",
+      "noWithdrawals": "لا توجد طلبات سحب مسجلة.",
+      "noPayout": "لا توجد دفعة قادمة مسجلة.",
+      "noPositions": "لا توجد مراكز مسجلة بعد."
+    },
+    "calculator": {
+      "invalidTerms": "لا يمكن حساب الشروط أو السعة المتبقية بدقة.",
+      "illustrationNotice": "للتوضيح فقط. تفترض العوائد والتواريخ الشروط المذكورة والسداد الكامل، وهي غير مضمونة."
+    },
+    "raise": {
+      "status": {
+        "pending_open_approval": "بانتظار الموافقة",
+        "draft": "مسودة",
+        "closed": "مغلقة",
+        "fully_funded": "مموّلة بالكامل",
+        "open": "مفتوحة"
+      },
+      "paymentSubmitted": "تم إرسال الدفع. تحقق من مركزك للتأكيد؛ تبدأ الفائدة فقط بعد تأكيد الأموال.",
+      "retryReservation": "إعادة محاولة الحجز نفسه",
+      "fundingUnknown": "تعذر تأكيد نتيجة الحجز. أعد محاولة الطلب نفسه أو تحقق من لوحة التحكم قبل إنشاء طلب آخر.",
+      "confirmReservation": "تأكيد الحجز",
+      "reviewDetails": "احجز {{amount}} بفاصل دفع مدته {{interval}} شهر باستخدام {{method}}.",
+      "reviewTitle": "مراجعة الحجز",
+      "reserved": "محجوز",
+      "funded": "تم تمويله بالفعل",
+      "remaining": "السعة المتبقية"
+    },
+    "raises": {
+      "empty": "لا توجد جولات تمويل مفتوحة حاليًا.",
+      "intro": "راجع جولات التمويل المتاحة وشروطها قبل تقدير العوائد."
+    },
+    "common": {
+      "actionFailed": "تعذر تأكيد الإجراء.",
+      "loadFailed": "تعذر تحميل هذه المعلومات.",
+      "cancel": "إلغاء",
+      "retry": "إعادة المحاولة"
+    }
+  },
+  "invest": {
+    "application": {
+      "reapply": "بدء طلب جديد"
+    },
+    "common": {
+      "draftOutcomeUnknown": "تعذر تأكيد نتيجة إنشاء المسودة. تحقق من حملات جمع التمويل الخاصة بك قبل محاولة إنشائها مرة أخرى.",
+      "agreementReapply": "لا يمكن لطلب معتمد قبول اتفاقية جديدة هنا. إذا لم يكن لديك التزام قائم، يمكنك سحب الطلب وبدء طلب جديد.",
+      "agreementRead": "قرأت الاتفاقية المعمول بها والمبينة أعلاه.",
+      "agreementUnavailable": "لا يمكن الاطلاع على الاتفاقية الحالية أو التحقق منها هنا. لا يتاح قبولها أو تنفيذ إجراءات الاستثمار التي تتطلبها حتى تصبح الاتفاقية المعمول بها متاحة.",
+      "sectionLoadFailed": "تعذر تحميل هذه المعلومات. حاول مرة أخرى قبل المتابعة."
+    }
   }
 }
