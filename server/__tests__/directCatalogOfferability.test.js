@@ -50,6 +50,7 @@ function serviceRow(id, slug) {
 describe('direct catalog batch offerability (ITEM 19)', () => {
   test('engine error for one service surfaces a distinct status; healthy services unchanged', async () => {
     const categories = [{
+      inventory_count: '2', category_service_count: '2', category_available_service_count: '2', category_visible_service_count: '2',
       id: 'cat-1',
       slug: 'electrical',
       name_i18n: { en: 'Electrical' },
@@ -100,6 +101,7 @@ describe('direct catalog batch offerability (ITEM 19)', () => {
 
   test('engine-level error payload (not a throw) also surfaces distinctly', async () => {
     const categories = [{
+      inventory_count: '1', category_service_count: '1', category_available_service_count: '1', category_visible_service_count: '1',
       id: 'cat-1',
       slug: 'electrical',
       name_i18n: { en: 'Electrical' },

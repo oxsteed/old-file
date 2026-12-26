@@ -72,29 +72,51 @@ async function quoteWithDb(db, input) {
   // from the country policy, so the quote overlays that policy as a
   // scoped job rule instead of publishing the global rate.
   if (input && input.channel === 'job' && input.country) {
-    try {
-      const flags = require('../services/paymentLayerFlags');
-      if (flags.isEnabled('COUNTRY_FEES')) {
-        const railPolicy = require('../services/paymentRailPolicy');
-        const policy = await railPolicy.getCountryPolicy(db, input.country);
-        if (policy) {
-          const base = registry.findRule(rules, { channel: 'job' });
-          const discount = input.paymentMethod === 'oxsteed_credit'
-            ? Math.min(Number(policy.platform_fee_bps) || 0, Number(policy.credit_fee_discount_bps) || 0)
-            : 0;
-          const scoped = {
-            ...base,
-            country: input.country,
-            currency: policy.default_currency || null,
-            rateBps: Math.max(0, (Number(policy.platform_fee_bps) || 0) - discount),
-            minMinorUsd: Number(policy.platform_fee_min_minor) || null,
-            maxRateBps: null,
-            version: (base.version || 0) + 1000,
-          };
-          return registry.quote({ ...input, rules: [...rules, scoped] });
-        }
+    const flags = require('../services/paymentLayerFlags');
+    const { normalizeCountryCode } = require('../validation/countries');
+    // getCountryPolicy's charge-path fallback to US is inappropriate for
+    // a public preview of an unrecognized country. Keep registry semantics.
+    const country = normalizeCountryCode(input.country);
+    if (flags.isEnabled('COUNTRY_FEES') && country === input.country) {
+      const railPolicy = require('../services/paymentRailPolicy');
+      let policy;
+      try {
+        policy = await railPolicy.getCountryPolicy(db, country);
+      } catch (cause) {
+        const error = new Error('Country pricing policy is unavailable');
+        error.code = 'pricing_registry_unavailable';
+        error.cause = cause;
+        throw error;
       }
-    } catch { /* fall through to the registry quote */ }
+      if (policy) {
+        const currency = input.currency === undefined ? 'USD' : String(input.currency || '').toUpperCase();
+        const base = registry.findRule(rules, { channel: 'job', country, currency })
+          || registry.findRule(rules, { channel: 'job' });
+        if (!base) return registry.quote({ ...input, rules });
+        const bps = Number(policy.platform_fee_bps);
+        const creditBps = Number(policy.credit_fee_discount_bps ?? 0);
+        const min = Number(policy.platform_fee_min_minor ?? 0);
+        if (policy.platform_fee_bps == null || !Number.isSafeInteger(bps) || bps < 0 || bps > 10000
+            || !Number.isSafeInteger(creditBps) || creditBps < 0 || creditBps > 10000
+            || !Number.isSafeInteger(min) || min < 0 || !isValidCurrencyCode(policy.default_currency)) {
+          const error = new Error('Country pricing policy is unavailable');
+          error.code = 'pricing_registry_unavailable';
+          throw error;
+        }
+        const discount = input.paymentMethod === 'oxsteed_credit' ? Math.min(bps, creditBps) : 0;
+        const scoped = {
+          ...base,
+          country, currency, feeType: 'commission', payer: 'seller',
+          rateBps: bps - discount,
+          // The charge path applies a rate in the actual currency, but
+          // the native minimum only in the policy's default currency.
+          minMinorUsd: currency === policy.default_currency ? min : null,
+          maxMinorUsd: null, maxRateBps: null,
+          version: (base.version || 0) + 1000,
+        };
+        return registry.quote({ ...input, rules: [scoped] });
+      }
+    }
   }
   return registry.quote({ ...input, rules });
 }
@@ -205,7 +227,7 @@ async function createDraft(db, { channel, changes = {}, effectiveFrom = null, cr
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,'draft',
                COALESCE($16::timestamptz, now()), $17) RETURNING *`,
       [channel, next.persona, next.taxCategory, stripeTaxCode, next.feeType,
-       next.rateBps, next.maxRateBps || null, next.flatMinorUsd, next.minMinorUsd,
+       next.rateBps, next.maxRateBps ?? null, next.flatMinorUsd, next.minMinorUsd,
        next.maxMinorUsd, next.payer, next.country, next.currency,
        Boolean(next.inviteOnly), version, effectiveFrom, createdBy]);
     await audit(client, rows[0].id, 'draft_created', createdBy, { channel, changes });

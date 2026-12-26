@@ -25,6 +25,7 @@
  * a scoped rule prices that currency. No FX rate is invented here.
  */
 const { isValidCurrencyCode } = require('../utils/currencyPrecision');
+const { bpsOf } = require('../validation/money');
 const { PRO_PLAN } = require('../validation/pricingPlans');
 
 const REGISTRY_VERSION = 2;
@@ -178,7 +179,8 @@ function quote({ channel, amountMinor, currency = 'USD', country = null, payment
   if (!PAYMENT_METHODS.includes(paymentMethod)) {
     throw pricingError(`Unknown payment method: ${paymentMethod}`, 'pricing_unknown_payment_method');
   }
-  const amount = Number(amountMinor);
+  const amount = typeof amountMinor === 'number' ? amountMinor
+    : typeof amountMinor === 'string' && /^\d+$/.test(amountMinor) ? Number(amountMinor) : NaN;
   if (!Number.isSafeInteger(amount) || amount < 0) {
     throw pricingError('amountMinor must be a non-negative integer of minor units', 'pricing_invalid_amount');
   }
@@ -186,6 +188,21 @@ function quote({ channel, amountMinor, currency = 'USD', country = null, payment
   if (!rule) throw pricingError(`No active pricing rule for channel: ${channel}`, 'pricing_rule_missing');
   const meta = CHANNEL_META[channel] || {};
   const stripeTaxCode = resolveStripeTaxCode(rule.taxCategory);
+  const safeAmount = (value) => {
+    if (!Number.isSafeInteger(value) || value < 0) {
+      throw pricingError('Quoted amount exceeds safe minor-unit range', 'pricing_invalid_amount');
+    }
+    return value;
+  };
+  const feeAtRate = (rate, rounding) => {
+    if (!Number.isSafeInteger(rate) || rate < 0 || rate > 10000) {
+      throw pricingError('Pricing rate is unavailable', 'pricing_registry_unavailable');
+    }
+    return safeAmount(bpsOf(amount, rate, rounding));
+  };
+  const boundsApply = rule.feeType === 'commission' && (code === 'USD' || rule.currency === code);
+  const minimumFeeMinor = boundsApply && rule.minMinorUsd != null ? safeAmount(rule.minMinorUsd) : null;
+  const maximumFeeMinor = boundsApply && rule.maxMinorUsd != null ? safeAmount(rule.maxMinorUsd) : null;
   let feeMinor;
   let minimumFeeApplied = false;
   let feeCapped = false;
@@ -196,23 +213,22 @@ function quote({ channel, amountMinor, currency = 'USD', country = null, payment
     if (rule.flatMinorUsd > 0 && code !== 'USD' && rule.currency !== code) {
       throw pricingError(`Channel ${channel} is priced in USD only`, 'pricing_currency_not_supported');
     }
-    feeMinor = rule.flatMinorUsd;
+    feeMinor = safeAmount(rule.flatMinorUsd);
   } else if (rule.feeType === 'band') {
-    feeMinor = Math.floor((amount * (rule.maxRateBps || 0)) / 10000);
+    feeMinor = feeAtRate(rule.maxRateBps ?? 0, 'down');
   } else {
-    feeMinor = Math.round((amount * (rule.rateBps || 0)) / 10000);
+    feeMinor = feeAtRate(rule.rateBps ?? 0, 'half_up');
     // USD-denominated minimum/maximum apply in USD, or in the currency
     // a scoped rule explicitly prices. Never nominal-scaled.
-    const boundsApply = code === 'USD' || rule.currency === code;
-    if (boundsApply && rule.minMinorUsd != null && amount > 0 && feeMinor < rule.minMinorUsd) {
-      feeMinor = rule.minMinorUsd;
+    if (minimumFeeMinor != null && amount > 0 && feeMinor < minimumFeeMinor) {
+      feeMinor = minimumFeeMinor;
       minimumFeeApplied = true;
     }
-    if (boundsApply && rule.maxMinorUsd != null) feeMinor = Math.min(feeMinor, rule.maxMinorUsd);
+    if (maximumFeeMinor != null) feeMinor = Math.min(feeMinor, maximumFeeMinor);
     // Rate cap (jobs: fee never exceeds 15% of the job amount, so the
     // $1 minimum cannot eat a small job).
     if (rule.maxRateBps != null) {
-      const capped = Math.floor((amount * rule.maxRateBps) / 10000);
+      const capped = feeAtRate(rule.maxRateBps, 'down');
       if (feeMinor > capped) { feeMinor = capped; feeCapped = true; }
     }
     if (rule.payer === 'seller') feeMinor = Math.min(feeMinor, amount);
@@ -221,8 +237,8 @@ function quote({ channel, amountMinor, currency = 'USD', country = null, payment
     && (paymentMethod === 'card' || paymentMethod === 'oxsteed_credit');
   const cashbackMinor = cashbackEligible
     ? Math.min(
-      Math.floor((amount * CASHBACK.rateBps) / 10000),
-      Math.floor((feeMinor * CASHBACK.capNumerator) / CASHBACK.capDenominator),
+      feeAtRate(CASHBACK.rateBps, 'down'),
+      Number(BigInt(feeMinor) * BigInt(CASHBACK.capNumerator) / BigInt(CASHBACK.capDenominator)),
     )
     : 0;
   let customerPaysMinor;
@@ -234,7 +250,7 @@ function quote({ channel, amountMinor, currency = 'USD', country = null, payment
     customerPaysMinor = amount;
     sellerReceivesMinor = amount - feeMinor;
   } else if (rule.payer === 'customer') {
-    customerPaysMinor = amount + feeMinor;
+    customerPaysMinor = safeAmount(amount + feeMinor);
     sellerReceivesMinor = amount;
   } else {
     customerPaysMinor = amount;
@@ -244,11 +260,13 @@ function quote({ channel, amountMinor, currency = 'USD', country = null, payment
     channel, currency: code, country: country || null, paymentMethod,
     amountMinor: amount,
     feeMinor, feePayer: rule.payer, feeType: rule.feeType,
-    rateBps: rule.rateBps, maxRateBps: rule.maxRateBps || null,
+    rateBps: rule.rateBps, maxRateBps: rule.maxRateBps ?? null,
     isDefaultRate: Boolean(meta.isDefaultRate),
     minimumFeeApplied, feeCapped,
-    capRateBps: rule.maxRateBps || null,
+    capRateBps: rule.maxRateBps ?? null,
     minimumFeeMinorUsd: rule.minMinorUsd,
+    minimumFeeMinor, minimumFeeCurrency: minimumFeeMinor == null ? null : code,
+    maximumFeeMinor, maximumFeeCurrency: maximumFeeMinor == null ? null : code,
     customerPaysMinor, sellerReceivesMinor,
     oxsteedKeepsMinor: feeMinor,
     cashbackMinor, cashbackIsEstimate: true,
@@ -312,7 +330,7 @@ function publicRegistry(rules = null, at = null) {
     cashback: { ...CASHBACK, isEstimate: true },
     rules: [...byScope.values()].map((r) => ({
       channel: r.channel, persona: r.persona, feeType: r.feeType,
-      rateBps: r.rateBps, maxRateBps: r.maxRateBps || null,
+      rateBps: r.rateBps, maxRateBps: r.maxRateBps ?? null,
       flatMinorUsd: r.flatMinorUsd,
       minMinorUsd: r.minMinorUsd,
       maxMinorUsd: r.maxMinorUsd, payer: r.payer,
