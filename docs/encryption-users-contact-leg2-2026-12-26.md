@@ -311,3 +311,20 @@ candidates, 277 unreviewed, 33 staged, 228 direct-reviewed noncontact,
 Final checkpoint inventory/strict helper/admin tests 3/3 suites 11/11;
 `client npm run verify:i18n` passed (strict label capability and five locale
 pairs also checked directly). No full client build performed.
+
+## Integrated independent food/delivery and consulting batches
+
+Root's `d5d3c9b1f` integrated as `9ca5117f2`: 17 staged food/delivery/restaurant
+files and 8 direct-reviewed noncontact, including verified phone_number-only
+relay which is distinct from canonical users.phone. 20 legacy suites 472/472,
+10 strict route/service tests and actual disposable PostgreSQL WASM 10/10
+including equivalent scoped reads and legacy alias correction. See
+`encryption-users-contact-leg2-food-delivery.md` for details.
+Root's `5b567eabb` integrated as `bd238dbe8`: 11 consulting workflow files
+staged, two follow-up jobs reviewed direct noncontact (names only), 28 legacy
+suites 230/230 and seven strict entrypoint tests. Exact participant matching,
+masked export, role/lock/currency unchanged. See
+`encryption-users-contact-leg2-consulting.md`. Neither batch activated.
+Inventory after integrations: 543 candidates, 239 unreviewed, 61 staged,
+238 direct-reviewed noncontact, five infrastructure.
+Integrated current exact shared helper plus both root batches: 4/4 focused suites, 25/25 tests pass (inventory, food/delivery, consulting, helper).
