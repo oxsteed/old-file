@@ -4218,7 +4218,8 @@
       "saveFailed": "Alet kaydedilemedi",
       "removed": "Alet kaldırıldı",
       "removeConfirm": "Bu alet listesi kaldırılsın mı?",
-      "removeFailed": "Alet kaldırılamadı"
+      "removeFailed": "Alet kaldırılamadı",
+      "removeActiveBookings": "Bu ilanın aktif rezervasyonları var ve henüz silinemez."
     },
     "invoices": {
       "title": "Faturalar",
@@ -4350,7 +4351,65 @@
     "assignedMaintenanceEmpty": "Şu anda size atanmış bakım isteği yok.",
     "assignedMaintenanceDetails": "Ayrıntıları göster",
     "assignedMaintenanceContact": "İletişim",
-    "assignedMaintenanceScheduled": "Planlandı"
+    "assignedMaintenanceScheduled": "Planlandı",
+    "jobEarnings": {
+      "title": "İş kazançları",
+      "lifetime": "Toplam kazanç",
+      "thisWeek": "Bu hafta",
+      "thisMonth": "Bu ay",
+      "completedJobs": "Tamamlanan işler",
+      "available": "Kullanılabilir",
+      "pendingPayout": "Bekleyen ödeme",
+      "paidOut": "Ödenen",
+      "payouts": "Ödemeler",
+      "recentJobs": "Son işler",
+      "weeklyTrend": "Haftalık kazançlar",
+      "loading": "Kazançlar yükleniyor…",
+      "loadFailed": "Kazançlar yüklenemedi. Lütfen tekrar deneyin.",
+      "retry": "Tekrar Dene",
+      "noJobs": "Henüz tamamlanmış iş yok. İş kazançlarınız, işler tamamlandıkça burada görünür.",
+      "statusEarned": "Kazanıldı",
+      "statusNotReady": "Hazır değil",
+      "statusPending": "Beklemede",
+      "statusProcessing": "İşleniyor",
+      "statusPaid": "Ödendi"
+    },
+    "workspaceLabel": "Yardımcı çalışma alanı · Powered by OxSteed",
+    "statusUnknown": "Durum bilinmiyor",
+    "statusCheckFailed": "Bu durum kontrol edilemedi. Hiçbir şey değiştirilmedi.",
+    "removePhoto": "Fotoğrafı kaldır",
+    "workPhoto": "İş fotoğrafı",
+    "galleryCount": "{{max}} fotoğraftan {{count}} tanesi",
+    "galleryFull": "Galeriniz dolu. Başka bir fotoğraf eklemeden önce bir fotoğrafı kaldırın.",
+    "identity": "Kimlik",
+    "identityVerified": "Kimlik doğrulandı",
+    "identityPendingHint": "Teklif vermeyi ve ödemeleri açmak için kimlik doğrulamasını tamamlayın.",
+    "verifyIdentity": "Kimliği doğrula",
+    "identityLoading": "Kimlik durumu kontrol ediliyor…",
+    "skillAdded": "Beceri eklendi.",
+    "skillAddFailed": "Beceri eklenemedi.",
+    "addSkillHeader": "Beceri ekle",
+    "skillCategory": "Kategori",
+    "skillCategoryPlaceholder": "Bir kategori seçin",
+    "skillName": "Beceri",
+    "skillNamePlaceholder": "örn. Alçıpan tamiri",
+    "skillYears": "Deneyim yılı",
+    "skillYearsUnit": "yıl",
+    "addSkillBtn": "Beceri ekle",
+    "noSkills": "Henüz beceri yok. Sunduğunuz becerileri ekleyin.",
+    "licensedLabel": "Lisanslı (kendi beyanı)",
+    "insuredLabel": "Sigortalı (kendi beyanı)",
+    "licensesTitle": "Lisanslar",
+    "insuranceTitle": "Sigorta",
+    "licenseName": "Lisans adı",
+    "licenseNumber": "Lisans numarası",
+    "licenseIssuer": "Veren kurum",
+    "licenseExpires": "Son geçerlilik",
+    "addLicenseBtn": "Lisans ekle",
+    "addInsuranceBtn": "Sigorta ekle",
+    "noLicenses": "Lisans eklenmedi.",
+    "noInsurance": "Sigorta eklenmedi.",
+    "listingRequiresIdentity": "İlanınızı yayımlamadan önce kimliğinizi doğrulayın."
   },
   "postJob": {
     "title": "İş İlanı Ver",
@@ -43078,7 +43137,8 @@
       "api-keys": "API Anahtarları",
       "tabs": "Sekmeler",
       "title": "Temel Sekmeler",
-      "hint": "İhtiyacınız olmayan sekmelerin işaretini kaldırın. Kenar çubuğunuzdan gizlenecekler."
+      "hint": "İhtiyacınız olmayan sekmelerin işaretini kaldırın. Kenar çubuğunuzdan gizlenecekler.",
+      "metric-alerts": "Metrik uyarıları"
     },
     "profile": {
       "title": "Profil",
@@ -43104,7 +43164,8 @@
       "notify_new_admins": "Yeni yönetici kayıtları",
       "notify_disputes": "Anlaşmazlıklar",
       "email_notifications": "E-posta bildirimleri",
-      "sms_notifications": "SMS bildirimleri"
+      "sms_notifications": "SMS bildirimleri",
+      "notify_metric_alerts": "Metrik eşik uyarıları"
     },
     "apiKeys": {
       "title": "API Anahtarları",
@@ -43116,6 +43177,73 @@
       "created": "Oluşturuldu",
       "lastUsed": "Son kullanım",
       "confirmRevoke": "Bu API anahtarı iptal edilsin mi?"
+    },
+    "allowlist": {
+      "title": "Oturum izin listesi"
+    },
+    "metricAlerts": {
+      "active": "Kural etkin",
+      "cancel": "İptal",
+      "channelEmail": "E-posta",
+      "channelInApp": "Uygulama içi",
+      "channelSms": "SMS",
+      "channels": "Teslim kanalları",
+      "confirmDelete": "Bu uyarı kuralı silinsin mi?",
+      "cooldownHint": "Tetiklendikten sonra kural, bu süre (dakika) boyunca tekrar tetiklenmez.",
+      "cooldownMinutes": "Bekleme süresi (dakika)",
+      "currentValue": "Mevcut değer",
+      "days": "Geriye dönük gün sayısı",
+      "edit": "Düzenle",
+      "editRule": "Uyarı kuralını düzenle",
+      "empty": "Henüz uyarı kuralı yok. Bir metriği izlemek için bir kural oluşturun.",
+      "hint": "Kurallar, yönetilen metrik kayıt defterine karşı her dakika değerlendirilir. Bir uyarı, bekleme süresi başına en fazla bir kez ve yalnızca etkinleştirdiğiniz kanallarda tetiklenir.",
+      "lastFired": "Son tetiklenme",
+      "metric": "Metrik",
+      "metrics": {
+        "cancel_rate_pct": "İptal oranı",
+        "consulting_avg_nps": "Danışmanlık ortalama NPS",
+        "consulting_cancel_rate_pct": "Danışmanlık iptal oranı",
+        "dispute_rate_pct": "Anlaşmazlıklı iş oranı",
+        "escrow_held_cents": "Emanette tutulan",
+        "investor_gmv_cents": "Kaydedilen iş değeri",
+        "investor_take_rate_pct": "Yatırımcı komisyon oranı",
+        "job_completion_rate_pct": "İş tamamlama oranı",
+        "mrr_cents": "Aylık yinelenen gelir",
+        "open_disputes": "Açık anlaşmazlıklar",
+        "payout_failure_count": "Ana uygulama ödeme başarısızlıkları",
+        "platform_revenue_cents": "Platform geliri",
+        "promo_discount_cents": "Promosyon indirimleri",
+        "refund_rate_pct": "İade edilen ödeme oranı",
+        "sla_first_response_compliance_pct": "İlk yanıt SLA uyumu",
+        "support_nps_index": "Destek NPS"
+      },
+      "never": "Hiçbir zaman",
+      "newRule": "Yeni uyarı kuralı",
+      "noValue": "yok",
+      "operator": "Koşul",
+      "operators": {
+        "eq": "eşittir (==)",
+        "gt": "üzerinde (>)",
+        "lt": "altında (<)"
+      },
+      "paused": "Duraklatıldı",
+      "period": "Dönem",
+      "periods": {
+        "1d": "Son 24 saat",
+        "1y": "Son 12 ay",
+        "30d": "Son 30 gün",
+        "7d": "Son 7 gün",
+        "90d": "Son 90 gün"
+      },
+      "saveFailed": "Uyarı kuralı kaydedilemedi.",
+      "threshold": "Eşik",
+      "thresholdHint": {
+        "cents": "Eşiği sent cinsinden girin (örn. 500000 = $5,000.00).",
+        "count": "Eşiği tam sayı olarak girin.",
+        "index": "Eşiği bir endeks değeri olarak girin (örn. 50).",
+        "pct": "Eşiği yüzde puanı cinsinden girin (örn. 5 = %5)."
+      },
+      "title": "Metrik Eşik Uyarıları"
     }
   },
   "adminFoodOrderDetail": {
@@ -53845,5 +53973,191 @@
     "work": "Görevler ve takip hatırlatıcıları",
     "workKind": "İş türü",
     "workTitle": "İş başlığı"
+  },
+  "faqs": {
+    "kicker": "Yardım",
+    "metaTitle": "SSS | OxSteed",
+    "metaDesc": "OxSteed hakkında sık sorulan soruların yanıtları: hesaplar, yemek siparişleri, işler, Credit ve destek.",
+    "title": "Sıkça Sorulan Sorular",
+    "lead": "OxSteed'in nasıl çalıştığına dair hızlı yanıtlar. Sorunuz burada yoksa destek bir adım uzağınızda.",
+    "groups": {
+      "start": {
+        "title": "Başlarken",
+        "items": {
+          "whatIs": {
+            "q": "OxSteed nedir?",
+            "a": "OxSteed, komşular için bir hizmet pazaryeridir: müşteriler yerel yardımcılar ve işletmeler bulur, yakındaki restoranlardan yemek sipariş eder ve işler ile kariyer fırsatları için işe alım yapar. Her şey tek bir hesapta çalışır."
+          },
+          "createAccount": {
+            "q": "Nasıl hesap oluştururum?",
+            "a": "Katıl'ı seçin ve e-posta adresinizle kaydolun. Hesabınız hazır olduğunda aynı yerden iş ilanı verebilir, yemek sipariş edebilir ve işlere başvurabilirsiniz."
+          },
+          "cantSignIn": {
+            "q": "Oturum açamıyorum. Ne yapmalıyım?",
+            "a": "Kaydolduğunuz e-postayı kullandığınızdan emin olun, ardından şifrenizi sıfırlamak için oturum açma sayfasındaki şifremi unuttum bağlantısını kullanın. Bu işe yaramazsa destek ile iletişime geçin."
+          }
+        }
+      },
+      "food": {
+        "title": "Yemek ve sipariş",
+        "items": {
+          "howToOrder": {
+            "q": "Nasıl yemek sipariş ederim?",
+            "a": "Yemek dizinine göz atın, bir restoran açın, yemekleri sepetinize ekleyin ve ödemeyi tamamlayın. Ödeme sayfası yalnızca o restoranın desteklediği ödeme yöntemlerini gösterir."
+          },
+          "trackOrder": {
+            "q": "Yemek siparişimi nasıl takip ederim?",
+            "a": "Sipariş onayınız bir takip bağlantısı içerir. Siparişin durumunu görmek için bağlantıyı istediğiniz zaman açın; görüntülemek için oturum açmanız gerekmez."
+          },
+          "paymentMethods": {
+            "q": "Hangi ödeme yöntemlerini kullanabilirim?",
+            "a": "Restorana göre değişir. Ödeme sırasında yalnızca o restoranın ayarladığı ve o sipariş için kullanabileceğiniz yöntemleri görürsünüz."
+          },
+          "pickupOrDelivery": {
+            "q": "Gel al veya teslimat alabilir miyim?",
+            "a": "Restorana göre değişir. Her restoran sayfası gel al, teslimat veya yerinde yemek seçeneklerinden hangilerini sunduğunu ve şu anda sipariş kabul edip etmediğini gösterir."
+          }
+        }
+      },
+      "jobs": {
+        "title": "İşler ve işe alım",
+        "items": {
+          "postJob": {
+            "q": "Nasıl iş ilanı veririm?",
+            "a": "İş ilanı ver'i seçin ve işi, konumu ve bütçenizi açıklayın. Önce oturum açmanız gerekir. Yardımcılar daha sonra teklif verebilir ve siz istediğinizi seçersiniz."
+          },
+          "findWork": {
+            "q": "OxSteed'de nasıl iş bulurum?",
+            "a": "Açık işlere göz atın ve becerilerinize uygun olanlara başvurun ya da yerel işletmelerdeki kariyer fırsatlarına bakın. Tamamladığınız işler, işverenlerin baktığı doğrulanmış geçmişi oluşturur."
+          },
+          "hireHelper": {
+            "q": "Nasıl yardımcı tutarım?",
+            "a": "İşi net ayrıntılarla ilan edin, yerel yardımcılardan gelen teklifleri inceleyin ve birini seçin. İş başlamadan önce yardımcıya mesaj gönderebilirsiniz."
+          }
+        }
+      },
+      "credit": {
+        "title": "OxSteed Credit",
+        "items": {
+          "whatIsCredit": {
+            "q": "OxSteed Credit nedir?",
+            "a": "OxSteed Credit, burada ödeme yapmak ve ödeme almak için OxSteed'de tuttuğunuz bakiyedir. Oturum açtığınızda Credit sayfanızda görebilirsiniz."
+          },
+          "creditBalance": {
+            "q": "Credit bakiyemi ve ekstrelerimi nerede görebilirim?",
+            "a": "Credit sayfanız bakiyenizi gösterir, ekstreleriniz ise her Credit hareketini gösterir. İkisi için de oturum açmış olmanız gerekir."
+          },
+          "cashback": {
+            "q": "OxSteed cashback nasıl çalışır?",
+            "a": "OxSteed üzerinden ödenen tamamlanmış işlerde, yemek ve perakende siparişlerinde, OxSteed'in kazandığı komisyonun üçte birine kadar %5 Bonus Credit iadesi alırsınız. Bonus Credit yalnızca OxSteed içinde harcanır, ödemede ilk uygulanır ve 12 ay hareketsiz kalırsa süresi dolar."
+          },
+          "stations": {
+            "q": "OxSteed Station nedir?",
+            "a": "Station, nakit parayı bire bir (100 nakit karşılığında 100 Credit) OxSteed Credit'e yatırabileceğiniz veya ilan edilen aralık içinde nakde çevirebileceğiniz yerel bir temsilcidir. Temsilci size bir kod okur, web sayfasında PIN'inizle onaylarsınız ve makbuzunuzu saklarsınız. PIN'inizi asla temsilciyle paylaşmayın."
+          }
+        }
+      },
+      "support": {
+        "title": "Güvenlik ve destek",
+        "items": {
+          "getHelp": {
+            "q": "Nasıl yardım alabilir veya sorun bildirebilirim?",
+            "a": "Ayrıntılarla ekibe ulaşmak için destek yükseltmeyi kullanın veya support@oxsteed.com adresine e-posta gönderin. Varsa sipariş veya iş numarasını ekleyin."
+          },
+          "accountSettings": {
+            "q": "Hesap ayarlarımı nasıl değiştiririm?",
+            "a": "Hesabınızdan Ayarlar'ı açın. Orada şifrenizi değiştirebilir, iki faktörlü kimlik doğrulamayı ve geçiş anahtarlarını açabilir, oturumları inceleyebilir ve bildirimleri yönetebilirsiniz."
+          },
+          "privacy": {
+            "q": "Bilgilerim nasıl işlenir?",
+            "a": "Neyin, neden toplandığını ve 'Satma veya paylaşma' seçeneği de dahil olmak üzere sahip olduğunuz kontrolleri tam olarak görmek için gizlilik politikasını okuyun."
+          }
+        }
+      }
+    },
+    "links": {
+      "about": "OxSteed Hakkında",
+      "join": "OxSteed'e Katıl",
+      "resetPassword": "Şifrenizi sıfırlayın",
+      "browseFood": "Yemeklere göz at",
+      "postJob": "İş ilanı ver",
+      "browseJobs": "İşlere göz at",
+      "credit": "OxSteed Credit",
+      "statements": "Credit ekstreleri",
+      "cashbackStations": "Cashback ve istasyonlar",
+      "support": "Destek ile iletişime geç",
+      "settings": "Hesap ayarları",
+      "privacy": "Gizlilik politikası"
+    },
+    "contactSupport": "Destek ile iletişime geç",
+    "howItWorks": "Nasıl çalışır"
+  },
+  "writingAssistant": {
+    "actions": {
+      "check": "Kontrol et",
+      "clarity": "Anlaşılırlık",
+      "rewrite": "Yeniden yaz",
+      "tone": "Üslup",
+      "translate": "Çeviri"
+    },
+    "apply": "Düzelt",
+    "applyAll": "Tümünü düzelt",
+    "applyTone": "Üslubu değiştir",
+    "checking": "Yazınız kontrol ediliyor",
+    "clarity": "Daha anlaşılır yap",
+    "close": "Yazım asistanını kapat",
+    "dismiss": "Kapat",
+    "empty": "Önce bir şeyler yazın, ardından burada kontrol edin.",
+    "enable": "Yazım yardımını etkinleştir",
+    "error": "Yazım yardımı tamamlanamadı. Lütfen tekrar deneyin.",
+    "issues": {
+      "capitalization": "Büyük harf: {{original}}, {{suggestion}} olmalı",
+      "grammar": "Dil bilgisi: {{original}}, {{suggestion}} olmalı",
+      "punctuation": "Noktalama: {{original}} düzeltin",
+      "repeatedWord": "Tekrarlanan kelime: {{original}}",
+      "spelling": "Yazım: {{original}}, {{suggestion}} olmalı",
+      "styleGuide": "Stil kılavuzu: {{original}} yerine {{suggestion}} kullanın"
+    },
+    "locales": {
+      "ar": "Arapça",
+      "en": "İngilizce",
+      "es": "İspanyolca",
+      "fr": "Fransızca",
+      "ht": "Haiti Kreolü"
+    },
+    "noIssues": "Sorun bulunamadı. Güzel yazmışsınız.",
+    "open": "Yazım",
+    "privacy": "Yazım, dil bilgisi, noktalama ve büyük harf kullanımını ücretsiz kontrol edin. Metniniz yalnızca siz istediğinizde kontrol edilir, asla saklanmaz ve hiçbir şeyi eğitmek için kullanılmaz. Başlamak için etkinleştirin.",
+    "privacyShort": "Metin asla saklanmaz veya eğitim için kullanılmaz.",
+    "rewrite": "Yeniden yaz",
+    "saveGuide": "Stil kılavuzunu kaydet",
+    "styleGuide": "Stil kılavuzu",
+    "styleGuideHint": "Her satıra bir terim: kaçınılacak kelime = kullanılacak kelime. Her kontrole uygulanır.",
+    "styleGuidePlaceholder": "ucuz = uygun fiyatlı",
+    "styleGuidePro": "Kendi tercih ettiğiniz terimleri içeren stil kılavuzları, Pro ve işletme hesaplarının bir parçasıdır. Temel kontrol ücretsiz kalır.",
+    "surfaces": {
+      "jobs": "İşler",
+      "learn": "Öğren",
+      "listings": "İlanlar",
+      "menus": "Menüler",
+      "messages": "Mesajlar",
+      "other": "Diğer",
+      "profiles": "Profiller",
+      "support": "Destek"
+    },
+    "title": "Yazım Asistanı",
+    "tone": "Üslup",
+    "tones": {
+      "concise": "Özlü",
+      "confident": "Kendinden emin",
+      "friendly": "Samimi",
+      "professional": "Profesyonel",
+      "warm": "Sıcak"
+    },
+    "translate": "Çevir",
+    "translateTo": "Şu dile çevir:",
+    "turnOff": "Kapat",
+    "useThis": "Bunu kullan",
+    "working": "Üzerinde çalışılıyor"
   }
 }

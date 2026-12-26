@@ -4218,7 +4218,8 @@
       "saveFailed": "保存工具失败",
       "removed": "工具已移除",
       "removeConfirm": "删除此工具列表吗？",
-      "removeFailed": "删除工具失败"
+      "removeFailed": "删除工具失败",
+      "removeActiveBookings": "此列表有进行中的预订，暂时无法删除。"
     },
     "invoices": {
       "title": "发票",
@@ -4350,7 +4351,65 @@
     "assignedMaintenanceEmpty": "当前没有分配给您的维护请求。",
     "assignedMaintenanceDetails": "查看详情",
     "assignedMaintenanceContact": "联系",
-    "assignedMaintenanceScheduled": "已安排"
+    "assignedMaintenanceScheduled": "已安排",
+    "jobEarnings": {
+      "title": "工作收益",
+      "lifetime": "累计收益",
+      "thisWeek": "本周",
+      "thisMonth": "本月",
+      "completedJobs": "已完成的工作",
+      "available": "可用",
+      "pendingPayout": "待打款",
+      "paidOut": "已打款",
+      "payouts": "打款",
+      "recentJobs": "最近的工作",
+      "weeklyTrend": "每周收益",
+      "loading": "正在加载收益…",
+      "loadFailed": "无法加载收益。请重试。",
+      "retry": "重试",
+      "noJobs": "尚无已完成的工作。工作完成后，您的收益会显示在这里。",
+      "statusEarned": "已赚取",
+      "statusNotReady": "未就绪",
+      "statusPending": "待处理",
+      "statusProcessing": "处理中",
+      "statusPaid": "已付款"
+    },
+    "workspaceLabel": "帮手工作区 · 由 OxSteed 提供支持",
+    "statusUnknown": "状态未知",
+    "statusCheckFailed": "无法检查此状态。未做任何更改。",
+    "removePhoto": "移除照片",
+    "workPhoto": "工作照片",
+    "galleryCount": "{{count}} / {{max}} 张照片",
+    "galleryFull": "您的图库已满。添加新照片前请先移除一张照片。",
+    "identity": "身份",
+    "identityVerified": "身份已验证",
+    "identityPendingHint": "完成身份验证以解锁出价和打款。",
+    "verifyIdentity": "验证身份",
+    "identityLoading": "正在检查身份状态…",
+    "skillAdded": "已添加技能",
+    "skillAddFailed": "添加技能失败",
+    "addSkillHeader": "添加技能",
+    "skillCategory": "类别",
+    "skillCategoryPlaceholder": "选择类别",
+    "skillName": "技能",
+    "skillNamePlaceholder": "例如：石膏板维修",
+    "skillYears": "经验年限",
+    "skillYearsUnit": "年",
+    "addSkillBtn": "添加技能",
+    "noSkills": "尚无技能。添加您提供的技能。",
+    "licensedLabel": "持证（自报）",
+    "insuredLabel": "已投保（自报）",
+    "licensesTitle": "许可证",
+    "insuranceTitle": "保险",
+    "licenseName": "许可证名称",
+    "licenseNumber": "许可证编号",
+    "licenseIssuer": "颁发机构",
+    "licenseExpires": "到期日期",
+    "addLicenseBtn": "添加许可证",
+    "addInsuranceBtn": "添加保险",
+    "noLicenses": "尚未添加许可证。",
+    "noInsurance": "尚未添加保险。",
+    "listingRequiresIdentity": "发布列表前请先验证您的身份。"
   },
   "postJob": {
     "title": "发布工作",
@@ -43058,7 +43117,8 @@
       "api-keys": "API 密钥",
       "tabs": "选项卡",
       "title": "常用选项卡",
-      "hint": "取消勾选不需要的选项卡。它们将从侧边栏隐藏。"
+      "hint": "取消勾选不需要的选项卡。它们将从侧边栏隐藏。",
+      "metric-alerts": "指标提醒"
     },
     "profile": {
       "title": "资料",
@@ -43084,7 +43144,8 @@
       "notify_new_admins": "新管理员注册",
       "notify_disputes": "争议",
       "email_notifications": "电子邮件通知",
-      "sms_notifications": "短信通知"
+      "sms_notifications": "短信通知",
+      "notify_metric_alerts": "指标阈值提醒"
     },
     "apiKeys": {
       "title": "API 密钥",
@@ -43096,6 +43157,73 @@
       "created": "已创建",
       "lastUsed": "上次使用",
       "confirmRevoke": "撤销此 API 密钥？"
+    },
+    "allowlist": {
+      "title": "会话允许列表"
+    },
+    "metricAlerts": {
+      "title": "指标阈值提醒",
+      "hint": "规则每分钟都会根据受治理的指标注册表进行评估。每个冷却期内提醒最多触发一次，且仅通过您启用的渠道发送。",
+      "empty": "暂无提醒规则。创建一个来监控某项指标。",
+      "newRule": "新建提醒规则",
+      "editRule": "编辑提醒规则",
+      "metric": "指标",
+      "operator": "条件",
+      "threshold": "阈值",
+      "period": "周期",
+      "days": "回溯天数",
+      "cooldownMinutes": "冷却时间（分钟）",
+      "cooldownHint": "触发后，该规则在此分钟数内不会再次触发。",
+      "channels": "发送渠道",
+      "channelInApp": "应用内",
+      "channelEmail": "电子邮件",
+      "channelSms": "短信",
+      "active": "规则已启用",
+      "edit": "编辑",
+      "cancel": "取消",
+      "confirmDelete": "删除此提醒规则？",
+      "saveFailed": "无法保存提醒规则。",
+      "lastFired": "上次触发",
+      "never": "从未",
+      "currentValue": "当前值",
+      "paused": "已暂停",
+      "noValue": "不适用",
+      "thresholdHint": {
+        "cents": "以美分为单位输入阈值（例如 500000 = $5,000.00）。",
+        "pct": "以百分点为单位输入阈值（例如 5 = 5%）。",
+        "count": "以整数输入阈值。",
+        "index": "以指数值输入阈值（例如 50）。"
+      },
+      "operators": {
+        "gt": "高于 (>)",
+        "lt": "低于 (<)",
+        "eq": "等于 (==)"
+      },
+      "periods": {
+        "1d": "最近 24 小时",
+        "7d": "最近 7 天",
+        "30d": "最近 30 天",
+        "90d": "最近 90 天",
+        "1y": "最近 12 个月"
+      },
+      "metrics": {
+        "dispute_rate_pct": "争议工作率",
+        "job_completion_rate_pct": "工作完成率",
+        "refund_rate_pct": "退款率",
+        "payout_failure_count": "主应用付款失败数",
+        "investor_gmv_cents": "已记录的工作价值",
+        "consulting_cancel_rate_pct": "咨询取消率",
+        "sla_first_response_compliance_pct": "首次响应 SLA 达标率",
+        "open_disputes": "未解决的争议",
+        "platform_revenue_cents": "平台收入",
+        "investor_take_rate_pct": "投资者抽成率",
+        "cancel_rate_pct": "取消率",
+        "support_nps_index": "支持 NPS",
+        "consulting_avg_nps": "咨询平均 NPS",
+        "mrr_cents": "月度经常性收入",
+        "escrow_held_cents": "托管金额",
+        "promo_discount_cents": "促销折扣"
+      }
     }
   },
   "adminFoodOrderDetail": {
@@ -53816,5 +53944,191 @@
     "work": "任务与跟进提醒",
     "workKind": "工作类型",
     "workTitle": "工作标题"
+  },
+  "faqs": {
+    "kicker": "帮助",
+    "metaTitle": "常见问题解答 | OxSteed",
+    "metaDesc": "关于 OxSteed 的常见问题解答：账户、美食订单、工作、Credit 和支持。",
+    "title": "常见问题解答",
+    "lead": "快速了解 OxSteed 的运作方式。如果这里没有您的问题，客服支持近在咫尺。",
+    "groups": {
+      "start": {
+        "title": "新手入门",
+        "items": {
+          "whatIs": {
+            "q": "什么是 OxSteed？",
+            "a": "OxSteed 是一个面向社区邻里的服务市场：客户可以在这里找到本地帮手和商家、从附近餐厅订餐，并为工作和职业机会雇佣人手。所有功能都集中在一个账户中。"
+          },
+          "createAccount": {
+            "q": "如何创建账户？",
+            "a": "选择“加入”，使用您的电子邮件地址注册。账户创建完成后，您可以在同一个地方发布工作、订餐和申请工作。"
+          },
+          "cantSignIn": {
+            "q": "我无法登录。该怎么办？",
+            "a": "请确认您使用的是注册时的电子邮件，然后使用登录页面上的忘记密码链接重置密码。如果仍无法解决，请联系客服。"
+          }
+        }
+      },
+      "food": {
+        "title": "美食与点餐",
+        "items": {
+          "howToOrder": {
+            "q": "如何订餐？",
+            "a": "浏览美食目录，打开一家餐厅，将菜品加入购物车，然后结账。结账时只会显示该餐厅支持的付款方式。"
+          },
+          "trackOrder": {
+            "q": "如何跟踪我的美食订单？",
+            "a": "您的订单确认信息中包含一个跟踪链接。您可以随时打开它查看订单状态；查看时无需登录。"
+          },
+          "paymentMethods": {
+            "q": "我可以使用哪些付款方式？",
+            "a": "这取决于餐厅。结账时，您只会看到该餐厅已设置且您可用于该订单的付款方式。"
+          },
+          "pickupOrDelivery": {
+            "q": "可以自取或配送吗？",
+            "a": "这取决于餐厅。每个餐厅页面都会显示它提供自取、配送还是堂食，以及目前是否接受订单。"
+          }
+        }
+      },
+      "jobs": {
+        "title": "工作与招聘",
+        "items": {
+          "postJob": {
+            "q": "如何发布工作？",
+            "a": "选择“发布工作”，描述工作内容、地点和预算。您需要先登录。之后帮手可以出价，您可以选择心仪的一位。"
+          },
+          "findWork": {
+            "q": "如何在 OxSteed 上找工作？",
+            "a": "浏览开放的工作并申请符合您技能的职位，或浏览本地商家的职业机会。您完成的工作会积累成雇主看重的经验证记录。"
+          },
+          "hireHelper": {
+            "q": "如何雇佣帮手？",
+            "a": "发布工作并填写清晰的细节，查看本地帮手的出价，然后选择一位。工作开始前，您可以给帮手发消息。"
+          }
+        }
+      },
+      "credit": {
+        "title": "OxSteed Credit",
+        "items": {
+          "whatIsCredit": {
+            "q": "什么是 OxSteed Credit？",
+            "a": "OxSteed Credit 是您在 OxSteed 上持有的余额，用于在此付款和收款。登录后，您可以在 Credit 页面查看它。"
+          },
+          "creditBalance": {
+            "q": "在哪里查看我的 Credit 余额和对账单？",
+            "a": "您的 Credit 页面会显示余额，对账单会显示每一笔 Credit 变动。两者都需要您先登录。"
+          },
+          "cashback": {
+            "q": "OxSteed 返现如何运作？",
+            "a": "通过 OxSteed 支付的已完成工作、美食和零售订单，您可获得 5% 的 Bonus Credit 返现，最高为 OxSteed 所赚取佣金的三分之一。Bonus Credit 仅可在 OxSteed 内使用，结账时优先抵扣，且在 12 个月无活动后过期。"
+          },
+          "stations": {
+            "q": "什么是 OxSteed 站点？",
+            "a": "站点是本地代理点，您可以在那里按等值将现金存入 OxSteed Credit（100 现金兑换 100 Credit），或在公布的额度范围内提现。代理会向您读出一个代码，您在网页上用 PIN 确认，并保留您的收据。切勿将 PIN 告诉代理。"
+          }
+        }
+      },
+      "support": {
+        "title": "安全与支持",
+        "items": {
+          "getHelp": {
+            "q": "如何获取帮助或报告问题？",
+            "a": "使用支持升级并提供详细信息联系团队，或发送电子邮件至 support@oxsteed.com。如有订单号或工作编号，请一并提供。"
+          },
+          "accountSettings": {
+            "q": "如何更改我的账户设置？",
+            "a": "从您的账户打开“设置”。在那里您可以更改密码、开启双重身份验证和通行密钥、查看会话并管理通知。"
+          },
+          "privacy": {
+            "q": "我的信息如何被处理？",
+            "a": "请阅读隐私政策，全面了解收集哪些信息、收集原因以及您拥有的控制权，包括“请勿出售或分享”。"
+          }
+        }
+      }
+    },
+    "links": {
+      "about": "关于 OxSteed",
+      "join": "加入 OxSteed",
+      "resetPassword": "重置密码",
+      "browseFood": "浏览美食",
+      "postJob": "发布工作",
+      "browseJobs": "浏览工作",
+      "credit": "OxSteed Credit",
+      "statements": "Credit 对账单",
+      "cashbackStations": "返现与站点",
+      "support": "联系客服",
+      "settings": "账户设置",
+      "privacy": "隐私政策"
+    },
+    "contactSupport": "联系客服",
+    "howItWorks": "运作方式"
+  },
+  "writingAssistant": {
+    "open": "写作",
+    "title": "写作助手",
+    "close": "关闭写作助手",
+    "privacy": "免费检查拼写、语法、标点和大小写。您的文本仅在您要求时才会被检查，绝不会被存储，也绝不会用于训练任何模型。开启即可开始使用。",
+    "privacyShort": "文本绝不会被存储或用于训练。",
+    "enable": "开启写作帮助",
+    "turnOff": "关闭",
+    "empty": "先写点内容，然后在这里检查。",
+    "checking": "正在检查您的写作",
+    "working": "正在处理",
+    "noIssues": "未发现问题。写得很好。",
+    "apply": "修复",
+    "applyAll": "全部修复",
+    "rewrite": "改写",
+    "clarity": "更清晰",
+    "tone": "语气",
+    "applyTone": "更改语气",
+    "translateTo": "翻译为",
+    "translate": "翻译",
+    "useThis": "使用此内容",
+    "dismiss": "忽略",
+    "error": "写作帮助未能完成。请重试。",
+    "styleGuide": "风格指南",
+    "styleGuideHint": "每行一个词条：要避免的词 = 要使用的词。应用于每次检查。",
+    "styleGuidePlaceholder": "cheap = affordable",
+    "saveGuide": "保存风格指南",
+    "styleGuidePro": "使用您自己的偏好词条的风格指南是 Pro 和商业账户的一部分。基础检查仍然免费。",
+    "issues": {
+      "spelling": "拼写：{{original}} 应为 {{suggestion}}",
+      "grammar": "语法：{{original}} 应为 {{suggestion}}",
+      "punctuation": "标点：请修正 {{original}}",
+      "capitalization": "大小写：{{original}} 应为 {{suggestion}}",
+      "repeatedWord": "重复词：{{original}}",
+      "styleGuide": "风格指南：使用 {{suggestion}} 代替 {{original}}"
+    },
+    "tones": {
+      "friendly": "友好",
+      "professional": "专业",
+      "concise": "简洁",
+      "confident": "自信",
+      "warm": "温暖"
+    },
+    "locales": {
+      "en": "英语",
+      "es": "西班牙语",
+      "fr": "法语",
+      "ht": "海地克里奥尔语",
+      "ar": "阿拉伯语"
+    },
+    "surfaces": {
+      "messages": "消息",
+      "listings": "列表",
+      "menus": "菜单",
+      "support": "支持",
+      "learn": "学习",
+      "profiles": "个人资料",
+      "jobs": "工作",
+      "other": "其他"
+    },
+    "actions": {
+      "check": "检查",
+      "rewrite": "改写",
+      "tone": "语气",
+      "clarity": "清晰度",
+      "translate": "翻译"
+    }
   }
 }

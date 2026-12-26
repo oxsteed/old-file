@@ -4107,7 +4107,8 @@
       "saveFailed": "Imeshindwa kuhifadhi zana",
       "removed": "Chombo Kimeondolewa",
       "removeConfirm": "Ungependa kuondoa uorodheshaji huu wa zana?",
-      "removeFailed": "Imeshindwa kuondoa zana"
+      "removeFailed": "Imeshindwa kuondoa zana",
+      "removeActiveBookings": "Tangazo hili lina uhifadhi unaoendelea na haliwezi kufutwa bado."
     },
     "invoices": {
       "title": "ankara",
@@ -4239,7 +4240,65 @@
     "assignedMaintenanceEmpty": "Hakuna maombi ya matengenezo uliyokabidhiwa kwa sasa.",
     "assignedMaintenanceDetails": "Onyesha maelezo",
     "assignedMaintenanceContact": "Wasiliana",
-    "assignedMaintenanceScheduled": "Imepangwa"
+    "assignedMaintenanceScheduled": "Imepangwa",
+    "jobEarnings": {
+      "title": "Mapato ya kazi",
+      "lifetime": "Mapato ya maisha yote",
+      "thisWeek": "Wiki hii",
+      "thisMonth": "Mwezi huu",
+      "completedJobs": "Kazi zilizokamilika",
+      "available": "Inayopatikana",
+      "pendingPayout": "Malipo yanayosubiri",
+      "paidOut": "Imelipwa",
+      "payouts": "Malipo",
+      "recentJobs": "Kazi za hivi karibuni",
+      "weeklyTrend": "Mapato ya kila wiki",
+      "loading": "Inapakia mapato…",
+      "loadFailed": "Haikuweza kupakia mapato. Tafadhali jaribu tena.",
+      "retry": "Jaribu tena",
+      "noJobs": "Hakuna kazi zilizokamilika bado. Mapato yako ya kazi yataonekana hapa mara kazi zitakapokamilika.",
+      "statusEarned": "Imepatikana",
+      "statusNotReady": "Haijawa tayari",
+      "statusPending": "Inasubiri",
+      "statusProcessing": "Inachakatwa",
+      "statusPaid": "Imelipwa"
+    },
+    "workspaceLabel": "Nafasi ya kazi ya msaidizi · Inaendeshwa na OxSteed",
+    "statusUnknown": "Hali haijulikani",
+    "statusCheckFailed": "Haikuweza kuangalia hali hii. Hakuna kilichobadilishwa.",
+    "removePhoto": "Ondoa picha",
+    "workPhoto": "Picha ya kazi",
+    "galleryCount": "Picha {{count}} kati ya {{max}}",
+    "galleryFull": "Galeria yako imejaa. Ondoa picha kabla ya kuongeza nyingine.",
+    "identity": "Utambulisho",
+    "identityVerified": "Utambulisho umethibitishwa",
+    "identityPendingHint": "Kamilisha uthibitishaji wa utambulisho ili kufungua zabuni na malipo.",
+    "verifyIdentity": "Thibitisha utambulisho",
+    "identityLoading": "Inaangalia hali ya utambulisho…",
+    "skillAdded": "Ujuzi umeongezwa.",
+    "skillAddFailed": "Haikuweza kuongeza ujuzi.",
+    "addSkillHeader": "Ongeza ujuzi",
+    "skillCategory": "Kategoria",
+    "skillCategoryPlaceholder": "Chagua kategoria",
+    "skillName": "Ujuzi",
+    "skillNamePlaceholder": "mf. Urekebishaji wa drywall",
+    "skillYears": "Miaka ya uzoefu",
+    "skillYearsUnit": "miaka",
+    "addSkillBtn": "Ongeza ujuzi",
+    "noSkills": "Hakuna ujuzi bado. Ongeza ujuzi unaoutoa.",
+    "licensedLabel": "Mwenye leseni (alijiripoti)",
+    "insuredLabel": "Mwenye bima (alijiripoti)",
+    "licensesTitle": "Leseni",
+    "insuranceTitle": "Bima",
+    "licenseName": "Jina la leseni",
+    "licenseNumber": "Nambari ya leseni",
+    "licenseIssuer": "Mamlaka iliyotoa",
+    "licenseExpires": "Inaisha",
+    "addLicenseBtn": "Ongeza leseni",
+    "addInsuranceBtn": "Ongeza bima",
+    "noLicenses": "Hakuna leseni zilizoongezwa.",
+    "noInsurance": "Hakuna bima iliyoongezwa.",
+    "listingRequiresIdentity": "Thibitisha utambulisho wako kabla ya kuchapisha tangazo lako."
   },
   "postJob": {
     "title": "Chapisha Kazi",
@@ -42886,7 +42945,8 @@
       "api-keys": "Funguo za API",
       "tabs": "Vichupo",
       "title": "Vichupo Muhimu",
-      "hint": "Ondoa uteuzi wa vichupo usivyohitaji. Vitafichwa kwenye utepe wako wa kando."
+      "hint": "Ondoa uteuzi wa vichupo usivyohitaji. Vitafichwa kwenye utepe wako wa kando.",
+      "metric-alerts": "Arifa za vipimo"
     },
     "profile": {
       "title": "Wasifu",
@@ -42912,7 +42972,8 @@
       "notify_new_admins": "Wasimamizi wapya wanaojisajili",
       "notify_disputes": "Migogoro",
       "email_notifications": "Arifa za barua pepe",
-      "sms_notifications": "Arifa za SMS"
+      "sms_notifications": "Arifa za SMS",
+      "notify_metric_alerts": "Arifa za kikomo cha vipimo"
     },
     "apiKeys": {
       "title": "Funguo za API",
@@ -42924,6 +42985,73 @@
       "created": "Imeundwa",
       "lastUsed": "Ilitumika mwisho",
       "confirmRevoke": "Futa ufunguo huu wa API?"
+    },
+    "allowlist": {
+      "title": "Orodha ya kuruhusu ya vipindi"
+    },
+    "metricAlerts": {
+      "title": "Arifa za Kikomo cha Vipimo",
+      "hint": "Kanuni hutathminiwa kila dakika dhidi ya sajili ya vipimo vinavyosimamiwa. Arifa huanzishwa mara moja tu kwa kila muda wa kusubiri, na kwenye chaneli ulizowezesha pekee.",
+      "empty": "Hakuna kanuni za arifa bado. Unda moja ili kufuatilia kipimo.",
+      "newRule": "Kanuni mpya ya arifa",
+      "editRule": "Hariri kanuni ya arifa",
+      "metric": "Kipimo",
+      "operator": "Sharti",
+      "threshold": "Kikomo",
+      "period": "Kipindi",
+      "days": "Siku za kutazama nyuma",
+      "cooldownMinutes": "Muda wa kusubiri (dakika)",
+      "cooldownHint": "Baada ya kuanzishwa, kanuni haitaanzishwa tena kwa dakika hizi nyingi.",
+      "channels": "Chaneli za utoaji",
+      "channelInApp": "Ndani ya programu",
+      "channelEmail": "Barua pepe",
+      "channelSms": "SMS",
+      "active": "Kanuni inafanya kazi",
+      "edit": "Hariri",
+      "cancel": "Ghairi",
+      "confirmDelete": "Futa kanuni hii ya arifa?",
+      "saveFailed": "Haikuweza kuhifadhi kanuni ya arifa.",
+      "lastFired": "Mara ya mwisho kuanzishwa",
+      "never": "Kamwe",
+      "currentValue": "Thamani ya sasa",
+      "paused": "Imesitishwa",
+      "noValue": "n/a",
+      "thresholdHint": {
+        "cents": "Weka kikomo kwa senti (k.m. 500000 = $5,000.00).",
+        "pct": "Weka kikomo kwa pointi za asilimia (k.m. 5 = 5%).",
+        "count": "Weka kikomo kama nambari nzima.",
+        "index": "Weka kikomo kama thamani ya faharisi (k.m. 50)."
+      },
+      "operators": {
+        "gt": "juu ya (>)",
+        "lt": "chini ya (<)",
+        "eq": "sawa na (==)"
+      },
+      "periods": {
+        "1d": "Saa 24 zilizopita",
+        "7d": "Siku 7 zilizopita",
+        "30d": "Siku 30 zilizopita",
+        "90d": "Siku 90 zilizopita",
+        "1y": "Miezi 12 iliyopita"
+      },
+      "metrics": {
+        "dispute_rate_pct": "Kiwango cha kazi zenye migogoro",
+        "job_completion_rate_pct": "Kiwango cha kukamilika kwa kazi",
+        "refund_rate_pct": "Kiwango cha malipo yaliyorejeshwa",
+        "payout_failure_count": "Kushindwa kwa malipo ya programu kuu",
+        "investor_gmv_cents": "Thamani ya kazi iliyorekodiwa",
+        "consulting_cancel_rate_pct": "Kiwango cha kughairi ushauri",
+        "sla_first_response_compliance_pct": "Uzingatiaji wa SLA wa majibu ya kwanza",
+        "open_disputes": "Migogoro iliyo wazi",
+        "platform_revenue_cents": "Mapato ya jukwaa",
+        "investor_take_rate_pct": "Kiwango cha mgao wa mwekezaji",
+        "cancel_rate_pct": "Kiwango cha kughairi",
+        "support_nps_index": "NPS ya usaidizi",
+        "consulting_avg_nps": "Wastani wa NPS wa ushauri",
+        "mrr_cents": "Mapato ya kila mwezi yanayojirudia",
+        "escrow_held_cents": "Escrow iliyoshikiliwa",
+        "promo_discount_cents": "Punguzo za promosheni"
+      }
     }
   },
   "adminFoodOrderDetail": {
@@ -53815,5 +53943,191 @@
     "history": "Historia",
     "hideHistory": "Ficha historia",
     "noHistory": "Hakuna mabadiliko ya mmiliki yaliyorekodiwa bado."
+  },
+  "faqs": {
+    "kicker": "Msaada",
+    "metaTitle": "Maswali Yanayoulizwa Mara kwa Mara | OxSteed",
+    "metaDesc": "Majibu ya maswali ya kawaida kuhusu OxSteed: akaunti, maagizo ya chakula, kazi, Credit, na usaidizi.",
+    "title": "Maswali Yanayoulizwa Mara kwa Mara",
+    "lead": "Majibu ya haraka kuhusu jinsi OxSteed inavyofanya kazi. Ikiwa swali lako halipo hapa, usaidizi uko hatua moja tu.",
+    "groups": {
+      "start": {
+        "title": "Kuanza",
+        "items": {
+          "whatIs": {
+            "q": "OxSteed ni nini?",
+            "a": "OxSteed ni soko la huduma kwa majirani: wateja hupata wasaidizi na biashara za karibu, huagiza chakula kutoka mikahawa ya karibu, na huajiri kwa kazi na ajira. Kila kitu huendeshwa katika akaunti moja."
+          },
+          "createAccount": {
+            "q": "Ninaundaje akaunti?",
+            "a": "Chagua Jiunge na ujisajili kwa barua pepe yako. Akaunti yako ikiwa tayari, unaweza kuchapisha kazi, kuagiza chakula, na kuomba kazi kutoka mahali palepale."
+          },
+          "cantSignIn": {
+            "q": "Siwezi kuingia. Nifanye nini?",
+            "a": "Hakikisha unatumia barua pepe uliyojisajili nayo, kisha tumia kiungo cha kusahau nenosiri kwenye ukurasa wa kuingia ili kuweka upya nenosiri lako. Ikiwa hiyo haifanyi kazi, wasiliana na usaidizi."
+          }
+        }
+      },
+      "food": {
+        "title": "Chakula na kuagiza",
+        "items": {
+          "howToOrder": {
+            "q": "Ninaagizaje chakula?",
+            "a": "Vinjari orodha ya chakula, fungua mgahawa, ongeza vyakula kwenye kikapu chako, na ukamilishe malipo. Malipo huonyesha tu njia za malipo ambazo mgahawa huo unaunga mkono."
+          },
+          "trackOrder": {
+            "q": "Ninafuatiliaje agizo langu la chakula?",
+            "a": "Uthibitisho wa agizo lako unajumuisha kiungo cha ufuatiliaji. Kifungue wakati wowote kuona hali ya agizo; huhitaji kuingia ili kukitazama."
+          },
+          "paymentMethods": {
+            "q": "Ninaweza kutumia njia gani za malipo?",
+            "a": "Inategemea mgahawa. Wakati wa kulipa utaona tu njia ambazo mgahawa huo umeziweka na ambazo unaweza kuzitumia kwa agizo hilo."
+          },
+          "pickupOrDelivery": {
+            "q": "Ninaweza kuchukua au kuletewa?",
+            "a": "Inategemea mgahawa. Kila ukurasa wa mgahawa huonyesha kama unatoa kuchukua, kuletwa, au kula ndani, na kama unapokea maagizo sasa hivi."
+          }
+        }
+      },
+      "jobs": {
+        "title": "Kazi na kuajiri",
+        "items": {
+          "postJob": {
+            "q": "Ninachapishaje kazi?",
+            "a": "Chagua Chapisha kazi na ueleze kazi, eneo, na bajeti yako. Utahitaji kuingia kwanza. Wasaidizi wanaweza kutoa zabuni, na unachagua unayemtaka."
+          },
+          "findWork": {
+            "q": "Ninapataje kazi kwenye OxSteed?",
+            "a": "Vinjari kazi zilizo wazi na uombe zinazofaa ujuzi wako, au uvinjari ajira katika biashara za karibu. Kazi yako iliyokamilika hujenga historia iliyothibitishwa ambayo waajiri huangalia."
+          },
+          "hireHelper": {
+            "q": "Ninamwajiri vipi msaidizi?",
+            "a": "Chapisha kazi kwa maelezo wazi, pitia zabuni kutoka kwa wasaidizi wa karibu, na uchague mmoja. Unaweza kumtumia msaidizi ujumbe kabla ya kazi kuanza."
+          }
+        }
+      },
+      "credit": {
+        "title": "OxSteed Credit",
+        "items": {
+          "whatIsCredit": {
+            "q": "OxSteed Credit ni nini?",
+            "a": "OxSteed Credit ni salio unaloshikilia kwenye OxSteed kwa kulipa na kupokea malipo hapa. Unaweza kuliona kwenye ukurasa wako wa Credit ukiwa umeingia."
+          },
+          "creditBalance": {
+            "q": "Ninaona wapi salio langu la Credit na taarifa zangu?",
+            "a": "Ukurasa wako wa Credit huonyesha salio lako, na taarifa zako huonyesha kila mwendo wa Credit. Vyote viwili vinakuhitaji uwe umeingia."
+          },
+          "cashback": {
+            "q": "Rejesho la pesa la OxSteed hufanya kazi vipi?",
+            "a": "Unapata 5% kurudi kama Bonus Credit kwa kazi zilizokamilika, maagizo ya chakula na rejareja yaliyolipwa kupitia OxSteed, hadi theluthi moja ya kamisheni iliyopata OxSteed. Bonus Credit hutumika ndani ya OxSteed tu, hutumika kwanza wakati wa kulipa, na huisha baada ya miezi 12 bila shughuli."
+          },
+          "stations": {
+            "q": "Kituo cha OxSteed ni nini?",
+            "a": "Kituo ni wakala wa karibu ambapo unaweza kuweka pesa taslimu kwenye OxSteed Credit kwa usawa, pesa taslimu 100 kwa Credit 100, au kutoa pesa ndani ya kiwango kilichowekwa. Wakala hukusomea msimbo, unathibitisha kwa PIN yako kwenye ukurasa wa wavuti, na unahifadhi risiti yako. Kamwe usimshirikishe wakala PIN yako."
+          }
+        }
+      },
+      "support": {
+        "title": "Usalama na usaidizi",
+        "items": {
+          "getHelp": {
+            "q": "Ninapataje msaada au kuripoti tatizo?",
+            "a": "Tumia ukuzaji wa usaidizi kuwasiliana na timu ukiwa na maelezo, au tuma barua pepe kwa support@oxsteed.com. Jumuisha nambari ya agizo au ya kazi kama unayo."
+          },
+          "accountSettings": {
+            "q": "Ninabadilishaje mipangilio ya akaunti yangu?",
+            "a": "Fungua Mipangilio kutoka kwenye akaunti yako. Hapo unaweza kubadilisha nenosiri lako, kuwasha uthibitishaji wa hatua mbili na passkeys, kupitia vipindi, na kudhibiti arifa."
+          },
+          "privacy": {
+            "q": "Taarifa zangu hushughulikiwa vipi?",
+            "a": "Soma sera ya faragha kwa picha kamili kuhusu kinachokusanywa, kwa nini, na vidhibiti ulivyo navyo, ikiwemo Usiuze wala usishiriki."
+          }
+        }
+      }
+    },
+    "links": {
+      "about": "Kuhusu OxSteed",
+      "join": "Jiunge na OxSteed",
+      "resetPassword": "Weka upya nenosiri lako",
+      "browseFood": "Vinjari chakula",
+      "postJob": "Chapisha kazi",
+      "browseJobs": "Vinjari kazi",
+      "credit": "OxSteed Credit",
+      "statements": "Taarifa za Credit",
+      "cashbackStations": "Rejesho la pesa na vituo",
+      "support": "Wasiliana na usaidizi",
+      "settings": "Mipangilio ya akaunti",
+      "privacy": "Sera ya faragha"
+    },
+    "contactSupport": "Wasiliana na usaidizi",
+    "howItWorks": "Jinsi inavyofanya kazi"
+  },
+  "writingAssistant": {
+    "open": "Kuandika",
+    "title": "Kisaidizi cha Kuandika",
+    "close": "Funga kisaidizi cha kuandika",
+    "privacy": "Angalia tahajia, sarufi, uakifishaji na herufi kubwa bila malipo. Maandishi yako huangaliwa tu unapoomba, hayahifadhiwi kamwe, na hayatumiwi kamwe kufunza chochote. Washa ili kuanza.",
+    "privacyShort": "Maandishi hayahifadhiwi kamwe wala kutumiwa kwa mafunzo.",
+    "enable": "Washa usaidizi wa kuandika",
+    "turnOff": "Zima",
+    "empty": "Andika kitu kwanza, kisha kiangalie hapa.",
+    "checking": "Inaangalia uandishi wako",
+    "working": "Inashughulikia",
+    "noIssues": "Hakuna matatizo yaliyopatikana. Uandishi mzuri.",
+    "apply": "Rekebisha",
+    "applyAll": "Rekebisha yote",
+    "rewrite": "Andika upya",
+    "clarity": "Fanya iwe wazi zaidi",
+    "tone": "Toni",
+    "applyTone": "Badilisha toni",
+    "translateTo": "Tafsiri kwenda",
+    "translate": "Tafsiri",
+    "useThis": "Tumia hii",
+    "dismiss": "Ondoa",
+    "error": "Usaidizi wa kuandika haukuweza kukamilika. Tafadhali jaribu tena.",
+    "styleGuide": "Mwongozo wa mtindo",
+    "styleGuideHint": "Neno moja kwa kila mstari: neno la kuepuka = neno la kutumia. Hutumika kwa kila ukaguzi.",
+    "styleGuidePlaceholder": "cheap = affordable",
+    "saveGuide": "Hifadhi mwongozo wa mtindo",
+    "styleGuidePro": "Miongozo ya mtindo yenye maneno unayopendelea ni sehemu ya akaunti za Pro na biashara. Ukaguzi wa msingi unabaki bila malipo.",
+    "issues": {
+      "spelling": "Tahajia: {{original}} inapaswa kuwa {{suggestion}}",
+      "grammar": "Sarufi: {{original}} inapaswa kuwa {{suggestion}}",
+      "punctuation": "Uakifishaji: rekebisha {{original}}",
+      "capitalization": "Herufi kubwa: {{original}} inapaswa kuwa {{suggestion}}",
+      "repeatedWord": "Neno lililorudiwa: {{original}}",
+      "styleGuide": "Mwongozo wa mtindo: tumia {{suggestion}} badala ya {{original}}"
+    },
+    "tones": {
+      "friendly": "Rafiki",
+      "professional": "Kitaalamu",
+      "concise": "Fupi",
+      "confident": "Kujiamini",
+      "warm": "Changanfu"
+    },
+    "locales": {
+      "en": "Kiingereza",
+      "es": "Kihispania",
+      "fr": "Kifaransa",
+      "ht": "Kikrioli cha Haiti",
+      "ar": "Kiarabu"
+    },
+    "surfaces": {
+      "messages": "Ujumbe",
+      "listings": "Orodha",
+      "menus": "Menyu",
+      "support": "Usaidizi",
+      "learn": "Jifunze",
+      "profiles": "Wasifu",
+      "jobs": "Kazi",
+      "other": "Nyingine"
+    },
+    "actions": {
+      "check": "Angalia",
+      "rewrite": "Andika upya",
+      "tone": "Toni",
+      "clarity": "Uwazi",
+      "translate": "Tafsiri"
+    }
   }
 }

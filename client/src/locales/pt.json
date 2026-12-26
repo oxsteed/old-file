@@ -4218,7 +4218,8 @@
       "saveFailed": "Falha ao salvar a ferramenta",
       "removed": "Ferramenta removida",
       "removeConfirm": "Remover este anúncio de ferramenta?",
-      "removeFailed": "Falha ao remover a ferramenta"
+      "removeFailed": "Falha ao remover a ferramenta",
+      "removeActiveBookings": "Este anúncio tem reservas ativas e ainda não pode ser excluído."
     },
     "invoices": {
       "title": "Faturas",
@@ -4350,7 +4351,65 @@
     "assignedMaintenanceEmpty": "Nenhuma solicitação de manutenção atribuída a você no momento.",
     "assignedMaintenanceDetails": "Ver detalhes",
     "assignedMaintenanceContact": "Contato",
-    "assignedMaintenanceScheduled": "Agendado"
+    "assignedMaintenanceScheduled": "Agendado",
+    "jobEarnings": {
+      "title": "Ganhos de trabalhos",
+      "lifetime": "Ganhos totais",
+      "thisWeek": "Esta semana",
+      "thisMonth": "Este mês",
+      "completedJobs": "Trabalhos concluídos",
+      "available": "Disponível",
+      "pendingPayout": "Repasse pendente",
+      "paidOut": "Repassado",
+      "payouts": "Repasses",
+      "recentJobs": "Trabalhos recentes",
+      "weeklyTrend": "Ganhos semanais",
+      "loading": "Carregando ganhos…",
+      "loadFailed": "Não foi possível carregar os ganhos. Tente novamente.",
+      "retry": "Tentar novamente",
+      "noJobs": "Ainda não há trabalhos concluídos. Seus ganhos de trabalhos aparecerão aqui quando os trabalhos forem concluídos.",
+      "statusEarned": "Ganho",
+      "statusNotReady": "Não pronto",
+      "statusPending": "Pendente",
+      "statusProcessing": "Processando",
+      "statusPaid": "Pago"
+    },
+    "workspaceLabel": "Espaço de trabalho do ajudante · Desenvolvido por OxSteed",
+    "statusUnknown": "Status desconhecido",
+    "statusCheckFailed": "Não foi possível verificar este status. Nada foi alterado.",
+    "removePhoto": "Remover foto",
+    "workPhoto": "Foto do trabalho",
+    "galleryCount": "{{count}} de {{max}} fotos",
+    "galleryFull": "Sua galeria está cheia. Remova uma foto antes de adicionar outra.",
+    "identity": "Identidade",
+    "identityVerified": "Identidade verificada",
+    "identityPendingHint": "Conclua a verificação de identidade para liberar lances e repasses.",
+    "verifyIdentity": "Verificar identidade",
+    "identityLoading": "Verificando o status da identidade…",
+    "skillAdded": "Habilidade adicionada.",
+    "skillAddFailed": "Não foi possível adicionar a habilidade.",
+    "addSkillHeader": "Adicionar uma habilidade",
+    "skillCategory": "Categoria",
+    "skillCategoryPlaceholder": "Escolha uma categoria",
+    "skillName": "Habilidade",
+    "skillNamePlaceholder": "ex.: Reparo de drywall",
+    "skillYears": "Anos de experiência",
+    "skillYearsUnit": "anos",
+    "addSkillBtn": "Adicionar habilidade",
+    "noSkills": "Ainda não há habilidades. Adicione as habilidades que você oferece.",
+    "licensedLabel": "Licenciado (autodeclarado)",
+    "insuredLabel": "Segurado (autodeclarado)",
+    "licensesTitle": "Licenças",
+    "insuranceTitle": "Seguro",
+    "licenseName": "Nome da licença",
+    "licenseNumber": "Número da licença",
+    "licenseIssuer": "Órgão emissor",
+    "licenseExpires": "Validade",
+    "addLicenseBtn": "Adicionar licença",
+    "addInsuranceBtn": "Adicionar seguro",
+    "noLicenses": "Nenhuma licença adicionada.",
+    "noInsurance": "Nenhum seguro adicionado.",
+    "listingRequiresIdentity": "Verifique sua identidade antes de publicar seu anúncio."
   },
   "postJob": {
     "title": "Publicar um trabalho",
@@ -43058,7 +43117,8 @@
       "api-keys": "Chaves de API",
       "tabs": "Abas",
       "title": "Abas essenciais",
-      "hint": "Desmarque as abas de que você não precisa. Elas serão ocultadas da sua barra lateral."
+      "hint": "Desmarque as abas de que você não precisa. Elas serão ocultadas da sua barra lateral.",
+      "metric-alerts": "Alertas de métricas"
     },
     "profile": {
       "title": "Perfil",
@@ -43084,7 +43144,8 @@
       "notify_new_admins": "Novos cadastros de administradores",
       "notify_disputes": "Disputas",
       "email_notifications": "Notificações por e-mail",
-      "sms_notifications": "Notificações por SMS"
+      "sms_notifications": "Notificações por SMS",
+      "notify_metric_alerts": "Alertas de limite de métricas"
     },
     "apiKeys": {
       "title": "Chaves de API",
@@ -43096,6 +43157,73 @@
       "created": "Criada",
       "lastUsed": "Último uso",
       "confirmRevoke": "Revogar esta chave de API?"
+    },
+    "allowlist": {
+      "title": "Lista de sessões permitidas"
+    },
+    "metricAlerts": {
+      "active": "Regra ativa",
+      "cancel": "Cancelar",
+      "channelEmail": "E-mail",
+      "channelInApp": "No aplicativo",
+      "channelSms": "SMS",
+      "channels": "Canais de entrega",
+      "confirmDelete": "Excluir esta regra de alerta?",
+      "cooldownHint": "Após ser disparada, a regra não será disparada novamente por esse número de minutos.",
+      "cooldownMinutes": "Período de espera (minutos)",
+      "currentValue": "Valor atual",
+      "days": "Dias de retrospectiva",
+      "edit": "Editar",
+      "editRule": "Editar regra de alerta",
+      "empty": "Ainda não há regras de alerta. Crie uma para monitorar uma métrica.",
+      "hint": "As regras são avaliadas a cada minuto em relação ao registro de métricas governadas. Um alerta é disparado no máximo uma vez por período de espera, e somente nos canais que você ativou.",
+      "lastFired": "Último disparo",
+      "metric": "Métrica",
+      "metrics": {
+        "cancel_rate_pct": "Taxa de cancelamento",
+        "consulting_avg_nps": "NPS médio de consultoria",
+        "consulting_cancel_rate_pct": "Taxa de cancelamento de consultoria",
+        "dispute_rate_pct": "Taxa de trabalhos disputados",
+        "escrow_held_cents": "Valor retido em custódia",
+        "investor_gmv_cents": "Valor registrado dos trabalhos",
+        "investor_take_rate_pct": "Taxa de comissão do investidor",
+        "job_completion_rate_pct": "Taxa de conclusão de trabalhos",
+        "mrr_cents": "Receita recorrente mensal",
+        "open_disputes": "Disputas abertas",
+        "payout_failure_count": "Falhas de pagamento no aplicativo principal",
+        "platform_revenue_cents": "Receita da plataforma",
+        "promo_discount_cents": "Descontos promocionais",
+        "refund_rate_pct": "Taxa de pagamentos reembolsados",
+        "sla_first_response_compliance_pct": "Conformidade com o SLA de primeira resposta",
+        "support_nps_index": "NPS do suporte"
+      },
+      "never": "Nunca",
+      "newRule": "Nova regra de alerta",
+      "noValue": "n/d",
+      "operator": "Condição",
+      "operators": {
+        "eq": "igual a (==)",
+        "gt": "acima de (>)",
+        "lt": "abaixo de (<)"
+      },
+      "paused": "Pausada",
+      "period": "Período",
+      "periods": {
+        "1d": "Últimas 24 horas",
+        "1y": "Últimos 12 meses",
+        "30d": "Últimos 30 dias",
+        "7d": "Últimos 7 dias",
+        "90d": "Últimos 90 dias"
+      },
+      "saveFailed": "Não foi possível salvar a regra de alerta.",
+      "threshold": "Limite",
+      "thresholdHint": {
+        "cents": "Insira o limite em centavos (ex.: 500000 = $5,000.00).",
+        "count": "Insira o limite como um número inteiro.",
+        "index": "Insira o limite como um valor de índice (ex.: 50).",
+        "pct": "Insira o limite em pontos percentuais (ex.: 5 = 5%)."
+      },
+      "title": "Alertas de limite de métricas"
     }
   },
   "adminFoodOrderDetail": {
@@ -53816,5 +53944,191 @@
     "work": "Tarefas e lembretes de acompanhamento",
     "workKind": "Tipo de trabalho",
     "workTitle": "Título do trabalho"
+  },
+  "faqs": {
+    "kicker": "Ajuda",
+    "metaTitle": "Perguntas frequentes | OxSteed",
+    "metaDesc": "Respostas às perguntas mais comuns sobre a OxSteed: contas, pedidos de comida, trabalhos, Credit e suporte.",
+    "title": "Perguntas frequentes",
+    "lead": "Respostas rápidas sobre como a OxSteed funciona. Se a sua pergunta não estiver aqui, o suporte está a um passo de distância.",
+    "groups": {
+      "start": {
+        "title": "Primeiros passos",
+        "items": {
+          "whatIs": {
+            "q": "O que é a OxSteed?",
+            "a": "A OxSteed é um marketplace de serviços para vizinhos: os clientes encontram ajudantes e empresas locais, pedem comida de restaurantes próximos e contratam para trabalhos e carreiras. Tudo funciona em uma única conta."
+          },
+          "createAccount": {
+            "q": "Como crio uma conta?",
+            "a": "Escolha Participar e cadastre-se com seu endereço de e-mail. Quando sua conta estiver pronta, você poderá publicar trabalhos, pedir comida e se candidatar a vagas no mesmo lugar."
+          },
+          "cantSignIn": {
+            "q": "Não consigo entrar. O que devo fazer?",
+            "a": "Verifique se você está usando o e-mail com o qual se cadastrou e use o link de esqueci a senha na página de login para redefinir sua senha. Se isso não funcionar, entre em contato com o suporte."
+          }
+        }
+      },
+      "food": {
+        "title": "Comida e pedidos",
+        "items": {
+          "howToOrder": {
+            "q": "Como peço comida?",
+            "a": "Navegue pelo diretório de comida, abra um restaurante, adicione pratos ao carrinho e finalize a compra. A finalização mostra apenas os métodos de pagamento aceitos por aquele restaurante."
+          },
+          "trackOrder": {
+            "q": "Como acompanho meu pedido de comida?",
+            "a": "A confirmação do seu pedido inclui um link de rastreamento. Abra-o a qualquer momento para ver o status do pedido; você não precisa entrar para visualizá-lo."
+          },
+          "paymentMethods": {
+            "q": "Quais métodos de pagamento posso usar?",
+            "a": "Depende do restaurante. Na finalização da compra, você verá apenas os métodos que aquele restaurante configurou e que você pode usar naquele pedido."
+          },
+          "pickupOrDelivery": {
+            "q": "Posso retirar no local ou receber em casa?",
+            "a": "Depende do restaurante. A página de cada restaurante mostra se ele oferece retirada, entrega ou consumo no local, e se está aceitando pedidos no momento."
+          }
+        }
+      },
+      "jobs": {
+        "title": "Trabalhos e contratação",
+        "items": {
+          "postJob": {
+            "q": "Como publico um trabalho?",
+            "a": "Escolha Publicar um trabalho e descreva o serviço, o local e seu orçamento. Você precisará entrar primeiro. Os ajudantes poderão então enviar lances, e você escolhe o que preferir."
+          },
+          "findWork": {
+            "q": "Como encontro trabalho na OxSteed?",
+            "a": "Navegue pelos trabalhos abertos e candidate-se aos que combinam com suas habilidades, ou explore carreiras em empresas locais. Seus trabalhos concluídos formam o histórico verificado que os empregadores consultam."
+          },
+          "hireHelper": {
+            "q": "Como contrato um ajudante?",
+            "a": "Publique o trabalho com detalhes claros, analise os lances dos ajudantes locais e escolha um. Você pode enviar mensagens ao ajudante antes do início do trabalho."
+          }
+        }
+      },
+      "credit": {
+        "title": "OxSteed Credit",
+        "items": {
+          "whatIsCredit": {
+            "q": "O que é o OxSteed Credit?",
+            "a": "O OxSteed Credit é o saldo que você mantém na OxSteed para pagar e receber pagamentos aqui. Você pode vê-lo na sua página de Credit depois de entrar."
+          },
+          "creditBalance": {
+            "q": "Onde vejo meu saldo e extratos do Credit?",
+            "a": "Sua página de Credit mostra seu saldo, e seus extratos mostram todas as movimentações do Credit. Ambos exigem que você esteja conectado."
+          },
+          "cashback": {
+            "q": "Como funciona o cashback da OxSteed?",
+            "a": "Você recebe 5% de volta em Bonus Credit em trabalhos concluídos e pedidos de comida e varejo pagos pela OxSteed, até um terço da comissão que a OxSteed ganhou. O Bonus Credit só pode ser gasto dentro da OxSteed, é aplicado primeiro na finalização da compra e expira após 12 meses sem atividade."
+          },
+          "stations": {
+            "q": "O que é uma OxSteed Station?",
+            "a": "Uma estação é um agente local onde você pode converter dinheiro em OxSteed Credit na paridade, 100 em dinheiro por 100 em Credit, ou sacar dentro da faixa publicada. O agente lê um código para você, você confirma com seu PIN na página da web e guarda seu recibo. Nunca compartilhe seu PIN com o agente."
+          }
+        }
+      },
+      "support": {
+        "title": "Segurança e suporte",
+        "items": {
+          "getHelp": {
+            "q": "Como obtenho ajuda ou relato um problema?",
+            "a": "Use a escalação de suporte para falar com a equipe informando os detalhes, ou envie um e-mail para support@oxsteed.com. Inclua o número do pedido ou do trabalho, se tiver."
+          },
+          "accountSettings": {
+            "q": "Como altero as configurações da minha conta?",
+            "a": "Abra Configurações na sua conta. Lá você pode alterar sua senha, ativar a autenticação de dois fatores e as chaves de acesso, revisar sessões e gerenciar notificações."
+          },
+          "privacy": {
+            "q": "Como minhas informações são tratadas?",
+            "a": "Leia a política de privacidade para entender por completo o que é coletado, por quê, e os controles que você tem, incluindo Não vender nem compartilhar."
+          }
+        }
+      }
+    },
+    "links": {
+      "about": "Sobre a OxSteed",
+      "join": "Participar da OxSteed",
+      "resetPassword": "Redefinir sua senha",
+      "browseFood": "Explorar comida",
+      "postJob": "Publicar um trabalho",
+      "browseJobs": "Explorar trabalhos",
+      "credit": "OxSteed Credit",
+      "statements": "Extratos do Credit",
+      "cashbackStations": "Cashback e estações",
+      "support": "Falar com o suporte",
+      "settings": "Configurações da conta",
+      "privacy": "Política de privacidade"
+    },
+    "contactSupport": "Falar com o suporte",
+    "howItWorks": "Como funciona"
+  },
+  "writingAssistant": {
+    "actions": {
+      "check": "Verificar",
+      "clarity": "Clareza",
+      "rewrite": "Reescrever",
+      "tone": "Tom",
+      "translate": "Tradução"
+    },
+    "apply": "Corrigir",
+    "applyAll": "Corrigir tudo",
+    "applyTone": "Alterar o tom",
+    "checking": "Verificando sua escrita",
+    "clarity": "Deixar mais claro",
+    "close": "Fechar assistente de escrita",
+    "dismiss": "Dispensar",
+    "empty": "Escreva algo primeiro e depois verifique aqui.",
+    "enable": "Ativar ajuda de escrita",
+    "error": "A ajuda de escrita não pôde concluir. Tente novamente.",
+    "issues": {
+      "capitalization": "Maiúsculas: {{original}} deveria ser {{suggestion}}",
+      "grammar": "Gramática: {{original}} deveria ser {{suggestion}}",
+      "punctuation": "Pontuação: corrija {{original}}",
+      "repeatedWord": "Palavra repetida: {{original}}",
+      "spelling": "Ortografia: {{original}} deveria ser {{suggestion}}",
+      "styleGuide": "Guia de estilo: use {{suggestion}} em vez de {{original}}"
+    },
+    "locales": {
+      "ar": "Árabe",
+      "en": "Inglês",
+      "es": "Espanhol",
+      "fr": "Francês",
+      "ht": "Crioulo haitiano"
+    },
+    "noIssues": "Nenhum problema encontrado. Boa escrita.",
+    "open": "Escrita",
+    "privacy": "Verifique ortografia, gramática, pontuação e uso de maiúsculas gratuitamente. Seu texto só é verificado quando você solicita, nunca é armazenado e nunca é usado para treinar nada. Ative para começar.",
+    "privacyShort": "O texto nunca é armazenado nem usado para treinamento.",
+    "rewrite": "Reescrever",
+    "saveGuide": "Salvar guia de estilo",
+    "styleGuide": "Guia de estilo",
+    "styleGuideHint": "Um termo por linha: palavra a evitar = palavra a usar. Aplicado a todas as verificações.",
+    "styleGuidePlaceholder": "cheap = affordable",
+    "styleGuidePro": "Guias de estilo com seus próprios termos preferidos fazem parte das contas Pro e empresariais. A verificação básica continua gratuita.",
+    "surfaces": {
+      "jobs": "Trabalhos",
+      "learn": "Aprender",
+      "listings": "Anúncios",
+      "menus": "Menus",
+      "messages": "Mensagens",
+      "other": "Outro",
+      "profiles": "Perfis",
+      "support": "Suporte"
+    },
+    "title": "Assistente de escrita",
+    "tone": "Tom",
+    "tones": {
+      "concise": "Conciso",
+      "confident": "Confiante",
+      "friendly": "Amigável",
+      "professional": "Profissional",
+      "warm": "Acolhedor"
+    },
+    "translate": "Traduzir",
+    "translateTo": "Traduzir para",
+    "turnOff": "Desativar",
+    "useThis": "Usar isto",
+    "working": "Trabalhando nisso"
   }
 }
