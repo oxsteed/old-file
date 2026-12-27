@@ -29,9 +29,8 @@ const hq = require("../services/restaurantHQService");
 const lifecycle = require("../services/restaurantTrainingLifecycle");
 const { sendNotification } = require("../services/notificationService");
 jest.mock("../utils/storage", () => ({
-  uploadFile: jest.fn(
-    async () => `restaurants/test/${require("crypto").randomUUID()}.png`,
-  ),
+  generateKey: jest.fn(folder=>`${folder}/${require("crypto").randomBytes(16).toString("hex")}.png`),
+  uploadFile: jest.fn(async key=>typeof key==="string"?key:`restaurants/test/${require("crypto").randomUUID()}.png`),
   getSignedDownloadUrl: jest.fn(async (key) => `/synthetic-signed/${key}`),
   deleteFile: jest.fn(async () => {}),
   normalizeStorageKey: (key) => key,
@@ -713,10 +712,57 @@ if (url) {
         "sop_version_conflict",
       );
       const queued = await pool.query(
-        "SELECT id FROM storage_deletion_queue WHERE reason='restaurant-unused-upload'",
+        "SELECT storage_key FROM storage_deletion_queue WHERE reason='restaurant-sop-signature-staged' AND storage_key=$1",
+        [a.data.acknowledgement.signature_storage_key],
       );
-      expect(queued.rows.length).toBeGreaterThan(0);
+      expect(queued.rows).toEqual([{storage_key:a.data.acknowledgement.signature_storage_key}]);
+      // Racing duplicate and stale version now stop before a redundant put.
+      expect(storage.uploadFile).toHaveBeenCalledTimes(1);
+      expect(storage.deleteFile).not.toHaveBeenCalled();
     });
+    test("staff upload reservation fence serializes an expired cleanup against a committed live document", async () => {
+      const {registerStaffUpload,lockStaffUpload}=require("../security/staffUploadReservation");
+      const {enqueueStorageDeletion,processStorageDeletionQueue}=require("../services/storageCleanupService");
+      const key=`restaurants/${restaurantId}/staff-documents/${staff}/${crypto.randomBytes(16).toString("hex")}.pdf`;
+      const writer=await pool.connect();
+      let worker, signal;
+      const cleanupReachedLock=new Promise(resolve=>{signal=resolve;});
+      let finished=false;
+      try{
+        // Independent queue transaction, shortened grace only in disposable
+        // fixture. Uploader holds the actual queue row lock while it inserts.
+        const reservation=await registerStaffUpload({key,reason:"restaurant-staff-document-staged",
+          queue:(k,reason)=>enqueueStorageDeletion(k,reason,{graceHours:0.0007})});
+        await writer.query("BEGIN");
+        await lockStaffUpload({reservation,client:writer});
+        await writer.query(
+          "INSERT INTO restaurant_staff_documents(restaurant_id,user_id,doc_type,title,storage_key,uploaded_by) VALUES($1,$2,'other','fixture',$3,$2)",
+          [restaurantId,staff,key]);
+        await pool.query("SELECT pg_sleep(3)");
+        // Observer wraps only the real cleanup transaction client, not SQL.
+        db.connect.mockImplementation(async()=>{
+          const client=await pool.connect();
+          return {query:(sql,params)=>{if(sql.includes("FROM storage_deletion_queue")&&sql.includes("FOR UPDATE")&&params?.[1]===key)signal();return client.query(sql,params);},release:()=>client.release()};
+        });
+        worker=processStorageDeletionQueue({limit:500}).then(result=>{finished=true;return result;});
+        let timer;
+        try {
+          await Promise.race([cleanupReachedLock,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error("cleanup lock not reached")),5000);})]);
+        }finally{clearTimeout(timer);}
+        expect(finished).toBe(false);
+        expect(storage.deleteFile.mock.calls.some(([value])=>value===key)).toBe(false);
+        await writer.query("COMMIT");
+        const result=await worker;
+        expect(result.kept).toBeGreaterThanOrEqual(1);
+        expect(storage.deleteFile.mock.calls.some(([value])=>value===key)).toBe(false);
+        expect((await pool.query("SELECT storage_key FROM restaurant_staff_documents WHERE storage_key=$1 AND deleted_at IS NULL",[key])).rows).toEqual([{storage_key:key}]);
+        expect((await pool.query("SELECT id FROM storage_deletion_queue WHERE storage_key=$1",[key])).rows).toEqual([]);
+      }finally{
+        await writer.query("ROLLBACK").catch(()=>{});
+        writer.release();db.connect.mockImplementation(()=>pool.connect());
+        if(worker)await worker.catch(()=>{});
+      }
+    },15000);
     test("waitlist retries, strict quoted waits and terminal transition rules", async () => {
       const key = crypto.randomUUID(),
         a = await walk({}, key),

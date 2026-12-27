@@ -15,6 +15,10 @@ test('cleanup worker keeps both live document keys (including unknown commit) an
     if (sql.includes('SELECT id, storage_key, attempts')) return { rows: [
       { id: 1, storage_key: source }, { id: 2, storage_key: shadow }, { id: 3, storage_key: orphan },
     ] };
+    if (sql.includes('SELECT id, storage_key, reason FROM storage_deletion_queue')) {
+      expect(sql).toContain('FOR UPDATE');
+      return {rows:[{id:params[0],storage_key:params[1],reason:params[1]===source?'restaurant-staff-document-staged':'staff-document-encryption-staged'}]};
+    }
     if (sql.includes('FROM restaurant_staff_documents')) {
       expect(sql).toContain('(storage_key=$1 OR encrypted_storage_key=$1) AND deleted_at IS NULL');
       return { rows: [source, shadow].includes(params[0]) ? [{}] : [] };
@@ -102,3 +106,56 @@ test('hard-OFF skips reserved prefix; staged bounded aged orphan sweep skips liv
 
   } finally { gate.STAGE_STAFF_DOCUMENT_ENCRYPTION = false; }
 });
+
+(modulePath ? test : test.skip)('actual PostgreSQL queue fence, conditional refresh and live/retained reference checks for all staff namespaces',async()=>{
+ const {PGlite}=require(modulePath),fs=require('fs'),path=require('path');
+ const fixture=new PGlite();
+ const {reserveStaffUpload,refreshStaffReservations,isStaffReservationKey}=require('../security/staffUploadReservation');
+ try{
+  await fixture.exec(fs.readFileSync(path.join(__dirname,'../migrations/779_storage_deletion_queue.sql'),'utf8'));
+  await fixture.exec(`CREATE TABLE restaurant_staff_documents(storage_key text,encrypted_storage_key text,deleted_at timestamptz,user_id uuid);
+  CREATE TABLE restaurant_sop_acknowledgements(signature_storage_key text,user_id uuid);
+  CREATE TABLE businesses(cover_image_url text,cover_photo_url text,logo_url text);
+  CREATE TABLE helper_profiles(cover_image_url text,cover_photo_url text,profile_photo_url text);
+  CREATE TABLE users(profile_photo_url text);
+  CREATE TABLE marketplace_products(product_image_url text);
+  CREATE TABLE qr_codes(logo_url text);
+  CREATE TABLE support_conversation_messages(attachment_url text);`);
+  const owner='00000000-0000-4000-8000-000000000111';
+  const doc=`restaurants/21/staff-documents/${owner}/${'a'.repeat(32)}.pdf`;
+  const shadow='private/encrypted-staff-documents/'+'b'.repeat(64)+'.enc';
+  const signature=`restaurants/21/sop-signatures/${owner}/${'c'.repeat(32)}.png`;
+  const removed=`restaurants/21/staff-documents/${owner}/${'d'.repeat(32)}.pdf`;
+  const expired=`restaurants/21/staff-documents/${owner}/${'e'.repeat(32)}.pdf`;
+  const reasons=['restaurant-staff-document-staged','staff-document-encryption-staged','restaurant-sop-signature-staged','restaurant-document-deleted','restaurant-staff-document-staged'];
+  expect([doc,shadow,signature].every(isStaffReservationKey)).toBe(true);
+  expect(['restaurants/21/menus/x','restaurants/21/sop-signatures-other/x','public-uploads/x'].some(isStaffReservationKey)).toBe(false);
+  for(const [key,reason] of [doc,shadow,signature,removed,expired].map((key,i)=>[key,reasons[i]]))
+    await fixture.query("INSERT INTO storage_deletion_queue(storage_key,reason,not_before) VALUES($1,$2,NOW()-INTERVAL '1 hour')",[key,reason]);
+  const refused=[];
+  // Model a durable reservation that has already expired before its writer
+  // could acquire the fence. Actual PostgreSQL predicate refuses it.
+  await fixture.exec('BEGIN');
+  await expect(reserveStaffUpload({key:expired,reason:reasons[4],client:fixture,queue:async()=>true,onReserved:r=>refused.push(r)})).rejects.toThrow(/reservation unavailable/);
+  await fixture.exec('ROLLBACK');
+  await refreshStaffReservations(fixture,refused);
+  expect((await fixture.query("SELECT not_before>NOW() AS future FROM storage_deletion_queue WHERE storage_key=$1",[expired])).rows[0].future).toBe(true);
+  // A concurrent explicit erase reason is not reopened/extended by stale
+  // uncertain staged upload compensation.
+  await refreshStaffReservations(fixture,[{key:removed,reason:reasons[0]}]);
+  expect((await fixture.query("SELECT reason,not_before<=NOW() AS due FROM storage_deletion_queue WHERE storage_key=$1",[removed])).rows[0]).toEqual({reason:'restaurant-document-deleted',due:true});
+  await fixture.query("INSERT INTO restaurant_staff_documents VALUES($1,$2,NULL,NULL),($3,NULL,NOW(),NULL)",[doc,shadow,removed]);
+  await fixture.query("INSERT INTO restaurant_sop_acknowledgements VALUES($1,NULL)",[signature]);
+  await fixture.query("UPDATE storage_deletion_queue SET not_before=NOW()-INTERVAL '1 hour' WHERE storage_key=$1",[expired]);
+  db.query.mockImplementation((sql,p=[])=>fixture.query(sql,p));
+  storage.deleteFile.mockClear();
+  const outcome=await processStorageDeletionQueue();
+  expect(outcome).toEqual({scanned:5,kept:3,deleted:2,failed:0});
+  expect(storage.deleteFile.mock.calls.map(([key])=>key).sort()).toEqual([removed,expired].sort());
+  // Reopen a previously processed staging row after a late put, not a
+  // processed explicit-retention row.
+  await refreshStaffReservations(fixture,[{key:expired,reason:reasons[4]},{key:removed,reason:reasons[0]}]);
+  const {rows}=await fixture.query('SELECT storage_key,deleted_at IS NULL AS pending FROM storage_deletion_queue ORDER BY storage_key');
+  expect(rows).toEqual([{storage_key:removed,pending:false},{storage_key:expired,pending:true}]);
+ }finally{await fixture.close();}
+},20000);

@@ -19,6 +19,7 @@ router.use('/:restaurantId/support', authenticate);
 router.post('/support/cases', ctrl.createCase);
 router.get('/support/cases/my', ctrl.listMyCases);
 router.get('/support/cases/:caseId', ctrl.getMyCase);
+router.get('/support/cases/:caseId/attachments/:attachmentId/download', ctrl.downloadCustomerAttachment);
 router.post('/support/cases/:caseId/messages', ctrl.addCustomerMessage);
 router.post('/support/cases/:caseId/attachments', upload.single('file'), validateFileUpload, ctrl.addAttachment);
 router.post('/support/cases/:caseId/reopen', ctrl.reopenCase);
@@ -27,6 +28,7 @@ router.post('/support/cases/:caseId/accept-resolution', ctrl.acceptResolution);
 // Restaurant manager / owner app surface.
 router.get('/:restaurantId/support/cases', requireRestaurantAccess(), ctrl.listRestaurantCases);
 router.get('/:restaurantId/support/cases/:caseId', requireRestaurantAccess(), ctrl.getRestaurantCase);
+router.get('/:restaurantId/support/cases/:caseId/attachments/:attachmentId/download', requireRestaurantAccess(), ctrl.downloadRestaurantAttachment);
 router.post('/:restaurantId/support/cases/:caseId/respond', requireRestaurantAccess(), ctrl.restaurantRespond);
 router.post('/:restaurantId/support/cases/:caseId/internal-note', requireRestaurantAccess(), ctrl.restaurantInternalNote);
 router.post('/:restaurantId/support/cases/:caseId/assign', requireRestaurantAccess(), ctrl.restaurantAssign);

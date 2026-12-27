@@ -223,3 +223,13 @@ describe('support case attachment re-mint on read', () => {
     expect(exp).toBeLessThanOrEqual(now + 1000);
   });
 });
+
+test('source-off authenticated shadow routes remain disabled before any reads or provider calls',async()=>{
+ const ctrl=require('../controllers/restaurantSupportController');
+ for(const handler of [ctrl.downloadCustomerAttachment,ctrl.downloadRestaurantAttachment,ctrl.downloadAdminAttachment]){
+  db.query.mockClear();
+  const app=appWithUser();app.get('/cases/:caseId/attachments/:attachmentId/download',handler);app.use(errorHandler);
+  const r=await request(app).get('/cases/42/attachments/9/download');
+  expect(r.status).toBe(404);expect(db.query).not.toHaveBeenCalled();
+ }
+});

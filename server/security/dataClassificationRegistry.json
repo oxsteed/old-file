@@ -9,20 +9,20 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1685,
-   "columns": 20814,
+   "tables": 1687,
+   "columns": 20826,
    "jsonbColumns": 551,
    "byClass": {
-    "O1": 14859,
-    "S1": 339,
+    "O1": 14869,
+    "S1": 340,
     "S3": 4506,
-    "S2": 1110
+    "S2": 1111
    },
    "byProtection": {
-    "plaintext-justified": 14859,
-    "encrypted": 75,
+    "plaintext-justified": 14869,
+    "encrypted": 76,
     "plaintext-debt": 5613,
-    "hashed": 264,
+    "hashed": 265,
     "never-stored": 3
    }
   }
@@ -27828,6 +27828,43 @@
     "Row identifier or foreign key needed for joins and references; carries no user content."
    ]
   },
+  "public.career_resume_objects": {
+   "content_type": [
+    "O1",
+    "plaintext-justified",
+    "Closed PDF/DOCX MIME enum required for authenticated byte validation and parsing."
+   ],
+   "encrypted_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational sidecar creation timestamp required for proof."
+   ],
+   "encrypted_payload_format": [
+    "O1",
+    "plaintext-justified",
+    "Fixed authenticated payload format enum, no user content."
+   ],
+   "encrypted_storage_key": [
+    "O1",
+    "plaintext-justified",
+    "Opaque random pointer to authenticated uploads ciphertext; signer denies reserved prefix."
+   ],
+   "size_bytes": [
+    "O1",
+    "plaintext-justified",
+    "Bounded operational byte count required for authenticated object integrity."
+   ],
+   "source_fingerprint": [
+    "S1",
+    "hashed",
+    "SHA-256 of complete canonical source locator with independent random 128-bit suffix; no source URL, filename or content copy."
+   ],
+   "source_owner_id": [
+    "O1",
+    "plaintext-justified",
+    "Stable operational owner UUID for retained immutable resume evidence; no cascading account FK."
+   ]
+  },
   "public.career_retention_rules": {
    "applies_to": [
     "S3",
@@ -37617,6 +37654,18 @@
     "S3",
     "plaintext-debt",
     "phase2-personal: unproven text column; encrypt or record a proven O1 justification in overrides"
+   ]
+  },
+  "public.credit_saved_method_bank_private": {
+   "bank_name_encrypted": [
+    "S2",
+    "encrypted",
+    "Authenticated typed nullable bank display name bound to exact user and saved method ID; phase2-payroll-payout"
+   ],
+   "method_id": [
+    "O1",
+    "plaintext-justified",
+    "Saved payment method identifier and FK for authenticated private display metadata"
    ]
   },
   "public.credit_saved_payment_methods": {
@@ -99551,6 +99600,21 @@
     "O1",
     "plaintext-justified",
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "encrypted_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational shadow creation timestamp for proof and lifecycle."
+   ],
+   "encrypted_payload_format": [
+    "O1",
+    "plaintext-justified",
+    "Fixed authenticated payload format marker only; no user content."
+   ],
+   "encrypted_storage_key": [
+    "O1",
+    "plaintext-justified",
+    "Opaque random locator for authenticated uploads ciphertext; no user content or bearer URL, generic signer denies prefix."
    ],
    "file_key": [
     "S3",

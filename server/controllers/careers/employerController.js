@@ -22,6 +22,8 @@ const settingsSvc = require('../../services/careers/settings');
 const billing = require('../../services/careers/billing');
 const reports = require('../../services/careers/reports');
 const profileSvc = require('../../services/careers/profile');
+const resumeEncryption=require('../../security/careerResumeEncryption');
+const resumeDownload=require('../../services/careers/resumeDownload');
 const { rankApplicants, checklistFor } = require('../../services/careers/ranking');
 const { factsForViewer } = require('../../services/careers/profileFacts');
 const { logAccess } = require('../../services/careers/shareLedger');
@@ -267,8 +269,14 @@ exports.getApplication = handle(async (req, res) => {
 
 exports.resume = handle(async (req, res) => {
   const user = requireUser(req);
+  if(resumeEncryption.READ_CAREER_RESUME_ENCRYPTION)return res.json(resumeDownload.descriptor(await resumeDownload.employerResume(pool,req,applicationWithAccess)));
   const { app, access } = await applicationWithAccess(pool, req, req.params.id, { write: false });
   res.json(await profileSvc.applicationResumeUrl(pool, { app, viewer: user, businessId: access.businessId || null, signImpl: storage.getSignedDownloadUrl }));
+});
+
+exports.downloadEncryptedResume=handle(async(req,res)=>{
+  if(!resumeEncryption.READ_CAREER_RESUME_ENCRYPTION)throw new AppError('Résumé not found',404,'not_found');
+  await resumeDownload.deliverEmployer(pool,req,applicationWithAccess,storage,res);
 });
 
 exports.changeStage = handle(async (req, res) => {

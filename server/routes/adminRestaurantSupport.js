@@ -10,6 +10,7 @@ router.use(requireAdmin, requirePermission('manage_support'), rejectImpersonated
 
 router.get('/cases', ctrl.adminListCases);
 router.get('/cases/:caseId', ctrl.adminGetCase);
+router.get('/cases/:caseId/attachments/:attachmentId/download', ctrl.downloadAdminAttachment);
 router.post('/cases/:caseId/messages', ctrl.adminAddMessage);
 router.post('/cases/:caseId/assign', ctrl.adminAssign);
 router.post('/cases/:caseId/escalate', ctrl.adminEscalate);

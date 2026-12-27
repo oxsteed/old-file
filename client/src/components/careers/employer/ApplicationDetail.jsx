@@ -1,8 +1,9 @@
 import { useState } from 'react';
+import useResumeObjectDownload from '../useResumeObjectDownload';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import {
-  approveCareerOffer, cancelCareerInterview, changeCareerStage, createCareerOffer, getApplicantResumeUrl,
+  approveCareerOffer, cancelCareerInterview, changeCareerStage, createCareerOffer, getApplicantResumeUrl, downloadApplicantResume,
   getCareerApplication, requestBackgroundCheck, scheduleCareerInterview, withdrawCareerOffer,
 } from '../../../api/careers';
 import {
@@ -210,6 +211,8 @@ export default function ApplicationDetail({ applicationId, opening, locations = 
   const { t, i18n } = useTranslation();
   const { data: app, loading, error, reload } = useLoad(() => getCareerApplication(applicationId), [applicationId]);
   const [mode, setMode] = useState(null);
+  const resumeAllowed=Boolean(app&&!loading&&!app.identity_hidden&&app.has_resume&&String(app.id)===String(applicationId));
+  const openUploadedResume=useResumeObjectDownload(JSON.stringify([String(applicationId),resumeAllowed]));
   if (loading && !app) return <Loading />;
   if (error) return <LoadError error={error} onRetry={reload} />;
   if (!app) return null;
@@ -267,8 +270,8 @@ export default function ApplicationDetail({ applicationId, opening, locations = 
         ) : null}
       </div>
       {app.cover_letter ? <div className="ox-careers-section"><h3>{t('careers.fields.coverLetter')}</h3><p className="ox-careers-prose">{app.cover_letter}</p></div> : null}
-      {app.has_resume && !app.identity_hidden ? (
-        <ActionButton onClick={async () => { const r = await getApplicantResumeUrl(app.id); if (r.url) window.open(r.url, '_blank', 'noopener'); }}>{t('careers.employer.openResume')}</ActionButton>
+      {resumeAllowed ? (
+        <ActionButton onClick={()=>openUploadedResume({metadata:signal=>getApplicantResumeUrl(app.id,signal),download:signal=>downloadApplicantResume(app.id,signal),allowed:()=>resumeAllowed})}>{t('careers.employer.openResume')}</ActionButton>
       ) : null}
 
       {(app.interviews || []).length ? (

@@ -1834,10 +1834,25 @@
     "contactHint": false,
     "wildcardHint": true
   },
+  "services/careers/privacy.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": true
+  },
   "services/careers/profileFacts.js": {
     "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": true
+  },
+  "services/careers/resumeDownload.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/careers/resumeReferences.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
   },
   "services/careers/searchExtras.js": {
     "status": "not-contact-reader",

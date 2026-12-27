@@ -10,6 +10,9 @@ const { ensureProfile, setVisibility, hideFacts, setCareerOffersOptIn, logAccess
 const { factsForViewer, computeFacts } = require('./profileFacts');
 const { resolvePostal } = require('./openings');
 const { notifyUser } = require('./notify');
+const { withTransaction } = require('../../utils/transaction');
+const { RESERVED_REASON, queueReleasedResume, lockResumeReservation, lockActiveUser } = require('./resumeReferences');
+const resumeEncryption=require('../../security/careerResumeEncryption');
 
 const RESUME_MAX_BYTES = 5 * 1024 * 1024;
 const RESUME_MIMES = new Set(['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document']);
@@ -152,35 +155,67 @@ async function accessLog(db, userId) {
 }
 
 /** POST /me/profile/resume. PDF or DOCX up to 5 MB, already virus-scanned. */
-async function saveResume(db, userId, file, { uploadImpl, enqueueDeletion }) {
+async function saveResume(db, userId, file, { uploadImpl, generateKeyImpl, enqueueDeletion, refreshReservation, storage, transaction=withTransaction }) {
   if (!file || !file.buffer) throw new AppError('Validation failed', 400, 'validation_failed', { resume: 'Choose a file' });
   const mime = String(file.detectedMime || file.mimetype || '').toLowerCase();
   if (!RESUME_MIMES.has(mime)) throw new AppError('Validation failed', 400, 'validation_failed', { resume: 'Upload a PDF or DOCX' });
   if (file.size > RESUME_MAX_BYTES || file.buffer.length > RESUME_MAX_BYTES) throw new AppError('Validation failed', 400, 'validation_failed', { resume: 'Up to 5 MB' });
-  await ensureProfile(db, userId);
+  // Preflight before writing to storage; repeat under the actual transaction.
+  await lockActiveUser(db,userId);
   const filename = text(file.originalname, 160).replace(/[^\w.\- ]+/g, '_') || 'resume';
-  const key = await uploadImpl(file.buffer, `career-resumes/${userId}`, filename, mime);
-  if (!key) throw new AppError('Upload failed', 500, 'upload_failed');
-  const { rows: [old] } = await db.query('SELECT resume_storage_key FROM career_profiles WHERE user_id = $1 FOR UPDATE', [userId]);
-  await db.query(
-    'UPDATE career_profiles SET resume_storage_key = $2, resume_filename = $3, updated_at = NOW() WHERE user_id = $1',
-    [userId, key, filename]
-  );
-  // A key still referenced by a submitted application is kept until that
-  // application's retention ends; otherwise the old file is deleted.
-  if (old?.resume_storage_key && old.resume_storage_key !== key) {
-    const { rows: [used] } = await db.query('SELECT 1 FROM career_applications WHERE resume_storage_key = $1 LIMIT 1', [old.resume_storage_key]);
-    if (!used) await enqueueDeletion(old.resume_storage_key, 'career_resume_replaced', { client: db });
+  const key=generateKeyImpl(`career-resumes/${userId}`,filename,file.buffer);
+  if(!key||await enqueueDeletion(key,RESERVED_REASON,{client:db,graceHours:24})!==true)
+    throw new AppError('Résumé upload temporarily unavailable',503,'storage_unavailable');
+  let shadow=null,shadowReserved=false,encryptedObject=null;
+  const staged=resumeEncryption.STAGE_CAREER_RESUME_ENCRYPTION;
+  try{
+    if(staged){
+      resumeEncryption.explicitKey();
+      if(resumeEncryption.sourceIdentity(key).owner!==userId)throw new AppError('Résumé upload unavailable',503,'storage_unavailable');
+      shadow=resumeEncryption.shadowKey();
+      if(await enqueueDeletion(shadow,resumeEncryption.REASON,{client:db,graceHours:24})!==true)
+        throw new AppError('Résumé upload unavailable',503,'storage_unavailable');
+      shadowReserved=true;
+      await resumeEncryption.putBounded(storage,key,file.buffer,mime,{originalName:filename});
+      encryptedObject=await resumeEncryption.prepareShadow({source:key,key:shadow,storage,bytes:file.buffer,expectedMime:mime});
+    }else if(await uploadImpl(key,file.buffer,mime,{originalName:filename})!==key)
+      throw new AppError('Upload failed',500,'upload_failed');
+    return await transaction(db,async client=>{
+      // Account, profile, then any dependent application. Fresh reserved
+      // key is unique and not yet referenced, and the worker uses this lock.
+      await lockActiveUser(client,userId);
+      if(staged){
+        for(const reserved of [key,shadow].sort())await lockResumeReservation(client,reserved);
+        await resumeEncryption.sourceLock(client,key);
+      }else await lockResumeReservation(client,key);
+      await ensureProfile(client,userId);
+      const { rows: [old] } = await client.query('SELECT resume_storage_key FROM career_profiles WHERE user_id = $1 FOR UPDATE', [userId]);
+      if(!old)throw new AppError('Résumé upload temporarily unavailable',503,'storage_unavailable');
+      if(staged&&!await resumeEncryption.insertSidecar(client,encryptedObject))
+        throw new AppError('Résumé upload unavailable',503,'storage_unavailable');
+      const result=await client.query(
+        'UPDATE career_profiles SET resume_storage_key = $2, resume_filename = $3, updated_at = NOW() WHERE user_id = $1 RETURNING user_id',
+        [userId,key,filename]);
+      if(!result.rows.length)throw new AppError('Résumé upload temporarily unavailable',503,'storage_unavailable');
+      if(old.resume_storage_key&&old.resume_storage_key!==key)
+        await queueReleasedResume(client,old.resume_storage_key,'career_resume_replaced',enqueueDeletion);
+      return {has_resume:true,resume_filename:filename};
+    },'career_resume_upload');
+  }catch(err){
+    // Commit acknowledgement may be lost; never directly delete the key.
+    await refreshReservation(key,RESERVED_REASON,{client:db,graceHours:24});
+    if(shadowReserved)await refreshReservation(shadow,resumeEncryption.REASON,{client:db,graceHours:24});
+    if(err.code?.startsWith('career_resume_encryption_'))throw new AppError('Résumé upload unavailable',503,'storage_unavailable');
+    throw err;
   }
-  return { has_resume: true, resume_filename: filename };
 }
 
 async function deleteResume(db, userId, { enqueueDeletion }) {
+  await lockActiveUser(db,userId);
   const { rows: [old] } = await db.query('SELECT resume_storage_key FROM career_profiles WHERE user_id = $1 FOR UPDATE', [userId]);
   if (!old?.resume_storage_key) return { has_resume: false };
   await db.query('UPDATE career_profiles SET resume_storage_key = NULL, resume_filename = NULL, updated_at = NOW() WHERE user_id = $1', [userId]);
-  const { rows: [used] } = await db.query('SELECT 1 FROM career_applications WHERE resume_storage_key = $1 LIMIT 1', [old.resume_storage_key]);
-  if (!used) await enqueueDeletion(old.resume_storage_key, 'career_resume_deleted', { client: db });
+  await queueReleasedResume(db,old.resume_storage_key,'career_resume_deleted',enqueueDeletion);
   return { has_resume: false };
 }
 
