@@ -27,6 +27,7 @@ beforeEach(() => jest.clearAllMocks());
 describe('invitation acceptance account binding', () => {
   test('wrong account cannot consume a pending invite', async () => {
     pool.query
+      .mockResolvedValueOnce({ rows: [{ id:'wrong-user',email:'wrong@example.invalid',email_verified:true,is_active:true }] })
       // Slice B (BT-10): acceptInvitation first pre-checks the pending invite
       // for a rehire owner-approval requirement, then runs the conditional
       // UPDATE; the expired-invite check is the pool-level query after.
@@ -41,10 +42,11 @@ describe('invitation acceptance account binding', () => {
     }, res, jest.fn());
 
     expect(res.status).toHaveBeenCalledWith(404);
-    expect(pool.query).toHaveBeenCalledTimes(3);
-    expect(pool.query.mock.calls[0][0]).toContain('rehire_owner_approval_required');
-    const update = pool.query.mock.calls[1];
-    expect(update[0]).toContain("(member_id = $1 OR invite_email = $3)");
+    expect(pool.query).toHaveBeenCalledTimes(4);
+    expect(pool.query.mock.calls[0][0]).toContain('FOR SHARE');
+    expect(pool.query.mock.calls[1][0]).toContain('rehire_owner_approval_required');
+    const update = pool.query.mock.calls[2];
+    expect(update[0]).toContain("(member_id = $1 OR (member_id IS NULL AND $3 <> '' AND LOWER(invite_email) = $3))");
     expect(update[0]).toContain("status    = 'pending'");
     expect(update[0]).toContain('(expires_at IS NULL OR expires_at > NOW())');
     expect(update[1]).toEqual(['wrong-user', '42', 'wrong@example.invalid']);
@@ -52,6 +54,7 @@ describe('invitation acceptance account binding', () => {
 
   test('BT-6: a manager invitation needs the invitee Didit identity; other roles do not', async () => {
     pool.query
+      .mockResolvedValueOnce({ rows: [{ id:'invitee',email:'invitee@example.invalid',email_verified:true,is_active:true }] })
       .mockResolvedValueOnce({ rows: [{ id: 42, rehire_owner_approval_required: false, rehire_owner_approved_at: null }] })
       .mockResolvedValueOnce({ rows: [{ id: 42, business_id: 7, member_id: 'invitee', role: 'manager' }] })
       .mockResolvedValueOnce({ rows: [{ didit_status: 'pending' }] });
@@ -65,6 +68,7 @@ describe('invitation acceptance account binding', () => {
     expect(bumpProjection).not.toHaveBeenCalled();
 
     pool.query
+      .mockResolvedValueOnce({ rows: [{ id:'invitee',email:'invitee@example.invalid',email_verified:true,is_active:true }] })
       .mockResolvedValueOnce({ rows: [{ id: 43, rehire_owner_approval_required: false, rehire_owner_approved_at: null }] })
       .mockResolvedValueOnce({ rows: [{ id: 43, business_id: 7, member_id: 'invitee', role: 'manager' }] })
       .mockResolvedValueOnce({ rows: [{ didit_status: 'verified' }] })
@@ -81,6 +85,7 @@ describe('invitation acceptance account binding', () => {
 
   test('an expired invite is reported without changing membership', async () => {
     pool.query
+      .mockResolvedValueOnce({ rows: [{ id:'invitee',email:'invitee@example.invalid',email_verified:true,is_active:true }] })
       .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({ rows: [{ id: 42 }] });
@@ -92,12 +97,13 @@ describe('invitation acceptance account binding', () => {
     }, res, jest.fn());
 
     expect(res.status).toHaveBeenCalledWith(410);
-    expect(pool.query).toHaveBeenCalledTimes(3);
-    expect(pool.query.mock.calls[2][0]).toContain('expires_at IS NOT NULL AND expires_at <= NOW()');
+    expect(pool.query).toHaveBeenCalledTimes(4);
+    expect(pool.query.mock.calls[3][0]).toContain('expires_at IS NOT NULL AND expires_at <= NOW()');
   });
 
   test('the membership transition is one conditional update in one transaction, so revoke/expiry races cannot double-accept', async () => {
     pool.query
+      .mockResolvedValueOnce({ rows: [{ id:'invitee',email:'invitee@example.invalid',email_verified:true,is_active:true }] })
       // Slice B (BT-10): the pre-check SELECT for rehire owner approval
       // runs first, then the conditional UPDATE, then the rehired_at stamp
       // and the property activation in the same transaction.
@@ -128,11 +134,12 @@ describe('invitation acceptance account binding', () => {
     // rehired_at stamp plus the property activation are further statements
     // in the same transaction, not pool-level queries outside it. The
     // D-1866 rehire read above is the one pool-level query outside it.
-    expect(pool.query).toHaveBeenCalledTimes(5);
-    expect(pool.query.mock.calls[0][0]).toContain('rehire_owner_approval_required');
-    expect(pool.query.mock.calls[1][0]).toContain("SET status      = 'active'");
-    expect(pool.query.mock.calls[1][0]).toContain("status    = 'pending'");
-    expect(pool.query.mock.calls[3][0]).toContain('UPDATE property_staff_assignments');
+    expect(pool.query).toHaveBeenCalledTimes(6);
+    expect(pool.query.mock.calls[0][0]).toContain('FOR SHARE');
+    expect(pool.query.mock.calls[1][0]).toContain('rehire_owner_approval_required');
+    expect(pool.query.mock.calls[2][0]).toContain("SET status      = 'active'");
+    expect(pool.query.mock.calls[2][0]).toContain("status    = 'pending'");
+    expect(pool.query.mock.calls[4][0]).toContain('UPDATE property_staff_assignments');
     expect(bumpProjection).toHaveBeenCalledWith(expect.objectContaining({ query: pool.query }), 'invitee');
   });
 });

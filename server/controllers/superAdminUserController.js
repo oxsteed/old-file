@@ -14,6 +14,9 @@
  *   GET   /admin/super/users/in-region
  */
 
+const { userContactRead: contactRead } = require('../security/userContactRead');
+const { likeContains } = require('../utils/likeEscape');
+const REGIONAL_CONTACT = [{alias:'u',prefix:'user',fields:{email:'email'},deleted:'null'}];
 const bcrypt = require('bcrypt');
 const crypto = require('crypto');
 
@@ -129,7 +132,7 @@ function normalizeValue(field, raw) {
 }
 
 function safeDisplay(field, value) {
-  if (SENSITIVE_FIELDS.has(field)) return '[REDACTED]';
+  if (SENSITIVE_FIELDS.has(field) || (contactRead.encrypted && ['email', 'phone'].includes(field))) return '[REDACTED]';
   if (value === null || value === undefined) return '';
   if (typeof value === 'boolean') return value ? 'yes' : 'no';
   return String(value);
@@ -142,17 +145,17 @@ function resolveAccountTypeConfig(rawAccountType) {
 
 async function getUserSnapshot(client, userId) {
   const { rows } = await client.query(
-    `SELECT id, email, first_name, last_name, phone, role,
+    `SELECT id, ${contactRead.project(['email'])}, first_name, last_name, ${contactRead.project(['phone'])}, role,
             city, state, zip_code, country, latitude, longitude,
             logistics_role,
             membership_tier, subscription_status,
             email_verified, is_verified, background_check_passed,
             is_active
        FROM users
-      WHERE id = $1`,
+      WHERE id = $1${contactRead.encrypted ? ' AND deleted_at IS NULL' : ''}`,
     [userId]
   );
-  return rows[0] || null;
+  return contactRead.hydrate(rows[0], ['email', 'phone']) || null;
 }
 
 function normalizeLogisticsRole(raw, fallback = null) {
@@ -322,8 +325,9 @@ exports.createUserFull = async (req, res) => {
     }
 
     // Email uniqueness
+    const emailLookup = contactRead.emailLookup(normalizedEmail, { legacyLower: true });
     const { rows: dup } = await db.query(
-      'SELECT id FROM users WHERE LOWER(email) = $1', [normalizedEmail]
+      `SELECT id FROM users WHERE ${emailLookup.where}`, emailLookup.params
     );
     if (dup.length) {
       return res.status(409).json({ error: 'An account with this email already exists.' });
@@ -416,7 +420,7 @@ exports.createUserFull = async (req, res) => {
           TRUE, TRUE, FALSE,
           NOW(), NOW(), $19, $20, $21, $22, $23
         )
-        RETURNING id, first_name, last_name, email, role,
+        RETURNING id, first_name, last_name, ${contactRead.project(['email'])}, role,
                   default_mode, logistics_role, membership_tier, subscription_status, is_active,
                   country, preferred_currency,
                   created_at
@@ -436,7 +440,7 @@ exports.createUserFull = async (req, res) => {
         contact.phone_encrypted, contact.phone_blind_index,
       ]);
 
-      const newUser = rows[0];
+      const newUser = contactRead.hydrate(rows[0], ['email'], { matchedEmail: normalizedEmail });
 
       // In-person attestations: one verification record per verified type,
       // in the same transaction as the user insert, so the flags and their
@@ -478,8 +482,8 @@ exports.createUserFull = async (req, res) => {
       action: 'user_created_full',
       targetType: 'user',
       targetId: result.id,
-      description: `Created ${effectiveAccountType} account for ${normalizedEmail}`,
-      after: { account_type: effectiveAccountType, role: resolvedRole, default_mode: resolvedDefaultMode, logistics_role: resolvedLogisticsRole, email: normalizedEmail, membership_tier: tier },
+      description: `Created ${effectiveAccountType} account for ${contactRead.encrypted ? result.id : normalizedEmail}`,
+      after: { account_type: effectiveAccountType, role: resolvedRole, default_mode: resolvedDefaultMode, logistics_role: resolvedLogisticsRole, ...(contactRead.encrypted ? {} : { email: normalizedEmail }), membership_tier: tier },
       req,
     }).catch(() => {});
 
@@ -706,9 +710,10 @@ exports.editUserFull = async (req, res) => {
 
         // Email uniqueness check
         if (f.key === 'email' && newVal && newVal !== (oldVal || '').toLowerCase()) {
+          const lookup = contactRead.emailLookup(newVal, { legacyLower: true });
           const { rows: dup } = await client.query(
-            `SELECT id FROM users WHERE LOWER(email) = $1 AND id <> $2`,
-            [newVal, userId]
+            `SELECT id FROM users WHERE ${lookup.where} AND id <> $2`,
+            [...lookup.params, userId]
           );
           if (dup.length) throw Object.assign(new Error('Email already in use'), { httpStatus: 409 });
           // ADM-038: a changed email is unverified until the owner re-verifies
@@ -972,25 +977,31 @@ exports.getUsersInRegion = async (req, res) => {
     let p = 1;
 
     if (search) {
-      conditions.push(`(u.email ILIKE $${p} OR u.first_name ILIKE $${p} OR u.last_name ILIKE $${p})`);
-      values.push(`%${search}%`);
-      p++;
+      if (contactRead.encrypted) {
+        const nameParam = `$${p++}`; values.push(likeContains(search));
+        const exact = contactRead.exactSearch(search, { alias:'u', param:p, fields:['email'] });
+        conditions.push(`(${[`u.first_name ILIKE ${nameParam} ESCAPE '\\'`, `u.last_name ILIKE ${nameParam} ESCAPE '\\'`, `u.id::text ILIKE ${nameParam} ESCAPE '\\'`, ...exact.clauses].join(' OR ')})`);
+        values.push(...exact.params); p += exact.params.length;
+      } else {
+        conditions.push(`(u.email ILIKE $${p} OR u.first_name ILIKE $${p} OR u.last_name ILIKE $${p})`);
+        values.push(`%${search}%`); p++;
+      }
     }
 
     // Super-admin: no region restriction
     if (req.isSuper) {
       const whereSql = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
       const { rows } = await db.query(
-        `SELECT u.id, u.email, u.first_name, u.last_name, u.role,
+        `SELECT u.id, ${contactRead.encrypted ? contactRead.projectJoined(REGIONAL_CONTACT) : 'u.email'}, u.first_name, u.last_name, u.role,
                 u.city, u.state, u.zip_code, u.country, u.is_active,
                 u.created_at
            FROM users u
            ${whereSql}
-           ORDER BY u.created_at DESC
+           ORDER BY u.created_at DESC${contactRead.encrypted ? ', u.id ASC' : ''}
            LIMIT $${p} OFFSET $${p + 1}`,
         [...values, limitN, offsetN]
       );
-      return res.json({ users: rows, scoped: false });
+      return res.json({ users: rows.map(row => contactRead.hydrateJoined(row, REGIONAL_CONTACT)), scoped: false });
     }
 
     // Regional admin: filter by assigned regions
@@ -1050,18 +1061,18 @@ exports.getUsersInRegion = async (req, res) => {
       // Pure geo_radius - fetch a wider set then filter in JS
       const whereSql = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
       const { rows } = await db.query(
-        `SELECT u.id, u.email, u.first_name, u.last_name, u.role,
+        `SELECT u.id, ${contactRead.encrypted ? contactRead.projectJoined(REGIONAL_CONTACT) : 'u.email'}, u.first_name, u.last_name, u.role,
                 u.city, u.state, u.zip_code, u.country, u.latitude, u.longitude,
                 u.is_active, u.created_at
            FROM users u
            ${whereSql}
-           ORDER BY u.created_at DESC
+           ORDER BY u.created_at DESC${contactRead.encrypted ? ', u.id ASC' : ''}
            LIMIT 1000`,
         values
       );
       const filtered = rows.filter(u => userMatchesAnyRegion(u, regions));
       return res.json({
-        users: filtered.slice(offsetN, offsetN + limitN),
+        users: filtered.slice(offsetN, offsetN + limitN).map(row => contactRead.hydrateJoined(row, REGIONAL_CONTACT)),
         scoped: true,
         regions: regions.map(r => ({ id: r.id, name: r.name })),
       });
@@ -1073,18 +1084,18 @@ exports.getUsersInRegion = async (req, res) => {
     const whereSql = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
 
     const { rows } = await db.query(
-      `SELECT u.id, u.email, u.first_name, u.last_name, u.role,
+      `SELECT u.id, ${contactRead.encrypted ? contactRead.projectJoined(REGIONAL_CONTACT) : 'u.email'}, u.first_name, u.last_name, u.role,
               u.city, u.state, u.zip_code, u.country, u.is_active,
               u.created_at
          FROM users u
          ${whereSql}
-         ORDER BY u.created_at DESC
+         ORDER BY u.created_at DESC${contactRead.encrypted ? ', u.id ASC' : ''}
          LIMIT $${p} OFFSET $${p + 1}`,
       [...values, limitN, offsetN]
     );
 
     return res.json({
-      users: rows,
+      users: rows.map(row => contactRead.hydrateJoined(row, REGIONAL_CONTACT)),
       scoped: true,
       regions: regions.map(r => ({ id: r.id, name: r.name })),
     });

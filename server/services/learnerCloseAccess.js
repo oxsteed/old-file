@@ -1,4 +1,7 @@
 'use strict';
+const {userContactRead:contactRead}=require('../security/userContactRead');
+
+
 
 // Group 16 Slice 8j (846-850): Close access — learner data download
 // (847), training record correction (849), program exit plan (850).
@@ -54,11 +57,11 @@ function conflict(message, code) {
 async function buildLearnerDataDownload(learnerId) {
   const client = pool;
   const { rows: userRows } = await client.query(
-    `SELECT id, email, first_name, last_name, created_at FROM users WHERE id = $1`,
+    `SELECT id, ${contactRead.project(['email'])}, first_name, last_name, created_at FROM users WHERE id = $1${contactRead.encrypted?' AND deleted_at IS NULL':''}`,
     [learnerId],
   );
   if (!userRows.length) throw notFound('Learner not found', 'learner_not_found');
-  const user = userRows[0];
+  const user = contactRead.hydrate(userRows[0],['email']);
 
   const [
     baselineRows,

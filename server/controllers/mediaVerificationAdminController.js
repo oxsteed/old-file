@@ -1,4 +1,7 @@
 'use strict';
+const {userContactRead:contactRead}=require('../security/userContactRead');
+const verificationContact=[{alias:'u',prefix:'requester',fields:{email:'requester_email'},deleted:'null'}];
+
 
 const crypto = require('crypto');
 const pool = require('../db');
@@ -18,8 +21,8 @@ async function listVerificationRequests(req, res) {
     const { rows } = await pool.query(
       `SELECT r.id, r.requester_user_id, r.entity_type, r.entity_id, r.status,
               r.details, r.reviewer_note, r.submitted_at, r.reviewed_at, r.updated_at,
-              COALESCE(NULLIF(TRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''), u.email) AS requester_name,
-              u.email AS requester_email,
+              COALESCE(NULLIF(TRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''), ${contactRead.encrypted?'NULL':'u.email'}) AS requester_name,
+              ${contactRead.projectJoined(verificationContact)},
               CASE WHEN r.entity_type = 'business' THEN b.business_name ELSE fr.display_name END AS entity_name,
               CASE WHEN r.entity_type = 'business' THEN b.is_business_verified ELSE fr.is_verified END AS entity_verified
          FROM media_verification_requests r
@@ -31,7 +34,7 @@ async function listVerificationRequests(req, res) {
         LIMIT 200`,
       values
     );
-    return res.json({ requests: rows });
+    return res.json({ requests: rows.map(raw=>{const row=contactRead.hydrateJoined(raw,verificationContact);return contactRead.encrypted?{...row,requester_name:row.requester_name||row.requester_email}:row;}) });
   } catch (err) {
     logger.error('mediaVerificationAdmin.list error', { message: err.message });
     return sendMediaError(res, err, 'Failed to load verification requests.');

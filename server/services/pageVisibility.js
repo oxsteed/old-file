@@ -1,4 +1,5 @@
 'use strict';
+const {userContactRead:contactRead}=require('../security/userContactRead');
 
 // server/services/pageVisibility.js
 //
@@ -263,7 +264,7 @@ async function listRules() {
   const { rows } = await db.query(
     `SELECT r.pattern, r.scope, r.is_hidden, r.hidden_reason, r.hidden_note,
             r.hidden_by, r.hidden_at,
-            COALESCE(NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), ''), u.email) AS hidden_by_name
+            COALESCE(NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), ''), ${contactRead.encrypted?"'Admin'":'u.email'}) AS hidden_by_name
        FROM page_visibility_rules r
        LEFT JOIN users u ON u.id = r.hidden_by
       ORDER BY r.pattern ASC, r.scope ASC`,
@@ -283,7 +284,7 @@ async function listRules() {
 async function findCoveringRule(rawPath) {
   const { rows } = await db.query(
     `SELECT r.pattern, r.scope, r.hidden_at,
-            COALESCE(NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), ''), u.email) AS hidden_by_name
+            COALESCE(NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), ''), ${contactRead.encrypted?"'Admin'":'u.email'}) AS hidden_by_name
        FROM page_visibility_rules r
        LEFT JOIN users u ON u.id = r.hidden_by
       WHERE r.is_hidden = TRUE`,
@@ -302,7 +303,7 @@ function paramCount(pattern) {
 async function listAudit(limit) {
   const { rows } = await db.query(
     `SELECT a.id, a.action, a.pattern, a.scope, a.reason, a.note, a.created_at,
-            COALESCE(NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), ''), u.email, 'Admin') AS actor_name
+            COALESCE(NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), ''), ${contactRead.encrypted?'NULL':'u.email'}, 'Admin') AS actor_name
        FROM page_visibility_audit a
        LEFT JOIN users u ON u.id = a.actor_id
       ORDER BY a.created_at DESC, a.id DESC

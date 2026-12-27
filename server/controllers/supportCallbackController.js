@@ -1,4 +1,6 @@
 'use strict';
+const {userContactRead: contactRead}=require('../security/userContactRead');
+const REQUESTER_CONTACT=[{alias:'u',prefix:'requester',fields:{email:'requester_email'},deleted:'null'}];
 
 // Slice C item 29 (G18-A6): callback requests.
 //
@@ -114,7 +116,7 @@ async function listCallbacks(req, res) {
     const { rows } = await db.query(
       `SELECT c.*, COUNT(*) OVER() AS total_count,
               u.first_name || ' ' || u.last_name AS requester_name,
-              u.email AS requester_email,
+              ${contactRead.projectJoined(REQUESTER_CONTACT)},
               sa.user_id AS agent_user_id,
               ua.first_name || ' ' || ua.last_name AS agent_name
          FROM support_callback_requests c
@@ -130,7 +132,7 @@ async function listCallbacks(req, res) {
     // full matching count; truncated tells the UI rows are missing.
     const total = rows.length ? Number(rows[0].total_count) : 0;
     return res.json({
-      callbacks: rows.map(presentCallback),
+      callbacks: rows.map(row=>presentCallback(contactRead.hydrateJoined(row,REQUESTER_CONTACT))),
       total,
       truncated: total > rows.length,
     });

@@ -1,4 +1,7 @@
 'use strict';
+const {userContactRead:contactRead}=require('../security/userContactRead');
+
+
 
 /**
  * digestDelivery.js — ONE shared delivery path for digest/summary email.
@@ -69,7 +72,7 @@ function decideEmailDelivery(recipient, { skipWhenPrefFalse = [], type = null } 
 
 async function loadDigestRecipient(queryable, userId) {
   const { rows } = await queryable.query(
-    `SELECT u.id, u.email, u.first_name, u.preferred_language,
+    `SELECT u.id, ${contactRead.project(['email'],'u')}, u.first_name, u.preferred_language,
             u.deleted_at, u.is_active,
             np.unsubscribe_all, np.email_notifications, np.email_frequency,
             np.marketing_emails,
@@ -82,7 +85,8 @@ async function loadDigestRecipient(queryable, userId) {
     [userId]
   );
   if (!rows.length) return null;
-  const row = rows[0];
+  const raw=rows[0];
+  const row=contactRead.encrypted&&(raw.deleted_at||raw.is_active===false)?{...raw,email:null}:contactRead.hydrate(raw,['email']);
   return {
     userId: row.id,
     email: row.email,

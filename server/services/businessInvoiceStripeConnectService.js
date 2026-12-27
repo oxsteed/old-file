@@ -5,6 +5,7 @@ const crypto = require('crypto');
 const logger = require('../utils/logger');
 const { withTransaction } = require('../utils/transaction');
 const { decryptUserContact } = require('../security/contactFields');
+const {userContactRead:contactRead}=require('../security/userContactRead');
 const { AppError } = require('../middleware/errorHandler');
 const { resolveBusinessInvoiceConnect } = require('./stripeConnectSoTService');
 const {
@@ -330,10 +331,10 @@ async function applyBusinessInvoicePaymentFromWebhook(client, paymentIntent) {
     const payerUserId = paymentIntent.metadata?.payer_id;
     if (!payerUserId) throw reconciliationRequired();
     const { rows: [payer] } = await client.query(
-      'SELECT id, email, email_encrypted FROM users WHERE id = $1 AND deleted_at IS NULL',
+      contactRead.encrypted?`SELECT id, ${contactRead.project(['email'])} FROM users WHERE id = $1 AND deleted_at IS NULL`:'SELECT id, email, email_encrypted FROM users WHERE id = $1 AND deleted_at IS NULL',
       [payerUserId],
     );
-    if (!payer || !isInvoicePayer(invoice, { id: payer.id, email: decryptUserContact(payer).email })) {
+    if (!payer || !isInvoicePayer(invoice, { id: payer.id, email: (contactRead.encrypted?contactRead.hydrate(payer,['email']):decryptUserContact(payer)).email })) {
       throw reconciliationRequired();
     }
     const connect = assertConnectDestinationReady(await resolveInvoiceStripeConnectDestination(invoice, client));

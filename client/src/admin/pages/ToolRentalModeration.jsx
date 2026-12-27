@@ -208,9 +208,10 @@ export default function ToolRentalModeration() {
     if (search)      params.search    = search;
     if (availFilter) params.available = availFilter;
     const { data: res } = await adminApi.get('/admin/tool-rentals', { params, signal });
-    return { tools: res.tools || [], total: res.total || 0 };
+    return { tools: res.tools || [], total: res.total || 0, contactSearch:res.contact_search };
   }, [search, availFilter, page]);
   const tools = data?.tools || [];
+  const exactContactSearch=data?.contactSearch?.mode==='exact_email';
   const total = data?.total || 0;
 
   // Typeahead suggestions from the latest loaded tool rows.
@@ -267,10 +268,10 @@ export default function ToolRentalModeration() {
           items={toolSuggestItems}
           value={search}
           onQueryChange={(q) => resetPage(setSearch)(q)}
-          onSelect={(item) => resetPage(setSearch)(item.title || '')}
+          onSelect={(item) => resetPage(setSearch)(exactContactSearch?String(item.id):item.title||'')}
           recentsKey="oxsteed_admin_tool_rental_moderation_search_recents"
-          placeholder={t('adminToolRentalModeration.searchPlaceholder')}
-          ariaLabel={t('adminToolRentalModeration.searchPlaceholder')}
+          placeholder={t(exactContactSearch?'adminMessages.exactContactSearchPlaceholder':'adminToolRentalModeration.searchPlaceholder')}
+          ariaLabel={t(exactContactSearch?'adminMessages.exactContactSearchPlaceholder':'adminToolRentalModeration.searchPlaceholder')}
           className="sd-admin-dark flex-1 min-w-[200px]"
         />
         <div className="flex gap-2">

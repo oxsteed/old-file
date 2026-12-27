@@ -1,4 +1,5 @@
 'use strict';
+const {userContactRead: contactRead}=require('../../security/userContactRead');
 
 // The onboarding run (careers spec §4.6, §6.8): accepting an offer turns
 // into team operations. Every step is idempotent and committed on its own,
@@ -59,14 +60,14 @@ async function loadContext(db, runId) {
     `SELECT r.*, of.id AS offer_id, of.team_role, of.job_role_code, of.pay_cents, of.pay_period, of.location_id,
             of.first_shift, of.employer_model, of.start_date, of.created_by AS offer_created_by, of.title AS offer_title,
             a.opening_id, o.path_stage, o.required_credentials, o.title AS opening_title, o.country_code, o.region, o.city,
-            b.user_id AS owner_id, b.business_name, u.email, u.first_name, u.last_name,
+            b.user_id AS owner_id, b.business_name, ${contactRead.encrypted ? '' : 'u.email, '}u.first_name, u.last_name,
             fr.id AS restaurant_id, l.name AS location_name, l.address_state AS location_state, l.address_country AS location_country
        FROM career_onboarding_runs r
        JOIN career_offers of ON of.id = r.offer_id
        JOIN career_applications a ON a.id = r.application_id
        JOIN career_openings o ON o.id = a.opening_id
        JOIN businesses b ON b.id = r.business_id
-       JOIN users u ON u.id = r.user_id
+       JOIN users u ON u.id = r.user_id${contactRead.encrypted ? ' AND u.deleted_at IS NULL' : ''}
        LEFT JOIN restaurant_locations l ON l.id = of.location_id
        LEFT JOIN food_restaurants fr ON fr.id = COALESCE(l.restaurant_id, (SELECT id FROM food_restaurants WHERE business_id = r.business_id ORDER BY id LIMIT 1))
       WHERE r.id = $1`,
@@ -74,6 +75,13 @@ async function loadContext(db, runId) {
   );
   if (!ctx) throw new AppError('Onboarding run not found', 404, 'not_found');
   return ctx;
+}
+
+async function currentWorkerEmail(db, ctx) {
+  if (!contactRead.encrypted) return ctx.email;
+  const { rows: [row] } = await db.query(`SELECT id, ${contactRead.project(['email'])} FROM users WHERE id = $1 AND deleted_at IS NULL`, [ctx.user_id]);
+  if (!row) throw stepError('worker_contact_unavailable','Worker contact unavailable');
+  return contactRead.hydrate(row,['email']).email;
 }
 
 function stepError(code, message) {
@@ -96,7 +104,7 @@ const handlers = {
       businessId: ctx.business_id,
       ownerId: ctx.owner_id,
       userId: ctx.user_id,
-      email: ctx.email,
+      email: await currentWorkerEmail(db, ctx),
       role: ctx.team_role || 'employee',
       actorRole: access.isOwner ? null : access.role,
       jobRole: ctx.job_role_code,
@@ -204,6 +212,7 @@ const handlers = {
     if (existing && existing.status === 'enrolling' && existing.partner_worker_ref) {
       return { status: 'needs_action', detail: { assignment_id: existing.id, waiting_for: 'partner_ready' } };
     }
+    const workerEmail = await currentWorkerEmail(db, ctx);
     const cfg = eorProvider.status();
     const { rows: [assignment] } = existing && existing.status !== 'failed'
       ? { rows: [existing] }
@@ -215,7 +224,7 @@ const handlers = {
       );
     try {
       const result = await eorProvider.enroll({
-        worker: { email: ctx.email, first_name: ctx.first_name, last_name: ctx.last_name },
+        worker: { email: workerEmail, first_name: ctx.first_name, last_name: ctx.last_name },
         business: { id: ctx.business_id, business_name: ctx.business_name },
         assignmentRef: assignment.id,
         workLocation: { country: ctx.location_country || ctx.country_code, state: ctx.location_state || ctx.region, city: ctx.city },

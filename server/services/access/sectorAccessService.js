@@ -1,4 +1,7 @@
 'use strict';
+const {lockInviteAccount,selectInviteTargets}=require('./inviteContact');
+const {userContactRead:contactRead}=require('../../security/userContactRead');
+const GRANTEE_CONTACT=[{alias:'u',prefix:'grantee',fields:{email:'email'},deleted:'null'}];
 
 /**
  * Access control center: sectors, bulk switching, the new-user starter set
@@ -224,7 +227,7 @@ async function getSector(key) {
        WHERE c.sector_key = $1
        ORDER BY c.created_at DESC LIMIT 50`, [def.key]),
     pool.query(`
-      SELECT g.id, g.user_id, g.source, g.created_at, u.email, TRIM(CONCAT(u.first_name, ' ', u.last_name)) AS name
+      SELECT g.id, g.user_id, g.source, g.created_at, ${contactRead.encrypted?contactRead.projectJoined(GRANTEE_CONTACT):'u.email'}, TRIM(CONCAT(u.first_name, ' ', u.last_name)) AS name
         FROM platform_sector_grants g JOIN users u ON u.id = g.user_id
        WHERE g.sector_key = $1 AND g.revoked_at IS NULL
        ORDER BY g.created_at DESC LIMIT 200`, [def.key]),
@@ -239,7 +242,7 @@ async function getSector(key) {
     const p = pendingByFeature.get(f.key);
     if (p) f.pendingChange = { id: p.id, fromLevel: p.from_level, toLevel: p.to_level, createdAt: p.created_at, expiresAt: p.expires_at };
   }
-  return { sector, history: history.rows || [], grants: grants.rows || [] };
+  return { sector, history: history.rows || [], grants: (grants.rows || []).map(row=>contactRead.hydrateJoined(row,GRANTEE_CONTACT)) };
 }
 
 // ── Bulk sector levels ──────────────────────────────────────────────────
@@ -895,27 +898,7 @@ async function createSectorInvites({ sectorKeys, emails = [], userIds = [], expi
   }
   const expiresAt = new Date(Date.now() + days * 86_400_000);
   const created = await withTransaction(pool, async (client) => {
-    const targets = [];
-    if (cleanUserIds.length) {
-      const { rows } = await client.query(
-        'SELECT id, email, preferred_language FROM users WHERE id = ANY($1::uuid[]) AND deleted_at IS NULL',
-        [cleanUserIds],
-      );
-      if (rows.length !== cleanUserIds.length) throw new AppError('One or more users were not found.', 400, 'invite_user_not_found');
-      for (const u of rows) targets.push({ email: u.email ? String(u.email).toLowerCase() : null, userId: u.id, language: u.preferred_language });
-    }
-    if (cleanEmails.length) {
-      const { rows } = await client.query(
-        'SELECT id, lower(email) AS email, preferred_language FROM users WHERE lower(email) = ANY($1::text[]) AND deleted_at IS NULL',
-        [cleanEmails],
-      );
-      const byEmail = new Map(rows.map((r) => [r.email, r]));
-      for (const email of cleanEmails) {
-        if (targets.some((t) => t.email === email)) continue;
-        const u = byEmail.get(email);
-        targets.push({ email, userId: u?.id || null, language: u?.preferred_language || null });
-      }
-    }
+    const targets=await selectInviteTargets(client,cleanUserIds,cleanEmails);
     const out = [];
     for (const target of targets) {
       const code = newSectorCode();
@@ -1083,18 +1066,20 @@ async function applySectorInvite(client, reg, invite, userId) {
  * Claim one sector invite without a code. Used by the Access page: an
  * invite addressed to this account, or to the account's verified email,
  * unlocks on its own because the verified email already proves who the
- * invite was for. The caller passes the verified email (or '' when the
- * email is not verified); the row is re-checked under lock here.
+ * invite was for. The caller may have an earlier email snapshot;
+ * current verified identity is read under lock here.
  */
-async function claimSectorInvite({ inviteId, userId, email }) {
+async function claimSectorInvite({ inviteId, userId }) {
   if (!inviteId || !userId) return { sectors: [] };
-  const verifiedEmail = String(email || '').trim().toLowerCase();
   const reg = await registry.getRegistry();
   const outcome = await withTransaction(pool, async (client) => {
+    const account=await lockInviteAccount(client,userId);
+    if(!account)return {sectorKeys:[]};
+    const verifiedEmail=account.verified?account.email:'';
     const { rows } = await client.query(
       `SELECT id, sector_keys FROM platform_sector_invites
         WHERE id = $1 AND status = 'sent' AND expires_at > NOW()
-          AND (user_id = $2 OR ($3 <> '' AND email IS NOT NULL AND LOWER(email) = $3))
+          AND (user_id = $2 OR (user_id IS NULL AND $3 <> '' AND email IS NOT NULL AND LOWER(email) = $3))
         FOR UPDATE`,
       [inviteId, userId, verifiedEmail],
     );
@@ -1117,14 +1102,16 @@ async function redeemSectorInvite({ code, user }) {
   if (!user?.id) throw new AppError('Sign in to use your invite.', 401, 'sign_in_required');
   if (!code || String(code).length > 64) throw generic();
   const codeHash = hashSectorCode(code);
-  const email = String(user.email || '').toLowerCase();
   registry.invalidate();
   const reg = await registry.getRegistry();
   const outcome = await withTransaction(pool, async (client) => {
+    const account=await lockInviteAccount(client,user.id);
+    if(!account)return {ok:false};
+    const email=account.email;
     const { rows } = await client.query(
       `SELECT id, code_hash, sector_keys, attempts FROM platform_sector_invites
         WHERE status = 'sent' AND expires_at > NOW()
-          AND (user_id = $1 OR (email IS NOT NULL AND email = $2))
+          AND (user_id = $1 OR (user_id IS NULL AND $2 <> '' AND email IS NOT NULL AND email = $2))
         FOR UPDATE`,
       [user.id, email],
     );

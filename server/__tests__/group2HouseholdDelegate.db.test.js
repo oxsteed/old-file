@@ -794,6 +794,13 @@ ddescribe('Group 2 household delegate', () => {
     expect(strangerTry.res.statusCode).toBe(403);
     const invitee = await freshUser();
     await pool.query('UPDATE users SET email = $2 WHERE id = $1', [invitee.id, freshEmail]);
+    // Email-change trigger clears verification; the stored invitation
+    // alone cannot silently re-bind an unverified current account.
+    const notYetVerified = await call(householdCtrl.acceptDelegationByToken, {
+      user: { id: invitee.id }, body: { token },
+    });
+    expect(notYetVerified.res.statusCode).toBe(403);
+    await pool.query('UPDATE users SET email_verified = TRUE WHERE id = $1', [invitee.id]);
     const accepted = await call(householdCtrl.acceptDelegationByToken, {
       user: { id: invitee.id }, body: { token },
     });

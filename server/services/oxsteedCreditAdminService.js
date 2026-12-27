@@ -2,6 +2,9 @@
 
 const crypto = require('crypto');
 const pool = require('../db');
+const {userContactRead: contactRead}=require('../security/userContactRead');
+const adminCreditCustomer=[{alias:'u',prefix:'customer',fields:{email:'email'},deleted:'null'}];
+const adminCreditTransactionContacts=[{alias:'dcu',prefix:'debit',fields:{email:'debit_customer_email'},deleted:'null'},{alias:'ccu',prefix:'credit',fields:{email:'credit_customer_email'},deleted:'null'}];
 const { AppError } = require('../middleware/errorHandler');
 const { withTransaction } = require('../utils/transaction');
 const logger = require('../utils/logger');
@@ -697,10 +700,9 @@ async function getAdminCreditTransaction(transactionId) {
             t.created_at, t.updated_at,
             da.id AS debit_account_id, da.account_type AS debit_account_type,
             da.customer_id AS debit_customer_id, da.partner_id AS debit_partner_id,
-            dcu.email AS debit_customer_email,
+            ${contactRead.projectJoined(adminCreditTransactionContacts)},
             ca.id AS credit_account_id, ca.account_type AS credit_account_type,
             ca.customer_id AS credit_customer_id, ca.partner_id AS credit_partner_id,
-            ccu.email AS credit_customer_email,
             fr.display_name AS restaurant_name
        FROM oxsteed_credit_transactions t
        JOIN oxsteed_credit_accounts da ON da.id = t.debit_account_id
@@ -735,7 +737,7 @@ async function getAdminCreditTransaction(transactionId) {
       [String(transactionId)]
     ),
   ]);
-  const row = rows[0];
+  const row = contactRead.hydrateJoined(rows[0],adminCreditTransactionContacts);
   const originalAmountCents = Number(row.amount_cents || 0);
   const refundedCents = row.transaction_type === 'purchase'
     ? Number(refundResult.rows[0]?.refunded_cents || 0)
@@ -914,7 +916,7 @@ async function getAdminCustomerCreditAccount({ customerId, currencyCode = 'USD',
   const { rows: accountRows } = await pool.query(
     `SELECT a.id AS account_id, a.customer_id, a.currency_code, a.balance_cents,
             a.reserved_cents, a.status, a.ledger_version, a.last_posted_at, a.updated_at,
-            u.email, u.first_name, u.last_name, u.is_active, u.is_banned
+            ${contactRead.projectJoined(adminCreditCustomer)}, u.first_name, u.last_name, u.is_active, u.is_banned
        FROM oxsteed_credit_accounts a
        JOIN users u ON u.id = a.customer_id AND u.role IN ('customer','helper','helper_pro','broker')
       WHERE a.account_type = 'customer_wallet'
@@ -923,7 +925,7 @@ async function getAdminCustomerCreditAccount({ customerId, currencyCode = 'USD',
       LIMIT 1`,
     [customerId, currency]
   );
-  const account = accountRows[0];
+  const account = contactRead.hydrateJoined(accountRows[0],adminCreditCustomer);
   if (!account) throw new AppError('Customer credit account not found', 404, 'credit_account_not_found');
 
   const [transactionResult, holdResult, entitlementResult, auditResult, disputeResult, riskLimits] = await Promise.all([
@@ -992,7 +994,15 @@ async function listAdminCustomerCreditAccounts({ search, currencyCode, status, l
   const normalizedStatus = normalizeString(status, 20);
   if (normalizedSearch) {
     params.push(`%${normalizedSearch}%`);
+    if (contactRead.encrypted) {
+      const p=params.length;
+      params[p-1]=`%${normalizedSearch.replace(/[%_\\]/g,'\\$&')}%`;
+      const exact=contactRead.exactSearch(normalizedSearch,{alias:'u',param:p+1,fields:['email']});
+      filters.push(`(u.first_name ILIKE $${p} OR u.last_name ILIKE $${p} OR CAST(a.customer_id AS TEXT) ILIKE $${p} OR a.currency_code ILIKE $${p} OR a.status ILIKE $${p}${exact.clauses.length?' OR '+exact.clauses.join(' OR '):''})`);
+      params.push(...exact.params);
+    } else {
     filters.push(`(u.email ILIKE $${params.length} OR u.first_name ILIKE $${params.length} OR u.last_name ILIKE $${params.length} OR CAST(a.customer_id AS TEXT) ILIKE $${params.length} OR a.currency_code ILIKE $${params.length} OR a.status ILIKE $${params.length})`);
+    }
   }
   if (normalizedCurrency) {
     params.push(normalizedCurrency);
@@ -1023,7 +1033,7 @@ async function listAdminCustomerCreditAccounts({ search, currencyCode, status, l
   const { rows } = await pool.query(
     `SELECT a.id AS account_id, a.customer_id, a.currency_code, a.balance_cents,
             a.reserved_cents, a.status, a.ledger_version, a.last_posted_at, a.updated_at,
-            u.email, u.first_name, u.last_name, u.is_active, u.is_banned
+            ${contactRead.projectJoined(adminCreditCustomer)}, u.first_name, u.last_name, u.is_active, u.is_banned
        FROM oxsteed_credit_accounts a
        JOIN users u ON u.id = a.customer_id
       WHERE ${filters.join(' AND ')}
@@ -1032,7 +1042,8 @@ async function listAdminCustomerCreditAccounts({ search, currencyCode, status, l
     params
   );
   return {
-    accounts: rows.map(formatCustomerCreditAccount),
+    accounts: rows.map(row=>formatCustomerCreditAccount(contactRead.hydrateJoined(row,adminCreditCustomer))),
+    ...(contactRead.encrypted?{contact_search:{mode:'exact_email'}}:{}),
     total,
     limit: safeLimit,
     offset: safeOffset,
@@ -1328,7 +1339,15 @@ async function listEntitlements({ search, customerId, agreementId, status, limit
   const normalizedSearch = normalizeString(search, 120);
   if (normalizedSearch) {
     params.push(`%${normalizedSearch}%`);
+    if (contactRead.encrypted) {
+      const p=params.length;
+      params[p-1]=`%${normalizedSearch.replace(/[%_\\]/g,'\\$&')}%`;
+      const exact=contactRead.exactSearch(normalizedSearch,{alias:'u',param:p+1,fields:['email']});
+      filters.push(`(u.first_name ILIKE $${p} OR u.last_name ILIKE $${p} OR CAST(e.customer_id AS TEXT) ILIKE $${p} OR fr.display_name ILIKE $${p}${exact.clauses.length?' OR '+exact.clauses.join(' OR '):''})`);
+      params.push(...exact.params);
+    } else {
     filters.push(`(u.email ILIKE $${params.length} OR u.first_name ILIKE $${params.length} OR u.last_name ILIKE $${params.length} OR CAST(e.customer_id AS TEXT) ILIKE $${params.length} OR fr.display_name ILIKE $${params.length})`);
+    }
   }
   if (customerId) {
     params.push(customerId);
@@ -1353,7 +1372,7 @@ async function listEntitlements({ search, customerId, agreementId, status, limit
   params.push(safeOffset);
   const offsetParam = params.length;
   const { rows } = await pool.query(
-    `SELECT e.*, u.email, u.first_name, u.last_name,
+    `SELECT e.*, ${contactRead.projectJoined(adminCreditCustomer)}, u.first_name, u.last_name,
             a.partner_id, a.version AS agreement_version, a.status AS agreement_status,
             p.restaurant_id, p.settlement_currency_code,
             fr.display_name AS restaurant_name,
@@ -1369,7 +1388,7 @@ async function listEntitlements({ search, customerId, agreementId, status, limit
     params
   );
   const total = Number(rows[0]?.total_count || 0);
-  return { entitlements: rows.map(formatEntitlement), total, limit: safeLimit, offset: safeOffset, hasMore: safeOffset + rows.length < total };
+  return { entitlements: rows.map(row=>formatEntitlement(contactRead.hydrateJoined(row,adminCreditCustomer))), ...(contactRead.encrypted?{contact_search:{mode:'exact_email'}}:{}), total, limit: safeLimit, offset: safeOffset, hasMore: safeOffset + rows.length < total };
 }
 
 /**
@@ -1441,7 +1460,7 @@ async function listSettlements({ partnerId, status, currencyCode, cycleId, payou
                 WHEN au.display_name_preference = 'business_name' THEN COALESCE(ab.business_name, NULLIF(TRIM(COALESCE(au.first_name, '') || ' ' || COALESCE(au.last_name, '')), ''))
                 ELSE NULLIF(TRIM(COALESCE(au.first_name, '')), '')
               END,
-              au.email
+              ${contactRead.encrypted ? 'NULL' : 'au.email'}
             ) AS approver_name
        FROM oxsteed_credit_settlements s
        JOIN oxsteed_credit_partners p ON p.id = s.partner_id

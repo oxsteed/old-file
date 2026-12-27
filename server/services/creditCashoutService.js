@@ -1,4 +1,6 @@
 'use strict';
+const { userContactRead: contactRead } = require('../security/userContactRead');
+const cashoutContact=[{alias:'u',prefix:'cashout',fields:{email:'email'},deleted:'null'}];
 
 /**
  * Gated OxSteed Credit cash-out for helpers (decision #14, hardened for
@@ -605,11 +607,11 @@ async function processCashouts(limit = 50) {
 
 async function listHeldCashouts({ limit = 100 } = {}) {
   const { rows } = await pool.query(
-    `SELECT c.*, u.email FROM credit_cashout_requests c JOIN users u ON u.id = c.user_id
+    `SELECT c.*, ${contactRead.projectJoined(cashoutContact)} FROM credit_cashout_requests c JOIN users u ON u.id = c.user_id
       WHERE c.status = 'held_for_review' ORDER BY c.created_at LIMIT $1`,
     [Math.min(Math.max(Number(limit) || 100, 1), 500)]
   );
-  return rows.map((r) => ({ ...view(r), user_id: r.user_id, email: r.email, review_reason: r.review_reason, submit_attempts: Number(r.submit_attempts) }));
+  return rows.map(row=>contactRead.hydrateJoined(row,cashoutContact)).map((r) => ({ ...view(r), user_id: r.user_id, email: r.email, review_reason: r.review_reason, submit_attempts: Number(r.submit_attempts) }));
 }
 
 /** Oversight executor (two admins): release a held request for payout. */

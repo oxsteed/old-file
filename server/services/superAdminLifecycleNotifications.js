@@ -10,6 +10,7 @@
 // in-app and email (Resend) by default. Delivery is best-effort: a
 // notification failure must never roll back or fail the lifecycle change
 // itself, so every send is contained here and failures are logged.
+const { userContactRead: contactRead } = require('../security/userContactRead');
 const db = require('../db');
 const logger = require('../utils/logger');
 const { sendNotification } = require('./notificationService');
@@ -80,13 +81,13 @@ async function notifyOtherSuperAdmins({ event, targetUserId, actorId, extra = {}
   try {
     if (!COPY[event]) return { notified: 0, reason: 'unknown_event' };
     const { rows: targetRows } = await db.query(
-      'SELECT id, email, role FROM users WHERE id = $1',
+      `SELECT id, ${contactRead.project(['email'])}, role FROM users WHERE id = $1${contactRead.encrypted ? ' AND deleted_at IS NULL' : ''}`,
       [targetUserId],
     );
     if (!targetRows.length) return { notified: 0, reason: 'target_missing' };
-    const target = targetRows[0];
-    const { rows: actorRows } = await db.query('SELECT email FROM users WHERE id = $1', [actorId]);
-    const actor = actorRows[0]?.email || 'a super admin';
+    const target = contactRead.hydrate(targetRows[0], ['email']);
+    const { rows: actorRows } = await db.query(`SELECT ${contactRead.encrypted ? 'id, ' : ''}${contactRead.project(['email'])} FROM users WHERE id = $1${contactRead.encrypted ? ' AND deleted_at IS NULL' : ''}`, [actorId]);
+    const actor = contactRead.hydrate(actorRows[0], ['email'])?.email || 'a super admin';
     const { rows: recipients } = await db.query(
       `SELECT id FROM users
         WHERE role = 'super_admin' AND is_active = TRUE AND id <> $1`,
@@ -186,12 +187,12 @@ async function notifySuperAdminsOfPendingRequest({
   requestId, actionType, requestedBy, targetEmail = null, targetUserId = null, targetRole = null,
 }) {
   try {
-    const { rows: actorRows } = await db.query('SELECT email FROM users WHERE id = $1', [requestedBy]);
-    const actor = actorRows[0]?.email || 'A super admin';
+    const { rows: actorRows } = await db.query(`SELECT ${contactRead.encrypted ? 'id, ' : ''}${contactRead.project(['email'])} FROM users WHERE id = $1${contactRead.encrypted ? ' AND deleted_at IS NULL' : ''}`, [requestedBy]);
+    const actor = contactRead.hydrate(actorRows[0], ['email'])?.email || 'A super admin';
     let label = targetEmail;
     if (!label && targetUserId) {
-      const { rows } = await db.query('SELECT email, role FROM users WHERE id::text = $1', [String(targetUserId)]);
-      label = rows[0]?.email || 'an admin account';
+      const { rows } = await db.query(`SELECT ${contactRead.encrypted ? 'id, ' : ''}${contactRead.project(['email'])}, role FROM users WHERE id::text = $1${contactRead.encrypted ? ' AND deleted_at IS NULL' : ''}`, [String(targetUserId)]);
+      label = contactRead.hydrate(rows[0], ['email'])?.email || 'an admin account';
     }
     if (!label) label = 'an admin account';
     const action = PENDING_ACTION_LABELS[actionType] || 'an admin account change';

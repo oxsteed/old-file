@@ -7,13 +7,30 @@
  * be marked handed_off. Safe actions are idempotent and rate-limited:
  * resend email verification, requeue dead-lettered notifications.
  */
+const { userContactRead } = require('../security/userContactRead');
+const { withTransaction } = require('../utils/transaction');
 const db = require("../db");
 const AppError = require("../utils/appError");
 const events = require("./customer360Events");
 
 const RESEND_COOLDOWN_MINUTES = 10;
 
+// Strict scope is the actual canonical user, never a stale session email.
+async function strictRecipient(client, customerId, lock = false) {
+  const { rows: [row] } = await client.query(
+    `SELECT id, email_verified, ${userContactRead.project(['email'])} FROM users
+      WHERE id = $1 AND deleted_at IS NULL${lock ? ' FOR SHARE' : ''}`, [customerId]);
+  return row ? userContactRead.hydrate(row, ['email']) : null;
+}
 async function countFailed(customerId) {
+  if (userContactRead.encrypted) {
+    const user = await strictRecipient(db, customerId);
+    const [{rows:[m]}, {rows:[e]}] = await Promise.all([
+      db.query(`SELECT COUNT(*)::int AS n FROM message_notification_outbox WHERE recipient_id = $1 AND status = 'failed'`, [customerId]),
+      user ? db.query(`SELECT COUNT(*)::int AS n FROM support_email_outbox WHERE lower(recipient) = lower($1) AND status = 'failed'`, [user.email]) : Promise.resolve({rows:[{n:0}]}),
+    ]);
+    return {messageNotifications:m.n, supportEmails:e.n};
+  }
   const [{ rows: [m] }, { rows: [e] }] = await Promise.all([
     db.query(`SELECT COUNT(*)::int AS n FROM message_notification_outbox WHERE recipient_id = $1 AND status = 'failed'`, [customerId]),
     db.query(`SELECT COUNT(*)::int AS n FROM support_email_outbox o JOIN users u ON lower(u.email) = lower(o.recipient)
@@ -27,7 +44,10 @@ const PLAYBOOKS = Object.freeze({
     version: 1,
     steps: [
       { key: "check_unverified", kind: "check", async run({ customerId }) {
-        const { rows: [u] } = await db.query(`SELECT email IS NOT NULL AS has_email, email_verified IS TRUE AS verified FROM users WHERE id = $1`, [customerId]);
+        const current = userContactRead.encrypted ? await strictRecipient(db, customerId) : null;
+        const { rows: [u] } = userContactRead.encrypted
+          ? { rows: [current && { has_email: !!current.email, verified: current.email_verified === true }] }
+          : await db.query(`SELECT email IS NOT NULL AS has_email, email_verified IS TRUE AS verified FROM users WHERE id = $1`, [customerId]);
         if (!u?.has_email) return { stop: "no_email", result: { hasEmail: false } };
         if (u.verified) return { stop: "already_verified", result: { verified: true } };
         return { result: { verified: false } };
@@ -59,9 +79,17 @@ const PLAYBOOKS = Object.freeze({
       } },
       { key: "retry_support_emails", kind: "safe_action", grant: "manage_operations", async run({ customerId }) {
         // Only failed rows move back; the stored Resend idempotency key stops duplicates.
-        const { rows } = await db.query(
-          `UPDATE support_email_outbox o SET status = 'pending', attempts = 0, next_attempt_at = NOW(), locked_at = NULL, updated_at = NOW()
-             FROM users u WHERE u.id = $1 AND lower(u.email) = lower(o.recipient) AND o.status = 'failed' RETURNING o.id`, [customerId]);
+        const { rows } = userContactRead.encrypted
+          ? await withTransaction(db, async client => {
+              const current = await strictRecipient(client, customerId, true);
+              if (!current) return { rows: [] };
+              return client.query(
+                `UPDATE support_email_outbox o SET status = 'pending', attempts = 0, next_attempt_at = NOW(), locked_at = NULL, updated_at = NOW()
+                   WHERE lower(o.recipient) = lower($1) AND o.status = 'failed' RETURNING o.id`, [current.email]);
+            }, {operation:'customer360_retry_support_emails'})
+          : await db.query(
+              `UPDATE support_email_outbox o SET status = 'pending', attempts = 0, next_attempt_at = NOW(), locked_at = NULL, updated_at = NOW()
+                 FROM users u WHERE u.id = $1 AND lower(u.email) = lower(o.recipient) AND o.status = 'failed' RETURNING o.id`, [customerId]);
         return rows.length ? { result: { requeued: rows.length } } : { status: "skipped", result: { reason: "nothing_failed" } };
       } },
       { key: "confirm_delivery", kind: "manual" },

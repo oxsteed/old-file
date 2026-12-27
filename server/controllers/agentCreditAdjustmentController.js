@@ -1,4 +1,6 @@
 'use strict';
+const { userContactRead:contactRead }=require('../security/userContactRead');
+
 
 /**
  * Agent OxSteed Credit adjustments with a two-person rule.
@@ -738,7 +740,7 @@ async function listPendingAdjustments(req, res, next) {
       `SELECT ca.*,
               pu.first_name AS proposed_first_name,
               pu.last_name AS proposed_last_name,
-              pu.email AS proposed_email
+              ${contactRead.encrypted?'NULL AS proposed_email':'pu.email AS proposed_email'}
          FROM credit_adjustments ca
          LEFT JOIN users pu ON pu.id = ca.proposed_by
         WHERE ca.status = 'pending'
@@ -775,7 +777,7 @@ async function getAdjustment(req, res, next) {
       `SELECT ca.*,
               pu.first_name AS proposed_first_name,
               pu.last_name AS proposed_last_name,
-              pu.email AS proposed_email
+              ${contactRead.encrypted?'NULL AS proposed_email':'pu.email AS proposed_email'}
          FROM credit_adjustments ca
          LEFT JOIN users pu ON pu.id = ca.proposed_by
         WHERE ca.id = $1`,

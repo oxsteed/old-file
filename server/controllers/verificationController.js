@@ -1,3 +1,4 @@
+const { userContactRead: contactRead } = require('../security/userContactRead');
 const crypto = require('crypto');
 const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
 const fetch = require('node-fetch');
@@ -32,9 +33,9 @@ exports.initiateBackgroundCheck = async (req, res, next) => {
   try {
     const userId = req.user.id;
     const { rows: users } = await db.query(
-      'SELECT email, first_name, last_name, phone, zip_code FROM users WHERE id = $1', [userId]
+      `SELECT ${contactRead.encrypted ? 'id, ' + contactRead.project(['email', 'phone']) + ', first_name, last_name' : 'email, first_name, last_name, phone'}, zip_code FROM users WHERE id = $1${contactRead.encrypted ? ' AND deleted_at IS NULL' : ''}`, [userId]
     );
-    const user = users[0];
+    const user = contactRead.hydrate(users[0], ['email', 'phone']);
 
     // Check for existing pending/in-progress check
     const { rows: existing } = await db.query(
