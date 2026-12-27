@@ -1409,17 +1409,22 @@
     "contactHint": true,
     "wildcardHint": false
   },
+  "security/businessEinSuccessor.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
   "security/contactFields.js": {
     "status": "writer-or-audit-only",
     "contactHint": true,
     "wildcardHint": false
   },
-  "security/emailDigestSnapshotEncryption.js": {
+  "security/directQuoteChallengeZipEncryption.js": {
     "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
-  "security/directQuoteChallengeZipEncryption.js": {
+  "security/emailDigestSnapshotEncryption.js": {
     "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
@@ -1479,17 +1484,17 @@
     "contactHint": false,
     "wildcardHint": true
   },
+  "security/supportAiDraftBodyEncryption.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
   "security/supportTranscriptContentEncryption.js": {
     "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
   "security/translationRequestContentEncryption.js": {
-    "status": "not-contact-reader",
-    "contactHint": false,
-    "wildcardHint": false
-  },
-  "security/supportAiDraftBodyEncryption.js": {
     "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
@@ -1517,6 +1522,11 @@
   "security/userInternalClassification.js": {
     "status": "writer-or-audit-only",
     "contactHint": true,
+    "wildcardHint": true
+  },
+  "security/vehiclePlateSuccessor.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
     "wildcardHint": true
   },
   "services/access/accessAreas.js": {
