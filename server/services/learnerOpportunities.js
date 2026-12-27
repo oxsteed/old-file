@@ -1,4 +1,5 @@
 'use strict';
+const { mode: openingBackground } = require('../security/careerOpeningBackground');
 
 // Group 16 Slice 8f (826-830): Find opportunities — readiness match
 // (826), location filters (827), prerequisite gap display (828),
@@ -352,7 +353,7 @@ function publicOpeningSummary(opening) {
 // already map a null here to the same 404 as a missing opening.
 async function loadOpenOpening(client, openingId, { includePromoted = false } = {}) {
   const { rows } = await client.query(
-    `SELECT o.*
+    `SELECT ${openingBackground.projection('o')}
        FROM career_openings o
       WHERE o.id = $1
         AND o.status = 'open'
@@ -369,7 +370,7 @@ async function loadOpenOpening(client, openingId, { includePromoted = false } = 
 
 async function loadOpeningRow(client, openingId) {
   const { rows } = await client.query(
-    `SELECT o.*, CASE WHEN o.employer_type = 'platform' THEN 'OxSteed' ELSE b.business_name END AS employer_name
+    `SELECT ${openingBackground.projection('o')}, CASE WHEN o.employer_type = 'platform' THEN 'OxSteed' ELSE b.business_name END AS employer_name
        FROM career_openings o
        LEFT JOIN businesses b ON b.id = o.business_id
       WHERE o.id = $1`,

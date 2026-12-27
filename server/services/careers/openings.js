@@ -16,6 +16,7 @@ const { notifyApplicant } = require('./notify');
 const { isNycOpening, addBusinessDays } = require('./matching');
 const { attachResponseSpeed, employerSummary } = require('./searchExtras');
 
+const openingBackground = require('../../security/careerOpeningBackground');
 const PUBLIC_COLUMNS = `
   o.id, o.employer_type, o.business_id, o.slug, o.title, o.department,
   o.employment_type, o.path_stage, o.workplace_type, o.country_code, o.region, o.city,
@@ -473,6 +474,8 @@ async function postalCentroid(db, value) {
  * or requireHiringAccess (kind 'platform' or 'business').
  */
 async function saveOpening(db, { access, user, body, existing = null, employerType, businessId }) {
+  openingBackground.mode.preflight();
+  if (openingBackground.mode.dualWrite && existing) await openingBackground.validateLockedPrior(db, existing.id, {strict:openingBackground.mode.strictRead});
   const merged = applySettingDefaults(body, existing ? null : await loadSettings(db, businessId));
   const { value, errors } = parseOpening(merged, { existing, employerType });
   errors.throwIfAny();
@@ -572,7 +575,7 @@ async function saveOpening(db, { access, user, body, existing = null, employerTy
     if (requested === 'closed' && existing.status !== 'closed') sets.push('closed_at = NOW()');
     if (requested === 'filled' && existing.status !== 'filled') sets.push('filled_at = NOW()');
     ({ rows: [row] } = await db.query(
-      `UPDATE career_openings SET ${sets.join(', ')}, updated_at = NOW() WHERE id = $1 RETURNING *`,
+      `UPDATE career_openings SET ${sets.join(', ')}, updated_at = NOW() WHERE id = $1 RETURNING ${openingBackground.mode.projection()}`,
       [existing.id, ...keys.map((k) => cols[k])]
     ));
   } else {
@@ -585,9 +588,16 @@ async function saveOpening(db, { access, user, body, existing = null, employerTy
     ({ rows: [row] } = await db.query(
       `INSERT INTO career_openings (${keys.join(', ')}, published_at)
        VALUES (${keys.map((_, i) => `$${i + 1}`).join(', ')}, CASE WHEN $${keys.indexOf('status') + 1} = 'open' THEN NOW() ELSE NULL END)
-       RETURNING *`,
+       RETURNING ${openingBackground.mode.projection()}`,
       keys.map((k) => all[k])
     ));
+  }
+  if (openingBackground.mode.dualWrite) {
+    await openingBackground.write(db, row.id, cols);
+    // Return the exact saved domain values, not private storage metadata.
+    if (openingBackground.mode.strictRead) {
+      for (const field of openingBackground.FIELDS) row[field] = cols[field];
+    }
   }
   // NYC LL144: candidates get notice 10 business days before ranking.
   if (row.ai_ranking_enabled && isNycOpening(row) && row.status === 'open') {

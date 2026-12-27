@@ -1,4 +1,5 @@
 'use strict';
+const { mode: openingBackground } = require('../../../security/careerOpeningBackground');
 
 // AI résumé-to-job match (docs/careers/marketplace.md §9). Runs only when
 // CAREERS_AI_MATCH_ENABLED=true AND matching.rankingGate allows the opening
@@ -78,7 +79,7 @@ async function runMatch(db, { applicationId, actorId, generateImpl = generate })
   );
   if (!app) throw new AppError('Application not found', 404, 'not_found');
   if (!app.user_id || app.is_guest || app.anonymized_at) return { available: false, reason: 'no_profile' };
-  const { rows: [opening] } = await db.query('SELECT * FROM career_openings WHERE id = $1', [app.opening_id]);
+  const { rows: [opening] } = await db.query(`SELECT ${openingBackground.projection()} FROM career_openings WHERE id = $1`, [app.opening_id]);
   const gate = await rankingGate(db, opening);
   if (!gate.allowed) return { available: false, reason: gate.reason };
   const data = await buildInput(db, opening, app);

@@ -4,6 +4,8 @@
 
 const pool   = require('../db');
 const logger = require('../utils/logger');
+const { withTransaction } = require('../utils/transaction');
+const {addressMode,addressValue,rowIdText,businessIdText,validatePriorAddress}=require('../security/businessClientAddress');
 const { sendError, sendSuccess } = require('../utils/apiError');
 const {
   canAccessBusinessTeam,
@@ -63,6 +65,10 @@ function validatePayload(body, { partial = false } = {}) {
   if ('email' in body && body.email && String(body.email).length > MAX_EMAIL) {
     fields.email = `Email must be ${MAX_EMAIL} characters or fewer`;
   }
+  if (addressMode.dualWrite && 'address_line' in body) {
+    try { addressValue(body.address_line === '' || body.address_line === undefined ? null : body.address_line); }
+    catch { fields.address_line = 'Address must be text of 255 characters or fewer'; }
+  }
   if ('phone' in body && body.phone && String(body.phone).length > MAX_PHONE) {
     fields.phone = `Phone must be ${MAX_PHONE} characters or fewer`;
   }
@@ -94,6 +100,7 @@ exports.listBusinessClients = async (req, res) => {
     const access = await canAccessBusinessTeam(req.user.id, bizId);
     if (!access) return sendError(res, 403, 'Access denied', 'forbidden');
 
+    if (addressMode.strictRead) addressMode.preflight();
     const limit = Math.min(parseInt(req.query.limit, 10) || 50, 200);
     const offset = Math.max(parseInt(req.query.offset, 10) || 0, 0);
     const status = req.query.status;
@@ -135,7 +142,7 @@ exports.listBusinessClients = async (req, res) => {
     params.push(limit, offset);
     const { rows } = await pool.query(
       `SELECT bc.id, bc.business_id, bc.customer_id, bc.display_name,
-              bc.email, bc.phone, bc.address_line, bc.city, bc.state,
+              bc.email, bc.phone, ${addressMode.addressProjection('bc')}, bc.city, bc.state,
               bc.postal_code, bc.country, bc.status, bc.tags,
               bc.internal_notes, bc.preferred_contact,
               bc.lifetime_value_cents, bc.total_jobs, bc.last_job_at,
@@ -157,7 +164,7 @@ exports.listBusinessClients = async (req, res) => {
     );
 
     sendSuccess(res, {
-      clients: rows,
+      clients: rows.map(row=>addressMode.serialize(row)),
       total: countRows[0]?.total || 0,
       limit,
       offset,
@@ -200,22 +207,47 @@ exports.createBusinessClient = async (req, res) => {
       return sendError(res, 400, 'Validation failed', 'validation_failed', { fields: { customer_id: 'Customer not found' } });
     }
 
-    const { rows } = await pool.query(
-      `INSERT INTO business_clients (
-         business_id, customer_id, display_name, email, phone,
-         address_line, city, state, postal_code, country,
-         status, preferred_contact, internal_notes, tags, created_by
-       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
-       RETURNING *`,
-      [
-        bizId, customer_id || null, String(display_name).trim(),
-        email || null, phone || null, address_line || null,
-        city || null, state || null, postal_code || null, country || null,
-        status, preferred_contact || null, internal_notes || null,
-        sanitizeTags(tags), req.user.id,
-      ]
-    );
-    sendSuccess(res, { client: rows[0] }, 201);
+    const params = [
+      bizId, customer_id || null, String(display_name).trim(),
+      email || null, phone || null, address_line || null,
+      city || null, state || null, postal_code || null, country || null,
+      status, preferred_contact || null, internal_notes || null,
+      sanitizeTags(tags), req.user.id,
+    ];
+    let row;
+    if (addressMode.dualWrite) {
+      addressMode.preflight();
+      row = await withTransaction(pool, async db => {
+        const {rows:[allocated]} = await db.query(
+          "SELECT nextval(pg_get_serial_sequence('public.business_clients','id'))::text AS id"
+        );
+        const id = rowIdText(allocated?.id);
+        const address = addressMode.encoded(bizId, id, address_line || null);
+        const {rows:[created]} = await db.query(
+          `INSERT INTO business_clients (
+            business_id, customer_id, display_name, email, phone,
+            address_line, city, state, postal_code, country,
+            status, preferred_contact, internal_notes, tags, created_by, id, address_line_encrypted
+          ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
+          RETURNING ${addressMode.rowProjection({integrity:true})}`,
+          [...params,id,address.address_line_encrypted]
+        );
+        if (!created || rowIdText(created.id)!==id || businessIdText(created.business_id)!==businessIdText(bizId)) throw Error('Client address binding mismatch');
+        validatePriorAddress(created,{strict:true});
+        return addressMode.serialize(created);
+      }, 'create_business_client_address');
+    } else {
+      const {rows} = await pool.query(
+        `INSERT INTO business_clients (
+           business_id, customer_id, display_name, email, phone,
+           address_line, city, state, postal_code, country,
+           status, preferred_contact, internal_notes, tags, created_by
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
+         RETURNING ${addressMode.rowProjection()}`, params
+      );
+      row = addressMode.serialize(rows[0]);
+    }
+    sendSuccess(res, { client: row }, 201);
   } catch (err) {
     if (err.code === '23505') {
       return sendError(res, 409, 'This customer is already in your client list', 'duplicate_customer');
@@ -265,34 +297,63 @@ exports.updateBusinessClient = async (req, res) => {
     if ('customer_id' in body)    pushSet('customer_id', body.customer_id || null);
 
     // D-2171: non-manager updates reach only clients they can see.
-    let scopeClause = '';
-    const scopeParams = [];
-    if (!access.manager && !access.seesAll) {
-      scopeParams.push(req.user.id);
-      scopeClause = ` AND (created_by = $${params.length + 3}
+    const scopeParams = !access.manager && !access.seesAll ? [req.user.id] : [];
+    const scopeClause = param => scopeParams.length ? ` AND (created_by = $${param}
         OR EXISTS (SELECT 1 FROM business_appointments ba
-                    WHERE ba.business_id = business_clients.business_id AND ba.staff_id = $${params.length + 3}
+                    WHERE ba.business_id = business_clients.business_id AND ba.staff_id = $${param}
                       AND (ba.customer_id = business_clients.customer_id
-                           OR (business_clients.email IS NOT NULL AND LOWER(ba.customer_email) = LOWER(business_clients.email)))))`;
-    }
+                           OR (business_clients.email IS NOT NULL AND LOWER(ba.customer_email) = LOWER(business_clients.email)))))` : '';
     if (updates.length === 0) {
+      if (addressMode.strictRead) addressMode.preflight();
       const { rows: existing } = await pool.query(
-        `SELECT * FROM business_clients WHERE id = $1 AND business_id = $2 AND deleted_at IS NULL${scopeClause.replace(/\$(\d+)/g, '$3')}`,
+        `SELECT ${addressMode.rowProjection()} FROM business_clients WHERE id = $1 AND business_id = $2 AND deleted_at IS NULL${scopeClause(3)}`,
         [clientId, bizId, ...scopeParams]
       );
       if (!existing[0]) return sendError(res, 404, 'Client not found', 'not_found');
-      return sendSuccess(res, { client: existing[0] });
+      return sendSuccess(res, { client: addressMode.serialize(existing[0]) });
     }
 
-    params.push(clientId, bizId, ...scopeParams);
-    const { rows } = await pool.query(
-      `UPDATE business_clients SET ${updates.join(', ')}
-         WHERE id = $${params.length - scopeParams.length - 1} AND business_id = $${params.length - scopeParams.length} AND deleted_at IS NULL${scopeClause}
-         RETURNING *`,
-      params
-    );
-    if (!rows[0]) return sendError(res, 404, 'Client not found', 'not_found');
-    sendSuccess(res, { client: rows[0] });
+    let row;
+    const apply = async (db, integrity=false) => {
+      const whereStart=params.length+1;
+      const {rows:[updated]} = await db.query(
+        `UPDATE business_clients SET ${updates.join(', ')}
+           WHERE id = $${whereStart} AND business_id = $${whereStart+1} AND deleted_at IS NULL${scopeClause(whereStart+2)}
+           RETURNING ${addressMode.rowProjection({integrity})}`,
+        [...params,clientId,bizId,...scopeParams]
+      );
+      if (!updated) return null;
+      if (integrity) {
+        if (rowIdText(updated.id)!==rowIdText(clientId)||businessIdText(updated.business_id)!==businessIdText(bizId)) throw Error('Client address binding mismatch');
+        validatePriorAddress(updated,{strict:true});
+      }
+      return addressMode.serialize(updated);
+    };
+    if (addressMode.dualWrite) {
+      addressMode.preflight();
+      row = await withTransaction(pool, async db => {
+        // Lock only the authorized scope, then validate existing ciphertext
+        // before even an unrelated edit. Repeat scope on the final mutation.
+        const {rows:[prior]} = await db.query(
+          `SELECT id,business_id,address_line,address_line_encrypted FROM business_clients
+             WHERE id=$1 AND business_id=$2 AND deleted_at IS NULL${scopeClause(3)} FOR UPDATE`,
+          [clientId,bizId,...scopeParams]
+        );
+        if (!prior) return null;
+        if (rowIdText(prior.id)!==rowIdText(clientId)||businessIdText(prior.business_id)!==businessIdText(bizId)) throw Error('Client address binding mismatch');
+        const priorValue=validatePriorAddress(prior,{strict:addressMode.strictRead});
+        if ('address_line' in body || prior.address_line_encrypted==null) {
+          const value='address_line' in body ? body.address_line || null : priorValue;
+          const address=addressMode.encoded(prior.business_id,prior.id,value);
+          pushSet('address_line_encrypted',address.address_line_encrypted);
+        }
+        return apply(db,true);
+      }, 'update_business_client_address');
+    } else {
+      row = await apply(pool);
+    }
+    if (!row) return sendError(res, 404, 'Client not found', 'not_found');
+    sendSuccess(res, { client: row });
   } catch (err) {
     if (err.code === '23505') {
       return sendError(res, 409, 'This customer is already in your client list', 'duplicate_customer');

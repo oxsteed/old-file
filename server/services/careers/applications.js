@@ -1,5 +1,6 @@
 'use strict';
 const {userContactRead: contactRead}=require('../../security/userContactRead');
+const openingBackground = require('../../security/careerOpeningBackground');
 
 // Applying, withdrawing and the employer pipeline (careers spec §4.2,
 // §4.4, §7; fixes C-02, C-03, C-07, C-08, C-09, C-13, C-14, C-15).
@@ -476,7 +477,7 @@ const ROLE_SELECT = `
   a.*, o.employer_type, o.business_id, o.team_role AS opening_team_role, o.title AS opening_title,
   o.status AS opening_status, o.location_ids AS opening_location_ids, o.timezone AS opening_timezone,
   o.hide_identity_until_offer, o.currency_code AS opening_currency, o.compensation_min, o.compensation_max,
-  o.compensation_period AS opening_period, o.background_check_required, o.background_check_package,
+  o.compensation_period AS opening_period, o.background_check_required, ${openingBackground.mode.strictRead ? openingBackground.cipherProjection + "," : "o.background_check_package,"}
   o.employer_model AS opening_employer_model, o.required_credentials, o.preferred_credentials,
   o.required_languages, o.sponsorship_available, o.country_code AS opening_country, o.region AS opening_region,
   o.city AS opening_city, o.path_stage, o.job_role_code AS opening_job_role, o.created_by AS opening_created_by,
@@ -490,12 +491,13 @@ async function loadApplicationForEmployer(db, applicationId, { lock = false } = 
     `SELECT ${ROLE_SELECT}
        FROM career_applications a
        JOIN career_openings o ON o.id = a.opening_id
+       ${openingBackground.mode.join('o')}
        LEFT JOIN businesses b ON b.id = o.business_id
       WHERE a.id = $1 ${lock ? 'FOR UPDATE OF a' : ''}`,
     [applicationId]
   );
   if (!app) throw new AppError('Application not found', 404, 'not_found');
-  return app;
+  return openingBackground.attachApplicationConfig(app);
 }
 
 function openingView(app) {

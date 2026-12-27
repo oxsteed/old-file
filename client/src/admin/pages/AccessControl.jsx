@@ -461,7 +461,7 @@ function LicenseChip({ feature, t }) {
   const style = status === 'valid' ? 'bg-green-500/10 text-green-800 dark:text-green-300'
     : status === 'expiring_soon' ? 'bg-yellow-500/15 text-yellow-800 dark:text-yellow-300'
       : 'bg-red-500/10 text-red-700 dark:text-red-300';
-  return <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${style}`}>{t(`${K}.license.${status}`)}</span>;
+  return <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${style}`}>{status==='unavailable'?t('common.unavailable'):t(`${K}.license.${status}`)}</span>;
 }
 
 function FeatureRow({ feature, name, t, onLevel, onOpen, selected = false, onSelect }) {
@@ -1074,7 +1074,7 @@ function LicensesTab({ t, name, language, onOpen }) {
           <span className="min-w-[12rem] flex-1">
             <span className="block text-sm font-semibold text-gray-900 dark:text-white">{name(r.key)}</span>
             <span className={`text-xs ${muted}`}>
-              {r.license?.number ? `${r.license.type} · ${r.license.number} · ${r.license.region}${r.license.expiresAt ? ` · ${t(`${K}.license.expires`, { date: formatDate(r.license.expiresAt, language) })}` : ''}` : t(`${K}.license.noRecord`)}
+              {r.license?.number ? `${r.license.type} · ${r.license.number} · ${r.license.region}${r.license.expiresAt ? ` · ${t(`${K}.license.expires`, { date: formatDate(r.license.expiresAt, language) })}` : ''}` : r.license?.status==='unavailable'?t('common.unavailable'):t(`${K}.license.noRecord`)}
             </span>
           </span>
           <LicenseChip feature={{ requiresLicense: true, license: r.license }} t={t} />

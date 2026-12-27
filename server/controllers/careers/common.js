@@ -13,6 +13,7 @@ const {
 } = require('../../services/careers/access');
 const { loadApplicationForEmployer, applicationInScope, openingView } = require('../../services/careers/applications');
 
+const { mode: openingBackground } = require('../../security/careerOpeningBackground');
 const handle = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 const tx = (fn, name = 'careers') => withTransaction(pool, fn, name);
 
@@ -59,7 +60,7 @@ async function businessAccess(req, { agencyPermission = null } = {}) {
 
 async function loadOpeningRow(db, id, { lock = false } = {}) {
   if (!/^\d+$/.test(String(id))) throw new AppError('Opening not found', 404, 'not_found');
-  const { rows: [row] } = await db.query(`SELECT * FROM career_openings WHERE id = $1 ${lock ? 'FOR UPDATE' : ''}`, [id]);
+  const { rows: [row] } = await db.query(`SELECT ${openingBackground.select('o')} FROM career_openings o ${openingBackground.join('o')} WHERE o.id = $1 ${lock ? 'FOR UPDATE OF o' : ''}`, [id]);
   if (!row) throw new AppError('Opening not found', 404, 'not_found');
   return row;
 }
@@ -68,7 +69,7 @@ async function loadOpeningRow(db, id, { lock = false } = {}) {
 async function openingWithAccess(db, req, id, { write = true, lock = false } = {}) {
   const opening = await loadOpeningRow(db, id, { lock });
   const access = await assertCanManageOpening(requireUser(req), opening, { db, write });
-  return { opening, access };
+  return { opening: openingBackground.hydrate(opening), access };
 }
 
 /** Application + access for the employer pipeline (C-01, C-02). */

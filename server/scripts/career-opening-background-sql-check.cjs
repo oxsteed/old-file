@@ -1,0 +1,53 @@
+'use strict';
+// Disposable in-memory PostgreSQL-compatible fixture, never reads DATABASE_URL.
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const {PGlite}=require(process.env.PGLITE_MODULE||'@electric-sql/pglite');
+const {generateExplicitKeyring}=require('../utils/encryptionKeyring');
+const bg=require('../security/careerOpeningBackground'),maintenance=require('../security/careerOpeningBackgroundMaintenance');
+const env={OXSTEED_KEK:'31'.repeat(32)};
+env.OXSTEED_DEK_KEYRING=JSON.stringify(generateExplicitKeyring({newKekHex:env.OXSTEED_KEK,version:'fixture'}));
+const read=n=>fs.readFileSync(path.join(__dirname,'../migrations',n),'utf8');
+const base=read('531_career_hiring.sql'),phase=read('20261026170000_careers_phase0_fixes.sql'),market=read('20261110150000_careers_marketplace.sql');
+const migration=read('20261227034600_career_opening_background_encryption.sql');
+const extract=(sql,regex)=>{const m=sql.match(regex);assert(m);return m[0];};
+(async()=>{
+ const pg=new PGlite();
+ try{
+  await pg.exec('CREATE TABLE businesses(id INTEGER PRIMARY KEY); CREATE TABLE users(id UUID PRIMARY KEY); CREATE TABLE geo_postal_centroids(id INTEGER PRIMARY KEY); INSERT INTO businesses VALUES(7),(8);');
+  await pg.exec(extract(base,/CREATE TABLE IF NOT EXISTS career_openings \([\s\S]*?\n\);/));
+  await pg.exec(extract(phase,/ALTER TABLE career_openings\s+ADD COLUMN IF NOT EXISTS path_stage[\s\S]*?;/));
+  await pg.exec(extract(phase,/ALTER TABLE career_openings\s+ADD COLUMN IF NOT EXISTS search_tsv[\s\S]*?;/));
+  await pg.exec(extract(market,/ALTER TABLE career_openings\s+ADD COLUMN IF NOT EXISTS industry[\s\S]*?;/));
+  await pg.exec(migration);await pg.exec(migration);
+  const db={query:async(sql,p=[])=>{const result=await pg.query(sql,p);return {...result,rowCount:result.affectedRows??result.rows.length};}};
+  const id='9007199254740993',other='9007199254740994';
+  await db.query("INSERT INTO career_openings(id,employer_type,business_id,slug,title,background_check_package,background_check_reason) VALUES ($1,'business',7,'fixture','Fixture',$3,$4),($2,'business',8,'foreign','Foreign',NULL,'')",[id,other,'  opaque/Package  ','reason']);
+  const before=await db.query('SELECT updated_at,status,title FROM career_openings WHERE id=$1',[id]);
+  assert.equal((await maintenance.backfill(db,{env})).before,2);
+  assert.equal((await maintenance.backfill(db,{apply:true,env,batchSize:1,maxBatches:10})).copied,2);
+  const report=await maintenance.verify(db,{env,batchSize:1,maxBatches:10});
+  assert.equal(report.zeroOpeningBackgroundCoverageDebt,true);assert.equal(report.authenticatedNulls,1);
+  assert.equal(report.authenticatedStrings,3);assert.equal(report.activeCiphertexts,4);
+  assert.deepEqual((await db.query('SELECT updated_at,status,title FROM career_openings WHERE id=$1',[id])).rows,before.rows);
+  const strict=bg.createMode({dualWrite:true,strictRead:true});
+  const raw=(await db.query(`SELECT ${strict.select('o')} FROM career_openings o ${strict.join('o')} WHERE o.id=$1 AND o.business_id=$2`,[id,7])).rows[0];
+  assert(!('background_check_package' in raw));assert.equal(strict.hydrate(raw,env).background_check_package,'  opaque/Package  ');
+  assert.equal((await db.query(`SELECT ${strict.select('o')} FROM career_openings o ${strict.join('o')} WHERE o.id=$1 AND o.business_id=$2`,[id,8])).rows.length,0);
+  assert.throws(()=>strict.hydrate({...raw,id:other},env));
+  await pg.exec('BEGIN');await bg.validateLockedPrior(db,id,{strict:true,env});
+  await db.query('UPDATE career_openings SET background_check_reason=$2 WHERE id=$1',[id,'new reason']);
+  await bg.write(db,id,{background_check_package:'  opaque/Package  ',background_check_reason:'new reason'},env);await pg.exec('ROLLBACK');
+  assert.equal((await maintenance.verify(db,{env})).zeroOpeningBackgroundCoverageDebt,true);
+  await db.query('UPDATE career_openings SET title=$2 WHERE id=$1',[id,'Other title']);
+  assert.equal((await maintenance.verify(db,{env})).zeroOpeningBackgroundCoverageDebt,true);
+  await db.query('UPDATE career_openings SET background_check_reason=$2 WHERE id=$1',[id,'changed by old writer']);
+  assert.equal((await maintenance.verify(db,{env})).missing,1);
+  assert.equal((await maintenance.backfill(db,{env,apply:true})).copied,1);
+  await db.query("UPDATE career_opening_background_private SET background_check_reason_encrypted='corrupt' WHERE opening_id=$1",[id]);
+  await pg.exec('BEGIN');await assert.rejects(bg.validateLockedPrior(db,id,{env}));await pg.exec('ROLLBACK');
+  assert.equal((await maintenance.verify(db,{env})).invalid,1);
+  assert.equal((await maintenance.verify(db,{env,batchSize:1,maxBatches:1})).complete,false);
+  await db.query('DELETE FROM career_openings WHERE id=$1',[id]);assert.equal((await db.query('SELECT * FROM career_opening_background_private WHERE opening_id=$1',[id])).rows.length,0);
+  console.log('PASS actual PostgreSQL opening schema, migration rerun, exact bounded sidecar census, scoped strict projection, staged atomic rollback, stale legacy invalidation, corrupt mutation rejection, partial proof and FK cascade');
+ }finally{await pg.close();}
+})().catch(e=>{console.error(e.message);process.exitCode=1});

@@ -101,6 +101,8 @@ const ENCRYPTED_COLUMNS = new Set([
   'public.background_checks.checkr_candidate_id_encrypted',
   'public.background_checks.checkr_invitation_id_encrypted',
   'public.background_checks.checkr_report_id_encrypted',
+  // Composite tenant + BIGSERIAL binding; dedicated owner rotation.
+  'public.business_clients.address_line_encrypted',
 ]);
 
 /**
@@ -132,6 +134,12 @@ const OVERRIDES = {
   'public.customer_saved_locations.entry_instructions_present': ['O1', 'plaintext-justified', 'Operational presence bit distinguishes null from empty entry instructions; not content'],
   'public.customer_saved_locations.private_notes_present': ['O1', 'plaintext-justified', 'Operational presence bit distinguishes null from empty owner note; not content'],
   'public.customer_saved_locations.location_encryption_version': ['O1', 'plaintext-justified', 'Closed envelope coverage/version marker; not location or text'],
+  'public.business_clients.address_line': ['S2', 'plaintext-debt', 'phase2-address: staged typed row+business-bound ciphertext; retain legacy until owner proof and separate removal'],
+  'public.platform_feature_licenses.license_number_encrypted': ['S2', 'encrypted', 'Identity DEK v2 envelope bound to feature-key row; staged only, source gates off until immutable audit-mirror protection and owner proof, legacy license number remains debt.'],
+  'public.user_legal_acceptances.signature_first_name_encrypted': ['S2', 'encrypted', 'Staged v2 identity envelope for exact independent nullable signature evidence; row/subject/document/version bound; source OFF pending audit and schema proof.'],
+  'public.user_legal_acceptances.signature_last_name_encrypted': ['S2', 'encrypted', 'Staged v2 identity envelope for exact independent nullable signature evidence; row/subject/document/version bound; source OFF pending audit and schema proof.'],
+  'public.user_legal_acceptances.first_name_encrypted': ['S3', 'encrypted', 'Staged v2 identity envelope for exact independent nullable signature evidence; row/subject/document/version bound; source OFF pending audit and schema proof.'],
+  'public.user_legal_acceptances.last_name_encrypted': ['S3', 'encrypted', 'Staged v2 identity envelope for exact independent nullable signature evidence; row/subject/document/version bound; source OFF pending audit and schema proof.'],
   'public.ccpa_data_requests.erasure_verified_subject_id': ['O1', 'plaintext-justified', 'Immutable operational subject UUID for exact authorized erasure request and job binding after user foreign key is nulled; no contact, identity document or credential.'],
   'public.ccpa_data_requests.erasure_verified_at': ['O1', 'plaintext-justified', 'Operational timestamp of successful subject reauthentication for erasure audit; no secret or user content.'],
   'public.ccpa_data_requests.erasure_verification_method': ['O1', 'plaintext-justified', 'Check-constrained closed service-owned account_reauth proof method; no credential or identity evidence stored.'],
@@ -188,8 +196,12 @@ const OVERRIDES = {
   'public.background_checks.checkr_report_id_present': ['O1', 'plaintext-justified', 'Nullable operational ciphertext coverage/presence marker; no provider identifier value'],
   'public.users.background_check_id': ['S2', 'plaintext-debt', 'phase2-background: dormant legacy canonical provider ID; owner-only sidecar archive staged, retain debt until external-consumer and separate removal proof'],
   'public.users.background_check_report_id': ['S2', 'plaintext-debt', 'phase2-background: dormant legacy canonical provider ID; owner-only sidecar archive staged, retain debt until external-consumer and separate removal proof'],
+  'public.career_opening_background_private.opening_id': ['O1','plaintext-justified','Opening row identifier and FK for authenticated private configuration'],
+  'public.career_opening_background_private.background_check_package_encrypted': ['S2','encrypted','Authenticated per-opening background package, typed nullable v2 envelope; phase2-background'],
+  'public.career_opening_background_private.background_check_reason_encrypted': ['S2','encrypted','Authenticated per-opening background compliance reason, typed nullable v2 envelope; phase2-background'],
   'public.lender_profiles.stripe_bank_payment_method_id': ['S2', 'plaintext-debt', 'phase2-payroll-payout: field-encrypt per spec section 6.4'],
   'public.verify_audit_log.detail': ['S3', 'plaintext-debt', 'phase-jsonb: writer encrypts S2/S3 values per value and fails closed on S1/unknown keys (D-2508); legacy rows dual-read until the JSONB sweep converts them'],
+  'public.writing_style_guides.terms_strict_encrypted': ['S3', 'encrypted', 'phase-jsonb: strict authenticated typed terms envelope bound to exact guide ID and stable personal/business scope; operational metadata outside; additive staging only', 'strict-envelope-staged-source-off'],
   'public.writing_style_guides.terms': ['S3', 'plaintext-debt', 'phase-jsonb: writer encrypts owner-typed terms whole under the jsonb DEK (D-2643); legacy plaintext arrays dual-read until the JSONB sweep converts them'],
   // Phase 2 checkpoint 2A (spec 6.5): client secrets and the dead
   // api_webhook_secret are nulled by migration and CHECK-blocked from
@@ -467,8 +479,8 @@ function classifyColumn(table, column, type) {
   const isTime = /\b(timestamp|timestamptz|date|time)\b/.test(type || '');
 
   if (OVERRIDES[key]) {
-    const [cls, protection, note] = OVERRIDES[key];
-    return { class: cls, protection, note, jsonb: isJsonb };
+    const [cls, protection, note, keyPathStatus] = OVERRIDES[key];
+    return { class: cls, protection, note, jsonb: isJsonb, ...(isJsonb && keyPathStatus ? {keyPathStatus} : {}) };
   }
   if (ENCRYPTED_COLUMNS.has(key)) {
     return { class: 'S1', protection: 'encrypted', note: 'v2 envelope via utils/encryption; legacy v1 swept by rotation sweeper', jsonb: isJsonb };
@@ -604,7 +616,7 @@ function buildRegistry(inventory = inventoryFromMigrations()) {
       const type = columns.get(column);
       const c = classifyColumn(table, column, type);
       entry[column] = c.jsonb
-        ? [c.class, c.protection, c.note, { jsonb: true, keyPathStatus: 'unclassified-pending-jsonb-phase' }]
+        ? [c.class, c.protection, c.note, { jsonb: true, keyPathStatus: c.keyPathStatus || 'unclassified-pending-jsonb-phase' }]
         : [c.class, c.protection, c.note];
       summary.columns += 1;
       if (c.jsonb) summary.jsonbColumns += 1;

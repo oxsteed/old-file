@@ -6,6 +6,9 @@ const pool = require('../db');
 const logger = require('../utils/logger');
 const { AppError } = require('../middleware/errorHandler');
 const { validate, rules } = require('../utils/validate');
+const signatureActivation = require('../security/legalSignatureActivation');
+const { projectSignatures, hydrateSignatures, assertSignatureAuditAvailable } = require('../security/legalSignatureFields');
+const { insertAcceptance, restoreAcceptance } = require('../services/legalSignatureStore');
 const { TERMS_CONFIG } = require('../constants/termsConfig');
 
 const VALID_DOCUMENT_TYPES = [
@@ -114,7 +117,7 @@ async function recordAcceptance(req, res, next) {
     // Revoked rows (deleted_at set) are not active acceptances: they must
     // neither report alreadyAccepted nor block a fresh acceptance.
     const existing = await pool.query(
-      'SELECT id FROM user_legal_acceptances WHERE user_id = $1 AND document_type = $2 AND version_number = $3 AND deleted_at IS NULL',
+      `SELECT ${signatureActivation.strictRead ? 'id, user_id, document_type, version_number, '+projectSignatures() : 'id'} FROM user_legal_acceptances WHERE user_id = $1 AND document_type = $2 AND version_number = $3 AND deleted_at IS NULL`,
       [userId, documentType, versionNumber]
     );
 
@@ -123,6 +126,7 @@ async function recordAcceptance(req, res, next) {
     const consentType = DOCUMENT_TO_CONSENT_TYPE[documentType] || null;
 
     if (existing.rows.length > 0) {
+      if(signatureActivation.strictRead) hydrateSignatures(existing.rows[0]);
       // Domain 7 #14: an active acceptance with no consent row (written
       // before this sync existed, or via the other store) still gates the
       // user out. Repair the missing consent on re-accept instead of
@@ -149,36 +153,18 @@ async function recordAcceptance(req, res, next) {
       [userId, documentType, versionNumber]
     );
 
+    // New evidence would be mirrored into immutable audit metadata.
+    // Keep the entire mutation blocked in hypothetical staged mode until
+    // that protection and the existing fresh-accept schema are reviewed.
+    assertSignatureAuditAvailable();
+    const input = { userId, documentType, versionNumber, firstName, lastName, ipAddress, userAgent };
     let result;
     if (revoked.rows.length > 0) {
-      result = await pool.query(
-        `UPDATE user_legal_acceptances
-         SET deleted_at = NULL, first_name = $4, last_name = $5, ip_address = $6, user_agent = $7,
-             accepted_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
-         WHERE id = $1 AND user_id = $2 AND document_type = $3
-         RETURNING id, accepted_at`,
-        [revoked.rows[0].id, userId, documentType, firstName, lastName, ipAddress, userAgent]
-      );
-      // A concurrent re-accept could have reactivated the row first; fall
-      // through to a plain insert only if this update matched nothing, and
-      // let the unique index guard any remaining race.
-      if (result.rows.length === 0) {
-        result = await pool.query(
-          `INSERT INTO user_legal_acceptances
-           (user_id, document_type, version_number, first_name, last_name, ip_address, user_agent, accepted_at)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, CURRENT_TIMESTAMP)
-           RETURNING id, accepted_at`,
-          [userId, documentType, versionNumber, firstName, lastName, ipAddress, userAgent]
-        );
-      }
+      result = await restoreAcceptance(pool, { ...input, id: revoked.rows[0].id });
+      // Preserve the existing fallback + unique index handling.
+      if (result.rows.length === 0) result = await insertAcceptance(pool, input);
     } else {
-      result = await pool.query(
-        `INSERT INTO user_legal_acceptances
-         (user_id, document_type, version_number, first_name, last_name, ip_address, user_agent, accepted_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, CURRENT_TIMESTAMP)
-         RETURNING id, accepted_at`,
-        [userId, documentType, versionNumber, firstName, lastName, ipAddress, userAgent]
-      );
+      result = await insertAcceptance(pool, input);
     }
 
     const acceptance = result.rows[0];
@@ -229,7 +215,7 @@ async function getUserAcceptances(req, res, next) {
 
     if (!userId) throw new AppError('Authentication required', 401, 'unauthorized');
 
-    let query = 'SELECT * FROM user_legal_acceptances WHERE user_id = $1 AND deleted_at IS NULL';
+    let query = `SELECT id, user_id, document_type, version_number, ip_address, user_agent, accepted_at, created_at, ${projectSignatures()} FROM user_legal_acceptances WHERE user_id = $1 AND deleted_at IS NULL`;
     const params = [userId];
 
     if (documentType) {
@@ -245,7 +231,7 @@ async function getUserAcceptances(req, res, next) {
 
     res.json({
       success: true,
-      acceptances: result.rows.map(row => ({
+      acceptances: result.rows.map(row => hydrateSignatures(row)).map(row => ({
         id: row.id,
         documentType: row.document_type,
         versionNumber: row.version_number,
@@ -278,7 +264,7 @@ async function getAcceptanceHistory(req, res, next) {
     }
 
     const result = await pool.query(
-      `SELECT * FROM user_legal_acceptances
+      `SELECT id, user_id, document_type, version_number, accepted_at, ip_address, ${projectSignatures()} FROM user_legal_acceptances
        WHERE user_id = $1 AND document_type = $2 AND deleted_at IS NULL
        ORDER BY accepted_at DESC`,
       [userId, documentType]
@@ -287,7 +273,7 @@ async function getAcceptanceHistory(req, res, next) {
     res.json({
       success: true,
       documentType,
-      history: result.rows.map(row => ({
+      history: result.rows.map(row => hydrateSignatures(row)).map(row => ({
         versionNumber: row.version_number,
         acceptedAt: row.accepted_at,
         firstName: row.first_name,
@@ -317,7 +303,7 @@ async function listAllAcceptances(req, res, next) {
     }
 
     let countQuery = 'SELECT COUNT(*) as total FROM user_legal_acceptances ula JOIN users u ON ula.user_id = u.id WHERE ula.deleted_at IS NULL';
-    let dataQuery = `SELECT ula.*, ${contactRead.projectJoined(legalContact)}, u.first_name as user_first_name, u.last_name as user_last_name
+    let dataQuery = `SELECT ula.id, ula.user_id, ula.document_type, ula.version_number, ula.ip_address, ula.accepted_at, ula.created_at, ${projectSignatures('ula')}, ${contactRead.projectJoined(legalContact)}, u.first_name as user_first_name, u.last_name as user_last_name
                     FROM user_legal_acceptances ula
                     JOIN users u ON ula.user_id = u.id
                     WHERE ula.deleted_at IS NULL`;
@@ -402,7 +388,7 @@ async function listAllAcceptances(req, res, next) {
     res.json({
       success: true,
       ...(contactRead.encrypted?{contact_search:{mode:'exact_email'}}:{}),
-      acceptances: dataResult.rows.map(row=>contactRead.hydrateJoined(row,legalContact)).map(row => ({
+      acceptances: dataResult.rows.map(row=>hydrateSignatures(contactRead.hydrateJoined(row,legalContact))).map(row => ({
         id: row.id,
         userId: row.user_id,
         userEmail: row.email,
@@ -623,7 +609,7 @@ async function revokeAcceptance(req, res, next) {
     }
 
     const acceptanceResult = await pool.query(
-      'SELECT * FROM user_legal_acceptances WHERE id = $1',
+      'SELECT id, user_id, document_type, version_number, deleted_at FROM user_legal_acceptances WHERE id = $1',
       [acceptanceId]
     );
 
