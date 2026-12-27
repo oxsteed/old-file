@@ -9,7 +9,9 @@ contract, session expiry policy, or any account.
   session row is active and within its stored deadlines. The conditional
   update is atomic; legacy nullable revocation/deadline fields preserve
   their existing compatibility. No other credential can replace the
-  accepted refresh session's owner. The claim and all-user DB updates
+  accepted refresh session's owner. A live refresh hash claim must match
+  exactly one row; ambiguous historical records roll back before any
+  user-level or revocation-store change. The claim and all-user DB updates
   share a transaction; the global revocation marker is recorded before
   committing, with rollback on a store failure so a still-current
   refresh can retry. On the bearer path the global marker precedes the
@@ -33,7 +35,7 @@ contract, session expiry policy, or any account.
   impersonation termination remains unchanged.
 
 Synthetic actual Express route regression and existing auth/session,
-CSRF and support logout tests: 109/109 across seven suites. Actual
+CSRF and support logout tests: 111/111 across seven suites. Actual
 fresh embedded PostgreSQL fixture verified conditional update current
 row one-time claim, expiry/revocation refusal, nullable compatibility
 transaction rollback/retry and unaffected other row. No live signouts, real tokens/accounts,

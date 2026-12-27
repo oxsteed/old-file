@@ -130,6 +130,24 @@ test('unmatched refresh does not block a different independently current bearer'
  expect(revocation.revokeRefreshToken).not.toHaveBeenCalled();
  expect(clear).toHaveBeenCalledWith(B);
 });
+test.each([A,B])('ambiguous refresh claim rolls back without revocation or scope mutation (%s)',async(secondUser)=>{
+ const firstCsrf=await csrf.getOrGenerateToken(A,SA);
+ const secondCsrf=await csrf.getOrGenerateToken(secondUser,SB);
+ mockQuery.mockImplementation(async(sql)=>{
+  if(String(sql).includes('WHERE refresh_token')) return {rows:[live(),live({id:'2',user_id:secondUser,csrf_sid:SB})]};
+  return {rows:[]};
+ });
+ const res=await request(app()).post('/api/auth/logout').set('Authorization','Bearer '+access(B,SB)).send({refreshToken:refresh});
+ expect(res.status).toBe(500);
+ expect(res.body).toEqual({error:'Logout failed'});
+ expect(mockQuery.mock.calls.map(([sql])=>sql)).toContain('ROLLBACK');
+ expect(mockQuery.mock.calls.map(([sql])=>sql)).not.toContain('COMMIT');
+ expectNoAuthority();
+ expect(revocation.revokeRefreshToken).not.toHaveBeenCalled();
+ expect(revocation.isRevoked).not.toHaveBeenCalled();
+ expect(await csrf.validateToken(A,firstCsrf,SA)).toBe(true);
+ expect(await csrf.validateToken(secondUser,secondCsrf,SB)).toBe(true);
+});
 test('refresh global marker failure rolls back actual transaction wrapper; valid retry can complete',async()=>{
  let active=true,claimed=false;
  mockQuery.mockImplementation(async(sql)=>{

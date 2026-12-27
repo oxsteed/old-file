@@ -1381,6 +1381,9 @@ async function logout(req, res) {
           [hashedToken]
         );
         if (!invalidateRows.length) return null;
+        // Older schemas do not guarantee hash uniqueness. Ambiguous live
+        // claims must roll back before any account-level or store mutation.
+        if (invalidateRows.length !== 1) throw new Error('Invalid session authority');
         const row = invalidateRows[0];
         // Review P1-116: cookie-only logout ends every session for the user.
         if (row.user_id) {
