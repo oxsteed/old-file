@@ -1,5 +1,6 @@
 'use strict';
 const {backfillBackgroundChecks,verifyBackgroundChecks}=require('../security/backgroundCheckBackfill');
+const {requireExplicitBackgroundKeys}=require('../security/backgroundCheckIdentity');
 function parseArgs(args){
   const modes=args.filter(arg=>['--dry-run','--verify','--apply'].includes(arg));
   if(modes.length!==1)throw Error('Choose exactly one mode');
@@ -20,6 +21,7 @@ async function main(args=process.argv.slice(2)){
   let db;
   try{
     const {mode,opts}=parseArgs(args);
+    if(mode!=='--dry-run')requireExplicitBackgroundKeys();
     db=require('../db');
     const report=mode==='--verify'?await verifyBackgroundChecks(db,opts):await backfillBackgroundChecks(db,{...opts,apply:mode==='--apply'});
     console.log(JSON.stringify(report));

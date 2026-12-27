@@ -1,7 +1,7 @@
 'use strict';
 
-const {encryptValue,decryptValue}=require('../utils/encryptionKeyring');
-const {blindIndex}=require('../utils/blindIndex');
+const {encryptValue,decryptValue,loadKeyring,bootstrapKeyId}=require('../utils/encryptionKeyring');
+const {blindIndex,blindIndexKeySource}=require('../utils/blindIndex');
 const {BACKGROUND_CHECK_STRICT_READ}=require('./backgroundCheckReadActivation');
 const FIELDS=Object.freeze(['checkr_candidate_id','checkr_invitation_id','checkr_report_id']);
 const CANDIDATE=FIELDS[0];
@@ -25,7 +25,27 @@ function encodeField(id,field,value,env=process.env){
     ...(field===CANDIDATE?{[field+'_blind_index']:candidateIndex(exact,env)}:{}),
   };
 }
+// An owner proof is meaningful only under the actual explicit-wrapped KEK
+// and dedicated blind-index key. Return identifiers/mode only, never DEKs,
+// KEK, HMAC key, fingerprints or wrapped key material.
+function requireExplicitBackgroundKeys(env=process.env) {
+  const ring=loadKeyring(env);
+  const active=ring.activeByPurpose.get('background');
+  if(ring.mode!=='explicit-wrapped'||ring.kekSource!=='OXSTEED_KEK'||!active||active.keyId===bootstrapKeyId('background')||blindIndexKeySource(env)!=='dedicated'){
+    throw Error('Background owner proof requires explicit-wrapped keys, OXSTEED_KEK, non-bootstrap active background key and dedicated blind-index key');
+  }
+  const probe=encodeField(1,CANDIDATE,'background-owner-key-proof',env);
+  if(!probe[CANDIDATE+'_encrypted'].startsWith('v2.'+active.keyId+'.')||
+     decryptValue(probe[CANDIDATE+'_encrypted'],binding(1,CANDIDATE),env)!=='background-owner-key-proof'||
+     !/^[a-f0-9]{64}$/.test(probe[CANDIDATE+'_blind_index']))throw Error('Background owner key proof failed');
+  return {
+    keyringMode:ring.mode,kekSource:ring.kekSource,blindIndexKeySource:'dedicated',
+    activeBackgroundKeyId:active.keyId,
+    retiredBackgroundKeyIds:[...ring.keys.values()].filter(k=>k.purpose==='background'&&k.status==='retired').map(k=>k.keyId).sort(),
+  };
+}
 function preflightBackgroundIdentity(env=process.env){
+  if(BACKGROUND_CHECK_STRICT_READ)requireExplicitBackgroundKeys(env);
   // Before external candidate creation, prove the keyring + candidate BI work.
   const probe=encodeField(1,CANDIDATE,'background-fixture-probe',env);
   if(decryptValue(probe[CANDIDATE+'_encrypted'],binding(1,CANDIDATE),env)!=='background-fixture-probe')throw Error('Background encryption unavailable');
@@ -59,6 +79,7 @@ function lookupColumns(){
   return ['id','user_id',...(BACKGROUND_CHECK_STRICT_READ?[]:FIELDS),...STORAGE].join(', ');
 }
 async function insertBackgroundCheck(db,{userId,candidateId,invitationId},env=process.env){
+  if(BACKGROUND_CHECK_STRICT_READ)requireExplicitBackgroundKeys(env);
   // Allocate the actual SERIAL id before generating AAD; the sequence retains
   // its existing semantics, including harmless gaps after failed inserts.
   const {rows:[allocated]}=await db.query("SELECT nextval(pg_get_serial_sequence('public.background_checks','id'))::integer AS id");
@@ -69,6 +90,7 @@ async function insertBackgroundCheck(db,{userId,candidateId,invitationId},env=pr
   await db.query(`INSERT INTO background_checks(id,user_id,status,${keys.join(',')}) VALUES($1,$2,'invited',${keys.map((_,i)=>'$'+(i+3)).join(',')})`,[id,userId,...keys.map(k=>values[k])]);
 }
 async function completeBackgroundCheck(db,{candidateId,reportId,result,eventCreated},env=process.env){
+  if(BACKGROUND_CHECK_STRICT_READ)requireExplicitBackgroundKeys(env);
   // Exact existing candidate lookup. NULL was never a match in SQL.
   const candidate=validateId(candidateId);
   if(candidate===null)return {rows:[]};
@@ -90,4 +112,4 @@ async function completeBackgroundCheck(db,{candidateId,reportId,result,eventCrea
     WHERE id=$5 AND (last_report_event_created_at IS NULL OR last_report_event_created_at <= $6::timestamptz)
     RETURNING user_id`,[report,storage.checkr_report_id_encrypted,storage.checkr_report_id_present,result,row.id,eventCreated]);
 }
-module.exports={FIELDS,STORAGE,CANDIDATE,binding,candidateIndex,encodeField,legacyIntegrity,strictValue,lookupColumns,preflightBackgroundIdentity,insertBackgroundCheck,completeBackgroundCheck};
+module.exports={FIELDS,STORAGE,CANDIDATE,requireExplicitBackgroundKeys,binding,candidateIndex,encodeField,legacyIntegrity,strictValue,lookupColumns,preflightBackgroundIdentity,insertBackgroundCheck,completeBackgroundCheck};

@@ -8,13 +8,16 @@ jest.mock('../services/notificationService',()=>({sendNotification:jest.fn().moc
 const fetch=require('node-fetch');
 const {sendNotification}=require('../services/notificationService');
 const controller=require('../controllers/verificationController');
-const {FIELDS,STORAGE,CANDIDATE,encodeField,candidateIndex,legacyIntegrity,strictValue,binding}=require('../security/backgroundCheckIdentity');
+const {FIELDS,STORAGE,CANDIDATE,encodeField,candidateIndex,legacyIntegrity,strictValue,binding,requireExplicitBackgroundKeys}=require('../security/backgroundCheckIdentity');
 const {parseArgs}=require('../scripts/backgroundCheckBackfill');
 const {verifyBackgroundChecks,backfillBackgroundChecks}=require('../security/backgroundCheckBackfill');
 const {classifyColumn}=require('../security/dataClassification');
 const {ENCRYPTED_COLUMNS,contextFor}=require('../security/encryptedColumns');
-const {decryptValue}=require('../utils/encryptionKeyring');
+const {decryptValue,generateExplicitKeyring,wrapDek,PURPOSES,bootstrapKeyId}=require('../utils/encryptionKeyring');
 const env={OXSTEED_KEK:'21'.repeat(32),OXSTEED_BLIND_INDEX_KEY:'42'.repeat(32),CHECKR_WEBHOOK_SECRET:'fixture-signing-secret'};
+// Legacy bootstrap writer compatibility above remains intentional; owner and
+// strict cutover tests use an explicit wrapped synthetic keyring.
+const explicitEnv={...env,OXSTEED_DEK_KEYRING:JSON.stringify(generateExplicitKeyring({newKekHex:env.OXSTEED_KEK,oldEncryptionKeyHex:env.OXSTEED_KEK,version:'fixtureexplicit'}))};
 const oldEnv={...process.env};
 const USER='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',ID=7,CAND='Candidate-a/B',REPORT='Report-Fixture';
 beforeEach(()=>{resetMocks();jest.clearAllMocks();process.env={...oldEnv,...env};});
@@ -120,7 +123,7 @@ test('signature and stale envelope reject before DB, and status reader never sel
 test('bounded verification, no key or row leakage; writer inventory and rotation binding',async()=>{
  expect(()=>parseArgs(['--apply'])).toThrow();expect(()=>parseArgs(['--apply','--ack-legacy-dual-write','--batch-size','501'])).toThrow();
  expect(await backfillBackgroundChecks({query:async()=>({rows:[{missing:3}]})})).toMatchObject({mode:'dry-run',remaining:3,converted:0});
- const r=row();const check=await verifyBackgroundChecks({query:async()=>({rows:[{...r,checkr_candidate_id_blind_index:'bad'}]})},{batchSize:2,env});
+ const r=row();const check=await verifyBackgroundChecks({query:async()=>({rows:[{...r,checkr_candidate_id_blind_index:'bad'}]})},{batchSize:2,env:explicitEnv});
  expect(check).toMatchObject({complete:true,invalid:1,zeroCoverageDebt:false});expect(JSON.stringify(check)).not.toContain(CAND);
  for(const field of FIELDS){
   expect(classifyColumn('public.background_checks',field+'_encrypted','text').protection).toBe('encrypted');
@@ -139,4 +142,29 @@ test('bounded verification, no key or row leakage; writer inventory and rotation
    if(n)found.push([rel,n]);
  }}
  walk(root);expect(found.sort()).toEqual([['security/backgroundCheckBackfill.js',1],['security/backgroundCheckIdentity.js',2]]);
+});
+
+test('owner apply/verify require dedicated explicit wrapped nonbootstrap keys before any SQL; dry-run is only count',async()=>{
+ const db={query:jest.fn().mockResolvedValue({rows:[{missing:0}]})};
+ const fallbackKek={...explicitEnv,OXSTEED_KEK:undefined,ENCRYPTION_KEY:env.OXSTEED_KEK};
+ const fallbackBi={...explicitEnv,OXSTEED_BLIND_INDEX_KEY:undefined,ENCRYPTION_KEY:env.OXSTEED_KEK};
+ const bootstrapActive={...explicitEnv,OXSTEED_DEK_KEYRING:JSON.stringify(PURPOSES.map(p=>{
+   const keyId=bootstrapKeyId(p);return {keyId,purpose:p,status:'active',wrapped:wrapDek(Buffer.from(env.OXSTEED_KEK,'hex'),keyId,p,Buffer.alloc(32,23))};
+ }))};
+ for(const incompatible of [env,fallbackKek,fallbackBi,bootstrapActive,{}]){
+   await expect(backfillBackgroundChecks(db,{apply:true,env:incompatible})).rejects.toThrow();
+   await expect(verifyBackgroundChecks(db,{env:incompatible})).rejects.toThrow();
+ }
+ expect(db.query).not.toHaveBeenCalled();
+ expect(await backfillBackgroundChecks(db,{env:{}})).toMatchObject({mode:'dry-run',remaining:0});
+ const keyProof=requireExplicitBackgroundKeys(explicitEnv);
+ expect(keyProof).toEqual({keyringMode:'explicit-wrapped',kekSource:'OXSTEED_KEK',blindIndexKeySource:'dedicated',
+   activeBackgroundKeyId:'background-fixtureexplicit',retiredBackgroundKeyIds:['background-bootstrap-1']});
+ expect(JSON.stringify(keyProof)).not.toContain(env.OXSTEED_KEK);
+ expect(JSON.stringify(keyProof)).not.toContain(env.OXSTEED_BLIND_INDEX_KEY);
+ expect(await backfillBackgroundChecks(db,{apply:true,env:explicitEnv})).toMatchObject({keyProof,remaining:0});
+ const oldRow=row(); // correctly retired bootstrap ciphertext; explicit proof reads it.
+ const report=await verifyBackgroundChecks({query:async()=>({rows:[oldRow]})},{batchSize:2,env:explicitEnv});
+ expect(report).toMatchObject({keyProof,verifiedCipherKeyIds:['background-bootstrap-1'],zeroCoverageDebt:true});
+ expect(JSON.stringify(report)).not.toContain(CAND);
 });

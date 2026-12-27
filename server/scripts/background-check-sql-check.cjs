@@ -5,7 +5,9 @@ const assert=require('node:assert/strict'),crypto=require('node:crypto'),fs=requ
 const packagePath=process.env.BACKGROUND_PGLITE_MODULE;
 if(!packagePath||!path.isAbsolute(packagePath))throw Error('Supply absolute local PGlite module path');
 const {PGlite}=require(packagePath);
+const {generateExplicitKeyring}=require('../utils/encryptionKeyring');
 const env={OXSTEED_KEK:'21'.repeat(32),OXSTEED_BLIND_INDEX_KEY:'42'.repeat(32),CHECKR_WEBHOOK_SECRET:'fixture-secret'};
+env.OXSTEED_DEK_KEYRING=JSON.stringify(generateExplicitKeyring({newKekHex:env.OXSTEED_KEK,version:'pglitefixture'}));
 const {insertBackgroundCheck,legacyIntegrity,strictValue,FIELDS,candidateIndex,encodeField}=require('../security/backgroundCheckIdentity');
 const {backfillBackgroundChecks,verifyBackgroundChecks}=require('../security/backgroundCheckBackfill');
 const userA='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',userB='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',userC='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
@@ -152,7 +154,13 @@ async function main(){
    assert.equal(lock.params[0],candidateIndex(CAND.toLowerCase(),env));
    assert.equal((await query('SELECT checkr_report_id FROM background_checks WHERE id=$1',[a.id])).rows[0].checkr_report_id,report);
    assert.equal((await query('SELECT checkr_report_id FROM background_checks WHERE id=$1',[b.id])).rows[0].checkr_report_id,'Strict report');
-   assert.equal((await verifyBackgroundChecks(client,{batchSize:5,maxBatches:1,env})).zeroCoverageDebt,true);
+   const proof=await verifyBackgroundChecks(client,{batchSize:5,maxBatches:1,env});
+   assert.equal(proof.zeroCoverageDebt,true);
+   assert.equal(proof.keyProof.activeBackgroundKeyId,'background-pglitefixture');
+   assert.deepEqual(proof.verifiedCipherKeyIds,['background-pglitefixture']);
+   const noKeyring={...env,OXSTEED_DEK_KEYRING:undefined};
+   await assert.rejects(verifyBackgroundChecks(client,{env:noKeyring}));
+   await assert.rejects(backfillBackgroundChecks(client,{apply:true,env:{...env,OXSTEED_BLIND_INDEX_KEY:undefined}}));
    // Prove changed BI key does not claim successful verification.
    assert.equal((await verifyBackgroundChecks(client,{batchSize:5,maxBatches:1,env:{...env,OXSTEED_BLIND_INDEX_KEY:'45'.repeat(32)}})).zeroCoverageDebt,false);
    console.log('PASS: real synthetic canonical DDL, additive migration twice, bound dual-write/BI uniqueness/nulls, exact authenticated controller receipt+rollback+retry+watermark+projections, strict SQL scope, owner proof.');
