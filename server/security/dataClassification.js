@@ -136,6 +136,9 @@ const OVERRIDES = {
   'public.restaurant_staff_documents.encrypted_storage_key': ['O1', 'plaintext-justified', 'Opaque random pointer to authenticated uploads ciphertext; not a bearer URL or user filename; signer denies encrypted prefix and scoped route authorizes access.'],
   'public.restaurant_staff_documents.encrypted_payload_format': ['O1', 'plaintext-justified', 'Fixed authenticated payload format enum for encrypted staff-document reader; no user content.'],
   'public.restaurant_staff_documents.encrypted_at': ['O1', 'plaintext-justified', 'Operational encrypted shadow creation timestamp required for lifecycle and verification.'],
+  'public.oxsteed_credit_dispute_evidence.encrypted_storage_key': ['O1', 'plaintext-justified', 'Opaque random pointer to authenticated dispute evidence ciphertext; not a bearer URL or user filename; scoped authorized download only.'],
+  'public.oxsteed_credit_dispute_evidence.encrypted_payload_format': ['O1', 'plaintext-justified', 'Fixed authenticated payload format identifier; carries no user content.'],
+  'public.oxsteed_credit_dispute_evidence.encrypted_at': ['O1', 'plaintext-justified', 'Operational encrypted shadow creation timestamp needed for lifecycle verification.'],
   // Job creation retries store a digest of submitted intent and attachment
   // hashes, not raw job content or a usable credential. Treat the derived
   // personal fingerprint as hashed S3; authentication and actor-scoped UUID

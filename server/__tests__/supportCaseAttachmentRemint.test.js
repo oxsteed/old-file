@@ -13,6 +13,8 @@ const { errorHandler } = require('../middleware/errorHandler');
 jest.mock('../utils/storage', () => ({
   ...jest.requireActual('../utils/storage'),
   uploadFile: jest.fn(),
+  generateKey: jest.fn(() => 'restaurant-support-cases/fresh.png'),
+  deleteFile: jest.fn(),
 }));
 const storage = require('../utils/storage');
 
@@ -191,6 +193,7 @@ describe('support case attachment re-mint on read', () => {
     // transaction answers through db.query here, not db.connect.
     db.query.mockImplementation(async (sql, params) => {
       if (String(sql).includes('FROM restaurant_support_cases rsc')) return { rows: [CASE_ROW] };
+      if (String(sql).includes('SELECT id FROM storage_deletion_queue')) return { rows: [{id:1}] };
       if (String(sql).includes('INSERT INTO restaurant_support_case_attachments')) {
         insertParams.push(params);
         return { rows: [{ id: 9, case_id: 42, file_key: params[2], file_url: params[3], file_name: 'fresh.png' }] };
