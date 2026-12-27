@@ -1239,6 +1239,7 @@ async function listManagedBusinesses(req, res) {
        JOIN users u      ON u.id = bm.owner_id
        WHERE bm.member_id = $1
          AND bm.status    = 'active'
+         AND (bm.access_valid_until IS NULL OR bm.access_valid_until > NOW())
          AND b.deleted_at IS NULL
        ORDER BY bm.accepted_at DESC`,
       [req.user.id]
