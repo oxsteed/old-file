@@ -10,17 +10,17 @@
   ],
   "summary": {
    "tables": 1679,
-   "columns": 20784,
+   "columns": 20785,
    "jsonbColumns": 550,
    "byClass": {
     "O1": 14846,
     "S1": 336,
     "S3": 4503,
-    "S2": 1099
+    "S2": 1100
    },
    "byProtection": {
     "plaintext-justified": 14846,
-    "encrypted": 58,
+    "encrypted": 59,
     "plaintext-debt": 5613,
     "hashed": 264,
     "never-stored": 3
@@ -95310,6 +95310,11 @@
     "S2",
     "plaintext-debt",
     "phase2-payroll-payout: field-encrypt per spec section 6"
+   ],
+   "hourly_wage_cents_encrypted": [
+    "S2",
+    "encrypted",
+    "Payroll DEK v2 row-id-bound wage snapshot; authenticated null sentinel; staged dual-write, legacy wage remains debt until independently verified cutover."
    ],
    "id": [
     "O1",
