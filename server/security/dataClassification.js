@@ -110,6 +110,9 @@ const ENCRYPTED_COLUMNS = new Set([
  * "schema.table.column": [class, protection, note]
  */
 const OVERRIDES = {
+  'public.payout_reconciliation_private.reconciliation_id': ['O1', 'plaintext-justified', 'Operational statement evidence FK; original retention, no bank reference or amount'],
+  'public.payout_reconciliation_private.bank_reference_encrypted': ['S2', 'encrypted', 'Proof-only exact nullable statement reference; statement provenance and settlement owner parity unresolved, source OFF'],
+  'public.payout_reconciliation_private.bank_amount_cents_encrypted': ['S2', 'encrypted', 'Proof-only exact signed bigint statement amount, no currency inference; statement provenance and settlement owner parity unresolved, source OFF'],
   'public.credit_card_shipping_address_private.card_id': ['O1', 'plaintext-justified', 'Operational physical card FK; inherits parent deletion and holds no address value'],
   'public.credit_card_shipping_address_private.shipping_address_encrypted': ['S2', 'encrypted', 'Source-disabled exact private physical card shipping JSONB address-purpose envelope, card and customer AAD; legacy source remains debt'],
   'public.payout_method_display_private.method_id': ['O1', 'plaintext-justified', 'Operational FK to payout method; no account or routing value'],
