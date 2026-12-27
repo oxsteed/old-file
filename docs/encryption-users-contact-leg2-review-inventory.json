@@ -115,7 +115,7 @@
     "wildcardHint": true
   },
   "controllers/appointmentController.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -125,7 +125,7 @@
     "wildcardHint": true
   },
   "controllers/availabilityController.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -140,12 +140,12 @@
     "wildcardHint": true
   },
   "controllers/bookingController.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
   "controllers/bookingRecipientController.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -255,7 +255,7 @@
     "wildcardHint": true
   },
   "controllers/calendarNotificationController.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -285,7 +285,7 @@
     "wildcardHint": true
   },
   "controllers/chatQuotesController.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -380,7 +380,7 @@
     "wildcardHint": true
   },
   "controllers/directController.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -460,7 +460,7 @@
     "wildcardHint": false
   },
   "controllers/helpersController.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": true,
     "wildcardHint": false
   },
@@ -740,7 +740,7 @@
     "wildcardHint": true
   },
   "controllers/quoteRequestsController.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -980,7 +980,7 @@
     "wildcardHint": true
   },
   "controllers/toolBookingsController.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -1210,7 +1210,7 @@
     "wildcardHint": false
   },
   "middleware/prerenderHelperProfile.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": true,
     "wildcardHint": false
   },
@@ -1300,7 +1300,7 @@
     "wildcardHint": true
   },
   "routes/helperQuotes.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -1375,7 +1375,7 @@
     "wildcardHint": true
   },
   "routes/toolRentals.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -1605,12 +1605,12 @@
     "wildcardHint": true
   },
   "services/bookingRecipientService.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": true,
     "wildcardHint": true
   },
   "services/bookingRequestLifecycle.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -2040,7 +2040,7 @@
     "wildcardHint": false
   },
   "services/directSlotEngine.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -2080,17 +2080,17 @@
     "wildcardHint": true
   },
   "services/helperContext.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": true,
     "wildcardHint": false
   },
   "services/helperJobSupportService.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
   "services/helperOnboarding.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": true,
     "wildcardHint": false
   },
@@ -2100,7 +2100,7 @@
     "wildcardHint": true
   },
   "services/helperRepeatCustomerService.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": true,
     "wildcardHint": false
   },
