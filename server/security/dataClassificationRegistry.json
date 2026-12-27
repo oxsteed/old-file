@@ -9,18 +9,18 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1707,
-   "columns": 20918,
+   "tables": 1708,
+   "columns": 20921,
    "jsonbColumns": 553,
    "byClass": {
-    "O1": 14928,
+    "O1": 14929,
     "S1": 340,
     "S3": 4508,
-    "S2": 1142
+    "S2": 1144
    },
    "byProtection": {
-    "plaintext-justified": 14928,
-    "encrypted": 107,
+    "plaintext-justified": 14929,
+    "encrypted": 109,
     "plaintext-debt": 5613,
     "hashed": 267,
     "never-stored": 3
@@ -80328,6 +80328,23 @@
     "O1",
     "plaintext-justified",
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ]
+  },
+  "public.pending_registration_address_private": {
+   "address_line1_encrypted": [
+    "S2",
+    "encrypted",
+    "Staged exact private draft street value, typed null/string with UUID AAD; source gates OFF"
+   ],
+   "registration_id": [
+    "O1",
+    "plaintext-justified",
+    "Operational FK to exact draft UUID, inherits expiry and carries no address value"
+   ],
+   "zip_code_encrypted": [
+    "S2",
+    "encrypted",
+    "Staged exact private draft postal value, UUID AAD; source gates OFF"
    ]
   },
   "public.pending_registrations": {
