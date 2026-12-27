@@ -107,6 +107,27 @@ const mod=process.env.PGLITE_MODULE;
   const original=createdLeave.body.id;
   const leaveRetry=await request(app).post('/leave').send(leaveBody);expect(leaveRetry.status).toBe(200);expect(leaveRetry.body.id).toBe(original);
   const badLeave=await request(app).post('/leave').send({...leaveBody,message:'Different fixture'});expect(badLeave.status).toBe(409);expect(badLeave.body).not.toHaveProperty('token');
+  // The default intake atomicity fix adds a transaction-client lock path.
+  // Strict inbound reads must still project no plaintext body even there.
+  const rollbackStrictFixture=new Error('rollback strict token fixture');
+  await expect(pg.transaction(async client=>{
+    const access=require('../services/chatThreadAccess');
+    const verify=require('../services/guestProfileChatVerification');
+    const locked=await access.assertGuestInquiryAccess(helper,original,'reply',{client,lock:true});
+    expect(locked).toMatchObject({id:original,helper_id:helper});
+    expect(locked).not.toHaveProperty('message');
+    expect(await access.assertGuestInquiryAccess(outsider,original,'reply',{client,lock:true})).toBeNull();
+    // Legacy createGuestSession does not itself prove OTP verification.
+    // Seed an explicitly verified synthetic token inside this transaction
+    // only, then roll back so later legacy-history assertions are unchanged.
+    const verifiedToken='strict-locked-fixture-token';
+    await client.query(`UPDATE guest_profile_chat_inbound SET guest_access_token_hash=$1,guest_verified_at=NOW(),guest_token_expires_at=NOW()+INTERVAL '1 day' WHERE id=$2`,[verify.hash(verifiedToken),legacyId]);
+    const guestLocked=await verify.loadVerifiedGuestSession(verifiedToken,legacyId,{client,lock:true});
+    expect(guestLocked).toMatchObject({id:legacyId,helper_id:helper});
+    expect(guestLocked).not.toHaveProperty('message');
+    expect(await verify.loadVerifiedGuestSession('invalid-fixture-token',legacyId,{client,lock:true})).toBeNull();
+    throw rollbackStrictFixture;
+  })).rejects.toBe(rollbackStrictFixture);
   const empty=await leave(helper,null,'empty@example.invalid','',uuid(13));
   const other=await leave(outsider,null,'other@example.invalid','Not in scope',uuid(14));
   const business=await leave(member,7,'business@example.invalid','Assigned fixture',uuid(15));
