@@ -9,18 +9,18 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1698,
-   "columns": 20883,
+   "tables": 1699,
+   "columns": 20888,
    "jsonbColumns": 553,
    "byClass": {
-    "O1": 14906,
+    "O1": 14909,
     "S1": 340,
     "S3": 4508,
-    "S2": 1129
+    "S2": 1131
    },
    "byProtection": {
-    "plaintext-justified": 14906,
-    "encrypted": 95,
+    "plaintext-justified": 14909,
+    "encrypted": 97,
     "plaintext-debt": 5613,
     "hashed": 266,
     "never-stored": 3
@@ -111097,6 +111097,33 @@
     "O1",
     "plaintext-justified",
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ]
+  },
+  "public.translation_cache_content_envelopes": {
+   "encryption_version": [
+    "O1",
+    "plaintext-justified",
+    "Operational envelope version."
+   ],
+   "normalized_source_text_encrypted": [
+    "S2",
+    "encrypted",
+    "Staged explicit messaging DEK exact SQL cache source, bound to row/cache key/languages/field; legacy retained."
+   ],
+   "translated_text_encrypted": [
+    "S2",
+    "encrypted",
+    "Staged explicit messaging DEK exact SQL cache translated output, bound to row/cache key/languages/field; legacy retained."
+   ],
+   "translation_id": [
+    "O1",
+    "plaintext-justified",
+    "Existing immutable shared translation cache row/FK."
+   ],
+   "updated_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational shadow verification/rotation timestamp."
    ]
   },
   "public.translation_jobs": {

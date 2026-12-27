@@ -1,5 +1,6 @@
 const { uuidv4 } = require('../../utils/uuid');
 const pool = require('../../db');
+const cacheEncryption = require('../../security/translationCacheContentEncryption');
 
 async function createTranslationRequest({
   requesterUserId = null,
@@ -89,7 +90,7 @@ async function failTranslationRequest(requestId, { errorCode, errorMessage, warn
 async function findApprovedTranslationByCacheKey(cacheKey) {
   const { rows } = await pool.query(
     `SELECT id,
-            translated_text AS "translatedText",
+            ${cacheEncryption.projection('',false)},
             source_language_code AS "sourceLanguage",
             target_language_code AS "targetLanguage",
             quality_score AS "qualityScore",
@@ -105,7 +106,7 @@ async function findApprovedTranslationByCacheKey(cacheKey) {
       LIMIT 1`,
     [cacheKey]
   );
-  return rows[0] || null;
+  return cacheEncryption.present(rows[0] || null,{includeSource:false,expectedCacheKey:cacheKey});
 }
 
 async function saveTranslation({
@@ -125,7 +126,7 @@ async function saveTranslation({
   metadata = {},
 }) {
   const id = uuidv4();
-  const { rows } = await pool.query(
+  const { rows } = await cacheEncryption.upsert(pool,
     `INSERT INTO translations (
        id,
        translation_request_id,
@@ -186,8 +187,7 @@ async function saveTranslation({
 async function getTranslationById(translationId) {
   const { rows } = await pool.query(
     `SELECT id,
-            translated_text AS "translatedText",
-            normalized_source_text AS "normalizedSourceText",
+            ${cacheEncryption.projection()},
             source_language_code AS "sourceLanguage",
             target_language_code AS "targetLanguage",
             quality_score AS "qualityScore",
@@ -201,7 +201,7 @@ async function getTranslationById(translationId) {
       LIMIT 1`,
     [translationId]
   );
-  return rows[0] || null;
+  return cacheEncryption.present(rows[0] || null,{expectedId:translationId});
 }
 
 // F-18: owner-scoped read for the public API. The translations table is a
@@ -212,8 +212,7 @@ async function getTranslationForRequester(translationId, requesterUserId) {
   if (!requesterUserId) return null;
   const { rows } = await pool.query(
     `SELECT t.id,
-            t.translated_text AS "translatedText",
-            t.normalized_source_text AS "normalizedSourceText",
+            ${cacheEncryption.projection('t')},
             t.source_language_code AS "sourceLanguage",
             t.target_language_code AS "targetLanguage",
             t.quality_score AS "qualityScore",
@@ -232,7 +231,7 @@ async function getTranslationForRequester(translationId, requesterUserId) {
       LIMIT 1`,
     [translationId, requesterUserId]
   );
-  return rows[0] || null;
+  return cacheEncryption.present(rows[0] || null,{expectedId:translationId});
 }
 
 async function listTranslationHistory({ requesterUserId, limit = 25, offset = 0 }) {
