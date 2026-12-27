@@ -65,6 +65,7 @@ const ENCRYPTED_COLUMNS = Object.freeze([
   { table: 'public.users', column: 'email_encrypted', purpose: 'contact', pkColumns: ['id'], bindingColumn: 'id' },
   { table: 'public.users', column: 'phone_encrypted', purpose: 'contact', pkColumns: ['id'], bindingColumn: 'id' },
   { table: 'public.restaurant_pay_run_lines', column: 'hourly_wage_cents_encrypted', purpose: 'payroll', pkColumns: ['id'], bindingColumn: 'id' },
+  { table: 'public.platform_feature_licenses', column: 'license_number_encrypted', purpose: 'identity', pkColumns: ['feature_key'], bindingColumn: 'feature_key' },
   // Local Economy remainder (D-2902/D-2903/D-2905): resident-bound
   // document title/reference, referral reason, dispute detail.
   { table: 'public.le_documents', column: 'title_ciphertext', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'user_id' },
