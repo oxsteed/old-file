@@ -399,3 +399,70 @@ test('abort a running stream and ensure the job never leaves plaintext or comple
   assert.notEqual(await exited, 0);
   await checkNoPublished(pair);
 });
+
+test('offline app restore CLI uses a fresh isolated cluster, exact success scope, and cleans failures', async () => {
+  const pair = await roots('offline-real');
+  const archived = await snapshot(pair);
+  const scratch = await fsp.mkdtemp(path.join(fixture, 'r-'));
+  const args = ['--offline-app-restore-check', archived.local, '--isolated-offline-disposable',
+    '--scratch-root', scratch, '--data-identity', dataIdentity];
+  const env = { ...baseEnv, AGE_BIN: path.resolve(age), PG_BIN_DIR: pgDirectory,
+    // Explicitly hostile ambient libpq values cannot affect the new cluster.
+    PGHOST: '/no-existing-fixture-socket', PGPORT: '1', PGDATABASE: 'unrelated',
+    PGUSER: 'unrelated', PGOPTIONS: '-c invalid_option=true', PGSERVICE: 'unrelated' };
+  const restored = result(await runNode(verifier, args, env));
+  assert.equal(restored.databaseRestorationVerified, true);
+  assert.equal(restored.appPostgresRestoreVerified, true);
+  assert.equal(restored.coolifySqlRestoreVerified, false);
+  assert.equal(restored.applicationSemanticChecksVerified, false);
+  assert.equal(restored.disposableClusterRemoved, true);
+  assert.deepEqual(await readNames(scratch), []);
+  // Existing synthetic source was untouched by the rehearsal.
+  assert.equal(pg('psql', [...pgArgs('app_fixture'), '-Atqc', 'SELECT count(*) FROM recovery_probe']).trim(), '1');
+  const noOptIn = await runNode(verifier, args.filter(arg => arg !== '--isolated-offline-disposable'), env);
+  assert.notEqual(noOptIn.code, 0);
+  const wrong = await runNode(verifier, [...args.slice(0, -1), wrongIdentity], env);
+  assert.notEqual(wrong.code, 0);
+  assert.deepEqual(await readNames(scratch), []);
+  // Structure listing succeeds, but actual restore fails (e.g. unavailable
+  // extension or incompatible server). Test the real new cluster lifecycle.
+  const failingTools = await fsp.mkdtemp(path.join(fixture, 'restore-tools-'));
+  for (const name of ['initdb', 'postgres', 'pg_isready', 'createdb']) {
+    await fsp.symlink(path.join(pgDirectory, name), path.join(failingTools, name));
+  }
+  await fsp.writeFile(path.join(failingTools, 'pg_restore'), `#!${process.execPath}
+const {spawnSync} = require('node:child_process');
+const args = process.argv.slice(2);
+if (args.includes('--list')) process.exit(spawnSync(${JSON.stringify(path.join(pgDirectory, 'pg_restore'))}, args,
+  {stdio:['inherit','ignore','ignore']}).status ?? 1);
+process.exit(72);
+`, { mode: 0o700 });
+  const failed = await runNode(verifier, args, { ...env, PG_BIN_DIR: failingTools });
+  assert.notEqual(failed.code, 0);
+  assert.equal(failed.stdout, '');
+  assert.ok(!failed.stderr.includes(fixtureRecord) && !failed.stderr.includes(dataIdentity));
+  assert.deepEqual(await readNames(scratch), []);
+  assert.equal((await verifySnapshot(archived.local)).manifest.snapshotId, archived.output.snapshotId);
+  // Abort after the disposable server has started and the real restore stage
+  // has been entered. No existing process is signaled.
+  const marker = path.join(fixture, 'restore-started');
+  await fsp.writeFile(path.join(failingTools, 'pg_restore'), `#!${process.execPath}
+const {spawnSync} = require('node:child_process');
+const args = process.argv.slice(2);
+if (args.includes('--list')) process.exit(spawnSync(${JSON.stringify(path.join(pgDirectory, 'pg_restore'))}, args,
+  {stdio:['inherit','ignore','ignore']}).status ?? 1);
+require('node:fs').writeFileSync(${JSON.stringify(marker)}, 'synthetic');
+process.stdin.resume();
+setInterval(() => {}, 1000);
+`, { mode: 0o700 });
+  const interrupted = spawn(process.execPath, [verifier, ...args], {
+    cwd: fixture, env: { ...env, PG_BIN_DIR: failingTools }, stdio: 'ignore',
+  });
+  const closed = new Promise(resolve => interrupted.once('close', resolve));
+  try {
+    for (let i = 0; i < 100 && !fs.existsSync(marker); i++) await new Promise(resolve => setTimeout(resolve, 100));
+    assert.ok(fs.existsSync(marker), 'restore stage reached');
+  } finally { interrupted.kill('SIGTERM'); }
+  assert.notEqual(await closed, 0);
+  assert.deepEqual(await readNames(scratch), []);
+});

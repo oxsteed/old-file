@@ -153,13 +153,59 @@ host or in Coolify, a repo, a ticket, chat or CI.
    corrupted ciphertext, invalid archive or unexpected file is a failure.
    Ciphertext and metadata reads reject symbolic links and nonregular
    files; the decryption input is the opened ciphertext stream. Its output deliberately has `databaseRestorationVerified:false`: a TOC or
-   archive listing is not an actual restore. The owner must perform a separate
-   approved isolated PostgreSQL/PostGIS restore and app-specific semantic
-   checks, with both participants/key holders and no production connection.
-   Use streamed decryption into the explicitly isolated target; never create
-   a decrypted backup file on shared storage or run against production.
-   Existing legacy restore scripts accept plaintext files and have separate
-   contracts; do not use them as an encrypted-only recovery shortcut.
+   archive listing is not an actual restore.
+
+   For an **actual app PostgreSQL restore rehearsal**, on an owner-controlled
+   offline disposable VM/machine, additionally provision trusted native age
+   and PostgreSQL tools matching the source major version and all required
+   extensions (including the actual PostGIS version where applicable). Use a
+   dedicated unprivileged OS account and an existing private 0700 directory
+   on isolated encrypted disposable storage. Keep the path short (Unix socket
+   limit); it must not overlap the ciphertext snapshot. Disconnect networking
+   and do not mount host/production data or expose credentials. A PostgreSQL
+   dump can execute SQL/code during restoration, so restore only a snapshot
+   of trusted provenance in that isolated environment, not an arbitrary age
+   ciphertext. The isolation flag confirms these operator prerequisites; it
+   does not configure or verify the machine's network isolation or disk
+   encryption.
+
+   ```sh
+   AGE_BIN=/OFFLINE/TOOLS/age PG_BIN_DIR=/OFFLINE/POSTGRES/bin \
+     node scripts/verify-encrypted-backup.cjs --offline-app-restore-check \
+     /OFFLINE/CIPHERTEXT_SNAPSHOT --isolated-offline-disposable \
+     --scratch-root /OFFLINE/PRIVATE_SCRATCH --data-identity /OFFLINE/DATA_IDENTITY
+   # Full-recovery scope also requires --secrets-identity as above.
+   ```
+
+   This mode authenticates every artifact first, creates a fresh disposable
+   PostgreSQL cluster, disables TCP listening, and selects only that
+   cluster's private Unix socket and freshly created database. It strips
+   ambient libpq connection settings; no existing database can be selected.
+   It streams native age directly into pg_restore --exit-on-error
+   (without restoring ownership, grants or external tablespaces). An
+   incompatible archive, missing extension, incomplete authenticated stream
+   or failed cleanup is a failure. A successful result distinguishes
+   `appPostgresRestoreVerified:true` from
+   `coolifySqlRestoreVerified:false` and
+   `applicationSemanticChecksVerified:false`. No real restore of Coolify SQL
+   or app-specific recovery invariants, grants/roles, extensions outside the
+   archive, or app integration is asserted.
+
+   Unlike decrypt-only structural checks, the disposable database necessarily
+   contains **restored plaintext data** on the scratch disk. The command
+   stops its own server and removes its newly created directory before
+   success, but deletion is not secure erasure (SSD snapshots, swap, backups,
+   uncatchable kill/device failure may retain data). The operator is
+   responsible for offline encrypted scratch, disabled or encrypted swap,
+   secure disposal of the entire disposable storage/VM, and reviewing an
+   interrupted workspace before any reuse. Never run this on production,
+   a connected database server, shared storage, or a machine with sensitive
+   unrelated data. No decrypted dump/archive file is written. Existing
+   legacy restore scripts accept plaintext files and are not substitutes.
+
+   The owner still must approve and perform separate Coolify SQL restoration,
+   extension/version compatibility and app-specific semantic checks with
+   both participants/key holders before relying on disaster recovery.
 7. After a successful owner-controlled run, paired check, independent recovery
    rehearsal, and alerting acceptance, switch the actual schedule, verify
    several unattended intervals, and archive/retire legacy paths only under
