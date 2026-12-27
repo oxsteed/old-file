@@ -4089,5 +4089,17 @@
       "storeScoped": "Ortak menüyü tüm şubelere erişimi olan kişiler yönetir. Şubenizdeki stok durumunu veya fiyatları değiştirmek için şubenizin menüsünü kullanın."
     },
     "grantExpiredOn": "{{date}} tarihinde süresi doldu"
+  },
+  "privacyErasureVerify": {
+    "title": "Gizlilik verisi silme talebini doğrula",
+    "intro": "Gizlilik talebi makbuzundaki numarayı girin ve kimliğinizi doğrulayın. Bu yalnızca talebi doğrular. Hesabınız silinmez; talep henüz incelenmelidir ve mevcut güvenlik önlemleri geçerlidir.",
+    "requestId": "Gizlilik talebi numarası",
+    "confirm": "Onaylamak için {{phrase}} yazın.",
+    "submit": "Talebi doğrula",
+    "busy": "Doğrulanıyor…",
+    "verified": "Bu talep için kimliğiniz doğrulandı. Talep henüz incelenmelidir; hesabınız silinmedi.",
+    "review": "Bu talep otomatik olarak doğrulanamıyor. İnceleme için gizlilik destek birimiyle iletişime geçin.",
+    "reauth": "Parolanız veya kimlik doğrulama kodunuz doğrulanamadı. Bilgilerinizi kontrol edip tekrar deneyin.",
+    "failed": "Doğrulama onaylanamadı. Oturum açıp tekrar deneyin veya gizlilik destek birimiyle iletişime geçin."
   }
 }

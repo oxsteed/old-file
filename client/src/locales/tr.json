@@ -60421,5 +60421,17 @@
   "wsReliability.workers.lastSuccess": "Son başarı",
   "wsReliability.workers.note": "Filo çalışanı kalp atışları yalnızca bu işlemden alınır. Durum işlem bazlıdır ve yeniden başlatmada sıfırlanır; özel çalışan modunda bu liste boştur ve durumu çalışan işlemi tutar. Hatalar yine de olay oluşturur.",
   "wsReliability.workers.skips": "Atlamalar",
-  "wsReliability.workers.worker": "Çalışan"
+  "wsReliability.workers.worker": "Çalışan",
+  "privacyErasureVerify": {
+    "title": "Gizlilik verisi silme talebini doğrula",
+    "intro": "Gizlilik talebi makbuzundaki numarayı girin ve kimliğinizi doğrulayın. Bu yalnızca talebi doğrular. Hesabınız silinmez; talep henüz incelenmelidir ve mevcut güvenlik önlemleri geçerlidir.",
+    "requestId": "Gizlilik talebi numarası",
+    "confirm": "Onaylamak için {{phrase}} yazın.",
+    "submit": "Talebi doğrula",
+    "busy": "Doğrulanıyor…",
+    "verified": "Bu talep için kimliğiniz doğrulandı. Talep henüz incelenmelidir; hesabınız silinmedi.",
+    "review": "Bu talep otomatik olarak doğrulanamıyor. İnceleme için gizlilik destek birimiyle iletişime geçin.",
+    "reauth": "Parolanız veya kimlik doğrulama kodunuz doğrulanamadı. Bilgilerinizi kontrol edip tekrar deneyin.",
+    "failed": "Doğrulama onaylanamadı. Oturum açıp tekrar deneyin veya gizlilik destek birimiyle iletişime geçin."
+  }
 }

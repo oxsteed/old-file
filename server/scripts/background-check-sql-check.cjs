@@ -84,7 +84,7 @@ async function main(){
    await db.exec(ddl('797_webhook_event_watermarks.sql'));
    // Old nullable legacy record, no synthetic personal data.
    await query('INSERT INTO background_checks(id,user_id,checkr_candidate_id,checkr_invitation_id) VALUES($1,$2,$3,$4)',[-1,userC,'','Legacy-Invitation']);
-   const migration=ddl('20261227023000_background_check_provider_id_encryption.sql');
+   const migration=ddl('20261227025503_background_check_provider_id_encryption.sql');
    await db.exec(migration);await db.exec(migration);
    await insertBackgroundCheck(client,{userId:userA,candidateId:CAND,invitationId:INV},env);
    await insertBackgroundCheck(client,{userId:userB,candidateId:CAND.toLowerCase(),invitationId:'Other-Invite'},env);

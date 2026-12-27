@@ -60396,5 +60396,17 @@
   "adminFranchiseWorkspaceNavigation": "Seções do espaço de trabalho",
   "adminFranchiseSectionUnavailable": "Não foi possível carregar esta seção. Atualize antes de continuar.",
   "adminFranchiseMetricScope": "As contagens de status refletem os registros nesta página. O total de leads reflete todas as correspondências aos filtros aplicados.",
-  "adminFranchiseMatchingLeadsHint": "Todos os leads que correspondem aos filtros aplicados."
+  "adminFranchiseMatchingLeadsHint": "Todos os leads que correspondem aos filtros aplicados.",
+  "privacyErasureVerify": {
+    "title": "Verificar um pedido de eliminação de dados",
+    "intro": "Introduza o número do recibo do pedido de privacidade e confirme a sua identidade. Isto verifica apenas o pedido. Não elimina a sua conta; o pedido ainda precisa de revisão e as proteções existentes aplicam-se.",
+    "requestId": "Número do pedido de privacidade",
+    "confirm": "Digite {{phrase}} para confirmar.",
+    "submit": "Verificar pedido",
+    "busy": "A verificar…",
+    "verified": "A sua identidade foi verificada para este pedido. Ainda precisa de revisão; a sua conta não foi eliminada.",
+    "review": "Não é possível verificar este pedido automaticamente. Contacte o apoio de privacidade para revisão.",
+    "reauth": "Não foi possível verificar a palavra-passe ou o código de autenticação. Verifique as credenciais e tente novamente.",
+    "failed": "Não foi possível confirmar a verificação. Inicie sessão e tente novamente ou contacte o apoio de privacidade."
+  }
 }
