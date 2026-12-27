@@ -110,6 +110,8 @@ const ENCRYPTED_COLUMNS = new Set([
  * "schema.table.column": [class, protection, note]
  */
 const OVERRIDES = {
+  'public.credit_sanctions_match_birth_dates_private.match_id': ['O1', 'plaintext-justified', 'Operational screening evidence FK preserving original retention; no birth-date value'],
+  'public.credit_sanctions_match_birth_dates_private.birth_dates_encrypted': ['S2', 'encrypted', 'Staged authenticated exact PostgreSQL array evidence snapshot, match and screening row-bound identity DEK; source gates OFF'],
   'public.direct_location_address_private.location_id': ['O1', 'plaintext-justified', 'Operational FK to saved location, inherits owner retention and carries no address value'],
   'public.direct_location_address_private.address_line1_encrypted': ['S2', 'encrypted', 'Staged exact Direct saved location street address, composite row and owner AAD; source gates OFF'],
   'public.direct_location_address_private.address_line2_encrypted': ['S2', 'encrypted', 'Staged exact Direct saved location optional address, typed null/string; source gates OFF'],
