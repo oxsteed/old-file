@@ -97,7 +97,13 @@ function businessPartyPredicate(param) {
  */
 function presentDisputeRow(row, { admin = false } = {}) {
   if (!row) return row;
-  if (admin) return userContactRead.hydrateJoined(row, OPENER_CONTACT);
+  if (admin) {
+    // The source-off staff view historically returned the exact row object.
+    // Preserve that contract only when no contact metadata needs removal.
+    if (!userContactRead.encrypted && !Object.keys(row).some(key =>
+      key.startsWith('__uc_') || ['email_encrypted','email_blind_index','phone_encrypted','phone_blind_index'].includes(key))) return row;
+    return userContactRead.hydrateJoined(row, OPENER_CONTACT);
+  }
   // A party must never receive accidentally projected contact metadata.
   if (Object.keys(row).some(key => key.startsWith('__uc_'))) throw new Error('Unexpected dispute contact projection');
   const { admin_notes, resolution_notes, opened_by_email, ...partyRow } = row;

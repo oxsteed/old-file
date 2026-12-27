@@ -110,8 +110,13 @@ test('Direct landing and directories have exact cents, server capabilities, stal
  await page.getByRole('heading',{name:sB.name,exact:true}).waitFor();
  assert.match(await page.locator('.direct-record-price').first().innerText(),/0\.00/);
  await page.getByRole('link',{name:en.directCatalog.viewAllServices,exact:true}).click();
- await page.getByRole('heading',{name:sB.name,exact:true}).waitFor();
- const search=page.getByRole('searchbox',{name:en.directCatalog.searchServicesAria});
+ // Landing and directory intentionally share the Plumbing result and search
+ // label. Wait for the actual MemoryRouter destination and its scoped results
+ // before filling; the still-mounted landing input otherwise races navigation.
+ await page.waitForFunction(()=>window.fixturePath?.split('?')[0]==='/direct/services');
+ const directory=page.locator('.direct-directory');
+ await directory.getByRole('heading',{name:sB.name,exact:true}).waitFor();
+ const search=directory.getByRole('searchbox',{name:en.directCatalog.searchServicesAria});
  await page.evaluate(()=>{window.held['GET:/direct/catalog:plumbing:0']=true;});
  await search.fill('plumbing');
  await page.waitForFunction(()=>typeof window.held['GET:/direct/catalog:plumbing:0']==='function');
