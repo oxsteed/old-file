@@ -1,4 +1,6 @@
 'use strict';
+// Use real BEGIN/COMMIT/ROLLBACK around the disposable SQL fixture.
+jest.unmock('../utils/transaction');
 let mockStage=false,mockRead=false,mockEnv,mockGeneration;
 jest.mock('../security/supportAiDraftBodyEncryption',()=>{
   const a=jest.requireActual('../security/supportAiDraftBodyEncryption');
@@ -148,6 +150,15 @@ const mod=process.env.PGLITE_MODULE;
     expect(await messages(convA)).toHaveLength(0);expect((await get(stored.id)).status).toBe('pending');
     expect(socket.broadcastToTicket).not.toHaveBeenCalled();expect(notification.sendNotification).not.toHaveBeenCalled();
     await pg.query('UPDATE support_ai_reply_drafts SET draft_content_encrypted=$1 WHERE id=$2',[stored.draft_content_encrypted,stored.id]);
+    // Fail after the message INSERT and draft status UPDATE, at the actual
+    // conversation counter write. The original transaction must roll back
+    // both earlier mutations and avoid sending any notification.
+    await pg.exec("ALTER TABLE support_conversations ADD CONSTRAINT fixture_fail_message_increment CHECK (message_count=0)");
+    expect((await action(stored.id,'apply',second)).status).toBe(500);
+    expect(await messages(convA)).toHaveLength(0);
+    expect((await get(stored.id)).status).toBe('pending');
+    expect(socket.broadcastToTicket).not.toHaveBeenCalled();expect(notification.sendNotification).not.toHaveBeenCalled();
+    await pg.exec("ALTER TABLE support_conversations DROP CONSTRAINT fixture_fail_message_increment");
     const applied=await action(stored.id,'apply',second);expect(applied.status).toBe(201);
     expect((await messages(convA))[0]).toMatchObject({content:reply,sender_id:second,is_agent:true,is_ai:true});
     expect((await get(stored.id))).toMatchObject({status:'applied',applied_by:second,draft_content_encrypted:stored.draft_content_encrypted});
