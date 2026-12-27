@@ -42,7 +42,9 @@ function b64url(buf) { return Buffer.from(buf).toString('base64url'); }
 // authentication must use the full 128-bit tag emitted by every writer.
 function canonicalSegment(value, expectedBytes, { allowEmpty = false } = {}) {
   if (typeof value !== 'string' || (!allowEmpty && !value.length)
-      || !/^[A-Za-z0-9_-]*$/.test(value)) return null;
+      || (expectedBytes !== undefined && value.length !== Math.ceil(expectedBytes * 4 / 3))) return null;
+  // Native strict-reencoding is sufficient to reject all alias alphabets,
+  // junk and padding. Avoid a regexp over multi-MiB upload ciphertext.
   const decoded = Buffer.from(value, 'base64url');
   if (b64url(decoded) !== value
       || (expectedBytes !== undefined && decoded.length !== expectedBytes)) return null;
