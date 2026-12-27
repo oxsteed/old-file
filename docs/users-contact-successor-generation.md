@@ -1,0 +1,162 @@
+# Users contact successor generation: additive, inactive prerequisite
+
+This is a **bounded source-off stage**, not the users dual-writer, reader
+cutover, production sweep, or plaintext retirement. The existing
+`OXSTEED_BLIND_INDEX_KEY` and `ENCRYPTION_KEY` fallback behavior remain
+unchanged. No new environment wiring, live key, provider call, backup,
+production DB connection, or source-gate activation is part of this
+change. The independent owner recovery and encrypted restore requirement
+still applies.
+
+## Why a sidecar (and why the activation stays OFF)
+
+The additive migration `20261227051400_users_contact_successor_indexes.sql`
+creates a sidecar, keyed one-to-one by `users.id`, with a generation ID,
+required normalized-email HMAC, and nullable canonical-profile-phone
+HMAC. This avoids newly exposing HMAC columns to the many existing
+`SELECT * FROM users` and legacy contact serializers. The original
+active partial unique email BI and original plaintext unique email
+constraint remain; the sidecar enforces email uniqueness **within a
+candidate generation** across its nondeleted users. Phone is deliberately
+non-unique (shared household/business numbers are legitimate). The
+candidate generation marker and typed HMAC columns are additive registry
+entries (+2 operational columns, +2 hashed S2 columns); no plaintext-debt
+count is reduced.
+
+No production writer uses the sidecar. Its trigger requires and locks the
+existing nondeleted, nonpseudonymized, nonfinalized parent with an
+existing email ciphertext/index. This is only a structural gate, not
+authentication of the content. The absent-sidecar CAS planner verifies
+that independently.
+
+An **AFTER UPDATE** trigger on `users` invalidates the entire sidecar
+when id, canonical email/phone, old ciphertext/index, deletion status,
+pseudonymization, finalization, recovery hash, or internal-domain
+classification changes, even if another BEFORE trigger changed an
+input field. Physical deletion cascades. A restore cannot recreate
+the sidecar implicitly. An unchanged canonical contact on an unrelated
+profile update leaves it intact. The trigger has a fixed `pg_catalog`
+search path, fully qualified target, table/operation/level guard, and
+no public execution privilege; its narrowly scoped definer privilege
+lets users-only legacy writer roles invalidate without receiving
+direct access to the HMAC sidecar. Deferrable parent FK validation
+preserves the old user-ID update path while removing a stale old-ID
+sidecar before commit. Neither trigger generates, decrypts or reads a
+key. Old writers continue to succeed and can deliberately make the
+candidate incomplete; that is safe while the gate is OFF. The actual
+deployment's trigger ownership, ACLs and immutable DDL still need
+independent review before any future enablement.
+
+## Writer inventory and explicit incomplete gate
+
+The current contact writer helper `userContactColumns()` returns the
+current plaintext and authenticated row-bound ciphertext/index, but
+each product caller persists its own specific SQL columns. Merely
+adding a property to that helper does NOT imply dual-write
+coverage. At the reviewed actual-default lineage, the following
+product files contain canonical helper call sites that must be
+reviewed and transactionally wired in a later stage:
+
+- `models/userModel.js`: account creation.
+- `controllers/authController.js`: account creation, profile phone,
+  verified pending-email update.
+- `controllers/helperRegistrationController.js`: helper onboarding
+  create and canonical phone update.
+- `controllers/agentOnboardingController.js`: agent account creation.
+- `controllers/superAdminController.js`, `superAdminUserController.js`:
+  explicit admin creation/update including a dynamic field SET list.
+- `controllers/mobileController.js`, `adminSelfSettingsController.js`:
+  scoped canonical phone edits.
+- `services/adminAccountRequestService.js`,
+  `services/lender/inviteService.js`,
+  `services/investorInvitationService.js`,
+  `services/creditStationsService.js`: account creation paths.
+- `services/smsNotificationService.js`,
+  `services/adminPhoneVerificationService.js`: verified-number
+  writers, retaining last SMS-verified/canonical-phone distinction.
+- `security/userContactRestoration.js`: exact approved retained-admin
+  contact reconstruction; no new restoration policy.
+- `services/encryptionRotationSweeper.js`: current user-contact
+  legacy ciphertext/index backfill path.
+
+Additional direct erasure/tombstone writers remain unchanged:
+`jobs/scheduledDeletionJob.js`, `models/userModel.js`,
+`routes/privacy.js`, `services/privacyRetentionService.js`. Existing
+schema triggers derive internal-domain classification, country
+confirmation, timestamps, credit risk/identity state and other lifecycle
+metadata. Historical migrations contain user seeds/backfills and direct
+SQL can alter canonical fields; source-level caller census cannot prove
+such future SQL absent. This is why the new DB invalidation trigger
+does not depend on the helper or enumerate UPDATE OF columns.
+
+This is an **observed caller inventory**, not a completed writer/read
+coverage proof. The later exact cumulative branch must re-inventory
+all old and new writer paths, transactions, scripts and SQL triggers,
+as well as every direct candidate lookup/alias/projection, role
+constraint and erasure/restore operation. Old writer invalidation
+ensures incompleteness cannot silently become proof; it does not
+replace atomic successor dual-write. Candidate reads, owner scan/apply,
+and dual-write gates are all literal OFF; writer coverage is explicitly
+false. No normal route or startup calls the new proof module.
+
+## Inert proof and exact CAS
+
+A future independently reviewed owner proof requires a supplied expected
+generation/probe report, not inferred permission to create one. The
+isolated proof context pins explicit-wrapped current contact DEK and
+KEK source along with both old and candidate roots, permits the old
+fallback generation where that is the actual existing root, and checks
+the fixed public HMAC probes in constant time. Any missing or unknown
+key generation fails closed. This proof does not replace the separate
+persisted actual user-contact sweep and recovery proof.
+
+The read-only census uses one REPEATABLE READ READ ONLY transaction,
+bounded ordered UUID keyset batches and whole-table/sidecar counts. It
+includes deleted records to detect a retained sidecar without reading
+them as active contacts. Missing/invalid ciphertext, wrong row-ID AAD,
+retired/unknown DEK generation, outdated non-null old HMAC, mismatching
+plaintext, inconsistent phone null, erased identity, stale internal
+classification, wrong successor generation/HMAC, incomplete count, and
+disabled trigger/schema guards are separately blocking. It never uses
+last verified phone or a guessed historical contact to reconstruct
+canonical source. Reports include only complete counts, guard status,
+generation IDs and fixed-public-text probes; no actual contact,
+ciphertext, stored row HMAC, row ID, key or database URL. A successful
+synthetic successor census still returns `ready:false` and
+`writerCoverageComplete:false`.
+
+The absent-sidecar CAS seam exists **only under NODE_ENV=test** with
+an explicit isolated environment. It checks the exact current row
+source, original email hash, ciphertexts, old indexes, classification,
+and nondeleted/nonpseudonymized/nonfinalized state while locking the
+parent row. There is no overwrite path for any existing successor
+record; conflicting or unclassified generations/incorrect HMACs stay
+blocked, not automatically repaired. The candidate insert only creates
+the sidecar and leaves the original user row byte-for-byte unchanged.
+A concurrent canonical writer wins the CAS or invalidates the sidecar
+on its own commit. Products, owner tools and runtime have no apply
+entrypoint that reaches this test-only seam.
+
+Future dual-writers must use a parent-first transactional write and
+then, after source invalidation, persist both successor indexes under
+the existing protected uniqueness and current authenticated row scope.
+Only independent complete actual proof and protected tests of the
+entire newer fleet can support a separately reviewed source release.
+Do not infer key rotation, strict reads, plaintext retirement or
+historical HMAC evidence deletion from a sidecar proof. The seven
+tables / nine-column whole-root migration plan remains
+[separately documented](blind-index-generation-foundation.md).
+
+## Verification
+
+Synthetic Jest regression fixtures include actual isolated PostgreSQL
+compatible SQL via a disposable PGlite module:
+migration idempotence with zero existing-user mutations, active
+email uniqueness and shared/null phones, full bounded snapshot counts,
+source-gate refusal before any DB access, fixed proof match, wrong
+root/AAD/DEK/classification, stale CAS, existing different generation
+retention, guard disable detection, erasure/restoration, FK cascade,
+unrelated updates and actual BEFORE trigger invalidation. Native
+production PostgreSQL role/ACL and deployment controls remain separate
+owner checks. The optional fixture module is a test-only dependency,
+not a runtime package.

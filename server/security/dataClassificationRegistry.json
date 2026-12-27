@@ -9,20 +9,20 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1709,
-   "columns": 20926,
+   "tables": 1710,
+   "columns": 20930,
    "jsonbColumns": 553,
    "byClass": {
-    "O1": 14933,
+    "O1": 14935,
     "S1": 340,
     "S3": 4508,
-    "S2": 1145
+    "S2": 1147
    },
    "byProtection": {
-    "plaintext-justified": 14933,
+    "plaintext-justified": 14935,
     "encrypted": 110,
     "plaintext-debt": 5613,
-    "hashed": 267,
+    "hashed": 269,
     "never-stored": 3
    }
   }
@@ -111998,6 +111998,28 @@
     "S3",
     "plaintext-debt",
     "phase2-personal: unproven text column; encrypt or record a proven O1 justification in overrides"
+   ]
+  },
+  "public.user_contact_successor_indexes": {
+   "email_blind_index": [
+    "S2",
+    "hashed",
+    "Staged generation-bound HMAC of normalized user email; exact scoped proof only, no runtime switch"
+   ],
+   "generation_id": [
+    "O1",
+    "plaintext-justified",
+    "Public operational successor blind-index generation ID; never a key"
+   ],
+   "phone_blind_index": [
+    "S2",
+    "hashed",
+    "Staged generation-bound HMAC of canonical profile phone or NULL; shared phone numbers remain legal"
+   ],
+   "user_id": [
+    "O1",
+    "plaintext-justified",
+    "Owner user UUID primary/foreign key for revocable successor BI sidecar"
    ]
   },
   "public.user_guide_completions": {
