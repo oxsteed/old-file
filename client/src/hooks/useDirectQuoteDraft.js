@@ -41,11 +41,16 @@ export default function useDirectQuoteDraft(scope, createInitial) {
     return saved || initial;
   });
   const current = useRef(state);
-  const update = useCallback((patch) => {
+  const update = useCallback((patch, { persist = true } = {}) => {
+    if (Object.keys(patch).every(field => Object.is(current.current[field], patch[field]))) return;
     const next = { ...current.current, ...patch };
     current.current = next;
-    // Save in the input handler, before navigation or a reload can unmount it.
-    try { sessionStorage.setItem(key, JSON.stringify({ savedAt: Date.now(), draft: next })); } catch {}
+    // Save user edits in the input handler, before navigation can unmount it.
+    // Catalog-derived UI state is recomputed on mount; passive viewing must
+    // neither renew a contact draft's retention window nor recreate one.
+    if (persist) {
+      try { sessionStorage.setItem(key, JSON.stringify({ savedAt: Date.now(), draft: next })); } catch {}
+    }
     setState(next);
   }, [key]);
   const clear = useCallback(() => {

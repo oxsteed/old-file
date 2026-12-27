@@ -86,8 +86,11 @@ async function artifactPlan(config, expected, signal) {
   if (config.scope === 'full-recovery') {
     // Exactly the legacy recovery-critical config/storage and tunnel token
     // sources, only under explicit full-recovery scope and a second recipient.
+    // Coolify's configured application user cannot read all retained recovery
+    // configuration files. Use container root only for this explicitly approved
+    // read-only tar stream; database commands, permissions and settings stay unchanged.
     plans.push({ name: expected[2].name,
-      producers: [docker(config, ['exec', config.coolify, 'tar', '-cf', '-', '-C', '/var/www/html', '.env', 'storage/app']), { bin: 'gzip', args: ['-9'] }],
+      producers: [docker(config, ['exec', '--user', '0', config.coolify, 'tar', '-cf', '-', '-C', '/var/www/html', '.env', 'storage/app']), { bin: 'gzip', args: ['-9'] }],
       // Compress the raw tar stream once on the host. This avoids platform-
       // dependent gzip padding/trailing bytes and validates both layers.
       validator: [drainValidator('gzip', ['-t']), drainValidator('tar', ['-tzf', '-'])] },
