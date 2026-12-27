@@ -274,7 +274,7 @@ separate, and new strict profile audit phone logs are redacted like email logs.
 stored audit values remain their own separate classification scope), plus
 `customer360Workspace` and `customer360Alerts` domain predicate reads.
 
-Migration `20261226201500_user_internal_system_classification.sql` adds nullable
+Migration `20261227022101_user_internal_system_classification.sql` adds nullable
 O1 `users.is_internal_contact_domain`, no automatic backfill. Trigger derives
 case-insensitive suffix from legacy canonical email on every insert/contact
 change (including erasure) and flag-write attempts; no self-service flag forgery.

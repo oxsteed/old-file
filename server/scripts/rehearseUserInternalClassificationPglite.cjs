@@ -9,7 +9,7 @@ const ordinary='11111111-1111-4111-8111-111111111111',internal='22222222-2222-42
 (async()=>{const db=new PGlite();try{
   await db.exec('CREATE TABLE users(id uuid primary key,email varchar(255) not null);');
   await db.query('INSERT INTO users VALUES ($1,$2),($3,$4),($5,$6),($7,$8)',[ordinary,'normal@example.test',internal,'X@OXSTEED.INTERNAL',placeholder,'fixture@example.test',near,'test@notoxsteed.internal']);
-  await db.exec(fs.readFileSync(path.join(__dirname,'../migrations/20261226201500_user_internal_system_classification.sql'),'utf8'));
+  await db.exec(fs.readFileSync(path.join(__dirname,'../migrations/20261227022101_user_internal_system_classification.sql'),'utf8'));
   assert.deepEqual(await auditInternalClassification(db),{covered:'4',unclassified:'4',mismatched:'4'});
   assert.equal((await db.query('SELECT id FROM users WHERE is_internal_contact_domain IS FALSE')).rows.length,0); // unknown fails closed
   assert.equal((await backfillInternalClassificationBatch(db,{batchSize:2})).updated,2);
