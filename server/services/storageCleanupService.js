@@ -8,6 +8,7 @@ const logger = require('../utils/logger');
 const storage = require('../utils/storage');
 const { withTransaction } = require('../utils/transaction');
 const staffEncryption = require('../security/staffDocumentUploadEncryption');
+const {isStaffReservationKey}=require('../security/staffUploadReservation');
 
 const MAX_ATTEMPTS = 8;
 
@@ -142,7 +143,7 @@ async function stillReferenced(key, client = db) {
   return false;
 }
 
-async function processSupportAttachmentReservation(row) {
+async function processPrivateUploadReservation(row) {
   return withTransaction(db, async client => {
     // Same exact reservation lock as the uploader. If its insert won, its
     // committed reference will be visible before we can remove the object.
@@ -161,7 +162,7 @@ async function processSupportAttachmentReservation(row) {
     await storage.deleteFile(row.storage_key);
     await client.query('UPDATE storage_deletion_queue SET deleted_at=NOW(), last_error=NULL WHERE id=$1', [row.id]);
     return 'deleted';
-  }, 'restaurant_support_attachment_cleanup');
+  }, isStaffReservationKey(row.storage_key)?'restaurant_staff_upload_cleanup':'restaurant_support_attachment_cleanup');
 }
 
 async function processStorageDeletionQueue({ limit = 100 } = {}) {
@@ -177,8 +178,8 @@ async function processStorageDeletionQueue({ limit = 100 } = {}) {
   let deleted = 0; let kept = 0; let failed = 0;
   for (const row of rows) {
     try {
-      if (row.storage_key.startsWith('restaurant-support-cases/')) {
-        const outcome = await processSupportAttachmentReservation(row);
+      if (row.storage_key.startsWith('restaurant-support-cases/') || isStaffReservationKey(row.storage_key)) {
+        const outcome = await processPrivateUploadReservation(row);
         if (outcome === 'kept') kept += 1;
         if (outcome === 'deleted') deleted += 1;
         continue;
