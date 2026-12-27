@@ -600,14 +600,14 @@ function BusinessHubInner() {
   useEffect(() => {
     // Only mirror tab into ?tab= when we're on /business-hub (legacy URL).
     // When on /business/:id/workspace, the tab lives in the path itself.
-    if (routeBusinessId) return;
+    if (routeBusinessId || invalidRequestedTab) return;
     const urlTab = searchParams.get('tab') || 'overview';
     if (urlTab === tab) return;
     const n = new URLSearchParams(searchParams);
     if (tab === 'overview') n.delete('tab');
     else n.set('tab', tab);
     setSearchParams(n, { replace: true });
-  }, [tab, searchParams, setSearchParams, routeBusinessId]);
+  }, [tab, searchParams, setSearchParams, routeBusinessId, invalidRequestedTab]);
 
   // When on the per-business workspace URL, keep state and URL in sync.
   useEffect(() => {
@@ -629,20 +629,20 @@ function BusinessHubInner() {
   // Do not rewrite the path while bizId is ahead of the URL (create/switch) —
   // that race used to clobber /workspace/profile down to /workspace.
   useEffect(() => {
-    if (!routeBusinessId) return;
+    if (!routeBusinessId || invalidRequestedTab) return;
     if (!bizId) return;
     if (String(bizId) !== String(routeBusinessId)) return;
     const desiredPath = businessWorkspacePath(bizId, tab);
     if (window.location.pathname !== desiredPath) {
       navigate(desiredPath, { replace: true, state: location.state });
     }
-  }, [bizId, tab, routeBusinessId, navigate, location.state]);
+  }, [bizId, tab, routeBusinessId, navigate, location.state, invalidRequestedTab]);
 
   // Legacy /business-hub alias → canonical /business/:id/workspace once we
   // have a resolved bizId (from list, LS seed, or create). Keep hub URL while
   // ?create= is open so the wizard still mounts on the alias route.
   useEffect(() => {
-    if (routeBusinessId) return;
+    if (routeBusinessId || invalidRequestedTab) return;
     if (loadingBiz) return;
     if (!bizId) return;
     if (searchParams.get('create')) return;
@@ -650,7 +650,7 @@ function BusinessHubInner() {
     if (window.location.pathname !== desiredPath) {
       navigate(desiredPath, { replace: true, state: location.state });
     }
-  }, [routeBusinessId, loadingBiz, bizId, tab, searchParams, navigate, location.state]);
+  }, [routeBusinessId, loadingBiz, bizId, tab, searchParams, navigate, location.state, invalidRequestedTab]);
 
   // ── load tab data when bizId or tab changes ──────────────────────────────
   const loadAnalytics = useCallback(async () => {

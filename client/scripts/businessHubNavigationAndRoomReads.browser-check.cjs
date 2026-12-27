@@ -148,6 +148,20 @@ test('Business Hub canonical navigation and scoped service/sector room states',{
  assert.equal(await mobile.inputValue(),'calendar');
  await page.setViewportSize({width:1280,height:920});
 
+ // Preserve the original honest invalid-room route contract after extraction:
+ // name the unavailable room, retain URL and load only an authorized fallback.
+ await navigate('/business/301/workspace/fixture-unknown-room');
+ const unknownRoom=nav().getByRole('alert');
+ await unknownRoom.getByText('That section does not exist here',{exact:true}).waitFor();
+ assert.match(await unknownRoom.innerText(),/fixture-unknown-room/);
+ assert.ok(page.url().endsWith('/business/301/workspace/fixture-unknown-room'));
+ assert.equal(await nav().locator('.bh-tabs button[aria-current="page"]').count(),1);
+ await navigate('/business-hub?biz=301&tab=fixture-unknown-room');
+ await nav().getByRole('alert').getByText('That section does not exist here',{exact:true}).waitFor();
+ assert.equal(new URL(page.url()).searchParams.get('tab'),'fixture-unknown-room');
+ await nav().locator('.bh-tabs').getByRole('button',{name:'Services',exact:true}).click();
+ await page.waitForURL('**/business/301/workspace/services');
+
  await navigate('/business/301/workspace/services');
  // Select the exact failure panel by its retry control, independent of
  // the bookable appointment section's own reads.
