@@ -35,7 +35,7 @@
     "wildcardHint": false
   },
   "controllers/adminConsultingController.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -100,7 +100,7 @@
     "wildcardHint": true
   },
   "controllers/agentOnboardingController.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -345,7 +345,7 @@
     "wildcardHint": true
   },
   "controllers/corporateRolesController.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -665,7 +665,7 @@
     "wildcardHint": false
   },
   "controllers/oneTruthController.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -1285,7 +1285,7 @@
     "wildcardHint": false
   },
   "routes/auditRequests.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
