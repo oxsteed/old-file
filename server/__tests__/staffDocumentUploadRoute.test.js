@@ -41,7 +41,7 @@ const row = { id: '5', restaurant_id: String(restaurantId), user_id: staff, stor
   size_bytes: String(binary.length), content_type: 'application/pdf',
   encrypted_storage_key: shadow, encrypted_payload_format: encryption.FORMAT, encrypted_at: new Date(),
   original_filename: 'fixture.pdf', title: 'synthetic permit', doc_type: 'work_permit' };
-let currentRow, failPut, ambiguousCommit, concurrentReplay, queued, objects, committed, txClient, assignedAllowed, managerAllowed;
+let currentRow, failPut, ambiguousCommit, concurrentReplay, queued, locked, objects, committed, txClient, assignedAllowed, managerAllowed, failReserve, failLock, sopVersion, currentAck;
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -49,14 +49,14 @@ beforeEach(() => {
   process.env.OXSTEED_KEK = '2'.repeat(64);
   process.env.OXSTEED_DEK_KEYRING = JSON.stringify(require('../utils/encryptionKeyring').generateExplicitKeyring({newKekHex: process.env.OXSTEED_KEK, version:'fixtureupload'}));
   currentRow = row; committed = null; concurrentReplay = false; failPut = false; ambiguousCommit = false;
-  assignedAllowed = true; managerAllowed = true; queued = new Set(); objects = new Map([[shadow, encryption.seal(binary, row, shadow)]]);
+  assignedAllowed = true; managerAllowed = true; failReserve=false;failLock=false;sopVersion=1;currentAck=null;queued = new Set();locked=new Set(); objects = new Map([[shadow, encryption.seal(binary, row, shadow)]]);
   scopes.resolveRestaurantAccess.mockImplementation(async (_actor, id) => ({ id, business_id: 91 }));
   permissions.hasRestaurantPermission.mockImplementation(async (_r, actor) => managerAllowed && (actor === owner || actor === assignedManager));
   locations.getLocationScope.mockImplementation(async (_r, actor) => ({ mode: actor === owner ? 'all' : 'assigned', location_ids: [13] }));
-  enqueueStorageDeletion.mockImplementation(async k => { queued.add(k); return true; });
+  enqueueStorageDeletion.mockImplementation(async k => { if(failReserve)return false;queued.add(k); return true; });
   storage.generateKey.mockReturnValue(source);
   storage.uploadFile.mockImplementation(async (key, bytes) => {
-    expect(queued.has(key)).toBe(true);
+    expect(queued.has(key)).toBe(true);expect(locked.has(key)).toBe(true);
     if (failPut && key.startsWith('private/encrypted-')) throw new Error('synthetic second put failure');
     objects.set(key, bytes); return key;
   });
@@ -74,16 +74,23 @@ beforeEach(() => {
     }
     if (sql.includes('FROM business_members bm')) return { rows: params[1] === staff ? [{}] : [] };
     if (sql.includes('idempotency_key=$3')) return { rows: committed ? [committed] : [] };
+    if(sql.includes('UPDATE storage_deletion_queue')){expect(sql).toContain('AND reason=$2');return {rows:[]};}
     throw new Error('Unexpected synthetic query');
   });
   txClient = { query: jest.fn(async (sql, params) => {
     if (sql.startsWith('SET LOCAL') || sql.includes('pg_advisory_xact_lock')) return {};
+    if(sql.includes('SELECT id FROM storage_deletion_queue')){expect(sql).toContain('FOR UPDATE');if(failLock||!queued.has(params[0]))return {rows:[]};locked.add(params[0]);return {rows:[{id:1}]};}
     if (sql.includes('FROM business_members bm')) return { rows: [{}] };
     if (sql.includes('idempotency_key=$3')) return { rows: concurrentReplay ? [committed] : [] };
     if (sql.includes('INSERT INTO restaurant_staff_documents')) return { rows: [{ ...row, encrypted_storage_key: null,
       encrypted_payload_format: null, encrypted_at: null, request_hash: params[12] }] };
     if (sql.includes('SET encrypted_storage_key')) return { rows: [{ ...row, encrypted_storage_key: params[1],
       encrypted_payload_format: params[2] }] };
+    if(sql.includes('FROM restaurant_sops WHERE'))return {rows:[{id:9,restaurant_id:21,version:sopVersion,title:'fixture SOP',body:'fixture instructions'}]};
+    if(sql.includes('INSERT INTO restaurant_sop_versions'))return {rows:[]};
+    if(sql.includes('SELECT * FROM restaurant_sop_acknowledgements'))return {rows:currentAck?[currentAck]:[]};
+    if(sql.includes('INSERT INTO restaurant_sop_acknowledgements'))return {rows:[{id:'10',restaurant_id:21,sop_id:9,user_id:staff,sop_version:params[3],signature_storage_key:params[4]}]};
+    if(sql.includes('UPDATE restaurant_sop_acknowledgements'))return {rows:[{...currentAck,signature_storage_key:params[0]}]};
     throw new Error('Unexpected synthetic tx query');
   }) };
   withTransaction.mockImplementation(async (_pool, action) => {
@@ -105,6 +112,11 @@ function app() {
     req.file = { buffer: binary, mimetype: 'application/pdf', originalname: 'fixture.pdf' };
     next();
   }, controller.uploadDocument);
+  app.post('/restaurants/:restaurantId/sops/:sopId/acknowledge',(req,_res,next)=>{
+    req.body={sopVersion:1};
+    if(req.get('x-no-signature')!=='yes')req.file={buffer:Buffer.from([137,80,78,71,13,10,26,10]),mimetype:'image/png',originalname:'fixture.png'};
+    next();
+  },controller.acknowledgeSop);
   app.use((err, _req, res, _next) => res.status(err.statusCode || err.status || 500).json({ code: err.code || 'failed' }));
   return app;
 }
@@ -223,7 +235,7 @@ test('hard-OFF reader returns 404 before querying storage or scope, legacy prese
   } finally { encryption.READ_STAFF_DOCUMENT_ENCRYPTION = original; }
 });
 
-test('concurrent idempotency winner after staging legacy source preserves winner and queues losing source only', async () => {
+test('concurrent idempotency winner is observed before putting a reserved losing source', async () => {
   const hash = crypto.createHash('sha256').update(JSON.stringify([staff, 'work_permit', 'synthetic permit',
     { issuedOn: null, expiresOn: null }, 'application/pdf'])).update(binary).digest('hex');
   const winner = { ...row, request_hash: hash };
@@ -235,9 +247,10 @@ test('concurrent idempotency winner after staging legacy source preserves winner
   const response = await request(app()).post('/restaurants/21/staff-documents').set('Idempotency-Key', 'fixture-race');
   expect(response.status).toBe(201);
   expect(response.body.document.id).toBe(winner.id);
-  expect(storage.uploadFile.mock.calls).toHaveLength(1);
-  expect(storage.uploadFile.mock.calls[0][0]).toBe(loserSource);
+  expect(storage.uploadFile).not.toHaveBeenCalled();
+  expect(storage.generateKey).toHaveBeenCalledTimes(1);
   expect([...queued]).toEqual([loserSource]);
+  expect(objects.has(loserSource)).toBe(false);
   expect(storage.deleteFile).not.toHaveBeenCalled();
   expect(objects.has(shadow)).toBe(true);
 });
@@ -246,4 +259,52 @@ test('production route registration remains the authenticated restaurant-scoped 
   const routes = require('fs').readFileSync(require('path').join(__dirname, '../routes/restaurants.js'), 'utf8');
   expect(routes).toContain('router.use(authenticate);');
   expect(routes).toContain("router.get('/:restaurantId/staff-documents/:documentId/download', requireRestaurantAccess(), staffDocuments.downloadDocument);");
+});
+
+test('legacy source and encrypted stage fail before put on missing queue or lost reservation; uncertain legacy commit never deletes',async()=>{
+ const previous=[encryption.STAGE_STAFF_DOCUMENT_ENCRYPTION,encryption.READ_STAFF_DOCUMENT_ENCRYPTION];
+ try{
+  encryption.STAGE_STAFF_DOCUMENT_ENCRYPTION=false;encryption.READ_STAFF_DOCUMENT_ENCRYPTION=false;
+  const a=app(),target='/restaurants/21/staff-documents';
+  failReserve=true;
+  expect((await request(a).post(target).set('Idempotency-Key','reserve-fail')).status).toBe(503);
+  expect(storage.uploadFile).not.toHaveBeenCalled();expect(storage.deleteFile).not.toHaveBeenCalled();
+  failReserve=false;failLock=true;
+  expect((await request(a).post(target).set('Idempotency-Key','lock-fail')).status).toBe(503);
+  expect(storage.uploadFile).not.toHaveBeenCalled();
+  expect(db.query.mock.calls.some(([sql])=>sql.includes('UPDATE storage_deletion_queue')&&sql.includes('AND reason=$2'))).toBe(true);
+  failLock=false;ambiguousCommit=true;
+  expect((await request(a).post(target).set('Idempotency-Key','uncertain-legacy')).status).toBe(500);
+  expect(storage.uploadFile).toHaveBeenCalledWith(source,binary,'application/pdf',{originalName:'fixture.pdf'});
+  expect(objects.has(source)).toBe(true);expect(committed.storage_key).toBe(source);
+  expect(storage.deleteFile).not.toHaveBeenCalled();
+ }finally{[encryption.STAGE_STAFF_DOCUMENT_ENCRYPTION,encryption.READ_STAFF_DOCUMENT_ENCRYPTION]=previous;}
+});
+
+test('SOP signed/unsigned and upgrade preserve versions/replay; uncertainty refreshes only staged reason, no delete',async()=>{
+ const target='/restaurants/21/sops/9/acknowledge',a=app();
+ const key=`restaurants/21/sop-signatures/${staff}/${'c'.repeat(32)}.png`;
+ storage.generateKey.mockReturnValue(key);
+ sopVersion=2;
+ expect((await request(a).post(target)).status).toBe(409);
+ expect(storage.uploadFile).not.toHaveBeenCalled();expect(queued.size).toBe(1);expect(objects.has(key)).toBe(false);
+ sopVersion=1;queued.clear();
+ let result=await request(a).post(target).set('x-no-signature','yes');
+ expect(result.status).toBe(201);expect(result.body.acknowledgement.signature_storage_key).toBeNull();
+ expect(storage.uploadFile).not.toHaveBeenCalled();
+ currentAck=committed;
+ failReserve=true;result=await request(a).post(target);expect(result.status).toBe(503);
+ expect(storage.uploadFile).not.toHaveBeenCalled();
+ failReserve=false;failLock=true;result=await request(a).post(target);expect(result.status).toBe(503);
+ expect(storage.uploadFile).not.toHaveBeenCalled();
+ failLock=false;ambiguousCommit=true;
+ result=await request(a).post(target);expect(result.status).toBe(500);
+ expect(committed.signature_storage_key).toBe(key);
+ expect(storage.uploadFile).toHaveBeenCalledWith(key,expect.any(Buffer),'image/png',{originalName:'signature-sop9-v1.png'});
+ expect(storage.deleteFile).not.toHaveBeenCalled();
+ expect(db.query.mock.calls.some(([sql,p])=>sql.includes('UPDATE storage_deletion_queue')&&p[0]===key&&p[1]==='restaurant-sop-signature-staged')).toBe(true);
+ currentAck=committed;ambiguousCommit=false;storage.uploadFile.mockClear();queued.clear();
+ const replayKey=key.replace('c'.repeat(32),'d'.repeat(32));storage.generateKey.mockReturnValue(replayKey);
+ result=await request(a).post(target);expect(result.status).toBe(200);expect(result.body.acknowledgement.signature_storage_key).toBe(key);
+ expect(storage.uploadFile).not.toHaveBeenCalled();expect([...queued]).toEqual([replayKey]);expect(objects.has(replayKey)).toBe(false);
 });

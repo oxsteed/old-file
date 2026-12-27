@@ -9,6 +9,7 @@ const storage = require('../utils/storage');
 const { withTransaction } = require('../utils/transaction');
 const staffEncryption = require('../security/staffDocumentUploadEncryption');
 const creditEvidenceEncryption = require('../security/creditDisputeEvidenceUploadEncryption');
+const {isStaffReservationKey}=require('../security/staffUploadReservation');
 
 const MAX_ATTEMPTS = 8;
 
@@ -207,7 +208,7 @@ async function processStorageDeletionQueue({ limit = 100 } = {}) {
   let deleted = 0; let kept = 0; let failed = 0;
   for (const row of rows) {
     try {
-      if (row.storage_key.startsWith('restaurant-support-cases/') || isCreditEvidenceKey(row.storage_key)) {
+      if (row.storage_key.startsWith('restaurant-support-cases/') || isCreditEvidenceKey(row.storage_key) || isStaffReservationKey(row.storage_key)) {
         const outcome = await processFencedUploadReservation(row);
         if (outcome === 'kept') kept += 1;
         if (outcome === 'deleted') deleted += 1;
