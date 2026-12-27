@@ -1,4 +1,5 @@
 'use strict';
+const compensation = require('../../security/careerOfferCompensation');
 
 // Employment background checks through Checkr (careers spec §12.4, Q10).
 // Only after a conditional offer that lists the check, only for roles where
@@ -48,7 +49,7 @@ async function requestCheck(db, { app, actor, settings, inviteImpl = checkr.invi
   if (!app.user_id) throw new AppError('The candidate needs an OxSteed account before a check', 409, 'account_required');
   // Fair chance: only after a conditional offer that lists the check.
   const { rows: [offer] } = await db.query(
-    `SELECT * FROM career_offers
+    `SELECT ${compensation.mode.strictRead ? 'id,status' : '*'} FROM career_offers
       WHERE application_id = $1 AND status IN ('pending','accepted') AND 'background_check' = ANY(conditions)
       ORDER BY id DESC LIMIT 1 FOR UPDATE`,
     [app.id]
@@ -198,7 +199,7 @@ async function applyWebhook(db, event, { finalize }) {
   }
   let hire = null;
   if (mapped.status === 'clear') {
-    const { rows: [offer] } = await db.query('SELECT * FROM career_offers WHERE id = $1 FOR UPDATE', [check.offer_id]);
+    const { rows: [offer] } = await db.query(compensation.mode.strictRead ? 'SELECT id,application_id,status,created_by FROM career_offers WHERE id = $1 FOR UPDATE' : 'SELECT * FROM career_offers WHERE id = $1 FOR UPDATE', [check.offer_id]);
     if (offer && offer.status === 'accepted' && app.stage === 'offer') {
       hire = await finalize(db, { app, offer, actorId: null });
     }

@@ -2,6 +2,7 @@
 
 // Shared plumbing for the careers controllers (careers spec §7).
 
+const compensation = require('../../security/careerOfferCompensation');
 const crypto = require('crypto');
 const pool = require('../../db');
 const { AppError } = require('../../middleware/errorHandler');
@@ -81,10 +82,10 @@ async function applicationWithAccess(db, req, id, { write = true, lock = false }
 
 async function offerWithAccess(db, req, offerId, { lock = true } = {}) {
   if (!/^\d+$/.test(String(offerId))) throw new AppError('Offer not found', 404, 'not_found');
-  const { rows: [offer] } = await db.query(`SELECT * FROM career_offers WHERE id = $1 ${lock ? 'FOR UPDATE' : ''}`, [offerId]);
+  const { rows: [offer] } = await db.query(compensation.mode.strictRead ? `SELECT ${compensation.readProjection('of')} FROM career_offers of ${compensation.join('of')} WHERE of.id=$1 ${lock ? 'FOR UPDATE OF of' : ''}` : `SELECT * FROM career_offers WHERE id = $1 ${lock ? 'FOR UPDATE' : ''}`, [offerId]);
   if (!offer) throw new AppError('Offer not found', 404, 'not_found');
   const { app, access } = await applicationWithAccess(db, req, offer.application_id, { write: true, lock });
-  return { offer, app, access };
+  return { offer: compensation.mode.hydrate(offer), app, access };
 }
 
 /**

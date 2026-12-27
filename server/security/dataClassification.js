@@ -108,6 +108,10 @@ const ENCRYPTED_COLUMNS = new Set([
 const OVERRIDES = {
   'public.property_vendors.license_number_present': ['O1', 'plaintext-justified', 'Nullable operational coverage/presence marker for authenticated vendor license; contains no license value'],
   'public.property_vendors.license_number': ['S2', 'plaintext-debt', 'phase2-identity-tax: dual-write bridge; license_number_encrypted is row-bound identity ciphertext; legacy remains until operator coverage proof and separate drop'],
+  // Private individualized offer amounts; original mirrors and JSONB debt retained.
+  'public.career_offer_compensation_private.compensation_encrypted': ['S2', 'encrypted', 'Staged authenticated exact nullable NUMERIC(12,2) offer compensation, payroll purpose, application/offer binding'],
+  'public.career_offer_compensation_private.pay_cents_encrypted': ['S2', 'encrypted', 'Staged authenticated exact nullable BIGINT individual offer pay, dedicated payroll rotation'],
+  'public.career_offer_compensation_private.snapshot_pay_encrypted': ['S2', 'encrypted', 'Staged authenticated accepted-terms pay key including absent and null states; original snapshot remains JSONB debt'],
   // Staged restaurant support message family; dedicated composite-row AAD
   // and owner-only proof/rotation. Legacy body columns remain named debt.
   'public.restaurant_support_case_messages.message_encrypted': ['S2', 'encrypted', 'V2 messaging DEK with composite authenticated row/case/visibility binding; staged writer, dedicated rotation'],

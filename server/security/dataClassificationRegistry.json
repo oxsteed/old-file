@@ -9,18 +9,18 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1679,
-   "columns": 20772,
+   "tables": 1680,
+   "columns": 20776,
    "jsonbColumns": 550,
    "byClass": {
-    "O1": 14839,
+    "O1": 14840,
     "S1": 336,
     "S3": 4501,
-    "S2": 1096
+    "S2": 1099
    },
    "byProtection": {
-    "plaintext-justified": 14839,
-    "encrypted": 53,
+    "plaintext-justified": 14840,
+    "encrypted": 56,
     "plaintext-debt": 5613,
     "hashed": 264,
     "never-stored": 3
@@ -26270,6 +26270,28 @@
     "O1",
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.career_offer_compensation_private": {
+   "compensation_encrypted": [
+    "S2",
+    "encrypted",
+    "Staged authenticated exact nullable NUMERIC(12,2) offer compensation, payroll purpose, application/offer binding"
+   ],
+   "offer_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "pay_cents_encrypted": [
+    "S2",
+    "encrypted",
+    "Staged authenticated exact nullable BIGINT individual offer pay, dedicated payroll rotation"
+   ],
+   "snapshot_pay_encrypted": [
+    "S2",
+    "encrypted",
+    "Staged authenticated accepted-terms pay key including absent and null states; original snapshot remains JSONB debt"
    ]
   },
   "public.career_offers": {
