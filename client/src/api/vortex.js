@@ -38,8 +38,11 @@ export const revokeAccessCode = (businessId, codeId) =>
   api.delete(`/businesses/${businessId}/access-codes/${codeId}`).then((r) => r.data?.data);
 
 // ── Membership management (manager+ except role change which is owner-only) ─
-export const listMemberships = (businessId) =>
-  api.get(`/businesses/${businessId}/memberships`).then((r) => r.data?.data || []);
+export const listMemberships = (businessId, { strict = false } = {}) =>
+  api.get(`/businesses/${businessId}/memberships`).then((r) => {
+    if (strict && !Array.isArray(r.data?.data)) throw new Error('Invalid team membership list');
+    return r.data?.data || [];
+  });
 
 export const getMyMembership = (businessId) =>
   api.get(`/businesses/${businessId}/me`).then((r) => r.data?.data);

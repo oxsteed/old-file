@@ -51,11 +51,15 @@ test('Business Hub canonical navigation and scoped service/sector room states',{
  const brand=(id,name,role='owner')=>({id,business_id:id+100,display_name:name,status:'active',currency_code:id===1?'KWD':'JPY',effective_role:role,permissions:role==='owner'?['*']:['orders.view'],is_accepting_orders_now:true,timezone:'America/New_York',logo_url:origin+'/logo.svg'});
  const restaurants=[brand(1,'Fixture Tenant Alpha'),brand(2,'Fixture Tenant Beta','employee')];
  const business=(id,name,kind,role='owner')=>({id,business_id:id,user_id:role==='owner'?'fixture-owner':'other-owner',business_name:name,business_kind:kind,setup_status:'active',status:'active',is_owner:role==='owner',role,permissions:role==='owner'?['*']:['business.view','payments.view','messages.view_assigned','calendar.view_self'],is_listed:true,restaurant_id:kind==='restaurant'?1:null,restaurant_status:'active',restaurant_discovery_status:'visible',restaurant_accepts_online_orders:true,restaurant_is_accepting_orders_now:true,logo_url:origin+'/logo.svg'});
- const owned=[business(101,'Fixture Tenant Alpha','restaurant'),business(301,'Fixture Service Company','service')],managed=[business(202,'Fixture Managed Company','service','manager')];
- owned[1].active_template='trades_pro';
+ const owned=[business(101,'Fixture Tenant Alpha','restaurant'),business(301,'Fixture Service Company','service'),business(401,'Fixture Property A','service'),business(402,'Fixture Property B','service')],managed=[business(202,'Fixture Managed Company','service','manager')];
+ owned[1].active_template='trades_pro';owned[2].active_template='property_manager';owned[3].active_template='property_manager';
  const now='2026-12-27T12:00:00Z';const section=data=>({status:'ok',asOf:now,data});
  const home={scope:{stores:[{locationId:1,name:'Fixture Downtown',timezone:'America/New_York',currencyCode:'KWD'}],assigned:false},sections:{identity:section({restaurantId:1,businessId:101,displayName:'Fixture Tenant Alpha',status:'active',currencyCode:'KWD',timezone:'America/New_York',effectiveRole:'owner'}),kpis:section({businessDate:'2026-12-27',currencyCode:'KWD',salesCents:0,orderCount:0,paidOrderCount:0,avgTicketCents:0,excludedByCurrency:[]}),truth:{status:'unavailable'},queue:{status:'unavailable'},kitchen:{status:'unavailable'},staff:{status:'unavailable'},inventory:{status:'unavailable'},money:{status:'forbidden'},stores:{status:'unavailable'},setup:{status:'unavailable'},support:{status:'unavailable'},exceptions:{status:'unavailable'}}};
- let serviceState='error',bookingState='error',tradesState='error';
+ let serviceState='error',bookingState='error',tradesState='error',propertyState='error',maintenanceState='error',filterState='error',teamState='error';
+ let allowContentWrites=false, hoursState='ready', profileState='error', profileWriteFail=true, hoursWriteFail=true, serviceWriteFail=true;
+ let hoursRows=[{day_of_week:1,is_closed:false,start_time:'08:30',end_time:'17:30'}];
+ let serviceRow={id:1,name:'Fixture authorized catalog service',price:12,price_unit:'flat',is_active:true};
+ let profileRow={...owned[1],description:'Synthetic full editable profile',address_country:'US'};
  let browser,listFail=false,portfolioFail=false,managedFail=false,ownedFail=false,emptyMerchant=false,emptyPortfolio=false,slowMerchant=false,homeFail=false,reportsFail=false,hubSalesFail=false;
  const calls=[],writes=[],errors=[];
  try{
@@ -65,7 +69,23 @@ test('Business Hub canonical navigation and scoped service/sector room states',{
   if(url.origin!==origin)return route.abort();
   if(!p.startsWith('/api/'))return route.continue();
   calls.push({p,m});
-  if(m!=='GET'){writes.push({p,m});return route.fulfill({status:403,json:{error:'No writes in visual fixture'}})}
+  if(m!=='GET'){
+    const payload=request.postDataJSON();
+    writes.push({p,m,payload});
+    if(allowContentWrites && m==='PUT' && p==='/api/businesses/301'){
+      if(profileWriteFail)return route.fulfill({status:503,json:{error:'Fixture profile save failed'}});
+      profileRow={...profileRow,...payload};return route.fulfill({json:{business:profileRow}});
+    }
+    if(allowContentWrites && m==='PUT' && p==='/api/businesses/301/hours'){
+      if(hoursWriteFail)return route.fulfill({status:503,json:{error:'Fixture hours save failed'}});
+      hoursRows=payload.hours;return route.fulfill({json:{hours:hoursRows}});
+    }
+    if(allowContentWrites && m==='PUT' && p==='/api/businesses/301/services/1'){
+      if(serviceWriteFail)return route.fulfill({status:503,json:{error:'Fixture service save failed'}});
+      serviceRow={...serviceRow,...payload};return route.fulfill({json:{service:serviceRow}});
+    }
+    return route.fulfill({status:403,json:{error:'No unauthorized writes in visual fixture'}});
+  }
   const fail=()=>route.fulfill({status:503,json:{error:'Fixture unavailable'}}),json=x=>route.fulfill({json:x});
   if(p==='/api/food/my/restaurants'){if(slowMerchant)await new Promise(r=>setTimeout(r,200));return listFail?fail():json({restaurants:emptyMerchant?[]:restaurants})}
   if(p==='/api/restaurants/1/merchant-home')return homeFail?fail():json(home);
@@ -92,14 +112,45 @@ test('Business Hub canonical navigation and scoped service/sector room states',{
   if(p==='/api/businesses/202')return json({business:managed[0]});
   if(p==='/api/businesses/101')return json({business:owned[0]});
   if(p==='/api/businesses/301')return json({business:owned[1]});
+  if(p==='/api/businesses/401')return json({business:owned[2]});
+  if(p==='/api/businesses/402')return json({business:owned[3]});
+  if(/^\/api\/maintenance-requests\/business\/(401|402)\/properties$/.test(p)) {
+    if(propertyState==='error')return fail();
+    return json({properties:[{id:p.includes('/401/')?'p-a':'p-b',label:p.includes('/401/')?'Fixture Property Alpha':'Fixture Property Beta'}]});
+  }
+  if(/^\/api\/maintenance-requests\/business\/(401|402)$/.test(p)){
+    const a=p.endsWith('/401'),filter=url.searchParams.get('property_id'),offset=Number(url.searchParams.get('offset'));
+    if(a && maintenanceState==='error')return fail();
+    if(a && filter && filterState==='delay')await new Promise(r=>setTimeout(r,650));
+    if(a && filter && filterState==='error')return fail();
+    if(a && filter && filterState==='malformed')return json({unexpected:true});
+    const empty=a&&filter&&filterState==='empty';
+    const name=a?(filter?'Fixture Filtered Request':offset?'Fixture Page Two':'Fixture Unfiltered Request'):'Fixture Tenant B Request';
+    return json({requests:empty?[]:[{id:a?'request-a':'request-b',title:name,description:'Synthetic request only',status:'reported',property_id:a?'p-a':'p-b',created_at:'2026-12-26T00:00:00Z',convert_blocked_reason:'estimate_required'}],stats:{total:empty?0:filter?1:a?101:1,open_count:empty?0:1,actual_cost_total:0},limit:100,offset});
+  }
+  if(p.endsWith('/team/role-templates'))return json({templates:[],members:[],history:[],catalog:{permissions:[]}});
+  if(p==='/api/businesses/401/memberships'){
+    if(teamState==='error')return fail();
+    if(teamState==='malformed')return json({unexpected:true});
+    if(teamState==='delay')await new Promise(r=>setTimeout(r,650));
+    return json({data:[{id:'team-a',first_name:'Fixture Team Alpha',last_name:'Member',user_email:'alpha@example.test',role:'employee',status:'active'}]});
+  }
+  if(p==='/api/businesses/402/memberships')return json({data:[{id:'team-b',first_name:'Fixture Team Beta',last_name:'Member',user_email:'beta@example.test',role:'employee',status:'active'}]});
+
   if(p==='/api/businesses/attention')return json({totals:{total:0,affectedBusinesses:0},partialFailures:[]});
   if(p==='/api/businesses/invitations')return json({invitations:[]});
+  if(p==='/api/businesses/301/profile-edit'){
+    if(profileState==='delay')await new Promise(r=>setTimeout(r,650));
+    return profileState==='error'?fail():json({business:profileRow});
+  }
+  if(p==='/api/businesses/401/profile-edit')return json({business:{...owned[2],description:'Synthetic property profile',address_country:'US'}});
+  if(p==='/api/businesses/301/hours')return hoursState==='error'?fail():hoursState==='malformed'?json({unexpected:true}):json({hours:hoursRows});
   if(p==='/api/businesses/301/services/manage')return bookingState==='error'?fail():json({services:[]});
   if(p==='/api/businesses/301/services') {
     if(serviceState==='error')return fail();
     if(serviceState==='malformed')return json({unexpected:true});
     if(serviceState==='empty')return json({success:true,data:[]});
-    return json({success:true,data:[{id:1,name:'Fixture authorized catalog service',price:12,is_active:true}]});
+    return json({success:true,data:[serviceRow]});
   }
   if(p==='/api/trades-operations/business/301') {
     if(tradesState==='error')return fail();
@@ -198,6 +249,199 @@ test('Business Hub canonical navigation and scoped service/sector room states',{
  assert.equal(await page.evaluate(()=>document.documentElement.dir),'rtl');
  assert.deepEqual(await nav().locator('.bh-mobile-tab-select select option').allTextContents(),await nav().locator('.bh-tabs button').allTextContents());
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth));
- assert.deepEqual(writes,[]);assert.deepEqual(errors,[]);
+ // Extracted maintenance and team workflows use the actual Hub and scoped reads.
+ await page.setViewportSize({width:1280,height:920});
+ await navigate('/business/401/workspace/maintenance');
+ const readError=page.getByText('This section could not load. Nothing was removed; try again.',{exact:true});
+ await readError.first().waitFor();
+ assert.equal(await page.locator('.bh-maint-card').count(),0);
+ propertyState='ready';maintenanceState='ready';
+ await page.getByRole('button',{name:'Retry',exact:true}).first().click();
+ await page.getByRole('button',{name:'Retry',exact:true}).first().click();
+ await page.getByText('Fixture Unfiltered Request',{exact:true}).waitFor();
+ const propertyPicker=page.locator('.bh-card-header select').filter({has:page.locator('option[value="p-a"]')});
+ await propertyPicker.selectOption('p-a');
+ await readError.first().waitFor();
+ assert.equal(await page.locator('.bh-maint-card').count(),0);
+ filterState='malformed';await page.getByRole('button',{name:'Retry',exact:true}).first().click();
+ await readError.first().waitFor();assert.equal(await page.locator('.bh-maint-card').count(),0);
+ filterState='empty';await page.getByRole('button',{name:'Retry',exact:true}).first().click();
+ await page.locator('.bh-empty').waitFor();
+ filterState='ready';await propertyPicker.selectOption('');
+ await page.getByText('Fixture Unfiltered Request',{exact:true}).waitFor();
+ await page.locator('.bh-maint-pager button').last().click();
+ await page.getByText('Fixture Page Two',{exact:true}).waitFor();
+ filterState='delay';await propertyPicker.selectOption('p-a');
+ await page.evaluate(()=>window.fixtureNavigate('/business/402/workspace/maintenance'));
+ await page.getByText('Fixture Tenant B Request',{exact:true}).waitFor();
+ await page.waitForTimeout(750);
+ assert.equal(await page.getByText('Fixture Filtered Request',{exact:true}).count(),0);
+ await page.setViewportSize({width:390,height:780});
+ await checkViewport(390,'business-hub-maintenance');
+ await navigate('/business/401/workspace/team');
+ await readError.first().waitFor();
+ assert.equal(await page.locator('.bh-team-table').count(),0);
+ teamState='malformed';await page.getByRole('button',{name:'Retry',exact:true}).first().click();await readError.first().waitFor();
+ assert.equal(await page.locator('.bh-team-table').count(),0);
+ teamState='ready';await page.getByRole('button',{name:'Retry',exact:true}).first().click();
+ await page.getByText('Fixture Team Alpha Member',{exact:true}).waitFor();
+ assert.ok(await page.locator('.bh-team-table select').count()>0);
+ const inviteBtn=page.getByRole('button',{name:'+ Invite',exact:true});
+ await inviteBtn.click();
+ const inviteDialog=page.getByRole('dialog',{name:'Invite Team Member'});
+ await inviteDialog.waitFor();
+ assert.equal(await inviteDialog.getByLabel('Email *',{exact:true}).count(),1);
+ assert.equal(await inviteDialog.locator('select[name=invite_role] option[value=manager]').count(),1);
+ assert.equal(await inviteDialog.locator('input[name=invite_pay_rate]').count(),1);
+ assert.equal(await page.evaluate(()=>document.activeElement?.tagName),'H2');
+ await page.keyboard.press('Shift+Tab');
+ assert.ok(await inviteDialog.evaluate(el=>el.contains(document.activeElement)));
+ await page.keyboard.press('Escape');await inviteDialog.waitFor({state:'hidden'});
+ assert.equal(await inviteBtn.evaluate(el=>el===document.activeElement),true);
+ const roleSelect=page.locator('.bh-team-table select').first();
+ await roleSelect.focus();await roleSelect.selectOption('manager');
+ const roleDialog=page.getByRole('dialog',{name:'Change member role'});
+ await roleDialog.waitFor();
+ await roleDialog.getByRole('button',{name:'Confirm change',exact:true}).click();
+ await roleDialog.getByRole('alert').getByText('A reason is required.',{exact:true}).waitFor();
+ await roleDialog.getByLabel('Reason *',{exact:true}).fill('Synthetic reason for cancelled action');
+ await page.keyboard.press('Escape');await roleDialog.waitFor({state:'hidden'});
+ assert.equal(await roleSelect.evaluate(el=>el===document.activeElement),true);
+ assert.equal(await roleSelect.inputValue(),'employee');
+ await navigate('/business/202/workspace/team');
+ await page.locator('.bh-team-table').waitFor();
+ assert.equal(await page.locator('.bh-team-table select').count(),0);
+ await page.getByRole('button',{name:'+ Invite',exact:true}).click();
+ await inviteDialog.waitFor();
+ assert.equal(await inviteDialog.locator('select[name=invite_role] option[value=manager]').count(),0);
+ assert.equal(await inviteDialog.locator('input[name=invite_pay_rate]').count(),0);
+ await inviteDialog.getByRole('button',{name:'Cancel',exact:true}).click();
+ await inviteDialog.waitFor({state:'hidden'});
+ await navigate('/business/401/workspace/team');
+ await page.getByText('Fixture Team Alpha Member',{exact:true}).waitFor();
+
+ teamState='delay';const pendingTeamRequest=page.waitForRequest(r=>r.url().endsWith('/api/businesses/401/memberships'));
+ await page.evaluate(()=>window.dispatchEvent(new Event('oxsteed:access-changed')));await pendingTeamRequest;
+ await page.evaluate(()=>window.fixtureNavigate('/business/402/workspace/team'));
+ await page.getByText('Fixture Team Beta Member',{exact:true}).waitFor();
+ await page.waitForTimeout(750);assert.equal(await page.getByText('Fixture Team Alpha Member',{exact:true}).count(),0);
+ await page.setViewportSize({width:320,height:740});
+ await navigate('/business/402/workspace/team?lang=ar');
+ await page.getByText('Fixture Team Beta Member',{exact:true}).waitFor();
+ assert.equal(await page.evaluate(()=>document.documentElement.dir),'rtl');
+ await checkViewport(320,'business-hub-team-rtl');
+ await page.keyboard.press('Tab');
+ assert.ok(await page.evaluate(()=>document.activeElement!==document.body));
+ // Extracted legacy content presentation keeps active calendar hours and
+ // the current launch policy: dormant tax/goals are neither opened nor fetched.
+ await page.setViewportSize({width:1280,height:920});
+ await navigate('/business/301/workspace/calendar');
+ await page.getByText('08:30 – 17:30',{exact:true}).waitFor();
+ assert.ok(await page.locator('.bh-calendar-panel').getByRole('button',{name:'Edit',exact:true}).count()>0);
+ assert.deepEqual(writes,[]);
+ allowContentWrites=true;
+ // Previously failed Hours read looked like a successful empty schedule.
+ hoursState='error';await navigate('/business/301/workspace/calendar');
+ const hoursPanel=page.locator('.bh-calendar-panel').first();
+ await hoursPanel.getByRole('button',{name:'Retry',exact:true}).waitFor();
+ assert.equal(await hoursPanel.getByRole('button',{name:'Edit',exact:true}).count(),0);
+ hoursState='malformed';await hoursPanel.getByRole('button',{name:'Retry',exact:true}).click();
+ await hoursPanel.getByRole('button',{name:'Retry',exact:true}).waitFor();
+ assert.equal(await hoursPanel.getByRole('button',{name:'Edit',exact:true}).count(),0);
+ hoursState='ready';await hoursPanel.getByRole('button',{name:'Retry',exact:true}).click();
+ await hoursPanel.getByText('08:30 – 17:30',{exact:true}).waitFor();
+ await hoursPanel.getByRole('button',{name:'Edit',exact:true}).click();
+ const hDialog=page.getByRole('dialog',{name:'Edit Hours',exact:true});
+ await hDialog.waitFor();
+ const mon=hDialog.getByRole('group',{name:'Monday',exact:true});
+ await mon.getByLabel('Start Time',{exact:true}).fill('09:00');
+ await hDialog.getByRole('button',{name:'Save Hours',exact:true}).click();
+ await hDialog.getByRole('alert').getByText('Fixture hours save failed',{exact:true}).waitFor();
+ assert.equal(await mon.getByLabel('Start Time',{exact:true}).inputValue(),'09:00');
+ hoursWriteFail=false;await hDialog.getByRole('button',{name:'Save Hours',exact:true}).click();
+ await hDialog.waitFor({state:'hidden'});await hoursPanel.getByText('09:00 – 17:30',{exact:true}).waitFor();
+ const hourWrites=writes.filter(w=>w.p.endsWith('/hours'));
+ assert.equal(hourWrites.length,2);assert.equal(hourWrites[1].payload.hours.length,7);
+ assert.deepEqual(hourWrites[1].payload.hours[1],{day_of_week:1,is_closed:false,start_time:'09:00',end_time:'17:30'});
+ await page.setViewportSize({width:390,height:780});await hoursPanel.getByRole('button',{name:'Edit',exact:true}).click();await hDialog.waitFor();
+ await mon.getByLabel('End Time',{exact:true}).fill('18:00');
+ await page.keyboard.press('Escape');await page.getByRole('alertdialog').waitFor();
+ await page.getByRole('alertdialog').getByRole('button',{name:'Discard changes',exact:true}).click();
+ await hDialog.waitFor({state:'hidden'});assert.equal(writes.filter(w=>w.p.endsWith('/hours')).length,2);
+ await navigate('/business/301/workspace/services');
+ await catalog.getByText(serviceRow.name,{exact:true}).waitFor();
+ await catalog.getByRole('button',{name:'Edit',exact:true}).click();
+ const serviceDialog=page.getByRole('dialog',{name:'Edit Service',exact:true});
+ await serviceDialog.waitFor();
+ await serviceDialog.locator('input[name=name]').fill('Fixture updated catalog service');
+ await serviceDialog.getByRole('button',{name:'Save Service',exact:true}).click();
+ await serviceDialog.getByRole('alert').getByText('Fixture service save failed',{exact:true}).waitFor();
+ serviceWriteFail=false;await serviceDialog.getByRole('button',{name:'Save Service',exact:true}).click();
+ await serviceDialog.waitFor({state:'hidden'});await catalog.getByText('Fixture updated catalog service',{exact:true}).waitFor();
+ assert.deepEqual(writes.filter(w=>w.p.endsWith('/services/1')).map(w=>[w.payload.name,w.payload.price]),[['Fixture updated catalog service',12],['Fixture updated catalog service',12]]);
+ await catalog.getByRole('button',{name:'Edit',exact:true}).click();await serviceDialog.waitFor();
+ await serviceDialog.locator('input[name=name]').fill('Cancelled service edit');
+ await page.keyboard.press('Escape');await page.getByRole('alertdialog').waitFor();
+ await page.getByRole('alertdialog').getByRole('button',{name:'Discard changes',exact:true}).click();
+ await serviceDialog.waitFor({state:'hidden'});assert.equal(writes.filter(w=>w.p.endsWith('/services/1')).length,2);
+ // Profile failure must retain the dirty draft and not adopt the failed save as baseline.
+ await page.setViewportSize({width:1280,height:920});
+ await navigate('/business/301/workspace/profile');
+ await page.getByText('Failed to load business profile.',{exact:false}).waitFor();
+ profileState='ready';await page.getByRole('button',{name:'Try again',exact:true}).click();
+ await page.locator('.bpe-studio').waitFor();
+ await page.getByRole('button',{name:/Business Identity/}).click();
+ await page.locator('#bh-business-name').fill('Fixture updated editable profile');
+ const profileSave=page.getByRole('button',{name:'Save Profile',exact:true});
+ await profileSave.click();await page.getByText('Fixture profile save failed',{exact:true}).waitFor();
+ assert.ok(await profileSave.isEnabled());assert.equal(await page.locator('#bh-business-name').inputValue(),'Fixture updated editable profile');
+ profileWriteFail=false;await profileSave.click();
+ await page.locator('.bpe-studio').waitFor();await page.getByRole('button',{name:/Business Identity/}).click();
+ assert.equal(await page.locator('#bh-business-name').inputValue(),'Fixture updated editable profile');
+ assert.equal(await profileSave.isEnabled(),false);
+ assert.deepEqual(writes.filter(w=>w.p==='/api/businesses/301').map(w=>w.payload.business_name),['Fixture updated editable profile','Fixture updated editable profile']);
+ await page.locator('#bh-business-name').fill('Cancelled profile draft');
+ await page.getByRole('button',{name:'Discard',exact:true}).click();
+ assert.equal(await page.locator('#bh-business-name').inputValue(),'Fixture updated editable profile');
+ assert.equal(await profileSave.isEnabled(),false);
+ allowContentWrites=false;
+ profileState='delay';
+ const delayedProfile=page.waitForRequest(r=>r.url().endsWith('/api/businesses/301/profile-edit'));
+ await navigate('/business/301/workspace/profile');await delayedProfile;
+ await page.evaluate(()=>window.fixtureNavigate('/business/401/workspace/profile'));
+ await page.locator('.bpe-studio').waitFor();
+ await page.getByRole('button',{name:/Business Identity/}).click();
+ await page.waitForFunction(()=>document.querySelector('#bh-business-name')?.value==='Fixture Property A');
+ await page.waitForTimeout(750);assert.equal(await page.locator('#bh-business-name').inputValue(),'Fixture Property A');
+ profileState='ready';
+ async function checkContentDialogViewport(name){
+   await page.evaluate(()=>{document.documentElement.style.fontSize='20px'});
+   const panel=page.getByRole('dialog');await panel.waitFor();
+   assert.equal(await page.evaluate(()=>document.documentElement.dir),'rtl');
+   const sizes=await panel.evaluate(el=>({rect:el.getBoundingClientRect().toJSON(),controls:[...el.querySelectorAll('button,input:not([type=checkbox]),select,textarea')].filter(node=>node.getClientRects().length).map(node=>{const r=node.getBoundingClientRect();return [r.width,r.height]})}));
+   assert.ok(sizes.rect.left>=-1 && sizes.rect.right<=320.5 && sizes.rect.bottom<=740.5,name+' viewport '+JSON.stringify(sizes.rect));
+   assert.ok(sizes.controls.every(([w,h])=>w>=43.9&&h>=43.9), name+' touch controls '+JSON.stringify(sizes.controls));
+   const viewport=await page.evaluate(()=>({width:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth,scrollX:window.scrollX,offsetLeft:window.visualViewport?.offsetLeft,offenders:[...document.querySelectorAll('body *')].filter(el=>{const r=el.getBoundingClientRect();return r.width>0&&(r.right>innerWidth+1||r.left<-1)&&getComputedStyle(el).position!=='fixed'}).slice(0,20).map(el=>({tag:el.tagName,cls:typeof el.className==='string'?el.className:'svg',text:el.textContent?.trim().slice(0,32),rect:[el.getBoundingClientRect().left,el.getBoundingClientRect().right]}))}));
+   assert.ok(viewport.scroll<=viewport.width,name+' root overflow '+JSON.stringify(viewport));
+   assert.equal(await panel.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(17, 24, 39)');
+
+   if(process.env.MERCHANT_SCREENSHOTS)await page.screenshot({path:'/tmp/'+name+'.png'});
+   await page.keyboard.press('Escape');await panel.waitFor({state:'hidden'});
+ }
+ await page.setViewportSize({width:320,height:740});await navigate('/business/301/workspace/calendar?lang=ar');
+ await page.locator('.bh-content-hours button').click();await checkContentDialogViewport('business-hours-ar-320');
+ assert.ok(await page.locator('.acv-calendar-header .acv-nav-btn').evaluateAll(nodes=>nodes.every(node=>{const r=node.getBoundingClientRect();return r.left>=-1&&r.right<=innerWidth+1&&r.width>=43.9&&r.height>=43.9})));
+ await navigate('/business/301/workspace/services?lang=ar');
+ await catalog.locator('.bh-content-card .bh-btn').first().click();await checkContentDialogViewport('business-service-ar-320');
+ await page.setViewportSize({width:1280,height:920});
+ for(const hidden of ['tax','goals']){
+   await navigate('/business/301/workspace/'+hidden);
+   await page.locator('.bh-workspace-navigation').waitFor();
+   assert.equal(await page.locator('.bh-tabs button[aria-current=page]').innerText()===(hidden==='tax'?'Tax':'Goals'),false);
+   assert.equal(await page.getByRole('heading',{name:'Quarterly Tax Estimates',exact:true}).count(),0);
+   assert.equal(await page.getByRole('heading',{name:'Goals',exact:true}).count(),0);
+ }
+ assert.equal(calls.some(row=>/^\/api\/businesses\/301\/(tax|goals)(?:\/|$)/.test(row.p)),false);
+ assert.equal(writes.length,6);assert.deepEqual(errors,[]);
  }finally{if(browser)await browser.close();await new Promise(r=>server.close(r))}
 });

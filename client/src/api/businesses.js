@@ -90,7 +90,10 @@ export const approveRehire           = (id, memberId) => api.post(`/businesses/$
 export const listJobRoles        = (id)           => api.get(`/businesses/${id}/team/job-roles`).then(r => r.data?.job_roles || []);
 
 // ── Invitations (received by the logged-in user) ──────────────────────────────
-export const listMyInvitations   = ()             => api.get('/businesses/invitations').then(r => r.data?.invitations || []);
+export const listMyInvitations = ({ strict = false } = {}) => api.get('/businesses/invitations').then(r => {
+  if (strict && !Array.isArray(r.data?.invitations)) throw new Error('Invalid invitation list');
+  return r.data?.invitations || [];
+});
 export const acceptInvitation    = (id)           => api.post(`/businesses/invitations/${id}/accept`).then(r => r.data);
 export const declineInvitation   = (id)           => api.post(`/businesses/invitations/${id}/decline`).then(r => r.data);
 
@@ -210,7 +213,10 @@ export const updateBusinessFAQ     = (bizId, faqId, p)   => api.put(`/businesses
 export const deleteBusinessFAQ     = (bizId, faqId)      => api.delete(`/businesses/${bizId}/faqs/${faqId}`).then(r => r.data);
 
 // ── Business content: Hours ────────────────────────────────────────────────────
-export const listBusinessHours     = (bizId)             => api.get(`/businesses/${bizId}/hours`).then(r => asArray(r.data, 'hours'));
+export const listBusinessHours = (bizId, { strict = false } = {}) => api.get(`/businesses/${bizId}/hours`).then(r => {
+  if (strict && !Array.isArray(r.data) && !Array.isArray(r.data?.hours) && !Array.isArray(r.data?.data)) throw new Error('Invalid business hours response');
+  return asArray(r.data, 'hours');
+});
 export const updateBusinessHours   = (bizId, payload)    => api.put(`/businesses/${bizId}/hours`, payload).then(r => r.data);
 
 // ── Business content: Skills ───────────────────────────────────────────────────
