@@ -36,7 +36,7 @@ test('support case journey preserves scoped threads, receipts, and operator acce
  let browser;
  try{
   browser=await chromium.launch({channel:'chrome',headless:true});const page=await browser.newPage({viewport:{width:1280,height:900}});page.setDefaultTimeout(12000);
-  const writes=[],errors=[];let listError=false,areaError=false,replyError=false,requestError=false,portalDegraded=false,operatorDeny=false;
+  const writes=[],errors=[];let listError=false,areaError=false,replyError=false,requestError=false,portalDegraded=false;let deniedQueueRelease;const deniedQueueGate=new Promise(resolve=>{deniedQueueRelease=resolve;});
   let caseStatus='open',messages=[{id:'m1',sender_name:'Synthetic Support',content:'Private first case message',is_from_admin:true,created_at:'2026-12-20T12:00:00Z'}];
   const caseRow=(id='case-a',status=caseStatus)=>({id,case_number:id==='case-a'?100:200,subject:id==='case-a'?'First private case':'Second case',status,created_at:'2026-12-20T12:00:00Z'});
   const employment={agent_id:'agent-a',business_id:41,employer_label:'Fixture business',employer_kind:'business',status:'active',role:'agent',is_available:false,max_concurrent_chats:0};
@@ -62,7 +62,7 @@ test('support case journey preserves scoped threads, receipts, and operator acce
     if(p==='/support/agent/me')return ok({data:portalDegraded?[]:[employment],degraded:portalDegraded});
     if(p==='/support/agent/opportunities')return ok({data:portalDegraded?[]:[opportunity],degraded:portalDegraded});
     if(p==='/support/agent/applications'||p==='/support/hiring/my-businesses')return ok({data:[],degraded:portalDegraded});
-    if(p==='/support/conversations')return operatorDeny?bad(403):ok({conversations:operatorRows});
+    if(p==='/support/conversations'){if(u.searchParams.get('business_id')==='42'){await deniedQueueGate;return bad(403);}return ok({conversations:operatorRows});}
     if(p==='/support/conversations/op-a')return ok({data:{...operatorRows[0],messages:[{id:'op-m1',content:'Operator-only first thread',message_type:'text',created_at:'2026-12-20T12:00:00Z'}]}});
     if(p==='/support/conversations/op-b'){await new Promise(r=>setTimeout(r,400));return bad(403);}
     if(p.includes('/mark-all-read'))return ok({success:true});
@@ -95,7 +95,25 @@ test('support case journey preserves scoped threads, receipts, and operator acce
   portalDegraded=true;await page.reload();await page.getByRole('alert').first().waitFor();assert.equal(await page.getByText('Fixture business',{exact:true}).count(),0);assert.ok(await page.getByRole('button',{name:catalogs.en.supportAgentPortal.goOnline,exact:true}).isDisabled());portalDegraded=false;
   await goto('/support/agent/workspace?business=41');await page.getByText('Operator-only first thread',{exact:true}).waitFor();await page.screenshot({path:'/tmp/support-agent-workspace.png',fullPage:true});
   await page.getByText('Operator case B',{exact:true}).first().click();await page.getByRole('alert').first().waitFor();assert.equal(await page.getByText('Operator-only first thread',{exact:true}).count(),0);
-  operatorDeny=true;await page.evaluate(()=>window.navigate('/support/agent/workspace?business=42'));await page.getByRole('alert').first().waitFor();assert.equal(await page.getByText('Operator case A',{exact:true}).count(),0);operatorDeny=false;
+  // The previous detail error is already visible, so waiting for any alert
+  // can finish before React Router commits the new business scope. Prove
+  // the exact denied business request, hide prior rows while it is pending,
+  // then release the 403 and wait for the queue-specific error.
+  const deniedScope=url=>{const u=new URL(url);return u.pathname==='/api/support/conversations'&&u.searchParams.get('business_id')==='42';};
+  const scopedRequest=page.waitForRequest(req=>req.method()==='GET'&&deniedScope(req.url()));
+  await page.evaluate(()=>window.navigate('/support/agent/workspace?business=42'));
+  try{
+   await scopedRequest;await page.waitForURL(url=>url.searchParams.get('business')==='42');
+   assert.equal(await page.getByText('Operator case A',{exact:true}).count(),0);
+   assert.equal(await page.getByText('Operator case B',{exact:true}).count(),0);
+   assert.equal(await page.getByText('Operator-only first thread',{exact:true}).count(),0);
+   const deniedResponse=page.waitForResponse(res=>deniedScope(res.url())&&res.status()===403);
+   deniedQueueRelease();await deniedResponse;
+   await page.getByText(catalogs.en.support.workspace.queueUnavailable,{exact:true}).waitFor();
+   assert.equal(await page.getByText('Operator case A',{exact:true}).count(),0);
+   assert.equal(await page.getByText('Operator case B',{exact:true}).count(),0);
+   assert.equal(await page.getByText('Operator-only first thread',{exact:true}).count(),0);
+  }finally{deniedQueueRelease();}
   for(const [url,file] of [['/support?lang=ar','hub'],['/support/cases?lang=ar','cases'],['/support/guest/cases/case-a?t=fixture-valid&guest=1&lang=ar','guest'],['/support/agent?lang=ar','agent'],['/support/agent/workspace?business=41&lang=ar','workspace']]){
    await page.setViewportSize({width:390,height:850});await goto(url);await page.addStyleTag({content:'html{font-size:20px!important}'});if(file==='workspace'){await page.getByText('Operator-only first thread',{exact:true}).waitFor();assert.ok(await page.locator('.ox-support-composer-tools > *').evaluateAll(nodes=>nodes.every(e=>e.getBoundingClientRect().width>=44&&e.getBoundingClientRect().height>=44&&e.scrollWidth<=e.clientWidth+2&&e.getBoundingClientRect().height<100)));}await noOverflow();await page.screenshot({path:'/tmp/support-'+file+'-ar-390.png',fullPage:true});
   }
