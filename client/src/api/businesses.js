@@ -118,13 +118,22 @@ export const listBusinessPaymentMethods = (businessId) =>
 // top-up from its own record, with the same funder/business/reason.
 export const retryBusinessCreditTopup = (businessId, topupId, idempotencyKey) =>
   api.post(`/businesses/${businessId}/credit-topups/${encodeURIComponent(topupId)}/retry`, {}, { headers: { 'Idempotency-Key': idempotencyKey } }).then(r => r.data);
-export const listBusinessCreditTopups = (businessId) =>
-  api.get(`/businesses/${businessId}/credit-topups`).then(r => r.data?.topups || []);
+export const listBusinessCreditTopups = (businessId, params = {}) =>
+  api.get(`/businesses/${businessId}/credit-topups`, { params }).then(r => {
+    if (!Array.isArray(r.data?.topups)) throw new Error('Invalid Credit history response');
+    return r.data.topups;
+  });
+
+export const listBusinessCreditTopupPage = (businessId, params = {}) =>
+  api.get(`/businesses/${businessId}/credit-topups`, { params }).then(r => {
+    if (!Array.isArray(r.data?.topups) || !r.data.topups.every(row => row && typeof row === 'object' && !Array.isArray(row)) || !r.data?.pagination) throw new Error('Invalid Credit history page');
+    return r.data;
+  });
 
 // Slice C item 15 (BO-15): the business owner's Credit revenue read —
 // participants, settlements, payouts and totals for one business.
-export const getBusinessCreditRevenue = (businessId) =>
-  api.get(`/businesses/${businessId}/credit-revenue`).then(r => r.data);
+export const getBusinessCreditRevenue = (businessId, params = {}) =>
+  api.get(`/businesses/${businessId}/credit-revenue`, { params }).then(r => r.data);
 
 // G-20: business-initiated refund requests. The request always queues for
 // platform-admin approval; the requester can never execute the refund.
