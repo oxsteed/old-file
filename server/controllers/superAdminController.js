@@ -1,3 +1,5 @@
+const sessionContextActivation = require('../security/sessionDeviceContextActivation');
+const sessionContextCrypto = require('../security/sessionDeviceContextEncryption');
 const primaryMessageEncryption = require('../security/primaryMessageContentEncryption');
 const { userContactRead: contactRead } = require('../security/userContactRead');
 const { reinstateStrictUserContact } = require('../security/userContactRestoration');
@@ -4173,7 +4175,17 @@ exports.listUserSessions = async (req, res) => {
     const { rows: rawUsers } = await db.query(contactRead.encrypted ? `SELECT u.id, ${contactRead.projectJoined(DIRECT_USER_EMAIL_CONTACT)} FROM users u WHERE u.id = $1` : 'SELECT id, email FROM users WHERE id = $1', [userId]);
     const users = readJoined(rawUsers, DIRECT_USER_EMAIL_CONTACT);
     if (!users.length) return res.status(404).json({ error: 'User not found.' });
-    const { rows: sessions } = await db.query(
+    const { rows: sessions } = sessionContextActivation.strictDisplay?await db.query(
+      `SELECT s.id, s.created_at, s.expires_at, s.absolute_expires_at,
+              COALESCE(s.last_used_at, s.created_at) AS last_used_at,
+              ${sessionContextCrypto.strictProjection},
+              s.is_valid, s.is_revoked, s.revoked_at
+         FROM sessions s ${sessionContextCrypto.strictJoin}
+        WHERE s.user_id = $1
+        ORDER BY COALESCE(s.last_used_at, s.created_at) DESC NULLS LAST
+        LIMIT 100`,
+      [userId]
+    ):await db.query(
       `SELECT id, created_at, expires_at, absolute_expires_at,
               COALESCE(last_used_at, created_at) AS last_used_at,
               ip_address, COALESCE(user_agent, device_info) AS user_agent,
@@ -4184,6 +4196,7 @@ exports.listUserSessions = async (req, res) => {
         LIMIT 100`,
       [userId]
     );
+    const visibleSessions=sessionContextCrypto.hydrateDisplays(sessions,userId);
     await logAdminAction({
       adminId: req.user.id,
       action: 'user_sessions_viewed',
@@ -4192,7 +4205,7 @@ exports.listUserSessions = async (req, res) => {
       description: `Viewed sessions for ${users[0].email}`,
       req,
     });
-    res.json({ user: { id: users[0].id, email: users[0].email }, sessions });
+    res.json({ user: { id: users[0].id, email: users[0].email }, sessions:visibleSessions });
   } catch (err) {
     logger.error('listUserSessions error', { err });
     res.status(500).json({ error: 'Failed to list user sessions.' });

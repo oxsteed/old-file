@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('fs'),path=require('path');
-jest.mock('../security/sessionDeviceContextActivation',()=>({dualWrite:false,ownerMaintenance:false}));
+jest.mock('../security/sessionDeviceContextActivation',()=>({dualWrite:false,strictDisplay:false,strictAml:false,ownerMaintenance:false}));
 const activation=require('../security/sessionDeviceContextActivation');
 const svc=require('../security/sessionDeviceContextEncryption');
 const {recordSessionContext}=require('../utils/sessionContext');
@@ -13,7 +13,7 @@ const mod=process.env.SESSION_CONTEXT_PGLITE_MODULE;
 const read=name=>fs.readFileSync(path.join(__dirname,'..',name),'utf8');
 const source={id:'1',user_id:A,ip_address:'fixture',user_agent:null,device_info:'synthetic',equality_hex:Buffer.from('fixture|synthetic').toString('hex')};
 test('source gates hard OFF and actual current writer preserves SQL, inputs, nonfatal contract',async()=>{
-  expect(jest.requireActual('../security/sessionDeviceContextActivation')).toEqual({dualWrite:false,ownerMaintenance:false});
+  expect(jest.requireActual('../security/sessionDeviceContextActivation')).toEqual({dualWrite:false,strictDisplay:false,strictAml:false,ownerMaintenance:false});
   expect(Object.isFrozen(jest.requireActual('../security/sessionDeviceContextActivation'))).toBe(true);
   const db={query:jest.fn().mockResolvedValue({rows:[]}),connect:jest.fn()};
   await recordSessionContext(db,token(1),{ip:'a'.repeat(70),headers:{'user-agent':'x'.repeat(600)}});

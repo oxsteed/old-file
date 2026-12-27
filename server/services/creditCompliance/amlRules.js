@@ -12,6 +12,8 @@
  * "held for review".
  */
 
+const sessionContextActivation = require('../../security/sessionDeviceContextActivation');
+const sessionContextCrypto = require('../../security/sessionDeviceContextEncryption');
 const pool = require('../../db');
 const { resolveLimitMinor } = require('./limitRules');
 
@@ -73,7 +75,7 @@ async function runBatchRules({ client = pool } = {}) {
 
   // 2. Device linkage: several cash-out users sharing one device fingerprint
   //    (IP + user agent of recent sessions).
-  const { rows: devices } = await client.query(
+  const devices = sessionContextActivation.strictAml?await sessionContextCrypto.strictDeviceGroups(client,{minUsers:DEVICE_LINK_MIN_USERS}):(await client.query(
     `WITH payers AS (
        SELECT DISTINCT user_id FROM credit_cashout_requests WHERE created_at >= NOW() - INTERVAL '30 days'
      ), fp AS (
@@ -84,7 +86,7 @@ async function runBatchRules({ client = pool } = {}) {
      SELECT fingerprint, array_agg(DISTINCT user_id::text) AS users
        FROM fp GROUP BY fingerprint HAVING COUNT(DISTINCT user_id) >= $1`,
     [DEVICE_LINK_MIN_USERS]
-  );
+  )).rows;
   for (const d of devices) {
     found.deviceLinkage += 1;
     for (const userId of d.users) {

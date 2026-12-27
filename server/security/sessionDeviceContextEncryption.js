@@ -92,6 +92,85 @@ function inspect(row,keys){
     return proof.current?'authenticatedCurrent':'authenticatedRetired';
   }catch{return 'invalid';}
 }
+// Transitional reads never project legacy context values. A genuinely
+// blank session may lack a sidecar only while all three source NULL
+// predicates are true. Present shadows must always authenticate.
+const strictProjection=`s.user_id::text AS "__ctx_owner",p.session_id::text AS "__ctx_sidecar_id",
+  (s.ip_address IS NULL) AS "__ctx_ip_null",(s.user_agent IS NULL) AS "__ctx_ua_null",(s.device_info IS NULL) AS "__ctx_device_null",
+  CASE WHEN octet_length(p.context_encrypted)<=${MAX_CIPHER} THEN p.context_encrypted END AS "__ctx_cipher",
+  p.device_bidx AS "__ctx_index",p.device_index_key_id AS "__ctx_generation"`;
+const strictJoin='LEFT JOIN public.session_device_context_private p ON p.session_id=s.id';
+function strictValue(row,keys,expectedOwner){
+  const owner=ownerId(row.__ctx_owner),id=sessionId(row.id);
+  if(expectedOwner!==undefined)assert(typeof expectedOwner==='string'&&owner===ownerId(expectedOwner.toLowerCase()));
+  const presence=[row.__ctx_ip_null,row.__ctx_ua_null,row.__ctx_device_null];
+  assert(presence.every(x=>typeof x==='boolean'));
+  if(row.__ctx_sidecar_id===null){
+    assert(presence.every(x=>x===true)&&row.__ctx_cipher===null&&row.__ctx_index===null&&row.__ctx_generation===null);
+    return {ip_address:null,user_agent:null,device_info:null};
+  }
+  assert(row.__ctx_sidecar_id===id);
+  const proof=authenticate({id,user_id:owner,context_encrypted:row.__ctx_cipher},keys);
+  assert(proof.current&&row.__ctx_generation===keys.indexId&&FIELDS.every((f,i)=>(proof.value[f]===null)===presence[i]));
+  assert(indexFor(proof.value,keys)===row.__ctx_index);
+  return proof.value;
+}
+function hydrateDisplays(rows,expectedOwner){
+  if(!activation.strictDisplay)return rows;
+  assert(activation.dualWrite);
+  const keys=prepareKeys();assert(typeof expectedOwner==='string');ownerId(expectedOwner.toLowerCase());
+  return rows.map(row=>{
+    const v=strictValue(row,keys,expectedOwner),out={...row,ip_address:v.ip_address,user_agent:v.user_agent??v.device_info};
+    for(const key of ['__ctx_owner','__ctx_sidecar_id','__ctx_ip_null','__ctx_ua_null','__ctx_device_null','__ctx_cipher','__ctx_index','__ctx_generation'])delete out[key];
+    return out;
+  });
+}
+// Same scope, exact legacy digest and threshold as the SQL monitoring rule.
+// HMAC is independently recomputed for proof; legacy MD5 is used transiently
+// only to preserve historical AML grouping and existing evidence/dedupe keys.
+// No partial group can reach the caller before the complete snapshot succeeds.
+async function strictDeviceGroups(source,{batchSize=25,maxRows=500000,maxDurationMs=120000,minUsers=3}={}){
+  let client,began=false;
+  try{
+    assert(activation.strictAml&&activation.dualWrite&&source&&typeof source.connect==='function'&&minUsers===3);
+    const keys=prepareKeys();bounds(batchSize,25);bounds(maxRows,500000);bounds(maxDurationMs,120000);
+    client=await source.connect();assert(client&&typeof client.query==='function'&&typeof client.release==='function');
+    await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');began=true;
+    await client.query("SET LOCAL statement_timeout = '5s'");
+    const {rows:posture}=await client.query("SELECT current_setting('transaction_isolation') AS isolation,current_setting('transaction_read_only') AS read_only,current_setting('server_encoding') AS encoding");
+    assert(posture.length===1&&posture[0].isolation==='repeatable read'&&posture[0].read_only==='on'&&posture[0].encoding==='UTF8');
+    const deadline=performance.now()+maxDurationMs,byFingerprint=new Map();let after=null,checked=0;
+    for(;;){
+      assert(performance.now()<deadline);
+      const take=Math.min(batchSize,maxRows-checked);
+      const {rows}=await client.query(`WITH payers AS (
+          SELECT DISTINCT user_id FROM credit_cashout_requests WHERE created_at >= NOW() - INTERVAL '30 days'
+        )
+        SELECT s.id,${strictProjection}
+          FROM public.sessions s JOIN payers payer ON payer.user_id=s.user_id
+          ${strictJoin}
+         WHERE s.created_at >= NOW() - INTERVAL '30 days' AND s.ip_address IS NOT NULL
+           AND ($1::integer IS NULL OR s.id>$1::integer)
+         ORDER BY s.id LIMIT $2`,[after,take+1]);
+      for(const row of rows.slice(0,take)){
+        assert(performance.now()<deadline);
+        const id=sessionId(row.id);assert(after===null||Number(id)>Number(after));
+        const value=strictValue(row,keys);
+        const bytes=equality(value);assert(bytes!==null);
+        const fingerprint=crypto.createHash('md5').update(bytes).digest('hex');
+        const group=byFingerprint.get(fingerprint)||new Set();group.add(ownerId(row.__ctx_owner));byFingerprint.set(fingerprint,group);
+        checked++;after=id;
+      }
+      assert(performance.now()<deadline);
+      if(rows.length<=take)break;
+      assert(checked<maxRows);
+    }
+    const result=[...byFingerprint.entries()].filter(([,users])=>users.size>=minUsers)
+      .map(([fingerprint,users])=>({fingerprint,users:[...users].sort()})).sort((a,b)=>a.fingerprint<b.fingerprint?-1:a.fingerprint>b.fingerprint?1:0);
+    await client.query('COMMIT');began=false;return result;
+  }catch{if(began){try{await client.query('ROLLBACK');}catch{}}throw failure();}
+  finally{if(client&&typeof client.release==='function')client.release();}
+}
 function sourceProjection(alias=''){
   const a=alias?alias+'.':'';
   const large=`COALESCE(${FIELDS.map(f=>`octet_length(${a+f})>${MAX_TEXT}`).join(' OR ')},false)`;
@@ -159,7 +238,7 @@ function bounds(n,max){assert(Number.isSafeInteger(n)&&n>=1&&n<=max);}
 const counts=['missing','invalid','ownerless','oversized','mismatch','staleIndexGeneration','indexMismatch','authenticatedCurrent','authenticatedRetired'];
 async function verify(client,{env=process.env,batchSize=10,maxRows=50000,maxDurationMs=120000}={}){
   const keys=prepareKeys(env);bounds(batchSize,25);bounds(maxRows,50000);bounds(maxDurationMs,120000);
-  const report={evidenceMode:'session-device-context-sidecar-only',activeKeyId:keys.activeKeyId,indexKeyId:keys.indexId,checked:0,allNullSource:0,complete:false,ready:false,...Object.fromEntries(counts.map(k=>[k,0]))};
+  const report={evidenceMode:'session-device-context-sidecar-only',activeKeyId:keys.activeKeyId,indexKeyId:keys.indexId,checked:0,allNullSource:0,legacyAllNullAbsent:0,complete:false,ready:false,...Object.fromEntries(counts.map(k=>[k,0]))};
   const deadline=performance.now()+maxDurationMs;let after=null,began=false;
   try{
     await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');began=true;
@@ -172,8 +251,10 @@ async function verify(client,{env=process.env,batchSize=10,maxRows=50000,maxDura
         WHERE ($1::integer IS NULL OR s.id>$1::integer) ORDER BY s.id LIMIT $2`,[after,take+1]);
       for(const row of rows.slice(0,take)){
         if(performance.now()>=deadline)break;
-        report[inspect(row,keys)]++;report.checked++;
-        if(!row.sourceOversized&&FIELDS.every(f=>row[f]===null))report.allNullSource++;
+        const state=inspect(row,keys);report[state]++;report.checked++;
+        if(!row.sourceOversized&&FIELDS.every(f=>row[f]===null)){
+          report.allNullSource++;if(state==='missing')report.legacyAllNullAbsent++;
+        }
         after=sessionId(row.id);
       }
       if(performance.now()>=deadline)break;
@@ -188,6 +269,7 @@ async function verify(client,{env=process.env,batchSize=10,maxRows=50000,maxDura
     await client.query('COMMIT');began=false;
   }catch{if(began){try{await client.query('ROLLBACK');}catch{}}throw failure();}
   report.ready=report.complete&&report.orphan===0&&report.ambiguousRefreshGroups===0&&report.checked===report.authenticatedCurrent;
+  report.transitionalReady=report.complete&&report.orphan===0&&report.ambiguousRefreshGroups===0&&report.checked===report.authenticatedCurrent+report.legacyAllNullAbsent;
   return report;
 }
 async function repair(client,{env=process.env,mode='apply',limit=10}={}){
@@ -228,4 +310,4 @@ async function runOwnerMaintenance({pool,mode='verify',options}={}){
   try{return mode==='verify'?await verify(client,{...options,env:process.env}):await repair(client,{...options,env:process.env,mode});}
   finally{client.release();}
 }
-module.exports={writeContext,runOwnerMaintenance,...(process.env.NODE_ENV==='test'?{testOnly:Object.freeze({prepareKeys,sourceValue,encode,authenticate,inspect,verify,repair,equality})}:{})};
+module.exports={writeContext,runOwnerMaintenance,strictProjection,strictJoin,hydrateDisplays,strictDeviceGroups,...(process.env.NODE_ENV==='test'?{testOnly:Object.freeze({prepareKeys,sourceValue,encode,authenticate,inspect,verify,repair,equality,strictValue})}:{})};
