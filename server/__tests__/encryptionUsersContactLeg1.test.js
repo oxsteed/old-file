@@ -112,7 +112,7 @@ describe('migration and registry (D-3100/D-3102)', () => {
       expect(c.note).toMatch(/D-3100/);
     }
     const registry = JSON.parse(read('security/dataClassificationRegistry.json'));
-    expect(registry.header.summary.byProtection.encrypted).toBe(133); // +86 combined staged ciphertext columns; debt unchanged
+    expect(registry.header.summary.byProtection.encrypted).toBe(135); // +88 combined staged ciphertext columns; debt unchanged
     expect(registry.header.summary.byProtection['plaintext-debt']).toBe(5613); // 5612 after One Case Phase 4, plus guest chat attachments
     const registered = ENCRYPTED_COLUMNS
       .filter((e) => e.table === 'public.users')
