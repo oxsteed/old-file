@@ -502,3 +502,68 @@ Merged locally via cherry-pick efeaf7802, 80e72bacc, 3bb62a98e (root originals 6
 Root admin/ops first commit 420af3c96 integrated locally. 12 staged direct, plus dependent disputeAdminController uses shared disputeView projection and is reclassified staged, one direct reviewed nonreader escalationPoliciesController (user names only). 14 legacy suites109 passed /10 optional DB skipped, 6 strict actual handler +10 related legacy; separately old customer360Wave2 could not connect local disposable DB 127.0.0.1:5432, no production query. Final 9 root-owned direct candidates remain. No activation.
 
 Root admin/ops second commit 82a43f337 integrated; four staged (adminController, adminOrdersController, investigationController, chargebackEvidenceService), root targeted 9 suites97/97. Five root-owned direct candidates remain. Total 549 includes explicit indirect disputeAdmin consumer: 220 staged, 312 direct nonreaders, 12 infrastructure, 5 unreviewed. Root resumes integration ownership; CCPA automated erasure safeguard is separate default-based worktree, source gate still disabled.
+
+## Final runtime review checkpoint (2026-12-27 UTC)
+
+The conservative runtime inventory is now fully disposed: **549 candidates,
+225 staged contact readers, 312 direct-reviewed nonreaders, 12 writer/audit-only,
+0 unreviewed**. The named indirect dispute view consumer is included.
+The exact default that includes guest history authentication, transport
+hardening and encrypted backup code was integrated; conflicting guest
+history hunks preserve the strict projections and the same locked verified
+identity predicate in legacy mode. The runtime activation constant is
+still literally false. No production sweep or proof was run.
+
+On that integrated tree, 40 focused suites/299 tests passed (all contact
+reader tests, inventory, readiness, guest history/merge/profile chat,
+historical classification count and transport), including actual isolated
+PostgreSQL-compatible One Truth phone query coverage. Additional historical
+focused suites for every batch are recorded in the checkpoint documents.
+The classification gate passed: 20,753 schema columns, 47 ciphertext columns
+and 5,613 frozen plaintext-debt columns, unchanged in encryption/debt count.
+These tests do not represent an actual production rollout.
+
+### Operational script and SQL object review
+
+Source review of operational references identified 18 scripts under
+server/scripts and five root scripts/fixtures. Most are disposable test/seed
+harnesses, excluded from the runtime 549 count. In particular:
+- backfillUserVerificationRecords.cjs reads only ID and verification
+  booleans; verify-oxsteed-credit.js joins user IDs/roles/flags only, not
+  canonical values. Do not run any actual operator script as a code test.
+- The production readiness/classification services intentionally compare
+  plaintext with owner-bound ciphertext/index exactly, read-only proof or
+  explicit bounded owner-led repairs. They remain narrowly named
+  infrastructure for the legacy migration, not strict application readers.
+- Disposable credit, local-delivery, support, media, persona, restaurant,
+  admin-ops and PostgreSQL rehearsal scripts contain synthetic plaintext
+  inserts/diagnostics. The media synthetic-fixture email suffix check,
+  persona cleanup email pattern, and isolated Credit fixture email
+  selectors are fixture-only, not production search. Before activation
+  or leg 3, migrate those harnesses to deterministic synthetic user IDs,
+  dual-write ciphertext using the fixture keyring, and use explicit
+  ciphertext-only fixture projections in strict runs. No raw wildcard
+  or plain-only seed should be used as evidence strict production works.
+- Historical SQL migration 034 defines user_effective_tier with an email
+  projection; repository search finds no runtime reference. Verify actual
+  database grants, dependencies and any external consumers with the owner
+  before replacing it with the non-contact view. Historical migration
+  190 defines register_user, which inserts a bare legacy email and is not
+  called by repository runtime. Confirm it is unused/not externally
+  executable before retiring it; never grant it new callers.
+- The legacy email-verification trigger (196), country confirmation
+  evidence trigger (908) and internal-contact-domain trigger
+  (20261226201500) intentionally inspect legacy contact columns during
+  dual-write. Leg 3 must replace them with reviewed index-change and
+  writer-derived operational metadata paths before a drop. Old email
+  uniqueness indexes and constraints must be superseded by the verified
+  current blind-index contract. Do not change previously merged migrations.
+
+The source audit cannot observe live database-only functions, external
+clients, views, grants, restore tooling or out-of-repository SQL. These
+are explicit owner acceptance prerequisites, not assumed absent. A
+production pg_catalog/dependency review under owner approval, strict
+synthetic fixture rehearsal on the exact integrated release, complete
+current-key owner readiness report, backup/restore rehearsal and separate
+approval remain mandatory; no flag works around them. See
+[owner production checklist](encryption-owner-production-checklist.md).

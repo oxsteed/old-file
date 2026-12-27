@@ -48,3 +48,9 @@ test('every conservative direct/dynamic users contact candidate has named review
     if (entry.status === 'unreviewed' || entry.status === 'in-progress') expect(require('../security/userContactReadActivation').encryptedReads).toBe(false);
   }
 });
+
+// A future proof-gated activation release must explicitly review this gate.
+test('leg 2 remains source-off even after all runtime candidates are reviewed', () => {
+  expect(require('../security/userContactReadActivation').encryptedReads).toBe(false);
+  expect(Object.values(inventory).filter(e => ['unreviewed','in-progress'].includes(e.status))).toHaveLength(0);
+});
