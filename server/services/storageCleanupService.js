@@ -7,6 +7,8 @@ const db = require('../db');
 const logger = require('../utils/logger');
 const storage = require('../utils/storage');
 const staffEncryption = require('../security/staffDocumentUploadEncryption');
+const {withTransaction}=require('../utils/transaction');
+const {isCareerResumeQueue,resumeReferenced}=require('./careers/resumeReferences');
 
 const MAX_ATTEMPTS = 8;
 
@@ -118,11 +120,11 @@ const REFERENCE_CHECKS = [
   ['support_conversation_messages', 'attachment_url'],
 ];
 
-async function stillReferenced(key) {
-  const { rows: restaurantReferences } = await db.query(`SELECT 1 FROM restaurant_staff_documents WHERE (storage_key=$1 OR encrypted_storage_key=$1) AND deleted_at IS NULL UNION ALL SELECT 1 FROM restaurant_sop_acknowledgements WHERE signature_storage_key=$1 LIMIT 1`, [key]);
+async function stillReferenced(key,client=db) {
+  const { rows: restaurantReferences } = await client.query(`SELECT 1 FROM restaurant_staff_documents WHERE (storage_key=$1 OR encrypted_storage_key=$1) AND deleted_at IS NULL UNION ALL SELECT 1 FROM restaurant_sop_acknowledgements WHERE signature_storage_key=$1 LIMIT 1`, [key]);
   if (restaurantReferences.length) return true;
   for (const [table, column] of REFERENCE_CHECKS) {
-    const { rows } = await db.query(
+    const { rows } = await client.query(
       `SELECT 1 FROM ${table} WHERE ${column} LIKE '%' || $1 LIMIT 1`,
       [key],
     );
@@ -131,11 +133,31 @@ async function stillReferenced(key) {
   return false;
 }
 
+// Resume keys have a single durable reservation. Fence the worker with
+// the new-upload insert lock; snapshots copy only while their source profile
+// is SHARE-locked and still a visible reference. All held/unlinked app
+// pointers are real references regardless of legal state/user account.
+async function processCareerResumeReservation(row){
+  return withTransaction(db,async client=>{
+    const {rows:[locked]}=await client.query(`SELECT id,storage_key,reason FROM storage_deletion_queue
+      WHERE id=$1 AND storage_key=$2 AND deleted_at IS NULL AND not_before<=clock_timestamp() AND attempts<$3 FOR UPDATE`,
+      [row.id,row.storage_key,MAX_ATTEMPTS]);
+    if(!locked)return 'skipped';
+    if(await resumeReferenced(client,locked.storage_key)||await stillReferenced(locked.storage_key,client)){
+      await client.query('DELETE FROM storage_deletion_queue WHERE id=$1',[locked.id]);return 'kept';
+    }
+    await client.query("SET LOCAL idle_in_transaction_session_timeout = '5min'");
+    await storage.deleteFile(locked.storage_key);
+    await client.query('UPDATE storage_deletion_queue SET deleted_at=NOW(),last_error=NULL WHERE id=$1',[locked.id]);
+    return 'deleted';
+  },'career_resume_cleanup');
+}
+
 async function processStorageDeletionQueue({ limit = 100 } = {}) {
   if (!cleanupEnabled()) return { skipped: true, reason: 'STORAGE_CLEANUP_ENABLED is false' };
   const bounded = Math.max(1, Math.min(Number(limit) || 100, 500));
   const { rows } = await db.query(
-    `SELECT id, storage_key, attempts FROM storage_deletion_queue
+    `SELECT id, storage_key, attempts, reason FROM storage_deletion_queue
       WHERE deleted_at IS NULL AND not_before <= NOW() AND attempts < $2
       ORDER BY not_before, id
       LIMIT $1`,
@@ -144,6 +166,10 @@ async function processStorageDeletionQueue({ limit = 100 } = {}) {
   let deleted = 0; let kept = 0; let failed = 0;
   for (const row of rows) {
     try {
+      if(isCareerResumeQueue(row.storage_key,row.reason)){
+        const outcome=await processCareerResumeReservation(row);
+        if(outcome==='kept')kept++;if(outcome==='deleted')deleted++;continue;
+      }
       if (await stillReferenced(row.storage_key)) {
         await db.query('DELETE FROM storage_deletion_queue WHERE id = $1', [row.id]);
         kept += 1;

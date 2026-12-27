@@ -204,7 +204,8 @@ async function uploadFile(arg1, arg2, arg3, arg4) {
     key = normalizeKey(arg1);
     buffer = arg2;
     contentType = arg3;
-    originalName = path.basename(key || 'file');
+    originalName = typeof arg4?.originalName === 'string' && arg4.originalName
+      ? arg4.originalName.slice(0, 255) : path.basename(key || 'file');
   } else {
     throw new Error('Invalid uploadFile arguments');
   }

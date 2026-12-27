@@ -58,7 +58,7 @@ exports.accessLog = handle(async (req, res) => {
 exports.uploadResume = handle(async (req, res) => {
   const user = requireUser(req);
   const file = req.file || (req.files && req.files[0]);
-  const result = await tx((c) => profileSvc.saveResume(c, user.id, file, { uploadImpl: storage.uploadFile, enqueueDeletion: enqueueStorageDeletion }), 'career_resume_upload');
+  const result = await profileSvc.saveResume(pool, user.id, file, { uploadImpl: storage.uploadFile, generateKeyImpl: storage.generateKey, enqueueDeletion: enqueueStorageDeletion });
   res.status(201).json(result);
 });
 
