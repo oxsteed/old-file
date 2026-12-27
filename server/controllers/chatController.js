@@ -1,6 +1,7 @@
 const primaryMessageEncryption = require('../security/primaryMessageContentEncryption');
 const {userContactRead: contactRead}=require('../security/userContactRead');
 const guestMessageEncryption = require('../security/guestProfileMessageEncryption');
+const {resolveLeaveMessageReplay}=require('../services/guestInquiryReplay');
 const { SUPPORT_PROMPT, FINANCIAL_GUIDE, HANDOFF_MARKER, GUIDE_REVISION, buildSupportPrompt } = require('../services/assistantGuide');
 const logger        = require('../utils/logger');
 const { ROLES }     = require('../constants/roles');
@@ -1419,15 +1420,9 @@ exports.guestProfileChatSession = async (req, res, next) => {
     let row = insertedRows[0];
     const replayed = !row && Boolean(clientRequestId);
     if (replayed) {
-      const existing = await pool.query(
-        `SELECT id, created_at
-         FROM guest_profile_chat_inbound
-         WHERE client_request_id = $1
-         LIMIT 1`,
-        [clientRequestId]
-      );
-      row = existing.rows[0];
-      if (!row) throw new AppError('Guest inquiry retry could not be resolved', 409, 'idempotency_conflict');
+      row=await resolveLeaveMessageReplay(pool,{
+        key:clientRequestId,helperId:resolvedHelperId,businessId:resolvedBusinessId,guestName,email:guestEmail,message,
+      });
     }
 
     if (replayed) {
