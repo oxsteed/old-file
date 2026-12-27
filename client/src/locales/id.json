@@ -6718,6 +6718,7 @@
     "verificationNotePlaceholder": "Apa yang Anda periksa (opsional)"
   },
   "activity": {
+    "messageNotificationSearchLimited": "Pencarian teks pada notifikasi pesan sementara tidak tersedia. Hasil dari aktivitas lain ditampilkan.",
     "title": "Aktivitas",
     "liveHistory": "Riwayat live",
     "description": "Satu tempat untuk tawaran, pesanan, pemesanan, pesan, kasus dukungan, dan tanda terima pembayaran langsung sehingga bukti dan riwayat tidak pernah hilang.",

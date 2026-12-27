@@ -106,7 +106,7 @@ const modulePath=process.env.PGLITE_MODULE;
   expect(prepared.queueIds).toHaveLength(3);
   expect(prepared.message.text).toContain('Queued exact original');expect(prepared.message.text).toContain('Linked owner body');
   expect(prepared.message.text).not.toContain('Foreign private');expect(prepared.message.text).not.toContain('retry changed snapshot');
-  expect(queries.find(sql=>sql.includes('CASE WHEN edq.notification_id IS NOT NULL THEN n.title ELSE NULL END'))).toBeTruthy();
+  expect(queries.find(sql=>sql.includes('CASE WHEN edq.notification_id IS NULL THEN NULL ELSE n.title END'))).toBeTruthy();
   expect(sendEmailBatch).not.toHaveBeenCalled();expect(sendEmail).not.toHaveBeenCalled();
   expect((await ownerBatch('verify',rotated)).activeKeyMismatch).toBe(2);
   expect((await ownerBatch('rotate',rotated)).rotated).toBe(2);

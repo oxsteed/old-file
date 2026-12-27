@@ -7,6 +7,7 @@ const EMAIL_DIGEST_SNAPSHOT_CUTOVER_APPROVED=false;
 if(READ_EMAIL_DIGEST_SNAPSHOTS&&(!STAGE_EMAIL_DIGEST_SNAPSHOTS||!EMAIL_DIGEST_SNAPSHOT_CUTOVER_APPROVED))
   throw new Error('email_digest_snapshot_cutover_not_approved');
 const keyring=require('../utils/encryptionKeyring');
+const notificationEncryption=require('./newMessageNotificationEncryption');
 const {AppError}=require('../middleware/errorHandler');
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const FIELDS=['title','body'],VERSION=2;
@@ -97,14 +98,18 @@ async function insertSnapshot(client,values,{stage=STAGE_EMAIL_DIGEST_SNAPSHOTS,
   assert(existing);return {rowCount:0};
 }
 function contentProjection(strict=READ_EMAIL_DIGEST_SNAPSHOTS){
-  if(!strict)return `CASE WHEN edq.notification_id IS NULL THEN edq.title ELSE n.title END AS title,
+  const linkedStrict=notificationEncryption.READ_NEW_MESSAGE_NOTIFICATIONS;
+  if(!strict&&!linkedStrict)return `CASE WHEN edq.notification_id IS NULL THEN edq.title ELSE n.title END AS title,
              CASE WHEN edq.notification_id IS NULL THEN edq.body ELSE n.body END AS body`;
-  return `CASE WHEN edq.notification_id IS NOT NULL THEN n.title ELSE NULL END AS title,
-      CASE WHEN edq.notification_id IS NOT NULL THEN n.body ELSE NULL END AS body,
-      edq.notification_id,edq.user_id,edq.notification_type,edq.delivery_key,
+  const linkedTitle=linkedStrict?"CASE WHEN n.type<>'new_message' THEN n.title END":'n.title';
+  const linkedBody=linkedStrict?"CASE WHEN n.type<>'new_message' THEN n.body END":'n.body';
+  return `CASE WHEN edq.notification_id IS NULL THEN ${strict?'NULL':'edq.title'} ELSE ${linkedTitle} END AS title,
+      CASE WHEN edq.notification_id IS NULL THEN ${strict?'NULL':'edq.body'} ELSE ${linkedBody} END AS body,
+      edq.notification_id${strict?`,edq.user_id,edq.notification_type,edq.delivery_key,
       (SELECT e.title_encrypted FROM email_digest_snapshot_envelopes e WHERE e.queue_id=edq.id) AS _digest_title_encrypted,
       (SELECT e.body_encrypted FROM email_digest_snapshot_envelopes e WHERE e.queue_id=edq.id) AS _digest_body_encrypted,
-      (SELECT e.encryption_version FROM email_digest_snapshot_envelopes e WHERE e.queue_id=edq.id) AS _digest_version`;
+      (SELECT e.encryption_version FROM email_digest_snapshot_envelopes e WHERE e.queue_id=edq.id) AS _digest_version`:''}
+      ${linkedStrict?', '+notificationEncryption.metadataProjection('n'):''}`;
 }
 function present(row,userId,strict=READ_EMAIL_DIGEST_SNAPSHOTS,env=process.env){
   if(!strict)return row;

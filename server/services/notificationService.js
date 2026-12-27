@@ -1,3 +1,4 @@
+const notificationEncryption=require('../security/newMessageNotificationEncryption');
 const digestEncryption=require('../security/emailDigestSnapshotEncryption');
 const { userContactRead: contactRead, stripUserContactMetadata } = require('../security/userContactRead');
 const db                = require('../db');
@@ -400,14 +401,7 @@ exports.sendNotification = async ({
     let notifId = null;
     let notificationRow = null;
     if (inAppEnabled) {
-      const { rows } = await db.query(`
-        INSERT INTO notifications
-          (user_id, type, title, body, data, action_url, delivery_key, is_promotional)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
-        ON CONFLICT (delivery_key)
-        WHERE delivery_key IS NOT NULL DO NOTHING
-        RETURNING id, is_push_sent, is_email_sent
-      `, [userId, type, finalTitle, finalBody, JSON.stringify(data), action_url, deliveryKey, promotional]);
+      const { rows } = await notificationEncryption.insertNotification(db, [userId, type, finalTitle, finalBody, JSON.stringify(data), action_url, deliveryKey, promotional]);
       notificationRow = rows[0] || null;
       if (!notificationRow && deliveryKey) {
         const { rows: existingRows } = await db.query(

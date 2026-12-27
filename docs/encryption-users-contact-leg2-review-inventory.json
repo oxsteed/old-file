@@ -1429,6 +1429,11 @@
     "contactHint": false,
     "wildcardHint": true
   },
+  "security/newMessageNotificationEncryption.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
   "security/primaryMessageContentEncryption.js": {
     "status": "not-contact-reader",
     "contactHint": false,

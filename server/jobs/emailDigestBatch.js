@@ -1,5 +1,6 @@
 const { userContactRead: contactRead } = require('../security/userContactRead');
 const digestEncryption=require('../security/emailDigestSnapshotEncryption');
+const notificationEncryption=require('../security/newMessageNotificationEncryption');
 const pool = require('../db');
 const logger = require('../utils/logger');
 const { sendEmail, sendEmailBatch } = require('../utils/email');
@@ -196,7 +197,7 @@ async function processSingleUserDigest(userId, digestType, { prepareOnly = false
     const notifications = [];
     for (const row of notificationsResult.rows) {
       try {
-        notifications.push(digestEncryption.present(row,userId));
+        notifications.push(notificationEncryption.presentLinkedDigest(digestEncryption.present(row,userId),row,userId));
       } catch {
         // Strict snapshot failures never deliver a partial or plaintext
         // digest. Only the exact scoped broken row counts toward the

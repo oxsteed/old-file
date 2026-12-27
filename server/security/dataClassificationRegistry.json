@@ -9,18 +9,18 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1684,
-   "columns": 20780,
+   "tables": 1685,
+   "columns": 20785,
    "jsonbColumns": 551,
    "byClass": {
-    "O1": 14848,
+    "O1": 14851,
     "S1": 332,
     "S3": 4501,
-    "S2": 1099
+    "S2": 1101
    },
    "byProtection": {
-    "plaintext-justified": 14848,
-    "encrypted": 53,
+    "plaintext-justified": 14851,
+    "encrypted": 55,
     "plaintext-debt": 5613,
     "hashed": 263,
     "never-stored": 3
@@ -73489,6 +73489,33 @@
     "S3",
     "plaintext-debt",
     "phase2-personal: field-encrypt unless proven public-by-design"
+   ]
+  },
+  "public.new_message_notification_envelopes": {
+   "body_encrypted": [
+    "S2",
+    "encrypted",
+    "Staged v2 explicit messaging DEK localized body for exact new_message notification row, recipient, type and nullable delivery key, field-bound. Original body remains debt."
+   ],
+   "encryption_version": [
+    "O1",
+    "plaintext-justified",
+    "Operational envelope version; no user content."
+   ],
+   "notification_id": [
+    "O1",
+    "plaintext-justified",
+    "Immutable notification identity/FK for authenticated per-field display snapshots."
+   ],
+   "title_encrypted": [
+    "S2",
+    "encrypted",
+    "Staged v2 explicit messaging DEK localized title for exact new_message notification row, recipient, type and nullable delivery key, field-bound. Original title remains debt."
+   ],
+   "updated_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational envelope rotation/verification timestamp."
    ]
   },
   "public.newsletter_subscribers": {

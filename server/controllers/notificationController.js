@@ -1,3 +1,4 @@
+const notificationEncryption=require('../security/newMessageNotificationEncryption');
 const db = require('../db');
 const logger = require('../utils/logger');
 const { AppError } = require('../middleware/errorHandler');
@@ -32,7 +33,7 @@ exports.getNotifications = async (req, res, next) => {
     const listOffsetParam = listParams.length;
 
     const { rows } = await db.query(`
-      SELECT id, type, title, body, data,
+      SELECT id, type, ${notificationEncryption.READ_NEW_MESSAGE_NOTIFICATIONS ? notificationEncryption.contentProjection('n') : 'title, body'}, data,
              COALESCE(n.action_url, data->>'action_url') AS action_url,
              is_read, created_at, read_at
       FROM notifications n
@@ -54,7 +55,7 @@ exports.getNotifications = async (req, res, next) => {
     const totalCount = Number(countRows[0].total_count);
 
     res.json({
-      notifications: rows.map((row) => presentNotification(row, req.user)),
+      notifications: rows.map((row) => presentNotification(notificationEncryption.present(row,userId), req.user)),
       unread_count: parseInt(countRows[0].unread_count, 10),
       total_count: totalCount,
       page: safePage,
@@ -75,7 +76,7 @@ exports.getNotification = async (req, res, next) => {
     const { id } = req.params;
 
     const { rows } = await db.query(`
-      SELECT id, type, title, body, data,
+      SELECT id, type, ${notificationEncryption.READ_NEW_MESSAGE_NOTIFICATIONS ? notificationEncryption.contentProjection('n') : 'title, body'}, data,
              COALESCE(n.action_url, data->>'action_url') AS action_url,
              is_read, created_at, read_at
       FROM notifications n
@@ -87,7 +88,7 @@ exports.getNotification = async (req, res, next) => {
       return res.status(404).json({ error: 'Notification not found' });
     }
 
-    res.json({ notification: presentNotification(rows[0], req.user) });
+    res.json({ notification: presentNotification(notificationEncryption.present(rows[0],userId), req.user) });
   } catch (err) {
     next(err);
   }
