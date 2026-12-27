@@ -7,6 +7,7 @@
 // pays, never changes the owner's account, and never sees payment
 // internals (no household read carries amounts or deposit state).
 const crypto = require('crypto');
+const { userContactRead: contactRead } = require('../security/userContactRead');
 const logger = require('../utils/logger');
 const { sendNotification } = require('./notificationService');
 
@@ -272,8 +273,14 @@ async function resolveHouseholdAccess(pool, ownerId, userId, scope) {
 async function resolveUserByEmail(pool, email) {
   const clean = String(email || '').trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) return null;
+  if (contactRead.encrypted) {
+    const lookup = contactRead.emailLookup(clean);
+    const { rows } = await pool.query(`SELECT id, ${contactRead.project(['email'])} FROM users
+      WHERE ${lookup.where} AND is_active = TRUE AND email_verified = TRUE LIMIT 1`, lookup.params);
+    return contactRead.hydrate(rows[0], ['email'], { matchedEmail: clean }) || null;
+  }
   const { rows } = await pool.query(
-    `SELECT id, email FROM users WHERE lower(email) = $1 AND deleted_at IS NULL AND is_active = TRUE LIMIT 1`,
+    `SELECT id, email FROM users WHERE lower(email) = $1 AND deleted_at IS NULL AND is_active = TRUE AND email_verified = TRUE LIMIT 1`,
     [clean],
   );
   return rows[0] || null;

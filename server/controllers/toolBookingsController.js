@@ -1,3 +1,16 @@
+const { userContactRead: contactRead } = require('../security/userContactRead');
+async function emailContactById(userId) {
+  if (!contactRead.encrypted) return db.query('SELECT email, first_name, preferred_language FROM users WHERE id = $1', [userId]);
+  try {
+    const result = await db.query(`SELECT id, first_name, preferred_language, ${contactRead.project(['email'])} FROM users WHERE id = $1 AND is_active = TRUE AND deleted_at IS NULL`, [userId]);
+    return { rows: result.rows.map(row => contactRead.hydrate(row, ['email'])) };
+  } catch (_) {
+    // Best-effort address read after successful state mutation; preserve
+    // in-app notification/response and never send to guessed plaintext.
+    return { rows: [] };
+  }
+}
+
 const db = require('../db');
 const logger = require('../utils/logger');
 const { AppError } = require('../middleware/errorHandler');
@@ -435,8 +448,8 @@ const createBooking = async (req, res, next) => {
     });
 
     // Fetch customer and owner data for email
-    const customerData = await db.query('SELECT email, first_name, preferred_language FROM users WHERE id = $1', [userId]);
-    const ownerData = await db.query('SELECT email, first_name, preferred_language FROM users WHERE id = $1', [ownerId]);
+    const customerData = await emailContactById(userId);
+    const ownerData = await emailContactById(ownerId);
     const toolData = await db.query('SELECT name FROM tool_rentals WHERE id = $1', [toolId]);
 
     const customer = customerData.rows[0];
@@ -683,13 +696,13 @@ const updateBookingStatus = async (req, res, next) => {
     // by email + in-app when the renter cancelled; a return tells the
     // counterparty in-app.
     if (status === 'cancelled' && booking.status !== 'cancelled') {
-      const customerData = await db.query('SELECT email, first_name, preferred_language FROM users WHERE id = $1', [booking.customer_id]);
+      const customerData = await emailContactById(booking.customer_id);
       const toolData = await db.query('SELECT name FROM tool_rentals WHERE id = $1', [booking.tool_id]);
       if (customerData.rows[0] && toolData.rows[0]) {
         bookingEmailService.sendBookingDeclined(updatedBooking, toolData.rows[0], customerData.rows[0]);
       }
       if (String(userId) === String(booking.customer_id)) {
-        const ownerData = await db.query('SELECT email, first_name, preferred_language FROM users WHERE id = $1', [booking.owner_id]);
+        const ownerData = await emailContactById(booking.owner_id);
         if (ownerData.rows[0] && toolData.rows[0]) {
           bookingEmailService.sendBookingCancelledToOwner(updatedBooking, toolData.rows[0], ownerData.rows[0]);
         }
@@ -758,7 +771,7 @@ const approveBooking = async (req, res, next) => {
     // G11-A5 (D-609): approval notifies the renter (email + in-app).
     // The email helper is fire-and-forget per the codebase pattern;
     // the in-app notice is awaited but failure-safe.
-    const customerData = await db.query('SELECT email, first_name, preferred_language FROM users WHERE id = $1', [booking.customer_id]);
+    const customerData = await emailContactById(booking.customer_id);
     const toolData = await db.query('SELECT name FROM tool_rentals WHERE id = $1', [booking.tool_id]);
     if (customerData.rows[0] && toolData.rows[0]) {
       bookingEmailService.sendBookingApproved(updated, toolData.rows[0], customerData.rows[0]);
@@ -800,7 +813,7 @@ const declineBooking = async (req, res, next) => {
     if (!rows[0]) throw new AppError('This request can no longer be declined', 409, 'state_conflict');
     const updated = rows[0];
     // Notify the renter, same as a cancellation (record-only; D-257).
-    const customerData = await db.query('SELECT email, first_name, preferred_language FROM users WHERE id = $1', [booking.customer_id]);
+    const customerData = await emailContactById(booking.customer_id);
     const toolData = await db.query('SELECT name FROM tool_rentals WHERE id = $1', [booking.tool_id]);
     if (customerData.rows[0] && toolData.rows[0]) {
       bookingEmailService.sendBookingDeclined(updated, toolData.rows[0], customerData.rows[0]);

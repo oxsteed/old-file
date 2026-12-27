@@ -2,6 +2,8 @@
 // Vortex token system: helpers generate single-use 64-char tokens so
 // representatives can self-onboard to a business without email invite.
 
+const { userContactRead } = require('../security/userContactRead');
+const REDEEMER_CONTACT = [{alias:'u',prefix:'redeemer',fields:{email:'canonical_email'},deleted:'null'}];
 const { issueBearerToken, bearerTokenCandidates } = require('../security/bearerTokens');
 const pool   = require('../db');
 const logger = require('../utils/logger');
@@ -111,10 +113,10 @@ async function listTokens(req, res) {
          creator.last_name  AS created_by_last,
          u.first_name AS used_by_first,
          u.last_name  AS used_by_last,
-         CASE
+         ${userContactRead.encrypted ? userContactRead.projectJoined(REDEEMER_CONTACT) : `CASE
            WHEN u.email IS NULL THEN NULL
            ELSE LEFT(u.email, 1) || '@' || SPLIT_PART(u.email, '@', 2)
-         END AS used_by_email,
+         END AS used_by_email`},
          CASE
            WHEN t.is_revoked         THEN 'revoked'
            WHEN t.used_at IS NOT NULL THEN 'used'
@@ -129,7 +131,11 @@ async function listTokens(req, res) {
       [biz.id]
     );
 
-    return res.json({ tokens: rows });
+    return res.json({ tokens: rows.map(row => {
+      if (!userContactRead.encrypted) return row;
+      const {canonical_email: email, ...safe} = userContactRead.hydrateJoined(row, REDEEMER_CONTACT);
+      return {...safe, used_by_email: email ? Array.from(email)[0] + '@' + (email.split('@')[1] || '') : null};
+    }) });
   } catch (err) {
     logger.error('listTokens error', { err: err.message });
     return res.status(500).json({ error: 'Failed to load tokens' });

@@ -109,6 +109,9 @@ describe('main app home dashboard contract', () => {
     expect(Array.isArray(res.body.popularRestaurants)).toBe(true);
     expect(Array.isArray(res.body.activity)).toBe(true);
     expect(res.body.featuredHelpers[0].hasLocation).toBe(false);
+    // Public helper identity never falls back to a private address.
+    expect(mockQuery.mock.calls[0][0]).toContain("'OxSteed Helper') AS name");
+    expect(mockQuery.mock.calls[0][0]).not.toMatch(/u\.email\b/);
     expect(res.body.popularRestaurants[0].hasLocation).toBe(true);
     expect(mockQuery.mock.calls[1][0]).toMatch(/JOIN businesses b ON b\.id = fr\.business_id/);
     expect(mockQuery.mock.calls[1][0]).toMatch(/b\.is_active = TRUE/);

@@ -1,4 +1,6 @@
 const primaryMessageEncryption = require('../security/primaryMessageContentEncryption');
+const { privacyInvoiceExportQuery } = require('../services/privacyInvoiceExportQuery');
+const { userContactRead: contactRead } = require('../security/userContactRead');
 const express = require('express');
 const router = express.Router();
 const archiver = require('archiver');
@@ -196,10 +198,10 @@ router.post('/export/verification/request', authenticate, async (req, res) => {
     }
 
     const { rows } = await pool.query(
-      'SELECT email, password_hash, preferred_language FROM users WHERE id = $1 AND deleted_at IS NULL',
+      `SELECT ${contactRead.encrypted ? 'id, ' : ''}${contactRead.project(['email'])}, password_hash, preferred_language FROM users WHERE id = $1 AND deleted_at IS NULL`,
       [req.user.id],
     );
-    const user = rows[0];
+    const user = contactRead.hydrate(rows[0], ['email']);
     if (!user || !user.password_hash || !(await bcrypt.compare(password, user.password_hash))) {
       return verificationError(res, 401, 'EXPORT_PASSWORD_INVALID', 'Incorrect password.');
     }
@@ -344,13 +346,15 @@ router.get('/export', authenticate, async (req, res) => {
     }
     // Gather all user data across tables
     const userResult = await pool.query(
-      `SELECT id, email, phone, first_name, last_name, role,
+      `SELECT id, ${contactRead.project(['email', 'phone'])}, first_name, last_name, role,
               subscription_status, email_verified, is_active, is_banned,
               preferred_language, city, state, zip_code, created_at,
               updated_at, deleted_at
-       FROM users WHERE ${userIdEq('id')}`,
+       FROM users WHERE ${userIdEq('id')}${contactRead.encrypted ? ' AND deleted_at IS NULL' : ''}`,
       [String(userId)]
     );
+    const profile = contactRead.hydrate(userResult.rows[0], ['email', 'phone']);
+    if (contactRead.encrypted && !profile) return verificationError(res, 404, 'USER_NOT_FOUND', 'User not found.');
     const jobsResult = await pool.query(
       `SELECT id, client_id, assigned_helper_id, title, description,
               category_name, job_type, budget_min, budget_max, job_value,
@@ -376,6 +380,7 @@ router.get('/export', authenticate, async (req, res) => {
        ORDER BY accepted_at DESC`,
       [String(userId)]
     );
+    const invoiceExport = privacyInvoiceExportQuery(userId, profile, contactRead.encrypted);
     const [messages, payments, invoices] = process.env.NODE_ENV === 'test'
       ? [[], [], []]
       : await Promise.all([
@@ -391,13 +396,7 @@ router.get('/export', authenticate, async (req, res) => {
            ORDER BY created_at DESC LIMIT 5001`,
           [String(userId)],
         ).then((rows) => enforceExportCap('payments', rows, 5000)),
-        queryOptional(
-          `SELECT id, business_id, invoice_number, client_name, client_email, status,
-                  due_date, total, amount_paid, created_at, updated_at
-           FROM business_invoices
-           WHERE ${userIdEq('user_id')} OR lower(client_email) = lower((SELECT email FROM users WHERE ${userIdEq('id')}))
-           ORDER BY created_at DESC LIMIT 5001`,
-          [String(userId), String(userId)],
+        queryOptional(invoiceExport.sql, invoiceExport.params,
         ).then((rows) => enforceExportCap('invoices', rows, 5000)),
       ]);
     // P3-11-F05: the export previously omitted whole product surfaces.
@@ -475,7 +474,7 @@ router.get('/export', authenticate, async (req, res) => {
     const exportData = {
       exportDate: new Date().toISOString(),
       exportType: 'CCPA Data Export',
-      user: userResult.rows[0] || null,
+      user: profile || null,
       jobs: jobsResult.rows,
       bids: bidsResult.rows,
       reviews: reviewsResult.rows,
@@ -572,12 +571,12 @@ router.delete('/delete-account', strictLimiter, authenticate, requireSensitiveRe
 
     // Load full user state before proceeding
     const { rows: userRows } = await pool.query(
-      `SELECT id, email, first_name, last_name, role, is_banned, is_active, deleted_at
+      `SELECT id, ${contactRead.project(['email'])}, first_name, last_name, role, is_banned, is_active, deleted_at
        FROM users WHERE ${userIdEq('id')}`,
       [String(userId)]
     );
     if (!userRows.length) return res.status(404).json({ error: 'User not found.' });
-    const user = userRows[0];
+    const user = userRows[0].deleted_at ? userRows[0] : contactRead.hydrate(userRows[0], ['email']);
 
     if (user.deleted_at) {
       return res.status(409).json({ error: 'This account has already been deleted.' });

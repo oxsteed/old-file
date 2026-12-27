@@ -1,3 +1,6 @@
+const { userContactRead: contactRead } = require('../security/userContactRead');
+const CONSULTANT_LIST_CONTACT = [{ alias: 'u', prefix: 'contact', fields: { email: 'email' }, deleted: 'null' }];
+const CONSULTANT_PORTAL_CONTACT = [{ alias: 'u', prefix: 'contact', fields: { email: 'consultant_email' }, deleted: 'null' }];
 const logger = require('../utils/logger');
 const { sendEmail } = require('../utils/email');
 const { renderOxSteedEmail } = require('../utils/emailTemplate');
@@ -37,10 +40,10 @@ exports.createConsultant = async (req, res) => {
 exports.getConsultants = async (req, res) => {
   try {
     const result = await db.query(
-      `SELECT c.*, u.first_name, u.last_name, u.email FROM consultants c
+      `SELECT c.*, u.first_name, u.last_name, ${contactRead.encrypted ? contactRead.projectJoined(CONSULTANT_LIST_CONTACT) : 'u.email'} FROM consultants c
        LEFT JOIN users u ON c.user_id = u.id WHERE c.status = 'active' ORDER BY c.created_at DESC`
     );
-    res.json(result.rows);
+    res.json(result.rows.map(row => contactRead.hydrateJoined(row, CONSULTANT_LIST_CONTACT)));
   } catch (err) {
     logger.error('Error fetching consultants', { error: err.message });
     res.status(500).json({ error: 'Failed to fetch consultants' });
@@ -382,7 +385,7 @@ exports.getPortalDashboard = async (req, res) => {
               css.id AS scheduled_id, css.status AS scheduled_status,
               css.scheduled_date, css.scheduled_time, css.meeting_link, css.timezone,
               TRIM(CONCAT(COALESCE(u.first_name, ''), ' ', COALESCE(u.last_name, ''))) AS consultant_name,
-              u.email AS consultant_email,
+              ${contactRead.encrypted ? contactRead.projectJoined(CONSULTANT_PORTAL_CONTACT) : 'u.email AS consultant_email'},
               EXISTS (
                 SELECT 1 FROM consulting_payments cp
                 WHERE cp.session_scheduled_id = css.id AND cp.status = 'completed'
@@ -402,7 +405,7 @@ exports.getPortalDashboard = async (req, res) => {
       [req.user.id]
     );
 
-    res.json({ sessions: sessions.rows, purchases: purchases.rows });
+    res.json({ sessions: sessions.rows.map(row => contactRead.hydrateJoined(row, CONSULTANT_PORTAL_CONTACT)), purchases: purchases.rows });
   } catch (err) {
     logger.error('Error fetching portal dashboard', { error: err.message });
     res.status(500).json({ error: 'Failed to fetch dashboard' });

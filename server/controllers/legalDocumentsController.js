@@ -1,3 +1,5 @@
+const {userContactRead:contactRead}=require('../security/userContactRead');
+const legalContact=[{alias:'u',prefix:'subject',fields:{email:'email'},deleted:'null'}];
 // Legal Documents Controller - Acceptance Recording & Compliance Metrics
 const crypto = require('crypto');
 const pool = require('../db');
@@ -315,7 +317,7 @@ async function listAllAcceptances(req, res, next) {
     }
 
     let countQuery = 'SELECT COUNT(*) as total FROM user_legal_acceptances ula JOIN users u ON ula.user_id = u.id WHERE ula.deleted_at IS NULL';
-    let dataQuery = `SELECT ula.*, u.email, u.first_name as user_first_name, u.last_name as user_last_name
+    let dataQuery = `SELECT ula.*, ${contactRead.projectJoined(legalContact)}, u.first_name as user_first_name, u.last_name as user_last_name
                     FROM user_legal_acceptances ula
                     JOIN users u ON ula.user_id = u.id
                     WHERE ula.deleted_at IS NULL`;
@@ -354,10 +356,17 @@ async function listAllAcceptances(req, res, next) {
     }
 
     if (search) {
+      if(contactRead.encrypted){
+        const exact=contactRead.exactSearch(String(search),{alias:'u',param:paramCount+1,fields:['email']});
+        const condition=` AND (u.first_name ILIKE $${paramCount} OR u.last_name ILIKE $${paramCount} OR CAST(ula.user_id AS TEXT) ILIKE $${paramCount}${exact.clauses.length?' OR '+exact.clauses.join(' OR '):''})`;
+        countQuery+=condition;dataQuery+=condition;
+        params.push(`%${String(search).replace(/[%_\\]/g,'\\$&')}%`,...exact.params);paramCount+=1+exact.params.length;
+      }else{
       countQuery += ` AND (u.email ILIKE $${paramCount} OR u.first_name ILIKE $${paramCount} OR u.last_name ILIKE $${paramCount})`;
       dataQuery += ` AND (u.email ILIKE $${paramCount} OR u.first_name ILIKE $${paramCount} OR u.last_name ILIKE $${paramCount})`;
       params.push(`%${search}%`);
       paramCount++;
+      }
     }
 
     if (sort === 'oldest') {
@@ -368,6 +377,7 @@ async function listAllAcceptances(req, res, next) {
       dataQuery += ' ORDER BY ula.accepted_at DESC';
     }
 
+    if(contactRead.encrypted)dataQuery+=' , ula.id';
     dataQuery += ` LIMIT $${paramCount} OFFSET $${paramCount + 1}`;
     params.push(parseInt(limit), offset);
 
@@ -391,7 +401,8 @@ async function listAllAcceptances(req, res, next) {
 
     res.json({
       success: true,
-      acceptances: dataResult.rows.map(row => ({
+      ...(contactRead.encrypted?{contact_search:{mode:'exact_email'}}:{}),
+      acceptances: dataResult.rows.map(row=>contactRead.hydrateJoined(row,legalContact)).map(row => ({
         id: row.id,
         userId: row.user_id,
         userEmail: row.email,
@@ -503,7 +514,7 @@ async function getAuditLog(req, res, next) {
     }
 
     let countQuery = 'SELECT COUNT(*) as total FROM legal_audit_log WHERE 1=1';
-    let dataQuery = `SELECT lal.*, u.first_name, u.last_name, u.email
+    let dataQuery = `SELECT lal.*, u.first_name, u.last_name, ${contactRead.projectJoined(legalContact)}
                     FROM legal_audit_log lal
                     LEFT JOIN users u ON lal.actor_id = u.id
                     WHERE 1=1`;
@@ -568,7 +579,7 @@ async function getAuditLog(req, res, next) {
 
     res.json({
       success: true,
-      events: dataResult.rows.map(row => ({
+      events: dataResult.rows.map(row=>contactRead.hydrateJoined(row,legalContact)).map(row => ({
         id: row.id,
         actionType: row.action_type,
         documentType: row.document_type,

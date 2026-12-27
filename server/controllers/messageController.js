@@ -1,4 +1,5 @@
 const primaryMessageEncryption = require('../security/primaryMessageContentEncryption');
+const {userContactRead: contactRead}=require('../security/userContactRead');
 const pool          = require('../db');
 const archiver      = require('archiver');
 const { recordScan } = require('../services/msgMediaScanRecord');
@@ -1455,10 +1456,11 @@ const sendMessage = async (req, res, next) => {
     if (business_id && String(userId) === String(customer_id)) {
       try {
         const senderResult = await pool.query(
-          'SELECT first_name, last_name, email FROM users WHERE id = $1',
+          contactRead.encrypted ? `SELECT id, first_name, last_name, ${contactRead.project(['email'])} FROM users WHERE id = $1 AND deleted_at IS NULL` : 'SELECT first_name, last_name, email FROM users WHERE id = $1',
           [userId],
         );
-        const sender = senderResult.rows[0] || {};
+        if (contactRead.encrypted && !senderResult.rows[0]) throw new AppError('Sender contact unavailable',503,'contact_unavailable');
+        const sender = contactRead.hydrate(senderResult.rows[0], ['email']) || {};
         const displayName = [sender.first_name, sender.last_name].filter(Boolean).join(' ') || sender.email || null;
         const businessConversationId = await ensureBusinessConversation({
           businessId: business_id,

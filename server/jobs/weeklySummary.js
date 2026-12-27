@@ -1,3 +1,5 @@
+const {userContactRead:contactRead}=require('../security/userContactRead');
+
 const { mapBounded } = require('../utils/boundedBatch');
 const cron                 = require('node-cron');
 const db                   = require('../db');
@@ -62,7 +64,7 @@ async function runWeeklySummaryPass() {
     while (true) {
       const { rows: helpers } = await db.query(
         `SELECT
-          u.id, u.first_name, u.email,
+          u.id, u.first_name, ${contactRead.encrypted?'NULL AS email':'u.email'},
           COALESCE((
             SELECT SUM(COALESCE(p.helper_payout, 0))
               FROM payments p

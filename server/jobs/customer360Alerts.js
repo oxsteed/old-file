@@ -1,4 +1,5 @@
 "use strict";
+const { userContactRead: contactRead } = require('../security/userContactRead');
 const db = require("../db");
 const service = require("../services/customer360Workspace");
 const { sendNotification } = require("../services/notificationService");
@@ -72,7 +73,7 @@ async function evaluatePlatformAnomalyRule(rule, def, budget = null) {
   const { rows } = await db.query(
     `SELECT a.id::text AS id, a.status, a.customer_id, a.kind FROM customer_anomalies a JOIN users u ON u.id = a.customer_id
       WHERE a.kind = ANY($1::text[]) AND a.status = ANY($2::text[]) AND a.first_detected_at <= now() - ($3 * interval '1 minute')
-        AND lower(u.email) NOT LIKE '%@oxsteed.internal' AND ($4 = 'super_admin' OR u.role NOT IN ('admin', 'super_admin'))
+        AND ${contactRead.encrypted ? 'u.is_internal_contact_domain IS FALSE' : "lower(u.email) NOT LIKE '%@oxsteed.internal'"} AND ($4 = 'super_admin' OR u.role NOT IN ('admin', 'super_admin'))
         AND NOT EXISTS (SELECT 1 FROM notifications n WHERE n.user_id = $5 AND n.delivery_key = 'customer360-rule:' || $6::text || ':' || a.id || ':' || a.status)
       ORDER BY a.first_detected_at, a.id LIMIT 25`,
     [kinds, rule.statuses, rule.min_age_minutes, rule.role, rule.admin_id, rule.id],

@@ -1,5 +1,7 @@
 'use strict';
 
+const { userContactRead: contactRead } = require('../security/userContactRead');
+const CUT_CONTACT = [{ alias: 'u', prefix: 'contact', fields: { email: 'email' }, deleted: 'null' }];
 // G10-8 (D-938, D-963): the OxSteed consultant cut floor.
 //
 // The floor is a platform_settings value so an admin can adjust it
@@ -131,19 +133,19 @@ async function logCutChange(client, { consultantId, actorId, actorRole, action, 
 
 async function getPendingCutRequest(client, consultantId) {
   const { rows } = await client.query(
-    `SELECT r.*, u.first_name, u.last_name, u.email
+    `SELECT r.*, u.first_name, u.last_name, ${contactRead.encrypted ? contactRead.projectJoined(CUT_CONTACT) : 'u.email'}
        FROM consultant_cut_requests r
        JOIN users u ON u.id = r.consultant_id
       WHERE r.consultant_id = $1 AND r.status = 'pending'
       ORDER BY r.created_at DESC LIMIT 1`,
     [consultantId]
   );
-  return rows[0] || null;
+  return contactRead.hydrateJoined(rows[0], CUT_CONTACT) || null;
 }
 
 async function listPendingCutRequests(client) {
   const { rows } = await client.query(
-    `SELECT r.*, u.first_name, u.last_name, u.email,
+    `SELECT r.*, u.first_name, u.last_name, ${contactRead.encrypted ? contactRead.projectJoined(CUT_CONTACT) : 'u.email'},
             p.default_oxsteed_cut_bps AS current_cut_bps
        FROM consultant_cut_requests r
        JOIN users u ON u.id = r.consultant_id
@@ -151,7 +153,7 @@ async function listPendingCutRequests(client) {
       WHERE r.status = 'pending'
       ORDER BY r.created_at ASC`
   );
-  return rows;
+  return rows.map(row => contactRead.hydrateJoined(row, CUT_CONTACT));
 }
 
 module.exports = {

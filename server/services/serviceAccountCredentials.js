@@ -1,4 +1,7 @@
 'use strict';
+const {userContactRead:contactRead}=require('../security/userContactRead');
+const applicantContact=[{alias:'u',prefix:'owner',fields:{email:'applicant_email'},deleted:'null'}];
+
 
 /**
  * Service-account credential inventory (Group 19 slice 4, items 961 /
@@ -75,6 +78,7 @@ function err(status, code, message) {
 /** Public shape: fingerprint prefix only, never the full digest. */
 function serialize(row) {
   if (!row) return null;
+  if(contactRead.encrypted && Object.hasOwn(row,'__uc_owner_id'))row=contactRead.hydrateJoined(row,applicantContact);
   return {
     id: String(row.id),
     credentialType: row.credential_type,
@@ -104,7 +108,7 @@ function serialize(row) {
 const LIST_SELECT = `
   SELECT c.*,
          u.first_name || ' ' || u.last_name AS applicant_name,
-         u.email AS applicant_email,
+         ${contactRead.projectJoined(applicantContact)},
          r.kind AS request_kind
     FROM service_account_credentials c
     LEFT JOIN users u ON u.id = c.owner_user_id

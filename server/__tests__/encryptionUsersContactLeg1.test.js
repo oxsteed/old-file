@@ -258,6 +258,7 @@ describe('writer-coverage gate (D-3100)', () => {
       'jobs/scheduledDeletionJob.js',
       'models/userModel.js',
       'routes/privacy.js',
+      'security/userContactRestoration.js',
       'services/adminAccountRequestService.js',
       'services/adminPhoneVerificationService.js',
       'services/creditStationsService.js',

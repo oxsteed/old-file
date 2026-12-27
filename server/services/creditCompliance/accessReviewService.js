@@ -1,4 +1,6 @@
 'use strict';
+const { userContactRead:contactRead }=require('../../security/userContactRead');
+const subjectContact=[{alias:'u',prefix:'subject',fields:{email:'subject_email'},deleted:'null'}];
 
 /**
  * Periodic access reviews (recertification) of privileged access (review
@@ -33,7 +35,7 @@ function quarterOf(date) {
 
 async function snapshotItems(client, reviewId) {
   const { rows: admins } = await client.query(
-    `SELECT id, email, role, is_active, created_at, last_login_at FROM users
+    `SELECT id, ${contactRead.project(['email'])}, role, is_active, created_at, last_login_at FROM users
       WHERE role IN ('admin', 'super_admin') AND is_active = TRUE AND deleted_at IS NULL`
   );
   const { rows: grants } = await client.query(
@@ -45,7 +47,7 @@ async function snapshotItems(client, reviewId) {
       WHERE revoked_at IS NULL AND (expires_at IS NULL OR expires_at > NOW())`
   );
   const items = [
-    ...admins.map((a) => ['admin_role', String(a.id), a.id, { email: a.email, role: a.role, createdAt: a.created_at, lastLoginAt: a.last_login_at }]),
+    ...admins.map(row=>contactRead.hydrate(row,['email'])).map((a) => ['admin_role', String(a.id), a.id, { email: a.email, role: a.role, createdAt: a.created_at, lastLoginAt: a.last_login_at }]),
     ...grants.map((g) => ['permission_grant', String(g.id), g.grantee_id, { grantorId: g.grantor_id, permissions: g.permissions, expiresAt: g.expires_at, regionId: g.region_id }]),
     ...keys.map((k) => ['api_key', String(k.id), k.admin_id, { name: k.name, prefix: k.prefix, createdAt: k.created_at, lastUsedAt: k.last_used_at, expiresAt: k.expires_at }]),
   ];
@@ -180,11 +182,11 @@ async function getReview(reviewId) {
   const { rows } = await pool.query('SELECT * FROM credit_access_reviews WHERE id = $1', [reviewId]);
   if (!rows[0]) throw new AppError('Review not found', 404, 'credit_access_review_not_found');
   const { rows: items } = await pool.query(
-    `SELECT i.*, u.email AS subject_email FROM credit_access_review_items i LEFT JOIN users u ON u.id = i.user_id
+    `SELECT i.*, ${contactRead.projectJoined(subjectContact)} FROM credit_access_review_items i LEFT JOIN users u ON u.id = i.user_id
       WHERE i.review_id = $1 ORDER BY i.subject_type, i.id`,
     [reviewId]
   );
-  return { review: { ...rows[0], id: String(rows[0].id) }, items: items.map((i) => ({ ...i, id: String(i.id), review_id: String(i.review_id) })) };
+  return { review: { ...rows[0], id: String(rows[0].id) }, items: items.map(row=>contactRead.hydrateJoined(row,subjectContact)).map((i) => ({ ...i, id: String(i.id), review_id: String(i.review_id) })) };
 }
 
 function registerOversightActions(register) {

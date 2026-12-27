@@ -1779,12 +1779,6 @@ async function createSupportRequest(userId, input, dbPool = pool) {
         fail('Opportunity not found', 'invest_opportunity_not_found', 404);
       }
     }
-    const { rows: userRows } = await client.query(
-      `SELECT first_name, last_name, email FROM users WHERE id = $1 LIMIT 1`, [userId],
-    );
-    const profile = userRows[0] || {};
-    const name = [profile.first_name, profile.last_name].filter(Boolean).join(' ') || 'OxSteed user';
-    const email = profile.email || 'support@oxsteed.com';
     const isComplaint = /complaint/i.test(categoryValue);
     // One Case: Invest support opens a support case through the
     // single creation path; the response keeps its ticket-era shape

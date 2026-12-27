@@ -1,5 +1,18 @@
 'use strict';
 
+const { userContactRead: contactRead } = require('../security/userContactRead');
+const CUSTOMER_CONTACT = [{ alias: 'u', prefix: 'customer', fields: { email: 'customer_email' }, deleted: 'null' }];
+const TRANSFER_CONTACTS = [
+  { alias: 'su', prefix: 'sender', fields: { email: 'sender_email' }, deleted: 'null' },
+  { alias: 'ru', prefix: 'recipient', fields: { email: 'recipient_email' }, deleted: 'null' },
+];
+const FRAUD_CONTACTS = [...CUSTOMER_CONTACT, { alias: 'ru', prefix: 'reviewer', fields: { email: 'reviewed_by_email' }, deleted: 'null' }];
+function hydrateWalletCustomer(raw) {
+  const row = contactRead.hydrateJoined(raw, CUSTOMER_CONTACT);
+  if (contactRead.encrypted && row && row.customer_name == null) row.customer_name = row.customer_email;
+  return row;
+}
+
 const crypto = require('crypto');
 const pool = require('../db');
 const stripe = process.env.STRIPE_SECRET_KEY ? require('stripe')(process.env.STRIPE_SECRET_KEY) : null;
@@ -242,24 +255,26 @@ async function resolveCustomer(source) {
     throw new AppError('Invalid customer id', 400, 'invalid_customer_id');
   }
 
-  const lookup = customerId && customerEmail
-    ? 'u.id = $1::uuid AND LOWER(u.email) = $2'
+  const emailMatch = customerEmail ? contactRead.emailLookup(customerEmail, { alias: 'u', legacyLower: true, param: customerId ? 2 : 1 }) : null;
+  const lookup = customerId && emailMatch
+    ? `u.id = $1::uuid AND ${emailMatch.where}`
     : customerId
-      ? 'u.id = $1::uuid'
-      : 'LOWER(u.email) = $1';
+      ? `u.id = $1::uuid${contactRead.encrypted ? ' AND u.deleted_at IS NULL' : ''}`
+      : emailMatch.where;
+  // The original predicate referenced u but omitted the FROM alias. Bind
+  // both ID and email when both were supplied; strict uses only the index.
   const { rows } = await pool.query(
-    `SELECT id, first_name, last_name, email
-       FROM users
+    `SELECT id, first_name, last_name, ${contactRead.project(['email'])}
+       FROM users u
       WHERE ${lookup}
       LIMIT 1`,
-    customerId && customerEmail
-      ? [customerId, customerEmail]
-      : [customerId || customerEmail]
+    customerId && emailMatch ? [customerId, ...emailMatch.params]
+      : customerId ? [customerId] : emailMatch.params
   );
   if (!rows[0]) {
     throw new AppError('Customer not found', 404, 'customer_not_found');
   }
-  return rows[0];
+  return contactRead.hydrate(rows[0], ['email'], customerEmail ? { matchedEmail: customerEmail } : {});
 }
 
 async function loadWalletAccountForOperator(client, restaurantId, customerId) {
@@ -855,8 +870,7 @@ exports.listMyWalletTransfers = async (req, res, next) => {
     if (!restaurantId) throw new AppError('Restaurant not found', 404, 'restaurant_not_found');
     const { rows } = await pool.query(
       `SELECT t.*,
-              su.email AS sender_email,
-              ru.email AS recipient_email
+              ${contactRead.projectJoined(TRANSFER_CONTACTS)}
          FROM food_customer_wallet_transfers t
          LEFT JOIN users su ON su.id = t.sender_customer_id
          LEFT JOIN users ru ON ru.id = t.recipient_customer_id
@@ -866,7 +880,7 @@ exports.listMyWalletTransfers = async (req, res, next) => {
       [restaurantId, req.user.id]
     );
     res.json({
-      transfers: rows.map((row) => ({
+      transfers: rows.map(raw => contactRead.hydrateJoined(raw, TRANSFER_CONTACTS)).map((row) => ({
         ...formatTransfer(row),
         direction: row.sender_customer_id === req.user.id ? 'sent' : 'received',
         counterpartyEmail: row.sender_customer_id === req.user.id ? row.recipient_email : row.sender_email,
@@ -1109,8 +1123,7 @@ exports.listFraudSignals = async (req, res, next) => {
         params
       ),
       pool.query(
-        `SELECT s.*, fr.display_name AS restaurant_name, u.email AS customer_email,
-                ru.email AS reviewed_by_email,
+        `SELECT s.*, fr.display_name AS restaurant_name, ${contactRead.projectJoined(FRAUD_CONTACTS)},
                 s.details->'review'->>'note' AS review_note,
                 s.details->'review'->>'reviewedAt' AS reviewed_at
            FROM food_credit_fraud_signals s
@@ -1123,7 +1136,7 @@ exports.listFraudSignals = async (req, res, next) => {
         listParams
       ),
     ]);
-    res.json({ signals: rows, total: countRows[0]?.total || 0, limit, offset });
+    res.json({ signals: rows.map(raw => contactRead.hydrateJoined(raw, FRAUD_CONTACTS)), total: countRows[0]?.total || 0, limit, offset });
   } catch (err) {
     next(err);
   }
@@ -1541,8 +1554,8 @@ exports.listCustomerWalletLoadRequests = async (req, res, next) => {
 
     const { rows } = await pool.query(
       `SELECT r.*,
-              COALESCE(NULLIF(TRIM(u.first_name || ' ' || u.last_name), ''), u.email) AS customer_name,
-              u.email AS customer_email
+              ${contactRead.encrypted ? `NULLIF(TRIM(u.first_name || ' ' || u.last_name), '')` : `COALESCE(NULLIF(TRIM(u.first_name || ' ' || u.last_name), ''), u.email)`} AS customer_name,
+              ${contactRead.projectJoined(CUSTOMER_CONTACT)}
          FROM food_customer_wallet_load_requests r
          LEFT JOIN users u ON u.id = r.customer_id
         WHERE r.restaurant_id = $1
@@ -1564,7 +1577,7 @@ exports.listCustomerWalletLoadRequests = async (req, res, next) => {
         customerId: customer?.id || null,
         limit,
       },
-      loadRequests: rows.map((row) => ({
+      loadRequests: rows.map(hydrateWalletCustomer).map((row) => ({
         ...formatWalletLoadRequest(row),
         customerName: row.customer_name || null,
         customerEmail: row.customer_email || null,
@@ -2143,8 +2156,8 @@ exports.getCustomerWalletStatement = async (req, res, next) => {
                 l.account_id,
                 l.restaurant_id,
                 l.customer_id,
-                COALESCE(NULLIF(TRIM(u.first_name || ' ' || u.last_name), ''), u.email) AS customer_name,
-                u.email AS customer_email,
+                ${contactRead.encrypted ? `NULLIF(TRIM(u.first_name || ' ' || u.last_name), '')` : `COALESCE(NULLIF(TRIM(u.first_name || ' ' || u.last_name), ''), u.email)`} AS customer_name,
+                ${contactRead.projectJoined(CUSTOMER_CONTACT)},
                 l.entry_type,
                 l.amount_cents,
                 l.balance_after_cents,
@@ -2203,7 +2216,7 @@ exports.getCustomerWalletStatement = async (req, res, next) => {
 
     const generatedAt = new Date().toISOString();
     const reportId = buildStatementId({ restaurantId, customerId, from, to, generatedAt });
-    const entries = ledgerEntries.rows.map((row) => ({
+    const entries = ledgerEntries.rows.map(hydrateWalletCustomer).map((row) => ({
       id: String(row.id),
       accountId: row.account_id ? String(row.account_id) : null,
       customerId: row.customer_id,
@@ -2704,8 +2717,8 @@ exports.listRestaurantWalletRefunds = async (req, res, next) => {
     const limit = parseLimit(req.query.limit, 50, 200);
     const { rows } = await pool.query(
       `SELECT r.*,
-              COALESCE(NULLIF(TRIM(u.first_name || ' ' || u.last_name), ''), u.email) AS customer_name,
-              u.email AS customer_email
+              ${contactRead.encrypted ? `NULLIF(TRIM(u.first_name || ' ' || u.last_name), '')` : `COALESCE(NULLIF(TRIM(u.first_name || ' ' || u.last_name), ''), u.email)`} AS customer_name,
+              ${contactRead.projectJoined(CUSTOMER_CONTACT)}
          FROM food_credit_refunds r
          LEFT JOIN users u ON u.id = r.customer_id
         WHERE r.restaurant_id = $1
@@ -2716,7 +2729,7 @@ exports.listRestaurantWalletRefunds = async (req, res, next) => {
     );
     res.json({
       restaurant: { id: String(restaurant.id), name: restaurant.display_name },
-      refunds: rows.map(formatCreditRefund),
+      refunds: rows.map(hydrateWalletCustomer).map(formatCreditRefund),
     });
   } catch (err) {
     next(err);

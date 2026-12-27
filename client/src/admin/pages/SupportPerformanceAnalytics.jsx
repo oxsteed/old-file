@@ -14,6 +14,7 @@ export default function SupportPerformanceAnalytics() {
   const [agents, setAgents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [exactContactSearch,setExactContactSearch]=useState(false);
   const [sortBy, setSortBy] = useState('rating');
 
   // Typeahead suggestions from the latest loaded agent rows.
@@ -23,7 +24,7 @@ export default function SupportPerformanceAnalytics() {
     for (const agent of agents) {
       if (agent.id == null || seen.has(agent.id)) continue;
       seen.add(agent.id);
-      items.push({ id: agent.id, title: agent.name || String(agent.id), meta: agent.email || undefined });
+      items.push({ id: agent.id, title: agent.name || String(agent.id), meta: agent.email || undefined, searchValue:agent.user_id });
     }
     return items;
   }, [agents]);
@@ -38,6 +39,7 @@ export default function SupportPerformanceAnalytics() {
         params: { business_id: businessId, search, sort_by: sortBy },
       });
       setAgents(res.data.agents || []);
+      setExactContactSearch(res.data.contact_search?.mode==='exact_email');
       setLoadError(null);
     } catch (err) {
       console.error('Failed to load performance data:', err);
@@ -148,10 +150,10 @@ export default function SupportPerformanceAnalytics() {
           items={agentSuggestItems}
           value={search}
           onQueryChange={setSearch}
-          onSelect={(item) => setSearch(item.title || '')}
+          onSelect={(item) => setSearch(exactContactSearch&&item.searchValue?String(item.searchValue):item.title||'')}
           recentsKey="oxsteed_admin_support_performance_search_recents"
-          placeholder={t('adminSupportPerformance.searchPlaceholder')}
-          ariaLabel={t('adminSupportPerformance.searchPlaceholder')}
+          placeholder={t(exactContactSearch?'adminMessages.exactContactSearchPlaceholder':'adminSupportPerformance.searchPlaceholder')}
+          ariaLabel={t(exactContactSearch?'adminMessages.exactContactSearchPlaceholder':'adminSupportPerformance.searchPlaceholder')}
           className="sd-admin-dark"
         />
         <div className="flex gap-3">

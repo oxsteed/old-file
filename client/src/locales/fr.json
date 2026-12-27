@@ -10322,6 +10322,7 @@
       }
     },
     "list": {
+      "exactContactSearchPlaceholder": "Nom ou ID, e-mail ou téléphone complet",
       "createFailed": "Impossible de créer l’utilisateur.",
       "createTitle": "Créer un compte utilisateur",
       "createRequestFiledTitle": "Demande de compte administrateur envoyée",
@@ -44097,6 +44098,7 @@
     "viewOpsIntegrations": "Voir les intégrations"
   },
   "adminMessages": {
+    "exactContactSearchPlaceholder": "Nom ou ID, e-mail complet",
     "admin": "Administrateur",
     "auditNotice": "Les messages envoyés ici sont visibles dans la boîte de réception de l’utilisateur et sont consignés dans le journal d’audit.",
     "back": "Retour",
@@ -47729,6 +47731,7 @@
     "sourcesUnavailable": "Certaines sources sont indisponibles : {{sources}}. Les résultats peuvent être incomplets.",
     "title": "Recherche",
     "description": "Recherchez parmi les utilisateurs, emplois, messages, litiges, paiements, tickets de support, avis et offres. Toutes les recherches sont enregistrées.",
+    "exactContactSearchPlaceholder": "Rechercher un texte ou ID, e-mail ou téléphone complet",
     "searchPlaceholder": "Rechercher utilisateurs, emplois, litiges, paiements…",
     "submit": "Rechercher",
     "resultsFor_one": "{{count}} résultat pour « {{query}} »",

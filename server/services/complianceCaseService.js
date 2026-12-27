@@ -13,6 +13,8 @@
  * SLA: OXSTEED_CREDIT_COMPLIANCE_CASE_SLA_HOURS (default 72).
  */
 
+const { userContactRead } = require('../security/userContactRead');
+const CASE_SUBJECT = [{alias:'u',prefix:'compliance_subject',fields:{email:'subject_email'},deleted:'null'}];
 const pool = require('../db');
 const AppError = require('../utils/appError');
 const { withTransaction } = require('../utils/transaction');
@@ -231,7 +233,7 @@ async function listComplianceCases(client, { status = null, statuses = null, lim
   params.push(Math.max(Number(offset) || 0, 0));
   const { rows } = await client.query(
     `SELECT c.*,
-            CASE WHEN c.subject_type = 'customer' THEN u.email ELSE NULL END AS subject_email
+             ${userContactRead.encrypted ? userContactRead.projectJoined(CASE_SUBJECT) : "CASE WHEN c.subject_type = 'customer' THEN u.email ELSE NULL END AS subject_email"}
        FROM oxsteed_credit_compliance_cases c
        LEFT JOIN users u ON u.id::text = c.subject_id AND c.subject_type = 'customer'
       ${where}
@@ -239,7 +241,7 @@ async function listComplianceCases(client, { status = null, statuses = null, lim
       LIMIT $${params.length - 1} OFFSET $${params.length}`,
     params
   );
-  return rows.map((row) => ({ ...formatCase(row), subjectEmail: row.subject_email || null }));
+  return rows.map((row) => ({ ...formatCase(row), subjectEmail: userContactRead.hydrateJoined(row, CASE_SUBJECT).subject_email || null }));
 }
 
 /**

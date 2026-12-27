@@ -1,4 +1,6 @@
 'use strict';
+const { userContactRead:contactRead }=require('../../security/userContactRead');
+const kycContact=[{alias:'u',prefix:'subject',fields:{email:'email'},deleted:'null'}];
 
 /**
  * KYC tiers and re-verification (licence readiness §5).
@@ -151,10 +153,10 @@ applyWaive.validate = validateWaive;
 
 async function listOpen({ limit = 100 } = {}) {
   const { rows } = await pool.query(
-    `SELECT r.*, u.email FROM credit_kyc_requirements r JOIN users u ON u.id = r.user_id
+    `SELECT r.*, ${contactRead.projectJoined(kycContact)} FROM credit_kyc_requirements r JOIN users u ON u.id = r.user_id
       WHERE r.status = 'open' ORDER BY r.created_at LIMIT $1`, [Math.min(Number(limit) || 100, 500)]
   );
-  return rows;
+  return rows.map(row=>contactRead.hydrateJoined(row,kycContact));
 }
 
 function registerOversightActions(register) {

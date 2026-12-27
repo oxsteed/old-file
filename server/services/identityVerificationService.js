@@ -33,6 +33,8 @@
  *   OXSTEED_CREDIT_IDENTITY_VERIFICATION_TTL_DAYS (default 730)
  */
 
+const { userContactRead: contactRead } = require('../security/userContactRead');
+const VERIFICATION_CONTACT = [{ alias: 'u', prefix: 'customer', fields: { email: 'customer_email' }, deleted: 'null' }];
 const pool = require('../db');
 const AppError = require('../utils/appError');
 const { withTransaction } = require('../utils/transaction');
@@ -596,7 +598,7 @@ async function assertIdentityVerificationTier(client, { customerId, amountCents,
 
 async function listPendingVerifications(client, { limit = 50, offset = 0 } = {}) {
   const { rows } = await client.query(
-    `SELECT v.*, u.email AS customer_email
+    `SELECT v.*, ${contactRead.projectJoined(VERIFICATION_CONTACT)}
        FROM oxsteed_credit_identity_verifications v
        LEFT JOIN users u ON u.id = v.customer_id
       WHERE v.status = 'pending' OR v.appeal_status = 'pending'
@@ -604,7 +606,7 @@ async function listPendingVerifications(client, { limit = 50, offset = 0 } = {})
       LIMIT $1 OFFSET $2`,
     [Math.min(Math.max(Number(limit) || 50, 1), 200), Math.max(Number(offset) || 0, 0)]
   );
-  return rows.map((row) => ({ ...formatVerification(row), customerEmail: row.customer_email || null }));
+  return rows.map((raw) => { const row = contactRead.hydrateJoined(raw, VERIFICATION_CONTACT); return { ...formatVerification(row), customerEmail: row.customer_email || null }; });
 }
 
 /**

@@ -53,6 +53,9 @@ function OxsteedCreditCustomersPage({user}) {
   const { loading, setLoading, busy, setBusy, error, setError, notice, setNotice, idempotencyKeysRef, loadRequestRef } = useCreditPageState();
   const [overview, setOverview] = useState(null);
   const [customerAccounts, setCustomerAccounts] = useState([]);
+  const {t: tContact}=useTranslation('common');
+  const [exactContactSearch,setExactContactSearch]=useState(false);
+  const contactSearchLabel=exactContactSearch?tContact('adminMessages.exactContactSearchPlaceholder'):t('adminWalletSearchPlaceholder');
   const [accountLoading,setAccountLoading]=useState(true);
   const [accountError,setAccountError]=useState('');
   const [overviewError,setOverviewError]=useState('');
@@ -66,7 +69,7 @@ function OxsteedCreditCustomersPage({user}) {
       if (account.accountId == null || seen.has(account.accountId)) continue;
       seen.add(account.accountId);
       const title = account.name || account.email || String(account.accountId);
-      items.push({ id: account.accountId, title, meta: account.email || account.customerId || undefined });
+      items.push({ id: account.accountId, customerId:account.customerId, title, meta: account.email || account.customerId || undefined });
     }
     return items;
   }, [customerAccounts]);
@@ -106,6 +109,7 @@ function OxsteedCreditCustomersPage({user}) {
         if(!valid())return;
         if(!Array.isArray(response.data?.accounts))throw new Error('accounts unavailable');
         setCustomerAccounts(response.data.accounts);
+        setExactContactSearch(response.data.contact_search?.mode==='exact_email');
         const total=response.data.total==null?null:Number(response.data.total);
         setCustomerAccountTotal(Number.isSafeInteger(total)&&total>=0?total:null);
         setCustomerAccountOffset(walletParams.offset);
@@ -287,7 +291,7 @@ function OxsteedCreditCustomersPage({user}) {
               value={customerAccountSearch}
               onQueryChange={setCustomerAccountSearch}
               onSelect={(item) => {
-                const next = item.title || '';
+                const next = exactContactSearch?(item.customerId||item.title||''):(item.title||'');
                 setCustomerAccountSearch(next);
                 setCustomerAccountQuery({
                   search: next.trim(),
@@ -297,8 +301,8 @@ function OxsteedCreditCustomersPage({user}) {
                 });
               }}
               recentsKey={'oxsteed_admin_credit_customer_wallets_search_recents:'+String(user?.id??'anonymous')}
-              placeholder={t('adminWalletSearchPlaceholder')}
-              ariaLabel={t('adminWalletSearchPlaceholder')}
+              placeholder={contactSearchLabel}
+              ariaLabel={contactSearchLabel}
               className="sd-admin-dark"
             /></span></label><label><span className="mb-1 block text-xs font-semibold text-fg-gray-muted">{t('adminAccountState')}</span><select value={customerAccountStatus} onChange={(event) => setCustomerAccountStatus(event.target.value)} className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-3 text-sm text-gray-900 dark:text-white outline-none focus:border-line-orange-400"><option value="all">{t('adminAllStates')}</option><option value="active">{t('adminActive')}</option><option value="suspended">{t('adminSuspended')}</option><option value="closed">{t('adminClosed')}</option></select></label><label><span className="mb-1 block text-xs font-semibold text-fg-gray-muted">{t('adminCurrency')}</span><select value={customerAccountCurrency} onChange={(event) => setCustomerAccountCurrency(event.target.value)} className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-3 text-sm text-gray-900 dark:text-white outline-none focus:border-line-orange-400"><option value="all">{t('adminAllCurrencies')}</option>{currencyOptions.map((currency) => <option key={currency}>{currency}</option>)}</select></label></div><div className="mt-3 flex flex-wrap items-center justify-between gap-3"><div className="text-xs text-fg-gray-muted">{accountCurrent?t('adminShowingMatchingWallets',{start:customerAccounts.length?customerAccountOffset+1:0,end:customerAccountOffset+customerAccounts.length,total:customerAccountTotal??'—'}):'—'}</div><div className="flex flex-wrap gap-2"><button type="button" onClick={applyCustomerAccountFilters} disabled={loading || busy} className="rounded-lg bg-solid-sky px-3 py-2 text-xs font-semibold text-on-solid hover:bg-solid-sky-hover disabled:opacity-85">{t('adminApplyFilters')}</button><button type="button" onClick={clearCustomerAccountFilters} disabled={loading || busy} className="rounded-lg border border-gray-300 dark:border-gray-700 px-3 py-2 text-xs font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-85">{t('adminClear')}</button><button type="button" onClick={() => moveCustomerAccountPage(Math.max(0, customerAccountOffset - CUSTOMER_ACCOUNT_PAGE_SIZE))} disabled={loading || busy || customerAccountOffset === 0} className="rounded-lg border border-gray-300 dark:border-gray-700 px-3 py-2 text-xs font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-85">{t('adminPrevious')}</button><button type="button" onClick={() => moveCustomerAccountPage(customerAccountOffset + CUSTOMER_ACCOUNT_PAGE_SIZE)} disabled={loading || busy || !customerAccountHasMore} className="rounded-lg border border-gray-300 dark:border-gray-700 px-3 py-2 text-xs font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-85">{t('adminNext')}</button></div></div><div className="ca-table-wrap ca-table-mobile mt-3 overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800"><table role="table" className="ca-table min-w-[1060px] w-full text-left text-xs"><thead className="bg-gray-50/70 dark:bg-gray-950/70 text-fg-gray-muted"><tr><th className="px-3 py-3 font-medium">{t('adminCustomer')}</th><th className="px-3 py-3 font-medium">{t('adminCurrency')}</th><th className="px-3 py-3 font-medium">{t('adminBalance')}</th><th className="px-3 py-3 font-medium">{t('adminAvailable')}</th><th className="px-3 py-3 font-medium">{t('adminState')}</th><th className="px-3 py-3 font-medium">{t('adminUpdated')}</th><th className="px-3 py-3 font-medium">{t('adminAction')}</th></tr></thead><tbody className="divide-y divide-gray-200 dark:divide-gray-800">{accountError?<tr><td colSpan="7" className="ca-policy-table-empty">{accountError}</td></tr>:!accountCurrent?<tr><td colSpan="7" className="ca-policy-table-empty">{t('adminLoading')}</td></tr>:!filteredCustomerAccounts.length ? <tr><td colSpan="7" className="px-3 py-10 text-center text-fg-gray-muted">{t('adminNoCustomerWalletsMatch')}</td></tr> : filteredCustomerAccounts.map((account) => <tr key={account.accountId}><td data-label={t('adminCustomer')} className="px-3 py-3"><strong className="text-gray-900 dark:text-white">{account.name || t('adminUnnamedCustomer')}</strong><p className="mt-1 text-fg-gray-muted">{account.email || t('adminNoEmail')} </p><p className="mt-1 font-mono text-[10px] text-gray-700">{account.customerId}</p></td><td data-label={t('adminCurrency')} className="px-3 py-3 font-semibold text-fg-sky">{account.currencyCode}</td><td data-label={t('adminBalance')} className="px-3 py-3 text-gray-700 dark:text-gray-300">{money(account.balanceCents, account.currencyCode)}</td><td data-label={t('adminAvailable')} className="px-3 py-3 text-fg-emerald">{money(account.availableBalanceCents, account.currencyCode)}</td><td data-label={t('adminState')} className="px-3 py-3"><Badge status={account.status} />{account.isBanned && <p className="mt-1 text-[10px] text-fg-red">{t('adminPlatformBanned')}</p>}</td><td data-label={t('adminUpdated')} className="px-3 py-3 text-fg-gray-muted">{dateTime(account.updatedAt)}</td><td data-label={t('adminAction')} className="ca-row-actions px-3 py-3"><div className="flex flex-wrap gap-2"><button type="button" disabled={busy} onClick={() => inspectCustomerAccount(account)} className="rounded-lg bg-solid-sky px-2.5 py-2 font-semibold text-on-solid hover:bg-solid-sky-hover disabled:opacity-85">{t('adminViewDetails')}</button><button type="button" onClick={() => selectCustomerAccount(account)} disabled={!canManage||busy} className="rounded-lg border border-gray-300 dark:border-gray-700 px-2.5 py-2 font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-85">{t('adminUseWallet')}</button></div></td></tr>)}</tbody></table></div></div></Section>
       {customerDetailAccount && <OxsteedCreditCustomerDetail account={customerDetailAccount} busy={busy} onClose={() => setCustomerDetailAccount(null)} />}

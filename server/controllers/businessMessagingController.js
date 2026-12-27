@@ -2,6 +2,7 @@ const { messageScopeClause } = require('../middleware/requireBusinessMessageAcce
 // Business messaging controller
 // Handles team and customer messaging conversations per business
 
+const {userContactRead:contactRead}=require('../security/userContactRead');
 const pool = require('../db');
 const { AppError } = require('../utils/apiError');
 const logger = require('../utils/logger');
@@ -629,22 +630,42 @@ async function createConversation(req, res, next) {
       return next(new AppError('Customer email is required for customer conversations', 400, 'validation_failed'));
     }
 
-    const result = await pool.query(
+    const insert=async client=>{
+      let customerId=null;
+      if(contactRead.encrypted){
+        // A replay is returned from the current actor/business/scope before
+        // a fresh contact lookup (which may since have changed).
+        if(clientRequestId){
+          const replayParams=[businessId,req.user.id,clientRequestId];
+          const scope=messageScopeClause(req,replayParams);
+          const prior=await client.query(`SELECT * FROM business_conversations WHERE business_id=$1 AND created_by_id=$2 AND client_request_id=$3${scope} LIMIT 1`,replayParams);
+          if(prior.rows[0])return {rows:[],replayRow:prior.rows[0]};
+        }
+        if(customer_email){
+          const lookup=contactRead.emailLookup(customer_email);
+          const {rows}=await client.query(`SELECT id, ${contactRead.project(['email'])} FROM users WHERE ${lookup.where} LIMIT 2 FOR SHARE`,lookup.params);
+          if(rows.length>1)throw new AppError('Customer contact unavailable',503,'user_contact_unavailable');
+          if(rows[0])customerId=contactRead.hydrate(rows[0],['email'],{matchedEmail:customer_email}).id;
+        }
+      }
+      return client.query(
       `INSERT INTO business_conversations
        (business_id, conversation_type, customer_id, customer_email, customer_name, customer_phone, subject, created_by_id, client_request_id, assigned_to_user_id, assigned_at)
        VALUES (
          $1, $2,
-         (SELECT id FROM users WHERE LOWER(email) = LOWER($3) AND deleted_at IS NULL LIMIT 1),
+         ${contactRead.encrypted?'$10::uuid':'(SELECT id FROM users WHERE LOWER(email) = LOWER($3) AND deleted_at IS NULL LIMIT 1)'},
          $3, $4, $5, $6, $7, $8, $9, CASE WHEN $9::uuid IS NULL THEN NULL ELSE NOW() END
        )
        ON CONFLICT (business_id, created_by_id, client_request_id)
        WHERE client_request_id IS NOT NULL DO NOTHING
        RETURNING *`,
-      [businessId, conversation_type, customer_email || null, customer_name || null, customer_phone || null, subject || null, req.user.id, clientRequestId, req.messageAccess?.all === false ? req.user.id : null]
+      [businessId, conversation_type, customer_email || null, customer_name || null, customer_phone || null, subject || null, req.user.id, clientRequestId, req.messageAccess?.all === false ? req.user.id : null,...(contactRead.encrypted?[customerId]:[])]
     );
+    };
+    const result=contactRead.encrypted?await withTransaction(pool,insert,'business_conversation_contact_create'):await insert(pool);
 
-    let conversation = result.rows[0];
-    let replayed = false;
+    let conversation = result.rows[0]||result.replayRow;
+    let replayed = Boolean(result.replayRow);
     if (!conversation && clientRequestId) {
       const params = [businessId, req.user.id, clientRequestId];
       const scope = messageScopeClause(req, params);
