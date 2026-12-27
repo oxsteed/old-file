@@ -113,6 +113,28 @@ authorized by an inference from a merge, a dry run, or a synthetic test.
   token types, rotation/logout, and dependent OTP/HMAC uses; do not rotate
   the JWT secret or invalidate sessions incidentally.
 
+- [ ] The three staged Phase 4 IP families require separate, purpose-specific
+  HMAC key material and stable non-secret generation identifiers only when
+  their own source activation is separately approved. Do not reuse a DEK,
+  KEK, blind-index key, JWT secret, or existing pepper; preserve existing
+  generations and rehearse reindex/rotation independently:
+  - Discover analytics: OXSTEED_IP_HMAC_KEY and OXSTEED_IP_HMAC_KEY_ID
+    ([scope and runbook](encryption-phase4-ip-hmac-checkpoint.md)).
+  - Access-gate recovery audit: OXSTEED_ACCESS_GATE_IP_HMAC_KEY and
+    OXSTEED_ACCESS_GATE_IP_HMAC_KEY_ID
+    ([scope and runbook](encryption-phase4-access-gate-recovery-audit-ip-checkpoint.md)).
+  - Last-login IP: OXSTEED_LAST_LOGIN_IP_HMAC_KEY and
+    OXSTEED_LAST_LOGIN_IP_HMAC_KEY_ID
+    ([scope and runbook](encryption-phase4-last-login-ip.md)).
+- [ ] Last-login INET equality is deliberately distinct from Discover
+  normalization and unrelated security signals. Require actual PostgreSQL
+  canonical family/mask parity, all writer coverage, complete authenticated
+  scoped discovery/grouping and affiliate hold/fraud parity before strict
+  reads. A new account with NULL IP and no shadow cannot establish
+  post-drop null coverage; solve that separately before removing the
+  original column. Do not change proxy/IP trust or existing risk policy
+  during the encryption transition.
+
 ## Stop and rollback
 
 Stop on unexpected target, unknown key, failed backup/recovery, missing
