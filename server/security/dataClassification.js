@@ -101,6 +101,8 @@ const ENCRYPTED_COLUMNS = new Set([
   'public.background_checks.checkr_candidate_id_encrypted',
   'public.background_checks.checkr_invitation_id_encrypted',
   'public.background_checks.checkr_report_id_encrypted',
+  // Composite tenant + BIGSERIAL binding; dedicated owner rotation.
+  'public.business_clients.address_line_encrypted',
 ]);
 
 /**
@@ -132,6 +134,7 @@ const OVERRIDES = {
   'public.customer_saved_locations.entry_instructions_present': ['O1', 'plaintext-justified', 'Operational presence bit distinguishes null from empty entry instructions; not content'],
   'public.customer_saved_locations.private_notes_present': ['O1', 'plaintext-justified', 'Operational presence bit distinguishes null from empty owner note; not content'],
   'public.customer_saved_locations.location_encryption_version': ['O1', 'plaintext-justified', 'Closed envelope coverage/version marker; not location or text'],
+  'public.business_clients.address_line': ['S2', 'plaintext-debt', 'phase2-address: staged typed row+business-bound ciphertext; retain legacy until owner proof and separate removal'],
   'public.ccpa_data_requests.erasure_verified_subject_id': ['O1', 'plaintext-justified', 'Immutable operational subject UUID for exact authorized erasure request and job binding after user foreign key is nulled; no contact, identity document or credential.'],
   'public.ccpa_data_requests.erasure_verified_at': ['O1', 'plaintext-justified', 'Operational timestamp of successful subject reauthentication for erasure audit; no secret or user content.'],
   'public.ccpa_data_requests.erasure_verification_method': ['O1', 'plaintext-justified', 'Check-constrained closed service-owned account_reauth proof method; no credential or identity evidence stored.'],

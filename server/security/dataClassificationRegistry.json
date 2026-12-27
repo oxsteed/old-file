@@ -10,17 +10,17 @@
   ],
   "summary": {
    "tables": 1681,
-   "columns": 20793,
+   "columns": 20794,
    "jsonbColumns": 550,
    "byClass": {
     "O1": 14851,
-    "S1": 338,
+    "S1": 339,
     "S3": 4503,
     "S2": 1101
    },
    "byProtection": {
     "plaintext-justified": 14851,
-    "encrypted": 62,
+    "encrypted": 63,
     "plaintext-debt": 5613,
     "hashed": 264,
     "never-stored": 3
@@ -16194,7 +16194,12 @@
    "address_line": [
     "S2",
     "plaintext-debt",
-    "phase2-address: field-encrypt per spec section 6"
+    "phase2-address: staged typed row+business-bound ciphertext; retain legacy until owner proof and separate removal"
+   ],
+   "address_line_encrypted": [
+    "S1",
+    "encrypted",
+    "v2 envelope via utils/encryption; legacy v1 swept by rotation sweeper"
    ],
    "business_id": [
     "O1",
