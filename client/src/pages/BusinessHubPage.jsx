@@ -56,7 +56,8 @@ const CustomerLoyaltyManager = lazyNamed(() => import('../components/businessHub
 const BusinessIntegrations = lazyNamed(() => import('../components/businessHub/BusinessIntegrations'), 'BusinessIntegrations');
 const ExpenseTracker = lazyNamed(() => import('../components/businessHub/ExpenseTracker'), 'ExpenseTracker');
 const QuoteBuilder = lazyNamed(() => import('../components/businessHub/QuoteBuilder'), 'QuoteBuilder');
-const RoleTemplates = lazyDefault(() => import('../components/businessHub/RoleTemplates'));
+import BusinessTeamWorkspace from '../components/businessHub/operations/BusinessTeamWorkspace';
+import BusinessMaintenanceWorkspace from '../components/businessHub/operations/BusinessMaintenanceWorkspace';
 const TeamReadiness = lazyDefault(() => import('../components/businessHub/TeamReadiness'));
 const BusinessOwnerConsole = lazyDefault(() => import('../components/businessHub/g56/BusinessOwnerConsole'));
 const TeamMemberWork = lazyDefault(() => import('../components/businessHub/g56/TeamMemberWork'));
@@ -97,9 +98,6 @@ import {
 } from '../api/businesses';
 import {
   convertMaintenanceRequestToJob,
-  createBusinessProperty,
-  listBusinessMaintenanceRequests,
-  listBusinessProperties,
   updateMaintenanceRequest,
 } from '../api/maintenanceRequests';
 import {
@@ -433,14 +431,21 @@ function BusinessHubInner() {
   const [taxLoading, setTaxLoading] = useState(false);
   const [goals, setGoals]           = useState([]);
   const [goalsLoading, setGoalsLoading] = useState(false);
-  const [maintenanceData, setMaintenanceData] = useState({ requests: [], stats: null });
-  const [maintenanceLoading, setMaintenanceLoading] = useState(false);
 
   // team tab
   const [members, setMembers]             = useState([]);
   const [permissionsMember, setPermissionsMember] = useState(null); // S-08 overrides editor
   const [membersLoading, setMembersLoading] = useState(false);
   const [membersRead,setMembersRead]=useState("idle");
+  const [teamReadScope, setTeamReadScope] = useState(null);
+  const teamReadLifecycle = useRef({ scopeKey: workspaceScopeKey, generation: 0, loadedScope: null });
+  if (teamReadLifecycle.current.scopeKey !== workspaceScopeKey) {
+    teamReadLifecycle.current = { scopeKey: workspaceScopeKey, generation: teamReadLifecycle.current.generation + 1, loadedScope: null };
+  }
+  useEffect(() => () => { teamReadLifecycle.current.generation += 1; }, []);
+  const teamReady = teamReadScope === workspaceScopeKey && membersRead === 'ready';
+  const scopedMembers = teamReady ? members : [];
+
   const [invitations, setInvitations]     = useState([]);
   const [managedBiz, setManagedBiz]       = useState([]);
   // S-11: offboarding history + rehire.
@@ -548,7 +553,7 @@ function BusinessHubInner() {
       }else if(!merged.length){
         setBizId('');if(!listFailed&&!managedFailed)localStorage.removeItem(storageKey);
         setAnalytics(null);setAnalyticsError(false);setInvoiceOffset(0);setTaxData(null);
-        setGoals([]);setMaintenanceData({requests:[],stats:null});setMembers([]);setVortexTokens([]);setAccessCodes([]);
+        setGoals([]);setMembers([]);setVortexTokens([]);setAccessCodes([]);
       }else{
         const fromLs=savedLs&&merged.some(row=>String(row.id)===String(savedLs))?String(savedLs):null;
         const chosen=requestedWorkspaceId||fromLs||String(merged[0].id);
@@ -684,26 +689,17 @@ function BusinessHubInner() {
     finally { setGoalsLoading(false); }
   }, [bizId, t]);
 
-  const loadMaintenance = useCallback(async () => {
-    if (!bizId) return;
-    setMaintenanceLoading(true);
-    try {
-      setMaintenanceData(await listBusinessMaintenanceRequests(bizId));
-    } catch {
-      toast.error('Could not load maintenance requests');
-    } finally {
-      setMaintenanceLoading(false);
-    }
-  }, [bizId]);
-
-
-
-
-
-
-
   const loadTeam = useCallback(async () => {
-    if (!bizId) return;
+    if (!bizId || teamReadLifecycle.current.scopeKey !== workspaceScopeKey) return;
+    const lifecycle = teamReadLifecycle.current;
+    const generation = ++lifecycle.generation;
+    const current = () => teamReadLifecycle.current === lifecycle && lifecycle.generation === generation;
+    if (lifecycle.loadedScope !== workspaceScopeKey) {
+      setMembers([]); setInvitations([]); setManagedBiz([]); setVortexTokens([]); setAccessCodes([]);
+      setJobRoles([]); setOffboardingRecords([]); setTeamSectionErrors({});
+      setLastOffboarding(null); setShowOnceCode(null); setPermissionsMember(null);
+    }
+    setTeamReadScope(workspaceScopeKey);
     setMembersLoading(true);setMembersRead("loading");
     try {
       // D-3000: each secondary read settles on its own. A failure keeps
@@ -712,14 +708,16 @@ function BusinessHubInner() {
       const errors = {};
       const settle = (key, promise) => promise.catch(() => { errors[key] = true; return null; });
       const [m, inv, managed, tokens, codes, roles, offboarding] = await Promise.all([
-        listMemberships(bizId),
-        listMyInvitations(),
+        listMemberships(bizId, { strict: true }),
+        listMyInvitations({ strict: true }),
         settle('managed', listManagedBusinesses()),
         LAUNCH_VISIBILITY.businessHubVortexAccess ? settle('tokens', listVortexTokens(bizId)) : Promise.resolve([]),
         LAUNCH_VISIBILITY.businessHubVortexAccess ? settle('codes', listAccessCodes(bizId)) : Promise.resolve([]),
         settle('roles', listJobRoles(bizId)),
         settle('offboarding', listOffboardingRecords(bizId)),
       ]);
+      if (!current()) return;
+      lifecycle.loadedScope = workspaceScopeKey;
       setTeamSectionErrors(errors);
       if (roles) setJobRoles(roles);
       if (offboarding) setOffboardingRecords(offboarding);
@@ -730,9 +728,9 @@ function BusinessHubInner() {
       if (tokens) setVortexTokens(tokens);
       if (codes) setAccessCodes(codes);
       setMembersRead("ready");
-    } catch { setMembers([]);setMembersRead("error");toast.error(t('businessHub.toastLoadTeamFail')); }
-    finally { setMembersLoading(false); }
-  }, [bizId, t]);
+    } catch { if (current()) { setMembers([]);setMembersRead("error");toast.error(t('businessHub.toastLoadTeamFail')); } }
+    finally { if (current()) setMembersLoading(false); }
+  }, [bizId, t, workspaceScopeKey]);
 
   const loadProfile = useCallback(async ({ force = false } = {}) => {
     const lifecycle = profileLifecycle.current;
@@ -907,7 +905,6 @@ function BusinessHubInner() {
       loadGoals();
       loadAnalytics();
     }
-    else if (tab === 'maintenance') loadMaintenance();
     else if (tab === 'team') loadTeam();
     // Slice C item 16 (BO-14): the Credit tab needs the same team roster
     // the Team tab loads — without this, opening /workspace/credit by
@@ -915,14 +912,14 @@ function BusinessHubInner() {
     // show raw recipient UUIDs. The revenue section above loads its own
     // data; members are the only shared dependency.
     else if (tab === 'credit') loadTeam();
-  }, [loadingBiz, businesses, bizId, tab, loadProfile, loadGallery, loadPolicies, loadFAQs, loadHours, loadSkills, loadAnalytics, loadTax, loadGoals, loadMaintenance, loadTeam]);
+  }, [loadingBiz, businesses, bizId, tab, loadProfile, loadGallery, loadPolicies, loadFAQs, loadHours, loadSkills, loadAnalytics, loadTax, loadGoals, loadTeam]);
 
   // ── switcher ──────────────────────────────────────────────────────────────
   function handleSwitchBiz(id) {
     if(!businesses.some(row=>String(row.id)===String(id)))return;
     localStorage.setItem(storageKey, id);
     setAnalyticsLoading(true);
-    setAnalytics(null); setAnalyticsError(false); setInvoiceOffset(0); setTaxData(null); setGoals([]); setMaintenanceData({ requests: [], stats: null });
+    setAnalytics(null); setAnalyticsError(false); setInvoiceOffset(0); setTaxData(null); setGoals([]);
     setMembersLoading(true);
     setMembers([]);
     navigate(businessWorkspacePath(id, tab), { replace: true, state: location.state });
@@ -1616,9 +1613,10 @@ function BusinessHubInner() {
     try {
       await updateMaintenanceRequest(requestId, payload);
       toast.success(t('businessHub.maintenance.toastUpdated'));
-      await loadMaintenance();
+      return true;
     } catch (e) {
       toast.error(e?.response?.data?.error || t('businessHub.maintenance.toastUpdateFail'));
+      return false;
     }
   }
 
@@ -1626,12 +1624,13 @@ function BusinessHubInner() {
     try {
       const { job } = await convertMaintenanceRequestToJob(requestId);
       toast.success(t('businessHub.maintenance.toastConverted'));
-      await loadMaintenance();
       if (job?.id && window.confirm(t('businessHub.maintenance.confirmOpenNewJob'))) {
         window.open(`/jobs/${job.id}`, '_blank', 'noopener,noreferrer');
       }
+      return true;
     } catch (e) {
       toast.error(e?.response?.data?.error || t('businessHub.maintenance.toastConvertFail'));
+      return false;
     }
   }
 
@@ -2007,12 +2006,10 @@ function BusinessHubInner() {
             )}
 
             {tab === 'maintenance' && (
-              maintenanceLoading ? <p className="bh-loading">{t('businessHub.rooms.loadingMaintenance')}</p> :
-              <MaintenanceRequestsTab
+              <BusinessMaintenanceWorkspace key={workspaceScopeKey}
                 businessId={bizId}
-                data={maintenanceData}
+                scopeKey={workspaceScopeKey}
                 currency={currency}
-                onRefresh={loadMaintenance}
                 onUpdate={handleUpdateMaintenanceRequest}
                 onConvert={handleConvertMaintenanceRequest}
               />
@@ -2190,7 +2187,7 @@ function BusinessHubInner() {
                 reviews={[]}
                 faqs={faqs}
                 hours={hours}
-                members={members}
+                members={scopedMembers}
                 analytics={analytics}
                 onJumpTab={setTab}
               />
@@ -2210,7 +2207,7 @@ function BusinessHubInner() {
 
             {/* ── Member Credit tab (G-22) ───────────────────────────── */}
             {tab === 'credit' && bizId && (financeAccess.creditRevenueRead || financeAccess.creditFundingRead) && (
-              <BusinessCreditWorkspace businessId={bizId} members={members} currency={currency} scopeKey={workspaceScopeKey}
+              <BusinessCreditWorkspace businessId={bizId} members={scopedMembers} currency={currency} scopeKey={workspaceScopeKey}
                 canReadRevenue={financeAccess.creditRevenueRead} canReadFunding={financeAccess.creditFundingRead}
                 canFund={financeAccess.creditFundingWrite && !loadingBiz} />
             )}
@@ -2252,9 +2249,9 @@ function BusinessHubInner() {
 
             {/* ── Team tab ─────────────────────────────────────────── */}
             {tab === 'team' && (
-              membersLoading||membersRead==="idle"||membersRead==="loading" ? <p className="bh-loading" role="status">{t('businessHub.loadingTeam')}</p> : membersRead==="error"?<SectionLoadError onRetry={loadTeam}/>:
-              <TeamTab
-                members={members}
+              teamReadScope !== workspaceScopeKey || membersLoading||membersRead==="idle"||membersRead==="loading" ? <p className="bh-loading" role="status">{t('businessHub.loadingTeam')}</p> : membersRead==="error"?<SectionLoadError onRetry={loadTeam}/>:
+              <BusinessTeamWorkspace key={workspaceScopeKey}
+                members={scopedMembers}
                 invitations={invitations}
                 managedBiz={managedBiz}
                 vortexTokens={vortexTokens}
@@ -2526,7 +2523,7 @@ function BusinessHubInner() {
                 <label>{t('businessHub.fieldJobRole')}</label>
                 <select name="invite_job_role" value={form.invite_job_role || ''} onChange={fc}>
                   <option value="">{t('businessHub.jobRoleNone')}</option>
-                  {jobRoles.map((jr) => (
+                  {(teamReady ? jobRoles : []).map((jr) => (
                     <option key={jr.code} value={jr.code}>{jr.name}</option>
                   ))}
                 </select>
@@ -2594,7 +2591,7 @@ function BusinessHubInner() {
           </div>
         )}
         {/* ── S-08: per-member permission overrides editor ──────────── */}
-        {permissionsMember && (
+        {permissionsMember && teamReady && (
           <Suspense fallback={<WorkspaceDialogLoading onClose={() => setPermissionsMember(null)} />}>
           <MemberPermissionsEditor
             businessId={bizId}
@@ -2910,883 +2907,6 @@ function GoalsTab({ goals, analytics, onNew, onEdit, onDelete, currency }) {
 }
 
 // ── Team tab ──────────────────────────────────────────────────────────────────
-function MaintenanceRequestsTab({ businessId, data, currency, onRefresh, onUpdate, onConvert }) {
-  const { t } = useTranslation();
-  const requests = data?.requests || [];
-  const stats = data?.stats || {};
-  const [drafts, setDrafts] = useState({});
-  // G-17: property filter + property management for this business.
-  const [properties, setProperties] = useState([]);
-  const [propertyFilter, setPropertyFilter] = useState('');
-  const [showPropertyForm, setShowPropertyForm] = useState(false);
-  const [propertyForm, setPropertyForm] = useState({ label: '', address: '' });
-  // G6-8 (slice E): page through the list, 100 at a time. Page 0 uses the
-  // parent-loaded data; later pages (and any filtered page) fetch their own.
-  const [page, setPage] = useState(0);
-  const [pageData, setPageData] = useState(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    listBusinessProperties(businessId)
-      .then((rows) => { if (!cancelled) setProperties(rows); })
-      .catch(() => { if (!cancelled) setProperties([]); });
-    return () => { cancelled = true; };
-  }, [businessId]);
-
-  useEffect(() => { setPage(0); setPageData(null); }, [businessId, propertyFilter]);
-
-  useEffect(() => {
-    if (page === 0 && !propertyFilter) { setPageData(null); return undefined; }
-    let cancelled = false;
-    listBusinessMaintenanceRequests(businessId, { ...(propertyFilter ? { property_id: propertyFilter } : {}), offset: page * 100, limit: 100 })
-      .then((d) => { if (!cancelled) setPageData(d); })
-      .catch(() => { if (!cancelled) toast.error(t('businessHub.maintenance.toastLoadFail')); });
-    return () => { cancelled = true; };
-  }, [businessId, propertyFilter, page]);
-
-  const visibleRequests = pageData ? pageData.requests : requests;
-  const visibleStats = pageData ? pageData.stats : stats;
-
-  function applyPropertyFilter(nextFilter) {
-    setPropertyFilter(nextFilter);
-    setPage(0);
-    if (!nextFilter) onRefresh();
-  }
-
-  async function handleCreateProperty(event) {
-    event.preventDefault();
-    if (!propertyForm.label.trim()) return;
-    try {
-      const created = await createBusinessProperty(businessId, {
-        label: propertyForm.label.trim(),
-        address: propertyForm.address.trim() || undefined,
-      });
-      setProperties((current) => [...current, created]);
-      setPropertyForm({ label: '', address: '' });
-      setShowPropertyForm(false);
-      toast.success(t('businessHub.maintenance.propertyCreated'));
-    } catch {
-      toast.error(t('businessHub.maintenance.propertyCreateFail'));
-    }
-  }
-
-  function getDraft(request) {
-    return drafts[request.id] || {
-      status: request.status,
-      workflow_stage: request.workflow_stage || 'intake',
-      scheduled_start_at: request.scheduled_start_at ? String(request.scheduled_start_at).slice(0, 16) : '',
-      assigned_helper_id: request.assigned_helper_id || '',
-      tenant_visible_notes: request.tenant_visible_notes || '',
-      actual_cost: request.actual_cost || '',
-      vendor_name: request.vendor_name || '',
-      billable_party: request.billable_party || 'owner',
-      resolution_summary: request.resolution_summary || '',
-      // Batch J (342, 347): relocation note + return date, and the
-      // property the request belongs to (re-link before conversion).
-      property_id: request.property_id || '',
-      relocation_note: request.relocation_note || '',
-      relocation_until: request.relocation_until ? String(request.relocation_until).slice(0, 10) : '',
-    };
-  }
-
-  function patchDraft(id, patch) {
-    setDrafts((current) => ({ ...current, [id]: { ...(current[id] || {}), ...patch } }));
-  }
-
-  return (
-    <div>
-      <div className="bh-kpi-grid">
-        <KPI label={t('businessHub.rooms.openRequests')} value={visibleStats.open_count || 0} cls="warn" sub={t('businessHub.rooms.openRequestsHint')} />
-        <KPI label={t('businessHub.rooms.completed')} value={visibleStats.completed_count || 0} cls="positive" sub={t('businessHub.rooms.completedHint')} />
-        <KPI label={t('businessHub.rooms.followUpsDue')} value={visibleStats.follow_up_count || 0} cls="warn" sub={t('businessHub.rooms.followUpsDueHint')} />
-        <KPI label={t('businessHub.rooms.slaAtRisk')} value={visibleStats.overdue_sla_count || 0} cls="danger" sub={t('businessHub.rooms.slaAtRiskHint')} />
-        <KPI label={t('businessHub.rooms.trackedCost')} value={fmt$(visibleStats.actual_cost_total || 0, currency)} sub={t('businessHub.rooms.trackedCostHint')} />
-      </div>
-
-      {/* G-17: separate work by property. */}
-      <div className="bh-card" style={{ marginBottom: '1rem' }}>
-        <div className="bh-card-header">
-          <div>
-            <h2>{t('businessHub.maintenance.propertiesTitle')}</h2>
-            <p>{t('businessHub.maintenance.propertiesDescription')}</p>
-          </div>
-          <div className="bh-header-actions">
-            <label>
-              {t('businessHub.maintenance.propertyFilter')}
-              <select value={propertyFilter} onChange={(e) => applyPropertyFilter(e.target.value)}>
-                <option value="">{t('businessHub.maintenance.allProperties')}</option>
-                {properties.map((property) => (
-                  <option key={property.id} value={property.id}>{property.label}</option>
-                ))}
-              </select>
-            </label>
-            <button className="bh-btn" onClick={() => setShowPropertyForm((v) => !v)} data-track="ui.83b215c0c9.110">{t('businessHub.maintenance.addProperty')}</button>
-          </div>
-        </div>
-        {showPropertyForm && (
-          <form onSubmit={handleCreateProperty} style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', padding: '0 1rem 1rem' }} data-track="ui.83b215c0c9.111">
-            <input
-              value={propertyForm.label}
-              onChange={(e) => setPropertyForm((p) => ({ ...p, label: e.target.value }))}
-              placeholder={t('businessHub.maintenance.propertyNamePlaceholder')}
-              aria-label={t('businessHub.maintenance.propertyName')}
-              maxLength={200}
-              required
-            />
-            <input
-              value={propertyForm.address}
-              onChange={(e) => setPropertyForm((p) => ({ ...p, address: e.target.value }))}
-              placeholder={t('businessHub.maintenance.propertyAddressPlaceholder')}
-              aria-label={t('businessHub.maintenance.propertyAddress')}
-              maxLength={500}
-            />
-            <button className="bh-btn" type="submit" data-track="ui.83b215c0c9.112">{t('businessHub.maintenance.saveProperty')}</button>
-          </form>
-        )}
-      </div>
-
-      <div className="bh-card">
-        <div className="bh-card-header">
-          <div>
-            <h2>{t('businessHub.rooms.propertyMaintenanceTitle')}</h2>
-            <p>{t('businessHub.rooms.propertyMaintenanceDescription')}</p>
-          </div>
-          <div className="bh-header-actions">
-            <Link className="bh-btn" to={`/business/${businessId}/maintenance-request`} target="_blank" rel="noopener noreferrer">
-              {t('businessHub.rooms.openTenantForm')}
-            </Link>
-            <button className="bh-btn" onClick={onRefresh} data-track="ui.83b215c0c9.61">{t('businessHub.rooms.refresh')}</button>
-          </div>
-        </div>
-
-        {visibleRequests.length === 0 ? (
-          <div className="bh-empty">
-            <p style={{ fontWeight: 700 }}>{t('businessHub.rooms.noMaintenanceRequests')}</p>
-            <p>{t('businessHub.rooms.noMaintenanceRequestsDescription')}</p>
-          </div>
-        ) : (
-          <div className="bh-maint-list">
-            {visibleRequests.map((request) => {
-              const draft = getDraft(request);
-              // G6-R1 (D-1820): the server says, per row, whether converting
-              // is blocked for this viewer and why; the button is disabled
-              // with that reason instead of 409ing after the click.
-              const convertBlockedText = request.convert_blocked_reason === 'owner_approval_pending'
-                ? t('businessHub.rooms.convertApprovalPending')
-                : request.convert_blocked_reason === 'owner_approval_declined'
-                  ? t('businessHub.rooms.convertApprovalDeclined')
-                  : request.convert_blocked_reason === 'owner_approval_required'
-                    ? t('businessHub.rooms.convertApprovalRequired')
-                    : '';
-              return (
-                <article className="bh-maint-card" key={request.id}>
-                  <div className="bh-maint-main">
-                    <div>
-                      <span className={`bh-status-badge bh-status-${request.status}`}>{['reported','acknowledged','scheduled','in_progress','completed','cancelled','closed'].includes(request.status) ? t(`businessHub.rooms.status_${request.status}`) : t('businessHub.rooms.statusUnknown')}</span>
-                      <h3>{request.title}</h3>
-                      <p>{request.description}</p>
-                    </div>
-                    <div className="bh-maint-meta">
-                      <span>{['plumbing','electrical','hvac','appliance','structural','cleaning','other'].includes(request.issue_category) ? t(`businessHub.rooms.category_${request.issue_category}`) : t('businessHub.rooms.category_other')}</span>
-                      <span>{['low','normal','high','urgent','emergency'].includes(request.urgency) ? t(`businessHub.rooms.urgency_${request.urgency}`) : t('businessHub.rooms.urgency_normal')}</span>
-                      <span>{fmtDate(request.created_at)}</span>
-                      {request.unit_label && <span>{t('businessHub.rooms.unitLabel', { unit: request.unit_label })}</span>}
-                      {request.job_id && <Link to={`/jobs/${request.job_id}`}>{t('businessHub.rooms.jobCreated')}</Link>}
-                    </div>
-                  </div>
-
-                  {(request.photo_urls || []).length > 0 && (
-                    <div className="bh-maint-photos">
-                      {request.photo_urls.slice(0, 5).map((url) => (
-                        <a key={url} href={url} target="_blank" rel="noopener noreferrer" data-track="ui.83b215c0c9.62">
-                          <img src={url} alt="" loading="lazy" />
-                        </a>
-                      ))}
-                    </div>
-                  )}
-
-                  <div className="bh-maint-details">
-                    {request.property_name && <p><strong>{t('businessHub.maintenance.property')}:</strong> {request.property_name}</p>}
-                    {request.property_label && <p><strong>{t('businessHub.rooms.property')}:</strong> {request.property_label}</p>}
-                    {request.follow_up_due_at && <p><strong>{t('businessHub.rooms.followUpDue')}:</strong> {fmtDate(request.follow_up_due_at)}</p>}
-                    {request.follow_up_done_at && <p><strong>{t('businessHub.rooms.followUpDone')}:</strong> {fmtDate(request.follow_up_done_at)}</p>}
-                    {request.relocation_note && <p><strong>{t('businessHub.rooms.relocationNote')}:</strong> {request.relocation_note}{request.relocation_until ? ` (${t('businessHub.rooms.relocationUntil')} ${fmtDate(request.relocation_until)})` : ''}</p>}
-                    {request.preferred_times && <p><strong>{t('businessHub.rooms.preferredTimes')}:</strong> {request.preferred_times}</p>}
-                    {request.access_notes && <p><strong>{t('businessHub.rooms.access')}:</strong> {request.access_notes}</p>}
-                    {request.template_intake?.location_area && <p><strong>{t('businessHub.rooms.area')}:</strong> {request.template_intake.location_area}</p>}
-                    {request.template_intake?.asset_label && <p><strong>{t('businessHub.rooms.asset')}:</strong> {request.template_intake.asset_label}</p>}
-                    {request.template_intake?.entry_preference && <p><strong>{t('businessHub.rooms.entryPreference')}:</strong> {request.template_intake.entry_preference}</p>}
-                    {request.permission_to_enter && <p><strong>{t('businessHub.rooms.permission')}:</strong> {t('businessHub.rooms.permissionGranted')}</p>}
-                  </div>
-
-                  <div className="bh-maint-controls">
-                    <label>
-                      {t('businessHub.rooms.workflowStage')}
-                      <select value={draft.workflow_stage} onChange={(e) => patchDraft(request.id, { workflow_stage: e.target.value })}>
-                        {['intake', 'triage', 'dispatch', 'scheduled', 'repair', 'follow_up', 'closed'].map((stage) => (
-                          <option key={stage} value={stage}>{stage.replaceAll('_', ' ')}</option>
-                        ))}
-                      </select>
-                    </label>
-                    <label>
-                      {t('businessHub.rooms.status')}
-                      <select value={draft.status} onChange={(e) => patchDraft(request.id, { status: e.target.value })}>
-                        {['reported', 'accepted', 'scheduled', 'assigned', 'in_progress', 'completed', 'rejected', 'cancelled'].map((status) => (
-                          <option key={status} value={status}>{status.replaceAll('_', ' ')}</option>
-                        ))}
-                      </select>
-                    </label>
-                    <label>
-                      {t('businessHub.rooms.schedule')}
-                      <input type="datetime-local" value={draft.scheduled_start_at || ''} onChange={(e) => patchDraft(request.id, { scheduled_start_at: e.target.value })} />
-                    </label>
-                    <label>
-                      {t('businessHub.rooms.helperId')}
-                      <input value={draft.assigned_helper_id || ''} onChange={(e) => patchDraft(request.id, { assigned_helper_id: e.target.value })} placeholder={t('businessHub.rooms.optionalHelperId')} />
-                    </label>
-                    <label>
-                      {t('businessHub.rooms.vendorHandyman')}
-                      <input value={draft.vendor_name || ''} onChange={(e) => patchDraft(request.id, { vendor_name: e.target.value })} placeholder={t('businessHub.rooms.optional')} />
-                    </label>
-                    <label>
-                      {t('businessHub.rooms.actualCost')}
-                      <input type="number" min="0" step="0.01" value={draft.actual_cost || ''} onChange={(e) => patchDraft(request.id, { actual_cost: e.target.value })} placeholder="0.00" />
-                    </label>
-                    <label>
-                      {t('businessHub.rooms.billTo')}
-                      <select value={draft.billable_party || 'owner'} onChange={(e) => patchDraft(request.id, { billable_party: e.target.value })}>
-                        {['owner', 'tenant', 'hoa', 'internal'].map((value) => (
-                          <option key={value} value={value}>{t(`businessHub.rooms.billableParty_${value}`)}</option>
-                        ))}
-                      </select>
-                    </label>
-                    <label>
-                      {t('businessHub.rooms.moveProperty')}
-                      <select value={draft.property_id || ''} disabled={!!request.job_id} onChange={(e) => { if (e.target.value) patchDraft(request.id, { property_id: e.target.value }); }}>
-                        <option value="">—</option>
-                        {properties.map((property) => (
-                          <option key={property.id} value={property.id}>{property.label}</option>
-                        ))}
-                      </select>
-                    </label>
-                    <label>
-                      {t('businessHub.rooms.relocationNote')}
-                      <input value={draft.relocation_note || ''} onChange={(e) => patchDraft(request.id, { relocation_note: e.target.value })} maxLength={2000} />
-                    </label>
-                    <label>
-                      {t('businessHub.rooms.relocationUntil')}
-                      <input type="date" value={draft.relocation_until || ''} onChange={(e) => patchDraft(request.id, { relocation_until: e.target.value })} />
-                    </label>
-                    <label className="wide">
-                      {t('businessHub.rooms.tenantVisibleUpdate')}
-                      <textarea value={draft.tenant_visible_notes || ''} onChange={(e) => patchDraft(request.id, { tenant_visible_notes: e.target.value })} rows={2} placeholder={t('businessHub.rooms.tenantVisiblePlaceholder')} />
-                    </label>
-                    <label className="wide">
-                      {t('businessHub.rooms.resolutionSummary')}
-                      <textarea value={draft.resolution_summary || ''} onChange={(e) => patchDraft(request.id, { resolution_summary: e.target.value })} rows={2} placeholder={t('businessHub.rooms.resolutionPlaceholder')} />
-                    </label>
-                  </div>
-
-                  <div className="bh-maint-actions">
-                    <button className="bh-btn primary" onClick={() => onUpdate(request.id, draft)} data-track="ui.83b215c0c9.63">{t('businessHub.rooms.saveUpdate')}</button>
-                    {request.status === 'completed' && !request.follow_up_done_at && (
-                      <button className="bh-btn" onClick={() => onUpdate(request.id, { status: request.status, follow_up_done: true })} data-track="ui.83b215c0c9.117">{t('businessHub.rooms.markFollowUpDone')}</button>
-                    )}
-                    {/* G6-R4 (slice E, D-1867): a duplicate-linked request
-                        must not convert; the server 409s it too. */}
-                    <button className="bh-btn" onClick={() => onConvert(request.id)} disabled={!!request.job_id || !!request.convert_blocked_reason || !!request.duplicate_of_id} title={convertBlockedText || undefined} data-track="ui.83b215c0c9.64">
-                      {request.job_id ? t('businessHub.rooms.alreadyConverted') : request.duplicate_of_id ? t('businessHub.rooms.duplicateRequest') : t('businessHub.rooms.convertToJob')}
-                    </button>
-                    <Link className="bh-btn" to="/helpers">{t('businessHub.rooms.findHelper')}</Link>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        )}
-        {visibleStats.total > 100 && (
-          <div className="bh-maint-pager" style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', padding: '0 1rem 1rem' }}>
-            <button className="bh-btn" type="button" disabled={page === 0} onClick={() => setPage(page - 1)} data-track="ui.83b215c0c9.121">{t('common.previous')}</button>
-            <span>{t('common.pageStatus', { from: page * 100 + 1, to: Math.min(visibleStats.total, page * 100 + visibleRequests.length), total: visibleStats.total })}</span>
-            <button className="bh-btn" type="button" disabled={page * 100 + visibleRequests.length >= visibleStats.total} onClick={() => setPage(page + 1)} data-track="ui.83b215c0c9.122">{t('common.next')}</button>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function TeamTab({
-  members, invitations, managedBiz,
-  vortexTokens, tokenForm, accessCodes, accessCodeForm,
-  onTokenFormChange, onAccessCodeFormChange,
-  onGenerateToken, generatingToken, onCreateAccessCode, generatingAccessCode,
-  onRevokeToken, onRevokeAccessCode, onRotateAccessCode,
-  showVortexAccess = false,
-  onInvite, onOpenHiring, businessId,
-  onRevoke, onResend, onExpireInvite, offboardingRecords = [], onRehire, onApproveRehire,
-  lastOffboarding = null,
-  onAccept, onDecline, onApprove, onDeny, onChangeRole,
-  isOwner = false, canEditPermissions = false, onEditPermissions,
-  showOnceCode, onDismissShowOnceCode,
-  teamSectionErrors = {}, onRetryTeam,
-}) {
-  const { t } = useTranslation();
-  const roleLabel = (role) => {
-    if (role === 'manager') return t('businessHub.roleManager');
-    if (role === 'representative') return t('businessHub.roleRepresentative');
-    if (role === 'employee') return t('businessHub.roleEmployee');
-    if (role === 'support_agent') return t('businessHub.roleSupportAgent');
-    return role;
-  };
-
-  const [copiedTokenId, setCopiedTokenId] = useState(null);
-  const [copiedAccessCodeId, setCopiedAccessCodeId] = useState(null);
-
-  function copyToken(token, tokenId, kind = 'legacy') {
-    navigator.clipboard.writeText(token).then(() => {
-      if (kind === 'access') {
-        setCopiedAccessCodeId(tokenId);
-        setTimeout(() => setCopiedAccessCodeId(prev => prev === tokenId ? null : prev), 1500);
-        return;
-      }
-      setCopiedTokenId(tokenId);
-      setTimeout(() => setCopiedTokenId(prev => prev === tokenId ? null : prev), 1500);
-    });
-  }
-
-  const STATUS_COLOR = { active: '#4ade80', used: '#94a3b8', expired: '#f97316', revoked: '#ef4444' };
-
-  const vortexStatusLabel = (status) => {
-    const map = {
-      active: t('businessHub.vortexStatusActive'),
-      used: t('businessHub.vortexStatusUsed'),
-      expired: t('businessHub.vortexStatusExpired'),
-      revoked: t('businessHub.vortexStatusRevoked'),
-    };
-    return map[status] || (status ? status.charAt(0).toUpperCase() + status.slice(1) : '');
-  };
-
-  return (
-    <div className="bh-team">
-      {Object.values(teamSectionErrors).some(Boolean) && (
-        <SectionLoadError compact onRetry={onRetryTeam} />
-      )}
-      {isOwner && businessId && <Suspense fallback={null}><RoleTemplates businessId={businessId}/></Suspense>}
-
-      {/* ── Pending invitations received by the logged-in user ─────────── */}
-      {invitations.length > 0 && (
-        <div className="bh-team-section">
-          <h3 className="bh-team-heading">{t('businessHub.pendingInvitations')}</h3>
-          <div className="bh-team-invites">
-            {invitations.map(inv => (
-              <div key={inv.id} className="bh-team-invite-card">
-                <div className="bh-team-invite-info">
-                  <span className="bh-team-invite-biz">{inv.business_name}</span>
-                  <span className="bh-team-invite-from">
-                    {t('businessHub.inviteFromLabel', { first: inv.owner_first_name, last: inv.owner_last_name, role: roleLabel(inv.role) })}
-                  </span>
-                </div>
-                <div className="bh-team-invite-actions">
-                  <button className="bh-btn primary" onClick={() => onAccept(inv)} data-track="ui.83b215c0c9.65">{t('businessHub.btnAccept')}</button>
-                  <button className="bh-btn" onClick={() => onDecline(inv)} data-track="ui.83b215c0c9.66">{t('businessHub.btnDecline')}</button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* ── Businesses I manage as a representative / manager ──────────── */}
-      {managedBiz.length > 0 && (
-        <div className="bh-team-section">
-          <h3 className="bh-team-heading">{t('businessHub.businessesIManage')}</h3>
-          <div className="bh-team-managed">
-            {managedBiz.map(b => (
-              <div key={b.id} className="bh-team-managed-card">
-                {b.logo_url
-                  ? <img src={b.logo_url} alt="" className="bh-team-avatar" />
-                  : <div className="bh-team-avatar bh-team-avatar-init">{b.business_name[0]}</div>
-                }
-                <div>
-                  <p className="bh-team-managed-name">{b.business_name}</p>
-                  <p className="bh-team-managed-role">{t('businessHub.managedRoleLabel', { role: roleLabel(b.role), first: b.owner_first_name, last: b.owner_last_name })}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {showVortexAccess && (
-        <>
-          {/* ── New Vortex access codes for restaurant apps ─────────────────── */}
-          <div className="bh-team-section bh-vortex-method bh-vortex-method-new">
-        <div className="bh-vortex-method-title-row">
-          <div>
-            <p className="bh-vortex-method-eyebrow">{t('businessHub.vortexNewMethodLabel')}</p>
-            <h3 className="bh-team-heading">{t('businessHub.accessCodeSection')}</h3>
-          </div>
-          <span className="bh-vortex-method-pill">{t('businessHub.vortexRecommended')}</span>
-        </div>
-        <p className="bh-team-vortex-desc">
-          {t('businessHub.accessCodeDesc')}
-        </p>
-        <div className="bh-team-vortex-gen">
-          <select
-            className="bh-select"
-            value={accessCodeForm.role}
-            onChange={e => onAccessCodeFormChange({ role: e.target.value })}
-          >
-            <option value="employee">{t('businessHub.roleEmployee')}</option>
-            <option value="manager">{t('businessHub.roleManager')}</option>
-            <option value="representative">{t('businessHub.roleRepresentative')}</option>
-            <option value="support_agent">{t('businessHub.roleSupportAgent')}</option>
-          </select>
-          <input
-            className="bh-input bh-vortex-label-input"
-            type="text"
-            value={accessCodeForm.label}
-            placeholder={t('businessHub.accessCodeLabelPlaceholder')}
-            onChange={e => onAccessCodeFormChange({ label: e.target.value })}
-          />
-          <label className="bh-vortex-approval-toggle">
-            <input
-              type="checkbox"
-              checked={accessCodeForm.requires_approval}
-              onChange={e => onAccessCodeFormChange({ requires_approval: e.target.checked })} data-track="ui.83b215c0c9.67"
-            />
-            <span>{t('businessHub.accessCodeRequireApproval')}</span>
-          </label>
-          <input
-            className="bh-input"
-            type="number"
-            min="1"
-            value={accessCodeForm.max_uses}
-            placeholder={t('businessHub.accessCodeMaxUsesPlaceholder')}
-            aria-label={t('businessHub.accessCodeMaxUsesLabel')}
-            onChange={e => onAccessCodeFormChange({ max_uses: e.target.value })}
-          />
-          <input
-            className="bh-input"
-            type="number"
-            min="1"
-            value={accessCodeForm.expires_in_days}
-            placeholder={t('businessHub.accessCodeExpiresPlaceholder')}
-            aria-label={t('businessHub.accessCodeExpiresLabel')}
-            onChange={e => onAccessCodeFormChange({ expires_in_days: e.target.value })}
-          />
-          <button className="bh-btn primary" onClick={onCreateAccessCode} disabled={generatingAccessCode} data-track="ui.83b215c0c9.68">
-            {generatingAccessCode ? t('businessHub.btnCreatingAccessCode') : t('businessHub.btnCreateAccessCode')}
-          </button>
-        </div>
-
-        {accessCodes.length > 0 && (
-          <div className="bh-vortex-tokens">
-            {accessCodes.map(code => (
-              <div key={code.id} className={`bh-vortex-token-row ${code.is_active ? 'bh-vortex-active' : 'bh-vortex-revoked'}`}>
-                <div className="bh-vortex-token-info">
-                  {code.code ? (
-                    <code className="bh-vortex-code bh-vortex-code-strong">{code.code}</code>
-                  ) : (
-                    <code className="bh-vortex-code bh-vortex-code--hidden" title={t('businessHub.codeHiddenTitle')}>
-                      ••••••••••
-                    </code>
-                  )}
-                  <span className={`bh-role-badge bh-role-${code.role}`}>{roleLabel(code.role)}</span>
-                  {code.label && <span className="bh-vortex-used-by">{code.label}</span>}
-                  <span className="bh-vortex-status" style={{ color: code.is_active ? '#4ade80' : '#ef4444' }}>
-                    {code.is_active ? t('businessHub.vortexStatusActive') : t('businessHub.vortexStatusRevoked')}
-                  </span>
-                  <span className="bh-vortex-expires">
-                    {t('businessHub.accessCodeUses', { count: code.uses ?? 0 })}
-                  </span>
-                  {code.requires_approval && (
-                    <span className="bh-vortex-approval-badge">{t('businessHub.accessCodeApprovalRequired')}</span>
-                  )}
-                </div>
-                <div className="bh-vortex-token-actions">
-                  {code.is_active && (
-                    <>
-                      {code.code && (
-                        <button
-                          className="bh-btn"
-                          onClick={() => copyToken(code.code, code.id, 'access')}
-                          style={{ fontSize: '0.78rem', padding: '0.25rem 0.6rem' }} data-track="ui.83b215c0c9.69"
-                        >
-                          {copiedAccessCodeId === code.id ? t('businessHub.btnCopied') : t('businessHub.btnCopy')}
-                        </button>
-                      )}
-                      <button
-                        className="bh-btn"
-                        onClick={() => onRotateAccessCode(code.id)}
-                        style={{ fontSize: '0.78rem', padding: '0.25rem 0.6rem' }} data-track="ui.83b215c0c9.70"
-                      >
-                        {t('businessHub.btnRotateCode')}
-                      </button>
-                      <button className="bh-btn bh-btn-danger-sm" onClick={() => onRevokeAccessCode(code.id)} data-track="ui.83b215c0c9.71">{t('businessHub.btnRevoke')}</button>
-                    </>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-          </div>
-
-          {/* ── Show-once: new/rotated code secret (never shown again) ──────── */}
-          {showOnceCode && (
-            <div className="bh-modal-overlay" onClick={e => e.target === e.currentTarget && onDismissShowOnceCode()}>
-              <div className="bh-modal">
-                <h2>{t('businessHub.showOnceTitle')}</h2>
-                <p>{t('businessHub.showOnceDesc')}</p>
-                <div className="bh-show-once-code-row">
-                  <code className="bh-vortex-code bh-vortex-code-strong bh-show-once-code">{showOnceCode.code}</code>
-                  <button
-                    className="bh-btn primary"
-                    onClick={() => {
-                      navigator.clipboard.writeText(showOnceCode.code).then(() => {
-                        toast.success(t('businessHub.btnCopied'));
-                      }).catch(() => toast.error(t('common.sectionLoadFailed')));
-                    }} data-track="ui.83b215c0c9.72"
-                  >
-                    {t('businessHub.btnCopy')}
-                  </button>
-                </div>
-                {(showOnceCode.label || showOnceCode.role) && (
-                  <p className="bh-show-once-meta">
-                    {[showOnceCode.label, showOnceCode.role].filter(Boolean).join(' · ')}
-                  </p>
-                )}
-                <div className="bh-modal-actions">
-                  <button className="bh-btn primary" onClick={onDismissShowOnceCode} data-track="ui.83b215c0c9.73">
-                    {t('businessHub.showOnceDismiss')}
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* ── Legacy Vortex token generator ───────────────────────────────── */}
-          <div className="bh-team-section">
-        <p className="bh-vortex-method-eyebrow">{t('businessHub.vortexLegacyMethodLabel')}</p>
-        <h3 className="bh-team-heading">{t('businessHub.vortexSection')}</h3>
-        <p className="bh-team-vortex-desc">
-          {t('businessHub.vortexDesc')}
-        </p>
-        <div className="bh-team-vortex-gen">
-          <select
-            className="bh-select"
-            value={tokenForm.role}
-            onChange={e => onTokenFormChange({ role: e.target.value })}
-          >
-            <option value="representative">{t('businessHub.vortexRoleRepresentative')}</option>
-            <option value="manager">{t('businessHub.vortexRoleManager')}</option>
-          </select>
-          <select
-            className="bh-select"
-            value={tokenForm.expires_in}
-            onChange={e => onTokenFormChange({ expires_in: e.target.value })}
-          >
-            <option value="24h">{t('businessHub.vortexExpires24h')}</option>
-            <option value="7d">{t('businessHub.vortexExpires7d')}</option>
-            <option value="30d">{t('businessHub.vortexExpires30d')}</option>
-            <option value="60d">{t('businessHub.vortexExpires60d')}</option>
-          </select>
-          <button className="bh-btn primary" onClick={onGenerateToken} disabled={generatingToken} data-track="ui.83b215c0c9.74">
-            {generatingToken ? t('businessHub.btnGenerating') : t('businessHub.btnGenerateToken')}
-          </button>
-        </div>
-
-        {vortexTokens.length > 0 && (
-          <div className="bh-vortex-tokens">
-            {vortexTokens.map(tk => {
-              const tokenStr = tk.token ?? null;
-              const tokenHidden = tk.status === 'active' && tokenStr === null;
-              const tokenPrefix = tokenStr ? tokenStr.slice(0, 16) : null;
-              const rowKey = tk.id;
-
-              return (
-                <div key={rowKey} className={`bh-vortex-token-row bh-vortex-${tk.status}`}>
-                  <div className="bh-vortex-token-info">
-                    {tokenHidden ? (
-                      <code className="bh-vortex-code bh-vortex-code--hidden" title={t('businessHub.tokenHiddenTitle')}>
-                        ••••••••••••••••
-                      </code>
-                    ) : (
-                      <code className="bh-vortex-code">{tokenPrefix}…</code>
-                    )}
-                    <span className="bh-role-badge bh-role-representative" style={{ marginLeft: '0.5rem' }}>{roleLabel(tk.role)}</span>
-                    <span className="bh-vortex-status" style={{ color: STATUS_COLOR[tk.status] || 'inherit' }}>
-                      {vortexStatusLabel(tk.status)}
-                    </span>
-                    {tk.status === 'used' && tk.used_by_first && (
-                      <span className="bh-vortex-used-by">{t('businessHub.vortexUsedBy', { first: tk.used_by_first, last: tk.used_by_last })}</span>
-                    )}
-                    {tk.status === 'active' && (
-                      <span className="bh-vortex-expires">{t('businessHub.vortexExpiresOn', { date: formatDate(tk.expires_at, { month: 'short', day: 'numeric', year: undefined }) })}</span>
-                    )}
-                    {tk.created_by_first && (
-                      <span className="bh-vortex-creator" style={{ fontSize: '0.75rem', color: 'var(--muted-text)', marginLeft: '0.4rem' }}>
-                        {t('businessHub.vortexCreatedBy', { first: tk.created_by_first, last: tk.created_by_last })}
-                      </span>
-                    )}
-                  </div>
-                  <div className="bh-vortex-token-actions">
-                    {tk.status === 'active' && !tokenHidden && (
-                      <>
-                        <button
-                          className="bh-btn"
-                          onClick={() => copyToken(tokenStr, tk.id)}
-                          style={{ fontSize: '0.78rem', padding: '0.25rem 0.6rem' }} data-track="ui.83b215c0c9.75"
-                        >
-                          {copiedTokenId === tk.id ? t('businessHub.btnCopied') : t('businessHub.btnCopy')}
-                        </button>
-                        <button className="bh-btn bh-btn-danger-sm" onClick={() => onRevokeToken(tk.id)} data-track="ui.83b215c0c9.76">{t('businessHub.btnRevoke')}</button>
-                      </>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-          </div>
-        </>
-      )}
-
-      {/* ── Members of the currently selected business ─────────────────── */}
-      <div className="bh-team-section">
-        <div className="bh-team-heading-row">
-          <h3 className="bh-team-heading">{t('businessHub.teamMembersSection')}</h3>
-          <div className="bh-team-heading-actions" style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
-            {onOpenHiring && (
-              <button className="bh-btn" onClick={onOpenHiring} data-track="ui.83b215c0c9.77">{t('businessHub.openHiring')}</button>
-            )}
-            {businessId && (
-              <Link className="bh-btn" to={`/business/${businessId}/careers`}>{t('businessHub.viewPublicCareers')}</Link>
-            )}
-            <button className="bh-btn primary" onClick={onInvite} data-track="ui.83b215c0c9.78">{t('businessHub.btnInvite')}</button>
-          </div>
-        </div>
-        {onOpenHiring && (
-          <p className="bh-team-vortex-desc">{t('businessHub.hiringHint')}</p>
-        )}
-
-        {members.length === 0 ? (
-          <div className="bh-empty" style={{ padding: '2rem 0' }}>
-            <p>{t('businessHub.noTeamYet')}</p>
-          </div>
-        ) : (
-          <div className="bh-table-wrap" tabIndex="0" role="region" aria-label={t('businessHub.teamMembersSection')}>
-          <table className="bh-team-table">
-            <thead>
-              <tr>
-                <th>{t('businessHub.colNameEmail')}</th>
-                <th>{t('businessHub.colRole')}</th>
-                <th>{t('businessHub.colStatus')}</th>
-                <th>{t('businessHub.colSince')}</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              {members.map(m => (
-                <tr key={m.id}>
-                  <td data-label={t("businessHub.colNameEmail")}>
-                    <div className="bh-team-member-name">
-                      {m.first_name ? `${m.first_name} ${m.last_name}` : '-'}
-                    </div>
-                    <div className="bh-team-member-email">{m.member_email || m.invite_email}</div>
-                    {m.member_type === 'subcontractor' && (
-                      <div className="bh-team-member-email">{t('businessHub.subcontractorBadge')}{m.company_name ? ` · ${m.company_name}` : ''}</div>
-                    )}
-                  </td>
-                  <td data-label={t("businessHub.colRole")}>
-                    {isOwner && m.status === 'active' ? (
-                      <select
-                        className="bh-select"
-                        value={m.role}
-                        aria-label={t('businessHub.colRole')}
-                        onChange={e => onChangeRole(m, e.target.value)}
-                      >
-                        <option value="employee">{t('businessHub.roleEmployee')}</option>
-                        <option value="representative">{t('businessHub.roleRepresentative')}</option>
-                        <option value="manager">{t('businessHub.roleManager')}</option>
-                        <option value="support_agent">{t('businessHub.roleSupportAgent')}</option>
-                      </select>
-                    ) : (
-                      <span className={`bh-role-badge bh-role-${m.role}`}>{roleLabel(m.role)}</span>
-                    )}
-                  </td>
-                  <td data-label={t("businessHub.colStatus")}>
-                    <span className={`bh-status-badge bh-status-${m.status}`}>
-                      {m.status === 'pending'
-                        ? (m.member_id ? t('businessHub.statusAwaitingApproval') : t('businessHub.statusInviteSent'))
-                        : m.status==='active'?t('businessHub.statusActive'):'—'}
-                    </span>
-                  </td>
-                  <td data-label={t("businessHub.colSince")} style={{ fontSize: '0.82rem', color: 'var(--muted-text)' }}>
-                    {formatDate(m.accepted_at || m.invited_at, { month: 'short', day: 'numeric', year: 'numeric' })}
-                    {m.status === 'pending' && m.expires_at && (
-                      <div>{t('businessHub.inviteExpires', { date: formatDate(m.expires_at, { month: 'short', day: 'numeric', year: 'numeric' }) })}</div>
-                    )}
-                  </td>
-                  <td className="bh-team-row-actions">
-                    {m.status === 'pending' && m.member_id ? (
-                      // Code-join approvals are a Vortex code flow: the
-                      // approve/deny APIs 503 while VORTEX_ENABLED is off, so
-                      // the buttons only render when the feature is launched.
-                      // Email invites to existing users also land in this
-                      // state; those are managed through resend/cancel
-                      // (revokeMember), which never depends on Vortex (S-10).
-                      showVortexAccess ? (
-                      <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
-                        <button
-                          className="bh-btn primary"
-                          style={{ fontSize: '0.78rem', padding: '0.25rem 0.6rem' }}
-                          onClick={() => onApprove(m)} data-track="ui.83b215c0c9.79"
-                        >
-                          {t('businessHub.btnApprove')}
-                        </button>
-                        <button className="bh-btn bh-btn-danger-sm" onClick={() => onDeny(m)} data-track="ui.83b215c0c9.80">
-                          {t('businessHub.btnDeny')}
-                        </button>
-                      </div>
-                      ) : (
-                        <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', alignItems: 'center' }}>
-                          <span style={{ fontSize: '0.78rem', color: 'var(--muted-text)' }}>
-                            {t('businessHub.statusAwaitingApproval')}
-                          </span>
-                          {isOwner && m.rehire_owner_approval_required && !m.rehire_owner_approved_at && (
-                            <button className="bh-btn primary sm" onClick={() => onApproveRehire(m)} data-track="ui.83b215c0c9.123">
-                              {t('businessHub.btnApproveRehire')}
-                            </button>
-                          )}
-                          <button className="bh-btn" style={{ fontSize: '0.78rem', padding: '0.25rem 0.6rem' }} onClick={() => onResend(m)} data-track="ui.83b215c0c9.103">
-                            {t('businessHub.btnResendInvite')}
-                          </button>
-                          <button className="bh-btn" style={{ fontSize: '0.78rem', padding: '0.25rem 0.6rem' }} onClick={() => onExpireInvite(m)} data-track="ui.83b215c0c9.108">
-                            {t('businessHub.btnExpireInvite')}
-                          </button>
-                          <button className="bh-btn bh-btn-danger-sm" onClick={() => onRevoke(m)} data-track="ui.83b215c0c9.104">
-                            {t('businessHub.btnCancelInvite')}
-                          </button>
-                        </div>
-                      )
-                    ) : m.status === 'pending' ? (
-                      <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
-                        <button className="bh-btn" style={{ fontSize: '0.78rem', padding: '0.25rem 0.6rem' }} onClick={() => onResend(m)} data-track="ui.83b215c0c9.105">
-                          {t('businessHub.btnResendInvite')}
-                        </button>
-                        <button className="bh-btn" style={{ fontSize: '0.78rem', padding: '0.25rem 0.6rem' }} onClick={() => onExpireInvite(m)} data-track="ui.83b215c0c9.107">
-                          {t('businessHub.btnExpireInvite')}
-                        </button>
-                        <button className="bh-btn bh-btn-danger-sm" onClick={() => onRevoke(m)} data-track="ui.83b215c0c9.81">
-                          {t('businessHub.btnCancelInvite')}
-                        </button>
-                      </div>
-                    ) : (
-                      <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
-                        {canEditPermissions && m.status === 'active' && (
-                          <button className="bh-btn" style={{ fontSize: '0.78rem', padding: '0.25rem 0.6rem' }} onClick={() => onEditPermissions(m)} data-track="ui.83b215c0c9.106">
-                            {t('businessHub.btnPermissions')}
-                          </button>
-                        )}
-                        <button className="bh-btn bh-btn-danger-sm" onClick={() => onRevoke(m)} data-track="ui.83b215c0c9.82">
-                          {t('businessHub.btnRemoveMember')}
-                        </button>
-                      </div>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          </div>
-        )}
-
-        {/* S-11: offboarding history + rehire. Only people with a user
-            account can be rehired; the record shows what was reassigned
-            and how long history must be kept. */}
-        {offboardingRecords.length > 0 && (
-          <>
-          {lastOffboarding?.offboarding && (
-            <div role="status" className="rounded-xl border border-[color:var(--border-color)] bg-[color:var(--card-bg)] p-4 mt-8">
-              <p className="text-sm">
-                {t('businessHub.offboardingRemovedSummary', {
-                  name: lastOffboarding.name,
-                  tasks: lastOffboarding.offboarding.teamTasksReassigned ?? 0,
-                  bookings: lastOffboarding.offboarding.bookingsReassigned ?? 0,
-                  appointments: lastOffboarding.offboarding.appointmentsReassigned ?? 0,
-                  jobs: lastOffboarding.offboarding.jobsReassigned ?? 0,
-                })}
-              </p>
-              <p className="text-sm mt-1">
-                <a href="#offboarding-history" className="underline" data-track="ui.83b215c0c9.116">{t('businessHub.offboardingViewHistory')}</a>
-              </p>
-            </div>
-          )}
-          <div id="offboarding-history" className="mt-8">
-            <h4 className="bh-section-title">{t('businessHub.offboardingTitle')}</h4>
-            <p style={{ fontSize: '0.82rem', color: 'var(--muted-text)', marginBottom: '0.75rem' }}>
-              {t('businessHub.offboardingSubtitle')}
-            </p>
-            <div className="bh-table-wrap">
-              <table className="bh-team-table">
-                <thead>
-                  <tr>
-                    <th>{t('businessHub.colNameEmail')}</th>
-                    <th>{t('businessHub.offboardingRemoved')}</th>
-                    <th>{t('businessHub.offboardingReassigned')}</th>
-                    <th>{t('businessHub.offboardingRetainUntil')}</th>
-                    <th></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {offboardingRecords.map(r => (
-                    <tr key={r.id}>
-                      <td data-label={t("businessHub.colNameEmail")}>
-                        <div className="bh-team-member-name">{r.user_name || '-'}</div>
-                        <div className="bh-team-member-email">{r.user_email || ''}</div>
-                        {r.reason && <div style={{ fontSize: '0.75rem', color: 'var(--muted-text)' }}>{r.reason}</div>}
-                      </td>
-                      <td data-label={t("businessHub.offboardingRemoved")} style={{ fontSize: '0.82rem' }}>
-                        {formatDate(r.removed_at, { month: 'short', day: 'numeric', year: 'numeric' })}
-                        {r.rehired_at && <div style={{ color: '#4ade80' }}>{t('businessHub.offboardingRehired')}</div>}
-                      </td>
-                      <td data-label={t("businessHub.offboardingReassigned")} style={{ fontSize: '0.82rem' }}>
-                        {t('businessHub.offboardingReassignedDetail', {
-                          tasks: (r.crew_tasks_reassigned || 0) + (r.corrective_actions_reassigned || 0),
-                          pins: r.pins_deactivated || 0,
-                        })}
-                      </td>
-                      <td data-label={t("businessHub.offboardingRetainUntil")} style={{ fontSize: '0.82rem' }}>
-                        {formatDate(r.retain_until, { month: 'short', day: 'numeric', year: 'numeric' })}
-                      </td>
-                      <td className="bh-team-row-actions">
-                        {r.rehired_membership_id && !r.rehired_at ? (
-                          <span>
-                            {t('businessHub.offboardingRehirePending')}
-                          </span>
-                        ) : !r.rehired_at && r.user_id && (
-                          <button className="bh-btn" style={{ fontSize: '0.78rem', padding: '0.25rem 0.6rem' }} onClick={() => onRehire(r)} data-track="ui.83b215c0c9.109">
-                            {t('businessHub.btnRehire')}
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-          </>
-        )}
-      </div>
-    </div>
-  );
-}
-
 // ── Content Tab Components (Services, Gallery, Policies, FAQs, Hours) ────────
 
 function ServicesTab({ services, businessId, onNew, onEdit, onDelete }) {

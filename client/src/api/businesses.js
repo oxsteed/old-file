@@ -90,7 +90,10 @@ export const approveRehire           = (id, memberId) => api.post(`/businesses/$
 export const listJobRoles        = (id)           => api.get(`/businesses/${id}/team/job-roles`).then(r => r.data?.job_roles || []);
 
 // ── Invitations (received by the logged-in user) ──────────────────────────────
-export const listMyInvitations   = ()             => api.get('/businesses/invitations').then(r => r.data?.invitations || []);
+export const listMyInvitations = ({ strict = false } = {}) => api.get('/businesses/invitations').then(r => {
+  if (strict && !Array.isArray(r.data?.invitations)) throw new Error('Invalid invitation list');
+  return r.data?.invitations || [];
+});
 export const acceptInvitation    = (id)           => api.post(`/businesses/invitations/${id}/accept`).then(r => r.data);
 export const declineInvitation   = (id)           => api.post(`/businesses/invitations/${id}/decline`).then(r => r.data);
 
