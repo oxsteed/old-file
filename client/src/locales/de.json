@@ -7141,6 +7141,7 @@
     }
   },
   "businessHub": {
+    "invoiceAmountsLocked": "Nach dem Versand einer Rechnung können Positionen und Summen nicht mehr geändert werden.",
     "financialAmountUnavailable": "Währung oder Betrag konnte nicht verifiziert werden. Aktualisieren Sie die Seite, bevor Sie Änderungen vornehmen.",
     "procurement": {
       "title": "Beschaffung",
