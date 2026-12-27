@@ -55,7 +55,7 @@ async function list(customerId, can, { before } = {}) {
       FROM conversations c JOIN users a ON a.id = c.customer_id AND a.role IN ('admin', 'super_admin')
       JOIN messages m ON m.conversation_id = c.id AND m.deleted_at IS NULL
       LEFT JOIN users s ON s.id = m.sender_id
-     WHERE c.helper_id = $1 AND c.job_id IS NULL AND ($2::timestamptz IS NULL OR m.created_at < $2)`);
+     WHERE c.helper_id = $1 AND c.job_id IS NULL AND c.business_id IS NULL AND ($2::timestamptz IS NULL OR m.created_at < $2)`);
     parts.push(`SELECT o.channel::text AS channel, o.id::text AS id, o.created_at AS at, true AS outbound, false AS internal,
         COALESCE(NULLIF(trim(concat_ws(' ', s.first_name, s.last_name)), ''), 'OxSteed') AS author, o.subject::text AS subject,
         COALESCE(o.body, o.body_preview) AS body, NULL::text AS thread_id, o.recipient_masked::text AS thread_label, NULL::text AS thread_status, o.status::text AS status
