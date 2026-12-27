@@ -13,7 +13,7 @@ existing fresh, short-lived signed-download behavior. Local downloads preserve
 the safe display name; the object key contains no filename. Other cleanup
 prefixes are unchanged.
 
-A failed or very late request refreshes the delayed cleanup reservation. A
+A failed or very late request refreshes only its original staged reservation; it never changes a later explicit retention or erasure reason. A
 process that dies during an exceptionally delayed remote put may still leave
 an unreferenced late-arriving object after a previous cleanup attempt. Resolving
 that case requires a separately bounded, reference-aware orphan reconciliation

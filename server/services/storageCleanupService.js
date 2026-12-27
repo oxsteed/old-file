@@ -99,6 +99,25 @@ async function enqueueStorageDeletion(keyOrUrl, reason, { client = db, graceHour
   }
 }
 
+// Refresh only the same durable staging reservation after a failed or
+// uncertain put/commit. Never overwrite a later explicit retention/erase
+// reason or recreate a queue row already removed because a reference existed.
+async function refreshStagedUploadReservation(key, reason, { client = db, graceHours = 24 } = {}) {
+  try {
+    const { rows } = await client.query(
+      `UPDATE storage_deletion_queue
+          SET not_before=NOW()+($3::numeric * INTERVAL '1 hour'),
+              deleted_at=NULL, attempts=0, last_error=NULL
+        WHERE storage_key=$1 AND reason=$2 RETURNING id`,
+      [key, reason, graceHours],
+    );
+    return rows.length === 1;
+  } catch (error) {
+    logger.warn('Failed to refresh staged upload reservation', { errorCode: error.code || 'storage_unavailable' });
+    return false;
+  }
+}
+
 // Tables and columns that may still point at a queued object. A key that is
 // referenced again (e.g. the owner re-selected it) is dropped from the queue.
 // Covers every profile-media column the upload paths can replace or clear,
@@ -326,4 +345,4 @@ async function sweepOrphanedProfileMedia({ limit = 500, graceHours = 168 } = {})
   return { scanned, queued };
 }
 
-module.exports = { sweepEncryptedStaffShadows, enqueueStorageDeletion, processStorageDeletionQueue, sweepOrphanedProfileMedia, cleanupEnabled, resolveKey, MAX_ATTEMPTS };
+module.exports = { sweepEncryptedStaffShadows, enqueueStorageDeletion, refreshStagedUploadReservation, processStorageDeletionQueue, sweepOrphanedProfileMedia, cleanupEnabled, resolveKey, MAX_ATTEMPTS };

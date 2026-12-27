@@ -12,7 +12,7 @@ const db = require('../db');
 const storage = require('../utils/storage');
 const {withTransaction} = require('../utils/transaction');
 const {addAttachment} = require('../controllers/restaurantSupportController');
-const {processStorageDeletionQueue} = require('../services/storageCleanupService');
+const {processStorageDeletionQueue,refreshStagedUploadReservation} = require('../services/storageCleanupService');
 
 const key = 'restaurant-support-cases/fixture.png';
 const subject = {id:42,customer_user_id:'fixture-owner',restaurant_id:7};
@@ -29,6 +29,7 @@ describe('restaurant support evidence upload authorization and durable compensat
     db.query.mockImplementation(async (sql,params) => {
       if (String(sql).includes('FROM restaurant_support_cases rsc')) { trace.push(String(sql).includes('FOR SHARE OF rsc') ? 'lock' : 'preflight'); return {rows:[subject]}; }
       if (String(sql).includes('INSERT INTO storage_deletion_queue')) { trace.push('reserve'); return {rows:[],rowCount:1}; }
+      if (String(sql).includes('WHERE storage_key=$1 AND reason=$2 RETURNING id')) { trace.push('refresh'); return {rows:[{id:1}]}; }
       if (String(sql).includes('SELECT id FROM storage_deletion_queue')) { trace.push('reservation-lock'); return {rows:[{id:1}]}; }
       if (String(sql).includes('INSERT INTO restaurant_support_case_attachments')) { trace.push('insert'); return {rows:[{id:9,case_id:42,file_key:params[2],file_url:params[3]}]}; }
       return {rows:[],rowCount:1};
@@ -76,7 +77,7 @@ describe('restaurant support evidence upload authorization and durable compensat
     withTransaction.mockImplementation(async (_pool, operation) => { await operation(db); throw Error('synthetic ambiguous commit'); });
     const next=jest.fn(),res=response();
     await addAttachment(req(),res,next);
-    expect(trace).toEqual(['preflight','reserve','put','reservation-lock','lock','insert','reserve']);
+    expect(trace).toEqual(['preflight','reserve','put','reservation-lock','lock','insert','refresh']);
     expect(next.mock.calls[0][0].message).toBe('synthetic ambiguous commit');
     expect(storage.deleteFile).not.toHaveBeenCalled();
     expect(storage.getSignedDownloadUrl).not.toHaveBeenCalled();
@@ -113,7 +114,8 @@ describe('restaurant support evidence upload authorization and durable compensat
     await addAttachment(req(),res,next);
     expect(next.mock.calls[0][0]).toMatchObject({statusCode:503});
     expect(storage.uploadFile).toHaveBeenCalledTimes(1);
-    expect(db.query.mock.calls.filter(([sql])=>String(sql).includes('INSERT INTO storage_deletion_queue'))).toHaveLength(2);
+    expect(db.query.mock.calls.filter(([sql])=>String(sql).includes('INSERT INTO storage_deletion_queue'))).toHaveLength(1);
+    expect(db.query.mock.calls.some(([sql,params])=>String(sql).includes('WHERE storage_key=$1 AND reason=$2 RETURNING id') && params[1]==='restaurant-support-attachment-staged')).toBe(true);
     expect(db.query.mock.calls.some(([sql])=>String(sql).includes('INSERT INTO restaurant_support_case_attachments'))).toBe(false);
     expect(storage.deleteFile).not.toHaveBeenCalled();
   });
@@ -216,6 +218,12 @@ const modulePath = process.env.PGLITE_MODULE;
     expect(lateNext.mock.calls[0][0]).toMatchObject({statusCode:503});
     expect((await fixture.query('SELECT COUNT(*)::int AS count FROM restaurant_support_case_attachments')).rows[0].count).toBe(1);
     expect((await fixture.query("SELECT not_before>NOW() AS active FROM storage_deletion_queue WHERE storage_key=$1",[late])).rows[0].active).toBe(true);
+    // A concurrent explicit retention instruction must not be postponed
+    // or replaced by a stale uploader's compensation refresh.
+    await fixture.query("UPDATE storage_deletion_queue SET reason='explicit-retention',not_before=NOW()-INTERVAL '1 hour' WHERE storage_key=$1",[late]);
+    expect(await refreshStagedUploadReservation(late,'restaurant-support-attachment-staged')).toBe(false);
+    expect((await fixture.query("SELECT reason,not_before<NOW() AS due FROM storage_deletion_queue WHERE storage_key=$1",[late])).rows[0])
+      .toEqual({reason:'explicit-retention',due:true});
     // Advance only this disposable fixture, not any wall clock or real DB.
     await fixture.exec("UPDATE storage_deletion_queue SET not_before=NOW()-INTERVAL '1 hour'");
     await fixture.exec('UPDATE restaurant_support_cases SET archived_at=NOW() WHERE id=42');
