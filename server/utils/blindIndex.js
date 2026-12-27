@@ -47,6 +47,9 @@ const NORMALIZERS = Object.freeze({
   // Tax ids, plates, document numbers: alphanumerics only, casefolded.
   identifier: (value) => String(value).replace(/[^a-zA-Z0-9]/g, '').toUpperCase(),
   generic: (value) => String(value).trim().toLowerCase(),
+  // Provider IDs are opaque, case-sensitive values. Prefix preserves empty
+  // string separately from SQL NULL; no trim, casefold, or punctuation fold.
+  opaque_id: (value) => `id:${String(value)}`,
 });
 
 function rootKey(env = process.env) {
