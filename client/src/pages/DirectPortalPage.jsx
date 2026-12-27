@@ -377,9 +377,9 @@ function DirectQuoteRequestForm({ draftScope }) {
     },
   }));
   const { draftId, attachments, selectedServiceIds, form } = draft;
-  const setForm = (updater) => updateDraft({ form: updater(draftRef.current.form) });
+  const setForm = (updater, options) => updateDraft({ form: updater(draftRef.current.form) }, options);
   const setAttachments = (updater) => updateDraft({ attachments: updater(draftRef.current.attachments) });
-  const setSelectedServiceIds = (updater) => updateDraft({ selectedServiceIds: updater(draftRef.current.selectedServiceIds) });
+  const setSelectedServiceIds = (updater, options) => updateDraft({ selectedServiceIds: updater(draftRef.current.selectedServiceIds) }, options);
   // P1-179: tell the customer early when their ZIP is outside Direct's areas.
   const [zipCoverageResult, setZipCoverage] = useState(null);
   const zipCoverage=zipCoverageResult?.zip===form.service_zip_code.trim()?zipCoverageResult.status:null;
@@ -464,7 +464,7 @@ function DirectQuoteRequestForm({ draftScope }) {
       linkedApplied.current=true;
       setSelectedServiceIds((current) => current.includes(String(linked.id).toLowerCase())
         ? current
-        : [...current, String(linked.id).toLowerCase()]);
+        : [...current, String(linked.id).toLowerCase()], { persist: false });
     }
   }, [catalogServices, linkedServiceId, linkedServiceSlug]);
 
@@ -473,7 +473,7 @@ function DirectQuoteRequestForm({ draftScope }) {
     const derived = primary?.categoryName || (selectedServiceIds.length ? 'General Direct' : '');
     setForm((current) => (
       current.service_category === derived ? current : { ...current, service_category: derived }
-    ));
+    ), { persist: false });
   }, [selectedCatalogServices, selectedServiceIds.length]);
 
   const unresolvedLink=!draft.linkedCleared&&((linkedServiceIdCandidate&&!linkedServiceId)||(!linkedServiceIdCandidate&&linkedServiceSlugCandidate&&!linkedApplied.current));
