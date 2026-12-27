@@ -9,18 +9,18 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1679,
-   "columns": 20784,
+   "tables": 1680,
+   "columns": 20786,
    "jsonbColumns": 550,
    "byClass": {
-    "O1": 14846,
+    "O1": 14847,
     "S1": 336,
     "S3": 4503,
-    "S2": 1099
+    "S2": 1100
    },
    "byProtection": {
-    "plaintext-justified": 14846,
-    "encrypted": 58,
+    "plaintext-justified": 14847,
+    "encrypted": 59,
     "plaintext-debt": 5613,
     "hashed": 264,
     "never-stored": 3
@@ -37315,6 +37315,18 @@
     "O1",
     "plaintext-justified",
     "Workflow status/enum needed for state machines and filtering; not user content."
+   ]
+  },
+  "public.credit_sanctions_match_birth_dates_private": {
+   "birth_dates_encrypted": [
+    "S2",
+    "encrypted",
+    "Staged authenticated exact PostgreSQL array evidence snapshot, match and screening row-bound identity DEK; source gates OFF"
+   ],
+   "match_id": [
+    "O1",
+    "plaintext-justified",
+    "Operational screening evidence FK preserving original retention; no birth-date value"
    ]
   },
   "public.credit_sanctions_screening_matches": {

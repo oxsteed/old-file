@@ -106,6 +106,8 @@ const ENCRYPTED_COLUMNS = new Set([
  * "schema.table.column": [class, protection, note]
  */
 const OVERRIDES = {
+  'public.credit_sanctions_match_birth_dates_private.match_id': ['O1', 'plaintext-justified', 'Operational screening evidence FK preserving original retention; no birth-date value'],
+  'public.credit_sanctions_match_birth_dates_private.birth_dates_encrypted': ['S2', 'encrypted', 'Staged authenticated exact PostgreSQL array evidence snapshot, match and screening row-bound identity DEK; source gates OFF'],
   'public.property_vendors.license_number_present': ['O1', 'plaintext-justified', 'Nullable operational coverage/presence marker for authenticated vendor license; contains no license value'],
   'public.property_vendors.license_number': ['S2', 'plaintext-debt', 'phase2-identity-tax: dual-write bridge; license_number_encrypted is row-bound identity ciphertext; legacy remains until operator coverage proof and separate drop'],
   // Staged restaurant support message family; dedicated composite-row AAD
