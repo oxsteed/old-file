@@ -16,6 +16,8 @@ test('reservation card layouts and request lifecycle preserve all fields and pen
       locations={[{id:'store-1',name:'Downtown'},{id:'store-2',name:'Riverside'},{id:'store-3',name:'Archived',status:'archived'}]}/>);`},
     bundle:true,write:false,outfile:'app.js',jsx:'automatic',define:{'import.meta.env':'{}'},plugins:[{name:'reservation-services',setup(p){
       const mocks={
+        // Match the guest context without pulling every locale shard into the single browser bundle.
+        '../../context/AuthContext':`import {createContext} from 'react';export const AuthContext=createContext(null);`,
         '../../api/food':`export const requestRestaurantReservation=async(id,body,key)=>{window.calls.push({id,body,key});await new Promise(r=>setTimeout(r,80));if(window.failRequest)throw new Error('synthetic unavailable');return {reservation:{id:'request-1',status:'pending'}};};`,
         './foodShared':`export const apiErrorMessage=(_,fallback)=>fallback;`,
       };
@@ -26,8 +28,9 @@ test('reservation card layouts and request lifecycle preserve all fields and pen
   try {
     for (const [language,width,dark] of [['en',320,true],['en',420,false],['ar',360,true]]) {
       const page=await browser.newPage({viewport:{width,height:1000},timezoneId:'America/New_York'});page.setDefaultTimeout(7000);page.setDefaultNavigationTimeout(20_000);
-      const catalog=JSON.parse(fs.readFileSync(path.join(root,`src/locales/${language}.json`)));
-      const tr=catalog.reservationRequest, old=catalog.food.restaurant.reservation;
+      const locale=JSON.parse(fs.readFileSync(path.join(root,`src/locales/${language}.json`)));
+      const tr=locale.reservationRequest, old=locale.food.restaurant.reservation;
+      const catalog={reservationRequest:tr,food:{restaurant:{reservation:old}}};
       const errors=[];page.on('pageerror',e=>errors.push(e.message));
       const tokens=dark?'--color-bg:#0a0f1a;--color-surface:#111827;--color-surface-2:#1a2235;--color-text:#f1f5f9;--color-text-muted:#dbe4ef;--color-border:#374151;--color-border-strong:#374151;color-scheme:dark':'--color-bg:#fafafa;--color-surface:#fff;--color-surface-2:#f1f5f9;--color-text:#0f172a;--color-text-muted:#475569;--color-border:#e2e8f0;--color-border-strong:#cbd5e1;color-scheme:light';
       await page.route('http://reservation.test/**',route=>{
