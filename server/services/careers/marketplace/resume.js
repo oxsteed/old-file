@@ -1,4 +1,5 @@
 'use strict';
+const {userContactRead: contactRead}=require('../../../security/userContactRead');
 
 // Structured profile + résumé builder + résumé parsing
 // (docs/careers/marketplace.md §8).
@@ -293,8 +294,9 @@ const ARABIC = /[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]/;
 async function buildResumePdf(db, userId, { lang = 'en', includeContact = false } = {}) {
   const L = LABELS[lang] || LABELS.en;
   const rtl = lang === 'ar';
-  const { rows: [u] } = await db.query('SELECT first_name, last_name, email, phone FROM users WHERE id = $1', [userId]);
-  if (!u) throw notFound('Profile not found');
+  const { rows: [raw] } = await db.query(contactRead.encrypted ? `SELECT id, first_name, last_name${includeContact ? ', '+contactRead.project(['email','phone']) : ''} FROM users WHERE id = $1 AND deleted_at IS NULL` : 'SELECT first_name, last_name, email, phone FROM users WHERE id = $1', [userId]);
+  if (!raw) throw notFound('Profile not found');
+  const u = contactRead.encrypted && includeContact ? contactRead.hydrate(raw, ['email','phone']) : raw;
   const { rows: [p] } = await db.query('SELECT headline, summary, skill_codes FROM career_profiles WHERE user_id = $1', [userId]);
   const structured = await listStructured(db, userId);
   const { facts } = await factsForViewer(db, userId, {});
