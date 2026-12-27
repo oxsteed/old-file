@@ -4087,5 +4087,17 @@
       "storeScoped": "Menyu ya pamoja inasimamiwa na watu wenye ufikiaji wa maduka yote. Tumia menyu ya duka lako kubadilisha upatikanaji au bei hapo."
     },
     "grantExpiredOn": "Iliisha {{date}}"
+  },
+  "privacyErasureVerify": {
+    "title": "Thibitisha ombi la kufuta data za faragha",
+    "intro": "Weka nambari iliyo kwenye risiti ya ombi la faragha na uthibitishe utambulisho wako. Hii inathibitisha ombi pekee. Akaunti yako haifutwi; ombi bado linahitaji ukaguzi na ulinzi uliopo unatumika.",
+    "requestId": "Nambari ya ombi la faragha",
+    "confirm": "Andika {{phrase}} ili kuthibitisha.",
+    "submit": "Thibitisha ombi",
+    "busy": "Inathibitisha…",
+    "verified": "Utambulisho wako umethibitishwa kwa ombi hili. Bado linahitaji ukaguzi; akaunti yako haijafutwa.",
+    "review": "Ombi hili haliwezi kuthibitishwa kiotomatiki. Wasiliana na huduma ya faragha kwa ukaguzi.",
+    "reauth": "Nenosiri au msimbo wako wa uthibitishaji haukuweza kuthibitishwa. Angalia taarifa zako na ujaribu tena.",
+    "failed": "Uthibitishaji haukuweza kukamilika. Ingia na ujaribu tena, au wasiliana na huduma ya faragha."
   }
 }

@@ -2566,7 +2566,11 @@ function FoodRestaurantPageBody({ customerSnapshot = null, snapshotTab = 'menu',
               <label htmlFor="restaurant-store-picker">{t('food.storeMenu.store')}</label>
               <select id="restaurant-store-picker" value={String(data?.location?.id || storeId)}
                 disabled={cartItems.length > 0 || cartStep === 'confirmed'} onChange={(event) => {
-                  setStoreId(event.target.value);
+                  // The explicit location in the URL keys this page body.
+                  // Starting a local store fetch before navigation creates a
+                  // second request from the old body and transient retry state.
+                  // Hide its stale menu now; the canonical route owns the fetch.
+                  setLoading(true);
                   setQuoteRecord(null);
                   setModalItem(null);
                   const params = new URLSearchParams(location.search);

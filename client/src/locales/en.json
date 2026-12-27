@@ -60223,5 +60223,17 @@
     "changeCart": "Change cart",
     "subtitle": "Find tools, materials and supplies. Compare prices in one currency and build a draft shopping cart.",
     "defaultBrowseOrder": "Default (popular)"
+  },
+  "privacyErasureVerify": {
+    "title": "Verify a privacy deletion request",
+    "intro": "Enter the number from your privacy request receipt and confirm your identity. This verifies your request only. It does not delete your account; the request still requires review and existing safeguards apply.",
+    "requestId": "Privacy request number",
+    "confirm": "Type {{phrase}} to confirm.",
+    "submit": "Verify request",
+    "busy": "Verifying…",
+    "verified": "Your identity was verified for this request. It is still subject to review; your account has not been deleted.",
+    "review": "This request cannot be verified automatically. Contact privacy support for review.",
+    "reauth": "Your password or authentication code could not be verified. Check your credentials and try again.",
+    "failed": "Verification could not be confirmed. Sign in and try again, or contact privacy support."
   }
 }

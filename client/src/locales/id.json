@@ -60421,5 +60421,17 @@
   "adminFranchiseWorkspaceNavigation": "Bagian ruang kerja",
   "adminFranchiseSectionUnavailable": "Bagian ini tidak dapat dimuat. Muat ulang sebelum melanjutkan.",
   "adminFranchiseMetricScope": "Jumlah status mencerminkan catatan di halaman ini. Total prospek mencerminkan semua yang cocok dengan filter yang diterapkan.",
-  "adminFranchiseMatchingLeadsHint": "Semua prospek yang cocok dengan filter yang diterapkan."
+  "adminFranchiseMatchingLeadsHint": "Semua prospek yang cocok dengan filter yang diterapkan.",
+  "privacyErasureVerify": {
+    "title": "Verifikasi permintaan penghapusan data privasi",
+    "intro": "Masukkan nomor pada tanda terima permintaan privasi dan konfirmasikan identitas Anda. Ini hanya memverifikasi permintaan. Akun Anda tidak dihapus; permintaan masih harus ditinjau dan perlindungan yang ada tetap berlaku.",
+    "requestId": "Nomor permintaan privasi",
+    "confirm": "Ketik {{phrase}} untuk konfirmasi.",
+    "submit": "Verifikasi permintaan",
+    "busy": "Memverifikasi…",
+    "verified": "Identitas Anda telah diverifikasi untuk permintaan ini. Permintaan masih perlu ditinjau; akun Anda belum dihapus.",
+    "review": "Permintaan ini tidak dapat diverifikasi secara otomatis. Hubungi dukungan privasi untuk peninjauan.",
+    "reauth": "Kata sandi atau kode autentikasi tidak dapat diverifikasi. Periksa kredensial Anda dan coba lagi.",
+    "failed": "Verifikasi tidak dapat dikonfirmasi. Masuk dan coba lagi, atau hubungi dukungan privasi."
+  }
 }
