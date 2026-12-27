@@ -110,6 +110,9 @@ const ENCRYPTED_COLUMNS = new Set([
  * "schema.table.column": [class, protection, note]
  */
 const OVERRIDES = {
+  'public.credit_payout_bank_name_private.destination_id': ['O1', 'plaintext-justified', 'Operational FK to payout destination; no bank display/routing value'],
+  'public.credit_payout_bank_name_private.bank_name_encrypted': ['S2', 'encrypted', 'Staged exact bank display name, composite destination and owner AAD; source gates OFF'],
+
   'public.user_legacy_background_identity.archived_at': ['O1', 'plaintext-justified', 'Operational archive creation timestamp; no provider ID'],
   'public.user_legacy_background_identity.user_id': ['O1', 'plaintext-justified', 'User foreign key needed for row binding and ON DELETE CASCADE; no provider ID'],
   'public.restaurant_pay_run_lines.hourly_wage_cents_encrypted': ['S2', 'encrypted', 'Payroll DEK v2 row-id-bound wage snapshot; authenticated null sentinel; staged dual-write, legacy wage remains debt until independently verified cutover.'],
