@@ -15,7 +15,8 @@ async function invoiceRecipient(client,email){
 const logger = require('../utils/logger');
 const { withTransaction } = require('../utils/transaction');
 const { canReadBusinessFinance, canWriteBusinessFinance } = require('../utils/businessOwnership');
-const { normalizeBusinessHubCurrency, businessHubCurrencyMinorUnits } = require('../utils/businessHubCurrency');
+const { normalizeBusinessHubCurrency, businessHubCurrencyMinorUnits, creditCurrencyMinorUnits } = require('../utils/businessHubCurrency');
+const { parseLegacyAmount, invoiceLinkMinor, exactStoredCreditMinor } = require('../utils/businessInvoiceLinkAmount');
 const { sendBusinessInvoiceEmail } = require('../utils/businessInvoiceEmail');
 const { sendNotification } = require('../services/notificationService');
 const { logAdminAction } = require('../services/auditService');
@@ -1209,9 +1210,9 @@ async function linkInvoicePayment(req, res) {
     if (paymentType === 'stripe_payment_intent' && !/^pi_[A-Za-z0-9]+$/.test(reference)) {
       return res.status(400).json({ error: 'paymentReference must be a Stripe payment intent id (pi_…)' });
     }
-    const linkAmount = round2(amount);
-    if (!Number.isFinite(linkAmount) || linkAmount <= 0) {
-      return res.status(400).json({ error: 'amount must be greater than 0' });
+    const linkAmount = parseLegacyAmount(amount);
+    if (!linkAmount || linkAmount.cents <= 0n) {
+      return res.status(400).json({ error: 'amount must be positive and exactly representable with at most two decimal places', code: 'business_invoice_payment_precision_invalid' });
     }
 
     await client.query('BEGIN');
@@ -1226,6 +1227,18 @@ async function linkInvoicePayment(req, res) {
     if (invoice.status === 'cancelled') {
       await client.query('ROLLBACK');
       return res.status(409).json({ error: 'A cancelled invoice cannot be linked to a payment' });
+    }
+    const invoiceCurrency = normalizeBusinessHubCurrency(invoice.currency_code);
+    const invoiceMinor = invoiceLinkMinor(parseLegacyAmount(invoice.total), invoiceCurrency);
+    const paidMinor = invoiceLinkMinor(parseLegacyAmount(invoice.amount_paid), invoiceCurrency);
+    if (!invoiceCurrency || invoiceMinor === null || paidMinor === null) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'Stored invoice currency or amount precision could not be verified', code: 'business_invoice_payment_precision_unavailable' });
+    }
+    const linkMinor = invoiceLinkMinor(linkAmount, invoiceCurrency);
+    if (linkMinor === null || linkMinor <= 0n) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'amount is not exactly representable in the invoice currency', code: 'business_invoice_payment_precision_invalid' });
     }
     // G14-A4 (D-853): a credit-transaction link names a record the
     // business is a party to — the transaction's debit or credit account
@@ -1261,21 +1274,36 @@ async function linkInvoicePayment(req, res) {
       // BOOK17-A1: the link amount/currency are the transaction's facts,
       // never caller-asserted. A partial link may name less than the tx
       // amount, never more; currency must match the invoice.
-      const txAmount = round2(Number(tx.amount_cents) / 100);
-      if (!Number.isFinite(txAmount) || linkAmount > txAmount + 0.005) {
-        await client.query('ROLLBACK');
-        return res.status(409).json({ error: 'Linked amount exceeds the credit transaction amount', code: 'business_invoice_payment_amount_mismatch' });
-      }
-      if (String(tx.currency_code || '').toUpperCase() !== String(invoice.currency_code || 'USD').toUpperCase()) {
+      // A stored Credit integer is already in its authoritative currency's
+      // minor units. Never divide by 100 or round the ledger amount.
+      const transactionCurrency = normalizeBusinessHubCurrency(tx.currency_code);
+      if (creditCurrencyMinorUnits(tx.currency_code) === null || transactionCurrency !== invoiceCurrency) {
         await client.query('ROLLBACK');
         return res.status(409).json({ error: 'Credit transaction currency does not match the invoice currency', code: 'business_invoice_payment_currency_mismatch' });
       }
+      const txMinor = exactStoredCreditMinor(tx.amount_cents);
+      if (txMinor === null || linkMinor > txMinor) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({ error: 'Linked amount exceeds the credit transaction amount or the amount is invalid', code: 'business_invoice_payment_amount_mismatch' });
+      }
     }
-    const { rows: [{ linked_total }] } = await client.query(
-      'SELECT COALESCE(SUM(amount), 0)::numeric(12,2) AS linked_total FROM business_invoice_payment_links WHERE invoice_id = $1',
+    // Invoice FOR UPDATE above serializes link/unlink. Validate each existing
+    // partial link's scope/currency/legacy scale before summing exact minors.
+    const { rows: existingLinks } = await client.query(
+      'SELECT amount, currency_code, business_id FROM business_invoice_payment_links WHERE invoice_id = $1',
       [invoice.id]
     );
-    if (round2(Number(linked_total) + linkAmount) > round2(invoice.total) + 0.005) {
+    let linkedMinor = 0n;
+    for (const row of existingLinks) {
+      const priorMinor = invoiceLinkMinor(parseLegacyAmount(row.amount), invoiceCurrency);
+      if (String(row.business_id) !== String(access.id) || normalizeBusinessHubCurrency(row.currency_code) !== invoiceCurrency
+          || priorMinor === null || priorMinor <= 0n) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({ error: 'Existing invoice payment records could not be verified', code: 'business_invoice_payment_precision_unavailable' });
+      }
+      linkedMinor += priorMinor;
+    }
+    if (linkedMinor + linkMinor > invoiceMinor) {
       await client.query('ROLLBACK');
       return res.status(409).json({ error: 'Linked payments cannot exceed the invoice total', code: 'business_invoice_payment_over_total' });
     }
@@ -1286,7 +1314,7 @@ async function linkInvoicePayment(req, res) {
            (invoice_id, business_id, payment_type, payment_reference, amount, currency_code, linked_by)
          VALUES ($1, $2, $3, $4, $5::numeric(12,2), $6, $7)
          RETURNING *`,
-        [invoice.id, access.id, paymentType, reference, linkAmount, invoice.currency_code || 'USD', req.user.id]
+        [invoice.id, access.id, paymentType, reference, linkAmount.decimal, invoiceCurrency, req.user.id]
       ));
     } catch (insertErr) {
       if (insertErr.code === '23505') {
