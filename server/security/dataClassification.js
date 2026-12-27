@@ -110,6 +110,10 @@ const ENCRYPTED_COLUMNS = new Set([
  * "schema.table.column": [class, protection, note]
  */
 const OVERRIDES = {
+  'public.session_device_context_private.session_id': ['O1', 'plaintext-justified', 'Operational FK to session row, inherits retention and carries no device value'],
+  'public.session_device_context_private.context_encrypted': ['S2', 'encrypted', 'Staged exact typed nullable IP/UA/device context, composite session and owner AAD; source gates OFF'],
+  'public.session_device_context_private.device_bidx': ['S2', 'hashed', 'Dedicated versioned HMAC of exact existing AML concatenation for non-null IP; source gates OFF'],
+  'public.session_device_context_private.device_index_key_id': ['O1', 'plaintext-justified', 'Dedicated device HMAC generation identifier; no device value'],
   'public.credit_sanctions_match_birth_dates_private.match_id': ['O1', 'plaintext-justified', 'Operational screening evidence FK preserving original retention; no birth-date value'],
   'public.credit_sanctions_match_birth_dates_private.birth_dates_encrypted': ['S2', 'encrypted', 'Staged authenticated exact PostgreSQL array evidence snapshot, match and screening row-bound identity DEK; source gates OFF'],
   'public.direct_location_address_private.location_id': ['O1', 'plaintext-justified', 'Operational FK to saved location, inherits owner retention and carries no address value'],
