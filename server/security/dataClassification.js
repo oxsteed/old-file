@@ -106,6 +106,8 @@ const ENCRYPTED_COLUMNS = new Set([
  * "schema.table.column": [class, protection, note]
  */
 const OVERRIDES = {
+  'public.w9_address_private.address_encrypted': ['S2', 'encrypted', 'Staged exact W9 address ciphertext, row and owner bound; dedicated maintenance, source gates OFF'],
+  'public.w9_address_private.w9_record_id': ['O1', 'plaintext-justified', 'Operational W9 foreign key, follows original legal record retention, no address value'],
   'public.property_vendors.license_number_present': ['O1', 'plaintext-justified', 'Nullable operational coverage/presence marker for authenticated vendor license; contains no license value'],
   'public.property_vendors.license_number': ['S2', 'plaintext-debt', 'phase2-identity-tax: dual-write bridge; license_number_encrypted is row-bound identity ciphertext; legacy remains until operator coverage proof and separate drop'],
   // Staged restaurant support message family; dedicated composite-row AAD

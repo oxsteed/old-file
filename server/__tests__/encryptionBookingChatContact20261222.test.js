@@ -49,7 +49,7 @@ describe('booking links (D-2860)', () => {
     const registry = JSON.parse(read('security/dataClassificationRegistry.json'));
     expect(registry.header.summary.byProtection['plaintext-debt']).toBe(5613); // 5612 after One Case Phase 4, plus guest chat attachments
     expect(registry.header.summary.byProtection.hashed).toBe(264); // +1 background candidate index, no new plaintext debt
-    expect(registry.header.summary.byProtection.encrypted).toBe(53); // +1 vendor, +3 background, +2 support message ciphertext columns
+    expect(registry.header.summary.byProtection.encrypted).toBe(54); // +1 vendor, +3 background, +2 support message ciphertext columns, +1 W9 address
   });
 
   test('migration widens, adds delivery/contact storage, backfills nothing', () => {
