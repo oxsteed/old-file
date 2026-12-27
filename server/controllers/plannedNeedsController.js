@@ -1,3 +1,5 @@
+const homeAddressActivation = require('../security/userHomeAddressActivation');
+const homeAddressCrypto = require('../security/userHomeAddressEncryption');
 const db     = require('../db');
 const logger = require('../utils/logger');
 const { ownedLifeReferences } = require('../utils/ownedLifeReferences');
@@ -118,12 +120,13 @@ exports.listPlannedNeeds = async (req, res, next) => {
         ph.display_name_preference AS preferred_helper_display_name_preference,
         pb.business_name AS preferred_helper_primary_business_name,
         COALESCE(uv.nickname, uv.make_name || ' ' || uv.model_name) AS vehicle_name,
-        COALESCE(uh.nickname, uh.address) AS home_name
+        ${homeAddressActivation.strictRead?homeAddressCrypto.linkedNameSelect:'COALESCE(uh.nickname, uh.address) AS home_name'}
       FROM planned_needs pn
       LEFT JOIN users ph ON ph.id = pn.preferred_helper_id
       LEFT JOIN businesses pb ON pb.user_id = ph.id AND pb.is_primary = TRUE AND pb.is_active = TRUE
       LEFT JOIN user_vehicles uv ON uv.id = pn.vehicle_id AND uv.user_id = pn.user_id
       LEFT JOIN user_homes uh ON uh.id = pn.home_id AND uh.user_id = pn.user_id
+      ${homeAddressActivation.strictRead?homeAddressCrypto.linkedNameJoin:""}
       WHERE ${conditions.join(' AND ')}
       ORDER BY
         CASE pn.status
@@ -140,7 +143,7 @@ exports.listPlannedNeeds = async (req, res, next) => {
     `, params);
 
     res.json({
-      planned_needs: needs.map((need) => ({
+      planned_needs: (homeAddressActivation.strictRead?homeAddressCrypto.hydrateLinkedNames(needs,userId):needs).map((need) => ({
         ...need,
         preferred_helper_display_name: need.preferred_helper_id
           ? resolvePublicDisplayName({

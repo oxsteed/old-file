@@ -120,6 +120,9 @@ const OVERRIDES = {
   'public.guest_profile_chat_messages.message_encryption_version': ['O1', 'plaintext-justified', 'Closed version/coverage marker, no message body'],
   // Saved-location family: explicitly staged composite owner/row binding.
   // Legacy fields remain named debt until owner-proven separate removal.
+  'public.user_home_address_private.home_id': ['O1', 'plaintext-justified', 'Operational FK to owned home, inherits retention; no address value'],
+  'public.user_home_address_private.address_encrypted': ['S2', 'encrypted', 'Staged exact home street address, composite row and owner AAD; source gates OFF'],
+  'public.user_home_address_private.zip_encrypted': ['S3', 'encrypted', 'Staged exact optional home postal value, typed null/string; source gates OFF'],
   'public.customer_saved_locations.label_encrypted': ['S3', 'encrypted', 'V2 address-purpose DEK and composite owner/row/column binding; staged writer and dedicated owner rotation'],
   'public.customer_saved_locations.address_encrypted': ['S2', 'encrypted', 'V2 address-purpose DEK and composite owner/row/column binding; staged writer and dedicated owner rotation'],
   'public.customer_saved_locations.entry_instructions_encrypted': ['S3', 'encrypted', 'V2 address-purpose DEK; exact optional entry text bound to row and owner'],

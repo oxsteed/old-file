@@ -23,6 +23,9 @@
 const axios  = require('axios');
 const db     = require('../db');
 const logger = require('../utils/logger');
+const homeAddressActivation = require('../security/userHomeAddressActivation');
+const homeAddressCrypto = require('../security/userHomeAddressEncryption');
+const { withTransaction } = require('../utils/transaction');
 const { exactReferenceId } = require('../utils/ownedLifeReferences');
 
 const CENSUS_BASE   = 'https://geocoding.geo.census.gov/geocoder/locations/onelineaddress';
@@ -221,6 +224,7 @@ exports.lookupAddress = async (req, res) => {
  */
 exports.listMyHomes = async (req, res) => {
   try {
+    if (homeAddressActivation.strictRead) return res.json(await homeAddressCrypto.listStrict(db,req.user.id));
     const { rows } = await db.query(
       `SELECT id, address, city, state, zip, lat, lng,
               year_built, sqft, bedrooms, bathrooms, home_type,
@@ -254,14 +258,13 @@ exports.addHome = async (req, res) => {
 
     if (!address) return res.status(400).json({ error: 'address is required' });
 
-    const { rows } = await db.query(
-      `INSERT INTO user_homes
+    const insertSql = `INSERT INTO user_homes
          (user_id, address, city, state, zip, lat, lng,
           year_built, sqft, bedrooms, bathrooms, home_type,
           nickname, notes, flood_zone, osm_building_levels)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
-       RETURNING *`,
-      [
+       RETURNING *`;
+    const params = [
         req.user.id,
         String(address).trim().substring(0, 300),
         city   ? String(city).trim().substring(0, 80)   : null,
@@ -278,8 +281,17 @@ exports.addHome = async (req, res) => {
         notes      ? String(notes).trim().substring(0, 1000)    : null,
         flood_zone ? String(flood_zone).trim().substring(0, 20) : null,
         osm_building_levels ? parseInt(osm_building_levels) : null,
-      ]
-    );
+      ];
+    if (homeAddressActivation.dualWrite) {
+      const keys=homeAddressCrypto.prepareKeys();
+      const saved=await withTransaction(db,async client=>{
+        const {rows}=await client.query(insertSql,params);
+        return homeAddressCrypto.persistStage(client,rows[0],req.user.id,keys);
+      },'user_home_address_add');
+      return res.status(201).json(saved);
+    }
+    if(homeAddressActivation.strictRead)throw new Error('User home address encryption unavailable');
+    const {rows}=await db.query(insertSql,params);
     return res.status(201).json(rows[0]);
   } catch (err) {
     logger.error('addHome error', { message: err.message });
@@ -305,6 +317,20 @@ exports.updateHome = async (req, res) => {
     }
     if (!sets.length) return res.status(400).json({ error: 'No valid fields to update' });
 
+    if(homeAddressActivation.strictRead){
+      if(!homeAddressActivation.dualWrite)throw new Error('User home address encryption unavailable');
+      homeAddressCrypto.prepareKeys();
+      const row=await withTransaction(db,async client=>{
+        const {rows}=await client.query(
+          `UPDATE user_homes SET ${sets.join(', ')} WHERE id=$1 AND user_id=$2 RETURNING id`,vals);
+        if(!rows.length)return null;
+        const result=await homeAddressCrypto.listStrict(client,req.user.id,{id});
+        if(result.length!==1)throw new Error('User home address encryption unavailable');
+        return result[0];
+      },'user_home_address_update');
+      if(!row)return res.status(404).json({error:'Home not found'});
+      return res.json(row);
+    }
     const { rows } = await db.query(
       `UPDATE user_homes SET ${sets.join(', ')} WHERE id=$1 AND user_id=$2 RETURNING *`,
       vals

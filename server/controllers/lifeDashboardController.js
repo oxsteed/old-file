@@ -1,3 +1,5 @@
+const homeAddressActivation = require('../security/userHomeAddressActivation');
+const homeAddressCrypto = require('../security/userHomeAddressEncryption');
 const savedLocationCrypto = require('../security/savedLocationEncryption');
 const db     = require('../db');
 const logger = require('../utils/logger');
@@ -838,10 +840,11 @@ exports.getHomeTasks = async (req, res) => {
       SELECT
         ht.*,
         COALESCE(uv.nickname, uv.make_name || ' ' || uv.model_name) AS vehicle_name,
-        COALESCE(uh.nickname, uh.address) AS home_name
+        ${homeAddressActivation.strictRead?homeAddressCrypto.linkedNameSelect:'COALESCE(uh.nickname, uh.address) AS home_name'}
       FROM home_tasks ht
       LEFT JOIN user_vehicles uv ON uv.id = ht.vehicle_id AND uv.user_id = ht.user_id
       LEFT JOIN user_homes uh ON uh.id = ht.home_id AND uh.user_id = ht.user_id
+      ${homeAddressActivation.strictRead?homeAddressCrypto.linkedNameJoin:""}
       WHERE ${conditions.join(' AND ')}
       ORDER BY
         ht.is_completed ASC,
@@ -850,7 +853,7 @@ exports.getHomeTasks = async (req, res) => {
         ht.created_at DESC
     `, params);
 
-    res.json({ home_tasks: rows });
+    res.json({ home_tasks: homeAddressActivation.strictRead?homeAddressCrypto.hydrateLinkedNames(rows,userId):rows });
   } catch (err) {
     logger.error('getHomeTasks error', { message: err.message });
     res.status(500).json({ error: 'Failed to fetch home tasks.' });
