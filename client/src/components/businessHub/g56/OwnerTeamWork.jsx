@@ -2,6 +2,7 @@
 // team-work rules, permission requests, dispatch confirmations, the issue
 // queue, low-rating follow-ups, crews, service checklists, job documents.
 import { useEffect, useState } from 'react';
+import { G56ReadState } from './G56Workspace';
 import { useBizG56 } from './useBizG56';
 import './g56.css';
 
@@ -9,7 +10,7 @@ function Rules({ businessId, role }) {
   const p = useBizG56(`/businesses/${businessId}/owner/policies`, 'team');
   const [f, setF] = useState(null);
   useEffect(() => { if (p.data) { const x = p.data.policy; setF({ allow_self_claim: !!x.allow_self_claim, require_completion_record: !!x.require_completion_record, dispatch_confirm_hours: x.dispatch_confirm_hours ?? '', escalation_hours: x.escalation_hours ?? 4 }); } }, [p.data]);
-  if (!p.data || !f) return null;
+  if (!p.data || !f) return <G56ReadState resource={p} label={p.tr('rules')} block hideDenied />;
   const set = k => e => setF({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
   return (
     <section className="g56-panel">
@@ -30,7 +31,8 @@ function Rules({ businessId, role }) {
 
 function Requests({ businessId }) {
   const p = useBizG56(`/businesses/${businessId}/owner/permission-requests`, 'team');
-  if (!p.data || !p.data.requests.length) return null;
+  if (!p.data) return <G56ReadState resource={p} label={p.tr('requests')} block hideDenied />;
+  if (!p.data.requests.length) return null;
   return (
     <section className="g56-panel">
       <h3>{p.tr('requests')}</h3>
@@ -48,7 +50,7 @@ function Dispatch({ businessId }) {
   const [open, setOpen] = useState(null);
   const m = useBizG56(open ? `/businesses/${businessId}/owner/appointments/${open}/matches` : null, 'team');
   const [doc, setDoc] = useState({ title: '', body: '' });
-  if (!p.data) return null;
+  if (!p.data) return <G56ReadState resource={p} label={p.tr('dispatch')} block hideDenied />;
   return (
     <section className="g56-panel">
       <h3>{p.tr('dispatch')}</h3>
@@ -83,7 +85,7 @@ function Issues({ businessId }) {
   // the move on resolve; a conversation-linked request parks as
   // move-pending until the workspace reassign lands.
   const [reassignTo, setReassignTo] = useState({});
-  if (!p.data) return null;
+  if (!p.data) return <G56ReadState resource={p} label={p.tr('issues')} block hideDenied />;
   return (
     <section className="g56-panel">
       <h3>{p.tr('issues')}</h3>
@@ -115,7 +117,8 @@ function Issues({ businessId }) {
 function FollowUps({ businessId }) {
   const p = useBizG56(`/businesses/${businessId}/owner/feedback-followups`, 'team');
   const [note, setNote] = useState({});
-  if (!p.data || !p.data.followups.length) return null;
+  if (!p.data) return <G56ReadState resource={p} label={p.tr('followUps')} block hideDenied />;
+  if (!p.data.followups.length) return null;
   return (
     <section className="g56-panel">
       <h3>{p.tr('followUps')}</h3>
@@ -135,7 +138,7 @@ function Crews({ businessId }) {
   const p = useBizG56(`/businesses/${businessId}/work/crews`, 'team');
   const tm = useBizG56(`/businesses/${businessId}/work/teammates`, 'team');
   const [f, setF] = useState({ name: '', lead_user_id: '', member_ids: [] });
-  if (!p.data) return null;
+  if (!p.data) return <G56ReadState resource={p} label={p.tr('crews')} block hideDenied />;
   const team = tm.data?.teammates || [];
   return (
     <section className="g56-panel">
@@ -155,7 +158,7 @@ function Crews({ businessId }) {
 function Checklists({ businessId }) {
   const p = useBizG56(`/businesses/${businessId}/owner/service-checklists`, 'team');
   const [edit, setEdit] = useState({});
-  if (!p.data) return null;
+  if (!p.data) return <G56ReadState resource={p} label={p.tr('checklists')} block hideDenied />;
   return (
     <section className="g56-panel">
       <h3>{p.tr('checklists')}</h3>
@@ -201,7 +204,7 @@ function Report({ businessId }) {
 
 function ShiftReviews({ businessId }) {
   const p = useBizG56(`/businesses/${businessId}/owner/shift-reviews`, 'team');
-  if (!p.data) return null;
+  if (!p.data) return <G56ReadState resource={p} label={p.tr('shiftReviews')} block hideDenied />;
   const unresolvedCount = (r) => {
     const u = r.unresolved || {};
     return ['in_progress', 'missing_completion', 'required_checklist_open', 'open_tasks', 'open_exceptions']

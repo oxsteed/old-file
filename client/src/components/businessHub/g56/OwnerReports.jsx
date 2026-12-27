@@ -1,6 +1,7 @@
 // Groups 5-6 items 246-250: quote acceptance, utilization, service quality
 // trends, operating cost snapshots and recurring revenue.
 import { useState } from 'react';
+import { G56ReadState } from './G56Workspace';
 import { useBizG56, moneyFmt } from './useBizG56';
 import './g56.css';
 
@@ -20,7 +21,7 @@ function Quotes({ base }) {
     <div>
       <h4>{p.tr('quotes')}</h4>
       <Period p={p} value={period} onChange={setPeriod} />
-      {!p.data ? (p.errorText && <p className="g56-error">{p.errorText}</p>) : (
+      {!p.data ? <G56ReadState resource={p} /> : (
         <>
           <div className="g56-row">
             <span className="g56-badge">{p.tr('acceptance')}: {pct(p.data.acceptance_rate)}</span>
@@ -52,7 +53,7 @@ function Utilization({ base }) {
     <div>
       <h4>{p.tr('utilization')}</h4>
       <Period p={p} value={period} onChange={setPeriod} />
-      {!p.data ? (p.errorText && <p className="g56-error">{p.errorText}</p>) : (
+      {!p.data ? <G56ReadState resource={p} /> : (
         <>
           <p>{p.tr('utilizationSummary', { booked: p.data.booked_hours, scheduled: p.data.scheduled_hours, rate: pct(p.data.utilization) })}</p>
           <table className="g56-table">
@@ -67,7 +68,7 @@ function Utilization({ base }) {
 
 function Quality({ base }) {
   const p = useBizG56(`${base}/quality`, 'reports');
-  if (!p.data) return p.errorText ? <p className="g56-error">{p.errorText}</p> : null;
+  if (!p.data) return <G56ReadState resource={p} label={p.tr('quality')} />;
   return (
     <div>
       <h4>{p.tr('quality')}</h4>
@@ -95,7 +96,7 @@ function Costs({ base }) {
     <div>
       <h4>{p.tr('costs')}</h4>
       <label>{p.tr('month')}<input type="month" value={month} onChange={e => e.target.value && setMonth(e.target.value)} /></label>
-      {!p.data ? (p.errorText && <p className="g56-error">{p.errorText}</p>) : (
+      {!p.data ? <G56ReadState resource={p} /> : (
         <>
           <div className="g56-row">
             {l.mixed_currency
@@ -126,7 +127,7 @@ function Costs({ base }) {
 function Recurring({ base }) {
   const p = useBizG56(`${base}/recurring`, 'reports');
   const money = useMoney(p.data?.currency_code);
-  if (!p.data) return p.errorText ? <p className="g56-error">{p.errorText}</p> : null;
+  if (!p.data) return <G56ReadState resource={p} label={p.tr('recurring')} />;
   const d = p.data;
   return (
     <div>

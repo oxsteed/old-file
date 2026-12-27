@@ -1,5 +1,6 @@
 // Groups 5-6 items 217, 218, 220, 222, 225: owner oversight panels.
 import { useState } from 'react';
+import { G56ReadState } from './G56Workspace';
 import { useBizG56, moneyFmt } from './useBizG56';
 import './g56.css';
 
@@ -9,7 +10,7 @@ const money = (cents, lang, currency) => moneyFmt(cents, currency, lang);
 function OpenAssignments({ businessId }) {
   const p = useBizG56(`/businesses/${businessId}/owner/open-assignments`, 'oversight');
   const [pick, setPick] = useState({});
-  if (!p.data) return p.errorText ? <p className="g56-error">{p.errorText}</p> : null;
+  if (!p.data) return <G56ReadState resource={p} label={p.tr('openTitle')} />;
   return (<>
     <h4>{p.tr('openTitle')}</h4>
     {!p.data.appointments.length && <p>{p.tr('openNone')}</p>}
@@ -49,7 +50,7 @@ function Heatmap({ businessId }) {
 
 function Timeline({ businessId }) {
   const p = useBizG56(`/businesses/${businessId}/owner/handoff-timeline`, 'oversight');
-  if (!p.data) return null;
+  if (!p.data) return <G56ReadState resource={p} label={p.tr('timelineTitle')} hideDenied />;
   return (<>
     <h4>{p.tr('timelineTitle')}</h4>
     {!p.data.events.length && <p>{p.tr('timelineNone')}</p>}
@@ -60,7 +61,7 @@ function Timeline({ businessId }) {
 
 function RepeatCustomers({ businessId }) {
   const p = useBizG56(`/businesses/${businessId}/owner/repeat-customers`, 'oversight');
-  if (!p.data) return null;
+  if (!p.data) return <G56ReadState resource={p} label={p.tr('repeatTitle')} hideDenied />;
   const lang = document.documentElement.lang || 'en';
   return (<>
     <h4>{p.tr('repeatTitle')}</h4>
@@ -73,7 +74,7 @@ function RepeatCustomers({ businessId }) {
 function ServiceIssues({ businessId }) {
   const p = useBizG56(`/businesses/${businessId}/owner/service-issues`, 'issues');
   const [draft, setDraft] = useState({});
-  if (!p.data) return null;
+  if (!p.data) return <G56ReadState resource={p} label={p.tr('title')} hideDenied />;
   return (<>
     <h4>{p.tr('title')}</h4>
     {!p.data.issues.length && <p>{p.tr('none')}</p>}

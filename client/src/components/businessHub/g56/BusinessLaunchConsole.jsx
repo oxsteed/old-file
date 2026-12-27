@@ -2,6 +2,7 @@
 // service publication checklists, listing claim, regional rules, pause.
 import { useId, useState } from 'react';
 import api from '../../../api/axios';
+import { G56ReadState } from './G56Workspace';
 import { useBizG56, requestId } from './useBizG56';
 import './g56.css';
 
@@ -17,7 +18,7 @@ export default function BusinessLaunchConsole({ businessId }) {
   const [claim, setClaim] = useState({ listing: '', relationship: 'owner', evidence: '' });
   const claimsState = useBizG56('/business-listing-claims/mine', 'claim');
   const [edit, setEdit] = useState(null);
-  if (!data) return p.error ? <section className="g56-panel"><p className="g56-error" role="alert">{p.errorText}</p></section> : null;
+  if (!data) return <G56ReadState resource={p} label={tr('title')} block />;
   async function search() { try { const { data: v } = await api.get('/business-listing-claims/listings', { params: { q: query.trim() } }); setListings(v.listings || []); } catch { setListings([]); } }
   async function submitClaim() {
     const ok = await claimsState.send('post', '/business-listing-claims', { requestId: requestId(), listing_id: Number(claim.listing), business_id: Number(businessId), relationship: claim.relationship, evidence: claim.evidence });
@@ -39,7 +40,7 @@ export default function BusinessLaunchConsole({ businessId }) {
           <div className="g56-row">{s.checks.filter(c => !c.ok).map(c => <span key={c.key} className="g56-badge">{tr(`serviceCheck.${c.key}`)}</span>)}</div></li>))}</ul>
 
       <h4>{o.tr('title')}</h4>
-      {o.errorText && <p className="g56-error" role="alert">{o.errorText}</p>}
+      {!o.data ? <G56ReadState resource={o} /> : (o.errorText && <p className="g56-error" role="alert">{o.errorText}</p>)}
       <ul className="g56-list">{svcRows.map(s => {
         const paused = s.paused_at && (!s.paused_until || new Date(s.paused_until) > new Date());
         const open = edit?.id === s.id;
@@ -56,7 +57,7 @@ export default function BusinessLaunchConsole({ businessId }) {
               <div className="g56-row">
                 <label>{o.tr('reason')}<input value={edit.reason} maxLength={300} onChange={e => setEdit({ ...edit, reason: e.target.value })} /></label>
                 <label>{o.tr('resumeOn')}<input type="datetime-local" value={edit.until} onChange={e => setEdit({ ...edit, until: e.target.value })} /></label>
-                <button type="button" disabled={o.busy || !edit.reason.trim()} onClick={async () => { if (await o.send('post', `/businesses/${businessId}/owner/services/${s.id}/pause`, { reason: edit.reason, paused_until: edit.until ? new Date(edit.until).toISOString() : null, expectedVersion: s.offering_version })) { setEdit(null); p.refresh(); } }} data-track="ui.a0fb6aa542.4">{o.tr('confirmPause')}</button>
+                <button className="g56-primary" type="button" disabled={o.busy || !edit.reason.trim()} onClick={async () => { if (await o.send('post', `/businesses/${businessId}/owner/services/${s.id}/pause`, { reason: edit.reason, paused_until: edit.until ? new Date(edit.until).toISOString() : null, expectedVersion: s.offering_version })) { setEdit(null); p.refresh(); } }} data-track="ui.a0fb6aa542.4">{o.tr('confirmPause')}</button>
                 <button type="button" onClick={() => setEdit(null)} data-track="ui.a0fb6aa542.5">{o.common('cancel')}</button>
               </div>)}
             {open && edit.kind === 'regions' && (
@@ -65,7 +66,7 @@ export default function BusinessLaunchConsole({ businessId }) {
                 {edit.mode !== 'everywhere' && <>
                   <label>{o.tr('states')}<input value={edit.states} onChange={e => setEdit({ ...edit, states: e.target.value })} dir="ltr" /></label>
                   <label>{o.tr('postal')}<input value={edit.prefixes} onChange={e => setEdit({ ...edit, prefixes: e.target.value })} dir="ltr" /></label></>}
-                <button type="button" disabled={o.busy} onClick={async () => { const split = v => v.split(',').map(x => x.trim()).filter(Boolean); if (await o.send('put', `/businesses/${businessId}/owner/services/${s.id}/regions`, { region_mode: edit.mode, region_states: split(edit.states), region_postal_prefixes: split(edit.prefixes), expectedVersion: s.offering_version })) setEdit(null); }} data-track="ui.a0fb6aa542.6">{o.common('save')}</button>
+                <button className="g56-primary" type="button" disabled={o.busy} onClick={async () => { const split = v => v.split(',').map(x => x.trim()).filter(Boolean); if (await o.send('put', `/businesses/${businessId}/owner/services/${s.id}/regions`, { region_mode: edit.mode, region_states: split(edit.states), region_postal_prefixes: split(edit.prefixes), expectedVersion: s.offering_version })) setEdit(null); }} data-track="ui.a0fb6aa542.6">{o.common('save')}</button>
                 <button type="button" onClick={() => setEdit(null)} data-track="ui.a0fb6aa542.7">{o.common('cancel')}</button>
               </div>)}
           </li>);
@@ -73,7 +74,7 @@ export default function BusinessLaunchConsole({ businessId }) {
 
       <h4>{claimsState.tr('title')}</h4>
       <p>{claimsState.tr('help')}</p>
-      {claimsState.errorText && <p className="g56-error" role="alert">{claimsState.errorText}</p>}
+      {!claimsState.data ? <G56ReadState resource={claimsState} /> : (claimsState.errorText && <p className="g56-error" role="alert">{claimsState.errorText}</p>)}
       <div className="g56-row">
         <label>{claimsState.tr('search')}<input value={query} onChange={e => setQuery(e.target.value)} /></label>
         <button type="button" disabled={claimsState.busy || query.trim().length < 2} onClick={search} data-track="ui.a0fb6aa542.8">{claimsState.tr('find')}</button>
@@ -83,7 +84,7 @@ export default function BusinessLaunchConsole({ businessId }) {
           <label>{claimsState.tr('listing')}<select value={claim.listing} onChange={e => setClaim({ ...claim, listing: e.target.value })}><option value="">{claimsState.tr('choose')}</option>{listings.map(l => <option key={l.id} value={l.id}>{l.business_name} · {[l.region, l.postal_code].filter(Boolean).join(' ')}</option>)}</select></label>
           <label>{claimsState.tr('relationship')}<select value={claim.relationship} onChange={e => setClaim({ ...claim, relationship: e.target.value })}>{['owner', 'officer', 'authorized_manager'].map(r => <option key={r} value={r}>{claimsState.tr(`rel.${r}`)}</option>)}</select></label>
           <label>{claimsState.tr('evidence')}<textarea value={claim.evidence} maxLength={2000} onChange={e => setClaim({ ...claim, evidence: e.target.value })} /></label>
-          <button type="button" disabled={claimsState.busy || !claim.listing || claim.evidence.trim().length < 20} onClick={submitClaim} data-track="ui.a0fb6aa542.9">{claimsState.tr('submit')}</button>
+          <button className="g56-primary" type="button" disabled={claimsState.busy || !claim.listing || claim.evidence.trim().length < 20} onClick={submitClaim} data-track="ui.a0fb6aa542.9">{claimsState.tr('submit')}</button>
         </div>) : <p>{claimsState.tr('noListings')}</p>)}
       <ul className="g56-list">{(claimsState.data?.claims || []).filter(c => String(c.business_id) === String(businessId)).map(c => (
         <li key={c.id}>{c.listing_name} · <span className="g56-badge">{claimsState.tr(`claimStatus.${c.status}`)}</span>{c.decision_reason ? ` · ${c.decision_reason}` : ''}
