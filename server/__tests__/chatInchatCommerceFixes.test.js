@@ -432,6 +432,7 @@ describe('F13 intake follow-up rounds', () => {
         };
       }
       if (text.includes('INSERT INTO guest_profile_chat_messages')) return { rows: [{ id: 'm1', created_at: new Date() }] };
+      if (text.includes('UPDATE guest_profile_chat_inbound')) return { rows: [], rowCount: 1 };
       return { rows: [] };
     });
     const req = {
@@ -467,17 +468,20 @@ describe('F13 intake follow-up rounds', () => {
     mockQuery.mockImplementation(async (sql, params = []) => {
       const text = String(sql);
       if (text.includes('FROM guest_profile_chat_intakes i')) return { rows: [intake] };
+      if (text.includes('FROM guest_profile_chat_inbound')) return { rows: [{ id: 'gs1', guest_name: 'G', guest_email: 'g@x.com' }] };
       if (text.includes('UPDATE guest_profile_chat_intakes')) {
         savedResponses = JSON.parse(params[1]);
-        return { rows: [] };
+        return { rows: [], rowCount: 1 };
       }
       if (text.includes('INSERT INTO guest_profile_chat_messages')) return { rows: [{ id: 'm1', created_at: new Date() }] };
+      if (text.includes('UPDATE guest_profile_chat_inbound')) return { rows: [], rowCount: 1 };
       return { rows: [] };
     });
     const req = {
       params: { id: 'i1' },
       body: { responses: { field_2: 'A2' } },
       guestSession: { id: 'gs1', guest_name: 'G', guest_email: 'g@x.com' },
+      guestToken: 'fixture-token',
     };
     const res = mockRes();
     const next = jest.fn();
