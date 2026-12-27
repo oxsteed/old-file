@@ -1,5 +1,6 @@
 'use strict';
 const primaryMessageEncryption = require('../security/primaryMessageContentEncryption');
+const scheduledMessageEncryption = require('../security/scheduledMessageContentEncryption');
 
 // Slice C (msg 26): delivery of scheduled messages. Claimed with
 // FOR UPDATE SKIP LOCKED inside one transaction per sweep, so several
@@ -73,7 +74,14 @@ async function deliverOne(client, row) {
   }
 
   // Contact details are hidden until a hire, exactly as on a live send.
-  let content = row.content;
+  // A strict schedule may not copy a verified body into an unready
+  // primary storage/read path. Existing notification mirrors remain a
+  // separate cutover blocker; no source switch is enabled here.
+  if (scheduledMessageEncryption.READ_SCHEDULED_MESSAGES
+    && (!primaryMessageEncryption.STAGE_PRIMARY_MESSAGES || !primaryMessageEncryption.READ_PRIMARY_MESSAGES)) {
+    throw scheduledMessageEncryption.failure('scheduled_message_primary_cutover_unavailable');
+  }
+  let content = scheduledMessageEncryption.present(row,row.conversation_id,row.sender_id).content;
   const masking = await contactMasking.evaluate(client, conv);
   if (masking.mask && contactMasking.hasContactDetails(content)) {
     content = contactMasking.maskContactDetails(content);
@@ -142,7 +150,7 @@ async function deliverDueScheduledMessages(db, { conversationId = null, limit = 
       where += ` AND conversation_id = $${params.length}`;
     }
     const claimed = await client.query(
-      `SELECT sm.*, u.first_name AS sender_first_name, u.last_name AS sender_last_name
+      `SELECT ${scheduledMessageEncryption.fullProjection('sm')}, u.first_name AS sender_first_name, u.last_name AS sender_last_name
          FROM scheduled_messages sm
          LEFT JOIN users u ON u.id = sm.sender_id
         WHERE ${where}
@@ -186,6 +194,12 @@ async function deliverDueScheduledMessages(db, { conversationId = null, limit = 
     const { message, conv, senderName } = item;
     const fullMessage = { ...message, sender_name: senderName };
     try {
+      // Subject erasure/inactivation may have completed after the DB
+      // delivery committed. Suppress known stale sender fan-out. External
+      // notifications still have their own separate delivery-time race.
+      const { rows: liveSender } = await db.query(
+        'SELECT id FROM users WHERE id=$1 AND is_active=TRUE AND deleted_at IS NULL',[message.sender_id]);
+      if (!liveSender.length) continue;
       socketService.broadcastToConversation(message.conversation_id, 'message:new', {
         conversationId: message.conversation_id,
         message: fullMessage,

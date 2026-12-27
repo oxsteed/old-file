@@ -104,6 +104,8 @@ const modulePath=process.env.PGLITE_MODULE;
   await db.query('UPDATE users SET pseudonymized_at=NOW(),deleted_at=NOW() WHERE id=$1',[erasedUser]);
   const migration=file('20261227040000_message_edit_history_envelopes.sql');
   await db.exec(migration);await db.exec(migration);
+  await db.exec(file('20261207142001_msg_slice_c_scheduled_messages.sql'));
+  await db.exec(file('20261227040400_scheduled_message_content_envelopes.sql'));
   const tx=fn=>db.transaction(fn);
   const create=(conversation,user,bodyText)=>tx(client=>primary.insertMessage(client,'claimedTextId',true,[conversation,user,bodyText],{stage:true,env})).then(r=>r.rows[0].id);
   const edit=(id,conversation,user,bodyText,options={})=>tx(client=>primary.editWithHistory(client,{

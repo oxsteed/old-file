@@ -199,6 +199,10 @@ const OVERRIDES = {
   'public.message_edit_history_envelopes.previous_content_encrypted': ['S2', 'encrypted', 'Staged v2 messaging DEK ciphertext; bound to history row, parent message, conversation, sender and editor. Plaintext history remains debt until verified cutover.'],
   'public.message_edit_history_envelopes.encryption_version': ['O1', 'plaintext-justified', 'Operational envelope version; no user content.'],
   'public.message_edit_history_envelopes.updated_at': ['O1', 'plaintext-justified', 'Operational envelope lifecycle timestamp for verification/rotation.'],
+  'public.scheduled_message_content_envelopes.scheduled_message_id': ['O1', 'plaintext-justified', 'Immutable scheduled row identity/FK for authenticated scope and cascade erasure.'],
+  'public.scheduled_message_content_envelopes.content_encrypted': ['S2', 'encrypted', 'Staged v2 messaging DEK ciphertext bound to scheduled row, conversation, sender and client key. Original scheduled body remains plaintext debt until verified cutover.'],
+  'public.scheduled_message_content_envelopes.encryption_version': ['O1', 'plaintext-justified', 'Operational envelope version; no user content.'],
+  'public.scheduled_message_content_envelopes.updated_at': ['O1', 'plaintext-justified', 'Operational envelope lifecycle timestamp for verification/rotation.'],
   // Booking/chat/contact slice (D-2860..D-2862): shown once at
   // issuance/replacement/renewal/delivery or replaced by authenticated
   // access; writers store only the v1 hash, legacy plaintext dual-reads

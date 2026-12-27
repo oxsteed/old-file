@@ -1,5 +1,6 @@
 'use strict';
 const primaryMessageEncryption = require('../security/primaryMessageContentEncryption');
+const scheduledMessageEncryption = require('../security/scheduledMessageContentEncryption');
 
 // Slice C (msg 26/27/28): message templates, scheduled messages, @mention
 // members, and live-location updates for the message composer. Every route
@@ -180,10 +181,7 @@ async function createScheduled(req, res, next) {
     }
     if (Object.keys(fields).length) badRequest('Validation failed', fields);
     const content = sanitizeMessage(rawContent);
-    const { rows } = await pool.query(
-      `INSERT INTO scheduled_messages
-         (conversation_id, sender_id, content, attachments, metadata, scheduled_for)
-       VALUES ($1, $2, $3, $4::jsonb, $5::jsonb, $6) RETURNING *`,
+    const { rows } = await scheduledMessageEncryption.insertSchedule(pool,
       [conversationId, req.user.id, content, JSON.stringify(attachments),
         JSON.stringify(metadata), scheduledFor.toISOString()],
     );
@@ -197,13 +195,13 @@ async function listScheduled(req, res, next) {
     if (!isValidId(conversationId)) badRequest('Invalid conversation id');
     await requireConversationParticipant(conversationId, req.user.id);
     const { rows } = await pool.query(
-      `SELECT * FROM scheduled_messages
+      `SELECT ${scheduledMessageEncryption.fullProjection()} FROM scheduled_messages
         WHERE conversation_id = $1 AND sender_id = $2
           AND status IN ('pending', 'failed')
         ORDER BY scheduled_for ASC`,
       [conversationId, req.user.id],
     );
-    res.json(rows);
+    res.json(rows.map(row => scheduledMessageEncryption.present(row,conversationId,req.user.id)));
   } catch (err) { next(err); }
 }
 
@@ -216,13 +214,13 @@ async function updateScheduled(req, res, next) {
       // Lock the exact owned pending schedule before using its prior
       // body/time. A concurrent due worker/cancel cannot be overwritten.
       const existing = await client.query(
-        `SELECT * FROM scheduled_messages
+        `SELECT ${scheduledMessageEncryption.fullProjection()} FROM scheduled_messages
           WHERE id = $1 AND conversation_id = $2 AND sender_id = $3 AND status = 'pending'
           FOR UPDATE`,
         [scheduledId, conversationId, req.user.id],
       );
       if (!existing.rows.length) return null;
-      const row = existing.rows[0];
+      const row = scheduledMessageEncryption.present(existing.rows[0],conversationId,req.user.id);
       const hasNewContent = typeof req.body.content === 'string';
       const rawContent = hasNewContent ? req.body.content.trim() : row.content;
       const scheduledFor = req.body.scheduled_for || req.body.scheduledFor
@@ -243,11 +241,7 @@ async function updateScheduled(req, res, next) {
       // Existing content is already sanitized. Time-only edits must not
       // double-escape HTML or reinterpret stored bytes as new raw input.
       const content = hasNewContent ? sanitizeMessage(rawContent) : row.content;
-      const { rows } = await client.query(
-        `UPDATE scheduled_messages
-            SET content = $1, scheduled_for = $2, updated_at = NOW()
-          WHERE id = $3 AND conversation_id = $4 AND sender_id = $5 AND status = 'pending'
-          RETURNING *`,
+      const { rows } = await scheduledMessageEncryption.updateSchedule(client,
         [content, scheduledFor.toISOString(), scheduledId, conversationId, req.user.id],
       );
       return rows[0] || null;
@@ -266,13 +260,29 @@ async function cancelScheduled(req, res, next) {
       `UPDATE scheduled_messages
           SET status = 'cancelled', updated_at = NOW()
         WHERE id = $1 AND conversation_id = $2 AND sender_id = $3 AND status = 'pending'
-        RETURNING *`,
+        RETURNING ${scheduledMessageEncryption.READ_SCHEDULED_MESSAGES ? scheduledMessageEncryption.metadataProjection() : '*'}`,
       [scheduledId, conversationId, req.user.id],
     );
     if (!rows.length) {
       return res.status(404).json({ error: 'Scheduled message not found or already sent' });
     }
-    res.json(rows[0]);
+    if (!scheduledMessageEncryption.READ_SCHEDULED_MESSAGES) return res.json(rows[0]);
+    // The authorized pending cancellation is a metadata-only operation.
+    // Its autocommit must not depend on an available body DTO. Re-fetch
+    // only the exact committed cancelled row; if unavailable, honestly
+    // return null content and never roll back or expose plaintext.
+    const cancelled = rows[0];
+    try {
+      const { rows: [current] } = await pool.query(
+        `SELECT ${scheduledMessageEncryption.fullProjection()} FROM scheduled_messages
+          WHERE id=$1 AND conversation_id=$2 AND sender_id=$3 AND status='cancelled'`,
+        [scheduledId,conversationId,req.user.id]);
+      if (!current || current.id !== cancelled.id || current.client_message_id !== cancelled.client_message_id
+        || String(current.updated_at) !== String(cancelled.updated_at)) throw scheduledMessageEncryption.failure();
+      return res.json(scheduledMessageEncryption.present(current,conversationId,req.user.id));
+    } catch {
+      return res.json({ ...cancelled, content: null, content_unavailable: true });
+    }
   } catch (err) { next(err); }
 }
 
