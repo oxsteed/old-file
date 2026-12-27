@@ -176,6 +176,8 @@ const OVERRIDES = {
   'public.customer_saved_locations.location_encryption_version': ['O1', 'plaintext-justified', 'Closed envelope coverage/version marker; not location or text'],
   'public.business_clients.address_line': ['S2', 'plaintext-debt', 'phase2-address: staged typed row+business-bound ciphertext; retain legacy until owner proof and separate removal'],
   'public.platform_feature_licenses.license_number_encrypted': ['S2', 'encrypted', 'Identity DEK v2 envelope bound to feature-key row; staged only, source gates off until immutable audit-mirror protection and owner proof, legacy license number remains debt.'],
+  'public.login_agreement_ip_private.ip_address_encrypted': ['S2', 'encrypted', 'Staged exact nullable login agreement IP legal evidence, identity purpose, dedicated row/subject/signer/time proof, source gates OFF'],
+  'public.login_agreement_ip_private.agreement_id': ['O1', 'plaintext-justified', 'Operational login agreement FK, follows parent deletion, no IP value'],
   'public.user_legal_acceptances.signature_first_name_encrypted': ['S2', 'encrypted', 'Staged v2 identity envelope for exact independent nullable signature evidence; row/subject/document/version bound; source OFF pending audit and schema proof.'],
   'public.user_legal_acceptances.signature_last_name_encrypted': ['S2', 'encrypted', 'Staged v2 identity envelope for exact independent nullable signature evidence; row/subject/document/version bound; source OFF pending audit and schema proof.'],
   'public.user_legal_acceptances.first_name_encrypted': ['S3', 'encrypted', 'Staged v2 identity envelope for exact independent nullable signature evidence; row/subject/document/version bound; source OFF pending audit and schema proof.'],

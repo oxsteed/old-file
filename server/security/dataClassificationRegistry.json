@@ -9,18 +9,18 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1717,
-   "columns": 20966,
+   "tables": 1718,
+   "columns": 20968,
    "jsonbColumns": 553,
    "byClass": {
-    "O1": 14957,
+    "O1": 14958,
     "S1": 340,
     "S3": 4508,
-    "S2": 1161
+    "S2": 1162
    },
    "byProtection": {
-    "plaintext-justified": 14957,
-    "encrypted": 117,
+    "plaintext-justified": 14958,
+    "encrypted": 118,
     "plaintext-debt": 5613,
     "hashed": 276,
     "never-stored": 3
@@ -67350,6 +67350,18 @@
     "O1",
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.login_agreement_ip_private": {
+   "agreement_id": [
+    "O1",
+    "plaintext-justified",
+    "Operational login agreement FK, follows parent deletion, no IP value"
+   ],
+   "ip_address_encrypted": [
+    "S2",
+    "encrypted",
+    "Staged exact nullable login agreement IP legal evidence, identity purpose, dedicated row/subject/signer/time proof, source gates OFF"
    ]
   },
   "public.login_agreements": {
