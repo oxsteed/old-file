@@ -101,6 +101,9 @@ const ENCRYPTED_COLUMNS = new Set([
  * "schema.table.column": [class, protection, note]
  */
 const OVERRIDES = {
+  'public.restaurant_support_case_attachments.encrypted_storage_key': ['O1', 'plaintext-justified', 'Opaque random locator for authenticated uploads ciphertext; no user content or bearer URL, generic signer denies prefix.'],
+  'public.restaurant_support_case_attachments.encrypted_payload_format': ['O1', 'plaintext-justified', 'Fixed authenticated payload format marker only; no user content.'],
+  'public.restaurant_support_case_attachments.encrypted_at': ['O1', 'plaintext-justified', 'Operational shadow creation timestamp for proof and lifecycle.'],
   'public.ccpa_data_requests.erasure_verified_subject_id': ['O1', 'plaintext-justified', 'Immutable operational subject UUID for exact authorized erasure request and job binding after user foreign key is nulled; no contact, identity document or credential.'],
   'public.ccpa_data_requests.erasure_verified_at': ['O1', 'plaintext-justified', 'Operational timestamp of successful subject reauthentication for erasure audit; no secret or user content.'],
   'public.ccpa_data_requests.erasure_verification_method': ['O1', 'plaintext-justified', 'Check-constrained closed service-owned account_reauth proof method; no credential or identity evidence stored.'],
