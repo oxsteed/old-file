@@ -6,8 +6,8 @@
 const db = require('../db');
 const logger = require('../utils/logger');
 const storage = require('../utils/storage');
+const { withTransaction } = require('../utils/transaction');
 const staffEncryption = require('../security/staffDocumentUploadEncryption');
-const {withTransaction}=require('../utils/transaction');
 const {isCareerResumeQueue,resumeReferenced}=require('./careers/resumeReferences');
 
 const MAX_ATTEMPTS = 8;
@@ -100,6 +100,25 @@ async function enqueueStorageDeletion(keyOrUrl, reason, { client = db, graceHour
   }
 }
 
+// Refresh only the same durable staging reservation after a failed or
+// uncertain put/commit. Never overwrite a later explicit retention/erase
+// reason or recreate a queue row already removed because a reference existed.
+async function refreshStagedUploadReservation(key, reason, { client = db, graceHours = 24 } = {}) {
+  try {
+    const { rows } = await client.query(
+      `UPDATE storage_deletion_queue
+          SET not_before=NOW()+($3::numeric * INTERVAL '1 hour'),
+              deleted_at=NULL, attempts=0, last_error=NULL
+        WHERE storage_key=$1 AND reason=$2 RETURNING id`,
+      [key, reason, graceHours],
+    );
+    return rows.length === 1;
+  } catch (error) {
+    logger.warn('Failed to refresh staged upload reservation', { errorCode: error.code || 'storage_unavailable' });
+    return false;
+  }
+}
+
 // Tables and columns that may still point at a queued object. A key that is
 // referenced again (e.g. the owner re-selected it) is dropped from the queue.
 // Covers every profile-media column the upload paths can replace or clear,
@@ -120,9 +139,19 @@ const REFERENCE_CHECKS = [
   ['support_conversation_messages', 'attachment_url'],
 ];
 
-async function stillReferenced(key,client=db) {
+async function stillReferenced(key, client = db) {
   const { rows: restaurantReferences } = await client.query(`SELECT 1 FROM restaurant_staff_documents WHERE (storage_key=$1 OR encrypted_storage_key=$1) AND deleted_at IS NULL UNION ALL SELECT 1 FROM restaurant_sop_acknowledgements WHERE signature_storage_key=$1 LIMIT 1`, [key]);
   if (restaurantReferences.length) return true;
+  // New support uploads reserve their private key before writing. Keep any
+  // committed attachment, including evidence on an archived case; only an
+  // unreferenced reserved object can be removed after its grace period.
+  if (key.startsWith('restaurant-support-cases/')) {
+    const { rows: supportReferences } = await client.query(
+      "SELECT 1 FROM restaurant_support_case_attachments WHERE file_key = $1 OR file_url = 'private://' || $1 LIMIT 1",
+      [key],
+    );
+    if (supportReferences.length) return true;
+  }
   for (const [table, column] of REFERENCE_CHECKS) {
     const { rows } = await client.query(
       `SELECT 1 FROM ${table} WHERE ${column} LIKE '%' || $1 LIMIT 1`,
@@ -133,24 +162,27 @@ async function stillReferenced(key,client=db) {
   return false;
 }
 
-// Resume keys have a single durable reservation. Fence the worker with
-// the new-upload insert lock; snapshots copy only while their source profile
-// is SHARE-locked and still a visible reference. All held/unlinked app
-// pointers are real references regardless of legal state/user account.
-async function processCareerResumeReservation(row){
-  return withTransaction(db,async client=>{
-    const {rows:[locked]}=await client.query(`SELECT id,storage_key,reason FROM storage_deletion_queue
-      WHERE id=$1 AND storage_key=$2 AND deleted_at IS NULL AND not_before<=clock_timestamp() AND attempts<$3 FOR UPDATE`,
-      [row.id,row.storage_key,MAX_ATTEMPTS]);
-    if(!locked)return 'skipped';
-    if(await resumeReferenced(client,locked.storage_key)||await stillReferenced(locked.storage_key,client)){
-      await client.query('DELETE FROM storage_deletion_queue WHERE id=$1',[locked.id]);return 'kept';
+async function processReservedUpload(row) {
+  return withTransaction(db, async client => {
+    // Same exact reservation lock as the uploader. If its insert won, its
+    // committed reference will be visible before we can remove the object.
+    const { rows: locked } = await client.query(
+      `SELECT id, storage_key, reason FROM storage_deletion_queue
+        WHERE id=$1 AND storage_key=$2 AND deleted_at IS NULL
+          AND not_before <= clock_timestamp() AND attempts < $3 FOR UPDATE`,
+      [row.id, row.storage_key, MAX_ATTEMPTS],
+    );
+    if (!locked.length) return 'skipped';
+    const career=isCareerResumeQueue(row.storage_key,row.reason)||isCareerResumeQueue(locked[0].storage_key,locked[0].reason);
+    if ((career&&await resumeReferenced(client,row.storage_key))||await stillReferenced(row.storage_key, client)) {
+      await client.query('DELETE FROM storage_deletion_queue WHERE id=$1', [row.id]);
+      return 'kept';
     }
     await client.query("SET LOCAL idle_in_transaction_session_timeout = '5min'");
-    await storage.deleteFile(locked.storage_key);
-    await client.query('UPDATE storage_deletion_queue SET deleted_at=NOW(),last_error=NULL WHERE id=$1',[locked.id]);
+    await storage.deleteFile(row.storage_key);
+    await client.query('UPDATE storage_deletion_queue SET deleted_at=NOW(), last_error=NULL WHERE id=$1', [row.id]);
     return 'deleted';
-  },'career_resume_cleanup');
+  }, isCareerResumeQueue(row.storage_key,row.reason)?'career_resume_cleanup':'restaurant_support_attachment_cleanup');
 }
 
 async function processStorageDeletionQueue({ limit = 100 } = {}) {
@@ -166,9 +198,11 @@ async function processStorageDeletionQueue({ limit = 100 } = {}) {
   let deleted = 0; let kept = 0; let failed = 0;
   for (const row of rows) {
     try {
-      if(isCareerResumeQueue(row.storage_key,row.reason)){
-        const outcome=await processCareerResumeReservation(row);
-        if(outcome==='kept')kept++;if(outcome==='deleted')deleted++;continue;
+      if (row.storage_key.startsWith('restaurant-support-cases/')||isCareerResumeQueue(row.storage_key,row.reason)) {
+        const outcome = await processReservedUpload(row);
+        if (outcome === 'kept') kept += 1;
+        if (outcome === 'deleted') deleted += 1;
+        continue;
       }
       if (await stillReferenced(row.storage_key)) {
         await db.query('DELETE FROM storage_deletion_queue WHERE id = $1', [row.id]);
@@ -313,4 +347,4 @@ async function sweepOrphanedProfileMedia({ limit = 500, graceHours = 168 } = {})
   return { scanned, queued };
 }
 
-module.exports = { sweepEncryptedStaffShadows, enqueueStorageDeletion, processStorageDeletionQueue, sweepOrphanedProfileMedia, cleanupEnabled, resolveKey, MAX_ATTEMPTS };
+module.exports = { sweepEncryptedStaffShadows, enqueueStorageDeletion, refreshStagedUploadReservation, processStorageDeletionQueue, sweepOrphanedProfileMedia, cleanupEnabled, resolveKey, MAX_ATTEMPTS };

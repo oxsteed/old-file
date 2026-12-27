@@ -7,9 +7,9 @@ const cleanup=require('../services/storageCleanupService');
 const user='00000000-0000-4000-8000-000000000111',key='career-resumes/'+user+'/fixture.pdf';
 const old='career-resumes/'+user+'/old.pdf';
 const file={buffer:Buffer.from('%PDF synthetic'),size:14,originalname:'resume.pdf',detectedMime:'application/pdf'};
-const queue=jest.fn(async()=>true),upload=jest.fn(async k=>k),generate=jest.fn(()=>key);
+const queue=jest.fn(async()=>true),refresh=jest.fn(async()=>true),upload=jest.fn(async k=>k),generate=jest.fn(()=>key);
 const transaction=jest.fn(async(_pool,fn)=>fn(db));
-beforeEach(()=>{jest.clearAllMocks();queue.mockResolvedValue(true);upload.mockImplementation(async k=>k);generate.mockReturnValue(key);transaction.mockImplementation(async(_db,fn)=>fn(db));});
+beforeEach(()=>{jest.clearAllMocks();queue.mockResolvedValue(true);refresh.mockResolvedValue(true);upload.mockImplementation(async k=>k);generate.mockReturnValue(key);transaction.mockImplementation(async(_db,fn)=>fn(db));});
 test('reservation before external put, account and queue lock before profile update, old shared evidence retained',async()=>{
  const trace=[];
  queue.mockImplementation(async(k)=>{trace.push('reserve:'+k);return true;});
@@ -22,18 +22,19 @@ test('reservation before external put, account and queue lock before profile upd
   if(sql.includes('FROM career_profiles WHERE resume_storage_key')){trace.push('references');return{rows:[{}]};}
   return{rows:[]};
  });
- expect(await profile.saveResume(db,user,file,{uploadImpl:upload,generateKeyImpl:generate,enqueueDeletion:queue,transaction})).toEqual({has_resume:true,resume_filename:'resume.pdf'});
+ expect(await profile.saveResume(db,user,file,{uploadImpl:upload,generateKeyImpl:generate,enqueueDeletion:queue,refreshReservation:refresh,transaction})).toEqual({has_resume:true,resume_filename:'resume.pdf'});
  expect(trace).toEqual(['user','reserve:'+key,'put:'+key,'user','reservation','profile','update','references']);
  expect(queue).toHaveBeenCalledTimes(1);expect(storage.deleteFile).not.toHaveBeenCalled();
 });
 test('reservation durable failure stops provider; ambiguous commit requeues never directly deletes',async()=>{
  db.query.mockImplementation(async sql=>sql.includes('FROM users')?{rows:[{id:user}]}:{rows:[]});
  queue.mockResolvedValueOnce(false);
- await expect(profile.saveResume(db,user,file,{uploadImpl:upload,generateKeyImpl:generate,enqueueDeletion:queue,transaction})).rejects.toMatchObject({status:503});
+ await expect(profile.saveResume(db,user,file,{uploadImpl:upload,generateKeyImpl:generate,enqueueDeletion:queue,refreshReservation:refresh,transaction})).rejects.toMatchObject({status:503});
  expect(upload).not.toHaveBeenCalled();
  transaction.mockRejectedValueOnce(Error('lost commit acknowledgement'));
- await expect(profile.saveResume(db,user,file,{uploadImpl:upload,generateKeyImpl:generate,enqueueDeletion:queue,transaction})).rejects.toThrow('lost commit acknowledgement');
- expect(queue.mock.calls.slice(-2).map(([k,r])=>[k,r])).toEqual([[key,refs.RESERVED_REASON],[key,refs.RESERVED_REASON]]);
+ await expect(profile.saveResume(db,user,file,{uploadImpl:upload,generateKeyImpl:generate,enqueueDeletion:queue,refreshReservation:refresh,transaction})).rejects.toThrow('lost commit acknowledgement');
+ expect(refresh).toHaveBeenCalledTimes(1);expect(refresh).toHaveBeenCalledWith(key,refs.RESERVED_REASON,{client:db,graceHours:24});
+ expect(queue.mock.calls).toHaveLength(2);
  expect(storage.deleteFile).not.toHaveBeenCalled();
 });
 test('locked snapshot helper and reference query retain identity-unlinked legal holds; no fuzzy URL lookup',async()=>{
@@ -81,7 +82,7 @@ const pgliteModule=process.env.PGLITE_MODULE;
   await pg.exec(fs.readFileSync(path.join(__dirname,'../migrations/779_storage_deletion_queue.sql'),'utf8'));
   await q('INSERT INTO users VALUES($1,TRUE,NULL,NULL)',[user]);
   db.query.mockImplementation(q);db.connect.mockResolvedValue(client);
-  const options={uploadImpl:async k=>{objects.add(k);return k;},generateKeyImpl:()=>key,enqueueDeletion:cleanup.enqueueStorageDeletion,transaction:trans};
+  const options={uploadImpl:async k=>{objects.add(k);return k;},generateKeyImpl:()=>key,enqueueDeletion:cleanup.enqueueStorageDeletion,refreshReservation:cleanup.refreshStagedUploadReservation,transaction:trans};
   await profile.saveResume(db,user,file,options);
   const snap=await trans(db,async c=>{await refs.lockActiveUser(c,user);const s=await refs.loadResumeSnapshotProfile(c,user);
     await c.query("INSERT INTO career_applications(id,user_id,stage,legal_hold,retention_until,resume_storage_key) VALUES(1,$1,'hired',FALSE,CURRENT_DATE-1,$2),(2,NULL,'hired',TRUE,CURRENT_DATE-1,$2)",[user,s.resume_storage_key]);return s;});

@@ -16,7 +16,8 @@ const permissionsService = require('../services/permissionsService');
 const { logAdminAction } = require('../services/auditService');
 const { withTransaction } = require('../utils/transaction');
 const { processExternalRefund } = require('../services/externalRefundService');
-const { uploadFile, getSignedDownloadUrl, deleteFile, extractKeyFromStoredUrl } = require('../utils/storage');
+const { uploadFile, generateKey, getSignedDownloadUrl, extractKeyFromStoredUrl } = require('../utils/storage');
+const { enqueueStorageDeletion, refreshStagedUploadReservation } = require('../services/storageCleanupService');
 const logger = require('../utils/logger');
 
 const ISSUE_TYPES = new Set([
@@ -255,19 +256,19 @@ function isAdmin(req) {
   return req.isAdmin || req.isSuperAdmin || ['admin', 'super_admin'].includes(req.user?.role);
 }
 
-async function loadCase(client, caseId) {
+async function loadCase(client, caseId, { lock = false } = {}) {
   const { rows } = await client.query(
     `SELECT rsc.*, fr.display_name AS restaurant_name, fr.business_id
        FROM restaurant_support_cases rsc
        JOIN food_restaurants fr ON fr.id = rsc.restaurant_id
-      WHERE rsc.id = $1 AND rsc.archived_at IS NULL`,
+      WHERE rsc.id = $1 AND rsc.archived_at IS NULL${lock ? ' FOR SHARE OF rsc' : ''}`,
     [caseId]
   );
   return rows[0] || null;
 }
 
-async function assertCaseCustomer(client, caseId, userId) {
-  const supportCase = await loadCase(client, caseId);
+async function assertCaseCustomer(client, caseId, userId, options) {
+  const supportCase = await loadCase(client, caseId, options);
   if (!supportCase || supportCase.customer_user_id !== userId) {
     throw new AppError('Support case not found', 404, 'case_not_found');
   }
@@ -764,6 +765,7 @@ exports.addCustomerMessage = async (req, res, next) => {
 
 exports.addAttachment = async (req, res, next) => {
   let uploadedKey = null;
+  let reserved = false;
   try {
     const caseId = parsePositiveInt(req.params.caseId);
     // Upload-only attachments: a pasted fileUrl bypasses the upload
@@ -781,8 +783,19 @@ exports.addAttachment = async (req, res, next) => {
     if (!req.file) {
       throw new AppError('Validation failed', 400, 'validation_failed', { file: 'An uploaded file is required' });
     }
-    uploadedKey = await uploadFile(req.file.buffer, 'restaurant-support-cases', req.file.originalname, req.file.mimetype);
-    if (!uploadedKey) {
+    // Do not allocate or write external storage for a case the requester
+    // cannot access. Recheck under a row lock before inserting below.
+    await assertCaseCustomer(pool, caseId, req.user.id);
+    uploadedKey = generateKey('restaurant-support-cases', req.file.originalname, req.file.buffer);
+    // Reserve reference-aware cleanup before the possibly ambiguous object
+    // write and DB commit. A failed or uncertain request must never directly
+    // delete an object that a committed support attachment may reference.
+    if (!(await enqueueStorageDeletion(uploadedKey, 'restaurant-support-attachment-staged', { graceHours: 24 }))) {
+      throw new AppError('Upload temporarily unavailable', 503, 'upload_failed');
+    }
+    reserved = true;
+    if (await uploadFile(uploadedKey, req.file.buffer, req.file.detectedMime || req.file.mimetype,
+      { originalName: normalizeString(req.file.originalname, 255) }) !== uploadedKey) {
       throw new AppError('Validation failed', 400, 'validation_failed', { file: 'The file could not be stored' });
     }
     // Support-URL re-mint on read: store the key, not a long-lived signed
@@ -792,8 +805,15 @@ exports.addAttachment = async (req, res, next) => {
     // response still carries a usable fresh URL, minted here for this
     // response only and never stored.
     const result = await withTransaction(pool, async (client) => {
-      // Authorize inside the same transaction as the insert.
-      const supportCase = await assertCaseCustomer(client, caseId, req.user.id);
+      // Fence the reservation against the cleanup worker. An expired or
+      // already-processed reservation cannot authorize a new attachment.
+      const { rows: reservation } = await client.query(
+        `SELECT id FROM storage_deletion_queue
+          WHERE storage_key = $1 AND reason = $2 AND deleted_at IS NULL AND not_before > clock_timestamp()
+          FOR UPDATE`, [uploadedKey, 'restaurant-support-attachment-staged']);
+      if (!reservation.length) throw new AppError('Upload temporarily unavailable', 503, 'upload_failed');
+      // Reauthorize and hold the live case row until the insert commits.
+      const supportCase = await assertCaseCustomer(client, caseId, req.user.id, { lock: true });
       const { rows: [attachment] } = await client.query(
         `INSERT INTO restaurant_support_case_attachments
            (case_id, uploaded_by_user_id, file_key, file_url, file_type, file_name, file_size, attachment_type)
@@ -827,15 +847,11 @@ exports.addAttachment = async (req, res, next) => {
     }
     res.status(201).json({ attachment: responseAttachment });
   } catch (err) {
-    if (uploadedKey) {
-      await deleteFile(uploadedKey).catch((cleanupError) => {
-        logger.warn('Failed to clean up failed case attachment', {
-          caseId: req.params.caseId,
-          key: uploadedKey,
-          error: cleanupError.message,
-        });
-      });
-    }
+    // Refresh the delayed reservation after a failed/uncertain or very
+    // late upload. The cleanup worker still rechecks durable references.
+    // A process death after an exceptionally delayed remote put needs an
+    // aged-object reconciliation, never a direct delete here.
+    if (reserved && uploadedKey) await refreshStagedUploadReservation(uploadedKey, 'restaurant-support-attachment-staged', { graceHours: 24 });
     next(err);
   }
 };

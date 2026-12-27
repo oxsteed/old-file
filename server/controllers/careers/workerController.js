@@ -16,7 +16,7 @@ const { factsForViewer, computeFacts } = require('../../services/careers/profile
 const { extractProfileSkills } = require('../../services/careers/extract');
 const { bool } = require('../../services/careers/validation');
 const storage = require('../../utils/storage');
-const { enqueueStorageDeletion } = require('../../services/storageCleanupService');
+const { enqueueStorageDeletion, refreshStagedUploadReservation } = require('../../services/storageCleanupService');
 
 const idParam = (value, label = 'Not found') => {
   if (!/^\d+$/.test(String(value))) throw new AppError(label, 404, 'not_found');
@@ -58,7 +58,7 @@ exports.accessLog = handle(async (req, res) => {
 exports.uploadResume = handle(async (req, res) => {
   const user = requireUser(req);
   const file = req.file || (req.files && req.files[0]);
-  const result = await profileSvc.saveResume(pool, user.id, file, { uploadImpl: storage.uploadFile, generateKeyImpl: storage.generateKey, enqueueDeletion: enqueueStorageDeletion });
+  const result = await profileSvc.saveResume(pool, user.id, file, { uploadImpl: storage.uploadFile, generateKeyImpl: storage.generateKey, enqueueDeletion: enqueueStorageDeletion, refreshReservation:refreshStagedUploadReservation });
   res.status(201).json(result);
 });
 

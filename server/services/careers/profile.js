@@ -154,7 +154,7 @@ async function accessLog(db, userId) {
 }
 
 /** POST /me/profile/resume. PDF or DOCX up to 5 MB, already virus-scanned. */
-async function saveResume(db, userId, file, { uploadImpl, generateKeyImpl, enqueueDeletion, transaction=withTransaction }) {
+async function saveResume(db, userId, file, { uploadImpl, generateKeyImpl, enqueueDeletion, refreshReservation, transaction=withTransaction }) {
   if (!file || !file.buffer) throw new AppError('Validation failed', 400, 'validation_failed', { resume: 'Choose a file' });
   const mime = String(file.detectedMime || file.mimetype || '').toLowerCase();
   if (!RESUME_MIMES.has(mime)) throw new AppError('Validation failed', 400, 'validation_failed', { resume: 'Upload a PDF or DOCX' });
@@ -186,7 +186,7 @@ async function saveResume(db, userId, file, { uploadImpl, generateKeyImpl, enque
     },'career_resume_upload');
   }catch(err){
     // Commit acknowledgement may be lost; never directly delete the key.
-    await enqueueDeletion(key,RESERVED_REASON,{client:db,graceHours:24});
+    await refreshReservation(key,RESERVED_REASON,{client:db,graceHours:24});
     throw err;
   }
 }
