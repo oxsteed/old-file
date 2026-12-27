@@ -98,3 +98,11 @@ test('HQ escalation contact is hydrated only for authorized HQ; operator path pr
   resetMocks();mockQuery.mockResolvedValueOnce({rows:[{id:app,status:'launched',owner_user_id:operator}]}).mockResolvedValueOnce({rows:[{...base,escalated_by_email:null}]});
   const member=res();await franchise.listEscalations({params:{id:app},query:{},user:{role:'customer',id:operator}},member);const result=member.json.mock.calls[0][0];expect(result.escalations[0]).toMatchObject({escalated_by_name:'Fixture Actor'});expect(result.escalations[0]).not.toHaveProperty('escalated_by_email');expect(mockQuery.mock.calls[1][0]).toContain('NULL::text AS escalated_by_email');expect(mockQuery.mock.calls[1][0]).not.toMatch(/u\.email|email_encrypted|email_blind_index/);
 });
+
+test('territory case and history unions use display labels without any canonical email projection or decryption', async () => {
+  const franchise=require('../controllers/franchiseController');const operator=generateUserId();
+  const req={params:{id:app},query:{limit:10},user:{id:operator,role:'customer'}};const res=()=>({status:jest.fn().mockReturnThis(),json:jest.fn().mockReturnThis()});
+  mockQuery.mockImplementation(async(sql)=>sql.includes('SELECT id, applicant_user_id, owner_user_id, status')?{rows:[{id:app,status:'launched',owner_user_id:operator}]}:sql.includes('COUNT(*)::int AS total')?{rows:[{total:0}]}:{rows:[]});
+  const cases=res();await franchise.listTerritoryCases(req,cases);expect(cases.json).toHaveBeenCalled();const caseSql=mockQuery.mock.calls.filter(([sql])=>sql.includes("'training_escalation' AS kind"));expect(caseSql.length).toBeGreaterThanOrEqual(2);for(const [sql,params] of caseSql){expect(sql).not.toMatch(/\b\w+\.email\b|email_encrypted|email_blind_index/);expect(params[0]).toBe(app);}
+  mockQuery.mockClear();const history=res();await franchise.getSupportHistory(req,history);expect(history.json).toHaveBeenCalled();const historySql=mockQuery.mock.calls.filter(([sql])=>sql.includes("'ticket_reply' AS kind"));expect(historySql).toHaveLength(2);for(const [sql,params] of historySql){expect(sql).not.toMatch(/\b\w+\.email\b|email_encrypted|email_blind_index/);expect(params[0]).toBe(app);}
+});

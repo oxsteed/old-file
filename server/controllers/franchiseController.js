@@ -10070,6 +10070,15 @@ function parseCaseListQuery(req) {
 // true-total count so the two can never drift apart. $1 is the
 // application id; the outer aliases (kind, status, location_id) are
 // what the filter conditions reference.
+// Case/history feeds are shared with territory operators. Actor labels are
+// not contact fields: strict mode retains names and uses a neutral fallback,
+// avoiding whole-history decryption and accidental email disclosure.
+function feedActorLabel(alias, fallback = 'NULL') {
+  const name = `NULLIF(CONCAT_WS(' ', ${alias}.first_name, ${alias}.last_name), '')`;
+  return contactRead.encrypted
+    ? `COALESCE(${name}, ${fallback})`
+    : `COALESCE(${name}, ${alias}.email${fallback === 'NULL' ? '' : `, ${fallback}`})`;
+}
 function territoryCasesUnionSql() {
   return `SELECT
          CASE WHEN t.category = 'policy_question' THEN 'policy_question' ELSE 'ticket' END AS kind,
@@ -10097,7 +10106,7 @@ function territoryCasesUnionSql() {
          l.name AS location_name,
          NULL::int AS ticket_number,
          NULL AS priority,
-         COALESCE(NULLIF(CONCAT_WS(' ', u.first_name, u.last_name), ''), u.email) AS actor_name
+         ${feedActorLabel('u')} AS actor_name
          FROM franchise_training_escalations e
          LEFT JOIN franchise_training_assignments a ON a.id = e.assignment_id
          LEFT JOIN franchise_locations l ON l.id = COALESCE(e.location_id, a.location_id)
@@ -10106,7 +10115,7 @@ function territoryCasesUnionSql() {
        UNION ALL
        SELECT 'handoff' AS kind,
          h.id AS id,
-         ('Handoff to ' || COALESCE(NULLIF(CONCAT_WS(' ', inc.first_name, inc.last_name), ''), inc.email)) AS title,
+         ('Handoff to ' || ${contactRead.encrypted ? feedActorLabel('inc', "'Member'") : feedActorLabel('inc')}) AS title,
          h.reason AS summary,
          h.status AS status,
          h.created_at AS created_at,
@@ -10114,7 +10123,7 @@ function territoryCasesUnionSql() {
          NULL AS location_name,
          NULL::int AS ticket_number,
          NULL AS priority,
-         COALESCE(NULLIF(CONCAT_WS(' ', out.first_name, out.last_name), ''), out.email) AS actor_name
+         ${feedActorLabel('out')} AS actor_name
          FROM franchise_handoffs h
          LEFT JOIN users inc ON inc.id = h.incoming_operator_id
          LEFT JOIN users out ON out.id = h.outgoing_operator_id
@@ -10130,7 +10139,7 @@ function territoryCasesUnionSql() {
          NULL AS location_name,
          NULL::int AS ticket_number,
          NULL AS priority,
-         COALESCE(NULLIF(CONCAT_WS(' ', bu.first_name, bu.last_name), ''), bu.email) AS actor_name
+         ${feedActorLabel('bu')} AS actor_name
          FROM franchise_ops_appointment_slots s
          LEFT JOIN users bu ON bu.id = s.booked_by
         WHERE s.application_id = $1
@@ -10145,7 +10154,7 @@ function territoryCasesUnionSql() {
          l.name AS location_name,
          t.case_number AS ticket_number,
          t.priority AS priority,
-         COALESCE(NULLIF(CONCAT_WS(' ', u.first_name, u.last_name), ''), u.email) AS actor_name
+         ${feedActorLabel('u')} AS actor_name
          FROM franchise_ticket_escalations e
          JOIN support_conversations t ON t.id = e.ticket_id
          LEFT JOIN franchise_locations l ON l.id = t.franchise_location_id
@@ -10162,7 +10171,7 @@ function territoryCasesUnionSql() {
          l.name AS location_name,
          t.case_number AS ticket_number,
          t.priority AS priority,
-         COALESCE(NULLIF(CONCAT_WS(' ', u.first_name, u.last_name), ''), u.email) AS actor_name
+         ${feedActorLabel('u')} AS actor_name
          FROM franchise_corrective_actions a
          JOIN support_conversations t ON t.id = a.ticket_id
          LEFT JOIN franchise_locations l ON l.id = t.franchise_location_id
@@ -10368,7 +10377,7 @@ function supportHistoryUnionSql() {
          ('#' || t.case_number || ' — ' || t.subject) AS title,
          LEFT(m.content, 300) AS summary,
          t.id AS ref_id, t.case_number AS ticket_number,
-         COALESCE(NULLIF(CONCAT_WS(' ', mu.first_name, mu.last_name), ''), mu.email, 'Support') AS actor_name,
+         ${feedActorLabel('mu', "'Support'")} AS actor_name,
          NULL::timestamptz AS starts_at
          FROM support_conversation_messages m
          JOIN support_conversations t ON t.id = m.conversation_id
@@ -10385,7 +10394,7 @@ function supportHistoryUnionSql() {
          ('#' || t.case_number || ' — ' || t.subject) AS title,
          e.reason AS summary,
          t.id AS ref_id, t.case_number AS ticket_number,
-         COALESCE(NULLIF(CONCAT_WS(' ', u.first_name, u.last_name), ''), u.email) AS actor_name,
+         ${feedActorLabel('u')} AS actor_name,
          NULL::timestamptz AS starts_at
          FROM franchise_ticket_escalations e
          JOIN support_conversations t ON t.id = e.ticket_id
@@ -10397,7 +10406,7 @@ function supportHistoryUnionSql() {
          COALESCE(e.module_title, a.module_title) AS title,
          e.reason AS summary,
          e.id AS ref_id, NULL::int AS ticket_number,
-         COALESCE(NULLIF(CONCAT_WS(' ', u.first_name, u.last_name), ''), u.email) AS actor_name,
+         ${feedActorLabel('u')} AS actor_name,
          NULL::timestamptz AS starts_at
          FROM franchise_training_escalations e
          LEFT JOIN franchise_training_assignments a ON a.id = e.assignment_id
@@ -10409,7 +10418,7 @@ function supportHistoryUnionSql() {
          COALESCE(e.module_title, a.module_title) AS title,
          e.resolution AS summary,
          e.id AS ref_id, NULL::int AS ticket_number,
-         COALESCE(NULLIF(CONCAT_WS(' ', u.first_name, u.last_name), ''), u.email) AS actor_name,
+         ${feedActorLabel('u')} AS actor_name,
          NULL::timestamptz AS starts_at
          FROM franchise_training_escalations e
          LEFT JOIN franchise_training_assignments a ON a.id = e.assignment_id
@@ -10421,7 +10430,7 @@ function supportHistoryUnionSql() {
          COALESCE(s.title, 'Operations appointment') AS title,
          NULL AS summary,
          s.id AS ref_id, NULL::int AS ticket_number,
-         COALESCE(NULLIF(CONCAT_WS(' ', u.first_name, u.last_name), ''), u.email) AS actor_name,
+         ${feedActorLabel('u')} AS actor_name,
          s.starts_at AS starts_at
          FROM franchise_ops_appointment_slots s
          LEFT JOIN users u ON u.id = s.booked_by
@@ -10432,7 +10441,7 @@ function supportHistoryUnionSql() {
          COALESCE(s.title, 'Operations appointment') AS title,
          NULL AS summary,
          s.id AS ref_id, NULL::int AS ticket_number,
-         COALESCE(NULLIF(CONCAT_WS(' ', u.first_name, u.last_name), ''), u.email) AS actor_name,
+         ${feedActorLabel('u')} AS actor_name,
          s.starts_at AS starts_at
          FROM franchise_ops_appointment_slots s
          LEFT JOIN users u ON u.id = s.confirmed_by
@@ -10443,7 +10452,7 @@ function supportHistoryUnionSql() {
          COALESCE(s.title, 'Operations appointment') AS title,
          s.cancel_reason AS summary,
          s.id AS ref_id, NULL::int AS ticket_number,
-         COALESCE(NULLIF(CONCAT_WS(' ', u.first_name, u.last_name), ''), u.email) AS actor_name,
+         ${feedActorLabel('u')} AS actor_name,
          s.starts_at AS starts_at
          FROM franchise_ops_appointment_slots s
          LEFT JOIN users u ON u.id = s.cancelled_by
@@ -10454,7 +10463,7 @@ function supportHistoryUnionSql() {
          COALESCE(s.title, 'Operations appointment') AS title,
          NULL AS summary,
          s.id AS ref_id, NULL::int AS ticket_number,
-         COALESCE(NULLIF(CONCAT_WS(' ', u.first_name, u.last_name), ''), u.email) AS actor_name,
+         ${feedActorLabel('u')} AS actor_name,
          s.starts_at AS starts_at
          FROM franchise_ops_appointment_slots s
          LEFT JOIN users u ON u.id = s.completed_by
@@ -10465,7 +10474,7 @@ function supportHistoryUnionSql() {
          a.title AS title,
          ('#' || t.case_number) AS summary,
          a.id AS ref_id, t.case_number,
-         COALESCE(NULLIF(CONCAT_WS(' ', u.first_name, u.last_name), ''), u.email) AS actor_name,
+         ${feedActorLabel('u')} AS actor_name,
          NULL::timestamptz AS starts_at
          FROM franchise_corrective_actions a
          JOIN support_conversations t ON t.id = a.ticket_id
@@ -10477,7 +10486,7 @@ function supportHistoryUnionSql() {
          a.title AS title,
          a.review_reason AS summary,
          a.id AS ref_id, t.case_number,
-         COALESCE(NULLIF(CONCAT_WS(' ', u.first_name, u.last_name), ''), u.email) AS actor_name,
+         ${feedActorLabel('u')} AS actor_name,
          NULL::timestamptz AS starts_at
          FROM franchise_corrective_actions a
          JOIN support_conversations t ON t.id = a.ticket_id
@@ -10490,7 +10499,7 @@ function supportHistoryUnionSql() {
          ('#' || t.case_number || ' — ' || t.subject) AS title,
          NULL AS summary,
          r.id AS ref_id, t.case_number,
-         COALESCE(NULLIF(CONCAT_WS(' ', u.first_name, u.last_name), ''), u.email) AS actor_name,
+         ${feedActorLabel('u')} AS actor_name,
          NULL::timestamptz AS starts_at
          FROM franchise_remediations r
          JOIN support_conversations t ON t.id = r.ticket_id
@@ -10502,7 +10511,7 @@ function supportHistoryUnionSql() {
          COALESCE(e.file_name, 'Evidence') AS title,
          e.note AS summary,
          e.id AS ref_id, t.case_number,
-         COALESCE(NULLIF(CONCAT_WS(' ', u.first_name, u.last_name), ''), u.email) AS actor_name,
+         ${feedActorLabel('u')} AS actor_name,
          NULL::timestamptz AS starts_at
          FROM franchise_action_evidence e
          JOIN support_conversations t ON t.id = e.ticket_id
@@ -10514,7 +10523,7 @@ function supportHistoryUnionSql() {
          'Operator handoff initiated' AS title,
          h.reason AS summary,
          h.id AS ref_id, NULL::int AS ticket_number,
-         COALESCE(NULLIF(CONCAT_WS(' ', u.first_name, u.last_name), ''), u.email) AS actor_name,
+         ${feedActorLabel('u')} AS actor_name,
          NULL::timestamptz AS starts_at
          FROM franchise_handoffs h
          LEFT JOIN users u ON u.id = h.outgoing_operator_id
@@ -10527,7 +10536,7 @@ function supportHistoryUnionSql() {
          'Operator handoff decided' AS title,
          h.decision_reason AS summary,
          h.id AS ref_id, NULL::int AS ticket_number,
-         COALESCE(NULLIF(CONCAT_WS(' ', u.first_name, u.last_name), ''), u.email) AS actor_name,
+         ${feedActorLabel('u')} AS actor_name,
          NULL::timestamptz AS starts_at
          FROM franchise_handoffs h
          LEFT JOIN users u ON u.id = h.decided_by
@@ -10539,7 +10548,7 @@ function supportHistoryUnionSql() {
          'Territory access removed' AS title,
          r.reason AS summary,
          r.id AS ref_id, NULL::int AS ticket_number,
-         COALESCE(NULLIF(CONCAT_WS(' ', u.first_name, u.last_name), ''), u.email) AS actor_name,
+         ${feedActorLabel('u')} AS actor_name,
          NULL::timestamptz AS starts_at
          FROM franchise_access_removals r
          LEFT JOIN users u ON u.id = r.removed_by
@@ -10550,7 +10559,7 @@ function supportHistoryUnionSql() {
          al.event_summary AS title,
          NULL AS summary,
          md5(al.id::text)::uuid AS ref_id, NULL::int AS ticket_number,
-         COALESCE(NULLIF(CONCAT_WS(' ', u.first_name, u.last_name), ''), u.email) AS actor_name,
+         ${feedActorLabel('u')} AS actor_name,
          NULL::timestamptz AS starts_at
          FROM franchise_activity_log al
          LEFT JOIN users u ON u.id = al.actor_id
