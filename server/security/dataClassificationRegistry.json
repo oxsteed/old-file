@@ -9,18 +9,18 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1722,
-   "columns": 20977,
+   "tables": 1723,
+   "columns": 20979,
    "jsonbColumns": 553,
    "byClass": {
-    "O1": 14962,
+    "O1": 14963,
     "S1": 340,
     "S3": 4508,
-    "S2": 1167
+    "S2": 1168
    },
    "byProtection": {
-    "plaintext-justified": 14962,
-    "encrypted": 123,
+    "plaintext-justified": 14963,
+    "encrypted": 124,
     "plaintext-debt": 5613,
     "hashed": 276,
     "never-stored": 3
@@ -35502,6 +35502,18 @@
     "O1",
     "plaintext-justified",
     "Public-by-design published field (display name, slug, menu, listing) shown to other users by product design."
+   ]
+  },
+  "public.credit_card_shipping_address_private": {
+   "card_id": [
+    "O1",
+    "plaintext-justified",
+    "Operational physical card FK; inherits parent deletion and holds no address value"
+   ],
+   "shipping_address_encrypted": [
+    "S2",
+    "encrypted",
+    "Source-disabled exact private physical card shipping JSONB address-purpose envelope, card and customer AAD; legacy source remains debt"
    ]
   },
   "public.credit_cashback_config": {
