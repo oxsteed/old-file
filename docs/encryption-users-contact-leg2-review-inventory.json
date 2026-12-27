@@ -330,7 +330,7 @@
     "wildcardHint": true
   },
   "controllers/conversationAssignmentController.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -340,7 +340,7 @@
     "wildcardHint": true
   },
   "controllers/conversationsAdminController.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -935,17 +935,17 @@
     "wildcardHint": true
   },
   "controllers/supportAgentsController.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
   "controllers/supportCallbackController.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
   "controllers/supportChatController.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": false
   },
@@ -960,12 +960,12 @@
     "wildcardHint": true
   },
   "controllers/supportFollowUpReminderController.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": false
   },
   "controllers/supportQualityController.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": true,
     "wildcardHint": false
   },
