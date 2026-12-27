@@ -10,19 +10,19 @@
   ],
   "summary": {
    "tables": 1711,
-   "columns": 20936,
+   "columns": 20942,
    "jsonbColumns": 553,
    "byClass": {
-    "O1": 14938,
+    "O1": 14941,
     "S1": 340,
     "S3": 4508,
-    "S2": 1150
+    "S2": 1153
    },
    "byProtection": {
-    "plaintext-justified": 14938,
-    "encrypted": 111,
+    "plaintext-justified": 14941,
+    "encrypted": 113,
     "plaintext-debt": 5613,
-    "hashed": 271,
+    "hashed": 272,
     "never-stored": 3
    }
   }
@@ -107570,6 +107570,11 @@
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
    ],
+   "content_encryption_version": [
+    "O1",
+    "plaintext-justified",
+    "Closed v2 envelope presence/version marker; no content"
+   ],
    "conversation_id": [
     "O1",
     "plaintext-justified",
@@ -107584,6 +107589,11 @@
     "S2",
     "plaintext-debt",
     "phase-messages/phase2-personal: user-authored content, field-encrypt"
+   ],
+   "draft_content_encrypted": [
+    "S2",
+    "encrypted",
+    "V2 staged support draft reply body, row/business/conversation/language/requester binding"
    ],
    "id": [
     "O1",
@@ -107604,6 +107614,26 @@
     "S2",
     "plaintext-debt",
     "phase-messages/phase2-personal: user-authored content, field-encrypt"
+   ],
+   "source_content_blind_index": [
+    "S2",
+    "hashed",
+    "Scope-bound dedicated candidate generation HMAC for exact source cache; full decrypted match verification"
+   ],
+   "source_content_encrypted": [
+    "S2",
+    "encrypted",
+    "V2 staged support draft source body, row/business/conversation/language/requester binding"
+   ],
+   "source_content_index_generation": [
+    "O1",
+    "plaintext-justified",
+    "Public opaque blind-index generation identifier; no body content"
+   ],
+   "source_content_index_probe": [
+    "O1",
+    "plaintext-justified",
+    "Opaque keyed HMAC of fixed public generation probe; no body or contact content"
    ],
    "status": [
     "O1",

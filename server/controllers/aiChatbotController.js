@@ -10,6 +10,7 @@ const WebSocketService = require('../services/websocketService');
 const { logAdminAction } = require('../services/auditService');
 const { withTransaction } = require('../utils/transaction');
 const { sendNotification } = require('../services/notificationService');
+const draftEncryption = require('../security/supportAiDraftBodyEncryption');
 
 const SUPPORTED_LANGUAGES = new Set(['en', 'es', 'fr', 'ht', 'ar']);
 
@@ -74,22 +75,13 @@ async function sendMessage(req, res) {
         // requested_by. Two staff drafting the same reply used to pay for
         // two identical generations; the INSERT below still records who
         // requested the draft, but the lookup reuses it across staff.
-        const cached = await client.query(`SELECT * FROM support_ai_reply_drafts
-          WHERE business_id=$1 AND conversation_id=$2
-            AND md5(source_content)=md5($3) AND source_content=$3 AND language=$4 AND status='pending'
-            AND created_at>NOW()-INTERVAL '24 hours' ORDER BY created_at DESC LIMIT 1`,
-          [businessId,conversationId,String(content).trim(),selectedLanguage]);
-        if (cached.rows.length) return cached.rows[0];
-      const { text: response, model: aiModel } = await callAiSupportDraft(String(content).trim(), selectedLanguage);
-      const inserted = await client.query(
-        `INSERT INTO support_ai_reply_drafts
-         (business_id, conversation_id, requested_by, source_content, draft_content, language, ai_model)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)
-         RETURNING id, business_id, conversation_id, requested_by, source_content,
-                   draft_content, language, ai_model, status, created_at, updated_at`,
-        [businessId, conversationId, req.user.id, String(content).trim(), response, selectedLanguage, aiModel]
-      );
-        return inserted.rows[0];
+        const scope={business_id:businessId,conversation_id:conversationId,language:selectedLanguage};
+        const source=String(content).trim();
+        const cached=await draftEncryption.findCached(client,scope,source);
+        if(cached)return cached;
+        const { text: response, model: aiModel } = await callAiSupportDraft(source, selectedLanguage);
+        return draftEncryption.insertDraft(client,{...scope,requested_by:req.user.id,
+          source_content:source,draft_content:response,ai_model:aiModel});
       }, 'support_draft_generate');
       const draft = { rows: [draftRow] };
       await logAdminAction({
@@ -125,15 +117,15 @@ async function applyDraft(req, res) {
 
     const result = await withTransaction(pool, async (client) => {
       const draftResult = await client.query(
-        `SELECT d.*, c.status AS conversation_status, c.customer_id, c.agent_id
+        `SELECT ${draftEncryption.projection('d')}, c.status AS conversation_status, c.customer_id, c.agent_id
          FROM support_ai_reply_drafts d
-         JOIN support_conversations c ON c.id = d.conversation_id
+         JOIN support_conversations c ON c.id = d.conversation_id${draftEncryption.scopeJoinForRead()}
          WHERE d.id = $1 AND d.business_id = $2
          FOR UPDATE`,
         [draftId, businessId]
       );
       if (!draftResult.rows.length) return { notFound: true };
-      const draft = draftResult.rows[0];
+      let draft = draftResult.rows[0];
       const conversation = {
         id: draft.conversation_id,
         business_id: businessId,
@@ -143,6 +135,7 @@ async function applyDraft(req, res) {
       if (!(await authorizeBusinessConversation(req, conversation))) return { forbidden: true };
       if (draft.status !== 'pending') return { invalidState: true, status: draft.status };
       if (['resolved', 'closed', 'merged'].includes(draft.conversation_status)) return { closed: true };
+      draft=draftEncryption.presentForApply(draft);
 
       const messageResult = await client.query(
         `INSERT INTO support_conversation_messages
@@ -228,9 +221,9 @@ async function discardDraft(req, res) {
     const { businessId, draftId } = req.params;
     if (req.user.role === 'customer') return sendError(res, 403, 'Only support staff can discard AI drafts');
     const draftResult = await query(
-      `SELECT d.*, c.customer_id, c.agent_id
+      `SELECT ${draftEncryption.draftProjectionForDiscard('d')}, c.customer_id, c.agent_id
        FROM support_ai_reply_drafts d
-       JOIN support_conversations c ON c.id = d.conversation_id
+       JOIN support_conversations c ON c.id = d.conversation_id${draftEncryption.scopeJoinForRead()}
        WHERE d.id = $1 AND d.business_id = $2`,
       [draftId, businessId]
     );
