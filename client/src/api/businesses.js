@@ -170,7 +170,12 @@ export const deleteBusinessClient       = (id, clientId) =>
   api.delete(`/businesses/${id}/clients/${clientId}`).then(r => r.data);
 
 // ── Vortex tokens ─────────────────────────────────────────────────────────────
-export const listVortexTokens    = (bizId)               => api.get(`/businesses/${bizId}/vortex-tokens`).then(r => r.data?.tokens || []);
+export const listVortexTokens    = (bizId, { strict = false } = {}) =>
+  api.get(`/businesses/${bizId}/vortex-tokens`).then(r => {
+    const rows = r.data?.tokens;
+    if (strict && (!Array.isArray(rows) || rows.some(row => !row || row.id == null || typeof row.status !== 'string'))) throw new Error('Invalid team token list');
+    return rows || [];
+  });
 export const generateVortexToken = (bizId, payload)      => api.post(`/businesses/${bizId}/vortex-tokens`, payload).then(r => r.data?.token);
 export const revokeVortexToken   = (bizId, tokenId)      => api.delete(`/businesses/${bizId}/vortex-tokens/${tokenId}`).then(r => r.data);
 export const redeemVortexToken   = (token)               => api.post('/businesses/vortex/redeem', { token }).then(r => r.data);

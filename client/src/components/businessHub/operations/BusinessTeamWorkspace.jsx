@@ -1,6 +1,9 @@
 import { lazy, Suspense, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import toast from 'react-hot-toast';
+import BusinessWorkspaceDialog from '../BusinessWorkspaceDialog';
+import '../../../styles/BusinessTeamSecondary.css';
 import SectionLoadError from '../../SectionLoadError';
 import { formatDate } from '../../../lib/format';
 
@@ -42,7 +45,7 @@ export default function BusinessTeamWorkspace({
       }
       setCopiedTokenId(tokenId);
       setTimeout(() => setCopiedTokenId(prev => prev === tokenId ? null : prev), 1500);
-    });
+    }).catch(() => toast.error(t('common.failed')));
   }
 
   const STATUS_COLOR = { active: '#4ade80', used: '#94a3b8', expired: '#f97316', revoked: '#ef4444' };
@@ -59,10 +62,10 @@ export default function BusinessTeamWorkspace({
 
   return (
     <div className="bh-team">
-      {Object.values(teamSectionErrors).some(Boolean) && (
+      {Object.entries(teamSectionErrors).some(([key, failed]) => failed && (!showVortexAccess || !['tokens','codes'].includes(key))) && (
         <SectionLoadError compact onRetry={onRetryTeam} />
       )}
-      {isOwner && businessId && <Suspense fallback={null}><RoleTemplates businessId={businessId}/></Suspense>}
+      {isOwner && businessId && <Suspense fallback={<p className="bh-team-secondary-state" role="status">{t('common.loading')}</p>}><RoleTemplates businessId={businessId}/></Suspense>}
 
       {/* ── Pending invitations received by the logged-in user ─────────── */}
       {invitations.length > 0 && (
@@ -122,10 +125,12 @@ export default function BusinessTeamWorkspace({
         <p className="bh-team-vortex-desc">
           {t('businessHub.accessCodeDesc')}
         </p>
+        {teamSectionErrors.codes ? <SectionLoadError compact onRetry={onRetryTeam} /> : <>
         <div className="bh-team-vortex-gen">
           <select
             className="bh-select"
             value={accessCodeForm.role}
+            aria-label={t('businessHub.colRole')}
             onChange={e => onAccessCodeFormChange({ role: e.target.value })}
           >
             <option value="employee">{t('businessHub.roleEmployee')}</option>
@@ -138,6 +143,7 @@ export default function BusinessTeamWorkspace({
             type="text"
             value={accessCodeForm.label}
             placeholder={t('businessHub.accessCodeLabelPlaceholder')}
+            aria-label={t('businessHub.accessCodeLabelPlaceholder')}
             onChange={e => onAccessCodeFormChange({ label: e.target.value })}
           />
           <label className="bh-vortex-approval-toggle">
@@ -171,6 +177,7 @@ export default function BusinessTeamWorkspace({
           </button>
         </div>
 
+        {accessCodes.length === 0 && <p className="bh-team-secondary-state">{t('common.noResults')}</p>}
         {accessCodes.length > 0 && (
           <div className="bh-vortex-tokens">
             {accessCodes.map(code => (
@@ -222,13 +229,12 @@ export default function BusinessTeamWorkspace({
             ))}
           </div>
         )}
+        </>}
           </div>
 
           {/* ── Show-once: new/rotated code secret (never shown again) ──────── */}
           {showOnceCode && (
-            <div className="bh-modal-overlay" onClick={e => e.target === e.currentTarget && onDismissShowOnceCode()}>
-              <div className="bh-modal">
-                <h2>{t('businessHub.showOnceTitle')}</h2>
+            <BusinessWorkspaceDialog title={t('businessHub.showOnceTitle')} onClose={onDismissShowOnceCode}>
                 <p>{t('businessHub.showOnceDesc')}</p>
                 <div className="bh-show-once-code-row">
                   <code className="bh-vortex-code bh-vortex-code-strong bh-show-once-code">{showOnceCode.code}</code>
@@ -249,12 +255,11 @@ export default function BusinessTeamWorkspace({
                   </p>
                 )}
                 <div className="bh-modal-actions">
-                  <button className="bh-btn primary" onClick={onDismissShowOnceCode} data-track="ui.83b215c0c9.73">
+                  <button type="button" className="bh-btn primary" data-workspace-dialog-cancel data-track="ui.83b215c0c9.73">
                     {t('businessHub.showOnceDismiss')}
                   </button>
                 </div>
-              </div>
-            </div>
+            </BusinessWorkspaceDialog>
           )}
 
           {/* ── Legacy Vortex token generator ───────────────────────────────── */}
@@ -264,9 +269,11 @@ export default function BusinessTeamWorkspace({
         <p className="bh-team-vortex-desc">
           {t('businessHub.vortexDesc')}
         </p>
+        {teamSectionErrors.tokens ? <SectionLoadError compact onRetry={onRetryTeam} /> : <>
         <div className="bh-team-vortex-gen">
           <select
             className="bh-select"
+            aria-label={t('businessHub.colRole')}
             value={tokenForm.role}
             onChange={e => onTokenFormChange({ role: e.target.value })}
           >
@@ -276,6 +283,7 @@ export default function BusinessTeamWorkspace({
           <select
             className="bh-select"
             value={tokenForm.expires_in}
+            aria-label={t('businessHub.accessCodeExpiresLabel')}
             onChange={e => onTokenFormChange({ expires_in: e.target.value })}
           >
             <option value="24h">{t('businessHub.vortexExpires24h')}</option>
@@ -288,6 +296,7 @@ export default function BusinessTeamWorkspace({
           </button>
         </div>
 
+        {vortexTokens.length === 0 && <p className="bh-team-secondary-state">{t('common.noResults')}</p>}
         {vortexTokens.length > 0 && (
           <div className="bh-vortex-tokens">
             {vortexTokens.map(tk => {
@@ -341,6 +350,7 @@ export default function BusinessTeamWorkspace({
             })}
           </div>
         )}
+        </>}
           </div>
         </>
       )}

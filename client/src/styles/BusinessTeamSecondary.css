@@ -1,0 +1,51 @@
+/* Business Hub secondary team workflows: scoped controls and accessible
+   permission cards; existing server role and launch grants are unchanged. */
+.bh-member-permissions,.bh-role-templates { min-width:0; color:var(--app-text); overflow-wrap:anywhere; }
+.bh-member-permissions { display:grid; gap:.75rem; }
+.bh-permission-member { font-weight:700; color:var(--app-text); margin:0; }
+.bh-permission-help { color:var(--muted-text); margin:0; font-size:.9rem; }
+.bh-permission-groups,.bh-permission-group { display:grid; gap:.65rem; min-width:0; }
+.bh-permission-group h3 { color:var(--muted-text); font-size:.875rem; margin:.35rem 0 0; font-weight:700; overflow-wrap:anywhere; }
+.bh-permission-card { border:1px solid var(--border-color); border-radius:12px; background:var(--app-bg); padding:.75rem; min-width:0; display:grid; gap:.65rem; }
+.bh-permission-row { display:flex; align-items:center; flex-wrap:wrap; gap:.5rem; min-width:0; }
+.bh-permission-description { flex:1 1 180px; min-width:0; }
+.bh-permission-description strong { font-size:.92rem; font-weight:700; }
+.bh-permission-description p { color:var(--muted-text); font-size:.8rem; margin:.2rem 0 0; }
+.bh-permission-row .bh-select { flex:1 1 130px; min-width:0; max-width:100%; }
+.bh-permission-details { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.65rem; }
+.bh-permission-details label { display:grid; gap:.35rem; min-width:0; color:var(--muted-text); font-size:.85rem; }
+.bh-permission-details input,.bh-permission-row select,.bh-role-templates :is(input:not([type=checkbox]),select,textarea) {
+  min-height:44px; min-width:0; max-width:100%; box-sizing:border-box; padding:.5rem .65rem; border-radius:8px; background:var(--app-bg); color:var(--app-text); border:1px solid var(--border-color); font-size:1rem;
+}
+.bh-role-templates { background:var(--card-bg); border-color:var(--border-color); border-radius:12px; padding:clamp(.75rem,2vw,1.25rem); }
+.bh-role-templates h3 { color:var(--app-text); margin:0 0 .5rem; font-size:1.125rem; }
+.bh-role-templates > p,.bh-role-templates fieldset > p { color:var(--muted-text); font-size:.875rem; }
+.bh-role-templates fieldset { min-width:0; border:0; padding:0; margin:1rem 0; }
+.bh-role-template-fields { display:grid; gap:.35rem; }
+.bh-role-templates label { margin:.5rem 0 .125rem; overflow-wrap:anywhere; font-weight:650; font-size:.875rem; }
+.bh-role-templates details { border:1px solid var(--border-color); border-radius:12px; padding:.5rem .75rem; margin:.85rem 0; }
+.bh-role-templates summary { min-height:44px; font-weight:700; color:var(--app-text); }
+.bh-role-templates :is(button,summary),.bh-member-permissions button { min-height:44px; min-width:44px; }
+.bh-role-templates button { color:var(--app-text); background:var(--card-bg); border-color:var(--border-color); border-radius:8px; font-weight:650; }
+.bh-role-templates button:disabled { opacity:.55; cursor:not-allowed; }
+.bh-role-template-preview { padding:1rem; border:1px solid var(--border-color); border-radius:12px; background:var(--app-bg); margin:1rem 0; }
+.bh-role-template-preview h4 { font-size:.95rem; margin:.65rem 0 .35rem; font-weight:700; }
+.bh-role-template-preview ul { padding-inline-start:1.25rem; overflow-wrap:anywhere; }
+.bh-team-secondary-actions { display:flex; flex-wrap:wrap; gap:.5rem; }
+.bh-team-secondary-error,.bh-team-secondary-state { color:var(--muted-text); border:1px dashed var(--border-color); border-radius:12px; padding:.85rem; margin:.35rem 0; display:grid; gap:.5rem; justify-items:start; }
+.bh-team-secondary-error { color:var(--tone-error-fg,var(--app-text)); }
+.bh-team-secondary-error p { margin:0; }
+.bh-member-permissions :is(button,input,select):focus-visible,.bh-role-templates :is(button,input,select,summary,textarea):focus-visible { outline:2px solid var(--color-action,#c2410c); outline-offset:2px; }
+@media(max-width:560px) { .bh-permission-details { grid-template-columns:minmax(0,1fr); } .bh-permission-row > select { flex-basis:100%; } }
+.bh-team .bh-team-vortex-gen { display:flex; flex-wrap:wrap; gap:.65rem; min-width:0; }
+.bh-team .bh-team-vortex-gen :is(input:not([type=checkbox]), select) { min-height:44px; min-width:0; max-width:100%; flex:1 1 140px; font-size:1rem; box-sizing:border-box; }
+.bh-team .bh-vortex-approval-toggle { min-height:44px; display:inline-flex; align-items:center; gap:.5rem; }
+.bh-team .bh-vortex-approval-toggle input { min-width:22px; width:22px; height:22px; accent-color:var(--color-action,#c2410c); }
+.bh-team .bh-vortex-token-row,.bh-team .bh-vortex-token-info,.bh-team .bh-vortex-token-actions { min-width:0; max-width:100%; flex-wrap:wrap; }
+.bh-team .bh-vortex-token-info,.bh-team .bh-team-invite-info,.bh-team .bh-team-member-email { overflow-wrap:anywhere; min-width:0; }
+.bh-team :is(.bh-team-vortex-gen,.bh-vortex-token-actions,.bh-team-row-actions,.bh-team-invite-actions) .bh-btn,
+.bh-team .bh-team-table select { min-width:44px; min-height:44px; box-sizing:border-box; border-radius:8px; white-space:normal; }
+.bh-show-once-code-row { display:flex; flex-wrap:wrap; min-width:0; max-width:100%; gap:.5rem; align-items:center; }
+.bh-show-once-code { max-width:100%; min-width:0; overflow-wrap:anywhere; white-space:normal; }
+.bh-team .bh-vortex-token-actions .bh-btn:focus-visible,.bh-team .bh-team-vortex-gen :is(input,select,button):focus-visible { outline:2px solid var(--color-action,#c2410c); outline-offset:2px; }
+@media(max-width:540px) { .bh-team .bh-team-vortex-gen > * { flex-basis:100%; } .bh-team .bh-vortex-token-row { align-items:flex-start; } }
