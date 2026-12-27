@@ -413,9 +413,9 @@ exports.sendNotification = async ({
         const { rows: existingRows } = await db.query(
           `SELECT id, is_push_sent, is_email_sent
              FROM notifications
-            WHERE delivery_key = $1
+            WHERE delivery_key = $1 AND user_id = $2 AND type = $3
             LIMIT 1`,
-          [deliveryKey]
+          [deliveryKey, userId, type]
         );
         notificationRow = existingRows[0] || null;
       }
