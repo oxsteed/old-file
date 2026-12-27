@@ -1,6 +1,8 @@
 "use strict";
 
 const crypto = require("crypto");
+const staffEncryption = require("../security/staffDocumentUploadEncryption");
+const storage = require("../utils/storage");
 const pool = require("../db");
 const { AppError } = require("../middleware/errorHandler");
 const { resolveRestaurantAccess } = require("../services/scopeModel");
@@ -110,7 +112,12 @@ async function audit(client, req, r, action, before, after) {
   });
 }
 async function present(row) {
-  const { storage_key, ...rest } = row;
+  const { storage_key, encrypted_storage_key, encrypted_payload_format, encrypted_at, ...rest } = row;
+  if (staffEncryption.READ_STAFF_DOCUMENT_ENCRYPTION) {
+    const available = encrypted_payload_format === staffEncryption.FORMAT
+      && staffEncryption.isEncryptedStaffDocumentKey(encrypted_storage_key);
+    return { ...rest, download_url: null, download_authenticated: available, download_unavailable: !available };
+  }
   try {
     return {
       ...rest,
@@ -180,6 +187,62 @@ exports.listDocuments = async (req, res, next) => {
     next(error);
   }
 };
+// Strict mode deliberately never mints signed plaintext or ciphertext URLs.
+async function loadDownloadRow(req) {
+  const r = await access(req);
+  const id = v.integer(req.params.documentId, "documentId");
+  const params = [id, r.id];
+  let where = "d.id=$1 AND d.restaurant_id=$2 AND d.deleted_at IS NULL";
+  if (!r.documentManager) {
+    params.push(req.user.id);
+    where += ` AND d.user_id=$${params.length}`;
+  }
+  where += staffPredicate(r, "d.user_id", params);
+  const { rows: [row] } = await pool.query(`SELECT d.* FROM restaurant_staff_documents d JOIN users u ON u.id=d.user_id WHERE ${where}`, params);
+  if (!row || !row.user_id) throw new AppError("Document not found", 404, "document_not_found");
+  // Exactly the existing list scope: all-store managers may read retained
+  // records of existing former staff, while assigned scopes use the active
+  // location predicate. The user join excludes null/removed accounts.
+  return row;
+}
+exports.downloadDocument = async (req, res, next) => {
+  try {
+    if (!staffEncryption.READ_STAFF_DOCUMENT_ENCRYPTION)
+      throw new AppError("Document download unavailable", 404, "document_not_found");
+    const row = await loadDownloadRow(req);
+    await staffEncryption.readShadow({ row, storage }, async bytes => {
+      // Scope and object identity can change while storage is in flight.
+      const current = await loadDownloadRow(req);
+      if (current.encrypted_storage_key !== row.encrypted_storage_key ||
+          current.encrypted_payload_format !== row.encrypted_payload_format ||
+          current.storage_key !== row.storage_key || current.size_bytes !== row.size_bytes ||
+          current.content_type !== row.content_type || current.user_id !== row.user_id)
+        throw new AppError("Document download unavailable", 409, "document_unavailable");
+      if (res.destroyed) return;
+      res.set("Cache-Control", "private, no-store");
+      res.set("X-Content-Type-Options", "nosniff");
+      res.set("Content-Disposition", 'attachment; filename="staff-document"');
+      res.set("Content-Length", String(bytes.length));
+      res.type("application/octet-stream");
+      // Keep the bounded decrypt slot until delivery/close, not merely until
+      // authentication. No Express auto-ETag over decrypted content.
+      await new Promise(resolve => {
+        const done = () => {
+          clearTimeout(timer);
+          res.off("finish", done); res.off("close", done);
+          resolve();
+        };
+        const timer = setTimeout(() => res.destroy(), 120000);
+        res.once("finish", done); res.once("close", done);
+        try { res.end(bytes); } catch { res.destroy(); done(); }
+      });
+    });
+  } catch (error) {
+    if (error.code?.startsWith("staff_document_encryption_"))
+      return next(new AppError("Document download unavailable", 503, "document_unavailable"));
+    next(error);
+  }
+};
 exports.uploadDocument = async (req, res, next) => {
   let key = null;
   try {
@@ -215,12 +278,17 @@ exports.uploadDocument = async (req, res, next) => {
         );
       return res.json({ document: await present(replay), replayed: true });
     }
-    key = await uploadFile(
-      req.file.buffer,
-      `restaurants/${r.id}/staff-documents/${target}`,
-      req.file.originalname || "document",
-      req.file.detectedMime || req.file.mimetype,
-    );
+    const folder = `restaurants/${r.id}/staff-documents/${target}`;
+    const mime = req.file.detectedMime || req.file.mimetype;
+    if (staffEncryption.STAGE_STAFF_DOCUMENT_ENCRYPTION) {
+      // Queue both objects before their writes; ambiguous COMMIT and process
+      // death never cause a direct deletion of a potentially committed object.
+      key = storage.generateKey(folder, req.file.originalname || "document", req.file.buffer);
+      if (!(await enqueueStorageDeletion(key, "staff-document-encryption-source-staged", { graceHours: 24 })))
+        throw new AppError("Upload failed", 503, "upload_failed");
+      if (await uploadFile(key, req.file.buffer, mime) !== key)
+        throw new AppError("Upload failed", 502, "upload_failed");
+    } else key = await uploadFile(req.file.buffer, folder, req.file.originalname || "document", mime);
     if (!key) throw new AppError("Upload failed", 502, "upload_failed");
     const staged = key;
     const document = await withTransaction(
@@ -266,19 +334,23 @@ exports.uploadDocument = async (req, res, next) => {
             hash,
           ],
         );
-        await audit(client, req, r, "uploaded", null, created);
-        return created;
+        const document = staffEncryption.STAGE_STAFF_DOCUMENT_ENCRYPTION
+          ? await staffEncryption.stageShadow({ row: created, bytes: req.file.buffer, client, storage,
+              queue: enqueueStorageDeletion })
+          : created;
+        await audit(client, req, r, "uploaded", null, document);
+        return document;
       },
       "restaurant_document_upload",
     );
     if (document.storage_key === key) key = null;
     else {
-      await discard(key);
+      if (!staffEncryption.STAGE_STAFF_DOCUMENT_ENCRYPTION) await discard(key);
       key = null;
     }
     res.status(201).json({ document: await present(document) });
   } catch (error) {
-    await discard(key);
+    if (!staffEncryption.STAGE_STAFF_DOCUMENT_ENCRYPTION) await discard(key);
     next(error);
   }
 };
@@ -346,18 +418,10 @@ exports.deleteDocument = async (req, res, next) => {
           throw new AppError("Document not found", 404, "document_not_found");
         await assertStaff(r, before.user_id, client);
         if (before.deleted_at) return;
-        if (
-          !(await enqueueStorageDeletion(
-            before.storage_key,
-            "restaurant-document-deleted",
-            { client, graceHours: 0 },
-          ))
-        )
-          throw new AppError(
-            "Could not queue file cleanup",
-            503,
-            "storage_unavailable",
-          );
+        for (const key of [before.storage_key, before.encrypted_storage_key].filter(Boolean)) {
+          if (!(await enqueueStorageDeletion(key, "restaurant-document-deleted", { client, graceHours: 0 })))
+            throw new AppError("Could not queue file cleanup", 503, "storage_unavailable");
+        }
         const {
           rows: [after],
         } = await client.query(

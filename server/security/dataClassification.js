@@ -105,6 +105,12 @@ const ENCRYPTED_COLUMNS = new Set([
  * "schema.table.column": [class, protection, note]
  */
 const OVERRIDES = {
+  // Upload encryption shadow metadata is operational, not the file bytes.
+  // The opaque prefix is never a bearer URL; the signer refuses it and the
+  // authenticated route authorizes the existing retained document row.
+  'public.restaurant_staff_documents.encrypted_storage_key': ['O1', 'plaintext-justified', 'Opaque random pointer to authenticated uploads ciphertext; not a bearer URL or user filename; signer denies encrypted prefix and scoped route authorizes access.'],
+  'public.restaurant_staff_documents.encrypted_payload_format': ['O1', 'plaintext-justified', 'Fixed authenticated payload format enum for encrypted staff-document reader; no user content.'],
+  'public.restaurant_staff_documents.encrypted_at': ['O1', 'plaintext-justified', 'Operational encrypted shadow creation timestamp required for lifecycle and verification.'],
   // Job creation retries store a digest of submitted intent and attachment
   // hashes, not raw job content or a usable credential. Treat the derived
   // personal fingerprint as hashed S3; authentication and actor-scoped UUID
