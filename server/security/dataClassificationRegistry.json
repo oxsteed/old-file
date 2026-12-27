@@ -9,18 +9,18 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1695,
-   "columns": 20867,
+   "tables": 1696,
+   "columns": 20870,
    "jsonbColumns": 553,
    "byClass": {
-    "O1": 14895,
+    "O1": 14896,
     "S1": 340,
-    "S3": 4507,
-    "S2": 1125
+    "S3": 4508,
+    "S2": 1126
    },
    "byProtection": {
-    "plaintext-justified": 14895,
-    "encrypted": 91,
+    "plaintext-justified": 14896,
+    "encrypted": 93,
     "plaintext-debt": 5613,
     "hashed": 265,
     "never-stored": 3
@@ -111736,6 +111736,23 @@
     "O1",
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.user_home_address_private": {
+   "address_encrypted": [
+    "S2",
+    "encrypted",
+    "Staged exact home street address, composite row and owner AAD; source gates OFF"
+   ],
+   "home_id": [
+    "O1",
+    "plaintext-justified",
+    "Operational FK to owned home, inherits retention; no address value"
+   ],
+   "zip_encrypted": [
+    "S3",
+    "encrypted",
+    "Staged exact optional home postal value, typed null/string; source gates OFF"
    ]
   },
   "public.user_homes": {

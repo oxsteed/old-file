@@ -11,6 +11,7 @@
 const axios  = require('axios');
 const db     = require('../db');
 const logger = require('../utils/logger');
+const { exactPrimaryKey } = require('../utils/ownedLifeReferences');
 const { vehicleServiceReminders } = require('../services/vehicleServiceReminders');
 
 const NHTSA_BASE = 'https://vpic.nhtsa.dot.gov/api/vehicles';
@@ -198,7 +199,8 @@ exports.addVehicle = async (req, res) => {
  */
 exports.updateVehicle = async (req, res) => {
   try {
-    const { id } = req.params;
+    const id = exactPrimaryKey(req.params.id);
+    if (!id) return res.status(404).json({ error: 'Vehicle not found' });
     const { year, nickname, notes, mileage, last_oil_change_mile, last_service_date } = req.body;
 
     const mileageInt = mileage === undefined || mileage === '' ? null
@@ -228,7 +230,7 @@ exports.updateVehicle = async (req, res) => {
         year     ? parseInt(year, 10)                         : null,
         nickname ? String(nickname).trim().substring(0, 80)   : null,
         notes    ? String(notes).trim().substring(0, 500)     : null,
-        parseInt(id, 10),
+        id,
         req.user.id,
         mileageInt,
         oilMileInt,
@@ -249,9 +251,11 @@ exports.updateVehicle = async (req, res) => {
  */
 exports.deleteVehicle = async (req, res) => {
   try {
+    const id = exactPrimaryKey(req.params.id);
+    if (!id) return res.status(404).json({ error: 'Vehicle not found' });
     const result = await db.query(
       'DELETE FROM user_vehicles WHERE id = $1 AND user_id = $2 RETURNING id',
-      [parseInt(req.params.id, 10), req.user.id]
+      [id, req.user.id]
     );
     if (!result.rows.length) return res.status(404).json({ error: 'Vehicle not found' });
     return res.json({ success: true });

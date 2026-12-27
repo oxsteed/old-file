@@ -1,5 +1,8 @@
+const homeAddressActivation = require('../security/userHomeAddressActivation');
+const homeAddressCrypto = require('../security/userHomeAddressEncryption');
 const db     = require('../db');
 const logger = require('../utils/logger');
+const { ownedLifeReferences } = require('../utils/ownedLifeReferences');
 const { AppError } = require('../middleware/errorHandler');
 const { resolvePublicDisplayName } = require('../utils/publicDisplayName');
 const { withTransaction } = require('../utils/transaction');
@@ -117,12 +120,13 @@ exports.listPlannedNeeds = async (req, res, next) => {
         ph.display_name_preference AS preferred_helper_display_name_preference,
         pb.business_name AS preferred_helper_primary_business_name,
         COALESCE(uv.nickname, uv.make_name || ' ' || uv.model_name) AS vehicle_name,
-        COALESCE(uh.nickname, uh.address) AS home_name
+        ${homeAddressActivation.strictRead?homeAddressCrypto.linkedNameSelect:'COALESCE(uh.nickname, uh.address) AS home_name'}
       FROM planned_needs pn
       LEFT JOIN users ph ON ph.id = pn.preferred_helper_id
       LEFT JOIN businesses pb ON pb.user_id = ph.id AND pb.is_primary = TRUE AND pb.is_active = TRUE
-      LEFT JOIN user_vehicles uv ON uv.id = pn.vehicle_id
-      LEFT JOIN user_homes uh ON uh.id = pn.home_id
+      LEFT JOIN user_vehicles uv ON uv.id = pn.vehicle_id AND uv.user_id = pn.user_id
+      LEFT JOIN user_homes uh ON uh.id = pn.home_id AND uh.user_id = pn.user_id
+      ${homeAddressActivation.strictRead?homeAddressCrypto.linkedNameJoin:""}
       WHERE ${conditions.join(' AND ')}
       ORDER BY
         CASE pn.status
@@ -139,7 +143,7 @@ exports.listPlannedNeeds = async (req, res, next) => {
     `, params);
 
     res.json({
-      planned_needs: needs.map((need) => ({
+      planned_needs: (homeAddressActivation.strictRead?homeAddressCrypto.hydrateLinkedNames(needs,userId):needs).map((need) => ({
         ...need,
         preferred_helper_display_name: need.preferred_helper_id
           ? resolvePublicDisplayName({
@@ -207,6 +211,8 @@ exports.createPlannedNeed = async (req, res, next) => {
     const status = deriveInitialStatus(estimated_cost, due_date, parseInt(lead_time_days));
 
     const { rows } = await withTransaction(db, async (client) => {
+      const { error, vehicleId, homeId } = await ownedLifeReferences(client, userId, vehicle_id, home_id);
+      if (error) throw new AppError('The selected vehicle or home does not belong to this account.', 400, error);
       const result = await client.query(`
         INSERT INTO planned_needs
           (user_id, title, description, category, status, due_date, estimated_cost,
@@ -219,8 +225,8 @@ exports.createPlannedNeed = async (req, res, next) => {
         estimated_cost || null, parseInt(lead_time_days), recurrence_type,
         recurrence_interval_days || null,
         preferred_helper_id || null, notes || null,
-        vehicle_id ? parseInt(vehicle_id) : null,
-        home_id    ? parseInt(home_id)    : null,
+        vehicleId,
+        homeId,
       ]);
       const dueMonth = /^\d{4}-\d{2}/.test(String(due_date)) ? String(due_date).slice(0, 7) : undefined;
       await emitDomainEvent(client, 'planned_need.created', {
@@ -308,8 +314,11 @@ exports.updatePlannedNeed = async (req, res, next) => {
     // current DB value so partial patches still work.
     const hasVehicle = 'vehicle_id' in req.body;
     const hasHome    = 'home_id'    in req.body;
-    const newVehicleId = hasVehicle ? (vehicle_id ? parseInt(vehicle_id) : null) : need.vehicle_id;
-    const newHomeId    = hasHome    ? (home_id    ? parseInt(home_id)    : null) : need.home_id;
+    const { error, vehicleId, homeId } = await ownedLifeReferences(db, userId,
+      hasVehicle ? vehicle_id : null, hasHome ? home_id : null);
+    if (error) throw new AppError('The selected vehicle or home does not belong to this account.', 400, error);
+    const newVehicleId = hasVehicle ? vehicleId : need.vehicle_id;
+    const newHomeId    = hasHome ? homeId : need.home_id;
 
     const { rows } = await db.query(`
       UPDATE planned_needs
