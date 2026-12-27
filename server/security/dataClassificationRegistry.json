@@ -9,20 +9,20 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1710,
-   "columns": 20932,
+   "tables": 1711,
+   "columns": 20936,
    "jsonbColumns": 553,
    "byClass": {
-    "O1": 14936,
+    "O1": 14938,
     "S1": 340,
     "S3": 4508,
-    "S2": 1148
+    "S2": 1150
    },
    "byProtection": {
-    "plaintext-justified": 14936,
+    "plaintext-justified": 14938,
     "encrypted": 111,
     "plaintext-debt": 5613,
-    "hashed": 269,
+    "hashed": 271,
     "never-stored": 3
    }
   }
@@ -80382,6 +80382,28 @@
     "S2",
     "encrypted",
     "Staged exact private draft postal value, UUID AAD; source gates OFF"
+   ]
+  },
+  "public.pending_registration_successor_indexes": {
+   "email_blind_index": [
+    "S2",
+    "hashed",
+    "Staged generation-bound HMAC of normalized draft email; exact plaintext uniqueness and nonunique lookup preserved"
+   ],
+   "generation_id": [
+    "O1",
+    "plaintext-justified",
+    "Public operational successor blind-index generation ID, never key material"
+   ],
+   "phone_blind_index": [
+    "S2",
+    "hashed",
+    "Staged generation-bound HMAC of draft phone or NULL; shared phone numbers remain legal"
+   ],
+   "registration_id": [
+    "O1",
+    "plaintext-justified",
+    "Physical pending-registration UUID / FK for exact derived-sidecar ownership and cascade deletion"
    ]
   },
   "public.pending_registrations": {
