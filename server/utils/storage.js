@@ -193,6 +193,7 @@ async function uploadFile(arg1, arg2, arg3, arg4) {
   let key;
   let contentType;
   let originalName;
+  let abortSignal;
 
   if (Buffer.isBuffer(arg1)) {
     const folder = String(arg2 || 'uploads');
@@ -208,6 +209,7 @@ async function uploadFile(arg1, arg2, arg3, arg4) {
     // generated-key form. Serving still uses safeDownloadName.
     originalName = typeof arg4?.originalName === 'string' && arg4.originalName
       ? arg4.originalName.slice(0, 255) : path.basename(key || 'file');
+    abortSignal = arg4?.abortSignal;
   } else {
     throw new Error('Invalid uploadFile arguments');
   }
@@ -218,17 +220,20 @@ async function uploadFile(arg1, arg2, arg3, arg4) {
   // reach this as null.
   if (!key) return null;
 
+  abortSignal?.throwIfAborted();
   if (s3) {
-    await s3.send(new PutObjectCommand({
+    const command=new PutObjectCommand({
       Bucket: BUCKET,
       Key: key,
       Body: buffer,
       ContentType: normalizeContentType(contentType),
-    }));
+    });
+    if(abortSignal)await s3.send(command,{abortSignal});else await s3.send(command);
     return key;
   }
 
   await writeLocalObject(key, buffer, { contentType, originalName });
+  abortSignal?.throwIfAborted();
   return key;
 }
 
@@ -242,6 +247,8 @@ async function getSignedDownloadUrl(key, expiresIn = MAX_SIGNED_URL_SECONDS) {
     throw new Error('Encrypted staff document requires authenticated download');
   if (normalizeKey(key)?.startsWith('private/encrypted-credit-dispute-evidence/'))
     throw new Error('Encrypted credit evidence requires authenticated download');
+  if (normalizeKey(key)?.startsWith('private/encrypted-restaurant-support-attachments/'))
+    throw new Error('Encrypted support attachment requires authenticated download');
   const bounded = Math.max(1, Math.min(Number(expiresIn) || MAX_SIGNED_URL_SECONDS, MAX_SIGNED_URL_SECONDS));
   if (s3) {
     const command = new GetObjectCommand({ Bucket: BUCKET, Key: key });
@@ -339,6 +346,9 @@ async function listEncryptedStaffShadowPage(options = {}) {
 }
 async function listEncryptedCreditEvidenceShadowPage(options = {}) {
   return listReservedObjectPage('private/encrypted-credit-dispute-evidence/', 'credit evidence shadow', /^[a-f0-9]{64}\.enc$/, options);
+}
+async function listEncryptedSupportAttachmentShadowPage(options = {}) {
+  return listReservedObjectPage('private/encrypted-restaurant-support-attachments/', 'support attachment shadow', /^[a-f0-9]{64}\.enc$/, options);
 }
 // Dedicated original evidence scan is owner-only in the lifecycle helper.
 async function listCreditEvidenceSourcePage(options = {}) {
@@ -543,7 +553,7 @@ function extractKeyFromStoredUrl(stored) {
 function verifyLocalDownloadSignature(key, exp, sig) {
   const normalized = normalizeKey(key);
   const expiry = Number.parseInt(String(exp || ''), 10);
-  if (!normalized || (normalized.startsWith('private/encrypted-staff-documents/') || normalized.startsWith('private/encrypted-credit-dispute-evidence/')) || !Number.isFinite(expiry) || expiry < Math.floor(Date.now() / 1000)) return false;
+  if (!normalized || (normalized.startsWith('private/encrypted-staff-documents/') || normalized.startsWith('private/encrypted-credit-dispute-evidence/') || normalized.startsWith('private/encrypted-restaurant-support-attachments/')) || !Number.isFinite(expiry) || expiry < Math.floor(Date.now() / 1000)) return false;
   const secret = signingSecret();
   if (!secret) return false;
   const expected = crypto.createHmac('sha256', secret).update(`${normalized}:${expiry}`).digest('hex');
@@ -561,12 +571,13 @@ function resolveLocalStoragePath(key) {
  * the key is invalid or the object cannot be opened. The caller owns the
  * stream lifecycle.
  */
-async function getObjectStream(key) {
+async function getObjectStream(key,{abortSignal}={}) {
   const normalized = normalizeKey(key);
   if (!normalized) return null;
   if (s3) {
     try {
-      const { Body } = await s3.send(new GetObjectCommand({ Bucket: BUCKET, Key: normalized }));
+      const command=new GetObjectCommand({ Bucket: BUCKET, Key: normalized });
+      const { Body } = await (abortSignal?s3.send(command,{abortSignal}):s3.send(command));
       return Body || null;
     } catch (error) {
       logger.warn('storage getObject stream failed', { key: normalized, error: error.message });
@@ -581,7 +592,7 @@ async function getObjectStream(key) {
   } catch {
     return null;
   }
-  return fsCallback.createReadStream(filePath);
+  return abortSignal?fsCallback.createReadStream(filePath,{signal:abortSignal}):fsCallback.createReadStream(filePath);
 }
 
 /**
@@ -623,6 +634,7 @@ module.exports = {
   listEncryptedStaffShadowPage,
   listEncryptedCreditEvidenceShadowPage,
   listCreditEvidenceSourcePage,
+  listEncryptedSupportAttachmentShadowPage,
   copyObject,
   getPublicUrl,
   normalizeStoredPublicUrl,

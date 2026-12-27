@@ -21,7 +21,11 @@ const permissionsService = require('../services/permissionsService');
 const { logAdminAction } = require('../services/auditService');
 const { withTransaction } = require('../utils/transaction');
 const { processExternalRefund } = require('../services/externalRefundService');
-const { uploadFile, generateKey, getSignedDownloadUrl, extractKeyFromStoredUrl } = require('../utils/storage');
+const storage = require('../utils/storage');
+const { uploadFile, generateKey, getSignedDownloadUrl, extractKeyFromStoredUrl } = storage;
+const attachmentEncryption = require('../security/restaurantSupportAttachmentEncryption');
+const { safeDownloadName } = require('../utils/storageContentSafety');
+const { hasGlobalGrant } = require('../middleware/adminAuth');
 const { enqueueStorageDeletion, refreshStagedUploadReservation } = require('../services/storageCleanupService');
 const logger = require('../utils/logger');
 
@@ -370,7 +374,9 @@ async function getCaseDetails(client, supportCase, view = 'customer', actorId = 
   // never the stored URL, never an unsigned fallback. This single change
   // point covers the customer, restaurant, and admin case views, which all
   // read through here.
-  const attachments = await Promise.all(attachmentRows.map(async (row) => {
+  const attachments = await Promise.all(attachmentRows.map(async (raw) => {
+    const row=attachmentEncryption.presentAttachment(raw,{restaurantId:supportCase.restaurant_id});
+    if(attachmentEncryption.READ_SUPPORT_ATTACHMENT_ENCRYPTION)return row;
     const key = row.file_key || extractKeyFromStoredUrl(row.file_url);
     if (!key) {
       logger.warn('Support attachment has no recoverable storage key; link withheld', { attachmentId: row.id });
@@ -765,6 +771,7 @@ exports.addCustomerMessage = async (req, res, next) => {
 
 exports.addAttachment = async (req, res, next) => {
   let uploadedKey = null;
+  let shadowKey = null, shadowReserved = false;
   let reserved = false;
   try {
     const caseId = parsePositiveInt(req.params.caseId);
@@ -785,7 +792,7 @@ exports.addAttachment = async (req, res, next) => {
     }
     // Do not allocate or write external storage for a case the requester
     // cannot access. Recheck under a row lock before inserting below.
-    await assertCaseCustomer(pool, caseId, req.user.id);
+    const preflightCase=await assertCaseCustomer(pool, caseId, req.user.id);
     uploadedKey = generateKey('restaurant-support-cases', req.file.originalname, req.file.buffer);
     // Reserve reference-aware cleanup before the possibly ambiguous object
     // write and DB commit. A failed or uncertain request must never directly
@@ -794,10 +801,31 @@ exports.addAttachment = async (req, res, next) => {
       throw new AppError('Upload temporarily unavailable', 503, 'upload_failed');
     }
     reserved = true;
-    if (await uploadFile(uploadedKey, req.file.buffer, req.file.detectedMime || req.file.mimetype,
-      { originalName: normalizeString(req.file.originalname, 255) }) !== uploadedKey) {
+    const staged=attachmentEncryption.STAGE_SUPPORT_ATTACHMENT_ENCRYPTION;
+    const fileType=normalizeString(req.file.detectedMime || req.file.mimetype,120);
+    const size=Number.isSafeInteger(req.file.size)?req.file.size:null;
+    const attachmentType=normalizeEnum(req.body.attachmentType || req.body.attachment_type,new Set(['photo','receipt','document','proof']),'photo');
+    const fileName=normalizeString(req.file.originalname,255);
+    let stagedRow=null;
+    if(staged){
+      attachmentEncryption.explicitKey();
+      // Allocate the actual BIGSERIAL id before sealing, without inventing
+      // a row or mutating an existing record. Sequence gaps are harmless.
+      const {rows:[allocated]}=await pool.query("SELECT nextval(pg_get_serial_sequence('restaurant_support_case_attachments','id')) AS id");
+      stagedRow={id:allocated.id,case_id:preflightCase.id,restaurant_id:preflightCase.restaurant_id,
+        file_key:uploadedKey,file_size:size,file_type:fileType,attachment_type:attachmentType};
+      attachmentEncryption.scope(stagedRow);
+      shadowKey=attachmentEncryption.createShadowKey();
+      await attachmentEncryption.reserve(shadowKey,enqueueStorageDeletion);
+      shadowReserved=true;
+    }
+    const stored=staged?await attachmentEncryption.putBounded(storage,uploadedKey,req.file.buffer,req.file.detectedMime||req.file.mimetype,{originalName:fileName}):
+      await uploadFile(uploadedKey, req.file.buffer, req.file.detectedMime || req.file.mimetype,
+        { originalName: normalizeString(req.file.originalname, 255) });
+    if (stored !== uploadedKey) {
       throw new AppError('Validation failed', 400, 'validation_failed', { file: 'The file could not be stored' });
     }
+    if(staged)await attachmentEncryption.prepareShadow({row:stagedRow,bytes:req.file.buffer,key:shadowKey,storage});
     // Support-URL re-mint on read: store the key, not a long-lived signed
     // URL. file_url holds the private:// key reference (the convention the
     // dispute-evidence and business-message attachment tables already use);
@@ -807,14 +835,25 @@ exports.addAttachment = async (req, res, next) => {
     const result = await withTransaction(pool, async (client) => {
       // Fence the reservation against the cleanup worker. An expired or
       // already-processed reservation cannot authorize a new attachment.
-      const { rows: reservation } = await client.query(
-        `SELECT id FROM storage_deletion_queue
-          WHERE storage_key = $1 AND reason = $2 AND deleted_at IS NULL AND not_before > clock_timestamp()
-          FOR UPDATE`, [uploadedKey, 'restaurant-support-attachment-staged']);
-      if (!reservation.length) throw new AppError('Upload temporarily unavailable', 503, 'upload_failed');
+      if(staged)await attachmentEncryption.lockReservations(client,[uploadedKey,shadowKey]);
+      else {
+        const { rows: reservation } = await client.query(
+          `SELECT id FROM storage_deletion_queue
+            WHERE storage_key = $1 AND reason = $2 AND deleted_at IS NULL AND not_before > clock_timestamp()
+            FOR UPDATE`, [uploadedKey, 'restaurant-support-attachment-staged']);
+        if (!reservation.length) throw new AppError('Upload temporarily unavailable', 503, 'upload_failed');
+      }
       // Reauthorize and hold the live case row until the insert commits.
       const supportCase = await assertCaseCustomer(client, caseId, req.user.id, { lock: true });
-      const { rows: [attachment] } = await client.query(
+      if(staged&&(String(supportCase.id)!==String(stagedRow.case_id)||String(supportCase.restaurant_id)!==String(stagedRow.restaurant_id)))
+        throw new AppError('Upload temporarily unavailable',503,'upload_failed');
+      const { rows: [attachment] } = staged ? await client.query(
+        `INSERT INTO restaurant_support_case_attachments
+           (id,case_id,uploaded_by_user_id,file_key,file_url,file_type,file_name,file_size,attachment_type,
+            encrypted_storage_key,encrypted_payload_format,encrypted_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,NOW()) RETURNING *`,
+        [stagedRow.id,supportCase.id,req.user.id,uploadedKey,`private://${uploadedKey}`,fileType,fileName,size,attachmentType,shadowKey,attachmentEncryption.FORMAT]
+      ) : await client.query(
         `INSERT INTO restaurant_support_case_attachments
            (case_id, uploaded_by_user_id, file_key, file_url, file_type, file_name, file_size, attachment_type)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
@@ -838,12 +877,13 @@ exports.addAttachment = async (req, res, next) => {
       });
       return attachment;
     }, 'restaurant_support_attachment');
-    let responseAttachment = result;
+    let responseAttachment = attachmentEncryption.presentAttachment(result,{restaurantId:preflightCase.restaurant_id});
+    if(attachmentEncryption.READ_SUPPORT_ATTACHMENT_ENCRYPTION)return res.status(201).json({attachment:responseAttachment});
     try {
-      responseAttachment = { ...result, file_url: await getSignedDownloadUrl(uploadedKey, 900) };
+      responseAttachment = { ...responseAttachment, file_url: await getSignedDownloadUrl(uploadedKey, 900) };
     } catch (error) {
       logger.warn('Failed to sign new support attachment URL for upload response', { attachmentId: result.id, error: error.message });
-      responseAttachment = { ...result, file_url: null };
+      responseAttachment = { ...responseAttachment, file_url: null };
     }
     res.status(201).json({ attachment: responseAttachment });
   } catch (err) {
@@ -852,9 +892,84 @@ exports.addAttachment = async (req, res, next) => {
     // A process death after an exceptionally delayed remote put needs an
     // aged-object reconciliation, never a direct delete here.
     if (reserved && uploadedKey) await refreshStagedUploadReservation(uploadedKey, 'restaurant-support-attachment-staged', { graceHours: 24 });
+    if (shadowReserved && shadowKey) await refreshStagedUploadReservation(shadowKey,attachmentEncryption.REASON,{graceHours:24});
+    if(err.code?.startsWith('support_attachment_encryption_'))return next(new AppError('Upload temporarily unavailable',503,'upload_failed'));
     next(err);
   }
 };
+
+// Each route has the identical existing customer/merchant/admin middleware
+// and case-detail scope. No storage key or bearer URL accepts user input.
+function strictRouteId(value){
+  const text=String(value??'');
+  if(!/^[1-9][0-9]{0,18}$/.test(text)||BigInt(text)>9223372036854775807n)
+    throw new AppError('Attachment not found',404,'attachment_not_found');
+  return text;
+}
+async function loadAuthorizedAttachment(req,view,actorId){
+  const caseId=strictRouteId(req.params.caseId),attachmentId=strictRouteId(req.params.attachmentId);
+  const {rows:[actor]}=await pool.query('SELECT id,role,is_active,COALESCE(totp_enabled,FALSE) AS totp_enabled FROM users WHERE id=$1 AND deleted_at IS NULL AND is_active=TRUE',[actorId]);
+  if(!actor||actor.id!==actorId||actor.is_active!==true)throw new AppError('Attachment not found',404,'attachment_not_found');
+  let supportCase;
+  if(view==='customer') supportCase=await assertCaseCustomer(pool,caseId,actorId);
+  else if(view==='restaurant'){
+    const restaurantId=strictRouteId(req.params.restaurantId);
+    // Scope helper's existing numeric API must not collapse two bigint ids.
+    if(!Number.isSafeInteger(Number(restaurantId)))throw new AppError('Attachment not found',404,'attachment_not_found');
+    ({supportCase}=await assertCaseRestaurant(pool,caseId,Number(restaurantId),actorId,{respond:true}));
+    if(String(supportCase.restaurant_id)!==restaurantId)throw new AppError('Attachment not found',404,'attachment_not_found');
+  }else{
+    // Recheck the existing admin/TOTP/global manage_support predicate
+    // against fresh live data on both sides of asynchronous storage I/O.
+    if(req.isImpersonated||!actor.totp_enabled||!['admin','super_admin'].includes(actor.role)
+      ||(actor.role!=='super_admin'&&!await hasGlobalGrant(actorId,'manage_support')))
+      throw new AppError('Attachment not found',404,'attachment_not_found');
+    supportCase=await loadCase(pool,caseId);
+  }
+  if(!supportCase||String(supportCase.id)!==caseId)throw new AppError('Attachment not found',404,'attachment_not_found');
+  const params=[attachmentId,caseId,supportCase.restaurant_id];
+  // Keep the case identity/scope that was just authorized in the final
+  // row query too; a moved case or changed assigned order is not authority.
+  const scopePredicate=view==='customer'?(params.push(actorId),' AND rsc.customer_user_id=$4'):
+    view==='restaurant'?(params.push(supportCase.order_id??null),' AND rsc.order_id IS NOT DISTINCT FROM $4'):'';
+  const {rows:[row]}=await pool.query(`SELECT a.*,rsc.restaurant_id
+      FROM restaurant_support_case_attachments a JOIN restaurant_support_cases rsc ON rsc.id=a.case_id
+      WHERE a.id=$1 AND a.case_id=$2 AND rsc.archived_at IS NULL AND rsc.restaurant_id=$3${scopePredicate}`,params);
+  if(!row||String(row.id)!==attachmentId||String(row.case_id)!==caseId)throw new AppError('Attachment not found',404,'attachment_not_found');
+  return row;
+}
+const downloadAttachment=view=>async(req,res,next)=>{
+  try{
+    if(!attachmentEncryption.READ_SUPPORT_ATTACHMENT_ENCRYPTION)throw new AppError('Attachment not found',404,'attachment_not_found');
+    const actorId=req.user?.id;
+    const row=await loadAuthorizedAttachment(req,view,actorId);
+    await attachmentEncryption.readShadow({row,storage},async bytes=>{
+      const current=await loadAuthorizedAttachment(req,view,actorId);
+      if(!attachmentEncryption.sameScope(row,current)||!attachmentEncryption.hasShadow(current)
+        ||current.encrypted_storage_key!==row.encrypted_storage_key||current.encrypted_payload_format!==row.encrypted_payload_format)
+        throw new AppError('Attachment unavailable',409,'attachment_unavailable');
+      if(res.destroyed)return;
+      res.set('Cache-Control','private, no-store');
+      res.set('X-Content-Type-Options','nosniff');
+      res.set('Content-Disposition',`attachment; filename="${safeDownloadName(current.file_name||'support-attachment')}"`);
+      res.set('Content-Length',String(bytes.length));
+      res.set('Content-Security-Policy',"default-src 'none'; sandbox");
+      res.type('application/octet-stream');
+      await new Promise(resolve=>{
+        const done=()=>{clearTimeout(timer);res.off('finish',done);res.off('close',done);resolve();};
+        const timer=setTimeout(()=>res.destroy(),120000);
+        res.once('finish',done);res.once('close',done);
+        try{res.end(bytes);}catch{res.destroy();done();}
+      });
+    });
+  }catch(error){
+    if(error.code?.startsWith('support_attachment_encryption_'))return next(new AppError('Attachment unavailable',503,'attachment_unavailable'));
+    next(error);
+  }
+};
+exports.downloadCustomerAttachment=downloadAttachment('customer');
+exports.downloadRestaurantAttachment=downloadAttachment('restaurant');
+exports.downloadAdminAttachment=downloadAttachment('admin');
 
 exports.reopenCase = async (req, res, next) => {
   try {

@@ -28,6 +28,7 @@ import { createRoot } from 'react-dom/client';
 import { MemoryRouter, Routes, Route, useNavigate } from 'react-router-dom';
 import Cases from './src/pages/RestaurantSupportCases';
 import Detail from './src/pages/RestaurantSupportCasePage';
+import {advanceAuthEpoch} from './src/api/authSessionEpoch';
 function Navigation() {
   const navigate = useNavigate();
   useEffect(() => { window.fixtureNavigate = navigate; }, [navigate]);
@@ -35,7 +36,7 @@ function Navigation() {
 }
 function App() {
   const [user,setUser] = useState({ id: window.actor });
-  useEffect(() => { window.switchUser = (id) => { window.actor=id; setUser({id}); }; }, []);
+  useEffect(() => { window.switchUser = (id) => { advanceAuthEpoch(); window.actor=id; setUser({id}); }; }, []);
   window.fixtureUser = user;
   return <MemoryRouter initialEntries={[location.pathname+location.search]}><Navigation/><Routes>
     <Route path="/restaurants/support/cases" element={<Cases/>}/>
@@ -56,7 +57,11 @@ const stateScript = `
 window.actor = ${JSON.stringify(actor)};
 window.orders = ${JSON.stringify(orders)};
 window.records = ${JSON.stringify(records)};
-window.posts=[];window.reads=[];window.failures={};window.deferred={};window.foreignReplay=false;
+window.posts=[];window.reads=[];window.failures={};window.deferred={};window.foreignReplay=false;window.attachmentFixtures={};window.savedAttachments=[];
+const realCreateObjectURL=URL.createObjectURL.bind(URL);
+URL.createObjectURL=blob=>{window.lastAttachmentBlob=blob;return realCreateObjectURL(blob);};
+const realClick=HTMLAnchorElement.prototype.click;
+HTMLAnchorElement.prototype.click=function(){if(this.href.startsWith('blob:')){window.savedAttachments.push({name:this.download,size:window.lastAttachmentBlob.size});return;}return realClick.call(this);};
 window.t = (key, options={}) => {
   const value=key.split('.').reduce((node,part)=>node?.[part],window.catalog) || key;
   return typeof value==='string'?value.replace(/{{\\s*([\\w.]+)\\s*}}/g,(_,name)=>String(options[name]??'')):key;
@@ -67,7 +72,7 @@ const respond = async (url) => {
 };
 window.apiGet=async(url,config={})=>{
   const actorAtRead=window.actor;
-  window.reads.push({url,params:config.params,actor:actorAtRead});
+  window.reads.push({url,params:config.params,actor:actorAtRead,responseType:config.responseType});
   await respond(url);
   if(url==='/food/my/orders') return {data:{orders:window.orders.filter(o=>o.customer_id===actorAtRead),total:window.orders.length}};
   if(url==='/food/orders/79') return {data:{order:{id:79,restaurant_id:11,restaurant_name:'Older Cafe',customer_id:actorAtRead,created_at:'2025-10-01T12:00:00Z'}}};
@@ -76,11 +81,19 @@ window.apiGet=async(url,config={})=>{
     const rows=window.records.filter(r=>r.customer_user_id===actorAtRead);
     return {data:{cases:rows,total:rows.length}};
   }
+  const download=url.match(/\\/restaurants\\/support\\/cases\\/(\\d+)\\/attachments\\/(\\d+)\\/download$/);
+  if(download){
+    const record=window.records.find(r=>r.id===Number(download[1])&&r.customer_user_id===actorAtRead);
+    if(!record||config.responseType!=='blob')throw Error('Invalid download');
+    const attachment=(window.attachmentFixtures[download[1]]||[]).find(a=>a.id===Number(download[2])&&a.download_authenticated);
+    if(!attachment)throw Error('Attachment unavailable');
+    return {data:new Blob([new Uint8Array(attachment.file_size)],{type:'application/octet-stream'})};
+  }
   const match=url.match(/\\/restaurants\\/support\\/cases\\/(\\d+)$/);
   if(match){
     const record=window.records.find(r=>r.id===Number(match[1])&&r.customer_user_id===actorAtRead);
     if(!record) throw Error('Not found');
-    return {data:{case:record,messages:[{id:1,sender_type:'customer',message:record.description,created_at:record.created_at}],attachments:[],events:[]}};
+    return {data:{case:record,messages:[{id:1,sender_type:'customer',message:record.description,created_at:record.created_at}],attachments:window.attachmentFixtures[match[1]]||[],events:[]}};
   }
   throw Error('Unexpected GET '+url);
 };
@@ -334,4 +347,31 @@ test('Arabic RTL loaded and empty layouts at 320/390 with 20px text, desktop det
     await noOverflow(page);
     await page.screenshot({path:path.join(directory,`arabic-${width}-empty.png`),fullPage:true});
   }
+});
+
+
+test('staged authenticated attachment download exact current case, legacy link unchanged, stale user result ignored', {timeout:60_000},async t=>{
+  const page=await pageFor(t,{route:'/restaurants/support/cases'});
+  await page.evaluate(()=>{
+    window.attachmentFixtures['9001']=[
+      {id:9,case_id:9001,file_name:'private-proof.pdf',file_size:12,file_url:null,download_authenticated:true,attachment_type:'proof'},
+      {id:10,case_id:9001,file_name:'legacy-proof.pdf',file_url:'https://example.invalid/signed-fixture',attachment_type:'receipt'},
+      {id:11,case_id:9001,file_name:'unavailable.pdf',file_url:null,download_authenticated:false,attachment_type:'document'}
+    ];
+    window.fixtureNavigate('/restaurants/support/cases/9001');
+  });
+  const common=catalog('en').common;
+  await page.getByText('private-proof.pdf',{exact:true}).waitFor();
+  assert.equal(await page.getByRole('link',{name:common.open,exact:true}).getAttribute('href'),'https://example.invalid/signed-fixture');
+  await page.getByRole('button',{name:catalog('en').support.escalation.downloadAttachment,exact:true}).click();
+  await page.waitForFunction(()=>window.savedAttachments.length===1);
+  assert.deepEqual(await page.evaluate(()=>window.savedAttachments),[{name:'private-proof.pdf',size:12}]);
+  const path='/restaurants/support/cases/9001/attachments/9/download';
+  assert.deepEqual(await page.evaluate(path=>window.reads.filter(r=>r.url===path).map(r=>[r.responseType,r.actor]),path),[['blob',actor]]);
+  await page.evaluate(path=>{window.deferred[path]=true;},path);
+  await page.getByRole('button',{name:catalog('en').support.escalation.downloadAttachment,exact:true}).click();
+  await page.waitForFunction(path=>typeof window.deferred[path]==='function',path);
+  await page.evaluate(path=>{window.switchUser('different-user');window.deferred[path]();},path);
+  await page.waitForFunction(()=>window.fixtureUser.id==='different-user');
+  assert.equal(await page.evaluate(()=>window.savedAttachments.length),1);
 });

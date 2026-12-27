@@ -10,16 +10,16 @@
   ],
   "summary": {
    "tables": 1685,
-   "columns": 20814,
+   "columns": 20817,
    "jsonbColumns": 551,
    "byClass": {
-    "O1": 14859,
+    "O1": 14862,
     "S1": 339,
     "S3": 4506,
     "S2": 1110
    },
    "byProtection": {
-    "plaintext-justified": 14859,
+    "plaintext-justified": 14862,
     "encrypted": 75,
     "plaintext-debt": 5613,
     "hashed": 264,
@@ -99551,6 +99551,21 @@
     "O1",
     "plaintext-justified",
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "encrypted_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational shadow creation timestamp for proof and lifecycle."
+   ],
+   "encrypted_payload_format": [
+    "O1",
+    "plaintext-justified",
+    "Fixed authenticated payload format marker only; no user content."
+   ],
+   "encrypted_storage_key": [
+    "O1",
+    "plaintext-justified",
+    "Opaque random locator for authenticated uploads ciphertext; no user content or bearer URL, generic signer denies prefix."
    ],
    "file_key": [
     "S3",

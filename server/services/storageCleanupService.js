@@ -10,6 +10,7 @@ const { withTransaction } = require('../utils/transaction');
 const staffEncryption = require('../security/staffDocumentUploadEncryption');
 const creditEvidenceEncryption = require('../security/creditDisputeEvidenceUploadEncryption');
 const {isStaffReservationKey}=require('../security/staffUploadReservation');
+const supportEncryption = require('../security/restaurantSupportAttachmentEncryption');
 
 const MAX_ATTEMPTS = 8;
 
@@ -156,6 +157,10 @@ async function stillReferenced(key, client = db) {
   // New support uploads reserve their private key before writing. Keep any
   // committed attachment, including evidence on an archived case; only an
   // unreferenced reserved object can be removed after its grace period.
+  if (key.startsWith('private/encrypted-restaurant-support-attachments/')) {
+    const {rows}=await client.query('SELECT 1 FROM restaurant_support_case_attachments WHERE encrypted_storage_key=$1 LIMIT 1',[key]);
+    if(rows.length)return true;
+  }
   if (key.startsWith('restaurant-support-cases/')) {
     const { rows: supportReferences } = await client.query(
       "SELECT 1 FROM restaurant_support_case_attachments WHERE file_key = $1 OR file_url = 'private://' || $1 LIMIT 1",
@@ -208,7 +213,7 @@ async function processStorageDeletionQueue({ limit = 100 } = {}) {
   let deleted = 0; let kept = 0; let failed = 0;
   for (const row of rows) {
     try {
-      if (row.storage_key.startsWith('restaurant-support-cases/') || isCreditEvidenceKey(row.storage_key) || isStaffReservationKey(row.storage_key)) {
+      if (row.storage_key.startsWith('restaurant-support-cases/') || row.storage_key.startsWith('private/encrypted-restaurant-support-attachments/') || isCreditEvidenceKey(row.storage_key) || isStaffReservationKey(row.storage_key)) {
         const outcome = await processFencedUploadReservation(row);
         if (outcome === 'kept') kept += 1;
         if (outcome === 'deleted') deleted += 1;
@@ -292,6 +297,29 @@ async function sweepEncryptedStaffShadows({ limit = 10, cursor = null } = {}) {
   return result;
 }
 
+// Explicit owner-run page of the reserved shadow namespace only. Never
+// sweep legacy support originals or URL-only records. Recover late puts
+// after process death without deleting referenced/archived evidence.
+async function sweepEncryptedSupportAttachmentShadows({ limit=10,cursor=null }={}){
+  const result={scanned:0,queued:0,nextCursor:cursor,failed:false};
+  if(!supportEncryption.STAGE_SUPPORT_ATTACHMENT_ENCRYPTION||!cleanupEnabled())return {...result,skipped:true};
+  if(!Number.isSafeInteger(limit)||limit<1||limit>10)return {...result,failed:true};
+  try{
+    const page=await storage.listEncryptedSupportAttachmentShadowPage({limit,cursor});
+    const oldest=Date.now()-24*60*60*1000;
+    for(const candidate of page.objects){
+      result.scanned++;
+      const key=candidate.key,modified=candidate.lastModified?.getTime?.();
+      if(!supportEncryption.isShadowKey(key)||!Number.isFinite(modified)||modified>oldest)continue;
+      const {rows:queued}=await db.query('SELECT 1 FROM storage_deletion_queue WHERE storage_key=$1 AND deleted_at IS NULL LIMIT 1',[key]);
+      if(queued.length||await stillReferenced(key))continue;
+      if(!await enqueueStorageDeletion(key,supportEncryption.REASON,{graceHours:168}))throw Error('Support shadow queue unavailable');
+      result.queued++;
+    }
+    result.nextCursor=page.nextCursor;
+  }catch{result.failed=true;}
+  return result;
+}
 // Opportunistic worker cursor cycles through pages while the process lives.
 // Owner command carries its explicit cursor between invocations and is the
 // evidence path across restarts; no durable scheduling state is introduced.
@@ -401,4 +429,4 @@ async function sweepOrphanedProfileMedia({ limit = 500, graceHours = 168 } = {})
   return { scanned, queued };
 }
 
-module.exports = { sweepEncryptedStaffShadows, sweepEncryptedCreditEvidenceShadows, sweepCreditEvidenceSourceOrphans, enqueueStorageDeletion, refreshStagedUploadReservation, processStorageDeletionQueue, sweepOrphanedProfileMedia, cleanupEnabled, resolveKey, MAX_ATTEMPTS };
+module.exports = { sweepEncryptedStaffShadows, sweepEncryptedSupportAttachmentShadows, sweepEncryptedCreditEvidenceShadows, sweepCreditEvidenceSourceOrphans, enqueueStorageDeletion, refreshStagedUploadReservation, processStorageDeletionQueue, sweepOrphanedProfileMedia, cleanupEnabled, resolveKey, MAX_ATTEMPTS };
