@@ -8,6 +8,11 @@ jest.mock('../services/digestDelivery', () => ({
   loadDigestRecipient: jest.fn(), decideEmailDelivery: jest.fn(), deliverDigestEmail: jest.fn(),
 }));
 jest.mock('../growth/marketingLog', () => ({ recordMarketingContact: jest.fn() }));
+jest.mock('../security/discoverSearchIpHash', () => {
+  const actual = jest.requireActual('../security/discoverSearchIpHash');
+  return {...actual, discoverSearchIpHash:jest.fn(actual.discoverSearchIpHash)};
+});
+const ipHashModule = require('../security/discoverSearchIpHash');
 
 const { isPageHidden } = require('../services/pageVisibility');
 const { resolveSectorAccess } = require('../services/access/featureRegistry');
@@ -49,9 +54,9 @@ beforeEach(() => {
   });
 });
 
-async function invoke(fn, { query = {}, body = {}, user = undefined, preview = undefined } = {}) {
+async function invoke(fn, { query = {}, body = {}, user = undefined, preview = undefined, ip = undefined } = {}) {
   const res = { json: jest.fn(), status: jest.fn().mockReturnThis() };
-  await fn({ query, body, user, get: () => preview }, res);
+  await fn({ query, body, user, ip, get: () => preview }, res);
   expect(res.status).not.toHaveBeenCalledWith(500);
   return res.json.mock.calls[0]?.[0];
 }
@@ -146,4 +151,30 @@ test('bare locality text remains literal, parameterized substring, not a SQL wil
   expect(sql).toContain('STRPOS(');
   expect(sql).not.toContain('loc%al_');
   expect(params).toContain('loc%al_');
+});
+
+test('Discover analytics writer remains exact legacy digest and safe when observation absent', async () => {
+  const data = await invoke(controller.discoverSearch, { query: { q: 'drill' }, ip:'::ffff:192.0.2.1' });
+  expect(data.results.length).toBeGreaterThan(0);
+  let insert = mockQuery.mock.calls.find(([sql]) => sql.includes('INSERT INTO discover_search_log'));
+  expect(insert[1][3]).toBe(crypto.createHash('sha256').update('192.0.2.1').digest('hex'));
+  mockQuery.mockClear();
+  await invoke(controller.discoverSearch, { query: { q: 'drill' } });
+  insert = mockQuery.mock.calls.find(([sql]) => sql.includes('INSERT INTO discover_search_log'));
+  expect(insert[1][3]).toBe('');
+});
+
+test('synthetic staged Discover writer stores the full HMAC and skips optional analytics on invalid configuration', async () => {
+  const env={OXSTEED_IP_HMAC_KEY:'13'.repeat(32),OXSTEED_IP_HMAC_KEY_ID:'a1234567890123456'};
+  const ip='192.0.2.1';
+  const expected=ipHashModule._test.hmacDiscoverSearchIp(ip,env);
+  ipHashModule.discoverSearchIpHash.mockImplementationOnce(value=>ipHashModule._test.hmacDiscoverSearchIp(value,env));
+  const data=await invoke(controller.discoverSearch,{query:{q:'drill'},ip});
+  expect(mockQuery.mock.calls.find(([sql])=>sql.includes('INSERT INTO discover_search_log'))[1][3]).toBe(expected);
+  expect(expected).toHaveLength(64);
+  mockQuery.mockClear();
+  ipHashModule.discoverSearchIpHash.mockImplementationOnce(value=>ipHashModule._test.hmacDiscoverSearchIp(value,{}));
+  const failedAnalytics=await invoke(controller.discoverSearch,{query:{q:'drill'},ip});
+  expect(failedAnalytics).toEqual(data);
+  expect(mockQuery.mock.calls.some(([sql])=>sql.includes('INSERT INTO discover_search_log'))).toBe(false);
 });
