@@ -146,6 +146,48 @@ function encryptBirthYear(userId, birthYear, env = process.env) {
   return encryptValue(String(year), { ...BIRTH_YEAR_CONTEXT, rowId: userId }, env);
 }
 
+/**
+ * Called only after the existing recovery authority has locked the
+ * currently owned identity and approved a real account transfer.
+ * Preserve the stored year, never re-run age policy or infer a past owner.
+ * A present corrupt/conflicting envelope must not fall back to plaintext.
+ */
+function rebindBirthYearForOwnerTransfer(row, nextUserId, env = process.env) {
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const invalid = () => new Error('Birth-year transfer evidence unavailable');
+  const validYear = (value) => Number.isInteger(value) && value >= 1900 && value <= 2100;
+  const canonicalSegment = (value, bytes) => {
+    if (typeof value !== 'string' || !/^[A-Za-z0-9_-]*$/.test(value)) return false;
+    const decoded = Buffer.from(value, 'base64url');
+    return decoded.toString('base64url') === value && (bytes === undefined || decoded.length === bytes);
+  };
+  if (!row || typeof row.user_id !== 'string' || !uuid.test(row.user_id) ||
+      typeof nextUserId !== 'string' || !uuid.test(nextUserId) ||
+      !Object.hasOwn(row, 'birth_year') || !Object.hasOwn(row, 'birth_year_encrypted')) throw invalid();
+  // Same-owner decisions do not need to authenticate or rewrap an
+  // unchanged field and must not introduce a new crypto requirement.
+  if (row.user_id === nextUserId) return row.birth_year_encrypted;
+  if (row.birth_year !== null && !validYear(row.birth_year)) throw invalid();
+  // Legacy-only / genuinely absent storage retains its current form.
+  if (row.birth_year_encrypted === null) return null;
+  try {
+    const value = row.birth_year_encrypted;
+    const parts = typeof value === 'string' && value.length <= 4096 ? value.split('.') : [];
+    if (parts.length !== 5 || parts[0] !== 'v2' ||
+        !/^[a-z][a-z0-9-]{1,63}$/.test(parts[1]) ||
+        !canonicalSegment(parts[2], 12) || !canonicalSegment(parts[3]) ||
+        !canonicalSegment(parts[4], 16)) throw invalid();
+    const text = decryptValue(value, { ...BIRTH_YEAR_CONTEXT, rowId: row.user_id }, env);
+    if (!/^\d{4}$/.test(text) || !validYear(Number(text)) ||
+        (row.birth_year !== null && row.birth_year !== Number(text))) throw invalid();
+    const next = encryptBirthYear(nextUserId, Number(text), env);
+    if (decryptValue(next, { ...BIRTH_YEAR_CONTEXT, rowId: nextUserId }, env) !== text) throw invalid();
+    return next;
+  } catch {
+    throw invalid();
+  }
+}
+
 function decryptBirthYear(row, env = process.env) {
   if (!row) return null;
   if (row.birth_year_encrypted) {
@@ -159,5 +201,5 @@ module.exports = {
   normalizePlateInput, plateLast4, encryptPlate, plateBlindIndex,
   decryptPlate, serializeVehicle,
   encryptSignature, decryptSignature, serializeChangeOrder,
-  encryptBirthYear, decryptBirthYear,
+  encryptBirthYear, decryptBirthYear, rebindBirthYearForOwnerTransfer,
 };
