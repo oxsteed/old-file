@@ -1779,7 +1779,7 @@ function BusinessHubInner() {
 
             {/* ── Integrations tab ─────────────────────────────────── */}
             {tab === 'integrations' && bizId && currentRole === 'owner' && (
-              <BusinessIntegrations businessId={bizId} />
+              <BusinessIntegrations key={workspaceScopeKey} businessId={bizId} />
             )}
 
             {/* ── Expense Tracker ──────────────────────────────────── */}
