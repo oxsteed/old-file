@@ -10,17 +10,17 @@
   ],
   "summary": {
    "tables": 1679,
-   "columns": 20755,
+   "columns": 20757,
    "jsonbColumns": 550,
    "byClass": {
-    "O1": 14829,
+    "O1": 14830,
     "S1": 332,
     "S3": 4501,
-    "S2": 1093
+    "S2": 1094
    },
    "byProtection": {
-    "plaintext-justified": 14829,
-    "encrypted": 47,
+    "plaintext-justified": 14830,
+    "encrypted": 48,
     "plaintext-debt": 5613,
     "hashed": 263,
     "never-stored": 3
@@ -53423,6 +53423,16 @@
     "S2",
     "plaintext-debt",
     "phase-messages/phase2-personal: user-authored content, field-encrypt"
+   ],
+   "message_encrypted": [
+    "S2",
+    "encrypted",
+    "V2 messaging-purpose ciphertext bound to actual row/session/sender/client key; staged writer and dedicated owner rotation"
+   ],
+   "message_encryption_version": [
+    "O1",
+    "plaintext-justified",
+    "Closed version/coverage marker, no message body"
    ],
    "sender_name": [
     "S3",

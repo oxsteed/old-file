@@ -84,7 +84,8 @@ function fail(code = 'guest_message_encryption_unavailable') { return new AppErr
 function assert(condition, code) { if (!condition) throw fail(code); }
 function keyId(env) {
   const status = ring.keyringStatus(env);
-  assert(status.configured && status.mode === 'explicit-wrapped' && status.kekSource === 'OXSTEED_KEK' && status.activeKeyIds?.messaging);
+  assert(status.configured && status.mode === 'explicit-wrapped' && status.kekSource === 'OXSTEED_KEK' && status.activeKeyIds?.messaging && !status.activeKeyIds.messaging.includes('bootstrap')
+    && (!env.ENCRYPTION_KEY || String(env.ENCRYPTION_KEY).trim().toLowerCase() !== String(env.OXSTEED_KEK).trim().toLowerCase()));
   return status.activeKeyIds.messaging;
 }
 function body(value) {
@@ -116,9 +117,9 @@ function parts(value) {
   return p;
 }
 function seal(row, env = process.env) {
-  keyId(env);
+  const active = keyId(env);
   const encrypted = ring.encryptValue(body(row.message),context(row),env);
-  parts(encrypted);
+  assert(parts(encrypted)[1] === active);
   return encrypted;
 }
 function decrypt(row, env = process.env) {

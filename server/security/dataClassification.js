@@ -101,6 +101,10 @@ const ENCRYPTED_COLUMNS = new Set([
  * "schema.table.column": [class, protection, note]
  */
 const OVERRIDES = {
+  // Staged guest message body, dedicated multi-field AAD/owner rotation;
+  // legacy guest body and all duplicate inbound/queue/mirror fields remain debt.
+  'public.guest_profile_chat_messages.message_encrypted': ['S2', 'encrypted', 'V2 messaging-purpose ciphertext bound to actual row/session/sender/client key; staged writer and dedicated owner rotation'],
+  'public.guest_profile_chat_messages.message_encryption_version': ['O1', 'plaintext-justified', 'Closed version/coverage marker, no message body'],
   // Upload encryption shadow metadata is operational, not the file bytes.
   // The opaque prefix is never a bearer URL; the signer refuses it and the
   // authenticated route authorizes the existing retained document row.

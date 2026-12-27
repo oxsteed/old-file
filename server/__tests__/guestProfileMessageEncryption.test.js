@@ -24,6 +24,7 @@ test('hard-OFF gates, explicit keyring, binary Unicode, exact row/session/role/c
   // Display-name policy and mutable metadata are not re-created or bound.
   expect(m.decrypt({...encrypted,sender_name:'Updated display'},env)).toBe(row.message);
   expect(()=>m.decrypt(encrypted,{OXSTEED_KEK:kek})).toThrow();
+  expect(()=>m.seal(row,{...env,ENCRYPTION_KEY:kek})).toThrow();
   const wrong={OXSTEED_KEK:kek,OXSTEED_DEK_KEYRING:JSON.stringify(generateExplicitKeyring({newKekHex:kek,version:'guestfixture'}))};
   expect(()=>m.decrypt(encrypted,wrong)).toThrow();
   const parts=encrypted.message_encrypted.split('.');
