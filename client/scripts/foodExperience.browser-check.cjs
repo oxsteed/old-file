@@ -314,17 +314,18 @@ test('public restaurant alias distinguishes loading, unavailable, empty, not-fou
  const fixture=await startPwaFixture();fixture.state.user=null;
  const browser=await chromium.launch({channel:'chrome',headless:true,timeout:20000});
  const context=await browser.newContext({viewport:{width:390,height:880},serviceWorkers:'block'});
- let mode='outage',delay=true;
+ let mode='outage',delay=true;const menuRequests=[];
  const stores=[{id:11,name:'Fixture East',status:'active'},{id:12,name:'Fixture West',status:'active'}];
  await context.route('**/*',async r=>{
   const url=new URL(r.request().url());if(url.origin!==fixture.origin)return r.abort();
   if(url.pathname==='/api/food/restaurants/42'){
+   const requestMode=mode,store=Number(url.searchParams.get('locationId')||11);
+   menuRequests.push({store,mode:requestMode});
    if(delay){delay=false;await new Promise(resolve=>setTimeout(resolve,1300));}
-   if(mode==='outage')return r.fulfill({status:503,json:{error:'Synthetic menu failure'}});
-   if(mode==='notfound')return r.fulfill({status:404,json:{error:'Synthetic missing restaurant'}});
-   const store=Number(url.searchParams.get('locationId')||11);
-   const items=mode==='empty'?[]:[{...sampleItems[0],name:store===11?'East fixture dish':'West fixture dish'}];
-   return r.fulfill({status:200,json:{restaurant,menu:items.length?[{id:1,name:'Menu',items}]:[],uncategorizedItems:[],locations:stores,location:stores.find(s=>s.id===(mode==='wrongStore'?12:store))}});
+   if(requestMode==='outage')return r.fulfill({status:503,json:{error:'Synthetic menu failure'}});
+   if(requestMode==='notfound')return r.fulfill({status:404,json:{error:'Synthetic missing restaurant'}});
+   const items=requestMode==='empty'?[]:[{...sampleItems[0],name:store===11?'East fixture dish':'West fixture dish'}];
+   return r.fulfill({status:200,json:{restaurant,menu:items.length?[{id:1,name:'Menu',items}]:[],uncategorizedItems:[],locations:stores,location:stores.find(s=>s.id===(requestMode==='wrongStore'?12:store))}});
   }
   if(url.pathname.includes('/orders')&&r.request().method()!=='GET')return r.abort();
   return r.continue();
@@ -338,8 +339,22 @@ test('public restaurant alias distinguishes loading, unavailable, empty, not-fou
   assert.equal(await page.locator('.rp-menu-card').count(),0);await screenshot(page,'16-public-menu-empty');
   mode='wrongStore';await page.goto(fixture.origin+'/food/restaurants/42?locationId=11');await page.locator('.rp-root .rp-not-found[role=alert]').waitFor();assert.equal(await page.locator('.rp-menu-card').count(),0);
   mode='ready';await page.locator('.rp-not-found button').click();await page.getByRole('heading',{name:'East fixture dish',exact:true}).waitFor();
-  mode='outage';await page.locator('#restaurant-store-picker').selectOption('12');await page.locator('.rp-root .rp-not-found[role=alert]').waitFor();assert.equal(await page.getByRole('heading',{name:'East fixture dish',exact:true}).count(),0);
-  mode='ready';await page.locator('.rp-not-found button').click();await page.getByRole('heading',{name:'West fixture dish',exact:true}).waitFor();assert.equal(await page.getByRole('heading',{name:'East fixture dish',exact:true}).count(),0);await screenshot(page,'17-public-menu-current-store');
+  const isStore12Response=(response,status)=>{
+   const url=new URL(response.url());return url.pathname==='/api/food/restaurants/42'&&url.searchParams.get('locationId')==='12'&&response.status()===status;
+  };
+  mode='outage';
+  const storeOutage=page.waitForResponse(response=>isStore12Response(response,503));
+  await page.locator('#restaurant-store-picker').selectOption('12');
+  await page.waitForURL(url=>url.searchParams.get('locationId')==='12');
+  await storeOutage;
+  const retry=page.locator('.rp-root .rp-not-found[role=alert]').getByRole('button',{name:text('en','common.retry'),exact:true});
+  await retry.waitFor();assert.equal(await page.getByRole('heading',{name:'East fixture dish',exact:true}).count(),0);
+  assert.deepEqual(menuRequests.filter(request=>request.store===12),[{store:12,mode:'outage'}],'one canonical store fetch on selection');
+  mode='ready';
+  const storeRetry=page.waitForResponse(response=>isStore12Response(response,200));
+  await retry.click();await storeRetry;await page.getByRole('heading',{name:'West fixture dish',exact:true}).waitFor();
+  assert.deepEqual(menuRequests.filter(request=>request.store===12),[{store:12,mode:'outage'},{store:12,mode:'ready'}],'one explicit retry for the same store');
+  assert.equal(await page.getByRole('heading',{name:'East fixture dish',exact:true}).count(),0);await screenshot(page,'17-public-menu-current-store');
   mode='notfound';await page.goto(fixture.origin+'/food/restaurants/42?locationId=11');await page.getByText(text('en','food.restaurant.notFoundTitle'),{exact:true}).waitFor();assert.equal(await page.locator('.rp-not-found[role=alert]').count(),0);
   assert.deepEqual(errors,[]);
  }finally{await context.close();await browser.close();await fixture.close();}

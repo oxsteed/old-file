@@ -6,6 +6,7 @@
 const db = require('../db');
 const logger = require('../utils/logger');
 const storage = require('../utils/storage');
+const staffEncryption = require('../security/staffDocumentUploadEncryption');
 
 const MAX_ATTEMPTS = 8;
 
@@ -118,7 +119,7 @@ const REFERENCE_CHECKS = [
 ];
 
 async function stillReferenced(key) {
-  const { rows: restaurantReferences } = await db.query(`SELECT 1 FROM restaurant_staff_documents WHERE storage_key=$1 AND deleted_at IS NULL UNION ALL SELECT 1 FROM restaurant_sop_acknowledgements WHERE signature_storage_key=$1 LIMIT 1`, [key]);
+  const { rows: restaurantReferences } = await db.query(`SELECT 1 FROM restaurant_staff_documents WHERE (storage_key=$1 OR encrypted_storage_key=$1) AND deleted_at IS NULL UNION ALL SELECT 1 FROM restaurant_sop_acknowledgements WHERE signature_storage_key=$1 LIMIT 1`, [key]);
   if (restaurantReferences.length) return true;
   for (const [table, column] of REFERENCE_CHECKS) {
     const { rows } = await db.query(
@@ -190,6 +191,52 @@ const ORPHAN_SWEEP_PREFIXES = [
   'partner-products',
 ];
 
+// Only the reserved opaque shadow namespace is eligible, and only after
+// the separate source-stage gate. A delayed put may land after a previously
+// executed compensation deletion; the bounded aged-object sweep requeues it.
+// Unknown timestamps, malformed keys or live references are never deleted.
+async function sweepEncryptedStaffShadows({ limit = 10, cursor = null } = {}) {
+  const result = { scanned: 0, queued: 0, nextCursor: cursor, failed: false };
+  if (!staffEncryption.STAGE_STAFF_DOCUMENT_ENCRYPTION || !cleanupEnabled()) return { ...result, skipped: true };
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 10) return { ...result, failed: true };
+  try {
+    const page = await storage.listEncryptedStaffShadowPage({ limit, cursor });
+    const oldest = Date.now() - 24 * 60 * 60 * 1000;
+    for (const candidate of page.objects) {
+      result.scanned++;
+      const key = candidate.key, modified = candidate.lastModified?.getTime?.();
+      if (!staffEncryption.isEncryptedStaffDocumentKey(key) || !Number.isFinite(modified) || modified > oldest) continue;
+      const { rows: queued } = await db.query(
+        'SELECT 1 FROM storage_deletion_queue WHERE storage_key=$1 AND deleted_at IS NULL LIMIT 1', [key]);
+      if (queued.length || await stillReferenced(key)) continue;
+      if (!(await enqueueStorageDeletion(key, 'staff-document-encryption-orphan', { graceHours: 168 })))
+        throw new Error('staff shadow orphan queue failed');
+      result.queued++;
+    }
+    result.nextCursor = page.nextCursor;
+  } catch (err) {
+    // Never advance past a page we could not check; owner can safely retry.
+    result.failed = true;
+    logger.warn('[storageCleanup] encrypted staff shadow sweep failed', { code: err.code || 'storage_unavailable' });
+  }
+  return result;
+}
+
+// Opportunistic worker cursor cycles through pages while the process lives.
+// Owner command carries its explicit cursor between invocations and is the
+// evidence path across restarts; no durable scheduling state is introduced.
+let shadowCursor = null;
+let shadowInFlight = false;
+async function sweepNextEncryptedStaffShadows(limit) {
+  if (!staffEncryption.STAGE_STAFF_DOCUMENT_ENCRYPTION || shadowInFlight) return { scanned: 0, queued: 0 };
+  shadowInFlight = true;
+  try {
+    const result = await sweepEncryptedStaffShadows({ limit, cursor: shadowCursor });
+    if (!result.failed && !result.skipped) shadowCursor = result.nextCursor;
+    return result;
+  } finally { shadowInFlight = false; }
+}
+
 // Orphan-scanning sweeper (P3-6-F03): finds storage objects under the
 // profile-media prefixes that no DB row references and enqueues them for
 // deletion with a long grace period. Deletion itself still goes through the
@@ -198,9 +245,13 @@ const ORPHAN_SWEEP_PREFIXES = [
 async function sweepOrphanedProfileMedia({ limit = 500, graceHours = 168 } = {}) {
   if (!cleanupEnabled()) return { skipped: true, reason: 'STORAGE_CLEANUP_ENABLED is false' };
   const bounded = Math.max(1, Math.min(Number(limit) || 500, 2000));
-  let scanned = 0;
-  let queued = 0;
+  // Reserve only a small part of the existing bounded sweep for this
+  // family; hard-OFF means no new object-store requests in today's runtime.
+  const shadow = await sweepNextEncryptedStaffShadows(Math.min(10, bounded));
+  let scanned = shadow.scanned;
+  let queued = shadow.queued;
   for (const prefix of ORPHAN_SWEEP_PREFIXES) {
+    if (scanned >= bounded) break;
     let keys = [];
     try {
       keys = await storage.listKeysByPrefix(prefix, { limit: bounded - scanned });
@@ -236,4 +287,4 @@ async function sweepOrphanedProfileMedia({ limit = 500, graceHours = 168 } = {})
   return { scanned, queued };
 }
 
-module.exports = { enqueueStorageDeletion, processStorageDeletionQueue, sweepOrphanedProfileMedia, cleanupEnabled, resolveKey, MAX_ATTEMPTS };
+module.exports = { sweepEncryptedStaffShadows, enqueueStorageDeletion, processStorageDeletionQueue, sweepOrphanedProfileMedia, cleanupEnabled, resolveKey, MAX_ATTEMPTS };

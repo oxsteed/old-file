@@ -100,7 +100,7 @@ fix in legacy as well as strict mode.
 
 ## Additive ciphertext and integrity
 
-Migration `20261227022200_restaurant_support_message_encryption.sql` adds
+Migration `20261227025504_restaurant_support_message_encryption.sql` adds
 four nullable fields: `message_encrypted`, `translated_message_encrypted`,
 `translated_message_present`, `message_encryption_version`. Constraint
 requires all four absent or a fully consistent v2 presence state, and

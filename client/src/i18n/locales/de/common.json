@@ -4089,5 +4089,17 @@
       "storeScoped": "Die gemeinsame Speisekarte verwalten Personen mit Zugriff auf alle Filialen. Nutze die Speisekarte deiner Filiale, um dort Verfügbarkeit oder Preise zu ändern."
     },
     "grantExpiredOn": "Abgelaufen am {{date}}"
+  },
+  "privacyErasureVerify": {
+    "title": "Einen Datenschutz-Löschantrag verifizieren",
+    "intro": "Geben Sie die Nummer auf Ihrer Antragsbestätigung ein und bestätigen Sie Ihre Identität. Damit wird nur der Antrag verifiziert. Ihr Konto wird nicht gelöscht; der Antrag muss noch geprüft werden und bestehende Schutzmaßnahmen gelten.",
+    "requestId": "Nummer des Datenschutzantrags",
+    "confirm": "Geben Sie zur Bestätigung {{phrase}} ein.",
+    "submit": "Antrag verifizieren",
+    "busy": "Wird verifiziert…",
+    "verified": "Ihre Identität wurde für diesen Antrag verifiziert. Er muss noch geprüft werden; Ihr Konto wurde nicht gelöscht.",
+    "review": "Dieser Antrag kann nicht automatisch verifiziert werden. Wenden Sie sich zur Prüfung an den Datenschutz-Support.",
+    "reauth": "Passwort oder Authentifizierungscode konnte nicht verifiziert werden. Prüfen Sie Ihre Zugangsdaten und versuchen Sie es erneut.",
+    "failed": "Die Verifizierung konnte nicht bestätigt werden. Melden Sie sich an und versuchen Sie es erneut oder wenden Sie sich an den Datenschutz-Support."
   }
 }

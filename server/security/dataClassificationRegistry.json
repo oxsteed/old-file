@@ -10,16 +10,16 @@
   ],
   "summary": {
    "tables": 1679,
-   "columns": 20756,
+   "columns": 20762,
    "jsonbColumns": 550,
    "byClass": {
-    "O1": 14828,
+    "O1": 14834,
     "S1": 332,
     "S3": 4501,
     "S2": 1095
    },
    "byProtection": {
-    "plaintext-justified": 14828,
+    "plaintext-justified": 14834,
     "encrypted": 49,
     "plaintext-debt": 5613,
     "hashed": 263,
@@ -28314,6 +28314,21 @@
     "S2",
     "plaintext-debt",
     "phase2-contact: field-encrypt per spec section 6"
+   ],
+   "erasure_verification_method": [
+    "O1",
+    "plaintext-justified",
+    "Check-constrained closed service-owned account_reauth proof method; no credential or identity evidence stored."
+   ],
+   "erasure_verified_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp of successful subject reauthentication for erasure audit; no secret or user content."
+   ],
+   "erasure_verified_subject_id": [
+    "O1",
+    "plaintext-justified",
+    "Immutable operational subject UUID for exact authorized erasure request and job binding after user foreign key is nulled; no contact, identity document or credential."
    ],
    "fulfilled_by_id": [
     "O1",
@@ -98839,6 +98854,21 @@
     "O1",
     "plaintext-justified",
     "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "encrypted_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational encrypted shadow creation timestamp required for lifecycle and verification."
+   ],
+   "encrypted_payload_format": [
+    "O1",
+    "plaintext-justified",
+    "Fixed authenticated payload format enum for encrypted staff-document reader; no user content."
+   ],
+   "encrypted_storage_key": [
+    "O1",
+    "plaintext-justified",
+    "Opaque random pointer to authenticated uploads ciphertext; not a bearer URL or user filename; signer denies encrypted prefix and scoped route authorizes access."
    ],
    "expires_on": [
     "O1",
