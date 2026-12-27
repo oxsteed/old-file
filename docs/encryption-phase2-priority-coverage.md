@@ -1,6 +1,6 @@
 # Priority encryption backlog: verified code-side coverage
 
-Snapshot **2026-12-27 15:21 UTC**. This is a code/schema audit and delivery tracker, **not** a production data census, production completion, or activation approval. The protected default at the snapshot is `51c4d4cc4` (76 classified encrypted columns); the locally tested cumulative integration contains 124 classified encrypted columns and additional unmerged stages. The authoritative debt baseline remains **5,613** source columns across all registry phases. No plaintext retirement is credited for an additive shadow or a successful synthetic fixture.
+Snapshot **2026-12-27 15:47 UTC**. This is a code/schema audit and delivery tracker, **not** a production data census, production completion, or activation approval. The protected default at the snapshot is `5f1615693` (76 classified encrypted columns); the locally tested cumulative integration contains 124 classified encrypted columns and additional unmerged stages. The authoritative debt baseline remains **5,613** source columns across all registry phases. No plaintext retirement is credited for an additive shadow or a successful synthetic fixture.
 
 The four exact priority phase tags contain 182 legacy source columns. The [field-level snapshot](encryption-phase2-priority-coverage.json) enumerates each exact classification and reviewed release reference.
 

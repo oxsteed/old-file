@@ -1,7 +1,7 @@
 {
-  "asOf": "2026-12-27T15:21:57Z",
-  "verifiedDefault": "51c4d4cc46a1a92c80b49dc41b62a29abffeecee",
-  "referenceLocalWave": "bc67ae0841f84df6d9b784d101b9cf009e4dd7ff",
+  "asOf": "2026-12-27T15:47:52Z",
+  "verifiedDefault": "5f16156935acda63006535eef5719b4dea3ac366",
+  "referenceLocalWave": "69b5152256d8a09524c6de2be7129aba509743e6",
   "registryDebtBaseline": 5613,
   "scope": "Only the four exact priority phase tags. Staging or proof does not count as encrypted production, historical data swept, plaintext retired or full writer/read coverage. Status no-stage-mapped means no prepared stage identified by this audit, not an assertion the field is used or should be encrypted unchanged.",
   "counts": {
