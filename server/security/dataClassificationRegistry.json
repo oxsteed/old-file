@@ -9,18 +9,18 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1718,
-   "columns": 20968,
+   "tables": 1719,
+   "columns": 20970,
    "jsonbColumns": 553,
    "byClass": {
-    "O1": 14958,
+    "O1": 14959,
     "S1": 340,
     "S3": 4508,
-    "S2": 1162
+    "S2": 1163
    },
    "byProtection": {
-    "plaintext-justified": 14958,
-    "encrypted": 118,
+    "plaintext-justified": 14959,
+    "encrypted": 119,
     "plaintext-debt": 5613,
     "hashed": 276,
     "never-stored": 3
@@ -65350,6 +65350,18 @@
     "O1",
     "plaintext-justified",
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ]
+  },
+  "public.legal_acceptance_ip_private": {
+   "acceptance_id": [
+    "O1",
+    "plaintext-justified",
+    "Operational acceptance FK, follows parent retention/deletion; no IP value"
+   ],
+   "ip_address_encrypted": [
+    "S2",
+    "encrypted",
+    "Proof-only exact nullable retained legal acceptance IP, identity purpose, independent row/subject/document/version/signer/time binding; writer and activation blocked"
    ]
   },
   "public.legal_audit_log": {
