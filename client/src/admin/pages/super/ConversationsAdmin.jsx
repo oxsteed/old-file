@@ -399,6 +399,7 @@ export default function ConversationsAdmin() {
     const { data: payload } = await adminApi.get('/admin/super/conversations', { params, signal });
     return payload;
   }, [search, statusTab]);
+  const exactContactSearch=data?.contact_search?.mode==='exact_email';
   const convs = data?.conversations || [];
   const total = data?.total || 0;
 
@@ -418,7 +419,7 @@ export default function ConversationsAdmin() {
       if (c.id == null || seen.has(c.id)) continue;
       seen.add(c.id);
       const title = c.customer_name || c.customer_email || c.helper_name || String(c.id);
-      items.push({ id: c.id, title, meta: c.customer_email || c.helper_name || undefined });
+      items.push({ id: c.id, title, meta: c.customer_email || c.helper_name || undefined, searchValue:c.customer_id||c.helper_id });
     }
     return items;
   }, [convs]);
@@ -523,10 +524,10 @@ export default function ConversationsAdmin() {
               items={superConvSuggestItems}
               value={search}
               onQueryChange={setSearch}
-              onSelect={(item) => setSearch(item.title || '')}
+              onSelect={(item) => setSearch(exactContactSearch && item.searchValue ? String(item.searchValue) : item.title || '')}
               recentsKey="oxsteed_admin_super_conversations_search_recents"
-              placeholder={t('superConversations.searchPlaceholder')}
-              ariaLabel={t('superConversations.searchPlaceholder')}
+              placeholder={t(exactContactSearch ? 'adminMessages.exactContactSearchPlaceholder' : 'superConversations.searchPlaceholder')}
+              ariaLabel={t(exactContactSearch ? 'adminMessages.exactContactSearchPlaceholder' : 'superConversations.searchPlaceholder')}
               className="sd-admin-dark"
             />
           </div>

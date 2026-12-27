@@ -1,3 +1,4 @@
+const { userContactRead } = require('../security/userContactRead');
 const { query } = require('../db');
 const { sendError, sendValidationError } = require('../utils/apiError');
 const logger = require('../utils/logger');
@@ -64,7 +65,7 @@ async function getSLABreaches(req, res) {
         EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP - sc.sla_resolution_target))/3600 as hours_until_resolution_breach,
         sc.sla_first_response_breached, sc.sla_resolution_breached,
         sa.user_id,
-        COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''), u.email) AS agent_name,
+        COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''), ${userContactRead.encrypted ? "'Support agent'" : 'u.email'}) AS agent_name,
         sc.created_at
       FROM support_conversations sc
       LEFT JOIN support_agents sa ON sc.agent_id = sa.id
@@ -127,7 +128,7 @@ async function getUpcomingBreaches(req, res) {
         EXTRACT(EPOCH FROM (sc.sla_first_response_target - CURRENT_TIMESTAMP))/3600 as hours_to_first_response_breach,
         EXTRACT(EPOCH FROM (sc.sla_resolution_target - CURRENT_TIMESTAMP))/3600 as hours_to_resolution_breach,
         sa.user_id,
-        COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''), u.email) AS agent_name
+        COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''), ${userContactRead.encrypted ? "'Support agent'" : 'u.email'}) AS agent_name
       FROM support_conversations sc
       LEFT JOIN support_agents sa ON sc.agent_id = sa.id
       LEFT JOIN users u ON sa.user_id = u.id

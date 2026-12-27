@@ -1,4 +1,7 @@
 'use strict';
+const {userContactRead:contactRead}=require('../../security/userContactRead');
+const emergencyContact=[{alias:'u',prefix:'staff',fields:{phone:'phone'},deleted:'null'}];
+
 // Group 7 items 314 (duplicates), 316-320 (approvals, quotes, vendors, work
 // orders), 321-325 (entry), 341-345 (incidents).
 const pool = require('../../db');
@@ -578,9 +581,16 @@ async function routeEmergencyCore(db, businessId, r, actor, { manual = false } =
   // must never observe the alert before its routing record exists.
   await event(db, r.id, actor || null, 'emergency_routed', null, { notified: targets.length, manual });
   for (const t of targets) await notify(t, 'property_emergency', { title: r.title }, key, reqUrl(businessId));
-  const { rows: contacts } = await db.query(`SELECT a.role, NULLIF(TRIM(CONCAT(u.first_name,' ',u.last_name)),'') AS name, u.phone FROM property_staff_assignments a JOIN users u ON u.id=a.user_id
+  const { rows: contacts } = await db.query(`SELECT a.role, NULLIF(TRIM(CONCAT(u.first_name,' ',u.last_name)),'') AS name, ${contactRead.projectJoined(emergencyContact)} FROM property_staff_assignments a JOIN users u ON u.id=a.user_id
     WHERE a.property_id=$1 AND a.user_id = ANY($2::uuid[])`, [r.property_id, people]).catch(() => ({ rows: [] }));
-  return { notified: targets.length, contacts, emergency_phone: s?.emergency_phone || null, emergency_instructions: s?.emergency_instructions || null };
+  const safeContacts=contacts.map(row=>{
+    try{return contactRead.hydrateJoined(row,emergencyContact);}catch(err){
+      // Paging already happened; don't manufacture a destination or
+      // report the completed page as an ambiguous failed mutation.
+      return {role:row.role,name:row.name,phone:null};
+    }
+  });
+  return { notified: targets.length, contacts:safeContacts, emergency_phone: s?.emergency_phone || null, emergency_instructions: s?.emergency_instructions || null };
 }
 // D-1845: auto-route an emergency-urgency intake. Never throws: intake
 // already committed, and a failed page must not fail the intake.

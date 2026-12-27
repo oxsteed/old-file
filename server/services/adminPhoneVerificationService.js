@@ -1,3 +1,4 @@
+const { userContactRead: contactRead } = require('../security/userContactRead');
 const crypto = require('crypto');
 const pool = require('../db');
 const logger = require('../utils/logger');
@@ -39,7 +40,7 @@ async function issueChallenge({ userId, adminId, reason, req }) {
 
   const targetResult = await pool.query(
     `SELECT id, role, is_active,
-            COALESCE(NULLIF(phone_number, ''), NULLIF(phone, '')) AS phone_number
+            ${contactRead.encrypted ? `phone_number, ${contactRead.project(['phone'])}` : "COALESCE(NULLIF(phone_number, ''), NULLIF(phone, '')) AS phone_number"}
        FROM users
       WHERE id = $1 AND deleted_at IS NULL`,
     [userId]
@@ -50,7 +51,7 @@ async function issueChallenge({ userId, adminId, reason, req }) {
     throw error;
   }
 
-  const target = targetResult.rows[0];
+  const target = contactRead.hydrate(targetResult.rows[0], ['phone']);
   if (!target.is_active) {
     const error = new Error('Phone verification cannot be sent to an inactive account.');
     error.statusCode = 409;
@@ -62,7 +63,7 @@ async function issueChallenge({ userId, adminId, reason, req }) {
     throw error;
   }
 
-  const phoneNumber = String(target.phone_number || '').trim();
+  const phoneNumber = String(target.phone_number || (contactRead.encrypted ? target.phone : '') || '').trim();
   if (!E164_RE.test(phoneNumber)) {
     throw validationError('The user must have a valid E.164 phone number before a code can be sent.');
   }

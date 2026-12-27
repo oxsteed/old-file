@@ -1,6 +1,8 @@
 'use strict';
 // Groups 5-6 items 241-245: ownership transfer, deputy designation, open work
 // transition, record access after departure, and the closure checklist.
+const {userContactRead:contactRead}=require('../../security/userContactRead');
+const TRANSFER_CONTACT=[{alias:'f',prefix:'from',fields:{email:'from_email'},deleted:'null'},{alias:'u',prefix:'to',fields:{email:'to_email'},deleted:'null'}];
 const pool = require('../../db');
 const { withTransaction } = require('../../utils/transaction');
 const permissions = require('../permissionsService');
@@ -389,10 +391,10 @@ async function cancelTransfer(businessId, actorId, transferId) {
   }, 'business_ownership_transfer_cancel');
 }
 async function adminQueue() {
-  const { rows } = await pool.query(`SELECT t.*, b.business_name, f.email AS from_email, u.email AS to_email FROM business_ownership_transfers t
+  const { rows } = await pool.query(`SELECT t.*, b.business_name, ${contactRead.projectJoined(TRANSFER_CONTACT)} FROM business_ownership_transfers t
     JOIN businesses b ON b.id=t.business_id JOIN users f ON f.id=t.from_user_id JOIN users u ON u.id=t.to_user_id
     WHERE t.status='awaiting_admin' ORDER BY t.responded_at LIMIT 200`);
-  return { transfers: rows };
+  return { transfers: rows.map(row=>contactRead.hydrateJoined(row,TRANSFER_CONTACT)) };
 }
 async function adminDecide(adminId, transferId, body) {
   if (!['approve', 'reject'].includes(body?.decision)) invalid('decision');

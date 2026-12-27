@@ -15,6 +15,8 @@
  *   GET    /api/businesses/:businessId/me                       — current user's role + perms here
  */
 
+const {userContactRead:contactRead}=require('../security/userContactRead');
+const MEMBER_CONTACT=[{alias:'u',prefix:'member',fields:{email:'user_email'},deleted:'null'}];
 const pool = require('../db');
 const { sendError } = require('../utils/apiError');
 const logger = require('../utils/logger');
@@ -44,7 +46,7 @@ exports.listMemberships = async (req, res, next) => {
     const { rows } = await pool.query(
       `SELECT bm.id, bm.business_id, bm.member_id, bm.role, bm.status,
               bm.invite_email, bm.invited_at, bm.accepted_at,
-              u.first_name, u.last_name, u.email AS user_email, u.profile_photo_url
+              u.first_name, u.last_name, ${contactRead.projectJoined(MEMBER_CONTACT)}, u.profile_photo_url
          FROM business_members bm
          LEFT JOIN users u ON u.id = bm.member_id
         WHERE bm.business_id = $1
@@ -77,7 +79,8 @@ exports.listMemberships = async (req, res, next) => {
 
     // Attach effective permissions per active membership (parallel)
     const enriched = await Promise.all(
-      rows.map(async (row) => {
+      rows.map(async (raw) => {
+        const row=contactRead.hydrateJoined(raw,MEMBER_CONTACT);
         const overrides = overridesByMembership.get(row.id) || [];
         if (row.status !== 'active' || !row.member_id) {
           return { ...row, permissions: [], overrides };

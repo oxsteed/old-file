@@ -1,5 +1,6 @@
 'use strict';
 
+const { userContactRead: contactRead } = require('../security/userContactRead');
 /**
  * Shared booking-request lifecycle for calendar + messenger.
  * Canonical store: booking_requests (migrations 176 → 537+).
@@ -987,10 +988,11 @@ async function confirmOrCreateBusinessAppointment(booking, helperId, { db = pool
   let customerPhone = null;
   if (booking.customer_id) {
     const { rows } = await db.query(
-      'SELECT first_name, last_name, email, phone FROM users WHERE id = $1',
+      contactRead.encrypted ? `SELECT id, first_name, last_name, ${contactRead.project(['email','phone'])} FROM users WHERE id = $1 AND deleted_at IS NULL` : 'SELECT first_name, last_name, email, phone FROM users WHERE id = $1',
       [booking.customer_id],
     );
-    const u = rows[0];
+    const u = contactRead.hydrate(rows[0], ['email','phone']);
+    if (contactRead.encrypted && !u) throw new Error('User contact read unavailable');
     if (u) {
       customerName = customerName || [u.first_name, u.last_name].filter(Boolean).join(' ') || null;
       customerEmail = u.email || null;

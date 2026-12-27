@@ -1,4 +1,5 @@
 'use strict';
+const {userContactRead: contactRead}=require('../../../security/userContactRead');
 
 // Job-seeker marketplace features (docs/careers/marketplace.md §3):
 // saved jobs and the My jobs tracker, following employers, job alerts
@@ -395,7 +396,7 @@ async function notifyFollowers(db, { sinceMinutes = 60, followersPerOpening = FO
     if (progress?.completed_at) continue;
     if (progress?.last_user_id) resumed += 1;
     const { rows: followers } = await db.query(
-      `SELECT f.user_id, u.email, u.preferred_language FROM career_employer_follows f
+      `SELECT f.user_id, ${contactRead.project(['email'],'u')}, u.preferred_language FROM career_employer_follows f
          JOIN users u ON u.id = f.user_id AND u.deleted_at IS NULL AND u.is_active = TRUE
         WHERE f.notify = TRUE AND (($1::text = 'platform' AND f.is_platform) OR (f.business_id = $2))
           AND NOT EXISTS (SELECT 1 FROM career_profile_mutes m WHERE m.user_id = f.user_id AND m.business_id = $2)
@@ -422,7 +423,7 @@ async function notifyFollowers(db, { sinceMinutes = 60, followersPerOpening = FO
       actionUrl: `/careers/${o.id}`,
       keyFor: (userId) => `career_follow_opening:${o.id}:${userId}`,
       channels: ['in_app', 'email', 'push'],
-      recipients: followers.map((f) => ({ userId: f.user_id, email: f.email, preferredLanguage: f.preferred_language })),
+      recipients: followers.map((f) => ({ userId: f.user_id, email: contactRead.hydrate(f,['email'],{rowId:f.user_id}).email, preferredLanguage: f.preferred_language })),
     });
     notified += inserted.length;
     const lastUserId = followers[followers.length - 1].user_id;

@@ -1,3 +1,4 @@
+const { userContactRead: contactRead } = require('../security/userContactRead');
 const bcrypt = require('bcrypt');
 const { bodyTokens } = require('../utils/authCookies');
 const { insertSession, setIssuedSessionCookies } = require('../utils/sessionIssuance');
@@ -38,7 +39,7 @@ async function loadAccessRecordByName(internalName) {
     SELECT
       liac.*,
       u.id AS linked_user_id,
-      u.email,
+      ${contactRead.project(['email'], 'u')},
       u.role,
       u.logistics_role,
       u.is_active AS user_is_active
@@ -49,7 +50,7 @@ async function loadAccessRecordByName(internalName) {
     LIMIT 1
   `;
   const { rows } = await pool.query(sql, [internalName]);
-  return rows[0] || null;
+  return contactRead.hydrate(rows[0], ['email'], { rowId: rows[0]?.linked_user_id }) || null;
 }
 
 async function loadAccessRecordByUserId(userId) {
@@ -64,25 +65,25 @@ async function loadAccessRecordByUserId(userId) {
       liac.admin_portal_enabled,
       liac.is_active,
       liac.updated_at,
-      u.email
+      ${contactRead.project(['email'], 'u')}
     FROM logistics_internal_access_credentials liac
     JOIN users u ON u.id = liac.user_id
-    WHERE liac.user_id = $1
+    WHERE liac.user_id = $1${contactRead.encrypted ? ' AND u.deleted_at IS NULL' : ''}
     LIMIT 1
   `;
   const { rows } = await pool.query(sql, [userId]);
-  return rows[0] || null;
+  return contactRead.hydrate(rows[0], ['email'], { rowId: rows[0]?.user_id }) || null;
 }
 
 async function loadInternalAccessUser(userId) {
   const { rows } = await pool.query(
-    `SELECT id, first_name, last_name, email, role, logistics_role, is_active
+    `SELECT id, first_name, last_name, ${contactRead.project(['email'])}, role, logistics_role, is_active
      FROM users
      WHERE id = $1 AND deleted_at IS NULL
      LIMIT 1`,
     [userId]
   );
-  return rows[0] || null;
+  return contactRead.hydrate(rows[0], ['email']) || null;
 }
 
 async function saveAccessRecord({
@@ -286,7 +287,7 @@ exports.listInternalAccessRecords = async (req, res) => {
          u.id AS user_id,
          u.first_name,
          u.last_name,
-         u.email,
+         ${contactRead.project(['email'], 'u')},
          u.role,
          u.logistics_role,
          u.is_active AS user_is_active,
@@ -313,7 +314,7 @@ exports.listInternalAccessRecords = async (req, res) => {
          WHERE ca.is_active = TRUE
          GROUP BY ca.user_id
        ) corp ON corp.user_id = u.id
-       WHERE u.role IN ('admin', 'super_admin')
+       WHERE ${contactRead.encrypted ? 'u.deleted_at IS NULL AND (' : ''}u.role IN ('admin', 'super_admin')
           OR (
             u.role = 'employee'
             AND (
@@ -326,6 +327,7 @@ exports.listInternalAccessRecords = async (req, res) => {
               )
             )
           )
+       ${contactRead.encrypted ? ')' : ''}
        ORDER BY
          CASE
            WHEN u.role = 'super_admin' THEN 0
@@ -334,12 +336,13 @@ exports.listInternalAccessRecords = async (req, res) => {
          END,
          LOWER(u.first_name),
          LOWER(u.last_name),
-         LOWER(u.email)`
+         ${contactRead.encrypted ? 'u.id' : 'LOWER(u.email)'}`
     );
 
     return res.json({
       success: true,
-      records: rows.map((row) => {
+      records: rows.map((rawRow) => {
+        const row = contactRead.hydrate(rawRow, ['email'], { rowId: rawRow.user_id });
         const departmentCodes = Array.isArray(row.department_codes) ? row.department_codes.filter(Boolean) : [];
         const eligibleRoutes = [];
         if (row.role === 'admin' || row.role === 'super_admin') {
@@ -577,7 +580,7 @@ exports.loginWithInternalAccess = async (req, res, next) => {
 
     const { rows } = await pool.query(
       `SELECT
-         u.id, u.first_name, u.last_name, u.email, u.phone, u.password_hash, u.role, u.is_active, u.deleted_at,
+         u.id, u.first_name, u.last_name, ${contactRead.project(['email', 'phone'], 'u')}, u.password_hash, u.role, u.is_active, u.deleted_at,
          u.email_verified, u.is_verified,
          u.onboarding_status, u.onboarding_completed,
          u.contact_completed, u.profile_completed,
@@ -601,7 +604,7 @@ exports.loginWithInternalAccess = async (req, res, next) => {
       [decoded.userId, decoded.internalAccessId]
     );
 
-    const user = rows[0];
+    const user = contactRead.hydrate(rows[0], ['email', 'phone']);
     if (
       !user ||
       !user.is_active || user.deleted_at ||

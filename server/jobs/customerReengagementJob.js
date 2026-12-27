@@ -1,3 +1,5 @@
+const {userContactRead:contactRead}=require('../security/userContactRead');
+
 const { mapBounded } = require('../utils/boundedBatch');
 /**
  * customerReengagementJob.js
@@ -35,7 +37,7 @@ async function runCustomerReengagement() {
         SELECT DISTINCT ON (u.id)
           u.id,
           u.first_name,
-          u.email,
+          ${contactRead.project(['email'],'u')},
           u.preferred_language,
           np.unsubscribe_all,
           np.email_notifications,
@@ -117,6 +119,9 @@ async function runCustomerReengagement() {
           // preloaded recipient carries the preferences this query
           // already selected, so no second lookup is needed.
           let emailHandled = false;
+          if(contactRead.encrypted){
+            try{c.email=contactRead.hydrate(c,['email']).email;}catch(err){c.email=null;logger.warn('[reengagement] canonical contact unavailable',{userId:c.id,code:err.code});}
+          }
           if (c.email) {
             // RFC 8058 one-click unsubscribe: mint a per-recipient marketing
             // token and advertise the one-click endpoint in the headers.

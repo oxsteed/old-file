@@ -31,6 +31,7 @@ export default function SupportAgentManagement() {
   const [agents, setAgents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [exactContactSearch,setExactContactSearch]=useState(false);
   const [selectedAgent, setSelectedAgent] = useState(null);
 
   const loadAgents = useCallback(async () => {
@@ -40,6 +41,7 @@ export default function SupportAgentManagement() {
         params: { business_id: businessId, search },
       });
       setAgents(res.data.agents || []);
+      setExactContactSearch(res.data.contact_search?.mode==='exact_email');
     } catch (err) {
       console.error('Failed to load agents:', err);
       toast.error(err?.response?.data?.error || t('supportAdmin.agentManagement.loadFailed'));
@@ -137,8 +139,8 @@ export default function SupportAgentManagement() {
             <Search size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-fg-gray-muted" />
             <input
               type="text"
-              placeholder={t('adminSupportAgents.searchPlaceholder')}
-              aria-label={t('adminSupportAgents.searchPlaceholder')}
+              placeholder={t(exactContactSearch?'adminMessages.exactContactSearchPlaceholder':'adminSupportAgents.searchPlaceholder')}
+              aria-label={t(exactContactSearch?'adminMessages.exactContactSearchPlaceholder':'adminSupportAgents.searchPlaceholder')}
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               className="w-full rounded-2xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 py-3 pl-11 pr-4 text-gray-900 dark:text-white focus:border-line-orange-500 focus:outline-none"

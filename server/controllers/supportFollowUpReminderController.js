@@ -1,4 +1,5 @@
 'use strict';
+const {userContactRead: contactRead}=require('../security/userContactRead');
 
 const db = require('../db');
 const { sendError, sendValidationError } = require('../utils/apiError');
@@ -60,9 +61,9 @@ async function listReminders(req, res) {
     const { rows } = await db.query(
       `SELECT r.id, r.conversation_id, r.created_by, r.assigned_to, r.due_at,
               r.note, r.status, r.notified_at, r.completed_at, r.completed_by, r.created_at, r.updated_at,
-              COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', cu.first_name, cu.last_name)), ''), cu.email, sc.guest_name, 'Customer') AS customer_name,
+              COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', cu.first_name, cu.last_name)), ''), ${contactRead.encrypted ? 'NULL' : 'cu.email'}, sc.guest_name, 'Customer') AS customer_name,
               sc.subject,
-              COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', au.first_name, au.last_name)), ''), au.email, 'Unassigned') AS assigned_to_name
+              COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', au.first_name, au.last_name)), ''), ${contactRead.encrypted ? 'NULL' : 'au.email'}, 'Unassigned') AS assigned_to_name
        FROM support_follow_up_reminders r
        JOIN support_conversations sc ON sc.id = r.conversation_id
        LEFT JOIN users cu ON cu.id = sc.customer_id

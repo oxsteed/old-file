@@ -5966,6 +5966,7 @@
   },
   "adminUsers": {
     "list": {
+      "exactContactSearchPlaceholder": "Non oswa ID, imèl oswa telefòn konplè",
       "allVerified": "Tout verifye"
     }
   },
@@ -9307,6 +9308,12 @@
   "businessRoleDashboard": {
     "pendingWorkspaces": "Espas travay annatant",
     "pendingWorkspacesHint": "Afilyasyon sa yo annatant. Louvri Sant Biznis la pou tcheke estati yo; yo poko bay aksè nan espas travay la."
+  },
+  "adminMessages": {
+    "exactContactSearchPlaceholder": "Non oswa ID, imèl konplè"
+  },
+  "adminSearch": {
+    "exactContactSearchPlaceholder": "Chèche tèks oswa ID, imèl oswa telefòn konplè"
   },
   "privacyErasureVerify": {
     "title": "Verifye yon demann efasman done",

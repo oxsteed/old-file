@@ -14,6 +14,7 @@
 
 'use strict';
 
+const { userContactRead: contactRead } = require('../security/userContactRead');
 const crypto = require('crypto');
 const db = require('../db');
 const logger = require('../utils/logger');
@@ -36,15 +37,16 @@ async function resolveOwner(profileType, profileId) {
   if (profileType === 'helper') {
     const { rows } = await db.query(
       `SELECT hp.user_id AS owner_id,
-              COALESCE(NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), ''), u.email) AS display_name,
+              ${contactRead.encrypted ? "NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), '') AS display_name, " + contactRead.project(['email'], 'u') : "COALESCE(NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), ''), u.email) AS display_name"},
               u.preferred_language AS language
          FROM helper_profiles hp
          JOIN users u ON u.id = hp.user_id
-        WHERE hp.user_id::text = $1
+        WHERE hp.user_id::text = $1${contactRead.encrypted ? ' AND u.deleted_at IS NULL' : ''}
         LIMIT 1`,
       [id]
     );
-    return rows[0] ? { ownerUserId: rows[0].owner_id, displayName: rows[0].display_name, language: rows[0].language } : null;
+    const row = rows[0];
+    return row ? { ownerUserId: row.owner_id, displayName: row.display_name || (contactRead.encrypted ? contactRead.hydrate(row, ['email'], { rowId: row.owner_id }).email : row.display_name), language: row.language } : null;
   }
   if (profileType === 'business') {
     const { rows } = await db.query(

@@ -19,6 +19,7 @@
  * serializer is a whitelist, so a future column cannot leak by accident.
  */
 
+const { userContactRead: contactRead } = require('../security/userContactRead');
 const pool = require('../db');
 
 const DEFAULT_THRESHOLD_HOURS = 48;
@@ -89,7 +90,7 @@ async function listStalledDiditVerifications({
   const cappedLimit = clampInt(limit, 50, 1, MAX_LIMIT);
   const cappedOffset = clampInt(offset, 0, 0, Number.MAX_SAFE_INTEGER);
   const { rows } = await queryable.query(
-    `SELECT u.id, u.email, u.first_name, u.last_name, u.role,
+    `SELECT u.id, ${contactRead.project(['email'], 'u')}, u.first_name, u.last_name, u.role,
             u.didit_status, u.didit_enforcement_required,
             started.started_at
        ${BASE_FROM}
@@ -106,7 +107,7 @@ async function listStalledDiditVerifications({
     total: countRows[0]?.total ?? rows.length,
     limit: cappedLimit,
     offset: cappedOffset,
-    verifications: rows.map((row) => serializeStalled(row, now)),
+    verifications: rows.map((row) => serializeStalled(contactRead.hydrate(row, ['email']), now)),
   };
 }
 

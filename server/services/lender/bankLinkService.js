@@ -1,4 +1,6 @@
 'use strict';
+const { userContactRead:contactRead }=require('../../security/userContactRead');
+
 
 const pool = require('../../db');
 const AppError = require('../../utils/appError');
@@ -13,10 +15,10 @@ async function ensureStripe() {
 
 async function ensureStripeCustomer(client, userId) {
   const { rows } = await client.query(
-    `SELECT u.email, lp.stripe_customer_id
+    `SELECT ${contactRead.project(['email'],'u')}, lp.stripe_customer_id
        FROM users u
        LEFT JOIN lender_profiles lp ON lp.user_id = u.id
-      WHERE u.id = $1`,
+      WHERE u.id = $1${contactRead.encrypted?' AND u.is_active=TRUE AND u.deleted_at IS NULL':''}`,
     [userId],
   );
   const row = rows[0];
@@ -24,7 +26,7 @@ async function ensureStripeCustomer(client, userId) {
   if (row.stripe_customer_id) return row.stripe_customer_id;
   const stripe = await ensureStripe();
   const customer = await stripe.customers.create({
-    email: row.email,
+    email: contactRead.hydrate(row,['email'],{rowId:userId}).email,
     metadata: { oxsteed_user_id: String(userId) },
   });
   await client.query(
@@ -60,8 +62,8 @@ async function createFinancialConnectionsSession({ userId }) {
 }
 
 async function ensureConnectExpressAccount(userId) {
-  const { rows } = await pool.query('SELECT email FROM users WHERE id = $1', [userId]);
-  const email = rows[0]?.email;
+  const { rows } = await pool.query(`SELECT ${contactRead.project(['email'])} FROM users WHERE id = $1${contactRead.encrypted?' AND is_active=TRUE AND deleted_at IS NULL':''}`, [userId]);
+  const email = contactRead.hydrate(rows[0],['email'],{rowId:userId})?.email;
   if (!email) throw new AppError('User not found.', 404, 'not_found');
   const existing = await pool.query('SELECT stripe_account_id, payouts_enabled FROM connect_accounts WHERE user_id = $1', [userId]);
   if (existing.rows[0]?.stripe_account_id) return existing.rows[0].stripe_account_id;

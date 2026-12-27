@@ -4,6 +4,14 @@
 // flows into the Life Pulse regardless of how money was earned.
 
 const pool   = require('../db');
+const {userContactRead:contactRead}=require('../security/userContactRead');
+async function invoiceRecipient(client,email){
+ const address=String(email).toLowerCase();
+ const lookup=contactRead.emailLookup(address);
+ const {rows}=await client.query(contactRead.encrypted?`SELECT id, ${contactRead.project(['email'])} FROM users WHERE ${lookup.where} AND is_active=TRUE LIMIT 2`:'SELECT id FROM users WHERE email = $1 AND is_active = TRUE AND deleted_at IS NULL',lookup.params);
+ if(contactRead.encrypted&&rows.length>1)throw new Error('Invoice recipient contact unavailable');
+ return contactRead.encrypted?contactRead.hydrate(rows[0],['email'],{matchedEmail:address}):rows[0];
+}
 const logger = require('../utils/logger');
 const { withTransaction } = require('../utils/transaction');
 const { canReadBusinessFinance, canWriteBusinessFinance } = require('../utils/businessOwnership');
@@ -557,10 +565,7 @@ async function sendInvoice(req, res) {
     // Check if a user exists with the client_email
     let isInternalUser = false;
     if (inv.client_email) {
-      const { rows: [user] } = await client.query(
-        'SELECT id FROM users WHERE email = $1 AND is_active = TRUE AND deleted_at IS NULL',
-        [inv.client_email.toLowerCase()]
-      );
+      const user=await invoiceRecipient(client,inv.client_email);
 
       if (user) {
         isInternalUser = true;
@@ -961,10 +966,7 @@ async function sendHelperInvoice(req, res) {
     // Check if a user exists with the client_email
     let isInternalUser = false;
     if (inv.client_email) {
-      const { rows: [user] } = await client.query(
-        'SELECT id FROM users WHERE email = $1 AND is_active = TRUE AND deleted_at IS NULL',
-        [inv.client_email.toLowerCase()]
-      );
+      const user=await invoiceRecipient(client,inv.client_email);
 
       if (user) {
         isInternalUser = true;

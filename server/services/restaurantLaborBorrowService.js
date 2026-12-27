@@ -1,5 +1,14 @@
 'use strict';
 
+const { userContactRead: contactRead } = require('../security/userContactRead');
+const STAFF_CONTACT = [{ alias: 'u', prefix: 'staff', fields: { email: 'staff_contact_email' }, deleted: 'null' }];
+function staffLabel(raw, field) {
+  if (!raw || !contactRead.encrypted) return raw;
+  const { staff_contact_email, ...row } = contactRead.hydrateJoined(raw, STAFF_CONTACT);
+  if (row[field] == null) row[field] = staff_contact_email;
+  return row;
+}
+
 // Phase 8 Track D — inter-store labor borrowing / shared-roster
 // scheduling (baseline gap 18: "no inter-store labor borrowing /
 // shared-roster scheduling across locations").
@@ -209,15 +218,15 @@ async function requestBorrow(client, {
 async function getBorrow(client, { borrowId, restaurantId }) {
   const { rows: [row] } = await client.query(
     `SELECT b.*,
-            (SELECT COALESCE(NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), ''), u.email)
-               FROM users u WHERE u.id = b.staff_user_id) AS staff_name,
+            ${contactRead.encrypted ? `NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), '') AS staff_name, ${contactRead.projectJoined(STAFF_CONTACT)}` : `(SELECT COALESCE(NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), ''), u.email)
+               FROM users u WHERE u.id = b.staff_user_id) AS staff_name`},
             (SELECT name FROM restaurant_locations WHERE id = b.home_location_id) AS home_location_name,
             (SELECT name FROM restaurant_locations WHERE id = b.borrow_location_id) AS borrow_location_name
-       FROM restaurant_labor_borrows b
+       FROM restaurant_labor_borrows b${contactRead.encrypted ? ' LEFT JOIN users u ON u.id = b.staff_user_id' : ''}
       WHERE b.id = $1 AND b.restaurant_id = $2`,
     [normalizeId(borrowId, 'borrow'), restaurantId]
   );
-  return row || null;
+  return staffLabel(row, 'staff_name') || null;
 }
 
 async function listBorrows(client, { restaurantId, locationIds = null, from = null, to = null, status = null, staffUserId = null, limit = 100, offset = 0 } = {}) {
@@ -247,17 +256,17 @@ async function listBorrows(client, { restaurantId, locationIds = null, from = nu
   params.push(Math.max(Number(offset) || 0, 0));
   const { rows } = await client.query(
     `SELECT b.*,
-            (SELECT COALESCE(NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), ''), u.email)
-               FROM users u WHERE u.id = b.staff_user_id) AS staff_name,
+            ${contactRead.encrypted ? `NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), '') AS staff_name, ${contactRead.projectJoined(STAFF_CONTACT)}` : `(SELECT COALESCE(NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), ''), u.email)
+               FROM users u WHERE u.id = b.staff_user_id) AS staff_name`},
             (SELECT name FROM restaurant_locations WHERE id = b.home_location_id) AS home_location_name,
             (SELECT name FROM restaurant_locations WHERE id = b.borrow_location_id) AS borrow_location_name
-       FROM restaurant_labor_borrows b
+       FROM restaurant_labor_borrows b${contactRead.encrypted ? ' LEFT JOIN users u ON u.id = b.staff_user_id' : ''}
       WHERE ${where}
       ORDER BY b.shift_date DESC, b.start_time, b.id DESC
       LIMIT $${params.length - 1} OFFSET $${params.length}`,
     params
   );
-  return rows.map(borrowShape);
+  return rows.map(row => staffLabel(row, 'staff_name')).map(borrowShape);
 }
 
 async function reviewBorrow(client, { borrowId, restaurantId, businessId, status, reviewerUserId }) {
@@ -328,10 +337,10 @@ async function getSharedRoster(client, { restaurantId, businessId, locationIds =
     params.push(locationIds.map((id) => Number(id)));
     locationFilter = ` AND lm.location_id = ANY($${params.length}::bigint[])`;
   }
-  const { rows: members } = await client.query(
+  const { rows: rawMembers } = await client.query(
     `SELECT bm.member_id AS user_id,
-            COALESCE(NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), ''),
-                     u.email) AS name,
+            ${contactRead.encrypted ? `NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), '') AS name, ${contactRead.projectJoined(STAFF_CONTACT)}` : `COALESCE(NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), ''),
+                     u.email) AS name`},
             lm.location_id AS home_location_id,
             loc.name AS home_location_name
        FROM business_members bm
@@ -340,9 +349,10 @@ async function getSharedRoster(client, { restaurantId, businessId, locationIds =
          ON lm.membership_id = bm.id AND lm.restaurant_id = $2 AND lm.status = 'active'
        JOIN restaurant_locations loc ON loc.id = lm.location_id
       WHERE bm.business_id = $1 AND bm.status = 'active' AND bm.member_id IS NOT NULL${locationFilter}
-      ORDER BY loc.name, name`,
+      ORDER BY loc.name, name${contactRead.encrypted ? ' NULLS LAST, bm.member_id' : ''}`,
     params
   );
+  const members = rawMembers.map(row => staffLabel(row, 'name'));
   const userIds = members.map((row) => row.user_id);
   // Visible stores for the shift/borrow reads: the caller's scope
   // when given, else the members' home stores.

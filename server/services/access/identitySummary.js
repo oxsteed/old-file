@@ -27,6 +27,7 @@
  * NEVER a block: the identity gate never consults it.
  */
 
+const { userContactRead: contactRead } = require('../../security/userContactRead');
 const net = require('node:net');
 const { isDiditVerificationFresh } = require('../../utils/diditGate');
 
@@ -186,14 +187,15 @@ async function getEmailAgeFlag(client, email, opts = {}) {
   const normalized = String(email || '').trim().toLowerCase();
   const domain = domainOf(normalized);
   const whoisLookup = opts.whoisLookup || whoisCreationDate;
+  const lookup = contactRead.emailLookup(normalized, { legacyLower: true, param: contactRead.encrypted ? 2 : 1 });
 
   const { rows } = await client.query(
     `SELECT MIN(created_at) AS first_seen FROM (
-        SELECT created_at FROM users WHERE LOWER(email) = $1
+        SELECT created_at FROM users WHERE ${lookup.where}
         UNION ALL
         SELECT created_at FROM platform_feature_invites WHERE LOWER(email) = $1
      ) AS seen`,
-    [normalized],
+    contactRead.encrypted ? [normalized, ...lookup.params] : lookup.params,
   );
   const firstSeenAt = rows?.[0]?.first_seen || null;
   const firstSeenDaysAgo = firstSeenAt

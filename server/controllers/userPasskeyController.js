@@ -1,4 +1,5 @@
 'use strict';
+const { userContactRead: contactRead } = require('../security/userContactRead');
 
 const { bodyTokens } = require('../utils/authCookies');
 const { insertSession, setIssuedSessionCookies } = require('../utils/sessionIssuance');
@@ -89,14 +90,14 @@ async function consumeChallenge(userId, purpose, challenge) {
 
 async function getUser(userId) {
   const { rows } = await db.query(
-    `SELECT id, first_name, last_name, email, phone, role, is_active,
+    `SELECT id, first_name, last_name, ${contactRead.project(['email', 'phone'])}, role, is_active,
             login_locked_until, totp_enabled, terms_accepted, email_verified,
             onboarding_completed, onboarding_status, profile_completed,
             tier_selected, w9_completed, contact_completed, membership_tier
      FROM users WHERE id = $1 AND deleted_at IS NULL`,
     [userId]
   );
-  return rows[0] || null;
+  return contactRead.hydrate(rows[0], ['email', 'phone']) || null;
 }
 
 async function listPasskeys(req, res, next) {
@@ -224,13 +225,14 @@ async function authenticationOptions(req, res, next) {
   try {
     const email = String(req.body?.email || '').trim().toLowerCase();
     if (!email) return validationError(res, { email: 'Email is required' });
+    const lookup = contactRead.emailLookup(email, { legacyLower: true });
     const { rows: users } = await db.query(
-      `SELECT id, is_active FROM users
-         WHERE LOWER(email) = $1 AND deleted_at IS NULL
+      `SELECT id, is_active${contactRead.encrypted ? ', ' + contactRead.project(['email']) : ''} FROM users
+         WHERE ${lookup.where} AND deleted_at IS NULL
          LIMIT 1`,
-      [email]
+      lookup.params
     );
-    const user = users[0];
+    const user = contactRead.hydrate(users[0], ['email'], { matchedEmail: email });
     // Return the same generic message whether the user is unknown, inactive,
     // or has no passkeys, to avoid account enumeration.
     const noPasskeyMsg = 'No passkey sign-in available for this email.';
@@ -257,7 +259,10 @@ async function authenticationOptions(req, res, next) {
       { expiresIn: '5m', algorithm: 'HS256', audience: PASSKEY_LOGIN_AUDIENCE }
     );
     return res.json({ options, token });
-  } catch (err) { return next(err); }
+  } catch (err) {
+    if (contactRead.encrypted && err.code === 'user_contact_read_unavailable') return res.status(404).json({ error: 'No passkey sign-in available for this email.' });
+    return next(err);
+  }
 }
 
 async function issueUserSession(user, req, res) {

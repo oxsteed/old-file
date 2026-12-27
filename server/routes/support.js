@@ -1,5 +1,24 @@
 // Support Routes - Phase 1: Agent Infrastructure, Hiring, Shifts, Queue, Conversations
 const express = require('express');
+const {userContactRead: contactRead}=require('../security/userContactRead');
+const {likeContains}=require('../utils/likeEscape');
+const CUSTOMER_CONTACT=[{alias:'cu',prefix:'customer',fields:{email:'customer_email'},deleted:'null'}];
+const AGENT_CONTACT=[{alias:'u',prefix:'agent',fields:{email:'email'},deleted:'null'}];
+function supportCustomerRow(raw,verifiedOnly=false){
+  const row=contactRead.hydrateJoined(raw,CUSTOMER_CONTACT);
+  if(!contactRead.encrypted)return row;
+  const {__sc_customer_id:linked,__sc_guest_email:guest,...safe}=row;
+  if(!(linked??safe.customer_id) && (!verifiedOnly||safe.guest_verified_at))safe.customer_email=guest??safe.guest_email??null;
+  return safe;
+}
+function supportAgentRow(raw){const row=contactRead.hydrateJoined(raw,AGENT_CONTACT);return contactRead.encrypted?{...row,name:row.name||row.email||'Support staff'}:row;}
+function agentSearch(search,params){
+ if(!search)return '';
+ params.push(contactRead.encrypted?likeContains(search):`%${search}%`);
+ if(!contactRead.encrypted)return 'AND (u.email ILIKE $2 OR u.first_name ILIKE $2 OR u.last_name ILIKE $2)';
+ const exact=contactRead.exactSearch(search,{alias:'u',param:3,fields:['email']});params.push(...exact.params);
+ return `AND (${['u.first_name ILIKE $2','u.last_name ILIKE $2','u.id::text ILIKE $2',...exact.clauses].join(' OR ')})`;
+}
 const router = express.Router();
 const { requireSupportBusinessAccess, scopeExempt } = require('../middleware/scopeGates');
 const { rejectImpersonated } = require('../middleware/rejectImpersonated');
@@ -336,10 +355,11 @@ router.get('/conversations', async (req, res, next) => {
         ? `WHERE sc.business_id = $${params.push(businessId)}`
         : "WHERE sc.status <> 'pending_verification'";
       if (search) {
-        const searchParam = `$${params.push(`%${search}%`)}`;
+        const searchParam = `$${params.push(contactRead.encrypted?likeContains(search):`%${search}%`)}`;
+        const exact=contactRead.exactSearch(search,{alias:'cu',param:params.length+1,fields:['email']});params.push(...exact.params);
         where += ` AND (
-          COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', cu.first_name, cu.last_name)), ''), cu.email, sc.guest_name, '') ILIKE ${searchParam}
-          OR COALESCE(cu.email, sc.guest_email, '') ILIKE ${searchParam}
+          COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', cu.first_name, cu.last_name)), ''), ${contactRead.encrypted ? 'NULL' : 'cu.email'}, sc.guest_name, '') ILIKE ${searchParam}
+          OR ${contactRead.encrypted ? `((sc.customer_id IS NULL AND COALESCE(sc.guest_email, '') ILIKE ${searchParam}) OR ${exact.clauses.join(' OR ')||'FALSE'} OR cu.id::text ILIKE ${searchParam})` : `COALESCE(cu.email, sc.guest_email, '') ILIKE ${searchParam}`}
           OR COALESCE(sc.subject, '') ILIKE ${searchParam}
           OR COALESCE(sc.description, '') ILIKE ${searchParam}
           OR EXISTS (
@@ -358,9 +378,9 @@ router.get('/conversations', async (req, res, next) => {
         `SELECT
            sc.*,
            sa.user_id AS agent_user_id,
-           COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', cu.first_name, cu.last_name)), ''), cu.email, sc.guest_name) AS customer_name,
-           COALESCE(cu.email, sc.guest_email) AS customer_email,
-           COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', au.first_name, au.last_name)), ''), au.email) AS agent_name,
+           COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', cu.first_name, cu.last_name)), ''), ${contactRead.encrypted ? 'NULL' : 'cu.email'}, sc.guest_name) AS customer_name,
+           ${contactRead.encrypted ? contactRead.projectJoined(CUSTOMER_CONTACT) : 'COALESCE(cu.email, sc.guest_email) AS customer_email'},
+           COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', au.first_name, au.last_name)), ''), ${contactRead.encrypted ? 'NULL' : 'au.email'}) AS agent_name,
            COALESCE(
              jsonb_agg(
                jsonb_build_object(
@@ -396,7 +416,8 @@ router.get('/conversations', async (req, res, next) => {
         params
       );
       return res.json({
-        conversations: rows,
+        conversations: rows.map(row=>supportCustomerRow(row)),
+        ...(contactRead.encrypted?{contact_search:{mode:'exact_email',partial:['name','id','text','guest_email']}}:{}),
         pagination: { limit, offset, returned: rows.length, hasMore: rows.length === limit },
       });
     }
@@ -515,7 +536,7 @@ router.get('/agents/dashboard', async (req, res, next) => {
     const { rows: agentRows } = await db.query(
       `SELECT
          sa.id,
-         COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''), u.email) AS name,
+         COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''), ${contactRead.encrypted ? 'NULL' : 'u.email'}) AS name,
          COALESCE(sa.role, 'agent') AS role,
          sa.is_available,
          sa.status,
@@ -549,18 +570,18 @@ router.get('/agents/dashboard', async (req, res, next) => {
          sc.status,
          sc.created_at,
          sc.updated_at,
-         COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', cu.first_name, cu.last_name)), ''), cu.email, sc.guest_name, 'Customer') AS customer_name,
-         CASE
+         COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', cu.first_name, cu.last_name)), ''), ${contactRead.encrypted ? 'NULL' : 'cu.email'}, sc.guest_name, 'Customer') AS customer_name,
+         ${contactRead.encrypted ? contactRead.projectJoined(CUSTOMER_CONTACT)+', sc.customer_id AS __sc_customer_id, sc.guest_email AS __sc_guest_email' : `CASE
            WHEN sc.customer_id IS NOT NULL OR sc.guest_verified_at IS NOT NULL
              THEN COALESCE(cu.email, sc.guest_email)
            ELSE NULL
-         END AS customer_email,
+         END AS customer_email`},
          sc.guest_verified_at,
          sc.live_wait_started_at,
          sc.live_wait_expires_at,
          sc.live_wait_ended_at,
          sc.first_response_at,
-         COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', au.first_name, au.last_name)), ''), au.email, 'Unassigned') AS agent_name,
+         COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', au.first_name, au.last_name)), ''), ${contactRead.encrypted ? 'NULL' : 'au.email'}, 'Unassigned') AS agent_name,
          COALESCE(
            (SELECT scm.content
             FROM support_conversation_messages scm
@@ -592,12 +613,12 @@ router.get('/agents/dashboard', async (req, res, next) => {
          (SELECT COUNT(*)::int FROM support_conversation_messages scm
           WHERE scm.conversation_id = sc.id AND scm.message_type = 'outbound_email'
             AND scm.status = 'sent') AS follow_up_count,
-         COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', cu.first_name, cu.last_name)), ''), cu.email, sc.guest_name, 'Customer') AS customer_name,
-         CASE
+         COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', cu.first_name, cu.last_name)), ''), ${contactRead.encrypted ? 'NULL' : 'cu.email'}, sc.guest_name, 'Customer') AS customer_name,
+         ${contactRead.encrypted ? contactRead.projectJoined(CUSTOMER_CONTACT)+', sc.customer_id AS __sc_customer_id, sc.guest_email AS __sc_guest_email' : `CASE
            WHEN sc.customer_id IS NOT NULL OR sc.guest_verified_at IS NOT NULL
              THEN COALESCE(cu.email, sc.guest_email)
            ELSE NULL
-         END AS customer_email,
+         END AS customer_email`},
          COALESCE(
            (SELECT scm.content FROM support_conversation_messages scm
             WHERE scm.conversation_id = sc.id AND scm.is_agent = FALSE
@@ -625,8 +646,8 @@ router.get('/agents/dashboard', async (req, res, next) => {
         resolution_rate: stats.resolution_rate || 0,
       },
       agents,
-      active_conversations: activeConversations,
-      missed_conversations: missedConversations,
+      active_conversations: activeConversations.map(row=>supportCustomerRow(row,true)),
+      missed_conversations: missedConversations.map(row=>supportCustomerRow(row,true)),
     });
   } catch (err) {
     next(err);
@@ -648,17 +669,13 @@ router.get('/agents', async (req, res, next) => {
     }
     const search = String(req.query.search || '').trim();
     const params = [businessId || null];
-    let searchSql = '';
-    if (search) {
-      params.push(`%${search}%`);
-      searchSql = `AND (u.email ILIKE $2 OR u.first_name ILIKE $2 OR u.last_name ILIKE $2)`;
-    }
+    const searchSql=agentSearch(search,params);
     const { rows } = await db.query(
       `SELECT
          sa.id,
          sa.user_id,
-         COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''), u.email) AS name,
-         u.email,
+         COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''), ${contactRead.encrypted ? 'NULL' : 'u.email'}) AS name,
+         ${contactRead.encrypted?contactRead.projectJoined(AGENT_CONTACT):'u.email'},
          COALESCE(sa.role, 'agent') AS role,
          COALESCE(sa.department, 'general') AS department,
          sa.status,
@@ -675,7 +692,7 @@ router.get('/agents', async (req, res, next) => {
        LIMIT 100`,
       params
     );
-    res.json({ agents: rows });
+    res.json({ agents: rows.map(supportAgentRow), ...(contactRead.encrypted?{contact_search:{mode:'exact_email'}}:{}) });
   } catch (err) {
     next(err);
   }
@@ -789,7 +806,7 @@ router.get('/metrics', async (req, res, next) => {
       ),
       db.query(
         `SELECT sa.id,
-                COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''), u.email) AS name,
+                COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''), ${contactRead.encrypted ? 'NULL' : 'u.email'}) AS name,
                 COUNT(sc.id)::int AS total_conversations,
                 COUNT(sc.id) FILTER (WHERE sc.status IN ('resolved', 'closed'))::int AS resolved_conversations,
                 ROUND(AVG(EXTRACT(EPOCH FROM (sc.first_response_at - sc.created_at)))::numeric)::int AS avg_response_time_seconds,
@@ -892,7 +909,7 @@ router.get('/sla', async (req, res, next) => {
       ),
       db.query(
         `SELECT sc.id, sc.subject AS issue_type, sc.priority, sc.status,
-                COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''), u.email, sc.guest_name, 'Customer') AS customer_name,
+                COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''), ${contactRead.encrypted ? 'NULL' : 'u.email'}, sc.guest_name, 'Customer') AS customer_name,
                 violation.violation_type,
                 CASE WHEN violation.violation_type = 'first_response'
                   THEN ROUND(EXTRACT(EPOCH FROM (NOW() - (${frTarget}))) / 60)::int
@@ -986,13 +1003,12 @@ router.get('/performance', async (req, res, next) => {
       volume: 'total_chats DESC',
     }[sortBy] || 'rating DESC NULLS LAST';
     const params = [businessId || null];
-    const searchSql = search ? 'AND (u.email ILIKE $2 OR u.first_name ILIKE $2 OR u.last_name ILIKE $2)' : '';
-    if (search) params.push(`%${search}%`);
+    const searchSql=agentSearch(search,params);
     const { rows } = await db.query(
       `SELECT
          sa.id,
          sa.user_id,
-         COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''), u.email) AS name,
+         COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''), ${contactRead.encrypted ? 'NULL' : 'u.email'}) AS name,
          COALESCE(sa.role, 'agent') AS role,
          COALESCE(AVG(scr.rating), sa.avg_rating) AS rating,
          COUNT(sc.id)::int AS total_chats,
@@ -1013,7 +1029,7 @@ router.get('/performance', async (req, res, next) => {
        LIMIT 100`,
       params
     );
-    res.json({ agents: rows });
+    res.json({ agents: rows, ...(contactRead.encrypted?{contact_search:{mode:'exact_email'}}:{}) });
   } catch (err) {
     next(err);
   }
@@ -1027,8 +1043,8 @@ router.get('/performance/:agentId', async (req, res, next) => {
       `SELECT
          sa.id,
          sa.user_id,
-         COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''), u.email) AS name,
-         u.email,
+         COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''), ${contactRead.encrypted ? 'NULL' : 'u.email'}) AS name,
+         ${contactRead.encrypted?contactRead.projectJoined(AGENT_CONTACT):'u.email'},
          COALESCE(sa.role, 'agent') AS role,
          COALESCE(AVG(scr.rating), sa.avg_rating) AS rating,
          COUNT(sc.id)::int AS total_chats,
@@ -1046,7 +1062,8 @@ router.get('/performance/:agentId', async (req, res, next) => {
         AND ($2::integer IS NULL OR sc.business_id = $2::integer)
         AND sc.status <> 'merged'
        LEFT JOIN support_conversation_reviews scr ON scr.conversation_id = sc.id
-       WHERE sa.id = $1`,
+       WHERE sa.id = $1
+       GROUP BY sa.id, u.id, se.id`,
       [req.params.agentId, businessId || null]
     );
     if (!rows.length) return res.status(404).json({ error: 'Agent not found' });
@@ -1081,7 +1098,7 @@ router.get('/performance/:agentId', async (req, res, next) => {
       db.query(
         `SELECT sc.id, sc.subject, sc.category, sc.priority, sc.status,
                 sc.created_at, sc.updated_at, sc.resolved_at,
-                COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''), u.email, sc.guest_name, 'Customer') AS customer_name,
+                COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''), ${contactRead.encrypted ? 'NULL' : 'u.email'}, sc.guest_name, 'Customer') AS customer_name,
                 (SELECT scm.content
                  FROM support_conversation_messages scm
                  WHERE scm.conversation_id = sc.id AND scm.message_type <> 'internal_note'
@@ -1096,7 +1113,7 @@ router.get('/performance/:agentId', async (req, res, next) => {
         [req.params.agentId, businessId || null]
       ),
     ]);
-    res.json({ agent: rows[0], trend: trendResult.rows, conversations: conversationsResult.rows });
+    res.json({ agent: supportAgentRow(rows[0]), trend: trendResult.rows, conversations: conversationsResult.rows });
   } catch (err) {
     next(err);
   }
@@ -1160,7 +1177,7 @@ router.get('/csat/analytics', async (req, res, next) => {
         [businessId, interval]
       ),
       db.query(
-        `SELECT COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''), u.email, 'Support team') AS agent_name,
+        `SELECT COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''), ${contactRead.encrypted ? 'NULL' : 'u.email'}, 'Support team') AS agent_name,
                 COUNT(scr.id)::int AS responses,
                 COALESCE(ROUND(AVG(scr.rating)::numeric, 2), 0)::float AS avg_rating,
                 ROUND(AVG(scr.nps_score)::numeric, 1)::float AS avg_nps,
@@ -1180,8 +1197,8 @@ router.get('/csat/analytics', async (req, res, next) => {
       db.query(
         `SELECT scr.id, scr.conversation_id, scr.rating, scr.nps_score, scr.comment, scr.created_at,
                 sc.subject AS conversation_subject,
-                COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''), u.email, sc.guest_name, 'Customer') AS customer_name,
-                COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', au.first_name, au.last_name)), ''), au.email, 'Support team') AS agent_name
+                COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''), ${contactRead.encrypted ? 'NULL' : 'u.email'}, sc.guest_name, 'Customer') AS customer_name,
+                COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', au.first_name, au.last_name)), ''), ${contactRead.encrypted ? 'NULL' : 'au.email'}, 'Support team') AS agent_name
          FROM support_conversation_reviews scr
          JOIN support_conversations sc ON sc.id = scr.conversation_id
          LEFT JOIN users u ON u.id = sc.customer_id
@@ -1737,8 +1754,8 @@ async function teamMembersForBusiness(businessId) {
     const [membersResult, skillsResult] = await Promise.all([
       db.query(
         `SELECT tm.id, tm.agent_id, tm.role,
-                COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''), u.email) AS name,
-                u.email, sa.department, sa.status,
+                COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''), ${contactRead.encrypted ? 'NULL' : 'u.email'}) AS name,
+                ${contactRead.encrypted?contactRead.projectJoined(AGENT_CONTACT):'u.email'}, sa.department, sa.status,
                 COALESCE(ARRAY_AGG(DISTINCT ts.skill_name) FILTER (WHERE ts.skill_name IS NOT NULL), ARRAY[]::text[]) AS skills
          FROM team_members tm
          JOIN support_agents sa ON sa.id = tm.agent_id
@@ -1752,7 +1769,7 @@ async function teamMembersForBusiness(businessId) {
     ]);
     departments.push({
       ...team,
-      members: membersResult.rows,
+      members: membersResult.rows.map(supportAgentRow),
       skills: skillsResult.rows.map((row) => row.skill_name),
     });
   }
@@ -1784,15 +1801,17 @@ router.post('/team/members', async (req, res, next) => {
     const email = String(req.body.email || '').trim().toLowerCase();
     const role = String(req.body.role || 'agent').trim().toLowerCase();
     if (!email || email.length > 254 || !/^\S+@\S+\.\S+$/.test(email) || !['agent', 'supervisor', 'manager', 'director'].includes(role)) return res.status(400).json({ error: 'A valid support-agent email and role are required' });
+    const lookup=contactRead.emailLookup(email,{alias:'u',legacyLower:true});
     const agentResult = await db.query(
-      `SELECT sa.id
+      `SELECT sa.id${contactRead.encrypted?', '+contactRead.projectJoined(AGENT_CONTACT):''}
        FROM support_agents sa
        JOIN users u ON u.id = sa.user_id
        JOIN support_employers se ON se.id = sa.employer_id
-       WHERE LOWER(u.email) = $1 AND (se.kind = 'platform' OR se.business_id = $2)
+       WHERE ${lookup.where} AND (se.kind = 'platform' OR se.business_id = $2)
        LIMIT 1`,
-      [email, businessId]
+      [...lookup.params, businessId]
     );
+    if(contactRead.encrypted && agentResult.rows.length && supportAgentRow(agentResult.rows[0]).email?.trim().toLowerCase()!==email) return res.status(409).json({error:'Support agent contact unavailable'});
     if (!agentResult.rows.length) return res.status(404).json({ error: 'The user must be onboarded as a support agent before joining a team' });
     let teamResult = await db.query('SELECT id FROM support_teams WHERE business_id = $1 AND is_active = true ORDER BY created_at LIMIT 1', [businessId]);
     if (!teamResult.rows.length) {
@@ -1960,7 +1979,7 @@ router.get('/audit/logs', async (req, res, next) => {
         `SELECT a.id, a.admin_id, a.action, a.target_type, ${targetIdSelect},
                 COALESCE(a.description, a.notes) AS description,
                 a.ip_address, a.user_agent, a.before_state, a.after_state, a.created_at,
-                COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''), u.email, 'System') AS admin_name
+                COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''), ${contactRead.encrypted ? 'NULL' : 'u.email'}, 'System') AS admin_name
          FROM admin_audit_log a
          LEFT JOIN users u ON u.id = a.admin_id
          ${where}
@@ -2006,7 +2025,7 @@ router.get('/audit/export', strictLimiter, async (req, res, next) => {
     const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
     const limitParam = conditions.length + 1;
     const { rows } = await db.query(
-      `SELECT a.created_at, COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''), u.email, 'System') AS admin_name,
+      `SELECT a.created_at, COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''), ${contactRead.encrypted ? 'NULL' : 'u.email'}, 'System') AS admin_name,
               a.action, a.target_type, ${targetIdSelect}, COALESCE(a.description, a.notes) AS description
        FROM admin_audit_log a LEFT JOIN users u ON u.id = a.admin_id
        ${where} ORDER BY a.created_at DESC LIMIT $${limitParam}`,

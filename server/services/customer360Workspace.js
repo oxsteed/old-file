@@ -1,4 +1,5 @@
 "use strict";
+const { userContactRead: contactRead } = require('../security/userContactRead');
 const db = require("../db");
 const { sources } = require("./customer360Sources");
 const { hasGlobalGrant } = require("../middleware/adminAuth");
@@ -73,7 +74,7 @@ async function target(req) {
   const {
     rows: [user],
   } = await db.query(
-    `SELECT ${ONBOARDING_COLUMNS}, didit_enforcement_required, didit_verified_at, is_active, is_suspended, is_restricted, w9_completed, deleted_at, (lower(email) LIKE '%@oxsteed.internal') AS is_internal, membership_tier, last_login_at FROM users WHERE id=$1::uuid`,
+    `SELECT ${ONBOARDING_COLUMNS}, didit_enforcement_required, didit_verified_at, is_active, is_suspended, is_restricted, w9_completed, deleted_at, ${contactRead.encrypted ? '(is_internal_contact_domain IS NOT FALSE)' : "(lower(email) LIKE '%@oxsteed.internal')"} AS is_internal, membership_tier, last_login_at FROM users WHERE id=$1::uuid`,
     [id],
   );
   if (

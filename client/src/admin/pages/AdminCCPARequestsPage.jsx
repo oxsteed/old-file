@@ -329,6 +329,7 @@ export default function AdminCCPARequestsPage() {
     });
     return {
       requests: res.data.requests || [],
+      contactSearch:res.data.contact_search,
       totalCount: res.data.total || 0,
       stats: res.data.stats,
     };
@@ -442,7 +443,7 @@ export default function AdminCCPARequestsPage() {
               <Search size={16} className="absolute left-3 top-2.5 text-fg-gray dark:text-gray-400" />
               <input
                 type="text"
-                placeholder="user@example.com"
+                placeholder={data?.contactSearch?.mode==='exact_email'?t('adminMessages.exactContactSearchPlaceholder'):'user@example.com'}
                 value={search}
                 onChange={(e) => {
                   setSearch(e.target.value);
