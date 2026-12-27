@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
+import useResumeObjectDownload from '../useResumeObjectDownload';
 import { currentAuthEpoch, isCurrentAuthEpoch } from '../../../api/authSessionEpoch';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import CountrySelect from '../../CountrySelect';
 import {
-  createCareerDispute, deleteCareerResume, getCareerResumeUrl, previewCareerProfile,
+  createCareerDispute, deleteCareerResume, getCareerResumeUrl, downloadCareerResume, previewCareerProfile,
   updateCareerProfile, uploadCareerResume,
 } from '../../../api/careers';
 import {
@@ -89,6 +90,7 @@ export default function ProfileTab({ read, previewBusinesses = [], focusResume, 
   const previewSequence = useRef(0), saveLock = useRef(false), uploadLock = useRef(false);
   const epoch = useRef(currentAuthEpoch()).current, mounted = useRef(true);
   const current = () => mounted.current && isCurrentAuthEpoch(epoch);
+  const openUploadedResume=useResumeObjectDownload('own-resume:'+epoch);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
 
   useEffect(() => { if (data?.profile) setForm(toForm(data.profile)); }, [data]);
@@ -266,7 +268,7 @@ export default function ProfileTab({ read, previewBusinesses = [], focusResume, 
           <button type="button" className="ox-careers-btn" ref={uploadRef} onClick={() => fileRef.current?.click()} data-track="ui.cef9bb0cb7.7">{data.profile.has_resume ? t('careers.profile.resumeReplace') : t('careers.profile.resumeUpload')}</button>
           {data.profile.has_resume ? (
             <>
-              <ActionButton onClick={async () => { const r = await getCareerResumeUrl(); if (r.url && current()) window.open(r.url, '_blank', 'noopener'); }}>{t('careers.profile.resumeDownload')}</ActionButton>
+              <ActionButton onClick={()=>openUploadedResume({metadata:getCareerResumeUrl,download:downloadCareerResume,allowed:current})}>{t('careers.profile.resumeDownload')}</ActionButton>
               <ActionButton danger confirm={t('careers.profile.resumeDeleteConfirm')} onClick={async () => { await deleteCareerResume(); reload(); }}>{t('careers.profile.resumeDelete')}</ActionButton>
             </>
           ) : null}

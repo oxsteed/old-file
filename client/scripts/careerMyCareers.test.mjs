@@ -16,7 +16,7 @@ const API_NAMES = [
   'createCareerDispute', 'decideCareerOffer', 'declineCareerInvitation',
   'declineInterviewProposal', 'deleteCareerAlert', 'deleteCareerResume',
   'deleteProfileEntry', 'downloadResumePdf', 'getCareerAccessLog', 'getCareerEeo',
-  'getCareerGrowth', 'getCareerPreferences', 'getCareerProfile', 'getCareerResumeUrl',
+  'getCareerGrowth', 'getCareerPreferences', 'getCareerProfile', 'getCareerResumeUrl', 'downloadCareerResume',
   'getCareerTracker', 'getCareerWorkSummary', 'getJobsForYou', 'getMyCareerMessages', 'getMyInterviewProposals',
   'getMyOnboarding', 'getMyReferrals', 'getScreenerDefaults', 'getStructuredProfile',
   'getTeamCareerMessages', 'importParsedResume', 'listCareerAlerts', 'listCareerFollows',

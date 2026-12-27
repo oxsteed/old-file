@@ -30,7 +30,8 @@ export const uploadCareerResume = (file) => {
   form.append('file', file);
   return api.post('/careers/me/profile/resume', form).then(data);
 };
-export const getCareerResumeUrl = () => api.get('/careers/me/profile/resume').then(data);
+export const getCareerResumeUrl = (signal) => api.get('/careers/me/profile/resume', { signal }).then(data);
+export const downloadCareerResume = signal => api.get('/careers/me/profile/resume/download',{responseType:'blob',signal,timeout:120000}).then(r=>r.data);
 export const deleteCareerResume = () => api.delete('/careers/me/profile/resume').then(data);
 export const createCareerDispute = (payload) => api.post('/careers/me/profile/disputes', payload).then(data);
 export const getCareerGrowth = () => api.get('/careers/me/growth').then(data);
@@ -62,7 +63,8 @@ export const checkCareerOpening = (ctx, payload, id = null) =>
   api.post(id ? `/careers/employer/openings/${enc(id)}/check` : '/careers/employer/openings/check', { ...payload, ...(id ? {} : (ctx.employerType === 'platform' ? { employer_type: 'platform' } : { business_id: ctx.businessId })) }, { params: id ? {} : scope(ctx) }).then(data);
 export const listCareerApplications = (openingId, params = {}) => api.get(`/careers/employer/openings/${enc(openingId)}/applications`, { params }).then(data);
 export const getCareerApplication = (id) => api.get(`/careers/employer/applications/${enc(id)}`).then((r) => r.data?.application || null);
-export const getApplicantResumeUrl = (id) => api.get(`/careers/employer/applications/${enc(id)}/resume`).then(data);
+export const getApplicantResumeUrl = (id,signal) => api.get(`/careers/employer/applications/${enc(id)}/resume`,{signal}).then(data);
+export const downloadApplicantResume = (id,signal) => api.get(`/careers/employer/applications/${enc(id)}/resume/download`,{responseType:'blob',signal,timeout:120000}).then(r=>r.data);
 export const changeCareerStage = (id, payload) => api.post(`/careers/employer/applications/${enc(id)}/stage`, payload).then(data);
 export const bulkCareerStage = (businessId, applicationIds, stage) =>
   api.post('/careers/employer/applications/bulk-stage', { business_id: businessId, application_ids: applicationIds, stage }).then(data);
