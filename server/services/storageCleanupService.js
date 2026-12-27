@@ -9,6 +9,7 @@ const storage = require('../utils/storage');
 const { withTransaction } = require('../utils/transaction');
 const staffEncryption = require('../security/staffDocumentUploadEncryption');
 const {isCareerResumeQueue,resumeReferenced}=require('./careers/resumeReferences');
+const resumeEncryption=require('../security/careerResumeEncryption');
 
 const MAX_ATTEMPTS = 8;
 
@@ -174,12 +175,25 @@ async function processReservedUpload(row) {
     );
     if (!locked.length) return 'skipped';
     const career=isCareerResumeQueue(row.storage_key,row.reason)||isCareerResumeQueue(locked[0].storage_key,locked[0].reason);
-    if ((career&&await resumeReferenced(client,row.storage_key))||await stillReferenced(row.storage_key, client)) {
+    const shadow=resumeEncryption.isShadowKey(row.storage_key);
+    const source=career&&resumeEncryption.isCanonicalSource(row.storage_key);
+    if(source)await resumeEncryption.sourceLock(client,row.storage_key);
+    const mappedShadow=shadow?(await client.query('SELECT 1 FROM career_resume_objects WHERE encrypted_storage_key=$1 LIMIT 1',[row.storage_key])).rows.length>0:false;
+    if (mappedShadow||(career&&await resumeReferenced(client,row.storage_key))||await stillReferenced(row.storage_key, client)) {
       await client.query('DELETE FROM storage_deletion_queue WHERE id=$1', [row.id]);
       return 'kept';
     }
     await client.query("SET LOCAL idle_in_transaction_session_timeout = '5min'");
+    // A sidecar is removed only by the corresponding unreferenced original
+    // cleanup. Never remove a mapped shadow separately, even after account
+    // unlink/hold or writer rollback. Both provider acknowledgements precede
+    // metadata removal, so an uncertain failure can safely retry.
+    const sidecar=source?await resumeEncryption.getSidecar(client,row.storage_key):null;
     await storage.deleteFile(row.storage_key);
+    if(sidecar){
+      await storage.deleteFile(sidecar.encrypted_storage_key);
+      await client.query('DELETE FROM career_resume_objects WHERE source_fingerprint=$1 AND encrypted_storage_key=$2',[sidecar.source_fingerprint,sidecar.encrypted_storage_key]);
+    }
     await client.query('UPDATE storage_deletion_queue SET deleted_at=NOW(), last_error=NULL WHERE id=$1', [row.id]);
     return 'deleted';
   }, isCareerResumeQueue(row.storage_key,row.reason)?'career_resume_cleanup':'restaurant_support_attachment_cleanup');
@@ -198,7 +212,7 @@ async function processStorageDeletionQueue({ limit = 100 } = {}) {
   let deleted = 0; let kept = 0; let failed = 0;
   for (const row of rows) {
     try {
-      if (row.storage_key.startsWith('restaurant-support-cases/')||isCareerResumeQueue(row.storage_key,row.reason)) {
+      if (row.storage_key.startsWith('restaurant-support-cases/')||isCareerResumeQueue(row.storage_key,row.reason)||resumeEncryption.isShadowKey(row.storage_key)) {
         const outcome = await processReservedUpload(row);
         if (outcome === 'kept') kept += 1;
         if (outcome === 'deleted') deleted += 1;

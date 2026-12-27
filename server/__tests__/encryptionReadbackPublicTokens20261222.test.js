@@ -64,7 +64,7 @@ describe('read-back token home additions (D-2820)', () => {
     const registry = JSON.parse(read('security/dataClassificationRegistry.json'));
     expect(registry.header.summary.byProtection['plaintext-debt']).toBe(5613); // 5612 after One Case Phase 4, plus guest chat attachments
     // 258 after D-2860..D-2862, +1 le_documents.reference_hash (D-2902).
-    expect(registry.header.summary.byProtection.hashed).toBe(263); // +1 job_creation_requests.request_hash; no added plaintext debt
+    expect(registry.header.summary.byProtection.hashed).toBe(264); // +1 job_creation_requests.request_hash and +1 immutable resume source fingerprint; no added plaintext debt
   });
 
   test('migration widens, drops plaintext default, converts invoice UUID, backfills nothing', () => {

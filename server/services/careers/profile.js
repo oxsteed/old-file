@@ -12,6 +12,7 @@ const { resolvePostal } = require('./openings');
 const { notifyUser } = require('./notify');
 const { withTransaction } = require('../../utils/transaction');
 const { RESERVED_REASON, queueReleasedResume, lockResumeReservation, lockActiveUser } = require('./resumeReferences');
+const resumeEncryption=require('../../security/careerResumeEncryption');
 
 const RESUME_MAX_BYTES = 5 * 1024 * 1024;
 const RESUME_MIMES = new Set(['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document']);
@@ -154,7 +155,7 @@ async function accessLog(db, userId) {
 }
 
 /** POST /me/profile/resume. PDF or DOCX up to 5 MB, already virus-scanned. */
-async function saveResume(db, userId, file, { uploadImpl, generateKeyImpl, enqueueDeletion, refreshReservation, transaction=withTransaction }) {
+async function saveResume(db, userId, file, { uploadImpl, generateKeyImpl, enqueueDeletion, refreshReservation, storage, transaction=withTransaction }) {
   if (!file || !file.buffer) throw new AppError('Validation failed', 400, 'validation_failed', { resume: 'Choose a file' });
   const mime = String(file.detectedMime || file.mimetype || '').toLowerCase();
   if (!RESUME_MIMES.has(mime)) throw new AppError('Validation failed', 400, 'validation_failed', { resume: 'Upload a PDF or DOCX' });
@@ -165,17 +166,33 @@ async function saveResume(db, userId, file, { uploadImpl, generateKeyImpl, enque
   const key=generateKeyImpl(`career-resumes/${userId}`,filename,file.buffer);
   if(!key||await enqueueDeletion(key,RESERVED_REASON,{client:db,graceHours:24})!==true)
     throw new AppError('Résumé upload temporarily unavailable',503,'storage_unavailable');
+  let shadow=null,shadowReserved=false,encryptedObject=null;
+  const staged=resumeEncryption.STAGE_CAREER_RESUME_ENCRYPTION;
   try{
-    if(await uploadImpl(key,file.buffer,mime,{originalName:filename})!==key)
+    if(staged){
+      resumeEncryption.explicitKey();
+      if(resumeEncryption.sourceIdentity(key).owner!==userId)throw new AppError('Résumé upload unavailable',503,'storage_unavailable');
+      shadow=resumeEncryption.shadowKey();
+      if(await enqueueDeletion(shadow,resumeEncryption.REASON,{client:db,graceHours:24})!==true)
+        throw new AppError('Résumé upload unavailable',503,'storage_unavailable');
+      shadowReserved=true;
+      await resumeEncryption.putBounded(storage,key,file.buffer,mime,{originalName:filename});
+      encryptedObject=await resumeEncryption.prepareShadow({source:key,key:shadow,storage,bytes:file.buffer,expectedMime:mime});
+    }else if(await uploadImpl(key,file.buffer,mime,{originalName:filename})!==key)
       throw new AppError('Upload failed',500,'upload_failed');
     return await transaction(db,async client=>{
       // Account, profile, then any dependent application. Fresh reserved
       // key is unique and not yet referenced, and the worker uses this lock.
       await lockActiveUser(client,userId);
-      await lockResumeReservation(client,key);
+      if(staged){
+        for(const reserved of [key,shadow].sort())await lockResumeReservation(client,reserved);
+        await resumeEncryption.sourceLock(client,key);
+      }else await lockResumeReservation(client,key);
       await ensureProfile(client,userId);
       const { rows: [old] } = await client.query('SELECT resume_storage_key FROM career_profiles WHERE user_id = $1 FOR UPDATE', [userId]);
       if(!old)throw new AppError('Résumé upload temporarily unavailable',503,'storage_unavailable');
+      if(staged&&!await resumeEncryption.insertSidecar(client,encryptedObject))
+        throw new AppError('Résumé upload unavailable',503,'storage_unavailable');
       const result=await client.query(
         'UPDATE career_profiles SET resume_storage_key = $2, resume_filename = $3, updated_at = NOW() WHERE user_id = $1 RETURNING user_id',
         [userId,key,filename]);
@@ -187,6 +204,8 @@ async function saveResume(db, userId, file, { uploadImpl, generateKeyImpl, enque
   }catch(err){
     // Commit acknowledgement may be lost; never directly delete the key.
     await refreshReservation(key,RESERVED_REASON,{client:db,graceHours:24});
+    if(shadowReserved)await refreshReservation(shadow,resumeEncryption.REASON,{client:db,graceHours:24});
+    if(err.code?.startsWith('career_resume_encryption_'))throw new AppError('Résumé upload unavailable',503,'storage_unavailable');
     throw err;
   }
 }

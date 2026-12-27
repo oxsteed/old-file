@@ -101,6 +101,13 @@ const ENCRYPTED_COLUMNS = new Set([
  * "schema.table.column": [class, protection, note]
  */
 const OVERRIDES = {
+  'public.career_resume_objects.source_fingerprint': ['S1','hashed','SHA-256 of complete canonical source locator with independent random 128-bit suffix; no source URL, filename or content copy.'],
+  'public.career_resume_objects.source_owner_id': ['O1','plaintext-justified','Stable operational owner UUID for retained immutable resume evidence; no cascading account FK.'],
+  'public.career_resume_objects.encrypted_storage_key': ['O1','plaintext-justified','Opaque random pointer to authenticated uploads ciphertext; signer denies reserved prefix.'],
+  'public.career_resume_objects.content_type': ['O1','plaintext-justified','Closed PDF/DOCX MIME enum required for authenticated byte validation and parsing.'],
+  'public.career_resume_objects.size_bytes': ['O1','plaintext-justified','Bounded operational byte count required for authenticated object integrity.'],
+  'public.career_resume_objects.encrypted_payload_format': ['O1','plaintext-justified','Fixed authenticated payload format enum, no user content.'],
+  'public.career_resume_objects.encrypted_at': ['O1','plaintext-justified','Operational sidecar creation timestamp required for proof.'],
   'public.ccpa_data_requests.erasure_verified_subject_id': ['O1', 'plaintext-justified', 'Immutable operational subject UUID for exact authorized erasure request and job binding after user foreign key is nulled; no contact, identity document or credential.'],
   'public.ccpa_data_requests.erasure_verified_at': ['O1', 'plaintext-justified', 'Operational timestamp of successful subject reauthentication for erasure audit; no secret or user content.'],
   'public.ccpa_data_requests.erasure_verification_method': ['O1', 'plaintext-justified', 'Check-constrained closed service-owned account_reauth proof method; no credential or identity evidence stored.'],

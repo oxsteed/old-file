@@ -9,20 +9,20 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1679,
-   "columns": 20759,
+   "tables": 1680,
+   "columns": 20766,
    "jsonbColumns": 550,
    "byClass": {
-    "O1": 14833,
-    "S1": 332,
+    "O1": 14839,
+    "S1": 333,
     "S3": 4501,
     "S2": 1093
    },
    "byProtection": {
-    "plaintext-justified": 14833,
+    "plaintext-justified": 14839,
     "encrypted": 47,
     "plaintext-debt": 5613,
-    "hashed": 263,
+    "hashed": 264,
     "never-stored": 3
    }
   }
@@ -27752,6 +27752,43 @@
     "O1",
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.career_resume_objects": {
+   "content_type": [
+    "O1",
+    "plaintext-justified",
+    "Closed PDF/DOCX MIME enum required for authenticated byte validation and parsing."
+   ],
+   "encrypted_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational sidecar creation timestamp required for proof."
+   ],
+   "encrypted_payload_format": [
+    "O1",
+    "plaintext-justified",
+    "Fixed authenticated payload format enum, no user content."
+   ],
+   "encrypted_storage_key": [
+    "O1",
+    "plaintext-justified",
+    "Opaque random pointer to authenticated uploads ciphertext; signer denies reserved prefix."
+   ],
+   "size_bytes": [
+    "O1",
+    "plaintext-justified",
+    "Bounded operational byte count required for authenticated object integrity."
+   ],
+   "source_fingerprint": [
+    "S1",
+    "hashed",
+    "SHA-256 of complete canonical source locator with independent random 128-bit suffix; no source URL, filename or content copy."
+   ],
+   "source_owner_id": [
+    "O1",
+    "plaintext-justified",
+    "Stable operational owner UUID for retained immutable resume evidence; no cascading account FK."
    ]
   },
   "public.career_retention_rules": {

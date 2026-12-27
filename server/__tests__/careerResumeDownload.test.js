@@ -47,3 +47,13 @@ test('resume download returns the signed URL when storage is available', async (
   expect(response.status).toBe(200);
   expect(response.body).toEqual({ url: '/signed/resume', expires_in: 300 });
 });
+
+test('new encrypted worker and employer download handlers are source-off before any storage or account lookup',async()=>{
+ const employer=require('../controllers/careers/employerController');
+ for(const handler of [worker.downloadEncryptedResume,employer.downloadEncryptedResume]){
+  pool.query.mockClear();
+  const app=express();app.get('/resume/download',(req,res,next)=>{req.user={id:'worker-1'};next();},handler);app.use(errorHandler);
+  expect((await request(app).get('/resume/download')).status).toBe(404);
+  expect(pool.query).not.toHaveBeenCalled();
+ }
+});
