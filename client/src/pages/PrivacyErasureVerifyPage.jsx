@@ -73,7 +73,7 @@ function ProofForm({ actorId, epoch }) {
       <h1 className="text-xl font-bold text-gray-900 dark:text-white sm:text-2xl">{t('privacyErasureVerify.title')}</h1>
       <p className="mt-3 text-sm leading-relaxed text-gray-700 dark:text-gray-300">{t('privacyErasureVerify.intro')}</p>
       {result && (
-        <p role={result === 'verified' ? 'status' : 'alert'} className={result === 'verified' ? 'mt-5 rounded-lg border border-green-500/50 p-3 text-fg-green' : 'mt-5 rounded-lg border border-red-500/50 p-3 text-fg-red'}>
+        <p role={result === 'verified' ? 'status' : 'alert'} className={result === 'verified' ? 'mt-5 rounded-lg border border-line-green-500 p-3 text-fg-green' : 'mt-5 rounded-lg border border-line-red-500 p-3 text-fg-red'}>
           {t('privacyErasureVerify.' + result)}
         </p>
       )}
@@ -90,13 +90,13 @@ function ProofForm({ actorId, epoch }) {
           <label className="block space-y-1">
             <span className="block text-sm font-semibold">{t('settings.danger.totpCodeLabel')}</span>
             <input type="text" dir="ltr" inputMode="numeric" autoComplete="one-time-code" maxLength={10} disabled={busy} className={inputClass} value={form.totpCode} onChange={(event) => update('totpCode', event.target.value)} aria-describedby="erasure-verify-totp-hint" />
-            <span id="erasure-verify-totp-hint" className="block text-xs text-gray-600 dark:text-gray-400">{t('settings.danger.totpCodeHint')}</span>
+            <span id="erasure-verify-totp-hint" className="block text-xs text-fg-gray">{t('settings.danger.totpCodeHint')}</span>
           </label>
           <label className="block space-y-1">
             <span className="block text-sm font-semibold">{t('privacyErasureVerify.confirm', { phrase: CONFIRMATION })}</span>
             <input dir="ltr" autoComplete="off" required maxLength={CONFIRMATION.length} disabled={busy} className={inputClass} value={form.confirmation} onChange={(event) => update('confirmation', event.target.value)} />
           </label>
-          <button type="submit" disabled={busy || !ready} aria-busy={busy} className="min-h-11 w-full rounded-lg bg-[#C23E00] px-4 py-2 font-semibold text-white hover:bg-[#A83400] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600 disabled:opacity-50">
+          <button type="submit" disabled={busy || !ready} aria-busy={busy} className="min-h-11 w-full rounded-lg bg-solid-orange px-4 py-2 font-semibold text-on-solid hover:bg-solid-orange-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600 disabled:opacity-85">
             {busy ? t('privacyErasureVerify.busy') : t('privacyErasureVerify.submit')}
           </button>
         </form>
