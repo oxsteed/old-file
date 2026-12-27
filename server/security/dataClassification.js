@@ -170,6 +170,8 @@ const OVERRIDES = {
   'public.pending_registration_address_private.registration_id': ['O1', 'plaintext-justified', 'Operational FK to exact draft UUID, inherits expiry and carries no address value'],
   'public.pending_registration_address_private.address_line1_encrypted': ['S2', 'encrypted', 'Staged exact private draft street value, typed null/string with UUID AAD; source gates OFF'],
   'public.pending_registration_address_private.zip_code_encrypted': ['S2', 'encrypted', 'Staged exact private draft postal value, UUID AAD; source gates OFF'],
+  'public.delivery_stop_address_private.stop_id': ['O1', 'plaintext-justified', 'Operational BIGINT FK to stored delivery stop; inherits parent retention'],
+  'public.delivery_stop_address_private.address_encrypted': ['S2', 'encrypted', 'Source-disabled typed stored stop address, exact stop/job/customer/type/core AAD; mirrors and gates unchanged'],
   'public.pooled_participant_destination_private.participant_id': ['O1', 'plaintext-justified', 'Operational SERIAL FK to exact participant scope; inherits parent retention'],
   'public.pooled_participant_destination_private.destination_address_encrypted': ['S2', 'encrypted', 'Source-disabled typed destination with participant, campaign, user and nullable business AAD'],
   'public.delivery_order_address_private.delivery_order_id': ['O1', 'plaintext-justified', 'Operational SERIAL FK to exact delivery record; inherits parent retention'],

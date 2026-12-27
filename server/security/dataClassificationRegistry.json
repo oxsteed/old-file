@@ -9,18 +9,18 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1729,
-   "columns": 20991,
+   "tables": 1730,
+   "columns": 20993,
    "jsonbColumns": 553,
    "byClass": {
-    "O1": 14969,
+    "O1": 14970,
     "S1": 340,
     "S3": 4508,
-    "S2": 1174
+    "S2": 1175
    },
    "byProtection": {
-    "plaintext-justified": 14969,
-    "encrypted": 130,
+    "plaintext-justified": 14970,
+    "encrypted": 131,
     "plaintext-debt": 5613,
     "hashed": 276,
     "never-stored": 3
@@ -43558,6 +43558,18 @@
     "O1",
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.delivery_stop_address_private": {
+   "address_encrypted": [
+    "S2",
+    "encrypted",
+    "Source-disabled typed stored stop address, exact stop/job/customer/type/core AAD; mirrors and gates unchanged"
+   ],
+   "stop_id": [
+    "O1",
+    "plaintext-justified",
+    "Operational BIGINT FK to stored delivery stop; inherits parent retention"
    ]
   },
   "public.delivery_telematics_connections": {
