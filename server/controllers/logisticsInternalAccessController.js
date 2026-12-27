@@ -10,6 +10,7 @@ const { generateTokens } = require('../middleware/auth');
 const { issueSessionCsrf } = require('../middleware/csrf');
 const { formatAuthUser } = require('./authController');
 const rateLimit = require('../services/accessGateRateLimitService');
+const { recoveryAuditIp } = require('../security/accessGateRecoveryAuditIp');
 const {
   LOGISTICS_INTERNAL_ROUTE_COLUMNS,
   normalizeInternalAccessRoute,
@@ -787,7 +788,7 @@ exports.requestRecovery = async (req, res) => {
         submittedEmail,
         rateLimit.normalizeIp(ip),
         claimedName ? rateLimit.normalizeName(claimedName) : null,
-        rateLimit.normalizeIp(ip),
+        recoveryAuditIp('requested_ip', rateLimit.normalizeIp(ip)),
         expiresAt,
       ]
     );
@@ -863,7 +864,7 @@ exports.useRecovery = async (req, res) => {
         `UPDATE access_gate_recovery_tokens
             SET used_at = NOW(), used_ip = $2
           WHERE id = $1`,
-        [record.id, rateLimit.normalizeIp(ip)]
+        [record.id, recoveryAuditIp('used_ip', rateLimit.normalizeIp(ip))]
       );
       await client.query('COMMIT');
 
