@@ -21,6 +21,8 @@
  */
 
 const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
 
 const schema = `avt_${crypto.randomBytes(6).toString('hex')}`;
 const url = process.env.STATEMENT_TEST_DATABASE_URL;
@@ -34,7 +36,9 @@ if (url) {
 }
 jest.unmock('pg');
 jest.unmock('../db');
-jest.mock('../utils/logger', () => ({ info: jest.fn(), warn: jest.fn(), error: jest.fn() }));
+// Private upload cleanup must hold its real PostgreSQL reservation lock.
+jest.unmock('../utils/transaction');
+jest.mock('../utils/logger', () => ({ debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() }));
 jest.mock('../utils/redis', () => {
   const store = new Map();
   return {
@@ -140,9 +144,9 @@ describeDb('avatar_url column references (Sentry 3R)', () => {
     await db.query(`CREATE TABLE ${schema}.businesses (
       id UUID PRIMARY KEY, user_id UUID, is_primary BOOLEAN, is_active BOOLEAN,
       cover_image_url TEXT, cover_photo_url TEXT, logo_url TEXT)`);
-    await db.query(`CREATE TABLE ${schema}.storage_deletion_queue (
-      id UUID PRIMARY KEY, storage_key TEXT, attempts INT NOT NULL DEFAULT 0,
-      deleted_at TIMESTAMPTZ, not_before TIMESTAMPTZ, last_error TEXT)`);
+    // Run the canonical queue migration in the disposable schema, including the
+    // non-null reason and unique storage key used by reservation fencing.
+    await db.query(fs.readFileSync(path.join(__dirname, '../migrations/779_storage_deletion_queue.sql'), 'utf8'));
     await db.query(`CREATE TABLE ${schema}.restaurant_staff_documents (
       id UUID PRIMARY KEY, storage_key TEXT, encrypted_storage_key TEXT, deleted_at TIMESTAMPTZ)`);
     await db.query(`CREATE TABLE ${schema}.restaurant_sop_acknowledgements (
@@ -293,14 +297,14 @@ describeDb('avatar_url column references (Sentry 3R)', () => {
 
   test('storage cleanup drain no longer throws on the users avatar reference', async () => {
     await db.query(
-      `INSERT INTO storage_deletion_queue (id, storage_key, attempts, not_before)
-       VALUES (gen_random_uuid(), 'avatars/orphan-1.jpg', 0, NOW())`);
+      `INSERT INTO storage_deletion_queue (storage_key, reason, attempts, not_before)
+       VALUES ('avatars/orphan-1.jpg', 'helper_photo_replaced', 0, NOW())`);
     const result = await processStorageDeletionQueue({ limit: 10 });
     expect(result).toEqual(expect.objectContaining({ scanned: 1, deleted: 1, failed: 0 }));
   });
 
   test('storage cleanup retains both live staff document keys and deletes only unreferenced staged ciphertext', async () => {
-    const source = 'restaurants/fixture/staff-documents/example.pdf';
+    const source = 'restaurants/21/staff-documents/' + USER_ID + '/' + 'c'.repeat(32) + '.pdf';
     const encrypted = 'private/encrypted-staff-documents/' + 'a'.repeat(64) + '.enc';
     const orphan = 'private/encrypted-staff-documents/' + 'b'.repeat(64) + '.enc';
     const storage = require('../utils/storage');
@@ -309,8 +313,10 @@ describeDb('avatar_url column references (Sentry 3R)', () => {
       `INSERT INTO restaurant_staff_documents (id,storage_key,encrypted_storage_key,deleted_at)
        VALUES (gen_random_uuid(),$1,$2,NULL)`, [source, encrypted]);
     await db.query(
-      `INSERT INTO storage_deletion_queue (id,storage_key,attempts,not_before)
-       VALUES (gen_random_uuid(),$1,0,NOW()),(gen_random_uuid(),$2,0,NOW()),(gen_random_uuid(),$3,0,NOW())`,
+      `INSERT INTO storage_deletion_queue (storage_key,reason,attempts,not_before)
+       VALUES ($1,'restaurant-staff-document-staged',0,NOW()),
+              ($2,'staff-document-encryption-staged',0,NOW()),
+              ($3,'staff-document-encryption-staged',0,NOW())`,
       [source, encrypted, orphan]);
     const result = await processStorageDeletionQueue({ limit: 10 });
     expect(result).toEqual({ scanned: 3, deleted: 1, kept: 2, failed: 0 });
