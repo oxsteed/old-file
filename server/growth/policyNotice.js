@@ -1,4 +1,5 @@
 "use strict";
+const {userContactRead:contactRead}=require("../security/userContactRead");
 const crypto = require("crypto");
 const copy = require("./policyCopy.json");
 const escape = require("../utils/escapeHtml");
@@ -62,22 +63,26 @@ async function schedule(
   // changed after its professional review.
   require("./noticeTranslations").assertReadyToSchedule();
   const digest = contentDigest();
+  // The caller begins the transaction immediately before schedule(). One
+  // consistent snapshot covers the full audience and suppression census.
+  if(contactRead.encrypted) await conn.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
   const {
     rows: [r],
   } = await conn.query(
     "SELECT * FROM activity_tracking_rollout WHERE id=1 FOR UPDATE",
   );
   if (r.state !== "draft") throw new Error("notice_plan_frozen");
-  const {
-    rows: [count],
-  } = await conn.query(
+  let count;
+  if (!contactRead.encrypted) {
+  ({rows:[count]}=await conn.query(
     `SELECT COUNT(*)::int AS n FROM users WHERE deleted_at IS NULL AND NOT is_banned AND email LIKE '%@%'`,
-  );
+  ));
   if (
     new Date(plannedLastSendAt).getTime() <
     Date.now() + Math.max(0, Math.ceil(count.n / dailyCap) - 1) * 86400000
   )
     throw new Error("notice_plan_too_short");
+  }
   const {
     rows: [campaign],
   } = await conn.query(
@@ -85,6 +90,26 @@ async function schedule(
     VALUES($1,'scheduled',$2,$3,$4,$5) RETURNING *`,
     [r.policy_version, plannedLastSendAt, dailyCap, user.id, digest],
   );
+  if(contactRead.encrypted){
+    let cursor=null, total=0;
+    for(;;){
+      const {rows}=await conn.query(`SELECT id,preferred_language,${contactRead.project(['email'])} FROM users WHERE deleted_at IS NULL AND NOT is_banned AND ($1::uuid IS NULL OR id>$1) ORDER BY id LIMIT 1000`,[cursor]);
+      if(!rows.length)break;
+      const recipients=rows.map(row=>contactRead.hydrate(row,['email'])).filter(row=>row.email.includes('@'));
+      if(recipients.length){
+        await conn.query(`INSERT INTO policy_notice_deliveries(campaign_id,user_id,language,status)
+          SELECT $1,r.user_id,COALESCE(r.language,'en'),CASE WHEN EXISTS(
+            SELECT 1 FROM business_broadcast_suppressions s WHERE lower(s.email)=lower(r.email) AND s.source IN ('hard_bounce','complaint')) THEN 'suppressed' ELSE 'pending' END
+          FROM unnest($2::uuid[],$3::text[],$4::text[]) AS r(user_id,language,email)`,
+          [campaign.id,recipients.map(r=>r.id),recipients.map(r=>r.preferred_language),recipients.map(r=>r.email)]);
+        total+=recipients.length;
+      }
+      cursor=rows[rows.length-1].id;
+    }
+    // Same count used for the exact materialized audience. An invalid plan
+    // rolls back all staged records, including the campaign itself.
+    if(new Date(plannedLastSendAt).getTime()<Date.now()+Math.max(0,Math.ceil(total/dailyCap)-1)*86400000)throw new Error('notice_plan_too_short');
+  } else {
   await conn.query(
     `INSERT INTO policy_notice_deliveries(campaign_id,user_id,language,status)
     SELECT $1,u.id,COALESCE(u.preferred_language,'en'),CASE WHEN EXISTS(
@@ -92,6 +117,7 @@ async function schedule(
     FROM users u WHERE u.deleted_at IS NULL AND NOT u.is_banned AND u.email LIKE '%@%'`,
     [campaign.id],
   );
+  }
   const effective = new Date(
     new Date(plannedLastSendAt).getTime() + 14 * 86400000,
   );

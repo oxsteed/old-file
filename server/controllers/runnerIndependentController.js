@@ -1,4 +1,7 @@
 'use strict';
+const {userContactRead:contactRead}=require('../security/userContactRead');
+const runnerContact=[{alias:'u',prefix:'runner',fields:{email:'email'},deleted:'null'}];
+
 
 // Runner Phase 4 (D-2398..D-2401 eligibility, D-2435..D-2438 actor
 // resolution): invite-only independent tier. Non-invitees get the same 404 as a missing resource
@@ -189,7 +192,7 @@ exports.getStoreIndependentTier = async (req, res, next) => {
                 p.status AS profile_status, p.vehicle_type, p.vehicle_verified_at,
                 p.appeal_status, p.bond_currency, p.bond_available_cents,
                 p.bond_reserved_cents,
-                u.email, u.identity_verified, u.id_verified, u.didit_status,
+                ${contactRead.projectJoined(runnerContact)}, u.identity_verified, u.id_verified, u.didit_status,
                 (SELECT COUNT(*)::int FROM restaurant_runner_bond_reservations r
                   WHERE r.restaurant_id = o.restaurant_id
                     AND r.runner_user_id = o.user_id
@@ -213,7 +216,7 @@ exports.getStoreIndependentTier = async (req, res, next) => {
         max_cash_cents: settings?.max_cash_cents ?? null,
         currency_code: settings?.currency_code || null,
       },
-      members: members.map((member) => ({
+      members: members.map(row=>contactRead.hydrateJoined(row,runnerContact)).map((member) => ({
         user_id: member.user_id,
         email: member.email,
         store_status: member.store_status,
@@ -264,9 +267,11 @@ exports.inviteIndependentRunner = async (req, res, next) => {
     await requireManager(req, restaurantId);
     const email = normalizeString(req.body.email, 320)?.toLowerCase();
     if (!email) throw new AppError('Validation failed', 400, 'validation_failed', { email: 'Email is required' });
-    const { rows: [invitee] } = await pool.query(
-      'SELECT id FROM users WHERE lower(email) = $1 LIMIT 1', [email]
-    );
+    const invite = async (db) => {
+      const lookup=contactRead.emailLookup(email,{legacyLower:true});
+      const {rows}=await db.query(contactRead.encrypted?`SELECT id,${contactRead.project(['email'])} FROM users WHERE ${lookup.where} AND is_active=TRUE LIMIT 2 FOR SHARE`:'SELECT id FROM users WHERE lower(email) = $1 LIMIT 1',lookup.params);
+      if(contactRead.encrypted&&rows.length>1)throw new AppError('That account cannot be invited',404,'runner_invite_unavailable');
+      const invitee=contactRead.hydrate(rows[0],['email'],{matchedEmail:email});
     // Same refusal whether the account exists or not beyond this store:
     // the invite endpoint must not become an account-existence oracle
     // for arbitrary emails. Managers invite people they already know.
@@ -274,13 +279,13 @@ exports.inviteIndependentRunner = async (req, res, next) => {
     if (String(invitee.id) === String(req.user.id)) {
       throw new AppError('You cannot invite yourself', 400, 'runner_invite_self');
     }
-    await pool.query(
+    await db.query(
       `INSERT INTO restaurant_runner_independent_profiles (user_id, invited_by)
        VALUES ($1, $2)
        ON CONFLICT (user_id) DO NOTHING`,
       [invitee.id, req.user.id]
     );
-    const { rows: [optin] } = await pool.query(
+    const { rows: [optin] } = await db.query(
       `INSERT INTO restaurant_runner_independent_store_optins
          (restaurant_id, user_id, invited_by)
        VALUES ($1, $2, $3)
@@ -292,6 +297,9 @@ exports.inviteIndependentRunner = async (req, res, next) => {
        RETURNING id, restaurant_id, user_id, status, invited_at`,
       [restaurantId, invitee.id, req.user.id]
     );
+    return optin;
+    };
+    const optin=contactRead.encrypted?await withTransaction(pool,invite,'runner_invite_contact'):await invite(pool);
     res.status(201).json({ member: optin });
   } catch (err) { next(err); }
 };

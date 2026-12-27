@@ -1,5 +1,9 @@
 'use strict';
 
+const { userContactRead: contactRead } = require('../security/userContactRead');
+const FIFO_CUSTOMER_CONTACT = [{ alias: 'u', prefix: 'customer', fields: { email: 'customer_email' }, deleted: 'null' }];
+
+
 /**
  * Phase 5: restaurant credit trial cap + FIFO derisking.
  *
@@ -154,7 +158,7 @@ async function getFifoQueue(restaurantId, { limit = 10 } = {}) {
             a.reserved_cents,
             a.currency_code,
             a.created_at AS oldest_activity_at,
-            u.email AS customer_email,
+            ${contactRead.projectJoined(FIFO_CUSTOMER_CONTACT)},
             NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), '') AS customer_name
        FROM food_customer_wallet_accounts a
        JOIN users u ON u.id = a.customer_id
@@ -165,7 +169,7 @@ async function getFifoQueue(restaurantId, { limit = 10 } = {}) {
       LIMIT $2`,
     [parsedRestaurantId, safeLimit]
   );
-  return rows.map((row) => ({
+  return rows.map(raw => contactRead.hydrateJoined(raw, FIFO_CUSTOMER_CONTACT)).map((row) => ({
     customer_id: row.customer_id,
     balance_cents: Number(row.balance_cents || 0),
     reserved_cents: Number(row.reserved_cents || 0),

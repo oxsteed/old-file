@@ -6,7 +6,7 @@
 // startup performance budget stays wired into CI. See
 // docs/brand-asset-system.md.
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -39,9 +39,12 @@ test('favicon and PWA icon set is complete at declared sizes', () => {
 
 test('no Ox/O text-tile substitute anywhere user-visible', () => {
   const tile = />\s*(?:Ox|O)\s*</;
-  const walk = (dir) => readdirSync(dir).flatMap((name) => {
-    const p = join(dir, name);
-    return statSync(p).isDirectory() ? walk(p) : [p];
+  // Locale verification can replace generated JSON atomically while the
+  // smoke suite is running. Directory entries already identify directories;
+  // never stat transient files that are not JavaScript/TypeScript brand surfaces.
+  const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const p = join(dir, entry.name);
+    return entry.isDirectory() ? walk(p) : /\.(jsx|tsx|js|ts)$/.test(entry.name) ? [p] : [];
   });
   const offenders = [];
   for (const file of walk(join(clientRoot, 'src'))) {
@@ -109,9 +112,12 @@ test('performance budget stays wired', () => {
 
 test('full-variant brand moment lives once, on About (D-2727)', () => {
   assert.match(read('client/src/pages/about.tsx'), /<OxsteedAnimatedLogo size=\{40\} variant="full" \/>/);
-  const walk = (dir) => readdirSync(dir).flatMap((name) => {
-    const p = join(dir, name);
-    return statSync(p).isDirectory() ? walk(p) : [p];
+  // Locale verification can replace generated JSON atomically while the
+  // smoke suite is running. Directory entries already identify directories;
+  // never stat transient files that are not JSX/TSX brand surfaces.
+  const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const p = join(dir, entry.name);
+    return entry.isDirectory() ? walk(p) : /\.(jsx|tsx)$/.test(entry.name) ? [p] : [];
   });
   const fullUses = walk(join(clientRoot, 'src'))
     .filter((file) => /\.(jsx|tsx)$/.test(file))

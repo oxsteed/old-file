@@ -4,6 +4,7 @@
  */
 
 const logger = require('../utils/logger');
+const {userContactRead: contactRead}=require('../security/userContactRead');
 const { TERMINAL_CONVERSATION_STATUS_SQL } = require('./supportConversationTerminal');
 const pool = require('../db');
 const { withTransaction } = require('../utils/transaction');
@@ -110,9 +111,9 @@ class WebSocketService {
 
     try {
       const { rows } = await pool.query(
-        `SELECT id, first_name, last_name, email, role
+        `SELECT id, first_name, last_name, ${contactRead.encrypted ? '' : 'email, '}role
          FROM users
-         WHERE id = $1
+         WHERE id = $1${contactRead.encrypted ? ' AND deleted_at IS NULL' : ''}
          LIMIT 1`,
         [socket.userId]
       );
@@ -120,7 +121,7 @@ class WebSocketService {
       if (user) {
         viewer = {
           id: user.id,
-          name: [user.first_name, user.last_name].filter(Boolean).join(' ') || user.email || 'Support staff',
+          name: [user.first_name, user.last_name].filter(Boolean).join(' ') || (!contactRead.encrypted && user.email) || 'Support staff',
           role: user.role || socket.userRole || 'support',
         };
       }

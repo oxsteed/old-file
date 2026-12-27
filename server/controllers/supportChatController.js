@@ -1,3 +1,4 @@
+const {userContactRead: contactRead}=require('../security/userContactRead');
 const pool = require('../db');
 const logger = require('../utils/logger');
 const socketService = require('../services/socketService');
@@ -300,17 +301,23 @@ async function sendTicketEscalationEmails({ ticketNumber, visitorName, visitorEm
     });
 
     const { rows: admins } = await pool.query(
-      `SELECT id, email, first_name, role
+      `SELECT id, ${contactRead.encrypted?'':'email, '}first_name, role
          FROM users
         WHERE role IN ('admin', 'super_admin')
           AND is_active = TRUE
           AND deleted_at IS NULL
-          AND email IS NOT NULL`
+          AND ${contactRead.emailPresent()}`
     );
     const supportAdmins = [];
     for (const admin of admins) {
       if (admin.role === 'super_admin' || await hasGlobalGrant(admin.id, 'manage_support')) {
-        supportAdmins.push(admin);
+        if (!contactRead.encrypted) supportAdmins.push(admin);
+        else {
+          try {
+            const {rows:[row]}=await pool.query(`SELECT id, ${contactRead.project(['email'])} FROM users WHERE id=$1 AND is_active=TRUE AND deleted_at IS NULL`,[admin.id]);
+            if(row) supportAdmins.push({...admin,email:contactRead.hydrate(row,['email']).email});
+          } catch(err) { logger.warn('Support ticket contact unavailable',{userId:admin.id,code:err.code}); }
+        }
       }
     }
     await Promise.all(supportAdmins.map((admin) =>

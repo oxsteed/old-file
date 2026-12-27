@@ -1,3 +1,8 @@
+const {userContactRead:contactRead}=require('../security/userContactRead');
+const submitterContact=[{alias:'u',prefix:'submitter',fields:{email:'submitter_email'},deleted:'null'}];
+const productContact=[{alias:'u',prefix:'creator',fields:{email:'created_by_email'},deleted:'null'}];
+const videoContacts=[{alias:'u',prefix:'submitter',fields:{email:'submitted_by_email'},deleted:'null'},{alias:'d',prefix:'decider',fields:{email:'decided_by_email'},deleted:'null'}];
+const flagContacts=[{alias:'u',prefix:'flagger',fields:{email:'flagged_by_email'},deleted:'null'},{alias:'d',prefix:'decider',fields:{email:'decided_by_email'},deleted:'null'}];
 /**
  * learnController.js
  * Endpoints for Learn Mode: guide completions + XP + UGC submissions.
@@ -701,7 +706,7 @@ exports.adminListSubmissions = async (req, res, next) => {
          gs.estimated_minutes, gs.status, gs.submitted_at, gs.updated_at,
          gs.reviewer_note,
          u.first_name || ' ' || u.last_name AS submitter_name,
-         u.email AS submitter_email,
+         ${contactRead.projectJoined(submitterContact)},
          rv.first_name || ' ' || rv.last_name AS reviewer_name
        FROM guide_submissions gs
        JOIN users u  ON u.id  = gs.user_id
@@ -717,7 +722,7 @@ exports.adminListSubmissions = async (req, res, next) => {
       status === 'all' ? [] : [status],
     );
 
-    res.json({ submissions: rows, total: parseInt(countRows[0].count, 10), limit, offset });
+    res.json({ submissions: rows.map(row=>contactRead.hydrateJoined(row,submitterContact)), total: parseInt(countRows[0].count, 10), limit, offset });
   } catch (err) {
     next(new AppError('Failed to fetch submissions', 500, 'fetch_submissions_failed', { cause: err }));
   }
@@ -733,7 +738,7 @@ exports.adminGetSubmission = async (req, res, next) => {
     const { rows } = await pool.query(
       `SELECT gs.*,
          u.first_name || ' ' || u.last_name AS submitter_name,
-         u.email AS submitter_email,
+         ${contactRead.projectJoined(submitterContact)},
          u.profile_photo_url AS submitter_photo
        FROM guide_submissions gs
        JOIN users u ON u.id = gs.user_id
@@ -741,7 +746,7 @@ exports.adminGetSubmission = async (req, res, next) => {
       [id],
     );
     if (!rows.length) return next(new AppError('Submission not found', 404, 'not_found'));
-    res.json({ submission: rows[0] });
+    res.json({ submission: contactRead.hydrateJoined(rows[0],submitterContact) });
   } catch (err) {
     next(new AppError('Failed to fetch submission', 500, 'fetch_submission_failed', { cause: err }));
   }
@@ -925,14 +930,14 @@ exports.adminListProductLinks = async (req, res, next) => {
 
     const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
     const { rows } = await pool.query(
-      `SELECT l.*, u.email AS created_by_email
+      `SELECT l.*, ${contactRead.projectJoined(productContact)}
        FROM learn_product_links l
        LEFT JOIN users u ON u.id = l.created_by
        ${where}
        ORDER BY l.guide_id NULLS LAST, LOWER(l.tool_name), l.created_at DESC`,
       values,
     );
-    res.json({ products: rows });
+    res.json({ products: rows.map(row=>contactRead.hydrateJoined(row,productContact)) });
   } catch (err) {
     next(new AppError('Failed to list product links', 500, 'list_failed', { cause: err }));
   }
@@ -1771,7 +1776,7 @@ exports.adminListVideoSubmissions = async (req, res, next) => {
     const { rows } = await pool.query(
       `SELECT s.id, s.guide_id, g.title AS guide_title, s.video_url, s.video_provider,
               s.status, s.created_at, s.created_at::text AS cursor_timestamp, s.decided_at,
-              u.email AS submitted_by_email, d.email AS decided_by_email
+              ${contactRead.projectJoined(videoContacts)}
          FROM learn_guide_video_submissions s
          LEFT JOIN learn_guides g ON g.id = s.guide_id
          LEFT JOIN users u ON u.id = s.submitted_by
@@ -1783,7 +1788,7 @@ exports.adminListVideoSubmissions = async (req, res, next) => {
       cursor ? [status, limit + 1, cursor.ts, cursor.id] : [status, limit + 1]
     );
     const page = reviewPageResult(rows, limit);
-    res.json({ success: true, submissions: page.rows, has_more: page.has_more, next_cursor: page.next_cursor });
+    res.json({ success: true, submissions: page.rows.map(row=>contactRead.hydrateJoined(row,videoContacts)), has_more: page.has_more, next_cursor: page.next_cursor });
   } catch (err) {
     if (err instanceof AppError) return next(err);
     next(new AppError('Failed to load video submissions', 500, 'video_submissions_failed', { cause: err }));
@@ -1975,7 +1980,7 @@ exports.adminListVideoFlags = async (req, res, next) => {
               v.guide_id, g.title AS guide_title, v.video_url, v.video_provider,
               (SELECT COUNT(*)::int FROM learn_guide_video_flags
                 WHERE video_id = f.video_id AND status = 'open') AS open_flags,
-              u.email AS flagged_by_email, d.email AS decided_by_email
+              ${contactRead.projectJoined(flagContacts)}
          FROM learn_guide_video_flags f
          JOIN learn_guide_videos v ON v.id = f.video_id
          LEFT JOIN learn_guides g ON g.id = v.guide_id
@@ -1988,7 +1993,7 @@ exports.adminListVideoFlags = async (req, res, next) => {
       cursor ? [status, limit + 1, cursor.ts, cursor.id] : [status, limit + 1]
     );
     const page = reviewPageResult(rows, limit);
-    res.json({ success: true, flags: page.rows, has_more: page.has_more, next_cursor: page.next_cursor });
+    res.json({ success: true, flags: page.rows.map(row=>contactRead.hydrateJoined(row,flagContacts)), has_more: page.has_more, next_cursor: page.next_cursor });
   } catch (err) {
     if (err instanceof AppError) return next(err);
     next(new AppError('Failed to load video flags', 500, 'video_flags_failed', { cause: err }));

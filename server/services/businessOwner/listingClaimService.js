@@ -4,6 +4,8 @@
 // claim is evidence-backed and reviewed; approval only links the listing to
 // the business (prospect_businesses.matched_business_id). It never grants
 // ownership capabilities, money access, or edits the business itself.
+const {userContactRead:contactRead}=require('../../security/userContactRead');
+const CLAIMANT_CONTACT=[{alias:'u',prefix:'claimant',fields:{email:'claimant_email'},deleted:'null'}];
 const pool = require('../../db');
 const { withTransaction } = require('../../utils/transaction');
 const { fail, invalid, text, uuid, int, notify } = require('./common');
@@ -40,7 +42,8 @@ async function submit(claimantId, body) {
     // Licence gate (D-201): only listings licensed for owner outreach can be claimed.
     if (!listing || listing.usable === false || !(listing.permitted_uses || []).includes('marketing_outreach')) fail(404, 'not_found');
     if (listing.matched_business_id) fail(409, 'listing_already_claimed');
-    const { rows: [user] } = await db.query('SELECT email, phone FROM users WHERE id=$1', [claimantId]);
+    const { rows: [rawUser] } = await db.query(contactRead.encrypted?`SELECT id, ${contactRead.project(['email','phone'])} FROM users WHERE id=$1 AND deleted_at IS NULL`:'SELECT email, phone FROM users WHERE id=$1', [claimantId]);
+    const user=contactRead.hydrate(rawUser,['email','phone']);
     const listingDomain = emailDomain(listing.contact_email) || (listing.website ? String(listing.website).replace(/^https?:\/\//i, '').split('/')[0].replace(/^www\./, '').toLowerCase() : null);
     const contactMatch = Boolean((listingDomain && emailDomain(user?.email) === listingDomain)
       || (digits(listing.contact_phone) && [digits(user?.phone), digits(biz.phone)].includes(digits(listing.contact_phone))));
@@ -80,10 +83,10 @@ async function withdraw(claimantId, claimId) {
 async function queue({ status = 'pending' } = {}) {
   if (!['pending', 'approved', 'rejected', 'withdrawn'].includes(status)) invalid('status');
   const { rows } = await pool.query(`SELECT c.*, p.business_name AS listing_name, p.region, p.postal_code, p.license_ref, p.source,
-      b.business_name, u.email AS claimant_email, u.first_name, u.last_name
+      b.business_name, ${contactRead.projectJoined(CLAIMANT_CONTACT)}, u.first_name, u.last_name
     FROM business_listing_claims c JOIN prospect_businesses p ON p.id=c.prospect_id JOIN businesses b ON b.id=c.business_id
     JOIN users u ON u.id=c.claimant_id WHERE c.status=$1 ORDER BY c.created_at LIMIT 100`, [status]);
-  return { claims: rows };
+  return { claims: rows.map(row=>contactRead.hydrateJoined(row,CLAIMANT_CONTACT)) };
 }
 
 // BO-5: approving a listing claim links a directory listing to a business, so

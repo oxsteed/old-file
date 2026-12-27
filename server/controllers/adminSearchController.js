@@ -1,8 +1,21 @@
 'use strict';
+const { userContactRead: contactRead } = require('../security/userContactRead');
 const db = require('../db');
 const { hashIP } = require('../utils/encryption');
 const logger = require('../utils/logger');
 const { hasGlobalGrant } = require('../middleware/adminAuth');
+
+const CONTACTS = Object.freeze({
+  users: [{alias:'u',prefix:'user',fields:{email:'email'},deleted:'null'}],
+  jobs: [{alias:'u',prefix:'client',fields:{email:'client_email'},deleted:'null'}],
+  messages: [{alias:'s',prefix:'sender',fields:{email:'sender_email'},deleted:'null'}],
+  disputes: [{alias:'rb',prefix:'raiser',fields:{email:'raised_by_email'},deleted:'null'},{alias:'au',prefix:'against',fields:{email:'against_email'},deleted:'null'}],
+  payments: [{alias:'pr',prefix:'payer',fields:{email:'payer_email'},deleted:'null'},{alias:'pe',prefix:'payee',fields:{email:'payee_email'},deleted:'null'}],
+  reviews: [{alias:'rr',prefix:'reviewer',fields:{email:'reviewer_email'},deleted:'null'},{alias:'re',prefix:'reviewee',fields:{email:'reviewee_email'},deleted:'null'}],
+  bids: [{alias:'h',prefix:'helper',fields:{email:'helper_email'},deleted:'null'}],
+  logs: [{alias:'u',prefix:'admin',fields:{email:'admin_email'},deleted:'null'}],
+});
+const STANDARD_HIDDEN_PLACEHOLDER = '00000000-0000-0000-0000-000000000001';
 
 // ── Valid entity types the search engine covers ───────────────────────────────
 const ALL_ENTITY_TYPES = [
@@ -89,6 +102,13 @@ exports.search = async (req, res) => {
   const ilike   = `%${escaped}%`;
 
   try {
+    const userExact = contactRead.exactSearch(rawQuery, { alias: 'u', param: 4 });
+    const emailExact = contactRead.exactSearch(rawQuery, { alias: 'u', param: 4, fields: ['email'] });
+    const phoneLookup = contactRead.encrypted && userExact.params.length > emailExact.params.length;
+    const userContacts = phoneLookup ? [{ ...CONTACTS.users[0], fields: { email: 'email', phone: 'phone' } }] : CONTACTS.users;
+    const contactPredicate = (alias, legacy) => contactRead.encrypted
+      ? contactRead.exactSearch(rawQuery, { alias, param: 4, fields: ['email'] }).clauses[0] || 'FALSE'
+      : legacy;
     // ── Run all searches in parallel ─────────────────────────────────────────
     const [
       usersRes, jobsRes, messagesRes,
@@ -99,7 +119,7 @@ exports.search = async (req, res) => {
       allowedTypes.includes('users')
         ? db.query(`
             SELECT
-              u.id, u.first_name, u.last_name, u.email, u.role,
+              u.id, u.first_name, u.last_name, ${contactRead.encrypted ? contactRead.projectJoined(userContacts) : 'u.email'}, u.role,
               u.is_active, u.is_banned, u.created_at,
               hp.avg_rating, hp.completed_jobs_count,
               COUNT(*) OVER() AS total_count
@@ -107,17 +127,17 @@ exports.search = async (req, res) => {
             LEFT JOIN helper_profiles hp ON hp.user_id = u.id
             WHERE u.deleted_at IS NULL
               AND u.role NOT IN ('admin', 'super_admin')
+              ${contactRead.encrypted ? `AND u.is_internal_contact_domain IS FALSE AND u.id::text <> '${STANDARD_HIDDEN_PLACEHOLDER}'` : ''}
               AND (
                 u.first_name ILIKE $1
                 OR u.last_name  ILIKE $1
-                OR u.email      ILIKE $1
-                OR u.phone      ILIKE $1
+                OR ${contactRead.encrypted ? userExact.clauses.join(' OR ') || 'FALSE' : 'u.email ILIKE $1 OR u.phone ILIKE $1'}
                 OR (u.first_name || ' ' || u.last_name) ILIKE $1
                 OR u.id::text   ILIKE $1
               )
-            ORDER BY u.created_at DESC
+            ORDER BY u.created_at DESC${contactRead.encrypted ? ', u.id ASC' : ''}
             LIMIT $2 OFFSET $3
-          `, [ilike, limit, offset])
+          `, [ilike, limit, offset, ...userExact.params])
         : Promise.resolve({ rows: [] }),
 
       // ── Jobs ───────────────────────────────────────────────────────────────
@@ -128,7 +148,7 @@ exports.search = async (req, res) => {
               j.location_city, j.location_state,
               j.budget_min, j.budget_max, j.created_at,
               u.first_name || ' ' || u.last_name AS client_name,
-              u.email AS client_email,
+              ${contactRead.projectJoined(CONTACTS.jobs)},
               COUNT(*) OVER() AS total_count
             FROM jobs j
             JOIN users u ON u.id = j.client_id
@@ -139,11 +159,11 @@ exports.search = async (req, res) => {
               OR j.category_name ILIKE $1
               OR j.id::text      ILIKE $1
               OR (u.first_name || ' ' || u.last_name) ILIKE $1
-              OR u.email         ILIKE $1
+              OR ${contactPredicate('u', 'u.email ILIKE $1')}
             )
-            ORDER BY j.created_at DESC
+            ORDER BY j.created_at DESC${contactRead.encrypted ? ', j.id ASC' : ''}
             LIMIT $2 OFFSET $3
-          `, [ilike, limit, offset])
+          `, [ilike, limit, offset, ...emailExact.params])
         : Promise.resolve({ rows: [] }),
 
       // ── Messages ───────────────────────────────────────────────────────────
@@ -152,7 +172,7 @@ exports.search = async (req, res) => {
             SELECT
               m.id, m.content, m.created_at, m.conversation_id,
               s.first_name || ' ' || s.last_name AS sender_name,
-              s.email AS sender_email, s.id AS sender_id,
+              ${contactRead.projectJoined(CONTACTS.messages)}, s.id AS sender_id,
               COUNT(*) OVER() AS total_count
             FROM messages m
             JOIN users s ON s.id = m.sender_id
@@ -170,7 +190,7 @@ exports.search = async (req, res) => {
                      AND c.customer_id = $5
                 )
               )
-            ORDER BY m.created_at DESC
+            ORDER BY m.created_at DESC${contactRead.encrypted ? ', m.id ASC' : ''}
             LIMIT $2 OFFSET $3
           `, [ilike, limit, offset, isSuper, adminId])
         : Promise.resolve({ rows: [] }),
@@ -183,9 +203,8 @@ exports.search = async (req, res) => {
               d.resolution_type, d.refund_amount, d.created_at,
               j.title AS job_title, j.id AS job_id,
               rb.first_name || ' ' || rb.last_name AS raised_by_name,
-              rb.email AS raised_by_email,
+              ${contactRead.projectJoined(CONTACTS.disputes)},
               au.first_name || ' ' || au.last_name AS against_name,
-              au.email AS against_email,
               COUNT(*) OVER() AS total_count
             FROM disputes d
             JOIN jobs  j  ON j.id  = d.job_id
@@ -198,13 +217,13 @@ exports.search = async (req, res) => {
               OR d.id::text  ILIKE $1
               OR j.title     ILIKE $1
               OR (rb.first_name || ' ' || rb.last_name) ILIKE $1
-              OR rb.email    ILIKE $1
+              OR ${contactPredicate('rb', 'rb.email ILIKE $1')}
               OR (au.first_name || ' ' || au.last_name) ILIKE $1
-              OR au.email    ILIKE $1
+              OR ${contactPredicate('au', 'au.email ILIKE $1')}
             )
-            ORDER BY d.created_at DESC
+            ORDER BY d.created_at DESC${contactRead.encrypted ? ', d.id ASC' : ''}
             LIMIT $2 OFFSET $3
-          `, [ilike, limit, offset])
+          `, [ilike, limit, offset, ...emailExact.params])
         : Promise.resolve({ rows: [] }),
 
       // ── Payments ───────────────────────────────────────────────────────────
@@ -217,9 +236,8 @@ exports.search = async (req, res) => {
               p.created_at,
               j.title AS job_title, j.id AS job_id,
               pr.first_name || ' ' || pr.last_name AS payer_name,
-              pr.email AS payer_email,
+              ${contactRead.projectJoined(CONTACTS.payments)},
               pe.first_name || ' ' || pe.last_name AS payee_name,
-              pe.email AS payee_email,
               COUNT(*) OVER() AS total_count
             FROM payments p
             JOIN jobs  j  ON j.id  = p.job_id
@@ -232,13 +250,13 @@ exports.search = async (req, res) => {
               OR p.id::text              ILIKE $1
               OR j.title                 ILIKE $1
               OR (pr.first_name || ' ' || pr.last_name) ILIKE $1
-              OR pr.email                ILIKE $1
+              OR ${contactPredicate('pr', 'pr.email ILIKE $1')}
               OR (pe.first_name || ' ' || pe.last_name) ILIKE $1
-              OR pe.email                ILIKE $1
+              OR ${contactPredicate('pe', 'pe.email ILIKE $1')}
             )
-            ORDER BY p.created_at DESC
+            ORDER BY p.created_at DESC${contactRead.encrypted ? ', p.id ASC' : ''}
             LIMIT $2 OFFSET $3
-          `, [ilike, limit, offset])
+          `, [ilike, limit, offset, ...emailExact.params])
         : Promise.resolve({ rows: [] }),
 
       // ── Support Tickets ────────────────────────────────────────────────────
@@ -274,9 +292,8 @@ exports.search = async (req, res) => {
               r.id, r.rating, r.comment, r.is_public, r.created_at,
               j.title AS job_title, j.id AS job_id,
               rr.first_name || ' ' || rr.last_name AS reviewer_name,
-              rr.email AS reviewer_email,
+              ${contactRead.projectJoined(CONTACTS.reviews)},
               re.first_name || ' ' || re.last_name AS reviewee_name,
-              re.email AS reviewee_email,
               COUNT(*) OVER() AS total_count
             FROM reviews r
             JOIN jobs  j  ON j.id  = r.job_id
@@ -287,13 +304,13 @@ exports.search = async (req, res) => {
               OR r.id::text ILIKE $1
               OR j.title ILIKE $1
               OR (rr.first_name || ' ' || rr.last_name) ILIKE $1
-              OR rr.email ILIKE $1
+              OR ${contactPredicate('rr', 'rr.email ILIKE $1')}
               OR (re.first_name || ' ' || re.last_name) ILIKE $1
-              OR re.email ILIKE $1
+              OR ${contactPredicate('re', 're.email ILIKE $1')}
             )
-            ORDER BY r.created_at DESC
+            ORDER BY r.created_at DESC${contactRead.encrypted ? ', r.id ASC' : ''}
             LIMIT $2 OFFSET $3
-          `, [ilike, limit, offset])
+          `, [ilike, limit, offset, ...emailExact.params])
         : Promise.resolve({ rows: [] }),
 
       // ── Bids ───────────────────────────────────────────────────────────────
@@ -304,7 +321,7 @@ exports.search = async (req, res) => {
               b.created_at,
               j.title AS job_title, j.id AS job_id,
               h.first_name || ' ' || h.last_name AS helper_name,
-              h.email AS helper_email, h.id AS helper_id,
+              ${contactRead.projectJoined(CONTACTS.bids)}, h.id AS helper_id,
               COUNT(*) OVER() AS total_count
             FROM bids b
             JOIN jobs  j ON j.id = b.job_id
@@ -314,31 +331,38 @@ exports.search = async (req, res) => {
               OR b.id::text ILIKE $1
               OR j.title  ILIKE $1
               OR (h.first_name || ' ' || h.last_name) ILIKE $1
-              OR h.email  ILIKE $1
+              OR ${contactPredicate('h', 'h.email ILIKE $1')}
             )
-            ORDER BY b.created_at DESC
+            ORDER BY b.created_at DESC${contactRead.encrypted ? ', b.id ASC' : ''}
             LIMIT $2 OFFSET $3
-          `, [ilike, limit, offset])
+          `, [ilike, limit, offset, ...emailExact.params])
         : Promise.resolve({ rows: [] }),
     ]);
 
     // ── Extract rows + totals ─────────────────────────────────────────────────
-    function extract(settled) {
+    function extract(settled, specs) {
       if (settled.status !== 'fulfilled') return { rows: [], total: 0, available: false };
       const rows = settled.value.rows;
       const total = rows.length > 0 ? parseInt(rows[0].total_count || 0) : 0;
       // Strip the window function column before sending to client
-      return { rows: rows.map(({ total_count, ...r }) => r), total, available: true };
+      try {
+        return { rows: rows.map(({ total_count, ...r }) => specs ? contactRead.hydrateJoined(r, specs) : r), total, available: true };
+      } catch (err) {
+        logger.warn('Search contact read unavailable', { code: err.code });
+        return { rows: [], total: 0, available: false };
+      }
     }
 
-    const users         = extract(usersRes);
-    const jobs          = extract(jobsRes);
-    const messages      = extract(messagesRes);
-    const disputes      = extract(disputesRes);
-    const payments      = extract(paymentsRes);
+    const users         = extract(usersRes, userContacts);
+    // Phone is authenticated for an exact-phone match but was never part of the search DTO.
+    if (phoneLookup) users.rows.forEach(row => { delete row.phone; });
+    const jobs          = extract(jobsRes, CONTACTS.jobs);
+    const messages      = extract(messagesRes, CONTACTS.messages);
+    const disputes      = extract(disputesRes, CONTACTS.disputes);
+    const payments      = extract(paymentsRes, CONTACTS.payments);
     const support       = extract(supportRes);
-    const reviews       = extract(reviewsRes);
-    const bids          = extract(bidsRes);
+    const reviews       = extract(reviewsRes, CONTACTS.reviews);
+    const bids          = extract(bidsRes, CONTACTS.bids);
 
     const totalCount =
       users.rows.length + jobs.rows.length + messages.rows.length +
@@ -373,7 +397,7 @@ exports.search = async (req, res) => {
     db.query(
       `INSERT INTO admin_search_log (admin_id, query, entity_types, result_count, ip_address)
        VALUES ($1, $2, $3, $4, $5)`,
-      [adminId, rawQuery, requestedTypes, totalCount, ipAddress]
+      [adminId, contactRead.encrypted && userExact.params.length ? '[contact query]' : rawQuery, requestedTypes, totalCount, ipAddress]
     ).catch(err => logger.error('adminSearchLog insert error:', { err: err }));
 
     res.json({
@@ -382,6 +406,7 @@ exports.search = async (req, res) => {
       total:        totalCount,
       totals,
       source_status: sourceStatus,
+      ...(contactRead.encrypted ? { contact_search: { mode: 'exact_email_phone', partial: ['name', 'id'] } } : {}),
       page,
       limit,
       results: {
@@ -431,7 +456,7 @@ exports.getSearchLogs = async (req, res) => {
         sl.id, sl.query, sl.entity_types, sl.result_count,
         sl.ip_address, sl.created_at,
         u.first_name || ' ' || u.last_name AS admin_name,
-        u.email AS admin_email,
+        ${contactRead.projectJoined(CONTACTS.logs)},
         u.role  AS admin_role
       FROM admin_search_log sl
       JOIN users u ON u.id = sl.admin_id
@@ -447,7 +472,7 @@ exports.getSearchLogs = async (req, res) => {
     );
 
     res.json({
-      logs:   rows,
+      logs:   rows.map(row => contactRead.hydrateJoined(row, CONTACTS.logs)),
       total:  parseInt(countRows[0].total),
       limit:  pageLimit,
       offset: pageOffset,

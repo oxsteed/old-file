@@ -1,3 +1,4 @@
+const { userContactRead: contactRead } = require('../security/userContactRead');
 /**
  * Helper quote routes — formal line-item estimates helpers send to clients for specific jobs.
  * POST   /api/helper-quotes              — create/send a quote
@@ -87,7 +88,7 @@ router.get('/sent', authenticate, async (req, res, next) => {
     const rows = await pool.query(`
       SELECT hq.*,
              j.title AS job_title, j.status AS job_status,
-             COALESCE(u.first_name || ' ' || u.last_name, u.email) AS client_name
+             COALESCE(u.first_name || ' ' || u.last_name, ${contactRead.encrypted ? "'Customer'" : 'u.email'}) AS client_name
       FROM helper_quotes hq
       JOIN jobs j  ON j.id = hq.job_id
       JOIN users u ON u.id = j.client_id
@@ -118,7 +119,7 @@ router.get('/job/:jobId', authenticate, async (req, res, next) => {
     const isClient = job.rows[0].client_id === userId;
     const rows = await pool.query(`
       SELECT hq.*,
-             COALESCE(NULLIF(TRIM(u.first_name || ' ' || u.last_name), ''), u.email) AS helper_name,
+             COALESCE(NULLIF(TRIM(u.first_name || ' ' || u.last_name), ''), ${contactRead.encrypted ? "'Helper'" : 'u.email'}) AS helper_name,
              hp.profile_photo_url AS helper_photo,
              hp.avg_rating AS average_rating
       FROM helper_quotes hq
@@ -145,7 +146,7 @@ router.get('/:id', authenticate, async (req, res, next) => {
     const row = await pool.query(`
       SELECT hq.*,
              j.title AS job_title, j.client_id,
-             COALESCE(NULLIF(TRIM(u.first_name || ' ' || u.last_name), ''), u.email) AS helper_name
+             COALESCE(NULLIF(TRIM(u.first_name || ' ' || u.last_name), ''), ${contactRead.encrypted ? "'Helper'" : 'u.email'}) AS helper_name
       FROM helper_quotes hq
       JOIN jobs j  ON j.id = hq.job_id
       JOIN users u ON u.id = hq.helper_id

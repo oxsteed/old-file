@@ -1,3 +1,5 @@
+const {userContactRead:contactRead}=require('../security/userContactRead');
+const auditContacts=[{alias:'a',prefix:'admin',fields:{email:'admin_email'},deleted:'null'},{alias:'t',prefix:'target',fields:{email:'target_email'},deleted:'null'}];
 const db     = require('../db');
 const logger = require('../utils/logger');
 const { regionIdsScopeClause } = require('../utils/scopeFilter');
@@ -272,9 +274,8 @@ exports.getUserActionLogs = async ({
       l.old_value, l.new_value, l.notes, l.ip_address, l.region_id,
       l.user_notified, l.notification_id, l.created_at,
       a.first_name || ' ' || a.last_name AS admin_name,
-      a.email                            AS admin_email,
+      ${contactRead.projectJoined(auditContacts)},
       t.first_name || ' ' || t.last_name AS target_name,
-      t.email                            AS target_email,
       r.name                             AS region_name
     FROM admin_user_action_log l
     JOIN users a ON a.id = l.admin_id
@@ -292,7 +293,7 @@ exports.getUserActionLogs = async ({
       db.query(dataSql, [...values, limitN, offsetN]),
       db.query(countSql, values),
     ]);
-    return { rows: dataRes.rows, total: countRes.rows[0]?.c || 0 };
+    return { rows: dataRes.rows.map(row=>contactRead.hydrateJoined(row,auditContacts)), total: countRes.rows[0]?.c || 0 };
   } catch (err) {
     logger.error('getUserActionLogs error', { error: err.message });
     throw err;

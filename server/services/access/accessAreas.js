@@ -1,4 +1,5 @@
 'use strict';
+const {userContactRead:contactRead}=require('../../security/userContactRead');
 
 /**
  * Person-facing Access page (/access).
@@ -114,17 +115,18 @@ async function safeRows(sql, params, label) {
 async function claimInvites(userId) {
   if (!userId) return [];
   const users = await safeRows(
-    'SELECT id, email, email_verified FROM users WHERE id = $1',
+    contactRead.encrypted?`SELECT id, ${contactRead.project(['email'])}, email_verified FROM users WHERE id = $1 AND deleted_at IS NULL`:'SELECT id, email, email_verified FROM users WHERE id = $1',
     [userId],
     'user',
   );
   const user = users[0];
   if (!user) return [];
-  const email = user.email_verified ? String(user.email || '').trim().toLowerCase() : '';
+  let email='';
+  if(user.email_verified){try{email=String(contactRead.hydrate(user,['email']).email||'').trim().toLowerCase();}catch(err){logger.warn?.('accessAreas: contact unavailable',{userId,code:err.code});return [];}}
   const pending = await safeRows(
     `SELECT id FROM platform_sector_invites
       WHERE status = 'sent' AND expires_at > NOW()
-        AND (user_id = $1 OR ($2 <> '' AND email IS NOT NULL AND LOWER(email) = $2))`,
+        AND (user_id = $1 OR (user_id IS NULL AND $2 <> '' AND email IS NOT NULL AND LOWER(email) = $2))`,
     [userId, email],
     'invites',
   );

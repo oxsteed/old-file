@@ -28,6 +28,17 @@ const { listAdminsWithGlobalGrant } = require('../services/adminGrantFanout');
 const PROFILE_TYPES = ['helper', 'business', 'restaurant'];
 const REASONS = ['incomplete_profile', 'non_compliance', 'admin_decision', 'other'];
 
+const {userContactRead:contactRead}=require('../security/userContactRead');
+const {likeContains}=require('../utils/likeEscape');
+const SUBJECT_CONTACT=[{alias:'u',prefix:'subject',fields:{email:'detail'},deleted:'null'}];
+const STRICT_CTE_CONTACT=contactRead.encrypted?contactRead.projectJoined(SUBJECT_CONTACT):'';
+const EMPTY_CTE_CONTACT='NULL::uuid AS __uc_subject_id, NULL::timestamptz AS __uc_subject_deleted_at, NULL::text AS __uc_subject_email_encrypted, NULL::text AS __uc_subject_email_blind_index';
+function profileContact(raw){
+ if(!contactRead.encrypted)return raw;
+ if(raw.profile_type==='restaurant'){const {__uc_subject_id,__uc_subject_deleted_at,__uc_subject_email_encrypted,__uc_subject_email_blind_index,...safe}=raw;return safe;}
+ const safe=contactRead.hydrateJoined(raw,SUBJECT_CONTACT);
+ return {...safe,display_name:safe.display_name||safe.detail||(safe.profile_type==='helper'?'Helper '+safe.profile_id:'Business '+safe.profile_id)};
+}
 const TABLE_BY_TYPE = {
   helper:     { table: 'helper_profiles',  idCol: 'user_id', targetType: 'helper_profile' },
   business:   { table: 'businesses',       idCol: 'id',      targetType: 'business' },
@@ -41,25 +52,25 @@ const PROFILES_CTE = `
 profiles AS (
   SELECT 'helper'::text AS profile_type,
          u.id::text AS profile_id,
-         COALESCE(NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), ''), u.email) AS display_name,
-         u.email::text AS detail,
+         COALESCE(NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), ''), ${contactRead.encrypted?'NULL':'u.email'}) AS display_name,
+         ${contactRead.encrypted?'NULL::text':'u.email::text'} AS detail,
          COALESCE(hp.is_hidden_by_admin, FALSE) AS is_hidden_by_admin,
          hp.hidden_reason,
          COALESCE(hp.is_listed, TRUE) AS owner_visible,
          (u.deleted_at IS NULL) AS is_active,
-         u.created_at AS created_at
+         u.created_at AS created_at${contactRead.encrypted?', '+STRICT_CTE_CONTACT:''}
     FROM users u
     JOIN helper_profiles hp ON hp.user_id = u.id
   UNION ALL
   SELECT 'business'::text,
          b.id::text,
-         COALESCE(NULLIF(TRIM(b.business_name), ''), NULLIF(TRIM(u.email), ''), 'Business ' || b.id::text)::text,
-         u.email::text,
+         COALESCE(NULLIF(TRIM(b.business_name), ''), ${contactRead.encrypted?'NULL':"NULLIF(TRIM(u.email), '')"}, 'Business ' || b.id::text)::text,
+         ${contactRead.encrypted?'NULL::text':'u.email::text'},
          COALESCE(b.is_hidden_by_admin, FALSE),
          b.hidden_reason,
          COALESCE(b.is_listed, TRUE),
          COALESCE(b.is_active, TRUE),
-         b.created_at
+         b.created_at${contactRead.encrypted?', '+STRICT_CTE_CONTACT:''}
     FROM businesses b
     LEFT JOIN users u ON u.id = b.user_id
    WHERE b.deleted_at IS NULL
@@ -72,7 +83,7 @@ profiles AS (
          fr.hidden_reason,
          (fr.discovery_status = 'visible'),
          TRUE,
-         fr.created_at
+         fr.created_at${contactRead.encrypted?', '+EMPTY_CTE_CONTACT:''}
     FROM food_restaurants fr
     JOIN businesses b ON b.id = fr.business_id
    WHERE b.deleted_at IS NULL
@@ -81,7 +92,7 @@ profiles AS (
 // $1 = q ('' means browse), $2 = ILIKE pattern, $3 = type filter,
 // $4 = visibility filter. Same semantics as the search endpoint.
 const PROFILES_FILTER = `
-  ($1 = '' OR display_name ILIKE $2 OR detail ILIKE $2)
+  ($1 = '' OR display_name ILIKE $2 OR detail ILIKE $2${contactRead.encrypted?' OR profile_id ILIKE $2 OR (__uc_subject_email_blind_index = $5::text AND __uc_subject_deleted_at IS NULL)':''})
   AND ($3 = 'all' OR profile_type = $3)
   AND ($4 = 'all'
     OR ($4 = 'hidden' AND is_hidden_by_admin)
@@ -240,7 +251,8 @@ exports.searchProfiles = async (req, res) => {
       return res.status(400).json({ error: 'Invalid visibility filter.' });
     }
 
-    const like = `%${q}%`;
+    const like = contactRead.encrypted?likeContains(q):`%${q}%`;
+    const exact=contactRead.exactSearch(q,{fields:['email'],param:5});
     const { rows } = await db.query(
       `WITH ${PROFILES_CTE}, filtered AS (
          SELECT *, COUNT(*) OVER()::int AS total_count
@@ -248,14 +260,14 @@ exports.searchProfiles = async (req, res) => {
           WHERE ${PROFILES_FILTER}
        )
        SELECT * FROM filtered
-        ORDER BY created_at DESC NULLS LAST, display_name ASC
-        LIMIT $5 OFFSET $6`,
-      [q, like, type, visibility, limit, offset]
+        ORDER BY created_at DESC NULLS LAST, display_name ASC${contactRead.encrypted?', profile_type ASC, profile_id ASC':''}
+        LIMIT $${contactRead.encrypted?6:5} OFFSET $${contactRead.encrypted?7:6}`,
+      [q, like, type, visibility, ...(contactRead.encrypted?[exact.params[0]||null]:[]), limit, offset]
     );
 
     const total = rows[0]?.total_count || 0;
     return res.json({
-      results: rows.map((r) => ({
+      results: rows.map(profileContact).map((r) => ({
         profile_type: r.profile_type,
         profile_id: r.profile_id,
         display_name: r.display_name,
@@ -270,6 +282,7 @@ exports.searchProfiles = async (req, res) => {
       limit,
       total,
       hasMore: offset + rows.length < total,
+      ...(contactRead.encrypted?{contact_search:{mode:'exact_email'}}:{}),
     });
   } catch (err) {
     logger.error('profileVisibility search error', { err, adminId: req.user?.id });
@@ -291,7 +304,7 @@ exports.getProfileHistory = async (req, res) => {
     const { rows } = await db.query(
       `SELECT a.id, a.action, a.description, a.before_state, a.after_state,
               a.created_at, a.admin_id,
-              COALESCE(NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), ''), u.email, 'Admin') AS actor_name
+              COALESCE(NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), ''), ${contactRead.encrypted?'NULL':'u.email'}, 'Admin') AS actor_name
          FROM admin_audit_log a
          LEFT JOIN users u ON u.id = a.admin_id
         WHERE a.target_type = $1
@@ -517,7 +530,7 @@ exports.getProfilePreview = async (req, res) => {
     let row;
     if (profileType === 'helper') {
       ({ rows: [row] } = await db.query(
-        `SELECT COALESCE(NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), ''), u.email) AS display_name,
+        `SELECT COALESCE(NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), ''), ${contactRead.encrypted?"'Helper'":'u.email'}) AS display_name,
                 COALESCE(hp.is_hidden_by_admin, FALSE) AS is_hidden_by_admin,
                 COALESCE(hp.is_listed, TRUE) AS owner_visible,
                 hp.profile_slug,
@@ -1124,21 +1137,22 @@ exports.exportAllProfiles = async (req, res) => {
       return res.status(400).json({ error: 'Invalid visibility filter.' });
     }
 
-    const like = `%${q}%`;
+    const like = contactRead.encrypted?likeContains(q):`%${q}%`;
+    const exact=contactRead.exactSearch(q,{fields:['email'],param:5});
     const { rows } = await db.query(
       `WITH ${PROFILES_CTE}
-       SELECT profile_type, display_name, detail,
+       SELECT profile_type, display_name, detail, ${contactRead.encrypted?'profile_id, __uc_subject_id, __uc_subject_deleted_at, __uc_subject_email_encrypted, __uc_subject_email_blind_index, ':''}
               is_hidden_by_admin, hidden_reason, owner_visible, is_active,
               (NOT is_hidden_by_admin AND owner_visible AND is_active) AS is_visible
          FROM profiles
         WHERE ${PROFILES_FILTER}
-        ORDER BY created_at DESC NULLS LAST, display_name ASC
+        ORDER BY created_at DESC NULLS LAST, display_name ASC${contactRead.encrypted?', profile_type ASC, profile_id ASC':''}
         LIMIT 5001`,
-      [q, like, type, visibility]
+      [q, like, type, visibility,...(contactRead.encrypted?[exact.params[0]||null]:[])]
     );
 
     const lines = ['Type,Name,Detail,Visibility,Owner status,Reason'];
-    for (const r of rows.slice(0, 5000)) {
+    for (const r of rows.slice(0, 5000).map(profileContact)) {
       lines.push([
         r.profile_type,
         r.display_name,
@@ -1263,7 +1277,7 @@ exports.getVisibilityTimeline = async (req, res) => {
 
     const { rows } = await db.query(
       `SELECT a.id, a.action, a.description, a.created_at,
-              COALESCE(NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), ''), u.email, 'Admin') AS actor_name
+              COALESCE(NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), ''), ${contactRead.encrypted?'NULL':'u.email'}, 'Admin') AS actor_name
          FROM admin_audit_log a
          LEFT JOIN users u ON u.id = a.admin_id
         WHERE a.target_type = $1
@@ -1312,7 +1326,7 @@ exports.listStaleHides = async (req, res) => {
     const days = Math.min(Math.max(parseInt(req.query.days, 10) || 180, 7), 3650);
     const { rows } = await db.query(
       `SELECT 'helper'::text AS profile_type, u.id::text AS profile_id,
-              COALESCE(NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), ''), u.email) AS display_name,
+              COALESCE(NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), ''), ${contactRead.encrypted?"'Helper'":'u.email'}) AS display_name,
               hp.hidden_at, hp.hidden_reason
          FROM helper_profiles hp JOIN users u ON u.id = hp.user_id
         WHERE COALESCE(hp.is_hidden_by_admin, FALSE) = TRUE
@@ -1399,7 +1413,7 @@ const OWNER_PROFILE_QUERIES = {
     sql: `SELECT hp.user_id::text AS profile_id, hp.user_id AS owner_id,
                  COALESCE(hp.is_hidden_by_admin, FALSE) AS is_hidden_by_admin,
                  hp.hidden_reason, hp.hidden_at, hp.hidden_by,
-                 COALESCE(NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), ''), u.email) AS display_name
+                 COALESCE(NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), ''), ${contactRead.encrypted?"'Helper'":'u.email'}) AS display_name
             FROM helper_profiles hp
             JOIN users u ON u.id = hp.user_id
            WHERE hp.user_id::text = $1`,
@@ -1452,7 +1466,7 @@ exports.listMyProfiles = async (req, res) => {
     const { rows: profiles } = await db.query(
       `SELECT * FROM (
          SELECT 'helper'::text AS profile_type, hp.user_id::text AS profile_id,
-                COALESCE(NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), ''), u.email) AS display_name,
+                COALESCE(NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), ''), ${contactRead.encrypted?"'Helper'":'u.email'}) AS display_name,
                 COALESCE(hp.is_hidden_by_admin, FALSE) AS is_hidden_by_admin,
                 hp.hidden_reason, hp.hidden_at
            FROM helper_profiles hp JOIN users u ON u.id = hp.user_id
@@ -1641,8 +1655,8 @@ exports.listAppeals = async (req, res) => {
                    WHEN 'restaurant' THEN fr.hidden_by
                  END, '00000000-0000-0000-0000-000000000000'::uuid) <> $2::uuid
               ) AS can_decide,
-              COALESCE(NULLIF(TRIM(COALESCE(app.first_name, '') || ' ' || COALESCE(app.last_name, '')), ''), app.email) AS appellant_name,
-              COALESCE(NULLIF(TRIM(COALESCE(rev.first_name, '') || ' ' || COALESCE(rev.last_name, '')), ''), rev.email) AS reviewer_name
+              COALESCE(NULLIF(TRIM(COALESCE(app.first_name, '') || ' ' || COALESCE(app.last_name, '')), ''), ${contactRead.encrypted?"'Applicant'":'app.email'}) AS appellant_name,
+              COALESCE(NULLIF(TRIM(COALESCE(rev.first_name, '') || ' ' || COALESCE(rev.last_name, '')), ''), ${contactRead.encrypted?"'Reviewer'":'rev.email'}) AS reviewer_name
          FROM profile_visibility_appeals a
          JOIN users app ON app.id = a.appellant_id
          LEFT JOIN users rev ON rev.id = a.reviewed_by

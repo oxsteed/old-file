@@ -1,5 +1,6 @@
 'use strict';
 
+const { userContactRead: contactRead } = require('../security/userContactRead');
 /**
  * Direct Bookable slots: calendar windows − blackouts − busy assignee-pool members.
  * Pattern-inspired by bookingSlotEngine.js but wired only to Direct tables.
@@ -83,7 +84,11 @@ async function resolveEligibleAssignees(serviceId, pool, executor = db) {
   const explicitIds = [...new Set(pool.userIds || [])];
   if (!roleList.length && !explicitIds.length) return [];
 
-  const params = [serviceId, DISPATCH_ROLES];
+  // The service ID is referenced only by the role-based subquery. With
+  // explicit IDs alone, binding an unused $1 makes PostgreSQL reject the
+  // statement (could not determine data type of parameter $1).
+  const params = roleList.length ? [serviceId, DISPATCH_ROLES] : [DISPATCH_ROLES];
+  const dispatchRolesParam = roleList.length ? 2 : 1;
   const clauses = [];
   if (explicitIds.length) {
     params.push(explicitIds);
@@ -97,16 +102,16 @@ async function resolveEligibleAssignees(serviceId, pool, executor = db) {
     )`);
   }
   const { rows } = await executor.query(
-    `SELECT DISTINCT u.id, u.first_name, u.last_name, u.email, u.role
+    `SELECT DISTINCT u.id, u.first_name, u.last_name, ${contactRead.encrypted ? contactRead.project(['email'], 'u') : 'u.email'}, u.role
        FROM users u
       WHERE u.is_active = TRUE
         AND u.deleted_at IS NULL
-        AND u.role = ANY($2::text[])
+        AND u.role = ANY($${dispatchRolesParam}::text[])
         AND (${clauses.join(' OR ')})
-      ORDER BY u.first_name ASC, u.last_name ASC, u.email ASC`,
+      ORDER BY u.first_name ASC, u.last_name ASC, ${contactRead.encrypted ? 'u.id ASC' : 'u.email ASC'}`,
     params
   );
-  return rows.map((row) => ({
+  return rows.map(row => contactRead.hydrate(row, ['email'])).map((row) => ({
     id: String(row.id),
     name: `${row.first_name || ''} ${row.last_name || ''}`.trim() || row.email,
     role: row.role,

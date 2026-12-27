@@ -1,5 +1,19 @@
 'use strict';
 
+const { userContactRead: contactRead } = require('../security/userContactRead');
+const QUEUE_CONTACTS = [
+  { alias: 'u', prefix: 'customer', fields: { email: 'customer_email' }, deleted: 'null' },
+  { alias: 'hu', prefix: 'helper', fields: { email: 'helper_email' }, deleted: 'null' },
+  { alias: 'iu', prefix: 'internal', fields: { email: 'internal_email' }, deleted: 'null' },
+];
+const DRIVER_CONTACT = [{ alias: 'u', prefix: 'driver', fields: { email: 'driver_email' }, deleted: 'null' }];
+const PROFILE_CONTACT = [{ alias: 'u', prefix: 'profile', fields: { email: 'email' }, deleted: 'null' }];
+const EVIDENCE_CONTACTS = [
+  { alias: 'rec', prefix: 'recorder', fields: { email: 'recorded_by_email' }, deleted: 'null' },
+  { alias: 'att', prefix: 'attestor', fields: { email: 'attested_by_email' }, deleted: 'null' },
+];
+const SCAN_CONTACT = [{ alias: 'u', prefix: 'scanner', fields: { email: 'scanned_by_email' }, deleted: 'null' }];
+
 const crypto = require('crypto');
 const {stableValue,fingerprint,idempotencyKey,customerSafeJob,operatorSafeJob,recordActivity,pinDigest,validateProof,recordProof,actionReplay,saveAction,assertDriverJobAccess}=require('../services/localDeliveryIntegrity');
 const pool = require('../db');
@@ -1699,9 +1713,11 @@ exports.internalQueue = async (_req, res, next) => {
          OR (dj.status = 'posted' AND dj.dispatch_state = 'marketplace_posted' AND dj.offer_expired_at IS NOT NULL)
          OR (dj.delay_escalated_at IS NOT NULL AND dj.status IN ('assigned','picked_up','in_transit'))
          OR (dj.status = 'assigned' AND dj.dispatch_state = 'assigned')`;
-    const { rows } = await pool.query(`SELECT dj.*, u.email AS customer_email,
+    const { rows } = await pool.query(`SELECT dj.*, ${contactRead.encrypted
+        ? `${contactRead.projectJoined(QUEUE_CONTACTS)}, hu.first_name AS helper_first_name, hu.last_name AS helper_last_name, iu.first_name AS internal_first_name, iu.last_name AS internal_last_name`
+        : `u.email AS customer_email,
       hu.first_name AS helper_first_name, hu.last_name AS helper_last_name, hu.email AS helper_email,
-      iu.first_name AS internal_first_name, iu.last_name AS internal_last_name, iu.email AS internal_email,
+      iu.first_name AS internal_first_name, iu.last_name AS internal_last_name, iu.email AS internal_email`},
       (SELECT COUNT(*) FROM delivery_job_declines d WHERE d.delivery_job_id = dj.id) AS decline_count
       FROM delivery_jobs dj JOIN users u ON u.id = dj.customer_user_id
       LEFT JOIN users hu ON hu.id = dj.helper_user_id
@@ -1709,7 +1725,7 @@ exports.internalQueue = async (_req, res, next) => {
       ${where}
       ORDER BY dj.created_at ASC LIMIT $1 OFFSET $2`, [limit, offset]);
     const count = await pool.query(`SELECT COUNT(*)::int AS total FROM delivery_jobs dj ${where}`);
-    res.json({ success: true, jobs: rows.map(operatorSafeJob), total: Number(count.rows[0]?.total || 0), page, limit });
+    res.json({ success: true, jobs: rows.map(row => operatorSafeJob(contactRead.hydrateJoined(row, QUEUE_CONTACTS))), total: Number(count.rows[0]?.total || 0), page, limit });
   } catch (error) {
     next(error);
   }
@@ -1758,7 +1774,7 @@ exports.internalDrivers = async (_req, res, next) => {
     // expired documents. Job-scoped checks (pieces, payload, dimensions,
     // service area vs a specific job) stay in capabilityFailures at
     // assignment time; they cannot be evaluated without a job.
-    const { rows } = await pool.query(`SELECT dp.*, u.email, u.first_name, u.last_name, u.didit_status, u.didit_verified_at,
+    const { rows } = await pool.query(`SELECT dp.*, ${contactRead.encrypted ? contactRead.projectJoined(PROFILE_CONTACT) : 'u.email'}, u.first_name, u.last_name, u.didit_status, u.didit_verified_at,
       (SELECT COUNT(*) FROM delivery_jobs j WHERE j.status IN ('assigned','picked_up','in_transit')
         AND (j.helper_user_id = dp.user_id OR j.internal_driver_user_id = dp.user_id)) AS active_jobs,
       (SELECT COALESCE(SUM(j.pieces), 0) FROM delivery_jobs j WHERE j.status IN ('assigned','picked_up','in_transit')
@@ -1767,9 +1783,9 @@ exports.internalDrivers = async (_req, res, next) => {
         AND (j.helper_user_id = dp.user_id OR j.internal_driver_user_id = dp.user_id)) AS committed_payload_lbs,
       (SELECT COUNT(*) FROM delivery_tracking_assignments a WHERE a.driver_user_id = dp.user_id) AS handoff_assignments,
       (SELECT COUNT(*) FROM driver_documents d WHERE d.driver_user_id = dp.user_id AND d.expires_at IS NOT NULL AND d.expires_at < NOW()) AS expired_documents
-      FROM delivery_driver_profiles dp JOIN users u ON u.id = dp.user_id WHERE dp.active = TRUE ORDER BY u.last_name NULLS LAST, u.first_name NULLS LAST, u.email`);
+      FROM delivery_driver_profiles dp JOIN users u ON u.id = dp.user_id WHERE dp.active = TRUE ORDER BY u.last_name NULLS LAST, u.first_name NULLS LAST, ${contactRead.encrypted ? 'dp.user_id' : 'u.email'}`);
     const nowMs = Date.now();
-    const drivers = rows.map((row) => {
+    const drivers = rows.map(raw => contactRead.hydrateJoined(raw, PROFILE_CONTACT)).map((row) => {
       const reasons = [];
       if (row.approved !== true || row.active !== true) reasons.push('not_approved_or_active');
       // G9-N5: the Didit stall is visible here. The approval gate needs a
@@ -2402,12 +2418,12 @@ exports.listDriverDocumentsForOps = async (req, res, next) => {
       throw new AppError('Unknown document status', 400, 'delivery_document_status_invalid');
     }
     const { rows } = await pool.query(
-      `SELECT d.*, u.email AS driver_email, u.first_name AS driver_first_name, u.last_name AS driver_last_name
+      `SELECT d.*, ${contactRead.projectJoined(DRIVER_CONTACT)}, u.first_name AS driver_first_name, u.last_name AS driver_last_name
          FROM driver_documents d JOIN users u ON u.id = d.driver_user_id
         WHERE ($1 = 'all' OR d.verification_status = $1)
         ORDER BY (d.verification_status = 'pending') DESC, d.created_at ASC LIMIT 200`,
       [status]);
-    res.json({ success: true, documents: rows });
+    res.json({ success: true, documents: rows.map(row => contactRead.hydrateJoined(row, DRIVER_CONTACT)) });
   } catch (error) {
     next(error);
   }
@@ -2652,10 +2668,12 @@ async function externalEvidenceForPayouts(payoutIds) {
     `SELECT DISTINCT ON (e.payout_id) e.*,
             rec.first_name AS recorded_by_first_name,
             rec.last_name AS recorded_by_last_name,
-            rec.email AS recorded_by_email,
+            ${contactRead.encrypted
+              ? `${contactRead.projectJoined(EVIDENCE_CONTACTS)}, att.first_name AS attested_by_first_name, att.last_name AS attested_by_last_name`
+              : `rec.email AS recorded_by_email,
             att.first_name AS attested_by_first_name,
             att.last_name AS attested_by_last_name,
-            att.email AS attested_by_email
+            att.email AS attested_by_email`}
        FROM delivery_driver_payout_external_evidence e
        LEFT JOIN users rec ON rec.id = e.recorded_by_user_id
        LEFT JOIN users att ON att.id = e.attested_by_user_id
@@ -2663,7 +2681,7 @@ async function externalEvidenceForPayouts(payoutIds) {
       ORDER BY e.payout_id, e.recorded_at DESC, e.id DESC`,
     [ids],
   );
-  for (const row of rows) byPayout.set(String(row.payout_id), row);
+  for (const raw of rows) { const row = contactRead.hydrateJoined(raw, EVIDENCE_CONTACTS); byPayout.set(String(row.payout_id), row); }
   return byPayout;
 }
 
@@ -2679,7 +2697,7 @@ exports.listAllDriverPayouts = async (req, res, next) => {
     let filter = '';
     if (status) { params.push(status); filter = ` WHERE p.status = $1`; }
     const { rows } = await pool.query(
-      `SELECT p.*, u.email AS driver_email, u.first_name, u.last_name,
+      `SELECT p.*, ${contactRead.projectJoined(DRIVER_CONTACT)}, u.first_name, u.last_name,
               j.reference AS job_reference, j.status AS job_status
          FROM delivery_driver_payouts p
          LEFT JOIN users u ON u.id = p.driver_user_id
@@ -2699,7 +2717,7 @@ exports.listAllDriverPayouts = async (req, res, next) => {
     const evidence = await externalEvidenceForPayouts(rows.map((row) => row.id));
     res.json({
       success: true,
-      payouts: rows.map((row) => ({
+      payouts: rows.map(raw => contactRead.hydrateJoined(raw, DRIVER_CONTACT)).map((row) => ({
         ...row,
         adjustments: adjustments.get(String(row.id)) || [],
         external_evidence: evidence.get(String(row.id)) || null,
@@ -2820,10 +2838,10 @@ exports.getInternalDriverPayout = async (req, res, next) => {
   try {
     const payout = await loadPayoutDetail(parsePayoutId(req.params.payoutId), { includeInternalEmail: true, includeExternalEvidence: true });
     const { rows: [driver] } = await pool.query(
-      'SELECT id, email, first_name, last_name FROM users WHERE id = $1',
+      contactRead.encrypted ? `SELECT u.id, ${contactRead.projectJoined(PROFILE_CONTACT)}, u.first_name, u.last_name FROM users u WHERE u.id = $1` : 'SELECT id, email, first_name, last_name FROM users WHERE id = $1',
       [payout.driver_user_id],
     );
-    res.json({ success: true, payout: { ...payout, driver: driver || null } });
+    res.json({ success: true, payout: { ...payout, driver: contactRead.hydrateJoined(driver, PROFILE_CONTACT) || null } });
   } catch (error) {
     next(error);
   }
@@ -3029,10 +3047,11 @@ exports.createDispute = async (req, res, next) => {
     );
     if (!job) throw new AppError('Delivery job not found', 404, 'delivery_not_found');
     const { rows: [driver] } = await client.query(
-      'SELECT id, email, first_name, last_name FROM users WHERE id = $1', [req.user.id],
+      `SELECT id, ${contactRead.project(['email'])}, first_name, last_name FROM users WHERE id = $1${contactRead.encrypted ? ' AND deleted_at IS NULL' : ''}`, [req.user.id],
     );
+    if (contactRead.encrypted && !driver) throw new AppError('Active driver not found', 404, 'delivery_not_found');
     const { dispute, supportTicket } = await createDispute(client, {
-      job, driver, subject: req.body.subject, description: req.body.description,
+      job, driver: contactRead.hydrate(driver, ['email']), subject: req.body.subject, description: req.body.description,
     });
     await client.query('COMMIT');
     res.status(201).json({ success: true, dispute, supportTicket });
@@ -3089,7 +3108,7 @@ exports.listInternalDisputes = async (req, res, next) => {
     if (status) { params.push(status); filter = ' WHERE d.status = $1'; }
     const { rows } = await pool.query(
       `SELECT d.*, j.reference AS job_reference, j.status AS job_status,
-              u.email AS driver_email, u.first_name, u.last_name
+              ${contactRead.projectJoined(DRIVER_CONTACT)}, u.first_name, u.last_name
          FROM delivery_driver_disputes d
          JOIN delivery_jobs j ON j.id = d.delivery_job_id
          LEFT JOIN users u ON u.id = d.driver_user_id
@@ -3098,7 +3117,7 @@ exports.listInternalDisputes = async (req, res, next) => {
       params,
     );
     res.set('Cache-Control', 'no-store');
-    res.json({ success: true, disputes: rows });
+    res.json({ success: true, disputes: rows.map(row => contactRead.hydrateJoined(row, DRIVER_CONTACT)) });
   } catch (error) { next(error); }
 };
 
@@ -3261,7 +3280,7 @@ exports.getInternalJob = async (req, res, next) => {
     // Group 9 Slice B (item 460): the dispatcher-visible decline list
     // for this job (driver identity + reason + note + time).
     const declines = await pool.query(
-      `SELECT d.*, u.email AS driver_email, u.first_name, u.last_name
+      `SELECT d.*, ${contactRead.projectJoined(DRIVER_CONTACT)}, u.first_name, u.last_name
          FROM delivery_job_declines d LEFT JOIN users u ON u.id = d.driver_user_id
         WHERE d.delivery_job_id = $1 ORDER BY d.created_at DESC`,
       [req.params.id],
@@ -3275,7 +3294,7 @@ exports.getInternalJob = async (req, res, next) => {
     const issues = await pool.query('SELECT id,code,description,metadata,status,resolution,created_at,resolved_at,support_ticket_id FROM delivery_issues WHERE delivery_job_id=$1 ORDER BY created_at DESC', [req.params.id]);
     const reschedules = await pool.query('SELECT id,pickup_window_start,pickup_window_end,delivery_window_start,delivery_window_end,reason,status,reviewed_at,created_at FROM delivery_reschedule_requests WHERE delivery_job_id=$1 ORDER BY created_at DESC', [req.params.id]);
     const returns = await pool.query('SELECT id,reason,status,completed_at,created_at FROM delivery_returns WHERE delivery_job_id=$1 ORDER BY created_at DESC', [req.params.id]);
-    res.json({ success: true, job: operatorSafeJob(rows[0]), activity: activity.rows, dispatchAttempts: attempts.rows, declines: declines.rows, issues: issues.rows, rescheduleRequests: reschedules.rows, returns: returns.rows });
+    res.json({ success: true, job: operatorSafeJob(rows[0]), activity: activity.rows, dispatchAttempts: attempts.rows, declines: declines.rows.map(row => contactRead.hydrateJoined(row, DRIVER_CONTACT)), issues: issues.rows, rescheduleRequests: reschedules.rows, returns: returns.rows });
   } catch (error) {
     next(error);
   }
@@ -3291,7 +3310,7 @@ exports.internalHandoffs = async (req, res, next) => {
     const { rows: [job] } = await pool.query('SELECT id, reference, status, helper_user_id, internal_driver_user_id FROM delivery_jobs WHERE id = $1', [req.params.id]);
     if (!job) throw new AppError('Delivery job not found', 404, 'delivery_not_found');
     const assignments = await pool.query(
-      `SELECT a.*, u.email AS driver_email, u.first_name, u.last_name, d.device_label, d.kind AS device_kind
+      `SELECT a.*, ${contactRead.projectJoined(DRIVER_CONTACT)}, u.first_name, u.last_name, d.device_label, d.kind AS device_kind
          FROM delivery_tracking_assignments a
          LEFT JOIN users u ON u.id = a.driver_user_id
          LEFT JOIN delivery_tracking_devices d ON d.id = a.device_id
@@ -3299,12 +3318,12 @@ exports.internalHandoffs = async (req, res, next) => {
       [req.params.id],
     );
     const scans = await pool.query(
-      `SELECT s.*, u.email AS scanned_by_email, u.first_name, u.last_name
+      `SELECT s.*, ${contactRead.projectJoined(SCAN_CONTACT)}, u.first_name, u.last_name
          FROM delivery_scan_events s LEFT JOIN users u ON u.id = s.scanned_by_user_id
         WHERE s.delivery_job_id = $1 AND s.scan_type = 'handoff' ORDER BY s.scanned_at ASC, s.id ASC`,
       [req.params.id],
     );
-    res.json({ success: true, job, assignments: assignments.rows, handoffScans: scans.rows });
+    res.json({ success: true, job, assignments: assignments.rows.map(row => contactRead.hydrateJoined(row, DRIVER_CONTACT)), handoffScans: scans.rows.map(row => contactRead.hydrateJoined(row, SCAN_CONTACT)) });
   } catch (error) {
     next(error);
   }

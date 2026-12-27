@@ -21,6 +21,7 @@ function route(handlers) {
   mockQuery.mockImplementation(async (sql, params) => {
     calls.push({ sql, params });
     for (const [re, fn] of handlers) if (re.test(sql)) return typeof fn === 'function' ? fn(sql, params) : fn;
+    if (/FROM users WHERE id = .*FOR SHARE/s.test(sql)) return {rows:[{id:U,email:'u@x.com',email_verified:true,is_active:true}]};
     return { rows: [] };
   });
   return calls;

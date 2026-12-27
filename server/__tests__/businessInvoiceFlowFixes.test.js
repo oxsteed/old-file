@@ -28,7 +28,12 @@ describe('business invoice flow fixes', () => {
     const fs = require('fs');
     const src = fs.readFileSync(require.resolve('../controllers/businessInvoiceController'), 'utf8');
     expect(src).toMatch(/SELECT id FROM users WHERE email = \$1 AND is_active = TRUE AND deleted_at IS NULL/);
-    expect((src.match(/SELECT id FROM users WHERE email = \$1 AND is_active = TRUE AND deleted_at IS NULL/g) || []).length).toBe(2);
+    expect((src.match(/await invoiceRecipient\(client,inv\.client_email\)/g) || []).length).toBe(2);
+    expect(src).toContain('FROM users WHERE ${lookup.where} AND is_active=TRUE LIMIT 2');
+    const strict=require('../security/userContactRead').createUserContactReader({encrypted:true}).emailLookup('fixture@example.test');
+    expect(strict.where).toContain('email_blind_index = $1');
+    expect(strict.where).toContain('deleted_at IS NULL');
+    expect(strict.where).not.toMatch(/\bemail\b/);
   });
 
   test('resolvePaymentDelta accumulates partial payments', () => {

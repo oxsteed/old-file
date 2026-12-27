@@ -162,6 +162,7 @@ export default function ProfileVisibilityPage() {
   const [typeFilter, setTypeFilter] = useState('all');
   const [visibilityFilter, setVisibilityFilter] = useState('all');
   const [results, setResults] = useState([]);
+  const [exactContactSearch,setExactContactSearch]=useState(false);
   const [searched, setSearched] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -291,6 +292,7 @@ export default function ProfileVisibilityPage() {
       });
       if (requestId !== searchRequest.current) return;
       setResults(data.results || []);
+      setExactContactSearch(data.contact_search?.mode==='exact_email');
       setPageInfo({
         page: data.page || nextPage,
         limit: data.limit || 25,
@@ -1217,8 +1219,8 @@ export default function ProfileVisibilityPage() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') search(query, typeFilter, visibilityFilter, page); }}
-            placeholder={copy('searchPlaceholder', { defaultValue: 'Search by name or email (min 2 characters)' })}
-            aria-label={copy('searchPlaceholder', { defaultValue: 'Search by name or email (min 2 characters)' })}
+            placeholder={exactContactSearch?t('adminMessages.exactContactSearchPlaceholder'):copy('searchPlaceholder', { defaultValue: 'Search by name or email (min 2 characters)' })}
+            aria-label={exactContactSearch?t('adminMessages.exactContactSearchPlaceholder'):copy('searchPlaceholder', { defaultValue: 'Search by name or email (min 2 characters)' })}
             style={{ ...input, width: '100%', paddingLeft: '2.2rem' }}
             data-testid="pv-search-input"
           />

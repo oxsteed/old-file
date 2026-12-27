@@ -1,4 +1,6 @@
 'use strict';
+const {userContactRead:contactRead}=require('../security/userContactRead');
+
 
 const pool = require('../db');
 const logger = require('../utils/logger');
@@ -20,7 +22,7 @@ async function getCenter(req, res) {
     const userId = req.user.id;
     const [userResult, businessResult, restaurantResult] = await Promise.all([
       pool.query(
-        `SELECT u.id, u.first_name, u.last_name, u.email, u.profile_photo_url,
+        `SELECT u.id, u.first_name, u.last_name, ${contactRead.encrypted?'NULL AS email':'u.email'}, u.profile_photo_url,
                 u.city, u.state, COALESCE(u.is_verified, FALSE) AS is_verified,
                 COALESCE(didit_status, 'pending') AS didit_status,
                 didit_verified_at,

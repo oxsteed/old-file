@@ -1,3 +1,5 @@
+const { userContactRead } = require('../security/userContactRead');
+const { blindIndex, NORMALIZERS } = require('../utils/blindIndex');
 const scopeModel = require('../services/scopeModel');
 const pool = require('../db');
 const { comparisonMode, linkSignalGroups, PAIRWISE_DEPRECATION } = require('../services/oneTruthPairing');
@@ -63,7 +65,7 @@ async function buildUserSelect(client) {
   for (const col of optional) {
     if (await columnExists(client, 'users', col)) cols.push(col);
   }
-  return cols.map((c) => `u.${c}`).join(', ');
+  return userContactRead.encrypted ? [...cols.filter(c=>c!=='email'&&c!=='phone').map(c=>`u.${c}`), userContactRead.project(['email','phone'],'u')].join(', ') : cols.map((c) => `u.${c}`).join(', ');
 }
 
 function parseRegionDefinition(region) {
@@ -956,6 +958,37 @@ async function enrichUsers(client, users) {
  * users (decision 8). Pairing merges all signals for one pair into a
  * single scored card (services/oneTruthPairing.js).
  */
+// Bounded keyset batches inside the caller's repeatable-read snapshot.
+// Scope is the same existing analyst/geography predicate as every other
+// signal. Store only keyed digit-group labels and user IDs/timestamps;
+// never store raw or decrypted phone values in the grouping map/result.
+async function strictPhoneGroups(client, whereFragment, params) {
+  const byKey = new Map();
+  const size=1000;let after=null;
+  for (;;) {
+    const {rows}=await client.query(
+      `SELECT u.id,u.created_at,u.phone_number,${userContactRead.project(['phone'],'u')}
+        FROM users u WHERE (${whereFragment})
+          AND ($${params.length+1}::uuid IS NULL OR u.id > $${params.length+1}::uuid)
+          AND (u.phone_number IS NOT NULL OR u.phone_encrypted IS NOT NULL OR u.phone_blind_index IS NOT NULL)
+        ORDER BY u.id LIMIT $${params.length+2}`,[...params,after,size]);
+    for(const row of rows){
+      const phone=row.phone_number ?? userContactRead.hydrate(row,['phone']).phone;
+      const digits=String(phone || '').replace(/[^0-9]/g,'');
+      if(digits.length<7)continue;
+      const key=blindIndex('contact-phone','generic','one-truth-digit-group:'+digits);
+      const group=byKey.get(key)||[];
+      group.push({id:row.id,created_at:row.created_at});
+      byKey.set(key,group);
+    }
+    if(rows.length<size)break;
+    after=rows.at(-1).id;
+  }
+  return [...byKey.values()].filter(group=>group.length>1).map(group=>{
+    group.sort((a,b)=>(a.created_at==null ? Infinity : +new Date(a.created_at))-(b.created_at==null ? Infinity : +new Date(b.created_at)) || String(a.id).localeCompare(String(b.id)));
+    return {user_ids:group.map(x=>x.id)};
+  });
+}
 async function discoverSignalGroups(client, whereFragment, params) {
   const groups = [];
   const pushGroups = (rows, signalType, label) => {
@@ -964,7 +997,7 @@ async function discoverSignalGroups(client, whereFragment, params) {
     }
   };
 
-  const { rows: phoneGroups } = await client.query(
+  const phoneGroups = userContactRead.encrypted ? await strictPhoneGroups(client,whereFragment,params) : (await client.query(
     `SELECT regexp_replace(COALESCE(u.phone_number, u.phone), '\\D', '', 'g') AS digits,
             array_agg(u.id ORDER BY u.created_at ASC NULLS LAST, u.id) AS user_ids
      FROM users u WHERE ${whereFragment}
@@ -972,7 +1005,7 @@ async function discoverSignalGroups(client, whereFragment, params) {
        AND regexp_replace(COALESCE(u.phone_number, u.phone), '\\D', '', 'g') != ''
      GROUP BY digits HAVING COUNT(*) > 1 AND LENGTH(regexp_replace(COALESCE(u.phone_number, u.phone), '\\D', '', 'g')) >= 7`,
     params
-  );
+  )).rows;
   pushGroups(phoneGroups, 'same_phone', 'Same phone number');
 
   const { rows: ipGroups } = await client.query(
@@ -1095,7 +1128,12 @@ function buildSuspectScopeWhere(scope, analystIds) {
 
 async function buildSuspectPairsScoped(client, scope, analystIds, { mode = 'linear', withGroups = false } = {}) {
   const { where, params } = buildSuspectScopeWhere(scope, analystIds);
-  const groups = await discoverSignalGroups(client, where, params);
+  let groups;
+  if (userContactRead.encrypted) {
+    await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+    try { groups=await discoverSignalGroups(client,where,params); await client.query('COMMIT'); }
+    catch(err){await client.query('ROLLBACK').catch(()=>{});throw err;}
+  } else groups = await discoverSignalGroups(client, where, params);
 
   const linked = linkSignalGroups(groups, mode, { maxPairs: oneTruthMaxPairs() });
   return withGroups ? linked : linked.pairs;
@@ -1195,22 +1233,21 @@ exports.listUsers = async (req, res) => {
       // C7 (D-1017, P3-4): search also matches phone (display text or
       // digits), the exact user id, and the Didit identity hash
       // (users.didit_identity_hash or an identity_verifications row).
-      const searchClauses = [
-        `u.email ILIKE $${idx}`,
-        `u.first_name ILIKE $${idx}`,
-        `u.last_name ILIKE $${idx}`,
-        `(u.first_name || ' ' || u.last_name) ILIKE $${idx}`,
-        `u.phone ILIKE $${idx}`,
-        `u.phone_number ILIKE $${idx}`,
-      ];
-      params.push(`%${search}%`);
-      idx += 1;
-      const searchDigits = search.replace(/\D/g, '');
-      if (searchDigits.length >= 7) {
+      const searchClauses = [`u.first_name ILIKE $${idx}`,`u.last_name ILIKE $${idx}`,`(u.first_name || ' ' || u.last_name) ILIKE $${idx}`];
+      if(!userContactRead.encrypted)searchClauses.push(`u.email ILIKE $${idx}`,`u.phone ILIKE $${idx}`,`u.phone_number ILIKE $${idx}`);
+      params.push(`%${search}%`);idx++;
+      const searchDigits=search.replace(/[^0-9]/g,'');
+      if(userContactRead.encrypted){
+        const exact=userContactRead.exactSearch(search,{alias:'u',param:idx});
+        searchClauses.push(...exact.clauses);params.push(...exact.params);idx+=exact.params.length;
+        if(/^\+?[0-9(). -]+$/.test(search)&&searchDigits.length>=7&&searchDigits.length<=15){
+          searchClauses.push(`regexp_replace(COALESCE(u.phone_number,''),'[^0-9]','','g')=$${idx}`);
+          params.push(searchDigits);idx++;
+        }
+      }else if(searchDigits.length>=7){
         searchClauses.push(`regexp_replace(COALESCE(u.phone, ''), '\\D', '', 'g') LIKE $${idx}`);
         searchClauses.push(`regexp_replace(COALESCE(u.phone_number, ''), '\\D', '', 'g') LIKE $${idx}`);
-        params.push(`%${searchDigits}%`);
-        idx += 1;
+        params.push(`%${searchDigits}%`);idx++;
       }
       if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(search)) {
         searchClauses.push(`u.id = $${idx}`);
@@ -1232,6 +1269,7 @@ exports.listUsers = async (req, res) => {
 
     // P1 item 11/12.2: delegated analysts only see users inside their grant scope.
     withAnalystScope(conditions, params, 'u.id', req.oneTruthScopeIds);
+    idx=params.length+1;
 
     const whereClause = `WHERE ${conditions.join(' AND ')}`;
 
@@ -1251,7 +1289,7 @@ exports.listUsers = async (req, res) => {
       [...params, limit, offset]
     );
 
-    const users = await enrichUsers(client, rows);
+    const users = await enrichUsers(client, rows.map(row=>userContactRead.hydrate(row,['email','phone'])));
 
     // P1 item 11: analysts get PII-masked rows; every list read is
     // audit-logged with purpose + approver + the sensitive fields served.
@@ -1367,7 +1405,7 @@ exports.listSuspects = async (req, res) => {
         `SELECT ${userSelect} FROM users u WHERE u.id = ANY($1)`,
         [pagedIds]
       );
-      const enrichedUsers = await enrichUsers(client, userRows);
+      const enrichedUsers = await enrichUsers(client, userRows.map(row=>userContactRead.hydrate(row,['email','phone'])));
       userMap = new Map(enrichedUsers.map((user) => [user.id, user]));
     }
     const pagedPairs = paged.map((pair) => {
@@ -1992,7 +2030,7 @@ exports.getStats = async (req, res) => {
 
 // Test-only exports (no DB): the evidence-match and masking helpers are
 // pure functions; the unit suite pins the A6 false-match fixes here.
-exports._test = { maskPII, maskEmailAddress, evidenceMatchesFor };
+exports._test = { maskPII, maskEmailAddress, evidenceMatchesFor, strictPhoneGroups };
 
 /**
  * POST /admin/one-truth/access-request
@@ -2024,10 +2062,13 @@ exports.requestOneTruthAccess = async (req, res, next) => {
     }
     if (emails.length) {
       const { rows } = await pool.query(
-        `SELECT id FROM users WHERE LOWER(email) = ANY($1) AND deleted_at IS NULL`,
-        [emails]
+        userContactRead.encrypted ? `SELECT id,${userContactRead.project(['email'])} FROM users WHERE email_blind_index = ANY($1) AND deleted_at IS NULL` : `SELECT id FROM users WHERE LOWER(email) = ANY($1) AND deleted_at IS NULL`,
+        [userContactRead.encrypted ? emails.map(email=>userContactRead.emailLookup(email).params[0]) : emails]
       );
-      for (const row of rows) ids.push(row.id);
+      for (const row of rows) {
+        if(userContactRead.encrypted&&!emails.includes(NORMALIZERS.email(userContactRead.hydrate(row,['email']).email)))throw new Error('User contact read unavailable');
+        ids.push(row.id);
+      }
     }
     const scopeUserIds = [...new Set(ids)];
 
@@ -2035,13 +2076,13 @@ exports.requestOneTruthAccess = async (req, res, next) => {
       return res.status(400).json({ error: 'An approver email is required.', code: 'approver_required' });
     }
     const { rows: approverRows } = await pool.query(
-      `SELECT id, role FROM users
-        WHERE LOWER(email) = LOWER($1)
+      `SELECT id, role${userContactRead.encrypted ? ', '+userContactRead.project(['email']) : ''} FROM users
+        WHERE ${userContactRead.encrypted ? userContactRead.emailLookup(approverEmail).where : 'LOWER(email) = LOWER($1)'}
           AND role IN ('admin', 'super_admin')
           AND is_active = true
           AND deleted_at IS NULL
         LIMIT 1`,
-      [approverEmail]
+      userContactRead.encrypted ? userContactRead.emailLookup(approverEmail).params : [approverEmail]
     );
     if (!approverRows.length) {
       return res.status(400).json({
@@ -2050,7 +2091,7 @@ exports.requestOneTruthAccess = async (req, res, next) => {
       });
     }
 
-    const approver = approverRows[0];
+    const approver=userContactRead.encrypted ? userContactRead.hydrate(approverRows[0],['email'],{matchedEmail:approverEmail}) : approverRows[0];
     if (approver.role !== 'super_admin' && !(await hasGlobalGrant(approver.id, 'manage_users'))) {
       return res.status(400).json({
         error: 'Approver not found or not authorized to approve investigation access.',

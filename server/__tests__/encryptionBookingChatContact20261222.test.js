@@ -49,7 +49,7 @@ describe('booking links (D-2860)', () => {
     const registry = JSON.parse(read('security/dataClassificationRegistry.json'));
     expect(registry.header.summary.byProtection['plaintext-debt']).toBe(5613); // 5612 after One Case Phase 4, plus guest chat attachments
     expect(registry.header.summary.byProtection.hashed).toBe(263); // +1 job_creation_requests.request_hash; no added plaintext debt
-    expect(registry.header.summary.byProtection.encrypted).toBe(47); // +4 Local Economy (D-2902..D-2905), +2 users contact leg 1 (D-3100)
+    expect(registry.header.summary.byProtection.encrypted).toBe(48); // +4 Local Economy (D-2902..D-2905), +2 users contact leg 1 (D-3100), +1 saved method bank display shadow
   });
 
   test('migration widens, adds delivery/contact storage, backfills nothing', () => {
@@ -197,7 +197,18 @@ describe('contact encryption + blind indexes (D-2862)', () => {
     expect(svc).toContain('decryptBookingUpdateEmail(row)');
     expect(svc).not.toContain('to: row.email');
     const auth = read('controllers/authController.js');
-    expect(auth).toContain('u.email_blind_index = $2 OR u.email = $1');
+    expect(auth).toContain("contactRead.emailLookup(normalizedEmail, { alias: 'u', legacyDual: true })");
+    const {createUserContactReader}=require('../security/userContactRead');
+    const input='alice@example.test';
+    const legacy=createUserContactReader({encrypted:false}).emailLookup(input,{alias:'u',legacyDual:true});
+    const strict=createUserContactReader({encrypted:true}).emailLookup(input,{alias:'u',legacyDual:true});
+    const index=userContactBlindIndexes(input,null).email_blind_index;
+    expect(legacy.where).toContain('u.email_blind_index = $2 OR u.email = $1');
+    expect(legacy.params).toEqual([input,index]);
+    expect(strict.where).toContain('u.email_blind_index = $1');
+    expect(strict.where).toContain('u.deleted_at IS NULL');
+    expect(strict.where).not.toMatch(/u\.email\b/);
+    expect(strict.params).toEqual([index]);
     // Leg 1 (D-3100) superseded blind-index-only writers with the
     // single dual-write helper.
     expect(auth).toContain('userContactColumns(generateUserId()');
