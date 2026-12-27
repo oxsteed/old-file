@@ -71,7 +71,7 @@ const ARCHIVED_CONV = '77777777-7777-4777-8777-777777777777';
 describeDb('message composer (slice C)', () => {
   beforeAll(async () => {
     await db.query(`CREATE SCHEMA ${schema}`);
-    await db.query(`CREATE TABLE users (id UUID PRIMARY KEY, first_name TEXT, last_name TEXT, deleted_at TIMESTAMPTZ)`);
+    await db.query(`CREATE TABLE users (id UUID PRIMARY KEY, first_name TEXT, last_name TEXT, is_active BOOLEAN DEFAULT TRUE, deleted_at TIMESTAMPTZ)`);
     await db.query(`CREATE TABLE businesses (id UUID PRIMARY KEY, user_id UUID, business_name TEXT, is_active BOOLEAN DEFAULT TRUE)`);
     // D-2486: composer access goes through the canonical conversation
     // fragment (businessMemberScope), so the stub mirrors the migrated

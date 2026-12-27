@@ -87,6 +87,8 @@ const modulePath=process.env.PGLITE_MODULE;
   const migration=file('20261227034000_primary_message_content_envelopes.sql');
   await db.exec(migration);await db.exec(migration);
   await db.exec(file('20261227040000_message_edit_history_envelopes.sql'));
+  await db.exec(file('20261207142001_msg_slice_c_scheduled_messages.sql'));
+  await db.exec(file('20261227040400_scheduled_message_content_envelopes.sql'));
   await db.query('INSERT INTO users(id) VALUES($1),($2)',[sender,recipient]);
   await db.query('INSERT INTO conversations(id,customer_id,helper_id) VALUES($1,$2,$3),($4,$2,$3)',[conversation,sender,recipient,otherConversation]);
   const input=(spec)=>({

@@ -9,18 +9,18 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1684,
-   "columns": 20810,
+   "tables": 1685,
+   "columns": 20814,
    "jsonbColumns": 551,
    "byClass": {
-    "O1": 14856,
+    "O1": 14859,
     "S1": 339,
     "S3": 4506,
-    "S2": 1109
+    "S2": 1110
    },
    "byProtection": {
-    "plaintext-justified": 14856,
-    "encrypted": 74,
+    "plaintext-justified": 14859,
+    "encrypted": 75,
     "plaintext-debt": 5613,
     "hashed": 264,
     "never-stored": 3
@@ -101901,6 +101901,28 @@
     "O1",
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.scheduled_message_content_envelopes": {
+   "content_encrypted": [
+    "S2",
+    "encrypted",
+    "Staged v2 messaging DEK ciphertext bound to scheduled row, conversation, sender and client key. Original scheduled body remains plaintext debt until verified cutover."
+   ],
+   "encryption_version": [
+    "O1",
+    "plaintext-justified",
+    "Operational envelope version; no user content."
+   ],
+   "scheduled_message_id": [
+    "O1",
+    "plaintext-justified",
+    "Immutable scheduled row identity/FK for authenticated scope and cascade erasure."
+   ],
+   "updated_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational envelope lifecycle timestamp for verification/rotation."
    ]
   },
   "public.scheduled_messages": {
