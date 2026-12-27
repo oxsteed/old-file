@@ -2,6 +2,9 @@
 // Manage representatives and managers for a helper's businesses.
 
 const {lockInviteAccount}=require('../services/access/inviteContact');
+const {userContactRead:contactRead}=require('../security/userContactRead');
+const MEMBER_CONTACT=[{alias:'u',prefix:'member',fields:{email:'member_email'},deleted:'null'}];
+const OFFBOARD_CONTACT=[{alias:'u',prefix:'member',fields:{email:'user_email'},deleted:'null'}];
 const pool   = require('../db');
 const AppError = require('../utils/appError');
 const workforce = require('../services/restaurantWorkforceScope');
@@ -191,6 +194,15 @@ async function listMembers(req, res) {
     const ctx = await workforce.context(req);
     const params = [access.id, access.owner_id];
     const storeFilter = workforce.staffClause(ctx, 'bm.member_id', params);
+    const visibility = memberFieldVisibility(req, access);
+    const viewer=contactRead.encrypted&&!visibility.email?`$${params.push(req.user.id)}`:null;
+    // A restricted roster row does not even project private ciphertext.
+    const memberProjection=contactRead.encrypted?(viewer?
+      `CASE WHEN u.id=${viewer} THEN u.id END AS __uc_member_id,
+       CASE WHEN u.id=${viewer} THEN u.deleted_at END AS __uc_member_deleted_at,
+       CASE WHEN u.id=${viewer} THEN u.email_encrypted END AS __uc_member_email_encrypted,
+       CASE WHEN u.id=${viewer} THEN u.email_blind_index END AS __uc_member_email_blind_index`:
+      contactRead.projectJoined(MEMBER_CONTACT)):'u.email AS member_email';
     const { rows } = await pool.query(
       `SELECT
          bm.id,
@@ -210,7 +222,7 @@ async function listMembers(req, res) {
          u.id          AS user_id,
          u.first_name,
          u.last_name,
-         u.email       AS member_email,
+         ${memberProjection},
          u.profile_photo_url
        FROM business_members bm
        LEFT JOIN users u ON u.id = bm.member_id
@@ -221,8 +233,7 @@ async function listMembers(req, res) {
       params
     );
 
-    const visibility = memberFieldVisibility(req, access);
-    return res.json({ members: rows.map((row) => redactMemberRow(row, visibility, req.user.id)) });
+    return res.json({ members: rows.map(row=>contactRead.hydrateJoined(row,MEMBER_CONTACT)).map((row) => redactMemberRow(row, visibility, req.user.id)) });
   } catch (err) {
     logger.error('listMembers error', { err: err.message });
     return res.status(500).json({ error: 'Failed to load members' });
@@ -297,12 +308,17 @@ async function inviteMember(req, res) {
 
     const { record, invitee } = await withTransaction(pool, async (client) => {
       // Look up the invitee
+      const lookup=contactRead.emailLookup(normalizedEmail,{legacyLower:true});
       const userRes = await client.query(
+        contactRead.encrypted?`SELECT id, first_name,last_name, ${contactRead.project(['email'])}
+           FROM users WHERE ${lookup.where} AND is_active=TRUE LIMIT 2 FOR SHARE`:
         `SELECT id, first_name, last_name, email
-           FROM users WHERE LOWER(email) = $1 AND is_active = TRUE AND deleted_at IS NULL`,
-        [normalizedEmail]
+           FROM users WHERE LOWER(email) = $1 AND is_active = TRUE AND deleted_at IS NULL`,lookup.params
       );
-      const found = userRes.rows[0] || null;
+      if(contactRead.encrypted&&userRes.rows.length>1)throw new AppError('Invite target contact unavailable',503,'user_contact_unavailable');
+      const rawFound=userRes.rows[0];
+      const found=contactRead.hydrate(rawFound,['email'],{matchedEmail:normalizedEmail})||null;
+      if(found&&String(found.id)===String(req.user.id))throw new AppError('You cannot invite yourself',400,'self_invite');
 
       // Insert - partial unique index prevents duplicate pending invites.
       // owner_id is the BUSINESS owner's id (not the inviter's): listMembers
@@ -383,6 +399,7 @@ async function inviteMember(req, res) {
     return res.status(201).json({ member: redactMemberRow(record, memberFieldVisibility(req, biz), req.user.id), user_found: !!invitee });
   } catch (err) {
     if (err.code === 'location_scope_forbidden') return res.status(403).json({ error: err.message, code: err.code });
+    if(err.code==='self_invite')return res.status(400).json({error:err.message});
     if (err.code === '23505') {
       return res.status(409).json({ error: 'An invite for this email is already pending' });
     }
@@ -701,7 +718,7 @@ async function listOffboardingRecords(req, res) {
     const { rows } = await pool.query(
       `SELECT r.*,
               COALESCE(u.display_name_preference, u.first_name || ' ' || u.last_name) AS user_name,
-              u.email AS user_email,
+              ${contactRead.projectJoined(OFFBOARD_CONTACT)},
               rb.first_name AS removed_by_first_name,
               rb.last_name AS removed_by_last_name
          FROM staff_offboarding_records r
@@ -712,7 +729,7 @@ async function listOffboardingRecords(req, res) {
         LIMIT 200`,
       [biz.id]
     );
-    return res.json({ records: rows });
+    return res.json({ records: rows.map(row=>contactRead.hydrateJoined(row,OFFBOARD_CONTACT)) });
   } catch (err) {
     if (err.code === 'location_scope_forbidden') return res.status(403).json({ error: err.message, code: err.code });
     logger.error('listOffboardingRecords error', { err: err.message });
@@ -739,7 +756,7 @@ async function rehireMember(req, res) {
     if (!userId) return res.status(400).json({ error: 'user_id is required' });
 
     const { rows: [user] } = await pool.query(
-      `SELECT id, email, first_name, last_name FROM users WHERE id = $1 AND is_active = TRUE AND deleted_at IS NULL`,
+      `SELECT id, ${contactRead.encrypted?'':'email, '}first_name, last_name FROM users WHERE id = $1 AND is_active = TRUE AND deleted_at IS NULL`,
       [userId]
     );
     if (!user) return res.status(404).json({ error: 'User not found' });

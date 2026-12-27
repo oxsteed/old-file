@@ -200,7 +200,7 @@
     "wildcardHint": true
   },
   "controllers/businessMembersController.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },

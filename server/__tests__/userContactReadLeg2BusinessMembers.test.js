@@ -1,6 +1,8 @@
 'use strict';
 const {mockQuery,resetMocks}=require('./setup');
 jest.mock('../security/userContactReadActivation',()=>({encryptedReads:true}));
+jest.mock('../services/restaurantWorkforceScope',()=>({...jest.requireActual('../services/restaurantWorkforceScope'),context:jest.fn(async()=>null)}));
+jest.mock('../utils/businessOwnership',()=>({...jest.requireActual('../utils/businessOwnership'),canAccessBusinessTeam:jest.fn()}));
 jest.mock('../services/businessAuditLog',()=>({logBusinessAction:jest.fn()}));
 jest.mock('../services/permissionsService',()=>({invalidateCache:jest.fn()}));
 jest.mock('../services/access/accessService',()=>({bumpProjection:jest.fn().mockResolvedValue(undefined)}));
@@ -43,4 +45,14 @@ test.each(['list','accept','decline'])('strict actual verified member invite %s 
 test.each(['unverified','corrupt'])('strict current contact %s fails before invite reads or changes',async reason=>{
  fixture({verified:reason!=='unverified',corrupt:reason==='corrupt'});
  const r=await request(app()).post('/api/businesses/invitations/'+inviteId+'/accept').set('Authorization',token());expect(r.status).toBe(403);expect(mockQuery.mock.calls.some(([s])=>s.includes('UPDATE business_members'))).toBe(false);
+});
+test('strict roster projects only own contact without team.view; other email metadata all null and pay remains restricted',async()=>{
+ const owner=require('../utils/businessOwnership');owner.canAccessBusinessTeam.mockResolvedValue({id:17,owner_id:other});
+ const own={id:1,user_id:actor,invite_email:email,pay_rate_cents:100,__uc_member_id:actor,__uc_member_deleted_at:null,__uc_member_email_encrypted:account.email_encrypted,__uc_member_email_blind_index:account.email_blind_index};
+ const denied={id:2,user_id:other,invite_email:'other@example.test',pay_rate_cents:200,__uc_member_id:null,__uc_member_deleted_at:null,__uc_member_email_encrypted:null,__uc_member_email_blind_index:null};
+ mockQuery.mockResolvedValueOnce({rows:[own,denied]});
+ const res={status:jest.fn().mockReturnThis(),json:jest.fn()};
+ await ctrl.listMembers({user:{id:actor},params:{id:'17'},permissions:new Set()},res);const rows=res.json.mock.calls[0][0].members;
+ expect(rows[0].member_email).toBe(email);expect(rows[1].member_email).toBeNull();expect(rows[1].invite_email).toBeNull();expect(rows[1].pay_rate_cents).toBeNull();expect(rows[1].restricted).toEqual({email:true,pay_rate:true});expect(rows[0]).not.toHaveProperty('__uc_member_id');
+ const [sql,params]=mockQuery.mock.calls[0];expect(sql).toContain('CASE WHEN u.id=$3 THEN u.email_encrypted');expect(sql).not.toMatch(/u\.email\b/);expect(params).toEqual([17,other,actor]);
 });
