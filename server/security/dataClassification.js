@@ -116,6 +116,8 @@ const OVERRIDES = {
   'public.payout_method_display_private.bank_name_encrypted': ['S2', 'encrypted', 'Staged exact nullable legacy bank name, composite method and owner AAD; source gates OFF'],
   'public.payout_method_display_private.routing_number_last_four_encrypted': ['S2', 'encrypted', 'Staged exact nullable legacy routing suffix, composite method and owner AAD; source gates OFF'],
   'public.credit_payout_bank_name_private.destination_id': ['O1', 'plaintext-justified', 'Operational FK to payout destination; no bank display/routing value'],
+  'public.credit_payout_bank_code_private.bank_code_encrypted': ['S2', 'encrypted', 'Staged exact nullable routing shadow only; canonical routing/fingerprint/export parity unresolved, source OFF'],
+  'public.credit_payout_bank_code_private.destination_id': ['O1', 'plaintext-justified', 'Operational payout destination FK; no routing value, follows parent deletion'],
   'public.credit_payout_bank_name_private.bank_name_encrypted': ['S2', 'encrypted', 'Staged exact bank display name, composite destination and owner AAD; source gates OFF'],
   'public.session_device_context_private.session_id': ['O1', 'plaintext-justified', 'Operational FK to session row, inherits retention and carries no device value'],
   'public.session_device_context_private.context_encrypted': ['S2', 'encrypted', 'Staged exact typed nullable IP/UA/device context, composite session and owner AAD; source gates OFF'],
