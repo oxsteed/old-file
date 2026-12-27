@@ -1494,6 +1494,11 @@
     "contactHint": true,
     "wildcardHint": false
   },
+  "security/userContactSuccessor.js": {
+    "status": "writer-or-audit-only",
+    "contactHint": true,
+    "wildcardHint": true
+  },
   "security/userInternalClassification.js": {
     "status": "writer-or-audit-only",
     "contactHint": true,
