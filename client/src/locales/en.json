@@ -10609,6 +10609,7 @@
     }
   },
   "businessHub": {
+    "financialAmountUnavailable": "Currency or amount could not be verified. Refresh before making changes.",
     "raiseCapital": "Raise capital",
     "raiseCapitalTitle": "Raise capital from investors for this business",
     "procurement": {

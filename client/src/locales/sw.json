@@ -7029,6 +7029,7 @@
     }
   },
   "businessHub": {
+    "financialAmountUnavailable": "Sarafu au kiasi hakikuweza kuthibitishwa. Onyesha upya kabla ya kufanya mabadiliko.",
     "procurement": {
       "title": "Ununuzi",
       "subtitle": "Mipango ya ununuzi ya mara kwa mara na maombi ya usambazaji yanayohusiana na biashara hii.",
