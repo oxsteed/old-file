@@ -281,11 +281,13 @@ describe('admin updateQuoteRequestAdmin full-crew guards (P1-4-F02)', () => {
         }],
       })
       .mockResolvedValueOnce({ rows: [] }) // calendar blocks
-      .mockResolvedValueOnce({ rows: [] }) // junction DELETE (reassign sync)
-      .mockResolvedValueOnce({ rows: [] }) // junction INSERT (reassign sync)
-      .mockResolvedValueOnce({ rows: [{ user_id: NEW_LEAD }] }) // crew junction read
-      .mockResolvedValueOnce({ rows: conflictRows }) // conflict check
-      .mockResolvedValueOnce({ rows: [{ ...insertedRequest(), assigned_to: NEW_LEAD }] }); // UPDATE
+      .mockResolvedValueOnce({ rows: conflictRows }); // validate proposed crew before writes
+    if (!conflictRows.length) {
+      mockQuery
+        .mockResolvedValueOnce({ rows: [] }) // junction DELETE (after guards)
+        .mockResolvedValueOnce({ rows: [] }) // junction INSERT (after guards)
+        .mockResolvedValueOnce({ rows: [{ ...insertedRequest(), assigned_to: NEW_LEAD }] }); // UPDATE
+    }
   }
 
   test('rebuilds the crew junction when the admin reassigns the request', async () => {
@@ -332,8 +334,9 @@ describe('admin updateQuoteRequestAdmin full-crew guards (P1-4-F02)', () => {
     expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
       error: expect.stringContaining('overlaps request #77'),
     }));
-    // the request row itself must not be updated on conflict
+    // Neither the lead request nor the junction may be mutated on conflict.
     expect(mockQuery.mock.calls.find(([query]) => query.startsWith('UPDATE quote_requests'))).toBeFalsy();
+    expect(mockQuery.mock.calls.find(([query]) => /^(DELETE FROM|INSERT INTO) quote_request_crew/.test(query))).toBeFalsy();
   });
 });
 
