@@ -25,6 +25,8 @@ const ENCRYPTED_COLUMNS = Object.freeze([
   { table: 'public.career_calendar_oauth_states', column: 'code_verifier_enc', purpose: 'tokens', pkColumns: ['state_hash'], bindingColumn: 'user_id' },
   { table: 'public.career_calendar_connections', column: 'access_token_enc', purpose: 'tokens', pkColumns: ['user_id', 'provider'], bindingColumn: 'user_id' },
   { table: 'public.career_calendar_connections', column: 'refresh_token_enc', purpose: 'tokens', pkColumns: ['user_id', 'provider'], bindingColumn: 'user_id' },
+  { table: 'public.career_opening_background_private', column: 'background_check_package_encrypted', purpose: 'background', pkColumns: ['opening_id'], bindingColumn: 'opening_id' },
+  { table: 'public.career_opening_background_private', column: 'background_check_reason_encrypted', purpose: 'background', pkColumns: ['opening_id'], bindingColumn: 'opening_id' },
   { table: 'public.career_business_settings', column: 'checkr_account_ref', purpose: 'background', pkColumns: ['business_id'], bindingColumn: null },
   { table: 'public.credit_payout_destinations', column: 'encrypted_details', purpose: 'payout', pkColumns: ['id'], bindingColumn: 'user_id' },
   { table: 'public.oxsteed_credit_cards', column: 'credential_encrypted', purpose: 'payout', pkColumns: ['id'], bindingColumn: null },
