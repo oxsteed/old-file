@@ -24,6 +24,23 @@ const { isTerminalConversationStatus } = require('../services/supportConversatio
 const { getClientRequestId } = require('../utils/idempotency');
 const CLIENT_MESSAGE_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+// A linked account is identified by ID, never by a recycled email.
+// A guest may extend support history only after the selected case's
+// guest verification, and only to other verified guests or a currently
+// active/verified account with that same canonical address.
+function supportHistoryIdentity(userAlias, idParam, emailParam) {
+  return `((${idParam}::uuid IS NOT NULL AND sc.customer_id = ${idParam})
+    OR (${idParam}::uuid IS NULL AND ${emailParam}::text <> '' AND (
+      (sc.customer_id IS NULL AND sc.guest_verified_at IS NOT NULL AND LOWER(BTRIM(sc.guest_email)) = ${emailParam})
+      OR (${userAlias}.id IS NOT NULL AND ${userAlias}.is_active = TRUE AND ${userAlias}.deleted_at IS NULL
+          AND ${userAlias}.email_verified = TRUE AND LOWER(BTRIM(${userAlias}.email)) = ${emailParam})
+    )))`;
+}
+function verifiedGuestEmail(conversation) {
+  return !conversation.customer_id && conversation.guest_verified_at
+    ? String(conversation.customer_email || '').trim().toLowerCase() : '';
+}
+
 async function notifyCustomerOfAgentReply(conversation, message) {
   const recipient = String(conversation.customer_email || '').trim();
   if (!recipient || conversation.customer_email_notifications === false) return;
@@ -452,12 +469,12 @@ async function getConversation(req, res) {
     );
 
     let customerHistory = null;
-    const customerEmail = String(conversation.customer_email || '').trim().toLowerCase();
-    if (!isCustomer && customerEmail) {
-      const historyParams = [conversationId, customerEmail];
+    const customerEmail = verifiedGuestEmail(conversation);
+    if (!isCustomer && (conversation.customer_id || customerEmail)) {
+      const historyParams = [conversationId, customerEmail, conversation.customer_id || null];
       // Business IDs are UUIDs in the support schema. Keep the parameter
       // uncast so business-scoped agents can load verified customer history.
-      const historyScope = isPlatformAdmin ? '' : ' AND sc.business_id = $3';
+      const historyScope = isPlatformAdmin ? '' : ' AND sc.business_id = $4';
       if (!isPlatformAdmin) historyParams.push(conversation.business_id);
 
       const historyResult = await query(
@@ -473,8 +490,7 @@ async function getConversation(req, res) {
          FROM support_conversations sc
          LEFT JOIN users u ON u.id = sc.customer_id
          WHERE sc.id <> $1
-           AND LOWER(BTRIM(COALESCE(u.email, sc.guest_email))) = $2
-           AND (sc.customer_id IS NOT NULL OR sc.guest_verified_at IS NOT NULL)
+           AND ${supportHistoryIdentity('u','$3','$2')}
            ${historyScope}
          ORDER BY sc.created_at DESC
          LIMIT 25`,
@@ -544,7 +560,7 @@ async function getCustomer360(req, res) {
     if (!access.allowed || access.isCustomer) return sendError(res, 403, 'Only support staff can view customer context');
 
     const customerId = access.conversation.customer_id || null;
-    const customerEmail = String(access.conversation.customer_email || '').trim().toLowerCase();
+    const customerEmail = verifiedGuestEmail(access.conversation);
     const businessId = access.conversation.business_id || null;
     const businessScope = access.isPlatformAdmin ? '' : ' AND sc.business_id = $3';
     const supportParams = access.isPlatformAdmin
@@ -566,8 +582,8 @@ async function getCustomer360(req, res) {
       `SELECT id, email, first_name, last_name, phone, preferred_language,
               email_verified, is_verified, created_at
        FROM users
-       WHERE ($1::uuid IS NOT NULL AND id = $1)
-          OR ($2::text <> '' AND LOWER(email) = $2)
+       WHERE deleted_at IS NULL AND (($1::uuid IS NOT NULL AND id = $1)
+          OR ($1::uuid IS NULL AND $2::text <> '' AND is_active = TRUE AND email_verified = TRUE AND LOWER(BTRIM(email)) = $2))
        ORDER BY CASE WHEN $1::uuid IS NOT NULL AND id = $1 THEN 0 ELSE 1 END
        LIMIT 1`,
       [customerId, customerEmail]
@@ -586,9 +602,7 @@ async function getCustomer360(req, res) {
          LEFT JOIN support_agents sa ON sa.id = sc.agent_id
          LEFT JOIN users au ON au.id = sa.user_id
          LEFT JOIN support_conversation_reviews scr ON scr.conversation_id = sc.id
-         WHERE (( $1::uuid IS NOT NULL AND sc.customer_id = $1)
-             OR ($2::text <> '' AND LOWER(COALESCE(u.email, sc.guest_email)) = $2))
-           AND (sc.customer_id IS NOT NULL OR sc.guest_verified_at IS NOT NULL)
+         WHERE ${supportHistoryIdentity('u','$1','$2')}
            ${businessScope}
          ORDER BY sc.updated_at DESC, sc.created_at DESC
          LIMIT 50`,
@@ -606,9 +620,7 @@ async function getCustomer360(req, res) {
          LEFT JOIN users u ON u.id = scm.sender_id
          WHERE scm.message_type <> 'internal_note'
            AND scm.redacted_at IS NULL
-           AND (( $1::uuid IS NOT NULL AND sc.customer_id = $1)
-             OR ($2::text <> '' AND LOWER(COALESCE(cu.email, sc.guest_email)) = $2))
-           AND (sc.customer_id IS NOT NULL OR sc.guest_verified_at IS NOT NULL)
+           AND ${supportHistoryIdentity('cu','$1','$2')}
            ${businessScope}
          ORDER BY scm.created_at DESC
          LIMIT 200`,
@@ -624,9 +636,7 @@ async function getCustomer360(req, res) {
          LEFT JOIN users cu ON cu.id = sc.customer_id
          LEFT JOIN users u ON u.id = scm.sender_id
          WHERE scm.message_type = 'internal_note'
-           AND (( $1::uuid IS NOT NULL AND sc.customer_id = $1)
-             OR ($2::text <> '' AND LOWER(COALESCE(cu.email, sc.guest_email)) = $2))
-           AND (sc.customer_id IS NOT NULL OR sc.guest_verified_at IS NOT NULL)
+           AND ${supportHistoryIdentity('cu','$1','$2')}
            ${businessScope}
          ORDER BY scm.created_at DESC
          LIMIT 100`,
@@ -691,9 +701,7 @@ async function getCustomer360(req, res) {
          LEFT JOIN users u ON u.id = sc.customer_id
          WHERE scm.attachment_url IS NOT NULL
            AND scm.redacted_at IS NULL
-           AND (( $1::uuid IS NOT NULL AND sc.customer_id = $1)
-             OR ($2::text <> '' AND LOWER(COALESCE(u.email, sc.guest_email)) = $2))
-           AND (sc.customer_id IS NOT NULL OR sc.guest_verified_at IS NOT NULL)
+           AND ${supportHistoryIdentity('u','$1','$2')}
            ${businessScope}
          ORDER BY scm.created_at DESC
          LIMIT 100`,
@@ -707,9 +715,7 @@ async function getCustomer360(req, res) {
          FROM support_email_outbox seo
          JOIN support_conversations sc ON sc.id = seo.conversation_id
          LEFT JOIN users cu ON cu.id = sc.customer_id
-         WHERE (( $1::uuid IS NOT NULL AND sc.customer_id = $1)
-             OR ($2::text <> '' AND LOWER(COALESCE(cu.email, sc.guest_email)) = $2))
-           AND (sc.customer_id IS NOT NULL OR sc.guest_verified_at IS NOT NULL)
+         WHERE ${supportHistoryIdentity('cu','$1','$2')}
            ${businessScope}
          ORDER BY seo.created_at DESC
          LIMIT 100`,
@@ -725,9 +731,7 @@ async function getCustomer360(req, res) {
          JOIN support_agents sa ON sa.id = ca.agent_id
          LEFT JOIN users cu ON cu.id = sc.customer_id
          LEFT JOIN users au ON au.id = sa.user_id
-         WHERE (( $1::uuid IS NOT NULL AND sc.customer_id = $1)
-             OR ($2::text <> '' AND LOWER(COALESCE(cu.email, sc.guest_email)) = $2))
-           AND (sc.customer_id IS NOT NULL OR sc.guest_verified_at IS NOT NULL)
+         WHERE ${supportHistoryIdentity('cu','$1','$2')}
            ${businessScope}
          ORDER BY ca.claimed_at DESC
          LIMIT 100`,
