@@ -60223,5 +60223,17 @@
     "changeCart": "Cambiar carrito",
     "subtitle": "Encuentra herramientas, materiales y suministros. Compara precios en una moneda y prepara un carrito en borrador.",
     "defaultBrowseOrder": "Por defecto (populares)"
+  },
+  "privacyErasureVerify": {
+    "title": "Verificar una solicitud de eliminación de datos",
+    "intro": "Introduce el número del recibo de tu solicitud de privacidad y confirma tu identidad. Solo se verifica la solicitud. No se elimina tu cuenta; la solicitud aún debe revisarse y se aplican las medidas de seguridad existentes.",
+    "requestId": "Número de solicitud de privacidad",
+    "confirm": "Escribe {{phrase}} para confirmar.",
+    "submit": "Verificar solicitud",
+    "busy": "Verificando…",
+    "verified": "Se ha verificado tu identidad para esta solicitud. Todavía debe revisarse; tu cuenta no se ha eliminado.",
+    "review": "No se puede verificar esta solicitud automáticamente. Contacta con el servicio de privacidad para su revisión.",
+    "reauth": "No se pudo verificar tu contraseña o código de autenticación. Comprueba tus credenciales e inténtalo de nuevo.",
+    "failed": "No se pudo confirmar la verificación. Inicia sesión e inténtalo de nuevo o contacta con el servicio de privacidad."
   }
 }

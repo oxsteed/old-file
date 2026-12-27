@@ -9307,5 +9307,17 @@
   "businessRoleDashboard": {
     "pendingWorkspaces": "Espas travay annatant",
     "pendingWorkspacesHint": "Afilyasyon sa yo annatant. Louvri Sant Biznis la pou tcheke estati yo; yo poko bay aksè nan espas travay la."
+  },
+  "privacyErasureVerify": {
+    "title": "Verifye yon demann efasman done",
+    "intro": "Antre nimewo ki sou resi demann konfidansyalite w la epi konfime idantite w. Sa verifye demann lan sèlman. Li pa efase kont ou; demann lan toujou bezwen revizyon, epi mezi pwoteksyon ki la deja ap aplike.",
+    "requestId": "Nimewo demann konfidansyalite",
+    "confirm": "Tape {{phrase}} pou konfime.",
+    "submit": "Verifye demann lan",
+    "busy": "Ap verifye…",
+    "verified": "Nou verifye idantite w pou demann sa a. Li toujou bezwen revizyon; kont ou poko efase.",
+    "review": "Nou pa ka verifye demann sa a otomatikman. Kontakte sèvis konfidansyalite a pou revizyon.",
+    "reauth": "Nou pa t ka verifye modpas oswa kòd otantifikasyon w lan. Tcheke enfòmasyon w epi eseye ankò.",
+    "failed": "Nou pa t ka konfime verifikasyon an. Konekte epi eseye ankò, oswa kontakte sèvis konfidansyalite a."
   }
 }
