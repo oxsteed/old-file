@@ -55,3 +55,25 @@ describe('accessCookie helpers', () => {
     expect(isCookieAuthOriginAllowed(undefined, ['https://oxsteed.com'])).toBe(true);
   });
 });
+
+describe('cookie-origin posture follows production default',()=>{
+  const savedEnv=process.env.NODE_ENV;
+  afterEach(()=>{if(savedEnv===undefined)delete process.env.NODE_ENV;else process.env.NODE_ENV=savedEnv;});
+  test.each([undefined,'','production'])('omitted/production NODE_ENV %s requires wired origins and rejects unlisted loopback',nodeEnv=>{
+    if(nodeEnv===undefined)delete process.env.NODE_ENV;else process.env.NODE_ENV=nodeEnv;
+    const allowed=['https://fixture.example.invalid'];
+    expect(isCookieAuthOriginAllowed('http://localhost:3000',allowed)).toBe(false);
+    expect(isCookieAuthOriginAllowed('http://localhost:3000',['http://localhost:3000'])).toBe(false);
+    expect(isCookieAuthOriginAllowed('https://fixture.example.invalid',allowed)).toBe(true);
+    expect(isCookieAuthOriginAllowed('https://fixture.example.invalid',undefined)).toBe(false);
+    expect(isCookieAuthOriginAllowed(undefined,allowed)).toBe(true);
+    // Explicit non-cookie session credential retains the existing behavior.
+    expect(resolveSocketAccessToken({handshake:{auth:{token:'fixture.token'},headers:{origin:'http://localhost:3000'}}},{allowedOrigins:allowed}))
+      .toEqual({token:'fixture.token',source:'auth'});
+  });
+  test.each(['development','test'])('explicit %s keeps loopback and fixture compatibility',nodeEnv=>{
+    process.env.NODE_ENV=nodeEnv;
+    expect(isCookieAuthOriginAllowed('http://localhost:3000',['https://fixture.example.invalid'])).toBe(true);
+    expect(isCookieAuthOriginAllowed('https://fixture.example.invalid',undefined)).toBe(true);
+  });
+});
