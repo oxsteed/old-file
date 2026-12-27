@@ -137,7 +137,7 @@ function BusinessWorkspaceDiscardDialog({ title, onKeep, onDiscard }) {
   }, [dialogId]);
   return <div className="bh-discard-overlay"><div ref={panel} className="bh-modal bh-discard-dialog" role="alertdialog" aria-modal="true" aria-labelledby={`${dialogId}-title`}>
     <h2 id={`${dialogId}-title`}>{title}</h2>
-    <div className="bh-modal-actions"><button type="button" className="bh-btn" ref={keep} onClick={onKeep} data-track-private>{t('actions.keepEditing')}</button><button type="button" className="bh-btn danger" onClick={onDiscard} data-track-private>{t('actions.discardChanges')}</button></div>
+    <div className="bh-modal-actions"><button type="button" className="bh-btn" ref={keep} onClick={onKeep} data-track-private>{t('attention:actions.keepEditing')}</button><button type="button" className="bh-btn danger" onClick={onDiscard} data-track-private>{t('attention:actions.discardChanges')}</button></div>
   </div></div>;
 }
 

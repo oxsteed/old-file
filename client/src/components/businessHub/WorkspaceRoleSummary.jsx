@@ -11,7 +11,7 @@ export default function WorkspaceRoleSummary({ role }) {
   return (
     <div className="bh-role-summary">
       <span className="bh-role-pill">{t(`vortex.roles.${role}`, { defaultValue: role.replace('_', ' ') })}</span>
-      <span className="bh-role-summary-intro">{t('businessHub.menu.intro', { defaultValue: 'Your view is tailored to your role.' })}</span>
+      <span className="bh-role-summary-intro">{t('businessHub.menu.intro')}</span>
       {LAUNCH_VISIBILITY.businessHubRoleMenuWidgets && config.widgets?.length > 0 && role !== 'owner' && (
         <p className="bh-role-widget-hint">{t('businessHub.menu.widgetsHint', {
           defaultValue: 'Home widgets shown on Overview: {{list}}',
