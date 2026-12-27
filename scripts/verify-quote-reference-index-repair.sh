@@ -1,28 +1,64 @@
 #!/usr/bin/env bash
-# Native synthetic-only PG15, no host DB URL, data mount or network.
+# Native synthetic-only PG15/16, no host DB URL, data mount or network.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-context="${QUOTE_INDEX_TEST_DOCKER_CONTEXT:-colima}"
-host="$(docker context inspect "$context" --format '{{.Endpoints.docker.Host}}')"
-case "$host" in unix://*) ;; *) echo 'Refusing non-local Docker context' >&2; exit 1;; esac
-image=postgres:15-alpine
-docker --context "$context" image inspect "$image" >/dev/null
-name="oxsteed-quote-index-fixture-$(date +%s)-$$"
-cid="$(docker --context "$context" run --pull=never --rm -d --network none --name "$name" \
-  --label oxsteed.quote-index-fixture=true -e POSTGRES_PASSWORD=fixture "$image")"
-cleanup() {
-  if [[ "$(docker --context "$context" inspect --format '{{index .Config.Labels "oxsteed.quote-index-fixture"}}' "$cid" 2>/dev/null || true)" == true ]]; then
-    docker --context "$context" stop "$cid" >/dev/null || true
+if [[ -n "${QUOTE_INDEX_TEST_NATIVE_BIN:-}" ]]; then
+  # Explicitly selected local PostgreSQL binaries, a new private Unix socket,
+  # no TCP listener and a clean env. Never attach to an installed service.
+  native_bin="$(cd "$QUOTE_INDEX_TEST_NATIVE_BIN" && pwd -P)"
+  case "$("$native_bin/postgres" --version)" in
+    "postgres (PostgreSQL) 15."*|"postgres (PostgreSQL) 16."*) ;;
+    *) echo 'Refusing unsupported native PostgreSQL major' >&2; exit 1;;
+  esac
+  fixture_root="$(mktemp -d /tmp/ox-quote-index-native.XXXXXX)"
+  mkdir -m 700 "$fixture_root/socket"
+  cleanup() {
+    env -i LC_ALL=C PATH="$native_bin:/usr/bin:/bin" HOME="$fixture_root" \
+      "$native_bin/pg_ctl" -D "$fixture_root/data" -m immediate -w stop >/dev/null 2>&1 || true
+    rm -rf -- "$fixture_root"
+  }
+  trap cleanup EXIT
+  env -i LC_ALL=C PATH="$native_bin:/usr/bin:/bin" HOME="$fixture_root" \
+    "$native_bin/initdb" -D "$fixture_root/data" -U postgres -A trust --no-locale -E UTF8 >/dev/null
+  fixture_port=$((20000 + $$ % 30000))
+  if ! env -i LC_ALL=C PATH="$native_bin:/usr/bin:/bin" HOME="$fixture_root" \
+    "$native_bin/pg_ctl" -D "$fixture_root/data" -l "$fixture_root/server.log" \
+      -o "-c listen_addresses='' -c unix_socket_directories='$fixture_root/socket' -c unix_socket_permissions=0700 -p $fixture_port -c max_connections=10 -c shared_buffers=16MB" -w start >/dev/null; then
+    cat "$fixture_root/server.log" >&2
+    exit 1
   fi
-}
-trap cleanup EXIT
-for _ in $(seq 1 60); do
-  if docker --context "$context" exec "$cid" pg_isready -U postgres >/dev/null 2>&1; then break; fi
-  sleep 1
-done
-dex() { docker --context "$context" exec -i "$cid" "$@"; }
+  dex() {
+    local binary="$1"; shift
+    env -i LC_ALL=C PATH="$native_bin:/usr/bin:/bin" HOME="$fixture_root" PGHOST="$fixture_root/socket" \
+      PGPORT="$fixture_port" PGUSER=postgres PGDATABASE=postgres "$native_bin/$binary" "$@"
+  }
+  archive_dir="$fixture_root"
+else
+  context="${QUOTE_INDEX_TEST_DOCKER_CONTEXT:-colima}"
+  host="$(docker context inspect "$context" --format '{{.Endpoints.docker.Host}}')"
+  case "$host" in unix://*) ;; *) echo 'Refusing non-local Docker context' >&2; exit 1;; esac
+  image=postgres:15-alpine
+  docker --context "$context" image inspect "$image" >/dev/null
+  name="oxsteed-quote-index-fixture-$(date +%s)-$$"
+  cid="$(docker --context "$context" run --pull=never --rm -d --network none --name "$name" \
+    --label oxsteed.quote-index-fixture=true -e POSTGRES_PASSWORD=fixture "$image")"
+  cleanup() {
+    if [[ "$(docker --context "$context" inspect --format '{{index .Config.Labels "oxsteed.quote-index-fixture"}}' "$cid" 2>/dev/null || true)" == true ]]; then
+      docker --context "$context" stop "$cid" >/dev/null || true
+    fi
+  }
+  trap cleanup EXIT
+  for _ in $(seq 1 60); do
+    if docker --context "$context" exec "$cid" pg_isready -U postgres >/dev/null 2>&1; then break; fi
+    sleep 1
+  done
+  dex() { docker --context "$context" exec -i "$cid" "$@"; }
+  archive_dir=/tmp
+fi
 psql_fixture() { dex psql -X -q -v ON_ERROR_STOP=1 -U postgres "$@"; }
 scalar() { psql_fixture -Atc "$1"; }
+printf 'Fixture server %s, listen_addresses=%s\n' "$(scalar 'SHOW server_version')" "$(scalar 'SHOW listen_addresses')"
+if [[ -n "${QUOTE_INDEX_TEST_NATIVE_BIN:-}" && -n "$(scalar 'SHOW listen_addresses')" ]]; then echo 'Refusing listening native fixture' >&2; exit 1; fi
 repair() { psql_fixture -v apply=repair-quote-reference-created-index -v expected_rows="$1" -f - < scripts/repair-quote-reference-created-index.sql; }
 reject() {
   local expected="$1"; shift
@@ -78,9 +114,9 @@ assert_equal "$(scalar "SELECT pg_get_indexdef('public.idx_quote_requests_public
  'CREATE INDEX idx_quote_requests_public_reference_created ON public.quote_requests USING btree (public_reference, created_at timestamp_ops DESC)'
 assert_equal "$(full_tuple)" "$baseline"
 echo 'PASS exact anomaly reproduced without modifying heap'
-dex pg_dump -U postgres -Fc -t public.quote_requests -f /tmp/fixture-damaged.dump postgres
+dex pg_dump -U postgres -Fc -t public.quote_requests -f "$archive_dir/fixture-damaged.dump" postgres
 dex createdb -U postgres damaged_restore
-reject 'operator class "timestamp_ops" does not accept data type timestamp with time zone' dex pg_restore -U postgres --exit-on-error -d damaged_restore /tmp/fixture-damaged.dump
+reject 'operator class "timestamp_ops" does not accept data type timestamp with time zone' dex pg_restore -U postgres --exit-on-error -d damaged_restore "$archive_dir/fixture-damaged.dump"
 reject quote_repair_row_count_mismatch repair 2
 reject expected_rows_required psql_fixture -v apply=repair-quote-reference-created-index -f - < scripts/repair-quote-reference-created-index.sql
 
@@ -118,9 +154,9 @@ assert_equal "$(scalar "SELECT pg_get_indexdef('public.idx_quote_requests_public
 echo 'PASS exact replacement, all fields and physical tuples unchanged'
 reject unexpected_quote_reference_index repair 3
 
-dex pg_dump -U postgres -Fc -t public.quote_requests -f /tmp/fixture-corrected.dump postgres
+dex pg_dump -U postgres -Fc -t public.quote_requests -f "$archive_dir/fixture-corrected.dump" postgres
 dex createdb -U postgres corrected_restore
-dex pg_restore -U postgres --exit-on-error -d corrected_restore /tmp/fixture-corrected.dump
+dex pg_restore -U postgres --exit-on-error -d corrected_restore "$archive_dir/fixture-corrected.dump"
 rows_restored="$(psql_fixture -d corrected_restore -Atc "SELECT count(*) FROM public.quote_requests")"
 assert_equal "$rows_restored" 3
 checksum_sql="SELECT encode(sha256(convert_to(string_agg(row_to_json(q)::text,',' ORDER BY id),'UTF8')),'hex') FROM public.quote_requests q"

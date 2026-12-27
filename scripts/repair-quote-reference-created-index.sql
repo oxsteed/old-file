@@ -1,4 +1,4 @@
--- Operator-only, one-shot PostgreSQL 15 repair. No automatic migration.
+-- Operator-only, one-shot PostgreSQL 15/16 repair. No automatic migration.
 -- Supply -v apply=repair-quote-reference-created-index -v expected_rows=N.
 \set ON_ERROR_STOP on
 \set VERBOSITY terse
@@ -32,7 +32,7 @@ CREATE TEMP TABLE quote_index_repair_expected ON COMMIT DROP AS
 SELECT :'expected_rows'::bigint AS rows;
 DO $$
 BEGIN
-  IF current_setting('server_version_num')::integer NOT BETWEEN 150000 AND 159999
+  IF current_setting('server_version_num')::integer NOT BETWEEN 150000 AND 169999
     OR NOT EXISTS (SELECT 1 FROM pg_class t JOIN pg_namespace n ON n.oid=t.relnamespace
       WHERE t.oid='public.quote_requests'::regclass AND n.nspname='public' AND t.relkind='r'
         AND t.relpersistence='p' AND NOT t.relrowsecurity AND NOT t.relforcerowsecurity
