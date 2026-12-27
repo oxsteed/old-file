@@ -64,6 +64,12 @@ test.each([
  expect(res.headers['set-cookie'].join(';')).toContain('oxsteed_access=;');
  expectNoAuthority();
 });
+test('wrong algorithm access-shaped bearer cannot authorize session mutation',async()=>{
+ const token=jwt.sign({id:A,typ:'access',sid:SA,jti:crypto.randomUUID()},process.env.JWT_SECRET,{algorithm:'HS384',expiresIn:'15m'});
+ const res=await request(app()).post('/api/auth/logout').set('Authorization','Bearer '+token).send({});
+ expect(res.status).toBe(200);expectNoAuthority();
+ expect(revocation.isRevoked).not.toHaveBeenCalled();
+});
 test('current access bearer-only keeps all-session behavior and accepted SID only',async()=>{
  const current=await csrf.getOrGenerateToken(A,SA), unrelated=await csrf.getOrGenerateToken(A,OTHER);
  mockQuery.mockResolvedValue({rows:[{id:'1'}]});
