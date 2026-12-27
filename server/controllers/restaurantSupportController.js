@@ -809,8 +809,8 @@ exports.addAttachment = async (req, res, next) => {
       // already-processed reservation cannot authorize a new attachment.
       const { rows: reservation } = await client.query(
         `SELECT id FROM storage_deletion_queue
-          WHERE storage_key = $1 AND deleted_at IS NULL AND not_before > clock_timestamp()
-          FOR UPDATE`, [uploadedKey]);
+          WHERE storage_key = $1 AND reason = $2 AND deleted_at IS NULL AND not_before > clock_timestamp()
+          FOR UPDATE`, [uploadedKey, 'restaurant-support-attachment-staged']);
       if (!reservation.length) throw new AppError('Upload temporarily unavailable', 503, 'upload_failed');
       // Reauthorize and hold the live case row until the insert commits.
       const supportCase = await assertCaseCustomer(client, caseId, req.user.id, { lock: true });

@@ -2,7 +2,7 @@
 
 The customer case is checked before any storage reservation or write. A random
 private object key is reserved in the durable deletion queue before the put.
-Insertion rechecks the unexpired reservation under an exact row lock, then
+Insertion rechecks the unexpired, same-reason staging reservation under an exact row lock, then
 checks and locks the live customer case. A cleanup worker for this prefix
 takes the same reservation lock before checking the retained attachment
 reference and disposing of an unreferenced object. A failed or ambiguous
