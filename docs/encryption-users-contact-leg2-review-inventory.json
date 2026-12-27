@@ -950,7 +950,7 @@
     "wildcardHint": false
   },
   "controllers/supportController.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -970,7 +970,7 @@
     "wildcardHint": false
   },
   "controllers/supportRoutingController.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -1365,7 +1365,7 @@
     "wildcardHint": true
   },
   "routes/support.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
