@@ -22,8 +22,12 @@ export const setWorkspaceContext = (businessId) =>
   api.post('/me/workspace-context', { business_id: businessId }).then((r) => r.data?.data);
 
 // ── Manager+ scoped: access-code CRUD ───────────────────────────────────────
-export const listAccessCodes = (businessId) =>
-  api.get(`/businesses/${businessId}/access-codes`).then((r) => r.data?.data || []);
+export const listAccessCodes = (businessId, { strict = false } = {}) =>
+  api.get(`/businesses/${businessId}/access-codes`).then((r) => {
+    const rows = r.data?.data;
+    if (strict && (!Array.isArray(rows) || rows.some(row => !row || row.id == null || typeof row.is_active !== 'boolean'))) throw new Error('Invalid access code list');
+    return rows || [];
+  });
 
 export const createAccessCode = (businessId, payload) =>
   api.post(`/businesses/${businessId}/access-codes`, payload).then((r) => r.data?.data);

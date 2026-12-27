@@ -1924,11 +1924,12 @@ function BusinessHubInner() {
             formErr={formErr} saving={saving} onClose={() => { setRoleChange(null); setFormErr(''); }} confirmChangeMemberRole={confirmChangeMemberRole} />
         )}
         {/* ── S-08: per-member permission overrides editor ──────────── */}
-        {permissionsMember && teamReady && (
+        {permissionsMember && teamReady && tab === 'team' && (currentRole === 'owner' || currentRole === 'manager') && scopedMembers.some(m => m.id === permissionsMember.id && m.status === 'active') && (
           <Suspense fallback={<WorkspaceDialogLoading onClose={() => setPermissionsMember(null)} />}>
           <MemberPermissionsEditor
             businessId={bizId}
-            member={permissionsMember}
+            key={`${workspaceScopeKey}:${permissionsMember.id}`}
+            member={scopedMembers.find(m => m.id === permissionsMember.id)}
             onClose={() => setPermissionsMember(null)}
             onSaved={() => { setPermissionsMember(null); loadTeam(); }}
           />

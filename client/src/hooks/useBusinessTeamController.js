@@ -12,6 +12,7 @@ import {
   changeMembershipRole, listMemberships,
 } from '../api/vortex';
 import { LAUNCH_VISIBILITY } from '../utils/launchScope';
+import { ACCESS_CHANGED_EVENT } from './useAccessProjection';
 
 // Roster and team action orchestration share one workspace scope. The page
 // retains modal coordination with other rooms; grants and API payloads stay
@@ -31,7 +32,7 @@ export default function useBusinessTeamController({
   if (teamReadLifecycle.current.scopeKey !== workspaceScopeKey) {
     teamReadLifecycle.current = { scopeKey: workspaceScopeKey, generation: teamReadLifecycle.current.generation + 1, loadedScope: null };
   }
-  useEffect(() => () => { teamReadLifecycle.current.generation += 1; }, []);
+  useEffect(() => () => { teamReadLifecycle.current = { ...teamReadLifecycle.current, generation: teamReadLifecycle.current.generation + 1, loadedScope: null }; }, []);
   const teamReady = teamReadScope === workspaceScopeKey && membersRead === 'ready';
   const scopedMembers = teamReady ? members : [];
 
@@ -53,6 +54,30 @@ export default function useBusinessTeamController({
   const [accessCodeForm, setAccessCodeForm] = useState({ role: 'employee', label: '', requires_approval: true, max_uses: '', expires_in_days: '' });
   const [generatingAccessCode, setGeneratingAccessCode] = useState(false);
   const [showOnceCode, setShowOnceCode] = useState(null); // { code, label, role } — shown once after create/rotate
+  const actionLocks = useRef(new Map());
+  function beginSecondaryAction(channel) {
+    const lifecycle = teamReadLifecycle.current;
+    if (!bizId || !teamReady || lifecycle.scopeKey !== workspaceScopeKey || lifecycle.loadedScope !== workspaceScopeKey || actionLocks.current.get(channel) === lifecycle) return null;
+    actionLocks.current.set(channel, lifecycle);
+    return {
+      current: () => teamReadLifecycle.current === lifecycle,
+      finish: () => { if (actionLocks.current.get(channel) === lifecycle) actionLocks.current.delete(channel); },
+    };
+  }
+
+  // A revocation/access refresh invalidates local sensitive presentation
+  // immediately; re-read only through the existing Team retry/navigation.
+  useEffect(() => {
+    const invalidate = () => {
+      const previous = teamReadLifecycle.current;
+      teamReadLifecycle.current = { ...previous, generation: previous.generation + 1, loadedScope: null };
+      setTeamReadScope(workspaceScopeKey); setMembersRead('error'); setMembersLoading(false);
+      setPermissionsMember(null); setRoleChange(null); setShowOnceCode(null);
+      setVortexTokens([]); setAccessCodes([]); setGeneratingToken(false); setGeneratingAccessCode(false);
+    };
+    window.addEventListener(ACCESS_CHANGED_EVENT, invalidate);
+    return () => window.removeEventListener(ACCESS_CHANGED_EVENT, invalidate);
+  }, [workspaceScopeKey]);
 
   const loadTeam = useCallback(async () => {
     if (!bizId || teamReadLifecycle.current.scopeKey !== workspaceScopeKey) return;
@@ -63,6 +88,9 @@ export default function useBusinessTeamController({
       setMembers([]); setInvitations([]); setManagedBiz([]); setVortexTokens([]); setAccessCodes([]);
       setJobRoles([]); setOffboardingRecords([]); setTeamSectionErrors({});
       setLastOffboarding(null); setShowOnceCode(null); setPermissionsMember(null); setRoleChange(null);
+      setGeneratingToken(false); setGeneratingAccessCode(false);
+      setTokenForm({ role: 'representative', expires_in: '7d' });
+      setAccessCodeForm({ role: 'employee', label: '', requires_approval: true, max_uses: '', expires_in_days: '' });
     }
     setTeamReadScope(workspaceScopeKey);
     setMembersLoading(true);setMembersRead("loading");
@@ -76,8 +104,8 @@ export default function useBusinessTeamController({
         listMemberships(bizId, { strict: true }),
         listMyInvitations({ strict: true }),
         settle('managed', listManagedBusinesses()),
-        LAUNCH_VISIBILITY.businessHubVortexAccess ? settle('tokens', listVortexTokens(bizId)) : Promise.resolve([]),
-        LAUNCH_VISIBILITY.businessHubVortexAccess ? settle('codes', listAccessCodes(bizId)) : Promise.resolve([]),
+        LAUNCH_VISIBILITY.businessHubVortexAccess ? settle('tokens', listVortexTokens(bizId, { strict: true })) : Promise.resolve([]),
+        LAUNCH_VISIBILITY.businessHubVortexAccess ? settle('codes', listAccessCodes(bizId, { strict: true })) : Promise.resolve([]),
         settle('roles', listJobRoles(bizId)),
         settle('offboarding', listOffboardingRecords(bizId)),
       ]);
@@ -245,22 +273,24 @@ export default function useBusinessTeamController({
   }
 
   async function handleApproveMember(member) {
-    if (!bizId) return;
+    const action = beginSecondaryAction('membership-decision');
+    if (!action) return;
     try {
       await approveMembership(bizId, member.id);
-      toast.success(t('businessHub.toastMemberApproved'));
-      await loadTeam();
-    } catch { toast.error(t('businessHub.toastMemberApproveFail')); }
+      if (action.current()) { toast.success(t('businessHub.toastMemberApproved')); await loadTeam(); }
+    } catch { if (action.current()) toast.error(t('businessHub.toastMemberApproveFail')); }
+    finally { action.finish(); }
   }
 
   async function handleDenyMember(member) {
-    if (!bizId) return;
-    if (!window.confirm(t('businessHub.confirmDenyMember'))) return;
+    const action = beginSecondaryAction('membership-decision');
+    if (!action) return;
     try {
+      if (!window.confirm(t('businessHub.confirmDenyMember'))) return;
       await denyMembership(bizId, member.id);
-      toast.success(t('businessHub.toastMemberDenied'));
-      await loadTeam();
-    } catch { toast.error(t('businessHub.toastMemberDenyFail')); }
+      if (action.current()) { toast.success(t('businessHub.toastMemberDenied')); await loadTeam(); }
+    } catch { if (action.current()) toast.error(t('businessHub.toastMemberDenyFail')); }
+    finally { action.finish(); }
   }
 
   // S-09: a role change no longer fires straight from the dropdown. It
@@ -305,32 +335,46 @@ export default function useBusinessTeamController({
   }
 
   // ── vortex token handlers ─────────────────────────────────────────────────
+  // The same authorized mutation and list re-read are retained; its
+  // response may only update the scope that initiated it.
+  async function refreshSecondaryList(action, kind) {
+    if (!action.current()) return;
+    const rows = await (kind === 'tokens'
+      ? listVortexTokens(bizId, { strict: true })
+      : listAccessCodes(bizId, { strict: true })).catch(() => null);
+    if (!action.current()) return;
+    if (rows) {
+      if (kind === 'tokens') setVortexTokens(rows); else setAccessCodes(rows);
+      setTeamSectionErrors(e => ({ ...e, [kind]: false }));
+    } else setTeamSectionErrors(e => ({ ...e, [kind]: true }));
+  }
+
   async function handleGenerateToken() {
-    if (!bizId) return;
+    const action = beginSecondaryAction('tokens');
+    if (!action) return;
     setGeneratingToken(true);
     try {
       await generateVortexToken(bizId, tokenForm);
-      toast.success(t('businessHub.toastVortexGenerated'));
-      const tokens = await listVortexTokens(bizId).catch(() => null);
-      if (tokens) { setVortexTokens(tokens); setTeamSectionErrors((e) => ({ ...e, tokens: false })); }
-      else setTeamSectionErrors((e) => ({ ...e, tokens: true }));
-    } catch (e) { toast.error(e?.response?.data?.error || t('businessHub.toastVortexGenerateFail')); }
-    finally { setGeneratingToken(false); }
+      if (action.current()) toast.success(t('businessHub.toastVortexGenerated'));
+      await refreshSecondaryList(action, 'tokens');
+    } catch (e) { if (action.current()) toast.error(e?.response?.data?.error || t('businessHub.toastVortexGenerateFail')); }
+    finally { if (action.current()) setGeneratingToken(false); action.finish(); }
   }
 
   async function handleRevokeToken(tokenId) {
-    if (!bizId) return;
+    const action = beginSecondaryAction('tokens');
+    if (!action) return;
     try {
       await revokeVortexToken(bizId, tokenId);
-      toast.success(t('businessHub.toastTokenRevoked'));
-      const tokens = await listVortexTokens(bizId).catch(() => null);
-      if (tokens) { setVortexTokens(tokens); setTeamSectionErrors((e) => ({ ...e, tokens: false })); }
-      else setTeamSectionErrors((e) => ({ ...e, tokens: true }));
-    } catch { toast.error(t('businessHub.toastTokenRevokeFail')); }
+      if (action.current()) toast.success(t('businessHub.toastTokenRevoked'));
+      await refreshSecondaryList(action, 'tokens');
+    } catch { if (action.current()) toast.error(t('businessHub.toastTokenRevokeFail')); }
+    finally { action.finish(); }
   }
 
   async function handleCreateAccessCode() {
-    if (!bizId) return;
+    const action = beginSecondaryAction('codes');
+    if (!action) return;
     setGeneratingAccessCode(true);
     try {
       const label = accessCodeForm.label.trim();
@@ -343,51 +387,40 @@ export default function useBusinessTeamController({
         max_uses: Number.isFinite(maxUses) && maxUses >= 1 ? maxUses : undefined,
         expires_in_days: Number.isFinite(expiresInDays) && expiresInDays >= 1 ? expiresInDays : undefined,
       });
-      // Show-once: the server returns the full secret exactly once here.
-      if (created?.code) {
-        setShowOnceCode({ code: created.code, label: created.label, role: created.role });
-      }
+      if (!action.current()) return;
+      // Show-once: original server response only, never carry to another workspace.
+      if (created?.code) setShowOnceCode({ code: created.code, label: created.label, role: created.role });
       toast.success(t('businessHub.toastAccessCodeCreated'));
       setAccessCodeForm(current => ({ ...current, label: '', max_uses: '', expires_in_days: '' }));
-      const codes = await listAccessCodes(bizId).catch(() => null);
-      if (codes) { setAccessCodes(codes); setTeamSectionErrors((e) => ({ ...e, codes: false })); }
-      else setTeamSectionErrors((e) => ({ ...e, codes: true }));
-    } catch (e) {
-      toast.error(e?.response?.data?.error || t('businessHub.toastAccessCodeCreateFail'));
-    } finally {
-      setGeneratingAccessCode(false);
-    }
+      await refreshSecondaryList(action, 'codes');
+    } catch (e) { if (action.current()) toast.error(e?.response?.data?.error || t('businessHub.toastAccessCodeCreateFail')); }
+    finally { if (action.current()) setGeneratingAccessCode(false); action.finish(); }
   }
 
   async function handleRevokeAccessCode(codeId) {
-    if (!bizId) return;
+    const action = beginSecondaryAction('codes');
+    if (!action) return;
     try {
       await revokeAccessCode(bizId, codeId);
-      toast.success(t('businessHub.toastAccessCodeRevoked'));
-      const codes = await listAccessCodes(bizId).catch(() => null);
-      if (codes) { setAccessCodes(codes); setTeamSectionErrors((e) => ({ ...e, codes: false })); }
-      else setTeamSectionErrors((e) => ({ ...e, codes: true }));
-    } catch {
-      toast.error(t('businessHub.toastAccessCodeRevokeFail'));
-    }
+      if (action.current()) toast.success(t('businessHub.toastAccessCodeRevoked'));
+      await refreshSecondaryList(action, 'codes');
+    } catch { if (action.current()) toast.error(t('businessHub.toastAccessCodeRevokeFail')); }
+    finally { action.finish(); }
   }
 
   async function handleRotateAccessCode(codeId) {
-    if (!bizId) return;
-    if (!window.confirm(t('businessHub.confirmRotateCode'))) return;
+    const action = beginSecondaryAction('codes');
+    if (!action) return;
     try {
+      if (!window.confirm(t('businessHub.confirmRotateCode'))) return;
       const rotated = await rotateAccessCode(bizId, codeId);
-      // Show-once: the server returns the new secret exactly once here.
-      if (rotated?.code) {
-        setShowOnceCode({ code: rotated.code, label: rotated.label, role: rotated.role });
-      }
+      if (!action.current()) return;
+      // Show-once: original server response only, never carry to another workspace.
+      if (rotated?.code) setShowOnceCode({ code: rotated.code, label: rotated.label, role: rotated.role });
       toast.success(t('businessHub.toastCodeRotated'));
-      const codes = await listAccessCodes(bizId).catch(() => null);
-      if (codes) { setAccessCodes(codes); setTeamSectionErrors((e) => ({ ...e, codes: false })); }
-      else setTeamSectionErrors((e) => ({ ...e, codes: true }));
-    } catch {
-      toast.error(t('businessHub.toastCodeRotateFail'));
-    }
+      await refreshSecondaryList(action, 'codes');
+    } catch { if (action.current()) toast.error(t('businessHub.toastCodeRotateFail')); }
+    finally { action.finish(); }
   }
 
   function clearEmptyRoster() {
