@@ -1,7 +1,7 @@
 {
-  "generatedFromCommit": "ac0d7764aa015640206e0179d0c3e08cb14a17a9",
+  "generatedFromCommit": "808e41cbb5dde22f3480314c0d2894d53f0f4c8c",
   "scope": "Static server source only; no production data. Table and column co-occurrence is deliberately conservative, not proven SQL read/write. Table-only SQL can include wildcard or dynamic operations; lack of a static candidate never proves absence.",
-  "sourceFiles": 2158,
+  "sourceFiles": 2203,
   "fields": 553,
   "byKeyPathStatus": {
     "unclassified-pending-jsonb-phase": 551,
@@ -2364,6 +2364,7 @@
         "scripts/verify-restaurant-screen-sync.cjs",
         "scripts/writing-style-guide-strict-sql-check.cjs",
         "security/businessEinCoverage.js",
+        "security/businessEinSuccessor.js",
         "services/access/accessAreas.js",
         "services/access/accessService.js",
         "services/access/backfill.js",
@@ -2644,6 +2645,7 @@
         "scripts/verify-restaurant-screen-sync.cjs",
         "scripts/writing-style-guide-strict-sql-check.cjs",
         "security/businessEinCoverage.js",
+        "security/businessEinSuccessor.js",
         "services/access/accessAreas.js",
         "services/access/accessService.js",
         "services/access/backfill.js",
@@ -3010,6 +3012,7 @@
         "scripts/verify-restaurant-screen-sync.cjs",
         "scripts/writing-style-guide-strict-sql-check.cjs",
         "security/businessEinCoverage.js",
+        "security/businessEinSuccessor.js",
         "services/access/accessAreas.js",
         "services/access/accessService.js",
         "services/access/backfill.js",
@@ -3909,13 +3912,16 @@
       "keyPathStatus": "unclassified-pending-jsonb-phase",
       "literalMentionFiles": [
         "jobs/guestChatSessionTimeout.js",
-        "services/chatTransactionService.js"
+        "services/chatTransactionService.js",
+        "services/guestInquiryReplay.js"
       ],
       "possibleSqlWriteFiles": [
         "jobs/guestChatSessionTimeout.js",
         "services/chatTransactionService.js"
       ],
-      "possibleSqlReadFiles": [],
+      "possibleSqlReadFiles": [
+        "services/guestInquiryReplay.js"
+      ],
       "tableOnlySqlReviewFiles": [],
       "disposition": "source-review-required"
     },
@@ -5363,6 +5369,7 @@
       "tableOnlySqlReviewFiles": [
         "scripts/vehicle-plate-coverage-sql-check.cjs",
         "security/vehiclePlateCoverage.js",
+        "security/vehiclePlateSuccessor.js",
         "services/deliveryOfferDigestService.js",
         "services/encryptionRotationSweeper.js"
       ],
@@ -5392,6 +5399,7 @@
         "controllers/deliveryTelematicsWebhookController.js",
         "scripts/vehicle-plate-coverage-sql-check.cjs",
         "security/vehiclePlateCoverage.js",
+        "security/vehiclePlateSuccessor.js",
         "services/encryptionRotationSweeper.js"
       ],
       "disposition": "source-review-required"
@@ -7645,7 +7653,8 @@
         "controllers/chatQuotesController.js",
         "controllers/guestChatController.js",
         "controllers/messageListController.js",
-        "routes/chat.js"
+        "routes/chat.js",
+        "services/guestInquiryReplay.js"
       ],
       "disposition": "source-review-required"
     },
@@ -12811,6 +12820,8 @@
         "controllers/authController.js",
         "controllers/helperRegistrationController.js",
         "jobs/scheduledDeletionJob.js",
+        "security/pendingRegistrationAddressEncryption.js",
+        "security/pendingRegistrationSuccessor.js",
         "services/encryptionRotationSweeper.js"
       ],
       "disposition": "source-review-required"
@@ -13368,6 +13379,7 @@
       "tableOnlySqlReviewFiles": [
         "growth/rollups/domain.js",
         "jobs/quoteDeadlineNotices.js",
+        "security/directQuoteChallengeZipEncryption.js",
         "services/quoteRequestClaim.js"
       ],
       "disposition": "source-review-required"
@@ -13394,6 +13406,7 @@
         "growth/rollups/domain.js",
         "jobs/directCalendarReminders.js",
         "jobs/quoteDeadlineNotices.js",
+        "security/directQuoteChallengeZipEncryption.js",
         "services/crossSurfaceBusy.js",
         "services/directDraftAssetSweeper.js",
         "services/directSlotEngine.js",
@@ -15925,6 +15938,7 @@
         "routes/statementInvestigation.js",
         "routes/support.js",
         "scripts/verify-support-wait.js",
+        "security/supportAiDraftBodyEncryption.js",
         "services/businessOwner/workJobsService.js",
         "services/customer360Events.js",
         "services/customer360Health.js",
@@ -16030,6 +16044,7 @@
         "jobs/escalationPolicySweeper.js",
         "routes/support.js",
         "scripts/verify-support-wait.js",
+        "security/supportAiDraftBodyEncryption.js",
         "services/businessOwner/workJobsService.js",
         "services/customer360Events.js",
         "services/customer360Health.js",
@@ -16274,7 +16289,8 @@
       "protection": "plaintext-debt",
       "keyPathStatus": "unclassified-pending-jsonb-phase",
       "literalMentionFiles": [
-        "controllers/tradesOperationsController.js"
+        "controllers/tradesOperationsController.js",
+        "security/tradesDiagnosticAddressEncryption.js"
       ],
       "possibleSqlWriteFiles": [
         "controllers/tradesOperationsController.js"
