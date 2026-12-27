@@ -1,6 +1,6 @@
 # Priority encryption backlog: verified code-side coverage
 
-Snapshot **2026-12-27 06:43 UTC**. This is a code/schema audit and delivery tracker, **not** a production data census, production completion, or activation approval. The protected default at the snapshot is `1573c4ecd`; the locally tested integration contains additional unmerged stages. The authoritative debt baseline remains **5,613** source columns across all registry phases. No plaintext retirement is credited for an additive shadow or a successful synthetic fixture.
+Snapshot **2026-12-27 14:23 UTC**. This is a code/schema audit and delivery tracker, **not** a production data census, production completion, or activation approval. The protected default at the snapshot is `2dc21e9d6` (76 classified encrypted columns); the locally tested cumulative integration contains 113 classified encrypted columns and additional unmerged stages. The authoritative debt baseline remains **5,613** source columns across all registry phases. No plaintext retirement is credited for an additive shadow or a successful synthetic fixture.
 
 The four exact priority phase tags contain 182 legacy source columns. The [field-level snapshot](encryption-phase2-priority-coverage.json) enumerates each exact classification and reviewed release reference.
 
@@ -12,7 +12,7 @@ The four exact priority phase tags contain 182 legacy source columns. The [field
 | phase2-background | 7 | 7 | 0 | 0 |
 | **Total** | **182** | **35** | **9** | **138** |
 
-Fourteen source columns have source-off code or archive stages on protected default. Twenty-one more have locally tested code stages; nine have independent proof or classification-review work, not verified production encryption. All 18 identity-tax and seven background-tagged fields now have mapped code, archive, proof, or classification review; the latter is not an approval to reclassify. No production backfill or cutover is inferred. The other 5,431 debt entries have different phase tags, not a completed or waived classification. This snapshot is not policy or a replacement for the frozen-debt CI gate.
+Seventeen source columns have source-off code or archive stages on protected default. Eighteen more have locally tested code stages; nine have independent proof or classification-review work, not verified production encryption. All 18 identity-tax and seven background-tagged fields now have mapped code, archive, proof, or classification review; the latter is not an approval to reclassify. No production backfill or cutover is inferred. Newer source-disabled contact successor, pending-registration successor, guest transition queue bodies and support AI draft stages fall outside these four exact phase tags; they do not change the priority-field counts or reduce plaintext debt. The other 5,431 debt entries have different phase tags, not a completed or waived classification. This snapshot is not policy or a replacement for the frozen-debt CI gate.
 
 ## Sequence for remaining priority fields
 
