@@ -6,6 +6,14 @@ const logger = require('../utils/logger');
 
 const MAX_LIST_LIMIT = 500;
 const DEFAULT_NOTIFICATION_COOLDOWN_MINUTES = 15;
+// Operator-only integrity repair aliases are never valid occurrence or
+// automatic recovery inputs. Ordinary exact keys remain case-sensitive.
+const INTEGRITY_DUPLICATE_PREFIX = 'integrity-duplicate:';
+const INTEGRITY_DUPLICATE_MARKER = 'integrityDuplicate';
+
+function reservedIntegrityKey(key) {
+  return key.startsWith(INTEGRITY_DUPLICATE_PREFIX);
+}
 
 // Item 22 + 46 (one shared set, used by the store, the dispatcher, and
 // the email/Slack legs): only these severities ever reach an operator.
@@ -36,6 +44,12 @@ async function recordIncident({ type, severity, message, details = {}, dedupeKey
     return { persisted: false, error: 'Incident type, severity, and message are required' };
   }
 
+  const normalizedKey = incidentDedupeKey(normalizedType, normalizedSeverity, dedupeKey);
+  const normalizedDetails = normalizeDetails(details);
+  if (reservedIntegrityKey(normalizedKey) || Object.hasOwn(normalizedDetails, INTEGRITY_DUPLICATE_MARKER)) {
+    return { persisted: false, error: 'Reserved incident integrity metadata' };
+  }
+
   try {
     const result = await db.query(
       `INSERT INTO incident_log
@@ -56,8 +70,8 @@ async function recordIncident({ type, severity, message, details = {}, dedupeKey
         normalizedType,
         normalizedSeverity,
         normalizedMessage,
-        JSON.stringify(normalizeDetails(details)),
-        incidentDedupeKey(normalizedType, normalizedSeverity, dedupeKey),
+        JSON.stringify(normalizedDetails),
+        normalizedKey,
       ]
     );
     const incident = result.rows[0] || null;
@@ -248,7 +262,7 @@ async function resolveIncident(id, adminId, resolutionNotes = null) {
 async function resolveOpenIncidentsByDedupeKeys(dedupeKeys, resolutionNotes = null) {
   const keys = Array.from(new Set((Array.isArray(dedupeKeys) ? dedupeKeys : [])
     .map((key) => String(key || '').trim().slice(0, 128))
-    .filter(Boolean)));
+    .filter(key => key && !reservedIntegrityKey(key))));
   if (!keys.length) return [];
   // G19R-B15: auto-resolve is a closure, so it needs the same evidence
   // a human close records: a system note stating the recovery proof.
@@ -261,11 +275,34 @@ async function resolveOpenIncidentsByDedupeKeys(dedupeKeys, resolutionNotes = nu
 
   try {
     const result = await db.query(
-      `UPDATE incident_log
-          SET resolved_at = COALESCE(resolved_at, NOW()),
-              resolution_notes = COALESCE(NULLIF($2, ''), resolution_notes)
-        WHERE resolved_at IS NULL
-          AND dedupe_key = ANY($1::varchar[])
+      // An operator-created alias preserves a separate unresolved row and
+      // investigation trail. Recovery for its original key may close it ONLY
+      // with the same existing evidence-note gate and an exact marker tied to
+      // the alias and its canonical ID/key/type. The canonical row need not
+      // still be open; normal/manual closure may precede later recovery.
+      // Compare BIGINT IDs as text, never cast untrusted JSON into a number.
+      `UPDATE incident_log AS i
+          SET resolved_at = COALESCE(i.resolved_at, NOW()),
+              resolution_notes = COALESCE(NULLIF($2, ''), i.resolution_notes)
+        WHERE i.resolved_at IS NULL
+          AND (
+            i.dedupe_key = ANY($1::varchar[])
+            OR (
+              i.dedupe_key = 'integrity-duplicate:' || i.id::text
+              AND EXISTS (
+                SELECT 1 FROM incident_log c
+                 WHERE c.id <> i.id
+                   AND c.dedupe_key = ANY($1::varchar[])
+                   AND c.type = i.type
+                   AND i.details->'integrityDuplicate' = jsonb_build_object(
+                     'version', 1,
+                     'originalDedupeKey', c.dedupe_key,
+                     'canonicalIncidentId', c.id::text,
+                     'aliasIncidentId', i.id::text
+                   )
+              )
+            )
+          )
       RETURNING id, type, severity, message, details, dedupe_key,
                 occurrence_count, created_at, last_seen_at,
                 acknowledged_at, acknowledged_by, resolved_at, resolution_notes,
