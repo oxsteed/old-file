@@ -11,6 +11,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 const source = readFileSync(new URL('../src/pages/BusinessHubPage.jsx', import.meta.url), 'utf8');
+const creditSource = readFileSync(new URL('../src/components/businessHub/finance/BusinessCreditWorkspace.jsx', import.meta.url), 'utf8');
 
 function tabLoadEffect() {
   const start = source.indexOf("if (tab === 'profile') loadProfile();");
@@ -31,20 +32,20 @@ test('the Credit tab loads team members without the Team tab having run', () => 
 });
 
 test('a failed top-up history load shows an error, not the empty state', () => {
-  const start = source.indexOf('function BusinessCreditFundingTab');
+  const start = creditSource.indexOf('function BusinessCreditFundingTab');
   assert.notEqual(start, -1, 'BusinessCreditFundingTab not found');
-  const end = source.indexOf('</section>', start);
-  const fn = source.slice(start, end === -1 ? start + 4000 : end);
-  // The catch records the failure instead of silently emptying history.
-  assert.match(fn, /historyError/, 'no history error state in the funding tab');
-  assert.match(fn, /\.catch\(\(\) => \{[^}]*setHistoryError\(true\)/, 'history load failure does not set the error state');
+  const end = creditSource.indexOf('</section>', start);
+  const fn = creditSource.slice(start, end === -1 ? start + 4000 : end);
+  // The scoped resource distinguishes errors from genuinely empty rows.
+  assert.match(fn, /useWorkspaceResource/, 'no scoped history resource');
+  assert.match(fn, /historyError = resource\.status !== 'ready' && !historyLoading/, 'history load failure does not set the error state');
   // The render prefers the error branch over the empty state.
   assert.match(fn, /historyError \?/, 'no history-error render branch');
   assert.match(fn, /creditHistoryLoadFailed/, 'history error branch has no localized message');
 });
 
 test('the funding tab still resolves recipient names from loaded members', () => {
-  const start = source.indexOf('function BusinessCreditFundingTab');
-  const fn = source.slice(start, start + 4000);
+  const start = creditSource.indexOf('function BusinessCreditFundingTab');
+  const fn = creditSource.slice(start, start + 4000);
   assert.match(fn, /memberName\(/, 'memberName resolver missing');
 });
