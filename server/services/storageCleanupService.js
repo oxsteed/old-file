@@ -12,6 +12,7 @@ const accessAttachmentEncryption = require('../security/accessRequestAttachmentE
 const foodWalletProofEncryption=require('../security/foodWalletProofUploadEncryption');
 const franchiseDocumentEncryption=require('../security/franchiseApplicationDocumentEncryption');
 const creditEvidenceEncryption = require('../security/creditDisputeEvidenceUploadEncryption');
+const franchiseStandardSignatureEncryption=require('../security/franchiseStandardSignatureEncryption');
 const sopSignatureEncryption=require('../security/restaurantSopSignatureEncryption');
 const {isStaffReservationKey}=require('../security/staffUploadReservation');
 const supportEncryption = require('../security/restaurantSupportAttachmentEncryption');
@@ -162,8 +163,8 @@ function isFoodWalletProofKey(key) {
 function isFranchiseDocumentKey(key){return key.startsWith('franchise-documents/')||key.startsWith('private/encrypted-franchise-application-documents/');}
 
 async function stillReferenced(key, client = db) {
-  if(key.startsWith('franchise-standards/signatures/')){
-    const {rows}=await client.query('SELECT 1 FROM franchise_standard_acknowledgments WHERE signature_storage_key=$1 LIMIT 1',[key]);
+  if(key.startsWith('franchise-standards/signatures/')||key.startsWith('private/encrypted-franchise-standard-signatures/')){
+    const {rows}=await client.query('SELECT 1 FROM franchise_standard_acknowledgments WHERE signature_storage_key=$1 OR signature_encrypted_storage_key=$1 LIMIT 1',[key]);
     if(rows.length)return true;
   }
   if(key.startsWith('private/encrypted-restaurant-sop-signatures/')){
@@ -263,7 +264,7 @@ async function processStorageDeletionQueue({ limit = 100 } = {}) {
   let deleted = 0; let kept = 0; let failed = 0;
   for (const row of rows) {
     try {
-      if (row.storage_key.startsWith('restaurant-support-cases/') || row.storage_key.startsWith('private/encrypted-restaurant-support-attachments/') || isCreditEvidenceKey(row.storage_key) || isStaffReservationKey(row.storage_key) || row.storage_key.startsWith('private/encrypted-restaurant-sop-signatures/') || isCareerResumeQueue(row.storage_key,row.reason) || resumeEncryption.isShadowKey(row.storage_key) || isAccessAttachmentKey(row.storage_key) || isFoodWalletProofKey(row.storage_key) || isFranchiseDocumentKey(row.storage_key) || row.storage_key.startsWith('franchise-standards/signatures/')) {
+      if (row.storage_key.startsWith('restaurant-support-cases/') || row.storage_key.startsWith('private/encrypted-restaurant-support-attachments/') || isCreditEvidenceKey(row.storage_key) || isStaffReservationKey(row.storage_key) || row.storage_key.startsWith('private/encrypted-restaurant-sop-signatures/') || isCareerResumeQueue(row.storage_key,row.reason) || resumeEncryption.isShadowKey(row.storage_key) || isAccessAttachmentKey(row.storage_key) || isFoodWalletProofKey(row.storage_key) || isFranchiseDocumentKey(row.storage_key) || row.storage_key.startsWith('franchise-standards/signatures/') || row.storage_key.startsWith('private/encrypted-franchise-standard-signatures/')) {
         const outcome = await processFencedUploadReservation(row);
         if (outcome === 'kept') kept += 1;
         if (outcome === 'deleted') deleted += 1;
@@ -433,6 +434,27 @@ async function sweepFoodWalletProofShadows({limit=10,cursor=null}={}){
 }
 
 // Bounded explicit owner-only shadow orphan scan, not a plaintext sweep.
+async function sweepFranchiseStandardSignatureShadows({limit=10,cursor=null}={}){
+  const result={scanned:0,queued:0,nextCursor:cursor,failed:false};
+  if(!franchiseStandardSignatureEncryption.STAGE_FRANCHISE_STANDARD_SIGNATURE||!cleanupEnabled())return {...result,skipped:true};
+  if(!Number.isSafeInteger(limit)||limit<1||limit>10)return {...result,failed:true};
+  try{
+    const page=await storage.listFranchiseStandardSignatureShadowPage({limit,cursor});
+    const oldest=Date.now()-24*60*60*1000;
+    for(const object of page.objects){
+      result.scanned++;
+      const key=object.key,modified=object.lastModified?.getTime?.();
+      if(!franchiseStandardSignatureEncryption.isShadowKey(key)||!Number.isFinite(modified)||modified>oldest)continue;
+      const {rows}=await db.query('SELECT 1 FROM storage_deletion_queue WHERE storage_key=$1 AND deleted_at IS NULL LIMIT 1',[key]);
+      if(rows.length||await stillReferenced(key))continue;
+      if(!await enqueueStorageDeletion(key,'franchise-standard-signature-shadow-orphan',{graceHours:168}))throw Error('shadow queue unavailable');
+      result.queued++;
+    }
+    result.nextCursor=page.nextCursor;
+  }catch(error){result.failed=true;logger.warn('[storageCleanup] franchise standard signature shadow sweep failed',{code:error.code||'storage_unavailable'});}
+  return result;
+}
+
 async function sweepSopSignatureShadows({limit=10,cursor=null}={}){
   const result={scanned:0,queued:0,nextCursor:cursor,failed:false};
   if(!sopSignatureEncryption.STAGE_SOP_SIGNATURE||!cleanupEnabled())return {...result,skipped:true};
@@ -569,4 +591,4 @@ async function sweepOrphanedProfileMedia({ limit = 500, graceHours = 168 } = {})
   return { scanned, queued };
 }
 
-module.exports = { sweepSopSignatureShadows, sweepFranchiseDocumentShadows, sweepFoodWalletProofShadows, sweepAccessAttachmentShadows, sweepEncryptedStaffShadows, sweepEncryptedSupportAttachmentShadows, sweepEncryptedCreditEvidenceShadows, sweepCreditEvidenceSourceOrphans, enqueueStorageDeletion, refreshStagedUploadReservation, processStorageDeletionQueue, sweepOrphanedProfileMedia, cleanupEnabled, resolveKey, MAX_ATTEMPTS };
+module.exports = { sweepFranchiseStandardSignatureShadows, sweepSopSignatureShadows, sweepFranchiseDocumentShadows, sweepFoodWalletProofShadows, sweepAccessAttachmentShadows, sweepEncryptedStaffShadows, sweepEncryptedSupportAttachmentShadows, sweepEncryptedCreditEvidenceShadows, sweepCreditEvidenceSourceOrphans, enqueueStorageDeletion, refreshStagedUploadReservation, processStorageDeletionQueue, sweepOrphanedProfileMedia, cleanupEnabled, resolveKey, MAX_ATTEMPTS };

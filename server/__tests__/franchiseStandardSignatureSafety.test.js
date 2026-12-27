@@ -30,7 +30,7 @@ async function fixture(){
  CREATE TABLE businesses(cover_image_url text,cover_photo_url text,logo_url text);
  CREATE TABLE helper_profiles(cover_image_url text,cover_photo_url text,profile_photo_url text);
  CREATE TABLE marketplace_products(product_image_url text);CREATE TABLE qr_codes(logo_url text);CREATE TABLE support_conversation_messages(attachment_url text);`);
- for(const name of ['779_storage_deletion_queue.sql','20261124090100_group12_slice3e_standard_acknowledgments.sql'])await pg.exec(fs.readFileSync(path.join(__dirname,'../migrations',name),'utf8'));
+ for(const name of ['779_storage_deletion_queue.sql','20261124090100_group12_slice3e_standard_acknowledgments.sql','20261227050000_franchise_standard_signature_encryption.sql'])await pg.exec(fs.readFileSync(path.join(__dirname,'../migrations',name),'utf8'));
  for(const id of [owner,other,stranger])await run('INSERT INTO users(id,email) VALUES($1,$2)',[id,id+'@example.test']);
  await run("INSERT INTO franchise_applications VALUES($1,$2,$2,'approved'),($3,$2,$2,'approved')",[application,owner,application2]);
  await run('INSERT INTO franchise_standards VALUES($1,NULL,1)',[standard]);

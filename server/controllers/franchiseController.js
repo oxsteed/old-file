@@ -38,6 +38,7 @@ const { withdrawOpenDraftsForGrant } = require('../services/access/grantReconcil
 // Group 12 Slice 3a (603): applicant documents reuse the staff-document
 // vault storage pattern — private prefix, signed-URL downloads only.
 const { uploadFile, getSignedDownloadUrl, deleteFile } = require('../utils/storage');
+const standardSignatureEncryption=require('../security/franchiseStandardSignatureEncryption');
 const standardSignatureStorage=require('../services/franchiseStandardSignatureStorage');
 const franchiseDocumentStorage=require('../services/franchiseDocumentStorage');
 const franchiseDocumentEncryption=require('../security/franchiseApplicationDocumentEncryption');
@@ -1040,7 +1041,7 @@ async function fetchFranchiseStandards(applicationId, { userId = null, includeAc
   // list carries has_signature only.
   const ids = rows.map((row) => row.id);
   const ackResult = await db.query(
-    `SELECT a.*, u.first_name AS user_first_name, u.last_name AS user_last_name,
+    `SELECT a.id,a.standard_id,a.user_id,a.version,a.acknowledged_at,a.signature_storage_key,u.first_name AS user_first_name,u.last_name AS user_last_name,
             ${contactRead.encrypted && !includeAcknowledgments ? 'NULL::text AS user_email' : (contactRead.encrypted ? contactRead.projectJoined(ACK_CONTACT) : 'u.email AS user_email')}
        FROM franchise_standard_acknowledgments a
        JOIN users u ON u.id = a.user_id
@@ -11430,12 +11431,14 @@ async function acknowledgeFranchiseStandard(req, res) {
         await client.query('ROLLBACK');refreshAfterRelease=true;
         return res.status(releaseIntent.error.status).json(releaseIntent.error.body);
       }
-      await client.query(
+      const {rows:[created]}=await client.query(
         `INSERT INTO franchise_standard_acknowledgments
            (standard_id, user_id, version, signature_storage_key)
-         VALUES ($1, $2, $3, $4)`,
+         VALUES ($1, $2, $3, $4) RETURNING *`,
         [standardId, req.user.id, version, signatureKey]
       );
+      if(standardSignatureEncryption.STAGE_FRANCHISE_STANDARD_SIGNATURE)
+        await standardSignatureStorage.stageShadow({row:created,bytes:req.file.buffer,client});
       await logActivity(client, id, req.user?.id || null, 'standard_acknowledged',
         `Acknowledged franchise standard version ${version}.`, { standard_id: standardId, version });
       await client.query('COMMIT');

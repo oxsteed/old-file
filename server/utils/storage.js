@@ -243,6 +243,7 @@ async function uploadFile(arg1, arg2, arg3, arg4) {
 const MAX_SIGNED_URL_SECONDS = 900;
 async function getSignedDownloadUrl(key, expiresIn = MAX_SIGNED_URL_SECONDS) {
   // Ciphertext shadows are never bearer-download objects.
+  if(normalizeKey(key)?.startsWith('private/encrypted-franchise-standard-signatures/'))throw Error('Encrypted signature has no bearer download');
   if(normalizeKey(key)?.startsWith('private/encrypted-restaurant-sop-signatures/'))throw Error('Encrypted signature requires authenticated download');
   if (normalizeKey(key)?.startsWith('private/encrypted-staff-documents/'))
     throw new Error('Encrypted staff document requires authenticated download');
@@ -348,6 +349,9 @@ async function listObjectsByPrefix(prefix, { limit = 1000 } = {}) {
 
 // Dedicated continuation-paged namespace inventory. Never accepts an
 // arbitrary prefix; existing generic list behavior is unchanged.
+async function listFranchiseStandardSignatureShadowPage(options={}){
+ return listReservedObjectPage('private/encrypted-franchise-standard-signatures/','franchise standard signature shadow',/^[a-f0-9]{64}\.enc$/,options);
+}
 async function listSopSignatureShadowPage(options={}){
  return listReservedObjectPage('private/encrypted-restaurant-sop-signatures/','SOP signature shadow',/^[a-f0-9]{64}\.enc$/,options);
 }
@@ -575,7 +579,7 @@ function extractKeyFromStoredUrl(stored) {
 function verifyLocalDownloadSignature(key, exp, sig) {
   const normalized = normalizeKey(key);
   const expiry = Number.parseInt(String(exp || ''), 10);
-  if (!normalized || (normalized.startsWith('private/encrypted-staff-documents/') || normalized.startsWith('private/encrypted-credit-dispute-evidence/') || normalized.startsWith('private/encrypted-restaurant-support-attachments/') || normalized.startsWith('private/encrypted-career-resumes/') || normalized.startsWith('private/encrypted-access-request-attachments/') || normalized.startsWith('private/encrypted-food-wallet-load-proofs/') || normalized.startsWith('private/encrypted-franchise-application-documents/') || normalized.startsWith('private/encrypted-restaurant-sop-signatures/')) || !Number.isFinite(expiry) || expiry < Math.floor(Date.now() / 1000)) return false;
+  if (!normalized || (normalized.startsWith('private/encrypted-staff-documents/') || normalized.startsWith('private/encrypted-credit-dispute-evidence/') || normalized.startsWith('private/encrypted-restaurant-support-attachments/') || normalized.startsWith('private/encrypted-career-resumes/') || normalized.startsWith('private/encrypted-access-request-attachments/') || normalized.startsWith('private/encrypted-food-wallet-load-proofs/') || normalized.startsWith('private/encrypted-franchise-application-documents/') || normalized.startsWith('private/encrypted-restaurant-sop-signatures/') || normalized.startsWith('private/encrypted-franchise-standard-signatures/')) || !Number.isFinite(expiry) || expiry < Math.floor(Date.now() / 1000)) return false;
   const secret = signingSecret();
   if (!secret) return false;
   const expected = crypto.createHmac('sha256', secret).update(`${normalized}:${expiry}`).digest('hex');
@@ -653,6 +657,7 @@ module.exports = {
   LEARN_SUBMISSION_FOLDER,
   listKeysByPrefix,
   listObjectsByPrefix,
+  listFranchiseStandardSignatureShadowPage,
   listSopSignatureShadowPage,
   listEncryptedStaffShadowPage,
   listAccessAttachmentShadowPage,

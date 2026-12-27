@@ -10,16 +10,16 @@
   ],
   "summary": {
    "tables": 1698,
-   "columns": 20882,
+   "columns": 20886,
    "jsonbColumns": 553,
    "byClass": {
-    "O1": 14905,
+    "O1": 14909,
     "S1": 340,
     "S3": 4508,
     "S2": 1129
    },
    "byProtection": {
-    "plaintext-justified": 14905,
+    "plaintext-justified": 14909,
     "encrypted": 95,
     "plaintext-debt": 5613,
     "hashed": 266,
@@ -51864,6 +51864,26 @@
     "O1",
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "signature_encrypted_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational shadow lifecycle timestamp."
+   ],
+   "signature_encrypted_payload_format": [
+    "O1",
+    "plaintext-justified",
+    "Fixed authenticated signature format; no content."
+   ],
+   "signature_encrypted_storage_key": [
+    "O1",
+    "plaintext-justified",
+    "Opaque random authenticated signature shadow pointer; no bearer or public download."
+   ],
+   "signature_size_bytes": [
+    "O1",
+    "plaintext-justified",
+    "Actual bounded PNG byte count."
    ],
    "signature_storage_key": [
     "S2",

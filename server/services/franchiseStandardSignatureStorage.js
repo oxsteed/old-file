@@ -1,4 +1,5 @@
 'use strict';
+const encryption=require('../security/franchiseStandardSignatureEncryption');
 const db=require('../db');
 const storage=require('../utils/storage');
 const {enqueueStorageDeletion,refreshStagedUploadReservation}=require('./storageCleanupService');
@@ -23,4 +24,7 @@ async function put(client,reservation,bytes){
 async function refresh(reservation){
  if(reservation&&SOURCE.test(reservation.key))await refreshStagedUploadReservation(reservation.key,REASON,{client:db});
 }
-module.exports={reserve,put,refresh};
+async function stageShadow({row,bytes,client}){
+ return encryption.stageShadow({row,bytes,client,storage,queue:enqueueStorageDeletion});
+}
+module.exports={reserve,put,refresh,stageShadow};
