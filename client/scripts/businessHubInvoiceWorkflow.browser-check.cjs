@@ -104,7 +104,7 @@ test('Business Hub invoice safe workflows: read-only roles, honest loading, auth
   if(p==='/api/businesses/202/invoices/reader/payments')return matchingFailure?fail():json({invoice:{id:'reader',status:'draft',currencyCode:'USD',amountPaid:0},payments:[{id:'match1',paymentType:'manual_reference',paymentReference:'Fixture read link',amount:10,currencyCode:'USD'}],linkedTotal:10,remaining:14.68,fullyMatched:false,matchingAmountsAvailable:true});
   if(p==='/api/businesses/301/invoices'){if(ownerInvoiceDelay)await new Promise(r=>setTimeout(r,750));return invoiceFailure?fail():json(pageData(ownerEmpty?[]:[row('draft'),row('sent','sent'),row('paid','paid'),row('retained','draft',{sent_at:'2026-12-27T00:00:00Z'})]));}
   if(/^\/api\/businesses\/(301|202)\/invoices\/(draft|sent|reader)$/.test(p)){
-    const id=p.split('/').pop(),biz=p.split('/')[3];if(detailDelay)await new Promise(r=>setTimeout(r,750));if(detailFailure)return fail();
+    const id=p.split('/').pop(),biz=p.split('/')[3];if(detailDelay)await new Promise(r=>setTimeout(r,typeof detailDelay==='number'?detailDelay:750));if(detailFailure)return fail();
     const inv=row(id,id==='sent'?'sent':'draft',{business_id:biz,invoice_tax_rate:'0.00',notes:'Fixture note',line_items:[{description:'Authoritative first line',quantity:2,unit_price:12.34,type:'item',amount:24.68},{description:'Authoritative discount',quantity:1,unit_price:1,type:'discount',amount:1}]});
     return json({invoice:inv});
   }
@@ -221,6 +221,26 @@ test('Business Hub invoice safe workflows: read-only roles, honest loading, auth
  await newDialog.getByRole('button',{name:'Close',exact:true}).click();
  await page.getByRole('alertdialog').getByRole('button',{name:'Discard changes',exact:true}).click();
  await newDialog.waitFor({state:'hidden'});
+ assert.equal(writes.length,3);
+
+ // The loading dialog now offers both Close and Cancel. Verify the exact
+ // keyboard cycle in a controlled, delayed synthetic detail request.
+ detailDelay=3000;
+ await edit.click();
+ const loading=page.getByRole('dialog',{name:'Loading workspace…',exact:true});
+ await loading.waitFor();
+ const loadingCancel=loading.getByRole('button',{name:'Cancel',exact:true});
+ const loadingClose=loading.getByRole('button',{name:'Close',exact:true});
+ await loadingCancel.focus();
+ await page.keyboard.press('Tab');assert.equal(await loadingClose.evaluate(el=>el===document.activeElement),true);
+ await page.keyboard.press('Tab');assert.equal(await loadingCancel.evaluate(el=>el===document.activeElement),true);
+ await page.keyboard.press('Shift+Tab');assert.equal(await loadingClose.evaluate(el=>el===document.activeElement),true);
+ await page.keyboard.press('Escape');await loading.waitFor({state:'hidden'});
+ // Clean backdrop click closes without activating the underlying workspace.
+ await page.getByRole('button',{name:'+ New Invoice',exact:true}).click();
+ const backdropDialog=page.getByRole('dialog',{name:'New Invoice',exact:true});await backdropDialog.waitFor();
+ const backdropBounds=await backdropDialog.boundingBox();assert.ok(backdropBounds.x>5&&backdropBounds.y>5);
+ await page.mouse.click(5,5);await backdropDialog.waitFor({state:'hidden'});
  assert.equal(writes.length,3);
 
  // Explicit route switch while authoritative detail is in flight.

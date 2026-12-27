@@ -87,8 +87,21 @@ export default function BusinessWorkspaceDialog({ title, children, onClose, busy
   }, []);
   return (
     <div ref={overlay} className="bh-modal-overlay bh-workspace-dialog"
-      onPointerDown={event => { backdropStart.current = event.target === event.currentTarget; }}
-      onClick={event => { if (event.target === event.currentTarget && backdropStart.current) dismiss(); backdropStart.current = false; }}>
+      onPointerDown={event => { backdropStart.current = event.isPrimary && event.button === 0 && event.target === event.currentTarget; }}
+      onPointerCancel={() => { backdropStart.current = false; }}
+      onPointerUp={event => {
+        const backdrop = backdropStart.current && event.isPrimary && event.button === 0 && event.target === event.currentTarget;
+        backdropStart.current = false;
+        if (backdrop) {
+          event.preventDefault();
+          event.stopPropagation();
+          // Supplementary pointer dismissal; keyboard users have the
+          // explicit close/cancel buttons and Escape inside the dialog.
+          // Let the pointer gesture finish before unmounting the overlay.
+          const element = overlay.current;
+          setTimeout(() => { if (overlay.current === element && element?.isConnected) dismiss(); }, 0);
+        }
+      }}>
       <div ref={panel} className="bh-modal" role="dialog" tabIndex={-1} aria-modal={confirmDiscard ? undefined : true} aria-labelledby={`${dialogId}-title`} aria-busy={busy || undefined}>
         <header className="bh-dialog-header" aria-hidden={confirmDiscard || undefined}>
           <h2 id={`${dialogId}-title`} ref={heading} tabIndex={-1}>{title}</h2>
