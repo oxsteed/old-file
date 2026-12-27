@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useMemo, useRef, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useMemo, useRef, useLayoutEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { trapMediaDialogFocus } from './mediaDialogFocus';
@@ -24,8 +24,15 @@ export function MediaGuestGateProvider({ children }) {
   const [returnTo, setReturnTo] = useState('/media');
   const dialog = useRef(null);
   const trigger = useRef(null);
-  useEffect(() => {
-    if (!open) return undefined;
+  useLayoutEffect(() => {
+    if (!open) {
+      const target = trigger.current;
+      trigger.current = null;
+      // The dialog has just unmounted. Restore before paint, rather than
+      // leaving keyboard focus on the document until an arbitrary frame.
+      if (target?.isConnected) target.focus?.();
+      return undefined;
+    }
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     const handleKey = event => {
@@ -33,12 +40,10 @@ export function MediaGuestGateProvider({ children }) {
       trapMediaDialogFocus(event, dialog.current);
     };
     document.addEventListener('keydown', handleKey);
-    const frame = requestAnimationFrame(() => dialog.current?.querySelector('button')?.focus());
+    dialog.current?.querySelector('button')?.focus();
     return () => {
       document.body.style.overflow = previousOverflow;
       document.removeEventListener('keydown', handleKey);
-      cancelAnimationFrame(frame);
-      requestAnimationFrame(() => trigger.current?.focus?.());
     };
   }, [open]);
 
@@ -54,7 +59,7 @@ export function MediaGuestGateProvider({ children }) {
     <MediaGuestGateContext.Provider value={value}>
       {children}
       {open && (
-        <div className="media-verification-dialog media-guest-dialog" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setOpen(false); }}>
+        <div className="media-verification-dialog media-guest-dialog" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) { event.preventDefault(); setOpen(false); } }}>
           <div ref={dialog} className="media-verification-form" role="dialog" aria-modal="true" aria-labelledby="media-guest-sign-in-title">
             <button type="button" className="media-dialog-close" onClick={() => setOpen(false)} aria-label={t('media.shell.close')} data-track="ui.58c7594604.1">
               <span aria-hidden="true">×</span>

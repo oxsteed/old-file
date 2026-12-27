@@ -29,6 +29,7 @@ test('init issues CA + SAN leaves, check passes, rotate keeps CA, re-init refuse
   assert.match(check, /ok postgres\.crt covers postgres/);
   assert.match(check, /ok redis\.crt covers redis/);
   assert.throws(() => run(['check', dir, 'other-host', 'redis'], { stdio: 'pipe' }));
+  assert.throws(() => run(['check', dir, 'postgre', 'redis'], { stdio: 'pipe' }), 'a prefix of a DNS SAN is not a match');
 
   const caBefore = fs.readFileSync(path.join(dir, 'ca.crt'), 'utf8');
   const leafBefore = fs.readFileSync(path.join(dir, 'postgres.crt'), 'utf8');
