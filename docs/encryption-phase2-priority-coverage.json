@@ -1,15 +1,15 @@
 {
-  "asOf": "2026-12-27T05:05:00Z",
-  "verifiedDefault": "a98ea147ffd556b1358ff1c4d4d32b6bc1f707a3",
-  "referenceLocalWave": "272913b21317f8c349a6057ae2e75ed391cb6587",
+  "asOf": "2026-12-27T06:35:00Z",
+  "verifiedDefault": "1573c4ecdaba62ae15b1d7aa5b5c4dee68e53e9e",
+  "referenceLocalWave": "ebcf76233",
   "registryDebtBaseline": 5613,
   "scope": "Only the four exact priority phase tags. Staging or proof does not count as encrypted production, historical data swept, plaintext retired or full writer/read coverage. Status no-stage-mapped means no prepared stage identified by this audit, not an assertion the field is used or should be encrypted unchanged.",
   "counts": {
     "phase2-address": {
       "total": 130,
-      "codeOrArchive": 2,
+      "codeOrArchive": 9,
       "proofOnly": 0,
-      "noStageMapped": 128
+      "noStageMapped": 121
     },
     "phase2-background": {
       "total": 7,
@@ -19,15 +19,15 @@
     },
     "phase2-payroll-payout": {
       "total": 27,
-      "codeOrArchive": 5,
+      "codeOrArchive": 6,
       "proofOnly": 0,
-      "noStageMapped": 22
+      "noStageMapped": 21
     },
     "phase2-identity-tax": {
       "total": 18,
-      "codeOrArchive": 4,
-      "proofOnly": 4,
-      "noStageMapped": 10
+      "codeOrArchive": 9,
+      "proofOnly": 9,
+      "noStageMapped": 0
     }
   },
   "fields": [
@@ -115,9 +115,9 @@
     {
       "column": "public.business_clients.address_line",
       "phase": "phase2-address",
-      "status": "staged-code",
-      "pr": "#1492",
-      "reviewedRef": "023768f6e"
+      "status": "code-on-default-source-off",
+      "pr": "#1541",
+      "reviewedRef": "1573c4ecd"
     },
     {
       "column": "public.business_clients.postal_code",
@@ -215,16 +215,16 @@
     {
       "column": "public.career_openings.background_check_package",
       "phase": "phase2-background",
-      "status": "staged-code",
-      "pr": "#1496",
-      "reviewedRef": "69de7686d"
+      "status": "code-on-default-source-off",
+      "pr": "#1541",
+      "reviewedRef": "1573c4ecd"
     },
     {
       "column": "public.career_openings.background_check_reason",
       "phase": "phase2-background",
-      "status": "staged-code",
-      "pr": "#1496",
-      "reviewedRef": "69de7686d"
+      "status": "code-on-default-source-off",
+      "pr": "#1541",
+      "reviewedRef": "1573c4ecd"
     },
     {
       "column": "public.career_openings.compensation_max",
@@ -249,22 +249,31 @@
     {
       "column": "public.credit_payout_destinations.bank_name",
       "phase": "phase2-payroll-payout",
-      "status": "no-stage-mapped"
+      "status": "staged-code",
+      "pr": "local wave14",
+      "reviewedRef": "6b311f1ba",
+      "note": "Bank display shadow only; legacy fallback routing and bank_code untouched."
     },
     {
       "column": "public.credit_sanctions_custom_entries.birth_dates",
       "phase": "phase2-identity-tax",
-      "status": "no-stage-mapped"
+      "status": "staged-code",
+      "pr": "#1549",
+      "reviewedRef": "2957c5997"
     },
     {
       "column": "public.credit_sanctions_list_entries.birth_dates",
       "phase": "phase2-identity-tax",
-      "status": "no-stage-mapped"
+      "status": "staged-code",
+      "pr": "#1549",
+      "reviewedRef": "2957c5997"
     },
     {
       "column": "public.credit_sanctions_screening_matches.birth_dates",
       "phase": "phase2-identity-tax",
-      "status": "no-stage-mapped"
+      "status": "staged-code",
+      "pr": "#1543",
+      "reviewedRef": "2c167ac88"
     },
     {
       "column": "public.credit_saved_payment_methods.bank_name",
@@ -296,9 +305,9 @@
     {
       "column": "public.customer_saved_locations.address",
       "phase": "phase2-address",
-      "status": "staged-code",
-      "pr": "#1484 in #1521",
-      "reviewedRef": "055cc5306"
+      "status": "code-on-default-source-off",
+      "pr": "#1521",
+      "reviewedRef": "0688e06"
     },
     {
       "column": "public.delivery_geofences.center_lat",
@@ -380,17 +389,23 @@
     {
       "column": "public.direct_customer_locations.address_line1",
       "phase": "phase2-address",
-      "status": "no-stage-mapped"
+      "status": "staged-code",
+      "pr": "#1534",
+      "reviewedRef": "2976c5894"
     },
     {
       "column": "public.direct_customer_locations.address_line2",
       "phase": "phase2-address",
-      "status": "no-stage-mapped"
+      "status": "staged-code",
+      "pr": "#1534",
+      "reviewedRef": "2976c5894"
     },
     {
       "column": "public.direct_customer_locations.postal_code",
       "phase": "phase2-address",
-      "status": "no-stage-mapped"
+      "status": "staged-code",
+      "pr": "#1534",
+      "reviewedRef": "2976c5894"
     },
     {
       "column": "public.direct_geocode_cache.lat",
@@ -425,7 +440,10 @@
     {
       "column": "public.discover_search_alerts.last_signature",
       "phase": "phase2-identity-tax",
-      "status": "no-stage-mapped"
+      "status": "proof-only",
+      "pr": "#1533 operational classification review",
+      "reviewedRef": "3fffda027",
+      "note": "Operational digest/scanner label audit only; no encryption or reclassification; owner classification decision needed."
     },
     {
       "column": "public.discover_search_alerts.lat",
@@ -480,7 +498,9 @@
     {
       "column": "public.franchise_standard_acknowledgments.signature_storage_key",
       "phase": "phase2-identity-tax",
-      "status": "no-stage-mapped"
+      "status": "staged-code",
+      "pr": "local wave13",
+      "reviewedRef": "66121c5f6"
     },
     {
       "column": "public.geo_postal_centroids.lat",
@@ -590,7 +610,10 @@
     {
       "column": "public.msg_media_scan_records.signature",
       "phase": "phase2-identity-tax",
-      "status": "no-stage-mapped"
+      "status": "proof-only",
+      "pr": "#1533 operational classification review",
+      "reviewedRef": "3fffda027",
+      "note": "Operational digest/scanner label audit only; no encryption or reclassification; owner classification decision needed."
     },
     {
       "column": "public.oxsteed_credit_cards.shipping_address",
@@ -640,9 +663,9 @@
     {
       "column": "public.platform_feature_licenses.license_number",
       "phase": "phase2-identity-tax",
-      "status": "staged-code",
-      "pr": "#1497",
-      "reviewedRef": "a49e4720e"
+      "status": "code-on-default-source-off",
+      "pr": "#1541",
+      "reviewedRef": "1573c4ecd"
     },
     {
       "column": "public.pooled_order_participants.destination_address",
@@ -744,9 +767,9 @@
     {
       "column": "public.restaurant_pay_run_lines.hourly_wage_cents",
       "phase": "phase2-payroll-payout",
-      "status": "staged-code",
-      "pr": "#1489",
-      "reviewedRef": "5cf8af247"
+      "status": "code-on-default-source-off",
+      "pr": "#1532",
+      "reviewedRef": "0bbc42fa4"
     },
     {
       "column": "public.restaurant_pay_run_lines.overtime_wages_cents",
@@ -786,7 +809,9 @@
     {
       "column": "public.restaurant_sop_acknowledgements.signature_storage_key",
       "phase": "phase2-identity-tax",
-      "status": "no-stage-mapped"
+      "status": "staged-code",
+      "pr": "local wave13",
+      "reviewedRef": "6c3dc143d"
     },
     {
       "column": "public.safety_sos_events.lat",
@@ -806,7 +831,10 @@
     {
       "column": "public.sessions.ip_address",
       "phase": "phase2-address",
-      "status": "no-stage-mapped"
+      "status": "staged-code",
+      "pr": "local wave12; #1546/#1548",
+      "reviewedRef": "1ce63409b",
+      "note": "Exact session context shadow and strict reader staged; fresh authentication and owner proof separately gated."
     },
     {
       "column": "public.supplier_profiles.address",
@@ -841,7 +869,9 @@
     {
       "column": "public.trades_diagnostic_requests.service_address",
       "phase": "phase2-address",
-      "status": "no-stage-mapped"
+      "status": "staged-code",
+      "pr": "local wave13",
+      "reviewedRef": "6a03cb5b6"
     },
     {
       "column": "public.two_factor_audit_log.ip_address",
@@ -851,7 +881,9 @@
     {
       "column": "public.user_homes.address",
       "phase": "phase2-address",
-      "status": "no-stage-mapped"
+      "status": "staged-code",
+      "pr": "#1537",
+      "reviewedRef": "58c2eaebc"
     },
     {
       "column": "public.user_homes.lat",
@@ -876,16 +908,16 @@
     {
       "column": "public.user_legal_acceptances.signature_first_name",
       "phase": "phase2-identity-tax",
-      "status": "staged-code",
-      "pr": "#1502",
-      "reviewedRef": "2e707b407"
+      "status": "code-on-default-source-off",
+      "pr": "#1541",
+      "reviewedRef": "1573c4ecd"
     },
     {
       "column": "public.user_legal_acceptances.signature_last_name",
       "phase": "phase2-identity-tax",
-      "status": "staged-code",
-      "pr": "#1502",
-      "reviewedRef": "2e707b407"
+      "status": "code-on-default-source-off",
+      "pr": "#1541",
+      "reviewedRef": "1573c4ecd"
     },
     {
       "column": "public.user_login_history.ip_address",
@@ -910,16 +942,16 @@
     {
       "column": "public.users.background_check_id",
       "phase": "phase2-background",
-      "status": "archive-stage",
-      "pr": "#1491",
-      "reviewedRef": "30f3fd0ae"
+      "status": "archive-on-default-source-off",
+      "pr": "#1532",
+      "reviewedRef": "0bbc42fa4"
     },
     {
       "column": "public.users.background_check_report_id",
       "phase": "phase2-background",
-      "status": "archive-stage",
-      "pr": "#1491",
-      "reviewedRef": "30f3fd0ae"
+      "status": "archive-on-default-source-off",
+      "pr": "#1532",
+      "reviewedRef": "0bbc42fa4"
     },
     {
       "column": "public.users.latitude",
@@ -946,7 +978,9 @@
     {
       "column": "public.w9_records.address",
       "phase": "phase2-address",
-      "status": "no-stage-mapped"
+      "status": "staged-code",
+      "pr": "#1529",
+      "reviewedRef": "979207029"
     },
     {
       "column": "public.w9_records.ip_address",
@@ -973,17 +1007,26 @@
     {
       "column": "public.work_agreement_change_orders.decider_signature_data",
       "phase": "phase2-identity-tax",
-      "status": "no-stage-mapped"
+      "status": "proof-only",
+      "pr": "#1533",
+      "reviewedRef": "3fffda027",
+      "note": "Existing encrypted evidence coverage and independent owner proof; no production proof."
     },
     {
       "column": "public.work_agreement_change_orders.proposer_signature_data",
       "phase": "phase2-identity-tax",
-      "status": "no-stage-mapped"
+      "status": "proof-only",
+      "pr": "#1533",
+      "reviewedRef": "3fffda027",
+      "note": "Existing encrypted evidence coverage and independent owner proof; no production proof."
     },
     {
       "column": "public.work_agreement_signatures.signature_data",
       "phase": "phase2-identity-tax",
-      "status": "no-stage-mapped"
+      "status": "proof-only",
+      "pr": "#1533",
+      "reviewedRef": "3fffda027",
+      "note": "Existing encrypted evidence coverage and independent owner proof; no production proof."
     }
   ]
 }
