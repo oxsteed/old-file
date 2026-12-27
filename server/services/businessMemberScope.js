@@ -21,10 +21,11 @@
 const pool = require('../db');
 const permissionsService = require('./permissionsService');
 
-async function resolveMemberScopes(userId) {
+async function resolveMemberScopes(userId, { client = pool, fresh = false } = {}) {
   const scopes = new Map();
   if (!userId) return scopes;
-  const { rows } = await pool.query(
+  const clock = client === pool ? 'NOW()' : 'statement_timestamp()';
+  const lookup = client.query(
     `SELECT b.id AS business_id, 'owner' AS role, NULL::bigint AS membership_id
        FROM businesses b
       WHERE b.user_id = $1 AND b.is_active = TRUE
@@ -33,10 +34,11 @@ async function resolveMemberScopes(userId) {
        FROM business_members bm
        JOIN businesses b ON b.id = bm.business_id AND b.is_active = TRUE
       WHERE bm.member_id = $1 AND bm.status = 'active'
-        AND (bm.access_valid_until IS NULL OR bm.access_valid_until > NOW())
-        AND (bm.expires_at IS NULL OR bm.expires_at > NOW())`,
+        AND (bm.access_valid_until IS NULL OR bm.access_valid_until > ${clock})
+        AND (bm.expires_at IS NULL OR bm.expires_at > ${clock})`,
     [userId],
-  ).catch(() => ({ rows: [] }));
+  );
+  const { rows } = client === pool ? await lookup.catch(() => ({ rows: [] })) : await lookup;
   for (const row of rows) {
     const businessId = Number(row.business_id);
     if (!Number.isFinite(businessId)) continue;
@@ -44,11 +46,13 @@ async function resolveMemberScopes(userId) {
     if (scopes.has(businessId) && scopes.get(businessId).role === 'owner') continue;
     let permissions = new Set();
     try {
-      const resolved = await permissionsService.getEffectivePermissions({
-        businessId, userId, role: row.role, membershipId: row.membership_id,
-      });
+      const context = { businessId, userId, role: row.role, membershipId: row.membership_id };
+      const resolved = client === pool && !fresh
+        ? await permissionsService.getEffectivePermissions(context)
+        : await permissionsService.getEffectivePermissions(context, { client, fresh: true });
       permissions = resolved.permissions || new Set();
-    } catch (_) {
+    } catch (error) {
+      if (client !== pool) throw error;
       permissions = new Set();
     }
     scopes.set(businessId, {
@@ -91,9 +95,9 @@ async function resolveMessageBusinessIds(userId, action = 'view') {
 }
 
 /** True when the member may open one business customer thread. */
-async function canAccessBusinessThread(userId, businessId, { assignedHelperId = null, action = 'view' } = {}) {
+async function canAccessBusinessThread(userId, businessId, { assignedHelperId = null, action = 'view', client = pool, fresh = false } = {}) {
   if (!userId || !businessId) return false;
-  const scopes = await resolveMemberScopes(userId);
+  const scopes = await resolveMemberScopes(userId, { client, fresh });
   const scope = scopes.get(Number(businessId));
   const level = messageScopeFor(scope, action);
   if (level === 'all') return true;
@@ -181,10 +185,10 @@ function businessHelperPartySql({ alias, userParam, action = 'view' }) {
 }
 
 // JS form for rows already loaded: same rule as businessHelperPartySql.
-async function helperPartyAllowed(userId, row, action = 'view') {
+async function helperPartyAllowed(userId, row, action = 'view', { client = pool, fresh = false } = {}) {
   if (!row || !userId || String(row.helper_id) !== String(userId)) return false;
   if (row.business_id == null) return true;
-  return canAccessBusinessThread(userId, row.business_id, { assignedHelperId: row.helper_id, action });
+  return canAccessBusinessThread(userId, row.business_id, { assignedHelperId: row.helper_id, action, client, fresh });
 }
 
 module.exports = {
