@@ -1,7 +1,7 @@
 const { randomBytes } = require('node:crypto');
 const db = require('../db');
 const { userContactRead: contactRead } = require('../security/userContactRead');
-const { acceptedInviteContactBindings, VERIFIED_ACCEPTED_INVITE_JOIN } = require('../services/franchiseInviteContactLookup');
+const { acceptedInviteContactBindings, displayInviteContactBindings, VERIFIED_ACCEPTED_INVITE_JOIN, VERIFIED_INVITE_DISPLAY_JOIN } = require('../services/franchiseInviteContactLookup');
 const OWNER_CONTACTS = [
   { alias: 'owner', prefix: 'owner', fields: { email: 'owner_email' }, deleted: 'null' },
   { alias: 'launch_requester', prefix: 'launch', fields: { email: 'launch_requested_by_email' }, deleted: 'null' },
@@ -14,6 +14,9 @@ const LOCATION_MANAGER_CONTACT = [{ alias: 'u', prefix: 'manager', fields: { ema
 const REVIEWER_CONTACT = [{ alias: 'u', prefix: 'reviewer', fields: { email: 'reviewer_email' }, deleted: 'null' }];
 const TRAINING_CONTACT = [{ alias: 'u', prefix: 'assignee', fields: { email: 'assignee_email' }, deleted: 'null' }];
 const ANNOUNCEMENT_CONTACT = [{ alias: 'u', prefix: 'creator', fields: { email: 'created_by_email' }, deleted: 'null' }];
+const INVITER_CONTACT = [{ alias: 'u', prefix: 'inviter', fields: { email: 'invited_by_email' }, deleted: 'null' }];
+const SIGNER_CONTACT = [{ alias: 'u', prefix: 'signer', fields: { email: 'email' } }];
+const BY_ID_CONTACT = [{ alias: 'users', prefix: 'user', fields: { email: 'email' }, deleted: 'null' }];
 const ACK_CONTACT = [{ alias: 'u', prefix: 'ack', fields: { email: 'user_email' }, deleted: 'null' }];
 const logger = require('../utils/logger');
 const countriesUtil = require('../utils/countries');
@@ -902,20 +905,21 @@ async function fetchTerritoryOpeningTeam(applicationId) {
 // operator/HQ viewers of this list; the token is useless to anyone but
 // the invitee, whose account email must match at accept.
 async function fetchTerritoryInvitations(applicationId, { includeInviteLink = false } = {}) {
+  const bindings = contactRead.encrypted ? await displayInviteContactBindings(db, applicationId) : [];
   const { rows } = await db.query(
     `SELECT i.id, i.application_id, i.email, i.role, i.status,
             i.invited_by, i.expires_at, i.responded_at, i.created_at,
             i.invite_token,
-            u.email AS invited_by_email,
+            ${contactRead.encrypted ? contactRead.projectJoined(INVITER_CONTACT) : 'u.email AS invited_by_email'},
             iu.id AS invitee_user_id
        FROM franchise_territory_invitations i
        LEFT JOIN users u ON u.id = i.invited_by
-       LEFT JOIN users iu ON lower(iu.email) = lower(i.email)
+       ${contactRead.encrypted ? VERIFIED_INVITE_DISPLAY_JOIN : 'LEFT JOIN users iu ON lower(iu.email) = lower(i.email)'}
       WHERE i.application_id = $1
       ORDER BY i.created_at DESC, i.id DESC`,
-    [applicationId]
+    [applicationId, ...bindings]
   );
-  return rows.map((row) => {
+  return rows.map(row => contactRead.hydrateJoined(row, INVITER_CONTACT)).map((row) => {
     const { invite_token, ...rest } = row;
     const outstanding = row.status === 'invited'
       && (!row.expires_at || new Date(row.expires_at).getTime() > Date.now());
@@ -2295,7 +2299,7 @@ async function updateFranchiseApplication(req, res) {
 
       if (ownerUserId !== undefined) {
         const ownerResult = await client.query(
-          `SELECT id, email FROM users
+          `SELECT id, ${contactRead.project(['email'])} FROM users
             WHERE id = $1 AND is_active = TRUE AND deleted_at IS NULL`,
           [ownerUserId]
         );
@@ -2306,7 +2310,7 @@ async function updateFranchiseApplication(req, res) {
             code: 'franchise_owner_unavailable',
           });
         }
-        newOwnerEmail = ownerResult.rows[0].email || null;
+        newOwnerEmail = contactRead.hydrate(ownerResult.rows[0], ['email']).email || null;
       }
 
       const before = await client.query(
@@ -3050,7 +3054,7 @@ async function signFranchiseAgreement(req, res) {
       const { rows: appRows } = await client.query(
         `SELECT fa.id, fa.applicant_user_id, fa.owner_user_id, fa.agreement_status,
                 fa.status,
-                u.first_name, u.last_name, u.email
+                u.first_name, u.last_name, ${contactRead.encrypted ? contactRead.projectJoined(SIGNER_CONTACT) : 'u.email'}
            FROM franchise_applications fa
            LEFT JOIN users u ON u.id = $2
           WHERE fa.id = $1
@@ -3115,6 +3119,8 @@ async function signFranchiseAgreement(req, res) {
           code: 'franchise_agreement_already_signed',
         });
       }
+      const signerEmail = contactRead.hydrateJoined(application, SIGNER_CONTACT).email;
+      if (contactRead.encrypted && !signerEmail) throw new Error('User contact read unavailable');
       await client.query(
         `UPDATE franchise_agreements
             SET signed_by_name = $2,
@@ -3122,7 +3128,7 @@ async function signFranchiseAgreement(req, res) {
                 signed_at = NOW(),
                 updated_at = NOW()
           WHERE id = $1`,
-        [agreementRows[0].id, signedByName, application.email]
+        [agreementRows[0].id, signedByName, signerEmail]
       );
       await client.query(
         `UPDATE franchise_applications
@@ -5999,15 +6005,18 @@ async function createTerritoryInvitationCore(client, { applicationId, email, rol
 // the same rule G-6/G-7 uses for named-only booking recipients.
 async function deliverTerritoryInvitation({ applicationId, inviteId, email, role, token, invitedBy }) {
   try {
-    const { rows: [invitee] } = await db.query(
-      'SELECT id FROM users WHERE lower(email) = lower($1) AND deleted_at IS NULL',
-      [email]
+    const lookup = contactRead.emailLookup(email, { legacyLower: true, legacyLowerValue: true });
+    const { rows: [inviteeRow] } = await db.query(
+      `SELECT id${contactRead.encrypted ? `, ${contactRead.project(['email'])}` : ''} FROM users WHERE ${contactRead.encrypted ? lookup.where : 'lower(email) = lower($1)'}${contactRead.encrypted ? '' : ' AND deleted_at IS NULL'}`,
+      lookup.params
     );
+    const invitee = contactRead.encrypted ? contactRead.hydrate(inviteeRow, ['email'], { matchedEmail: email }) : inviteeRow;
     if (!invitee) return { delivered: false, reason: 'no_account' };
-    const { rows: [inviter] } = await db.query(
-      'SELECT first_name, last_name, email FROM users WHERE id = $1',
+    const { rows: [inviterRow] } = await db.query(
+      `SELECT first_name, last_name, ${contactRead.encrypted ? contactRead.projectJoined(BY_ID_CONTACT) : 'email'} FROM users WHERE id = $1`,
       [invitedBy]
     );
+    const inviter = contactRead.hydrateJoined(inviterRow, BY_ID_CONTACT);
     const inviterName = [inviter?.first_name, inviter?.last_name].filter(Boolean).join(' ')
       || inviter?.email || 'OxSteed';
     const result = await sendNotification({
@@ -7544,12 +7553,8 @@ async function escalateTerritoryTicket(client, applicationId, ticketId, actorId,
     'UPDATE support_conversations SET priority = $1, updated_at = NOW() WHERE id = $2',
     [priorityAfter, ticket.id]
   );
-  const { rows: actorRows } = await client.query(
-    'SELECT first_name, last_name, email FROM users WHERE id = $1', [actorId]
-  );
-  const actor = actorRows[0] || {};
-  const actorName = [actor.first_name, actor.last_name].filter(Boolean).join(' ')
-    || actor.email || 'Headquarters';
+  // The old actor contact was read but never used in the escalation body.
+  if (!contactRead.encrypted) await client.query('SELECT first_name, last_name, email FROM users WHERE id = $1', [actorId]);
   await client.query(
     `INSERT INTO support_conversation_messages
        (conversation_id, sender_id, content, message_type, is_agent)
@@ -9001,10 +9006,10 @@ async function createPolicyQuestionCore(client, applicationId, actorId, {
   subject, question, locationId, standardId, priority,
 }) {
   const { rows: actorRows } = await client.query(
-    'SELECT first_name, last_name, email FROM users WHERE id = $1',
+    `SELECT first_name, last_name, ${contactRead.encrypted ? contactRead.projectJoined(BY_ID_CONTACT) : 'email'} FROM users WHERE id = $1`,
     [actorId]
   );
-  const actor = actorRows[0] || {};
+  const actor = contactRead.hydrateJoined(actorRows[0], BY_ID_CONTACT) || {};
   const name = [actor.first_name, actor.last_name].filter(Boolean).join(' ') || actor.email || 'Franchise operator';
   const created = await createSupportCase(client, {
     userId: actorId,

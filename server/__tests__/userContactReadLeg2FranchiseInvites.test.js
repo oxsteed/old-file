@@ -82,3 +82,9 @@ test('location manager assignment rejects nonmember and corrupt invite identity 
   useFixture(false);const missing=res();await franchise.assignLocationManagerAsAdmin(req,missing);expect(missing.status).toHaveBeenCalledWith(404);const check=mockQuery.mock.calls.find(([sql])=>sql.includes('JOIN users u ON u.id = $2 AND u.email_blind_index'));expect(check[1]).toEqual([app,candidate.id,email,candidate.email_blind_index]);expect(check[0]).toContain("i.status = 'accepted'");expect(mockQuery.mock.calls.some(([sql])=>sql.includes('INSERT INTO franchise_location_managers'))).toBe(false);
   resetMocks();useFixture(true);const invalid=res();await franchise.assignLocationManagerAsAdmin(req,invalid);expect(invalid.status).toHaveBeenCalledWith(500);expect(mockQuery.mock.calls.some(([sql])=>sql.includes('INSERT INTO franchise_location_managers'))).toBe(false);expect(sendNotification).not.toHaveBeenCalled();
 });
+
+test('all-status invitation display resolves an exact current identity, but does not confer accepted membership', async () => {
+  const {displayInviteContactBindings,VERIFIED_INVITE_DISPLAY_JOIN}=require('../services/franchiseInviteContactLookup');const user=fixture();
+  mockQuery.mockResolvedValueOnce({rows:[{id:invitation,email}]}).mockResolvedValueOnce({rows:[user]});
+  const b=await displayInviteContactBindings({query:mockQuery},app);expect(b).toEqual([[invitation],[email.toUpperCase()],[user.email_blind_index],[user.id]]);expect(mockQuery.mock.calls[0][0]).not.toContain("status = 'accepted'");expect(mockQuery.mock.calls[1][0]).not.toContain("i.status = 'accepted'");expect(VERIFIED_INVITE_DISPLAY_JOIN).toContain('LEFT JOIN users iu ON iu.id = v.user_id AND iu.email_blind_index = v.contact_index AND iu.deleted_at IS NULL');
+});
