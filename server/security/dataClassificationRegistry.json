@@ -9,18 +9,18 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1719,
-   "columns": 20970,
+   "tables": 1720,
+   "columns": 20973,
    "jsonbColumns": 553,
    "byClass": {
-    "O1": 14959,
+    "O1": 14960,
     "S1": 340,
     "S3": 4508,
-    "S2": 1163
+    "S2": 1165
    },
    "byProtection": {
-    "plaintext-justified": 14959,
-    "encrypted": 119,
+    "plaintext-justified": 14960,
+    "encrypted": 121,
     "plaintext-debt": 5613,
     "hashed": 276,
     "never-stored": 3
@@ -112758,6 +112758,23 @@
     "O1",
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.user_profile_street_private": {
+   "address_line1_encrypted": [
+    "S2",
+    "encrypted",
+    "Source-disabled exact profile street typed null/string with user UUID and field AAD"
+   ],
+   "address_line2_encrypted": [
+    "S2",
+    "encrypted",
+    "Source-disabled exact optional profile street typed null/string with user UUID and field AAD"
+   ],
+   "user_id": [
+    "O1",
+    "plaintext-justified",
+    "Operational profile UUID FK and exact street sidecar scope"
    ]
   },
   "public.user_reports": {

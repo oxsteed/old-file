@@ -16,6 +16,7 @@ const { issueBearerToken, bearerTokenCandidates } = require('../security/bearerT
 const { blindIndex } = require('../utils/blindIndex');
 const { generateUserId, userContactColumns } = require('../security/contactFields');
 const { finishUserContactSuccessorWrite, runUserContactSourceWrite } = require('../security/userContactSuccessor');
+const { afterStreetWrite } = require('../security/userProfileStreetEncryption');
 const { trialDefaults, hasProAccess } = require('../utils/trial');
 const { validate, rules } = require('../utils/validate');
 const { assertRegistrationsOpen } = require('../middleware/maintenanceGate'); // Review P3-7-F07
@@ -441,6 +442,7 @@ async function verifyOTP(req, res) {
 
       userId = userResult.rows[0].id;
       await finishUserContactSuccessorWrite(client, contact, userId);
+      await afterStreetWrite(client,{id:userId,expected:{address_line1:addr1,address_line2:null}});
 
       const { rows: hpUpsertRows } = await client.query(
         `INSERT INTO helper_profiles (user_id, tier, is_listed, service_city, service_state, service_zip, created_at, updated_at)
