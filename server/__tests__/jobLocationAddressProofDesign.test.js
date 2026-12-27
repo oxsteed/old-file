@@ -30,7 +30,7 @@ if(socket&&!native)throw Error('Explicit private synthetic fixture socket requir
   mockQuery.mockImplementation(query);mockConnect.mockImplementation(()=>pool.connect());
  });
  afterEach(async()=>{if(pool)await pool.end();});
- test('actual synthetic booking fallback conversion and serializer demonstrate separate description-copy privacy candidate, not live claim',async()=>{
+ test('actual synthetic booking fallback conversion keeps separately authorized address out of generated public description',async()=>{
   const bid='00000000-0000-4000-8000-000000000999',jid='00000000-0000-4000-8000-000000000888';
   await query(`CREATE TABLE booking_requests(id uuid PRIMARY KEY,status text,auto_post_on_expiry bool,customer_id uuid,expires_at timestamptz,payment_status text,payment_amount_cents int,stripe_payment_intent_id text,
    service_name text,description text,requested_date text,requested_start_time text,requested_end_time text,service_location text,
@@ -43,7 +43,7 @@ if(socket&&!native)throw Error('Explicit private synthetic fixture socket requir
    VALUES($1,'pending',TRUE,$2,NOW()-INTERVAL '1 hour','not_required','Fixture booking','Fixture description','Synthetic private service location',$3)`,[bid,owner,other]);
   const created=await booking.autoPostExpiredBooking(bid);expect(created.jobId).toBe(jid);expect(settleTerminalBookingSoon).not.toHaveBeenCalled();
   const r=(await query('SELECT * FROM jobs WHERE id=$1',[jid])).rows[0],pub=serializeJob(r,{role:'public'});
-  expect(pub).not.toHaveProperty('location_address');expect(pub.description).toContain('Service location: Synthetic private service location');
+  expect(pub).not.toHaveProperty('location_address');expect(pub.description).toBe('Fixture description');expect(pub.description).not.toContain('Synthetic private service location');
   expect(serializeJob(r,{user:{id:owner}}).location_address).toBe('Synthetic private service location');
   expect(serializeJob(r,{user:{id:other}}).location_address).toBe('Synthetic private service location');
   expect(serializeJob({...r,assigned_helper_id:driver},{user:{id:driver}})).not.toHaveProperty('location_address');
