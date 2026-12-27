@@ -9,18 +9,18 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1697,
-   "columns": 20873,
+   "tables": 1698,
+   "columns": 20878,
    "jsonbColumns": 553,
    "byClass": {
-    "O1": 14898,
+    "O1": 14901,
     "S1": 340,
     "S3": 4507,
-    "S2": 1128
+    "S2": 1130
    },
    "byProtection": {
-    "plaintext-justified": 14898,
-    "encrypted": 94,
+    "plaintext-justified": 14901,
+    "encrypted": 96,
     "plaintext-debt": 5613,
     "hashed": 265,
     "never-stored": 3
@@ -111199,6 +111199,33 @@
     "O1",
     "plaintext-justified",
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ]
+  },
+  "public.translation_request_content_envelopes": {
+   "encryption_version": [
+    "O1",
+    "plaintext-justified",
+    "Operational envelope version."
+   ],
+   "normalized_source_text_encrypted": [
+    "S2",
+    "encrypted",
+    "Staged explicit messaging DEK exact typed nullable normalized request source; row/current nullable requester/field bound; legacy retained."
+   ],
+   "request_id": [
+    "O1",
+    "plaintext-justified",
+    "Existing immutable translation request identifier/FK."
+   ],
+   "source_text_encrypted": [
+    "S2",
+    "encrypted",
+    "Staged explicit messaging DEK exact typed nullable raw request text, bound to row/current nullable requester/field; legacy retained."
+   ],
+   "updated_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational shadow verification/rotation timestamp."
    ]
   },
   "public.translation_requests": {
