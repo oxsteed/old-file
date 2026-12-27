@@ -47731,6 +47731,7 @@
     "sourcesUnavailable": "Some sources were unavailable: {{sources}}. Results may be incomplete.",
     "title": "Search",
     "description": "Search across users, jobs, messages, disputes, payments, support tickets, reviews, and bids. All searches are logged.",
+    "exactContactSearchPlaceholder": "Search text or ID, full email or phone",
     "searchPlaceholder": "Search users, jobs, disputes, payments…",
     "submit": "Search",
     "resultsFor_one": "{{count}} result for \"{{query}}\"",

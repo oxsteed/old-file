@@ -47731,6 +47731,7 @@
     "sourcesUnavailable": "Certaines sources sont indisponibles : {{sources}}. Les résultats peuvent être incomplets.",
     "title": "Recherche",
     "description": "Recherchez parmi les utilisateurs, emplois, messages, litiges, paiements, tickets de support, avis et offres. Toutes les recherches sont enregistrées.",
+    "exactContactSearchPlaceholder": "Rechercher un texte ou ID, e-mail ou téléphone complet",
     "searchPlaceholder": "Rechercher utilisateurs, emplois, litiges, paiements…",
     "submit": "Rechercher",
     "resultsFor_one": "{{count}} résultat pour « {{query}} »",

@@ -65,7 +65,7 @@
     "wildcardHint": true
   },
   "controllers/adminPermissionController.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -75,17 +75,17 @@
     "wildcardHint": true
   },
   "controllers/adminSearchController.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
   "controllers/adminSelfSettingsController.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
   "controllers/adminSessionAllowlistController.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": true,
     "wildcardHint": false
   },
@@ -375,7 +375,7 @@
     "wildcardHint": true
   },
   "controllers/diditController.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -925,7 +925,7 @@
     "wildcardHint": true
   },
   "controllers/superAdminUserController.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": false
   },
@@ -1000,7 +1000,7 @@
     "wildcardHint": true
   },
   "controllers/twoFactorController.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -1390,7 +1390,7 @@
     "wildcardHint": false
   },
   "security/bearerTokens.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": true,
     "wildcardHint": false
   },
@@ -1525,7 +1525,7 @@
     "wildcardHint": true
   },
   "services/adminAccountLifecycle.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": false
   },
@@ -1535,7 +1535,7 @@
     "wildcardHint": true
   },
   "services/adminDiditStalledService.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -1840,7 +1840,7 @@
     "wildcardHint": true
   },
   "services/contactMaskingService.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -2105,7 +2105,7 @@
     "wildcardHint": true
   },
   "services/identityVerificationService.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -2340,7 +2340,7 @@
     "wildcardHint": true
   },
   "services/oxsteedCreditCardSecurity.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -2615,7 +2615,7 @@
     "wildcardHint": true
   },
   "services/stepupChallengeService.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": true,
     "wildcardHint": true
   },

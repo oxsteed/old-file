@@ -9311,5 +9311,8 @@
   },
   "adminMessages": {
     "exactContactSearchPlaceholder": "Name or ID, full email"
+  },
+  "adminSearch": {
+    "exactContactSearchPlaceholder": "Search text or ID, full email or phone"
   }
 }

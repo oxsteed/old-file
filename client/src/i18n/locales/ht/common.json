@@ -9311,5 +9311,8 @@
   },
   "adminMessages": {
     "exactContactSearchPlaceholder": "Non oswa ID, imèl konplè"
+  },
+  "adminSearch": {
+    "exactContactSearchPlaceholder": "Chèche tèks oswa ID, imèl oswa telefòn konplè"
   }
 }
