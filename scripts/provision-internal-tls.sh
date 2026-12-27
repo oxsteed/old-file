@@ -29,6 +29,7 @@ MIN_VALID_SECONDS=$((30 * 24 * 3600))
 die() { echo "provision-internal-tls: $*" >&2; exit 1; }
 
 command -v openssl >/dev/null 2>&1 || die "openssl is required"
+command -v node >/dev/null 2>&1 || die "node is required for exact SAN verification"
 
 mode="${1:-}"; out="${2:-}"; pg_host="${3:-}"; redis_host="${4:-}"
 [ -n "$mode" ] && [ -n "$out" ] && [ -n "$pg_host" ] && [ -n "$redis_host" ] \
@@ -74,12 +75,20 @@ check_one() {
     || die "$name.crt does not verify against ca.crt"
   openssl x509 -in "$out/$name.crt" -noout -checkend "$MIN_VALID_SECONDS" >/dev/null \
     || die "$name.crt expires within 30 days; rotate"
-  local sans
-  sans="$(openssl x509 -in "$out/$name.crt" -noout -ext subjectAltName 2>/dev/null || true)"
-  case "$sans" in
-    *"DNS:${host}"*) ;;
-    *) die "$name.crt SAN does not cover ${host} (has: ${sans})" ;;
-  esac
+  # Match the exact SAN (never CN fallback or a wildcard). OpenSSL -ext
+  # is unavailable on macOS LibreSSL; substring matches also confuse
+  # postgres with postgres-evil. Node's X509 parser is portable.
+  node -e '
+    const { X509Certificate } = require("node:crypto");
+    const fs = require("node:fs");
+    const net = require("node:net");
+    const cert = new X509Certificate(fs.readFileSync(process.argv[1]));
+    const host = process.argv[2];
+    const match = net.isIP(host)
+      ? cert.checkIP(host)
+      : cert.checkHost(host, { subject: "never", wildcards: false });
+    if (!match) process.exitCode = 1;
+  ' "$out/$name.crt" "$host" || die "$name.crt SAN does not cover ${host}"
   echo "ok $name.crt covers ${host}, $(openssl x509 -in "$out/$name.crt" -noout -enddate)"
 }
 
