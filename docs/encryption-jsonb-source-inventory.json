@@ -1,7 +1,7 @@
 {
-  "generatedFromCommit": "60a649cf599bcacffd3d527d5d89c391d2dec375",
+  "generatedFromCommit": "f6745aeee472ae77ac93fcfcb089a8b743d59921",
   "scope": "Static server source only; no production data. Table and column co-occurrence is deliberately conservative, not proven SQL read/write. Table-only SQL can include wildcard or dynamic operations; lack of a static candidate never proves absence.",
-  "sourceFiles": 2236,
+  "sourceFiles": 2244,
   "fields": 553,
   "byKeyPathStatus": {
     "unclassified-pending-jsonb-phase": 551,
@@ -803,6 +803,7 @@
         "controllers/mainAppController.js",
         "controllers/mobileController.js",
         "controllers/supportController.js",
+        "security/appointmentAddressEncryption.js",
         "services/bookingDepositService.js",
         "services/bookingRequestLifecycle.js",
         "services/crossSurfaceBusy.js",
@@ -10059,6 +10060,7 @@
         "controllers/logisticsLanesController.js",
         "controllers/logisticsPooledOrdersController.js",
         "middleware/prerenderHelperProfile.js",
+        "security/purchaseOrderAddressEncryption.js",
         "services/logisticsAccessService.js",
         "services/logisticsQuoteService.js",
         "services/pooledOrderService.js",
@@ -12386,6 +12388,7 @@
         "services/lender/stripePayoutRelease.js",
         "services/oxsteedCreditAdminService.js",
         "services/oxsteedCreditExternalReconciliation.js",
+        "services/oxsteedCreditParticipantService.js",
         "services/oxsteedCreditPendingActionService.js"
       ],
       "possibleSqlWriteFiles": [
@@ -12396,6 +12399,7 @@
         "services/creditLocationReconciliation.js",
         "services/oxsteedCreditAdminService.js",
         "services/oxsteedCreditExternalReconciliation.js",
+        "services/oxsteedCreditParticipantService.js",
         "services/oxsteedCreditPendingActionService.js"
       ],
       "tableOnlySqlReviewFiles": [
@@ -15766,6 +15770,7 @@
       "tableOnlySqlReviewFiles": [
         "controllers/logisticsComplianceController.js",
         "middleware/prerenderHelperProfile.js",
+        "security/purchaseOrderAddressEncryption.js",
         "services/logisticsQuoteService.js",
         "services/pooledOrderService.js",
         "services/purchaseOrderService.js"
@@ -15793,6 +15798,7 @@
       ],
       "tableOnlySqlReviewFiles": [
         "controllers/logisticsComplianceController.js",
+        "security/purchaseOrderAddressEncryption.js",
         "services/logisticsMarketplaceReturnsRoutesService.js",
         "services/logisticsQuoteService.js",
         "services/purchaseOrderService.js"
@@ -15816,6 +15822,7 @@
       ],
       "tableOnlySqlReviewFiles": [
         "controllers/logisticsFinanceController.js",
+        "security/purchaseOrderAddressEncryption.js",
         "services/logisticsMarketplaceReturnsRoutesService.js",
         "services/logisticsQuoteService.js",
         "services/purchaseOrderService.js",
@@ -15840,6 +15847,7 @@
       ],
       "tableOnlySqlReviewFiles": [
         "controllers/logisticsFinanceController.js",
+        "security/purchaseOrderAddressEncryption.js",
         "services/logisticsMarketplaceReturnsRoutesService.js",
         "services/logisticsQuoteService.js",
         "services/purchaseOrderService.js",
