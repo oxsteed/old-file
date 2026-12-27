@@ -1,4 +1,5 @@
 'use strict';
+const {userContactRead:contactRead}=require('../security/userContactRead');
 
 /**
  * Access control center HTTP layer (admin + person-facing). Business rules
@@ -218,11 +219,11 @@ exports.getIdentitySummary = wrap(async (req, res) => {
   if (!userId) return res.status(400).json({ success: false, code: 'user_required', error: 'A user id is required.' });
   const { getDiditSummary, getEmailAgeFlag } = require('../services/access/identitySummary');
   const pool = require('../db');
-  const { rows } = await pool.query('SELECT email FROM users WHERE id = $1', [userId]);
+  const { rows } = await pool.query(contactRead.encrypted?`SELECT id, ${contactRead.project(['email'])} FROM users WHERE id = $1 AND deleted_at IS NULL`:'SELECT email FROM users WHERE id = $1', [userId]);
   if (!rows?.length) return res.status(404).json({ success: false, code: 'user_not_found', error: 'User not found.' });
   const [didit, emailAge] = await Promise.all([
     getDiditSummary(pool, userId),
-    getEmailAgeFlag(pool, rows[0].email || ''),
+    getEmailAgeFlag(pool, contactRead.hydrate(rows[0],['email']).email || ''),
   ]);
   if (!didit) return res.status(404).json({ success: false, code: 'user_not_found', error: 'User not found.' });
   res.set('Cache-Control', 'no-store');

@@ -1,4 +1,6 @@
 'use strict';
+const { userContactRead: contactRead } = require('../security/userContactRead');
+const statementActor=[{alias:'u',prefix:'actor',fields:{email:'actor_email'},deleted:'null'}];
 
 /**
  * statementAdmin — self-contained Express router for statement operations.
@@ -1224,7 +1226,7 @@ router.get('/audit', requireAdmin, requirePermission('view_financials'), async (
     const { rows } = await pool.query(
       `SELECT l.id, l.admin_id, l.action, l.target_type, l.target_id, l.target_key,
               l.description, l.after_state, l.created_at,
-              u.first_name || ' ' || u.last_name AS actor_name, u.email AS actor_email
+              u.first_name || ' ' || u.last_name AS actor_name, ${contactRead.projectJoined(statementActor)}
        FROM admin_audit_log l
        LEFT JOIN users u ON u.id = l.admin_id
        ${where}
@@ -1234,7 +1236,7 @@ router.get('/audit', requireAdmin, requirePermission('view_financials'), async (
       `SELECT COUNT(*)::int AS total FROM admin_audit_log l ${where}`, values);
 
     res.json({
-      items: rows.map((row) => {
+      items: rows.map(row=>contactRead.hydrateJoined(row,statementActor)).map((row) => {
         const after = row.after_state && typeof row.after_state === 'object' ? row.after_state : {};
         return {
           eventId: row.id,

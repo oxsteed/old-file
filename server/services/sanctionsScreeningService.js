@@ -1,4 +1,8 @@
 'use strict';
+const {userContactRead:contactRead}=require('../security/userContactRead');
+const subjectContact=[{alias:'u',prefix:'subject',fields:{email:'email',phone:'phone'},deleted:'null'}];
+const screeningContacts=[{alias:'u',prefix:'customer',fields:{email:'customer_email'},deleted:'null'},{alias:'partner_user',prefix:'partner',fields:{email:'partner_email'},deleted:'null'}];
+
 
 /**
  * Sanctions screening checkpoint for the OxSteed Credit compliance
@@ -182,7 +186,7 @@ function isScreeningFresh(screening, now = new Date()) {
 async function loadSubjectAttributes(client, { subjectType, subjectId }) {
   if (subjectType === 'customer') {
     const { rows } = await client.query(
-      `SELECT u.first_name, u.last_name, u.email, u.phone, u.country,
+      `SELECT u.first_name, u.last_name, ${contactRead.projectJoined(subjectContact)}, u.country,
               iv.verified_name
          FROM users u
          LEFT JOIN LATERAL (
@@ -194,7 +198,8 @@ async function loadSubjectAttributes(client, { subjectType, subjectId }) {
         LIMIT 1`,
       [subjectId]
     );
-    const row = rows[0] || {};
+    const row = contactRead.hydrateJoined(rows[0],subjectContact) || {};
+    if(contactRead.encrypted&&!row.email)throw new AppError('Screening subject contact unavailable',503,'user_contact_read_unavailable');
     return Object.fromEntries(Object.entries({
       firstName: row.first_name,
       lastName: row.last_name,
@@ -207,7 +212,7 @@ async function loadSubjectAttributes(client, { subjectType, subjectId }) {
   if (subjectType === 'partner') {
     const { rows } = await client.query(
       `SELECT COALESCE(b.business_name, fr.display_name) AS business_name,
-              u.first_name, u.last_name, u.email, u.phone, u.country
+              u.first_name, u.last_name, ${contactRead.projectJoined(subjectContact)}, u.country
          FROM oxsteed_credit_partners p
          LEFT JOIN businesses b ON b.id = p.business_id
          LEFT JOIN food_restaurants fr ON fr.id = p.restaurant_id
@@ -216,7 +221,8 @@ async function loadSubjectAttributes(client, { subjectType, subjectId }) {
         LIMIT 1`,
       [subjectId]
     );
-    const row = rows[0] || {};
+    const row = contactRead.hydrateJoined(rows[0],subjectContact) || {};
+    if(contactRead.encrypted&&!row.email)throw new AppError('Screening subject contact unavailable',503,'user_contact_read_unavailable');
     return Object.fromEntries(Object.entries({
       businessName: row.business_name,
       firstName: row.first_name,
@@ -469,13 +475,13 @@ async function decideSanctionsScreening({ screeningId, decision, actorUserId, re
 async function listPendingSanctionHits(client, { limit = 50, offset = 0 } = {}) {
   const { rows } = await client.query(
     `SELECT s.*,
-            CASE
+            ${contactRead.encrypted?contactRead.projectJoined(screeningContacts):`CASE
               WHEN s.subject_type = 'customer' THEN u.email
               WHEN s.subject_type = 'partner' THEN partner_user.email
               ELSE NULL
-            END AS subject_email,
+            END AS subject_email`},
             CASE
-              WHEN s.subject_type = 'customer' THEN COALESCE(NULLIF(CONCAT_WS(' ', u.first_name, u.last_name), ''), u.email)
+              WHEN s.subject_type = 'customer' THEN COALESCE(NULLIF(CONCAT_WS(' ', u.first_name, u.last_name), ''), ${contactRead.encrypted?'NULL':'u.email'})
               WHEN s.subject_type = 'partner' THEN COALESCE(fr.display_name, b.business_name, CONCAT('Partner ', s.subject_id))
               ELSE NULL
             END AS subject_name
@@ -490,7 +496,12 @@ async function listPendingSanctionHits(client, { limit = 50, offset = 0 } = {}) 
       LIMIT $1 OFFSET $2`,
     [Math.min(Math.max(Number(limit) || 50, 1), 200), Math.max(Number(offset) || 0, 0)]
   );
-  return rows.map((row) => formatScreening(row));
+  return rows.map(raw=>{
+    if(!contactRead.encrypted)return formatScreening(raw);
+    const row=contactRead.hydrateJoined(raw,screeningContacts);
+    const subjectEmail=row.subject_type==='customer'?row.customer_email:row.partner_email;
+    return formatScreening({...row,subject_email:subjectEmail,subject_name:row.subject_name||(row.subject_type==='customer'?subjectEmail:null)});
+  });
 }
 
 module.exports = {

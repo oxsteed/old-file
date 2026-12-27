@@ -1,4 +1,5 @@
 'use strict';
+const {userContactRead: contactRead}=require('../../security/userContactRead');
 
 // Applying, withdrawing and the employer pipeline (careers spec §4.2,
 // §4.4, §7; fixes C-02, C-03, C-07, C-08, C-09, C-13, C-14, C-15).
@@ -120,11 +121,12 @@ async function applyAsUser(db, { opening, user, body, req }) {
   // anything is written; the outcome is stored after the insert.
   const screen = await screeners().evaluateAnswers(db, opening.id, body.screener_answers);
 
-  const { rows: [account] } = await db.query(
-    'SELECT id, email, first_name, last_name, phone, preferred_language FROM users WHERE id = $1 AND is_active=TRUE AND deleted_at IS NULL FOR SHARE',
+  const { rows: [rawAccount] } = await db.query(
+    `SELECT id, first_name, last_name, ${contactRead.project(['email','phone'])}, preferred_language FROM users WHERE id=$1 AND is_active=TRUE AND deleted_at IS NULL FOR SHARE`,
     [user.id]
   );
-  if(!account)throw new AppError('Account unavailable',403,'account_inactive');
+  if(!rawAccount)throw new AppError('Account unavailable',403,'account_inactive');
+  const account=contactRead.hydrate(rawAccount,['email','phone']);
   const profile=await loadResumeSnapshotProfile(db,user.id);
   const viewer = await factsForViewer(db, user.id, { businessId: opening.business_id });
   // Default share set: everything visible unless the worker narrowed it.
@@ -327,9 +329,11 @@ async function claimGuestApplications(db, user) {
   try {
     if (!user?.email || !user.email_verified) return 0;
     const claimed = await withTransaction(db,async client=>{
-      const {rows:[current]}=await client.query(
-        'SELECT id,email,email_verified FROM users WHERE id=$1 AND is_active=TRUE AND deleted_at IS NULL FOR SHARE',[user.id]);
-      if(!current?.email_verified||!current.email||current.email.toLowerCase()!==String(user.email).toLowerCase())return [];
+      const {rows:[raw]}=await client.query(
+        `SELECT id, ${contactRead.project(['email'])}, email_verified FROM users WHERE id=$1 AND is_active=TRUE AND deleted_at IS NULL FOR SHARE`,[user.id]);
+      if(!raw?.email_verified)return [];
+      const current=contactRead.hydrate(raw,['email']);
+      if(!current.email||current.email.toLowerCase()!==String(user.email).toLowerCase())return [];
       const {rows}=await client.query(
         `UPDATE career_applications SET user_id = $1, is_guest = FALSE, updated_at = NOW()
           WHERE user_id IS NULL AND is_guest = TRUE AND lower(applicant_email) = lower($2) AND anonymized_at IS NULL

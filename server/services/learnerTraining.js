@@ -1,4 +1,7 @@
 'use strict';
+const {userContactRead:contactRead}=require('../security/userContactRead');
+const learnerContact=[{alias:'u',prefix:'learner',fields:{email:'learner_email'},deleted:'null'}];
+
 
 // Group 16 Slice 8b (806-810): Complete training — practice submissions,
 // revision requests, completion receipts, reminder settings.
@@ -79,7 +82,7 @@ async function listPracticeAttachmentsAdmin(client, statusFilter) {
   }
   const { rows } = await client.query(
     `SELECT s.*, g.title AS guide_title,
-            u.first_name AS learner_first_name, u.last_name AS learner_last_name, u.email AS learner_email,
+            u.first_name AS learner_first_name, u.last_name AS learner_last_name, ${contactRead.projectJoined(learnerContact)},
             rv.first_name AS reviewer_first_name, rv.last_name AS reviewer_last_name
        FROM learner_practice_submissions s
        LEFT JOIN learn_guides g ON g.id = s.guide_id
@@ -90,7 +93,7 @@ async function listPracticeAttachmentsAdmin(client, statusFilter) {
       LIMIT 100`,
     params,
   );
-  return rows;
+  return rows.map(row=>contactRead.hydrateJoined(row,learnerContact));
 }
 
 async function reviewPracticeAttachment(client, submissionId, adminId, decision, note) {

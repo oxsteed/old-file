@@ -1,5 +1,27 @@
 'use strict';
 
+const { userContactRead: contactRead } = require('../security/userContactRead');
+const { userEmailBlindIndex } = require('../security/contactFields');
+const CUSTOMER_CONTACT = [{ alias: 'u', prefix: 'customer', fields: { email: 'customer_email' }, deleted: 'null' }];
+const REQUESTER_CONTACT = [{ alias: 'requester', prefix: 'requester', fields: { email: 'requester_contact_email' }, deleted: 'null' }];
+const OPERATOR_CONTACT = [{ alias: 'operator', prefix: 'operator', fields: { email: 'operator_email' }, deleted: 'null' }];
+const CREATOR_CONTACT = [{ alias: 'creator', prefix: 'creator', fields: { email: 'creator_contact_email' }, deleted: 'null' }];
+const REQUEST_CONTACTS = [...CUSTOMER_CONTACT, ...REQUESTER_CONTACT];
+function hydrateNames(raw, specs, names) {
+  const row = contactRead.hydrateJoined(raw, specs);
+  if (!row || !contactRead.encrypted) return row;
+  for (const [name, email, keep] of names) {
+    if (row[name] == null) row[name] = row[email];
+    if (!keep) delete row[email];
+  }
+  return row;
+}
+const customerRow = row => hydrateNames(row, CUSTOMER_CONTACT, [['customer_name', 'customer_email', true]]);
+const requestRow = row => hydrateNames(row, REQUEST_CONTACTS, [['customer_name', 'customer_email', true], ['requested_by_name', 'requester_contact_email', false]]);
+const requesterRow = row => hydrateNames(row, REQUESTER_CONTACT, [['requested_by_name', 'requester_contact_email', false]]);
+const operatorRow = row => hydrateNames(row, OPERATOR_CONTACT, [['operator_name', 'operator_email', true]]);
+const creatorRow = row => hydrateNames(row, CREATOR_CONTACT, [['created_by_name', 'creator_contact_email', false]]);
+
 const pool = require('../db');
 const { AppError } = require('../middleware/errorHandler');
 const { withTransaction } = require('../utils/transaction');
@@ -128,7 +150,18 @@ function buildWalletFilters(query = {}) {
   if (search) {
     params.push(`%${search}%`);
     const placeholder = `$${params.length}`;
-    filters.push(`(
+    if (contactRead.encrypted) {
+      // Exact keyed email matching only. Partial text remains supported for
+      // names, restaurant names and IDs. Never scan/decrypt all wallet users
+      // to emulate substring matching. Same predicate fences totals and rows.
+      const exactEmail = /^[^@\s]+@[^@\s]+$/.test(search);
+      const emailPredicate = exactEmail
+        ? ` OR (u.deleted_at IS NULL AND u.email_blind_index = $${params.push(userEmailBlindIndex(search))})`
+        : '';
+      filters.push(`(fr.display_name ILIKE ${placeholder}
+        OR NULLIF(TRIM(u.first_name || ' ' || u.last_name), '') ILIKE ${placeholder}
+        OR a.customer_id::text ILIKE ${placeholder}${emailPredicate})`);
+    } else filters.push(`(
       fr.display_name ILIKE ${placeholder}
       OR COALESCE(NULLIF(TRIM(u.first_name || ' ' || u.last_name), ''), u.email) ILIKE ${placeholder}
       OR u.email ILIKE ${placeholder}
@@ -222,8 +255,8 @@ exports.getOverview = async (req, res, next) => {
                 fr.status AS restaurant_status, a.customer_id, a.currency_code, a.balance_cents,
                 a.reserved_cents, a.status, a.ledger_version, a.last_entry_hash,
                 a.last_posted_at, a.updated_at,
-                COALESCE(NULLIF(TRIM(u.first_name || ' ' || u.last_name), ''), u.email) AS customer_name,
-                u.email AS customer_email,
+                ${contactRead.encrypted ? `NULLIF(TRIM(u.first_name || ' ' || u.last_name), '')` : `COALESCE(NULLIF(TRIM(u.first_name || ' ' || u.last_name), ''), u.email)`} AS customer_name,
+                ${contactRead.projectJoined(CUSTOMER_CONTACT)},
                 (SELECT MAX(l.created_at) FROM food_customer_wallet_ledger l WHERE l.account_id = a.id) AS last_activity_at,
                 (SELECT l.entry_type FROM food_customer_wallet_ledger l WHERE l.account_id = a.id ORDER BY l.created_at DESC, l.id DESC LIMIT 1) AS last_entry_type,
                 (SELECT l.description FROM food_customer_wallet_ledger l WHERE l.account_id = a.id ORDER BY l.created_at DESC, l.id DESC LIMIT 1) AS last_entry_description,
@@ -265,8 +298,8 @@ exports.getOverview = async (req, res, next) => {
       ),
       pool.query(
         `SELECT l.id, l.account_id, l.restaurant_id, fr.display_name AS restaurant_name,
-                l.customer_id, COALESCE(NULLIF(TRIM(u.first_name || ' ' || u.last_name), ''), u.email) AS customer_name,
-                u.email AS customer_email, l.entry_type, l.amount_cents, l.balance_after_cents,
+                l.customer_id, ${contactRead.encrypted ? `NULLIF(TRIM(u.first_name || ' ' || u.last_name), '')` : `COALESCE(NULLIF(TRIM(u.first_name || ' ' || u.last_name), ''), u.email)`} AS customer_name,
+                ${contactRead.projectJoined(CUSTOMER_CONTACT)}, l.entry_type, l.amount_cents, l.balance_after_cents,
                 l.currency_code, l.description, l.reference_type, l.reference_id, l.created_at,
                 l.actor_type, l.correlation_id, l.hash_algorithm, l.entry_hash
            FROM food_customer_wallet_ledger l
@@ -280,9 +313,9 @@ exports.getOverview = async (req, res, next) => {
       ),
       pool.query(
         `SELECT r.*, fr.display_name AS restaurant_name,
-                COALESCE(NULLIF(TRIM(u.first_name || ' ' || u.last_name), ''), u.email) AS customer_name,
-                u.email AS customer_email,
-                COALESCE(NULLIF(TRIM(requester.first_name || ' ' || requester.last_name), ''), requester.email) AS requested_by_name
+                ${contactRead.encrypted ? `NULLIF(TRIM(u.first_name || ' ' || u.last_name), '')` : `COALESCE(NULLIF(TRIM(u.first_name || ' ' || u.last_name), ''), u.email)`} AS customer_name,
+                ${contactRead.projectJoined(CUSTOMER_CONTACT)},
+                ${contactRead.encrypted ? `NULLIF(TRIM(requester.first_name || ' ' || requester.last_name), '')` : `COALESCE(NULLIF(TRIM(requester.first_name || ' ' || requester.last_name), ''), requester.email)`} AS requested_by_name${contactRead.encrypted ? ', ' + contactRead.projectJoined(REQUESTER_CONTACT) : ''}
            FROM food_customer_wallet_load_requests r
            JOIN food_customer_wallet_accounts a ON a.restaurant_id = r.restaurant_id AND a.customer_id = r.customer_id
            JOIN food_restaurants fr ON fr.id = r.restaurant_id
@@ -372,9 +405,9 @@ exports.getOverview = async (req, res, next) => {
         released: Number(holdSummary.released_count || 0),
         expired: Number(holdSummary.expired_count || 0),
       },
-      wallets: walletsResult.rows.map(formatWallet),
-      pendingRequests: requestsResult.rows.map(formatLoadRequest),
-      recentActivity: activityResult.rows.map(formatLedgerRow),
+      wallets: walletsResult.rows.map(customerRow).map(formatWallet),
+      pendingRequests: requestsResult.rows.map(requestRow).map(formatLoadRequest),
+      recentActivity: activityResult.rows.map(customerRow).map(formatLedgerRow),
       restaurants: restaurantsResult.rows.map((row) => ({
         id: String(row.id),
         name: row.name,
@@ -398,8 +431,8 @@ exports.getWalletDetail = async (req, res, next) => {
               fr.status AS restaurant_status, a.customer_id, a.currency_code, a.balance_cents,
               a.reserved_cents, a.status, a.ledger_version, a.last_entry_hash,
               a.last_posted_at, a.updated_at,
-              COALESCE(NULLIF(TRIM(u.first_name || ' ' || u.last_name), ''), u.email) AS customer_name,
-              u.email AS customer_email,
+              ${contactRead.encrypted ? `NULLIF(TRIM(u.first_name || ' ' || u.last_name), '')` : `COALESCE(NULLIF(TRIM(u.first_name || ' ' || u.last_name), ''), u.email)`} AS customer_name,
+              ${contactRead.projectJoined(CUSTOMER_CONTACT)},
               (SELECT MAX(l.created_at) FROM food_customer_wallet_ledger l WHERE l.account_id = a.id) AS last_activity_at,
               (SELECT COUNT(*) FROM food_customer_wallet_load_requests r WHERE r.customer_id = a.customer_id AND r.restaurant_id = a.restaurant_id AND r.status = 'pending')::int AS pending_load_request_count,
               (SELECT COUNT(*) FROM food_customer_wallet_holds h WHERE h.account_id = a.id AND h.status = 'active')::int AS active_hold_count
@@ -410,7 +443,7 @@ exports.getWalletDetail = async (req, res, next) => {
         LIMIT 1`,
       [accountId]
     );
-    const account = rows[0];
+    const account = customerRow(rows[0]);
     if (!account) throw new AppError('Wallet not found', 404, 'wallet_not_found');
 
     const [ledger, holds, transfers, requests, audits, payments] = await Promise.all([
@@ -437,7 +470,7 @@ exports.getWalletDetail = async (req, res, next) => {
       ),
       pool.query(
         `SELECT r.*, fr.display_name AS restaurant_name,
-                COALESCE(NULLIF(TRIM(requester.first_name || ' ' || requester.last_name), ''), requester.email) AS requested_by_name
+                ${contactRead.encrypted ? `NULLIF(TRIM(requester.first_name || ' ' || requester.last_name), '')` : `COALESCE(NULLIF(TRIM(requester.first_name || ' ' || requester.last_name), ''), requester.email)`} AS requested_by_name${contactRead.encrypted ? ', ' + contactRead.projectJoined(REQUESTER_CONTACT) : ''}
            FROM food_customer_wallet_load_requests r
            JOIN food_restaurants fr ON fr.id = r.restaurant_id
            LEFT JOIN users requester ON requester.id = r.requested_by_user_id
@@ -447,8 +480,8 @@ exports.getWalletDetail = async (req, res, next) => {
         [account.restaurant_id, account.customer_id]
       ),
       pool.query(
-        `SELECT e.*, COALESCE(NULLIF(TRIM(operator.first_name || ' ' || operator.last_name), ''), operator.email) AS operator_name,
-                operator.email AS operator_email
+        `SELECT e.*, ${contactRead.encrypted ? `NULLIF(TRIM(operator.first_name || ' ' || operator.last_name), '')` : `COALESCE(NULLIF(TRIM(operator.first_name || ' ' || operator.last_name), ''), operator.email)`} AS operator_name,
+                ${contactRead.projectJoined(OPERATOR_CONTACT)}
            FROM food_customer_wallet_operator_audit_events e
            LEFT JOIN users operator ON operator.id = e.operator_user_id
           WHERE e.wallet_account_id = $1
@@ -461,7 +494,7 @@ exports.getWalletDetail = async (req, res, next) => {
                 p.status, p.provider, p.reference, p.note, p.refunded_amount_cents,
                 p.idempotency_key, p.metadata, p.created_by, p.created_at,
                 o.total_cents AS order_total_cents,
-                COALESCE(NULLIF(TRIM(creator.first_name || ' ' || creator.last_name), ''), creator.email) AS created_by_name
+                ${contactRead.encrypted ? `NULLIF(TRIM(creator.first_name || ' ' || creator.last_name), '')` : `COALESCE(NULLIF(TRIM(creator.first_name || ' ' || creator.last_name), ''), creator.email)`} AS created_by_name${contactRead.encrypted ? ', ' + contactRead.projectJoined(CREATOR_CONTACT) : ''}
            FROM restaurant_pos_payments p
            LEFT JOIN food_orders o ON o.id = p.food_order_id
            LEFT JOIN users creator ON creator.id = p.created_by
@@ -479,8 +512,8 @@ exports.getWalletDetail = async (req, res, next) => {
       ledger: ledger.rows.map(formatLedgerRow),
       holds: holds.rows.map(formatHold),
       transfers: transfers.rows.map(formatTransfer),
-      loadRequests: requests.rows.map(formatLoadRequest),
-      operatorAudit: audits.rows.map((row) => ({
+      loadRequests: requests.rows.map(requesterRow).map(formatLoadRequest),
+      operatorAudit: audits.rows.map(operatorRow).map((row) => ({
         id: String(row.id),
         actionType: row.action_type,
         amountCents: row.amount_cents === null || row.amount_cents === undefined ? null : Number(row.amount_cents),
@@ -493,7 +526,7 @@ exports.getWalletDetail = async (req, res, next) => {
         operatorEmail: row.operator_email || null,
         createdAt: row.created_at,
       })),
-      payments: payments.rows.map((row) => ({
+      payments: payments.rows.map(creatorRow).map((row) => ({
         id: String(row.id),
         restaurantId: String(row.restaurant_id),
         foodOrderId: row.food_order_id ? String(row.food_order_id) : null,
@@ -534,10 +567,10 @@ exports.updateWalletStatus = async (req, res, next) => {
     }
 
     const result = await withTransaction(pool, async (client) => {
-      const { rows: [account] } = await client.query(
+      const { rows: [rawAccount] } = await client.query(
         `SELECT a.*, fr.display_name AS restaurant_name, fr.business_id,
-                COALESCE(NULLIF(TRIM(u.first_name || ' ' || u.last_name), ''), u.email) AS customer_name,
-                u.email AS customer_email
+                ${contactRead.encrypted ? `NULLIF(TRIM(u.first_name || ' ' || u.last_name), '')` : `COALESCE(NULLIF(TRIM(u.first_name || ' ' || u.last_name), ''), u.email)`} AS customer_name,
+                ${contactRead.projectJoined(CUSTOMER_CONTACT)}
            FROM food_customer_wallet_accounts a
            JOIN food_restaurants fr ON fr.id = a.restaurant_id
            JOIN users u ON u.id = a.customer_id
@@ -545,6 +578,7 @@ exports.updateWalletStatus = async (req, res, next) => {
           FOR UPDATE`,
         [accountId]
       );
+      const account = customerRow(rawAccount);
       if (!account) throw new AppError('Wallet not found', 404, 'wallet_not_found');
       if (account.status === 'closed') throw new AppError('Closed wallets cannot be reactivated', 409, 'wallet_closed');
       if (account.status === status) return { account, changed: false };
@@ -572,7 +606,7 @@ exports.updateWalletStatus = async (req, res, next) => {
           nextStatus: status,
           reason: reason || null,
           restaurantName: account.restaurant_name,
-          customerEmail: account.customer_email,
+          ...(!contactRead.encrypted ? { customerEmail: account.customer_email } : {}),
         },
       });
       return { account: { ...updated, restaurant_name: account.restaurant_name, customer_name: account.customer_name, customer_email: account.customer_email }, changed: true, previousStatus: account.status };

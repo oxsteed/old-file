@@ -1,4 +1,6 @@
 'use strict';
+const { userContactRead: contactRead } = require('../security/userContactRead');
+const GRANT_CONTACTS = [{ alias: 'grantor', prefix: 'grantor', fields: { email: 'grantor_email' }, deleted: 'null' }, { alias: 'grantee', prefix: 'grantee', fields: { email: 'grantee_email' }, deleted: 'null' }];
 const db = require('../db');
 const { logAdminAction } = require('../services/auditService');
 const logger = require('../utils/logger');
@@ -201,10 +203,9 @@ exports.listGrants = async (req, res) => {
         g.region_id,
         r.name AS region_name,
         grantor.first_name || ' ' || grantor.last_name AS grantor_name,
-        grantor.email AS grantor_email,
+        ${contactRead.projectJoined(GRANT_CONTACTS)},
         grantee.id AS grantee_id,
         grantee.first_name || ' ' || grantee.last_name AS grantee_name,
-        grantee.email AS grantee_email,
         grantee.role AS grantee_role
       FROM admin_permission_grants g
       JOIN users grantor ON grantor.id = g.grantor_id
@@ -215,7 +216,7 @@ exports.listGrants = async (req, res) => {
       LIMIT 200
     `, params);
 
-    res.json({ grants: rows });
+    res.json({ grants: rows.map(row => contactRead.hydrateJoined(row, GRANT_CONTACTS)) });
   } catch (err) {
     logger.error('listGrants error:', { err: err });
     res.status(500).json({ error: 'Failed to fetch grants.' });
@@ -267,7 +268,7 @@ exports.createGrant = async (req, res) => {
 
     // Verify grantee is an admin (not super_admin, not regular user)
     const { rows: granteeRows } = await db.query(
-      `SELECT id, role, first_name, last_name, email
+      `SELECT id, role, first_name, last_name${contactRead.encrypted ? '' : ', email'}
          FROM users
         WHERE id = $1 AND is_active = true AND deleted_at IS NULL`,
       [grantee_id]
@@ -301,7 +302,7 @@ exports.createGrant = async (req, res) => {
       action: 'permission_grant_create',
       targetType: 'admin_permission_grant',
       targetId: grantee_id,
-      description: `Granted [${permissions.join(', ')}]${roleTemplate ? ` (template ${template})` : ''} to ${granteeRows[0].email}${regionRow ? ` for region "${regionRow.name}"` : ''} until ${expiresAt.toISOString()}`,
+      description: `Granted [${permissions.join(', ')}]${roleTemplate ? ` (template ${template})` : ''} to ${contactRead.encrypted ? granteeRows[0].id : granteeRows[0].email}${regionRow ? ` for region "${regionRow.name}"` : ''} until ${expiresAt.toISOString()}`,
       after: { grant_id: rows[0].id, permissions, expires_at: expiresAt, region_id: region_id || null, template: roleTemplate ? template : null },
       req,
     });
@@ -331,7 +332,7 @@ exports.revokeGrant = async (req, res) => {
     const { id } = req.params;
 
     const { rows: existing } = await db.query(
-      `SELECT g.*, u.email AS grantee_email
+      `SELECT g.*${contactRead.encrypted ? '' : ', u.email AS grantee_email'}
        FROM admin_permission_grants g
        JOIN users u ON u.id = g.grantee_id
        WHERE g.id = $1`,
@@ -352,7 +353,7 @@ exports.revokeGrant = async (req, res) => {
       action: 'permission_grant_revoke',
       targetType: 'admin_permission_grant',
       targetId: existing[0].grantee_id,
-      description: `Revoked grant #${id} from ${existing[0].grantee_email}`,
+      description: `Revoked grant #${id} from ${contactRead.encrypted ? existing[0].grantee_id : existing[0].grantee_email}`,
       before: { permissions: existing[0].permissions, expires_at: existing[0].expires_at },
       req,
     });

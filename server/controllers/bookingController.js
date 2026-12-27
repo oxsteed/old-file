@@ -1,3 +1,4 @@
+const { userContactRead: contactRead } = require('../security/userContactRead');
 const pool = require('../db');
 const crypto = require('crypto');
 const { attributePromotionConversion } = require('../analytics/promotionAttribution');
@@ -51,6 +52,13 @@ async function resolveUserIdByEmail(email) {
   const clean = String(email || '').trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) return null;
   try {
+    if (contactRead.encrypted) {
+      const lookup = contactRead.emailLookup(clean);
+      const { rows } = await pool.query(`SELECT id, ${contactRead.project(['email'])} FROM users
+        WHERE ${lookup.where} AND is_active = TRUE AND email_verified = TRUE LIMIT 1`, lookup.params);
+      const user = contactRead.hydrate(rows[0], ['email'], { matchedEmail: clean });
+      return user ? String(user.id) : null;
+    }
     const { rows } = await pool.query(
       // D-2862: blind-index lookup with plaintext dual-read until the
       // users contact cutover; either form resolves the same account.
@@ -61,7 +69,8 @@ async function resolveUserIdByEmail(email) {
     );
     return rows[0] ? String(rows[0].id) : null;
   } catch (err) {
-    logger.warn('Failed to resolve booking contact by email', { error: err.message });
+    logger.warn('Failed to resolve booking contact by email', { error: contactRead.encrypted ? 'User contact read unavailable' : err.message });
+    if (contactRead.encrypted) throw new Error('User contact read unavailable');
     return null;
   }
 }

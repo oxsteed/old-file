@@ -1,4 +1,5 @@
 // FIX #6: Login Alert Service - detect and alert on new/unfamiliar IPs
+const { userContactRead: contactRead } = require('../security/userContactRead');
 const pool = require('../db');
 const logger = require('../utils/logger');
 const { maskEmail } = require('../utils/directQuote');
@@ -35,13 +36,13 @@ async function checkAndAlertNewLogin(userId, ipAddress, userAgent) {
 
     // New IP detected - fetch user language for localized alert.
     const { rows: userRows } = await pool.query(
-      `SELECT email, first_name, preferred_language FROM users WHERE id = $1`,
+      `SELECT ${contactRead.encrypted ? 'id, ' : ''}${contactRead.project(['email'])}, first_name, preferred_language FROM users WHERE id = $1${contactRead.encrypted ? ' AND deleted_at IS NULL' : ''}`,
       [userId]
     ).catch(() => ({ rows: [] }));
 
     if (!userRows[0]) return;
 
-    const user = userRows[0];
+    const user = contactRead.hydrate(userRows[0], ['email']);
     const { sendSecurityAlertEmail } = require('../utils/email');
     const notificationLanguage = user.preferred_language || 'en';
     const safeIp = ipAddress || 'Unknown';

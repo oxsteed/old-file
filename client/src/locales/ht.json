@@ -10623,6 +10623,7 @@
       }
     },
     "list": {
+      "exactContactSearchPlaceholder": "Non oswa ID, imèl oswa telefòn konplè",
       "createFailed": "Nou pa t kapab kreye itilizatè a.",
       "createTitle": "Kreye kont itilizatè",
       "createRequestFiledTitle": "Demann kont admin voye",
@@ -44097,6 +44098,7 @@
     "viewOpsIntegrations": "Wè entegrasyon yo"
   },
   "adminMessages": {
+    "exactContactSearchPlaceholder": "Non oswa ID, imèl konplè",
     "admin": "Administratè",
     "auditNotice": "Mesaj yo voye la a vizib pou itilizatè a nan bwat resepsyon li epi yo anrejistre nan jounal odit la.",
     "back": "Retounen",
@@ -47729,6 +47731,7 @@
     "sourcesUnavailable": "Gen kèk sous ki pa disponib: {{sources}}. Rezilta yo ka enkonplè.",
     "title": "Rechèch",
     "description": "Chèche nan mitan itilizatè, travay, mesaj, kontestasyon, peman, tikè sipò, revizyon ak òf. Tout rechèch yo anrejistre.",
+    "exactContactSearchPlaceholder": "Chèche tèks oswa ID, imèl oswa telefòn konplè",
     "searchPlaceholder": "Chèche itilizatè, travay, kontestasyon, peman…",
     "submit": "Chèche",
     "resultsFor_one": "{{count}} rezilta pou \"{{query}}\"",

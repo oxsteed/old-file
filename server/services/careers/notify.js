@@ -1,4 +1,5 @@
 'use strict';
+const {userContactRead: contactRead}=require('../../security/userContactRead');
 
 // Careers notifications: one in-app row per event plus a Resend email
 // (careers spec §11). Copy comes from utils/careerNotificationTemplates.js
@@ -147,9 +148,9 @@ async function notifyUser(db, { userId, type, params = {}, actionUrl = null, del
   if (!userId) return { inserted: false };
   const runner = db || pool;
   const { rows: [user] } = await runner.query(
-    `SELECT u.id, u.email, u.preferred_language
+    `SELECT u.id, ${contactRead.encrypted ? '' : 'u.email, '}u.preferred_language
        FROM users u
-      WHERE u.id = $1`,
+      WHERE u.id = $1${contactRead.encrypted ? ' AND u.deleted_at IS NULL' : ''}`,
     [userId]
   );
   if (!user) return { inserted: false };
@@ -161,7 +162,7 @@ async function notifyUser(db, { userId, type, params = {}, actionUrl = null, del
     [userId, type, title.slice(0, 255), body, JSON.stringify({ params, careers: true }), actionUrl, deliveryKey]
   );
   const inserted = rowCount > 0;
-  if (inserted && email && user.email) {
+  if (inserted && email && (contactRead.encrypted || user.email)) {
     // Notifications audit item 6, N12: honour the master email toggle
     // and the global unsubscribe through the shared careerEmailAllowed
     // check (one rule, no inline duplicate). The in-app row is the
@@ -169,7 +170,17 @@ async function notifyUser(db, { userId, type, params = {}, actionUrl = null, del
     // gated. Fire and forget: an email outage never fails the hiring
     // action.
     if (await careerEmailAllowed(runner, userId)) {
-      sendCareerEmailLogged({ to: user.email, lang: language, type, params, actionUrl, deliveryKey, attachments });
+      let recipient = user.email;
+      if (contactRead.encrypted) {
+        try {
+          const { rows: [row] }=await runner.query(`SELECT id, ${contactRead.project(['email'])} FROM users WHERE id = $1 AND deleted_at IS NULL`,[userId]);
+          recipient=row ? contactRead.hydrate(row,['email']).email : null;
+        } catch (err) {
+          logger.warn('careers contact unavailable; skipping email',{userId,code:err.code});
+          recipient=null;
+        }
+      }
+      if (recipient) sendCareerEmailLogged({ to: recipient, lang: language, type, params, actionUrl, deliveryKey, attachments });
     }
   }
   return { inserted };

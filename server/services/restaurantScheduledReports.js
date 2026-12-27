@@ -1,5 +1,8 @@
 'use strict';
 
+const { userContactRead: contactRead } = require('../security/userContactRead');
+const { userEmailBlindIndex } = require('../security/contactFields');
+
 // Phase 7 (gap 19): scheduled report delivery.
 //
 // Reuses the existing report functions — never a custom report
@@ -206,11 +209,14 @@ async function validateScheduleRecipients(db, { businessId, recipients } = {}) {
     }
   }
   if (emails.length > 0) {
-    const { rows: validEmails } = await db.query(
-      'SELECT LOWER(email) AS email FROM users WHERE id = ANY($1::uuid[])',
-      [[...validUserIds]]
-    );
-    const validEmailSet = new Set(validEmails.map((row) => String(row.email || '').toLowerCase()));
+    const { rows: validEmails } = contactRead.encrypted
+      ? await db.query(
+        `SELECT id, ${contactRead.project(['email'])} FROM users
+          WHERE id = ANY($1::uuid[]) AND email_blind_index = ANY($2::text[]) AND deleted_at IS NULL`,
+        [[...validUserIds], emails.map(email => userEmailBlindIndex(email))]
+      )
+      : await db.query('SELECT LOWER(email) AS email FROM users WHERE id = ANY($1::uuid[])', [[...validUserIds]]);
+    const validEmailSet = new Set(validEmails.map(row => contactRead.hydrate(row, ['email'])).map((row) => String(row.email || '').toLowerCase()));
     for (const email of emails) {
       if (!validEmailSet.has(String(email).toLowerCase())) {
         throw Object.assign(

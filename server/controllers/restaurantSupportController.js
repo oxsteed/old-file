@@ -1,5 +1,9 @@
 'use strict';
 
+const { userContactRead: contactRead } = require('../security/userContactRead');
+const CASE_CUSTOMER_CONTACT = [{ alias: 'u', prefix: 'customer', fields: { email: 'customer_email' }, deleted: 'null' }];
+
+
 const pool = require('../db');
 const { createHash } = require('node:crypto');
 const { isDeepStrictEqual } = require('node:util');
@@ -1075,7 +1079,7 @@ exports.listRestaurantCases = async (req, res, next) => {
         values
       ),
       pool.query(
-        `SELECT rsc.*, u.email AS customer_email, u.first_name AS customer_first_name, u.last_name AS customer_last_name
+        `SELECT rsc.*, ${contactRead.projectJoined(CASE_CUSTOMER_CONTACT)}, u.first_name AS customer_first_name, u.last_name AS customer_last_name
            FROM restaurant_support_cases rsc
            LEFT JOIN users u ON u.id = rsc.customer_user_id
           WHERE ${where}
@@ -1084,7 +1088,7 @@ exports.listRestaurantCases = async (req, res, next) => {
         [...values, limit, offset]
       ),
     ]);
-    res.json({ cases: rows, total: countRows[0]?.total || 0, limit, offset });
+    res.json({ cases: rows.map(row => contactRead.hydrateJoined(row, CASE_CUSTOMER_CONTACT)), total: countRows[0]?.total || 0, limit, offset });
   } catch (err) {
     next(err);
   }
@@ -1408,7 +1412,7 @@ exports.adminListCases = async (req, res, next) => {
         values
       ),
       pool.query(
-        `SELECT rsc.*, fr.display_name AS restaurant_name, u.email AS customer_email
+        `SELECT rsc.*, fr.display_name AS restaurant_name, ${contactRead.projectJoined(CASE_CUSTOMER_CONTACT)}
            FROM restaurant_support_cases rsc
            JOIN food_restaurants fr ON fr.id = rsc.restaurant_id
            LEFT JOIN users u ON u.id = rsc.customer_user_id
@@ -1418,7 +1422,7 @@ exports.adminListCases = async (req, res, next) => {
         [...values, limit, offset]
       ),
     ]);
-    res.json({ cases: rows, total: countRows[0]?.total || 0, limit, offset });
+    res.json({ cases: rows.map(row => contactRead.hydrateJoined(row, CASE_CUSTOMER_CONTACT)), total: countRows[0]?.total || 0, limit, offset });
   } catch (err) {
     next(err);
   }

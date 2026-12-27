@@ -16,6 +16,9 @@
  */
 
 const pool   = require('../db');
+const { userContactRead: contactRead } = require('../security/userContactRead');
+const { acceptedInviteContactBindings, VERIFIED_ACCEPTED_INVITE_JOIN } = require('../services/franchiseInviteContactLookup');
+const HELPER_CONTACT = [{ alias: 'u', prefix: 'helper', fields: { email: 'email' } }];
 const logger = require('../utils/logger');
 
 const safeQuery = async (sql, params = []) => {
@@ -334,7 +337,12 @@ exports.getTerritoryStats = async (req, res) => {
     // helper). Inactive or deleted users drop out of the count.
     let helpers_total = 0, helpers_verified = 0, avg_rating = null;
     if (hasHP) {
-      const [hr] = await trackedQuery('helpers', `
+      let bindings = [];
+      if (contactRead.encrypted) {
+        try { bindings = await acceptedInviteContactBindings(pool, appRow.id); }
+        catch (err) { unavailable.add('helpers'); }
+      }
+      const [hr] = contactRead.encrypted && unavailable.has('helpers') ? [] : await trackedQuery('helpers', `
         SELECT
           COUNT(*)                                                         AS total,
           COUNT(*) FILTER (WHERE hp.is_identity_verified OR hp.is_background_checked) AS verified,
@@ -344,14 +352,14 @@ exports.getTerritoryStats = async (req, res) => {
               FROM franchise_opening_team_members
              WHERE application_id = $1
             UNION
-            SELECT u.id
+            SELECT ${contactRead.encrypted ? 'iu.id' : 'u.id'}
               FROM franchise_territory_invitations i
-              JOIN users u ON LOWER(u.email) = LOWER(i.email)
+              ${contactRead.encrypted ? VERIFIED_ACCEPTED_INVITE_JOIN : 'JOIN users u ON LOWER(u.email) = LOWER(i.email)'}
              WHERE i.application_id = $1 AND i.status = 'accepted'
           ) roster
           JOIN users u ON u.id = roster.user_id AND u.is_active = TRUE AND u.deleted_at IS NULL
           JOIN helper_profiles hp ON hp.user_id = roster.user_id
-      `, [appRow.id]);
+      `, [appRow.id, ...bindings]);
       helpers_total    = safeInt(hr?.total);
       helpers_verified = safeInt(hr?.verified);
       avg_rating       = hr?.avg_rating ? safeFlt(hr.avg_rating) : null;
@@ -674,7 +682,7 @@ exports.getTerritoryHelpers = async (req, res) => {
         hp.is_available_now,
         u.first_name,
         u.last_name,
-        u.email,
+        ${contactRead.encrypted ? contactRead.projectJoined(HELPER_CONTACT) : 'u.email'},
         COALESCE(hp.service_city, u.city) AS city,
         COALESCE(hp.service_state, u.state)                  AS state
       FROM helper_profiles hp
@@ -711,7 +719,7 @@ exports.getTerritoryHelpers = async (req, res) => {
       }
     }
     res.json({
-      helpers: helpers.map((helper) => {
+      helpers: helpers.map(row => contactRead.hydrateJoined(row, HELPER_CONTACT)).map((helper) => {
         const designation = teamByHelper.get(String(helper.user_id));
         return {
           ...helper,

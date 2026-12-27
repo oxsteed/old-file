@@ -6,6 +6,7 @@
 //   * Helper: respect quiet-hours and notification_preferences.
 
 const pool = require('../db');
+const { userContactRead: contactRead } = require('../security/userContactRead');
 const logger = require('../utils/logger');
 const { AppError } = require('../middleware/errorHandler');
 const emailService = require('../services/emailService');
@@ -161,8 +162,8 @@ exports.processReminderNotifications = async () => {
               cn.channel,
               a.customer_id, a.helper_id, a.service_description,
               a.scheduled_start_time, a.location_address,
-              cust.email AS customer_email, cust.first_name AS customer_name, cust.phone AS customer_phone,
-              hlp.email  AS helper_email,   hlp.first_name  AS helper_name,   hlp.phone  AS helper_phone,
+              cust.first_name AS customer_name, hlp.first_name AS helper_name,
+              ${contactRead.encrypted ? `${contactRead.project(['email','phone'], 'recipient')}, recipient.phone_verified, recipient.phone_number` : 'cust.email AS customer_email, cust.phone AS customer_phone, hlp.email AS helper_email, hlp.phone AS helper_phone'},
               np.appointment_confirmed_channels,
               np.appointment_cancelled_channels,
               np.reminder_24h_channels,
@@ -226,7 +227,7 @@ async function dispatchNotification(row) {
     notification_type,
     channel,
     recipient_preferred_language,
-    customer_id,
+    customer_id, helper_id,
     customer_email, customer_name, customer_phone,
     helper_email,   helper_name,   helper_phone,
     service_description,
@@ -274,12 +275,13 @@ async function dispatchNotification(row) {
     reminder_2h:           reminder_2h_channels,
     reminder_same_day:     reminder_same_day_channels,
   };
-  const channels = (prefMap[notification_type] && prefMap[notification_type].length)
+  const actualParty = !contactRead.encrypted || user_id === customer_id || user_id === helper_id;
+  const channels = !actualParty ? [] : (prefMap[notification_type] && prefMap[notification_type].length)
     ? prefMap[notification_type]
     : [channel];
 
   let sent = false;
-  let lastError = null;
+  let lastError = actualParty ? null : 'recipient is not an appointment participant';
 
   // In-app: persist a notifications row through sendNotification (in-app
   // channel only) so the reminder renders in the notification centre even
@@ -327,8 +329,9 @@ async function dispatchNotification(row) {
   }
 
   // Email
-  if (channels.includes('email') && recipientEmail) {
+  if (channels.includes('email') && (contactRead.encrypted || recipientEmail)) {
     try {
+      const emailTarget = contactRead.encrypted ? contactRead.hydrate(row, ['email'], { rowId: user_id }).email : recipientEmail;
       const html = renderAppointmentEmail(notification_type, {
         recipientName: recipientName || 'there',
         otherName,
@@ -341,7 +344,7 @@ async function dispatchNotification(row) {
       // result must NOT count as sent, or the notification is lost silently
       // instead of being retried with backoff.
       const emailResult = await emailService.send({
-        to: recipientEmail,
+        to: emailTarget,
         subject: subjectForType(notification_type, recipientLanguage),
         html,
       });
@@ -365,8 +368,9 @@ async function dispatchNotification(row) {
   // lookup reads absent and defaults to allowed. Reminder SMS is governed
   // by the checks above, not by a reminder toggle; the behaviour is safe,
   // the earlier comment claiming a toggle was wrong.
-  if (channels.includes('sms') && recipientPhone) {
+  if (channels.includes('sms') && (contactRead.encrypted || recipientPhone)) {
     try {
+      if (contactRead.encrypted && !contactRead.verifiedSmsTarget(contactRead.hydrate(row, ['phone'], { rowId: user_id }))) throw new Error('current verified SMS destination unavailable');
       const body = renderAppointmentSms(notification_type, {
         recipientName: recipientName || '',
         when: scheduled_start_time,

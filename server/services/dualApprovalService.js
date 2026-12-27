@@ -1,4 +1,7 @@
 'use strict';
+const {userContactRead:contactRead}=require('../security/userContactRead');
+const makerContact=[{alias:'r',prefix:'maker',fields:{email:'requested_by_email'},deleted:'null'}];
+
 
 /**
  * Dual-approval (maker-checker) gate for money movements — ADM-016.
@@ -297,7 +300,7 @@ async function listPendingMoneyMovementApprovals({ limit = 50, offset = 0 } = {}
   const safeOffset = Math.max(0, parseInt(offset, 10) || 0);
   const { rows } = await pool.query(
     `SELECT a.*,
-            r.email AS requested_by_email,
+            ${contactRead.projectJoined(makerContact)},
             r.first_name AS requested_by_first_name,
             r.last_name AS requested_by_last_name
        FROM money_movement_approvals a
@@ -313,7 +316,8 @@ async function listPendingMoneyMovementApprovals({ limit = 50, offset = 0 } = {}
   // not approve blind from a UUID and an amount. Lookups are best-effort:
   // a missing subject row degrades to the reference key, never to a
   // failed list.
-  const enriched = await Promise.all(rows.map(async (row) => {
+  const enriched = await Promise.all(rows.map(async (raw) => {
+    const row=contactRead.hydrateJoined(raw,makerContact);
     let payload = row.payload;
     if (typeof payload === 'string') {
       try { payload = JSON.parse(payload); } catch { payload = {}; }

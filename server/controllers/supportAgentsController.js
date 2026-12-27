@@ -2,6 +2,9 @@
 // Manages agent lifecycle: hiring, onboarding, status changes, availability tracking
 
 const pool = require('../db');
+const {userContactRead: contactRead}=require('../security/userContactRead');
+const AGENT_CONTACT=[{alias:'u',prefix:'agent',fields:{email:'email'},deleted:'null'}];
+function agentContact(raw){const row=contactRead.hydrateJoined(raw,AGENT_CONTACT);return contactRead.encrypted?{...row,name:row.name||row.email||'Support staff'}:row;}
 const { query } = pool;
 const { sendError, sendValidationError } = require('../utils/apiError');
 const logger = require('../utils/logger');
@@ -42,9 +45,9 @@ async function listAgents(req, res) {
         sa.id, sa.employer_id, sa.business_id, sa.user_id,
         COALESCE(
           NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''),
-          u.email
+          ${contactRead.encrypted ? 'NULL' : 'u.email'}
         ) AS name,
-        u.email, u.profile_photo_url AS avatar_url,
+        ${contactRead.encrypted ? contactRead.projectJoined(AGENT_CONTACT) : 'u.email'}, u.profile_photo_url AS avatar_url,
         sa.hire_date, sa.status, sa.role, sa.department,
         sa.max_concurrent_chats, sa.is_available,
         sa.total_conversations_handled, sa.total_resolved_count,
@@ -71,7 +74,8 @@ async function listAgents(req, res) {
     sql += ' ORDER BY sa.created_at DESC';
 
     const result = await query(sql, params);
-    res.json({ success: true, agents: result.rows, data: result.rows });
+    const agents=result.rows.map(agentContact);
+    res.json({ success: true, agents, data: agents });
   } catch (err) {
     logger.error('listAgents error', { error: err.message });
     sendError(res, 500, 'Failed to list agents');
@@ -87,9 +91,9 @@ async function getAgent(req, res) {
         sa.id, sa.employer_id, sa.business_id, sa.user_id,
         COALESCE(
           NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''),
-          u.email
+          ${contactRead.encrypted ? 'NULL' : 'u.email'}
         ) AS name,
-        u.email, u.profile_photo_url AS avatar_url,
+        ${contactRead.encrypted ? contactRead.projectJoined(AGENT_CONTACT) : 'u.email'}, u.profile_photo_url AS avatar_url,
         sa.hire_date, sa.status, sa.role, sa.department,
         sa.max_concurrent_chats, sa.is_available,
         sa.total_conversations_handled, sa.total_resolved_count,
@@ -116,7 +120,7 @@ async function getAgent(req, res) {
     res.json({
       success: true,
       data: {
-        ...agent,
+        ...agentContact(agent),
         skills: skillsResult.rows
       }
     });

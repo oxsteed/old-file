@@ -516,6 +516,65 @@ describe('restaurant app-flow backend', () => {
     expect(mockQuery.mock.calls.some(([sql]) => /settings \\|\\|/.test(sql))).toBe(true);
   });
 
+  test('pairing code response waits for the existing audit insert to finish; never logs the code', async () => {
+    let auditStarted, releaseAudit;
+    const started = new Promise(resolve => { auditStarted = resolve; });
+    const held = new Promise(resolve => { releaseAudit = resolve; });
+    mockQuery
+      .mockResolvedValueOnce({ rows: [accessRow()] })
+      .mockResolvedValueOnce({ rows: [{ code: 'restaurant.manage' }] })
+      .mockResolvedValueOnce({ rows: [{ id: 77 }] })
+      .mockResolvedValueOnce({ rows: [{
+        id: 801, restaurant_id: RESTAURANT_ID, app_key: 'display', device_name: 'Fixture display',
+        location_id: 77, status: 'pending', pairing_code_expires_at: new Date('2027-01-01'),
+      }] })
+      .mockImplementationOnce(async (sql, params) => {
+        auditStarted({sql, params});
+        return held;
+      });
+    const req = { user: { id: USER_ID }, params: { restaurantId: String(RESTAURANT_ID) },
+      body: { appKey: 'display', deviceName: 'Fixture display', locationId: 77 }, headers: {} };
+    const res = { status: jest.fn(), json: jest.fn() };
+    res.status.mockReturnValue(res);
+    const next = jest.fn();
+    const handler = appFlow.createDevicePairingCode(req, res, next);
+    let audit;
+    try {
+      audit = await Promise.race([started, handler.then(() => { throw new Error('Audit insert was not reached'); })]);
+      expect(audit.sql).toContain('INSERT INTO business_audit_log');
+      expect(audit.params[3]).toBe('restaurant.device.pairing_code.created');
+      expect(res.status).not.toHaveBeenCalled();
+      expect(res.json).not.toHaveBeenCalled();
+    } finally {
+      releaseAudit({ rows: [], rowCount: 1 });
+      await handler;
+    }
+    expect(next).not.toHaveBeenCalled();
+    expect(res.status).toHaveBeenCalledWith(201);
+    const returned = res.json.mock.calls[0][0];
+    expect(returned.pairingCode).toBeTruthy();
+    expect(JSON.stringify(audit.params)).not.toContain(returned.pairingCode);
+    expect(req.auditRecorded).toBe(true);
+  });
+
+  test('pairing-code audit failure retains existing best-effort response behavior', async () => {
+    mockQuery
+      .mockResolvedValueOnce({ rows: [accessRow()] })
+      .mockResolvedValueOnce({ rows: [{ code: 'restaurant.manage' }] })
+      .mockResolvedValueOnce({ rows: [{ id: 77 }] })
+      .mockResolvedValueOnce({ rows: [{ id: 801, restaurant_id: RESTAURANT_ID, app_key: 'display',
+        device_name: 'Fixture display', location_id: 77, status: 'pending' }] })
+      .mockRejectedValueOnce(new Error('Synthetic audit store unavailable'));
+    const result = await request(buildApp())
+      .post(`/api/restaurants/${RESTAURANT_ID}/devices/pairing-codes`)
+      .send({ appKey: 'display', locationId: 77 });
+    expect(result.status).toBe(201);
+    expect(result.body.pairingCode).toBeTruthy();
+    const audit = mockQuery.mock.calls.find(([sql]) => sql.includes('INSERT INTO business_audit_log'));
+    expect(audit[1][3]).toBe('restaurant.device.pairing_code.created');
+    expect(JSON.stringify(audit[1])).not.toContain(result.body.pairingCode);
+  });
+
   test('creates display pairing code and remotely updates device config', async () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [accessRow()] })

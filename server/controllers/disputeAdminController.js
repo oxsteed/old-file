@@ -1,4 +1,4 @@
-const { DISPUTE_VIEW_FROM, disputeViewSelect, partyPredicate } = require('../utils/disputeView');
+const { DISPUTE_VIEW_FROM, disputeViewSelect, partyPredicate, presentDisputeRow } = require('../utils/disputeView');
 const db                    = require('../db');
 const { metricScope } = require('../analytics/metricAccess');
 const { locationInRegionsSql, JOB_LOC } = require('../analytics/regionScope');
@@ -102,7 +102,7 @@ exports.getAllDisputes = async (req, res) => {
     );
 
     res.json({
-      disputes: rows,
+      disputes: rows.map(row => presentDisputeRow(row, { admin: true })),
       total: parseInt(countResult.rows[0].count),
       page: parsedPage,
       totalPages: Math.ceil(countResult.rows[0].count / parsedLimit)
@@ -127,7 +127,7 @@ exports.getDisputeDetail = async (req, res) => {
       return res.status(404).json({ error: 'Dispute not found' });
     }
 
-    res.json({ dispute: rows[0] });
+    res.json({ dispute: presentDisputeRow(rows[0], { admin: true }) });
   } catch (err) {
     logger.error('Get dispute detail error', { err });
     res.status(500).json({ error: 'Failed to fetch dispute detail' });

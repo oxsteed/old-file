@@ -4,6 +4,8 @@
  */
 
 const pool = require('../db');
+const {userContactRead: contactRead}=require('../security/userContactRead');
+const AGENT_CONTACT=[{alias:'au',prefix:'agent',fields:{email:'agent_email'},deleted:'null'}];
 const { scopedBusinessId } = require('../middleware/scopeGates');
 const logger = require('../utils/logger');
 const { sendError, sendValidationError } = require('../utils/apiError');
@@ -108,11 +110,11 @@ async function findOrCreateActiveConversation({ customerId, businessId, category
          sc.id, sc.status, sc.agent_id, sc.access_request_id,
          COALESCE(
            NULLIF(BTRIM(CONCAT_WS(' ', au.first_name, au.last_name)), ''),
-           au.email
+           ${contactRead.encrypted ? 'NULL' : 'au.email'}
          ) AS agent_name,
          au.first_name AS agent_first_name,
          au.last_name AS agent_last_name,
-         au.email AS agent_email
+         ${contactRead.projectJoined(AGENT_CONTACT)}
        FROM support_conversations sc
        LEFT JOIN support_agents sa ON sa.id = sc.agent_id
        LEFT JOIN users au ON au.id = sa.user_id
@@ -124,7 +126,7 @@ async function findOrCreateActiveConversation({ customerId, businessId, category
       [customerId, businessId]
     );
 
-    let conversation = existingResult.rows[0] || null;
+    let conversation = contactRead.hydrateJoined(existingResult.rows[0],AGENT_CONTACT) || null;
     if (!conversation) {
       const { rows } = await client.query(
         `INSERT INTO support_conversations (
@@ -745,7 +747,7 @@ exports.getConversation = async (req, res) => {
       SELECT
         sc.id, sc.customer_id, sc.business_id, sc.subject, sc.category,
         sc.priority, sc.status, sc.agent_id, sc.created_at,
-        au.first_name as agent_first_name, au.last_name as agent_last_name, au.email as agent_email
+        au.first_name as agent_first_name, au.last_name as agent_last_name, ${contactRead.projectJoined(AGENT_CONTACT)}
       FROM support_conversations sc
       LEFT JOIN support_agents sa ON sc.agent_id = sa.id
       LEFT JOIN users au ON au.id = sa.user_id
@@ -781,7 +783,7 @@ exports.getConversation = async (req, res) => {
     const messagesResult = await pool.query(messagesQuery, [ticketId]);
 
     res.json({
-      conversation,
+      conversation:contactRead.hydrateJoined(conversation,AGENT_CONTACT),
       messages: messagesResult.rows,
     });
   } catch (err) {

@@ -26,6 +26,8 @@
  *   that cannot run is reported as untestable, never as a pass.
  */
 
+const { userContactRead } = require('../security/userContactRead');
+const PRODUCTION_OWNER_CONTACT = [{alias:'po',prefix:'production_owner',fields:{email:'production_owner_email'},deleted:'null'}];
 const pool = require('../db');
 const Stripe = require('stripe');
 const { logAdminAction } = require('../services/auditService');
@@ -97,7 +99,7 @@ async function listIntegrations(req, res, next) {
              i.environment,
              i.production_owner_id,
              i.production_owner_role,
-             po.email AS production_owner_email,
+             ${userContactRead.projectJoined(PRODUCTION_OWNER_CONTACT)},
              ${statusExpression()} AS status,
              i.config_json,
              i.last_sync_at,
@@ -138,7 +140,7 @@ async function listIntegrations(req, res, next) {
 
     res.json({
       integrations: rows.map((row) => ({
-        ...row,
+        ...userContactRead.hydrateJoined(row, PRODUCTION_OWNER_CONTACT),
         failed_deliveries_24h: parseInt(row.failed_deliveries_24h, 10) || 0,
         last_test: row.last_test_status
           ? { status: row.last_test_status, tested_at: row.last_test_at }

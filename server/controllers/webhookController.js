@@ -2727,7 +2727,7 @@ exports.diditWebhook = async (req, res, next) => {
         } else {
           // Check for duplicate identity
           const { rows: existing } = await db.query(
-            `SELECT id, email FROM users
+            `SELECT id FROM users
              WHERE didit_identity_hash = $1 AND id != $2`,
             [identityHash, userId]
           );

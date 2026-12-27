@@ -1,4 +1,7 @@
 'use strict';
+const {userContactRead: contactRead}=require('../security/userContactRead');
+const PARTICIPANTS=[{alias:'cu',prefix:'customer',fields:{email:'customer_email'},deleted:'null'},{alias:'hu',prefix:'helper',fields:{email:'helper_email'},deleted:'null'}];
+const SENDER=[{alias:'u',prefix:'sender',fields:{email:'sender_email'},deleted:'null'}];
 
 const db = require('../db');
 const logger = require('../utils/logger');
@@ -162,7 +165,17 @@ exports.listConversations = async (req, res) => {
     let p = 1;
     const conds = [];
 
-    if (search) {
+    let exactContact = false;
+    if (search && contactRead.encrypted) {
+      const name = `$${p++}`;
+      params.push(`%${escapeLikePattern(search)}%`);
+      const exact = contactRead.exactSearch(search,{alias:'cu',param:p,fields:['email']});
+      const helper = contactRead.exactSearch(search,{alias:'hu',param:p,fields:['email']});
+      exactContact=exact.params.length>0;
+      const clauses=[`cu.first_name || ' ' || cu.last_name ILIKE ${name} ESCAPE '\\'`,`hu.first_name || ' ' || hu.last_name ILIKE ${name} ESCAPE '\\'`,`cu.id::text ILIKE ${name} ESCAPE '\\'`,`hu.id::text ILIKE ${name} ESCAPE '\\'`,...exact.clauses,...helper.clauses];
+      params.push(...exact.params);p+=exact.params.length;
+      conds.push(`(${clauses.join(' OR ')})`);
+    } else if (search) {
       conds.push(
         `(cu.email ILIKE $${p} ESCAPE '\\' OR hu.email ILIKE $${p} ESCAPE '\\' OR cu.first_name || ' ' || cu.last_name ILIKE $${p} ESCAPE '\\' OR hu.first_name || ' ' || hu.last_name ILIKE $${p} ESCAPE '\\')`,
       );
@@ -181,17 +194,16 @@ exports.listConversations = async (req, res) => {
              j.title AS job_title,
              cu.id AS customer_id,
              cu.first_name || ' ' || cu.last_name AS customer_name,
-             cu.email AS customer_email,
+             ${contactRead.encrypted ? contactRead.projectJoined(PARTICIPANTS) : 'cu.email AS customer_email, hu.email AS helper_email'},
              hu.id AS helper_id,
              hu.first_name || ' ' || hu.last_name AS helper_name,
-             hu.email AS helper_email,
              (SELECT COUNT(*)::int FROM messages m WHERE m.conversation_id = c.id) AS message_count
         FROM conversations c
         JOIN users cu ON c.customer_id = cu.id
         JOIN users hu ON c.helper_id = hu.id
         LEFT JOIN jobs j ON c.job_id = j.id
         ${wc}
-       ORDER BY c.last_message_at DESC NULLS LAST
+       ORDER BY c.last_message_at DESC NULLS LAST${contactRead.encrypted ? ' , c.id ASC' : ''}
        LIMIT $${p} OFFSET $${p + 1}
     `,
       [...params, limit, offset],
@@ -208,7 +220,7 @@ exports.listConversations = async (req, res) => {
         action: 'conversations_list_viewed',
         targetType: 'conversations',
         targetId: null,
-        description: search ? `search: ${search}` : null,
+        description: search ? `search: ${exactContact ? '[contact query]' : search}` : null,
         req,
       });
     } catch (e) {
@@ -218,13 +230,13 @@ exports.listConversations = async (req, res) => {
     // Dec 1 audit batch (A15, D-1131): the list masks emails. Full
     // addresses are revealed only by a break-glass thread open
     // (getThread), which requires a reason and is audited.
-    const masked = rows.map((r) => ({
+    const masked = rows.map(raw=>contactRead.hydrateJoined(raw,PARTICIPANTS)).map((r) => ({
       ...r,
       customer_email: maskEmail(r.customer_email),
       helper_email: maskEmail(r.helper_email),
     }));
 
-    res.json({ conversations: masked, total: parseInt(countRows[0].count, 10) });
+    res.json({ conversations: masked, total: parseInt(countRows[0].count, 10), ...(contactRead.encrypted?{contact_search:{mode:'exact_email',partial:['name','id']}}:{}) });
   } catch (err) {
     logger.error('listConversations error', { err });
     res.status(500).json({ error: 'Failed to fetch conversations.' });
@@ -251,8 +263,8 @@ exports.getThread = async (req, res) => {
       SELECT c.id, c.status, c.job_id, c.business_id, c.last_message_at, c.created_at,
              c.customer_id, c.helper_id,
              j.title AS job_title,
-             cu.first_name || ' ' || cu.last_name AS customer_name, cu.email AS customer_email,
-             hu.first_name || ' ' || hu.last_name AS helper_name, hu.email AS helper_email
+             cu.first_name || ' ' || cu.last_name AS customer_name,
+             hu.first_name || ' ' || hu.last_name AS helper_name, ${contactRead.projectJoined(PARTICIPANTS)}
         FROM conversations c
         JOIN users cu ON c.customer_id = cu.id
         JOIN users hu ON c.helper_id = hu.id
@@ -277,7 +289,7 @@ exports.getThread = async (req, res) => {
       SELECT m.id, m.content, m.message_type, m.is_read, m.created_at, m.attachments,
              u.id AS sender_id,
              u.first_name || ' ' || u.last_name AS sender_name,
-             u.email AS sender_email
+             ${contactRead.projectJoined(SENDER)}
         FROM messages m
         JOIN users u ON m.sender_id = u.id
        WHERE m.conversation_id = $1
@@ -292,8 +304,8 @@ exports.getThread = async (req, res) => {
     const linked = await loadLinkedArtifacts(id);
 
     res.json({
-      conversation: convRows[0],
-      messages,
+      conversation: contactRead.hydrateJoined(convRows[0],PARTICIPANTS),
+      messages: messages.map(row=>contactRead.hydrateJoined(row,SENDER)),
       messages_total: total,
       messages_page: page,
       messages_limit: limit,

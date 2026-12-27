@@ -18,6 +18,8 @@
 // cycle: the owner, every accepted invitee (matched by email), and
 // every opening-team helper — the same membership 622 uses.
 const pool = require('../db');
+const { userContactRead: contactRead } = require('../security/userContactRead');
+const { acceptedInviteContactBindings, VERIFIED_ACCEPTED_INVITE_JOIN } = require('../services/franchiseInviteContactLookup');
 const logger = require('../utils/logger');
 const { withFencedJobLock } = require('./jobLockingService');
 const { sendNotification } = require('../services/notificationService');
@@ -28,17 +30,18 @@ const CRON_EXPRESSION = '0 30 8 * * *'; // daily at 08:30 server time
 const REMINDER_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 async function fetchTerritoryMemberIdsForJob(db, applicationId) {
+  const bindings = contactRead.encrypted ? await acceptedInviteContactBindings(db, applicationId) : [];
   const { rows } = await db.query(
     `SELECT owner_user_id AS user_id FROM franchise_applications
       WHERE id = $1 AND owner_user_id IS NOT NULL
      UNION
      SELECT iu.id FROM franchise_territory_invitations i
-       JOIN users iu ON lower(iu.email) = lower(i.email)
+       ${contactRead.encrypted ? VERIFIED_ACCEPTED_INVITE_JOIN : 'JOIN users iu ON lower(iu.email) = lower(i.email)'}
       WHERE i.application_id = $1 AND i.status = 'accepted'
      UNION
      SELECT helper_user_id FROM franchise_opening_team_members
       WHERE application_id = $1`,
-    [applicationId]
+    [applicationId, ...bindings]
   );
   return rows.map((row) => row.user_id);
 }
