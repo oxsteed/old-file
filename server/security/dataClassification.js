@@ -101,6 +101,7 @@ const ENCRYPTED_COLUMNS = new Set([
  * "schema.table.column": [class, protection, note]
  */
 const OVERRIDES = {
+  'public.restaurant_pay_run_lines.hourly_wage_cents_encrypted': ['S2', 'encrypted', 'Payroll DEK v2 row-id-bound wage snapshot; authenticated null sentinel; staged dual-write, legacy wage remains debt until independently verified cutover.'],
   // Upload encryption shadow metadata is operational, not the file bytes.
   // The opaque prefix is never a bearer URL; the signer refuses it and the
   // authenticated route authorizes the existing retained document row.

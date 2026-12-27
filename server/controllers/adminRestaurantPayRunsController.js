@@ -6,6 +6,7 @@
 // so an admin can see exactly which completed payouts funded a run.
 
 const pool = require('../db');
+const {payRunLineProjection,hydratePayRunLines}=require('../security/payrollWageFields');
 
 async function listPayRuns(req, res, next) {
   try {
@@ -64,10 +65,11 @@ async function getPayRun(req, res, next) {
       [payRunId]
     );
     if (!run) return res.status(404).json({ error: 'Pay run not found' });
-    const { rows: lines } = await pool.query(
-      'SELECT * FROM restaurant_pay_run_lines WHERE pay_run_id = $1 ORDER BY id',
+    const { rows: storedLines } = await pool.query(
+      `SELECT ${payRunLineProjection()} FROM restaurant_pay_run_lines WHERE pay_run_id = $1 ORDER BY id`,
       [payRunId]
     );
+    const lines=hydratePayRunLines(storedLines);
     let payoutLinks = [];
     try {
       ({ rows: payoutLinks } = await pool.query(
