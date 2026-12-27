@@ -43,7 +43,7 @@ if(socket&&!native)throw Error('Explicit private synthetic fixture socket requir
    VALUES($1,'pending',TRUE,$2,NOW()-INTERVAL '1 hour','not_required','Fixture booking','Fixture description','Synthetic private service location',$3)`,[bid,owner,other]);
   const created=await booking.autoPostExpiredBooking(bid);expect(created.jobId).toBe(jid);expect(settleTerminalBookingSoon).not.toHaveBeenCalled();
   const r=(await query('SELECT * FROM jobs WHERE id=$1',[jid])).rows[0],pub=serializeJob(r,{role:'public'});
-  expect(pub).not.toHaveProperty('location_address');expect(pub.description).toBe('Fixture description');expect(pub.description).not.toContain('Synthetic private service location');
+  expect(pub).not.toHaveProperty('location_address');expect(pub.description).toBe('Fixture description\n\nThe provider had not published availability; please coordinate a time.');expect(pub.description).not.toContain('Synthetic private service location');
   expect(serializeJob(r,{user:{id:owner}}).location_address).toBe('Synthetic private service location');
   expect(serializeJob(r,{user:{id:other}}).location_address).toBe('Synthetic private service location');
   expect(serializeJob({...r,assigned_helper_id:driver},{user:{id:driver}})).not.toHaveProperty('location_address');
