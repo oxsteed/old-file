@@ -9,18 +9,18 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1692,
-   "columns": 20852,
-   "jsonbColumns": 552,
+   "tables": 1693,
+   "columns": 20855,
+   "jsonbColumns": 553,
    "byClass": {
-    "O1": 14886,
+    "O1": 14888,
     "S1": 340,
-    "S3": 4506,
+    "S3": 4507,
     "S2": 1120
    },
    "byProtection": {
-    "plaintext-justified": 14886,
-    "encrypted": 85,
+    "plaintext-justified": 14888,
+    "encrypted": 86,
     "plaintext-debt": 5613,
     "hashed": 265,
     "never-stored": 3
@@ -113428,6 +113428,27 @@
     "O1",
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.verify_audit_tenant_name_private": {
+   "audit_id": [
+    "O1",
+    "plaintext-justified",
+    "Audit row primary/foreign key required for exact authenticated row binding and existing audit deletion cascade"
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp of additive audit-name shadow creation; original audit timestamp unchanged"
+   ],
+   "name_encrypted": [
+    "S3",
+    "encrypted",
+    "phase-jsonb: exact typed name key bound to immutable audit row UUID; source-off tenant_created family only; legacy audit detail retained",
+    {
+     "jsonb": true,
+     "keyPathStatus": "strict-envelope-staged-source-off"
+    }
    ]
   },
   "public.verify_config": {
