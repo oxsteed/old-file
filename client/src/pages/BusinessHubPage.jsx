@@ -1,4 +1,4 @@
-import { Fragment, lazy, Suspense, useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import { Fragment, lazy, Suspense, useState, useEffect, useCallback, useRef } from 'react';
 import { Link, useSearchParams, useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import PageMeta from '../components/PageMeta';
@@ -13,12 +13,13 @@ import BusinessInvoicesWorkspace from '../components/businessHub/finance/Busines
 import BusinessInvoiceDialogs from '../components/businessHub/finance/BusinessInvoiceDialogs';
 import { validFinancialRows, fmtDate } from '../components/businessHub/finance/financePresentation';
 import useWorkspaceResource from '../hooks/useWorkspaceResource';
+import useBusinessWorkspaceSelection from '../hooks/useBusinessWorkspaceSelection';
 import { businessHubFinanceAccess, invoiceActions } from '../utils/businessHubFinanceAccess';
 import LanguageSelector from '../components/LanguageSelector';
 import ThemeToggle from '../components/ThemeToggle';
 import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
-import {currentAuthEpoch,isCurrentAuthEpoch} from '../api/authSessionEpoch';
+import {currentAuthEpoch} from '../api/authSessionEpoch';
 import '../styles/BusinessOperatorAcceptance.css';
 import { ACCESS_CHANGED_EVENT } from '../hooks/useAccessProjection';
 import { useCapabilities } from '../hooks/useCapabilities';
@@ -75,7 +76,7 @@ const BusinessCreationWizard = lazyDefault(() => import('../components/businessH
 const TemplateWorkflowSystemTab = lazyDefault(() => import('../components/businessHub/TemplateWorkflowSystemTab'));
 const BusinessProfileEditor = lazyDefault(() => import('../components/businessHub/BusinessProfileEditor'));
 import {
-  listBusinesses, updateBusiness, uploadBusinessPhotos,
+  updateBusiness, uploadBusinessPhotos,
   completeBusinessOnboarding,
   getAnalytics,
   listInvoices, getInvoice, createInvoice, updateInvoice, markInvoicePaid, deleteInvoice, sendInvoice,
@@ -86,7 +87,6 @@ import {
   listMyInvitations, acceptInvitation, declineInvitation,
   listManagedBusinesses,
   listVortexTokens, generateVortexToken, revokeVortexToken,
-  getBusiness,
   getBusinessProfileForEditor,
   // Business content (services, gallery, policies, faqs, hours)
   listBusinessServices, createBusinessService, updateBusinessService, deleteBusinessService,
@@ -125,10 +125,7 @@ import {
   tagOwnedBusiness,
   mergeBusinessList,
   isBusinessPubliclyListed,
-  businessFromEditorResponse,
   businessWorkspacePath,
-  accountWorkspaceStorageKey,
-  resolveBusinessHubSeedId,
 } from '../utils/businessProfileForm';
 import { normalizeWebsite, DESCRIPTION_MAX } from '../utils/businessProfileEditor';
 import '../styles/BusinessHubPage.css';
@@ -193,7 +190,6 @@ function BusinessHubInner() {
   const aiAvailable = capabilityAvailable('aiSupport');
   const { t: accessT } = useTranslation('common');
   const { user } = useAuth();
-  const storageKey = accountWorkspaceStorageKey(user?.id);
   // OxSteed Invest (Track 4): "Raise capital" entry for the entity
   // workspace. Projection-only: the link appears only when the invest
   // master flag is on; the raise pages recheck the projection too.
@@ -207,25 +203,24 @@ function BusinessHubInner() {
   // /business/:businessId/workspace or /business/:businessId/workspace/:tab
   const routeParams = useParams();
   const location = useLocation();
-  const createdFromNav = useMemo(()=>{const row=location.state?.createdBusiness;return row?.user_id!=null&&String(row.user_id)===String(user.id)?tagOwnedBusiness(row):null;},[location.state?.createdBusiness,user.id]);
   const routeBusinessId = routeParams.businessId ? String(routeParams.businessId) : null;
-  const requestedWorkspaceId=routeBusinessId||searchParams.get('biz')||null;
-  const epoch=currentAuthEpoch();const listGeneration=useRef(0);
+  const epoch=currentAuthEpoch();
   const routeTab = routeParams.tab ? String(routeParams.tab) : null;
   const navigate = useNavigate();
-  const [businesses, setBusinesses]   = useState([]);
-  const [bizId, setBizId]             = useState(() => requestedWorkspaceId || (createdFromNav ? String(createdFromNav.id) : '') || localStorage.getItem(storageKey) || '');
   const [calendarFocus, setCalendarFocus] = useState('all');
-  const [requestedTab, setTab]                 = useState(() => routeTab || searchParams.get('tab') || 'overview');
-  const [loadingBiz, setLoadingBiz]   = useState(true);
-  const [ownedListError,setOwnedListError]=useState(false);
-
-  const currentBiz  = businesses.find(b => String(b.id) === String(bizId));
-  const workspaceMissing = Boolean(
-    requestedWorkspaceId
-    && !loadingBiz
-    && !businesses.some((b) => String(b.id) === requestedWorkspaceId)
-  );
+  const [requestedTab, setTab] = useState(() => routeTab || searchParams.get('tab') || 'overview');
+  const {
+    businesses, setBusinesses, bizId, setBizId, currentBiz, workspaceMissing,
+    loadingBiz, ownedListError, managedListError, storageKey, loadBusinesses,
+  } = useBusinessWorkspaceSelection({
+    userId: user.id, epoch, routeBusinessId, searchParams,
+    createdBusiness: location.state?.createdBusiness, reloadKey: t,
+    onEmpty: clearEmptyWorkspace,
+  });
+  function clearEmptyWorkspace() {
+    setAnalytics(null); setAnalyticsError(false); setInvoiceOffset(0); setTaxData(null);
+    setGoals([]); setMembers([]); setVortexTokens([]); setAccessCodes([]);
+  }
   const currentRole = currentBiz?._role || null;
   const hasPermission = code => currentRole === 'owner' || currentBiz?.permissions?.includes(code) === true;
   const canEditBizProfile = ['owner', 'manager'].includes(currentRole) && hasPermission('business.edit_profile');
@@ -461,7 +456,6 @@ function BusinessHubInner() {
   const [accessCodes, setAccessCodes]     = useState([]);
   // D-3000: secondary team reads fail named, never as empty lists.
   const [teamSectionErrors, setTeamSectionErrors] = useState({});
-  const [managedListError, setManagedListError] = useState(false);
   const [accessCodeForm, setAccessCodeForm] = useState({ role: 'employee', label: '', requires_approval: true, max_uses: '', expires_in_days: '' });
   const [generatingAccessCode, setGeneratingAccessCode] = useState(false);
   const [showOnceCode, setShowOnceCode] = useState(null); // { code, label, role } — shown once after create/rotate
@@ -508,86 +502,6 @@ function BusinessHubInner() {
   // Snapshot of helper-linked fields from last loadProfile - omit from PUT when unchanged
   // so the server skips helper_profiles UPSERT (see businessController updateBusiness).
   const profileFieldsBaselineRef = useRef(null);
-
-  const seedBusinessFromId = useCallback(async (id) => {
-    if (!id) return null;
-    try {
-      const result=await getBusiness(id);
-      const row=result?.business||result;
-      if(String(row?.id)!==String(id)||row?.user_id==null||String(row.user_id)!==String(user.id))return null;
-      return businessFromEditorResponse(result);
-    } catch {
-      return null;
-    }
-  }, [user.id]);
-
-  // ── load businesses (owned + managed) ───────────────────────────────────
-  // /business-hub has no route id — seed from oxs:bh:lastBusinessId the same
-  // way /business/:id/workspace seeds from routeBusinessId, so a list 500
-  // (e.g. food_restaurants join lag) does not dead-end the hub.
-  const loadBusinesses = useCallback(async () => {
-    const request=++listGeneration.current;
-    const current=()=>request===listGeneration.current&&isCurrentAuthEpoch(epoch);
-    setLoadingBiz(true);setOwnedListError(false);setManagedListError(false);
-    try {
-      const [ownedResult,managedResult]=await Promise.allSettled([listBusinesses(),listManagedBusinesses()]);
-      if(!current())return;
-      const listFailed=ownedResult.status!=='fulfilled'||!Array.isArray(ownedResult.value);
-      const managedFailed=managedResult.status!=='fulfilled'||!Array.isArray(managedResult.value);
-      const owned=listFailed?[]:ownedResult.value,managed=managedFailed?[]:managedResult.value;
-      setOwnedListError(listFailed);setManagedListError(managedFailed);
-      const ownedTagged=owned.map(row=>({...row,_role:'owner'}));
-      const seen=new Set(ownedTagged.map(row=>String(row.id)));
-      let merged=mergeBusinessList([], [...ownedTagged,...managed.filter(row=>!seen.has(String(row.id))).map(row=>({...row,_role:row.role}))]);
-      const savedLs=localStorage.getItem(storageKey);
-      const seedId=resolveBusinessHubSeedId({routeBusinessId:requestedWorkspaceId,lastBusinessId:savedLs});
-      if(seedId&&!merged.some(row=>String(row.id)===String(seedId))){
-        const fetched=await seedBusinessFromId(seedId);
-        if(!current())return;
-        if(fetched)merged=mergeBusinessList(merged,[fetched]);
-      }
-      if(!current())return;
-      setBusinesses(merged);
-      if(requestedWorkspaceId&&!merged.some(row=>String(row.id)===String(requestedWorkspaceId))){
-        setBizId(''); // explicit URL never silently switches to a different tenant
-      }else if(!merged.length){
-        setBizId('');if(!listFailed&&!managedFailed)localStorage.removeItem(storageKey);
-        setAnalytics(null);setAnalyticsError(false);setInvoiceOffset(0);setTaxData(null);
-        setGoals([]);setMembers([]);setVortexTokens([]);setAccessCodes([]);
-      }else{
-        const fromLs=savedLs&&merged.some(row=>String(row.id)===String(savedLs))?String(savedLs):null;
-        const chosen=requestedWorkspaceId||fromLs||String(merged[0].id);
-        setBizId(chosen);localStorage.setItem(storageKey,chosen);
-      }
-    }catch{
-      if(current()){setOwnedListError(true);setBusinesses([]);setBizId('');}
-    }finally{if(current())setLoadingBiz(false);}
-  }, [t,requestedWorkspaceId,seedBusinessFromId,storageKey,epoch]);
-
-  useEffect(() => {loadBusinesses();return()=>{listGeneration.current++;};},[loadBusinesses]);
-
-  // G5-31 (299): the member's access can change while the hub is open
-  // (removed elsewhere, role changed, re-added). Refetch on focus and
-  // on the access-changed event so the list never keeps showing a
-  // business the member can no longer open.
-  useEffect(() => {
-    const refetch = () => { loadBusinesses(); };
-    window.addEventListener('focus', refetch);
-    window.addEventListener(ACCESS_CHANGED_EVENT, refetch);
-    return () => {
-      window.removeEventListener('focus', refetch);
-      window.removeEventListener(ACCESS_CHANGED_EVENT, refetch);
-    };
-  }, [loadBusinesses]);
-
-  useEffect(() => {
-    const b = searchParams.get('biz');
-    if (routeBusinessId||!b||!businesses.length||loadingBiz) return;
-    if (!businesses.some(x => String(x.id) === String(b))) return;
-    if (String(bizId) === String(b)) return;
-    setBizId(String(b));
-    localStorage.setItem(storageKey, String(b));
-  }, [searchParams,businesses,bizId,storageKey,routeBusinessId,loadingBiz]);
 
   useEffect(() => {
     // D-1288 (#888-4): on the legacy /business-hub route the ?tab= param
