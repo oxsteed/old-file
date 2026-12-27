@@ -4,7 +4,8 @@ const fundingContact=[{alias:'lu',prefix:'lender',fields:{email:'lender_email'},
 const lenderContact=[{alias:'u',prefix:'lender',fields:{email:'email'},deleted:'null'}];
 
 const pool = require('../../db');
-const { mintProofDownloadUrl } = require('./proofUploadService');
+const encryption=require('../../security/lenderProofUploadEncryption');
+const { mintProofDownloadUrl,presentCommitment } = require('./proofUploadService');
 
 const NAME = (alias) => `NULLIF(TRIM(CONCAT_WS(' ', ${alias}.first_name, ${alias}.last_name)), '')`;
 
@@ -30,6 +31,7 @@ async function getOversightSnapshot() {
     pool.query(
       `SELECT c.id, c.raise_id, c.lender_user_id, c.amount_cents, c.status, c.proof_submitted_at,
               c.proof_first_confirmed_by, c.proof_reference, c.proof_storage_key, c.payment_method,
+              ${encryption.READ_LENDER_PROOF?'c.proof_encrypted_storage_key,c.proof_encrypted_payload_format,c.proof_encrypted_at,c.proof_mime_type,c.proof_size_bytes,':''}
               r.title AS raise_title,
               ${NAME('lu')} AS lender_name, ${contactRead.projectJoined(fundingContact)},
               ${NAME('fa')} AS first_approver_name
@@ -112,7 +114,8 @@ async function getOversightSnapshot() {
 
   const proofFundingQueue = await Promise.all(
     fundingQueue.rows.map(async (row) => ({
-      ...contactRead.hydrateJoined(row,fundingContact),
+      ...presentCommitment(contactRead.hydrateJoined(row,fundingContact)),
+      ...(encryption.READ_LENDER_PROOF?{proofAuthenticatedDownload:row.payment_method==='proof'&&encryption.metadataReady(row)}:{}),
       proofDownloadUrl: await mintProofDownloadUrl(row.proof_storage_key),
     })),
   );
