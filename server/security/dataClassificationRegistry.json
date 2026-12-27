@@ -9,20 +9,20 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1716,
-   "columns": 20962,
+   "tables": 1717,
+   "columns": 20966,
    "jsonbColumns": 553,
    "byClass": {
-    "O1": 14954,
+    "O1": 14957,
     "S1": 340,
     "S3": 4508,
-    "S2": 1160
+    "S2": 1161
    },
    "byProtection": {
-    "plaintext-justified": 14954,
+    "plaintext-justified": 14957,
     "encrypted": 117,
     "plaintext-debt": 5613,
-    "hashed": 275,
+    "hashed": 276,
     "never-stored": 3
    }
   }
@@ -12636,6 +12636,28 @@
     "O1",
     "plaintext-justified",
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ]
+  },
+  "public.background_candidate_successor_indexes": {
+   "background_check_id": [
+    "O1",
+    "plaintext-justified",
+    "Exact SERIAL parent check identity and cascade linkage"
+   ],
+   "checkr_candidate_id_blind_index": [
+    "S2",
+    "hashed",
+    "Staged exact case-sensitive opaque candidate HMAC with generation-scoped global uniqueness"
+   ],
+   "generation_id": [
+    "O1",
+    "plaintext-justified",
+    "Public successor generation identifier, no key material"
+   ],
+   "owner_user_id": [
+    "O1",
+    "plaintext-justified",
+    "Current operational owner UUID for successor scope; invalidated on ownership change"
    ]
   },
   "public.background_checks": {
