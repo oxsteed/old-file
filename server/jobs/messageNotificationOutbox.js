@@ -5,6 +5,7 @@ const crypto = require('crypto');
 const logger = require('../utils/logger');
 const db = require('../db');
 const { eligibleRecipientSql } = require('../services/messageNotificationAccess');
+const outboxEncryption = require('../security/messageNotificationOutboxEncryption');
 const { sendNotification } = require('../services/notificationService');
 const { withFencedJobLock } = require('./jobLockingService');
 
@@ -44,7 +45,7 @@ async function claimMessageNotifications(limit = 100) {
 // A lost lease can never complete the newer worker's attempt.
 async function authorizedClaim(row, includePayload=false) {
   const { rows } = await db.query(
-    `SELECT ${includePayload ? 'outbox.payload' : 'outbox.id'}
+    `SELECT ${includePayload ? outboxEncryption.payloadProjection() : 'outbox.id'}
        FROM message_notification_outbox outbox
       WHERE outbox.id=$1 AND outbox.message_id=$2 AND outbox.conversation_id=$3
         AND outbox.recipient_id=$4 AND outbox.status='sending'
@@ -189,7 +190,7 @@ async function processMessageNotificationOutbox(limit = 100) {
         if (status !== 'stale') suppressed += 1;
         continue;
       }
-      const payload = normalizePayload(current.payload);
+      const payload = normalizePayload(outboxEncryption.present(row,current));
       if ((payload.conversationId && String(payload.conversationId) !== String(row.conversation_id))
         || (payload.messageId && String(payload.messageId) !== String(row.message_id))) {
         throw new Error('Message notification scope mismatch');

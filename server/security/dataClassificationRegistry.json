@@ -9,18 +9,18 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1682,
-   "columns": 20770,
-   "jsonbColumns": 550,
+   "tables": 1683,
+   "columns": 20774,
+   "jsonbColumns": 551,
    "byClass": {
-    "O1": 14841,
+    "O1": 14844,
     "S1": 332,
     "S3": 4501,
-    "S2": 1096
+    "S2": 1097
    },
    "byProtection": {
-    "plaintext-justified": 14841,
-    "encrypted": 50,
+    "plaintext-justified": 14844,
+    "encrypted": 51,
     "plaintext-debt": 5613,
     "hashed": 263,
     "never-stored": 3
@@ -71881,6 +71881,32 @@
     "O1",
     "plaintext-justified",
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ]
+  },
+  "public.message_notification_outbox_envelopes": {
+   "encryption_version": [
+    "O1",
+    "plaintext-justified",
+    "Operational envelope version; no user content."
+   ],
+   "outbox_id": [
+    "O1",
+    "plaintext-justified",
+    "Immutable outbox identity/FK for row-bound authenticated snapshot and cascade erasure."
+   ],
+   "payload_encrypted": [
+    "S2",
+    "encrypted",
+    "Staged JSONB containing only v2 explicit messaging DEK envelopes for exact queued body and senderName paths; bound to row/message/conversation/recipient and path. Original payload remains plaintext debt.",
+    {
+     "jsonb": true,
+     "keyPathStatus": "unclassified-pending-jsonb-phase"
+    }
+   ],
+   "updated_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational envelope lifecycle timestamp for verification/rotation."
    ]
   },
   "public.message_reactions": {

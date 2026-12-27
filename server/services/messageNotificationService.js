@@ -1,5 +1,5 @@
 const db = require('../db');
-const { eligibleRecipientSql } = require('./messageNotificationAccess');
+const outboxEncryption = require('../security/messageNotificationOutboxEncryption');
 
 function normalizeRecipientIds(recipientIds, senderId = null) {
   const senderKey = senderId == null ? null : String(senderId);
@@ -40,12 +40,7 @@ async function enqueueMessageNotification({
     delayMinutes = 0;
   }
 
-  await dbClient.query(
-    `INSERT INTO message_notification_outbox
-       (message_id, conversation_id, recipient_id, payload, next_attempt_at)
-     SELECT $1, $2, $3, $4::jsonb, NOW() + ($5::integer * INTERVAL '1 minute')
-      WHERE ${eligibleRecipientSql('$1','$2','$3','$6')}
-     ON CONFLICT (message_id, recipient_id) DO NOTHING`,
+  await outboxEncryption.insertIntent(dbClient,
     [
       messageId,
       conversationId,

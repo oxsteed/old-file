@@ -5,7 +5,7 @@
 // here. Preserve direct/admin/support parties and existing site contacts.
 const { conversationParticipantSql }=require('./chatThreadAccess');
 
-function eligibleRecipientSql(messageParam,conversationParam,recipientParam,muteParam){
+function eligibleRecipientSql(messageParam,conversationParam,recipientParam,muteParam,{lockSubject=false}={}){
   for(const param of [messageParam,conversationParam,recipientParam,muteParam]){
     if(!/^\$\d+$/.test(param))throw new TypeError('Invalid notification scope parameter');
   }
@@ -19,6 +19,7 @@ function eligibleRecipientSql(messageParam,conversationParam,recipientParam,mute
       AND recipient.deleted_at IS NULL
       AND NOT (sender.pseudonymized_at IS NOT NULL AND sender.deleted_at IS NOT NULL)
       AND ${conversationParticipantSql(recipientParam,{includeSiteContact:true})}
+      ${lockSubject?'FOR SHARE OF sender,recipient':''}
   ) AND NOT EXISTS (
     SELECT 1 FROM conversation_mutes WHERE user_id=${recipientParam} AND conversation_key=${muteParam}
   )`;

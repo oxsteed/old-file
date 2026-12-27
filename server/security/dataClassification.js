@@ -203,6 +203,10 @@ const OVERRIDES = {
   'public.scheduled_message_content_envelopes.content_encrypted': ['S2', 'encrypted', 'Staged v2 messaging DEK ciphertext bound to scheduled row, conversation, sender and client key. Original scheduled body remains plaintext debt until verified cutover.'],
   'public.scheduled_message_content_envelopes.encryption_version': ['O1', 'plaintext-justified', 'Operational envelope version; no user content.'],
   'public.scheduled_message_content_envelopes.updated_at': ['O1', 'plaintext-justified', 'Operational envelope lifecycle timestamp for verification/rotation.'],
+  'public.message_notification_outbox_envelopes.outbox_id': ['O1', 'plaintext-justified', 'Immutable outbox identity/FK for row-bound authenticated snapshot and cascade erasure.'],
+  'public.message_notification_outbox_envelopes.payload_encrypted': ['S2', 'encrypted', 'Staged JSONB containing only v2 explicit messaging DEK envelopes for exact queued body and senderName paths; bound to row/message/conversation/recipient and path. Original payload remains plaintext debt.'],
+  'public.message_notification_outbox_envelopes.encryption_version': ['O1', 'plaintext-justified', 'Operational envelope version; no user content.'],
+  'public.message_notification_outbox_envelopes.updated_at': ['O1', 'plaintext-justified', 'Operational envelope lifecycle timestamp for verification/rotation.'],
   // Booking/chat/contact slice (D-2860..D-2862): shown once at
   // issuance/replacement/renewal/delivery or replaced by authenticated
   // access; writers store only the v1 hash, legacy plaintext dual-reads
