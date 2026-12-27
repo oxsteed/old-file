@@ -5,6 +5,7 @@
 // cash-out inside the platform band; inventory prepaid and separate.
 const crypto = require('crypto');
 const pool = require('../db');
+const {userContactRead:contactRead}=require('../security/userContactRead');
 const { withTransaction } = require('../utils/transaction');
 const { AppError } = require('../middleware/errorHandler');
 const cashback = require('./creditCashbackService');
@@ -1116,8 +1117,12 @@ async function confirmSession(input) {
       if (!/^\d{4,8}$/.test(String(input.pin || ''))) fail('Choose a 4 to 8 digit PIN', 'pin_invalid');
       // Brand-new provisional identity only. A phone already tied to a
       // real account (users.phone) cannot be claimed provisionally.
-      const clash = await pool.query(
-        `SELECT id FROM users WHERE phone=$1 AND deleted_at IS NULL LIMIT 1`, [phone]);
+      const exact = contactRead.exactSearch(phone,{fields:['phone']});
+      if (contactRead.encrypted && !exact.clauses.length) fail('Enter a valid full phone number', 'station_phone_invalid');
+      // An unavailable identity lookup is not proof this phone is new.
+      const clash = await pool.query(contactRead.encrypted
+        ? `SELECT id FROM users WHERE ${exact.clauses[0]} LIMIT 1`
+        : `SELECT id FROM users WHERE phone=$1 AND deleted_at IS NULL LIMIT 1`, contactRead.encrypted ? exact.params : [phone]);
       if (clash.rows[0]) fail('This phone belongs to an existing account. Sign in to continue.', 'station_provisional_phone_taken', 409);
       provisional = await withTransaction(pool, async (client) => {
         const email = `provisional-${sha256(phone).slice(0, 24)}@provisional.oxsteed.invalid`;
@@ -2718,19 +2723,23 @@ async function searchCircleMembers({ requesterId, query }) {
   // Name prefix search for the picker; an email query must match the
   // full address exactly so the endpoint cannot enumerate accounts
   // by email prefix. The address itself is never returned.
+  const exact=contactRead.exactSearch(q,{fields:['email'],param:3});
   const { rows } = await pool.query(
     `SELECT id,
-            TRIM(COALESCE(first_name, '') || ' ' || COALESCE(last_name, '')) AS display_name
+            TRIM(COALESCE(first_name, '') || ' ' || COALESCE(last_name, '')) AS display_name${contactRead.encrypted && exact.clauses.length ? `, (${exact.clauses[0]}) AS contact_match, ${contactRead.project(['email'])}` : ''}
        FROM users
       WHERE id <> $1
         AND is_active = TRUE AND is_banned = FALSE AND is_suspended = FALSE
         AND deleted_at IS NULL
         AND (first_name ILIKE $2 OR last_name ILIKE $2
              OR (first_name || ' ' || last_name) ILIKE $2
-             OR LOWER(email) = LOWER($3))
-      ORDER BY first_name, last_name
-      LIMIT 10`, [requesterId, prefix, q]);
-  return rows.map((r) => ({ id: r.id, displayName: r.display_name }));
+             ${contactRead.encrypted ? (exact.clauses.length ? 'OR '+exact.clauses[0] : '') : 'OR LOWER(email) = LOWER($3)'})
+      ORDER BY first_name, last_name${contactRead.encrypted?', id':''}
+      LIMIT 10`, contactRead.encrypted ? [requesterId,prefix,...exact.params] : [requesterId, prefix, q]);
+  return rows.map((r) => {
+    if (contactRead.encrypted && exact.clauses.length && r.contact_match === true) contactRead.hydrate(r,['email'],{matchedEmail:q});
+    return {id:r.id,displayName:r.display_name};
+  });
 }
 
 async function circleContribute({ circleId, userId, idempotencyKey, expectedCycle = null, expectedAmountMinor = null }) {

@@ -1,4 +1,5 @@
 'use strict';
+const { userContactRead: contactRead } = require('../security/userContactRead');
 
 // Phase 2B: consistent statement snapshots.
 // A snapshot freezes the exact rows, minor-unit totals and running balances of
@@ -376,7 +377,7 @@ async function displayNamesForUserIds(clientOrPool, ids) {
   const byId = new Map();
   if (unique.length === 0) return byId;
   const { rows } = await clientOrPool.query(
-    `SELECT id, first_name, last_name, email FROM users WHERE id = ANY($1::uuid[])`,
+    `SELECT id, first_name, last_name, ${contactRead.encrypted ? 'NULL AS email' : 'email'} FROM users WHERE id = ANY($1::uuid[])`,
     [unique],
   );
   for (const row of rows) {

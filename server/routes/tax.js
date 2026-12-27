@@ -1,3 +1,5 @@
+const { userContactRead: contactRead } = require('../security/userContactRead');
+const taxPayer=[{alias:'u',prefix:'payer',fields:{email:'payer_email'},deleted:'null'}];
 /**
  * Tax document routes — annual summaries for helpers & business owners.
  * GET /api/tax/summary?year=2025
@@ -141,7 +143,7 @@ router.get('/1099-preview', authenticate, async (req, res, next) => {
     const rows = await pool.query(`
       SELECT
         COALESCE(u.first_name || ' ' || u.last_name, 'Unknown') AS payer_name,
-        u.email                                                  AS payer_email,
+        ${contactRead.projectJoined(taxPayer)},
         b.name                                                   AS business_name,
         COALESCE(SUM(p.amount_cents), 0)                         AS total_paid_cents,
         COUNT(p.id)                                              AS payment_count
@@ -152,13 +154,13 @@ router.get('/1099-preview', authenticate, async (req, res, next) => {
       WHERE j.assigned_helper_id = $1
         AND p.status = 'completed'
         AND EXTRACT(YEAR FROM p.created_at) = $2
-      GROUP BY u.id, u.first_name, u.last_name, u.email, b.name
+      GROUP BY u.id, u.first_name, u.last_name, ${contactRead.encrypted ? 'u.deleted_at, u.email_encrypted, u.email_blind_index' : 'u.email'}, b.name
       ORDER BY total_paid_cents DESC
     `, [userId, year]);
 
     res.json({
       year,
-      payers: rows.rows.map(r => ({
+      payers: rows.rows.map(row=>contactRead.hydrateJoined(row,taxPayer)).map(r => ({
         payer_name:        r.payer_name,
         payer_email:       r.payer_email,
         business_name:     r.business_name,
