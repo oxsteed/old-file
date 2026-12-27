@@ -1,3 +1,17 @@
+const { userContactRead } = require('../security/userContactRead');
+const ORDER_CUSTOMER = [{alias:'u',prefix:'order_customer',fields:{email:'email'},deleted:'null'}];
+const RETURN_CUSTOMER = [{alias:'u',prefix:'return_customer',fields:{email:'customer_email'},deleted:'null'}];
+function orderSearch(term, params) {
+  const index = params.length + 1;
+  const clauses = [`CAST(mo.id AS TEXT) ILIKE $${index}`,`u.first_name ILIKE $${index}`,`u.last_name ILIKE $${index}`];
+  params.push(`%${term}%`);
+  if (!userContactRead.encrypted) clauses.splice(1,0,`u.email ILIKE $${index}`);
+  else {
+    const exact = userContactRead.exactSearch(term,{alias:'u',param:params.length+1,fields:['email']});
+    clauses.push(...exact.clauses);params.push(...exact.params);
+  }
+  return ` AND (${clauses.join(' OR ')})`;
+}
 const pool = require('../db');
 const logger = require('../utils/logger');
 const { sendError, sendValidationError } = require('../utils/apiError');
@@ -44,7 +58,7 @@ async function getOrders(req, res) {
       : 0;
     const searchTerm = search == null ? '' : String(search).slice(0, 120);
 
-    let query = 'SELECT mo.*, u.email, u.first_name, u.last_name FROM marketplace_orders mo JOIN users u ON mo.customer_id = u.id WHERE 1=1';
+    let query = `SELECT mo.*, ${userContactRead.projectJoined(ORDER_CUSTOMER)}, u.first_name, u.last_name FROM marketplace_orders mo JOIN users u ON mo.customer_id = u.id WHERE 1=1`;
     const params = [];
     let paramCount = 1;
 
@@ -62,12 +76,8 @@ async function getOrders(req, res) {
       paramCount++;
     }
 
-    // Search by order ID, email, or customer name
-    if (searchTerm) {
-      query += ` AND (CAST(mo.id AS TEXT) ILIKE $${paramCount} OR u.email ILIKE $${paramCount} OR u.first_name ILIKE $${paramCount} OR u.last_name ILIKE $${paramCount})`;
-      params.push(`%${searchTerm}%`);
-      paramCount++;
-    }
+    // Names and order IDs remain partial; contact lookup is exact in strict mode.
+    if (searchTerm) { query += orderSearch(searchTerm, params); paramCount=params.length+1; }
 
     // Validate sort column
     const allowedSort = ['created_at', 'total_cents', 'status', 'customer_id'];
@@ -90,10 +100,7 @@ async function getOrders(req, res) {
       countQuery += ` AND mo.customer_id = $${countParams.length + 1}`;
       countParams.push(customerId);
     }
-    if (searchTerm) {
-      countQuery += ` AND (CAST(mo.id AS TEXT) ILIKE $${countParams.length + 1} OR u.email ILIKE $${countParams.length + 1} OR u.first_name ILIKE $${countParams.length + 1} OR u.last_name ILIKE $${countParams.length + 1})`;
-      countParams.push(`%${searchTerm}%`);
-    }
+    if (searchTerm) { countQuery += orderSearch(searchTerm, countParams); }
 
     const countResult = await pool.query(countQuery, countParams);
     const total = parseInt(countResult.rows[0].total);
@@ -103,7 +110,7 @@ async function getOrders(req, res) {
       data: result.rows.map(o => ({
         id: o.id,
         customerId: o.customer_id,
-        customerEmail: o.email,
+        customerEmail: userContactRead.hydrateJoined(o, ORDER_CUSTOMER).email,
         customerName: `${o.first_name} ${o.last_name}`,
         status: o.status,
         totalCents: o.total_cents,
@@ -142,7 +149,7 @@ async function getOrder(req, res) {
     }
 
     const orderResult = await pool.query(
-      `SELECT mo.*, u.email, u.first_name, u.last_name, u.phone_number
+      `SELECT mo.*, ${userContactRead.projectJoined(ORDER_CUSTOMER)}, u.first_name, u.last_name, u.phone_number
        FROM marketplace_orders mo
        JOIN users u ON mo.customer_id = u.id
        WHERE mo.id = $1`,
@@ -153,7 +160,7 @@ async function getOrder(req, res) {
       return sendError(res, 404, 'Order not found');
     }
 
-    const order = orderResult.rows[0];
+    const order = userContactRead.hydrateJoined(orderResult.rows[0], ORDER_CUSTOMER);
 
     // Refunded orders stay readable: operators must be able to investigate
     // resolved financial cases. Mutations are disabled client-side for
@@ -625,7 +632,7 @@ async function listReturnRequests(req, res) {
 
     const { rows } = await pool.query(
       `SELECT r.*, mo.status AS order_status, mo.total_cents AS order_total_cents,
-              u.email AS customer_email, u.first_name AS customer_first_name,
+              ${userContactRead.projectJoined(RETURN_CUSTOMER)}, u.first_name AS customer_first_name,
               u.last_name AS customer_last_name
          FROM order_return_requests r
          JOIN marketplace_orders mo ON mo.id = r.order_id
@@ -650,7 +657,7 @@ async function listReturnRequests(req, res) {
         orderId: r.order_id,
         customerId: r.user_id,
         customerName: `${r.customer_first_name || ''} ${r.customer_last_name || ''}`.trim(),
-        customerEmail: r.customer_email,
+        customerEmail: userContactRead.hydrateJoined(r, RETURN_CUSTOMER).customer_email,
         reason: r.reason,
         status: r.status,
         adminNote: r.admin_note,

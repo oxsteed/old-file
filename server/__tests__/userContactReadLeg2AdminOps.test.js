@@ -79,3 +79,33 @@ test('compliance cases authenticate scoped subject and identity graph masks afte
  expect(g.nodes[0].emailMasked).toBe('a***@example.test');
  noLeak(g);expect(JSON.stringify(g)).not.toContain(email);
 });
+
+test('order list and count have identical exact contact search parameters, no partial email match',async()=>{
+ const orders=require('../controllers/adminOrdersController');
+ for(const term of [email,'adminops-fixture']){
+  resetMocks();
+  mockQuery.mockResolvedValueOnce({rows:[{id:1,customer_id:owner.id,...meta('order_customer')}]})
+   .mockResolvedValueOnce({rows:[{total:'1'}]});
+  const r=res();await orders.getOrders({query:{search:term,status:'paid',limit:10,skip:0}},r);
+  expect(r.json).toHaveBeenCalledWith(expect.objectContaining({data:[expect.objectContaining({customerEmail:email})],pagination:expect.objectContaining({total:1})}));
+  const [[list,args],[count,counts]]=mockQuery.mock.calls;
+  expect(list).not.toMatch(/\bu\.email\b/);expect(count).not.toMatch(/\bu\.email\b/);
+  expect(args.slice(0,-2)).toEqual(counts);
+  if(term===email){expect(list).toContain('u.email_blind_index = $3');expect(count).toContain('u.email_blind_index = $3');expect(counts[2]).toBe(owner.email_blind_index);}
+  else expect(count).not.toContain('email_blind_index');
+  noLeak(r.json.mock.calls);
+ }
+});
+test('chargeback evidence binds payer contact, linked missing/deleted account cannot use stale guest contact',async()=>{
+ const svc=require('../services/chargebackEvidenceService');
+ const payment={id:1,job_id:null,title:'Fixture',...meta('evidence_payer')};
+ const runner={query:jest.fn().mockResolvedValueOnce({rows:[payment]})};
+ const dispute={stripe_charge_id:'synthetic-charge',stripe_payment_intent_id:'synthetic-pi',stripe_dispute_id:'synthetic-dispute'};
+ const out=await svc.buildEvidence(dispute,runner);expect(out.evidence.customer_email_address).toBe(email);
+ expect(runner.query.mock.calls[0][0]).not.toMatch(/\bcu\.email\b/);noLeak(out);
+ runner.query.mockResolvedValueOnce({rows:[{...payment,...meta('evidence_payer',true)}]});
+ await expect(svc.buildEvidence(dispute,runner)).rejects.toThrow('User contact read unavailable');
+ runner.query.mockResolvedValueOnce({rows:[]}).mockResolvedValueOnce({rows:[{id:2,customer_id:owner.id,guest_email:'stale@example.test',created_at:new Date(),...meta('evidence_customer',false,true)}]});
+ const deleted=await svc.buildEvidence(dispute,runner);
+ expect(deleted.evidence.customer_email_address).toBeUndefined();expect(JSON.stringify(deleted)).not.toContain('stale@example.test');
+});
