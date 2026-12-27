@@ -12,6 +12,7 @@ if (READ_PRIMARY_MESSAGES && (!STAGE_PRIMARY_MESSAGES || !PRIMARY_MESSAGE_CUTOVE
 const keyring = require('../utils/encryptionKeyring');
 const editHistoryEncryption = require('./messageEditHistoryEncryption');
 const scheduledMessageEncryption = require('./scheduledMessageContentEncryption');
+const outboxEncryption = require('./messageNotificationOutboxEncryption');
 const { AppError } = require('../middleware/errorHandler');
 
 // 13 exact legacy SQL contracts used by 19 message INSERT sites. Existing
@@ -287,6 +288,7 @@ async function eraseBodiesForUser(client,userId){
   // parent proof; never retain an erased predecessor, even flags OFF.
   await editHistoryEncryption.eraseHistoryForUser(client,userId);
   await scheduledMessageEncryption.eraseSchedulesForUser(client,userId);
+  await outboxEncryption.eraseForUser(client,userId);
   return result;
 }
 
