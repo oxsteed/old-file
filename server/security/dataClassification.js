@@ -114,6 +114,10 @@ const OVERRIDES = {
   'public.restaurant_support_case_messages.translated_message_encrypted': ['S2', 'encrypted', 'V2 translated message, exact nullable-presence binding; staged writer, dedicated rotation'],
   'public.restaurant_support_case_messages.translated_message_present': ['O1', 'plaintext-justified', 'Presence boolean distinguishes null from empty translated body; never body content'],
   'public.restaurant_support_case_messages.message_encryption_version': ['O1', 'plaintext-justified', 'Closed v2 envelope marker; represents encryption coverage, never body content'],
+  // Staged guest message body, dedicated multi-field AAD/owner rotation;
+  // legacy guest body and all duplicate inbound/queue/mirror fields remain debt.
+  'public.guest_profile_chat_messages.message_encrypted': ['S2', 'encrypted', 'V2 messaging-purpose ciphertext bound to actual row/session/sender/client key; staged writer and dedicated owner rotation'],
+  'public.guest_profile_chat_messages.message_encryption_version': ['O1', 'plaintext-justified', 'Closed version/coverage marker, no message body'],
   'public.ccpa_data_requests.erasure_verified_subject_id': ['O1', 'plaintext-justified', 'Immutable operational subject UUID for exact authorized erasure request and job binding after user foreign key is nulled; no contact, identity document or credential.'],
   'public.ccpa_data_requests.erasure_verified_at': ['O1', 'plaintext-justified', 'Operational timestamp of successful subject reauthentication for erasure audit; no secret or user content.'],
   'public.ccpa_data_requests.erasure_verification_method': ['O1', 'plaintext-justified', 'Check-constrained closed service-owned account_reauth proof method; no credential or identity evidence stored.'],

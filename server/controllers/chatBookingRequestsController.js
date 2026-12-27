@@ -1,4 +1,5 @@
 'use strict';
+const guestMessageEncryption = require('../security/guestProfileMessageEncryption');
 
 const crypto = require('crypto');
 const pool = require('../db');
@@ -153,24 +154,17 @@ async function postConversationMessage({ conversationId, senderId, content, send
 }
 
 async function postGuestMessage({ guestSessionId, senderType, senderName, content, helperId, clientMessageId }) {
-  const { rows } = await pool.query(
-    `INSERT INTO guest_profile_chat_messages
-       (session_id, sender_type, sender_name, message, client_message_id, created_at)
-     VALUES ($1, $2, $3, $4, $5, CURRENT_TIMESTAMP)
-     ON CONFLICT (session_id, client_message_id)
-     WHERE client_message_id IS NOT NULL DO NOTHING
-     RETURNING id, session_id, sender_type, sender_name, message, created_at`,
-    [guestSessionId, senderType || 'helper', senderName, content, clientMessageId || null],
-  );
+  const { rows } = await guestMessageEncryption.insertGuestMessage(pool, 'artifact', [guestSessionId, senderType || 'helper', senderName, content, clientMessageId || null]);
   let msg = rows[0];
   if (!msg && clientMessageId) {
     const replay = await pool.query(
-      `SELECT id, session_id, sender_type, sender_name, message, created_at
+      `SELECT ${guestMessageEncryption.projection(guestMessageEncryption.ARTIFACT_FIELDS, guestMessageEncryption.READ_GUEST_PROFILE_MESSAGES)}
          FROM guest_profile_chat_messages
         WHERE session_id = $1 AND client_message_id = $2`,
       [guestSessionId, clientMessageId],
     );
-    msg = replay.rows[0];
+    msg = guestMessageEncryption.presentRows(replay.rows, guestMessageEncryption.ARTIFACT_FIELDS,
+      guestSessionId, guestMessageEncryption.READ_GUEST_PROFILE_MESSAGES)[0];
   }
   if (!msg) throw new Error('Failed to create booking guest message');
   if (rows.length === 0) return msg;
