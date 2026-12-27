@@ -340,6 +340,8 @@ const OVERRIDES = {
   'public.email_digest_snapshot_envelopes.body_encrypted': ['S2', 'encrypted', 'Staged explicit messaging DEK v2 exact nullable body snapshot; same row/recipient/type/key scope but distinct field AAD. Original body remains plaintext debt.'],
   'public.email_digest_snapshot_envelopes.encryption_version': ['O1', 'plaintext-justified', 'Operational envelope version; no user content.'],
   'public.email_digest_snapshot_envelopes.updated_at': ['O1', 'plaintext-justified', 'Operational envelope lifecycle timestamp for verification/rotation.'],
+  'public.chat_message_queue.message_encrypted': ['S2', 'encrypted', 'Staged explicit messaging DEK exact queue body bound to stable BIGINT row, session, sender type and nullable sender UUID; plaintext retained.'],
+  'public.chat_message_queue.message_encryption_version': ['O1', 'plaintext-justified', 'Closed envelope version and staged coverage marker, no message body.'],
   'public.guest_inbound_body_envelopes.session_id': ['O1', 'plaintext-justified', 'Existing immutable guest session FK for exact inbound body scope.'],
   'public.guest_inbound_body_envelopes.message_encrypted': ['S2', 'encrypted', 'Staged explicit messaging DEK exact nullable inbound body bound to session, client key, presence; original retained.'],
   'public.guest_inbound_body_envelopes.message_present': ['O1', 'plaintext-justified', 'Authenticated operational nonnull marker retains legacy unread-count semantics, including empty string.'],

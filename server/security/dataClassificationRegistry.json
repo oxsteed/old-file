@@ -10,17 +10,17 @@
   ],
   "summary": {
    "tables": 1710,
-   "columns": 20930,
+   "columns": 20932,
    "jsonbColumns": 553,
    "byClass": {
-    "O1": 14935,
+    "O1": 14936,
     "S1": 340,
     "S3": 4508,
-    "S2": 1147
+    "S2": 1148
    },
    "byProtection": {
-    "plaintext-justified": 14935,
-    "encrypted": 110,
+    "plaintext-justified": 14936,
+    "encrypted": 111,
     "plaintext-debt": 5613,
     "hashed": 269,
     "never-stored": 3
@@ -28871,6 +28871,16 @@
     "S2",
     "plaintext-debt",
     "phase-messages/phase2-personal: user-authored content, field-encrypt"
+   ],
+   "message_encrypted": [
+    "S2",
+    "encrypted",
+    "Staged explicit messaging DEK exact queue body bound to stable BIGINT row, session, sender type and nullable sender UUID; plaintext retained."
+   ],
+   "message_encryption_version": [
+    "O1",
+    "plaintext-justified",
+    "Closed envelope version and staged coverage marker, no message body."
    ],
    "processed_at": [
     "O1",

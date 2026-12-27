@@ -2,6 +2,7 @@
 const pool = require('../db');
 const logger = require('../utils/logger');
 const inboundEncryption=require('../security/guestInboundBodyEncryption');
+const queueEncryption=require('../security/guestMessageQueueEncryption');
 
 /**
  * Execute a chat operation with proper transaction handling and rollback
@@ -139,20 +140,15 @@ async function logChatEvent(
  * Called when transitioning between states
  */
 async function drainMessageQueue(client, sessionId, targetHandler) {
-  const queued = await client.query(
-    `SELECT * FROM chat_message_queue
-     WHERE session_id = $1 AND processed_at IS NULL
-     ORDER BY created_at ASC`,
-    [sessionId]
-  );
+  const queued = await queueEncryption.pendingMessages(client, sessionId);
 
-  if (queued.rows.length === 0) {
+  if (queued.length === 0) {
     return [];
   }
 
   const processed = [];
 
-  for (const msg of queued.rows) {
+  for (const msg of queued) {
     // Re-route message to target handler (helper or AI)
     const result = await targetHandler(msg);
 
@@ -192,12 +188,7 @@ async function queueMessageIfTransitioning(client, sessionId, message) {
   const isTransitioning = session.rows[0].session_status === 'helper_takeover_requested';
 
   if (isTransitioning) {
-    await client.query(
-      `INSERT INTO chat_message_queue
-       (session_id, sender_type, sender_id, message)
-       VALUES ($1, $2, $3, $4)`,
-      [sessionId, message.sender_type, message.sender_id, message.message]
-    );
+    await queueEncryption.enqueue(client, sessionId, message);
     return true;
   }
 
