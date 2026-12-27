@@ -66,10 +66,18 @@ describe('JSONB key-path classification (spec section 8)', () => {
     expect(() => assertJsonbWriteAllowed({ api_key: 'x' })).toThrow(/S1 secret/);
     expect(() => assertJsonbWriteAllowed({ mystery_blob: 1 })).toThrow(/unclassified/);
     expect(() => assertJsonbWriteAllowed({ customer_email: 'a@b.c' })).toThrow(/must be encrypted/);
-    expect(assertJsonbWriteAllowed(
+    expect(() => assertJsonbWriteAllowed(
       { customer_email: 'v2.ciphertext', status: 'ok', token_hash: 'abc' },
       { encryptedPaths: ['customer_email'] },
-    )).toBe(true);
+    )).toThrow(/declarations are not authentication/);
+    const {generateExplicitKeyring}=require('../utils/encryptionKeyring');
+    const {encryptStrictJsonbPayload}=require('../security/jsonbStrictEncryption');
+    const env={OXSTEED_KEK:'31'.repeat(32)};
+    env.OXSTEED_DEK_KEYRING=JSON.stringify(generateExplicitKeyring({newKekHex:env.OXSTEED_KEK,version:'fixture'}));
+    const context={table:'public.fixture',column:'detail',rowId:'fixture-1'};
+    const stored=encryptStrictJsonbPayload({customer_email:'example@example.invalid',status:'ok'},context,env);
+    expect(assertJsonbWriteAllowed(stored,context,env)).toBe(true);
+    expect(() => assertJsonbWriteAllowed({token_hash:'abc'})).toThrow(/lacks reviewed proof/);
   });
 });
 

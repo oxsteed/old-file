@@ -13,6 +13,7 @@ const pool = require('../db');
 const { hasProAccess } = require('../utils/trial');
 const { TONES } = require('./writingAssistant');
 const { encryptJsonbPayload, decryptJsonbPayload } = require('../security/jsonbEncryption');
+const guideTerms = require('../security/writingStyleGuideTerms');
 
 // D-2643: owner-typed style-guide terms are S3 personal content and
 // encrypt per value (whole array) under the jsonb DEK, bound to the
@@ -96,11 +97,11 @@ function createStore(db = pool) {
   async function getStyleGuide(userId, businessId = null) {
     const { rows } = businessId
       ? await db.query(
-        `SELECT id, user_id, business_id, terms, tone, updated_at
+        `SELECT id, user_id, business_id, ${guideTerms.mode.projection}, tone, updated_at
            FROM writing_style_guides WHERE business_id = $1`,
         [businessId])
       : await db.query(
-        `SELECT id, user_id, business_id, terms, tone, updated_at
+        `SELECT id, user_id, business_id, ${guideTerms.mode.projection}, tone, updated_at
            FROM writing_style_guides
           WHERE user_id = $1 AND business_id IS NULL`,
         [userId]);
@@ -108,7 +109,7 @@ function createStore(db = pool) {
     return {
       id: rows[0].id,
       businessId: rows[0].business_id,
-      terms: decryptTerms(rows[0].terms, rows[0].user_id, rows[0].business_id),
+      terms: guideTerms.mode.strictRead ? guideTerms.decode(rows[0]) : decryptTerms(rows[0].terms, rows[0].user_id, rows[0].business_id),
       tone: rows[0].tone || null,
       updatedAt: rows[0].updated_at,
     };
@@ -126,6 +127,7 @@ function createStore(db = pool) {
     // rewrite system prompt, so free text here would be prompt injection
     // persisted in the guide. Anything outside TONES stores as null.
     const cleanTone = TONES.includes(tone) ? tone : null;
+    if (guideTerms.mode.dualWrite) return saveStagedStyleGuide(userId, businessId, cleanTerms, cleanTone);
     const { rows } = businessId
       ? await db.query(
         `INSERT INTO writing_style_guides (user_id, business_id, terms, tone, updated_at)
@@ -149,6 +151,56 @@ function createStore(db = pool) {
       tone: rows[0].tone,
       updatedAt: rows[0].updated_at,
     };
+  }
+
+  // Source-guarded staged write. A conflict insert obtains the actual
+  // persisted row, not a guessed sequence ID; lock existing scoped row and
+  // prove both prior representations before replacing either one. All writes
+  // and trigger invalidation are in this single checked-out transaction.
+  async function saveStagedStyleGuide(userId,businessId,cleanTerms,cleanTone) {
+    guideTerms.requireKeys();
+    guideTerms.toTuples(cleanTerms);
+    const canonicalUser=guideTerms.exactUser(userId);
+    const canonicalBusiness=businessId?guideTerms.exactBusiness(businessId):null;
+    const legacy=JSON.stringify(encryptTerms(cleanTerms,canonicalUser,canonicalBusiness));
+    const client=await db.connect();
+    try{
+      await client.query('BEGIN');
+      const conflict=canonicalBusiness===null?'(user_id) WHERE business_id IS NULL':'(business_id) WHERE business_id IS NOT NULL';
+      const {rows:[inserted]}=await client.query(
+        `INSERT INTO writing_style_guides (user_id,business_id,terms,tone,updated_at)
+         VALUES ($1,$2,$3::jsonb,$4,NOW()) ON CONFLICT ${conflict} DO NOTHING
+         RETURNING id,user_id,business_id,tone,updated_at`,
+        [canonicalUser,canonicalBusiness,legacy,cleanTone]);
+      const where=canonicalBusiness===null?'user_id=$1 AND business_id IS NULL':'business_id=$1';
+      const scopeId=canonicalBusiness===null?canonicalUser:canonicalBusiness;
+      let row=inserted;
+      if(!row){
+        const {rows:[existing]}=await client.query(
+          `SELECT id,user_id,business_id,terms,terms_strict_encrypted,tone,updated_at
+           FROM writing_style_guides WHERE ${where} FOR UPDATE`,[scopeId]);
+        if(!existing||guideTerms.scope(existing)!==guideTerms.scope({user_id:canonicalUser,business_id:canonicalBusiness}))throw Error('Writing style guide scope unavailable');
+        guideTerms.validatePrior(existing,{strict:guideTerms.mode.strictRead});
+        // A real source change invalidates old strict ciphertext by trigger.
+        const {rows:[updated]}=await client.query(
+          `UPDATE writing_style_guides SET user_id=$2,terms=$3::jsonb,tone=$4,updated_at=NOW()
+           WHERE id=$1 AND ${canonicalBusiness===null?'user_id=$2 AND business_id IS NULL':'business_id=$5'}
+           RETURNING id,user_id,business_id,tone,updated_at`,
+          canonicalBusiness===null?[existing.id,canonicalUser,legacy,cleanTone]:[existing.id,canonicalUser,legacy,cleanTone,canonicalBusiness]);
+        row=updated;
+      }
+      if(!row||guideTerms.scope(row)!==guideTerms.scope({user_id:canonicalUser,business_id:canonicalBusiness}))throw Error('Writing style guide scope unavailable');
+      const strict=guideTerms.encode(row,cleanTerms);
+      const {rows:[saved]}=await client.query(
+        `UPDATE writing_style_guides SET terms_strict_encrypted=$2::jsonb
+         WHERE id=$1 AND terms IS NOT DISTINCT FROM $3::jsonb
+           AND ${canonicalBusiness===null?'user_id=$4 AND business_id IS NULL':'business_id=$4'}
+         RETURNING id,business_id,tone,updated_at`,[row.id,JSON.stringify(strict),legacy,scopeId]);
+      if(!saved)throw Error('Writing style guide scope unavailable');
+      await client.query('COMMIT');
+      return {id:saved.id,businessId:saved.business_id,terms:cleanTerms,tone:saved.tone,updatedAt:saved.updated_at};
+    }catch(error){try{await client.query('ROLLBACK');}catch{}throw error;}
+    finally{client.release();}
   }
 
   async function deleteStyleGuide(userId, businessId = null) {
