@@ -1,4 +1,5 @@
 'use strict';
+const { writeLastLoginIp } = require('../security/lastLoginIpEncryption');
 const { userContactRead: contactRead } = require('../security/userContactRead');
 
 const { bodyTokens } = require('../utils/authCookies');
@@ -238,7 +239,7 @@ async function issueAdminSession(admin, req, res) {
   const tokens = generateTokens(admin, { authMethod: 'passkey' });
   // D-2760: admin passkey sessions get the 12h admin window, not 7 days.
   const issued = await insertSession(db, { user: admin, tokens });
-  await db.query(`UPDATE users SET last_login_at = NOW(), last_login_ip = $1 WHERE id = $2`, [req.ip || null, admin.id]).catch(() => {});
+  await writeLastLoginIp(db, req.ip || null, admin.id, { touchTimestamp: true }).catch(() => {});
   await db.query(`INSERT INTO user_login_history (user_id, ip_address, user_agent, success) VALUES ($1, $2, $3, TRUE)`, [admin.id, req.ip || null, req.headers['user-agent'] || null]).catch(() => {});
   // Web sessions authenticate via httpOnly cookies (the client no longer
   // stores the access token); JSON tokens are kept for native clients.

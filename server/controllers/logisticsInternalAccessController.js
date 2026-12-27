@@ -1,3 +1,4 @@
+const { writeLastLoginIp } = require('../security/lastLoginIpEncryption');
 const { userContactRead: contactRead } = require('../security/userContactRead');
 const bcrypt = require('bcrypt');
 const { bodyTokens } = require('../utils/authCookies');
@@ -216,7 +217,7 @@ async function issueSessionForUser(req, user, rememberMe = false, extraClaims = 
       || req.socket?.remoteAddress || req.ip || null;
     const loginUa = req.headers['user-agent'] || null;
     await pool.query(`UPDATE users SET last_login_at = NOW() WHERE id = $1`, [user.id]).catch(() => {});
-    await pool.query(`UPDATE users SET last_login_ip = $1 WHERE id = $2`, [loginIp, user.id]).catch(() => {});
+    await writeLastLoginIp(pool, loginIp, user.id).catch(() => {});
     await pool.query(
       `INSERT INTO user_login_history (user_id, ip_address, user_agent, success) VALUES ($1, $2, $3, TRUE)`,
       [user.id, loginIp, loginUa]

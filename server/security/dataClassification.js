@@ -106,6 +106,11 @@ const ENCRYPTED_COLUMNS = new Set([
  * "schema.table.column": [class, protection, note]
  */
 const OVERRIDES = {
+  'public.user_last_login_ip_private.user_id': ['O1', 'plaintext-justified', 'Operational owner FK, inherits users retention; no IP value'],
+  'public.user_last_login_ip_private.ip_encrypted': ['S2', 'encrypted', 'Staged exact PG INET display and binary equality tuple, owner UUID AAD; source gates OFF'],
+  'public.user_last_login_ip_private.ip_bidx': ['S2', 'hashed', 'Versioned dedicated HMAC over exact PG INET binary equality; source gates OFF'],
+  'public.user_last_login_ip_private.ip_index_key_id': ['O1', 'plaintext-justified', 'Dedicated blind-index key generation identifier; no IP value'],
+
   'public.property_vendors.license_number_present': ['O1', 'plaintext-justified', 'Nullable operational coverage/presence marker for authenticated vendor license; contains no license value'],
   'public.property_vendors.license_number': ['S2', 'plaintext-debt', 'phase2-identity-tax: dual-write bridge; license_number_encrypted is row-bound identity ciphertext; legacy remains until operator coverage proof and separate drop'],
   // Staged restaurant support message family; dedicated composite-row AAD
