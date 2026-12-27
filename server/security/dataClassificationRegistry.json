@@ -9,18 +9,18 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1721,
-   "columns": 20975,
+   "tables": 1722,
+   "columns": 20977,
    "jsonbColumns": 553,
    "byClass": {
-    "O1": 14961,
+    "O1": 14962,
     "S1": 340,
     "S3": 4508,
-    "S2": 1166
+    "S2": 1167
    },
    "byProtection": {
-    "plaintext-justified": 14961,
-    "encrypted": 122,
+    "plaintext-justified": 14962,
+    "encrypted": 123,
     "plaintext-debt": 5613,
     "hashed": 276,
     "never-stored": 3
@@ -110929,6 +110929,18 @@
     "O1",
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.tool_terms_ip_private": {
+   "acceptance_id": [
+    "O1",
+    "plaintext-justified",
+    "Operational tool terms acceptance FK; follows parent deletion, no IP value"
+   ],
+   "ip_address_encrypted": [
+    "S2",
+    "encrypted",
+    "Staged exact nullable tool-rental terms IP with recorded booking/subject/role/version/time binding, source OFF"
    ]
   },
   "public.totp_used_counters": {

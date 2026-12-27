@@ -181,6 +181,8 @@ const OVERRIDES = {
   'public.platform_feature_licenses.license_number_encrypted': ['S2', 'encrypted', 'Identity DEK v2 envelope bound to feature-key row; staged only, source gates off until immutable audit-mirror protection and owner proof, legacy license number remains debt.'],
   'public.login_agreement_ip_private.ip_address_encrypted': ['S2', 'encrypted', 'Staged exact nullable login agreement IP legal evidence, identity purpose, dedicated row/subject/signer/time proof, source gates OFF'],
   'public.login_agreement_ip_private.agreement_id': ['O1', 'plaintext-justified', 'Operational login agreement FK, follows parent deletion, no IP value'],
+  'public.tool_terms_ip_private.ip_address_encrypted': ['S2', 'encrypted', 'Staged exact nullable tool-rental terms IP with recorded booking/subject/role/version/time binding, source OFF'],
+  'public.tool_terms_ip_private.acceptance_id': ['O1', 'plaintext-justified', 'Operational tool terms acceptance FK; follows parent deletion, no IP value'],
   'public.customer_policy_ip_private.ip_address_encrypted': ['S2', 'encrypted', 'Proof-only exact retained nullable customer policy IP with identity purpose; no app writer, no inferred policy version, source OFF'],
   'public.customer_policy_ip_private.acceptance_id': ['O1', 'plaintext-justified', 'Operational customer policy acceptance FK; follows parent deletion, no IP evidence'],
   'public.legal_acceptance_ip_private.ip_address_encrypted': ['S2', 'encrypted', 'Proof-only exact nullable retained legal acceptance IP, identity purpose, independent row/subject/document/version/signer/time binding; writer and activation blocked'],

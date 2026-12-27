@@ -1,3 +1,4 @@
+const { insertToolTerms } = require('../security/toolTermsIpEncryption');
 const { userContactRead: contactRead } = require('../security/userContactRead');
 async function emailContactById(userId) {
   if (!contactRead.encrypted) return db.query('SELECT email, first_name, preferred_language FROM users WHERE id = $1', [userId]);
@@ -415,12 +416,7 @@ const createBooking = async (req, res, next) => {
     // invoice gate), never from booking. terms_version here is the
     // agreement-snapshot version the renter actually accepted, not
     // the accept-terms endpoint's TERMS_VERSION.
-    await client.query(
-      `INSERT INTO tool_rental_terms_acceptance (booking_id, user_id, user_role, terms_version)
-       VALUES ($1, $2, 'customer', $3)
-       ON CONFLICT (booking_id, user_id) DO NOTHING`,
-      [booking.rows[0].id, userId, TOOL_RENTAL_AGREEMENT_VERSION]
-    );
+    await insertToolTerms(client, 'booking', [booking.rows[0].id, userId, TOOL_RENTAL_AGREEMENT_VERSION]);
 
     // Log analytics
     await client.query(
