@@ -1,3 +1,4 @@
+const notificationEncryption=require('../security/newMessageNotificationEncryption');
 const primaryMessageEncryption = require('../security/primaryMessageContentEncryption');
 const { privacyInvoiceExportQuery } = require('../services/privacyInvoiceExportQuery');
 const { userContactRead: contactRead } = require('../security/userContactRead');
@@ -463,13 +464,19 @@ router.get('/export', authenticate, async (req, res) => {
            WHERE ${userIdEq('user_id')}`,
           [String(userId)],
         ),
-        queryOptional(
-          `SELECT id, type, title, body, is_read, created_at
-           FROM notifications
-           WHERE ${userIdEq('user_id')}
-           ORDER BY created_at DESC LIMIT 10001`,
-          [String(userId)],
-        ).then((rows) => enforceExportCap('notifications', rows, 10000)),
+        (notificationEncryption.READ_NEW_MESSAGE_NOTIFICATIONS
+          ? pool.query(`SELECT id, type, ${notificationEncryption.contentProjection()}, is_read, created_at
+                FROM notifications WHERE ${userIdEq('user_id')}
+                ORDER BY created_at DESC LIMIT 10001`,[String(userId)])
+              .then(({rows})=>enforceExportCap('notifications',rows,10000))
+              .then(rows=>rows.map(row=>notificationEncryption.present(row,String(userId))))
+          : queryOptional(
+              `SELECT id, type, title, body, is_read, created_at
+               FROM notifications
+               WHERE ${userIdEq('user_id')}
+               ORDER BY created_at DESC LIMIT 10001`,
+              [String(userId)],
+            ).then((rows) => enforceExportCap('notifications', rows, 10000))),
       ]);
     const exportData = {
       exportDate: new Date().toISOString(),

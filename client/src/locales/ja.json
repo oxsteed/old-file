@@ -6718,6 +6718,7 @@
     "verificationNotePlaceholder": "確認した内容（任意）"
   },
   "activity": {
+    "messageNotificationSearchLimited": "メッセージ通知のテキスト検索は一時的に利用できません。他のアクティビティの検索結果を表示しています。",
     "title": "アクティビティ",
     "liveHistory": "ライブ履歴",
     "description": "入札、注文、予約、メッセージ、サポートケース、直接支払いの領収書を一か所に。証拠と履歴が消えることはありません。",

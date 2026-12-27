@@ -6718,6 +6718,7 @@
     "verificationNotePlaceholder": "Cosa hai verificato (facoltativo)"
   },
   "activity": {
+    "messageNotificationSearchLimited": "La ricerca di testo nelle notifiche dei messaggi è temporaneamente non disponibile. Sono mostrati i risultati delle altre attività.",
     "title": "Attività",
     "liveHistory": "Cronologia live",
     "description": "Un unico posto per offerte, ordini, prenotazioni, messaggi, casi di supporto e ricevute di pagamento diretto, così prove e cronologia non scompaiono mai.",

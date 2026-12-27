@@ -440,6 +440,12 @@ function PaymentRequestCard({ request, onConfirm, currentUserId }) {
   );
 }
 
+function hasLimitedMessageNotificationSearch(data) {
+  return Array.isArray(data?.contract?.sources) && data.contract.sources.some(
+    (source) => source.key === 'notifications' && source.errorCode === 'new_message_notification_encrypted_search_not_available'
+  );
+}
+
 export default function ActivityPage() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
@@ -456,6 +462,7 @@ export default function ActivityPage() {
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState('');
+  const [messageSearchLimited,setMessageSearchLimited]=useState(false);
   const [events, setEvents] = useState([]);
   const [nextCursor, setNextCursor] = useState(null);
   const [hasMore, setHasMore] = useState(false);
@@ -494,6 +501,7 @@ export default function ActivityPage() {
     if (silent) setRefreshing(true);
     else setLoading(true);
     setError('');
+    setMessageSearchLimited(false);
     try {
       const [activityRes, paymentRes] = await Promise.all([
         api.get('/main-app/activity', { params: feedParams(null) }),
@@ -501,6 +509,7 @@ export default function ActivityPage() {
       ]);
       if (seq !== requestSeq.current) return;
       setEvents(Array.isArray(activityRes.data?.events) ? activityRes.data.events : []);
+      setMessageSearchLimited(hasLimitedMessageNotificationSearch(activityRes.data));
       setNextCursor(activityRes.data?.nextCursor || null);
       setHasMore(Boolean(activityRes.data?.hasMore));
       setPaymentRequests(Array.isArray(paymentRes.data?.paymentRequests) ? paymentRes.data.paymentRequests : []);
@@ -530,6 +539,7 @@ export default function ActivityPage() {
       const { data } = await api.get('/main-app/activity', { params: feedParams(nextCursor) });
       if (seq !== requestSeq.current) return;
       const more = Array.isArray(data?.events) ? data.events : [];
+      setMessageSearchLimited((previous)=>previous||hasLimitedMessageNotificationSearch(data));
       setEvents((prev) => {
         const seen = new Set(prev.map((e) => e.id));
         return [...prev, ...more.filter((e) => !seen.has(e.id))];
@@ -558,6 +568,7 @@ export default function ActivityPage() {
       const { data } = await api.get('/main-app/activity', { params: feedParams(null) });
       if (seq !== requestSeq.current) return;
       const fresh = Array.isArray(data?.events) ? data.events : [];
+      setMessageSearchLimited(hasLimitedMessageNotificationSearch(data));
       const freshById = new Map(fresh.map((e) => [e.id, e]));
       setEvents((prev) => {
         const known = new Set(prev.map((e) => e.id));
@@ -754,6 +765,11 @@ export default function ActivityPage() {
               </div>
             </div>
 
+            {!loading && messageSearchLimited && (
+              <p role="status" className="ox-activity-panel ox-activity-muted rounded-lg border p-3 text-sm">
+                {t('activity.messageNotificationSearchLimited')}
+              </p>
+            )}
             {loading ? (
               <div className="ox-activity-panel rounded-3xl border p-8">
                 <SkeletonList count={5} />
