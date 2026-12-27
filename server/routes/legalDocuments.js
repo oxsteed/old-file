@@ -1,3 +1,5 @@
+const {userContactRead:contactRead}=require('../security/userContactRead');
+const legalCsvContact=[{alias:'u',prefix:'subject',fields:{email:'email'},deleted:'null'}];
 // Legal Documents Routes
 // Acceptance recording + history for user-facing legal flows
 
@@ -377,7 +379,7 @@ router.get('/acceptances/export/csv',
     try {
       const { rows } = await db.query(
         `SELECT ula.id, ula.document_type, ula.version_number, ula.accepted_at,
-                u.email, u.first_name, u.last_name
+                ${contactRead.projectJoined(legalCsvContact)}, u.first_name, u.last_name
          FROM user_legal_acceptances ula
          JOIN users u ON u.id = ula.user_id
          WHERE ula.deleted_at IS NULL
@@ -386,7 +388,7 @@ router.get('/acceptances/export/csv',
       );
       const lines = [
         ['id', 'document_type', 'version_number', 'accepted_at', 'email', 'first_name', 'last_name'].join(','),
-        ...rows.map((row) => [
+        ...rows.map(row=>contactRead.hydrateJoined(row,legalCsvContact)).map((row) => [
           row.id, row.document_type, row.version_number, row.accepted_at,
           row.email, row.first_name, row.last_name,
         ].map(csvCell).join(',')),

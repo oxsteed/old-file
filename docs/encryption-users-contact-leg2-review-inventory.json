@@ -270,7 +270,7 @@
     "wildcardHint": true
   },
   "controllers/ccpaController.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -530,7 +530,7 @@
     "wildcardHint": true
   },
   "controllers/legalDocumentsController.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -910,7 +910,7 @@
     "wildcardHint": true
   },
   "controllers/smsNotificationController.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -1060,7 +1060,7 @@
     "wildcardHint": true
   },
   "growth/policyNotice.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -1110,12 +1110,12 @@
     "wildcardHint": false
   },
   "jobs/customerReengagementJob.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": false
   },
   "jobs/directCalendarReminders.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": false
   },
@@ -1145,7 +1145,7 @@
     "wildcardHint": true
   },
   "jobs/metricThresholdAlerts.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -1160,7 +1160,7 @@
     "wildcardHint": false
   },
   "jobs/policyNoticeDelivery.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -1175,7 +1175,7 @@
     "wildcardHint": true
   },
   "jobs/weeklySummary.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -1310,7 +1310,7 @@
     "wildcardHint": true
   },
   "routes/legalDocuments.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -1600,7 +1600,7 @@
     "wildcardHint": true
   },
   "services/auditService.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -1615,7 +1615,7 @@
     "wildcardHint": true
   },
   "services/broadcastDeliveryService.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -1820,7 +1820,7 @@
     "wildcardHint": true
   },
   "services/ccpaErasureService.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -2035,7 +2035,7 @@
     "wildcardHint": true
   },
   "services/digestDelivery.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": false
   },
@@ -2045,12 +2045,12 @@
     "wildcardHint": true
   },
   "services/dualApprovalService.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
   "services/encryptionRotationSweeper.js": {
-    "status": "unreviewed",
+    "status": "writer-or-audit-only",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -2130,7 +2130,7 @@
     "wildcardHint": false
   },
   "services/incidentStore.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -2420,7 +2420,7 @@
     "wildcardHint": false
   },
   "services/privacyRetentionService.js": {
-    "status": "unreviewed",
+    "status": "writer-or-audit-only",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -2460,7 +2460,7 @@
     "wildcardHint": true
   },
   "services/queueClosure.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -2560,7 +2560,7 @@
     "wildcardHint": true
   },
   "services/sanctionsScreeningService.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -2580,7 +2580,7 @@
     "wildcardHint": true
   },
   "services/serviceAccountCredentials.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -2590,12 +2590,12 @@
     "wildcardHint": false
   },
   "services/signupProvisioningService.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
   "services/smsNotificationService.js": {
-    "status": "unreviewed",
+    "status": "writer-or-audit-only",
     "contactHint": true,
     "wildcardHint": true
   },
