@@ -493,7 +493,7 @@ async function loadHomeSection(key, fallback, loader) {
 async function queryFeaturedHelpers(limit) {
   const { rows } = await pool.query(
     `SELECT u.id,
-            COALESCE(NULLIF(TRIM(u.first_name || ' ' || u.last_name), ''), u.email) AS name,
+            COALESCE(NULLIF(TRIM(u.first_name || ' ' || u.last_name), ''), 'OxSteed Helper') AS name,
             COALESCE(NULLIF(TRIM(hp.profile_headline), ''), 'OxSteed Helper') AS headline,
             COALESCE(hp.avg_rating, 0)::float AS rating,
             COALESCE(hp.total_reviews, 0)::int AS review_count,
