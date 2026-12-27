@@ -64,7 +64,7 @@ describe('profile chat delivery', () => {
     };
 
     mockQuery
-      .mockResolvedValueOnce({ rows: [{ first_name: 'Customer', last_name: 'One', email: session.guest_email }] })
+      .mockResolvedValueOnce({ rows: [{ id:'customer-1',first_name: 'Customer', last_name: 'One', email: session.guest_email,email_verified:true,is_active:true }] })
       .mockResolvedValueOnce({ rows: [session] })
       .mockResolvedValueOnce({ rows: [] }) // no conversation before the race
       .mockResolvedValueOnce({ rows: [] }) // another claim inserted it first
@@ -83,6 +83,20 @@ describe('profile chat delivery', () => {
     expect(mockQuery.mock.calls.some(([sql]) => /FROM conversations/.test(sql) && /FOR UPDATE/.test(sql))).toBe(true);
   });
 
+
+  test('guest claim rejects unverified/deactivated account before reading or mutating any private inquiry',async()=>{
+    for(const account of [null,{id:'customer-1',email:'customer@example.com',email_verified:false,is_active:true},{id:'customer-1',email:'customer@example.com',email_verified:true,is_active:false}]){
+      resetMocks();mockQuery.mockResolvedValueOnce({rows:account?[account]:[]});
+      const res=await request(buildApp()).post('/api/chat/sessions/guest/claim');
+      expect(res.status).toBe(403);expect(res.body.code).toBe('verified_email_required');
+      expect(mockQuery).toHaveBeenCalledTimes(1);expect(mockQuery.mock.calls[0][0]).toContain('FOR UPDATE');expect(mockQuery.mock.calls[0][0]).toContain('deleted_at IS NULL');
+    }
+  });
+  test('guest claim matches locked current canonical email, never stale authentication snapshot',async()=>{
+    mockQuery.mockResolvedValueOnce({rows:[{id:'customer-1',email:'new@example.test',email_verified:true,is_active:true}]}).mockResolvedValueOnce({rows:[]});
+    const res=await request(buildApp()).post('/api/chat/sessions/guest/claim');
+    expect(res.status).toBe(200);expect(res.body.count).toBe(0);expect(mockQuery.mock.calls[1][1]).toEqual(['new@example.test']);
+  });
   test('replays a guest messenger booking before creating another appointment or mirror message', async () => {
     const requestId = '33333333-3333-4333-8333-333333333333';
     const booking = {

@@ -1627,19 +1627,22 @@ exports.guestProfileChatSession = async (req, res, next) => {
 exports.claimGuestProfileChatSessions = async (req, res, next) => {
   try {
     const userId = req.user.id;
-    const userEmail = String(req.user.email || '').trim().toLowerCase();
-    if (!userEmail) {
-      throw new AppError('Your account needs an email before guest inquiries can be claimed.', 400, 'missing_email');
-    }
-
-    const { rows: userRows } = await pool.query(
-      `SELECT first_name, last_name, email FROM users WHERE id = $1`,
-      [userId]
-    );
-    const user = userRows[0] || {};
-    const userName = `${user.first_name || ''} ${user.last_name || ''}`.trim() || 'OxSteed user';
-
-    const claimed = await withTransaction(pool, async (client) => {
+    // The JWT/previous middleware snapshot cannot authorize a claim of
+    // private history after a contact change. Lock the current account
+    // through the exact guest match and claim writes.
+    const { claimed, userName, userEmail } = await withTransaction(pool, async (client) => {
+      const { rows: [raw] } = await client.query(
+        `SELECT id, first_name, last_name, email, email_verified, is_active
+         FROM users WHERE id = $1 AND deleted_at IS NULL AND is_active = TRUE AND email_verified = TRUE FOR UPDATE`,
+        [userId]
+      );
+      if (!raw || raw.email_verified !== true || raw.is_active !== true) {
+        throw new AppError('Verify your account email before claiming guest inquiries.',403,'verified_email_required');
+      }
+      const user = raw;
+      const userEmail = String(user.email || '').trim().toLowerCase();
+      if (!userEmail) throw new AppError('Your account needs an email before guest inquiries can be claimed.',400,'missing_email');
+      const userName = `${user.first_name || ''} ${user.last_name || ''}`.trim() || 'OxSteed user';
       const { rows: sessions } = await client.query(
         `SELECT id, helper_id, business_id, guest_name, guest_email, message, created_at
            FROM guest_profile_chat_inbound
@@ -1780,7 +1783,7 @@ exports.claimGuestProfileChatSessions = async (req, res, next) => {
         });
       }
 
-      return results;
+      return { claimed:results,userName,userEmail };
     }, 'claim_guest_profile_chat_sessions');
 
     for (const item of claimed) {
