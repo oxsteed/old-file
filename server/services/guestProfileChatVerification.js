@@ -471,15 +471,17 @@ async function invalidateGuestHistoryAccessCodesForEmail(email) {
   return result.rowCount || 0;
 }
 
-async function loadVerifiedGuestSession(token, sessionId) {
+async function loadVerifiedGuestSession(token, sessionId, { client = pool, lock = false } = {}) {
   if (!token || !sessionId) return null;
-  const { rows } = await pool.query(
+  if (lock && client === pool) throw new Error('Guest verification lock requires a transaction client');
+  if (lock) await client.query('SELECT id FROM guest_profile_chat_inbound WHERE id = $1 FOR UPDATE', [sessionId]);
+  const { rows } = await client.query(
     `SELECT id, helper_id, business_id, guest_name, guest_email,
             guest_verified_at, guest_token_expires_at, verification_status
      FROM guest_profile_chat_inbound
      WHERE id = $1
        AND guest_access_token_hash = $2
-       AND guest_token_expires_at > NOW()
+       AND guest_token_expires_at > ${lock ? 'statement_timestamp()' : 'NOW()'}
        AND guest_verified_at IS NOT NULL`,
     [sessionId, hash(token)]
   );
