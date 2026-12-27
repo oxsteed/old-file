@@ -111,11 +111,10 @@ function preflightSchema(reference, runDocker = docker) {
   // only migration metadata and has no production network or credentials.
   const snapshot = runDocker(['exec', '--workdir', '/app/server', container, 'node', '-e', `
     const { Client } = require('pg');
-    const { getDatabaseSslConfig } = require('./utils/databaseConfig');
+    const { buildDatabaseConnectionConfig } = require('./utils/databaseConfig');
     const { DATABASE_URL, NODE_ENV } = process.env;
     if (!DATABASE_URL) process.exit(1);
-    const client = new Client({ connectionString: DATABASE_URL,
-      ssl: getDatabaseSslConfig(DATABASE_URL, NODE_ENV), connectionTimeoutMillis: 5000,
+    const client = new Client({ ...buildDatabaseConnectionConfig(DATABASE_URL, NODE_ENV), connectionTimeoutMillis: 5000,
       statement_timeout: 10000, query_timeout: 12000, application_name: 'oxsteed-promotion-schema-check' });
     (async () => {
       try {

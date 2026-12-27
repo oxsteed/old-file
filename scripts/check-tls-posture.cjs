@@ -7,7 +7,8 @@
  *  - the app config itself would refuse to boot (contradictory flags,
  *    plaintext to a public host, unreadable/expired CA, ...),
  *  - a configured CA expires within 30 days,
- *  - --strict is passed (post-cutover) and either dependency is plaintext
+ *  - --strict is passed (post-cutover) and primary Redis is unconfigured,
+ *    either primary dependency or configured Growth Redis is plaintext
  *    or skip-verify, or DATABASE_SSL_REQUIRE_TLS / REDIS_SSL_REQUIRE_TLS
  *    is not set. Strict mode is the regression gate that keeps the
  *    plaintext bridge deleted once certs are live.
@@ -33,10 +34,11 @@ function expiryProblems(label, posture, now = Date.now()) {
     .map((iso) => `${label} CA expires ${iso} (within 30 days); rotate (docs/postgres-redis-tls-runbook.md)`);
 }
 
-function evaluatePosture({ database, redis, strict, now = Date.now() }) {
+function evaluatePosture({ database, redis, growthRedis = { configured: false }, strict, now = Date.now() }) {
   const problems = [
     ...expiryProblems('database', database, now),
     ...expiryProblems('redis', redis, now),
+    ...expiryProblems('growth Redis', growthRedis, now),
   ];
   if (strict) {
     if (database.mode !== 'verified-tls') {
@@ -45,11 +47,15 @@ function evaluatePosture({ database, redis, strict, now = Date.now() }) {
     if (!database.requireTls) {
       problems.push('DATABASE_SSL_REQUIRE_TLS is not true, strict requires the plaintext bridge closed');
     }
+    if (!redis.configured) problems.push('REDIS_URL is required for strict TLS cutover');
     if (redis.configured && redis.mode !== 'verified-tls') {
       problems.push(`redis mode is ${redis.mode}, strict requires verified-tls`);
     }
     if (redis.configured && !redis.requireTls) {
       problems.push('REDIS_SSL_REQUIRE_TLS is not true, strict requires the plaintext bridge closed');
+    }
+    if (growthRedis.configured && (growthRedis.mode !== 'verified-tls' || !growthRedis.requireTls)) {
+      problems.push('Configured GROWTH_REDIS_URL must use verified TLS with REDIS_SSL_REQUIRE_TLS=true in strict mode');
     }
   }
   return problems;
@@ -63,9 +69,12 @@ function main(argv = process.argv.slice(2), env = process.env) {
   }
   let database;
   let redis;
+  let growthRedis;
   try {
-    database = describeDatabaseTlsPosture(env.DATABASE_URL, env.NODE_ENV);
-    redis = describeRedisTlsPosture(env.REDIS_URL, env.NODE_ENV);
+    database = describeDatabaseTlsPosture(env.DATABASE_URL || '', env.NODE_ENV, env);
+    redis = describeRedisTlsPosture(env.REDIS_URL || '', env.NODE_ENV, env);
+    if (!redis.configured && /^(1|true|yes|on)$/i.test(String(env.REDIS_SSL_REQUIRE_TLS || '').trim())) throw new Error('REDIS_URL is required when REDIS_SSL_REQUIRE_TLS=true');
+    growthRedis = describeRedisTlsPosture(env.GROWTH_REDIS_URL || '', env.NODE_ENV, env);
   } catch (err) {
     console.error(`tls-posture: configuration refused: ${err.message}`);
     return 1;
@@ -79,7 +88,10 @@ function main(argv = process.argv.slice(2), env = process.env) {
       + `mode=${redis.mode} ca=${redis.caConfigured ? redis.caExpiresAt.join(',') : 'none'} `
       + `requireTls=${redis.requireTls}`
     : 'redis: unconfigured');
-  const problems = evaluatePosture({ database, redis, strict });
+  console.log(growthRedis.configured
+    ? `growth Redis: host=${growthRedis.host} mode=${growthRedis.mode} requireTls=${growthRedis.requireTls}`
+    : 'growth Redis: unconfigured');
+  const problems = evaluatePosture({ database, redis, growthRedis, strict });
   for (const problem of problems) console.error(`tls-posture: FAIL ${problem}`);
   if (problems.length) return 1;
   console.log(`tls-posture: ok${strict ? ' (strict)' : ''}`);
