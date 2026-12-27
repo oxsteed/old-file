@@ -29,6 +29,8 @@ const parsers = require('./sanctions/parsers');
 const { insertComplianceAudit } = require('./audit');
 const matchBirthDates=require('../../security/sanctionsMatchBirthDatesEncryption');
 const matchBirthDatesActivation=require('../../security/sanctionsMatchBirthDatesActivation');
+const listBirthDates=require('../../security/sanctionsListBirthDatesEncryption');
+const listBirthDatesActivation=require('../../security/sanctionsListBirthDatesActivation');
 // SSRF-safe fetcher (spec 13.3): HTTPS only, no credentials, no
 // non-default port, every DNS answer must be globally routable with the
 // address pinned against rebind, redirects re-validated per hop.
@@ -145,8 +147,10 @@ async function ingestParsed(sourceId, parsed, { digest, via = 'fetch', actorUser
     const unique = entries.filter((e) => (seenIds.has(e.externalId) ? false : seenIds.add(e.externalId)));
     const current = new Set();
     let nameCount = 0;
-    for (let i = 0; i < unique.length; i += INSERT_CHUNK) {
-      const chunk = unique.slice(i, i + INSERT_CHUNK);
+    const stageKeys=listBirthDates.stageKeys();
+    const chunkSize=stageKeys?listBirthDates.STAGE_CHUNK:INSERT_CHUNK;
+    for (let i = 0; i < unique.length; i += chunkSize) {
+      const chunk = unique.slice(i, i + chunkSize);
       const { rows: inserted } = await client.query(
         `INSERT INTO credit_sanctions_list_entries
            (source_id, version_id, external_id, entry_type, primary_name, programs, countries, birth_dates, remarks)
@@ -157,12 +161,13 @@ async function ingestParsed(sourceId, parsed, { digest, via = 'fetch', actorUser
                 e.remarks
            FROM jsonb_to_recordset($3::jsonb) AS e(external_id text, entry_type text, primary_name text,
                 programs jsonb, countries jsonb, birth_dates jsonb, remarks text)
-         RETURNING id, external_id`,
+         RETURNING ${stageKeys?listBirthDates.STAGED_RETURNING:'id, external_id'}`,
         [sourceId, version.id, JSON.stringify(chunk.map((e) => ({
           external_id: e.externalId, entry_type: e.entryType, primary_name: e.primaryName,
           programs: e.programs, countries: e.countries, birth_dates: e.birthDates, remarks: e.remarks,
         })))]
       );
+      if(stageKeys)await listBirthDates.stageListRows(client,inserted,sourceId,version.id,chunk.length,stageKeys);
       const idByExternal = new Map(inserted.map((r) => [r.external_id, r.id]));
       const nameRows = [];
       for (const e of chunk) {
@@ -249,9 +254,7 @@ async function ingestFile(sourceId, { primary, aux = '', actorUserId = null }) {
 }
 
 async function rebuildCustomList(actorUserId = null) {
-  const { rows } = await pool.query(
-    `SELECT * FROM credit_sanctions_custom_entries WHERE removed_at IS NULL ORDER BY created_at`
-  );
+  const rows=await listBirthDates.readCustom(pool,{activeOnly:true});
   const entries = rows.map((r) => parsers.finalize({
     externalId: r.id,
     entryType: r.entry_type,
@@ -326,10 +329,11 @@ async function searchName(client, name, { limit = 25, threshold = MATCH_THRESHOL
   const { rows } = await client.query(
     `SELECT n.name AS matched_name, n.normalized, n.strength, n.source_id,
             e.id AS entry_id, e.version_id, e.external_id, e.entry_type, e.primary_name,
-            e.programs, e.countries, e.birth_dates,
+            e.programs, e.countries,${listBirthDatesActivation.strictRead?`e.source_id AS "__entry_source",${listBirthDates.SHADOW}`:'e.birth_dates'},
             similarity(n.normalized, $1) AS trigram
        FROM credit_sanctions_list_names n
        JOIN credit_sanctions_list_entries e ON e.id = n.entry_id
+       ${listBirthDatesActivation.strictRead?listBirthDates.LIST_JOIN:''}
        JOIN credit_sanctions_list_sources s ON s.id = n.source_id AND s.enabled = TRUE
       WHERE n.normalized % $1
       ORDER BY similarity(n.normalized, $1) DESC
@@ -337,6 +341,7 @@ async function searchName(client, name, { limit = 25, threshold = MATCH_THRESHOL
     [normalized]
   );
   const best = new Map();
+  const rowsByKey=new Map();
   for (const row of rows) {
     const entity = row.entry_type === 'entity' || row.entry_type === 'vessel' || row.entry_type === 'aircraft';
     // A one-word list name ("PIERRE", "BARBECUE") must not match every
@@ -355,6 +360,7 @@ async function searchName(client, name, { limit = 25, threshold = MATCH_THRESHOL
     if (score < threshold) continue;
     const key = `${row.source_id}:${row.external_id}`;
     if (!best.has(key) || best.get(key).score < score) {
+      if(listBirthDatesActivation.strictRead)rowsByKey.set(key,row);
       best.set(key, {
         sourceId: row.source_id,
         versionId: row.version_id,
@@ -367,11 +373,12 @@ async function searchName(client, name, { limit = 25, threshold = MATCH_THRESHOL
         score: Math.round(score * 10000) / 10000,
         programs: row.programs || [],
         countries: row.countries || [],
-        birthDates: row.birth_dates || [],
+        birthDates: listBirthDatesActivation.strictRead?undefined:(row.birth_dates || []),
       });
     }
   }
-  return [...best.values()].sort((a, b) => b.score - a.score).slice(0, limit);
+  const winners=[...best.values()].sort((a, b) => b.score - a.score).slice(0, limit);
+  return listBirthDatesActivation.strictRead?listBirthDates.hydrateWinners(winners,rowsByKey):winners;
 }
 
 function subjectNames(attributes = {}) {
@@ -665,12 +672,8 @@ function validateCustomAdd(payload) {
 
 async function applyCustomAdd({ client, payload, requestedBy, actorUserId }) {
   const v = validateCustomAdd(payload);
-  const { rows: [row] } = await client.query(
-    `INSERT INTO credit_sanctions_custom_entries
-       (entry_type, primary_name, aliases, countries, birth_dates, legal_basis, source_reference, added_by, approved_by)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
-    [v.entryType, v.primaryName, v.aliases, v.countries, v.birthDates, v.legalBasis, v.sourceReference, requestedBy, actorUserId]
-  );
+  const row=await listBirthDates.addCustom(client,
+    [v.entryType,v.primaryName,v.aliases,v.countries,v.birthDates,v.legalBasis,v.sourceReference,requestedBy,actorUserId]);
   await insertComplianceAudit(client, {
     actionType: 'credit.sanctions.custom_entry_added', actorUserId, resourceType: 'credit_sanctions_custom_entry',
     resourceId: row.id, reason: v.legalBasis, afterState: { ...v, addedBy: requestedBy },
@@ -788,8 +791,7 @@ async function getScreeningMatchDetails(client, screeningId) {
 }
 
 async function listCustomEntries(client = pool) {
-  const { rows } = await client.query('SELECT * FROM credit_sanctions_custom_entries ORDER BY created_at DESC LIMIT 500');
-  return rows;
+  return listBirthDates.readCustom(client);
 }
 
 module.exports = {

@@ -1,0 +1,188 @@
+'use strict';
+jest.unmock('pg');
+jest.unmock('../utils/transaction');
+jest.mock('../db',()=>({query:jest.fn(),connect:jest.fn()}));
+const mockActivation={dualWrite:false,strictRead:false,ownerMaintenance:false};
+jest.mock('../security/sanctionsListBirthDatesActivation',()=>mockActivation);
+const mockMatchActivation={dualWrite:false,strictRead:false,ownerMaintenance:false};
+jest.mock('../security/sanctionsMatchBirthDatesActivation',()=>mockMatchActivation);
+const fs=require('node:fs'),path=require('node:path'),nodeCrypto=require('node:crypto');
+const {types}=require('pg'),{prepareValue}=require('pg/lib/utils');
+const db=require('../db'),svc=require('../services/creditCompliance/sanctionsListService');
+const crypto=require('../security/sanctionsListBirthDatesEncryption');
+const keyring=require('../utils/encryptionKeyring'),matchCrypto=require('../security/sanctionsMatchBirthDatesEncryption');
+const A='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',B='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',V='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+const KEK='a3'.repeat(32),first=keyring.generateExplicitKeyring({newKekHex:KEK,version:'listfixture1'}),second=keyring.generateExplicitKeyring({newKekHex:KEK,version:'listfixture2'});
+const makeEnv=entries=>({OXSTEED_KEK:KEK,OXSTEED_DEK_KEYRING:JSON.stringify(entries)});
+const oldEnv=makeEnv(first),newEnv=makeEnv([...second,...first.map(k=>({...k,status:'retired'}))]);
+const saved=Object.fromEntries(['OXSTEED_KEK','OXSTEED_DEK_KEYRING','ENCRYPTION_KEY'].map(k=>[k,process.env[k]]));
+const canonical='[0:1][2:3]={{"","NULL"},{NULL,"x,y"}}',source='fixture_pub';
+beforeEach(()=>{Object.assign(mockActivation,{dualWrite:false,strictRead:false,ownerMaintenance:false});Object.assign(mockMatchActivation,{dualWrite:false,strictRead:false,ownerMaintenance:false});Object.assign(process.env,oldEnv);delete process.env.ENCRYPTION_KEY;});
+afterEach(()=>{for(const [k,v]of Object.entries(saved)){if(v===undefined)delete process.env[k];else process.env[k]=v;}jest.restoreAllMocks();});
+function activate(){mockActivation.dualWrite=true;mockActivation.strictRead=true;}
+const entry=(externalId,primaryName,birthDates)=>({externalId,entryType:'individual',primaryName,aliases:[],programs:['fixture'],countries:['XX'],birthDates,remarks:'synthetic'});
+const digest=value=>nodeCrypto.createHash('sha256').update(value).digest('hex');
+const customPayload=(birthDates,primaryName='Synthetic Designation One')=>({primaryName,entryType:'individual',legalBasis:'Fixture legal basis',aliases:['Synthetic Alias'],countries:['XX'],birthDates,sourceReference:'Fixture reference'});
+test('three literal gates source-off, bootstrap and ungated maintenance refused',async()=>{
+ expect(jest.requireActual('../security/sanctionsListBirthDatesActivation')).toEqual({dualWrite:false,strictRead:false,ownerMaintenance:false});
+ expect(Object.isFrozen(jest.requireActual('../security/sanctionsListBirthDatesActivation'))).toBe(true);
+ const pool={connect:jest.fn()};await expect(crypto.runOwnerMaintenance({pool,kind:'list'})).rejects.toThrow('unavailable');expect(pool.connect).not.toHaveBeenCalled();
+ delete process.env.OXSTEED_DEK_KEYRING;activate();expect(()=>crypto.stageKeys()).toThrow('unavailable');
+});
+test('exact typed source/version/FK binding, no cross-family/corrupt reuse',()=>{
+ const keys=matchCrypto.prepareKeys(oldEnv),row={id:'9223372036854775806',source_id:source,version_id:V};
+ const cipher=crypto.encode('list',row,canonical,keys);
+ expect(crypto.decode('list',row,cipher,keys)).toEqual({exact:canonical,value:[['','NULL'],[null,'x,y']],current:true});
+ expect(crypto.decode('list',row,cipher,matchCrypto.prepareKeys(newEnv)).current).toBe(false);
+ for(const other of [{...row,id:'9223372036854775807'},{...row,source_id:'fixture_other'},{...row,version_id:A}])expect(()=>crypto.decode('list',other,cipher,keys)).toThrow('unavailable');
+ expect(()=>crypto.decode('custom',{id:A},cipher,keys)).toThrow('unavailable');
+ expect(()=>crypto.decode('list',row,cipher.slice(0,-2)+'!?',keys)).toThrow('unavailable');
+ const custom=crypto.encode('custom',{id:A},'{}',keys);
+ expect(crypto.decode('custom',{id:A},custom,keys).value).toEqual([]);
+ expect(()=>crypto.decode('custom',{id:B},custom,keys)).toThrow('unavailable');
+});
+test('legacy source queries do not need keys or return crypto metadata',async()=>{
+ delete process.env.OXSTEED_KEK;delete process.env.OXSTEED_DEK_KEYRING;
+ const q={query:jest.fn().mockResolvedValue({rows:[{id:A}]})};
+ const params=['individual','Fixture',[],[],['2000'],'Fixture legal',null,A,B];
+ expect(await crypto.addCustom(q,params)).toEqual({id:A});
+ expect(q.query).toHaveBeenCalledTimes(1);expect(q.query.mock.calls[0][1]).toEqual(params);
+ expect(q.query.mock.calls[0][0]).not.toContain('encrypted');
+ await crypto.readCustom(q,{activeOnly:true});
+ expect(q.query.mock.calls[1][0]).toBe('SELECT * FROM credit_sanctions_custom_entries WHERE removed_at IS NULL ORDER BY created_at');
+});
+test('named writers/readers and strict selected winner behavior',async()=>{
+ const base=path.join(__dirname,'..'),files=[];
+ function walk(dir){for(const ent of fs.readdirSync(dir,{withFileTypes:true})){
+  const f=path.join(dir,ent.name);if(ent.isDirectory())walk(f);else if(ent.isFile()&&f.endsWith('.js'))files.push(f);
+ }}
+ for(const dir of ['controllers','routes','services','security','jobs','scripts'])if(fs.existsSync(path.join(base,dir)))walk(path.join(base,dir));
+ const writers=files.filter(f=>/\bINSERT\s+INTO\s+(?:public\.)?credit_sanctions_(?:custom_entries|list_entries)\b/i.test(fs.readFileSync(f,'utf8'))).map(f=>path.relative(base,f)).sort();
+ expect(writers).toEqual(['security/sanctionsListBirthDatesEncryption.js','services/creditCompliance/sanctionsListService.js']);
+ activate();const keys=matchCrypto.prepareKeys(oldEnv);
+ const keyRow={id:'5',source_id:source,version_id:V},envelope=crypto.encode('list',keyRow,'{2000}',keys);
+ const baseRow={name:'Synthetic Person',normalized:'synthetic person',matched_name:'Synthetic Person',strength:'strong',source_id:source,__entry_source:source,entry_id:'5',version_id:V,external_id:'fixture-a',entry_type:'individual',primary_name:'Synthetic Person',programs:[],countries:[],__birth_dates_encrypted:envelope};
+ const q={query:jest.fn().mockResolvedValue({rows:[baseRow,{...baseRow,entry_id:'6',external_id:'fixture-b',matched_name:'Unrelated Words',normalized:'unrelated words',__birth_dates_encrypted:null}]})};
+ const result=await svc.searchName(q,'Synthetic Person');expect(result).toHaveLength(1);expect(result[0].birthDates).toEqual(['2000']);
+ expect(q.query.mock.calls[0][0]).not.toMatch(/\be\.birth_dates\b/);
+ q.query.mockResolvedValue({rows:[{...baseRow,__birth_dates_encrypted:null}]});
+ await expect(svc.searchName(q,'Synthetic Person')).rejects.toThrow('unavailable');
+});
+const mod=process.env.SANCTIONS_LIST_BIRTH_DATES_PGLITE_MODULE||process.env.PGLITE_MODULE;
+(mod?describe:describe.skip)('actual synthetic PostgreSQL list and custom replacement',()=>{
+ let pg,client;
+ beforeAll(async()=>{
+  const {PGlite}=require(mod),{pg_trgm}=require(path.join(mod,'dist/contrib/pg_trgm.cjs'));pg=new PGlite({extensions:{pg_trgm}});
+  const ddl=fs.readFileSync(path.join(__dirname,'../migrations/20261027120000_credit_sanctions_lists.sql'),'utf8');
+  const tables=['credit_sanctions_list_sources','credit_sanctions_list_versions','credit_sanctions_list_entries','credit_sanctions_list_names','credit_sanctions_list_deltas','credit_sanctions_custom_entries','credit_sanctions_subject_names','credit_sanctions_screening_matches'];
+  const actual=tables.map(t=>ddl.match(new RegExp('CREATE TABLE IF NOT EXISTS '+t+' \\([\\s\\S]*?\\n\\);'))[0]).join('\n');
+  await pg.exec(`CREATE EXTENSION pg_trgm;
+   CREATE TABLE users(id uuid PRIMARY KEY);
+   CREATE TABLE oxsteed_credit_sanctions_screenings(id uuid PRIMARY KEY,subject_type text,subject_id text,provider text,result text,hit_context text,screened_at timestamptz DEFAULT now(),cleared_at timestamptz,screened_name text,top_score numeric(5,4),list_versions jsonb,trigger_reason text,confirmed_at timestamptz);
+   CREATE TABLE oxsteed_credit_audit_events(action_type text,actor_user_id uuid,customer_id uuid,partner_id bigint,resource_type text,resource_id text,reason text,correlation_id text,request_ip inet,before_state jsonb,after_state jsonb,metadata jsonb);
+   ${actual}`);
+  for(const f of ['20261227045000_sanctions_match_birth_dates_encryption.sql','20261227045600_sanctions_list_birth_dates_encryption.sql'])await pg.exec(fs.readFileSync(path.join(__dirname,'../migrations',f),'utf8'));
+  client={release:()=>{},query:async(sql,params=[])=>{
+   const r=await pg.query(sql,params.map(x=>Array.isArray(x)?prepareValue(x):x),{parsers:{1009:types.getTypeParser(1009),20:types.getTypeParser(20)}});
+   return {...r,rowCount:r.affectedRows??r.rows.length};
+  }};
+  db.query.mockImplementation(client.query);db.connect.mockResolvedValue(client);
+ },30000);
+ afterAll(async()=>{if(pg)await pg.close();});
+ beforeEach(async()=>{
+  await pg.exec('TRUNCATE users,credit_sanctions_list_sources,credit_sanctions_list_versions,credit_sanctions_list_entries,credit_sanctions_list_names,credit_sanctions_list_deltas,credit_sanctions_custom_entries,credit_sanctions_custom_birth_dates_private,credit_sanctions_list_birth_dates_private,credit_sanctions_subject_names,credit_sanctions_screening_matches,credit_sanctions_match_birth_dates_private,oxsteed_credit_sanctions_screenings,oxsteed_credit_audit_events CASCADE');
+  await client.query('INSERT INTO users VALUES($1),($2)',[A,B]);
+  await client.query("INSERT INTO credit_sanctions_list_sources(id,display_name,authority,format,required) VALUES($1,'Fixture','Fixture','ofac_csv',true),('custom_ht','Fixture custom','Fixture','custom',false)",[source]);
+ });
+ test('source-off legacy ingestion works without encryption keys and compares exact later staged DTO',async()=>{
+  delete process.env.OXSTEED_KEK;delete process.env.OXSTEED_DEK_KEYRING;
+  const original=await svc.ingestParsed(source,{entries:[entry('fixture-a','Fixture Legacy Person',[null,'NULL',''])]},{digest:digest('legacy-ingested'),via:'file'});
+  expect(original.version).toMatchObject({entry_count:1,name_count:1,added_name_count:1,removed_name_count:0});
+  const legacy=await svc.searchName(client,'Fixture Legacy Person');
+  expect(legacy[0].birthDates).toEqual([null,'NULL','']);
+  expect((await client.query('SELECT count(*)::int AS n FROM credit_sanctions_list_birth_dates_private')).rows[0].n).toBe(0);
+  Object.assign(process.env,oldEnv);
+  expect(await crypto.repairBatch(client,'list',{env:oldEnv})).toMatchObject({changed:1});
+  activate();expect(await svc.searchName(client,'Fixture Legacy Person')).toEqual(legacy);
+ },30000);
+ test('bounded bulk stage preserves digest, freshness, scores, history and rollback; no false clear',async()=>{
+  activate();mockMatchActivation.dualWrite=true;mockMatchActivation.strictRead=true;
+  await pg.exec("SELECT setval(pg_get_serial_sequence('credit_sanctions_list_entries','id'),9007199254740992)");
+  const firstEntries=[entry('fixture-a','Synthetic Person',['1900',null,'NULL','']),...Array.from({length:51},(_,i)=>entry('fixture-'+i,'Different Fixture '+i,[])),entry('fixture-a','Duplicate Name',['ignored'])];
+  const first=await svc.ingestParsed(source,{entries:firstEntries},{digest:digest('fixture-one'),via:'file'});
+  expect(first.version).toMatchObject({entry_count:53,name_count:52,added_name_count:52,removed_name_count:0,status:'active'});
+  const counts=await client.query('SELECT (SELECT count(*)::int FROM credit_sanctions_list_entries) AS entries,(SELECT count(*)::int FROM credit_sanctions_list_birth_dates_private) AS shadows');
+  expect(counts.rows[0]).toEqual({entries:52,shadows:52});
+  const winner=await svc.searchName(client,'Synthetic Person');
+  expect(winner).toHaveLength(1);expect(winner[0]).toMatchObject({entryId:'9007199254740993',birthDates:['1900',null,'NULL',''],score:1});
+  mockActivation.strictRead=false;expect(await svc.searchName(client,'Synthetic Person')).toEqual(winner);mockActivation.strictRead=true;
+  const same=await svc.ingestParsed(source,{entries:firstEntries},{digest:digest('fixture-one'),via:'file'});
+  expect(same).toMatchObject({unchanged:true,version:{id:first.version.id}});
+  const screening=nodeCrypto.randomUUID();await client.query("INSERT INTO oxsteed_credit_sanctions_screenings(id,subject_type,subject_id,provider,result) VALUES($1,'counterparty','fixture','in_house_lists','hit')",[screening]);
+  await svc.recordScreeningEvidence(client,{id:screening},{subjectType:'counterparty',subjectId:'fixture',evidence:{names:['Synthetic Person'],versions:[first.version.id],matches:winner,topScore:1}});
+  const historical=(await svc.getScreeningMatchDetails(client,screening)).matches[0].birth_dates;
+  const truncated=await svc.ingestParsed(source,{entries:[entry('fixture-a','Synthetic Person',['truncated'])]},{digest:digest('fixture-truncated'),via:'file'});
+  expect(truncated.rejected).toBe(true);expect(await svc.searchName(client,'Synthetic Person')).toEqual(winner);
+  const nextEntries=[entry('fixture-a','Synthetic Person',['replacement']),...firstEntries.slice(1,52)];
+  await pg.exec("CREATE FUNCTION reject_fixture_shadow() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'synthetic rollback'; END; $$; CREATE TRIGGER reject_fixture_shadow BEFORE INSERT ON credit_sanctions_list_birth_dates_private FOR EACH ROW EXECUTE FUNCTION reject_fixture_shadow()");
+  const before=await client.query('SELECT active_version_id,last_success_at FROM credit_sanctions_list_sources WHERE id=$1',[source]);
+  await expect(svc.ingestParsed(source,{entries:nextEntries},{digest:digest('fixture-two'),via:'file'})).rejects.toThrow('unavailable');
+  expect((await client.query('SELECT active_version_id,last_success_at FROM credit_sanctions_list_sources WHERE id=$1',[source])).rows).toEqual(before.rows);
+  expect(await svc.searchName(client,'Synthetic Person')).toEqual(winner);
+  await pg.exec('DROP TRIGGER reject_fixture_shadow ON credit_sanctions_list_birth_dates_private; DROP FUNCTION reject_fixture_shadow()');
+  const next=await svc.ingestParsed(source,{entries:nextEntries},{digest:digest('fixture-two'),via:'file'});
+  expect(next.version).toMatchObject({entry_count:52,name_count:52,added_name_count:0,removed_name_count:0});
+  expect((await svc.searchName(client,'Synthetic Person'))[0].birthDates).toEqual(['replacement']);
+  expect((await svc.getScreeningMatchDetails(client,screening)).matches[0].birth_dates).toEqual(historical);
+  expect((await client.query('SELECT status FROM credit_sanctions_list_versions WHERE id=$1',[first.version.id])).rows[0].status).toBe('superseded');
+  expect((await client.query('SELECT count(*)::int AS n FROM credit_sanctions_list_birth_dates_private WHERE entry_id=$1',[winner[0].entryId])).rows[0].n).toBe(0);
+  const proof=await crypto.verify(client,'list',{env:oldEnv});expect(proof).toMatchObject({ready:true,checked:52});
+  await client.query("DELETE FROM credit_sanctions_list_birth_dates_private bd USING credit_sanctions_list_entries e WHERE bd.entry_id=e.id AND e.external_id='fixture-a'");
+  await expect(svc.searchName(client,'Synthetic Person')).rejects.toThrow('unavailable');
+ },60000);
+ test('custom two-admin constraints/audit/active rebuild and retained removed historical array',async()=>{
+  activate();const schedule=jest.spyOn(global,'setImmediate').mockImplementation(()=>({}));
+  await expect(svc.applyCustomAdd({client,payload:customPayload(['2000']),requestedBy:A,actorUserId:A})).rejects.toThrow('unavailable');
+  expect((await client.query('SELECT count(*)::int AS n FROM credit_sanctions_custom_entries')).rows[0].n).toBe(0);
+  const payload=customPayload([' 2000 ','NULL','',null,'2000']);
+  const added=await svc.applyCustomAdd({client,payload,requestedBy:A,actorUserId:B});
+  const audit=await client.query("SELECT after_state FROM oxsteed_credit_audit_events WHERE action_type='credit.sanctions.custom_entry_added'");
+  const validated=svc.validateCustomAdd(payload);expect(audit.rows[0].after_state).toEqual({...validated,addedBy:A});
+  const legacyInput=validated.birthDates;
+  expect((await svc.listCustomEntries(client))[0]).toMatchObject({id:added.id,birth_dates:legacyInput,added_by:A,approved_by:B,removed_at:null});
+  const rebuilt=await svc.rebuildCustomList();
+  expect(rebuilt.version).toMatchObject({source_id:'custom_ht',entry_count:1});
+  mockActivation.strictRead=false;expect((await svc.rebuildCustomList()).unchanged).toBe(true);mockActivation.strictRead=true;
+  expect((await svc.searchName(client,'Synthetic Designation One'))[0].birthDates).toEqual([...new Set(legacyInput)]);
+  await expect(svc.applyCustomRemove({client,payload:{entryId:added.id,reason:'Fixture removal'},requestedBy:A,actorUserId:A})).rejects.toThrow();
+  await svc.applyCustomRemove({client,payload:{entryId:added.id,reason:'Fixture removal'},requestedBy:A,actorUserId:B});
+  const removed=(await svc.listCustomEntries(client))[0];expect(removed.birth_dates).toEqual(legacyInput);expect(removed.removed_at).not.toBeNull();
+  expect(await crypto.readCustom(client,{activeOnly:true})).toEqual([]);
+  expect(await crypto.verify(client,'custom',{env:oldEnv})).toMatchObject({ready:true,checked:1});
+  const empty=await svc.rebuildCustomList();expect(empty.version).toMatchObject({entry_count:0,name_count:0});
+  expect(await svc.searchName(client,'Synthetic Designation One')).toEqual([]);
+  expect(schedule).toHaveBeenCalledTimes(2);
+ },60000);
+ test('owner exact dimensional historical arrays both families, CAS/rotation/invalidation and role evidence scope',async()=>{
+  const custom=await crypto.addCustom(client,['individual','Fixture legacy',[],[],canonical,'Fixture basis',null,A,B]);
+  const version=(await client.query("INSERT INTO credit_sanctions_list_versions(source_id,sha256,entry_count,name_count) VALUES($1,$2,1,0) RETURNING id",[source,digest('legacy')])).rows[0].id;
+  const publicEntry=(await client.query("INSERT INTO credit_sanctions_list_entries(source_id,version_id,external_id,primary_name,birth_dates) VALUES($1,$2,'fixture-legacy','Fixture legacy',$3::text[]) RETURNING id",[source,version,canonical])).rows[0].id;
+  for(const kind of ['custom','list']){
+   expect(await crypto.verify(client,kind,{env:oldEnv})).toMatchObject({ready:false,checked:1,missing:1});
+   expect(await crypto.repairBatch(client,kind,{env:oldEnv})).toMatchObject({changed:1});
+   expect(await crypto.verify(client,kind,{env:newEnv})).toMatchObject({ready:false,authenticatedRetired:1});
+   expect(await crypto.repairBatch(client,kind,{env:newEnv,mode:'rotate'})).toMatchObject({changed:1});
+   expect(await crypto.verify(client,kind,{env:newEnv})).toMatchObject({ready:true,authenticatedCurrent:1});
+  }
+  Object.assign(process.env,newEnv);activate();
+  expect((await svc.listCustomEntries(client))[0].birth_dates).toEqual([['','NULL'],[null,'x,y']]);
+  const c=await client.query('SELECT birth_dates::text AS exact FROM credit_sanctions_custom_entries WHERE id=$1',[custom.id]);expect(c.rows[0].exact).toBe(canonical);
+  const p=await client.query('SELECT birth_dates::text AS exact FROM credit_sanctions_list_entries WHERE id=$1',[publicEntry]);expect(p.rows[0].exact).toBe(canonical);
+  await client.query("UPDATE credit_sanctions_custom_entries SET birth_dates='{{\"\",\"NULL\"},{NULL,\"x,y\"}}' WHERE id=$1",[custom.id]);
+  await expect(svc.listCustomEntries(client)).rejects.toThrow('unavailable');
+  expect(await crypto.verify(client,'custom',{env:newEnv})).toMatchObject({ready:false,missing:1});
+  await client.query("UPDATE credit_sanctions_list_entries SET birth_dates='{}' WHERE id=$1",[publicEntry]);
+  expect(await crypto.verify(client,'list',{env:newEnv})).toMatchObject({ready:false,missing:1});
+  await client.query('DELETE FROM credit_sanctions_list_entries WHERE id=$1',[publicEntry]);expect(await crypto.verify(client,'list',{env:newEnv})).toMatchObject({ready:true,checked:0,orphan:'0'});
+ },30000);
+});
