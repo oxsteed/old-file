@@ -39,7 +39,7 @@ async function main() {
     await query('INSERT INTO property_vendors(id,business_id,name,license_number) VALUES($1,7,$2,$3)',[A,'Legacy vendor','FIXTURE-LEGACY-001']);
     await query('INSERT INTO property_vendors(id,business_id,name,license_number) VALUES($1,7,$2,$3)',[B,'Concurrent vendor','FIXTURE-LEGACY-002']);
     await query('INSERT INTO property_vendors(id,business_id,name) VALUES($1,7,$2)',[C,'Legacy null']);
-    const migration=fs.readFileSync(path.join(__dirname,'../migrations/20261227022102_property_vendor_license_encryption.sql'),'utf8');
+    const migration=fs.readFileSync(path.join(__dirname,'../migrations/20261227025502_property_vendor_license_encryption.sql'),'utf8');
     await db.exec(migration);await db.exec(migration);
     const initial=await query('SELECT * FROM property_vendors WHERE id=$1',[A]);
     assert.equal(initial.rows[0].license_number_encrypted,null);

@@ -1265,6 +1265,11 @@
     "title": "Privacy Upcoming"
   },
   {
+    "path": "/privacy/verify-erasure",
+    "section": "privacy",
+    "title": "Privacy Verify Erasure"
+  },
+  {
     "path": "/pro",
     "section": "pro",
     "title": "OxSteed Pro"

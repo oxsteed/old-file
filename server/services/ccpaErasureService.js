@@ -6,6 +6,7 @@ const logger = require('../utils/logger');
 const { withTransaction } = require('../utils/transaction');
 const { sendEmail } = require('../utils/email');
 const { renderOxSteedEmail } = require('../utils/emailTemplate');
+const { decryptUserContact, normalizeEmail } = require('../security/contactFields');
 
 const COMPLETION_COPY = {
   en: ['Your privacy request has been completed', 'Your privacy request #{{id}} has been completed. Financial and audit records subject to retention requirements are retained. Contact support@oxsteed.com with questions.'],
@@ -49,12 +50,87 @@ async function notifyDenied(request, reason, send = sendEmail) {
     idempotencyKey: `ccpa-denied:${request.id}` });
   if (!result?.success) throw new Error('CCPA decision email was not accepted');
 }
+const ERASURE_PROOF_METHOD = 'account_reauth';
+
+function proofUnavailable() {
+  return new AppError('Automated erasure requires the subject to sign in and confirm this exact deletion request. Unverified requests require manual privacy review.', 409, 'ccpa_subject_verification_required');
+}
+
+function hasErasureProof(request, subjectId, { allowMissingUser = false } = {}) {
+  const verifiedAt = Date.parse(request?.erasure_verified_at);
+  const submittedAt = Date.parse(request?.submitted_at);
+  return Boolean(request?.request_type === 'deletion'
+    && subjectId && String(request.erasure_verified_subject_id) === String(subjectId)
+    && (String(request.user_id) === String(subjectId) || (allowMissingUser && request.user_id == null))
+    && request.erasure_verification_method === ERASURE_PROOF_METHOD
+    && Number.isFinite(verifiedAt) && Number.isFinite(submittedAt)
+    && verifiedAt >= submittedAt && verifiedAt <= Date.now());
+}
+
+function assertErasureProof(request, subjectId, options) {
+  if (!hasErasureProof(request, subjectId, options)) throw proofUnavailable();
+}
+
+// This is a separate explicit proof operation, not a property of public
+// intake, email possession or an administrator's assertion. It never
+// queues an erasure itself. The caller has already run sensitive reauth.
+async function verifyErasureRequest({ requestId, userId, reauthenticatedAt }) {
+  if (!userId || !(reauthenticatedAt instanceof Date)
+    || !Number.isFinite(reauthenticatedAt.getTime())
+    || Math.abs(Date.now() - reauthenticatedAt.getTime()) > 120000) throw proofUnavailable();
+  if (!/^[1-9][0-9]{0,18}$/.test(String(requestId)) || BigInt(requestId) > 9223372036854775807n) {
+    throw new AppError('Request not found', 404, 'not_found');
+  }
+  return withTransaction(pool, async client => {
+    // User first; final deletion holds this user lock before the request.
+    const { rows: [user] } = await client.query(
+      `SELECT id,email,email_encrypted,email_verified,role,is_active,is_banned,deleted_at
+         FROM users WHERE id=$1 FOR SHARE`, [userId]);
+    if (!user || user.id !== userId || user.deleted_at || user.is_active !== true
+      || user.email_verified !== true || user.is_banned === true
+      || ['admin','super_admin'].includes(user.role)) throw proofUnavailable();
+    const { rows:[request] }=await client.query(
+      `SELECT * FROM ccpa_data_requests WHERE id=$1 AND user_id=$2 FOR UPDATE`, [requestId,userId]);
+    if (!request) throw new AppError('Request not found',404,'not_found');
+    if (request.request_type !== 'deletion' || !['pending','processing','awaiting_user'].includes(request.status)) throw proofUnavailable();
+
+    // Leg 1 dual-read contract: an available authenticated ciphertext must
+    // agree with the current canonical plaintext; corrupt/drifted fields
+    // never authorize a destructive operation. A legacy-only current row
+    // remains usable until the separately gated contact cutover.
+    let currentEmail;
+    try{
+      currentEmail=normalizeEmail(decryptUserContact({id:user.id,email:user.email,email_encrypted:user.email_encrypted}).email);
+    }catch(_){throw proofUnavailable();}
+    if (!currentEmail || currentEmail !== normalizeEmail(user.email) || currentEmail !== normalizeEmail(request.email)) throw proofUnavailable();
+    if (hasErasureProof(request,userId)) return { requestId:String(request.id),verifiedAt:request.erasure_verified_at,verified:true };
+    // Existing proof does not migrate to another subject. A malformed or
+    // conflicting proof requires review, never an automatic overwrite.
+    if (request.erasure_verified_subject_id || request.erasure_verified_at || request.erasure_verification_method) throw proofUnavailable();
+    const {rows:[verified]}=await client.query(
+      `UPDATE ccpa_data_requests SET erasure_verified_subject_id=$2, erasure_verified_at=NOW(),
+          erasure_verification_method='account_reauth', updated_at=NOW()
+        WHERE id=$1 AND user_id=$2 AND request_type='deletion'
+          AND status IN ('pending','processing','awaiting_user')
+          AND erasure_verified_subject_id IS NULL AND erasure_verified_at IS NULL AND erasure_verification_method IS NULL
+        RETURNING erasure_verified_at`,[request.id,userId]);
+    if(!verified)throw proofUnavailable();
+    await client.query(`INSERT INTO legal_audit_log(action_type,user_id,actor_id,actor_role,resource_id,resource_type,status,metadata)
+      VALUES('ccpa_request',$2,$2,$3,$1,'ccpa_request',$4,$5::jsonb)`,
+      [String(request.id),userId,user.role,request.status,JSON.stringify({erasureSubjectVerified:true,method:ERASURE_PROOF_METHOD})]);
+    return {requestId:String(request.id),verifiedAt:verified.erasure_verified_at,verified:true};
+  },'ccpa_verify_erasure');
+}
+
 async function queueErasure(client, request, adminId) {
-  if (!request.user_id) throw new AppError('Deletion request has no verified account. Review the subject before completing.', 409, 'ccpa_subject_required');
-  await client.query(`INSERT INTO ccpa_erasure_jobs(request_id,subject_id,requested_by,language)
+  assertErasureProof(request,request.user_id);
+  const queued=await client.query(`INSERT INTO ccpa_erasure_jobs(request_id,subject_id,requested_by,language)
     VALUES($1,$2,$3,COALESCE((SELECT preferred_language FROM users WHERE id=$2),'en')) ON CONFLICT(request_id) DO UPDATE SET
       status=CASE WHEN ccpa_erasure_jobs.status='needs_review' THEN 'pending' ELSE ccpa_erasure_jobs.status END,
-      next_attempt_at=NOW(),last_error=NULL`, [request.id, request.user_id, adminId]);
+      next_attempt_at=NOW(),last_error=NULL
+      WHERE ccpa_erasure_jobs.subject_id=EXCLUDED.subject_id AND ccpa_erasure_jobs.status IN ('pending','processing','needs_review')
+      RETURNING request_id`, [request.id, request.user_id, adminId]);
+  if(!queued.rows?.length)throw proofUnavailable();
   await client.query(`UPDATE ccpa_data_requests SET status='processing',fulfilled_by_id=$2,updated_at=NOW()
     WHERE id=$1 AND status IN ('pending','processing')`, [request.id, adminId]);
   await client.query(`INSERT INTO legal_audit_log(action_type,actor_id,actor_role,resource_id,resource_type,status,metadata)
@@ -142,8 +218,8 @@ function assertAccessDelivery(request) {
 // Any other unhandled RESTRICT surfaces as a 23503 from hardDeleteUser;
 // processErasureJobs maps that to needs_review too, instead of leaving
 // the job pending to retry forever.
-async function assertNoRestrictReferences(userId) {
-  const { rows: [refs] } = await pool.query(`SELECT
+async function assertNoRestrictReferences(userId, db = pool) {
+  const { rows: [refs] } = await db.query(`SELECT
     EXISTS(SELECT 1 FROM credit_adjustments WHERE customer_id=$1) AS customer_ref,
     EXISTS(SELECT 1 FROM credit_adjustments WHERE proposed_by=$1) AS proposed_ref,
     EXISTS(SELECT 1 FROM credit_adjustments WHERE approved_by=$1) AS approved_ref`, [userId]);
@@ -156,21 +232,52 @@ async function assertNoRestrictReferences(userId) {
     throw error;
   }
 }
-async function assertErasureSafe(userId) {
+async function assertErasureSafe(userId, client, recheckClaim) {
   const guard = require('./accountDeletionGuard');
-  const blockers = await guard.findFinancialBlockers(userId);
+  const blockers = await guard.findFinancialBlockers(userId, client);
   if (blockers.length) throw new AppError('Stored value or pending money requires review', 409, 'ccpa_financial_review');
-  await assertNoRestrictReferences(userId);
+  await assertNoRestrictReferences(userId, client);
   const { ACTIVE_JOB_STATUS_SQL_IN } = require('../utils/schemaProbe');
-  const { rows } = await pool.query(`SELECT id FROM jobs WHERE (client_id=$1 OR assigned_helper_id=$1)
+  const { rows } = await client.query(`SELECT id FROM jobs WHERE (client_id=$1 OR assigned_helper_id=$1)
     AND status IN ${ACTIVE_JOB_STATUS_SQL_IN} LIMIT 1`, [userId]);
   if (rows.length) throw new AppError('Active jobs require review', 409, 'ccpa_active_jobs');
-  const pending = await pool.query(`SELECT id FROM payments WHERE
+  const pending = await client.query(`SELECT id FROM payments WHERE
     (payer_id=$1 AND status IN ('pending','authorized','processing')) OR
     (payee_id=$1 AND status IN ('pending','authorized','processing','captured')) LIMIT 1`, [userId]);
   if (pending.rows.length) throw new AppError('Pending payments require review', 409, 'ccpa_pending_payments');
-  await guard.cancelSubscriptionsForDeletion(userId);
+  await recheckClaim();
+  await guard.cancelSubscriptionsForDeletion(userId, { db: client, beforeCancel: recheckClaim });
 }
+// All stages use the same order (user, request, claimed job) when the
+// user exists. Queueing locks only request then job; it never requests
+// the subject user lock. The final callback runs in hardDeleteUser's
+// transaction after it acquires that user lock and before erasing data.
+async function assertClaimedErasure(client, job, token, user, { allowMissingUser = false } = {}) {
+  const { rows:[request] }=await client.query('SELECT * FROM ccpa_data_requests WHERE id=$1 FOR UPDATE',[job.request_id]);
+  if (!request || request.status !== 'processing') throw proofUnavailable();
+  assertErasureProof(request,job.subject_id,{allowMissingUser});
+  if (user && (String(user.id)!==String(job.subject_id) || ['admin','super_admin'].includes(user.role) || user.is_banned===true)) {
+    throw new AppError('Account erasure requires manual review',409,'ccpa_admin_review');
+  }
+  const claimed=await client.query(`SELECT request_id FROM ccpa_erasure_jobs
+      WHERE request_id=$1 AND subject_id=$2 AND lease_token=$3 AND status='processing' AND lease_until>clock_timestamp() FOR UPDATE`,
+      [job.request_id,job.subject_id,token]);
+  if(!claimed.rows?.length)throw new Error('Erasure lease lost');
+}
+
+async function prepareClaimedErasure(job,token) {
+  return withTransaction(pool,async client=>{
+    const {rows:[user]}=await client.query('SELECT id,role,is_banned FROM users WHERE id=$1 FOR UPDATE',[job.subject_id]);
+    await assertClaimedErasure(client,job,token,user,{allowMissingUser:!user});
+    // Provider mutation also requires current proof and lease. Hold the
+    // subject/request/job locks through this preparatory step; use the same
+    // transaction client for local subscription updates. Recheck wall-clock
+    // lease before each provider call, not transaction-start NOW().
+    if (user) await assertErasureSafe(user.id, client, () => assertClaimedErasure(client,job,token,user));
+    return user;
+  },'ccpa_erasure_prepare');
+}
+
 async function processErasureJobs({ db = pool, limit = 10 } = {}) {
   const token = crypto.randomUUID();
   const { rows } = await db.query(`WITH batch AS (SELECT request_id FROM ccpa_erasure_jobs
@@ -182,11 +289,16 @@ async function processErasureJobs({ db = pool, limit = 10 } = {}) {
   [Math.min(25, Math.max(1, parseInt(limit,10) || 10)), token]);
   for (const job of rows) {
     try {
-      const { rows: [user] } = await pool.query('SELECT id,role FROM users WHERE id=$1', [job.subject_id]);
+      const user=await prepareClaimedErasure(job,token);
       if (user) {
-        if (['admin','super_admin'].includes(user.role)) throw new AppError('Admin erasure requires review',409,'ccpa_admin_review');
-        await assertErasureSafe(user.id);
-        await require('../jobs/scheduledDeletionJob').hardDeleteUser(user, { throwOnError: true });
+        await require('../jobs/scheduledDeletionJob').hardDeleteUser(user, {
+          throwOnError:true,
+          beforeErase:async(client)=>{
+            const {rows:[lockedUser]}=await client.query('SELECT id,role,is_banned FROM users WHERE id=$1',[job.subject_id]);
+            if(!lockedUser)throw proofUnavailable();
+            await assertClaimedErasure(client,job,token,lockedUser);
+          },
+        });
       }
       await withTransaction(pool, async client => {
         const done = await client.query(`UPDATE ccpa_erasure_jobs SET status='completed',completed_at=NOW(),lease_token=NULL,lease_until=NULL
@@ -230,4 +342,4 @@ async function processErasureJobs({ db = pool, limit = 10 } = {}) {
   });
   return { examined: rows.length };
 }
-module.exports = { queueErasure, completeRequest, notifyCompleted, notifyDenied, processErasureJobs, assertAccessDelivery, assertNoRestrictReferences, recordOptOutSuppression };
+module.exports = { verifyErasureRequest, hasErasureProof, queueErasure, completeRequest, notifyCompleted, notifyDenied, processErasureJobs, assertAccessDelivery, assertNoRestrictReferences, recordOptOutSuppression };

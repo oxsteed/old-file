@@ -205,7 +205,7 @@ test('bounded backfill defaults dry run, refuses overlap/drift, reports counts o
 });
 test('additive migration and explicit registration; writer coverage gate enumerates every application SQL writer',()=>{
  const root=path.resolve(__dirname,'..');
- const migration=fs.readFileSync(path.join(root,'migrations/20261227022102_property_vendor_license_encryption.sql'),'utf8');
+ const migration=fs.readFileSync(path.join(root,'migrations/20261227025502_property_vendor_license_encryption.sql'),'utf8');
  expect(migration).toMatch(/ADD COLUMN IF NOT EXISTS license_number_encrypted TEXT/);
  expect(migration).not.toMatch(/UPDATE\s+public\.|DROP\s+COLUMN/i);
  expect(classifyColumn('public.property_vendors','license_number_encrypted','text').protection).toBe('encrypted');
