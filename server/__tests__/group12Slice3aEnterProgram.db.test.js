@@ -683,6 +683,30 @@ describeDb('Group 12 Slice 3a: Enter program (604, 603, 605)', () => {
         .expect(404);
     });
 
+    test('approval handoff revokes the former applicant document routes, preserves current owner and HQ',async()=>{
+      const applicant=await addUser(),incoming=await addUser(),admin=await addUser('super_admin');
+      const applicationId=await makeApplication(applicant);
+      const uploaded=await request(app)
+        .post(`/api/franchise/my-applications/${applicationId}/documents`)
+        .set('x-test-user',applicant).field('category','identity').attach('file',PDF_BYTES,'fixture.pdf').expect(201);
+      const docId=uploaded.body.documents[0].id;
+      // Exact post-approved handoff binding in this disposable fixture; the
+      // dedicated transition suite tests real grant revocation.
+      await db.query("UPDATE franchise_applications SET status='approved',owner_user_id=$2 WHERE id=$1",[applicationId,incoming]);
+      const path=`/api/franchise/my-applications/${applicationId}/documents/${docId}/download-url`;
+      await request(app).get(path).set('x-test-user',applicant).expect(404);
+      await request(app).get(path).set('x-test-user',incoming).expect(200);
+      await request(app).get(`/api/franchise/applications/${applicationId}/documents/${docId}/download-url`).set('x-test-user',admin).expect(200);
+      await request(app).post(`/api/franchise/my-applications/${applicationId}/documents`).set('x-test-user',applicant)
+        .field('category','identity').attach('file',PDF_BYTES,'other.pdf').expect(404);
+      expect((await db.query('SELECT COUNT(*)::int n FROM franchise_application_documents WHERE application_id=$1',[applicationId])).rows[0].n).toBe(1);
+      await db.query("UPDATE franchise_applications SET status='archived' WHERE id=$1",[applicationId]);
+      await request(app).get(path).set('x-test-user',applicant).expect(200);
+      await request(app).get(path).set('x-test-user',incoming).expect(404);
+      await request(app).post(`/api/franchise/my-applications/${applicationId}/documents`).set('x-test-user',applicant)
+        .field('category','identity').attach('file',PDF_BYTES,'other.pdf').expect(409);
+    });
+
     test('the application list carries the agreement currency (G12-A9)', async () => {
       const applicant = await addUser();
       const admin = await addUser('super_admin');

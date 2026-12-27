@@ -38,6 +38,7 @@ const { withdrawOpenDraftsForGrant } = require('../services/access/grantReconcil
 // Group 12 Slice 3a (603): applicant documents reuse the staff-document
 // vault storage pattern — private prefix, signed-URL downloads only.
 const { uploadFile, getSignedDownloadUrl, deleteFile } = require('../utils/storage');
+const franchiseDocumentStorage=require('../services/franchiseDocumentStorage');
 // Group 12 Slice 3e (625, D-326): policy change reminders — sent when a
 // standard's version is published and on HQ's manual remind.
 const { sendFranchiseStandardReminders } = require('../jobs/franchiseStandardReminders');
@@ -1265,7 +1266,7 @@ async function presentFranchiseBrandAsset(asset) {
  */
 async function getDocumentDownloadUrl(req, res, { asAdmin = false } = {}) {
   const { id, docId } = req.params;
-  if (!UUID_RE.test(docId)) {
+  if (!UUID_RE.test(id)||!UUID_RE.test(docId)) {
     return res.status(404).json({ error: 'Document not found.', code: 'document_not_found' });
   }
   try {
@@ -1273,7 +1274,7 @@ async function getDocumentDownloadUrl(req, res, { asAdmin = false } = {}) {
     try {
       if (!asAdmin) {
         if (!req.user?.id) return res.status(401).json({ error: 'Authentication required.' });
-        const owned = await loadOwnedApplication(client, id, req.user.id);
+        const owned = await franchiseDocumentStorage.loadDocumentApplication(client,id,req.user.id);
         if (!owned) return res.status(404).json({ error: 'Franchise application not found.' });
       } else {
         const { rows } = await client.query(
@@ -1289,10 +1290,13 @@ async function getDocumentDownloadUrl(req, res, { asAdmin = false } = {}) {
       if (!rows.length) {
         return res.status(404).json({ error: 'Document not found.', code: 'document_not_found' });
       }
+      if(!asAdmin&&!await franchiseDocumentStorage.loadDocumentApplication(client,id,req.user.id))
+        return res.status(404).json({error:'Franchise application not found.'});
       const presented = await presentFranchiseDocument(rows[0]);
       if (!presented.download_url) {
         return res.status(503).json({ error: 'Download is unavailable right now.', code: 'download_unavailable' });
       }
+      res.set('Cache-Control','private, no-store');
       return res.json({ download_url: presented.download_url });
     } finally {
       client.release();
@@ -1536,6 +1540,7 @@ async function fetchApplicantApplicationDetail(applicationId, userId) {
     fetchAnnouncements(applicationId, { userId }),
   ]);
 
+  if(!await franchiseDocumentStorage.loadDocumentApplication(db,applicationId,userId))return null;
   const documents = await Promise.all(documentResult.rows.map(presentFranchiseDocument));
   // Group 12 Slice 3e (621/622/623): the standards library (with the
   // viewer's own acknowledgment state) and the brand asset store.
@@ -3962,59 +3967,19 @@ async function uploadApplicationDocument(req, res) {
   }
 
   try {
-    const client = await db.connect();
-    try {
-      await client.query('BEGIN');
-      const owned = await loadOwnedApplication(client, req.params.id, req.user.id);
-      if (!owned) {
-        await client.query('ROLLBACK');
-        return res.status(404).json({ error: 'Franchise application not found.' });
-      }
-      const storageKey = await uploadFile(
-        req.file.buffer,
-        `franchise-documents/${req.params.id}`,
-        req.file.originalname || 'document',
-        req.file.detectedMime || req.file.mimetype
-      );
-      if (!storageKey) {
-        await client.query('ROLLBACK');
-        return res.status(500).json({ error: 'Failed to store document.' });
-      }
-      const { rows } = await client.query(
-        `INSERT INTO franchise_application_documents
-           (application_id, category, file_name, storage_key, mime_type, file_size_bytes, uploaded_by)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)
-         RETURNING *`,
-        [
-          req.params.id,
-          category,
-          req.file.originalname || 'document',
-          storageKey,
-          req.file.detectedMime || req.file.mimetype || null,
-          req.file.size || null,
-          req.user.id,
-        ]
-      );
-      await logActivity(
-        client,
-        req.params.id,
-        req.user.id,
-        'document_uploaded',
-        `Applicant uploaded a ${category} document (${rows[0].file_name}).`,
-        { document_id: rows[0].id, category }
-      );
-      await client.query('COMMIT');
-      const detail = await fetchApplicantApplicationDetail(req.params.id, req.user.id);
-      return res.status(201).json(detail);
-    } catch (err) {
-      await client.query('ROLLBACK');
-      throw err;
-    } finally {
-      client.release();
-    }
-  } catch (err) {
-    logger.error('Error uploading franchise document', { id: req.params.id, err: err.message });
-    return res.status(500).json({ error: 'Failed to upload document.' });
+    await franchiseDocumentStorage.addDocument({
+      applicationId:req.params.id,userId:req.user.id,category,file:req.file,
+      writeActivity:(client,doc)=>logActivity(client,req.params.id,req.user.id,'document_uploaded',
+        `Applicant uploaded a ${category} document (${doc.file_name}).`,
+        {document_id:doc.id,category}),
+    });
+    const detail=await fetchApplicantApplicationDetail(req.params.id,req.user.id);
+    return res.status(201).json(detail);
+  }catch(err){
+    if(err.statusCode===404)return res.status(404).json({error:'Franchise application not found.'});
+    if(err.code==='franchise_territory_closed')return res.status(409).json({error:err.message,code:err.code});
+    logger.error('Error uploading franchise document',{id:req.params.id,code:err.code});
+    return res.status(500).json({error:err.code==='franchise_document_storage_unavailable'?'Failed to store document.':'Failed to upload document.'});
   }
 }
 
@@ -4038,6 +4003,12 @@ async function reviewApplicationDocument(req, res) {
     const client = await db.connect();
     try {
       await client.query('BEGIN');
+      const territory=await loadOpenTerritory(client,req.params.id,{lock:true});
+      if(!territory.application||territory.error){
+        await client.query('ROLLBACK');
+        if(territory.error)return res.status(territory.error.status).json(territory.error.body);
+        return res.status(404).json({error:'Document not found.'});
+      }
       const { rows } = await client.query(
         `UPDATE franchise_application_documents
             SET status = $3, review_reason = $4, reviewed_by = $5, reviewed_at = NOW(), updated_at = NOW()
