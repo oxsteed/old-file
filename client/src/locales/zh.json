@@ -7141,6 +7141,7 @@
     }
   },
   "businessHub": {
+    "financialAmountUnavailable": "无法验证货币或金额。请在修改前刷新页面。",
     "procurement": {
       "title": "采购",
       "subtitle": "与该业务相关的定期采购计划和供应请求。",
