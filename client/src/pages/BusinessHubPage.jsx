@@ -13,9 +13,11 @@ import BusinessInvoiceDialogs from '../components/businessHub/finance/BusinessIn
 import { validFinancialRows } from '../components/businessHub/finance/financePresentation';
 import { TaxTab, GoalsTab } from '../components/businessHub/finance/BusinessTaxGoalsWorkspaces';
 import { ServicesTab, GalleryTab, PoliciesTab, FAQsTab, HoursTab } from '../components/businessHub/content/BusinessContentWorkspaces';
+import { BusinessServiceDialog, BusinessHoursDialog } from '../components/businessHub/content/BusinessContentDialogs';
 import useWorkspaceResource from '../hooks/useWorkspaceResource';
 import useBusinessWorkspaceSelection from '../hooks/useBusinessWorkspaceSelection';
 import useBusinessTeamController from '../hooks/useBusinessTeamController';
+import useBusinessProfileWorkspace from '../hooks/useBusinessProfileWorkspace';
 import { businessHubFinanceAccess, invoiceActions } from '../utils/businessHubFinanceAccess';
 import LanguageSelector from '../components/LanguageSelector';
 import ThemeToggle from '../components/ThemeToggle';
@@ -79,13 +81,11 @@ const BusinessCreationWizard = lazyDefault(() => import('../components/businessH
 const TemplateWorkflowSystemTab = lazyDefault(() => import('../components/businessHub/TemplateWorkflowSystemTab'));
 const BusinessProfileEditor = lazyDefault(() => import('../components/businessHub/BusinessProfileEditor'));
 import {
-  updateBusiness, uploadBusinessPhotos,
   completeBusinessOnboarding,
   getAnalytics,
   listInvoices, getInvoice, createInvoice, updateInvoice, markInvoicePaid, deleteInvoice, sendInvoice,
   getTax, refreshTax, markTaxPaid,
   listGoals, createGoal, updateGoal, deleteGoal,
-  getBusinessProfileForEditor,
   // Business content (services, gallery, policies, faqs, hours)
   listBusinessServices, createBusinessService, updateBusinessService, deleteBusinessService,
   listBusinessGallery, addBusinessPhoto, updateBusinessPhoto, deleteBusinessPhoto,
@@ -107,13 +107,11 @@ import { investAccessFromProjection } from '../utils/invest';
 import TabErrorBoundary from '../components/TabErrorBoundary';
 const HiringPipelineBoard = lazyDefault(() => import('../components/careers/HiringPipelineBoard'));
 import {
-  profileFormFromBusiness,
   tagOwnedBusiness,
   mergeBusinessList,
   isBusinessPubliclyListed,
   businessWorkspacePath,
 } from '../utils/businessProfileForm';
-import { normalizeWebsite, DESCRIPTION_MAX } from '../utils/businessProfileEditor';
 import '../styles/BusinessHubPage.css';
 import '../styles/FoodExperience.css';
 import '../styles/FoodOperatorExperience.css';
@@ -425,17 +423,11 @@ function BusinessHubInner() {
   }, [modal, loadingBiz, workspaceScopeKey, tab]);
 
 
-  // profile tab
-  const [profileForm, setProfileForm] = useState(null);   // null = not loaded
-  const [profileLoading, setProfileLoading] = useState(false);
-  const [profileSaving, setProfileSaving]   = useState(false);
-  const [profileErr, setProfileErr]         = useState('');
-  const profileLifecycle = useRef({ mounted: true, request: null });
-  useEffect(() => {
-    const lifecycle = profileLifecycle.current;
-    lifecycle.mounted = true;
-    return () => { lifecycle.mounted = false; lifecycle.request = null; };
-  }, []);
+  const {
+    profileForm, setProfileForm, profileLoading, profileSaving, profileErr, profileScopeCurrent,
+    snapshotVersion, logoPreview, setLogoPreview, coverPreview, setCoverPreview,
+    setLogoFile, setCoverFile, loadProfile, handleSaveProfile,
+  } = useBusinessProfileWorkspace({ bizId, workspaceScopeKey, allowed: canEditBizProfile, t });
 
   // content tabs (services, gallery, policies, faqs, hours, skills)
   const readServices = useCallback(async () => {
@@ -456,18 +448,20 @@ function BusinessHubInner() {
   const [policiesLoading, setPoliciesLoading] = useState(false);
   const [faqs, setFAQs]                     = useState([]);
   const [faqsLoading, setFAQsLoading]       = useState(false);
-  const [hours, setHours]                   = useState([]);
-  const [hoursLoading, setHoursLoading]     = useState(false);
+  const readHours = useCallback(async () => {
+    const rows = await listBusinessHours(bizId, { strict: true });
+    if (!validFinancialRows(rows) || rows.some(row => !Number.isInteger(row.day_of_week) || row.day_of_week < 0 || row.day_of_week > 6 || typeof row.is_closed !== 'boolean')) throw new Error('Invalid business hours');
+    return rows;
+  }, [bizId]);
+  const hoursResource = useWorkspaceResource({
+    scopeKey: JSON.stringify([workspaceScopeKey, 'hours']),
+    enabled: Boolean(bizId && !loadingBiz && (tab === 'calendar' || tab === 'workflow')),
+    read: readHours,
+  });
+  const hours = hoursResource.data || [];
+  const loadHours = hoursResource.reload;
   const [skills, setSkills]                 = useState([]);
   const [skillsLoading, setSkillsLoading]   = useState(false);
-  const [logoPreview, setLogoPreview]     = useState(null);
-  const [coverPreview, setCoverPreview]   = useState(null);
-  const [logoFile, setLogoFile]           = useState(null);
-  const [coverFile, setCoverFile]         = useState(null);
-  // Snapshot of helper-linked fields from last loadProfile - omit from PUT when unchanged
-  // so the server skips helper_profiles UPSERT (see businessController updateBusiness).
-  const profileFieldsBaselineRef = useRef(null);
-
   useEffect(() => {
     // D-1288 (#888-4): on the legacy /business-hub route the ?tab= param
     // is a deep link, not a one-time default: follow it when it changes
@@ -568,113 +562,6 @@ function BusinessHubInner() {
     finally { setGoalsLoading(false); }
   }, [bizId, t]);
 
-  const loadProfile = useCallback(async ({ force = false } = {}) => {
-    const lifecycle = profileLifecycle.current;
-    if (!bizId || !lifecycle.mounted) return;
-    const previous = lifecycle.request;
-    if (previous?.businessId === String(bizId)
-      && (previous.pending || (previous.loaded && !force))) return;
-    const retained = previous?.businessId === String(bizId) && previous.loaded;
-    const request = { businessId: String(bizId), pending: true, loaded: Boolean(retained) };
-    lifecycle.request = request;
-    const current = () => lifecycle.mounted && lifecycle.request === request;
-    setProfileLoading(true);
-    setProfileErr('');
-    try {
-      const data = await getBusinessProfileForEditor(bizId);
-      if (!current()) return;
-      const biz = data.business;
-      const nextForm = profileFormFromBusiness(biz);
-      setProfileForm(nextForm);
-      profileFieldsBaselineRef.current = {
-        profile_headline: nextForm.profile_headline,
-        service_radius_miles: nextForm.service_radius_miles,
-      };
-      setLogoPreview(biz.logo_url || null);
-      setCoverPreview(biz.cover_photo_url || null);
-      setLogoFile(null);
-      setCoverFile(null);
-      request.loaded = true;
-    } catch {
-      if (!current()) return;
-      // A listing can omit editable fields. Do not treat it as a complete
-      // profile after a failed editor read and then save those omissions.
-      if (!retained) setProfileForm(null);
-      setProfileErr(t('businessHub.errorProfileLoad'));
-    }
-    finally { if (current()) { request.pending = false; setProfileLoading(false); } }
-  }, [bizId, t]);
-
-  const handleSaveProfile = useCallback(async () => {
-    const lifecycle = profileLifecycle.current;
-    if (!profileForm || !lifecycle.mounted) return false;
-    setProfileSaving(true);
-    setProfileErr('');
-    try {
-      if (logoFile || coverFile) {
-        await uploadBusinessPhotos(bizId, logoFile || null, coverFile || null);
-      }
-      const photoPatch = {};
-      if (!logoFile) {
-        if (profileForm.logo_url)
-          photoPatch.logo_url = profileForm.logo_url;
-        else
-          photoPatch.clear_logo_url = true;
-      }
-      if (!coverFile) {
-        if (profileForm.cover_photo_url)
-          photoPatch.cover_photo_url = profileForm.cover_photo_url;
-        else
-          photoPatch.clear_cover_photo_url = true;
-      }
-      const bl = profileFieldsBaselineRef.current;
-      const body = {
-        business_name:        profileForm.business_name       || undefined,
-        business_type:        profileForm.business_type       || undefined,
-        description:          String(profileForm.description ?? '').slice(0, DESCRIPTION_MAX),
-        phone:                profileForm.phone ?? '',
-        website:              normalizeWebsite(profileForm.website),
-        address_street:       profileForm.address_street ?? '',
-        address_city:         profileForm.address_city ?? '',
-        address_state:        profileForm.address_state ?? '',
-        address_zip:          profileForm.address_zip ?? '',
-        address_country:      profileForm.address_country || 'US',
-        show_services:        profileForm.show_services !== false,
-        show_gallery:         profileForm.show_gallery !== false,
-        show_hours:           profileForm.show_hours !== false,
-        show_policies:        profileForm.show_policies !== false,
-        show_faqs:            profileForm.show_faqs !== false,
-        ...photoPatch,
-      };
-      if (bl) {
-        const curHeadline = profileForm.profile_headline ?? '';
-        if (String(curHeadline) !== String(bl.profile_headline))
-          body.profile_headline = curHeadline;
-        const curR = profileForm.service_radius_miles;
-        const curRadiusStr = curR === '' || curR == null ? '' : String(curR);
-        const blR = bl.service_radius_miles;
-        const blRadiusStr = blR === '' || blR == null ? '' : String(blR);
-        if (curRadiusStr !== blRadiusStr) {
-          body.service_radius_miles =
-            curR === '' || curR == null ? null : parseFloat(curR);
-        }
-      }
-      if (!lifecycle.mounted) return false;
-      await updateBusiness(bizId, body);
-      if (!lifecycle.mounted) return true;
-      toast.success(t('businessHub.toastProfileSaved'));
-      setLogoFile(null);
-      setCoverFile(null);
-      await loadProfile({ force: true });
-      return true;
-    } catch (e) {
-      if (lifecycle.mounted) setProfileErr(e?.response?.data?.error || t('businessHub.errorProfileSave'));
-      return false;
-    } finally {
-      if (lifecycle.mounted) setProfileSaving(false);
-    }
-  }, [bizId, profileForm, logoFile, coverFile, loadProfile, t]);
-
   // Content tab loading functions
 
   const loadGallery = useCallback(async () => {
@@ -701,14 +588,6 @@ function BusinessHubInner() {
     finally { setFAQsLoading(false); }
   }, [bizId, t]);
 
-  const loadHours = useCallback(async () => {
-    if (!bizId) return;
-    setHoursLoading(true);
-    try { setHours(await listBusinessHours(bizId)); }
-    catch { setHours([]); toast.error(t('businessHub.errorLoadHours')); }
-    finally { setHoursLoading(false); }
-  }, [bizId, t]);
-
   const loadSkills = useCallback(async () => {
     if (!bizId) return;
     setSkillsLoading(true);
@@ -726,13 +605,11 @@ function BusinessHubInner() {
       loadAnalytics();
       loadGallery();
       loadFAQs();
-      loadHours();
       loadTeam();
     }
     else if (tab === 'gallery') loadGallery();
     else if (tab === 'policies') loadPolicies();
     else if (tab === 'faqs') loadFAQs();
-    else if (tab === 'calendar') loadHours();
     else if (tab === 'skills') loadSkills();
     else if (tab === 'ai') { /* AI tab loads its own data */ }
     // Invoice room has its own scoped lifecycle.
@@ -748,7 +625,7 @@ function BusinessHubInner() {
     // show raw recipient UUIDs. The revenue section above loads its own
     // data; members are the only shared dependency.
     else if (tab === 'credit') loadTeam();
-  }, [loadingBiz, businesses, bizId, tab, loadProfile, loadGallery, loadPolicies, loadFAQs, loadHours, loadSkills, loadAnalytics, loadTax, loadGoals, loadTeam]);
+  }, [loadingBiz, businesses, bizId, tab, loadProfile, loadGallery, loadPolicies, loadFAQs, loadSkills, loadAnalytics, loadTax, loadGoals, loadTeam]);
 
   // ── switcher ──────────────────────────────────────────────────────────────
   function handleSwitchBiz(id) {
@@ -1011,26 +888,48 @@ function BusinessHubInner() {
     return { subtotal, taxAmt, total: subtotal + taxAmt + fees, discountTotal: discounts, feeTotal: fees };
   }
 
+  // Active content dialogs are tied to the exact read scope and opening room.
+  const contentDialog = useRef(null);
+  const currentContentScope = useRef(null);
+  currentContentScope.current = { workspaceScopeKey, tab };
+  useEffect(() => () => { contentDialog.current = null; }, []);
+  const contentModalCurrent = () => contentDialog.current?.scopeKey === workspaceScopeKey && contentDialog.current?.tab === tab;
+  function openContentDialog(kind, initialForm, row = null) {
+    contentDialog.current = { scopeKey: workspaceScopeKey, tab, baseline: JSON.stringify(initialForm) };
+    setSelected(row); setForm(initialForm); setFormErr(''); setModal(kind);
+  }
+  useEffect(() => {
+    if (['add-service', 'edit-service', 'edit-hours'].includes(modal) && !loadingBiz && !contentModalCurrent()) {
+      contentDialog.current = null;
+      setModal(null); setFormErr(''); setSelected(null);
+    }
+  }, [modal, workspaceScopeKey, tab, loadingBiz]);
+  const contentDirty = contentModalCurrent() && JSON.stringify(form) !== contentDialog.current?.baseline;
+
   // ── services CRUD ─────────────────────────────────────────────────────────
   async function handleSaveService() {
+    if (!contentModalCurrent() || saving) return;
     if (!form.name?.trim()) { setFormErr(t('businessHub.errServiceNameRequired')); return; }
     if (!form.price && form.price !== 0) { setFormErr(t('businessHub.errPriceRequired')); return; }
     const price = Math.round(parseFloat(form.price) * 100) / 100;
     if (isNaN(price)) { setFormErr(t('businessHub.errPriceNumeric')); return; }
     if (price < 0 || price > 999999.99) { setFormErr(t('businessHub.errPriceRange')); return; }
+    const opening = contentDialog.current;
+    const current = () => contentDialog.current === opening && currentContentScope.current.workspaceScopeKey === opening.scopeKey && currentContentScope.current.tab === opening.tab;
     setSaving(true);
     try {
       const payload = { ...form, price };
       if (modal === 'add-service') {
         await createBusinessService(bizId, payload);
-        toast.success(t('businessHub.toastServiceCreated'));
+        if (current()) toast.success(t('businessHub.toastServiceCreated'));
       } else {
         await updateBusinessService(bizId, selected.id, payload);
-        toast.success(t('businessHub.toastServiceUpdated'));
+        if (current()) toast.success(t('businessHub.toastServiceUpdated'));
       }
+      if (!current()) return;
       closeModal();
       await loadServices();
-    } catch (e) { setFormErr(e?.response?.data?.error || t('businessHub.toastServiceCreateFail')); }
+    } catch (e) { if (current()) setFormErr(e?.response?.data?.error || t('businessHub.toastServiceCreateFail')); }
     finally { setSaving(false); }
   }
 
@@ -1134,6 +1033,9 @@ function BusinessHubInner() {
 
   // ── hours CRUD ────────────────────────────────────────────────────────────
   async function handleSaveHours() {
+    if (!contentModalCurrent() || saving) return;
+    const opening = contentDialog.current;
+    const current = () => contentDialog.current === opening && currentContentScope.current.workspaceScopeKey === opening.scopeKey && currentContentScope.current.tab === opening.tab;
     setSaving(true);
     try {
       const hoursData = [0, 1, 2, 3, 4, 5, 6].map(dayNum => ({
@@ -1143,10 +1045,11 @@ function BusinessHubInner() {
         end_time: form[`closed_${dayNum}`] ? null : (form[`end_${dayNum}`] || null),
       }));
       await updateBusinessHours(bizId, { hours: hoursData });
+      if (!current()) return;
       toast.success(t('businessHub.toastHoursUpdated'));
       closeModal();
       await loadHours();
-    } catch (e) { setFormErr(e?.response?.data?.error || t('businessHub.toastHoursUpdateFail')); }
+    } catch (e) { if (current()) setFormErr(e?.response?.data?.error || t('businessHub.toastHoursUpdateFail')); }
     finally { setSaving(false); }
   }
 
@@ -1420,11 +1323,11 @@ function BusinessHubInner() {
             <Suspense fallback={<p className="bh-loading" role="status">{t('businessHub.rooms.loadingWorkspace')}</p>}>
 
             {/* ── Profile tab ──────────────────────────────────────── */}
-            {canEditBizProfile && (tab === 'profile' || (profileForm && profileLifecycle.current.request?.businessId === String(bizId))) && (
+            {canEditBizProfile && (tab === 'profile' || (profileForm && profileScopeCurrent)) && (
               <div hidden={tab !== 'profile'}>
               <Suspense fallback={<p className="bh-loading" role="status">{t('businessHub.rooms.loadingWorkspace')}</p>}>
               <TabErrorBoundary label={t('businessHub.tabProfileLabel')} resetKey="profile">
-              {(profileLoading || profileLifecycle.current.request?.businessId !== String(bizId) || (!profileForm && !profileErr)) ? <p className="bh-loading" role="status">{t('businessHub.loadingProfile')}</p> :
+              {(profileLoading || !profileScopeCurrent || (!profileForm && !profileErr)) ? <p className="bh-loading" role="status">{t('businessHub.loadingProfile')}</p> :
               !profileForm && profileErr ? (
                 <div className="bh-empty" style={{ marginTop: '1rem' }}>
                   <p className="bh-error" style={{ marginBottom: '1rem' }}>
@@ -1435,7 +1338,8 @@ function BusinessHubInner() {
                   </button>
                 </div>
               ) :
-              <BusinessProfileEditor
+              <BusinessProfileEditor key={workspaceScopeKey}
+                snapshotVersion={snapshotVersion}
                 active={tab === 'profile'}
                 form={profileForm}
                 logoPreview={logoPreview}
@@ -1480,8 +1384,8 @@ function BusinessHubInner() {
                   </div>
                   <WorkspaceRoomState resource={servicesResource} loadingLabel={t('businessHub.loadingServices')}>
                     <ServicesTab services={services} businessId={bizId}
-                      onNew={() => { setForm({}); setFormErr(''); setModal('add-service'); }}
-                      onEdit={svc => { setSelected(svc); setForm(svc); setFormErr(''); setModal('edit-service'); }}
+                      onNew={() => openContentDialog('add-service', {})}
+                      onEdit={svc => openContentDialog('edit-service', svc, svc)}
                       onDelete={handleDeleteService}
                     />
                   </WorkspaceRoomState>
@@ -1583,7 +1487,7 @@ function BusinessHubInner() {
                       </p>
                     </div>
                   </div>
-                  {hoursLoading ? <p className="bh-loading">{t('businessHub.loadingHours')}</p> : (
+                  <WorkspaceRoomState resource={hoursResource} loadingLabel={t('businessHub.loadingHours')}>
                     <HoursTab hours={hours} businessId={bizId}
                       onEdit={() => {
                         setFormErr('');
@@ -1600,11 +1504,10 @@ function BusinessHubInner() {
                             formData[`end_${d}`] = '';
                           }
                         });
-                        setForm(formData);
-                        setModal('edit-hours');
+                        openContentDialog('edit-hours', formData);
                       }}
                     />
-                  )}
+                  </WorkspaceRoomState>
                 </div>
 
                 {canAccessCalendar && (
@@ -2031,61 +1934,9 @@ function BusinessHubInner() {
           </Suspense>
         )}
 
-        {/* ── Service Modal ────────────────────────────────────────────── */}
-        {(modal === 'add-service' || modal === 'edit-service') && (
-          <div className="bh-modal-overlay" onClick={e => e.target === e.currentTarget && closeModal()}>
-            <div className="bh-modal">
-              <h2>{modal === 'add-service' ? t('businessHub.modalAddService') : t('businessHub.modalEditService')}</h2>
-              <div className="bh-field">
-                <label>{t('businessHub.fieldServiceNameRequired')}</label>
-                <input type="text" name="name" value={form.name || ''} onChange={fc} placeholder={t('businessHub.placeholderServiceName')} />
-              </div>
-              <div className="bh-field">
-                <label>{t('businessHub.fieldServiceDescription')}</label>
-                <textarea name="description" rows="3" value={form.description || ''} onChange={fc} placeholder={t('businessHub.placeholderServiceDesc')} />
-              </div>
-              <div className="bh-field bh-responsive-grid-2">
-                <div>
-                  <label>{t('businessHub.fieldPriceRequired')}</label>
-                  <input type="number" name="price" value={form.price || ''} onChange={fc} placeholder={t('businessHub.placeholderPrice')} step="0.01" min="0" />
-                </div>
-                <div>
-                  <label>{t('businessHub.fieldPriceUnit')}</label>
-                  <select name="price_unit" value={form.price_unit || 'flat'} onChange={fc}>
-                    <option value="flat">{t('businessHub.priceUnitFlat')}</option>
-                    <option value="hour">{t('businessHub.priceUnitHour')}</option>
-                    <option value="starting_at">{t('businessHub.priceUnitStarting')}</option>
-                    <option value="quote">{t('businessHub.priceUnitQuote')}</option>
-                  </select>
-                </div>
-              </div>
-              <div className="bh-field bh-responsive-grid-2">
-                <div>
-                  <label>{t('businessHub.fieldDuration')}</label>
-                  <input type="text" name="duration" value={form.duration || ''} onChange={fc} placeholder={t('businessHub.placeholderDuration')} />
-                </div>
-                <div>
-                  <label>{t('businessHub.fieldCategory')}</label>
-                  <input type="text" name="category" value={form.category || ''} onChange={fc} placeholder={t('businessHub.placeholderCategory')} />
-                </div>
-              </div>
-              <div style={{ display: 'flex', gap: '1.5rem', fontSize: '0.85rem' }}>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', cursor: 'pointer' }}>
-                  <input type="checkbox" name="popular" checked={form.popular || false} onChange={e => setForm(f => ({ ...f, popular: e.target.checked }))} data-track="ui.83b215c0c9.26" />
-                  {t('businessHub.fieldPopular')}
-                </label>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', cursor: 'pointer' }}>
-                  <input type="checkbox" name="is_active" checked={form.is_active !== false} onChange={e => setForm(f => ({ ...f, is_active: e.target.checked }))} data-track="ui.83b215c0c9.27" />
-                  {t('businessHub.fieldActive')}
-                </label>
-              </div>
-              {formErr && <p style={{ color: '#f87171', fontSize: '0.85rem', marginBottom: '0.5rem' }}>{formErr}</p>}
-              <div className="bh-modal-actions">
-                <button className="bh-btn" onClick={closeModal} data-track="ui.83b215c0c9.28">{t('businessHub.btnCancel')}</button>
-                <button className="bh-btn primary" onClick={handleSaveService} disabled={saving} data-track="ui.83b215c0c9.29">{saving ? t('businessHub.btnSaving') : t('businessHub.btnSaveService')}</button>
-              </div>
-            </div>
-          </div>
+        {(modal === 'add-service' || modal === 'edit-service') && contentModalCurrent() && (
+          <BusinessServiceDialog modal={modal} form={form} fc={fc} setForm={setForm} saving={saving}
+            dirty={contentDirty} formErr={formErr} onClose={closeModal} onSave={handleSaveService} />
         )}
 
         {/* ── Photo Modal ──────────────────────────────────────────────── */}
@@ -2162,41 +2013,9 @@ function BusinessHubInner() {
           </div>
         )}
 
-        {/* ── Hours Modal ──────────────────────────────────────────────── */}
-        {modal === 'edit-hours' && (
-          <div className="bh-modal-overlay" onClick={e => e.target === e.currentTarget && closeModal()}>
-            <div className="bh-modal">
-              <h2>{t('businessHub.modalEditHours')}</h2>
-              <p style={{ fontSize: '0.85rem', color: 'var(--muted-text)', marginBottom: '1.5rem' }}>{t('businessHub.helpHours')}</p>
-              <div style={{ display: 'grid', gap: '1rem', maxHeight: '60vh', overflowY: 'auto' }}>
-                {[0, 1, 2, 3, 4, 5, 6].map(dayNum => {
-                  const days = [t('businessHub.daysSunday'), t('businessHub.daysMonday'), t('businessHub.daysTuesday'), t('businessHub.daysWednesday'), t('businessHub.daysThursday'), t('businessHub.daysFriday'), t('businessHub.daysSaturday')];
-                  const isClosed = form[`closed_${dayNum}`];
-                  return (
-                    <div key={dayNum} style={{ padding: '1rem', background: 'rgba(0,0,0,0.2)', borderRadius: '0.5rem' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem' }}>
-                        <label style={{ flex: 1, display: 'flex', alignItems: 'center', gap: '0.4rem', cursor: 'pointer' }}>
-                          <input type="checkbox" checked={isClosed} onChange={e => setForm(f => ({ ...f, [`closed_${dayNum}`]: e.target.checked }))} data-track="ui.83b215c0c9.36" />
-                          <strong>{days[dayNum]}</strong>
-                        </label>
-                      </div>
-                      {!isClosed && (
-                        <div className="bh-responsive-grid-2 bh-responsive-grid-2--compact">
-                          <input type="time" value={form[`start_${dayNum}`] || ''} onChange={e => setForm(f => ({ ...f, [`start_${dayNum}`]: e.target.value }))} />
-                          <input type="time" value={form[`end_${dayNum}`] || ''} onChange={e => setForm(f => ({ ...f, [`end_${dayNum}`]: e.target.value }))} />
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-              {formErr && <p style={{ color: '#f87171', fontSize: '0.85rem', marginBottom: '0.5rem', marginTop: '1rem' }}>{formErr}</p>}
-              <div className="bh-modal-actions">
-                <button className="bh-btn" onClick={closeModal} data-track="ui.83b215c0c9.37">{t('businessHub.btnCancel')}</button>
-                <button className="bh-btn primary" onClick={handleSaveHours} disabled={saving} data-track="ui.83b215c0c9.38">{saving ? t('businessHub.btnSaving') : t('businessHub.btnSaveHours')}</button>
-              </div>
-            </div>
-          </div>
+        {modal === 'edit-hours' && contentModalCurrent() && (
+          <BusinessHoursDialog form={form} setForm={setForm} saving={saving} dirty={contentDirty}
+            formErr={formErr} onClose={closeModal} onSave={handleSaveHours} />
         )}
 
         {!loadingBiz&&!workspaceMissing&&currentBiz?.id && <Suspense fallback={null}><TeamReadiness key={String(currentBiz.id)} businessId={currentBiz.id}/></Suspense>}

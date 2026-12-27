@@ -22,7 +22,7 @@ export function ServicesTab({ services, businessId, onNew, onEdit, onDelete }) {
   return (
     <div className="space-y-4">
       {list.map(svc => (
-        <div key={svc.id} className="bg-surf-gray-900 border border-line-gray-800 rounded-lg p-4">
+        <div key={svc.id} className="bh-content-card">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div className="flex-1">
               <h4 className="font-semibold text-fg-white">{svc.name}</h4>
@@ -31,13 +31,13 @@ export function ServicesTab({ services, businessId, onNew, onEdit, onDelete }) {
               {!svc.is_active && <span style={{ fontSize: '0.75rem', color: '#f87171', marginLeft: '0.5rem' }}>({t('businessHub.rooms.inactive')})</span>}
             </div>
             <div className="flex w-full flex-wrap gap-2 sm:w-auto">
-              <button className="min-h-[44px] flex-1 px-3 py-1 text-sm bg-surf-gray-800 hover:bg-surf-gray-700 rounded transition sm:flex-none" onClick={() => onEdit(svc)} data-track="ui.83b215c0c9.84">{t('businessHub.btnEdit')}</button>
-              <button className="min-h-[44px] flex-1 px-3 py-1 text-sm bg-red-500/10 hover:bg-red-500/20 text-fg-red-muted rounded transition sm:flex-none" onClick={() => onDelete(svc)} data-track="ui.83b215c0c9.85">{t('businessHub.btnDelete')}</button>
+              <button className="bh-btn sm" onClick={() => onEdit(svc)} data-track="ui.83b215c0c9.84">{t('businessHub.btnEdit')}</button>
+              <button className="bh-btn danger sm" onClick={() => onDelete(svc)} data-track="ui.83b215c0c9.85">{t('businessHub.btnDelete')}</button>
             </div>
           </div>
         </div>
       ))}
-      <button className="w-full py-2 px-4 bg-orange-600/20 hover:bg-orange-600/30 text-fg-orange-muted rounded-lg transition border border-orange-600/30" onClick={onNew} data-track="ui.83b215c0c9.86">
+      <button className="bh-btn primary bh-content-add" onClick={onNew} data-track="ui.83b215c0c9.86">
         {t('businessHub.addService')}
       </button>
     </div>
@@ -168,8 +168,8 @@ export function HoursTab({ hours, businessId, onEdit }) {
   const list = Array.isArray(hours) ? hours : [];
 
   return (
-    <div className="bg-surf-gray-900 border border-line-gray-800 rounded-lg p-6">
-      <div className="flex justify-between items-center mb-6">
+    <div className="bh-content-hours">
+      <div className="bh-content-hours-heading">
         <h3 className="text-lg font-semibold text-fg-white">{t('businessHub.businessHours')}</h3>
         <button className="bh-btn sm" onClick={onEdit} data-track="ui.83b215c0c9.100">{t('businessHub.btnEdit')}</button>
       </div>
@@ -177,9 +177,11 @@ export function HoursTab({ hours, businessId, onEdit }) {
         {[0, 1, 2, 3, 4, 5, 6].map(dayNum => {
           const dayHours = list.find(h => h.day_of_week === dayNum);
           return (
-            <div key={dayNum} className="flex items-center justify-between p-4 bg-surf-gray-800/50 rounded-lg">
+            <div key={dayNum} className="bh-content-hours-row">
               <span className="font-medium text-fg-gray min-w-[100px]">{days[dayNum]}</span>
-              {dayHours?.is_closed ? (
+              {!dayHours ? (
+                <span className="text-fg-gray-muted">{t('common.notSet')}</span>
+              ) : dayHours.is_closed ? (
                 <span className="text-fg-gray-muted italic">{t('businessHub.closed')}</span>
               ) : (
                 <span className="text-fg-gray">

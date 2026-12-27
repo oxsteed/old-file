@@ -213,7 +213,10 @@ export const updateBusinessFAQ     = (bizId, faqId, p)   => api.put(`/businesses
 export const deleteBusinessFAQ     = (bizId, faqId)      => api.delete(`/businesses/${bizId}/faqs/${faqId}`).then(r => r.data);
 
 // ── Business content: Hours ────────────────────────────────────────────────────
-export const listBusinessHours     = (bizId)             => api.get(`/businesses/${bizId}/hours`).then(r => asArray(r.data, 'hours'));
+export const listBusinessHours = (bizId, { strict = false } = {}) => api.get(`/businesses/${bizId}/hours`).then(r => {
+  if (strict && !Array.isArray(r.data) && !Array.isArray(r.data?.hours) && !Array.isArray(r.data?.data)) throw new Error('Invalid business hours response');
+  return asArray(r.data, 'hours');
+});
 export const updateBusinessHours   = (bizId, payload)    => api.put(`/businesses/${bizId}/hours`, payload).then(r => r.data);
 
 // ── Business content: Skills ───────────────────────────────────────────────────

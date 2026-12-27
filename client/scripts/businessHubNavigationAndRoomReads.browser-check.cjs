@@ -56,6 +56,10 @@ test('Business Hub canonical navigation and scoped service/sector room states',{
  const now='2026-12-27T12:00:00Z';const section=data=>({status:'ok',asOf:now,data});
  const home={scope:{stores:[{locationId:1,name:'Fixture Downtown',timezone:'America/New_York',currencyCode:'KWD'}],assigned:false},sections:{identity:section({restaurantId:1,businessId:101,displayName:'Fixture Tenant Alpha',status:'active',currencyCode:'KWD',timezone:'America/New_York',effectiveRole:'owner'}),kpis:section({businessDate:'2026-12-27',currencyCode:'KWD',salesCents:0,orderCount:0,paidOrderCount:0,avgTicketCents:0,excludedByCurrency:[]}),truth:{status:'unavailable'},queue:{status:'unavailable'},kitchen:{status:'unavailable'},staff:{status:'unavailable'},inventory:{status:'unavailable'},money:{status:'forbidden'},stores:{status:'unavailable'},setup:{status:'unavailable'},support:{status:'unavailable'},exceptions:{status:'unavailable'}}};
  let serviceState='error',bookingState='error',tradesState='error',propertyState='error',maintenanceState='error',filterState='error',teamState='error';
+ let allowContentWrites=false, hoursState='ready', profileState='error', profileWriteFail=true, hoursWriteFail=true, serviceWriteFail=true;
+ let hoursRows=[{day_of_week:1,is_closed:false,start_time:'08:30',end_time:'17:30'}];
+ let serviceRow={id:1,name:'Fixture authorized catalog service',price:12,price_unit:'flat',is_active:true};
+ let profileRow={...owned[1],description:'Synthetic full editable profile',address_country:'US'};
  let browser,listFail=false,portfolioFail=false,managedFail=false,ownedFail=false,emptyMerchant=false,emptyPortfolio=false,slowMerchant=false,homeFail=false,reportsFail=false,hubSalesFail=false;
  const calls=[],writes=[],errors=[];
  try{
@@ -65,7 +69,23 @@ test('Business Hub canonical navigation and scoped service/sector room states',{
   if(url.origin!==origin)return route.abort();
   if(!p.startsWith('/api/'))return route.continue();
   calls.push({p,m});
-  if(m!=='GET'){writes.push({p,m});return route.fulfill({status:403,json:{error:'No writes in visual fixture'}})}
+  if(m!=='GET'){
+    const payload=request.postDataJSON();
+    writes.push({p,m,payload});
+    if(allowContentWrites && m==='PUT' && p==='/api/businesses/301'){
+      if(profileWriteFail)return route.fulfill({status:503,json:{error:'Fixture profile save failed'}});
+      profileRow={...profileRow,...payload};return route.fulfill({json:{business:profileRow}});
+    }
+    if(allowContentWrites && m==='PUT' && p==='/api/businesses/301/hours'){
+      if(hoursWriteFail)return route.fulfill({status:503,json:{error:'Fixture hours save failed'}});
+      hoursRows=payload.hours;return route.fulfill({json:{hours:hoursRows}});
+    }
+    if(allowContentWrites && m==='PUT' && p==='/api/businesses/301/services/1'){
+      if(serviceWriteFail)return route.fulfill({status:503,json:{error:'Fixture service save failed'}});
+      serviceRow={...serviceRow,...payload};return route.fulfill({json:{service:serviceRow}});
+    }
+    return route.fulfill({status:403,json:{error:'No unauthorized writes in visual fixture'}});
+  }
   const fail=()=>route.fulfill({status:503,json:{error:'Fixture unavailable'}}),json=x=>route.fulfill({json:x});
   if(p==='/api/food/my/restaurants'){if(slowMerchant)await new Promise(r=>setTimeout(r,200));return listFail?fail():json({restaurants:emptyMerchant?[]:restaurants})}
   if(p==='/api/restaurants/1/merchant-home')return homeFail?fail():json(home);
@@ -119,13 +139,18 @@ test('Business Hub canonical navigation and scoped service/sector room states',{
 
   if(p==='/api/businesses/attention')return json({totals:{total:0,affectedBusinesses:0},partialFailures:[]});
   if(p==='/api/businesses/invitations')return json({invitations:[]});
-  if(p==='/api/businesses/301/hours')return json({hours:[{day_of_week:1,is_closed:false,start_time:'08:30',end_time:'17:30'}]});
+  if(p==='/api/businesses/301/profile-edit'){
+    if(profileState==='delay')await new Promise(r=>setTimeout(r,650));
+    return profileState==='error'?fail():json({business:profileRow});
+  }
+  if(p==='/api/businesses/401/profile-edit')return json({business:{...owned[2],description:'Synthetic property profile',address_country:'US'}});
+  if(p==='/api/businesses/301/hours')return hoursState==='error'?fail():hoursState==='malformed'?json({unexpected:true}):json({hours:hoursRows});
   if(p==='/api/businesses/301/services/manage')return bookingState==='error'?fail():json({services:[]});
   if(p==='/api/businesses/301/services') {
     if(serviceState==='error')return fail();
     if(serviceState==='malformed')return json({unexpected:true});
     if(serviceState==='empty')return json({success:true,data:[]});
-    return json({success:true,data:[{id:1,name:'Fixture authorized catalog service',price:12,is_active:true}]});
+    return json({success:true,data:[serviceRow]});
   }
   if(p==='/api/trades-operations/business/301') {
     if(tradesState==='error')return fail();
@@ -299,6 +324,102 @@ test('Business Hub canonical navigation and scoped service/sector room states',{
  await navigate('/business/301/workspace/calendar');
  await page.getByText('08:30 – 17:30',{exact:true}).waitFor();
  assert.ok(await page.locator('.bh-calendar-panel').getByRole('button',{name:'Edit',exact:true}).count()>0);
+ assert.deepEqual(writes,[]);
+ allowContentWrites=true;
+ // Previously failed Hours read looked like a successful empty schedule.
+ hoursState='error';await navigate('/business/301/workspace/calendar');
+ const hoursPanel=page.locator('.bh-calendar-panel').first();
+ await hoursPanel.getByRole('button',{name:'Retry',exact:true}).waitFor();
+ assert.equal(await hoursPanel.getByRole('button',{name:'Edit',exact:true}).count(),0);
+ hoursState='malformed';await hoursPanel.getByRole('button',{name:'Retry',exact:true}).click();
+ await hoursPanel.getByRole('button',{name:'Retry',exact:true}).waitFor();
+ assert.equal(await hoursPanel.getByRole('button',{name:'Edit',exact:true}).count(),0);
+ hoursState='ready';await hoursPanel.getByRole('button',{name:'Retry',exact:true}).click();
+ await hoursPanel.getByText('08:30 – 17:30',{exact:true}).waitFor();
+ await hoursPanel.getByRole('button',{name:'Edit',exact:true}).click();
+ const hDialog=page.getByRole('dialog',{name:'Edit Hours',exact:true});
+ await hDialog.waitFor();
+ const mon=hDialog.getByRole('group',{name:'Monday',exact:true});
+ await mon.getByLabel('Start Time',{exact:true}).fill('09:00');
+ await hDialog.getByRole('button',{name:'Save Hours',exact:true}).click();
+ await hDialog.getByRole('alert').getByText('Fixture hours save failed',{exact:true}).waitFor();
+ assert.equal(await mon.getByLabel('Start Time',{exact:true}).inputValue(),'09:00');
+ hoursWriteFail=false;await hDialog.getByRole('button',{name:'Save Hours',exact:true}).click();
+ await hDialog.waitFor({state:'hidden'});await hoursPanel.getByText('09:00 – 17:30',{exact:true}).waitFor();
+ const hourWrites=writes.filter(w=>w.p.endsWith('/hours'));
+ assert.equal(hourWrites.length,2);assert.equal(hourWrites[1].payload.hours.length,7);
+ assert.deepEqual(hourWrites[1].payload.hours[1],{day_of_week:1,is_closed:false,start_time:'09:00',end_time:'17:30'});
+ await page.setViewportSize({width:390,height:780});await hoursPanel.getByRole('button',{name:'Edit',exact:true}).click();await hDialog.waitFor();
+ await mon.getByLabel('End Time',{exact:true}).fill('18:00');
+ await page.keyboard.press('Escape');await page.getByRole('alertdialog').waitFor();
+ await page.getByRole('alertdialog').getByRole('button',{name:'Discard changes',exact:true}).click();
+ await hDialog.waitFor({state:'hidden'});assert.equal(writes.filter(w=>w.p.endsWith('/hours')).length,2);
+ await navigate('/business/301/workspace/services');
+ await catalog.getByText(serviceRow.name,{exact:true}).waitFor();
+ await catalog.getByRole('button',{name:'Edit',exact:true}).click();
+ const serviceDialog=page.getByRole('dialog',{name:'Edit Service',exact:true});
+ await serviceDialog.waitFor();
+ await serviceDialog.locator('input[name=name]').fill('Fixture updated catalog service');
+ await serviceDialog.getByRole('button',{name:'Save Service',exact:true}).click();
+ await serviceDialog.getByRole('alert').getByText('Fixture service save failed',{exact:true}).waitFor();
+ serviceWriteFail=false;await serviceDialog.getByRole('button',{name:'Save Service',exact:true}).click();
+ await serviceDialog.waitFor({state:'hidden'});await catalog.getByText('Fixture updated catalog service',{exact:true}).waitFor();
+ assert.deepEqual(writes.filter(w=>w.p.endsWith('/services/1')).map(w=>[w.payload.name,w.payload.price]),[['Fixture updated catalog service',12],['Fixture updated catalog service',12]]);
+ await catalog.getByRole('button',{name:'Edit',exact:true}).click();await serviceDialog.waitFor();
+ await serviceDialog.locator('input[name=name]').fill('Cancelled service edit');
+ await page.keyboard.press('Escape');await page.getByRole('alertdialog').waitFor();
+ await page.getByRole('alertdialog').getByRole('button',{name:'Discard changes',exact:true}).click();
+ await serviceDialog.waitFor({state:'hidden'});assert.equal(writes.filter(w=>w.p.endsWith('/services/1')).length,2);
+ // Profile failure must retain the dirty draft and not adopt the failed save as baseline.
+ await page.setViewportSize({width:1280,height:920});
+ await navigate('/business/301/workspace/profile');
+ await page.getByText('Failed to load business profile.',{exact:false}).waitFor();
+ profileState='ready';await page.getByRole('button',{name:'Try again',exact:true}).click();
+ await page.locator('.bpe-studio').waitFor();
+ await page.getByRole('button',{name:/Business Identity/}).click();
+ await page.locator('#bh-business-name').fill('Fixture updated editable profile');
+ const profileSave=page.getByRole('button',{name:'Save Profile',exact:true});
+ await profileSave.click();await page.getByText('Fixture profile save failed',{exact:true}).waitFor();
+ assert.ok(await profileSave.isEnabled());assert.equal(await page.locator('#bh-business-name').inputValue(),'Fixture updated editable profile');
+ profileWriteFail=false;await profileSave.click();
+ await page.locator('.bpe-studio').waitFor();await page.getByRole('button',{name:/Business Identity/}).click();
+ assert.equal(await page.locator('#bh-business-name').inputValue(),'Fixture updated editable profile');
+ assert.equal(await profileSave.isEnabled(),false);
+ assert.deepEqual(writes.filter(w=>w.p==='/api/businesses/301').map(w=>w.payload.business_name),['Fixture updated editable profile','Fixture updated editable profile']);
+ await page.locator('#bh-business-name').fill('Cancelled profile draft');
+ await page.getByRole('button',{name:'Discard',exact:true}).click();
+ assert.equal(await page.locator('#bh-business-name').inputValue(),'Fixture updated editable profile');
+ assert.equal(await profileSave.isEnabled(),false);
+ allowContentWrites=false;
+ profileState='delay';
+ const delayedProfile=page.waitForRequest(r=>r.url().endsWith('/api/businesses/301/profile-edit'));
+ await navigate('/business/301/workspace/profile');await delayedProfile;
+ await page.evaluate(()=>window.fixtureNavigate('/business/401/workspace/profile'));
+ await page.locator('.bpe-studio').waitFor();
+ await page.getByRole('button',{name:/Business Identity/}).click();
+ await page.waitForFunction(()=>document.querySelector('#bh-business-name')?.value==='Fixture Property A');
+ await page.waitForTimeout(750);assert.equal(await page.locator('#bh-business-name').inputValue(),'Fixture Property A');
+ profileState='ready';
+ async function checkContentDialogViewport(name){
+   await page.evaluate(()=>{document.documentElement.style.fontSize='20px'});
+   const panel=page.getByRole('dialog');await panel.waitFor();
+   assert.equal(await page.evaluate(()=>document.documentElement.dir),'rtl');
+   const sizes=await panel.evaluate(el=>({rect:el.getBoundingClientRect().toJSON(),controls:[...el.querySelectorAll('button,input:not([type=checkbox]),select,textarea')].filter(node=>node.getClientRects().length).map(node=>{const r=node.getBoundingClientRect();return [r.width,r.height]})}));
+   assert.ok(sizes.rect.left>=-1 && sizes.rect.right<=320.5 && sizes.rect.bottom<=740.5,name+' viewport '+JSON.stringify(sizes.rect));
+   assert.ok(sizes.controls.every(([w,h])=>w>=43.9&&h>=43.9), name+' touch controls '+JSON.stringify(sizes.controls));
+   const viewport=await page.evaluate(()=>({width:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth,scrollX:window.scrollX,offsetLeft:window.visualViewport?.offsetLeft,offenders:[...document.querySelectorAll('body *')].filter(el=>{const r=el.getBoundingClientRect();return r.width>0&&(r.right>innerWidth+1||r.left<-1)&&getComputedStyle(el).position!=='fixed'}).slice(0,20).map(el=>({tag:el.tagName,cls:typeof el.className==='string'?el.className:'svg',text:el.textContent?.trim().slice(0,32),rect:[el.getBoundingClientRect().left,el.getBoundingClientRect().right]}))}));
+   assert.ok(viewport.scroll<=viewport.width,name+' root overflow '+JSON.stringify(viewport));
+   assert.equal(await panel.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(17, 24, 39)');
+
+   if(process.env.MERCHANT_SCREENSHOTS)await page.screenshot({path:'/tmp/'+name+'.png'});
+   await page.keyboard.press('Escape');await panel.waitFor({state:'hidden'});
+ }
+ await page.setViewportSize({width:320,height:740});await navigate('/business/301/workspace/calendar?lang=ar');
+ await page.locator('.bh-content-hours button').click();await checkContentDialogViewport('business-hours-ar-320');
+ assert.ok(await page.locator('.acv-calendar-header .acv-nav-btn').evaluateAll(nodes=>nodes.every(node=>{const r=node.getBoundingClientRect();return r.left>=-1&&r.right<=innerWidth+1&&r.width>=43.9&&r.height>=43.9})));
+ await navigate('/business/301/workspace/services?lang=ar');
+ await catalog.locator('.bh-content-card .bh-btn').first().click();await checkContentDialogViewport('business-service-ar-320');
+ await page.setViewportSize({width:1280,height:920});
  for(const hidden of ['tax','goals']){
    await navigate('/business/301/workspace/'+hidden);
    await page.locator('.bh-workspace-navigation').waitFor();
@@ -307,6 +428,6 @@ test('Business Hub canonical navigation and scoped service/sector room states',{
    assert.equal(await page.getByRole('heading',{name:'Goals',exact:true}).count(),0);
  }
  assert.equal(calls.some(row=>/^\/api\/businesses\/301\/(tax|goals)(?:\/|$)/.test(row.p)),false);
- assert.deepEqual(writes,[]);assert.deepEqual(errors,[]);
+ assert.equal(writes.length,6);assert.deepEqual(errors,[]);
  }finally{if(browser)await browser.close();await new Promise(r=>server.close(r))}
 });
