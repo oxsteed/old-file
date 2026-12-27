@@ -9,18 +9,18 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1728,
-   "columns": 20989,
+   "tables": 1729,
+   "columns": 20991,
    "jsonbColumns": 553,
    "byClass": {
-    "O1": 14968,
+    "O1": 14969,
     "S1": 340,
     "S3": 4508,
-    "S2": 1173
+    "S2": 1174
    },
    "byProtection": {
-    "plaintext-justified": 14968,
-    "encrypted": 129,
+    "plaintext-justified": 14969,
+    "encrypted": 130,
     "plaintext-debt": 5613,
     "hashed": 276,
     "never-stored": 3
@@ -35054,6 +35054,18 @@
     "O1",
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.credit_bank_reference_private": {
+   "bank_reference_encrypted": [
+    "S2",
+    "encrypted",
+    "Proof-only exact retained bank reference with payout context, immutable audit and settlement fallback blockers; source OFF"
+   ],
+   "instruction_id": [
+    "O1",
+    "plaintext-justified",
+    "Operational bank instruction FK; follows original retention, no reference value"
    ]
   },
   "public.credit_bonus_accounts": {
