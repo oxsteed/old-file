@@ -4,6 +4,7 @@ const cron = require('node-cron');
 const crypto = require('crypto');
 const logger = require('../utils/logger');
 const db = require('../db');
+const { eligibleRecipientSql } = require('../services/messageNotificationAccess');
 const { sendNotification } = require('../services/notificationService');
 const { withFencedJobLock } = require('./jobLockingService');
 
@@ -31,11 +32,26 @@ async function claimMessageNotifications(limit = 100) {
        FROM candidates
       WHERE outbox.id = candidates.id
       RETURNING outbox.id, outbox.message_id, outbox.conversation_id,
-                outbox.recipient_id, outbox.payload, outbox.attempts,
+                outbox.recipient_id, outbox.attempts,
                 outbox.lease_token`,
     [boundedLimit, STALE_LOCK_MINUTES, leaseToken]
   );
   return rows || [];
+}
+
+// Recheck the exact currently leased recipient/message scope before
+// loading a queued snapshot, and again immediately before provider I/O.
+// A lost lease can never complete the newer worker's attempt.
+async function authorizedClaim(row, includePayload=false) {
+  const { rows } = await db.query(
+    `SELECT ${includePayload ? 'outbox.payload' : 'outbox.id'}
+       FROM message_notification_outbox outbox
+      WHERE outbox.id=$1 AND outbox.message_id=$2 AND outbox.conversation_id=$3
+        AND outbox.recipient_id=$4 AND outbox.status='sending'
+        AND outbox.attempts=$5 AND outbox.lease_token=$6
+        AND ${eligibleRecipientSql('$2','$3','$4','$7')}`,
+    [row.id,row.message_id,row.conversation_id,row.recipient_id,row.attempts,row.lease_token,String(row.conversation_id)]);
+  return rows[0] || null;
 }
 
 async function finishMessageNotification(id, attempts, result, leaseToken) {
@@ -167,7 +183,17 @@ async function processMessageNotificationOutbox(limit = 100) {
 
   for (const row of rows) {
     try {
-      const payload = normalizePayload(row.payload);
+      const current = await authorizedClaim(row, true);
+      if (!current) {
+        const status = await finishMessageNotification(row.id, Number(row.attempts || 0), { success: true }, row.lease_token);
+        if (status !== 'stale') suppressed += 1;
+        continue;
+      }
+      const payload = normalizePayload(current.payload);
+      if ((payload.conversationId && String(payload.conversationId) !== String(row.conversation_id))
+        || (payload.messageId && String(payload.messageId) !== String(row.message_id))) {
+        throw new Error('Message notification scope mismatch');
+      }
       // Slice H (items 73, 74, 76): per-conversation level, 1-hour digest
       // (send only if still unread), and DND deferral. The gate fails open
       // to send when its own lookups error, so a prefs failure never drops
@@ -187,6 +213,11 @@ async function processMessageNotificationOutbox(limit = 100) {
       if (gate.action === 'defer') {
         const outcome = await deferMessageNotification(row.id, gate.deferUntil, row.lease_token);
         if (outcome === 'deferred') deferred += 1;
+        continue;
+      }
+      if (!(await authorizedClaim(row))) {
+        const status = await finishMessageNotification(row.id, Number(row.attempts || 0), { success: true }, row.lease_token);
+        if (status !== 'stale') suppressed += 1;
         continue;
       }
       const result = await sendNotification({

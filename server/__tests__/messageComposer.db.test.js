@@ -71,7 +71,7 @@ const ARCHIVED_CONV = '77777777-7777-4777-8777-777777777777';
 describeDb('message composer (slice C)', () => {
   beforeAll(async () => {
     await db.query(`CREATE SCHEMA ${schema}`);
-    await db.query(`CREATE TABLE users (id UUID PRIMARY KEY, first_name TEXT, last_name TEXT, is_active BOOLEAN DEFAULT TRUE, deleted_at TIMESTAMPTZ)`);
+    await db.query(`CREATE TABLE users (id UUID PRIMARY KEY, first_name TEXT, last_name TEXT, is_active BOOLEAN DEFAULT TRUE, deleted_at TIMESTAMPTZ, pseudonymized_at TIMESTAMPTZ)`);
     await db.query(`CREATE TABLE businesses (id UUID PRIMARY KEY, user_id UUID, business_name TEXT, is_active BOOLEAN DEFAULT TRUE)`);
     // D-2486: composer access goes through the canonical conversation
     // fragment (businessMemberScope), so the stub mirrors the migrated
@@ -116,6 +116,8 @@ describeDb('message composer (slice C)', () => {
     // ON CONFLICT clause requires.
     await db.query(`CREATE UNIQUE INDEX uq_messages_conversation_client_id
       ON messages (conversation_id, client_message_id) WHERE client_message_id IS NOT NULL`);
+    await db.query(`CREATE TABLE booking_requests (conversation_id UUID, site_contact_user_id UUID)`);
+    await db.query(`CREATE TABLE conversation_mutes (user_id UUID, conversation_key TEXT)`);
     await db.query(`CREATE TABLE notifications (id UUID PRIMARY KEY DEFAULT gen_random_uuid())`);
     await applyMigration('555_message_notification_outbox.sql');
     await applyMigration('20261207142000_msg_slice_c_message_templates.sql');

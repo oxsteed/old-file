@@ -1,4 +1,5 @@
 const db = require('../db');
+const { eligibleRecipientSql } = require('./messageNotificationAccess');
 
 function normalizeRecipientIds(recipientIds, senderId = null) {
   const senderKey = senderId == null ? null : String(senderId);
@@ -43,10 +44,7 @@ async function enqueueMessageNotification({
     `INSERT INTO message_notification_outbox
        (message_id, conversation_id, recipient_id, payload, next_attempt_at)
      SELECT $1, $2, $3, $4::jsonb, NOW() + ($5::integer * INTERVAL '1 minute')
-      WHERE NOT EXISTS (
-        SELECT 1 FROM conversation_mutes
-         WHERE user_id = $3 AND conversation_key = $6
-      )
+      WHERE ${eligibleRecipientSql('$1','$2','$3','$6')}
      ON CONFLICT (message_id, recipient_id) DO NOTHING`,
     [
       messageId,
