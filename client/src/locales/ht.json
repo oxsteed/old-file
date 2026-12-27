@@ -10911,6 +10911,7 @@
     }
   },
   "businessHub": {
+    "financialAmountUnavailable": "Nou pa t kapab verifye lajan an oswa montan an. Rafrechi anvan ou fè chanjman.",
     "raiseCapital": "Ranmase kapital",
     "raiseCapitalTitle": "Ranmase kapital nan men envestisè pou biznis sa a",
     "procurement": {
