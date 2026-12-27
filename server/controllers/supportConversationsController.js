@@ -2,6 +2,25 @@
 // Manages support tickets: creation, assignment, status updates, resolution
 
 const pool = require('../db');
+const {userContactRead: contactRead}=require('../security/userContactRead');
+const CUSTOMER_CONTACT=[{alias:'u',prefix:'customer',fields:{email:'customer_email'},deleted:'null'}];
+function customerProjection(){return contactRead.projectJoined(CUSTOMER_CONTACT);}
+function customerContact(raw,{guestFallback=true}={}){
+ if(!contactRead.encrypted)return raw;
+ const row=contactRead.hydrateJoined(raw,CUSTOMER_CONTACT);
+ const {__sc_customer_id, __sc_guest_email, ...safe}=row;
+ if(guestFallback&&!(safe.customer_id??__sc_customer_id))safe.customer_email=safe.guest_email??__sc_guest_email??null;
+ return safe;
+}
+async function verifiedGuestAccount(email){
+ if(!contactRead.encrypted||!email)return {id:null,index:null};
+ const lookup=contactRead.emailLookup(email,{alias:'u'});
+ const {rows}=await query(`SELECT u.id, ${contactRead.project(['email'],'u')} FROM users u WHERE ${lookup.where} AND u.is_active=TRUE AND u.email_verified=TRUE LIMIT 2`,lookup.params);
+ if(rows.length>1)throw new Error('Verified guest contact unavailable');
+ if(!rows.length)return {id:null,index:null};
+ const current=contactRead.hydrate(rows[0],['email'],{matchedEmail:email});
+ return {id:current.id,index:rows[0].email_blind_index};
+}
 const { query } = pool;
 const { sendError, sendValidationError } = require('../utils/apiError');
 const logger = require('../utils/logger');
@@ -28,12 +47,13 @@ const CLIENT_MESSAGE_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][
 // A guest may extend support history only after the selected case's
 // guest verification, and only to other verified guests or a currently
 // active/verified account with that same canonical address.
-function supportHistoryIdentity(userAlias, idParam, emailParam) {
+function supportHistoryIdentity(userAlias, idParam, emailParam,guestAccountParam,guestIndexParam) {
+  const accountMatch=contactRead.encrypted ? `${userAlias}.id = ${guestAccountParam}::uuid AND ${userAlias}.email_blind_index = ${guestIndexParam}::text` : `LOWER(BTRIM(${userAlias}.email)) = ${emailParam}`;
   return `((${idParam}::uuid IS NOT NULL AND sc.customer_id = ${idParam})
     OR (${idParam}::uuid IS NULL AND ${emailParam}::text <> '' AND (
       (sc.customer_id IS NULL AND sc.guest_verified_at IS NOT NULL AND LOWER(BTRIM(sc.guest_email)) = ${emailParam})
       OR (${userAlias}.id IS NOT NULL AND ${userAlias}.is_active = TRUE AND ${userAlias}.deleted_at IS NULL
-          AND ${userAlias}.email_verified = TRUE AND LOWER(BTRIM(${userAlias}.email)) = ${emailParam})
+          AND ${userAlias}.email_verified = TRUE AND ${accountMatch})
     )))`;
 }
 function verifiedGuestEmail(conversation) {
@@ -42,6 +62,10 @@ function verifiedGuestEmail(conversation) {
 }
 
 async function notifyCustomerOfAgentReply(conversation, message) {
+  if(contactRead.encrypted&&conversation.customer_email_notifications!==false){
+    if(!conversation.customer_id&&!conversation.guest_verified_at)return;
+    conversation=await currentConversationContact(conversation,'email');
+  }
   const recipient = String(conversation.customer_email || '').trim();
   if (!recipient || conversation.customer_email_notifications === false) return;
 
@@ -84,6 +108,10 @@ async function notifyCustomerOfAgentReply(conversation, message) {
 }
 
 async function notifyCustomerOfConversationStatus(conversation, status, resolutionSummary, transitionAt) {
+  if(contactRead.encrypted&&conversation.customer_email_notifications!==false){
+    if(!conversation.customer_id&&!conversation.guest_verified_at)return;
+    conversation=await currentConversationContact(conversation,'email');
+  }
   const recipient = String(conversation.customer_email || '').trim();
   if (!recipient || conversation.customer_email_notifications === false) return;
 
@@ -283,14 +311,14 @@ async function listConversations(req, res) {
         sc.id, sc.business_id, sc.customer_id,
         COALESCE(
           NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''),
-          u.email, sc.guest_name
+          ${contactRead.encrypted?'NULL':'u.email'}, sc.guest_name
         ) as customer_name,
-        u.email as customer_email,
+        ${contactRead.encrypted?customerProjection():'u.email as customer_email'},
         sc.subject, sc.description, sc.category, sc.priority, sc.channel,
         sc.status, sc.agent_id, sa.user_id as agent_user_id,
         COALESCE(
           NULLIF(BTRIM(CONCAT_WS(' ', au.first_name, au.last_name)), ''),
-          au.email
+          ${contactRead.encrypted?'NULL':'au.email'}
         ) as agent_name,
         sc.message_count, sc.customer_message_count, sc.agent_message_count,
         sc.created_at, sc.updated_at, sc.resolved_at,
@@ -338,7 +366,7 @@ async function listConversations(req, res) {
 
     const result = await query(sql, params);
 
-    res.json({ success: true, data: result.rows });
+    res.json({ success: true, data: result.rows.map(row=>customerContact(row,{guestFallback:false})) });
   } catch (err) {
     logger.error('listConversations error', { error: err.message });
     sendError(res, 500, 'Failed to list conversations');
@@ -367,14 +395,14 @@ async function getConversation(req, res) {
         ) AS review,
         COALESCE(
           NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''),
-          u.email, sc.guest_name
+          ${contactRead.encrypted?'NULL':'u.email'}, sc.guest_name
         ) as customer_name,
-        COALESCE(u.email, sc.guest_email) as customer_email,
+        ${contactRead.encrypted?customerProjection():'COALESCE(u.email, sc.guest_email) as customer_email'},
         sa.id as agent_id,
         sa.user_id as agent_user_id,
         COALESCE(
           NULLIF(BTRIM(CONCAT_WS(' ', au.first_name, au.last_name)), ''),
-          au.email
+          ${contactRead.encrypted?'NULL':'au.email'}
         ) as agent_name
         ,(
           SELECT jsonb_build_object(
@@ -396,7 +424,7 @@ async function getConversation(req, res) {
 
     if (!result.rows.length) return sendError(res, 404, 'Conversation not found');
 
-    const conversation = result.rows[0];
+    let conversation = result.rows[0];
     const emailDelivery = conversation.email_delivery;
     // Delivery state is operational metadata for authorized support staff, not
     // customer-facing conversation content.
@@ -428,6 +456,7 @@ async function getConversation(req, res) {
       return sendError(res, 403, 'Access denied');
     }
 
+    conversation=customerContact(conversation);
     // Progressive-access handoffs carry only a reference. Resolve it after
     // conversation authorization and bind it to the conversation's customer;
     // a guessed foreign request id therefore yields no application details.
@@ -458,7 +487,7 @@ async function getConversation(req, res) {
         scm.is_agent, scm.is_ai, scm.status, scm.read_by_recipient, scm.read_at, scm.edited_at, scm.edit_count, scm.redacted_at, scm.created_at,
         COALESCE(
           NULLIF(BTRIM(CONCAT_WS(' ', sender.first_name, sender.last_name)), ''),
-          sender.email
+          ${contactRead.encrypted?'NULL':'sender.email'}
         ) AS sender_name
       FROM support_conversation_messages scm
       LEFT JOIN users sender ON sender.id = scm.sender_id
@@ -476,6 +505,8 @@ async function getConversation(req, res) {
       // uncast so business-scoped agents can load verified customer history.
       const historyScope = isPlatformAdmin ? '' : ' AND sc.business_id = $4';
       if (!isPlatformAdmin) historyParams.push(conversation.business_id);
+      let guestAccountParam,guestIndexParam;
+      if(contactRead.encrypted){const matched=await verifiedGuestAccount(customerEmail);guestAccountParam=`$${historyParams.push(matched.id)}`;guestIndexParam=`$${historyParams.push(matched.index)}`;}
 
       const historyResult = await query(
         `SELECT
@@ -484,20 +515,20 @@ async function getConversation(req, res) {
            sc.created_at, sc.updated_at, sc.resolved_at,
            COALESCE(
              NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''),
-             u.email, sc.guest_name, 'Customer'
+             ${contactRead.encrypted?'NULL':'u.email'}, sc.guest_name, 'Customer'
            ) AS customer_name,
-           COALESCE(u.email, sc.guest_email) AS customer_email
+           ${contactRead.encrypted?customerProjection()+', sc.customer_id AS __sc_customer_id, sc.guest_email AS __sc_guest_email':'COALESCE(u.email, sc.guest_email) AS customer_email'}
          FROM support_conversations sc
          LEFT JOIN users u ON u.id = sc.customer_id
          WHERE sc.id <> $1
-           AND ${supportHistoryIdentity('u','$3','$2')}
+           AND ${supportHistoryIdentity('u','$3','$2',guestAccountParam,guestIndexParam)}
            ${historyScope}
          ORDER BY sc.created_at DESC
          LIMIT 25`,
         historyParams
       );
 
-      const historyRows = historyResult.rows || [];
+      const historyRows = (historyResult.rows || []).map(row=>customerContact(row));
       const historyIds = historyRows.map((row) => row.id);
       let historyMessages = [];
       if (historyIds.length) {
@@ -508,7 +539,7 @@ async function getConversation(req, res) {
              scm.is_agent, scm.is_ai, scm.status, scm.read_by_recipient, scm.read_at, scm.edited_at, scm.edit_count, scm.redacted_at, scm.created_at,
              COALESCE(
                NULLIF(BTRIM(CONCAT_WS(' ', sender.first_name, sender.last_name)), ''),
-               sender.email
+               ${contactRead.encrypted?'NULL':'sender.email'}
              ) AS sender_name
            FROM support_conversation_messages scm
            LEFT JOIN users sender ON sender.id = scm.sender_id
@@ -555,7 +586,7 @@ async function getConversation(req, res) {
 async function getCustomer360(req, res) {
   const conversationId = req.params.conversationId;
   try {
-    const access = await authorizeConversationAccess(conversationId, req);
+    const access = await authorizeConversationAccess(conversationId, req,{includeContact:'email'});
     if (!access.conversation) return sendError(res, 404, 'Conversation not found');
     if (!access.allowed || access.isCustomer) return sendError(res, 403, 'Only support staff can view customer context');
 
@@ -578,7 +609,19 @@ async function getCustomer360(req, res) {
       }
     };
 
-    const profileResult = await query(
+    let profileResult,guestAccountParam,guestIndexParam;
+    if(contactRead.encrypted){
+      const matched=await verifiedGuestAccount(customerEmail);
+      guestAccountParam=`$${supportParams.push(matched.id)}`;guestIndexParam=`$${supportParams.push(matched.index)}`;
+      const profileId=customerId||matched.id;
+      profileResult={rows:[]};
+      if(profileId){
+        const {rows}=await query(`SELECT id, ${contactRead.project(['email','phone'])}, first_name,last_name,preferred_language,email_verified,is_verified,created_at FROM users
+          WHERE id=$1 AND deleted_at IS NULL${customerId?'':' AND is_active=TRUE AND email_verified=TRUE AND email_blind_index=$2'}`,customerId?[profileId]:[profileId,matched.index]);
+        profileResult.rows=rows.map(row=>contactRead.hydrate(row,['email','phone'],customerId?{}:{matchedEmail:customerEmail}));
+      }
+    } else {
+    profileResult = await query(
       `SELECT id, email, first_name, last_name, phone, preferred_language,
               email_verified, is_verified, created_at
        FROM users
@@ -588,6 +631,7 @@ async function getCustomer360(req, res) {
        LIMIT 1`,
       [customerId, customerEmail]
     );
+    }
 
     const [supportConversations, conversationMessages, internalNotes, jobs, bookings, payments, marketplaceOrders, foodOrders, attachments, emailHistory, assignmentHistory, creditAccounts, creditTransactions, creditHolds, creditDisputes] = await Promise.all([
       queryOptional(
@@ -595,14 +639,14 @@ async function getCustomer360(req, res) {
                 sc.created_at, sc.updated_at,
                 sc.resolved_at, sc.message_count, sc.customer_message_count, sc.agent_message_count,
                 sa.id AS agent_id,
-                COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', au.first_name, au.last_name)), ''), au.email) AS agent_name,
+                COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', au.first_name, au.last_name)), ''), ${contactRead.encrypted?'NULL':'au.email'}) AS agent_name,
                 scr.rating AS review_rating
          FROM support_conversations sc
          LEFT JOIN users u ON u.id = sc.customer_id
          LEFT JOIN support_agents sa ON sa.id = sc.agent_id
          LEFT JOIN users au ON au.id = sa.user_id
          LEFT JOIN support_conversation_reviews scr ON scr.conversation_id = sc.id
-         WHERE ${supportHistoryIdentity('u','$1','$2')}
+         WHERE ${supportHistoryIdentity('u','$1','$2',guestAccountParam,guestIndexParam)}
            ${businessScope}
          ORDER BY sc.updated_at DESC, sc.created_at DESC
          LIMIT 50`,
@@ -613,14 +657,14 @@ async function getCustomer360(req, res) {
         `SELECT scm.id, scm.conversation_id, scm.is_agent, scm.is_ai,
                 scm.message_type, LEFT(scm.content, 500) AS content,
                 scm.status, scm.created_at, sc.subject,
-                COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''), u.email, 'Customer') AS sender_name
+                COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''), ${contactRead.encrypted?'NULL':'u.email'}, 'Customer') AS sender_name
          FROM support_conversation_messages scm
          JOIN support_conversations sc ON sc.id = scm.conversation_id
          LEFT JOIN users cu ON cu.id = sc.customer_id
          LEFT JOIN users u ON u.id = scm.sender_id
          WHERE scm.message_type <> 'internal_note'
            AND scm.redacted_at IS NULL
-           AND ${supportHistoryIdentity('cu','$1','$2')}
+           AND ${supportHistoryIdentity('cu','$1','$2',guestAccountParam,guestIndexParam)}
            ${businessScope}
          ORDER BY scm.created_at DESC
          LIMIT 200`,
@@ -630,13 +674,13 @@ async function getCustomer360(req, res) {
       queryOptional(
         `SELECT scm.id, scm.conversation_id, scm.content, scm.created_at,
                 sc.subject,
-                COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''), u.email, 'Support team') AS author_name
+                COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''), ${contactRead.encrypted?'NULL':'u.email'}, 'Support team') AS author_name
          FROM support_conversation_messages scm
          JOIN support_conversations sc ON sc.id = scm.conversation_id
          LEFT JOIN users cu ON cu.id = sc.customer_id
          LEFT JOIN users u ON u.id = scm.sender_id
          WHERE scm.message_type = 'internal_note'
-           AND ${supportHistoryIdentity('cu','$1','$2')}
+           AND ${supportHistoryIdentity('cu','$1','$2',guestAccountParam,guestIndexParam)}
            ${businessScope}
          ORDER BY scm.created_at DESC
          LIMIT 100`,
@@ -701,7 +745,7 @@ async function getCustomer360(req, res) {
          LEFT JOIN users u ON u.id = sc.customer_id
          WHERE scm.attachment_url IS NOT NULL
            AND scm.redacted_at IS NULL
-           AND ${supportHistoryIdentity('u','$1','$2')}
+           AND ${supportHistoryIdentity('u','$1','$2',guestAccountParam,guestIndexParam)}
            ${businessScope}
          ORDER BY scm.created_at DESC
          LIMIT 100`,
@@ -715,7 +759,7 @@ async function getCustomer360(req, res) {
          FROM support_email_outbox seo
          JOIN support_conversations sc ON sc.id = seo.conversation_id
          LEFT JOIN users cu ON cu.id = sc.customer_id
-         WHERE ${supportHistoryIdentity('cu','$1','$2')}
+         WHERE ${supportHistoryIdentity('cu','$1','$2',guestAccountParam,guestIndexParam)}
            ${businessScope}
          ORDER BY seo.created_at DESC
          LIMIT 100`,
@@ -725,13 +769,13 @@ async function getCustomer360(req, res) {
       queryOptional(
         `SELECT ca.id, ca.conversation_id, ca.agent_id, ca.assignment_type, ca.status,
                 ca.claimed_at, ca.released_at,
-                COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', au.first_name, au.last_name)), ''), au.email, 'Support team') AS agent_name
+                COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', au.first_name, au.last_name)), ''), ${contactRead.encrypted?'NULL':'au.email'}, 'Support team') AS agent_name
          FROM conversation_assignments ca
          JOIN support_conversations sc ON sc.id = ca.conversation_id
          JOIN support_agents sa ON sa.id = ca.agent_id
          LEFT JOIN users cu ON cu.id = sc.customer_id
          LEFT JOIN users au ON au.id = sa.user_id
-         WHERE ${supportHistoryIdentity('cu','$1','$2')}
+         WHERE ${supportHistoryIdentity('cu','$1','$2',guestAccountParam,guestIndexParam)}
            ${businessScope}
          ORDER BY ca.claimed_at DESC
          LIMIT 100`,
@@ -939,7 +983,7 @@ async function getConversationLifecycle(req, res) {
          e.changed_by, e.change_reason, e.metadata, e.changed_at,
          COALESCE(
            NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''),
-           u.email
+           ${contactRead.encrypted?'NULL':'u.email'}
          ) AS changed_by_name
        FROM support_conversation_lifecycle_events e
        LEFT JOIN users u ON u.id = e.changed_by
@@ -956,17 +1000,30 @@ async function getConversationLifecycle(req, res) {
   }
 }
 
-async function authorizeConversationAccess(conversationId, req) {
+async function currentConversationContact(conversation, includeContact) {
+  if (!contactRead.encrypted || !includeContact) return conversation;
+  const safe={...conversation};
+  if (!conversation.customer_id) {
+    if(includeContact==='email') safe.customer_email=conversation.guest_email||null;
+    else safe.customer_phone=conversation.guest_verified_at ? (conversation.channel_metadata?.customerPhone||conversation.channel_metadata?.customer_phone||conversation.channel_metadata?.phone||null) : null;
+    return safe;
+  }
+  const fields=includeContact==='email'?['email']:['phone'];
+  const {rows:[raw]}=await query(`SELECT id, ${contactRead.project(fields)}${includeContact==='phone'?', phone_number, phone_verified':''} FROM users WHERE id=$1 AND deleted_at IS NULL`,[conversation.customer_id]);
+  const row=contactRead.hydrate(raw,fields);
+  if(includeContact==='email')safe.customer_email=row?.email||null;
+  else safe.customer_phone=row?contactRead.verifiedSmsTarget(row):null;
+  return safe;
+}
+
+async function authorizeConversationAccess(conversationId, req,{includeContact=null}={}) {
   const result = await query(
     `SELECT sc.*,
-            COALESCE(u.email, sc.guest_email) AS customer_email,
-            COALESCE(u.phone_number, u.phone,
-              sc.channel_metadata->>'customerPhone',
-              sc.channel_metadata->>'customer_phone',
-              sc.channel_metadata->>'phone') AS customer_phone,
+            ${contactRead.encrypted?'':`COALESCE(u.email, sc.guest_email) AS customer_email,
+            COALESCE(u.phone_number, u.phone, sc.channel_metadata->>'customerPhone', sc.channel_metadata->>'customer_phone', sc.channel_metadata->>'phone') AS customer_phone,`}
             COALESCE(
               NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''),
-              u.email, sc.guest_name, 'Customer'
+              ${contactRead.encrypted?'NULL':'u.email'}, sc.guest_name, 'Customer'
             ) AS customer_name
      FROM support_conversations sc
      LEFT JOIN users u ON u.id = sc.customer_id
@@ -1000,12 +1057,13 @@ async function authorizeConversationAccess(conversationId, req) {
     );
   }
 
+  const allowed=isCustomer || isPlatformAdmin || isAssignedAgent || canManageBusiness;
   return {
-    conversation,
+    conversation:allowed&&!isCustomer?await currentConversationContact(conversation,includeContact):conversation,
     isCustomer,
     isPlatformAdmin,
     isAssignedAgent,
-    allowed: isCustomer || isPlatformAdmin || isAssignedAgent || canManageBusiness,
+    allowed,
   };
 }
 
@@ -1078,7 +1136,7 @@ async function sendConversationChannelMessage(req, res) {
   }
 
   try {
-    const access = await authorizeConversationAccess(conversationId, req);
+    const access = await authorizeConversationAccess(conversationId, req,{includeContact:channel==='email'?'email':'phone'});
     if (!access.conversation) return sendError(res, 404, 'Conversation not found');
     if (!access.allowed || access.isCustomer) return sendError(res, 403, 'Only support staff can send channel replies');
     const conversationChannel = String(access.conversation.channel || 'web_chat').trim().toLowerCase();
@@ -1093,6 +1151,7 @@ async function sendConversationChannelMessage(req, res) {
     }
 
     const recipient = channel === 'email' ? access.conversation.customer_email : access.conversation.customer_phone;
+    if (contactRead.encrypted && !access.conversation.customer_id && !access.conversation.guest_verified_at) return sendError(res,409,'A verified customer destination is not available for this channel');
     if (!recipient) return sendError(res, 409, 'A verified customer destination is not available for this channel');
 
     const created = await withTransaction(pool, async (client) => {
@@ -1681,8 +1740,8 @@ async function mergeConversation(req, res) {
   }
 
   try {
-    const sourceAccess = await authorizeConversationAccess(sourceConversationId, req);
-    const targetAccess = await authorizeConversationAccess(targetConversationId, req);
+    const sourceAccess = await authorizeConversationAccess(sourceConversationId, req,{includeContact:'email'});
+    const targetAccess = await authorizeConversationAccess(targetConversationId, req,{includeContact:'email'});
     if (!sourceAccess.conversation || !targetAccess.conversation) {
       return sendError(res, 404, 'Conversation not found');
     }
@@ -1863,9 +1922,9 @@ async function updateConversationStatus(req, res) {
 
     // Get conversation
     const convResult = await query(
-      `SELECT sc.*, COALESCE(u.email, sc.guest_email) AS customer_email,
+      `SELECT sc.*, ${contactRead.encrypted?'':'COALESCE(u.email, sc.guest_email) AS customer_email,'}
               COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''),
-                u.email, sc.guest_name, 'Customer') AS customer_name,
+                ${contactRead.encrypted?'NULL':'u.email'}, sc.guest_name, 'Customer') AS customer_name,
               COALESCE(np.email_notifications, TRUE) AS customer_email_notifications
        FROM support_conversations sc
        LEFT JOIN users u ON u.id = sc.customer_id
@@ -2064,9 +2123,9 @@ async function addMessage(req, res) {
     // the agent-reply email guard return silently and guests got zero
     // email (item 44).
     const convResult = await query(
-      `SELECT sc.*, COALESCE(u.email, sc.guest_email) AS customer_email,
+      `SELECT sc.*, ${contactRead.encrypted?'':'COALESCE(u.email, sc.guest_email) AS customer_email,'}
               COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''),
-                u.email, sc.guest_name, 'Customer') AS customer_name,
+                ${contactRead.encrypted?'NULL':'u.email'}, sc.guest_name, 'Customer') AS customer_name,
               COALESCE(np.email_notifications, TRUE) AS customer_email_notifications
        FROM support_conversations sc
        LEFT JOIN users u ON u.id = sc.customer_id
@@ -2343,10 +2402,10 @@ async function sendConversationEmail(req, res) {
   try {
     const { rows } = await query(
       `SELECT sc.id, sc.business_id, sc.customer_id, sc.agent_id, sc.guest_verified_at,
-              COALESCE(u.email, sc.guest_email) AS customer_email,
+              ${contactRead.encrypted?customerProjection()+', sc.guest_email AS __sc_guest_email':'COALESCE(u.email, sc.guest_email) AS customer_email'},
               COALESCE(
                 NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''),
-                u.email, sc.guest_name, 'Customer'
+                ${contactRead.encrypted?'NULL':'u.email'}, sc.guest_name, 'Customer'
               ) AS customer_name
        FROM support_conversations sc
        LEFT JOIN users u ON u.id = sc.customer_id
@@ -2356,7 +2415,7 @@ async function sendConversationEmail(req, res) {
     );
     if (!rows.length) return sendError(res, 404, 'Conversation not found');
 
-    const conversation = rows[0];
+    let conversation = rows[0];
     const isPlatformAdmin = supportEmployerService.isPlatformAdmin(req.user.role);
     let isAssignedAgent = false;
     if (conversation.agent_id) {
@@ -2376,6 +2435,7 @@ async function sendConversationEmail(req, res) {
     if (!isPlatformAdmin && !isAssignedAgent && !canManageBusiness) {
       return sendError(res, 403, 'Access denied');
     }
+    conversation=customerContact(conversation);
     if (!conversation.customer_email || (!conversation.customer_id && !conversation.guest_verified_at)) {
       return sendError(res, 409, 'A verified customer email is not available');
     }
