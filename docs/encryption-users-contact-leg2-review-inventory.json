@@ -30,7 +30,7 @@
     "wildcardHint": true
   },
   "controllers/accessControlController.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": false
   },
@@ -720,12 +720,12 @@
     "wildcardHint": true
   },
   "controllers/profileVisibilityApprovalsController.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
   "controllers/profileVisibilityController.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -1430,7 +1430,7 @@
     "wildcardHint": true
   },
   "services/access/accessAreas.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": false
   },
@@ -1455,7 +1455,7 @@
     "wildcardHint": false
   },
   "services/access/countryAccessService.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -1490,7 +1490,7 @@
     "wildcardHint": true
   },
   "services/access/inviteIdentityGate.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": true,
     "wildcardHint": false
   },
@@ -1855,7 +1855,7 @@
     "wildcardHint": true
   },
   "services/countryAccessService.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": false
   },
@@ -2310,7 +2310,7 @@
     "wildcardHint": false
   },
   "services/modePlatformApprovalService.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -2390,7 +2390,7 @@
     "wildcardHint": true
   },
   "services/pageVisibility.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": false
   },

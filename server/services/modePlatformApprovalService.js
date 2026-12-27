@@ -14,6 +14,8 @@
 // The controller is a thin HTTP wrapper.
 
 'use strict';
+const {userContactRead:contactRead}=require('../security/userContactRead');
+const APPLICANT_CONTACT=[{alias:'u',prefix:'applicant',fields:{email:'email'},deleted:'null'}];
 
 const pool = require('../db');
 const logger = require('../utils/logger');
@@ -564,7 +566,7 @@ async function listPendingApprovals({ mode, limit = 100, offset = 0 } = {}) {
   const { rows } = await pool.query(
     `SELECT a.id, a.user_id, a.mode, a.status, a.application_data, a.requested_at,
             a.reviewed_at, a.reviewer_user_id, a.approval_notes, a.rejection_reason,
-            u.first_name, u.last_name, u.email
+            u.first_name, u.last_name, ${contactRead.encrypted?contactRead.projectJoined(APPLICANT_CONTACT):'u.email'}
        FROM mode_platform_approvals a
        JOIN users u ON u.id = a.user_id
       WHERE ${where}
@@ -572,7 +574,7 @@ async function listPendingApprovals({ mode, limit = 100, offset = 0 } = {}) {
       LIMIT $${params.length - 1} OFFSET $${params.length}`,
     params,
   );
-  return rows;
+  return rows.map(row=>contactRead.hydrateJoined(row,APPLICANT_CONTACT));
 }
 
 async function listApprovalsForUser(userId) {
@@ -596,13 +598,13 @@ async function getApprovalById(approvalId) {
   const { rows } = await pool.query(
     `SELECT a.id, a.user_id, a.mode, a.status, a.application_data, a.requested_at,
             a.reviewed_at, a.reviewer_user_id, a.approval_notes, a.rejection_reason,
-            u.first_name, u.last_name, u.email
+            u.first_name, u.last_name, ${contactRead.encrypted?contactRead.projectJoined(APPLICANT_CONTACT):'u.email'}
        FROM mode_platform_approvals a
        JOIN users u ON u.id = a.user_id
       WHERE a.id = $1`,
     [id],
   );
-  return rows[0] || null;
+  return contactRead.hydrateJoined(rows[0],APPLICANT_CONTACT) || null;
 }
 
 module.exports = {
