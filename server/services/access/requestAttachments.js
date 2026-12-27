@@ -18,9 +18,9 @@
 
 const pool = require('../../db');
 const { fileTypeFromBuffer } = require('file-type');
-const { uploadFile, getSignedDownloadUrl, deleteFile } = require('../../utils/storage');
+const { uploadFile, generateKey, getSignedDownloadUrl } = require('../../utils/storage');
+const { enqueueStorageDeletion, refreshStagedUploadReservation } = require('../storageCleanupService');
 const access = require('./accessService');
-const logger = require('../../utils/logger');
 
 const { err } = access._internal;
 
@@ -191,8 +191,7 @@ async function addAttachment(applicantId, requestId, file) {
     }
     throw err(400, 'validation_failed', 'That file could not be accepted.', { fields: { file: 'blocked' } });
   }
-  return access._internal.tx(async (client) => {
-    const row = await loadOwnRequest(client, applicantId, requestId);
+  const assertCapacity = async (client, row) => {
     assertEditable(row);
     const { rows: counted } = await client.query(
       'SELECT COUNT(*)::bigint AS n FROM access_request_attachments WHERE request_id = $1',
@@ -201,9 +200,31 @@ async function addAttachment(applicantId, requestId, file) {
     if (Number(counted[0].n) >= MAX_ATTACHMENTS) {
       throw err(409, 'attachments_full', 'This application already has the maximum number of files.', { fields: { file: 'too_many' } });
     }
-    const storageKey = await uploadFile(file.buffer, `access-requests/${row.id}`, fileName, mimeType);
-    if (!storageKey) throw err(500, 'internal_error', 'The file could not be stored.');
-    try {
+  };
+  // Short preflight, before any put. The same owner/state/capacity is checked
+  // again under the authoritative request lock at insertion time.
+  const request = await access._internal.tx(async client => {
+    const row = await loadOwnRequest(client, applicantId, requestId);
+    await assertCapacity(client, row);
+    return row;
+  });
+  const storageKey = generateKey(`access-requests/${request.id}`, fileName, file.buffer);
+  const reason = 'access-request-attachment-upload';
+  if (!storageKey || !await enqueueStorageDeletion(storageKey, reason)) {
+    throw err(500, 'internal_error', 'The file could not be stored.');
+  }
+  try {
+    if (await uploadFile(storageKey, file.buffer, mimeType, { originalName: fileName }) !== storageKey) {
+      throw err(500, 'internal_error', 'The file could not be stored.');
+    }
+    return await access._internal.tx(async client => {
+      const { rows: reservation } = await client.query(
+        `SELECT id FROM storage_deletion_queue
+          WHERE storage_key=$1 AND reason=$2 AND deleted_at IS NULL
+            AND not_before > clock_timestamp() FOR UPDATE`, [storageKey, reason]);
+      if (reservation.length !== 1) throw err(500, 'internal_error', 'The file could not be stored.');
+      const row = await loadOwnRequest(client, applicantId, requestId);
+      await assertCapacity(client, row);
       const { rows } = await client.query(
         `INSERT INTO access_request_attachments (request_id, file_name, mime_type, size_bytes, storage_key, uploaded_by)
          VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
@@ -220,13 +241,13 @@ async function addAttachment(applicantId, requestId, file) {
         [row.id],
       );
       return { status: 201, body: { attachment: toMetadata(rows[0]) } };
-    } catch (e) {
-      // The bytes landed but the row did not: remove the orphan so a
-      // failed attach leaves nothing behind.
-      await deleteFile(storageKey).catch(() => {});
-      throw e;
-    }
-  });
+    });
+  } catch (error) {
+    // An uncertain COMMIT may already have a durable reference; never
+    // directly remove the bytes. Do not override a later detach reservation.
+    await refreshStagedUploadReservation(storageKey, reason);
+    throw error;
+  }
 }
 
 /** Applicant: metadata for their own application's files. */
@@ -266,8 +287,11 @@ async function deleteForApplicant(applicantId, requestId, attachmentId) {
         WHERE id = $1`,
       [row.id],
     );
-    // Best effort: a storage miss never fails the removal itself.
-    await deleteFile(attachment.storage_key).catch((e) => logger.warn('access attachment storage cleanup failed', { id: attachment.id, error: e.message }));
+    // Queue the exact released object atomically with the detach. Rollback
+    // retains both the row and its bytes; failure to queue aborts the detach.
+    if (!await enqueueStorageDeletion(attachment.storage_key, 'access-request-attachment-detach', { client })) {
+      throw err(500, 'internal_error', 'The file could not be removed.');
+    }
     return { status: 200, body: { removed: String(attachment.id) } };
   });
 }
