@@ -53,6 +53,17 @@ describe('adult gate', () => {
   });
 });
 
+// Noncanonical trailing pad bits decode to the same bytes. Writers
+// always emit the canonical representation, so such aliases must fail.
+function base64Alias(value) {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  const last = value.indexOf('=') - 1;
+  if (last < 0) throw new Error('fixture must have padding');
+  const alias = value.slice(0, last) + alphabet[alphabet.indexOf(value[last]) + 1] + value.slice(last + 1);
+  expect(Buffer.from(alias, 'base64')).toEqual(Buffer.from(value, 'base64'));
+  return alias;
+}
+
 describe('encrypted embeddings', () => {
   const vector = Array.from({ length: 64 }, (_, i) => Math.sin(i) / 8);
   test('roundtrip preserves the vector, ciphertext hides it', () => {
@@ -82,6 +93,37 @@ describe('encrypted embeddings', () => {
     expect(caught).toMatchObject({
       code: 'verify_embedding_unreadable', statusCode: 503,
     });
+  });
+  test('embedding envelopes reject truncated tags and noncanonical aliases with the existing generic 503', () => {
+    const encrypted = vc.encryptEmbedding(vector, 'fixture-tenant');
+    const row = { ciphertext: encrypted.ciphertext, iv: encrypted.iv, auth_tag: encrypted.authTag, dimensions: vector.length };
+    expect(vc.decryptEmbedding(row, 'fixture-tenant')).toHaveLength(vector.length);
+    expect(vc.decryptEmbedding(encrypted, 'fixture-tenant')).toHaveLength(vector.length);
+    const variants = [
+      ...[4, 8, 12, 15].map(length => ({ auth_tag: Buffer.from(row.auth_tag, 'base64').subarray(0, length).toString('base64') })),
+      { auth_tag: base64Alias(row.auth_tag) },
+      { auth_tag: row.auth_tag + '=' },
+      { iv: row.iv + '=' },
+      { iv: Buffer.alloc(11).toString('base64') },
+      { ciphertext: base64Alias(row.ciphertext) },
+      { ciphertext: row.ciphertext + '!' },
+      { auth_tag: '', authTag: row.auth_tag },
+      { authTag: 'wrong-fixture' },
+      { dimensions: vector.length + 1 },
+    ];
+    for (const variant of variants) {
+      let caught; try { vc.decryptEmbedding({ ...row, ...variant }, 'fixture-tenant'); } catch (err) { caught = err; }
+      expect(caught).toMatchObject({ code: 'verify_embedding_unreadable', statusCode: 503 });
+    }
+  });
+  test('authenticated but empty ciphertext cannot become a readable template', () => {
+    const key = Buffer.alloc(32, 7);
+    const iv = Buffer.alloc(12, 1);
+    const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+    const ciphertext = Buffer.concat([cipher.update(Buffer.alloc(0)), cipher.final()]);
+    let caught; try { vc.decryptEmbedding({ ciphertext: ciphertext.toString('base64'), iv: iv.toString('base64'),
+      auth_tag: cipher.getAuthTag().toString('base64') }, null, key); } catch (err) { caught = err; }
+    expect(caught).toMatchObject({ code: 'verify_embedding_unreadable', statusCode: 503 });
   });
   test('missing key fails closed, no plaintext fallback', () => {
     const saved = process.env.VERIFY_EMBEDDING_KEY_B64;
@@ -199,4 +241,25 @@ describe('trusted face adapter attestation', () => {
     expect(vc.verifyPin('0000', stored)).toBe(false);
     expect(vc.verifyPin('4821', 'garbage')).toBe(false);
   });
+  test('recovery PIN rejects malformed, empty, truncated and noncanonical stored hashes', () => {
+    const pin = '4821';
+    const stored = vc.hashPin(pin);
+    const [, salt, hash] = stored.split(':');
+    expect(vc.verifyPin(pin, stored)).toBe(true);
+    expect(vc.verifyPin('0000', stored)).toBe(false);
+    const variants = [
+      'scrypt:AA==:',
+      `scrypt:${salt}:`,
+      `scrypt:${salt}:${Buffer.from(hash,'base64').subarray(0, 12).toString('base64')}`,
+      `scrypt:${base64Alias(salt)}:${hash}`,
+      `scrypt:${salt}:${base64Alias(hash)}`,
+      `scrypt:${salt}:${hash}!`,
+      `scrypt:${salt}:${hash.replace(/=+$/, '')}`,
+      `scrypt:${Buffer.alloc(15).toString('base64')}:${hash}`,
+      `scrypt:${Buffer.alloc(15).toString('base64')}:${crypto.scryptSync(pin, Buffer.alloc(15), 32).toString('base64')}`,
+    ];
+    for (const variant of variants) expect(vc.verifyPin(pin, variant)).toBe(false);
+    expect(vc.verifyPin(pin, null)).toBe(false);
+  });
+
 });
