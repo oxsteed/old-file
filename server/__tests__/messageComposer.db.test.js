@@ -26,9 +26,18 @@ if (url) {
 }
 jest.unmock('pg');
 jest.unmock('../db');
+// The global unit-test transaction mock forwards to pool.query without
+// BEGIN/COMMIT or a pinned connection. This native fixture must exercise real
+// outer row locks and per-message SAVEPOINT rollback on the same client.
+jest.unmock('../utils/transaction');
 const db = require('../db');
 const controller = require('../controllers/messageComposerController');
 const { deliverDueScheduledMessages } = require('../services/scheduledMessageDelivery');
+
+test('composer DB fixture uses the real pinned-client transaction implementation', () => {
+  expect(require('../utils/transaction').withTransaction)
+    .toBe(jest.requireActual('../utils/transaction').withTransaction);
+});
 
 const describeDb = url ? describe : describe.skip;
 

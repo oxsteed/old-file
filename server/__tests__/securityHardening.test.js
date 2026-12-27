@@ -70,8 +70,7 @@ describe('security hardening boundaries', () => {
       .mockResolvedValueOnce({ rows: [], rowCount: 0 })
       .mockResolvedValueOnce({ rows: [], rowCount: 0 })
       .mockResolvedValueOnce({ rows: [], rowCount: 0 })
-      .mockResolvedValueOnce({ rows: [{ id: 'session-1' }], rowCount: 1 })
-      .mockResolvedValueOnce({ rows: [{ id: 'message-1' }], rowCount: 1 })
+      .mockResolvedValueOnce({ rows: [{ replay_session_id: 'session-1', id: 'message-1' }], rowCount: 1 })
       .mockResolvedValueOnce({ rows: [], rowCount: 0 });
 
     const res = responseDouble();
@@ -92,6 +91,7 @@ describe('security hardening boundaries', () => {
       idempotent: true,
     }));
     expect(mockQuery.mock.calls.some(([sql]) => /INSERT INTO guest_profile_chat_messages/.test(sql))).toBe(false);
+    expect(mockQuery.mock.calls.some(([sql])=>sql.includes('g.client_request_id=$1')&&sql.includes('g.guest_email=$5')&&sql.includes('gm.message=$7'))).toBe(true);
   });
 
   test('legacy routing conversation reads deny unrelated signed-in users', async () => {
