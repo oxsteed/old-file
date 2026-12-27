@@ -297,7 +297,7 @@ async function submitDisputeEvidence({ disputeId, customerId, note, file, idempo
     const result = await withTransaction(pool, async (client) => {
       // Fence the live reservation and revalidate the actual dispute state
       // under a shared row lock, not just the pre-upload snapshot.
-      if (storageKey && !await evidenceEncryption.lockReservedEvidenceKey(client,storageKey)) {
+      if (storageKey && !await evidenceEncryption.lockReservedEvidenceKey(client,storageKey,'credit-dispute-evidence-upload')) {
         throw new AppError('Evidence upload failed',503,'credit_dispute_evidence_upload_failed');
       }
       const current = await loadDisputeForCustomer(client, dispute.id, customerId, {lock:true});

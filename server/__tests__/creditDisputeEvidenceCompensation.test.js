@@ -52,6 +52,8 @@ function fixture({ queueFails = false, putFails = false, winner = false, mintFai
     if (sql.includes('SELECT id, customer_id, status FROM oxsteed_credit_disputes')) return { rows: [{ id: disputeId, customer_id: customerId, status: closedAfterPut && sql.includes('FOR SHARE') ? 'closed' : 'open' }] };
     if (sql.includes('SELECT id FROM storage_deletion_queue')) {
       expect(sql).toContain('FOR UPDATE');
+      expect(sql).toContain('reason=$2');
+      expect(args[1]).toBe('credit-dispute-evidence-upload');
       return { rows: !expiredReservation && queued.has(args[0]) ? [{id:1}] : [] };
     }
     if (sql.includes('SELECT id, storage_key FROM storage_deletion_queue')) {

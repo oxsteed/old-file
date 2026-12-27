@@ -139,12 +139,13 @@ async function retainedOriginal(storage,row,provided) {
   if(provided!==undefined){validateBytes(provided,row);assert(original.equals(provided));}
   return original;
 }
-async function lockReservedEvidenceKey(client,key) {
-  assert(isSourceKey(key)||isShadowKey(key));
+async function lockReservedEvidenceKey(client,key,reason) {
+  assert((isSourceKey(key)&&reason==='credit-dispute-evidence-upload')
+    || (isShadowKey(key)&&reason==='credit-dispute-evidence-shadow'));
   const {rows}=await client.query(
     `SELECT id FROM storage_deletion_queue
-      WHERE storage_key=$1 AND deleted_at IS NULL AND not_before>clock_timestamp()
-      FOR UPDATE`,[key]);
+      WHERE storage_key=$1 AND reason=$2 AND deleted_at IS NULL AND not_before>clock_timestamp()
+      FOR UPDATE`,[key,reason]);
   return rows.length===1;
 }
 async function putVerifiedShadow({row,bytes,client,storage,queue,env,oldKey=null}) {
@@ -155,7 +156,7 @@ async function putVerifiedShadow({row,bytes,client,storage,queue,env,oldKey=null
     assert(isShadowKey(oldKey) && oldKey!==key);
     assert(await queue(oldKey,'credit-dispute-evidence-rotated-shadow',{graceHours:24})===true);
   }
-  assert(await lockReservedEvidenceKey(client,key));
+  assert(await lockReservedEvidenceKey(client,key,'credit-dispute-evidence-shadow'));
   assert(await boundedProvider(()=>storage.uploadFile(key,envelope,'application/octet-stream'))===key);
   const persisted=await readBounded(storage,key,MAX_ENVELOPE_BYTES);
   assert(open(persisted,row,key,env).equals(bytes) && parseEnvelope(persisted,row).keyId===activeKey(env));

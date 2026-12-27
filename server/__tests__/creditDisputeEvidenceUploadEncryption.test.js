@@ -133,7 +133,7 @@ const pglite=process.env.PGLITE_MODULE;
     const queued=new Set();let activeTx;
     // This isolated PGlite fixture has one connection; use its transaction
     // for reservation SQL. Production gets an independent durable queue.
-    const queue=async key=>{queued.add(key);await activeTx.query(`INSERT INTO storage_deletion_queue(storage_key,reason) VALUES($1,'synthetic') ON CONFLICT(storage_key) DO NOTHING`,[key]);return true;};
+    const queue=async (key,reason)=>{queued.add(key);await activeTx.query(`INSERT INTO storage_deletion_queue(storage_key,reason) VALUES($1,$2) ON CONFLICT(storage_key) DO UPDATE SET reason=EXCLUDED.reason`,[key,reason]);return true;};
     const tx=(database,action)=>database.transaction(async client=>{activeTx=client;try{return await action(client);}finally{activeTx=null;}});
     const opts={db,transaction:tx,storage:objects,queue,env};
     const first=await encryption.runBatch({...opts,limit:1});
