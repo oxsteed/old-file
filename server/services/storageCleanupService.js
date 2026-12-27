@@ -8,6 +8,7 @@ const logger = require('../utils/logger');
 const storage = require('../utils/storage');
 const { withTransaction } = require('../utils/transaction');
 const staffEncryption = require('../security/staffDocumentUploadEncryption');
+const accessAttachmentEncryption = require('../security/accessRequestAttachmentEncryption');
 const creditEvidenceEncryption = require('../security/creditDisputeEvidenceUploadEncryption');
 
 const MAX_ATTEMPTS = 8;
@@ -144,12 +145,12 @@ function isCreditEvidenceKey(key) {
 }
 
 function isAccessAttachmentKey(key) {
-  return key.startsWith('access-requests/');
+  return key.startsWith('access-requests/') || key.startsWith('private/encrypted-access-request-attachments/');
 }
 
 async function stillReferenced(key, client = db) {
   if (isAccessAttachmentKey(key)) {
-    const { rows } = await client.query('SELECT 1 FROM access_request_attachments WHERE storage_key=$1 LIMIT 1', [key]);
+    const { rows } = await client.query('SELECT 1 FROM access_request_attachments WHERE storage_key=$1 OR encrypted_storage_key=$1 LIMIT 1', [key]);
     if (rows.length) return true;
   }
   // Both the retained original and encrypted shadow are private evidence.
@@ -317,6 +318,31 @@ async function sweepNextEncryptedStaffShadows(limit) {
 // Exactly two reserved evidence namespaces. Shadow paging may run as
 // part of the staged worker; original paging is explicit owner-only and
 // never scheduled. Only queue aged exact-shape unreferenced objects.
+// Owner-only aged shadow reconciliation; never enumerate original evidence.
+async function sweepAccessAttachmentShadows({limit=10,cursor=null}={}) {
+  const result={scanned:0,queued:0,nextCursor:cursor,failed:false};
+  if(!accessAttachmentEncryption.STAGE_ACCESS_REQUEST_ATTACHMENT || !cleanupEnabled()) return {...result,skipped:true};
+  if(!Number.isSafeInteger(limit)||limit<1||limit>10) return {...result,failed:true};
+  try {
+    const page=await storage.listAccessAttachmentShadowPage({limit,cursor});
+    const oldest=Date.now()-24*60*60*1000;
+    for(const object of page.objects) {
+      result.scanned++;
+      const key=object.key, modified=object.lastModified?.getTime?.();
+      if(!accessAttachmentEncryption.isShadowKey(key)||!Number.isFinite(modified)||modified>oldest)continue;
+      const {rows}=await db.query('SELECT 1 FROM storage_deletion_queue WHERE storage_key=$1 AND deleted_at IS NULL LIMIT 1',[key]);
+      if(rows.length||await stillReferenced(key))continue;
+      if(!await enqueueStorageDeletion(key,'access-request-attachment-shadow-orphan',{graceHours:168}))throw Error('shadow queue unavailable');
+      result.queued++;
+    }
+    result.nextCursor=page.nextCursor;
+  } catch(error) {
+    result.failed=true;
+    logger.warn('[storageCleanup] access attachment orphan sweep failed',{code:error.code||'storage_unavailable'});
+  }
+  return result;
+}
+
 async function sweepEncryptedCreditEvidenceShadows(options = {}) {
   return sweepCreditEvidenceOrphans(false,options);
 }
@@ -408,4 +434,4 @@ async function sweepOrphanedProfileMedia({ limit = 500, graceHours = 168 } = {})
   return { scanned, queued };
 }
 
-module.exports = { sweepEncryptedStaffShadows, sweepEncryptedCreditEvidenceShadows, sweepCreditEvidenceSourceOrphans, enqueueStorageDeletion, refreshStagedUploadReservation, processStorageDeletionQueue, sweepOrphanedProfileMedia, cleanupEnabled, resolveKey, MAX_ATTEMPTS };
+module.exports = { sweepAccessAttachmentShadows, sweepEncryptedStaffShadows, sweepEncryptedCreditEvidenceShadows, sweepCreditEvidenceSourceOrphans, enqueueStorageDeletion, refreshStagedUploadReservation, processStorageDeletionQueue, sweepOrphanedProfileMedia, cleanupEnabled, resolveKey, MAX_ATTEMPTS };

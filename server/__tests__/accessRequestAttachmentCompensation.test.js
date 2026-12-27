@@ -39,7 +39,7 @@ pgTest('actual SQL: owner/status fence, ambiguous add retains committed bytes, r
       CREATE TABLE helper_profiles(cover_image_url text,cover_photo_url text,profile_photo_url text);
       CREATE TABLE marketplace_products(product_image_url text); CREATE TABLE qr_codes(logo_url text);
       CREATE TABLE support_conversation_messages(attachment_url text);`);
-    for (const name of ['779_storage_deletion_queue.sql','20261201151132_reviewer_read_applications.sql','20261201233400_reviewer_protect_evidence.sql']) await pg.exec(migration(name));
+    for (const name of ['779_storage_deletion_queue.sql','20261201151132_reviewer_read_applications.sql','20261201233400_reviewer_protect_evidence.sql','20261227042400_access_request_attachment_encryption.sql']) await pg.exec(migration(name));
     await run('INSERT INTO users(id) VALUES ($1),($2)',[actor,other]);
     await run("INSERT INTO access_requests VALUES (1,$1,'draft',1,1,1,NOW())",[actor]);
     db.query.mockImplementation(run);
@@ -70,6 +70,14 @@ pgTest('actual SQL: owner/status fence, ambiguous add retains committed bytes, r
     expect((await run('SELECT id FROM storage_deletion_queue')).rows).toHaveLength(0);
     expect(bytes.has(key)).toBe(true);
     expect(storage.deleteFile).not.toHaveBeenCalled();
+    // Retained restricted shadow and original references both survive the
+    // worker; the exact authorized detach queues both, atomically.
+    const shadow='private/encrypted-access-request-attachments/'+'b'.repeat(64)+'.enc';
+    await run("UPDATE access_request_attachments SET encrypted_storage_key=$1,encrypted_payload_format='access-request-attachment-v2',encrypted_at=NOW(),restricted=true",[shadow]);
+    bytes.set(shadow,Buffer.from('synthetic shadow'));
+    await run("INSERT INTO storage_deletion_queue(storage_key,reason,not_before) VALUES($1,'fixture',NOW()-interval '1 hour')",[shadow]);
+    expect((await cleanup.processStorageDeletionQueue()).kept).toBe(1);
+    expect(bytes.has(shadow)).toBe(true);
     await run("UPDATE access_requests SET status='submitted'");
     await expect(attachments.deleteForApplicant(actor,1,id)).rejects.toMatchObject({status:409});
     await run("UPDATE access_requests SET status='needs_information'");
@@ -79,8 +87,9 @@ pgTest('actual SQL: owner/status fence, ambiguous add retains committed bytes, r
     expect((await run('SELECT action FROM access_request_decisions ORDER BY id')).rows).toEqual([{action:'attach'},{action:'detach'}]);
     expect(bytes.has(key)).toBe(true);
     await run('UPDATE storage_deletion_queue SET not_before=NOW()-interval \'1 hour\'');
-    expect((await cleanup.processStorageDeletionQueue()).deleted).toBe(1);
+    expect((await cleanup.processStorageDeletionQueue()).deleted).toBe(2);
     expect(bytes.has(key)).toBe(false);
+    expect(bytes.has(shadow)).toBe(false);
   } finally { await pg.close(); }
 });
 

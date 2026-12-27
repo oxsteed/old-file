@@ -18,7 +18,9 @@
 
 const pool = require('../../db');
 const { fileTypeFromBuffer } = require('file-type');
-const { uploadFile, generateKey, getSignedDownloadUrl } = require('../../utils/storage');
+const storage = require('../../utils/storage');
+const { uploadFile, generateKey, getSignedDownloadUrl } = storage;
+const encryption = require('../../security/accessRequestAttachmentEncryption');
 const { enqueueStorageDeletion, refreshStagedUploadReservation } = require('../storageCleanupService');
 const access = require('./accessService');
 
@@ -230,6 +232,9 @@ async function addAttachment(applicantId, requestId, file) {
          VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
         [row.id, fileName, mimeType, file.buffer.length, storageKey, applicantId],
       );
+      const attachment = encryption.STAGE_ACCESS_REQUEST_ATTACHMENT
+        ? await encryption.stageShadow({row:rows[0],bytes:file.buffer,client,storage,queue:enqueueStorageDeletion})
+        : rows[0];
       await access._internal.writeDecision(client, row, {
         action: 'attach', toStatus: row.status, actorId: applicantId, actorType: 'applicant',
         note: fileName,
@@ -240,7 +245,7 @@ async function addAttachment(applicantId, requestId, file) {
           WHERE id = $1`,
         [row.id],
       );
-      return { status: 201, body: { attachment: toMetadata(rows[0]) } };
+      return { status: 201, body: { attachment: toMetadata(attachment) } };
     });
   } catch (error) {
     // An uncertain COMMIT may already have a durable reference; never
@@ -289,8 +294,10 @@ async function deleteForApplicant(applicantId, requestId, attachmentId) {
     );
     // Queue the exact released object atomically with the detach. Rollback
     // retains both the row and its bytes; failure to queue aborts the detach.
-    if (!await enqueueStorageDeletion(attachment.storage_key, 'access-request-attachment-detach', { client })) {
-      throw err(500, 'internal_error', 'The file could not be removed.');
+    for (const key of [attachment.storage_key, attachment.encrypted_storage_key].filter(Boolean)) {
+      if (!await enqueueStorageDeletion(key, 'access-request-attachment-detach', { client })) {
+        throw err(500, 'internal_error', 'The file could not be removed.');
+      }
     }
     return { status: 200, body: { removed: String(attachment.id) } };
   });
