@@ -10,17 +10,17 @@
   ],
   "summary": {
    "tables": 1679,
-   "columns": 20758,
-   "jsonbColumns": 550,
+   "columns": 20759,
+   "jsonbColumns": 551,
    "byClass": {
     "O1": 14832,
     "S1": 332,
-    "S3": 4501,
+    "S3": 4502,
     "S2": 1093
    },
    "byProtection": {
     "plaintext-justified": 14832,
-    "encrypted": 47,
+    "encrypted": 48,
     "plaintext-debt": 5613,
     "hashed": 263,
     "never-stored": 3
@@ -114972,6 +114972,15 @@
     {
      "jsonb": true,
      "keyPathStatus": "unclassified-pending-jsonb-phase"
+    }
+   ],
+   "terms_strict_encrypted": [
+    "S3",
+    "encrypted",
+    "phase-jsonb: strict authenticated typed terms envelope bound to exact guide ID and stable personal/business scope; operational metadata outside; additive staging only",
+    {
+     "jsonb": true,
+     "keyPathStatus": "strict-envelope-staged-source-off"
     }
    ],
    "tone": [
