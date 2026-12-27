@@ -5,7 +5,10 @@ const { fileTypeFromBuffer } = require('file-type');
 const pool = require('../../db');
 const AppError = require('../../utils/appError');
 const fileScanService = require('../fileScanService');
-const { uploadFile, getSignedDownloadUrl, deleteFile } = require('../../utils/storage');
+const { uploadFile, getSignedDownloadUrl, generateKey } = require('../../utils/storage');
+const { withTransaction } = require('../../utils/transaction');
+const { enqueueStorageDeletion, refreshStagedUploadReservation } = require('../storageCleanupService');
+const STAGING_REASON = 'lender-proof-upload';
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const ALLOWED_MIME = new Set([
@@ -63,40 +66,48 @@ async function attachProofToCommitment({ commitmentId, lenderUserId, file, proof
     throw new AppError('This commitment cannot accept proof.', 409, 'lender_commitment_not_confirmable');
   }
 
-  let uploadedKey = null;
+  const originalName = file.originalname || `lender-proof-${commitmentId}.pdf`;
+  const uploadedKey = generateKey(proofFolder(commitmentId, lenderUserId), originalName, file.buffer);
+  const unavailable = () => new AppError('Secure proof storage is not configured.', 503, 'lender_proof_storage_unavailable');
+  if (!uploadedKey || !await enqueueStorageDeletion(uploadedKey, STAGING_REASON)) throw unavailable();
   try {
-    uploadedKey = await uploadFile(
-      file.buffer,
-      proofFolder(commitmentId, lenderUserId),
-      file.originalname || `lender-proof-${commitmentId}.pdf`,
-      file.mimetype,
-    );
-    if (!uploadedKey) {
-      throw new AppError('Secure proof storage is not configured.', 503, 'lender_proof_storage_unavailable');
-    }
-    const { rows: updated } = await pool.query(
-      `UPDATE lender_commitments
-          SET status = 'awaiting_proof_review',
-              proof_storage_key = $3,
-              proof_reference = $4,
-              proof_submitted_at = NOW(),
-              updated_at = NOW()
-        WHERE id = $1 AND lender_user_id = $2
-          AND payment_method = 'proof'
-          AND status = 'reserved'
-        RETURNING *`,
-      [commitmentId, lenderUserId, uploadedKey, proofReference || null],
-    );
-    if (!updated[0]) {
-      await deleteFile(uploadedKey).catch(() => {});
-      throw new AppError('This commitment cannot accept proof.', 409, 'lender_commitment_not_confirmable');
-    }
-    if (commitment.proof_storage_key && commitment.proof_storage_key !== uploadedKey) {
-      await deleteFile(commitment.proof_storage_key).catch(() => {});
-    }
-    return updated[0];
+    if (await uploadFile(uploadedKey, file.buffer, file.mimetype, { originalName }) !== uploadedKey) throw unavailable();
+    return await withTransaction(pool, async client => {
+      const { rows: reservations } = await client.query(
+        `SELECT id FROM storage_deletion_queue WHERE storage_key=$1 AND reason=$2
+          AND deleted_at IS NULL AND not_before>clock_timestamp() FOR UPDATE`,
+        [uploadedKey, STAGING_REASON],
+      );
+      if (!reservations.length) throw unavailable();
+      const { rows: current } = await client.query(
+        `SELECT id, lender_user_id, status, payment_method, proof_storage_key
+           FROM lender_commitments WHERE id=$1 FOR UPDATE`, [commitmentId],
+      );
+      const locked = current[0];
+      if (!locked || String(locked.lender_user_id) !== String(lenderUserId)) {
+        throw new AppError('Commitment not found.', 404, 'not_found');
+      }
+      if (locked.payment_method !== 'proof' || locked.status !== 'reserved') {
+        throw new AppError('This commitment cannot accept proof.', 409, 'lender_commitment_not_confirmable');
+      }
+      const { rows: updated } = await client.query(
+        `UPDATE lender_commitments
+            SET status='awaiting_proof_review', proof_storage_key=$3,
+                proof_reference=$4, proof_submitted_at=NOW(), updated_at=NOW()
+          WHERE id=$1 AND lender_user_id=$2 AND payment_method='proof' AND status='reserved'
+          RETURNING *`, [commitmentId, lenderUserId, uploadedKey, proofReference || null],
+      );
+      if (!updated[0]) throw new AppError('This commitment cannot accept proof.', 409, 'lender_commitment_not_confirmable');
+      // Queue only the previous reference actually read under the commitment lock.
+      if (locked.proof_storage_key && locked.proof_storage_key !== uploadedKey &&
+          !await enqueueStorageDeletion(locked.proof_storage_key, 'lender-proof-replaced', { client })) {
+        throw unavailable();
+      }
+      return updated[0];
+    }, 'attach_lender_proof');
   } catch (err) {
-    if (uploadedKey) await deleteFile(uploadedKey).catch(() => {});
+    // A commit acknowledgement or put may have been lost. Never delete directly.
+    await refreshStagedUploadReservation(uploadedKey, STAGING_REASON);
     throw err;
   }
 }
