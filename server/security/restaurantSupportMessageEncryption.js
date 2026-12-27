@@ -49,7 +49,9 @@ function context(row, column, present) {
       row.client_message_id === null ? null : String(row.client_message_id).toLowerCase(), present]) };
 }
 function canonical(s, size, empty = false) {
-  assert(typeof s === 'string' && (empty ? /^[A-Za-z0-9_-]*$/ : /^[A-Za-z0-9_-]+$/).test(s));
+  // Length bound plus exact native round-trip rejects invalid alphabet, padding
+  // and noncanonical encodings without a large payload regex on V8.
+  assert(typeof s === 'string' && (empty || s.length > 0) && s.length <= MAX_ENVELOPE_BYTES);
   const bytes = Buffer.from(s, 'base64url');
   assert(bytes.toString('base64url') === s && (size === undefined || bytes.length === size));
   return bytes;
