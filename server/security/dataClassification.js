@@ -110,6 +110,9 @@ const OVERRIDES = {
   'public.customer_saved_locations.entry_instructions_present': ['O1', 'plaintext-justified', 'Operational presence bit distinguishes null from empty entry instructions; not content'],
   'public.customer_saved_locations.private_notes_present': ['O1', 'plaintext-justified', 'Operational presence bit distinguishes null from empty owner note; not content'],
   'public.customer_saved_locations.location_encryption_version': ['O1', 'plaintext-justified', 'Closed envelope coverage/version marker; not location or text'],
+  'public.ccpa_data_requests.erasure_verified_subject_id': ['O1', 'plaintext-justified', 'Immutable operational subject UUID for exact authorized erasure request and job binding after user foreign key is nulled; no contact, identity document or credential.'],
+  'public.ccpa_data_requests.erasure_verified_at': ['O1', 'plaintext-justified', 'Operational timestamp of successful subject reauthentication for erasure audit; no secret or user content.'],
+  'public.ccpa_data_requests.erasure_verification_method': ['O1', 'plaintext-justified', 'Check-constrained closed service-owned account_reauth proof method; no credential or identity evidence stored.'],
   // Upload encryption shadow metadata is operational, not the file bytes.
   // The opaque prefix is never a bearer URL; the signer refuses it and the
   // authenticated route authorizes the existing retained document row.

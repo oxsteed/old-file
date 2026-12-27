@@ -68,7 +68,9 @@ describe('Oct 25 #3: RESTRICT references land in needs_review, never silent retr
       .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({ rows: [{ count: 0 }] }) };
     mockQuery.mockImplementation(async sql => ({
-      rows: String(sql).startsWith('SELECT id,role') ? [{ id: 'subject', role: 'customer' }] : [],
+      rows: String(sql).startsWith('SELECT id,role') ? [{ id: 'subject', role: 'customer' }]
+        : String(sql).startsWith('SELECT * FROM ccpa_data_requests')?[{id:9,user_id:'subject',status:'processing',request_type:'deletion',submitted_at:'2026-01-01',erasure_verified_subject_id:'subject',erasure_verified_at:'2026-01-02',erasure_verification_method:'account_reauth'}]
+        : String(sql).includes('SELECT request_id FROM ccpa_erasure_jobs')?[{request_id:9}]:[],
     }));
     await erasure.processErasureJobs({ db });
     expect(db.query.mock.calls[1][1][2]).toBe('needs_review');

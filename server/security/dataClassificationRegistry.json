@@ -10,16 +10,16 @@
   ],
   "summary": {
    "tables": 1679,
-   "columns": 20762,
+   "columns": 20765,
    "jsonbColumns": 550,
    "byClass": {
-    "O1": 14832,
+    "O1": 14835,
     "S1": 332,
     "S3": 4503,
     "S2": 1095
    },
    "byProtection": {
-    "plaintext-justified": 14832,
+    "plaintext-justified": 14835,
     "encrypted": 51,
     "plaintext-debt": 5613,
     "hashed": 263,
@@ -28314,6 +28314,21 @@
     "S2",
     "plaintext-debt",
     "phase2-contact: field-encrypt per spec section 6"
+   ],
+   "erasure_verification_method": [
+    "O1",
+    "plaintext-justified",
+    "Check-constrained closed service-owned account_reauth proof method; no credential or identity evidence stored."
+   ],
+   "erasure_verified_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp of successful subject reauthentication for erasure audit; no secret or user content."
+   ],
+   "erasure_verified_subject_id": [
+    "O1",
+    "plaintext-justified",
+    "Immutable operational subject UUID for exact authorized erasure request and job binding after user foreign key is nulled; no contact, identity document or credential."
    ],
    "fulfilled_by_id": [
     "O1",
