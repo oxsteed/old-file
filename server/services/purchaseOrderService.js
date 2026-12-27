@@ -1,5 +1,7 @@
 'use strict';
 const pool = require('../db');
+const addressActivation=require('../security/purchaseOrderAddressActivation');
+const {afterPurchaseOrderAddressWrite}=require('../security/purchaseOrderAddressEncryption');
 require('./logisticsTransitionGuards').registerLogisticsGuards();
 const crypto = require('crypto');
 const { logLogisticsAction } = require('./logisticsAuditService');
@@ -40,7 +42,7 @@ async function createPurchaseOrder(data, actorUserId) {
   const uc = pricing.unitCost;
   const q = qty_ordered;
 
-  const result = await pool.query(
+  const insert = runner => runner.query(
     `INSERT INTO purchase_orders
        (reference,sourcing_request_id,pooled_order_id,supplier_id,supplier_product_id,
         supplier_quote_id,lane_id,buyer_user_id,buyer_business_id,
@@ -68,6 +70,21 @@ async function createPurchaseOrder(data, actorUserId) {
       assigned_coordinator, notes, internal_notes,
     ]
   );
+
+  let result;
+  if (!addressActivation.dualWrite) {
+    result=await insert(pool); // original source-OFF standalone INSERT
+  } else {
+    const client=await pool.connect();
+    try{
+      await client.query('BEGIN');
+      result=await insert(client);
+      await afterPurchaseOrderAddressWrite(client,result.rows[0]);
+      await client.query('COMMIT');
+    }catch(err){
+      await client.query('ROLLBACK');throw err;
+    }finally{client.release();}
+  }
   const po = result.rows[0];
   logLogisticsAction('purchase_order', po.id, 'created', { actorUserId });
   return po;

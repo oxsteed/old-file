@@ -9,18 +9,18 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1732,
-   "columns": 20999,
+   "tables": 1733,
+   "columns": 21001,
    "jsonbColumns": 553,
    "byClass": {
-    "O1": 14972,
+    "O1": 14973,
     "S1": 340,
     "S3": 4508,
-    "S2": 1179
+    "S2": 1180
    },
    "byProtection": {
-    "plaintext-justified": 14972,
-    "encrypted": 135,
+    "plaintext-justified": 14973,
+    "encrypted": 136,
     "plaintext-debt": 5613,
     "hashed": 276,
     "never-stored": 3
@@ -86885,6 +86885,18 @@
     "O1",
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.purchase_order_destination_private": {
+   "destination_address_encrypted": [
+    "S2",
+    "encrypted",
+    "Source-disabled typed direct PO destination, exact buyer/supplier/lane/link AAD; all other scopes pending"
+   ],
+   "purchase_order_id": [
+    "O1",
+    "plaintext-justified",
+    "Operational SERIAL FK to exact direct buyer-backed PO; inherits parent retention"
    ]
   },
   "public.purchase_orders": {

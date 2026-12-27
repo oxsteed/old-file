@@ -178,6 +178,8 @@ const OVERRIDES = {
   'public.appointment_address_private.address_unit_encrypted': ['S2', 'encrypted', 'Source-disabled exact direct standalone appointment unit, typed null/string and participant AAD'],
   'public.delivery_stop_address_private.stop_id': ['O1', 'plaintext-justified', 'Operational BIGINT FK to stored delivery stop; inherits parent retention'],
   'public.delivery_stop_address_private.address_encrypted': ['S2', 'encrypted', 'Source-disabled typed stored stop address, exact stop/job/customer/type/core AAD; mirrors and gates unchanged'],
+  'public.purchase_order_destination_private.purchase_order_id': ['O1', 'plaintext-justified', 'Operational SERIAL FK to exact direct buyer-backed PO; inherits parent retention'],
+  'public.purchase_order_destination_private.destination_address_encrypted': ['S2', 'encrypted', 'Source-disabled typed direct PO destination, exact buyer/supplier/lane/link AAD; all other scopes pending'],
   'public.pooled_participant_destination_private.participant_id': ['O1', 'plaintext-justified', 'Operational SERIAL FK to exact participant scope; inherits parent retention'],
   'public.pooled_participant_destination_private.destination_address_encrypted': ['S2', 'encrypted', 'Source-disabled typed destination with participant, campaign, user and nullable business AAD'],
   'public.delivery_order_address_private.delivery_order_id': ['O1', 'plaintext-justified', 'Operational SERIAL FK to exact delivery record; inherits parent retention'],
