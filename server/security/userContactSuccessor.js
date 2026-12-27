@@ -326,6 +326,14 @@ async function insertMissingSynthetic(pool,row,ctx,expected) {
 // around their current SQL statement, not subsequent consent, notification
 // or profile effects. The strict legacy reader may already require a
 // transaction; keep that behavior independent of successor enablement.
+// Verification writes have different future transaction semantics because
+// failure accounting must commit while unsuccessful contact writes roll
+// back. Keep the current verification path exact until separately reviewed.
+function runUserContactVerificationBoundary(pool, legacyOperation, successorOperation, name) {
+  check(activation.dualWriteEnabled===false,'contact_successor_writer_incomplete');
+  return legacyOperation();
+}
+
 function runUserContactSourceWrite(pool, operation, name, { existingTransaction=false }={}) {
   check(activation.dualWriteEnabled===false,'contact_successor_writer_incomplete');
   return existingTransaction ? withTransaction(pool,operation,name) : operation(pool);
@@ -381,7 +389,7 @@ async function finishSyntheticWrite(client, written, returnedId, ctx, expected) 
 }
 
 module.exports=Object.freeze({
-  verifyUserContactSuccessor, applyUserContactSuccessor, finishUserContactSuccessorWrite, runUserContactSourceWrite,
+  verifyUserContactSuccessor, applyUserContactSuccessor, finishUserContactSuccessorWrite, runUserContactSourceWrite, runUserContactVerificationBoundary,
   ...(process.env.NODE_ENV==='test'?{
     testOnly:Object.freeze({
       selectColumns:SELECT_COLUMNS,

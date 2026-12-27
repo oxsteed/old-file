@@ -332,3 +332,69 @@ successor-ready source path requires strict current-root provenance
 and independently reviewed scope/lock/CAS rules. Erasure remains
 key-independent. All production gates remain off and the coverage
 flag remains false.
+
+## Locked phone-verification candidates (fourth source-disabled checkpoint)
+
+Two additional canonical helper sites now have staged **successor-only
+candidate** transaction paths, for 19 of 21 staged sites. The public
+verification methods delegate through the new source-OFF dispatcher
+`runUserContactVerificationBoundary`. It calls the old verify
+function unchanged (the previous source bodies were checked byte for
+byte apart from their internal names). There is no provider call,
+new transaction or additional database query in source-OFF execution.
+Editing only the dual-write gate would still refuse to run. The
+candidate function is exercised only when a test injects the real
+transaction utility and isolated proof context; no environment or
+request activation exists.
+
+The self-service SMS candidate locks the exact nondeleted,
+nonpseudonymized, nonfinalized parent first, then locks the matching
+user's unconsumed, unexpired OTP rows. It refuses ambiguous matching
+live tokens rather than selecting an arbitrary phone. Its consumption
+CAS repeats challenge id, owner, phone, token, unverified state and
+database clock expiry, and requires exactly one row. Canonical
+phone, last verified phone, ciphertext, old-root index and verification
+timestamp remain one write, scoped to the locked active identity;
+the successor hook then verifies both canonical fields and inserts
+the candidate within the same transaction.
+
+The admin-triggered candidate preserves the controller's admin-first
+policy: no active admin challenge returns null to allow self-service;
+an invalid/expired/max-attempt admin challenge returns the original
+failure, never falls through to self-service. It locks the active
+parent and newest exact sent, unverified admin challenge, then checks
+the existing hash in constant time and validates current database
+clock expiry. The exact challenge id, user, phone, hash, attempts and
+max-attempt values, sent/unverified state and expiry are rechecked in
+conditional UPDATEs. The expected invalid-attempt and expired status
+changes commit by returning a narrow internal sentinel; only after
+that commit does the public wrapper throw the same verification
+error. An expired-between-check-and-CAS challenge is likewise
+marked expired without changing the user. Successful consumption,
+canonical mutation and successor write are atomic. A proof or
+downstream SQL failure rolls everything back, including challenge
+consumption. Deletion/erasure states never consume a challenge.
+
+Tests used actual public verify services and the real controller with
+both AWS and Twilio providers mocked and verified unused. A disposable
+PGlite fixture passed the initial checks; a separate PostgreSQL 16
+instance at a randomly generated private local Unix socket, no TCP
+listen, used independent native pool connections to test concurrent
+replay, invalid-attempt cap, same-user locking and serialized success.
+The native suite also verified ordinary source-OFF query continuity,
+shared/ambiguous token scope, user isolation, deleted/pseudonymized
+refusal, correct status accounting, proof and downstream constraint
+rollback, prior admin-first precedence, and successful fallback only
+when there is no active admin challenge. The native test requires the
+explicit isolated fixture socket and fixed fixture-only database/user,
+not a database URL. No live service, real verification code,
+production account, key, configuration or sweep was used.
+
+Two canonical helper sites remain explicitly blocked: retained admin
+restoration (including the independent legacy lifecycle path) and the
+old missing-only sweep. They cannot be made successor-ready merely by
+calling the post-write hook. Full writer coverage still false; strict
+readers, production writer proof provider, sweep and activation remain
+off. The hard-off sidecar trigger continues to handle invalidation and
+erasure; native disposable concurrency does not replace deployment
+owner proof or a complete fleet/ACL review.
