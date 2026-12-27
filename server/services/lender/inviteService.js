@@ -1,5 +1,6 @@
 'use strict';
 
+const { userContactRead: contactRead } = require('../../security/userContactRead');
 const bcrypt = require('bcrypt');
 const crypto = require('crypto');
 const pool = require('../../db');
@@ -133,9 +134,10 @@ async function deliverApprovedInvitation({ invitationId, inviteCode, email, expi
   const link = `${safeBaseUrl()}/lender/invite?id=${encodeURIComponent(invitationId)}`;
   const { renderLenderInviteEmail } = require('../../utils/lenderEmailTemplates');
   const { getInviteEmailCopy } = require('../../utils/lenderEmailI18n');
+  const lookup = contactRead.emailLookup(normalizeEmail(email), { legacyLower: true });
   const { rows: langRows } = await pool.query(
-    `SELECT COALESCE(preferred_language, language, 'en') AS lang FROM users WHERE LOWER(email) = $1 LIMIT 1`,
-    [normalizeEmail(email)],
+    `SELECT COALESCE(preferred_language, language, 'en') AS lang FROM users WHERE ${lookup.where} LIMIT 1`,
+    lookup.params,
   );
   const language = langRows[0]?.lang || 'en';
   const rendered = renderLenderInviteEmail({ inviteCode, inviteUrl: link, expiresAt, language });
@@ -231,7 +233,8 @@ async function acceptInvitation({ email, proof, verificationCode, userId = null,
       await recordFailedInviteAttempt(row.id, 'verification_attempts');
       throw genericError();
     }
-    let user = (await client.query('SELECT * FROM users WHERE email = $1 AND deleted_at IS NULL FOR UPDATE', [normalized])).rows[0];
+    const lookup = contactRead.emailLookup(normalized);
+    let user = contactRead.hydrate((await client.query(`SELECT ${contactRead.encrypted ? 'id, ' + contactRead.project(['email']) : '*'} FROM users WHERE ${lookup.where} AND deleted_at IS NULL FOR UPDATE`, lookup.params)).rows[0], ['email'], { matchedEmail: normalized });
     let created = false;
     if (user && userId && String(user.id) !== String(userId)) {
       const err = new Error('Sign in with the invited email to finish this invitation.');
@@ -277,11 +280,11 @@ async function acceptInvitation({ email, proof, verificationCode, userId = null,
            trial_started_at, trial_ends_at, default_mode, country, preferred_currency, didit_enforcement_required,
            id, email_encrypted, email_blind_index)
          VALUES ($1,$2,$3,$4,'customer',TRUE,TRUE,NOW(),$5,'onboarding_complete',TRUE,TRUE,TRUE,TRUE,TRUE,'tier1',$6,$7,'customer',$8,$9,TRUE,$10,$11,$12)
-         RETURNING *`,
+         RETURNING ${contactRead.encrypted ? 'id, ' + contactRead.project(['email']) : '*'}`,
         [contact.email, passwordHash, firstName, lastName, TERMS_CONFIG?.terms_of_service?.version || '2026-03-20', trial_started_at, trial_ends_at, account.country || 'US', account.preferredCurrency || 'USD',
           contact.id, contact.email_encrypted, contact.email_blind_index],
       );
-      user = inserted.rows[0];
+      user = contactRead.hydrate(inserted.rows[0], ['email'], { matchedEmail: normalized });
       created = true;
     }
     await client.query(

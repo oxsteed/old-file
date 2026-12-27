@@ -1,4 +1,7 @@
 'use strict';
+const { userContactRead:contactRead }=require('../../security/userContactRead');
+const fundingContact=[{alias:'lu',prefix:'lender',fields:{email:'lender_email'},deleted:'null'}];
+const lenderContact=[{alias:'u',prefix:'lender',fields:{email:'email'},deleted:'null'}];
 
 const pool = require('../../db');
 const { mintProofDownloadUrl } = require('./proofUploadService');
@@ -28,7 +31,7 @@ async function getOversightSnapshot() {
       `SELECT c.id, c.raise_id, c.lender_user_id, c.amount_cents, c.status, c.proof_submitted_at,
               c.proof_first_confirmed_by, c.proof_reference, c.proof_storage_key, c.payment_method,
               r.title AS raise_title,
-              ${NAME('lu')} AS lender_name, lu.email AS lender_email,
+              ${NAME('lu')} AS lender_name, ${contactRead.projectJoined(fundingContact)},
               ${NAME('fa')} AS first_approver_name
          FROM lender_commitments c
          JOIN lender_raises r ON r.id = c.raise_id
@@ -109,7 +112,7 @@ async function getOversightSnapshot() {
 
   const proofFundingQueue = await Promise.all(
     fundingQueue.rows.map(async (row) => ({
-      ...row,
+      ...contactRead.hydrateJoined(row,fundingContact),
       proofDownloadUrl: await mintProofDownloadUrl(row.proof_storage_key),
     })),
   );
@@ -131,7 +134,7 @@ async function listLenders() {
   const { rows } = await pool.query(
     `SELECT p.user_id, p.status, p.agreement_signed_at, p.bank_account_linked_at,
             p.bank_account_last_four, p.created_at,
-            u.email, ${NAME('u')} AS name,
+            ${contactRead.projectJoined(lenderContact)}, ${NAME('u')} AS name,
             u.didit_status, u.didit_verified_at, u.didit_enforcement_required,
             COALESCE(b.active_cents, 0)::bigint AS active_book_cents,
             COALESCE(b.active_count, 0)::int AS active_commitments
@@ -147,7 +150,7 @@ async function listLenders() {
       ORDER BY p.created_at DESC
       LIMIT 500`,
   );
-  return rows;
+  return rows.map(row=>contactRead.hydrateJoined(row,lenderContact));
 }
 
 module.exports = { getOversightSnapshot, listLenders };

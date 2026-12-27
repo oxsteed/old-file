@@ -1,4 +1,5 @@
 // server/controllers/helperRegistrationController.js
+const { userContactRead: contactRead } = require('../security/userContactRead');
 const crypto = require('crypto');
 const { bodyTokens } = require('../utils/authCookies');
 const { insertSession, setIssuedSessionCookies } = require('../utils/sessionIssuance');
@@ -160,8 +161,8 @@ async function startRegistration(req, res) {
     await assertRegistrationsOpen();
 
     // Check for existing user
-    const dup = await pool.query(
-      'SELECT id FROM users WHERE email = $1', [normalized.email]);
+    const lookup = contactRead.emailLookup(normalized.email);
+    const dup = await pool.query(`SELECT id FROM users WHERE ${lookup.where}`, lookup.params);
     if (dup.rows.length)
       return res.status(409).json({ error: 'Email already registered' });
 
@@ -459,24 +460,25 @@ async function verifyOTP(req, res) {
 
     // Fetch the full user row (outside txn - data is committed)
     const { rows: fullRows } = await pool.query(
-      `SELECT id, first_name, last_name, email, phone, role, email_verified, is_verified,
+      `SELECT id, first_name, last_name, ${contactRead.project(['email', 'phone'])}, role, email_verified, is_verified,
               onboarding_status, onboarding_completed, contact_completed, profile_completed,
               tier_selected, w9_completed, terms_accepted, membership_tier, id_verified,
               background_check_passed, city, state, zip_code,
               trial_started_at, trial_ends_at, didit_status, didit_verified_at,
               COALESCE(didit_enforcement_required, FALSE) AS didit_enforcement_required
-       FROM users WHERE id = $1`,
+       FROM users WHERE id = $1${contactRead.encrypted ? ' AND deleted_at IS NULL' : ''}`,
       [userId]
     );
+    const user = contactRead.hydrate(fullRows[0], ['email', 'phone']);
 
-    const tokens = generateTokens(fullRows[0]);
-    const issued = await insertSession(pool, { user: fullRows[0], tokens });
+    const tokens = generateTokens(user);
+    const issued = await insertSession(pool, { user, tokens });
     setIssuedSessionCookies(res, tokens, issued);
 
     await issueSessionCsrf(res, userId, tokens.sid);
     res.json({
       message: 'Email verified',
-      user: formatAuthUser(fullRows[0]),
+      user: formatAuthUser(user),
       ...bodyTokens(req, tokens),
     });
   } catch (err) {

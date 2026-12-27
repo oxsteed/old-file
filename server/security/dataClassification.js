@@ -223,6 +223,7 @@ const OVERRIDES = {
   'public.booking_link_deliveries.delivered_to_email_blind_index': ['S2', 'hashed', 'HMAC blind index (contact-email purpose) proving the delivery address without storing it (D-2862)'],
   'public.users.email_blind_index': ['S2', 'hashed', 'HMAC blind index (contact-email purpose) for login/contact lookup (D-2862)'],
   'public.users.phone_blind_index': ['S2', 'hashed', 'HMAC blind index (contact-phone purpose) for phone lookup (D-2862)'],
+  'public.users.is_internal_contact_domain': ['O1', 'plaintext-justified', 'Server-derived operational boolean for the existing internal contact-domain exclusion; caller-specific placeholder ID predicates remain separate; contains no contact identifier. NULL means unclassified pending verified backfill.'],
   'public.users.email': ['S2', 'plaintext-debt', 'phase2-contact: dual-write leg 1 live (D-3100), every writer persists email_encrypted + email_blind_index with plaintext; leg 2 migrates reads, then plaintext drops after sweeper proof'],
   'public.users.phone': ['S2', 'plaintext-debt', 'phase2-contact: dual-write leg 1 live (D-3100), every writer persists phone_encrypted + phone_blind_index with plaintext; leg 2 migrates reads, then plaintext drops after sweeper proof'],
   'public.users.password_hash': ['S1', 'hashed', 'bcrypt cost 12'],

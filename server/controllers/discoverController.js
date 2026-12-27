@@ -1063,7 +1063,7 @@ exports.runDiscoverDigestTick = async ({ fence, limit = 100 } = {}) => {
   const digestDb = fence?.db || pool;
   const batchLimit = Math.min(200, Math.max(1, parseInt(limit, 10) || 100));
   const { rows: alerts } = await digestDb.query(
-    `SELECT a.*, u.email, u.first_name
+    `SELECT a.*, u.first_name
      FROM discover_search_alerts a
      JOIN users u ON u.id = a.user_id AND u.is_active = TRUE
      WHERE a.last_checked_at IS NULL OR a.last_checked_at < NOW() - INTERVAL '1 day'

@@ -15,6 +15,9 @@
  *    dispute is never silently forfeited.
  */
 
+const { userContactRead } = require('../security/userContactRead');
+const PAYER_CONTACT = [{alias:'cu',prefix:'evidence_payer',fields:{email:'customer_email'},deleted:'null'}];
+const ORDER_CONTACT = [{alias:'u',prefix:'evidence_customer',fields:{email:'customer_email'},deleted:'null'}];
 const db = require('../db');
 const logger = require('../utils/logger');
 const { withTransaction } = require('../utils/transaction');
@@ -101,7 +104,7 @@ async function buildEvidence(chargeback, runner = db) {
             j.title, j.description, j.status AS job_status, j.completed_at,
             j.completion_confirmed_at, j.started_at, j.scheduled_start_at,
             j.location_city, j.location_state,
-            cu.email AS customer_email, cu.first_name AS customer_first, cu.last_name AS customer_last,
+            ${userContactRead.projectJoined(PAYER_CONTACT)}, cu.first_name AS customer_first, cu.last_name AS customer_last,
             hu.first_name AS helper_first, hu.last_name AS helper_last
        FROM payments p
        LEFT JOIN jobs j ON j.id = p.job_id
@@ -114,7 +117,7 @@ async function buildEvidence(chargeback, runner = db) {
   );
   if (payment) {
     snapshot.sources.push({ type: 'job_payment', paymentId: payment.id, jobId: payment.job_id });
-    evidence.customer_email_address = clip(payment.customer_email);
+    evidence.customer_email_address = clip(userContactRead.hydrateJoined(payment,PAYER_CONTACT).customer_email);
     evidence.customer_name = clip([payment.customer_first, payment.customer_last].filter(Boolean).join(' '));
     evidence.product_description = clip(`Local service job: ${payment.title || 'job'}. ${payment.description || ''}`);
     evidence.service_date = isoDate(payment.completed_at || payment.started_at || payment.scheduled_start_at) || undefined;
@@ -143,8 +146,8 @@ async function buildEvidence(chargeback, runner = db) {
   } else {
     const { rows: [order] } = await runner.query(
       `SELECT fo.id, fo.status, fo.created_at, fo.handed_off_at, fo.total_cents, fo.currency_code,
-              fo.guest_name, fo.guest_email, fo.fulfillment_type,
-              u.email AS customer_email, u.first_name, u.last_name,
+              fo.guest_name, fo.guest_email, fo.fulfillment_type,${userContactRead.encrypted ? ' fo.customer_id,' : ''}
+              ${userContactRead.projectJoined(ORDER_CONTACT)}, u.first_name, u.last_name,
               r.display_name AS restaurant_name
          FROM food_orders fo
          LEFT JOIN users u ON u.id = fo.customer_id
@@ -155,7 +158,7 @@ async function buildEvidence(chargeback, runner = db) {
     );
     if (order) {
       snapshot.sources.push({ type: 'food_order', orderId: order.id });
-      evidence.customer_email_address = clip(order.customer_email || order.guest_email);
+      evidence.customer_email_address = clip(userContactRead.encrypted ? (order.customer_id == null ? order.guest_email : userContactRead.hydrateJoined(order, ORDER_CONTACT).customer_email) : order.customer_email || order.guest_email);
       evidence.customer_name = clip([order.first_name, order.last_name].filter(Boolean).join(' ') || order.guest_name);
       evidence.product_description = clip(`Food order #${order.id} from ${order.restaurant_name || 'a restaurant'} (${order.fulfillment_type || 'order'}).`);
       evidence.service_date = isoDate(order.handed_off_at || order.created_at) || undefined;

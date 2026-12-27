@@ -38,6 +38,7 @@
  * the plaintext to the new admin out of band.
  */
 
+const { userContactRead: contactRead } = require('../security/userContactRead');
 const bcrypt = require('bcrypt');
 const pool = require('../db');
 const { AppError } = require('../middleware/errorHandler');
@@ -246,7 +247,8 @@ async function createRequest({ actionType, payload, requestedBy, req }) {
 
 async function executeCreate(client, payload, { makerId, approverId, selfApproved, req }) {
   const { email, first_name, last_name, role, password_hash } = payload;
-  const existing = await client.query('SELECT id FROM users WHERE email = $1', [email]);
+  const lookup = contactRead.emailLookup(email);
+  const existing = await client.query(`SELECT id FROM users WHERE ${lookup.where}`, lookup.params);
   if (existing.rows.length) {
     fail('Email already in use.', 'admin_account_request_target_taken', 409);
   }
@@ -255,7 +257,7 @@ async function executeCreate(client, payload, { makerId, approverId, selfApprove
     `INSERT INTO users (email, password_hash, first_name, last_name, role, is_active, email_verified,
                         id, email_encrypted, email_blind_index)
      VALUES ($1, $2, $3, $4, $5, true, true, $6, $7, $8)
-     RETURNING id, email, first_name, last_name, role, is_active, created_at`,
+     RETURNING id, ${contactRead.project(['email'])}, first_name, last_name, role, is_active, created_at`,
     [contact.email, password_hash, String(first_name).trim(), String(last_name).trim(), role,
       contact.id, contact.email_encrypted, contact.email_blind_index]
   );
@@ -269,17 +271,17 @@ async function executeCreate(client, payload, { makerId, approverId, selfApprove
     after: { email, role, requested_by: makerId, self_approved: selfApproved },
     req,
   });
-  return rows[0];
+  return contactRead.hydrate(rows[0], ['email']);
 }
 
 async function executeEnable(client, payload, { makerId, approverId, selfApproved, req }) {
   const { rows } = await client.query(
-    "SELECT id, role, is_active, email FROM users WHERE id = $1 AND role IN ('admin', 'super_admin')",
+    `SELECT id, role, is_active, ${contactRead.project(['email'])} FROM users WHERE id = $1 AND role IN ('admin', 'super_admin')${contactRead.encrypted ? ' AND deleted_at IS NULL' : ''}`,
     [payload.user_id]
   );
   if (!rows.length) fail('Admin account not found.', 'admin_account_request_target_missing', 404);
   if (rows[0].is_active) fail('Admin account is already enabled.', 'admin_account_request_target_state', 409);
-  const target = rows[0];
+  const target = contactRead.hydrate(rows[0], ['email']);
   await client.query(
     'UPDATE users SET is_active = true, updated_at = NOW() WHERE id = $1 AND is_active = false',
     [target.id]
@@ -300,7 +302,7 @@ async function executeEnable(client, payload, { makerId, approverId, selfApprove
 
 async function executeRestore(client, payload, { makerId, approverId, selfApproved, req }) {
   const { rows } = await client.query(
-    'SELECT id, role, email, deleted_at, deletion_scheduled_at, deletion_type, deletion_finalized_at FROM users WHERE id::text = $1',
+    `SELECT id, role, ${contactRead.encrypted ? '' : 'email, '}deleted_at, deletion_scheduled_at, deletion_type, deletion_finalized_at FROM users WHERE id::text = $1`,
     [String(payload.user_id)]
   );
   if (!rows.length) fail('User not found.', 'admin_account_request_target_missing', 404);
@@ -323,7 +325,8 @@ async function executeRestore(client, payload, { makerId, approverId, selfApprov
   // The reinstatement helper lives in the controller module; require it
   // lazily so the service stays decoupled from the controller.
   const { reinstateAfterPendingAdminDeletion } = require('../controllers/superAdminController');
-  await reinstateAfterPendingAdminDeletion(target.id, client);
+  const restored = await reinstateAfterPendingAdminDeletion(target.id, client, { adminRestoreApproved: true });
+  if (contactRead.encrypted) target.email = restored.email;
   await logAdminAction({
     client,
     adminId: approverId,
@@ -339,9 +342,9 @@ async function executeRestore(client, payload, { makerId, approverId, selfApprov
 }
 
 async function executePromote(client, payload, { makerId, approverId, selfApproved, req }) {
-  const { rows: before } = await client.query('SELECT id, role, email FROM users WHERE id = $1', [payload.user_id]);
+  const { rows: before } = await client.query(`SELECT id, role, ${contactRead.project(['email'])} FROM users WHERE id = $1${contactRead.encrypted ? ' AND deleted_at IS NULL' : ''}`, [payload.user_id]);
   if (!before.length) fail('User not found.', 'admin_account_request_target_missing', 404);
-  const target = before[0];
+  const target = contactRead.hydrate(before[0], ['email']);
   if (['admin', 'super_admin'].includes(target.role)) {
     fail('User is already an admin.', 'admin_account_request_target_state', 409);
   }
@@ -367,9 +370,9 @@ async function executePromote(client, payload, { makerId, approverId, selfApprov
 }
 
 async function executePromoteToSuperAdmin(client, payload, { makerId, approverId, selfApproved, req }) {
-  const { rows: before } = await client.query('SELECT id, role, email FROM users WHERE id = $1', [payload.user_id]);
+  const { rows: before } = await client.query(`SELECT id, role, ${contactRead.project(['email'])} FROM users WHERE id = $1${contactRead.encrypted ? ' AND deleted_at IS NULL' : ''}`, [payload.user_id]);
   if (!before.length) fail('User not found.', 'admin_account_request_target_missing', 404);
-  const target = before[0];
+  const target = contactRead.hydrate(before[0], ['email']);
   if (target.role === 'super_admin') {
     fail('User is already a super_admin.', 'admin_account_request_target_state', 409);
   }
@@ -408,11 +411,11 @@ async function assertNotLastActiveSuperAdmin(client, targetId) {
 
 async function executeDisableSuperAdmin(client, payload, { makerId, approverId, selfApproved, req }) {
   const { rows } = await client.query(
-    "SELECT id, role, email, is_active FROM users WHERE id = $1 AND role = 'super_admin'",
+    `SELECT id, role, ${contactRead.project(['email'])}, is_active FROM users WHERE id = $1 AND role = 'super_admin'${contactRead.encrypted ? ' AND deleted_at IS NULL' : ''}`,
     [payload.user_id]
   );
   if (!rows.length) fail('Super-admin account not found.', 'admin_account_request_target_missing', 404);
-  const target = rows[0];
+  const target = contactRead.hydrate(rows[0], ['email']);
   if (!target.is_active) fail('Super-admin account is already disabled.', 'admin_account_request_target_state', 409);
   await assertNotLastActiveSuperAdmin(client, target.id);
   const { disableAdminAccountInTransaction } = require('./adminAccountLifecycle');
@@ -428,9 +431,9 @@ async function executeDisableSuperAdmin(client, payload, { makerId, approverId, 
 }
 
 async function executeDemoteSuperAdmin(client, payload, { makerId, approverId, selfApproved, req }) {
-  const { rows: before } = await client.query('SELECT id, role, email FROM users WHERE id = $1', [payload.user_id]);
+  const { rows: before } = await client.query(`SELECT id, role, ${contactRead.project(['email'])} FROM users WHERE id = $1${contactRead.encrypted ? ' AND deleted_at IS NULL' : ''}`, [payload.user_id]);
   if (!before.length) fail('User not found.', 'admin_account_request_target_missing', 404);
-  const target = before[0];
+  const target = contactRead.hydrate(before[0], ['email']);
   if (target.role !== 'super_admin') {
     fail('Demote approval only applies to super-admin accounts.', 'admin_account_request_invalid', 400);
   }
@@ -691,12 +694,13 @@ async function cancelRequest({ requestId, requesterId, req }) {
   return serialize(row);
 }
 
+const ADMIN_REQUEST_CONTACTS = [{ alias: 'req', prefix: 'requester', fields: { email: 'requested_by_email' }, deleted: 'null' }, { alias: 'dec', prefix: 'decider', fields: { email: 'decided_by_email' }, deleted: 'null' }];
+
 async function listRequests({ limit = 50 } = {}) {
   const capped = Math.max(1, Math.min(parseInt(limit, 10) || 50, 100));
   const { rows } = await pool.query(
     `SELECT r.*,
-            req.email AS requested_by_email,
-            dec.email AS decided_by_email
+            ${contactRead.projectJoined(ADMIN_REQUEST_CONTACTS)}
        FROM admin_account_requests r
        JOIN users req ON req.id = r.requested_by
        LEFT JOIN users dec ON dec.id = r.decided_by
@@ -705,7 +709,7 @@ async function listRequests({ limit = 50 } = {}) {
     [capped]
   );
   const superAdminCount = await countActiveSuperAdmins(pool);
-  return { requests: rows.map(serialize), active_super_admin_count: superAdminCount };
+  return { requests: rows.map(row => serialize(contactRead.hydrateJoined(row, ADMIN_REQUEST_CONTACTS))), active_super_admin_count: superAdminCount };
 }
 
 async function hashTemporaryPassword(temporaryPassword) {

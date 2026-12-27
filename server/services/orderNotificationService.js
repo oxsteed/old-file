@@ -1,3 +1,4 @@
+const { userContactRead: contactRead } = require('../security/userContactRead');
 const logger = require('../utils/logger');
 const { maskEmail } = require('../utils/directQuote');
 const escapeHtml = require('../utils/escapeHtml');
@@ -253,16 +254,16 @@ function fulfillmentDetails(order, copy, language) {
 
 async function fetchOrder(orderId, statusFilter = null) {
   const { rows } = await pool.query(
-    `SELECT mo.*, u.email, u.first_name, u.preferred_language,
+    `SELECT mo.*, ${contactRead.project(['email'], 'u')}, u.first_name, u.preferred_language,
             (SELECT mt.currency FROM marketplace_transactions mt
               WHERE mt.order_id = mo.id
               ORDER BY mt.created_at DESC LIMIT 1) AS currency
        FROM marketplace_orders mo
        JOIN users u ON mo.customer_id = u.id
-      WHERE mo.id = $1 ${statusFilter ? 'AND mo.status = $2' : ''}`,
+      WHERE mo.id = $1 ${statusFilter ? 'AND mo.status = $2' : ''}${contactRead.encrypted ? ' AND u.deleted_at IS NULL' : ''}`,
     statusFilter ? [orderId, statusFilter] : [orderId]
   );
-  return rows[0] || null;
+  return contactRead.hydrate(rows[0], ['email'], { rowId: rows[0]?.customer_id }) || null;
 }
 
 async function sendOrderEmail({ order, subject, rendered, idempotencyKey, logLabel }) {

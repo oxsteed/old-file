@@ -1,3 +1,5 @@
+const { userContactRead } = require('../security/userContactRead');
+const RETURN_CUSTOMER_CONTACT = [{ alias: 'u', prefix: 'return_customer', fields: { email: 'customer_email' }, deleted: 'null' }];
 const pool = require('../db');
 const logger = require('../utils/logger');
 const { AppError } = require('../middleware/errorHandler');
@@ -568,7 +570,7 @@ const listCartReturnRequests = async (req, res, next) => {
     const { rows } = await pool.query(
       `SELECT r.*, mo.status AS order_status, mo.total_cents AS order_total_cents,
               mo.cart_id AS cart_id,
-              u.email AS customer_email, u.first_name AS customer_first_name,
+              ${userContactRead.projectJoined(RETURN_CUSTOMER_CONTACT)}, u.first_name AS customer_first_name,
               u.last_name AS customer_last_name
          FROM order_return_requests r
          JOIN marketplace_orders mo ON mo.id = r.order_id
@@ -598,7 +600,7 @@ const listCartReturnRequests = async (req, res, next) => {
         cartId: r.cart_id,
         customerId: r.user_id,
         customerName: `${r.customer_first_name || ''} ${r.customer_last_name || ''}`.trim(),
-        customerEmail: r.customer_email,
+        customerEmail: userContactRead.hydrateJoined(r, RETURN_CUSTOMER_CONTACT).customer_email,
         reason: r.reason,
         status: r.status,
         adminNote: r.admin_note,

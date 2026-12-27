@@ -1,4 +1,5 @@
 'use strict';
+const {userContactRead: contactRead}=require('../../security/userContactRead');
 
 // Applying, withdrawing and the employer pipeline (careers spec §4.2,
 // §4.4, §7; fixes C-02, C-03, C-07, C-08, C-09, C-13, C-14, C-15).
@@ -22,6 +23,7 @@ const { locationsInScope } = require('./access');
 const DAILY_APPLY_LIMIT = 20;
 const GUEST_EMAIL_DAILY_LIMIT = 3;
 const GUEST_IP_DAILY_LIMIT = 10;
+const { insertGuestRequest, readPayload } = require('../../security/careerGuestApplicationPayload');
 const GUEST_TOKEN_TTL_HOURS = 24;
 
 function employerName(opening) {
@@ -117,10 +119,12 @@ async function applyAsUser(db, { opening, user, body, req }) {
   // anything is written; the outcome is stored after the insert.
   const screen = await screeners().evaluateAnswers(db, opening.id, body.screener_answers);
 
-  const { rows: [account] } = await db.query(
-    'SELECT id, email, first_name, last_name, phone, preferred_language FROM users WHERE id = $1',
+  const { rows: [rawAccount] } = await db.query(
+    contactRead.encrypted ? `SELECT id, first_name, last_name, ${contactRead.project(['email','phone'])}, preferred_language FROM users WHERE id = $1 AND deleted_at IS NULL` : 'SELECT id, email, first_name, last_name, phone, preferred_language FROM users WHERE id = $1',
     [user.id]
   );
+  if (contactRead.encrypted && !rawAccount) throw new AppError('Account not found',404,'not_found');
+  const account = contactRead.hydrate(rawAccount, ['email','phone']);
   const { rows: [profile] } = await db.query(
     'SELECT headline, summary, skill_codes, languages, desired_roles, visibility, resume_storage_key FROM career_profiles WHERE user_id = $1',
     [user.id]
@@ -246,11 +250,8 @@ async function startGuestApplication(db, { opening, body, ipHash, sendEmail }) {
     screener: screen.answers ? screen : null,
   };
   const locale = normalizeLocale(body.locale);
-  await db.query(
-    `INSERT INTO career_guest_apply_requests (opening_id, email, token_hash, ip_hash, payload, locale, expires_at)
-     VALUES ($1, $2, $3, $4, $5, $6, NOW() + make_interval(hours => $7::int))`,
-    [opening.id, email, hashToken(token), ipHash, JSON.stringify(payload), locale, GUEST_TOKEN_TTL_HOURS]
-  );
+  await insertGuestRequest(db, { openingId: opening.id, email, tokenHash: hashToken(token),
+    ipHash, payload, locale, ttlHours: GUEST_TOKEN_TTL_HOURS });
   await sendEmail({ to: email, token, locale, opening });
   return { sent: true, expiresInHours: GUEST_TOKEN_TTL_HOURS };
 }
@@ -264,7 +265,7 @@ async function confirmGuestApplication(db, { opening, token }) {
   if (!request || new Date(request.expires_at) < new Date()) throw new AppError('This link has expired. Start again.', 410, 'guest_token_expired');
   if (request.confirmed_at) return { application_id: request.application_id, replayed: true };
   if (!opening.is_accepting || !opening.allow_guest_applications) throw new AppError('This role is not accepting applications', 404, 'not_found');
-  const p = request.payload;
+  const p = readPayload(request.payload, request.id);
   const applicantNumber = await nextApplicantNumber(db, opening.id);
   let application;
   try {

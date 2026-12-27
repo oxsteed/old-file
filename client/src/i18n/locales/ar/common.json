@@ -5966,6 +5966,7 @@
   },
   "adminUsers": {
     "list": {
+      "exactContactSearchPlaceholder": "الاسم أو المعرّف، البريد الإلكتروني أو الهاتف الكامل",
       "allVerified": "كل التحقق"
     }
   },
@@ -9307,6 +9308,12 @@
   "businessRoleDashboard": {
     "pendingWorkspaces": "مساحات العمل المعلّقة",
     "pendingWorkspacesHint": "هذه العضويات قيد الانتظار. افتح مركز الأعمال للتحقق من حالتها؛ لا تمنحك الوصول إلى مساحات العمل بعد."
+  },
+  "adminMessages": {
+    "exactContactSearchPlaceholder": "الاسم أو المعرّف، البريد الإلكتروني الكامل"
+  },
+  "adminSearch": {
+    "exactContactSearchPlaceholder": "ابحث بالنص أو المعرّف أو البريد الإلكتروني أو الهاتف الكامل"
   },
   "privacyErasureVerify": {
     "title": "التحقق من طلب حذف البيانات",

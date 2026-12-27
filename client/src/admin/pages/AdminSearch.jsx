@@ -694,8 +694,8 @@ export default function AdminSearch() {
             onQueryChange={handleQueryChange}
             onSelect={handleSuggestionSelect}
             recentsKey="oxsteed_admin_search_recents"
-            placeholder={t('adminSearch.searchPlaceholder')}
-            ariaLabel={t('adminSearch.searchPlaceholder')}
+            placeholder={t(results?.contact_search?.mode === 'exact_email_phone' ? 'adminSearch.exactContactSearchPlaceholder' : 'adminSearch.searchPlaceholder')}
+            ariaLabel={t(results?.contact_search?.mode === 'exact_email_phone' ? 'adminSearch.exactContactSearchPlaceholder' : 'adminSearch.searchPlaceholder')}
           />
         </div>
         <button

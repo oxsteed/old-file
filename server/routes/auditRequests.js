@@ -38,6 +38,12 @@
  *   immediately.
  */
 
+const { userContactRead } = require('../security/userContactRead');
+const AUDITOR_CONTACT = [{alias:'u',prefix:'audit_share',fields:{email:'auditor_email'},deleted:'null'}];
+function hydrateShare(row) {
+  const safe=userContactRead.hydrateJoined(row,AUDITOR_CONTACT);
+  return userContactRead.encrypted ? {...safe,auditor_name:safe.auditor_name || safe.auditor_email} : safe;
+}
 const express = require('express');
 const crypto = require('crypto');
 
@@ -234,8 +240,8 @@ function shareView(row) {
 // The auditor's display name/email for a share row, joined from users.
 // The join is LEFT: a deleted auditor still lists under their id.
 const SHARE_AUDITOR_JOIN = `
-  SELECT s.*, u.email AS auditor_email,
-         COALESCE(NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), ''), u.email) AS auditor_name
+  SELECT s.*, ${userContactRead.projectJoined(AUDITOR_CONTACT)},
+         COALESCE(NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), ''), ${userContactRead.encrypted ? 'NULL' : 'u.email'}) AS auditor_name
     FROM audit_request_shares s
     LEFT JOIN users u ON u.id = s.auditor_user_id`; 
 
@@ -724,7 +730,7 @@ function createAuditRequestsRouter({ storage = defaultStorage, notifyStaff = not
         `${SHARE_AUDITOR_JOIN} WHERE s.id = $1`,
         [row.id],
       );
-      res.status(201).json({ share: shareView(joined || row) });
+      res.status(201).json({ share: shareView(joined ? hydrateShare(joined) : row) });
     } catch (error) { next(error); }
   });
 
@@ -742,17 +748,22 @@ function createAuditRequestsRouter({ storage = defaultStorage, notifyStaff = not
       const q = String(req.query.q || '').trim();
       if (q.length < 3) return res.json({ candidates: [] });
       const like = `%${q.replace(/[%_\\]/g, (char) => `\\${char}`)}%`;
+      const params = [like,request.requested_by];
+      const exact = userContactRead.exactSearch(q,{param:3,fields:['email']});
+      const clauses = ['first_name ILIKE $1','last_name ILIKE $1',"(first_name || ' ' || last_name) ILIKE $1"];
+      if (userContactRead.encrypted) { clauses.push(...exact.clauses);params.push(...exact.params); }
+      else { clauses.unshift('email ILIKE $1');params.push(q); }
+      const sort = userContactRead.encrypted
+        ? (exact.clauses.length ? `CASE WHEN (${exact.clauses.join(' OR ')}) THEN 0 ELSE 1 END, ` : '')+'LOWER(first_name), LOWER(last_name), id'
+        : 'CASE WHEN lower(email) = lower($3) THEN 0 ELSE 1 END, email ASC';
       const { rows } = await pool.query(
-        `SELECT id, first_name, last_name, email FROM users
+        `SELECT id, first_name, last_name, ${userContactRead.project(['email'])} FROM users
           WHERE is_active = TRUE AND deleted_at IS NULL AND id <> $2
-            AND (email ILIKE $1 OR first_name ILIKE $1 OR last_name ILIKE $1
-                 OR (first_name || ' ' || last_name) ILIKE $1)
-          ORDER BY CASE WHEN lower(email) = lower($3) THEN 0 ELSE 1 END, email ASC
-          LIMIT 8`,
-        [like, request.requested_by, q],
-      );
+            AND (${clauses.join(' OR ')})
+          ORDER BY ${sort}
+          LIMIT 8`,params);
       res.json({
-        candidates: rows.map((row) => ({
+        candidates: rows.map(row=>userContactRead.hydrate(row,['email'])).map((row) => ({
           id: row.id,
           name: [row.first_name, row.last_name].filter(Boolean).join(' ') || row.email,
           email: row.email,
@@ -770,7 +781,7 @@ function createAuditRequestsRouter({ storage = defaultStorage, notifyStaff = not
         `${SHARE_AUDITOR_JOIN} WHERE s.audit_request_id = $1 ORDER BY s.created_at DESC, s.id DESC`,
         [request.id],
       );
-      res.json({ shares: rows.map(shareView) });
+      res.json({ shares: rows.map(row => shareView(hydrateShare(row))) });
     } catch (error) { next(error); }
   });
 
@@ -967,17 +978,18 @@ function createAuditRequestsRouter({ storage = defaultStorage, notifyStaff = not
           [candidate.id],
         );
         if (!row || row.revoked_at || row.accepted_by
+          || (userContactRead.encrypted && (row.email !== normalized || row.token_hash !== candidate.token_hash))
           || new Date(row.expires_at).getTime() <= Date.now()) {
           throw invitationInvalid();
         }
         const { rows: [account] } = await client.query(
-          'SELECT id, email, is_active FROM users WHERE id = $1 AND deleted_at IS NULL',
+          `SELECT id, ${userContactRead.project(['email'])}, is_active FROM users WHERE id = $1 AND deleted_at IS NULL${userContactRead.encrypted ? ' FOR SHARE' : ''}`,
           [req.user.id],
         );
         if (!account || !account.is_active) {
           throw new AppError('The signed-in account is not active', 403, 'audit_invitation_account_inactive');
         }
-        if (String(account.email).toLowerCase() !== normalized) {
+        if (String(userContactRead.hydrate(account,['email']).email).toLowerCase() !== normalized) {
           throw new AppError(
             'Sign in with the invited email address to accept this invitation',
             403, 'audit_invitation_email_mismatch',

@@ -1,3 +1,4 @@
+const { userContactRead: contactRead, stripUserContactMetadata } = require('../security/userContactRead');
 const db                = require('../db');
 const crypto            = require('crypto');
 const logger            = require('../utils/logger');
@@ -309,7 +310,7 @@ exports.sendNotification = async ({
     }
     // Get user prefs
     const { rows: prefRows } = await db.query(`
-      SELECT np.*, u.email, u.first_name, u.is_banned,
+      SELECT np.*, ${contactRead.project(['email'], 'u')}, u.first_name, u.is_banned,
              u.preferred_language,
              -- Item 12: per-type opt-outs ride this same query (json_agg), so
              -- prefAllows checks them with zero extra round-trips.
@@ -322,8 +323,8 @@ exports.sendNotification = async ({
     `, [userId]);
     if (!prefRows.length) return { success: false, reason: 'user_not_found', delivered: { inApp: false, push: false, email: false, emailQueued: false } };
 
-    const prefs     = prefRows[0];
-    const userEmail = prefs.email;
+    const prefs     = stripUserContactMetadata(prefRows[0]);
+    let userEmail = contactRead.encrypted ? null : prefs.email;
     const firstName = prefs.first_name;
     const isBanned  = !!prefs.is_banned;
     // Native tokens are delivered by mobilePushService from mobile_push_tokens.
@@ -735,11 +736,22 @@ exports.sendNotification = async ({
       if (!emailTypes.includes(type)) emailTypes.push(type);
       transactionalEmailTypes.add(type);
     }
-    const emailAllowed = emailChannel && userEmail && emailTypes.includes(type)
+    const emailEligible = emailChannel && emailTypes.includes(type)
       && (transactionalEmailTypes.has(type)
         ? true
         : !emailPrefOff && prefs.email_notifications !== false)
       && !(unsubscribedAll && !transactionalEmailTypes.has(type));
+    if (contactRead.encrypted && emailEligible && !notificationRow?.is_email_sent && (transactionalEmailTypes.has(type) || String(prefs.email_frequency || 'real-time') !== 'off')) {
+      try {
+        userEmail = contactRead.hydrate(prefRows[0], ['email'], { rowId: userId }).email;
+      } catch (err) {
+        // In-app/push are already independently persisted. Do not mark
+        // the outbox email sent or pretend an eligible recipient opted out.
+        return { success: false, error: err.message, notificationId: notifId,
+          delivered: { inApp: notificationRow != null, push: pushDelivered, email: false, emailQueued: false } };
+      }
+    }
+    const emailAllowed = emailEligible && userEmail;
     // P2-8-F04: honor the user's email_frequency. The digest batch was the
     // only reader, so 'off' did not stop realtime mail and 'daily'/'weekly'
     // never received anything (nothing populated the digest queue).

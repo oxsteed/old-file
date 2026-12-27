@@ -3,6 +3,8 @@
  * Public enforcement policies, user status checks, and appeal management
  */
 
+const { userContactRead } = require('../security/userContactRead');
+const APPEAL_CONTACT = [{alias:'u',prefix:'appeal',fields:{email:'user_email'},deleted:'null'}];
 const pool = require('../db');
 const logger = require('../utils/logger');
 const { AppError } = require('../middleware/errorHandler');
@@ -365,7 +367,7 @@ exports.listAppeals = async (req, res, next) => {
     const { rows } = await pool.query(`
       SELECT a.*, e.action_type, e.reason AS enforcement_reason,
              (e.issued_by IS NULL OR e.issued_by <> $${params.length}::uuid) AS can_decide,
-             u.first_name || ' ' || u.last_name AS user_name, u.email AS user_email,
+             u.first_name || ' ' || u.last_name AS user_name, ${userContactRead.projectJoined(APPEAL_CONTACT)},
              r.first_name || ' ' || r.last_name AS reviewed_by_name
         FROM enforcement_appeals a
         JOIN enforcement_actions e ON a.enforcement_id = e.id
@@ -375,7 +377,7 @@ exports.listAppeals = async (req, res, next) => {
         ORDER BY a.submitted_at DESC
         LIMIT $${params.length - 2} OFFSET $${params.length - 1}
     `, params);
-    res.json({ success: true, data: rows });
+    res.json({ success: true, data: rows.map(row => userContactRead.hydrateJoined(row, APPEAL_CONTACT)) });
   } catch (err) {
     next(err);
   }

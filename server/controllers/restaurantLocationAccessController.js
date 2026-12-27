@@ -1,5 +1,9 @@
 'use strict';
 
+const { userContactRead: contactRead } = require('../security/userContactRead');
+const MEMBER_CONTACT = [{ alias: 'u', prefix: 'member', fields: { email: 'email' }, deleted: 'null' }];
+
+
 const pool = require('../db');
 const { AppError } = require('../middleware/errorHandler');
 const { resolveRestaurantAccess } = require('../services/scopeModel');
@@ -65,12 +69,12 @@ exports.list = async (req, res, next) => {
       ),
       pool.query(
         `SELECT bm.id AS membership_id, bm.member_id, bm.role, bm.status,
-                u.email, u.first_name, u.last_name
+                ${contactRead.encrypted ? contactRead.projectJoined(MEMBER_CONTACT) : 'u.email'}, u.first_name, u.last_name
            FROM business_members bm
            LEFT JOIN users u ON u.id = bm.member_id
           WHERE bm.business_id = $1 AND bm.status = 'active'
             AND bm.member_id IS NOT NULL
-          ORDER BY u.last_name NULLS LAST, u.first_name NULLS LAST, u.email ASC`,
+          ORDER BY u.last_name NULLS LAST, u.first_name NULLS LAST, ${contactRead.encrypted ? 'bm.id ASC' : 'u.email ASC'}`,
         [restaurant.business_id]
       ),
       pool.query(
@@ -83,7 +87,7 @@ exports.list = async (req, res, next) => {
         [restaurant.id, restaurant.business_id]
       ),
     ]);
-    res.json({ locations, members, assignments });
+    res.json({ locations, members: members.map(row => contactRead.hydrateJoined(row, MEMBER_CONTACT)), assignments });
   } catch (error) {
     next(error);
   }

@@ -168,3 +168,20 @@ without ciphertext/plaintext fallback, owner verify/rotate, explicit
 proven historical redaction, ordinary soft-delete retained, actual
 erasure-trigger lease revocation and parent cascade. Mock notification
 sender only, no real dispatch or provider network.
+
+## Contact-read integration checkpoint
+
+Reconciled independently with protected default 43c990907 (#1482),
+including existing strict contact reader and additive internal-system
+classification migration. Both independently gated projections/authenticated
+hydration are preserved in the shared admin conversation list and
+break-glass detail; no shared metadata is returned. Synthetic combined
+strict admin route exercises both encrypted counterpart contact and
+latest message, including wrong contact/body bindings and no partial
+response. Five newly inventoried user-query candidates (primary,
+edit-history, scheduled and outbox encryption helpers plus notification
+access) only query primary IDs/erasure flags and authorized membership;
+none read email or phone. Exact contact review queue 554 candidates,
+zero unreviewed. Cumulative merged registry now 20,775 columns,
+1,683 tables, 551 JSONB, 51 encrypted, 5,613 unchanged debt. The earlier
+20,774 count describes the isolated stack before #1482.

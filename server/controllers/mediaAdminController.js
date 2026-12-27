@@ -1,4 +1,6 @@
 'use strict';
+const { userContactRead } = require('../security/userContactRead');
+const SUGGESTION_CONTACT = [{ alias: 'u', prefix: 'suggestion', fields: { email: 'requester_email' }, deleted: 'null' }];
 const crypto = require('crypto');
 const mediaSafety = require('../services/mediaSafetyPolicy');
 const { verifiedActorSql } = require('../services/mediaPublisherPolicy');
@@ -431,7 +433,7 @@ async function listCounterNotices(req, res) {
   try {
     const { rows } = await pool.query(
       `SELECT n.id, n.post_id, n.reference, n.statement, n.recorded_by, n.recorded_at,
-              COALESCE(NULLIF(TRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''), u.email) AS recorded_by_name
+              COALESCE(NULLIF(TRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''), ${userContactRead.encrypted ? "'OxSteed member'" : 'u.email'}) AS recorded_by_name
          FROM media_counter_notices n
          LEFT JOIN users u ON u.id = n.recorded_by
         WHERE n.post_id = $1
@@ -551,15 +553,18 @@ async function listCommunitySuggestions(req, res) {
   try {
     const status = ['pending', 'approved', 'rejected'].includes(req.query.status) ? req.query.status : 'pending';
     const { rows } = await pool.query(
-      `SELECT s.*, COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''), u.email) AS requester_name,
-              u.email AS requester_email
+      `SELECT s.*, COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''), ${userContactRead.encrypted ? 'NULL' : 'u.email'}) AS requester_name,
+              ${userContactRead.projectJoined(SUGGESTION_CONTACT)}
          FROM media_community_suggestions s
          JOIN users u ON u.id = s.requested_by
         WHERE s.status = $1
         ORDER BY s.created_at ASC
         LIMIT 100`, [status]
     );
-    return res.json({ suggestions: rows });
+    return res.json({ suggestions: rows.map(row => {
+      const safe = userContactRead.hydrateJoined(row, SUGGESTION_CONTACT);
+      return userContactRead.encrypted ? { ...safe, requester_name: safe.requester_name || safe.requester_email } : safe;
+    }) });
   } catch (err) {
     logger.error('mediaAdmin.listCommunitySuggestions error', { message: err.message });
     return sendMediaError(res, err, 'Failed to load Space suggestions');

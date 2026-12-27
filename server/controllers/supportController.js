@@ -6,6 +6,9 @@
 //              updateStatus, updatePriority, adminReply, getStats
 
 const db            = require('../db');
+const {userContactRead: contactRead}=require('../security/userContactRead');
+const BOOKING_CONTACT=[{alias:'cu',prefix:'customer',fields:{email:'customer_email'},deleted:'null'},{alias:'hu',prefix:'helper',fields:{email:'helper_email'},deleted:'null'}];
+const TOOL_CONTACT=[{alias:'cu',prefix:'renter',fields:{email:'renter_email'},deleted:'null'},{alias:'ou',prefix:'owner',fields:{email:'owner_email'},deleted:'null'}];
 const logger        = require('../utils/logger');
 const socketService = require('../services/socketService');
 const { sendEmail } = require('../utils/email');
@@ -66,13 +69,13 @@ async function handoffSnapshotSummary(userId, language) {
   async function emailAdminsNewTicket(ticket) {
     try {
       const { rows: admins } = await db.query(
-        `SELECT u.id, u.email, u.first_name, u.role
+        `SELECT u.id, ${contactRead.encrypted ? '' : 'u.email, '}u.first_name, u.role
            FROM users u
            LEFT JOIN admin_notification_prefs p ON p.admin_id = u.id
           WHERE u.role IN ('admin', 'super_admin')
             AND u.is_active = TRUE
             AND u.deleted_at IS NULL
-            AND u.email IS NOT NULL
+            AND ${contactRead.emailPresent('u')}
             AND COALESCE(p.email_notifications, TRUE)
           ORDER BY COALESCE(p.safety_on_call, FALSE) DESC, u.id
           LIMIT $1`,
@@ -81,7 +84,13 @@ async function handoffSnapshotSummary(userId, language) {
       const supportAdmins = [];
       for (const admin of admins) {
         if (admin.role === 'super_admin' || await hasGlobalGrant(admin.id, 'manage_support')) {
-          supportAdmins.push(admin);
+          if (!contactRead.encrypted) supportAdmins.push(admin);
+          else {
+            try {
+              const {rows:[row]}=await db.query(`SELECT id, ${contactRead.project(['email'])} FROM users WHERE id=$1 AND is_active=TRUE AND deleted_at IS NULL`,[admin.id]);
+              if(row) supportAdmins.push({...admin,email:contactRead.hydrate(row,['email']).email});
+            } catch(err) {logger.warn('Support ticket contact unavailable',{userId:admin.id,code:err.code});}
+          }
         }
       }
       // D-2722: branded layout with detail rows. ADM-033 still holds:
@@ -296,11 +305,11 @@ exports.submitSupportRequest = async (req, res, next) => {
       const requestedJobId = String(jobId);
       let gateUserId = req.user?.id || null;
       if (!gateUserId) {
+        const lookup=contactRead.emailLookup(email.trim(),{legacyLower:true,legacyLowerValue:true});
         const { rows: linkRows } = await db.query(
-          'SELECT id FROM users WHERE LOWER(email) = LOWER($1) LIMIT 1',
-          [email.trim()]
+          `SELECT id${contactRead.encrypted?', '+contactRead.project(['email']):''} FROM users WHERE ${lookup.where} LIMIT 1`,lookup.params
         );
-        if (linkRows.length) gateUserId = linkRows[0].id;
+        if (linkRows.length) gateUserId = contactRead.encrypted ? contactRead.hydrate(linkRows[0],['email'],{matchedEmail:email.trim()}).id : linkRows[0].id;
       }
       if (req.user?.id) {
         const { rows: partyRows } = await db.query(
@@ -534,10 +543,10 @@ exports.createChatEscalation = async (req, res, next) => {
       .slice(0, 12000);
 
     const { rows: urows } = await db.query(
-      'SELECT first_name, last_name, email FROM users WHERE id = $1',
+      contactRead.encrypted ? `SELECT id, first_name, last_name, ${contactRead.project(['email'])} FROM users WHERE id = $1 AND deleted_at IS NULL` : 'SELECT first_name, last_name, email FROM users WHERE id = $1',
       [userId]
     );
-    const u = urows[0] || {};
+    const u = contactRead.hydrate(urows[0],['email']) || {};
     // Item 3: the handoff carries the page, a read-only account summary and
     // the screenshot the user attached in chat, so staff never re-ask.
     const pagePath = typeof page === 'string' ? page.slice(0, 200) : null;
@@ -998,7 +1007,7 @@ exports.getSupportBooking = async (req, res) => {
   }
   if (!auth) return undefined;
   try {
-    const { rows: [booking] } = await db.query(
+    let { rows: [booking] } = await db.query(
       `SELECT b.id, b.status, b.service_name, b.description,
               b.requested_date, b.requested_start_time, b.requested_end_time,
               b.service_location, b.created_at, b.updated_at,
@@ -1013,9 +1022,8 @@ exports.getSupportBooking = async (req, res) => {
               b.gross_amount_cents, b.promo_discount_cents,
               b.payment_status, b.refunded_at,
               cu.first_name AS customer_first_name, cu.last_name AS customer_last_name,
-              cu.email AS customer_email,
-              hu.first_name AS helper_first_name, hu.last_name AS helper_last_name,
-              hu.email AS helper_email
+              ${contactRead.projectJoined(BOOKING_CONTACT)},
+              hu.first_name AS helper_first_name, hu.last_name AS helper_last_name
          FROM booking_requests b
          LEFT JOIN users cu ON cu.id = b.customer_id
          LEFT JOIN users hu ON hu.id = b.helper_id
@@ -1045,6 +1053,7 @@ exports.getSupportBooking = async (req, res) => {
       throwOnError: true,
     });
 
+    booking=contactRead.hydrateJoined(booking,BOOKING_CONTACT);
     let appointment = null;
     if (booking.appointment_id) {
       const { rows: [row] } = await db.query(
@@ -1156,15 +1165,14 @@ exports.getSupportToolBooking = async (req, res) => {
   }
   if (!auth) return undefined;
   try {
-    const { rows: [tb] } = await db.query(
+    let { rows: [tb] } = await db.query(
       `SELECT b.id, b.tool_id, b.status, b.start_date, b.end_date,
               b.total_price, b.created_at,
               b.customer_id, b.owner_id,
               t.name AS tool_name, t.category AS tool_category,
               cu.first_name AS renter_first_name, cu.last_name AS renter_last_name,
-              cu.email AS renter_email,
-              ou.first_name AS owner_first_name, ou.last_name AS owner_last_name,
-              ou.email AS owner_email
+              ${contactRead.projectJoined(TOOL_CONTACT)},
+              ou.first_name AS owner_first_name, ou.last_name AS owner_last_name
          FROM tool_rentals_bookings b
          JOIN tool_rentals t ON t.id = b.tool_id
          LEFT JOIN users cu ON cu.id = b.customer_id
@@ -1193,6 +1201,7 @@ exports.getSupportToolBooking = async (req, res) => {
       throwOnError: true,
     });
 
+    tb=contactRead.hydrateJoined(tb,TOOL_CONTACT);
     return res.json({
       toolBooking: {
         id: tb.id,

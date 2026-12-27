@@ -1,4 +1,7 @@
 'use strict';
+const {userContactRead:contactRead}=require('../security/userContactRead');
+const applicantContact=[{alias:'u',prefix:'applicant',fields:{email:'applicant_email'},deleted:'null'}];
+
 
 /**
  * Signup provisioning requests (PR #804 G-4 / G-23 / G-35).
@@ -38,6 +41,7 @@ function isKind(value) {
 
 function formatRow(row, { reviewer = null, scope = null } = {}) {
   if (!row) return null;
+  if(contactRead.encrypted && Object.hasOwn(row,'__uc_applicant_id'))row=contactRead.hydrateJoined(row,applicantContact);
   // D-1034..D-1038 (Group 17 slice 2): ownership and escalation state,
   // plus what this reviewer may do with the row. The client renders the
   // controls only when the flag is true; the server re-checks on every
@@ -583,7 +587,7 @@ async function listQueue({ status = 'pending', kind = null, assigned = null, tea
   }
   params.push(lim + 1);
   const { rows } = await pool.query(
-    `SELECT r.*, u.first_name || ' ' || u.last_name AS applicant_name, u.email AS applicant_email,
+    `SELECT r.*, u.first_name || ' ' || u.last_name AS applicant_name, ${contactRead.projectJoined(applicantContact)},
             NULLIF(TRIM(COALESCE(a.first_name,'') || ' ' || COALESCE(a.last_name,'')), '') AS assigned_reviewer_name
        FROM signup_provisioning_requests r
        LEFT JOIN users u ON u.id = r.user_id
@@ -902,10 +906,10 @@ async function listEligibleReviewers({ reviewerId, id }) {
     throw err(403, 'decision_not_permitted', 'You cannot decide that provisioning kind.');
   }
   const { rows: users } = await pool.query(
-    `SELECT id, first_name, last_name, email, role FROM users
+    `SELECT id, first_name, last_name, ${contactRead.encrypted?'NULL AS email':'email'}, role FROM users
       WHERE role IN ('admin', 'super_admin') AND is_active = TRUE AND deleted_at IS NULL
         AND (is_banned IS NULL OR is_banned = FALSE)
-      ORDER BY first_name, last_name, email`,
+      ORDER BY first_name, last_name, ${contactRead.encrypted?'id':'email'}`,
   );
   const out = [];
   for (const u of users) {
@@ -915,7 +919,7 @@ async function listEligibleReviewers({ reviewerId, id }) {
     if (!target.role) continue;
     if (!triage.visibleProvisioningKinds(target).includes(existingRow.kind)) continue;
     const name = [u.first_name, u.last_name].filter(Boolean).join(' ').trim();
-    out.push({ id: String(u.id), displayName: name || u.email, role: u.role });
+    out.push({ id: String(u.id), displayName: name || (contactRead.encrypted?String(u.id):u.email), role: u.role });
   }
   return { reviewers: out };
 }
@@ -930,7 +934,7 @@ async function listEligibleReviewers({ reviewerId, id }) {
  */
 async function loadJoined(id) {
   const { rows } = await pool.query(
-    `SELECT r.*, u.first_name || ' ' || u.last_name AS applicant_name, u.email AS applicant_email,
+    `SELECT r.*, u.first_name || ' ' || u.last_name AS applicant_name, ${contactRead.projectJoined(applicantContact)},
             NULLIF(TRIM(COALESCE(a.first_name,'') || ' ' || COALESCE(a.last_name,'')), '') AS assigned_reviewer_name,
             NULLIF(TRIM(COALESCE(e.first_name,'') || ' ' || COALESCE(e.last_name,'')), '') AS escalated_by_name,
             NULLIF(TRIM(COALESCE(d.first_name,'') || ' ' || COALESCE(d.last_name,'')), '') AS decided_by_name
@@ -949,7 +953,7 @@ async function loadJoined(id) {
  * history write in the same transaction sees the same snapshot. */
 async function loadJoinedClient(client, id) {
   const { rows } = await client.query(
-    `SELECT r.*, u.first_name || ' ' || u.last_name AS applicant_name, u.email AS applicant_email,
+    `SELECT r.*, u.first_name || ' ' || u.last_name AS applicant_name, ${contactRead.projectJoined(applicantContact)},
             NULLIF(TRIM(COALESCE(a.first_name,'') || ' ' || COALESCE(a.last_name,'')), '') AS assigned_reviewer_name,
             NULLIF(TRIM(COALESCE(e.first_name,'') || ' ' || COALESCE(e.last_name,'')), '') AS escalated_by_name,
             NULLIF(TRIM(COALESCE(d.first_name,'') || ' ' || COALESCE(d.last_name,'')), '') AS decided_by_name
@@ -1832,7 +1836,7 @@ async function listExceptions({ reviewer = null } = {}) {
     [visible],
   );
   const { rows: stalledRows } = await pool.query(
-    `SELECT r.*, u.first_name || ' ' || u.last_name AS applicant_name, u.email AS applicant_email,
+    `SELECT r.*, u.first_name || ' ' || u.last_name AS applicant_name, ${contactRead.projectJoined(applicantContact)},
             COUNT(*) OVER ()::bigint AS total_count
        FROM signup_provisioning_requests r
        LEFT JOIN users u ON u.id = r.user_id

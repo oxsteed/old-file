@@ -1,5 +1,16 @@
 'use strict';
 const primaryMessageEncryption = require('../security/primaryMessageContentEncryption');
+
+const { userContactRead: contactRead } = require('../security/userContactRead');
+const { userEmailBlindIndex } = require('../security/contactFields');
+const ORDER_CUSTOMER_CONTACT = [{ alias: 'u', prefix: 'order_customer', fields: { email: 'registered_customer_email', phone: 'registered_customer_phone' }, deleted: 'null' }];
+function hydrateOrderCustomer(raw) {
+  if (!contactRead.encrypted) return raw;
+  const { registered_customer_email, registered_customer_phone, ...row } = contactRead.hydrateJoined(raw, ORDER_CUSTOMER_CONTACT);
+  row.customer_email = row.guest_email !== null && row.guest_email !== undefined && row.guest_email !== '' ? row.guest_email : registered_customer_email;
+  row.customer_phone = row.guest_phone !== null && row.guest_phone !== undefined && row.guest_phone !== '' ? row.guest_phone : registered_customer_phone;
+  return row;
+}
 const { getLocationScope } = require('../services/restaurantLocationAccessService');
 const runnerTaskFactory = require('../services/runnerTaskFactory');
 const { assertScopedLocation } = require('../services/restaurantStoreBoundary');
@@ -5761,13 +5772,14 @@ exports.createCardPaymentIntent = async (req, res, next) => {
     if (req.user?.id) {
       try {
         const { rows: userRows } = await pool.query(
-          `SELECT stripe_customer_id, email, first_name, last_name FROM users WHERE id = $1`,
+          `SELECT stripe_customer_id, ${contactRead.project(['email'])}${contactRead.encrypted ? ', id' : ''}, first_name, last_name FROM users WHERE id = $1${contactRead.encrypted ? ' AND deleted_at IS NULL' : ''}`,
           [req.user.id]
         );
-        const u = userRows[0];
+        let u = userRows[0];
         if (u) {
           stripeCustomerId = u.stripe_customer_id || null;
           if (!stripeCustomerId) {
+            u = contactRead.hydrate(u, ['email']);
             const customer = await stripe.customers.create({
               email: u.email || undefined,
               name: [u.first_name, u.last_name].filter(Boolean).join(' ') || undefined,
@@ -6015,6 +6027,9 @@ exports.listRestaurantOrders = async (req, res, next) => {
     if (search) {
       params.push(`%${search}%`);
       const searchParam = `$${params.length}`;
+      const registeredContactSearch = contactRead.encrypted
+        ? (/^[^@\s]+@[^@\s]+$/.test(search) ? `OR (u.deleted_at IS NULL AND u.email_blind_index = $${params.push(userEmailBlindIndex(search))})` : '')
+        : `OR COALESCE(u.email, '') ILIKE ${searchParam}`;
       filters.push(`(
         CAST(fo.id AS TEXT) ILIKE ${searchParam}
         OR CAST(fo.queue_number AS TEXT) ILIKE ${searchParam}
@@ -6022,7 +6037,7 @@ exports.listRestaurantOrders = async (req, res, next) => {
         OR COALESCE(fo.guest_phone, '') ILIKE ${searchParam}
         OR COALESCE(fo.guest_email, '') ILIKE ${searchParam}
         OR COALESCE(u.first_name || ' ' || u.last_name, '') ILIKE ${searchParam}
-        OR COALESCE(u.email, '') ILIKE ${searchParam}
+        ${registeredContactSearch}
         OR EXISTS (
           SELECT 1 FROM food_order_items search_item
            WHERE search_item.order_id = fo.id AND search_item.item_name ILIKE ${searchParam}
@@ -6036,8 +6051,8 @@ exports.listRestaurantOrders = async (req, res, next) => {
     const { rows } = await pool.query(
       `SELECT fo.*,
               COALESCE(NULLIF(fo.guest_name, ''), NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), ''), 'Guest') AS customer_name,
-              COALESCE(NULLIF(fo.guest_email, ''), u.email) AS customer_email,
-              COALESCE(NULLIF(fo.guest_phone, ''), u.phone) AS customer_phone,
+              ${contactRead.encrypted ? contactRead.projectJoined(ORDER_CUSTOMER_CONTACT) : `COALESCE(NULLIF(fo.guest_email, ''), u.email) AS customer_email,
+              COALESCE(NULLIF(fo.guest_phone, ''), u.phone) AS customer_phone`},
               COUNT(*) OVER()::int AS total_count,
               COALESCE(json_agg(json_build_object(
                 'id', foi.id,
@@ -6081,7 +6096,7 @@ exports.listRestaurantOrders = async (req, res, next) => {
     );
     const orders = [];
     for (const row of rows) {
-      orders.push(await syncFoodOrderPaymentStatus(row));
+      orders.push(await syncFoodOrderPaymentStatus(hydrateOrderCustomer(row)));
     }
     let summary = null;
     if (includeMeta) {
@@ -10924,12 +10939,14 @@ exports.createRestaurantReport = async (req, res, next) => {
       throw new AppError('Restaurant not found', 404, 'restaurant_not_found');
     }
 
-    const { rows: [userProfile] } = await pool.query(
-      'SELECT first_name, last_name, email FROM users WHERE id = $1 LIMIT 1',
+    const { rows: [rawProfile] } = await pool.query(
+      `SELECT first_name, last_name, ${contactRead.project(['email'])}${contactRead.encrypted ? ', id' : ''} FROM users WHERE id = $1${contactRead.encrypted ? ' AND deleted_at IS NULL' : ''} LIMIT 1`,
       [req.user.id]
     );
+    if (contactRead.encrypted && !rawProfile) throw new AppError('Account not found', 401, 'auth_required');
+    const userProfile = contactRead.hydrate(rawProfile, ['email']);
     const reporterName = `${userProfile?.first_name || req.user.first_name || ''} ${userProfile?.last_name || req.user.last_name || ''}`.trim() || 'OxSteed user';
-    const reporterEmail = userProfile?.email || req.user.email || 'support@oxsteed.com';
+    const reporterEmail = contactRead.encrypted ? userProfile.email : userProfile?.email || req.user.email || 'support@oxsteed.com';
     const reportPriority = ['food_safety', 'fraud', 'inappropriate'].includes(reason) ? 'high' : 'normal';
 
     const result = await withTransaction(pool, async (client) => {

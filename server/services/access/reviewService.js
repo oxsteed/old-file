@@ -1,4 +1,5 @@
 'use strict';
+const {userContactRead:contactRead}=require('../../security/userContactRead');
 
 /**
  * Reviewer side of progressive access (spec: "Review queue design",
@@ -860,10 +861,10 @@ async function listEligibleReviewers(user, id) {
   const row = rows[0];
   if (!row || !resolver.canReview(reviewer, row).allowed) throw err(404, 'access_request_not_found', 'Application not found.');
   const { rows: users } = await pool.query(
-    `SELECT id, first_name, last_name, email, role FROM users
+    `SELECT id, first_name, last_name, ${contactRead.encrypted?'':'email, '}role FROM users
       WHERE role IN ('admin', 'super_admin') AND is_active = TRUE AND deleted_at IS NULL
         AND (is_banned IS NULL OR is_banned = FALSE)
-      ORDER BY first_name, last_name, email`,
+      ORDER BY first_name, last_name, ${contactRead.encrypted?'id':'email'}`,
   );
   const out = [];
   for (const u of users) {
@@ -872,7 +873,7 @@ async function listEligibleReviewers(user, id) {
     if (!target.role) continue;
     if (!resolver.canReview(target, row).allowed) continue;
     const name = [u.first_name, u.last_name].filter(Boolean).join(' ').trim();
-    out.push({ id: String(u.id), displayName: name || u.email, role: u.role });
+    out.push({ id: String(u.id), displayName: name || (contactRead.encrypted?String(u.id):u.email), role: u.role });
   }
   return { reviewers: out };
 }

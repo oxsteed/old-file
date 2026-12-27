@@ -1,3 +1,5 @@
+const {userContactRead:contactRead}=require('../security/userContactRead');
+const templateContact=[{alias:'u',prefix:'subject',fields:{email:'email'},deleted:'null'}];
 // server/controllers/templateController.js
 // Profile Template System — activate, plus legacy pricing/grant admin.
 //
@@ -383,7 +385,7 @@ exports.adminListGrants = async (req, res, next) => {
 
     const { rows } = await pool.query(
       `SELECT ta.*,
-              u.first_name, u.last_name, u.email,
+              u.first_name, u.last_name, ${contactRead.projectJoined(templateContact)},
               g.first_name AS granted_by_first, g.last_name AS granted_by_last,
               tp.name AS template_name
        FROM template_access ta
@@ -396,7 +398,7 @@ exports.adminListGrants = async (req, res, next) => {
       params
     );
 
-    res.json({ success: true, data: rows, page: parseInt(page), limit: parseInt(limit) });
+    res.json({ success: true, data: rows.map(row=>contactRead.hydrateJoined(row,templateContact)), page: parseInt(page), limit: parseInt(limit) });
   } catch (err) {
     next(err);
   }

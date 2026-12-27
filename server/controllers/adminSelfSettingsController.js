@@ -3,6 +3,7 @@
 // Admin self-service settings: the logged-in admin's own profile,
 // sessions, notification preferences, and API keys.
 
+const { userContactRead: contactRead } = require('../security/userContactRead');
 const db = require('../db');
 const { currentRefreshHash } = require('../utils/sessionContext');
 const tokenRevocationService = require('../services/tokenRevocationService');
@@ -19,13 +20,13 @@ const { userContactColumns } = require('../security/contactFields');
 async function getMyProfile(req, res, next) {
   try {
     const { rows } = await db.query(
-      `SELECT id, first_name, last_name, email, phone, profile_photo_url AS avatar_url, role,
+      `SELECT id, first_name, last_name, ${contactRead.project(['email', 'phone'])}, profile_photo_url AS avatar_url, role,
               preferred_language, created_at
-       FROM users WHERE id = $1`,
+       FROM users WHERE id = $1${contactRead.encrypted ? ' AND deleted_at IS NULL' : ''}`,
       [req.user.id]
     );
     if (!rows[0]) throw new AppError('User not found', 404, 'not_found');
-    res.json(rows[0]);
+    res.json(contactRead.hydrate(rows[0], ['email', 'phone']));
   } catch (err) { next(err); }
 }
 
@@ -34,7 +35,8 @@ async function updateMyProfile(req, res, next) {
     const { first_name, last_name, phone, preferred_language } = req.body;
     // D-3100: a supplied phone dual-writes ciphertext + blind index.
     const contact = phone ? userContactColumns(req.user.id, { phone }) : null;
-    const { rows } = await db.query(
+    const apply = async client => {
+      const { rows } = await client.query(
       `UPDATE users SET
          first_name = COALESCE($2, first_name),
          last_name = COALESCE($3, last_name),
@@ -43,14 +45,18 @@ async function updateMyProfile(req, res, next) {
          phone_blind_index = CASE WHEN $4::text IS NULL THEN phone_blind_index ELSE $7 END,
          preferred_language = COALESCE($5, preferred_language),
          updated_at = NOW()
-       WHERE id = $1
-       RETURNING id, first_name, last_name, email, phone, preferred_language`,
+       WHERE id = $1${contactRead.encrypted ? ' AND deleted_at IS NULL' : ''}
+       RETURNING id, first_name, last_name, ${contactRead.project(['email', 'phone'])}, preferred_language`,
       [req.user.id, first_name || null, last_name || null,
         contact ? contact.phone : null, preferred_language || null,
         contact ? contact.phone_encrypted : null,
         contact ? contact.phone_blind_index : null]
     );
-    res.json(rows[0]);
+      if (contactRead.encrypted && !rows[0]) throw new AppError('User not found', 404, 'not_found');
+      return contactRead.hydrate(rows[0], ['email', 'phone']);
+    };
+    const profile = contactRead.encrypted ? await withTransaction(db, apply, 'admin_profile_contact') : await apply(db);
+    res.json(profile);
   } catch (err) { next(err); }
 }
 
