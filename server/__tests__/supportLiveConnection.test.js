@@ -1024,7 +1024,7 @@ describe('live support connection lifecycle', () => {
     expect(staffResponse.json.mock.calls[0][0].data.emailDelivery).toEqual({ pending: 1, failed: 0, sent: 2 });
   });
 
-  test('returns same-email support history with internal notes to authorized staff only', async () => {
+  test('returns exact linked-account support history with internal notes to authorized staff only', async () => {
     mockQuery
       .mockResolvedValueOnce({
         rows: [{
@@ -1085,7 +1085,7 @@ describe('live support connection lifecycle', () => {
     }));
   });
 
-  test('loads same-email history for a business-scoped agent with UUID business IDs', async () => {
+  test('loads ID-scoped history for a business-scoped agent with UUID business IDs', async () => {
     const accessSpy = jest.spyOn(supportEmployerService, 'userCanAccessBusinessConversations').mockResolvedValue(true);
     mockQuery
       .mockResolvedValueOnce({
@@ -1125,10 +1125,10 @@ describe('live support connection lifecycle', () => {
       accessSpy.mockRestore();
     }
 
-    const historyCall = mockQuery.mock.calls.find(([sql]) => /LOWER\(BTRIM\(COALESCE\(u\.email, sc\.guest_email\)\)\)/.test(sql));
-    expect(historyCall[0]).toContain('sc.business_id = $3');
-    expect(historyCall[0]).not.toContain('sc.business_id = $3::integer');
-    expect(historyCall[1]).toEqual(['ticket-current', 'customer@example.com', '00000000-0000-4000-8000-000000000042']);
+    const historyCall = mockQuery.mock.calls.find(([sql]) => sql.includes('WHERE sc.id <> $1'));
+    expect(historyCall[0]).toContain('sc.business_id = $4');
+    expect(historyCall[0]).not.toContain('sc.business_id = $4::integer');
+    expect(historyCall[1]).toEqual(['ticket-current', '', 'customer-1', '00000000-0000-4000-8000-000000000042']);
     expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
   });
 

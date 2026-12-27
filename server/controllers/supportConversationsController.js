@@ -24,6 +24,23 @@ const { isTerminalConversationStatus } = require('../services/supportConversatio
 const { getClientRequestId } = require('../utils/idempotency');
 const CLIENT_MESSAGE_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+// A linked account is identified by ID, never by a recycled email.
+// A guest may extend support history only after the selected case's
+// guest verification, and only to other verified guests or a currently
+// active/verified account with that same canonical address.
+function supportHistoryIdentity(userAlias, idParam, emailParam) {
+  return `((${idParam}::uuid IS NOT NULL AND sc.customer_id = ${idParam})
+    OR (${idParam}::uuid IS NULL AND ${emailParam}::text <> '' AND (
+      (sc.customer_id IS NULL AND sc.guest_verified_at IS NOT NULL AND LOWER(BTRIM(sc.guest_email)) = ${emailParam})
+      OR (${userAlias}.id IS NOT NULL AND ${userAlias}.is_active = TRUE AND ${userAlias}.deleted_at IS NULL
+          AND ${userAlias}.email_verified = TRUE AND LOWER(BTRIM(${userAlias}.email)) = ${emailParam})
+    )))`;
+}
+function verifiedGuestEmail(conversation) {
+  return !conversation.customer_id && conversation.guest_verified_at
+    ? String(conversation.customer_email || '').trim().toLowerCase() : '';
+}
+
 async function notifyCustomerOfAgentReply(conversation, message) {
   const recipient = String(conversation.customer_email || '').trim();
   if (!recipient || conversation.customer_email_notifications === false) return;
@@ -452,12 +469,12 @@ async function getConversation(req, res) {
     );
 
     let customerHistory = null;
-    const customerEmail = String(conversation.customer_email || '').trim().toLowerCase();
-    if (!isCustomer && customerEmail) {
-      const historyParams = [conversationId, customerEmail];
+    const customerEmail = verifiedGuestEmail(conversation);
+    if (!isCustomer && (conversation.customer_id || customerEmail)) {
+      const historyParams = [conversationId, customerEmail, conversation.customer_id || null];
       // Business IDs are UUIDs in the support schema. Keep the parameter
       // uncast so business-scoped agents can load verified customer history.
-      const historyScope = isPlatformAdmin ? '' : ' AND sc.business_id = $3';
+      const historyScope = isPlatformAdmin ? '' : ' AND sc.business_id = $4';
       if (!isPlatformAdmin) historyParams.push(conversation.business_id);
 
       const historyResult = await query(
@@ -473,8 +490,7 @@ async function getConversation(req, res) {
          FROM support_conversations sc
          LEFT JOIN users u ON u.id = sc.customer_id
          WHERE sc.id <> $1
-           AND LOWER(BTRIM(COALESCE(u.email, sc.guest_email))) = $2
-           AND (sc.customer_id IS NOT NULL OR sc.guest_verified_at IS NOT NULL)
+           AND ${supportHistoryIdentity('u','$3','$2')}
            ${historyScope}
          ORDER BY sc.created_at DESC
          LIMIT 25`,
@@ -544,7 +560,7 @@ async function getCustomer360(req, res) {
     if (!access.allowed || access.isCustomer) return sendError(res, 403, 'Only support staff can view customer context');
 
     const customerId = access.conversation.customer_id || null;
-    const customerEmail = String(access.conversation.customer_email || '').trim().toLowerCase();
+    const customerEmail = verifiedGuestEmail(access.conversation);
     const businessId = access.conversation.business_id || null;
     const businessScope = access.isPlatformAdmin ? '' : ' AND sc.business_id = $3';
     const supportParams = access.isPlatformAdmin
@@ -566,8 +582,8 @@ async function getCustomer360(req, res) {
       `SELECT id, email, first_name, last_name, phone, preferred_language,
               email_verified, is_verified, created_at
        FROM users
-       WHERE ($1::uuid IS NOT NULL AND id = $1)
-          OR ($2::text <> '' AND LOWER(email) = $2)
+       WHERE deleted_at IS NULL AND (($1::uuid IS NOT NULL AND id = $1)
+          OR ($1::uuid IS NULL AND $2::text <> '' AND is_active = TRUE AND email_verified = TRUE AND LOWER(BTRIM(email)) = $2))
        ORDER BY CASE WHEN $1::uuid IS NOT NULL AND id = $1 THEN 0 ELSE 1 END
        LIMIT 1`,
       [customerId, customerEmail]
@@ -586,9 +602,7 @@ async function getCustomer360(req, res) {
          LEFT JOIN support_agents sa ON sa.id = sc.agent_id
          LEFT JOIN users au ON au.id = sa.user_id
          LEFT JOIN support_conversation_reviews scr ON scr.conversation_id = sc.id
-         WHERE (( $1::uuid IS NOT NULL AND sc.customer_id = $1)
-             OR ($2::text <> '' AND LOWER(COALESCE(u.email, sc.guest_email)) = $2))
-           AND (sc.customer_id IS NOT NULL OR sc.guest_verified_at IS NOT NULL)
+         WHERE ${supportHistoryIdentity('u','$1','$2')}
            ${businessScope}
          ORDER BY sc.updated_at DESC, sc.created_at DESC
          LIMIT 50`,
@@ -606,9 +620,7 @@ async function getCustomer360(req, res) {
          LEFT JOIN users u ON u.id = scm.sender_id
          WHERE scm.message_type <> 'internal_note'
            AND scm.redacted_at IS NULL
-           AND (( $1::uuid IS NOT NULL AND sc.customer_id = $1)
-             OR ($2::text <> '' AND LOWER(COALESCE(cu.email, sc.guest_email)) = $2))
-           AND (sc.customer_id IS NOT NULL OR sc.guest_verified_at IS NOT NULL)
+           AND ${supportHistoryIdentity('cu','$1','$2')}
            ${businessScope}
          ORDER BY scm.created_at DESC
          LIMIT 200`,
@@ -624,9 +636,7 @@ async function getCustomer360(req, res) {
          LEFT JOIN users cu ON cu.id = sc.customer_id
          LEFT JOIN users u ON u.id = scm.sender_id
          WHERE scm.message_type = 'internal_note'
-           AND (( $1::uuid IS NOT NULL AND sc.customer_id = $1)
-             OR ($2::text <> '' AND LOWER(COALESCE(cu.email, sc.guest_email)) = $2))
-           AND (sc.customer_id IS NOT NULL OR sc.guest_verified_at IS NOT NULL)
+           AND ${supportHistoryIdentity('cu','$1','$2')}
            ${businessScope}
          ORDER BY scm.created_at DESC
          LIMIT 100`,
@@ -691,9 +701,7 @@ async function getCustomer360(req, res) {
          LEFT JOIN users u ON u.id = sc.customer_id
          WHERE scm.attachment_url IS NOT NULL
            AND scm.redacted_at IS NULL
-           AND (( $1::uuid IS NOT NULL AND sc.customer_id = $1)
-             OR ($2::text <> '' AND LOWER(COALESCE(u.email, sc.guest_email)) = $2))
-           AND (sc.customer_id IS NOT NULL OR sc.guest_verified_at IS NOT NULL)
+           AND ${supportHistoryIdentity('u','$1','$2')}
            ${businessScope}
          ORDER BY scm.created_at DESC
          LIMIT 100`,
@@ -707,9 +715,7 @@ async function getCustomer360(req, res) {
          FROM support_email_outbox seo
          JOIN support_conversations sc ON sc.id = seo.conversation_id
          LEFT JOIN users cu ON cu.id = sc.customer_id
-         WHERE (( $1::uuid IS NOT NULL AND sc.customer_id = $1)
-             OR ($2::text <> '' AND LOWER(COALESCE(cu.email, sc.guest_email)) = $2))
-           AND (sc.customer_id IS NOT NULL OR sc.guest_verified_at IS NOT NULL)
+         WHERE ${supportHistoryIdentity('cu','$1','$2')}
            ${businessScope}
          ORDER BY seo.created_at DESC
          LIMIT 100`,
@@ -725,9 +731,7 @@ async function getCustomer360(req, res) {
          JOIN support_agents sa ON sa.id = ca.agent_id
          LEFT JOIN users cu ON cu.id = sc.customer_id
          LEFT JOIN users au ON au.id = sa.user_id
-         WHERE (( $1::uuid IS NOT NULL AND sc.customer_id = $1)
-             OR ($2::text <> '' AND LOWER(COALESCE(cu.email, sc.guest_email)) = $2))
-           AND (sc.customer_id IS NOT NULL OR sc.guest_verified_at IS NOT NULL)
+         WHERE ${supportHistoryIdentity('cu','$1','$2')}
            ${businessScope}
          ORDER BY ca.claimed_at DESC
          LIMIT 100`,
@@ -1662,6 +1666,22 @@ async function reopenCustomerConversation(req, res) {
   }
 }
 
+function verifiedMergeGuestEmail(row) {
+  return !row.customer_id && row.guest_verified_at ? String(row.guest_email || '').trim().toLowerCase() : '';
+}
+function mergeIdentityMatches(source,target,registeredEmail=null,{allowMixedPending=false}={}) {
+  if(source.customer_id&&target.customer_id)return String(source.customer_id)===String(target.customer_id);
+  const left=verifiedMergeGuestEmail(source),right=verifiedMergeGuestEmail(target);
+  if(!source.customer_id&&!target.customer_id)return Boolean(left&&right&&left===right);
+  const guest=left||right;
+  return Boolean(guest&&(allowMixedPending||guest===String(registeredEmail||'').trim().toLowerCase()));
+}
+function sameMergeAnchor(a,b){
+  const key=v=>v==null?null:String(v);
+  return key(a.customer_id)===key(b.customer_id)&&key(a.business_id)===key(b.business_id)&&key(a.agent_id)===key(b.agent_id)
+    && (Boolean(a.customer_id) || (verifiedMergeGuestEmail(a)===verifiedMergeGuestEmail(b)&&Boolean(a.guest_verified_at)===Boolean(b.guest_verified_at)));
+}
+
 async function mergeConversation(req, res) {
   const sourceConversationId = req.params.conversationId;
   const targetConversationId = String(
@@ -1694,10 +1714,7 @@ async function mergeConversation(req, res) {
     const sameBusiness = source.business_id == null || target.business_id == null
       ? source.business_id === target.business_id
       : String(source.business_id) === String(target.business_id);
-    const sameCustomer = source.customer_id && target.customer_id
-      ? String(source.customer_id) === String(target.customer_id)
-      : String(source.customer_email || '').trim().toLowerCase() === String(target.customer_email || '').trim().toLowerCase()
-        && Boolean(String(source.customer_email || '').trim());
+    const sameCustomer = mergeIdentityMatches(source,target,null,{allowMixedPending:true});
 
     if (!sameBusiness || !sameCustomer) {
       return sendError(res, 409, 'Conversations must belong to the same customer and business');
@@ -1710,8 +1727,19 @@ async function mergeConversation(req, res) {
     }
 
     const result = await withTransaction(pool, async (client) => {
+      // For mixed guest/account merges, lock the verified current account
+      // first and then both cases in deterministic ID order. A claimed
+      // address or stale account snapshot never establishes identity.
+      const mixedId=Boolean(source.customer_id)!==Boolean(target.customer_id) ? (source.customer_id||target.customer_id) : null;
+      let registeredEmail=null;
+      if(mixedId){
+        const {rows:[row]}=await client.query(`SELECT id, email, email_verified,is_active
+          FROM users WHERE id=$1 AND email_verified=TRUE AND is_active=TRUE AND deleted_at IS NULL FOR SHARE`,[mixedId]);
+        if(!row||row.email_verified!==true||row.is_active!==true)return {conflict:true};
+        registeredEmail=row.email;
+      }
       const locked = await client.query(
-        `SELECT id, business_id, customer_id, status, message_count,
+        `SELECT id, business_id, customer_id, guest_email, guest_verified_at, agent_id, status, message_count,
                 customer_message_count, agent_message_count,
                 merged_into_conversation_id
          FROM support_conversations
@@ -1724,6 +1752,7 @@ async function mergeConversation(req, res) {
       const lockedSource = lockedById.get(String(sourceConversationId));
       const lockedTarget = lockedById.get(String(targetConversationId));
       if (!lockedSource || !lockedTarget) return null;
+      if (!sameMergeAnchor(source,lockedSource)||!sameMergeAnchor(target,lockedTarget)||!mergeIdentityMatches(lockedSource,lockedTarget,registeredEmail))return {conflict:true};
       if (lockedSource.merged_into_conversation_id || ['resolved', 'closed', 'merged'].includes(lockedTarget.status)) {
         return { conflict: true };
       }
