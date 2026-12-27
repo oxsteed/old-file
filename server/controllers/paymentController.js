@@ -1,4 +1,5 @@
 const pool = require('../db');
+const { userContactRead: contactRead } = require('../security/userContactRead');
 const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
 const {
   validate,
@@ -1320,7 +1321,7 @@ exports.getPaymentRefundHistory = async (req, res, next) => {
       throw new AppError('Not authorized', 403, 'forbidden');
     }
     const { rows: attempts } = await pool.query(
-      `SELECT a.*, u.email AS actor_email, u.first_name, u.last_name
+      `SELECT a.*, ${contactRead.encrypted ? 'NULL AS actor_email' : 'u.email AS actor_email'}, u.first_name, u.last_name
          FROM payment_refund_attempts a
          LEFT JOIN users u ON u.id = a.actor_user_id
         WHERE a.payment_id = $1

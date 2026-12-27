@@ -7,6 +7,8 @@
  * the existing audited refund tools (the decision references them).
  */
 const pool = require('../db');
+const { userContactRead: contactRead } = require('../security/userContactRead');
+const disputeContact = [{ alias: 'u', prefix: 'filer', fields: { email: 'user_email' }, deleted: 'null' }];
 const logger = require('../utils/logger');
 const { withTransaction } = require('../utils/transaction');
 const { logAdminAction } = require('../services/auditService');
@@ -35,7 +37,7 @@ exports.listPaymentDisputes = async (req, res, next) => {
         [status]
       ),
       pool.query(
-        `SELECT d.*, u.first_name || ' ' || u.last_name AS user_name, u.email AS user_email,
+        `SELECT d.*, u.first_name || ' ' || u.last_name AS user_name, ${contactRead.projectJoined(disputeContact)},
                 t.case_number AS support_ticket_number, t.status AS support_ticket_status
            FROM main_app_payment_disputes d
            LEFT JOIN users u ON u.id = d.user_id
@@ -46,7 +48,7 @@ exports.listPaymentDisputes = async (req, res, next) => {
         [status, limit, offset]
       ),
     ]);
-    res.json({ disputes: rows, total: countRows[0]?.total || 0, limit, offset });
+    res.json({ disputes: rows.map(row => contactRead.hydrateJoined(row, disputeContact)), total: countRows[0]?.total || 0, limit, offset });
   } catch (err) {
     next(err);
   }

@@ -5,6 +5,8 @@ if (!process.env.STRIPE_SECRET_KEY) {
 }
 const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
 const db = require('../db');
+const { userContactRead: contactRead } = require('../security/userContactRead');
+const subscriptionContact = [{ alias: 'u', prefix: 'subscriber', fields: { email: 'email' }, deleted: 'null' }];
 const { withTransaction } = require('../utils/transaction');
 const pricingService = require('../services/pricingService');
 const { subscriptionPeriod } = require('../utils/stripePayload');
@@ -159,10 +161,11 @@ exports.createCheckout = async (req, res, next) => {
     // Get or create Stripe customer
     let stripeCustomerId;
     const { rows: users } = await db.query(
-      'SELECT email, first_name, last_name, country FROM users WHERE id = $1',
+      `SELECT ${contactRead.project(['email'])}, first_name, last_name, country FROM users WHERE id = $1${contactRead.encrypted ? ' AND deleted_at IS NULL AND is_active = TRUE' : ''}`,
       [userId]
     );
-    const user = users[0];
+    const user = contactRead.hydrate(users[0], ['email'], { rowId: userId });
+    if (contactRead.encrypted && !user) throw new AppError('Account unavailable', 403, 'account_unavailable');
 
     // Get location-based pricing if available
     let locationPricing = null;
@@ -679,20 +682,21 @@ exports.getAdminSubscription = async (req, res, next) => {
   try {
     const subscriptionId = String(req.params.id || '').trim();
     if (!subscriptionId) throw new AppError('Subscription id is required', 400, 'validation_failed');
-    const { rows: [sub] } = await db.query(
+    const { rows: [subRow] } = await db.query(
       `SELECT s.id, s.user_id, s.status, s.payment_method,
               s.stripe_subscription_id, s.stripe_customer_id,
               s.current_period_start, s.current_period_end,
               p.name AS plan_name, p.slug AS plan_slug,
               p.amount_cents AS plan_amount_cents, p.currency AS plan_currency,
               p.interval AS plan_interval,
-              u.first_name, u.last_name, u.email
+              u.first_name, u.last_name, ${contactRead.projectJoined(subscriptionContact)}
          FROM subscriptions s
          LEFT JOIN plans p ON p.id = s.plan_id
          LEFT JOIN users u ON u.id = s.user_id
         WHERE s.id = $1`,
       [subscriptionId]
     );
+    const sub = contactRead.hydrateJoined(subRow, subscriptionContact);
     if (!sub) throw new AppError('Subscription not found', 404, 'not_found');
     let stripeCustomerId = sub.stripe_customer_id || null;
     let stripeStatus = null;

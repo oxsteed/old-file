@@ -490,7 +490,7 @@
     "wildcardHint": true
   },
   "controllers/invoiceController.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -650,7 +650,7 @@
     "wildcardHint": true
   },
   "controllers/msgMoneyController.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -675,12 +675,12 @@
     "wildcardHint": true
   },
   "controllers/oxsteedCreditController.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": true,
     "wildcardHint": true
   },
   "controllers/oxsteedCreditTopupController.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": true,
     "wildcardHint": false
   },
@@ -690,17 +690,17 @@
     "wildcardHint": false
   },
   "controllers/paymentController.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
   "controllers/paymentDisputeAdminController.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
   "controllers/paymentsAdminController.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -915,7 +915,7 @@
     "wildcardHint": true
   },
   "controllers/subscriptionController.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -1025,7 +1025,7 @@
     "wildcardHint": false
   },
   "controllers/webhookController.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -1305,7 +1305,7 @@
     "wildcardHint": true
   },
   "routes/invoices.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -1335,7 +1335,7 @@
     "wildcardHint": false
   },
   "routes/qrPayments.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": true,
     "wildcardHint": false
   },
@@ -1865,7 +1865,7 @@
     "wildcardHint": false
   },
   "services/creditBonusNotifications.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": true,
     "wildcardHint": false
   },
@@ -1875,7 +1875,7 @@
     "wildcardHint": true
   },
   "services/creditCircleNotifications.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": true,
     "wildcardHint": false
   },
@@ -1940,7 +1940,7 @@
     "wildcardHint": false
   },
   "services/creditLegsService.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -2620,7 +2620,7 @@
     "wildcardHint": true
   },
   "services/statementIssuanceService.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -2695,7 +2695,7 @@
     "wildcardHint": false
   },
   "services/userInvoicesService.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
