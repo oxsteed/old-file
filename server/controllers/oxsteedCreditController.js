@@ -2535,7 +2535,7 @@ async function getMyParticipants(req, res, next) {
  */
 async function getBusinessCreditRevenue(req, res, next) {
   try {
-    const revenue = await listBusinessCreditRevenue(req.params.id);
+    const revenue = await listBusinessCreditRevenue(req.params.id, { limit: req.query?.limit, offset: req.query?.offset });
     return res.json(revenue);
   } catch (error) {
     return next(error);
