@@ -466,3 +466,60 @@ setInterval(() => {}, 1000);
   assert.notEqual(await closed, 0);
   assert.deepEqual(await readNames(scratch), []);
 });
+
+test('scheduled full recovery invokes the real encrypted runner and independently verifies the fresh pair', async () => {
+  const pair = await roots('schedule');
+  const schedule = path.join(__dirname, 'encrypted-backup-schedule.cjs');
+  const configFile = path.join(fixture, 'schedule-config.json');
+  const fakeWrapper = path.join(fixture, 'schedule-docker-fixture');
+  const fixtureOnly = { PG_TEST_BIN_DIR: pgDirectory, SYNTHETIC_SOCKET: socket, SYNTHETIC_ROOT: fixture,
+    FIXTURE_EVENT_LOG: path.join(fixture, 'events-schedule') };
+  // The real scheduler intentionally strips all ambient fixture variables.
+  // This fixture-only executable embeds its own isolated socket and paths;
+  // no Docker executable, configured context, or live source is accessed.
+  await fsp.writeFile(fakeWrapper, `#!${process.execPath}
+const {spawnSync}=require('node:child_process');
+const r=spawnSync(process.execPath,[${JSON.stringify(fakeDocker)},...process.argv.slice(2)],
+  {env:{...process.env,...${JSON.stringify(fixtureOnly)}},stdio:'inherit'});
+process.exit(r.status===null?1:r.status);
+`, {mode:0o700});
+  // Resolve the default PATH-selected test binary to the absolute path
+  // required by the scheduler, without consulting any credential environment.
+  const absoluteAge = path.isAbsolute(age) ? age : baseEnv.PATH.split(path.delimiter)
+    .map(dir=>path.join(dir,age)).find(file=>{try{fs.accessSync(file,fs.constants.X_OK);return true;}catch{return false;}});
+  assert.ok(absoluteAge,'age test executable required');
+  const config = {
+    BACKUP_SCOPE:'full-recovery', BACKUP_ROOT:pair.local, BACKUP_MIRROR_ROOT:pair.mirror,
+    BACKUP_AGE_RECIPIENT:dataRecipient, BACKUP_AGE_SECRETS_RECIPIENT:secretRecipient,
+    AGE_BIN:absoluteAge, DOCKER_BIN:fakeWrapper, DOCKER_CONTEXT:'synthetic-only',
+    APP_DB_CONTAINER:'fixture-app-db', COOLIFY_DB_CONTAINER:'fixture-coolify-db',
+    COOLIFY_CONTAINER:'fixture-coolify', CLOUDFLARE_TOKEN_FILE:path.join(fixture,'synthetic-token'),
+    PG_RESTORE_BIN:'pg_restore', BACKUP_TIMEOUT_MS:'30000', MAX_AGE_HOURS:'30',
+  };
+  await fsp.writeFile(configFile,JSON.stringify(config),{mode:0o600});
+  const plan=result(await runNode(schedule,['--plan','--config',configFile],baseEnv));
+  assert.equal(plan.backupRuns,0);
+  assert.ok(await emptyOrAbsent(fixtureOnly.FIXTURE_EVENT_LOG));
+  const output=await runNode(schedule,['--backup','--config',configFile],baseEnv);
+  const proof=result(output);
+  assert.equal(proof.scope,'full-recovery');
+  assert.equal(proof.artifacts,4);
+  assert.equal(proof.pairedCopiesVerified,true);
+  assert.equal(proof.authenticatedDecryptionVerified,false);
+  assert.equal(proof.databaseRestorationVerified,false);
+  assert.equal(proof.offsiteVerification,'not_checked');
+  assert.equal(output.stdout.includes(fixtureSecret),false);
+  assert.equal(output.stdout.includes(dataRecipient),false);
+  assert.deepEqual(await readNames(pair.local),[proof.snapshotId]);
+  assert.deepEqual(await readNames(pair.mirror),[proof.snapshotId]);
+  const monitored=result(await runNode(schedule,['--monitor','--config',configFile],baseEnv));
+  assert.equal(monitored.snapshotId,proof.snapshotId);
+  assert.equal(monitored.manifestSha256,proof.manifestSha256);
+  const verified=await verifyDecryption({directory:path.join(pair.local,proof.snapshotId),dataIdentity,
+    secretsIdentity:secretIdentity,ageBin:age,pgRestoreBin:path.join(pgDirectory,'pg_restore')});
+  assert.equal(verified.authenticatedDecryptionVerified,true);
+  assert.equal(verified.archiveStructureVerified,true);
+  await fsp.appendFile(path.join(pair.mirror,proof.snapshotId,ARTIFACTS[0].name),'synthetic tampering');
+  const failed=await runNode(schedule,['--monitor','--config',configFile],baseEnv);
+  assert.notEqual(failed.code,0);
+});

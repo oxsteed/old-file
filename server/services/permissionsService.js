@@ -80,7 +80,9 @@ function writeCached(key, value) {
  * @param {number} [ctx.membershipId] - business_members.id (omit for owner)
  * @returns {Promise<{ permissions: Set<string>, raw: object }>}
  */
-async function getEffectivePermissions(ctx) {
+async function getEffectivePermissions(ctx, { client = pool, fresh = false } = {}) {
+  const useCache = client === pool && !fresh;
+  const clock = client === pool ? 'NOW()' : 'statement_timestamp()';
   const businessId = ctx.businessId;
   const userId     = ctx.userId;
   const role       = ctx.role;
@@ -91,23 +93,23 @@ async function getEffectivePermissions(ctx) {
   }
 
   const key = cacheKey(businessId, userId, role);
-  const cached = readCached(key);
+  const cached = useCache ? readCached(key) : null;
   if (cached) return cached;
 
   // Owner short-circuit — owner gets every permission.
   if (role === 'owner') {
-    const { rows } = await pool.query(
+    const { rows } = await client.query(
       'SELECT code FROM team_permissions',
       []
     );
     const perms = new Set(rows.map((r) => r.code));
     const result = { permissions: perms, raw: { role: 'owner', source: 'owner_grant' } };
-    writeCached(key, result);
+    if (useCache) writeCached(key, result);
     return result;
   }
 
   // Role defaults via team_role_permissions
-  const defaults = await pool.query(
+  const defaults = await client.query(
     `SELECT p.code, rp.allow
        FROM team_role_permissions rp
        JOIN team_roles r       ON r.id = rp.role_id
@@ -125,12 +127,12 @@ async function getEffectivePermissions(ctx) {
 
   // Per-membership overrides (only if we know the membership_id)
   if (membershipId) {
-    const overrides = await pool.query(
+    const overrides = await client.query(
       `SELECT p.code, mpo.effect, mpo.expires_at
          FROM membership_permission_overrides mpo
          JOIN team_permissions p ON p.id = mpo.permission_id
         WHERE mpo.membership_id = $1
-          AND (mpo.expires_at IS NULL OR mpo.expires_at > NOW())`,
+          AND (mpo.expires_at IS NULL OR mpo.expires_at > ${clock})`,
       [membershipId]
     );
     for (const row of overrides.rows) {
@@ -153,7 +155,7 @@ async function getEffectivePermissions(ctx) {
     permissions: perms,
     raw: { role, source: 'role_defaults+overrides', count: perms.size },
   };
-  writeCached(key, result);
+  if (useCache) writeCached(key, result);
   return result;
 }
 
