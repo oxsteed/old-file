@@ -15,6 +15,8 @@
  * administrators and a complete checklist; the outcome is a recorded
  * finding with manual next steps through existing tools.
  */
+const { userContactRead } = require('../security/userContactRead');
+const GRAPH_CONTACT = [{alias:'u',prefix:'graph_contact',fields:{email:'canonical_email'},deleted:'null'}];
 const crypto = require("crypto");
 const db = require("../db");
 const AppError = require("../utils/appError");
@@ -36,6 +38,11 @@ function signalKey(env = process.env) {
     return Buffer.from(crypto.hkdfSync("sha256", env.ENCRYPTION_KEY, "oxsteed", "customer360-identity-signals-v1", 32));
   }
   return null;
+}
+
+function maskGraphEmail(email) {
+  const m = /^(.).*(@.*)$/.exec(email || '');
+  return m ? m[1] + '***' + m[2] : null;
 }
 
 function score(kinds) {
@@ -133,7 +140,7 @@ async function graph(customerId, kinds, { limit = 25 } = {}) {
         WHERE s.user_id <> $1 AND sh.holders <= $3
         GROUP BY s.user_id)
      SELECT l.user_id, l.kinds, l.last_seen, u.first_name, left(u.last_name, 1) AS last_initial,
-            regexp_replace(u.email, '^(.).*(@.*)$', '\\1***\\2') AS email_masked, u.created_at,
+            ${userContactRead.encrypted ? userContactRead.projectJoined(GRAPH_CONTACT) : `regexp_replace(u.email, '^(.).*(@.*)$', '\\\\1***\\\\2') AS email_masked`}, u.created_at,
             COALESCE(u.is_suspended, false) AS is_suspended, u.role,
             (SELECT json_agg(json_build_object('kind', kind, 'holders', holders)) FROM shared WHERE holders > $3) AS common
        FROM links l JOIN users u ON u.id = l.user_id
@@ -144,7 +151,7 @@ async function graph(customerId, kinds, { limit = 25 } = {}) {
     .map((r) => ({
       userId: r.user_id,
       name: `${r.first_name || ""} ${r.last_initial || ""}`.trim(),
-      emailMasked: r.email_masked,
+      emailMasked: userContactRead.encrypted ? maskGraphEmail(userContactRead.hydrateJoined(r, GRAPH_CONTACT).canonical_email) : r.email_masked,
       createdAt: r.created_at,
       suspended: r.is_suspended,
       role: r.role,

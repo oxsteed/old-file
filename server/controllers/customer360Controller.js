@@ -9,6 +9,10 @@
  * All routes are registered behind requireAdmin + manage_users.
  */
 
+const { userContactRead } = require('../security/userContactRead');
+const DUP_CONTACT = [{alias:'u',prefix:'duplicate',fields:{email:'email'},deleted:'null'}];
+const OWNER_CONTACT = [{alias:'u',prefix:'case_owner',fields:{email:'owner_email'},deleted:'null'}];
+const RELATED_CONTACT = [{alias:'u',prefix:'related',fields:{email:'subject_email'},deleted:'null'}];
 const db = require('../db');
 const logger = require('../utils/logger');
 const { tableExists } = require('../utils/schemaProbe');
@@ -31,7 +35,7 @@ exports.getDuplicates = async (req, res) => {
       return res.json({ duplicates: [] });
     }
     const { rows } = await db.query(
-      `SELECT u.id, u.email, u.first_name, u.last_name, u.role, u.created_at,
+      `SELECT u.id, ${userContactRead.projectJoined(DUP_CONTACT)}, u.first_name, u.last_name, u.role, u.created_at,
               u.didit_status, l.created_at AS linked_at,
               CASE WHEN l.subject_id = me.public_id THEN 'outgoing' ELSE 'incoming' END AS direction
        FROM entity_ids me
@@ -47,7 +51,7 @@ exports.getDuplicates = async (req, res) => {
        ORDER BY l.created_at DESC`,
       [userId]
     );
-    res.json({ duplicates: rows });
+    res.json({ duplicates: rows.map(row => userContactRead.hydrateJoined(row, DUP_CONTACT)) });
   } catch (err) {
     logger.error('customer360 getDuplicates error', { err });
     res.status(500).json({ error: 'Failed to fetch duplicates.' });
@@ -339,13 +343,13 @@ exports.getCaseOwner = async (req, res) => {
     if (!(await tableExists('admin_user_case_owner'))) return res.json({ owner: null });
     const { rows } = await db.query(
       `SELECT c.owner_admin_id, c.assigned_at,
-              u.first_name || ' ' || u.last_name AS owner_name, u.email AS owner_email
+              u.first_name || ' ' || u.last_name AS owner_name, ${userContactRead.projectJoined(OWNER_CONTACT)}
        FROM admin_user_case_owner c
        JOIN users u ON u.id = c.owner_admin_id
        WHERE c.target_user_id = $1::UUID`,
       [userId]
     );
-    res.json({ owner: rows[0] || null });
+    res.json({ owner: userContactRead.hydrateJoined(rows[0], OWNER_CONTACT) || null });
   } catch (err) {
     logger.error('customer360 getCaseOwner error', { err });
     res.status(500).json({ error: 'Failed to fetch case owner.' });
@@ -409,20 +413,20 @@ exports.relatedSearch = async (req, res) => {
     if (await tableExists('admin_user_notes')) {
       const { rows } = await db.query(
         `SELECT n.id, n.note_text, n.created_at, n.target_user_id,
-                u.first_name || ' ' || u.last_name AS subject_name, u.email AS subject_email
+                u.first_name || ' ' || u.last_name AS subject_name, ${userContactRead.projectJoined(RELATED_CONTACT)}
          FROM admin_user_notes n
          JOIN users u ON u.id = n.target_user_id
          WHERE n.note_text ILIKE $1 AND n.target_user_id <> $2::UUID
          ORDER BY n.created_at DESC LIMIT 20`,
         [like, userId]
       );
-      rows.forEach((r) => results.push({ kind: 'note', ...r }));
+      rows.forEach((r) => results.push({ kind: 'note', ...userContactRead.hydrateJoined(r, RELATED_CONTACT) }));
     }
     if (await tableExists('disputes')) {
       const { rows } = await db.query(
         `SELECT d.id, d.reason, d.description, d.status, d.opened_at AS created_at,
                 d.opened_by AS target_user_id,
-                u.first_name || ' ' || u.last_name AS subject_name, u.email AS subject_email
+                u.first_name || ' ' || u.last_name AS subject_name, ${userContactRead.projectJoined(RELATED_CONTACT)}
          FROM disputes d
          LEFT JOIN users u ON u.id = d.opened_by
          WHERE (d.description ILIKE $1 OR d.reason ILIKE $1)
@@ -430,13 +434,13 @@ exports.relatedSearch = async (req, res) => {
          ORDER BY d.opened_at DESC LIMIT 20`,
         [like, userId]
       );
-      rows.forEach((r) => results.push({ kind: 'dispute', ...r }));
+      rows.forEach((r) => results.push({ kind: 'dispute', ...userContactRead.hydrateJoined(r, RELATED_CONTACT) }));
     }
     if (await tableExists('support_conversations')) {
       const { rows } = await db.query(
         `SELECT t.id, t.subject, t.status, t.created_at,
                 t.customer_id AS target_user_id,
-                u.first_name || ' ' || u.last_name AS subject_name, u.email AS subject_email
+                u.first_name || ' ' || u.last_name AS subject_name, ${userContactRead.projectJoined(RELATED_CONTACT)}
          FROM support_conversations t
          LEFT JOIN users u ON u.id = t.customer_id
          WHERE t.subject ILIKE $1
@@ -444,7 +448,7 @@ exports.relatedSearch = async (req, res) => {
          ORDER BY t.created_at DESC LIMIT 20`,
         [like, userId]
       );
-      rows.forEach((r) => results.push({ kind: 'ticket', description: r.subject, ...r }));
+      rows.forEach((r) => results.push({ kind: 'ticket', description: r.subject, ...userContactRead.hydrateJoined(r, RELATED_CONTACT) }));
     }
     results.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
     res.json({ results: results.slice(0, 50), query: q });
