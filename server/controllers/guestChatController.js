@@ -1,4 +1,5 @@
 const guestMessageEncryption = require('../security/guestProfileMessageEncryption');
+const {resolveLegacyGuestReplay}=require('../services/guestInquiryReplay');
 const db = require('../db');
 const crypto = require('crypto');
 const { uuidv4 } = require('../utils/uuid');
@@ -171,19 +172,17 @@ async function createGuestSession(req, res, next) {
     let replayed = false;
 
     await withChatTransaction(async (client) => {
+      const resolveRetry=()=>resolveLegacyGuestReplay(client,{
+        key:clientMessageId,helperId:resolvedHelperId,businessId:resolvedBusinessId,
+        guestName,email,message,consentMonitoring,
+      });
       if (clientMessageId) {
         const existing = await client.query(
           `SELECT id FROM guest_profile_chat_inbound WHERE client_request_id = $1 LIMIT 1`,
           [clientMessageId]
         );
         if (existing.rows[0]) {
-          sessionId = existing.rows[0].id;
-          const existingMessage = await client.query(
-            `SELECT id FROM guest_profile_chat_messages
-             WHERE session_id = $1 AND client_message_id = $2 LIMIT 1`,
-            [sessionId, clientMessageId]
-          );
-          messageId = existingMessage.rows[0]?.id || null;
+          ({sessionId,messageId}=await resolveRetry());
           replayed = true;
           return;
         }
@@ -202,20 +201,7 @@ async function createGuestSession(req, res, next) {
       );
 
       if (!session && clientMessageId) {
-        const replaySession = await client.query(
-          `SELECT id FROM guest_profile_chat_inbound WHERE client_request_id = $1 LIMIT 1`,
-          [clientMessageId]
-        );
-        if (!replaySession.rows[0]) {
-          throw new AppError('Guest chat retry could not be recovered', 409, 'idempotency_conflict');
-        }
-        sessionId = replaySession.rows[0].id;
-        const replayMessage = await client.query(
-          `SELECT id FROM guest_profile_chat_messages
-           WHERE session_id = $1 AND client_message_id = $2 LIMIT 1`,
-          [sessionId, clientMessageId]
-        );
-        messageId = replayMessage.rows[0]?.id || null;
+        ({sessionId,messageId}=await resolveRetry());
         replayed = true;
         return;
       }
