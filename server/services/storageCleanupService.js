@@ -7,6 +7,7 @@ const db = require('../db');
 const logger = require('../utils/logger');
 const storage = require('../utils/storage');
 const staffEncryption = require('../security/staffDocumentUploadEncryption');
+const creditEvidenceEncryption = require('../security/creditDisputeEvidenceUploadEncryption');
 
 const MAX_ATTEMPTS = 8;
 
@@ -122,8 +123,8 @@ async function stillReferenced(key) {
   // Evidence keys are private and cannot be re-selected through profile
   // media. Only those keys require this record-family lookup; on a DB
   // error the caller retries rather than risk deleting a live object.
-  if (String(key).startsWith('credit-dispute-evidence/')) {
-    const { rows } = await db.query('SELECT 1 FROM oxsteed_credit_dispute_evidence WHERE storage_key=$1 LIMIT 1', [key]);
+  if (String(key).startsWith('credit-dispute-evidence/') || String(key).startsWith('private/encrypted-credit-dispute-evidence/')) {
+    const { rows } = await db.query('SELECT 1 FROM oxsteed_credit_dispute_evidence WHERE storage_key=$1 OR encrypted_storage_key=$1 LIMIT 1', [key]);
     if (rows.length) return true;
   }
   const { rows: restaurantReferences } = await db.query(`SELECT 1 FROM restaurant_staff_documents WHERE (storage_key=$1 OR encrypted_storage_key=$1) AND deleted_at IS NULL UNION ALL SELECT 1 FROM restaurant_sop_acknowledgements WHERE signature_storage_key=$1 LIMIT 1`, [key]);
@@ -244,6 +245,49 @@ async function sweepNextEncryptedStaffShadows(limit) {
   } finally { shadowInFlight = false; }
 }
 
+// Exactly two reserved evidence namespaces. Shadow paging may run as
+// part of the staged worker; original paging is explicit owner-only and
+// never scheduled. Only queue aged exact-shape unreferenced objects.
+async function sweepEncryptedCreditEvidenceShadows(options = {}) {
+  return sweepCreditEvidenceOrphans(false,options);
+}
+async function sweepCreditEvidenceSourceOrphans(options = {}) {
+  return sweepCreditEvidenceOrphans(true,options);
+}
+async function sweepCreditEvidenceOrphans(source, { limit = 10, cursor = null } = {}) {
+  const result = { scanned: 0, queued: 0, nextCursor: cursor, failed: false };
+  if (!creditEvidenceEncryption.STAGE_CREDIT_DISPUTE_EVIDENCE || !cleanupEnabled()) return { ...result, skipped: true };
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 10) return { ...result, failed: true };
+  try {
+    const page = source ? await storage.listCreditEvidenceSourcePage({limit,cursor}) : await storage.listEncryptedCreditEvidenceShadowPage({limit,cursor});
+    const oldest = Date.now() - 24*60*60*1000;
+    for (const candidate of page.objects) {
+      result.scanned++;
+      const key=candidate.key, modified=candidate.lastModified?.getTime?.();
+      if (!(source ? creditEvidenceEncryption.isSourceKey(key) : creditEvidenceEncryption.isShadowKey(key)) || !Number.isFinite(modified) || modified>oldest) continue;
+      const { rows: queued }=await db.query('SELECT 1 FROM storage_deletion_queue WHERE storage_key=$1 AND deleted_at IS NULL LIMIT 1',[key]);
+      if (queued.length || await stillReferenced(key)) continue;
+      if (!await enqueueStorageDeletion(key,source?'credit-dispute-evidence-source-orphan':'credit-dispute-evidence-shadow-orphan',{graceHours:168})) throw new Error('shadow orphan queue failed');
+      result.queued++;
+    }
+    result.nextCursor=page.nextCursor;
+  } catch(error) {
+    result.failed=true;
+    logger.warn('[storageCleanup] credit evidence orphan sweep failed',{source,code:error.code||'storage_unavailable'});
+  }
+  return result;
+}
+let creditEvidenceCursor=null, creditEvidenceSweepInFlight=false;
+async function sweepNextEncryptedCreditEvidenceShadows(limit) {
+  if (!creditEvidenceEncryption.STAGE_CREDIT_DISPUTE_EVIDENCE || creditEvidenceSweepInFlight || limit<1) return {scanned:0,queued:0};
+  creditEvidenceSweepInFlight=true;
+  try {
+    const result=await sweepEncryptedCreditEvidenceShadows({limit,cursor:creditEvidenceCursor});
+    if(!result.failed&&!result.skipped)creditEvidenceCursor=result.nextCursor;
+    return result;
+  } finally {creditEvidenceSweepInFlight=false;}
+}
+
 // Orphan-scanning sweeper (P3-6-F03): finds storage objects under the
 // profile-media prefixes that no DB row references and enqueues them for
 // deletion with a long grace period. Deletion itself still goes through the
@@ -255,8 +299,9 @@ async function sweepOrphanedProfileMedia({ limit = 500, graceHours = 168 } = {})
   // Reserve only a small part of the existing bounded sweep for this
   // family; hard-OFF means no new object-store requests in today's runtime.
   const shadow = await sweepNextEncryptedStaffShadows(Math.min(10, bounded));
-  let scanned = shadow.scanned;
-  let queued = shadow.queued;
+  const creditShadow=await sweepNextEncryptedCreditEvidenceShadows(Math.min(10,bounded-shadow.scanned));
+  let scanned = shadow.scanned+creditShadow.scanned;
+  let queued = shadow.queued+creditShadow.queued;
   for (const prefix of ORPHAN_SWEEP_PREFIXES) {
     if (scanned >= bounded) break;
     let keys = [];
@@ -294,4 +339,4 @@ async function sweepOrphanedProfileMedia({ limit = 500, graceHours = 168 } = {})
   return { scanned, queued };
 }
 
-module.exports = { sweepEncryptedStaffShadows, enqueueStorageDeletion, processStorageDeletionQueue, sweepOrphanedProfileMedia, cleanupEnabled, resolveKey, MAX_ATTEMPTS };
+module.exports = { sweepEncryptedStaffShadows, sweepEncryptedCreditEvidenceShadows, sweepCreditEvidenceSourceOrphans, enqueueStorageDeletion, processStorageDeletionQueue, sweepOrphanedProfileMedia, cleanupEnabled, resolveKey, MAX_ATTEMPTS };

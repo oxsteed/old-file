@@ -140,7 +140,7 @@ const modulePath = process.env.PGLITE_MODULE;
       CREATE TABLE businesses(cover_image_url text,cover_photo_url text,logo_url text); CREATE TABLE helper_profiles(cover_image_url text,cover_photo_url text,profile_photo_url text);
       ALTER TABLE users ADD COLUMN profile_photo_url text;
       CREATE TABLE marketplace_products(product_image_url text); CREATE TABLE qr_codes(logo_url text); CREATE TABLE support_conversation_messages(attachment_url text);`);
-    for (const migration of ['779_storage_deletion_queue.sql', '20261124153600_credit_dispute_evidence.sql']) {
+    for (const migration of ['779_storage_deletion_queue.sql', '20261124153600_credit_dispute_evidence.sql', '20261227031800_credit_dispute_evidence_upload_encryption.sql']) {
       await pg.exec(fs.readFileSync(path.join(__dirname, '../migrations', migration), 'utf8'));
     }
     await pg.query('INSERT INTO users(id) VALUES ($1)', [customerId]);

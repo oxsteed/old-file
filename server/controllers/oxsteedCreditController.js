@@ -961,6 +961,7 @@ async function downloadMyDisputeEvidence(req, res, next) {
       isAdmin: false,
       exp: req.query.exp,
       sig: req.query.sig,
+      req,
     });
     res.set({
       'Content-Type': file.contentType,
@@ -969,6 +970,12 @@ async function downloadMyDisputeEvidence(req, res, next) {
     });
     if (file.sizeBytes !== null) res.set('Content-Length', String(file.sizeBytes));
     file.stream.on('error', next);
+    if (file.authenticatedShadow) {
+      // A closed/aborted response must release the bounded decrypt slot,
+      // even if the consumer never drains the authenticated stream.
+      if (res.destroyed) { file.stream.destroy(); return; }
+      res.once('close', () => file.stream.destroy());
+    }
     file.stream.pipe(res);
   } catch (error) {
     next(error);
@@ -988,6 +995,7 @@ async function downloadAdminDisputeEvidence(req, res, next) {
       isAdmin: true,
       exp: req.query.exp,
       sig: req.query.sig,
+      req,
     });
     res.set({
       'Content-Type': file.contentType,
@@ -996,6 +1004,12 @@ async function downloadAdminDisputeEvidence(req, res, next) {
     });
     if (file.sizeBytes !== null) res.set('Content-Length', String(file.sizeBytes));
     file.stream.on('error', next);
+    if (file.authenticatedShadow) {
+      // A closed/aborted response must release the bounded decrypt slot,
+      // even if the consumer never drains the authenticated stream.
+      if (res.destroyed) { file.stream.destroy(); return; }
+      res.once('close', () => file.stream.destroy());
+    }
     file.stream.pipe(res);
   } catch (error) {
     next(error);

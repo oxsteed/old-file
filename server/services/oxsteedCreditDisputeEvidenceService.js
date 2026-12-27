@@ -42,6 +42,8 @@ const { withTransaction } = require('../utils/transaction');
 const { normalizeString } = require('./oxsteedCreditService');
 const storage = require('../utils/storage');
 const { enqueueStorageDeletion } = require('./storageCleanupService');
+const evidenceEncryption = require('../security/creditDisputeEvidenceUploadEncryption');
+const { logAdminAction } = require('./auditService');
 
 const EVIDENCE_FOLDER = 'credit-dispute-evidence';
 const EVIDENCE_MAX_FILE_BYTES = 10 * 1024 * 1024;
@@ -155,8 +157,12 @@ function mintDownloadUrl(basePath, row) {
   });
 }
 
-async function withDownloadUrls(rows, basePathFor) {
+async function withDownloadUrls(rows, basePathFor, expectedCustomerId) {
   return rows.map((row) => {
+    if (evidenceEncryption.READ_CREDIT_DISPUTE_EVIDENCE) {
+      if (String(row.customer_id) !== String(expectedCustomerId)) notFound();
+      if (row.kind === 'file' && !evidenceEncryption.metadataReady(row)) throw evidenceEncryption.failure();
+    }
     const downloadUrl = row.kind === 'file' && row.storage_key
       ? mintDownloadUrl(basePathFor(row), row)
       : null;
@@ -165,7 +171,8 @@ async function withDownloadUrls(rows, basePathFor) {
 }
 
 const EVIDENCE_COLUMNS = `id, dispute_id, customer_id, kind, note, storage_key,
-  original_filename, content_type, size_bytes, created_at`;
+  original_filename, content_type, size_bytes, created_at${evidenceEncryption.STAGE_CREDIT_DISPUTE_EVIDENCE
+    || evidenceEncryption.READ_CREDIT_DISPUTE_EVIDENCE ? evidenceEncryption.PROJECTION : ''}`;
 
 async function findByIdempotencyKey(client, disputeId, idempotencyKey) {
   const { rows } = await client.query(
@@ -265,7 +272,7 @@ async function submitDisputeEvidence({ disputeId, customerId, note, file, idempo
     })) {
       throw new AppError('Idempotency key was already used for different details', 409, 'credit_dispute_evidence_idempotency_conflict');
     }
-    const [formatted] = await withDownloadUrls([preexisting], customerDownloadBasePath);
+    const [formatted] = await withDownloadUrls([preexisting], customerDownloadBasePath, dispute.customer_id);
     return { evidence: formatted, replayed: true };
   }
 
@@ -324,6 +331,9 @@ async function submitDisputeEvidence({ disputeId, customerId, note, file, idempo
       }
       replayed = true;
     } else {
+      if (evidenceEncryption.STAGE_CREDIT_DISPUTE_EVIDENCE && validatedFile) {
+        row = await evidenceEncryption.stageShadow({ row, bytes: validatedFile.buffer, client, storage, queue: enqueueStorageDeletion });
+      }
       await client.query(
         `INSERT INTO oxsteed_credit_audit_events
            (action_type, actor_user_id, customer_id, resource_type, resource_id, reason, request_ip, after_state)
@@ -345,7 +355,7 @@ async function submitDisputeEvidence({ disputeId, customerId, note, file, idempo
     }
     return { row, replayed };
   }, 'credit_dispute_evidence_submit');
-  const [formatted] = await withDownloadUrls([result.row], customerDownloadBasePath);
+  const [formatted] = await withDownloadUrls([result.row], customerDownloadBasePath, dispute.customer_id);
   return { evidence: formatted, replayed: result.replayed };
 }
 
@@ -365,7 +375,7 @@ async function listDisputeEvidenceForCustomer({ disputeId, customerId }) {
       ORDER BY created_at ASC, id ASC`,
     [dispute.id]
   );
-  return { evidence: await withDownloadUrls(rows, customerDownloadBasePath) };
+  return { evidence: await withDownloadUrls(rows, customerDownloadBasePath, dispute.customer_id) };
 }
 
 async function listDisputeEvidenceForAdmin({ disputeId }) {
@@ -376,7 +386,7 @@ async function listDisputeEvidenceForAdmin({ disputeId }) {
       ORDER BY created_at ASC, id ASC`,
     [dispute.id]
   );
-  return { evidence: await withDownloadUrls(rows, adminDownloadBasePath), customerId: String(dispute.customer_id) };
+  return { evidence: await withDownloadUrls(rows, adminDownloadBasePath, dispute.customer_id), customerId: String(dispute.customer_id) };
 }
 
 /**
@@ -385,7 +395,7 @@ async function listDisputeEvidenceForAdmin({ disputeId }) {
  * someone else's evidence still 404s, and a missing/expired signature
  * fails closed before any row is read.
  */
-async function downloadDisputeEvidenceFile({ disputeId, evidenceId, customerId, isAdmin, exp, sig }) {
+async function downloadDisputeEvidenceFile({ disputeId, evidenceId, customerId, isAdmin, exp, sig, req }) {
   if (!UUID_RE.test(String(disputeId || '')) || !UUID_RE.test(String(evidenceId || ''))) notFound();
   verifyDownloadSignature({ disputeId: String(disputeId).toLowerCase(), evidenceId: String(evidenceId).toLowerCase(), exp, sig });
   const { rows } = await pool.query(
@@ -396,10 +406,45 @@ async function downloadDisputeEvidenceFile({ disputeId, evidenceId, customerId, 
   const row = rows[0];
   if (!row || row.kind !== 'file' || !row.storage_key) notFound();
   if (!isAdmin && String(row.customer_id) !== String(customerId)) notFound();
-  const stream = await storage.getObjectStream(row.storage_key);
-  if (!stream) throw new AppError('Evidence file is unavailable', 503, 'credit_dispute_evidence_unavailable');
+  let stream;
+  if (evidenceEncryption.READ_CREDIT_DISPUTE_EVIDENCE) {
+    if (isAdmin && !UUID_RE.test(String(req?.user?.id || ''))) notFound();
+    const loadCurrentDispute = () => isAdmin
+      ? loadDisputeForAdmin(pool, row.dispute_id)
+      : loadDisputeForCustomer(pool, row.dispute_id, customerId);
+    const parent = await loadCurrentDispute();
+    if (String(parent.customer_id) !== String(row.customer_id)) notFound();
+    stream = await evidenceEncryption.downloadShadow({
+      row, storage,
+      // Re-fetch the exact row/pointer/scope after the bounded storage
+      // read. A changed or removed record cannot release stale bytes.
+      authorizeRelease: async () => {
+        const { rows: [fresh] } = await pool.query(
+          `SELECT ${EVIDENCE_COLUMNS} FROM oxsteed_credit_dispute_evidence WHERE id=$1 AND dispute_id=$2`,
+          [String(row.id), String(row.dispute_id)]);
+        if (!fresh || fresh.kind !== 'file' || fresh.customer_id !== row.customer_id
+          || fresh.storage_key !== row.storage_key || fresh.encrypted_storage_key !== row.encrypted_storage_key
+          || fresh.encrypted_payload_format !== row.encrypted_payload_format
+          || fresh.content_type !== row.content_type || String(fresh.size_bytes) !== String(row.size_bytes)
+          || (!isAdmin && String(fresh.customer_id) !== String(customerId))) notFound();
+        if (String((await loadCurrentDispute()).customer_id) !== String(fresh.customer_id)) notFound();
+        if (isAdmin) await logAdminAction({
+          adminId: req.user.id,
+          action: 'credit_dispute_evidence_private_download',
+          targetType: 'credit_dispute_evidence',
+          targetId: String(row.id),
+          after: { disputeId: String(row.dispute_id), customerId: String(row.customer_id) },
+          req, throwOnError: true,
+        });
+      },
+    });
+  } else {
+    stream = await storage.getObjectStream(row.storage_key);
+    if (!stream) throw new AppError('Evidence file is unavailable', 503, 'credit_dispute_evidence_unavailable');
+  }
   return {
     stream,
+    ...(evidenceEncryption.READ_CREDIT_DISPUTE_EVIDENCE ? { authenticatedShadow: true } : {}),
     contentType: row.content_type || 'application/octet-stream',
     filename: row.original_filename || 'evidence',
     sizeBytes: row.size_bytes === null ? null : Number(row.size_bytes),
