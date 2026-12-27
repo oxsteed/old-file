@@ -13,9 +13,10 @@
 // We never invent new pages here — every entry either references an
 // existing tab key (rendered by BusinessHubPage) or an external route.
 
-import { isBusinessHubTabLaunched } from './launchScope';
+import { isBusinessHubTabLaunched } from './launchScope.js';
 
-// Mapping tab key -> the permission code that gates it. Owner bypasses.
+// Legacy menu projection for compatibility only. Current workspace navigation
+// consumes the parent room registry's final authorized/launch-filtered tabs.
 export const TAB_PERMISSIONS = {
   overview:         'business.view',
   workflow:         'business.edit_profile',
@@ -182,4 +183,19 @@ export function buildVisibleMenu(role, permissionSet) {
     if (!need) return true;
     return perms.has(need);
   });
+}
+
+// One authoritative projection. The Hub has already applied launch, tenant,
+// product/sector and effective role grants; navigation must not re-filter
+// against a second, stale permission map or create duplicate destinations.
+export function orderWorkspaceTabs(role, availableTabs, roleMenuEnabled = true) {
+  const allowed = [...new Set(Array.isArray(availableTabs) ? availableTabs : [])];
+  const allowedSet = new Set(allowed);
+  const config = roleMenuEnabled && Object.prototype.hasOwnProperty.call(ROLE_MENUS, role) ? ROLE_MENUS[role] : null;
+  const preferred = (config?.menu || []).map(item => item.tab).filter(tab => allowedSet.has(tab));
+  return [...new Set([...preferred, ...allowed])];
+}
+
+export function getWorkspaceRoleConfig(role) {
+  return Object.prototype.hasOwnProperty.call(ROLE_MENUS, role) ? ROLE_MENUS[role] : null;
 }
