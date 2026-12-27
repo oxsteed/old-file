@@ -8,6 +8,7 @@ const primaryMessageEncryption = require('../security/primaryMessageContentEncry
 // writing anything in it. Nothing here moves money.
 
 const pool = require('../db');
+const { withTransaction } = require('../utils/transaction');
 const logger = require('../utils/logger');
 const { AppError } = require('../middleware/errorHandler');
 const { sanitizeMessage, } = require('../utils/messageSanitizer');
@@ -30,11 +31,11 @@ function badRequest(message, fields) {
 }
 
 /** D-2486: caller must pass canonical conversation access (expiry + scope). */
-async function requireConversationParticipant(conversationId, userId) {
-  const result = await pool.query(
+async function requireConversationParticipant(conversationId, userId, { action = 'view', dbClient = pool } = {}) {
+  const result = await dbClient.query(
     `SELECT c.customer_id, c.helper_id, c.business_id, c.status, c.archived_at
        FROM conversations c
-      WHERE c.id = $1 AND ${conversationParticipantSql('$2')}`,
+      WHERE c.id = $1 AND ${conversationParticipantSql('$2', { action })}`,
     [conversationId, userId],
   );
   if (result.rows.length === 0) throw new AppError('Access denied', 403, 'access_denied');
@@ -155,7 +156,7 @@ async function createScheduled(req, res, next) {
   try {
     const { conversationId } = req.params;
     if (!isValidId(conversationId)) badRequest('Invalid conversation id');
-    const conv = await requireConversationParticipant(conversationId, req.user.id);
+    const conv = await requireConversationParticipant(conversationId, req.user.id, { action: 'reply' });
     if (conv.status === 'archived' || conv.archived_at) {
       throw new AppError('Conversation is archived', 409, 'conversation_archived');
     }
@@ -210,40 +211,49 @@ async function updateScheduled(req, res, next) {
   try {
     const { conversationId, scheduledId } = req.params;
     if (!isValidId(conversationId) || !isValidId(scheduledId)) badRequest('Invalid id');
-    await requireConversationParticipant(conversationId, req.user.id);
-    const existing = await pool.query(
-      `SELECT * FROM scheduled_messages
-        WHERE id = $1 AND conversation_id = $2 AND sender_id = $3 AND status = 'pending'`,
-      [scheduledId, conversationId, req.user.id],
-    );
-    if (!existing.rows.length) {
-      return res.status(404).json({ error: 'Scheduled message not found or already sent' });
-    }
-    const row = existing.rows[0];
-    const rawContent = typeof req.body.content === 'string'
-      ? req.body.content.trim() : row.content;
-    const scheduledFor = req.body.scheduled_for || req.body.scheduledFor
-      ? parseScheduledFor(req.body.scheduled_for || req.body.scheduledFor)
-      : new Date(row.scheduled_for);
-    const fields = {};
-    if (!rawContent && (!row.attachments || row.attachments.length === 0)) {
-      fields.content = 'Message content or attachment is required';
-    }
-    if (rawContent.length > MAX_TEMPLATE_BODY) fields.content = 'Message too long (max 4000 characters)';
-    if (!scheduledFor) fields.scheduled_for = 'A valid send time is required';
-    else if (scheduledFor.getTime() <= Date.now() + 30 * 1000) {
-      fields.scheduled_for = 'Send time must be at least 30 seconds in the future';
-    } else if (scheduledFor.getTime() > Date.now() + MAX_SCHEDULE_AHEAD_DAYS * 24 * 60 * 60 * 1000) {
-      fields.scheduled_for = 'Send time must be within 30 days';
-    }
-    if (Object.keys(fields).length) badRequest('Validation failed', fields);
-    const { rows } = await pool.query(
-      `UPDATE scheduled_messages
-          SET content = $1, scheduled_for = $2, updated_at = NOW()
-        WHERE id = $3 RETURNING *`,
-      [sanitizeMessage(rawContent), scheduledFor.toISOString(), scheduledId],
-    );
-    res.json(rows[0]);
+    const updated = await withTransaction(pool, async client => {
+      await requireConversationParticipant(conversationId, req.user.id, { action: 'reply', dbClient: client });
+      // Lock the exact owned pending schedule before using its prior
+      // body/time. A concurrent due worker/cancel cannot be overwritten.
+      const existing = await client.query(
+        `SELECT * FROM scheduled_messages
+          WHERE id = $1 AND conversation_id = $2 AND sender_id = $3 AND status = 'pending'
+          FOR UPDATE`,
+        [scheduledId, conversationId, req.user.id],
+      );
+      if (!existing.rows.length) return null;
+      const row = existing.rows[0];
+      const hasNewContent = typeof req.body.content === 'string';
+      const rawContent = hasNewContent ? req.body.content.trim() : row.content;
+      const scheduledFor = req.body.scheduled_for || req.body.scheduledFor
+        ? parseScheduledFor(req.body.scheduled_for || req.body.scheduledFor)
+        : new Date(row.scheduled_for);
+      const fields = {};
+      if (!rawContent && (!row.attachments || row.attachments.length === 0) && row.metadata?.kind !== 'location') {
+        fields.content = 'Message content or attachment is required';
+      }
+      if (hasNewContent && rawContent.length > MAX_TEMPLATE_BODY) fields.content = 'Message too long (max 4000 characters)';
+      if (!scheduledFor || Number.isNaN(scheduledFor.getTime())) fields.scheduled_for = 'A valid send time is required';
+      else if (scheduledFor.getTime() <= Date.now() + 30 * 1000) {
+        fields.scheduled_for = 'Send time must be at least 30 seconds in the future';
+      } else if (scheduledFor.getTime() > Date.now() + MAX_SCHEDULE_AHEAD_DAYS * 24 * 60 * 60 * 1000) {
+        fields.scheduled_for = 'Send time must be within 30 days';
+      }
+      if (Object.keys(fields).length) badRequest('Validation failed', fields);
+      // Existing content is already sanitized. Time-only edits must not
+      // double-escape HTML or reinterpret stored bytes as new raw input.
+      const content = hasNewContent ? sanitizeMessage(rawContent) : row.content;
+      const { rows } = await client.query(
+        `UPDATE scheduled_messages
+            SET content = $1, scheduled_for = $2, updated_at = NOW()
+          WHERE id = $3 AND conversation_id = $4 AND sender_id = $5 AND status = 'pending'
+          RETURNING *`,
+        [content, scheduledFor.toISOString(), scheduledId, conversationId, req.user.id],
+      );
+      return rows[0] || null;
+    }, 'update_scheduled_message');
+    if (!updated) return res.status(404).json({ error: 'Scheduled message not found or already sent' });
+    res.json(updated);
   } catch (err) { next(err); }
 }
 
