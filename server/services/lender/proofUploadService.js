@@ -8,6 +8,8 @@ const fileScanService = require('../fileScanService');
 const { uploadFile, getSignedDownloadUrl, generateKey } = require('../../utils/storage');
 const { withTransaction } = require('../../utils/transaction');
 const { enqueueStorageDeletion, refreshStagedUploadReservation } = require('../storageCleanupService');
+const encryption=require('../../security/lenderProofUploadEncryption');
+const storage=require('../../utils/storage');
 const STAGING_REASON = 'lender-proof-upload';
 
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -80,7 +82,7 @@ async function attachProofToCommitment({ commitmentId, lenderUserId, file, proof
       );
       if (!reservations.length) throw unavailable();
       const { rows: current } = await client.query(
-        `SELECT id, lender_user_id, status, payment_method, proof_storage_key
+        `SELECT id, lender_user_id, status, payment_method, proof_storage_key, proof_encrypted_storage_key
            FROM lender_commitments WHERE id=$1 FOR UPDATE`, [commitmentId],
       );
       const locked = current[0];
@@ -93,7 +95,8 @@ async function attachProofToCommitment({ commitmentId, lenderUserId, file, proof
       const { rows: updated } = await client.query(
         `UPDATE lender_commitments
             SET status='awaiting_proof_review', proof_storage_key=$3,
-                proof_reference=$4, proof_submitted_at=NOW(), updated_at=NOW()
+                proof_reference=$4, proof_submitted_at=NOW(), updated_at=NOW(),
+                proof_encrypted_storage_key=NULL,proof_encrypted_payload_format=NULL,proof_encrypted_at=NULL,proof_mime_type=NULL,proof_size_bytes=NULL
           WHERE id=$1 AND lender_user_id=$2 AND payment_method='proof' AND status='reserved'
           RETURNING *`, [commitmentId, lenderUserId, uploadedKey, proofReference || null],
       );
@@ -103,6 +106,10 @@ async function attachProofToCommitment({ commitmentId, lenderUserId, file, proof
           !await enqueueStorageDeletion(locked.proof_storage_key, 'lender-proof-replaced', { client })) {
         throw unavailable();
       }
+      if (locked.proof_encrypted_storage_key &&
+          (!encryption.isShadowKey(locked.proof_encrypted_storage_key) ||
+           !await enqueueStorageDeletion(locked.proof_encrypted_storage_key,'lender-proof-replaced-shadow',{client}))) throw unavailable();
+      if(encryption.STAGE_LENDER_PROOF) return encryption.stageShadow({row:updated[0],bytes:file.buffer,client,storage,queue:enqueueStorageDeletion});
       return updated[0];
     }, 'attach_lender_proof');
   } catch (err) {
@@ -112,13 +119,20 @@ async function attachProofToCommitment({ commitmentId, lenderUserId, file, proof
   }
 }
 
+function presentCommitment(row){
+  if(!row)return row;
+  const {proof_encrypted_storage_key,proof_encrypted_payload_format,proof_encrypted_at,proof_mime_type,proof_size_bytes,...result}=row;
+  if(encryption.READ_LENDER_PROOF)delete result.proof_storage_key;
+  return result;
+}
 async function mintProofDownloadUrl(storageKey, ttlSeconds = 900) {
-  if (!storageKey) return null;
+  if (encryption.READ_LENDER_PROOF || !storageKey) return null;
   return getSignedDownloadUrl(storageKey, ttlSeconds);
 }
 
 module.exports = {
   attachProofToCommitment,
+  presentCommitment,
   mintProofDownloadUrl,
   ALLOWED_MIME,
   MAX_BYTES,

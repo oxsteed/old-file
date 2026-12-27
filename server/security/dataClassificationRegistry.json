@@ -10,16 +10,16 @@
   ],
   "summary": {
    "tables": 1679,
-   "columns": 20784,
+   "columns": 20789,
    "jsonbColumns": 550,
    "byClass": {
-    "O1": 14846,
+    "O1": 14851,
     "S1": 336,
     "S3": 4503,
     "S2": 1099
    },
    "byProtection": {
-    "plaintext-justified": 14846,
+    "plaintext-justified": 14851,
     "encrypted": 58,
     "plaintext-debt": 5613,
     "hashed": 264,
@@ -66137,6 +66137,21 @@
     "plaintext-justified",
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
    ],
+   "proof_encrypted_at": [
+    "O1",
+    "plaintext-justified",
+    "Shadow lifecycle timestamp."
+   ],
+   "proof_encrypted_payload_format": [
+    "O1",
+    "plaintext-justified",
+    "Fixed authenticated object format; no proof contents."
+   ],
+   "proof_encrypted_storage_key": [
+    "O1",
+    "plaintext-justified",
+    "Opaque random pointer to authenticated proof ciphertext; never a bearer URL."
+   ],
    "proof_first_confirmed_by": [
     "S3",
     "plaintext-debt",
@@ -66146,6 +66161,11 @@
     "O1",
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "proof_mime_type": [
+    "O1",
+    "plaintext-justified",
+    "Actual sniffed file type for authenticated proof serving."
    ],
    "proof_reference": [
     "S3",
@@ -66171,6 +66191,11 @@
     "S3",
     "plaintext-debt",
     "phase2-personal: default-deny classification; encrypt or justify in overrides"
+   ],
+   "proof_size_bytes": [
+    "O1",
+    "plaintext-justified",
+    "Actual bounded proof byte size."
    ],
    "proof_storage_key": [
     "S3",

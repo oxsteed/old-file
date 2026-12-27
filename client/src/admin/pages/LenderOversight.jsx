@@ -27,6 +27,7 @@ import {
 import {
   buildQueueItems, computeKpis, diditLabel, filterLenders,
 } from '../lib/lenderOversightModel';
+import LenderProofDownload from './LenderProofDownload';
 import SectionLoadError from '../../components/SectionLoadError';
 
 const OV = 'lender.admin.ov';
@@ -406,7 +407,9 @@ function LenderOversightBody({user}){
                       <dt className={faint}>{t(`${OV}.detail.reference`)}</dt><dd className="font-medium">{selected.raw.proof_reference || '—'}</dd>
                       <dt className={faint}>{t(`${OV}.detail.submitted`)}</dt><dd className="font-medium">{when(selected.raw.proof_submitted_at)}</dd>
                       <dt className={faint}>{t(`${OV}.detail.proof`)}</dt>
-                      <dd>{selected.raw.proofDownloadUrl
+                      <dd>{Object.prototype.hasOwnProperty.call(selected.raw,'proofAuthenticatedDownload')
+                        ? selected.raw.proofAuthenticatedDownload===true ? <LenderProofDownload key={selected.id} id={selected.id} allowed={grants.participation&&Boolean(sectionReady.primary)}/> : '—'
+                        : selected.raw.proofDownloadUrl
                         ? <a className="font-medium text-orange-800 underline dark:text-orange-300" href={selected.raw.proofDownloadUrl} data-track-private target="_blank" rel="noreferrer">{t('lender.admin.viewProof')}</a>
                         : '—'}</dd>
                     </>

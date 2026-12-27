@@ -20,7 +20,7 @@ async function fixture(){
  CREATE TABLE helper_profiles(cover_image_url text,cover_photo_url text,profile_photo_url text);
  CREATE TABLE users(profile_photo_url text);CREATE TABLE marketplace_products(product_image_url text);
  CREATE TABLE qr_codes(logo_url text);CREATE TABLE support_conversation_messages(attachment_url text);`);
- for(const name of ['20261202180000_lender_proof_storage.sql','779_storage_deletion_queue.sql']) await pg.exec(fs.readFileSync(path.join(__dirname,'../migrations',name),'utf8'));
+ for(const name of ['20261202180000_lender_proof_storage.sql','779_storage_deletion_queue.sql','20261227044600_lender_proof_upload_encryption.sql']) await pg.exec(fs.readFileSync(path.join(__dirname,'../migrations',name),'utf8'));
  await run("INSERT INTO lender_commitments(id,lender_user_id,status,payment_method,proof_storage_key) VALUES($1,$2,'reserved','proof',$3),($4,$5,'active','proof',$3)",[id,owner,old,another,other]);
  db.query.mockImplementation(run);
  db.connect.mockImplementation(async()=>({query:async(sql,args)=>{
@@ -62,5 +62,18 @@ pgTest('rollback preserves old row and queues only uncommitted new object; owner
   storage.uploadFile.mockImplementationOnce(async(k,b)=>{f.objects.set(k,b);await f.run("UPDATE lender_commitments SET status='cancelled' WHERE id=$1",[id]);return k;});
   await expect(attachProofToCommitment(args)).rejects.toMatchObject({status:409});
   expect((await f.run('SELECT proof_storage_key FROM lender_commitments WHERE id=$1',[id])).rows[0].proof_storage_key).toBe(old);
+ }finally{await f.pg.close();}
+},30000);
+
+pgTest('cleanup protects exact shadow in a retained active commitment and deletes only detached source',async()=>{
+ const f=await fixture();
+ try{
+  const shadow='private/encrypted-lender-proofs/'+'e'.repeat(64)+'.enc';
+  await f.run("UPDATE lender_commitments SET proof_encrypted_storage_key=$1,proof_encrypted_payload_format='lender-proof-v2',proof_encrypted_at=NOW(),proof_mime_type='application/pdf',proof_size_bytes=$2 WHERE id=$3",[shadow,bytes.length,another]);
+  f.objects.set(shadow,bytes);
+  await f.run("INSERT INTO storage_deletion_queue(storage_key,reason,not_before) VALUES($1,'fixture',NOW()-interval '1 hour')",[shadow]);
+  expect((await cleanup.processStorageDeletionQueue()).kept).toBe(1);expect(f.objects.has(shadow)).toBe(true);
+  const dto=require('../services/lender/proofUploadService').presentCommitment((await f.run('SELECT * FROM lender_commitments WHERE id=$1',[another])).rows[0]);
+  expect(dto.proof_storage_key).toBe(old);expect(dto).not.toHaveProperty('proof_encrypted_storage_key');expect(dto).not.toHaveProperty('proof_size_bytes');
  }finally{await f.pg.close();}
 },30000);

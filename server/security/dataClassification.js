@@ -133,6 +133,11 @@ const OVERRIDES = {
   // Upload encryption shadow metadata is operational, not the file bytes.
   // The opaque prefix is never a bearer URL; the signer refuses it and the
   // authenticated route authorizes the existing retained document row.
+  'public.lender_commitments.proof_encrypted_storage_key': ['O1','plaintext-justified','Opaque random pointer to authenticated proof ciphertext; never a bearer URL.'],
+  'public.lender_commitments.proof_encrypted_payload_format': ['O1','plaintext-justified','Fixed authenticated object format; no proof contents.'],
+  'public.lender_commitments.proof_encrypted_at': ['O1','plaintext-justified','Shadow lifecycle timestamp.'],
+  'public.lender_commitments.proof_mime_type': ['O1','plaintext-justified','Actual sniffed file type for authenticated proof serving.'],
+  'public.lender_commitments.proof_size_bytes': ['O1','plaintext-justified','Actual bounded proof byte size.'],
   'public.restaurant_staff_documents.encrypted_storage_key': ['O1', 'plaintext-justified', 'Opaque random pointer to authenticated uploads ciphertext; not a bearer URL or user filename; signer denies encrypted prefix and scoped route authorizes access.'],
   'public.restaurant_staff_documents.encrypted_payload_format': ['O1', 'plaintext-justified', 'Fixed authenticated payload format enum for encrypted staff-document reader; no user content.'],
   'public.restaurant_staff_documents.encrypted_at': ['O1', 'plaintext-justified', 'Operational encrypted shadow creation timestamp required for lifecycle and verification.'],
