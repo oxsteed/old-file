@@ -10609,6 +10609,7 @@
     }
   },
   "businessHub": {
+    "financialAmountUnavailable": "No se pudo verificar la moneda o el importe. Actualiza antes de realizar cambios.",
     "raiseCapital": "Recaudar capital",
     "raiseCapitalTitle": "Recaudar capital de inversores para este negocio",
     "procurement": {

@@ -10609,6 +10609,7 @@
     }
   },
   "businessHub": {
+    "financialAmountUnavailable": "Impossible de vérifier la devise ou le montant. Actualisez avant toute modification.",
     "raiseCapital": "Lever des capitaux",
     "raiseCapitalTitle": "Lever des capitaux auprès d'investisseurs pour cette entreprise",
     "procurement": {

@@ -7140,6 +7140,7 @@
     }
   },
   "businessHub": {
+    "financialAmountUnavailable": "Não foi possível verificar a moeda ou o valor. Atualize antes de fazer alterações.",
     "procurement": {
       "title": "Compras",
       "subtitle": "Programas recorrentes de compras e pedidos de suprimentos vinculados a esta empresa.",
