@@ -6,7 +6,7 @@
 // Taking lessons and quizzes is open to any assigned staff member.
 
 import { permits, storeInstant } from './restaurantOperationsContext';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { GraduationCap } from 'lucide-react';
 import EmptyState from '../../components/EmptyState';
@@ -17,9 +17,10 @@ import {
   listTrainingCompletions,
   listTrainingAutoAssignRules, createTrainingAutoAssignRule, deleteTrainingAutoAssignRule,
   listSops,
-  listStaffDocumentPage, listSopAcknowledgementPage, uploadStaffDocument, verifyStaffDocument, deleteStaffDocument,
+  listStaffDocumentPage, listSopAcknowledgementPage, uploadStaffDocument, verifyStaffDocument, deleteStaffDocument, downloadStaffDocument,
   acknowledgeSop,
 } from '../../api/restaurants';
+import { currentAuthEpoch, isCurrentAuthEpoch } from '../../api/authSessionEpoch';
 import { submitTrainingQuizOffline } from '../../api/restaurantsOffline';
 import { ConfirmDialog } from './foodShared';
 import SignaturePad from '../../components/SignaturePad';
@@ -706,6 +707,49 @@ const DOC_TYPE_KEYS = [
 ];
 
 function ComplianceSection({ t, restaurantId, isManager }) {
+  const downloadRef = useRef(null);
+  const downloadScope = useRef('');
+  downloadScope.current = JSON.stringify([String(restaurantId), Boolean(isManager)]);
+  const [downloading, setDownloading] = useState(false);
+  useEffect(() => {
+    setDownloading(false);
+    return () => { downloadRef.current?.abort(); downloadRef.current = null; };
+  }, [restaurantId, isManager]);
+
+  const downloadEncrypted = async doc => {
+    if (!doc.download_authenticated || String(doc.restaurant_id) !== String(restaurantId) || downloadRef.current) return;
+    const controller = new AbortController();
+    const expectedScope = downloadScope.current;
+    const authEpoch = currentAuthEpoch();
+    downloadRef.current = controller;
+    setDownloading(true);
+    const isCurrent = () => !controller.signal.aborted && downloadRef.current === controller
+      && downloadScope.current === expectedScope && isCurrentAuthEpoch(authEpoch);
+    try {
+      const blob = await downloadStaffDocument(restaurantId, doc.id, controller.signal);
+      if (!isCurrent()) return;
+      if (!(blob instanceof Blob) || blob.size !== Number(doc.size_bytes) || blob.size > 10 * 1024 * 1024) throw new Error('invalid_attachment');
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      try {
+        anchor.href = url;
+        anchor.download = String(doc.original_filename || 'staff-document').replace(/[\/\\\u0000-\u001f\u007f]/g, '_');
+        document.body.appendChild(anchor);
+        anchor.click();
+      } finally {
+        anchor.remove();
+        // Browser must have a chance to consume the object URL, never persist it.
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+    } catch {
+      if (isCurrent()) toast.error(t('common.failedToLoad'));
+    } finally {
+      if (downloadRef.current === controller) {
+        downloadRef.current = null;
+        setDownloading(false);
+      }
+    }
+  };
   const [documents, setDocuments] = useState([]);
   const [sops, setSops] = useState([]);
   const [acks, setAcks] = useState([]);
@@ -864,7 +908,13 @@ function ComplianceSection({ t, restaurantId, isManager }) {
                   </div>
                 </div>
                 <div className="fd-ops-checklist-actions">
-                  {doc.download_url && (
+                  {doc.download_authenticated ? (
+                    <button type="button" className="fd-btn fd-btn-secondary fd-btn-sm"
+                      disabled={downloading || String(doc.restaurant_id) !== String(restaurantId)}
+                      onClick={() => downloadEncrypted(doc)} data-track="ui.2265f208ce.31">
+                      {t('restaurants.ops.documents.download')}
+                    </button>
+                  ) : doc.download_url && (
                     <a className="fd-btn fd-btn-secondary fd-btn-sm" href={doc.download_url} target="_blank" rel="noreferrer" data-track="ui.2265f208ce.31">
                       {t('restaurants.ops.documents.download')}
                     </a>
