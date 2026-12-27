@@ -7,6 +7,19 @@ const path=require('path');
 const request=require('../server/node_modules/supertest');
 const {createHub}=require('../server/services/storeHubLan');
 
+test('offline appliance imports in production with no database configuration or cloud database module',()=>{
+  const {spawnSync}=require('node:child_process');
+  // Explicit minimal child environment; no real connection settings or credentials.
+  const probe=spawnSync(process.execPath,['-e',`
+    const assert=require('node:assert/strict');
+    require('./server/services/storeHubLan');
+    assert.equal(require.cache[require.resolve('./server/db')],undefined);
+    assert.equal(require.cache[require.resolve('./server/services/storeHubService')],undefined);
+  `],{cwd:path.resolve(__dirname,'..'),env:{NODE_ENV:'production'},encoding:'utf8',timeout:10000});
+  assert.equal(probe.error,undefined);
+  assert.equal(probe.status,0,'Production LAN import must be DB-less');
+});
+
 test('durable POS -> kitchen -> printer -> pickup during outage; lost upload response and restart',async()=>{
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'oxsteed-lan-test-'));
   let clock=Date.now(),offline=false,lost=false;

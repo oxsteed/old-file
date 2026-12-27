@@ -618,8 +618,33 @@ test('redesign keeps viewer-scoped saved posts and spaces, guest gate and modera
     await page.evaluate(()=>{window.requests.filter(r=>r.kind==='post'&&r.key==='reply-fixture').at(-1).resolve({post:{id:'reply-fixture',handle:'fixture',display_name:'Fixture author',body:'Public fixture post',created_at:new Date().toISOString(),reply_count:0}});window.requests.filter(r=>r.kind==='replies'&&r.key==='reply-fixture:latest').at(-1).resolve({replies:[]});});
     const like=page.getByRole('button',{name:'Like',exact:true});await like.click();
     const dialog=page.getByRole('dialog');await dialog.waitFor();
+    // Observe the same commit that removes the dialog, not a potentially later frame.
+    await like.evaluate(el=>{
+      window.fixtureFocusAtGuestClose=null;
+      const observer=new MutationObserver(()=>{
+        if(!document.querySelector('.media-guest-dialog')){
+          window.fixtureFocusAtGuestClose=el===document.activeElement;
+          observer.disconnect();
+        }
+      });
+      observer.observe(document.body,{childList:true,subtree:true});
+    });
     await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden'});
+    assert.equal(await page.evaluate(()=>window.fixtureFocusAtGuestClose),true);
     assert.equal(await like.evaluate(el=>el===document.activeElement),true);
+    // Same trigger on a reduced-motion phone: keyboard opens and the cancel,
+    // close and outside dismissal patterns all return to that exact control.
+    await page.setViewportSize({width:390,height:844});
+    await page.emulateMedia({reducedMotion:'reduce'});
+    for(const dismissal of ['cancel','close','outside']){
+      await like.focus();await page.keyboard.press('Enter');await dialog.waitFor();
+      assert.equal(await dialog.locator('.media-dialog-close').evaluate(el=>el===document.activeElement),true);
+      if(dismissal==='cancel')await dialog.locator('button.media-text-button').click();
+      else if(dismissal==='close')await dialog.locator('.media-dialog-close').click();
+      else await page.locator('.media-guest-dialog').click({position:{x:1,y:1}});
+      await dialog.waitFor({state:'hidden'});
+      assert.equal(await like.evaluate(el=>el===document.activeElement),true,`focus restored after ${dismissal}`);
+    }
     await page.evaluate(()=>window.fixtureNavigate('/media/creator-gate'));
     await page.waitForFunction(()=>location.pathname==='/media');
     assert.equal(await page.locator('.media-creator-page').count(),0);
