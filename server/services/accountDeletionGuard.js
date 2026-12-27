@@ -78,7 +78,7 @@ async function findFinancialBlockers(userId, db = pool) {
   return blockers;
 }
 
-async function cancelSubscriptionsForDeletion(userId, { db = pool, stripe } = {}) {
+async function cancelSubscriptionsForDeletion(userId, { db = pool, stripe, beforeCancel = null } = {}) {
   const { rows } = await db.query(
     `SELECT id, stripe_subscription_id FROM subscriptions
       WHERE user_id = $1 AND status::text = ANY($2::text[])`,
@@ -86,6 +86,7 @@ async function cancelSubscriptionsForDeletion(userId, { db = pool, stripe } = {}
   );
   let client = stripe;
   for (const sub of rows) {
+    if (beforeCancel) await beforeCancel();
     if (sub.stripe_subscription_id) {
       client = client || getStripe();
       try {

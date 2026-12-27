@@ -60223,5 +60223,17 @@
     "changeCart": "Changer de panier",
     "subtitle": "Trouvez des outils, matériaux et fournitures. Comparez les prix dans une devise et préparez un panier brouillon.",
     "defaultBrowseOrder": "Par défaut (populaires)"
+  },
+  "privacyErasureVerify": {
+    "title": "Vérifier une demande de suppression de données",
+    "intro": "Saisissez le numéro figurant sur votre reçu de demande de confidentialité et confirmez votre identité. Seule votre demande est vérifiée. Votre compte n’est pas supprimé ; la demande doit encore être examinée et les protections existantes s’appliquent.",
+    "requestId": "Numéro de demande de confidentialité",
+    "confirm": "Saisissez {{phrase}} pour confirmer.",
+    "submit": "Vérifier la demande",
+    "busy": "Vérification…",
+    "verified": "Votre identité a été vérifiée pour cette demande. Elle doit encore être examinée ; votre compte n’a pas été supprimé.",
+    "review": "Cette demande ne peut pas être vérifiée automatiquement. Contactez le service de confidentialité pour examen.",
+    "reauth": "Votre mot de passe ou code d’authentification n’a pas pu être vérifié. Vérifiez vos identifiants et réessayez.",
+    "failed": "La vérification n’a pas pu être confirmée. Connectez-vous et réessayez, ou contactez le service de confidentialité."
   }
 }
