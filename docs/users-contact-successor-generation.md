@@ -398,3 +398,137 @@ readers, production writer proof provider, sweep and activation remain
 off. The hard-off sidecar trigger continues to handle invalidation and
 erasure; native disposable concurrency does not replace deployment
 owner proof or a complete fleet/ACL review.
+
+## Strict retained-account restoration candidate (fifth source-disabled checkpoint)
+
+The 20th of 21 canonical helper sites has a **strict restoration
+candidate only**. This is not coverage of the legacy restore lifecycle,
+nor a switch to strict contact reads. The shared
+`reinstateAfterPendingAdminDeletion` still chooses its existing
+source-disabled strict reader or legacy lifecycle path; neither's
+source-OFF SQL nor permissions changed. The successor mode assertion
+would reject legacy restoration if somebody attempted a lone
+successor-writer activation; the independent strict-read source release,
+proof and fleet migration must precede it. The strict candidate
+dispatcher still refuses activation until an independently reviewed
+owner proof provider exists. No candidate operation can be selected by
+an HTTP request, environment flag, restore options or supplied
+credentials.
+
+For the strict candidate only, an enclosing transaction is proven by
+SAVEPOINT before any source read. The exact user row is locked before
+the existing strict role/deletion/hash checks, and a non-null
+pseudonymization marker is denied before retained contact access. An
+approved maker-checker request that raced an already-restored account
+is denied, rather than becoming another approved activation. The
+existing locked strict helper still enforces the admin vs nonadmin
+approval rule, non-self-deletion, nonfinalized state, future retention
+window, exact retained original email hash, current/non-null old
+index equality, and row-bound ciphertext authentication. The strict
+retention policy already permits missing components to be reconstructed
+from its narrowly authorized retained source: this is not independent
+historical phone provenance when both former phone crypto components
+were absent, and the candidate makes no such claim. It refuses
+unknown/mismatching non-null old indexes, corrupted ciphertext,
+wrong-row AAD and unclassified/erased sources rather than re-keying
+them. The candidate tuple holds the exact generated six source
+components if reconstruction occurred, otherwise the exact existing
+cipher/index and decrypted values. It stays internal, not in the
+public restore response or audit fields.
+
+Only after the existing final role/state/expiry CAS marks the identity
+active does the successor hook re-read the canonical row, prove both
+current authenticated fields and exact tuple under the pinned expected
+old/candidate generation/root, validate classification and insert/verify
+a candidate. The earlier source invalidation has already run. On any
+error, the caller's full transaction rolls back retained
+reconstruction, lifecycle change, candidate and the applicable outer
+audit/approval changes. No pre-restore deleted account candidate is
+inserted, and no candidate key is needed for erasure.
+
+**Native timestamp defect confirmed:** the current strict-off helper
+receives PostgreSQL timestamptz as JavaScript millisecond Date values;
+its exact final CAS misses non-millisecond timestamps, including
+normal `NOW()` values with microseconds. The separate candidate
+locks and carries the database's lossless timestamp text to the same
+final predicate, so the CAS retains exact comparison without
+weakening lifecycle rules. Existing strict-off execution is untouched;
+this precision issue must be separately resolved/tested in the strict
+reader release even if successor activation never proceeds.
+
+Native disposable PostgreSQL tests exercise the real shared controller
+helper and actual maker-checker `approveRequest` with native
+transactions, isolated audit writes and mocked notifications only.
+They prove source-OFF no additional query, exact retained restoration,
+complete existing source without rewrites, pseudonymized/self/finalized/
+expired/mismatching hash/root refusals, exact original microsecond CAS,
+autocommit refusal, bad proof and later audit failure rollback, two-person
+approval denial, role/restore-state race rejection, unchanged grant
+fixture and postcommit-only approved notification. The outer direct
+nonadmin restore/cancel endpoints retain their original postcommit
+best-effort audit/notification policy; unban/reactivation and approved
+admin restore retain their existing enclosing audit/approval
+transaction. No role, grant, audit or provider policy is rewritten.
+
+### Final blocked canonical writer: the legacy missing-only sweeper
+
+The existing `services/encryptionRotationSweeper.js` user-contact
+section selects active records with **any missing** email/phone
+ciphertext/index. It generates the full tuple from existing legacy
+plaintext and UPDATEs both ciphertext and both old HMAC columns,
+even if some of those components were already non-null. Its current
+CAS checks only id, nondeleted state, and original plaintext values,
+not the four previously read ciphertext/index values, root provenance
+or full lifecycle state. The query is LIMIT/backfill progress rather
+than a full bounded keyset census. An old non-null HMAC from unknown
+historical root can be overwritten when another component is absent;
+zero missing rows does not establish current-root correctness. In
+this program **do not** repurpose that runtime writer into a successor
+rotation path, change its legacy missing-only semantics, or treat its
+existing count as current-root proof. The existing sidecar
+invalidation trigger still makes any old source mutation invalidate
+candidate coverage.
+
+The separately gated owner successor CAS already has the necessary
+inert proof/insert primitives. Future reviewed operational integration
+must:
+
+1. Pin and independently verify expected legacy and candidate public
+   key probes, explicit wrapped current contact DEK identity, owner
+   encrypted restore proof and actual fleet/schema/ACL state. No
+   inferred historical root, no automatic key rotation.
+2. Take a complete bounded, ordered keyset snapshot and authenticate
+   **every** active email/phone row's v2 current row AAD, normalized
+   canonical source, old HMAC under the verified current root,
+   classification and lifecycle markers; include deleted rows and
+   sidecar census for absence/congruence. Non-null mismatched
+   components or unknown historical keys, absent components, retired
+   DEK or unclassified/deleted state are blockers, not auto-repairs.
+   Report incomplete if a bounded scan cannot reach the final row and
+   exact counts; do not pass simply because one batch was full or
+   another transaction reported zero missing.
+3. Only on independently authenticated complete source and explicit
+   separately approved owner application, insert an absent successor
+   in bounded individual parent-first transactions. Recheck exact
+   canonical plaintext, existing ciphertexts/old HMAC pair,
+   classification, original email hash and active lifecycle in a
+   compare-and-swap under row lock. Existing different generation or
+   differing HMAC is never overwritten. Concurrent changes block
+   the stale CAS or invalidate the candidate; retry only after a new
+   authenticated snapshot, not from guessed source.
+4. After all batches, run a new full repeatable-read proof of exact
+   old + candidate counts/authentication/congruence and writer/fleet
+   state; require complete coverage and active uniqueness/shared
+   phone semantics. An old writer invalidation, stale process,
+   blocked row or incomplete rescan makes readiness false. A large
+   database beyond one bounded census requires a separately reviewed
+   continuation/watermark protocol; merging multiple changing
+   snapshots does not prove whole-database coverage.
+
+There is no owner operational CAS implementation or invocation in
+this release. The production proof/apply and writer coverage gates
+remain OFF, and the old sweeper and old/current root are unchanged.
+20 staged canonical helper sites do not certify full writer coverage:
+the old and strict restoration lifecycle gates, final blocked sweeper,
+production proof provider, all exact cumulative callers/fleet checks
+and successor-reader cutover still need separate review and proof.

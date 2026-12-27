@@ -329,6 +329,19 @@ async function insertMissingSynthetic(pool,row,ctx,expected) {
 // Verification writes have different future transaction semantics because
 // failure accounting must commit while unsuccessful contact writes roll
 // back. Keep the current verification path exact until separately reviewed.
+// Retained restoration can only become a successor writer after the
+// independent strict-reader release is separately proven. Do not silently
+// turn legacy restoration into strict restoration by flipping a writer gate.
+function requireStrictSuccessorRestorationMode(encryptedReads) {
+  if (activation.dualWriteEnabled===false) return;
+  check(encryptedReads===true,'contact_successor_restore_strict_mode_required');
+}
+
+function runUserContactStrictRestorationBoundary(legacyOperation, successorOperation) {
+  check(activation.dualWriteEnabled===false,'contact_successor_writer_incomplete');
+  return legacyOperation();
+}
+
 function runUserContactVerificationBoundary(pool, legacyOperation, successorOperation, name) {
   check(activation.dualWriteEnabled===false,'contact_successor_writer_incomplete');
   return legacyOperation();
@@ -389,7 +402,7 @@ async function finishSyntheticWrite(client, written, returnedId, ctx, expected) 
 }
 
 module.exports=Object.freeze({
-  verifyUserContactSuccessor, applyUserContactSuccessor, finishUserContactSuccessorWrite, runUserContactSourceWrite, runUserContactVerificationBoundary,
+  verifyUserContactSuccessor, applyUserContactSuccessor, finishUserContactSuccessorWrite, runUserContactSourceWrite, runUserContactVerificationBoundary, requireStrictSuccessorRestorationMode, runUserContactStrictRestorationBoundary,
   ...(process.env.NODE_ENV==='test'?{
     testOnly:Object.freeze({
       selectColumns:SELECT_COLUMNS,

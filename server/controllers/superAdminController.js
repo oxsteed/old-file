@@ -29,7 +29,7 @@ const { latestFreshAuthEvent, FRESH_AUTH_TTL_MINUTES } = require('../middleware/
 const adminAccountRequestService = require('../services/adminAccountRequestService');
 const metricsRegistry = require('../analytics/metricsRegistry');
 const { generateUserId, userContactColumns } = require('../security/contactFields');
-const { finishUserContactSuccessorWrite, runUserContactSourceWrite } = require('../security/userContactSuccessor');
+const { finishUserContactSuccessorWrite, runUserContactSourceWrite, requireStrictSuccessorRestorationMode } = require('../security/userContactSuccessor');
 
 // Each admin report retains its existing row scope; erased/deleted actor
 // identities are redacted rather than guessed from a tombstone address.
@@ -201,6 +201,7 @@ async function clearAdminScheduledDeletionIfPresent(userId, queryRunner = db) {
 
 /** Clears admin-scheduled deletion state and sets the account active (never for self-deletes, never for finalized deletions). */
 async function reinstateAfterPendingAdminDeletion(userId, queryRunner = db, options = {}) {
+  requireStrictSuccessorRestorationMode(contactRead.encrypted);
   if (contactRead.encrypted) {
     return queryRunner === db
       ? withTransaction(db, client => reinstateStrictUserContact(client, userId, process.env, options), 'restore_user_contact')
