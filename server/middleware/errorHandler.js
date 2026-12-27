@@ -1,5 +1,6 @@
 const logger = require('../utils/logger');
 const AppError = require('../utils/appError');
+const { redactPath } = require('../utils/sensitiveUrl');
 
 const IS_DEV = process.env.NODE_ENV === 'development';
 
@@ -115,19 +116,19 @@ const errorHandler = (err, req, res, next) => {
   // Determine log level
   const logLevel = status >= 500 ? 'error' : 'warn';
 
-  // Log with full context
+  // Error telemetry follows the same URL privacy boundary as request logs.
+  // Never log parsed query values, or echo validation messages/fields and
+  // development stacks that may themselves include those values. Keep
+  // diagnostic classification and tracing; response construction below
+  // retains its existing message, fields, and development debug contract.
   logger[logLevel](`HTTP ${status}: ${code}`, {
     requestId,
     userId,
     method: req.method,
-    path: req.path,
-    query: req.query,
+    path: redactPath(req.originalUrl || req.path),
     statusCode: status,
     code,
-    message,
     errorName: err.name,
-    errorStack: IS_DEV ? err.stack : undefined,
-    fields: Object.keys(fields).length > 0 ? fields : undefined,
   });
 
   // Build response
