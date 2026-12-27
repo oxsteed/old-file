@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useLayoutEffect } from 'react';
 import { useLocation, useNavigationType } from 'react-router-dom';
 import {
   readNavigationState,
@@ -9,14 +9,16 @@ import {
 export default function ScrollToTop() {
   const location = useLocation(),
     navigationType = useNavigationType();
-  useEffect(() => {
+  useLayoutEffect(() => {
     const previous = history.scrollRestoration;
     history.scrollRestoration = 'manual';
     return () => {
       history.scrollRestoration = previous;
     };
   }, []);
-  useEffect(() => {
+  // Remove the previous entry's listener during commit, before new route
+  // layout effects or a shrinking document can publish a scroll event.
+  useLayoutEffect(() => {
     const key = 'scroll:' + location.key;
     const position = navigationType === 'POP' ? readNavigationState(key) : null;
     let frame = 0,
