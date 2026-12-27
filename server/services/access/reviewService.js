@@ -1230,7 +1230,7 @@ async function unlinkDuplicate(user, id, { expectedVersion } = {}, { idemKey = n
  * file. Scope-checked like the detail read; the signed URL is minted
  * here, never stored, and the storage key never reaches the client.
  */
-async function attachmentDownload(user, requestId, attachmentId) {
+async function authorizedAttachment(user, requestId, attachmentId) {
   if (!/^\d{1,18}$/.test(String(requestId))) throw err(404, 'access_request_not_found', 'Application not found.');
   const reviewer = await loadReviewer(user);
   const { rows } = await pool.query('SELECT * FROM access_requests WHERE id = $1', [requestId]);
@@ -1238,18 +1238,34 @@ async function attachmentDownload(user, requestId, attachmentId) {
   if (!row || !resolver.canReview(reviewer, row).allowed) throw err(404, 'access_request_not_found', 'Application not found.');
   const attachment = await attachments.getRow(requestId, attachmentId);
   if (!attachment) throw err(404, 'attachment_not_found', 'File not found.');
-  // D-1056 (Group 17 slice 6, 878): a restricted file downloads only
-  // for the assigned reviewer and super_admins. The metadata still
-  // lists for every in-scope reviewer; the download is the gate.
+  // Existing restricted-file rule: only the assigned reviewer or super admin.
   if (attachment.restricted && !reviewer.isSuper
     && String(row.assigned_reviewer_id || '') !== String(user.id)) {
     throw err(403, 'attachment_restricted', 'This file is restricted to the assigned reviewer.');
   }
-  const downloadUrl = await attachments.getSignedDownloadUrl(attachment.storage_key);
-  return {
-    downloadUrl, fileName: attachment.file_name,
-    mimeType: attachment.mime_type, sizeBytes: Number(attachment.size_bytes),
-  };
+  return attachment;
+}
+
+async function attachmentDownload(user, requestId, attachmentId, {content=false}={}) {
+  const encryption=require('../../security/accessRequestAttachmentEncryption');
+  if(content && !encryption.READ_ACCESS_REQUEST_ATTACHMENT) throw err(404,'attachment_not_found','File not found.');
+  const attachment=await authorizedAttachment(user,requestId,attachmentId);
+  const metadata={fileName:attachment.file_name,mimeType:attachment.mime_type,sizeBytes:Number(attachment.size_bytes)};
+  if(!encryption.READ_ACCESS_REQUEST_ATTACHMENT) {
+    return {...metadata,downloadUrl:await attachments.getSignedDownloadUrl(attachment.storage_key)};
+  }
+  if(!encryption.metadataReady(attachment)) throw encryption.failure();
+  if(!content)return {...metadata,downloadUrl:null,downloadAuthenticated:true};
+  const stream=await encryption.downloadShadow({
+    row:attachment,storage:require('../../utils/storage'),
+    authorizeRelease:async()=>{
+      const current=await authorizedAttachment(user,requestId,attachmentId);
+      for(const field of ['id','request_id','uploaded_by','storage_key','file_name','mime_type','size_bytes','encrypted_storage_key','encrypted_payload_format','encrypted_at']) {
+        if(String(current[field])!==String(attachment[field]))throw encryption.failure();
+      }
+    },
+  });
+  return {...metadata,stream};
 }
 
 const GRANT_TRANSITIONS = Object.freeze({

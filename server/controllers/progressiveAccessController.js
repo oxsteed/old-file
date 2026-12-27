@@ -265,7 +265,14 @@ const reviewUnlinkDuplicate = wrap('admin.access.unlink-duplicate', async (req, 
 // key never reaches the client.
 const reviewAttachmentDownload = wrap('admin.access.attachment.download', async (req, res) => {
   res.set('Cache-Control', 'private, no-store');
-  return res.json(await review.attachmentDownload(req.user, req.params.id, req.params.attachmentId));
+  const result=await review.attachmentDownload(req.user, req.params.id, req.params.attachmentId, {content:req.query?.content==='1'});
+  if(!result.stream)return res.json(result);
+  const {stream,fileName,mimeType,sizeBytes}=result;
+  res.set({'Content-Type':mimeType,'Content-Length':String(sizeBytes),
+    'Content-Disposition':`attachment; filename="${String(fileName).replace(/[^A-Za-z0-9._-]/g,'_')}"`,
+    'X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; sandbox"});
+  if(req.aborted||res.destroyed){stream.destroy();return;}
+  try {await require('node:stream/promises').pipeline(stream,res);} catch {res.destroy();} finally {stream.destroy();}
 });
 
 const reviewDecide = wrap('admin.access.decide', async (req, res) => {
