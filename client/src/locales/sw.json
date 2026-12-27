@@ -7029,6 +7029,7 @@
     }
   },
   "businessHub": {
+    "invoiceAmountsLocked": "Vipengee na jumla ya ankara haziwezi kubadilishwa baada ya kutumwa.",
     "financialAmountUnavailable": "Sarafu au kiasi hakikuweza kuthibitishwa. Onyesha upya kabla ya kufanya mabadiliko.",
     "procurement": {
       "title": "Ununuzi",

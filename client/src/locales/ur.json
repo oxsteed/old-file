@@ -7140,6 +7140,7 @@
     }
   },
   "businessHub": {
+    "invoiceAmountsLocked": "انوائس بھیجنے کے بعد اس کی مدات اور کل رقم تبدیل نہیں کی جا سکتی۔",
     "financialAmountUnavailable": "کرنسی یا رقم کی تصدیق نہیں ہو سکی۔ تبدیلیاں کرنے سے پہلے ریفریش کریں۔",
     "procurement": {
       "title": "خریداری",

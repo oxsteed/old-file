@@ -7140,6 +7140,7 @@
     }
   },
   "businessHub": {
+    "invoiceAmountsLocked": "請求書の送信後は明細と合計金額を変更できません。",
     "financialAmountUnavailable": "通貨または金額を確認できませんでした。変更する前に更新してください。",
     "procurement": {
       "title": "調達",

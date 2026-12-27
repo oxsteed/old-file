@@ -7140,6 +7140,7 @@
     }
   },
   "businessHub": {
+    "invoiceAmountsLocked": "Không thể thay đổi các mục và tổng tiền sau khi hóa đơn được gửi.",
     "financialAmountUnavailable": "Không thể xác minh tiền tệ hoặc số tiền. Hãy làm mới trước khi thay đổi.",
     "procurement": {
       "title": "Mua hàng",
