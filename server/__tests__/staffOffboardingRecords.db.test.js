@@ -88,8 +88,8 @@ let employee2MembershipId;
 
 async function insertUser(id, email) {
   await db.query(
-    `INSERT INTO users (id, email, password_hash, first_name, last_name, is_active)
-     VALUES ($1, $2, 'x', 'Test', 'User', TRUE)
+    `INSERT INTO users (id, email, password_hash, first_name, last_name, is_active, email_verified, email_verified_at)
+     VALUES ($1, $2, 'x', 'Test', 'User', TRUE, TRUE, NOW())
      ON CONFLICT (id) DO NOTHING`,
     [id, email]
   );
@@ -361,9 +361,24 @@ suite('S-11 offboarding records, reassignment, rehire (DB)', () => {
     const mid = await db.query('SELECT version FROM access_projection_versions WHERE user_id = $1', [EMPLOYEE]);
     expect(Number(mid.rows[0]?.version || 0)).toBe(Number(before.rows[0]?.version || 0));
 
+    // The prior middleware snapshot is not authority after verification
+    // is revoked. The locked account must still be verified at acceptance.
+    await db.query('UPDATE users SET email_verified=FALSE,email_verified_at=NULL WHERE id=$1',[EMPLOYEE]);
+    const denied = await call(membersCtrl.acceptInvitation, {
+      user: { id: EMPLOYEE,email: `off-emp-${stamp}@example.com`,email_verified:true },
+      params: { id:String(res.body.member.id) },
+    });
+    expect(denied.res.statusCode).toBe(403);
+    expect(denied.res.body.error).toBe('email_not_verified');
+    const pending=await db.query('SELECT bm.status,r.rehired_at FROM business_members bm JOIN staff_offboarding_records r ON r.rehired_membership_id=bm.id WHERE bm.id=$1',[res.body.member.id]);
+    expect(pending.rows).toEqual([{status:'pending',rehired_at:null}]);
+    const stillMid=await db.query('SELECT version FROM access_projection_versions WHERE user_id=$1',[EMPLOYEE]);
+    expect(Number(stillMid.rows[0]?.version||0)).toBe(Number(mid.rows[0]?.version||0));
+    await db.query('UPDATE users SET email_verified=TRUE,email_verified_at=NOW() WHERE id=$1',[EMPLOYEE]);
+
     // Accepting restores the active membership and stamps the return date.
     const accepted = await call(membersCtrl.acceptInvitation, {
-      user: { id: EMPLOYEE, email: `off-emp-${stamp}@example.com` },
+      user: { id: EMPLOYEE, email: `off-emp-${stamp}@example.com`, email_verified:true },
       params: { id: String(res.body.member.id) },
     });
     expect(accepted.error).toBeNull();
