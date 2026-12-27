@@ -9,18 +9,18 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1704,
-   "columns": 20911,
+   "tables": 1705,
+   "columns": 20913,
    "jsonbColumns": 553,
    "byClass": {
-    "O1": 14925,
+    "O1": 14926,
     "S1": 340,
     "S3": 4508,
-    "S2": 1138
+    "S2": 1139
    },
    "byProtection": {
-    "plaintext-justified": 14925,
-    "encrypted": 103,
+    "plaintext-justified": 14926,
+    "encrypted": 104,
     "plaintext-debt": 5613,
     "hashed": 267,
     "never-stored": 3
@@ -110808,6 +110808,18 @@
     "S3",
     "plaintext-debt",
     "phase2-personal: default-deny classification; encrypt or justify in overrides"
+   ]
+  },
+  "public.trades_diagnostic_address_private": {
+   "diagnostic_request_id": [
+    "O1",
+    "plaintext-justified",
+    "Operational FK to retained business diagnostic request; no address value"
+   ],
+   "service_address_encrypted": [
+    "S2",
+    "encrypted",
+    "Staged exact nullable service-address ciphertext, row/business-bound address DEK; source gates OFF"
    ]
   },
   "public.trades_diagnostic_requests": {

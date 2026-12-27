@@ -4,6 +4,8 @@ const { AppError } = require('../middleware/errorHandler');
 const { toPrivatePhotoRef, withHydratedPhotos, withHydratedPhotosList } = require('../utils/intakeMedia');
 const { uploadFilesOrThrow } = require('../utils/uploadBatch');
 const { notifyIntakeReceived } = require('../utils/intakeNotifications');
+const diagnosticAddress=require('../security/tradesDiagnosticAddressEncryption');
+const diagnosticAddressActivation=require('../security/tradesDiagnosticAddressActivation');
 
 const VALID_STATUS = new Set(['new', 'triaged', 'scheduled', 'diagnosing', 'quoted', 'approved', 'completed', 'declined', 'cancelled']);
 const VALID_WORKFLOW_STAGE = new Set(['intake', 'triage', 'visit_scheduled', 'diagnostic', 'estimate', 'repair', 'closed']);
@@ -100,11 +102,11 @@ function buildTemplateIntake(body = {}) {
   };
 }
 
-async function loadWorkspace(client, businessId) {
+async function loadWorkspace(client, businessId, {includeDiagnostics=true}={}) {
   await ensureSettingsRow(client, businessId);
   const [settingsRes, diagnosticsRes, recommendationsRes, trustRes, metricsRes] = await Promise.all([
     client.query(`SELECT * FROM trades_operation_settings WHERE business_id = $1`, [businessId]),
-    client.query(
+    !includeDiagnostics ? Promise.resolve({rows:[]}) : diagnosticAddressActivation.strictRead ? diagnosticAddress.listStrict(client,businessId) : client.query(
       `SELECT *
        FROM trades_diagnostic_requests
        WHERE business_id = $1
@@ -194,7 +196,7 @@ exports.getPublicWorkspace = async (req, res, next) => {
     const business = await getBusinessOrThrow(req.params.businessId, { publicOnly: true });
     const client = await pool.connect();
     try {
-      const workspace = await loadWorkspace(client, business.id);
+      const workspace = await loadWorkspace(client, business.id,{includeDiagnostics:false});
       return res.json({
         business: {
           id: business.id,
@@ -300,6 +302,7 @@ exports.createDiagnosticRequest = async (req, res, next) => {
       throw new AppError('Title, description, and issue type are required', 400, 'validation_failed');
     }
 
+    const addressStageKeys=diagnosticAddress.stageKeys();
     let photoUrls = [];
     if (req.files?.length) {
       const uploads = await uploadFilesOrThrow(req.files, 'trades-diagnostics', {
@@ -327,7 +330,7 @@ exports.createDiagnosticRequest = async (req, res, next) => {
            estimated_repair_cents, sla_target_at, follow_up_due_at, scheduled_start_at, scheduled_end_at
          )
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27::jsonb,$28,$29,$30,$31,$32,$33)
-         RETURNING *`,
+         RETURNING ${addressStageKeys?diagnosticAddress.FIELDS+',service_address AS "__legacy_address"':'*'}`,
         [
           business.id,
           req.user?.id || null,
@@ -364,11 +367,12 @@ exports.createDiagnosticRequest = async (req, res, next) => {
           req.body.scheduled_end_at || req.body.scheduledEndAt || null,
         ]
       );
+      const created=addressStageKeys?await diagnosticAddress.persistCreated(client,rows[0],business.id,addressStageKeys):rows[0];
       await client.query('COMMIT');
       // Notify the business owner: submitted intakes must be observable.
       // Fire-and-forget: the helper never throws and never blocks the response.
-      notifyIntakeReceived({ businessId: business.id, intakeId: rows[0].id, area: 'trades' });
-      res.status(201).json({ request: await withHydratedPhotos(rows[0]) });
+      notifyIntakeReceived({ businessId: business.id, intakeId: created.id, area: 'trades' });
+      res.status(201).json({ request: await withHydratedPhotos(created) });
     } catch (err) {
       await client.query('ROLLBACK');
       throw err;
@@ -380,56 +384,77 @@ exports.createDiagnosticRequest = async (req, res, next) => {
   }
 };
 
+async function performDiagnosticUpdate(client,req,{strict=false}={}) {
+  const existing= strict ? await diagnosticAddress.getStrict(client,req.business.id,req.params.requestId,{lock:true}) : (await client.query(
+    'SELECT * FROM trades_diagnostic_requests WHERE id = $1 AND business_id = $2',
+    [req.params.requestId, req.business.id]
+  )).rows[0];
+  if (!existing) throw new AppError('Diagnostic request not found', 404, 'not_found');
+  const nextStatus = VALID_STATUS.has(req.body.status) ? req.body.status : existing.status;
+  const workflowStage = deriveStage(nextStatus, req.body.workflow_stage || existing.workflow_stage);
+  const scheduledStart = req.body.scheduled_start_at || req.body.scheduledStartAt || existing.scheduled_start_at;
+  const mergedIntake = req.body.template_intake ? { ...(existing.template_intake || {}), ...req.body.template_intake } : existing.template_intake;
+  await assertBusinessRefs(req.business.id, [{ table: 'business_quotes', id: req.body.linked_quote_id, field: 'linked_quote_id' }],client);
+  const { rows } = await client.query(
+    `UPDATE trades_diagnostic_requests
+     SET assigned_helper_id = COALESCE($1, assigned_helper_id),
+         linked_quote_id = COALESCE($2, linked_quote_id),
+         status = $3,
+         workflow_stage = $4,
+         urgency = COALESCE($5, urgency),
+         current_status_note = COALESCE($6, current_status_note),
+         internal_notes = COALESCE($7, internal_notes),
+         diagnostic_fee_cents = COALESCE($8, diagnostic_fee_cents),
+         estimated_repair_cents = COALESCE($9, estimated_repair_cents),
+         follow_up_due_at = COALESCE($10, follow_up_due_at),
+         scheduled_start_at = COALESCE($11, scheduled_start_at),
+         scheduled_end_at = COALESCE($12, scheduled_end_at),
+         template_intake = COALESCE($13::jsonb, template_intake),
+         updated_at = NOW()
+     WHERE id = $14 AND business_id = $15
+     RETURNING ${strict?'id':'*'}`,
+    [
+      req.body.assigned_helper_id || null,
+      req.body.linked_quote_id || null,
+      nextStatus,
+      workflowStage,
+      VALID_URGENCY.has(req.body.urgency) ? req.body.urgency : null,
+      trimString(req.body.current_status_note, 2000) || null,
+      trimString(req.body.internal_notes, 4000) || null,
+      toIntOrNull(req.body.diagnostic_fee_cents),
+      toIntOrNull(req.body.estimated_repair_cents),
+      req.body.follow_up_due_at || req.body.followUpDueAt || computeFollowUpDueAt(nextStatus, scheduledStart),
+      scheduledStart || null,
+      req.body.scheduled_end_at || req.body.scheduledEndAt || null,
+      mergedIntake ? JSON.stringify(mergedIntake) : null,
+      req.params.requestId,
+      req.business.id,
+    ]
+  );
+  if(!strict)return rows[0];
+  if(rows.length!==1)throw new AppError('Diagnostic request not found',404,'not_found');
+  // Re-authenticate the current row while the same business/request lock is
+  // held. Neither strict query projects the original address.
+  const current=await diagnosticAddress.getStrict(client,req.business.id,req.params.requestId);
+  if(!current||current.service_address!==existing.service_address)throw new AppError('Diagnostic request address unavailable',503,'trades_diagnostic_address_unavailable');
+  return current;
+}
+
 exports.updateDiagnosticRequest = async (req, res, next) => {
   try {
-    const existingRes = await pool.query(
-      'SELECT * FROM trades_diagnostic_requests WHERE id = $1 AND business_id = $2',
-      [req.params.requestId, req.business.id]
-    );
-    const existing = existingRes.rows[0];
-    if (!existing) throw new AppError('Diagnostic request not found', 404, 'not_found');
-    const nextStatus = VALID_STATUS.has(req.body.status) ? req.body.status : existing.status;
-    const workflowStage = deriveStage(nextStatus, req.body.workflow_stage || existing.workflow_stage);
-    const scheduledStart = req.body.scheduled_start_at || req.body.scheduledStartAt || existing.scheduled_start_at;
-    const mergedIntake = req.body.template_intake ? { ...(existing.template_intake || {}), ...req.body.template_intake } : existing.template_intake;
-    await assertBusinessRefs(req.business.id, [{ table: 'business_quotes', id: req.body.linked_quote_id, field: 'linked_quote_id' }]);
-    const { rows } = await pool.query(
-      `UPDATE trades_diagnostic_requests
-       SET assigned_helper_id = COALESCE($1, assigned_helper_id),
-           linked_quote_id = COALESCE($2, linked_quote_id),
-           status = $3,
-           workflow_stage = $4,
-           urgency = COALESCE($5, urgency),
-           current_status_note = COALESCE($6, current_status_note),
-           internal_notes = COALESCE($7, internal_notes),
-           diagnostic_fee_cents = COALESCE($8, diagnostic_fee_cents),
-           estimated_repair_cents = COALESCE($9, estimated_repair_cents),
-           follow_up_due_at = COALESCE($10, follow_up_due_at),
-           scheduled_start_at = COALESCE($11, scheduled_start_at),
-           scheduled_end_at = COALESCE($12, scheduled_end_at),
-           template_intake = COALESCE($13::jsonb, template_intake),
-           updated_at = NOW()
-       WHERE id = $14 AND business_id = $15
-       RETURNING *`,
-      [
-        req.body.assigned_helper_id || null,
-        req.body.linked_quote_id || null,
-        nextStatus,
-        workflowStage,
-        VALID_URGENCY.has(req.body.urgency) ? req.body.urgency : null,
-        trimString(req.body.current_status_note, 2000) || null,
-        trimString(req.body.internal_notes, 4000) || null,
-        toIntOrNull(req.body.diagnostic_fee_cents),
-        toIntOrNull(req.body.estimated_repair_cents),
-        req.body.follow_up_due_at || req.body.followUpDueAt || computeFollowUpDueAt(nextStatus, scheduledStart),
-        scheduledStart || null,
-        req.body.scheduled_end_at || req.body.scheduledEndAt || null,
-        mergedIntake ? JSON.stringify(mergedIntake) : null,
-        req.params.requestId,
-        req.business.id,
-      ]
-    );
-    res.json({ request: await withHydratedPhotos(rows[0]) });
+    if(!diagnosticAddressActivation.strictRead){
+      const updated=await performDiagnosticUpdate(pool,req);
+      return res.json({request:await withHydratedPhotos(updated)});
+    }
+    const client=await pool.connect();
+    let began=false;
+    try{
+      await client.query('BEGIN');began=true;
+      const updated=await performDiagnosticUpdate(client,req,{strict:true});
+      await client.query('COMMIT');began=false;
+      return res.json({request:await withHydratedPhotos(updated)});
+    }catch(err){if(began)await client.query('ROLLBACK');throw err;}
+    finally{client.release();}
   } catch (err) {
     next(err);
   }
