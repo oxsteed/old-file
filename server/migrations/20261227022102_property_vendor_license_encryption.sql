@@ -8,6 +8,10 @@ ALTER TABLE public.property_vendors
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.property_vendors'::regclass AND conname='property_vendor_license_presence_check') THEN
     ALTER TABLE public.property_vendors ADD CONSTRAINT property_vendor_license_presence_check
-      CHECK (license_number_present IS NULL OR license_number_present = (license_number_encrypted IS NOT NULL));
+      CHECK (license_number_present IS NULL OR (
+        license_number_present = (license_number IS NOT NULL)
+        AND license_number_encrypted IS NOT NULL
+        AND license_number_encrypted LIKE 'v2.%'
+      ));
   END IF;
 END $$;

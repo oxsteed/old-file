@@ -3,6 +3,7 @@
 // Operator only, no auto-run from app/worker. Dry-run and verify are read-only.
 // Apply requires a deliberate additional acknowledgment; never drops/nulls legacy.
 const { runVendorLicenseBackfill, verifyVendorLicenseCoverage } = require('../security/propertyVendorLicenseBackfill');
+const { requireExplicitIdentityKeyring } = require('../security/propertyVendorIdentity');
 function parseArgs(args) {
   const modes = args.filter(v => ['--dry-run','--apply','--verify'].includes(v));
   if (modes.length !== 1) throw new Error('Choose exactly one: --dry-run, --apply, --verify');
@@ -21,7 +22,8 @@ async function main(args = process.argv.slice(2)) {
   let pool;
   try {
     const { mode, opts } = parseArgs(args);
-    // Resolve DB only after explicit validated mode. Importing this module
+    if (mode !== '--dry-run') requireExplicitIdentityKeyring();
+    // Resolve DB only after explicit validated mode and required keyring. Importing this module
     // for tests or app inspection opens no client.
     pool = require('../db');
     const report = mode === '--verify'

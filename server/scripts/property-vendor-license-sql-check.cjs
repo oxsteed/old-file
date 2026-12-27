@@ -23,7 +23,9 @@ async function main() {
   const {PGlite}=require(modulePath);
   const db=new PGlite();
   const query=async(sql,params=[])=>{const result=await db.query(sql,params);return{...result,rowCount:result.affectedRows??result.rows.length};};
-  const client={query},env={OXSTEED_KEK:'12'.repeat(32)};
+  const {generateExplicitKeyring}=require('../utils/encryptionKeyring');
+  const kek='12'.repeat(32);
+  const client={query},env={OXSTEED_KEK:kek,OXSTEED_DEK_KEYRING:JSON.stringify(generateExplicitKeyring({newKekHex:kek,version:'fixture1'}))};
   const A='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',B='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
   const C='dddddddd-dddd-4ddd-8ddd-dddddddddddd';
   const actor='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
@@ -37,7 +39,7 @@ async function main() {
     await query('INSERT INTO property_vendors(id,business_id,name,license_number) VALUES($1,7,$2,$3)',[A,'Legacy vendor','FIXTURE-LEGACY-001']);
     await query('INSERT INTO property_vendors(id,business_id,name,license_number) VALUES($1,7,$2,$3)',[B,'Concurrent vendor','FIXTURE-LEGACY-002']);
     await query('INSERT INTO property_vendors(id,business_id,name) VALUES($1,7,$2)',[C,'Legacy null']);
-    const migration=fs.readFileSync(path.join(__dirname,'../migrations/20261227022000_property_vendor_license_encryption.sql'),'utf8');
+    const migration=fs.readFileSync(path.join(__dirname,'../migrations/20261227022102_property_vendor_license_encryption.sql'),'utf8');
     await db.exec(migration);await db.exec(migration);
     const initial=await query('SELECT * FROM property_vendors WHERE id=$1',[A]);
     assert.equal(initial.rows[0].license_number_encrypted,null);
@@ -56,7 +58,7 @@ async function main() {
     const noChange=await updateVendorRow(client,{businessId:7,vendorId:inserted.id,fields:{name:'Fixture Updated'}},env);
     assert.equal(noChange.license_number_encrypted,inserted.license_number_encrypted);
     const cleared=await updateVendorRow(client,{businessId:7,vendorId:inserted.id,fields:{license_number:null}},env);
-    assert.equal(cleared.license_number,null);assert.equal(cleared.license_number_encrypted,null);assert.equal(cleared.license_number_present,false);
+    assert.equal(cleared.license_number,null);assert.match(cleared.license_number_encrypted,/^v2\.identity-fixture1\./);assert.equal(strictVendorLicense(cleared,env),null);assert.equal(cleared.license_number_present,false);
     await query('UPDATE property_vendors SET license_number_present=NULL WHERE id=$1',[copy.id]);
     const dry=await runVendorLicenseBackfill(client,{env});assert.equal(dry.remaining,4);assert.equal(dry.converted,0);
     // Simulate a concurrent legitimate application writer between the
@@ -80,10 +82,10 @@ async function main() {
     assert(strictDTOs.every(row=>!Object.hasOwn(row,'license_number_present')&&!Object.hasOwn(row,'license_number_encrypted')));
     assert.equal(strictDTOs.find(row=>row.id===C).license_number,null);
     assert.equal(strictDTOs.find(row=>row.id===B).license_number,'FIXTURE-CURRENT');
-    assert.equal((await query('SELECT license_number_encrypted FROM property_vendors WHERE id=$1',[copy.id])).rows[0].license_number_encrypted,copy.license_number_encrypted);
+    assert.notEqual((await query('SELECT license_number_encrypted FROM property_vendors WHERE id=$1',[copy.id])).rows[0].license_number_encrypted,copy.license_number_encrypted);
     await assert.rejects(query('UPDATE property_vendors SET license_number_present=false WHERE id=$1',[B]));
     const verified=await verifyVendorLicenseCoverage(client,{batchSize:2,maxBatches:4,env});
-    assert.equal(verified.zeroCoverageDebt,true);assert.equal(verified.checked,5);
+    assert.equal(verified.zeroCoverageDebt,true);assert.equal(verified.checked,5);assert.equal(verified.activeGeneration,5);assert.equal(verified.retiredGeneration,0);assert.equal(verified.nullLicenses,2);
     const incomplete=await verifyVendorLicenseCoverage(client,{batchSize:1,maxBatches:1,env});
     assert.equal(incomplete.zeroCoverageDebt,false);assert.equal(incomplete.complete,false);
     // A SQL-transplanted encrypted value is refused; no legacy fallback.

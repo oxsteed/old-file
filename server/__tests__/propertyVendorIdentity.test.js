@@ -14,14 +14,19 @@ const {licenseColumns,decryptVendorLicense,strictVendorLicense,serializeVendor,i
 const {parseArgs}=require('../scripts/propertyVendorLicenseBackfill');
 const {classifyColumn}=require('../security/dataClassification');
 const {ENCRYPTED_COLUMNS,contextFor}=require('../security/encryptedColumns');
-const {decryptValue}=require('../utils/encryptionKeyring');
+const {decryptValue,encryptValue,generateExplicitKeyring,wrapDek}=require('../utils/encryptionKeyring');
 const {runVendorLicenseBackfill,verifyVendorLicenseCoverage}=require('../security/propertyVendorLicenseBackfill');
 
 const A='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const B='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const OWNER='eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
 const PROP='ffffffff-ffff-4fff-8fff-ffffffffffff';
-const BIZ=7, env={OXSTEED_KEK:'11'.repeat(32)};
+const BIZ=7, bootstrap={OXSTEED_KEK:'11'.repeat(32)};
+const kek='22'.repeat(32);
+const env={OXSTEED_KEK:kek,OXSTEED_DEK_KEYRING:JSON.stringify(generateExplicitKeyring({
+ newKekHex:kek,oldEncryptionKeyHex:bootstrap.OXSTEED_KEK,version:'fixture1',
+}))};
+const rotated={...env,OXSTEED_DEK_KEYRING:JSON.stringify([...generateExplicitKeyring({newKekHex:kek,version:'fixture2'}),...JSON.parse(env.OXSTEED_DEK_KEYRING).map(x=>({...x,status:'retired'}))])};
 const license='FIXTURE-LIC-007';
 const oldEnv={...process.env};
 beforeEach(()=>{resetMocks();jest.clearAllMocks();process.env={...oldEnv,...env};delete process.env.PROPERTY_VENDOR_LICENSE_STRICT_READ;});
@@ -29,7 +34,7 @@ afterEach(()=>{process.env={...oldEnv};});
 
 test('exact row-bound ciphertext, strict fallback OFF, malformed/foreign ciphertext or disagreement refuses; serializers strip storage',()=>{
  const first=licenseColumns(A,license,env),second=licenseColumns(B,license,env);
- expect(first.license_number_encrypted).toMatch(/^v2\.identity-bootstrap-1\./);
+ expect(first.license_number_encrypted).toMatch(/^v2\.identity-fixture1\./);
  expect(first.license_number_encrypted).not.toEqual(second.license_number_encrypted);
  expect(first.license_number_encrypted).not.toContain(license);
  expect(decryptVendorLicense({id:A,...first},env)).toBe(license);
@@ -40,11 +45,70 @@ test('exact row-bound ciphertext, strict fallback OFF, malformed/foreign ciphert
  expect(decryptVendorLicense({id:A,license_number:license},env)).toBe(license);
  expect(serializeVendor({id:A,license_number:license,license_number_encrypted:'invalid'},{...env,PROPERTY_VENDOR_LICENSE_STRICT_READ:'true'})).toEqual({id:A,license_number:license});
  expect(()=>strictVendorLicense({id:A,license_number_present:null,license_number_encrypted:null},env)).toThrow(/missing/);
- expect(strictVendorLicense({id:A,license_number_present:false,license_number_encrypted:null},env)).toBeNull();
+ expect(()=>strictVendorLicense({id:A,license_number_present:false,license_number_encrypted:null},env)).toThrow(/missing/);
+ expect(strictVendorLicense({id:A,...licenseColumns(A,null,env)},env)).toBeNull();
  expect(serializeVendor({id:A,...first,name:'Fixture vendor'},env)).toEqual({id:A,license_number:license,name:'Fixture vendor'});
- expect(licenseColumns(A,null,{})).toEqual({license_number:null,license_number_encrypted:null,license_number_present:false});
+ expect(()=>licenseColumns(A,null,{})).toThrow();
+ expect(licenseColumns(A,null,env)).toMatchObject({license_number:null,license_number_encrypted:expect.stringMatching(/^v2\./),license_number_present:false});
  expect(()=>licenseColumns(A,license,{})).toThrow();
  expect(licenseColumns(A,'',env).license_number_encrypted).toMatch(/^v2\./);
+});
+test('typed null, empty and exact strings authenticate presence marker and preserve bootstrap compatibility before strict rollout',()=>{
+ for(const value of [null,'','property-vendor-license:v1:null','  Fixture  ','例']){
+  const columns=licenseColumns(A,value,env);
+  expect(columns.license_number).toBe(value);
+  expect(strictVendorLicense({id:A,...columns},env)).toBe(value);
+  expect(()=>strictVendorLicense({id:A,...columns,license_number_present:!columns.license_number_present},env)).toThrow(/disagree/);
+  expect(()=>strictVendorLicense({id:B,...columns},env)).toThrow();
+  expect(()=>decryptVendorLicense({id:A,...columns,license_number_encrypted:null},env)).toThrow(/missing/);
+ }
+ const legacy=licenseColumns(A,license,bootstrap);
+ expect(legacy.license_number_encrypted).toMatch(/^v2\.identity-bootstrap-1\./);
+ expect(decryptVendorLicense({id:A,...legacy},bootstrap)).toBe(license);
+ expect(decryptVendorLicense({id:A,...legacy},env)).toBe(license);
+ expect(()=>strictVendorLicense({id:A,...legacy},bootstrap)).toThrow(/keyring required/);
+ const untyped=encryptValue(license,{purpose:'identity',table:'property_vendors',column:'license_number_encrypted',rowId:A},env);
+ expect(()=>decryptVendorLicense({id:A,...legacy,license_number_encrypted:untyped},env)).toThrow(/ciphertext/);
+});
+test('owner apply and verify require dedicated explicit identity keyring before any query; proof counts active/retired/null/empty and fails incomplete',async()=>{
+ const bootstrapActive={...env,OXSTEED_DEK_KEYRING:JSON.stringify(JSON.parse(env.OXSTEED_DEK_KEYRING).filter(k=>k.keyId!=='identity-bootstrap-1').map(k=>k.purpose==='identity'&&k.status==='active'?{...k,keyId:'identity-bootstrap-1',wrapped:wrapDek(Buffer.from(kek,'hex'),'identity-bootstrap-1','identity',Buffer.alloc(32,7))}:k))};
+ for(const bad of [bootstrap,bootstrapActive,{...env,OXSTEED_KEK:undefined},{...env,ENCRYPTION_KEY:kek},{...env,OXSTEED_DEK_KEYRING:'bad'}]){
+  const db={query:jest.fn()};
+  await expect(runVendorLicenseBackfill(db,{apply:true,env:bad})).rejects.toThrow(/keyring required/);
+  await expect(verifyVendorLicenseCoverage(db,{env:bad})).rejects.toThrow(/keyring required/);
+  expect(db.query).not.toHaveBeenCalled();
+ }
+ const rows=[{id:A,...licenseColumns(A,null,rotated)},{id:B,...licenseColumns(B,'',env)}];
+ const db={query:jest.fn(async()=>({rows}))};
+ const proof=await verifyVendorLicenseCoverage(db,{batchSize:3,maxBatches:1,env:rotated});
+ expect(proof).toMatchObject({activeKeyId:'identity-fixture2',activeGeneration:1,retiredGeneration:1,nullLicenses:1,emptyLicenses:1,checked:2,complete:true,zeroCoverageDebt:false});
+ const noRows=await verifyVendorLicenseCoverage({query:async()=>({rows:[]})},{env:rotated});
+ expect(noRows).toMatchObject({activeKeyId:'identity-fixture2',checked:0,complete:true,zeroCoverageDebt:true});
+ expect(JSON.stringify(proof)).not.toContain(license);
+});
+test('generic column rotation rewraps authenticated typed null and strings without modifying marker or retained license',async()=>{
+ const rows=[{id:A,...licenseColumns(A,null,env)},{id:B,...licenseColumns(B,'',env)}];
+ const original=rows.map(row=>({...row}));
+ const registered=ENCRYPTED_COLUMNS.find(x=>x.table==='public.property_vendors'&&x.column==='license_number_encrypted');
+ Object.assign(process.env,rotated);
+ const adapter={query:jest.fn(async(sql,params)=>{
+  if(sql.startsWith('SELECT')&&sql.includes('FROM "public"."property_vendors"')) return {rows:rows.filter(r=>!r.license_number_encrypted.startsWith('v2.'+params[1]+'.')).slice(0,params[2]).map(r=>({...r}))};
+  if(sql.startsWith('UPDATE "public"."property_vendors"')){
+   const [cipher,old,id]=params;
+   const r=rows.find(r=>r.id===id&&r.license_number_encrypted===old);
+   if(!r)return{rowCount:0};
+   r.license_number_encrypted=cipher;return{rowCount:1};
+  }
+  throw new Error('Unexpected rotation query');
+ })};
+ const result=await require('../services/encryptionRotationSweeper')._internals.sweepColumn(adapter,registered,{batchSize:10,maxBatches:2,delayMs:0,dryRun:false});
+ expect(result).toMatchObject({converted:2,errors:0,skippedConcurrent:0});
+ for(let i=0;i<rows.length;i++){
+  expect(rows[i].license_number_encrypted).toMatch(/^v2\.identity-fixture2\./);
+  expect(rows[i].license_number_present).toBe(original[i].license_number_present);
+  expect(strictVendorLicense(rows[i],rotated)).toBe(original[i].license_number);
+  expect(decryptValue(rows[i].license_number_encrypted,contextFor(registered,rows[i]),rotated)).toBe(decryptValue(original[i].license_number_encrypted,contextFor(registered,original[i]),env));
+ }
 });
 test('legacy product reads cannot be switched by environment and do not hydrate ciphertext',async()=>{
  process.env.PROPERTY_VENDOR_LICENSE_STRICT_READ='true';
@@ -141,14 +205,14 @@ test('bounded backfill defaults dry run, refuses overlap/drift, reports counts o
 });
 test('additive migration and explicit registration; writer coverage gate enumerates every application SQL writer',()=>{
  const root=path.resolve(__dirname,'..');
- const migration=fs.readFileSync(path.join(root,'migrations/20261227022000_property_vendor_license_encryption.sql'),'utf8');
+ const migration=fs.readFileSync(path.join(root,'migrations/20261227022102_property_vendor_license_encryption.sql'),'utf8');
  expect(migration).toMatch(/ADD COLUMN IF NOT EXISTS license_number_encrypted TEXT/);
  expect(migration).not.toMatch(/UPDATE\s+public\.|DROP\s+COLUMN/i);
  expect(classifyColumn('public.property_vendors','license_number_encrypted','text').protection).toBe('encrypted');
  expect(classifyColumn('public.property_vendors','license_number','varchar').protection).toBe('plaintext-debt');
  const registered=ENCRYPTED_COLUMNS.find(x=>x.table==='public.property_vendors'&&x.column==='license_number_encrypted');
  expect(contextFor(registered,{id:A})).toEqual({purpose:'identity',table:'property_vendors',column:'license_number_encrypted',rowId:A});
- expect(decryptValue(licenseColumns(A,license,env).license_number_encrypted,contextFor(registered,{id:A}),env)).toBe(license);
+ expect(decryptValue(licenseColumns(A,license,env).license_number_encrypted,contextFor(registered,{id:A}),env)).toBe('property-vendor-license:v1:'+JSON.stringify(license));
  const found=[];
  function walk(dir){for(const entry of fs.readdirSync(dir,{withFileTypes:true})){
   if(['node_modules','__tests__','migrations','coverage'].includes(entry.name))continue;

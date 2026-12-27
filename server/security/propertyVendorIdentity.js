@@ -8,9 +8,10 @@
  * decrypt source and re-encrypt, never transplant a ciphertext.
  */
 const crypto = require('crypto');
-const { encryptValue, decryptValue } = require('../utils/encryptionKeyring');
+const { encryptValue, decryptValue, keyringStatus } = require('../utils/encryptionKeyring');
 const { PROPERTY_VENDOR_STRICT_READ } = require('./propertyVendorReadActivation');
 
+const LICENSE_PAYLOAD_PREFIX = 'property-vendor-license:v1:';
 const LICENSE_CONTEXT = Object.freeze({ purpose: 'identity', table: 'property_vendors', column: 'license_number_encrypted' });
 const WRITABLE = new Set(['name', 'trade', 'contact_name', 'email', 'phone', 'insurance_expires_on', 'license_number', 'status', 'notes']);
 
@@ -19,13 +20,29 @@ function context(vendorId) {
   return { ...LICENSE_CONTEXT, rowId: String(vendorId) };
 }
 
+function requireExplicitIdentityKeyring(env = process.env) {
+  const status = keyringStatus(env);
+  const keyId = status.activeKeyIds?.identity;
+  if (!status.configured || status.mode !== 'explicit-wrapped' || status.kekSource !== 'OXSTEED_KEK'
+      || !keyId || keyId.includes('bootstrap') || (env.ENCRYPTION_KEY &&
+        String(env.ENCRYPTION_KEY).trim().toLowerCase() === String(env.OXSTEED_KEK).trim().toLowerCase())) {
+    throw new Error('Explicit vendor identity keyring required');
+  }
+  return keyId;
+}
+
+function validateLicense(value) {
+  if (value !== null && (typeof value !== 'string' || [...value].length > 80)) throw new Error('Vendor license is invalid');
+}
 function licenseColumns(vendorId, value, env = process.env) {
-  if (value === null || value === undefined) return { license_number: null, license_number_encrypted: null, license_number_present: false };
-  if (typeof value !== 'string' || [...value].length > 80) throw new Error('Vendor license is invalid');
+  const normalized = value ?? null;
+  validateLicense(normalized);
+  if (PROPERTY_VENDOR_STRICT_READ) requireExplicitIdentityKeyring(env);
+  // Null is authenticated just like any exact string (including empty).
   return {
-    license_number: value,
-    license_number_encrypted: encryptValue(value, context(vendorId), env),
-    license_number_present: true,
+    license_number: normalized,
+    license_number_encrypted: encryptValue(LICENSE_PAYLOAD_PREFIX + JSON.stringify(normalized), context(vendorId), env),
+    license_number_present: normalized !== null,
   };
 }
 
@@ -44,33 +61,45 @@ function decryptCipher(row, env) {
   if (typeof row.license_number_encrypted !== 'string' || !row.license_number_encrypted.startsWith('v2.')) {
     throw new Error('Vendor license ciphertext is invalid');
   }
-  return decryptValue(row.license_number_encrypted, context(row.id), env);
+  let decoded;
+  try {
+    const plain = decryptValue(row.license_number_encrypted, context(row.id), env);
+    if (!plain.startsWith(LICENSE_PAYLOAD_PREFIX)) throw new Error();
+    const typed = plain.slice(LICENSE_PAYLOAD_PREFIX.length);
+    decoded = JSON.parse(typed);
+    validateLicense(decoded);
+    if (JSON.stringify(decoded) !== typed) throw new Error();
+  } catch {
+    throw new Error('Vendor license ciphertext is invalid');
+  }
+  return decoded;
 }
 
-// Explicit mutation/owner-verification integrity check. Unlike legacy reads,
-// this compares both stored representations and refuses corrupt ciphertext.
+function checkMarker(row, value) {
+  if (row.license_number_present != null && row.license_number_present !== (value !== null)) {
+    throw new Error('Vendor license representations disagree');
+  }
+}
 function decryptVendorLicense(row, env = process.env) {
   if (!row) return null;
   const legacy = row.license_number ?? null;
-  if (row.license_number_present != null &&
-      (row.license_number_present !== (legacy !== null) || row.license_number_present !== (row.license_number_encrypted != null))) {
-    throw new Error('Vendor license representations disagree');
-  }
   if (row.license_number_encrypted != null) {
     const result = decryptCipher(row, env);
+    checkMarker(row, result);
     if (Object.hasOwn(row, 'license_number') && result !== legacy) throw new Error('Vendor license representations disagree');
     return result;
   }
+  if (row.license_number_present != null) throw new Error('Vendor license ciphertext missing');
   return legacy;
 }
 function strictVendorLicense(row, env = process.env) {
+  requireExplicitIdentityKeyring(env);
   if (!row || !Object.hasOwn(row, 'license_number_encrypted') || !Object.hasOwn(row, 'license_number_present')) throw new Error('Vendor license projection incomplete');
-  if (row.license_number_encrypted != null) {
-    if (row.license_number_present !== true) throw new Error('Vendor license representations disagree');
-    return decryptCipher(row, env);
-  }
-  if (row.license_number_present !== false) throw new Error('Vendor license ciphertext missing');
-  return null;
+  if (typeof row.license_number_present !== 'boolean' || row.license_number_encrypted == null) throw new Error('Vendor license ciphertext missing');
+  const result = decryptCipher(row, env);
+  checkMarker(row, result);
+  if (Object.hasOwn(row, 'license_number') && result !== (row.license_number ?? null)) throw new Error('Vendor license representations disagree');
+  return result;
 }
 function vendorLicenseForDisplay(row, env = process.env) {
   return PROPERTY_VENDOR_STRICT_READ ? strictVendorLicense(row, env) : row.license_number;
@@ -133,4 +162,4 @@ async function updateVendorRow(db, { businessId, vendorId, fields }, env = proce
   return row;
 }
 
-module.exports = { LICENSE_CONTEXT, licenseColumns, decryptVendorLicense, strictVendorLicense, vendorReadProjection, transferLicenseProjection, vendorLicenseForDisplay, vendorLicenseForTransfer, serializeVendor, serializeWrittenVendor, insertVendorRow, updateVendorRow };
+module.exports = { LICENSE_CONTEXT, LICENSE_PAYLOAD_PREFIX, requireExplicitIdentityKeyring, licenseColumns, decryptVendorLicense, strictVendorLicense, vendorReadProjection, transferLicenseProjection, vendorLicenseForDisplay, vendorLicenseForTransfer, serializeVendor, serializeWrittenVendor, insertVendorRow, updateVendorRow };
