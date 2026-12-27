@@ -23,6 +23,8 @@ const { inputHash, logRun } = require('../aiRuns');
 const { factsForViewer } = require('../profileFacts');
 const { cleanUserText, requireId, notFound, featureOff } = require('./common');
 const { extractResumeText } = require('./resumeText');
+const resumeEncryption=require('../../../security/careerResumeEncryption');
+const {loadOwnForParser}=require('../resumeDownload');
 
 const LIMITS = { work: 30, education: 10, licenses: 20 };
 const FONT_DIR = path.join(__dirname, '../../../assets/fonts');
@@ -220,16 +222,21 @@ async function loadStoredResume(key) {
  * Suggest structured entries from the stored résumé (or pasted text). The
  * worker reviews every suggestion before importResume saves anything.
  */
-async function parseResume(db, userId, { pastedText = null, generateImpl = generate, loadImpl = loadStoredResume } = {}) {
+async function parseResume(db, userId, { pastedText = null, generateImpl = generate, loadImpl = loadStoredResume, storageImpl } = {}) {
   if (!resumeParseConfig().enabled) throw featureOff('resume_parse');
   const { rows: [u] } = await db.query('SELECT first_name, last_name FROM users WHERE id = $1', [userId]);
   let text = '';
   if (pastedText) {
     text = cleanUserText(pastedText, 30000).text;
   } else {
-    const { rows: [p] } = await db.query('SELECT resume_storage_key FROM career_profiles WHERE user_id = $1', [userId]);
-    if (!p?.resume_storage_key) throw new AppError('Upload a résumé or paste its text first', 404, 'not_found');
-    const file = await loadImpl(p.resume_storage_key);
+    let file;
+    if(resumeEncryption.READ_CAREER_RESUME_ENCRYPTION)
+      file=await loadOwnForParser(db,userId,storageImpl||require('../../../utils/storage'));
+    else {
+      const { rows: [p] } = await db.query('SELECT resume_storage_key FROM career_profiles WHERE user_id = $1', [userId]);
+      if (!p?.resume_storage_key) throw new AppError('Upload a résumé or paste its text first', 404, 'not_found');
+      file=await loadImpl(p.resume_storage_key);
+    }
     const extracted = extractResumeText(file.buffer, file.mime);
     if (!extracted.readable) return { available: false, reason: 'unreadable_file' };
     text = extracted.text;

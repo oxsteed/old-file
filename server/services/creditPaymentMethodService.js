@@ -20,6 +20,8 @@
 const pool = require('../db');
 const { AppError } = require('../middleware/errorHandler');
 const logger = require('../utils/logger');
+const {withTransaction}=require('../utils/transaction');
+const savedBank=require('../security/creditSavedMethodBank');
 const { BANK_DEBIT_TYPES, paymentMethodTypesFor, paymentMethodOptionsFor } = require('./stripePaymentMethodTypes');
 
 const MAX_SAVED_METHODS = 5;
@@ -70,12 +72,15 @@ function toPublic(row) {
 
 async function listMethods(userId, { client = pool } = {}) {
   const { rows } = await client.query(
-    `SELECT * FROM credit_saved_payment_methods
+    savedBank.mode.strictRead
+      ? `SELECT ${savedBank.mode.listColumns} FROM credit_saved_payment_methods m ${savedBank.mode.listJoin}
+         WHERE m.user_id = $1 AND m.removed_at IS NULL ORDER BY m.created_at DESC`
+      : `SELECT * FROM credit_saved_payment_methods
       WHERE user_id = $1 AND removed_at IS NULL
       ORDER BY created_at DESC`,
     [userId],
   );
-  return rows.map(toPublic);
+  return rows.map(row=>toPublic(savedBank.mode.display(row)));
 }
 
 async function createSetupIntent(userId, { currency, countryCode = null, getStripe = defaultGetStripe } = {}) {
@@ -131,11 +136,46 @@ function savedMethodDisplay(pm, type) {
   };
 }
 
+// Source-guarded display-only staging. The original conflict path restores
+// removed_at and COALESCEs mandate, never changes existing display/identity.
+// Same provider ID owned by somebody else remains the original 404.
+async function persistStagedMethod(params) {
+  return withTransaction(pool,async client=>{
+    const [userId,,providerId]=params;
+    const {rows:[inserted]}=await client.query(
+      `INSERT INTO credit_saved_payment_methods
+         (user_id,stripe_customer_id,stripe_payment_method_id,method_type,brand,last4,
+          bank_name,exp_month,exp_year,stripe_mandate_id)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+       ON CONFLICT (stripe_payment_method_id) DO NOTHING RETURNING *`,params);
+    let row=inserted,prior=null;
+    if(!row){
+      ({rows:[prior]}=await client.query(
+        `SELECT m.*,${savedBank.projection}
+           FROM credit_saved_payment_methods m ${savedBank.join('m')}
+          WHERE m.stripe_payment_method_id=$1 AND m.user_id=$2 FOR UPDATE OF m`,
+        [providerId,userId]));
+      if(!prior)throw new AppError('Setup not found',404,'credit_setup_not_found');
+      savedBank.validatePrior(prior,{strict:savedBank.mode.strictRead});
+      ({rows:[row]}=await client.query(
+        `UPDATE credit_saved_payment_methods
+            SET removed_at=NULL,stripe_mandate_id=COALESCE($3,stripe_mandate_id)
+          WHERE id=$1 AND user_id=$2 AND stripe_payment_method_id=$4 RETURNING *`,
+        [prior.id,userId,params[9],providerId]));
+      if(!row)throw new AppError('Setup not found',404,'credit_setup_not_found');
+    }
+    if(savedBank.exactUser(row.user_id)!==savedBank.exactUser(userId)||row.stripe_payment_method_id!==providerId)
+      throw new AppError('Setup not found',404,'credit_setup_not_found');
+    return savedBank.stageRow(client,row,prior);
+  },'credit_saved_method_display_encryption');
+}
+
 /** Records the method once Stripe reports the SetupIntent succeeded. */
 async function confirmSetupIntent(userId, setupIntentId, { getStripe = defaultGetStripe } = {}) {
   if (typeof setupIntentId !== 'string' || !/^seti_[A-Za-z0-9]+$/.test(setupIntentId)) {
     throw new AppError('Setup not found', 404, 'credit_setup_not_found');
   }
+  savedBank.mode.preflight(); // hard OFF; future staged failure before provider I/O
   const stripe = getStripe();
   const customer = await ensureStripeCustomer(userId, { getStripe });
   const intent = await stripe.setupIntents.retrieve(setupIntentId);
@@ -154,6 +194,8 @@ async function confirmSetupIntent(userId, setupIntentId, { getStripe = defaultGe
   const type = BANK_DEBIT_TYPES.has(pm.type) ? pm.type : 'card';
   const mandate = typeof intent.mandate === 'string' ? intent.mandate : intent.mandate?.id || null;
   const display = savedMethodDisplay(pm, type);
+  const params=[userId,customer,pm.id,type,display.brand,display.last4,display.bankName,display.expMonth,display.expYear,mandate];
+  if(savedBank.mode.dualWrite)return toPublic(savedBank.mode.display(await persistStagedMethod(params)));
   const { rows } = await pool.query(
     `INSERT INTO credit_saved_payment_methods
        (user_id, stripe_customer_id, stripe_payment_method_id, method_type, brand, last4,
@@ -163,15 +205,7 @@ async function confirmSetupIntent(userId, setupIntentId, { getStripe = defaultGe
        DO UPDATE SET removed_at = NULL, stripe_mandate_id = COALESCE(EXCLUDED.stripe_mandate_id, credit_saved_payment_methods.stripe_mandate_id)
        WHERE credit_saved_payment_methods.user_id = EXCLUDED.user_id
      RETURNING *`,
-    [
-      userId, customer, pm.id, type,
-      display.brand,
-      display.last4,
-      display.bankName,
-      display.expMonth,
-      display.expYear,
-      mandate,
-    ],
+    params,
   );
   if (!rows[0]) throw new AppError('Setup not found', 404, 'credit_setup_not_found');
   return toPublic(rows[0]);
@@ -181,7 +215,7 @@ async function removeMethod(userId, methodId, { getStripe = defaultGetStripe } =
   const { rows } = await pool.query(
     `UPDATE credit_saved_payment_methods SET removed_at = NOW()
       WHERE id = $1 AND user_id = $2 AND removed_at IS NULL
-      RETURNING *`,
+      RETURNING ${savedBank.mode.removeColumns}`,
     [methodId, userId],
   );
   if (!rows[0]) throw new AppError('Payment method not found', 404, 'credit_saved_method_not_found');
@@ -198,7 +232,7 @@ async function removeMethod(userId, methodId, { getStripe = defaultGetStripe } =
 /** Resolves a saved method for a top-up; throws 404 if it is not theirs. */
 async function resolveForCharge(client, userId, methodId) {
   const { rows } = await client.query(
-    `SELECT * FROM credit_saved_payment_methods
+    `SELECT ${savedBank.mode.chargeColumns} FROM credit_saved_payment_methods
       WHERE id = $1 AND user_id = $2 AND removed_at IS NULL`,
     [methodId, userId],
   );

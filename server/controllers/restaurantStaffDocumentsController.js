@@ -18,9 +18,9 @@ const { withTransaction } = require("../utils/transaction");
 const {
   uploadFile,
   getSignedDownloadUrl,
-  deleteFile,
 } = require("../utils/storage");
 const { enqueueStorageDeletion } = require("../services/storageCleanupService");
+const {registerStaffUpload,lockStaffUpload,refreshStaffReservations}=require("../security/staffUploadReservation");
 const { logBusinessAction } = require("../services/businessAuditLog");
 const logger = require("../utils/logger");
 const DOC_TYPES = [
@@ -132,22 +132,6 @@ async function present(row) {
     return { ...rest, download_url: null, download_unavailable: true };
   }
 }
-async function discard(key) {
-  if (!key) return;
-  if (
-    !(await enqueueStorageDeletion(key, "restaurant-unused-upload", {
-      graceHours: 0,
-    }))
-  ) {
-    try {
-      await deleteFile(key);
-    } catch (error) {
-      logger.error("Restaurant upload cleanup failed", {
-        errorCode: error.code || "storage_unavailable",
-      });
-    }
-  }
-}
 async function authorizeTarget(r, actor, user, db = pool) {
   if (!r.documentManager && user !== actor)
     throw new AppError("Own documents only", 403, "forbidden");
@@ -244,7 +228,7 @@ exports.downloadDocument = async (req, res, next) => {
   }
 };
 exports.uploadDocument = async (req, res, next) => {
-  let key = null;
+  const reserved=[];
   try {
     const r = await access(req),
       b = req.body || {},
@@ -280,17 +264,16 @@ exports.uploadDocument = async (req, res, next) => {
     }
     const folder = `restaurants/${r.id}/staff-documents/${target}`;
     const mime = req.file.detectedMime || req.file.mimetype;
-    if (staffEncryption.STAGE_STAFF_DOCUMENT_ENCRYPTION) {
-      // Queue both objects before their writes; ambiguous COMMIT and process
-      // death never cause a direct deletion of a potentially committed object.
-      key = storage.generateKey(folder, req.file.originalname || "document", req.file.buffer);
-      if (!(await enqueueStorageDeletion(key, "staff-document-encryption-source-staged", { graceHours: 24 })))
-        throw new AppError("Upload failed", 503, "upload_failed");
-      if (await uploadFile(key, req.file.buffer, mime) !== key)
-        throw new AppError("Upload failed", 502, "upload_failed");
-    } else key = await uploadFile(req.file.buffer, folder, req.file.originalname || "document", mime);
-    if (!key) throw new AppError("Upload failed", 502, "upload_failed");
-    const staged = key;
+    // Reserve before taking the transaction connection. A concurrent replay
+    // may leave a harmless reservation but cannot perform another put.
+    if(staffEncryption.STAGE_STAFF_DOCUMENT_ENCRYPTION)staffEncryption.explicitUploadKeyring();
+    const staged=storage.generateKey(folder,req.file.originalname||"document",req.file.buffer);
+    let reservation;
+    try{
+      reservation=await registerStaffUpload({key:staged,reason:staffEncryption.STAGE_STAFF_DOCUMENT_ENCRYPTION
+        ?"staff-document-encryption-source-staged":"restaurant-staff-document-staged",
+        queue:enqueueStorageDeletion,onReserved:r=>reserved.push(r)});
+    }catch{throw new AppError("Upload failed",503,"upload_failed");}
     const document = await withTransaction(
       pool,
       async (client) => {
@@ -314,6 +297,12 @@ exports.uploadDocument = async (req, res, next) => {
             );
           return existing;
         }
+        // Reauthorized and rechecked replay; the worker holds the same
+        // queue lock, so no external put can race cleanup.
+        try{await lockStaffUpload({reservation,client});}
+        catch{throw new AppError("Upload failed",503,"upload_failed");}
+        if(await uploadFile(staged,req.file.buffer,mime,{originalName:req.file.originalname||"document"})!==staged)
+          throw new AppError("Upload failed",502,"upload_failed");
         const {
           rows: [created],
         } = await client.query(
@@ -336,21 +325,16 @@ exports.uploadDocument = async (req, res, next) => {
         );
         const document = staffEncryption.STAGE_STAFF_DOCUMENT_ENCRYPTION
           ? await staffEncryption.stageShadow({ row: created, bytes: req.file.buffer, client, storage,
-              queue: enqueueStorageDeletion })
+              queue: enqueueStorageDeletion,onReserved:r=>reserved.push(r) })
           : created;
         await audit(client, req, r, "uploaded", null, document);
         return document;
       },
       "restaurant_document_upload",
     );
-    if (document.storage_key === key) key = null;
-    else {
-      if (!staffEncryption.STAGE_STAFF_DOCUMENT_ENCRYPTION) await discard(key);
-      key = null;
-    }
     res.status(201).json({ document: await present(document) });
   } catch (error) {
-    if (!staffEncryption.STAGE_STAFF_DOCUMENT_ENCRYPTION) await discard(key);
+    await refreshStaffReservations(pool,reserved);
     next(error);
   }
 };
@@ -438,12 +422,14 @@ exports.deleteDocument = async (req, res, next) => {
   }
 };
 exports.acknowledgeSop = async (req, res, next) => {
-  let key = null,
-    newAck = false;
+  const reserved=[];
+  let newAck=false;
   try {
     const r = await access(req),
       id = v.integer(req.params.sopId, "sopId"),
       version = v.integer(req.body?.sopVersion, "sopVersion");
+    let signatureReservation=null;
+    const originalName=`signature-sop${id}-v${version}.png`;
     if (req.file?.buffer?.length) {
       const bytes = req.file.buffer;
       if (bytes.length > 2 * 1024 * 1024)
@@ -455,16 +441,12 @@ exports.acknowledgeSop = async (req, res, next) => {
           .equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
       )
         throw new AppError("PNG signature required", 400, "invalid_signature");
-      key = await uploadFile(
-        bytes,
-        `restaurants/${r.id}/sop-signatures/${req.user.id}`,
-        `signature-sop${id}-v${version}.png`,
-        "image/png",
-      );
-      if (!key)
-        throw new AppError("Signature upload failed", 502, "upload_failed");
+      const staged=storage.generateKey(`restaurants/${r.id}/sop-signatures/${req.user.id}`,originalName,bytes);
+      try{
+        signatureReservation=await registerStaffUpload({key:staged,reason:"restaurant-sop-signature-staged",
+          queue:enqueueStorageDeletion,onReserved:r=>reserved.push(r)});
+      }catch{throw new AppError("Signature upload failed",503,"upload_failed");}
     }
-    const staged = key;
     const acknowledgement = await withTransaction(
       pool,
       async (client) => {
@@ -495,6 +477,16 @@ exports.acknowledgeSop = async (req, res, next) => {
           "SELECT * FROM restaurant_sop_acknowledgements WHERE sop_id=$1 AND user_id=$2 AND sop_version=$3 FOR UPDATE",
           [id, req.user.id, version],
         );
+        // A prior immutable signature needs no new write. Only a new
+        // acknowledgement or existing NULL signature may reserve an object.
+        let staged=null;
+        if(signatureReservation&&(!existing||!existing.signature_storage_key)){
+          staged=signatureReservation.key;
+          try{await lockStaffUpload({reservation:signatureReservation,client});}
+          catch{throw new AppError("Signature upload failed",503,"upload_failed");}
+          if(await uploadFile(staged,req.file.buffer,"image/png",{originalName})!==staged)
+            throw new AppError("Signature upload failed",502,"upload_failed");
+        }
         if (existing) {
           if (staged && !existing.signature_storage_key) {
             const {
@@ -517,14 +509,9 @@ exports.acknowledgeSop = async (req, res, next) => {
       },
       "restaurant_sop_sign",
     );
-    if (acknowledgement.signature_storage_key === key) key = null;
-    else {
-      await discard(key);
-      key = null;
-    }
     res.status(newAck ? 201 : 200).json({ acknowledgement });
   } catch (error) {
-    await discard(key);
+    await refreshStaffReservations(pool,reserved);
     next(error);
   }
 };

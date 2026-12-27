@@ -9,6 +9,7 @@ if (READ_STAFF_DOCUMENT_ENCRYPTION && !STAGE_STAFF_DOCUMENT_ENCRYPTION)
 
 const crypto = require('node:crypto');
 const keyring = require('../utils/encryptionKeyring');
+const {reserveStaffUpload,refreshStaffReservations}=require('./staffUploadReservation');
 
 const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024; // existing multipart limit
 const MAX_ENVELOPE_BYTES = Math.ceil(Math.ceil(MAX_DOCUMENT_BYTES / 3) * 4 / 3) * 4 + 4096;
@@ -138,7 +139,7 @@ async function readBounded(storage, key, max) {
 // independent of the transaction, so a crash or unknown commit outcome
 // can't leave an untracked shadow. Queue rechecks live references before
 // deletion. Never direct-delete an object that might be committed.
-async function stageShadow({ row, bytes, client, storage, queue, env = process.env }) {
+async function stageShadow({ row, bytes, client, storage, queue, onReserved, env = process.env }) {
   return limited(async () => {
     scope(row);
     // Bound transaction lifetime while network I/O happens; durable cleanup
@@ -149,7 +150,7 @@ async function stageShadow({ row, bytes, client, storage, queue, env = process.e
     validateBytes(plaintext, row);
     const key = PREFIX + crypto.randomBytes(32).toString('hex') + '.enc';
     const envelope = seal(plaintext, row, key, env);
-    assert(await queue(key, 'staff-document-encryption-staged', { graceHours: 24 }) === true);
+    await reserveStaffUpload({key,reason:'staff-document-encryption-staged',client,queue,onReserved});
     assert(await storage.uploadFile(key, envelope, 'application/octet-stream') === key);
     const persisted = await readBounded(storage, key, MAX_ENVELOPE_BYTES);
     assert(open(persisted, row, key, env).equals(plaintext));
@@ -186,17 +187,18 @@ async function backfillBatchInternal({ db, transaction, storage, queue, afterId 
   const result = { scanned: rows.length, staged: 0, skipped: 0, failed: 0, nextAfterId: String(afterId) };
   for (const { id } of rows) {
     result.nextAfterId = String(id);
+    const reserved=[];
     try {
       const changed = await transaction(db, async client => {
         const { rows: [row] } = await client.query(
           `SELECT * FROM restaurant_staff_documents WHERE id=$1 AND deleted_at IS NULL
            AND encrypted_storage_key IS NULL FOR UPDATE`, [id]);
         if (!row) return false;
-        await stageShadow({ row, client, storage, queue, env });
+        await stageShadow({ row, client, storage, queue, onReserved:r=>reserved.push(r), env });
         return true;
       }, 'staff-document-encryption-backfill');
       if (changed) result.staged++; else result.skipped++;
-    } catch { result.failed++; }
+    } catch { await refreshStaffReservations(db,reserved);result.failed++; }
   }
   return result; // failures are not proof; owner must repeat failed range
 }
@@ -238,5 +240,5 @@ async function verifyBatchInternal({ db, transaction, storage, afterId = '0', li
 module.exports = {
   STAGE_STAFF_DOCUMENT_ENCRYPTION, READ_STAFF_DOCUMENT_ENCRYPTION, FORMAT, MAX_DOCUMENT_BYTES,
   MAX_ENVELOPE_BYTES, isEncryptedStaffDocumentKey, isEncryptedStaffDocumentPrefix,
-  seal, open, stageShadow, readShadow, backfillBatch, backfillBatchInternal, verifyBatch, verifyBatchInternal,
+  explicitUploadKeyring, seal, open, stageShadow, readShadow, backfillBatch, backfillBatchInternal, verifyBatch, verifyBatchInternal,
 };
