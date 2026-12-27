@@ -9,18 +9,18 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1680,
-   "columns": 20786,
+   "tables": 1682,
+   "columns": 20790,
    "jsonbColumns": 550,
    "byClass": {
-    "O1": 14847,
+    "O1": 14849,
     "S1": 336,
     "S3": 4503,
-    "S2": 1100
+    "S2": 1102
    },
    "byProtection": {
-    "plaintext-justified": 14847,
-    "encrypted": 59,
+    "plaintext-justified": 14849,
+    "encrypted": 61,
     "plaintext-debt": 5613,
     "hashed": 264,
     "never-stored": 3
@@ -36995,6 +36995,18 @@
     "Workflow status/enum needed for state machines and filtering; not user content."
    ]
   },
+  "public.credit_sanctions_custom_birth_dates_private": {
+   "birth_dates_encrypted": [
+    "S2",
+    "encrypted",
+    "Staged exact custom designation PostgreSQL birth-date array, row-bound identity ciphertext; legacy source/audit retained and gates OFF"
+   ],
+   "entry_id": [
+    "O1",
+    "plaintext-justified",
+    "Operational FK to retained custom designation; no birth-date value"
+   ]
+  },
   "public.credit_sanctions_custom_entries": {
    "added_by": [
     "S3",
@@ -37070,6 +37082,18 @@
     "S3",
     "plaintext-debt",
     "phase2-personal: unproven text column; encrypt or record a proven O1 justification in overrides"
+   ]
+  },
+  "public.credit_sanctions_list_birth_dates_private": {
+   "birth_dates_encrypted": [
+    "S2",
+    "encrypted",
+    "Staged exact canonical list entry birth-date array, identity ciphertext bound to row/source/version; gates OFF"
+   ],
+   "entry_id": [
+    "O1",
+    "plaintext-justified",
+    "Operational FK to current version list entry; no birth-date value"
    ]
   },
   "public.credit_sanctions_list_deltas": {
