@@ -9,18 +9,18 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1680,
-   "columns": 20762,
+   "tables": 1681,
+   "columns": 20766,
    "jsonbColumns": 550,
    "byClass": {
-    "O1": 14835,
+    "O1": 14838,
     "S1": 332,
     "S3": 4501,
-    "S2": 1094
+    "S2": 1095
    },
    "byProtection": {
-    "plaintext-justified": 14835,
-    "encrypted": 48,
+    "plaintext-justified": 14838,
+    "encrypted": 49,
     "plaintext-debt": 5613,
     "hashed": 263,
     "never-stored": 3
@@ -71783,6 +71783,28 @@
     "O1",
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.message_edit_history_envelopes": {
+   "encryption_version": [
+    "O1",
+    "plaintext-justified",
+    "Operational envelope version; no user content."
+   ],
+   "history_id": [
+    "O1",
+    "plaintext-justified",
+    "Exact immutable edit row identity/FK required for AAD and cascade erasure."
+   ],
+   "previous_content_encrypted": [
+    "S2",
+    "encrypted",
+    "Staged v2 messaging DEK ciphertext; bound to history row, parent message, conversation, sender and editor. Plaintext history remains debt until verified cutover."
+   ],
+   "updated_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational envelope lifecycle timestamp for verification/rotation."
    ]
   },
   "public.message_notification_outbox": {

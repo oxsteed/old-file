@@ -1,4 +1,5 @@
 const primaryMessageEncryption = require('../security/primaryMessageContentEncryption');
+const editHistoryEncryption = require('../security/messageEditHistoryEncryption');
 const pool          = require('../db');
 const archiver      = require('archiver');
 const { recordScan } = require('../services/msgMediaScanRecord');
@@ -276,7 +277,7 @@ async function isBlockExpired(db, conversationId, userId) {
 }
 
 /** Server-enforced window during which a message may be edited. */
-const MESSAGE_EDIT_WINDOW_MS = 15 * 60 * 1000;
+const MESSAGE_EDIT_WINDOW_MS = primaryMessageEncryption.MESSAGE_EDIT_WINDOW_MS;
 
 // ── Slice B thread reading (items 11-20) ────────────────────────────────
 // Shared reader check for the slice-B endpoints (stars, edit history,
@@ -2592,11 +2593,35 @@ const listAllStarredMessages = async (req, res) => {
 // visible to both before the edit (D-1467).
 const getEditHistory = async (req, res) => {
   try {
-    if (primaryMessageEncryption.READ_PRIMARY_MESSAGES) return res.status(503).json({ error: 'Message edit history is unavailable', code: 'primary_message_edit_history_not_available' });
+    const strict = primaryMessageEncryption.READ_PRIMARY_MESSAGES && editHistoryEncryption.READ_MESSAGE_EDIT_HISTORY;
+    // Never mix decrypted current content with raw prior history, or the
+    // reverse. Both separately reviewed read paths/proofs are required.
+    if (!strict && (primaryMessageEncryption.READ_PRIMARY_MESSAGES || editHistoryEncryption.READ_MESSAGE_EDIT_HISTORY)) {
+      return res.status(503).json({ error: 'Message edit history is unavailable', code: 'primary_message_edit_history_not_available' });
+    }
     const userId = req.user.id;
     const { conversationId, messageId } = req.params;
     if (!(await assertThreadReader(conversationId, userId))) {
       return res.status(403).json({ error: 'Access denied', code: 'access_denied' });
+    }
+    if (strict) {
+      // Thread admission remains the actual existing guard. Hold a SHARE
+      // lock on the exact live parent for the current+prior-body read;
+      // an in-flight erasure/edit cannot mix snapshots or recover old text.
+      const presented = await withTransaction(pool, async client => {
+        const { rows: [parent] } = await client.query(
+          `SELECT m.id,m.conversation_id,m.sender_id,m.deleted_at,m.edited_at,m.created_at,u.pseudonymized_at,
+                  ${primaryMessageEncryption.bodyProjection('m')}
+             FROM messages m JOIN users u ON u.id=m.sender_id
+            WHERE m.id=$1 AND m.conversation_id=$2 AND m.deleted_at IS NULL
+              AND u.pseudonymized_at IS NULL FOR SHARE OF m`,[messageId,conversationId]);
+        if (!parent) return null;
+        const currentContent = primaryMessageEncryption.readBody(parent,conversationId);
+        const history = await editHistoryEncryption.readHistoryStrict(client,parent,conversationId);
+        return { messageId, currentContent, editedAt: parent.edited_at, createdAt: parent.created_at, history };
+      },'read_message_edit_history');
+      if (!presented) return res.status(404).json({ error: 'Message not found' });
+      return res.json(presented);
     }
     const msgResult = await pool.query(
       `SELECT m.id, m.content, m.edited_at, m.created_at
@@ -2623,6 +2648,8 @@ const getEditHistory = async (req, res) => {
     });
   } catch (error) {
     logger.error('Error loading edit history', { err: error.message });
+    if ((primaryMessageEncryption.READ_PRIMARY_MESSAGES || editHistoryEncryption.READ_MESSAGE_EDIT_HISTORY)
+      && error.status === 503) return res.status(503).json({ error: 'Message edit history is unavailable', code: error.code });
     res.status(500).json({ error: 'Failed to load edit history' });
   }
 };

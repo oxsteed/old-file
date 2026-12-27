@@ -75,7 +75,7 @@ const modulePath=process.env.PGLITE_MODULE;
 (modulePath?test:test.skip)('actual PostgreSQL schema, all 13 writer contracts, strict projection, rollback, edit/erasure/cascade and key rotation',async()=>{
  const {PGlite}=require(modulePath),db=new PGlite();
  try{
-  await db.exec('CREATE TABLE users(id uuid PRIMARY KEY); CREATE TABLE jobs(id uuid PRIMARY KEY);');
+  await db.exec('CREATE TABLE users(id uuid PRIMARY KEY,pseudonymized_at timestamptz,deleted_at timestamptz); CREATE TABLE jobs(id uuid PRIMARY KEY);');
   const file=name=>fs.readFileSync(path.join(__dirname,'../migrations',name),'utf8');
   for(const name of ['024_create_messaging_tables.sql','091_message_edit_delete.sql','298_message_attachments.sql','540_message_idempotency.sql',
     '20261207141000_msg_slice_b_thread_reading.sql','20261207142002_msg_slice_c_messages_metadata.sql'])await db.exec(file(name));
@@ -86,7 +86,8 @@ const modulePath=process.env.PGLITE_MODULE;
   await db.exec(fts.slice(fts.indexOf('ALTER TABLE messages'),fts.indexOf('-- ── Saved searches')));
   const migration=file('20261227034000_primary_message_content_envelopes.sql');
   await db.exec(migration);await db.exec(migration);
-  await db.query('INSERT INTO users VALUES($1),($2)',[sender,recipient]);
+  await db.exec(file('20261227040000_message_edit_history_envelopes.sql'));
+  await db.query('INSERT INTO users(id) VALUES($1),($2)',[sender,recipient]);
   await db.query('INSERT INTO conversations(id,customer_id,helper_id) VALUES($1,$2,$3),($4,$2,$3)',[conversation,sender,recipient,otherConversation]);
   const input=(spec)=>({
     systemKeyedIdTime:[conversation,sender,'system fixture',crypto.randomUUID()],
@@ -158,8 +159,10 @@ const modulePath=process.env.PGLITE_MODULE;
   // Same client key is allowed in another conversation (existing scope).
   const other=await db.transaction(client=>encryption.insertMessage(client,'artifact',true,[otherConversation,recipient,'other',clientKey],{stage:true,env:rotated}));
   expect(other.rows).toHaveLength(1);
+  await db.query('UPDATE users SET pseudonymized_at=NOW(),deleted_at=NOW() WHERE id=$1',[sender]);
   await db.transaction(client=>encryption.eraseBodiesForUser(client,sender));
   expect((await db.query('SELECT count(*)::int AS n FROM message_content_envelopes')).rows[0].n).toBe(1);
+  expect((await db.query('SELECT count(*)::int AS n FROM message_edit_history WHERE message_id=$1',[artifactId])).rows[0].n).toBe(0);
   expect((await db.query("SELECT count(*)::int AS n FROM messages WHERE sender_id=$1 AND content='[erased]' AND deleted_at IS NOT NULL",[sender])).rows[0].n).toBe(13);
   expect((await db.query('SELECT content FROM messages WHERE id=$1',[other.rows[0].id])).rows[0].content).toBe('other');
   await db.query('DELETE FROM messages WHERE id=$1',[other.rows[0].id]);

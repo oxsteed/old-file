@@ -10,6 +10,7 @@ if (READ_PRIMARY_MESSAGES && (!STAGE_PRIMARY_MESSAGES || !PRIMARY_MESSAGE_CUTOVE
   throw new Error('primary_message_read_cutover_not_approved');
 
 const keyring = require('../utils/encryptionKeyring');
+const editHistoryEncryption = require('./messageEditHistoryEncryption');
 const { AppError } = require('../middleware/errorHandler');
 
 // 13 exact legacy SQL contracts used by 19 message INSERT sites. Existing
@@ -90,6 +91,7 @@ const SPEC = Object.freeze({
   scheduledFull:{arity:7,typeIndex:3,keyIndex:6},
 });
 const MAX_BODY_BYTES=64*1024;
+const MESSAGE_EDIT_WINDOW_MS=15*60*1000;
 const MAX_ENVELOPE_BYTES=Math.ceil(MAX_BODY_BYTES/3)*4+512;
 const VERSION=2;
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -236,25 +238,30 @@ function presentRows(rows,conversationId,strict=READ_PRIMARY_MESSAGES,env=proces
 function searchUnavailable(){return failure('primary_message_encrypted_search_not_available');}
 
 async function editWithHistory(client,{messageId,conversationId,userId,content,previousContent},
-  {stage=STAGE_PRIMARY_MESSAGES,read=READ_PRIMARY_MESSAGES,env=process.env}={}){
+  {stage=STAGE_PRIMARY_MESSAGES,read=READ_PRIMARY_MESSAGES,historyStage=editHistoryEncryption.STAGE_MESSAGE_EDIT_HISTORY,env=process.env}={}){
   assert(!read||stage);
-  let previous=previousContent;
-  if(stage){
+  let previous=previousContent, parent=null;
+  if(stage||historyStage){
     body(content);
     // Lock the actual current authorized row before recording its prior
     // body and modifying it. Strict mode authenticates previous content;
     // legacy staging can archive exact retained text before backfill.
     const fields=read?`m.id,m.conversation_id,m.sender_id,${bodyProjection('m')}`:'m.id,m.conversation_id,m.sender_id,m.content';
     const {rows:[current]}=await client.query(
-      `SELECT ${fields} FROM messages m WHERE m.id=$1 AND m.conversation_id=$2 AND m.sender_id=$3
-        AND m.deleted_at IS NULL FOR UPDATE`,[messageId,conversationId,userId]);
+      `SELECT ${fields},m.deleted_at,m.created_at,u.pseudonymized_at
+         FROM messages m JOIN users u ON u.id=m.sender_id
+        WHERE m.id=$1 AND m.conversation_id=$2 AND m.sender_id=$3
+          AND m.deleted_at IS NULL AND u.pseudonymized_at IS NULL FOR UPDATE OF m`,[messageId,conversationId,userId]);
     if(!current)throw new AppError('Cannot edit this message',403,'edit_failed');
+    const createdAt=new Date(current.created_at).getTime();
+    if(!Number.isFinite(createdAt)||Date.now()-createdAt>MESSAGE_EDIT_WINDOW_MS)
+      throw new AppError('Edit window has expired',410,'edit_window_expired');
+    parent=current;
     previous=read?readBody(current,conversationId,'',env):current.content;
     body(previous);
   }
-  await client.query(
-    `INSERT INTO message_edit_history (message_id, user_id, previous_content)
-     VALUES ($1, $2, $3)`,[messageId,userId,previous]);
+  await editHistoryEncryption.insertHistory(client,{messageId,conversationId,userId,previousContent:previous,parent},
+    {stage:historyStage,env});
   const result=await client.query(
     'UPDATE messages SET content = $1, edited_at = NOW() WHERE id = $2 AND sender_id = $3 AND deleted_at IS NULL RETURNING *',
     [content,messageId,userId]);
@@ -275,6 +282,9 @@ async function eraseBodiesForUser(client,userId){
     `UPDATE messages SET content = '[erased]', deleted_at = COALESCE(deleted_at, NOW()) WHERE sender_id = $1`,[userId]);
   await client.query(
     'DELETE FROM message_content_envelopes e USING messages m WHERE e.message_id=m.id AND m.sender_id=$1',[userId]);
+  // Exact existing pseudonymized subject and canonical erased/deleted
+  // parent proof; never retain an erased predecessor, even flags OFF.
+  await editHistoryEncryption.eraseHistoryForUser(client,userId);
   return result;
 }
 
@@ -323,6 +333,6 @@ async function ownerBatch(options){
   return ownerRun(options);
 }
 
-module.exports={STAGE_PRIMARY_MESSAGES,READ_PRIMARY_MESSAGES,PRIMARY_MESSAGE_CUTOVER_APPROVED,MAX_BODY_BYTES,VERSION,
+module.exports={STAGE_PRIMARY_MESSAGES,READ_PRIMARY_MESSAGES,PRIMARY_MESSAGE_CUTOVER_APPROVED,MAX_BODY_BYTES,MESSAGE_EDIT_WINDOW_MS,VERSION,
   insertMessage,editWithHistory,eraseBodiesForUser,seal,decrypt,bodyProjection,fullProjection,outerBodyProjection,
   hasBody,stripInternal,readBody,present,presentRows,searchUnavailable,ownerRun,ownerBatch,failure};
