@@ -1,5 +1,7 @@
 'use strict';
-const {lockInviteAccount}=require('./inviteContact');
+const {lockInviteAccount,selectInviteTargets}=require('./inviteContact');
+const {userContactRead:contactRead}=require('../../security/userContactRead');
+const GRANTEE_CONTACT=[{alias:'u',prefix:'grantee',fields:{email:'email'},deleted:'null'}];
 
 /**
  * Access control center: admin operations (levels, license records, invites,
@@ -237,7 +239,7 @@ async function getFeature(key) {
        WHERE c.feature_key = $1
        ORDER BY c.created_at DESC LIMIT 50`, [def.key]),
     pool.query(`
-      SELECT g.id, g.user_id, g.source, g.created_at, g.expires_at, u.email, TRIM(CONCAT(u.first_name, ' ', u.last_name)) AS name
+      SELECT g.id, g.user_id, g.source, g.created_at, g.expires_at, ${contactRead.encrypted?contactRead.projectJoined(GRANTEE_CONTACT):'u.email'}, TRIM(CONCAT(u.first_name, ' ', u.last_name)) AS name
         FROM platform_feature_grants g JOIN users u ON u.id = g.user_id
        WHERE g.feature_key = $1 AND g.revoked_at IS NULL
          AND (g.expires_at IS NULL OR g.expires_at > NOW())
@@ -258,7 +260,7 @@ async function getFeature(key) {
   return {
     feature,
     history: history.rows || [],
-    grants: grants.rows || [],
+    grants: (grants.rows || []).map(row=>contactRead.hydrateJoined(row,GRANTEE_CONTACT)),
     invites,
     requests,
     legalHoldHistory: legalHoldHistory.rows || [],
@@ -892,8 +894,8 @@ const ACCESS_GRANTED_EMAIL = {
 
 async function sendAccessGrantedEmail({ userId, featureKey }) {
   try {
-    const { rows } = await pool.query('SELECT email, preferred_language FROM users WHERE id = $1', [userId]);
-    const u = rows?.[0];
+    const { rows } = await pool.query(contactRead.encrypted?`SELECT id, ${contactRead.project(['email'])}, preferred_language FROM users WHERE id = $1 AND deleted_at IS NULL`:'SELECT email, preferred_language FROM users WHERE id = $1', [userId]);
+    const u = contactRead.hydrate(rows?.[0],['email']);
     if (!u?.email) return false;
     const copy = ACCESS_GRANTED_EMAIL[String(u.preferred_language || '').slice(0, 2)] || ACCESS_GRANTED_EMAIL.en;
     const link = `${appUrl()}/early-access/${encodeURIComponent(featureKey)}`;
@@ -980,27 +982,7 @@ async function createInvites({ key, emails = [], userIds = [], expiresInDays, ad
   }
   const expiresAt = new Date(Date.now() + days * 86_400_000);
   const created = await withTransaction(pool, async (client) => {
-    const targets = [];
-    if (cleanUserIds.length) {
-      const { rows } = await client.query(
-        'SELECT id, email, preferred_language FROM users WHERE id = ANY($1::uuid[]) AND deleted_at IS NULL',
-        [cleanUserIds],
-      );
-      if (rows.length !== cleanUserIds.length) throw new AppError('One or more users were not found.', 400, 'invite_user_not_found');
-      for (const u of rows) targets.push({ email: u.email ? String(u.email).toLowerCase() : null, userId: u.id, language: u.preferred_language });
-    }
-    if (cleanEmails.length) {
-      const { rows } = await client.query(
-        'SELECT id, lower(email) AS email, preferred_language FROM users WHERE lower(email) = ANY($1::text[]) AND deleted_at IS NULL',
-        [cleanEmails],
-      );
-      const byEmail = new Map(rows.map((r) => [r.email, r]));
-      for (const email of cleanEmails) {
-        if (targets.some((t) => t.email === email)) continue;
-        const u = byEmail.get(email);
-        targets.push({ email, userId: u?.id || null, language: u?.preferred_language || null });
-      }
-    }
+    const targets=await selectInviteTargets(client,cleanUserIds,cleanEmails);
     const out = [];
     for (const target of targets) {
       const code = newCode();
@@ -1318,7 +1300,7 @@ async function listRequests({ featureKey = null, status = 'pending' } = {}) {
     SELECT r.id, r.feature_key, r.user_id, r.note, r.status, r.created_at, r.decided_at,
            r.first_approved_by, r.first_approved_at, r.second_approved_by, r.second_approved_at,
            r.identity_block_reason,
-           u.email, TRIM(CONCAT(u.first_name, ' ', u.last_name)) AS name,
+           ${contactRead.encrypted?contactRead.projectJoined(GRANTEE_CONTACT):'u.email'}, TRIM(CONCAT(u.first_name, ' ', u.last_name)) AS name,
            TRIM(CONCAT(fa.first_name, ' ', fa.last_name)) AS first_approved_by_name,
            TRIM(CONCAT(sa.first_name, ' ', sa.last_name)) AS second_approved_by_name,
            -- Slice 5 (D-1275): whether the requester already holds an
@@ -1330,18 +1312,31 @@ async function listRequests({ featureKey = null, status = 'pending' } = {}) {
                     WHERE g.feature_key = r.feature_key AND g.user_id = r.user_id
                       AND g.revoked_at IS NULL
                       AND (g.expires_at IS NULL OR g.expires_at > NOW())) AS has_active_grant,
-           (SELECT CASE WHEN i.status = 'sent' AND i.expires_at <= NOW() THEN 'expired' ELSE i.status END
+           ${contactRead.encrypted?'NULL::text':`(SELECT CASE WHEN i.status = 'sent' AND i.expires_at <= NOW() THEN 'expired' ELSE i.status END
               FROM platform_feature_invites i
              WHERE i.feature_key = r.feature_key
-               AND (i.user_id = r.user_id OR (i.email IS NOT NULL AND lower(i.email) = lower(u.email)))
-             ORDER BY i.created_at DESC LIMIT 1) AS invite_status
+               AND (i.user_id = r.user_id OR (i.user_id IS NULL AND i.email IS NOT NULL AND lower(i.email) = lower(u.email)))
+             ORDER BY i.created_at DESC LIMIT 1)`} AS invite_status
       FROM platform_feature_invite_requests r
       JOIN users u ON u.id = r.user_id
       LEFT JOIN users fa ON fa.id = r.first_approved_by
       LEFT JOIN users sa ON sa.id = r.second_approved_by
      ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
      ORDER BY r.created_at DESC LIMIT 300`, params);
-  return rows || [];
+  const requests=(rows||[]).map(row=>contactRead.hydrateJoined(row,GRANTEE_CONTACT));
+  if(!contactRead.encrypted||!requests.length)return requests;
+  // The invite email is a separate addressed snapshot. Resolve status only
+  // for already scoped request rows with authenticated canonical contact;
+  // do not compare/decrypt users inside SQL or infer a different account.
+  const {rows:states}=await pool.query(`SELECT x.request_id,
+    (SELECT CASE WHEN i.status='sent' AND i.expires_at<=NOW() THEN 'expired' ELSE i.status END
+     FROM platform_feature_invites i WHERE i.feature_key=x.feature_key
+       AND (i.user_id=x.user_id OR (i.user_id IS NULL AND x.email IS NOT NULL AND lower(i.email)=x.email))
+     ORDER BY i.created_at DESC LIMIT 1) AS invite_status
+    FROM unnest($1::uuid[],$2::text[],$3::uuid[],$4::text[]) x(request_id,feature_key,user_id,email)`,
+    [requests.map(r=>r.id),requests.map(r=>r.feature_key),requests.map(r=>r.user_id),requests.map(r=>r.email?String(r.email).toLowerCase():null)]);
+  const byId=new Map(states.map(r=>[String(r.request_id),r.invite_status]));
+  return requests.map(r=>({...r,invite_status:byId.get(String(r.id))??null}));
 }
 
 /**

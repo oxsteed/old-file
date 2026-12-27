@@ -41,3 +41,18 @@ test.each(['unverified','verified','bound-other','bound-id'])('strict automatic 
  const select=mockQuery.mock.calls.find(([s])=>s.includes('FROM platform_sector_invites')&&s.includes('FOR UPDATE'));expect(select[0]).toContain('user_id IS NULL');expect(select[1]).toEqual([inviteId,id,['verified','bound-other'].includes(type)?email:'']);
  expect(mockQuery.mock.calls.some(([s])=>s.includes('UPDATE platform_sector_invites SET status'))).toBe(['verified','bound-id'].includes(type));
 });
+test('batch invite targets use exact current blind index; unknown typed address remains separate invite snapshot; corrupt mapped row stops batch',async()=>{
+ const {selectInviteTargets}=require('../services/access/inviteContact');
+ const query=jest.fn().mockResolvedValueOnce({rows:[account]}).mockResolvedValueOnce({rows:[account]});
+ const out=await selectInviteTargets({query},[id],[email,'new@example.test']);
+ expect(out).toEqual([{email,userId:id,language:undefined},{email:'new@example.test',userId:null,language:null}]);
+ expect(query.mock.calls[0][0]).not.toMatch(/\bemail\b/);expect(query.mock.calls[1][0]).toContain('email_blind_index = ANY');expect(query.mock.calls[1][1][0][0]).toBe(account.email_blind_index);
+ const corrupt={query:jest.fn().mockResolvedValueOnce({rows:[{...account,email_encrypted:otherContact.email_encrypted}]})};
+ await expect(selectInviteTargets(corrupt,[],[email])).rejects.toBeTruthy();
+});
+test('feature request invite status uses only scoped authenticated owner and own/unbound separate snapshot',async()=>{
+ const requestId=generateUserId();
+ mockQuery.mockResolvedValueOnce({rows:[{id:requestId,user_id:id,feature_key:'franchise',__uc_grantee_id:id,__uc_grantee_deleted_at:null,__uc_grantee_email_encrypted:account.email_encrypted,__uc_grantee_email_blind_index:account.email_blind_index}]}).mockResolvedValueOnce({rows:[{request_id:requestId,invite_status:'sent'}]});
+ const rows=await features.listRequests({featureKey:'franchise'});expect(rows).toEqual([{id:requestId,user_id:id,feature_key:'franchise',email,invite_status:'sent'}]);
+ expect(mockQuery.mock.calls[0][0]).not.toMatch(/u\.email\b/);expect(mockQuery.mock.calls[1][0]).toContain('i.user_id IS NULL');expect(mockQuery.mock.calls[1][1]).toEqual([[requestId],['franchise'],[id],[email]]);
+});

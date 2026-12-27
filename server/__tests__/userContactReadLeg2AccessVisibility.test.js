@@ -37,3 +37,9 @@ test('automatic sector invite discovery ignores unverified canonical address and
  resetMocks();mockQuery.mockResolvedValueOnce({rows:[{...owner,email_verified:true,email_encrypted:actor.email_encrypted}]});
  expect(await claimInvites(ownerId)).toEqual([]);expect(mockQuery).toHaveBeenCalledTimes(1);
 });
+test('eligible reviewer picker preserves actual permissions with no incidental canonical email and stable ID tie',async()=>{
+ const review=require('../services/access/reviewService'),reg=require('../services/access/policyRegistry');
+ const capability=reg.listCapabilities().find(c=>c.reviewerClass==='platform').key;
+ mockQuery.mockResolvedValueOnce({rows:[{id:actorId,role:'super_admin',is_active:true}]}).mockResolvedValueOnce({rows:[{id:'1',applicant_id:generateUserId(),capability}]}).mockResolvedValueOnce({rows:[{id:ownerId,role:'super_admin',first_name:'',last_name:'',email:'legacy@example.test'}]}).mockResolvedValueOnce({rows:[{id:ownerId,role:'super_admin',is_active:true}]});
+ const r=await review.listEligibleReviewers({id:actorId},'1');expect(r.reviewers).toEqual([{id:ownerId,displayName:ownerId,role:'super_admin'}]);expect(mockQuery.mock.calls[2][0]).not.toMatch(/\bemail\b/);expect(mockQuery.mock.calls[2][0]).toContain('ORDER BY first_name, last_name, id');
+});

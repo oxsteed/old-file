@@ -1,5 +1,7 @@
 'use strict';
-const {lockInviteAccount}=require('./inviteContact');
+const {lockInviteAccount,selectInviteTargets}=require('./inviteContact');
+const {userContactRead:contactRead}=require('../../security/userContactRead');
+const GRANTEE_CONTACT=[{alias:'u',prefix:'grantee',fields:{email:'email'},deleted:'null'}];
 
 /**
  * Access control center: sectors, bulk switching, the new-user starter set
@@ -225,7 +227,7 @@ async function getSector(key) {
        WHERE c.sector_key = $1
        ORDER BY c.created_at DESC LIMIT 50`, [def.key]),
     pool.query(`
-      SELECT g.id, g.user_id, g.source, g.created_at, u.email, TRIM(CONCAT(u.first_name, ' ', u.last_name)) AS name
+      SELECT g.id, g.user_id, g.source, g.created_at, ${contactRead.encrypted?contactRead.projectJoined(GRANTEE_CONTACT):'u.email'}, TRIM(CONCAT(u.first_name, ' ', u.last_name)) AS name
         FROM platform_sector_grants g JOIN users u ON u.id = g.user_id
        WHERE g.sector_key = $1 AND g.revoked_at IS NULL
        ORDER BY g.created_at DESC LIMIT 200`, [def.key]),
@@ -240,7 +242,7 @@ async function getSector(key) {
     const p = pendingByFeature.get(f.key);
     if (p) f.pendingChange = { id: p.id, fromLevel: p.from_level, toLevel: p.to_level, createdAt: p.created_at, expiresAt: p.expires_at };
   }
-  return { sector, history: history.rows || [], grants: grants.rows || [] };
+  return { sector, history: history.rows || [], grants: (grants.rows || []).map(row=>contactRead.hydrateJoined(row,GRANTEE_CONTACT)) };
 }
 
 // ── Bulk sector levels ──────────────────────────────────────────────────
@@ -896,27 +898,7 @@ async function createSectorInvites({ sectorKeys, emails = [], userIds = [], expi
   }
   const expiresAt = new Date(Date.now() + days * 86_400_000);
   const created = await withTransaction(pool, async (client) => {
-    const targets = [];
-    if (cleanUserIds.length) {
-      const { rows } = await client.query(
-        'SELECT id, email, preferred_language FROM users WHERE id = ANY($1::uuid[]) AND deleted_at IS NULL',
-        [cleanUserIds],
-      );
-      if (rows.length !== cleanUserIds.length) throw new AppError('One or more users were not found.', 400, 'invite_user_not_found');
-      for (const u of rows) targets.push({ email: u.email ? String(u.email).toLowerCase() : null, userId: u.id, language: u.preferred_language });
-    }
-    if (cleanEmails.length) {
-      const { rows } = await client.query(
-        'SELECT id, lower(email) AS email, preferred_language FROM users WHERE lower(email) = ANY($1::text[]) AND deleted_at IS NULL',
-        [cleanEmails],
-      );
-      const byEmail = new Map(rows.map((r) => [r.email, r]));
-      for (const email of cleanEmails) {
-        if (targets.some((t) => t.email === email)) continue;
-        const u = byEmail.get(email);
-        targets.push({ email, userId: u?.id || null, language: u?.preferred_language || null });
-      }
-    }
+    const targets=await selectInviteTargets(client,cleanUserIds,cleanEmails);
     const out = [];
     for (const target of targets) {
       const code = newSectorCode();

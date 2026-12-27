@@ -1465,7 +1465,7 @@
     "wildcardHint": false
   },
   "services/access/featureAccessService.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -1500,7 +1500,7 @@
     "wildcardHint": false
   },
   "services/access/operationsReports.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -1515,17 +1515,17 @@
     "wildcardHint": true
   },
   "services/access/policyManagement.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
   "services/access/reviewService.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
   "services/access/sectorAccessService.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
