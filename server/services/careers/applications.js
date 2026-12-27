@@ -7,6 +7,8 @@ const openingBackground = require('../../security/careerOpeningBackground');
 
 const crypto = require('crypto');
 const logger = require('../../utils/logger');
+const {withTransaction}=require('../../utils/transaction');
+const {lockActiveUser,loadResumeSnapshotProfile}=require('./resumeReferences');
 const { AppError } = require('../../middleware/errorHandler');
 const {
   STAGE_TRANSITIONS, BULK_NEUTRAL_STAGES, REJECTION_REASONS, ACTIVE_STAGES, FINAL_STAGES, INTERVIEW_MODES, FACT_TYPES,
@@ -121,15 +123,12 @@ async function applyAsUser(db, { opening, user, body, req }) {
   const screen = await screeners().evaluateAnswers(db, opening.id, body.screener_answers);
 
   const { rows: [rawAccount] } = await db.query(
-    contactRead.encrypted ? `SELECT id, first_name, last_name, ${contactRead.project(['email','phone'])}, preferred_language FROM users WHERE id = $1 AND deleted_at IS NULL` : 'SELECT id, email, first_name, last_name, phone, preferred_language FROM users WHERE id = $1',
+    `SELECT id, first_name, last_name, ${contactRead.project(['email','phone'])}, preferred_language FROM users WHERE id=$1 AND is_active=TRUE AND deleted_at IS NULL FOR SHARE`,
     [user.id]
   );
-  if (contactRead.encrypted && !rawAccount) throw new AppError('Account not found',404,'not_found');
-  const account = contactRead.hydrate(rawAccount, ['email','phone']);
-  const { rows: [profile] } = await db.query(
-    'SELECT headline, summary, skill_codes, languages, desired_roles, visibility, resume_storage_key FROM career_profiles WHERE user_id = $1',
-    [user.id]
-  );
+  if(!rawAccount)throw new AppError('Account unavailable',403,'account_inactive');
+  const account=contactRead.hydrate(rawAccount,['email','phone']);
+  const profile=await loadResumeSnapshotProfile(db,user.id);
   const viewer = await factsForViewer(db, user.id, { businessId: opening.business_id });
   // Default share set: everything visible unless the worker narrowed it.
   const requested = Array.isArray(body.share_fact_types) ? body.share_fact_types.filter((t) => FACT_TYPES.includes(t)) : null;
@@ -330,15 +329,21 @@ async function confirmGuestApplication(db, { opening, token }) {
 async function claimGuestApplications(db, user) {
   try {
     if (!user?.email || !user.email_verified) return 0;
-    const { rows: claimed } = await db.query(
-      `UPDATE career_applications SET user_id = $1, is_guest = FALSE, updated_at = NOW()
-        WHERE user_id IS NULL AND is_guest = TRUE AND lower(applicant_email) = lower($2) AND anonymized_at IS NULL
-        RETURNING id, opening_id, stage`,
-      [user.id, user.email]
-    );
+    const claimed = await withTransaction(db,async client=>{
+      const {rows:[raw]}=await client.query(
+        `SELECT id, ${contactRead.project(['email'])}, email_verified FROM users WHERE id=$1 AND is_active=TRUE AND deleted_at IS NULL FOR SHARE`,[user.id]);
+      if(!raw?.email_verified)return [];
+      const current=contactRead.hydrate(raw,['email']);
+      if(!current.email||current.email.toLowerCase()!==String(user.email).toLowerCase())return [];
+      const {rows}=await client.query(
+        `UPDATE career_applications SET user_id = $1, is_guest = FALSE, updated_at = NOW()
+          WHERE user_id IS NULL AND is_guest = TRUE AND lower(applicant_email) = lower($2) AND anonymized_at IS NULL
+          RETURNING id, opening_id, stage`,[user.id,current.email]);
+      return rows;
+    },'career_claim_guest');
     for (const app of claimed) {
       try {
-        await refreshClaimedApplication(db, user, app);
+        await withTransaction(db,c=>refreshClaimedApplication(c,user,app),'career_claim_profile_snapshot');
       } catch (err) {
         logger.warn('Failed to refresh a claimed guest application', { userId: user.id, applicationId: app.id, error: err.message });
       }
@@ -357,15 +362,15 @@ async function claimGuestApplications(db, user) {
 // career profile, mirroring applyAsUser, and copy the profile resume in
 // when the guest application has none.
 async function refreshClaimedApplication(db, user, app) {
+  await lockActiveUser(db,user.id);
   const { rows: [opening] } = await db.query(
     'SELECT id, business_id FROM career_openings WHERE id = $1',
     [app.opening_id]
   );
   if (!opening) return;
-  const { rows: [profile] } = await db.query(
-    'SELECT headline, summary, skill_codes, languages, desired_roles, visibility, resume_storage_key FROM career_profiles WHERE user_id = $1',
-    [user.id]
-  );
+  const profile=await loadResumeSnapshotProfile(db,user.id);
+  const {rows:[current]}=await db.query('SELECT id,stage FROM career_applications WHERE id=$1 AND user_id=$2 AND anonymized_at IS NULL FOR UPDATE',[app.id,user.id]);
+  if(!current)return;
   const viewer = await factsForViewer(db, user.id, { businessId: opening.business_id });
   const shared = viewer.facts || [];
   const factTypes = [...new Set(shared.map((f) => f.fact_type))];
@@ -379,13 +384,13 @@ async function refreshClaimedApplication(db, user, app) {
     `UPDATE career_applications
         SET resume_storage_key = COALESCE(resume_storage_key, $2),
             profile_snapshot = $3, updated_at = NOW()
-      WHERE id = $1`,
-    [app.id, profile?.resume_storage_key || null, JSON.stringify(snapshot)]
+      WHERE id = $1 AND user_id=$4 AND anonymized_at IS NULL`,
+    [app.id, profile?.resume_storage_key || null, JSON.stringify(snapshot),user.id]
   );
   await shareWithApplication(db, user.id, {
     applicationId: app.id, businessId: opening.business_id, openingId: opening.id, factTypes, req: undefined,
   });
-  await recordEvent(db, { applicationId: app.id, actorId: user.id, from: app.stage, to: app.stage, note: null, metadata: { claimed: true } });
+  await recordEvent(db, { applicationId: app.id, actorId: user.id, from: current.stage, to: current.stage, note: null, metadata: { claimed: true } });
 }
 
 // ── Worker views ─────────────────────────────────────────────────────────────

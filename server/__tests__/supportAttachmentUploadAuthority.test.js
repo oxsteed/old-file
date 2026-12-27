@@ -125,7 +125,7 @@ describe('restaurant support evidence upload authorization and durable compensat
     const orphan='restaurant-support-cases/fixture-orphan.png';
     db.query.mockImplementation(async (sql,params) => {
       if(String(sql).includes('SELECT id, storage_key, attempts')) return {rows:[{id:1,storage_key:key},{id:2,storage_key:orphan}]};
-      if(String(sql).includes('SELECT id, storage_key FROM storage_deletion_queue')) {
+      if(String(sql).includes('SELECT id, storage_key, reason FROM storage_deletion_queue')) {
         expect(sql).toContain('not_before <= clock_timestamp()');
         expect(sql).toContain('FOR UPDATE');
         return {rows:[{id:params[0],storage_key:params[1]}]};

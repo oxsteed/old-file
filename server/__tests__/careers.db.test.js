@@ -371,7 +371,14 @@ ddescribe('careers (real database)', () => {
     expect(guest.resume_storage_key).toBeNull();
     expect(guest.profile_snapshot).toBeNull();
 
-    // Verified registration (email_verified on the account) claims it.
+    // A previously verified caller snapshot loses authority if the current
+    // account verification was revoked before the claim transaction.
+    await pool.query('UPDATE users SET email_verified=FALSE,email_verified_at=NULL WHERE id=$1',[claimer]);
+    expect(await claimGuestApplications(pool,{id:claimer,email,email_verified:true})).toBe(0);
+    const unclaimed=(await pool.query('SELECT user_id,is_guest,resume_storage_key FROM career_applications WHERE id=$1',[guest.id])).rows[0];
+    expect(unclaimed).toMatchObject({user_id:null,is_guest:true,resume_storage_key:null});
+    await pool.query('UPDATE users SET email_verified=TRUE,email_verified_at=NOW() WHERE id=$1',[claimer]);
+    // Verified registration (email_verified on the current account) claims it.
     const claimed = await claimGuestApplications(pool, { id: claimer, email, email_verified: true });
     expect(claimed).toBe(1);
     const { rows: [claimedApp] } = await pool.query(
@@ -691,6 +698,40 @@ ddescribe('careers (real database)', () => {
     delete process.env.CAREERS_AI_RANKING_ENABLED;
     expect(gate.allowed).toBe(false);
     expect(gate.reason).toBe('impact_ratio_block');
+  });
+
+  test('concurrent résumé replacement/delete cannot retire a source while application snapshot is pending', async () => {
+    const owner=await newUser('resume-lock');
+    const key=`career-resumes/${owner}/synthetic-lock.pdf`;
+    const {lockActiveUser,loadResumeSnapshotProfile}=require('../services/careers/resumeReferences');
+    const profile=require('../services/careers/profile');
+    const {enqueueStorageDeletion}=require('../services/storageCleanupService');
+    await pool.query('INSERT INTO career_profiles(user_id,resume_storage_key) VALUES($1,$2)',[owner,key]);
+    const snapshot=await pool.connect(),contender=await pool.connect();
+    try{
+      await snapshot.query('BEGIN');
+      await lockActiveUser(snapshot,owner);
+      const copied=await loadResumeSnapshotProfile(snapshot,owner);
+      await contender.query('BEGIN');
+      await contender.query("SET LOCAL lock_timeout='250ms'");
+      // Real second PostgreSQL connection cannot clear a SHARE-locked
+      // profile before its application pointer commits.
+      await expect(profile.deleteResume(contender,owner,{enqueueDeletion:enqueueStorageDeletion})).rejects.toMatchObject({code:'55P03'});
+      await contender.query('ROLLBACK');
+      await snapshot.query(
+        `INSERT INTO career_applications(opening_id,user_id,applicant_email,first_name,last_name,stage,source,authorized_to_work,needs_sponsorship,
+          applicant_number,resume_storage_key)
+         VALUES($1,$2,$4,'Synthetic','Fixture','received','careers',TRUE,FALSE,
+           (SELECT COALESCE(MAX(applicant_number),0)+1 FROM career_applications WHERE opening_id=$1),$3)`,
+        [ids.opening,owner,copied.resume_storage_key,mockUsers.get(owner).email]);
+      await snapshot.query('COMMIT');
+      await contender.query('BEGIN');
+      await profile.deleteResume(contender,owner,{enqueueDeletion:enqueueStorageDeletion});
+      await contender.query('COMMIT');
+      expect((await pool.query('SELECT resume_storage_key FROM career_profiles WHERE user_id=$1',[owner])).rows[0].resume_storage_key).toBeNull();
+      expect((await pool.query('SELECT resume_storage_key FROM career_applications WHERE user_id=$1',[owner])).rows[0].resume_storage_key).toBe(key);
+      expect((await pool.query('SELECT id FROM storage_deletion_queue WHERE storage_key=$1',[key])).rows).toHaveLength(0);
+    }finally{await snapshot.query('ROLLBACK').catch(()=>{});await contender.query('ROLLBACK').catch(()=>{});snapshot.release();contender.release();}
   });
 
   // ── Retention (Q18) ───────────────────────────────────────────────────────

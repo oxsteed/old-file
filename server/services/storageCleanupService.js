@@ -9,6 +9,10 @@ const storage = require('../utils/storage');
 const { withTransaction } = require('../utils/transaction');
 const staffEncryption = require('../security/staffDocumentUploadEncryption');
 const creditEvidenceEncryption = require('../security/creditDisputeEvidenceUploadEncryption');
+const {isStaffReservationKey}=require('../security/staffUploadReservation');
+const supportEncryption = require('../security/restaurantSupportAttachmentEncryption');
+const {isCareerResumeQueue,resumeReferenced}=require('./careers/resumeReferences');
+const resumeEncryption=require('../security/careerResumeEncryption');
 
 const MAX_ATTEMPTS = 8;
 
@@ -155,6 +159,10 @@ async function stillReferenced(key, client = db) {
   // New support uploads reserve their private key before writing. Keep any
   // committed attachment, including evidence on an archived case; only an
   // unreferenced reserved object can be removed after its grace period.
+  if (key.startsWith('private/encrypted-restaurant-support-attachments/')) {
+    const {rows}=await client.query('SELECT 1 FROM restaurant_support_case_attachments WHERE encrypted_storage_key=$1 LIMIT 1',[key]);
+    if(rows.length)return true;
+  }
   if (key.startsWith('restaurant-support-cases/')) {
     const { rows: supportReferences } = await client.query(
       "SELECT 1 FROM restaurant_support_case_attachments WHERE file_key = $1 OR file_url = 'private://' || $1 LIMIT 1",
@@ -177,18 +185,32 @@ async function processFencedUploadReservation(row) {
     // Same exact reservation lock as the uploader. If its insert won, its
     // committed reference will be visible before we can remove the object.
     const { rows: locked } = await client.query(
-      `SELECT id, storage_key FROM storage_deletion_queue
+      `SELECT id, storage_key, reason FROM storage_deletion_queue
         WHERE id=$1 AND storage_key=$2 AND deleted_at IS NULL
           AND not_before <= clock_timestamp() AND attempts < $3 FOR UPDATE`,
       [row.id, row.storage_key, MAX_ATTEMPTS],
     );
     if (!locked.length) return 'skipped';
-    if (await stillReferenced(row.storage_key, client)) {
+    const career=isCareerResumeQueue(row.storage_key,row.reason)||isCareerResumeQueue(locked[0].storage_key,locked[0].reason);
+    const shadow=resumeEncryption.isShadowKey(row.storage_key);
+    const source=career&&resumeEncryption.isCanonicalSource(row.storage_key);
+    if(source)await resumeEncryption.sourceLock(client,row.storage_key);
+    const mappedShadow=shadow?(await client.query('SELECT 1 FROM career_resume_objects WHERE encrypted_storage_key=$1 LIMIT 1',[row.storage_key])).rows.length>0:false;
+    if (mappedShadow||(career&&await resumeReferenced(client,row.storage_key))||await stillReferenced(row.storage_key, client)) {
       await client.query('DELETE FROM storage_deletion_queue WHERE id=$1', [row.id]);
       return 'kept';
     }
     await client.query("SET LOCAL idle_in_transaction_session_timeout = '5min'");
+    // A sidecar is removed only by the corresponding unreferenced original
+    // cleanup. Never remove a mapped shadow separately, even after account
+    // unlink/hold or writer rollback. Both provider acknowledgements precede
+    // metadata removal, so an uncertain failure can safely retry.
+    const sidecar=source?await resumeEncryption.getSidecar(client,row.storage_key):null;
     await storage.deleteFile(row.storage_key);
+    if(sidecar){
+      await storage.deleteFile(sidecar.encrypted_storage_key);
+      await client.query('DELETE FROM career_resume_objects WHERE source_fingerprint=$1 AND encrypted_storage_key=$2',[sidecar.source_fingerprint,sidecar.encrypted_storage_key]);
+    }
     await client.query('UPDATE storage_deletion_queue SET deleted_at=NOW(), last_error=NULL WHERE id=$1', [row.id]);
     return 'deleted';
   }, 'fenced_private_upload_cleanup');
@@ -198,7 +220,7 @@ async function processStorageDeletionQueue({ limit = 100 } = {}) {
   if (!cleanupEnabled()) return { skipped: true, reason: 'STORAGE_CLEANUP_ENABLED is false' };
   const bounded = Math.max(1, Math.min(Number(limit) || 100, 500));
   const { rows } = await db.query(
-    `SELECT id, storage_key, attempts FROM storage_deletion_queue
+    `SELECT id, storage_key, attempts, reason FROM storage_deletion_queue
       WHERE deleted_at IS NULL AND not_before <= NOW() AND attempts < $2
       ORDER BY not_before, id
       LIMIT $1`,
@@ -207,7 +229,7 @@ async function processStorageDeletionQueue({ limit = 100 } = {}) {
   let deleted = 0; let kept = 0; let failed = 0;
   for (const row of rows) {
     try {
-      if (row.storage_key.startsWith('restaurant-support-cases/') || isCreditEvidenceKey(row.storage_key)) {
+      if (row.storage_key.startsWith('restaurant-support-cases/') || row.storage_key.startsWith('private/encrypted-restaurant-support-attachments/') || isCreditEvidenceKey(row.storage_key) || isStaffReservationKey(row.storage_key) || isCareerResumeQueue(row.storage_key,row.reason) || resumeEncryption.isShadowKey(row.storage_key)) {
         const outcome = await processFencedUploadReservation(row);
         if (outcome === 'kept') kept += 1;
         if (outcome === 'deleted') deleted += 1;
@@ -291,6 +313,29 @@ async function sweepEncryptedStaffShadows({ limit = 10, cursor = null } = {}) {
   return result;
 }
 
+// Explicit owner-run page of the reserved shadow namespace only. Never
+// sweep legacy support originals or URL-only records. Recover late puts
+// after process death without deleting referenced/archived evidence.
+async function sweepEncryptedSupportAttachmentShadows({ limit=10,cursor=null }={}){
+  const result={scanned:0,queued:0,nextCursor:cursor,failed:false};
+  if(!supportEncryption.STAGE_SUPPORT_ATTACHMENT_ENCRYPTION||!cleanupEnabled())return {...result,skipped:true};
+  if(!Number.isSafeInteger(limit)||limit<1||limit>10)return {...result,failed:true};
+  try{
+    const page=await storage.listEncryptedSupportAttachmentShadowPage({limit,cursor});
+    const oldest=Date.now()-24*60*60*1000;
+    for(const candidate of page.objects){
+      result.scanned++;
+      const key=candidate.key,modified=candidate.lastModified?.getTime?.();
+      if(!supportEncryption.isShadowKey(key)||!Number.isFinite(modified)||modified>oldest)continue;
+      const {rows:queued}=await db.query('SELECT 1 FROM storage_deletion_queue WHERE storage_key=$1 AND deleted_at IS NULL LIMIT 1',[key]);
+      if(queued.length||await stillReferenced(key))continue;
+      if(!await enqueueStorageDeletion(key,supportEncryption.REASON,{graceHours:168}))throw Error('Support shadow queue unavailable');
+      result.queued++;
+    }
+    result.nextCursor=page.nextCursor;
+  }catch{result.failed=true;}
+  return result;
+}
 // Opportunistic worker cursor cycles through pages while the process lives.
 // Owner command carries its explicit cursor between invocations and is the
 // evidence path across restarts; no durable scheduling state is introduced.
@@ -400,4 +445,4 @@ async function sweepOrphanedProfileMedia({ limit = 500, graceHours = 168 } = {})
   return { scanned, queued };
 }
 
-module.exports = { sweepEncryptedStaffShadows, sweepEncryptedCreditEvidenceShadows, sweepCreditEvidenceSourceOrphans, enqueueStorageDeletion, refreshStagedUploadReservation, processStorageDeletionQueue, sweepOrphanedProfileMedia, cleanupEnabled, resolveKey, MAX_ATTEMPTS };
+module.exports = { sweepEncryptedStaffShadows, sweepEncryptedSupportAttachmentShadows, sweepEncryptedCreditEvidenceShadows, sweepCreditEvidenceSourceOrphans, enqueueStorageDeletion, refreshStagedUploadReservation, processStorageDeletionQueue, sweepOrphanedProfileMedia, cleanupEnabled, resolveKey, MAX_ATTEMPTS };

@@ -9,6 +9,8 @@
 
 const pool = require('../../db');
 const logger = require('../../utils/logger');
+const {withTransaction}=require('../../utils/transaction');
+const {queueReleasedResume}=require('./resumeReferences');
 
 const DEFAULT_MONTHS = 12;
 const US_FLOOR_MONTHS = 12;
@@ -62,8 +64,12 @@ async function stampDecision(db, applicationId, { decidedBy = null } = {}) {
  * Strip personal data from one application, keeping the de-identified
  * facts (stage, reason code, dates, opening) that reporting needs.
  */
-async function anonymizeApplication(db, applicationId) {
-  await db.query(
+async function anonymizeApplication(db, applicationId, {deferResumeCleanup=false,enqueueDeletion=null}={}) {
+  // Callers are already in the existing authorized erasure/sweep transaction.
+  // A fresh locked hold check is mandatory even if the candidate scan passed.
+  const {rows:[before]}=await db.query('SELECT resume_storage_key,legal_hold,anonymized_at FROM career_applications WHERE id=$1 FOR UPDATE',[applicationId]);
+  if(!before||before.legal_hold!==false||before.anonymized_at)return {anonymized:false,resumeKey:null};
+  const {rows:changed}=await db.query(
     `UPDATE career_applications
         SET applicant_email = 'anonymized-' || id || '@redacted.invalid',
             first_name = '', last_name = '', phone = NULL, city = NULL, timezone = NULL,
@@ -71,9 +77,10 @@ async function anonymizeApplication(db, applicationId) {
             profile_snapshot = NULL, user_id = NULL,
             preferred_location_ids = '{}', languages = '{}',
             anonymized_at = NOW(), updated_at = NOW()
-      WHERE id = $1 AND anonymized_at IS NULL`,
+      WHERE id = $1 AND anonymized_at IS NULL AND legal_hold=FALSE RETURNING id`,
     [applicationId]
   );
+  if(!changed.length)return {anonymized:false,resumeKey:null};
   await db.query('UPDATE career_application_events SET note = NULL WHERE application_id = $1', [applicationId]);
   await db.query('UPDATE career_interviews SET notes = NULL, location = NULL WHERE application_id = $1', [applicationId]);
   await db.query('DELETE FROM careers_private.career_eeo_responses WHERE application_id = $1', [applicationId]);
@@ -90,6 +97,8 @@ async function anonymizeApplication(db, applicationId) {
     [applicationId]
   );
   await db.query('UPDATE career_applications SET screener_answers = NULL WHERE id = $1', [applicationId]);
+  if(!deferResumeCleanup&&before.resume_storage_key)await queueReleasedResume(db,before.resume_storage_key,'career_resume_retention_expired',enqueueDeletion||require('../storageCleanupService').enqueueStorageDeletion);
+  return {anonymized:true,resumeKey:before.resume_storage_key||null};
 }
 
 async function sweepExpired({ db = pool, limit = 500 } = {}) {
@@ -106,8 +115,13 @@ async function sweepExpired({ db = pool, limit = 500 } = {}) {
   let anonymized = 0;
   for (const row of rows) {
     try {
-      await anonymizeApplication(db, row.id);
-      anonymized += 1;
+      const outcome=await withTransaction(db,async client=>{
+        const {rows}=await client.query(`SELECT id FROM career_applications WHERE id=$1
+          AND retention_until IS NOT NULL AND retention_until<CURRENT_DATE AND legal_hold=FALSE
+          AND anonymized_at IS NULL FOR UPDATE`,[row.id]);
+        return rows.length?anonymizeApplication(client,row.id):{anonymized:false};
+      },'career_application_retention');
+      if(outcome.anonymized)anonymized += 1;
     } catch (err) {
       logger.error('careers retention: anonymize failed', { applicationId: row.id, error: err.message });
     }

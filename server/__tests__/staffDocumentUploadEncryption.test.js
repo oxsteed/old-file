@@ -70,11 +70,16 @@ test('actual 10 MiB binary boundary fits bounded v2 envelope and rejects 1 byte 
 });
 
 test('durable compensation precedes put, authenticated roundtrip precedes CAS, no metadata on queue or put/verify failure', async () => {
-  for (const failure of ['queue', 'put', 'verify', 'cas', 'none']) {
+  for (const failure of ['queue', 'lock', 'put', 'verify', 'cas', 'none']) {
     const storage = provider({ failPut: failure === 'put', corrupt: failure === 'verify' });
     const queue = jest.fn(async () => failure !== 'queue');
     const client = { query: jest.fn(async (sql, params) => {
       if (sql.startsWith('SET LOCAL')) return {};
+      if(sql.includes('SELECT id FROM storage_deletion_queue')){
+        expect(sql).toContain('FOR UPDATE');
+        expect(sql).toContain('not_before > clock_timestamp()');
+        return {rows:failure==='lock'?[]:[{id:1}]};
+      }
       expect(sql).toContain('encrypted_storage_key IS NULL');
       expect(params.slice(2)).toEqual([encryption.FORMAT, row.restaurant_id, row.storage_key]);
       return { rows: failure === 'cas' ? [] : [{ ...row, encrypted_storage_key: params[1], encrypted_payload_format: params[2] }] };
@@ -87,12 +92,14 @@ test('durable compensation precedes put, authenticated roundtrip precedes CAS, n
       expect(staged.storage_key).toBe(row.storage_key);
     } else await expect(attempt).rejects.toThrow();
     expect(queue).toHaveBeenCalledTimes(1);
-    if (failure === 'queue') expect(storage.uploadFile).not.toHaveBeenCalled();
+    if (['queue','lock'].includes(failure)) expect(storage.uploadFile).not.toHaveBeenCalled();
     else {
       expect(queue.mock.invocationCallOrder[0]).toBeLessThan(storage.uploadFile.mock.invocationCallOrder[0]);
       expect(queue.mock.calls[0][0]).toBe(storage.uploadFile.mock.calls[0][0]);
+      const lock=client.query.mock.calls.findIndex(([sql])=>sql.includes('SELECT id FROM storage_deletion_queue'));
+      expect(client.query.mock.invocationCallOrder[lock]).toBeLessThan(storage.uploadFile.mock.invocationCallOrder[0]);
     }
-    if (['queue', 'put', 'verify'].includes(failure)) expect(client.query.mock.calls).toHaveLength(1);
+    if (['queue','lock','put','verify'].includes(failure)) expect(client.query.mock.calls.some(([sql])=>sql.includes('UPDATE restaurant_staff_documents'))).toBe(false);
     // Even ambiguous CAS failure leaves a tracked shadow, not a direct delete.
     expect(storage.objects.has(row.storage_key)).toBe(true);
   }
@@ -126,13 +133,19 @@ const modulePath = process.env.PGLITE_MODULE;
     const migration = fs.readFileSync(path.join(__dirname, '../migrations/20261227022100_staff_document_upload_encryption.sql'), 'utf8');
     await db.exec(migration);
     await db.exec(migration); // additive migration can safely be rehearsed twice
+    await db.exec(fs.readFileSync(path.join(__dirname,'../migrations/779_storage_deletion_queue.sql'),'utf8'));
     for (const id of [5, 6, 7, 8]) await db.query(
       'INSERT INTO restaurant_staff_documents(id,restaurant_id,user_id,size_bytes,content_type,storage_key,deleted_at) VALUES ($1,$2,$3,$4,$5,$6,$7)',
       [id, row.restaurant_id, id === 8 ? null : user, row.size_bytes, row.content_type, row.storage_key, id === 7 ? new Date().toISOString() : null]);
     await expect(db.query('UPDATE restaurant_staff_documents SET encrypted_storage_key=$1, encrypted_at=NOW() WHERE id=5', [key])).rejects.toThrow();
     const storage = provider();
-    const queue = async k => { values.set(k, true); return true; }; // independent durable queue adapter, asserted separately
-    const tx = (database, action) => database.transaction(action);
+    // PGlite has one transaction connection. Mirror the durable queue
+    // adapter into the disposable transaction for exact lock SQL. Independent
+    // durability/concurrency is covered by controller mock and real PG suite.
+    let activeClient;
+    const queue = async (k,reason) => { values.set(k, true);await activeClient.query(
+      "INSERT INTO storage_deletion_queue(storage_key,reason,not_before) VALUES($1,$2,NOW()+INTERVAL '24 hours')",[k,reason]);return true; };
+    const tx = (database, action) => database.transaction(async client=>{activeClient=client;return action(client);});
     const first = await encryption.backfillBatchInternal({ db, transaction: tx, storage, queue, env, limit: 1 });
     expect(first).toEqual({ scanned: 1, staged: 1, skipped: 0, failed: 0, nextAfterId: '5' });
     const second = await encryption.backfillBatchInternal({ db, transaction: tx, storage, queue, env, afterId: '5' });

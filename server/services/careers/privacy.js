@@ -7,6 +7,7 @@
 
 const { decrypt } = require('../../utils/encryption');
 const { anonymizeApplication, stampDecision } = require('./retention');
+const {queueReleasedResume}=require('./resumeReferences');
 const { FINAL_STAGES } = require('../careerCatalog');
 
 async function exportData(conn, userId) {
@@ -91,13 +92,15 @@ async function exportData(conn, userId) {
  */
 async function erase(conn, userId) {
   const summary = { anonymized: 0, withdrawn: 0, held: 0, storageKeys: [] };
+  // Same lock order as all authenticated profile/snapshot writers.
+  await conn.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[userId]);
+  const {rows:[profile]}=await conn.query('SELECT resume_storage_key FROM career_profiles WHERE user_id=$1 FOR UPDATE',[userId]);
   const { rows: apps } = await conn.query(
     `SELECT id, stage, retention_until, legal_hold, resume_storage_key FROM career_applications
       WHERE user_id = $1 AND anonymized_at IS NULL FOR UPDATE`,
     [userId]
   );
   for (const app of apps) {
-    if (app.resume_storage_key) summary.storageKeys.push(app.resume_storage_key);
     if (!FINAL_STAGES.includes(app.stage)) {
       // Active applications are withdrawn and their offers closed (C-03).
       await conn.query(`UPDATE career_applications SET stage = 'withdrawn', updated_at = NOW() WHERE id = $1`, [app.id]);
@@ -121,11 +124,10 @@ async function erase(conn, userId) {
       await conn.query('UPDATE career_applications SET user_id = NULL, profile_snapshot = NULL, updated_at = NOW() WHERE id = $1', [app.id]);
       summary.held += 1;
     } else {
-      await anonymizeApplication(conn, app.id);
-      summary.anonymized += 1;
+      const outcome=await anonymizeApplication(conn,app.id,{deferResumeCleanup:true});
+      if(outcome.anonymized){summary.anonymized+=1;if(outcome.resumeKey)summary.storageKeys.push(outcome.resumeKey);}
     }
   }
-  const { rows: [profile] } = await conn.query('SELECT resume_storage_key FROM career_profiles WHERE user_id = $1', [userId]);
   if (profile?.resume_storage_key) summary.storageKeys.push(profile.resume_storage_key);
 
   await conn.query("SELECT set_config('careers.erasure', 'on', true)");
@@ -165,11 +167,13 @@ async function erase(conn, userId) {
   await conn.query('UPDATE career_onboarding_runs SET user_id = NULL WHERE user_id = $1', [userId]);
   await conn.query('UPDATE career_eor_assignments SET user_id = NULL WHERE user_id = $1', [userId]);
 
-  if (summary.storageKeys.length) {
-    const { enqueueStorageDeletion } = require('../storageCleanupService');
-    for (const key of summary.storageKeys) await enqueueStorageDeletion(key, 'careers_erasure', { client: conn });
+  let files=0;
+  if(summary.storageKeys.length){
+    const {enqueueStorageDeletion}=require('../storageCleanupService');
+    for(const key of [...new Set(summary.storageKeys)])
+      if(await queueReleasedResume(conn,key,'careers_erasure',enqueueStorageDeletion))files++;
   }
-  return { careers: { anonymized: summary.anonymized, withdrawn: summary.withdrawn, held: summary.held, files: summary.storageKeys.length } };
+  return { careers: { anonymized: summary.anonymized, withdrawn: summary.withdrawn, held: summary.held, files } };
 }
 
 module.exports = { exportData, erase };

@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../api/axios';
+import { currentAuthEpoch, isCurrentAuthEpoch } from '../api/authSessionEpoch';
 import PageMeta from '../components/PageMeta';
 import { useAuth } from '../hooks/useAuth';
 import { formatDateTime } from '../lib/format';
@@ -82,6 +83,32 @@ function CustomerCaseDetail({ caseId, userId }) {
   const alive = useRef(false);
   const loadGeneration = useRef(0);
   const mutation = useRef(false);
+  const downloadRef=useRef(null);
+  const [downloading,setDownloading]=useState(null);
+  useEffect(()=>()=>{downloadRef.current?.abort();downloadRef.current=null;},[]);
+  const downloadAttachment=async attachment=>{
+    const id=String(attachment.id??''),routeCase=String(caseId??'');
+    if(!attachment.download_authenticated||!/^([1-9][0-9]{0,18})$/.test(id)
+      ||!/^([1-9][0-9]{0,18})$/.test(routeCase)||String(attachment.case_id)!==routeCase||downloadRef.current)return;
+    const expectedSize=Number(attachment.file_size);
+    if(!Number.isSafeInteger(expectedSize)||expectedSize<=0||expectedSize>10*1024*1024)return;
+    const controller=new AbortController(),epoch=currentAuthEpoch(),generation=loadGeneration.current;
+    downloadRef.current=controller;setDownloading(id);
+    const current=()=>alive.current&&!controller.signal.aborted&&downloadRef.current===controller&&loadGeneration.current===generation&&isCurrentAuthEpoch(epoch);
+    try{
+      const response=await api.get(`/restaurants/support/cases/${routeCase}/attachments/${id}/download`,{responseType:'blob',signal:controller.signal,timeout:120000});
+      if(!current())return;
+      const blob=response.data;
+      if(!(blob instanceof Blob)||blob.size!==expectedSize)throw Error('invalid_attachment');
+      const url=URL.createObjectURL(blob),anchor=document.createElement('a');
+      try{
+        anchor.href=url;
+        anchor.download=String(attachment.file_name||'support-attachment').replace(/[\/\\\u0000-\u001f\u007f]/g,'_');
+        document.body.appendChild(anchor);anchor.click();
+      }finally{anchor.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+    }catch{if(current())toast.error(t('common.failedToLoad'));}
+    finally{if(downloadRef.current===controller){downloadRef.current=null;if(alive.current)setDownloading(null);}}
+  };
   useLayoutEffect(() => {
     alive.current = true;
     return () => { alive.current = false; loadGeneration.current += 1; };
@@ -105,6 +132,7 @@ function CustomerCaseDetail({ caseId, userId }) {
   const loadCase = async () => {
     if (!alive.current) return;
     const generation = ++loadGeneration.current;
+    downloadRef.current?.abort();downloadRef.current=null;setDownloading(null);
     const current = () => alive.current && generation === loadGeneration.current;
     setLoading(true); setError('');
     setSupportCase(null); setMessages([]); setAttachments([]); setEvents([]);
@@ -466,11 +494,16 @@ function CustomerCaseDetail({ caseId, userId }) {
                         <div className="font-semibold text-fg-white">{attachment.file_name || attachment.file_url}</div>
                         <div className="text-xs uppercase tracking-[0.18em] text-fg-slate-muted">{supportLabel(t,'attachment',attachment.attachment_type)}</div>
                       </div>
-                      {attachment.file_url ? (
+                      {attachment.download_authenticated ? (
+                        <button type="button" className="restaurant-support-secondary" disabled={downloading!==null}
+                          onClick={()=>downloadAttachment(attachment)}>
+                          {downloading===String(attachment.id)?t('common.loading'):t('support.escalation.downloadAttachment')}
+                        </button>
+                      ) : attachment.file_url ? (
                         <a href={attachment.file_url} target="_blank" rel="noreferrer" className="text-sm font-semibold text-fg-orange hover:text-fg-orange-strong">
                           {t('common.open')}
                         </a>
-                      ) : null}
+                      ) : attachment.download_authenticated===false ? <span className="text-sm text-fg-slate-muted">{t('common.unavailable')}</span> : null}
                     </div>
                   </article>
                 ))}

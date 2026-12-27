@@ -77,3 +77,19 @@ test('EOR skips irrelevant contact reads and rejects corrupt worker email before
  await expect(handlers.eor_enrollment({query},{employer_model:'oxsteed_eor',application_id:1,user_id:id})).rejects.toBeTruthy();
  expect(query).toHaveBeenCalledTimes(2);expect(query.mock.calls[1][0]).toContain('email_encrypted');expect(query.mock.calls[1][0]).not.toMatch(/\bemail\b/);expect(query.mock.calls[1][1]).toEqual([id]);
 });
+test.each(['verified','unverified','wrong-aad','stale-address'])('strict guest résumé claim %s rechecks locked canonical contact before binding',async mode=>{
+ const {claimGuestApplications}=require('../services/careers/applications');
+ const query=jest.fn(async sql=>{
+   if(sql.includes('FROM users')&&sql.includes('FOR SHARE'))return{rows:[{...contact,email_verified:mode!=='unverified',...(mode==='wrong-aad'?{email_encrypted:other.email_encrypted}:{})}]};
+   if(sql.includes('UPDATE career_applications SET user_id'))return{rows:[]};
+   return{rows:[]};
+ });
+ const pool={query,connect:async()=>({query,release(){}})};
+ await expect(claimGuestApplications(pool,{id,email:mode==='stale-address'?'stale@example.test':email,email_verified:true})).resolves.toBe(0);
+ const locked=query.mock.calls.find(([s])=>s.includes('FROM users'));
+ expect(locked[0]).toContain('email_encrypted');expect(locked[0]).toContain('email_blind_index');expect(locked[0]).not.toMatch(/\bemail\b/);
+ expect(locked[0]).toContain('FOR SHARE');expect(locked[1]).toEqual([id]);
+ const mutation=query.mock.calls.find(([s])=>s.includes('UPDATE career_applications SET user_id'));
+ if(mode==='verified'){expect(mutation[1]).toEqual([id,email]);expect(mutation[0]).toContain('user_id IS NULL');expect(mutation[0]).toContain('anonymized_at IS NULL');}
+ else expect(mutation).toBeUndefined();
+});

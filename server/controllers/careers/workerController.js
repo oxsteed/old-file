@@ -16,7 +16,9 @@ const { factsForViewer, computeFacts } = require('../../services/careers/profile
 const { extractProfileSkills } = require('../../services/careers/extract');
 const { bool } = require('../../services/careers/validation');
 const storage = require('../../utils/storage');
-const { enqueueStorageDeletion } = require('../../services/storageCleanupService');
+const resumeEncryption=require('../../security/careerResumeEncryption');
+const resumeDownload=require('../../services/careers/resumeDownload');
+const { enqueueStorageDeletion, refreshStagedUploadReservation } = require('../../services/storageCleanupService');
 
 const idParam = (value, label = 'Not found') => {
   if (!/^\d+$/.test(String(value))) throw new AppError(label, 404, 'not_found');
@@ -58,17 +60,23 @@ exports.accessLog = handle(async (req, res) => {
 exports.uploadResume = handle(async (req, res) => {
   const user = requireUser(req);
   const file = req.file || (req.files && req.files[0]);
-  const result = await tx((c) => profileSvc.saveResume(c, user.id, file, { uploadImpl: storage.uploadFile, enqueueDeletion: enqueueStorageDeletion }), 'career_resume_upload');
+  const result = await profileSvc.saveResume(pool, user.id, file, { uploadImpl: storage.uploadFile, generateKeyImpl: storage.generateKey, enqueueDeletion: enqueueStorageDeletion, refreshReservation:refreshStagedUploadReservation,storage });
   res.status(201).json(result);
 });
 
 exports.downloadResume = handle(async (req, res) => {
   const user = requireUser(req);
+  if(resumeEncryption.READ_CAREER_RESUME_ENCRYPTION)return res.json(resumeDownload.descriptor(await resumeDownload.ownResume(pool,user.id)));
   const { rows: [p] } = await pool.query('SELECT resume_storage_key FROM career_profiles WHERE user_id = $1', [user.id]);
   if (!p?.resume_storage_key) throw new AppError('No résumé uploaded', 404, 'not_found');
   const url = await storage.getSignedDownloadUrl(p.resume_storage_key, 300);
   if (!url) throw new AppError('Résumé download is temporarily unavailable', 503, 'storage_unavailable');
   res.json({ url, expires_in: 300 });
+});
+
+exports.downloadEncryptedResume=handle(async(req,res)=>{
+  if(!resumeEncryption.READ_CAREER_RESUME_ENCRYPTION)throw new AppError('Résumé not found',404,'not_found');
+  await resumeDownload.deliverOwn(pool,requireUser(req).id,storage,res);
 });
 
 exports.deleteResume = handle(async (req, res) => {
