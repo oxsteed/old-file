@@ -119,6 +119,13 @@ const REFERENCE_CHECKS = [
 ];
 
 async function stillReferenced(key) {
+  // Evidence keys are private and cannot be re-selected through profile
+  // media. Only those keys require this record-family lookup; on a DB
+  // error the caller retries rather than risk deleting a live object.
+  if (String(key).startsWith('credit-dispute-evidence/')) {
+    const { rows } = await db.query('SELECT 1 FROM oxsteed_credit_dispute_evidence WHERE storage_key=$1 LIMIT 1', [key]);
+    if (rows.length) return true;
+  }
   const { rows: restaurantReferences } = await db.query(`SELECT 1 FROM restaurant_staff_documents WHERE (storage_key=$1 OR encrypted_storage_key=$1) AND deleted_at IS NULL UNION ALL SELECT 1 FROM restaurant_sop_acknowledgements WHERE signature_storage_key=$1 LIMIT 1`, [key]);
   if (restaurantReferences.length) return true;
   for (const [table, column] of REFERENCE_CHECKS) {
