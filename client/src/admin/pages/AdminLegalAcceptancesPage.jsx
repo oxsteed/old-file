@@ -195,6 +195,7 @@ export default function AdminLegalAcceptancesPage() {
     });
     return {
       acceptances: res.data.acceptances || [],
+      contactSearch:res.data.contact_search,
       totalCount: res.data.total || 0,
       stats: res.data.stats,
       chartData: res.data.trend || [],
@@ -212,7 +213,7 @@ export default function AdminLegalAcceptancesPage() {
       if (acceptance.id == null || seen.has(acceptance.id)) continue;
       seen.add(acceptance.id);
       items.push({
-        id: acceptance.id,
+        id: acceptance.id, userId:acceptance.userId,
         title: acceptance.user_name || acceptance.user_email || String(acceptance.id),
         meta: acceptance.user_email || acceptance.document_type || undefined,
       });
@@ -394,10 +395,10 @@ export default function AdminLegalAcceptancesPage() {
               items={acceptanceSuggestItems}
               value={search}
               onQueryChange={(q) => { setSearch(q); setPage(1); }}
-              onSelect={(item) => { setSearch(item.title || ''); setPage(1); }}
+              onSelect={(item) => { setSearch(data?.contactSearch?.mode==='exact_email'?(item.userId||item.title||''):(item.title||'')); setPage(1); }}
               recentsKey="oxsteed_admin_legal_acceptances_search_recents"
-              placeholder={t('adminLegalAcceptancesPage.searchPlaceholder')}
-              ariaLabel={t('adminLegalAcceptancesPage.searchPlaceholder')}
+              placeholder={t(data?.contactSearch?.mode==='exact_email'?'adminMessages.exactContactSearchPlaceholder':'adminLegalAcceptancesPage.searchPlaceholder')}
+              ariaLabel={t(data?.contactSearch?.mode==='exact_email'?'adminMessages.exactContactSearchPlaceholder':'adminLegalAcceptancesPage.searchPlaceholder')}
               className="sd-admin-dark"
             />
           </div>

@@ -1,3 +1,4 @@
+const {userContactRead: contactRead}=require('../security/userContactRead');
 // Conversation Assignment Controller
 // Manages ticket assignment: claiming, reassigning, releasing conversations to agents
 
@@ -540,7 +541,7 @@ async function getAgentAssignments(req, res) {
         sc.subject, sc.customer_id,
         COALESCE(
           NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''),
-          u.email
+          ${contactRead.encrypted ? "'Customer'" : 'u.email'}
         ) as customer_name,
         sc.status, sc.priority, sc.created_at,
         ca.claimed_at

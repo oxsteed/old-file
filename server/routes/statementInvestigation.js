@@ -1,4 +1,5 @@
 'use strict';
+const { userContactRead: contactRead } = require('../security/userContactRead');
 
 /**
  * Statement investigation (workstream 4, extended): transaction drilldown,
@@ -695,7 +696,8 @@ async function listSupportEntryCases(userId, clientRequestId) {
 }
 
 async function userDisplayName(client, userId) {
-  const { rows: [user] } = await client.query('SELECT first_name, last_name, email FROM users WHERE id = $1', [userId]);
+  const { rows: [row] } = await client.query(`SELECT first_name, last_name, ${contactRead.project(['email'])} FROM users WHERE id = $1${contactRead.encrypted ? ' AND deleted_at IS NULL AND is_active = TRUE' : ''}`, [userId]);
+  const user = contactRead.hydrate(row,['email'],{rowId:userId});
   return { name: [user?.first_name, user?.last_name].filter(Boolean).join(' '), email: user?.email };
 }
 

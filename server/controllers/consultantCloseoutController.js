@@ -1,5 +1,7 @@
 'use strict';
 
+const { userContactRead: contactRead } = require('../security/userContactRead');
+const CONSULTANT_CONTACT = [{ alias: 'users', prefix: 'contact', fields: { email: 'email' }, deleted: 'null' }];
 const db = require('../db');
 const logger = require('../utils/logger');
 const { sendEmail } = require('../utils/email');
@@ -119,8 +121,8 @@ async function emailParty(email, subject, heading, body) {
 
 async function consultantEmail(consultantId) {
   if (!consultantId) return null;
-  const { rows: [row] } = await db.query('SELECT email FROM users WHERE id = $1', [consultantId]);
-  return row?.email || null;
+  const { rows: [row] } = await db.query(`SELECT ${contactRead.encrypted ? contactRead.projectJoined(CONSULTANT_CONTACT) : 'email'} FROM users WHERE id = $1`, [consultantId]);
+  return contactRead.hydrateJoined(row, CONSULTANT_CONTACT)?.email || null;
 }
 
 async function loadCloseout(client, sessionId) {

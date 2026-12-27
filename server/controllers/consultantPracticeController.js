@@ -1,5 +1,7 @@
 'use strict';
 
+const { userContactRead: contactRead } = require('../security/userContactRead');
+const REPORTER_CONTACT = [{ alias: 'users', prefix: 'contact', fields: { email: 'email' }, deleted: 'null' }];
 const db = require('../db');
 const logger = require('../utils/logger');
 const { withTransaction } = require('../utils/transaction');
@@ -536,10 +538,10 @@ async function createSupportIntake(req, res) {
   }
   try {
     const { rows: userRows } = await db.query(
-      `SELECT first_name, last_name, email FROM users WHERE id = $1`,
+      `SELECT first_name, last_name, ${contactRead.encrypted ? contactRead.projectJoined(REPORTER_CONTACT) : 'email'} FROM users WHERE id = $1`,
       [req.user.id],
     );
-    const user = userRows[0] || {};
+    const user = contactRead.hydrateJoined(userRows[0], REPORTER_CONTACT) || {};
     const name = [user.first_name, user.last_name].filter(Boolean).join(' ') || user.email || 'Consultant';
     const outcome = await withTransaction(db, async (client) => {
       // One Case: practice support opens a support case through the

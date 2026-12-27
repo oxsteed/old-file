@@ -1,3 +1,4 @@
+const {userContactRead:contactRead}=require('../security/userContactRead');
 "use strict";
 
 /**
@@ -162,6 +163,14 @@ async function deliverRule(rule, prefs, value, fire) {
     if (result?.success && result.delivered !== false) delivered = true;
   }
 
+  // Resolve current verified canonical contact only for the authorized SMS leg;
+  // the in-app/email delivery above stays independent on unavailable contact.
+  if(contactRead.encrypted && rule.channel_sms===true && prefs?.sms_notifications===true){
+    try{
+      const {rows:[row]}=await db.query(`SELECT ${contactRead.project(['phone'])},phone_number,phone_verified FROM users WHERE id=$1 AND deleted_at IS NULL AND is_active=TRUE AND role IN ('admin','super_admin') AND COALESCE(totp_enabled,FALSE)=TRUE AND COALESCE(is_banned,FALSE)=FALSE AND COALESCE(is_suspended,FALSE)=FALSE`,[rule.admin_id]);
+      rule.phone=row?contactRead.verifiedSmsTarget(contactRead.hydrate(row,['phone'],{rowId:rule.admin_id})):null;
+    }catch(error){rule.phone=null;logger.warn('Metric alert SMS contact unavailable',{ruleId:rule.id,code:error.code});}
+  }
   // SMS is a supplementary channel: best-effort, never fails the rule.
   if (
     rule.channel_sms === true &&
@@ -201,7 +210,7 @@ async function deliverRule(rule, prefs, value, fire) {
 
 async function evaluateMetricThresholdAlerts() {
   const { rows: rules } = await db.query(
-    `SELECT r.*, u.role, u.preferred_language, u.phone
+    `SELECT r.*, u.role, u.preferred_language, ${contactRead.encrypted?'NULL AS phone':'u.phone'}
      FROM metric_alert_rules r
      JOIN users u ON u.id = r.admin_id
      WHERE r.is_active

@@ -1,5 +1,9 @@
 'use strict';
 
+const { userContactRead: contactRead } = require('../security/userContactRead');
+const FLAG_CONTACTS = [{ alias: 'u', prefix: 'flagger', fields: { email: 'flagged_by_email' }, deleted: 'null' }, { alias: 'd', prefix: 'decider', fields: { email: 'decided_by_email' }, deleted: 'null' }];
+
+
 /**
  * controllers/restaurantMediaController.js
  *
@@ -1159,7 +1163,7 @@ exports.adminListMediaFlags = async (req, res, next) => {
                 fr.display_name AS restaurant_name,
                 (SELECT COUNT(*)::int FROM restaurant_media_flags
                   WHERE media_id = f.media_id AND status = 'open') AS open_flags,
-                u.email AS flagged_by_email, d.email AS decided_by_email
+                ${contactRead.projectJoined(FLAG_CONTACTS)}
            FROM restaurant_media_flags f
            JOIN restaurant_media m ON m.id = f.media_id
            LEFT JOIN food_restaurants fr ON fr.id = m.restaurant_id
@@ -1171,7 +1175,7 @@ exports.adminListMediaFlags = async (req, res, next) => {
         [...params, limit, offset]
       ),
     ]);
-    return res.json({ success: true, flags: rows, total: countRows[0]?.total || 0, limit, offset });
+    return res.json({ success: true, flags: rows.map(row => contactRead.hydrateJoined(row, FLAG_CONTACTS)), total: countRows[0]?.total || 0, limit, offset });
   } catch (err) {
     next(err);
   }

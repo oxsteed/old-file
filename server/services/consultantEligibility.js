@@ -1,5 +1,7 @@
 'use strict';
 
+const { userContactRead: contactRead } = require('../security/userContactRead');
+const ELIGIBILITY_CONTACT = [{ alias: 'u', prefix: 'contact', fields: { email: 'email' }, deleted: 'null' }];
 // Group 10 audit 2026-12-12 (F1b, assignment bypass cluster): ONE shared
 // eligibility gate for every consultant assignment write. The named
 // paths each carried their own predicate (approved profile here, grant
@@ -50,8 +52,8 @@ async function checkConsultantEligibility(queryable, consultantUserId, options =
     return { eligible: false, code: 'consultant_profile_not_approved' };
   }
 
-  const { rows: [profile] } = await queryable.query(
-    `SELECT p.*, u.email AS email, u.first_name AS first_name, u.last_name AS last_name
+  const { rows: [profileRow] } = await queryable.query(
+    `SELECT p.*, ${contactRead.encrypted ? contactRead.projectJoined(ELIGIBILITY_CONTACT) : 'u.email AS email'}, u.first_name AS first_name, u.last_name AS last_name
        FROM consultant_contractor_profiles p
        JOIN users u ON u.id = p.user_id
       WHERE p.user_id = $1
@@ -64,6 +66,7 @@ async function checkConsultantEligibility(queryable, consultantUserId, options =
       ${lockProfile ? 'FOR UPDATE OF p' : ''}`,
     [consultantUserId],
   );
+  const profile = contactRead.hydrateJoined(profileRow, ELIGIBILITY_CONTACT);
   if (!profile) {
     return { eligible: false, code: 'consultant_profile_not_approved' };
   }

@@ -1,4 +1,7 @@
 'use strict';
+const {userContactRead:contactRead}=require('../../security/userContactRead');
+
+
 // Group 7 items 301-310 (portfolio, delegation) and 346-350 (transfer).
 const pool = require('../../db');
 const logger = require('../../utils/logger');
@@ -384,8 +387,10 @@ async function assign(businessId, propertyId, actor, body) {
 // assigned directly and no invite is minted.
 async function inviteAssignment(businessId, p, actor, { role, unitId, inviteEmail, contactName, contactEmail, contactPhone, startsAt, endsAt }) {
   const { row, memberInvite, inviteeId, actorName, businessName } = await withTransaction(pool, async (db) => {
-    const { rows: [found] } = await db.query(
-      `SELECT id FROM users WHERE LOWER(email)=$1 AND is_active=TRUE AND deleted_at IS NULL`, [inviteEmail]);
+    const lookup=contactRead.emailLookup(inviteEmail,{legacyLower:true});
+    const {rows:matches}=await db.query(contactRead.encrypted?`SELECT id,${contactRead.project(['email'])} FROM users WHERE ${lookup.where} AND is_active=TRUE LIMIT 2 FOR SHARE`:`SELECT id FROM users WHERE LOWER(email)=$1 AND is_active=TRUE AND deleted_at IS NULL`,lookup.params);
+    if(contactRead.encrypted&&matches.length>1)fail(409,'invite_target_unavailable');
+    const found=contactRead.hydrate(matches[0],['email'],{matchedEmail:inviteEmail});
     const inviteeId = found?.id || null;
     const { rows: [biz] } = await db.query('SELECT user_id, business_name FROM businesses WHERE id=$1', [businessId]);
     if (inviteeId) {
@@ -416,6 +421,7 @@ async function inviteAssignment(businessId, p, actor, { role, unitId, inviteEmai
     let memberInvite = inv || (await db.query(
       `SELECT * FROM business_members WHERE business_id=$1 AND invite_email=$2 AND status='pending' ORDER BY invited_at DESC LIMIT 1`,
       [businessId, inviteEmail])).rows[0];
+    if(contactRead.encrypted && memberInvite.member_id!=null && String(memberInvite.member_id)!==String(inviteeId))fail(409,'invite_target_unavailable');
     if (memberInvite.expires_at && new Date(memberInvite.expires_at) <= new Date()) {
       const { rows: [refreshed] } = await db.query(
         `UPDATE business_members SET expires_at = NOW() + INTERVAL '14 days' WHERE id=$1 RETURNING *`, [memberInvite.id]);

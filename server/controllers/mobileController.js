@@ -1,3 +1,4 @@
+const { userContactRead: contactRead, authUserProjection } = require('../security/userContactRead');
 const pool = require('../db');
 const AppError = require('../utils/appError');
 const promoRedemption = require('../services/promoRedemptionService');
@@ -612,7 +613,7 @@ exports.confirmInvoicePayment = async (req, res, next) => {
 
 async function getPayableBooking(bookingId, user) {
   const { rows } = await pool.query(
-    `SELECT br.*, h.email AS helper_email
+    `SELECT br.*${contactRead.encrypted ? '' : ', h.email AS helper_email'}
        FROM booking_requests br
        JOIN users h ON h.id = br.helper_id
       WHERE br.id = $1
@@ -1077,7 +1078,7 @@ exports.updateMobileProfile = async (req, res, next) => {
               zip_code = CASE WHEN $7::text IS NULL THEN zip_code ELSE $7 END,
               updated_at = NOW()
         WHERE id = $8
-        RETURNING *`,
+        RETURNING ${authUserProjection()}`,
       [
         contact ? contact.phone : null,
         preferredLanguage === undefined ? null : preferredLanguage,
@@ -1094,12 +1095,13 @@ exports.updateMobileProfile = async (req, res, next) => {
     if (!updated) {
       throw new AppError('Profile not found', 404, 'profile_not_found');
     }
+    const profile = contactRead.hydrate(updated, ['email', 'phone']);
     await client.query('COMMIT');
 
     res.json({
       success: true,
       data: {
-        profile: formatMobileProfile(updated, {
+        profile: formatMobileProfile(profile, {
           progressiveAccess: accessFlags.projectionEnabled(req.user && req.user.id),
         }),
         modeSwitched,

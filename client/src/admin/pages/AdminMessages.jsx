@@ -59,7 +59,7 @@ export default function AdminMessages() {
       if (id == null || seen.has(id)) continue;
       seen.add(id);
       const title = `${conv.user_first_name || ''} ${conv.user_last_name || ''}`.trim() || String(id);
-      items.push({ id, title, meta: conv.user_email || undefined });
+      items.push({ id, userId: conv.user_id, title, meta: conv.user_email || undefined });
     }
     return items;
   }, [conversations]);
@@ -101,8 +101,12 @@ export default function AdminMessages() {
       total: Number(data.total || 0),
       offset: Number(data.offset || 0),
       limit: Number(data.limit || 100),
+      contactSearch: data.contact_search,
     };
   }, [listQuery, listOffset]);
+  const exactContactSearch = conversationsData?.contactSearch?.mode === 'exact_email';
+  const conversationSearchLabel = t(exactContactSearch ? 'adminMessages.exactContactSearchPlaceholder' : 'adminMessages.searchPlaceholder');
+  const recipientSearchLabel = t(exactContactSearch ? 'adminMessages.exactContactSearchPlaceholder' : 'adminMessages.newUserPlaceholder');
 
   useEffect(() => {
     if (!conversationsData) return;
@@ -327,10 +331,10 @@ export default function AdminMessages() {
             items={conversationSuggestItems}
             value={searchInput}
             onQueryChange={setSearchInput}
-            onSelect={(item) => setSearchInput(item.title || '')}
+            onSelect={(item) => setSearchInput(exactContactSearch && item.userId ? String(item.userId) : item.title || '')}
             recentsKey="oxsteed_admin_messages_search_recents"
-            placeholder={t('adminMessages.searchPlaceholder')}
-            ariaLabel={t('adminMessages.searchPlaceholder')}
+            placeholder={conversationSearchLabel}
+            ariaLabel={conversationSearchLabel}
             className="sd-admin-dark"
           />
           {conversationTotal > 0 && (
@@ -517,8 +521,8 @@ export default function AdminMessages() {
               autoFocus
               value={newUserSearch}
               onChange={e => searchNewUser(e.target.value)}
-              placeholder={t('adminMessages.newUserPlaceholder')}
-              aria-label={t('adminMessages.newUserPlaceholder')}
+              placeholder={recipientSearchLabel}
+              aria-label={recipientSearchLabel}
               className="w-full rounded-xl bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 px-3 py-2 text-sm text-gray-900 dark:text-white placeholder:text-fg-gray-muted focus:outline-none focus:border-line-orange-500 mb-3"
             />
             <div className="space-y-1 max-h-48 overflow-y-auto">

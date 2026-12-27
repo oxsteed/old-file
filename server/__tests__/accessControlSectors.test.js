@@ -54,7 +54,7 @@ function state({
     }
     if (/FROM platform_feature_grants WHERE user_id/.test(sql)) return { rows: grants.map((k) => ({ feature_key: k })) };
     if (/FROM platform_sector_grants WHERE user_id/.test(sql)) return { rows: sectorGrants.map((k) => ({ sector_key: k })) };
-    if (/FROM users WHERE id/.test(sql)) return { rows: [{ role: 'customer', created_at: '2020-01-01', ...user }] };
+    if (/FROM users WHERE id/.test(sql)) return { rows: [{ id:U,email:USER.email,email_verified:true,is_active:true,role: 'customer', created_at: '2020-01-01', ...user }] };
     return { rows: [] };
   });
   return calls;

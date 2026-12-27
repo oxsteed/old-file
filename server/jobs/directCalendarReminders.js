@@ -1,4 +1,7 @@
 'use strict';
+const {userContactRead:contactRead}=require('../security/userContactRead');
+const reminderContact=[{alias:'assignee',prefix:'assignee',fields:{email:'assignee_email'},deleted:'null'}];
+
 
 const db = require('../db');
 const logger = require('../utils/logger');
@@ -97,7 +100,7 @@ async function processDirectCalendarReminders() {
     `SELECT quote_requests.id, quote_requests.first_name, quote_requests.email,
             quote_requests.service_category, quote_requests.service_location,
             quote_requests.scheduled_start_at,
-            assignee.email AS assignee_email
+            ${contactRead.projectJoined(reminderContact)}
        FROM quote_requests
        LEFT JOIN users assignee ON assignee.id = quote_requests.assigned_to
       WHERE COALESCE(quote_requests.metadata->>'flow', 'direct') = 'direct'
@@ -114,7 +117,11 @@ async function processDirectCalendarReminders() {
   // is unchanged; the deliveries now run in bounded parallel batches of 5
   // so one slow provider call cannot stall the rest of the tick.
   const tasks = [];
-  for (const request of requests) {
+  for (const row of requests) {
+    let request=row;
+    if(contactRead.encrypted){
+      try{request=contactRead.hydrateJoined(row,reminderContact);}catch(err){request={...Object.fromEntries(Object.entries(row).filter(([k])=>!k.startsWith('__uc_'))),assignee_email:null};logger.warn('Direct reminder assignee contact unavailable',{requestId:row.id,code:err.code});}
+    }
     const reminderType = reminderTypeFor(request.scheduled_start_at);
     if (!reminderType) continue;
     const recipients = Array.from(new Set([request.email, request.assignee_email].filter(Boolean).map((email) => String(email).trim().toLowerCase())));

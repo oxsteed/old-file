@@ -1,5 +1,6 @@
 'use strict';
 
+const { userContactRead: contactRead, authUserProjection } = require('../security/userContactRead');
 const bcrypt = require('bcrypt');
 const crypto = require('crypto');
 const pool = require('../db');
@@ -142,9 +143,10 @@ function renderInvestorInvitationEmail({ link, inviteCode, expiry, language } = 
 
 async function preferredLanguageForEmail(client, email) {
   try {
+    const lookup = contactRead.emailLookup(email);
     const { rows } = await client.query(
-      'SELECT preferred_language FROM users WHERE email = $1 AND deleted_at IS NULL LIMIT 1',
-      [email],
+      `SELECT preferred_language FROM users WHERE ${lookup.where} AND deleted_at IS NULL LIMIT 1`,
+      lookup.params,
     );
     return normalizeInviteLanguage(rows[0]?.preferred_language);
   } catch {
@@ -282,7 +284,8 @@ async function acceptInvitation({ email, proof, verificationCode, userId = null,
       throw attempts >= MAX_ATTEMPTS ? Object.assign(genericError(429), { code: 'investor_invitation_rate_limited' }) : genericError();
     }
 
-    const existing = (await client.query('SELECT * FROM users WHERE email = $1 AND deleted_at IS NULL FOR UPDATE', [normalized])).rows[0];
+    const lookup = contactRead.emailLookup(normalized);
+    const existing = contactRead.hydrate((await client.query(`SELECT ${authUserProjection()} FROM users WHERE ${lookup.where} AND deleted_at IS NULL FOR UPDATE`, lookup.params)).rows[0], ['email', 'phone'], { matchedEmail: normalized });
     if (existing && (!userId || String(existing.id) !== String(userId))) {
       const err = new Error('Sign in with the invited email to finish this invitation.'); err.statusCode = 409; err.code = 'sign_in_required'; throw err;
     }
@@ -306,12 +309,12 @@ async function acceptInvitation({ email, proof, verificationCode, userId = null,
            trial_started_at, trial_ends_at, default_mode, country, preferred_currency,
            id, email_encrypted, email_blind_index, phone_encrypted, phone_blind_index)
          VALUES ($1,$2,$3,$4,$5,'customer',TRUE,TRUE,NOW(),$6,'onboarding_complete',TRUE,TRUE,TRUE,TRUE,TRUE,'tier1',$7,$8,'customer',$9,$10,$11,$12,$13,$14,$15)
-         RETURNING *`,
+         RETURNING ${authUserProjection()}`,
         [contact.email, passwordHash, firstName, lastName, contact.phone, TERMS_CONFIG?.terms_of_service?.version || '2026-03-20', trial_started_at, trial_ends_at, account.country || 'US', account.preferredCurrency || 'USD',
           contact.id, contact.email_encrypted, contact.email_blind_index,
           contact.phone_encrypted, contact.phone_blind_index],
       );
-      user = inserted.rows[0];
+      user = contactRead.hydrate(inserted.rows[0], ['email', 'phone'], { matchedEmail: normalized });
     }
     // Slice 1 (D-1234): the invite IS the admission. An invited investor
     // needs no separate review queue: the admission is approved here, and

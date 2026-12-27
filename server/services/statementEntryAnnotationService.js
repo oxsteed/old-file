@@ -1,4 +1,6 @@
 'use strict';
+const { userContactRead: contactRead } = require('../security/userContactRead');
+const annotationContact=[{alias:'u',prefix:'author',fields:{email:'email'},deleted:'null'}];
 
 // Shared annotations on statement differences (708, D-425): the 688
 // annotation pattern (append-only, author recorded, scope derived from the
@@ -56,7 +58,7 @@ function createService({ db = require('../db') } = {}) {
     checkProduct(product);
     const entry = checkEntryId(entryId);
     const { rows } = await db.query(
-      `SELECT a.*, u.first_name, u.last_name, u.email
+      `SELECT a.*, u.first_name, u.last_name, ${contactRead.projectJoined(annotationContact)}
          FROM statement_entry_annotations a
          LEFT JOIN users u ON u.id = a.author_user_id
         WHERE a.product = $1 AND a.document_id = $2 AND a.entry_id = $3
@@ -64,13 +66,21 @@ function createService({ db = require('../db') } = {}) {
         LIMIT 50`,
       [product, documentId, entry],
     );
-    return rows.map(shape);
+    return rows.map(row=>shape(contactRead.hydrateJoined(row,annotationContact)));
   }
 
   async function add({ product, documentId, entryId, authorUserId, body }) {
     checkProduct(product);
     const entry = checkEntryId(entryId);
     const text = checkBody(body);
+    // Authenticate the bound contact before inserting so bad ciphertext
+    // cannot create a note and then report failure to a retrying caller.
+    let author;
+    if (contactRead.encrypted) {
+      const { rows:[row] }=await db.query(`SELECT u.first_name,u.last_name,${contactRead.projectJoined(annotationContact)} FROM users u WHERE u.id=$1 AND u.deleted_at IS NULL AND u.is_active=TRUE`,[authorUserId]);
+      if(!row) fail('statement_annotation_author_unavailable');
+      author=contactRead.hydrateJoined(row,annotationContact);
+    }
     const { rows: [inserted] } = await db.query(
       `INSERT INTO statement_entry_annotations
          (product, document_id, entry_id, author_user_id, body)
@@ -78,14 +88,15 @@ function createService({ db = require('../db') } = {}) {
        RETURNING *`,
       [product, documentId, entry, authorUserId, text],
     );
+    if (contactRead.encrypted) return shape({...inserted,...author});
     const { rows: [withAuthor] } = await db.query(
-      `SELECT a.*, u.first_name, u.last_name, u.email
+      `SELECT a.*, u.first_name, u.last_name, ${contactRead.projectJoined(annotationContact)}
          FROM statement_entry_annotations a
          LEFT JOIN users u ON u.id = a.author_user_id
         WHERE a.id = $1`,
       [inserted.id],
     );
-    return shape(withAuthor);
+    return shape(contactRead.hydrateJoined(withAuthor,annotationContact));
   }
 
   return { list, add };

@@ -140,6 +140,7 @@ function SupportConversationWorkspaceContent({ businessId = null, embedded = fal
   const [linkedRetryNonce, setLinkedRetryNonce] = useState(0);
   const [agents, setAgents] = useState([]);
   const [search, setSearch] = useState('');
+  const [exactContactSearch,setExactContactSearch]=useState(false);
   const [statusFilter, setStatusFilter] = useState('active');
   const [ownershipFilter, setOwnershipFilter] = useState('all');
   const [priorityFilter, setPriorityFilter] = useState('all');
@@ -256,6 +257,7 @@ function SupportConversationWorkspaceContent({ businessId = null, embedded = fal
       if (!current()||requestId !== conversationRequestRef.current) return;
       const rows = data?.conversations ?? data?.data;
       if(data?.degraded||!Array.isArray(rows))throw new Error('Invalid queue response');
+      setExactContactSearch(data.contact_search?.mode==='exact_email');
       const nextRows=rows;
       if (append) {
         setConversations((currentRows) => {
@@ -837,6 +839,7 @@ function SupportConversationWorkspaceContent({ businessId = null, embedded = fal
     () =>
       conversations.map((conversation) => ({
         id: conversation.id,
+        searchValue:conversation.customer_id,
         title: conversation.subject || conversation.customer_name || conversation.customer_email || String(conversation.id),
         meta: [conversation.customer_name || conversation.customer_email, conversation.channel]
           .filter(Boolean)
@@ -1332,10 +1335,10 @@ function SupportConversationWorkspaceContent({ businessId = null, embedded = fal
               items={queueSuggestItems}
               value={search}
               onQueryChange={setSearch}
-              onSelect={(item) => { setSearch(item.title || ''); setSelectedId(item.id); }}
+              onSelect={(item) => { setSearch(exactContactSearch&&item.searchValue?String(item.searchValue):item.title||''); setSelectedId(item.id); }}
               recentsKey={`oxsteed_support_queue_search_recents:${user.id}:${businessId??"platform"}`}
-              placeholder={copy('searchPlaceholder')}
-              ariaLabel={copy('searchPlaceholder')}
+              placeholder={exactContactSearch?t('adminMessages.exactContactSearchPlaceholder'):copy('searchPlaceholder')}
+              ariaLabel={exactContactSearch?t('adminMessages.exactContactSearchPlaceholder'):copy('searchPlaceholder')}
             />
           </div>
           <p className="mt-2 text-[11px] text-fg-slate">{copy('shortcuts')}: <span className="text-fg-slate-muted">/</span> {copy('shortcutSearch')} · <span className="text-fg-slate-muted">j/k</span> {copy('shortcutMove')} · <span className="text-fg-slate-muted">r</span> {copy('shortcutReply')}</p>

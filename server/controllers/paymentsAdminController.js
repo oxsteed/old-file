@@ -1,5 +1,7 @@
 const db     = require('../db');
 const logger = require('../utils/logger');
+const { userContactRead: contactRead } = require('../security/userContactRead');
+const paymentContacts = [{ alias: 'payer', prefix: 'payer', fields: { email: 'payer_email' }, deleted: 'null' }, { alias: 'payee', prefix: 'payee', fields: { email: 'payee_email' }, deleted: 'null' }];
 
 exports.listPayments = async (req, res) => {
   try {
@@ -25,10 +27,9 @@ exports.listPayments = async (req, res) => {
              j.id AS job_id, j.title AS job_title,
              payer.id AS payer_id,
              payer.first_name || ' ' || payer.last_name AS payer_name,
-             payer.email AS payer_email,
+             ${contactRead.projectJoined(paymentContacts)},
              payee.id AS payee_id,
-             payee.first_name || ' ' || payee.last_name AS payee_name,
-             payee.email AS payee_email
+             payee.first_name || ' ' || payee.last_name AS payee_name
         FROM payments p
         LEFT JOIN jobs j ON p.job_id = j.id
         JOIN users payer ON p.payer_id = payer.id
@@ -43,7 +44,7 @@ exports.listPayments = async (req, res) => {
       params
     );
     const total = parseInt(countRows[0].count, 10) || 0;
-    res.json({ payments: rows, total, page: pageNumber, limit: limitNumber, pages: Math.max(1, Math.ceil(total / limitNumber)) });
+    res.json({ payments: rows.map(row => contactRead.hydrateJoined(row, paymentContacts)), total, page: pageNumber, limit: limitNumber, pages: Math.max(1, Math.ceil(total / limitNumber)) });
   } catch (err) {
     logger.error('listPayments error', { err });
     res.status(500).json({ error: 'Failed to fetch payments.' });

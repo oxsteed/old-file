@@ -1,5 +1,7 @@
 'use strict';
 
+const { userContactRead: contactRead } = require('../security/userContactRead');
+const PAYOUT_CONTACT = [{ alias: 'u', prefix: 'contact', fields: { email: 'consultant_email' }, deleted: 'null' }];
 /**
  * G10-1 session settlement leg, MANUAL (D-1449, Emile's call 2026-12-07).
  *
@@ -440,7 +442,7 @@ async function listSessionPayouts({ status, consultantId, limit = 100 } = {}) {
             cs.first_name AS client_first_name, cs.last_name AS client_last_name,
             cs.service_tier AS session_service_tier,
             u.first_name AS consultant_first_name, u.last_name AS consultant_last_name,
-            u.email AS consultant_email
+            ${contactRead.encrypted ? contactRead.projectJoined(PAYOUT_CONTACT) : 'u.email AS consultant_email'}
        FROM consulting_session_payouts p
        LEFT JOIN consulting_sessions cs ON cs.id = p.session_id
        LEFT JOIN users u ON u.id = p.consultant_user_id
@@ -449,7 +451,7 @@ async function listSessionPayouts({ status, consultantId, limit = 100 } = {}) {
       LIMIT $${params.length}`,
     params
   );
-  return rows.map((row) => ({
+  return rows.map(row => contactRead.hydrateJoined(row, PAYOUT_CONTACT)).map((row) => ({
     ...formatSessionPayout(row),
     client_name: [row.client_first_name, row.client_last_name].filter(Boolean).join(' ') || null,
     client_email: row.client_email || null,

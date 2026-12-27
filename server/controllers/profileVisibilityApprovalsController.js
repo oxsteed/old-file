@@ -8,6 +8,8 @@
 //   GET  /api/admin/profile-visibility/approvals
 
 'use strict';
+const {userContactRead:contactRead}=require('../security/userContactRead');
+const REQUESTER_CONTACT=[{alias:'u',prefix:'requester',fields:{email:'requested_by_email'},deleted:'null'}];
 
 const logger = require('../utils/logger');
 const {
@@ -109,7 +111,7 @@ exports.listApprovals = async (req, res) => {
     }
     const limit = Math.min(100, Math.max(1, Number.parseInt(req.query.limit, 10) || 50));
     const { rows } = await db.query(
-      `SELECT a.*, u.email AS requested_by_email
+      `SELECT a.*, ${contactRead.projectJoined(REQUESTER_CONTACT)}
          FROM profile_visibility_approvals a
          LEFT JOIN users u ON u.id = a.requested_by
         WHERE a.status = $1
@@ -117,7 +119,7 @@ exports.listApprovals = async (req, res) => {
         LIMIT $2`,
       [status, limit]
     );
-    return res.json({ approvals: rows });
+    return res.json({ approvals: rows.map(row=>contactRead.hydrateJoined(row,REQUESTER_CONTACT)) });
   } catch (err) {
     logger.error('profileVisibilityApprovals list error', { err, adminId: req.user?.id });
     return res.status(500).json({ error: 'Could not list approval requests.' });

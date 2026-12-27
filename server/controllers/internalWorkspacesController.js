@@ -1,5 +1,7 @@
 'use strict';
 
+const { userContactRead } = require('../security/userContactRead');
+const ROSTER_CONTACT = [{alias:'u',prefix:'roster',fields:{email:'email'},deleted:'null'}];
 const pool = require('../db');
 const corporateRolesService = require('../services/corporateRolesService');
 const {
@@ -78,7 +80,7 @@ exports.getWorkspaceDashboard = async (req, res, next) => {
          u.id AS user_id,
          u.first_name,
          u.last_name,
-         u.email,
+         ${userContactRead.projectJoined(ROSTER_CONTACT)},
          u.role,
          t.code AS title_code,
          t.name AS title_name,
@@ -110,7 +112,7 @@ exports.getWorkspaceDashboard = async (req, res, next) => {
         permissions: Array.from(effective.permissions),
         department_default_permissions: departmentDefaultPermissions,
         department_titles: departmentTitles,
-        roster,
+        roster: roster.map(row => userContactRead.hydrateJoined(row, ROSTER_CONTACT)),
       },
     });
   } catch (err) {
