@@ -1,6 +1,6 @@
 import { Fragment, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import SectionLoadError from '../../SectionLoadError';
+import WorkspaceRoomState from '../WorkspaceRoomState';
 import KPI from '../WorkspaceKPI';
 import InvoiceMatchedPayments from './InvoiceMatchedPayments';
 import { invoiceActions } from '../../../utils/businessHubFinanceAccess';
@@ -93,8 +93,8 @@ function InvoicesTab({ data, businessId, canWrite, mutationBusy, scopeKey, onNew
             </table>
           </div>
         )}
-        {data?.pagination?.offset > 0 && <button type="button" className="bh-btn" onClick={() => onPage(Math.max(0, data.pagination.offset - data.pagination.limit))}>{t('reviewW11Learn.previousPage')}</button>}
-        {data?.pagination?.hasMore && <button type="button" className="bh-btn" onClick={() => onPage(data.pagination.nextOffset)}>{t('reviewW11Learn.nextPage')}</button>}
+        {data?.pagination?.offset > 0 && <button type="button" className="bh-btn" onClick={() => onPage(Math.max(0, data.pagination.offset - data.pagination.limit))} data-track="ui.ba12c39505.1">{t('reviewW11Learn.previousPage')}</button>}
+        {data?.pagination?.hasMore && <button type="button" className="bh-btn" onClick={() => onPage(data.pagination.nextOffset)} data-track="ui.ba12c39505.2">{t('reviewW11Learn.nextPage')}</button>}
       </div>
     </>
   );
@@ -103,14 +103,10 @@ function InvoicesTab({ data, businessId, canWrite, mutationBusy, scopeKey, onNew
 
 export default function BusinessInvoicesWorkspace({ resource, businessId, canWrite, mutationBusy, scopeKey, onPage, onNew, onEdit, onSend, onPay, onDelete, onAccessRefresh }) {
   const { t } = useTranslation();
-  if (resource.status === 'ready') return <InvoicesTab
-    data={resource.data} businessId={businessId} canWrite={canWrite} mutationBusy={mutationBusy}
-    scopeKey={scopeKey} onPage={onPage} onNew={onNew} onEdit={onEdit}
-    onSend={onSend} onPay={onPay} onDelete={onDelete}
-  />;
-  if (resource.status === 'loading' || resource.status === 'idle') return <p className="bh-loading" role="status">{t('businessHub.loadingInvoices')}</p>;
-  return <>
-    <SectionLoadError onRetry={resource.status === 'forbidden' ? onAccessRefresh : resource.reload} />
-    {resource.status === 'forbidden' && <p role="status">{t('businessHub.deniedSectionsDescription')}</p>}
-  </>;
+  return <WorkspaceRoomState resource={resource} loadingLabel={t('businessHub.loadingInvoices')}
+    onForbiddenRetry={onAccessRefresh} forbiddenLabel={t('businessHub.deniedSectionsDescription')}>
+    <InvoicesTab data={resource.data} businessId={businessId} canWrite={canWrite} mutationBusy={mutationBusy}
+      scopeKey={scopeKey} onPage={onPage} onNew={onNew} onEdit={onEdit}
+      onSend={onSend} onPay={onPay} onDelete={onDelete} />
+  </WorkspaceRoomState>;
 }

@@ -7,6 +7,7 @@ import TenantIdentity, { PoweredByOxSteed } from '../components/TenantIdentity';
 import SectionLoadError from '../components/SectionLoadError';
 import { WorkspaceDialogLoading } from '../components/businessHub/BusinessWorkspaceDialog';
 import KPI from '../components/businessHub/WorkspaceKPI';
+import WorkspaceRoomState from '../components/businessHub/WorkspaceRoomState';
 import BusinessCreditWorkspace from '../components/businessHub/finance/BusinessCreditWorkspace';
 import BusinessInvoicesWorkspace from '../components/businessHub/finance/BusinessInvoicesWorkspace';
 import BusinessInvoiceDialogs from '../components/businessHub/finance/BusinessInvoiceDialogs';
@@ -33,7 +34,9 @@ const lazyNamed = (loader, exportName) => lazy(() => loader().then((module) => (
 
 const BusinessSkillsSelector = lazyDefault(() => import('../components/BusinessSkillsSelector'));
 const AIKnowledgeTab = lazyDefault(() => import('../components/AIKnowledgeTab'));
-import RoleMenu from '../components/businessHub/RoleMenu';
+import BusinessWorkspaceNavigation from '../components/businessHub/BusinessWorkspaceNavigation';
+import BusinessSectorOperationsWorkspace, { isSectorOperationsRoom } from '../components/businessHub/operations/BusinessSectorOperationsWorkspace';
+import { workspaceTabLabel } from '../utils/businessWorkspaceNavigation';
 const BusinessCalendarView = lazyDefault(() => import('../components/calendar/BusinessCalendarView'));
 // G5-10 (256): the assignment queue lives in the Hub calendar tab for
 // members holding bookings.manage (not only on the helper calendar).
@@ -68,12 +71,6 @@ const LeadPipeline = lazyNamed(() => import('../components/businessHub/LeadPipel
 const MessageTemplatesManager = lazyNamed(() => import('../components/businessHub/MessageTemplatesManager'), 'MessageTemplatesManager');
 const BusinessWorkspaceIntro = lazyDefault(() => import('../components/BusinessWorkspaceIntro'));
 const BusinessCreationWizard = lazyDefault(() => import('../components/businessHub/BusinessCreationWizard'));
-const PropertyOperationsTab = lazyDefault(() => import('../components/businessHub/PropertyOperationsTab'));
-const TradesOperationsTab = lazyDefault(() => import('../components/businessHub/TradesOperationsTab'));
-const BeautyOperationsTab = lazyDefault(() => import('../components/businessHub/BeautyOperationsTab'));
-const CreativeOperationsTab = lazyDefault(() => import('../components/businessHub/CreativeOperationsTab'));
-const ProfessionalOperationsTab = lazyDefault(() => import('../components/businessHub/ProfessionalOperationsTab'));
-const ContinuityOperationsTab = lazyDefault(() => import('../components/businessHub/ContinuityOperationsTab'));
 const TemplateWorkflowSystemTab = lazyDefault(() => import('../components/businessHub/TemplateWorkflowSystemTab'));
 const BusinessProfileEditor = lazyDefault(() => import('../components/businessHub/BusinessProfileEditor'));
 import {
@@ -117,12 +114,6 @@ import {
   changeMembershipRole,
   listMemberships,
 } from '../api/vortex';
-import { getPropertyOperationsWorkspace } from '../api/propertyOperations';
-import { getTradesOperationsWorkspace } from '../api/tradesOperations';
-import { getBeautyOperationsWorkspace } from '../api/beautyOperations';
-import { getCreativeOperationsWorkspace } from '../api/creativeOperations';
-import { getProfessionalOperationsWorkspace } from '../api/professionalOperations';
-import { getContinuityOperationsWorkspace } from '../api/continuityOperations';
 import { formatDate, formatMoney } from '../lib/format';
 import { getDefaultCurrency } from '../lib/countries';
 import { isBusinessHubTabLaunched, LAUNCH_VISIBILITY } from '../utils/launchScope';
@@ -260,7 +251,7 @@ function BusinessHubInner() {
   const financeAccess = businessHubFinanceAccess(currentRole, currentBiz?.permissions, Boolean(currentBiz && currentBiz.is_active !== false));
   const canViewFinanceHub = financeAccess.invoiceRead;
   const canWriteInvoice = financeAccess.invoiceWrite && !loadingBiz;
-  const financeScope = JSON.stringify([user?.id, epoch, bizId, currentRole, [...(Array.isArray(currentBiz?.permissions) ? currentBiz.permissions : [])].sort(), currentBiz?.is_active !== false]);
+  const workspaceScopeKey = JSON.stringify([user?.id, epoch, bizId, currentRole, [...(Array.isArray(currentBiz?.permissions) ? currentBiz.permissions : [])].sort(), currentBiz?.is_active !== false]);
   const isRestaurantBusiness = currentBiz?.business_kind === 'restaurant'
     || (!currentBiz?.business_kind && currentBiz?.business_mode === 'food');
 
@@ -418,7 +409,7 @@ function BusinessHubInner() {
     return data;
   }, [bizId, invoiceOffset]);
   const invoiceResource = useWorkspaceResource({
-    scopeKey: JSON.stringify([financeScope, invoiceOffset]),
+    scopeKey: JSON.stringify([workspaceScopeKey, invoiceOffset]),
     enabled: Boolean(bizId && tab === 'invoices' && !loadingBiz && financeAccess.invoiceRead),
     read: readInvoices,
   });
@@ -429,33 +420,21 @@ function BusinessHubInner() {
   const [pendingInvoiceAction, setPendingInvoiceAction] = useState(null);
   const invoiceEditBaseline = useRef(null);
   const invoiceEditScope = useRef(null);
-  const mountedInvoiceScope = useRef({ financeScope, allowed: financeAccess.invoiceWrite, tab });
-  mountedInvoiceScope.current = { financeScope, allowed: financeAccess.invoiceWrite, tab };
+  const mountedInvoiceScope = useRef({ workspaceScopeKey, allowed: financeAccess.invoiceWrite, tab });
+  mountedInvoiceScope.current = { workspaceScopeKey, allowed: financeAccess.invoiceWrite, tab };
   useEffect(() => () => { invoiceEditRequest.current += 1; }, []);
   useEffect(() => {
-    if (['add-inv','edit-inv','edit-inv-loading','edit-inv-error','pay-inv'].includes(modal) && !loadingBiz && (!financeAccess.invoiceWrite || tab !== 'invoices' || invoiceEditScope.current !== financeScope)) {
+    if (['add-inv','edit-inv','edit-inv-loading','edit-inv-error','pay-inv'].includes(modal) && !loadingBiz && (!financeAccess.invoiceWrite || tab !== 'invoices' || invoiceEditScope.current !== workspaceScopeKey)) {
       invoiceEditRequest.current += 1;
       setModal(null); setSelected(null); setFormErr('');
     }
-  }, [financeScope, tab, loadingBiz, financeAccess.invoiceWrite, modal]);
+  }, [workspaceScopeKey, tab, loadingBiz, financeAccess.invoiceWrite, modal]);
   const [taxData, setTaxData]       = useState(null);
   const [taxLoading, setTaxLoading] = useState(false);
   const [goals, setGoals]           = useState([]);
   const [goalsLoading, setGoalsLoading] = useState(false);
   const [maintenanceData, setMaintenanceData] = useState({ requests: [], stats: null });
   const [maintenanceLoading, setMaintenanceLoading] = useState(false);
-  const [propertyOpsData, setPropertyOpsData] = useState(null);
-  const [propertyOpsLoading, setPropertyOpsLoading] = useState(false);
-  const [tradesOpsData, setTradesOpsData] = useState(null);
-  const [tradesOpsLoading, setTradesOpsLoading] = useState(false);
-  const [beautyOpsData, setBeautyOpsData] = useState(null);
-  const [beautyOpsLoading, setBeautyOpsLoading] = useState(false);
-  const [creativeOpsData, setCreativeOpsData] = useState(null);
-  const [creativeOpsLoading, setCreativeOpsLoading] = useState(false);
-  const [professionalOpsData, setProfessionalOpsData] = useState(null);
-  const [professionalOpsLoading, setProfessionalOpsLoading] = useState(false);
-  const [continuityOpsData, setContinuityOpsData] = useState(null);
-  const [continuityOpsLoading, setContinuityOpsLoading] = useState(false);
 
   // team tab
   const [members, setMembers]             = useState([]);
@@ -495,8 +474,18 @@ function BusinessHubInner() {
   }, []);
 
   // content tabs (services, gallery, policies, faqs, hours, skills)
-  const [services, setServices]             = useState([]);
-  const [servicesLoading, setServicesLoading] = useState(false);
+  const readServices = useCallback(async () => {
+    const data = await listBusinessServices(bizId, { strict: true });
+    if (!validFinancialRows(data)) throw new Error('Invalid service catalog');
+    return data;
+  }, [bizId]);
+  const servicesResource = useWorkspaceResource({
+    scopeKey: JSON.stringify([workspaceScopeKey, 'services']),
+    enabled: Boolean(bizId && !loadingBiz && (tab === 'services' || tab === 'workflow')),
+    read: readServices,
+  });
+  const services = servicesResource.data || [];
+  const loadServices = servicesResource.reload;
   const [gallery, setGallery]               = useState([]);
   const [galleryLoading, setGalleryLoading] = useState(false);
   const [policies, setPolicies]             = useState([]);
@@ -707,77 +696,11 @@ function BusinessHubInner() {
     }
   }, [bizId]);
 
-  const loadPropertyOperations = useCallback(async () => {
-    if (!bizId) return;
-    setPropertyOpsLoading(true);
-    try {
-      setPropertyOpsData(await getPropertyOperationsWorkspace(bizId));
-    } catch {
-      toast.error('Could not load property operations');
-    } finally {
-      setPropertyOpsLoading(false);
-    }
-  }, [bizId]);
 
-  const loadTradesOperations = useCallback(async () => {
-    if (!bizId) return;
-    setTradesOpsLoading(true);
-    try {
-      setTradesOpsData(await getTradesOperationsWorkspace(bizId));
-    } catch {
-      toast.error('Could not load trades operations');
-    } finally {
-      setTradesOpsLoading(false);
-    }
-  }, [bizId]);
 
-  const loadBeautyOperations = useCallback(async () => {
-    if (!bizId) return;
-    setBeautyOpsLoading(true);
-    try {
-      setBeautyOpsData(await getBeautyOperationsWorkspace(bizId));
-    } catch {
-      toast.error('Could not load beauty operations');
-    } finally {
-      setBeautyOpsLoading(false);
-    }
-  }, [bizId]);
 
-  const loadCreativeOperations = useCallback(async () => {
-    if (!bizId) return;
-    setCreativeOpsLoading(true);
-    try {
-      setCreativeOpsData(await getCreativeOperationsWorkspace(bizId));
-    } catch {
-      toast.error('Could not load creative operations');
-    } finally {
-      setCreativeOpsLoading(false);
-    }
-  }, [bizId]);
 
-  const loadProfessionalOperations = useCallback(async () => {
-    if (!bizId) return;
-    setProfessionalOpsLoading(true);
-    try {
-      setProfessionalOpsData(await getProfessionalOperationsWorkspace(bizId));
-    } catch {
-      toast.error('Could not load professional operations');
-    } finally {
-      setProfessionalOpsLoading(false);
-    }
-  }, [bizId]);
 
-  const loadContinuityOperations = useCallback(async () => {
-    if (!bizId) return;
-    setContinuityOpsLoading(true);
-    try {
-      setContinuityOpsData(await getContinuityOperationsWorkspace(bizId));
-    } catch {
-      toast.error('Could not load continuity operations');
-    } finally {
-      setContinuityOpsLoading(false);
-    }
-  }, [bizId]);
 
   const loadTeam = useCallback(async () => {
     if (!bizId) return;
@@ -919,13 +842,6 @@ function BusinessHubInner() {
   }, [bizId, profileForm, logoFile, coverFile, loadProfile, t]);
 
   // Content tab loading functions
-  const loadServices = useCallback(async () => {
-    if (!bizId) return;
-    setServicesLoading(true);
-    try { setServices(await listBusinessServices(bizId)); }
-    catch { setServices([]); toast.error(t('businessHub.errorLoadServices')); }
-    finally { setServicesLoading(false); }
-  }, [bizId, t]);
 
   const loadGallery = useCallback(async () => {
     if (!bizId) return;
@@ -974,22 +890,14 @@ function BusinessHubInner() {
     if (tab === 'profile') loadProfile();
     else if (tab === 'workflow') {
       loadAnalytics();
-      loadServices();
       loadGallery();
       loadFAQs();
       loadHours();
       loadTeam();
     }
-    else if (tab === 'services') loadServices();
     else if (tab === 'gallery') loadGallery();
     else if (tab === 'policies') loadPolicies();
     else if (tab === 'faqs') loadFAQs();
-    else if (tab === 'property-ops') loadPropertyOperations();
-    else if (tab === 'trades-ops') loadTradesOperations();
-    else if (tab === 'beauty-ops') loadBeautyOperations();
-    else if (tab === 'creative-ops') loadCreativeOperations();
-    else if (tab === 'professional-ops') loadProfessionalOperations();
-    else if (tab === 'continuity-ops') loadContinuityOperations();
     else if (tab === 'calendar') loadHours();
     else if (tab === 'skills') loadSkills();
     else if (tab === 'ai') { /* AI tab loads its own data */ }
@@ -1007,14 +915,14 @@ function BusinessHubInner() {
     // show raw recipient UUIDs. The revenue section above loads its own
     // data; members are the only shared dependency.
     else if (tab === 'credit') loadTeam();
-  }, [loadingBiz, businesses, bizId, tab, loadProfile, loadServices, loadGallery, loadPolicies, loadFAQs, loadHours, loadSkills, loadAnalytics, loadTax, loadGoals, loadMaintenance, loadPropertyOperations, loadTradesOperations, loadBeautyOperations, loadCreativeOperations, loadProfessionalOperations, loadContinuityOperations, loadTeam]);
+  }, [loadingBiz, businesses, bizId, tab, loadProfile, loadGallery, loadPolicies, loadFAQs, loadHours, loadSkills, loadAnalytics, loadTax, loadGoals, loadMaintenance, loadTeam]);
 
   // ── switcher ──────────────────────────────────────────────────────────────
   function handleSwitchBiz(id) {
     if(!businesses.some(row=>String(row.id)===String(id)))return;
     localStorage.setItem(storageKey, id);
     setAnalyticsLoading(true);
-    setAnalytics(null); setAnalyticsError(false); setInvoiceOffset(0); setTaxData(null); setGoals([]); setMaintenanceData({ requests: [], stats: null }); setPropertyOpsData(null); setTradesOpsData(null); setBeautyOpsData(null); setCreativeOpsData(null); setProfessionalOpsData(null); setContinuityOpsData(null);
+    setAnalytics(null); setAnalyticsError(false); setInvoiceOffset(0); setTaxData(null); setGoals([]); setMaintenanceData({ requests: [], stats: null });
     setMembersLoading(true);
     setMembers([]);
     navigate(businessWorkspacePath(id, tab), { replace: true, state: location.state });
@@ -1058,17 +966,17 @@ function BusinessHubInner() {
   // ── invoice CRUD ──────────────────────────────────────────────────────────
   function openInvoiceForm(kind, row, fields) {
     if (!canWriteInvoice || tab !== 'invoices') return;
-    invoiceEditScope.current = financeScope;
+    invoiceEditScope.current = workspaceScopeKey;
     invoiceEditBaseline.current = fields;
     setSelected(row || null); setForm(fields); setFormErr(''); setModal(kind);
   }
   async function openInvoiceEdit(row) {
     if (!canWriteInvoice || !invoiceActions(row, true).edit) return;
     const request = ++invoiceEditRequest.current;
-    const key = financeScope;
+    const key = workspaceScopeKey;
     invoiceEditScope.current = key;
     setFormErr(''); setSelected(null); setModal('edit-inv-loading');
-    const current = () => request === invoiceEditRequest.current && mountedInvoiceScope.current.financeScope === key && mountedInvoiceScope.current.allowed && mountedInvoiceScope.current.tab === 'invoices';
+    const current = () => request === invoiceEditRequest.current && mountedInvoiceScope.current.workspaceScopeKey === key && mountedInvoiceScope.current.allowed && mountedInvoiceScope.current.tab === 'invoices';
     try {
       const inv = await getInvoice(bizId, row.id);
       if (!current()) return;
@@ -1086,7 +994,7 @@ function BusinessHubInner() {
   const invoiceFormDirty = Boolean(invoiceEditBaseline.current && JSON.stringify(form) !== JSON.stringify(invoiceEditBaseline.current));
 
   async function handleSaveInvoice() {
-    if (!canWriteInvoice || saving || invoiceFormSubmitting.current || invoiceEditScope.current !== financeScope) return;
+    if (!canWriteInvoice || saving || invoiceFormSubmitting.current || invoiceEditScope.current !== workspaceScopeKey) return;
     if (!form.client_name?.trim()) { setFormErr(t('businessHub.errClientNameRequired')); return; }
     if (!form.due_date) { setFormErr(t('businessHub.errDueDateRequired')); return; }
     const draft = modal === 'add-inv' || selected?.status === 'draft';
@@ -1126,7 +1034,7 @@ function BusinessHubInner() {
   }
 
   async function handleMarkInvoicePaid() {
-    if (!canWriteInvoice || saving || invoiceFormSubmitting.current || invoiceEditScope.current !== financeScope || !invoiceActions(selected, true).pay) return;
+    if (!canWriteInvoice || saving || invoiceFormSubmitting.current || invoiceEditScope.current !== workspaceScopeKey || !invoiceActions(selected, true).pay) return;
     invoiceFormSubmitting.current = true; setSaving(true);
     try {
       const proof = String(form.paymentProofReference || '').trim();
@@ -1752,58 +1660,7 @@ function BusinessHubInner() {
     }
   }
 
-  // tab label resolver
-  const tabLabel = (tb) => {
-    if (tb === 'workflow') return t('businessHub.tabWorkflowLabel');
-    if (tb === 'profile') return t('businessHub.tabEditProfile');
-    if (tb === 'services') return t('businessHub.tabServicesLabel');
-    if (tb === 'gallery') return t('businessHub.tabGalleryLabel');
-    if (tb === 'policies') return t('businessHub.tabPoliciesLabel');
-    if (tb === 'faqs') return t('businessHub.tabFAQsLabel');
-    if (tb === 'hours') return t('businessHub.tabHoursLabel');
-    if (tb === 'skills') return t('businessHub.tabSkillsLabel');
-    if (tb === 'team') return t('businessHub.tabTeamLabel');
-    if (tb === 'hiring') return t('businessHub.tabHiringLabel');
-    if (tb === 'overview') return t('businessHub.tabOverviewLabel');
-    if (tb === 'analytics') return t('businessAnalytics.title');
-    if (tb === 'invoices') return t('businessHub.tabInvoicesLabel');
-    if (tb === 'credit') return t('businessHub.tabCreditLabel');
-    if (tb === 'tax') return t('businessHub.tabTaxLabel');
-    if (tb === 'goals') return t('businessHub.tabGoalsLabel');
-    if (tb === 'maintenance') return t('businessHub.tabMaintenanceLabel');
-    if (tb === 'property-ops') return t('businessHub.tabPropertyOpsLabel');
-    if (tb === 'trades-ops') return t('businessHub.tabTradesOpsLabel');
-    if (tb === 'beauty-ops') return t('businessHub.tabBeautyOpsLabel');
-    if (tb === 'creative-ops') return t('businessHub.tabCreativeOpsLabel');
-    if (tb === 'professional-ops') return t('businessHub.tabProfessionalOpsLabel');
-    if (tb === 'continuity-ops') return t('businessHub.tabContinuityOpsLabel');
-    if (tb === 'owner-console') return t('bizG56.tabs.ownerConsole');
-    if (tb === 'my-work') return t('bizG56.tabs.myWork');
-    if (tb === 'calendar') return t('businessHub.tabCalendarLabel');
-    if (tb === 'clients') return t('businessHub.tabClientsLabel');
-    if (tb === 'media') return t('businessHub.tabMediaLabel');
-    if (tb === 'ai') return t('businessHub.tabAILabel');
-    if (tb === 'messages')         return t('businessHub.tabMessagesLabel');
-    if (tb === 'appointments')     return t('businessHub.tabAppointmentsLabel');
-    if (tb === 'booking-services') return t('businessHub.tabBookingServicesLabel');
-    if (tb === 'products')         return t('businessHub.tabProductsLabel');
-    if (tb === 'service-pricing')  return t('businessHub.tabServicePricingLabel');
-    if (tb === 'product-pricing')  return t('businessHub.tabProductPricingLabel');
-    if (tb === 'loyalty')          return t('businessHub.tabLoyaltyLabel');
-    if (tb === 'integrations')     return t('businessHub.tabIntegrationsLabel');
-    if (tb === 'expenses')         return t('businessHub.tabExpensesLabel');
-    if (tb === 'quotes')           return t('businessHub.tabQuotesLabel');
-    if (tb === 'recurring')        return t('businessHub.tabRecurringLabel');
-    if (tb === 'staff')            return t('businessHub.tabStaffLabel');
-    if (tb === 'reviews-mgmt')     return t('businessHub.tabReviewsLabel');
-    if (tb === 'marketing')        return t('businessHub.tabMarketingLabel');
-    if (tb === 'waitlist')         return t('businessHub.tabWaitlistLabel');
-    if (tb === 'packages')         return t('businessHub.tabPackagesLabel');
-    if (tb === 'health')           return t('businessHub.tabHealthLabel');
-    if (tb === 'leads')            return t('businessHub.tabLeadsLabel');
-    if (tb === 'msg-templates')    return t('businessHub.tabTemplatesLabel');
-    return tb;
-  };
+  const tabLabel = (tabId) => workspaceTabLabel(tabId, t);
 
   // ── render ────────────────────────────────────────────────────────────────
   return (
@@ -2013,34 +1870,11 @@ function BusinessHubInner() {
               </section>
             )}
 
-            {/* Role-aware top menu (team-role spec section 7) — sits above the
-                legacy tab strip and switches the same `tab` state. */}
-            {bizId && LAUNCH_VISIBILITY.businessHubRoleMenu ? (
-              <RoleMenu
-                key={bizId}
-                businessId={bizId}
-                activeTab={tab}
-                availableTabs={visibleTabs}
-                onSelectTab={(tb) => setTab(tb)}
-              />
-            ) : null}
-
-            {invalidRequestedTab && (
-              <div className="bh-empty" role="alert">
-                <p style={{ fontWeight: 700 }}>{t('businessHub.unknownSectionTitle')}</p>
-                <p>{t('businessHub.unknownSectionBody', { section: invalidRequestedTab })}</p>
-              </div>
-            )}
-
-            {/* Tabs */}
-            <label className="bh-mobile-tab-select"><span>{t("businessHub.menu.aria")}</span><select value={tab} onChange={e=>setTab(e.target.value)}>{visibleTabs.map(tb=><option key={tb} value={tb}>{tabLabel(tb)}</option>)}</select></label>
-            <div className="bh-tabs" role="group" aria-label={t('businessHub.menu.aria')}>
-              {visibleTabs.map(tb => (
-                <button key={tb} type="button" aria-pressed={tab === tb} className={`bh-tab${tab === tb ? ' active' : ''}`} onClick={() => setTab(tb)} data-track="ui.83b215c0c9.12">
-                  {tabLabel(tb)}
-                </button>
-              ))}
-            </div>
+            <BusinessWorkspaceNavigation
+              role={currentRole} roleMenuEnabled={Boolean(bizId && LAUNCH_VISIBILITY.businessHubRoleMenu)}
+              activeTab={tab} availableTabs={visibleTabs} invalidRequestedTab={invalidRequestedTab}
+              onSelectTab={setTab} tabLabel={tabLabel}
+            />
 
             <Suspense fallback={<p className="bh-loading" role="status">{t('businessHub.rooms.loadingWorkspace')}</p>}>
 
@@ -2095,20 +1929,21 @@ function BusinessHubInner() {
             {/* ── Services tab ─────────────────────────────────────── */}
             {tab === 'services' && (
               <TabErrorBoundary label={t('businessHub.tabServicesLabel')} resetKey="services">
-              {servicesLoading ? <p className="bh-loading">{t('businessHub.loadingServices')}</p> :
               <div className="space-y-6">
-                <div className="rounded-3xl border border-line-gray-800 bg-surf-gray-900/95 px-6 py-5 shadow-[0_12px_48px_rgba(0,0,0,0.18)]">
+                <div data-workspace-room="service-catalog" className="rounded-3xl border border-line-gray-800 bg-surf-gray-900/95 px-6 py-5 shadow-[0_12px_48px_rgba(0,0,0,0.18)]">
                   <div className="mb-4">
                     <h2 className="text-xl font-semibold text-fg-white">{t('businessHub.rooms.servicesBookingTitle')}</h2>
                     <p className="mt-1 text-sm leading-6 text-fg-gray-muted">
                       {t('businessHub.rooms.servicesBookingDescription')}
                     </p>
                   </div>
-                  <ServicesTab services={services} businessId={bizId}
-                    onNew={() => { setForm({}); setFormErr(''); setModal('add-service'); }}
-                    onEdit={svc => { setSelected(svc); setForm(svc); setFormErr(''); setModal('edit-service'); }}
-                    onDelete={handleDeleteService}
-                  />
+                  <WorkspaceRoomState resource={servicesResource} loadingLabel={t('businessHub.loadingServices')}>
+                    <ServicesTab services={services} businessId={bizId}
+                      onNew={() => { setForm({}); setFormErr(''); setModal('add-service'); }}
+                      onEdit={svc => { setSelected(svc); setForm(svc); setFormErr(''); setModal('edit-service'); }}
+                      onDelete={handleDeleteService}
+                    />
+                  </WorkspaceRoomState>
                 </div>
                 {bizId && canEditBizProfile && (
                   <div className="rounded-3xl border border-line-gray-800 bg-surf-gray-900/95 px-6 py-5 shadow-[0_12px_48px_rgba(0,0,0,0.18)]">
@@ -2118,10 +1953,10 @@ function BusinessHubInner() {
                         {t('businessHub.rooms.bookableServiceDescription')}
                       </p>
                     </div>
-                    <BusinessServicesTab businessId={bizId} />
+                    <BusinessServicesTab key={bizId} businessId={bizId} scopeKey={workspaceScopeKey} />
                   </div>
                 )}
-              </div>}
+              </div>
               </TabErrorBoundary>
             )}
 
@@ -2183,70 +2018,9 @@ function BusinessHubInner() {
               />
             )}
 
-            {tab === 'property-ops' && (
-              propertyOpsLoading ? <p className="bh-loading">{t('businessHub.rooms.loadingPropertyOps')}</p> :
-              <PropertyOperationsTab
-                businessId={bizId}
-                workspace={propertyOpsData}
-                currency={currency}
-                onRefresh={loadPropertyOperations}
-                onJumpTab={(nextTab) => setTab(nextTab)}
-              />
-            )}
-
-            {tab === 'trades-ops' && (
-              tradesOpsLoading ? <p className="bh-loading">{t('businessHub.rooms.loadingTradesOps')}</p> :
-              <TradesOperationsTab
-                businessId={bizId}
-                workspace={tradesOpsData}
-                currency={currency}
-                onRefresh={loadTradesOperations}
-                onJumpTab={(nextTab) => setTab(nextTab)}
-              />
-            )}
-
-            {tab === 'beauty-ops' && (
-              beautyOpsLoading ? <p className="bh-loading">{t('businessHub.rooms.loadingBeautyOps')}</p> :
-              <BeautyOperationsTab
-                businessId={bizId}
-                workspace={beautyOpsData}
-                currency={currency}
-                onRefresh={loadBeautyOperations}
-                onJumpTab={(nextTab) => setTab(nextTab)}
-              />
-            )}
-
-            {tab === 'creative-ops' && (
-              creativeOpsLoading ? <p className="bh-loading">{t('businessHub.rooms.loadingCreativeOps')}</p> :
-              <CreativeOperationsTab
-                businessId={bizId}
-                workspace={creativeOpsData}
-                currency={currency}
-                onRefresh={loadCreativeOperations}
-                onJumpTab={(nextTab) => setTab(nextTab)}
-              />
-            )}
-
-            {tab === 'professional-ops' && (
-              professionalOpsLoading ? <p className="bh-loading">{t('businessHub.rooms.loadingProfessionalOps')}</p> :
-              <ProfessionalOperationsTab
-                businessId={bizId}
-                workspace={professionalOpsData}
-                currency={currency}
-                onRefresh={loadProfessionalOperations}
-                onJumpTab={(nextTab) => setTab(nextTab)}
-              />
-            )}
-
-            {tab === 'continuity-ops' && (
-              continuityOpsLoading ? <p className="bh-loading">{t('businessHub.rooms.loadingContinuityOps')}</p> :
-              <ContinuityOperationsTab
-                businessId={bizId}
-                workspace={continuityOpsData}
-                currency={currency}
-                onRefresh={loadContinuityOperations}
-                onJumpTab={(nextTab) => setTab(nextTab)}
-              />
+            {isSectorOperationsRoom(tab) && (
+              <BusinessSectorOperationsWorkspace key={tab} room={tab} businessId={bizId} scopeKey={workspaceScopeKey}
+                currency={currency} onJumpTab={setTab} />
             )}
 
             {tab === 'calendar' && bizId && (
@@ -2426,7 +2200,7 @@ function BusinessHubInner() {
             {tab === 'invoices' && bizId && financeAccess.invoiceRead && (
               <BusinessInvoicesWorkspace
                 resource={invoiceResource} businessId={bizId} canWrite={canWriteInvoice} mutationBusy={pendingInvoiceAction !== null}
-                onPage={setInvoiceOffset} scopeKey={financeScope}
+                onPage={setInvoiceOffset} scopeKey={workspaceScopeKey}
                 onNew={() => openInvoiceForm('add-inv', null, DEFAULT_INV_FORM)}
                 onEdit={openInvoiceEdit} onSend={handleSendInvoice}
                 onPay={inv => openInvoiceForm('pay-inv', inv, { amount: inv.total || '' })}
@@ -2436,7 +2210,7 @@ function BusinessHubInner() {
 
             {/* ── Member Credit tab (G-22) ───────────────────────────── */}
             {tab === 'credit' && bizId && (financeAccess.creditRevenueRead || financeAccess.creditFundingRead) && (
-              <BusinessCreditWorkspace businessId={bizId} members={members} currency={currency} scopeKey={financeScope}
+              <BusinessCreditWorkspace businessId={bizId} members={members} currency={currency} scopeKey={workspaceScopeKey}
                 canReadRevenue={financeAccess.creditRevenueRead} canReadFunding={financeAccess.creditFundingRead}
                 canFund={financeAccess.creditFundingWrite && !loadingBiz} />
             )}

@@ -183,7 +183,10 @@ function asArray(payload, ...keys) {
 }
 
 // ── Business content: Services ─────────────────────────────────────────────────
-export const listBusinessServices  = (bizId)             => api.get(`/businesses/${bizId}/services`).then(r => asArray(r.data, 'services'));
+export const listBusinessServices = (bizId, { strict = false } = {}) => api.get(`/businesses/${bizId}/services`).then(r => {
+  if (strict && !Array.isArray(r.data) && !Array.isArray(r.data?.services) && !Array.isArray(r.data?.data)) throw new Error('Invalid business service catalog response');
+  return asArray(r.data, 'services');
+});
 export const createBusinessService = (bizId, payload)    => api.post(`/businesses/${bizId}/services`, payload).then(r => r.data);
 export const updateBusinessService = (bizId, svcId, p)   => api.put(`/businesses/${bizId}/services/${svcId}`, p).then(r => r.data);
 export const deleteBusinessService = (bizId, svcId)      => api.delete(`/businesses/${bizId}/services/${svcId}`).then(r => r.data);

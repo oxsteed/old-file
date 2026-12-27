@@ -1339,3 +1339,19 @@ html:not(.dark) .bh-status-pending {
   .bh-page .bh-workspace-dialog > .bh-modal { max-height: calc(var(--bh-visible-height, 100dvh) - 1.5rem); }
   .bh-page .bh-workspace-dialog :is(.bh-field-row,.bh-line-item) { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* One workspace navigation projection, rather than a duplicate role menu
+ * plus tab strip. Mobile keeps the same room choices in a compact picker. */
+.bh-page .bh-workspace-navigation { min-width: 0; max-width: 100%; margin-block: .8rem 1rem; }
+.bh-page .bh-role-summary { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem .75rem; margin-block-end: .75rem; }
+.bh-page .bh-role-pill { display: inline-flex; align-items: center; border: 1px solid var(--bo-border); border-radius: 999px; padding: .2rem .7rem; font-size: .78rem; font-weight: 650; background: var(--bo-surface); color: var(--bo-ink); }
+.bh-page .bh-role-summary-intro { font-size: .82rem; color: var(--bo-muted); }
+.bh-page .bh-role-widget-hint { flex-basis: 100%; margin: 0; font-size: .78rem; color: var(--bo-muted); overflow-wrap: anywhere; }
+.bh-page .bh-navigation-error-title { font-weight: 700; }
+.bh-page .bh-workspace-navigation .bh-tabs { scroll-padding-inline: .25rem; }
+.bh-page .bh-workspace-navigation .bh-tab { min-width: 44px; }
+@media(max-width:700px) {
+  .bh-page .bh-role-widget-hint { display: none; }
+  .bh-page .bh-role-summary { margin-block-end: .4rem; }
+  .bh-page .bh-workspace-navigation .bh-mobile-tab-select { margin-block: .5rem; }
+}

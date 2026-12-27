@@ -123,7 +123,7 @@ export default function InvoiceMatchedPayments({ businessId, invoice, canWrite, 
                     <td className="bh-invpay-date">{fmtDate(payment.createdAt)}</td>
                     {canUnlink && (
                       <td>
-                        <button type="button" className="bh-btn danger sm" onClick={() => handleUnlink(payment)} disabled={linking} data-track="ui.83b215c0c9.118">
+                        <button type="button" className="bh-btn danger sm" onClick={() => handleUnlink(payment)} disabled={linking} data-track="ui.83b215c0c9.118" data-track-private>
                           {t('businessHub.invoiceUnlinkPayment')}
                         </button>
                       </td>
@@ -136,7 +136,7 @@ export default function InvoiceMatchedPayments({ businessId, invoice, canWrite, 
         </>
       )}
       {canLink && (
-        <form onSubmit={handleLink} className="bh-invpay-form" data-track="ui.83b215c0c9.113">
+        <form onSubmit={handleLink} className="bh-invpay-form" data-track="ui.83b215c0c9.113" data-track-private>
           <div className="bh-field bh-invpay-type-field">
             <label htmlFor="bh-link-payment-type">{t('businessHub.invoiceLinkPaymentType')}</label>
             <select id="bh-link-payment-type" value={paymentType} onChange={(event) => setPaymentType(event.target.value)} disabled={linking}>
@@ -153,7 +153,7 @@ export default function InvoiceMatchedPayments({ businessId, invoice, canWrite, 
             <label htmlFor="bh-link-payment-amount">{t('businessHub.invoiceLinkPaymentAmount')}</label>
             <input id="bh-link-payment-amount" type="number" value={amount} onChange={(event) => setAmount(event.target.value)} disabled={linking} min="0.01" step="0.01" />
           </div>
-          <button type="submit" className="bh-btn primary sm" disabled={linking} data-track="ui.83b215c0c9.114">{t('businessHub.invoiceLinkPaymentSubmit')}</button>
+          <button type="submit" className="bh-btn primary sm" disabled={linking} data-track="ui.83b215c0c9.114" data-track-private>{t('businessHub.invoiceLinkPaymentSubmit')}</button>
         </form>
       )}
       {linkError && <p role="alert" className="bh-invpay-error">{linkError}</p>}

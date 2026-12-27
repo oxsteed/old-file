@@ -37,7 +37,7 @@ function BusinessCreditFundingTab({ businessId, members, currency, canFund, scop
         {historyLoading ? <p className="bh-loading" role="status">{t('businessHub.loading')}</p> : historyError ? (
           <div role="alert">
             <p>{t('businessHub.creditHistoryLoadFailed')}</p>
-            <button type="button" className="bh-btn" onClick={loadHistory} data-track="ui.83b215c0c9.119">{t('businessHub.creditRevenueRetry')}</button>
+            <button type="button" className="bh-btn" onClick={loadHistory} data-track="ui.83b215c0c9.119" data-track-private>{t('businessHub.creditRevenueRetry')}</button>
           </div>
         ) : history.length === 0 ? (
           <p>{t('businessHub.creditHistoryEmpty')}</p>
@@ -57,8 +57,8 @@ function BusinessCreditFundingTab({ businessId, members, currency, canFund, scop
             </tbody>
           </table>
         )}
-        {!historyLoading && !historyError && historyPage?.offset > 0 && <button type="button" className="bh-btn" onClick={() => setHistoryOffset(Math.max(0, historyOffset - historyPage.limit))}>{t('reviewW11Learn.previousPage')}</button>}
-        {!historyLoading && !historyError && historyPage?.hasMore && <button type="button" className="bh-btn" onClick={() => setHistoryOffset(historyPage.nextOffset)}>{t('reviewW11Learn.nextPage')}</button>}
+        {!historyLoading && !historyError && historyPage?.offset > 0 && <button type="button" className="bh-btn" onClick={() => setHistoryOffset(Math.max(0, historyOffset - historyPage.limit))} data-track-private>{t('reviewW11Learn.previousPage')}</button>}
+        {!historyLoading && !historyError && historyPage?.hasMore && <button type="button" className="bh-btn" onClick={() => setHistoryOffset(historyPage.nextOffset)} data-track-private>{t('reviewW11Learn.nextPage')}</button>}
       </section>
     </div>
   );
@@ -125,7 +125,7 @@ function BusinessCreditRevenueSection({ businessId, scopeKey }) {
       {loading ? <p className="bh-loading" role="status">{t('businessHub.loading')}</p> : error ? (
         <div role="alert">
           <p>{t('businessHub.creditRevenueLoadFailed')}</p>
-          <button type="button" className="bh-btn" onClick={load} data-track="ui.83b215c0c9.120">{t('businessHub.creditRevenueRetry')}</button>
+          <button type="button" className="bh-btn" onClick={load} data-track="ui.83b215c0c9.120" data-track-private>{t('businessHub.creditRevenueRetry')}</button>
         </div>
       ) : !revenue?.participants?.length && !revenue.totalsByCurrency.length && !revenue.settlements.length ? (
         <div>
@@ -183,8 +183,8 @@ function BusinessCreditRevenueSection({ businessId, scopeKey }) {
               </tbody>
             </table>
           )}
-          {revenue.pagination?.offset > 0 && <button type="button" className="bh-btn" onClick={() => setOffset(Math.max(0, offset - revenue.pagination.limit))}>{t('reviewW11Learn.previousPage')}</button>}
-          {revenue.pagination?.hasMore && <button type="button" className="bh-btn" onClick={() => setOffset(revenue.pagination.nextOffset)}>{t('reviewW11Learn.nextPage')}</button>}
+          {revenue.pagination?.offset > 0 && <button type="button" className="bh-btn" onClick={() => setOffset(Math.max(0, offset - revenue.pagination.limit))} data-track-private>{t('reviewW11Learn.previousPage')}</button>}
+          {revenue.pagination?.hasMore && <button type="button" className="bh-btn" onClick={() => setOffset(revenue.pagination.nextOffset)} data-track-private>{t('reviewW11Learn.nextPage')}</button>}
         </div>
       )}
     </section>
