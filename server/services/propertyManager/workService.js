@@ -8,7 +8,7 @@ const { canReadBusinessFinance } = require('../../utils/businessOwnership');
 const { cents, day, oneOf, property, propertyAccess, requestAccess, propertyPeople, isUnitContactOnly } = require('./access');
 const { deliverOccupantNotice } = require('../../utils/propertyOccupantNotice');
 const logger = require('../../utils/logger');
-const { insertVendorRow, updateVendorRow, serializeVendor } = require('../../security/propertyVendorIdentity');
+const { insertVendorRow, updateVendorRow, serializeVendor, serializeWrittenVendor, vendorReadProjection } = require('../../security/propertyVendorIdentity');
 
 const OPEN = `status NOT IN ('completed','cancelled','rejected')`;
 const TRADES = ['general', 'plumbing', 'electrical', 'hvac', 'appliance', 'roofing', 'pest', 'cleaning', 'landscaping', 'locksmith', 'painting', 'other'];
@@ -152,7 +152,7 @@ function vendorFields(b, partial) {
   return f;
 }
 async function vendors(businessId, { trade } = {}) {
-  const { rows } = await pool.query(`SELECT v.*, (v.insurance_expires_on IS NOT NULL AND v.insurance_expires_on < CURRENT_DATE) AS insurance_expired,
+  const { rows } = await pool.query(`SELECT ${vendorReadProjection()}, (v.insurance_expires_on IS NOT NULL AND v.insurance_expires_on < CURRENT_DATE) AS insurance_expired,
       (SELECT COUNT(*)::int FROM property_work_orders o WHERE o.vendor_id=v.id) AS work_orders
     FROM property_vendors v WHERE v.business_id=$1 AND ($2::text IS NULL OR v.trade=$2) ORDER BY v.status='approved' DESC, v.name`, [businessId, trade && TRADES.includes(trade) ? trade : null]);
   return { vendors: rows.map(v => serializeVendor(v)), trades: TRADES };
@@ -166,7 +166,7 @@ async function createVendor(businessId, user, body) {
   f.status = 'pending';
   return withTransaction(pool, async db => {
     const v = await insertVendorRow(db, { businessId, actor: user, fields: f });
-    return serializeVendor(v);
+    return serializeWrittenVendor(v);
   });
 }
 async function updateVendor(businessId, vendorId, body) {
@@ -183,7 +183,7 @@ async function updateVendor(businessId, vendorId, body) {
   return withTransaction(pool, async db => {
     const v = await updateVendorRow(db, { businessId, vendorId, fields: f });
     if (!v) fail(404, 'not_found');
-    return serializeVendor(v);
+    return serializeWrittenVendor(v);
   });
 }
 async function usableVendor(db, businessId, vendorId) {

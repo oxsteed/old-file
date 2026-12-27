@@ -10,7 +10,7 @@ jest.mock('../utils/businessOwnership',()=>({
 }));
 const work=require('../services/propertyManager/workService');
 const portfolio=require('../services/propertyManager/portfolioService');
-const {licenseColumns,decryptVendorLicense,serializeVendor,insertVendorRow,updateVendorRow}=require('../security/propertyVendorIdentity');
+const {licenseColumns,decryptVendorLicense,strictVendorLicense,serializeVendor,insertVendorRow,updateVendorRow}=require('../security/propertyVendorIdentity');
 const {parseArgs}=require('../scripts/propertyVendorLicenseBackfill');
 const {classifyColumn}=require('../security/dataClassification');
 const {ENCRYPTED_COLUMNS,contextFor}=require('../security/encryptedColumns');
@@ -38,12 +38,22 @@ test('exact row-bound ciphertext, strict fallback OFF, malformed/foreign ciphert
  expect(()=>decryptVendorLicense({id:A,...first,license_number:null},env)).toThrow(/disagree/);
  expect(()=>decryptVendorLicense({id:A,license_number:license,license_number_encrypted:'invalid'},env)).toThrow();
  expect(decryptVendorLicense({id:A,license_number:license},env)).toBe(license);
- expect(()=>decryptVendorLicense({id:A,license_number:license},{...env,PROPERTY_VENDOR_LICENSE_STRICT_READ:'true'})).toThrow(/legacy read/);
- expect(decryptVendorLicense({id:A,license_number:null,license_number_encrypted:null},{...env,PROPERTY_VENDOR_LICENSE_STRICT_READ:'true'})).toBeNull();
+ expect(serializeVendor({id:A,license_number:license,license_number_encrypted:'invalid'},{...env,PROPERTY_VENDOR_LICENSE_STRICT_READ:'true'})).toEqual({id:A,license_number:license});
+ expect(()=>strictVendorLicense({id:A,license_number_present:null,license_number_encrypted:null},env)).toThrow(/missing/);
+ expect(strictVendorLicense({id:A,license_number_present:false,license_number_encrypted:null},env)).toBeNull();
  expect(serializeVendor({id:A,...first,name:'Fixture vendor'},env)).toEqual({id:A,license_number:license,name:'Fixture vendor'});
- expect(licenseColumns(A,null,{})).toEqual({license_number:null,license_number_encrypted:null});
+ expect(licenseColumns(A,null,{})).toEqual({license_number:null,license_number_encrypted:null,license_number_present:false});
  expect(()=>licenseColumns(A,license,{})).toThrow();
  expect(licenseColumns(A,'',env).license_number_encrypted).toMatch(/^v2\./);
+});
+test('legacy product reads cannot be switched by environment and do not hydrate ciphertext',async()=>{
+ process.env.PROPERTY_VENDOR_LICENSE_STRICT_READ='true';
+ const calls=routeQueries(mockQuery,[[/FROM property_vendors v WHERE v\.business_id/,{rows:[{id:A,license_number:license,license_number_encrypted:'corrupt',license_number_present:true}]}]]);
+ expect((await work.vendors(BIZ)).vendors).toEqual([{id:A,license_number:license}]);
+ expect(calls[0].sql).toContain('v.license_number');
+ expect(calls[0].sql).not.toContain('license_number_encrypted');
+ expect(calls[0].sql).not.toContain('license_number_present');
+ expect(require('../security/propertyVendorReadActivation').PROPERTY_VENDOR_STRICT_READ).toBe(false);
 });
 test('actual service create/update/list/exports return prior license view, no ciphertext, ordinary partial update retains existing storage',async()=>{
  let stored;
@@ -58,10 +68,10 @@ test('actual service create/update/list/exports return prior license view, no ci
  expect(created.license_number).toBe(license);
  expect(decryptVendorLicense(stored)).toBe(license);
  expect(create.some(c=>c.sql.includes('license_number_encrypted'))).toBe(true);
- const update=routeQueries(mockQuery,[[/UPDATE property_vendors SET/,(_sql,params)=>{expect(params[0]).toBe(stored.id);expect(params[1]).toBe(BIZ);return{rows:[{...stored,name:'Updated'}]};}]]);
+ const update=routeQueries(mockQuery,[[/SELECT id, license_number,.*FOR UPDATE/,{rows:[stored]}],[/UPDATE property_vendors SET/,(_sql,params)=>{expect(params[0]).toBe(stored.id);expect(params[1]).toBe(BIZ);return{rows:[{...stored,name:'Updated'}]};}]]);
  expect(await work.updateVendor(BIZ,stored.id,{name:'Updated'})).toMatchObject({name:'Updated',license_number:license});
  expect(update.find(c=>c.sql.includes('UPDATE property_vendors')).sql).not.toContain('license_number');
- routeQueries(mockQuery,[[/UPDATE property_vendors SET/,(_sql,params)=>{
+ routeQueries(mockQuery,[[/SELECT id, license_number,.*FOR UPDATE/,{rows:[stored]}],[/UPDATE property_vendors SET/,(_sql,params)=>{
    expect(params).toContain('FIXTURE-NEW');const ct=params.find(x=>typeof x==='string'&&x.startsWith('v2.'));
    stored={...stored,license_number:'FIXTURE-NEW',license_number_encrypted:ct};
    return {rows:[stored]};
@@ -77,14 +87,16 @@ test('actual service create/update/list/exports return prior license view, no ci
  expect(json.body.vendors[0]).not.toHaveProperty('license_number_encrypted');
  const scope=routeQueries(mockQuery,[[/UPDATE property_vendors SET/,{rows:[]}]]);
  await expect(work.updateVendor(9,stored.id,{license_number:'not-owner'})).rejects.toMatchObject({status:404});
- expect(scope.find(c=>c.sql.includes('UPDATE property_vendors')).params.slice(0,2)).toEqual([stored.id,9]);
+ expect(scope.find(c=>c.sql.includes('FOR UPDATE')).params).toEqual([stored.id,9]);
+ expect(scope.some(c=>c.sql.includes('UPDATE property_vendors SET'))).toBe(false);
 });
 test('corrupt current license fails closed and rolls back a public vendor edit rather than reporting failure after commit',async()=>{
  const invalid={id:A,business_id:BIZ,license_number:license,license_number_encrypted:'invalid'};
- const calls=routeQueries(mockQuery,[[/UPDATE property_vendors SET/,{rows:[invalid]}]]);
+ const calls=routeQueries(mockQuery,[[/SELECT id, license_number,.*FOR UPDATE/,{rows:[invalid]}]]);
  await expect(work.updateVendor(BIZ,A,{name:'Fixture updated'})).rejects.toThrow(/ciphertext/);
  expect(calls.some(c=>c.sql==='ROLLBACK')).toBe(true);
  expect(calls.some(c=>c.sql==='COMMIT')).toBe(false);
+ expect(calls.some(c=>c.sql.includes('UPDATE property_vendors SET'))).toBe(false);
 });
 test('actual transfer copies source license with new vendor UUID, rejects inconsistent foreign source before any vendor copy',async()=>{
  const first={id:A,business_id:BIZ,name:'Fixture Vendor',trade:'general',status:'pending',...licenseColumns(A,license,env)};
@@ -122,7 +134,7 @@ test('bounded backfill defaults dry run, refuses overlap/drift, reports counts o
  expect(()=>parseArgs([])).toThrow();
  expect(()=>parseArgs(['--apply'])).toThrow(/ack/);
  expect(parseArgs(['--apply','--ack-legacy-dual-write','--batch-size','2'])).toEqual({mode:'--apply',opts:{batchSize:2}});
- const corrupt={id:A,license_number:license,license_number_encrypted:'not-v2'};
+ const corrupt={id:A,license_number:license,license_number_encrypted:'not-v2',license_number_present:true};
  const check=await verifyVendorLicenseCoverage({query:async()=>({rows:[corrupt]})},{batchSize:2,maxBatches:1,env});
  expect(check).toMatchObject({checked:1,invalid:1,complete:true,zeroCoverageDebt:false});
  expect(JSON.stringify(check)).not.toContain(license);
@@ -156,7 +168,7 @@ test('additive migration and explicit registration; writer coverage gate enumera
  ].sort());
  const portfolioSource=fs.readFileSync(path.join(root,'services/propertyManager/portfolioService.js'),'utf8');
  expect(portfolioSource).toContain('UPDATE property_vendors SET insurance_expires_on=COALESCE(insurance_expires_on,$2)');
- expect(portfolioSource).toContain('license_number: decryptVendorLicense(v)');
+ expect(portfolioSource).toContain('license_number: transferLicenses.get(v.id)');
  expect(portfolioSource).toContain('insertVendorRow(db');
  const workSource=fs.readFileSync(path.join(root,'services/propertyManager/workService.js'),'utf8');
  expect(workSource).toContain('insertVendorRow(db');expect(workSource).toContain('updateVendorRow(db');

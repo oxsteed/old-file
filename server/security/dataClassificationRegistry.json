@@ -10,16 +10,16 @@
   ],
   "summary": {
    "tables": 1679,
-   "columns": 20753,
+   "columns": 20754,
    "jsonbColumns": 550,
    "byClass": {
-    "O1": 14826,
+    "O1": 14827,
     "S1": 333,
     "S3": 4501,
     "S2": 1093
    },
    "byProtection": {
-    "plaintext-justified": 14826,
+    "plaintext-justified": 14827,
     "encrypted": 48,
     "plaintext-debt": 5613,
     "hashed": 263,
@@ -85412,6 +85412,11 @@
     "S1",
     "encrypted",
     "v2 envelope via utils/encryption; legacy v1 swept by rotation sweeper"
+   ],
+   "license_number_present": [
+    "O1",
+    "plaintext-justified",
+    "Nullable operational coverage/presence marker for authenticated vendor license; contains no license value"
    ],
    "name": [
     "S3",
