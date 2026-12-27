@@ -9,6 +9,8 @@
  */
 
 jest.mock('../services/chatThreadAccess', () => ({
+  // Keep the shared SQL predicate real; only route membership calls are stubbed.
+  conversationParticipantSql: jest.requireActual('../services/chatThreadAccess').conversationParticipantSql,
   assertConversationParticipant: jest.fn(),
   assertGuestInquiryAccess: jest.fn(),
   assertBusinessAccess: jest.fn(),
