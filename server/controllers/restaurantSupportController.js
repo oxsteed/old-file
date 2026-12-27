@@ -329,13 +329,24 @@ async function addMessage(client, supportCase, {
   );
   const replayed = !row && clientMessageId;
   if (replayed) {
-    const replay = await client.query(
+    // Idempotency identity must include the same authorized actor, sender
+    // role, visibility and original normalized request. A key collision
+    // never returns another actor's previous body.
+    const { rows: [existing] } = await client.query(
       `SELECT * FROM restaurant_support_case_messages
-        WHERE case_id = $1 AND client_message_id = $2`,
-      [supportCase.id, clientMessageId]
+        WHERE case_id=$1 AND client_message_id=$2
+          AND sender_user_id IS NOT DISTINCT FROM $3::uuid
+          AND sender_type=$4 AND internal_note=$5 AND language=$6`,
+      [supportCase.id, clientMessageId, senderUserId, senderType, internalNote, language]
     );
-    if (!replay.rows[0]) throw new AppError('Message retry could not be recovered', 409, 'message_retry_failed');
-    return returnReplay ? { row: replay.rows[0], replayed: true } : replay.rows[0];
+    if (!existing || String(existing.case_id) !== String(supportCase.id) ||
+        String(existing.client_message_id).toLowerCase() !== String(clientMessageId).toLowerCase() ||
+        (existing.sender_user_id === null ? null : String(existing.sender_user_id || '').toLowerCase()) !==
+          (senderUserId === null ? null : String(senderUserId || '').toLowerCase()) ||
+        existing.sender_type !== senderType || existing.internal_note !== internalNote || existing.language !== language ||
+        existing.message !== Buffer.from(message, 'utf8').toString('utf8'))
+      throw new AppError('Message retry conflicts', 409, 'message_retry_conflict');
+    return returnReplay ? { row: existing, replayed: true } : existing;
   }
   await logEvent(client, supportCase.id, {
     actorUserId: senderUserId,
