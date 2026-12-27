@@ -46,7 +46,7 @@ const { AppError } = require('../middleware/errorHandler');
 const { withTransaction } = require('../utils/transaction');
 const { insertAudit, transitionPartner } = require('./oxsteedCreditAdminService');
 const { assertSupportedCreditCurrency } = require('./oxsteedCreditService');
-const { normalizeCurrency } = require('../validation/money');
+const { creditCurrencyMinorUnits } = require('../utils/businessHubCurrency');
 const { isDiditVerificationFresh } = require('../utils/diditGate');
 
 const PARTICIPANT_TYPES = new Set([
@@ -738,6 +738,7 @@ async function listBusinessCreditRevenue(businessId, { limit = 100, offset = 0 }
   );
   const totalsByCurrency = grouped.map(row => ({
     currencyCode: row.currency_code,
+    currencyMinorUnits: creditCurrencyMinorUnits(row.currency_code),
     settlementCount: row.settlement_count,
     receivedGrossCents: row.received_gross_cents,
     pendingNetCents: row.pending_net_cents,
@@ -751,7 +752,7 @@ async function listBusinessCreditRevenue(businessId, { limit = 100, offset = 0 }
   // Mixed amounts cannot be given a currency or summed safely.
   const keys = ['receivedGrossCents','pendingNetCents','paidNetCents','reversedNetCents'];
   const single = totalsByCurrency.length === 1 ? totalsByCurrency[0] : null;
-  const totals = single && normalizeCurrency(single.currencyCode) && keys.every(key => Number.isSafeInteger(Number(single[key])))
+  const totals = single && single.currencyMinorUnits !== null && keys.every(key => Number.isSafeInteger(Number(single[key])))
     ? Object.fromEntries(keys.map(key => [key, Number(single[key])]))
     : totalsByCurrency.length === 0 ? Object.fromEntries(keys.map(key => [key, 0])) : null;
   return {
@@ -762,10 +763,10 @@ async function listBusinessCreditRevenue(businessId, { limit = 100, offset = 0 }
       status: p.status,
       settlementCurrencyCode: p.settlement_currency_code || null,
     })),
-    settlements,
+    settlements: settlements.map(row => ({ ...row, currencyMinorUnits: creditCurrencyMinorUnits(row.currencyCode) })),
     pagination,
     totals,
-    totalsCurrencyCode: single && normalizeCurrency(single.currencyCode) && totals ? single.currencyCode : null,
+    totalsCurrencyCode: single && single.currencyMinorUnits !== null && totals ? single.currencyCode : null,
     totalsByCurrency,
     totalsScope: 'all_business_settlements',
   };

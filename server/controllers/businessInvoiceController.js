@@ -15,7 +15,7 @@ async function invoiceRecipient(client,email){
 const logger = require('../utils/logger');
 const { withTransaction } = require('../utils/transaction');
 const { canReadBusinessFinance, canWriteBusinessFinance } = require('../utils/businessOwnership');
-const { normalizeCurrency, currencyExponent } = require('../validation/money');
+const { normalizeBusinessHubCurrency, businessHubCurrencyMinorUnits } = require('../utils/businessHubCurrency');
 const { sendBusinessInvoiceEmail } = require('../utils/businessInvoiceEmail');
 const { sendNotification } = require('../services/notificationService');
 const { logAdminAction } = require('../services/auditService');
@@ -106,8 +106,8 @@ async function listInvoices(req, res) {
        GROUP BY currency_code ORDER BY currency_code
     `, [access.id]);
     const hasMore = rows.length > safeLim;
-    return res.json({ invoices: rows.slice(0, safeLim), summary: {
-      ...summary, outstandingByCurrency, scope: 'all_business_invoices',
+    return res.json({ invoices: rows.slice(0, safeLim).map(row => ({ ...row, currencyMinorUnits: businessHubCurrencyMinorUnits(row.currency_code) })), summary: {
+      ...summary, outstandingByCurrency: outstandingByCurrency.map(row => ({ ...row, currencyMinorUnits: businessHubCurrencyMinorUnits(row.currency_code) })), scope: 'all_business_invoices',
     }, pagination: { limit: safeLim, offset: safeOff, hasMore, nextOffset: hasMore ? safeOff + safeLim : null } });
   } catch (err) {
     logger.error('listInvoices error', { err: err.message });
@@ -1386,18 +1386,18 @@ async function getInvoicePayments(req, res) {
     if (rows.some(row => String(row.business_id) !== String(access.id))) {
       return res.status(409).json({ error: 'Invoice payment records could not be verified', code: 'business_invoice_payment_scope_mismatch' });
     }
-    const payments = rows.map(formatPaymentLink);
+    const payments = rows.map(row => ({ ...formatPaymentLink(row), currencyMinorUnits: businessHubCurrencyMinorUnits(row.currency_code) }));
     // Historical rows must not make an unrelated denomination look reconciled.
     // This is read-side reporting only; no link, invoice or writer changes.
-    const invoiceCurrency = normalizeCurrency(invoice.currency_code);
+    const invoiceCurrency = normalizeBusinessHubCurrency(invoice.currency_code);
     const validMajor = amount => {
       if (typeof amount !== 'string' && typeof amount !== 'number') return false;
       const match = /^\d+(?:\.(\d+))?$/.exec(String(amount));
-      return Boolean(match && (match[1] || '').replace(/0+$/, '').length <= currencyExponent(invoiceCurrency));
+      return Boolean(match && (match[1] || '').replace(/0+$/, '').length <= businessHubCurrencyMinorUnits(invoiceCurrency));
     };
     const matchingAmountsAvailable = Boolean(invoiceCurrency)
       && validMajor(invoice.total) && validMajor(invoice.amount_paid)
-      && rows.every(row => normalizeCurrency(row.currency_code) === invoiceCurrency && validMajor(row.amount));
+      && rows.every(row => normalizeBusinessHubCurrency(row.currency_code) === invoiceCurrency && validMajor(row.amount));
     const linkedTotal = matchingAmountsAvailable ? round2(payments.reduce((sum, row) => sum + row.amount, 0)) : null;
     const total = round2(invoice.total);
     const amountPaid = round2(invoice.amount_paid || 0);
@@ -1410,6 +1410,7 @@ async function getInvoicePayments(req, res) {
         total,
         amountPaid,
         currencyCode: invoice.currency_code,
+        currencyMinorUnits: businessHubCurrencyMinorUnits(invoice.currency_code),
         paidAt: invoice.paid_at,
       },
       payments,

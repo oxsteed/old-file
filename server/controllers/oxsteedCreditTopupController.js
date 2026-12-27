@@ -310,6 +310,7 @@ async function listMyTopups(req, res, next) {
 // owner/manager gate.
 const db = require('../db');
 const { canManageBusinessFinance } = require('../utils/businessOwnership');
+const { creditCurrencyMinorUnits } = require('../utils/businessHubCurrency');
 
 function formatBusinessTopup(topup) {
   // Group 13 Slice 4j (699): the funder-side record is formatTopup plus
@@ -549,7 +550,7 @@ async function listBusinessTopups(req, res, next) {
     const { rows, pagination } = await topupService.listBusinessTopups({
       businessId, limit: req.query.limit, offset: req.query.offset, includePagination: true,
     });
-    res.json({ topups: rows.map(formatBusinessTopup), pagination });
+    res.json({ topups: rows.map(row => ({ ...formatBusinessTopup(row), currencyMinorUnits: creditCurrencyMinorUnits(row.currency_code) })), pagination });
   } catch (err) {
     next(err);
   }

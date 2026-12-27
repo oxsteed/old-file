@@ -12,7 +12,7 @@ const modulePath = process.env.PGLITE_MODULE;
   try {
     await db.exec(`
       CREATE TABLE businesses(id bigint PRIMARY KEY,user_id text,business_name text,is_primary bool,tax_rate numeric,is_active bool,deleted_at timestamptz);
-      INSERT INTO businesses VALUES(1,'owner1','One',true,0,true,null),(2,'owner2','Two',true,0,true,null),(3,'approver','Approver One',true,0,true,null),(4,'approver','Approver Two',false,0,true,null),(5,'owner5','Empty',true,0,true,null);
+      INSERT INTO businesses VALUES(1,'owner1','One',true,0,true,null),(2,'owner2','Two',true,0,true,null),(3,'approver','Approver One',true,0,true,null),(4,'approver','Approver Two',false,0,true,null),(5,'owner5','Empty',true,0,true,null),(6,'owner6','Extra currencies',true,0,true,null);
       CREATE TABLE users(id text PRIMARY KEY,first_name text,last_name text,email text,display_name_preference text);
       INSERT INTO users VALUES('approver','Fixture','Approver','approver@example.invalid','business_name');
       CREATE TABLE business_members(id bigint, business_id bigint,member_id text,role text,status text,access_valid_until timestamptz);
@@ -23,13 +23,13 @@ const modulePath = process.env.PGLITE_MODULE;
       CREATE TABLE membership_permission_overrides(membership_id bigint,permission_id bigint,effect text,expires_at timestamptz);
       CREATE TABLE food_restaurants(id bigint,display_name text);
       CREATE TABLE oxsteed_credit_partners(id bigint PRIMARY KEY,business_id bigint,restaurant_id bigint,status text,settlement_currency_code text);
-      INSERT INTO oxsteed_credit_partners VALUES(10,1,null,'active','JPY'),(11,1,null,'active','KWD'),(20,2,null,'active','USD');
+      INSERT INTO oxsteed_credit_partners VALUES(10,1,null,'active','JPY'),(11,1,null,'active','KWD'),(20,2,null,'active','USD'),(60,6,null,'active','AED'),(61,6,null,'active','IQD'),(62,6,null,'active','VUV');
       CREATE TABLE credit_participants(id bigint,partner_id bigint,business_id bigint,participant_type text,status text,didit_verified bool,created_at timestamptz);
       INSERT INTO credit_participants VALUES(1,10,1,'business','active',true,now()),(2,20,2,'business','active',true,now());
       CREATE TABLE oxsteed_credit_pending_actions(payload jsonb,action_type text,status text);
       CREATE TABLE oxsteed_credit_settlements(id bigint,partner_id bigint,currency_code text,gross_cents bigint,net_cents bigint,status text,period_start date,period_end date,created_at timestamptz,approved_by text);
       INSERT INTO oxsteed_credit_settlements SELECT n,10,'JPY',1234,1200,'paid','2026-01-01','2026-02-01',now(),'approver' FROM generate_series(1,105) n;
-      INSERT INTO oxsteed_credit_settlements VALUES(106,11,'KWD',4567,4500,'approved','2026-01-01','2026-02-02',now(),'approver'),(107,11,'KWD',1000,900,'reversed','2026-01-01','2026-02-03',now(),null),(108,20,'USD',8000,7000,'paid','2026-01-01','2026-02-04',now(),null);
+      INSERT INTO oxsteed_credit_settlements VALUES(106,11,'KWD',4567,4500,'approved','2026-01-01','2026-02-02',now(),'approver'),(107,11,'KWD',1000,900,'reversed','2026-01-01','2026-02-03',now(),null),(108,20,'USD',8000,7000,'paid','2026-01-01','2026-02-04',now(),null),(109,60,'AED',1234,1234,'paid','2026-01-01','2026-02-04',now(),null),(110,61,'IQD',1234,1234,'paid','2026-01-01','2026-02-04',now(),null),(111,62,'VUV',1234,1234,'paid','2026-01-01','2026-02-04',now(),null);
       CREATE TABLE oxsteed_credit_topups(id bigint,amount_cents bigint,currency_code text,funded_by_business_id bigint,funded_by_user_id text,created_at timestamptz);
       INSERT INTO oxsteed_credit_topups SELECT n,1234,'JPY',1,'approver',now() FROM generate_series(1,21) n;
       INSERT INTO oxsteed_credit_topups VALUES(22,4567,'KWD',2,'approver',now());
@@ -45,8 +45,8 @@ const modulePath = process.env.PGLITE_MODULE;
     const mixed = await listBusinessCreditRevenue(1, {limit: 2});
     expect(mixed.totals).toBeNull();
     expect(mixed.totalsByCurrency).toEqual([
-      {currencyCode:'JPY',settlementCount:'105',receivedGrossCents:String(105*1234),pendingNetCents:'0',paidNetCents:String(105*1200),reversedNetCents:'0'},
-      {currencyCode:'KWD',settlementCount:'2',receivedGrossCents:'5567',pendingNetCents:'4500',paidNetCents:'0',reversedNetCents:'900'},
+      {currencyCode:'JPY',currencyMinorUnits:0,settlementCount:'105',receivedGrossCents:String(105*1234),pendingNetCents:'0',paidNetCents:String(105*1200),reversedNetCents:'0'},
+      {currencyCode:'KWD',currencyMinorUnits:3,settlementCount:'2',receivedGrossCents:'5567',pendingNetCents:'4500',paidNetCents:'0',reversedNetCents:'900'},
     ]);
     expect(mixed.settlements.map(s=>s.id)).toEqual([107,106]);
     expect(mixed.pagination.hasMore).toBe(true);
@@ -57,6 +57,9 @@ const modulePath = process.env.PGLITE_MODULE;
     const single = await listBusinessCreditRevenue(2);
     expect(single.totals).toEqual({receivedGrossCents:8000,pendingNetCents:0,paidNetCents:7000,reversedNetCents:0});
     expect((await listBusinessCreditRevenue(5)).totalsByCurrency).toEqual([]);
+    const extra = await listBusinessCreditRevenue(6);
+    expect(extra.totalsByCurrency.map(r=>[r.currencyCode,r.currencyMinorUnits])).toEqual([['AED',2],['IQD',3],['VUV',0]]);
+    expect(extra.settlements.map(r=>[r.currencyCode,r.currencyMinorUnits]).sort()).toEqual([['AED',2],['IQD',3],['VUV',0]]);
     const funding = await listBusinessTopups({businessId:1,includePagination:true});
     expect(funding.rows).toHaveLength(20);
     expect(funding.pagination.nextOffset).toBe(20);
@@ -80,12 +83,12 @@ const modulePath = process.env.PGLITE_MODULE;
     expect(firstPage.summary).toEqual(secondPage.summary);
     expect(result.invoices[0].currency_code).toBe('JPY');
     expect(result.summary.outstanding_total).toBeNull();
-    expect(result.summary.outstandingByCurrency).toEqual([{currency_code:'JPY',outstanding_total:'1134.00'},{currency_code:'KWD',outstanding_total:'4.00'}]);
+    expect(result.summary.outstandingByCurrency).toEqual([{currency_code:'JPY',currencyMinorUnits:0,outstanding_total:'1134.00'},{currency_code:'KWD',currencyMinorUnits:3,outstanding_total:'4.00'}]);
     expect((await read(2,'reader')).status).toHaveBeenCalledWith(404);
     expect((await read(2,'owner1')).status).toHaveBeenCalledWith(404);
     const other = (await read(2,'owner2')).json.mock.calls[0][0];
     expect(Number(other.summary.outstanding_total)).toBe(9000);
-    expect(other.summary.outstandingByCurrency).toEqual([{currency_code:'USD',outstanding_total:'9000.00'}]);
+    expect(other.summary.outstandingByCurrency).toEqual([{currency_code:'USD',currencyMinorUnits:2,outstanding_total:'9000.00'}]);
     const payments = async (businessId,invoiceId,userId) => {
       const res={status:jest.fn().mockReturnThis(),json:jest.fn().mockReturnThis()};
       await getInvoicePayments({params:{id:businessId,invoiceId},user:{id:userId}},res);
