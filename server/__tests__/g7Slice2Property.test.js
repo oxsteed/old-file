@@ -166,7 +166,7 @@ describe('B-2/B-3/B-5 transfer, reassign, archive, revoke end invited rows and e
       [/SELECT \* FROM properties WHERE id/, { rows: [propRow()] }],
       [/SELECT 1 FROM properties WHERE business_id/, { rows: [] }],
       [/SELECT id, title FROM jobs/, { rows: [] }],
-      [/SELECT DISTINCT v\.name/, { rows: [{ id: OLD_VENDOR, name: 'Pipe Co', trade: 'plumbing', contact_name: null,
+      [/SELECT DISTINCT v\.name/, { rows: [{ id: OLD_VENDOR, business_id: BIZ, name: 'Pipe Co', trade: 'plumbing', contact_name: null,
         phone: null, email: 'p@x.com', license_number: null, status: 'approved', insurance_expires_on: '2030-01-01', notes: null }] }],
       [/SELECT id FROM property_vendors WHERE business_id/, { rows: [] }],
       [/INSERT INTO property_vendors/, { rows: [{ id: NEW_VENDOR }] }],

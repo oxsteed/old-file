@@ -88,6 +88,7 @@ const ENCRYPTED_COLUMNS = new Set([
   'public.work_agreement_change_orders.proposer_signature_data_encrypted',
   'public.work_agreement_change_orders.decider_signature_data_encrypted',
   'public.verify_identities.birth_year_encrypted',
+  'public.property_vendors.license_number_encrypted',
   // Contact slice (D-2862).
   'public.booking_link_update_emails.email_encrypted',
   // Users contact leg 1 (D-3100): dual-written ciphertext, plaintext
@@ -101,6 +102,8 @@ const ENCRYPTED_COLUMNS = new Set([
  * "schema.table.column": [class, protection, note]
  */
 const OVERRIDES = {
+  'public.property_vendors.license_number_present': ['O1', 'plaintext-justified', 'Nullable operational coverage/presence marker for authenticated vendor license; contains no license value'],
+  'public.property_vendors.license_number': ['S2', 'plaintext-debt', 'phase2-identity-tax: dual-write bridge; license_number_encrypted is row-bound identity ciphertext; legacy remains until operator coverage proof and separate drop'],
   'public.ccpa_data_requests.erasure_verified_subject_id': ['O1', 'plaintext-justified', 'Immutable operational subject UUID for exact authorized erasure request and job binding after user foreign key is nulled; no contact, identity document or credential.'],
   'public.ccpa_data_requests.erasure_verified_at': ['O1', 'plaintext-justified', 'Operational timestamp of successful subject reauthentication for erasure audit; no secret or user content.'],
   'public.ccpa_data_requests.erasure_verification_method': ['O1', 'plaintext-justified', 'Check-constrained closed service-owned account_reauth proof method; no credential or identity evidence stored.'],
