@@ -1,3 +1,4 @@
+const { contactWrite } = require('../security/userContactWriteMode');
 /**
  * Scheduled Deletion Job
  *
@@ -146,7 +147,7 @@ async function anonymizeCreditCustomer(client, userId, { hasNotificationOutbox =
     );
   }
   await client.query(
-    `UPDATE users
+    contactWrite.choose(`UPDATE users
         SET first_name = 'Deleted',
             last_name = 'User',
             email = CONCAT('deleted_', id::text, '@oxsteed.removed'),
@@ -172,7 +173,33 @@ async function anonymizeCreditCustomer(client, userId, { hasNotificationOutbox =
             is_active = FALSE,
             deletion_scheduled_at = NULL,
             updated_at = NOW()
-      WHERE id::text = $1`,
+      WHERE id::text = $1`, `UPDATE users
+        SET first_name = 'Deleted',
+            last_name = 'User',
+            is_internal_contact_domain = NULL,
+            email_encrypted = NULL,
+            email_blind_index = NULL,
+            contact_phone_us_shape = FALSE,
+            phone_number = NULL,
+            phone_e164 = NULL,
+            phone_encrypted = NULL,
+            phone_blind_index = NULL,
+            bio = NULL,
+            profile_photo_url = NULL,
+            city = NULL,
+            state = NULL,
+            zip_code = NULL,
+            address_line1 = NULL,
+            country = 'ZZ',
+            country_confirmed = FALSE,
+            password_hash = 'DELETED',
+            totp_secret = NULL,
+            totp_enabled = FALSE,
+            backup_codes = NULL,
+            is_active = FALSE,
+            deletion_scheduled_at = NULL,
+            updated_at = NOW()
+      WHERE id::text = $1`),
     [String(userId)],
   );
   // Migration 908 confirms any country change. Clear that derived evidence

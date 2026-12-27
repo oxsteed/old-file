@@ -39,6 +39,7 @@
  */
 
 const { userContactRead: contactRead } = require('../security/userContactRead');
+const { contactWrite } = require('../security/userContactWriteMode');
 const bcrypt = require('bcrypt');
 const pool = require('../db');
 const { AppError } = require('../middleware/errorHandler');
@@ -254,11 +255,14 @@ async function executeCreate(client, payload, { makerId, approverId, selfApprove
   }
   const contact = userContactColumns(generateUserId(), { email });
   const { rows } = await client.query(
-    `INSERT INTO users (email, password_hash, first_name, last_name, role, is_active, email_verified,
+    contactWrite.choose(`INSERT INTO users (email, password_hash, first_name, last_name, role, is_active, email_verified,
                         id, email_encrypted, email_blind_index)
      VALUES ($1, $2, $3, $4, $5, true, true, $6, $7, $8)
-     RETURNING id, ${contactRead.project(['email'])}, first_name, last_name, role, is_active, created_at`,
-    [contact.email, password_hash, String(first_name).trim(), String(last_name).trim(), role,
+     RETURNING id, ${contactRead.project(['email'])}, first_name, last_name, role, is_active, created_at`, `INSERT INTO users (is_internal_contact_domain, password_hash, first_name, last_name, role, is_active, email_verified,
+                        id, email_encrypted, email_blind_index, contact_phone_us_shape)
+     VALUES ($1, $2, $3, $4, $5, true, true, $6, $7, $8, FALSE)
+     RETURNING id, ${contactRead.project(['email'])}, first_name, last_name, role, is_active, created_at`),
+    [contactWrite.value(contact, 'email'), password_hash, String(first_name).trim(), String(last_name).trim(), role,
       contact.id, contact.email_encrypted, contact.email_blind_index]
   );
   await logAdminAction({

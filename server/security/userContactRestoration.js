@@ -8,6 +8,7 @@ const { userContactColumns, normalizeEmail, normalizePhone } = require('./contac
 const { decryptValue } = require('../utils/encryptionKeyring');
 const { blindIndex } = require('../utils/blindIndex');
 const { createUserContactReader } = require('./userContactRead');
+const { contactWrite, derivedContactMetadata } = require('./userContactWriteMode');
 
 function recoveryUnavailable() {
   const err = new Error('Account contact cannot be safely restored; authorized contact recovery is required.');
@@ -43,7 +44,7 @@ async function prepareUserContactRestoration(client, userId, env = process.env, 
   const { rows } = await client.query(
     `SELECT id, role, deleted_at, deletion_type, deletion_scheduled_at,
             deletion_finalized_at, original_email_hash, clock_timestamp() AS restore_checked_at,
-            email_encrypted, email_blind_index, phone_encrypted, phone_blind_index
+            email_encrypted, email_blind_index, phone_encrypted, phone_blind_index${contactWrite.encrypted ? ', is_internal_contact_domain, contact_phone_us_shape' : ''}
        FROM users WHERE id::text = $1 FOR UPDATE`, [String(userId)]);
   const row = rows[0];
   if (!row || String(row.id) !== String(userId) || row.deletion_type === 'self' || row.deletion_finalized_at != null) throw recoveryUnavailable();
@@ -60,14 +61,21 @@ async function prepareUserContactRestoration(client, userId, env = process.env, 
   // Active accounts and historical recoverable identities which already
   // have complete encrypted contacts never need plaintext fallback.
   const retainedAdmin = row.deleted_at != null && row.deletion_type === 'admin' && scheduled !== null && /^[a-f0-9]{64}$/i.test(row.original_email_hash || '');
-  if (!retainedAdmin) {
+  if (contactWrite.encrypted || !retainedAdmin) {
     try {
       const contact = strict.hydrate(row, ['email', 'phone']);
       if (isErasedEmail(contact.email)) throw recoveryUnavailable();
+      if (contactWrite.encrypted) {
+        // The leg3 owner proof must cover recoverable retained accounts too.
+        // Never read a removed legacy field or guess a deleted user's contact.
+        if (row.is_internal_contact_domain !== derivedContactMetadata('email', contact.email)
+          || row.contact_phone_us_shape !== derivedContactMetadata('phone', contact.phone)
+          || (retainedAdmin && emailHash(contact.email) !== row.original_email_hash.toLowerCase())) throw recoveryUnavailable();
+      }
       // Deleted rows lacking explicit retention proof may have a missing
       // legacy canonical phone despite null crypto columns. Do not silently
       // reactivate that unreviewed state: require existing authorized data.
-      if (row.deleted_at != null && contact.phone === null) throw recoveryUnavailable();
+      if (row.deleted_at != null && contact.phone === null && !(contactWrite.encrypted && retainedAdmin)) throw recoveryUnavailable();
       return { row, email: contact.email };
     } catch (_) { throw recoveryUnavailable(); }
   }

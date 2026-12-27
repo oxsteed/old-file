@@ -3,6 +3,7 @@
 // Employment is scoped to support_employers (business | helper | platform); business_id on agents is conversation context when set.
 
 const { userContactRead } = require('../security/userContactRead');
+const { contactWrite } = require('../security/userContactWriteMode');
 const APPLICATION_CONTACT = [{alias:'u',prefix:'applicant',fields:{email:'email'},deleted:'null'}];
 const pool = require('../db');
 const { query } = pool;
@@ -463,13 +464,16 @@ async function onboardAgent(req, res) {
         // must not overwrite an existing user's canonical contact fields.
         const contact = userContactColumns(generateUserId(), { email,phone:phone || null });
         const newUserResult = await client.query(
-          `INSERT INTO users (first_name, last_name, email, password_hash, role, is_active,
+          contactWrite.choose(`INSERT INTO users (first_name, last_name, email, password_hash, role, is_active,
                              id, email_encrypted, email_blind_index, phone, phone_encrypted, phone_blind_index)
            VALUES ($1,$2,$3,$4,'agent',true,$5,$6,$7,$8,$9,$10)
-           RETURNING id`,
-          [first_name,last_name,contact.email,'PLACEHOLDER',contact.id,
+           RETURNING id`, `INSERT INTO users (first_name, last_name, is_internal_contact_domain, password_hash, role, is_active,
+                             id, email_encrypted, email_blind_index, contact_phone_us_shape, phone_encrypted, phone_blind_index)
+           VALUES ($1,$2,$3,$4,'agent',true,$5,$6,$7,$8,$9,$10)
+           RETURNING id`),
+          [first_name,last_name,contactWrite.value(contact, 'email'),'PLACEHOLDER',contact.id,
            contact.email_encrypted,contact.email_blind_index,
-           contact.phone,contact.phone_encrypted,contact.phone_blind_index]
+           contactWrite.value(contact, 'phone'),contact.phone_encrypted,contact.phone_blind_index]
         );
         userId = newUserResult.rows[0].id;
       }

@@ -4,6 +4,7 @@
 // sessions, notification preferences, and API keys.
 
 const { userContactRead: contactRead } = require('../security/userContactRead');
+const { contactWrite } = require('../security/userContactWriteMode');
 const db = require('../db');
 const { currentRefreshHash } = require('../utils/sessionContext');
 const tokenRevocationService = require('../services/tokenRevocationService');
@@ -37,7 +38,7 @@ async function updateMyProfile(req, res, next) {
     const contact = phone ? userContactColumns(req.user.id, { phone }) : null;
     const apply = async client => {
       const { rows } = await client.query(
-      `UPDATE users SET
+      contactWrite.choose(`UPDATE users SET
          first_name = COALESCE($2, first_name),
          last_name = COALESCE($3, last_name),
          phone = COALESCE($4, phone),
@@ -46,9 +47,18 @@ async function updateMyProfile(req, res, next) {
          preferred_language = COALESCE($5, preferred_language),
          updated_at = NOW()
        WHERE id = $1${contactRead.encrypted ? ' AND deleted_at IS NULL' : ''}
-       RETURNING id, first_name, last_name, ${contactRead.project(['email', 'phone'])}, preferred_language`,
+       RETURNING id, first_name, last_name, ${contactRead.project(['email', 'phone'])}, preferred_language`, `UPDATE users SET
+         first_name = COALESCE($2, first_name),
+         last_name = COALESCE($3, last_name),
+         contact_phone_us_shape = COALESCE($4::boolean, contact_phone_us_shape),
+         phone_encrypted = CASE WHEN $4::boolean IS NULL THEN phone_encrypted ELSE $6 END,
+         phone_blind_index = CASE WHEN $4::boolean IS NULL THEN phone_blind_index ELSE $7 END,
+         preferred_language = COALESCE($5, preferred_language),
+         updated_at = NOW()
+       WHERE id = $1${contactRead.encrypted ? ' AND deleted_at IS NULL' : ''}
+       RETURNING id, first_name, last_name, ${contactRead.project(['email', 'phone'])}, preferred_language`),
       [req.user.id, first_name || null, last_name || null,
-        contact ? contact.phone : null, preferred_language || null,
+        contactWrite.optionalPhone(contact), preferred_language || null,
         contact ? contact.phone_encrypted : null,
         contact ? contact.phone_blind_index : null]
     );

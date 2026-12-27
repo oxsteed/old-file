@@ -7,6 +7,7 @@ const logger = require('../utils/logger');
 const crypto = require('crypto');
 const { hashLowEntropyCode, lowEntropyCodeCandidates } = require('../security/bearerTokens');
 const { userContactColumns } = require('../security/contactFields');
+const { contactWrite } = require('../security/userContactWriteMode');
 
 const client = process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN
   ? twilio(process.env.TWILIO_ACCOUNT_SID, process.env.TWILIO_AUTH_TOKEN)
@@ -381,12 +382,16 @@ async function verifyPhoneWithOTP(userId, otp) {
     // phone_number together, dual-written through the helper.
     const contact = userContactColumns(userId, { phone: phone_number });
     await pool.query(
-      `UPDATE users
+      contactWrite.choose(`UPDATE users
        SET phone = $1, phone_number = $1,
            phone_encrypted = $3, phone_blind_index = $4,
            phone_verified = TRUE, phone_verified_at = CURRENT_TIMESTAMP
-       WHERE id = $2`,
-      [contact.phone, userId, contact.phone_encrypted, contact.phone_blind_index]
+       WHERE id = $2`, `UPDATE users
+       SET contact_phone_us_shape = $5, phone_number = $1,
+           phone_encrypted = $3, phone_blind_index = $4,
+           phone_verified = TRUE, phone_verified_at = CURRENT_TIMESTAMP
+       WHERE id = $2`),
+      [contact.phone, userId, contact.phone_encrypted, contact.phone_blind_index, ...contactWrite.extra([contactWrite.value(contact, 'phone')])]
     );
 
     logger.info('Phone number verified', { userId, maskedPhone: maskPhoneNumber(phone_number) });

@@ -43,6 +43,7 @@ const { normalizeStoredPublicUrl } = require('../utils/storage');
 const { issueBearerToken, bearerTokenCandidates, isStoredBearerHash } = require('../security/bearerTokens');
 const { blindIndex } = require('../utils/blindIndex');
 const { generateUserId, userContactColumns } = require('../security/contactFields');
+const { contactWrite } = require('../security/userContactWriteMode');
 const { userContactRead: contactRead, authUserProjection } = require('../security/userContactRead');
 const { liftExpiredSuspension } = require('../utils/suspension');
 const {
@@ -1878,7 +1879,7 @@ async function verifyRegistrationOTP(req, res) {
     });
     const userResult = await withTransaction(pool, async (client) => {
       const result = await client.query(
-        `INSERT INTO users (
+        contactWrite.choose(`INSERT INTO users (
            email, password_hash, first_name, last_name, phone, zip_code, city, state, address_line1,
            country, preferred_currency,
            role, age_confirmed, email_verified,
@@ -1896,9 +1897,27 @@ async function verifyRegistrationOTP(req, res) {
            $18,$19,$20,
            'onboarding_complete', TRUE, TRUE, TRUE, TRUE,
            TRUE, 'tier1', $22, $23, $24, $25, $26, $27, $28
-         ) RETURNING ${authUserProjection()}`,
+         ) RETURNING ${authUserProjection()}`, `INSERT INTO users (
+           is_internal_contact_domain, password_hash, first_name, last_name, contact_phone_us_shape, zip_code, city, state, address_line1,
+           country, preferred_currency,
+           role, age_confirmed, email_verified,
+           terms_accepted_at, terms_version, terms_acceptance_ip, terms_acceptance_ua, referral_code,
+           trial_started_at, trial_ends_at, referred_by,
+           onboarding_status, onboarding_completed, profile_completed, tier_selected, terms_accepted,
+           contact_completed, membership_tier, default_mode, signup_device_fingerprint,
+           email_blind_index, phone_blind_index,
+           id, email_encrypted, phone_encrypted
+         ) VALUES (
+           $1,$2,$3,$4,$5,$6,$7,$8,$9,
+           $10,$11,
+           $21,$12,true,
+           $13,$14,$15,$16,$17,
+           $18,$19,$20,
+           'onboarding_complete', TRUE, TRUE, TRUE, TRUE,
+           TRUE, 'tier1', $22, $23, $24, $25, $26, $27, $28
+         ) RETURNING ${authUserProjection()}`),
         [
-          contact.email, pending.password_hash, pending.first_name, pending.last_name, contact.phone, pending.zip_code,
+          contactWrite.value(contact, 'email'), pending.password_hash, pending.first_name, pending.last_name, contactWrite.value(contact, 'phone'), pending.zip_code,
           cityU, stateU, addr1,
           countryU, preferredCurrency,
           pending.age_confirmed,
@@ -2536,9 +2555,9 @@ async function updateProfile(req, res) {
       ? userContactColumns(req.user.id, { phone })
       : null;
     const setFragments = [
-      'phone = COALESCE($1, phone)',
-      'phone_encrypted = CASE WHEN $1::text IS NULL THEN phone_encrypted ELSE $4 END',
-      'phone_blind_index = CASE WHEN $1::text IS NULL THEN phone_blind_index ELSE $5 END',
+      contactWrite.choose('phone = COALESCE($1, phone)', 'contact_phone_us_shape = COALESCE($1::boolean, contact_phone_us_shape)'),
+      contactWrite.choose('phone_encrypted = CASE WHEN $1::text IS NULL THEN phone_encrypted ELSE $4 END', 'phone_encrypted = CASE WHEN $1::boolean IS NULL THEN phone_encrypted ELSE $4 END'),
+      contactWrite.choose('phone_blind_index = CASE WHEN $1::text IS NULL THEN phone_blind_index ELSE $5 END', 'phone_blind_index = CASE WHEN $1::boolean IS NULL THEN phone_blind_index ELSE $5 END'),
       'display_name_preference = COALESCE($2, display_name_preference)',
       'preferred_language = COALESCE($3, preferred_language)',
     ];
@@ -2546,7 +2565,7 @@ async function updateProfile(req, res) {
       setFragments.push('phone_verified = FALSE', 'phone_verified_at = NULL');
     }
     const updateParams = [
-      contact ? contact.phone : null, pref || null, preferredLang || null,
+      contactWrite.optionalPhone(contact), pref || null, preferredLang || null,
       contact ? contact.phone_encrypted : null,
       contact ? contact.phone_blind_index : null,
     ];
@@ -2890,7 +2909,7 @@ async function confirmEmailChange(req, res, next) {
         // pending state so neither link can be replayed.
         const contact = userContactColumns(req.user.id, { email: user.pending_email });
         await client.query(
-          `UPDATE users
+          contactWrite.choose(`UPDATE users
            SET email = $1,
                email_encrypted = $4,
                email_blind_index = $3,
@@ -2902,8 +2921,20 @@ async function confirmEmailChange(req, res, next) {
                email_change_old_confirmed_at = NULL,
                email_change_new_confirmed_at = NULL,
                updated_at = NOW()
-           WHERE id = $2`,
-          [contact.email, req.user.id, contact.email_blind_index, contact.email_encrypted],
+           WHERE id = $2`, `UPDATE users
+           SET is_internal_contact_domain = $1,
+               email_encrypted = $4,
+               email_blind_index = $3,
+               email_verified = TRUE,
+               pending_email = NULL,
+               email_change_old_token = NULL,
+               email_change_new_token = NULL,
+               email_change_requested_at = NULL,
+               email_change_old_confirmed_at = NULL,
+               email_change_new_confirmed_at = NULL,
+               updated_at = NOW()
+           WHERE id = $2`),
+          [contactWrite.value(contact, 'email'), req.user.id, contact.email_blind_index, contact.email_encrypted],
         );
         return { applied: true, oldEmail: user.email, newEmail: user.pending_email };
       }

@@ -1,6 +1,7 @@
 'use strict';
 
 const { userContactRead: contactRead, authUserProjection } = require('../security/userContactRead');
+const { contactWrite } = require('../security/userContactWriteMode');
 const bcrypt = require('bcrypt');
 const crypto = require('crypto');
 const pool = require('../db');
@@ -303,14 +304,20 @@ async function acceptInvitation({ email, proof, verificationCode, userId = null,
         email: normalized, phone: account.phone || null,
       });
       const inserted = await client.query(
-        `INSERT INTO users (email, password_hash, first_name, last_name, phone, role, email_verified,
+        contactWrite.choose(`INSERT INTO users (email, password_hash, first_name, last_name, phone, role, email_verified,
            age_confirmed, terms_accepted_at, terms_version, onboarding_status, onboarding_completed,
            profile_completed, tier_selected, terms_accepted, contact_completed, membership_tier,
            trial_started_at, trial_ends_at, default_mode, country, preferred_currency,
            id, email_encrypted, email_blind_index, phone_encrypted, phone_blind_index)
          VALUES ($1,$2,$3,$4,$5,'customer',TRUE,TRUE,NOW(),$6,'onboarding_complete',TRUE,TRUE,TRUE,TRUE,TRUE,'tier1',$7,$8,'customer',$9,$10,$11,$12,$13,$14,$15)
-         RETURNING ${authUserProjection()}`,
-        [contact.email, passwordHash, firstName, lastName, contact.phone, TERMS_CONFIG?.terms_of_service?.version || '2026-03-20', trial_started_at, trial_ends_at, account.country || 'US', account.preferredCurrency || 'USD',
+         RETURNING ${authUserProjection()}`, `INSERT INTO users (is_internal_contact_domain, password_hash, first_name, last_name, contact_phone_us_shape, role, email_verified,
+           age_confirmed, terms_accepted_at, terms_version, onboarding_status, onboarding_completed,
+           profile_completed, tier_selected, terms_accepted, contact_completed, membership_tier,
+           trial_started_at, trial_ends_at, default_mode, country, preferred_currency,
+           id, email_encrypted, email_blind_index, phone_encrypted, phone_blind_index)
+         VALUES ($1,$2,$3,$4,$5,'customer',TRUE,TRUE,NOW(),$6,'onboarding_complete',TRUE,TRUE,TRUE,TRUE,TRUE,'tier1',$7,$8,'customer',$9,$10,$11,$12,$13,$14,$15)
+         RETURNING ${authUserProjection()}`),
+        [contactWrite.value(contact, 'email'), passwordHash, firstName, lastName, contactWrite.value(contact, 'phone'), TERMS_CONFIG?.terms_of_service?.version || '2026-03-20', trial_started_at, trial_ends_at, account.country || 'US', account.preferredCurrency || 'USD',
           contact.id, contact.email_encrypted, contact.email_blind_index,
           contact.phone_encrypted, contact.phone_blind_index],
       );

@@ -43,6 +43,9 @@ async function runWithPool(pool, options, env = process.env) {
 
 async function main(argv, env = process.env) {
   const options = parseArgs(argv);
+  if (require('../security/userContactWriteMode').contactWrite.encrypted) {
+    const err = new Error('contact_readiness_legacy_proof_retired'); err.code = 'contact_readiness_legacy_proof_retired'; throw err;
+  }
   // An explicitly configured target is mandatory. Do not use ambient libpq
   // host defaults or implicit sockets; shared app TLS builder is reused.
   if (!String(env.DATABASE_URL || '').trim()) { const err = new Error('contact_readiness_database_url_required'); err.code = 'contact_readiness_database_url_required'; throw err; }

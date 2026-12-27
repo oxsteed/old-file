@@ -33,6 +33,7 @@ const {
 const { hashBearerToken, BEARER_TOKEN_SURFACES } = require('../security/bearerTokens');
 const { blindIndex } = require('../utils/blindIndex');
 const { encryptBookingUpdateEmail, userContactColumns } = require('../security/contactFields');
+const { contactWrite } = require('../security/userContactWriteMode');
 
 const V1_SQL_PATTERN = '^[0-9a-fA-F]{32}:[0-9a-fA-F]{32}:';
 
@@ -681,7 +682,7 @@ async function sweepPlaintextSecrets(db, { batchSize, maxBatches, delayMs, dryRu
   // and the tombstone must never be re-encrypted. Plaintext columns
   // stay for dual-read until leg 2; this surface reaching zero is the
   // backfill proof leg 2 needs, not a plaintext-drop proof by itself.
-  {
+  if (!contactWrite.encrypted) {
     const where = `(deleted_at IS NULL AND (
       (email IS NOT NULL AND email <> ''
         AND (email_encrypted IS NULL OR email_blind_index IS NULL))
@@ -765,12 +766,12 @@ async function sweepPlaintextSecrets(db, { batchSize, maxBatches, delayMs, dryRu
              WHERE email IS NOT NULL AND email <> '')
           + (SELECT COUNT(*)::int FROM booking_link_deliveries
              WHERE delivered_to_email IS NOT NULL AND delivered_to_email <> '')) AS contact_encryption,
-         (SELECT COUNT(*)::int FROM users
+         ${contactWrite.choose(`(SELECT COUNT(*)::int FROM users
            WHERE deleted_at IS NULL AND (
              (email IS NOT NULL AND email <> ''
                AND (email_encrypted IS NULL OR email_blind_index IS NULL))
              OR (phone IS NOT NULL AND phone <> ''
-               AND (phone_encrypted IS NULL OR phone_blind_index IS NULL)))) AS user_contact_blind_indexes`,
+               AND (phone_encrypted IS NULL OR phone_blind_index IS NULL))))`, 'NULL::int')} AS user_contact_blind_indexes`,
       [V1_SQL_PATTERN]);
     surfaces.ccpaExports.remainingPlaintext = counts.rows[0].ccpa;
     surfaces.pushTokens.remainingPlaintext = counts.rows[0].push;
@@ -807,10 +808,16 @@ async function sweepPlaintextSecrets(db, { batchSize, maxBatches, delayMs, dryRu
     surfaces.userContactBlindIndexes.remainingPlaintext = surfaces.userContactBlindIndexes.converted;
   }
 
+  if (contactWrite.encrypted) {
+    surfaces.userContactBlindIndexes.remainingPlaintext = null;
+    surfaces.userContactBlindIndexes.retiredLegacyProof = true;
+  }
   const converted = Object.values(surfaces).reduce((n, x) => n + x.converted, 0);
   const errors = Object.values(surfaces).reduce((n, x) => n + x.errors, 0);
-  const remainingPlaintext = Object.values(surfaces).reduce((n, x) => n + x.remainingPlaintext, 0);
-  return { surfaces, converted, errors, remainingPlaintext, zeroPlaintext: remainingPlaintext === 0 };
+  const remainingKnownPlaintext = Object.values(surfaces).reduce((n, x) => n + (x.remainingPlaintext ?? 0), 0);
+  const remainingPlaintext = contactWrite.encrypted ? null : remainingKnownPlaintext;
+  return { surfaces, converted, errors, remainingPlaintext, zeroPlaintext: remainingPlaintext === 0,
+    ...(contactWrite.encrypted ? { proofIncomplete: true, remainingKnownPlaintext } : {}) };
 }
 
 async function recordRun(db, run) {

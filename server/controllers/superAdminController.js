@@ -1,4 +1,5 @@
 const { userContactRead: contactRead } = require('../security/userContactRead');
+const { contactWrite } = require('../security/userContactWriteMode');
 const { reinstateStrictUserContact } = require('../security/userContactRestoration');
 const db = require('../db');
 const { tableExists, columnExists, probeSchema, userIdEq, ACTIVE_JOB_STATUS_SQL_IN } = require('../utils/schemaProbe');
@@ -1732,7 +1733,7 @@ exports.createUser = async (req, res) => {
     const membershipTier      = isHelper ? 'tier1' : null;
 
     const contact = userContactColumns(generateUserId(), { email: normalizedEmail });
-    const { rows } = await db.query(`
+    const { rows } = await db.query(contactWrite.choose(`
       INSERT INTO users (first_name, last_name, email, password_hash, role,
                          is_active, email_verified,
                          onboarding_completed, onboarding_status,
@@ -1744,7 +1745,19 @@ exports.createUser = async (req, res) => {
               $8,
               NOW(), NOW(), $9, $10, $11)
       RETURNING id, first_name, last_name, ${contactRead.project(['email'])}, role, is_active, email_verified, created_at
-    `, [first_name.trim(), last_name.trim(), contact.email, passwordHash, role,
+    `, `
+      INSERT INTO users (first_name, last_name, is_internal_contact_domain, password_hash, role,
+                         is_active, email_verified,
+                         onboarding_completed, onboarding_status,
+                         membership_tier,
+                         created_at, updated_at,
+                         id, email_encrypted, email_blind_index, contact_phone_us_shape)
+      VALUES ($1, $2, $3, $4, $5, true, true,
+              $6, $7,
+              $8,
+              NOW(), NOW(), $9, $10, $11, FALSE)
+      RETURNING id, first_name, last_name, ${contactRead.project(['email'])}, role, is_active, email_verified, created_at
+    `), [first_name.trim(), last_name.trim(), contactWrite.value(contact, 'email'), passwordHash, role,
         onboardingCompleted, onboardingStatus, membershipTier,
         contact.id, contact.email_encrypted, contact.email_blind_index]);
 
@@ -5331,8 +5344,10 @@ exports.updateUserProfile = async (req, res) => {
     if (contact && updates.email !== undefined) updates.email = contact.email;
     if (contact && updates.phone !== undefined) updates.phone = contact.phone;
 
-    const setClauses = Object.keys(updates).map((k, i) => `${k} = $${i + 1}`);
-    const vals = [...Object.values(updates)];
+    const setClauses = Object.keys(updates).map((k, i) =>
+      `${k === 'email' || k === 'phone' ? contactWrite.field(k) : k} = $${i + 1}`);
+    const vals = Object.entries(updates).map(([k,v]) =>
+      k === 'email' || k === 'phone' ? contactWrite.value(contact,k) : v);
     if (contact && updates.email !== undefined) {
       setClauses.push(`email_encrypted = $${vals.length + 1}`);
       vals.push(contact.email_encrypted);

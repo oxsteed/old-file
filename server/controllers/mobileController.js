@@ -1,4 +1,5 @@
 const { userContactRead: contactRead, authUserProjection } = require('../security/userContactRead');
+const { contactWrite } = require('../security/userContactWriteMode');
 const pool = require('../db');
 const AppError = require('../utils/appError');
 const promoRedemption = require('../services/promoRedemptionService');
@@ -1066,7 +1067,7 @@ exports.updateMobileProfile = async (req, res, next) => {
     // an omitted phone keeps the existing representations.
     const contact = phone ? userContactColumns(req.user.id, { phone }) : null;
     const { rows: [updated] } = await client.query(
-      `UPDATE users
+      contactWrite.choose(`UPDATE users
           SET phone = CASE WHEN $1::text IS NULL THEN phone ELSE $1 END,
               phone_encrypted = CASE WHEN $1::text IS NULL THEN phone_encrypted ELSE $9 END,
               phone_blind_index = CASE WHEN $1::text IS NULL THEN phone_blind_index ELSE $10 END,
@@ -1078,9 +1079,21 @@ exports.updateMobileProfile = async (req, res, next) => {
               zip_code = CASE WHEN $7::text IS NULL THEN zip_code ELSE $7 END,
               updated_at = NOW()
         WHERE id = $8
-        RETURNING ${authUserProjection()}`,
+        RETURNING ${authUserProjection()}`, `UPDATE users
+          SET contact_phone_us_shape = CASE WHEN $1::boolean IS NULL THEN contact_phone_us_shape ELSE $1 END,
+              phone_encrypted = CASE WHEN $1::boolean IS NULL THEN phone_encrypted ELSE $9 END,
+              phone_blind_index = CASE WHEN $1::boolean IS NULL THEN phone_blind_index ELSE $10 END,
+              preferred_language = CASE WHEN $2::text IS NULL THEN preferred_language ELSE $2 END,
+              country = CASE WHEN $3::text IS NULL THEN country ELSE $3 END,
+              address_line1 = CASE WHEN $4::text IS NULL THEN address_line1 ELSE $4 END,
+              city = CASE WHEN $5::text IS NULL THEN city ELSE $5 END,
+              state = CASE WHEN $6::text IS NULL THEN state ELSE $6 END,
+              zip_code = CASE WHEN $7::text IS NULL THEN zip_code ELSE $7 END,
+              updated_at = NOW()
+        WHERE id = $8
+        RETURNING ${authUserProjection()}`),
       [
-        contact ? contact.phone : null,
+        contactWrite.optionalPhone(contact),
         preferredLanguage === undefined ? null : preferredLanguage,
         country === undefined ? null : country,
         addressLine1 === undefined ? null : addressLine1,

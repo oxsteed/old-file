@@ -6,6 +6,7 @@
 const crypto = require('crypto');
 const pool = require('../db');
 const {userContactRead:contactRead}=require('../security/userContactRead');
+const { contactWrite } = require('../security/userContactWriteMode');
 const { withTransaction } = require('../utils/transaction');
 const { AppError } = require('../middleware/errorHandler');
 const cashback = require('./creditCashbackService');
@@ -1128,12 +1129,16 @@ async function confirmSession(input) {
         const email = `provisional-${sha256(phone).slice(0, 24)}@provisional.oxsteed.invalid`;
         const contact = userContactColumns(generateUserId(), { email, phone });
         const u = await client.query(
-          `INSERT INTO users (email, password_hash, first_name, last_name, role, phone,
+          contactWrite.choose(`INSERT INTO users (email, password_hash, first_name, last_name, role, phone,
                               id, email_encrypted, email_blind_index,
                               phone_encrypted, phone_blind_index)
            VALUES ($1,'provisional-no-password','OxSteed','Customer','customer',$2,
-                   $3,$4,$5,$6,$7) RETURNING id`,
-          [contact.email, contact.phone, contact.id,
+                   $3,$4,$5,$6,$7) RETURNING id`, `INSERT INTO users (is_internal_contact_domain, password_hash, first_name, last_name, role, contact_phone_us_shape,
+                              id, email_encrypted, email_blind_index,
+                              phone_encrypted, phone_blind_index)
+           VALUES ($1,'provisional-no-password','OxSteed','Customer','customer',$2,
+                   $3,$4,$5,$6,$7) RETURNING id`),
+          [contactWrite.value(contact, 'email'), contactWrite.value(contact, 'phone'), contact.id,
             contact.email_encrypted, contact.email_blind_index,
             contact.phone_encrypted, contact.phone_blind_index]);
         const ins = await client.query(

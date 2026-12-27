@@ -1,5 +1,6 @@
 // server/controllers/helperRegistrationController.js
 const { userContactRead: contactRead } = require('../security/userContactRead');
+const { contactWrite } = require('../security/userContactWriteMode');
 const crypto = require('crypto');
 const { bodyTokens } = require('../utils/authCookies');
 const { insertSession, setIssuedSessionCookies } = require('../utils/sessionIssuance');
@@ -376,7 +377,7 @@ async function verifyOTP(req, res) {
         email: reg.email, phone: reg.phone || null,
       });
 
-      const userResult = await client.query(`
+      const userResult = await client.query(contactWrite.choose(`
         INSERT INTO users (email, password_hash, first_name, last_name, phone, zip_code,
                            city, state, address_line1, country, preferred_currency,
                            role, email_verified, onboarding_status, onboarding_completed,
@@ -390,8 +391,22 @@ async function verifyOTP(req, res) {
                 $13, $14, $15, $16,
                 $17, $18, $19, $20, $21, $22, $23, $24)
         RETURNING id
-      `, [contact.email, reg.password_hash, reg.first_name, reg.last_name,
-          contact.phone, reg.zip_code || null,
+      `, `
+        INSERT INTO users (is_internal_contact_domain, password_hash, first_name, last_name, contact_phone_us_shape, zip_code,
+                           city, state, address_line1, country, preferred_currency,
+                           role, email_verified, onboarding_status, onboarding_completed,
+                           membership_tier, profile_completed, tier_selected, terms_accepted, contact_completed,
+                           terms_accepted_at, terms_version, terms_acceptance_ip, terms_acceptance_ua,
+                           trial_started_at, trial_ends_at, signup_device_fingerprint,
+                           email_blind_index, phone_blind_index,
+                           id, email_encrypted, phone_encrypted)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'helper', true, 'verified_pending_onboarding', FALSE,
+                'tier1', FALSE, TRUE, TRUE, $12,
+                $13, $14, $15, $16,
+                $17, $18, $19, $20, $21, $22, $23, $24)
+        RETURNING id
+      `), [contactWrite.value(contact, 'email'), reg.password_hash, reg.first_name, reg.last_name,
+          contactWrite.value(contact, 'phone'), reg.zip_code || null,
           cityU, stateU, addr1, countryU, preferredCurrency,
           Boolean(reg.phone && reg.zip_code),
           reg.terms_accepted_at, reg.terms_version, reg.terms_acceptance_ip || null, reg.terms_acceptance_ua || null,
@@ -564,7 +579,7 @@ async function submitOnboardingProfile(req, res) {
 
     // Update contact fields on users table (no bio/skills - those live in helper_profiles)
     const contact = userContactColumns(userId, { phone });
-    const { rowCount } = await pool.query(`
+    const { rowCount } = await pool.query(contactWrite.choose(`
       UPDATE users SET
         phone             = $1,
         phone_encrypted   = $7,
@@ -577,7 +592,20 @@ async function submitOnboardingProfile(req, res) {
         onboarding_status = CASE WHEN onboarding_status = 'verified_pending_onboarding'
                                  THEN 'onboarding_in_progress' ELSE onboarding_status END
       WHERE id = $5 AND (role = 'helper' OR $6::boolean)
-    `, [contact.phone, city, state, zip_code, userId, approved,
+    `, `
+      UPDATE users SET
+        contact_phone_us_shape = $1,
+        phone_encrypted   = $7,
+        phone_blind_index = $8,
+        city              = $2,
+        state             = $3,
+        zip_code          = $4,
+        profile_completed = true,
+        contact_completed = true,
+        onboarding_status = CASE WHEN onboarding_status = 'verified_pending_onboarding'
+                                 THEN 'onboarding_in_progress' ELSE onboarding_status END
+      WHERE id = $5 AND (role = 'helper' OR $6::boolean)
+    `), [contactWrite.value(contact, 'phone'), city, state, zip_code, userId, approved,
         contact.phone_encrypted, contact.phone_blind_index]);
     if (!rowCount) return res.status(404).json({ error: 'Helper not found' });
 

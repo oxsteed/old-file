@@ -6,6 +6,7 @@
 const { keyringStatus, validateKeyringOrThrow, decryptValue, classifyCiphertext } = require('../utils/encryptionKeyring');
 const { blindIndex, blindIndexKeySource } = require('../utils/blindIndex');
 const { normalizeEmail, normalizePhone, userContactBlindIndexes } = require('../security/contactFields');
+const { contactWrite } = require('../security/userContactWriteMode');
 const { auditUserContactRows } = require('../security/userContactReadAudit');
 
 const VERSION = 'users-contact-readiness-v1';
@@ -86,6 +87,7 @@ function contactCensusProblems(total) {
 }
 
 async function verifyUserContactReadiness(pool, { sweepRunId, env = process.env, batchSize } = {}) {
+  if (contactWrite.encrypted) throw fail('contact_readiness_legacy_proof_retired');
   const id = sweepId(sweepRunId);
   const limit = size(batchSize);
   const keys = explicitContactKeyState(env);
@@ -182,6 +184,7 @@ function verifiedReindexCandidate(row, env) {
 }
 
 async function reindexVerifiedUserContactBatch(db, { afterId = null, batchSize, apply = false, env = process.env } = {}) {
+  if (contactWrite.encrypted) throw fail('contact_readiness_legacy_proof_retired');
   requireSafe(afterId === null || (typeof afterId === 'string' && UUID_RE.test(afterId)), 'contact_readiness_batch_cursor_invalid');
   requireSafe(typeof apply === 'boolean', 'contact_readiness_reindex_mode_invalid');
   const limit = size(batchSize);

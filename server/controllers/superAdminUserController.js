@@ -15,6 +15,7 @@
  */
 
 const { userContactRead: contactRead } = require('../security/userContactRead');
+const { contactWrite } = require('../security/userContactWriteMode');
 const { likeContains } = require('../utils/likeEscape');
 const REGIONAL_CONTACT = [{alias:'u',prefix:'user',fields:{email:'email'},deleted:'null'}];
 const bcrypt = require('bcrypt');
@@ -393,7 +394,7 @@ exports.createUserFull = async (req, res) => {
       email: normalizedEmail, phone: phone || null,
     });
     const result = await withTransaction(db, async (client) => {
-      const { rows } = await client.query(`
+      const { rows } = await client.query(contactWrite.choose(`
         INSERT INTO users (
           first_name, last_name, email, password_hash,
           phone, city, state, zip_code, country, preferred_currency,
@@ -424,9 +425,40 @@ exports.createUserFull = async (req, res) => {
                   default_mode, logistics_role, membership_tier, subscription_status, is_active,
                   country, preferred_currency,
                   created_at
-      `, [
-        first_name.trim(), last_name.trim(), contact.email, passwordHash,
-        contact.phone, city || null, normalizedState, zip_code || null, country, preferredCurrency,
+      `, `
+        INSERT INTO users (
+          first_name, last_name, is_internal_contact_domain, password_hash,
+          contact_phone_us_shape, city, state, zip_code, country, preferred_currency,
+          default_mode, logistics_role,
+          role, membership_tier, subscription_status,
+          email_verified, is_verified, background_check_passed,
+          is_active,
+          onboarding_completed, onboarding_status,
+          contact_completed, profile_completed, terms_accepted,
+          created_at, updated_at,
+          id, email_encrypted, email_blind_index,
+          phone_encrypted, phone_blind_index
+        ) VALUES (
+          $1, $2, $3, $4,
+          $5, $6, $7, $8, $9, $10,
+          $11, $12,
+          $13, $14, $15,
+          $16, $17, $18,
+          TRUE,
+          -- ADM-062: the legal acceptance record must reflect reality. The
+          -- user never accepted the Terms; the admin supplied profile data
+          -- but onboarding is not complete until the user finishes it.
+          FALSE, 'onboarding_in_progress',
+          TRUE, TRUE, FALSE,
+          NOW(), NOW(), $19, $20, $21, $22, $23
+        )
+        RETURNING id, first_name, last_name, ${contactRead.project(['email'])}, role,
+                  default_mode, logistics_role, membership_tier, subscription_status, is_active,
+                  country, preferred_currency,
+                  created_at
+      `), [
+        first_name.trim(), last_name.trim(), contactWrite.value(contact, 'email'), passwordHash,
+        contactWrite.value(contact, 'phone'), city || null, normalizedState, zip_code || null, country, preferredCurrency,
         resolvedDefaultMode, resolvedLogisticsRole, resolvedRole, tier, subscription_status,
         // ADM-176: born unverified unless an in-person attestation in this
         // request verified the type; verification workflows set these flags.
@@ -753,16 +785,19 @@ exports.editUserFull = async (req, res) => {
 
         if (oldNorm === newNorm) continue;
 
-        updates.push(`${f.column} = $${p++}`);
-        values.push(writeVal);
         // D-3100: email/phone writes dual-write ciphertext + blind
         // index from the single helper, in the same statement.
         if (f.key === 'email' || f.key === 'phone') {
           const contact = userContactColumns(userId, { [f.key]: writeVal });
+          updates.push(`${contactWrite.field(f.key)} = $${p++}`);
+          values.push(contactWrite.encrypted ? contactWrite.value(contact,f.key) : writeVal);
           updates.push(`${f.key}_encrypted = $${p++}`);
           values.push(contact[`${f.key}_encrypted`]);
           updates.push(`${f.key}_blind_index = $${p++}`);
           values.push(contact[`${f.key}_blind_index`]);
+        } else {
+          updates.push(`${f.column} = $${p++}`);
+          values.push(writeVal);
         }
         changes.push({
           field:     f.key,

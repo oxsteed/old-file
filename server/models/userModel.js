@@ -1,4 +1,5 @@
 const { userContactRead: contactRead, authUserProjection } = require('../security/userContactRead');
+const { contactWrite } = require('../security/userContactWriteMode');
 const db      = require('../db');
 const bcrypt = require('bcrypt');
 const { ROLES } = require('../constants/roles');
@@ -147,7 +148,7 @@ exports.create = async ({
   const contact = userContactColumns(generateUserId(), { email, phone: phone ?? null });
 
   const { rows } = await db.query(
-    `INSERT INTO users (
+    contactWrite.choose(`INSERT INTO users (
        email, password_hash, first_name, last_name,
        role, phone, last_known_ip_hash,
        preferred_language,
@@ -157,14 +158,24 @@ exports.create = async ({
      )
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
      RETURNING id, ${contactRead.project(['email'])}, first_name, last_name,
-               role, created_at, email_verified`,
+               role, created_at, email_verified`, `INSERT INTO users (
+       is_internal_contact_domain, password_hash, first_name, last_name,
+       role, contact_phone_us_shape, last_known_ip_hash,
+       preferred_language,
+       email_verify_token, email_verify_expires,
+       email_blind_index, phone_blind_index,
+       id, email_encrypted, phone_encrypted
+     )
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
+     RETURNING id, ${contactRead.project(['email'])}, first_name, last_name,
+               role, created_at, email_verified`),
     [
-      contact.email,
+      contactWrite.value(contact, 'email'),
       passwordHash,
       firstName.trim(),
       lastName.trim(),
       role,
-      contact.phone,
+      contactWrite.value(contact, 'phone'),
       ipHash,
       language,
       storedVerifyToken,

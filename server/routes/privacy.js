@@ -1,5 +1,6 @@
 const { privacyInvoiceExportQuery } = require('../services/privacyInvoiceExportQuery');
 const { userContactRead: contactRead } = require('../security/userContactRead');
+const { contactWrite } = require('../security/userContactWriteMode');
 const express = require('express');
 const router = express.Router();
 const archiver = require('archiver');
@@ -691,11 +692,11 @@ router.delete('/delete-account', strictLimiter, authenticate, requireSensitiveRe
     const baseSets = [
       "first_name   = 'Deleted'",
       "last_name    = 'User'",
-      "email        = CONCAT('deleted_', id::text, '@oxsteed.removed')",
+      contactWrite.choose("email        = CONCAT('deleted_', id::text, '@oxsteed.removed')", 'is_internal_contact_domain = NULL'),
       // D-3103: erasure nulls ciphertext + blind indexes.
       'email_encrypted = NULL',
       'email_blind_index = NULL',
-      'phone        = NULL',
+      contactWrite.choose('phone        = NULL','contact_phone_us_shape = FALSE'),
       'phone_number = NULL',
       'phone_e164   = NULL',
       'phone_encrypted = NULL',

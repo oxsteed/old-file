@@ -1,6 +1,7 @@
 'use strict';
 
 const { userContactRead: contactRead } = require('../../security/userContactRead');
+const { contactWrite } = require('../../security/userContactWriteMode');
 const bcrypt = require('bcrypt');
 const crypto = require('crypto');
 const pool = require('../../db');
@@ -274,14 +275,20 @@ async function acceptInvitation({ email, proof, verificationCode, userId = null,
       }
       const contact = userContactColumns(generateUserId(), { email: normalized });
       const inserted = await client.query(
-        `INSERT INTO users (email, password_hash, first_name, last_name, role, email_verified,
+        contactWrite.choose(`INSERT INTO users (email, password_hash, first_name, last_name, role, email_verified,
            age_confirmed, terms_accepted_at, terms_version, onboarding_status, onboarding_completed,
            profile_completed, tier_selected, terms_accepted, contact_completed, membership_tier,
            trial_started_at, trial_ends_at, default_mode, country, preferred_currency, didit_enforcement_required,
            id, email_encrypted, email_blind_index)
          VALUES ($1,$2,$3,$4,'customer',TRUE,TRUE,NOW(),$5,'onboarding_complete',TRUE,TRUE,TRUE,TRUE,TRUE,'tier1',$6,$7,'customer',$8,$9,TRUE,$10,$11,$12)
-         RETURNING ${contactRead.encrypted ? 'id, ' + contactRead.project(['email']) : '*'}`,
-        [contact.email, passwordHash, firstName, lastName, TERMS_CONFIG?.terms_of_service?.version || '2026-03-20', trial_started_at, trial_ends_at, account.country || 'US', account.preferredCurrency || 'USD',
+         RETURNING ${contactRead.encrypted ? 'id, ' + contactRead.project(['email']) : '*'}`, `INSERT INTO users (is_internal_contact_domain, password_hash, first_name, last_name, role, email_verified,
+           age_confirmed, terms_accepted_at, terms_version, onboarding_status, onboarding_completed,
+           profile_completed, tier_selected, terms_accepted, contact_completed, membership_tier,
+           trial_started_at, trial_ends_at, default_mode, country, preferred_currency, didit_enforcement_required,
+           id, email_encrypted, email_blind_index, contact_phone_us_shape)
+         VALUES ($1,$2,$3,$4,'customer',TRUE,TRUE,NOW(),$5,'onboarding_complete',TRUE,TRUE,TRUE,TRUE,TRUE,'tier1',$6,$7,'customer',$8,$9,TRUE,$10,$11,$12, FALSE)
+         RETURNING ${contactRead.encrypted ? 'id, ' + contactRead.project(['email']) : '*'}`),
+        [contactWrite.value(contact, 'email'), passwordHash, firstName, lastName, TERMS_CONFIG?.terms_of_service?.version || '2026-03-20', trial_started_at, trial_ends_at, account.country || 'US', account.preferredCurrency || 'USD',
           contact.id, contact.email_encrypted, contact.email_blind_index],
       );
       user = contactRead.hydrate(inserted.rows[0], ['email'], { matchedEmail: normalized });
