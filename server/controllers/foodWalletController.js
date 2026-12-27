@@ -950,85 +950,107 @@ exports.createMyWalletLoadRequest = async (req, res, next) => {
       restaurantId,
       amountCents,
     });
-    let requestRow = null;
-    let replayed = false;
-    const existingResult = await pool.query(
-      `SELECT *
-         FROM food_customer_wallet_load_requests
-        WHERE restaurant_id = $1 AND idempotency_key = $2
-        LIMIT 1`,
-      [restaurantId, idempotencyKey]
-    );
-    if (existingResult.rows[0]) {
-      assertWalletLoadRequestReplayMatches(existingResult.rows[0], {
-        customerId: req.user.id,
-        amountCents,
-        currencyCode: normalizeCurrency(restaurant.currency_code),
-      });
-      requestRow = existingResult.rows[0];
-      replayed = true;
-    } else {
-      // Phase 5 trial-tier cap: block NEW credit requests when a
-      // reserve-less restaurant is at capacity (409
-      // restaurant_credit_at_capacity). Reserve restaurants skip this
-      // entirely (Phase 4 governs them); idempotency replays above never
-      // block, so a retried request is not wedged by a later cap hit.
-      await assertTrialCapAllows(restaurantId);
-      const { rows } = await pool.query(
-        `INSERT INTO food_customer_wallet_load_requests
-         (restaurant_id, business_id, customer_id, requested_by_user_id,
-          amount_cents, currency_code, status, note, reference_id, idempotency_key,
-          correlation_id, request_ip, metadata, expires_at, proof_upload_id)
-       VALUES ($1,$2,$3,$3,$4,$5,'pending',$6,$7,$8,$8,$9,$10::jsonb,NOW() + INTERVAL '7 days',$11)
-       ON CONFLICT (restaurant_id, idempotency_key) WHERE idempotency_key IS NOT NULL
-       DO NOTHING
-       RETURNING *`,
-        [
-          restaurantId,
-          restaurant.business_id,
-          req.user.id,
-          amountCents,
-          normalizeCurrency(restaurant.currency_code),
-          note,
-          paymentReference || idempotencyKey,
-          idempotencyKey,
-          req.ip || null,
-          JSON.stringify({
-            source: 'customer_credit_request',
-            restaurantName: restaurant.display_name,
-            paymentReference,
-            proofAttachmentUrl,
-            ...(proofAttachmentUrl ? { proofUnverifiedLink: true } : {}),
-            hasProofUpload: Boolean(proofUploadId),
-            fundingMethod: normalizeString(req.body?.fundingMethod || req.body?.funding_method, 80),
-          }),
-          proofUploadId || null,
-        ]
-      );
-      requestRow = rows[0] || null;
-      if (!requestRow) {
-        const concurrentResult = await pool.query(
-          `SELECT *
-             FROM food_customer_wallet_load_requests
-            WHERE restaurant_id = $1 AND idempotency_key = $2
-            LIMIT 1`,
-          [restaurantId, idempotencyKey]
-        );
-        if (!concurrentResult.rows[0]) {
-          throw new AppError('Wallet load request could not be created', 409, 'wallet_load_request_conflict');
+    const createOrReplay = async (client) => {
+      // A proof can back exactly one request, even when two clients race.
+      // Validate its current owner/restaurant under lock before lookup/insert.
+      const proof=proofUploadId ? await foodWalletProofService.assertClaimableProof(client,{
+        proofId:proofUploadId,customerId:req.user.id,restaurantId,lock:true,
+      }):null;
+      const assertProofReplay = existing => {
+        if(String(existing.proof_upload_id||'').toLowerCase()!==String(proofUploadId||'').toLowerCase()) {
+          throw new AppError('Wallet load request idempotency conflict',409,'wallet_load_request_idempotency_conflict');
         }
-        assertWalletLoadRequestReplayMatches(concurrentResult.rows[0], {
+        if(proof && String(proof.request_id||'')!==String(existing.id)) {
+          throw new AppError('This receipt is already attached to another request',409,'proof_upload_in_use');
+        }
+      };
+      let requestRow = null;
+      let replayed = false;
+      const existingResult = await client.query(
+        `SELECT *
+           FROM food_customer_wallet_load_requests
+          WHERE restaurant_id = $1 AND idempotency_key = $2
+          LIMIT 1`,
+        [restaurantId, idempotencyKey]
+      );
+      if (existingResult.rows[0]) {
+        assertWalletLoadRequestReplayMatches(existingResult.rows[0], {
           customerId: req.user.id,
           amountCents,
           currencyCode: normalizeCurrency(restaurant.currency_code),
         });
-        requestRow = concurrentResult.rows[0];
+        assertProofReplay(existingResult.rows[0]);
+        requestRow = existingResult.rows[0];
         replayed = true;
+      } else {
+        // Phase 5 trial-tier cap: block NEW credit requests when a
+        // reserve-less restaurant is at capacity (409
+        // restaurant_credit_at_capacity). Reserve restaurants skip this
+        // entirely (Phase 4 governs them); idempotency replays above never
+        // block, so a retried request is not wedged by a later cap hit.
+        if(proof?.request_id!=null)throw new AppError('This receipt is already attached to another request',409,'proof_upload_in_use');
+        await assertTrialCapAllows(restaurantId);
+        const { rows } = await client.query(
+          `INSERT INTO food_customer_wallet_load_requests
+           (restaurant_id, business_id, customer_id, requested_by_user_id,
+            amount_cents, currency_code, status, note, reference_id, idempotency_key,
+            correlation_id, request_ip, metadata, expires_at, proof_upload_id)
+         VALUES ($1,$2,$3,$3,$4,$5,'pending',$6,$7,$8,$8,$9,$10::jsonb,NOW() + INTERVAL '7 days',$11)
+         ON CONFLICT (restaurant_id, idempotency_key) WHERE idempotency_key IS NOT NULL
+         DO NOTHING
+         RETURNING *`,
+          [
+            restaurantId,
+            restaurant.business_id,
+            req.user.id,
+            amountCents,
+            normalizeCurrency(restaurant.currency_code),
+            note,
+            paymentReference || idempotencyKey,
+            idempotencyKey,
+            req.ip || null,
+            JSON.stringify({
+              source: 'customer_credit_request',
+              restaurantName: restaurant.display_name,
+              paymentReference,
+              proofAttachmentUrl,
+              ...(proofAttachmentUrl ? { proofUnverifiedLink: true } : {}),
+              hasProofUpload: Boolean(proofUploadId),
+              fundingMethod: normalizeString(req.body?.fundingMethod || req.body?.funding_method, 80),
+            }),
+            proofUploadId || null,
+          ]
+        );
+        requestRow = rows[0] || null;
+        if (!requestRow) {
+          const concurrentResult = await client.query(
+            `SELECT *
+               FROM food_customer_wallet_load_requests
+              WHERE restaurant_id = $1 AND idempotency_key = $2
+              LIMIT 1`,
+            [restaurantId, idempotencyKey]
+          );
+          if (!concurrentResult.rows[0]) {
+            throw new AppError('Wallet load request could not be created', 409, 'wallet_load_request_conflict');
+          }
+          assertWalletLoadRequestReplayMatches(concurrentResult.rows[0], {
+            customerId: req.user.id,
+            amountCents,
+            currencyCode: normalizeCurrency(restaurant.currency_code),
+          });
+          assertProofReplay(concurrentResult.rows[0]);
+          requestRow = concurrentResult.rows[0];
+          replayed = true;
+        }
       }
-    }
-    if (!replayed && requestRow && proofUploadId) {
-      await foodWalletProofService.bindProofToRequest(pool, { proofId: proofUploadId, requestId: requestRow.id });
-    }
+      if (!replayed && requestRow && proofUploadId) {
+        await foodWalletProofService.bindProofToRequest(client, { proofId: proofUploadId, requestId: requestRow.id });
+      }
+      return {requestRow,replayed};
+    };
+    // Keep the no-proof legacy path unchanged; proof creation and binding
+    // must be one atomic transaction. A failed bind cannot leave a request.
+    const {requestRow,replayed}=proofUploadId?await withTransaction(pool,createOrReplay,'food_wallet_load_request_proof_claim'):await createOrReplay(pool);
     res.status(replayed ? 200 : 201).json({ loadRequest: formatWalletLoadRequest(requestRow), replayed });
     // Phase 3 anomaly detection: logs warn-only fraud signals for freshly
     // created requests. Never blocks; fail-open by design. Skipped on
@@ -3310,6 +3332,8 @@ exports.getCustomerWalletLoadRequestProof = async (req, res, next) => {
     const restaurantId = parsePositiveInt(req.params.restaurantId);
     const requestId = parsePositiveInt(req.params.requestId);
     if (!restaurantId || !requestId) throw new AppError('Receipt not found', 404, 'proof_upload_not_found');
+    const restaurant=await requireRestaurantAccess(req.user.id,restaurantId);
+    assertWalletOperator(restaurant);
     res.set('Cache-Control', 'no-store');
     res.json(await foodWalletProofService.signedProofUrlForRequest({ restaurantId, requestId }));
   } catch (err) {

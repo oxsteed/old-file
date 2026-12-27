@@ -16,7 +16,9 @@ const crypto = require('crypto');
 const path = require('path');
 const pool = require('../db');
 const AppError = require('../utils/appError');
-const { uploadFile, getSignedDownloadUrl } = require('../utils/storage');
+const { uploadFile, generateKey, getSignedDownloadUrl } = require('../utils/storage');
+const { enqueueStorageDeletion, refreshStagedUploadReservation } = require('./storageCleanupService');
+const { withTransaction } = require('../utils/transaction');
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const ALLOWED_MIME = new Set(['image/jpeg', 'image/png', 'image/webp', 'application/pdf']);
@@ -51,21 +53,35 @@ async function uploadProof({ restaurantId, customerId, file }) {
   );
   if (!rows[0]) throw new AppError('Restaurant not found', 404, 'restaurant_not_found');
   const sha256 = crypto.createHash('sha256').update(file.buffer).digest('hex');
-  const key = await uploadFile(
-    file.buffer,
-    `food-wallet-load-proofs/${restaurantId}/${customerId}`,
-    safeName(file.originalname),
-    mime,
-  );
-  if (!key) throw new AppError('Upload failed. Try again.', 502, 'proof_upload_failed');
-  const { rows: inserted } = await pool.query(
-    `INSERT INTO food_wallet_load_proofs
-       (restaurant_id, customer_id, storage_key, mime_type, size_bytes, file_name, sha256)
-     VALUES ($1, $2, $3, $4, $5, $6, $7)
-     RETURNING id, mime_type, size_bytes, file_name, created_at`,
-    [restaurantId, customerId, key, mime, file.buffer.length, safeName(file.originalname), sha256],
-  );
-  const row = inserted[0];
+  const fileName=safeName(file.originalname);
+  const key=generateKey(`food-wallet-load-proofs/${restaurantId}/${customerId}`,fileName,file.buffer);
+  const reason='food-wallet-load-proof-upload';
+  if(!key||!await enqueueStorageDeletion(key,reason))throw new AppError('Upload failed. Try again.',502,'proof_upload_failed');
+  let row;
+  try {
+    if(await uploadFile(key,file.buffer,mime,{originalName:fileName})!==key)throw new AppError('Upload failed. Try again.',502,'proof_upload_failed');
+    row=await withTransaction(pool,async client=>{
+      const {rows:reservation}=await client.query(
+        `SELECT id FROM storage_deletion_queue WHERE storage_key=$1 AND reason=$2
+           AND deleted_at IS NULL AND not_before>clock_timestamp() FOR UPDATE`,[key,reason]);
+      if(reservation.length!==1)throw new AppError('Upload failed. Try again.',502,'proof_upload_failed');
+      const {rows:active}=await client.query("SELECT id FROM food_restaurants WHERE id=$1 AND status='active' FOR SHARE",[restaurantId]);
+      if(!active.length)throw new AppError('Restaurant not found',404,'restaurant_not_found');
+      const {rows:inserted}=await client.query(
+        `INSERT INTO food_wallet_load_proofs
+           (restaurant_id, customer_id, storage_key, mime_type, size_bytes, file_name, sha256)
+         VALUES ($1,$2,$3,$4,$5,$6,$7)
+         RETURNING id,mime_type,size_bytes,file_name,created_at`,
+        [restaurantId,customerId,key,mime,file.buffer.length,fileName,sha256]);
+      if(!inserted[0])throw new AppError('Upload failed. Try again.',502,'proof_upload_failed');
+      return inserted[0];
+    },'food_wallet_proof_upload');
+  }catch(error){
+    // Unknown commit outcome may mean the source is retained. The worker
+    // checks the exact durable proof row before removing an expired key.
+    await refreshStagedUploadReservation(key,reason);
+    throw error;
+  }
   return {
     id: row.id,
     mimeType: row.mime_type,
@@ -76,14 +92,14 @@ async function uploadProof({ restaurantId, customerId, file }) {
 }
 
 /** Verifies a proof id belongs to this customer/restaurant and is unused. */
-async function assertClaimableProof(client, { proofId, customerId, restaurantId }) {
+async function assertClaimableProof(client, { proofId, customerId, restaurantId, lock=false }) {
   if (!proofId) return null;
   if (!UUID_RE.test(String(proofId))) {
     throw new AppError('Receipt upload not found', 404, 'proof_upload_not_found');
   }
   const { rows } = await (client || pool).query(
     `SELECT id, request_id FROM food_wallet_load_proofs
-      WHERE id = $1 AND customer_id = $2 AND restaurant_id = $3`,
+      WHERE id = $1 AND customer_id = $2 AND restaurant_id = $3${lock?' FOR UPDATE':''}`,
     [proofId, customerId, restaurantId],
   );
   if (!rows[0]) throw new AppError('Receipt upload not found', 404, 'proof_upload_not_found');
@@ -94,8 +110,11 @@ async function assertClaimableProof(client, { proofId, customerId, restaurantId 
 async function bindProofToRequest(client, { proofId, requestId }) {
   if (!proofId || !requestId) return false;
   const { rowCount } = await (client || pool).query(
-    `UPDATE food_wallet_load_proofs SET request_id = $2
-      WHERE id = $1 AND (request_id IS NULL OR request_id = $2)`,
+    `UPDATE food_wallet_load_proofs p SET request_id=$2
+       FROM food_customer_wallet_load_requests r
+      WHERE p.id=$1 AND (p.request_id IS NULL OR p.request_id=$2)
+        AND r.id=$2 AND r.proof_upload_id=p.id AND r.customer_id=p.customer_id
+        AND r.restaurant_id=p.restaurant_id`,
     [proofId, requestId],
   );
   if (!rowCount) {
@@ -110,6 +129,7 @@ async function signedProofUrlForRequest({ restaurantId, requestId }) {
     `SELECT p.storage_key, p.mime_type, p.file_name
        FROM food_customer_wallet_load_requests r
        JOIN food_wallet_load_proofs p ON p.id = r.proof_upload_id AND p.restaurant_id = r.restaurant_id
+          AND p.customer_id=r.customer_id AND p.request_id=r.id
       WHERE r.id = $1 AND r.restaurant_id = $2`,
     [requestId, restaurantId],
   );

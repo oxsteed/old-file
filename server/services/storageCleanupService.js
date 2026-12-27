@@ -143,7 +143,15 @@ function isCreditEvidenceKey(key) {
   return key.startsWith('credit-dispute-evidence/') || key.startsWith('private/encrypted-credit-dispute-evidence/');
 }
 
+function isFoodWalletProofKey(key) {
+  return key.startsWith('food-wallet-load-proofs/');
+}
+
 async function stillReferenced(key, client = db) {
+  if (isFoodWalletProofKey(key)) {
+    const {rows}=await client.query('SELECT 1 FROM food_wallet_load_proofs WHERE storage_key=$1 LIMIT 1',[key]);
+    if(rows.length)return true;
+  }
   // Both the retained original and encrypted shadow are private evidence.
   // The same locked cleanup transaction checks all durable references.
   if (isCreditEvidenceKey(key)) {
@@ -207,7 +215,7 @@ async function processStorageDeletionQueue({ limit = 100 } = {}) {
   let deleted = 0; let kept = 0; let failed = 0;
   for (const row of rows) {
     try {
-      if (row.storage_key.startsWith('restaurant-support-cases/') || isCreditEvidenceKey(row.storage_key)) {
+      if (row.storage_key.startsWith('restaurant-support-cases/') || isCreditEvidenceKey(row.storage_key) || isFoodWalletProofKey(row.storage_key)) {
         const outcome = await processFencedUploadReservation(row);
         if (outcome === 'kept') kept += 1;
         if (outcome === 'deleted') deleted += 1;
