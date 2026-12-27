@@ -10,16 +10,16 @@
   ],
   "summary": {
    "tables": 1679,
-   "columns": 20758,
+   "columns": 20761,
    "jsonbColumns": 550,
    "byClass": {
-    "O1": 14832,
+    "O1": 14835,
     "S1": 332,
     "S3": 4501,
     "S2": 1093
    },
    "byProtection": {
-    "plaintext-justified": 14832,
+    "plaintext-justified": 14835,
     "encrypted": 47,
     "plaintext-debt": 5613,
     "hashed": 263,
@@ -76023,6 +76023,21 @@
     "O1",
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "encrypted_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational encrypted shadow creation timestamp needed for lifecycle verification."
+   ],
+   "encrypted_payload_format": [
+    "O1",
+    "plaintext-justified",
+    "Fixed authenticated payload format identifier; carries no user content."
+   ],
+   "encrypted_storage_key": [
+    "O1",
+    "plaintext-justified",
+    "Opaque random pointer to authenticated dispute evidence ciphertext; not a bearer URL or user filename; scoped authorized download only."
    ],
    "id": [
     "O1",
