@@ -15,9 +15,9 @@ test('cleanup worker keeps both live document keys (including unknown commit) an
     if (sql.includes('SELECT id, storage_key, attempts')) return { rows: [
       { id: 1, storage_key: source }, { id: 2, storage_key: shadow }, { id: 3, storage_key: orphan },
     ] };
-    if (sql.includes('SELECT id, storage_key FROM storage_deletion_queue')) {
+    if (sql.includes('SELECT id, storage_key, reason FROM storage_deletion_queue')) {
       expect(sql).toContain('FOR UPDATE');
-      return {rows:[{id:params[0],storage_key:params[1]}]};
+      return {rows:[{id:params[0],storage_key:params[1],reason:params[1]===source?'restaurant-staff-document-staged':'staff-document-encryption-staged'}]};
     }
     if (sql.includes('FROM restaurant_staff_documents')) {
       expect(sql).toContain('(storage_key=$1 OR encrypted_storage_key=$1) AND deleted_at IS NULL');

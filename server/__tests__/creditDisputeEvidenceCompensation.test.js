@@ -56,14 +56,14 @@ function fixture({ queueFails = false, putFails = false, winner = false, mintFai
       expect(args[1]).toBe('credit-dispute-evidence-upload');
       return { rows: !expiredReservation && queued.has(args[0]) ? [{id:1}] : [] };
     }
-    if (sql.includes('SELECT id, storage_key FROM storage_deletion_queue')) {
+    if (sql.includes('SELECT id, storage_key, reason FROM storage_deletion_queue')) {
       expect(sql).toContain('FOR UPDATE');
       return { rows: queued.has(args[1]) ? [queued.get(args[1])] : [] };
     }
     if (sql.includes('WHERE dispute_id = $1 AND idempotency_key = $2')) return { rows: row ? [row] : [] };
     if (sql.includes('INSERT INTO storage_deletion_queue')) {
       if (queueFails) throw new Error('synthetic queue failure');
-      queued.set(args[0], { id: 1, storage_key: args[0], attempts: 0 });
+      queued.set(args[0], { id: 1, storage_key: args[0], attempts: 0, reason: args[1] });
       return { rows: [] };
     }
     if (sql.includes('INSERT INTO oxsteed_credit_dispute_evidence')) {
@@ -76,7 +76,7 @@ function fixture({ queueFails = false, putFails = false, winner = false, mintFai
       if (mintFails) delete process.env.SIGNED_URL_SECRET;
       return { rows: [] };
     }
-    if (sql.includes('SELECT id, storage_key, attempts FROM storage_deletion_queue')) return { rows: [...queued.values()] };
+    if (sql.includes('SELECT id, storage_key, attempts, reason FROM storage_deletion_queue')) return { rows: [...queued.values()] };
     if (sql.includes('SELECT 1 FROM oxsteed_credit_dispute_evidence')) return { rows: row?.storage_key === args[0] ? [{}] : [] };
     if (sql.includes('DELETE FROM storage_deletion_queue') || sql.includes('SET deleted_at = NOW()') || sql.includes('SET deleted_at=NOW()')) {
       queued.delete(objectKey);
