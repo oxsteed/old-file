@@ -4089,5 +4089,17 @@
       "storeScoped": "Il menu condiviso è gestito da chi ha accesso a tutti i punti vendita. Usa il menu del tuo punto vendita per cambiarne disponibilità o prezzi."
     },
     "grantExpiredOn": "Scaduto il {{date}}"
+  },
+  "privacyErasureVerify": {
+    "title": "Verificare una richiesta di cancellazione dei dati",
+    "intro": "Inserisci il numero sulla ricevuta della richiesta di privacy e conferma la tua identità. Questa operazione verifica solo la richiesta. Non elimina il tuo account; la richiesta deve ancora essere esaminata e restano valide le protezioni esistenti.",
+    "requestId": "Numero della richiesta di privacy",
+    "confirm": "Digita {{phrase}} per confermare.",
+    "submit": "Verifica richiesta",
+    "busy": "Verifica in corso…",
+    "verified": "La tua identità è stata verificata per questa richiesta. Deve ancora essere esaminata; il tuo account non è stato eliminato.",
+    "review": "Non è possibile verificare automaticamente questa richiesta. Contatta il supporto privacy per una revisione.",
+    "reauth": "Impossibile verificare la password o il codice di autenticazione. Controlla le credenziali e riprova.",
+    "failed": "Impossibile confermare la verifica. Accedi e riprova oppure contatta il supporto privacy."
   }
 }

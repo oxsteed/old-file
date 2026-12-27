@@ -128,7 +128,8 @@ async function createCCPARequest(req, res, next) {
       requestId: request.id,
       submittedAt: request.submitted_at,
       dueAt: request.due_at,
-      expectedResponseTime: `${CCPA_DEADLINE_DAYS} days`
+      expectedResponseTime: `${CCPA_DEADLINE_DAYS} days`,
+      ...(requestType==='deletion'?{erasureVerificationRequired:true,erasureVerificationPath:'/privacy/verify-erasure'}:{})
     });
   } catch (err) {
     next(err);
@@ -171,6 +172,7 @@ async function getCCPARequest(req, res, next) {
         id: request.id,
         userId: request.user_id,
         requestType: request.request_type,
+        erasureSubjectVerified: require('../services/ccpaErasureService').hasErasureProof(request,request.user_id || request.erasure_verified_subject_id,{allowMissingUser:request.status==='completed'}),
         email: request.email,
         status: request.status,
         submittedAt: request.submitted_at,
@@ -190,6 +192,17 @@ async function getCCPARequest(req, res, next) {
   } catch (err) {
     next(err);
   }
+}
+
+// Explicit same-subject proof; does not approve or queue the deletion.
+async function verifyCCPAErasureRequest(req,res,next){
+  try {
+    if(req.body?.confirmation!=='DELETE MY ACCOUNT')throw new AppError('Type DELETE MY ACCOUNT to confirm the deletion request.',400,'ccpa_erasure_confirmation_required');
+    const result=await require('../services/ccpaErasureService').verifyErasureRequest({
+      requestId:req.params.requestId,userId:req.user?.id,reauthenticatedAt:req.sensitiveReauthAt,
+    });
+    res.json({success:true,...result});
+  } catch(err){next(err);}
 }
 
 /**
@@ -292,6 +305,7 @@ async function listCCPARequests(req, res, next) {
         userEmail: row.user_email,
         userName: `${row.first_name} ${row.last_name}`,
         requestType: row.request_type,
+        erasureSubjectVerified: require('../services/ccpaErasureService').hasErasureProof(row,row.user_id || row.erasure_verified_subject_id,{allowMissingUser:row.status==='completed'}),
         email: row.email,
         status: row.status,
         submittedAt: row.submitted_at,
@@ -798,6 +812,7 @@ async function downloadCCPAExport(req, res, next) {
 
 module.exports = {
   createCCPARequest,
+  verifyCCPAErasureRequest,
   getCCPARequest,
   listCCPARequests,
   updateCCPARequest,

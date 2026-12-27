@@ -282,13 +282,14 @@ async function cleanupExpiredSessionData() {
   }
 }
 
-async function hardDeleteUser(user, { throwOnError = false } = {}) {
+async function hardDeleteUser(user, { throwOnError = false, beforeErase = null } = {}) {
   const userId = user.id;
   const client = await pool.connect();
 
   try {
     await client.query('BEGIN');
     await client.query('SELECT id FROM users WHERE id=$1 FOR UPDATE', [userId]);
+    if (beforeErase) await beforeErase(client);
     const blockers = await require('../services/accountDeletionGuard').findFinancialBlockers(userId, client);
     if (blockers.length) {
       const error = new Error('Stored value or pending money requires resolution before deletion');
