@@ -127,7 +127,7 @@ async function getInvoice(req, res) {
       [req.params.invoiceId, access.id]
     );
     if (!inv) return res.status(404).json({ error: 'Invoice not found' });
-    return res.json({ invoice: serializeInvoice(inv) });
+    return res.json({ invoice: { ...serializeInvoice(inv), currencyMinorUnits: businessHubCurrencyMinorUnits(inv.currency_code) } });
   } catch (err) {
     logger.error('getInvoice error', { err: err.message });
     return res.status(500).json({ error: 'Failed to load invoice' });
