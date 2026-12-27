@@ -39,10 +39,14 @@ function isLoopbackOrigin(origin) {
 
 function isCookieAuthOriginAllowed(origin, allowedOrigins) {
   if (!origin) return true;
-  // No allowlist wired (unit tests / legacy callers): keep prior behaviour.
-  if (!Array.isArray(allowedOrigins)) return true;
+  // The API/CORS/TLS posture defaults an omitted NODE_ENV to production.
+  // Preserve explicit development/test compatibility, but never silently
+  // allow a browser Origin when production lacks its configured allowlist.
+  const production = (process.env.NODE_ENV || 'production') === 'production';
+  if (production && isLoopbackOrigin(origin)) return false;
+  if (!Array.isArray(allowedOrigins)) return !production;
   if (allowedOrigins.includes(origin)) return true;
-  return process.env.NODE_ENV !== 'production' && isLoopbackOrigin(origin);
+  return !production && isLoopbackOrigin(origin);
 }
 
 /**
