@@ -12,6 +12,8 @@ const sqlRef = /\b(?:from|join|update|into|delete\s+from)\s+(?:["']?public["']?\
 const dynamicRef = /["'`]users["'`]/i;
 const contactHint = /\b(?:email|phone|phone_number|phone_e164|email_blind_index|phone_blind_index|email_encrypted|phone_encrypted)\b/i;
 const operatorInfrastructure = ['scripts/userContactReadiness.js', 'scripts/rehearseUserContactReadinessPglite.cjs'];
+// Named indirect query-builder consumer with no direct users SQL token.
+const reviewedIndirect = ['controllers/disputeAdminController.js'];
 const wildcard = /\b(?:select|returning)\b[^;\n]{0,180}\*/i;
 function candidates() {
   const files = [];
@@ -30,7 +32,7 @@ function candidates() {
   walk(root);
   // These intentionally staged owner-only/synthetic scripts are explicitly
   // tracked; the remaining operational scripts still need manual review.
-  for (const file of operatorInfrastructure) {
+  for (const file of [...operatorInfrastructure,...reviewedIndirect]) {
     if (!fs.existsSync(path.join(root,file))) throw new Error('Missing inventoried operator infrastructure: '+file);
     files.push(file);
   }
