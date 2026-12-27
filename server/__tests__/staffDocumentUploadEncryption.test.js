@@ -56,6 +56,15 @@ test('actual 10 MiB binary boundary fits bounded v2 envelope and rejects 1 byte 
   const sealed = encryption.seal(large, atLimit, key, env);
   expect(sealed.length).toBeLessThanOrEqual(encryption.MAX_ENVELOPE_BYTES);
   expect(encryption.open(sealed, atLimit, key, env).equals(large)).toBe(true);
+  // Same actual decoded bytes if a permissive base64 parser accepts alternate
+  // spellings: the canonical roundtrip must still reject noncanonical input.
+  const pieces = sealed.toString().split('.');
+  for (const altered of [pieces[3] + '=', pieces[3].slice(0, 20) + ' ' + pieces[3].slice(20)]) {
+    expect(() => encryption.open(Buffer.from([...pieces.slice(0,3), altered, pieces[4]].join('.')), atLimit, key, env)).toThrow();
+  }
+  const short = encryption.seal(bytes, row, key, env).toString().split('.');
+  expect(() => encryption.open(Buffer.from([short[0],short[1],short[2] + '=',short[3],short[4]].join('.')), row,key,env)).toThrow();
+
   expect(() => encryption.seal(Buffer.alloc(large.length + 1), { ...row, size_bytes: large.length + 1 }, key, env)).toThrow();
   expect(() => encryption.seal(bytes, { ...row, size_bytes: bytes.length - 1 }, key, env)).toThrow();
 });

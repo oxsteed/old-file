@@ -73,7 +73,12 @@ function seal(bytes, row, encryptedKey, env = process.env) {
   return result;
 }
 function decodeCanonical(segment, length) {
-  assert(typeof segment === 'string' && /^[A-Za-z0-9_-]+$/.test(segment));
+  // V8's regexp interpreter can exhaust the native stack on a ~18 MiB
+  // otherwise valid segment. The already bounded native decoder followed
+  // by exact canonical re-encoding rejects every non-base64url spelling
+  // (padding, whitespace, alternate alphabet, noncanonical trailing bits)
+  // without recursive/engine-dependent regexp evaluation.
+  assert(typeof segment === 'string' && segment.length > 0 && segment.length <= MAX_ENVELOPE_BYTES);
   const bytes = Buffer.from(segment, 'base64url');
   assert(bytes.toString('base64url') === segment && (length === undefined || bytes.length === length));
   return bytes;

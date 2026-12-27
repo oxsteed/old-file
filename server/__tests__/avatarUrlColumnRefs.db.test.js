@@ -144,7 +144,7 @@ describeDb('avatar_url column references (Sentry 3R)', () => {
       id UUID PRIMARY KEY, storage_key TEXT, attempts INT NOT NULL DEFAULT 0,
       deleted_at TIMESTAMPTZ, not_before TIMESTAMPTZ, last_error TEXT)`);
     await db.query(`CREATE TABLE ${schema}.restaurant_staff_documents (
-      id UUID PRIMARY KEY, storage_key TEXT, deleted_at TIMESTAMPTZ)`);
+      id UUID PRIMARY KEY, storage_key TEXT, encrypted_storage_key TEXT, deleted_at TIMESTAMPTZ)`);
     await db.query(`CREATE TABLE ${schema}.restaurant_sop_acknowledgements (
       id UUID PRIMARY KEY, signature_storage_key TEXT)`);
     await db.query(`CREATE TABLE ${schema}.marketplace_products (
@@ -298,4 +298,24 @@ describeDb('avatar_url column references (Sentry 3R)', () => {
     const result = await processStorageDeletionQueue({ limit: 10 });
     expect(result).toEqual(expect.objectContaining({ scanned: 1, deleted: 1, failed: 0 }));
   });
+
+  test('storage cleanup retains both live staff document keys and deletes only unreferenced staged ciphertext', async () => {
+    const source = 'restaurants/fixture/staff-documents/example.pdf';
+    const encrypted = 'private/encrypted-staff-documents/' + 'a'.repeat(64) + '.enc';
+    const orphan = 'private/encrypted-staff-documents/' + 'b'.repeat(64) + '.enc';
+    const storage = require('../utils/storage');
+    storage.deleteFile.mockClear();
+    await db.query(
+      `INSERT INTO restaurant_staff_documents (id,storage_key,encrypted_storage_key,deleted_at)
+       VALUES (gen_random_uuid(),$1,$2,NULL)`, [source, encrypted]);
+    await db.query(
+      `INSERT INTO storage_deletion_queue (id,storage_key,attempts,not_before)
+       VALUES (gen_random_uuid(),$1,0,NOW()),(gen_random_uuid(),$2,0,NOW()),(gen_random_uuid(),$3,0,NOW())`,
+      [source, encrypted, orphan]);
+    const result = await processStorageDeletionQueue({ limit: 10 });
+    expect(result).toEqual({ scanned: 3, deleted: 1, kept: 2, failed: 0 });
+    expect(storage.deleteFile).toHaveBeenCalledTimes(1);
+    expect(storage.deleteFile).toHaveBeenCalledWith(orphan);
+  });
+
 });
