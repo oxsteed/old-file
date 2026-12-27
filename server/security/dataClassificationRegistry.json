@@ -9,20 +9,20 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1713,
-   "columns": 20951,
+   "tables": 1715,
+   "columns": 20959,
    "jsonbColumns": 553,
    "byClass": {
-    "O1": 14947,
+    "O1": 14953,
     "S1": 340,
     "S3": 4508,
-    "S2": 1156
+    "S2": 1158
    },
    "byProtection": {
-    "plaintext-justified": 14947,
+    "plaintext-justified": 14953,
     "encrypted": 115,
     "plaintext-debt": 5613,
-    "hashed": 273,
+    "hashed": 275,
     "never-stored": 3
    }
   }
@@ -16832,6 +16832,28 @@
     "O1",
     "plaintext-justified",
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ]
+  },
+  "public.business_ein_successor_indexes": {
+   "business_id": [
+    "O1",
+    "plaintext-justified",
+    "Exact SERIAL business identity and FK for successor sidecar ownership/cascade"
+   ],
+   "ein_blind_index": [
+    "S2",
+    "hashed",
+    "Staged generation-bound tax-ID HMAC; nonunique lookup, no tax or business eligibility change"
+   ],
+   "generation_id": [
+    "O1",
+    "plaintext-justified",
+    "Public operational successor blind-index generation ID, no key material"
+   ],
+   "owner_user_id": [
+    "O1",
+    "plaintext-justified",
+    "Current operational owner UUID for derived-sidecar scope, invalidated on ownership transfer"
    ]
   },
   "public.business_events": {
@@ -113816,6 +113838,28 @@
     "S2",
     "plaintext-debt",
     "phase2-address: field-encrypt per spec section 6"
+   ]
+  },
+  "public.vehicle_plate_successor_indexes": {
+   "generation_id": [
+    "O1",
+    "plaintext-justified",
+    "Public operational successor blind-index generation ID, no key material"
+   ],
+   "owner_user_id": [
+    "O1",
+    "plaintext-justified",
+    "Operational owner UUID for existing owner AAD and derivative scope; no eligibility assertion"
+   ],
+   "plate_blind_index": [
+    "S2",
+    "hashed",
+    "Staged generation-bound owner-scoped plate HMAC; nonunique lookup, no driver or fleet eligibility change"
+   ],
+   "vehicle_id": [
+    "O1",
+    "plaintext-justified",
+    "Exact BIGSERIAL vehicle identity and FK for successor-sidecar invalidation and cascade"
    ]
   },
   "public.verification_event_ledger": {
