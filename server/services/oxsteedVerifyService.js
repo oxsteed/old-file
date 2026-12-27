@@ -1554,13 +1554,17 @@ async function createTenant({ name, pricing = {}, retentionDays = 30, sandbox = 
     || Number(retentionDays) > 3650) {
     fail('retentionDays is invalid', 'verify_tenant_retention_invalid');
   }
-  const { rows } = await pool.query(
-    `INSERT INTO verify_tenants(name, pricing, retention_days, sandbox, created_by)
-     VALUES ($1,$2::jsonb,$3,$4,$5) RETURNING *`,
-    [String(name).trim().slice(0, 160), JSON.stringify(pricing || {}),
-      Number(retentionDays), Boolean(sandbox), actorUserId || null]);
-  await audit(pool, { actorUserId, tenantId: rows[0].id, action: 'tenant_created', detail: { name: rows[0].name, sandbox: Boolean(sandbox) } });
-  return rows[0];
+  // The tenant and its required audit record must commit together. A
+  // keyring or audit-storage failure must not leave an unlogged tenant.
+  return withTransaction(pool, async (client) => {
+    const { rows } = await client.query(
+      `INSERT INTO verify_tenants(name, pricing, retention_days, sandbox, created_by)
+       VALUES ($1,$2::jsonb,$3,$4,$5) RETURNING *`,
+      [String(name).trim().slice(0, 160), JSON.stringify(pricing || {}),
+        Number(retentionDays), Boolean(sandbox), actorUserId || null]);
+    await audit(client, { actorUserId, tenantId: rows[0].id, action: 'tenant_created', detail: { name: rows[0].name, sandbox: Boolean(sandbox) } });
+    return rows[0];
+  }, 'verify_create_tenant');
 }
 async function issueTenantKey({ tenantId, scopes = [], actorUserId }) {
   const allowed = ['tier_attestation', 'dedup_check', 'dedup_enroll', 'document_check', 'liveness_face_match', 'assisted_enrollment'];
