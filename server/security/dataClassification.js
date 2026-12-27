@@ -88,6 +88,7 @@ const ENCRYPTED_COLUMNS = new Set([
   'public.work_agreement_change_orders.proposer_signature_data_encrypted',
   'public.work_agreement_change_orders.decider_signature_data_encrypted',
   'public.verify_identities.birth_year_encrypted',
+  'public.property_vendors.license_number_encrypted',
   // Contact slice (D-2862).
   'public.booking_link_update_emails.email_encrypted',
   // Users contact leg 1 (D-3100): dual-written ciphertext, plaintext
@@ -101,6 +102,7 @@ const ENCRYPTED_COLUMNS = new Set([
  * "schema.table.column": [class, protection, note]
  */
 const OVERRIDES = {
+  'public.property_vendors.license_number': ['S2', 'plaintext-debt', 'phase2-identity-tax: dual-write bridge; license_number_encrypted is row-bound identity ciphertext; legacy remains until operator coverage proof and separate drop'],
   // Job creation retries store a digest of submitted intent and attachment
   // hashes, not raw job content or a usable credential. Treat the derived
   // personal fingerprint as hashed S3; authentication and actor-scoped UUID

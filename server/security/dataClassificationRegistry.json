@@ -10,17 +10,17 @@
   ],
   "summary": {
    "tables": 1679,
-   "columns": 20752,
+   "columns": 20753,
    "jsonbColumns": 550,
    "byClass": {
     "O1": 14826,
-    "S1": 332,
+    "S1": 333,
     "S3": 4501,
     "S2": 1093
    },
    "byProtection": {
     "plaintext-justified": 14826,
-    "encrypted": 47,
+    "encrypted": 48,
     "plaintext-debt": 5613,
     "hashed": 263,
     "never-stored": 3
@@ -85406,7 +85406,12 @@
    "license_number": [
     "S2",
     "plaintext-debt",
-    "phase2-identity-tax: field-encrypt per spec section 6"
+    "phase2-identity-tax: dual-write bridge; license_number_encrypted is row-bound identity ciphertext; legacy remains until operator coverage proof and separate drop"
+   ],
+   "license_number_encrypted": [
+    "S1",
+    "encrypted",
+    "v2 envelope via utils/encryption; legacy v1 swept by rotation sweeper"
    ],
    "name": [
     "S3",
