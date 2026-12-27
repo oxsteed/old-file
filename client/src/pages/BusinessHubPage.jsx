@@ -1566,7 +1566,8 @@ function BusinessHubInner() {
             )}
 
             {tab === 'clients' && bizId && canAccessClients && (
-              <BusinessClientsTab
+              <BusinessClientsTab key={workspaceScopeKey}
+                scopeKey={workspaceScopeKey}
                 bizId={bizId}
                 businessName={currentBiz?.business_name}
                 currency={currency}
@@ -1758,7 +1759,7 @@ function BusinessHubInner() {
 
             {/* ── Products tab ─────────────────────────────────────── */}
             {tab === 'products' && bizId && canEditBizProfile && LAUNCH_VISIBILITY.businessHubProductCommerce && (
-              <ProductManagement businessId={bizId} />
+              <ProductManagement key={workspaceScopeKey} businessId={bizId} scopeKey={workspaceScopeKey} />
             )}
 
             {/* ── Service Pricing tab ──────────────────────────────── */}
@@ -1788,7 +1789,7 @@ function BusinessHubInner() {
 
             {/* ── Quote Builder ────────────────────────────────────── */}
             {tab === 'quotes' && bizId && canEditBizProfile && (
-              <QuoteBuilder businessId={bizId} />
+              <QuoteBuilder key={workspaceScopeKey} businessId={bizId} scopeKey={workspaceScopeKey} />
             )}
 
             {/* ── Recurring Billing ────────────────────────────────── */}

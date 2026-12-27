@@ -18,6 +18,9 @@ import AddressAutocomplete from '../../components/AddressAutocomplete';
 import { SuggestDropdown } from '../SuggestDropdown';
 import '../../styles/BusinessClientsTab.css';
 import BusinessCustomer360 from './BusinessCustomer360';
+import BusinessWorkspaceDialog from './BusinessWorkspaceDialog';
+import WorkspaceRoomState from './WorkspaceRoomState';
+import useWorkspaceResource from '../../hooks/useWorkspaceResource';
 
 const STATUSES = [
   { id: 'all',      label: 'all' },
@@ -27,14 +30,6 @@ const STATUSES = [
   { id: 'archived', label: 'archived' },
   { id: 'blocked',  label: 'blocked' },
 ];
-
-const STATUS_COLORS = {
-  active:   '#10b981',
-  lead:     '#f97316',
-  past:     '#64748b',
-  archived: '#94a3b8',
-  blocked:  '#ef4444',
-};
 
 const DEFAULT_DRAFT = {
   display_name: '',
@@ -55,27 +50,36 @@ function ClientFormModal({ open, initial, onClose, onSave, onDelete, canManageCl
   const { t } = useTranslation();
   const [draft, setDraft] = useState(initial || DEFAULT_DRAFT);
   const [busy, setBusy] = useState(false);
-  useEffect(() => { setDraft(initial || DEFAULT_DRAFT); }, [initial]);
+  const [error, setError] = useState('');
+  useEffect(() => { setDraft(initial || DEFAULT_DRAFT); setError(''); }, [initial]);
   if (!open) return null;
   const update = (patch) => setDraft({ ...draft, ...patch });
 
   const save = async () => {
-    if (!draft.display_name?.trim()) { toast.error(t('businessClients.toastNameRequired')); return; }
-    setBusy(true);
-    try { await onSave(draft); } finally { setBusy(false); }
+    if (busy) return;
+    if (!draft.display_name?.trim()) { setError(t('businessClients.toastNameRequired')); return; }
+    setBusy(true); setError('');
+    try {
+      const result = await onSave(draft);
+      if (result?.error) setError(result.error);
+    } finally { setBusy(false); }
+  };
+  const archive = async () => {
+    if (busy) return;
+    setBusy(true); setError('');
+    try {
+      const result = await onDelete(draft);
+      if (result?.error) setError(result.error);
+    } finally { setBusy(false); }
   };
 
   return (
-    <div className="bct-modal-backdrop" role="dialog" aria-modal="true">
-      <div className="bct-modal">
-        <div className="bct-modal-head">
-          <h3>{draft.id ? t('businessClients.modalEdit') : t('businessClients.modalAdd')}</h3>
-          <button type="button" onClick={onClose} aria-label={t('businessClients.close')} data-track="ui.abb74c9eaf.1"><X size={18} /></button>
-        </div>
+    <BusinessWorkspaceDialog title={draft.id ? t('businessClients.modalEdit') : t('businessClients.modalAdd')}
+      onClose={onClose} busy={busy} dirty={JSON.stringify(draft) !== JSON.stringify(initial || DEFAULT_DRAFT)}>
         <div className="bct-modal-body">
           <label className="bct-field">
             <span>{t('businessClients.fieldName')}</span>
-            <input autoFocus value={draft.display_name || ''} onChange={(e) => update({ display_name: e.target.value })} maxLength={160} />
+            <input value={draft.display_name || ''} onChange={(e) => update({ display_name: e.target.value })} maxLength={160} />
           </label>
           <div className="bct-grid-2">
             <label className="bct-field">
@@ -150,26 +154,25 @@ function ClientFormModal({ open, initial, onClose, onSave, onDelete, canManageCl
             <textarea rows={4} value={draft.internal_notes || ''} onChange={(e) => update({ internal_notes: e.target.value })} maxLength={4000} />
           </label>
         </div>
+        {error && <p role="alert" className="bh-error">{error}</p>}
         <div className="bct-modal-foot">
           {draft.id && canManageClients ? (
-            <button type="button" className="bct-btn danger" onClick={() => onDelete(draft)} disabled={busy} data-track="ui.abb74c9eaf.2">
+            <button type="button" className="bct-btn danger" onClick={archive} disabled={busy} data-track="ui.abb74c9eaf.2">
               <Trash2 size={14} /> {t('businessClients.btnArchive')}
             </button>
           ) : <span />}
           <div className="bct-modal-actions">
-            <button type="button" className="bct-btn ghost" onClick={onClose} data-track="ui.abb74c9eaf.3">{t('businessClients.btnCancel')}</button>
+            <button type="button" className="bct-btn ghost" data-workspace-dialog-cancel data-track="ui.abb74c9eaf.3">{t('businessClients.btnCancel')}</button>
             <button type="button" className="bct-btn primary" onClick={save} disabled={busy} data-track="ui.abb74c9eaf.4">
               {draft.id ? t('businessClients.btnSave') : t('businessClients.btnAdd')}
             </button>
           </div>
         </div>
-      </div>
-    </div>
+    </BusinessWorkspaceDialog>
   );
 }
 
 function ClientCard({ client, currency, onOpen }) {
-  const color = STATUS_COLORS[client.status] || '#64748b';
   const tags = Array.isArray(client.tags) ? client.tags : [];
   const { t } = useTranslation();
   return (
@@ -180,7 +183,7 @@ function ClientCard({ client, currency, onOpen }) {
         </div>
         <div className="bct-card-main">
           <strong>{client.display_name}</strong>
-          <span className="bct-card-status" style={{ background: color }}>
+          <span className="bct-card-status" data-status={client.status || 'unknown'}>
             {client.status
               ? t(`businessClients.status.${client.status}`, { defaultValue: client.status })
               : t('businessClients.status.unknown')}
@@ -205,11 +208,8 @@ function ClientCard({ client, currency, onOpen }) {
   );
 }
 
-export default function BusinessClientsTab({ bizId, businessName, currency, canManageClients = true }) {
+export default function BusinessClientsTab({ bizId, scopeKey, businessName, currency, canManageClients = true }) {
   const { t } = useTranslation();
-  const [items, setItems] = useState([]);
-  const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState('all');
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState('recent');
@@ -217,27 +217,23 @@ export default function BusinessClientsTab({ bizId, businessName, currency, canM
   const [draft, setDraft] = useState(null);
   const [view, setView] = useState('crm');
 
-  const load = useCallback(async () => {
-    if (!bizId) return;
-    setLoading(true);
-    try {
-      const data = await listBusinessClients(bizId, {
-        status: statusFilter === 'all' ? undefined : statusFilter,
-        search: search || undefined,
-        sort,
-        limit: 200,
-      });
-      setItems(Array.isArray(data?.clients) ? data.clients : []);
-      setTotal(data?.total || 0);
-    } catch (err) {
-      toast.error(t('businessClients.toastLoadFailed'));
-      setItems([]);
-    } finally {
-      setLoading(false);
-    }
+  const readClients = useCallback(async () => {
+    const data = await listBusinessClients(bizId, {
+      status: statusFilter === 'all' ? undefined : statusFilter,
+      search: search || undefined,
+      sort,
+      limit: 200,
+    });
+    if (!Array.isArray(data?.clients) || data.clients.some(row => !row || typeof row !== 'object' || Array.isArray(row))) throw new Error('Invalid client list');
+    return data;
   }, [bizId, statusFilter, search, sort]);
-
-  useEffect(() => { load(); }, [load]);
+  const clientsResource = useWorkspaceResource({
+    scopeKey: JSON.stringify([scopeKey || bizId, statusFilter, search, sort]),
+    enabled: Boolean(bizId && view === 'crm'), read: readClients,
+  });
+  const items = clientsResource.data?.clients || [];
+  const total = clientsResource.data?.total || 0;
+  const load = clientsResource.reload;
 
   const counts = useMemo(() => {
     const c = { all: items.length, active: 0, lead: 0, past: 0, archived: 0, blocked: 0 };
@@ -279,9 +275,10 @@ export default function BusinessClientsTab({ bizId, businessName, currency, canM
       }
       setModalOpen(false);
       load();
+      return { ok: true };
     } catch (err) {
       const msg = err?.response?.data?.message || err?.message || t('businessClients.saveFailed');
-      toast.error(typeof msg === 'string' ? msg : t('businessClients.saveFailed'));
+      return { error: typeof msg === 'string' ? msg : t('businessClients.saveFailed') };
     }
   };
   const handleDelete = async (d) => {
@@ -293,7 +290,7 @@ export default function BusinessClientsTab({ bizId, businessName, currency, canM
       setModalOpen(false);
       load();
     } catch {
-      toast.error(t('businessClients.toastArchiveFailed'));
+      return { error: t('businessClients.toastArchiveFailed') };
     }
   };
 
@@ -322,12 +319,12 @@ export default function BusinessClientsTab({ bizId, businessName, currency, canM
       </div>
 
       {view === '360' ? <BusinessCustomer360 bizId={bizId} currency={currency} /> : (<>
-      <div className="bct-summary">
+      {clientsResource.status === 'ready' && <div className="bct-summary">
         <div><strong>{total || counts.all}</strong><span>{t('businessClients.cardTotal')}</span></div>
         <div><strong>{counts.active}</strong><span>{t('businessClients.cardActive')}</span></div>
         <div><strong>{counts.lead}</strong><span>{t('businessClients.cardLeads')}</span></div>
         <div><strong>{formatMoney(totalLifetime, { currency })}</strong><span>{t('businessClients.cardLifetime')}</span></div>
-      </div>
+      </div>}
 
       <div className="bct-controls">
         <SuggestDropdown
@@ -336,21 +333,21 @@ export default function BusinessClientsTab({ bizId, businessName, currency, canM
           value={search}
           onQueryChange={setSearch}
           onSelect={(item) => setSearch(item.title || '')}
-          recentsKey="oxsteed_business_clients_recent"
+          recentsKey={scopeKey ? `oxsteed_business_clients_recent:${scopeKey}` : undefined}
           placeholder={t('businessClients.searchPlaceholder')}
           ariaLabel={t('businessClients.searchPlaceholder')}
           className="bct-client-suggest"
         />
-        <div className="bct-status-row" role="tablist" aria-label={t('businessClients.filterByStatus')}>
+        <div className="bct-status-row" role="group" aria-label={t('businessClients.filterByStatus')}>
           {STATUSES.map((s) => (
             <button
               key={s.id}
               type="button"
               className={'bct-status-pill' + (statusFilter === s.id ? ' active' : '')}
-              onClick={() => setStatusFilter(s.id)} data-track="ui.abb74c9eaf.7"
+              aria-pressed={statusFilter === s.id} onClick={() => setStatusFilter(s.id)} data-track="ui.abb74c9eaf.7"
             >
               {t(`businessClients.status.${s.label}`)}
-              {s.id !== 'all' && counts[s.id] != null && <em>{counts[s.id]}</em>}
+              {clientsResource.status === 'ready' && s.id !== 'all' && counts[s.id] != null && <em>{counts[s.id]}</em>}
             </button>
           ))}
         </div>
@@ -364,15 +361,14 @@ export default function BusinessClientsTab({ bizId, businessName, currency, canM
         </label>
       </div>
 
-      {loading ? (
-        <div className="bct-empty">{t('businessClients.loading')}</div>
-      ) : items.length === 0 ? (
-        search ? (
+      <WorkspaceRoomState resource={clientsResource} loadingLabel={t('businessClients.loading')}>
+      {items.length === 0 ? (
+        (search || statusFilter !== 'all') ? (
           <div className="bct-empty">
             <Search size={28} />
-            <h3>{t('businessClients.emptySearchTitle', { query: search })}</h3>
+            <h3>{t('businessClients.emptySearchTitle', { query: search || t(`businessClients.status.${statusFilter}`) })}</h3>
             <p>{t('businessClients.emptySearchBody')}</p>
-            <button type="button" className="bct-btn ghost" onClick={() => setSearch('')} data-track="ui.abb74c9eaf.8">
+            <button type="button" className="bct-btn ghost" onClick={() => { setSearch(''); setStatusFilter('all'); }} data-track="ui.abb74c9eaf.8">
               <X size={14} /> {t('businessClients.clearSearch')}
             </button>
           </div>
@@ -393,16 +389,17 @@ export default function BusinessClientsTab({ bizId, businessName, currency, canM
           ))}
         </div>
       )}
+      </WorkspaceRoomState>
       </>)}
 
-      <ClientFormModal
+      {modalOpen && <ClientFormModal
         open={modalOpen}
         initial={draft}
         onClose={() => setModalOpen(false)}
         onSave={handleSave}
         onDelete={handleDelete}
         canManageClients={canManageClients}
-      />
+      />}
     </div>
   );
 }
