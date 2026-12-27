@@ -10,17 +10,17 @@
   ],
   "summary": {
    "tables": 1679,
-   "columns": 20758,
+   "columns": 20759,
    "jsonbColumns": 550,
    "byClass": {
     "O1": 14832,
     "S1": 332,
     "S3": 4501,
-    "S2": 1093
+    "S2": 1094
    },
    "byProtection": {
     "plaintext-justified": 14832,
-    "encrypted": 47,
+    "encrypted": 48,
     "plaintext-debt": 5613,
     "hashed": 263,
     "never-stored": 3
@@ -80908,6 +80908,11 @@
     "S2",
     "plaintext-debt",
     "phase2-identity-tax: field-encrypt per spec section 6"
+   ],
+   "license_number_encrypted": [
+    "S2",
+    "encrypted",
+    "Identity DEK v2 envelope bound to feature-key row; staged only, source gates off until immutable audit-mirror protection and owner proof, legacy license number remains debt."
    ],
    "license_type": [
     "O1",

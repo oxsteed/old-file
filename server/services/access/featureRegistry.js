@@ -35,6 +35,8 @@
  */
 
 const pool = require('../../db');
+const licenseActivation=require('../../security/featureLicenseActivation');
+const {projectLicenseNumber,hydrateFeatureLicenseRow}=require('../../security/featureLicenseFields');
 const logger = require('../../utils/logger');
 const { envFlagEnabled } = require('../../middleware/featureFlags');
 const { hasProAccess } = require('../../utils/trial');
@@ -145,12 +147,13 @@ async function loadSnapshot() {
     const { rows } = await pool.query(
       `SELECT f.key, f.access_level, f.requires_license, f.updated_at, f.updated_by,
               f.legal_hold, f.legal_hold_reason,
-              l.license_type, l.license_number, l.region, l.expires_at, l.document_ref,
+              l.license_type, ${projectLicenseNumber()}, l.region, l.expires_at, l.document_ref,
               l.notes, l.recorded_by, l.recorded_at
          FROM platform_features f
          LEFT JOIN platform_feature_licenses l ON l.feature_key = f.key`,
     );
-    for (const row of rows || []) {
+    for (const storedRow of rows || []) {
+      const row=hydrateFeatureLicenseRow(storedRow);
       const def = getFeatureDefinition(row.key);
       if (!def) continue; // retired key: ignored, never exposed
       next.set(row.key, {
@@ -167,6 +170,7 @@ async function loadSnapshot() {
           recordedBy: row.recorded_by,
           recordedAt: row.recorded_at,
         } : null,
+        ...(row.license_number_unavailable?{licenseUnavailable:true}:{}),
         // Slice 4 (D-1232): the legal-clearance hold rides the registry
         // snapshot so list/getFeature can show it without a second query.
         legalHold: row.legal_hold === true,
@@ -179,7 +183,18 @@ async function loadSnapshot() {
     // Fail closed to the catalog seed (licensed -> invite_only, intentionally
     // off -> off). Never fail open to public for a licensed feature.
     logger.warn?.('featureRegistry: load failed, using catalog defaults', { error: err.message });
-    if (snapshot) return snapshot;
+    if (snapshot && !licenseActivation.strictRead) return snapshot;
+    if(licenseActivation.strictRead){
+      // Do not reuse a possibly valid license after a strict registry
+      // refresh fails. Preserve all previously observed levels, holds and
+      // other rules; mark affected license data unavailable. The existing
+      // license lock resolves public/pro to invite_only, never a widening.
+      const prior=snapshot||next;
+      for(const [key,row] of prior){
+        next.set(key,(row.requiresLicense||row.license||row.licenseUnavailable)
+          ?{...row,license:null,licenseUnavailable:true}:row);
+      }
+    }
   }
   await loadCountryRules();
   snapshot = next;

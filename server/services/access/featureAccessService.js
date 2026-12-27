@@ -17,6 +17,8 @@
 
 const crypto = require('crypto');
 const pool = require('../../db');
+const {upsertFeatureLicense}=require('./featureLicenseStore');
+const {projectLicenseNumber,hydrateFeatureLicenseRow,assertLicenseAuditAvailable}=require('../../security/featureLicenseFields');
 const AppError = require('../../utils/appError');
 const logger = require('../../utils/logger');
 const { withTransaction } = require('../../utils/transaction');
@@ -86,7 +88,8 @@ function requireReason(reason) {
   return text;
 }
 
-function licenseSummary(license) {
+function licenseSummary(license, unavailable=false) {
+  if(unavailable)return {status:'unavailable'};
   if (!license) return { status: 'missing' };
   const valid = registry.licenseValid(license);
   let status = valid ? 'valid' : 'expired';
@@ -154,7 +157,7 @@ function serializeFeature(def, row, counts, pending, pendingLegalHoldClear) {
     level: row.level,
     effectiveLevel: registry.effectiveLevelSync(def.key),
     requiresLicense: row.requiresLicense,
-    license: row.requiresLicense ? licenseSummary(row.license) : (row.license ? licenseSummary(row.license) : null),
+    license: row.requiresLicense || row.license || row.licenseUnavailable ? licenseSummary(row.license,row.licenseUnavailable) : null,
     // Slice 4 (D-1232/D-1258): legal-clearance hold marker + pending clear,
     // so the slice-5 dashboard can display which features are held and why.
     legalHold: { held: Boolean(row.legalHold), reason: row.legalHoldReason || null },
@@ -327,7 +330,7 @@ async function applyLevel(client, { key, fromLevel, toLevel, reason, requestedBy
 async function lockFeatureRow(client, key) {
   const { rows } = await client.query(
     `SELECT f.key, f.access_level, f.requires_license, f.legal_hold, f.legal_hold_reason,
-            l.license_type, l.license_number, l.region, l.expires_at
+            l.license_type, ${projectLicenseNumber()}, l.region, l.expires_at
        FROM platform_features f
        LEFT JOIN platform_feature_licenses l ON l.feature_key = f.key
       WHERE f.key = $1
@@ -336,7 +339,7 @@ async function lockFeatureRow(client, key) {
   );
   const row = rows[0];
   if (!row) throw new AppError('Feature not found.', 404, 'feature_not_found');
-  return row;
+  return hydrateFeatureLicenseRow(row);
 }
 
 function rowLicense(row) {
@@ -780,19 +783,10 @@ async function recordLicense({ key, body, adminId, req }) {
     throw new AppError('Document must be an https link or a storage reference.', 400, 'document_ref_invalid');
   }
   const why = requireReason(body?.reason || 'License record updated');
+  assertLicenseAuditAvailable();
   await withTransaction(pool, async (client) => {
     const row = await lockFeatureRow(client, def.key);
-    await client.query(
-      `INSERT INTO platform_feature_licenses
-         (feature_key, license_type, license_number, region, expires_at, document_ref, notes, recorded_by)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-       ON CONFLICT (feature_key) DO UPDATE SET
-         license_type = EXCLUDED.license_type, license_number = EXCLUDED.license_number,
-         region = EXCLUDED.region, expires_at = EXCLUDED.expires_at,
-         document_ref = EXCLUDED.document_ref, notes = EXCLUDED.notes,
-         recorded_by = EXCLUDED.recorded_by, recorded_at = NOW(), updated_at = NOW()`,
-      [def.key, license.type, license.number, license.region, license.expiresAt, license.documentRef, license.notes, adminId],
-    );
+    await upsertFeatureLicense(client,def.key,license,adminId);
     await logAdminAction({
       adminId,
       action: 'access_control.license_recorded',
@@ -812,6 +806,7 @@ async function recordLicense({ key, body, adminId, req }) {
 async function removeLicense({ key, reason, adminId, req }) {
   const def = requireDefinition(key);
   const why = requireReason(reason);
+  assertLicenseAuditAvailable();
   await withTransaction(pool, async (client) => {
     const row = await lockFeatureRow(client, def.key);
     await client.query('DELETE FROM platform_feature_licenses WHERE feature_key = $1', [def.key]);
@@ -865,8 +860,8 @@ async function markRequiresLicense({ key, reason, adminId, req }) {
 
 async function listLicenses() {
   const reg = await registry.getRegistry();
-  return FEATURES.filter((def) => reg.get(def.key)?.requiresLicense || reg.get(def.key)?.license)
-    .map((def) => ({ key: def.key, sector: def.sector, level: reg.get(def.key).level, license: licenseSummary(reg.get(def.key).license) }));
+  return FEATURES.filter((def) => reg.get(def.key)?.requiresLicense || reg.get(def.key)?.license || reg.get(def.key)?.licenseUnavailable)
+    .map((def) => ({ key: def.key, sector: def.sector, level: reg.get(def.key).level, license: licenseSummary(reg.get(def.key).license,reg.get(def.key).licenseUnavailable) }));
 }
 
 // ── Invites ─────────────────────────────────────────────────────────────

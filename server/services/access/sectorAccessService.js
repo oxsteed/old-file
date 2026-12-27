@@ -32,6 +32,7 @@ const { sendEmail } = require('../../utils/email');
 const { logAdminAction } = require('../auditService');
 const { assertDistinctAdmins } = require('../lender/dualApproval');
 const registry = require('./featureRegistry');
+const {projectLicenseNumber,hydrateFeatureLicenseRow}=require('../../security/featureLicenseFields');
 const { FEATURES, LEVELS, getFeatureDefinition } = require('./featureCatalog');
 const {
   SECTORS,
@@ -142,7 +143,7 @@ function serializeSectorFeature(reg, def, sectorLevels) {
     featureLevel: registry.featureLevelFrom(reg, def.key),
     effectiveLevel: effectiveWith(reg, def.key, sectorLevels),
     requiresLicense: isLicensed(row),
-    license: isLicensed(row) ? { status: licenseSummary(row.license).status } : null,
+    license: isLicensed(row) ? { status: licenseSummary(row.license,row.licenseUnavailable).status } : null,
     killSwitch: def.envVar ? !registry.envAllows(def) : false,
     pendingChange: false,
     updatedAt: row.updatedAt || null,
@@ -440,14 +441,14 @@ async function assertNoHeldFeatureOpens(client, sectorKey, fromLevel, toLevel) {
     .filter(Boolean);
   const { rows } = await client.query(
     `SELECT f.key, f.access_level, f.requires_license, f.legal_hold,
-            l.license_type, l.license_number, l.region, l.expires_at
+            l.license_type, ${projectLicenseNumber()}, l.region, l.expires_at
        FROM platform_features f
        LEFT JOIN platform_feature_licenses l ON l.feature_key = f.key
       WHERE f.key = ANY($1::text[])`,
     [[...new Set([...sectorKeys, ...parentKeys])]],
   );
   if (!rows.length) return;
-  const snap = new Map((rows || []).map((r) => [r.key, {
+  const snap = new Map((rows || []).map(row=>hydrateFeatureLicenseRow(row)).map((r) => [r.key, {
     level: r.access_level,
     requiresLicense: r.requires_license === true,
     license: rowLicense(r),
@@ -570,7 +571,7 @@ function planFeatures(reg, keys, level, rows, pendingKeys) {
 async function featureRowsFor(client, keys, lock) {
   const { rows } = await client.query(
     `SELECT f.key, f.access_level, f.requires_license, f.legal_hold,
-            l.license_type, l.license_number, l.region, l.expires_at
+            l.license_type, ${projectLicenseNumber()}, l.region, l.expires_at
        FROM platform_features f
        LEFT JOIN platform_feature_licenses l ON l.feature_key = f.key
       WHERE f.key = ANY($1::text[])
@@ -578,7 +579,7 @@ async function featureRowsFor(client, keys, lock) {
       ${lock ? 'FOR UPDATE OF f' : ''}`,
     [keys],
   );
-  return new Map((rows || []).map((r) => [r.key, r]));
+  return new Map((rows || []).map(row=>hydrateFeatureLicenseRow(row)).map((r) => [r.key, r]));
 }
 
 async function pendingFeatureKeys(client, keys) {

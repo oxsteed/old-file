@@ -164,6 +164,29 @@ describe('license records', () => {
     expect(calls.some((c) => /INSERT INTO platform_feature_licenses/.test(c.sql))).toBe(true);
     expect(audits(calls)).toEqual(['access_control.license_recorded']);
   });
+
+  test('source-off record/remove retains exact existing immutable audit evidence and order', async () => {
+    const existing={key:'lender',access_level:'invite_only',requires_license:true,...LICENSE};
+    let calls=route([[/FOR UPDATE OF f/,{rows:[existing]}]]);
+    const body={type:'Lender',number:'L-2',region:'CA',expiresAt:'2099-01-02',documentRef:'doc:fixture',notes:'Fixture note',reason:'fixture review'};
+    await service.recordLicense({key:'lender',body,adminId:A1});
+    const write=calls.find(c=>/INSERT INTO platform_feature_licenses/.test(c.sql));
+    expect(write.sql).not.toContain('license_number_encrypted');
+    expect(write.params).toEqual(['lender','Lender','L-2','CA','2099-01-02','doc:fixture','Fixture note',A1]);
+    const audit=calls.find(c=>/INSERT INTO admin_audit_log/.test(c.sql));
+    expect(calls.indexOf(audit)).toBeGreaterThan(calls.indexOf(write));
+    expect(audit.params[1]).toBe('access_control.license_recorded');
+    expect(JSON.parse(audit.params[8])).toEqual({type:'Lender',number:'L-1',region:'FL',expiresAt:'2099-01-01'});
+    expect(JSON.parse(audit.params[9])).toEqual({type:'Lender',number:'L-2',region:'CA',expiresAt:'2099-01-02',documentRef:'doc:fixture',notes:'Fixture note'});
+    calls=route([[/FOR UPDATE OF f/,{rows:[existing]}]]);
+    await service.removeLicense({key:'lender',reason:'fixture removal',adminId:A1});
+    const remove=calls.find(c=>/DELETE FROM platform_feature_licenses/.test(c.sql));
+    const removedAudit=calls.find(c=>/INSERT INTO admin_audit_log/.test(c.sql));
+    expect(calls.indexOf(removedAudit)).toBeGreaterThan(calls.indexOf(remove));expect(remove.params).toEqual(['lender']);
+    expect(removedAudit.params[1]).toBe('access_control.license_removed');
+    expect(JSON.parse(removedAudit.params[8])).toEqual({type:'Lender',number:'L-1',region:'FL',expiresAt:'2099-01-01'});
+    expect(removedAudit.params[9]).toBeNull();
+  });
 });
 
 describe('invites', () => {
