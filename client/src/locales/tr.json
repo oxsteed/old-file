@@ -7141,6 +7141,7 @@
     }
   },
   "businessHub": {
+    "financialAmountUnavailable": "Para birimi veya tutar doğrulanamadı. Değişiklik yapmadan önce yenileyin.",
     "procurement": {
       "title": "Tedarik",
       "subtitle": "Bu işletmeye bağlı düzenli tedarik programları ve tedarik talepleri.",
