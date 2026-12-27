@@ -101,6 +101,15 @@ const ENCRYPTED_COLUMNS = new Set([
  * "schema.table.column": [class, protection, note]
  */
 const OVERRIDES = {
+  // Saved-location family: explicitly staged composite owner/row binding.
+  // Legacy fields remain named debt until owner-proven separate removal.
+  'public.customer_saved_locations.label_encrypted': ['S3', 'encrypted', 'V2 address-purpose DEK and composite owner/row/column binding; staged writer and dedicated owner rotation'],
+  'public.customer_saved_locations.address_encrypted': ['S2', 'encrypted', 'V2 address-purpose DEK and composite owner/row/column binding; staged writer and dedicated owner rotation'],
+  'public.customer_saved_locations.entry_instructions_encrypted': ['S3', 'encrypted', 'V2 address-purpose DEK; exact optional entry text bound to row and owner'],
+  'public.customer_saved_locations.private_notes_encrypted': ['S2', 'encrypted', 'V2 address-purpose DEK; owner-only private note, never projected for delegates'],
+  'public.customer_saved_locations.entry_instructions_present': ['O1', 'plaintext-justified', 'Operational presence bit distinguishes null from empty entry instructions; not content'],
+  'public.customer_saved_locations.private_notes_present': ['O1', 'plaintext-justified', 'Operational presence bit distinguishes null from empty owner note; not content'],
+  'public.customer_saved_locations.location_encryption_version': ['O1', 'plaintext-justified', 'Closed envelope coverage/version marker; not location or text'],
   // Job creation retries store a digest of submitted intent and attachment
   // hashes, not raw job content or a usable credential. Treat the derived
   // personal fingerprint as hashed S3; authentication and actor-scoped UUID

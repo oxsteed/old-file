@@ -1,4 +1,5 @@
 'use strict';
+const savedLocationCrypto = require('../security/savedLocationEncryption');
 
 // Household delegate (Group 2, items 51-100): the owner invites delegates
 // who act inside a granted scope. Every endpoint re-reads the live
@@ -3404,15 +3405,21 @@ exports.listSharedAddresses = async (req, res) => {
       return sendError(res, 403, 'This delegation cannot view household addresses', 'SCOPE_DENIED');
     }
     const { rows } = await pool.query(
-      `SELECT id, label, address, entry_instructions, entry_preset, is_default, created_at
+      `SELECT ${savedLocationCrypto.projection({shared:true})}
          FROM customer_saved_locations
         WHERE user_id = $1 AND shared_with_household = TRUE AND is_archived = FALSE
         ORDER BY is_default DESC, created_at ASC`,
       [ownerId],
     );
-    res.json({ addresses: rows });
+    if(savedLocationCrypto.READ_SAVED_LOCATIONS && access.role==='delegate'){
+      const current=await resolveHouseholdAccess(pool,ownerId,req.user.id,null);
+      if(!current||current.role!=='delegate'||!['manage_addresses','book','schedule','prepare'].some(scope=>hasScope(current.delegation,scope))){
+        return sendError(res,403,'This delegation cannot view household addresses','SCOPE_DENIED');
+      }
+    }
+    res.json({ addresses: rows.map(row=>savedLocationCrypto.present(row,{shared:true})) });
   } catch (err) {
-    logger.error('listSharedAddresses error', { message: err.message });
+    logger.error('listSharedAddresses error', { code: err.code || 'location_unavailable' });
     res.status(500).json({ error: 'Failed to list household addresses.' });
   }
 };

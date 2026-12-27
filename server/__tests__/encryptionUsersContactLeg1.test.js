@@ -100,7 +100,7 @@ describe('migration and registry (D-3100/D-3102)', () => {
     expect(sql).not.toMatch(/DROP COLUMN/i);
   });
 
-  test('registry: ciphertext columns encrypted, plaintext stays named debt, encrypted 45 -> 47', () => {
+  test('registry: ciphertext columns encrypted, plaintext stays named debt, encrypted 45 -> 47 -> 51 including saved location fields', () => {
     for (const column of ['email_encrypted', 'phone_encrypted']) {
       const c = classifyColumn('public.users', column, 'text');
       expect(c.class).toBe('S1'); // registry convention for v2 ciphertext columns
@@ -112,7 +112,7 @@ describe('migration and registry (D-3100/D-3102)', () => {
       expect(c.note).toMatch(/D-3100/);
     }
     const registry = JSON.parse(read('security/dataClassificationRegistry.json'));
-    expect(registry.header.summary.byProtection.encrypted).toBe(47);
+    expect(registry.header.summary.byProtection.encrypted).toBe(51); // +4 staged saved-location ciphertexts, debt retained
     expect(registry.header.summary.byProtection['plaintext-debt']).toBe(5613); // 5612 after One Case Phase 4, plus guest chat attachments
     const registered = ENCRYPTED_COLUMNS
       .filter((e) => e.table === 'public.users')

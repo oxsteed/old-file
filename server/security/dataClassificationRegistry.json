@@ -10,17 +10,17 @@
   ],
   "summary": {
    "tables": 1679,
-   "columns": 20752,
+   "columns": 20759,
    "jsonbColumns": 550,
    "byClass": {
-    "O1": 14826,
+    "O1": 14829,
     "S1": 332,
-    "S3": 4501,
-    "S2": 1093
+    "S3": 4503,
+    "S2": 1095
    },
    "byProtection": {
-    "plaintext-justified": 14826,
-    "encrypted": 47,
+    "plaintext-justified": 14829,
+    "encrypted": 51,
     "plaintext-debt": 5613,
     "hashed": 263,
     "never-stored": 3
@@ -40176,6 +40176,11 @@
     "plaintext-debt",
     "phase2-address: field-encrypt per spec section 6"
    ],
+   "address_encrypted": [
+    "S2",
+    "encrypted",
+    "V2 address-purpose DEK and composite owner/row/column binding; staged writer and dedicated owner rotation"
+   ],
    "created_at": [
     "O1",
     "plaintext-justified",
@@ -40185,6 +40190,16 @@
     "S3",
     "plaintext-debt",
     "phase2-personal: unproven text column; encrypt or record a proven O1 justification in overrides"
+   ],
+   "entry_instructions_encrypted": [
+    "S3",
+    "encrypted",
+    "V2 address-purpose DEK; exact optional entry text bound to row and owner"
+   ],
+   "entry_instructions_present": [
+    "O1",
+    "plaintext-justified",
+    "Operational presence bit distinguishes null from empty entry instructions; not content"
    ],
    "entry_preset": [
     "S3",
@@ -40211,10 +40226,30 @@
     "plaintext-debt",
     "phase2-personal: unproven text column; encrypt or record a proven O1 justification in overrides"
    ],
+   "label_encrypted": [
+    "S3",
+    "encrypted",
+    "V2 address-purpose DEK and composite owner/row/column binding; staged writer and dedicated owner rotation"
+   ],
+   "location_encryption_version": [
+    "O1",
+    "plaintext-justified",
+    "Closed envelope coverage/version marker; not location or text"
+   ],
    "private_notes": [
     "S2",
     "plaintext-debt",
     "phase-messages/phase2-personal: user-authored content, field-encrypt"
+   ],
+   "private_notes_encrypted": [
+    "S2",
+    "encrypted",
+    "V2 address-purpose DEK; owner-only private note, never projected for delegates"
+   ],
+   "private_notes_present": [
+    "O1",
+    "plaintext-justified",
+    "Operational presence bit distinguishes null from empty owner note; not content"
    ],
    "shared_with_household": [
     "O1",
