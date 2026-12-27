@@ -167,10 +167,10 @@ function appendMessageTerms({ filters, params, messageAlias, userId }) {
 // messages newest-first with their conversation context and a total count.
 const searchAllMessages = async (req, res) => {
   try {
-    if (primaryMessageEncryption.READ_PRIMARY_MESSAGES) return res.status(503).json({ error: 'Encrypted message search is not yet available', code: 'primary_message_encrypted_search_not_available' });
     const userId = req.user.id;
     const { filters, error } = parseMessageSearchFilters(req.query || {});
     if (error) return res.status(400).json({ error });
+    if (primaryMessageEncryption.READ_PRIMARY_MESSAGES && filters.q) return res.status(503).json({ error: 'Encrypted message search is not yet available', code: 'primary_message_encrypted_search_not_available' });
     const params = [userId];
     const messageTerms = appendMessageTerms({ filters, params, messageAlias: 'm', userId });
     params.push(filters.limit);
@@ -189,7 +189,7 @@ const searchAllMessages = async (req, res) => {
          AND ${conversationAccessSql('$1')}
          ${messageTerms}`;
     const result = await pool.query(
-      `SELECT m.id, m.conversation_id, m.sender_id, m.content, m.message_type,
+      `SELECT m.id, m.conversation_id, m.sender_id, ${primaryMessageEncryption.READ_PRIMARY_MESSAGES ? primaryMessageEncryption.bodyProjection('m') : 'm.content'}, m.message_type,
               m.created_at, m.attachments,
               u.first_name || ' ' || u.last_name AS sender_name,
               ${hasAttachmentSql('m')} AS has_attachment,
@@ -212,7 +212,7 @@ const searchAllMessages = async (req, res) => {
         `SELECT COUNT(*) AS total ${fromWhere}`,params.slice(0,-2));
       total = parseInt(count?.total || '0',10);
     }
-    const results = result.rows.map(({ _total_count, ...rest }) => rest);
+    const results = result.rows.map(({ _total_count, ...rest }) => primaryMessageEncryption.present(rest,rest.conversation_id));
     res.json({
       results,
       total,
@@ -222,6 +222,8 @@ const searchAllMessages = async (req, res) => {
     });
   } catch (err) {
     logger.error('Error searching all messages', { err: err.message });
+    if (primaryMessageEncryption.READ_PRIMARY_MESSAGES && err.status === 503)
+      return res.status(503).json({error:'Message content is unavailable',code:err.code});
     res.status(500).json({ error: 'Failed to search messages' });
   }
 };
@@ -232,6 +234,10 @@ const searchAllMessages = async (req, res) => {
 // needs-attention flags the list renders.
 const searchConversations = async (req, res) => {
   try {
+    // Even q-empty lists compute has_unread_quote from embedded business
+    // quote markers in message content. Keep the entire strict path
+    // explicitly unavailable pending an exact authenticated reference
+    // proof; a business_quotes FK is not proven equivalent.
     if (primaryMessageEncryption.READ_PRIMARY_MESSAGES) return res.status(503).json({ error: 'Encrypted message search is not yet available', code: 'primary_message_encrypted_search_not_available' });
     const userId = req.user.id;
     const { filters, error } = parseMessageSearchFilters(req.query || {});

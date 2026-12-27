@@ -5,7 +5,8 @@ jest.mock('../security/primaryMessageContentEncryption',()=>{
  const actual=jest.requireActual('../security/primaryMessageContentEncryption');
  return {...actual,get READ_PRIMARY_MESSAGES(){return mockStrict;},
   fullProjection:(alias='')=>actual.fullProjection(alias,mockStrict),
-  present:(row,scope)=>actual.present(row,scope,mockStrict,mockEnv)};
+  present:(row,scope)=>actual.present(row,scope,mockStrict,mockEnv),
+  presentRows:(rows,scope)=>actual.presentRows(rows,scope,mockStrict,mockEnv)};
 });
 const fs=require('fs'),path=require('path'),express=require('express'),request=require('supertest'),db=require('../db');
 const actual=jest.requireActual('../security/primaryMessageContentEncryption'),ring=require('../utils/encryptionKeyring');
@@ -74,5 +75,36 @@ function app(){
   expect(legacyGlobal.body).toMatchObject({results:[],hasMore:false});
   expect(legacyConvs.body).toMatchObject({conversations:[],hasMore:false});
 
+  mockStrict=true;queries.length=0;
+  const strictThread=await get('/threads/'+conv+'/search?sender=helper&date_from=2026-01-03&date_to=2026-01-03&has_attachment=true');
+  expect(strictThread.status).toBe(200);expect(strictThread.body.results.map(r=>r.id)).toEqual([attachment]);
+  expect(strictThread.body.results[0].content).toBe('needle attachment');expect(strictThread.body.total).toBe(1);
+  expect(JSON.stringify(strictThread.body)).not.toContain('_body_');expect(JSON.stringify(strictThread.body)).not.toContain('content_tsv');
+  expect((await get('/threads/'+conv+'/search?offset=99')).body.total).toBe(2);
+  expect((await get('/threads/'+conv+'/search',other)).status).toBe(403);
+  expect((await get('/threads/'+conv+'/search',site)).body.total).toBe(2);
+  const strictGlobal=await get('/search?sender=other&has_attachment=true');
+  expect(strictGlobal.status).toBe(200);expect(strictGlobal.body.results.map(r=>r.id)).toEqual([attachment]);expect(strictGlobal.body.total).toBe(1);
+  expect((await get('/search?offset=99')).body.total).toBe(3);
+  for(const eligible of [owner,assigned,viewAll])expect((await get('/search',eligible)).body.results.map(r=>r.id)).toEqual([bizMessage]);
+  expect((await get('/search',denied)).body.results).toEqual([]);
+  await pg.query("UPDATE business_members SET access_valid_until=NOW()-INTERVAL '1 day' WHERE member_id=$1",[assigned]);
+  expect((await get('/search',assigned)).body.results).toEqual([]);
+  await pg.query("INSERT INTO membership_permission_overrides VALUES(2,3,'deny',NULL)");
+  expect((await get('/search',viewAll)).body.results).toEqual([]);
+  expect((await get('/search',owner)).body.results.map(r=>r.id)).toEqual([bizMessage]);
+  expect((await get('/search',site)).body.total).toBe(2);
+  const ownDate=await get('/search?sender=me&date_from=2026-01-02&date_to=2026-01-02');
+  expect(ownDate.body.results.map(r=>r.id)).toEqual([first]);
+  expect((await get('/search?q=needle')).status).toBe(503);
+  expect((await get('/threads/'+conv+'/search?q=needle')).status).toBe(503);
+  expect((await get('/conversations')).status).toBe(503);
+  const strictSql=queries.join('\n');expect(strictSql).not.toMatch(/\bm\.(content|content_tsv)\b|\bm\.\*/);
+  // Wrong/unauthorized row corruption must not leak, fail authorized
+  // returned row without a plaintext fallback.
+  await pg.query("UPDATE message_content_envelopes SET content_encrypted='bad' WHERE message_id=$1",[unrelated]);
+  expect((await get('/search')).status).toBe(200);
+  await pg.query("UPDATE message_content_envelopes SET content_encrypted='bad' WHERE message_id=$1",[attachment]);
+  const bad=await get('/search?has_attachment=true');expect(bad.status).toBe(503);expect(JSON.stringify(bad.body)).not.toContain('needle');
  }finally{mockStrict=false;await pg.close();}
 },60000);
