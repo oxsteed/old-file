@@ -280,7 +280,7 @@
     "wildcardHint": true
   },
   "controllers/chatController.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -445,7 +445,7 @@
     "wildcardHint": true
   },
   "controllers/guestChatController.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -625,7 +625,7 @@
     "wildcardHint": true
   },
   "controllers/messageController.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -930,7 +930,7 @@
     "wildcardHint": false
   },
   "controllers/supportAgentPortalController.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -1315,7 +1315,7 @@
     "wildcardHint": true
   },
   "routes/messages.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": true,
     "wildcardHint": false
   },
@@ -1955,7 +1955,7 @@
     "wildcardHint": true
   },
   "services/customer360Inbox.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -2050,7 +2050,7 @@
     "wildcardHint": false
   },
   "services/guestProfileChatVerification.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": true,
     "wildcardHint": false
   },
@@ -2310,7 +2310,7 @@
     "wildcardHint": false
   },
   "services/msgNotifyService.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -2630,7 +2630,7 @@
     "wildcardHint": false
   },
   "services/supportAccountSnapshot.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -2650,22 +2650,22 @@
     "wildcardHint": false
   },
   "services/supportChatNudges.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": true,
     "wildcardHint": false
   },
   "services/supportNotificationService.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": true,
     "wildcardHint": false
   },
   "services/supportRoutingService.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
   "services/supportWaitService.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -2685,7 +2685,7 @@
     "wildcardHint": true
   },
   "services/websocketService.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": false
   },

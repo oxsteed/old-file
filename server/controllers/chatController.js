@@ -1030,10 +1030,11 @@ exports.profileChatMessage = async (req, res, next) => {
       if (resolvedBusinessId) {
         try {
           const senderRowRes = await pool.query(
-            'SELECT first_name, last_name, email FROM users WHERE id = $1',
+            contactRead.encrypted ? `SELECT id, first_name, last_name, ${contactRead.project(['email'])} FROM users WHERE id = $1 AND deleted_at IS NULL` : 'SELECT first_name, last_name, email FROM users WHERE id = $1',
             [userId]
           );
-          const sRow = senderRowRes.rows[0] || {};
+          if (contactRead.encrypted && !senderRowRes.rows[0]) throw new AppError('Sender contact unavailable',503,'contact_unavailable');
+          const sRow = contactRead.hydrate(senderRowRes.rows[0], ['email']) || {};
           const senderDisplay = [sRow.first_name, sRow.last_name].filter(Boolean).join(' ') || sRow.email || null;
           const bcId = await ensureBusinessConversation({
             businessId: resolvedBusinessId,
@@ -1511,10 +1512,10 @@ exports.guestProfileChatSession = async (req, res, next) => {
     // Email fallback when Resend is configured (helpers are not notified otherwise if offline)
     try {
       const helperUser = await pool.query(
-        `SELECT email, first_name FROM users WHERE id = $1 AND deleted_at IS NULL`,
+        `SELECT ${contactRead.encrypted ? 'id, ' : ''}${contactRead.project(['email'])}, first_name FROM users WHERE id = $1 AND deleted_at IS NULL`,
         [resolvedHelperId]
       );
-      const helperEmail = helperUser.rows[0]?.email;
+      const helperEmail = contactRead.hydrate(helperUser.rows[0], ['email'])?.email;
       if (helperEmail) {
         const { sendEmailOrThrow } = require('../utils/email');
         const siteUrl = process.env.APP_URL || process.env.CLIENT_URL || 'https://oxsteed.com';
