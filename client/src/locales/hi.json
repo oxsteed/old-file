@@ -7141,6 +7141,7 @@
     }
   },
   "businessHub": {
+    "invoiceAmountsLocked": "इनवॉइस भेजे जाने के बाद मदों और कुल राशि को बदला नहीं जा सकता।",
     "financialAmountUnavailable": "मुद्रा या राशि सत्यापित नहीं की जा सकी। परिवर्तन करने से पहले रीफ़्रेश करें।",
     "procurement": {
       "title": "खरीद",
