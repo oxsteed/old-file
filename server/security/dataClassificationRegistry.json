@@ -9,18 +9,18 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1720,
-   "columns": 20973,
+   "tables": 1721,
+   "columns": 20975,
    "jsonbColumns": 553,
    "byClass": {
-    "O1": 14960,
+    "O1": 14961,
     "S1": 340,
     "S3": 4508,
-    "S2": 1165
+    "S2": 1166
    },
    "byProtection": {
-    "plaintext-justified": 14960,
-    "encrypted": 121,
+    "plaintext-justified": 14961,
+    "encrypted": 122,
     "plaintext-debt": 5613,
     "hashed": 276,
     "never-stored": 3
@@ -40472,6 +40472,18 @@
     "S2",
     "plaintext-debt",
     "phase4-hashing: HMAC hash with rotating salt: field-encrypt per spec section 6"
+   ]
+  },
+  "public.customer_policy_ip_private": {
+   "acceptance_id": [
+    "O1",
+    "plaintext-justified",
+    "Operational customer policy acceptance FK; follows parent deletion, no IP evidence"
+   ],
+   "ip_address_encrypted": [
+    "S2",
+    "encrypted",
+    "Proof-only exact retained nullable customer policy IP with identity purpose; no app writer, no inferred policy version, source OFF"
    ]
   },
   "public.customer_saved_locations": {
