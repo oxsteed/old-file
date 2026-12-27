@@ -1409,6 +1409,11 @@
     "contactHint": true,
     "wildcardHint": false
   },
+  "security/backgroundCandidateSuccessor.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
   "security/businessEinSuccessor.js": {
     "status": "not-contact-reader",
     "contactHint": false,
