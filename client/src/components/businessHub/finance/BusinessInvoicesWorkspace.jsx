@@ -93,8 +93,8 @@ function InvoicesTab({ data, businessId, canWrite, mutationBusy, scopeKey, onNew
             </table>
           </div>
         )}
-        {data?.pagination?.offset > 0 && <button type="button" className="bh-btn" onClick={() => onPage(Math.max(0, data.pagination.offset - data.pagination.limit))} data-track="ui.ba12c39505.1">{t('reviewW11Learn.previousPage')}</button>}
-        {data?.pagination?.hasMore && <button type="button" className="bh-btn" onClick={() => onPage(data.pagination.nextOffset)} data-track="ui.ba12c39505.2">{t('reviewW11Learn.nextPage')}</button>}
+        {data?.pagination?.offset > 0 && <button type="button" className="bh-btn" onClick={() => onPage(Math.max(0, data.pagination.offset - data.pagination.limit))} data-track="ui.83b215c0c9.130">{t('reviewW11Learn.previousPage')}</button>}
+        {data?.pagination?.hasMore && <button type="button" className="bh-btn" onClick={() => onPage(data.pagination.nextOffset)} data-track="ui.83b215c0c9.131">{t('reviewW11Learn.nextPage')}</button>}
       </div>
     </>
   );
