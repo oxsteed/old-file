@@ -1,3 +1,4 @@
+const { userContactRead: contactRead } = require('../security/userContactRead');
 'use strict';
 // Group 4 rest (items 185, 190): job-linked support escalation and payment
 // issue intake for the job's assigned helper. Opens a support case that
@@ -47,7 +48,8 @@ async function file(userId, jobId, body) {
   const spec = KINDS[kind];
   const outcome = await withTransaction(pool, async (db) => {
     const job = await assignedJob(db, jobId, userId);
-    const { rows: [user] } = await db.query('SELECT first_name, last_name, email FROM users WHERE id = $1', [userId]);
+    const { rows: [userRow] } = await db.query(contactRead.encrypted ? `SELECT id, first_name, last_name, ${contactRead.project(['email'])} FROM users WHERE id = $1 AND deleted_at IS NULL` : 'SELECT first_name, last_name, email FROM users WHERE id = $1', [userId]);
+    const user = contactRead.hydrate(userRow, ['email']);
     const name = [user?.first_name, user?.last_name].filter(Boolean).join(' ') || user?.email || 'Helper';
     const subject = `${kind === 'payment_issue' ? 'Payment issue' : kind === 'safety' ? 'Safety concern' : 'Job issue'}: ${job.title || job.id}`.slice(0, 500);
     // One Case: helper job support opens a support case through the
