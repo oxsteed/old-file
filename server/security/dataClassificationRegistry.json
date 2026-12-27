@@ -9,18 +9,18 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1724,
-   "columns": 20981,
+   "tables": 1725,
+   "columns": 20983,
    "jsonbColumns": 553,
    "byClass": {
-    "O1": 14964,
+    "O1": 14965,
     "S1": 340,
     "S3": 4508,
-    "S2": 1169
+    "S2": 1170
    },
    "byProtection": {
-    "plaintext-justified": 14964,
-    "encrypted": 125,
+    "plaintext-justified": 14965,
+    "encrypted": 126,
     "plaintext-debt": 5613,
     "hashed": 276,
     "never-stored": 3
@@ -21603,6 +21603,18 @@
     "O1",
     "plaintext-justified",
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ]
+  },
+  "public.business_shift_version_wage_private": {
+   "hourly_wage_cents_encrypted": [
+    "S2",
+    "encrypted",
+    "Proof-only exact immutable historical hourly wage snapshot with payroll purpose, source trigger/read/activation blocked"
+   ],
+   "version_id": [
+    "O1",
+    "plaintext-justified",
+    "Operational immutable shift version FK; follows original deletion, no wage value"
    ]
   },
   "public.business_skills": {

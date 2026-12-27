@@ -286,6 +286,8 @@ const OVERRIDES = {
   'public.credit_saved_method_bank_private.method_id': ['O1','plaintext-justified','Saved payment method identifier and FK for authenticated private display metadata'],
   'public.credit_saved_method_bank_private.bank_name_encrypted': ['S2','encrypted','Authenticated typed nullable bank display name bound to exact user and saved method ID; phase2-payroll-payout'],
   'public.business_member_wage_private.membership_id': ['O1','plaintext-justified','Membership row identifier/FK for authenticated private wage fields'],
+  'public.business_shift_version_wage_private.hourly_wage_cents_encrypted': ['S2', 'encrypted', 'Proof-only exact immutable historical hourly wage snapshot with payroll purpose, source trigger/read/activation blocked'],
+  'public.business_shift_version_wage_private.version_id': ['O1', 'plaintext-justified', 'Operational immutable shift version FK; follows original deletion, no wage value'],
   'public.restaurant_location_rate_private.pay_rate_cents_encrypted': ['S2', 'encrypted', 'Staged exact nullable store wage amount with recorded period and tenant/member/store scope; source OFF, non-null writer inventory incomplete'],
   'public.restaurant_location_rate_private.assignment_id': ['O1', 'plaintext-justified', 'Operational store assignment FK, follows parent retention, no wage value'],
   'public.business_member_wage_private.hourly_wage_cents_encrypted': ['S2','encrypted','Authenticated typed hourly wage cents/null bound to exact stable business and membership ID; phase2-payroll'],
