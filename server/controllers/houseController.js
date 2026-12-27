@@ -26,7 +26,7 @@ const logger = require('../utils/logger');
 const homeAddressActivation = require('../security/userHomeAddressActivation');
 const homeAddressCrypto = require('../security/userHomeAddressEncryption');
 const { withTransaction } = require('../utils/transaction');
-const { exactReferenceId } = require('../utils/ownedLifeReferences');
+const { exactPrimaryKey } = require('../utils/ownedLifeReferences');
 
 const CENSUS_BASE   = 'https://geocoding.geo.census.gov/geocoder/locations/onelineaddress';
 const OVERPASS_BASE = 'https://overpass-api.de/api/interpreter';
@@ -306,7 +306,7 @@ exports.updateHome = async (req, res) => {
   try {
     const allowed = ['nickname','notes','year_built','sqft','bedrooms','bathrooms','home_type'];
     const sets = [];
-    const id = exactReferenceId(req.params.id);
+    const id = exactPrimaryKey(req.params.id);
     if (!id) return res.status(404).json({ error: 'Home not found' });
     const vals = [id, req.user.id];
     for (const key of allowed) {
@@ -348,7 +348,7 @@ exports.updateHome = async (req, res) => {
  */
 exports.deleteHome = async (req, res) => {
   try {
-    const id = exactReferenceId(req.params.id);
+    const id = exactPrimaryKey(req.params.id);
     if (!id) return res.status(404).json({ error: 'Home not found' });
     const result = await db.query(
       'DELETE FROM user_homes WHERE id=$1 AND user_id=$2 RETURNING id',

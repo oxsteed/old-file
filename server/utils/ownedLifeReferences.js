@@ -2,7 +2,7 @@
 
 // PostgreSQL BIGINT references must remain exact through authorization and write.
 // undefined means invalid; null means an absent/cleared optional reference.
-function exactReferenceId(value) {
+function exactPrimaryKey(value) {
   if (value === undefined || value === null || value === '') return null;
   if (typeof value === 'number' && !Number.isSafeInteger(value)) return undefined;
   if (!['number', 'string'].includes(typeof value)) return undefined;
@@ -10,7 +10,12 @@ function exactReferenceId(value) {
   if (!/^[+-]?\d+$/.test(decimal)) return undefined;
   const id = BigInt(decimal);
   if (id < -9223372036854775808n || id > 9223372036854775807n) return undefined;
-  return id === 0n ? null : id.toString();
+  return id.toString();
+}
+
+function exactReferenceId(value) {
+  const id=exactPrimaryKey(value);
+  return id==='0'?null:id;
 }
 
 async function ownedLifeReferences(queryable, userId, vehicle, home) {
@@ -27,4 +32,4 @@ async function ownedLifeReferences(queryable, userId, vehicle, home) {
   return { vehicleId, homeId };
 }
 
-module.exports = { exactReferenceId, ownedLifeReferences };
+module.exports = { exactPrimaryKey, exactReferenceId, ownedLifeReferences };

@@ -2,6 +2,7 @@
 const fs = require('fs');
 const path = require('path');
 const { Pool } = require('pg');
+jest.unmock('../utils/transaction');
 const { mockQuery, resetMocks } = require('./setup');
 jest.mock('../growth/emit', () => ({ emitDomainEvent: jest.fn() }));
 const tasks = require('../controllers/lifeDashboardController');
@@ -120,6 +121,22 @@ const modulePath = process.env.LIFE_REFERENCE_PGLITE_MODULE;
     expect(r2.status).toHaveBeenCalledWith(404);expect(r3.status).toHaveBeenCalledWith(404);
     await vehicles.deleteVehicle(req({},exact),response());
     expect((await pg.query('SELECT id::text FROM user_vehicles WHERE user_id=$1',[A])).rows).toEqual([{id:adjacent}]);
+  });
+
+  test('persisted canonical zero BIGSERIAL primary keys remain addressable; references still clear on zero',async()=>{
+    await pg.query("INSERT INTO user_homes(id,user_id,address) VALUES(0,$1,'zero fixture')",[A]);
+    await pg.query("INSERT INTO user_vehicles(id,user_id,make_id,make_name,model_id,model_name) VALUES(0,$1,777,'Zero',777,'Fixture')",[A]);
+    const h=response(),v=response();
+    await house.updateHome(req({nickname:'zero home'},' +000 '),h);
+    await vehicles.updateVehicle(req({nickname:'zero vehicle'},'-0'),v);
+    expect(h.json.mock.calls[0][0].nickname).toBe('zero home');
+    expect(v.json.mock.calls[0][0].nickname).toBe('zero vehicle');
+    for(const api of [house.deleteHome,vehicles.deleteVehicle]){
+      const foreign=response();await api(req({},'0',B),foreign);expect(foreign.status).toHaveBeenCalledWith(404);
+      const own=response();await api(req({},'0'),own);expect(own.json).toHaveBeenCalledWith({success:true});
+    }
+    expect((await pg.query('SELECT id FROM user_homes WHERE id=0')).rows).toEqual([]);
+    expect((await pg.query('SELECT id FROM user_vehicles WHERE id=0')).rows).toEqual([]);
   });
 
 });
