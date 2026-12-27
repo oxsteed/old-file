@@ -110,6 +110,9 @@ const ENCRYPTED_COLUMNS = new Set([
  * "schema.table.column": [class, protection, note]
  */
 const OVERRIDES = {
+  'public.payout_method_display_private.method_id': ['O1', 'plaintext-justified', 'Operational FK to payout method; no account or routing value'],
+  'public.payout_method_display_private.bank_name_encrypted': ['S2', 'encrypted', 'Staged exact nullable legacy bank name, composite method and owner AAD; source gates OFF'],
+  'public.payout_method_display_private.routing_number_last_four_encrypted': ['S2', 'encrypted', 'Staged exact nullable legacy routing suffix, composite method and owner AAD; source gates OFF'],
   'public.credit_payout_bank_name_private.destination_id': ['O1', 'plaintext-justified', 'Operational FK to payout destination; no bank display/routing value'],
   'public.credit_payout_bank_name_private.bank_name_encrypted': ['S2', 'encrypted', 'Staged exact bank display name, composite destination and owner AAD; source gates OFF'],
   'public.session_device_context_private.session_id': ['O1', 'plaintext-justified', 'Operational FK to session row, inherits retention and carries no device value'],

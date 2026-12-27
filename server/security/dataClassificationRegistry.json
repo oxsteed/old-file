@@ -9,18 +9,18 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1706,
-   "columns": 20915,
+   "tables": 1707,
+   "columns": 20918,
    "jsonbColumns": 553,
    "byClass": {
-    "O1": 14927,
+    "O1": 14928,
     "S1": 340,
     "S3": 4508,
-    "S2": 1140
+    "S2": 1142
    },
    "byProtection": {
-    "plaintext-justified": 14927,
-    "encrypted": 105,
+    "plaintext-justified": 14928,
+    "encrypted": 107,
     "plaintext-debt": 5613,
     "hashed": 267,
     "never-stored": 3
@@ -80140,6 +80140,23 @@
     "O1",
     "plaintext-justified",
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ]
+  },
+  "public.payout_method_display_private": {
+   "bank_name_encrypted": [
+    "S2",
+    "encrypted",
+    "Staged exact nullable legacy bank name, composite method and owner AAD; source gates OFF"
+   ],
+   "method_id": [
+    "O1",
+    "plaintext-justified",
+    "Operational FK to payout method; no account or routing value"
+   ],
+   "routing_number_last_four_encrypted": [
+    "S2",
+    "encrypted",
+    "Staged exact nullable legacy routing suffix, composite method and owner AAD; source gates OFF"
    ]
   },
   "public.payout_methods": {
