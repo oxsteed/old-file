@@ -188,6 +188,9 @@ export default function PrivacyControls() {
           )}
         </fieldset>
       )}
+      <Link className="block min-h-11 pt-3 font-semibold underline" to="/privacy/verify-erasure" data-track-private>
+        {t("privacyErasureVerify.title")}
+      </Link>
       <Link className="underline" to="/privacy">
         {t("growthInsights.policy")}
       </Link>
