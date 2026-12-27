@@ -12,6 +12,7 @@ const { authenticator } = require('@otplib/v12-adapter');
 const pool = require('../db');
 const { userIdEq } = require('../utils/schemaProbe');
 const { generateTokens } = require('../middleware/auth');
+const { tryVerifyAccessToken } = require('../utils/accessToken');
 const { sendOTPEmail, sendPasswordResetEmail } = require('../utils/email');
 const { sendOTPSMS } = require('../utils/sms');
 const { TERMS_CONFIG } = require('../constants/termsConfig');
@@ -1360,57 +1361,68 @@ async function logout(req, res) {
   try {
     // H8d: the refresh token may arrive via body or the httpOnly cookie.
     const token = getRefreshTokenFromRequest(req);
-    let didInvalidateSession = false;
     let userId = null;
     let logoutCsrfSid = null;
     const hadRefreshToken = !!token;
 
-    if (token) {
+    if (typeof token === 'string' && token) {
       const hashedToken = crypto.createHash('sha256').update(token).digest('hex');
-      const { rows: invalidateRows } = await pool.query(
-        'UPDATE sessions SET is_valid = false, is_revoked = true WHERE refresh_token = $1 RETURNING id, user_id, csrf_sid',
-        [hashedToken]
-      );
-      if (invalidateRows.length > 0) {
-        didInvalidateSession = true;
-        // Review P1-116: cookie-only logout ends every session for the user,
-        // matching the bearer-token path below.
-        if (invalidateRows[0].user_id) {
-          userId = invalidateRows[0].user_id;
-          logoutCsrfSid = invalidateRows[0].csrf_sid || null;
-          await pool.query(
+      // Keep a live refresh claim recoverable if the revocation store fails.
+      // Do not commit invalidated DB rows until the global token marker has
+      // been recorded. A rejected/previously consumed claim cannot start
+      // another user-wide revocation.
+      const accepted = await withTransaction(pool, async (client) => {
+        const { rows: invalidateRows } = await client.query(
+          `UPDATE sessions SET is_valid = false, is_revoked = true
+           WHERE refresh_token = $1 AND is_valid IS TRUE AND is_revoked IS NOT TRUE
+             AND (expires_at IS NULL OR expires_at > NOW())
+             AND (absolute_expires_at IS NULL OR absolute_expires_at > NOW())
+           RETURNING id, user_id, csrf_sid`,
+          [hashedToken]
+        );
+        if (!invalidateRows.length) return null;
+        const row = invalidateRows[0];
+        // Review P1-116: cookie-only logout ends every session for the user.
+        if (row.user_id) {
+          await client.query(
             'UPDATE sessions SET is_valid = false, is_revoked = true WHERE user_id = $1 AND is_valid = true',
-            [userId]
+            [row.user_id]
           );
+          await tokenRevocationService.revokeAllUserTokens(row.user_id);
         }
-        // Revoke the refresh token immediately
-        const tokenId = crypto.createHash('sha256').update(token).digest('hex');
-        await tokenRevocationService.revokeRefreshToken(tokenId);
+        await tokenRevocationService.revokeRefreshToken(hashedToken);
+        return row;
+      }, 'logout_refresh');
+      if (accepted?.user_id) {
+        userId = accepted.user_id;
+        logoutCsrfSid = accepted.csrf_sid || null;
       }
     }
 
     const authHeader = req.headers.authorization || '';
     const hadAccessTokenHeader = authHeader.startsWith('Bearer ');
-    if (authHeader.startsWith('Bearer ')) {
+    // A matched live refresh row already determines the logout owner.
+    // Never let a second credential replace that identity. Only ordinary,
+    // current access tokens may authorize the bearer-only session path.
+    if (!userId && hadAccessTokenHeader) {
       const accessToken = authHeader.slice(7);
-      try {
-        const decoded = jwt.verify(accessToken, JWT_SECRET, { algorithms: ['HS256'] });
-        if (decoded?.id) {
+      const decoded = tryVerifyAccessToken(accessToken, JWT_SECRET);
+      if (decoded && decoded.impersonation !== true && !decoded.impersonated_by && !decoded.isImpersonated) {
+        const tokenId = crypto.createHash('sha256').update(accessToken).digest('hex');
+        if (!(await tokenRevocationService.isRevoked(tokenId, decoded.id, decoded.iat))) {
           userId = decoded.id;
+          logoutCsrfSid = decoded.sid;
           const { rows: invalidateRows } = await pool.query(
             `UPDATE sessions SET is_valid = false, is_revoked = true WHERE ${userIdEq('user_id')} RETURNING id`,
-            [String(decoded.id)]
+            [String(userId)]
           );
+          // Record the global marker before revoking the presented token,
+          // so a marker failure does not consume bearer retry authority.
+          await tokenRevocationService.revokeAllUserTokens(userId);
           if (invalidateRows.length > 0) {
-            didInvalidateSession = true;
-            // Revoke the access token immediately
-            const tokenId = crypto.createHash('sha256').update(accessToken).digest('hex');
             await tokenRevocationService.revokeAccessToken(tokenId);
           }
         }
-      } catch (err) {
-        if (err?.code === 'token_revocation_unavailable') throw err;
-        // Ignore invalid or expired access tokens here; refresh-token logout should still work.
       }
     }
 
@@ -1420,23 +1432,17 @@ async function logout(req, res) {
       return res.status(400).json({ error: 'Refresh token or access token required' });
     }
 
-    // Revoke all user tokens on logout
-    if (userId) {
-      await tokenRevocationService.revokeAllUserTokens(userId);
-    }
-
     // Auth audit item 10: a pre-logout CSRF token must not survive the
     // session it was issued under. Never throws: a CSRF-store outage
     // must not turn a logout into a 500 (the access tokens are already
     // revoked above, so a surviving CSRF entry alone is not a credential).
     // Session-scoped CSRF: logout invalidates only the presented
-    // session's token (from the refresh row, else from the access token
-    // parseAuthIdentity already verified). Other sessions keep their
-    // tokens, and this is safe alongside the all-sessions revocation
+    // session's token (from the accepted refresh row or accepted bearer).
+    // Other sessions keep their CSRF tokens; this is safe alongside
+    // the all-sessions revocation
     // above: a revoked session's cookie fails authenticate, so its
     // lingering CSRF key can never validate through a live session.
     // A legacy token without a sid falls back to the per-user key.
-    if (!logoutCsrfSid) logoutCsrfSid = req.csrfSid || null;
     if (userId) {
       try {
         if (logoutCsrfSid) await invalidateSessionCsrfToken(String(userId), logoutCsrfSid);
