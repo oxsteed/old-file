@@ -1,5 +1,6 @@
 'use strict';
 const { userContactRead } = require('../security/userContactRead');
+const { afterLogisticsAddressWrite } = require('../security/logisticsRecordAddressEncryption');
 const REVIEWER_CONTACT = [{ alias: 'u', prefix: 'reviewer', fields: { email: 'reviewer_email' }, deleted: 'null' }];
 const pool = require('../db');
 const crypto = require('crypto');
@@ -648,6 +649,8 @@ async function joinPooledOrder(pooledOrderId, userId, { committedQty, businessId
         destinationCountry, destinationAddress, deliveryPreference||'warehouse_pickup',
       ]
     );
+
+    await afterLogisticsAddressWrite('pooled',client,partResult.rows[0]);
 
     // Recalculate committed qty
     await client.query(

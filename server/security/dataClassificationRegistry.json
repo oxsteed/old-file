@@ -9,18 +9,18 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1725,
-   "columns": 20983,
+   "tables": 1727,
+   "columns": 20987,
    "jsonbColumns": 553,
    "byClass": {
-    "O1": 14965,
+    "O1": 14967,
     "S1": 340,
     "S3": 4508,
-    "S2": 1170
+    "S2": 1172
    },
    "byProtection": {
-    "plaintext-justified": 14965,
-    "encrypted": 126,
+    "plaintext-justified": 14967,
+    "encrypted": 128,
     "plaintext-debt": 5613,
     "hashed": 276,
     "never-stored": 3
@@ -42636,6 +42636,18 @@
     "Workflow status/enum needed for state machines and filtering; not user content."
    ]
   },
+  "public.delivery_order_address_private": {
+   "delivery_address_encrypted": [
+    "S2",
+    "encrypted",
+    "Source-disabled exact delivery address with recipient and nullable allocation/shipment/business scope AAD"
+   ],
+   "delivery_order_id": [
+    "O1",
+    "plaintext-justified",
+    "Operational SERIAL FK to exact delivery record; inherits parent retention"
+   ]
+  },
   "public.delivery_orders": {
    "allocation_id": [
     "O1",
@@ -82693,6 +82705,18 @@
     "O1",
     "plaintext-justified",
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ]
+  },
+  "public.pooled_participant_destination_private": {
+   "destination_address_encrypted": [
+    "S2",
+    "encrypted",
+    "Source-disabled typed destination with participant, campaign, user and nullable business AAD"
+   ],
+   "participant_id": [
+    "O1",
+    "plaintext-justified",
+    "Operational SERIAL FK to exact participant scope; inherits parent retention"
    ]
   },
   "public.pre_chat_forms": {
