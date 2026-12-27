@@ -1,6 +1,7 @@
 // server/controllers/businessMembersController.js
 // Manage representatives and managers for a helper's businesses.
 
+const {lockInviteAccount}=require('../services/access/inviteContact');
 const pool   = require('../db');
 const AppError = require('../utils/appError');
 const workforce = require('../services/restaurantWorkforceScope');
@@ -939,8 +940,11 @@ async function listJobRoles(req, res) {
 // Returns pending invitations addressed to the logged-in user.
 async function listMyInvitations(req, res) {
   try {
-    const normalizedEmail = req.user.email?.toLowerCase() || '';
-    const { rows } = await pool.query(
+    const outcome=await withTransaction(pool,async client=>{
+      const account=await lockInviteAccount(client,req.user.id);
+      if(!account?.verified)return null;
+      const normalizedEmail=account.email;
+      return client.query(
       `SELECT
          bm.id,
          bm.role,
@@ -958,14 +962,15 @@ async function listMyInvitations(req, res) {
        FROM business_members bm
        JOIN businesses b ON b.id = bm.business_id
        JOIN users u      ON u.id = bm.owner_id
-       WHERE (bm.member_id = $1 OR LOWER(bm.invite_email) = LOWER($2))
+       WHERE (bm.member_id = $1 OR (bm.member_id IS NULL AND $2 <> '' AND LOWER(bm.invite_email) = LOWER($2)))
          AND bm.status    = 'pending'
          AND (bm.expires_at IS NULL OR bm.expires_at > NOW())
        ORDER BY bm.invited_at DESC`,
       [req.user.id, normalizedEmail]
     );
-
-    return res.json({ invitations: rows });
+    },'business_invitation_list');
+    if(!outcome)return res.status(403).json({error:'email_not_verified'});
+    return res.json({ invitations: outcome.rows });
   } catch (err) {
     logger.error('listMyInvitations error', { err: err.message });
     return res.status(500).json({ error: 'Failed to load invitations' });
@@ -977,7 +982,10 @@ const IDENTITY_REQUIRED_INVITE_ROLES = new Set(['manager']);
 
 async function acceptInvitation(req, res) {
   try {
-    const { rows: [record] } = await withTransaction(pool, async (client) => {
+    const outcome = await withTransaction(pool, async (client) => {
+      const account=await lockInviteAccount(client,req.user.id);
+      if(!account?.verified)return {verificationRequired:true};
+      const email=account.email;
       // Slice B BT-10: a rehire the owner must approve stays un-acceptable
       // until the owner clears it. Checked first so the gate, not the
       // accept, decides the outcome.
@@ -985,11 +993,11 @@ async function acceptInvitation(req, res) {
         `SELECT id, rehire_owner_approval_required, rehire_owner_approved_at
            FROM business_members
           WHERE id = $1
-            AND (member_id = $2 OR invite_email = $3)
+            AND (member_id = $2 OR (member_id IS NULL AND $3 <> '' AND LOWER(invite_email) = $3))
             AND status = 'pending'
             AND (expires_at IS NULL OR expires_at > NOW())
           FOR UPDATE`,
-        [req.params.id, req.user.id, req.user.email?.toLowerCase()]
+        [req.params.id, req.user.id, email]
       );
       if (pending?.rehire_owner_approval_required && !pending.rehire_owner_approved_at) {
         const error = new Error('rehire_owner_approval_required');
@@ -1003,11 +1011,11 @@ async function acceptInvitation(req, res) {
              accepted_at = NOW(),
              expires_at  = NULL
          WHERE id        = $2
-           AND (member_id = $1 OR invite_email = $3)
+           AND (member_id = $1 OR (member_id IS NULL AND $3 <> '' AND LOWER(invite_email) = $3))
            AND status    = 'pending'
            AND (expires_at IS NULL OR expires_at > NOW())
          RETURNING *`,
-        [req.user.id, req.params.id, req.user.email?.toLowerCase()]
+        [req.user.id, req.params.id, email]
       );
       // BT-6: a manager can move money and read pay data, so accepting a
       // manager invitation needs the invitee's Didit identity. The check runs
@@ -1039,27 +1047,29 @@ async function acceptInvitation(req, res) {
           `UPDATE property_staff_assignments a SET status='active', user_id=$1
              FROM properties p
             WHERE a.property_id=p.id AND a.business_id=$2 AND a.status='invited'
-              AND (a.user_id=$1 OR LOWER(a.invite_email)=LOWER($3))
+              AND (a.user_id=$1 OR (a.user_id IS NULL AND $3 <> '' AND LOWER(a.invite_email)=LOWER($3)))
             RETURNING a.id, a.property_id, p.label`,
-          [req.user.id, accepted.rows[0].business_id, req.user.email?.toLowerCase()]
+          [req.user.id, accepted.rows[0].business_id, email]
         );
         accepted.rows[0].activatedAssignments = activated;
       }
-      return accepted;
-    }, 'business_invitation_accept');
-
-    if (!record) {
+      if(accepted.rows[0])return {record:accepted.rows[0]};
       // Distinguish an expired invite (S-10) from one that never existed or
       // was already handled.
-      const { rows: [expired] } = await pool.query(
+      const { rows: [expired] } = await client.query(
         `SELECT id FROM business_members
           WHERE id = $1
-            AND (member_id = $2 OR invite_email = $3)
+            AND (member_id = $2 OR (member_id IS NULL AND $3 <> '' AND LOWER(invite_email) = $3))
             AND status = 'pending'
             AND expires_at IS NOT NULL AND expires_at <= NOW()`,
-        [req.params.id, req.user.id, req.user.email?.toLowerCase()]
+        [req.params.id, req.user.id, email]
       );
-      if (expired) {
+      return {expired:Boolean(expired)};
+    }, 'business_invitation_accept');
+    if(outcome.verificationRequired)return res.status(403).json({error:'email_not_verified'});
+    const {record}=outcome;
+    if (!record) {
+      if (outcome.expired) {
         return res.status(410).json({ error: 'This invitation has expired. Ask the business to send a new one.' });
       }
       return res.status(404).json({ error: 'Invitation not found or already handled' });
@@ -1138,30 +1148,32 @@ async function acceptInvitation(req, res) {
 // ── POST /api/businesses/invitations/:id/decline ──────────────────────────────
 async function declineInvitation(req, res) {
   try {
-    const { rows: [record] } = await pool.query(
+    const outcome=await withTransaction(pool,async client=>{
+      const account=await lockInviteAccount(client,req.user.id);
+      if(!account?.verified)return {verificationRequired:true};
+      const { rows: [record] } = await client.query(
       `UPDATE business_members
        SET status = 'revoked'
        WHERE id       = $1
-         AND (member_id = $2 OR invite_email = $3)
+         AND (member_id = $2 OR (member_id IS NULL AND $3 <> '' AND LOWER(invite_email) = $3))
          AND status   = 'pending'
-       RETURNING id`,
-      [req.params.id, req.user.id, req.user.email?.toLowerCase()]
+       RETURNING id, business_id, role, invite_email`,
+      [req.params.id, req.user.id, account.email]
     );
 
-    if (!record) return res.status(404).json({ error: 'Invitation not found or already handled' });
-    // S-16: declining an invite is an auditable team event. The update
-    // only returns the id, so fetch the business for the audit row.
-    const { rows: [declined] } = await pool.query(
-      'SELECT business_id, role, invite_email FROM business_members WHERE id = $1',
-      [record.id]
-    );
-    if (declined) {
-      // 306/309: a declined invite ends its pending property invites too.
-      await pool.query(
+      if(!record)return {record:null};
+      await client.query(
         `UPDATE property_staff_assignments SET status='ended', ended_at=NOW(), end_reason='invite_declined'
-          WHERE business_id=$1 AND status='invited' AND (user_id=$2 OR LOWER(invite_email)=LOWER($3))`,
-        [declined.business_id, req.user.id, declined.invite_email]
+          WHERE business_id=$1 AND status='invited' AND (user_id=$2 OR (user_id IS NULL AND $3 <> '' AND LOWER(invite_email)=LOWER($3)))`,
+        [record.business_id,req.user.id,account.email]
       );
+      return {record};
+    },'business_invitation_decline');
+    if(outcome.verificationRequired)return res.status(403).json({error:'email_not_verified'});
+    const {record}=outcome;
+    if (!record) return res.status(404).json({ error: 'Invitation not found or already handled' });
+    {
+      const declined=record;
       await logBusinessAction(req, {
         action: 'business.member.invite_declined',
         target_type: 'business_member',
