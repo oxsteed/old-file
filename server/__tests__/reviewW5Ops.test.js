@@ -67,13 +67,20 @@ describe('P3-842 Checkr webhook', () => {
     process.env.CHECKR_WEBHOOK_SECRET = 'checkr-secret';
     const body = Buffer.from(JSON.stringify({ id: 'evt-checkr-1', created_at: new Date().toISOString(), type: 'report.completed', data: { object: { id: 'rep-1', candidate_id: 'cand-1', adjudication: 'clear' } } }));
     const sig = crypto.createHmac('sha256', 'checkr-secret').update(body).digest('hex');
-    q.mockImplementation(async (sql) => (/RETURNING user_id/.test(sql) ? { rows: [{ user_id: 'u-1' }] } : { rows: [{ preferred_language: 'en' }] }));
+    const oldKey=process.env.OXSTEED_KEK;
+    process.env.OXSTEED_KEK='31'.repeat(32);
+    q.mockImplementation(async (sql) => {
+      if (/FROM background_checks[\s\S]*FOR UPDATE/.test(sql)) return {rows:[{id:1,user_id:'u-1',checkr_candidate_id:'cand-1'}]};
+      if (/RETURNING user_id/.test(sql)) return {rows:[{user_id:'u-1'}]};
+      return {rows:[{preferred_language:'en'}]};
+    });
     const res = { json: jest.fn() };
     const next = jest.fn();
     await controller.checkrWebhook({ headers: { 'x-checkr-signature': sig }, body }, res, next);
     expect(next).not.toHaveBeenCalled();
     expect(res.json).toHaveBeenCalledWith({ received: true });
     expect(sendNotification).toHaveBeenCalledWith(expect.objectContaining({ userId: 'u-1', type: 'background_check_passed', idempotencyKey: 'checkr-report:rep-1' }));
+    if(oldKey===undefined)delete process.env.OXSTEED_KEK;else process.env.OXSTEED_KEK=oldKey;
     jest.dontMock('../services/notificationService');
   });
 
@@ -104,7 +111,7 @@ describe('P3-842 Checkr webhook', () => {
     const sig = crypto.createHmac('sha256', 'checkr-secret').update(body).digest('hex');
     q.mockImplementation(async (sql) => {
       if (/INSERT INTO webhook_event_receipts/.test(sql)) return { rows: [{ id: 1 }] };
-      if (/RETURNING user_id/.test(sql)) {
+      if (/FROM background_checks[\s\S]*FOR UPDATE/.test(sql)) {
         expect(sql).toContain('last_report_event_created_at');
         return { rows: [] }; // status-transition guard blocked the older event
       }

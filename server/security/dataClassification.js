@@ -95,6 +95,10 @@ const ENCRYPTED_COLUMNS = new Set([
   // dual-reads until leg 2.
   'public.users.email_encrypted',
   'public.users.phone_encrypted',
+  // Phase2 background provider IDs, row-bound.
+  'public.background_checks.checkr_candidate_id_encrypted',
+  'public.background_checks.checkr_invitation_id_encrypted',
+  'public.background_checks.checkr_report_id_encrypted',
 ]);
 
 /**
@@ -148,9 +152,13 @@ const OVERRIDES = {
   'public.verify_identities.birth_year': ['S2', 'plaintext-debt', 'phase2-identity-tax: legacy plaintext dual-read only; new writes use birth_year_encrypted (D-2507), sweeper nulls this column, drop after zero-plaintext proof'],
   // External provider identifiers are S2 values, not internal FKs
   // (D-2509): the _id operational guard must not swallow them.
-  'public.background_checks.checkr_candidate_id': ['S2', 'plaintext-debt', 'phase2-background: field-encrypt per spec section 6.4'],
-  'public.background_checks.checkr_invitation_id': ['S2', 'plaintext-debt', 'phase2-background: field-encrypt per spec section 6.4'],
-  'public.background_checks.checkr_report_id': ['S2', 'plaintext-debt', 'phase2-background: field-encrypt per spec section 6.4'],
+  'public.background_checks.checkr_candidate_id': ['S2', 'plaintext-debt', 'phase2-background: dual-write bridge; row-bound ciphertext; retain until owner proof and separate drop'],
+  'public.background_checks.checkr_candidate_id_blind_index': ['S2', 'hashed', 'Exact opaque case-sensitive HMAC blind index with background purpose for unique authenticated candidate webhook lookup'],
+  'public.background_checks.checkr_candidate_id_present': ['O1', 'plaintext-justified', 'Nullable operational ciphertext coverage/presence marker; no provider identifier value'],
+  'public.background_checks.checkr_invitation_id': ['S2', 'plaintext-debt', 'phase2-background: dual-write bridge; row-bound ciphertext; retain until owner proof and separate drop'],
+  'public.background_checks.checkr_invitation_id_present': ['O1', 'plaintext-justified', 'Nullable operational ciphertext coverage/presence marker; no provider identifier value'],
+  'public.background_checks.checkr_report_id': ['S2', 'plaintext-debt', 'phase2-background: dual-write bridge; row-bound ciphertext; retain until owner proof and separate drop'],
+  'public.background_checks.checkr_report_id_present': ['O1', 'plaintext-justified', 'Nullable operational ciphertext coverage/presence marker; no provider identifier value'],
   'public.users.background_check_id': ['S2', 'plaintext-debt', 'phase2-background: field-encrypt per spec section 6.4'],
   'public.users.background_check_report_id': ['S2', 'plaintext-debt', 'phase2-background: field-encrypt per spec section 6.4'],
   'public.lender_profiles.stripe_bank_payment_method_id': ['S2', 'plaintext-debt', 'phase2-payroll-payout: field-encrypt per spec section 6.4'],

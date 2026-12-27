@@ -13,7 +13,7 @@ test(
         stdin: {
           resolveDir: root,
           loader: 'jsx',
-          contents: `import React from 'react';import{createRoot}from'react-dom/client';import{BrowserRouter,Routes,Route,Link}from'react-router-dom';import ScrollToTop from './src/components/ScrollToTop';import * as drafts from './src/utils/jobDraftStore';window.drafts=drafts;function List(){return <div style={{height:2400}}><Link style={{position:'fixed',top:5}} to='/detail'>Open detail</Link></div>;}createRoot(document.getElementById('root')).render(<BrowserRouter><ScrollToTop/><Routes><Route path='/' element={<List/>}/><Route path='/detail' element={<p>Details</p>}/></Routes></BrowserRouter>);`,
+          contents: `import React from 'react';import{createRoot}from'react-dom/client';import{BrowserRouter,Routes,Route,Link}from'react-router-dom';import ScrollToTop from './src/components/ScrollToTop';import * as drafts from './src/utils/jobDraftStore';window.drafts=drafts;function List(){return <div style={{height:2400}}><Link style={{position:'fixed',top:5}} to='/detail'>Open detail</Link></div>;}/* A short route can clamp scroll during its layout commit, before passive cleanup. */function Detail(){React.useLayoutEffect(()=>{window.scrollTo(0,0);window.dispatchEvent(new Event('scroll'));},[]);return <p>Details</p>;}createRoot(document.getElementById('root')).render(<BrowserRouter><ScrollToTop/><Routes><Route path='/' element={<List/>}/><Route path='/detail' element={<Detail/>}/></Routes></BrowserRouter>);`,
         },
         bundle: true,
         write: false,
