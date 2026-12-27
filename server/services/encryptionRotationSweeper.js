@@ -16,7 +16,7 @@
  *    an error and left untouched, never nulled or guessed at. Money
  *    columns are re-encrypted byte-for-byte plaintext, never recomputed.
  *  - Dry-run/count mode reports v1 / retired / active / unknown counts
- *    per column without writing; that report is the zero-v1 proof.
+ *    per column without writing; that report is prefix-only, not authenticated proof.
  */
 const pool = require('../db');
 const logger = require('../utils/logger');
@@ -49,7 +49,7 @@ function activeKeyIds() {
   return status.activeKeyIds;
 }
 
-/** Count ciphertext generations per registered column. Read-only. */
+/** Count ciphertext prefixes per registered column. Read-only, not authenticated evidence. */
 async function countCiphertextGenerations(db = pool, columns = ENCRYPTED_COLUMNS) {
   const active = activeKeyIds();
   const report = [];
@@ -78,7 +78,7 @@ async function countCiphertextGenerations(db = pool, columns = ENCRYPTED_COLUMNS
     retired: acc.retired + r.retired, unknown: acc.unknown + r.unknown,
     total: acc.total + r.total,
   }), { v1: 0, active: 0, retired: 0, unknown: 0, total: 0 });
-  return { columns: report, totals, zeroV1: totals.v1 === 0, zeroRetired: totals.retired === 0 };
+  return { evidenceMode: 'prefix-only', columns: report, totals, zeroV1: totals.v1 === 0, zeroRetired: totals.retired === 0 };
 }
 
 async function sweepColumn(db, entry, { batchSize, maxBatches, delayMs, dryRun }) {
@@ -870,6 +870,7 @@ async function runEncryptionRotationSweep(options = {}) {
     + fingerprints.errors + plaintextSecrets.errors;
   const report = {
     mode: dryRun ? 'dry-run' : 'sweep',
+    evidenceMode: after.evidenceMode,
     keyring: getKeyringStatus(),
     before: before.totals, after: after.totals,
     zeroV1: after.zeroV1, zeroRetired: after.zeroRetired,
