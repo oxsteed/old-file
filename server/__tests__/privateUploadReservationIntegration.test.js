@@ -23,11 +23,13 @@ const privateKeys=[
  'private/encrypted-access-request-attachments/'+'7'.repeat(64)+'.enc',
  'food-wallet-load-proofs/21/'+owner+'/'+'9'.repeat(32)+'.pdf',
  'private/encrypted-food-wallet-load-proofs/'+'a'.repeat(64)+'.enc',
+ 'franchise-documents/'+owner+'/'+'c'.repeat(32)+'.pdf',
+ 'private/encrypted-franchise-application-documents/'+'d'.repeat(64)+'.enc',
 ];
-const reasons=['restaurant-staff-document-staged','restaurant-sop-signature-staged','staff-document-encryption-staged','restaurant-support-attachment-upload','restaurant-support-attachment-encryption-staged','credit-dispute-evidence-upload','credit-evidence-encryption-staged','career_resume_upload_staged','career_resume_encryption_staged','access-request-attachment-upload','access-request-attachment-encryption-staged','food-wallet-load-proof-upload','food-wallet-load-proof-encryption-staged'];
+const reasons=['restaurant-staff-document-staged','restaurant-sop-signature-staged','staff-document-encryption-staged','restaurant-support-attachment-upload','restaurant-support-attachment-encryption-staged','credit-dispute-evidence-upload','credit-evidence-encryption-staged','career_resume_upload_staged','career_resume_encryption_staged','access-request-attachment-upload','access-request-attachment-encryption-staged','food-wallet-load-proof-upload','food-wallet-load-proof-encryption-staged','franchise-application-document-upload','franchise-application-document-shadow'];
 test('all exact private families share row lock and no lookalike prefix gets private special handling',async()=>{
  const rows=privateKeys.map((storage_key,i)=>({storage_key,id:i+1,reason:reasons[i],attempts:0}));
- const lookalike='restaurants/21/staff-documents-other/x';rows.push({storage_key:lookalike,id:14,reason:'ordinary',attempts:0});
+ const lookalike='restaurants/21/staff-documents-other/x';rows.push({storage_key:lookalike,id:privateKeys.length+1,reason:'ordinary',attempts:0});
  withTransaction.mockImplementation(async(_pool,fn)=>fn(db));storage.deleteFile.mockClear();
  db.query.mockImplementation(async(sql,args=[])=>{
   if(sql.includes('SELECT id, storage_key, attempts, reason'))return {rows};
@@ -36,23 +38,25 @@ test('all exact private families share row lock and no lookalike prefix gets pri
   if(sql.includes('SELECT 1 FROM career_profiles'))return {rows:[{}]}; // retained canonical source.
   if(sql.includes('SELECT 1 FROM restaurant_staff_documents'))return {rows:privateKeys.slice(0,3).includes(args[0])?[{}]:[]};
   if(sql.includes('SELECT 1 FROM restaurant_support_case_attachments'))return {rows:privateKeys.slice(3,5).includes(args[0])?[{}]:[]};
+  if(sql.includes('SELECT 1 FROM franchise_application_documents'))return {rows:privateKeys.slice(13,15).includes(args[0])?[{}]:[]};
   if(sql.includes('SELECT 1 FROM food_wallet_load_proofs'))return {rows:privateKeys.slice(11,13).includes(args[0])?[{}]:[]};
   if(sql.includes('SELECT 1 FROM access_request_attachments'))return {rows:privateKeys.slice(9,11).includes(args[0])?[{}]:[]};
   if(sql.includes('SELECT 1 FROM oxsteed_credit_dispute_evidence'))return {rows:privateKeys.slice(5,7).includes(args[0])?[{}]:[]};
   return {rows:[]};
  });
  const result=await processStorageDeletionQueue();
- expect(result).toEqual({scanned:14,kept:13,deleted:1,failed:0});
+ expect(result).toEqual({scanned:16,kept:15,deleted:1,failed:0});
  expect(storage.deleteFile.mock.calls).toEqual([[lookalike]]);
- expect(withTransaction).toHaveBeenCalledTimes(13);
+ expect(withTransaction).toHaveBeenCalledTimes(15);
 });
 const pglite=process.env.PGLITE_MODULE;
-(pglite?test:test.skip)('actual shared queue retains live staff/SOP, archived support, credit evidence, restricted access attachments, wallet proof and held résumé while deleting only exact orphans',async()=>{
+(pglite?test:test.skip)('actual shared queue retains live staff/SOP, archived support, credit evidence, restricted access attachments, wallet proof, franchise documents and held résumé while deleting only exact orphans',async()=>{
  const {PGlite}=require(pglite),pg=new PGlite();
- const [doc,sop,staffShadow,support,supportShadow,credit,creditShadow,source,shadow,accessSource,accessShadow,walletSource,walletShadow]=privateKeys;
+ const [doc,sop,staffShadow,support,supportShadow,credit,creditShadow,source,shadow,accessSource,accessShadow,walletSource,walletShadow,franchiseSource,franchiseShadow]=privateKeys;
  const orphan='private/encrypted-restaurant-support-attachments/'+'3'.repeat(64)+'.enc';
  const accessOrphan='private/encrypted-access-request-attachments/'+'8'.repeat(64)+'.enc';
  const walletOrphan='private/encrypted-food-wallet-load-proofs/'+'b'.repeat(64)+'.enc';
+ const franchiseOrphan='private/encrypted-franchise-application-documents/'+'e'.repeat(64)+'.enc';
  const obsolete='career-resumes/'+owner+'/'+'4'.repeat(32)+'.pdf',obsoleteShadow='private/encrypted-career-resumes/'+'5'.repeat(64)+'.enc';
  const q=async(sql,p=[])=>{const r=await pg.query(sql,p);return {...r,rowCount:r.affectedRows??r.rows.length};};
  try{
@@ -62,6 +66,7 @@ const pglite=process.env.PGLITE_MODULE;
   CREATE TABLE restaurant_sop_acknowledgements(signature_storage_key text);
   CREATE TABLE restaurant_support_case_attachments(file_key text,file_url text,encrypted_storage_key text);
   CREATE TABLE access_request_attachments(storage_key text,encrypted_storage_key text,restricted boolean);
+  CREATE TABLE franchise_application_documents(storage_key text,encrypted_storage_key text);
   CREATE TABLE food_wallet_load_proofs(storage_key text,encrypted_storage_key text);
   CREATE TABLE oxsteed_credit_dispute_evidence(storage_key text,encrypted_storage_key text);
   CREATE TABLE career_profiles(resume_storage_key text);
@@ -74,6 +79,7 @@ const pglite=process.env.PGLITE_MODULE;
   CREATE TABLE support_conversation_messages(attachment_url text);`);
   await q('INSERT INTO restaurant_staff_documents VALUES($1,$2,NULL)',[doc,staffShadow]);await q('INSERT INTO restaurant_sop_acknowledgements VALUES($1)',[sop]);
   await q('INSERT INTO restaurant_support_case_attachments VALUES($1,NULL,$2)',[support,supportShadow]);
+  await q('INSERT INTO franchise_application_documents VALUES($1,$2)',[franchiseSource,franchiseShadow]);
   await q('INSERT INTO food_wallet_load_proofs VALUES($1,$2)',[walletSource,walletShadow]);
   await q('INSERT INTO access_request_attachments VALUES($1,$2,TRUE)',[accessSource,accessShadow]);
   await q('INSERT INTO oxsteed_credit_dispute_evidence VALUES($1,$2)',[credit,creditShadow]);
@@ -84,7 +90,7 @@ const pglite=process.env.PGLITE_MODULE;
     const id=resume.sourceIdentity(s);
     await q(insert,[id.fingerprint,owner,h,resume.FORMAT]);
   }
-  const keys=[...privateKeys,orphan,obsolete,obsoleteShadow,accessOrphan,walletOrphan],rs=[...reasons,'restaurant-support-attachment-encryption-staged','career_resume_retention_expired','career_resume_encryption-staged','access-request-attachment-encryption-staged','food-wallet-load-proof-shadow-orphan'];
+  const keys=[...privateKeys,orphan,obsolete,obsoleteShadow,accessOrphan,walletOrphan,franchiseOrphan],rs=[...reasons,'restaurant-support-attachment-encryption-staged','career_resume_retention_expired','career_resume_encryption-staged','access-request-attachment-encryption-staged','food-wallet-load-proof-shadow-orphan','franchise-application-document-shadow-orphan'];
   for(let i=0;i<keys.length;i++)await q("INSERT INTO storage_deletion_queue(storage_key,reason,not_before) VALUES($1,$2,NOW()-INTERVAL '1 hour')",[keys[i],rs[i]]);
   db.query.mockImplementation(q);withTransaction.mockReset();withTransaction.mockImplementation(async(_pool,fn)=>{await pg.exec('BEGIN');try{const result=await fn({query:q});await pg.exec('COMMIT');return result;}catch(e){await pg.exec('ROLLBACK');throw e;}});
   storage.deleteFile.mockClear();
@@ -94,7 +100,7 @@ const pglite=process.env.PGLITE_MODULE;
   const result=await processStorageDeletionQueue();
   expect(result).toMatchObject({failed:0});
   const deleted=storage.deleteFile.mock.calls.map(([k])=>k);
-  expect(new Set(deleted)).toEqual(new Set([orphan,obsolete,obsoleteShadow,accessOrphan,walletOrphan]));
+  expect(new Set(deleted)).toEqual(new Set([orphan,obsolete,obsoleteShadow,accessOrphan,walletOrphan,franchiseOrphan]));
   expect(deleted.filter(k=>privateKeys.includes(k))).toHaveLength(0);
   expect((await q('SELECT source_fingerprint FROM career_resume_objects')).rows).toEqual([{source_fingerprint:resume.sourceIdentity(source).fingerprint}]);
   expect((await q('SELECT legal_hold,resume_storage_key FROM career_applications')).rows).toEqual([{legal_hold:true,resume_storage_key:source}]);

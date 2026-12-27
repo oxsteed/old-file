@@ -423,9 +423,6 @@ async function sweepFoodWalletProofShadows({limit=10,cursor=null}={}){
   return result;
 }
 
-// Exactly two reserved evidence namespaces. Shadow paging may run as
-// part of the staged worker; original paging is explicit owner-only and
-// never scheduled. Only queue aged exact-shape unreferenced objects.
 // Bounded explicit owner-only shadow orphan scan, not a plaintext sweep.
 async function sweepFranchiseDocumentShadows({limit=10,cursor=null}={}){
   const result={scanned:0,queued:0,nextCursor:cursor,failed:false};
@@ -448,6 +445,9 @@ async function sweepFranchiseDocumentShadows({limit=10,cursor=null}={}){
   return result;
 }
 
+// Exactly two reserved evidence namespaces. Shadow paging may run as
+// part of the staged worker; original paging is explicit owner-only and
+// never scheduled. Only queue aged exact-shape unreferenced objects.
 async function sweepEncryptedCreditEvidenceShadows(options = {}) {
   return sweepCreditEvidenceOrphans(false,options);
 }
