@@ -136,6 +136,33 @@ describe('incidentStore', () => {
     ]);
   });
 
+  test('never writes a reserved integrity alias or caller-supplied marker', async () => {
+    const event = { type: 'worker', severity: 'warning', message: 'Worker failed' };
+    for (const attempt of [
+      { ...event, dedupeKey: '  integrity-duplicate:123  ' },
+      { ...event, dedupeKey: 'worker:failed', details: { integrityDuplicate: {} } },
+    ]) {
+      await expect(incidentStore.recordIncident(attempt)).resolves.toEqual({
+        persisted: false, error: 'Reserved incident integrity metadata',
+      });
+    }
+    expect(mockQuery).not.toHaveBeenCalled();
+  });
+
+  test('ignores direct integrity alias recovery input without hiding normal keys', async () => {
+    await expect(incidentStore.resolveOpenIncidentsByDedupeKeys(
+      [' integrity-duplicate:123 '], 'Recovery proven',
+    )).resolves.toEqual([]);
+    expect(mockQuery).not.toHaveBeenCalled();
+    mockQuery.mockResolvedValueOnce({ rows: [] });
+    await incidentStore.resolveOpenIncidentsByDedupeKeys(
+      ['integrity-duplicate:123', 'normal:key', 'normal:key'], 'Recovery proven',
+    );
+    expect(mockQuery).toHaveBeenCalledWith(expect.stringContaining('canonicalIncidentId'), [
+      ['normal:key'], 'Recovery proven',
+    ]);
+  });
+
   test('acknowledges and resolves only open incidents', async () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [{ id: 7, acknowledged_by: 'admin-id' }] })
