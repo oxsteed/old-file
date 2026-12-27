@@ -64,7 +64,7 @@ function hasErasureProof(request, subjectId, { allowMissingUser = false } = {}) 
     && (String(request.user_id) === String(subjectId) || (allowMissingUser && request.user_id == null))
     && request.erasure_verification_method === ERASURE_PROOF_METHOD
     && Number.isFinite(verifiedAt) && Number.isFinite(submittedAt)
-    && verifiedAt >= submittedAt);
+    && verifiedAt >= submittedAt && verifiedAt <= Date.now());
 }
 
 function assertErasureProof(request, subjectId, options) {
@@ -218,8 +218,8 @@ function assertAccessDelivery(request) {
 // Any other unhandled RESTRICT surfaces as a 23503 from hardDeleteUser;
 // processErasureJobs maps that to needs_review too, instead of leaving
 // the job pending to retry forever.
-async function assertNoRestrictReferences(userId) {
-  const { rows: [refs] } = await pool.query(`SELECT
+async function assertNoRestrictReferences(userId, db = pool) {
+  const { rows: [refs] } = await db.query(`SELECT
     EXISTS(SELECT 1 FROM credit_adjustments WHERE customer_id=$1) AS customer_ref,
     EXISTS(SELECT 1 FROM credit_adjustments WHERE proposed_by=$1) AS proposed_ref,
     EXISTS(SELECT 1 FROM credit_adjustments WHERE approved_by=$1) AS approved_ref`, [userId]);
@@ -232,20 +232,21 @@ async function assertNoRestrictReferences(userId) {
     throw error;
   }
 }
-async function assertErasureSafe(userId) {
+async function assertErasureSafe(userId, client, recheckClaim) {
   const guard = require('./accountDeletionGuard');
-  const blockers = await guard.findFinancialBlockers(userId);
+  const blockers = await guard.findFinancialBlockers(userId, client);
   if (blockers.length) throw new AppError('Stored value or pending money requires review', 409, 'ccpa_financial_review');
-  await assertNoRestrictReferences(userId);
+  await assertNoRestrictReferences(userId, client);
   const { ACTIVE_JOB_STATUS_SQL_IN } = require('../utils/schemaProbe');
-  const { rows } = await pool.query(`SELECT id FROM jobs WHERE (client_id=$1 OR assigned_helper_id=$1)
+  const { rows } = await client.query(`SELECT id FROM jobs WHERE (client_id=$1 OR assigned_helper_id=$1)
     AND status IN ${ACTIVE_JOB_STATUS_SQL_IN} LIMIT 1`, [userId]);
   if (rows.length) throw new AppError('Active jobs require review', 409, 'ccpa_active_jobs');
-  const pending = await pool.query(`SELECT id FROM payments WHERE
+  const pending = await client.query(`SELECT id FROM payments WHERE
     (payer_id=$1 AND status IN ('pending','authorized','processing')) OR
     (payee_id=$1 AND status IN ('pending','authorized','processing','captured')) LIMIT 1`, [userId]);
   if (pending.rows.length) throw new AppError('Pending payments require review', 409, 'ccpa_pending_payments');
-  await guard.cancelSubscriptionsForDeletion(userId);
+  await recheckClaim();
+  await guard.cancelSubscriptionsForDeletion(userId, { db: client, beforeCancel: recheckClaim });
 }
 // All stages use the same order (user, request, claimed job) when the
 // user exists. Queueing locks only request then job; it never requests
@@ -259,17 +260,22 @@ async function assertClaimedErasure(client, job, token, user, { allowMissingUser
     throw new AppError('Account erasure requires manual review',409,'ccpa_admin_review');
   }
   const claimed=await client.query(`SELECT request_id FROM ccpa_erasure_jobs
-      WHERE request_id=$1 AND subject_id=$2 AND lease_token=$3 AND status='processing' AND lease_until>NOW() FOR UPDATE`,
+      WHERE request_id=$1 AND subject_id=$2 AND lease_token=$3 AND status='processing' AND lease_until>clock_timestamp() FOR UPDATE`,
       [job.request_id,job.subject_id,token]);
   if(!claimed.rows?.length)throw new Error('Erasure lease lost');
 }
 
-async function preflightClaimedErasure(job,token) {
+async function prepareClaimedErasure(job,token) {
   return withTransaction(pool,async client=>{
-    const {rows:[user]}=await client.query('SELECT id,role,is_banned FROM users WHERE id=$1 FOR SHARE',[job.subject_id]);
+    const {rows:[user]}=await client.query('SELECT id,role,is_banned FROM users WHERE id=$1 FOR UPDATE',[job.subject_id]);
     await assertClaimedErasure(client,job,token,user,{allowMissingUser:!user});
+    // Provider mutation also requires current proof and lease. Hold the
+    // subject/request/job locks through this preparatory step; use the same
+    // transaction client for local subscription updates. Recheck wall-clock
+    // lease before each provider call, not transaction-start NOW().
+    if (user) await assertErasureSafe(user.id, client, () => assertClaimedErasure(client,job,token,user));
     return user;
-  },'ccpa_erasure_preflight');
+  },'ccpa_erasure_prepare');
 }
 
 async function processErasureJobs({ db = pool, limit = 10 } = {}) {
@@ -283,9 +289,8 @@ async function processErasureJobs({ db = pool, limit = 10 } = {}) {
   [Math.min(25, Math.max(1, parseInt(limit,10) || 10)), token]);
   for (const job of rows) {
     try {
-      const user=await preflightClaimedErasure(job,token);
+      const user=await prepareClaimedErasure(job,token);
       if (user) {
-        await assertErasureSafe(user.id);
         await require('../jobs/scheduledDeletionJob').hardDeleteUser(user, {
           throwOnError:true,
           beforeErase:async(client)=>{

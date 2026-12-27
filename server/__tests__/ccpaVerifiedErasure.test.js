@@ -66,7 +66,7 @@ test.each([
 });
 function queueFixture(requestRow,matching=true){mockQuery.mockImplementation(async sql=>({rows:sql.includes('SELECT * FROM ccpa_data_requests')?[requestRow]:sql.includes('INSERT INTO ccpa_erasure_jobs')&&matching?[{request_id:requestId}]:[]}));}
 test('guest/legacy associated request and mismatched persisted subject cannot queue irreversible erasure',async()=>{
- for(const candidate of [row(),proved({erasure_verified_subject_id:other}),proved({erasure_verification_method:'arbitrary'}),proved({erasure_verified_at:'2025-01-01'})]){
+ for(const candidate of [row(),proved({erasure_verified_subject_id:other}),proved({erasure_verification_method:'arbitrary'}),proved({erasure_verified_at:'2025-01-01'}),proved({erasure_verified_at:'2099-01-01'})]){
   resetMocks();queueFixture(candidate);await expect(service.completeRequest(requestId,other)).rejects.toMatchObject({code:'ccpa_subject_verification_required',status:409});expect(mockQuery.mock.calls.some(([s])=>s.includes('INSERT INTO ccpa_erasure_jobs'))).toBe(false);
  }
 });
@@ -74,11 +74,11 @@ test('valid proof queues only original subject; existing different job cannot be
  queueFixture(proved());expect(await service.completeRequest(requestId,other)).toMatchObject({queued:true});const insert=mockQuery.mock.calls.find(([s])=>s.includes('INSERT INTO ccpa_erasure_jobs'));expect(insert[1]).toEqual([requestId,subject,other]);expect(insert[0]).toContain('ccpa_erasure_jobs.subject_id=EXCLUDED.subject_id');expect(deletion.hardDeleteUser).not.toHaveBeenCalled();
  resetMocks();queueFixture(proved(),false);await expect(service.completeRequest(requestId,other)).rejects.toMatchObject({code:'ccpa_subject_verification_required'});expect(mockQuery.mock.calls.some(([s])=>s.includes("UPDATE ccpa_data_requests SET status='processing'"))).toBe(false);
 });
-function workerFixture({requestRow=proved({status:'processing'}),role='customer',lease=true,changedAtFinal=false}={}){
+function workerFixture({requestRow=proved({status:'processing'}),role='customer',lease=true,changedAtFinal=false,changedBeforeCancel=false}={}){
  let requestReads=0;
  mockQuery.mockImplementation(async sql=>{
   if(sql.startsWith('SELECT id,role,is_banned FROM users'))return{rows:[{id:subject,role,is_banned:false}]};
-  if(sql.startsWith('SELECT * FROM ccpa_data_requests')){requestReads++;return{rows:[changedAtFinal&&requestReads>1?{...requestRow,erasure_verified_subject_id:other}:requestRow]};}
+  if(sql.startsWith('SELECT * FROM ccpa_data_requests')){requestReads++;return{rows:[((changedAtFinal&&requestReads>2)||(changedBeforeCancel&&requestReads>1))?{...requestRow,erasure_verified_subject_id:other}:requestRow]};}
   if(sql.includes('SELECT request_id FROM ccpa_erasure_jobs'))return{rows:lease?[{request_id:requestId}]:[]};
   if(sql.includes('UPDATE ccpa_erasure_jobs SET status=\'completed\''))return{rowCount:1,rows:[{request_id:requestId}]};
   return{rows:[]};
@@ -114,10 +114,48 @@ test('properly proved request may reach final guarded worker execution; complete
  deletion.hardDeleteUser.mockImplementation(async(_user,{beforeErase})=>{await beforeErase({query:mockQuery});executed=true;});
  await service.processErasureJobs({db});expect(executed).toBe(true);
  expect(mockQuery.mock.calls.some(([s])=>s.includes("UPDATE ccpa_data_requests SET status='completed'"))).toBe(true);
- expect(mockQuery.mock.calls.filter(([s])=>s.includes('SELECT request_id FROM ccpa_erasure_jobs'))).toHaveLength(2);
+ expect(mockQuery.mock.calls.filter(([s])=>s.includes('SELECT request_id FROM ccpa_erasure_jobs'))).toHaveLength(3);
 });
 test('worker loss of the exact claimed lease cannot run money guards or erase',async()=>{
  const db=workerFixture({lease:false});await service.processErasureJobs({db});
  expect(guard.findFinancialBlockers).not.toHaveBeenCalled();expect(deletion.hardDeleteUser).not.toHaveBeenCalled();
  expect(db.query.mock.calls[1][0]).toContain('WHERE request_id=$1 AND lease_token=$2');
+});
+
+test('proof changed after preliminary blocker reads cannot call subscription provider',async()=>{
+ const db=workerFixture({changedBeforeCancel:true});
+ await service.processErasureJobs({db});
+ expect(guard.findFinancialBlockers).toHaveBeenCalled();
+ expect(guard.cancelSubscriptionsForDeletion).not.toHaveBeenCalled();
+ expect(deletion.hardDeleteUser).not.toHaveBeenCalled();
+ expect(db.query.mock.calls[1][1][3]).toBe('ccpa_subject_verification_required');
+});
+test('subscription cancellation receives locked transaction client and rechecks wall-clock lease inside transaction',async()=>{
+ const db=workerFixture();
+ guard.cancelSubscriptionsForDeletion.mockImplementationOnce(async(id,{db:client,beforeCancel})=>{
+  expect(id).toBe(subject);
+  const calls=mockQuery.mock.calls.map(([s])=>s);
+  expect(calls[0]).toBe('BEGIN');
+  expect(calls[1]).toContain('FOR UPDATE');
+  expect(calls[2]).toContain('ccpa_data_requests WHERE id=$1 FOR UPDATE');
+  expect(calls[3]).toContain('lease_until>clock_timestamp() FOR UPDATE');
+  expect(calls).not.toContain('COMMIT');
+  await beforeCancel();
+  expect(mockQuery.mock.calls.at(-1)[0]).toContain('clock_timestamp()');
+  expect(typeof client.query).toBe('function');
+ });
+ deletion.hardDeleteUser.mockImplementation(async(_user,{beforeErase})=>beforeErase({query:mockQuery}));
+ await service.processErasureJobs({db});
+ expect(guard.cancelSubscriptionsForDeletion).toHaveBeenCalledTimes(1);
+ expect(deletion.hardDeleteUser).toHaveBeenCalledTimes(1);
+});
+test('actual subscription guard invokes proof callback before every provider cancel; lost claim means no next provider mutation',async()=>{
+ const actual=jest.requireActual('../services/accountDeletionGuard');
+ const cancel=jest.fn().mockResolvedValue({});
+ const client={query:jest.fn().mockResolvedValueOnce({rows:[{id:1,stripe_subscription_id:'sub_fixture_1'},{id:2,stripe_subscription_id:'sub_fixture_2'}]}).mockResolvedValue({rows:[]})};
+ const beforeCancel=jest.fn().mockResolvedValueOnce().mockRejectedValueOnce(new Error('lease lost'));
+ await expect(actual.cancelSubscriptionsForDeletion(subject,{db:client,stripe:{subscriptions:{cancel}},beforeCancel})).rejects.toThrow('lease lost');
+ expect(cancel).toHaveBeenCalledTimes(1);
+ expect(cancel).toHaveBeenCalledWith('sub_fixture_1',{invoice_now:false,prorate:false});
+ expect(beforeCancel).toHaveBeenCalledTimes(2);
 });
