@@ -174,6 +174,10 @@ const OVERRIDES = {
   // Upload encryption shadow metadata is operational, not the file bytes.
   // The opaque prefix is never a bearer URL; the signer refuses it and the
   // authenticated route authorizes the existing retained document row.
+  'public.restaurant_sop_acknowledgements.signature_encrypted_storage_key': ['O1','plaintext-justified','Opaque random authenticated signature shadow pointer; no bearer URL.'],
+  'public.restaurant_sop_acknowledgements.signature_encrypted_payload_format': ['O1','plaintext-justified','Fixed authenticated signature format; no content.'],
+  'public.restaurant_sop_acknowledgements.signature_encrypted_at': ['O1','plaintext-justified','Operational shadow lifecycle timestamp.'],
+  'public.restaurant_sop_acknowledgements.signature_size_bytes': ['O1','plaintext-justified','Actual bounded PNG byte count.'],
   'public.restaurant_staff_documents.encrypted_storage_key': ['O1', 'plaintext-justified', 'Opaque random pointer to authenticated uploads ciphertext; not a bearer URL or user filename; signer denies encrypted prefix and scoped route authorizes access.'],
   'public.restaurant_staff_documents.encrypted_payload_format': ['O1', 'plaintext-justified', 'Fixed authenticated payload format enum for encrypted staff-document reader; no user content.'],
   'public.restaurant_staff_documents.encrypted_at': ['O1', 'plaintext-justified', 'Operational encrypted shadow creation timestamp required for lifecycle and verification.'],

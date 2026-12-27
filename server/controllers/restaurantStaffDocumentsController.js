@@ -1,6 +1,8 @@
 "use strict";
 
 const crypto = require("crypto");
+const sopEncryption=require("../security/restaurantSopSignatureEncryption");
+const {pipeline}=require("node:stream/promises");
 const staffEncryption = require("../security/staffDocumentUploadEncryption");
 const storage = require("../utils/storage");
 const pool = require("../db");
@@ -495,37 +497,75 @@ exports.acknowledgeSop = async (req, res, next) => {
               "UPDATE restaurant_sop_acknowledgements SET signature_storage_key=$1 WHERE id=$2 AND signature_storage_key IS NULL RETURNING *",
               [staged, existing.id],
             );
+            if(upgraded&&sopEncryption.STAGE_SOP_SIGNATURE)
+              return sopEncryption.stageShadow({row:upgraded,bytes:req.file.buffer,client,storage,queue:enqueueStorageDeletion});
             return upgraded || existing;
           }
           return existing;
         }
         newAck = true;
-        return (
-          await client.query(
+        const {rows:[created]}=await client.query(
             "INSERT INTO restaurant_sop_acknowledgements(restaurant_id,sop_id,user_id,sop_version,signature_storage_key) VALUES($1,$2,$3,$4,$5) RETURNING *",
-            [r.id, id, req.user.id, version, staged],
-          )
-        ).rows[0];
+            [r.id, id, req.user.id, version, staged]);
+        return staged&&sopEncryption.STAGE_SOP_SIGNATURE
+          ? sopEncryption.stageShadow({row:created,bytes:req.file.buffer,client,storage,queue:enqueueStorageDeletion})
+          : created;
       },
       "restaurant_sop_sign",
     );
-    res.status(newAck ? 201 : 200).json({ acknowledgement });
+    res.status(newAck ? 201 : 200).json({ acknowledgement:presentSopAck(acknowledgement,true) });
   } catch (error) {
     await refreshStaffReservations(pool,reserved);
     next(error);
   }
+};
+// Keep exact current list audience for both list and authenticated download.
+function sopAckScope(r,actorId,params){
+  let where="ack.restaurant_id=$1";
+  if(!r.documentManager){params.push(actorId);where+=` AND ack.user_id=$${params.length}`;}
+  return where+staffPredicate(r,"ack.user_id",params);
+}
+function presentSopAck(row,keepLegacySource=false){
+  const {signature_storage_key,signature_encrypted_storage_key,signature_encrypted_payload_format,signature_encrypted_at,signature_size_bytes,...rest}=row;
+  if(sopEncryption.READ_SOP_SIGNATURE)
+    return {...rest,signature_url:null,signature_authenticated:sopEncryption.metadataReady(row)};
+  if(keepLegacySource)return {...rest,signature_storage_key};
+  return rest;
+}
+async function loadSopSignature(req){
+  // The initial restaurant gate already audits platform-admin access. Verify
+  // current active role before reusing its request context, including downgrade.
+  const {rows:[actor]}=await pool.query("SELECT role,is_active FROM users WHERE id=$1 AND deleted_at IS NULL",[req.user.id]);
+  if(!actor?.is_active||actor.role!==req.user.role)throw new AppError("Signature not found",404,"signature_not_found");
+  const r=await access(req),id=String(req.params.ackId||"");
+  if(!/^[1-9][0-9]{0,18}$/.test(id)||BigInt(id)>9223372036854775807n)throw new AppError("Signature not found",404,"signature_not_found");
+  const params=[r.id];let where=sopAckScope(r,req.user.id,params);
+  params.push(id);where+=` AND ack.id=$${params.length} AND ack.signature_storage_key IS NOT NULL`;
+  const {rows:[row]}=await pool.query(`SELECT ack.* FROM restaurant_sop_acknowledgements ack
+    JOIN restaurant_sops s ON s.id=ack.sop_id JOIN users u ON u.id=ack.user_id WHERE ${where}`,params);
+  if(!row)throw new AppError("Signature not found",404,"signature_not_found");
+  return row;
+}
+exports.downloadSopSignature=async(req,res,next)=>{
+  try{
+    if(!sopEncryption.READ_SOP_SIGNATURE)throw new AppError("Signature not found",404,"signature_not_found");
+    const row=await loadSopSignature(req);
+    const stream=await sopEncryption.downloadShadow({row,storage,authorizeRelease:async()=>{
+      const current=await loadSopSignature(req);
+      if(Object.keys(row).some(key=>String(row[key])!==String(current[key])))
+        throw new AppError("Signature not found",404,"signature_not_found");
+    }});
+    res.set({"Content-Type":"image/png","Content-Length":String(row.signature_size_bytes),"Content-Disposition":'attachment; filename="sop-signature.png"',
+      "Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff","Content-Security-Policy":"default-src 'none'; sandbox"});
+    await pipeline(stream,res);
+  }catch(error){if(res.headersSent)res.destroy();else next(error);}
 };
 exports.listSopAcknowledgements = async (req, res, next) => {
   try {
     const r = await access(req),
       p = page(req.query),
       params = [r.id];
-    let where = "ack.restaurant_id=$1";
-    if (!r.documentManager) {
-      params.push(req.user.id);
-      where += ` AND ack.user_id=$${params.length}`;
-    }
-    where += staffPredicate(r, "ack.user_id", params);
+    let where=sopAckScope(r,req.user.id,params);
     if (req.query.sopId !== undefined) {
       params.push(v.integer(req.query.sopId, "sopId"));
       where += ` AND ack.sop_id=$${params.length}`;
@@ -537,15 +577,11 @@ exports.listSopAcknowledgements = async (req, res, next) => {
     );
     const acknowledgements = [];
     for (const row of rows.slice(0, p.limit)) {
-      const { signature_storage_key, ...rest } = row;
       acknowledgements.push({
-        ...rest,
+        ...presentSopAck(row),
         is_mine: row.user_id === req.user.id,
-        signature_url: signature_storage_key
-          ? await getSignedDownloadUrl(signature_storage_key, 600).catch(
-              () => null,
-            )
-          : null,
+        ...(sopEncryption.READ_SOP_SIGNATURE?{}:{signature_url:row.signature_storage_key
+          ? await getSignedDownloadUrl(row.signature_storage_key,600).catch(()=>null):null}),
       });
     }
     res.json({ acknowledgements, ...p, hasMore: rows.length > p.limit });
