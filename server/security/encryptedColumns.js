@@ -68,6 +68,8 @@ const ENCRYPTED_COLUMNS = Object.freeze([
   { table: 'public.le_documents', column: 'reference_ciphertext', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'user_id' },
   { table: 'public.le_referrals', column: 'reason_ciphertext', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'user_id' },
   { table: 'public.le_savings_withdrawals', column: 'dispute_detail_ciphertext', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'user_id' },
+  { table: 'public.user_legacy_background_identity', column: 'background_check_id_encrypted', purpose: 'background', pkColumns: ['user_id'], bindingColumn: 'user_id' },
+  { table: 'public.user_legacy_background_identity', column: 'background_check_report_id_encrypted', purpose: 'background', pkColumns: ['user_id'], bindingColumn: 'user_id' },
 ]);
 
 function contextFor(entry, row) {
