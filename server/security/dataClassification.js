@@ -178,6 +178,9 @@ const OVERRIDES = {
   'public.food_wallet_load_proofs.encrypted_storage_key': ['O1','plaintext-justified','Opaque random pointer to authenticated receipt ciphertext; no bearer URL or file contents; exact scoped wallet operator download.'],
   'public.food_wallet_load_proofs.encrypted_payload_format': ['O1','plaintext-justified','Fixed authenticated payload format identifier; no receipt contents.'],
   'public.food_wallet_load_proofs.encrypted_at': ['O1','plaintext-justified','Operational encrypted shadow creation timestamp for lifecycle and verification.'],
+  'public.franchise_application_documents.encrypted_storage_key': ['O1','plaintext-justified','Opaque random pointer to authenticated document ciphertext; never a bearer URL; existing scoped applicant/HQ download only.'],
+  'public.franchise_application_documents.encrypted_payload_format': ['O1','plaintext-justified','Fixed authenticated payload format; no document content.'],
+  'public.franchise_application_documents.encrypted_at': ['O1','plaintext-justified','Operational encrypted shadow creation timestamp for lifecycle and verification.'],
   // Job creation retries store a digest of submitted intent and attachment
   // hashes, not raw job content or a usable credential. Treat the derived
   // personal fingerprint as hashed S3; authentication and actor-scoped UUID
