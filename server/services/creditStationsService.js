@@ -1117,7 +1117,7 @@ async function confirmSession(input) {
       // Brand-new provisional identity only. A phone already tied to a
       // real account (users.phone) cannot be claimed provisionally.
       const clash = await pool.query(
-        `SELECT id FROM users WHERE phone=$1 AND deleted_at IS NULL LIMIT 1`, [phone]).catch(() => ({ rows: [] }));
+        `SELECT id FROM users WHERE phone=$1 AND deleted_at IS NULL LIMIT 1`, [phone]);
       if (clash.rows[0]) fail('This phone belongs to an existing account. Sign in to continue.', 'station_provisional_phone_taken', 409);
       provisional = await withTransaction(pool, async (client) => {
         const email = `provisional-${sha256(phone).slice(0, 24)}@provisional.oxsteed.invalid`;
