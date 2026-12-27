@@ -119,6 +119,7 @@ test('Business Hub canonical navigation and scoped service/sector room states',{
 
   if(p==='/api/businesses/attention')return json({totals:{total:0,affectedBusinesses:0},partialFailures:[]});
   if(p==='/api/businesses/invitations')return json({invitations:[]});
+  if(p==='/api/businesses/301/hours')return json({hours:[{day_of_week:1,is_closed:false,start_time:'08:30',end_time:'17:30'}]});
   if(p==='/api/businesses/301/services/manage')return bookingState==='error'?fail():json({services:[]});
   if(p==='/api/businesses/301/services') {
     if(serviceState==='error')return fail();
@@ -292,6 +293,20 @@ test('Business Hub canonical navigation and scoped service/sector room states',{
  await checkViewport(320,'business-hub-team-rtl');
  await page.keyboard.press('Tab');
  assert.ok(await page.evaluate(()=>document.activeElement!==document.body));
+ // Extracted legacy content presentation keeps active calendar hours and
+ // the current launch policy: dormant tax/goals are neither opened nor fetched.
+ await page.setViewportSize({width:1280,height:920});
+ await navigate('/business/301/workspace/calendar');
+ await page.getByText('08:30 – 17:30',{exact:true}).waitFor();
+ assert.ok(await page.locator('.bh-calendar-panel').getByRole('button',{name:'Edit',exact:true}).count()>0);
+ for(const hidden of ['tax','goals']){
+   await navigate('/business/301/workspace/'+hidden);
+   await page.locator('.bh-workspace-navigation').waitFor();
+   assert.equal(await page.locator('.bh-tabs button[aria-current=page]').innerText()===(hidden==='tax'?'Tax':'Goals'),false);
+   assert.equal(await page.getByRole('heading',{name:'Quarterly Tax Estimates',exact:true}).count(),0);
+   assert.equal(await page.getByRole('heading',{name:'Goals',exact:true}).count(),0);
+ }
+ assert.equal(calls.some(row=>/^\/api\/businesses\/301\/(tax|goals)(?:\/|$)/.test(row.p)),false);
  assert.deepEqual(writes,[]);assert.deepEqual(errors,[]);
  }finally{if(browser)await browser.close();await new Promise(r=>server.close(r))}
 });
