@@ -114,6 +114,19 @@ const OVERRIDES = {
   'public.restaurant_support_case_messages.translated_message_encrypted': ['S2', 'encrypted', 'V2 translated message, exact nullable-presence binding; staged writer, dedicated rotation'],
   'public.restaurant_support_case_messages.translated_message_present': ['O1', 'plaintext-justified', 'Presence boolean distinguishes null from empty translated body; never body content'],
   'public.restaurant_support_case_messages.message_encryption_version': ['O1', 'plaintext-justified', 'Closed v2 envelope marker; represents encryption coverage, never body content'],
+  // Staged guest message body, dedicated multi-field AAD/owner rotation;
+  // legacy guest body and all duplicate inbound/queue/mirror fields remain debt.
+  'public.guest_profile_chat_messages.message_encrypted': ['S2', 'encrypted', 'V2 messaging-purpose ciphertext bound to actual row/session/sender/client key; staged writer and dedicated owner rotation'],
+  'public.guest_profile_chat_messages.message_encryption_version': ['O1', 'plaintext-justified', 'Closed version/coverage marker, no message body'],
+  // Saved-location family: explicitly staged composite owner/row binding.
+  // Legacy fields remain named debt until owner-proven separate removal.
+  'public.customer_saved_locations.label_encrypted': ['S3', 'encrypted', 'V2 address-purpose DEK and composite owner/row/column binding; staged writer and dedicated owner rotation'],
+  'public.customer_saved_locations.address_encrypted': ['S2', 'encrypted', 'V2 address-purpose DEK and composite owner/row/column binding; staged writer and dedicated owner rotation'],
+  'public.customer_saved_locations.entry_instructions_encrypted': ['S3', 'encrypted', 'V2 address-purpose DEK; exact optional entry text bound to row and owner'],
+  'public.customer_saved_locations.private_notes_encrypted': ['S2', 'encrypted', 'V2 address-purpose DEK; owner-only private note, never projected for delegates'],
+  'public.customer_saved_locations.entry_instructions_present': ['O1', 'plaintext-justified', 'Operational presence bit distinguishes null from empty entry instructions; not content'],
+  'public.customer_saved_locations.private_notes_present': ['O1', 'plaintext-justified', 'Operational presence bit distinguishes null from empty owner note; not content'],
+  'public.customer_saved_locations.location_encryption_version': ['O1', 'plaintext-justified', 'Closed envelope coverage/version marker; not location or text'],
   'public.ccpa_data_requests.erasure_verified_subject_id': ['O1', 'plaintext-justified', 'Immutable operational subject UUID for exact authorized erasure request and job binding after user foreign key is nulled; no contact, identity document or credential.'],
   'public.ccpa_data_requests.erasure_verified_at': ['O1', 'plaintext-justified', 'Operational timestamp of successful subject reauthentication for erasure audit; no secret or user content.'],
   'public.ccpa_data_requests.erasure_verification_method': ['O1', 'plaintext-justified', 'Check-constrained closed service-owned account_reauth proof method; no credential or identity evidence stored.'],
@@ -123,6 +136,9 @@ const OVERRIDES = {
   'public.restaurant_staff_documents.encrypted_storage_key': ['O1', 'plaintext-justified', 'Opaque random pointer to authenticated uploads ciphertext; not a bearer URL or user filename; signer denies encrypted prefix and scoped route authorizes access.'],
   'public.restaurant_staff_documents.encrypted_payload_format': ['O1', 'plaintext-justified', 'Fixed authenticated payload format enum for encrypted staff-document reader; no user content.'],
   'public.restaurant_staff_documents.encrypted_at': ['O1', 'plaintext-justified', 'Operational encrypted shadow creation timestamp required for lifecycle and verification.'],
+  'public.oxsteed_credit_dispute_evidence.encrypted_storage_key': ['O1', 'plaintext-justified', 'Opaque random pointer to authenticated dispute evidence ciphertext; not a bearer URL or user filename; scoped authorized download only.'],
+  'public.oxsteed_credit_dispute_evidence.encrypted_payload_format': ['O1', 'plaintext-justified', 'Fixed authenticated payload format identifier; carries no user content.'],
+  'public.oxsteed_credit_dispute_evidence.encrypted_at': ['O1', 'plaintext-justified', 'Operational encrypted shadow creation timestamp needed for lifecycle verification.'],
   // Job creation retries store a digest of submitted intent and attachment
   // hashes, not raw job content or a usable credential. Treat the derived
   // personal fingerprint as hashed S3; authentication and actor-scoped UUID

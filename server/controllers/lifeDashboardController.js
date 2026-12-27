@@ -1,3 +1,4 @@
+const savedLocationCrypto = require('../security/savedLocationEncryption');
 const db     = require('../db');
 const logger = require('../utils/logger');
 const { vehicleServiceReminders } = require('../services/vehicleServiceReminders');
@@ -742,16 +743,14 @@ exports.getSavedLocations = async (req, res) => {
     // preset (57), and private notes (58) travel with the row.
     const includeArchived = req.query && req.query.includeArchived === 'true';
     const { rows } = await db.query(`
-      SELECT id, label, address, entry_instructions, entry_preset,
-             private_notes, shared_with_household, is_archived,
-             is_default, created_at, updated_at
+      SELECT ${savedLocationCrypto.projection()}
         FROM customer_saved_locations
        WHERE user_id = $1 ${includeArchived ? '' : 'AND is_archived = FALSE'}
        ORDER BY is_default DESC, created_at ASC
     `, [req.user.id]);
-    res.json({ saved_locations: rows });
+    res.json({ saved_locations: rows.map(row=>savedLocationCrypto.present(row)) });
   } catch (err) {
-    logger.error('getSavedLocations error', { message: err.message });
+    logger.error('getSavedLocations error', { code: err.code || 'location_unavailable' });
     res.status(500).json({ error: 'Failed to fetch saved locations.' });
   }
 };
@@ -773,16 +772,7 @@ exports.createSavedLocation = async (req, res) => {
     if (entry_preset && !ENTRY_PRESETS.includes(String(entry_preset))) {
       return res.status(400).json({ error: 'Unknown entry preset.' });
     }
-    const { rows } = await db.query(`
-      INSERT INTO customer_saved_locations
-        (user_id, label, address, entry_instructions, is_default,
-         entry_preset, private_notes, shared_with_household)
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-      RETURNING id, label, address, entry_instructions, entry_preset,
-        private_notes, shared_with_household, is_archived,
-        is_default, created_at, updated_at
-    `, [
-      req.user.id,
+    const saved = await savedLocationCrypto.create(db,req.user.id,[
       String(label).trim(),
       String(address).trim(),
       entry_instructions ? String(entry_instructions).trim() : null,
@@ -791,16 +781,9 @@ exports.createSavedLocation = async (req, res) => {
       private_notes ? String(private_notes).trim() : null,
       shared_with_household === true,
     ]);
-    // A new default unsets the previous default, so only one is default.
-    if (is_default === true) {
-      await db.query(`
-        UPDATE customer_saved_locations SET is_default = false
-        WHERE user_id = $1 AND id <> $2
-      `, [req.user.id, rows[0].id]);
-    }
-    res.status(201).json({ saved_location: rows[0] });
+    res.status(201).json({ saved_location: saved });
   } catch (err) {
-    logger.error('createSavedLocation error', { message: err.message });
+    logger.error('createSavedLocation error', { code: err.code || 'location_unavailable' });
     res.status(500).json({ error: 'Failed to save location.' });
   }
 };
@@ -813,23 +796,7 @@ exports.updateSavedLocation = async (req, res) => {
     if (entry_preset !== undefined && entry_preset !== null && !ENTRY_PRESETS.includes(String(entry_preset))) {
       return res.status(400).json({ error: 'Unknown entry preset.' });
     }
-    const { rows } = await db.query(`
-      UPDATE customer_saved_locations
-         SET label = COALESCE($2, label),
-             address = COALESCE($3, address),
-             entry_instructions = COALESCE($4, entry_instructions),
-             is_default = COALESCE($5, is_default),
-             entry_preset = COALESCE($6, entry_preset),
-             private_notes = COALESCE($7, private_notes),
-             shared_with_household = COALESCE($8, shared_with_household),
-             is_archived = COALESCE($9, is_archived),
-             updated_at = NOW()
-       WHERE id = $1 AND user_id = $10
-       RETURNING id, label, address, entry_instructions, entry_preset,
-         private_notes, shared_with_household, is_archived,
-         is_default, created_at, updated_at
-    `, [
-      id,
+    const saved = await savedLocationCrypto.update(db,id,req.user.id,[
       label ? String(label).trim().slice(0, 80) : null,
       address ? String(address).trim().slice(0, 500) : null,
       entry_instructions !== undefined ? String(entry_instructions).trim().slice(0, 1000) : null,
@@ -838,18 +805,11 @@ exports.updateSavedLocation = async (req, res) => {
       private_notes !== undefined ? String(private_notes).trim().slice(0, 2000) : null,
       shared_with_household === undefined ? null : shared_with_household === true,
       is_archived === undefined ? null : is_archived === true,
-      req.user.id,
     ]);
-    if (!rows.length) return res.status(404).json({ error: 'Saved location not found.' });
-    if (is_default === true) {
-      await db.query(`
-        UPDATE customer_saved_locations SET is_default = false
-        WHERE user_id = $1 AND id <> $2
-      `, [req.user.id, rows[0].id]);
-    }
-    res.json({ saved_location: rows[0] });
+    if(!saved)return res.status(404).json({ error: 'Saved location not found.' });
+    res.json({ saved_location: saved });
   } catch (err) {
-    logger.error('updateSavedLocation error', { message: err.message });
+    logger.error('updateSavedLocation error', { code: err.code || 'location_unavailable' });
     res.status(500).json({ error: 'Failed to update location.' });
   }
 };
