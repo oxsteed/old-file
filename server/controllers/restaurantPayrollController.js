@@ -21,6 +21,9 @@ const { strictInteger } = require('../utils/strictInteger');
 const { withTransaction } = require('../utils/transaction');
 const { formatMinorUnits } = require('../utils/currencyPrecision');
 const { csvCell } = require('../utils/csv');
+const payrollWageActivation=require('../security/payrollWageActivation');
+const {insertPayRunLines}=require('../services/restaurantPayRunLineWriter');
+const {payRunLineProjection,hydratePayRunLines,assertPayRunWageIntegrity}=require('../security/payrollWageFields');
 
 
 function parsePositiveInt(value) {
@@ -627,45 +630,6 @@ function payRunLinesFromLabor(labor) {
   }));
 }
 
-async function insertPayRunLines(client, payRunId, lines, lineLocationId = null) {
-  for (const line of lines) {
-    await client.query(
-      `INSERT INTO restaurant_pay_run_lines
-         (pay_run_id, staff_user_id, staff_label, regular_hours, overtime_hours,
-          doubletime_hours, hourly_wage_cents, regular_wages_cents, overtime_wages_cents,
-          doubletime_wages_cents, wages_cents, meal_break_premium_cents,
-          predictability_premium_cents, unpriced_premium_hours,
-          gross_tips_cents, tip_out_cents, tip_in_cents, net_tips_cents, total_pay_cents,
-          location_id, carry_forward_source_run_id, carry_forward_kind)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22)`,
-      [
-        payRunId,
-        line.staff_user_id,
-        line.staff_label,
-        line.regular_hours,
-        line.overtime_hours,
-        line.doubletime_hours,
-        line.hourly_wage_cents,
-        line.regular_wages_cents,
-        line.overtime_wages_cents,
-        line.doubletime_wages_cents,
-        line.wages_cents,
-        line.meal_break_premium_cents,
-        line.predictability_premium_cents,
-        line.unpriced_premium_hours,
-        line.gross_tips_cents,
-        line.tip_out_cents,
-        line.tip_in_cents,
-        line.net_tips_cents,
-        line.total_pay_cents,
-        lineLocationId,
-        line.carry_forward_source_run_id ?? null,
-        line.carry_forward_kind ?? null,
-      ]
-    );
-  }
-}
-
 // Phase 8 Track B: the explicit store list a run was computed from.
 // An all-store caller has location_ids null, so the run records the
 // restaurant's stores explicitly — a later store list change cannot
@@ -697,10 +661,11 @@ async function getPayRunWithLines(clientOrPool, restaurantId, payRunId) {
     [payRunId, restaurantId]
   );
   if (!run) return null;
-  const { rows: lines } = await clientOrPool.query(
-    'SELECT * FROM restaurant_pay_run_lines WHERE pay_run_id = $1 ORDER BY id',
+  const { rows: storedLines } = await clientOrPool.query(
+    `SELECT ${payRunLineProjection()} FROM restaurant_pay_run_lines WHERE pay_run_id = $1 ORDER BY id`,
     [payRunId]
   );
+  const lines=hydratePayRunLines(storedLines);
   // Finding 25: payout linkage rides with the run everywhere it is read.
   let payoutLinks = [];
   try {
@@ -1148,10 +1113,11 @@ exports.finalizePayRun = async (req, res, next) => {
       if (existing.status !== 'draft') {
         throw new AppError('Only draft pay runs can be finalized', 409, 'pay_run_not_draft');
       }
-      const { rows: lines } = await client.query(
-        'SELECT * FROM restaurant_pay_run_lines WHERE pay_run_id = $1 ORDER BY id',
+      const { rows: storedLines } = await client.query(
+        `SELECT ${payRunLineProjection()} FROM restaurant_pay_run_lines WHERE pay_run_id = $1 ORDER BY id${payrollWageActivation.strictRead?' FOR SHARE':''}`,
         [payRunId]
       );
+      const lines=hydratePayRunLines(storedLines);
       // Money fails closed: a finalized run with unknown wage rates would
       // undercount pay. Set the rates first, then finalize.
       const missingWageLines = lines.filter(
@@ -1383,6 +1349,7 @@ async function approvePayRunTx(client, { restaurantId, payRunId, approverUserId 
       'pay_run_self_wages_approval'
     );
   }
+  await assertPayRunWageIntegrity(client,payRunId);
   const { rows: [updated] } = await client.query(
     `UPDATE restaurant_pay_runs
         SET approved_by = $2, approved_at = NOW(), updated_at = NOW()
@@ -1845,6 +1812,7 @@ exports.linkPayRunPayout = async (req, res, next) => {
       if (linkAmount <= 0) {
         throw new AppError('This payout has no linkable amount for this pay run', 409, 'pay_run_payout_empty');
       }
+      await assertPayRunWageIntegrity(client,payRunId);
       await client.query(
         `INSERT INTO restaurant_pay_run_payout_links
            (pay_run_id, restaurant_payout_id, amount_cents, currency_code, linked_by, note)
@@ -1942,7 +1910,7 @@ exports.recordPayRunDisbursement = async (req, res, next) => {
         throw new AppError('This pay run already has linked payouts; a run is settled either by payout links or by disbursements, not both', 409, 'pay_run_has_payout_links');
       }
       const { rows: [line] } = await client.query(
-        'SELECT * FROM restaurant_pay_run_lines WHERE id = $1 AND pay_run_id = $2 FOR UPDATE',
+        'SELECT id, staff_user_id, staff_label, total_pay_cents FROM restaurant_pay_run_lines WHERE id = $1 AND pay_run_id = $2 FOR UPDATE',
         [payRunLineId, payRunId]
       );
       if (!line) throw new AppError('Pay-run line not found', 404, 'pay_run_line_not_found');
@@ -1968,6 +1936,7 @@ exports.recordPayRunDisbursement = async (req, res, next) => {
       // Finding 7: the disbursement is stamped in the run's own
       // currency, the same anchor as the lines it settles.
       const currencyCode = resolveRunCurrency(existing, restaurant);
+      await assertPayRunWageIntegrity(client,payRunId);
       const { rows: [recorded] } = await client.query(
         `INSERT INTO restaurant_pay_run_disbursements
            (pay_run_id, pay_run_line_id, staff_user_id, staff_label,

@@ -1,3 +1,4 @@
+const primaryMessageEncryption = require('../security/primaryMessageContentEncryption');
 const db = require('../db');
 
 const MessageModel = {
@@ -26,8 +27,7 @@ const MessageModel = {
   },
 
   async createMessage({ conversationId, senderId, content, messageType }) {
-    const result = await db.query(
-      'INSERT INTO messages (conversation_id, sender_id, content, message_type) VALUES ($1, $2, $3, $4) RETURNING *',
+    const result = await primaryMessageEncryption.insertMessage(db, 'modelFull', false,
       [conversationId, senderId, content, messageType || 'text']
     );
     await db.query('UPDATE conversations SET last_message_at = NOW(), updated_at = NOW() WHERE id = $1', [conversationId]);
@@ -36,18 +36,18 @@ const MessageModel = {
 
   async findMessagesByConversation(conversationId, limit = 50, offset = 0) {
     const result = await db.query(
-      'SELECT * FROM messages WHERE conversation_id = $1 ORDER BY created_at ASC LIMIT $2 OFFSET $3',
+      `SELECT ${primaryMessageEncryption.fullProjection()} FROM messages WHERE conversation_id = $1 ORDER BY created_at ASC LIMIT $2 OFFSET $3`,
       [conversationId, limit, offset]
     );
-    return result.rows;
+    return primaryMessageEncryption.presentRows(result.rows, conversationId);
   },
 
   async markAsRead(conversationId, userId) {
     const result = await db.query(
-      'UPDATE messages SET is_read = TRUE, read_at = NOW() WHERE conversation_id = $1 AND sender_id != $2 AND is_read = FALSE RETURNING *',
+      `UPDATE messages SET is_read = TRUE, read_at = NOW() WHERE conversation_id = $1 AND sender_id != $2 AND is_read = FALSE RETURNING ${primaryMessageEncryption.fullProjection()}`,
       [conversationId, userId]
     );
-    return result.rows;
+    return primaryMessageEncryption.presentRows(result.rows, conversationId);
   },
 
   async getUnreadCount(userId) {

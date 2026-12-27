@@ -1,4 +1,5 @@
 'use strict';
+const primaryMessageEncryption = require('../security/primaryMessageContentEncryption');
 const {userContactRead: contactRead}=require('../security/userContactRead');
 const PARTICIPANTS=[{alias:'cu',prefix:'customer',fields:{email:'customer_email'},deleted:'null'},{alias:'hu',prefix:'helper',fields:{email:'helper_email'},deleted:'null'}];
 const SENDER=[{alias:'u',prefix:'sender',fields:{email:'sender_email'},deleted:'null'}];
@@ -287,7 +288,7 @@ exports.getThread = async (req, res) => {
     const { messages, total, page } = await pagedMessages({
       countSql: 'SELECT COUNT(*) AS count FROM messages WHERE conversation_id = $1',
       pageSql: `
-      SELECT m.id, m.content, m.message_type, m.is_read, m.created_at, m.attachments,
+      SELECT m.id, ${primaryMessageEncryption.READ_PRIMARY_MESSAGES ? primaryMessageEncryption.bodyProjection('m') : 'm.content'}, m.message_type, m.is_read, m.created_at, m.attachments,
              u.id AS sender_id,
              u.first_name || ' ' || u.last_name AS sender_name,
              ${contactRead.projectJoined(SENDER)}
@@ -306,7 +307,7 @@ exports.getThread = async (req, res) => {
 
     res.json({
       conversation: contactRead.hydrateJoined(convRows[0],PARTICIPANTS),
-      messages: messages.map(row=>contactRead.hydrateJoined(row,SENDER)),
+      messages: primaryMessageEncryption.presentRows(messages,id).map(row=>contactRead.hydrateJoined(row,SENDER)),
       messages_total: total,
       messages_page: page,
       messages_limit: limit,

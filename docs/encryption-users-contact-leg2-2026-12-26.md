@@ -583,3 +583,5 @@ that row; all address/identity storage reads are on the saved-location table.
 It is a reviewed non-contact reader. The inventory now lists 550 candidates
 with zero unreviewed files, and both contact and staged-family activation
 gates remain off.
+
+Integration review: security/legacyUserBackgroundArchive.js selects only user IDs, eligibility/deletion state, and two background provider identifiers for its bounded owner archive and verification; no email/phone or wildcard reads.

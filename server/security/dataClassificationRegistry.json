@@ -9,18 +9,18 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1679,
-   "columns": 20784,
+   "tables": 1681,
+   "columns": 20793,
    "jsonbColumns": 550,
    "byClass": {
-    "O1": 14846,
-    "S1": 336,
+    "O1": 14851,
+    "S1": 338,
     "S3": 4503,
-    "S2": 1099
+    "S2": 1101
    },
    "byProtection": {
-    "plaintext-justified": 14846,
-    "encrypted": 58,
+    "plaintext-justified": 14851,
+    "encrypted": 62,
     "plaintext-debt": 5613,
     "hashed": 264,
     "never-stored": 3
@@ -71757,6 +71757,28 @@
     "phase2-personal: unproven text column; encrypt or record a proven O1 justification in overrides"
    ]
   },
+  "public.message_content_envelopes": {
+   "content_encrypted": [
+    "S2",
+    "encrypted",
+    "Staged v2 explicit messaging DEK ciphertext; AAD binds message, conversation, sender, message type and nullable client key. Canonical plaintext/FTS debt remains until verified cutover."
+   ],
+   "encryption_version": [
+    "O1",
+    "plaintext-justified",
+    "Operational fixed envelope version; no body or user content."
+   ],
+   "message_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identity and FK to canonical message, required for exact encryption AAD and cascade deletion."
+   ],
+   "updated_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational envelope lifecycle timestamp required for rotation verification."
+   ]
+  },
   "public.message_deletion_log": {
    "conversation_id": [
     "O1",
@@ -95311,6 +95333,11 @@
     "plaintext-debt",
     "phase2-payroll-payout: field-encrypt per spec section 6"
    ],
+   "hourly_wage_cents_encrypted": [
+    "S2",
+    "encrypted",
+    "Payroll DEK v2 row-id-bound wage snapshot; authenticated null sentinel; staged dual-write, legacy wage remains debt until independently verified cutover."
+   ],
    "id": [
     "O1",
     "plaintext-justified",
@@ -111559,6 +111586,28 @@
     "Row identifier or foreign key needed for joins and references; carries no user content."
    ]
   },
+  "public.user_legacy_background_identity": {
+   "archived_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational archive creation timestamp; no provider ID"
+   ],
+   "background_check_id_encrypted": [
+    "S1",
+    "encrypted",
+    "v2 envelope via utils/encryption; legacy v1 swept by rotation sweeper"
+   ],
+   "background_check_report_id_encrypted": [
+    "S1",
+    "encrypted",
+    "v2 envelope via utils/encryption; legacy v1 swept by rotation sweeper"
+   ],
+   "user_id": [
+    "O1",
+    "plaintext-justified",
+    "User foreign key needed for row binding and ON DELETE CASCADE; no provider ID"
+   ]
+  },
   "public.user_legal_acceptances": {
    "accepted_at": [
     "O1",
@@ -112274,7 +112323,7 @@
    "background_check_id": [
     "S2",
     "plaintext-debt",
-    "phase2-background: field-encrypt per spec section 6.4"
+    "phase2-background: dormant legacy canonical provider ID; owner-only sidecar archive staged, retain debt until external-consumer and separate removal proof"
    ],
    "background_check_passed": [
     "O1",
@@ -112289,7 +112338,7 @@
    "background_check_report_id": [
     "S2",
     "plaintext-debt",
-    "phase2-background: field-encrypt per spec section 6.4"
+    "phase2-background: dormant legacy canonical provider ID; owner-only sidecar archive staged, retain debt until external-consumer and separate removal proof"
    ],
    "background_check_status": [
     "O1",

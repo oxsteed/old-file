@@ -4,6 +4,8 @@ const {userContactRead:contactRead}=require('../security/userContactRead');
 
 
 const pool = require('../db');
+const { businessHelperPartySql } = require('../services/businessMemberScope');
+const primaryMessageEncryption = require('../security/primaryMessageContentEncryption');
 const { resolveDeliveryFeeCents, resolveDeliveryRadiusMeters } = require('../services/restaurantDeliveryPricing');
 const { verifyPaymentRequestBusiness } = require('../services/paymentRequestBusiness');
 const { createSupportCase } = require('../services/supportCaseService');
@@ -330,6 +332,7 @@ async function queryMainAppTransactions(userId, limit) {
 function publicHomeErrorCode(err) {
   const message = String(err?.message || '');
   const code = String(err?.code || '');
+  if (code === 'primary_message_encrypted_search_not_available') return code;
   if (code === '42703' || code === '42P01' || /column .* does not exist/i.test(message) || /relation .* does not exist/i.test(message)) {
     return 'schema_mismatch';
   }
@@ -1465,7 +1468,7 @@ async function queryActivityBookings(userId, limit) {
 async function queryActivityMessages(userId, limit) {
   const { rows } = await pool.query(
     `SELECT m.id,
-            m.content,
+            ${primaryMessageEncryption.READ_PRIMARY_MESSAGES ? primaryMessageEncryption.bodyProjection('m') : 'm.content'},
             m.is_read,
             m.created_at,
             m.sender_id,
@@ -1477,7 +1480,8 @@ async function queryActivityMessages(userId, limit) {
        JOIN conversations c ON c.id = m.conversation_id
        LEFT JOIN jobs j ON j.id = c.job_id
        JOIN users sender ON sender.id = m.sender_id
-      WHERE (c.customer_id = $1 OR c.helper_id = $1)
+      WHERE (c.customer_id = $1 OR ${businessHelperPartySql({ alias: 'c', userParam: '$1', action: 'view' })})
+        AND m.deleted_at IS NULL
         AND COALESCE(c.status, 'active') <> 'blocked'
         AND c.archived_at IS NULL
       ORDER BY m.created_at DESC
@@ -1494,7 +1498,7 @@ async function queryActivityMessages(userId, limit) {
       type: 'message',
       title: sentByCurrentUser ? 'Message sent' : `Message from ${row.sender_name}`,
       subtitle: row.job_title,
-      detail: row.content,
+      detail: primaryMessageEncryption.present(row,row.conversation_id).content,
       icon: 'bubble.left.fill',
       tintKey: 'secondary',
       eventAt: toIso(row.created_at),
@@ -1742,12 +1746,15 @@ async function pagedActivityBookings(userId, limit, cursor, q) {
 }
 
 async function pagedActivityMessages(userId, limit, cursor, q) {
+  // Content search cannot be faithfully replaced with ASCII tokens or
+  // a title-only predicate. Preserve explicit per-source degradation.
+  if (primaryMessageEncryption.READ_PRIMARY_MESSAGES && q) throw primaryMessageEncryption.searchUnavailable();
   const params = [userId];
   const keyset = activityKeyset(params, cursor, { timeExpr: 'm.created_at', idExpr: 'm.id', source: 'message' });
   const search = activitySearch(params, q, ['m.content', 'j.title']);
   params.push(limit);
   const { rows } = await pool.query(
-    `SELECT m.id, m.content, m.is_read, m.created_at, m.created_at::text AS cursor_at, m.sender_id,
+    `SELECT m.id, ${primaryMessageEncryption.READ_PRIMARY_MESSAGES ? primaryMessageEncryption.bodyProjection('m') : 'm.content'}, m.is_read, m.created_at, m.created_at::text AS cursor_at, m.sender_id,
             c.id AS conversation_id, c.job_id,
             COALESCE(j.title, 'Conversation') AS job_title,
             COALESCE(NULLIF(TRIM(sender.first_name || ' ' || sender.last_name), ''), 'Someone') AS sender_name
@@ -1755,7 +1762,8 @@ async function pagedActivityMessages(userId, limit, cursor, q) {
        JOIN conversations c ON c.id = m.conversation_id
        LEFT JOIN jobs j ON j.id = c.job_id
        JOIN users sender ON sender.id = m.sender_id
-      WHERE (c.customer_id = $1 OR c.helper_id = $1)
+      WHERE (c.customer_id = $1 OR ${businessHelperPartySql({ alias: 'c', userParam: '$1', action: 'view' })})
+        AND m.deleted_at IS NULL
         AND COALESCE(c.status, 'active') <> 'blocked'
         AND c.archived_at IS NULL${keyset}${search}
       ORDER BY m.created_at DESC, m.id::text DESC
@@ -1767,7 +1775,7 @@ async function pagedActivityMessages(userId, limit, cursor, q) {
     return {
       id: `message-${row.id}`, source: 'message', sourceId: String(row.id), type: 'message',
       title: sentByCurrentUser ? 'Message sent' : `Message from ${row.sender_name}`,
-      subtitle: row.job_title, detail: row.content,
+      subtitle: row.job_title, detail: primaryMessageEncryption.present(row,row.conversation_id).content,
       icon: 'bubble.left.fill', tintKey: 'secondary',
       eventAt: toIso(row.created_at), cursorAt: row.cursor_at,
       isUnread: !sentByCurrentUser && row.is_read !== true,

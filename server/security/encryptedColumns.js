@@ -64,6 +64,7 @@ const ENCRYPTED_COLUMNS = Object.freeze([
   // Users contact leg 1 (D-3100): AAD bound to the user id.
   { table: 'public.users', column: 'email_encrypted', purpose: 'contact', pkColumns: ['id'], bindingColumn: 'id' },
   { table: 'public.users', column: 'phone_encrypted', purpose: 'contact', pkColumns: ['id'], bindingColumn: 'id' },
+  { table: 'public.restaurant_pay_run_lines', column: 'hourly_wage_cents_encrypted', purpose: 'payroll', pkColumns: ['id'], bindingColumn: 'id' },
   // Local Economy remainder (D-2902/D-2903/D-2905): resident-bound
   // document title/reference, referral reason, dispute detail.
   { table: 'public.le_documents', column: 'title_ciphertext', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'user_id' },
@@ -73,6 +74,8 @@ const ENCRYPTED_COLUMNS = Object.freeze([
   { table: 'public.background_checks', column: 'checkr_candidate_id_encrypted', purpose: 'background', pkColumns: ['id'], bindingColumn: 'id' },
   { table: 'public.background_checks', column: 'checkr_invitation_id_encrypted', purpose: 'background', pkColumns: ['id'], bindingColumn: 'id' },
   { table: 'public.background_checks', column: 'checkr_report_id_encrypted', purpose: 'background', pkColumns: ['id'], bindingColumn: 'id' },
+  { table: 'public.user_legacy_background_identity', column: 'background_check_id_encrypted', purpose: 'background', pkColumns: ['user_id'], bindingColumn: 'user_id' },
+  { table: 'public.user_legacy_background_identity', column: 'background_check_report_id_encrypted', purpose: 'background', pkColumns: ['user_id'], bindingColumn: 'user_id' },
 ]);
 
 function contextFor(entry, row) {

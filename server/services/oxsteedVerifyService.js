@@ -21,7 +21,7 @@ const walletPass = require('./verifyWalletPass');
 const providerClient = require('./verifyProviderClient');
 const { encrypt, decrypt } = require('../utils/encryption');
 const crypto = require('crypto');
-const { encryptBirthYear } = require('../security/phase2IdentityFields');
+const { encryptBirthYear, rebindBirthYearForOwnerTransfer } = require('../security/phase2IdentityFields');
 const { encryptJsonbPayload } = require('../security/jsonbEncryption');
 
 function fail(msg, code, status = 400) { throw new AppError(msg, status, code); }
@@ -1348,11 +1348,21 @@ async function decideRecovery({ recoveryId, deciderUserId, approve,
     if (!identity || identity.status !== 'active') {
       fail('Recovery evidence is insufficient to approve', 'verify_recovery_evidence_insufficient', 409);
     }
+    let transferredBirthYear = null;
     if (identity.user_id !== recovery.requester_user_id) {
       const conflict = await identityForUser(client, recovery.requester_user_id, true);
       if (conflict) {
         fail('The requester already holds an OxSteed identity; account merge needs admin handling',
           'verify_recovery_identity_conflict', 409);
+      }
+      // The current identity is still locked and owned by the old account.
+      // Authenticate/rebind existing owner-bound evidence before marking
+      // the request approved or moving any identity/credential authority.
+      try {
+        transferredBirthYear = rebindBirthYearForOwnerTransfer(identity, recovery.requester_user_id);
+      } catch {
+        fail('Recovery evidence cannot safely be transferred',
+          'verify_recovery_birth_year_unavailable', 409);
       }
     }
     const decisionEvidence = {
@@ -1372,10 +1382,11 @@ async function decideRecovery({ recoveryId, deciderUserId, approve,
     await client.query(
       `UPDATE verify_identities
        SET user_id=$1, updated_at=now(),
+           birth_year_encrypted = CASE WHEN user_id IS DISTINCT FROM $1 THEN $4 ELSE birth_year_encrypted END,
            recovery_pin_hash = CASE WHEN $3 THEN recovery_pin_hash ELSE NULL END,
            recovery_pin_set_at = CASE WHEN $3 THEN recovery_pin_set_at ELSE NULL END
        WHERE id=$2`,
-      [recovery.requester_user_id, identity.id, recovery.method === 'face_pin']);
+      [recovery.requester_user_id, identity.id, recovery.method === 'face_pin', transferredBirthYear]);
     await client.query(
       `UPDATE verify_credentials SET revoked_at=now(), revoke_reason='recovery_reissue'
        WHERE identity_id=$1 AND revoked_at IS NULL`, [identity.id]);

@@ -1,4 +1,5 @@
 'use strict';
+const primaryMessageEncryption = require('../security/primaryMessageContentEncryption');
 const { userContactRead: contactRead } = require('../security/userContactRead');
 const db = require('../db');
 const { hashIP } = require('../utils/encryption');
@@ -168,7 +169,7 @@ exports.search = async (req, res) => {
 
       // ── Messages ───────────────────────────────────────────────────────────
       allowedTypes.includes('messages')
-        ? db.query(`
+        ? (primaryMessageEncryption.READ_PRIMARY_MESSAGES ? Promise.reject(primaryMessageEncryption.searchUnavailable()) : db.query(`
             SELECT
               m.id, m.content, m.created_at, m.conversation_id,
               s.first_name || ' ' || s.last_name AS sender_name,
@@ -192,7 +193,7 @@ exports.search = async (req, res) => {
               )
             ORDER BY m.created_at DESC${contactRead.encrypted ? ', m.id ASC' : ''}
             LIMIT $2 OFFSET $3
-          `, [ilike, limit, offset, isSuper, adminId])
+          `, [ilike, limit, offset, isSuper, adminId]))
         : Promise.resolve({ rows: [] }),
 
       // ── Disputes ───────────────────────────────────────────────────────────

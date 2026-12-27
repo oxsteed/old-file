@@ -1,4 +1,5 @@
 'use strict';
+const primaryMessageEncryption = require('../security/primaryMessageContentEncryption');
 
 const { userContactRead: contactRead } = require('../security/userContactRead');
 const { userEmailBlindIndex } = require('../security/contactFields');
@@ -10732,13 +10733,7 @@ exports.createRestaurantCustomerMessage = async (req, res, next) => {
           throw new AppError('Failed to create restaurant conversation', 500, 'restaurant_conversation_failed');
         }
 
-        const insertedMessage = await client.query(
-          `INSERT INTO messages
-             (conversation_id, sender_id, content, message_type, client_message_id)
-           VALUES ($1, $2, $3, 'text', $4)
-           ON CONFLICT (conversation_id, client_message_id)
-           WHERE client_message_id IS NOT NULL DO NOTHING
-           RETURNING id, conversation_id, sender_id, content, message_type, is_read, created_at`,
+        const insertedMessage = await primaryMessageEncryption.insertMessage(client, 'foodKeyed', true,
           [threadId, req.user.id, chatContent, clientMessageId]
         );
         messageId = insertedMessage.rows[0] && insertedMessage.rows[0].id;

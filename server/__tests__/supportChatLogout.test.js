@@ -20,7 +20,7 @@ test('logout deletes the server-side support thread for the session user', async
   const spy = jest.spyOn(supportChatThreads, 'clearSupportThread').mockResolvedValue(undefined);
   const userId = '00000000-0000-4000-8000-0000000000aa';
   mockQuery.mockResolvedValue({ rows: [] });
-  const token = jwt.sign({ id: userId, email: 'a@example.com', role: 'customer' }, process.env.JWT_SECRET);
+  const token = jwt.sign({ id: userId, email: 'a@example.com', role: 'customer', typ: 'access', sid: 'fixture-session', jti: 'fixture-logout' }, process.env.JWT_SECRET, { algorithm: 'HS256', expiresIn: '15m' });
   const app = express();
   app.use(express.json());
   app.use('/api/auth', authRoutes);

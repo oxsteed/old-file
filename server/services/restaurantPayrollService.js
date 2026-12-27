@@ -41,6 +41,7 @@ function payrollStaffName(raw, field = 'name') {
  */
 
 const pool = require('../db');
+const {payRunLineProjection,hydratePayRunLine}=require('../security/payrollWageFields');
 const AppError = require('../utils/appError');
 // Shared CSV cell sanitizer (ADM-152): neutralizes formula injection
 // (leading =, +, -, @) on top of RFC 4180 quoting.
@@ -2061,7 +2062,7 @@ async function getMyPay({ restaurant, fromDate, toDate, userId, locationIds = nu
   const tipPool = tipPoolFormula(await getTipPoolSettings(restaurant.id, singleLocationId));
   let finalComparison = { available: false, reason: 'no_final_run_for_period', lines: null };
   const { rows: [finalRow] } = await pool.query(
-    `SELECT pr.id AS pay_run_id, pr.status, l.*
+    `SELECT pr.id AS pay_run_id, pr.status, ${DIFF_LINES.map(([column])=>`l.${column}`).join(', ')}
        FROM restaurant_pay_runs pr
        JOIN restaurant_pay_run_lines l ON l.pay_run_id = pr.id
       WHERE pr.restaurant_id = $1 AND pr.status = ANY($4::text[])
@@ -2132,12 +2133,13 @@ async function getMyPayStub(restaurantId, payRunId, userId) {
     [payRunId, restaurantId, PAY_STUB_STATUSES]
   );
   if (!run) return null;
-  const { rows: [line] } = await pool.query(
-    `SELECT * FROM restaurant_pay_run_lines
+  const { rows: [storedLine] } = await pool.query(
+    `SELECT ${payRunLineProjection()} FROM restaurant_pay_run_lines
       WHERE pay_run_id = $1 AND staff_user_id = $2`,
     [payRunId, userId]
   );
-  if (!line) return null;
+  if (!storedLine) return null;
+  const line=hydratePayRunLine(storedLine);
   // Phase 5: the run totals are every employee's pay summed together,
   // so they never leave the server on an employee-scoped stub. The
   // caller gets their own line plus the run currency only.
