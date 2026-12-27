@@ -1,4 +1,5 @@
 'use strict';
+const transcriptEncryption = require('../security/supportTranscriptContentEncryption');
 const primaryMessageEncryption = require('../security/primaryMessageContentEncryption');
 
 // Slice F (message-page items 51-60): trust, safety and moderation.
@@ -526,12 +527,8 @@ async function createSupportTranscript(req, res) {
     }));
     const redactedText = lines.join('\n');
     const expiresAt = new Date(Date.now() + TRANSCRIPT_TTL_MS);
-    const inserted = await pool.query(
-      `INSERT INTO msg_support_transcripts
-         (conversation_id, created_by, redacted_text, message_count, expires_at)
-       VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-      [conversationId, userId, redactedText, lines.length, expiresAt.toISOString()]
-    );
+    const inserted = await transcriptEncryption.insertTranscript(pool,
+      [conversationId, userId, redactedText, lines.length, expiresAt.toISOString()]);
     const id = inserted?.rows?.[0]?.id;
     if (!id) return res.status(500).json({ error: 'Failed to create transcript' });
     const expSeconds = Math.floor(expiresAt.getTime() / 1000);
@@ -555,12 +552,7 @@ async function resolveSupportTranscript(req, res) {
     if (!verified) {
       return res.status(401).json({ error: 'Invalid or expired transcript link', code: 'transcript_link_invalid' });
     }
-    const result = await pool.query(
-      `SELECT conversation_id, redacted_text, message_count, expires_at
-       FROM msg_support_transcripts WHERE id = $1`,
-      [verified.id]
-    );
-    const row = result?.rows?.[0];
+    const row = await transcriptEncryption.readTranscript(pool,verified);
     if (!row || new Date(row.expires_at) <= new Date()) {
       return res.status(401).json({ error: 'Invalid or expired transcript link', code: 'transcript_link_invalid' });
     }
