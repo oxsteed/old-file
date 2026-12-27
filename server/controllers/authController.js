@@ -47,6 +47,7 @@ const { normalizeStoredPublicUrl } = require('../utils/storage');
 const { issueBearerToken, bearerTokenCandidates, isStoredBearerHash } = require('../security/bearerTokens');
 const { blindIndex } = require('../utils/blindIndex');
 const { generateUserId, userContactColumns } = require('../security/contactFields');
+const { finishUserContactSuccessorWrite } = require('../security/userContactSuccessor');
 const { userContactRead: contactRead, authUserProjection } = require('../security/userContactRead');
 const { liftExpiredSuspension } = require('../utils/suspension');
 const {
@@ -1933,6 +1934,7 @@ async function verifyRegistrationOTP(req, res) {
           contact.phone_encrypted,
         ]
       );
+      await finishUserContactSuccessorWrite(client, contact, result.rows[0]?.id);
       const growthRole = ['customer', 'helper'].includes(pendingRole) ? pendingRole : 'customer';
       await require('../growth/emit').emitDomainEvent(client, 'account.verified', {
         role: growthRole,
@@ -2616,6 +2618,7 @@ async function updateProfile(req, res) {
        RETURNING ${authUserProjection()}`,
       updateParams
     );
+    if (contact?.phone && rows[0]) await finishUserContactSuccessorWrite(client, contact, rows[0].id);
     const finalRow = didModeSwitch && updatedUser
       ? { ...updatedUser, ...contactRead.hydrate(rows[0], ['email', 'phone']) }
       : contactRead.hydrate(rows[0], ['email', 'phone']);
@@ -2933,6 +2936,7 @@ async function confirmEmailChange(req, res, next) {
            WHERE id = $2`,
           [contact.email, req.user.id, contact.email_blind_index, contact.email_encrypted],
         );
+        await finishUserContactSuccessorWrite(client, contact, user.id);
         return { applied: true, oldEmail: user.email, newEmail: user.pending_email };
       }
 

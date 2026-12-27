@@ -11,6 +11,7 @@ const logger = require('../utils/logger');
 const supportEmployerService = require('../services/supportEmployerService');
 const { withTransaction } = require('../utils/transaction');
 const { generateUserId, userContactColumns } = require('../security/contactFields');
+const { finishUserContactSuccessorWrite } = require('../security/userContactSuccessor');
 
 async function applyToBeAgent(req, res) {
   try {
@@ -472,6 +473,7 @@ async function onboardAgent(req, res) {
            contact.phone,contact.phone_encrypted,contact.phone_blind_index]
         );
         userId = newUserResult.rows[0].id;
+        await finishUserContactSuccessorWrite(client, contact, userId);
       }
 
       const agentResult = await client.query(

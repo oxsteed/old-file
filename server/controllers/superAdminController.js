@@ -29,6 +29,7 @@ const { latestFreshAuthEvent, FRESH_AUTH_TTL_MINUTES } = require('../middleware/
 const adminAccountRequestService = require('../services/adminAccountRequestService');
 const metricsRegistry = require('../analytics/metricsRegistry');
 const { generateUserId, userContactColumns } = require('../security/contactFields');
+const { finishUserContactSuccessorWrite } = require('../security/userContactSuccessor');
 
 // Each admin report retains its existing row scope; erased/deleted actor
 // identities are redacted rather than guessed from a tombstone address.
@@ -5371,6 +5372,7 @@ exports.updateUserProfile = async (req, res) => {
         err.code = 'user_state_changed';
         throw err;
       }
+      if (contact) await finishUserContactSuccessorWrite(client, contact, result.rows[0].id);
 
       if (emailChanged) {
         await client.query(

@@ -2,8 +2,8 @@
 
 /**
  * Source-disabled users-contact successor-generation sidecar proof.
- * Does not import into any runtime writer/reader, connect to a DB, or
- * turn on encryption. All operational entrypoints fail closed.
+ * Runtime writer hooks remain source-disabled and perform no DB work.
+ * All operational proof/apply entrypoints fail closed.
  */
 const crypto = require('node:crypto');
 const activation = require('./userContactSuccessorActivation');
@@ -318,8 +318,60 @@ async function insertMissingSynthetic(pool,row,ctx,expected) {
   } finally { if(client)client.release(); }
 }
 
+// Hook called immediately after a reviewed canonical write, on its existing
+// transaction client. There is deliberately no operational proof provider,
+// environment switch or runtime candidate context in this bounded release.
+function finishUserContactSuccessorWrite(client, written, returnedId) {
+  if (activation.dualWriteEnabled === false) return;
+  throw unavailable('contact_successor_writer_incomplete');
+}
+
+// The synthetic seam is the future post-write transaction protocol. It
+// never takes ownership of the outer transaction: the actual product
+// caller's rollback must cover both the canonical write and sidecar.
+// A savepoint is rejected by PostgreSQL outside an explicit transaction.
+async function finishSyntheticWrite(client, written, returnedId, ctx, expected) {
+  requireExpectedProof(ctx, expected);
+  check(written && typeof written.id === 'string' && UUID.test(written.id)
+    && returnedId === written.id, 'contact_successor_writer_binding_invalid');
+  const touched = ['email','phone'].filter(field=>own(written,field));
+  check(touched.length>0 && touched.every(field=>own(written,field+'_encrypted') && own(written,field+'_blind_index')),
+    'contact_successor_writer_binding_invalid');
+  try {
+    await client.query('SAVEPOINT users_contact_successor_write');
+    const guards=await guardState(client);
+    check(Object.values(guards).every(Boolean),'contact_successor_schema_guards_unavailable');
+    const { rows }=await client.query(`SELECT ${SELECT_COLUMNS} FROM public.users u
+      LEFT JOIN public.user_contact_successor_indexes s ON s.user_id=u.id
+      WHERE u.id=$1::uuid FOR UPDATE OF u`,[written.id]);
+    check(rows.length===1,'contact_successor_writer_binding_invalid');
+    const row=rows[0];
+    check(touched.every(field=>row[field]===written[field]
+      && row[field+'_encrypted']===written[field+'_encrypted']
+      && equalDigest(row[field+'_blind_index'],written[field+'_blind_index'])),
+    'contact_successor_writer_binding_invalid');
+    const plan=inspectRow(row,ctx);
+    check(plan.status==='verified'||plan.status==='missingSuccessor','contact_successor_writer_source_invalid');
+    if(plan.status==='missingSuccessor') {
+      const {generationId,emailIndex,phoneIndex}=plan.candidate;
+      const result=await client.query(`INSERT INTO public.user_contact_successor_indexes
+        (user_id,generation_id,email_blind_index,phone_blind_index)
+        VALUES($1,$2,$3,$4) ON CONFLICT(user_id) DO NOTHING`,
+        [row.id,generationId,emailIndex,phoneIndex]);
+      // Parent is locked; a conflicting row cannot be assumed equivalent.
+      check(result.rowCount===1,'contact_successor_writer_conflict');
+    }
+    await client.query('RELEASE SAVEPOINT users_contact_successor_write');
+    return {verified:true};
+  } catch (_) {
+    // Intentionally do not roll back only the savepoint or commit here.
+    // Propagate a sanitized failure to the owning transaction's rollback.
+    throw unavailable('contact_successor_writer_failed');
+  }
+}
+
 module.exports=Object.freeze({
-  verifyUserContactSuccessor, applyUserContactSuccessor,
+  verifyUserContactSuccessor, applyUserContactSuccessor, finishUserContactSuccessorWrite,
   ...(process.env.NODE_ENV==='test'?{
     testOnly:Object.freeze({
       selectColumns:SELECT_COLUMNS,
@@ -330,6 +382,10 @@ module.exports=Object.freeze({
       prove(pool,{env,expectedKeyProof,...options}) {
         check(env&&env!==process.env,'contact_successor_synthetic_env_required');
         return prove(pool,contextFor(env,generation.testOnly.createContext),expectedKeyProof,options);
+      },
+      finishWrite(client,written,returnedId,{env,expectedKeyProof}) {
+        check(env&&env!==process.env,'contact_successor_synthetic_env_required');
+        return finishSyntheticWrite(client,written,returnedId,contextFor(env,generation.testOnly.createContext),expectedKeyProof);
       },
       insertMissing(pool,row,{env,expectedKeyProof}) {
         check(env&&env!==process.env,'contact_successor_synthetic_env_required');

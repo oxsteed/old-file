@@ -160,3 +160,111 @@ unrelated updates and actual BEFORE trigger invalidation. Native
 production PostgreSQL role/ACL and deployment controls remain separate
 owner checks. The optional fixture module is a test-only dependency,
 not a runtime package.
+
+## Bounded writer integration (second, source-disabled checkpoint)
+
+A descendant checkpoint adds a central post-write hook
+`finishUserContactSuccessorWrite(client, written, returnedId)` and
+places it on the **13 reviewed canonical contact call sites** below.
+The hook is a literal source-OFF, synchronous no-op in product
+execution; if somebody changes only the dual-write boolean, it fails
+closed because the owner-proof provider, complete writer coverage and
+activation protocol have *not* been implemented. No environment flag
+or request can enable this hook. Neither the existing source writer
+nor its old root, schema, lookup, role, email/phone verification logic
+or SQL commit boundaries were changed. No new migration is needed.
+
+| Source path | Reviewed insertion point / scope |
+| --- | --- |
+| authController: verified registration | Existing account + growth/invite transaction, before grant effects. |
+| authController: profile phone | After successful profile UPDATE, only when the CASE/COALESCE actually assigns canonical phone; before mode/session changes and existing COMMIT. |
+| authController: verified email change | Inside token-locked transaction, only after both sides confirmed and the canonical UPDATE cleared pending tokens; before COMMIT. |
+| helperRegistrationController: verification create | Existing explicit transaction, after successful new-user INSERT, before helper-profile/entity/pending registration effects. |
+| agentOnboardingController: new user | Existing employer-scoped transaction, only on new user INSERT; no update to an existing matched user's contact. |
+| superAdminUserController: create | Existing user-create/attestation transaction, after successful INSERT. |
+| superAdminUserController: dynamic edit | Collects exactly the generated tuple for the changed email and/or phone, calls once after the existing dynamic UPDATE with the existing scoped snapshot id. No change for noncontact edits. |
+| superAdminController: dynamic profile | Existing scoped transaction, after nonempty RETURNING id, before session invalidation and audit. |
+| mobileController: profile phone | Explicit transaction, after nonempty returning row and only for actual canonical phone assignment; before existing COMMIT. |
+| adminAccountRequestService: approved create | Existing approval transaction, after INSERT and before audit. |
+| lender/inviteService: new invitee | Existing invite transaction, new user branch only, before consumption/grants. |
+| investorInvitationService: new invitee | Existing OTP/invite transaction, new user branch only, before admission/grants. |
+| creditStationsService: provisional account | Existing provisional-user/PIN transaction, after new user INSERT, before provisional identity/PIN writes. |
+
+The test-only protocol takes an explicitly pinned isolated key context
+and matching, independently provided expected generation/keyring
+proof. It requires a real enclosing PostgreSQL transaction: SAVEPOINT
+fails outside one. It does not start, commit or rollback the caller's
+transaction. After the existing source statement, it locks the exact
+parent, reads both canonical fields and sidecar, checks the schema
+guards, verifies that every touched field equals the writer's actual
+generated value/ciphertext/legacy index and authenticates *both* full
+canonical fields against row-bound current DEK and old-root HMAC. It
+then inserts an absent successor with existing protected uniqueness,
+or accepts an already exact verified candidate; an existing unknown
+generation or mismatching index, missing/erased parent, malformed
+tuple, stale current root, wrong ciphertext AAD or any unexpected
+conflict fails closed. No known or unknown sidecar is overwritten.
+The parent lock precedes the sidecar trigger lock, and the original
+change/invalidation and candidate insertion roll back together on
+any failure. The caller must propagate failure to its full rollback;
+the helper cannot independently commit or roll back the savepoint and
+return success. Public errors reveal no row IDs, hashes, secret or
+sensitive data.
+
+An optional disposable PGlite integration explicitly **unmocks the
+real transaction helper** (the repository's default shared test
+setup intentionally shortcuts transaction boundaries). Two actual
+product entrypoints are executed with their real SQL: employer-scoped
+agent onboarding and two-token verified email change. This proves
+source-OFF query equivalence/no extra DB read, successful synthetic
+post-write staging, existing-account preservation, a downstream
+constraint failure rolling both representations back, unknown
+proof rejection, one-token-only no write, replay rejection, and
+token/old generation restoration on a candidate failure. The other
+wiring points are source-reviewed and subject to their existing
+legacy tests; they are NOT individually certified successor-active.
+
+### Remaining eight canonical helper call sites, plus erasure and fleet gates
+
+- `models/userModel.js` ordinary account creation currently commits
+  INSERT before separate consent/profile effects. Needs an explicit
+  new source-gated transaction around only the existing source+sidecar
+  boundary, preserving historical consent/profile failure semantics.
+- `controllers/helperRegistrationController.js` onboarding profile
+  uses pool UPDATE then separate helper profile UPSERT. Must preserve
+  the authorized role predicate and no-row 404; no false record of
+  profile completion when the update missed.
+- `controllers/superAdminController.js` direct admin create uses
+  standalone INSERT then follow-up effects. Needs targeted same-client
+  source+sidecar boundary with no new external action inside it.
+- `controllers/adminSelfSettingsController.js` uses a transaction
+  only under the separately disabled encrypted-read gate. Legacy mode
+  remains a standalone query; successor gate cannot depend on leg2
+  read mode. Needs separate safe boundary with self-only scope.
+- `services/smsNotificationService.js` verified number and
+  `services/adminPhoneVerificationService.js` challenge verification
+  currently update challenge state before standalone user update.
+  Require separately reviewed atomic challenge-consumption/phone
+  mutation/replay semantics. A successor failure must not be
+  falsely reported verified or strand a consumed OTP; no weaker
+  verification scope.
+- `security/userContactRestoration.js` acts while deleted (the
+  sidecar intentionally refuses that state). Must stage only after
+  approved lifecycle reinstatement inside its enclosing transaction,
+  preserving recovery/erasure distinction and all original gates.
+- `services/encryptionRotationSweeper.js` active missing-only legacy
+  backfill may encounter older non-null roots and does not itself
+  prove current-root equality. Needs separately reviewed per-row
+  transaction, exact CAS, expected root proof, bounded lock/retry and
+  no overwrite of unclassified legacy evidence.
+
+Old erasure, privacy retention, tombstone, physical deletion and
+identity lifecycle SQL never needs candidate keys; the existing
+invalidation/cascade trigger handles them. A complete census and
+trigger/ACL/deployment proof still must cover those, direct migration
+or trigger mutations, stale fleet binaries, and canonical reader
+paths. **Writer coverage stays false**, including for the staged
+thirteen points until each is tested in the exact successor-active
+candidate and the outstanding eight paths are resolved. No successor
+write, production read, sweep, key provisioning, root change,
+plaintext retirement, or activation is included in this checkpoint.

@@ -11,6 +11,7 @@ const { assertDistinctAdmins } = require('./dualApproval');
 const { recordLenderAudit } = require('./audit');
 const { withdrawOpenDraftsForGrant } = require('../access/grantReconciliation');
 const { generateUserId, userContactColumns } = require('../../security/contactFields');
+const { finishUserContactSuccessorWrite } = require('../../security/userContactSuccessor');
 
 const SECRET = process.env.OTP_HMAC_SECRET || process.env.JWT_SECRET
   || (process.env.NODE_ENV === 'production' ? null : 'development-only-lender-invitation-secret');
@@ -284,6 +285,7 @@ async function acceptInvitation({ email, proof, verificationCode, userId = null,
         [contact.email, passwordHash, firstName, lastName, TERMS_CONFIG?.terms_of_service?.version || '2026-03-20', trial_started_at, trial_ends_at, account.country || 'US', account.preferredCurrency || 'USD',
           contact.id, contact.email_encrypted, contact.email_blind_index],
       );
+      await finishUserContactSuccessorWrite(client, contact, inserted.rows[0]?.id);
       user = contactRead.hydrate(inserted.rows[0], ['email'], { matchedEmail: normalized });
       created = true;
     }

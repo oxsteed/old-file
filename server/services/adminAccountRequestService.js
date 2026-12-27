@@ -45,6 +45,7 @@ const { AppError } = require('../middleware/errorHandler');
 const { withTransaction } = require('../utils/transaction');
 const { logAdminAction } = require('./auditService');
 const { generateUserId, userContactColumns } = require('../security/contactFields');
+const { finishUserContactSuccessorWrite } = require('../security/userContactSuccessor');
 
 const ACTION_TYPES = [
   'create_admin_account',
@@ -261,6 +262,7 @@ async function executeCreate(client, payload, { makerId, approverId, selfApprove
     [contact.email, password_hash, String(first_name).trim(), String(last_name).trim(), role,
       contact.id, contact.email_encrypted, contact.email_blind_index]
   );
+  await finishUserContactSuccessorWrite(client, contact, rows[0]?.id);
   await logAdminAction({
     client,
     adminId: approverId,

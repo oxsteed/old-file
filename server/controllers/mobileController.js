@@ -25,6 +25,7 @@ const logger = require('../utils/logger');
 const { publicToolGateSql } = require('../utils/toolRentalVisibility');
 const { hashPushToken, encryptPushToken } = require('../security/usableSecrets');
 const { userContactColumns } = require('../security/contactFields');
+const { finishUserContactSuccessorWrite } = require('../security/userContactSuccessor');
 const accessService = require('../services/access/accessService');
 const accessFlags = require('../services/access/flags');
 const { isHelperActor } = require('../middleware/requireAccess');
@@ -1111,6 +1112,7 @@ exports.updateMobileProfile = async (req, res, next) => {
     if (!updated) {
       throw new AppError('Profile not found', 404, 'profile_not_found');
     }
+    if (contact?.phone) await finishUserContactSuccessorWrite(client, contact, updated.id);
     const profile = contactRead.hydrate(updated, ['email', 'phone']);
     await client.query('COMMIT');
 

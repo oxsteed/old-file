@@ -12,6 +12,7 @@ const { isSignupPasswordValid } = require('../utils/signupValidation');
 const { TERMS_CONFIG } = require('../constants/termsConfig');
 const { mintInvestorInviteGrants } = require('./access/inviteAutoGrant');
 const { generateUserId, userContactColumns } = require('../security/contactFields');
+const { finishUserContactSuccessorWrite } = require('../security/userContactSuccessor');
 const accessService = require('./access/accessService');
 const { logAdminAction } = require('./auditService');
 
@@ -314,6 +315,7 @@ async function acceptInvitation({ email, proof, verificationCode, userId = null,
           contact.id, contact.email_encrypted, contact.email_blind_index,
           contact.phone_encrypted, contact.phone_blind_index],
       );
+      await finishUserContactSuccessorWrite(client, contact, inserted.rows[0]?.id);
       user = contactRead.hydrate(inserted.rows[0], ['email', 'phone'], { matchedEmail: normalized });
     }
     // Slice 1 (D-1234): the invite IS the admission. An invited investor

@@ -16,6 +16,7 @@ const w9AddressEncryption = require('../security/w9AddressEncryption');
 const { issueBearerToken, bearerTokenCandidates } = require('../security/bearerTokens');
 const { blindIndex } = require('../utils/blindIndex');
 const { generateUserId, userContactColumns } = require('../security/contactFields');
+const { finishUserContactSuccessorWrite } = require('../security/userContactSuccessor');
 const { trialDefaults, hasProAccess } = require('../utils/trial');
 const { validate, rules } = require('../utils/validate');
 const { assertRegistrationsOpen } = require('../middleware/maintenanceGate'); // Review P3-7-F07
@@ -440,6 +441,7 @@ async function verifyOTP(req, res) {
           contact.phone_encrypted]);
 
       userId = userResult.rows[0].id;
+      await finishUserContactSuccessorWrite(client, contact, userId);
 
       const { rows: hpUpsertRows } = await client.query(
         `INSERT INTO helper_profiles (user_id, tier, is_listed, service_city, service_state, service_zip, created_at, updated_at)

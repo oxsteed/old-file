@@ -37,6 +37,7 @@ const { latestFreshAuthEvent, FRESH_AUTH_TTL_MINUTES } = require('../middleware/
 const { userMatchesAnyRegion } = require('../middleware/regionAuth');
 const modeRoleUtil = require('../utils/modeRole');
 const { generateUserId, userContactColumns } = require('../security/contactFields');
+const { finishUserContactSuccessorWrite } = require('../security/userContactSuccessor');
 const LOGISTICS_ROLE_VALUES = Object.freeze([
   'individual_buyer',
   'business_buyer',
@@ -440,6 +441,7 @@ exports.createUserFull = async (req, res) => {
         contact.phone_encrypted, contact.phone_blind_index,
       ]);
 
+      await finishUserContactSuccessorWrite(client, contact, rows[0]?.id);
       const newUser = contactRead.hydrate(rows[0], ['email'], { matchedEmail: normalizedEmail });
 
       // In-person attestations: one verification record per verified type,
@@ -660,6 +662,7 @@ exports.editUserFull = async (req, res) => {
       const updates = [];
       const values  = [];
       const changes = [];
+      const contactWrite = {};
       let p = 1;
 
       // Re-fetch inside transaction for consistency
@@ -759,6 +762,7 @@ exports.editUserFull = async (req, res) => {
         // index from the single helper, in the same statement.
         if (f.key === 'email' || f.key === 'phone') {
           const contact = userContactColumns(userId, { [f.key]: writeVal });
+          Object.assign(contactWrite, contact);
           updates.push(`${f.key}_encrypted = $${p++}`);
           values.push(contact[`${f.key}_encrypted`]);
           updates.push(`${f.key}_blind_index = $${p++}`);
@@ -808,6 +812,7 @@ exports.editUserFull = async (req, res) => {
         `UPDATE users SET ${updates.join(', ')} WHERE id = $${p}`,
         values
       );
+      if (contactWrite.id) await finishUserContactSuccessorWrite(client, contactWrite, fresh.id);
 
       // Dec 1 audit batch (D-1117): a password change invalidates the
       // victim's sessions and revokes passkeys in the same transaction as
