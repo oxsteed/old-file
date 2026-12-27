@@ -5,6 +5,15 @@ import PageMeta from '../components/PageMeta';
 import PageShell from '../components/PageShell';
 import TenantIdentity, { PoweredByOxSteed } from '../components/TenantIdentity';
 import SectionLoadError from '../components/SectionLoadError';
+import { WorkspaceDialogLoading } from '../components/businessHub/BusinessWorkspaceDialog';
+import KPI from '../components/businessHub/WorkspaceKPI';
+import WorkspaceRoomState from '../components/businessHub/WorkspaceRoomState';
+import BusinessCreditWorkspace from '../components/businessHub/finance/BusinessCreditWorkspace';
+import BusinessInvoicesWorkspace from '../components/businessHub/finance/BusinessInvoicesWorkspace';
+import BusinessInvoiceDialogs from '../components/businessHub/finance/BusinessInvoiceDialogs';
+import { validFinancialRows, fmtDate } from '../components/businessHub/finance/financePresentation';
+import useWorkspaceResource from '../hooks/useWorkspaceResource';
+import { businessHubFinanceAccess, invoiceActions } from '../utils/businessHubFinanceAccess';
 import LanguageSelector from '../components/LanguageSelector';
 import ThemeToggle from '../components/ThemeToggle';
 import toast from 'react-hot-toast';
@@ -25,7 +34,9 @@ const lazyNamed = (loader, exportName) => lazy(() => loader().then((module) => (
 
 const BusinessSkillsSelector = lazyDefault(() => import('../components/BusinessSkillsSelector'));
 const AIKnowledgeTab = lazyDefault(() => import('../components/AIKnowledgeTab'));
-import RoleMenu from '../components/businessHub/RoleMenu';
+import BusinessWorkspaceNavigation from '../components/businessHub/BusinessWorkspaceNavigation';
+import BusinessSectorOperationsWorkspace, { isSectorOperationsRoom } from '../components/businessHub/operations/BusinessSectorOperationsWorkspace';
+import { workspaceTabLabel } from '../utils/businessWorkspaceNavigation';
 const BusinessCalendarView = lazyDefault(() => import('../components/calendar/BusinessCalendarView'));
 // G5-10 (256): the assignment queue lives in the Hub calendar tab for
 // members holding bookings.manage (not only on the helper calendar).
@@ -60,20 +71,13 @@ const LeadPipeline = lazyNamed(() => import('../components/businessHub/LeadPipel
 const MessageTemplatesManager = lazyNamed(() => import('../components/businessHub/MessageTemplatesManager'), 'MessageTemplatesManager');
 const BusinessWorkspaceIntro = lazyDefault(() => import('../components/BusinessWorkspaceIntro'));
 const BusinessCreationWizard = lazyDefault(() => import('../components/businessHub/BusinessCreationWizard'));
-const PropertyOperationsTab = lazyDefault(() => import('../components/businessHub/PropertyOperationsTab'));
-const TradesOperationsTab = lazyDefault(() => import('../components/businessHub/TradesOperationsTab'));
-const BeautyOperationsTab = lazyDefault(() => import('../components/businessHub/BeautyOperationsTab'));
-const CreativeOperationsTab = lazyDefault(() => import('../components/businessHub/CreativeOperationsTab'));
-const ProfessionalOperationsTab = lazyDefault(() => import('../components/businessHub/ProfessionalOperationsTab'));
-const ContinuityOperationsTab = lazyDefault(() => import('../components/businessHub/ContinuityOperationsTab'));
 const TemplateWorkflowSystemTab = lazyDefault(() => import('../components/businessHub/TemplateWorkflowSystemTab'));
 const BusinessProfileEditor = lazyDefault(() => import('../components/businessHub/BusinessProfileEditor'));
 import {
   listBusinesses, updateBusiness, uploadBusinessPhotos,
   completeBusinessOnboarding,
   getAnalytics,
-  listInvoices, createInvoice, updateInvoice, markInvoicePaid, deleteInvoice, sendInvoice,
-  linkInvoicePayment, getInvoicePayments, unlinkInvoicePayment,
+  listInvoices, getInvoice, createInvoice, updateInvoice, markInvoicePaid, deleteInvoice, sendInvoice,
   getTax, refreshTax, markTaxPaid,
   listGoals, createGoal, updateGoal, deleteGoal,
   inviteMember, revokeMember, resendMemberInvite, expireMemberInvite, listJobRoles,
@@ -110,15 +114,7 @@ import {
   changeMembershipRole,
   listMemberships,
 } from '../api/vortex';
-import { getPropertyOperationsWorkspace } from '../api/propertyOperations';
-import { getTradesOperationsWorkspace } from '../api/tradesOperations';
-import { getBeautyOperationsWorkspace } from '../api/beautyOperations';
-import { getCreativeOperationsWorkspace } from '../api/creativeOperations';
-import { getProfessionalOperationsWorkspace } from '../api/professionalOperations';
-import { getContinuityOperationsWorkspace } from '../api/continuityOperations';
-import { formatDate, formatMoney, detectLocale } from '../lib/format';
-import { formatHubMinor, formatHubMajor } from '../utils/businessHubMoney';
-import { normalizeCurrency } from '../shared/money';
+import { formatDate, formatMoney } from '../lib/format';
 import { getDefaultCurrency } from '../lib/countries';
 import { isBusinessHubTabLaunched, LAUNCH_VISIBILITY } from '../utils/launchScope';
 import { hasBusinessHubAccess } from '../utils/modeAccess';
@@ -141,228 +137,10 @@ import '../styles/BusinessHubPage.css';
 import '../styles/FoodExperience.css';
 import '../styles/FoodOperatorExperience.css';
 import './food/OxsteedCreditPage.css';
-import OxsteedCreditTopupPanel from '../components/credit/OxsteedCreditTopupPanel';
-import { getBusinessCreditRevenue, listBusinessCreditTopupPage } from '../api/businesses';
-
-// G-22: business-funded Credit tab content. The owner/manager names a
-// member, records why the business is funding them, and pays with their own
-// card; the member is credited once the payment clears. History below shows
-// every funded top-up with its reason (the audit record).
-function BusinessCreditFundingTab({ businessId, members, currency }) {
-  const { t } = useTranslation();
-  const { t: ct } = useTranslation('credit');
-  const [history, setHistory] = useState([]);
-  const [historyLoading, setHistoryLoading] = useState(true);
-  const [historyError, setHistoryError] = useState(false);
-  const [historyOffset, setHistoryOffset] = useState(0);
-  const [historyPage, setHistoryPage] = useState(null);
-  const loadHistory = useCallback(() => {
-    setHistoryLoading(true);
-    setHistoryError(false);
-    listBusinessCreditTopupPage(businessId, { offset: historyOffset })
-      .then(({ topups, pagination }) => { setHistory(topups); setHistoryPage(pagination); setHistoryError(false); })
-      // Slice C item 16 (BO-14): a failed load must read as a failure,
-      // not as "No member Credit funded yet."
-      .catch(() => { setHistory([]); setHistoryError(true); })
-      .finally(() => setHistoryLoading(false));
-  }, [businessId, historyOffset]);
-  useEffect(() => { loadHistory(); }, [loadHistory]);
-  const memberName = (topup) => {
-    const m = (members || []).find((row) => String(row.user_id) === String(topup.recipientCustomerId));
-    return m ? [m.first_name, m.last_name].filter(Boolean).join(' ') || m.member_email : topup.recipientCustomerId;
-  };
-  return (
-    <div>
-      <OxsteedCreditTopupPanel
-        currency={currency || 'USD'}
-        businessFunding={{ businessId, members }}
-        onCredited={loadHistory}
-      />
-      <section className="bh-card" aria-labelledby="bh-credit-history">
-        <h2 id="bh-credit-history">{t('businessHub.creditHistoryTitle')}</h2>
-        {historyLoading ? <p className="bh-loading">{t('businessHub.loading')}</p> : historyError ? (
-          <div role="alert">
-            <p>{t('businessHub.creditHistoryLoadFailed')}</p>
-            <button type="button" className="bh-btn" onClick={loadHistory} data-track="ui.83b215c0c9.119">{t('businessHub.creditRevenueRetry')}</button>
-          </div>
-        ) : history.length === 0 ? (
-          <p>{t('businessHub.creditHistoryEmpty')}</p>
-        ) : (
-          <table className="bh-table">
-            <thead><tr><th>{t('businessHub.creditHistoryMember')}</th><th>{t('businessHub.creditHistoryAmount')}</th><th>{t('businessHub.creditHistoryStatus')}</th><th>{t('businessHub.creditHistoryApproval')}</th><th>{t('businessHub.creditHistoryReason')}</th></tr></thead>
-            <tbody>
-              {history.map((row) => (
-                <tr key={row.id}>
-                  <td>{memberName(row)}</td>
-                  <td>{hubMinor(row.amountCents, row.currencyCode, t, row.currencyMinorUnits)}</td>
-                  <td>{ct(`walletTopup.status.${row.status}`, { defaultValue: row.status })}</td>
-                  <td>{row.fundingState ? ct(`walletTopup.fundingState_${row.fundingState}`, { defaultValue: row.fundingState }) : '-'}</td>
-                  <td>{row.fundingReason || '-'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-        {!historyLoading && !historyError && historyPage?.offset > 0 && <button type="button" className="bh-btn" onClick={() => setHistoryOffset(Math.max(0, historyOffset - historyPage.limit))} data-track="ui.83b215c0c9.126">{t('reviewW11Learn.previousPage')}</button>}
-        {!historyLoading && !historyError && historyPage?.hasMore && <button type="button" className="bh-btn" onClick={() => setHistoryOffset(historyPage.nextOffset)} data-track="ui.83b215c0c9.127">{t('reviewW11Learn.nextPage')}</button>}
-      </section>
-    </div>
-  );
-}
-
-// Slice C item 15 (BO-15): the business owner's Credit revenue view —
-// Credit received, settlements, payouts and participant status for this
-// business, from GET /businesses/:id/credit-revenue. A failed load shows
-// an error with a retry, never an empty state. Settlement and payout
-// statuses use the credit namespace's localized status keys; participant
-// types use the localized admin participant-type keys.
-const CREDIT_REVENUE_SETTLEMENT_STATUS_KEY = {
-  pending: 'statusPending',
-  approved: 'statusApproved',
-  paid: 'statusPaid',
-  reversed: 'statusReversed',
-  disputed: 'statusDisputed',
-  voided: 'statusVoided',
-};
-const CREDIT_REVENUE_PAYOUT_STATUS_KEY = {
-  none: 'statusNone',
-  initiated: 'statusInitiated',
-  paid: 'statusPaid',
-  failed: 'statusFailed',
-};
-const CREDIT_REVENUE_PARTICIPANT_TYPE_KEY = {
-  restaurant: 'adminParticipantTypeRestaurant',
-  business: 'adminParticipantTypeBusiness',
-  helper: 'adminParticipantTypeHelper',
-  subscription_merchant: 'adminParticipantTypeSubscriptionMerchant',
-  qr_merchant: 'adminParticipantTypeQrMerchant',
-  delivery_merchant: 'adminParticipantTypeDeliveryMerchant',
-  consulting_seller: 'adminParticipantTypeConsultingSeller',
-  invoice_seller: 'adminParticipantTypeInvoiceSeller',
-  product_seller: 'adminParticipantTypeProductSeller',
-  rental_seller: 'adminParticipantTypeRentalSeller',
-  logistics: 'adminParticipantTypeLogistics',
-};
-const CREDIT_REVENUE_PARTICIPANT_STATUS_KEY = {
-  pending: 'creditApplyStatusPending',
-  active: 'creditApplyStatusActive',
-  suspended: 'creditApplyStatusSuspended',
-  revoked: 'creditApplyStatusRevoked',
-};
-
-function BusinessCreditRevenueSection({ businessId }) {
-  const { t } = useTranslation();
-  const { t: ct } = useTranslation('credit');
-  const [revenue, setRevenue] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [offset, setOffset] = useState(0);
-  const load = useCallback(() => {
-    setLoading(true);
-    setError('');
-    getBusinessCreditRevenue(businessId, { offset })
-      .then((data) => {
-        if (!validFinancialRows(data?.participants) || !validFinancialRows(data?.settlements) || !validFinancialRows(data?.totalsByCurrency) || !data?.pagination || data.totalsScope !== 'all_business_settlements') throw new Error('Invalid Credit revenue response');
-        setRevenue(data); setError('');
-      })
-      .catch(() => { setRevenue(null); setError(t('businessHub.creditRevenueLoadFailed')); })
-      .finally(() => setLoading(false));
-  }, [businessId, offset, t]);
-  useEffect(() => { load(); }, [load]);
-  return (
-    <section className="bh-card" aria-labelledby="bh-credit-revenue">
-      <h2 id="bh-credit-revenue">{t('businessHub.creditRevenueTitle')}</h2>
-      <p>{t('businessHub.creditRevenueIntro')}</p>
-      {loading ? <p className="bh-loading">{t('businessHub.loading')}</p> : error ? (
-        <div role="alert">
-          <p>{error}</p>
-          <button type="button" className="bh-btn" onClick={load} data-track="ui.83b215c0c9.120">{t('businessHub.creditRevenueRetry')}</button>
-        </div>
-      ) : !revenue?.participants?.length && !revenue.totalsByCurrency.length && !revenue.settlements.length ? (
-        <div>
-          <p>{t('businessHub.creditRevenueApplyLead')}</p>
-          <Link to="/credit/apply" className="bh-btn primary">{t('businessHub.creditRevenueApplyLink')}</Link>
-        </div>
-      ) : (
-        <div>
-          <ul>
-            {revenue.participants.map((participant) => (
-              <li key={participant.participantId}>
-                {ct(CREDIT_REVENUE_PARTICIPANT_TYPE_KEY[participant.participantType] || 'adminParticipantTypeBusiness')}
-                {' · '}
-                {ct(CREDIT_REVENUE_PARTICIPANT_STATUS_KEY[participant.status] || 'creditApplyStatusPending')}
-                {(participant.partnerStatus === 'suspended' || participant.partnerStatus === 'terminated') && (
-                  <>
-                    {' · '}
-                    {ct(participant.partnerStatus === 'suspended' ? 'creditApplyPartnerSuspended' : 'creditApplyPartnerTerminated')}
-                  </>
-                )}
-              </li>
-            ))}
-          </ul>
-          <p>
-            <Link to="/credit/apply">{t('businessHub.creditRevenueViewApplication')}</Link>
-          </p>
-          {revenue.totalsByCurrency.map((total) => (
-            <div key={total.currencyCode ?? 'unknown'}>
-              <h3>{total.currencyCode || t('businessHub.financialAmountUnavailable')}</h3>
-              <dl>
-                <div><dt>{t('businessHub.creditRevenueReceived')}</dt><dd>{hubMinor(total.receivedGrossCents, total.currencyCode, t, total.currencyMinorUnits)}</dd></div>
-                <div><dt>{t('businessHub.creditRevenuePending')}</dt><dd>{hubMinor(total.pendingNetCents, total.currencyCode, t, total.currencyMinorUnits)}</dd></div>
-                <div><dt>{t('businessHub.creditRevenuePaid')}</dt><dd>{hubMinor(total.paidNetCents, total.currencyCode, t, total.currencyMinorUnits)}</dd></div>
-                <div><dt>{t('businessHub.creditRevenueReversed')}</dt><dd>{hubMinor(total.reversedNetCents, total.currencyCode, t, total.currencyMinorUnits)}</dd></div>
-              </dl>
-            </div>
-          ))}
-          <h3>{t('businessHub.creditRevenueSettlements')}</h3>
-          {revenue.settlements?.length === 0 ? (
-            <p>{t('businessHub.creditRevenueNoSettlements')}</p>
-          ) : (
-            <table className="bh-table">
-              <thead><tr><th>{t('businessHub.creditRevenuePeriod')}</th><th>{t('businessHub.creditHistoryAmount')}</th><th>{t('businessHub.creditRevenueNet')}</th><th>{t('businessHub.creditHistoryStatus')}</th><th>{t('businessHub.creditRevenuePayout')}</th><th>{t('businessHub.creditRevenuePaidAt')}</th></tr></thead>
-              <tbody>
-                {revenue.settlements.map((settlement) => (
-                  <tr key={settlement.id}>
-                    <td>{fmtDate(settlement.periodStart)} – {fmtDate(settlement.periodEnd)}</td>
-                    <td>{hubMinor(settlement.grossCents, settlement.currencyCode, t, settlement.currencyMinorUnits)}</td>
-                    <td>{hubMinor(settlement.netCents, settlement.currencyCode, t, settlement.currencyMinorUnits)}</td>
-                    <td>{ct(CREDIT_REVENUE_SETTLEMENT_STATUS_KEY[settlement.status] || 'statusPending')}</td>
-                    <td>{ct(CREDIT_REVENUE_PAYOUT_STATUS_KEY[settlement.payoutStatus || 'none'] || 'statusNone')}</td>
-                    <td>{settlement.paidAt ? fmtDate(settlement.paidAt) : '-'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-          {revenue.pagination?.offset > 0 && <button type="button" className="bh-btn" onClick={() => setOffset(Math.max(0, offset - revenue.pagination.limit))} data-track="ui.83b215c0c9.128">{t('reviewW11Learn.previousPage')}</button>}
-          {revenue.pagination?.hasMore && <button type="button" className="bh-btn" onClick={() => setOffset(revenue.pagination.nextOffset)} data-track="ui.83b215c0c9.129">{t('reviewW11Learn.nextPage')}</button>}
-        </div>
-      )}
-    </section>
-  );
-}
 
 // ── formatters ────────────────────────────────────────────────────────────────
-function validFinancialRows(rows) {
-  return Array.isArray(rows) && rows.every(row => row && typeof row === 'object' && !Array.isArray(row));
-}
-function hubMinor(amount, currency, t, minorUnits) {
-  return formatHubMinor(amount, currency, detectLocale(), minorUnits) ?? t('businessHub.financialAmountUnavailable');
-}
-function hubMajor(amount, currency, t, minorUnits) {
-  return formatHubMajor(amount, currency, detectLocale(), minorUnits) ?? t('businessHub.financialAmountUnavailable');
-}
-function hubInvoicePreview(amount, currency, t) {
-  const code = normalizeCurrency(currency);
-  return code && Number.isFinite(amount) ? formatMoney(amount, { currency: code }) : t('businessHub.financialAmountUnavailable');
-}
 function fmt$(n, currency = 'USD') {
   return formatMoney(n, { currency });
-}
-function fmtDate(d) {
-  if (!d) return '-';
-  const dateOnly = String(d).split('T')[0];
-  return formatDate(`${dateOnly}T00:00:00`, { month: 'short', day: 'numeric', year: 'numeric' });
 }
 function fmtMonth(m) {
   // m = "2025-03"
@@ -378,30 +156,6 @@ const DEFAULT_INV_FORM   = {
   line_items: [{ description: '', quantity: 1, unit_price: '', type: 'item' }],
 };
 const DEFAULT_GOAL_FORM  = { title: '', goal_type: 'revenue', period: 'monthly', target_value: '', current_value: '' };
-
-function WorkspaceDialogLoading({ onClose }) {
-  const { t } = useTranslation();
-  const cancel = useRef(null);
-  useEffect(() => {
-    const previous = document.activeElement;
-    cancel.current?.focus();
-    return () => { if (previous?.isConnected) previous.focus(); };
-  }, []);
-  return (
-    <div className="bh-modal-overlay">
-      <div className="bh-modal" role="dialog" aria-modal="true" aria-label={t('businessHub.rooms.loadingWorkspace')}
-        onKeyDown={event => {
-          if (event.key === 'Escape') { event.preventDefault(); onClose(); }
-          if (event.key === 'Tab') { event.preventDefault(); cancel.current?.focus(); }
-        }}>
-        <p role="status">{t('businessHub.rooms.loadingWorkspace')}</p>
-        <div className="bh-modal-actions">
-          <button ref={cancel} type="button" className="bh-btn" onClick={onClose} data-track-private>{t('businessHub.btnCancel')}</button>
-        </div>
-      </div>
-    </div>
-  );
-}
 
 // ── main component ────────────────────────────────────────────────────────────
 export default function BusinessHubPage() {
@@ -494,9 +248,10 @@ function BusinessHubInner() {
   // payments.view / payouts.view), so the tabs follow the same codes.
   // A representative with a finance-read override sees the tabs; a
   // manager with every read code denied does not. Owners hold all codes.
-  const canViewFinanceHub = hasPermission('invoices.view')
-    || hasPermission('payments.view')
-    || hasPermission('payouts.view');
+  const financeAccess = businessHubFinanceAccess(currentRole, currentBiz?.permissions, Boolean(currentBiz && currentBiz.is_active !== false));
+  const canViewFinanceHub = financeAccess.invoiceRead;
+  const canWriteInvoice = financeAccess.invoiceWrite && !loadingBiz;
+  const workspaceScopeKey = JSON.stringify([user?.id, epoch, bizId, currentRole, [...(Array.isArray(currentBiz?.permissions) ? currentBiz.permissions : [])].sort(), currentBiz?.is_active !== false]);
   const isRestaurantBusiness = currentBiz?.business_kind === 'restaurant'
     || (!currentBiz?.business_kind && currentBiz?.business_mode === 'food');
 
@@ -583,9 +338,9 @@ function BusinessHubInner() {
       if (tb === 'messages' && !canAccessMessages) return false;
       if (tb === 'calendar' && !canAccessCalendar) return false;
       if (tb === 'analytics' && !hasPermission('analytics.view_financial')) return false;
-      if (tb === 'invoices' && !hasPermission('invoices.view')) return false;
+      if (tb === 'invoices' && !financeAccess.invoiceRead) return false;
       // G-22: funding member Credit is owner/manager only.
-      if (tb === 'credit' && !['owner', 'manager'].includes(currentRole)) return false;
+      if (tb === 'credit' && !financeAccess.creditRevenueRead && !financeAccess.creditFundingRead) return false;
       if (financeTabIds.includes(tb) && !canViewFinanceHub) return false;
       if (tb === 'loyalty' && !canEditBizProfile) return false;
       if (tb === 'hiring' && !canHire) return false;
@@ -647,27 +402,39 @@ function BusinessHubInner() {
   const [analyticsLoading, setAnalyticsLoading] = useState(false);
   /** True only after GET /analytics fails - avoids flashing error while bizId is set but fetch has not started yet */
   const [analyticsError, setAnalyticsError] = useState(false);
-  const [invoiceData, setInvoiceData] = useState(null);
   const [invoiceOffset, setInvoiceOffset] = useState(0);
-  const [invoicesLoading, setInvoicesLoading] = useState(false);
+  const readInvoices = useCallback(async () => {
+    const data = await listInvoices(bizId, { offset: invoiceOffset });
+    if (!validFinancialRows(data?.invoices) || !data?.summary || typeof data.summary !== 'object' || !['draft','sent','paid','overdue'].every(key => { const value = data.summary[key]; return (typeof value === 'number' || typeof value === 'string' && /^\d+$/.test(value)) && Number.isSafeInteger(Number(value)) && Number(value) >= 0; })) throw new Error('Invalid invoice response');
+    return data;
+  }, [bizId, invoiceOffset]);
+  const invoiceResource = useWorkspaceResource({
+    scopeKey: JSON.stringify([workspaceScopeKey, invoiceOffset]),
+    enabled: Boolean(bizId && tab === 'invoices' && !loadingBiz && financeAccess.invoiceRead),
+    read: readInvoices,
+  });
+  const loadInvoices = invoiceResource.reload;
+  const invoiceEditRequest = useRef(0);
+  const invoiceFormSubmitting = useRef(false);
+  const invoiceMutation = useRef(null);
+  const [pendingInvoiceAction, setPendingInvoiceAction] = useState(null);
+  const invoiceEditBaseline = useRef(null);
+  const invoiceEditScope = useRef(null);
+  const mountedInvoiceScope = useRef({ workspaceScopeKey, allowed: financeAccess.invoiceWrite, tab });
+  mountedInvoiceScope.current = { workspaceScopeKey, allowed: financeAccess.invoiceWrite, tab };
+  useEffect(() => () => { invoiceEditRequest.current += 1; }, []);
+  useEffect(() => {
+    if (['add-inv','edit-inv','edit-inv-loading','edit-inv-error','pay-inv'].includes(modal) && !loadingBiz && (!financeAccess.invoiceWrite || tab !== 'invoices' || invoiceEditScope.current !== workspaceScopeKey)) {
+      invoiceEditRequest.current += 1;
+      setModal(null); setSelected(null); setFormErr('');
+    }
+  }, [workspaceScopeKey, tab, loadingBiz, financeAccess.invoiceWrite, modal]);
   const [taxData, setTaxData]       = useState(null);
   const [taxLoading, setTaxLoading] = useState(false);
   const [goals, setGoals]           = useState([]);
   const [goalsLoading, setGoalsLoading] = useState(false);
   const [maintenanceData, setMaintenanceData] = useState({ requests: [], stats: null });
   const [maintenanceLoading, setMaintenanceLoading] = useState(false);
-  const [propertyOpsData, setPropertyOpsData] = useState(null);
-  const [propertyOpsLoading, setPropertyOpsLoading] = useState(false);
-  const [tradesOpsData, setTradesOpsData] = useState(null);
-  const [tradesOpsLoading, setTradesOpsLoading] = useState(false);
-  const [beautyOpsData, setBeautyOpsData] = useState(null);
-  const [beautyOpsLoading, setBeautyOpsLoading] = useState(false);
-  const [creativeOpsData, setCreativeOpsData] = useState(null);
-  const [creativeOpsLoading, setCreativeOpsLoading] = useState(false);
-  const [professionalOpsData, setProfessionalOpsData] = useState(null);
-  const [professionalOpsLoading, setProfessionalOpsLoading] = useState(false);
-  const [continuityOpsData, setContinuityOpsData] = useState(null);
-  const [continuityOpsLoading, setContinuityOpsLoading] = useState(false);
 
   // team tab
   const [members, setMembers]             = useState([]);
@@ -707,8 +474,18 @@ function BusinessHubInner() {
   }, []);
 
   // content tabs (services, gallery, policies, faqs, hours, skills)
-  const [services, setServices]             = useState([]);
-  const [servicesLoading, setServicesLoading] = useState(false);
+  const readServices = useCallback(async () => {
+    const data = await listBusinessServices(bizId, { strict: true });
+    if (!validFinancialRows(data)) throw new Error('Invalid service catalog');
+    return data;
+  }, [bizId]);
+  const servicesResource = useWorkspaceResource({
+    scopeKey: JSON.stringify([workspaceScopeKey, 'services']),
+    enabled: Boolean(bizId && !loadingBiz && (tab === 'services' || tab === 'workflow')),
+    read: readServices,
+  });
+  const services = servicesResource.data || [];
+  const loadServices = servicesResource.reload;
   const [gallery, setGallery]               = useState([]);
   const [galleryLoading, setGalleryLoading] = useState(false);
   const [policies, setPolicies]             = useState([]);
@@ -770,7 +547,7 @@ function BusinessHubInner() {
         setBizId(''); // explicit URL never silently switches to a different tenant
       }else if(!merged.length){
         setBizId('');if(!listFailed&&!managedFailed)localStorage.removeItem(storageKey);
-        setAnalytics(null);setAnalyticsError(false);setInvoiceData(null);setInvoiceOffset(0);setTaxData(null);
+        setAnalytics(null);setAnalyticsError(false);setInvoiceOffset(0);setTaxData(null);
         setGoals([]);setMaintenanceData({requests:[],stats:null});setMembers([]);setVortexTokens([]);setAccessCodes([]);
       }else{
         const fromLs=savedLs&&merged.some(row=>String(row.id)===String(savedLs))?String(savedLs):null;
@@ -823,14 +600,14 @@ function BusinessHubInner() {
   useEffect(() => {
     // Only mirror tab into ?tab= when we're on /business-hub (legacy URL).
     // When on /business/:id/workspace, the tab lives in the path itself.
-    if (routeBusinessId) return;
+    if (routeBusinessId || invalidRequestedTab) return;
     const urlTab = searchParams.get('tab') || 'overview';
     if (urlTab === tab) return;
     const n = new URLSearchParams(searchParams);
     if (tab === 'overview') n.delete('tab');
     else n.set('tab', tab);
     setSearchParams(n, { replace: true });
-  }, [tab, searchParams, setSearchParams, routeBusinessId]);
+  }, [tab, searchParams, setSearchParams, routeBusinessId, invalidRequestedTab]);
 
   // When on the per-business workspace URL, keep state and URL in sync.
   useEffect(() => {
@@ -852,20 +629,20 @@ function BusinessHubInner() {
   // Do not rewrite the path while bizId is ahead of the URL (create/switch) —
   // that race used to clobber /workspace/profile down to /workspace.
   useEffect(() => {
-    if (!routeBusinessId) return;
+    if (!routeBusinessId || invalidRequestedTab) return;
     if (!bizId) return;
     if (String(bizId) !== String(routeBusinessId)) return;
     const desiredPath = businessWorkspacePath(bizId, tab);
     if (window.location.pathname !== desiredPath) {
       navigate(desiredPath, { replace: true, state: location.state });
     }
-  }, [bizId, tab, routeBusinessId, navigate, location.state]);
+  }, [bizId, tab, routeBusinessId, navigate, location.state, invalidRequestedTab]);
 
   // Legacy /business-hub alias → canonical /business/:id/workspace once we
   // have a resolved bizId (from list, LS seed, or create). Keep hub URL while
   // ?create= is open so the wizard still mounts on the alias route.
   useEffect(() => {
-    if (routeBusinessId) return;
+    if (routeBusinessId || invalidRequestedTab) return;
     if (loadingBiz) return;
     if (!bizId) return;
     if (searchParams.get('create')) return;
@@ -873,7 +650,7 @@ function BusinessHubInner() {
     if (window.location.pathname !== desiredPath) {
       navigate(desiredPath, { replace: true, state: location.state });
     }
-  }, [routeBusinessId, loadingBiz, bizId, tab, searchParams, navigate, location.state]);
+  }, [routeBusinessId, loadingBiz, bizId, tab, searchParams, navigate, location.state, invalidRequestedTab]);
 
   // ── load tab data when bizId or tab changes ──────────────────────────────
   const loadAnalytics = useCallback(async () => {
@@ -890,13 +667,6 @@ function BusinessHubInner() {
     }
   }, [bizId]);
 
-  const loadInvoices = useCallback(async () => {
-    if (!bizId) return;
-    setInvoicesLoading(true);
-    try { setInvoiceData(await listInvoices(bizId, { offset: invoiceOffset })); }
-    catch { toast.error(t('businessHub.toastLoadInvoicesFail')); }
-    finally { setInvoicesLoading(false); }
-  }, [bizId, invoiceOffset, t]);
 
   const loadTax = useCallback(async () => {
     if (!bizId) return;
@@ -926,77 +696,11 @@ function BusinessHubInner() {
     }
   }, [bizId]);
 
-  const loadPropertyOperations = useCallback(async () => {
-    if (!bizId) return;
-    setPropertyOpsLoading(true);
-    try {
-      setPropertyOpsData(await getPropertyOperationsWorkspace(bizId));
-    } catch {
-      toast.error('Could not load property operations');
-    } finally {
-      setPropertyOpsLoading(false);
-    }
-  }, [bizId]);
 
-  const loadTradesOperations = useCallback(async () => {
-    if (!bizId) return;
-    setTradesOpsLoading(true);
-    try {
-      setTradesOpsData(await getTradesOperationsWorkspace(bizId));
-    } catch {
-      toast.error('Could not load trades operations');
-    } finally {
-      setTradesOpsLoading(false);
-    }
-  }, [bizId]);
 
-  const loadBeautyOperations = useCallback(async () => {
-    if (!bizId) return;
-    setBeautyOpsLoading(true);
-    try {
-      setBeautyOpsData(await getBeautyOperationsWorkspace(bizId));
-    } catch {
-      toast.error('Could not load beauty operations');
-    } finally {
-      setBeautyOpsLoading(false);
-    }
-  }, [bizId]);
 
-  const loadCreativeOperations = useCallback(async () => {
-    if (!bizId) return;
-    setCreativeOpsLoading(true);
-    try {
-      setCreativeOpsData(await getCreativeOperationsWorkspace(bizId));
-    } catch {
-      toast.error('Could not load creative operations');
-    } finally {
-      setCreativeOpsLoading(false);
-    }
-  }, [bizId]);
 
-  const loadProfessionalOperations = useCallback(async () => {
-    if (!bizId) return;
-    setProfessionalOpsLoading(true);
-    try {
-      setProfessionalOpsData(await getProfessionalOperationsWorkspace(bizId));
-    } catch {
-      toast.error('Could not load professional operations');
-    } finally {
-      setProfessionalOpsLoading(false);
-    }
-  }, [bizId]);
 
-  const loadContinuityOperations = useCallback(async () => {
-    if (!bizId) return;
-    setContinuityOpsLoading(true);
-    try {
-      setContinuityOpsData(await getContinuityOperationsWorkspace(bizId));
-    } catch {
-      toast.error('Could not load continuity operations');
-    } finally {
-      setContinuityOpsLoading(false);
-    }
-  }, [bizId]);
 
   const loadTeam = useCallback(async () => {
     if (!bizId) return;
@@ -1138,13 +842,6 @@ function BusinessHubInner() {
   }, [bizId, profileForm, logoFile, coverFile, loadProfile, t]);
 
   // Content tab loading functions
-  const loadServices = useCallback(async () => {
-    if (!bizId) return;
-    setServicesLoading(true);
-    try { setServices(await listBusinessServices(bizId)); }
-    catch { setServices([]); toast.error(t('businessHub.errorLoadServices')); }
-    finally { setServicesLoading(false); }
-  }, [bizId, t]);
 
   const loadGallery = useCallback(async () => {
     if (!bizId) return;
@@ -1193,26 +890,18 @@ function BusinessHubInner() {
     if (tab === 'profile') loadProfile();
     else if (tab === 'workflow') {
       loadAnalytics();
-      loadServices();
       loadGallery();
       loadFAQs();
       loadHours();
       loadTeam();
     }
-    else if (tab === 'services') loadServices();
     else if (tab === 'gallery') loadGallery();
     else if (tab === 'policies') loadPolicies();
     else if (tab === 'faqs') loadFAQs();
-    else if (tab === 'property-ops') loadPropertyOperations();
-    else if (tab === 'trades-ops') loadTradesOperations();
-    else if (tab === 'beauty-ops') loadBeautyOperations();
-    else if (tab === 'creative-ops') loadCreativeOperations();
-    else if (tab === 'professional-ops') loadProfessionalOperations();
-    else if (tab === 'continuity-ops') loadContinuityOperations();
     else if (tab === 'calendar') loadHours();
     else if (tab === 'skills') loadSkills();
     else if (tab === 'ai') { /* AI tab loads its own data */ }
-    else if (tab === 'invoices') loadInvoices();
+    // Invoice room has its own scoped lifecycle.
     else if (tab === 'tax') loadTax();
     else if (tab === 'goals') {
       loadGoals();
@@ -1226,14 +915,14 @@ function BusinessHubInner() {
     // show raw recipient UUIDs. The revenue section above loads its own
     // data; members are the only shared dependency.
     else if (tab === 'credit') loadTeam();
-  }, [loadingBiz, businesses, bizId, tab, loadProfile, loadServices, loadGallery, loadPolicies, loadFAQs, loadHours, loadSkills, loadAnalytics, loadInvoices, loadTax, loadGoals, loadMaintenance, loadPropertyOperations, loadTradesOperations, loadBeautyOperations, loadCreativeOperations, loadProfessionalOperations, loadContinuityOperations, loadTeam]);
+  }, [loadingBiz, businesses, bizId, tab, loadProfile, loadGallery, loadPolicies, loadFAQs, loadHours, loadSkills, loadAnalytics, loadTax, loadGoals, loadMaintenance, loadTeam]);
 
   // ── switcher ──────────────────────────────────────────────────────────────
   function handleSwitchBiz(id) {
     if(!businesses.some(row=>String(row.id)===String(id)))return;
     localStorage.setItem(storageKey, id);
     setAnalyticsLoading(true);
-    setAnalytics(null); setAnalyticsError(false); setInvoiceData(null); setInvoiceOffset(0); setTaxData(null); setGoals([]); setMaintenanceData({ requests: [], stats: null }); setPropertyOpsData(null); setTradesOpsData(null); setBeautyOpsData(null); setCreativeOpsData(null); setProfessionalOpsData(null); setContinuityOpsData(null);
+    setAnalytics(null); setAnalyticsError(false); setInvoiceOffset(0); setTaxData(null); setGoals([]); setMaintenanceData({ requests: [], stats: null });
     setMembersLoading(true);
     setMembers([]);
     navigate(businessWorkspacePath(id, tab), { replace: true, state: location.state });
@@ -1241,6 +930,7 @@ function BusinessHubInner() {
 
   // ── modal helpers ─────────────────────────────────────────────────────────
   function closeModal() {
+    invoiceEditRequest.current += 1;
     setModal(null);
     setSelected(null);
     setFormErr('');
@@ -1274,23 +964,62 @@ function BusinessHubInner() {
   }
 
   // ── invoice CRUD ──────────────────────────────────────────────────────────
+  function openInvoiceForm(kind, row, fields) {
+    if (!canWriteInvoice || tab !== 'invoices') return;
+    invoiceEditScope.current = workspaceScopeKey;
+    invoiceEditBaseline.current = fields;
+    setSelected(row || null); setForm(fields); setFormErr(''); setModal(kind);
+  }
+  async function openInvoiceEdit(row) {
+    if (!canWriteInvoice || !invoiceActions(row, true).edit) return;
+    const request = ++invoiceEditRequest.current;
+    const key = workspaceScopeKey;
+    invoiceEditScope.current = key;
+    setFormErr(''); setSelected(null); setModal('edit-inv-loading');
+    const current = () => request === invoiceEditRequest.current && mountedInvoiceScope.current.workspaceScopeKey === key && mountedInvoiceScope.current.allowed && mountedInvoiceScope.current.tab === 'invoices';
+    try {
+      const inv = await getInvoice(bizId, row.id);
+      if (!current()) return;
+      if (!inv || String(inv.id) !== String(row.id) || String(inv.business_id) !== String(bizId) || !invoiceActions(inv, true).edit || (inv.status === 'draft' && !validFinancialRows(inv.line_items))) throw new Error('Invalid scoped invoice detail');
+      openInvoiceForm('edit-inv', inv, {
+        client_name: inv.client_name || '', client_email: inv.client_email || '', client_company: inv.client_company || '',
+        due_date: inv.due_date ? String(inv.due_date).split('T')[0] : '',
+        invoice_tax_rate: inv.invoice_tax_rate ?? '', notes: inv.notes || '', status: inv.status,
+        line_items: inv.line_items || [],
+      });
+    } catch {
+      if (current()) { setSelected(row); setFormErr(t('businessHub.toastLoadInvoicesFail')); setModal('edit-inv-error'); }
+    }
+  }
+  const invoiceFormDirty = Boolean(invoiceEditBaseline.current && JSON.stringify(form) !== JSON.stringify(invoiceEditBaseline.current));
+
   async function handleSaveInvoice() {
+    if (!canWriteInvoice || saving || invoiceFormSubmitting.current || invoiceEditScope.current !== workspaceScopeKey) return;
     if (!form.client_name?.trim()) { setFormErr(t('businessHub.errClientNameRequired')); return; }
     if (!form.due_date) { setFormErr(t('businessHub.errDueDateRequired')); return; }
+    const draft = modal === 'add-inv' || selected?.status === 'draft';
+    const baseline = invoiceEditBaseline.current;
+    const moneyChanged = modal === 'add-inv' || (draft && (
+      JSON.stringify(form.line_items) !== JSON.stringify(baseline?.line_items) ||
+      String(form.invoice_tax_rate ?? '') !== String(baseline?.invoice_tax_rate ?? '')
+    ));
     const items = (form.line_items || []).filter(li => li.description?.trim());
-    if (items.length === 0) { setFormErr(t('businessHub.errLineItemRequired')); return; }
-    setSaving(true);
+    if (moneyChanged && !items.length) { setFormErr(t('businessHub.errLineItemRequired')); return; }
+    invoiceFormSubmitting.current = true; setSaving(true);
     try {
       const payload = {
-        ...form,
-        invoice_tax_rate: form.invoice_tax_rate !== '' && form.invoice_tax_rate != null ? parseFloat(form.invoice_tax_rate) : undefined,
-        line_items: items.map(li => ({
-          description: li.description,
-          quantity: parseFloat(li.quantity) || 1,
+        client_name: form.client_name, client_email: form.client_email, client_company: form.client_company,
+        due_date: form.due_date, notes: form.notes,
+      };
+      if (modal === 'add-inv') payload.status = 'draft';
+      if (moneyChanged) {
+        payload.invoice_tax_rate = form.invoice_tax_rate !== '' && form.invoice_tax_rate != null ? parseFloat(form.invoice_tax_rate) : undefined;
+        payload.line_items = items.map(li => ({
+          description: li.description, quantity: parseFloat(li.quantity) || 1,
           unit_price: parseFloat(li.unit_price) || 0,
           type: ['item', 'discount', 'fee'].includes(li.type) ? li.type : 'item',
-        })),
-      };
+        }));
+      }
       if (modal === 'add-inv') {
         await createInvoice(bizId, payload);
         toast.success(t('businessHub.toastInvoiceCreated'));
@@ -1301,11 +1030,12 @@ function BusinessHubInner() {
       closeModal();
       await loadInvoices();
     } catch (e) { setFormErr(e?.response?.data?.error || t('businessHub.toastInvoiceSaveFail')); }
-    finally { setSaving(false); }
+    finally { invoiceFormSubmitting.current = false; setSaving(false); }
   }
 
   async function handleMarkInvoicePaid() {
-    setSaving(true);
+    if (!canWriteInvoice || saving || invoiceFormSubmitting.current || invoiceEditScope.current !== workspaceScopeKey || !invoiceActions(selected, true).pay) return;
+    invoiceFormSubmitting.current = true; setSaving(true);
     try {
       const proof = String(form.paymentProofReference || '').trim();
       if (!proof) {
@@ -1328,12 +1058,14 @@ function BusinessHubInner() {
         setFormErr(e?.response?.data?.error || t('businessHub.toastGenericFail'));
       }
     } finally {
-      setSaving(false);
+      invoiceFormSubmitting.current = false; setSaving(false);
     }
   }
 
   async function handleDeleteInvoice(inv) {
+    if (!canWriteInvoice || invoiceMutation.current || !invoiceActions(inv, true).remove) return;
     if (!window.confirm(t('businessHub.confirmDeleteInvoice', { num: inv.invoice_number }))) return;
+    invoiceMutation.current = inv.id; setPendingInvoiceAction(inv.id);
     try {
       await deleteInvoice(bizId, inv.id);
       toast.success(t('businessHub.toastInvoiceDeleted'));
@@ -1342,10 +1074,12 @@ function BusinessHubInner() {
       toast.error(t(e?.response?.data?.code === 'invoice_retained'
         ? 'businessHub.toastInvoiceRetained'
         : 'businessHub.toastInvoiceDeleteFail'));
-    }
+    } finally { invoiceMutation.current = null; setPendingInvoiceAction(null); }
   }
 
   async function handleSendInvoice(inv) {
+    if (!canWriteInvoice || invoiceMutation.current || !invoiceActions(inv, true).send) return;
+    invoiceMutation.current = inv.id; setPendingInvoiceAction(inv.id);
     try {
       const result = await sendInvoice(bizId, inv.id);
       const { isInternalUser, publicToken } = result;
@@ -1360,7 +1094,7 @@ function BusinessHubInner() {
       await loadInvoices();
     } catch (err) {
       toast.error(err?.response?.data?.error || t('businessHub.toastInvoiceSendFail'));
-    }
+    } finally { invoiceMutation.current = null; setPendingInvoiceAction(null); }
   }
 
   // ── tax ───────────────────────────────────────────────────────────────────
@@ -1926,58 +1660,7 @@ function BusinessHubInner() {
     }
   }
 
-  // tab label resolver
-  const tabLabel = (tb) => {
-    if (tb === 'workflow') return t('businessHub.tabWorkflowLabel');
-    if (tb === 'profile') return t('businessHub.tabEditProfile');
-    if (tb === 'services') return t('businessHub.tabServicesLabel');
-    if (tb === 'gallery') return t('businessHub.tabGalleryLabel');
-    if (tb === 'policies') return t('businessHub.tabPoliciesLabel');
-    if (tb === 'faqs') return t('businessHub.tabFAQsLabel');
-    if (tb === 'hours') return t('businessHub.tabHoursLabel');
-    if (tb === 'skills') return t('businessHub.tabSkillsLabel');
-    if (tb === 'team') return t('businessHub.tabTeamLabel');
-    if (tb === 'hiring') return t('businessHub.tabHiringLabel');
-    if (tb === 'overview') return t('businessHub.tabOverviewLabel');
-    if (tb === 'analytics') return t('businessAnalytics.title');
-    if (tb === 'invoices') return t('businessHub.tabInvoicesLabel');
-    if (tb === 'credit') return t('businessHub.tabCreditLabel');
-    if (tb === 'tax') return t('businessHub.tabTaxLabel');
-    if (tb === 'goals') return t('businessHub.tabGoalsLabel');
-    if (tb === 'maintenance') return t('businessHub.tabMaintenanceLabel');
-    if (tb === 'property-ops') return t('businessHub.tabPropertyOpsLabel');
-    if (tb === 'trades-ops') return t('businessHub.tabTradesOpsLabel');
-    if (tb === 'beauty-ops') return t('businessHub.tabBeautyOpsLabel');
-    if (tb === 'creative-ops') return t('businessHub.tabCreativeOpsLabel');
-    if (tb === 'professional-ops') return t('businessHub.tabProfessionalOpsLabel');
-    if (tb === 'continuity-ops') return t('businessHub.tabContinuityOpsLabel');
-    if (tb === 'owner-console') return t('bizG56.tabs.ownerConsole');
-    if (tb === 'my-work') return t('bizG56.tabs.myWork');
-    if (tb === 'calendar') return t('businessHub.tabCalendarLabel');
-    if (tb === 'clients') return t('businessHub.tabClientsLabel');
-    if (tb === 'media') return t('businessHub.tabMediaLabel');
-    if (tb === 'ai') return t('businessHub.tabAILabel');
-    if (tb === 'messages')         return t('businessHub.tabMessagesLabel');
-    if (tb === 'appointments')     return t('businessHub.tabAppointmentsLabel');
-    if (tb === 'booking-services') return t('businessHub.tabBookingServicesLabel');
-    if (tb === 'products')         return t('businessHub.tabProductsLabel');
-    if (tb === 'service-pricing')  return t('businessHub.tabServicePricingLabel');
-    if (tb === 'product-pricing')  return t('businessHub.tabProductPricingLabel');
-    if (tb === 'loyalty')          return t('businessHub.tabLoyaltyLabel');
-    if (tb === 'integrations')     return t('businessHub.tabIntegrationsLabel');
-    if (tb === 'expenses')         return t('businessHub.tabExpensesLabel');
-    if (tb === 'quotes')           return t('businessHub.tabQuotesLabel');
-    if (tb === 'recurring')        return t('businessHub.tabRecurringLabel');
-    if (tb === 'staff')            return t('businessHub.tabStaffLabel');
-    if (tb === 'reviews-mgmt')     return t('businessHub.tabReviewsLabel');
-    if (tb === 'marketing')        return t('businessHub.tabMarketingLabel');
-    if (tb === 'waitlist')         return t('businessHub.tabWaitlistLabel');
-    if (tb === 'packages')         return t('businessHub.tabPackagesLabel');
-    if (tb === 'health')           return t('businessHub.tabHealthLabel');
-    if (tb === 'leads')            return t('businessHub.tabLeadsLabel');
-    if (tb === 'msg-templates')    return t('businessHub.tabTemplatesLabel');
-    return tb;
-  };
+  const tabLabel = (tabId) => workspaceTabLabel(tabId, t);
 
   // ── render ────────────────────────────────────────────────────────────────
   return (
@@ -1986,7 +1669,7 @@ function BusinessHubInner() {
       <div className="bh-page">
 
         {/* Header: tenant identity leads, workspace label second. */}
-        <div className="bh-header">
+        <div className="bh-header" tabIndex={-1} data-workspace-dialog-fallback>
           {loadingBiz||workspaceMissing?<TenantIdentity workspaceLabel={t("tenantIdentity.businessHub")} size="lg"/>:(
           <TenantIdentity
             name={currentBiz?.business_name}
@@ -2187,34 +1870,11 @@ function BusinessHubInner() {
               </section>
             )}
 
-            {/* Role-aware top menu (team-role spec section 7) — sits above the
-                legacy tab strip and switches the same `tab` state. */}
-            {bizId && LAUNCH_VISIBILITY.businessHubRoleMenu ? (
-              <RoleMenu
-                key={bizId}
-                businessId={bizId}
-                activeTab={tab}
-                availableTabs={visibleTabs}
-                onSelectTab={(tb) => setTab(tb)}
-              />
-            ) : null}
-
-            {invalidRequestedTab && (
-              <div className="bh-empty" role="alert">
-                <p style={{ fontWeight: 700 }}>{t('businessHub.unknownSectionTitle')}</p>
-                <p>{t('businessHub.unknownSectionBody', { section: invalidRequestedTab })}</p>
-              </div>
-            )}
-
-            {/* Tabs */}
-            <label className="bh-mobile-tab-select"><span>{t("businessHub.menu.aria")}</span><select value={tab} onChange={e=>setTab(e.target.value)}>{visibleTabs.map(tb=><option key={tb} value={tb}>{tabLabel(tb)}</option>)}</select></label>
-            <div className="bh-tabs" role="group" aria-label={t('businessHub.menu.aria')}>
-              {visibleTabs.map(tb => (
-                <button key={tb} type="button" aria-pressed={tab === tb} className={`bh-tab${tab === tb ? ' active' : ''}`} onClick={() => setTab(tb)} data-track="ui.83b215c0c9.12">
-                  {tabLabel(tb)}
-                </button>
-              ))}
-            </div>
+            <BusinessWorkspaceNavigation
+              role={currentRole} roleMenuEnabled={Boolean(bizId && LAUNCH_VISIBILITY.businessHubRoleMenu)}
+              activeTab={tab} availableTabs={visibleTabs} invalidRequestedTab={invalidRequestedTab}
+              onSelectTab={setTab} tabLabel={tabLabel}
+            />
 
             <Suspense fallback={<p className="bh-loading" role="status">{t('businessHub.rooms.loadingWorkspace')}</p>}>
 
@@ -2269,20 +1929,21 @@ function BusinessHubInner() {
             {/* ── Services tab ─────────────────────────────────────── */}
             {tab === 'services' && (
               <TabErrorBoundary label={t('businessHub.tabServicesLabel')} resetKey="services">
-              {servicesLoading ? <p className="bh-loading">{t('businessHub.loadingServices')}</p> :
               <div className="space-y-6">
-                <div className="rounded-3xl border border-line-gray-800 bg-surf-gray-900/95 px-6 py-5 shadow-[0_12px_48px_rgba(0,0,0,0.18)]">
+                <div data-workspace-room="service-catalog" className="rounded-3xl border border-line-gray-800 bg-surf-gray-900/95 px-6 py-5 shadow-[0_12px_48px_rgba(0,0,0,0.18)]">
                   <div className="mb-4">
                     <h2 className="text-xl font-semibold text-fg-white">{t('businessHub.rooms.servicesBookingTitle')}</h2>
                     <p className="mt-1 text-sm leading-6 text-fg-gray-muted">
                       {t('businessHub.rooms.servicesBookingDescription')}
                     </p>
                   </div>
-                  <ServicesTab services={services} businessId={bizId}
-                    onNew={() => { setForm({}); setFormErr(''); setModal('add-service'); }}
-                    onEdit={svc => { setSelected(svc); setForm(svc); setFormErr(''); setModal('edit-service'); }}
-                    onDelete={handleDeleteService}
-                  />
+                  <WorkspaceRoomState resource={servicesResource} loadingLabel={t('businessHub.loadingServices')}>
+                    <ServicesTab services={services} businessId={bizId}
+                      onNew={() => { setForm({}); setFormErr(''); setModal('add-service'); }}
+                      onEdit={svc => { setSelected(svc); setForm(svc); setFormErr(''); setModal('edit-service'); }}
+                      onDelete={handleDeleteService}
+                    />
+                  </WorkspaceRoomState>
                 </div>
                 {bizId && canEditBizProfile && (
                   <div className="rounded-3xl border border-line-gray-800 bg-surf-gray-900/95 px-6 py-5 shadow-[0_12px_48px_rgba(0,0,0,0.18)]">
@@ -2292,10 +1953,10 @@ function BusinessHubInner() {
                         {t('businessHub.rooms.bookableServiceDescription')}
                       </p>
                     </div>
-                    <BusinessServicesTab businessId={bizId} />
+                    <BusinessServicesTab key={bizId} businessId={bizId} scopeKey={workspaceScopeKey} />
                   </div>
                 )}
-              </div>}
+              </div>
               </TabErrorBoundary>
             )}
 
@@ -2357,70 +2018,9 @@ function BusinessHubInner() {
               />
             )}
 
-            {tab === 'property-ops' && (
-              propertyOpsLoading ? <p className="bh-loading">{t('businessHub.rooms.loadingPropertyOps')}</p> :
-              <PropertyOperationsTab
-                businessId={bizId}
-                workspace={propertyOpsData}
-                currency={currency}
-                onRefresh={loadPropertyOperations}
-                onJumpTab={(nextTab) => setTab(nextTab)}
-              />
-            )}
-
-            {tab === 'trades-ops' && (
-              tradesOpsLoading ? <p className="bh-loading">{t('businessHub.rooms.loadingTradesOps')}</p> :
-              <TradesOperationsTab
-                businessId={bizId}
-                workspace={tradesOpsData}
-                currency={currency}
-                onRefresh={loadTradesOperations}
-                onJumpTab={(nextTab) => setTab(nextTab)}
-              />
-            )}
-
-            {tab === 'beauty-ops' && (
-              beautyOpsLoading ? <p className="bh-loading">{t('businessHub.rooms.loadingBeautyOps')}</p> :
-              <BeautyOperationsTab
-                businessId={bizId}
-                workspace={beautyOpsData}
-                currency={currency}
-                onRefresh={loadBeautyOperations}
-                onJumpTab={(nextTab) => setTab(nextTab)}
-              />
-            )}
-
-            {tab === 'creative-ops' && (
-              creativeOpsLoading ? <p className="bh-loading">{t('businessHub.rooms.loadingCreativeOps')}</p> :
-              <CreativeOperationsTab
-                businessId={bizId}
-                workspace={creativeOpsData}
-                currency={currency}
-                onRefresh={loadCreativeOperations}
-                onJumpTab={(nextTab) => setTab(nextTab)}
-              />
-            )}
-
-            {tab === 'professional-ops' && (
-              professionalOpsLoading ? <p className="bh-loading">{t('businessHub.rooms.loadingProfessionalOps')}</p> :
-              <ProfessionalOperationsTab
-                businessId={bizId}
-                workspace={professionalOpsData}
-                currency={currency}
-                onRefresh={loadProfessionalOperations}
-                onJumpTab={(nextTab) => setTab(nextTab)}
-              />
-            )}
-
-            {tab === 'continuity-ops' && (
-              continuityOpsLoading ? <p className="bh-loading">{t('businessHub.rooms.loadingContinuityOps')}</p> :
-              <ContinuityOperationsTab
-                businessId={bizId}
-                workspace={continuityOpsData}
-                currency={currency}
-                onRefresh={loadContinuityOperations}
-                onJumpTab={(nextTab) => setTab(nextTab)}
-              />
+            {isSectorOperationsRoom(tab) && (
+              <BusinessSectorOperationsWorkspace key={tab} room={tab} businessId={bizId} scopeKey={workspaceScopeKey}
+                currency={currency} onJumpTab={setTab} />
             )}
 
             {tab === 'calendar' && bizId && (
@@ -2597,40 +2197,22 @@ function BusinessHubInner() {
             )}
 
             {/* ── Invoices tab ─────────────────────────────────────── */}
-            {tab === 'invoices' && (
-              invoicesLoading ? <p className="bh-loading">{t('businessHub.loadingInvoices')}</p> :
-              <InvoicesTab
-                data={invoiceData}
-                businessId={bizId}
-                onPage={setInvoiceOffset}
-                onNew={() => { setForm(DEFAULT_INV_FORM); setFormErr(''); setModal('add-inv'); }}
-                onEdit={inv => {
-                  setSelected(inv);
-                  setForm({
-                    client_name: inv.client_name || '',
-                    client_email: inv.client_email || '',
-                    client_company: inv.client_company || '',
-                    due_date: inv.due_date ? inv.due_date.split('T')[0] : '',
-                    invoice_tax_rate: inv.invoice_tax_rate ?? '',
-                    notes: inv.notes || '',
-                    status: inv.status || 'draft',
-                    line_items: (inv.line_items?.length ? inv.line_items : [{ description: '', quantity: 1, unit_price: '' }]),
-                  });
-                  setFormErr('');
-                  setModal('edit-inv');
-                }}
-                onSend={handleSendInvoice}
-                onPay={inv => { setSelected(inv); setForm({ amount: inv.total || '' }); setFormErr(''); setModal('pay-inv'); }}
-                onDelete={handleDeleteInvoice}
+            {tab === 'invoices' && bizId && financeAccess.invoiceRead && (
+              <BusinessInvoicesWorkspace
+                resource={invoiceResource} businessId={bizId} canWrite={canWriteInvoice} mutationBusy={pendingInvoiceAction !== null}
+                onPage={setInvoiceOffset} scopeKey={workspaceScopeKey}
+                onNew={() => openInvoiceForm('add-inv', null, DEFAULT_INV_FORM)}
+                onEdit={openInvoiceEdit} onSend={handleSendInvoice}
+                onPay={inv => openInvoiceForm('pay-inv', inv, { amount: inv.total || '' })}
+                onDelete={handleDeleteInvoice} onAccessRefresh={loadBusinesses}
               />
             )}
 
             {/* ── Member Credit tab (G-22) ───────────────────────────── */}
-            {tab === 'credit' && bizId && ['owner', 'manager'].includes(currentRole) && (
-              <>
-                <BusinessCreditRevenueSection key={bizId} businessId={bizId} />
-                <BusinessCreditFundingTab key={bizId} businessId={bizId} members={members} currency={currency} />
-              </>
+            {tab === 'credit' && bizId && (financeAccess.creditRevenueRead || financeAccess.creditFundingRead) && (
+              <BusinessCreditWorkspace businessId={bizId} members={members} currency={currency} scopeKey={workspaceScopeKey}
+                canReadRevenue={financeAccess.creditRevenueRead} canReadFunding={financeAccess.creditFundingRead}
+                canFund={financeAccess.creditFundingWrite && !loadingBiz} />
             )}
 
             {/* ── Tax tab ──────────────────────────────────────────── */}
@@ -2823,100 +2405,14 @@ function BusinessHubInner() {
           </Suspense>
         )}
 
-        {/* ── Modal: Add / Edit Invoice ─────────────────────────────── */}
-        {(modal === 'add-inv' || modal === 'edit-inv') && (
-          <div className="bh-modal-overlay" onClick={e => e.target === e.currentTarget && closeModal()}>
-            <div className="bh-modal">
-              <h2>{modal === 'add-inv' ? t('businessHub.modalNewInvoice') : t('businessHub.modalEditInvoice')}</h2>
-              <div className="bh-field-row">
-                <div className="bh-field"><label>{t('businessHub.fieldClientNameRequired')}</label><input name="client_name" value={form.client_name || ''} onChange={fc} /></div>
-                <div className="bh-field"><label>{t('businessHub.fieldClientEmail')}</label><input type="email" name="client_email" value={form.client_email || ''} onChange={fc} /></div>
-              </div>
-              <div className="bh-field-row">
-                <div className="bh-field"><label>{t('businessHub.fieldCompany')}</label><input name="client_company" value={form.client_company || ''} onChange={fc} /></div>
-                <div className="bh-field"><label>{t('businessHub.fieldDueDateRequired')}</label><input type="date" name="due_date" value={form.due_date || ''} onChange={fc} /></div>
-              </div>
-              <div className="bh-field-row">
-                <div className="bh-field"><label>{t('businessHub.fieldTaxRate')}</label><input type="number" name="invoice_tax_rate" value={form.invoice_tax_rate ?? ''} onChange={fc} placeholder="0" min="0" max="100" step="0.01" /></div>
-                <div className="bh-field">
-                  <label>{t('businessHub.fieldStatus')}</label>
-                  <select name="status" value={form.status || 'draft'} onChange={fc}>
-                    <option value="draft">{t('businessHub.statusDraft')}</option>
-                    <option value="sent">{t('businessHub.statusSent')}</option>
-                    <option value="paid">{t('businessHub.statusPaid')}</option>
-                    <option value="cancelled">{t('businessHub.statusCancelled')}</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* Line items */}
-              <div className="bh-field"><label>{t('businessHub.fieldLineItems')}</label></div>
-              <div className="bh-line-items">
-                {(form.line_items || []).map((li, i) => (
-                  <div key={i} className="bh-line-item">
-                    <select
-                      aria-label={t('businessHub.lineItemType')}
-                      value={li.type || 'item'}
-                      onChange={e => updateLineItem(i, 'type', e.target.value)}
-                      className="bh-line-type"
-                    >
-                      <option value="item">{t('businessHub.lineItemTypeItem')}</option>
-                      <option value="discount">{t('businessHub.lineItemTypeDiscount')}</option>
-                      <option value="fee">{t('businessHub.lineItemTypeFee')}</option>
-                    </select>
-                    <input placeholder={t('businessHub.placeholderLineDesc')} value={li.description || ''} onChange={e => updateLineItem(i, 'description', e.target.value)} />
-                    <input type="number" placeholder={t('businessHub.placeholderLineQty')} value={li.quantity || ''} onChange={e => updateLineItem(i, 'quantity', e.target.value)} min="0" step="0.01" />
-                    <input type="number" placeholder={t('businessHub.placeholderLineUnit')} value={li.unit_price || ''} onChange={e => updateLineItem(i, 'unit_price', e.target.value)} min="0" step="0.01" />
-                    <button className="bh-line-remove" onClick={() => removeLineItem(i)} disabled={(form.line_items || []).length <= 1} data-track="ui.83b215c0c9.14">×</button>
-                  </div>
-                ))}
-                <button className="bh-line-add" onClick={addLineItem} data-track="ui.83b215c0c9.15">{t('businessHub.addLineItem')}</button>
-              </div>
-
-              {/* Live totals preview */}
-              {(() => {
-                const { subtotal, taxAmt, total, discountTotal, feeTotal } = calcTotals(form.line_items, form.invoice_tax_rate);
-                return (
-                  <div className="bh-totals">
-                    <div>{t('businessHub.subtotal')}: {hubInvoicePreview(subtotal, modal === 'edit-inv' ? selected?.currency_code : currentBiz?.currency_code, t)}</div>
-                    {discountTotal > 0 && <div>{t('businessHub.discountTotal')}: -{hubInvoicePreview(discountTotal, modal === 'edit-inv' ? selected?.currency_code : currentBiz?.currency_code, t)}</div>}
-                    {taxAmt > 0 && <div>{t('businessHub.taxLabel')} ({form.invoice_tax_rate || 0}%): {hubInvoicePreview(taxAmt, modal === 'edit-inv' ? selected?.currency_code : currentBiz?.currency_code, t)}</div>}
-                    {feeTotal > 0 && <div>{t('businessHub.feeTotal')}: {hubInvoicePreview(feeTotal, modal === 'edit-inv' ? selected?.currency_code : currentBiz?.currency_code, t)}</div>}
-                    <div className="grand">{t('businessHub.total')}: {hubInvoicePreview(total, modal === 'edit-inv' ? selected?.currency_code : currentBiz?.currency_code, t)}</div>
-                  </div>
-                );
-              })()}
-
-              <div className="bh-field"><label>{t('businessHub.fieldNotes')}</label><textarea name="notes" value={form.notes || ''} onChange={fc} rows={2} /></div>
-              {formErr && <p style={{ color: '#f87171', fontSize: '0.85rem', marginBottom: '0.5rem' }}>{formErr}</p>}
-              <div className="bh-modal-actions">
-                <button className="bh-btn" onClick={closeModal} data-track="ui.83b215c0c9.16">{t('businessHub.btnCancel')}</button>
-                <button className="bh-btn primary" onClick={handleSaveInvoice} disabled={saving} data-track="ui.83b215c0c9.17">{saving ? t('businessHub.btnSaving') : modal === 'add-inv' ? t('businessHub.btnCreateInvoice') : t('businessHub.btnSaveChanges')}</button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* ── Modal: Mark Invoice Paid ──────────────────────────────── */}
-        {modal === 'pay-inv' && selected && (
-          <div className="bh-modal-overlay" onClick={e => e.target === e.currentTarget && closeModal()}>
-            <div className="bh-modal">
-              <h2>{t('businessHub.modalMarkInvoicePaid')}</h2>
-              <p style={{ fontSize: '0.88rem', color: 'var(--muted-text)', marginBottom: '1rem' }}>
-                {t('businessHub.invoiceTotalLabel', { num: selected.invoice_number, total: hubMajor(selected.total, selected.currency_code, t, selected.currencyMinorUnits) })}
-              </p>
-              <p className="text-sm text-fg-gray-muted mb-3">{t('businessHub.invoiceMarkPaidMakerCheckerNote')}</p>
-              <div className="bh-field"><label>{t('businessHub.fieldPaymentProofReference')}</label><input name="paymentProofReference" value={form.paymentProofReference || ''} onChange={fc} required placeholder={t('businessHub.placeholderPaymentProof')} /></div>
-              <div className="bh-field"><label>{t('businessHub.fieldPaymentProofAttachment')}</label><input name="paymentProofAttachment" value={form.paymentProofAttachment || ''} onChange={fc} placeholder={t('businessHub.placeholderPaymentProofAttachment')} /></div>
-              <div className="bh-field"><label>{t('businessHub.fieldAmountReceived')}</label><input type="number" name="amount" value={form.amount || ''} onChange={fc} min="0" step="0.01" /></div>
-              {formErr && <p style={{ color: '#f87171', fontSize: '0.85rem', marginBottom: '0.5rem' }}>{formErr}</p>}
-              <div className="bh-modal-actions">
-                <button className="bh-btn" onClick={closeModal} data-track="ui.83b215c0c9.18">{t('businessHub.btnCancel')}</button>
-                <button className="bh-btn primary" onClick={handleMarkInvoicePaid} disabled={saving} data-track="ui.83b215c0c9.19">{saving ? t('businessHub.btnSaving') : t('businessHub.btnMarkPaid')}</button>
-              </div>
-            </div>
-          </div>
-        )}
+        <BusinessInvoiceDialogs
+          modal={modal} canOpen={financeAccess.invoiceWrite} canWriteInvoice={canWriteInvoice}
+          loadingBiz={loadingBiz} saving={saving} invoiceFormDirty={invoiceFormDirty}
+          form={form} selected={selected} formErr={formErr} businessCurrency={currentBiz?.currency_code}
+          closeModal={closeModal} openInvoiceEdit={openInvoiceEdit} fc={fc}
+          updateLineItem={updateLineItem} removeLineItem={removeLineItem} addLineItem={addLineItem}
+          calcTotals={calcTotals} handleSaveInvoice={handleSaveInvoice} handleMarkInvoicePaid={handleMarkInvoicePaid}
+        />
 
         {/* ── Modal: Add / Edit Goal ────────────────────────────────── */}
         {(modal === 'add-goal' || modal === 'edit-goal') && (
@@ -3281,270 +2777,6 @@ function BusinessHubInner() {
         <PoweredByOxSteed />
       </div>
     </PageShell>
-  );
-}
-
-function KPI({ label, value, cls, sub }) {
-  return (
-    <div className="bh-kpi">
-      <div className="bh-kpi-label">{label}</div>
-      <div className={`bh-kpi-value${cls ? ' ' + cls : ''}`}>{value}</div>
-      {sub && <div className="bh-kpi-sub">{sub}</div>}
-    </div>
-  );
-}
-
-// ── Matched payments for one invoice (706, D-423) ─────────────────────────
-// Manual links only, never auto-matching: the owner names an existing
-// payment record (a Stripe intent, a Credit transaction, or a manual
-// bank/cheque reference) and the server verifies the link. Linking never
-// changes amount_paid, status, or paid_at — POST .../pay stays the only
-// writer of those.
-const INVOICE_PAYMENT_TYPES = ['stripe_payment_intent', 'credit_transaction', 'manual_reference'];
-
-function InvoiceMatchedPayments({ businessId, invoice }) {
-  const { t } = useTranslation();
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState('');
-  const [paymentType, setPaymentType] = useState('manual_reference');
-  const [paymentReference, setPaymentReference] = useState('');
-  const [amount, setAmount] = useState('');
-  const [linkError, setLinkError] = useState('');
-  const [linking, setLinking] = useState(false);
-  const [notice, setNotice] = useState('');
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    setLoadError('');
-    try {
-      setData(await getInvoicePayments(businessId, invoice.id));
-    } catch (e) {
-      setLoadError(e?.response?.data?.error || t('businessHub.invoiceMatchedPaymentsError'));
-    } finally {
-      setLoading(false);
-    }
-  }, [businessId, invoice.id, t]);
-
-  useEffect(() => { load(); }, [load]);
-
-  const handleLink = async (event) => {
-    event.preventDefault();
-    setLinkError('');
-    setNotice('');
-    const parsed = parseFloat(amount);
-    if (!paymentReference.trim() || !Number.isFinite(parsed) || parsed <= 0) {
-      setLinkError(t('businessHub.invoiceLinkPaymentInvalid'));
-      return;
-    }
-    setLinking(true);
-    try {
-      await linkInvoicePayment(businessId, invoice.id, {
-        paymentType,
-        paymentReference: paymentReference.trim(),
-        amount: parsed,
-      });
-      setPaymentReference('');
-      setAmount('');
-      setNotice(t('businessHub.invoiceLinkPaymentSuccess'));
-      await load();
-    } catch (e) {
-      setLinkError(e?.response?.data?.error || t('businessHub.invoiceLinkPaymentFailed'));
-    } finally {
-      setLinking(false);
-    }
-  };
-
-  const paymentTypeLabel = (type) => {
-    if (type === 'stripe_payment_intent') return t('businessHub.invoiceLinkPaymentTypeStripe');
-    if (type === 'credit_transaction') return t('businessHub.invoiceLinkPaymentTypeCredit');
-    return t('businessHub.invoiceLinkPaymentTypeManual');
-  };
-
-  // G14-A4 (D-853): a wrong link is reversible — unlink deletes only
-  // the link row (never amount_paid/status/paid_at) and is audit-logged
-  // server-side. Same confirm pattern as the invoice delete on this page.
-  const handleUnlink = async (payment) => {
-    if (!window.confirm(t('businessHub.confirmUnlinkPayment', { num: invoice.invoice_number }))) return;
-    setLinkError('');
-    setNotice('');
-    try {
-      await unlinkInvoicePayment(businessId, invoice.id, payment.id);
-      setNotice(t('businessHub.invoiceUnlinkPaymentSuccess'));
-      await load();
-    } catch (e) {
-      setLinkError(e?.response?.data?.error || t('businessHub.invoiceUnlinkPaymentFailed'));
-    }
-  };
-
-  const canLink = invoice.status !== 'cancelled';
-
-  return (
-    <div className="bh-invpay-panel">
-      <h3 className="bh-invpay-title">{t('businessHub.invoiceMatchedPaymentsTitle', { num: invoice.invoice_number })}</h3>
-      {loading ? <p>{t('businessHub.invoiceMatchedPaymentsLoading')}</p> : loadError ? <p role="alert">{loadError}</p> : data && (
-        <>
-          <p className="bh-invpay-totals">
-            {t('businessHub.invoiceLinkedTotal', { amount: hubMajor(data.linkedTotal, data.invoice?.currencyCode, t, data.invoice?.currencyMinorUnits) })}
-            {' · '}
-            {t('businessHub.invoicePaidTotal', { amount: hubMajor(data.invoice?.amountPaid, data.invoice?.currencyCode, t, data.invoice?.currencyMinorUnits) })}
-            {' · '}
-            {t('businessHub.invoiceRemaining', { amount: hubMajor(data.remaining, data.invoice?.currencyCode, t, data.invoice?.currencyMinorUnits) })}
-            {' · '}
-            {data.matchingAmountsAvailable === false || typeof data.fullyMatched !== 'boolean' ? t('businessHub.financialAmountUnavailable') : data.fullyMatched ? t('businessHub.invoiceFullyMatched') : t('businessHub.invoiceNotFullyMatched')}
-          </p>
-          {(data.payments || []).length === 0 ? (
-            <p className="bh-invpay-empty">{t('businessHub.invoiceNoLinkedPayments')}</p>
-          ) : (
-            <table className="bh-table">
-              <thead>
-                <tr>
-                  <th>{t('businessHub.invoiceLinkPaymentType')}</th>
-                  <th>{t('businessHub.invoiceLinkPaymentReference')}</th>
-                  <th className="num">{t('businessHub.colTotal')}</th>
-                  <th>{t('businessHub.colDue')}</th>
-                  {canLink && <th>{t('businessHub.colActions')}</th>}
-                </tr>
-              </thead>
-              <tbody>
-                {data.payments.map((payment) => (
-                  <tr key={payment.id}>
-                    <td>{paymentTypeLabel(payment.paymentType)}</td>
-                    <td className="bh-invpay-ref">{payment.paymentReference}</td>
-                    <td className="num">{hubMajor(payment.amount, payment.currencyCode, t, payment.currencyMinorUnits)}</td>
-                    <td className="bh-invpay-date">{fmtDate(payment.createdAt)}</td>
-                    {canLink && (
-                      <td>
-                        <button type="button" className="bh-btn danger sm" onClick={() => handleUnlink(payment)} data-track="ui.83b215c0c9.118">
-                          {t('businessHub.invoiceUnlinkPayment')}
-                        </button>
-                      </td>
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </>
-      )}
-      {canLink && (
-        <form onSubmit={handleLink} className="bh-invpay-form" data-track="ui.83b215c0c9.113">
-          <div className="bh-field bh-invpay-type-field">
-            <label>{t('businessHub.invoiceLinkPaymentType')}</label>
-            <select value={paymentType} onChange={(event) => setPaymentType(event.target.value)} disabled={linking}>
-              {INVOICE_PAYMENT_TYPES.map((type) => (
-                <option key={type} value={type}>{paymentTypeLabel(type)}</option>
-              ))}
-            </select>
-          </div>
-          <div className="bh-field bh-invpay-ref-field">
-            <label>{t('businessHub.invoiceLinkPaymentReference')}</label>
-            <input value={paymentReference} onChange={(event) => setPaymentReference(event.target.value)} disabled={linking} maxLength={255} />
-          </div>
-          <div className="bh-field bh-invpay-amount-field">
-            <label>{t('businessHub.invoiceLinkPaymentAmount')}</label>
-            <input type="number" value={amount} onChange={(event) => setAmount(event.target.value)} disabled={linking} min="0.01" step="0.01" />
-          </div>
-          <button type="submit" className="bh-btn primary sm" disabled={linking} data-track="ui.83b215c0c9.114">{t('businessHub.invoiceLinkPaymentSubmit')}</button>
-        </form>
-      )}
-      {linkError && <p role="alert" className="bh-invpay-error">{linkError}</p>}
-      {notice && <p role="status" className="bh-invpay-notice">{notice}</p>}
-    </div>
-  );
-}
-
-// ── Invoices tab ──────────────────────────────────────────────────────────────
-function InvoicesTab({ data, businessId, onNew, onEdit, onPay, onDelete, onSend, onPage }) {
-  const { t } = useTranslation();
-  const invalidData = data && (!validFinancialRows(data.invoices) || !data.summary);
-  const invoices = validFinancialRows(data?.invoices) ? data.invoices : [];
-  const summary  = data?.summary  || {};
-  const [expandedInvoiceId, setExpandedInvoiceId] = useState(null);
-
-  const statusLabel = (status) => {
-    const map = {
-      draft: t('businessHub.invoiceStatusDraft'),
-      sent: t('businessHub.invoiceStatusSent'),
-      paid: t('businessHub.invoiceStatusPaid'),
-      overdue: t('businessHub.invoiceStatusOverdue'),
-      cancelled: t('businessHub.statusCancelled'),
-    };
-    return map[status] || status;
-  };
-
-  if (invalidData) return <div role="alert">{t('businessHub.financialAmountUnavailable')}</div>;
-
-  return (
-    <>
-      {/* Summary counts */}
-      <div className="bh-kpi-grid" style={{ marginBottom: '1rem' }}>
-        <KPI label={t('businessHub.invoiceStatusDraft')}       value={summary.draft       || 0} />
-        <KPI label={t('businessHub.invoiceStatusSent')}        value={summary.sent        || 0} />
-        <KPI label={t('businessHub.invoiceStatusPaid')}        value={summary.paid        || 0} cls="positive" />
-        <KPI label={t('businessHub.invoiceStatusOverdue')}     value={summary.overdue     || 0} cls="negative" />
-        {validFinancialRows(summary.outstandingByCurrency) ? (
-          summary.outstandingByCurrency.length ? summary.outstandingByCurrency.map(row => (
-            <KPI key={row.currency_code ?? 'unknown'} label={`${t('businessHub.invoiceStatusOutstanding')} · ${row.currency_code || t('businessHub.financialAmountUnavailable')}`} value={hubMajor(row.outstanding_total, row.currency_code, t, row.currencyMinorUnits)} cls="warn" />
-          )) : <KPI label={t('businessHub.invoiceStatusOutstanding')} value="0" cls="warn" />
-        ) : <KPI label={t('businessHub.invoiceStatusOutstanding')} value={t('businessHub.financialAmountUnavailable')} cls="warn" />}
-      </div>
-
-      <div className="bh-card">
-        <div className="bh-card-header">
-          <div><h2>{t('businessHub.invoicesSection')}</h2></div>
-          <button className="bh-btn primary sm" onClick={onNew} data-track="ui.83b215c0c9.49">{t('businessHub.btnNewInvoice')}</button>
-        </div>
-
-        {invoices.length === 0 ? (
-          <div className="bh-empty"><p>{t('businessHub.noInvoicesYet')}</p><button className="bh-btn primary" onClick={onNew} data-track="ui.83b215c0c9.50">{t('businessHub.btnCreateInvoiceShort')}</button></div>
-        ) : (
-          <div className="bh-table-wrap">
-            <table className="bh-table">
-              <thead>
-                <tr>
-                  <th>{t('businessHub.colNumber')}</th><th>{t('businessHub.colClient')}</th><th>{t('businessHub.colStatus')}</th><th>{t('businessHub.colDue')}</th>
-                  <th className="num">{t('businessHub.colTotal')}</th><th className="num">{t('businessHub.colPaid')}</th><th></th>
-                </tr>
-              </thead>
-              <tbody>
-                {invoices.map(inv => (
-                  <Fragment key={inv.id}>
-                  <tr>
-                    <td style={{ fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{inv.invoice_number}</td>
-                    <td>
-                      <div>{inv.client_name}</div>
-                      {inv.client_company && <div style={{ fontSize: '0.75rem', color: 'var(--muted-text)' }}>{inv.client_company}</div>}
-                    </td>
-                    <td><span className={`bh-status ${inv.status}`}>{statusLabel(inv.status)}</span></td>
-                    <td style={{ whiteSpace: 'nowrap', color: inv.status === 'overdue' ? '#f87171' : undefined }}>{fmtDate(inv.due_date)}</td>
-                    <td className="num">{hubMajor(inv.total, inv.currency_code, t, inv.currencyMinorUnits)}</td>
-                    <td className="num">{hubMajor(inv.amount_paid, inv.currency_code, t, inv.currencyMinorUnits)}</td>
-                    <td style={{ whiteSpace: 'nowrap' }}>
-                      {inv.status === 'draft' && (
-                        <button className="bh-btn sm" style={{ marginRight: '0.3rem' }} onClick={() => onSend(inv)} data-track="ui.83b215c0c9.51">{t('businessHub.btnSendInvoice')}</button>
-                      )}
-                      {inv.status !== 'paid' && inv.status !== 'cancelled' && (
-                        <button className="bh-btn sm" style={{ marginRight: '0.3rem' }} onClick={() => onPay(inv)} data-track="ui.83b215c0c9.52">{t('businessHub.btnMarkPaid')}</button>
-                      )}
-                      <button className="bh-btn sm" style={{ marginRight: '0.3rem' }} onClick={() => onEdit(inv)} data-track="ui.83b215c0c9.53">{t('businessHub.btnEdit')}</button>
-                      <button className="bh-btn sm danger" onClick={() => onDelete(inv)} data-track="ui.83b215c0c9.54">{t('businessHub.btnDelete')}</button>
-                      <button className="bh-btn sm bh-invpay-toggle" onClick={() => setExpandedInvoiceId(expandedInvoiceId === inv.id ? null : inv.id)} data-track="ui.83b215c0c9.115">{t('businessHub.invoiceMatchedPayments')}</button>
-                    </td>
-                  </tr>
-                  {expandedInvoiceId === inv.id && (
-                    <tr><td colSpan={7}><InvoiceMatchedPayments businessId={businessId} invoice={inv} /></td></tr>
-                  )}
-                  </Fragment>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-        {data?.pagination?.offset > 0 && <button type="button" className="bh-btn" onClick={() => onPage(Math.max(0, data.pagination.offset - data.pagination.limit))} data-track="ui.83b215c0c9.130">{t('reviewW11Learn.previousPage')}</button>}
-        {data?.pagination?.hasMore && <button type="button" className="bh-btn" onClick={() => onPage(data.pagination.nextOffset)} data-track="ui.83b215c0c9.131">{t('reviewW11Learn.nextPage')}</button>}
-      </div>
-    </>
   );
 }
 

@@ -10610,6 +10610,7 @@
     }
   },
   "businessHub": {
+    "invoiceAmountsLocked": "Las partidas y los totales no se pueden cambiar después de enviar una factura.",
     "financialAmountUnavailable": "No se pudo verificar la moneda o el importe. Actualiza antes de realizar cambios.",
     "raiseCapital": "Recaudar capital",
     "raiseCapitalTitle": "Recaudar capital de inversores para este negocio",
