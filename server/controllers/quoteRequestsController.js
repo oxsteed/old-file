@@ -8,6 +8,7 @@ const {
   normalizeZipCode,
 } = require('../utils/directQuote');
 const { recordDirectCalendarAudit } = require('../services/directCalendarAudit');
+const { withTransaction } = require('../utils/transaction');
 
 const VALID_CONTACT_METHODS = new Set(['email', 'phone', 'text', 'either']);
 const VALID_STATUSES = new Set([
@@ -756,246 +757,256 @@ exports.updateQuoteRequestAdmin = async (req, res) => {
     return res.status(400).json({ error: 'A valid assignee is required' });
   }
 
-  let auditBefore = null;
   try {
-    if (assignmentProvided && assignedTo) {
-      const assignee = await db.query(
-        `SELECT id
-           FROM users
-          WHERE id = $1
-            AND is_active = TRUE
-            AND deleted_at IS NULL
-            AND role IN ('helper', 'helper_pro', 'broker', 'admin', 'super_admin')
-          LIMIT 1`,
-        [assignedTo]
-      );
-      if (!assignee.rows.length) return res.status(400).json({ error: 'Assignee is not an active dispatch member' });
-    }
-    if (scheduledStartAt || scheduledEndAt || assignmentProvided) {
-      const current = await db.query(
-        `SELECT scheduled_start_at, scheduled_end_at, service_city, service_location, assigned_to
-           FROM quote_requests
-          WHERE id = $1
-          LIMIT 1`,
-        [id]
-      );
-      if (!current.rows.length) {
-        return res.status(404).json({ error: 'Quote request not found' });
-      }
-      auditBefore = current.rows[0];
-      const effectiveStart = scheduledStartAt || current.rows[0].scheduled_start_at;
-      const effectiveEnd = scheduledEndAt || current.rows[0].scheduled_end_at;
-      const effectiveAssignee = assignmentProvided ? assignedTo : current.rows[0].assigned_to;
-      if (effectiveStart && effectiveEnd && new Date(effectiveEnd).getTime() <= new Date(effectiveStart).getTime()) {
-        return res.status(400).json({ error: 'Scheduled end must be after scheduled start' });
-      }
-      if (effectiveStart && effectiveEnd) {
-        const block = await db.query(
-          `SELECT id, block_type, title, starts_at, ends_at, city
-             FROM direct_calendar_blocks
-            WHERE block_type IN ('unavailable', 'holiday', 'blackout')
-              AND starts_at < $3
-              AND ends_at > $2
-              AND (city IS NULL OR LOWER(city) = LOWER(COALESCE($4, '')))
-            ORDER BY starts_at ASC
-            LIMIT 1`,
-          [id, effectiveStart, effectiveEnd, current.rows[0].service_city || current.rows[0].service_location || null]
+    const outcome = await withTransaction(db, async (client) => {
+      let auditBefore = null;
+      let syncCrew = false;
+      const deny = (status, body) => ({ denied: true, status, body });
+      if (assignmentProvided && assignedTo) {
+        const assignee = await client.query(
+          `SELECT id
+             FROM users
+            WHERE id = $1
+              AND is_active = TRUE
+              AND deleted_at IS NULL
+              AND role IN ('helper', 'helper_pro', 'broker', 'admin', 'super_admin')
+            LIMIT 1 FOR SHARE`,
+          [assignedTo]
         );
-        if (block.rows.length) {
-          const item = block.rows[0];
-          return res.status(409).json({
-            error: `Schedule falls within ${item.block_type} block: ${item.title}`,
-            calendarBlock: item,
-          });
-        }
-        // Review P1-4-F02: when the admin explicitly (re)assigns the request,
-        // rebuild the crew junction to the new assignment BEFORE the
-        // conflict check and the request UPDATE. The PATCH only takes a
-        // single assignee, so stale junction rows would otherwise
-        // phantom-block capacity (or let removed crew stay double-booked)
-        // in the full-crew guards below and in the DB trigger.
-        if (assignmentProvided) {
-          if (assignedTo) {
-            await db.query('DELETE FROM quote_request_crew WHERE quote_request_id = $1', [id]);
-            await db.query(
-              `INSERT INTO quote_request_crew (quote_request_id, user_id)
-               VALUES ($1, $2::uuid) ON CONFLICT DO NOTHING`,
-              [id, assignedTo]
-            );
-          } else {
-            await db.query('DELETE FROM quote_request_crew WHERE quote_request_id = $1', [id]);
-          }
-        }
-        // Review P1-4-F02: the conflict check must cover the request's full
-        // crew (quote_request_crew), not just the lead assignee, or an admin
-        // reschedule can double-book crew members 2..N.
-        const { rows: crewRows } = await db.query(
-          'SELECT user_id FROM quote_request_crew WHERE quote_request_id = $1',
+        if (!assignee.rows.length) return deny(400, { error: 'Assignee is not an active dispatch member' });
+      }
+      if (scheduledStartAt || scheduledEndAt || assignmentProvided) {
+        const current = await client.query(
+          `SELECT scheduled_start_at, scheduled_end_at, service_city, service_location, assigned_to
+             FROM quote_requests
+            WHERE id = $1
+            LIMIT 1 FOR UPDATE`,
           [id]
         );
-        const crewIds = new Set();
-        if (effectiveAssignee) crewIds.add(String(effectiveAssignee));
-        for (const row of crewRows) {
-          if (row.user_id) crewIds.add(String(row.user_id));
+        if (!current.rows.length) {
+          return deny(404, { error: 'Quote request not found' });
         }
-        const crew = [...crewIds];
-        const conflict = crew.length
-          ? await db.query(
-            `SELECT id, first_name, last_name, scheduled_start_at, scheduled_end_at, assigned_to
-               FROM quote_requests
-              WHERE id <> $1
-                AND COALESCE(metadata->>'flow', 'direct') = 'direct'
-                AND status NOT IN ('cancelled', 'closed', 'completed')
-                AND (assigned_to = ANY($4::uuid[])
-                     OR EXISTS (SELECT 1 FROM quote_request_crew c
-                                 WHERE c.quote_request_id = quote_requests.id
-                                   AND c.user_id = ANY($4::uuid[])))
-                AND scheduled_start_at IS NOT NULL
-                AND scheduled_end_at IS NOT NULL
-                AND scheduled_start_at < $3
-                AND scheduled_end_at > $2
-              ORDER BY scheduled_start_at ASC
+        auditBefore = current.rows[0];
+        const effectiveStart = scheduledStartAt || current.rows[0].scheduled_start_at;
+        const effectiveEnd = scheduledEndAt || current.rows[0].scheduled_end_at;
+        const effectiveAssignee = assignmentProvided ? assignedTo : current.rows[0].assigned_to;
+        if (effectiveStart && effectiveEnd && new Date(effectiveEnd).getTime() <= new Date(effectiveStart).getTime()) {
+          return deny(400, { error: 'Scheduled end must be after scheduled start' });
+        }
+        if (effectiveStart && effectiveEnd) {
+          const block = await client.query(
+            `SELECT id, block_type, title, starts_at, ends_at, city
+               FROM direct_calendar_blocks
+              WHERE block_type IN ('unavailable', 'holiday', 'blackout')
+                AND starts_at < $2
+                AND ends_at > $1
+                AND (city IS NULL OR LOWER(city) = LOWER(COALESCE($3, '')))
+              ORDER BY starts_at ASC
               LIMIT 1`,
-            [id, effectiveStart, effectiveEnd, crew]
-          )
-          : { rows: [] };
-        if (conflict.rows.length) {
-          const item = conflict.rows[0];
-          return res.status(409).json({
-            error: `Schedule overlaps request #${item.id} for ${item.first_name || ''} ${item.last_name || ''}`.trim(),
-            conflict: item,
+            [effectiveStart, effectiveEnd, current.rows[0].service_city || current.rows[0].service_location || null]
+          );
+          if (block.rows.length) {
+            const item = block.rows[0];
+            return deny(409, {
+              error: `Schedule falls within ${item.block_type} block: ${item.title}`,
+              calendarBlock: item,
+            });
+          }
+          // The proposed single-lead assignment replaces the junction in
+          // the successful write, but validation must never mutate it. Use
+          // the exact desired crew for overlap checks. For a reschedule with
+          // no explicit assignment, retain the current full crew.
+          syncCrew = assignmentProvided;
+          const { rows: crewRows } = assignmentProvided
+            ? { rows: [] }
+            : await client.query(
+              'SELECT user_id FROM quote_request_crew WHERE quote_request_id = $1',
+              [id]
+            );
+          const crewIds = new Set();
+          if (effectiveAssignee) crewIds.add(String(effectiveAssignee));
+          for (const row of crewRows) {
+            if (row.user_id) crewIds.add(String(row.user_id));
+          }
+          const crew = [...crewIds];
+          const conflict = crew.length
+            ? await client.query(
+              `SELECT id, first_name, last_name, scheduled_start_at, scheduled_end_at, assigned_to
+                 FROM quote_requests
+                WHERE id <> $1
+                  AND COALESCE(metadata->>'flow', 'direct') = 'direct'
+                  AND status NOT IN ('cancelled', 'closed', 'completed')
+                  AND (assigned_to = ANY($4::uuid[])
+                       OR EXISTS (SELECT 1 FROM quote_request_crew c
+                                   WHERE c.quote_request_id = quote_requests.id
+                                     AND c.user_id = ANY($4::uuid[])))
+                  AND scheduled_start_at IS NOT NULL
+                  AND scheduled_end_at IS NOT NULL
+                  AND scheduled_start_at < $3
+                  AND scheduled_end_at > $2
+                ORDER BY scheduled_start_at ASC
+                LIMIT 1`,
+              [id, effectiveStart, effectiveEnd, crew]
+            )
+            : { rows: [] };
+          if (conflict.rows.length) {
+            const item = conflict.rows[0];
+            return deny(409, {
+              error: `Schedule overlaps request #${item.id} for ${item.first_name || ''} ${item.last_name || ''}`.trim(),
+              conflict: item,
+            });
+          }
+        }
+      }
+
+      // Security (audit finding #26): payment/amount transition guards. The
+      // COALESCE-based update above must not silently allow money/status
+      // regressions, so the current row is checked before any change.
+      if (paymentStatus || quoteAmountCents !== null || quoteCurrencyCode !== null) {
+        const currentPayment = await client.query(
+          `SELECT payment_status, quote_amount_cents, quote_currency_code
+             FROM quote_requests
+            WHERE id = $1
+            LIMIT 1 FOR UPDATE`,
+          [id]
+        );
+        if (!currentPayment.rows.length) {
+          return deny(404, { error: 'Quote request not found' });
+        }
+        const currentPaymentStatus = currentPayment.rows[0].payment_status || 'unpaid';
+        const effectivePaymentStatus = paymentStatus || currentPaymentStatus;
+        if (paymentStatus && currentPaymentStatus === 'paid' && paymentStatus === 'unpaid') {
+          return deny(400, {
+            error: 'A paid request cannot be moved back to unpaid',
+            code: 'invalid_payment_transition',
+          });
+        }
+        if (paymentStatus && currentPaymentStatus === 'cancelled' && paymentStatus === 'paid') {
+          return deny(400, {
+            error: 'A cancelled payment cannot be marked paid',
+            code: 'invalid_payment_transition',
+          });
+        }
+        const currentAmount = currentPayment.rows[0].quote_amount_cents === null
+          ? null
+          : Number(currentPayment.rows[0].quote_amount_cents);
+        if (quoteAmountCents !== null && effectivePaymentStatus === 'confirmed' && quoteAmountCents !== currentAmount) {
+          return deny(400, {
+            error: 'The quote amount cannot change after payment is confirmed',
+            code: 'invalid_amount_transition',
+          });
+        }
+        const currentCurrency = currentPayment.rows[0].quote_currency_code
+          ? String(currentPayment.rows[0].quote_currency_code).toUpperCase()
+          : null;
+        if (quoteCurrencyCode !== null && effectivePaymentStatus === 'confirmed' && quoteCurrencyCode !== currentCurrency) {
+          return deny(400, {
+            error: 'The quote currency cannot change after payment is confirmed',
+            code: 'invalid_currency_transition',
           });
         }
       }
-    }
 
-    // Security (audit finding #26): payment/amount transition guards. The
-    // COALESCE-based update above must not silently allow money/status
-    // regressions, so the current row is checked before any change.
-    if (paymentStatus || quoteAmountCents !== null || quoteCurrencyCode !== null) {
-      const currentPayment = await db.query(
-        `SELECT payment_status, quote_amount_cents, quote_currency_code
-           FROM quote_requests
-          WHERE id = $1
-          LIMIT 1`,
-        [id]
+      // All scheduling, assignment and money guards have now passed on
+      // the locked quote. The database's full-crew overlap trigger requires
+      // the proposed junction before the final UPDATE; both must commit
+      // together, including the required assignment/reschedule audit below.
+      if (syncCrew) {
+        await client.query('DELETE FROM quote_request_crew WHERE quote_request_id = $1', [id]);
+        if (assignedTo) {
+          await client.query(
+            `INSERT INTO quote_request_crew (quote_request_id, user_id)
+             VALUES ($1, $2::uuid) ON CONFLICT DO NOTHING`,
+            [id, assignedTo]
+          );
+        }
+      }
+
+      const updateParams = [
+        status,
+        adminNotes || null,
+        quoteAmountCents,
+        quoteCurrencyCode,
+        paymentStatus || null,
+        scheduledStartAt,
+        scheduledEndAt,
+        serviceAddress,
+        serviceCity,
+        onSiteContactName,
+        onSiteContactPhone,
+        accessNotes,
+        paymentMethod,
+        paymentReference,
+        proofLink,
+        JSON.stringify(metadata),
+      ];
+      const assignmentClause = assignmentProvided
+        ? `assigned_to = $17::uuid,
+             assigned_at = CASE
+               WHEN $17::uuid IS NULL THEN NULL
+               WHEN assigned_to IS DISTINCT FROM $17::uuid THEN NOW()
+               ELSE assigned_at
+             END,`
+        : '';
+      if (assignmentProvided) updateParams.push(assignedTo);
+      const idParam = updateParams.length + 1;
+      updateParams.push(id);
+
+      const result = await client.query(
+        `UPDATE quote_requests
+         SET status = $1,
+             admin_notes = $2,
+             quote_amount_cents = COALESCE($3, quote_amount_cents),
+             quote_currency_code = COALESCE($4, quote_currency_code),
+             payment_status = COALESCE(NULLIF($5, ''), payment_status),
+             scheduled_start_at = COALESCE($6, scheduled_start_at),
+             scheduled_end_at = COALESCE($7, scheduled_end_at),
+             service_address = COALESCE($8, service_address),
+             service_city = COALESCE($9, service_city),
+             on_site_contact_name = COALESCE($10, on_site_contact_name),
+             on_site_contact_phone = COALESCE($11, on_site_contact_phone),
+             access_notes = COALESCE($12, access_notes),
+             payment_method = COALESCE($13, payment_method),
+             payment_reference = COALESCE($14, payment_reference),
+             proof_link = COALESCE($15, proof_link),
+             metadata = COALESCE(metadata, '{}'::jsonb) || $16::jsonb,
+             ${assignmentClause}
+             updated_at = NOW()
+         WHERE id = $${idParam}
+         RETURNING *`,
+        updateParams
       );
-      if (!currentPayment.rows.length) {
-        return res.status(404).json({ error: 'Quote request not found' });
+
+      if (!result.rows.length) {
+        // Never commit a preceding crew replacement when the final row is
+        // absent, even if a future writer or trigger changes the contract.
+        throw Object.assign(new Error('Quote request not found'), { quoteUpdateNotFound: true });
       }
-      const currentPaymentStatus = currentPayment.rows[0].payment_status || 'unpaid';
-      const effectivePaymentStatus = paymentStatus || currentPaymentStatus;
-      if (paymentStatus && currentPaymentStatus === 'paid' && paymentStatus === 'unpaid') {
-        return res.status(400).json({
-          error: 'A paid request cannot be moved back to unpaid',
-          code: 'invalid_payment_transition',
+
+      if (auditBefore) {
+        await recordDirectCalendarAudit({
+          requestId: id,
+          action: assignmentProvided && (scheduledStartAt || scheduledEndAt) ? 'request_rescheduled_and_assigned'
+            : assignmentProvided ? 'request_assignment_changed' : 'request_rescheduled',
+          actorId: req.user?.id,
+          beforeData: auditBefore,
+          afterData: result.rows[0],
+          client,
         });
       }
-      if (paymentStatus && currentPaymentStatus === 'cancelled' && paymentStatus === 'paid') {
-        return res.status(400).json({
-          error: 'A cancelled payment cannot be marked paid',
-          code: 'invalid_payment_transition',
-        });
-      }
-      const currentAmount = currentPayment.rows[0].quote_amount_cents === null
-        ? null
-        : Number(currentPayment.rows[0].quote_amount_cents);
-      if (quoteAmountCents !== null && effectivePaymentStatus === 'confirmed' && quoteAmountCents !== currentAmount) {
-        return res.status(400).json({
-          error: 'The quote amount cannot change after payment is confirmed',
-          code: 'invalid_amount_transition',
-        });
-      }
-      const currentCurrency = currentPayment.rows[0].quote_currency_code
-        ? String(currentPayment.rows[0].quote_currency_code).toUpperCase()
-        : null;
-      if (quoteCurrencyCode !== null && effectivePaymentStatus === 'confirmed' && quoteCurrencyCode !== currentCurrency) {
-        return res.status(400).json({
-          error: 'The quote currency cannot change after payment is confirmed',
-          code: 'invalid_currency_transition',
-        });
-      }
-    }
 
-    const updateParams = [
-      status,
-      adminNotes || null,
-      quoteAmountCents,
-      quoteCurrencyCode,
-      paymentStatus || null,
-      scheduledStartAt,
-      scheduledEndAt,
-      serviceAddress,
-      serviceCity,
-      onSiteContactName,
-      onSiteContactPhone,
-      accessNotes,
-      paymentMethod,
-      paymentReference,
-      proofLink,
-      JSON.stringify(metadata),
-    ];
-    const assignmentClause = assignmentProvided
-      ? `assigned_to = $17::uuid,
-           assigned_at = CASE
-             WHEN $17::uuid IS NULL THEN NULL
-             WHEN assigned_to IS DISTINCT FROM $17::uuid THEN NOW()
-             ELSE assigned_at
-           END,`
-      : '';
-    if (assignmentProvided) updateParams.push(assignedTo);
-    const idParam = updateParams.length + 1;
-    updateParams.push(id);
+      return { request: result.rows[0] };
+    }, 'admin_quote_update');
+    if (outcome.denied) return res.status(outcome.status).json(outcome.body);
 
-    const result = await db.query(
-      `UPDATE quote_requests
-       SET status = $1,
-           admin_notes = $2,
-           quote_amount_cents = COALESCE($3, quote_amount_cents),
-           quote_currency_code = COALESCE($4, quote_currency_code),
-           payment_status = COALESCE(NULLIF($5, ''), payment_status),
-           scheduled_start_at = COALESCE($6, scheduled_start_at),
-           scheduled_end_at = COALESCE($7, scheduled_end_at),
-           service_address = COALESCE($8, service_address),
-           service_city = COALESCE($9, service_city),
-           on_site_contact_name = COALESCE($10, on_site_contact_name),
-           on_site_contact_phone = COALESCE($11, on_site_contact_phone),
-           access_notes = COALESCE($12, access_notes),
-           payment_method = COALESCE($13, payment_method),
-           payment_reference = COALESCE($14, payment_reference),
-           proof_link = COALESCE($15, proof_link),
-           metadata = COALESCE(metadata, '{}'::jsonb) || $16::jsonb,
-           ${assignmentClause}
-           updated_at = NOW()
-       WHERE id = $${idParam}
-       RETURNING *`,
-      updateParams
-    );
-
-    if (!result.rows.length) {
-      return res.status(404).json({ error: 'Quote request not found' });
-    }
-
-    // Audit finding #17: the admin quote action lives here (PATCH
-    // /admin/requests/:id). Notify the customer when the admin set or updated
-    // the quoted amount in this call. Fire-and-forget.
+    // Quote notifications are external side effects. Preserve existing
+    // delivery content/eligibility, but only after successful commit.
     if (quoteAmountCents !== null) {
-      notifyCustomerOfQuote(result.rows[0]).catch(() => {});
+      notifyCustomerOfQuote(outcome.request).catch(() => {});
     }
-
-    if (auditBefore) {
-      await recordDirectCalendarAudit({
-        requestId: id,
-        action: assignmentProvided && (scheduledStartAt || scheduledEndAt) ? 'request_rescheduled_and_assigned'
-          : assignmentProvided ? 'request_assignment_changed' : 'request_rescheduled',
-        actorId: req.user?.id,
-        beforeData: auditBefore,
-        afterData: result.rows[0],
-      });
-    }
-
-    return res.json({ request: result.rows[0] });
+    return res.json({ request: outcome.request });
   } catch (err) {
+    if (err.quoteUpdateNotFound) return res.status(404).json({ error: 'Quote request not found' });
     if (err.code === '23P01' && err.message === 'Direct schedule overlaps an existing booking') {
       return res.status(409).json({ error: 'This assignee already has an overlapping booking.' });
     }
