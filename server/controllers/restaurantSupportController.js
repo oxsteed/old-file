@@ -21,7 +21,7 @@ const { uploadFile, generateKey, getSignedDownloadUrl, extractKeyFromStoredUrl }
 const attachmentEncryption = require('../security/restaurantSupportAttachmentEncryption');
 const { safeDownloadName } = require('../utils/storageContentSafety');
 const { hasGlobalGrant } = require('../middleware/adminAuth');
-const { enqueueStorageDeletion } = require('../services/storageCleanupService');
+const { enqueueStorageDeletion, refreshStagedUploadReservation } = require('../services/storageCleanupService');
 const logger = require('../utils/logger');
 
 const ISSUE_TYPES = new Set([
@@ -839,8 +839,8 @@ exports.addAttachment = async (req, res, next) => {
       else {
         const { rows: reservation } = await client.query(
           `SELECT id FROM storage_deletion_queue
-            WHERE storage_key = $1 AND deleted_at IS NULL AND not_before > clock_timestamp()
-            FOR UPDATE`, [uploadedKey]);
+            WHERE storage_key = $1 AND reason = $2 AND deleted_at IS NULL AND not_before > clock_timestamp()
+            FOR UPDATE`, [uploadedKey, 'restaurant-support-attachment-staged']);
         if (!reservation.length) throw new AppError('Upload temporarily unavailable', 503, 'upload_failed');
       }
       // Reauthorize and hold the live case row until the insert commits.
@@ -891,8 +891,8 @@ exports.addAttachment = async (req, res, next) => {
     // late upload. The cleanup worker still rechecks durable references.
     // A process death after an exceptionally delayed remote put needs an
     // aged-object reconciliation, never a direct delete here.
-    if (reserved && uploadedKey) await enqueueStorageDeletion(uploadedKey, 'restaurant-support-attachment-staged', { graceHours: 24 });
-    if (shadowReserved && shadowKey) await enqueueStorageDeletion(shadowKey,attachmentEncryption.REASON,{graceHours:24});
+    if (reserved && uploadedKey) await refreshStagedUploadReservation(uploadedKey, 'restaurant-support-attachment-staged', { graceHours: 24 });
+    if (shadowReserved && shadowKey) await refreshStagedUploadReservation(shadowKey,attachmentEncryption.REASON,{graceHours:24});
     if(err.code?.startsWith('support_attachment_encryption_'))return next(new AppError('Upload temporarily unavailable',503,'upload_failed'));
     next(err);
   }

@@ -111,7 +111,7 @@ async function reserve(storageKey,queue){assert(await queue(storageKey,REASON,{g
 async function lockReservations(client,keys){
   for(const key of [...new Set(keys)].sort()){
     const {rows}=await client.query(`SELECT id FROM storage_deletion_queue
-      WHERE storage_key = $1 AND deleted_at IS NULL AND not_before > clock_timestamp() FOR UPDATE`,[key]);
+      WHERE storage_key = $1 AND reason = $2 AND deleted_at IS NULL AND not_before > clock_timestamp() FOR UPDATE`,[key,REASON]);
     assert(rows.length===1);
   }
 }
