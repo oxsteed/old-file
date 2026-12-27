@@ -15,6 +15,7 @@
  */
 const crypto = require("crypto");
 const db = require("../db");
+const primaryMessageEncryption = require("../security/primaryMessageContentEncryption");
 const AppError = require("../utils/appError");
 const templates = require("./customer360InboxTemplates");
 const outbox = require("./supportEmailOutbox");
@@ -43,22 +44,23 @@ async function list(customerId, can, { before } = {}) {
         (m.message_type = 'internal_note') AS internal,
         COALESCE(NULLIF(trim(concat_ws(' ', s.first_name, s.last_name)), ''), t.guest_name, 'OxSteed') AS author,
         NULL::text AS subject, m.content AS body,
-        t.id::text AS thread_id, t.case_number::text AS thread_label, t.status::text AS thread_status, NULL::text AS status
+        t.id::text AS thread_id, t.case_number::text AS thread_label, t.status::text AS thread_status, NULL::text AS status${primaryMessageEncryption.READ_PRIMARY_MESSAGES ? ", NULL::json AS _body_primary" : ""}
       FROM support_conversation_messages m JOIN support_conversations t ON t.id = m.conversation_id
       LEFT JOIN users s ON s.id = m.sender_id
      WHERE t.customer_id = $1 AND ($3 OR m.message_type <> 'internal_note') AND ($2::timestamptz IS NULL OR m.created_at < $2)`);
   }
   if (can.messages) {
     parts.push(`SELECT 'message'::text AS channel, m.id::text AS id, m.created_at AS at, m.sender_id <> $1 AS outbound, false AS internal,
-        COALESCE(NULLIF(trim(concat_ws(' ', s.first_name, s.last_name)), ''), 'OxSteed') AS author, NULL::text AS subject, m.content AS body,
-        c.id::text AS thread_id, NULL::text AS thread_label, c.status::text AS thread_status, NULL::text AS status
+        COALESCE(NULLIF(trim(concat_ws(' ', s.first_name, s.last_name)), ''), 'OxSteed') AS author, NULL::text AS subject, ${primaryMessageEncryption.READ_PRIMARY_MESSAGES ? 'NULL::text' : 'm.content'} AS body,
+        c.id::text AS thread_id, NULL::text AS thread_label, c.status::text AS thread_status, NULL::text AS status${primaryMessageEncryption.READ_PRIMARY_MESSAGES
+          ? `, (SELECT row_to_json(bound_body) FROM (SELECT ${primaryMessageEncryption.bodyProjection('m')}) bound_body) AS _body_primary` : ''}
       FROM conversations c JOIN users a ON a.id = c.customer_id AND a.role IN ('admin', 'super_admin')
       JOIN messages m ON m.conversation_id = c.id AND m.deleted_at IS NULL
       LEFT JOIN users s ON s.id = m.sender_id
      WHERE c.helper_id = $1 AND c.job_id IS NULL AND c.business_id IS NULL AND ($2::timestamptz IS NULL OR m.created_at < $2)`);
     parts.push(`SELECT o.channel::text AS channel, o.id::text AS id, o.created_at AS at, true AS outbound, false AS internal,
         COALESCE(NULLIF(trim(concat_ws(' ', s.first_name, s.last_name)), ''), 'OxSteed') AS author, o.subject::text AS subject,
-        COALESCE(o.body, o.body_preview) AS body, NULL::text AS thread_id, o.recipient_masked::text AS thread_label, NULL::text AS thread_status, o.status::text AS status
+        COALESCE(o.body, o.body_preview) AS body, NULL::text AS thread_id, o.recipient_masked::text AS thread_label, NULL::text AS thread_status, o.status::text AS status${primaryMessageEncryption.READ_PRIMARY_MESSAGES ? ', NULL::json AS _body_primary' : ''}
       FROM customer_outbound_messages o LEFT JOIN users s ON s.id = o.admin_id
      WHERE o.customer_id = $1 AND ($2::timestamptz IS NULL OR o.created_at < $2)`);
   }
@@ -66,7 +68,22 @@ async function list(customerId, can, { before } = {}) {
   const { rows } = await db.query(
     `SELECT * FROM (${parts.join(" UNION ALL ")}) x WHERE $3::boolean IS NOT NULL ORDER BY at DESC, id DESC LIMIT ${PAGE + 1}`,
     [customerId, cursor, !!can.internal]);
-  const items = rows.slice(0, PAGE);
+  const items = rows.slice(0, PAGE).map(row => {
+    if (!primaryMessageEncryption.READ_PRIMARY_MESSAGES) return row;
+    const bound = row._body_primary;
+    if (row.channel === 'message') {
+      if (!bound || typeof bound !== 'object') throw primaryMessageEncryption.failure();
+      // The existing independently scoped admin direct-message UNION row
+      // supplies the exact target conversation and message ids.
+      const body = primaryMessageEncryption.readBody({
+        ...bound, id: row.id, conversation_id: row.thread_id,
+      },row.thread_id);
+      return { ...primaryMessageEncryption.stripInternal(row), body };
+    }
+    if (bound !== null) throw primaryMessageEncryption.failure();
+    // Support/email/SMS remain their own independent encryption families.
+    return primaryMessageEncryption.stripInternal(row);
+  });
   return { items, nextBefore: rows.length > PAGE ? items[items.length - 1].at : null };
 }
 

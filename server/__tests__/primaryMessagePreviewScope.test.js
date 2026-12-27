@@ -91,6 +91,7 @@ const modulePath=process.env.PGLITE_MODULE;
    expect(r.body.events.map(e=>e.detail).sort()).toEqual(['assigned live','direct customer live','direct live'].sort());
   }
   expect((await get('/activity?paged=1&filter=messages&q=deleted')).body.events).toEqual([]);
+  expect((await get('/activity?paged=1&filter=messages&q=assigned')).body.events.map(e=>e.detail)).toEqual(['assigned live']);
   const feed=await get('/mobile');expect(feed.status).toBe(200);
   expect(feed.body.data.conversations.map(r=>r.last_message).sort()).toEqual(['assigned live','direct customer live','direct live'].sort());
   const assigned=await get('/business/1');expect(assigned.status).toBe(200);
