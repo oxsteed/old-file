@@ -1,4 +1,4 @@
-import { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   AlertTriangle,
@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { SuggestDropdown } from '../../../components/SuggestDropdown';
 import { currentAuthEpoch, isCurrentAuthEpoch } from '../../../api/authSessionEpoch';
+import {downloadFranchiseDocument} from '../../../lib/franchiseDocumentDownload';
 import { AuthContext } from '../../../context/AuthContext';
 import FranchiseLocationServices from '../../../pages/FranchiseLocationServices';
 import FranchiseOpeningConfirmation from '../../../pages/FranchiseOpeningConfirmation';
@@ -247,6 +248,8 @@ function FranchiseHQWorkspace() {
   const epoch = currentAuthEpoch();
   const alive = useRef(true);
   const listSequence = useRef(0), detailSequence = useRef(0), selectedRef = useRef(null), mutationLock = useRef(false);
+  const documentDownload=useRef(null);
+  useLayoutEffect(()=>()=>{documentDownload.current?.abort();documentDownload.current=null;},[]);
   const [listError, setListError] = useState(false);
   const [detailError, setDetailError] = useState(false);
   const [ancillaryErrors, setAncillaryErrors] = useState({});
@@ -344,6 +347,7 @@ function FranchiseHQWorkspace() {
   }
   function setSelection(id) {
     if (String(id ?? '') !== String(selectedRef.current ?? '')) {
+      documentDownload.current?.abort();documentDownload.current=null;
       detailSequence.current++;
       setSelectedBundle(null); setCoverage(null); setCoverageTrend(null); setAccessRemovals(null);
       setEditForm(null); setAgreementForm(null); setRestoreReason(''); setNoteText(''); setNoteVisibility('internal');
@@ -1069,19 +1073,15 @@ function FranchiseHQWorkspace() {
   // The blank window opens in the click handler so the popup blocker
   // does not swallow the navigation after the fetch.
   async function downloadDocument(doc) {
-    if (!selectedApplication) return;
-    const win = window.open('', '_blank', 'noopener');
-    try {
-      const res = await axios.get(`/franchise/applications/${selectedApplication.id}/documents/${doc.id}/download-url`);
-      if (!current() || String(selectedApplication.id) !== String(selectedRef.current)) { if (win) win.close(); return; }
-      const url = res.data?.download_url;
-      if (!url) throw new Error('no download url');
-      if (win) win.location.href = url;
-      else window.location.href = url;
-    } catch (err) {
-      if (win) win.close();
-      toast.error(err?.response?.data?.error || t('adminFranchiseDocumentDownloadFailed'));
-    }
+    if(!selectedApplication||documentDownload.current||!current())return;
+    const applicationId=String(selectedApplication.id),controller=new AbortController();
+    documentDownload.current=controller;
+    const active=()=>current()&&String(selectedRef.current)===applicationId&&documentDownload.current===controller;
+    try{
+      await downloadFranchiseDocument({get:(...args)=>axios.get(...args),path:`/franchise/applications/${applicationId}/documents/${doc.id}/download-url`,
+        document:doc,current:active,signal:controller.signal});
+    }catch(err){if(active())toast.error(err?.response?.data?.error||t('adminFranchiseDocumentDownloadFailed'));}
+    finally{if(documentDownload.current===controller)documentDownload.current=null;}
   }
 
   async function sendFollowup() {

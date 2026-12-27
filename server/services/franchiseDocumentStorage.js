@@ -2,6 +2,7 @@
 // Existing application document audience and open-territory contract.
 const db=require('../db');
 const storage=require('../utils/storage');
+const encryption=require('../security/franchiseApplicationDocumentEncryption');
 const {withTransaction}=require('../utils/transaction');
 const {AppError}=require('../middleware/errorHandler');
 const {enqueueStorageDeletion,refreshStagedUploadReservation}=require('./storageCleanupService');
@@ -49,8 +50,11 @@ async function addDocument({applicationId,userId,category,file,writeActivity}){
           VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
         [applicationId,category,file.originalname||'document',key,file.detectedMime||file.mimetype||null,file.size||null,userId]);
       if(!document)throw unavailable();
-      await writeActivity(client,document);
-      return document;
+      const presented=encryption.STAGE_FRANCHISE_APPLICATION_DOCUMENT
+        ? await encryption.stageShadow({row:document,bytes:file.buffer,client,storage,queue:enqueueStorageDeletion})
+        :document;
+      await writeActivity(client,presented);
+      return presented;
     },'franchise_application_document_upload');
   }catch(error){
     // Failed or unknown commit outcome is not proof an object is unreferenced.

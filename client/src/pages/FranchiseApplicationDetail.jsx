@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useLayoutEffect, useState, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -38,6 +38,7 @@ import FranchiseTrainingEscalations from './FranchiseTrainingEscalations';
 import FranchiseTerritoryCases from './FranchiseTerritoryCases';
 import FranchiseSupportHistory from './FranchiseSupportHistory';
 import { useAuth } from '../hooks/useAuth';
+import {downloadFranchiseDocument} from '../lib/franchiseDocumentDownload';
 
 const DOCUMENT_CATEGORIES = ['identity', 'entity', 'financials', 'territory_plan'];
 const DOC_CATEGORY_KEYS = {
@@ -86,6 +87,8 @@ function ApplicationDetailContent({ applicationId }) {
   const { t } = useTranslation();
   const { user } = useAuth();
   const api=useFranchiseApi(applicationId,!!user);
+  const documentDownload=useRef(null);
+  useLayoutEffect(()=>()=>{documentDownload.current?.abort();documentDownload.current=null;},[applicationId]);
   const copy = (key, options) => t(`dashboards.franchise.${key}`, options);
   const [detail, setDetail] = useState(null);
   const [detailFailed,setDetailFailed]=useState(false);
@@ -272,21 +275,13 @@ function ApplicationDetailContent({ applicationId }) {
   }
 
   async function downloadDocument(doc) {
-    // G12-A11 (D-656): mint the download URL on click — the bundle's
-    // read-time URL is 600s and stale by the time the operator clicks.
-    // The blank window opens in the click handler so the popup blocker
-    // does not swallow the navigation after the fetch.
-    const win = window.open('', '_blank', 'noopener');
-    try {
-      const response = await api.get(`/franchise/my-applications/${applicationId}/documents/${doc.id}/download-url`);
-      const url = response.data?.download_url;
-      if (!url) throw new Error('no download url');
-      if (win) win.location.href = url;
-      else window.location.href = url;
-    } catch {
-      if (win) win.close();
-      setError(copy('docDownloadFailed'));
-    }
+    if(documentDownload.current||!api.active())return;
+    const controller=new AbortController();documentDownload.current=controller;
+    try{
+      await downloadFranchiseDocument({get:api.get,path:`/franchise/my-applications/${applicationId}/documents/${doc.id}/download-url`,
+        document:doc,current:()=>api.active()&&documentDownload.current===controller,signal:controller.signal});
+    }catch{if(api.active())setError(copy('docDownloadFailed'));}
+    finally{if(documentDownload.current===controller)documentDownload.current=null;}
   }
 
   async function bookSlot(slotId) {

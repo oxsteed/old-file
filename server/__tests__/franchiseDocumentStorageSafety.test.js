@@ -31,7 +31,7 @@ async function fixture(){
    CREATE TABLE businesses(cover_image_url text,cover_photo_url text,logo_url text);
    CREATE TABLE helper_profiles(cover_image_url text,cover_photo_url text,profile_photo_url text);
    CREATE TABLE marketplace_products(product_image_url text);CREATE TABLE qr_codes(logo_url text);CREATE TABLE support_conversation_messages(attachment_url text);`);
- for(const name of ['20261124050000_group12_slice3a_franchise_interview_documents_followup.sql','779_storage_deletion_queue.sql']) await pg.exec(migration(name));
+ for(const name of ['20261124050000_group12_slice3a_franchise_interview_documents_followup.sql','779_storage_deletion_queue.sql','20261227043800_franchise_application_document_encryption.sql']) await pg.exec(migration(name));
  await run('INSERT INTO users(id) VALUES($1),($2),($3),($4)',[applicant,owner,admin,stranger]);
  await run("INSERT INTO franchise_applications VALUES($1,$2,$3,'approved')",[application,applicant,owner]);
  await run('INSERT INTO franchise_application_documents(id,application_id,category,file_name,storage_key,mime_type,file_size_bytes,uploaded_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8)',[docId,application,'identity',file.originalname,key,file.mimetype,bytes.length,applicant]);
@@ -98,6 +98,11 @@ pgTest('reserved source, lost committed row retained, rollback removed only afte
   expect((await f.run('SELECT 1 FROM franchise_application_documents WHERE storage_key=$1',[staged])).rows).toHaveLength(1);
   await f.run("UPDATE storage_deletion_queue SET not_before=NOW()-interval '1 hour'");
   expect((await cleanup.processStorageDeletionQueue()).kept).toBe(1);expect(f.objects.has(staged)).toBe(true);
+  const shadow='private/encrypted-franchise-application-documents/'+'e'.repeat(64)+'.enc';
+  await f.run("UPDATE franchise_application_documents SET encrypted_storage_key=$1,encrypted_payload_format='franchise-application-document-v2',encrypted_at=NOW(),status='rejected',uploaded_by=NULL WHERE storage_key=$2",[shadow,staged]);
+  f.objects.set(shadow,Buffer.from('synthetic shadow'));
+  await f.run("INSERT INTO storage_deletion_queue(storage_key,reason,not_before) VALUES($1,'fixture',NOW()-interval '1 hour')",[shadow]);
+  expect((await cleanup.processStorageDeletionQueue()).kept).toBe(1);expect(f.objects.has(shadow)).toBe(true);
   const loser=key.replace('a'.repeat(32),'c'.repeat(32));storage.generateKey.mockReturnValue(loser);
   f.setFault('rollback');await expect(docs.addDocument(args)).rejects.toThrow('rollback');
   expect((await f.run('SELECT 1 FROM franchise_application_documents WHERE storage_key=$1',[loser])).rows).toHaveLength(0);
