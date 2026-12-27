@@ -75,7 +75,7 @@ test('credit evidence reserved S3 page pins its distinct prefix and cursor; fore
   }finally{delete process.env.AWS_ACCESS_KEY_ID;delete process.env.AWS_SECRET_ACCESS_KEY;delete process.env.AWS_S3_BUCKET;}
 });
 
-test('integrated lender, franchise, wallet, access, support, résumé, staff and credit shadow namespaces refuse cross-family page/signing; explicit S3 abort option preserved',async()=>{
+test('integrated SOP/franchise signatures, lender, franchise, wallet, access, support, résumé, staff and credit shadow namespaces refuse cross-family page/signing; explicit S3 abort option preserved',async()=>{
   process.env.AWS_ACCESS_KEY_ID='synthetic-test';
   process.env.AWS_SECRET_ACCESS_KEY='synthetic-test';
   process.env.AWS_S3_BUCKET='fixture-bucket';
@@ -90,6 +90,8 @@ test('integrated lender, franchise, wallet, access, support, résumé, staff and
     ['listFoodWalletProofShadowPage','private/encrypted-food-wallet-load-proofs/'],
     ['listFranchiseDocumentShadowPage','private/encrypted-franchise-application-documents/'],
     ['listLenderProofShadowPage','private/encrypted-lender-proofs/'],
+    ['listSopSignatureShadowPage','private/encrypted-restaurant-sop-signatures/'],
+    ['listFranchiseStandardSignatureShadowPage','private/encrypted-franchise-standard-signatures/'],
   ];
   try{
     mockSend.mockClear();
@@ -100,7 +102,7 @@ test('integrated lender, franchise, wallet, access, support, résumé, staff and
       expect(mockSend.mock.calls.at(-1)[0].input).toMatchObject({Prefix:prefix,MaxKeys:1});
       mockSend.mockResolvedValueOnce({Contents:[{Key:foreign}]});
       await expect(storage[method]()).rejects.toThrow('page response');
-      await expect(storage.getSignedDownloadUrl(key)).rejects.toThrow('authenticated download');
+      await expect(storage.getSignedDownloadUrl(key)).rejects.toThrow(method==='listFranchiseStandardSignatureShadowPage'?'no bearer download':'authenticated download');
       const exp=Math.floor(Date.now()/1000)+60,signature=crypto.createHmac('sha256',process.env.SIGNED_URL_SECRET).update(key+':'+exp).digest('hex');
       expect(storage.verifyLocalDownloadSignature(key,exp,signature)).toBe(false);
     }
