@@ -203,8 +203,8 @@ function BusinessCreditFundingTab({ businessId, members, currency }) {
             </tbody>
           </table>
         )}
-        {!historyLoading && !historyError && historyPage?.offset > 0 && <button type="button" className="bh-btn" onClick={() => setHistoryOffset(Math.max(0, historyOffset - historyPage.limit))}>{t('reviewW11Learn.previousPage')}</button>}
-        {!historyLoading && !historyError && historyPage?.hasMore && <button type="button" className="bh-btn" onClick={() => setHistoryOffset(historyPage.nextOffset)}>{t('reviewW11Learn.nextPage')}</button>}
+        {!historyLoading && !historyError && historyPage?.offset > 0 && <button type="button" className="bh-btn" onClick={() => setHistoryOffset(Math.max(0, historyOffset - historyPage.limit))} data-track="ui.83b215c0c9.126">{t('reviewW11Learn.previousPage')}</button>}
+        {!historyLoading && !historyError && historyPage?.hasMore && <button type="button" className="bh-btn" onClick={() => setHistoryOffset(historyPage.nextOffset)} data-track="ui.83b215c0c9.127">{t('reviewW11Learn.nextPage')}</button>}
       </section>
     </div>
   );
@@ -334,8 +334,8 @@ function BusinessCreditRevenueSection({ businessId }) {
               </tbody>
             </table>
           )}
-          {revenue.pagination?.offset > 0 && <button type="button" className="bh-btn" onClick={() => setOffset(Math.max(0, offset - revenue.pagination.limit))}>{t('reviewW11Learn.previousPage')}</button>}
-          {revenue.pagination?.hasMore && <button type="button" className="bh-btn" onClick={() => setOffset(revenue.pagination.nextOffset)}>{t('reviewW11Learn.nextPage')}</button>}
+          {revenue.pagination?.offset > 0 && <button type="button" className="bh-btn" onClick={() => setOffset(Math.max(0, offset - revenue.pagination.limit))} data-track="ui.83b215c0c9.128">{t('reviewW11Learn.previousPage')}</button>}
+          {revenue.pagination?.hasMore && <button type="button" className="bh-btn" onClick={() => setOffset(revenue.pagination.nextOffset)} data-track="ui.83b215c0c9.129">{t('reviewW11Learn.nextPage')}</button>}
         </div>
       )}
     </section>
@@ -3541,8 +3541,8 @@ function InvoicesTab({ data, businessId, onNew, onEdit, onPay, onDelete, onSend,
             </table>
           </div>
         )}
-        {data?.pagination?.offset > 0 && <button type="button" className="bh-btn" onClick={() => onPage(Math.max(0, data.pagination.offset - data.pagination.limit))}>{t('reviewW11Learn.previousPage')}</button>}
-        {data?.pagination?.hasMore && <button type="button" className="bh-btn" onClick={() => onPage(data.pagination.nextOffset)}>{t('reviewW11Learn.nextPage')}</button>}
+        {data?.pagination?.offset > 0 && <button type="button" className="bh-btn" onClick={() => onPage(Math.max(0, data.pagination.offset - data.pagination.limit))} data-track="ui.83b215c0c9.130">{t('reviewW11Learn.previousPage')}</button>}
+        {data?.pagination?.hasMore && <button type="button" className="bh-btn" onClick={() => onPage(data.pagination.nextOffset)} data-track="ui.83b215c0c9.131">{t('reviewW11Learn.nextPage')}</button>}
       </div>
     </>
   );
