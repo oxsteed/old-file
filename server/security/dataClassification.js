@@ -101,6 +101,12 @@ const ENCRYPTED_COLUMNS = new Set([
  * "schema.table.column": [class, protection, note]
  */
 const OVERRIDES = {
+  // Staged restaurant support message family; dedicated composite-row AAD
+  // and owner-only proof/rotation. Legacy body columns remain named debt.
+  'public.restaurant_support_case_messages.message_encrypted': ['S2', 'encrypted', 'V2 messaging DEK with composite authenticated row/case/visibility binding; staged writer, dedicated rotation'],
+  'public.restaurant_support_case_messages.translated_message_encrypted': ['S2', 'encrypted', 'V2 translated message, exact nullable-presence binding; staged writer, dedicated rotation'],
+  'public.restaurant_support_case_messages.translated_message_present': ['O1', 'plaintext-justified', 'Presence boolean distinguishes null from empty translated body; never body content'],
+  'public.restaurant_support_case_messages.message_encryption_version': ['O1', 'plaintext-justified', 'Closed v2 envelope marker; represents encryption coverage, never body content'],
   // Job creation retries store a digest of submitted intent and attachment
   // hashes, not raw job content or a usable credential. Treat the derived
   // personal fingerprint as hashed S3; authentication and actor-scoped UUID

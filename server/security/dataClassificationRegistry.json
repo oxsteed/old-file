@@ -10,17 +10,17 @@
   ],
   "summary": {
    "tables": 1679,
-   "columns": 20752,
+   "columns": 20756,
    "jsonbColumns": 550,
    "byClass": {
-    "O1": 14826,
+    "O1": 14828,
     "S1": 332,
     "S3": 4501,
-    "S2": 1093
+    "S2": 1095
    },
    "byProtection": {
-    "plaintext-justified": 14826,
-    "encrypted": 47,
+    "plaintext-justified": 14828,
+    "encrypted": 49,
     "plaintext-debt": 5613,
     "hashed": 263,
     "never-stored": 3
@@ -99447,6 +99447,16 @@
     "plaintext-debt",
     "phase-messages/phase2-personal: user-authored content, field-encrypt"
    ],
+   "message_encrypted": [
+    "S2",
+    "encrypted",
+    "V2 messaging DEK with composite authenticated row/case/visibility binding; staged writer, dedicated rotation"
+   ],
+   "message_encryption_version": [
+    "O1",
+    "plaintext-justified",
+    "Closed v2 envelope marker; represents encryption coverage, never body content"
+   ],
    "sender_type": [
     "O1",
     "plaintext-justified",
@@ -99461,6 +99471,16 @@
     "S2",
     "plaintext-debt",
     "phase-messages/phase2-personal: user-authored content, field-encrypt"
+   ],
+   "translated_message_encrypted": [
+    "S2",
+    "encrypted",
+    "V2 translated message, exact nullable-presence binding; staged writer, dedicated rotation"
+   ],
+   "translated_message_present": [
+    "O1",
+    "plaintext-justified",
+    "Presence boolean distinguishes null from empty translated body; never body content"
    ]
   },
   "public.restaurant_support_cases": {

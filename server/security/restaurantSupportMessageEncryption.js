@@ -25,7 +25,8 @@ function assert(condition, code) { if (!condition) throw fail(code); }
 function activeKey(env) {
   const state = ring.keyringStatus(env);
   assert(state.configured && state.mode === 'explicit-wrapped' && state.kekSource === 'OXSTEED_KEK'
-    && state.activeKeyIds?.messaging);
+    && state.activeKeyIds?.messaging && !state.activeKeyIds.messaging.includes('bootstrap')
+    && (!env.ENCRYPTION_KEY || String(env.ENCRYPTION_KEY).trim().toLowerCase() !== String(env.OXSTEED_KEK).trim().toLowerCase()));
   return state.activeKeyIds.messaging;
 }
 function text(value) {

@@ -38,6 +38,7 @@ test('both source gates hard-off, explicit messaging keyring, row/case/visibilit
   expect(support.presentRow({ ...sealed, sender_user_id: null }, true, env).sender_user_id).toBeNull();
   expect(() => support.decryptRow({ ...sealed, message_encrypted: null }, env)).toThrow();
   expect(() => support.decryptRow(sealed, { OXSTEED_KEK: kek })).toThrow(); // no bootstrap
+  expect(() => support.sealRow(row, { ...env, ENCRYPTION_KEY: kek })).toThrow(); // no reused KEK
   const wrongEnv = { OXSTEED_KEK: kek, OXSTEED_DEK_KEYRING: JSON.stringify(generateExplicitKeyring({ newKekHex: kek, version: 'fixturemsg' })) };
   expect(() => support.decryptRow(sealed, wrongEnv)).toThrow();
   const parts = sealed.message_encrypted.split('.');
@@ -86,6 +87,7 @@ const modulePath = process.env.PGLITE_MODULE;
     await db.exec(original);
     const idem = fs.readFileSync(path.join(__dirname, '../migrations/542_communication_idempotency.sql'), 'utf8');
     await db.exec(idem.slice(idem.indexOf('ALTER TABLE restaurant_support_case_messages')));
+    await db.exec(fs.readFileSync(path.join(__dirname, '../migrations/20261227022200_restaurant_support_message_encryption.sql'), 'utf8'));
     await db.exec(fs.readFileSync(path.join(__dirname, '../migrations/20261227022200_restaurant_support_message_encryption.sql'), 'utf8'));
     const inserted = await run(client => support.insertCaseMessage(client, fixture, opts));
     expect(inserted.replayed).toBe(false);
