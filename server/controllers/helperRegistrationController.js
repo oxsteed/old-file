@@ -24,6 +24,8 @@ const countriesUtil = require('../utils/countries');
 const logger = require('../utils/logger');
 const { ONBOARDING_COLUMNS, deriveHelperOnboarding, CURRENT_HELPER_TERMS_VERSION } = require('../services/helperOnboarding');
 const { readDeviceFingerprint } = require('../utils/deviceFingerprint'); // Review P2-6-F12
+const pendingAddressActivation=require('../security/pendingRegistrationAddressActivation');
+const pendingAddress=require('../security/pendingRegistrationAddressEncryption');
 const { withTransaction } = require('../utils/transaction');
 const TERMS_IP_HASH_MAX_LEN = 45;
 const OTP_RESEND_COOLDOWN_MS = 60 * 1000; // matches authController (D-2427)
@@ -199,7 +201,26 @@ async function startRegistration(req, res) {
         code: 'otp_locked', lockUntil: prior.otp_locked_until,
       });
     }
-    await pool.query(
+    const writeDraft=async(client,keys)=>{
+    let draftPrior=prior;
+    if(keys){
+      // Re-read the exact replaceable helper draft under lock, so the
+      // staged transactional replacement cannot discard a newer OTP lock.
+      const values=hasRole?[normalized.email,'helper']:[normalized.email];
+      const where=hasRole?"email=$1 AND (role=$2 OR role IS NULL)":"email=$1";
+      const {rows:[locked]}=await client.query(
+        `SELECT id,otp_attempts,otp_locked_until,otp_last_sent_at FROM pending_registrations
+         WHERE ${where} ORDER BY updated_at DESC NULLS LAST LIMIT 1 FOR UPDATE`,values);
+      draftPrior=locked||{};
+      if(draftPrior.otp_locked_until&&new Date(draftPrior.otp_locked_until)>new Date())
+        return {lockUntil:draftPrior.otp_locked_until};
+      // No matching row means no DELETE. A concurrent new row is handled
+      // by the existing unique email constraint, not silently overwritten.
+      if(locked){
+        const {rowCount}=await client.query(`DELETE FROM pending_registrations WHERE ${where} AND id=$${values.length+1}`,[...values,locked.id]);
+        if(rowCount!==1)throw Error('Pending registration changed');
+      }
+    }else await client.query(
       hasRole
         ? 'DELETE FROM pending_registrations WHERE email = $1 AND (role = $2 OR role IS NULL)'
         : 'DELETE FROM pending_registrations WHERE email = $1',
@@ -207,14 +228,14 @@ async function startRegistration(req, res) {
     );
 
     const result = hasRole
-      ? await pool.query(`
+      ? await client.query(`
           INSERT INTO pending_registrations
             (token, email, password_hash, first_name, last_name, phone, zip_code,
              address_line1, city, state, country,
              role, otp_code, otp_expires_at, otp_attempts, otp_locked_until, otp_last_sent_at,
              email_blind_index, phone_blind_index)
           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'helper',$12,$13,$14,$15,$16,$17,$18)
-          RETURNING id
+          RETURNING id${keys ? ", token, address_line1, zip_code" : ""}
         `, [
           storedToken,
           normalized.email,
@@ -229,20 +250,20 @@ async function startRegistration(req, res) {
           normalized.country,
           otpHash,
           otp_expires,
-          prior.otp_attempts || 0,
-          prior.otp_locked_until || null,
-          prior.otp_last_sent_at || null,
+          draftPrior.otp_attempts || 0,
+          draftPrior.otp_locked_until || null,
+          draftPrior.otp_last_sent_at || null,
           blindIndex('contact-email', 'email', normalized.email),
           blindIndex('contact-phone', 'phone', normalized.phone),
         ])
-      : await pool.query(`
+      : await client.query(`
           INSERT INTO pending_registrations
             (token, email, password_hash, first_name, last_name, phone, zip_code,
              address_line1, city, state, country,
              otp_code, otp_expires_at, otp_attempts, otp_locked_until, otp_last_sent_at,
              email_blind_index, phone_blind_index)
           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
-          RETURNING id
+          RETURNING id${keys ? ", token, address_line1, zip_code" : ""}
         `, [
           storedToken,
           normalized.email,
@@ -257,12 +278,24 @@ async function startRegistration(req, res) {
           normalized.country,
           otpHash,
           otp_expires,
-          prior.otp_attempts || 0,
-          prior.otp_locked_until || null,
-          prior.otp_last_sent_at || null,
+          draftPrior.otp_attempts || 0,
+          draftPrior.otp_locked_until || null,
+          draftPrior.otp_last_sent_at || null,
           blindIndex('contact-email', 'email', normalized.email),
           blindIndex('contact-phone', 'phone', normalized.phone),
         ]);
+
+    if(keys){
+      if(result.rows.length!==1||result.rows[0].token!==storedToken||result.rows[0].address_line1!==normalized.addressLine1||result.rows[0].zip_code!==normalized.zip)throw Error('Pending registration encryption unavailable');
+      await pendingAddress.persistStage(client,result.rows[0],keys);
+    }
+    };
+    const stagedResult=pendingAddressActivation.dualWrite
+      ? await withTransaction(pool,client=>writeDraft(client,pendingAddress.prepareKeys()),'helper_pending_registration_address_write')
+      : await writeDraft(pool,null);
+    if(stagedResult?.lockUntil)return res.status(429).json({
+      error:'Account locked due to too many failed attempts. Try again in 1 hour.',code:'otp_locked',lockUntil:stagedResult.lockUntil,
+    });
 
     await sendOTPEmail(normalized.email, otp, resolveRequestLanguage(req));
     await pool.query('UPDATE pending_registrations SET otp_last_sent_at = NOW() WHERE token = ANY($1::text[])', [bearerTokenCandidates(token)]);
@@ -293,11 +326,11 @@ async function verifyOTP(req, res) {
     await client.query('BEGIN');
 
     const { rows } = await client.query(
-      `SELECT id, email, password_hash, first_name, last_name, phone, zip_code,
+      `SELECT ${pendingAddress.helperProjection() || `id, email, password_hash, first_name, last_name, phone, zip_code,
               address_line1, city, state,
               otp_code, otp_expires_at, otp_attempts, otp_locked_until, user_id, account_created,
               terms_accepted_at, terms_version, terms_acceptance_ip, terms_acceptance_ua,
-              signup_device_fingerprint
+              signup_device_fingerprint`}
        FROM pending_registrations
        WHERE token = ANY($1::text[]) AND role = 'helper'
        FOR UPDATE`,
@@ -365,7 +398,9 @@ async function verifyOTP(req, res) {
     } else {
       // Create the helper user row
       const { trial_started_at, trial_ends_at } = await trialDefaults();
-      const addr1 = (reg.address_line1 || '').trim() || null;
+      const address=pendingAddressActivation.strictRead?await pendingAddress.readVerifiedLocked(client,reg,{helper:true}):reg;
+      if(!address)throw Error('Pending registration changed');
+      const addr1=(address.address_line1||'').trim()||null;
       const cityU = (reg.city || '').trim() || null;
       const countryU = countriesUtil.normalizeCountry(reg.country, 'US');
       const rawState = (reg.state || '').trim();
@@ -393,9 +428,9 @@ async function verifyOTP(req, res) {
                 $17, $18, $19, $20, $21, $22, $23, $24)
         RETURNING id
       `, [contact.email, reg.password_hash, reg.first_name, reg.last_name,
-          contact.phone, reg.zip_code || null,
+          contact.phone, address.zip_code || null,
           cityU, stateU, addr1, countryU, preferredCurrency,
-          Boolean(reg.phone && reg.zip_code),
+          Boolean(reg.phone && address.zip_code),
           reg.terms_accepted_at, reg.terms_version, reg.terms_acceptance_ip || null, reg.terms_acceptance_ua || null,
           trial_started_at, trial_ends_at, reg.signup_device_fingerprint || null,
           contact.email_blind_index,
@@ -415,7 +450,7 @@ async function verifyOTP(req, res) {
            service_zip = COALESCE(EXCLUDED.service_zip, helper_profiles.service_zip),
            updated_at = NOW()
          RETURNING id`,
-        [userId, cityU, stateU, reg.zip_code || null],
+        [userId, cityU, stateU, address.zip_code || null],
       );
       // Mint universal entity IDs (migration 670) inside the same transaction.
       {

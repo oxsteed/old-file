@@ -154,6 +154,9 @@ const OVERRIDES = {
   'public.guest_profile_chat_messages.message_encryption_version': ['O1', 'plaintext-justified', 'Closed version/coverage marker, no message body'],
   // Saved-location family: explicitly staged composite owner/row binding.
   // Legacy fields remain named debt until owner-proven separate removal.
+  'public.pending_registration_address_private.registration_id': ['O1', 'plaintext-justified', 'Operational FK to exact draft UUID, inherits expiry and carries no address value'],
+  'public.pending_registration_address_private.address_line1_encrypted': ['S2', 'encrypted', 'Staged exact private draft street value, typed null/string with UUID AAD; source gates OFF'],
+  'public.pending_registration_address_private.zip_code_encrypted': ['S2', 'encrypted', 'Staged exact private draft postal value, UUID AAD; source gates OFF'],
   'public.user_home_address_private.home_id': ['O1', 'plaintext-justified', 'Operational FK to owned home, inherits retention; no address value'],
   'public.user_home_address_private.address_encrypted': ['S2', 'encrypted', 'Staged exact home street address, composite row and owner AAD; source gates OFF'],
   'public.user_home_address_private.zip_encrypted': ['S3', 'encrypted', 'Staged exact optional home postal value, typed null/string; source gates OFF'],

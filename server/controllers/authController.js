@@ -5,6 +5,8 @@
 const { writeLastLoginIp } = require('../security/lastLoginIpEncryption');
 const bcrypt = require('bcrypt');
 const crypto = require('crypto');
+const pendingAddressActivation=require('../security/pendingRegistrationAddressActivation');
+const pendingAddress=require('../security/pendingRegistrationAddressEncryption');
 const { withTransaction } = require('../utils/transaction');
 const { maskEmail } = require('../utils/directQuote'); // Dec 2 audit batch (B6): never log a full email address
 const { absoluteUrl } = require('../utils/publicSiteUrl'); // Dec 2 audit batch (A4): email links go through absoluteUrl
@@ -1711,7 +1713,8 @@ async function startRegistration(req, res) {
     const { token, stored: storedToken } = issueBearerToken();
     const normalizedState = stateTrim || null;
     const normalizedZip = normalized.zip || null;
-    const { rows: insertRows } = await pool.query(
+    const writeDraft=async(client,keys)=>{
+    const {rows:insertRows}=await client.query(
       `INSERT INTO pending_registrations (
          token, email, password_hash, first_name, last_name, phone, zip_code,
          address_line1, city, state, country,
@@ -1725,7 +1728,7 @@ async function startRegistration(req, res) {
          email_blind_index = $19, phone_blind_index = $20,
          signup_intent = $16, signup_return_to = $17, referral_link_code = $18, updated_at = NOW(),
          expires_at = NOW() + interval '30 minutes', otp_code = NULL, otp_expires_at = NULL
-       RETURNING id, expires_at`,
+       RETURNING id, expires_at${keys ? ", token, address_line1, zip_code" : ""}`,
       [
         storedToken, normalized.email, passwordHash, normalized.firstName, normalized.lastName, formattedPhone, normalizedZip,
         normalized.addressLine1, normalized.city, normalizedState, normalized.country,
@@ -1735,6 +1738,15 @@ async function startRegistration(req, res) {
         blindIndex('contact-phone', 'phone', formattedPhone),
       ],
     );
+    if(keys){
+      if(insertRows.length!==1||insertRows[0].token!==storedToken||insertRows[0].address_line1!==normalized.addressLine1||insertRows[0].zip_code!==normalizedZip)throw Error('Pending registration encryption unavailable');
+      await pendingAddress.persistStage(client,insertRows[0],keys);
+    }
+    return insertRows;
+    };
+    const insertRows=pendingAddressActivation.dualWrite
+      ? await withTransaction(pool,client=>writeDraft(client,pendingAddress.prepareKeys()),'pending_registration_address_write')
+      : await writeDraft(pool,null);
     if (insertRows.length === 0) {
       return res.status(500).json({ error: 'Failed to save registration', code: 'registration_failed' });
     }
@@ -1757,7 +1769,7 @@ async function acceptTerms(req, res) {
     // 404. No pending row exists for a decoy, so this runs before the lookup.
     if (isDecoyRegistrationToken(token, email)) return decoyRegistrationResponse(res);
     const { rows } = await pool.query(
-      'SELECT * FROM pending_registrations WHERE token = ANY($1::text[]) AND expires_at > NOW()', [bearerTokenCandidates(token)]
+      `SELECT ${pendingAddress.metadataProjection()} FROM pending_registrations WHERE token = ANY($1::text[]) AND expires_at > NOW()`, [bearerTokenCandidates(token)]
     );
     if (rows.length === 0) return res.status(404).json({ error: 'Invalid or expired registration', code: 'registration_expired' });
     const pending = rows[0];
@@ -1814,7 +1826,7 @@ async function verifyRegistrationOTP(req, res) {
     if (!token || !otp) return res.status(400).json({ error: 'Token and OTP required', code: 'otp_required' });
     if (isDecoyRegistrationToken(token, email)) return decoyRegistrationResponse(res);
     const { rows } = await pool.query(
-      'SELECT * FROM pending_registrations WHERE token = ANY($1::text[]) AND expires_at > NOW()', [bearerTokenCandidates(token)]
+      `SELECT ${pendingAddress.generalProjection()} FROM pending_registrations WHERE token = ANY($1::text[]) AND expires_at > NOW()`, [bearerTokenCandidates(token)]
     );
     if (rows.length === 0) return res.status(404).json({ error: 'Invalid or expired registration', code: 'registration_expired' });
     const pending = rows[0];
@@ -1858,7 +1870,6 @@ async function verifyRegistrationOTP(req, res) {
       if (refRows.length) referrerId = refRows[0].id;
     }
 
-    const addr1 = (pending.address_line1 || '').trim() || null;
     const cityU = (pending.city || '').trim() || null;
     const countryU = countriesUtil.normalizeCountry(pending.country, 'US');
     // Re-apply the same casing rule used at signup, to be consistent across
@@ -1884,6 +1895,9 @@ async function verifyRegistrationOTP(req, res) {
       email: pending.email, phone: pending.phone,
     });
     const userResult = await withTransaction(pool, async (client) => {
+      const address=pendingAddressActivation.strictRead?await pendingAddress.readVerifiedLocked(client,pending):pending;
+      if(!address)throw Error('Pending registration changed');
+      const addr1=(address.address_line1||'').trim()||null;
       const result = await client.query(
         `INSERT INTO users (
            email, password_hash, first_name, last_name, phone, zip_code, city, state, address_line1,
@@ -1905,7 +1919,7 @@ async function verifyRegistrationOTP(req, res) {
            TRUE, 'tier1', $22, $23, $24, $25, $26, $27, $28
          ) RETURNING ${authUserProjection()}`,
         [
-          contact.email, pending.password_hash, pending.first_name, pending.last_name, contact.phone, pending.zip_code,
+          contact.email, pending.password_hash, pending.first_name, pending.last_name, contact.phone, address.zip_code,
           cityU, stateU, addr1,
           countryU, preferredCurrency,
           pending.age_confirmed,
@@ -2069,7 +2083,7 @@ async function resendRegistrationOTP(req, res) {
     const { token, email } = req.body;
     if (isDecoyRegistrationToken(token, email)) return decoyRegistrationResponse(res);
     const { rows } = await pool.query(
-      'SELECT * FROM pending_registrations WHERE token = ANY($1::text[]) AND expires_at > NOW()', [bearerTokenCandidates(token)]
+      `SELECT ${pendingAddress.metadataProjection()} FROM pending_registrations WHERE token = ANY($1::text[]) AND expires_at > NOW()`, [bearerTokenCandidates(token)]
     );
     if (rows.length === 0) return res.status(404).json({ error: 'Invalid or expired registration', code: 'registration_expired' });
     const pending = rows[0];
@@ -2136,7 +2150,7 @@ async function resumeRegistration(req, res) {
     const invalid = () => res.status(400).json({ error: 'Invalid or expired code', code: 'otp_invalid' });
     if (!email || !otp) return invalid();
     const { rows } = await pool.query(
-      `SELECT * FROM pending_registrations
+      `SELECT ${pendingAddress.resumeProjection()} FROM pending_registrations
         WHERE (email_blind_index = $2 OR email = $1) AND expires_at > NOW()
         ORDER BY updated_at DESC LIMIT 1`,
       [email, blindIndex('contact-email', 'email', email)],
@@ -2166,10 +2180,17 @@ async function resumeRegistration(req, res) {
     // resume rotates it: the OTP proof mints a fresh token, guarded on
     // the exact stored form so a racing resume cannot both win.
     const rotated = issueBearerToken();
-    const { rowCount: rotatedCount } = await pool.query(
-      'UPDATE pending_registrations SET token = $1 WHERE id = $2 AND token = $3',
-      [rotated.stored, pending.id, pending.token],
-    );
+    const rotate=async client=>{
+      const address=pendingAddressActivation.strictRead?await pendingAddress.readVerifiedLocked(client,pending,{resume:true}):pending;
+      if(!address)return {rotatedCount:0,address:null};
+      const {rowCount:rotatedCount}=await client.query(
+        'UPDATE pending_registrations SET token = $1 WHERE id = $2 AND token = $3',
+        [rotated.stored,pending.id,pending.token]);
+      return {rotatedCount,address};
+    };
+    const {rotatedCount,address}=pendingAddressActivation.strictRead
+      ? await withTransaction(pool,rotate,'pending_registration_address_resume')
+      : await rotate(pool);
     if (!rotatedCount) return invalid();
     // Deliberately no password and no OTP in the response.
     return res.json({
@@ -2180,10 +2201,10 @@ async function resumeRegistration(req, res) {
         lastName: pending.last_name || '',
         phone: pending.phone || '',
         country: pending.country || '',
-        addressLine1: pending.address_line1 || '',
+        addressLine1: address.address_line1 || '',
         city: pending.city || '',
         state: pending.state || '',
-        zipCode: pending.zip_code || '',
+        zipCode: address.zip_code || '',
         signupIntent: pending.signup_intent || 'find_help',
         ageConfirmed: pending.age_confirmed === true,
       },
