@@ -111,22 +111,26 @@ function bookingSiteContactClause(conversationRef, userParam) {
   )`;
 }
 
-async function assertGuestInquiryAccess(userId, guestSessionId, action = 'view') {
+async function assertGuestInquiryAccess(userId, guestSessionId, action = 'view', { client = pool, lock = false } = {}) {
   if (!userId || !guestSessionId) return null;
-  // Review follow-up (D-2183): guest-inquiry artifacts (agreements, proof
-  // of payment, Credit payments) use the same helper-party rule as the
-  // guest inquiry thread itself. The helper named on the inquiry is
-  // admitted only while their business membership still grants message
-  // access, and other members only inside their message scope. A removed
-  // employee, or a member without message permission, is refused.
-  const { rows } = await pool
-    .query(inboundEncryption.READ_GUEST_INBOUND_BODY ? 'SELECT g.id,g.helper_id,g.business_id,g.guest_name,g.guest_email,g.guest_id,g.claimed_user_id,g.guest_verified_at,g.verification_status,g.session_status FROM guest_profile_chat_inbound g WHERE g.id = $1' : 'SELECT g.* FROM guest_profile_chat_inbound g WHERE g.id = $1', [guestSessionId])
-    .catch(() => ({ rows: [] }));
+  if (lock && client === pool) throw new Error('Guest inquiry lock requires a transaction client');
+  // D-2183: live helper-party/business message permission scope. The
+  // optional transaction path pins the exact same checks to the locked
+  // current parent and resolves permissions without the ordinary cache.
+  const lookup = client.query(
+    (inboundEncryption.READ_GUEST_INBOUND_BODY ? 'SELECT g.id,g.helper_id,g.business_id,g.guest_name,g.guest_email,g.guest_id,g.claimed_user_id,g.guest_verified_at,g.verification_status,g.session_status FROM guest_profile_chat_inbound g WHERE g.id = $1' : 'SELECT g.* FROM guest_profile_chat_inbound g WHERE g.id = $1') + (lock ? ' FOR UPDATE' : ''),
+    [guestSessionId],
+  );
+  const { rows } = client === pool ? await lookup.catch(() => ({ rows: [] })) : await lookup;
   const row = rows[0] || null;
   if (!row) return null;
-  if (await memberScope.helperPartyAllowed(userId, row, action)) return row;
+  const options = client === pool ? undefined : { client, fresh: true };
+  const helperAllowed = options
+    ? await memberScope.helperPartyAllowed(userId, row, action, options)
+    : await memberScope.helperPartyAllowed(userId, row, action);
+  if (helperAllowed) return row;
   if (row.business_id != null && await memberScope.canAccessBusinessThread(userId, row.business_id, {
-    assignedHelperId: row.helper_id, action,
+    assignedHelperId: row.helper_id, action, ...(options || {}),
   })) return row;
   return null;
 }
