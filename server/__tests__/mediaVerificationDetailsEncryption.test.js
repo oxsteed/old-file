@@ -123,7 +123,7 @@ test('writer and all response paths route through only scoped helper; maker/chec
  expect(owner).toContain('request: readRequest(existing.rows[0])');
  expect(owner).toContain('request: readRequest(request)');
  const admin=fs.readFileSync(path.join(root,'controllers/mediaVerificationAdminController.js'),'utf8');
- expect(admin).toContain('requests: rows.map(readRequest)');
+ expect(admin).toContain('readRequest(contactRead.hydrateJoined(raw,verificationContact))');
  const oversight=fs.readFileSync(path.join(root,'services/mediaVerificationApprovalService.js'),'utf8');
  expect(oversight).not.toMatch(/request\.details/);
 });
