@@ -5,7 +5,7 @@ jest.mock('../services/fileScanService',()=>({assertBufferScanClean:jest.fn(asyn
 jest.mock('../services/auditService',()=>({...jest.requireActual('../services/auditService'),logAdminAction:jest.fn()}));
 jest.mock('../utils/storage',()=>({generateKey:jest.fn(),uploadFile:jest.fn(),getObjectStream:jest.fn(),
   deleteFile:jest.fn(),normalizeStorageKey:k=>k,knownObjectKeyFromUrl:()=>null}));
-jest.mock('../services/storageCleanupService',()=>({enqueueStorageDeletion:jest.fn()}));
+jest.mock('../services/storageCleanupService',()=>({enqueueStorageDeletion:jest.fn(),refreshStagedUploadReservation:jest.fn()}));
 jest.mock('../utils/transaction',()=>({...jest.requireActual('../utils/transaction'),withTransaction:jest.fn()}));
 // Synthetic switch only in this test, not a production configuration.
 jest.mock('../security/creditDisputeEvidenceUploadEncryption',()=>({
@@ -44,6 +44,7 @@ beforeEach(()=>{
   withTransaction.mockImplementation(async(pool,fn)=>fn(pool));
   db.query.mockImplementation(async(sql,p)=>{
     if(sql.startsWith('SET LOCAL'))return {};
+    if(sql.includes('SELECT id FROM storage_deletion_queue'))return {rows:queued.has(p[0])?[{id:1}]:[]};
     if(sql.includes('SELECT id, customer_id, status FROM oxsteed_credit_disputes')){
       parentReads++;
       if(parentReads===2&&parentOwnerAfterRead)parentOwner=parentOwnerAfterRead;

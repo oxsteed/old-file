@@ -6,6 +6,7 @@
 const db = require('../db');
 const logger = require('../utils/logger');
 const storage = require('../utils/storage');
+const { withTransaction } = require('../utils/transaction');
 const staffEncryption = require('../security/staffDocumentUploadEncryption');
 const creditEvidenceEncryption = require('../security/creditDisputeEvidenceUploadEncryption');
 
@@ -99,6 +100,25 @@ async function enqueueStorageDeletion(keyOrUrl, reason, { client = db, graceHour
   }
 }
 
+// Refresh only the same durable staging reservation after a failed or
+// uncertain put/commit. Never overwrite a later explicit retention/erase
+// reason or recreate a queue row already removed because a reference existed.
+async function refreshStagedUploadReservation(key, reason, { client = db, graceHours = 24 } = {}) {
+  try {
+    const { rows } = await client.query(
+      `UPDATE storage_deletion_queue
+          SET not_before=NOW()+($3::numeric * INTERVAL '1 hour'),
+              deleted_at=NULL, attempts=0, last_error=NULL
+        WHERE storage_key=$1 AND reason=$2 RETURNING id`,
+      [key, reason, graceHours],
+    );
+    return rows.length === 1;
+  } catch (error) {
+    logger.warn('Failed to refresh staged upload reservation', { errorCode: error.code || 'storage_unavailable' });
+    return false;
+  }
+}
+
 // Tables and columns that may still point at a queued object. A key that is
 // referenced again (e.g. the owner re-selected it) is dropped from the queue.
 // Covers every profile-media column the upload paths can replace or clear,
@@ -119,24 +139,59 @@ const REFERENCE_CHECKS = [
   ['support_conversation_messages', 'attachment_url'],
 ];
 
-async function stillReferenced(key) {
-  // Evidence keys are private and cannot be re-selected through profile
-  // media. Only those keys require this record-family lookup; on a DB
-  // error the caller retries rather than risk deleting a live object.
-  if (String(key).startsWith('credit-dispute-evidence/') || String(key).startsWith('private/encrypted-credit-dispute-evidence/')) {
-    const { rows } = await db.query('SELECT 1 FROM oxsteed_credit_dispute_evidence WHERE storage_key=$1 OR encrypted_storage_key=$1 LIMIT 1', [key]);
+function isCreditEvidenceKey(key) {
+  return key.startsWith('credit-dispute-evidence/') || key.startsWith('private/encrypted-credit-dispute-evidence/');
+}
+
+async function stillReferenced(key, client = db) {
+  // Both the retained original and encrypted shadow are private evidence.
+  // The same locked cleanup transaction checks all durable references.
+  if (isCreditEvidenceKey(key)) {
+    const { rows } = await client.query('SELECT 1 FROM oxsteed_credit_dispute_evidence WHERE storage_key=$1 OR encrypted_storage_key=$1 LIMIT 1', [key]);
     if (rows.length) return true;
   }
-  const { rows: restaurantReferences } = await db.query(`SELECT 1 FROM restaurant_staff_documents WHERE (storage_key=$1 OR encrypted_storage_key=$1) AND deleted_at IS NULL UNION ALL SELECT 1 FROM restaurant_sop_acknowledgements WHERE signature_storage_key=$1 LIMIT 1`, [key]);
+  const { rows: restaurantReferences } = await client.query(`SELECT 1 FROM restaurant_staff_documents WHERE (storage_key=$1 OR encrypted_storage_key=$1) AND deleted_at IS NULL UNION ALL SELECT 1 FROM restaurant_sop_acknowledgements WHERE signature_storage_key=$1 LIMIT 1`, [key]);
   if (restaurantReferences.length) return true;
+  // New support uploads reserve their private key before writing. Keep any
+  // committed attachment, including evidence on an archived case; only an
+  // unreferenced reserved object can be removed after its grace period.
+  if (key.startsWith('restaurant-support-cases/')) {
+    const { rows: supportReferences } = await client.query(
+      "SELECT 1 FROM restaurant_support_case_attachments WHERE file_key = $1 OR file_url = 'private://' || $1 LIMIT 1",
+      [key],
+    );
+    if (supportReferences.length) return true;
+  }
   for (const [table, column] of REFERENCE_CHECKS) {
-    const { rows } = await db.query(
+    const { rows } = await client.query(
       `SELECT 1 FROM ${table} WHERE ${column} LIKE '%' || $1 LIMIT 1`,
       [key],
     );
     if (rows[0]) return true;
   }
   return false;
+}
+
+async function processFencedUploadReservation(row) {
+  return withTransaction(db, async client => {
+    // Same exact reservation lock as the uploader. If its insert won, its
+    // committed reference will be visible before we can remove the object.
+    const { rows: locked } = await client.query(
+      `SELECT id, storage_key FROM storage_deletion_queue
+        WHERE id=$1 AND storage_key=$2 AND deleted_at IS NULL
+          AND not_before <= clock_timestamp() AND attempts < $3 FOR UPDATE`,
+      [row.id, row.storage_key, MAX_ATTEMPTS],
+    );
+    if (!locked.length) return 'skipped';
+    if (await stillReferenced(row.storage_key, client)) {
+      await client.query('DELETE FROM storage_deletion_queue WHERE id=$1', [row.id]);
+      return 'kept';
+    }
+    await client.query("SET LOCAL idle_in_transaction_session_timeout = '5min'");
+    await storage.deleteFile(row.storage_key);
+    await client.query('UPDATE storage_deletion_queue SET deleted_at=NOW(), last_error=NULL WHERE id=$1', [row.id]);
+    return 'deleted';
+  }, 'fenced_private_upload_cleanup');
 }
 
 async function processStorageDeletionQueue({ limit = 100 } = {}) {
@@ -152,6 +207,12 @@ async function processStorageDeletionQueue({ limit = 100 } = {}) {
   let deleted = 0; let kept = 0; let failed = 0;
   for (const row of rows) {
     try {
+      if (row.storage_key.startsWith('restaurant-support-cases/') || isCreditEvidenceKey(row.storage_key)) {
+        const outcome = await processFencedUploadReservation(row);
+        if (outcome === 'kept') kept += 1;
+        if (outcome === 'deleted') deleted += 1;
+        continue;
+      }
       if (await stillReferenced(row.storage_key)) {
         await db.query('DELETE FROM storage_deletion_queue WHERE id = $1', [row.id]);
         kept += 1;
@@ -339,4 +400,4 @@ async function sweepOrphanedProfileMedia({ limit = 500, graceHours = 168 } = {})
   return { scanned, queued };
 }
 
-module.exports = { sweepEncryptedStaffShadows, sweepEncryptedCreditEvidenceShadows, sweepCreditEvidenceSourceOrphans, enqueueStorageDeletion, processStorageDeletionQueue, sweepOrphanedProfileMedia, cleanupEnabled, resolveKey, MAX_ATTEMPTS };
+module.exports = { sweepEncryptedStaffShadows, sweepEncryptedCreditEvidenceShadows, sweepCreditEvidenceSourceOrphans, enqueueStorageDeletion, refreshStagedUploadReservation, processStorageDeletionQueue, sweepOrphanedProfileMedia, cleanupEnabled, resolveKey, MAX_ATTEMPTS };

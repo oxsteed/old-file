@@ -60,7 +60,7 @@ test('actual 10 MiB bytes and canonical full envelope bound',()=>{
   expect(()=>encryption.open(Buffer.from([...pieces.slice(0,3),pieces[3]+'=',pieces[4]].join('.')),full,key,env)).toThrow();
 });
 
-test.each(['source','queue','put','corrupt','cas','success'])('strict staged writer tracks compensation and verifies retained bytes before CAS: %s',async type=>{
+test.each(['source','queue','reservation','put','corrupt','cas','success'])('strict staged writer tracks compensation and verifies retained bytes before CAS: %s',async type=>{
   const storage=provider(type==='source'?[[row.storage_key,Buffer.alloc(bytes.length)]]:undefined);
   const queued=new Set();
   const queue=jest.fn(async k=>{queued.add(k);return type!=='queue';});
@@ -72,6 +72,7 @@ test.each(['source','queue','put','corrupt','cas','success'])('strict staged wri
   });
   const client={query:jest.fn(async(sql,p)=>{
     if(sql.startsWith('SET LOCAL'))return {};
+    if(sql.includes('SELECT id FROM storage_deletion_queue')){expect(sql).toContain('FOR UPDATE');return {rows:type==='reservation'?[]:[{id:1}]};}
     expect(p.slice(2)).toEqual([encryption.FORMAT,row.dispute_id,row.customer_id,row.storage_key]);
     return {rows:type==='cas'?[]:[{...row,encrypted_storage_key:p[1],encrypted_payload_format:p[2],encrypted_at:new Date()}]};
   })};
@@ -84,8 +85,9 @@ test.each(['source','queue','put','corrupt','cas','success'])('strict staged wri
     expect(authorized).toHaveBeenCalledTimes(1);
     expect(await collect(stream)).toEqual(bytes);
   }else await expect(staged).rejects.toThrow();
-  if(['source','queue'].includes(type))expect(storage.uploadFile).not.toHaveBeenCalled();
-  if(['source','queue','put','corrupt'].includes(type))expect(client.query).toHaveBeenCalledTimes(1);
+  if(['source','queue','reservation'].includes(type))expect(storage.uploadFile).not.toHaveBeenCalled();
+  if(['source','queue'].includes(type))expect(client.query).toHaveBeenCalledTimes(1);
+  if(['reservation','put','corrupt'].includes(type))expect(client.query).toHaveBeenCalledTimes(2);
   expect(storage.objects.has(row.storage_key)).toBe(true);
 });
 
@@ -115,7 +117,7 @@ const pglite=process.env.PGLITE_MODULE;
   const {PGlite}=require(pglite),db=new PGlite();
   try{
     await db.exec('CREATE TABLE users(id uuid PRIMARY KEY); CREATE TABLE oxsteed_credit_disputes(id uuid PRIMARY KEY);');
-    for(const name of ['20261124153600_credit_dispute_evidence.sql','20261227031800_credit_dispute_evidence_upload_encryption.sql','20261227031800_credit_dispute_evidence_upload_encryption.sql'])
+    for(const name of ['779_storage_deletion_queue.sql','20261124153600_credit_dispute_evidence.sql','20261227031800_credit_dispute_evidence_upload_encryption.sql','20261227031800_credit_dispute_evidence_upload_encryption.sql'])
       await db.exec(fs.readFileSync(path.join(__dirname,'../migrations',name),'utf8'));
     await db.query('INSERT INTO users VALUES($1)',[row.customer_id]);
     await db.query('INSERT INTO oxsteed_credit_disputes VALUES($1)',[row.dispute_id]);
@@ -128,8 +130,11 @@ const pglite=process.env.PGLITE_MODULE;
        VALUES($1,$2,$3,$3,$4,$5,$6,$7,$8,$9)`,
       [id,row.dispute_id,row.customer_id,type,type==='note'?'synthetic note':null,source,type==='file'?row.content_type:null,type==='file'?bytes.length:null,id]);
     }
-    const queued=new Set(),queue=async key=>{queued.add(key);return true;};
-    const tx=(database,action)=>database.transaction(action);
+    const queued=new Set();let activeTx;
+    // This isolated PGlite fixture has one connection; use its transaction
+    // for reservation SQL. Production gets an independent durable queue.
+    const queue=async key=>{queued.add(key);await activeTx.query(`INSERT INTO storage_deletion_queue(storage_key,reason) VALUES($1,'synthetic') ON CONFLICT(storage_key) DO NOTHING`,[key]);return true;};
+    const tx=(database,action)=>database.transaction(async client=>{activeTx=client;try{return await action(client);}finally{activeTx=null;}});
     const opts={db,transaction:tx,storage:objects,queue,env};
     const first=await encryption.runBatch({...opts,limit:1});
     expect(first).toMatchObject({scanned:1,staged:1,nextAfterId:row.id});

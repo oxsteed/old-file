@@ -139,7 +139,15 @@ async function retainedOriginal(storage,row,provided) {
   if(provided!==undefined){validateBytes(provided,row);assert(original.equals(provided));}
   return original;
 }
-async function putVerifiedShadow({row,bytes,storage,queue,env,oldKey=null}) {
+async function lockReservedEvidenceKey(client,key) {
+  assert(isSourceKey(key)||isShadowKey(key));
+  const {rows}=await client.query(
+    `SELECT id FROM storage_deletion_queue
+      WHERE storage_key=$1 AND deleted_at IS NULL AND not_before>clock_timestamp()
+      FOR UPDATE`,[key]);
+  return rows.length===1;
+}
+async function putVerifiedShadow({row,bytes,client,storage,queue,env,oldKey=null}) {
   const key=PREFIX+crypto.randomBytes(32).toString('hex')+'.enc';
   const envelope=seal(bytes,row,key,env);
   assert(await queue(key,'credit-dispute-evidence-shadow',{graceHours:24})===true);
@@ -147,6 +155,7 @@ async function putVerifiedShadow({row,bytes,storage,queue,env,oldKey=null}) {
     assert(isShadowKey(oldKey) && oldKey!==key);
     assert(await queue(oldKey,'credit-dispute-evidence-rotated-shadow',{graceHours:24})===true);
   }
+  assert(await lockReservedEvidenceKey(client,key));
   assert(await boundedProvider(()=>storage.uploadFile(key,envelope,'application/octet-stream'))===key);
   const persisted=await readBounded(storage,key,MAX_ENVELOPE_BYTES);
   assert(open(persisted,row,key,env).equals(bytes) && parseEnvelope(persisted,row).keyId===activeKey(env));
@@ -161,7 +170,7 @@ async function stageShadow({row,bytes,client,storage,queue,env=process.env}) {
     assert(row.encrypted_storage_key==null && row.encrypted_payload_format==null && row.encrypted_at==null);
     await client.query("SET LOCAL idle_in_transaction_session_timeout = '5min'");
     const original=await retainedOriginal(storage,row,bytes);
-    const key=await putVerifiedShadow({row,bytes:original,storage,queue,env});
+    const key=await putVerifiedShadow({row,bytes:original,client,storage,queue,env});
     const {rows}=await client.query(
       `UPDATE oxsteed_credit_dispute_evidence
          SET encrypted_storage_key=$2,encrypted_payload_format=$3,encrypted_at=NOW()
@@ -200,7 +209,7 @@ async function rotateRow({row,client,storage,queue,env}) {
   const original=await retainedOriginal(storage,row);
   assert(bytes.equals(original));
   if(keyId===activeKey(env))return 'skipped';
-  const oldKey=row.encrypted_storage_key, key=await putVerifiedShadow({row,bytes,storage,queue,env,oldKey});
+  const oldKey=row.encrypted_storage_key, key=await putVerifiedShadow({row,bytes,client,storage,queue,env,oldKey});
   const {rows}=await client.query(
     `UPDATE oxsteed_credit_dispute_evidence SET encrypted_storage_key=$2,encrypted_at=NOW()
        WHERE id=$1 AND dispute_id=$3 AND customer_id=$4 AND storage_key=$5
@@ -243,5 +252,5 @@ async function ownerBatch(options) {
   assert(STAGE_CREDIT_DISPUTE_EVIDENCE,'credit_evidence_encryption_stage_disabled');
   return runBatch(options);
 }
-module.exports={STAGE_CREDIT_DISPUTE_EVIDENCE,READ_CREDIT_DISPUTE_EVIDENCE,MAX_FILE_BYTES,MAX_ENVELOPE_BYTES,FORMAT,PROJECTION,
+module.exports={lockReservedEvidenceKey,STAGE_CREDIT_DISPUTE_EVIDENCE,READ_CREDIT_DISPUTE_EVIDENCE,MAX_FILE_BYTES,MAX_ENVELOPE_BYTES,FORMAT,PROJECTION,
   isShadowKey,isSourceKey,metadataReady,seal,open,stageShadow,downloadShadow,runBatch,ownerBatch,failure};

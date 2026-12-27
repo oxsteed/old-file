@@ -36,7 +36,7 @@ beforeEach(() => {
   storage.uploadFile.mockImplementation(async key => key);
 });
 
-function fixture({ queueFails = false, putFails = false, winner = false, mintFails = false, dbFails = false } = {}) {
+function fixture({ queueFails = false, putFails = false, winner = false, mintFails = false, dbFails = false, expiredReservation = false, closedAfterPut = false } = {}) {
   const queued = new Map(), persisted = new Map();
   let row = null;
   const evidence = key => ({ id: evidenceId, dispute_id: disputeId, customer_id: customerId, kind: 'file',
@@ -49,7 +49,15 @@ function fixture({ queueFails = false, putFails = false, winner = false, mintFai
   });
   storage.deleteFile.mockImplementation(async key => persisted.delete(key));
   db.query.mockImplementation(async (sql, args) => {
-    if (sql.includes('SELECT id, customer_id, status FROM oxsteed_credit_disputes')) return { rows: [{ id: disputeId, customer_id: customerId, status: 'open' }] };
+    if (sql.includes('SELECT id, customer_id, status FROM oxsteed_credit_disputes')) return { rows: [{ id: disputeId, customer_id: customerId, status: closedAfterPut && sql.includes('FOR SHARE') ? 'closed' : 'open' }] };
+    if (sql.includes('SELECT id FROM storage_deletion_queue')) {
+      expect(sql).toContain('FOR UPDATE');
+      return { rows: !expiredReservation && queued.has(args[0]) ? [{id:1}] : [] };
+    }
+    if (sql.includes('SELECT id, storage_key FROM storage_deletion_queue')) {
+      expect(sql).toContain('FOR UPDATE');
+      return { rows: queued.has(args[1]) ? [queued.get(args[1])] : [] };
+    }
     if (sql.includes('WHERE dispute_id = $1 AND idempotency_key = $2')) return { rows: row ? [row] : [] };
     if (sql.includes('INSERT INTO storage_deletion_queue')) {
       if (queueFails) throw new Error('synthetic queue failure');
@@ -68,7 +76,7 @@ function fixture({ queueFails = false, putFails = false, winner = false, mintFai
     }
     if (sql.includes('SELECT id, storage_key, attempts FROM storage_deletion_queue')) return { rows: [...queued.values()] };
     if (sql.includes('SELECT 1 FROM oxsteed_credit_dispute_evidence')) return { rows: row?.storage_key === args[0] ? [{}] : [] };
-    if (sql.includes('DELETE FROM storage_deletion_queue') || sql.includes('SET deleted_at = NOW()')) {
+    if (sql.includes('DELETE FROM storage_deletion_queue') || sql.includes('SET deleted_at = NOW()') || sql.includes('SET deleted_at=NOW()')) {
       queued.delete(objectKey);
       return { rows: [] };
     }
@@ -90,6 +98,18 @@ test.each([{ putFails: true }, { dbFails: true }])('failed put/INSERT leaves dur
   expect(storage.deleteFile).not.toHaveBeenCalled();
   expect((await processStorageDeletionQueue()).deleted).toBe(1);
   expect(storage.deleteFile).toHaveBeenCalledWith(objectKey);
+});
+
+test.each([
+  [{expiredReservation:true},'credit_dispute_evidence_upload_failed'],
+  [{closedAfterPut:true},'credit_dispute_evidence_closed'],
+])('expired reservation or closed live dispute rejects evidence without deleting the source', async (flags,code) => {
+  const f=fixture(flags);
+  await expect(submitDisputeEvidence(input)).rejects.toMatchObject({code});
+  expect(f.row()).toBeNull();
+  expect(storage.uploadFile).toHaveBeenCalledTimes(1);
+  expect(storage.deleteFile).not.toHaveBeenCalled();
+  expect(db.query.mock.calls.some(([sql])=>sql.includes('WHERE storage_key=$1 AND reason=$2 RETURNING id'))).toBe(true);
 });
 
 test('post-commit signing error retains row and its live file; retry returns original', async () => {
@@ -158,6 +178,13 @@ const modulePath = process.env.PGLITE_MODULE;
       if (sql.includes('INSERT INTO oxsteed_credit_audit_events')) delete process.env.SIGNED_URL_SECRET;
       return result;
     });
+    // Exercise real BEGIN/COMMIT/ROLLBACK and the exact reservation and
+    // live-dispute row locks against the disposable PostgreSQL fixture.
+    withTransaction.mockImplementation(async (_pool,operation)=>{
+      await pg.exec('BEGIN');
+      try { const result=await operation(db); await pg.exec('COMMIT'); return result; }
+      catch(error){ await pg.exec('ROLLBACK'); throw error; }
+    });
     await expect(submitDisputeEvidence(input)).rejects.toMatchObject({ code: 'credit_dispute_evidence_download_unavailable' });
     const { rows: records } = await pg.query('SELECT id,storage_key FROM oxsteed_credit_dispute_evidence');
     expect(records).toHaveLength(1);
@@ -172,5 +199,30 @@ const modulePath = process.env.PGLITE_MODULE;
     process.env.SIGNED_URL_SECRET = 'synthetic-evidence-signature';
     await expect(submitDisputeEvidence(input)).resolves.toMatchObject({ replayed: true, evidence: { id: records[0].id } });
     expect(storage.uploadFile).toHaveBeenCalledTimes(1);
+
+    const late='credit-dispute-evidence/'+'c'.repeat(32)+'.jpg';
+    const closed='credit-dispute-evidence/'+'d'.repeat(32)+'.jpg';
+    storage.generateKey.mockReturnValue(late);
+    storage.uploadFile.mockImplementation(async key=>{
+      bytes.set(key,buffer);
+      await pg.query("UPDATE storage_deletion_queue SET not_before=NOW()-INTERVAL '1 hour' WHERE storage_key=$1",[key]);
+      return key;
+    });
+    await expect(submitDisputeEvidence({...input,idempotencyKey:'late'})).rejects.toMatchObject({code:'credit_dispute_evidence_upload_failed'});
+    expect((await pg.query("SELECT not_before>NOW() AS live FROM storage_deletion_queue WHERE storage_key=$1",[late])).rows[0].live).toBe(true);
+
+    storage.generateKey.mockReturnValue(closed);
+    storage.uploadFile.mockImplementation(async key=>{
+      bytes.set(key,buffer);
+      await pg.query("UPDATE oxsteed_credit_disputes SET status='closed' WHERE id=$1",[disputeId]);
+      return key;
+    });
+    await expect(submitDisputeEvidence({...input,idempotencyKey:'closed'})).rejects.toMatchObject({code:'credit_dispute_evidence_closed'});
+    expect((await pg.query('SELECT COUNT(*)::int AS count FROM oxsteed_credit_dispute_evidence')).rows[0].count).toBe(1);
+    await pg.query("UPDATE storage_deletion_queue SET not_before=NOW()-INTERVAL '1 hour' WHERE storage_key=ANY($1::text[])",[[late,closed]]);
+    expect(await processStorageDeletionQueue()).toMatchObject({scanned:2,kept:0,deleted:2,failed:0});
+    expect(bytes.has(late)).toBe(false);
+    expect(bytes.has(closed)).toBe(false);
+    expect(bytes.has(objectKey)).toBe(true);
   } finally { await pg.close(); }
 }, 30000);

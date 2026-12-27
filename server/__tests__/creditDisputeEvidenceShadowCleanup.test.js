@@ -12,6 +12,7 @@ test('both retained legacy and shadow keys are protected even with hard-OFF gate
   const original='credit-dispute-evidence/'+'a'.repeat(32)+'.pdf',live=key('a'),orphan=key('b'),unknown=key('c');
   db.query.mockImplementation(async(sql,p)=>{
     if(sql.includes('SELECT id, storage_key, attempts'))return {rows:[original,live,orphan,unknown].map((storage_key,i)=>({id:i+1,storage_key}))};
+    if(sql.includes('SELECT id, storage_key FROM storage_deletion_queue')){expect(sql).toContain('FOR UPDATE');return {rows:[{id:p[0],storage_key:p[1]}]};}
     if(sql.includes('FROM oxsteed_credit_dispute_evidence')){
       expect(sql).toContain('storage_key=$1 OR encrypted_storage_key=$1');
       if(p[0]===unknown)throw new Error('synthetic check unavailable');

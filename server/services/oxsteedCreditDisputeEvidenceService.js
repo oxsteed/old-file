@@ -41,7 +41,7 @@ const { AppError } = require('../middleware/errorHandler');
 const { withTransaction } = require('../utils/transaction');
 const { normalizeString } = require('./oxsteedCreditService');
 const storage = require('../utils/storage');
-const { enqueueStorageDeletion } = require('./storageCleanupService');
+const { enqueueStorageDeletion, refreshStagedUploadReservation } = require('./storageCleanupService');
 const evidenceEncryption = require('../security/creditDisputeEvidenceUploadEncryption');
 const { logAdminAction } = require('./auditService');
 
@@ -74,10 +74,10 @@ function isAllowedMimeType(value) {
   return EVIDENCE_ALLOWED_MIME_TYPES.includes(String(value || '').split(';', 1)[0].trim().toLowerCase());
 }
 
-async function loadDisputeForCustomer(client, disputeId, customerId) {
+async function loadDisputeForCustomer(client, disputeId, customerId, {lock=false} = {}) {
   if (!UUID_RE.test(String(disputeId || ''))) notFound();
   const { rows } = await client.query(
-    `SELECT id, customer_id, status FROM oxsteed_credit_disputes WHERE id = $1`,
+    `SELECT id, customer_id, status FROM oxsteed_credit_disputes WHERE id = $1${lock ? ' FOR SHARE' : ''}`,
     [String(disputeId).toLowerCase()]
   );
   const dispute = rows[0];
@@ -281,82 +281,100 @@ async function submitDisputeEvidence({ disputeId, customerId, note, file, idempo
   // deletion. Never direct-delete: a failed response/COMMIT can still mean
   // that the row is durable, and a concurrent replay can leave a loser.
   let storageKey = null;
-  if (validatedFile) {
-    storageKey = storage.generateKey(EVIDENCE_FOLDER, validatedFile.originalname, validatedFile.buffer);
-    if (!storageKey || !await enqueueStorageDeletion(storageKey, 'credit-dispute-evidence-upload', { graceHours: 24 })) {
-      throw new AppError('Evidence upload failed', 503, 'credit_dispute_evidence_upload_failed');
+  let reserved = false;
+  try {
+    if (validatedFile) {
+      storageKey = storage.generateKey(EVIDENCE_FOLDER, validatedFile.originalname, validatedFile.buffer);
+      if (!storageKey || !await enqueueStorageDeletion(storageKey, 'credit-dispute-evidence-upload', { graceHours: 24 })) {
+        throw new AppError('Evidence upload failed', 503, 'credit_dispute_evidence_upload_failed');
+      }
+      reserved = true;
+      const uploadedKey = await storage.uploadFile(storageKey, validatedFile.buffer, validatedFile.mimetype,
+        { originalName: validatedFile.originalname });
+      if (uploadedKey !== storageKey) throw new AppError('Evidence upload failed', 503, 'credit_dispute_evidence_upload_failed');
     }
-    const uploadedKey = await storage.uploadFile(storageKey, validatedFile.buffer, validatedFile.mimetype);
-    if (uploadedKey !== storageKey) throw new AppError('Evidence upload failed', 503, 'credit_dispute_evidence_upload_failed');
-  }
 
-  const result = await withTransaction(pool, async (client) => {
-    const { rows } = await client.query(
-      `INSERT INTO oxsteed_credit_dispute_evidence
-         (dispute_id, customer_id, submitted_by, kind, note, storage_key,
-          original_filename, content_type, size_bytes, idempotency_key)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-       ON CONFLICT (dispute_id, idempotency_key) DO NOTHING
-       RETURNING ${EVIDENCE_COLUMNS}`,
-      [
-        dispute.id,
-        customerId,
-        customerId,
-        kind,
-        normalizedNote,
-        storageKey,
-        validatedFile ? validatedFile.originalname : null,
-        validatedFile ? validatedFile.mimetype : null,
-        validatedFile ? validatedFile.size : null,
-        normalizedKey,
-      ]
-    );
-    let row = rows[0];
-    let replayed = false;
-    if (!row) {
-      // Lost a race with a concurrent insert of the same key: return the
-      // winner instead of failing.
-      row = await findByIdempotencyKey(client, dispute.id, normalizedKey);
-      if (!row) {
-        throw new AppError('Evidence could not be submitted; please try again', 409, 'credit_dispute_evidence_conflict');
+    const result = await withTransaction(pool, async (client) => {
+      // Fence the live reservation and revalidate the actual dispute state
+      // under a shared row lock, not just the pre-upload snapshot.
+      if (storageKey && !await evidenceEncryption.lockReservedEvidenceKey(client,storageKey)) {
+        throw new AppError('Evidence upload failed',503,'credit_dispute_evidence_upload_failed');
       }
-      if (!evidenceDetailsMatch(row, {
-        kind,
-        note: normalizedNote,
-        originalFilename: validatedFile ? validatedFile.originalname : null,
-        contentType: validatedFile ? validatedFile.mimetype : null,
-        sizeBytes: validatedFile ? validatedFile.size : null,
-      })) {
-        throw new AppError('Idempotency key was already used for different details', 409, 'credit_dispute_evidence_idempotency_conflict');
+      const current = await loadDisputeForCustomer(client, dispute.id, customerId, {lock:true});
+      if (!EVIDENCE_OPEN_STATUSES.includes(current.status)) {
+        throw new AppError('Evidence can only be added while a dispute is open',409,'credit_dispute_evidence_closed');
       }
-      replayed = true;
-    } else {
-      if (evidenceEncryption.STAGE_CREDIT_DISPUTE_EVIDENCE && validatedFile) {
-        row = await evidenceEncryption.stageShadow({ row, bytes: validatedFile.buffer, client, storage, queue: enqueueStorageDeletion });
-      }
-      await client.query(
-        `INSERT INTO oxsteed_credit_audit_events
-           (action_type, actor_user_id, customer_id, resource_type, resource_id, reason, request_ip, after_state)
-         VALUES ('credit.dispute.evidence.submitted', $1, $2, 'credit_dispute_evidence', $3, $4, $5, $6::jsonb)`,
+      const { rows } = await client.query(
+        `INSERT INTO oxsteed_credit_dispute_evidence
+           (dispute_id, customer_id, submitted_by, kind, note, storage_key,
+            original_filename, content_type, size_bytes, idempotency_key)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+         ON CONFLICT (dispute_id, idempotency_key) DO NOTHING
+         RETURNING ${EVIDENCE_COLUMNS}`,
         [
+          dispute.id,
           customerId,
           customerId,
-          String(row.id),
-          'customer-evidence',
-          requestIp || null,
-          JSON.stringify({
-            disputeId: String(dispute.id),
-            kind,
-            hasFile: validatedFile !== null,
-            hasNote: normalizedNote !== null,
-          }),
+          kind,
+          normalizedNote,
+          storageKey,
+          validatedFile ? validatedFile.originalname : null,
+          validatedFile ? validatedFile.mimetype : null,
+          validatedFile ? validatedFile.size : null,
+          normalizedKey,
         ]
       );
-    }
-    return { row, replayed };
-  }, 'credit_dispute_evidence_submit');
-  const [formatted] = await withDownloadUrls([result.row], customerDownloadBasePath, dispute.customer_id);
-  return { evidence: formatted, replayed: result.replayed };
+      let row = rows[0];
+      let replayed = false;
+      if (!row) {
+        // Lost a race with a concurrent insert of the same key: return the
+        // winner instead of failing.
+        row = await findByIdempotencyKey(client, dispute.id, normalizedKey);
+        if (!row) {
+          throw new AppError('Evidence could not be submitted; please try again', 409, 'credit_dispute_evidence_conflict');
+        }
+        if (!evidenceDetailsMatch(row, {
+          kind,
+          note: normalizedNote,
+          originalFilename: validatedFile ? validatedFile.originalname : null,
+          contentType: validatedFile ? validatedFile.mimetype : null,
+          sizeBytes: validatedFile ? validatedFile.size : null,
+        })) {
+          throw new AppError('Idempotency key was already used for different details', 409, 'credit_dispute_evidence_idempotency_conflict');
+        }
+        replayed = true;
+      } else {
+        if (evidenceEncryption.STAGE_CREDIT_DISPUTE_EVIDENCE && validatedFile) {
+          row = await evidenceEncryption.stageShadow({ row, bytes: validatedFile.buffer, client, storage, queue: enqueueStorageDeletion });
+        }
+        await client.query(
+          `INSERT INTO oxsteed_credit_audit_events
+             (action_type, actor_user_id, customer_id, resource_type, resource_id, reason, request_ip, after_state)
+           VALUES ('credit.dispute.evidence.submitted', $1, $2, 'credit_dispute_evidence', $3, $4, $5, $6::jsonb)`,
+          [
+            customerId,
+            customerId,
+            String(row.id),
+            'customer-evidence',
+            requestIp || null,
+            JSON.stringify({
+              disputeId: String(dispute.id),
+              kind,
+              hasFile: validatedFile !== null,
+              hasNote: normalizedNote !== null,
+            }),
+          ]
+        );
+      }
+      return { row, replayed };
+    }, 'credit_dispute_evidence_submit');
+    const [formatted] = await withDownloadUrls([result.row], customerDownloadBasePath, dispute.customer_id);
+    return { evidence: formatted, replayed: result.replayed };
+  } catch (error) {
+    // An explicit retention reason always wins over stale upload repair.
+    if (reserved && storageKey) await refreshStagedUploadReservation(storageKey,'credit-dispute-evidence-upload',{graceHours:24});
+    throw error;
+  }
 }
 
 function customerDownloadBasePath(row) {

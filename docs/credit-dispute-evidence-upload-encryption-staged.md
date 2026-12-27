@@ -207,3 +207,21 @@ bearer URLs, no scheduled original scan and no delete by sweep. Staff
 document, general storage/safety, dispute, cleanup worker and upload
 visibility regressions pass. Native production-like database/provider
 tests were not run; no actual owner key or record was accessed.
+
+## Reservation fence
+
+The support attachment reservation protection is an explicit parent for this
+draft. The credit evidence source upload and staged shadow/rotation writer
+lock the exact still-live reservation before publishing a row reference; the
+cleanup worker locks the same due row and checks source/shadow references
+before object removal. The live dispute owner and open status are rechecked
+under a shared row lock immediately before insert. An expired reservation or
+closed dispute fails without a committed evidence row. Conditional refresh
+only touches the original staged reason, never a later explicit retention
+instruction. Source URLs, download grants, evidence idempotency and financial
+state transitions are unchanged. Existing generic cleanup backoff bookkeeping
+may retry a failed row; it does not bypass the fenced reference check.
+
+The actual disposable PostgreSQL fixture covers expired reservations, a
+dispute closed during upload, committed evidence after uncertain responses,
+and disposal only of abandoned keys. No production object or dispute was used.
