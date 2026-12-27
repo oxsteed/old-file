@@ -1,7 +1,7 @@
 {
-  "generatedFromCommit": "b719b54bbf4d9e5ecf13c924cdac70d52372a242",
+  "generatedFromCommit": "bc67ae0841f84df6d9b784d101b9cf009e4dd7ff",
   "scope": "Static server source only; no production data. Table and column co-occurrence is deliberately conservative, not proven SQL read/write. Table-only SQL can include wildcard or dynamic operations; lack of a static candidate never proves absence.",
-  "sourceFiles": 2213,
+  "sourceFiles": 2221,
   "fields": 553,
   "byKeyPathStatus": {
     "unclassified-pending-jsonb-phase": 551,
@@ -11604,6 +11604,7 @@
         "scripts/credit-card-security-rehearsal.js",
         "scripts/credit-isolated-kiosk.js",
         "scripts/verify-credit-failure-injection.js",
+        "security/creditCardShippingAddressEncryption.js",
         "services/creditKioskCashier.js",
         "services/oxsteedCreditCardRecovery.js",
         "services/oxsteedCreditCardSecurity.js",
@@ -11649,7 +11650,8 @@
       ],
       "tableOnlySqlReviewFiles": [
         "controllers/oneTruthController.js",
-        "jobs/scheduledDeletionJob.js"
+        "jobs/scheduledDeletionJob.js",
+        "security/creditCardShippingAddressEncryption.js"
       ],
       "disposition": "source-review-required"
     },
@@ -11661,6 +11663,7 @@
       "keyPathStatus": "unclassified-pending-jsonb-phase",
       "literalMentionFiles": [
         "controllers/oneTruthController.js",
+        "security/creditCardShippingAddressEncryption.js",
         "services/oxsteedCreditCardService.js"
       ],
       "possibleSqlWriteFiles": [
@@ -11668,6 +11671,7 @@
       ],
       "possibleSqlReadFiles": [
         "controllers/oneTruthController.js",
+        "security/creditCardShippingAddressEncryption.js",
         "services/oxsteedCreditCardService.js"
       ],
       "tableOnlySqlReviewFiles": [
@@ -16249,6 +16253,7 @@
         "controllers/toolReviewsController.js",
         "controllers/userReportController.js",
         "routes/toolRentals.js",
+        "security/toolTermsIpEncryption.js",
         "services/equipmentOperations.js"
       ],
       "disposition": "source-review-required"
@@ -16281,6 +16286,7 @@
         "controllers/toolReviewsController.js",
         "controllers/userReportController.js",
         "routes/toolRentals.js",
+        "security/toolTermsIpEncryption.js",
         "utils/toolRentalRules.js"
       ],
       "disposition": "source-review-required"

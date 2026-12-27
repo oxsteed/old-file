@@ -1,15 +1,15 @@
 {
-  "asOf": "2026-12-27T15:06:56Z",
-  "verifiedDefault": "2e59f1f7c2a53f35f8b4efef4182d712bd55779a",
-  "referenceLocalWave": "b719b54bbf4d9e5ecf13c924cdac70d52372a242",
+  "asOf": "2026-12-27T15:21:57Z",
+  "verifiedDefault": "51c4d4cc46a1a92c80b49dc41b62a29abffeecee",
+  "referenceLocalWave": "bc67ae0841f84df6d9b784d101b9cf009e4dd7ff",
   "registryDebtBaseline": 5613,
   "scope": "Only the four exact priority phase tags. Staging or proof does not count as encrypted production, historical data swept, plaintext retired or full writer/read coverage. Status no-stage-mapped means no prepared stage identified by this audit, not an assertion the field is used or should be encrypted unchanged.",
   "counts": {
     "phase2-address": {
       "total": 130,
-      "codeOrArchive": 14,
-      "proofOnly": 1,
-      "noStageMapped": 115
+      "codeOrArchive": 18,
+      "proofOnly": 2,
+      "noStageMapped": 110
     },
     "phase2-background": {
       "total": 7,
@@ -300,7 +300,9 @@
     {
       "column": "public.customer_policy_acceptance.ip_address",
       "phase": "phase2-address",
-      "status": "no-stage-mapped"
+      "status": "proof-only",
+      "reviewedRef": "38bb30577",
+      "note": "Dormant source no runtime writers/readers; retained acceptance proof only, no fabricated policy snapshot or consent activation."
     },
     {
       "column": "public.customer_saved_locations.address",
@@ -624,7 +626,9 @@
     {
       "column": "public.oxsteed_credit_cards.shipping_address",
       "phase": "phase2-address",
-      "status": "no-stage-mapped"
+      "status": "staged-code",
+      "reviewedRef": "766bf04cc",
+      "note": "Exact whole-value source-off JSONB shadow preserves unknown keys and numerics, shared physical request writer; strict reader and wildcard/fulfillment/retention proof pending. Not whole-field completion or key-path coverage."
     },
     {
       "column": "public.password_reset_attempts.ip_address",
@@ -867,7 +871,9 @@
     {
       "column": "public.tool_rental_terms_acceptance.ip_address",
       "phase": "phase2-address",
-      "status": "no-stage-mapped"
+      "status": "staged-code",
+      "reviewedRef": "b5c11664d",
+      "note": "Exact nullable retained IP source-off two existing consent writers; independent width repair fbce44acb. No consent/invoice or role change; owner proof pending."
     },
     {
       "column": "public.tool_rentals.hourly_rate",
@@ -952,12 +958,16 @@
     {
       "column": "public.users.address_line1",
       "phase": "phase2-address",
-      "status": "no-stage-mapped"
+      "status": "staged-code",
+      "reviewedRef": "b976cd15d",
+      "note": "Exact private street typed source-off four writer hooks; owner proof and lifecycle invalidation. Strict readers/Customer360 semantics and enabled OTP proof pending."
     },
     {
       "column": "public.users.address_line2",
       "phase": "phase2-address",
-      "status": "no-stage-mapped"
+      "status": "staged-code",
+      "reviewedRef": "b976cd15d",
+      "note": "Exact optional private street source-off, null versus empty preserved; old terminal retention gap verified separately, no policy change."
     },
     {
       "column": "public.users.background_check_id",
