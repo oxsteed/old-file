@@ -104,6 +104,12 @@ const OVERRIDES = {
   'public.ccpa_data_requests.erasure_verified_subject_id': ['O1', 'plaintext-justified', 'Immutable operational subject UUID for exact authorized erasure request and job binding after user foreign key is nulled; no contact, identity document or credential.'],
   'public.ccpa_data_requests.erasure_verified_at': ['O1', 'plaintext-justified', 'Operational timestamp of successful subject reauthentication for erasure audit; no secret or user content.'],
   'public.ccpa_data_requests.erasure_verification_method': ['O1', 'plaintext-justified', 'Check-constrained closed service-owned account_reauth proof method; no credential or identity evidence stored.'],
+  // Upload encryption shadow metadata is operational, not the file bytes.
+  // The opaque prefix is never a bearer URL; the signer refuses it and the
+  // authenticated route authorizes the existing retained document row.
+  'public.restaurant_staff_documents.encrypted_storage_key': ['O1', 'plaintext-justified', 'Opaque random pointer to authenticated uploads ciphertext; not a bearer URL or user filename; signer denies encrypted prefix and scoped route authorizes access.'],
+  'public.restaurant_staff_documents.encrypted_payload_format': ['O1', 'plaintext-justified', 'Fixed authenticated payload format enum for encrypted staff-document reader; no user content.'],
+  'public.restaurant_staff_documents.encrypted_at': ['O1', 'plaintext-justified', 'Operational encrypted shadow creation timestamp required for lifecycle and verification.'],
   // Job creation retries store a digest of submitted intent and attachment
   // hashes, not raw job content or a usable credential. Treat the derived
   // personal fingerprint as hashed S3; authentication and actor-scoped UUID

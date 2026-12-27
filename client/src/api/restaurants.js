@@ -236,6 +236,12 @@ export const deleteTrainingAutoAssignRule = (restaurantId, ruleId) =>
 export const listStaffDocuments = (restaurantId, params = {}) =>
   api.get(`/restaurants/${restaurantId}/staff-documents`, { params, timeout: PANEL_LOAD_TIMEOUT_MS }).then((r) => r.data?.documents || []);
 
+// Strict encrypted-read capability only: the API re-authorizes the exact
+// document for every download and returns an authenticated attachment.
+export const downloadStaffDocument = (restaurantId, documentId, signal) =>
+  api.get(`/restaurants/${encodeURIComponent(restaurantId)}/staff-documents/${encodeURIComponent(documentId)}/download`,
+    { responseType: 'blob', timeout: 120000, signal }).then((r) => r.data);
+
 export const uploadStaffDocument = (restaurantId, fields, file) => {
   const form = new FormData();
   Object.entries(fields || {}).forEach(([k, v]) => { if (v !== undefined && v !== null && v !== '') form.append(k, v); });
