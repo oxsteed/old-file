@@ -1,4 +1,7 @@
 'use strict';
+const {userContactRead:contactRead}=require('../security/userContactRead');
+
+
 
 const pool = require('../db');
 const { resolveDeliveryFeeCents, resolveDeliveryRadiusMeters } = require('../services/restaurantDeliveryPricing');
@@ -768,7 +771,7 @@ async function queryProfileIdentity(userId) {
     `SELECT u.id,
             u.first_name,
             u.last_name,
-            u.email,
+            ${contactRead.encrypted?'NULL AS email':'u.email'},
             u.username,
             u.role,
             u.default_mode,
@@ -3243,7 +3246,7 @@ exports.createDisputeRefund = async (req, res, next) => {
     try {
       await client.query('BEGIN');
       const { rows: userRows } = await client.query(
-        `SELECT first_name, last_name, email FROM users WHERE id = $1`,
+        `SELECT first_name, last_name, ${contactRead.encrypted?'NULL AS email':'email'} FROM users WHERE id = $1`,
         [req.user.id]
       );
       const user = userRows[0] || {};
@@ -3251,7 +3254,7 @@ exports.createDisputeRefund = async (req, res, next) => {
       const supportTicket = await createSupportCase(client, {
         userId: req.user.id,
         name: userName,
-        email: user.email || req.user.email || 'support@oxsteed.com',
+        ...(contactRead.encrypted?{}:{email:user.email || req.user.email || 'support@oxsteed.com'}),
         subject: `Refund request: ${normalizedSourceType}`,
         category: 'refund_dispute',
         priority: 'normal',
@@ -3468,9 +3471,9 @@ exports.getBillingHub = async (req, res, next) => {
     const userId = req.user.id;
     const [profileResult, payoutResult, ownerMethodsResult, payoutMethodsResult, transactions] = await Promise.allSettled([
       pool.query(
-        `SELECT id, first_name, last_name, email, stripe_customer_id, country, preferred_currency
+        `SELECT id, first_name, last_name, ${contactRead.project(['email'])}, stripe_customer_id, country, preferred_currency
            FROM users
-          WHERE id = $1
+          WHERE id = $1${contactRead.encrypted?' AND deleted_at IS NULL AND is_active=TRUE':''}
           LIMIT 1`,
         [userId]
       ),
@@ -3494,7 +3497,7 @@ exports.getBillingHub = async (req, res, next) => {
       queryMainAppTransactions(userId, 8),
     ]);
 
-    const profile = profileResult.status === 'fulfilled' ? profileResult.value.rows[0] : null;
+    const profile = profileResult.status === 'fulfilled' ? contactRead.hydrate(profileResult.value.rows[0],['email'],{rowId:userId}) : null;
     const payout = payoutResult.status === 'fulfilled' ? payoutResult.value : {};
     const ownerMethods = ownerMethodsResult.status === 'fulfilled' ? ownerMethodsResult.value.rows : [];
     const payoutMethods = payoutMethodsResult.status === 'fulfilled' ? payoutMethodsResult.value.rows : [];
@@ -3703,12 +3706,12 @@ exports.createSupportReport = async (req, res, next) => {
     }
 
     const user = await pool.query(
-      `SELECT first_name, last_name, email FROM users WHERE id = $1 LIMIT 1`,
+      `SELECT first_name, last_name, ${contactRead.encrypted?'NULL AS email':'email'} FROM users WHERE id = $1 LIMIT 1`,
       [req.user.id]
     );
     const profile = user.rows[0] || {};
     const name = [profile.first_name, profile.last_name].filter(Boolean).join(' ') || 'OxSteed user';
-    const email = profile.email || req.user.email || 'support@oxsteed.com';
+    const email = contactRead.encrypted?null:(profile.email || req.user.email || 'support@oxsteed.com');
     const priority = /payment|safety|fraud|charge|refund/i.test(category) ? 'high' : 'normal';
     const subject = `OxSteed Main report: ${category}`;
 
@@ -3724,7 +3727,7 @@ exports.createSupportReport = async (req, res, next) => {
         message: details,
         category: category.toLowerCase().replace(/\s+/g, '_'),
         priority,
-        metadata: { app: 'oxsteed-main-ios', category, reporter_name: name, reporter_email: email },
+        metadata: { app: 'oxsteed-main-ios', category, reporter_name: name, ...(contactRead.encrypted?{}:{reporter_email:email}) },
         clientRequestId: clientRequestId || null,
         clientMessageId: clientRequestId || null,
       });

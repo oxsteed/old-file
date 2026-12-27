@@ -1,3 +1,5 @@
+const {userContactRead:contactRead}=require('../security/userContactRead');
+const leadContact=[{alias:'u',prefix:'customer',fields:{email:'email'},deleted:'null'}];
 const pool = require('../db');
 const { sendError, sendSuccess } = require('../utils/apiError');
 const { businessScopeSatisfies } = require('../middleware/scopeGates');
@@ -173,7 +175,7 @@ exports.getBusinessLeads = async (req, res) => {
     }
 
     let query = `
-      SELECT l.*, u.first_name, u.last_name, u.email
+      SELECT l.*, u.first_name, u.last_name, ${contactRead.projectJoined(leadContact)}
       FROM business_leads l
       JOIN users u ON u.id = l.customer_id
       WHERE l.business_id = $1
@@ -195,7 +197,7 @@ exports.getBusinessLeads = async (req, res) => {
     );
 
     sendSuccess(res, {
-      leads: result.rows,
+      leads: result.rows.map(row=>contactRead.hydrateJoined(row,leadContact)),
       pagination: {
         page: parsedPage,
         limit: parsedLimit,
@@ -269,7 +271,7 @@ exports.getLead = async (req, res) => {
     const userId = req.user.id;
 
     const result = await pool.query(
-      `SELECT l.*, b.business_name, b.logo_url, u.first_name, u.last_name, u.email
+      `SELECT l.*, b.business_name, b.logo_url, u.first_name, u.last_name, ${contactRead.projectJoined(leadContact)}
        FROM business_leads l
        JOIN businesses b ON b.id = l.business_id
        JOIN users u ON u.id = l.customer_id
@@ -303,7 +305,7 @@ exports.getLead = async (req, res) => {
     );
 
     sendSuccess(res, {
-      ...lead,
+      ...contactRead.hydrateJoined(lead,leadContact),
       quotes: quotesRes.rows,
     });
   } catch (err) {

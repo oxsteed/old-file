@@ -10,7 +10,7 @@
     "wildcardHint": true
   },
   "analytics/regionGeoSourceSwitch.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -500,12 +500,12 @@
     "wildcardHint": true
   },
   "controllers/leadController.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
   "controllers/learnController.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -570,12 +570,12 @@
     "wildcardHint": true
   },
   "controllers/mainAppController.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
   "controllers/maintenanceRequestController.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -610,12 +610,12 @@
     "wildcardHint": true
   },
   "controllers/mediaVerificationAdminController.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
   "controllers/mediaVerificationController.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -730,7 +730,7 @@
     "wildcardHint": true
   },
   "controllers/propertyOperationsController.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -870,7 +870,7 @@
     "wildcardHint": false
   },
   "controllers/runnerIndependentController.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -895,7 +895,7 @@
     "wildcardHint": true
   },
   "controllers/siteVisitController.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -975,7 +975,7 @@
     "wildcardHint": true
   },
   "controllers/templateController.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -995,7 +995,7 @@
     "wildcardHint": true
   },
   "controllers/tradesOperationsController.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -1030,7 +1030,7 @@
     "wildcardHint": true
   },
   "controllers/workforceController.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -1255,7 +1255,7 @@
     "wildcardHint": true
   },
   "models/mainAppContractsModel.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": true,
     "wildcardHint": false
   },
@@ -1290,7 +1290,7 @@
     "wildcardHint": false
   },
   "routes/growthInsights.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -2175,7 +2175,7 @@
     "wildcardHint": true
   },
   "services/learnerCloseAccess.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -2210,7 +2210,7 @@
     "wildcardHint": false
   },
   "services/learnerTraining.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -2390,7 +2390,7 @@
     "wildcardHint": true
   },
   "services/oxsteedVerifyService.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -2435,7 +2435,7 @@
     "wildcardHint": true
   },
   "services/propertyManager/portfolioService.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -2445,7 +2445,7 @@
     "wildcardHint": true
   },
   "services/propertyManager/workService.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -2720,7 +2720,7 @@
     "wildcardHint": false
   },
   "utils/profileSlug.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": true,
     "wildcardHint": false
   },
