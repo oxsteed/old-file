@@ -110,6 +110,8 @@ const ENCRYPTED_COLUMNS = new Set([
  * "schema.table.column": [class, protection, note]
  */
 const OVERRIDES = {
+  'public.credit_payout_bank_name_private.destination_id': ['O1', 'plaintext-justified', 'Operational FK to payout destination; no bank display/routing value'],
+  'public.credit_payout_bank_name_private.bank_name_encrypted': ['S2', 'encrypted', 'Staged exact bank display name, composite destination and owner AAD; source gates OFF'],
   'public.session_device_context_private.session_id': ['O1', 'plaintext-justified', 'Operational FK to session row, inherits retention and carries no device value'],
   'public.session_device_context_private.context_encrypted': ['S2', 'encrypted', 'Staged exact typed nullable IP/UA/device context, composite session and owner AAD; source gates OFF'],
   'public.session_device_context_private.device_bidx': ['S2', 'hashed', 'Dedicated versioned HMAC of exact existing AML concatenation for non-null IP; source gates OFF'],

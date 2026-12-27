@@ -9,18 +9,18 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1705,
-   "columns": 20913,
+   "tables": 1706,
+   "columns": 20915,
    "jsonbColumns": 553,
    "byClass": {
-    "O1": 14926,
+    "O1": 14927,
     "S1": 340,
     "S3": 4508,
-    "S2": 1139
+    "S2": 1140
    },
    "byProtection": {
-    "plaintext-justified": 14926,
-    "encrypted": 104,
+    "plaintext-justified": 14927,
+    "encrypted": 105,
     "plaintext-debt": 5613,
     "hashed": 267,
     "never-stored": 3
@@ -36718,6 +36718,18 @@
     "O1",
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.credit_payout_bank_name_private": {
+   "bank_name_encrypted": [
+    "S2",
+    "encrypted",
+    "Staged exact bank display name, composite destination and owner AAD; source gates OFF"
+   ],
+   "destination_id": [
+    "O1",
+    "plaintext-justified",
+    "Operational FK to payout destination; no bank display/routing value"
    ]
   },
   "public.credit_payout_destinations": {

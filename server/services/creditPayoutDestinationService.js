@@ -22,6 +22,8 @@
  */
 
 const crypto = require('crypto');
+const bankNameActivation = require('../security/creditPayoutBankNameActivation');
+const bankNameCrypto = require('../security/creditPayoutBankNameEncryption');
 const pool = require('../db');
 const logger = require('../utils/logger');
 const { AppError } = require('../middleware/errorHandler');
@@ -181,6 +183,7 @@ async function addDestination({ user, input, isImpersonated = false, requestIp =
     const reviewReason = sanctionsMatch ? 'sanctions_name_match'
       : sharedWithOthers ? 'shared_destination'
         : matchScore < HOLDER_NAME_MATCH_THRESHOLD ? 'holder_name_mismatch' : null;
+    const displayKeys=bankNameActivation.dualWrite?bankNameCrypto.prepareKeys():null;
     const encrypted = encrypt(JSON.stringify({ accountNumber: v.accountNumber, bankCode: v.bankCode, bankName: v.bankName, holderName: v.holderName }), { purpose: 'payout', table: 'credit_payout_destinations', column: 'encrypted_details', rowId: user.id });
     const { rows } = await client.query(
       `INSERT INTO credit_payout_destinations
@@ -194,6 +197,9 @@ async function addDestination({ user, input, isImpersonated = false, requestIp =
         matchScore, reviewReason, VERIFICATION_TTL_DAYS]
     );
     const row = rows[0];
+    if(displayKeys){
+      await bankNameCrypto.persistNew(client,{id:row.id,user_id:row.user_id,bank_name:row.bank_name},user.id,displayKeys);
+    }
     if (reviewReason) {
       await openReviewCase(client, { userId: user.id, destinationId: row.id, reason: reviewReason, details: { matchScore, sharedWithOthers, sanctionsMatch } });
     }
