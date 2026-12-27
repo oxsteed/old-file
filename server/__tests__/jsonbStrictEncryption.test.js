@@ -108,3 +108,47 @@ test('context accessors and proxy errors cannot leak content or change binding',
    expect(e.code).toBe('JSONB_CLASSIFICATION_GATE');expect(e.message).not.toContain('fixture-secret');
  }
 });
+test('transparent and mutable proxies reject before any traps at every strict boundary',()=>{
+ const trap=jest.fn(()=>{throw Error('fixture-secret-trap');});
+ const handler={get:trap,getPrototypeOf:trap,ownKeys:trap,getOwnPropertyDescriptor:trap,has:trap};
+ const object=new Proxy({status:'safe'},handler);
+ const array=new Proxy([{status:'safe'}],handler);
+ const options=new Proxy(ctx,handler);
+ const markerProxy=new Proxy(encrypt({email:'fixture'},ctx,env).email,handler);
+ const segments=new Proxy([key('email')],handler);
+ const segment=new Proxy(key('email'),handler);
+ const revoked=Proxy.revocable({status:'safe'},{});revoked.revoke();
+ for(const attempt of [
+   ()=>assertJsonbWriteAllowed(object,ctx,env),
+   ()=>assertJsonbWriteAllowed({status:object},ctx,env),
+   ()=>assertJsonbWriteAllowed(array,ctx,env),
+   ()=>assertJsonbWriteAllowed({status:array},ctx,env),
+   ()=>assertJsonbWriteAllowed({email:markerProxy},ctx,env),
+   ()=>assertJsonbWriteAllowed({status:'safe'},options,env),
+   ()=>encrypt({status:'safe'},options,env),
+   ()=>decrypt({status:'safe'},options,env),
+   ()=>contextForJsonbPath(options,[key('email')]),
+   ()=>contextForJsonbPath(ctx,segments),
+   ()=>contextForJsonbPath(ctx,[segment]),
+   ()=>encrypt({email:'fixture'},ctx,new Proxy(env,handler)),
+   ()=>assertJsonbWriteAllowed(revoked.proxy,ctx,env),
+ ]){
+   expect(attempt).toThrow(/proxy values are not permitted/);
+ }
+ expect(trap).not.toHaveBeenCalled();
+ // A transparent proxy passes all previous shape checks and can
+ // switch its serialized view after validation; even without traps reject.
+ expect(()=>assertJsonbWriteAllowed(new Proxy({status:'safe'},{}),ctx,env)).toThrow(/proxy/);
+ let expose=false;const mutable=new Proxy({status:'safe'},{get(target,k){return k==='toJSON'&&expose?()=>({email:'raw'}):Reflect.get(target,k);}});
+ expect(()=>assertJsonbWriteAllowed(mutable,ctx,env)).toThrow(/proxy/);expose=true;
+ expect(JSON.stringify(mutable)).toContain('raw');
+ const plain={status:[{state:'ready'}],email:'fixture'};
+ expect(decrypt(encrypt(plain,ctx,env),ctx,env)).toEqual(plain);
+});
+test('reject inherited array serializers that would differ from validated own entries',()=>{
+ class MutableArray extends Array{toJSON(){return [{email:'raw'}];}}
+ const arr=new MutableArray({status:'safe'});
+ expect(()=>assertJsonbWriteAllowed(arr,ctx,env)).toThrow(/array prototype/);
+ expect(()=>contextForJsonbPath(ctx,new MutableArray(key('email')))).toThrow(/typed JSONB path/);
+ expect(assertJsonbWriteAllowed([{status:'safe'}],ctx,env)).toBe(true);
+});

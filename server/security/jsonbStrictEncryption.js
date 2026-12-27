@@ -2,6 +2,7 @@
 
 // New opt-in strict format only. Existing legacy JSONB writers/readers are
 // deliberately not changed: each family requires its own staged migration.
+const {types:{isProxy}}=require('node:util');
 const {encryptValue,decryptValue,loadKeyring,bootstrapKeyId}=require('../utils/encryptionKeyring');
 const {classifyJsonbKey}=require('./jsonbClassification');
 const MARKER='$encPath';
@@ -15,10 +16,17 @@ function gateError(reason){
  error.code='JSONB_CLASSIFICATION_GATE';
  safeErrors.add(error);return error;
 }
+// A transparent/mutable Proxy can pass reflective shape checks and later
+// serialize different data. Node's intrinsic test invokes no proxy traps,
+// including for revoked proxies. Always reject before reflection.
+function rejectProxy(value){
+ if(isProxy(value))throw gateError('proxy values are not permitted');
+}
 function validString(value){
  return typeof value==='string'&&!value.includes('\0')&&Buffer.from(value,'utf8').toString('utf8')===value;
 }
 function validateContext(context){
+ rejectProxy(context);
  if(!context||typeof context!=='object'||!plainObject(context))throw gateError('exact schema-qualified table, column and row binding required');
  const copy={};
  for(const k of ['table','column','rowId']){const d=Object.getOwnPropertyDescriptor(context,k);if(!d||!d.enumerable||!Object.hasOwn(d,'value'))throw gateError('exact schema-qualified table, column and row binding required');copy[k]=d.value;}
@@ -31,11 +39,13 @@ function validateKey(key){
  if(!validString(key)||!key.length||/[.\[\]\u0000-\u001f\u007f]/u.test(key)||RESERVED.has(key))throw gateError('ambiguous or reserved JSONB key');
 }
 function validateSegments(segments){
- if(!Array.isArray(segments)||!segments.length||segments.length>MAX_DEPTH||Reflect.ownKeys(segments).length!==segments.length+1)throw gateError('invalid typed JSONB path');
+ rejectProxy(segments);
+ if(!Array.isArray(segments)||Object.getPrototypeOf(segments)!==Array.prototype||!segments.length||segments.length>MAX_DEPTH||Reflect.ownKeys(segments).length!==segments.length+1)throw gateError('invalid typed JSONB path');
  const canonical=[];
  for(let i=0;i<segments.length;i++){
    const segment=descriptorValue(segments,String(i));
-   if(!Array.isArray(segment)||segment.length!==2||Reflect.ownKeys(segment).length!==3)throw gateError('invalid typed JSONB path');
+   rejectProxy(segment);
+   if(!Array.isArray(segment)||Object.getPrototypeOf(segment)!==Array.prototype||segment.length!==2||Reflect.ownKeys(segment).length!==3)throw gateError('invalid typed JSONB path');
    const kind=descriptorValue(segment,'0'),part=descriptorValue(segment,'1');
    if(kind==='key')validateKey(part);
    else if(kind!=='index'||!Number.isSafeInteger(part)||part<0||Object.is(part,-0))throw gateError('invalid typed JSONB path');
@@ -57,6 +67,7 @@ function contextForJsonbPath(context,segments){
  });
 }
 function requireExplicitJsonbKey(env){
+ rejectProxy(env);
  let ring;
  try{ring=loadKeyring(env);}catch{throw gateError('explicit wrapped JSONB key unavailable');}
  const active=ring.activeByPurpose.get('jsonb');
@@ -75,9 +86,11 @@ function validateEnvelope(cipher){
     !canonicalSegment(p[2],12)||!canonicalSegment(p[3])||!canonicalSegment(p[4],16))throw gateError('authenticated v2 JSONB value required');
 }
 function plainObject(node){
+ rejectProxy(node);
  const proto=Object.getPrototypeOf(node);return proto===Object.prototype||proto===null;
 }
 function descriptorValue(node,key){
+ rejectProxy(node);
  const d=Object.getOwnPropertyDescriptor(node,key);
  if(!d||!d.enumerable||!Object.hasOwn(d,'value'))throw gateError('non-JSON object member');
  return d.value;
@@ -89,6 +102,7 @@ function keysOf(node){
  return keys;
 }
 function isMarker(node){
+ rejectProxy(node);
  if(!node||typeof node!=='object'||Array.isArray(node))return false;
  return keysOf(node).includes(MARKER);
 }
@@ -123,6 +137,7 @@ function transform(value,context,env,mode){
  const ensureKey=()=>{if(!keyChecked){context=validateContext(context);requireExplicitJsonbKey(env);keyChecked=true;}};
  let nodes=0;const active=new Set();
  function walk(node,path,classified=false){
+   rejectProxy(node);
    if(path.length>MAX_DEPTH||++nodes>MAX_NODES)throw gateError('JSONB structure exceeds strict limits');
    if(node===null||typeof node!=='object'){
      if(!classified)throw gateError('unclassified root JSONB scalar');
@@ -132,6 +147,7 @@ function transform(value,context,env,mode){
    active.add(node);
    try{
      if(Array.isArray(node)){
+       if(Object.getPrototypeOf(node)!==Array.prototype)throw gateError('non-JSON array prototype');
        const keys=Reflect.ownKeys(node);
        if(keys.length!==node.length+1||node.length>MAX_NODES)throw gateError('sparse or non-JSON array');
        const out=[];
@@ -166,6 +182,7 @@ function transform(value,context,env,mode){
  return walk(value,[]);
 }
 function ensureNoDeclarations(options){
+ rejectProxy(options);
  if(options&&Object.hasOwn(options,'encryptedPaths'))throw gateError('encrypted path declarations are not authentication');
 }
 // Do not let arbitrary object/proxy or crypto implementation errors leak
