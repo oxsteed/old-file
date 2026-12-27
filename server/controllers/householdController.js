@@ -6,6 +6,8 @@
 // Delegates never pay and never see payment internals: no household read
 // carries amounts, deposit state, or payout data.
 const pool = require('../db');
+const { userContactRead: contactRead } = require('../security/userContactRead');
+const { withTransaction } = require('../utils/transaction');
 const logger = require('../utils/logger');
 const { sendValidationError, sendError } = require('../utils/apiError');
 const { sendEmail } = require('../utils/email');
@@ -326,10 +328,10 @@ exports.inviteDelegation = async (req, res) => {
         return sendValidationError(res, { delegateUserId: 'Unknown delegate.' });
       }
       const { rows } = await pool.query(
-        'SELECT id, email FROM users WHERE id = $1 AND deleted_at IS NULL AND is_active = TRUE',
+        `SELECT id, ${contactRead.project(['email'])} FROM users WHERE id = $1 AND deleted_at IS NULL AND is_active = TRUE`,
         [delegateUserId],
       );
-      delegateUser = rows[0] || null;
+      delegateUser = contactRead.hydrate(rows[0], ['email']) || null;
       if (!delegateUser) return sendError(res, 404, 'Delegate not found', 'DELEGATE_NOT_FOUND');
     } else if (delegateEmail) {
       delegateUser = await resolveUserByEmail(pool, delegateEmail);
@@ -423,6 +425,8 @@ exports.listDelegations = async (req, res) => {
     const role = String(req.query.role || 'owner');
     let rows;
     if (role === 'delegate') {
+      const identity = await currentHouseholdContact(pool, userId);
+      if (!identity) return sendError(res, 403, 'Account is not available', 'NOT_INVITEE');
       // Wave 4, item 61/51: the selector and the booking picker need the
       // owner's display name, so join it the same way listInvitations does.
       const result = await pool.query(
@@ -430,10 +434,9 @@ exports.listDelegations = async (req, res) => {
                 u.preferred_currency AS owner_preferred_currency
            FROM household_delegations d
            JOIN users u ON u.id = d.owner_id
-          WHERE d.delegate_user_id = $1 OR lower(d.delegate_email) = (
-            SELECT lower(email) FROM users WHERE id = $1)
+          WHERE d.delegate_user_id = $1 OR (d.delegate_user_id IS NULL AND lower(d.delegate_email) = $2)
           ORDER BY d.created_at DESC`,
-        [userId],
+        [userId, verifiedHouseholdEmail(identity)],
       );
       rows = result.rows;
     } else {
@@ -474,15 +477,16 @@ exports.listInvitations = async (req, res) => {
   try {
     await markExpiredDelegations(pool);
     const userId = req.user.id;
+    const identity = await currentHouseholdContact(pool, userId);
+    if (!identity) return sendError(res, 403, 'Account is not available', 'NOT_INVITEE');
     const { rows } = await pool.query(
       `SELECT d.*, u.first_name AS owner_first_name, u.last_name AS owner_last_name
          FROM household_delegations d
          JOIN users u ON u.id = d.owner_id
         WHERE d.status = 'invited'
-          AND (d.delegate_user_id = $1 OR lower(d.delegate_email) = (
-            SELECT lower(email) FROM users WHERE id = $1))
+          AND (d.delegate_user_id = $1 OR (d.delegate_user_id IS NULL AND lower(d.delegate_email) = $2))
         ORDER BY d.created_at DESC`,
-      [userId],
+      [userId, verifiedHouseholdEmail(identity)],
     );
     res.json({
       invitations: rows.map((row) => ({
@@ -516,133 +520,89 @@ exports.getDelegation = async (req, res) => {
   }
 };
 
-// Shared accept write for acceptDelegation (by id) and
-// acceptDelegationByToken (by invite token): the atomic invited -> accepted
-// transition, activity, and owner notice. Returns the updated row or null
-// when the invite already closed (the caller maps that to a 409).
-async function acceptDelegationRow(row, userId) {
-  const updated = await pool.query(
-    `UPDATE household_delegations
-        SET status = 'accepted', accepted_at = NOW(),
+// Read current account identity. For mutations the same client holds a
+// shared lock through the invitation decision. A bound invite is identified
+// only by ID; an unbound email invite needs actual verified current email.
+async function currentHouseholdContact(client, userId, { lock = false } = {}) {
+  const { rows: [row] } = await client.query(
+    `SELECT id, email_verified, ${contactRead.project(['email'])} FROM users
+      WHERE id = $1 AND is_active = TRUE AND deleted_at IS NULL${lock ? ' FOR SHARE' : ''}`, [userId]);
+  return row || null;
+}
+function verifiedHouseholdEmail(row) {
+  if (!row || row.email_verified !== true) return null;
+  return String(contactRead.hydrate(row, ['email']).email || '').trim().toLowerCase() || null;
+}
+function isInvitee(row, userId, identity) {
+  if (!identity || String(row.owner_id) === String(userId)) return false;
+  if (row.delegate_user_id != null) return String(row.delegate_user_id) === String(userId);
+  const email = verifiedHouseholdEmail(identity);
+  return Boolean(email && String(row.delegate_email).toLowerCase() === email);
+}
+
+async function respondToDelegation(req, res, { token, decline = false } = {}) {
+  const userId = req.user.id;
+  const result = await withTransaction(pool, async (client) => {
+    const account = await currentHouseholdContact(client, userId, { lock: true });
+    const { rows: [row] } = await client.query(
+      token ? 'SELECT * FROM household_delegations WHERE invite_token = $1 FOR UPDATE'
+        : 'SELECT * FROM household_delegations WHERE id = $1 FOR UPDATE', [token || req.params.id]);
+    if (!row) return { error: [404, 'Delegation not found', 'DELEGATION_NOT_FOUND'] };
+    if (!isInvitee(row, userId, account)) return { error: [403, `Only the invited delegate can ${decline ? 'decline' : 'accept'}`, 'NOT_INVITEE'] };
+    if (!decline && row.status === 'accepted') return { error: [409, 'Already accepted', 'ALREADY_ACCEPTED'] };
+    if (row.status !== 'invited') return { error: [409, `This invitation is ${row.status}`, 'INVITATION_CLOSED'] };
+    const { rows: [updated] } = await client.query(decline
+      ? `UPDATE household_delegations SET status = 'declined', declined_at = NOW(), updated_at = NOW()
+         WHERE id = $1 AND status = 'invited' AND expires_at > NOW() RETURNING *`
+      : `UPDATE household_delegations SET status = 'accepted', accepted_at = NOW(),
             delegate_user_id = COALESCE(delegate_user_id, $2), updated_at = NOW()
-      WHERE id = $1 AND status = 'invited'
-      RETURNING *`,
-    [row.id, userId],
-  );
-  if (!updated.rows.length) return null;
-  // D-1990: one coordinator per household. An invite flagged
-  // isCoordinator takes the role on accept, clearing every other
-  // delegation's flag (standing or still invited) in the same flow,
-  // so accepting can never leave two coordinators. The invite itself
-  // does not clear the standing coordinator: a declined invite must
-  // not de-coordinate the household.
-  if (updated.rows[0].is_coordinator) {
-    await pool.query(
+         WHERE id = $1 AND status = 'invited' AND expires_at > NOW() RETURNING *`,
+      decline ? [row.id] : [row.id, userId]);
+    if (!updated) return { error: [409, 'This invitation is no longer open', 'INVITATION_CLOSED'] };
+    // D-1990: coordinator transfer follows acceptance in the same transaction.
+    if (!decline && updated.is_coordinator) await client.query(
       `UPDATE household_delegations SET is_coordinator = FALSE, coordinator_until = NULL, updated_at = NOW()
-        WHERE owner_id = $1 AND id <> $2 AND is_coordinator = TRUE`,
-      [row.owner_id, row.id],
-    );
-  }
-  await logActivity(pool, row.id, userId, 'accepted', { scopes: updated.rows[0].scopes });
-  await notifyHousehold({
-    userId: row.owner_id,
-    type: 'household_delegation_update',
-    body: 'A household delegate accepted your invitation.',
-    data: { delegationId: row.id },
-    actionUrl: '/household',
-    idempotencyKey: `household-delegation-accepted:${row.id}`,
+        WHERE owner_id = $1 AND id <> $2 AND is_coordinator = TRUE`, [row.owner_id, row.id]);
+    await logActivity(client, row.id, userId, decline ? 'declined' : 'accepted', decline ? {} : { scopes: updated.scopes });
+    return { updated, ownerId: row.owner_id };
+  }, 'household_delegation_response');
+  if (result.error) return sendError(res, ...result.error);
+  if (!decline) await notifyHousehold({
+    userId: result.ownerId, type: 'household_delegation_update', body: 'A household delegate accepted your invitation.',
+    data: { delegationId: result.updated.id }, actionUrl: '/household', idempotencyKey: `household-delegation-accepted:${result.updated.id}`,
   });
-  return updated.rows[0];
+  return res.json({ delegation: serializeDelegation(result.updated) });
 }
 
-async function callerEmail(userId) {
-  const { rows: me } = await pool.query('SELECT lower(email) AS email FROM users WHERE id = $1', [userId]);
-  return me[0] ? me[0].email : null;
-}
-
-function isInvitee(row, userId, myEmail) {
-  return (row.delegate_user_id && String(row.delegate_user_id) === String(userId))
-    || (myEmail && String(row.delegate_email).toLowerCase() === myEmail);
-}
-
-// Item 53: consent review — the delegate accepts the invite only after
-// seeing the scope preview (81); acceptance records when and how. A
-// second response is a 409, exactly like the recipient consent flow.
-exports.acceptDelegation = async (req, res) => {
+// Consent review and emailed invite use the same current identity gate.
+exports.acceptDelegation = async (req,res) => {
   try {
     await markExpiredDelegations(pool);
-    const row = await loadDelegation(req.params.id);
-    if (!row) return sendError(res, 404, 'Delegation not found', 'DELEGATION_NOT_FOUND');
-    const userId = req.user.id;
-    const myEmail = await callerEmail(userId);
-    if (!isInvitee(row, userId, myEmail)) return sendError(res, 403, 'Only the invited delegate can accept', 'NOT_INVITEE');
-    if (row.status === 'accepted') return sendError(res, 409, 'Already accepted', 'ALREADY_ACCEPTED');
-    if (row.status !== 'invited') {
-      return sendError(res, 409, `This invitation is ${row.status}`, 'INVITATION_CLOSED');
-    }
-    const updated = await acceptDelegationRow(row, userId);
-    if (!updated) return sendError(res, 409, 'This invitation is no longer open', 'INVITATION_CLOSED');
-    res.json({ delegation: serializeDelegation(updated) });
+    if (!isUuid(req.params.id)) return sendError(res,404,'Delegation not found','DELEGATION_NOT_FOUND');
+    return await respondToDelegation(req,res);
   } catch (err) {
-    logger.error('acceptDelegation error', { message: err.message });
-    res.status(500).json({ error: 'Failed to accept invitation.' });
+    logger.error('acceptDelegation error',{message:err.message});
+    return res.status(500).json({error:'Failed to accept invitation.'});
   }
 };
-
-// Item 52 (R28): accept from the emailed invite link. The token is the
-// delivery credential; the caller must still sign in as the invited
-// email (or the bound account), exactly like acceptDelegation — the
-// token alone never grants access to a stranger's account.
-exports.acceptDelegationByToken = async (req, res) => {
+exports.acceptDelegationByToken = async (req,res) => {
   try {
     await markExpiredDelegations(pool);
-    const token = String(req.body && req.body.token ? req.body.token : '').trim();
-    if (!token) return sendValidationError(res, { token: 'An invite token is required.' });
-    const { rows } = await pool.query(
-      'SELECT * FROM household_delegations WHERE invite_token = $1', [token],
-    );
-    const row = rows[0];
-    if (!row) return sendError(res, 404, 'Delegation not found', 'DELEGATION_NOT_FOUND');
-    const userId = req.user.id;
-    const myEmail = await callerEmail(userId);
-    if (!isInvitee(row, userId, myEmail)) return sendError(res, 403, 'Only the invited delegate can accept', 'NOT_INVITEE');
-    if (row.status === 'accepted') return sendError(res, 409, 'Already accepted', 'ALREADY_ACCEPTED');
-    if (row.status !== 'invited') {
-      return sendError(res, 409, `This invitation is ${row.status}`, 'INVITATION_CLOSED');
-    }
-    const updated = await acceptDelegationRow(row, userId);
-    if (!updated) return sendError(res, 409, 'This invitation is no longer open', 'INVITATION_CLOSED');
-    res.json({ delegation: serializeDelegation(updated) });
+    const token = String(req.body?.token || '').trim();
+    if (!token) return sendValidationError(res,{token:'An invite token is required.'});
+    return await respondToDelegation(req,res,{token});
   } catch (err) {
-    logger.error('acceptDelegationByToken error', { message: err.message });
-    res.status(500).json({ error: 'Failed to accept invitation.' });
+    logger.error('acceptDelegationByToken error',{message:err.message});
+    return res.status(500).json({error:'Failed to accept invitation.'});
   }
 };
-
-exports.declineDelegation = async (req, res) => {
+exports.declineDelegation = async (req,res) => {
   try {
-    const row = await loadDelegation(req.params.id);
-    if (!row) return sendError(res, 404, 'Delegation not found', 'DELEGATION_NOT_FOUND');
-    const userId = req.user.id;
-    const { rows: me } = await pool.query('SELECT lower(email) AS email FROM users WHERE id = $1', [userId]);
-    const myEmail = me[0] ? me[0].email : null;
-    const isInvitee = (row.delegate_user_id && String(row.delegate_user_id) === String(userId))
-      || (myEmail && String(row.delegate_email).toLowerCase() === myEmail);
-    if (!isInvitee) return sendError(res, 403, 'Only the invited delegate can decline', 'NOT_INVITEE');
-    if (row.status !== 'invited') {
-      return sendError(res, 409, `This invitation is ${row.status}`, 'INVITATION_CLOSED');
-    }
-    const updated = await pool.query(
-      `UPDATE household_delegations
-          SET status = 'declined', declined_at = NOW(), updated_at = NOW()
-        WHERE id = $1 AND status = 'invited' RETURNING *`,
-      [row.id],
-    );
-    await logActivity(pool, row.id, userId, 'declined', {});
-    res.json({ delegation: serializeDelegation(updated.rows[0]) });
+    if (!isUuid(req.params.id)) return sendError(res,404,'Delegation not found','DELEGATION_NOT_FOUND');
+    return await respondToDelegation(req,res,{decline:true});
   } catch (err) {
-    logger.error('declineDelegation error', { message: err.message });
-    res.status(500).json({ error: 'Failed to decline invitation.' });
+    logger.error('declineDelegation error',{message:err.message});
+    return res.status(500).json({error:'Failed to decline invitation.'});
   }
 };
 
