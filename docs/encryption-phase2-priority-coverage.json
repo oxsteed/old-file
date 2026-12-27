@@ -1,15 +1,15 @@
 {
-  "asOf": "2026-12-27T06:35:00Z",
+  "asOf": "2026-12-27T06:43:00Z",
   "verifiedDefault": "1573c4ecdaba62ae15b1d7aa5b5c4dee68e53e9e",
-  "referenceLocalWave": "ebcf76233",
+  "referenceLocalWave": "30cc480defdf2bd57abd6336bac6f7bccd9f79be",
   "registryDebtBaseline": 5613,
   "scope": "Only the four exact priority phase tags. Staging or proof does not count as encrypted production, historical data swept, plaintext retired or full writer/read coverage. Status no-stage-mapped means no prepared stage identified by this audit, not an assertion the field is used or should be encrypted unchanged.",
   "counts": {
     "phase2-address": {
       "total": 130,
-      "codeOrArchive": 9,
+      "codeOrArchive": 11,
       "proofOnly": 0,
-      "noStageMapped": 121
+      "noStageMapped": 119
     },
     "phase2-background": {
       "total": 7,
@@ -19,9 +19,9 @@
     },
     "phase2-payroll-payout": {
       "total": 27,
-      "codeOrArchive": 6,
+      "codeOrArchive": 8,
       "proofOnly": 0,
-      "noStageMapped": 21
+      "noStageMapped": 19
     },
     "phase2-identity-tax": {
       "total": 18,
@@ -628,12 +628,18 @@
     {
       "column": "public.payout_methods.bank_name",
       "phase": "phase2-payroll-payout",
-      "status": "no-stage-mapped"
+      "status": "staged-code",
+      "pr": "local wave14",
+      "reviewedRef": "b7d8a8e4e",
+      "note": "Exact typed nullable display metadata only; routing and primary behavior unchanged."
     },
     {
       "column": "public.payout_methods.routing_number_last_four",
       "phase": "phase2-payroll-payout",
-      "status": "no-stage-mapped"
+      "status": "staged-code",
+      "pr": "local wave14",
+      "reviewedRef": "b7d8a8e4e",
+      "note": "Exact typed nullable display metadata only; routing and primary behavior unchanged."
     },
     {
       "column": "public.payout_reconciliation.bank_amount_cents",
@@ -648,7 +654,10 @@
     {
       "column": "public.pending_registrations.address_line1",
       "phase": "phase2-address",
-      "status": "no-stage-mapped"
+      "status": "staged-code",
+      "pr": "local wave14",
+      "reviewedRef": "923f2147b",
+      "note": "Pre-account draft only; protected OTP scope and mutable token CAS; downstream user address separate."
     },
     {
       "column": "public.pending_registrations.hourly_rate",
@@ -658,7 +667,10 @@
     {
       "column": "public.pending_registrations.zip_code",
       "phase": "phase2-address",
-      "status": "no-stage-mapped"
+      "status": "staged-code",
+      "pr": "local wave14",
+      "reviewedRef": "923f2147b",
+      "note": "Pre-account draft only; protected OTP scope and mutable token CAS; downstream user address separate."
     },
     {
       "column": "public.platform_feature_licenses.license_number",
