@@ -38,6 +38,7 @@ const { withdrawOpenDraftsForGrant } = require('../services/access/grantReconcil
 // Group 12 Slice 3a (603): applicant documents reuse the staff-document
 // vault storage pattern — private prefix, signed-URL downloads only.
 const { uploadFile, getSignedDownloadUrl, deleteFile } = require('../utils/storage');
+const standardSignatureStorage=require('../services/franchiseStandardSignatureStorage');
 const franchiseDocumentStorage=require('../services/franchiseDocumentStorage');
 const franchiseDocumentEncryption=require('../security/franchiseApplicationDocumentEncryption');
 // Group 12 Slice 3e (625, D-326): policy change reminders — sent when a
@@ -11336,14 +11337,29 @@ async function removeFranchiseStandardWide(req, res) {
 // Group 12 Slice 3e (622, D-323): version acknowledgment — a territory
 // member acknowledges a standard's current version with a drawn
 // e-signature (PNG, reusing the SOP read-and-sign pattern). The
-// signature uploads through the existing upload path before the
-// transaction; the version must match the standard's current version
+// signature is reserved before the transaction and uploaded under its fence; the version must match the standard's current version
 // (409 otherwise), and re-acknowledging the same version returns the
 // existing row instead of a second one. Group 12 Slice 3e (625) wires
 // the policy-change reminder into the publish handlers below.
 const PNG_MAGIC = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 const MAX_SIGNATURE_BYTES = 2 * 1024 * 1024;
 
+// Identical audience and version checks used before reservation, under
+// transaction lock and after provider I/O. Existing applicant/stranger
+// existence-hiding responses and legal version policy are unchanged.
+async function loadStandardSignatureIntent(client,id,standardId,userId,version,lock=false){
+  const {rows:[application]}=await client.query(`SELECT id,applicant_user_id,owner_user_id FROM franchise_applications WHERE id=$1`,[id]);
+  const notFound={status:404,body:{error:'Franchise application not found.'}};
+  if(!application)return {error:notFound};
+  if(!await isTerritoryMember(client,id,userId)){
+    const associated=String(application.applicant_user_id)===String(userId)||String(application.owner_user_id)===String(userId);
+    return {error:associated?{status:403,body:{error:'Only territory members can acknowledge franchise standards.',code:'franchise_standard_acknowledge_not_member'}}:notFound};
+  }
+  const {rows:[standard]}=await client.query(`SELECT * FROM franchise_standards WHERE id=$1 AND (application_id IS NULL OR application_id=$2) ${lock?'FOR UPDATE':''}`,[standardId,id]);
+  if(!standard)return {error:{status:404,body:{error:'Franchise standard not found.',code:'standard_not_found'}}};
+  if(standard.version!==version)return {error:{status:409,body:{error:'That standard version changed; review the current version first.',code:'standard_version_conflict'}}};
+  return {standard};
+}
 async function acknowledgeFranchiseStandard(req, res) {
   const { id, standardId } = req.params;
   const version = Number.parseInt(req.body?.version, 10);
@@ -11360,50 +11376,26 @@ async function acknowledgeFranchiseStandard(req, res) {
     return res.status(400).json({ error: 'version is required.', code: 'standard_version_required' });
   }
   let signatureKey = null;
+  let reservation=null,refreshAfterRelease=false;
   try {
+    // Authorize before reserving, then repeat all checks under the existing
+    // writer transaction. Never create an object until the final locked
+    // version/replay checks and exact queue fence have succeeded.
+    const preflight=await loadStandardSignatureIntent(db,id,standardId,req.user?.id,version);
+    if(preflight.error)return res.status(preflight.error.status).json(preflight.error.body);
+    const replay=await db.query(`SELECT id FROM franchise_standard_acknowledgments
+          WHERE standard_id=$1 AND user_id=$2 AND version=$3`,[standardId,req.user.id,version]);
+    if(!replay.rows.length){
+      try{reservation=await standardSignatureStorage.reserve(req.user.id,standardId,version,req.file.buffer);}
+      catch{return res.status(503).json({error:'Signature upload failed.',code:'upload_failed'});}
+    }
     const client = await db.connect();
     try {
       await client.query('BEGIN');
-      const { rows: appRows } = await client.query(
-        `SELECT id, applicant_user_id, owner_user_id
-           FROM franchise_applications WHERE id = $1`,
-        [id]
-      );
-      if (!appRows.length) {
+      const intent=await loadStandardSignatureIntent(client,id,standardId,req.user?.id,version,true);
+      if(intent.error){
         await client.query('ROLLBACK');
-        return res.status(404).json({ error: 'Franchise application not found.' });
-      }
-      const application = appRows[0];
-      const isMember = await isTerritoryMember(client, id, req.user?.id);
-      if (!isMember) {
-        await client.query('ROLLBACK');
-        const isAssociated = String(application.applicant_user_id) === String(req.user?.id)
-          || String(application.owner_user_id) === String(req.user?.id);
-        if (isAssociated) {
-          return res.status(403).json({
-            error: 'Only territory members can acknowledge franchise standards.',
-            code: 'franchise_standard_acknowledge_not_member',
-          });
-        }
-        return res.status(404).json({ error: 'Franchise application not found.' });
-      }
-      const { rows: standardRows } = await client.query(
-        `SELECT * FROM franchise_standards
-          WHERE id = $1 AND (application_id IS NULL OR application_id = $2)
-          FOR UPDATE`,
-        [standardId, id]
-      );
-      if (!standardRows.length) {
-        await client.query('ROLLBACK');
-        return res.status(404).json({ error: 'Franchise standard not found.', code: 'standard_not_found' });
-      }
-      const standard = standardRows[0];
-      if (standard.version !== version) {
-        await client.query('ROLLBACK');
-        return res.status(409).json({
-          error: 'That standard version changed; review the current version first.',
-          code: 'standard_version_conflict',
-        });
+        return res.status(intent.error.status).json(intent.error.body);
       }
       await client.query(
         `SELECT pg_advisory_xact_lock(hashtextextended($1,0))`,
@@ -11421,22 +11413,22 @@ async function acknowledgeFranchiseStandard(req, res) {
         const detail = await fetchApplicantApplicationDetail(id, req.user?.id);
         return res.status(200).json(detail);
       }
-      // G12-A12 (D-657): the signature uploads only after the
-      // membership and version checks pass. Uploading first left the
-      // PNG in storage with no row whenever the request was then
-      // rejected (403/404/409) or the version was already acknowledged.
+      // G12-A12: no new put on immutable replay. The durable pre-put
+      // reservation fences cleanup even if INSERT/activity/COMMIT fail.
       try {
-        signatureKey = await uploadFile(
-          req.file.buffer,
-          `franchise-standards/signatures/${req.user.id}`,
-          `signature-standard${standardId}-v${version}.png`,
-          'image/png',
-        );
-        if (!signatureKey) throw new Error('empty signature key');
+        signatureKey=await standardSignatureStorage.put(client,reservation,req.file.buffer);
       } catch (uploadErr) {
         await client.query('ROLLBACK');
+        refreshAfterRelease=true;
         logger.error('Error uploading franchise standard signature', { id, standardId, err: uploadErr.message });
         return res.status(502).json({ error: 'Signature upload failed.', code: 'upload_failed' });
+      }
+      // Re-evaluate the same membership and open status after provider IO.
+      // The standard row remains locked; this adds no new eligibility rule.
+      const releaseIntent=await loadStandardSignatureIntent(client,id,standardId,req.user?.id,version,true);
+      if(releaseIntent.error){
+        await client.query('ROLLBACK');refreshAfterRelease=true;
+        return res.status(releaseIntent.error.status).json(releaseIntent.error.body);
       }
       await client.query(
         `INSERT INTO franchise_standard_acknowledgments
@@ -11454,8 +11446,10 @@ async function acknowledgeFranchiseStandard(req, res) {
       throw err;
     } finally {
       client.release();
+      if(refreshAfterRelease)await standardSignatureStorage.refresh(reservation);
     }
   } catch (err) {
+    await standardSignatureStorage.refresh(reservation);
     logger.error('Error acknowledging franchise standard', { id, standardId, err: err.message });
     return res.status(500).json({ error: 'Failed to acknowledge franchise standard.' });
   }

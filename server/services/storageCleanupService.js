@@ -162,6 +162,10 @@ function isFoodWalletProofKey(key) {
 function isFranchiseDocumentKey(key){return key.startsWith('franchise-documents/')||key.startsWith('private/encrypted-franchise-application-documents/');}
 
 async function stillReferenced(key, client = db) {
+  if(key.startsWith('franchise-standards/signatures/')){
+    const {rows}=await client.query('SELECT 1 FROM franchise_standard_acknowledgments WHERE signature_storage_key=$1 LIMIT 1',[key]);
+    if(rows.length)return true;
+  }
   if(key.startsWith('private/encrypted-restaurant-sop-signatures/')){
     const {rows}=await client.query('SELECT 1 FROM restaurant_sop_acknowledgements WHERE signature_encrypted_storage_key=$1 LIMIT 1',[key]);
     if(rows.length)return true;
@@ -259,7 +263,7 @@ async function processStorageDeletionQueue({ limit = 100 } = {}) {
   let deleted = 0; let kept = 0; let failed = 0;
   for (const row of rows) {
     try {
-      if (row.storage_key.startsWith('restaurant-support-cases/') || row.storage_key.startsWith('private/encrypted-restaurant-support-attachments/') || isCreditEvidenceKey(row.storage_key) || isStaffReservationKey(row.storage_key) || row.storage_key.startsWith('private/encrypted-restaurant-sop-signatures/') || isCareerResumeQueue(row.storage_key,row.reason) || resumeEncryption.isShadowKey(row.storage_key) || isAccessAttachmentKey(row.storage_key) || isFoodWalletProofKey(row.storage_key) || isFranchiseDocumentKey(row.storage_key)) {
+      if (row.storage_key.startsWith('restaurant-support-cases/') || row.storage_key.startsWith('private/encrypted-restaurant-support-attachments/') || isCreditEvidenceKey(row.storage_key) || isStaffReservationKey(row.storage_key) || row.storage_key.startsWith('private/encrypted-restaurant-sop-signatures/') || isCareerResumeQueue(row.storage_key,row.reason) || resumeEncryption.isShadowKey(row.storage_key) || isAccessAttachmentKey(row.storage_key) || isFoodWalletProofKey(row.storage_key) || isFranchiseDocumentKey(row.storage_key) || row.storage_key.startsWith('franchise-standards/signatures/')) {
         const outcome = await processFencedUploadReservation(row);
         if (outcome === 'kept') kept += 1;
         if (outcome === 'deleted') deleted += 1;
