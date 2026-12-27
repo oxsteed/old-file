@@ -1,4 +1,5 @@
 'use strict';
+const primaryMessageEncryption = require('../security/primaryMessageContentEncryption');
 
 // Slice C (msg 26): delivery of scheduled messages. Claimed with
 // FOR UPDATE SKIP LOCKED inside one transaction per sweep, so several
@@ -86,12 +87,7 @@ async function deliverOne(client, row) {
   const attachments = Array.isArray(row.attachments) ? row.attachments : [];
   const messageType = attachments.length > 0 && !content ? 'attachment' : 'text';
 
-  const inserted = await client.query(
-    `INSERT INTO messages (conversation_id, sender_id, content, message_type, attachments, metadata, client_message_id)
-     VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7)
-     ON CONFLICT (conversation_id, client_message_id)
-     WHERE client_message_id IS NOT NULL DO NOTHING
-     RETURNING *`,
+  const inserted = await primaryMessageEncryption.insertMessage(client, 'scheduledFull', true,
     [row.conversation_id, row.sender_id, content, messageType,
       JSON.stringify(attachments), JSON.stringify(metadata), row.client_message_id],
   );
@@ -101,10 +97,10 @@ async function deliverOne(client, row) {
     // A previous pass inserted the message but crashed before marking the
     // row sent: adopt the existing row instead of sending a duplicate.
     const replay = await client.query(
-      `SELECT * FROM messages WHERE conversation_id = $1 AND client_message_id = $2`,
+      `SELECT ${primaryMessageEncryption.fullProjection()} FROM messages WHERE conversation_id = $1 AND client_message_id = $2`,
       [row.conversation_id, row.client_message_id],
     );
-    message = replay.rows[0] || null;
+    message = replay.rows[0] ? primaryMessageEncryption.present(replay.rows[0], row.conversation_id) : null;
     if (!message) throw new Error('Failed to create scheduled message');
   }
 

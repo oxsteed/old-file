@@ -1,3 +1,4 @@
+const primaryMessageEncryption = require('../security/primaryMessageContentEncryption');
 const {userContactRead: contactRead}=require('../security/userContactRead');
 const guestMessageEncryption = require('../security/guestProfileMessageEncryption');
 const { SUPPORT_PROMPT, FINANCIAL_GUIDE, HANDOFF_MARKER, GUIDE_REVISION, buildSupportPrompt } = require('../services/assistantGuide');
@@ -983,25 +984,19 @@ exports.profileChatMessage = async (req, res, next) => {
       if (!content) throw new AppError('Empty message', 400, 'validation_failed', { content: 'Message cannot be empty' });
 
       const { message, replayed } = await withTransaction(pool, async (client) => {
-        const insertedMessage = await client.query(
-        `INSERT INTO messages (conversation_id, sender_id, content, client_message_id)
-         VALUES ($1, $2, $3, $4)
-         ON CONFLICT (conversation_id, client_message_id)
-         WHERE client_message_id IS NOT NULL
-         DO NOTHING
-         RETURNING *`,
+        const insertedMessage = await primaryMessageEncryption.insertMessage(client, 'guestKeyedFull', true,
           [conversationId, userId, content, clientMessageId]
         );
         let message = insertedMessage.rows[0];
         const replayed = !message && Boolean(clientMessageId);
         if (replayed) {
           const existingMessage = await client.query(
-          `SELECT * FROM messages
+          `SELECT ${primaryMessageEncryption.fullProjection()} FROM messages
            WHERE conversation_id = $1 AND client_message_id = $2
            LIMIT 1`,
           [conversationId, clientMessageId]
           );
-          message = existingMessage.rows[0];
+          message = existingMessage.rows[0] ? primaryMessageEncryption.present(existingMessage.rows[0], conversationId) : undefined;
           if (!message) {
             throw new AppError('Message retry could not be resolved', 409, 'idempotency_conflict');
           }
@@ -1746,10 +1741,7 @@ exports.claimGuestProfileChatSessions = async (req, res, next) => {
             : `Helper reply from guest inquiry:`;
           const content = `${prefix}\n${String(msg.message || '').trim()}`.slice(0, 10000);
           if (!content.trim()) continue;
-          const { rows: insertedMessages } = await client.query(
-            `INSERT INTO messages (conversation_id, sender_id, content, message_type)
-             VALUES ($1, $2, $3, 'text')
-             RETURNING id`,
+          const { rows: insertedMessages } = await primaryMessageEncryption.insertMessage(client, 'claimedTextId', true,
             [conversationId, senderId, content]
           );
           lastMessageId = insertedMessages[0]?.id || lastMessageId;

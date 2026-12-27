@@ -1,4 +1,5 @@
 'use strict';
+const primaryMessageEncryption = require('../security/primaryMessageContentEncryption');
 
 // Slice H (items 71-80): notification preferences, DND, away auto-reply,
 // presence last-seen, reply-time stats, and the outbox delivery gate.
@@ -468,9 +469,7 @@ async function maybeSendAwayAutoReply({
     );
     if (!logResult.rows.length) return null;
     const logId = logResult.rows[0].id;
-    const messageResult = await client.query(
-      `INSERT INTO messages (conversation_id, sender_id, content, message_type)
-         VALUES ($1, $2, $3, 'text') RETURNING *`,
+    const messageResult = await primaryMessageEncryption.insertMessage(client, 'awayFull', true,
       [conversationId, awayUserId, text]
     );
     const message = messageResult.rows[0];

@@ -1,4 +1,5 @@
 'use strict';
+const primaryMessageEncryption = require('../security/primaryMessageContentEncryption');
 
 /**
  * Slice E (message page, items 41-50): money-and-booking context for a
@@ -573,22 +574,17 @@ async function requestTip(req, res, next) {
     // Message dedupe binds kind + user + conversation + raw key, so
     // a payment request reusing the raw key posts its own card.
     const clientMessageId = chatRequestMessageClientId('tip', userId, conversationId, rawKey);
-    const { rows: msgRows } = await pool.query(
-      `INSERT INTO messages (conversation_id, sender_id, content, message_type, client_message_id)
-       VALUES ($1, $2, $3, 'text', $4)
-       ON CONFLICT (conversation_id, client_message_id)
-       WHERE client_message_id IS NOT NULL DO NOTHING
-       RETURNING *`,
+    const { rows: msgRows } = await primaryMessageEncryption.insertMessage(pool, 'artifact', false,
       [conversationId, userId, content, clientMessageId],
     );
     let message = msgRows[0] || null;
     const messageInserted = Boolean(message);
     if (!message) {
       const { rows: replay } = await pool.query(
-        'SELECT * FROM messages WHERE conversation_id = $1 AND client_message_id = $2',
+        `SELECT ${primaryMessageEncryption.fullProjection()} FROM messages WHERE conversation_id = $1 AND client_message_id = $2`,
         [conversationId, clientMessageId],
       );
-      message = replay.rows[0] || null;
+      message = replay.rows[0] ? primaryMessageEncryption.present(replay.rows[0], conversationId) : null;
     }
     if (message) {
       await pool.query(

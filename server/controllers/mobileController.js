@@ -1,5 +1,7 @@
 const { userContactRead: contactRead, authUserProjection } = require('../security/userContactRead');
 const pool = require('../db');
+const { businessHelperPartySql, businessMessageScopeSql } = require('../services/businessMemberScope');
+const primaryMessageEncryption = require('../security/primaryMessageContentEncryption');
 const AppError = require('../utils/appError');
 const promoRedemption = require('../services/promoRedemptionService');
 const {
@@ -74,6 +76,20 @@ async function safeQuery(sql, params = [], fallback = []) {
   } catch (err) {
     return fallback;
   }
+}
+
+// The legacy summary treats missing optional tables as empty. A strict
+// body query must instead fail explicitly on unavailable ciphertext,
+// schema or scope, never return a misleading empty preview collection.
+async function readMobileMessagePreviews(sql, params) {
+  if (!primaryMessageEncryption.READ_PRIMARY_MESSAGES) return safeQuery(sql, params);
+  const { rows } = await pool.query(sql, params);
+  return rows.map(row => {
+    const latest = row._body_latest_row;
+    if (latest === undefined) throw primaryMessageEncryption.failure();
+    const lastMessage = latest === null ? null : primaryMessageEncryption.readBody(latest,row.id,'latest');
+    return { ...primaryMessageEncryption.stripInternal(row), last_message: lastMessage };
+  });
 }
 
 function firstNumber(rows, key, fallback = 0) {
@@ -1193,21 +1209,21 @@ exports.getFeed = async (req, res, next) => {
           LIMIT 5`,
         [userId]
       ),
-      safeQuery(
+      readMobileMessagePreviews(
         `SELECT c.id, c.job_id, c.status, c.last_message_at, j.title AS job_title,
-                lm.content AS last_message,
+                ${primaryMessageEncryption.READ_PRIMARY_MESSAGES ? 'to_jsonb(lm) AS _body_latest_row' : 'lm.content AS last_message'},
                 COUNT(um.id) FILTER (WHERE um.is_read = FALSE AND um.sender_id <> $1) AS unread_count
            FROM conversations c
            LEFT JOIN jobs j ON j.id = c.job_id
            LEFT JOIN LATERAL (
-             SELECT content FROM messages m
-              WHERE m.conversation_id = c.id
+             SELECT ${primaryMessageEncryption.READ_PRIMARY_MESSAGES ? primaryMessageEncryption.bodyProjection('m','latest') : 'content'} FROM messages m
+              WHERE m.conversation_id = c.id AND m.deleted_at IS NULL
               ORDER BY m.created_at DESC
               LIMIT 1
            ) lm ON TRUE
            LEFT JOIN messages um ON um.conversation_id = c.id
-          WHERE c.customer_id = $1 OR c.helper_id = $1
-          GROUP BY c.id, j.title, lm.content
+          WHERE (c.customer_id = $1 OR ${businessHelperPartySql({ alias: 'c', userParam: '$1', action: 'view' })})
+          GROUP BY c.id, j.title, ${primaryMessageEncryption.READ_PRIMARY_MESSAGES ? 'to_jsonb(lm)' : 'lm.content'}
           ORDER BY COALESCE(c.last_message_at, c.created_at) DESC
           LIMIT 6`,
         [userId]
@@ -1495,17 +1511,18 @@ exports.getBusinessMobileSummary = async (req, res, next) => {
           LIMIT 10`,
         [businessId]
       ),
-      safeQuery(
+      readMobileMessagePreviews(
         `SELECT c.id, c.last_message_at, c.status,
                 COUNT(m.id) FILTER (WHERE m.is_read = FALSE AND m.sender_id <> $2) AS unread_count,
-                lm.content AS last_message
+                ${primaryMessageEncryption.READ_PRIMARY_MESSAGES ? 'to_jsonb(lm) AS _body_latest_row' : 'lm.content AS last_message'}
            FROM conversations c
            LEFT JOIN LATERAL (
-             SELECT content FROM messages WHERE conversation_id = c.id ORDER BY created_at DESC LIMIT 1
+             SELECT ${primaryMessageEncryption.READ_PRIMARY_MESSAGES ? primaryMessageEncryption.bodyProjection('','latest') : 'content'} FROM messages WHERE conversation_id = c.id AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 1
            ) lm ON TRUE
            LEFT JOIN messages m ON m.conversation_id = c.id
           WHERE c.business_id = $1
-          GROUP BY c.id, lm.content
+            AND (c.customer_id = $2 OR ${businessMessageScopeSql({ businessExpr: 'c.business_id', helperExpr: 'c.helper_id', userParam: '$2', action: 'view' })})
+          GROUP BY c.id, ${primaryMessageEncryption.READ_PRIMARY_MESSAGES ? 'to_jsonb(lm)' : 'lm.content'}
           ORDER BY COALESCE(c.last_message_at, c.created_at) DESC
           LIMIT 10`,
         [businessId, req.user.id]

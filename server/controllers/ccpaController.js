@@ -1,3 +1,4 @@
+const primaryMessageEncryption = require('../security/primaryMessageContentEncryption');
 const {userContactRead:contactRead}=require('../security/userContactRead');
 const ccpaContact=[{alias:'u',prefix:'subject',fields:{email:'user_email'},deleted:'null'}];
 // CCPA Data Request Controller - Privacy Rights Management
@@ -701,6 +702,7 @@ async function compileUserData(userId, requestType) {
     const userData = {};
 
     if (requestType === 'access' || requestType === 'deletion') {
+      if (primaryMessageEncryption.READ_PRIMARY_MESSAGES) throw new AppError('Message export is temporarily unavailable', 503, 'primary_message_export_unavailable');
       // Profile data — allowlist projection, never SELECT * (ADM-045)
       const userResult = await pool.query(
         `SELECT ${contactRead.encrypted?USER_PROFILE_EXPORT_COLUMNS.filter(f=>!['email','phone'].includes(f)).concat(contactRead.project(['email','phone'])).join(', '):USER_PROFILE_EXPORT_COLUMNS.join(', ')} FROM users WHERE id = $1`,

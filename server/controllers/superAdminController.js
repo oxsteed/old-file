@@ -1,3 +1,4 @@
+const primaryMessageEncryption = require('../security/primaryMessageContentEncryption');
 const { userContactRead: contactRead } = require('../security/userContactRead');
 const { reinstateStrictUserContact } = require('../security/userContactRestoration');
 const db = require('../db');
@@ -4278,13 +4279,7 @@ exports.sendAdminMessage = async (req, res) => {
       if (!conversationId) throw new Error('Failed to resolve admin conversation');
 
       // Insert the message
-      const result = await client.query(`
-        INSERT INTO messages (conversation_id, sender_id, content, message_type, client_message_id)
-        VALUES ($1, $2, $3, 'system', $4)
-        ON CONFLICT (conversation_id, client_message_id)
-        WHERE client_message_id IS NOT NULL DO NOTHING
-        RETURNING id, created_at
-      `, [conversationId, adminId, content.trim(), clientMessageId]);
+      const result = await primaryMessageEncryption.insertMessage(client, 'systemKeyedIdTime', true, [conversationId, adminId, content.trim(), clientMessageId]);
       msgRows = result.rows;
       replayed = !msgRows[0] && Boolean(clientMessageId);
       if (!msgRows[0] && clientMessageId) {

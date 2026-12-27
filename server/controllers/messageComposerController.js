@@ -1,4 +1,5 @@
 'use strict';
+const primaryMessageEncryption = require('../security/primaryMessageContentEncryption');
 
 // Slice C (msg 26/27/28): message templates, scheduled messages, @mention
 // members, and live-location updates for the message composer. Every route
@@ -343,10 +344,10 @@ async function updateLocation(req, res, next) {
         location: { ...metadata.location, live: false },
       };
       const updated = await pool.query(
-        'UPDATE messages SET metadata = $1::jsonb WHERE id = $2 RETURNING *',
+        `UPDATE messages SET metadata = $1::jsonb WHERE id = $2 RETURNING ${primaryMessageEncryption.fullProjection()}`,
         [JSON.stringify(nextMetadata), messageId],
       );
-      return res.json(updated.rows[0]);
+      return res.json(primaryMessageEncryption.present(updated.rows[0],conversationId));
     }
     if (!liveUntil || liveUntil.getTime() <= Date.now()) {
       return res.status(409).json({ error: 'Live location share has expired' });
@@ -362,10 +363,10 @@ async function updateLocation(req, res, next) {
       location: { ...metadata.location, latitude, longitude },
     };
     const updated = await pool.query(
-      'UPDATE messages SET metadata = $1::jsonb WHERE id = $2 RETURNING *',
+      `UPDATE messages SET metadata = $1::jsonb WHERE id = $2 RETURNING ${primaryMessageEncryption.fullProjection()}`,
       [JSON.stringify(nextMetadata), messageId],
     );
-    res.json(updated.rows[0]);
+    res.json(primaryMessageEncryption.present(updated.rows[0],conversationId));
   } catch (err) { next(err); }
 }
 
