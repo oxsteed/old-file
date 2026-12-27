@@ -1,0 +1,989 @@
+{
+  "asOf": "2026-12-27T05:05:00Z",
+  "verifiedDefault": "a98ea147ffd556b1358ff1c4d4d32b6bc1f707a3",
+  "referenceLocalWave": "272913b21317f8c349a6057ae2e75ed391cb6587",
+  "registryDebtBaseline": 5613,
+  "scope": "Only the four exact priority phase tags. Staging or proof does not count as encrypted production, historical data swept, plaintext retired or full writer/read coverage. Status no-stage-mapped means no prepared stage identified by this audit, not an assertion the field is used or should be encrypted unchanged.",
+  "counts": {
+    "phase2-address": {
+      "total": 130,
+      "codeOrArchive": 2,
+      "proofOnly": 0,
+      "noStageMapped": 128
+    },
+    "phase2-background": {
+      "total": 7,
+      "codeOrArchive": 7,
+      "proofOnly": 0,
+      "noStageMapped": 0
+    },
+    "phase2-payroll-payout": {
+      "total": 27,
+      "codeOrArchive": 5,
+      "proofOnly": 0,
+      "noStageMapped": 22
+    },
+    "phase2-identity-tax": {
+      "total": 18,
+      "codeOrArchive": 4,
+      "proofOnly": 4,
+      "noStageMapped": 10
+    }
+  },
+  "fields": [
+    {
+      "column": "public.admin_activity_log.ip_address",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.admin_audit_log.ip_address",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.admin_conversation_access_log.ip_address",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.admin_search_log.ip_address",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.admin_user_action_log.ip_address",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.affiliate_clicks.ip_address",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.appointments.address_unit",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.appointments.location_address",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.appointments.location_lat",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.appointments.location_lng",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.background_checks.checkr_candidate_id",
+      "phase": "phase2-background",
+      "status": "code-on-default-source-off",
+      "pr": "#1512",
+      "reviewedRef": "a98ea147"
+    },
+    {
+      "column": "public.background_checks.checkr_invitation_id",
+      "phase": "phase2-background",
+      "status": "code-on-default-source-off",
+      "pr": "#1512",
+      "reviewedRef": "a98ea147"
+    },
+    {
+      "column": "public.background_checks.checkr_report_id",
+      "phase": "phase2-background",
+      "status": "code-on-default-source-off",
+      "pr": "#1512",
+      "reviewedRef": "a98ea147"
+    },
+    {
+      "column": "public.business_access_code_redemptions.ip_address",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.business_audit_log.ip_address",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.business_clients.address_line",
+      "phase": "phase2-address",
+      "status": "staged-code",
+      "pr": "#1492",
+      "reviewedRef": "023768f6e"
+    },
+    {
+      "column": "public.business_clients.postal_code",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.business_members.hourly_wage_cents",
+      "phase": "phase2-payroll-payout",
+      "status": "staged-code",
+      "pr": "#1506",
+      "reviewedRef": "e3a9f54f9"
+    },
+    {
+      "column": "public.business_members.pay_rate_cents",
+      "phase": "phase2-payroll-payout",
+      "status": "staged-code",
+      "pr": "#1506",
+      "reviewedRef": "e3a9f54f9"
+    },
+    {
+      "column": "public.business_service_locations.address_city",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.business_service_locations.address_state",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.business_service_locations.address_street",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.business_service_locations.address_zip",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.business_services.region_postal_prefixes",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.business_staff_shift_versions.hourly_wage_cents",
+      "phase": "phase2-payroll-payout",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.businesses.address_city",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.businesses.address_state",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.businesses.address_street",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.businesses.address_zip",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.businesses.ein",
+      "phase": "phase2-identity-tax",
+      "status": "proof-only",
+      "pr": "#1493",
+      "reviewedRef": "efa3aa37a"
+    },
+    {
+      "column": "public.businesses.service_lat",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.businesses.service_lng",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.career_offers.compensation",
+      "phase": "phase2-payroll-payout",
+      "status": "staged-code",
+      "pr": "#1525",
+      "reviewedRef": "a20acac64"
+    },
+    {
+      "column": "public.career_openings.background_check_package",
+      "phase": "phase2-background",
+      "status": "staged-code",
+      "pr": "#1496",
+      "reviewedRef": "69de7686d"
+    },
+    {
+      "column": "public.career_openings.background_check_reason",
+      "phase": "phase2-background",
+      "status": "staged-code",
+      "pr": "#1496",
+      "reviewedRef": "69de7686d"
+    },
+    {
+      "column": "public.career_openings.compensation_max",
+      "phase": "phase2-payroll-payout",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.career_openings.compensation_min",
+      "phase": "phase2-payroll-payout",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.credit_bank_payout_instructions.bank_reference",
+      "phase": "phase2-payroll-payout",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.credit_payout_destinations.bank_code",
+      "phase": "phase2-payroll-payout",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.credit_payout_destinations.bank_name",
+      "phase": "phase2-payroll-payout",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.credit_sanctions_custom_entries.birth_dates",
+      "phase": "phase2-identity-tax",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.credit_sanctions_list_entries.birth_dates",
+      "phase": "phase2-identity-tax",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.credit_sanctions_screening_matches.birth_dates",
+      "phase": "phase2-identity-tax",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.credit_saved_payment_methods.bank_name",
+      "phase": "phase2-payroll-payout",
+      "status": "staged-code",
+      "pr": "#1513",
+      "reviewedRef": "b0bc90235"
+    },
+    {
+      "column": "public.credit_stations.address",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.credit_stations.latitude",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.credit_stations.longitude",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.customer_policy_acceptance.ip_address",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.customer_saved_locations.address",
+      "phase": "phase2-address",
+      "status": "staged-code",
+      "pr": "#1484 in #1521",
+      "reviewedRef": "055cc5306"
+    },
+    {
+      "column": "public.delivery_geofences.center_lat",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.delivery_geofences.center_lng",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.delivery_job_stops.address",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.delivery_job_stops.lat",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.delivery_job_stops.lng",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.delivery_jobs.destination_address",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.delivery_jobs.destination_lat",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.delivery_jobs.destination_lng",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.delivery_jobs.origin_address",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.delivery_jobs.origin_lat",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.delivery_jobs.origin_lng",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.delivery_location_points.latitude",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.delivery_location_points.longitude",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.delivery_orders.delivery_address",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.delivery_vehicles.plate",
+      "phase": "phase2-identity-tax",
+      "status": "proof-only",
+      "pr": "#1516",
+      "reviewedRef": "b13849a82"
+    },
+    {
+      "column": "public.direct_customer_locations.address_line1",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.direct_customer_locations.address_line2",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.direct_customer_locations.postal_code",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.direct_geocode_cache.lat",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.direct_geocode_cache.lng",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.direct_geocode_cache.zip_code",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.direct_quote_lookup_challenges.zip_code",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.direct_service_areas.anchor_lat",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.direct_service_areas.anchor_lng",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.discover_search_alerts.last_signature",
+      "phase": "phase2-identity-tax",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.discover_search_alerts.lat",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.discover_search_alerts.lng",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.discover_search_log.lat",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.discover_search_log.lng",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.food_restaurants.address_city",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.food_restaurants.address_state",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.food_restaurants.address_street",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.food_restaurants.address_zip",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.food_restaurants.latitude",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.food_restaurants.longitude",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.franchise_standard_acknowledgments.signature_storage_key",
+      "phase": "phase2-identity-tax",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.geo_postal_centroids.lat",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.geo_postal_centroids.lng",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.geo_postal_centroids.postal_code",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.growth_clusters.postal_refs",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.helper_profiles.hourly_rate_max",
+      "phase": "phase2-payroll-payout",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.helper_profiles.hourly_rate_min",
+      "phase": "phase2-payroll-payout",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.helper_profiles.service_lat",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.helper_profiles.service_lng",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.jobs.address_revealed_to",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.jobs.location_address",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.jobs.location_approx_lat",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.jobs.location_approx_lng",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.jobs.location_lat",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.jobs.location_lng",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.legal_audit_log.ip_address",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.lender_agreement_signatures.ip_address",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.lender_profiles.stripe_bank_payment_method_id",
+      "phase": "phase2-payroll-payout",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.login_agreements.ip_address",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.logistics_audit_log.ip_address",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.marketplace_orders.shipping_address",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.markets.zip_codes",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.msg_media_scan_records.signature",
+      "phase": "phase2-identity-tax",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.oxsteed_credit_cards.shipping_address",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.password_reset_attempts.ip_address",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.payout_methods.bank_name",
+      "phase": "phase2-payroll-payout",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.payout_methods.routing_number_last_four",
+      "phase": "phase2-payroll-payout",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.payout_reconciliation.bank_amount_cents",
+      "phase": "phase2-payroll-payout",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.payout_reconciliation.bank_reference",
+      "phase": "phase2-payroll-payout",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.pending_registrations.address_line1",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.pending_registrations.hourly_rate",
+      "phase": "phase2-payroll-payout",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.pending_registrations.zip_code",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.platform_feature_licenses.license_number",
+      "phase": "phase2-identity-tax",
+      "status": "staged-code",
+      "pr": "#1497",
+      "reviewedRef": "a49e4720e"
+    },
+    {
+      "column": "public.pooled_order_participants.destination_address",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.product_reviews.reviewer_ip_address",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.properties.address",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.properties.address_city",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.properties.address_state",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.properties.address_zip",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.property_vendors.license_number",
+      "phase": "phase2-identity-tax",
+      "status": "code-on-default-source-off",
+      "pr": "#1512",
+      "reviewedRef": "a98ea147"
+    },
+    {
+      "column": "public.prospect_businesses.postal_code",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.purchase_orders.destination_address",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.quote_requests.service_address",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.quote_requests.service_zip_code",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.restaurant_location_memberships.pay_rate_cents",
+      "phase": "phase2-payroll-payout",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.restaurant_locations.address_city",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.restaurant_locations.address_state",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.restaurant_locations.address_street",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.restaurant_locations.address_zip",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.restaurant_locations.latitude",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.restaurant_locations.longitude",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.restaurant_pay_run_lines.doubletime_wages_cents",
+      "phase": "phase2-payroll-payout",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.restaurant_pay_run_lines.hourly_wage_cents",
+      "phase": "phase2-payroll-payout",
+      "status": "staged-code",
+      "pr": "#1489",
+      "reviewedRef": "5cf8af247"
+    },
+    {
+      "column": "public.restaurant_pay_run_lines.overtime_wages_cents",
+      "phase": "phase2-payroll-payout",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.restaurant_pay_run_lines.regular_wages_cents",
+      "phase": "phase2-payroll-payout",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.restaurant_pay_run_lines.wages_cents",
+      "phase": "phase2-payroll-payout",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.restaurant_runner_location_pings.latitude",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.restaurant_runner_location_pings.longitude",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.restaurant_runner_tasks.last_latitude",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.restaurant_runner_tasks.last_longitude",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.restaurant_sop_acknowledgements.signature_storage_key",
+      "phase": "phase2-identity-tax",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.safety_sos_events.lat",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.safety_sos_events.lng",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.security_audit_log.ip_address",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.sessions.ip_address",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.supplier_profiles.address",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.support_agent_hiring_profiles.compensation_summary",
+      "phase": "phase2-payroll-payout",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.tool_rental_terms_acceptance.ip_address",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.tool_rentals.hourly_rate",
+      "phase": "phase2-payroll-payout",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.tool_rentals.location_lat",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.tool_rentals.location_lng",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.trades_diagnostic_requests.service_address",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.two_factor_audit_log.ip_address",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.user_homes.address",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.user_homes.lat",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.user_homes.lng",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.user_impersonation_log.ip_address",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.user_legal_acceptances.ip_address",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.user_legal_acceptances.signature_first_name",
+      "phase": "phase2-identity-tax",
+      "status": "staged-code",
+      "pr": "#1502",
+      "reviewedRef": "2e707b407"
+    },
+    {
+      "column": "public.user_legal_acceptances.signature_last_name",
+      "phase": "phase2-identity-tax",
+      "status": "staged-code",
+      "pr": "#1502",
+      "reviewedRef": "2e707b407"
+    },
+    {
+      "column": "public.user_login_history.ip_address",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.user_skills.hourly_rate",
+      "phase": "phase2-payroll-payout",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.users.address_line1",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.users.address_line2",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.users.background_check_id",
+      "phase": "phase2-background",
+      "status": "archive-stage",
+      "pr": "#1491",
+      "reviewedRef": "30f3fd0ae"
+    },
+    {
+      "column": "public.users.background_check_report_id",
+      "phase": "phase2-background",
+      "status": "archive-stage",
+      "pr": "#1491",
+      "reviewedRef": "30f3fd0ae"
+    },
+    {
+      "column": "public.users.latitude",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.users.longitude",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.users.zip_code",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.verify_identities.birth_year",
+      "phase": "phase2-identity-tax",
+      "status": "proof-only",
+      "pr": "#1524 + recovery transfer repair",
+      "reviewedRef": "e01776a8c"
+    },
+    {
+      "column": "public.w9_records.address",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.w9_records.ip_address",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.w9_records.signature_data",
+      "phase": "phase2-identity-tax",
+      "status": "proof-only",
+      "pr": "#1520",
+      "reviewedRef": "0149f85de"
+    },
+    {
+      "column": "public.waitlist.zip_code",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.warehouses.address",
+      "phase": "phase2-address",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.work_agreement_change_orders.decider_signature_data",
+      "phase": "phase2-identity-tax",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.work_agreement_change_orders.proposer_signature_data",
+      "phase": "phase2-identity-tax",
+      "status": "no-stage-mapped"
+    },
+    {
+      "column": "public.work_agreement_signatures.signature_data",
+      "phase": "phase2-identity-tax",
+      "status": "no-stage-mapped"
+    }
+  ]
+}
