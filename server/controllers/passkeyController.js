@@ -1,4 +1,5 @@
 'use strict';
+const { userContactRead: contactRead } = require('../security/userContactRead');
 
 const { bodyTokens } = require('../utils/authCookies');
 const { insertSession, setIssuedSessionCookies } = require('../utils/sessionIssuance');
@@ -82,12 +83,12 @@ async function consumeChallenge(userId, purpose, challenge) {
 
 async function getAdmin(userId) {
   const { rows } = await db.query(
-    `SELECT id, first_name, last_name, email, role, is_active, totp_enabled
+    `SELECT id, first_name, last_name, ${contactRead.project(['email'])}, role, is_active, totp_enabled
      FROM users WHERE id = $1 AND role IN ('admin', 'super_admin')
        AND deleted_at IS NULL`,
     [userId]
   );
-  return rows[0] || null;
+  return contactRead.hydrate(rows[0], ['email']) || null;
 }
 
 async function listPasskeys(req, res, next) {

@@ -1,4 +1,6 @@
 'use strict';
+const {userContactRead:contactRead}=require('../security/userContactRead');
+const ACTOR_CONTACT=[{alias:'u',prefix:'actor',fields:{email:'email'},deleted:'null'}];
 
 // Item 28 (Emile, 2026-12-13): admin country block, allowlist model.
 // Only countries an admin has opened are reachable; every other country is
@@ -237,13 +239,13 @@ function invalidateCache() {
 async function listCountries() {
   const { rows } = await db.query(
     `SELECT ca.country_code, ca.is_open, ca.reason, ca.updated_at,
-            ca.updated_by, u.first_name, u.last_name, u.email
+            ca.updated_by, u.first_name, u.last_name, ${contactRead.encrypted?contactRead.projectJoined(ACTOR_CONTACT):'u.email'}
        FROM country_access ca
        LEFT JOIN users u ON u.id = ca.updated_by
       ORDER BY ca.country_code`
   );
   const stored = Object.create(null);
-  for (const row of rows) stored[row.country_code] = row;
+  for (const row of rows) stored[row.country_code] = contactRead.hydrateJoined(row,ACTOR_CONTACT);
 
   const toEntry = (code) => {
     const row = stored[code];
@@ -274,14 +276,14 @@ async function listAudit(limit = 50) {
   const bounded = Math.min(Math.max(Number.parseInt(limit, 10) || 50, 1), 200);
   const { rows } = await db.query(
     `SELECT a.id, a.country_code, a.action, a.previous_is_open, a.reason,
-            a.actor_id, a.created_at, u.first_name, u.last_name, u.email
+            a.actor_id, a.created_at, u.first_name, u.last_name, ${contactRead.encrypted?contactRead.projectJoined(ACTOR_CONTACT):'u.email'}
        FROM country_access_audit a
        LEFT JOIN users u ON u.id = a.actor_id
       ORDER BY a.created_at DESC, a.id DESC
       LIMIT $1`,
     [bounded]
   );
-  return rows.map((row) => ({
+  return rows.map(row=>contactRead.hydrateJoined(row,ACTOR_CONTACT)).map((row) => ({
     id: row.id,
     code: row.country_code,
     name: countryName(row.country_code),

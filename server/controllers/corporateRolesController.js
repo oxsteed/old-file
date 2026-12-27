@@ -31,6 +31,17 @@
  * exists.
  */
 
+const { userContactRead } = require('../security/userContactRead');
+const ASSIGNMENT_CONTACTS = [
+ {alias:'u',prefix:'assignment_user',fields:{email:'user_email'},deleted:'null'},
+ {alias:'rt',prefix:'assignment_manager',fields:{email:'reports_to_email'},deleted:'null'},
+ {alias:'ab',prefix:'assignment_assigner',fields:{email:'assigned_by_email'},deleted:'null'}
+];
+const ORG_CONTACT = [{alias:'u',prefix:'org_user',fields:{email:'email'},deleted:'null'}];
+const AUDIT_CONTACTS = [
+ {alias:'pu',prefix:'audit_performer',fields:{email:'performed_by_email'},deleted:'null'},
+ {alias:'tu',prefix:'audit_target',fields:{email:'target_user_email'},deleted:'null'}
+];
 const pool = require('../db');
 const logger = require('../utils/logger');
 const corporateRolesService = require('../services/corporateRolesService');
@@ -352,14 +363,12 @@ const ASSIGNMENT_SELECT = `
          t.code AS title_code, t.name AS title_name,
          t.seniority_level, t.is_csuite,
          d.code AS department_code, d.name AS department_name,
-         u.email      AS user_email,
+         ${userContactRead.projectJoined(ASSIGNMENT_CONTACTS)},
          u.first_name AS user_first_name,
          u.last_name  AS user_last_name,
          u.role       AS user_role,
-         rt.email     AS reports_to_email,
          rt.first_name AS reports_to_first_name,
          rt.last_name  AS reports_to_last_name,
-         ab.email      AS assigned_by_email,
          ab.first_name AS assigned_by_first_name,
          ab.last_name  AS assigned_by_last_name,
          ar.name AS region_name
@@ -397,7 +406,7 @@ exports.listAssignments = async (req, res, next) => {
        LIMIT 500`;
 
     const { rows } = await pool.query(sql, params);
-    res.json({ data: rows });
+    res.json({ data: rows.map(row => userContactRead.hydrateJoined(row, ASSIGNMENT_CONTACTS)) });
   } catch (err) {
     next(err);
   }
@@ -421,7 +430,7 @@ exports.getAssignment = async (req, res, next) => {
       [id]
     );
 
-    res.json({ data: { ...rows[0], overrides: overrides.rows } });
+    res.json({ data: { ...userContactRead.hydrateJoined(rows[0], ASSIGNMENT_CONTACTS), overrides: overrides.rows } });
   } catch (err) {
     next(err);
   }
@@ -858,7 +867,7 @@ exports.getOrgChart = async (req, res, next) => {
               t.seniority_level, t.is_csuite,
               d.code AS department_code, d.name AS department_name,
               d.color AS department_color, d.icon AS department_icon,
-              u.id AS uid, u.email, u.first_name, u.last_name,
+              u.id AS uid, ${userContactRead.projectJoined(ORG_CONTACT)}, u.first_name, u.last_name,
               u.profile_photo_url, u.role
          FROM corporate_assignments ca
          JOIN corporate_titles      t ON t.id = ca.title_id
@@ -869,9 +878,10 @@ exports.getOrgChart = async (req, res, next) => {
       params
     );
 
+    const safeRows=rows.map(row=>userContactRead.hydrateJoined(row,ORG_CONTACT));
     // Group by department for the dept view
     const byDepartment = new Map();
-    for (const row of rows) {
+    for (const row of safeRows) {
       const key = row.department_code;
       if (!byDepartment.has(key)) {
         byDepartment.set(key, {
@@ -893,7 +903,7 @@ exports.getOrgChart = async (req, res, next) => {
         country,
         total_assignments: rows.length,
         by_department: Array.from(byDepartment.values()),
-        flat: rows,
+        flat: safeRows,
         titles: await getTitleTree(pool, country),
       },
     });
@@ -921,7 +931,7 @@ async function getTitleTree(pool, country, params) {
             d.code AS department_code, d.name AS department_name,
             d.color AS department_color,
             ca.user_id,
-            u.first_name, u.last_name, u.email, u.profile_photo_url,
+            u.first_name, u.last_name, ${userContactRead.projectJoined(ORG_CONTACT)}, u.profile_photo_url,
             ca.country_code AS assignment_country
        FROM corporate_titles t
        JOIN corporate_departments d ON d.id = t.department_id
@@ -932,7 +942,7 @@ async function getTitleTree(pool, country, params) {
       ORDER BY t.seniority_level DESC, t.sort_order`,
     tParams
   );
-  return rows.map((r) => ({
+  return rows.map(row => userContactRead.hydrateJoined(row, ORG_CONTACT)).map((r) => ({
     id: r.id,
     code: r.code,
     name: r.name,
@@ -966,8 +976,7 @@ exports.listAudit = async (req, res, next) => {
     const { rows } = await pool.query(
       `SELECT a.id, a.assignment_id, a.action, a.performed_by, a.target_user_id,
               a.before_state, a.after_state, a.notes, a.created_at,
-              pu.email AS performed_by_email,
-              tu.email AS target_user_email
+              ${userContactRead.projectJoined(AUDIT_CONTACTS)}
          FROM corporate_assignment_audit_log a
          LEFT JOIN users pu ON pu.id = a.performed_by
          LEFT JOIN users tu ON tu.id = a.target_user_id
@@ -975,7 +984,7 @@ exports.listAudit = async (req, res, next) => {
         LIMIT $1`,
       [limit]
     );
-    res.json({ data: rows });
+    res.json({ data: rows.map(row => userContactRead.hydrateJoined(row, AUDIT_CONTACTS)) });
   } catch (err) {
     next(err);
   }

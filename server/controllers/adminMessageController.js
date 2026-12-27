@@ -12,6 +12,7 @@
  *   POST /api/admin/messages/conversations/:userId/send
  */
 
+const { userContactRead: contactRead } = require('../security/userContactRead');
 const db             = require('../db');
 const logger         = require('../utils/logger');
 const socketService  = require('../services/socketService');
@@ -24,6 +25,27 @@ const { hasGlobalGrant } = require('../middleware/adminAuth');
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+// The chosen counterpart is relative to the current admin. Select only that
+// owner's ciphertext/index and binding ID, not both contacts or a guessed ID.
+const COUNTERPART_CONTACT = [{ alias: 'u', prefix: 'other', fields: { email: 'user_email' }, deleted: 'null' }];
+function counterpartProjection(adminParam, legacyProjection) {
+  if (!contactRead.encrypted) return legacyProjection;
+  return ['id', 'deleted_at', 'email_encrypted', 'email_blind_index'].map(field =>
+    `CASE WHEN c.helper_id = ${adminParam} THEN a.${field} ELSE u.${field} END AS __uc_other_${field}`).join(', ');
+}
+function counterpartSearch(q, adminParam, offset) {
+  if (!contactRead.encrypted) return { sql: `(CASE WHEN c.helper_id = ${adminParam} THEN a.email ELSE u.email END) ILIKE $4 ESCAPE '\\'`, params: [] };
+  const a = contactRead.exactSearch(q, { alias: 'a', param: offset, fields: ['email'] });
+  const u = contactRead.exactSearch(q, { alias: 'u', param: offset, fields: ['email'] });
+  const clauses = [`(CASE WHEN c.helper_id = ${adminParam} THEN a.id::text ELSE u.id::text END) ILIKE $4 ESCAPE '\\'`];
+  if (a.clauses.length) {
+    // Same exact bound HMAC applies to only the selected counterpart. CASE
+    // ELSE includes NULL helper comparison, matching the existing projection.
+    clauses.push(`((c.helper_id = ${adminParam} AND ${a.clauses[0]}) OR ((c.helper_id = ${adminParam}) IS NOT TRUE AND ${u.clauses[0]}))`);
+  }
+  return { sql: clauses.join(' OR '), params: a.params };
+}
 
 function getClientMessageId(req) {
   return req.get?.('Idempotency-Key')
@@ -45,6 +67,12 @@ exports.listConversations = async (req, res) => {
     const limitN  = Math.min(Math.max(1, parseInt(limit, 10)  || 50), 200);
     const offsetN = Math.min(1_000_000, Math.max(0, parseInt(offset, 10) || 0));
     const q = String(req.query.q || '').trim().slice(0, 120);
+    const counterpartyId = String(req.query.counterpartyId || '').trim();
+    if (counterpartyId && !UUID_RE.test(counterpartyId)) return res.status(400).json({ error: 'counterpartyId must be a valid UUID.' });
+    const listSearch = counterpartSearch(q, '$1', 7);
+    const countSearch = counterpartSearch(q, '$2', 5);
+    const listCounterparty = counterpartyId ? `AND (CASE WHEN c.helper_id = $1 THEN a.id ELSE u.id END) = $${7 + listSearch.params.length}::uuid` : '';
+    const countCounterparty = counterpartyId ? `AND (CASE WHEN c.helper_id = $2 THEN a.id ELSE u.id END) = $${5 + countSearch.params.length}::uuid` : '';
 
     // ADMIN-A1 (D-1971): the helper side may be another admin. The
     // customer side is always the admin who opened the thread, so the
@@ -62,7 +90,7 @@ exports.listConversations = async (req, res) => {
          CASE WHEN c.helper_id = $1 THEN a.id ELSE u.id END           AS user_id,
          CASE WHEN c.helper_id = $1 THEN a.first_name ELSE u.first_name END AS user_first_name,
          CASE WHEN c.helper_id = $1 THEN a.last_name ELSE u.last_name END   AS user_last_name,
-         CASE WHEN c.helper_id = $1 THEN a.email ELSE u.email END     AS user_email,
+         ${counterpartProjection('$1', 'CASE WHEN c.helper_id = $1 THEN a.email ELSE u.email END     AS user_email')},
          CASE WHEN c.helper_id = $1 THEN a.role ELSE u.role END       AS user_role,
          -- Admin participant (customer side)
          a.id          AS admin_id,
@@ -88,10 +116,11 @@ exports.listConversations = async (req, res) => {
          AND ($3 = ''
            OR (CASE WHEN c.helper_id = $1 THEN a.first_name ELSE u.first_name END) ILIKE $4 ESCAPE '\\'
            OR (CASE WHEN c.helper_id = $1 THEN a.last_name ELSE u.last_name END) ILIKE $4 ESCAPE '\\'
-           OR (CASE WHEN c.helper_id = $1 THEN a.email ELSE u.email END) ILIKE $4 ESCAPE '\\')
+           OR ${listSearch.sql})
+         ${listCounterparty}
        ORDER BY c.last_message_at DESC NULLS LAST
        LIMIT $5 OFFSET $6`,
-      [adminId, isSuper, q, likeContains(q), limitN, offsetN]
+      [adminId, isSuper, q, likeContains(q), limitN, offsetN, ...listSearch.params, ...(counterpartyId ? [counterpartyId] : [])]
     );
 
     const total = await db.query(
@@ -104,12 +133,14 @@ exports.listConversations = async (req, res) => {
          AND ($3 = ''
            OR (CASE WHEN c.helper_id = $2 THEN a.first_name ELSE u.first_name END) ILIKE $4 ESCAPE '\\'
            OR (CASE WHEN c.helper_id = $2 THEN a.last_name ELSE u.last_name END) ILIKE $4 ESCAPE '\\'
-           OR (CASE WHEN c.helper_id = $2 THEN a.email ELSE u.email END) ILIKE $4 ESCAPE '\\')`,
-      [isSuper, adminId, q, likeContains(q)]
+           OR ${countSearch.sql})
+         ${countCounterparty}`,
+      [isSuper, adminId, q, likeContains(q), ...countSearch.params, ...(counterpartyId ? [counterpartyId] : [])]
     );
 
     res.json({
-      conversations: rows.rows,
+      conversations: rows.rows.map(row => contactRead.hydrateJoined(row, COUNTERPART_CONTACT)),
+      ...(contactRead.encrypted ? { contact_search: { mode: 'exact_email', partial: ['first_name', 'last_name', 'id'] } } : {}),
       total:         parseInt(total.rows[0].count),
       limit:         limitN,
       offset:        offsetN,
@@ -147,9 +178,9 @@ exports.getThread = async (req, res) => {
       // inspect another admin's thread; regular admins remain owner-scoped.
       const { rows } = await db.query(
         `SELECT c.id AS conversation_id, c.customer_id, c.helper_id,
-                u.id AS user_id, u.first_name, u.last_name, u.email, u.role,
+                u.id AS user_id, u.first_name, u.last_name, ${contactRead.encrypted ? '' : 'u.email, '}u.role,
                 a.id AS admin_user_id, a.first_name AS admin_first_name,
-                a.last_name AS admin_last_name, a.email AS admin_email, a.role AS admin_role
+                a.last_name AS admin_last_name, ${counterpartProjection('$3', 'a.email AS admin_email')}, a.role AS admin_role
            FROM conversations c
            JOIN users a ON a.id = c.customer_id AND a.role IN ('admin','super_admin')
            JOIN users u ON u.id = c.helper_id AND u.deleted_at IS NULL
@@ -161,7 +192,8 @@ exports.getThread = async (req, res) => {
         [requestedConversationId, isSuper, adminId]
       );
       if (!rows.length) return res.status(404).json({ error: 'Conversation not found.' });
-      conversationId = rows[0].conversation_id;
+      const selected = contactRead.encrypted ? contactRead.hydrateJoined(rows[0], COUNTERPART_CONTACT) : rows[0];
+      conversationId = selected.conversation_id;
       // ADMIN-A1 (D-1971): counterpart-relative user. When the current
       // admin is the helper side of an admin-to-admin thread, the
       // counterpart is the customer-side admin, not themselves.
@@ -170,24 +202,24 @@ exports.getThread = async (req, res) => {
           id: rows[0].admin_user_id,
           first_name: rows[0].admin_first_name,
           last_name: rows[0].admin_last_name,
-          email: rows[0].admin_email,
+          email: contactRead.encrypted ? selected.user_email : rows[0].admin_email,
           role: rows[0].admin_role,
         }
         : {
           id: rows[0].user_id,
           first_name: rows[0].first_name,
           last_name: rows[0].last_name,
-          email: rows[0].email,
+          email: contactRead.encrypted ? selected.user_email : rows[0].email,
           role: rows[0].role,
         }];
     } else {
       // Verify target user (must not be soft-deleted — reinstate first if scheduled for deletion)
       const result = await db.query(
-        `SELECT id, first_name, last_name, email, role FROM users
+        `SELECT id, first_name, last_name, ${contactRead.project(['email'])}, role FROM users
          WHERE id::text = $1 AND deleted_at IS NULL`,
         [String(userId)]
       );
-      targetRows = result.rows;
+      targetRows = result.rows.map(row => contactRead.hydrate(row, ['email']));
       if (!targetRows.length) return res.status(404).json({ error: 'User not found.' });
 
       // Find conversation (admin is customer_id, user is helper_id,
@@ -298,7 +330,7 @@ exports.send = async (req, res) => {
 
     // Verify target user (must not be soft-deleted)
     const { rows: targetRows } = await db.query(
-      `SELECT id, first_name, last_name, email, role, is_active FROM users
+      `SELECT id, first_name, last_name, ${contactRead.encrypted ? '' : 'email, '}role, is_active FROM users
        WHERE id::text = $1 AND deleted_at IS NULL`,
       [String(userId)]
     );
@@ -477,7 +509,7 @@ exports.send = async (req, res) => {
         action:      'admin_message_sent',
         targetType:  'user',
         targetId:    userId,
-        description: `Admin message sent to ${targetRows[0].email}`,
+        description: `Admin message sent to ${contactRead.encrypted ? userId : targetRows[0].email}`,
         after: {
           conversation_id: conversationId,
           message_id:      msgRow.id,
@@ -523,16 +555,18 @@ exports.searchRecipients = async (req, res) => {
     const q = String(req.query.q || '').trim().slice(0, 120);
     if (q.length < 2) return res.json({ users: [] });
     const limitN = Math.min(Math.max(1, parseInt(req.query.limit, 10) || 10), 25);
+    const exact = contactRead.exactSearch(q, { param: 5, fields: ['email'] });
+    const strictSearch = [`id::text ILIKE $2 ESCAPE '\\'`, ...exact.clauses].join(' OR ');
     const { rows } = await db.query(
-      `SELECT id, first_name, last_name, email, role
+      `SELECT id, first_name, last_name, ${contactRead.project(['email'])}, role
          FROM users
         WHERE deleted_at IS NULL
           AND id::text <> $1
           AND id::text <> '${AI_BOOKING_PLACEHOLDER_USER_ID}'
-          AND LOWER(email) NOT LIKE '%@oxsteed.internal'
+          AND ${contactRead.encrypted ? 'is_internal_contact_domain IS FALSE' : "LOWER(email) NOT LIKE '%@oxsteed.internal'"}
           AND (first_name ILIKE $2 ESCAPE '\\'
             OR last_name ILIKE $2 ESCAPE '\\'
-            OR email ILIKE $2 ESCAPE '\\')
+            OR ${contactRead.encrypted ? strictSearch : "email ILIKE $2 ESCAPE '\\'"})
           AND (role NOT IN ('admin', 'super_admin')
             OR (is_active = TRUE
               AND (role = 'super_admin'
@@ -560,11 +594,11 @@ exports.searchRecipients = async (req, res) => {
                      AND grantor.deleted_at IS NULL
                      AND grantor.role IN ('admin', 'super_admin')
                      AND (grantor.role = 'super_admin' OR grantor_grant.id IS NOT NULL)))))
-        ORDER BY (role IN ('admin', 'super_admin')) DESC, first_name ASC, last_name ASC
+        ORDER BY (role IN ('admin', 'super_admin')) DESC, first_name ASC, last_name ASC${contactRead.encrypted ? ', id ASC' : ''}
         LIMIT $3`,
-      [String(req.user.id), likeContains(q), limitN, 'message_users']
+      [String(req.user.id), likeContains(q), limitN, 'message_users', ...exact.params]
     );
-    res.json({ users: rows });
+    res.json({ users: rows.map(row => contactRead.hydrate(row, ['email'])), ...(contactRead.encrypted ? { contact_search: { mode: 'exact_email', partial: ['first_name', 'last_name', 'id'] } } : {}) });
   } catch (err) {
     logger.error('adminMessages.searchRecipients error', { err: err.message });
     res.status(500).json({ error: 'Failed to search recipients.' });

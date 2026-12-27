@@ -271,6 +271,7 @@ export default function BusinessModeration() {
     const { data } = await adminApi.get('/admin/businesses', { params, signal });
     return {
       businesses: data.businesses || [],
+      contactSearch:data.contact_search,
       stats: {
         total: data.total || 0,
         active: data.stats?.active || 0,
@@ -282,6 +283,7 @@ export default function BusinessModeration() {
   }, [search, statusFilter, activityFilter, sortBy, page]);
 
   const businesses = data?.businesses ?? [];
+  const exactContactSearch=data?.contactSearch?.mode==='exact_email';
 
   // Typeahead suggestions from the latest loaded business rows.
   const businessSuggestItems = useMemo(() => {
@@ -373,10 +375,10 @@ export default function BusinessModeration() {
             items={businessSuggestItems}
             value={search}
             onQueryChange={(q) => resetPage(setSearch)(q)}
-            onSelect={(item) => resetPage(setSearch)(item.title || '')}
+            onSelect={(item) => resetPage(setSearch)(exactContactSearch?String(item.id):item.title||'')}
             recentsKey="oxsteed_admin_business_moderation_search_recents"
-            placeholder={t('adminBusinessModeration.searchPlaceholder')}
-            ariaLabel={t('adminBusinessModeration.searchPlaceholder')}
+            placeholder={t(exactContactSearch?'adminMessages.exactContactSearchPlaceholder':'adminBusinessModeration.searchPlaceholder')}
+            ariaLabel={t(exactContactSearch?'adminMessages.exactContactSearchPlaceholder':'adminBusinessModeration.searchPlaceholder')}
             className="sd-admin-dark flex-1"
           />
           <div className="flex gap-2">

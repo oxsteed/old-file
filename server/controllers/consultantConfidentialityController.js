@@ -1,5 +1,8 @@
 'use strict';
 
+const { userContactRead: contactRead } = require('../security/userContactRead');
+const PARTICIPANT_CONTACT = [{ alias: 'u', prefix: 'contact', fields: { email: 'email' }, deleted: 'null' }];
+const CORE_CONTACT = [{ alias: 'users', prefix: 'contact', fields: { email: 'email' }, deleted: 'null' }];
 const db = require('../db');
 const logger = require('../utils/logger');
 const { sendEmail } = require('../utils/email');
@@ -96,13 +99,13 @@ function presentParticipant(row) {
 
 async function loadParticipantRow(client, participantId) {
   const { rows: [row] } = await client.query(
-    `SELECT p.*, u.first_name, u.last_name, u.email
+    `SELECT p.*, u.first_name, u.last_name, ${contactRead.encrypted ? contactRead.projectJoined(PARTICIPANT_CONTACT) : 'u.email'}
        FROM consulting_session_participants p
        JOIN users u ON u.id = p.user_id
       WHERE p.id = $1`,
     [participantId],
   );
-  return row || null;
+  return contactRead.hydrateJoined(row, PARTICIPANT_CONTACT) || null;
 }
 
 function presentDocument(row, sharedWith) {
@@ -141,7 +144,7 @@ async function listParticipants(req, res) {
     const { type } = await resolveSessionActor(db, req, session);
     if (!type) return res.status(403).json({ error: 'Only the session client, consultant, participants, or an administrator can view participants' });
     const { rows } = await db.query(
-      `SELECT p.*, u.first_name, u.last_name, u.email
+      `SELECT p.*, u.first_name, u.last_name, ${contactRead.encrypted ? contactRead.projectJoined(PARTICIPANT_CONTACT) : 'u.email'}
          FROM consulting_session_participants p
          JOIN users u ON u.id = p.user_id
         WHERE p.session_id = $1
@@ -150,10 +153,10 @@ async function listParticipants(req, res) {
     );
     const coreIds = [session.user_id, session.consultant_assigned_id].filter(Boolean);
     const { rows: coreRows } = await db.query(
-      `SELECT id, first_name, last_name, email FROM users WHERE id = ANY($1)`,
+      `SELECT id, first_name, last_name, ${contactRead.encrypted ? contactRead.projectJoined(CORE_CONTACT) : 'email'} FROM users WHERE id = ANY($1)`,
       [coreIds],
     );
-    const coreById = new Map(coreRows.map((user) => [String(user.id), user]));
+    const coreById = new Map(coreRows.map(user => contactRead.hydrateJoined(user, CORE_CONTACT)).map((user) => [String(user.id), user]));
     const core = [];
     const coreUser = coreById.get(String(session.user_id));
     if (coreUser) {
@@ -163,7 +166,7 @@ async function listParticipants(req, res) {
     if (coreConsultant) {
       core.push({ userId: String(coreConsultant.id), firstName: coreConsultant.first_name, lastName: coreConsultant.last_name, email: coreConsultant.email, role: 'consultant', implicit: true });
     }
-    return res.json({ core, participants: rows.map(presentParticipant) });
+    return res.json({ core, participants: rows.map(row => presentParticipant(contactRead.hydrateJoined(row, PARTICIPANT_CONTACT))) });
   } catch (err) {
     logger.error('Consulting list participants failed', { sessionId, error: err.message });
     return res.status(500).json({ error: 'Failed to load participants' });
@@ -194,11 +197,13 @@ async function addParticipant(req, res) {
       if (session.status === 'archived') {
         return { status: 409, body: { error: 'The engagement is archived', code: 'engagement_archived' } };
       }
-      const { rows: [user] } = await client.query(
-        `SELECT id, first_name, last_name, email FROM users
-          WHERE LOWER(email) = $1 AND is_active = TRUE AND deleted_at IS NULL`,
-        [email],
+      const lookup = contactRead.emailLookup(email, { legacyLower: true });
+      const { rows: [userRow] } = await client.query(
+        `SELECT id, first_name, last_name, ${contactRead.project(['email'])} FROM users
+          WHERE ${lookup.where} AND is_active = TRUE AND deleted_at IS NULL`,
+        lookup.params,
       );
+      const user = contactRead.hydrate(userRow, ['email'], { matchedEmail: email });
       if (!user) return { status: 404, body: { error: 'No active OxSteed account with that email', code: 'user_not_found' } };
       if (String(user.id) === String(session.user_id)
         || String(user.id) === String(session.consultant_assigned_id)) {
@@ -322,10 +327,10 @@ async function getAcknowledgmentStatus(req, res) {
     );
     for (const row of participantRows) parties.push({ userId: String(row.user_id), role: row.role });
     const { rows: users } = await db.query(
-      `SELECT id, first_name, last_name, email FROM users WHERE id = ANY($1)`,
+      `SELECT id, first_name, last_name, ${contactRead.encrypted ? contactRead.projectJoined(CORE_CONTACT) : 'email'} FROM users WHERE id = ANY($1)`,
       [parties.map((party) => party.userId)],
     );
-    const usersById = new Map(users.map((user) => [String(user.id), user]));
+    const usersById = new Map(users.map(user => contactRead.hydrateJoined(user, CORE_CONTACT)).map((user) => [String(user.id), user]));
     const { rows: acks } = await db.query(
       `SELECT * FROM consulting_confidentiality_acknowledgments WHERE session_id = $1`,
       [sessionId],
@@ -646,7 +651,7 @@ async function exportEngagementRecord(req, res) {
       });
     }
     const { rows: participantRows } = await db.query(
-      `SELECT p.*, u.first_name, u.last_name, u.email
+      `SELECT p.*, u.first_name, u.last_name, ${contactRead.encrypted && scoped ? 'NULL::text AS email' : (contactRead.encrypted ? contactRead.projectJoined(PARTICIPANT_CONTACT) : 'u.email')}
          FROM consulting_session_participants p
          JOIN users u ON u.id = p.user_id
         WHERE p.session_id = $1 ORDER BY p.added_at ASC`,
@@ -728,7 +733,7 @@ async function exportEngagementRecord(req, res) {
         updatedAt: session.updated_at,
       },
       participants: participantRows.map((row) => {
-        const presented = presentParticipant(row);
+        const presented = presentParticipant(scoped ? row : contactRead.hydrateJoined(row, PARTICIPANT_CONTACT));
         return scoped ? { ...presented, email: null, note: null } : presented;
       }),
       confidentiality: {

@@ -1,5 +1,6 @@
 // Two-Factor Authentication Controller (TOTP)
 // OxSteed v2
+const { userContactRead: contactRead } = require('../security/userContactRead');
 const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const { authenticator } = require('@otplib/v12-adapter');
@@ -61,7 +62,7 @@ async function setup2FA(req, res, next) {
     if (!password || typeof password !== 'string') {
       throw new AppError('Current password is required to set up two-factor authentication.', 400, 'validation_failed', { password: 'Current password is required' });
     }
-    const { rows } = await pool.query('SELECT email, totp_enabled, password_hash FROM users WHERE id = $1', [userId]);
+    const { rows } = await pool.query(`SELECT ${contactRead.encrypted ? 'id, ' : ''}${contactRead.project(['email'])}, totp_enabled, password_hash FROM users WHERE id = $1${contactRead.encrypted ? ' AND deleted_at IS NULL' : ''}`, [userId]);
     if (!rows[0]) {
       throw new AppError('User not found', 404, 'not_found');
     }
@@ -72,8 +73,9 @@ async function setup2FA(req, res, next) {
       throw new AppError('2FA is already enabled. Disable it first to reconfigure.', 400, 'invalid_state');
     }
 
+    const recipient = contactRead.hydrate(rows[0], ['email']);
     const secretKey = authenticator.generateSecret(32);
-    const otpauthUrl = authenticator.keyuri(rows[0].email, APP_NAME, secretKey);
+    const otpauthUrl = authenticator.keyuri(recipient.email, APP_NAME, secretKey);
 
     // Store secret temporarily (not yet verified)
     await pool.query(

@@ -1,4 +1,5 @@
 "use strict";
+const {userContactRead: contactRead}=require("../security/userContactRead");
 /**
  * Customer 360 upgrade 8: unified inbox.
  *
@@ -77,13 +78,13 @@ async function openTickets(customerId) {
   return rows;
 }
 
-async function recipient(customerId) {
+async function recipient(customerId,{includeEmail=true}={}) {
   const { rows: [u] } = await db.query(
-    `SELECT u.id, u.email, u.email_verified, u.first_name, u.preferred_language, u.role, u.deleted_at,
+    `SELECT u.id, ${contactRead.encrypted && !includeEmail ? "" : contactRead.project(["email"],"u")+", "}u.email_verified, u.first_name, u.preferred_language, u.role, u.deleted_at,
             u.phone_number, u.phone_e164, u.phone_verified
        FROM users u WHERE u.id = $1`, [customerId]);
   if (!u || u.deleted_at || ["admin", "super_admin"].includes(u.role)) throw new AppError("Customer cannot be messaged", 404, "customer_not_messageable");
-  return u;
+  return contactRead.encrypted && !includeEmail ? u : contactRead.hydrate(u,["email"]);
 }
 
 function channels(u) {
@@ -122,7 +123,7 @@ async function send({ customerId, adminId, channel, templateKey, language, subje
     if (existing.customer_id !== customerId || existing.channel !== channel) throw new AppError("Idempotency key reused", 409, "idempotency_conflict");
     return { message: existing, replayed: true };
   }
-  const u = await recipient(customerId);
+  const u = await recipient(customerId,{includeEmail:channel==="email"});
   const hash = crypto.createHash("sha256").update(text).digest("hex");
   const preview = text.length > 20 ? `${text.slice(0, 20)}…` : text;
   let status = "queued", reason = null, outboxId = null, to = null;

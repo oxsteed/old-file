@@ -2,6 +2,8 @@
 // Manages hiring process: applications, reviews, approvals, onboarding
 // Employment is scoped to support_employers (business | helper | platform); business_id on agents is conversation context when set.
 
+const { userContactRead } = require('../security/userContactRead');
+const APPLICATION_CONTACT = [{alias:'u',prefix:'applicant',fields:{email:'email'},deleted:'null'}];
 const pool = require('../db');
 const { query } = pool;
 const { sendError, sendValidationError } = require('../utils/apiError');
@@ -127,7 +129,7 @@ async function getApplications(req, res) {
     let sql = `
       SELECT
         aa.id, aa.employer_id, aa.business_id, aa.user_id,
-        u.name, u.email, u.profile_photo_url AS avatar_url,
+        NULLIF(TRIM(CONCAT_WS(' ', u.first_name, u.last_name)), '') AS name, ${userContactRead.projectJoined(APPLICATION_CONTACT)}, u.profile_photo_url AS avatar_url,
         aa.job_title, aa.experience_level, aa.languages, aa.availability,
         aa.resume_url, aa.cover_letter,
         aa.status, aa.reviewed_by, aa.review_notes,
@@ -149,7 +151,7 @@ async function getApplications(req, res) {
 
     const result = await query(sql, params);
 
-    res.json({ success: true, data: result.rows });
+    res.json({ success: true, data: result.rows.map(row => userContactRead.hydrateJoined(row,APPLICATION_CONTACT)) });
   } catch (err) {
     logger.error('getApplications error', { error: err.message });
     sendError(res, 500, 'Failed to get applications');
@@ -163,7 +165,7 @@ async function getApplication(req, res) {
     const result = await query(
       `SELECT
         aa.*,
-        u.name, u.email, u.profile_photo_url AS avatar_url
+        NULLIF(TRIM(CONCAT_WS(' ', u.first_name, u.last_name)), '') AS name, ${userContactRead.projectJoined(APPLICATION_CONTACT)}, u.profile_photo_url AS avatar_url
       FROM agent_applications aa
       LEFT JOIN users u ON aa.user_id = u.id
       WHERE aa.id = $1`,
@@ -183,7 +185,7 @@ async function getApplication(req, res) {
       return sendError(res, 403, 'Access denied');
     }
 
-    res.json({ success: true, data: app });
+    res.json({ success: true, data: userContactRead.hydrateJoined(app,APPLICATION_CONTACT) });
   } catch (err) {
     logger.error('getApplication error', { error: err.message });
     sendError(res, 500, 'Failed to get application');
@@ -434,11 +436,12 @@ async function onboardAgent(req, res) {
       contextBusinessId = service_business_id;
     }
 
+    const duplicateLookup = userContactRead.emailLookup(email, {alias:'u',param:2});
     const existingAgent = await query(
       `SELECT sa.id FROM support_agents sa
        JOIN users u ON sa.user_id = u.id
-       WHERE sa.employer_id = $1 AND u.email = $2`,
-      [employerId, email]
+       WHERE sa.employer_id = $1 AND ${duplicateLookup.where}`,
+      [employerId, ...duplicateLookup.params]
     );
 
     if (existingAgent.rows.length) {
@@ -446,26 +449,27 @@ async function onboardAgent(req, res) {
     }
 
     const { userId, agent } = await withTransaction(pool, async (client) => {
-      const userResult = await client.query('SELECT id FROM users WHERE email = $1 FOR UPDATE', [email]);
+      const lookup = userContactRead.emailLookup(email);
+      const fields = userContactRead.encrypted ? `id, ${userContactRead.project(['email'])}` : 'id';
+      const userResult = await client.query(`SELECT ${fields} FROM users WHERE ${lookup.where} FOR UPDATE`, lookup.params);
 
       let userId;
       if (userResult.rows.length) {
-        userId = userResult.rows[0].id;
+        const current=userContactRead.encrypted ? userContactRead.hydrate(userResult.rows[0],['email'],{matchedEmail:email}) : userResult.rows[0];
+        userId = current.id;
       } else {
-        const contact = userContactColumns(generateUserId(), { email });
+        // New accounts use the actual schema's required given/family names.
+        // Only the new account may receive a supplied phone; an employer
+        // must not overwrite an existing user's canonical contact fields.
+        const contact = userContactColumns(generateUserId(), { email,phone:phone || null });
         const newUserResult = await client.query(
-          `INSERT INTO users (name, email, password_hash, role, is_active,
-                              id, email_encrypted, email_blind_index)
-           VALUES ($1, $2, $3, 'agent', true, $4, $5, $6)
+          `INSERT INTO users (first_name, last_name, email, password_hash, role, is_active,
+                             id, email_encrypted, email_blind_index, phone, phone_encrypted, phone_blind_index)
+           VALUES ($1,$2,$3,$4,'agent',true,$5,$6,$7,$8,$9,$10)
            RETURNING id`,
-          [
-            `${first_name} ${last_name}`,
-            contact.email,
-            'PLACEHOLDER',
-            contact.id,
-            contact.email_encrypted,
-            contact.email_blind_index
-          ]
+          [first_name,last_name,contact.email,'PLACEHOLDER',contact.id,
+           contact.email_encrypted,contact.email_blind_index,
+           contact.phone,contact.phone_encrypted,contact.phone_blind_index]
         );
         userId = newUserResult.rows[0].id;
       }
@@ -488,15 +492,6 @@ async function onboardAgent(req, res) {
         ]
       );
 
-      const phoneContact = userContactColumns(userId, { phone: phone || null });
-      await client.query(
-        `UPDATE users
-            SET phone = $1, phone_encrypted = $3, phone_blind_index = $4
-          WHERE id = $2`,
-        [phoneContact.phone, userId,
-          phoneContact.phone_encrypted, phoneContact.phone_blind_index]
-      );
-
       return { userId, agent: agentResult.rows[0] };
     }, 'onboard_support_agent');
 
@@ -516,10 +511,7 @@ async function onboardAgent(req, res) {
     });
   } catch (err) {
     logger.error('onboardAgent error', {
-      error: err.message,
-      code: err.code,
-      detail: err.detail,
-      stack: process.env.NODE_ENV === 'development' ? err.stack : undefined
+      code: err.code || 'onboard_failed'
     });
 
     if (err.code === '23505') {

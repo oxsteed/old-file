@@ -11,6 +11,8 @@ const { getEffectiveTier, hasProAccess } = require('../utils/trial');
 const { ACCESS_TOKEN_TYPE, verifyAccessToken, isAccessTokenPayload } = require('../utils/accessToken');
 const { liftExpiredSuspension } = require('../utils/suspension');
 
+const { userContactRead: contactRead } = require('../security/userContactRead');
+
 const JWT_SECRET = process.env.JWT_SECRET;
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '15m';
 const REFRESH_EXPIRES_IN = process.env.REFRESH_EXPIRES_IN || '7d';
@@ -243,7 +245,7 @@ async function authenticate(req, res, next) {
 
     const { rows } = await pool.query(
       `SELECT
-         u.id, u.first_name, u.last_name, u.email, u.phone, u.role,
+         u.id, u.first_name, u.last_name, ${contactRead.project(['email', 'phone'], 'u')}, u.role,
          u.email_verified, u.is_verified,
          u.onboarding_status, u.onboarding_completed,
          u.contact_completed, u.profile_completed,
@@ -281,7 +283,7 @@ async function authenticate(req, res, next) {
       [decoded.id]
     );
 
-    const user = rows[0];
+    const user = contactRead.hydrate(rows[0], ['email', 'phone']);
     if (!user) {
       return res.status(401).json({ success: false, message: 'User no longer exists', code: 'user_not_found' });
     }
@@ -582,14 +584,14 @@ async function resolveOptionalIdentity(req, token) {
   }
 
   const { rows } = await pool.query(
-    `SELECT u.id, u.first_name, u.last_name, u.email, u.role, u.is_active,
+    `SELECT u.id, u.first_name, u.last_name, ${contactRead.project(['email'], 'u')}, u.role, u.is_active,
             u.default_mode, u.logistics_role, u.preferred_language,
             COALESCE(u.is_suspended, FALSE) AS is_suspended, u.suspended_until,
             COALESCE(u.is_restricted, FALSE) AS is_restricted
        FROM users u WHERE u.id = $1 AND u.deleted_at IS NULL`,
     [decoded.id]
   );
-  const user = rows[0];
+  const user = contactRead.hydrate(rows[0], ['email']);
   if (!user || !user.is_active) return null;
   // Audit fix (P2-1-F05): suspended users get unauthenticated treatment on
   // public GETs too; otherwise a suspended account keeps owner-gated views

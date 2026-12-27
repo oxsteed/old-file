@@ -1,4 +1,6 @@
 'use strict';
+const {userContactRead:contactRead}=require('../../security/userContactRead');
+const SUBJECT_CONTACT=[{alias:'u',prefix:'subject',fields:{email:'user_email'},deleted:'null'}];
 
 /**
  * Country access admin service (D-1554, D-1556, D-1558; items 1, 3 and 5).
@@ -131,7 +133,7 @@ async function setFeatureCountries({ key, countries, reason, adminId, req }) {
 async function resolveSubject(client, { userId, email }) {
   if (userId) {
     if (!UUID_RE.test(String(userId))) throw new AppError('Person not found.', 404, 'user_not_found');
-    const { rows } = await client.query('SELECT id, email FROM users WHERE id = $1', [userId]);
+    const { rows } = await client.query(contactRead.encrypted?'SELECT id FROM users WHERE id = $1 AND deleted_at IS NULL':'SELECT id, email FROM users WHERE id = $1', [userId]);
     if (!rows[0]) throw new AppError('Person not found.', 404, 'user_not_found');
     return { userId: rows[0].id, email: null };
   }
@@ -139,8 +141,10 @@ async function resolveSubject(client, { userId, email }) {
   if (!EMAIL_RE.test(normalized) || normalized.length > 254) {
     throw new AppError('Enter a person or an email address.', 400, 'country_exception_subject_required');
   }
-  const { rows } = await client.query('SELECT id FROM users WHERE lower(email) = $1 LIMIT 1', [normalized]);
-  if (rows[0]) return { userId: rows[0].id, email: null };
+  const lookup=contactRead.emailLookup(normalized,{legacyLower:true});
+  const { rows } = await client.query(contactRead.encrypted?`SELECT id, ${contactRead.project(['email'])} FROM users WHERE ${lookup.where} LIMIT 2`:'SELECT id FROM users WHERE lower(email) = $1 LIMIT 1',lookup.params);
+  if(contactRead.encrypted&&rows.length>1)throw new AppError('Person contact unavailable.',503,'user_contact_unavailable');
+  if (rows[0]) return { userId: contactRead.hydrate(rows[0],['email'],{matchedEmail:normalized}).id, email: null };
   return { userId: null, email: normalized };
 }
 
@@ -305,7 +309,7 @@ async function listExceptions({ status = null, featureKey = null, limit = 200 } 
   else if (['pending', 'active', 'rejected', 'revoked'].includes(status)) { params.push(status); where.push(`e.status = $${params.length}`); }
   params.push(Math.min(Math.max(Number(limit) || 200, 1), 500));
   const { rows } = await pool.query(
-    `SELECT e.*, u.email AS user_email, TRIM(CONCAT(u.first_name, ' ', u.last_name)) AS person_name,
+    `SELECT e.*, ${contactRead.projectJoined(SUBJECT_CONTACT)}, TRIM(CONCAT(u.first_name, ' ', u.last_name)) AS person_name,
             u.didit_status, u.didit_document_country, u.country, u.country_confirmed,
             TRIM(CONCAT(rq.first_name, ' ', rq.last_name)) AS requested_by_name,
             TRIM(CONCAT(ap.first_name, ' ', ap.last_name)) AS approved_by_name
@@ -318,7 +322,7 @@ async function listExceptions({ status = null, featureKey = null, limit = 200 } 
       LIMIT $${params.length}`,
     params,
   );
-  return (rows || []).map((r) => serialize({
+  return (rows || []).map(raw=>contactRead.hydrateJoined(raw,SUBJECT_CONTACT)).map((r) => serialize({
     ...r,
     verified_country: verifiedCountryOf({
       diditStatus: r.didit_status,

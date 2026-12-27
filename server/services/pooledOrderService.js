@@ -1,4 +1,6 @@
 'use strict';
+const { userContactRead } = require('../security/userContactRead');
+const REVIEWER_CONTACT = [{ alias: 'u', prefix: 'reviewer', fields: { email: 'reviewer_email' }, deleted: 'null' }];
 const pool = require('../db');
 const crypto = require('crypto');
 const { logLogisticsAction } = require('./logisticsAuditService');
@@ -1000,14 +1002,14 @@ async function getApprovalHistory(pooledOrderId) {
     `SELECT d.id, d.pooled_order_id, d.decision, d.from_state, d.to_state,
             d.decided_by_user_id, d.reason, d.created_at,
             u.first_name || ' ' || u.last_name AS reviewer_name,
-            u.email AS reviewer_email
+            ${userContactRead.projectJoined(REVIEWER_CONTACT)}
        FROM logistics_campaign_approval_decisions d
        LEFT JOIN users u ON u.id = d.decided_by_user_id
       WHERE d.pooled_order_id = $1
       ORDER BY d.created_at ASC`,
     [pooledOrderId]
   );
-  return res.rows;
+  return res.rows.map(row => userContactRead.hydrateJoined(row, REVIEWER_CONTACT));
 }
 
 /**

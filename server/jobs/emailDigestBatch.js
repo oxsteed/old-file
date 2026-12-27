@@ -1,3 +1,4 @@
+const { userContactRead: contactRead } = require('../security/userContactRead');
 const pool = require('../db');
 const logger = require('../utils/logger');
 const { sendEmail, sendEmailBatch } = require('../utils/email');
@@ -145,7 +146,7 @@ async function processSingleUserDigest(userId, digestType, { prepareOnly = false
   try {
     // Get user email
     const userResult = await pool.query(
-      'SELECT email, first_name, preferred_language FROM users WHERE id = $1 AND deleted_at IS NULL',
+      `SELECT ${contactRead.encrypted ? 'id, ' : ''}${contactRead.project(['email'])}, first_name, preferred_language FROM users WHERE id = $1 AND deleted_at IS NULL`,
       [userId]
     );
 
@@ -158,7 +159,7 @@ async function processSingleUserDigest(userId, digestType, { prepareOnly = false
       return false;
     }
 
-    const { email, first_name, preferred_language } = userResult.rows[0];
+    const { email, first_name, preferred_language } = contactRead.hydrate(userResult.rows[0], ['email']);
     const language = normalizeLanguage(preferred_language);
 
     // Get queued notifications

@@ -22,6 +22,7 @@
  * happen after the transaction commits, so callers broadcast themselves.
  */
 
+const { userContactRead: contactRead } = require('../security/userContactRead');
 const { logAdminAction } = require('./auditService');
 const tokenRevocationService = require('./tokenRevocationService');
 const { userIdEq } = require('../utils/schemaProbe');
@@ -68,7 +69,7 @@ async function disableAdminAccountInTransaction(client, { userId, actorId, reaso
   const { rows } = await client.query(
     `UPDATE users SET is_active = false, updated_at = NOW()
       WHERE id = $1 AND is_active = true
-      RETURNING id, role, email, is_active`,
+      RETURNING id, role, ${contactRead.encrypted ? '' : 'email, '}is_active`,
     [userId]
   );
   if (!rows.length) {
@@ -110,7 +111,7 @@ async function disableAdminAccountInTransaction(client, { userId, actorId, reaso
     targetType: 'user',
     targetId: userId,
     description: reason || null,
-    before: { is_active: true, email: target.email },
+    before: { is_active: true, ...(contactRead.encrypted ? {} : { email: target.email }) },
     after: { is_active: false },
     req,
   });

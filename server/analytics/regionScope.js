@@ -240,7 +240,11 @@ function applyRegionScope(built, scope) {
   const ref = `$${params.length}::JSONB`;
   const bases = new Set();
   for (const table of shadow) { bases.add(table); for (const n of ANCHORS[table].needs) bases.add(n); }
-  const baseCtes = [...bases].map(b => `__rs_${b} AS NOT MATERIALIZED (SELECT * FROM ${b})`);
+  // Users is only an internal geography anchor (never a shadowed metric
+  // table). Do not project its full row into a CTE: contact values and key
+  // metadata are unrelated to regional scope. All call sites of userIn/
+  // USER_GEO/USER_LOC require only these five fixed fields.
+  const baseCtes = [...bases].map(b => `__rs_${b} AS NOT MATERIALIZED (SELECT ${b === 'users' ? 'id, zip_code, city, state, country' : '*'} FROM ${b})`);
   const geoSource = scope.geo_source === 'geo_postal_centroids'
     ? 'geo_postal_centroids'
     : 'direct_geocode_cache';

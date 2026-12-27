@@ -1,4 +1,6 @@
 'use strict';
+const { userContactRead:contactRead }=require('../../security/userContactRead');
+const sarContact=[{alias:'u',prefix:'subject',fields:{email:'email',phone:'phone'},deleted:'null'}];
 
 /**
  * Suspicious activity reports (licence readiness §4).
@@ -165,7 +167,8 @@ async function buildFilingPack(sarId) {
   let subject = null;
   let cashouts = [];
   if (sar.subject_type === 'customer') {
-    subject = (await pool.query('SELECT id, first_name, last_name, email, phone, country, created_at FROM users WHERE id = $1', [sar.subject_id])).rows[0] || null;
+    subject = (await pool.query(`SELECT id, first_name, last_name, country, created_at, ${contactRead.projectJoined(sarContact)} FROM users u WHERE id = $1`, [sar.subject_id])).rows[0] || null;
+    subject = contactRead.hydrateJoined(subject,sarContact);
     cashouts = (await pool.query(
       `SELECT id, amount_minor, currency, status, created_at, destination_ref FROM credit_cashout_requests
         WHERE user_id = $1 AND created_at >= COALESCE($2::date, NOW() - INTERVAL '180 days') ORDER BY created_at`,

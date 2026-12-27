@@ -1,4 +1,5 @@
 'use strict';
+const {userContactRead: contactRead}=require('../../security/userContactRead');
 
 // Applying, withdrawing and the employer pipeline (careers spec §4.2,
 // §4.4, §7; fixes C-02, C-03, C-07, C-08, C-09, C-13, C-14, C-15).
@@ -118,10 +119,12 @@ async function applyAsUser(db, { opening, user, body, req }) {
   // anything is written; the outcome is stored after the insert.
   const screen = await screeners().evaluateAnswers(db, opening.id, body.screener_answers);
 
-  const { rows: [account] } = await db.query(
-    'SELECT id, email, first_name, last_name, phone, preferred_language FROM users WHERE id = $1',
+  const { rows: [rawAccount] } = await db.query(
+    contactRead.encrypted ? `SELECT id, first_name, last_name, ${contactRead.project(['email','phone'])}, preferred_language FROM users WHERE id = $1 AND deleted_at IS NULL` : 'SELECT id, email, first_name, last_name, phone, preferred_language FROM users WHERE id = $1',
     [user.id]
   );
+  if (contactRead.encrypted && !rawAccount) throw new AppError('Account not found',404,'not_found');
+  const account = contactRead.hydrate(rawAccount, ['email','phone']);
   const { rows: [profile] } = await db.query(
     'SELECT headline, summary, skill_codes, languages, desired_roles, visibility, resume_storage_key FROM career_profiles WHERE user_id = $1',
     [user.id]

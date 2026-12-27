@@ -1,3 +1,5 @@
+const { userContactRead } = require('../security/userContactRead');
+const SOS_CONTACT = [{ alias: 'u', prefix: 'sos', fields: { email: 'email' }, deleted: 'null' }];
 const db     = require('../db');
 const logger = require('../utils/logger');
 const { parsePagination } = require('../utils/boundedPagination');
@@ -76,7 +78,7 @@ exports.listSOS = async (req, res, next) => {
       'SELECT COUNT(*) AS total FROM safety_sos_events'
     );
     const { rows } = await db.query(
-      `SELECT s.*, u.first_name, u.last_name, u.email
+      `SELECT s.*, u.first_name, u.last_name, ${userContactRead.projectJoined(SOS_CONTACT)}
        FROM safety_sos_events s
        JOIN users u ON u.id = s.user_id
        ORDER BY s.created_at DESC
@@ -84,7 +86,7 @@ exports.listSOS = async (req, res, next) => {
       [limit, offset]
     );
 
-    return res.json({ events: rows, total: Number(totalRows[0]?.total || 0), limit, offset });
+    return res.json({ events: rows.map(row => userContactRead.hydrateJoined(row, SOS_CONTACT)), total: Number(totalRows[0]?.total || 0), limit, offset });
   } catch (err) {
     next(err);
   }

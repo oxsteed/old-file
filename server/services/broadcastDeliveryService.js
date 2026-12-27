@@ -1,4 +1,7 @@
 'use strict';
+const {userContactRead:contactRead}=require('../security/userContactRead');
+const broadcastContact=[{alias:'u',prefix:'customer',fields:{email:'canonical_email'},deleted:'null'}];
+
 
 /**
  * Business broadcast delivery (analytics decision 1).
@@ -131,6 +134,19 @@ async function queueBroadcast(client, { businessId, broadcastId, userId = null }
   const audienceIds = audienceRows.map(row=>row.id);
   // Audience: active, non-deleted CRM clients of this business, optionally
   // narrowed to a tag; customers the business has blocked are excluded.
+  if(contactRead.encrypted){
+    // The existing CRM snapshot takes precedence. Only decrypt a bound
+    // canonical owner when the original SQL would have fallen back to it.
+    const {rows}=await client.query(`SELECT bc.id,bc.business_id,bc.customer_id,bc.email AS client_email,${contactRead.projectJoined(broadcastContact)}
+      FROM business_clients bc LEFT JOIN users u ON u.id=bc.customer_id AND NULLIF(bc.email,'') IS NULL
+      LEFT JOIN customer_business_profile cbp ON cbp.business_id=bc.business_id AND cbp.customer_id=bc.customer_id
+      WHERE bc.business_id=$1 AND bc.deleted_at IS NULL AND bc.status='active' AND COALESCE(cbp.is_blocked,FALSE)=FALSE AND bc.id=ANY($2::bigint[])`,[businessId,audienceIds]);
+    const authorized=rows.map(row=>contactRead.hydrateJoined(row,broadcastContact));
+    await client.query(`INSERT INTO business_broadcast_recipients (broadcast_id,business_id,client_id,user_id,email,tracking_token)
+      SELECT $1,$2,r.client_id,r.user_id,NULLIF(LOWER(TRIM(r.email)),''),md5(random()::text || clock_timestamp()::text || r.client_id::text)||replace(gen_random_uuid()::text,'-','')
+      FROM unnest($3::bigint[],$4::uuid[],$5::text[]) r(client_id,user_id,email) ON CONFLICT(broadcast_id,client_id) DO NOTHING`,
+      [b.id,businessId,authorized.map(r=>r.id),authorized.map(r=>r.customer_id),authorized.map(r=>r.client_email!==null&&r.client_email!==''?r.client_email:r.canonical_email)]);
+  } else {
   await client.query(
     `INSERT INTO business_broadcast_recipients (broadcast_id, business_id, client_id, user_id, email, tracking_token)
      SELECT $1, bc.business_id, bc.id, bc.customer_id,
@@ -144,6 +160,7 @@ async function queueBroadcast(client, { businessId, broadcastId, userId = null }
         AND bc.id = ANY($3::bigint[])
      ON CONFLICT (broadcast_id, client_id) DO NOTHING`,
     [b.id, businessId, audienceIds]);
+  }
   // One delivery per recipient and channel. Recipients a channel cannot reach
   // are recorded as skipped so reach is reported honestly.
   await client.query(
