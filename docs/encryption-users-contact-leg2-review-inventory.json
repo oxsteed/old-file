@@ -1414,6 +1414,11 @@
     "contactHint": true,
     "wildcardHint": false
   },
+  "security/savedLocationEncryption.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
   "security/userContactRead.js": {
     "status": "writer-or-audit-only",
     "contactHint": true,
