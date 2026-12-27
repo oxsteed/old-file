@@ -69,7 +69,7 @@ describe('G6-R5 vendors default to pending', () => {
       [/SELECT COUNT\(\*\)::int n FROM property_maintenance_requests WHERE property_id/, { rows: [{ n: 0 }] }],
       [/SELECT COUNT\(\*\)::int n FROM jobs WHERE property_id/, { rows: [{ n: 0 }] }],
       [/SELECT DISTINCT v\.name/, { rows: [{
-        name: 'Pipe Co', trade: 'plumbing', contact_name: null, phone: null,
+        business_id: BIZ, name: 'Pipe Co', trade: 'plumbing', contact_name: null, phone: null,
         email: 'p@x.com', license_number: null, status: 'pending',
       }] }],
       [/SELECT 1 FROM property_vendors WHERE business_id/, { rows: [] }],

@@ -11,6 +11,7 @@ const { canReadBusinessFinance } = require('../../utils/businessOwnership');
 const { cents, day, oneOf, property, propertyAccess, requestAccess, propertyPeople, isUnitContactOnly } = require('./access');
 const { deliverOccupantNotice } = require('../../utils/propertyOccupantNotice');
 const logger = require('../../utils/logger');
+const { insertVendorRow, updateVendorRow, serializeVendor, serializeWrittenVendor, vendorReadProjection } = require('../../security/propertyVendorIdentity');
 
 const OPEN = `status NOT IN ('completed','cancelled','rejected')`;
 const TRADES = ['general', 'plumbing', 'electrical', 'hvac', 'appliance', 'roofing', 'pest', 'cleaning', 'landscaping', 'locksmith', 'painting', 'other'];
@@ -154,10 +155,10 @@ function vendorFields(b, partial) {
   return f;
 }
 async function vendors(businessId, { trade } = {}) {
-  const { rows } = await pool.query(`SELECT v.*, (v.insurance_expires_on IS NOT NULL AND v.insurance_expires_on < CURRENT_DATE) AS insurance_expired,
+  const { rows } = await pool.query(`SELECT ${vendorReadProjection()}, (v.insurance_expires_on IS NOT NULL AND v.insurance_expires_on < CURRENT_DATE) AS insurance_expired,
       (SELECT COUNT(*)::int FROM property_work_orders o WHERE o.vendor_id=v.id) AS work_orders
     FROM property_vendors v WHERE v.business_id=$1 AND ($2::text IS NULL OR v.trade=$2) ORDER BY v.status='approved' DESC, v.name`, [businessId, trade && TRADES.includes(trade) ? trade : null]);
-  return { vendors: rows, trades: TRADES };
+  return { vendors: rows.map(v => serializeVendor(v)), trades: TRADES };
 }
 async function createVendor(businessId, user, body) {
   // G6-R5 (slice E, D-1867-range): a vendor created without an explicit status
@@ -166,9 +167,10 @@ async function createVendor(businessId, user, body) {
   // vendor starts pending and is approved only through updateVendor.
   const f = vendorFields(body || {}, false);
   f.status = 'pending';
-  const k = Object.keys(f);
-  const { rows: [v] } = await pool.query(`INSERT INTO property_vendors(business_id, created_by, ${k.join(',')}) VALUES($1,$2,${k.map((_, i) => `$${i + 3}`).join(',')}) RETURNING *`, [businessId, user, ...k.map(x => f[x])]);
-  return v;
+  return withTransaction(pool, async db => {
+    const v = await insertVendorRow(db, { businessId, actor: user, fields: f });
+    return serializeWrittenVendor(v);
+  });
 }
 async function updateVendor(businessId, vendorId, body) {
   const f = vendorFields(body || {}, true); const k = Object.keys(f);
@@ -181,12 +183,14 @@ async function updateVendor(businessId, vendorId, body) {
     const expiry = f.insurance_expires_on !== undefined ? f.insurance_expires_on : cur.insurance_expires_on;
     if (expiry && new Date(expiry) < new Date(new Date().toISOString().slice(0, 10))) fail(409, 'vendor_insurance_expired');
   }
-  const { rows: [v] } = await pool.query(`UPDATE property_vendors SET ${k.map((x, i) => `${x}=$${i + 3}`).join(',')}, updated_at=NOW() WHERE id::text=$1 AND business_id=$2 RETURNING *`, [String(vendorId), businessId, ...k.map(x => f[x])]);
-  if (!v) fail(404, 'not_found');
-  return v;
+  return withTransaction(pool, async db => {
+    const v = await updateVendorRow(db, { businessId, vendorId, fields: f });
+    if (!v) fail(404, 'not_found');
+    return serializeWrittenVendor(v);
+  });
 }
 async function usableVendor(db, businessId, vendorId) {
-  const { rows: [v] } = await db.query('SELECT * FROM property_vendors WHERE id::text=$1 AND business_id=$2', [String(vendorId), businessId]);
+  const { rows: [v] } = await db.query('SELECT id, name, status, insurance_expires_on, contact_name, phone, email FROM property_vendors WHERE id::text=$1 AND business_id=$2', [String(vendorId), businessId]);
   if (!v) fail(404, 'not_found');
   if (v.status !== 'approved') fail(409, 'vendor_not_approved');
   if (v.insurance_expires_on && new Date(v.insurance_expires_on) < new Date(new Date().toISOString().slice(0, 10))) fail(409, 'vendor_insurance_expired');

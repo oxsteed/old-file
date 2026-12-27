@@ -5,6 +5,7 @@ const {userContactRead:contactRead}=require('../../security/userContactRead');
 // Group 7 items 301-310 (portfolio, delegation) and 346-350 (transfer).
 const pool = require('../../db');
 const logger = require('../../utils/logger');
+const { insertVendorRow, vendorLicenseForTransfer, vendorLicenseForDisplay, serializeVendor, vendorReadProjection, transferLicenseProjection } = require('../../security/propertyVendorIdentity');
 const { maskEmail } = require('../../utils/directQuote');
 const { withTransaction } = require('../../utils/transaction');
 const { fail, invalid, text, uuid, isoDate, notify, ownerOf } = require('../businessOwner/common');
@@ -652,7 +653,7 @@ async function transferProperty(businessId, propertyId, actor, body) {
       if (!String(body?.handover_note || '').trim()) fail(409, 'transfer_needs_confirmation');
       handoverNote = text(body?.handover_note, 2000);
     }
-    const { rows: vendors } = await db.query(`SELECT DISTINCT v.name, v.id, v.trade, v.contact_name, v.phone, v.email, v.license_number, v.status, v.insurance_expires_on, v.notes FROM property_vendors v WHERE v.id IN (
+    const { rows: vendors } = await db.query(`SELECT DISTINCT v.name, v.id, v.business_id, v.trade, v.contact_name, v.phone, v.email, ${transferLicenseProjection()}, v.status, v.insurance_expires_on, v.notes FROM property_vendors v WHERE v.id IN (
         SELECT o.vendor_id FROM property_work_orders o JOIN property_maintenance_requests r ON r.id=o.request_id WHERE r.property_id=$1
         UNION SELECT q.vendor_id FROM property_work_quotes q JOIN property_maintenance_requests r ON r.id=q.request_id WHERE r.property_id=$1
         UNION SELECT i.vendor_id FROM property_vendor_invoices i WHERE i.property_id=$1 OR i.work_order_id IN (SELECT o.id FROM property_work_orders o JOIN property_maintenance_requests r ON r.id=o.request_id WHERE r.property_id=$1)
@@ -662,6 +663,8 @@ async function transferProperty(businessId, propertyId, actor, body) {
     // moved rows points at the target business's directory row, not the
     // source business's. Insurance expiry carries with the contact.
     const vendorMap = new Map();
+    if (vendors.some(v => String(v.business_id ?? '') !== String(businessId))) fail(409, 'vendor_scope_mismatch');
+    const transferLicenses = new Map(vendors.map(v => [v.id, vendorLicenseForTransfer(v)]));
     for (const v of vendors) {
       const { rows: [ex] } = await db.query('SELECT id FROM property_vendors WHERE business_id=$1 AND LOWER(name)=LOWER($2) AND COALESCE(email,\'\')=COALESCE($3,\'\') LIMIT 1', [toBusinessId, v.name, v.email]);
       if (ex) {
@@ -671,8 +674,10 @@ async function transferProperty(businessId, propertyId, actor, body) {
       }
       // G6-R5 (slice E): carry the vendor's own status; a pending vendor
       // must not be laundered to 'approved' by the move.
-      const { rows: [created] } = await db.query(`INSERT INTO property_vendors(business_id, created_by, name, trade, contact_name, phone, email, license_number, status, insurance_expires_on, notes)
-        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`, [toBusinessId, actor, v.name, v.trade, v.contact_name, v.phone, v.email, v.license_number, v.status, v.insurance_expires_on, v.notes]);
+      const created = await insertVendorRow(db, { businessId: toBusinessId, actor, fields: {
+        name: v.name, trade: v.trade, contact_name: v.contact_name, phone: v.phone, email: v.email,
+        license_number: transferLicenses.get(v.id), status: v.status, insurance_expires_on: v.insurance_expires_on, notes: v.notes,
+      } });
       if (created) vendorMap.set(v.id, created.id);
       vendorsCarried += 1;
     }
@@ -729,18 +734,18 @@ async function portfolioExport(businessId, { format = 'json', section = 'propert
   const fmt = format === 'csv' ? 'csv' : 'json';
   const sec = section === 'vendors' ? 'vendors' : 'properties';
   if (fmt === 'csv' && sec === 'vendors') {
-    const { rows } = await pool.query(`SELECT v.*, (SELECT COUNT(*)::int FROM property_work_orders o WHERE o.vendor_id=v.id) AS work_orders
+    const { rows } = await pool.query(`SELECT ${vendorReadProjection()}, (SELECT COUNT(*)::int FROM property_work_orders o WHERE o.vendor_id=v.id) AS work_orders
       FROM property_vendors v WHERE v.business_id=$1 ORDER BY v.name`, [businessId]);
     return { contentType: 'text/csv', filename: `portfolio-vendors-${new Date().toISOString().slice(0, 10)}.csv`,
       body: toCsv(['name', 'trade', 'status', 'contact_name', 'phone', 'email', 'license_number', 'insurance_expires_on', 'work_orders'],
-        rows.map(v => [v.name, v.trade, v.status, v.contact_name, v.phone, v.email, v.license_number, v.insurance_expires_on ? String(v.insurance_expires_on).slice(0, 10) : null, v.work_orders])) };
+        rows.map(v => [v.name, v.trade, v.status, v.contact_name, v.phone, v.email, vendorLicenseForDisplay(v), v.insurance_expires_on ? String(v.insurance_expires_on).slice(0, 10) : null, v.work_orders])) };
   }
   const { rows: props } = await pool.query(`SELECT id FROM properties WHERE business_id=$1 AND status='active' ORDER BY label`, [businessId]);
   const handovers = [];
   for (const { id } of props) handovers.push(await handoverExport(businessId, id, { canReadFinance: finance }));
   if (fmt === 'json') {
-    const { rows: vendors } = await pool.query('SELECT * FROM property_vendors WHERE business_id=$1 ORDER BY name', [businessId]);
-    return { contentType: 'application/json', body: { generated_at: new Date().toISOString(), properties: handovers, vendors } };
+    const { rows: vendors } = await pool.query(`SELECT ${vendorReadProjection()} FROM property_vendors v WHERE v.business_id=$1 ORDER BY v.name`, [businessId]);
+    return { contentType: 'application/json', body: { generated_at: new Date().toISOString(), properties: handovers, vendors: vendors.map(v => serializeVendor(v)) } };
   }
   const rows = [];
   for (const h of handovers) {

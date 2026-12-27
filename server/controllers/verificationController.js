@@ -3,6 +3,8 @@ const crypto = require('crypto');
 const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
 const fetch = require('node-fetch');
 const db = require('../db');
+const { withTransaction } = require('../utils/transaction');
+const { preflightBackgroundIdentity, insertBackgroundCheck, completeBackgroundCheck } = require('../security/backgroundCheckIdentity');
 // Review P3-842: utils/pushNotification never exported sendPush, so every
 // completed report crashed the webhook after the DB writes (and Checkr retried).
 // (That util was deleted in notifications item 34; web push now goes through
@@ -43,6 +45,9 @@ exports.initiateBackgroundCheck = async (req, res, next) => {
     );
     if (existing.length) throw new AppError('Background check already in progress', 400, 'invalid_state');
 
+    // Verify local encryption/index keys before any external side effects.
+    preflightBackgroundIdentity();
+
     // Create Checkr candidate
     const candidateResponse = await fetch(`${CHECKR_API}/candidates`, {
       method: 'POST',
@@ -82,12 +87,8 @@ exports.initiateBackgroundCheck = async (req, res, next) => {
     }
     const inviteRes = await inviteResponse.json();
 
-    // Store in DB
-    await db.query(
-      `INSERT INTO background_checks (user_id, checkr_candidate_id, checkr_invitation_id, status)
-       VALUES ($1, $2, $3, 'invited')`,
-      [userId, candidateRes.data.id, inviteRes.data.id]
-    );
+    // Store the row-bound encrypted dual representations.
+    await insertBackgroundCheck(db, { userId, candidateId: candidateRes.data.id, invitationId: inviteRes.data.id });
 
     await db.query(
       `UPDATE users SET background_check_status = 'pending' WHERE id = $1`, [userId]
@@ -149,105 +150,86 @@ exports.checkrWebhook = async (req, res, next) => {
     if (Math.abs(Date.now() - createdMs) > 24 * 60 * 60 * 1000) {
       throw new AppError('Webhook event is stale', 400, 'stale_webhook');
     }
-    const receipt = await db.query(
-      `INSERT INTO webhook_event_receipts (provider, event_id, event_type, object_type, object_id, event_created, status)
-       VALUES ('checkr', $1, $2, 'report', $3, $4, 'processing')
-       ON CONFLICT (provider, event_id) DO NOTHING
-       RETURNING id`,
-      [String(eventId), String(type || 'unknown'), report.id ? String(report.id) : null, Math.floor(createdMs / 1000)]
-    );
-    if (!receipt.rows.length) {
-      return res.json({ received: true, duplicate: true });
-    }
-
-    if (type === 'report.completed') {
-      const reportId = report.id;
-      const candidateId = report.candidate_id;
-      const result = report.adjudication || report.status;
-
-      // Status-transition guard (P3-5-F08): only apply the report when its
-      // event is at least as new as the newest report event already applied
-      // to this check. Without this, an older/out-of-order report.completed
-      // (fresh envelope id, within the 24h window) would regress a newer
-      // terminal state and flip users.background_check_status backwards.
-      const { rows } = await db.query(
-        `UPDATE background_checks
-            SET checkr_report_id = $1, status = $2, result = $3, completed_at = NOW(),
-                expires_at = NOW() + INTERVAL '1 year',
-                last_report_event_created_at = GREATEST(COALESCE(last_report_event_created_at, to_timestamp(0)), $5::timestamptz)
-          WHERE checkr_candidate_id = $4
-            AND (last_report_event_created_at IS NULL OR last_report_event_created_at <= $5::timestamptz)
-          RETURNING user_id`,
-        [reportId, 'complete', result === 'clear' ? 'clear' : 'consider', candidateId, new Date(createdMs)]
+    // A receipt must not commit before the authenticated row mutation and
+    // synced status writes. Otherwise a crypto/DB failure permanently makes
+    // the next delivery look like a processed duplicate.
+    const outcome = await withTransaction(db, async client => {
+      const receipt = await client.query(
+        `INSERT INTO webhook_event_receipts (provider, event_id, event_type, object_type, object_id, event_created, status)
+         VALUES ('checkr', $1, $2, 'report', $3, $4, 'processing')
+         ON CONFLICT (provider, event_id) DO NOTHING
+         RETURNING id`,
+        [String(eventId), String(type || 'unknown'), report.id ? String(report.id) : null, Math.floor(createdMs / 1000)]
       );
+      if (!receipt.rows.length) return { duplicate: true };
 
-      if (rows.length) {
-        const userId = rows[0].user_id;
-        const passed = result === 'clear';
+      let notification = null;
+      if (type === 'report.completed') {
+        const reportId = report.id;
+        const candidateId = report.candidate_id;
+        const result = report.adjudication || report.status;
 
-        // P2-7-F11: keep the parallel identity models in sync. Gates read
-        // both background_check_status (verificationController badges,
-        // helperOnboarding) and the legacy background_check_passed boolean
-        // (tierMiddleware), so the Checkr webhook must write both.
-        await db.query(
-        `UPDATE users SET background_check_status = $1, background_check_passed = $3,
-           background_check_passed_at = NOW(),
-           background_check_expiry = NOW() + INTERVAL '1 year' WHERE id = $2`,
-          [passed ? 'passed' : 'failed', userId, passed]
-        );
-
-        // Item 17/4: helper_profiles flag is a synced projection of the
-        // users pair, never a dead second truth.
-        await db.query(
-          `UPDATE helper_profiles SET is_background_checked = $2 WHERE user_id = $1`,
-          [userId, passed]
-        ).catch(() => {});
-        if (passed) {
-          // Award verified badge
-          await db.query(
-            `INSERT INTO badges (user_id, type, label, expires_at)
-             VALUES ($1, 'background_clear', 'Background Check Cleared', NOW() + INTERVAL '1 year')
-             ON CONFLICT DO NOTHING`, [userId]
+        // Preserve P3-5-F08 exact candidate scope and watermark ordering.
+        const { rows } = await completeBackgroundCheck(client, {
+          candidateId, reportId, result: result === 'clear' ? 'clear' : 'consider',
+          eventCreated: new Date(createdMs),
+        });
+        if (rows.length) {
+          const userId = rows[0].user_id;
+          const passed = result === 'clear';
+          // P2-7-F11: keep both existing user status projections in sync.
+          await client.query(
+            `UPDATE users SET background_check_status = $1, background_check_passed = $3,
+               background_check_passed_at = NOW(),
+               background_check_expiry = NOW() + INTERVAL '1 year' WHERE id = $2`,
+            [passed ? 'passed' : 'failed', userId, passed]
           );
-
-          const { rows: langRows } = await db.query(
-            'SELECT preferred_language FROM users WHERE id = $1',
-            [userId]
-          );
-          const userLang = langRows[0]?.preferred_language || 'en';
-          const passedNotif = tNotif('background_check_passed', userLang);
-          await sendNotification({
-            userId,
-            type: 'background_check_passed',
-            title: passedNotif.title,
-            body: passedNotif.body,
-            action_url: '/helper-dashboard',
-            idempotencyKey: `checkr-report:${reportId}`,
-          });
-        } else {
-          const { rows: langRows } = await db.query(
-            'SELECT preferred_language FROM users WHERE id = $1',
-            [userId]
+          // Preserve the existing optional helper projection behavior without
+          // leaving a failed SQL statement to abort the enclosing transaction.
+          await client.query('SAVEPOINT background_helper_projection');
+          try {
+            await client.query(
+              `UPDATE helper_profiles SET is_background_checked = $2 WHERE user_id = $1`, [userId, passed]
+            );
+          } catch {
+            await client.query('ROLLBACK TO SAVEPOINT background_helper_projection');
+          }
+          await client.query('RELEASE SAVEPOINT background_helper_projection');
+          if (passed) {
+            await client.query(
+              `INSERT INTO badges (user_id, type, label, expires_at)
+               VALUES ($1, 'background_clear', 'Background Check Cleared', NOW() + INTERVAL '1 year')
+               ON CONFLICT DO NOTHING`, [userId]
+            );
+          }
+          const { rows: langRows } = await client.query(
+            'SELECT preferred_language FROM users WHERE id = $1', [userId]
           );
           const userLang = langRows[0]?.preferred_language || 'en';
-          const failedNotif = tNotif('background_check_failed', userLang);
-          await sendNotification({
-            userId,
-            type: 'background_check_failed',
-            title: failedNotif.title,
-            body: failedNotif.body,
-            action_url: '/settings',
+          const notificationType = passed ? 'background_check_passed' : 'background_check_failed';
+          const localized = tNotif(notificationType, userLang);
+          notification = {
+            userId, passed, title: localized.title, body: localized.body,
+            action_url: passed ? '/helper-dashboard' : '/settings',
             idempotencyKey: `checkr-report:${reportId}`,
-          });
+          };
         }
       }
-    }
-
-    await db.query(
-      `UPDATE webhook_event_receipts SET status = 'processed', processed_at = NOW(), last_seen_at = NOW()
-       WHERE provider = 'checkr' AND event_id = $1`,
-      [String(eventId)]
-    );
+      await client.query(
+        `UPDATE webhook_event_receipts SET status = 'processed', processed_at = NOW(), last_seen_at = NOW()
+         WHERE provider = 'checkr' AND event_id = $1`, [String(eventId)]
+      );
+      return { notification };
+    }, 'checkr_webhook');
+    if (outcome.duplicate) return res.json({ received: true, duplicate: true });
+    if (outcome.notification) await sendNotification({
+      userId: outcome.notification.userId,
+      type: outcome.notification.passed ? 'background_check_passed' : 'background_check_failed',
+      title: outcome.notification.title,
+      body: outcome.notification.body,
+      action_url: outcome.notification.action_url,
+      idempotencyKey: outcome.notification.idempotencyKey,
+    });
 
     res.json({ received: true });
   } catch (err) {

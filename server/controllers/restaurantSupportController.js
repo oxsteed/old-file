@@ -5,6 +5,7 @@ const CASE_CUSTOMER_CONTACT = [{ alias: 'u', prefix: 'customer', fields: { email
 
 
 const pool = require('../db');
+const messageEncryption = require('../security/restaurantSupportMessageEncryption');
 const { createHash } = require('node:crypto');
 const { isDeepStrictEqual } = require('node:util');
 const { AppError } = require('../middleware/errorHandler');
@@ -322,25 +323,10 @@ async function addMessage(client, supportCase, {
   clientMessageId = null,
   returnReplay = false,
 }) {
-  const { rows: [row] } = await client.query(
-    `INSERT INTO restaurant_support_case_messages
-       (case_id, sender_user_id, sender_type, message, internal_note, language, client_message_id)
-     VALUES ($1,$2,$3,$4,$5,$6,$7)
-     ON CONFLICT (case_id, client_message_id)
-     WHERE client_message_id IS NOT NULL DO NOTHING
-     RETURNING *`,
-    [supportCase.id, senderUserId, senderType, message, internalNote, language, clientMessageId]
-  );
-  const replayed = !row && clientMessageId;
-  if (replayed) {
-    const replay = await client.query(
-      `SELECT * FROM restaurant_support_case_messages
-        WHERE case_id = $1 AND client_message_id = $2`,
-      [supportCase.id, clientMessageId]
-    );
-    if (!replay.rows[0]) throw new AppError('Message retry could not be recovered', 409, 'message_retry_failed');
-    return returnReplay ? { row: replay.rows[0], replayed: true } : replay.rows[0];
-  }
+  const { row, replayed } = await messageEncryption.insertCaseMessage(client, {
+    caseId: supportCase.id, senderUserId, senderType, message, internalNote, language, clientMessageId,
+  }, { stage: messageEncryption.STAGE_RESTAURANT_SUPPORT_MESSAGES, read: messageEncryption.READ_RESTAURANT_SUPPORT_MESSAGES });
+  if (replayed) return returnReplay ? { row, replayed: true } : row;
   await logEvent(client, supportCase.id, {
     actorUserId: senderUserId,
     actorType: senderType,
@@ -350,16 +336,24 @@ async function addMessage(client, supportCase, {
   return returnReplay ? { row, replayed: false } : row;
 }
 
-async function getCaseDetails(client, supportCase, view = 'customer') {
+async function getCaseDetails(client, supportCase, view = 'customer', actorId = null) {
   const internalAllowed = view !== 'customer';
-  const { rows: messages } = await client.query(
-    `SELECT *
+  const strict = messageEncryption.READ_RESTAURANT_SUPPORT_MESSAGES;
+  const { rows: messageRows } = await client.query(
+    `SELECT ${messageEncryption.projection(strict)}
        FROM restaurant_support_case_messages
       WHERE case_id = $1
         AND ($2::boolean OR internal_note = FALSE)
       ORDER BY created_at ASC, id ASC`,
     [supportCase.id, internalAllowed]
   );
+  // Enforce the authorized case and visibility again before strict decrypt,
+  // even if a future query refactor accidentally returns an unrelated row.
+  if (strict && messageRows.some(row => String(row.case_id) !== String(supportCase.id)
+      || (!internalAllowed && row.internal_note !== false)))
+    throw new AppError('Message unavailable', 503, 'support_message_encryption_unavailable');
+  const messages = messageRows.map(row => messageEncryption.presentRow(row, strict));
+  if (strict && internalAllowed) await messageEncryption.auditPrivilegedRead(client, { actorId, caseId: supportCase.id, view, messages });
   const { rows: attachmentRows } = await client.query(
     `SELECT *
        FROM restaurant_support_case_attachments
@@ -718,7 +712,9 @@ exports.getMyCase = async (req, res, next) => {
   try {
     const caseId = parsePositiveInt(req.params.caseId);
     const supportCase = await assertCaseCustomer(pool, caseId, req.user.id);
-    res.json(await getCaseDetails(pool, supportCase, 'customer'));
+    const details = await getCaseDetails(pool, supportCase, 'customer', req.user.id);
+    if (messageEncryption.READ_RESTAURANT_SUPPORT_MESSAGES) await assertCaseCustomer(pool, caseId, req.user.id);
+    res.json(details);
   } catch (err) {
     next(err);
   }
@@ -1083,7 +1079,10 @@ exports.getRestaurantCase = async (req, res, next) => {
     const restaurantId = parsePositiveInt(req.params.restaurantId);
     const caseId = parsePositiveInt(req.params.caseId);
     const { supportCase } = await assertCaseRestaurant(pool, caseId, restaurantId, req.user.id, { respond: true });
-    res.json(await getCaseDetails(pool, supportCase, 'restaurant'));
+    const details = await getCaseDetails(pool, supportCase, 'restaurant', req.user.id);
+    if (messageEncryption.READ_RESTAURANT_SUPPORT_MESSAGES)
+      await assertCaseRestaurant(pool, caseId, restaurantId, req.user.id, { respond: true });
+    res.json(details);
   } catch (err) {
     next(err);
   }
@@ -1416,7 +1415,10 @@ exports.adminGetCase = async (req, res, next) => {
   try {
     const supportCase = await loadCase(pool, parsePositiveInt(req.params.caseId));
     if (!supportCase) throw new AppError('Support case not found', 404, 'case_not_found');
-    res.json(await getCaseDetails(pool, supportCase, 'admin'));
+    const details = await getCaseDetails(pool, supportCase, 'admin', req.user.id);
+    if (messageEncryption.READ_RESTAURANT_SUPPORT_MESSAGES && !(await loadCase(pool, supportCase.id)))
+      throw new AppError('Support case not found', 404, 'case_not_found');
+    res.json(details);
   } catch (err) {
     next(err);
   }

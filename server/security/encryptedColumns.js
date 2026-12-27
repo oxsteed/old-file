@@ -43,6 +43,8 @@ const ENCRYPTED_COLUMNS = Object.freeze([
   { table: 'public.le_tickets', column: 'detail_ciphertext', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'user_id' },
   { table: 'public.le_appointments', column: 'reason_ciphertext', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'user_id' },
   { table: 'public.le_consent_records', column: 'detail_ciphertext', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'user_id' },
+  // Phase 2 vendor license: row-bound identity ciphertext.
+  { table: 'public.property_vendors', column: 'license_number_encrypted', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'id' },
   // Phase 2 identity-tax slice (D-2507).
   { table: 'public.delivery_vehicles', column: 'plate_encrypted', purpose: 'background', pkColumns: ['id'], bindingColumn: 'owner_user_id' },
   { table: 'public.w9_records', column: 'signature_data_encrypted', purpose: 'tax', pkColumns: ['id'], bindingColumn: 'user_id' },
@@ -68,6 +70,9 @@ const ENCRYPTED_COLUMNS = Object.freeze([
   { table: 'public.le_documents', column: 'reference_ciphertext', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'user_id' },
   { table: 'public.le_referrals', column: 'reason_ciphertext', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'user_id' },
   { table: 'public.le_savings_withdrawals', column: 'dispute_detail_ciphertext', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'user_id' },
+  { table: 'public.background_checks', column: 'checkr_candidate_id_encrypted', purpose: 'background', pkColumns: ['id'], bindingColumn: 'id' },
+  { table: 'public.background_checks', column: 'checkr_invitation_id_encrypted', purpose: 'background', pkColumns: ['id'], bindingColumn: 'id' },
+  { table: 'public.background_checks', column: 'checkr_report_id_encrypted', purpose: 'background', pkColumns: ['id'], bindingColumn: 'id' },
 ]);
 
 function contextFor(entry, row) {

@@ -88,12 +88,17 @@ const ENCRYPTED_COLUMNS = new Set([
   'public.work_agreement_change_orders.proposer_signature_data_encrypted',
   'public.work_agreement_change_orders.decider_signature_data_encrypted',
   'public.verify_identities.birth_year_encrypted',
+  'public.property_vendors.license_number_encrypted',
   // Contact slice (D-2862).
   'public.booking_link_update_emails.email_encrypted',
   // Users contact leg 1 (D-3100): dual-written ciphertext, plaintext
   // dual-reads until leg 2.
   'public.users.email_encrypted',
   'public.users.phone_encrypted',
+  // Phase2 background provider IDs, row-bound.
+  'public.background_checks.checkr_candidate_id_encrypted',
+  'public.background_checks.checkr_invitation_id_encrypted',
+  'public.background_checks.checkr_report_id_encrypted',
 ]);
 
 /**
@@ -101,6 +106,14 @@ const ENCRYPTED_COLUMNS = new Set([
  * "schema.table.column": [class, protection, note]
  */
 const OVERRIDES = {
+  'public.property_vendors.license_number_present': ['O1', 'plaintext-justified', 'Nullable operational coverage/presence marker for authenticated vendor license; contains no license value'],
+  'public.property_vendors.license_number': ['S2', 'plaintext-debt', 'phase2-identity-tax: dual-write bridge; license_number_encrypted is row-bound identity ciphertext; legacy remains until operator coverage proof and separate drop'],
+  // Staged restaurant support message family; dedicated composite-row AAD
+  // and owner-only proof/rotation. Legacy body columns remain named debt.
+  'public.restaurant_support_case_messages.message_encrypted': ['S2', 'encrypted', 'V2 messaging DEK with composite authenticated row/case/visibility binding; staged writer, dedicated rotation'],
+  'public.restaurant_support_case_messages.translated_message_encrypted': ['S2', 'encrypted', 'V2 translated message, exact nullable-presence binding; staged writer, dedicated rotation'],
+  'public.restaurant_support_case_messages.translated_message_present': ['O1', 'plaintext-justified', 'Presence boolean distinguishes null from empty translated body; never body content'],
+  'public.restaurant_support_case_messages.message_encryption_version': ['O1', 'plaintext-justified', 'Closed v2 envelope marker; represents encryption coverage, never body content'],
   'public.ccpa_data_requests.erasure_verified_subject_id': ['O1', 'plaintext-justified', 'Immutable operational subject UUID for exact authorized erasure request and job binding after user foreign key is nulled; no contact, identity document or credential.'],
   'public.ccpa_data_requests.erasure_verified_at': ['O1', 'plaintext-justified', 'Operational timestamp of successful subject reauthentication for erasure audit; no secret or user content.'],
   'public.ccpa_data_requests.erasure_verification_method': ['O1', 'plaintext-justified', 'Check-constrained closed service-owned account_reauth proof method; no credential or identity evidence stored.'],
@@ -145,9 +158,13 @@ const OVERRIDES = {
   'public.verify_identities.birth_year': ['S2', 'plaintext-debt', 'phase2-identity-tax: legacy plaintext dual-read only; new writes use birth_year_encrypted (D-2507), sweeper nulls this column, drop after zero-plaintext proof'],
   // External provider identifiers are S2 values, not internal FKs
   // (D-2509): the _id operational guard must not swallow them.
-  'public.background_checks.checkr_candidate_id': ['S2', 'plaintext-debt', 'phase2-background: field-encrypt per spec section 6.4'],
-  'public.background_checks.checkr_invitation_id': ['S2', 'plaintext-debt', 'phase2-background: field-encrypt per spec section 6.4'],
-  'public.background_checks.checkr_report_id': ['S2', 'plaintext-debt', 'phase2-background: field-encrypt per spec section 6.4'],
+  'public.background_checks.checkr_candidate_id': ['S2', 'plaintext-debt', 'phase2-background: dual-write bridge; row-bound ciphertext; retain until owner proof and separate drop'],
+  'public.background_checks.checkr_candidate_id_blind_index': ['S2', 'hashed', 'Exact opaque case-sensitive HMAC blind index with background purpose for unique authenticated candidate webhook lookup'],
+  'public.background_checks.checkr_candidate_id_present': ['O1', 'plaintext-justified', 'Nullable operational ciphertext coverage/presence marker; no provider identifier value'],
+  'public.background_checks.checkr_invitation_id': ['S2', 'plaintext-debt', 'phase2-background: dual-write bridge; row-bound ciphertext; retain until owner proof and separate drop'],
+  'public.background_checks.checkr_invitation_id_present': ['O1', 'plaintext-justified', 'Nullable operational ciphertext coverage/presence marker; no provider identifier value'],
+  'public.background_checks.checkr_report_id': ['S2', 'plaintext-debt', 'phase2-background: dual-write bridge; row-bound ciphertext; retain until owner proof and separate drop'],
+  'public.background_checks.checkr_report_id_present': ['O1', 'plaintext-justified', 'Nullable operational ciphertext coverage/presence marker; no provider identifier value'],
   'public.users.background_check_id': ['S2', 'plaintext-debt', 'phase2-background: field-encrypt per spec section 6.4'],
   'public.users.background_check_report_id': ['S2', 'plaintext-debt', 'phase2-background: field-encrypt per spec section 6.4'],
   'public.lender_profiles.stripe_bank_payment_method_id': ['S2', 'plaintext-debt', 'phase2-payroll-payout: field-encrypt per spec section 6.4'],
