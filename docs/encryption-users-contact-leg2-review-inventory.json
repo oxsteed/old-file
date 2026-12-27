@@ -1414,6 +1414,11 @@
     "contactHint": true,
     "wildcardHint": false
   },
+  "security/legacyUserBackgroundArchive.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
   "security/savedLocationEncryption.js": {
     "status": "not-contact-reader",
     "contactHint": false,
