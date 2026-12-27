@@ -2,6 +2,7 @@
 
 const crypto = require('crypto');
 const pool = require('../db');
+const inboundEncryption=require('../security/guestInboundBodyEncryption');
 const { sendOTPEmail } = require('../utils/email');
 const logger = require('../utils/logger');
 
@@ -271,15 +272,9 @@ async function startGuestVerification({ helperId, businessId, guestName, guestEm
         [resolvedHelperId, resolvedBusinessId, email]
       );
       previousHistoryExpired = expired.rows.length > 0;
-      const inserted = await client.query(
-        `INSERT INTO guest_profile_chat_inbound
-           (helper_id, business_id, guest_name, guest_email, message, verification_status,
-            helper_response_deadline)
-         VALUES ($1, $2, $3, $4, NULL, 'pending', NOW() + ($5 || ' minutes')::interval)
-         RETURNING id`,
-        // The default waiting_for_helper state requires a deadline even before OTP verification.
-        [resolvedHelperId, resolvedBusinessId, name, email, String(CODE_TTL_MINUTES)]
-      );
+      // The waiting-for-helper state retains its original pending deadline.
+      const inserted=await inboundEncryption.insertInbound(client,'pending',
+        [resolvedHelperId,resolvedBusinessId,name,email,String(CODE_TTL_MINUTES)],{transactional:true});
       sessionId = inserted.rows[0].id;
     }
 

@@ -6,6 +6,7 @@
  */
 
 const pool = require('../db');
+const inboundEncryption=require('../security/guestInboundBodyEncryption');
 const guestProfileVerify = require('./guestProfileChatVerification');
 const memberScope = require('./businessMemberScope');
 const { businessHelperPartySql, businessMessageScopeSql } = memberScope;
@@ -119,7 +120,7 @@ async function assertGuestInquiryAccess(userId, guestSessionId, action = 'view')
   // access, and other members only inside their message scope. A removed
   // employee, or a member without message permission, is refused.
   const { rows } = await pool
-    .query('SELECT g.* FROM guest_profile_chat_inbound g WHERE g.id = $1', [guestSessionId])
+    .query(inboundEncryption.READ_GUEST_INBOUND_BODY ? 'SELECT g.id,g.helper_id,g.business_id,g.guest_name,g.guest_email,g.guest_id,g.claimed_user_id,g.guest_verified_at,g.verification_status,g.session_status FROM guest_profile_chat_inbound g WHERE g.id = $1' : 'SELECT g.* FROM guest_profile_chat_inbound g WHERE g.id = $1', [guestSessionId])
     .catch(() => ({ rows: [] }));
   const row = rows[0] || null;
   if (!row) return null;

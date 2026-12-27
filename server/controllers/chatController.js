@@ -1,6 +1,8 @@
 const primaryMessageEncryption = require('../security/primaryMessageContentEncryption');
 const {userContactRead: contactRead}=require('../security/userContactRead');
 const guestMessageEncryption = require('../security/guestProfileMessageEncryption');
+const inboundEncryption=require('../security/guestInboundBodyEncryption');
+const {resolveLeaveMessageReplay}=require('../services/guestInquiryReplay');
 const { SUPPORT_PROMPT, FINANCIAL_GUIDE, HANDOFF_MARKER, GUIDE_REVISION, buildSupportPrompt } = require('../services/assistantGuide');
 const logger        = require('../utils/logger');
 const { ROLES }     = require('../constants/roles');
@@ -1113,20 +1115,7 @@ exports.profileChatMessage = async (req, res, next) => {
         }
       }
       if (!replayed) {
-        await pool.query(
-          `UPDATE guest_profile_chat_inbound
-           SET message = COALESCE(message, $2),
-               last_guest_message_at = NOW(),
-               last_activity_at = NOW(),
-               guest_messages_count = COALESCE(guest_messages_count, 0) + 1
-           WHERE id = $1`,
-          [verifiedGuestSession.id, content]
-        ).catch(() => pool.query(
-          `UPDATE guest_profile_chat_inbound
-           SET message = COALESCE(message, $2)
-           WHERE id = $1`,
-          [verifiedGuestSession.id, content]
-        ));
+        await inboundEncryption.seedFirstBody(pool,verifiedGuestSession.id,content);
       }
 
       const socketPayload = {
@@ -1405,29 +1394,16 @@ exports.guestProfileChatSession = async (req, res, next) => {
       throw new AppError('Guest messaging is disabled for this helper', 403, 'forbidden');
     }
 
-    const { rows: insertedRows } = await pool.query(
-      `INSERT INTO guest_profile_chat_inbound
-         (helper_id, business_id, guest_name, guest_email, message, client_request_id)
-       VALUES ($1, $2, $3, $4, $5, $6)
-       ON CONFLICT (client_request_id)
-       WHERE client_request_id IS NOT NULL
-       DO NOTHING
-       RETURNING id, created_at`,
-      [resolvedHelperId, resolvedBusinessId, guestName, guestEmail, message, clientRequestId]
-    );
+    const { rows: insertedRows } = await inboundEncryption.insertInbound(pool,'leave',
+      [resolvedHelperId, resolvedBusinessId, guestName, guestEmail, message, clientRequestId]);
+
 
     let row = insertedRows[0];
     const replayed = !row && Boolean(clientRequestId);
     if (replayed) {
-      const existing = await pool.query(
-        `SELECT id, created_at
-         FROM guest_profile_chat_inbound
-         WHERE client_request_id = $1
-         LIMIT 1`,
-        [clientRequestId]
-      );
-      row = existing.rows[0];
-      if (!row) throw new AppError('Guest inquiry retry could not be resolved', 409, 'idempotency_conflict');
+      row=await resolveLeaveMessageReplay(pool,{
+        key:clientRequestId,helperId:resolvedHelperId,businessId:resolvedBusinessId,guestName,email:guestEmail,message,
+      });
     }
 
     if (replayed) {
@@ -1633,7 +1609,8 @@ exports.claimGuestProfileChatSessions = async (req, res, next) => {
       if (!userEmail) throw new AppError('Your account needs an email before guest inquiries can be claimed.',400,'missing_email');
       const userName = `${user.first_name || ''} ${user.last_name || ''}`.trim() || 'OxSteed user';
       const strict = guestMessageEncryption.READ_GUEST_PROFILE_MESSAGES;
-      const inbound = strict ? "(NULLIF(message,'') IS NOT NULL) AS has_legacy_body" : 'message';
+      const inboundStrict=inboundEncryption.READ_GUEST_INBOUND_BODY;
+      const inbound = inboundStrict ? inboundEncryption.projection('',true) : strict ? "(NULLIF(message,'') IS NOT NULL) AS has_legacy_body" : 'message';
       const { rows: sessions } = await client.query(
         `SELECT id, helper_id, business_id, guest_name, guest_email, ${inbound}, created_at
            FROM guest_profile_chat_inbound
@@ -1722,14 +1699,15 @@ exports.claimGuestProfileChatSessions = async (req, res, next) => {
         );
 
         const guestMessages = guestMessageEncryption.presentRows(rows,fields,session.id,strict);
-        if (strict && !guestMessages.length && session.has_legacy_body)
+        const seedMessage=inboundStrict&&!guestMessages.length?inboundEncryption.present(session,session.id,true).message:session.message;
+        if (strict && !inboundStrict && !guestMessages.length && session.has_legacy_body)
           throw guestMessageEncryption.fail('guest_legacy_inbound_body_unavailable');
         const messagesToClaim = guestMessages.length
           ? guestMessages.filter((msg) => msg.sender_type === 'guest' || msg.sender_type === 'helper')
-          : strict ? [] : [{
+          : (strict||inboundStrict)&&!seedMessage ? [] : [{
               sender_type: 'guest',
               sender_name: session.guest_name,
-              message: session.message,
+              message: seedMessage,
               created_at: session.created_at,
             }];
 
