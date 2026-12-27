@@ -7140,6 +7140,7 @@
     }
   },
   "businessHub": {
+    "invoiceAmountsLocked": "청구서를 보낸 후에는 항목과 총액을 변경할 수 없습니다.",
     "financialAmountUnavailable": "통화 또는 금액을 확인할 수 없습니다. 변경하기 전에 새로고침하세요.",
     "procurement": {
       "title": "조달",
