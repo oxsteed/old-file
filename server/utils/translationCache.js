@@ -10,6 +10,7 @@ const redis = require('./redis');
 const crypto = require('crypto');
 const { translateTexts, detectLanguage } = require('./translateService');
 const logger = require('./logger');
+const encryption = require('../security/redisTranslationCacheEncryption');
 
 const TTL_SECONDS = 30 * 24 * 60 * 60; // 30 days
 /** `/detect` results - same short text queried often from chat UI */
@@ -35,13 +36,13 @@ async function getTranslation(text, sourceLanguage, targetLanguage) {
   // Try Redis first
   if (redis) {
     try {
-      const cached = await redis.get(cacheKey);
+      const cached = encryption.decode(cacheKey,'legacy',await redis.get(cacheKey));
       if (cached) {
-        logger.debug('Translation cache hit', { sourceLanguage, targetLanguage, hash });
+        logger.debug('Translation cache hit', encryption.READ_REDIS_TRANSLATION_CACHE ? {} : { sourceLanguage, targetLanguage, hash });
         return cached;
       }
     } catch (err) {
-      logger.warn('Redis get failed for translation', { err: err.message, cacheKey });
+      logger.warn('Redis get failed for translation', encryption.READ_REDIS_TRANSLATION_CACHE ? {} : { err: err.message, cacheKey });
       // Fall through to translateTexts (which has its own in-memory cache)
     }
   }
@@ -52,9 +53,10 @@ async function getTranslation(text, sourceLanguage, targetLanguage) {
   // Store in Redis when available (including identity/no-op so we skip repeat LT calls)
   if (redis) {
     try {
-      await redis.setex(cacheKey, TTL_SECONDS, translated);
+      const encoded=encryption.encode(cacheKey,'legacy',translated);
+      if(!encryption.STAGE_REDIS_TRANSLATION_CACHE||encoded!==null)await redis.setex(cacheKey, TTL_SECONDS, encoded);
     } catch (err) {
-      logger.warn('Redis set failed for translation', { err: err.message, cacheKey });
+      logger.warn('Redis set failed for translation', encryption.STAGE_REDIS_TRANSLATION_CACHE ? {} : { err: err.message, cacheKey });
     }
   }
 
@@ -125,14 +127,15 @@ async function getTranslations(texts, sourceLanguage, targetLanguage) {
 
       const cached = await redis.mget(...keys);
       texts.forEach((text, i) => {
-        if (cached[i]) {
-          results[i] = cached[i];
+        const value=encryption.decode(keys[i],'legacy',cached[i]);
+        if (value) {
+          results[i] = value;
         } else {
           uncachedIndices.push(i);
         }
       });
     } catch (err) {
-      logger.warn('Redis mget failed for translations', { err: err.message });
+      logger.warn('Redis mget failed for translations', encryption.READ_REDIS_TRANSLATION_CACHE ? {} : { err: err.message });
       // Fall through to translateTexts for all
       uncachedIndices.push(...texts.map((_, i) => i));
     }
@@ -153,7 +156,24 @@ async function getTranslations(texts, sourceLanguage, targetLanguage) {
     results[origIdx] = translated[i];
   });
 
-  if (redis) {
+  if (redis && encryption.STAGE_REDIS_TRANSLATION_CACHE) {
+    // Each encrypted miss is independent. Failed encoding skips that cache
+    // item only; a cache pipeline construction or execution error is nonfatal.
+    try {
+      let pipeline=null;
+      uncachedIndices.forEach((origIdx, i) => {
+        const hash=crypto.createHash('md5').update(texts[origIdx]).digest('hex');
+        const cacheKey=`translation:${sourceLanguage}:${targetLanguage}:${hash}`;
+        const encoded=encryption.encode(cacheKey,'legacy',translated[i]);
+        if(encoded===null)return;
+        if(!pipeline)pipeline=redis.pipeline();
+        pipeline.setex(cacheKey,TTL_SECONDS,encoded);
+      });
+      if(pipeline)await pipeline.exec();
+    }catch{
+      logger.warn('Redis pipeline failed for translations', {});
+    }
+  } else if (redis) {
     const pipeline = redis.pipeline();
     uncachedIndices.forEach((origIdx, i) => {
       const hash = crypto.createHash('md5').update(texts[origIdx]).digest('hex');
