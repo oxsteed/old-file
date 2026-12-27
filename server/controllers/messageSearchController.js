@@ -1,4 +1,5 @@
 'use strict';
+const primaryMessageEncryption = require('../security/primaryMessageContentEncryption');
 
 // Message search (slice G, items 62-69): global All-messages search, the
 // filtered conversation list search, and server-side saved searches.
@@ -166,6 +167,7 @@ function appendMessageTerms({ filters, params, messageAlias, userId }) {
 // messages newest-first with their conversation context and a total count.
 const searchAllMessages = async (req, res) => {
   try {
+    if (primaryMessageEncryption.READ_PRIMARY_MESSAGES) return res.status(503).json({ error: 'Encrypted message search is not yet available', code: 'primary_message_encrypted_search_not_available' });
     const userId = req.user.id;
     const { filters, error } = parseMessageSearchFilters(req.query || {});
     if (error) return res.status(400).json({ error });
@@ -224,6 +226,7 @@ const searchAllMessages = async (req, res) => {
 // needs-attention flags the list renders.
 const searchConversations = async (req, res) => {
   try {
+    if (primaryMessageEncryption.READ_PRIMARY_MESSAGES) return res.status(503).json({ error: 'Encrypted message search is not yet available', code: 'primary_message_encrypted_search_not_available' });
     const userId = req.user.id;
     const { filters, error } = parseMessageSearchFilters(req.query || {});
     if (error) return res.status(400).json({ error });

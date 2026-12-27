@@ -1,3 +1,4 @@
+const primaryMessageEncryption = require('../security/primaryMessageContentEncryption');
 const pool = require('../db');
 const logger = require('../utils/logger');
 const socketService = require('../services/socketService');
@@ -147,13 +148,7 @@ async function handleLiveAdminChat(req, res, userId, visitorName, visitorEmail, 
     // Insert the message and durable notification intent atomically. The
     // realtime broadcast remains a post-commit side effect.
     const transactionResult = await withTransaction(pool, async (client) => {
-      const { rows: messageRows } = await client.query(
-        `INSERT INTO messages (
-          conversation_id, sender_id, content, client_message_id
-        ) VALUES ($1, $2, $3, $4)
-        ON CONFLICT (conversation_id, client_message_id)
-        WHERE client_message_id IS NOT NULL DO NOTHING
-        RETURNING id`,
+      const { rows: messageRows } = await primaryMessageEncryption.insertMessage(client, 'supportKeyedId', true,
         [conversationId, userId, message, clientRequestId]
       );
       let messageId = messageRows[0]?.id || null;
@@ -359,24 +354,18 @@ async function sendSupportMessage(req, res) {
     }
 
     const { msg, replayed } = await withTransaction(pool, async (client) => {
-      const { rows: inserted } = await client.query(
-        `INSERT INTO messages (
-          conversation_id, sender_id, content, client_message_id
-        ) VALUES ($1, $2, $3, $4)
-        ON CONFLICT (conversation_id, client_message_id)
-        WHERE client_message_id IS NOT NULL DO NOTHING
-        RETURNING id, content, created_at`,
+      const { rows: inserted } = await primaryMessageEncryption.insertMessage(client, 'supportKeyedBody', true,
         [conversationId, userId, message, clientRequestId]
       );
       let msg = inserted[0] || null;
       const replayed = !msg && Boolean(clientRequestId);
       if (!msg && clientRequestId) {
         const { rows: existing } = await client.query(
-          `SELECT id, content, created_at FROM messages
+          `SELECT id, ${primaryMessageEncryption.READ_PRIMARY_MESSAGES ? primaryMessageEncryption.bodyProjection() : 'content'}, created_at FROM messages
             WHERE conversation_id = $1 AND client_message_id = $2`,
           [conversationId, clientRequestId],
         );
-        msg = existing[0] || null;
+        msg = existing[0] ? primaryMessageEncryption.present(existing[0], conversationId) : null;
       }
       if (!msg) throw new Error('Failed to send message');
       if (!replayed) {

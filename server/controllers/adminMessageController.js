@@ -1,3 +1,4 @@
+const primaryMessageEncryption = require('../security/primaryMessageContentEncryption');
 /**
  * Admin Messaging Controller
  *
@@ -69,9 +70,11 @@ exports.listConversations = async (req, res) => {
          a.first_name  AS admin_first_name,
          a.last_name   AS admin_last_name,
          -- Last message preview
-         (SELECT content FROM messages
+         ${primaryMessageEncryption.READ_PRIMARY_MESSAGES
+          ? `(SELECT row_to_json(latest) FROM (SELECT ${primaryMessageEncryption.bodyProjection('', 'latest')} FROM messages WHERE conversation_id=c.id ORDER BY created_at DESC LIMIT 1) latest) AS _body_latest_row`
+          : `(SELECT content FROM messages
           WHERE conversation_id = c.id
-          ORDER BY created_at DESC LIMIT 1) AS last_message,
+          ORDER BY created_at DESC LIMIT 1) AS last_message`},
          -- Unread count (messages not from the current admin)
          (SELECT COUNT(*) FROM messages
           WHERE conversation_id = c.id
@@ -109,7 +112,11 @@ exports.listConversations = async (req, res) => {
     );
 
     res.json({
-      conversations: rows.rows,
+      conversations: rows.rows.map(row => {
+        if (!primaryMessageEncryption.READ_PRIMARY_MESSAGES) return row;
+        return { ...primaryMessageEncryption.stripInternal(row), last_message: row._body_latest_row
+          ? primaryMessageEncryption.readBody(row._body_latest_row,row.id,'latest') : null };
+      }),
       total:         parseInt(total.rows[0].count),
       limit:         limitN,
       offset:        offsetN,
@@ -223,8 +230,8 @@ exports.getThread = async (req, res) => {
       conversationId = convRows[0].id;
     }
 
-    const { rows: msgs } = await db.query(
-      `SELECT m.id, m.sender_id, m.content, m.message_type, m.is_read,
+    const { rows: fetchedMessages } = await db.query(
+      `SELECT m.id, m.sender_id, ${primaryMessageEncryption.READ_PRIMARY_MESSAGES ? primaryMessageEncryption.bodyProjection('m') : 'm.content'}, m.message_type, m.is_read,
               m.created_at, m.updated_at, m.read_at,
               u.first_name AS sender_first_name, u.last_name AS sender_last_name,
               u.role AS sender_role
@@ -235,6 +242,8 @@ exports.getThread = async (req, res) => {
        LIMIT $2 OFFSET $3`,
       [conversationId, limitN, offsetN]
     );
+
+    const msgs = primaryMessageEncryption.presentRows(fetchedMessages,conversationId);
 
     // A paginated thread must acknowledge only the messages that were
     // actually delivered. Marking the whole conversation read here loses
@@ -383,12 +392,7 @@ exports.send = async (req, res) => {
 
       if (!conversationId) throw new Error('Failed to resolve admin conversation');
 
-      const { rows: inserted } = await client.query(
-        `INSERT INTO messages (conversation_id, sender_id, content, message_type, client_message_id)
-         VALUES ($1, $2, $3, 'system', $4)
-         ON CONFLICT (conversation_id, client_message_id)
-         WHERE client_message_id IS NOT NULL DO NOTHING
-         RETURNING id, created_at`,
+      const { rows: inserted } = await primaryMessageEncryption.insertMessage(client, 'systemKeyedIdTime', true,
         [conversationId, adminId, content, clientMessageId]
       );
       msgRow = inserted[0];

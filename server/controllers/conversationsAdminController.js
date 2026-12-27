@@ -1,4 +1,5 @@
 'use strict';
+const primaryMessageEncryption = require('../security/primaryMessageContentEncryption');
 
 const db = require('../db');
 const logger = require('../utils/logger');
@@ -274,7 +275,7 @@ exports.getThread = async (req, res) => {
     const { messages, total, page } = await pagedMessages({
       countSql: 'SELECT COUNT(*) AS count FROM messages WHERE conversation_id = $1',
       pageSql: `
-      SELECT m.id, m.content, m.message_type, m.is_read, m.created_at, m.attachments,
+      SELECT m.id, ${primaryMessageEncryption.READ_PRIMARY_MESSAGES ? primaryMessageEncryption.bodyProjection('m') : 'm.content'}, m.message_type, m.is_read, m.created_at, m.attachments,
              u.id AS sender_id,
              u.first_name || ' ' || u.last_name AS sender_name,
              u.email AS sender_email
@@ -293,7 +294,7 @@ exports.getThread = async (req, res) => {
 
     res.json({
       conversation: convRows[0],
-      messages,
+      messages: primaryMessageEncryption.presentRows(messages,id),
       messages_total: total,
       messages_page: page,
       messages_limit: limit,

@@ -1,3 +1,4 @@
+const primaryMessageEncryption = require('../security/primaryMessageContentEncryption');
 // CCPA Data Request Controller - Privacy Rights Management
 // Handles data access/deletion/opt-out requests with 45-day compliance deadlines
 const pool = require('../db');
@@ -687,6 +688,7 @@ async function compileUserData(userId, requestType) {
     const userData = {};
 
     if (requestType === 'access' || requestType === 'deletion') {
+      if (primaryMessageEncryption.READ_PRIMARY_MESSAGES) throw new AppError('Message export is temporarily unavailable', 503, 'primary_message_export_unavailable');
       // Profile data — allowlist projection, never SELECT * (ADM-045)
       const userResult = await pool.query(
         `SELECT ${USER_PROFILE_EXPORT_COLUMNS.join(', ')} FROM users WHERE id = $1`,

@@ -1,3 +1,4 @@
+const primaryMessageEncryption = require('../security/primaryMessageContentEncryption');
 const express = require('express');
 const router = express.Router();
 const archiver = require('archiver');
@@ -335,6 +336,11 @@ router.get('/export', authenticate, async (req, res) => {
     );
     if (!verificationRows[0]) {
       return verificationError(res, 403, 'EXPORT_VERIFICATION_REQUIRED', 'Verify your password and email code before exporting data.');
+    }
+    // Legacy receiver_id export contract needs a separate canonical
+    // subject-scope migration. Do not emit an incomplete/plaintext export.
+    if (primaryMessageEncryption.READ_PRIMARY_MESSAGES) {
+      return verificationError(res, 503, 'PRIMARY_MESSAGE_EXPORT_UNAVAILABLE', 'Message export is temporarily unavailable.');
     }
     // Gather all user data across tables
     const userResult = await pool.query(

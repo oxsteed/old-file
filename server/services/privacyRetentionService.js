@@ -12,6 +12,7 @@
  *    90 days; EU/EEA/UK revision history is deleted after 24 months.
  */
 
+const primaryMessageEncryption = require('../security/primaryMessageContentEncryption');
 const pool = require('../db');
 const logger = require('../utils/logger');
 const { AppError } = require('../middleware/errorHandler');
@@ -167,10 +168,7 @@ async function eraseUser(client, userId) {
     [userId]
   );
   summary.job_revisions = revisions;
-  const { rowCount: messages } = await client.query(
-    `UPDATE messages SET content = '[erased]', deleted_at = COALESCE(deleted_at, NOW()) WHERE sender_id = $1`,
-    [userId]
-  );
+  const { rowCount: messages } = await primaryMessageEncryption.eraseBodiesForUser(client, userId);
   summary.messages = messages;
   return summary;
 }

@@ -1,3 +1,4 @@
+const primaryMessageEncryption = require('../security/primaryMessageContentEncryption');
 const pool          = require('../db');
 const archiver      = require('archiver');
 const { recordScan } = require('../services/msgMediaScanRecord');
@@ -531,7 +532,7 @@ const getConversations = async (req, res) => {
               EXISTS (SELECT 1 FROM conversation_pins p WHERE p.user_id = $1 AND p.conversation_key = c.id::text) AS is_pinned,
               EXISTS (SELECT 1 FROM conversation_mutes m WHERE m.user_id = $1 AND m.conversation_key = c.id::text) AS is_muted,
               EXISTS (SELECT 1 FROM conversation_stars st WHERE st.user_id = $1 AND st.conversation_key = c.id::text) AS is_starred,
-              lm.content AS last_message,
+              ${primaryMessageEncryption.READ_PRIMARY_MESSAGES ? primaryMessageEncryption.outerBodyProjection('lm','latest') : 'lm.content AS last_message'},
               lm.sender_id AS last_message_sender_id,
               -- helper's primary business name
               hb.business_name AS helper_business_name,
@@ -551,7 +552,7 @@ const getConversations = async (req, res) => {
        LEFT JOIN businesses hb ON hb.user_id = c.helper_id AND hb.is_primary = TRUE AND hb.is_active = TRUE
        LEFT JOIN businesses cb ON cb.id = c.business_id AND cb.is_active = TRUE
        LEFT JOIN LATERAL (
-         SELECT content, sender_id
+         SELECT ${primaryMessageEncryption.READ_PRIMARY_MESSAGES ? primaryMessageEncryption.bodyProjection('', 'latest') : 'content'}, sender_id
          FROM messages
          WHERE conversation_id = c.id
          ORDER BY created_at DESC
@@ -586,7 +587,11 @@ const getConversations = async (req, res) => {
       [...params, limit, offset]
     );
     const total = result.rows.length > 0 ? parseInt(result.rows[0]._total_count, 10) : 0;
-    const conversations = result.rows.map(({ _total_count, ...rest }) => rest);
+    const conversations = result.rows.map(({ _total_count, ...rest }) => {
+      if (!primaryMessageEncryption.READ_PRIMARY_MESSAGES) return rest;
+      return { ...primaryMessageEncryption.stripInternal(rest),
+        last_message: primaryMessageEncryption.hasBody(rest,'latest') ? primaryMessageEncryption.readBody(rest,rest.id,'latest') : null };
+    });
     res.json({
       conversations,
       total,
@@ -851,7 +856,7 @@ const getMessages = async (req, res, next) => {
     );
     firstUnreadId = unreadResult.rows[0]?.id || null;
 
-    if (shouldMarkRead) {
+    if (shouldMarkRead && !primaryMessageEncryption.READ_PRIMARY_MESSAGES) {
       // Mark only the page being returned: a truncated fetch must not
       // mark unseen messages read (Mobile/PWA audit MED19).
       const readResult = await pool.query(
@@ -881,7 +886,7 @@ const getMessages = async (req, res, next) => {
     // recipient means their client received the messages, so stamp
     // delivered_at for inbound messages that lack it, even on background
     // refetches that must not mark messages read.
-    await pool.query(
+    if (!primaryMessageEncryption.READ_PRIMARY_MESSAGES) await pool.query(
       `UPDATE messages
        SET delivered_at = NOW()
        WHERE conversation_id = $1 AND sender_id != $2 AND delivered_at IS NULL AND deleted_at IS NULL`,
@@ -889,8 +894,8 @@ const getMessages = async (req, res, next) => {
     );
 
     const result = await pool.query(
-      `SELECT m.*, u.first_name || ' ' || u.last_name AS sender_name,
-              rm.id AS reply_id, rm.content AS reply_content,
+      `SELECT ${primaryMessageEncryption.fullProjection('m')}, u.first_name || ' ' || u.last_name AS sender_name,
+              rm.id AS reply_id, ${primaryMessageEncryption.READ_PRIMARY_MESSAGES ? primaryMessageEncryption.bodyProjection('rm','reply') : 'rm.content AS reply_content'},
               rm.sender_id AS reply_sender_id,
               ru.first_name || ' ' || ru.last_name AS reply_sender_name,
               rm.created_at AS reply_created_at,
@@ -900,7 +905,7 @@ const getMessages = async (req, res, next) => {
               ) AS starred_by_me
        FROM messages m
        LEFT JOIN users u ON m.sender_id = u.id
-       LEFT JOIN messages rm ON rm.id = m.reply_to_message_id AND rm.deleted_at IS NULL
+       LEFT JOIN messages rm ON rm.id = m.reply_to_message_id AND rm.deleted_at IS NULL${primaryMessageEncryption.READ_PRIMARY_MESSAGES ? ' AND rm.conversation_id=m.conversation_id' : ''}
        LEFT JOIN users ru ON ru.id = rm.sender_id
        WHERE m.conversation_id = $1 AND m.deleted_at IS NULL
        ${orderClause}
@@ -914,7 +919,7 @@ const getMessages = async (req, res, next) => {
       const {
         reply_id, reply_content, reply_sender_id, reply_sender_name, reply_created_at,
         ...rest
-      } = row;
+      } = primaryMessageEncryption.present(row, conversationId);
       return {
         ...rest,
         attachments: await refreshAttachmentUrls(row.attachments, conversationId),
@@ -926,7 +931,7 @@ const getMessages = async (req, res, next) => {
         reply_to: reply_id
           ? {
             id: reply_id,
-            content: reply_content,
+            content: primaryMessageEncryption.READ_PRIMARY_MESSAGES ? primaryMessageEncryption.readBody(row,conversationId,'reply') : reply_content,
             sender_id: reply_sender_id,
             sender_name: reply_sender_name,
             created_at: reply_created_at,
@@ -934,6 +939,34 @@ const getMessages = async (req, res, next) => {
           : (row.reply_to_message_id ? { id: row.reply_to_message_id, deleted: true } : null),
       };
     }));
+    // Strict mode authenticates the complete visible page before any
+    // receipt mutation. Never acknowledge an unavailable/corrupt body or
+    // another page. Existing legacy receipt behavior stays unchanged.
+    if (primaryMessageEncryption.READ_PRIMARY_MESSAGES && rows.length) {
+      const ids = rows.map(row => row.id);
+      if (shouldMarkRead) {
+        const acknowledged = await pool.query(
+          `UPDATE messages SET is_read=TRUE,read_at=NOW()
+           WHERE conversation_id=$1 AND sender_id!=$2 AND id=ANY($3::uuid[])
+             AND is_read=FALSE AND deleted_at IS NULL RETURNING id,read_at`,
+          [conversationId,userId,ids]);
+        for (const row of rows) {
+          const receipt=acknowledged.rows.find(receipt=>receipt.id===row.id);
+          if(receipt){row.is_read=true;row.read_at=receipt.read_at;}
+        }
+        if(acknowledged.rows.length)socketService.broadcastToConversation(conversationId,'messages:read',{
+          conversationId,readBy:userId,readAt:new Date().toISOString(),
+        });
+      }
+      const delivered=await pool.query(
+        `UPDATE messages SET delivered_at=NOW()
+         WHERE conversation_id=$1 AND sender_id!=$2 AND id=ANY($3::uuid[])
+           AND delivered_at IS NULL AND deleted_at IS NULL RETURNING id,delivered_at`,[conversationId,userId,ids]);
+      for(const row of rows){
+        const receipt=delivered.rows.find(receipt=>receipt.id===row.id);
+        if(receipt)row.delivered_at=receipt.delivered_at;
+      }
+    }
     res.json(rows);
   } catch (error) {
     next(error);
@@ -1013,6 +1046,7 @@ const getConversationMeta = async (req, res) => {
 // Search messages in a conversation by keyword and/or sender
 const searchMessages = async (req, res) => {
   try {
+    if (primaryMessageEncryption.READ_PRIMARY_MESSAGES) return res.status(503).json({ error: 'Encrypted message search is not yet available', code: 'primary_message_encrypted_search_not_available' });
     const userId = req.user.id;
     const { conversationId } = req.params;
     const q = (req.query.q || '').trim().slice(0, 200);
@@ -1276,7 +1310,7 @@ const sendMessage = async (req, res, next) => {
           });
         }
         const replyResult = await client.query(
-          `SELECT m.id, m.content, m.sender_id,
+          `SELECT m.id, ${primaryMessageEncryption.READ_PRIMARY_MESSAGES ? primaryMessageEncryption.bodyProjection('m') : 'm.content'}, m.sender_id,
                   u.first_name || ' ' || u.last_name AS sender_name, m.created_at
            FROM messages m
            LEFT JOIN users u ON u.id = m.sender_id
@@ -1288,16 +1322,11 @@ const sendMessage = async (req, res, next) => {
             replyToMessageId: 'Must reference a message in this conversation',
           });
         }
-        replyTarget = replyResult.rows[0];
+        replyTarget = primaryMessageEncryption.present(replyResult.rows[0], conversationId);
       }
 
       // Insert message
-      const msgResult = await client.query(
-        `INSERT INTO messages (conversation_id, sender_id, content, message_type, attachments, metadata, client_message_id, reply_to_message_id)
-         VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7, $8)
-         ON CONFLICT (conversation_id, client_message_id)
-         WHERE client_message_id IS NOT NULL DO NOTHING
-         RETURNING *`,
+      const msgResult = await primaryMessageEncryption.insertMessage(client, 'messageFull', true,
         [
           conversationId,
           userId,
@@ -1312,7 +1341,7 @@ const sendMessage = async (req, res, next) => {
 
       if (!msgResult.rows.length) {
         const replayResult = await client.query(
-          `SELECT * FROM messages
+          `SELECT ${primaryMessageEncryption.fullProjection()} FROM messages
            WHERE conversation_id = $1 AND client_message_id = $2`,
           [conversationId, clientMessageId]
         );
@@ -1322,16 +1351,16 @@ const sendMessage = async (req, res, next) => {
         let replayReplyTarget = null;
         if (replayResult.rows[0].reply_to_message_id) {
           const targetResult = await client.query(
-            `SELECT m.id, m.content, m.sender_id,
+            `SELECT m.id, ${primaryMessageEncryption.READ_PRIMARY_MESSAGES ? primaryMessageEncryption.bodyProjection('m') : 'm.content'}, m.sender_id,
                     u.first_name || ' ' || u.last_name AS sender_name, m.created_at
              FROM messages m
              LEFT JOIN users u ON u.id = m.sender_id
-             WHERE m.id = $1 AND m.deleted_at IS NULL`,
-            [replayResult.rows[0].reply_to_message_id]
+             WHERE m.id = $1 AND m.deleted_at IS NULL${primaryMessageEncryption.READ_PRIMARY_MESSAGES ? ' AND m.conversation_id=$2' : ''}`,
+            primaryMessageEncryption.READ_PRIMARY_MESSAGES ? [replayResult.rows[0].reply_to_message_id, conversationId] : [replayResult.rows[0].reply_to_message_id]
           );
-          replayReplyTarget = targetResult.rows[0] || null;
+          replayReplyTarget = targetResult.rows[0] ? primaryMessageEncryption.present(targetResult.rows[0], conversationId) : null;
         }
-        return { messagePayload: replayResult.rows[0], conv, replayed: true, senderName, replyTarget: replayReplyTarget };
+        return { messagePayload: primaryMessageEncryption.present(replayResult.rows[0], conversationId), conv, replayed: true, senderName, replyTarget: replayReplyTarget };
       }
 
       // Update conversation last_message_at (atomic within transaction)
@@ -1553,7 +1582,7 @@ const deleteMessage = async (req, res) => {
 
     // Verify message exists and user is the sender
     const msgResult = await pool.query(
-      `SELECT m.id, m.sender_id, m.conversation_id, m.deleted_at, m.content
+      `SELECT m.id, m.sender_id, m.conversation_id, m.deleted_at, ${primaryMessageEncryption.READ_PRIMARY_MESSAGES ? primaryMessageEncryption.bodyProjection('m') : 'm.content'}
        FROM messages m
        WHERE m.id = $1 AND m.conversation_id = $2`,
       [messageId, conversationId]
@@ -1577,6 +1606,10 @@ const deleteMessage = async (req, res) => {
       return res.status(403).json({ error: 'Access denied', code: 'blocked_by_user' });
     }
 
+    // If strict content is corrupt, abort before mutating/auditing the
+    // row; do not disclose or fabricate a moderation excerpt.
+    const authenticatedBody = primaryMessageEncryption.READ_PRIMARY_MESSAGES
+      ? primaryMessageEncryption.present(message,conversationId).content : message.content;
     // Soft delete the message (set deleted_at timestamp) - safeguard sender_id
     const delResult = await pool.query(
       'UPDATE messages SET deleted_at = NOW() WHERE id = $1 AND sender_id = $2 RETURNING id',
@@ -1592,7 +1625,7 @@ const deleteMessage = async (req, res) => {
     // to the dedicated msg_moderation_log. Both writes are best-effort
     // post-commit: a logging failure is recorded server-side and never
     // blocks or rolls back the delete.
-    const contentExcerpt = String(message.content || '').slice(0, 200);
+    const contentExcerpt = String(authenticatedBody || '').slice(0, 200);
     try {
       await logAdminAction({
         adminId: userId,
@@ -1644,7 +1677,7 @@ const editMessage = async (req, res) => {
 
     // Verify message exists and user is the sender
     const msgResult = await pool.query(
-      `SELECT m.id, m.sender_id, m.conversation_id, m.deleted_at, m.created_at, m.content
+      `SELECT m.id, m.sender_id, m.conversation_id, m.deleted_at, m.created_at${primaryMessageEncryption.READ_PRIMARY_MESSAGES ? '' : ', m.content'}
        FROM messages m
        WHERE m.id = $1 AND m.conversation_id = $2`,
       [messageId, conversationId]
@@ -1676,21 +1709,9 @@ const editMessage = async (req, res) => {
 
     // Slice B (D-1467): archive the previous text before replacing it, in
     // the same transaction as the update, so an edit never loses history.
-    const updatedMessage = await withTransaction(pool, async (client) => {
-      await client.query(
-        `INSERT INTO message_edit_history (message_id, user_id, previous_content)
-         VALUES ($1, $2, $3)`,
-        [messageId, userId, message.content]
-      );
-      const result = await client.query(
-        `UPDATE messages SET content = $1, edited_at = NOW() WHERE id = $2 AND sender_id = $3 AND deleted_at IS NULL RETURNING *`,
-        [content, messageId, userId]
-      );
-      if (result.rows.length === 0) {
-        throw new AppError('Cannot edit this message', 403, 'edit_failed');
-      }
-      return result.rows[0];
-    }, 'edit_message_with_history');
+    const updatedMessage = await withTransaction(pool, client => primaryMessageEncryption.editWithHistory(client, {
+      messageId, conversationId, userId, content, previousContent: message.content,
+    }), 'edit_message_with_history');
 
     // Broadcast edit event to the conversation room
     socketService.broadcastToConversation(conversationId, 'message:updated', {
@@ -2507,7 +2528,7 @@ const listStarredMessages = async (req, res) => {
       return res.status(403).json({ error: 'Access denied', code: 'access_denied' });
     }
     const { rows } = await pool.query(
-      `SELECT m.*, u.first_name || ' ' || u.last_name AS sender_name,
+      `SELECT ${primaryMessageEncryption.fullProjection('m')}, u.first_name || ' ' || u.last_name AS sender_name,
               s.created_at AS starred_at
        FROM message_stars s
        JOIN messages m ON m.id = s.message_id AND m.deleted_at IS NULL
@@ -2518,7 +2539,7 @@ const listStarredMessages = async (req, res) => {
       [userId, conversationId]
     );
     const starred = await Promise.all(rows.map(async (row) => ({
-      ...row,
+      ...primaryMessageEncryption.present(row,conversationId),
       starred_by_me: true,
       attachments: await refreshAttachmentUrls(row.attachments, conversationId),
     })));
@@ -2538,7 +2559,7 @@ const listAllStarredMessages = async (req, res) => {
   try {
     const userId = req.user.id;
     const { rows } = await pool.query(
-      `SELECT m.id, m.conversation_id, m.content, m.created_at, m.sender_id,
+      `SELECT m.id, m.conversation_id, ${primaryMessageEncryption.READ_PRIMARY_MESSAGES ? primaryMessageEncryption.bodyProjection('m') : 'm.content'}, m.created_at, m.sender_id,
               u.first_name || ' ' || u.last_name AS sender_name,
               s.created_at AS starred_at
        FROM message_stars s
@@ -2558,7 +2579,7 @@ const listAllStarredMessages = async (req, res) => {
        LIMIT 100`,
       [userId]
     );
-    res.json(rows.map((row) => ({ ...row, starred_by_me: true })));
+    res.json(rows.map((row) => ({ ...primaryMessageEncryption.present(row,row.conversation_id), starred_by_me: true })));
   } catch (error) {
     logger.error('Error listing all starred messages', { err: error.message });
     res.status(500).json({ error: 'Failed to load starred messages' });
@@ -2571,6 +2592,7 @@ const listAllStarredMessages = async (req, res) => {
 // visible to both before the edit (D-1467).
 const getEditHistory = async (req, res) => {
   try {
+    if (primaryMessageEncryption.READ_PRIMARY_MESSAGES) return res.status(503).json({ error: 'Message edit history is unavailable', code: 'primary_message_edit_history_not_available' });
     const userId = req.user.id;
     const { conversationId, messageId } = req.params;
     if (!(await assertThreadReader(conversationId, userId))) {
@@ -2613,6 +2635,7 @@ const GALLERY_SCAN_LIMIT = 500;
 // its message id so the thread can jump to the source bubble.
 const getThreadGallery = async (req, res) => {
   try {
+    if (primaryMessageEncryption.READ_PRIMARY_MESSAGES) return res.status(503).json({ error: 'Message link gallery is unavailable', code: 'primary_message_encrypted_search_not_available' });
     const userId = req.user.id;
     const { conversationId } = req.params;
     if (!(await assertThreadReader(conversationId, userId))) {

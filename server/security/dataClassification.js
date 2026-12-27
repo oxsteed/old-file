@@ -191,6 +191,10 @@ const OVERRIDES = {
   'public.pending_registrations.email_blind_index': ['S2', 'hashed', 'HMAC blind index (contact-email purpose) for resume/dedupe without reading plaintext email (D-2642)'],
   'public.pending_registrations.phone_blind_index': ['S2', 'hashed', 'HMAC blind index (contact-phone purpose) for lookup without reading plaintext phone (D-2642)'],
   'public.messages.content': ['S2', 'plaintext-debt', 'phase-messages: field-encrypt with messaging DEK'],
+  'public.message_content_envelopes.message_id': ['O1', 'plaintext-justified', 'Row identity and FK to canonical message, required for exact encryption AAD and cascade deletion.'],
+  'public.message_content_envelopes.content_encrypted': ['S2', 'encrypted', 'Staged v2 explicit messaging DEK ciphertext; AAD binds message, conversation, sender, message type and nullable client key. Canonical plaintext/FTS debt remains until verified cutover.'],
+  'public.message_content_envelopes.encryption_version': ['O1', 'plaintext-justified', 'Operational fixed envelope version; no body or user content.'],
+  'public.message_content_envelopes.updated_at': ['O1', 'plaintext-justified', 'Operational envelope lifecycle timestamp required for rotation verification.'],
   // Booking/chat/contact slice (D-2860..D-2862): shown once at
   // issuance/replacement/renewal/delivery or replaced by authenticated
   // access; writers store only the v1 hash, legacy plaintext dual-reads

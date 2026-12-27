@@ -1,4 +1,5 @@
 'use strict';
+const primaryMessageEncryption = require('../security/primaryMessageContentEncryption');
 
 const pool = require('../db');
 const logger = require('../utils/logger');
@@ -70,22 +71,17 @@ async function postConversationMessage({ conversationId, senderId, content, send
   const { messageRow, replayed } = await withTransaction(pool, async (client) => {
     let messageRow;
     let replayed = false;
-    const { rows } = await client.query(
-    `INSERT INTO messages (conversation_id, sender_id, content, message_type, client_message_id)
-     VALUES ($1, $2, $3, 'text', $4)
-     ON CONFLICT (conversation_id, client_message_id)
-     WHERE client_message_id IS NOT NULL DO NOTHING
-     RETURNING *`,
+    const { rows } = await primaryMessageEncryption.insertMessage(client, 'artifact', true,
     [conversationId, senderId, content, clientMessageId || null],
     );
     messageRow = rows[0];
     replayed = !messageRow && Boolean(clientMessageId);
     if (!messageRow && clientMessageId) {
       const replay = await client.query(
-      'SELECT * FROM messages WHERE conversation_id = $1 AND client_message_id = $2',
+      `SELECT ${primaryMessageEncryption.fullProjection()} FROM messages WHERE conversation_id = $1 AND client_message_id = $2`,
       [conversationId, clientMessageId],
       );
-      messageRow = replay.rows[0];
+      messageRow = replay.rows[0] ? primaryMessageEncryption.present(replay.rows[0], conversationId) : undefined;
     }
     if (!messageRow) throw new Error('Failed to create proof-of-payment chat message');
     if (!replayed) {

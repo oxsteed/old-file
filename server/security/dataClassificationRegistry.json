@@ -9,18 +9,18 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1679,
-   "columns": 20758,
+   "tables": 1680,
+   "columns": 20762,
    "jsonbColumns": 550,
    "byClass": {
-    "O1": 14832,
+    "O1": 14835,
     "S1": 332,
     "S3": 4501,
-    "S2": 1093
+    "S2": 1094
    },
    "byProtection": {
-    "plaintext-justified": 14832,
-    "encrypted": 47,
+    "plaintext-justified": 14835,
+    "encrypted": 48,
     "plaintext-debt": 5613,
     "hashed": 263,
     "never-stored": 3
@@ -71675,6 +71675,28 @@
     "S3",
     "plaintext-debt",
     "phase2-personal: unproven text column; encrypt or record a proven O1 justification in overrides"
+   ]
+  },
+  "public.message_content_envelopes": {
+   "content_encrypted": [
+    "S2",
+    "encrypted",
+    "Staged v2 explicit messaging DEK ciphertext; AAD binds message, conversation, sender, message type and nullable client key. Canonical plaintext/FTS debt remains until verified cutover."
+   ],
+   "encryption_version": [
+    "O1",
+    "plaintext-justified",
+    "Operational fixed envelope version; no body or user content."
+   ],
+   "message_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identity and FK to canonical message, required for exact encryption AAD and cascade deletion."
+   ],
+   "updated_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational envelope lifecycle timestamp required for rotation verification."
    ]
   },
   "public.message_deletion_log": {

@@ -1,4 +1,5 @@
 'use strict';
+const primaryMessageEncryption = require('../security/primaryMessageContentEncryption');
 
 const pool = require('../db');
 const logger = require('../utils/logger');
@@ -86,22 +87,17 @@ async function postConversationMessage(client, {
   recipientIds = null,
 }) {
   const db = client || pool;
-  const { rows } = await db.query(
-    `INSERT INTO messages (conversation_id, sender_id, content, message_type, client_message_id)
-     VALUES ($1, $2, $3, 'text', $4)
-     ON CONFLICT (conversation_id, client_message_id)
-     WHERE client_message_id IS NOT NULL DO NOTHING
-     RETURNING *`,
+  const { rows } = await primaryMessageEncryption.insertMessage(db, 'artifact', Boolean(client),
     [conversationId, senderId, content, clientMessageId],
   );
   let messageRow = rows[0];
   const replayed = !messageRow && Boolean(clientMessageId);
   if (!messageRow && clientMessageId) {
     const replay = await db.query(
-      'SELECT * FROM messages WHERE conversation_id = $1 AND client_message_id = $2',
+      `SELECT ${primaryMessageEncryption.fullProjection()} FROM messages WHERE conversation_id = $1 AND client_message_id = $2`,
       [conversationId, clientMessageId],
     );
-    messageRow = replay.rows[0];
+    messageRow = replay.rows[0] ? primaryMessageEncryption.present(replay.rows[0], conversationId) : undefined;
   }
   if (!messageRow) throw new Error('Failed to create chat payment message');
   if (replayed) return { ...messageRow, sender_name: senderName };
@@ -629,10 +625,10 @@ exports.payWithOxsteedCredit = async (req, res, next) => {
       let message = null;
       if (pop.message_id) {
         const { rows } = await client.query(
-          'SELECT * FROM messages WHERE id = $1 AND conversation_id = $2',
+          `SELECT ${primaryMessageEncryption.fullProjection()} FROM messages WHERE id = $1 AND conversation_id = $2`,
           [pop.message_id, normalized.conversationId],
         );
-        message = rows[0] ? { ...rows[0], sender_name: senderName } : null;
+        message = rows[0] ? { ...primaryMessageEncryption.present(rows[0], normalized.conversationId), sender_name: senderName } : null;
       }
       const marker = buildPopMarker({
         id: pop.id,

@@ -1,4 +1,5 @@
 'use strict';
+const primaryMessageEncryption = require('../security/primaryMessageContentEncryption');
 
 // Slice F (message-page items 51-60): trust, safety and moderation.
 // All routes are authenticated (the public signed-transcript resolver is
@@ -104,9 +105,7 @@ async function isConversationLeaver(db, conversationId, userId) {
 
 async function insertSystemMessage(conversationId, senderId, content) {
   try {
-    await pool.query(
-      `INSERT INTO messages (conversation_id, sender_id, content, message_type)
-       VALUES ($1, $2, $3, 'system')`,
+    await primaryMessageEncryption.insertMessage(pool, 'systemNoReturn', false,
       [conversationId, senderId, content]
     );
     try {
@@ -512,7 +511,7 @@ async function createSupportTranscript(req, res) {
       return res.status(503).json({ error: 'Transcript sharing is unavailable', code: 'signing_unavailable' });
     }
     const result = await pool.query(
-      `SELECT m.content, m.created_at, u.first_name || ' ' || u.last_name AS sender_name
+      `SELECT ${primaryMessageEncryption.READ_PRIMARY_MESSAGES ? primaryMessageEncryption.bodyProjection('m') : 'm.content'}, m.created_at, u.first_name || ' ' || u.last_name AS sender_name
        FROM messages m
        LEFT JOIN users u ON m.sender_id = u.id
        WHERE m.conversation_id = $1 AND m.deleted_at IS NULL
@@ -523,7 +522,7 @@ async function createSupportTranscript(req, res) {
     const lines = (result?.rows || []).map((row) => redactTranscriptLine({
       senderName: row.sender_name,
       createdAt: row.created_at,
-      content: row.content,
+      content: primaryMessageEncryption.present(row,conversationId).content,
     }));
     const redactedText = lines.join('\n');
     const expiresAt = new Date(Date.now() + TRANSCRIPT_TTL_MS);

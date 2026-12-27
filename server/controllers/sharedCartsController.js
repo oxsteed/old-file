@@ -1,3 +1,4 @@
+const primaryMessageEncryption = require('../security/primaryMessageContentEncryption');
 const pool = require('../db');
 const crypto = require('crypto');
 const { sendError, sendSuccess, AppError } = require('../utils/apiError');
@@ -73,12 +74,7 @@ async function postSharedCartMessage({
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const { rows } = await client.query(
-      `INSERT INTO messages (conversation_id, sender_id, content, message_type, attachments, client_message_id)
-       VALUES ($1, $2, $3, 'text', $4::jsonb, $5)
-       ON CONFLICT (conversation_id, client_message_id)
-       WHERE client_message_id IS NOT NULL DO NOTHING
-       RETURNING id`,
+    const { rows } = await primaryMessageEncryption.insertMessage(client, 'cartKeyedId', true,
       [conversationId, senderId, content, JSON.stringify([attachment]), clientMessageId]
     );
     let messageId = rows[0] && rows[0].id;
