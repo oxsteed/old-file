@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const redis = require('../../utils/redis');
 const logger = require('../../utils/logger');
+const encryption = require('../../security/redisTranslationCacheEncryption');
 
 const TRANSLATION_CACHE_TTL_SECONDS = 30 * 24 * 60 * 60;
 const LANGUAGE_DETECT_TTL_SECONDS = 7 * 24 * 60 * 60;
@@ -38,9 +39,9 @@ async function getCachedTranslation(cacheKey) {
   if (!redis) return null;
   try {
     const value = await redis.get(cacheKey);
-    return value ? JSON.parse(value) : null;
+    return encryption.decode(cacheKey,'platform',value);
   } catch (err) {
-    logger.warn('Translation cache get failed', { cacheKey, err: err.message });
+    logger.warn('Translation cache get failed', encryption.READ_REDIS_TRANSLATION_CACHE ? {} : { cacheKey, err: err.message });
     return null;
   }
 }
@@ -48,9 +49,11 @@ async function getCachedTranslation(cacheKey) {
 async function setCachedTranslation(cacheKey, value) {
   if (!redis) return;
   try {
-    await redis.setex(cacheKey, TRANSLATION_CACHE_TTL_SECONDS, JSON.stringify(value));
+    const encoded=encryption.encode(cacheKey,'platform',value);
+    if(encryption.STAGE_REDIS_TRANSLATION_CACHE&&encoded===null)return;
+    await redis.setex(cacheKey, TRANSLATION_CACHE_TTL_SECONDS, encoded);
   } catch (err) {
-    logger.warn('Translation cache set failed', { cacheKey, err: err.message });
+    logger.warn('Translation cache set failed', encryption.STAGE_REDIS_TRANSLATION_CACHE ? {} : { cacheKey, err: err.message });
   }
 }
 
