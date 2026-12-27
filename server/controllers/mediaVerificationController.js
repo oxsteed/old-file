@@ -1,6 +1,8 @@
 'use strict';
 
+const crypto = require('crypto');
 const pool = require('../db');
+const { writeDetails, readRequest, readCenterRequest } = require('../security/mediaVerificationDetails');
 const logger = require('../utils/logger');
 const { sendMediaError } = require('../utils/mediaError');
 const { normalizeStoredPublicUrl } = require('../utils/storage');
@@ -151,8 +153,8 @@ async function getCenter(req, res) {
 
     return res.json({
       helper: member,
-      businesses: businessResult.rows,
-      restaurants: restaurantResult.rows,
+      businesses: businessResult.rows.map(readCenterRequest),
+      restaurants: restaurantResult.rows.map(readCenterRequest),
       publishers,
     });
   } catch (err) {
@@ -210,7 +212,7 @@ async function createRequest(req, res) {
     let request;
     if (existing.rows[0] && ACTIVE_STATUSES.includes(existing.rows[0].status)) {
       await client.query('ROLLBACK');
-      return res.status(409).json({ error: 'A verification request is already in review.', code: 'media_verification_request_exists', request: existing.rows[0] });
+      return res.status(409).json({ error: 'A verification request is already in review.', code: 'media_verification_request_exists', request: readRequest(existing.rows[0]) });
     }
     if (existing.rows[0] && existing.rows[0].status === 'needs_changes') {
       const updated = await client.query(
@@ -219,21 +221,22 @@ async function createRequest(req, res) {
                 reviewed_by = NULL, reviewed_at = NULL, submitted_at = NOW(), updated_at = NOW()
           WHERE id = $1 AND requester_user_id = $2 AND entity_type = $3
           RETURNING *`,
-        [existing.rows[0].id, req.user.id, entityType, JSON.stringify(details)]
+        [existing.rows[0].id, req.user.id, entityType, JSON.stringify(writeDetails(details, existing.rows[0].id))]
       );
       request = updated.rows[0];
     } else {
+      const requestId = crypto.randomUUID();
       const inserted = await client.query(
         `INSERT INTO media_verification_requests
-          (requester_user_id, entity_type, entity_id, details)
-         VALUES ($1, $2, $3, $4::jsonb)
+          (requester_user_id, entity_type, entity_id, details, id)
+         VALUES ($1, $2, $3, $4::jsonb, $5)
          RETURNING *`,
-        [req.user.id, entityType, entityId, JSON.stringify(details)]
+        [req.user.id, entityType, entityId, JSON.stringify(writeDetails(details, requestId)), requestId]
       );
       request = inserted.rows[0];
     }
     await client.query('COMMIT');
-    return res.status(201).json({ request });
+    return res.status(201).json({ request: readRequest(request) });
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
     logger.error('mediaVerification.createRequest error', { message: err.message, userId: req.user?.id });

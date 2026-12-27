@@ -2,6 +2,7 @@
 
 const crypto = require('crypto');
 const pool = require('../db');
+const { readRequest } = require('../security/mediaVerificationDetails');
 const logger = require('../utils/logger');
 const auditService = require('../services/auditService');
 const { sendMediaError } = require('../utils/mediaError');
@@ -31,7 +32,7 @@ async function listVerificationRequests(req, res) {
         LIMIT 200`,
       values
     );
-    return res.json({ requests: rows });
+    return res.json({ requests: rows.map(readRequest) });
   } catch (err) {
     logger.error('mediaVerificationAdmin.list error', { message: err.message });
     return sendMediaError(res, err, 'Failed to load verification requests.');
