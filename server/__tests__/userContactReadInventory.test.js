@@ -11,6 +11,7 @@ const inventory = require('../../docs/encryption-users-contact-leg2-review-inven
 const sqlRef = /\b(?:from|join|update|into|delete\s+from)\s+(?:["']?public["']?\.)?["']?users["']?\b/i;
 const dynamicRef = /["'`]users["'`]/i;
 const contactHint = /\b(?:email|phone|phone_number|phone_e164|email_blind_index|phone_blind_index|email_encrypted|phone_encrypted)\b/i;
+const operatorInfrastructure = ['scripts/userContactReadiness.js', 'scripts/rehearseUserContactReadinessPglite.cjs'];
 const wildcard = /\b(?:select|returning)\b[^;\n]{0,180}\*/i;
 function candidates() {
   const files = [];
@@ -27,6 +28,12 @@ function candidates() {
     }
   }
   walk(root);
+  // These intentionally staged owner-only/synthetic scripts are explicitly
+  // tracked; the remaining operational scripts still need manual review.
+  for (const file of operatorInfrastructure) {
+    if (!fs.existsSync(path.join(root,file))) throw new Error('Missing inventoried operator infrastructure: '+file);
+    files.push(file);
+  }
   return files.sort();
 }
 test('every conservative direct/dynamic users contact candidate has named review disposition', () => {

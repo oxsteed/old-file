@@ -1389,6 +1389,16 @@
     "contactHint": false,
     "wildcardHint": false
   },
+  "scripts/rehearseUserContactReadinessPglite.cjs": {
+    "status": "writer-or-audit-only",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "scripts/userContactReadiness.js": {
+    "status": "writer-or-audit-only",
+    "contactHint": false,
+    "wildcardHint": false
+  },
   "security/bearerTokens.js": {
     "status": "not-contact-reader",
     "contactHint": true,
@@ -2668,6 +2678,11 @@
     "status": "not-contact-reader",
     "contactHint": true,
     "wildcardHint": true
+  },
+  "services/userContactReadiness.js": {
+    "status": "writer-or-audit-only",
+    "contactHint": true,
+    "wildcardHint": false
   },
   "services/userFinancialContextService.js": {
     "status": "not-contact-reader",
