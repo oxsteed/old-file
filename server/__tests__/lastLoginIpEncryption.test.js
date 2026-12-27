@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('fs'),path=require('path');
-jest.mock('../security/lastLoginIpActivation',()=>({dualWrite:false,ownerMaintenance:false}));
+jest.mock('../security/lastLoginIpActivation',()=>({dualWrite:false,strictRead:false,ownerMaintenance:false}));
 const activation=require('../security/lastLoginIpActivation');
 const svc=require('../security/lastLoginIpEncryption');
 const keyring=require('../utils/encryptionKeyring');
@@ -11,7 +11,7 @@ const modulePath=process.env.LAST_LOGIN_IP_PGLITE_MODULE;
 const read=name=>fs.readFileSync(path.join(__dirname,'..',name),'utf8');
 const source={id:a,display:'192.0.2.7',equality:'02200004c0000207'};
 test('hard OFF owner gate refuses before database connect, legacy SQL exact for both modes',async()=>{
-  const gates=jest.requireActual('../security/lastLoginIpActivation');expect(gates).toEqual({dualWrite:false,ownerMaintenance:false});expect(Object.isFrozen(gates)).toBe(true);
+  const gates=jest.requireActual('../security/lastLoginIpActivation');expect(gates).toEqual({dualWrite:false,strictRead:false,ownerMaintenance:false});expect(Object.isFrozen(gates)).toBe(true);
   const db={query:jest.fn().mockResolvedValue({rows:[]}),connect:jest.fn()};
   await svc.writeLastLoginIp(db,'fixture',a);
   await svc.writeLastLoginIp(db,null,b,{touchTimestamp:true});

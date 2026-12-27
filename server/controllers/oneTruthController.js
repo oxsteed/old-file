@@ -1,3 +1,5 @@
+const lastLoginIpActivation = require('../security/lastLoginIpActivation');
+const lastLoginIp = require('../security/lastLoginIpEncryption');
 const { userContactRead } = require('../security/userContactRead');
 const { blindIndex, NORMALIZERS } = require('../utils/blindIndex');
 const scopeModel = require('../services/scopeModel');
@@ -63,9 +65,12 @@ async function buildUserSelect(client) {
   ];
   const cols = [...always];
   for (const col of optional) {
+    if (col==='last_login_ip'&&lastLoginIpActivation.strictRead)continue;
     if (await columnExists(client, 'users', col)) cols.push(col);
   }
-  return userContactRead.encrypted ? [...cols.filter(c=>c!=='email'&&c!=='phone').map(c=>`u.${c}`), userContactRead.project(['email','phone'],'u')].join(', ') : cols.map((c) => `u.${c}`).join(', ');
+  const projection=userContactRead.encrypted ? [...cols.filter(c=>c!=='email'&&c!=='phone').map(c=>`u.${c}`), userContactRead.project(['email','phone'],'u')] : cols.map((c) => `u.${c}`);
+  if(lastLoginIpActivation.strictRead)projection.push(lastLoginIp.projection());
+  return projection.join(', ');
 }
 
 function parseRegionDefinition(region) {
@@ -1008,12 +1013,12 @@ async function discoverSignalGroups(client, whereFragment, params) {
   )).rows;
   pushGroups(phoneGroups, 'same_phone', 'Same phone number');
 
-  const { rows: ipGroups } = await client.query(
+  const ipGroups = lastLoginIpActivation.strictRead ? await lastLoginIp.strictGroups(client,whereFragment,params) : (await client.query(
     `SELECT u.last_login_ip, array_agg(u.id ORDER BY u.created_at ASC NULLS LAST, u.id) AS user_ids
      FROM users u WHERE ${whereFragment} AND u.last_login_ip IS NOT NULL
      GROUP BY u.last_login_ip HAVING COUNT(*) > 1`,
     params
-  );
+  )).rows;
   pushGroups(ipGroups, 'same_ip', 'Same last login IP');
 
   const { rows: ipHashGroups } = await client.query(
@@ -1075,7 +1080,12 @@ async function discoverSignalGroups(client, whereFragment, params) {
 
 async function buildSuspectPairsIndexed(client, userIds, { mode = 'linear', withGroups = false } = {}) {
   if (!userIds.length) return withGroups ? { pairs: [], groups: [] } : [];
-  const groups = await discoverSignalGroups(client, 'u.id = ANY($1)', [userIds]);
+  let groups;
+  if(lastLoginIpActivation.strictRead){
+    await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+    try{groups=await discoverSignalGroups(client,'u.id = ANY($1)',[userIds]);await client.query('COMMIT');}
+    catch(err){await client.query('ROLLBACK').catch(()=>{});throw err;}
+  }else groups = await discoverSignalGroups(client, 'u.id = ANY($1)', [userIds]);
 
   // Same bound as the scoped suspect-list path below: without maxPairs,
   // pairs across many small groups are unbounded even in linear mode,
@@ -1129,7 +1139,7 @@ function buildSuspectScopeWhere(scope, analystIds) {
 async function buildSuspectPairsScoped(client, scope, analystIds, { mode = 'linear', withGroups = false } = {}) {
   const { where, params } = buildSuspectScopeWhere(scope, analystIds);
   let groups;
-  if (userContactRead.encrypted) {
+  if (userContactRead.encrypted || lastLoginIpActivation.strictRead) {
     await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
     try { groups=await discoverSignalGroups(client,where,params); await client.query('COMMIT'); }
     catch(err){await client.query('ROLLBACK').catch(()=>{});throw err;}
@@ -1283,13 +1293,14 @@ exports.listUsers = async (req, res) => {
       `SELECT ${userSelect},
               (SELECT COUNT(*) FROM businesses b WHERE b.user_id = u.id AND b.deleted_at IS NULL) AS business_count
        FROM users u
+       ${lastLoginIpActivation.strictRead?lastLoginIp.strictJoin:''}
        ${whereClause}
        ORDER BY u.created_at DESC
        LIMIT $${idx} OFFSET $${idx + 1}`,
       [...params, limit, offset]
     );
 
-    const users = await enrichUsers(client, rows.map(row=>userContactRead.hydrate(row,['email','phone'])));
+    const users = await enrichUsers(client, lastLoginIp.hydrateDisplays(rows.map(row=>userContactRead.hydrate(row,['email','phone']))));
 
     // P1 item 11: analysts get PII-masked rows; every list read is
     // audit-logged with purpose + approver + the sensitive fields served.
@@ -1401,11 +1412,19 @@ exports.listSuspects = async (req, res) => {
     const pagedIds = [...new Set(paged.flatMap((pair) => [pair.userA.id, pair.userB.id]))];
     let userMap = new Map();
     if (pagedIds.length) {
-      const { rows: userRows } = await client.query(
+      const strictScope=lastLoginIpActivation.strictRead?buildSuspectScopeWhere(scope,req.oneTruthScopeIds):null;
+      const { rows: userRows } = strictScope?await client.query(
+        `SELECT ${userSelect} FROM users u ${lastLoginIp.strictJoin}
+         WHERE (${strictScope.where}) AND u.id = ANY($${strictScope.params.length+1}::uuid[])`,
+        [...strictScope.params,pagedIds]
+      ):await client.query(
         `SELECT ${userSelect} FROM users u WHERE u.id = ANY($1)`,
         [pagedIds]
       );
-      const enrichedUsers = await enrichUsers(client, userRows.map(row=>userContactRead.hydrate(row,['email','phone'])));
+      // Never silently emit a partial pair or an out-of-scope display if
+      // account eligibility changed since scoped group discovery.
+      if(strictScope&&userRows.length!==pagedIds.length)throw new Error('Last login IP encryption unavailable');
+      const enrichedUsers = await enrichUsers(client, lastLoginIp.hydrateDisplays(userRows.map(row=>userContactRead.hydrate(row,['email','phone']))));
       userMap = new Map(enrichedUsers.map((user) => [user.id, user]));
     }
     const pagedPairs = paged.map((pair) => {
