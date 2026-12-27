@@ -1,15 +1,15 @@
 {
-  "asOf": "2026-12-27T14:23:00Z",
+  "asOf": "2026-12-27T14:33:00Z",
   "verifiedDefault": "2dc21e9d6665ffc20da9e220398921102ba3d8d8",
-  "referenceLocalWave": "7458810d5b387e648199ae4975a67cf73b37e8c9",
+  "referenceLocalWave": "ad1e3a9a2815a3c048b05ec38bd21d2112f00e28",
   "registryDebtBaseline": 5613,
   "scope": "Only the four exact priority phase tags. Staging or proof does not count as encrypted production, historical data swept, plaintext retired or full writer/read coverage. Status no-stage-mapped means no prepared stage identified by this audit, not an assertion the field is used or should be encrypted unchanged.",
   "counts": {
     "phase2-address": {
       "total": 130,
-      "codeOrArchive": 11,
+      "codeOrArchive": 13,
       "proofOnly": 0,
-      "noStageMapped": 119
+      "noStageMapped": 117
     },
     "phase2-background": {
       "total": 7,
@@ -425,7 +425,10 @@
     {
       "column": "public.direct_quote_lookup_challenges.zip_code",
       "phase": "phase2-address",
-      "status": "no-stage-mapped"
+      "status": "staged-code",
+      "pr": "local wave17",
+      "reviewedRef": "52b52e826",
+      "note": "Challenge ZIP historical audit only; current-quote ZIP verification factor unchanged. Quote canonical street/ZIP aliases still blocked."
     },
     {
       "column": "public.direct_service_areas.anchor_lat",
@@ -997,7 +1000,10 @@
     {
       "column": "public.w9_records.ip_address",
       "phase": "phase2-address",
-      "status": "no-stage-mapped"
+      "status": "staged-code",
+      "pr": "local wave17",
+      "reviewedRef": "f0c6c67e7",
+      "note": "Exact retained old raw or current hash audit value; no rehash, legal evidence/signed/created timestamps unchanged."
     },
     {
       "column": "public.w9_records.signature_data",
