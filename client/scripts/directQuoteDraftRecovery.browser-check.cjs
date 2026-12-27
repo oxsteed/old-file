@@ -99,6 +99,12 @@ test('Direct quote text and uploaded photos recover without crossing accounts or
 test('guest Direct quote edits survive immediate reload in the same tab', { timeout: 30000 }, async () => {
   const fixture = await startPwaFixture();
   fixture.state.user = null;
+  fixture.state.readResponses['/api/direct/catalog'] = { catalog: { categories: [{
+    name: 'Expiry fixtures', slug: 'expiry-fixtures', services: [{
+      id: '40000000-0000-4000-8000-000000000002', name: 'Expiry fixture service',
+      slug: 'expiry-fixture-service',
+    }],
+  }] } };
   let browser;
   try {
     browser = await chromium.launch({ channel: 'chrome', headless: true });
@@ -112,6 +118,28 @@ test('guest Direct quote edits survive immediate reload in the same tab', { time
     await details.waitFor();
     assert.equal(await details.inputValue(), 'Guest unfinished work');
     assert.equal(fixture.state.writes.includes('/api/direct/requests'), false);
+    // Age the existing draft at document startup, before React or a delayed
+    // catalog response can run. Merely viewing/reloading is not a user edit.
+    const priorSavedAt = Date.now() - 60 * 60 * 1000;
+    await page.addInitScript(savedAt => {
+      const key = 'oxs:direct-quote-draft:v1:' + JSON.stringify([null, null]);
+      const marker = 'direct-quote-expiry-fixture-initialized';
+      const raw = sessionStorage.getItem(key);
+      if (raw && !sessionStorage.getItem(marker)) {
+        const record = JSON.parse(raw);
+        record.savedAt = savedAt;
+        sessionStorage.setItem(key, JSON.stringify(record));
+        sessionStorage.setItem(marker, '1');
+      }
+    }, priorSavedAt);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await details.waitFor();
+    await page.getByRole('checkbox', { name: /Expiry fixture service/ }).waitFor();
+    const storedTime = () => page.evaluate(() => {
+      const key = 'oxs:direct-quote-draft:v1:' + JSON.stringify([null, null]);
+      return JSON.parse(sessionStorage.getItem(key))?.savedAt;
+    });
+    assert.equal(await storedTime(), priorSavedAt);
     await page.evaluate(() => {
       const key = 'oxs:direct-quote-draft:v1:' + JSON.stringify([null, null]);
       const record = JSON.parse(sessionStorage.getItem(key));
@@ -120,7 +148,55 @@ test('guest Direct quote edits survive immediate reload in the same tab', { time
     });
     await page.reload({ waitUntil: 'domcontentloaded' });
     await details.waitFor();
+    await page.getByRole('checkbox', { name: /Expiry fixture service/ }).waitFor();
     assert.equal(await details.inputValue(), '');
+    assert.equal(await storedTime(), undefined);
+    assert.equal(fixture.state.writes.includes('/api/direct/requests'), false);
+  } finally {
+    await browser?.close();
+    await fixture.close();
+  }
+});
+
+test('linked catalog defaults are recomputed without creating a draft; explicit edits and deselection persist', { timeout: 40000 }, async () => {
+  const fixture = await startPwaFixture();
+  fixture.state.user = null;
+  const slug = 'linked-fixture-service';
+  const id = '40000000-0000-4000-8000-000000000003';
+  fixture.state.readResponses['/api/direct/catalog'] = { catalog: { categories: [{
+    name: 'Linked fixtures', slug: 'linked-fixtures',
+    services: [{ id, name: 'Linked fixture service', slug }],
+  }] } };
+  let browser;
+  try {
+    browser = await chromium.launch({ channel: 'chrome', headless: true });
+    const context = await browser.newContext({ serviceWorkers: 'block' });
+    await context.route('**/*', route => new URL(route.request().url()).origin === fixture.origin ? route.continue() : route.abort());
+    const page = await context.newPage();
+    await page.goto(fixture.origin + '/direct/request-quote?mode=detailed&serviceSlug=' + slug);
+    const service = page.getByRole('checkbox', { name: /Linked fixture service/ });
+    await service.waitFor();
+    const key = 'oxs:direct-quote-draft:v1:' + JSON.stringify([null, slug]);
+    const saved = () => page.evaluate(key => JSON.parse(sessionStorage.getItem(key)), key);
+    await page.waitForFunction(() => [...document.querySelectorAll('input[type=checkbox]')].some(input => input.checked));
+    assert.equal(await service.isChecked(), true);
+    assert.equal(await saved(), null);
+    const details = page.getByRole('textbox', { name: /What should we know/ });
+    await details.fill('Explicit linked fixture edit');
+    const edited = await saved();
+    assert.deepEqual(edited.draft.selectedServiceIds, [id]);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await service.waitFor();
+    assert.equal(await service.isChecked(), true);
+    assert.equal(await details.inputValue(), 'Explicit linked fixture edit');
+    assert.equal((await saved()).savedAt, edited.savedAt);
+    await service.uncheck();
+    assert.deepEqual((await saved()).draft.selectedServiceIds, []);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await service.waitFor();
+    assert.equal(await service.isChecked(), false);
+    assert.equal(await details.inputValue(), 'Explicit linked fixture edit');
+    assert.equal(fixture.state.writes.includes('/api/direct/requests'), false);
   } finally {
     await browser?.close();
     await fixture.close();
