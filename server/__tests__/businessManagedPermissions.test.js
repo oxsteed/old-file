@@ -13,6 +13,7 @@ test('managed workspaces carry the authenticated membership effective permission
   permissions.getEffectivePermissions.mockResolvedValue({permissions:new Set(['business.view','calendar.view_self'])});
   await listManagedBusinesses(req,res);
   expect(mockQuery.mock.calls[0][0]).toContain('bm.id AS membership_id');
+  expect(mockQuery.mock.calls[0][0]).toContain('bm.access_valid_until IS NULL OR bm.access_valid_until > NOW()');
   expect(permissions.getEffectivePermissions).toHaveBeenCalledWith({businessId:4,userId:'synthetic-viewer',role:'manager',membershipId:9});
   expect(res.json).toHaveBeenCalledWith({businesses:[{id:4,role:'manager',membership_id:9,permissions:['business.view','calendar.view_self']}]});
   expect(res.set).toHaveBeenCalledWith('Cache-Control','private, no-store');

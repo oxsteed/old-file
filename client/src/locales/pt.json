@@ -7141,6 +7141,7 @@
     }
   },
   "businessHub": {
+    "invoiceAmountsLocked": "Os itens e os totais não podem ser alterados após o envio da fatura.",
     "financialAmountUnavailable": "Não foi possível verificar a moeda ou o valor. Atualize antes de fazer alterações.",
     "procurement": {
       "title": "Compras",

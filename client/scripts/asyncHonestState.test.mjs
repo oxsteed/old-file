@@ -69,7 +69,11 @@ test('realtime and nav: identity-bound socket, one control projection', () => {
 test('invalid business route: honest panel, no silent redirect or tab fallback', () => {
   const hub = read('src/pages/BusinessHubPage.jsx');
   assert.match(hub, /workspaceUnavailableTitle/);
-  assert.match(hub, /unknownSectionTitle/);
+  const navigation = read('src/components/businessHub/BusinessWorkspaceNavigation.jsx');
+  assert.match(hub, /<BusinessWorkspaceNavigation[\s\S]*?invalidRequestedTab=\{invalidRequestedTab\}/);
+  assert.match(navigation, /invalidRequestedTab[\s\S]*?role="alert"[\s\S]*?unknownSectionTitle/);
+  assert.match(hub, /if \(!routeBusinessId \|\| invalidRequestedTab\) return;/);
+  assert.match(hub, /if \(routeBusinessId \|\| invalidRequestedTab\) return;/);
   assert.doesNotMatch(hub, /if \(tab !== requestedTab\) setTab\(tab\)/);
   assert.doesNotMatch(hub, /!known && businesses\.length > 0\) \{ navigate\('\/'/);
 });
