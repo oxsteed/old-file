@@ -69,7 +69,7 @@ async function main() {
       }
       return result;
     }};
-    const applied=await runVendorLicenseBackfill(racing,{apply:true,batchSize:2,maxBatches:2,env});
+    const applied=await runVendorLicenseBackfill(racing,{apply:true,batchSize:4,maxBatches:2,env});
     assert.equal(applied.converted,3);assert.equal(applied.concurrent,1);assert.equal(applied.remaining,0);assert.equal(applied.errors,0);
     const current=(await query('SELECT * FROM property_vendors WHERE id=$1',[B])).rows[0];
     assert.equal(strictVendorLicense(current,env),'FIXTURE-CURRENT');
