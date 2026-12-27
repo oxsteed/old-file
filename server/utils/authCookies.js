@@ -29,7 +29,9 @@ const REFRESH_COOKIE_MAX_AGE_S = 7 * 24 * 60 * 60;
 const REFRESH_COOKIE_MAX_AGE_REMEMBER_S = 30 * 24 * 60 * 60;
 
 function isCookieSecure() {
-  return process.env.COOKIE_SECURE === 'true' || process.env.NODE_ENV === 'production';
+  // Match the API startup, CORS and transport posture: omitted environment
+  // means production, not a development cookie policy.
+  return process.env.COOKIE_SECURE === 'true' || (process.env.NODE_ENV || 'production') === 'production';
 }
 
 function setAccessTokenCookie(res, accessToken) {
