@@ -1,10 +1,15 @@
 // Dec 2 audit batch (B14, D-1110): the Media locale pack is scoped to the
-// five shipped locales (en, es, fr, ht, ar). The 35 keys below — admin nav
-// entries, the admin restaurant-media-flags copy, and the Media SEO titles
-// and descriptions — are NOT translated into the 15 non-shipped locales.
+// five shipped locales (en, es, fr, ht, ar). The 21 keys below — admin nav
+// entries and the admin restaurant-media-flags copy — are NOT translated
+// into the 15 non-shipped locales.
 // That is the approved scope, not a gap: the runtime falls back to the
 // English value (fallbackLng 'en' in src/i18n/index.js), so a non-shipped
 // locale renders English copy, never a raw key or a blank.
+//
+// 2026-12-25 (Emile): the 14 Media SEO keys (seoRoute.media*) were lifted
+// out of this carve-out and translated into all 15 locales with the rest
+// of the seoRoute namespace, so 'seoRoute.media' no longer appears in
+// PACK_PREFIXES. The admin flags keys remain scoped as decided in D-1110.
 //
 // This test pins both halves of the decision:
 //  1. every pack key is present and non-empty in all five shipped locales;
@@ -28,7 +33,6 @@ const PACK_PREFIXES = [
   'adminNav.mediaFlags',
   'adminNav.restaurantMediaFlags',
   'adminRestaurantMediaFlags.',
-  'seoRoute.media',
 ];
 
 function flatten(obj, prefix = '') {
@@ -51,9 +55,12 @@ const packKeys = Object.keys(english).filter((key) =>
 );
 
 test('media locale pack is present in all five shipped locales', () => {
-  // The original audit counted 35 keys. Phase 6 adds six explicit
-  // localized labels for the restaurant-media review queue.
-  assert.equal(packKeys.length, 41, `expected 41 media pack keys, found ${packKeys.length}: ${packKeys.join(', ')}`);
+  // The original audit counted 35 keys. Phase 6 added six explicit
+  // localized labels for the restaurant-media review queue (41), and the
+  // 2026-12-25 carve-out lift moved the 14 seoRoute.media* keys out,
+  // leaving 27. If the pack grows or shrinks, the count below must be
+  // updated deliberately, not silently.
+  assert.equal(packKeys.length, 27, `expected 27 media pack keys, found ${packKeys.length}: ${packKeys.join(', ')}`);
   for (const key of ['statusLabel','statusLabels.open','statusLabels.resolved','statusLabels.dismissed','statusLabels.hidden','statusLabels.visible']) {
     assert.ok(packKeys.includes(`adminRestaurantMediaFlags.${key}`), key);
   }
