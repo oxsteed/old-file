@@ -3448,14 +3448,6 @@ exports.createDevicePairingCode = async (req, res, next) => {
         JSON.stringify(safeJson(req.body.config)),
       ]
     );
-    res.status(201).json({
-      device: publicDevice(device),
-      contract: deviceRouteContract(device, { restaurantId }),
-      pairingCode: code,
-      pairing_code: code,
-      pairingCodeExpiresAt: device.pairing_code_expires_at,
-      pairing_code_expires_at: device.pairing_code_expires_at,
-    });
     // F-20: pairing-code issuance is audited (who/when/device), never the
     // code itself.
     await logBusinessAction(req, {
@@ -3471,6 +3463,15 @@ exports.createDevicePairingCode = async (req, res, next) => {
         mode: device.mode,
         pairingCodeExpiresAt: device.pairing_code_expires_at,
       },
+    });
+    // Return only after the existing best-effort audit attempt has settled.
+    res.status(201).json({
+      device: publicDevice(device),
+      contract: deviceRouteContract(device, { restaurantId }),
+      pairingCode: code,
+      pairing_code: code,
+      pairingCodeExpiresAt: device.pairing_code_expires_at,
+      pairing_code_expires_at: device.pairing_code_expires_at,
     });
   } catch (err) {
     next(err);
