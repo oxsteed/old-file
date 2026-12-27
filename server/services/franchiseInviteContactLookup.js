@@ -22,7 +22,7 @@ async function invitationContactBindings(queryable, applicationId, acceptedOnly)
        FROM franchise_territory_invitations i
        JOIN unnest($2::uuid[], $3::text[], $4::text[]) AS v(invitation_id, email, contact_index)
          ON v.invitation_id = i.id AND LOWER(v.email) = LOWER(i.email)
-       JOIN users u ON u.email_blind_index = v.contact_index AND u.deleted_at IS NULL
+       JOIN users u ON u.email_blind_index = v.contact_index AND u.deleted_at IS NULL${acceptedOnly ? ' AND u.is_active = TRUE AND u.email_verified = TRUE' : ''}
       WHERE i.application_id = $1${acceptedOnly ? " AND i.status = 'accepted'" : ''}` ,
     [applicationId, ...candidates],
   );
@@ -46,7 +46,7 @@ const displayInviteContactBindings = (queryable, applicationId) => invitationCon
 // survive the final recheck, nor can a user whose contact changed.
 const VERIFIED_ACCEPTED_INVITE_JOIN = `JOIN unnest($2::uuid[], $3::text[], $4::text[], $5::uuid[]) AS v(invitation_id, email, contact_index, user_id)
          ON i.id = v.invitation_id AND LOWER(i.email) = LOWER(v.email)
-       JOIN users iu ON iu.id = v.user_id AND iu.email_blind_index = v.contact_index AND iu.deleted_at IS NULL`;
+       JOIN users iu ON iu.id = v.user_id AND iu.email_blind_index = v.contact_index AND iu.deleted_at IS NULL AND iu.is_active = TRUE AND iu.email_verified = TRUE`;
 
 const VERIFIED_INVITE_DISPLAY_JOIN = `LEFT JOIN unnest($2::uuid[], $3::text[], $4::text[], $5::uuid[]) AS v(invitation_id, email, contact_index, user_id)
          ON i.id = v.invitation_id AND LOWER(i.email) = LOWER(v.email)

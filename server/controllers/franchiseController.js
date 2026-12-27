@@ -15,6 +15,17 @@ const REVIEWER_CONTACT = [{ alias: 'u', prefix: 'reviewer', fields: { email: 're
 const TRAINING_CONTACT = [{ alias: 'u', prefix: 'assignee', fields: { email: 'assignee_email' }, deleted: 'null' }];
 const ANNOUNCEMENT_CONTACT = [{ alias: 'u', prefix: 'creator', fields: { email: 'created_by_email' }, deleted: 'null' }];
 const INVITER_CONTACT = [{ alias: 'u', prefix: 'inviter', fields: { email: 'invited_by_email' }, deleted: 'null' }];
+const HANDOFF_CONTACTS = [
+  { alias: 'o', prefix: 'outgoing', fields: { email: 'outgoing_email' }, deleted: 'null' },
+  { alias: 'i', prefix: 'incoming', fields: { email: 'incoming_email' }, deleted: 'null' },
+  { alias: 'd', prefix: 'decided', fields: { email: 'decided_email' }, deleted: 'null' },
+];
+const DIRECTORY_CONTACT = [{ alias: 'u', prefix: 'directory', fields: { email: 'user_email' }, deleted: 'null' }];
+const REMOVED_CONTACTS = [
+  { alias: 'u', prefix: 'removed', fields: { email: 'email' }, deleted: 'null' },
+  { alias: 'rb', prefix: 'removed_by', fields: { email: 'removed_by_email' }, deleted: 'null' },
+];
+const TICKET_REQUESTER_CONTACT = [{ alias: 'u', prefix: 'requester', fields: { email: 'canonical_requester_email' }, deleted: 'null' }];
 const SIGNER_CONTACT = [{ alias: 'u', prefix: 'signer', fields: { email: 'email' } }];
 const BY_ID_CONTACT = [{ alias: 'users', prefix: 'user', fields: { email: 'email' }, deleted: 'null' }];
 const ACK_CONTACT = [{ alias: 'u', prefix: 'ack', fields: { email: 'user_email' }, deleted: 'null' }];
@@ -1167,13 +1178,13 @@ async function isTerritoryMember(client, applicationId, userId) {
         ) LIMIT 1`, [applicationId, userId]);
     if (direct.rows.length) return true;
     const { rows: [stored] } = await client.query(
-      `SELECT id, ${contactRead.project(['email'])} FROM users WHERE id = $1 AND deleted_at IS NULL`, [userId]);
+      `SELECT id, ${contactRead.project(['email'])} FROM users WHERE id = $1 AND is_active = TRUE AND email_verified = TRUE AND deleted_at IS NULL`, [userId]);
     if (!stored) return false;
     const user = contactRead.hydrate(stored, ['email']);
     const { rows: matched } = await client.query(
       `SELECT 1 FROM franchise_territory_invitations i
          JOIN franchise_applications fa ON fa.id = i.application_id AND ${notDeadSql('fa.status')}
-         JOIN users u ON u.id = $2 AND u.email_blind_index = $4 AND u.deleted_at IS NULL
+         JOIN users u ON u.id = $2 AND u.email_blind_index = $4 AND u.is_active = TRUE AND u.email_verified = TRUE AND u.deleted_at IS NULL
         WHERE i.application_id = $1 AND i.status = 'accepted' AND LOWER(i.email) = LOWER($3)
         LIMIT 1`, [applicationId, userId, user.email, stored.email_blind_index]);
     return matched.length > 0;
@@ -6390,6 +6401,17 @@ async function respondToTerritoryInvitation(req, res) {
     const client = await db.connect();
     try {
       await client.query('BEGIN');
+      // Contact row first, then invitation: same lock order as membership removal.
+      let callerEmail = String(req.user?.email || '').trim().toLowerCase();
+      if (contactRead.encrypted) {
+        const { rows: [stored] } = await client.query(
+          `SELECT id, ${contactRead.project(['email'])} FROM users WHERE id = $1 AND is_active = TRUE AND email_verified = TRUE AND deleted_at IS NULL FOR SHARE`, [req.user?.id]);
+        if (!stored) {
+          await client.query('ROLLBACK');
+          return res.status(403).json({ error: 'A current verified account email is required.', code: 'territory_invite_verified_email_required' });
+        }
+        callerEmail = contactRead.hydrate(stored, ['email']).email;
+      }
       const { rows } = await client.query(
         `SELECT * FROM franchise_territory_invitations WHERE invite_token = $1 FOR UPDATE`,
         [token]
@@ -6399,7 +6421,6 @@ async function respondToTerritoryInvitation(req, res) {
         return res.status(404).json({ error: 'Territory invitation not found.', code: 'territory_invite_not_found' });
       }
       const invite = rows[0];
-      const callerEmail = String(req.user?.email || '').trim().toLowerCase();
       if (callerEmail !== String(invite.email).toLowerCase()) {
         await client.query('ROLLBACK');
         return res.status(403).json({
@@ -7073,21 +7094,30 @@ async function fetchTerritoryTickets(applicationId, { status = 'all', locationId
   const { rows } = await db.query(
     `SELECT t.id, t.case_number AS ticket_number, t.subject, t.category, t.priority, t.status,
             t.customer_id AS user_id,
-            COALESCE(t.guest_name, NULLIF(CONCAT_WS(' ', u.first_name, u.last_name), ''), u.email) AS requester_name,
-            COALESCE(t.guest_email, u.email) AS requester_email,
+            ${contactRead.encrypted
+              ? `t.guest_name AS __guest_name, t.guest_email AS __guest_email,
+                 NULLIF(CONCAT_WS(' ', u.first_name, u.last_name), '') AS __requester_name,
+                 ${contactRead.projectJoined(TICKET_REQUESTER_CONTACT)}`
+              : `COALESCE(t.guest_name, NULLIF(CONCAT_WS(' ', u.first_name, u.last_name), ''), u.email) AS requester_name,
+                 COALESCE(t.guest_email, u.email) AS requester_email`},
             t.created_at, t.updated_at, t.resolved_at, t.metadata,
             t.franchise_application_id AS application_id,
             t.franchise_location_id AS location_id,
             l.name AS location_name
        FROM support_conversations t
        LEFT JOIN franchise_locations l ON l.id = t.franchise_location_id
-       LEFT JOIN users u ON u.id = t.customer_id
+       LEFT JOIN users u ON u.id = t.customer_id${contactRead.encrypted ? " AND (t.guest_name IS NULL OR t.guest_email IS NULL)" : ""}
       WHERE ${conditions.join(' AND ')}
       ORDER BY t.created_at DESC, t.id DESC
       LIMIT $${params.length}`,
     params
   );
-  return rows;
+  if (!contactRead.encrypted) return rows;
+  return rows.map(raw => {
+    const { __guest_name, __guest_email, __requester_name, canonical_requester_email, ...rest } = contactRead.hydrateJoined(raw, TICKET_REQUESTER_CONTACT);
+    return { ...rest, requester_name: __guest_name ?? __requester_name ?? canonical_requester_email,
+      requester_email: __guest_email ?? canonical_requester_email };
+  });
 }
 
 // G12-B6 (D-660): the true queue total under the same filters — the
@@ -8003,10 +8033,10 @@ async function listMyRemediations(req, res) {
     let bindings = [req.user?.id, page.limit, page.offset];
     if (contactRead.encrypted) {
       const { rows: [stored] } = await db.query(
-        `SELECT id, ${contactRead.project(['email'])} FROM users WHERE id = $1 AND deleted_at IS NULL`, [req.user?.id]);
+        `SELECT id, email_verified, ${contactRead.project(['email'])} FROM users WHERE id = $1 AND is_active = TRUE AND deleted_at IS NULL`, [req.user?.id]);
       if (!stored) return res.status(403).json({ error: 'User contact read unavailable.' });
-      const user = contactRead.hydrate(stored, ['email']);
-      bindings.push(user.email, stored.email_blind_index);
+      const user = stored.email_verified === true ? contactRead.hydrate(stored, ['email']) : null;
+      bindings.push(user?.email || null, user ? stored.email_blind_index : null);
     }
     const { rows } = await db.query(
       `SELECT r.*, t.case_number AS ticket_number, t.subject, t.category, t.priority, t.status,
@@ -8032,7 +8062,7 @@ async function listMyRemediations(req, res) {
             UNION
             SELECT 1 FROM franchise_territory_invitations i
              WHERE i.application_id = r.application_id
-               ${contactRead.encrypted ? 'AND lower(i.email) = lower($4) AND EXISTS (SELECT 1 FROM users cu_current WHERE cu_current.id = $1 AND cu_current.email_blind_index = $5 AND cu_current.deleted_at IS NULL)' : 'AND lower(i.email) = lower((SELECT email FROM users WHERE id = $1))'}
+               ${contactRead.encrypted ? 'AND lower(i.email) = lower($4) AND EXISTS (SELECT 1 FROM users cu_current WHERE cu_current.id = $1 AND cu_current.email_blind_index = $5 AND cu_current.is_active = TRUE AND cu_current.email_verified = TRUE AND cu_current.deleted_at IS NULL)' : 'AND lower(i.email) = lower((SELECT email FROM users WHERE id = $1))'}
                AND i.status = 'accepted'
             UNION
             SELECT 1 FROM franchise_opening_team_members m
@@ -13374,9 +13404,9 @@ async function fetchHandoffs(applicationId, { partyUserId = null, page = null } 
   }
   const { rows } = await db.query(
     `SELECT h.*,
-            o.first_name AS outgoing_first_name, o.last_name AS outgoing_last_name, o.email AS outgoing_email,
-            i.first_name AS incoming_first_name, i.last_name AS incoming_last_name, i.email AS incoming_email,
-            d.first_name AS decided_first_name, d.last_name AS decided_last_name, d.email AS decided_email,
+            o.first_name AS outgoing_first_name, o.last_name AS outgoing_last_name, ${contactRead.encrypted ? contactRead.projectJoined([HANDOFF_CONTACTS.find(spec => spec.alias === 'o')]) : 'o.email AS outgoing_email'},
+            i.first_name AS incoming_first_name, i.last_name AS incoming_last_name, ${contactRead.encrypted ? contactRead.projectJoined([HANDOFF_CONTACTS.find(spec => spec.alias === 'i')]) : 'i.email AS incoming_email'},
+            d.first_name AS decided_first_name, d.last_name AS decided_last_name, ${contactRead.encrypted ? contactRead.projectJoined([HANDOFF_CONTACTS.find(spec => spec.alias === 'd')]) : 'd.email AS decided_email'},
             COUNT(*) OVER()::int AS __total_count
        FROM franchise_handoffs h
        LEFT JOIN users o ON o.id = h.outgoing_operator_id
@@ -13386,7 +13416,7 @@ async function fetchHandoffs(applicationId, { partyUserId = null, page = null } 
       ORDER BY h.created_at DESC, h.id DESC${franchisePageClause(params, page)}`,
     params
   );
-  return withFranchiseTotal(rows, rows.map(presentHandoff));
+  return withFranchiseTotal(rows, rows.map(row => contactRead.hydrateJoined(row, HANDOFF_CONTACTS)).map(presentHandoff));
 }
 
 async function buildHandoffs(applicationId) {
@@ -13493,12 +13523,15 @@ async function createHandoff(req, res) {
           code: 'handoff_territory_not_active',
         });
       }
+      const lookup = !incomingOperatorId && contactRead.encrypted ? contactRead.emailLookup(incomingEmail, { legacyLower: true, legacyLowerValue: true }) : null;
       const { rows: userRows } = await client.query(
         incomingOperatorId
           ? 'SELECT id FROM users WHERE id = $1 AND is_active = TRUE AND deleted_at IS NULL'
+          : lookup ? `SELECT id, ${contactRead.project(['email'])} FROM users WHERE ${lookup.where} AND is_active = TRUE FOR SHARE`
           : 'SELECT id FROM users WHERE lower(email) = lower($1) AND is_active = TRUE AND deleted_at IS NULL',
-        [incomingOperatorId || incomingEmail]
+        lookup ? lookup.params : [incomingOperatorId || incomingEmail]
       );
+      if (lookup && userRows.length) contactRead.hydrate(userRows[0], ['email'], { matchedEmail: incomingEmail });
       if (!userRows.length) {
         await client.query('ROLLBACK');
         return res.status(404).json({
@@ -14056,8 +14089,9 @@ async function reviewHandoffAsAdmin(req, res) {
       // manager, directory listing, open training). The agreement row
       // and linked business stay with the territory; business ownership
       // itself is never silently transferred (flippable decision).
-      const { rows: [outgoingUser] } = await client.query(
-        'SELECT email FROM users WHERE id = $1', [handoff.outgoing_operator_id]);
+      const { rows: [outgoingRow] } = await client.query(
+        `SELECT ${contactRead.encrypted ? contactRead.projectJoined(BY_ID_CONTACT) : 'email'} FROM users WHERE id = $1${contactRead.encrypted ? ' FOR UPDATE' : ''}`, [handoff.outgoing_operator_id]);
+      const outgoingUser = contactRead.hydrateJoined(outgoingRow, BY_ID_CONTACT);
       await client.query(
         `UPDATE franchise_territory_invitations
             SET status = 'cancelled', updated_at = NOW()
@@ -14202,9 +14236,9 @@ async function listMyHandoffs(req, res) {
     const { rows } = await db.query(
       `SELECT h.*, COUNT(*) OVER()::int AS __total_count,
               fa.desired_city, fa.desired_region, fa.desired_country, fa.status AS application_status,
-              o.first_name AS outgoing_first_name, o.last_name AS outgoing_last_name, o.email AS outgoing_email,
-              i.first_name AS incoming_first_name, i.last_name AS incoming_last_name, i.email AS incoming_email,
-              d.first_name AS decided_first_name, d.last_name AS decided_last_name, d.email AS decided_email
+              o.first_name AS outgoing_first_name, o.last_name AS outgoing_last_name, ${contactRead.encrypted ? contactRead.projectJoined([HANDOFF_CONTACTS.find(spec => spec.alias === 'o')]) : 'o.email AS outgoing_email'},
+              i.first_name AS incoming_first_name, i.last_name AS incoming_last_name, ${contactRead.encrypted ? contactRead.projectJoined([HANDOFF_CONTACTS.find(spec => spec.alias === 'i')]) : 'i.email AS incoming_email'},
+              d.first_name AS decided_first_name, d.last_name AS decided_last_name, ${contactRead.encrypted ? contactRead.projectJoined([HANDOFF_CONTACTS.find(spec => spec.alias === 'd')]) : 'd.email AS decided_email'}
          FROM franchise_handoffs h
          JOIN franchise_applications fa ON fa.id = h.application_id
          LEFT JOIN users o ON o.id = h.outgoing_operator_id
@@ -14215,7 +14249,7 @@ async function listMyHandoffs(req, res) {
         LIMIT $2 OFFSET $3`,
       [req.user?.id, page.limit, page.offset]
     );
-    const handoffs = rows.map((row) => ({
+    const handoffs = rows.map(row => contactRead.hydrateJoined(row, HANDOFF_CONTACTS)).map((row) => ({
       ...presentHandoff(row),
       territory_city: row.desired_city,
       territory_region: row.desired_region,
@@ -14254,22 +14288,22 @@ function presentDirectoryEntry(row) {
   };
 }
 
-async function fetchContactDirectoryEntries(applicationId, { page = null } = {}) {
+async function fetchContactDirectoryEntries(applicationId, { page = null, includeContactDetails = true } = {}) {
   const params = [applicationId];
   const { rows } = await db.query(
     `SELECT d.*, COUNT(*) OVER()::int AS __total_count,
-            u.first_name AS user_first_name, u.last_name AS user_last_name, u.email AS user_email
+            u.first_name AS user_first_name, u.last_name AS user_last_name, ${contactRead.encrypted ? (includeContactDetails ? contactRead.projectJoined(DIRECTORY_CONTACT) : 'NULL::text AS user_email') : 'u.email AS user_email'}
        FROM franchise_contact_directory d
        LEFT JOIN users u ON u.id = d.contact_user_id
       WHERE d.application_id = $1
       ORDER BY d.created_at ASC, d.id ASC${franchisePageClause(params, page)}`,
     params
   );
-  return withFranchiseTotal(rows, rows.map(presentDirectoryEntry));
+  return withFranchiseTotal(rows, rows.map(row => contactRead.encrypted && includeContactDetails ? contactRead.hydrateJoined(row, DIRECTORY_CONTACT) : row).map(presentDirectoryEntry));
 }
 
 async function buildContactDirectory(applicationId, { includeContactDetails = true, page = null } = {}) {
-  const entries = await fetchContactDirectoryEntries(applicationId, { page });
+  const entries = await fetchContactDirectoryEntries(applicationId, { page, includeContactDetails });
   const roster = await fetchTerritoryMembers(applicationId, { includeContactDetails });
   const listedUserIds = new Set(entries.filter((e) => e.contact_user_id).map((e) => String(e.contact_user_id)));
   // G12R-B12: member-scoped reads do not spread other people's
@@ -14590,13 +14624,13 @@ async function removeTerritoryAccessAsAdmin(req, res) {
         });
       }
       const { rows: userRows } = await client.query(
-        'SELECT id, email FROM users WHERE id = $1', [userId]
+        `SELECT id, ${contactRead.encrypted ? contactRead.projectJoined(BY_ID_CONTACT) : 'email'} FROM users WHERE id = $1${contactRead.encrypted ? ' FOR UPDATE' : ''}`, [userId]
       );
       if (!userRows.length) {
         await client.query('ROLLBACK');
         return res.status(404).json({ error: 'User not found.', code: 'access_removal_user_not_found' });
       }
-      const email = userRows[0].email;
+      const email = contactRead.hydrateJoined(userRows[0], BY_ID_CONTACT).email;
       const { rows: inviteRows } = await client.query(
         `SELECT id FROM franchise_territory_invitations
           WHERE application_id = $1 AND lower(email) = lower($2) AND status = 'accepted'`,
@@ -14749,9 +14783,9 @@ async function listAccessRemovalsAsAdmin(req, res) {
     }
     const { rows } = await db.query(
       `SELECT r.*,
-              u.first_name, u.last_name, u.email,
+              u.first_name, u.last_name,
               rb.first_name AS removed_by_first_name, rb.last_name AS removed_by_last_name,
-              rb.email AS removed_by_email
+              ${contactRead.encrypted ? contactRead.projectJoined(REMOVED_CONTACTS) : 'u.email, rb.email AS removed_by_email'}
          FROM franchise_access_removals r
          LEFT JOIN users u ON u.id = r.user_id
          LEFT JOIN users rb ON rb.id = r.removed_by
@@ -14759,7 +14793,7 @@ async function listAccessRemovalsAsAdmin(req, res) {
         ORDER BY r.created_at DESC, r.id DESC`,
       [id]
     );
-    const removals = rows.map((row) => ({
+    const removals = rows.map(row => contactRead.hydrateJoined(row, REMOVED_CONTACTS)).map((row) => ({
       ...row,
       user_name: [row.first_name, row.last_name].filter(Boolean).join(' ') || row.email || null,
       removed_by_name: [row.removed_by_first_name, row.removed_by_last_name].filter(Boolean).join(' ')
