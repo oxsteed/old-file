@@ -110,6 +110,10 @@ const ENCRYPTED_COLUMNS = new Set([
  * "schema.table.column": [class, protection, note]
  */
 const OVERRIDES = {
+  'public.direct_location_address_private.location_id': ['O1', 'plaintext-justified', 'Operational FK to saved location, inherits owner retention and carries no address value'],
+  'public.direct_location_address_private.address_line1_encrypted': ['S2', 'encrypted', 'Staged exact Direct saved location street address, composite row and owner AAD; source gates OFF'],
+  'public.direct_location_address_private.address_line2_encrypted': ['S2', 'encrypted', 'Staged exact Direct saved location optional address, typed null/string; source gates OFF'],
+  'public.direct_location_address_private.postal_code_encrypted': ['S2', 'encrypted', 'Staged exact Direct saved location postal value, typed null/string; source gates OFF'],
   'public.user_legacy_background_identity.archived_at': ['O1', 'plaintext-justified', 'Operational archive creation timestamp; no provider ID'],
   'public.user_legacy_background_identity.user_id': ['O1', 'plaintext-justified', 'User foreign key needed for row binding and ON DELETE CASCADE; no provider ID'],
   'public.restaurant_pay_run_lines.hourly_wage_cents_encrypted': ['S2', 'encrypted', 'Payroll DEK v2 row-id-bound wage snapshot; authenticated null sentinel; staged dual-write, legacy wage remains debt until independently verified cutover.'],

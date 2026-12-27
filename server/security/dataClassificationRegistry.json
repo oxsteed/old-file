@@ -9,18 +9,18 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1694,
-   "columns": 20860,
+   "tables": 1695,
+   "columns": 20864,
    "jsonbColumns": 553,
    "byClass": {
-    "O1": 14891,
+    "O1": 14892,
     "S1": 340,
     "S3": 4507,
-    "S2": 1122
+    "S2": 1125
    },
    "byProtection": {
-    "plaintext-justified": 14891,
-    "encrypted": 88,
+    "plaintext-justified": 14892,
+    "encrypted": 91,
     "plaintext-debt": 5613,
     "hashed": 265,
     "never-stored": 3
@@ -44684,6 +44684,28 @@
     "S2",
     "plaintext-debt",
     "phase2-address: field-encrypt per spec section 6"
+   ]
+  },
+  "public.direct_location_address_private": {
+   "address_line1_encrypted": [
+    "S2",
+    "encrypted",
+    "Staged exact Direct saved location street address, composite row and owner AAD; source gates OFF"
+   ],
+   "address_line2_encrypted": [
+    "S2",
+    "encrypted",
+    "Staged exact Direct saved location optional address, typed null/string; source gates OFF"
+   ],
+   "location_id": [
+    "O1",
+    "plaintext-justified",
+    "Operational FK to saved location, inherits owner retention and carries no address value"
+   ],
+   "postal_code_encrypted": [
+    "S2",
+    "encrypted",
+    "Staged exact Direct saved location postal value, typed null/string; source gates OFF"
    ]
   },
   "public.direct_quote_lookup_challenges": {
