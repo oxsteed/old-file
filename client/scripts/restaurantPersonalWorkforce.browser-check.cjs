@@ -37,7 +37,7 @@ const apiNames = [
   'listRestaurantStaff', 'assignTrainingModule', 'listTrainingAssignments', 'startTrainingAssignment',
   'listTrainingCompletions', 'listTrainingAutoAssignRules', 'createTrainingAutoAssignRule',
   'deleteTrainingAutoAssignRule', 'listSops', 'listStaffDocumentPage', 'listSopAcknowledgementPage',
-  'uploadStaffDocument', 'verifyStaffDocument', 'deleteStaffDocument', 'acknowledgeSop',
+  'uploadStaffDocument', 'verifyStaffDocument', 'deleteStaffDocument', 'downloadStaffDocument', 'acknowledgeSop',
 ];
 const mocks = {
   'react-i18next': 'export const useTranslation=()=>({t:window.t,i18n:{language:window.language}});',
@@ -88,7 +88,8 @@ window.request=async(name,args)=>{
    content:'Wash hands.',current_version:2,questions:[{id:1,question:'Question?',options:['Option A','Option B']}]}};
  if (name==='submitTrainingQuizOffline') return {queued:true};
  if (name==='listStaffDocumentPage') return {documents:[{id:1,title:'Own certificate',doc_type:'certificate_food_handler',
-   verification_status:'verified'}],hasMore:false};
+   verification_status:'verified',restaurant_id:'2',download_authenticated:true,size_bytes:'17',original_filename:'fixture.pdf'}],hasMore:false};
+ if (name==='downloadStaffDocument') return new Blob(['synthetic-payload'],{type:'application/octet-stream'});
  if (name==='listSopAcknowledgementPage') return {acknowledgements:[{id:1,sop_title:'Own acknowledgement',sop_version:1,
    is_mine:true,is_current:true}],hasMore:false};
  if (name==='listSops'||name==='listTrainingModules'||name==='listTrainingCompletions'||name==='listRestaurantStaff') return [];
@@ -185,6 +186,15 @@ test('personal workforce preserves currency and scope, and training uses its own
     await page.goto('http://workforce.test/staff');
     await page.getByText('Own certificate',{exact:true}).waitFor();
     assert.match(await page.locator('.training-compliance').innerText(),/Own acknowledgement/);
+    const encryptedDownload = page.waitForEvent('download');
+    await page.getByRole('button',{name:'Download',exact:true}).click();
+    const downloaded = await encryptedDownload;
+    assert.equal(downloaded.suggestedFilename(),'fixture.pdf');
+    assert.equal(fs.readFileSync(await downloaded.path(),'utf8'),'synthetic-payload');
+    await downloaded.delete();
+    assert.deepEqual(await page.evaluate(() => window.calls.find(call=>call.name==='downloadStaffDocument').args.slice(0,2)),[2,1]);
+    assert.equal(await page.locator('.training-compliance a[href*="storage"]').count(),0);
+
     assert.equal(await page.evaluate(() => window.calls.some((call) => call.name==='listTrainingCompletions'||call.name==='listRestaurantStaff')),false);
 
     // Explicit manager context plus existing permissions still enables the
