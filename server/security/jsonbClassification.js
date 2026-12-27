@@ -57,30 +57,12 @@ function classifyJsonbValue(value, prefix = '', out = new Map()) {
 }
 
 /**
- * Strict write gate. Throws listing every offending key path when the
- * payload carries an S1 key or an unclassified key. S2/S3 keys pass
- * only when the caller declares them encrypted (encryptedPaths), so a
- * new writer cannot persist sensitive JSONB plaintext by accident.
+ * New strict gate: verify actual authenticated typed values at every
+ * occurrence. Inventory's collapsed paths are reporting only and cannot
+ * authorize a write. Lazy import keeps legacy classifier users unchanged.
  */
-function assertJsonbWriteAllowed(value, { encryptedPaths = [] } = {}) {
-  const encrypted = new Set(encryptedPaths);
-  const violations = [];
-  for (const entry of classifyJsonbValue(value).values()) {
-    if (entry.class === 'S1' && entry.protection === 'never-stored') {
-      violations.push(`${entry.path}: S1 secret key must never be stored`);
-    } else if (entry.class === 'UNCLASSIFIED') {
-      violations.push(`${entry.path}: unclassified JSONB key (fail closed)`);
-    } else if ((entry.class === 'S2' || entry.class === 'S3') && !encrypted.has(entry.path)) {
-      violations.push(`${entry.path}: ${entry.class} value must be encrypted per value before storage`);
-    }
-  }
-  if (violations.length) {
-    const error = new Error(`JSONB write blocked by classification gate: ${violations.join('; ')}`);
-    error.code = 'JSONB_CLASSIFICATION_GATE';
-    error.violations = violations;
-    throw error;
-  }
-  return true;
+function assertJsonbWriteAllowed(value, context = {}, env = process.env) {
+  return require('./jsonbStrictEncryption').assertStrictJsonbWriteAllowed(value, context, env);
 }
 
 module.exports = { classifyJsonbKey, classifyJsonbValue, assertJsonbWriteAllowed };
