@@ -2314,6 +2314,11 @@
     "contactHint": true,
     "wildcardHint": false
   },
+  "services/lender/proofDownloadService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
   "services/localDeliveryDispatchService.js": {
     "status": "not-contact-reader",
     "contactHint": false,
