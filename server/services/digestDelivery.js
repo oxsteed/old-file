@@ -1,5 +1,6 @@
 'use strict';
 const {userContactRead:contactRead}=require('../security/userContactRead');
+const digestEncryption=require('../security/emailDigestSnapshotEncryption');
 
 
 
@@ -152,15 +153,15 @@ async function deliverDigestEmail(queryable, {
   }
   if (decision.action === 'queue') {
     try {
-      await queryable.query(
-        `INSERT INTO email_digest_queue
-           (user_id, notification_id, digest_type, notification_type, title, body, delivery_key)
-         VALUES ($1, NULL, $2, $3, $4, $5, $6)
-         ON CONFLICT (delivery_key) WHERE delivery_key IS NOT NULL DO NOTHING`,
+      await digestEncryption.insertSnapshot(queryable,
         [recipient.userId, decision.digestType, type, subject || type, text || '', deliveryKey || null]
       );
       return { delivered: false, queued: true, reason: 'queued_for_digest', digestType: decision.digestType };
     } catch (queueErr) {
+      if (digestEncryption.STAGE_EMAIL_DIGEST_SNAPSHOTS) {
+        logger.warn('[digestDelivery] staged digest snapshot unavailable', { userId, type });
+        return { delivered: false, queued: false, reason: 'digest_snapshot_unavailable' };
+      }
       // Fail open on the queue write: the user still gets the email, just
       // immediately instead of in the digest. Never drop it silently.
       logger.warn('[digestDelivery] digest queue insert failed; sending realtime', {

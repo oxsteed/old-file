@@ -1414,6 +1414,11 @@
     "contactHint": true,
     "wildcardHint": false
   },
+  "security/emailDigestSnapshotEncryption.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
   "security/messageEditHistoryEncryption.js": {
     "status": "not-contact-reader",
     "contactHint": false,

@@ -207,6 +207,11 @@ const OVERRIDES = {
   'public.message_notification_outbox_envelopes.payload_encrypted': ['S2', 'encrypted', 'Staged JSONB containing only v2 explicit messaging DEK envelopes for exact queued body and senderName paths; bound to row/message/conversation/recipient and path. Original payload remains plaintext debt.'],
   'public.message_notification_outbox_envelopes.encryption_version': ['O1', 'plaintext-justified', 'Operational envelope version; no user content.'],
   'public.message_notification_outbox_envelopes.updated_at': ['O1', 'plaintext-justified', 'Operational envelope lifecycle timestamp for verification/rotation.'],
+  'public.email_digest_snapshot_envelopes.queue_id': ['O1', 'plaintext-justified', 'Exact standalone digest queue row identity/FK for authenticated snapshot and cascade erasure.'],
+  'public.email_digest_snapshot_envelopes.title_encrypted': ['S2', 'encrypted', 'Staged explicit messaging DEK v2 title snapshot; AAD binds queue row, recipient, type and delivery key. Original title remains plaintext debt.'],
+  'public.email_digest_snapshot_envelopes.body_encrypted': ['S2', 'encrypted', 'Staged explicit messaging DEK v2 exact nullable body snapshot; same row/recipient/type/key scope but distinct field AAD. Original body remains plaintext debt.'],
+  'public.email_digest_snapshot_envelopes.encryption_version': ['O1', 'plaintext-justified', 'Operational envelope version; no user content.'],
+  'public.email_digest_snapshot_envelopes.updated_at': ['O1', 'plaintext-justified', 'Operational envelope lifecycle timestamp for verification/rotation.'],
   // Booking/chat/contact slice (D-2860..D-2862): shown once at
   // issuance/replacement/renewal/delivery or replaced by authenticated
   // access; writers store only the v1 hash, legacy plaintext dual-reads

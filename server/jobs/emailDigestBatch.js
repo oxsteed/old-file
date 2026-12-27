@@ -1,4 +1,5 @@
 const { userContactRead: contactRead } = require('../security/userContactRead');
+const digestEncryption=require('../security/emailDigestSnapshotEncryption');
 const pool = require('../db');
 const logger = require('../utils/logger');
 const { sendEmail, sendEmailBatch } = require('../utils/email');
@@ -166,8 +167,7 @@ async function processSingleUserDigest(userId, digestType, { prepareOnly = false
     const notificationsResult = await pool.query(`
       SELECT edq.id,
              CASE WHEN edq.notification_id IS NULL THEN edq.notification_type ELSE n.type END AS type,
-             CASE WHEN edq.notification_id IS NULL THEN edq.title ELSE n.title END AS title,
-             CASE WHEN edq.notification_id IS NULL THEN edq.body ELSE n.body END AS body,
+             ${digestEncryption.contentProjection()},
              COALESCE(n.created_at, edq.queued_at) AS created_at
       FROM email_digest_queue edq
       JOIN users u ON u.id = edq.user_id AND u.deleted_at IS NULL
@@ -193,7 +193,18 @@ async function processSingleUserDigest(userId, digestType, { prepareOnly = false
       return true;
     }
 
-    const notifications = notificationsResult.rows;
+    const notifications = [];
+    for (const row of notificationsResult.rows) {
+      try {
+        notifications.push(digestEncryption.present(row,userId));
+      } catch {
+        // Strict snapshot failures never deliver a partial or plaintext
+        // digest. Only the exact scoped broken row counts toward the
+        // existing retry/dead-letter budget.
+        await recordDigestDeliveryAttempt(pool,[row.id],false);
+        return false;
+      }
+    }
 
     // Build and deliver through the shared Resend path. The key is stable for
     // one user/frequency/window, so a scheduler retry cannot duplicate it.

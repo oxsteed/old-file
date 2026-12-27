@@ -9,18 +9,18 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1683,
-   "columns": 20775,
+   "tables": 1684,
+   "columns": 20780,
    "jsonbColumns": 551,
    "byClass": {
-    "O1": 14845,
+    "O1": 14848,
     "S1": 332,
     "S3": 4501,
-    "S2": 1097
+    "S2": 1099
    },
    "byProtection": {
-    "plaintext-justified": 14845,
-    "encrypted": 51,
+    "plaintext-justified": 14848,
+    "encrypted": 53,
     "plaintext-debt": 5613,
     "hashed": 263,
     "never-stored": 3
@@ -45700,6 +45700,33 @@
     "O1",
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.email_digest_snapshot_envelopes": {
+   "body_encrypted": [
+    "S2",
+    "encrypted",
+    "Staged explicit messaging DEK v2 exact nullable body snapshot; same row/recipient/type/key scope but distinct field AAD. Original body remains plaintext debt."
+   ],
+   "encryption_version": [
+    "O1",
+    "plaintext-justified",
+    "Operational envelope version; no user content."
+   ],
+   "queue_id": [
+    "O1",
+    "plaintext-justified",
+    "Exact standalone digest queue row identity/FK for authenticated snapshot and cascade erasure."
+   ],
+   "title_encrypted": [
+    "S2",
+    "encrypted",
+    "Staged explicit messaging DEK v2 title snapshot; AAD binds queue row, recipient, type and delivery key. Original title remains plaintext debt."
+   ],
+   "updated_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational envelope lifecycle timestamp for verification/rotation."
    ]
   },
   "public.email_unsubscribe_tokens": {
