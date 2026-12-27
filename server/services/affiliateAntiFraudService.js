@@ -1,3 +1,5 @@
+const lastLoginIpActivation = require('../security/lastLoginIpActivation');
+const lastLoginIp = require('../security/lastLoginIpEncryption');
 // Affiliate commission fraud detection (G15-A8, D-907).
 // Identifies and prevents fraudulent commission claims.
 //
@@ -73,15 +75,21 @@ async function detectAffiliateeFraud(orderId, affiliateId, dbClient) {
     // Orders carry no IP, so the stored last-login IPs are the signal:
     // both non-null and equal means the same device/network placed the
     // order and owns the affiliate account.
-    const { rows: ipRows } = await db.query(
-      `SELECT
-         (SELECT last_login_ip FROM users WHERE id = $1) AS buyer_ip,
-         (SELECT last_login_ip FROM users WHERE id = $2) AS affiliate_ip`,
-      [order.customer_id, affiliateId]
-    );
-    const buyerIp = ipRows[0]?.buyer_ip;
-    const affiliateIp = ipRows[0]?.affiliate_ip;
-    if (buyerIp && affiliateIp && buyerIp === affiliateIp) {
+    let sameIp;
+    if(lastLoginIpActivation.strictRead){
+      sameIp=await lastLoginIp.sameIpPair(db,order.customer_id,affiliateId);
+    }else{
+      const { rows: ipRows } = await db.query(
+        `SELECT
+           (SELECT last_login_ip FROM users WHERE id = $1) AS buyer_ip,
+           (SELECT last_login_ip FROM users WHERE id = $2) AS affiliate_ip`,
+        [order.customer_id, affiliateId]
+      );
+      const buyerIp = ipRows[0]?.buyer_ip;
+      const affiliateIp = ipRows[0]?.affiliate_ip;
+      sameIp=Boolean(buyerIp&&affiliateIp&&buyerIp===affiliateIp);
+    }
+    if (sameIp) {
       fraudFlags.push({
         flag: 'same_ip_as_affiliate',
         severity: 'critical',

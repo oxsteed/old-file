@@ -89,6 +89,98 @@ const SOURCE_EXPR=`inet_out(u.last_login_ip)::text AS display,encode(inet_send(u
 const SOURCE=`u.id::text AS id,${SOURCE_EXPR},u.last_login_at::text AS last_login_at,
   p.user_id::text AS sidecar_id,CASE WHEN octet_length(p.ip_encrypted)<=${MAX_CIPHER} THEN p.ip_encrypted END AS ip_encrypted,
   p.ip_bidx,p.ip_index_key_id,COALESCE(octet_length(p.ip_encrypted)>${MAX_CIPHER},false) AS oversized`;
+// Transitional strict reads inspect only legacy presence, never the INET
+// value. A missing shadow for exact NULL is legitimate until a future
+// independently reviewed authenticated null-initialization/drop release.
+function projection(alias='u'){
+  assert(alias==='u');
+  return `(${alias}.last_login_ip IS NULL) AS "__lip_source_null",
+    lip.user_id::text AS "__lip_owner",CASE WHEN octet_length(lip.ip_encrypted)<=${MAX_CIPHER} THEN lip.ip_encrypted END AS "__lip_cipher",
+    lip.ip_bidx AS "__lip_index",lip.ip_index_key_id AS "__lip_generation"`;
+}
+const strictJoin='LEFT JOIN public.user_last_login_ip_private lip ON lip.user_id=u.id';
+function strictValue(row,keys){
+  assert(row&&typeof row.__lip_source_null==='boolean');
+  const id=ownerId(row.id);
+  if(row.__lip_owner===null){
+    assert(row.__lip_source_null&&row.__lip_cipher===null&&row.__lip_index===null&&row.__lip_generation===null);
+    return {display:null,index:null};
+  }
+  assert(row.__lip_owner===id);
+  const proof=authenticate({id,ip_encrypted:row.__lip_cipher},keys);
+  assert(proof.current&&row.__lip_generation===keys.indexId&&(proof.value===null)===row.__lip_source_null);
+  const index=indexFor(proof.value,keys);
+  assert(index===row.__lip_index);
+  return {display:proof.value===null?null:proof.value.display,index};
+}
+function strictKeys(){assert(activation.strictRead&&activation.dualWrite);return prepareKeys();}
+function hydrateDisplays(rows){
+  if(!activation.strictRead)return rows;
+  const keys=strictKeys();
+  return rows.map(row=>{
+    const value=strictValue(row,keys),out={...row,last_login_ip:value.display};
+    for(const key of ['__lip_source_null','__lip_owner','__lip_cipher','__lip_index','__lip_generation'])delete out[key];
+    return out;
+  });
+}
+function hydrateDisplay(row){return hydrateDisplays([row])[0];}
+async function sameIpPair(client,buyerId,affiliateId){
+  const keys=strictKeys();
+  const ids=[buyerId,affiliateId].filter(x=>x!==null&&x!==undefined);
+  ids.forEach(ownerId);
+  const {rows}=await client.query(`SELECT u.id::text AS id,${projection()} FROM public.users u ${strictJoin}
+    WHERE u.id=ANY($1::uuid[])`,[ids]);
+  const map=new Map();
+  for(const row of rows){
+    assert(ids.includes(row.id)&&!map.has(row.id));
+    map.set(row.id,strictValue(row,keys).index);
+  }
+  const a=map.get(buyerId),b=map.get(affiliateId);
+  return Boolean(a&&b&&a===b);
+}
+// Exact PostgreSQL timestamp order, including sub-millisecond precision,
+// infinities, nulls and canonical UUID ties. Only index/ID/timestamp are
+// retained in the grouping map, never display or decrypted address data.
+function orderTime(value){
+  if(value===null)return {rank:3};
+  if(value==='-infinity')return {rank:0};
+  if(value==='infinity')return {rank:2};
+  assert(typeof value==='string'&&/^-?\d+$/.test(value));return {rank:1,micros:BigInt(value)};
+}
+function compareMembers(a,b){
+  const x=orderTime(a.time),y=orderTime(b.time);
+  if(x.rank!==y.rank)return x.rank-y.rank;
+  if(x.rank===1&&x.micros!==y.micros)return x.micros<y.micros?-1:1;
+  return a.id===b.id?0:a.id<b.id?-1:1;
+}
+async function strictGroups(client,whereFragment,params,{batchSize=1000,maxRows=500000,maxDurationMs=120000}={}){
+  const keys=strictKeys();bounds(batchSize,1000);bounds(maxRows,500000);bounds(maxDurationMs,120000);
+  const {rows:posture}=await client.query("SELECT current_setting('transaction_isolation') AS isolation,current_setting('transaction_read_only') AS read_only");
+  assert(posture.length===1&&posture[0].isolation==='repeatable read'&&posture[0].read_only==='on');
+  await client.query("SET LOCAL statement_timeout = '5s'");
+  const deadline=performance.now()+maxDurationMs,byKey=new Map();let after=null,checked=0;
+  for(;;){
+    assert(performance.now()<deadline);
+    const take=Math.min(batchSize,maxRows-checked);
+    const {rows}=await client.query(`SELECT u.id::text AS id,
+      CASE WHEN u.created_at IS NULL THEN NULL WHEN u.created_at='infinity'::timestamptz THEN 'infinity'
+        WHEN u.created_at='-infinity'::timestamptz THEN '-infinity'
+        ELSE (extract(epoch FROM u.created_at)*1000000)::numeric(30,0)::text END AS sort_time,
+      ${projection()} FROM public.users u ${strictJoin}
+      WHERE (${whereFragment}) AND ($${params.length+1}::uuid IS NULL OR u.id>$${params.length+1}::uuid)
+      ORDER BY u.id LIMIT $${params.length+2}`,[...params,after,take+1]);
+    for(const row of rows.slice(0,take)){
+      assert(performance.now()<deadline&&(!after||row.id>after));orderTime(row.sort_time);
+      const {index}=strictValue(row,keys);
+      if(index!==null){const group=byKey.get(index)||[];group.push({id:row.id,time:row.sort_time});byKey.set(index,group);}
+      after=row.id;checked++;
+    }
+    assert(performance.now()<deadline);
+    if(rows.length<=take)break;
+    assert(checked<maxRows); // never return partial groups
+  }
+  return [...byKey.values()].filter(group=>group.length>1).map(group=>({user_ids:group.sort(compareMembers).map(x=>x.id)}));
+}
 async function writeLastLoginIp(db,ip,id,{touchTimestamp=false}={}){
   const update=touchTimestamp?'UPDATE users SET last_login_at = NOW(), last_login_ip = $1 WHERE id = $2':'UPDATE users SET last_login_ip = $1 WHERE id = $2';
   if(!activation.dualWrite)return db.query(update,[ip,id]);
@@ -127,12 +219,18 @@ async function schema(client){
   assert(rel.rows.length===2&&rel.rows.every(r=>r.relkind==='r'&&!r.children));
   const type=await client.query(`SELECT format_type(atttypid,atttypmod) AS type FROM pg_attribute WHERE attrelid='public.users'::regclass AND attname='last_login_ip' AND NOT attisdropped`);
   assert(type.rows.length===1&&type.rows[0].type==='inet');
+  const trigger=await client.query(`SELECT count(*)::int AS n FROM pg_trigger t
+    WHERE t.tgrelid='public.users'::regclass AND t.tgname='trg_user_last_login_ip_private_invalidate'
+      AND NOT t.tgisinternal AND t.tgenabled IN ('O','A') AND t.tgtype=17
+      AND t.tgfoid='public.invalidate_user_last_login_ip_private()'::regprocedure
+      AND t.tgattr::text=(SELECT attnum::text FROM pg_attribute WHERE attrelid=t.tgrelid AND attname='last_login_ip')`);
+  assert(trigger.rows[0].n===1);
 }
 function bounds(n,max){assert(Number.isSafeInteger(n)&&n>=1&&n<=max);}
 const counts=['missing','invalid','mismatch','staleIndexGeneration','indexMismatch','authenticatedCurrent','authenticatedRetired'];
 async function verify(client,{env=process.env,batchSize=50,maxRows=50000,maxDurationMs=120000}={}){
   const keys=prepareKeys(env);bounds(batchSize,100);bounds(maxRows,50000);bounds(maxDurationMs,120000);
-  const report={evidenceMode:'last-login-ip-sidecar-only',activeKeyId:keys.activeKeyId,indexKeyId:keys.indexId,checked:0,nullSource:0,nonNullSource:0,complete:false,ready:false,...Object.fromEntries(counts.map(k=>[k,0]))};
+  const report={evidenceMode:'last-login-ip-sidecar-only',activeKeyId:keys.activeKeyId,indexKeyId:keys.indexId,checked:0,nullSource:0,nonNullSource:0,legacyNullAbsent:0,authenticatedNullCurrent:0,authenticatedNonNullCurrent:0,complete:false,ready:false,...Object.fromEntries(counts.map(k=>[k,0]))};
   const deadline=performance.now()+maxDurationMs;let after=null,began=false;
   try{
     await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');began=true;
@@ -145,8 +243,12 @@ async function verify(client,{env=process.env,batchSize=50,maxRows=50000,maxDura
         WHERE ($1::uuid IS NULL OR u.id>$1::uuid) ORDER BY u.id LIMIT $2`,[after,take+1]);
       for(const row of rows.slice(0,take)){
         if(performance.now()>=deadline)break;
-        report[inspect(row,keys)]++;report.checked++;
-        report[row.display===null&&row.equality===null?'nullSource':'nonNullSource']++;after=ownerId(row.id);
+        const state=inspect(row,keys),isNull=row.display===null&&row.equality===null;
+        report[state]++;report.checked++;
+        report[isNull?'nullSource':'nonNullSource']++;
+        if(isNull&&state==='missing')report.legacyNullAbsent++;
+        else if(state==='authenticatedCurrent')report[isNull?'authenticatedNullCurrent':'authenticatedNonNullCurrent']++;
+        after=ownerId(row.id);
       }
       if(performance.now()>=deadline)break;
       if(rows.length<=take){report.complete=true;break;}
@@ -156,6 +258,7 @@ async function verify(client,{env=process.env,batchSize=50,maxRows=50000,maxDura
     await client.query('COMMIT');began=false;
   }catch{if(began){try{await client.query('ROLLBACK');}catch{}}throw failure();}
   report.ready=report.complete&&report.orphan===0&&report.checked===report.authenticatedCurrent;
+  report.transitionalReady=report.complete&&report.orphan===0&&report.checked===report.legacyNullAbsent+report.authenticatedNullCurrent+report.authenticatedNonNullCurrent;
   return report;
 }
 async function repair(client,{env=process.env,mode='apply',limit=25}={}){
@@ -194,4 +297,4 @@ async function runOwnerMaintenance({pool,mode='verify',options}={}){
   try{return mode==='verify'?await verify(client,{...options,env:process.env}):await repair(client,{...options,env:process.env,mode});}
   finally{client.release();}
 }
-module.exports={writeLastLoginIp,runOwnerMaintenance,...(process.env.NODE_ENV==='test'?{testOnly:Object.freeze({prepareKeys,sourceValue,encode,authenticate,inspect,verify,repair})}:{})};
+module.exports={writeLastLoginIp,runOwnerMaintenance,projection,strictJoin,hydrateDisplay,hydrateDisplays,sameIpPair,strictGroups,...(process.env.NODE_ENV==='test'?{testOnly:Object.freeze({prepareKeys,sourceValue,encode,authenticate,inspect,verify,repair,strictValue})}:{})};
