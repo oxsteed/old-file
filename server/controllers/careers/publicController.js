@@ -1,4 +1,5 @@
 'use strict';
+const { mode: openingBackground } = require('../../security/careerOpeningBackground');
 
 // Public endpoints (careers spec §7 "Public") and Jobs for you (§10.3).
 
@@ -93,7 +94,7 @@ async function applyTarget(db, id, user) {
     );
     if (internal) {
       const { rows: [row] } = await db.query(
-        `SELECT o.*, b.business_name AS employer_name, TRUE AS is_accepting
+        `SELECT ${openingBackground.projection('o')}, b.business_name AS employer_name, TRUE AS is_accepting
            FROM career_openings o JOIN businesses b ON b.id = o.business_id WHERE o.id = $1`,
         [id]
       );

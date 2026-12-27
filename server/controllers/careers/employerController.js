@@ -37,6 +37,7 @@ async function platformAccess(req) {
   return { kind: 'platform', isOwner: false, role: 'platform', canHire: true, canApproveAboveRange: true, scope: { mode: 'business' } };
 }
 
+const { mode: openingBackground } = require('../../security/careerOpeningBackground');
 const isPlatformRequest = (req) => (req.query.employer || req.body?.employer_type) === PLATFORM;
 
 function scopeFilter(access, params) {
@@ -68,19 +69,19 @@ exports.listOpenings = handle(async (req, res) => {
   where += scopeFilter(access, params);
   if (req.query.status) { params.push(String(req.query.status)); where += ` AND o.status = $${params.length}`; }
   const { rows } = await pool.query(
-    `SELECT o.*,
+    `SELECT ${openingBackground.select('o')},
             (SELECT json_object_agg(stage, n) FROM (SELECT stage, COUNT(*)::int AS n FROM career_applications a WHERE a.opening_id = o.id GROUP BY stage) s) AS stage_counts,
             (SELECT COUNT(*)::int FROM career_offers co JOIN career_applications a ON a.id = co.application_id
               WHERE a.opening_id = o.id AND co.status = 'pending' AND co.expires_at < NOW() + INTERVAL '24 hours') AS offers_expiring,
             (SELECT COUNT(*)::int FROM career_onboarding_runs r JOIN career_applications a ON a.id = r.application_id
               WHERE a.opening_id = o.id AND r.status IN ('needs_action','failed')) AS onboarding_attention
-       FROM career_openings o
+       FROM career_openings o ${openingBackground.join('o')}
       WHERE ${where}
       ORDER BY o.updated_at DESC LIMIT 200`,
     params
   );
   res.json({
-    openings: rows,
+    openings: rows.map(row => openingBackground.hydrate(row)),
     locations: platform ? [] : await storesInScope(access),
     // Dec 1 audit batch (A12, D-1128): expose the hiring-access answer so
     // the hub tab follows it instead of business.edit_profile.
@@ -245,7 +246,7 @@ exports.getApplication = handle(async (req, res) => {
     pool.query('SELECT * FROM career_interviews WHERE application_id = $1 ORDER BY scheduled_at', [app.id]),
     pool.query('SELECT * FROM career_offers WHERE application_id = $1 ORDER BY id DESC', [app.id]),
   ]);
-  const opening = (await pool.query('SELECT * FROM career_openings WHERE id = $1', [app.opening_id])).rows[0];
+  const opening = (await pool.query(`SELECT ${openingBackground.projection()} FROM career_openings WHERE id = $1`, [app.opening_id])).rows[0];
   // The room key is a capability secret; the team only needs to know a room exists.
   const safeInterviews = interviews.map(({ video_room_key: roomKey, ...i }) => ({ ...i, has_video_room: Boolean(roomKey) }));
   const card = applications.presentForEmployer(app, { checklist: checklistFor(opening, app), interviews: safeInterviews, offers: offerRows, events, includeScreenerAnswers: true });

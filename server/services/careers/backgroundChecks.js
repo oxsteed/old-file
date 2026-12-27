@@ -1,4 +1,5 @@
 'use strict';
+const openingBackground = require('../../security/careerOpeningBackground');
 
 // Employment background checks through Checkr (careers spec §12.4, Q10).
 // Only after a conditional offer that lists the check, only for roles where
@@ -35,6 +36,12 @@ function openingShape(app) {
  */
 async function requestCheck(db, { app, actor, settings, inviteImpl = checkr.inviteCandidate }) {
   if (app.employer_type !== 'business') throw new AppError('Background checks are for business openings', 409, 'not_available');
+  // The scoped application loader preserves the original opening snapshot.
+  // Decode only here, after the caller's employer access has been checked,
+  // rather than adding an opening lock after the existing application lock.
+  if (app.background_check_required && openingBackground.mode.strictRead) {
+    app = {...app, background_check_package:openingBackground.applicationPackage(app)};
+  }
   if (!app.background_check_required || !app.background_check_package) {
     throw new AppError('This opening does not list a background check', 409, 'check_not_listed');
   }

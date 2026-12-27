@@ -145,6 +145,9 @@ const OVERRIDES = {
   'public.verify_identities.birth_year': ['S2', 'plaintext-debt', 'phase2-identity-tax: legacy plaintext dual-read only; new writes use birth_year_encrypted (D-2507), sweeper nulls this column, drop after zero-plaintext proof'],
   // External provider identifiers are S2 values, not internal FKs
   // (D-2509): the _id operational guard must not swallow them.
+  'public.career_opening_background_private.opening_id': ['O1','plaintext-justified','Opening row identifier and FK for authenticated private configuration'],
+  'public.career_opening_background_private.background_check_package_encrypted': ['S2','encrypted','Authenticated per-opening background package, typed nullable v2 envelope; phase2-background'],
+  'public.career_opening_background_private.background_check_reason_encrypted': ['S2','encrypted','Authenticated per-opening background compliance reason, typed nullable v2 envelope; phase2-background'],
   'public.background_checks.checkr_candidate_id': ['S2', 'plaintext-debt', 'phase2-background: field-encrypt per spec section 6.4'],
   'public.background_checks.checkr_invitation_id': ['S2', 'plaintext-debt', 'phase2-background: field-encrypt per spec section 6.4'],
   'public.background_checks.checkr_report_id': ['S2', 'plaintext-debt', 'phase2-background: field-encrypt per spec section 6.4'],

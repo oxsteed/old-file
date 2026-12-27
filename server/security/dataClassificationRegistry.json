@@ -9,18 +9,18 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1679,
-   "columns": 20758,
+   "tables": 1680,
+   "columns": 20761,
    "jsonbColumns": 550,
    "byClass": {
-    "O1": 14832,
+    "O1": 14833,
     "S1": 332,
     "S3": 4501,
-    "S2": 1093
+    "S2": 1095
    },
    "byProtection": {
-    "plaintext-justified": 14832,
-    "encrypted": 47,
+    "plaintext-justified": 14833,
+    "encrypted": 49,
     "plaintext-debt": 5613,
     "hashed": 263,
     "never-stored": 3
@@ -26483,6 +26483,23 @@
     "O1",
     "plaintext-justified",
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ]
+  },
+  "public.career_opening_background_private": {
+   "background_check_package_encrypted": [
+    "S2",
+    "encrypted",
+    "Authenticated per-opening background package, typed nullable v2 envelope; phase2-background"
+   ],
+   "background_check_reason_encrypted": [
+    "S2",
+    "encrypted",
+    "Authenticated per-opening background compliance reason, typed nullable v2 envelope; phase2-background"
+   ],
+   "opening_id": [
+    "O1",
+    "plaintext-justified",
+    "Opening row identifier and FK for authenticated private configuration"
    ]
   },
   "public.career_opening_metric_marks": {
