@@ -140,3 +140,11 @@ function BusinessWorkspaceDiscardDialog({ title, onKeep, onDiscard }) {
     <div className="bh-modal-actions"><button type="button" className="bh-btn" ref={keep} onClick={onKeep} data-track-private>{t('actions.keepEditing')}</button><button type="button" className="bh-btn danger" onClick={onDiscard} data-track-private>{t('actions.discardChanges')}</button></div>
   </div></div>;
 }
+
+export function WorkspaceDialogLoading({ onClose }) {
+  const { t } = useTranslation();
+  return <BusinessWorkspaceDialog title={t('businessHub.rooms.loadingWorkspace')} onClose={onClose}>
+    <p role="status">{t('businessHub.rooms.loadingWorkspace')}</p>
+    <div className="bh-modal-actions"><button type="button" className="bh-btn" data-workspace-dialog-cancel data-track-private>{t('businessHub.btnCancel')}</button></div>
+  </BusinessWorkspaceDialog>;
+}
