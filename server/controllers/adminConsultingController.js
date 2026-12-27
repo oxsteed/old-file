@@ -1,4 +1,8 @@
 // Admin dashboard controller for managing consulting requests
+const { userContactRead } = require('../security/userContactRead');
+const CONSULTANT_CONTACT = [{alias:'u',prefix:'consultant',fields:{email:'email'},deleted:'null'}];
+const PURCHASE_CONTACT = [{alias:'u',prefix:'purchase',fields:{email:'email'},deleted:'null'}];
+const INVOICE_CONTACT = [{alias:'u',prefix:'invoice',fields:{email:'canonical_email'},deleted:'null'}];
 const logger = require('../utils/logger');
 const db = require('../db');
 const { sendEmail } = require('../utils/email');
@@ -216,8 +220,6 @@ exports.assignConsultantToRequest = async (req, res) => {
     );
 
     // Send notification email to consultant
-    const session = result.rows[0];
-    const user = await db.query('SELECT email FROM users WHERE id = $1', [session.user_id]);
 
     logger.info('Consultant assigned to session', { session_id, consultant_id });
     res.json(result.rows[0]);
@@ -235,7 +237,7 @@ exports.assignConsultantToRequest = async (req, res) => {
 exports.getAvailableConsultants = async (req, res) => {
   const { role } = req.query;
   try {
-    let query = `SELECT c.*, u.first_name, u.last_name, u.email,
+    let query = `SELECT c.*, u.first_name, u.last_name, ${userContactRead.projectJoined(CONSULTANT_CONTACT)},
                  COUNT(cs.id) as active_sessions
                  FROM consultants c
                  JOIN users u ON c.user_id = u.id
@@ -270,7 +272,7 @@ exports.getAvailableConsultants = async (req, res) => {
     query += ` GROUP BY c.id, u.id ORDER BY active_sessions ASC`;
 
     const result = await db.query(query, params);
-    res.json(result.rows);
+    res.json(result.rows.map(row => userContactRead.hydrateJoined(row,CONSULTANT_CONTACT)));
   } catch (err) {
     logger.error('Error fetching available consultants', { error: err.message });
     res.status(500).json({ error: 'Failed to fetch consultants' });
@@ -281,7 +283,7 @@ exports.generateInvoice = async (req, res) => {
   const { purchase_id } = req.body;
   try {
     const purchase = await db.query(
-      `SELECT cp.*, pkg.name, pkg.tier, u.email, u.first_name FROM consulting_purchases cp
+      `SELECT cp.*, pkg.name, pkg.tier, ${userContactRead.projectJoined(PURCHASE_CONTACT)}, u.first_name FROM consulting_purchases cp
        JOIN consulting_packages pkg ON cp.package_id = pkg.id
        JOIN users u ON cp.user_id = u.id
        WHERE cp.id = $1`,
@@ -301,7 +303,8 @@ exports.generateInvoice = async (req, res) => {
       return res.status(409).json({ error: 'An invoice already exists for this purchase' });
     }
 
-    const p = purchase.rows[0];
+    const p = userContactRead.hydrateJoined(purchase.rows[0],PURCHASE_CONTACT);
+    if (userContactRead.encrypted && !p.email) return res.status(409).json({error:'Purchase contact unavailable; review before creating an invoice'});
     const invoiceNumber = await nextConsultingInvoiceNumber(db);
 
     const result = await db.query(
@@ -538,11 +541,11 @@ exports.updateSessionDetails = async (req, res) => {
       // Fetch consultant user data for email
       if (consultant_assigned_id) {
         const consultantUser = await db.query(
-          'SELECT u.email, u.first_name FROM users u WHERE u.id = $1',
+          `SELECT ${userContactRead.encrypted ? 'u.id, ' : ''}${userContactRead.project(['email'],'u')}, u.first_name FROM users u WHERE u.id = $1${userContactRead.encrypted ? ' AND u.deleted_at IS NULL' : ''}`,
           [consultant_assigned_id]
         );
         if (consultantUser.rows.length) {
-          const consultant = consultantUser.rows[0];
+          const consultant = userContactRead.hydrate(consultantUser.rows[0],['email']);
           // Email sending is non-blocking - failures are logged but don't fail the request
           await sendConsultingNotification({
             to: consultant.email,
@@ -749,19 +752,22 @@ exports.cancelSession = async (req, res) => {
       });
     }
     if (prev.consultant_assigned_id) {
+      try {
       const consultantUser = await db.query(
-        'SELECT email, first_name FROM users WHERE id = $1',
+        `SELECT ${userContactRead.encrypted ? 'id, ' : ''}${userContactRead.project(['email'])}, first_name FROM users WHERE id = $1${userContactRead.encrypted ? ' AND deleted_at IS NULL' : ''}`,
         [prev.consultant_assigned_id],
       );
-      if (consultantUser.rows.length && consultantUser.rows[0].email) {
+      const currentConsultant = userContactRead.hydrate(consultantUser.rows[0],['email']);
+      if (currentConsultant?.email) {
         await sendConsultingNotification({
-          to: consultantUser.rows[0].email,
+          to: currentConsultant.email,
           subject: 'A consulting session was cancelled',
           title: 'A consulting session was cancelled',
-          intro: `Hi ${consultantUser.rows[0].first_name || 'there'}, a consulting session assigned to you was cancelled by an administrator.`,
+          intro: `Hi ${currentConsultant.first_name || 'there'}, a consulting session assigned to you was cancelled by an administrator.`,
           logContext: { kind: 'consultant_session_cancelled', session_id: id },
         });
       }
+      } catch (noticeErr) { logger.warn('Consulting cancellation notice unavailable', { sessionId:id }); }
     }
     return res.json(outcome.body);
   } catch (err) {
@@ -1271,14 +1277,14 @@ exports.getEnhancedDashboardStats = async (req, res) => {
 exports.listPurchases = async (req, res) => {
   try {
     const result = await db.query(`
-      SELECT cp.*, u.first_name, u.last_name, u.email, pkg.name AS package_name, pkg.tier as package_tier, pkg.tier AS service_tier
+      SELECT cp.*, u.first_name, u.last_name, ${userContactRead.projectJoined(PURCHASE_CONTACT)}, pkg.name AS package_name, pkg.tier as package_tier, pkg.tier AS service_tier
       FROM consulting_purchases cp
       LEFT JOIN users u ON cp.user_id = u.id
       LEFT JOIN consulting_packages pkg ON cp.package_id = pkg.id
       ORDER BY cp.created_at DESC
       LIMIT 100
     `);
-    return res.json(result.rows);
+    return res.json(result.rows.map(row=>userContactRead.hydrateJoined(row,PURCHASE_CONTACT)));
   } catch (err) {
     logger.error('Error listing consulting purchases', { err });
     return res.status(500).json({ error: 'Failed to fetch purchases' });
@@ -1986,7 +1992,7 @@ exports.listInvoices = async (req, res) => {
     const result = await db.query(`
       SELECT ci.*,
              COALESCE(ci.customer_name, TRIM(CONCAT(u.first_name, ' ', u.last_name))) AS client_name,
-             COALESCE(ci.customer_email, u.email) AS client_email,
+             ${userContactRead.encrypted ? userContactRead.projectJoined(INVOICE_CONTACT) : 'COALESCE(ci.customer_email, u.email) AS client_email'},
              pkg.name AS package_name,
              COALESCE(ci.service_tier, pkg.tier) AS service_tier,
              fee_cr.session_id AS fee_session_id,
@@ -2002,7 +2008,11 @@ exports.listInvoices = async (req, res) => {
       ORDER BY ci.issued_date DESC, ci.id DESC
       LIMIT 200
     `);
-    return res.json(result.rows);
+    return res.json(result.rows.map(row => {
+      if (!userContactRead.encrypted) return row;
+      const {canonical_email, ...safe}=userContactRead.hydrateJoined(row,INVOICE_CONTACT);
+      return {...safe,client_email:safe.customer_email ?? canonical_email};
+    }));
   } catch (err) {
     logger.error('Error listing consulting invoices', { err });
     return res.status(500).json({ error: 'Failed to fetch invoices' });
@@ -2048,10 +2058,13 @@ exports.generateManualInvoice = async (req, res) => {
 
     const invoiceNumber = await nextConsultingInvoiceNumber(db);
     const { rows: linkedUsers } = await db.query(
-      'SELECT id FROM users WHERE LOWER(TRIM(email)) = LOWER(TRIM($1)) AND is_active = TRUE AND deleted_at IS NULL LIMIT 1',
-      [client_email]
+      userContactRead.encrypted
+        ? `SELECT id, ${userContactRead.project(['email'])} FROM users WHERE ${userContactRead.emailLookup(client_email).where} AND is_active = TRUE LIMIT 1`
+        : 'SELECT id FROM users WHERE LOWER(TRIM(email)) = LOWER(TRIM($1)) AND is_active = TRUE AND deleted_at IS NULL LIMIT 1',
+      userContactRead.encrypted ? userContactRead.emailLookup(client_email).params : [client_email]
     );
-    const linkedUserId = linkedUsers[0]?.id || null;
+    const linked = userContactRead.encrypted ? userContactRead.hydrate(linkedUsers[0],['email'],{matchedEmail:client_email}) : linkedUsers[0];
+    const linkedUserId = linked?.id || null;
 
     const result = await db.query(
       `INSERT INTO consulting_invoices (
@@ -2116,7 +2129,7 @@ exports.downloadInvoice = async (req, res) => {
   try {
     const result = await db.query(
       `SELECT ci.id, ci.purchase_id, ci.user_id, ci.invoice_number, ci.amount_cents, ci.currency, ci.issued_date, ci.due_date, ci.status, ci.notes, ci.created_at,
-              pkg.name AS package_name, u.email, u.first_name, u.last_name
+              pkg.name AS package_name, ${userContactRead.projectJoined(PURCHASE_CONTACT)}, u.first_name, u.last_name
        FROM consulting_invoices ci
        LEFT JOIN consulting_purchases cp ON cp.id = ci.purchase_id
        LEFT JOIN consulting_packages pkg ON pkg.id = cp.package_id
@@ -2129,7 +2142,7 @@ exports.downloadInvoice = async (req, res) => {
       return res.status(404).json({ error: 'Invoice not found' });
     }
 
-    const invoice = result.rows[0];
+    const invoice = userContactRead.hydrateJoined(result.rows[0],PURCHASE_CONTACT);
     const invoiceName = `consulting-invoice-${invoice.invoice_number || invoice.id}.csv`;
     // ADM-152: every cell goes through csvRow so formula-injection prefixes
     // (=, +, -, @) in admin-supplied notes/name fields are neutralized.

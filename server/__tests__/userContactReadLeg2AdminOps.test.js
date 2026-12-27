@@ -109,3 +109,93 @@ test('chargeback evidence binds payer contact, linked missing/deleted account ca
  const deleted=await svc.buildEvidence(dispute,runner);
  expect(deleted.evidence.customer_email_address).toBeUndefined();expect(JSON.stringify(deleted)).not.toContain('stale@example.test');
 });
+
+test('corporate assignment contact join binds all three distinct owner namespaces',async()=>{
+ const roles=require('../controllers/corporateRolesController');
+ mockQuery.mockResolvedValueOnce({rows:[{id:3,...meta('assignment_user'),...meta('assignment_manager',false,true),...meta('assignment_assigner')}]});
+ const r=res(),next=jest.fn();
+ await roles.listAssignments({query:{department_id:'4'}},r,next);
+ expect(next).not.toHaveBeenCalled();
+ expect(r.json).toHaveBeenCalledWith({data:[{id:3,user_email:email,reports_to_email:null,assigned_by_email:email}]});
+ expect(mockQuery.mock.calls[0][1]).toEqual([4]);
+ expect(mockQuery.mock.calls[0][0]).not.toMatch(/\b(u|rt|ab)\.email\b/);
+ noLeak(r.json.mock.calls);
+ mockQuery.mockResolvedValueOnce({rows:[{id:3,...meta('assignment_user'),...meta('assignment_manager',true),...meta('assignment_assigner')}]});
+ const bad=res();await roles.listAssignments({query:{}},bad,next);
+ expect(bad.json).not.toHaveBeenCalled();expect(next).toHaveBeenCalledWith(expect.objectContaining({code:'user_contact_read_unavailable'}));
+});
+test('consultant availability and invoice fallback keep existing scopes and do not leak crypto aliases',async()=>{
+ const consulting=require('../controllers/adminConsultingController');
+ mockQuery.mockResolvedValueOnce({rows:[{id:1,...meta('consultant')}]});
+ const available=res();await consulting.getAvailableConsultants({query:{role:'tax'}},available);
+ expect(available.json).toHaveBeenCalledWith([{id:1,email}]);
+ expect(mockQuery.mock.calls[0][0]).toContain('consultant.accept_paying_clients');
+ expect(mockQuery.mock.calls[0][0]).not.toMatch(/\bu\.email\b/);
+ noLeak(available.json.mock.calls);
+ mockQuery.mockResolvedValueOnce({rows:[{id:1,customer_email:null,...meta('invoice')},{id:2,customer_email:'historical-invoice@example.test',...meta('invoice')}]});
+ const invoices=res();await consulting.listInvoices({},invoices);
+ expect(invoices.json).toHaveBeenCalledWith([{id:1,customer_email:null,client_email:email},{id:2,customer_email:'historical-invoice@example.test',client_email:'historical-invoice@example.test'}]);
+ noLeak(invoices.json.mock.calls);
+});
+
+test('agent onboarding authenticates a matched existing account and never overwrites its phone',async()=>{
+ const ctl=require('../controllers/agentOnboardingController');
+ const employer=require('../services/supportEmployerService');
+ const resolve=jest.spyOn(employer,'resolveEmployerIdFromBody').mockResolvedValue('employer-fixture');
+ const get=jest.spyOn(employer,'getEmployerById').mockResolvedValue({kind:'business',business_id:41});
+ try{
+  const body={first_name:'Fixture',last_name:'User',email,phone:'+15551234567',timezone:'UTC',availability_start:'09:00',availability_end:'17:00',skills:['support']};
+  for(const corrupt of [false,true]){
+   resetMocks();
+   mockQuery.mockImplementation(async q=>{
+    if(q.includes('FROM support_agents sa'))return {rows:[]};
+    if(q.includes('FROM users')&&q.includes('FOR UPDATE'))return {rows:[{id:owner.id,email_encrypted:corrupt?wrong.email_encrypted:owner.email_encrypted,email_blind_index:owner.email_blind_index}]};
+    if(q.includes('INSERT INTO support_agents'))return {rows:[{id:'fixture-agent'}]};
+    return {rows:[]};
+   });
+   const r=res();await ctl.onboardAgent({body,user:{id:caller,role:'admin'}},r);
+   expect(mockQuery.mock.calls.some(([q])=>/UPDATE users|INSERT INTO users/.test(q))).toBe(false);
+   expect(mockQuery.mock.calls.some(([q])=>q.includes('INSERT INTO support_agents'))).toBe(!corrupt);
+   if(corrupt)expect(r.status).toHaveBeenCalledWith(500);
+   else expect(r.json).toHaveBeenCalledWith(expect.objectContaining({success:true}));
+   expect(mockQuery.mock.calls.find(([q])=>q.includes('FROM users')&&q.includes('FOR UPDATE'))[0]).toContain('email_blind_index = $1');
+  }
+ }finally{resolve.mockRestore();get.mockRestore();}
+});
+
+test('One Truth groups by full normalized digits, prefers verified phone, rejects wrong binding, and keeps scope',async()=>{
+ const truth=require('../controllers/oneTruthController')._test;
+ const ids=[generateUserId(),generateUserId(),generateUserId()];
+ const rows=ids.map((id,i)=>({...userContactColumns(id,{email:'fixture'+i+'@example.test',phone:i===1?'15551234567':'+15551234567'}),phone_number:i===2?'+1 555 999 9999':null,created_at:new Date(1000*i)}));
+ const db={query:jest.fn().mockResolvedValueOnce({rows})};
+ expect(await truth.strictPhoneGroups(db,'u.id=ANY($1)',[ids])).toEqual([{user_ids:ids.slice(0,2)}]);
+ expect(db.query.mock.calls[0][0]).not.toMatch(/\bu\.phone\b/);
+ expect(db.query.mock.calls[0][0]).toContain('(u.id=ANY($1))');
+ expect(db.query.mock.calls[0][1]).toEqual([ids,null,1000]);
+ db.query.mockResolvedValueOnce({rows:[{...rows[0],phone_encrypted:rows[1].phone_encrypted}]});
+ await expect(truth.strictPhoneGroups(db,'u.id=ANY($1)',[ids])).rejects.toThrow('User contact read unavailable');
+});
+const pgModule=process.env.PGLITE_MODULE;
+(pgModule?test:test.skip)('actual isolated Postgres One Truth phone grouping keeps same digits, scope and verified-number precedence with no plaintext columns',async()=>{
+ const {PGlite}=require(pgModule),db=new PGlite();
+ const truth=require('../controllers/oneTruthController')._test;
+ try{
+  await db.exec('CREATE TABLE users(id uuid PRIMARY KEY, created_at timestamptz,phone_number text,phone_encrypted text,phone_blind_index text,deleted_at timestamptz)');
+  const fixtures=[
+   ['+1 555 123 4567',null,null],
+   ['15551234567',null,null],
+   ['15550000000','15551234567',null],
+   ['15551234567','15559999999',null],
+   ['15551234567',null,new Date()],
+   ['15551234567',null,null]
+  ];
+  const ids=[];
+  for(let i=0;i<fixtures.length;i++){
+   const [phone,phoneNumber,deleted]=fixtures[i];const id=generateUserId();ids.push(id);
+   const u=userContactColumns(id,{email:'pg'+i+'@example.test',phone});
+   await db.query('INSERT INTO users VALUES($1,$2,$3,$4,$5,$6)',[id,new Date(1000*i),phoneNumber,u.phone_encrypted,u.phone_blind_index,deleted]);
+  }
+  const out=await truth.strictPhoneGroups(db,'u.deleted_at IS NULL AND u.id=ANY($1::uuid[])',[ids.slice(0,5)]);
+  expect(out).toEqual([{user_ids:ids.slice(0,3)}]);expect(JSON.stringify(out)).not.toContain('555123');
+ }finally{await db.close();}
+},30000);
