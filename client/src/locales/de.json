@@ -7141,6 +7141,7 @@
     }
   },
   "businessHub": {
+    "financialAmountUnavailable": "Währung oder Betrag konnte nicht verifiziert werden. Aktualisieren Sie die Seite, bevor Sie Änderungen vornehmen.",
     "procurement": {
       "title": "Beschaffung",
       "subtitle": "Regelmäßige Beschaffungsprogramme und Lieferanfragen, die mit diesem Unternehmen verknüpft sind.",

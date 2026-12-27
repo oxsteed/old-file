@@ -93,13 +93,14 @@ async function autoPostExpiredBooking(bookingId) {
         ['paid', 'requires_payment', 'processing'].includes(booking.payment_status);
 
       const title = String(booking.service_name || 'Service request').trim().slice(0, 255) || 'Service request';
+      // The generated description is public; the exact service location
+      // belongs only to the separately authorized jobs.location_address.
       const description = [
         booking.description,
         booking.requested_date ? `Requested date: ${booking.requested_date}` : null,
         booking.requested_start_time && booking.requested_end_time
           ? `Requested time: ${booking.requested_start_time}–${booking.requested_end_time}`
           : 'The provider had not published availability; please coordinate a time.',
-        booking.service_location ? `Service location: ${booking.service_location}` : null,
         paidDepositCents > 0
           ? `A deposit of $${(paidDepositCents / 100).toFixed(2)} was paid on the original booking request and will be refunded to the original payment method.`
           : null,

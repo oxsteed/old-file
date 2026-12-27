@@ -7141,6 +7141,7 @@
     }
   },
   "businessHub": {
+    "financialAmountUnavailable": "通貨または金額を確認できませんでした。変更する前に更新してください。",
     "procurement": {
       "title": "調達",
       "subtitle": "このビジネスに紐づく定期調達プログラムと供給リクエストです。",
