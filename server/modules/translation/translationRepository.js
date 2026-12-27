@@ -1,5 +1,6 @@
 const { uuidv4 } = require('../../utils/uuid');
 const pool = require('../../db');
+const requestEncryption = require('../../security/translationRequestContentEncryption');
 const cacheEncryption = require('../../security/translationCacheContentEncryption');
 
 async function createTranslationRequest({
@@ -15,7 +16,7 @@ async function createTranslationRequest({
   metadata = {},
 }) {
   const id = uuidv4();
-  await pool.query(
+  await requestEncryption.insertRequest(pool,
     `INSERT INTO translation_requests (
        id,
        requester_user_id,
@@ -247,7 +248,7 @@ async function listTranslationHistory({ requesterUserId, limit = 25, offset = 0 
     `SELECT id,
             request_type AS "requestType",
             status,
-            source_text AS "sourceText",
+            ${requestEncryption.projection()},
             source_language_code AS "sourceLanguage",
             target_language_code AS "targetLanguage",
             tone,
@@ -264,7 +265,7 @@ async function listTranslationHistory({ requesterUserId, limit = 25, offset = 0 
       LIMIT $2 OFFSET $3`,
     [requesterUserId, safeLimit, safeOffset]
   );
-  return { items: rows, total: countRes.rows[0]?.total || 0, limit: safeLimit, offset: safeOffset };
+  return { items: rows.map(row=>requestEncryption.present(row,requesterUserId)), total: countRes.rows[0]?.total || 0, limit: safeLimit, offset: safeOffset };
 }
 
 async function createTranslationJob({
