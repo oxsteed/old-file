@@ -45,3 +45,26 @@ test('outbound SMS never uses changed unverified canonical phone or linked chann
  const response=res();await ctrl.sendConversationChannelMessage(r,response);expect(response.status).toHaveBeenCalledWith(409);
  expect(deliverSupportChannel).not.toHaveBeenCalled();expect(mockQuery).toHaveBeenCalledTimes(2);expect(mockQuery.mock.calls[1][0]).toContain('phone_encrypted');expect(mockQuery.mock.calls[1][0]).not.toMatch(/\bphone\b/);
 });
+test.each(['verified','unverified','wrong-aad','changed-under-lock'])('strict mixed support merge %s uses actual canonical registered email and verified locked guest',async mode=>{
+ const sourceId=generateUserId(),targetId=generateUserId();
+ const guest={id:sourceId,customer_id:null,guest_email:email,guest_verified_at:mode==='unverified'?null:'2026-01-01',business_id:17,agent_id:null,status:'open'};
+ const linked={id:targetId,customer_id:id,business_id:17,agent_id:null,status:'open'};
+ const r={...req,params:{conversationId:sourceId},body:{targetConversationId:targetId,reason:'Fixture duplicate'}};
+ mockQuery.mockImplementation(async(sql,params)=>{
+  if(sql.includes('FROM support_conversations sc')&&sql.includes('WHERE sc.id = $1'))return{rows:[params[0]===sourceId?guest:linked]};
+  if(sql.includes('FROM users WHERE')&&sql.includes('FOR SHARE'))return{rows:[{...contact,is_active:true,email_verified:true,...(mode==='wrong-aad'?{email_encrypted:userContactColumns(actor,{email,phone:null}).email_encrypted}:{})}]};
+  if(sql.includes('FROM support_conversations')&&sql.includes('FOR UPDATE'))return{rows:[mode==='changed-under-lock'?{...guest,guest_verified_at:null}:guest,linked]};
+  if(sql.includes('UPDATE support_conversation_messages'))return{rowCount:1,rows:[]};
+  if(sql.includes('COUNT(*)::int AS message_count'))return{rows:[{message_count:1,customer_message_count:1,agent_message_count:0}]};
+  if(sql.includes('UPDATE support_conversations')&&sql.includes('RETURNING'))return{rows:[{id:params[0],status:'open'}]};
+  return{rows:[]};
+ });
+ const response=res();await ctrl.mergeConversation(r,response);
+ const calls=mockQuery.mock.calls;
+ if(mode==='verified'){
+  expect(response.json.mock.calls[0][0].success).toBe(true);
+  const account=calls.findIndex(([s])=>s.includes('FOR SHARE')),cases=calls.findIndex(([s])=>s.includes('FOR UPDATE'));
+  expect(account).toBeGreaterThanOrEqual(0);expect(account).toBeLessThan(cases);
+  expect(calls[account][0]).toContain('email_encrypted');expect(calls[account][0]).not.toMatch(/\bemail\b/);expect(calls[cases][0]).toContain('ORDER BY id');expect(calls.some(([s])=>s.includes('UPDATE support_conversation_messages'))).toBe(true);
+ }else{expect(response.status.mock.calls[0][0]).toBeGreaterThanOrEqual(400);expect(calls.some(([s])=>s.includes('UPDATE support_conversation_messages'))).toBe(false);}
+});

@@ -1725,6 +1725,22 @@ async function reopenCustomerConversation(req, res) {
   }
 }
 
+function verifiedMergeGuestEmail(row) {
+  return !row.customer_id && row.guest_verified_at ? String(row.guest_email || '').trim().toLowerCase() : '';
+}
+function mergeIdentityMatches(source,target,registeredEmail=null,{allowMixedPending=false}={}) {
+  if(source.customer_id&&target.customer_id)return String(source.customer_id)===String(target.customer_id);
+  const left=verifiedMergeGuestEmail(source),right=verifiedMergeGuestEmail(target);
+  if(!source.customer_id&&!target.customer_id)return Boolean(left&&right&&left===right);
+  const guest=left||right;
+  return Boolean(guest&&(allowMixedPending||guest===String(registeredEmail||'').trim().toLowerCase()));
+}
+function sameMergeAnchor(a,b){
+  const key=v=>v==null?null:String(v);
+  return key(a.customer_id)===key(b.customer_id)&&key(a.business_id)===key(b.business_id)&&key(a.agent_id)===key(b.agent_id)
+    && (Boolean(a.customer_id) || (verifiedMergeGuestEmail(a)===verifiedMergeGuestEmail(b)&&Boolean(a.guest_verified_at)===Boolean(b.guest_verified_at)));
+}
+
 async function mergeConversation(req, res) {
   const sourceConversationId = req.params.conversationId;
   const targetConversationId = String(
@@ -1740,8 +1756,8 @@ async function mergeConversation(req, res) {
   }
 
   try {
-    const sourceAccess = await authorizeConversationAccess(sourceConversationId, req,{includeContact:'email'});
-    const targetAccess = await authorizeConversationAccess(targetConversationId, req,{includeContact:'email'});
+    const sourceAccess = await authorizeConversationAccess(sourceConversationId, req);
+    const targetAccess = await authorizeConversationAccess(targetConversationId, req);
     if (!sourceAccess.conversation || !targetAccess.conversation) {
       return sendError(res, 404, 'Conversation not found');
     }
@@ -1757,10 +1773,7 @@ async function mergeConversation(req, res) {
     const sameBusiness = source.business_id == null || target.business_id == null
       ? source.business_id === target.business_id
       : String(source.business_id) === String(target.business_id);
-    const sameCustomer = source.customer_id && target.customer_id
-      ? String(source.customer_id) === String(target.customer_id)
-      : String(source.customer_email || '').trim().toLowerCase() === String(target.customer_email || '').trim().toLowerCase()
-        && Boolean(String(source.customer_email || '').trim());
+    const sameCustomer = mergeIdentityMatches(source,target,null,{allowMixedPending:true});
 
     if (!sameBusiness || !sameCustomer) {
       return sendError(res, 409, 'Conversations must belong to the same customer and business');
@@ -1773,8 +1786,19 @@ async function mergeConversation(req, res) {
     }
 
     const result = await withTransaction(pool, async (client) => {
+      // For mixed guest/account merges, acquire the known current account
+      // lock first, then case locks in deterministic ID order. A verified
+      // guest assertion is not equivalent to an old account email snapshot.
+      const mixedId=Boolean(source.customer_id)!==Boolean(target.customer_id) ? (source.customer_id||target.customer_id) : null;
+      let registeredEmail=null;
+      if(mixedId){
+        const {rows:[row]}=await client.query(`SELECT id, ${contactRead.project(['email'])}, email_verified,is_active
+          FROM users WHERE id=$1 AND email_verified=TRUE AND is_active=TRUE AND deleted_at IS NULL FOR SHARE`,[mixedId]);
+        if(!row||row.email_verified!==true||row.is_active!==true)return {conflict:true};
+        registeredEmail=contactRead.hydrate(row,['email']).email;
+      }
       const locked = await client.query(
-        `SELECT id, business_id, customer_id, status, message_count,
+        `SELECT id, business_id, customer_id, guest_email, guest_verified_at, agent_id, status, message_count,
                 customer_message_count, agent_message_count,
                 merged_into_conversation_id
          FROM support_conversations
@@ -1787,6 +1811,7 @@ async function mergeConversation(req, res) {
       const lockedSource = lockedById.get(String(sourceConversationId));
       const lockedTarget = lockedById.get(String(targetConversationId));
       if (!lockedSource || !lockedTarget) return null;
+      if (!sameMergeAnchor(source,lockedSource)||!sameMergeAnchor(target,lockedTarget)||!mergeIdentityMatches(lockedSource,lockedTarget,registeredEmail))return {conflict:true};
       if (lockedSource.merged_into_conversation_id || ['resolved', 'closed', 'merged'].includes(lockedTarget.status)) {
         return { conflict: true };
       }
