@@ -82,9 +82,8 @@ if (require.main === module) {
     process.exitCode = 1;
   } else {
     const { Pool } = require('../server/node_modules/pg');
-    const { getDatabaseSslConfig } = require('../server/utils/databaseConfig');
-    const pool = new Pool({ connectionString: process.env.DATABASE_URL,
-      ssl: getDatabaseSslConfig(process.env.DATABASE_URL, process.env.NODE_ENV),
+    const { buildDatabaseConnectionConfig } = require('../server/utils/databaseConfig');
+    const pool = new Pool({ ...buildDatabaseConnectionConfig(process.env.DATABASE_URL, process.env.NODE_ENV),
       max: 1, connectionTimeoutMillis: 5000, statement_timeout: 10000 });
     applyReviewedSchema({ pool, apply }).then(result => {
       console.log(JSON.stringify(result));

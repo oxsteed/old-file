@@ -2,8 +2,47 @@
 
 const crypto = require('crypto');
 const fs = require('fs');
+const net = require('net');
+const tls = require('tls');
 
 const POSTGRES_PROTOCOLS = new Set(['postgres:', 'postgresql:']);
+const POSTGRES_SSL_MODES = new Set(['disable', 'require', 'verify-ca', 'verify-full']);
+
+// pg-connection-string applies ?host before the authority and ?ssl*
+// after explicit Pool/Client options. One authoritative host and TLS
+// policy must serve both the posture check and actual connector.
+function validateDatabaseQuery(parsed) {
+  const modes = parsed.searchParams.getAll('sslmode');
+  if (modes.length > 1 || (modes.length && !POSTGRES_SSL_MODES.has(modes[0]))) {
+    throw new Error('DATABASE_URL must have at most one supported sslmode (disable, require, verify-ca, verify-full).');
+  }
+  for (const key of parsed.searchParams.keys()) {
+    const normalized = key.toLowerCase();
+    if (['host', 'hostaddr', 'path', 'port'].includes(normalized)) {
+      throw new Error('DATABASE_URL must specify the connection target in the URL authority, not a host/path/port query override.');
+    }
+    if ((normalized.startsWith('ssl') && key !== 'sslmode') || normalized === 'uselibpqcompat') {
+      throw new Error('DATABASE_URL TLS options must use sslmode and DATABASE_SSL_CA/PGSSLROOTCERT, not other URL TLS overrides.');
+    }
+  }
+}
+
+function unbracketHost(hostname) {
+  return String(hostname || '').toLowerCase().replace(/^\[|\]$/g, '');
+}
+function validConnectionHost(hostname) {
+  const host = unbracketHost(hostname);
+  return Boolean(net.isIP(host) || /^[a-z0-9_][a-z0-9_.-]*$/i.test(host));
+}
+
+// The global Node bypass applies to provider HTTPS traffic, not only DB
+// connections. The named, dependency-specific legacy opt-outs may never
+// turn off verification for every TLS connection in a production process.
+function assertSecureTlsEnvironment(nodeEnv, env = process.env, requireTls = false) {
+  if (((nodeEnv || 'production') === 'production' || requireTls) && String(env.NODE_TLS_REJECT_UNAUTHORIZED || '').trim() === '0') {
+    throw new Error('NODE_TLS_REJECT_UNAUTHORIZED=0 is forbidden in production or required-TLS mode.');
+  }
+}
 
 function parseDatabaseUrl(databaseUrl) {
   const value = String(databaseUrl || '').trim();
@@ -19,37 +58,45 @@ function parseDatabaseUrl(databaseUrl) {
   if (!POSTGRES_PROTOCOLS.has(parsed.protocol)) {
     throw new Error('DATABASE_URL must use the postgres or postgresql scheme');
   }
-  if (!parsed.hostname) throw new Error('DATABASE_URL must include a database host');
+  if (!parsed.hostname || !validConnectionHost(parsed.hostname)) throw new Error('DATABASE_URL must include a valid database host in its authority');
   if (!parsed.username) throw new Error('DATABASE_URL must include a database user');
+  validateDatabaseQuery(parsed);
   return parsed;
 }
 
-function envFlag(name) {
-  return /^(1|true|yes|on)$/i.test(String(process.env[name] || '').trim());
+function envFlag(name, env = process.env) {
+  return /^(1|true|yes|on)$/i.test(String(env[name] || '').trim());
 }
 
 /**
  * Private-network database hosts (D-2439): Compose/Coolify service names
  * (single label, no dot), .internal/.local names, loopback, and RFC1918 /
- * link-local / ULA addresses. Traffic to these never leaves the private
- * container network, and the bundled Postgres image serves no TLS
+ * link-local / ULA addresses. These names are conventional private-network
+ * deployment targets (the operator verifies topology at cutover), and the bundled Postgres image serves no TLS
  * listener, so forcing verified TLS there crash-loops production
  * (2026-12-21 outage: D-2430 verified-by-default against the internal
  * Coolify Postgres, schema preparation refused, site 503).
  */
 function isPrivateDatabaseHost(hostname) {
-  const host = String(hostname || '').trim().toLowerCase().replace(/^\[|\]$/g, '');
-  if (!host) return false;
+  const host = unbracketHost(String(hostname || '').trim());
+  if (!validConnectionHost(host)) return false;
   if (host === 'localhost' || host === '::1') return true;
-  if (!host.includes('.') && !host.includes(':')) return true;
-  if (host.endsWith('.internal') || host.endsWith('.local')) return true;
-  const v4 = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
-  if (v4) {
-    const [a, b] = [Number(v4[1]), Number(v4[2])];
+  const ipVersion = net.isIP(host);
+  if (ipVersion === 4) {
+    const [a, b] = host.split('.').map(Number);
     return a === 10 || a === 127 || (a === 172 && b >= 16 && b <= 31)
       || (a === 192 && b === 168) || (a === 169 && b === 254);
   }
-  return host.startsWith('fc') || host.startsWith('fd') || host.startsWith('fe80:');
+  if (ipVersion === 6) {
+    const first = Number.parseInt(host.split(':')[0], 16);
+    return (first >= 0xfc00 && first <= 0xfdff) || (first >= 0xfe80 && first <= 0xfebf);
+  }
+  if (!host.includes('.') && !host.includes(':')) {
+    // Numeric shorthand can resolve to a public IPv4 address even
+    // though a URI parser sees one label, not an address.
+    return !/^(?:\d+|0x[0-9a-f]+)$/i.test(host);
+  }
+  return host.endsWith('.internal') || host.endsWith('.local');
 }
 
 /**
@@ -87,9 +134,9 @@ function validateCaBundle(pem, sourceName) {
   });
 }
 
-function readConfiguredCa() {
-  const inlineCa = String(process.env.DATABASE_SSL_CA || '').trim();
-  const rootCert = String(process.env.PGSSLROOTCERT || process.env.DATABASE_SSL_CA_PATH || '').trim();
+function readConfiguredCa(env = process.env) {
+  const inlineCa = String(env.DATABASE_SSL_CA || '').trim();
+  const rootCert = String(env.PGSSLROOTCERT || env.DATABASE_SSL_CA_PATH || '').trim();
   if (inlineCa) return { ca: inlineCa, source: 'DATABASE_SSL_CA' };
   if (rootCert) {
     try {
@@ -131,18 +178,20 @@ function readConfiguredCa() {
  *   run in production; deleting it before certs exist repeats the
  *   2026-12-21 outage.
  */
-function getDatabaseSslConfig(databaseUrl = process.env.DATABASE_URL, nodeEnv = process.env.NODE_ENV) {
-  const value = String(databaseUrl || '');
-  const parsed = (() => {
-    try { return new URL(value); } catch { return null; }
-  })();
+function getDatabaseSslConfig(databaseUrl = process.env.DATABASE_URL, nodeEnv = process.env.NODE_ENV, env = process.env) {
+  const requireTls = envFlag('DATABASE_SSL_REQUIRE_TLS', env);
+  assertSecureTlsEnvironment(nodeEnv, env, requireTls);
+  const value = String(databaseUrl || '').trim();
+  // Preserve the optional local development defaults only. Production
+  // and strict cutover must not fall through to PGHOST or implicit socket.
+  if (!value && ((nodeEnv || 'production') === 'production' || requireTls)) throw new Error('DATABASE_URL is required for production or required TLS');
+  const parsed = value ? parseDatabaseUrl(value) : null;
   const sslMode = parsed?.searchParams.get('sslmode') || null;
   const privateHost = isPrivateDatabaseHost(parsed?.hostname);
-  const requireTls = envFlag('DATABASE_SSL_REQUIRE_TLS');
-  if (requireTls && envFlag('DATABASE_SSL_ALLOW_PLAINTEXT')) {
+  if (requireTls && envFlag('DATABASE_SSL_ALLOW_PLAINTEXT', env)) {
     throw new Error('DATABASE_SSL_REQUIRE_TLS and DATABASE_SSL_ALLOW_PLAINTEXT are both true; remove one.');
   }
-  if (requireTls && envFlag('DATABASE_SSL_INSECURE_SKIP_VERIFY')) {
+  if (requireTls && envFlag('DATABASE_SSL_INSECURE_SKIP_VERIFY', env)) {
     throw new Error('DATABASE_SSL_REQUIRE_TLS and DATABASE_SSL_INSECURE_SKIP_VERIFY are both true; remove one.');
   }
 
@@ -153,7 +202,7 @@ function getDatabaseSslConfig(databaseUrl = process.env.DATABASE_URL, nodeEnv = 
         + 'Use sslmode=verify-full with DATABASE_SSL_CA or PGSSLROOTCERT.',
       );
     }
-    if (nodeEnv === 'production' && !privateHost && !envFlag('DATABASE_SSL_ALLOW_PLAINTEXT')) {
+    if ((nodeEnv || 'production') === 'production' && !privateHost && !envFlag('DATABASE_SSL_ALLOW_PLAINTEXT', env)) {
       throw new Error(
         'DATABASE_URL sets sslmode=disable in production. Provide TLS (sslmode=verify-full with '
         + 'DATABASE_SSL_CA or PGSSLROOTCERT), or set DATABASE_SSL_ALLOW_PLAINTEXT=true to accept '
@@ -163,22 +212,28 @@ function getDatabaseSslConfig(databaseUrl = process.env.DATABASE_URL, nodeEnv = 
     return false;
   }
   const explicitSsl = ['require', 'verify-ca', 'verify-full'].includes(sslMode);
-  const { ca, source } = readConfiguredCa();
+  const { ca, source } = readConfiguredCa(env);
   const needsSsl = explicitSsl || Boolean(ca) || requireTls
-    || (nodeEnv === 'production' && !privateHost);
+    || ((nodeEnv || 'production') === 'production' && !privateHost);
   if (!needsSsl) return false;
 
   const mustVerify = sslMode === 'verify-ca' || sslMode === 'verify-full' || requireTls;
-  const insecureOptOut = envFlag('DATABASE_SSL_INSECURE_SKIP_VERIFY') && !mustVerify;
+  const insecureOptOut = envFlag('DATABASE_SSL_INSECURE_SKIP_VERIFY', env) && !mustVerify;
   const rejectUnauthorized = !insecureOptOut;
 
   const ssl = { rejectUnauthorized };
   // Pin SNI / hostname verification to the DATABASE_URL host so a
   // certificate issued for the Postgres service name verifies
   // deterministically (verify-full semantics). IPs are not valid SNI.
-  const hostname = String(parsed?.hostname || '').replace(/^\[|\]$/g, '');
-  if (hostname && !/^[\d.]+$/.test(hostname) && !hostname.includes(':')) {
+  const hostname = unbracketHost(parsed?.hostname);
+  if (hostname && !net.isIP(hostname)) {
     ssl.servername = hostname;
+  } else if (hostname) {
+    // pg upgrades a preconnected TCP socket. Node's direct-IP connect
+    // path does not populate socket._host, so the default TLS name
+    // check could use localhost instead of the configured target.
+    // Keep SNI disabled for IPs and require the exact target IP SAN.
+    ssl.checkServerIdentity = (_defaultName, cert) => tls.checkServerIdentity(hostname, cert);
   }
   if (ca) {
     validateCaBundle(ca, source === 'DATABASE_SSL_CA' ? source : 'DATABASE_SSL CA file');
@@ -191,12 +246,10 @@ function getDatabaseSslConfig(databaseUrl = process.env.DATABASE_URL, nodeEnv = 
  * Secret-free posture summary for the TLS gate script and runbook checks.
  * Throws exactly where getDatabaseSslConfig throws.
  */
-function describeDatabaseTlsPosture(databaseUrl = process.env.DATABASE_URL, nodeEnv = process.env.NODE_ENV) {
-  const parsed = (() => {
-    try { return new URL(String(databaseUrl || '')); } catch { return null; }
-  })();
-  const ssl = getDatabaseSslConfig(databaseUrl, nodeEnv);
-  const { ca } = readConfiguredCa();
+function describeDatabaseTlsPosture(databaseUrl = process.env.DATABASE_URL, nodeEnv = process.env.NODE_ENV, env = process.env) {
+  const parsed = parseDatabaseUrl(databaseUrl);
+  const ssl = getDatabaseSslConfig(databaseUrl, nodeEnv, env);
+  const { ca } = readConfiguredCa(env);
   return {
     host: parsed?.hostname || '(unparseable)',
     privateHost: isPrivateDatabaseHost(parsed?.hostname),
@@ -206,9 +259,9 @@ function describeDatabaseTlsPosture(databaseUrl = process.env.DATABASE_URL, node
       : (ssl.rejectUnauthorized ? 'verified-tls' : 'tls-skip-verify'),
     caConfigured: Boolean(ca),
     caExpiresAt: ca ? validateCaBundle(ca, 'DATABASE_SSL_CA') : [],
-    requireTls: envFlag('DATABASE_SSL_REQUIRE_TLS'),
-    allowPlaintext: envFlag('DATABASE_SSL_ALLOW_PLAINTEXT'),
-    skipVerify: envFlag('DATABASE_SSL_INSECURE_SKIP_VERIFY'),
+    requireTls: envFlag('DATABASE_SSL_REQUIRE_TLS', env),
+    allowPlaintext: envFlag('DATABASE_SSL_ALLOW_PLAINTEXT', env),
+    skipVerify: envFlag('DATABASE_SSL_INSECURE_SKIP_VERIFY', env),
   };
 }
 
@@ -218,23 +271,18 @@ function describeDatabaseTlsPosture(databaseUrl = process.env.DATABASE_URL, node
  * override an explicitly passed ssl option, silently dropping the
  * configured CA and servername (verified against pg 8.20: a
  * verify-full URL plus ssl:{ca} yields client.ssl === {}). So the URL
- * handed to pg has sslmode/ssl* parameters stripped and the posture
+ * handed to pg has sslmode stripped, other TLS overrides refused and the posture
  * computed here is the only TLS input. Every runtime pool/client must
  * build its config through this function.
  */
-function buildDatabaseConnectionConfig(databaseUrl = process.env.DATABASE_URL, nodeEnv = process.env.NODE_ENV) {
-  const ssl = getDatabaseSslConfig(databaseUrl, nodeEnv);
-  const value = String(databaseUrl || '');
+function buildDatabaseConnectionConfig(databaseUrl = process.env.DATABASE_URL, nodeEnv = process.env.NODE_ENV, env = process.env) {
+  const ssl = getDatabaseSslConfig(databaseUrl, nodeEnv, env);
+  const value = String(databaseUrl || '').trim();
   let connectionString = value;
-  try {
-    const parsed = new URL(value);
-    for (const key of [...parsed.searchParams.keys()]) {
-      if (key === 'sslmode' || key.startsWith('ssl')) parsed.searchParams.delete(key);
-    }
+  if (value) {
+    const parsed = parseDatabaseUrl(value);
+    parsed.searchParams.delete('sslmode');
     connectionString = parsed.toString();
-  } catch {
-    // Unparseable URL: hand it to pg untouched so its error surfaces;
-    // getDatabaseSslConfig above already applied the env posture.
   }
   return { connectionString, ssl };
 }
@@ -278,7 +326,7 @@ function classifyDatabaseError(error) {
     || ['DEPTH_ZERO_SELF_SIGNED_CERT', 'SELF_SIGNED_CERT_IN_CHAIN', 'UNABLE_TO_VERIFY_LEAF_SIGNATURE', 'CERT_HAS_EXPIRED'].includes(code)) {
     return {
       category: 'tls_verification',
-      hint: 'PostgreSQL TLS could not be verified. For a private-network database leave sslmode unset; for a public database provide DATABASE_SSL_CA/PGSSLROOTCERT or set DATABASE_SSL_INSECURE_SKIP_VERIFY=true explicitly.',
+      hint: 'PostgreSQL TLS could not be verified. Confirm the database certificate and configured host match, provide DATABASE_SSL_CA/PGSSLROOTCERT, and review the TLS cutover runbook. Do not disable verification to resolve a required-TLS failure.',
     };
   }
   if (code === 'ENOTFOUND' || /getaddrinfo.*not found/i.test(message)) {
@@ -295,6 +343,8 @@ function classifyDatabaseError(error) {
 
 module.exports = {
   parseDatabaseUrl,
+  validConnectionHost,
+  assertSecureTlsEnvironment,
   isPrivateDatabaseHost,
   validateCaBundle,
   getDatabaseSslConfig,

@@ -4,10 +4,9 @@ const { runtimeRole, usesManagedWorkerHandoff } = require('../utils/runtimeRole'
 
 async function verifyUsingEnvironment(env) {
   const { Pool } = require('pg');
-  const { getDatabaseSslConfig } = require('../utils/databaseConfig');
+  const { buildDatabaseConnectionConfig } = require('../utils/databaseConfig');
   const { verifyWebSchema } = require('../services/webSchemaPreflight');
-  const pool = new Pool({ connectionString: env.DATABASE_URL,
-    ssl: getDatabaseSslConfig(env.DATABASE_URL, env.NODE_ENV), max: 1,
+  const pool = new Pool({ ...buildDatabaseConnectionConfig(env.DATABASE_URL, env.NODE_ENV, env), max: 1,
     connectionTimeoutMillis: 5000, statement_timeout: 10000,
     idle_in_transaction_session_timeout: 15000,
     application_name: 'oxsteed-web-schema-preflight' });
