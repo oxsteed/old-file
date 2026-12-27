@@ -268,3 +268,28 @@ remain required before activation.
 Final broad pagination regression: 73/73 server tests across ten suites,
 including synthetic provider pagination, actual local paging, cleanup,
 retention, keyring, strict route and existing operations regressions.
+
+PR #1478 CI correction: Linux V8's large-regexp interpreter exhausted its
+stack on the valid maximum 10 MiB document envelope. The native bounded
+base64url decode plus exact canonical re-encode now supplies the same
+strict input proof without a recursive large pattern; full-size valid,
+noncanonical padding/whitespace and wrong-tag regressions remain. The
+independent avatar cleanup disposable schema also needed the newly added
+`encrypted_storage_key` column; its real PostgreSQL tests prove both live
+source and shadow keys stay referenced and only unreferenced ciphertext
+is deleted. Native disposable PostgreSQL 19 fixture passed 10/10; focused
+PGlite/Jest with regexp interpretation forced passed 21/21. No production
+database, data, keys or object provider accessed.
+
+The same run's browser shard failed an unrelated restaurant store-menu
+retry race. Exact isolated built-entry instrumentation showed two outage
+requests for one store selection because the previous page body changed
+local store ID before canonical URL navigation remounted it. Strengthened
+fixture failed against the old build on the duplicate request count. The
+picker now hides the previous menu with its existing loading state and
+lets the URL-keyed body alone fetch the new location; the fixture waits
+for the canonical scope/503 response and requires one explicit retry.
+No global navbar/footer, menu content, checkout or tenant identity change.
+The fixed production client build passed; the strengthened built alias
+browser fixture passed three consecutive runs (all exact scoped request-count
+assertions, loading, outage, empty, not-found and store-menu content).
