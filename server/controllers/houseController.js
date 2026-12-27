@@ -23,6 +23,7 @@
 const axios  = require('axios');
 const db     = require('../db');
 const logger = require('../utils/logger');
+const { exactReferenceId } = require('../utils/ownedLifeReferences');
 
 const CENSUS_BASE   = 'https://geocoding.geo.census.gov/geocoder/locations/onelineaddress';
 const OVERPASS_BASE = 'https://overpass-api.de/api/interpreter';
@@ -293,7 +294,9 @@ exports.updateHome = async (req, res) => {
   try {
     const allowed = ['nickname','notes','year_built','sqft','bedrooms','bathrooms','home_type'];
     const sets = [];
-    const vals = [parseInt(req.params.id), req.user.id];
+    const id = exactReferenceId(req.params.id);
+    if (!id) return res.status(404).json({ error: 'Home not found' });
+    const vals = [id, req.user.id];
     for (const key of allowed) {
       if (req.body[key] !== undefined) {
         vals.push(req.body[key]);
@@ -319,9 +322,11 @@ exports.updateHome = async (req, res) => {
  */
 exports.deleteHome = async (req, res) => {
   try {
+    const id = exactReferenceId(req.params.id);
+    if (!id) return res.status(404).json({ error: 'Home not found' });
     const result = await db.query(
       'DELETE FROM user_homes WHERE id=$1 AND user_id=$2 RETURNING id',
-      [parseInt(req.params.id), req.user.id]
+      [id, req.user.id]
     );
     if (!result.rows.length) return res.status(404).json({ error: 'Home not found' });
     return res.json({ success: true });

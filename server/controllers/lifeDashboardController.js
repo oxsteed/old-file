@@ -6,24 +6,7 @@ const { resolvePublicDisplayName } = require('../utils/publicDisplayName');
 const pulseCtrl = require('./lifePulseController');
 const houseCtrl = require('./houseController');
 
-// Home tasks denormalize display names through vehicle/home foreign keys.
-// Validate those references against the current user before every write so a
-// caller cannot attach another user's private vehicle or address to a task.
-async function ensureOwnedTaskReferences(userId, vehicleId, homeId) {
-  const references = [
-    { id: vehicleId, table: 'user_vehicles', label: 'vehicle' },
-    { id: homeId, table: 'user_homes', label: 'home' },
-  ];
-  for (const reference of references) {
-    if (reference.id === undefined || reference.id === null || reference.id === '') continue;
-    const { rows } = await db.query(
-      `SELECT 1 FROM ${reference.table} WHERE id = $1 AND user_id = $2 LIMIT 1`,
-      [reference.id, userId]
-    );
-    if (!rows.length) return `${reference.label}_not_found`;
-  }
-  return null;
-}
+const { ownedLifeReferences } = require('../utils/ownedLifeReferences');
 
 // ═══════════════════════════════════════════════════════════════════════════
 // EXPENSES
@@ -857,8 +840,8 @@ exports.getHomeTasks = async (req, res) => {
         COALESCE(uv.nickname, uv.make_name || ' ' || uv.model_name) AS vehicle_name,
         COALESCE(uh.nickname, uh.address) AS home_name
       FROM home_tasks ht
-      LEFT JOIN user_vehicles uv ON uv.id = ht.vehicle_id
-      LEFT JOIN user_homes uh ON uh.id = ht.home_id
+      LEFT JOIN user_vehicles uv ON uv.id = ht.vehicle_id AND uv.user_id = ht.user_id
+      LEFT JOIN user_homes uh ON uh.id = ht.home_id AND uh.user_id = ht.user_id
       WHERE ${conditions.join(' AND ')}
       ORDER BY
         ht.is_completed ASC,
@@ -891,7 +874,7 @@ exports.createHomeTask = async (req, res) => {
     } = req.body;
 
     if (!title) return res.status(400).json({ error: 'Title is required.' });
-    const referenceError = await ensureOwnedTaskReferences(userId, vehicle_id, home_id);
+    const { error: referenceError, vehicleId, homeId } = await ownedLifeReferences(db, userId, vehicle_id, home_id);
     if (referenceError) {
       return res.status(400).json({ error: 'The selected vehicle or home does not belong to this account.', code: referenceError });
     }
@@ -917,8 +900,8 @@ exports.createHomeTask = async (req, res) => {
       safeFrequency, is_recurring || false,
       estimated_cost ? parseFloat(estimated_cost) : null,
       recurring_start_date || null, recurring_end_date || null,
-      vehicle_id ? parseInt(vehicle_id) : null,
-      home_id    ? parseInt(home_id)    : null,
+      vehicleId,
+      homeId,
     ]);
 
     res.status(201).json(rows[0]);
@@ -943,7 +926,7 @@ exports.updateHomeTask = async (req, res) => {
       ? FREQUENCY_DAYS[safeFrequency]
       : recurrence_days;
 
-    const referenceError = await ensureOwnedTaskReferences(userId, vehicle_id, home_id);
+    const { error: referenceError, vehicleId, homeId } = await ownedLifeReferences(db, userId, vehicle_id, home_id);
     if (referenceError) {
       return res.status(400).json({ error: 'The selected vehicle or home does not belong to this account.', code: referenceError });
     }
@@ -970,8 +953,8 @@ exports.updateHomeTask = async (req, res) => {
     `, [id, userId, title, description, due_date, effectiveRecurrenceDays, urgency, is_completed,
         safeFrequency, is_recurring, estimated_cost ? parseFloat(estimated_cost) : undefined,
         recurring_start_date, recurring_end_date,
-        vehicle_id ? parseInt(vehicle_id) : undefined,
-        home_id    ? parseInt(home_id)    : undefined]);
+        vehicleId ?? undefined,
+        homeId ?? undefined]);
 
     if (!rows.length) return res.status(404).json({ error: 'Home task not found.' });
     res.json(rows[0]);
