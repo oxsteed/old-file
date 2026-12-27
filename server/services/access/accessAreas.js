@@ -126,7 +126,7 @@ async function claimInvites(userId) {
   const pending = await safeRows(
     `SELECT id FROM platform_sector_invites
       WHERE status = 'sent' AND expires_at > NOW()
-        AND (user_id = $1 OR ($2 <> '' AND email IS NOT NULL AND LOWER(email) = $2))`,
+        AND (user_id = $1 OR (user_id IS NULL AND $2 <> '' AND email IS NOT NULL AND LOWER(email) = $2))`,
     [userId, email],
     'invites',
   );

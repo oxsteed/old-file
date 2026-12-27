@@ -1,4 +1,5 @@
 'use strict';
+const {lockInviteAccount}=require('./inviteContact');
 
 /**
  * Access control center: sectors, bulk switching, the new-user starter set
@@ -1083,18 +1084,20 @@ async function applySectorInvite(client, reg, invite, userId) {
  * Claim one sector invite without a code. Used by the Access page: an
  * invite addressed to this account, or to the account's verified email,
  * unlocks on its own because the verified email already proves who the
- * invite was for. The caller passes the verified email (or '' when the
- * email is not verified); the row is re-checked under lock here.
+ * invite was for. The caller may have an earlier email snapshot;
+ * current verified identity is read under lock here.
  */
-async function claimSectorInvite({ inviteId, userId, email }) {
+async function claimSectorInvite({ inviteId, userId }) {
   if (!inviteId || !userId) return { sectors: [] };
-  const verifiedEmail = String(email || '').trim().toLowerCase();
   const reg = await registry.getRegistry();
   const outcome = await withTransaction(pool, async (client) => {
+    const account=await lockInviteAccount(client,userId);
+    if(!account)return {sectorKeys:[]};
+    const verifiedEmail=account.verified?account.email:'';
     const { rows } = await client.query(
       `SELECT id, sector_keys FROM platform_sector_invites
         WHERE id = $1 AND status = 'sent' AND expires_at > NOW()
-          AND (user_id = $2 OR ($3 <> '' AND email IS NOT NULL AND LOWER(email) = $3))
+          AND (user_id = $2 OR (user_id IS NULL AND $3 <> '' AND email IS NOT NULL AND LOWER(email) = $3))
         FOR UPDATE`,
       [inviteId, userId, verifiedEmail],
     );
@@ -1117,14 +1120,16 @@ async function redeemSectorInvite({ code, user }) {
   if (!user?.id) throw new AppError('Sign in to use your invite.', 401, 'sign_in_required');
   if (!code || String(code).length > 64) throw generic();
   const codeHash = hashSectorCode(code);
-  const email = String(user.email || '').toLowerCase();
   registry.invalidate();
   const reg = await registry.getRegistry();
   const outcome = await withTransaction(pool, async (client) => {
+    const account=await lockInviteAccount(client,user.id);
+    if(!account)return {ok:false};
+    const email=account.email;
     const { rows } = await client.query(
       `SELECT id, code_hash, sector_keys, attempts FROM platform_sector_invites
         WHERE status = 'sent' AND expires_at > NOW()
-          AND (user_id = $1 OR (email IS NOT NULL AND email = $2))
+          AND (user_id = $1 OR (user_id IS NULL AND $2 <> '' AND email IS NOT NULL AND email = $2))
         FOR UPDATE`,
       [user.id, email],
     );

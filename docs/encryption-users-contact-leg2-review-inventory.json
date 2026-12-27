@@ -1489,6 +1489,11 @@
     "contactHint": false,
     "wildcardHint": true
   },
+  "services/access/inviteContact.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": false
+  },
   "services/access/inviteIdentityGate.js": {
     "status": "not-contact-reader",
     "contactHint": true,

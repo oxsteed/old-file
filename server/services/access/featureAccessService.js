@@ -1,4 +1,5 @@
 'use strict';
+const {lockInviteAccount}=require('./inviteContact');
 
 /**
  * Access control center: admin operations (levels, license records, invites,
@@ -1212,12 +1213,14 @@ async function redeemInvite({ key, code, user }) {
   if (!user?.id) throw new AppError('Sign in to use your invite.', 401, 'sign_in_required');
   if (!code || String(code).length > 64) throw generic();
   const codeHash = hashCode(def.key, code);
-  const email = String(user.email || '').toLowerCase();
   const outcome = await withTransaction(pool, async (client) => {
+    const account=await lockInviteAccount(client,user.id);
+    if(!account)return {ok:false};
+    const email=account.email;
     const { rows } = await client.query(
-      `SELECT id, code_hash, attempts FROM platform_feature_invites
+      `SELECT id, code_hash, attempts, email, user_id FROM platform_feature_invites
         WHERE feature_key = $1 AND status = 'sent' AND expires_at > NOW()
-          AND (user_id = $2 OR (email IS NOT NULL AND email = $3))
+          AND (user_id = $2 OR (user_id IS NULL AND $3 <> '' AND email IS NOT NULL AND email = $3))
         FOR UPDATE`,
       [def.key, user.id, email],
     );
@@ -1240,7 +1243,11 @@ async function redeemInvite({ key, code, user }) {
       [match.id, user.id],
     );
     await grantAccess(client, { key: def.key, userId: user.id, source: 'invite', sourceId: match.id });
-    await require('./countryAccessService').bindEmailExceptions(client, { userId: user.id, email });
+    // The code proves the invite's own address, not a newly entered email
+    // on an explicitly ID-bound account. Preserve verified-email binding.
+    if (account.verified || (email && String(match.email || '').trim().toLowerCase() === email)) {
+      await require('./countryAccessService').bindEmailExceptions(client, { userId: user.id, email });
+    }
     return { ok: true };
   }, 'access_control.redeem_invite');
   if (!outcome.ok) throw generic();
