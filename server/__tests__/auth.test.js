@@ -41,8 +41,8 @@ function buildApp() {
 
 // Valid JWT used by logout when only access token is provided.
 const TEST_TOKEN = jwt.sign(
-  { id: 1, email: 'test@example.com', role: 'customer' },
-  process.env.JWT_SECRET
+  { id: 1, email: 'test@example.com', role: 'customer', typ: 'access', sid: 'fixture-session', jti: 'fixture-logout' },
+  process.env.JWT_SECRET, { algorithm: 'HS256', expiresIn: '15m' }
 );
 
 beforeEach(() => {

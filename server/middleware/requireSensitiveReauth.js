@@ -54,7 +54,12 @@ async function requireSensitiveReauth(req, res, next) {
     if (!account) return deny(res, 401, 'auth_required', 'Authentication required');
 
     const passwordRequired = hasUsablePassword(account.password_hash);
-    const totpRequired = account.totp_enabled === true && Boolean(account.totp_secret);
+    // Enrollment, not secret availability, determines whether MFA is
+    // required. Incomplete/corrupt material must not change the policy.
+    const totpRequired = account.totp_enabled === true;
+    if (totpRequired && (typeof account.totp_secret !== 'string' || !account.totp_secret.trim())) {
+      return deny(res, 500, 'reauth_failed', 'Verification failed');
+    }
     if (!passwordRequired && !totpRequired) {
       return deny(res, 403, 'reauth_unavailable',
         'Set a password with "Forgot password" first, then confirm this action with it.');
@@ -75,6 +80,9 @@ async function requireSensitiveReauth(req, res, next) {
       try {
         secret = decrypt(account.totp_secret, { purpose: 'tokens', table: 'users', column: 'totp_secret', rowId: userId });
       } catch {
+        return deny(res, 500, 'reauth_failed', 'Verification failed');
+      }
+      if (typeof secret !== 'string' || !secret.trim()) {
         return deny(res, 500, 'reauth_failed', 'Verification failed');
       }
       authenticator.options = { window: 1 };

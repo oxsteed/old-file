@@ -26,11 +26,12 @@ beforeEach(() => {
   authenticator.verify.mockReturnValue(true);
 });
 
-function app({ headers = {} } = {}) {
+function app({ headers = {}, inspectCodes = false } = {}) {
   const a = express();
   a.use(express.json());
   a.delete('/delete', (req, _res, next) => { req.user = { id: USER }; Object.assign(req.headers, headers); next(); },
-    requireSensitiveReauth, (req, res) => res.json({ deleted: true, sawPassword: 'currentPassword' in req.body }));
+    requireSensitiveReauth, (req, res) => res.json({ deleted: true, sawPassword: 'currentPassword' in req.body,
+      ...(inspectCodes ? { sawCode: 'totpCode' in req.body || 'totp_code' in req.body } : {}) }));
   return a;
 }
 const account = (overrides = {}) => mockQuery.mockResolvedValue({
@@ -68,6 +69,47 @@ test('with 2FA on, the password alone is not enough; a valid code is required', 
   authenticator.verify.mockReturnValue(true);
   const ok = await request(app()).delete('/delete').send({ currentPassword: 'correct horse battery', totpCode: '123 456' });
   expect(ok.status).toBe(200);
+});
+
+// Enabled enrollment is authoritative even when its stored key is missing
+// or corrupt. These tests exercise the mounted Express gate with synthetic
+// users and prove no handler or shared TOTP counter is reached.
+test.each([null, '', '   '])('enabled TOTP with unavailable stored material fails closed (%p)', async (secret) => {
+  account({ totp_enabled: true, totp_secret: secret });
+  const res = await request(app()).delete('/delete').send({ currentPassword: 'correct horse battery' });
+  expect(res.status).toBe(500);
+  expect(res.body).toEqual({ error: 'Verification failed', code: 'reauth_failed' });
+  expect(authenticator.verify).not.toHaveBeenCalled();
+  expect(mockQuery).toHaveBeenCalledTimes(1);
+});
+
+test.each(['', '   '])('enabled TOTP with authenticated but empty key material fails closed (%p)', async (plain) => {
+  const secret = encrypt(plain, { purpose: 'tokens', table: 'users', column: 'totp_secret', rowId: USER });
+  account({ totp_enabled: true, totp_secret: secret });
+  const res = await request(app()).delete('/delete').send({ currentPassword: 'correct horse battery', totpCode: '123456' });
+  expect(res.status).toBe(500);
+  expect(res.body).toEqual({ error: 'Verification failed', code: 'reauth_failed' });
+  expect(authenticator.verify).not.toHaveBeenCalled();
+  expect(mockQuery).toHaveBeenCalledTimes(1);
+});
+
+test('enabled TOTP with malformed encrypted material fails closed', async () => {
+  account({ totp_enabled: true, totp_secret: 'malformed-fixture' });
+  const res = await request(app()).delete('/delete').send({ currentPassword: 'correct horse battery', totpCode: '123456' });
+  expect(res.status).toBe(500);
+  expect(res.body).toEqual({ error: 'Verification failed', code: 'reauth_failed' });
+  expect(authenticator.verify).not.toHaveBeenCalled();
+  expect(mockQuery).toHaveBeenCalledTimes(1);
+});
+
+test('TOTP-only account with valid enrollment still confirms without password and strips both code aliases', async () => {
+  account({ password_hash: null, totp_enabled: true,
+    totp_secret: encrypt('TESTSECRET', { purpose: 'tokens', table: 'users', column: 'totp_secret', rowId: USER }) });
+  const res = await request(app({ inspectCodes: true })).delete('/delete').send({ totpCode: '123456', totp_code: '123456' });
+  expect(res.status).toBe(200);
+  expect(res.body).toEqual({ deleted: true, sawPassword: false, sawCode: false });
+  expect(authenticator.verify).toHaveBeenCalledTimes(1);
+  expect(mockQuery).toHaveBeenCalledTimes(2);
 });
 
 test('an account with neither a password nor 2FA must set a password first', async () => {
