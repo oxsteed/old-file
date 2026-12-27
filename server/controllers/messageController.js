@@ -1158,7 +1158,16 @@ const searchMessages = async (req, res) => {
       params
     );
 
-    const total = result.rows.length > 0 ? parseInt(result.rows[0].total) : 0;
+    let total = result.rows.length > 0 ? parseInt(result.rows[0].total,10) : 0;
+    // COUNT OVER has no row to carry the total when OFFSET goes beyond
+    // the result set. Recount the same already authorized/filter scope.
+    if (!result.rows.length && offset > 0) {
+      const { rows: [count] } = await pool.query(
+        `SELECT COUNT(*) AS total FROM messages m
+          LEFT JOIN users u ON m.sender_id = u.id
+          WHERE ${whereClause}`, params.slice(0,-2));
+      total = parseInt(count?.total || '0',10);
+    }
 
     res.json({
       results: result.rows,
