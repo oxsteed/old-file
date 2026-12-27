@@ -95,6 +95,8 @@ const ENCRYPTED_COLUMNS = new Set([
   // dual-reads until leg 2.
   'public.users.email_encrypted',
   'public.users.phone_encrypted',
+  'public.user_legacy_background_identity.background_check_report_id_encrypted',
+  'public.user_legacy_background_identity.background_check_id_encrypted',
   // Phase2 background provider IDs, row-bound.
   'public.background_checks.checkr_candidate_id_encrypted',
   'public.background_checks.checkr_invitation_id_encrypted',
@@ -106,6 +108,8 @@ const ENCRYPTED_COLUMNS = new Set([
  * "schema.table.column": [class, protection, note]
  */
 const OVERRIDES = {
+  'public.user_legacy_background_identity.archived_at': ['O1', 'plaintext-justified', 'Operational archive creation timestamp; no provider ID'],
+  'public.user_legacy_background_identity.user_id': ['O1', 'plaintext-justified', 'User foreign key needed for row binding and ON DELETE CASCADE; no provider ID'],
   'public.restaurant_pay_run_lines.hourly_wage_cents_encrypted': ['S2', 'encrypted', 'Payroll DEK v2 row-id-bound wage snapshot; authenticated null sentinel; staged dual-write, legacy wage remains debt until independently verified cutover.'],
   'public.property_vendors.license_number_present': ['O1', 'plaintext-justified', 'Nullable operational coverage/presence marker for authenticated vendor license; contains no license value'],
   'public.property_vendors.license_number': ['S2', 'plaintext-debt', 'phase2-identity-tax: dual-write bridge; license_number_encrypted is row-bound identity ciphertext; legacy remains until operator coverage proof and separate drop'],
@@ -182,8 +186,8 @@ const OVERRIDES = {
   'public.background_checks.checkr_invitation_id_present': ['O1', 'plaintext-justified', 'Nullable operational ciphertext coverage/presence marker; no provider identifier value'],
   'public.background_checks.checkr_report_id': ['S2', 'plaintext-debt', 'phase2-background: dual-write bridge; row-bound ciphertext; retain until owner proof and separate drop'],
   'public.background_checks.checkr_report_id_present': ['O1', 'plaintext-justified', 'Nullable operational ciphertext coverage/presence marker; no provider identifier value'],
-  'public.users.background_check_id': ['S2', 'plaintext-debt', 'phase2-background: field-encrypt per spec section 6.4'],
-  'public.users.background_check_report_id': ['S2', 'plaintext-debt', 'phase2-background: field-encrypt per spec section 6.4'],
+  'public.users.background_check_id': ['S2', 'plaintext-debt', 'phase2-background: dormant legacy canonical provider ID; owner-only sidecar archive staged, retain debt until external-consumer and separate removal proof'],
+  'public.users.background_check_report_id': ['S2', 'plaintext-debt', 'phase2-background: dormant legacy canonical provider ID; owner-only sidecar archive staged, retain debt until external-consumer and separate removal proof'],
   'public.lender_profiles.stripe_bank_payment_method_id': ['S2', 'plaintext-debt', 'phase2-payroll-payout: field-encrypt per spec section 6.4'],
   'public.verify_audit_log.detail': ['S3', 'plaintext-debt', 'phase-jsonb: writer encrypts S2/S3 values per value and fails closed on S1/unknown keys (D-2508); legacy rows dual-read until the JSONB sweep converts them'],
   'public.writing_style_guides.terms': ['S3', 'plaintext-debt', 'phase-jsonb: writer encrypts owner-typed terms whole under the jsonb DEK (D-2643); legacy plaintext arrays dual-read until the JSONB sweep converts them'],
