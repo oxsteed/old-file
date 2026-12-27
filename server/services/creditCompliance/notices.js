@@ -1,4 +1,6 @@
 'use strict';
+const { userContactRead:contactRead }=require('../../security/userContactRead');
+
 
 /**
  * Customer notices for OxSteed Credit compliance flows, emailed through
@@ -258,7 +260,7 @@ async function loadOverride(db, key, lang) {
  */
 async function sendUserNotice({ userId, key, params = {}, idempotencyKey, db = pool }) {
   try {
-    const { rows } = await db.query('SELECT id, email, preferred_language FROM users WHERE id = $1', [userId]);
+    const { rows } = await db.query(`SELECT id, ${contactRead.project(['email'])}, preferred_language FROM users WHERE id = $1${contactRead.encrypted?' AND is_active=TRUE AND deleted_at IS NULL':''}`, [userId]);
     const user = rows && rows[0];
     if (!user) return { sent: false, error: 'no_user' };
     const lang = normalizeLang(user.preferred_language);
@@ -292,9 +294,18 @@ async function sendUserNotice({ userId, key, params = {}, idempotencyKey, db = p
     } catch (rowError) {
       logger.warn('credit_notice.in_app_failed', { key, error: rowError.message });
     }
-    if (!user.email) return { sent: false, error: 'no_email', inApp, notificationId };
-    const { sendEmail } = require('../../utils/email');
-    const result = await sendEmail({ to: user.email, subject: notice.subject, text: notice.text, html: notice.html, idempotencyKey, language: lang });
+    let result;
+    try {
+      const email=contactRead.hydrate(user,['email']).email;
+      if (!email) return { sent: false, error: 'no_email', inApp, notificationId };
+      const { sendEmail } = require('../../utils/email');
+      result=await sendEmail({ to: email, subject: notice.subject, text: notice.text, html: notice.html, idempotencyKey, language: lang });
+    } catch(err) {
+      if(!contactRead.encrypted) throw err;
+      // In-app delivery already committed. Record the email failure without
+      // retargeting, inventing an address, or hiding the existing notice.
+      result={success:false,error:err.code==='user_contact_read_unavailable'?'user_contact_read_unavailable':'send_failed'};
+    }
     const sent = Boolean(result && result.success);
     if (notificationId) {
       try {

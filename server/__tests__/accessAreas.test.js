@@ -41,7 +41,7 @@ function state({
     if (/FROM platform_feature_grants WHERE user_id/.test(sql)) return { rows: [] };
     if (/FROM platform_sector_grants WHERE user_id/.test(sql)) return { rows: [...granted].map((k) => ({ sector_key: k })) };
     if (/FROM users WHERE id/.test(sql)) {
-      return { rows: [{ id: U, role: 'customer', created_at: '2020-01-01', email: 'marie@example.com', email_verified: true, ...user }] };
+      return { rows: [{ id: U, role: 'customer', created_at: '2020-01-01', email: 'marie@example.com', email_verified: true,is_active:true, ...user }] };
     }
     return { rows: [] };
   });

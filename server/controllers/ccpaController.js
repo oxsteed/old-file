@@ -1,3 +1,5 @@
+const {userContactRead:contactRead}=require('../security/userContactRead');
+const ccpaContact=[{alias:'u',prefix:'subject',fields:{email:'user_email'},deleted:'null'}];
 // CCPA Data Request Controller - Privacy Rights Management
 // Handles data access/deletion/opt-out requests with 45-day compliance deadlines
 const pool = require('../db');
@@ -39,7 +41,10 @@ async function createCCPARequest(req, res, next) {
 
     // If not authenticated, find user by email
     if (!userId) {
-      const userResult = await pool.query('SELECT id FROM users WHERE email = $1', [email.toLowerCase()]);
+      const lookup=contactRead.emailLookup(email.toLowerCase());
+      const userResult=await pool.query(contactRead.encrypted?`SELECT id,${contactRead.project(['email'])} FROM users WHERE ${lookup.where} LIMIT 2`:'SELECT id FROM users WHERE email = $1',lookup.params);
+      if(contactRead.encrypted&&userResult.rows.length>1)throw new AppError('Contact lookup unavailable',503,'user_contact_read_unavailable');
+      if(contactRead.encrypted&&userResult.rows[0])contactRead.hydrate(userResult.rows[0],['email'],{matchedEmail:email});
       if (userResult.rows.length > 0) {
         userId = userResult.rows[0].id;
       }
@@ -85,7 +90,7 @@ async function createCCPARequest(req, res, next) {
     // Log to audit
     await logCCPAAction('ccpa_request', userId, req.user?.id || userId, req.user?.role || 'user', request.id, 'pending', {
       requestType,
-      email,
+      ...(contactRead.encrypted?{}:{email}),
       daysToRespond: CCPA_DEADLINE_DAYS
     });
 
@@ -214,7 +219,7 @@ async function listCCPARequests(req, res, next) {
     }
 
     let countQuery = 'SELECT COUNT(*) as total FROM ccpa_data_requests cdr LEFT JOIN users u ON cdr.user_id = u.id WHERE 1=1';
-    let dataQuery = `SELECT cdr.*, u.email as user_email, u.first_name, u.last_name
+    let dataQuery = `SELECT cdr.*, ${contactRead.projectJoined(ccpaContact)}, u.first_name, u.last_name
                     FROM ccpa_data_requests cdr
                     LEFT JOIN users u ON cdr.user_id = u.id
                     WHERE 1=1`;
@@ -236,10 +241,17 @@ async function listCCPARequests(req, res, next) {
     }
 
     if (search) {
+      if(contactRead.encrypted){
+        const exact=contactRead.exactSearch(String(search),{alias:'u',param:paramCount+1,fields:['email']});
+        const condition=` AND (u.first_name ILIKE $${paramCount} OR u.last_name ILIKE $${paramCount} OR CAST(cdr.user_id AS TEXT) ILIKE $${paramCount}${exact.clauses.length?' OR '+exact.clauses.join(' OR '):''})`;
+        countQuery+=condition;dataQuery+=condition;
+        params.push(`%${String(search).replace(/[%_\\]/g,'\\$&')}%`,...exact.params);paramCount+=1+exact.params.length;
+      }else{
       countQuery += ` AND (u.email ILIKE $${paramCount} OR u.first_name ILIKE $${paramCount} OR u.last_name ILIKE $${paramCount})`;
       dataQuery += ` AND (u.email ILIKE $${paramCount} OR u.first_name ILIKE $${paramCount} OR u.last_name ILIKE $${paramCount})`;
       params.push(`%${search}%`);
       paramCount++;
+      }
     }
 
     // Calculate SLA status - determine column name used for sorting
@@ -255,6 +267,7 @@ async function listCCPARequests(req, res, next) {
       dataQuery += ` ORDER BY cdr.submitted_at DESC`;
     }
 
+    if(contactRead.encrypted)dataQuery+=' , cdr.id';
     dataQuery += ` LIMIT $${paramCount} OFFSET $${paramCount + 1}`;
     params.push(parseInt(limit), offset);
 
@@ -285,7 +298,8 @@ async function listCCPARequests(req, res, next) {
 
     res.json({
       success: true,
-      requests: dataResult.rows.map(row => ({
+      ...(contactRead.encrypted?{contact_search:{mode:'exact_email'}}:{}),
+      requests: dataResult.rows.map(row=>contactRead.hydrateJoined(row,ccpaContact)).map(row => ({
         id: row.id,
         userId: row.user_id,
         userEmail: row.user_email,
@@ -689,11 +703,12 @@ async function compileUserData(userId, requestType) {
     if (requestType === 'access' || requestType === 'deletion') {
       // Profile data — allowlist projection, never SELECT * (ADM-045)
       const userResult = await pool.query(
-        `SELECT ${USER_PROFILE_EXPORT_COLUMNS.join(', ')} FROM users WHERE id = $1`,
+        `SELECT ${contactRead.encrypted?USER_PROFILE_EXPORT_COLUMNS.filter(f=>!['email','phone'].includes(f)).concat(contactRead.project(['email','phone'])).join(', '):USER_PROFILE_EXPORT_COLUMNS.join(', ')} FROM users WHERE id = $1`,
         [userId]
       );
       if (userResult.rows.length > 0) {
-        userData.profile = userResult.rows[0];
+        const row=userResult.rows[0];
+        userData.profile=contactRead.encrypted&&row.deleted_at?{...Object.fromEntries(USER_PROFILE_EXPORT_COLUMNS.filter(k=>!['email','phone'].includes(k)).map(k=>[k,row[k]])),email:null,phone:null}:contactRead.hydrate(row,['email','phone']);
       }
 
       // Messages

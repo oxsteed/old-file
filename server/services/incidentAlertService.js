@@ -1,6 +1,7 @@
 // Incident alerting service
 // Detects critical security incidents and triggers alerts
 
+const { userContactRead: contactRead } = require('../security/userContactRead');
 const pool = require('../db');
 const crypto = require('crypto');
 const logger = require('../utils/logger');
@@ -241,7 +242,7 @@ class IncidentAlertService {
   async _emailAlert(incident) {
     if (!DISPATCHABLE_SEVERITIES.includes(incident.severity)) return;
 
-    const { rows } = await pool.query(`SELECT u.id, u.email, u.role FROM users u
+    const { rows } = await pool.query(`SELECT u.id, ${contactRead.project(['email'], 'u')}, u.role FROM users u
       LEFT JOIN admin_notification_prefs p ON p.admin_id=u.id
       WHERE u.role IN ('admin','super_admin') AND u.is_active=TRUE AND u.deleted_at IS NULL
         AND COALESCE(p.notify_incidents,TRUE) AND COALESCE(p.email_notifications,TRUE)
@@ -256,7 +257,19 @@ class IncidentAlertService {
         return null;
       }
     }));
-    const recipients = [...new Set(authorizedRows.map(row => row?.email).filter(Boolean))];
+    const addresses = [];
+    let contactFailures = 0;
+    for (const row of authorizedRows.filter(Boolean)) {
+      try {
+        const address = contactRead.hydrate(row, ['email']).email;
+        if (address) addresses.push(address);
+      } catch (err) {
+        contactFailures++;
+        logger.warn('Incident contact read unavailable', { adminId: row.id, error: err.message });
+      }
+    }
+    const recipients = [...new Set(addresses)];
+    if (!recipients.length && contactFailures) throw new Error('Incident recipient contact unavailable');
     if (!recipients.length) recipients.push(process.env.SECURITY_ALERT_EMAIL || 'security@oxsteed.com');
     const results = await Promise.allSettled(recipients.map(address =>
       sendSecurityAlertEmail(address, incident.type, formatIncidentDetails(incident))));

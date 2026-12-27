@@ -11,6 +11,18 @@
 //     render simple HTML strings inline rather than passing a template name.
 
 const pool = require('../db');
+const { userContactRead: contactRead } = require('../security/userContactRead');
+const APPOINTMENT_CUSTOMER_CONTACT = [{ alias: 'c', prefix: 'appointment_customer', fields: { email: 'customer_email' }, deleted: 'null' }];
+function appointmentContactRow(raw) {
+  const row = contactRead.hydrateJoined(raw, APPOINTMENT_CUSTOMER_CONTACT);
+  if (contactRead.encrypted && row?.source === 'ai_chat') row.customer_email = row.guest_email;
+  return row;
+}
+function currentAppointmentEmailQuery(userId) {
+  return pool.query(contactRead.encrypted
+    ? `SELECT id, first_name, preferred_language, ${contactRead.project(['email'])} FROM users WHERE id = $1 AND is_active = TRUE AND deleted_at IS NULL`
+    : 'SELECT email, first_name, preferred_language FROM users WHERE id = $1', [userId]);
+}
 const logger = require('../utils/logger');
 const { AppError } = require('../middleware/errorHandler');
 const { validate, rules } = require('../utils/validate');
@@ -397,11 +409,11 @@ exports.createAppointment = async (req, res, next) => {
 
     // Best-effort email + websocket notify (non-fatal)
     Promise.all([
-      pool.query('SELECT email, first_name, preferred_language FROM users WHERE id = $1', [customer_id]),
-      pool.query('SELECT email, first_name, preferred_language FROM users WHERE id = $1', [helper_id]),
+      pool.query(contactRead.encrypted ? 'SELECT first_name, preferred_language FROM users WHERE id = $1' : 'SELECT email, first_name, preferred_language FROM users WHERE id = $1', [customer_id]),
+      currentAppointmentEmailQuery(helper_id),
     ]).then(([custRes, helpRes]) => {
       const customer = custRes.rows[0];
-      const helper = helpRes.rows[0];
+      const helper = contactRead.hydrate(helpRes.rows[0], ['email']);
       if (!helper?.email) return;
       const html = renderAppointmentEmail('appointment_requested', {
         recipientName: displayName(helper),
@@ -496,12 +508,12 @@ exports.getAppointments = async (req, res) => {
                 WHEN a.source = 'ai_chat' THEN COALESCE(NULLIF(a.guest_name, ''), 'Guest visitor')
                 ELSE TRIM(CONCAT_WS(' ', c.first_name, c.last_name))
               END AS customer_name,
-              CASE WHEN a.source = 'ai_chat' THEN a.guest_email ELSE c.email END AS customer_email,
+              ${contactRead.encrypted ? contactRead.projectJoined(APPOINTMENT_CUSTOMER_CONTACT) : "CASE WHEN a.source = 'ai_chat' THEN a.guest_email ELSE c.email END AS customer_email"},
               CASE WHEN a.source = 'ai_chat' THEN NULL ELSE c.profile_photo_url END AS customer_avatar,
               h.first_name AS helper_name,    h.profile_photo_url AS helper_avatar,
               j.title AS job_title
          FROM appointments a
-         LEFT JOIN users c ON c.id = a.customer_id
+         LEFT JOIN users c ON c.id = a.customer_id${contactRead.encrypted ? " AND a.source IS DISTINCT FROM 'ai_chat'" : ''}
          LEFT JOIN users h ON h.id = a.helper_id
          LEFT JOIN jobs  j ON j.id = a.job_id
          ${whereClause}
@@ -511,7 +523,7 @@ exports.getAppointments = async (req, res) => {
     );
 
     return sendSuccess(res, {
-      appointments: rowsResult.rows,
+      appointments: rowsResult.rows.map(appointmentContactRow),
       total,
       limit,
       offset,
@@ -539,11 +551,11 @@ exports.getAppointment = async (req, res) => {
                 WHEN a.source = 'ai_chat' THEN COALESCE(NULLIF(a.guest_name, ''), 'Guest visitor')
                 ELSE TRIM(CONCAT_WS(' ', c.first_name, c.last_name))
               END AS customer_name,
-              CASE WHEN a.source = 'ai_chat' THEN a.guest_email ELSE c.email END AS customer_email,
+              ${contactRead.encrypted ? contactRead.projectJoined(APPOINTMENT_CUSTOMER_CONTACT) : "CASE WHEN a.source = 'ai_chat' THEN a.guest_email ELSE c.email END AS customer_email"},
               CASE WHEN a.source = 'ai_chat' THEN NULL ELSE c.profile_photo_url END AS customer_avatar,
               h.first_name AS helper_name,   h.profile_photo_url AS helper_avatar
          FROM appointments a
-         LEFT JOIN users c ON c.id = a.customer_id
+         LEFT JOIN users c ON c.id = a.customer_id${contactRead.encrypted ? " AND a.source IS DISTINCT FROM 'ai_chat'" : ''}
          LEFT JOIN users h ON h.id = a.helper_id
          WHERE a.id = $1
            AND (a.customer_id = $2 OR a.helper_id = $2)`,
@@ -552,7 +564,7 @@ exports.getAppointment = async (req, res) => {
     if (result.rows.length === 0) {
       return sendError(res, 404, 'Appointment not found', 'NOT_FOUND');
     }
-    return sendSuccess(res, result.rows[0]);
+    return sendSuccess(res, appointmentContactRow(result.rows[0]));
   } catch (err) {
     logger.error('Failed to fetch appointment', { appointmentId: id, userId, error: err.message });
     return sendError(res, 500, 'Failed to fetch appointment', 'INTERNAL_ERROR');
@@ -635,9 +647,9 @@ exports.confirmAppointment = async (req, res) => {
     }, 'appointment_confirm');
 
     // Best-effort customer / guest email + websocket
-    pool.query('SELECT email, first_name, preferred_language FROM users WHERE id = $1', [updated.customer_id])
+    (contactRead.encrypted && updated.source === 'ai_chat' ? Promise.resolve({ rows: [] }) : currentAppointmentEmailQuery(updated.customer_id))
       .then(r => {
-        const customer = r.rows[0];
+        const customer = contactRead.hydrate(r.rows[0], ['email']);
         const recipientEmail = updated.source === 'ai_chat' ? updated.guest_email : customer?.email;
         if (!recipientEmail) return;
         const html = renderAppointmentEmail('appointment_confirmed', {
@@ -1023,8 +1035,8 @@ exports.getIcal = async (req, res) => {
   try {
     const { rows } = await pool.query(
       `SELECT a.*,
-              c.first_name AS customer_name, c.email AS customer_email,
-              h.first_name AS helper_name,   h.email AS helper_email,
+              c.first_name AS customer_name, ${contactRead.encrypted ? '' : 'c.email AS customer_email,'}
+              h.first_name AS helper_name,   ${contactRead.encrypted ? '' : 'h.email AS helper_email,'}
               j.title AS job_title
          FROM appointments a
          LEFT JOIN users c ON c.id = a.customer_id

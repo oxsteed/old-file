@@ -1,4 +1,5 @@
 'use strict';
+const {userContactRead:contactRead}=require('../security/userContactRead');
 
 /**
  * server/services/businessAuditLog.js
@@ -185,7 +186,7 @@ async function listBusinessAuditActors(businessId, opts = {}) {
   const { rows } = await pool.query(
     `SELECT bal.actor_user_id AS user_id,
             COALESCE(NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), ''),
-                     u.email) AS name,
+                     ${contactRead.encrypted?'bal.actor_user_id::text':'u.email'}) AS name,
             COUNT(*)::int AS events
        FROM business_audit_log bal
        LEFT JOIN users u ON u.id = bal.actor_user_id

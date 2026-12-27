@@ -1,5 +1,8 @@
 'use strict';
 
+const { userContactRead: contactRead } = require('../security/userContactRead');
+const { blindIndex } = require('../utils/blindIndex');
+
 const crypto = require('crypto');
 const bcrypt = require('bcrypt');
 const pool = require('../db');
@@ -681,19 +684,29 @@ async function findPosWalletCustomer(client, {
     identityFilters.push(`u.id = $${params.length}`);
   }
   if (normalizedEmail) {
-    params.push(normalizedEmail);
-    identityFilters.push(`LOWER(u.email) = $${params.length}`);
+    const lookup = contactRead.emailLookup(normalizedEmail, { alias: 'u', legacyLower: true, param: params.length + 1 });
+    params.push(...lookup.params);
+    identityFilters.push(lookup.where);
   }
   if (normalizedPhone) {
     params.push(normalizedPhone);
-    identityFilters.push(`regexp_replace(COALESCE(u.phone_number, u.phone, ''), '[^0-9+]', '', 'g') = $${params.length}`);
+    const phoneParam = `$${params.length}`;
+    if (contactRead.encrypted) {
+      if (!/^\+?\d+$/.test(normalizedPhone)) throw new AppError('Invalid customer phone', 400, 'invalid_customer_phone');
+      // Keep the legacy precedence of the last SMS-verified number
+      // (phone_number is separate phase debt); only the canonical phone
+      // fallback uses the contact blind index. Both identity fields AND.
+      const indexParam = `$${params.push(blindIndex('contact-phone', 'phone', normalizedPhone))}`;
+      identityFilters.push(`((u.phone_number IS NOT NULL AND regexp_replace(u.phone_number, '[^0-9+]', '', 'g') = ${phoneParam}) OR (u.phone_number IS NULL AND u.phone_blind_index = ${indexParam}))`);
+    } else identityFilters.push(`regexp_replace(COALESCE(u.phone_number, u.phone, ''), '[^0-9+]', '', 'g') = ${phoneParam}`);
   }
+  if (contactRead.encrypted) identityFilters.push('u.deleted_at IS NULL');
 
   // When a POS client supplies more than one identity field, every field must
   // describe the same customer. An OR here can select the wrong wallet when a
   // mistyped email is paired with a valid customer ID.
   const { rows } = await client.query(
-    `SELECT u.id, u.first_name, u.last_name, u.email, u.phone, u.phone_number,
+    `SELECT u.id, u.first_name, u.last_name, ${contactRead.project(['email', 'phone'], 'u')}, u.phone_number,
             a.id AS wallet_account_id,
             a.restaurant_id AS wallet_restaurant_id,
             a.currency_code AS wallet_currency_code,
@@ -717,7 +730,11 @@ async function findPosWalletCustomer(client, {
   if (rows.length > 1 && !normalizedId && !normalizedEmail) {
     throw new AppError('Multiple customers match that phone number. Use email instead.', 409, 'customer_lookup_ambiguous');
   }
-  return rows[0];
+  const row = contactRead.hydrate(rows[0], ['email', 'phone'], normalizedEmail ? { matchedEmail: normalizedEmail } : {});
+  if (contactRead.encrypted && normalizedPhone && normalizePhoneLookup(row.phone_number ?? row.phone) !== normalizedPhone) {
+    throw new AppError('Customer contact is unavailable', 409, 'customer_contact_unavailable');
+  }
+  return row;
 }
 
 async function findPosWalletPaymentSession(client, {
@@ -739,7 +756,7 @@ async function findPosWalletPaymentSession(client, {
             s.currency_code AS payment_session_currency_code,
             s.status AS payment_session_status,
             s.expires_at AS payment_session_expires_at,
-            u.id, u.first_name, u.last_name, u.email, u.phone, u.phone_number,
+            u.id, u.first_name, u.last_name, ${contactRead.project(['email', 'phone'], 'u')}, u.phone_number,
             a.id AS wallet_account_id,
             a.restaurant_id AS wallet_restaurant_id,
             a.currency_code AS wallet_currency_code,
@@ -749,16 +766,16 @@ async function findPosWalletPaymentSession(client, {
             a.ledger_version AS wallet_ledger_version
        FROM food_wallet_payment_sessions s
        JOIN users u ON u.id = s.customer_id
-       LEFT JOIN food_customer_wallet_accounts a
+       ${contactRead.encrypted ? 'JOIN' : 'LEFT JOIN'} food_customer_wallet_accounts a
          ON a.id = s.wallet_account_id
         AND a.customer_id = s.customer_id
         AND a.restaurant_id = s.restaurant_id
       WHERE s.token_hash = $1
-        AND s.restaurant_id = $2
+        AND s.restaurant_id = $2${contactRead.encrypted ? ' AND u.deleted_at IS NULL' : ''}
       FOR UPDATE OF s, a`,
     [hashPaymentSessionToken(normalizedToken), restaurantId]
   );
-  const row = rows[0];
+  const row = contactRead.hydrate(rows[0], ['email', 'phone']);
   if (!row) {
     throw new AppError('Restaurant credit QR code was not found', 404, 'payment_session_not_found');
   }

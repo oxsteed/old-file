@@ -1,6 +1,9 @@
 'use strict';
 
 const pool = require('../db');
+const {userContactRead: contactRead}=require('../security/userContactRead');
+const issuedRentalContact=[{alias:'uc',prefix:'renter',fields:{email:'client_email'},deleted:'null'}];
+const receivedRentalContact=[{alias:'uo',prefix:'owner',fields:{email:'client_email'},deleted:'null'}];
 
 const BUSINESS_ISSUED_SQL = `
   SELECT bi.id::bigint AS source_id,
@@ -56,7 +59,7 @@ const TOOL_RENTAL_ISSUED_SQL = `
          'tool_rental'::text AS invoice_kind,
          tri.invoice_number,
          TRIM(CONCAT(uc.first_name, ' ', uc.last_name)) AS client_name,
-         uc.email AS client_email,
+         ${contactRead.projectJoined(issuedRentalContact)},
          CASE tri.status
            WHEN 'payment_confirmed' THEN 'paid'
            WHEN 'viewed' THEN 'sent'
@@ -85,7 +88,7 @@ const TOOL_RENTAL_RECEIVED_SQL = `
          'tool_rental'::text AS invoice_kind,
          tri.invoice_number,
          TRIM(CONCAT(uo.first_name, ' ', uo.last_name)) AS client_name,
-         uo.email AS client_email,
+         ${contactRead.projectJoined(receivedRentalContact)},
          CASE tri.status
            WHEN 'payment_confirmed' THEN 'paid'
            WHEN 'viewed' THEN 'sent'
@@ -215,11 +218,11 @@ async function listUserInvoices({ userId, userEmail, view = 'all', status = null
     if (Array.isArray(businessIds) && businessIds.length) {
       queries.push(pool.query(BUSINESS_ISSUED_FOR_BUSINESSES_SQL, [businessIds]));
     }
-    queries.push(pool.query(TOOL_RENTAL_ISSUED_SQL, [userId]));
+    queries.push(pool.query(TOOL_RENTAL_ISSUED_SQL, [userId]).then(r=>({rows:r.rows.map(row=>contactRead.hydrateJoined(row,issuedRentalContact))})));
   }
   if (view === 'received' || view === 'all') {
     queries.push(pool.query(BUSINESS_RECEIVED_SQL, [userId, userEmail || '']));
-    queries.push(pool.query(TOOL_RENTAL_RECEIVED_SQL, [userId]));
+    queries.push(pool.query(TOOL_RENTAL_RECEIVED_SQL, [userId]).then(r=>({rows:r.rows.map(row=>contactRead.hydrateJoined(row,receivedRentalContact))})));
   }
 
   const results = await Promise.all(queries);

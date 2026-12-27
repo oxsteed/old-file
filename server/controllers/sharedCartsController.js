@@ -1,3 +1,4 @@
+const { userContactRead } = require('../security/userContactRead');
 const pool = require('../db');
 const crypto = require('crypto');
 const { sendError, sendSuccess, AppError } = require('../utils/apiError');
@@ -143,7 +144,7 @@ const listMySharedCarts = async (req, res) => {
         c.tax_cents,
         c.total_cents,
         c.currency,
-        COALESCE(NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), ''), u.email) AS shared_by_name,
+        COALESCE(NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), ''), ${userContactRead.encrypted ? "'OxSteed member'" : 'u.email'}) AS shared_by_name,
         COALESCE(item_counts.item_count, 0)::int AS item_count
       FROM shared_carts sc
       JOIN shopping_carts c ON sc.cart_id = c.id

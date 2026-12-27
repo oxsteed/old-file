@@ -119,13 +119,12 @@ exports.openDispute = async (req, res, next) => {
 
     // Get user name (outside transaction for single query)
     const { rows: userRows } = await db.query(
-      'SELECT first_name, last_name, email FROM users WHERE id = $1',
+      'SELECT first_name, last_name FROM users WHERE id = $1',
       [userId]
     );
     const userName = userRows.length
       ? `${userRows[0].first_name} ${userRows[0].last_name}`
       : 'Unknown';
-    const userEmail = userRows[0]?.email || req.user.email || 'support@oxsteed.com';
 
     // Role and counterparty come from the job, not the account type (P3-817).
     const jobParty = jobRows[0];
@@ -280,7 +279,7 @@ exports.openDispute = async (req, res, next) => {
       const supportTicket = await createSupportCase(client, {
         userId,
         name: userName,
-        email: userEmail,
+        // Linked support cases use userId; guest contact is not applicable.
         subject: `Job dispute: ${jobLockRows[0].title || jobId}`,
         message: `Job dispute: ${jobLockRows[0].title || jobId}`,
         category: 'job_dispute',

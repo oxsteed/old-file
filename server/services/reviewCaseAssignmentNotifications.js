@@ -9,6 +9,7 @@
 // Claim notifies nobody (the actor is the assignee) and escalation
 // notifies nobody (the case returns to the pool with no single
 // recipient).
+const { userContactRead: contactRead } = require('../security/userContactRead');
 const db = require('../db');
 const logger = require('../utils/logger');
 const { sendNotification } = require('./notificationService');
@@ -22,8 +23,8 @@ const QUEUE_URL = '/admin/access-requests';
 // carries the interpolation values for the localized template.
 async function notifyReviewCaseAssigned({ kind, caseId, caseLabel, toReviewerId, actorId, idempotencyKey }) {
   try {
-    const { rows: actorRows } = await db.query('SELECT email FROM users WHERE id = $1', [actorId]);
-    const actor = actorRows[0]?.email || 'a reviewer';
+    const { rows: actorRows } = await db.query(`SELECT ${contactRead.encrypted ? 'id, ' : ''}${contactRead.project(['email'])} FROM users WHERE id = $1${contactRead.encrypted ? ' AND deleted_at IS NULL' : ''}`, [actorId]);
+    const actor = contactRead.hydrate(actorRows[0], ['email'])?.email || 'a reviewer';
     const caseKind = kind === 'provisioning' ? 'Provisioning' : 'Access';
     const result = await sendNotification({
       userId: toReviewerId,

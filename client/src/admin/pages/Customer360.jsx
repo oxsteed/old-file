@@ -444,7 +444,7 @@ export default function Customer360() {
       run('caseOwner', adminApi.get(`/admin/users/${userId}/case-owner`, { signal }), (d) => d ?? {}),
       ...(canMessage ? [run(
         'conversations',
-        adminApi.get('/admin/messages/conversations', { signal, params: { q: user?.email || '', limit: 10 } }),
+        adminApi.get('/admin/messages/conversations', { signal, params: { counterpartyId: userId, limit: 10 } }),
         (d) => d?.conversations ?? d?.data ?? [],
       )] : []),
       ...DISPUTE_STATUSES.map((status) => run(

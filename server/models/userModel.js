@@ -1,3 +1,4 @@
+const { userContactRead: contactRead, authUserProjection } = require('../security/userContactRead');
 const db      = require('../db');
 const bcrypt = require('bcrypt');
 const { ROLES } = require('../constants/roles');
@@ -5,6 +6,14 @@ const { TERMS_CONFIG } = require('../constants/termsConfig');
 const { hashIP } = require('../utils/encryption');
 const { issueBearerToken, bearerTokenCandidates } = require('../security/bearerTokens');
 const { generateUserId, userContactColumns } = require('../security/contactFields');
+
+const { withTransaction } = require('../utils/transaction');
+
+// Strict contact validation happens inside the mutating SQL transaction so
+// a corrupt returned contact cannot consume a token or commit a reset.
+const contactMutation = (operation) => contactRead.encrypted
+  ? withTransaction(db, operation, 'user_contact_model_mutation')
+  : operation(db);
 
 const SALT_ROUNDS = 12;
 
@@ -18,7 +27,7 @@ const hashPassword = (plain) => bcrypt.hash(plain, SALT_ROUNDS);
 exports.findById = async (id) => {
   const { rows } = await db.query(
     `SELECT
-       u.id, u.email, u.first_name, u.last_name, u.phone,
+       u.id, ${contactRead.project(['email'], 'u')}, u.first_name, u.last_name, ${contactRead.project(['phone'], 'u')},
        u.role, u.is_active, u.is_banned, u.is_verified,
        u.email_verified, u.onboarding_status, u.onboarding_completed,
        u.contact_completed, u.profile_completed, u.tier_selected,
@@ -58,7 +67,7 @@ exports.findById = async (id) => {
        AND u.deleted_at IS NULL`,
     [id]
   );
-  return rows[0] ?? null;
+  return contactRead.hydrate(rows[0], ['email', 'phone']) ?? null;
 };
 
 // ─── Find by Email (auth-only) ────────────────────────────────
@@ -66,36 +75,38 @@ exports.findById = async (id) => {
 // ONLY use this in authentication flows (login, password reset).
 // For all other uses, call findByEmailSafe() which excludes credentials (M-43).
 exports.findByEmail = async (email) => {
+  const lookup = contactRead.emailLookup(email, { legacyLower: true, legacyLowerValue: true });
   const { rows } = await db.query(
-    `SELECT * FROM users
-     WHERE LOWER(email) = LOWER($1)
+    `SELECT ${contactRead.encrypted ? authUserProjection() + ', password_hash, login_locked_until, failed_login_attempts, totp_enabled' : '*'} FROM users
+     WHERE ${lookup.where}
        AND deleted_at IS NULL`,
-    [email]
+    lookup.params
   );
-  return rows[0] ?? null;
+  return contactRead.hydrate(rows[0], ['email', 'phone'], { matchedEmail: email }) ?? null;
 };
 
 // ─── Find by Email (safe, non-auth) ──────────────────────────
 // Excludes password_hash, reset tokens, and verification tokens.
 exports.findByEmailSafe = async (email) => {
+  const lookup = contactRead.emailLookup(email, { legacyLower: true, legacyLowerValue: true });
   const { rows } = await db.query(
-    `SELECT id, email, first_name, last_name, phone, role,
+    `SELECT id, ${contactRead.project(['email'])}, first_name, last_name, ${contactRead.project(['phone'])}, role,
             is_active, is_banned, is_verified, email_verified,
             onboarding_status, subscription_status, profile_photo_url,
             city, state, zip_code, created_at, updated_at
      FROM users
-     WHERE LOWER(email) = LOWER($1)
+     WHERE ${lookup.where}
        AND deleted_at IS NULL`,
-    [email]
+    lookup.params
   );
-  return rows[0] ?? null;
+  return contactRead.hydrate(rows[0], ['email', 'phone'], { matchedEmail: email }) ?? null;
 };
 
 // ─── Find by Username ─────────────────────────────────────────
 // Returns only safe fields - excludes credentials (M-44)
 exports.findByUsername = async (username) => {
   const { rows } = await db.query(
-    `SELECT id, email, first_name, last_name, phone, role,
+    `SELECT id, ${contactRead.project(['email'])}, first_name, last_name, ${contactRead.project(['phone'])}, role,
             is_active, is_banned, is_verified, email_verified,
             onboarding_status, subscription_status, profile_photo_url,
             city, state, zip_code, created_at, updated_at
@@ -104,7 +115,7 @@ exports.findByUsername = async (username) => {
        AND deleted_at IS NULL`,
     [username]
   );
-  return rows[0] ?? null;
+  return contactRead.hydrate(rows[0], ['email', 'phone']) ?? null;
 };
 
 // ─── Create User ──────────────────────────────────────────────
@@ -145,7 +156,7 @@ exports.create = async ({
        id, email_encrypted, phone_encrypted
      )
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
-     RETURNING id, email, first_name, last_name,
+     RETURNING id, ${contactRead.project(['email'])}, first_name, last_name,
                role, created_at, email_verified`,
     [
       contact.email,
@@ -166,7 +177,7 @@ exports.create = async ({
     ]
   );
 
-  const user = rows[0];
+  const user = contactRead.hydrate(rows[0], ['email']);
 
   // Record T&C consent
   await exports.recordConsent({
@@ -204,7 +215,8 @@ exports.verifyPassword = async (plain, hash) => {
 
 // ─── Verify Email ─────────────────────────────────────────────
 exports.verifyEmail = async (token) => {
-  const { rows } = await db.query(
+  return contactMutation(async (client) => {
+    const { rows } = await client.query(
     `UPDATE users
      SET email_verified       = true,
          email_verify_token   = NULL,
@@ -213,10 +225,11 @@ exports.verifyEmail = async (token) => {
      WHERE email_verify_token   = ANY($1::text[])
        AND email_verify_expires > now()
        AND email_verified       = false
-     RETURNING id, email, first_name, role`,
+     RETURNING id, ${contactRead.project(['email'])}, first_name, role`,
     [bearerTokenCandidates(token)]
   );
-  return rows[0] ?? null;
+  return contactRead.hydrate(rows[0], ['email']) ?? null;
+  });
 };
 
 // ─── Update Subscription Status ───────────────────────────────
@@ -314,28 +327,32 @@ exports.touchLastLogin = async (userId, ip) => {
 
 // ─── Password Reset ───────────────────────────────────────────
 exports.setResetToken = async (email) => {
+  const lookup = contactRead.emailLookup(email, { legacyLower: true, legacyLowerValue: true, param: 3 });
   const { token, stored: tokenHash } = issueBearerToken(); // D-2640: hash at rest only
   const expires = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
 
-  const { rows } = await db.query(
+  return contactMutation(async (client) => {
+    const { rows } = await client.query(
     `UPDATE users
      SET reset_token         = $1,
          reset_token_expires = $2,
          updated_at          = now()
-     WHERE LOWER(email) = LOWER($3)
+     WHERE ${lookup.where}
        AND deleted_at IS NULL
-     RETURNING id, email, first_name`,
-    [tokenHash, expires, email]
+     RETURNING id, ${contactRead.project(['email'])}, first_name`,
+    [tokenHash, expires, ...lookup.params]
   );
 
-  return rows[0] ? { user: rows[0], token } : null;
+  return rows[0] ? { user: contactRead.hydrate(rows[0], ['email'], { matchedEmail: email }), token } : null;
+  });
 };
 
 exports.resetPassword = async (token, newPassword) => {
   const hash = await hashPassword(newPassword);
   const tokenCandidates = bearerTokenCandidates(String(token), { legacyPlaintext: false }); // D-2640 dual-read
 
-  const { rows } = await db.query(
+  return contactMutation(async (client) => {
+    const { rows } = await client.query(
     `UPDATE users
      SET password_hash       = $1,
          reset_token         = NULL,
@@ -343,11 +360,12 @@ exports.resetPassword = async (token, newPassword) => {
          updated_at          = now()
      WHERE reset_token         = ANY($2::text[])
        AND reset_token_expires > now()
-     RETURNING id, email, first_name`,
+     RETURNING id, ${contactRead.project(['email'])}, first_name`,
     [hash, tokenCandidates]
   );
 
-  return rows[0] ?? null;
+  return contactRead.hydrate(rows[0], ['email']) ?? null;
+  });
 };
 
 // ─── Feature flag check ───────────────────────────────────────

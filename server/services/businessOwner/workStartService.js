@@ -2,6 +2,7 @@
 // Groups 5-6 items 252, 254-258, 260, 288: what a team member is responsible
 // for, shift onboarding, permission help, the claimable queue, availability
 // matching, conflict warnings and dispatch confirmation.
+const {userContactRead:contactRead}=require('../../security/userContactRead');
 const pool = require('../../db');
 const { withTransaction } = require('../../utils/transaction');
 const permissions = require('../permissionsService');
@@ -61,10 +62,10 @@ async function onboarding(businessId, userId) {
         WHERE NOT EXISTS (SELECT 1 FROM business_team_acknowledgments a WHERE a.document_id=d.id AND a.user_id=$2)) AS documents,
       EXISTS (SELECT 1 FROM business_service_staff ss JOIN business_services s ON s.id=ss.service_id WHERE s.business_id=$1 AND ss.staff_id=$2 AND ss.is_available) AS services,
       EXISTS (SELECT 1 FROM business_staff_shifts WHERE business_id=$1 AND user_id=$2 AND cancelled_at IS NULL AND published_at IS NOT NULL AND shift_date >= CURRENT_DATE) AS first_shift,
-      EXISTS (SELECT 1 FROM users WHERE id=$2 AND COALESCE(NULLIF(phone,''), NULLIF(phone_number,'')) IS NOT NULL) AS phone`, [businessId, userId]),
+      ${contactRead.encrypted?'NULL::boolean':"EXISTS (SELECT 1 FROM users WHERE id=$2 AND COALESCE(NULLIF(phone,''), NULLIF(phone_number,'')) IS NOT NULL)"} AS phone`, [businessId, userId]),
     pool.query(`SELECT l.name FROM business_service_location_members lm JOIN business_service_locations l ON l.id=lm.location_id
       WHERE lm.user_id=$2 AND l.business_id=$1 AND l.status <> 'closed' ORDER BY l.name LIMIT 1`, [businessId, userId]),
-    pool.query(`SELECT COALESCE(NULLIF(phone, ''), NULLIF(phone_number, '')) AS phone FROM users WHERE id=$1`, [userId]),
+    pool.query(contactRead.encrypted?`SELECT id, ${contactRead.project(['phone'])}, phone_number FROM users WHERE id=$1 AND deleted_at IS NULL`:`SELECT COALESCE(NULLIF(phone, ''), NULLIF(phone_number, '')) AS phone FROM users WHERE id=$1`, [userId]),
     membership(pool, businessId, userId),
     pool.query(`SELECT label, when_at FROM (
         SELECT s.name AS label, a.start_time AS when_at FROM business_appointments a
@@ -77,6 +78,9 @@ async function onboarding(businessId, userId) {
     pool.query(`SELECT item FROM business_member_onboarding_confirmations WHERE business_id=$1 AND user_id=$2`, [businessId, userId]),
   ]);
   const c = derived.rows[0];
+  const actualPhone=contactRead.encrypted?contactRead.hydrate(phone.rows[0],['phone']):phone.rows[0];
+  const contactPhone=actualPhone?.phone||(contactRead.encrypted?actualPhone?.phone_number:null)||null;
+  if(contactRead.encrypted)c.phone=Boolean(contactPhone);
   const items = ['phone', 'availability', 'documents', 'services', 'first_shift'].map(key => ({ key, done: !!c[key] }));
   // G5-24 (254): the four member confirmations on top of the derived
   // readiness items. Each is an explicit acknowledgment the member records
@@ -87,7 +91,7 @@ async function onboarding(businessId, userId) {
   const done = new Set(confirms.rows.map((r) => r.item));
   const details = {
     location: loc.rows[0]?.name || null,
-    contact: phone.rows[0]?.phone || null,
+    contact: contactPhone,
     role: member?.role || null,
     first_task: firstTask.rows[0] ? { label: firstTask.rows[0].label, when: firstTask.rows[0].when_at } : null,
   };

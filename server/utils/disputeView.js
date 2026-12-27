@@ -1,5 +1,8 @@
 'use strict';
 
+const { userContactRead } = require('../security/userContactRead');
+const OPENER_CONTACT = [{alias:'u_op',prefix:'dispute_opener',fields:{email:'opened_by_email'},deleted:'null'}];
+
 /**
  * Shared dispute read model (review P3-817, P3-820).
  *
@@ -47,7 +50,7 @@ function disputeViewSelect({ admin = false } = {}) {
     u_against.profile_photo_url AS against_user_avatar,
     u_op.profile_photo_url AS opened_by_avatar,
     u_op.first_name || ' ' || u_op.last_name AS opener_full_name,
-    ${admin ? 'u_op.email' : 'NULL'} AS opened_by_email,
+    ${admin ? userContactRead.projectJoined(OPENER_CONTACT) : 'NULL AS opened_by_email'},
     u_res.first_name || ' ' || u_res.last_name AS resolved_by_name,
     ${admin ? 'd.admin_notes' : 'NULL'} AS resolution_notes,
     (GREATEST(COALESCE(d.opened_at, d.created_at), d.reopened_at) + INTERVAL '${days} days') AS evidence_deadline,
@@ -93,7 +96,16 @@ function businessPartyPredicate(param) {
  * email, whatever the query selected; admins keep the full row.
  */
 function presentDisputeRow(row, { admin = false } = {}) {
-  if (!row || admin) return row;
+  if (!row) return row;
+  if (admin) {
+    // The source-off staff view historically returned the exact row object.
+    // Preserve that contract only when no contact metadata needs removal.
+    if (!userContactRead.encrypted && !Object.keys(row).some(key =>
+      key.startsWith('__uc_') || ['email_encrypted','email_blind_index','phone_encrypted','phone_blind_index'].includes(key))) return row;
+    return userContactRead.hydrateJoined(row, OPENER_CONTACT);
+  }
+  // A party must never receive accidentally projected contact metadata.
+  if (Object.keys(row).some(key => key.startsWith('__uc_'))) throw new Error('Unexpected dispute contact projection');
   const { admin_notes, resolution_notes, opened_by_email, ...partyRow } = row;
   return partyRow;
 }

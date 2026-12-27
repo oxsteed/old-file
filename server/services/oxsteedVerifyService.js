@@ -1,4 +1,7 @@
 'use strict';
+const {userContactRead:contactRead}=require('../security/userContactRead');
+const recoveryContact=[{alias:'u',prefix:'requester',fields:{email:'requester_email'},deleted:'null'}];
+
 // OxSteed Verify service (approved spec 2026-12-15, section 17;
 // hardened in the PR #1048 review fix, decisions D-2271).
 // Quality and long-term stability over speed. Identity fails closed:
@@ -1422,7 +1425,7 @@ async function stationRecoveryQueue({ operatorUserId, oxsteedId = null }) {
   if (!parsed) return { stations, requests: [] };
   const { rows } = await pool.query(
     `SELECT r.id, r.method, r.status, r.expires_at, r.created_at,
-            i.oxsteed_id, u.email AS requester_email,
+            i.oxsteed_id, ${contactRead.projectJoined(recoveryContact)},
             (r.requester_user_id = $2) AS requested_by_me
      FROM verify_recovery_requests r
      JOIN verify_identities i ON i.id=r.identity_id
@@ -1433,7 +1436,7 @@ async function stationRecoveryQueue({ operatorUserId, oxsteedId = null }) {
     [parsed.oxsteedId, operatorUserId]);
   return {
     stations,
-    requests: rows.map((row) => ({
+    requests: rows.map(row=>contactRead.hydrateJoined(row,recoveryContact)).map((row) => ({
       id: row.id, method: row.method, status: row.status,
       oxsteedId: row.oxsteed_id, expiresAt: row.expires_at,
       createdAt: row.created_at, requestedByMe: row.requested_by_me === true,
@@ -1444,12 +1447,12 @@ async function stationRecoveryQueue({ operatorUserId, oxsteedId = null }) {
 async function adminRecoveryQueue() {
   const { rows } = await pool.query(
     `SELECT r.id, r.method, r.status, r.evidence, r.expires_at, r.created_at,
-            i.oxsteed_id, i.tier, u.email AS requester_email
+            i.oxsteed_id, i.tier, ${contactRead.projectJoined(recoveryContact)}
      FROM verify_recovery_requests r
      LEFT JOIN verify_identities i ON i.id=r.identity_id
      LEFT JOIN users u ON u.id=r.requester_user_id
      WHERE r.status='pending' ORDER BY r.created_at ASC LIMIT 200`);
-  return rows;
+  return rows.map(row=>contactRead.hydrateJoined(row,recoveryContact));
 }
 
 // ── Enrollment sessions (assisted and diaspora sponsor) ─────────────

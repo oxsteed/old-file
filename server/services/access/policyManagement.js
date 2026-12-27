@@ -1,4 +1,5 @@
 'use strict';
+const {userContactRead:contactRead}=require('../../security/userContactRead');
 
 /**
  * Group 17 slice 9 (Manage policy, 891-895; D-1069..D-1073).
@@ -73,7 +74,7 @@ function requireCapabilityInScope(scoped, key) {
 
 function displayName(u) {
   const name = [u.first_name, u.last_name].filter(Boolean).join(' ').trim();
-  return name || u.email || null;
+  return name || (contactRead.encrypted ? String(u.id||'') || null : u.email || null);
 }
 
 // D-1069/D-1073: live counts of what a version touches, bucketed by the
@@ -290,10 +291,10 @@ function grantPermissions(raw) {
 async function loadEligibilityContext(caps) {
   const permissions = [...new Set(caps.map((c) => c.reviewPermission))];
   const { rows: users } = await pool.query(
-    `SELECT id, first_name, last_name, email, role FROM users
+    `SELECT id, first_name, last_name, ${contactRead.encrypted?'':'email, '}role FROM users
       WHERE role IN ('admin', 'super_admin') AND is_active = TRUE AND deleted_at IS NULL
         AND (is_banned IS NULL OR is_banned = FALSE)
-      ORDER BY first_name, last_name, email`,
+      ORDER BY first_name, last_name, ${contactRead.encrypted?'id':'email'}`,
   );
   const adminIds = users.filter((u) => u.role === 'admin').map((u) => u.id);
   // Per admin: permission -> { directGlobal, delegated }.
@@ -431,7 +432,7 @@ async function auditEligibility(user) {
   const staleUsers = new Map();
   if (staleActorIds.size) {
     const { rows: uRows } = await pool.query(
-      'SELECT id, first_name, last_name, email, role FROM users WHERE id = ANY($1::uuid[])',
+      `SELECT id, first_name, last_name, ${contactRead.encrypted?'':'email, '}role FROM users WHERE id = ANY($1::uuid[])`,
       [[...staleActorIds]],
     );
     for (const u of uRows) staleUsers.set(String(u.id), u);

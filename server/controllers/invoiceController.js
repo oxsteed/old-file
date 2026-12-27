@@ -1,4 +1,12 @@
 const db = require('../db');
+const { userContactRead: contactRead } = require('../security/userContactRead');
+const bookingContact = [{ alias: 'ou', prefix: 'owner', fields:{ email:'owner_email' }, deleted:'null' }, {alias:'cu',prefix:'customer',fields:{email:'customer_email'},deleted:'null'}];
+const pdfContacts = [{ alias:'uo', prefix:'owner',fields:{email:'owner_email'},deleted:'null' },{alias:'uc',prefix:'customer',fields:{email:'customer_email'},deleted:'null'}];
+async function rentalContact(userId) {
+  const {rows:[row]} = await db.query(`SELECT ${contactRead.project(['email'])}, first_name, preferred_language FROM users WHERE id = $1${contactRead.encrypted?' AND deleted_at IS NULL AND is_active = TRUE':''}`, [userId]);
+  return contactRead.hydrate(row,['email'],{rowId:userId});
+}
+
 const logger = require('../utils/logger');
 const QRCode = require('qrcode');
 const PDFDocument = require('pdfkit');
@@ -130,9 +138,9 @@ const createInvoice = async (req, res) => {
     // existing invoice to anyone, leaking invoice existence and details.
     // Get booking details + owner email
     const bookingResult = await client.query(
-      `SELECT trb.*, tr.name, tr.daily_rate, tr.currency AS tool_currency, cu.email as customer_email, cu.first_name as customer_first, cu.last_name as customer_last,
+      `SELECT trb.*, tr.name, tr.daily_rate, tr.currency AS tool_currency, cu.first_name as customer_first, cu.last_name as customer_last,
               cu.preferred_language as customer_language,
-              ou.email as owner_email, ou.first_name as owner_first, ou.last_name as owner_last
+              ${contactRead.projectJoined(bookingContact)}, ou.first_name as owner_first, ou.last_name as owner_last
        FROM tool_rentals_bookings trb
        JOIN tool_rentals tr ON trb.tool_id = tr.id
        JOIN users cu ON trb.customer_id = cu.id
@@ -146,7 +154,7 @@ const createInvoice = async (req, res) => {
       return res.status(404).json({ error: 'Booking not found' });
     }
 
-    const booking = bookingResult.rows[0];
+    let booking = bookingResult.rows[0];
 
     // Verify booking status is pending (no invoice sent yet)
     if (booking.status !== 'pending') {
@@ -174,6 +182,9 @@ const createInvoice = async (req, res) => {
         isRetry: true
       });
     }
+
+    // Preserve the existing delivery audit snapshot only after authorized replay.
+    booking = contactRead.hydrateJoined(booking, bookingContact);
 
     // Group 11 item 568 (D-258): the owner must approve the request
     // before the first invoice. Fail closed: an invoice request from a
@@ -471,8 +482,8 @@ const generateInvoicePDF = async (req, res) => {
 
     const result = await db.query(
       `SELECT tri.*, tr.name as tool_name, tr.daily_rate,
-              uo.first_name as owner_first, uo.last_name as owner_last, uo.email as owner_email,
-              uc.first_name as customer_first, uc.last_name as customer_last, uc.email as customer_email
+              uo.first_name as owner_first, uo.last_name as owner_last, ${contactRead.projectJoined(pdfContacts)},
+              uc.first_name as customer_first, uc.last_name as customer_last
        FROM tool_rental_invoices tri
        JOIN tool_rentals tr ON tri.tool_id = tr.id
        JOIN users uo ON tri.owner_id = uo.id
@@ -489,7 +500,7 @@ const generateInvoicePDF = async (req, res) => {
       });
     }
 
-    const invoice = result.rows[0];
+    const invoice = contactRead.hydrateJoined(result.rows[0], pdfContacts);
     const paymentView = rentalInvoicePaymentView(invoice);
 
     const baseUrl = process.env.CLIENT_URL || 'https://oxsteed.com';
@@ -703,7 +714,7 @@ const recordPayment = async (req, res) => {
     // Notify the owner (email + in-app, failure-safe): they must confirm
     // receipt before the booking can leave invoice_sent.
     try {
-      const ownerData = await db.query('SELECT email, first_name, preferred_language FROM users WHERE id = $1', [invoice.owner_id]);
+      const ownerData = {rows:[await rentalContact(invoice.owner_id)]};
       const toolData = await db.query('SELECT name FROM tool_rentals WHERE id = $1', [invoice.tool_id]);
       if (ownerData.rows[0] && toolData.rows[0]) {
         const bookingEmailService = require('../services/bookingEmailService');
@@ -827,7 +838,7 @@ const confirmPayment = async (req, res) => {
     // Notify the renter (email + in-app, failure-safe): the booking is
     // paid and pickup can proceed.
     try {
-      const customerData = await db.query('SELECT email, first_name, preferred_language FROM users WHERE id = $1', [invoice.customer_id]);
+      const customerData = {rows:[await rentalContact(invoice.customer_id)]};
       const toolData = await db.query('SELECT name FROM tool_rentals WHERE id = $1', [invoice.tool_id]);
       if (customerData.rows[0] && toolData.rows[0]) {
         const bookingEmailService = require('../services/bookingEmailService');
@@ -838,7 +849,7 @@ const confirmPayment = async (req, res) => {
       }
       // G11-A5 (D-609): the owner gets a confirmation record of their
       // own (booking paid, deposit held).
-      const ownerData = await db.query('SELECT email, first_name, preferred_language FROM users WHERE id = $1', [invoice.owner_id]);
+      const ownerData = {rows:[await rentalContact(invoice.owner_id)]};
       if (ownerData.rows[0] && toolData.rows[0]) {
         const bookingEmailService = require('../services/bookingEmailService');
         bookingEmailService.sendPaymentConfirmedToOwner(

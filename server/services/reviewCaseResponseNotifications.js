@@ -10,6 +10,7 @@
 // by default), mirroring the assignment notice in
 // reviewCaseAssignmentNotifications.js. If the case has no owner,
 // nobody is notified.
+const { userContactRead: contactRead } = require('../security/userContactRead');
 const db = require('../db');
 const logger = require('../utils/logger');
 const { sendNotification } = require('./notificationService');
@@ -23,8 +24,8 @@ const QUEUE_URL = '/admin/access-requests';
 // carries the interpolation values for the localized template.
 async function notifyReviewCaseResponse({ caseId, caseLabel, toReviewerId, actorId, idempotencyKey }) {
   try {
-    const { rows: actorRows } = await db.query('SELECT email FROM users WHERE id = $1', [actorId]);
-    const actor = actorRows[0]?.email || 'the applicant';
+    const { rows: actorRows } = await db.query(`SELECT ${contactRead.encrypted ? 'id, ' : ''}${contactRead.project(['email'])} FROM users WHERE id = $1${contactRead.encrypted ? ' AND deleted_at IS NULL' : ''}`, [actorId]);
+    const actor = contactRead.hydrate(actorRows[0], ['email'])?.email || 'the applicant';
     const result = await sendNotification({
       userId: toReviewerId,
       type: TYPE,

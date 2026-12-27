@@ -69,7 +69,10 @@ describe('open build list — source pins (final pass)', () => {
   test('F-07: OTP never sends to caller-supplied phone', () => {
     const auth = read('server/controllers/authController.js');
     expect(auth).toContain('caller-supplied phone');
-    expect(auth).toContain('pending.phone_verified');
+    expect(auth).toContain('contactRead.verifiedSmsTarget(pending)');
+    const reader = read('server/security/userContactRead.js');
+    expect(reader).toContain('row.phone_verified !== true');
+    expect(reader).toContain('canonical === verified ? row.phone : null');
   });
 
   test('C-11: dispute refunds always queue', () => {

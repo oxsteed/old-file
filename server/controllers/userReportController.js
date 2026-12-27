@@ -139,7 +139,7 @@ const getMyReports = async (req, res, next) => {
 
     let query = `
       SELECT ur.id, ur.reported_user_id, ur.report_type, ur.description, ur.status,
-             ur.severity, ur.created_at, u.first_name, u.last_name, u.email
+             ur.severity, ur.created_at, u.first_name, u.last_name, NULL::text AS email
       FROM user_reports ur
       JOIN users u ON ur.reported_user_id = u.id
       WHERE ur.reporter_id = $1
@@ -179,7 +179,7 @@ const getReportsAgainstMe = async (req, res, next) => {
     // Get paginated results
     const result = await db.query(
       `SELECT ur.id, ur.reporter_id, ur.report_type, ur.description, ur.status,
-              ur.severity, ur.created_at, u.first_name, u.last_name, u.email
+              ur.severity, ur.created_at, u.first_name, u.last_name, NULL::text AS email
        FROM user_reports ur
        JOIN users u ON ur.reporter_id = u.id
        WHERE ur.reported_user_id = $1

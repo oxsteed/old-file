@@ -1,3 +1,6 @@
+const { userContactRead: contactRead } = require('../security/userContactRead');
+const CONSULTANT_CONTACT = [{ alias: 'users', prefix: 'contact', fields: { email: 'email' }, deleted: 'null' }];
+const CLIENT_CONTACT = [{ alias: 'u', prefix: 'contact', fields: { email: 'client_email' }, deleted: 'null' }];
 const db = require('../db');
 const { isScheduledSessionPaid } = require('../services/consultingPaymentService');
 const { sendEmailOrThrow } = require('../utils/email');
@@ -725,7 +728,7 @@ exports.bookTimeSlot = async (req, res) => {
     setImmediate(async () => {
       try {
         const consultant = await db.query(
-          `SELECT first_name, last_name, email FROM users
+          `SELECT first_name, last_name, ${contactRead.encrypted ? contactRead.projectJoined(CONSULTANT_CONTACT) : 'email'} FROM users
            WHERE id = $1 AND is_active = TRUE AND deleted_at IS NULL`,
           [consultantId]
         );
@@ -773,7 +776,12 @@ exports.bookTimeSlot = async (req, res) => {
         // must not skip the in-app notice, and vice versa. The in-app
         // notice uses its own key so it never dedupes against the
         // row-creation notice.
-        const consultantRow = consultant.rows[0];
+        let consultantRow;
+        try {
+          consultantRow = contactRead.hydrateJoined(consultant.rows[0], CONSULTANT_CONTACT);
+        } catch (contactErr) {
+          logger.warn('Consultant booking email unavailable', { error: contactErr.message, sessionId });
+        }
         if (consultantRow?.email) {
           try {
             const clientName = session.first_name || 'Your client';
@@ -1584,7 +1592,7 @@ exports.listMyConsultantSessions = async (req, res) => {
               css.duration_minutes, css.meeting_link, css.meeting_type, css.timezone, css.status AS scheduled_status,
               cs.status AS session_status, cs.service_tier, cs.business_name,
               TRIM(CONCAT(COALESCE(u.first_name, ''), ' ', COALESCE(u.last_name, ''))) AS client_name,
-              u.email AS client_email,
+              ${contactRead.encrypted ? contactRead.projectJoined(CLIENT_CONTACT) : 'u.email AS client_email'},
               (SELECT COUNT(*) FROM consulting_session_reschedules r
                 WHERE r.scheduled_session_id = css.id AND r.status = 'proposed') AS open_proposals
          FROM consulting_sessions_scheduled css
@@ -1618,7 +1626,7 @@ exports.listMyConsultantSessions = async (req, res) => {
       }
     }
 
-    return res.json(rows.map((row) => ({
+    return res.json(rows.map(row => contactRead.hydrateJoined(row, CLIENT_CONTACT)).map((row) => ({
       ...row,
       open_proposals: Number(row.open_proposals),
       proposals: proposalsBySession[row.scheduled_id] || [],

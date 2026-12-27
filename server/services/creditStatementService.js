@@ -1,4 +1,8 @@
 'use strict';
+const { userContactRead: contactRead } = require('../security/userContactRead');
+const statementOwner=[{alias:'u',prefix:'owner',fields:{email:'owner_email'},deleted:'null'}];
+const statementOwnerProjection=()=>contactRead.encrypted ? `NULLIF(TRIM(CONCAT_WS(' ',u.first_name,u.last_name)),'') AS owner_name, ${contactRead.projectJoined(statementOwner)}` : "COALESCE(NULLIF(TRIM(CONCAT_WS(' ',u.first_name,u.last_name)),''),u.email) AS owner_name";
+const statementOwnerName=row=>contactRead.encrypted ? row.owner_name || contactRead.hydrateJoined(row,statementOwner).owner_email : row.owner_name;
 
 const crypto = require('crypto');
 const pool = require('../db');
@@ -106,11 +110,11 @@ async function buildStatement(client, customerId, options) {
   const period = periodFor(options.from, options.to, new Date(now));
   const restaurant = product === 'restaurant';
   const { rows: [account] } = await client.query(restaurant
-    ? `SELECT a.id, a.currency_code, a.created_at, COALESCE(NULLIF(TRIM(CONCAT_WS(' ',u.first_name,u.last_name)),''),u.email) AS owner_name, r.display_name AS account_label
+    ? `SELECT a.id, a.currency_code, a.created_at, ${statementOwnerProjection()}, r.display_name AS account_label
        FROM food_customer_wallet_accounts a JOIN users u ON u.id = a.customer_id
        JOIN food_restaurants r ON r.id = a.restaurant_id
        WHERE a.customer_id = $1 AND a.restaurant_id = $2 AND a.currency_code = $3`
-    : `SELECT a.id, a.currency_code, a.created_at, COALESCE(NULLIF(TRIM(CONCAT_WS(' ',u.first_name,u.last_name)),''),u.email) AS owner_name, 'OxSteed Credit' AS account_label
+    : `SELECT a.id, a.currency_code, a.created_at, ${statementOwnerProjection()}, 'OxSteed Credit' AS account_label
        FROM oxsteed_credit_accounts a JOIN users u ON u.id = a.customer_id
        WHERE a.customer_id = $1 AND a.account_type = 'customer_wallet' AND a.currency_code = $2`,
   restaurant ? [customerId, restaurantId, currency] : [customerId, currency]);
@@ -176,7 +180,7 @@ async function buildStatement(client, customerId, options) {
   if (holds.length > MAX_ROWS) throw new AppError('Too many pending holds to export completely', 409, 'statement_export_too_large');
   const document = {
     id: crypto.randomUUID(), version: 1, kind: period.kind, product,
-    ownerName: account.owner_name, accountLabel: account.account_label,
+    ownerName: statementOwnerName(account), accountLabel: account.account_label,
     accountReference: `${restaurant ? 'RC' : 'OC'}-••••${String(account.id).slice(-4).padStart(4, '0')}`,
     currencyCode: currency, period: { from: period.from, to: period.to },
     generatedAt: new Date(now).toISOString(), openingBalanceCents, ...activity,

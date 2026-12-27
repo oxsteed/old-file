@@ -1,5 +1,9 @@
 'use strict';
 
+const { userContactRead: contactRead } = require('../security/userContactRead');
+const INVENTORY_AUDIT_CONTACT = [{ alias: 'u', prefix: 'audit_actor', fields: { email: 'actor_email' }, deleted: 'null' }];
+
+
 const pool = require('../db');
 const { safeTimezone, zonedParts } = require('../utils/foodOperatingHours');
 const { AppError } = require('../middleware/errorHandler');
@@ -906,7 +910,7 @@ exports.listAuditEvents = async (req, res, next) => {
     const { rows } = await pool.query(
       `SELECT e.*,
               NULLIF(TRIM(CONCAT(u.first_name, ' ', u.last_name)), '') AS actor_name,
-              u.email AS actor_email
+              ${contactRead.projectJoined(INVENTORY_AUDIT_CONTACT)}
          FROM restaurant_inventory_audit_events e
          LEFT JOIN users u ON u.id = e.actor_user_id
         WHERE ${where.join(' AND ')}
@@ -915,7 +919,7 @@ exports.listAuditEvents = async (req, res, next) => {
       params
     );
 
-    res.json({ events: rows, limit, offset });
+    res.json({ events: rows.map(row => contactRead.hydrateJoined(row, INVENTORY_AUDIT_CONTACT)), limit, offset });
   } catch (error) { next(error); }
 };
 

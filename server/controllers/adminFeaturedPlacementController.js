@@ -21,6 +21,8 @@
  * decided_at / decision_note. Logs carry IDs only, never PII.
  */
 
+const { userContactRead } = require('../security/userContactRead');
+const REQUEST_CONTACT = [{alias:'u',prefix:'requester',fields:{email:'requester_email'},deleted:'null'}];
 const pool = require('../db');
 const logger = require('../utils/logger');
 const AppError = require('../utils/appError');
@@ -168,7 +170,7 @@ exports.listRequests = async (req, res) => {
             r.source, r.status, r.created_at, r.updated_at, r.decided_by_id,
             r.decided_at, r.decision_note, r.featured_restaurant_id,
             b.business_name,
-            u.email AS requester_email
+            ${userContactRead.projectJoined(REQUEST_CONTACT)}
        FROM business_featured_placement_requests r
        JOIN businesses b ON b.id = r.business_id
        LEFT JOIN users u ON u.id = r.requested_by_id
@@ -182,7 +184,7 @@ exports.listRequests = async (req, res) => {
   const restaurantsByBusiness = await loadRestaurantsByBusiness(businessIds);
 
   res.json({
-    items: rows.map((row) => formatRequest(row, restaurantsByBusiness)),
+    items: rows.map((row) => formatRequest(userContactRead.hydrateJoined(row, REQUEST_CONTACT), restaurantsByBusiness)),
     limit,
     offset,
     status: rawStatus,

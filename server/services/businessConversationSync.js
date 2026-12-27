@@ -1,4 +1,6 @@
 'use strict';
+const {userContactRead:contactRead}=require('../security/userContactRead');
+const SENDER_CONTACT=[{alias:'u',prefix:'sender',fields:{email:'sender_email'},deleted:'null'}];
 
 /**
  * server/services/businessConversationSync.js
@@ -361,7 +363,7 @@ async function mirrorLegacyMessage({ legacyConversationId, businessId = null, me
       `SELECT bc.id AS business_conversation_id,
               c.customer_id,
               c.helper_id,
-              u.email AS sender_email
+              ${contactRead.projectJoined(SENDER_CONTACT)}
          FROM business_conversations bc
          JOIN conversations c ON c.id = bc.legacy_conversation_id
          LEFT JOIN users u ON u.id = $3
@@ -369,7 +371,7 @@ async function mirrorLegacyMessage({ legacyConversationId, businessId = null, me
         LIMIT 1`,
       [legacyConversationId, businessId, message.sender_id],
     );
-    const link = rows[0];
+    const link = contactRead.hydrateJoined(rows[0],SENDER_CONTACT);
     if (!link) return null;
 
     return mirrorMessage({

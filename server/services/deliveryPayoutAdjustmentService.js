@@ -1,5 +1,9 @@
 'use strict';
 
+const { userContactRead: contactRead } = require('../security/userContactRead');
+const ADJUSTING_STAFF_CONTACT = [{ alias: 'u', prefix: 'adjuster', fields: { email: 'adjusted_by_email' }, deleted: 'null' }];
+
+
 // Group 9 Slice F (item 493): payout adjustment explanations.
 //
 // The payout lifecycle accepted an ops note on approve/void/mark-paid
@@ -85,13 +89,13 @@ async function adjustPayout(client, payoutId, actorUserId, newPayoutCents, reaso
 
 async function listPayoutAdjustments(db, payoutId) {
   const { rows } = await db.query(
-    `SELECT a.*, u.email AS adjusted_by_email, u.first_name, u.last_name
+    `SELECT a.*, ${contactRead.projectJoined(ADJUSTING_STAFF_CONTACT)}, u.first_name, u.last_name
        FROM delivery_payout_adjustments a
        LEFT JOIN users u ON u.id = a.adjusted_by_user_id
       WHERE a.payout_id = $1 ORDER BY a.created_at DESC, a.id DESC`,
     [payoutId],
   );
-  return rows;
+  return rows.map(row => contactRead.hydrateJoined(row, ADJUSTING_STAFF_CONTACT));
 }
 
 // Attachments for the payout list reads: one query per list, keyed by
@@ -102,7 +106,7 @@ async function listAdjustmentsForPayouts(db, payoutIds, { includeInternalEmail =
   // D-7: the adjusting staff member's email is internal; only the operations
   // reads opt in. The driver history gets the name, never the address.
   const { rows } = await db.query(
-    `SELECT a.*, ${includeInternalEmail ? 'u.email' : 'NULL::text'} AS adjusted_by_email, u.first_name, u.last_name
+    `SELECT a.*, ${includeInternalEmail ? contactRead.projectJoined(ADJUSTING_STAFF_CONTACT) : 'NULL::text AS adjusted_by_email'}, u.first_name, u.last_name
        FROM delivery_payout_adjustments a
        LEFT JOIN users u ON u.id = a.adjusted_by_user_id
       WHERE a.payout_id = ANY($1::bigint[])
@@ -110,7 +114,8 @@ async function listAdjustmentsForPayouts(db, payoutIds, { includeInternalEmail =
     [payoutIds],
   );
   const byPayout = new Map();
-  for (const row of rows) {
+  for (const raw of rows) {
+    const row = includeInternalEmail ? contactRead.hydrateJoined(raw, ADJUSTING_STAFF_CONTACT) : raw;
     if (!byPayout.has(String(row.payout_id))) byPayout.set(String(row.payout_id), []);
     byPayout.get(String(row.payout_id)).push(row);
   }

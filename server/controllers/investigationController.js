@@ -13,6 +13,7 @@
  * No grant (and not super-admin) -> 403, fail closed.
  */
 
+const { userContactRead } = require('../security/userContactRead');
 const db = require('../db');
 const logger = require('../utils/logger');
 const {
@@ -134,7 +135,7 @@ exports.readInvestigationProfile = async (req, res, next) => {
     }
 
     const { rows } = await db.query(
-      `SELECT ${INVESTIGATION_COLUMNS.join(', ')}
+      `SELECT ${userContactRead.encrypted ? [...INVESTIGATION_COLUMNS.filter(c => c !== 'u.email' && c !== 'u.phone'), userContactRead.project(['email','phone'],'u')].join(', ') : INVESTIGATION_COLUMNS.join(', ')}
          FROM users u
         WHERE u.id = $1 AND u.deleted_at IS NULL`,
       [userId]
@@ -150,7 +151,7 @@ exports.readInvestigationProfile = async (req, res, next) => {
       req,
     });
 
-    return res.json({ user: rows[0], grant: grant ? { id: grant.id, purpose: grant.purpose, expires_at: grant.expires_at } : null });
+    return res.json({ user: userContactRead.hydrate(rows[0],['email','phone']), grant: grant ? { id: grant.id, purpose: grant.purpose, expires_at: grant.expires_at } : null });
   } catch (err) {
     logger.error('readInvestigationProfile error', { err: err.message });
     return next(err);

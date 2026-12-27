@@ -5966,6 +5966,7 @@
   },
   "adminUsers": {
     "list": {
+      "exactContactSearchPlaceholder": "Nom ou ID, e-mail ou téléphone complet",
       "allVerified": "Tous vérifiés"
     }
   },
@@ -9307,6 +9308,12 @@
   "businessRoleDashboard": {
     "pendingWorkspaces": "Espaces de travail en attente",
     "pendingWorkspacesHint": "Ces adhésions sont en attente. Consultez leur statut dans le Centre d’affaires ; elles ne donnent pas encore accès aux espaces de travail."
+  },
+  "adminMessages": {
+    "exactContactSearchPlaceholder": "Nom ou ID, e-mail complet"
+  },
+  "adminSearch": {
+    "exactContactSearchPlaceholder": "Rechercher un texte ou ID, e-mail ou téléphone complet"
   },
   "privacyErasureVerify": {
     "title": "Vérifier une demande de suppression de données",

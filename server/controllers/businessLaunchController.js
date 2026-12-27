@@ -1,3 +1,6 @@
+const {userContactRead:contactRead}=require('../security/userContactRead');
+const ASSIGNED_CONTACT=[{alias:'cu',prefix:'consultant',fields:{email:'consultant_email'},deleted:'null'}];
+const MATCH_CONTACT=[{alias:'u',prefix:'consultant',fields:{email:'email'},deleted:'null'}];
 const db = require('../db');
 const logger = require('../utils/logger');
 const { maskEmail } = require('../utils/directQuote');
@@ -489,7 +492,7 @@ async function getBusinessLaunchRequest(req, res) {
          cr.*,
          cu.first_name AS consultant_first_name,
          cu.last_name AS consultant_last_name,
-         cu.email AS consultant_email,
+         ${contactRead.projectJoined(ASSIGNED_CONTACT)},
          cp.headline AS consultant_headline,
          cp.home_country AS consultant_home_country,
          cp.home_region AS consultant_home_region,
@@ -508,7 +511,7 @@ async function getBusinessLaunchRequest(req, res) {
       return res.status(404).json({ error: 'Request not found' });
     }
 
-    return res.json(result.rows[0]);
+    return res.json(contactRead.hydrateJoined(result.rows[0],ASSIGNED_CONTACT));
   } catch (err) {
     logger.error('Error fetching business launch request', { id, err });
     return res.status(500).json({ error: 'Failed to fetch request' });
@@ -526,7 +529,7 @@ async function getMatchedConsultants(req, res) {
          p.user_id,
          u.first_name,
          u.last_name,
-         u.email,
+         ${contactRead.encrypted?contactRead.projectJoined(MATCH_CONTACT):'u.email'},
          p.headline,
          p.bio,
          p.home_country,
@@ -600,7 +603,7 @@ async function getMatchedConsultants(req, res) {
     } else {
       consultants = consultants.slice(0, 40);
     }
-    return res.json({ consultants });
+    return res.json({ consultants:consultants.map(row=>contactRead.hydrateJoined(row,MATCH_CONTACT)) });
   } catch (err) {
     logger.error('Error fetching matched consultants', { err });
     return res.status(500).json({ error: 'Failed to fetch consultants' });

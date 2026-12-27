@@ -1,4 +1,6 @@
 'use strict';
+const { userContactRead: contactRead } = require('../security/userContactRead');
+const helperContact=[{alias:'u',prefix:'owner',fields:{email:'owner_email'},deleted:'null'}];
 
 /**
  * settlementStatementService — product adapters for settlement/earnings
@@ -331,7 +333,7 @@ async function buildRestaurantSettlement(client, { restaurantId, currency, perio
 // Financial writes stay in the existing services.
 async function buildHelperEarnings(client, { helperId, currency, period, now, requesterId, maxRows = MAX_ROWS }) {
   const { rows: [user] } = await client.query(
-    `SELECT id, created_at, COALESCE(NULLIF(TRIM(CONCAT_WS(' ', first_name, last_name)), ''), email) AS owner_name FROM users WHERE id = $1`, [helperId]);
+    `SELECT ${contactRead.encrypted ? `u.id, u.created_at, NULLIF(TRIM(CONCAT_WS(' ', u.first_name, u.last_name)), '') AS owner_name, ${contactRead.projectJoined(helperContact)} FROM users u WHERE u.id = $1` : "id, created_at, COALESCE(NULLIF(TRIM(CONCAT_WS(' ', first_name, last_name)), ''), email) AS owner_name FROM users WHERE id = $1"}`, [helperId]);
   if (!user) throw new AppError('Statement account not found', 404, 'statement_account_not_found');
   if (period.to < isoDateOnly(user.created_at)) throw new AppError('Statement period precedes this account', 400, 'statement_before_account');
   const history = await financialHistory.readSourceHistory(client, 'helper_job', helperId, currency, maxRows);
@@ -359,7 +361,7 @@ async function buildHelperEarnings(client, { helperId, currency, period, now, re
   const attachPayment = row => ({ ...row, payment: paymentByJob.get(row.jobId) || null });
   const document = {
     id: crypto.randomUUID(), version: 2, kind: period.kind, product: 'helper_earnings',
-    helperId: String(helperId), ownerName: String(user.owner_name || ''), accountLabel: 'Helper earnings',
+    helperId: String(helperId), ownerName: String(user.owner_name || (contactRead.encrypted ? contactRead.hydrateJoined(user,helperContact).owner_email : '') || ''), accountLabel: 'Helper earnings',
     accountReference: `HE-••••${String(helperId).replace(/-/g, '').slice(-4).padStart(4, '0')}`,
     currencyCode: currency, period: { from: period.from, to: period.to },
     generatedAt: new Date(now).toISOString(), generatedBy: String(requesterId), ...projection,

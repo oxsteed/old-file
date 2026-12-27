@@ -1,5 +1,14 @@
 'use strict';
 
+const { userContactRead: contactRead } = require('../security/userContactRead');
+const PAYROLL_STAFF_CONTACT = [{ alias: 'u', prefix: 'staff', fields: { email: 'staff_contact_email' }, deleted: 'null' }];
+function payrollStaffName(raw, field = 'name') {
+  if (!raw || !contactRead.encrypted) return raw;
+  const { staff_contact_email, ...row } = contactRead.hydrateJoined(raw, PAYROLL_STAFF_CONTACT);
+  if (row[field] == null) row[field] = staff_contact_email;
+  return row;
+}
+
 /**
  * restaurantPayrollService — pay, tips and labor data foundation for
  * restaurants (staff review S-04 / S-15 / S-16 / S-20).
@@ -389,8 +398,8 @@ async function listPendingCashTipsForReview(restaurantId, fromDate, toDate) {
             -- display_name_preference: that column is an enum
             -- ('first_name' | 'full_name' | 'business_name'), so a bare
             -- COALESCE on it renders the literal 'first_name'.
-            COALESCE(NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), ''),
-                     u.email) AS staff_name
+            ${contactRead.encrypted ? `NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), '') AS staff_name, ${contactRead.projectJoined(PAYROLL_STAFF_CONTACT)}` : `COALESCE(NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), ''),
+                     u.email) AS staff_name`}
        FROM restaurant_declared_cash_tips d
        LEFT JOIN users u ON u.id = d.staff_user_id
       WHERE d.restaurant_id = $1 AND d.status = 'pending'
@@ -398,7 +407,7 @@ async function listPendingCashTipsForReview(restaurantId, fromDate, toDate) {
       ORDER BY d.business_date DESC, d.id DESC`,
     [restaurantId, fromDate, toDate]
   );
-  return rows;
+  return rows.map(row => payrollStaffName(row, 'staff_name'));
 }
 
 // Manager review of a self-declared cash tip. Only a pending row can
@@ -462,8 +471,8 @@ async function getRoster(businessId, locationIds = null, restaurantId = null, us
   if (userId != null) params.push(userId);
   const { rows } = await pool.query(
     `SELECT bm.member_id AS user_id,
-            COALESCE(NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), ''),
-                     u.email) AS name,
+            ${contactRead.encrypted ? `NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), '') AS name, ${contactRead.projectJoined(PAYROLL_STAFF_CONTACT)}` : `COALESCE(NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), ''),
+                     u.email) AS name`},
             bm.role AS membership_role,
             bm.job_role,
             -- Wage of record (951) wins; otherwise the hourly pay rate
@@ -483,8 +492,8 @@ async function getRoster(businessId, locationIds = null, restaurantId = null, us
       WHERE bm.business_id = $1 AND bm.status = 'active' AND bm.member_id IS NOT NULL${locationIds === null ? '' : ` AND EXISTS (SELECT 1 FROM restaurant_location_memberships lm2 WHERE lm2.membership_id=bm.id AND lm2.restaurant_id=$3 AND lm2.status='active' AND lm2.location_id=ANY($2::bigint[]))`}${userParam == null ? '' : ` AND bm.member_id = $${userParam}`}
      UNION ALL
      SELECT b.user_id AS user_id,
-            COALESCE(NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), ''),
-                     u.email) AS name,
+            ${contactRead.encrypted ? `NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), '') AS name, ${contactRead.projectJoined(PAYROLL_STAFF_CONTACT)}` : `COALESCE(NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), ''),
+                     u.email) AS name`},
             'owner' AS membership_role,
             NULL AS job_role,
             NULL AS hourly_wage_cents
@@ -493,7 +502,7 @@ async function getRoster(businessId, locationIds = null, restaurantId = null, us
       WHERE b.id = $1${locationIds === null ? '' : ' AND FALSE'}${userParam == null ? '' : ` AND b.user_id = $${userParam}`}`,
     params
   );
-  return rows;
+  return rows.map(row => payrollStaffName(row));
 }
 
 const DEFAULT_LABOR_POLICY = Object.freeze({
@@ -2972,11 +2981,13 @@ async function applyCarryForward(client, targetPayRunId, items) {
   const userIds = [...new Set(lines.map((line) => String(line.staff_user_id)).filter(Boolean))];
   if (userIds.length) {
     const { rows } = await client.query(
-      `SELECT id, COALESCE(NULLIF(TRIM(COALESCE(first_name, '') || ' ' || COALESCE(last_name, '')), ''), email) AS name
+      contactRead.encrypted
+        ? `SELECT u.id, NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), '') AS name, ${contactRead.projectJoined(PAYROLL_STAFF_CONTACT)} FROM users u WHERE u.id = ANY($1::uuid[])`
+        : `SELECT id, COALESCE(NULLIF(TRIM(COALESCE(first_name, '') || ' ' || COALESCE(last_name, '')), ''), email) AS name
          FROM users WHERE id = ANY($1::uuid[])`,
       [userIds]
     ).catch(() => ({ rows: [] }));
-    const names = new Map(rows.map((row) => [String(row.id), row.name]));
+    const names = new Map(rows.map(raw => payrollStaffName(raw)).map((row) => [String(row.id), row.name]));
     for (const line of lines) line.staff_label = names.get(String(line.staff_user_id)) || null;
   }
   for (const line of lines) {
