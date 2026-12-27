@@ -385,7 +385,7 @@
     "wildcardHint": true
   },
   "controllers/discoverController.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -465,7 +465,7 @@
     "wildcardHint": false
   },
   "controllers/householdController.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -565,7 +565,7 @@
     "wildcardHint": true
   },
   "controllers/loyaltyTiersController.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -585,7 +585,7 @@
     "wildcardHint": true
   },
   "controllers/mediaAdminController.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -595,7 +595,7 @@
     "wildcardHint": false
   },
   "controllers/mediaController.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -640,7 +640,7 @@
     "wildcardHint": true
   },
   "controllers/moderationController.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -755,7 +755,7 @@
     "wildcardHint": true
   },
   "controllers/referralController.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -865,7 +865,7 @@
     "wildcardHint": true
   },
   "controllers/reviewsController.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": true,
     "wildcardHint": false
   },
@@ -875,22 +875,22 @@
     "wildcardHint": true
   },
   "controllers/safetyController.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
   "controllers/satisfactionSurveyController.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": true,
     "wildcardHint": true
   },
   "controllers/sharedCartsController.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
   "controllers/shoppingCartsController.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -1010,7 +1010,7 @@
     "wildcardHint": false
   },
   "controllers/userReportController.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -2115,7 +2115,7 @@
     "wildcardHint": true
   },
   "services/householdDelegationService.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -2285,7 +2285,7 @@
     "wildcardHint": false
   },
   "services/mediaCreatorNotificationService.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -2410,7 +2410,7 @@
     "wildcardHint": false
   },
   "services/pooledOrderService.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -2555,7 +2555,7 @@
     "wildcardHint": true
   },
   "services/safetySOSService.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": true,
     "wildcardHint": true
   },
