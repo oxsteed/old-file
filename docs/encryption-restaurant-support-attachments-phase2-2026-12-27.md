@@ -21,4 +21,4 @@ This is a bounded additive uploads-purpose shadow for `restaurant_support_case_a
 
 ## Verification
 
-Synthetic only, real controller/crypto/queue/DB schema and actual browser fixture. The optional disposable PostgreSQL WASM test applies real attachment/queue/shadow migrations twice, checks constraints, staged dual-object write, commit-ack vs rollback and exact queue/audited retention, archived backfill/read denial and URL-only block, current source and correct cipher check. Existing protected server/client checks and real storage deployment still required; no actual storage requests or production proof. 
+Synthetic only, real controller/crypto/queue/DB schema and actual browser fixture. The optional disposable PostgreSQL WASM test applies real attachment/queue/shadow migrations twice, checks constraints, staged dual-object write, commit-ack vs rollback and exact queue/audited retention, archived backfill/read denial and URL-only block, current source and correct cipher check. Existing protected server/client checks and real storage deployment still required; no actual storage requests or production proof.
