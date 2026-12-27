@@ -159,27 +159,48 @@ function encryptEmbedding(vector, tenantId = null) {
     keyVersion: activeEmbeddingKeyVersion(),
   };
 }
+// Persisted Verify envelopes and PIN fields use canonical *standard*
+// base64, not a decoder's permissive alternate alphabets or pad aliases.
+function canonicalBase64(value, expectedBytes, maxBytes = expectedBytes) {
+  if (typeof value !== 'string' || !value.length
+      || (maxBytes !== undefined && value.length > 4 * Math.ceil(maxBytes / 3))
+      || !/^[A-Za-z0-9+/]+={0,2}$/.test(value)) throw new Error('Invalid stored encoding');
+  const bytes = Buffer.from(value, 'base64');
+  if (bytes.toString('base64') !== value
+      || (expectedBytes !== undefined && bytes.length !== expectedBytes)
+      || (maxBytes !== undefined && bytes.length > maxBytes)) throw new Error('Invalid stored encoding');
+  return bytes;
+}
 function decryptEmbedding(row, tenantId = null, derivedKey = null) {
   // A template that cannot be read (wrong or rotated key, corrupted
   // row) is an operator configuration failure, not a caller error
   // and never a clear verdict: fail closed 503 everywhere, including
   // the dedup-review rescan, instead of leaking a raw crypto 500.
   const key = derivedKey || scopeKey(tenantId, row.key_version ?? row.keyVersion ?? 1);
-  let plain;
   try {
-    const decipher = crypto.createDecipheriv(
-      'aes-256-gcm', key, Buffer.from(row.iv, 'base64'));
-    decipher.setAuthTag(Buffer.from(row.auth_tag || row.authTag, 'base64'));
-    plain = Buffer.concat([
-      decipher.update(Buffer.from(row.ciphertext, 'base64')), decipher.final(),
-    ]);
+    const iv = canonicalBase64(row.iv, 12);
+    // Database rows use snake_case; the writer's direct return uses
+    // camelCase. Present conflicting representations are not a fallback.
+    const snake = Object.hasOwn(row, 'auth_tag');
+    if (snake && Object.hasOwn(row, 'authTag') && row.auth_tag !== row.authTag) throw new Error('Invalid stored envelope');
+    const tag = canonicalBase64(snake ? row.auth_tag : row.authTag, 16);
+    const ciphertext = canonicalBase64(row.ciphertext, undefined, 4096 * 4);
+    // These bounds match the writer and existing dimensions constraint.
+    // A corrupted authenticated shape must not become a clear verdict.
+    if (ciphertext.length < 8 * 4 || ciphertext.length % 4 !== 0
+        || (row.dimensions !== undefined && row.dimensions !== ciphertext.length / 4)) {
+      throw new Error('Invalid stored envelope');
+    }
+    const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv, { authTagLength: 16 });
+    decipher.setAuthTag(tag);
+    const plain = Buffer.concat([decipher.update(ciphertext), decipher.final()]);
+    const copy = new Float32Array(plain.length / 4);
+    copy.set(new Float32Array(plain.buffer, plain.byteOffset, plain.length / 4));
+    return copy;
   } catch {
     fail('Stored face templates cannot be read with the configured key',
       'verify_embedding_unreadable', 503);
   }
-  const copy = new Float32Array(plain.length / 4);
-  copy.set(new Float32Array(plain.buffer, plain.byteOffset, plain.length / 4));
-  return copy;
 }
 function cosineSimilarity(a, b) {
   if (!a || !b || a.length !== b.length || a.length === 0) return null;
@@ -397,12 +418,16 @@ function hashPin(pin) {
   return `scrypt:${salt.toString('base64')}:${hash.toString('base64')}`;
 }
 function verifyPin(pin, stored) {
-  const parts = String(stored || '').split(':');
+  if (typeof stored !== 'string' || stored.length !== 76) return false;
+  const parts = stored.split(':');
   if (parts.length !== 3 || parts[0] !== 'scrypt') return false;
   try {
-    const expected = Buffer.from(parts[2], 'base64');
-    const given = crypto.scryptSync(String(pin), Buffer.from(parts[1], 'base64'), expected.length);
-    return given.length === expected.length && crypto.timingSafeEqual(given, expected);
+    // The writer always emits a 16-byte salt and a 32-byte scrypt hash.
+    // Never derive a verifier length from untrusted stored material.
+    const salt = canonicalBase64(parts[1], 16);
+    const expected = canonicalBase64(parts[2], 32);
+    const given = crypto.scryptSync(String(pin), salt, 32);
+    return crypto.timingSafeEqual(given, expected);
   } catch { return false; }
 }
 
