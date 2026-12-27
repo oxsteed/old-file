@@ -41,6 +41,7 @@ jest.mock('../controllers/legalDocumentsController', () => ({
 }));
 jest.mock('../controllers/ccpaController', () => ({
   createCCPARequest: jest.fn(),
+  verifyCCPAErasureRequest: jest.fn(),
   listCCPARequests: jest.fn(),
   getCCPARequest: jest.fn(),
   bulkMarkCCPACompleted: jest.fn(),
