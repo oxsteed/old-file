@@ -1,5 +1,7 @@
 'use strict';
 
+const { userContactRead } = require('../security/userContactRead');
+const REPORTER_CONTACT = [{ alias: 'r', prefix: 'reporter', fields: { email: 'reporter_email' }, deleted: 'null' }];
 const pool = require('../db');
 const logger = require('../utils/logger');
 
@@ -83,7 +85,7 @@ exports.listContentFlags = async (req, res) => {
       `SELECT q.id, q.type, q.target_id, q.target_type, q.reason, q.status,
               q.priority, q.resolution, q.created_at, q.updated_at, q.resolved_at,
               r.first_name AS reporter_first, r.last_name AS reporter_last,
-              r.email AS reporter_email,
+              ${userContactRead.projectJoined(REPORTER_CONTACT)},
               s.first_name AS resolver_first, s.last_name AS resolver_last
          FROM moderation_queue q
          LEFT JOIN users r ON r.id = q.reported_by
@@ -100,7 +102,7 @@ exports.listContentFlags = async (req, res) => {
       `SELECT COUNT(*)::int AS total FROM moderation_queue WHERE status = $1`,
       [status]
     );
-    return res.json({ flags: rows, total, page, limit });
+    return res.json({ flags: rows.map(row => userContactRead.hydrateJoined(row, REPORTER_CONTACT)), total, page, limit });
   } catch (err) {
     logger.error('listContentFlags error', { err });
     return res.status(500).json({ error: 'Failed to fetch moderation flags.' });
