@@ -208,7 +208,7 @@ exports.checkrWebhook = async (req, res, next) => {
           const notificationType = passed ? 'background_check_passed' : 'background_check_failed';
           const localized = tNotif(notificationType, userLang);
           notification = {
-            userId, type: notificationType, title: localized.title, body: localized.body,
+            userId, passed, title: localized.title, body: localized.body,
             action_url: passed ? '/helper-dashboard' : '/settings',
             idempotencyKey: `checkr-report:${reportId}`,
           };
@@ -221,7 +221,14 @@ exports.checkrWebhook = async (req, res, next) => {
       return { notification };
     }, 'checkr_webhook');
     if (outcome.duplicate) return res.json({ received: true, duplicate: true });
-    if (outcome.notification) await sendNotification(outcome.notification);
+    if (outcome.notification) await sendNotification({
+      userId: outcome.notification.userId,
+      type: outcome.notification.passed ? 'background_check_passed' : 'background_check_failed',
+      title: outcome.notification.title,
+      body: outcome.notification.body,
+      action_url: outcome.notification.action_url,
+      idempotencyKey: outcome.notification.idempotencyKey,
+    });
 
     res.json({ received: true });
   } catch (err) {
