@@ -78,6 +78,29 @@ describe('deployment release identity wiring', () => {
     expect(compose).toContain('TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-2}');
   });
 
+  test('passes the optional blind-index root only at app runtime; unset retains legacy lookups', () => {
+    const compose = fs.readFileSync(path.join(repositoryRoot, 'docker-compose.coolify.yml'), 'utf8');
+    const dockerfile = fs.readFileSync(path.join(repositoryRoot, 'Dockerfile'), 'utf8');
+    const { blindIndex, blindIndexKeySource } = require('../utils/blindIndex');
+    const legacy = { ENCRYPTION_KEY: 'a'.repeat(64) };
+    const unset = { ...legacy, OXSTEED_BLIND_INDEX_KEY: '' };
+    const dedicated = { ...legacy, OXSTEED_BLIND_INDEX_KEY: 'b'.repeat(64) };
+    expect(compose).toContain('OXSTEED_BLIND_INDEX_KEY: ${OXSTEED_BLIND_INDEX_KEY:-}');
+    expect(dockerfile).not.toMatch(/(?:ARG|ENV)\s+OXSTEED_BLIND_INDEX_KEY\b/);
+    expect(blindIndexKeySource(unset)).toBe('derived-from-encryption-key');
+    expect(blindIndexKeySource(dedicated)).toBe('dedicated');
+    for (const [purpose, kind, synthetic] of [
+      ['contact-email', 'email', 'fixture@example.invalid'],
+      ['contact-phone', 'phone', '+15550100000'],
+      ['identity-tax', 'identifier', 'FIXTURE'],
+      ['vehicle-plate', 'identifier', 'FIXTURE'],
+      ['background', 'opaque_id', 'fixture'],
+    ]) {
+      expect(blindIndex(purpose, kind, synthetic, unset)).toBe(blindIndex(purpose, kind, synthetic, legacy));
+      expect(blindIndex(purpose, kind, synthetic, dedicated)).not.toBe(blindIndex(purpose, kind, synthetic, legacy));
+    }
+  });
+
   test('keeps the malware scanner private and persistent in the Coolify deployment', () => {
     const compose = fs.readFileSync(path.join(repositoryRoot, 'docker-compose.coolify.yml'), 'utf8');
 

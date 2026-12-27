@@ -153,7 +153,7 @@ if(args[3]==='fixture-coolify-db'){
  if(env.FIXTURE_FAIL==='empty_sql')process.exit(0);
  run(pg('pg_dumpall'),[...common,'--clean','--if-exists','--no-role-passwords']);
 }
-if(args[3]==='fixture-coolify'){
+if(args[3]==='--user'&&args[4]==='0'&&args[5]==='fixture-coolify'&&args.slice(6).join(' ')==='tar -cf - -C /var/www/html .env storage/app'){
  record('config');
  if(env.FIXTURE_FAIL==='bad_tar'){process.stdout.write('synthetic corrupt tar');process.exit(0);}
  run('tar',['-cf','-','-C',path.join(root,'config'),'.env','storage/app']);
