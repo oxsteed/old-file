@@ -101,6 +101,10 @@ const ENCRYPTED_COLUMNS = new Set([
  * "schema.table.column": [class, protection, note]
  */
 const OVERRIDES = {
+  'public.user_legal_acceptances.signature_first_name_encrypted': ['S2', 'encrypted', 'Staged v2 identity envelope for exact independent nullable signature evidence; row/subject/document/version bound; source OFF pending audit and schema proof.'],
+  'public.user_legal_acceptances.signature_last_name_encrypted': ['S2', 'encrypted', 'Staged v2 identity envelope for exact independent nullable signature evidence; row/subject/document/version bound; source OFF pending audit and schema proof.'],
+  'public.user_legal_acceptances.first_name_encrypted': ['S3', 'encrypted', 'Staged v2 identity envelope for exact independent nullable signature evidence; row/subject/document/version bound; source OFF pending audit and schema proof.'],
+  'public.user_legal_acceptances.last_name_encrypted': ['S3', 'encrypted', 'Staged v2 identity envelope for exact independent nullable signature evidence; row/subject/document/version bound; source OFF pending audit and schema proof.'],
   'public.ccpa_data_requests.erasure_verified_subject_id': ['O1', 'plaintext-justified', 'Immutable operational subject UUID for exact authorized erasure request and job binding after user foreign key is nulled; no contact, identity document or credential.'],
   'public.ccpa_data_requests.erasure_verified_at': ['O1', 'plaintext-justified', 'Operational timestamp of successful subject reauthentication for erasure audit; no secret or user content.'],
   'public.ccpa_data_requests.erasure_verification_method': ['O1', 'plaintext-justified', 'Check-constrained closed service-owned account_reauth proof method; no credential or identity evidence stored.'],

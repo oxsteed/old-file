@@ -10,17 +10,17 @@
   ],
   "summary": {
    "tables": 1679,
-   "columns": 20758,
+   "columns": 20762,
    "jsonbColumns": 550,
    "byClass": {
     "O1": 14832,
     "S1": 332,
-    "S3": 4501,
-    "S2": 1093
+    "S3": 4503,
+    "S2": 1095
    },
    "byProtection": {
     "plaintext-justified": 14832,
-    "encrypted": 47,
+    "encrypted": 51,
     "plaintext-debt": 5613,
     "hashed": 263,
     "never-stored": 3
@@ -111470,6 +111470,11 @@
     "plaintext-debt",
     "phase2-personal: field-encrypt, blind index for search"
    ],
+   "first_name_encrypted": [
+    "S3",
+    "encrypted",
+    "Staged v2 identity envelope for exact independent nullable signature evidence; row/subject/document/version bound; source OFF pending audit and schema proof."
+   ],
    "id": [
     "O1",
     "plaintext-justified",
@@ -111485,15 +111490,30 @@
     "plaintext-debt",
     "phase2-personal: field-encrypt, blind index for search"
    ],
+   "last_name_encrypted": [
+    "S3",
+    "encrypted",
+    "Staged v2 identity envelope for exact independent nullable signature evidence; row/subject/document/version bound; source OFF pending audit and schema proof."
+   ],
    "signature_first_name": [
     "S2",
     "plaintext-debt",
     "phase2-identity-tax: field-encrypt per spec section 6"
    ],
+   "signature_first_name_encrypted": [
+    "S2",
+    "encrypted",
+    "Staged v2 identity envelope for exact independent nullable signature evidence; row/subject/document/version bound; source OFF pending audit and schema proof."
+   ],
    "signature_last_name": [
     "S2",
     "plaintext-debt",
     "phase2-identity-tax: field-encrypt per spec section 6"
+   ],
+   "signature_last_name_encrypted": [
+    "S2",
+    "encrypted",
+    "Staged v2 identity envelope for exact independent nullable signature evidence; row/subject/document/version bound; source OFF pending audit and schema proof."
    ],
    "signature_timestamp": [
     "O1",
