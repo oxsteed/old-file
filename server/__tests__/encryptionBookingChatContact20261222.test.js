@@ -48,7 +48,7 @@ describe('booking links (D-2860)', () => {
     }
     const registry = JSON.parse(read('security/dataClassificationRegistry.json'));
     expect(registry.header.summary.byProtection['plaintext-debt']).toBe(5613); // 5612 after One Case Phase 4, plus guest chat attachments
-    expect(registry.header.summary.byProtection.hashed).toBe(263); // +1 job_creation_requests.request_hash; no added plaintext debt
+    expect(registry.header.summary.byProtection.hashed).toBe(264); // +1 job request hash, +1 background candidate blind index; no added plaintext debt
     expect(registry.header.summary.byProtection.encrypted).toBe(50); // +4 Local Economy, +2 users contact leg 1, +3 staged background identifiers
   });
 
