@@ -430,7 +430,7 @@
     "wildcardHint": true
   },
   "controllers/franchiseController.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
