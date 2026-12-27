@@ -9,18 +9,18 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1705,
-   "columns": 20913,
+   "tables": 1706,
+   "columns": 20918,
    "jsonbColumns": 553,
    "byClass": {
-    "O1": 14926,
+    "O1": 14930,
     "S1": 340,
     "S3": 4508,
-    "S2": 1139
+    "S2": 1140
    },
    "byProtection": {
-    "plaintext-justified": 14926,
-    "encrypted": 104,
+    "plaintext-justified": 14930,
+    "encrypted": 105,
     "plaintext-debt": 5613,
     "hashed": 267,
     "never-stored": 3
@@ -53470,6 +53470,33 @@
     "O1",
     "plaintext-justified",
     "Workflow status/enum needed for state machines and filtering; not user content."
+   ]
+  },
+  "public.guest_inbound_body_envelopes": {
+   "encryption_version": [
+    "O1",
+    "plaintext-justified",
+    "Operational envelope version."
+   ],
+   "message_encrypted": [
+    "S2",
+    "encrypted",
+    "Staged explicit messaging DEK exact nullable inbound body bound to session, client key, presence; original retained."
+   ],
+   "message_present": [
+    "O1",
+    "plaintext-justified",
+    "Authenticated operational nonnull marker retains legacy unread-count semantics, including empty string."
+   ],
+   "session_id": [
+    "O1",
+    "plaintext-justified",
+    "Existing immutable guest session FK for exact inbound body scope."
+   ],
+   "updated_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational shadow verification/rotation timestamp."
    ]
   },
   "public.guest_profile_chat_inbound": {

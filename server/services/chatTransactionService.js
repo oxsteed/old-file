@@ -1,6 +1,7 @@
 // Transaction-safe helper for guest chat operations
 const pool = require('../db');
 const logger = require('../utils/logger');
+const inboundEncryption=require('../security/guestInboundBodyEncryption');
 
 /**
  * Execute a chat operation with proper transaction handling and rollback
@@ -108,7 +109,7 @@ async function updateSessionStatus(
     `UPDATE guest_profile_chat_inbound
      SET ${setClause}
      WHERE id = $1
-     RETURNING *`,
+     RETURNING ${inboundEncryption.READ_GUEST_INBOUND_BODY?'id,helper_id,business_id,session_status,last_activity_at':'*'}`,
     values
   );
 

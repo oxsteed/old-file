@@ -4,6 +4,7 @@ const {userContactRead: contactRead}=require('../security/userContactRead');
 const PARTICIPANTS=[{alias:'cu',prefix:'customer',fields:{email:'customer_email'},deleted:'null'},{alias:'hu',prefix:'helper',fields:{email:'helper_email'},deleted:'null'}];
 const SENDER=[{alias:'u',prefix:'sender',fields:{email:'sender_email'},deleted:'null'}];
 const guestMessageEncryption = require('../security/guestProfileMessageEncryption');
+const inboundEncryption=require('../security/guestInboundBodyEncryption');
 
 const db = require('../db');
 const logger = require('../utils/logger');
@@ -409,13 +410,14 @@ exports.getGuestInquiry = async (req, res) => {
     }
 
     const strict = guestMessageEncryption.READ_GUEST_PROFILE_MESSAGES;
-    const inboundColumns = strict ? GUEST_INQUIRY_COLUMNS.replace('guest_email, message,',
+    const inboundStrict=inboundEncryption.READ_GUEST_INBOUND_BODY;
+    const inboundColumns = inboundStrict ? GUEST_INQUIRY_COLUMNS.replace('guest_email, message,', 'guest_email, '+inboundEncryption.projection('',true)+',') : strict ? GUEST_INQUIRY_COLUMNS.replace('guest_email, message,',
       "guest_email, CASE WHEN message='' THEN ''::text ELSE NULL::text END AS message, (NULLIF(message,'') IS NOT NULL) AS has_legacy_body,") : GUEST_INQUIRY_COLUMNS;
     const { rows } = await db
       .query(`SELECT ${inboundColumns} FROM guest_profile_chat_inbound WHERE id = $1`, [id])
       .catch(() => ({ rows: [] }));
     if (!rows.length) return res.status(404).json({ error: 'Guest inquiry not found.' });
-    if (strict && rows[0].has_legacy_body) throw guestMessageEncryption.fail('guest_legacy_inbound_body_unavailable');
+    if (strict && !inboundStrict && rows[0].has_legacy_body) throw guestMessageEncryption.fail('guest_legacy_inbound_body_unavailable');
     if (strict) delete rows[0].has_legacy_body;
 
     await writeBreakGlassLog({
@@ -424,6 +426,8 @@ exports.getGuestInquiry = async (req, res) => {
       reason: normalized.reason,
       req,
     });
+
+    if(inboundStrict)rows[0]=inboundEncryption.present(rows[0],id,true);
 
     const { limit, requestedPage } = parseMessagePage(req);
     // The guest message table may not exist on older schemas; an empty
