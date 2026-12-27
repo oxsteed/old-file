@@ -75,7 +75,7 @@ test('credit evidence reserved S3 page pins its distinct prefix and cursor; fore
   }finally{delete process.env.AWS_ACCESS_KEY_ID;delete process.env.AWS_SECRET_ACCESS_KEY;delete process.env.AWS_S3_BUCKET;}
 });
 
-test('integrated support, résumé, staff and credit shadow namespaces refuse cross-family page/signing; explicit S3 abort option preserved',async()=>{
+test('integrated access, support, résumé, staff and credit shadow namespaces refuse cross-family page/signing; explicit S3 abort option preserved',async()=>{
   process.env.AWS_ACCESS_KEY_ID='synthetic-test';
   process.env.AWS_SECRET_ACCESS_KEY='synthetic-test';
   process.env.AWS_S3_BUCKET='fixture-bucket';
@@ -86,6 +86,7 @@ test('integrated support, résumé, staff and credit shadow namespaces refuse cr
     ['listEncryptedCreditEvidenceShadowPage','private/encrypted-credit-dispute-evidence/'],
     ['listEncryptedSupportAttachmentShadowPage','private/encrypted-restaurant-support-attachments/'],
     ['listEncryptedCareerResumeShadowPage','private/encrypted-career-resumes/'],
+    ['listAccessAttachmentShadowPage','private/encrypted-access-request-attachments/'],
   ];
   try{
     mockSend.mockClear();
