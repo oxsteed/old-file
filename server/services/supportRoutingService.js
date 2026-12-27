@@ -4,6 +4,8 @@
  */
 
 const pool = require('../db');
+const {userContactRead: contactRead}=require('../security/userContactRead');
+const AGENT_CONTACT=[{alias:'u',prefix:'agent',fields:{email:'email'},deleted:'null'}];
 const logger = require('../utils/logger');
 const WebSocketService = require('./websocketService');
 const supportTriageAI = require('./supportTriageAI');
@@ -52,7 +54,7 @@ class SupportRoutingService {
           a.id,
           u.first_name,
           u.last_name,
-          u.email,
+          ${contactRead.encrypted ? contactRead.projectJoined(AGENT_CONTACT) : 'u.email'},
           a.status = 'active' AS is_active,
           a.is_available,
           a.max_concurrent_chats,
@@ -67,7 +69,7 @@ class SupportRoutingService {
         WHERE (a.business_id = $1 OR e.business_id = $1 OR e.kind = 'platform')
         AND a.status = 'active'
         AND a.is_available = true
-        AND u.is_active = true
+        AND u.is_active = true${contactRead.encrypted ? ' AND u.deleted_at IS NULL' : ''}
         AND u.is_available_for_support = true
         AND u.support_available_at > NOW() - INTERVAL '2 minutes'
         AND (
@@ -83,7 +85,7 @@ class SupportRoutingService {
       `;
 
       const result = await pool.query(query, [businessId, requiredSkills]);
-      return result.rows;
+      return result.rows.map(row=>contactRead.hydrateJoined(row,AGENT_CONTACT));
     } catch (err) {
       logger.error('Skill-based routing failed', { error: err.message });
       return [];

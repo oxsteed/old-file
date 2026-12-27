@@ -2,6 +2,8 @@ const { assertScopedLocation } = require('../services/restaurantStoreBoundary');
 const crypto = require('crypto');
 const workforce = require('../services/restaurantWorkforceScope');
 const { payrollLocation } = require('../services/restaurantPayrollLocation');
+const {userContactRead:contactRead}=require('../security/userContactRead');
+const SHIFT_CONTACT=[{alias:'u',prefix:'employee',fields:{email:'user_email'},deleted:'null'}];
 const pool = require('../db');
 const { withTransaction } = require('../utils/transaction');
 const { logBusinessAction } = require('../services/businessAuditLog');
@@ -137,7 +139,7 @@ exports.listShifts = async (req, res, next) => {
     where += workforce.clause(storeContext,'s',params);
     const rows = await pool.query(
       `SELECT s.*,
-              ${manager ? 'u.email' : 'NULL'} AS user_email,
+              ${manager&&contactRead.encrypted?contactRead.projectJoined(SHIFT_CONTACT):`${manager ? 'u.email' : 'NULL'} AS user_email`},
               ${USER_NAME_SQL} AS user_name,
               -- Derived wall-clock datetimes for the existing client, which
               -- renders new Date(shift_start)/new Date(shift_end).
@@ -152,7 +154,7 @@ exports.listShifts = async (req, res, next) => {
          ${where} ORDER BY s.shift_date, s.start_time`,
       params
     );
-    res.json(rows.rows);
+    res.json(manager?rows.rows.map(row=>contactRead.hydrateJoined(row,SHIFT_CONTACT)):rows.rows);
   } catch (err) { next(err); }
 };
 

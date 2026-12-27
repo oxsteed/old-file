@@ -1,5 +1,7 @@
 'use strict';
 
+const { userContactRead: contactRead } = require('../security/userContactRead');
+const DIRECT_ACTOR_CONTACT = [{ alias: 'u', prefix: 'direct_actor', fields: { email: 'actor_email' }, deleted: 'null' }];
 const db = require('../db');
 const logger = require('../utils/logger');
 const escapeHtml = require('../utils/escapeHtml');
@@ -2321,16 +2323,16 @@ exports.getAdminCalendarBlocks = async (req, res) => {
 exports.getAdminDispatchAssignees = async (_req, res) => {
   try {
     const { rows } = await db.query(
-      `SELECT id, first_name, last_name, email, role
+      `SELECT id, first_name, last_name, ${contactRead.project(['email'])}, role
          FROM users
         WHERE is_active = TRUE
           AND deleted_at IS NULL
           AND role IN ('helper', 'helper_pro', 'broker', 'admin', 'super_admin')
-        ORDER BY first_name ASC, last_name ASC, email ASC
+        ORDER BY first_name ASC, last_name ASC, ${contactRead.encrypted ? 'id ASC' : 'email ASC'}
         LIMIT 200`
     );
     return res.json({
-      members: rows.map((member) => ({
+      members: rows.map(member => contactRead.hydrate(member, ['email'])).map((member) => ({
         id: String(member.id),
         name: `${member.first_name || ''} ${member.last_name || ''}`.trim() || member.email,
         email: member.email,
@@ -2660,7 +2662,7 @@ exports.getAdminCalendarAudit = async (req, res) => {
     const { rows } = await db.query(
       `SELECT h.id, h.request_id, h.block_id, h.action, h.before_data, h.after_data,
               h.reason, h.created_at, h.actor_id,
-              u.first_name AS actor_first_name, u.last_name AS actor_last_name, u.email AS actor_email,
+              u.first_name AS actor_first_name, u.last_name AS actor_last_name, ${contactRead.encrypted ? contactRead.projectJoined(DIRECT_ACTOR_CONTACT) : 'u.email AS actor_email'},
               q.service_category, q.first_name AS customer_first_name, q.last_name AS customer_last_name,
               b.title AS block_title
          FROM direct_calendar_audit_history h
@@ -2674,7 +2676,7 @@ exports.getAdminCalendarAudit = async (req, res) => {
       [requestedFrom, requestedTo, limit]
     );
     return res.json({
-      audit: rows.map((item) => ({
+      audit: rows.map(item => contactRead.hydrateJoined(item, DIRECT_ACTOR_CONTACT)).map((item) => ({
         id: String(item.id),
         requestId: item.request_id ? String(item.request_id) : null,
         blockId: item.block_id ? String(item.block_id) : null,
@@ -2776,7 +2778,7 @@ exports.getReports = async (_req, res) => {
 exports.getTeam = async (_req, res) => {
   try {
     const { rows } = await db.query(
-      `SELECT id, first_name, last_name, email, role, default_mode, created_at
+      `SELECT id, first_name, last_name, ${contactRead.project(['email'])}, role, default_mode, created_at
          FROM users
         WHERE role IN ('admin', 'super_admin')
           AND is_active = true
@@ -2784,7 +2786,7 @@ exports.getTeam = async (_req, res) => {
         ORDER BY created_at ASC`
     );
     return res.json({
-      members: rows.map((row) => ({
+      members: rows.map(row => contactRead.hydrate(row, ['email'])).map((row) => ({
         id: String(row.id),
         firstName: row.first_name || '',
         lastName: row.last_name || '',
@@ -3024,13 +3026,16 @@ exports.bookServiceSlot = async (req, res) => {
     )];
     if (crewIds.length) {
       const { rows: crewRows } = await db.query(
-        'SELECT id, email FROM users WHERE id = ANY($1::uuid[])',
+        contactRead.encrypted ? `SELECT id, ${contactRead.project(['email'])} FROM users WHERE id = ANY($1::uuid[]) AND is_active = TRUE AND deleted_at IS NULL` : 'SELECT id, email FROM users WHERE id = ANY($1::uuid[])',
         [crewIds]
       ).catch(() => ({ rows: [] }));
       for (const member of crewRows) {
         const memberId = String(member.id);
-        await sendDirectEmail({
-          to: member.email,
+        let destination;
+        try { destination = contactRead.hydrate(member, ['email']).email; }
+        catch (_) { logger.warn('Direct crew email contact unavailable', { requestId: booked.id, userId: memberId }); }
+        if (!contactRead.encrypted || destination) await sendDirectEmail({
+          to: destination,
           kind: 'crew',
           requestId: booked.id,
           subject: `New Direct booking assigned (${publicReferenceFromRow(booked) || booked.id})`,

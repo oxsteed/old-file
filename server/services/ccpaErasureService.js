@@ -7,6 +7,7 @@ const { withTransaction } = require('../utils/transaction');
 const { sendEmail } = require('../utils/email');
 const { renderOxSteedEmail } = require('../utils/emailTemplate');
 const { decryptUserContact, normalizeEmail } = require('../security/contactFields');
+const { userContactRead: contactRead } = require('../security/userContactRead');
 
 const COMPLETION_COPY = {
   en: ['Your privacy request has been completed', 'Your privacy request #{{id}} has been completed. Financial and audit records subject to retention requirements are retained. Contact support@oxsteed.com with questions.'],
@@ -84,7 +85,7 @@ async function verifyErasureRequest({ requestId, userId, reauthenticatedAt }) {
   return withTransaction(pool, async client => {
     // User first; final deletion holds this user lock before the request.
     const { rows: [user] } = await client.query(
-      `SELECT id,email,email_encrypted,email_verified,role,is_active,is_banned,deleted_at
+      `SELECT id,${contactRead.encrypted?contactRead.project(['email']):'email,email_encrypted'},email_verified,role,is_active,is_banned,deleted_at
          FROM users WHERE id=$1 FOR SHARE`, [userId]);
     if (!user || user.id !== userId || user.deleted_at || user.is_active !== true
       || user.email_verified !== true || user.is_banned === true
@@ -97,12 +98,17 @@ async function verifyErasureRequest({ requestId, userId, reauthenticatedAt }) {
     // Leg 1 dual-read contract: an available authenticated ciphertext must
     // agree with the current canonical plaintext; corrupt/drifted fields
     // never authorize a destructive operation. A legacy-only current row
-    // remains usable until the separately gated contact cutover.
+    // remains usable until the separately gated contact cutover. Strict
+    // mode projects only the encrypted email and index, authenticating the
+    // locked subject binding and current blind-index key via the shared
+    // reader before comparing the exact request snapshot.
     let currentEmail;
     try{
-      currentEmail=normalizeEmail(decryptUserContact({id:user.id,email:user.email,email_encrypted:user.email_encrypted}).email);
+      currentEmail=normalizeEmail(contactRead.encrypted
+        ? contactRead.hydrate(user,['email'],{rowId:userId,matchedEmail:request.email}).email
+        : decryptUserContact({id:user.id,email:user.email,email_encrypted:user.email_encrypted}).email);
     }catch(_){throw proofUnavailable();}
-    if (!currentEmail || currentEmail !== normalizeEmail(user.email) || currentEmail !== normalizeEmail(request.email)) throw proofUnavailable();
+    if (!currentEmail || (!contactRead.encrypted && currentEmail !== normalizeEmail(user.email)) || currentEmail !== normalizeEmail(request.email)) throw proofUnavailable();
     if (hasErasureProof(request,userId)) return { requestId:String(request.id),verifiedAt:request.erasure_verified_at,verified:true };
     // Existing proof does not migrate to another subject. A malformed or
     // conflicting proof requires review, never an automatic overwrite.

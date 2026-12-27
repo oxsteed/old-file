@@ -1,5 +1,9 @@
 'use strict';
 
+const { userContactRead: contactRead } = require('../security/userContactRead');
+const PAYOUT_OWNER_CONTACT = [{ alias: 'u', prefix: 'owner', fields: { email: 'owner_email' } }];
+
+
 // OxSteed Restaurants — Merchant payout controller (Stripe Connect Express).
 //
 // Mirrors the helper flow in paymentController.js (createConnectAccount /
@@ -388,14 +392,14 @@ async function disconnectPayoutAccount(db, { restaurantId, account, userId }) {
 async function executeAdminPayoutConnect({ approval, payload, approverId, client }) {
   const restaurantId = parseRestaurantId(payload?.restaurantId);
   if (!restaurantId) throw new AppError('Restaurant not found', 404, 'restaurant_not_found');
-  const { rows: [restaurant] } = await client.query(
-    `SELECT fr.id, fr.owner_user_id, u.email AS owner_email
+  const { rows: [rawRestaurant] } = await client.query(
+    `SELECT fr.id, fr.owner_user_id, ${contactRead.projectJoined(PAYOUT_OWNER_CONTACT)}
        FROM food_restaurants fr
        LEFT JOIN users u ON u.id = fr.owner_user_id
       WHERE fr.id = $1`,
     [restaurantId]
   );
-  if (!restaurant) throw new AppError('Restaurant not found', 404, 'restaurant_not_found');
+  if (!rawRestaurant) throw new AppError('Restaurant not found', 404, 'restaurant_not_found');
   const { rows: [existing] } = await client.query(
     'SELECT stripe_account_id FROM restaurant_connect_accounts WHERE restaurant_id = $1 FOR UPDATE',
     [restaurantId]
@@ -405,6 +409,10 @@ async function executeAdminPayoutConnect({ approval, payload, approverId, client
   }
   if (!process.env.STRIPE_SECRET_KEY) {
     throw new AppError('Stripe is not configured on the server.', 503, 'stripe_not_configured');
+  }
+  const restaurant = contactRead.hydrateJoined(rawRestaurant, PAYOUT_OWNER_CONTACT);
+  if (contactRead.encrypted && (!restaurant.owner_user_id || !restaurant.owner_email)) {
+    throw new AppError('Restaurant owner contact is unavailable', 409, 'restaurant_owner_contact_unavailable');
   }
   const account = await stripe.accounts.create(
     {

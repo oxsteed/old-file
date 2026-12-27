@@ -1,4 +1,6 @@
 "use strict";
+const {userContactRead:contactRead}=require("../security/userContactRead");
+const deliveryContact=[{alias:"u",prefix:"recipient",fields:{email:"email"},deleted:"null"}];
 const crypto = require("crypto");
 const { withFencedJobLock } = require("./jobLockingService");
 const { renderNotice } = require("../growth/policyNotice");
@@ -66,22 +68,23 @@ async function run() {
           const remaining = Math.min(100, campaign.daily_cap - used.n);
           if (remaining <= 0) return null;
           const { rows: recipients } = await conn.query(
-            `SELECT d.id,d.language,u.email FROM policy_notice_deliveries d JOIN users u ON u.id=d.user_id
+            `SELECT d.id,d.language,${contactRead.projectJoined(deliveryContact)} FROM policy_notice_deliveries d JOIN users u ON u.id=d.user_id
           WHERE d.campaign_id=$1 AND d.status='pending' AND d.batch_id IS NULL AND u.deleted_at IS NULL AND NOT u.is_banned
           ORDER BY d.id LIMIT $2 FOR UPDATE OF d SKIP LOCKED`,
             [campaign.id, remaining],
           );
           if (recipients.length) {
-            const payload = recipients.map((r) =>
-              renderNotice({
+            const payload = recipients.map(row=>contactRead.hydrateJoined(row,deliveryContact)).map((r) => {
+              if(contactRead.encrypted&&!r.email?.includes("@")) throw new Error("policy_notice_contact_unavailable");
+              return renderNotice({
                 email: r.email,
                 language: r.language,
                 plannedDate: new Date(
                   new Date(campaign.planned_last_send_at).getTime() +
                     14 * 86400000,
                 ),
-              }),
-            );
+              });
+            });
             const {
               rows: [created],
             } = await conn.query(

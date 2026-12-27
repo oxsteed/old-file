@@ -1,0 +1,2757 @@
+{
+  "analytics/helperEarnings.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "analytics/promotionLinkAnalytics.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "analytics/regionGeoSourceSwitch.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "analytics/regionScope.js": {
+    "status": "staged",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "bootstrap/realtime.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "controllers/PayoutController.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/accessControlController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "controllers/adminConsultingController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/adminController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/adminFeaturedPlacementController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "controllers/adminLenderController.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "controllers/adminMessageController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/adminOrdersController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/adminPermissionController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/adminRegionController.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/adminSearchController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/adminSelfSettingsController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/adminSessionAllowlistController.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "controllers/affiliatePayoutsController.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/agentCreditAdjustmentController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/agentOnboardingController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/allPhasesConsultingController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/apiProductsController.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/appointmentController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/authController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/availabilityController.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/beautyOperationsController.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/bidController.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/bookingController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/bookingRecipientController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/businessAccessCodesController.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "controllers/businessAppointmentsController.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/businessCalendarController.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/businessClientsController.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/businessController.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/businessConversationAssignmentController.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "controllers/businessHealthAlertsController.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/businessInvoiceController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/businessLaunchController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/businessLaunchNotesController.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/businessMembersController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/businessMessagingController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/businessModerationController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/businessPackagesController.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/businessProfileImageController.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "controllers/businessReviewManagementController.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/businessServicesController.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/businessSkillsController.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/businessStaffScheduleController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/businessTeamController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/businessWaitlistController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/calendarNotificationController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/careers/adminController.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/careers/employerController.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/ccpaController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/chatBookingRequestsController.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/chatController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/chatQuotesController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/consultantChangeController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/consultantCloseoutController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/consultantConfidentialityController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/consultantDeliverableController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/consultantNetworkController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/consultantPracticeController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/consultantSchedulingController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/continuityOperationsController.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/conversationAssignmentController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/conversationMessageController.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/conversationsAdminController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/corporateRolesController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/creativeOperationsController.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/creditKioskCashierController.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "controllers/customer360Controller.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/customer360WorkspaceController.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/deliveryTrackingOpsController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/diditController.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/directController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/discoverController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/disputeAdminController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "controllers/disputeAppealController.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/disputeController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/enforcementController.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/enforcementPolicyController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/escalationPoliciesController.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/feeConfigController.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/foodController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/foodWalletController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/franchiseController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/franchiseTerritoryController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "controllers/fraudCaseController.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/guestChatController.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/helperAvailabilityController.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "controllers/helperRegistrationController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "controllers/helpersController.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "controllers/householdController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/internalWorkspacesController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "controllers/investigationController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/investorController.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/investorReportingController.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/invoiceController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/jobController.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/leadController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/learnController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/learnerAssessmentController.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/learnerController.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/learnerMentoringController.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/learnerPortfolioController.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/legalDocumentsController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/lifeDashboardController.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/localDeliveryController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/logisticsAdminController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/logisticsInternalAccessController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/logisticsRefundsController.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "controllers/logisticsWarehouseController.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/loyaltyTiersController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/mainAppController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/maintenanceRequestController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/marketplaceProductsController.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/mediaAdminController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/mediaAssetController.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "controllers/mediaController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/mediaCreatorController.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/mediaCreatorWorkAdminController.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/mediaVerificationAdminController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/mediaVerificationController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/messageComposerController.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/messageController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/messageSearchController.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/mobileController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/moderationController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/monitoringController.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/msgMoneyController.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/msgTrustController.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "controllers/oneTruthController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/opsIntegrationsController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/ordersController.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/oxsteedCreditController.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/oxsteedCreditTopupController.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "controllers/passkeyController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "controllers/paymentController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/paymentDisputeAdminController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/paymentsAdminController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/performanceAnalyticsController.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "controllers/plannedNeedsController.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/professionalOperationsController.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/profileVisibilityApprovalsController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/profileVisibilityController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/propertyOperationsController.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/queueController.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/quoteRequestsController.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/receiptsController.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "controllers/recommendationController.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/referralController.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/reportingController.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/reputationController.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "controllers/restaurantAppFlowController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/restaurantAuditsController.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/restaurantComplianceController.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/restaurantCreditAdminController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/restaurantHostingController.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/restaurantInventoryController.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/restaurantInventoryOperationsController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/restaurantKioskController.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "controllers/restaurantLocationAccessController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "controllers/restaurantMediaController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/restaurantMediaVideoController.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "controllers/restaurantPayoutController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/restaurantRunnerController.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/restaurantStaffDocumentsController.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/restaurantSupportController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/restaurantTeamCommsController.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/restaurantTrainingController.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/reviewController.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/reviewModerationController.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/reviewsController.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "controllers/runnerIndependentController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/safetyController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/satisfactionSurveyController.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/sharedCartsController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/shoppingCartsController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/siteVisitController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/skillBasedRoutingController.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/slaMetricsController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/smsNotificationController.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/subscriptionController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/superAdminController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/superAdminUserController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "controllers/supportAgentPortalController.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/supportAgentsController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/supportCallbackController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/supportChatController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "controllers/supportController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/supportConversationsController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/supportFollowUpReminderController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "controllers/supportQualityController.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "controllers/supportRoutingController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/templateController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/toolBookingsController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/toolRentalDisputesController.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/toolReviewsController.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/tradesOperationsController.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/twoFactorController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/userPasskeyController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "controllers/userReportController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/verificationController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "controllers/vortexController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "controllers/webhookController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/workforceController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "growth/access.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "growth/ageVerification/index.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "growth/campaigns.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "growth/gate.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "growth/geo/clusters.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "growth/policyNotice.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "growth/propensity.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "growth/recommend/produce.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "growth/rollups/domain.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "growth/segments/compile.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "jobs/careersJobs.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "jobs/consultingNoShowFollowup.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "jobs/consultingPostSessionFollowup.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "jobs/customer360Alerts.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "jobs/customer360Upgrades.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "jobs/customerReengagementJob.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "jobs/directCalendarReminders.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "jobs/emailDigestBatch.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "jobs/franchiseStandardReminders.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "jobs/growthNightlyRollups.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "jobs/guestChatSessionTimeout.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "jobs/metricSnapshots.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "jobs/metricThresholdAlerts.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "jobs/offerCampaignDelivery.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "jobs/plannedNeedsScheduler.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "jobs/policyNoticeDelivery.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "jobs/restaurantRetentionJob.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "jobs/scheduledDeletionJob.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "jobs/weeklySummary.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "middleware/adminAuth.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "middleware/auth.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "middleware/checkRestrictions.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "middleware/connectorAuth.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "middleware/enforceBookingRules.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "middleware/lenderMoneyGate.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "middleware/prerenderHelperProfile.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "middleware/regionAuth.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "middleware/requireFreshAuth.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "middleware/requireLogisticsAccess.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "middleware/requireSensitiveReauth.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "middleware/requireUserTotpStepUp.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "models/bidModel.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "models/disputeModel.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "models/jobModel.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "models/mainAppContractsModel.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "models/reviewModel.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "models/userModel.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "realtime/chatNamespace.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "realtime/messageCalls.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "routes/auditRequests.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "routes/entities.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "routes/growthInsights.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "routes/helperProfile.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "routes/helperQuotes.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "routes/invoices.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "routes/legalDocuments.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "routes/messages.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "routes/partners.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "routes/priceGuidance.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "routes/privacy.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "routes/qrPayments.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "routes/settlementStatementArchive.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "routes/sitemap.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "routes/statementAdmin.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "routes/statementArchive.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "routes/statementInvestigation.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "routes/support.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "routes/tax.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "routes/toolRentals.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "routes/upload.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "routes/users.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "scripts/rehearseUserContactReadinessPglite.cjs": {
+    "status": "writer-or-audit-only",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "scripts/userContactReadiness.js": {
+    "status": "writer-or-audit-only",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "security/bearerTokens.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "security/contactFields.js": {
+    "status": "writer-or-audit-only",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "security/messageEditHistoryEncryption.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "security/primaryMessageContentEncryption.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "security/userContactRead.js": {
+    "status": "writer-or-audit-only",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "security/userContactReadAudit.js": {
+    "status": "writer-or-audit-only",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "security/userContactRestoration.js": {
+    "status": "writer-or-audit-only",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "security/userInternalClassification.js": {
+    "status": "writer-or-audit-only",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/access/accessAreas.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/access/accessService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/access/activation.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/access/backfill.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/access/businessGate.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/access/countryAccessService.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/access/evidence.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/access/featureAccessService.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/access/featureRegistry.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/access/grantChanges.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/access/identitySummary.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/access/informationRounds.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/access/inviteContact.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/access/inviteIdentityGate.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/access/operationsReports.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/access/outboxWorker.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/access/pilotGrants.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/access/policyManagement.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/access/reviewService.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/access/sectorAccessService.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/access/verifiedCountry.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/accountDeletionGuard.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/adminAccountLifecycle.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/adminAccountRequestService.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/adminDiditStalledService.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/adminGrantFanout.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/adminPhoneVerificationService.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/affiliateAntiFraudService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/affiliateEarningsHistory.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/affiliateProgramReadiness.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/affiliateReferralLinks.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/affiliateSupplierCatalog.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/affiliateSupplierOrders.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/affiliateSupplierReturns.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/auditService.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/bookingRecipientService.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/bookingRequestLifecycle.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/broadcastDeliveryService.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/businessAuditLog.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/businessConversationSync.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/businessCustomer360.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/businessInvoicePaymentReminderWorker.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/businessInvoiceStripeConnectService.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/businessMembershipExpiry.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/businessOwner/adminQueueNotifications.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/businessOwner/continuityService.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/businessOwner/expansionService.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/businessOwner/financeService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/businessOwner/launchService.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/businessOwner/listingClaimService.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/businessOwner/oversightService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/businessOwner/performanceService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/businessOwner/policyService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/businessOwner/workCommsService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/businessOwner/workJobsService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/businessOwner/workLeaveService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/businessOwner/workOutcomesService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/businessOwner/workStartService.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/businessPublicOwner.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/businessRoleTemplates.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/businessTeamReadiness.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/cancellationFeeService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/careers/ageGate.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/careers/applications.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/careers/fairness.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/careers/marketplace/candidates.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/careers/marketplace/delivery.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/careers/marketplace/employers.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/careers/marketplace/preferences.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/careers/marketplace/resume.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/careers/marketplace/scheduling.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/careers/marketplace/seeker.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/careers/notify.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/careers/onboardingRun.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/careers/openings.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/careers/profileFacts.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/careers/searchExtras.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/careers/talent.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/ccpaErasureService.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/chargebackEvidenceService.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/complianceCaseService.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/consultantCutService.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/consultantEligibility.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/consultantPayoutService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/consultantSessionPayoutService.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/contactMaskingService.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/countryAccessService.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/creditBonusNotifications.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/creditCashoutService.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/creditCircleNotifications.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/creditCompliance/accessReviewService.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/creditCompliance/amlRules.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/creditCompliance/creditCooling.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/creditCompliance/disputeSlaService.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/creditCompliance/dormancyService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/creditCompliance/kycRequirementsService.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/creditCompliance/notices.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/creditCompliance/reportPackService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/creditCompliance/sarService.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/creditCompliance/starterLimits.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/creditCompliance/windDownService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/creditCustomerDiditGate.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/creditLegsService.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/creditPayoutDestinationService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/creditStatementService.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/creditStationsService.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/customer360Anomalies.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/customer360Health.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/customer360Inbox.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/customer360Lifecycle.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/customer360Links.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/customer360Playbooks.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/customer360Queues.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/customer360Summaries.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/customer360Workspace.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/deliveryDriverApprovalService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/deliveryPayoutAdjustmentService.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/deliveryPhoneRelayService.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/deliveryReceiptPdf.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/deliveryTrackingService.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/deliveryWeeklyReportService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/digestDelivery.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/directSlotEngine.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/dualApprovalService.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/encryptionRotationSweeper.js": {
+    "status": "writer-or-audit-only",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/equipmentOperations.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/franchiseInviteContactLookup.js": {
+    "status": "writer-or-audit-only",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/guestProfileChatVerification.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/helperAvailabilityService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/helperBusinessTransitionService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/helperContext.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/helperJobSupportService.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/helperOnboarding.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/helperQuoteNegotiation.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/helperRepeatCustomerService.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/helperReputationService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/helperWorkService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/householdDelegationService.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/identityVerificationService.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/incidentAlertService.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/incidentStore.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/invest/investApi.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/investigationAccessService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/investorInvitationService.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/jobEditService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/jobExceptionService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/jobQuoteBridge.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/learnVideoReviewAlerts.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/learnerAssessment.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/learnerCloseAccess.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/learnerCohorts.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/learnerMentoring.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/learnerOpportunities.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/learnerPath.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/learnerPortfolio.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/learnerReminderWorker.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/learnerTraining.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/learnerTransition.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/lender/adminOverviewService.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/lender/bankLinkService.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/lender/inviteService.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/lender/notifications.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/localDeliveryDispatchService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/localDeliveryEventWorker.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/localEconomyNotifications.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/localEconomyService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/loginAlertService.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/logisticsAuditService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/logisticsRefundPorts.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/logisticsRefundService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/matchService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/mediaCreatorNotificationService.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/mediaDraftAttachments.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/mediaEntityVisibility.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/mediaFeedContext.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/mediaPublisherPolicy.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/mediaSafetyPolicy.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/modePlatformApprovalService.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/moneyMovementExecutors.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/msgNotifyService.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/notificationService.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/notificationTemplates.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/orderNotificationService.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/oxsteedCreditAdminService.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/oxsteedCreditCardRecovery.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/oxsteedCreditCardSecurity.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/oxsteedCreditCardService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/oxsteedCreditParticipantService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/oxsteedCreditService.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/oxsteedCreditTopupService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/oxsteedCreditWithdrawalService.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/oxsteedLogisticsService.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/oxsteedVerifyService.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/pageVisibility.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/paymentRails/index.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/paymentRails/stripeRail.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/pooledOrderService.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/privacyInvoiceExportQuery.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/privacyRetentionService.js": {
+    "status": "writer-or-audit-only",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/profileSlugResolver.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/profileVisibilityNotifications.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/propertyManager/portfolioService.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/propertyManager/upkeepService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/propertyManager/workService.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/provisioningNotifications.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/purchaseOrderService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/queueClosure.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/recurringProcurementService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/restaurantBreakAttestation.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/restaurantCreditDeriskService.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/restaurantErasureNotifications.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/restaurantLaborBorrowService.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/restaurantLoyaltyCampaignService.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/restaurantPayrollService.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/restaurantPersona/ownerService.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/restaurantPersona/teamService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/restaurantPortalSchedulePay.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/restaurantPunchCloseout.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/restaurantRetentionService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/restaurantScheduledReports.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/restaurantTemperatureService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/restaurantTrainingLifecycle.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/reviewCaseAssignmentNotifications.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/reviewCaseResponseNotifications.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/runnerActor.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/safetySOSService.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/sanctionsScreeningService.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/scheduleForecast.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/scheduledMessageDelivery.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/scopeModel.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/serviceAccountCredentials.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/settlementStatementService.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/signupProvisioningService.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/smsNotificationService.js": {
+    "status": "writer-or-audit-only",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/sourcingService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/statementAmendmentService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/statementCenterService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/statementEntryAnnotationService.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/statementIssuanceService.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/statementSnapshotService.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/stepupChallengeService.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/storageCleanupService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/superAdminLifecycleNotifications.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/supportAccountSnapshot.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/supportAreaService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/supportCaseLifecycleService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/supportChatActions.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/supportChatNudges.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/supportNotificationService.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/supportRoutingService.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/supportWaitService.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/userContactReadiness.js": {
+    "status": "writer-or-audit-only",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/userFinancialContextService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/userInvoicesService.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/warehouseService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/websocketService.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "utils/disputeView.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "utils/modeRole.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "utils/profileSlug.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "utils/socketAuthValidator.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "utils/suspension.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "utils/transaction.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  }
+}

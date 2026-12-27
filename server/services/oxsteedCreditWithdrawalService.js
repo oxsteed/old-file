@@ -1,4 +1,6 @@
 'use strict';
+const { userContactRead: contactRead } = require('../security/userContactRead');
+const withdrawalContact=[{alias:'u',prefix:'withdrawal',fields:{email:'customer_email'},deleted:'null'}];
 
 /**
  * OxSteed Credit customer withdrawals (fiat money OUT).
@@ -781,7 +783,7 @@ async function listWithdrawals({ status = null, customerId = null, limit = 50, o
   params.push(Math.min(Math.max(Number(limit) || 50, 1), 200));
   params.push(Math.max(Number(offset) || 0, 0));
   const { rows } = await pool.query(
-    `SELECT w.*, u.email AS customer_email
+    `SELECT w.*, ${contactRead.projectJoined(withdrawalContact)}
        FROM oxsteed_credit_withdrawals w
        LEFT JOIN users u ON u.id = w.customer_id
       ${conditions.length ? `WHERE ${conditions.join(' AND ')}` : ''}
@@ -789,7 +791,7 @@ async function listWithdrawals({ status = null, customerId = null, limit = 50, o
       LIMIT $${params.length - 1} OFFSET $${params.length}`,
     params
   );
-  return rows.map((row) => ({ ...formatWithdrawal(row), customerEmail: row.customer_email || null }));
+  return rows.map(row=>contactRead.hydrateJoined(row,withdrawalContact)).map((row) => ({ ...formatWithdrawal(row), customerEmail: row.customer_email || null }));
 }
 
 module.exports = {

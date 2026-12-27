@@ -63,6 +63,9 @@ describe('G18-A1 dispute internal notes and opener email stay staff-only', () =>
     const row = { id: 1, admin_notes: 'internal', resolution_notes: 'internal', opened_by_email: 'a@b.c', status: 'open' };
     expect(presentDisputeRow(row)).toEqual({ id: 1, status: 'open' });
     expect(presentDisputeRow(row, { admin: true })).toBe(row);
+    const withMetadata={...row,email_encrypted:'cipher',email_blind_index:'index'};
+    expect(presentDisputeRow(withMetadata,{admin:true})).toEqual(row);
+    expect(()=>presentDisputeRow({...row,__uc_dispute_opener_id:'unexpected'},{admin:true})).toThrow('User contact read unavailable');
   });
 
   test('getDispute: party response carries no internal fields, admin keeps them', async () => {

@@ -1,5 +1,9 @@
 'use strict';
 
+const { userContactRead: contactRead } = require('../security/userContactRead');
+const STRAND_CONTACT = [{ alias: 'u', prefix: 'driver', fields: { email: 'driver_email' }, deleted: 'null' }];
+
+
 /**
  * server/controllers/deliveryTrackingOpsController.js
  *
@@ -573,7 +577,7 @@ async function listDeviceStrands(req, res) {
                 s.unsynced_points, s.source, s.status, s.reconcile_note,
                 s.reconciled_by_user_id, s.reconciled_at, s.created_at,
                 u.first_name AS driver_first_name, u.last_name AS driver_last_name,
-                u.email AS driver_email,
+                ${contactRead.projectJoined(STRAND_CONTACT)},
                 j.status AS job_status
            FROM delivery_device_transfer_strands s
            LEFT JOIN users u ON u.id = s.driver_user_id
@@ -587,7 +591,7 @@ async function listDeviceStrands(req, res) {
     const total = countRows[0] ? countRows[0].total : 0;
     return res.status(200).json({
       success: true,
-      strands: rows,
+      strands: rows.map(row => contactRead.hydrateJoined(row, STRAND_CONTACT)),
       pagination: { page, limit, total, pages: Math.ceil(total / limit) },
     });
   } catch (err) {

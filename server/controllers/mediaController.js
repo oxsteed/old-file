@@ -374,14 +374,14 @@ async function getOrCreateReplyActor(userId, db = pool) {
   if (existing[0]) return existing[0];
 
   const { rows: users } = await db.query(
-    `SELECT id, first_name, last_name, email, profile_photo_url
+    `SELECT id, first_name, last_name, profile_photo_url
        FROM users WHERE id = $1 AND deleted_at IS NULL
         AND is_active = TRUE AND is_banned = FALSE LIMIT 1`,
     [userId]
   );
   if (!users[0]) return null;
   const user = users[0];
-  const displayName = `${user.first_name || ''} ${user.last_name || ''}`.trim() || user.email || 'OxSteed member';
+  const displayName = `${user.first_name || ''} ${user.last_name || ''}`.trim() || 'OxSteed member';
   const { rows: created } = await db.query(
     `INSERT INTO media_actors
        (actor_type, owner_user_id, handle, display_name, avatar_url, verified_kind)

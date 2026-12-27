@@ -42,7 +42,8 @@ const { readDeviceFingerprint } = require('../utils/deviceFingerprint'); // Revi
 const { normalizeStoredPublicUrl } = require('../utils/storage');
 const { issueBearerToken, bearerTokenCandidates, isStoredBearerHash } = require('../security/bearerTokens');
 const { blindIndex } = require('../utils/blindIndex');
-const { generateUserId, userContactColumns, userEmailBlindIndex } = require('../security/contactFields');
+const { generateUserId, userContactColumns } = require('../security/contactFields');
+const { userContactRead: contactRead, authUserProjection } = require('../security/userContactRead');
 const { liftExpiredSuspension } = require('../utils/suspension');
 const {
   isValidReferralLinkCode,
@@ -452,11 +453,13 @@ async function login(req, res, next) {
 
     const normalizedEmail = String(email).trim().toLowerCase();
 
-    const preCheckUser = await pool.query('SELECT role FROM users WHERE email = $1', [normalizedEmail]);
+    const precheckLookup = contactRead.emailLookup(normalizedEmail);
+    const preCheckUser = await pool.query(`SELECT role FROM users WHERE ${precheckLookup.where}`, precheckLookup.params);
     const isAdminUser = preCheckUser.rows.length > 0 && ['admin', 'super_admin'].includes(preCheckUser.rows[0].role);
 
+    const loginLookup = contactRead.emailLookup(normalizedEmail, { alias: 'u', legacyDual: true });
     const { rows } = await pool.query(
-      `SELECT u.id, u.first_name, u.last_name, u.email, u.phone, u.password_hash, u.role, u.is_active,
+      `SELECT u.id, u.first_name, u.last_name, ${contactRead.project(['email', 'phone'], 'u')}, u.password_hash, u.role, u.is_active,
               u.email_verified, u.is_verified,
               COALESCE(u.is_suspended, FALSE) AS is_suspended,
               u.suspended_until,
@@ -477,15 +480,14 @@ async function login(req, res, next) {
               ca.onboarding_complete AS connect_onboarding_complete
        FROM users u
        LEFT JOIN connect_accounts ca ON ca.user_id = u.id
-      WHERE (u.email_blind_index = $2 OR u.email = $1) AND u.deleted_at IS NULL`,
-      // D-2862: blind-index login lookup, plaintext dual-read until cutover.
-      [normalizedEmail, userEmailBlindIndex(normalizedEmail)]
+      WHERE ${loginLookup.where} AND u.deleted_at IS NULL`,
+      loginLookup.params
     );
     if (!rows[0]) {
       throw new AppError('Invalid email or password', 401, 'auth_failed');
     }
 
-    let user = rows[0];
+    let user = contactRead.hydrate(rows[0], ['email', 'phone'], { matchedEmail: normalizedEmail });
     // Pentest fix: a distinct 403 for deactivated accounts let an
     // unauthenticated caller confirm an account exists and is deactivated.
     // Return the same generic 401 as for an unknown email or wrong
@@ -719,8 +721,37 @@ async function login(req, res, next) {
       ...bodyTokens(req, tokens)
     });
   } catch (err) {
+    if (contactRead.encrypted && err.code === 'user_contact_read_unavailable') {
+      return next(new AppError('Invalid email or password', 401, 'auth_failed'));
+    }
     next(err);
   }
+}
+
+// In strict mode, read/validate the full contact projection before minting
+// the MFA session. Legacy mode keeps the historical read ordering.
+async function loadMfaUserProjection(userId) {
+  const { rows: rawFullRows } = await pool.query(
+     `SELECT u.id, u.first_name, u.last_name, ${contactRead.project(['email', 'phone'], 'u')}, u.role, u.email_verified, u.is_verified,
+       u.onboarding_status, u.onboarding_completed, u.contact_completed, u.profile_completed,
+       u.tier_selected, u.w9_completed, u.terms_accepted,
+       u.tier, u.membership_tier, u.subscription_status, u.id_verified,
+       u.background_check_passed, u.city, u.state, u.zip_code,
+       u.country, u.country_confirmed,
+       u.preferred_language, u.default_mode,
+       u.trial_started_at, u.trial_ends_at, u.didit_status, u.didit_verified_at,
+       COALESCE(u.didit_enforcement_required, FALSE) AS didit_enforcement_required,
+       u.logistics_role,
+       ca.stripe_account_id AS connect_stripe_account_id,
+       ca.charges_enabled AS connect_charges_enabled,
+       ca.payouts_enabled AS connect_payouts_enabled,
+       ca.onboarding_complete AS connect_onboarding_complete
+       FROM users u
+       LEFT JOIN connect_accounts ca ON ca.user_id = u.id
+       WHERE u.id = $1${contactRead.encrypted ? ' AND u.deleted_at IS NULL' : ''}`,
+      [userId]
+    );
+  return rawFullRows.map(row => contactRead.hydrate(row, ['email', 'phone']));
 }
 
 // Complete login after 2FA verification
@@ -767,13 +798,13 @@ async function loginWith2FA(req, res, next) {
     }
 
     const { rows } = await pool.query(
-      'SELECT id, email, role, is_active, totp_secret, totp_enabled, backup_codes FROM users WHERE id = $1 AND deleted_at IS NULL',
+      `SELECT id, ${contactRead.project(['email'])}, role, is_active, totp_secret, totp_enabled, backup_codes FROM users WHERE id = $1 AND deleted_at IS NULL`,
       [userId]
     );
     if (!rows[0] || !rows[0].totp_enabled) {
       return res.status(400).json({ error: 'Invalid request' });
     }
-    const user = rows[0];
+    const user = contactRead.hydrate(rows[0], ['email']);
     if (!user.is_active) return res.status(403).json({ error: 'Account deactivated' });
 
     if (req.internalAccessId && req.internalAccessRoute) {
@@ -846,6 +877,10 @@ async function loginWith2FA(req, res, next) {
     }
     // B6 (D-1013): allow-list gate, same as the password login path.
     await assertAdminSessionAllowed(user, req);
+    const strictFullRows = contactRead.encrypted ? await loadMfaUserProjection(user.id) : null;
+    if (strictFullRows && (!strictFullRows[0] || strictFullRows[0].id !== user.id || strictFullRows[0].email !== user.email || strictFullRows[0].role !== user.role)) {
+      return res.status(401).json({ error: 'Invalid or expired MFA token' });
+    }
     const tokens = generateTokens(user);
     const hashedRefresh = crypto.createHash('sha256').update(tokens.refreshToken).digest('hex');
     const issued = await insertSession(pool, { user, tokens, rememberMe: rememberMe === true });
@@ -881,26 +916,7 @@ async function loginWith2FA(req, res, next) {
     // FIX #6: Send alert if login is from new/unfamiliar IP (fire-and-forget)
     checkAndAlertNewLogin(user.id, req.ip, req.headers['user-agent']).catch(() => {});
 
-    const { rows: fullRows } = await pool.query(
-     `SELECT u.id, u.first_name, u.last_name, u.email, u.phone, u.role, u.email_verified, u.is_verified,
-       u.onboarding_status, u.onboarding_completed, u.contact_completed, u.profile_completed,
-       u.tier_selected, u.w9_completed, u.terms_accepted,
-       u.tier, u.membership_tier, u.subscription_status, u.id_verified,
-       u.background_check_passed, u.city, u.state, u.zip_code,
-       u.country, u.country_confirmed,
-       u.preferred_language, u.default_mode,
-       u.trial_started_at, u.trial_ends_at, u.didit_status, u.didit_verified_at,
-       COALESCE(u.didit_enforcement_required, FALSE) AS didit_enforcement_required,
-       u.logistics_role,
-       ca.stripe_account_id AS connect_stripe_account_id,
-       ca.charges_enabled AS connect_charges_enabled,
-       ca.payouts_enabled AS connect_payouts_enabled,
-       ca.onboarding_complete AS connect_onboarding_complete
-       FROM users u
-       LEFT JOIN connect_accounts ca ON ca.user_id = u.id
-       WHERE u.id = $1`,
-      [user.id]
-    );
+    const fullRows = strictFullRows || await loadMfaUserProjection(user.id);
     if (fullRows[0] && req.internalAccessRoute) {
       fullRows[0].internal_access_route = req.internalAccessRoute;
     }
@@ -932,12 +948,15 @@ async function requestOTP(req, res) {
     const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
     const wantsSms = req.body?.channel === 'sms' || Boolean(req.body?.phone);
     if (!email) return uniform();
+    const lookup = contactRead.emailLookup(email);
+    const otpContact = contactRead.encrypted
+      ? `${contactRead.project(['email', 'phone'])}, phone_number` : 'phone';
     const { rows: userRows } = await pool.query(
-      `SELECT id, preferred_language, otp_locked_until, otp_last_sent_at, phone, phone_verified
-         FROM users WHERE email = $1`,
-      [email]
+      `SELECT id, preferred_language, otp_locked_until, otp_last_sent_at, ${otpContact}, phone_verified
+         FROM users WHERE ${lookup.where}`,
+      lookup.params
     );
-    const pending = userRows[0];
+    const pending = contactRead.hydrate(userRows[0], contactRead.encrypted ? ['email', 'phone'] : ['phone'], { matchedEmail: email });
     if (!pending) return uniform();
     // H10: never clear an active OTP lockout via re-request.
     if (pending.otp_locked_until && new Date(pending.otp_locked_until) > new Date()) {
@@ -948,7 +967,7 @@ async function requestOTP(req, res) {
         && Date.now() - new Date(pending.otp_last_sent_at).getTime() < OTP_RESEND_COOLDOWN_MS) {
       return uniform();
     }
-    const smsTarget = wantsSms && pending.phone_verified === true && pending.phone ? pending.phone : null;
+    const smsTarget = wantsSms ? contactRead.verifiedSmsTarget(pending) : null;
     if (wantsSms && !smsTarget) {
       logger.info('OTP SMS requested without a verified phone on file; sending by email', { userId: pending.id });
     }
@@ -970,7 +989,7 @@ async function requestOTP(req, res) {
     if (!claimed.length) return uniform();
     const delivery = smsTarget
       ? await sendOTPSMS(smsTarget, otp)
-      : await sendOTPEmail(email, otp, pending.preferred_language);
+      : await sendOTPEmail(contactRead.encrypted ? pending.email : email, otp, pending.preferred_language);
     if (!delivery || delivery.success === false) {
       logger.warn('OTP delivery failed', { userId: pending.id, channel: smsTarget ? 'sms' : 'email' });
       return uniform();
@@ -979,6 +998,7 @@ async function requestOTP(req, res) {
     return uniform();
   } catch (err) {
     logger.error('OTP error', { err });
+    if (contactRead.encrypted && err.code === 'user_contact_read_unavailable') return uniform();
     res.status(500).json({ error: 'Failed to send OTP' });
   }
 }
@@ -986,13 +1006,14 @@ async function requestOTP(req, res) {
 async function verifyOTP(req, res) {
   try {
     const { email, otp } = req.body;
+    const lookup = contactRead.emailLookup(email.toLowerCase());
     const { rows } = await pool.query(
-      'SELECT id, email, otp_code, otp_expires_at, otp_attempts, otp_locked_until, role, country, membership_tier FROM users WHERE email = $1',
-      [email.toLowerCase()]
+      `SELECT id, ${contactRead.project(['email'])}, otp_code, otp_expires_at, otp_attempts, otp_locked_until, role, country, membership_tier FROM users WHERE ${lookup.where}`,
+      lookup.params
     );
     // Return same 400 for missing user to prevent account enumeration.
     if (!rows[0]) return res.status(400).json({ error: 'Invalid or expired OTP' });
-    const user = rows[0];
+    const user = contactRead.hydrate(rows[0], ['email'], { matchedEmail: email });
 
     if (user.otp_locked_until && new Date(user.otp_locked_until) > new Date()) {
       return res.status(429).json({ error: 'Account locked due to too many failed attempts. Try again in 1 hour.', lockUntil: user.otp_locked_until });
@@ -1063,6 +1084,7 @@ async function verifyOTP(req, res) {
     res.json({ message: 'Email verified' });
   } catch (err) {
     logger.error('Verify OTP error', { err });
+    if (contactRead.encrypted && err.code === 'user_contact_read_unavailable') return res.status(400).json({ error: 'Invalid or expired OTP' });
     res.status(500).json({ error: 'Verification failed' });
   }
 }
@@ -1229,7 +1251,7 @@ async function refreshToken(req, res, next) {
     // the rotation insert below, after every check has passed.
 
     const { rows: userRows } = await pool.query(
-      `SELECT id, first_name, last_name, email, phone, role,
+      `SELECT id, first_name, last_name, ${contactRead.project(['email', 'phone'])}, role,
               email_verified, is_verified,
               onboarding_status, onboarding_completed,
               contact_completed, profile_completed,
@@ -1249,7 +1271,7 @@ async function refreshToken(req, res, next) {
     if (!userRows[0]) {
       throw new AppError('User not found', 401, 'user_not_found');
     }
-    const user = userRows[0];
+    const user = contactRead.hydrate(userRows[0], ['email', 'phone']);
     // A refresh token must not be able to mint a new session after an account
     // has been deactivated or while an active suspension is in effect. Keep
     // the default values permissive for older test fixtures and installations
@@ -1651,7 +1673,8 @@ async function startRegistration(req, res) {
     // lookup) but before any account state is created.
     await assertRegistrationsOpen();
 
-    const existing = await pool.query('SELECT id FROM users WHERE email = $1', [normalized.email]);
+    const existingLookup = contactRead.emailLookup(normalized.email);
+    const existing = await pool.query(`SELECT id FROM users WHERE ${existingLookup.where}`, existingLookup.params);
     // Pentest fix: the 409 let an unauthenticated caller confirm whether
     // any email has an account. Return the same success-shaped response as
     // for a new email, but create no pending registration and send nothing.
@@ -1873,7 +1896,7 @@ async function verifyRegistrationOTP(req, res) {
            $18,$19,$20,
            'onboarding_complete', TRUE, TRUE, TRUE, TRUE,
            TRUE, 'tier1', $22, $23, $24, $25, $26, $27, $28
-         ) RETURNING *`,
+         ) RETURNING ${authUserProjection()}`,
         [
           contact.email, pending.password_hash, pending.first_name, pending.last_name, contact.phone, pending.zip_code,
           cityU, stateU, addr1,
@@ -1899,7 +1922,7 @@ async function verifyRegistrationOTP(req, res) {
       // creates the verified account. An account that never verifies
       // gets nothing: this code only runs on a correct OTP.
       const minted = await require('../services/access/inviteAutoGrant').mintVerifiedInviteGrants(client, { userId: result.rows[0]?.id, email: pending.email });
-      return { rows: result.rows, minted };
+      return { rows: result.rows.map(row => contactRead.hydrate(row, ['email', 'phone'])), minted };
     }, 'customer_registration_verified_growth');
     const user = userResult.rows[0];
     const minted = userResult.minted || { feature: [], investor: [] };
@@ -2173,10 +2196,12 @@ async function forgotPassword(req, res) {
     if (errs) return res.status(400).json({ error: 'validation_failed', fields: errs });
 
     const normalizedEmail = email.toLowerCase().trim();
-    const { rows } = await pool.query(
-      'SELECT id, email, preferred_language FROM users WHERE email = $1 AND deleted_at IS NULL',
-      [normalizedEmail]
+    const lookup = contactRead.emailLookup(normalizedEmail);
+    const { rows: rawRows } = await pool.query(
+      `SELECT id, ${contactRead.project(['email'])}, preferred_language FROM users WHERE ${lookup.where} AND deleted_at IS NULL`,
+      lookup.params
     );
+    const rows = rawRows.map(row => contactRead.hydrate(row, ['email'], { matchedEmail: normalizedEmail }));
 
     // Respond with the same message regardless of account existence.
     const genericResponse = {
@@ -2204,6 +2229,7 @@ async function forgotPassword(req, res) {
     return res.json(genericResponse);
   } catch (err) {
     logger.error('Forgot password error', { err });
+    if (contactRead.encrypted && err.code === 'user_contact_read_unavailable') return res.json({ message: 'If that email exists, a reset link has been sent.' });
     return res.status(500).json({ error: 'Failed to process password reset request' });
   }
 }
@@ -2497,11 +2523,11 @@ async function updateProfile(req, res) {
     let phoneChanged = false;
     if (phone) {
       const { rows: phoneRows } = await client.query(
-        'SELECT phone FROM users WHERE id = $1',
+        `SELECT ${contactRead.encrypted ? 'id, ' : ''}${contactRead.project(['phone'])} FROM users WHERE id = $1`,
         [req.user.id]
       );
       const digits = (v) => String(v || '').replace(/[^0-9]/g, '');
-      phoneChanged = digits(phone) !== digits(phoneRows[0] && phoneRows[0].phone);
+      phoneChanged = digits(phone) !== digits(contactRead.hydrate(phoneRows[0], ['phone'])?.phone);
     }
 
     // D-3100: a supplied phone dual-writes ciphertext + blind index;
@@ -2559,12 +2585,12 @@ async function updateProfile(req, res) {
        SET ${setFragments.join(',\n           ')},
            updated_at = NOW()
        WHERE id = $${updateParams.length}
-       RETURNING *`,
+       RETURNING ${authUserProjection()}`,
       updateParams
     );
     const finalRow = didModeSwitch && updatedUser
-      ? { ...updatedUser, ...rows[0] }
-      : rows[0];
+      ? { ...updatedUser, ...contactRead.hydrate(rows[0], ['email', 'phone']) }
+      : contactRead.hydrate(rows[0], ['email', 'phone']);
 
     if (didModeSwitch) {
       const tokens = generateTokens(finalRow);
@@ -2725,7 +2751,7 @@ async function changeEmail(req, res, next) {
 
     // Verify password
     const { rows: userRows } = await pool.query(
-      'SELECT id, email, password_hash, preferred_language FROM users WHERE id = $1',
+      `SELECT id, ${contactRead.project(['email'])}, password_hash, preferred_language FROM users WHERE id = $1${contactRead.encrypted ? ' AND deleted_at IS NULL' : ''}`,
       [req.user.id]
     );
     if (!userRows[0]) {
@@ -2737,12 +2763,13 @@ async function changeEmail(req, res, next) {
       return next(new AppError('Incorrect password', 401, 'invalid_password'));
     }
 
-    const oldEmail = userRows[0].email;
+    const oldEmail = contactRead.hydrate(userRows[0], ['email']).email;
 
     // Check email not already in use
+    const lookup = contactRead.emailLookup(newEmailLower);
     const { rows: existingEmail } = await pool.query(
-      'SELECT id FROM users WHERE email = $1 AND id != $2',
-      [newEmailLower, req.user.id]
+      `SELECT id FROM users WHERE ${lookup.where} AND id != $2`,
+      [...lookup.params, req.user.id]
     );
     if (existingEmail.length > 0) {
       return next(new AppError('Email already in use', 409, 'email_taken', {
@@ -2840,10 +2867,10 @@ async function confirmEmailChange(req, res, next) {
         conditions.push(`email_change_${side}_token = ANY($${params.length}::text[])`);
       }
       const { rows } = await client.query(
-        `SELECT id, email, pending_email, email_change_requested_at,
+        `SELECT id, ${contactRead.project(['email'])}, pending_email, email_change_requested_at,
                 email_change_old_confirmed_at, email_change_new_confirmed_at
          FROM users
-         WHERE id = $1 AND ${conditions.join(' AND ')}
+         WHERE id = $1 AND ${conditions.join(' AND ')}${contactRead.encrypted ? ' AND deleted_at IS NULL' : ''}
            AND email_change_requested_at > NOW() - interval '24 hours'
          FOR UPDATE`,
         params,
@@ -2851,7 +2878,7 @@ async function confirmEmailChange(req, res, next) {
       if (!rows[0] || !rows[0].pending_email) {
         return { error: 'invalid_tokens' };
       }
-      const user = rows[0];
+      const user = contactRead.hydrate(rows[0], ['email']);
 
       const confirmed = {
         old: Boolean(user.email_change_old_confirmed_at) || sides.includes('old'),
@@ -2950,10 +2977,11 @@ async function getPublicProfile(req, res) {
 async function resendVerification(req, res) {
   try {
     const { rows } = await pool.query(
-      'SELECT id, email, preferred_language, email_verified, otp_locked_until FROM users WHERE id = $1',
+      `SELECT id, ${contactRead.project(['email'])}, preferred_language, email_verified, otp_locked_until FROM users WHERE id = $1${contactRead.encrypted ? ' AND deleted_at IS NULL' : ''}`,
       [req.user.id]
     );
     if (!rows[0]) return res.status(404).json({ error: 'User not found' });
+    const recipient = contactRead.hydrate(rows[0], ['email']);
     if (rows[0].email_verified) return res.status(400).json({ error: 'Email already verified' });
     if (rows[0].otp_locked_until && new Date(rows[0].otp_locked_until) > new Date()) {
       return res.status(429).json({ error: 'Account locked due to too many failed attempts. Try again in 1 hour.', code: 'otp_locked', lockUntil: rows[0].otp_locked_until });
@@ -2974,7 +3002,7 @@ async function resendVerification(req, res) {
     if (!claimedVerify.length) {
       return res.status(429).json({ error: 'Please wait before requesting another code.', code: 'resend_cooldown', retryAfterMs: OTP_RESEND_COOLDOWN_MS });
     }
-    await sendOTPEmail(rows[0].email, otp, rows[0].preferred_language);
+    await sendOTPEmail(recipient.email, otp, recipient.preferred_language);
     res.json({ message: 'Verification email sent' });
   } catch (err) {
     logger.error('Resend verification error', { err });
@@ -2991,14 +3019,15 @@ async function issueEmailVerificationCode(userId) {
     `UPDATE users
         SET otp_code = $2, otp_expires_at = NOW() + interval '15 minutes',
             otp_last_sent_at = NOW()
-      WHERE id = $1 AND email_verified IS NOT TRUE AND deleted_at IS NULL AND email IS NOT NULL
+      WHERE id = $1 AND email_verified IS NOT TRUE AND deleted_at IS NULL AND ${contactRead.emailPresent()}
         AND (otp_locked_until IS NULL OR otp_locked_until <= NOW())
         AND (otp_last_sent_at IS NULL OR otp_last_sent_at <= NOW() - ($3::int * interval '1 millisecond'))
-      RETURNING email, preferred_language`,
+      RETURNING ${contactRead.encrypted ? 'id, ' : ''}${contactRead.project(['email'])}, preferred_language`,
     [userId, hashOtp(otp), OTP_RESEND_COOLDOWN_MS]
   );
   if (!u) return { sent: false, reason: 'not_eligible_or_cooldown' };
-  const delivery = await sendOTPEmail(u.email, otp, u.preferred_language);
+  const recipient = contactRead.hydrate(u, ['email']);
+  const delivery = await sendOTPEmail(recipient.email, otp, recipient.preferred_language);
   if (delivery && delivery.success === false) return { sent: false, reason: 'delivery_failed' };
   return { sent: true };
 }

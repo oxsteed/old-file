@@ -121,6 +121,7 @@ function ActionModal({ item, actionType, onConfirm, onClose, loading }) {
 export default function PlannedNeedsAdmin() {
   const { t } = useTranslation();
   const [needs,       setNeeds]       = useState([]);
+  const [exactContactSearch,setExactContactSearch]=useState(false);
   const [total,       setTotal]       = useState(0);
   const [loading,     setLoading]     = useState(true);
   const [search,      setSearch]      = useState('');
@@ -150,6 +151,7 @@ export default function PlannedNeedsAdmin() {
       if (statusFilter && statusFilter !== 'all') params.status = statusFilter;
       const { data } = await adminApi.get('/admin/planned-needs', { params });
       setNeeds(data.needs || []);
+      setExactContactSearch(data.contact_search?.mode==='exact_email');
       setTotal(data.total || 0);
     } catch (err) {
       console.error('Failed to fetch planned needs:', err);
@@ -208,10 +210,10 @@ export default function PlannedNeedsAdmin() {
           items={plannedNeedSuggestItems}
           value={search}
           onQueryChange={(q) => resetPage(setSearch)(q)}
-          onSelect={(item) => resetPage(setSearch)(item.title || '')}
+          onSelect={(item) => resetPage(setSearch)(exactContactSearch?String(item.id):item.title||'')}
           recentsKey="oxsteed_admin_planned_needs_search_recents"
-          placeholder={t('adminPlannedNeeds.searchPlaceholder')}
-          ariaLabel={t('adminPlannedNeeds.searchPlaceholder')}
+          placeholder={t(exactContactSearch?'adminMessages.exactContactSearchPlaceholder':'adminPlannedNeeds.searchPlaceholder')}
+          ariaLabel={t(exactContactSearch?'adminMessages.exactContactSearchPlaceholder':'adminPlannedNeeds.searchPlaceholder')}
           className="sd-admin-dark flex-1 min-w-[200px]"
         />
         <select

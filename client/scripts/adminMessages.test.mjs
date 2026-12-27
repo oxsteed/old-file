@@ -13,7 +13,10 @@ test('admin messages uses localized and accessible controls', () => {
   // The search runs through the shared SuggestDropdown combobox; the page
   // must pass it the localized accessible label (the component renders
   // aria-label on its input).
-  assert.match(source, /ariaLabel=\{t\('adminMessages\.searchPlaceholder'\)\}/);
+  assert.match(source, /const conversationSearchLabel = t\(exactContactSearch \? 'adminMessages\.exactContactSearchPlaceholder' : 'adminMessages\.searchPlaceholder'\)/);
+  assert.match(source, /ariaLabel=\{conversationSearchLabel\}/);
+  assert.match(source, /placeholder=\{conversationSearchLabel\}/);
+  assert.match(source, /contactSearch: data\.contact_search/);
   assert.match(source, /role="dialog" aria-modal="true"/);
   assert.match(source, /role="status"/);
   assert.doesNotMatch(source, />Admin Messages</);

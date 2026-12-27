@@ -21,7 +21,7 @@ jest.mock('../analytics/metricAccess', () => ({ metricScope: jest.fn() }));
 
 const db = require('../db');
 const { metricScope } = require('../analytics/metricAccess');
-const { regionScopedDb } = require('../analytics/regionScope');
+const { regionScopedDb, applyRegionScope, ANCHORS } = require('../analytics/regionScope');
 const registry = require('../analytics/metricsRegistry');
 
 const REGIONAL = Object.freeze({
@@ -283,5 +283,25 @@ describe('(c) franchise territory revenue currency', () => {
     expect(body.territory_kpis.revenue_currency_code).toBe('USD');
     expect(body.territory_kpis.revenue_30d_cents).toBe(10000);
     agreementCurrency = null;
+  });
+});
+
+
+describe('regional geography anchor never projects canonical user contacts', () => {
+  const userAnchoredTables = Object.keys(ANCHORS).filter(name => ANCHORS[name].needs.includes('users'));
+  test.each(userAnchoredTables)('%s limits the internal user CTE to geography', table => {
+    const original = { text: `SELECT COUNT(*) FROM ${table} t WHERE t.id = $1`, params: [7] };
+    for (const geo_source of ['direct_geocode_cache', 'geo_postal_centroids']) {
+      const scope = { ...REGIONAL, geo_source };
+      const query = applyRegionScope(original, scope);
+      expect(query.text).toContain('__rs_users AS NOT MATERIALIZED (SELECT id, zip_code, city, state, country FROM users)');
+      expect(query.text).not.toMatch(/__rs_users AS NOT MATERIALIZED \(SELECT \*/);
+      expect(query.text).toContain('FROM __rs_users __u');
+      expect(query.params).toEqual([7, JSON.stringify(scope.regions)]);
+      expect(query.text.endsWith(original.text)).toBe(true);
+    }
+  });
+  test('users remains fail-closed as a directly requested regional metric table', () => {
+    expect(() => applyRegionScope({ text: 'SELECT id FROM users', params: [] }, REGIONAL)).toThrow(expect.objectContaining({ code: 'region_scope_unsupported' }));
   });
 });

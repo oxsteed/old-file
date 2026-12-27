@@ -19,6 +19,7 @@
  * Attaches req.connectorUser = { id, role, email }.
  */
 
+const { userContactRead: contactRead } = require('../security/userContactRead');
 const db = require('../db');
 const logger = require('../utils/logger');
 const { validateApiKey } = require('./apiKeyValidator');
@@ -35,11 +36,11 @@ async function loadConnectorUser(req, res, next) {
       });
     }
     const { rows } = await db.query(
-      `SELECT id, role, email, is_active, COALESCE(totp_enabled, FALSE) AS totp_enabled
+      `SELECT id, role, ${contactRead.project(['email'])}, is_active, COALESCE(totp_enabled, FALSE) AS totp_enabled
          FROM users WHERE id = $1 AND deleted_at IS NULL`,
       [customerId]
     );
-    const user = rows[0];
+    const user = contactRead.hydrate(rows[0], ['email']);
     if (!user || !user.is_active || !CONNECTOR_ROLES.has(user.role)) {
       return res.status(403).json({
         error: 'Connector access requires an active admin account.',

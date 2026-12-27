@@ -1,3 +1,5 @@
+const {userContactRead:contactRead}=require('../security/userContactRead');
+const CUSTOMER_CONTACT=[{alias:'u',prefix:'customer',fields:{email:'customer_email'},deleted:'null'}];
 const pool = require('../db');
 const { withTransaction } = require('../utils/transaction');
 
@@ -62,7 +64,7 @@ exports.listWaitlist = async (req, res, next) => {
               w.created_at, w.updated_at,
               bs.business_id,
               NULLIF(TRIM(BOTH FROM CONCAT(COALESCE(u.first_name, ''), ' ', COALESCE(u.last_name, ''))), '') AS customer_name,
-              u.email AS customer_email,
+              ${contactRead.projectJoined(CUSTOMER_CONTACT)},
               bs.name AS service_name
        FROM appointment_waitlist w
        JOIN business_services bs ON bs.id = w.service_id
@@ -73,7 +75,7 @@ exports.listWaitlist = async (req, res, next) => {
        ORDER BY w.position_in_queue ASC NULLS LAST, w.created_at ASC`,
       params
     );
-    res.json(rows.rows.map(mapWaitlistRow));
+    res.json(rows.rows.map(row=>mapWaitlistRow(contactRead.hydrateJoined(row,CUSTOMER_CONTACT))));
   } catch (err) { next(err); }
 };
 

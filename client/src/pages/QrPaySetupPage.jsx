@@ -94,6 +94,10 @@ export default function QrPaySetupPage() {
 }
 function QrPaySetupBody({user}) {
   const { t, i18n } = useTranslation();
+  // Status belongs to the account, not the translation function identity.
+  // Keep messages current without refetching or unmounting the active form.
+  const translateRef = useRef(t);
+  translateRef.current = t;
   const { fetchConnectStatus, createConnectAccount } = usePayments();
   const projection=useAccessProjection(user);
   const readyProjection=projection?.status===ACCESS_PROJECTION_STATES.ready;
@@ -139,7 +143,7 @@ function QrPaySetupBody({user}) {
       const ready = Boolean(status.connected && (status.charges_enabled === true || status.stripe_connect_ready === true));
       if (ready) {
         setConnectState('ready');
-        if(onboardingReturn.current){onboardingReturn.current=false;toast.success(t('qrPay.onboardingComplete'));}
+        if(onboardingReturn.current){onboardingReturn.current=false;toast.success(translateRef.current('qrPay.onboardingComplete'));}
       } else if (status?.connected) {
         setConnectState('incomplete');
       } else {
@@ -177,7 +181,7 @@ function QrPaySetupBody({user}) {
         window.history.replaceState(null, '', next);
       }
     } catch { /* non-fatal */ }
-  }, [loadStatus, t]);
+  }, [loadStatus]);
 
   useEffect(() => {
     loadCodes();

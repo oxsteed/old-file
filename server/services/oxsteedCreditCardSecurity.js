@@ -1,5 +1,6 @@
 'use strict';
 
+const { userContactRead: contactRead } = require('../security/userContactRead');
 const crypto = require('crypto');
 const bcrypt = require('bcrypt');
 const { authenticator } = require('@otplib/v12-adapter');
@@ -39,11 +40,12 @@ async function audit(client, args, action, metadata = {}) {
   [`credit.card.${action}`, args.customerId, args.cardId, args.correlationId || null, args.requestIp || null, JSON.stringify(metadata)]);
 }
 async function loadContext(client, args) {
-  const { rows: users } = await client.query(`SELECT id, email, email_verified, password_hash, totp_enabled,
-    totp_secret, is_active, preferred_language FROM users WHERE id = $1 FOR SHARE`, [args.customerId]);
-  const user = users[0];
-  if (!user || user.is_active !== true || user.email_verified !== true || !args.sessionBinding
+  const { rows: users } = await client.query(`SELECT id, ${contactRead.project(['email'])}, email_verified, password_hash, totp_enabled,
+    totp_secret, is_active, preferred_language FROM users WHERE id = $1${contactRead.encrypted ? ' AND deleted_at IS NULL' : ''} FOR SHARE`, [args.customerId]);
+  const rawUser = users[0];
+  if (!rawUser || rawUser.is_active !== true || rawUser.email_verified !== true || !args.sessionBinding
     || args.actorUserId !== args.customerId || args.impersonated) return failure('credit_card_security_actor_invalid');
+  const user = contactRead.hydrate(rawUser, ['email']);
   const { rows } = await client.query(`SELECT c.*, a.status AS account_status FROM oxsteed_credit_cards c
     JOIN oxsteed_credit_accounts a ON a.id = c.account_id
     WHERE c.id = $1 AND c.customer_id = $2 FOR UPDATE OF c`, [args.cardId, args.customerId]);

@@ -3,6 +3,8 @@
  * CRUD for business_loyalty_tiers + customer listing per tier.
  * Mounted under /businesses/:businessId via businessOperations.js.
  */
+const { userContactRead } = require('../security/userContactRead');
+const TIER_CONTACT = [{ alias: 'u', prefix: 'tier', fields: { email: 'email' }, deleted: 'null' }];
 const pool = require('../db');
 const AppError = require('../utils/appError');
 
@@ -144,7 +146,7 @@ async function listTierCustomers(req, res, next) {
     const customers = await pool.query(
       `SELECT u.id,
               COALESCE(u.display_name, TRIM(u.first_name || ' ' || u.last_name)) AS name,
-              u.email,
+              ${userContactRead.projectJoined(TIER_CONTACT)},
               cbp.lifetime_bookings AS appointment_count,
               0                     AS loyalty_points
        FROM customer_business_profile cbp
@@ -154,7 +156,7 @@ async function listTierCustomers(req, res, next) {
        LIMIT 100`,
       [businessId, tierName]
     );
-    res.json(customers.rows);
+    res.json(customers.rows.map(row => userContactRead.hydrateJoined(row, TIER_CONTACT)));
   } catch (err) {
     next(err);
   }

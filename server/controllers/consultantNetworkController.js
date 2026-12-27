@@ -1,3 +1,6 @@
+const { userContactRead: contactRead } = require('../security/userContactRead');
+const CONTACT_BY_ID = [{ alias: 'users', prefix: 'contact', fields: { email: 'email' }, deleted: 'null' }];
+const PROFILE_CONTACT = [{ alias: 'u', prefix: 'contact', fields: { email: 'email' }, deleted: 'null' }];
 const db = require('../db');
 const logger = require('../utils/logger');
 const { sendEmail } = require('../utils/email');
@@ -108,10 +111,10 @@ async function emailConsultantOfDecision({ email, firstName, subject, intro, lin
 
 async function loadConsultantContact(userId) {
   const { rows } = await db.query(
-    `SELECT email, first_name FROM users WHERE id = $1 AND is_active = TRUE AND deleted_at IS NULL`,
+    `SELECT ${contactRead.encrypted ? contactRead.projectJoined(CONTACT_BY_ID) : 'email'}, first_name FROM users WHERE id = $1 AND is_active = TRUE AND deleted_at IS NULL`,
     [userId]
   );
-  return rows[0] || null;
+  return contactRead.hydrateJoined(rows[0], CONTACT_BY_ID) || null;
 }
 
 function consultantDashboardUrl() {
@@ -142,7 +145,7 @@ async function getProfileWithIdentity(userId) {
        u.id,
        u.first_name,
        u.last_name,
-       u.email,
+       ${contactRead.encrypted ? contactRead.projectJoined(PROFILE_CONTACT) : 'u.email'},
        p.headline,
        p.bio,
        p.home_country,
@@ -174,7 +177,7 @@ async function getProfileWithIdentity(userId) {
     [userId]
   );
 
-  return rows[0] || null;
+  return contactRead.hydrateJoined(rows[0], PROFILE_CONTACT) || null;
 }
 
 async function logReferralEvent(client, { requestId, actorId, eventType, noteText, metadata }) {
@@ -1003,7 +1006,7 @@ exports.listConsultantProfilesForReview = async (req, res) => {
          u.id AS user_id,
          u.first_name,
          u.last_name,
-         u.email,
+         ${contactRead.encrypted ? contactRead.projectJoined(PROFILE_CONTACT) : 'u.email'},
          p.headline,
          p.bio,
          p.home_country,
@@ -1030,7 +1033,7 @@ exports.listConsultantProfilesForReview = async (req, res) => {
        ORDER BY p.updated_at DESC`,
       [status]
     );
-    return res.json({ profiles: rows });
+    return res.json({ profiles: rows.map(row => contactRead.hydrateJoined(row, PROFILE_CONTACT)) });
   } catch (err) {
     logger.error('listConsultantProfilesForReview error', { err });
     return res.status(500).json({ error: 'Failed to load consultant profiles.' });

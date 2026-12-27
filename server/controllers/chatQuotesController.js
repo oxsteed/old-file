@@ -1,6 +1,7 @@
 'use strict';
 const primaryMessageEncryption = require('../security/primaryMessageContentEncryption');
 
+const { userContactRead: contactRead } = require('../security/userContactRead');
 const crypto = require('crypto');
 const pool = require('../db');
 const logger = require('../utils/logger');
@@ -1458,7 +1459,7 @@ exports.listHistory = async (req, res, next) => {
       const { rows } = await pool.query(
         `SELECT hq.*,
                 COALESCE(NULLIF(hq.client_name, ''), NULLIF(g.guest_name, ''),
-                         NULLIF(TRIM(CONCAT(cu.first_name, ' ', cu.last_name)), ''), cu.email) AS recipient_name,
+                         NULLIF(TRIM(CONCAT(cu.first_name, ' ', cu.last_name)), ''), ${contactRead.encrypted ? "'Customer'" : 'cu.email'}) AS recipient_name,
                 COALESCE(hq.job_id, c.job_id) AS history_job_id,
                 j.title AS job_title,
                 NULL::INTEGER AS business_id,
@@ -1498,7 +1499,7 @@ exports.listHistory = async (req, res, next) => {
         const { rows } = await pool.query(
           `SELECT bq.*, b.business_name,
                   COALESCE(NULLIF(bq.client_name, ''), NULLIF(g.guest_name, ''),
-                           NULLIF(TRIM(CONCAT(cu.first_name, ' ', cu.last_name)), ''), cu.email) AS recipient_name,
+                           NULLIF(TRIM(CONCAT(cu.first_name, ' ', cu.last_name)), ''), ${contactRead.encrypted ? "'Customer'" : 'cu.email'}) AS recipient_name,
                   c.job_id AS history_job_id,
                   j.title AS job_title,
                   bc.id AS business_workspace_conversation_id
@@ -1535,7 +1536,7 @@ exports.listGuestHistory = async (req, res, next) => {
 
     const [helperQuotes, businessQuotes] = await Promise.all([
       pool.query(
-        `SELECT hq.*, COALESCE(NULLIF(TRIM(CONCAT(u.first_name, ' ', u.last_name)), ''), u.email) AS provider_name
+        `SELECT hq.*, COALESCE(NULLIF(TRIM(CONCAT(u.first_name, ' ', u.last_name)), ''), ${contactRead.encrypted ? "'Helper'" : 'u.email'}) AS provider_name
            FROM helper_quotes hq
            JOIN users u ON u.id = hq.helper_id
           WHERE hq.guest_session_id = $1 AND hq.status <> 'draft'

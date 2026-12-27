@@ -1,4 +1,8 @@
 'use strict';
+const {userContactRead:contactRead}=require('../security/userContactRead');
+const staffContact=[{alias:'u',prefix:'staff',fields:{email:'email'},deleted:'null'}];
+const granteeContact=[{alias:'gu',prefix:'grantee',fields:{email:'grantee_email'},deleted:'null'}];
+
 
 /**
  * M1 — Workforce Identity, Delegation, Access Lifecycle controller.
@@ -55,7 +59,7 @@ exports.getStaff = async (req, res) => {
       SELECT
         u.id,
         TRIM(u.first_name || ' ' || u.last_name) AS name,
-        u.email,
+        ${contactRead.projectJoined(staffContact)},
         u.role,
         u.is_active,
         u.last_login_at,
@@ -105,7 +109,7 @@ exports.getStaff = async (req, res) => {
         u.created_at ASC
       LIMIT 200
     `);
-    res.json({ staff: rows });
+    res.json({ staff: rows.map(row=>contactRead.hydrateJoined(row,staffContact)) });
   } catch (err) {
     logger.error('workforce.getStaff error', { err });
     res.status(500).json({ error: 'Failed to load staff roster.' });
@@ -138,7 +142,7 @@ exports.listDelegations = async (req, res) => {
         d.grantee_admin_id,
         TRIM(gr.first_name || ' ' || gr.last_name) AS grantor_name,
         TRIM(gu.first_name || ' ' || gu.last_name) AS grantee_name,
-        gu.email AS grantee_email,
+        ${contactRead.projectJoined(granteeContact)},
         d.scopes,
         d.reason,
         d.status,
@@ -157,7 +161,7 @@ exports.listDelegations = async (req, res) => {
     `, params);
 
     res.json({
-      delegations: rows.map((row) => ({
+      delegations: rows.map(row=>contactRead.hydrateJoined(row,granteeContact)).map((row) => ({
         ...row,
         // Recomputed in JS so the field is always present even if the SQL
         // projection changes; matches the CASE expression above.

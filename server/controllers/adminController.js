@@ -1,3 +1,8 @@
+const { userContactRead } = require('../security/userContactRead');
+const REPORT_CONTACT = [{alias:'u_reporter',prefix:'content_reporter',fields:{email:'reporter_email'},deleted:'null'}];
+const JOB_CONTACT = [{alias:'u',prefix:'job_client',fields:{email:'client_email'},deleted:'null'}];
+const BID_CONTACT = [{alias:'u',prefix:'bid_helper',fields:{email:'helper_email'},deleted:'null'}];
+const REVIEW_CONTACT = [{alias:'u_r',prefix:'reviewer',fields:{email:'reviewer_email'},deleted:'null'}];
 const db          = require('../db');
 const { logAdminAction } = require('../services/auditService');
 const { sendNotification } = require('../services/notificationService');
@@ -88,7 +93,7 @@ exports.getReports = async (req, res) => {
       SELECT
         cr.*,
         u_reporter.first_name || ' ' || u_reporter.last_name AS reporter_name,
-        u_reporter.email AS reporter_email,
+        ${userContactRead.projectJoined(REPORT_CONTACT)},
         u_reviewed.first_name || ' ' || u_reviewed.last_name AS reviewed_by_name
       FROM content_reports cr
       LEFT JOIN users u_reporter ON cr.reporter_id = u_reporter.id
@@ -103,7 +108,7 @@ exports.getReports = async (req, res) => {
     );
 
     res.json({
-      reports: rows,
+      reports: rows.map(row => userContactRead.hydrateJoined(row, REPORT_CONTACT)),
       total: parseInt(countRows[0].count),
       page: parseInt(page),
       limit: parseInt(limit)
@@ -126,7 +131,7 @@ exports.getReport = async (req, res) => {
       SELECT
         cr.*,
         u_reporter.first_name || ' ' || u_reporter.last_name AS reporter_name,
-        u_reporter.email AS reporter_email,
+        ${userContactRead.projectJoined(REPORT_CONTACT)},
         u_reviewed.first_name || ' ' || u_reviewed.last_name AS reviewed_by_name
       FROM content_reports cr
       LEFT JOIN users u_reporter ON cr.reporter_id = u_reporter.id
@@ -134,7 +139,7 @@ exports.getReport = async (req, res) => {
       WHERE cr.id = $1
     `, [req.params.reportId]);
     if (!rows.length) return res.status(404).json({ error: 'Report not found.' });
-    res.json({ report: rows[0] });
+    res.json({ report: userContactRead.hydrateJoined(rows[0], REPORT_CONTACT) });
   } catch (err) {
     logger.error('getReport error', { err });
     res.status(500).json({ error: 'Failed to fetch report.' });
@@ -331,7 +336,7 @@ exports.getModerationQueue = async (req, res) => {
         (j.metadata->>'admin_flagged') = 'true' AS admin_flagged,
         c.name AS category_name,
         u.first_name || ' ' || u.last_name AS client_name,
-        u.email AS client_email,
+        ${userContactRead.projectJoined(JOB_CONTACT)},
         COUNT(cr.id) AS report_count
       FROM jobs j
       JOIN users u ON j.client_id = u.id
@@ -350,10 +355,10 @@ exports.getModerationQueue = async (req, res) => {
               AND cr2.status = 'pending'
           )
         )
-      GROUP BY j.id, c.name, u.first_name, u.last_name, u.email
+      GROUP BY j.id, c.name, ${userContactRead.encrypted ? 'u.id' : 'u.first_name, u.last_name, u.email'}
       ORDER BY report_count DESC, j.created_at ASC
     `);
-    res.json({ queue: rows });
+    res.json({ queue: rows.map(row => userContactRead.hydrateJoined(row, JOB_CONTACT)) });
   } catch (err) {
     logger.error('getModerationQueue error', { err });
     res.status(500).json({ error: 'Failed to fetch moderation queue.' });
@@ -486,7 +491,7 @@ exports.getContent = async (req, res) => {
       const { rows } = await db.query(`
         SELECT b.id, b.job_id, b.amount, b.message, b.status, b.created_at,
                j.title AS job_title,
-               u.first_name || ' ' || u.last_name AS helper_name, u.email AS helper_email
+               u.first_name || ' ' || u.last_name AS helper_name, ${userContactRead.projectJoined(BID_CONTACT)}
         FROM bids b
         JOIN jobs j ON b.job_id = j.id
         JOIN users u ON b.helper_id = u.id
@@ -495,7 +500,7 @@ exports.getContent = async (req, res) => {
         LIMIT $${paramIdx++} OFFSET $${paramIdx++}
       `, [...params, limit, offset]);
       const { rows: countRows } = await db.query(`SELECT COUNT(*) FROM bids b JOIN jobs j ON b.job_id = j.id ${wc}`, params);
-      return res.json({ items: rows, total: parseInt(countRows[0].count), type: 'bids' });
+      return res.json({ items: rows.map(row => userContactRead.hydrateJoined(row, BID_CONTACT)), total: parseInt(countRows[0].count), type: 'bids' });
     }
 
     if (type === 'reviews') {
@@ -508,7 +513,7 @@ exports.getContent = async (req, res) => {
       const { rows } = await db.query(`
         SELECT r.id, r.job_id, r.rating, r.comment, r.is_public, r.created_at,
                j.title AS job_title,
-               u_r.first_name || ' ' || u_r.last_name AS reviewer_name, u_r.email AS reviewer_email,
+               u_r.first_name || ' ' || u_r.last_name AS reviewer_name, ${userContactRead.projectJoined(REVIEW_CONTACT)},
                u_e.first_name || ' ' || u_e.last_name AS reviewee_name
         FROM reviews r
         JOIN jobs j ON r.job_id = j.id
@@ -519,7 +524,7 @@ exports.getContent = async (req, res) => {
         LIMIT $${paramIdx++} OFFSET $${paramIdx++}
       `, [...params, limit, offset]);
       const { rows: countRows } = await db.query(`SELECT COUNT(*) FROM reviews r JOIN jobs j ON r.job_id = j.id ${wc}`, params);
-      return res.json({ items: rows, total: parseInt(countRows[0].count), type: 'reviews' });
+      return res.json({ items: rows.map(row => userContactRead.hydrateJoined(row, REVIEW_CONTACT)), total: parseInt(countRows[0].count), type: 'reviews' });
     }
 
     res.status(400).json({ error: 'type must be bids or reviews' });

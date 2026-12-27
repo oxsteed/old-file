@@ -1,4 +1,7 @@
 'use strict';
+const {userContactRead:contactRead}=require('../security/userContactRead');
+const visitContact=[{alias:'u',prefix:'visitor',fields:{email:'user_email'},deleted:'null'}];
+
 
 const db = require('../db');
 const siteVisitService = require('../services/siteVisitService');
@@ -96,7 +99,7 @@ exports.listVisits = async (req, res) => {
          v.is_bot,
          v.user_id,
          u.display_name AS user_name,
-         u.email AS user_email
+         ${contactRead.projectJoined(visitContact)}
        FROM site_visits v
        LEFT JOIN users u ON u.id = v.user_id
        ${where}
@@ -105,7 +108,7 @@ exports.listVisits = async (req, res) => {
       [...params, limit, offset]
     );
 
-    return res.json({ visits: rows, total: countRows[0]?.total || 0, page, limit });
+    return res.json({ visits: rows.map(row=>contactRead.hydrateJoined(row,visitContact)), total: countRows[0]?.total || 0, page, limit });
   } catch (err) {
     logger.error({ err: err.message }, 'siteVisitController.listVisits failed');
     return res.status(500).json({ error: 'Failed to load visitor history' });

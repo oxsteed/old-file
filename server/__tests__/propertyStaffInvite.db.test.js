@@ -77,8 +77,8 @@ let unitId;
 
 async function insertUser(id, email, first, last) {
   await db.query(
-    `INSERT INTO users (id, email, password_hash, first_name, last_name, is_active)
-     VALUES ($1, $2, 'x', $3, $4, TRUE)
+    `INSERT INTO users (id, email, password_hash, first_name, last_name, is_active, email_verified, email_verified_at)
+     VALUES ($1, $2, 'x', $3, $4, TRUE, TRUE, NOW())
      ON CONFLICT (id) DO NOTHING`,
     [id, email, first, last],
   );
@@ -143,8 +143,22 @@ suite('306 + 309 property invites (DB)', () => {
       `SELECT id FROM business_members WHERE business_id=$1 AND invite_email=$2 AND status='pending'`,
       [bizId, `prop-invitee-${stamp}@example.com`],
     );
+    // Production route requires verified email; a previously authenticated
+    // request must also lose authority if verification changed before the
+    // transactional controller lock. Pending membership/assignment remains.
+    await db.query('UPDATE users SET email_verified=FALSE,email_verified_at=NULL WHERE id=$1',[INVITEE]);
+    const denied = await call(membersCtrl.acceptInvitation, {
+      user: { id: INVITEE, email: `prop-invitee-${stamp}@example.com`, email_verified:true },
+      params: { id: String(inv.id) },
+    });
+    expect(denied.res.statusCode).toBe(403);
+    expect(denied.res.body.error).toBe('email_not_verified');
+    const pending=await db.query("SELECT bm.status AS membership,a.status AS assignment FROM business_members bm JOIN property_staff_assignments a ON a.business_id=bm.business_id AND a.invite_email=bm.invite_email WHERE bm.id=$1",[inv.id]);
+    expect(pending.rows).toEqual([{membership:'pending',assignment:'invited'}]);
+    await expect(propertyAccess(db, bizId, propertyId, INVITEE, 'employee')).rejects.toMatchObject({ status:404 });
+    await db.query('UPDATE users SET email_verified=TRUE,email_verified_at=NOW() WHERE id=$1',[INVITEE]);
     const { res, error } = await call(membersCtrl.acceptInvitation, {
-      user: { id: INVITEE, email: `prop-invitee-${stamp}@example.com` },
+      user: { id: INVITEE, email: `prop-invitee-${stamp}@example.com`, email_verified:true },
       params: { id: String(inv.id) },
     });
     expect(error).toBeNull();
@@ -200,8 +214,18 @@ suite('306 + 309 property invites (DB)', () => {
       `SELECT id FROM business_members WHERE business_id=$1 AND invite_email=$2 AND status='pending'`,
       [bizId, `prop-decliner-${stamp}@example.com`],
     );
+    await db.query('UPDATE users SET email_verified=FALSE,email_verified_at=NULL WHERE id=$1',[DECLINER]);
+    const denied = await call(membersCtrl.declineInvitation, {
+      user: { id: DECLINER, email: `prop-decliner-${stamp}@example.com`, email_verified:true },
+      params: { id: String(inv.id) },
+    });
+    expect(denied.res.statusCode).toBe(403);
+    expect(denied.res.body.error).toBe('email_not_verified');
+    const pending=await db.query("SELECT bm.status AS membership,a.status AS assignment FROM business_members bm JOIN property_staff_assignments a ON a.business_id=bm.business_id AND a.invite_email=bm.invite_email WHERE bm.id=$1",[inv.id]);
+    expect(pending.rows).toEqual([{membership:'pending',assignment:'invited'}]);
+    await db.query('UPDATE users SET email_verified=TRUE,email_verified_at=NOW() WHERE id=$1',[DECLINER]);
     const { res, error } = await call(membersCtrl.declineInvitation, {
-      user: { id: DECLINER, email: `prop-decliner-${stamp}@example.com` },
+      user: { id: DECLINER, email: `prop-decliner-${stamp}@example.com`, email_verified:true },
       params: { id: String(inv.id) },
     });
     expect(error).toBeNull();

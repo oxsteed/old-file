@@ -1,4 +1,6 @@
 const primaryMessageEncryption = require('../security/primaryMessageContentEncryption');
+const { userContactRead: contactRead } = require('../security/userContactRead');
+const { reinstateStrictUserContact } = require('../security/userContactRestoration');
 const db = require('../db');
 const { tableExists, columnExists, probeSchema, userIdEq, ACTIVE_JOB_STATUS_SQL_IN } = require('../utils/schemaProbe');
 const { logAdminAction, logUserAction } = require('../services/auditService');
@@ -23,6 +25,20 @@ const { latestFreshAuthEvent, FRESH_AUTH_TTL_MINUTES } = require('../middleware/
 const adminAccountRequestService = require('../services/adminAccountRequestService');
 const metricsRegistry = require('../analytics/metricsRegistry');
 const { generateUserId, userContactColumns } = require('../security/contactFields');
+
+// Each admin report retains its existing row scope; erased/deleted actor
+// identities are redacted rather than guessed from a tombstone address.
+const JOB_CLIENT_CONTACT = [{ alias: 'u_c', prefix: 'client', fields: { email: 'client_email' }, deleted: 'null' }];
+const JOB_DETAIL_CONTACTS = [...JOB_CLIENT_CONTACT, { alias: 'u_h', prefix: 'helper', fields: { email: 'helper_email' }, deleted: 'null' }];
+const HELPER_EMAIL_CONTACT = [{ alias: 'u', prefix: 'helper', fields: { email: 'helper_email' }, deleted: 'null' }];
+const USER_EMAIL_CONTACT = [{ alias: 'u', prefix: 'user', fields: { email: 'user_email' }, deleted: 'null' }];
+const USER_CAMEL_EMAIL_CONTACT = [{ alias: 'u', prefix: 'user', fields: { email: 'userEmail' }, deleted: 'null' }];
+const DIRECT_USER_CONTACT = [{ alias: 'u', prefix: 'user', fields: { email: 'email', phone: 'phone' }, deleted: 'null' }];
+const DIRECT_USER_EMAIL_CONTACT = [{ alias: 'u', prefix: 'user', fields: { email: 'email' }, deleted: 'null' }];
+const ADMIN_EMAIL_CONTACT = [{ alias: 'u', prefix: 'admin', fields: { email: 'admin_email' }, deleted: 'null' }];
+const ACTOR_EMAIL_CONTACT = [{ alias: 'u', prefix: 'actor', fields: { email: 'actor_email' }, deleted: 'null' }];
+const AUTHOR_EMAIL_CONTACT = [{ alias: 'u', prefix: 'author', fields: { email: 'author_email' }, deleted: 'null' }];
+const readJoined = (rows, specs) => rows.map(row => contactRead.hydrateJoined(row, specs));
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -138,7 +154,7 @@ function isUuidParam(id) {
 function isInternalSystemUser(user = {}) {
   return (
     String(user.id || '').toLowerCase() === AI_BOOKING_PLACEHOLDER_USER_ID ||
-    String(user.email || '').toLowerCase().endsWith(INTERNAL_EMAIL_SUFFIX)
+    (contactRead.encrypted ? user.is_internal_contact_domain !== false : String(user.email || '').toLowerCase().endsWith(INTERNAL_EMAIL_SUFFIX))
   );
 }
 
@@ -179,7 +195,12 @@ async function clearAdminScheduledDeletionIfPresent(userId, queryRunner = db) {
 }
 
 /** Clears admin-scheduled deletion state and sets the account active (never for self-deletes, never for finalized deletions). */
-async function reinstateAfterPendingAdminDeletion(userId, queryRunner = db) {
+async function reinstateAfterPendingAdminDeletion(userId, queryRunner = db, options = {}) {
+  if (contactRead.encrypted) {
+    return queryRunner === db
+      ? withTransaction(db, client => reinstateStrictUserContact(client, userId, process.env, options), 'restore_user_contact')
+      : reinstateStrictUserContact(queryRunner, userId, process.env, options);
+  }
   await clearAdminScheduledDeletionIfPresent(userId, queryRunner);
   const hasType = await columnExists('users', 'deletion_type');
   const hasFinalized = await columnExists('users', 'deletion_finalized_at');
@@ -629,12 +650,23 @@ exports.getUsers = async (req, res) => {
     const baseConditions = [
       `u.role NOT IN ('admin','super_admin')`,
       `u.id::text <> '${AI_BOOKING_PLACEHOLDER_USER_ID}'`,
-      `LOWER(u.email) NOT LIKE '%${INTERNAL_EMAIL_SUFFIX}'`,
+      contactRead.encrypted ? 'u.is_internal_contact_domain IS FALSE' : `LOWER(u.email) NOT LIKE '%${INTERNAL_EMAIL_SUFFIX}'`,
     ];
 
     if (search) {
-      baseConditions.push(`(u.first_name ILIKE $${paramIdx} ESCAPE '\\' OR u.last_name ILIKE $${paramIdx} ESCAPE '\\' OR u.email ILIKE $${paramIdx} ESCAPE '\\' OR u.phone ILIKE $${paramIdx} ESCAPE '\\')`);
-      params.push(likeContains(search)); paramIdx++;
+      if (contactRead.encrypted) {
+        const nameParam = `$${paramIdx++}`;
+        params.push(likeContains(search));
+        const exact = contactRead.exactSearch(String(search), { alias: 'u', param: paramIdx });
+        baseConditions.push(`(${[
+          `u.first_name ILIKE ${nameParam} ESCAPE '\\'`, `u.last_name ILIKE ${nameParam} ESCAPE '\\'`,
+          `u.id::text ILIKE ${nameParam} ESCAPE '\\'`, ...exact.clauses,
+        ].join(' OR ')})`);
+        params.push(...exact.params); paramIdx += exact.params.length;
+      } else {
+        baseConditions.push(`(u.first_name ILIKE $${paramIdx} ESCAPE '\\' OR u.last_name ILIKE $${paramIdx} ESCAPE '\\' OR u.email ILIKE $${paramIdx} ESCAPE '\\' OR u.phone ILIKE $${paramIdx} ESCAPE '\\')`);
+        params.push(likeContains(search)); paramIdx++;
+      }
     }
     if (role) { baseConditions.push(`u.role = $${paramIdx++}`); params.push(role); }
     if (location) {
@@ -689,14 +721,14 @@ exports.getUsers = async (req, res) => {
     const allowedSorts = ['created_at', 'first_name', 'email', 'last_login_at'];
     // avg_rating sort must be prefixed with hp. when hasHP, falls back to u.created_at otherwise
     const sortIsRating = sort === 'avg_rating' && hasHP;
-    const safeSort = sortIsRating ? 'hp.avg_rating' : (allowedSorts.includes(sort) ? `u.${sort}` : 'u.created_at');
+    const safeSort = sortIsRating ? 'hp.avg_rating' : (contactRead.encrypted && sort === 'email' ? 'u.first_name' : allowedSorts.includes(sort) ? `u.${sort}` : 'u.created_at');
     const safeOrder = order === 'asc' ? 'ASC' : 'DESC';
 
     const finalWhereClause = `WHERE ${baseConditions.join(' AND ')}`;
 
     const selectCols = [
       // Core user fields. Note: users table has no avatar_url column — avatar comes from helper_profiles.
-      'u.id, u.first_name, u.last_name, u.email, u.role, u.is_active, u.phone, u.created_at, u.email_verified, u.is_verified, u.last_login_at',
+      `u.id, u.first_name, u.last_name, ${contactRead.projectJoined(DIRECT_USER_CONTACT)}, u.role, u.is_active, u.created_at, u.email_verified, u.is_verified, u.last_login_at`,
       'u.city, u.state, u.zip_code',
       'u.subscription_status AS user_sub_status',
       'u.deleted_at, COALESCE(u.is_suspended, FALSE) AS is_suspended, u.suspended_until, COALESCE(u.is_banned, FALSE) AS is_banned',
@@ -734,7 +766,7 @@ exports.getUsers = async (req, res) => {
       FROM users u
       ${joins.join(' ')}
       ${finalWhereClause}
-      ORDER BY ${safeSort} ${safeOrder} NULLS LAST
+      ORDER BY ${safeSort} ${safeOrder} NULLS LAST${contactRead.encrypted ? (safeSort === 'u.first_name' ? `, u.last_name ${safeOrder} NULLS LAST, u.id ASC` : ", u.id ASC") : ''}
       LIMIT $${paramIdx++} OFFSET $${paramIdx++}
     `, [...params, limit, offset]);
 
@@ -761,7 +793,8 @@ exports.getUsers = async (req, res) => {
     // bucket applies.
     const now = Date.now();
     if (!getUsersSummaryCache.data || now - getUsersSummaryCache.at > 60000) {
-      const excl = `role NOT IN ('admin','super_admin') AND id::text <> '${AI_BOOKING_PLACEHOLDER_USER_ID}' AND LOWER(email) NOT LIKE '%${INTERNAL_EMAIL_SUFFIX}'`;
+      const systemExclusion = contactRead.encrypted ? 'is_internal_contact_domain IS FALSE' : `LOWER(email) NOT LIKE '%${INTERNAL_EMAIL_SUFFIX}'`;
+      const excl = `role NOT IN ('admin','super_admin') AND id::text <> '${AI_BOOKING_PLACEHOLDER_USER_ID}' AND ${systemExclusion}`;
       const splitFilters = [
         `COUNT(*) FILTER (WHERE ${excl} AND is_active = false AND COALESCE(is_suspended, FALSE) = FALSE AND deleted_at IS NULL${hasDeletionCols ? ' AND deletion_scheduled_at IS NULL' : ''}) AS banned`,
         `COUNT(*) FILTER (WHERE ${excl} AND COALESCE(is_suspended, FALSE) = TRUE AND suspended_until IS NOT NULL AND deleted_at IS NULL) AS suspended_until`,
@@ -777,7 +810,7 @@ exports.getUsers = async (req, res) => {
         COUNT(*) FILTER (WHERE ${excl} AND is_active = true)        AS active,
         COUNT(*) FILTER (WHERE ${excl} AND is_active = false)       AS suspended,
         COUNT(*) FILTER (WHERE role IN ('helper','helper_pro') AND ${excl}) AS helpers,
-        COUNT(*) FILTER (WHERE role = 'customer' AND id::text <> '${AI_BOOKING_PLACEHOLDER_USER_ID}' AND LOWER(email) NOT LIKE '%${INTERNAL_EMAIL_SUFFIX}')                                               AS customers,
+        COUNT(*) FILTER (WHERE role = 'customer' AND id::text <> '${AI_BOOKING_PLACEHOLDER_USER_ID}' AND ${systemExclusion})                                               AS customers,
         COUNT(*) FILTER (WHERE ${excl} AND created_at >= now() - interval '7 days') AS new_this_week,
         ${splitFilters.join(',\n        ')}
       FROM users
@@ -786,7 +819,8 @@ exports.getUsers = async (req, res) => {
     }
 
     res.json({
-      users,
+      users: readJoined(users, DIRECT_USER_CONTACT),
+      ...(contactRead.encrypted ? { contact_search: { mode: 'exact_email_phone', partial: ['first_name', 'last_name', 'id'], email_sort: 'name_id' } } : {}),
       total: parseInt(countRows[0].count),
       page: parseInt(page),
       limit: parseInt(limit),
@@ -854,8 +888,8 @@ exports.getUserDetail = async (req, res) => {
     // Explicit list of columns to retrieve. NEVER use SELECT * in production to
     // prevent leaking sensitive internal flags or secrets (e.g. password_hash, otp_secret).
     const cols = [
-      'u.id', 'u.first_name', 'u.last_name', 'u.email', 'u.role', 'u.is_active',
-      'u.phone', 'u.created_at', 'u.updated_at', 'u.email_verified', 'u.is_verified',
+      'u.id', 'u.first_name', 'u.last_name', contactRead.projectJoined(DIRECT_USER_CONTACT), 'u.role', 'u.is_active',
+      ...(contactRead.encrypted ? ['u.is_internal_contact_domain'] : []), 'u.created_at', 'u.updated_at', 'u.email_verified', 'u.is_verified',
       'u.onboarding_status', 'u.onboarding_completed', 'u.contact_completed', 'u.profile_completed',
       'u.tier_selected', 'u.w9_completed', 'u.terms_accepted', 'u.membership_tier', 'u.id_verified',
       'u.background_check_passed', 'u.city', 'u.state', 'u.zip_code',
@@ -904,23 +938,28 @@ exports.getUserDetail = async (req, res) => {
     const { rows: userRows } = await db.query(`SELECT ${cols.join(', ')} FROM users u ${joins.join(' ')} WHERE u.id = $1`, [userId]);
     if (!userRows.length) return res.status(404).json({ error: 'User not found.' });
 
-    const raw = userRows[0];
-    if (isInternalSystemUser(raw)) {
+    const projected = userRows[0];
+    if (isInternalSystemUser(projected)) {
       return res.status(404).json({ error: 'System account is hidden from user management.' });
     }
     // ADM-007: admin/super_admin accounts are untouchable by delegated
     // admins. The user list deliberately hides admin roles; the detail
     // endpoint must not leak their full PII/operational payload to a
     // manage_users-only admin. Super-admins retain access.
-    if (['admin', 'super_admin'].includes(raw.role) && req.user?.role !== 'super_admin') {
+    if (['admin', 'super_admin'].includes(projected.role) && req.user?.role !== 'super_admin') {
       return res.status(403).json({ error: 'Cannot view admin account details.' });
+    }
+    const raw = contactRead.hydrateJoined(projected, DIRECT_USER_CONTACT);
+    if (contactRead.encrypted) {
+      delete raw.is_internal_contact_domain;
+      if (projected.__uc_user_deleted_at != null) raw.phone_number = null;
     }
     // Normalize field names to match what the admin UI expects.
     // connect_accounts is authoritative for Stripe Connect fields; fall back to
     // helper_profiles for deployments that haven't migrated to connect_accounts.
     const user = {
       ...raw,
-      phone: raw.phone || raw.phone_number || null,
+      phone: contactRead.encrypted ? raw.phone : raw.phone || raw.phone_number || null,
       avatar_url:          raw.hp_profile_photo_url || null,
       id_verified:         raw.identity_verified ?? raw.is_identity_verified ?? false,
       stripe_account_id:   raw.ca_stripe_account_id   || raw.hp_stripe_account_id   || null,
@@ -1146,7 +1185,7 @@ exports.toggleUserBan = async (req, res) => {
     const result = await applyUserBanState({ userId, newStatus, adminId, reason: reason.trim(), req, beforeRow: before[0] });
     if (!result.ok) return res.status(result.status).json({ error: result.error });
     res.json({ message: `User ${newStatus ? 'unbanned' : 'banned'} successfully.`, is_active: newStatus });
-  } catch (err) { logger.error('toggleUserBan error', { err }); res.status(500).json({ error: 'Failed to update user status.' }); }
+  } catch (err) { logger.error('toggleUserBan error', { err }); if (err.code === 'user_contact_restore_unavailable') return res.status(409).json({ error: err.message, code: err.code }); res.status(500).json({ error: 'Failed to update user status.' }); }
 };
 
 // C10 (D-1025, P2-11): server bulk ban/unban. The client used to loop the
@@ -1408,9 +1447,9 @@ exports.getJobs = async (req, res) => {
     if (status) { conditions.push(`j.status = $${paramIdx++}`); params.push(status); }
     if (category) { conditions.push(`j.category_name = $${paramIdx++}`); params.push(category); }
     const wc = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
-    const { rows } = await db.query(`SELECT j.id, j.title, j.status, j.budget_min, j.budget_max, j.job_value, j.is_broker_mediated, j.created_at, j.bid_count, j.location_city, j.location_state, j.category_name, u_c.first_name || ' ' || u_c.last_name AS client_name, u_c.email AS client_email, u_h.first_name || ' ' || u_h.last_name AS helper_name FROM jobs j JOIN users u_c ON j.client_id = u_c.id LEFT JOIN users u_h ON j.assigned_helper_id = u_h.id ${wc} ORDER BY j.created_at DESC LIMIT $${paramIdx++} OFFSET $${paramIdx++}`, [...params, limit, offset]);
+    const { rows } = await db.query(`SELECT j.id, j.title, j.status, j.budget_min, j.budget_max, j.job_value, j.is_broker_mediated, j.created_at, j.bid_count, j.location_city, j.location_state, j.category_name, u_c.first_name || ' ' || u_c.last_name AS client_name, ${contactRead.projectJoined(JOB_CLIENT_CONTACT)}, u_h.first_name || ' ' || u_h.last_name AS helper_name FROM jobs j JOIN users u_c ON j.client_id = u_c.id LEFT JOIN users u_h ON j.assigned_helper_id = u_h.id ${wc} ORDER BY j.created_at DESC LIMIT $${paramIdx++} OFFSET $${paramIdx++}`, [...params, limit, offset]);
     const { rows: countRows } = await db.query(`SELECT COUNT(*) FROM jobs j ${wc}`, params);
-    res.json({ jobs: rows, total: parseInt(countRows[0].count), page: parseInt(page), limit: parseInt(limit), pages: Math.ceil(countRows[0].count / limit) });
+    res.json({ jobs: readJoined(rows, JOB_CLIENT_CONTACT), total: parseInt(countRows[0].count), page: parseInt(page), limit: parseInt(limit), pages: Math.ceil(countRows[0].count / limit) });
   } catch (err) { logger.error('getJobs error', { err }); res.status(500).json({ error: 'Failed to fetch jobs.' }); }
 };
 
@@ -1587,10 +1626,9 @@ exports.getJobDetail = async (req, res) => {
         j.*,
         (j.metadata->>'admin_flagged') = 'true'   AS admin_flagged,
         u_c.first_name || ' ' || u_c.last_name AS client_name,
-        u_c.email        AS client_email,
-        u_h.id           AS helper_user_id,
+                u_h.id           AS helper_user_id,
         u_h.first_name || ' ' || u_h.last_name AS helper_name,
-        u_h.email        AS helper_email
+        ${contactRead.projectJoined(JOB_DETAIL_CONTACTS)}
       FROM jobs j
       JOIN users u_c ON u_c.id = j.client_id
       LEFT JOIN users u_h ON u_h.id = j.assigned_helper_id
@@ -1601,7 +1639,7 @@ exports.getJobDetail = async (req, res) => {
       logger.debug('Job not found', { jobId });
       return res.status(404).json({ error: 'Job not found.' });
     }
-    const job = jobRows[0];
+    const job = contactRead.hydrateJoined(jobRows[0], JOB_DETAIL_CONTACTS);
     logger.debug('Job fetched successfully', { jobId, title: job.title });
 
     let bids = [];
@@ -1612,13 +1650,13 @@ exports.getJobDetail = async (req, res) => {
           SELECT b.id, b.amount, b.status, b.message, b.created_at,
                  u.id AS helper_id,
                  u.first_name || ' ' || u.last_name AS helper_name,
-                 u.email AS helper_email
+                 ${contactRead.projectJoined(HELPER_EMAIL_CONTACT)}
           FROM bids b
           JOIN users u ON u.id = b.helper_id
           WHERE b.job_id = $1
           ORDER BY b.created_at ASC
         `, [jobId]);
-        bids = r.rows;
+        bids = readJoined(r.rows, HELPER_EMAIL_CONTACT);
         logger.debug('Bids fetched', { jobId, count: bids.length });
       } catch (bidErr) {
         logger.warn('Error fetching bids', { jobId, err: bidErr.message });
@@ -1677,8 +1715,9 @@ exports.createUser = async (req, res) => {
     }
 
     const normalizedEmail = email.trim().toLowerCase();
+    const lookup = contactRead.emailLookup(normalizedEmail);
     const { rows: existing } = await db.query(
-      'SELECT id FROM users WHERE email = $1', [normalizedEmail]
+      `SELECT id FROM users WHERE ${lookup.where}`, lookup.params
     );
     if (existing.length) return res.status(409).json({ error: 'An account with this email already exists.' });
 
@@ -1705,7 +1744,7 @@ exports.createUser = async (req, res) => {
               $6, $7,
               $8,
               NOW(), NOW(), $9, $10, $11)
-      RETURNING id, first_name, last_name, email, role, is_active, email_verified, created_at
+      RETURNING id, first_name, last_name, ${contactRead.project(['email'])}, role, is_active, email_verified, created_at
     `, [first_name.trim(), last_name.trim(), contact.email, passwordHash, role,
         onboardingCompleted, onboardingStatus, membershipTier,
         contact.id, contact.email_encrypted, contact.email_blind_index]);
@@ -1734,7 +1773,7 @@ exports.createUser = async (req, res) => {
       });
     } catch(e) {}
 
-    res.status(201).json({ user: rows[0] });
+    res.status(201).json({ user: contactRead.hydrate(rows[0], ['email'], { matchedEmail: normalizedEmail }) });
   } catch (err) {
     logger.error('createUser error', { err });
     res.status(500).json({ error: 'Failed to create user.' });
@@ -1757,7 +1796,7 @@ exports.getFinancials = async (req, res) => {
     // filtered set, so page contents shift for multi-currency ledgers.
     conditions.push(`UPPER(pl.currency) = UPPER($${paramIdx++})`); params.push(currency);
     const condition = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
-    const { rows } = await db.query(`SELECT pl.*, u.first_name || ' ' || u.last_name AS user_name, u.email AS user_email FROM platform_ledger pl LEFT JOIN users u ON pl.user_id = u.id ${condition} ORDER BY pl.created_at DESC LIMIT $${paramIdx++} OFFSET $${paramIdx++}`, [...params, limit, offset]);
+    const { rows } = await db.query(`SELECT pl.*, u.first_name || ' ' || u.last_name AS user_name, ${contactRead.projectJoined(USER_EMAIL_CONTACT)} FROM platform_ledger pl LEFT JOIN users u ON pl.user_id = u.id ${condition} ORDER BY pl.created_at DESC LIMIT $${paramIdx++} OFFSET $${paramIdx++}`, [...params, limit, offset]);
     // Ledger totals are per currency (metricsRegistry.ledgerFinancialTotals):
     // summing cents across currencies produced meaningless "revenue" figures,
     // and the page formats USD, so the default currency is USD. Response keys
@@ -1773,7 +1812,7 @@ exports.getFinancials = async (req, res) => {
       net_revenue_cents: totalsRow.net_cents,
       currency_code: totalsRow.currency_code,
     };
-    res.json({ ledger: rows, totals, page: parseInt(page), limit: parseInt(limit) });
+    res.json({ ledger: readJoined(rows, USER_EMAIL_CONTACT), totals, page: parseInt(page), limit: parseInt(limit) });
   } catch (err) { logger.error('getFinancials error', { err }); res.status(500).json({ error: 'Failed to fetch financials.' }); }
 };
 
@@ -2029,7 +2068,7 @@ exports.getPayouts = async (req, res) => {
              p.stripe_transfer_id, p.captured_at, p.released_at, p.created_at,
              j.title AS job_title,
              u.first_name || ' ' || u.last_name AS helper_name,
-             u.email AS helper_email,
+             ${contactRead.projectJoined(HELPER_EMAIL_CONTACT)},
              ca.stripe_account_id,
              ca.payouts_enabled
         FROM payments p
@@ -2068,7 +2107,7 @@ exports.getPayouts = async (req, res) => {
     );
     res.json({
       total: Number(countRows[0]?.total || 0),
-      payouts,
+      payouts: readJoined(payouts, HELPER_EMAIL_CONTACT),
       // Per-currency array (item 16): [{ currency, pending, processing,
       // completed, failed, totalPaid }, ...]. No single mixed total.
       stats: statsRows,
@@ -2125,7 +2164,7 @@ exports.getRevenueSummary = async (req, res) => {
         pl.currency AS currency,
         pl.amount_cents::float / $2::float AS amount,
         CASE WHEN pl.source_type = 'refund' THEN 'refunded' ELSE 'completed' END AS status,
-        u.email AS "userEmail",
+        ${contactRead.projectJoined(USER_CAMEL_EMAIL_CONTACT)},
         json_build_object('name', u.first_name || ' ' || u.last_name) AS user
       FROM platform_ledger pl
       LEFT JOIN users u ON pl.user_id = u.id
@@ -2147,7 +2186,7 @@ exports.getRevenueSummary = async (req, res) => {
         growth:              Math.round(growth * 10) / 10,
         currency,
       },
-      transactions,
+      transactions: readJoined(transactions, USER_CAMEL_EMAIL_CONTACT),
       currencies: currencyRows.map(r => r.currency),
     });
   } catch (err) {
@@ -2184,7 +2223,7 @@ exports.getRevenueExport = async (req, res) => {
         pl.source_type AS type,
         pl.currency AS currency,
         (pl.amount_cents::float / $2::float)::text AS amount,
-        COALESCE(u.email, '') AS user_email
+        ${contactRead.encrypted ? contactRead.projectJoined(USER_EMAIL_CONTACT) : "COALESCE(u.email, '') AS user_email"}
       FROM platform_ledger pl
       LEFT JOIN users u ON pl.user_id = u.id
       WHERE pl.created_at >= now() - $1::interval AND pl.currency = $3
@@ -2193,7 +2232,8 @@ exports.getRevenueExport = async (req, res) => {
     `, [interval, divisor, currency, REVENUE_EXPORT_ROW_LIMIT + 1]);
 
     const truncated = rows.length > REVENUE_EXPORT_ROW_LIMIT;
-    const exportRows = truncated ? rows.slice(0, REVENUE_EXPORT_ROW_LIMIT) : rows;
+    const selectedRows = truncated ? rows.slice(0, REVENUE_EXPORT_ROW_LIMIT) : rows;
+    const exportRows = contactRead.encrypted ? readJoined(selectedRows, USER_EMAIL_CONTACT) : selectedRows;
     if (truncated) res.setHeader('X-Export-Truncated', 'true');
 
     const csvRows = exportRows.map(r =>
@@ -3077,8 +3117,8 @@ exports.getAuditLog = async (req, res) => {
       else { conditions.push(`a.target_id = $${paramIdx++}`); params.push(rawTarget); }
     }
     const wc = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
-    const { rows } = await db.query(`SELECT a.*, u.first_name || ' ' || u.last_name AS admin_name, u.email AS admin_email FROM admin_audit_log a LEFT JOIN users u ON a.admin_id = u.id ${wc} ORDER BY a.created_at DESC LIMIT $${paramIdx++} OFFSET $${paramIdx++}`, [...params, limitNumber, offset]);
-    res.json({ log: rows, page: pageNumber, limit: limitNumber });
+    const { rows } = await db.query(`SELECT a.*, u.first_name || ' ' || u.last_name AS admin_name, ${contactRead.projectJoined(ADMIN_EMAIL_CONTACT)} FROM admin_audit_log a LEFT JOIN users u ON a.admin_id = u.id ${wc} ORDER BY a.created_at DESC LIMIT $${paramIdx++} OFFSET $${paramIdx++}`, [...params, limitNumber, offset]);
+    res.json({ log: readJoined(rows, ADMIN_EMAIL_CONTACT), page: pageNumber, limit: limitNumber });
   } catch (err) { logger.error('getAuditLog error', { err }); res.status(500).json({ error: 'Failed to fetch audit log.' }); }
 };
 
@@ -3096,28 +3136,64 @@ exports.exportData = async (req, res) => {
     // ADM-143: the users export honors the list filters (search, role,
     // status, location) instead of always dumping the newest 10k users.
     // The client already forwards the active filters as query params.
-    const buildUsersExport = () => {
-      const conditions = [`u.role NOT IN ('admin','super_admin')`];
+    const buildUsersExport = async () => {
+      const conditions = [`u.role NOT IN ('admin','super_admin')`, ...(contactRead.encrypted ? ['u.is_internal_contact_domain IS FALSE', `u.id::text <> '${AI_BOOKING_PLACEHOLDER_USER_ID}'`] : [])];
       const params = [];
       let i = 1;
-      const { search, role, status, location } = req.query;
+      const { search, role, status, location, plan, verified, sort = 'created_at', order = 'desc' } = req.query;
+      const joins = [];
+      let sortSql = 'u.created_at DESC';
       if (search) {
-        conditions.push(`(u.first_name ILIKE $${i} OR u.last_name ILIKE $${i} OR u.email ILIKE $${i} OR u.phone ILIKE $${i})`);
-        params.push(`%${search}%`); i++;
+        if (contactRead.encrypted) {
+          const p = `$${i++}`; params.push(likeContains(search));
+          const exact = contactRead.exactSearch(String(search), { alias: 'u', param: i });
+          conditions.push(`(${[`u.first_name ILIKE ${p} ESCAPE '\\'`, `u.last_name ILIKE ${p} ESCAPE '\\'`, `u.id::text ILIKE ${p} ESCAPE '\\'`, ...exact.clauses].join(' OR ')})`);
+          params.push(...exact.params); i += exact.params.length;
+        } else {
+          conditions.push(`(u.first_name ILIKE $${i} OR u.last_name ILIKE $${i} OR u.email ILIKE $${i} OR u.phone ILIKE $${i})`);
+          params.push(`%${search}%`); i++;
+        }
       }
       if (role) { conditions.push(`u.role = $${i++}`); params.push(role); }
       if (status === 'active') conditions.push(`u.is_active = true`);
-      else if (status === 'banned') conditions.push(`u.is_active = false`);
+      if (contactRead.encrypted) {
+        const [hasSubs, hasHP, hasDeletionCols] = await Promise.all([tableExists('subscriptions'), tableExists('helper_profiles'), columnExists('users', 'deletion_scheduled_at')]);
+        const hasPlanTable = hasSubs && await tableExists('plans');
+        const notScheduled = hasDeletionCols ? ' AND u.deletion_scheduled_at IS NULL' : '';
+        if (status === 'banned') conditions.push(`u.is_active = false AND COALESCE(u.is_suspended, FALSE) = FALSE AND u.deleted_at IS NULL${notScheduled}`);
+        else if (status === 'suspended_until') conditions.push(`COALESCE(u.is_suspended, FALSE) = TRUE AND u.suspended_until IS NOT NULL AND u.deleted_at IS NULL`);
+        else if (status === 'suspended') conditions.push(`COALESCE(u.is_suspended, FALSE) = TRUE AND u.suspended_until IS NULL AND u.deleted_at IS NULL`);
+        else if (status === 'scheduled_deletion') conditions.push(hasDeletionCols ? 'u.deletion_scheduled_at IS NOT NULL AND u.deleted_at IS NULL' : 'FALSE');
+        else if (status === 'soft_deleted') conditions.push('u.deleted_at IS NOT NULL');
+        if (plan && hasPlanTable) {
+          joins.push("LEFT JOIN subscriptions s ON s.user_id = u.id AND s.status = 'active'", 'LEFT JOIN plans p ON p.id = s.plan_id');
+          conditions.push(`p.slug = $${i++}`); params.push(plan);
+        }
+        if (hasHP && (verified === 'true' || verified === 'false' || sort === 'avg_rating')) {
+          joins.push('LEFT JOIN helper_profiles hp ON hp.user_id = u.id');
+          if (verified === 'true') conditions.push('(hp.is_identity_verified = TRUE OR hp.is_background_checked = TRUE)');
+          else if (verified === 'false') conditions.push('(hp.is_identity_verified IS NOT TRUE AND hp.is_background_checked IS NOT TRUE)');
+        }
+        const allowed = ['created_at', 'first_name', 'last_login_at'];
+        const safeSort = sort === 'avg_rating' && hasHP ? 'hp.avg_rating' : sort === 'email' ? 'u.first_name' : allowed.includes(sort) ? `u.${sort}` : 'u.created_at';
+        const safeOrder = order === 'asc' ? 'ASC' : 'DESC';
+        sortSql = `${safeSort} ${safeOrder} NULLS LAST${safeSort === 'u.first_name' ? `, u.last_name ${safeOrder} NULLS LAST` : ''}, u.id ASC`;
+      } else if (status === 'banned') conditions.push(`u.is_active = false`);
       if (location) {
-        conditions.push(`(u.city ILIKE $${i} OR u.state ILIKE $${i} OR u.zip_code ILIKE $${i})`);
-        params.push(`%${location}%`); i++;
+        if (contactRead.encrypted) {
+          conditions.push(`(u.city ILIKE $${i} ESCAPE '\\' OR u.state ILIKE $${i} ESCAPE '\\' OR u.zip_code ILIKE $${i} ESCAPE '\\')`);
+          params.push(likeContains(location)); i++;
+        } else {
+          conditions.push(`(u.city ILIKE $${i} OR u.state ILIKE $${i} OR u.zip_code ILIKE $${i})`);
+          params.push(`%${location}%`); i++;
+        }
       }
       return {
-        sql: `SELECT u.id, u.first_name, u.last_name, u.email, u.role, u.is_active, u.created_at FROM users u WHERE ${conditions.join(' AND ')} ORDER BY u.created_at DESC LIMIT ${exportLimit}`,
+        sql: `SELECT u.id, u.first_name, u.last_name, ${contactRead.encrypted ? contactRead.projectJoined(DIRECT_USER_EMAIL_CONTACT) : 'u.email'}, u.role, u.is_active, u.created_at FROM users u${joins.length ? ' ' + joins.join(' ') : ''} WHERE ${conditions.join(' AND ')} ORDER BY ${sortSql} LIMIT ${exportLimit}`,
         params,
       };
     };
-    const usersExport = buildUsersExport();
+    const usersExport = !contactRead.encrypted || type === 'users' ? await buildUsersExport() : null;
     const queries = {
       users: usersExport,
       jobs: await tableExists('jobs') ? { sql: `SELECT j.id, j.title, j.status, j.created_at FROM jobs j ORDER BY j.created_at DESC LIMIT ${exportLimit}`, params: [] } : null,
@@ -3129,7 +3205,8 @@ exports.exportData = async (req, res) => {
       support_tickets: await tableExists('support_conversations') ? { sql: `SELECT t.id, t.customer_id AS user_id, t.subject, t.status, t.priority, t.created_at FROM support_conversations t ORDER BY t.created_at DESC LIMIT ${exportLimit}`, params: [] } : null,
     };
     if (!queries[type]) return res.status(400).json({ error: 'Invalid or unavailable export type.' });
-    const { rows } = await db.query(queries[type].sql, queries[type].params);
+    const { rows: rawRows } = await db.query(queries[type].sql, queries[type].params);
+    const rows = contactRead.encrypted && type === 'users' ? readJoined(rawRows, DIRECT_USER_EMAIL_CONTACT).map(r => ({ id:r.id, first_name:r.first_name, last_name:r.last_name, email:r.email, role:r.role, is_active:r.is_active, created_at:r.created_at })) : rawRows;
     if (!rows.length) return res.json({ data: [], csv: '' });
     // F-15: shared hardened helper; null stays an empty unquoted cell.
     const csvCell = (val) => (val === null || val === undefined ? '' : require('../utils/csv').csvQuotedCell(val));
@@ -3202,7 +3279,7 @@ exports.deleteUser = async (req, res) => {
     const hasMig165 = hasDeletionScheduled && hasDeletionType;
 
     // Build SELECT dynamically based on available columns
-    const selectCols = ['id', 'first_name', 'last_name', 'email', 'role', 'deleted_at'];
+    const selectCols = ['id', 'first_name', 'last_name', contactRead.project(['email']), 'role', 'deleted_at'];
     if (hasIsBanned) selectCols.push('is_banned');
     if (hasDeletionScheduled) selectCols.push('deletion_scheduled_at');
 
@@ -3211,7 +3288,7 @@ exports.deleteUser = async (req, res) => {
       [String(userId)],
     );
     if (!userRows.length) return res.status(404).json({ error: 'User not found.' });
-    const user = userRows[0];
+    let user = userRows[0];
 
     if (['admin', 'super_admin'].includes(user.role)) {
       return res.status(403).json({ error: 'Cannot delete admin accounts.' });
@@ -3227,6 +3304,8 @@ exports.deleteUser = async (req, res) => {
         deletion_scheduled_at: user.deletion_scheduled_at,
       });
     }
+
+    user = contactRead.hydrate(user, ['email']);
 
     // ── Pre-deletion guards ────────────────────────────────────────────────
 
@@ -3326,6 +3405,16 @@ exports.deleteUser = async (req, res) => {
     // could land with no record of who ordered it; now an audit failure
     // rolls the delete back.
     await withTransaction(db, async (client) => {
+      if (contactRead.encrypted) {
+        // Bind the recovery hash to the exact contact at the deletion lock,
+        // not a stale address from the preliminary authorization read.
+        const { rows } = await client.query(`SELECT id, ${contactRead.project(['email'])}, role, deleted_at, deletion_scheduled_at
+          FROM users WHERE ${userIdEq('id')} FOR UPDATE`, [String(userId)]);
+        if (!rows[0] || rows[0].deleted_at || rows[0].deletion_scheduled_at || ['admin', 'super_admin'].includes(rows[0].role)) {
+          throw new AppError('User deletion state changed', 409, 'user_deletion_state_changed');
+        }
+        user = { ...user, ...contactRead.hydrate(rows[0], ['email']) };
+      }
       if (hasMig165) {
         // Full soft-delete with 30-day scheduling (migration 165 columns present)
         const originalEmailHash = crypto
@@ -3463,7 +3552,7 @@ exports.restoreUser = async (req, res) => {
     const finalizedSelect = hasFinalized ? ', deletion_finalized_at' : '';
 
     const { rows: userRows } = await db.query(
-      `SELECT id, first_name, last_name, email, role,
+      `SELECT id, first_name, last_name, ${contactRead.encrypted ? '' : 'email, '}role,
               deletion_scheduled_at, deleted_at, deletion_type${finalizedSelect}
        FROM users WHERE id::text = $1`,
       [String(userId)]
@@ -3525,7 +3614,8 @@ exports.restoreUser = async (req, res) => {
       return res.status(202).json({ request, message: 'Admin account restore request filed. A second super-admin must approve it before the account is restored.' });
     }
 
-    await reinstateAfterPendingAdminDeletion(userId);
+    const restored = await reinstateAfterPendingAdminDeletion(userId);
+    const restoredEmail = contactRead.encrypted ? restored.email : user.email;
 
     try {
       await logAdminAction({
@@ -3533,7 +3623,7 @@ exports.restoreUser = async (req, res) => {
         action: 'user_restoration',
         targetType: 'user',
         targetId: userId,
-        description: `Restored account for ${user.email}${reason ? `. Reason: ${reason}` : ''}`,
+        description: `Restored account for ${restoredEmail}${reason ? `. Reason: ${reason}` : ''}`,
         before: { deleted_at: user.deleted_at, deletion_scheduled_at: user.deletion_scheduled_at },
         after: { deleted_at: null, is_active: true },
         req,
@@ -3546,10 +3636,11 @@ exports.restoreUser = async (req, res) => {
     });
 
     res.json({
-      message: `Account for ${user.email} has been restored. The user may log in again.`,
+      message: `Account for ${restoredEmail} has been restored. The user may log in again.`,
     });
   } catch (err) {
     logger.error('restoreUser error', { err });
+    if (err.code === 'user_contact_restore_unavailable') return res.status(409).json({ error: err.message, code: err.code });
     if (err.code === 'admin_account_request_duplicate') {
       return res.status(409).json({ error: err.message, code: err.code });
     }
@@ -3578,7 +3669,7 @@ exports.cancelPendingDeletion = async (req, res) => {
     const { userId } = req.params;
     const adminId = req.user.id;
     const { rows } = await db.query(
-      `SELECT id, email, first_name, role, deletion_scheduled_at, deletion_type
+      `SELECT id, ${contactRead.encrypted ? '' : 'email, '}first_name, role, deletion_scheduled_at, deletion_type
        FROM users WHERE id::text = $1`,
       [String(userId)],
     );
@@ -3594,14 +3685,15 @@ exports.cancelPendingDeletion = async (req, res) => {
         error: 'Cannot cancel a self-service deletion from this endpoint.',
       });
     }
-    await reinstateAfterPendingAdminDeletion(userId);
+    const restored = await reinstateAfterPendingAdminDeletion(userId);
+    const restoredEmail = contactRead.encrypted ? restored.email : rows[0].email;
     try {
       await logAdminAction({
         adminId,
         action: 'user_pending_deletion_cancelled',
         targetType: 'user',
         targetId: userId,
-        description: `Cancelled scheduled deletion for ${rows[0].email}`,
+        description: `Cancelled scheduled deletion for ${restoredEmail}`,
         before: { deletion_scheduled_at: rows[0].deletion_scheduled_at },
         after: { deletion_scheduled_at: null, deleted_at: null },
         req,
@@ -3613,9 +3705,10 @@ exports.cancelPendingDeletion = async (req, res) => {
       action_url: '/login',
     });
 
-    res.json({ message: `Pending deletion cleared for ${rows[0].email}.` });
+    res.json({ message: `Pending deletion cleared for ${restoredEmail}.` });
   } catch (err) {
     logger.error('cancelPendingDeletion error', { err });
+    if (err.code === 'user_contact_restore_unavailable') return res.status(409).json({ error: err.message, code: err.code });
     res.status(500).json({ error: 'Failed to cancel pending deletion.' });
   }
 };
@@ -3627,7 +3720,7 @@ exports.getAdminAccounts = async (req, res) => {
   try {
     const { rows } = await db.query(`
       SELECT
-        u.id, u.first_name, u.last_name, u.email, u.role,
+        u.id, u.first_name, u.last_name, ${contactRead.projectJoined(DIRECT_USER_EMAIL_CONTACT)}, u.role,
         u.is_active, u.created_at, u.last_login_at,
         (SELECT COUNT(*) FROM admin_audit_log WHERE admin_id = u.id) AS action_count,
         (SELECT MAX(created_at) FROM admin_audit_log WHERE admin_id = u.id) AS last_action_at
@@ -3635,7 +3728,7 @@ exports.getAdminAccounts = async (req, res) => {
       WHERE u.role IN ('admin', 'super_admin')
       ORDER BY u.role DESC, u.created_at ASC
     `);
-    res.json({ admins: rows });
+    res.json({ admins: readJoined(rows, DIRECT_USER_EMAIL_CONTACT) });
   } catch (err) {
     logger.error('getAdminAccounts error', { err });
     res.status(500).json({ error: 'Failed to fetch admin accounts.' });
@@ -3647,7 +3740,7 @@ exports.getInternalStaffAccounts = async (req, res) => {
   try {
     const { rows } = await db.query(`
       SELECT
-        u.id, u.first_name, u.last_name, u.email, u.role, u.logistics_role,
+        u.id, u.first_name, u.last_name, ${contactRead.projectJoined(DIRECT_USER_EMAIL_CONTACT)}, u.role, u.logistics_role,
         u.is_active, u.created_at, u.last_login_at
       FROM users u
       WHERE u.role IN ('employee', 'admin', 'super_admin')
@@ -3659,7 +3752,7 @@ exports.getInternalStaffAccounts = async (req, res) => {
         END,
         u.created_at ASC
     `);
-    res.json({ accounts: rows });
+    res.json({ accounts: readJoined(rows, DIRECT_USER_EMAIL_CONTACT) });
   } catch (err) {
     logger.error('getInternalStaffAccounts error', { err });
     res.status(500).json({ error: 'Failed to fetch internal staff accounts.' });
@@ -3689,7 +3782,8 @@ exports.requestAdminAccountCreate = async (req, res) => {
     if (temporary_password.length < 12) {
       return res.status(400).json({ error: 'Temporary password must be at least 12 characters.' });
     }
-    const existing = await db.query('SELECT id FROM users WHERE email = $1', [email.toLowerCase()]);
+    const lookup = contactRead.emailLookup(email.toLowerCase());
+    const existing = await db.query(`SELECT id FROM users WHERE ${lookup.where}`, lookup.params);
     if (existing.rows.length) return res.status(409).json({ error: 'Email already in use.' });
     // The temporary password is stored as a bcrypt hash in the request
     // payload, never plaintext; the maker communicates the plaintext to
@@ -3723,7 +3817,7 @@ exports.requestAdminAccountCreate = async (req, res) => {
 exports.requestAdminAccountEnable = async (req, res) => {
   try {
     const { id } = req.params;
-    const { rows } = await db.query("SELECT id, role, is_active, email FROM users WHERE id = $1 AND role IN ('admin','super_admin')", [id]);
+    const { rows } = await db.query(`SELECT id, role, is_active${contactRead.encrypted ? '' : ', email'} FROM users WHERE id = $1 AND role IN ('admin','super_admin')`, [id]);
     if (!rows.length) return res.status(404).json({ error: 'Admin account not found.' });
     if (rows[0].is_active) return res.status(409).json({ error: 'Admin account is already enabled.' });
     const request = await adminAccountRequestService.createRequest({
@@ -3755,7 +3849,7 @@ exports.requestAdminAccountDisable = async (req, res) => {
     if (reason.length > 500) {
       return res.status(400).json({ error: 'Reason must be 500 characters or fewer.' });
     }
-    const { rows } = await db.query("SELECT id, role, is_active, email FROM users WHERE id = $1 AND role IN ('admin','super_admin')", [id]);
+    const { rows } = await db.query(`SELECT id, role, is_active${contactRead.encrypted ? '' : ', email'} FROM users WHERE id = $1 AND role IN ('admin','super_admin')`, [id]);
     if (!rows.length) return res.status(404).json({ error: 'Admin account not found.' });
     if (rows[0].role !== 'super_admin') {
       return res.status(409).json({
@@ -3900,7 +3994,7 @@ exports.toggleAdminAccountStatus = async (req, res) => {
     const { reason } = req.body;
     // Cannot disable yourself
     if (id === req.user.id) return res.status(400).json({ error: 'You cannot disable your own account.' });
-    const { rows } = await db.query('SELECT id, role, is_active, email FROM users WHERE id = $1 AND role IN (\'admin\',\'super_admin\')', [id]);
+    const { rows } = await db.query(`SELECT id, role, is_active${contactRead.encrypted ? '' : ', email'} FROM users WHERE id = $1 AND role IN ('admin','super_admin')`, [id]);
     if (!rows.length) return res.status(404).json({ error: 'Admin account not found.' });
     // Only super_admin can disable another super_admin
     if (rows[0].role === 'super_admin' && req.user.role !== 'super_admin') {
@@ -3974,7 +4068,7 @@ exports.getAdminActivity = async (req, res) => {
       SELECT
         al.*,
         u.first_name || ' ' || u.last_name AS admin_name,
-        u.email AS admin_email,
+        ${contactRead.projectJoined(ADMIN_EMAIL_CONTACT)},
         u.role AS admin_role
       FROM admin_audit_log al
       JOIN users u ON al.admin_id = u.id
@@ -3983,7 +4077,7 @@ exports.getAdminActivity = async (req, res) => {
       LIMIT $2 OFFSET $3
     `, [adminId, Math.min(parseInt(limit) || 50, 100), offset]);
     const { rows: countRows } = await db.query('SELECT COUNT(*) FROM admin_audit_log WHERE admin_id = $1', [adminId]);
-    res.json({ log: rows, total: parseInt(countRows[0].count), page: parseInt(page) });
+    res.json({ log: readJoined(rows, ADMIN_EMAIL_CONTACT), total: parseInt(countRows[0].count), page: parseInt(page) });
   } catch (err) {
     logger.error('getAdminActivity error', { err });
     res.status(500).json({ error: 'Failed to fetch admin activity.' });
@@ -3995,7 +4089,7 @@ exports.forceLogout = async (req, res) => {
   try {
     const { userId } = req.params;
     const { reason } = req.body;
-    const { rows } = await db.query('SELECT id, email, role FROM users WHERE id = $1', [userId]);
+    const { rows } = await db.query(`SELECT id, ${contactRead.encrypted ? '' : 'email, '}role FROM users WHERE id = $1`, [userId]);
     if (!rows.length) return res.status(404).json({ error: 'User not found.' });
 
     // Revoke JWTs before changing database state. A revocation-store outage
@@ -4062,7 +4156,7 @@ exports.forceLogout = async (req, res) => {
     } catch (socketErr) {
       logger.warn('forceLogout: socket disconnect failed', { userId, error: socketErr.message });
     }
-    res.json({ message: `All sessions for ${rows[0].email} have been invalidated.` });
+    res.json({ message: `All sessions for ${contactRead.encrypted ? rows[0].id : rows[0].email} have been invalidated.` });
   } catch (err) {
     logger.error('forceLogout error', { err });
     res.status(500).json({ error: 'Failed to force logout.' });
@@ -4076,7 +4170,8 @@ exports.forceLogout = async (req, res) => {
 exports.listUserSessions = async (req, res) => {
   try {
     const { userId } = req.params;
-    const { rows: users } = await db.query('SELECT id, email FROM users WHERE id = $1', [userId]);
+    const { rows: rawUsers } = await db.query(contactRead.encrypted ? `SELECT u.id, ${contactRead.projectJoined(DIRECT_USER_EMAIL_CONTACT)} FROM users u WHERE u.id = $1` : 'SELECT id, email FROM users WHERE id = $1', [userId]);
+    const users = readJoined(rawUsers, DIRECT_USER_EMAIL_CONTACT);
     if (!users.length) return res.status(404).json({ error: 'User not found.' });
     const { rows: sessions } = await db.query(
       `SELECT id, created_at, expires_at, absolute_expires_at,
@@ -4129,7 +4224,7 @@ exports.sendAdminMessage = async (req, res) => {
     // Verify target user exists, is not an admin, and is not soft-deleted (scheduled deletion
     // locks the row — use cancel-pending-deletion / restore first).
     const { rows: targetRows } = await db.query(
-      `SELECT id, first_name, last_name, email, role FROM users
+      `SELECT id, first_name, last_name, ${contactRead.encrypted ? '' : 'email, '}role FROM users
        WHERE id::text = $1
          AND role NOT IN ('admin', 'super_admin')
          AND deleted_at IS NULL`,
@@ -4247,7 +4342,7 @@ exports.sendAdminMessage = async (req, res) => {
         action: 'admin_message_sent',
         targetType: 'user',
         targetId,
-        description: `Admin message sent to ${targetRows[0].email}`,
+        description: `Admin message sent to ${contactRead.encrypted ? targetRows[0].id : targetRows[0].email}`,
         after: { conversation_id: conversationId, message_id: msgRows[0].id, preview: content.slice(0, 100) },
         req,
       });
@@ -4277,7 +4372,7 @@ exports.setUserPasswordBySuperAdmin = async (req, res) => {
       return res.status(400).json({ error: 'Password must be between 8 and 128 characters.' });
     }
 
-    const { rows } = await db.query('SELECT id, email, role FROM users WHERE id = $1', [userId]);
+    const { rows } = await db.query(`SELECT id, ${contactRead.encrypted ? '' : 'email, '}role FROM users WHERE id = $1`, [userId]);
     if (!rows.length) return res.status(404).json({ error: 'User not found.' });
 
     // ADM-142: resetting a fellow admin's password is a privileged,
@@ -4371,8 +4466,8 @@ exports.setUserPasswordBySuperAdmin = async (req, res) => {
         targetType: 'user',
         targetId: userId,
         description: targetIsAdmin
-          ? `Password set by super admin for fellow admin ${rows[0].email} (${rows[0].role}). Reason: ${trimmedReason}`
-          : `Password set by super admin for ${rows[0].email}`,
+          ? `Password set by super admin for fellow admin ${contactRead.encrypted ? rows[0].id : rows[0].email} (${rows[0].role}). Reason: ${trimmedReason}`
+          : `Password set by super admin for ${contactRead.encrypted ? rows[0].id : rows[0].email}`,
         req,
       });
     }, 'admin_password_reset');
@@ -4427,11 +4522,11 @@ exports.impersonateUser = async (req, res) => {
     }
 
     const { rows } = await db.query(
-      `SELECT id, first_name, last_name, email, role, is_active, is_suspended FROM users WHERE id = $1 AND deleted_at IS NULL`,
+      `SELECT id, first_name, last_name, ${contactRead.project(['email'])}, role, is_active, is_suspended FROM users WHERE id = $1 AND deleted_at IS NULL`,
       [userId]
     );
     if (!rows.length) return res.status(404).json({ error: 'User not found.' });
-    const target = rows[0];
+    const target = contactRead.hydrate(rows[0], ['email']);
 
     // Prevent impersonating other admins
     if (['admin', 'super_admin'].includes(target.role)) {
@@ -4521,11 +4616,11 @@ exports.exchangeImpersonationCode = async (req, res) => {
     );
     if (!rows.length) return res.status(410).json({ error: 'Exchange code invalid, expired, or already used.' });
     const { rows: trows } = await db.query(
-      `SELECT id, first_name, last_name, email, role, is_active, is_suspended FROM users WHERE id = $1 AND deleted_at IS NULL`,
+      `SELECT id, first_name, last_name, ${contactRead.project(['email'])}, role, is_active, is_suspended FROM users WHERE id = $1 AND deleted_at IS NULL`,
       [rows[0].target_user_id]
     );
     if (!trows.length) return res.status(404).json({ error: 'User not found.' });
-    const target = trows[0];
+    const target = contactRead.hydrate(trows[0], ['email']);
     // A7: revalidate at exchange. A target promoted to admin, deactivated,
     // or suspended between start and exchange must not receive a token.
     if (['admin', 'super_admin'].includes(target.role)) {
@@ -4641,7 +4736,7 @@ exports.getUserActivityLog = async (req, res) => {
           l.ip_address::TEXT AS ip_address,
           l.created_at,
           u.first_name || ' ' || u.last_name AS actor_name,
-          u.email AS actor_email,
+          ${contactRead.projectJoined(ACTOR_EMAIL_CONTACT)},
           u.role::TEXT AS actor_role
         FROM admin_user_action_log l
         JOIN users u ON u.id = l.admin_id
@@ -4662,7 +4757,7 @@ exports.getUserActivityLog = async (req, res) => {
           a.ip_address::TEXT AS ip_address,
           a.created_at,
           u.first_name || ' ' || u.last_name AS actor_name,
-          u.email AS actor_email,
+          ${contactRead.projectJoined(ACTOR_EMAIL_CONTACT)},
           u.role::TEXT AS actor_role
         FROM admin_audit_log a
         JOIN users u ON u.id = a.admin_id
@@ -4683,7 +4778,7 @@ exports.getUserActivityLog = async (req, res) => {
           h.ip_address::TEXT AS ip_address,
           h.login_at      AS created_at,
           NULL            AS actor_name,
-          NULL            AS actor_email,
+          ${contactRead.encrypted ? 'NULL::uuid AS __uc_actor_id, NULL::timestamptz AS __uc_actor_deleted_at, NULL::text AS __uc_actor_email_encrypted, NULL::text AS __uc_actor_email_blind_index' : 'NULL AS actor_email'},
           'system'        AS actor_role
         FROM user_login_history h
         WHERE h.user_id = $1::UUID
@@ -4703,7 +4798,7 @@ exports.getUserActivityLog = async (req, res) => {
           l.ip_address::TEXT AS ip_address,
           l.started_at     AS created_at,
           u.first_name || ' ' || u.last_name AS actor_name,
-          u.email          AS actor_email,
+          ${contactRead.projectJoined(ACTOR_EMAIL_CONTACT)},
           u.role::TEXT  AS actor_role
         FROM user_impersonation_log l
         JOIN users u ON u.id = l.admin_id
@@ -4730,7 +4825,7 @@ exports.getUserActivityLog = async (req, res) => {
     const { rows: countRows } = await db.query(countSql, [userId]);
 
     res.json({
-      events: rows,
+      events: readJoined(rows, ACTOR_EMAIL_CONTACT),
       total:  parseInt(countRows[0]?.total || '0', 10),
     });
   } catch (err) {
@@ -4753,14 +4848,14 @@ exports.getUserNotes = async (req, res) => {
     const { rows } = await db.query(
       `SELECT n.id, n.note_text, n.created_at, n.updated_at,
               u.first_name || ' ' || u.last_name AS author_name,
-              u.email AS author_email, u.role AS author_role
+              ${contactRead.projectJoined(AUTHOR_EMAIL_CONTACT)}, u.role AS author_role
        FROM admin_user_notes n
        JOIN users u ON u.id = n.admin_id
        WHERE n.target_user_id = $1
        ORDER BY n.created_at DESC`,
       [userId]
     );
-    res.json({ notes: rows });
+    res.json({ notes: readJoined(rows, AUTHOR_EMAIL_CONTACT) });
   } catch (err) {
     logger.error('getUserNotes error', { err });
     res.status(500).json({ error: 'Failed to fetch notes.' });
@@ -4847,7 +4942,7 @@ exports.suspendUser = async (req, res) => {
     const { reason = '', days = 0 } = req.body;
     if (!reason.trim()) return res.status(400).json({ error: 'Suspension reason is required.' });
 
-    const { rows: existing } = await db.query('SELECT id, email, first_name, role FROM users WHERE id = $1', [userId]);
+    const { rows: existing } = await db.query(`SELECT id, ${contactRead.encrypted ? '' : 'email, '}first_name, role FROM users WHERE id = $1`, [userId]);
     if (!existing.length) return res.status(404).json({ error: 'User not found.' });
     if (['admin', 'super_admin'].includes(existing[0].role)) {
       return res.status(403).json({ error: 'Cannot suspend admin accounts.' });
@@ -5015,7 +5110,7 @@ exports.warnUser = async (req, res) => {
     const { rows } = await withTransaction(db, async (client) => {
       const result = await client.query(
         `UPDATE users SET warning_count = COALESCE(warning_count, 0) + 1, updated_at = NOW()
-         WHERE id = $1 RETURNING warning_count, email, first_name`,
+         WHERE id = $1 RETURNING warning_count, ${contactRead.encrypted ? '' : 'email, '}first_name`,
         [userId]
       );
       if (!result.rows.length) return result;
@@ -5084,7 +5179,7 @@ exports.reactivateUser = async (req, res) => {
              ban_reason        = NULL,
              updated_at        = NOW()
          WHERE id::text = $1
-         RETURNING id, email, first_name`,
+         RETURNING id, ${contactRead.encrypted ? '' : 'email, '}first_name`,
         [String(userId)]
       );
       if (!result.rows.length) return result;
@@ -5127,6 +5222,7 @@ exports.reactivateUser = async (req, res) => {
     res.json({ message: 'User account fully reactivated.' });
   } catch (err) {
     logger.error('reactivateUser error', { err });
+    if (err.code === 'user_contact_restore_unavailable') return res.status(409).json({ error: err.message, code: err.code });
     res.status(500).json({ error: 'Failed to reactivate user.' });
   }
 };
@@ -5170,10 +5266,11 @@ exports.updateUserProfile = async (req, res) => {
       }
     }
 
-    const { rows: before } = await db.query(
-      `SELECT ${allowed.join(',')}, role, preferred_language FROM users WHERE id = $1`,
+    const { rows: rawBefore } = await db.query(
+      `SELECT ${contactRead.encrypted ? 'id, ' + contactRead.project(['email', 'phone']) + ',bio,city,state,country' : allowed.join(',')}, role, preferred_language FROM users WHERE id = $1${contactRead.encrypted ? ' AND deleted_at IS NULL' : ''}`,
       [userId]
     );
+    const before = rawBefore.map(row => contactRead.hydrate(row, ['email', 'phone']));
     if (!before.length) return res.status(404).json({ error: 'User not found.' });
     if (['admin', 'super_admin'].includes(before[0].role)) {
       return res.status(403).json({
@@ -5191,9 +5288,10 @@ exports.updateUserProfile = async (req, res) => {
       && String(updates.email).trim().toLowerCase() !== oldEmail;
     if (updates.email) {
       updates.email = String(updates.email).trim().toLowerCase();
+      const lookup = contactRead.emailLookup(updates.email, { legacyLower: true });
       const { rows } = await db.query(
-        'SELECT id FROM users WHERE LOWER(email) = $1 AND id <> $2',
-        [updates.email, userId]
+        `SELECT id FROM users WHERE ${lookup.where} AND id <> $2`,
+        [...lookup.params, userId]
       );
       if (rows.length) return res.status(409).json({ error: 'Email already in use by another account.' });
     }
@@ -5275,8 +5373,8 @@ exports.updateUserProfile = async (req, res) => {
             targetUserId: userId,
             actionType:  'edit_profile_field',
             fieldName:    field,
-            oldValue:     field === 'email' ? '[REDACTED]' : oldVal,
-            newValue:     field === 'email' ? '[REDACTED]' : newVal,
+            oldValue:     (field === 'email' || (contactRead.encrypted && field === 'phone')) ? '[REDACTED]' : oldVal,
+            newValue:     (field === 'email' || (contactRead.encrypted && field === 'phone')) ? '[REDACTED]' : newVal,
             ipAddress:    req.ip,
             impersonatedBy: req.impersonatedBy || null,
           });

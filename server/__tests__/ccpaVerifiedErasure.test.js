@@ -51,6 +51,14 @@ test('actual reauth of same current verified account records proof only, no queu
  const write=calls.find(([s])=>s.includes('UPDATE ccpa_data_requests SET erasure_verified_subject_id'));expect(write[1]).toEqual([requestId,subject]);expect(write[0]).toContain("erasure_verification_method='account_reauth'");
  expect(JSON.stringify(calls)).not.toContain(proofBody.currentPassword);expect(calls.some(([s])=>s.includes('INSERT INTO ccpa_erasure_jobs'))).toBe(false);expect(deletion.hardDeleteUser).not.toHaveBeenCalled();
 });
+test('disabled contact gate preserves authorized legacy-only proof, rejects current ciphertext/plaintext drift',async()=>{
+ installProofFixture({userOverride:{email_encrypted:null}});
+ expect((await verify(bearer())).status).toBe(200);
+ resetMocks();
+ installProofFixture({userOverride:{email_encrypted:userContactColumns(subject,{email:'drift@example.test'}).email_encrypted}});
+ const r=await verify(bearer());expect(r.status).toBe(409);
+ expect(mockQuery.mock.calls.some(([sql])=>sql.includes('UPDATE ccpa_data_requests SET erasure_verified_subject_id'))).toBe(false);
+});
 test.each([
  ['other subject',{authId:other},404],
  ['different request email',{requestRow:row({email:'other@example.test'})},409],

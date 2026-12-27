@@ -1,3 +1,5 @@
+const {userContactRead:contactRead}=require('../security/userContactRead');
+const requesterContact=[{alias:'u',prefix:'requester',fields:{email:'requester_email'},deleted:'null'}];
 const pool = require('../db');
 const path = require('path');
 const { AppError } = require('../middleware/errorHandler');
@@ -501,7 +503,7 @@ exports.listBusinessRequests = async (req, res, next) => {
     params.push(limit, offset);
 
     const { rows } = await pool.query(
-      `SELECT r.*, u.first_name, u.last_name, u.email AS requester_email,
+      `SELECT r.*, u.first_name, u.last_name, ${contactRead.projectJoined(requesterContact)},
               ah.first_name AS assigned_first_name, ah.last_name AS assigned_last_name,
               p.label AS property_name
        FROM property_maintenance_requests r
@@ -584,7 +586,7 @@ exports.listBusinessRequests = async (req, res, next) => {
     // G-8: cost totals are finance data; hide them from team members
     // without finance read instead of returning them to any member.
     const canReadFinance = await canReadBusinessFinance(req.user.id, businessId);
-    const requests = (await withHydratedPhotosList(rows)).map(r => ({ ...r, convert_blocked_reason: reasons.get(String(r.id)) ?? null }));
+    const requests = (await withHydratedPhotosList(rows.map(row=>contactRead.hydrateJoined(row,requesterContact)))).map(r => ({ ...r, convert_blocked_reason: reasons.get(String(r.id)) ?? null }));
     if (!canReadFinance) {
       return res.json({
         requests: requests.map(withoutCosts),

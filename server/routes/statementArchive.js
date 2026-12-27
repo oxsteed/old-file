@@ -1,4 +1,5 @@
 'use strict';
+const { userContactRead: contactRead } = require('../security/userContactRead');
 
 // Workstream 2: statement archive (issued monthly originals) + private
 // original artifacts.
@@ -338,7 +339,7 @@ async function resolveAdminNames(adminIds) {
   const ids = [...new Set((adminIds || []).filter(Boolean))];
   if (ids.length === 0) return new Map();
   const { rows } = await pool.query(
-    `SELECT id, COALESCE(NULLIF(TRIM(CONCAT_WS(' ', first_name, last_name)), ''), email) AS display_name
+    `SELECT id, COALESCE(NULLIF(TRIM(CONCAT_WS(' ', first_name, last_name)), ''), ${contactRead.encrypted ? 'NULL' : 'email'}) AS display_name
      FROM users WHERE id = ANY($1)`,
     [ids]);
   return new Map(rows.map((row) => [String(row.id), row.display_name]));
