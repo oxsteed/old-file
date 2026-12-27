@@ -188,7 +188,7 @@ test('Business Hub invoice safe workflows: read-only roles, honest loading, auth
  await page.getByRole('alertdialog').getByRole('button',{name:'Keep editing',exact:true}).click();
  assert.equal(await dialog.locator('#bh-invoice-client').inputValue(),'Changed fixture name');
  await dialog.getByRole('button',{name:'Save Changes',exact:true}).click();
- await draft.waitFor();
+ await dialog.waitFor({state:'hidden'});await draft.waitFor();
  assert.equal(writes.length,1);
  assert.equal(writes[0].body.client_name,'Changed fixture name');
  assert.equal('line_items' in writes[0].body,false);
@@ -197,14 +197,14 @@ test('Business Hub invoice safe workflows: read-only roles, honest loading, auth
 
  await edit.click();await dialog.waitFor();
  await dialog.getByLabel('Description',{exact:true}).first().fill('Changed authoritative line');
- await dialog.getByRole('button',{name:'Save Changes',exact:true}).click();await draft.waitFor();
+ await dialog.getByRole('button',{name:'Save Changes',exact:true}).click();await dialog.waitFor({state:'hidden'});await draft.waitFor();
  assert.equal(writes.length,2);assert.equal(writes[1].body.line_items.length,2);
  assert.deepEqual(writes[1].body.line_items,[{description:'Changed authoritative line',quantity:2,unit_price:12.34,type:'item'},{description:'Authoritative discount',quantity:1,unit_price:1,type:'discount'}]);
  const sent=page.getByText('FIXTURE-SENT',{exact:true}).locator('..');
  await sent.getByRole('button',{name:'Edit',exact:true}).click();await dialog.waitFor();
  assert.equal(await dialog.getByLabel('Description',{exact:true}).count(),0);
  await dialog.locator('#bh-invoice-client').fill('Sent metadata only');
- await dialog.getByRole('button',{name:'Save Changes',exact:true}).click();await sent.waitFor();
+ await dialog.getByRole('button',{name:'Save Changes',exact:true}).click();await dialog.waitFor({state:'hidden'});await sent.waitFor();
  assert.deepEqual(Object.keys(writes[2].body).sort(),['client_company','client_email','client_name','due_date','notes']);
  assert.equal(writes[2].body.client_name,'Sent metadata only');
 
