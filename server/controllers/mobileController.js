@@ -1,4 +1,5 @@
 const pool = require('../db');
+const { businessHelperPartySql, businessMessageScopeSql } = require('../services/businessMemberScope');
 const AppError = require('../utils/appError');
 const promoRedemption = require('../services/promoRedemptionService');
 const {
@@ -1199,12 +1200,12 @@ exports.getFeed = async (req, res, next) => {
            LEFT JOIN jobs j ON j.id = c.job_id
            LEFT JOIN LATERAL (
              SELECT content FROM messages m
-              WHERE m.conversation_id = c.id
+              WHERE m.conversation_id = c.id AND m.deleted_at IS NULL
               ORDER BY m.created_at DESC
               LIMIT 1
            ) lm ON TRUE
            LEFT JOIN messages um ON um.conversation_id = c.id
-          WHERE c.customer_id = $1 OR c.helper_id = $1
+          WHERE (c.customer_id = $1 OR ${businessHelperPartySql({ alias: 'c', userParam: '$1', action: 'view' })})
           GROUP BY c.id, j.title, lm.content
           ORDER BY COALESCE(c.last_message_at, c.created_at) DESC
           LIMIT 6`,
@@ -1499,10 +1500,11 @@ exports.getBusinessMobileSummary = async (req, res, next) => {
                 lm.content AS last_message
            FROM conversations c
            LEFT JOIN LATERAL (
-             SELECT content FROM messages WHERE conversation_id = c.id ORDER BY created_at DESC LIMIT 1
+             SELECT content FROM messages WHERE conversation_id = c.id AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 1
            ) lm ON TRUE
            LEFT JOIN messages m ON m.conversation_id = c.id
           WHERE c.business_id = $1
+            AND (c.customer_id = $2 OR ${businessMessageScopeSql({ businessExpr: 'c.business_id', helperExpr: 'c.helper_id', userParam: '$2', action: 'view' })})
           GROUP BY c.id, lm.content
           ORDER BY COALESCE(c.last_message_at, c.created_at) DESC
           LIMIT 10`,

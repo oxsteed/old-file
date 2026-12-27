@@ -1,6 +1,7 @@
 'use strict';
 
 const pool = require('../db');
+const { businessHelperPartySql } = require('../services/businessMemberScope');
 const { resolveDeliveryFeeCents, resolveDeliveryRadiusMeters } = require('../services/restaurantDeliveryPricing');
 const { verifyPaymentRequestBusiness } = require('../services/paymentRequestBusiness');
 const { createSupportCase } = require('../services/supportCaseService');
@@ -1474,7 +1475,8 @@ async function queryActivityMessages(userId, limit) {
        JOIN conversations c ON c.id = m.conversation_id
        LEFT JOIN jobs j ON j.id = c.job_id
        JOIN users sender ON sender.id = m.sender_id
-      WHERE (c.customer_id = $1 OR c.helper_id = $1)
+      WHERE (c.customer_id = $1 OR ${businessHelperPartySql({ alias: 'c', userParam: '$1', action: 'view' })})
+        AND m.deleted_at IS NULL
         AND COALESCE(c.status, 'active') <> 'blocked'
         AND c.archived_at IS NULL
       ORDER BY m.created_at DESC
@@ -1752,7 +1754,8 @@ async function pagedActivityMessages(userId, limit, cursor, q) {
        JOIN conversations c ON c.id = m.conversation_id
        LEFT JOIN jobs j ON j.id = c.job_id
        JOIN users sender ON sender.id = m.sender_id
-      WHERE (c.customer_id = $1 OR c.helper_id = $1)
+      WHERE (c.customer_id = $1 OR ${businessHelperPartySql({ alias: 'c', userParam: '$1', action: 'view' })})
+        AND m.deleted_at IS NULL
         AND COALESCE(c.status, 'active') <> 'blocked'
         AND c.archived_at IS NULL${keyset}${search}
       ORDER BY m.created_at DESC, m.id::text DESC
