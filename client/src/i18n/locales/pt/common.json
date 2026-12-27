@@ -4089,5 +4089,17 @@
       "storeScoped": "O cardápio compartilhado é gerenciado por quem tem acesso a todas as lojas. Use o cardápio da sua loja para alterar a disponibilidade ou os preços nela."
     },
     "grantExpiredOn": "Expirou em {{date}}"
+  },
+  "privacyErasureVerify": {
+    "title": "Verificar um pedido de eliminação de dados",
+    "intro": "Introduza o número do recibo do pedido de privacidade e confirme a sua identidade. Isto verifica apenas o pedido. Não elimina a sua conta; o pedido ainda precisa de revisão e as proteções existentes aplicam-se.",
+    "requestId": "Número do pedido de privacidade",
+    "confirm": "Digite {{phrase}} para confirmar.",
+    "submit": "Verificar pedido",
+    "busy": "A verificar…",
+    "verified": "A sua identidade foi verificada para este pedido. Ainda precisa de revisão; a sua conta não foi eliminada.",
+    "review": "Não é possível verificar este pedido automaticamente. Contacte o apoio de privacidade para revisão.",
+    "reauth": "Não foi possível verificar a palavra-passe ou o código de autenticação. Verifique as credenciais e tente novamente.",
+    "failed": "Não foi possível confirmar a verificação. Inicie sessão e tente novamente ou contacte o apoio de privacidade."
   }
 }

@@ -234,6 +234,9 @@ async function uploadFile(arg1, arg2, arg3, arg4) {
 // this single home so no call site can mint a longer-lived link.
 const MAX_SIGNED_URL_SECONDS = 900;
 async function getSignedDownloadUrl(key, expiresIn = MAX_SIGNED_URL_SECONDS) {
+  // Ciphertext shadows are never bearer-download objects.
+  if (normalizeKey(key)?.startsWith('private/encrypted-staff-documents/'))
+    throw new Error('Encrypted staff document requires authenticated download');
   const bounded = Math.max(1, Math.min(Number(expiresIn) || MAX_SIGNED_URL_SECONDS, MAX_SIGNED_URL_SECONDS));
   if (s3) {
     const command = new GetObjectCommand({ Bucket: BUCKET, Key: key });
@@ -322,6 +325,65 @@ async function listObjectsByPrefix(prefix, { limit = 1000 } = {}) {
     }
   }
   return objects;
+}
+
+// Dedicated continuation-paged namespace inventory. Never accepts an
+// arbitrary prefix; existing generic list behavior is unchanged.
+async function listEncryptedStaffShadowPage({ cursor = null, limit = 10 } = {}) {
+  const prefix = 'private/encrypted-staff-documents/';
+  const pattern = /^[a-f0-9]{64}\.enc$/;
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 10) throw new Error('invalid staff shadow page limit');
+  if (s3) {
+    if (cursor !== null && (typeof cursor !== 'string' || !cursor.startsWith('s3:') || cursor.length < 4 || cursor.length > 4099))
+      throw new Error('invalid staff shadow page cursor');
+    const out = await s3.send(new ListObjectsV2Command({ Bucket: BUCKET, Prefix: prefix,
+      ContinuationToken: cursor === null ? undefined : cursor.slice(3), MaxKeys: limit }));
+    const contents = out.Contents || [];
+    if (!Array.isArray(contents) || contents.length > limit ||
+        contents.some(obj => typeof obj.Key !== 'string' || !obj.Key.startsWith(prefix)))
+      throw new Error('invalid staff shadow page response');
+    const token = out.NextContinuationToken;
+    if (out.IsTruncated && (typeof token !== 'string' || !token || token.length > 4096 || 's3:' + token === cursor))
+      throw new Error('invalid staff shadow page continuation');
+    return { objects: contents.map(obj => ({ key: obj.Key, lastModified: obj.LastModified ? new Date(obj.LastModified) : null })),
+      nextCursor: out.IsTruncated ? 's3:' + token : null };
+  }
+  if (cursor !== null && (typeof cursor !== 'string' || !cursor.startsWith('local:') || !pattern.test(cursor.slice(6))))
+    throw new Error('invalid staff shadow page cursor');
+  const after = cursor === null ? '' : cursor.slice(6);
+  const directory = path.join(getLocalStorageRoot(), ...prefix.slice(0, -1).split('/'));
+  let handle;
+  try {
+    const stat = await fs.lstat(directory);
+    if (!stat.isDirectory() || stat.isSymbolicLink()) throw new Error('invalid staff shadow directory');
+    const canonicalRoot = await fs.realpath(getLocalStorageRoot());
+    if (await fs.realpath(directory) !== path.join(canonicalRoot, ...prefix.slice(0, -1).split('/')))
+      throw new Error('invalid staff shadow directory');
+    handle = await fs.opendir(directory);
+  } catch (err) {
+    if (err.code === 'ENOENT') return { objects: [], nextCursor: null };
+    throw err;
+  }
+  // The reserved namespace is flat. For local storage, scan directory
+  // entries without buffering the listing; keep at most limit+1 smallest
+  // names after the cursor. Work remains proportional to local directory
+  // size, so owner capacity verification is required for very large roots.
+  const names = [];
+  for await (const entry of handle) {
+    if (!entry.isFile() || !pattern.test(entry.name) || entry.name <= after) continue;
+    names.push(entry.name);
+    names.sort();
+    if (names.length > limit + 1) names.pop();
+  }
+  const page = names.slice(0, limit);
+  const objects = [];
+  for (const name of page) {
+    try {
+      const stat = await fs.lstat(path.join(directory, name));
+      if (stat.isFile() && !stat.isSymbolicLink()) objects.push({ key: prefix + name, lastModified: stat.mtime });
+    } catch (err) { if (err.code !== 'ENOENT') throw err; }
+  }
+  return { objects, nextCursor: names.length > limit ? 'local:' + page.at(-1) : null };
 }
 
 // List stored object keys under a prefix (for the orphan sweeper). Never
@@ -467,7 +529,7 @@ function extractKeyFromStoredUrl(stored) {
 function verifyLocalDownloadSignature(key, exp, sig) {
   const normalized = normalizeKey(key);
   const expiry = Number.parseInt(String(exp || ''), 10);
-  if (!normalized || !Number.isFinite(expiry) || expiry < Math.floor(Date.now() / 1000)) return false;
+  if (!normalized || normalized.startsWith('private/encrypted-staff-documents/') || !Number.isFinite(expiry) || expiry < Math.floor(Date.now() / 1000)) return false;
   const secret = signingSecret();
   if (!secret) return false;
   const expected = crypto.createHmac('sha256', secret).update(`${normalized}:${expiry}`).digest('hex');
@@ -537,12 +599,14 @@ async function downloadObjectToFile(key, destPath) {
 
 module.exports = {
   uploadFile,
+  generateKey,
   getSignedDownloadUrl,
   MAX_SIGNED_URL_SECONDS,
   deleteFile,
   LEARN_SUBMISSION_FOLDER,
   listKeysByPrefix,
   listObjectsByPrefix,
+  listEncryptedStaffShadowPage,
   copyObject,
   getPublicUrl,
   normalizeStoredPublicUrl,

@@ -387,6 +387,7 @@ router.post('/:restaurantId/training/auto-assign-rules/run', requireRestaurantAc
 // Staff compliance document vault (S-14). Signed-URL storage only; no
 // public file paths and no tax-form/SSN data by design.
 router.get('/:restaurantId/staff-documents', requireRestaurantAccess(), staffDocuments.listDocuments);
+router.get('/:restaurantId/staff-documents/:documentId/download', requireRestaurantAccess(), staffDocuments.downloadDocument);
 router.post(
   '/:restaurantId/staff-documents',
   authenticate,

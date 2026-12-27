@@ -4089,5 +4089,17 @@
       "storeScoped": "Menu bersama dikelola oleh orang yang memiliki akses ke semua toko. Gunakan menu toko Anda untuk mengubah ketersediaan atau harga di sana."
     },
     "grantExpiredOn": "Berakhir pada {{date}}"
+  },
+  "privacyErasureVerify": {
+    "title": "Verifikasi permintaan penghapusan data privasi",
+    "intro": "Masukkan nomor pada tanda terima permintaan privasi dan konfirmasikan identitas Anda. Ini hanya memverifikasi permintaan. Akun Anda tidak dihapus; permintaan masih harus ditinjau dan perlindungan yang ada tetap berlaku.",
+    "requestId": "Nomor permintaan privasi",
+    "confirm": "Ketik {{phrase}} untuk konfirmasi.",
+    "submit": "Verifikasi permintaan",
+    "busy": "Memverifikasi…",
+    "verified": "Identitas Anda telah diverifikasi untuk permintaan ini. Permintaan masih perlu ditinjau; akun Anda belum dihapus.",
+    "review": "Permintaan ini tidak dapat diverifikasi secara otomatis. Hubungi dukungan privasi untuk peninjauan.",
+    "reauth": "Kata sandi atau kode autentikasi tidak dapat diverifikasi. Periksa kredensial Anda dan coba lagi.",
+    "failed": "Verifikasi tidak dapat dikonfirmasi. Masuk dan coba lagi, atau hubungi dukungan privasi."
   }
 }
