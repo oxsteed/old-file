@@ -17,7 +17,7 @@ const { logAdminAction } = require('../services/auditService');
 const { withTransaction } = require('../utils/transaction');
 const { processExternalRefund } = require('../services/externalRefundService');
 const { uploadFile, generateKey, getSignedDownloadUrl, extractKeyFromStoredUrl } = require('../utils/storage');
-const { enqueueStorageDeletion } = require('../services/storageCleanupService');
+const { enqueueStorageDeletion, refreshStagedUploadReservation } = require('../services/storageCleanupService');
 const logger = require('../utils/logger');
 
 const ISSUE_TYPES = new Set([
@@ -851,7 +851,7 @@ exports.addAttachment = async (req, res, next) => {
     // late upload. The cleanup worker still rechecks durable references.
     // A process death after an exceptionally delayed remote put needs an
     // aged-object reconciliation, never a direct delete here.
-    if (reserved && uploadedKey) await enqueueStorageDeletion(uploadedKey, 'restaurant-support-attachment-staged', { graceHours: 24 });
+    if (reserved && uploadedKey) await refreshStagedUploadReservation(uploadedKey, 'restaurant-support-attachment-staged', { graceHours: 24 });
     next(err);
   }
 };
