@@ -22,6 +22,7 @@ const { locationsInScope } = require('./access');
 const DAILY_APPLY_LIMIT = 20;
 const GUEST_EMAIL_DAILY_LIMIT = 3;
 const GUEST_IP_DAILY_LIMIT = 10;
+const { insertGuestRequest, readPayload } = require('../../security/careerGuestApplicationPayload');
 const GUEST_TOKEN_TTL_HOURS = 24;
 
 function employerName(opening) {
@@ -246,11 +247,8 @@ async function startGuestApplication(db, { opening, body, ipHash, sendEmail }) {
     screener: screen.answers ? screen : null,
   };
   const locale = normalizeLocale(body.locale);
-  await db.query(
-    `INSERT INTO career_guest_apply_requests (opening_id, email, token_hash, ip_hash, payload, locale, expires_at)
-     VALUES ($1, $2, $3, $4, $5, $6, NOW() + make_interval(hours => $7::int))`,
-    [opening.id, email, hashToken(token), ipHash, JSON.stringify(payload), locale, GUEST_TOKEN_TTL_HOURS]
-  );
+  await insertGuestRequest(db, { openingId: opening.id, email, tokenHash: hashToken(token),
+    ipHash, payload, locale, ttlHours: GUEST_TOKEN_TTL_HOURS });
   await sendEmail({ to: email, token, locale, opening });
   return { sent: true, expiresInHours: GUEST_TOKEN_TTL_HOURS };
 }
@@ -264,7 +262,7 @@ async function confirmGuestApplication(db, { opening, token }) {
   if (!request || new Date(request.expires_at) < new Date()) throw new AppError('This link has expired. Start again.', 410, 'guest_token_expired');
   if (request.confirmed_at) return { application_id: request.application_id, replayed: true };
   if (!opening.is_accepting || !opening.allow_guest_applications) throw new AppError('This role is not accepting applications', 404, 'not_found');
-  const p = request.payload;
+  const p = readPayload(request.payload, request.id);
   const applicantNumber = await nextApplicantNumber(db, opening.id);
   let application;
   try {
