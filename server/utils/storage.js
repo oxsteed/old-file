@@ -204,7 +204,10 @@ async function uploadFile(arg1, arg2, arg3, arg4) {
     key = normalizeKey(arg1);
     buffer = arg2;
     contentType = arg3;
-    originalName = path.basename(key || 'file');
+    // Explicit-key uploads may retain the same display filename as the
+    // generated-key form. Serving still uses safeDownloadName.
+    originalName = typeof arg4?.originalName === 'string' && arg4.originalName
+      ? arg4.originalName.slice(0, 255) : path.basename(key || 'file');
   } else {
     throw new Error('Invalid uploadFile arguments');
   }
@@ -237,6 +240,8 @@ async function getSignedDownloadUrl(key, expiresIn = MAX_SIGNED_URL_SECONDS) {
   // Ciphertext shadows are never bearer-download objects.
   if (normalizeKey(key)?.startsWith('private/encrypted-staff-documents/'))
     throw new Error('Encrypted staff document requires authenticated download');
+  if (normalizeKey(key)?.startsWith('private/encrypted-credit-dispute-evidence/'))
+    throw new Error('Encrypted credit evidence requires authenticated download');
   const bounded = Math.max(1, Math.min(Number(expiresIn) || MAX_SIGNED_URL_SECONDS, MAX_SIGNED_URL_SECONDS));
   if (s3) {
     const command = new GetObjectCommand({ Bucket: BUCKET, Key: key });
@@ -329,36 +334,45 @@ async function listObjectsByPrefix(prefix, { limit = 1000 } = {}) {
 
 // Dedicated continuation-paged namespace inventory. Never accepts an
 // arbitrary prefix; existing generic list behavior is unchanged.
-async function listEncryptedStaffShadowPage({ cursor = null, limit = 10 } = {}) {
-  const prefix = 'private/encrypted-staff-documents/';
-  const pattern = /^[a-f0-9]{64}\.enc$/;
-  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 10) throw new Error('invalid staff shadow page limit');
+async function listEncryptedStaffShadowPage(options = {}) {
+  return listReservedObjectPage('private/encrypted-staff-documents/', 'staff shadow', /^[a-f0-9]{64}\.enc$/, options);
+}
+async function listEncryptedCreditEvidenceShadowPage(options = {}) {
+  return listReservedObjectPage('private/encrypted-credit-dispute-evidence/', 'credit evidence shadow', /^[a-f0-9]{64}\.enc$/, options);
+}
+// Dedicated original evidence scan is owner-only in the lifecycle helper.
+async function listCreditEvidenceSourcePage(options = {}) {
+  return listReservedObjectPage('credit-dispute-evidence/', 'credit evidence source', /^[a-f0-9]{32}(\.[a-z0-9]{1,8})?$/, options);
+}
+// Internal only: callers cannot nominate arbitrary object namespaces.
+async function listReservedObjectPage(prefix, label, pattern, { cursor = null, limit = 10 } = {}) {
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 10) throw new Error(`invalid ${label} page limit`);
   if (s3) {
     if (cursor !== null && (typeof cursor !== 'string' || !cursor.startsWith('s3:') || cursor.length < 4 || cursor.length > 4099))
-      throw new Error('invalid staff shadow page cursor');
+      throw new Error(`invalid ${label} page cursor`);
     const out = await s3.send(new ListObjectsV2Command({ Bucket: BUCKET, Prefix: prefix,
       ContinuationToken: cursor === null ? undefined : cursor.slice(3), MaxKeys: limit }));
     const contents = out.Contents || [];
     if (!Array.isArray(contents) || contents.length > limit ||
         contents.some(obj => typeof obj.Key !== 'string' || !obj.Key.startsWith(prefix)))
-      throw new Error('invalid staff shadow page response');
+      throw new Error(`invalid ${label} page response`);
     const token = out.NextContinuationToken;
     if (out.IsTruncated && (typeof token !== 'string' || !token || token.length > 4096 || 's3:' + token === cursor))
-      throw new Error('invalid staff shadow page continuation');
+      throw new Error(`invalid ${label} page continuation`);
     return { objects: contents.map(obj => ({ key: obj.Key, lastModified: obj.LastModified ? new Date(obj.LastModified) : null })),
       nextCursor: out.IsTruncated ? 's3:' + token : null };
   }
   if (cursor !== null && (typeof cursor !== 'string' || !cursor.startsWith('local:') || !pattern.test(cursor.slice(6))))
-    throw new Error('invalid staff shadow page cursor');
+    throw new Error(`invalid ${label} page cursor`);
   const after = cursor === null ? '' : cursor.slice(6);
   const directory = path.join(getLocalStorageRoot(), ...prefix.slice(0, -1).split('/'));
   let handle;
   try {
     const stat = await fs.lstat(directory);
-    if (!stat.isDirectory() || stat.isSymbolicLink()) throw new Error('invalid staff shadow directory');
+    if (!stat.isDirectory() || stat.isSymbolicLink()) throw new Error(`invalid ${label} directory`);
     const canonicalRoot = await fs.realpath(getLocalStorageRoot());
     if (await fs.realpath(directory) !== path.join(canonicalRoot, ...prefix.slice(0, -1).split('/')))
-      throw new Error('invalid staff shadow directory');
+      throw new Error(`invalid ${label} directory`);
     handle = await fs.opendir(directory);
   } catch (err) {
     if (err.code === 'ENOENT') return { objects: [], nextCursor: null };
@@ -529,7 +543,7 @@ function extractKeyFromStoredUrl(stored) {
 function verifyLocalDownloadSignature(key, exp, sig) {
   const normalized = normalizeKey(key);
   const expiry = Number.parseInt(String(exp || ''), 10);
-  if (!normalized || normalized.startsWith('private/encrypted-staff-documents/') || !Number.isFinite(expiry) || expiry < Math.floor(Date.now() / 1000)) return false;
+  if (!normalized || (normalized.startsWith('private/encrypted-staff-documents/') || normalized.startsWith('private/encrypted-credit-dispute-evidence/')) || !Number.isFinite(expiry) || expiry < Math.floor(Date.now() / 1000)) return false;
   const secret = signingSecret();
   if (!secret) return false;
   const expected = crypto.createHmac('sha256', secret).update(`${normalized}:${expiry}`).digest('hex');
@@ -607,6 +621,8 @@ module.exports = {
   listKeysByPrefix,
   listObjectsByPrefix,
   listEncryptedStaffShadowPage,
+  listEncryptedCreditEvidenceShadowPage,
+  listCreditEvidenceSourcePage,
   copyObject,
   getPublicUrl,
   normalizeStoredPublicUrl,

@@ -166,3 +166,44 @@ test('dedicated local encrypted shadow inventory advances across flat exact keys
     await fs.rm(root, { recursive: true, force: true });
   }
 });
+
+test('credit evidence shadows cannot mint or validate bearer links; exact local prefix pages are bounded',async()=>{
+  const crypto=require('node:crypto');
+  const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path');
+  const storage=require('../utils/storage');
+  const prefix='private/encrypted-credit-dispute-evidence/';
+  const a=prefix+'a'.repeat(64)+'.enc',b=prefix+'b'.repeat(64)+'.enc';
+  const exp=Math.floor(Date.now()/1000)+600;
+  const sig=crypto.createHmac('sha256',process.env.SIGNED_URL_SECRET).update(a+':'+exp).digest('hex');
+  await expect(storage.getSignedDownloadUrl(a)).rejects.toThrow('authenticated download');
+  expect(storage.verifyLocalDownloadSignature(a,exp,sig)).toBe(false);
+  expect(storage.isPublicKeyAllowed(a)).toBe(false);
+  const root=await fs.mkdtemp(path.join(os.tmpdir(),'credit-evidence-shadow-page-'));
+  const previous=process.env.LOCAL_UPLOAD_DIR;process.env.LOCAL_UPLOAD_DIR=root;
+  try {
+    await fs.mkdir(path.join(root,prefix),{recursive:true});
+    for(const k of [a,b])await fs.writeFile(path.join(root,k),'synthetic ciphertext');
+    await fs.writeFile(path.join(root,prefix,'invalid'),'synthetic unrelated');
+    await fs.symlink(path.join(root,a),path.join(root,prefix+'c'.repeat(64)+'.enc'));
+    const first=await storage.listEncryptedCreditEvidenceShadowPage({limit:1});
+    expect(first.objects.map(o=>o.key)).toEqual([a]);
+    const second=await storage.listEncryptedCreditEvidenceShadowPage({limit:1,cursor:first.nextCursor});
+    expect(second.objects.map(o=>o.key)).toEqual([b]);
+    expect(second.nextCursor).toBeNull();
+    await expect(storage.listEncryptedCreditEvidenceShadowPage({cursor:'local:../escape'})).rejects.toThrow();
+    const sourcePrefix='credit-dispute-evidence/';
+    const firstSource=sourcePrefix+'a'.repeat(32)+'.jpg',secondSource=sourcePrefix+'b'.repeat(32);
+    await fs.mkdir(path.join(root,sourcePrefix),{recursive:true});
+    for(const k of [firstSource,secondSource])await fs.writeFile(path.join(root,k),'synthetic original');
+    await fs.writeFile(path.join(root,sourcePrefix,'not-a-generated-file'),'synthetic skip');
+    const original1=await storage.listCreditEvidenceSourcePage({limit:1});
+    expect(original1.objects.map(o=>o.key)).toEqual([firstSource]);
+    const original2=await storage.listCreditEvidenceSourcePage({limit:1,cursor:original1.nextCursor});
+    expect(original2.objects.map(o=>o.key)).toEqual([secondSource]);
+    expect(original2.nextCursor).toBeNull();
+    await expect(storage.listCreditEvidenceSourcePage({cursor:'local:../escape'})).rejects.toThrow();
+  }finally{
+    if(previous===undefined)delete process.env.LOCAL_UPLOAD_DIR;else process.env.LOCAL_UPLOAD_DIR=previous;
+    await fs.rm(root,{recursive:true,force:true});
+  }
+});

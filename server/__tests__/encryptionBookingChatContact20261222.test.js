@@ -48,8 +48,8 @@ describe('booking links (D-2860)', () => {
     }
     const registry = JSON.parse(read('security/dataClassificationRegistry.json'));
     expect(registry.header.summary.byProtection['plaintext-debt']).toBe(5613); // 5612 after One Case Phase 4, plus guest chat attachments
-    expect(registry.header.summary.byProtection.hashed).toBe(264); // +1 background candidate index, no new plaintext debt
-    expect(registry.header.summary.byProtection.encrypted).toBe(56); // +1 vendor, +3 background, +2 support message ciphertext columns, +3 Direct saved address
+    expect(registry.header.summary.byProtection.hashed).toBe(264); // +1 background candidate index
+    expect(registry.header.summary.byProtection.encrypted).toBe(61); // +14 combined staged ciphertext columns
   });
 
   test('migration widens, adds delivery/contact storage, backfills nothing', () => {

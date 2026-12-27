@@ -1,3 +1,4 @@
+const guestMessageEncryption = require('../security/guestProfileMessageEncryption');
 const cron = require('node-cron');
 const db = require('../db');
 const { withChatTransaction } = require('../services/chatTransactionService');
@@ -33,12 +34,7 @@ async function activateAiFallback(client, sessionId) {
     [sessionId]
   );
   const text = fallbackMessage(ctx?.guest_language, ctx?.helper_first_name);
-  const { rows: [msg] } = await client.query(
-    `INSERT INTO guest_profile_chat_messages (session_id, sender_type, sender_name, message, created_at)
-     VALUES ($1, 'system_ai', 'OxSteed', $2, CURRENT_TIMESTAMP)
-     RETURNING id, created_at`,
-    [sessionId, text]
-  );
+  const { rows: [msg] } = await guestMessageEncryption.insertGuestMessage(client, 'systemFallback', [sessionId, text], { transactional: true });
   await client.query(
     `UPDATE guest_profile_chat_inbound
         SET session_status = 'ai_support_active', last_activity_at = CURRENT_TIMESTAMP

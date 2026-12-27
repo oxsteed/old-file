@@ -10,17 +10,17 @@
   ],
   "summary": {
    "tables": 1680,
-   "columns": 20776,
+   "columns": 20788,
    "jsonbColumns": 550,
    "byClass": {
-    "O1": 14840,
+    "O1": 14847,
     "S1": 336,
-    "S3": 4501,
-    "S2": 1099
+    "S3": 4503,
+    "S2": 1102
    },
    "byProtection": {
-    "plaintext-justified": 14840,
-    "encrypted": 56,
+    "plaintext-justified": 14847,
+    "encrypted": 61,
     "plaintext-debt": 5613,
     "hashed": 264,
     "never-stored": 3
@@ -40226,6 +40226,11 @@
     "plaintext-debt",
     "phase2-address: field-encrypt per spec section 6"
    ],
+   "address_encrypted": [
+    "S2",
+    "encrypted",
+    "V2 address-purpose DEK and composite owner/row/column binding; staged writer and dedicated owner rotation"
+   ],
    "created_at": [
     "O1",
     "plaintext-justified",
@@ -40235,6 +40240,16 @@
     "S3",
     "plaintext-debt",
     "phase2-personal: unproven text column; encrypt or record a proven O1 justification in overrides"
+   ],
+   "entry_instructions_encrypted": [
+    "S3",
+    "encrypted",
+    "V2 address-purpose DEK; exact optional entry text bound to row and owner"
+   ],
+   "entry_instructions_present": [
+    "O1",
+    "plaintext-justified",
+    "Operational presence bit distinguishes null from empty entry instructions; not content"
    ],
    "entry_preset": [
     "S3",
@@ -40261,10 +40276,30 @@
     "plaintext-debt",
     "phase2-personal: unproven text column; encrypt or record a proven O1 justification in overrides"
    ],
+   "label_encrypted": [
+    "S3",
+    "encrypted",
+    "V2 address-purpose DEK and composite owner/row/column binding; staged writer and dedicated owner rotation"
+   ],
+   "location_encryption_version": [
+    "O1",
+    "plaintext-justified",
+    "Closed envelope coverage/version marker; not location or text"
+   ],
    "private_notes": [
     "S2",
     "plaintext-debt",
     "phase-messages/phase2-personal: user-authored content, field-encrypt"
+   ],
+   "private_notes_encrypted": [
+    "S2",
+    "encrypted",
+    "V2 address-purpose DEK; owner-only private note, never projected for delegates"
+   ],
+   "private_notes_present": [
+    "O1",
+    "plaintext-justified",
+    "Operational presence bit distinguishes null from empty owner note; not content"
    ],
    "shared_with_household": [
     "O1",
@@ -53495,6 +53530,16 @@
     "S2",
     "plaintext-debt",
     "phase-messages/phase2-personal: user-authored content, field-encrypt"
+   ],
+   "message_encrypted": [
+    "S2",
+    "encrypted",
+    "V2 messaging-purpose ciphertext bound to actual row/session/sender/client key; staged writer and dedicated owner rotation"
+   ],
+   "message_encryption_version": [
+    "O1",
+    "plaintext-justified",
+    "Closed version/coverage marker, no message body"
    ],
    "sender_name": [
     "S3",
@@ -76080,6 +76125,21 @@
     "O1",
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "encrypted_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational encrypted shadow creation timestamp needed for lifecycle verification."
+   ],
+   "encrypted_payload_format": [
+    "O1",
+    "plaintext-justified",
+    "Fixed authenticated payload format identifier; carries no user content."
+   ],
+   "encrypted_storage_key": [
+    "O1",
+    "plaintext-justified",
+    "Opaque random pointer to authenticated dispute evidence ciphertext; not a bearer URL or user filename; scoped authorized download only."
    ],
    "id": [
     "O1",

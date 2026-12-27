@@ -254,9 +254,30 @@ test('age, drafts, errors, intents, referrals, OTP paste, routing and edit/resta
       assert.equal(await page.evaluate(()=>window.calls.find(c=>c.url.endsWith('/verify-otp')).payload.otp),'000000');
       await page.reload();await page.locator('[autocomplete="one-time-code"]').waitFor();assert.match(await page.locator('.signup-secondary').textContent(),/\d/);
       await page.evaluate(()=>window.failure='expired');await page.locator('[autocomplete="one-time-code"]').fill('123456');await page.locator('#signup-otp-error').waitFor();
+      // A delayed animation frame may run after the user enters the
+      // password field. Restart must not steal focus (or let credentials
+      // be typed into a persisted name field).
+      await page.evaluate(()=>{
+        const request=window.requestAnimationFrame,cancel=window.cancelAnimationFrame;
+        let nextId=-1;const pending=new Map();
+        window.requestAnimationFrame=callback=>{const id=nextId--;pending.set(id,callback);return id;};
+        window.cancelAnimationFrame=id=>{if(id<0)pending.delete(id);else cancel.call(window,id);};
+        window.releaseSignupRestartFrames=()=>{
+          window.requestAnimationFrame=request;window.cancelAnimationFrame=cancel;
+          for(const callback of pending.values())callback(performance.now());
+          pending.clear();
+        };
+      });
       await page.locator('.signup-verification .signup-primary').click();await page.locator('#email').waitFor();
       assert.equal(await page.locator('#email').inputValue(),'synthetic@example.test');assert.equal(await page.locator('#password').inputValue(),'');assert.equal(await page.locator('#ageConfirmed').isChecked(),false);
-      assert.equal(await page.locator('#termsAccepted').isChecked(),false);await page.locator('#password').fill('Synthetic1');await page.locator('#ageConfirmed').check();await page.locator('#termsAccepted').check();await page.evaluate(()=>window.failure='success');await submit(page);await page.locator('[autocomplete="one-time-code"]').fill('123456');
+      assert.equal(await page.locator('#termsAccepted').isChecked(),false);
+      assert.equal(await page.evaluate(()=>document.activeElement.id),'firstName','restart focuses the mounted form before user input');
+      await page.locator('#password').focus();await page.evaluate(()=>window.releaseSignupRestartFrames());
+      assert.equal(await page.evaluate(()=>document.activeElement.id),'password','late restart frame must not take focus from password');
+      await page.locator('#password').fill('Synthetic1');
+      assert.equal(await page.locator('#firstName').inputValue(),'Synthetic');
+      assert.equal(await page.locator('#password').inputValue(),'Synthetic1');
+      await page.locator('#ageConfirmed').check();await page.locator('#termsAccepted').check();await page.evaluate(()=>window.failure='success');await submit(page);await page.locator('[autocomplete="one-time-code"]').fill('123456');
       // Helper/business intents stay on /join (application panel), so the
       // route wait below resolves immediately and cannot prove the OTP
       // verification finished. Wait for the registered user first: the

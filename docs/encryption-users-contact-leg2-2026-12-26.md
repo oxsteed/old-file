@@ -575,3 +575,11 @@ Merged default `0dbad36d3` (#1483), preserving the signed-in, reauthenticated ex
 The reviewed, not-yet-landed internal classification migration was retimestamped byte-equivalently to `20261227025501_user_internal_system_classification.sql` after the landed CCPA proof migration (references updated). Classification registry combines both sets of O1 overrides: 20,759 columns, 550 JSONB flags, 5,613 frozen debt, 47 encrypted. Inventory now 549 total (226 staged, 311 direct-reviewed nonreaders, 12 infrastructure; zero unreviewed). No production activation, deployment, key or database access; source gate stays off.
 
 Integration verification: 14 targeted suites 124/124 (13 new strict actual proof route cases); after adding explicit legacy-only/drift regression, 3 exact suites 39/39. Real synthetic PostgreSQL readiness rehearsal 8/8 (persisted sweep zero cannot hide stale non-null index; bounded verified CAS, corrupt/wrong AAD rejection), internal classification rehearsal passed with pg-compatible affected-row adapter, registry and route check pass, i18n all 20 CCPA catalog entries preserved and verification passes.
+
+### Guest, address and evidence integration
+The saved-location encrypted storage helper is a newly inventoried direct
+users reference. Its only users query selects the exact owner ID and locks
+that row; all address/identity storage reads are on the saved-location table.
+It is a reviewed non-contact reader. The inventory now lists 550 candidates
+with zero unreviewed files, and both contact and staged-family activation
+gates remain off.

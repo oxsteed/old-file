@@ -231,6 +231,15 @@ function JoinExperience({embedded,entryScope,presetIntent,inviteId,invitedSector
   useLayoutEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
   const completed = useRef(false);
   const formRef = useRef(null);
+  const restartFocus = useRef(false);
+  // Restore focus only when the restarted form is committed, before the
+  // next paint/user input. A late animation frame can steal focus from the
+  // password field and send subsequent typing into a persisted name field.
+  useLayoutEffect(() => {
+    if (!restartFocus.current || otpSent) return;
+    restartFocus.current = false;
+    formRef.current?.querySelector('#firstName')?.focus();
+  });
 
   const msg = (key, vars) => t(`signupUpgrade.${key}`,vars);
   const Layout = embedded ? 'div' : 'main';
@@ -497,12 +506,12 @@ function JoinExperience({embedded,entryScope,presetIntent,inviteId,invitedSector
   };
   const editDetails = () => {
     if (operation.current) return;
+    restartFocus.current = true;
     setOtpSent(false); setOtpDigits(Array(6).fill('')); setOtpError(''); setErrors({}); setNotice('');
     setRegistrationToken(''); setMetadata({}); setExpired(false);
     // Ordinary edits retain in-memory input. Expiry requires fresh credentials
     // and consent; neither password nor OTP is ever restored from a draft.
     if (registrationExpired) setForm(previous => ({ ...previous, password: '', ageConfirmed: false, termsAccepted:false }));
-    requestAnimationFrame(() => formRef.current?.querySelector('#firstName')?.focus());
   };
   const aria = field => ({ 'aria-invalid': Boolean(errors[field]) || undefined,
     'aria-describedby': errors[field] ? 'error-' + field : undefined });

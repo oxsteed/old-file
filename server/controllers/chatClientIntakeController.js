@@ -1,4 +1,5 @@
 'use strict';
+const guestMessageEncryption = require('../security/guestProfileMessageEncryption');
 
 const pool = require('../db');
 const socketService = require('../services/socketService');
@@ -76,12 +77,7 @@ async function createIntake(req, res, next) {
       fields: intake.fields,
       status: intake.status,
     });
-    const message = await pool.query(
-      `INSERT INTO guest_profile_chat_messages (session_id, sender_type, sender_name, message)
-       VALUES ($1, 'helper', $2, $3)
-       RETURNING id, created_at`,
-      [sessionId, `${req.user.first_name || ''} ${req.user.last_name || ''}`.trim() || 'Helper', marker],
-    );
+    const message = await guestMessageEncryption.insertGuestMessage(pool, 'intakeHelper', [sessionId, `${req.user.first_name || ''} ${req.user.last_name || ''}`.trim() || 'Helper', marker]);
     await pool.query(
       `UPDATE guest_profile_chat_inbound
           SET last_helper_message_at = NOW(), last_activity_at = NOW(),
@@ -159,12 +155,7 @@ async function addFollowUpRound(req, res, next) {
       status: updated.status,
       followUp: true,
     });
-    const message = await pool.query(
-      `INSERT INTO guest_profile_chat_messages (session_id, sender_type, sender_name, message)
-       VALUES ($1, 'helper', $2, $3)
-       RETURNING id, created_at`,
-      [intake.session_id, senderName, marker],
-    );
+    const message = await guestMessageEncryption.insertGuestMessage(pool, 'intakeHelper', [intake.session_id, senderName, marker]);
     await pool.query(
       `UPDATE guest_profile_chat_inbound
           SET last_helper_message_at = NOW(), last_activity_at = NOW(),
@@ -249,11 +240,7 @@ async function respondToIntake(req, res, next) {
       fields: intake.fields,
       responses,
     });
-    const message = await pool.query(
-      `INSERT INTO guest_profile_chat_messages (session_id, sender_type, sender_name, message)
-       VALUES ($1, 'guest', $2, $3) RETURNING id, created_at`,
-      [session.id, session.guest_name, marker],
-    );
+    const message = await guestMessageEncryption.insertGuestMessage(pool, 'intakeGuest', [session.id, session.guest_name, marker]);
     await pool.query(
       `UPDATE guest_profile_chat_inbound
           SET last_guest_message_at = NOW(), last_activity_at = NOW(),

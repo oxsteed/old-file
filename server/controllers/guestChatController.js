@@ -1,3 +1,4 @@
+const guestMessageEncryption = require('../security/guestProfileMessageEncryption');
 const db = require('../db');
 const crypto = require('crypto');
 const { uuidv4 } = require('../utils/uuid');
@@ -220,13 +221,7 @@ async function createGuestSession(req, res, next) {
       }
 
       // Insert initial guest message
-      const { rows: [msg] } = await client.query(
-        `INSERT INTO guest_profile_chat_messages
-         (session_id, sender_type, sender_name, message, created_at, client_message_id)
-         VALUES ($1, $2, $3, $4, CURRENT_TIMESTAMP, $5)
-         RETURNING id`,
-        [sessionId, 'guest', guestName, message, clientMessageId]
-      );
+      const { rows: [msg] } = await guestMessageEncryption.insertGuestMessage(client, 'initial', [sessionId, 'guest', guestName, message, clientMessageId], { transactional: true });
 
       messageId = msg.id;
 
@@ -332,16 +327,7 @@ async function sendGuestMessage(req, res, next) {
 
       if (!shouldQueue) {
         // Insert message directly
-        const { rows: [msg] } = await client.query(
-          `INSERT INTO guest_profile_chat_messages
-           (session_id, sender_type, sender_name, message, created_at, client_message_id)
-           VALUES ($1, $2, $3, $4, CURRENT_TIMESTAMP, $5)
-           ON CONFLICT (session_id, client_message_id)
-           WHERE client_message_id IS NOT NULL
-           DO NOTHING
-           RETURNING id`,
-          [sessionId, 'guest', session.guest_name, message, clientMessageId]
-        );
+        const { rows: [msg] } = await guestMessageEncryption.insertGuestMessage(client, 'keyed', [sessionId, 'guest', session.guest_name, message, clientMessageId], { transactional: true });
         messageId = msg?.id || null;
         if (!messageId && clientMessageId) {
           const existingMessage = await client.query(
@@ -474,13 +460,7 @@ async function helperClaimSession(req, res, next) {
       // Drain any queued messages while AI was handling the session
       const processedMessages = await drainMessageQueue(client, sessionId, async (queuedMsg) => {
         // Insert queued message as a normal message
-        const { rows: [msg] } = await client.query(
-          `INSERT INTO guest_profile_chat_messages
-           (session_id, sender_type, sender_name, message, created_at)
-           VALUES ($1, $2, $3, $4, CURRENT_TIMESTAMP)
-           RETURNING id`,
-          [sessionId, queuedMsg.sender_type, queuedMsg.sender_name, queuedMsg.message]
-        );
+        const { rows: [msg] } = await guestMessageEncryption.insertGuestMessage(client, 'queue', [sessionId, queuedMsg.sender_type, queuedMsg.sender_name, queuedMsg.message], { transactional: true });
         return msg.id;
       });
 
@@ -567,16 +547,7 @@ async function sendHelperMessage(req, res, next) {
       }
 
       // Insert message
-      const { rows: [msg] } = await client.query(
-        `INSERT INTO guest_profile_chat_messages
-         (session_id, sender_type, sender_name, message, created_at, client_message_id)
-         VALUES ($1, $2, $3, $4, CURRENT_TIMESTAMP, $5)
-         ON CONFLICT (session_id, client_message_id)
-         WHERE client_message_id IS NOT NULL
-         DO NOTHING
-         RETURNING id`,
-        [sessionId, 'helper', req.user.first_name, message, clientMessageId]
-      );
+      const { rows: [msg] } = await guestMessageEncryption.insertGuestMessage(client, 'keyed', [sessionId, 'helper', req.user.first_name, message, clientMessageId], { transactional: true });
 
       messageId = msg?.id || null;
       if (!messageId && clientMessageId) {
@@ -713,8 +684,10 @@ async function getSession(req, res, next) {
 
     // Explicit guest-facing column list: never leak internal columns
     // (ai_summary, helper_id, deadlines, token/code hashes, metadata).
+    const strict = guestMessageEncryption.READ_GUEST_PROFILE_MESSAGES;
+    const inbound = strict ? "CASE WHEN message='' THEN ''::text ELSE NULL::text END AS message, (NULLIF(message,'') IS NOT NULL) AS has_legacy_body" : 'message';
     const { rows: [session] } = await db.query(
-      `SELECT id, guest_name, guest_email, session_status, message,
+      `SELECT id, guest_name, guest_email, session_status, ${inbound},
               verification_status, created_at
          FROM guest_profile_chat_inbound WHERE id = $1`,
       [sessionId]
@@ -724,8 +697,11 @@ async function getSession(req, res, next) {
       throw new AppError('Session not found', 404, 'not_found');
     }
 
-    const { rows: messages } = await db.query(
-      `SELECT id, sender_type, sender_name, message, created_at
+    if (strict && session.has_legacy_body) throw guestMessageEncryption.fail('guest_legacy_inbound_body_unavailable');
+    if (strict) delete session.has_legacy_body;
+    const fields = ['id','sender_type','sender_name','message','created_at'];
+    const { rows } = await db.query(
+      `SELECT ${guestMessageEncryption.projection(fields,strict)}
        FROM guest_profile_chat_messages
        WHERE session_id = $1
        ORDER BY created_at ASC`,
@@ -734,7 +710,7 @@ async function getSession(req, res, next) {
 
     res.json({
       session,
-      messages
+      messages: guestMessageEncryption.presentRows(rows,fields,sessionId,strict)
     });
   } catch (err) {
     next(err);

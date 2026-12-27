@@ -133,6 +133,6 @@ and malformed full-tag rejection, staged default/sidecar/owner-denial
 rollback, strict owner/admin parity with existing route scope, missing
 or corrupt refusal, old-source invalidation, bounded/current proof,
 actual read-only failure, retired rotate, no source timestamp/geography
-change, FK deletion. Registry 20,776 columns/1,680 tables/56 encrypted
+change, FK deletion. Registry reconciled with 0688e06 default: 20,788 columns/1,680 tables/61 encrypted
 (+3), 5,613 frozen debt and 550 JSONB unchanged. No production data,
 location, provider, payment, keys, source enablement or sweep.
