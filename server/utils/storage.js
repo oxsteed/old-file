@@ -327,6 +327,65 @@ async function listObjectsByPrefix(prefix, { limit = 1000 } = {}) {
   return objects;
 }
 
+// Dedicated continuation-paged namespace inventory. Never accepts an
+// arbitrary prefix; existing generic list behavior is unchanged.
+async function listEncryptedStaffShadowPage({ cursor = null, limit = 10 } = {}) {
+  const prefix = 'private/encrypted-staff-documents/';
+  const pattern = /^[a-f0-9]{64}\.enc$/;
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 10) throw new Error('invalid staff shadow page limit');
+  if (s3) {
+    if (cursor !== null && (typeof cursor !== 'string' || !cursor.startsWith('s3:') || cursor.length < 4 || cursor.length > 4099))
+      throw new Error('invalid staff shadow page cursor');
+    const out = await s3.send(new ListObjectsV2Command({ Bucket: BUCKET, Prefix: prefix,
+      ContinuationToken: cursor === null ? undefined : cursor.slice(3), MaxKeys: limit }));
+    const contents = out.Contents || [];
+    if (!Array.isArray(contents) || contents.length > limit ||
+        contents.some(obj => typeof obj.Key !== 'string' || !obj.Key.startsWith(prefix)))
+      throw new Error('invalid staff shadow page response');
+    const token = out.NextContinuationToken;
+    if (out.IsTruncated && (typeof token !== 'string' || !token || token.length > 4096 || 's3:' + token === cursor))
+      throw new Error('invalid staff shadow page continuation');
+    return { objects: contents.map(obj => ({ key: obj.Key, lastModified: obj.LastModified ? new Date(obj.LastModified) : null })),
+      nextCursor: out.IsTruncated ? 's3:' + token : null };
+  }
+  if (cursor !== null && (typeof cursor !== 'string' || !cursor.startsWith('local:') || !pattern.test(cursor.slice(6))))
+    throw new Error('invalid staff shadow page cursor');
+  const after = cursor === null ? '' : cursor.slice(6);
+  const directory = path.join(getLocalStorageRoot(), ...prefix.slice(0, -1).split('/'));
+  let handle;
+  try {
+    const stat = await fs.lstat(directory);
+    if (!stat.isDirectory() || stat.isSymbolicLink()) throw new Error('invalid staff shadow directory');
+    const canonicalRoot = await fs.realpath(getLocalStorageRoot());
+    if (await fs.realpath(directory) !== path.join(canonicalRoot, ...prefix.slice(0, -1).split('/')))
+      throw new Error('invalid staff shadow directory');
+    handle = await fs.opendir(directory);
+  } catch (err) {
+    if (err.code === 'ENOENT') return { objects: [], nextCursor: null };
+    throw err;
+  }
+  // The reserved namespace is flat. For local storage, scan directory
+  // entries without buffering the listing; keep at most limit+1 smallest
+  // names after the cursor. Work remains proportional to local directory
+  // size, so owner capacity verification is required for very large roots.
+  const names = [];
+  for await (const entry of handle) {
+    if (!entry.isFile() || !pattern.test(entry.name) || entry.name <= after) continue;
+    names.push(entry.name);
+    names.sort();
+    if (names.length > limit + 1) names.pop();
+  }
+  const page = names.slice(0, limit);
+  const objects = [];
+  for (const name of page) {
+    try {
+      const stat = await fs.lstat(path.join(directory, name));
+      if (stat.isFile() && !stat.isSymbolicLink()) objects.push({ key: prefix + name, lastModified: stat.mtime });
+    } catch (err) { if (err.code !== 'ENOENT') throw err; }
+  }
+  return { objects, nextCursor: names.length > limit ? 'local:' + page.at(-1) : null };
+}
+
 // List stored object keys under a prefix (for the orphan sweeper). Never
 // throws on a missing prefix; S3 callers get paginated listing, local callers
 // get a bounded directory walk. Sidecar .meta.json files are excluded.
@@ -547,6 +606,7 @@ module.exports = {
   LEARN_SUBMISSION_FOLDER,
   listKeysByPrefix,
   listObjectsByPrefix,
+  listEncryptedStaffShadowPage,
   copyObject,
   getPublicUrl,
   normalizeStoredPublicUrl,

@@ -1,7 +1,7 @@
 'use strict';
 
 jest.mock('../db', () => ({ query: jest.fn() }));
-jest.mock('../utils/storage', () => ({ deleteFile: jest.fn(), normalizeStorageKey: k => k, listObjectsByPrefix: jest.fn(), listKeysByPrefix: jest.fn(async () => []) }));
+jest.mock('../utils/storage', () => ({ deleteFile: jest.fn(), normalizeStorageKey: k => k, listEncryptedStaffShadowPage: jest.fn(), listKeysByPrefix: jest.fn(async () => []) }));
 jest.mock('../security/staffDocumentUploadEncryption', () => ({...jest.requireActual('../security/staffDocumentUploadEncryption')}));
 const db = require('../db');
 const storage = require('../utils/storage');
@@ -59,20 +59,20 @@ const modulePath = process.env.PGLITE_MODULE;
 }, 15000);
 
 test('hard-OFF skips reserved prefix; staged bounded aged orphan sweep skips live/malformed/new/unknown and requeues delayed orphan', async () => {
-  const { sweepOrphanedProfileMedia } = require('../services/storageCleanupService');
+  const { sweepOrphanedProfileMedia, sweepEncryptedStaffShadows } = require('../services/storageCleanupService');
   const gate = require('../security/staffDocumentUploadEncryption');
   const old = new Date(Date.now() - 48 * 3600 * 1000);
   const shape = value => 'private/encrypted-staff-documents/' + value.repeat(64) + '.enc';
   const live = shape('a'), orphan = shape('b'), recent = shape('c'), unknown = shape('d'), pending = shape('e');
-  storage.listObjectsByPrefix.mockResolvedValue([
+  storage.listEncryptedStaffShadowPage.mockResolvedValue({ objects: [
     { key: live, lastModified: old }, { key: orphan, lastModified: old },
     { key: recent, lastModified: new Date() }, { key: unknown, lastModified: null },
     { key: pending, lastModified: old }, { key: 'private/encrypted-staff-documents/invalid.enc', lastModified: old },
-  ]);
-  storage.listObjectsByPrefix.mockClear();
+  ], nextCursor: 's3:next-page' });
+  storage.listEncryptedStaffShadowPage.mockClear();
   expect(gate.STAGE_STAFF_DOCUMENT_ENCRYPTION).toBe(false);
   await sweepOrphanedProfileMedia({ limit: 6 });
-  expect(storage.listObjectsByPrefix).not.toHaveBeenCalled();
+  expect(storage.listEncryptedStaffShadowPage).not.toHaveBeenCalled();
   gate.STAGE_STAFF_DOCUMENT_ENCRYPTION = true;
   db.query.mockImplementation(async (sql, params) => {
     if (sql.includes('FROM storage_deletion_queue WHERE storage_key=')) return { rows: params[0] === pending ? [{}] : [] };
@@ -82,11 +82,23 @@ test('hard-OFF skips reserved prefix; staged bounded aged orphan sweep skips liv
   try {
     const result = await sweepOrphanedProfileMedia({ limit: 6 });
     expect(result).toEqual({ scanned: 6, queued: 1 });
-    expect(storage.listObjectsByPrefix).toHaveBeenCalledWith('private/encrypted-staff-documents', { limit: 6 });
+    expect(storage.listEncryptedStaffShadowPage).toHaveBeenCalledWith({ limit: 6, cursor: null });
     const inserts = db.query.mock.calls.filter(([sql]) => sql.includes('INSERT INTO storage_deletion_queue'));
     expect(inserts.at(-1)[1]).toEqual([orphan, 'staff-document-encryption-orphan', 168]);
     expect(inserts.some(([, params]) => [live, recent, unknown, pending].includes(params[0]))).toBe(false);
     // Sweep only queues. Actual deletion still goes through active-reference check.
     expect(storage.deleteFile.mock.calls.some(([key]) => key === live)).toBe(false);
+    // Worker advances through later pages instead of repeating the first N.
+    const later = shape('f');
+    storage.listEncryptedStaffShadowPage.mockResolvedValueOnce({ objects: [{ key: later, lastModified: old }], nextCursor: null });
+    await sweepOrphanedProfileMedia({ limit: 6 });
+    expect(storage.listEncryptedStaffShadowPage).toHaveBeenLastCalledWith({ limit: 6, cursor: 's3:next-page' });
+    expect(db.query.mock.calls.filter(([sql]) => sql.includes('INSERT INTO storage_deletion_queue')).at(-1)[1][0]).toBe(later);
+    // Owner cursor is explicit and failed page does not advance.
+    storage.listEncryptedStaffShadowPage.mockRejectedValueOnce(new Error('synthetic provider failure'));
+    const failed = await sweepEncryptedStaffShadows({ limit: 5, cursor: 's3:owner-page' });
+    expect(failed.failed).toBe(true);
+    expect(failed.nextCursor).toBe('s3:owner-page');
+
   } finally { gate.STAGE_STAFF_DOCUMENT_ENCRYPTION = false; }
 });

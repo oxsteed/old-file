@@ -126,11 +126,17 @@ it never scans the broad restaurant namespace, skips unknown timestamps and
 active references, and queues with an additional 168-hour grace. The
 existing deletion worker rechecks live references once again before delete.
 While STAGE is false this performs no new provider call. No new storage
-retention job is activated today. The existing provider listing is bounded
-without a durable inventory cursor, so this is opportunistic compensation,
-not an exhaustive orphan scan. Prove an owner-reviewed comprehensive object
-inventory/cursor and provider deadline before activation. Queue-before-put
-remains the primary crash/ambiguity compensation.
+retention job is activated today. The dedicated prefix-only page helper
+advances the S3 provider continuation token or local flat-namespace
+lexicographic cursor without changing any generic listing behavior.
+The existing worker carries an in-memory cursor through pages and cycles
+after completion. Restarts may repeat pages; this is opportunistic
+compensation, not durable inventory evidence. The separate owner-run
+explicit cursor command below provides the resumable inventory path.
+Queue-before-put remains the primary crash/ambiguity compensation.
+Owner must prove provider pagination/deadlines against actual storage
+and assess local directory scan cost (bounded memory, but proportional
+to flat directory size per local page). No provider connection was tested.
 
 This first batch accepts **only** the current 10 MiB binary limit. The v2
 string envelope is larger (approximately 17.8 MiB at the limit, bounded
@@ -170,9 +176,19 @@ No key removal or crypto-shredding policy is implemented here.
    ```sh
    node server/scripts/staffDocumentUploadEncryption.js --backfill --owner-approved-bounded-run --after-id 0 --limit 10
    node server/scripts/staffDocumentUploadEncryption.js --verify --owner-approved-bounded-run --after-id 0 --limit 10
+   # Separate reserved shadow-only object inventory / orphan queue page:
+   node server/scripts/staffDocumentUploadEncryption.js --scan-orphan-page --owner-approved-bounded-run --cursor START --limit 10
+   # Resume with the exact opaque nextCursor (quoted), until it is null.
    ```
-   Each reports only counts and pagination cursor; no object keys or bytes.
-   Advance by returned `nextAfterId` until no rows scanned. A failed or
+   Each reports only counts and a pagination cursor; no document content,
+   original keys or user identities. The object cursor may contain an opaque
+   provider continuation token or an opaque random shadow filename; keep
+   it in the owner's recovery environment, not public logs. An orphan page
+   checks only the reserved prefix, never reads/decrypts an object, skips
+   malformed/new/unknown-time/live referenced objects, merely queues
+   qualifying aged orphans with grace, and on failure returns the same cursor.
+   This is not a complete fixed-in-time snapshot while concurrent writes
+   occur; finish the full pass and repeat after reconciliation. Advance by returned `nextAfterId` until no rows scanned. A failed or
    missing count is a blocker, not success; retain the starting cursor and
    explicitly repeat failed ranges. Backfill locks and stages each live
    row independently, walking sorted IDs; verification locks each active
@@ -239,3 +255,16 @@ test runner heap; replaced with constant-shape native Buffer.equals and
 reran at the exact 10 MiB boundary successfully. No production resource
 was involved. The staged owner CLI was invoked only with the source gate
 OFF and returned its explicit disabled error before importing DB/storage.
+
+Pagination follow-up evidence: dedicated synthetic S3 command tests verify
+exact prefix, explicit continuation, out-of-prefix and stuck-token rejection;
+actual disposable local filesystem fixture advances through five keys across
+three pages, skips unrelated/symlink entries and refuses symlink parent traversal; staged worker advances from
+first page to later orphan, preserves failed owner cursor, never deletes a
+live key in the sweep and hard-OFF stage makes no listing call. No external
+S3 provider contacted. Owner-run real prefix inventory and reconciliation
+remain required before activation.
+
+Final broad pagination regression: 73/73 server tests across ten suites,
+including synthetic provider pagination, actual local paging, cleanup,
+retention, keyring, strict route and existing operations regressions.
