@@ -9,20 +9,20 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1711,
-   "columns": 20942,
+   "tables": 1713,
+   "columns": 20951,
    "jsonbColumns": 553,
    "byClass": {
-    "O1": 14941,
+    "O1": 14947,
     "S1": 340,
     "S3": 4508,
-    "S2": 1153
+    "S2": 1156
    },
    "byProtection": {
-    "plaintext-justified": 14941,
-    "encrypted": 113,
+    "plaintext-justified": 14947,
+    "encrypted": 115,
     "plaintext-debt": 5613,
-    "hashed": 272,
+    "hashed": 273,
     "never-stored": 3
    }
   }
@@ -14438,6 +14438,33 @@
     "O1",
     "plaintext-justified",
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ]
+  },
+  "public.booking_update_email_successor_indexes": {
+   "booking_id": [
+    "O1",
+    "plaintext-justified",
+    "Operational booking UUID for exact scoped successor uniqueness; no bearer credential"
+   ],
+   "email_blind_index": [
+    "S2",
+    "hashed",
+    "Staged generation-bound update email HMAC; unique only per booking/link-kind/generation"
+   ],
+   "generation_id": [
+    "O1",
+    "plaintext-justified",
+    "Public operational successor blind-index generation ID; no key material"
+   ],
+   "link_kind": [
+    "O1",
+    "plaintext-justified",
+    "Operational recipient/site-contact discriminator for scoped duplicate protection"
+   ],
+   "update_email_id": [
+    "O1",
+    "plaintext-justified",
+    "Exact source subscription UUID, primary/foreign key for candidate invalidation and cascade"
    ]
   },
   "public.booking_visit_archives": {
@@ -44821,6 +44848,16 @@
     "S2",
     "plaintext-debt",
     "phase2-address: field-encrypt per spec section 6"
+   ],
+   "zip_code_encrypted": [
+    "S2",
+    "encrypted",
+    "Staged exact challenge ZIP audit value, address DEK bound to challenge/quote ID, token and code hash"
+   ],
+   "zip_code_encryption_version": [
+    "O1",
+    "plaintext-justified",
+    "Closed v2 challenge ZIP shadow coverage marker; no ZIP content"
    ]
   },
   "public.direct_request_events": {
@@ -114959,6 +114996,18 @@
     "O1",
     "plaintext-justified",
     "Operational W9 foreign key, follows original legal record retention, no address value"
+   ]
+  },
+  "public.w9_ip_audit_private": {
+   "ip_address_encrypted": [
+    "S2",
+    "encrypted",
+    "Staged exact retained W9 IP audit ciphertext with tax purpose, dedicated proof and rotation, source gates OFF"
+   ],
+   "w9_record_id": [
+    "O1",
+    "plaintext-justified",
+    "Operational W9 foreign key; follows legal record retention, no retained IP value"
    ]
   },
   "public.w9_records": {

@@ -11,8 +11,7 @@ const { formatAuthUser } = require('./authController');
 const { sendOTPEmail } = require('../utils/email');
 const { encrypt, hashTIN, maskTIN, hashIP } = require('../utils/encryption');
 const { encryptSignature } = require('../security/phase2IdentityFields');
-const w9AddressActivation = require('../security/w9AddressActivation');
-const w9AddressEncryption = require('../security/w9AddressEncryption');
+const w9PrivateFields = require('../security/w9PrivateFields');
 const { issueBearerToken, bearerTokenCandidates } = require('../security/bearerTokens');
 const { blindIndex } = require('../utils/blindIndex');
 const { generateUserId, userContactColumns } = require('../security/contactFields');
@@ -739,13 +738,13 @@ async function saveW9(req, res) {
     await withTransaction(pool, async (client) => {
       // The tax record and the user's completion flags are one compliance
       // transition. Never expose an onboarding state that has no matching W-9.
-      const addressKeys = w9AddressActivation.dualWrite ? w9AddressEncryption.prepareKeys() : null;
+      const privateFields = w9PrivateFields.prepare();
       const insertW9 = `INSERT INTO w9_records
          (user_id, legal_name, business_name, tax_classification, ssn_last4, tin_encrypted,
           address, signature_data, signature_data_encrypted, signed_at, ip_address, user_agent, year_applicable)
          VALUES ($1, $2, $3, $4, $5, $6, $7, NULL, $8, NOW(), $9, $10, $11)`;
       const inserted = await client.query(
-        addressKeys ? insertW9 + ' RETURNING id::text AS id, user_id::text AS user_id, address' : insertW9,
+        w9PrivateFields.insertSql(insertW9, privateFields),
         [
           userId, legalName, businessName || null, taxClassification,
           maskTIN(sanitizedTIN).slice(-4), encrypt(sanitizedTIN, { purpose: 'tax', table: 'w9_records', column: 'tin_encrypted', rowId: userId }),
@@ -754,10 +753,7 @@ async function saveW9(req, res) {
           new Date().getUTCFullYear()
         ]
       );
-      if (addressKeys) {
-        if (inserted.rows.length !== 1 || inserted.rows[0].user_id !== userId) throw new Error('W9 address encryption unavailable');
-        await w9AddressEncryption.insertNewW9Address(client, inserted.rows[0], addressKeys);
-      }
+      await w9PrivateFields.finish(client, inserted, userId, privateFields);
 
       await client.query(
         `UPDATE users

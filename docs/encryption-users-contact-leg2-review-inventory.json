@@ -1419,6 +1419,11 @@
     "contactHint": false,
     "wildcardHint": false
   },
+  "security/directQuoteChallengeZipEncryption.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
   "security/guestInboundBodyEncryption.js": {
     "status": "not-contact-reader",
     "contactHint": false,
