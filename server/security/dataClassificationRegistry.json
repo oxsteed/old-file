@@ -10,16 +10,16 @@
   ],
   "summary": {
    "tables": 1679,
-   "columns": 20754,
+   "columns": 20757,
    "jsonbColumns": 550,
    "byClass": {
-    "O1": 14827,
+    "O1": 14830,
     "S1": 333,
     "S3": 4501,
     "S2": 1093
    },
    "byProtection": {
-    "plaintext-justified": 14827,
+    "plaintext-justified": 14830,
     "encrypted": 48,
     "plaintext-debt": 5613,
     "hashed": 263,
@@ -98849,6 +98849,21 @@
     "O1",
     "plaintext-justified",
     "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "encrypted_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational encrypted shadow creation timestamp required for lifecycle and verification."
+   ],
+   "encrypted_payload_format": [
+    "O1",
+    "plaintext-justified",
+    "Fixed authenticated payload format enum for encrypted staff-document reader; no user content."
+   ],
+   "encrypted_storage_key": [
+    "O1",
+    "plaintext-justified",
+    "Opaque random pointer to authenticated uploads ciphertext; not a bearer URL or user filename; signer denies encrypted prefix and scoped route authorizes access."
    ],
    "expires_on": [
     "O1",

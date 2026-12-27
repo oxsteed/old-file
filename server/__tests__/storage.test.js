@@ -117,3 +117,52 @@ test('copyObject duplicates a local object under a new key (P3-6-F10)', async ()
   await storage.deleteFile(srcKey);
   await storage.deleteFile(destKey);
 });
+
+test('encrypted staff object prefix cannot mint or validate a bearer download; legacy remains unchanged', async () => {
+  const crypto = require('node:crypto');
+  const storage = require('../utils/storage');
+  const secret = process.env.SIGNED_URL_SECRET; // isolated Jest fixture key
+  const exp = Math.floor(Date.now() / 1000) + 600;
+  const shadow = 'private/encrypted-staff-documents/' + 'a'.repeat(64) + '.enc';
+  const legacy = 'restaurants/21/staff-documents/fixture/old.pdf';
+  const sign = k => crypto.createHmac('sha256', secret).update(k + ':' + exp).digest('hex');
+  await expect(storage.getSignedDownloadUrl(shadow, 600)).rejects.toThrow('authenticated download');
+  expect(storage.verifyLocalDownloadSignature(shadow, exp, sign(shadow))).toBe(false);
+  expect(storage.isPublicKeyAllowed(shadow)).toBe(false);
+  expect(storage.verifyLocalDownloadSignature(legacy, exp, sign(legacy))).toBe(true);
+  expect(await storage.getSignedDownloadUrl(legacy, 600)).toContain('/api/storage/files/');
+});
+
+test('dedicated local encrypted shadow inventory advances across flat exact keys without generic namespace expansion', async () => {
+  const fs = require('node:fs/promises'), os = require('node:os'), path = require('node:path');
+  const storage = require('../utils/storage');
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'staff-shadow-page-fixture-'));
+  const previous = process.env.LOCAL_UPLOAD_DIR;
+  process.env.LOCAL_UPLOAD_DIR = root;
+  try {
+    const prefix = 'private/encrypted-staff-documents/';
+    const names = ['a','b','c','d','e'].map(x => x.repeat(64) + '.enc');
+    await fs.mkdir(path.join(root, prefix), { recursive: true });
+    for (const name of names) await fs.writeFile(path.join(root, prefix, name), 'synthetic ciphertext');
+    await fs.writeFile(path.join(root, prefix, 'unrelated.pdf'), 'synthetic skip');
+    await fs.symlink(path.join(root, prefix, names[0]), path.join(root, prefix, 'f'.repeat(64) + '.enc'));
+    const found = [];
+    let cursor = null;
+    for (let i = 0; i < 3; i++) {
+      const page = await storage.listEncryptedStaffShadowPage({ limit: 2, cursor });
+      found.push(...page.objects.map(o => o.key));
+      cursor = page.nextCursor;
+    }
+    expect(found).toEqual(names.map(n => prefix + n));
+    expect(cursor).toBeNull();
+    await expect(storage.listEncryptedStaffShadowPage({ cursor: 'local:../outside', limit: 2 })).rejects.toThrow();
+    await expect(storage.listEncryptedStaffShadowPage({ cursor: 's3:opaque', limit: 2 })).rejects.toThrow();
+    await fs.rename(path.join(root, 'private'), path.join(root, 'fixture-other-directory'));
+    await fs.symlink(path.join(root, 'fixture-other-directory'), path.join(root, 'private'));
+    await expect(storage.listEncryptedStaffShadowPage({ limit: 2 })).rejects.toThrow('invalid staff shadow directory');
+
+  } finally {
+    if (previous === undefined) delete process.env.LOCAL_UPLOAD_DIR; else process.env.LOCAL_UPLOAD_DIR = previous;
+    await fs.rm(root, { recursive: true, force: true });
+  }
+});

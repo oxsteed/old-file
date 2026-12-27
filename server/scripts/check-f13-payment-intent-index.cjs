@@ -25,7 +25,7 @@
 // list is read-only, but --create-index writes.
 
 const { Pool } = require('pg');
-const { getDatabaseSslConfig } = require('../utils/databaseConfig');
+const { buildDatabaseConnectionConfig } = require('../utils/databaseConfig');
 
 const INDEX_NAME = 'uq_food_orders_stripe_payment_intent';
 
@@ -78,8 +78,7 @@ async function main() {
     return;
   }
   const pool = new Pool({
-    connectionString: process.env.DATABASE_URL,
-    ssl: getDatabaseSslConfig(process.env.DATABASE_URL, process.env.NODE_ENV),
+    ...buildDatabaseConnectionConfig(process.env.DATABASE_URL, process.env.NODE_ENV),
   });
   try {
     const result = await check(pool);

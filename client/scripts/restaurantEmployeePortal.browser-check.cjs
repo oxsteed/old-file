@@ -135,6 +135,7 @@ export const deleteTrainingAutoAssignRule = async () => null;
 export const listStaffDocumentPage = async () => ({ documents: [], total: 0 });
 export const listSopAcknowledgementPage = async () => ({ acknowledgements: [], total: 0 });
 export const uploadStaffDocument = async () => null;
+export const downloadStaffDocument = async () => { throw Error('unexpected fixture download'); };
 export const verifyStaffDocument = async () => null;
 export const deleteStaffDocument = async () => null;
 export const acknowledgeSop = async () => null;`;
