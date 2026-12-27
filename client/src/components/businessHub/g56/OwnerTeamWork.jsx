@@ -1,7 +1,7 @@
 // Groups 5-6 owner/manager side of team work (items 255-270, 277, 281-290):
 // team-work rules, permission requests, dispatch confirmations, the issue
 // queue, low-rating follow-ups, crews, service checklists, job documents.
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { G56ReadState } from './G56Workspace';
 import { useBizG56 } from './useBizG56';
 import './g56.css';
@@ -48,6 +48,7 @@ function Requests({ businessId }) {
 function Dispatch({ businessId }) {
   const p = useBizG56(`/businesses/${businessId}/owner/dispatch`, 'team');
   const [open, setOpen] = useState(null);
+  const detailId = useId();
   const m = useBizG56(open ? `/businesses/${businessId}/owner/appointments/${open}/matches` : null, 'team');
   const [doc, setDoc] = useState({ title: '', body: '' });
   if (!p.data) return <G56ReadState resource={p} label={p.tr('dispatch')} block hideDenied />;
@@ -57,13 +58,15 @@ function Dispatch({ businessId }) {
       <p>{p.tr('dispatchHelp', { hours: p.data.confirm_within_hours })}</p>
       {!p.data.pending.length ? <p>{p.common('none')}</p> : <ul className="g56-list">{p.data.pending.map(a => (
         <li key={a.id} className={a.overdue ? 'g56-miss' : ''}>{p.time(a.start_time)} · {a.service_name} · {a.staff_name}
-          <button type="button" onClick={() => setOpen(open === a.id ? null : a.id)} data-track="ui.234c9937d9.6">{p.tr('details')}</button>
-          {open === a.id && <div>
+          <button type="button" aria-expanded={open === a.id} aria-controls={open === a.id ? `${detailId}-${a.id}` : undefined} onClick={() => { setOpen(open === a.id ? null : a.id); setDoc({ title: '', body: '' }); }} data-track="ui.234c9937d9.6">{p.tr('details')}</button>
+          {open === a.id && <div id={`${detailId}-${a.id}`} className="g56-selection-detail">
             <h4>{p.tr('candidates')}</h4>
+            {!m.data && <G56ReadState resource={m} />}
+            {m.data && !(m.data.candidates || []).length && <p>{p.common('none')}</p>}
             <ul className="g56-list">{(m.data?.candidates || []).slice(0, 8).map(c => (
               <li key={c.user_id}>{c.name} {c.qualified ? '✓' : ''}{!c.available && <span className="g56-badge g56-miss">{p.tr('outside')}</span>}{c.conflict && <span className="g56-badge g56-miss">{p.tr('busy')}</span>}
                 <button type="button" disabled={m.busy || c.conflict || String(c.user_id) === String(m.data.appointment.staff_id)} onClick={() => m.send('put', `/businesses/${businessId}/owner/appointments/${a.id}/crew`, { members: [{ user_id: c.user_id }], additive: true })} data-track="ui.234c9937d9.7">{p.tr('addCrew')}</button></li>))}</ul>
-            {m.errorText && <p className="g56-error" role="alert">{m.errorText}</p>}
+            {m.data && m.errorText && <p className="g56-error" role="alert">{m.errorText}</p>}
             <h4>{p.tr('addDoc')}</h4>
             <div className="g56-row">
               <label>{p.tr('docTitle')}<input value={doc.title} onChange={e => setDoc({ ...doc, title: e.target.value })} maxLength={120} /></label>

@@ -73,3 +73,9 @@ export function G56PanelBoundary({ labelKey, children, onDismiss }) {
   const { t } = useTranslation();
   return <PanelBoundary title={t(labelKey)} failure={t('bizG56.errors.loadError')} retry={t('common.retry')} close={t('common.close')} onDismiss={onDismiss}>{children}</PanelBoundary>;
 }
+
+// Preserve native table semantics; when the content is wider than a mobile
+// viewport it scrolls inside a labeled, keyboard-focusable region.
+export function G56DataTable({ title, children }) {
+  return <div className="g56-table-wrap g56-data-table" role="region" aria-label={title} tabIndex={0}>{children}</div>;
+}

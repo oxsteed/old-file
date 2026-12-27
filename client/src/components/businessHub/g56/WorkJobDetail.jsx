@@ -143,7 +143,7 @@ export default function WorkJobDetail({ businessId, appointmentId, onClose }) {
       {!comp.data && <G56ReadState resource={comp} />}
       {comp.data && !canSaveCompletion && <p className="g56-miss" role="note">{hs.tr('completionNotAllowed')}</p>}
       <div className="g56-row">
-        <label className="g56-grow">{hs.tr('summary')}<textarea value={form.summary} onChange={e => setCf({ ...form, summary: e.target.value })} maxLength={2000} disabled={!canSaveCompletion} /></label>
+        <label className="g56-grow">{hs.tr('summary')}<textarea aria-label={hs.tr('summary')} value={form.summary} onChange={e => setCf({ ...form, summary: e.target.value })} maxLength={2000} disabled={!canSaveCompletion} /></label>
         <label>{hs.tr('signoff')}<input value={form.customer_signoff_name} onChange={e => setCf({ ...form, customer_signoff_name: e.target.value })} maxLength={120} disabled={!canSaveCompletion} /></label>
         <label><span><input type="checkbox" checked={form.follow_up_needed} onChange={e => setCf({ ...form, follow_up_needed: e.target.checked })} disabled={!canSaveCompletion} data-track="ui.68ec2fbbcd.11" /> {hs.tr('followUp')}</span></label>
         {form.follow_up_needed && <label className="g56-grow">{hs.tr('followUpNote')}<input value={form.follow_up_note} onChange={e => setCf({ ...form, follow_up_note: e.target.value })} maxLength={1000} disabled={!canSaveCompletion} /></label>}

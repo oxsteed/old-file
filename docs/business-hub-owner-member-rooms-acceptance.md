@@ -78,3 +78,50 @@ No new claims about field precision, payment/settlement or account/security
 logic. Prior Hub invoice/Credit and other sector tests remain regression
 baseline, not repeated here. Preserve non-runtime clones and launch-hidden
 rooms pending separate decision.
+
+## Follow-up: successful reads and previews in the actual mounted panels
+
+Base `05b9971759a7797e7efbcad0824715d351e22613`. No change to API URLs,
+parameters, calculations, decision/grant rules, actions, launch or app shell.
+
+The owner Oversight heatmap keeps actual hours in a fixed chronological
+16-hour grid with a focusable local scroll region and accessible labels
+containing hour/booked/staffed counts (no invented cells/data). Its range
+selector remains visible through scoped pending/error and retries the exact
+selected range. The Repeat Customers and report tables keep native
+semantics, col headers and actual values, with keyboard-accessible named
+local scroll rather than whole-page overflow. Selects and completion summary
+have explicit accessible names. OwnerTeamWork dispatch preview identifies
+expanded/collapsed selection, shows pending/error or actual-empty candidate
+list, and resets an unsent document draft when switching to another
+appointment so a prior draft can't be mistaken for the current selection.
+No crew/document submission or owner policy action performed.
+My Work day date input remains mounted during selected-day loading/failure
+and retains selected date for exact retry; old dates do not display in
+current scope; separate end-of-shift read states and legitimate empty roster
+are explicit. Existing no-access optional hiding retained.
+
+The same real mounted loopback browser fixture now performs ordinary
+successful owner reads: open assignment list, heatmap range change/failure/
+retry, repeat customer native table, quote acceptance period change,
+utilization/quality/cost/recurring report data, team dispatch open/candidate
+switch/draft reset and team work report. Actual My Work success reads:
+inbox/board, date-selected day and failed date retry without losing date,
+crew roster, coverage, acknowledged handover and feedback. Full actual job
+detail opens from board and reads synthetic handoff/checklist/progress/note/
+document/completion preview, with explicit read-only completion state,
+materials fixture, and safe Escape close. Test exercises both 1280 and 320
+RTL/dark including owner data tables and member detail; no page overflow,
+no unexpected writes, no unexpected page errors. Earlier denied/malformed/
+tenant switch/error dialog tests remain in this same scenario.
+
+**Final focused result: 1/1 expanded mounted browser scenario passed
+(multiple actual UI assertions).** No full build, backend, owner policy edits,
+financial/provider actions or real user data. Domain success inventory is now
+stronger but still not exhaustive: owner policy/grant decisions, finance
+mutations, expansion/location/continuity/property successful detail CRUD,
+crew/assignment/approval/dispatch writes, member actual checklist/status/
+progress/material writes, schedule swap/delegation/leave actions, all
+specialized workflows and additional independent grant/read combinations
+remain distinct future journey checks. Preserve prior tested constraints
+rather than interpreting mock successes as production acceptance.

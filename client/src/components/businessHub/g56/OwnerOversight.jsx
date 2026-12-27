@@ -1,6 +1,6 @@
 // Groups 5-6 items 217, 218, 220, 222, 225: owner oversight panels.
 import { useState } from 'react';
-import { G56ReadState } from './G56Workspace';
+import { G56ReadState, G56DataTable } from './G56Workspace';
 import { useBizG56, moneyFmt } from './useBizG56';
 import './g56.css';
 
@@ -30,21 +30,27 @@ function Heatmap({ businessId }) {
   const { t } = p;
   return (<>
     <h4>{p.tr('heatTitle')}</h4>
-    <div className="g56-row"><label>{p.tr('range')}<select value={range} onChange={e => setRange(e.target.value)}><option value="upcoming">{p.tr('upcoming')}</option><option value="past">{p.tr('past')}</option></select></label></div>
-    {p.data && (
-      <div role="table" aria-label={p.tr('heatTitle')}>
+    <div className="g56-row"><label>{p.tr('range')}<select aria-label={p.tr('range')} value={range} onChange={e => setRange(e.target.value)}><option value="upcoming">{p.tr('upcoming')}</option><option value="past">{p.tr('past')}</option></select></label></div>
+    {!p.data ? <G56ReadState resource={p} /> : (
+      <>
         <p>{p.tr('heatLegend', { tz: p.data.timezone })}</p>
         {p.data.timezone_set === false && <p className="g56-miss">{p.tr('timezoneUnset')}</p>}
-        {DAYS.map(d => (
-          <div key={d} role="row" className="g56-row">
-            <span role="rowheader" className="g56-dayhead">{t(`bizG56.days.${d}`)}</span>
-            <div className="g56-grid g56-grow">{p.data.cells.filter(c => c.dow === d && c.hour >= 6 && c.hour <= 21).map(c => {
-              const level = p.data.peak ? Math.ceil((c.booked / p.data.peak) * 4) : 0;
-              return <span role="cell" key={c.hour} className={`g56-cell g56-heat-${level}${c.booked > c.staffed ? ' g56-over' : ''}`} title={p.tr('cellTitle', { hour: c.hour, booked: c.booked, staffed: c.staffed })}>{c.booked || ''}</span>;
-            })}</div>
-          </div>))}
+        <div className="g56-table-wrap g56-heatmap-scroll" role="region" aria-label={p.tr('heatTitle')} tabIndex={0}>
+          <div role="table" aria-label={p.tr('heatTitle')} className="g56-heatmap">
+            {DAYS.map(d => (
+              <div key={d} role="row" className="g56-heatmap-row">
+                <span role="rowheader" className="g56-dayhead">{t(`bizG56.days.${d}`)}</span>
+                {p.data.cells.filter(c => c.dow === d && c.hour >= 6 && c.hour <= 21).map(c => {
+                  const level = p.data.peak ? Math.ceil((c.booked / p.data.peak) * 4) : 0;
+                  const label = p.tr('cellTitle', { hour: c.hour, booked: c.booked, staffed: c.staffed });
+                  return <span role="cell" key={c.hour} className={`g56-cell g56-heat-${level}${c.booked > c.staffed ? ' g56-over' : ''}`}
+                    style={{ gridColumn: c.hour - 4 }} title={label} aria-label={label}>{c.booked || ''}</span>;
+                })}
+              </div>))}
+          </div>
+        </div>
         <p>{p.tr('heatHelp')}</p>
-      </div>)}
+      </>)}
   </>);
 }
 
@@ -66,8 +72,8 @@ function RepeatCustomers({ businessId }) {
   return (<>
     <h4>{p.tr('repeatTitle')}</h4>
     {!p.data.customers.length ? <p>{p.tr('repeatNone')}</p> : (
-      <table className="g56-table"><thead><tr><th>{p.tr('customer')}</th><th>{p.tr('visits')}</th><th>{p.tr('lastVisit')}</th><th>{p.tr('every')}</th><th>{p.tr('lifetime')}</th></tr></thead>
-        <tbody>{p.data.customers.map(c => <tr key={c.customer_key}><td>{c.customer_name}<br /><small>{(c.services || []).join(', ')}</small></td><td>{c.visits}</td><td>{p.time(c.last_visit)}</td><td>{c.avg_days_between != null ? p.tr('days', { n: c.avg_days_between }) : ''}</td><td>{money(c.lifetime_cents, lang, p.data.currency_code)}</td></tr>)}</tbody></table>)}
+      <G56DataTable title={p.tr('repeatTitle')}><table className="g56-table"><thead><tr><th scope="col">{p.tr('customer')}</th><th scope="col">{p.tr('visits')}</th><th scope="col">{p.tr('lastVisit')}</th><th scope="col">{p.tr('every')}</th><th scope="col">{p.tr('lifetime')}</th></tr></thead>
+        <tbody>{p.data.customers.map(c => <tr key={c.customer_key}><td>{c.customer_name}<br /><small>{(c.services || []).join(', ')}</small></td><td>{c.visits}</td><td>{p.time(c.last_visit)}</td><td>{c.avg_days_between != null ? p.tr('days', { n: c.avg_days_between }) : ''}</td><td>{money(c.lifetime_cents, lang, p.data.currency_code)}</td></tr>)}</tbody></table></G56DataTable>)}
   </>);
 }
 

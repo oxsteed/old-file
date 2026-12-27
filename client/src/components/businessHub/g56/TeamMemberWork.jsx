@@ -204,15 +204,18 @@ function Day({ businessId }) {
   const p = useBizG56(`/businesses/${businessId}/work/day${date ? `?date=${date}` : ''}`, 'work');
   const e = useBizG56(`/businesses/${businessId}/work/end-of-shift`, 'work');
   const [notes, setNotes] = useState('');
-  if (!p.data) return <G56ReadState resource={p} label={p.tr('day')} block hideDenied />;
-  const tot = p.data.totals;
+  if (!p.data && (!date || p.error === 'noAccess')) return <G56ReadState resource={p} label={p.tr('day')} block hideDenied />;
+  const tot = p.data?.totals;
   const u = e.data?.unresolved;
   return (
     <section className="g56-panel">
       <h3>{p.tr('day')}</h3>
-      <label>{p.tr('date')}<input type="date" value={date || p.data.date?.slice(0, 10)} onChange={ev => setDate(ev.target.value)} /></label>
+      <label>{p.tr('date')}<input type="date" value={date || p.data?.date?.slice(0, 10) || ''} onChange={ev => setDate(ev.target.value)} /></label>
+      {!p.data ? <G56ReadState resource={p} /> : <>
       <p><span className={tot.load === 'over' ? 'g56-badge g56-miss' : 'g56-badge'}>{p.tr(`load.${tot.load}`)}</span> {p.tr('dayTotals', { booked: Math.round(tot.booked_minutes / 6) / 10, shift: Math.round(tot.shift_minutes / 6) / 10, tasks: tot.open_tasks })}</p>
       <ul className="g56-list">{p.data.appointments.map(a => <li key={a.id}>{p.time(a.start_time)} · {a.service_name} · {p.tr(`status.${a.status}`)}</li>)}</ul>
+      </>}
+      {!e.data && <G56ReadState resource={e} label={p.tr('endOfShift')} hideDenied />}
       {e.data && (<>
         <h4>{p.tr('endOfShift')}</h4>
         <ul className="g56-list">{['in_progress', 'missing_completion', 'required_checklist_open', 'open_tasks', 'open_exceptions'].map(k => (
@@ -231,6 +234,7 @@ function Roster({ businessId }) {
   return (
     <section className="g56-panel">
       <h3>{p.tr('roster')}</h3>
+      {!p.data.teammates?.length && <p>{p.common('none')}</p>}
       <ul className="g56-list">{(p.data.teammates || []).map(m => {
         const key = `bizG56.work.role.${m.role}`;
         const label = p.t(key);
