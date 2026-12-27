@@ -105,6 +105,9 @@ const OVERRIDES = {
   // legacy guest body and all duplicate inbound/queue/mirror fields remain debt.
   'public.guest_profile_chat_messages.message_encrypted': ['S2', 'encrypted', 'V2 messaging-purpose ciphertext bound to actual row/session/sender/client key; staged writer and dedicated owner rotation'],
   'public.guest_profile_chat_messages.message_encryption_version': ['O1', 'plaintext-justified', 'Closed version/coverage marker, no message body'],
+  'public.ccpa_data_requests.erasure_verified_subject_id': ['O1', 'plaintext-justified', 'Immutable operational subject UUID for exact authorized erasure request and job binding after user foreign key is nulled; no contact, identity document or credential.'],
+  'public.ccpa_data_requests.erasure_verified_at': ['O1', 'plaintext-justified', 'Operational timestamp of successful subject reauthentication for erasure audit; no secret or user content.'],
+  'public.ccpa_data_requests.erasure_verification_method': ['O1', 'plaintext-justified', 'Check-constrained closed service-owned account_reauth proof method; no credential or identity evidence stored.'],
   // Upload encryption shadow metadata is operational, not the file bytes.
   // The opaque prefix is never a bearer URL; the signer refuses it and the
   // authenticated route authorizes the existing retained document row.
