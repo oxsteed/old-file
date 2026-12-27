@@ -1,4 +1,5 @@
 'use strict';
+const { insertLocationAssignment } = require('../security/restaurantLocationRateEncryption');
 
 const { userContactRead: contactRead } = require('../security/userContactRead');
 const MEMBER_CONTACT = [{ alias: 'u', prefix: 'member', fields: { email: 'email' }, deleted: 'null' }];
@@ -139,12 +140,7 @@ exports.replace = async (req, res, next) => {
         [restaurant.id, membershipId]
       );
       for (const locationId of locationIds) {
-        await client.query(
-          `INSERT INTO restaurant_location_memberships
-             (restaurant_id, location_id, membership_id, role_override, status, created_by)
-           VALUES ($1, $2, $3, $4, 'active', $5)`,
-          [restaurant.id, locationId, membershipId, roleOverride, req.user.id]
-        );
+        await insertLocationAssignment(client, 'replace', [restaurant.id, locationId, membershipId, roleOverride, req.user.id]);
       }
       const { rows: assignments } = await client.query(
         `SELECT id, membership_id, location_id, role_override, status

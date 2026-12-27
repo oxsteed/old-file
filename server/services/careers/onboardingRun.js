@@ -1,3 +1,4 @@
+const { insertLocationAssignment } = require('../../security/restaurantLocationRateEncryption');
 'use strict';
 const compensation = require('../../security/careerOfferCompensation');
 const {userContactRead: contactRead}=require('../../security/userContactRead');
@@ -144,12 +145,7 @@ const handlers = {
   async location(db, ctx) {
     if (!ctx.restaurant_id || !ctx.location_id) return { status: 'skipped', detail: { scope: 'business' } };
     if (!ctx.member_id) throw stepError('membership_missing', 'Membership step has not finished');
-    await db.query(
-      `INSERT INTO restaurant_location_memberships (restaurant_id, location_id, membership_id, status, created_by)
-       VALUES ($1, $2, $3, 'active', $4)
-       ON CONFLICT DO NOTHING`,
-      [ctx.restaurant_id, ctx.location_id, ctx.member_id, ctx.offer_created_by]
-    );
+    await insertLocationAssignment(db, 'onboarding', [ctx.restaurant_id, ctx.location_id, ctx.member_id, ctx.offer_created_by]);
     return { status: 'done', detail: { location_id: Number(ctx.location_id), location_name: ctx.location_name } };
   },
 
