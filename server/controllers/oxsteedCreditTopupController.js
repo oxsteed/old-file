@@ -546,10 +546,10 @@ async function listBusinessTopups(req, res, next) {
     const businessId = Number(req.params.businessId);
     const access = await canManageBusinessFinance(req.user?.id, businessId);
     if (!access) throw new AppError('Business finance access is required.', 403, 'business_finance_required');
-    const topups = await topupService.listBusinessTopups({
-      businessId, limit: req.query.limit, offset: req.query.offset,
+    const { rows, pagination } = await topupService.listBusinessTopups({
+      businessId, limit: req.query.limit, offset: req.query.offset, includePagination: true,
     });
-    res.json({ topups: topups.map(formatBusinessTopup) });
+    res.json({ topups: rows.map(formatBusinessTopup), pagination });
   } catch (err) {
     next(err);
   }

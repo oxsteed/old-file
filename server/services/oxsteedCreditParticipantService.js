@@ -46,6 +46,7 @@ const { AppError } = require('../middleware/errorHandler');
 const { withTransaction } = require('../utils/transaction');
 const { insertAudit, transitionPartner } = require('./oxsteedCreditAdminService');
 const { assertSupportedCreditCurrency } = require('./oxsteedCreditService');
+const { normalizeCurrency } = require('../validation/money');
 const { isDiditVerificationFresh } = require('../utils/diditGate');
 
 const PARTICIPANT_TYPES = new Set([
@@ -695,7 +696,7 @@ async function decorateParticipants(rows) {
  * of every partner row the business owns, and received / pending /
  * paid totals. Read-only; nothing here moves money.
  */
-async function listBusinessCreditRevenue(businessId) {
+async function listBusinessCreditRevenue(businessId, { limit = 100, offset = 0 } = {}) {
   const normalizedBusinessId = Number(businessId);
   if (!Number.isSafeInteger(normalizedBusinessId) || normalizedBusinessId <= 0) {
     throw new AppError('Business not found', 404, 'business_not_found');
@@ -720,20 +721,39 @@ async function listBusinessCreditRevenue(businessId) {
     [normalizedBusinessId],
   );
   const { listSettlements } = require('./oxsteedCreditAdminService');
-  const settlements = [];
-  for (const partner of partnerRows) {
-    const page = await listSettlements({ partnerId: partner.id, limit: 100 });
-    const list = Array.isArray(page) ? page : page.settlements || [];
-    settlements.push(...list);
-  }
-  settlements.sort((a, b) => new Date(b.periodEnd || b.createdAt) - new Date(a.periodEnd || a.createdAt));
-  const totals = settlements.reduce((acc, s) => {
-    acc.receivedGrossCents += Number(s.grossCents || 0);
-    if (s.status === 'paid') acc.paidNetCents += Number(s.netCents || 0);
-    else if (s.status === 'pending' || s.status === 'approved') acc.pendingNetCents += Number(s.netCents || 0);
-    else if (s.status === 'reversed') acc.reversedNetCents += Number(s.netCents || 0);
-    return acc;
-  }, { receivedGrossCents: 0, pendingNetCents: 0, paidNetCents: 0, reversedNetCents: 0 });
+  // Aggregate the full business-owned settlement population, never a sampled
+  // partner page. Currency is the settlement's own currency, not partner defaults.
+  const { rows: grouped } = await pool.query(
+    `SELECT s.currency_code,
+            COUNT(*)::text AS settlement_count,
+            SUM(s.gross_cents)::text AS received_gross_cents,
+            COALESCE(SUM(s.net_cents) FILTER (WHERE s.status IN ('pending','approved')),0)::text AS pending_net_cents,
+            COALESCE(SUM(s.net_cents) FILTER (WHERE s.status = 'paid'),0)::text AS paid_net_cents,
+            COALESCE(SUM(s.net_cents) FILTER (WHERE s.status = 'reversed'),0)::text AS reversed_net_cents
+       FROM oxsteed_credit_settlements s
+       JOIN oxsteed_credit_partners p ON p.id = s.partner_id
+      WHERE p.business_id = $1
+      GROUP BY s.currency_code ORDER BY s.currency_code`,
+    [normalizedBusinessId],
+  );
+  const totalsByCurrency = grouped.map(row => ({
+    currencyCode: row.currency_code,
+    settlementCount: row.settlement_count,
+    receivedGrossCents: row.received_gross_cents,
+    pendingNetCents: row.pending_net_cents,
+    paidNetCents: row.paid_net_cents,
+    reversedNetCents: row.reversed_net_cents,
+  }));
+  const { settlements, pagination } = await listSettlements({
+    businessId: normalizedBusinessId, limit, offset, includePagination: true,
+  });
+  // Preserve the legacy scalar response for a single known currency only.
+  // Mixed amounts cannot be given a currency or summed safely.
+  const keys = ['receivedGrossCents','pendingNetCents','paidNetCents','reversedNetCents'];
+  const single = totalsByCurrency.length === 1 ? totalsByCurrency[0] : null;
+  const totals = single && normalizeCurrency(single.currencyCode) && keys.every(key => Number.isSafeInteger(Number(single[key])))
+    ? Object.fromEntries(keys.map(key => [key, Number(single[key])]))
+    : totalsByCurrency.length === 0 ? Object.fromEntries(keys.map(key => [key, 0])) : null;
   return {
     businessId: String(normalizedBusinessId),
     participants,
@@ -742,8 +762,12 @@ async function listBusinessCreditRevenue(businessId) {
       status: p.status,
       settlementCurrencyCode: p.settlement_currency_code || null,
     })),
-    settlements: settlements.slice(0, 100),
+    settlements,
+    pagination,
     totals,
+    totalsCurrencyCode: single && normalizeCurrency(single.currencyCode) && totals ? single.currencyCode : null,
+    totalsByCurrency,
+    totalsScope: 'all_business_settlements',
   };
 }
 

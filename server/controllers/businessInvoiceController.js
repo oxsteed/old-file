@@ -15,6 +15,7 @@ async function invoiceRecipient(client,email){
 const logger = require('../utils/logger');
 const { withTransaction } = require('../utils/transaction');
 const { canReadBusinessFinance, canWriteBusinessFinance } = require('../utils/businessOwnership');
+const { normalizeCurrency, currencyExponent } = require('../validation/money');
 const { sendBusinessInvoiceEmail } = require('../utils/businessInvoiceEmail');
 const { sendNotification } = require('../services/notificationService');
 const { logAdminAction } = require('../services/auditService');
@@ -57,10 +58,10 @@ async function listInvoices(req, res) {
     if (!access) return res.status(404).json({ error: 'Business not found' });
 
     const { status, limit = 50, offset = 0, property_id: propertyId } = req.query;
-    const safeLim = Math.min(parseInt(limit) || 50, 100);
-    const safeOff = Math.max(parseInt(offset) || 0, 0);
+    const safeLim = Math.max(1, Math.min(parseInt(limit) || 50, 100));
+    const safeOff = Math.min(1000000, Math.max(parseInt(offset) || 0, 0));
 
-    const params = [access.id, safeLim, safeOff];
+    const params = [access.id, safeLim + 1, safeOff];
     const statusClause = status ? `AND status = $4` : '';
     if (status) params.push(status);
     // G-17: filter invoices by property through the linked job. Invoices
@@ -79,7 +80,7 @@ async function listInvoices(req, res) {
       WHERE business_id = $1
         ${statusClause}
         ${propertyClause}
-      ORDER BY created_at DESC
+      ORDER BY created_at DESC, id DESC
       LIMIT $2 OFFSET $3
     `, params);
 
@@ -90,11 +91,24 @@ async function listInvoices(req, res) {
         COUNT(*) FILTER (WHERE status = 'sent')    AS sent,
         COUNT(*) FILTER (WHERE status = 'paid')    AS paid,
         COUNT(*) FILTER (WHERE status = 'overdue') AS overdue,
-        COALESCE(SUM(total - amount_paid) FILTER (WHERE status IN ('sent','overdue')), 0) AS outstanding_total
+        CASE WHEN COUNT(DISTINCT currency_code) FILTER (WHERE status IN ('sent','overdue')) = 1
+             AND COUNT(*) FILTER (WHERE status IN ('sent','overdue') AND currency_code IS NULL) = 0
+          THEN SUM(total - amount_paid) FILTER (WHERE status IN ('sent','overdue'))
+          WHEN COUNT(*) FILTER (WHERE status IN ('sent','overdue')) = 0 THEN 0
+          ELSE NULL END AS outstanding_total
       FROM business_invoices WHERE business_id = $1
     `, [access.id]);
 
-    return res.json({ invoices: rows, summary });
+    const { rows: outstandingByCurrency } = await pool.query(`
+      SELECT currency_code, SUM(total - amount_paid)::text AS outstanding_total
+        FROM business_invoices
+       WHERE business_id = $1 AND status IN ('sent','overdue')
+       GROUP BY currency_code ORDER BY currency_code
+    `, [access.id]);
+    const hasMore = rows.length > safeLim;
+    return res.json({ invoices: rows.slice(0, safeLim), summary: {
+      ...summary, outstandingByCurrency, scope: 'all_business_invoices',
+    }, pagination: { limit: safeLim, offset: safeOff, hasMore, nextOffset: hasMore ? safeOff + safeLim : null } });
   } catch (err) {
     logger.error('listInvoices error', { err: err.message });
     return res.status(500).json({ error: 'Failed to load invoices' });
@@ -1367,8 +1381,24 @@ async function getInvoicePayments(req, res) {
         WHERE invoice_id = $1 ORDER BY created_at ASC, id ASC`,
       [invoice.id]
     );
+    // A historical cross-tenant link is corruption, not an authorized row.
+    // Refuse this read rather than silently omitting it or exposing its reference.
+    if (rows.some(row => String(row.business_id) !== String(access.id))) {
+      return res.status(409).json({ error: 'Invoice payment records could not be verified', code: 'business_invoice_payment_scope_mismatch' });
+    }
     const payments = rows.map(formatPaymentLink);
-    const linkedTotal = round2(payments.reduce((sum, row) => sum + row.amount, 0));
+    // Historical rows must not make an unrelated denomination look reconciled.
+    // This is read-side reporting only; no link, invoice or writer changes.
+    const invoiceCurrency = normalizeCurrency(invoice.currency_code);
+    const validMajor = amount => {
+      if (typeof amount !== 'string' && typeof amount !== 'number') return false;
+      const match = /^\d+(?:\.(\d+))?$/.exec(String(amount));
+      return Boolean(match && (match[1] || '').replace(/0+$/, '').length <= currencyExponent(invoiceCurrency));
+    };
+    const matchingAmountsAvailable = Boolean(invoiceCurrency)
+      && validMajor(invoice.total) && validMajor(invoice.amount_paid)
+      && rows.every(row => normalizeCurrency(row.currency_code) === invoiceCurrency && validMajor(row.amount));
+    const linkedTotal = matchingAmountsAvailable ? round2(payments.reduce((sum, row) => sum + row.amount, 0)) : null;
     const total = round2(invoice.total);
     const amountPaid = round2(invoice.amount_paid || 0);
     return res.json({
@@ -1379,13 +1409,14 @@ async function getInvoicePayments(req, res) {
         status: invoice.status,
         total,
         amountPaid,
-        currencyCode: invoice.currency_code || 'USD',
+        currencyCode: invoice.currency_code,
         paidAt: invoice.paid_at,
       },
       payments,
       linkedTotal,
-      remaining: round2(Math.max(0, total - linkedTotal)),
-      fullyMatched: linkedTotal >= total - 0.01,
+      matchingAmountsAvailable,
+      remaining: matchingAmountsAvailable ? round2(Math.max(0, total - linkedTotal)) : null,
+      fullyMatched: matchingAmountsAvailable ? linkedTotal >= total - 0.01 : null,
     });
   } catch (err) {
     logger.error('getInvoicePayments error', { err: err.message });

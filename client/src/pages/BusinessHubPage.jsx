@@ -116,7 +116,9 @@ import { getBeautyOperationsWorkspace } from '../api/beautyOperations';
 import { getCreativeOperationsWorkspace } from '../api/creativeOperations';
 import { getProfessionalOperationsWorkspace } from '../api/professionalOperations';
 import { getContinuityOperationsWorkspace } from '../api/continuityOperations';
-import { formatDate, formatMoney } from '../lib/format';
+import { formatDate, formatMoney, detectLocale } from '../lib/format';
+import { formatHubMinor, formatHubMajor } from '../utils/businessHubMoney';
+import { normalizeCurrency } from '../shared/money';
 import { getDefaultCurrency } from '../lib/countries';
 import { isBusinessHubTabLaunched, LAUNCH_VISIBILITY } from '../utils/launchScope';
 import { hasBusinessHubAccess } from '../utils/modeAccess';
@@ -140,7 +142,7 @@ import '../styles/FoodExperience.css';
 import '../styles/FoodOperatorExperience.css';
 import './food/OxsteedCreditPage.css';
 import OxsteedCreditTopupPanel from '../components/credit/OxsteedCreditTopupPanel';
-import { getBusinessCreditRevenue, listBusinessCreditTopups } from '../api/businesses';
+import { getBusinessCreditRevenue, listBusinessCreditTopupPage } from '../api/businesses';
 
 // G-22: business-funded Credit tab content. The owner/manager names a
 // member, records why the business is funding them, and pays with their own
@@ -152,16 +154,18 @@ function BusinessCreditFundingTab({ businessId, members, currency }) {
   const [history, setHistory] = useState([]);
   const [historyLoading, setHistoryLoading] = useState(true);
   const [historyError, setHistoryError] = useState(false);
+  const [historyOffset, setHistoryOffset] = useState(0);
+  const [historyPage, setHistoryPage] = useState(null);
   const loadHistory = useCallback(() => {
     setHistoryLoading(true);
     setHistoryError(false);
-    listBusinessCreditTopups(businessId)
-      .then((rows) => { setHistory(rows); setHistoryError(false); })
+    listBusinessCreditTopupPage(businessId, { offset: historyOffset })
+      .then(({ topups, pagination }) => { setHistory(topups); setHistoryPage(pagination); setHistoryError(false); })
       // Slice C item 16 (BO-14): a failed load must read as a failure,
       // not as "No member Credit funded yet."
       .catch(() => { setHistory([]); setHistoryError(true); })
       .finally(() => setHistoryLoading(false));
-  }, [businessId]);
+  }, [businessId, historyOffset]);
   useEffect(() => { loadHistory(); }, [loadHistory]);
   const memberName = (topup) => {
     const m = (members || []).find((row) => String(row.user_id) === String(topup.recipientCustomerId));
@@ -190,7 +194,7 @@ function BusinessCreditFundingTab({ businessId, members, currency }) {
               {history.map((row) => (
                 <tr key={row.id}>
                   <td>{memberName(row)}</td>
-                  <td>{formatMoney(row.amountCents / 100, { currency: row.currencyCode || 'USD' })}</td>
+                  <td>{hubMinor(row.amountCents, row.currencyCode, t)}</td>
                   <td>{ct(`walletTopup.status.${row.status}`, { defaultValue: row.status })}</td>
                   <td>{row.fundingState ? ct(`walletTopup.fundingState_${row.fundingState}`, { defaultValue: row.fundingState }) : '-'}</td>
                   <td>{row.fundingReason || '-'}</td>
@@ -199,6 +203,8 @@ function BusinessCreditFundingTab({ businessId, members, currency }) {
             </tbody>
           </table>
         )}
+        {!historyLoading && !historyError && historyPage?.offset > 0 && <button type="button" className="bh-btn" onClick={() => setHistoryOffset(Math.max(0, historyOffset - historyPage.limit))}>{t('reviewW11Learn.previousPage')}</button>}
+        {!historyLoading && !historyError && historyPage?.hasMore && <button type="button" className="bh-btn" onClick={() => setHistoryOffset(historyPage.nextOffset)}>{t('reviewW11Learn.nextPage')}</button>}
       </section>
     </div>
   );
@@ -244,22 +250,25 @@ const CREDIT_REVENUE_PARTICIPANT_STATUS_KEY = {
   revoked: 'creditApplyStatusRevoked',
 };
 
-function BusinessCreditRevenueSection({ businessId, currency }) {
+function BusinessCreditRevenueSection({ businessId }) {
   const { t } = useTranslation();
   const { t: ct } = useTranslation('credit');
   const [revenue, setRevenue] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [offset, setOffset] = useState(0);
   const load = useCallback(() => {
     setLoading(true);
     setError('');
-    getBusinessCreditRevenue(businessId)
-      .then((data) => { setRevenue(data); setError(''); })
+    getBusinessCreditRevenue(businessId, { offset })
+      .then((data) => {
+        if (!validFinancialRows(data?.participants) || !validFinancialRows(data?.settlements) || !validFinancialRows(data?.totalsByCurrency) || !data?.pagination || data.totalsScope !== 'all_business_settlements') throw new Error('Invalid Credit revenue response');
+        setRevenue(data); setError('');
+      })
       .catch(() => { setRevenue(null); setError(t('businessHub.creditRevenueLoadFailed')); })
       .finally(() => setLoading(false));
-  }, [businessId, t]);
+  }, [businessId, offset, t]);
   useEffect(() => { load(); }, [load]);
-  const totalsCurrency = revenue?.partners?.[0]?.settlementCurrencyCode || currency || 'USD';
   return (
     <section className="bh-card" aria-labelledby="bh-credit-revenue">
       <h2 id="bh-credit-revenue">{t('businessHub.creditRevenueTitle')}</h2>
@@ -269,7 +278,7 @@ function BusinessCreditRevenueSection({ businessId, currency }) {
           <p>{error}</p>
           <button type="button" className="bh-btn" onClick={load} data-track="ui.83b215c0c9.120">{t('businessHub.creditRevenueRetry')}</button>
         </div>
-      ) : !revenue?.participants?.length ? (
+      ) : !revenue?.participants?.length && !revenue.totalsByCurrency.length && !revenue.settlements.length ? (
         <div>
           <p>{t('businessHub.creditRevenueApplyLead')}</p>
           <Link to="/credit/apply" className="bh-btn primary">{t('businessHub.creditRevenueApplyLink')}</Link>
@@ -294,12 +303,17 @@ function BusinessCreditRevenueSection({ businessId, currency }) {
           <p>
             <Link to="/credit/apply">{t('businessHub.creditRevenueViewApplication')}</Link>
           </p>
-          <dl>
-            <div><dt>{t('businessHub.creditRevenueReceived')}</dt><dd>{formatMoney((revenue.totals?.receivedGrossCents || 0) / 100, { currency: totalsCurrency })}</dd></div>
-            <div><dt>{t('businessHub.creditRevenuePending')}</dt><dd>{formatMoney((revenue.totals?.pendingNetCents || 0) / 100, { currency: totalsCurrency })}</dd></div>
-            <div><dt>{t('businessHub.creditRevenuePaid')}</dt><dd>{formatMoney((revenue.totals?.paidNetCents || 0) / 100, { currency: totalsCurrency })}</dd></div>
-            <div><dt>{t('businessHub.creditRevenueReversed')}</dt><dd>{formatMoney((revenue.totals?.reversedNetCents || 0) / 100, { currency: totalsCurrency })}</dd></div>
-          </dl>
+          {revenue.totalsByCurrency.map((total) => (
+            <div key={total.currencyCode ?? 'unknown'}>
+              <h3>{total.currencyCode || t('businessHub.financialAmountUnavailable')}</h3>
+              <dl>
+                <div><dt>{t('businessHub.creditRevenueReceived')}</dt><dd>{hubMinor(total.receivedGrossCents, total.currencyCode, t)}</dd></div>
+                <div><dt>{t('businessHub.creditRevenuePending')}</dt><dd>{hubMinor(total.pendingNetCents, total.currencyCode, t)}</dd></div>
+                <div><dt>{t('businessHub.creditRevenuePaid')}</dt><dd>{hubMinor(total.paidNetCents, total.currencyCode, t)}</dd></div>
+                <div><dt>{t('businessHub.creditRevenueReversed')}</dt><dd>{hubMinor(total.reversedNetCents, total.currencyCode, t)}</dd></div>
+              </dl>
+            </div>
+          ))}
           <h3>{t('businessHub.creditRevenueSettlements')}</h3>
           {revenue.settlements?.length === 0 ? (
             <p>{t('businessHub.creditRevenueNoSettlements')}</p>
@@ -310,8 +324,8 @@ function BusinessCreditRevenueSection({ businessId, currency }) {
                 {revenue.settlements.map((settlement) => (
                   <tr key={settlement.id}>
                     <td>{fmtDate(settlement.periodStart)} – {fmtDate(settlement.periodEnd)}</td>
-                    <td>{formatMoney((settlement.grossCents || 0) / 100, { currency: settlement.currencyCode || totalsCurrency })}</td>
-                    <td>{formatMoney((settlement.netCents || 0) / 100, { currency: settlement.currencyCode || totalsCurrency })}</td>
+                    <td>{hubMinor(settlement.grossCents, settlement.currencyCode, t)}</td>
+                    <td>{hubMinor(settlement.netCents, settlement.currencyCode, t)}</td>
                     <td>{ct(CREDIT_REVENUE_SETTLEMENT_STATUS_KEY[settlement.status] || 'statusPending')}</td>
                     <td>{ct(CREDIT_REVENUE_PAYOUT_STATUS_KEY[settlement.payoutStatus || 'none'] || 'statusNone')}</td>
                     <td>{settlement.paidAt ? fmtDate(settlement.paidAt) : '-'}</td>
@@ -320,6 +334,8 @@ function BusinessCreditRevenueSection({ businessId, currency }) {
               </tbody>
             </table>
           )}
+          {revenue.pagination?.offset > 0 && <button type="button" className="bh-btn" onClick={() => setOffset(Math.max(0, offset - revenue.pagination.limit))}>{t('reviewW11Learn.previousPage')}</button>}
+          {revenue.pagination?.hasMore && <button type="button" className="bh-btn" onClick={() => setOffset(revenue.pagination.nextOffset)}>{t('reviewW11Learn.nextPage')}</button>}
         </div>
       )}
     </section>
@@ -327,6 +343,19 @@ function BusinessCreditRevenueSection({ businessId, currency }) {
 }
 
 // ── formatters ────────────────────────────────────────────────────────────────
+function validFinancialRows(rows) {
+  return Array.isArray(rows) && rows.every(row => row && typeof row === 'object' && !Array.isArray(row));
+}
+function hubMinor(amount, currency, t) {
+  return formatHubMinor(amount, currency, detectLocale()) ?? t('businessHub.financialAmountUnavailable');
+}
+function hubMajor(amount, currency, t) {
+  return formatHubMajor(amount, currency, detectLocale()) ?? t('businessHub.financialAmountUnavailable');
+}
+function hubInvoicePreview(amount, currency, t) {
+  const code = normalizeCurrency(currency);
+  return code && Number.isFinite(amount) ? formatMoney(amount, { currency: code }) : t('businessHub.financialAmountUnavailable');
+}
 function fmt$(n, currency = 'USD') {
   return formatMoney(n, { currency });
 }
@@ -619,6 +648,7 @@ function BusinessHubInner() {
   /** True only after GET /analytics fails - avoids flashing error while bizId is set but fetch has not started yet */
   const [analyticsError, setAnalyticsError] = useState(false);
   const [invoiceData, setInvoiceData] = useState(null);
+  const [invoiceOffset, setInvoiceOffset] = useState(0);
   const [invoicesLoading, setInvoicesLoading] = useState(false);
   const [taxData, setTaxData]       = useState(null);
   const [taxLoading, setTaxLoading] = useState(false);
@@ -740,7 +770,7 @@ function BusinessHubInner() {
         setBizId(''); // explicit URL never silently switches to a different tenant
       }else if(!merged.length){
         setBizId('');if(!listFailed&&!managedFailed)localStorage.removeItem(storageKey);
-        setAnalytics(null);setAnalyticsError(false);setInvoiceData(null);setTaxData(null);
+        setAnalytics(null);setAnalyticsError(false);setInvoiceData(null);setInvoiceOffset(0);setTaxData(null);
         setGoals([]);setMaintenanceData({requests:[],stats:null});setMembers([]);setVortexTokens([]);setAccessCodes([]);
       }else{
         const fromLs=savedLs&&merged.some(row=>String(row.id)===String(savedLs))?String(savedLs):null;
@@ -863,10 +893,10 @@ function BusinessHubInner() {
   const loadInvoices = useCallback(async () => {
     if (!bizId) return;
     setInvoicesLoading(true);
-    try { setInvoiceData(await listInvoices(bizId)); }
+    try { setInvoiceData(await listInvoices(bizId, { offset: invoiceOffset })); }
     catch { toast.error(t('businessHub.toastLoadInvoicesFail')); }
     finally { setInvoicesLoading(false); }
-  }, [bizId, t]);
+  }, [bizId, invoiceOffset, t]);
 
   const loadTax = useCallback(async () => {
     if (!bizId) return;
@@ -1203,7 +1233,7 @@ function BusinessHubInner() {
     if(!businesses.some(row=>String(row.id)===String(id)))return;
     localStorage.setItem(storageKey, id);
     setAnalyticsLoading(true);
-    setAnalytics(null); setAnalyticsError(false); setInvoiceData(null); setTaxData(null); setGoals([]); setMaintenanceData({ requests: [], stats: null }); setPropertyOpsData(null); setTradesOpsData(null); setBeautyOpsData(null); setCreativeOpsData(null); setProfessionalOpsData(null); setContinuityOpsData(null);
+    setAnalytics(null); setAnalyticsError(false); setInvoiceData(null); setInvoiceOffset(0); setTaxData(null); setGoals([]); setMaintenanceData({ requests: [], stats: null }); setPropertyOpsData(null); setTradesOpsData(null); setBeautyOpsData(null); setCreativeOpsData(null); setProfessionalOpsData(null); setContinuityOpsData(null);
     setMembersLoading(true);
     setMembers([]);
     navigate(businessWorkspacePath(id, tab), { replace: true, state: location.state });
@@ -2572,7 +2602,7 @@ function BusinessHubInner() {
               <InvoicesTab
                 data={invoiceData}
                 businessId={bizId}
-                currency={currency}
+                onPage={setInvoiceOffset}
                 onNew={() => { setForm(DEFAULT_INV_FORM); setFormErr(''); setModal('add-inv'); }}
                 onEdit={inv => {
                   setSelected(inv);
@@ -2598,8 +2628,8 @@ function BusinessHubInner() {
             {/* ── Member Credit tab (G-22) ───────────────────────────── */}
             {tab === 'credit' && bizId && ['owner', 'manager'].includes(currentRole) && (
               <>
-                <BusinessCreditRevenueSection businessId={bizId} currency={currency} />
-                <BusinessCreditFundingTab businessId={bizId} members={members} currency={currency} />
+                <BusinessCreditRevenueSection key={bizId} businessId={bizId} />
+                <BusinessCreditFundingTab key={bizId} businessId={bizId} members={members} currency={currency} />
               </>
             )}
 
@@ -2848,11 +2878,11 @@ function BusinessHubInner() {
                 const { subtotal, taxAmt, total, discountTotal, feeTotal } = calcTotals(form.line_items, form.invoice_tax_rate);
                 return (
                   <div className="bh-totals">
-                    <div>{t('businessHub.subtotal')}: {fmt$(subtotal, currency)}</div>
-                    {discountTotal > 0 && <div>{t('businessHub.discountTotal')}: -{fmt$(discountTotal, currency)}</div>}
-                    {taxAmt > 0 && <div>{t('businessHub.taxLabel')} ({form.invoice_tax_rate || 0}%): {fmt$(taxAmt, currency)}</div>}
-                    {feeTotal > 0 && <div>{t('businessHub.feeTotal')}: {fmt$(feeTotal, currency)}</div>}
-                    <div className="grand">{t('businessHub.total')}: {fmt$(total, currency)}</div>
+                    <div>{t('businessHub.subtotal')}: {hubInvoicePreview(subtotal, modal === 'edit-inv' ? selected?.currency_code : currentBiz?.currency_code, t)}</div>
+                    {discountTotal > 0 && <div>{t('businessHub.discountTotal')}: -{hubInvoicePreview(discountTotal, modal === 'edit-inv' ? selected?.currency_code : currentBiz?.currency_code, t)}</div>}
+                    {taxAmt > 0 && <div>{t('businessHub.taxLabel')} ({form.invoice_tax_rate || 0}%): {hubInvoicePreview(taxAmt, modal === 'edit-inv' ? selected?.currency_code : currentBiz?.currency_code, t)}</div>}
+                    {feeTotal > 0 && <div>{t('businessHub.feeTotal')}: {hubInvoicePreview(feeTotal, modal === 'edit-inv' ? selected?.currency_code : currentBiz?.currency_code, t)}</div>}
+                    <div className="grand">{t('businessHub.total')}: {hubInvoicePreview(total, modal === 'edit-inv' ? selected?.currency_code : currentBiz?.currency_code, t)}</div>
                   </div>
                 );
               })()}
@@ -2873,7 +2903,7 @@ function BusinessHubInner() {
             <div className="bh-modal">
               <h2>{t('businessHub.modalMarkInvoicePaid')}</h2>
               <p style={{ fontSize: '0.88rem', color: 'var(--muted-text)', marginBottom: '1rem' }}>
-                {t('businessHub.invoiceTotalLabel', { num: selected.invoice_number, total: fmt$(selected.total, currency) })}
+                {t('businessHub.invoiceTotalLabel', { num: selected.invoice_number, total: hubMajor(selected.total, selected.currency_code, t) })}
               </p>
               <p className="text-sm text-fg-gray-muted mb-3">{t('businessHub.invoiceMarkPaidMakerCheckerNote')}</p>
               <div className="bh-field"><label>{t('businessHub.fieldPaymentProofReference')}</label><input name="paymentProofReference" value={form.paymentProofReference || ''} onChange={fc} required placeholder={t('businessHub.placeholderPaymentProof')} /></div>
@@ -3272,7 +3302,7 @@ function KPI({ label, value, cls, sub }) {
 // writer of those.
 const INVOICE_PAYMENT_TYPES = ['stripe_payment_intent', 'credit_transaction', 'manual_reference'];
 
-function InvoiceMatchedPayments({ businessId, invoice, currency }) {
+function InvoiceMatchedPayments({ businessId, invoice }) {
   const { t } = useTranslation();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -3355,13 +3385,13 @@ function InvoiceMatchedPayments({ businessId, invoice, currency }) {
       {loading ? <p>{t('businessHub.invoiceMatchedPaymentsLoading')}</p> : loadError ? <p role="alert">{loadError}</p> : data && (
         <>
           <p className="bh-invpay-totals">
-            {t('businessHub.invoiceLinkedTotal', { amount: fmt$(data.linkedTotal, data.invoice?.currencyCode || currency) })}
+            {t('businessHub.invoiceLinkedTotal', { amount: hubMajor(data.linkedTotal, data.invoice?.currencyCode, t) })}
             {' · '}
-            {t('businessHub.invoicePaidTotal', { amount: fmt$(data.invoice?.amountPaid, data.invoice?.currencyCode || currency) })}
+            {t('businessHub.invoicePaidTotal', { amount: hubMajor(data.invoice?.amountPaid, data.invoice?.currencyCode, t) })}
             {' · '}
-            {t('businessHub.invoiceRemaining', { amount: fmt$(data.remaining, data.invoice?.currencyCode || currency) })}
+            {t('businessHub.invoiceRemaining', { amount: hubMajor(data.remaining, data.invoice?.currencyCode, t) })}
             {' · '}
-            {data.fullyMatched ? t('businessHub.invoiceFullyMatched') : t('businessHub.invoiceNotFullyMatched')}
+            {data.matchingAmountsAvailable === false || typeof data.fullyMatched !== 'boolean' ? t('businessHub.financialAmountUnavailable') : data.fullyMatched ? t('businessHub.invoiceFullyMatched') : t('businessHub.invoiceNotFullyMatched')}
           </p>
           {(data.payments || []).length === 0 ? (
             <p className="bh-invpay-empty">{t('businessHub.invoiceNoLinkedPayments')}</p>
@@ -3381,7 +3411,7 @@ function InvoiceMatchedPayments({ businessId, invoice, currency }) {
                   <tr key={payment.id}>
                     <td>{paymentTypeLabel(payment.paymentType)}</td>
                     <td className="bh-invpay-ref">{payment.paymentReference}</td>
-                    <td className="num">{fmt$(payment.amount, payment.currencyCode || currency)}</td>
+                    <td className="num">{hubMajor(payment.amount, payment.currencyCode, t)}</td>
                     <td className="bh-invpay-date">{fmtDate(payment.createdAt)}</td>
                     {canLink && (
                       <td>
@@ -3425,9 +3455,10 @@ function InvoiceMatchedPayments({ businessId, invoice, currency }) {
 }
 
 // ── Invoices tab ──────────────────────────────────────────────────────────────
-function InvoicesTab({ data, businessId, onNew, onEdit, onPay, onDelete, onSend, currency }) {
+function InvoicesTab({ data, businessId, onNew, onEdit, onPay, onDelete, onSend, onPage }) {
   const { t } = useTranslation();
-  const invoices = data?.invoices || [];
+  const invalidData = data && (!validFinancialRows(data.invoices) || !data.summary);
+  const invoices = validFinancialRows(data?.invoices) ? data.invoices : [];
   const summary  = data?.summary  || {};
   const [expandedInvoiceId, setExpandedInvoiceId] = useState(null);
 
@@ -3442,6 +3473,8 @@ function InvoicesTab({ data, businessId, onNew, onEdit, onPay, onDelete, onSend,
     return map[status] || status;
   };
 
+  if (invalidData) return <div role="alert">{t('businessHub.financialAmountUnavailable')}</div>;
+
   return (
     <>
       {/* Summary counts */}
@@ -3450,7 +3483,11 @@ function InvoicesTab({ data, businessId, onNew, onEdit, onPay, onDelete, onSend,
         <KPI label={t('businessHub.invoiceStatusSent')}        value={summary.sent        || 0} />
         <KPI label={t('businessHub.invoiceStatusPaid')}        value={summary.paid        || 0} cls="positive" />
         <KPI label={t('businessHub.invoiceStatusOverdue')}     value={summary.overdue     || 0} cls="negative" />
-        <KPI label={t('businessHub.invoiceStatusOutstanding')} value={fmt$(summary.outstanding_total, currency)} cls="warn" />
+        {validFinancialRows(summary.outstandingByCurrency) ? (
+          summary.outstandingByCurrency.length ? summary.outstandingByCurrency.map(row => (
+            <KPI key={row.currency_code ?? 'unknown'} label={`${t('businessHub.invoiceStatusOutstanding')} · ${row.currency_code || t('businessHub.financialAmountUnavailable')}`} value={hubMajor(row.outstanding_total, row.currency_code, t)} cls="warn" />
+          )) : <KPI label={t('businessHub.invoiceStatusOutstanding')} value="0" cls="warn" />
+        ) : <KPI label={t('businessHub.invoiceStatusOutstanding')} value={t('businessHub.financialAmountUnavailable')} cls="warn" />}
       </div>
 
       <div className="bh-card">
@@ -3481,8 +3518,8 @@ function InvoicesTab({ data, businessId, onNew, onEdit, onPay, onDelete, onSend,
                     </td>
                     <td><span className={`bh-status ${inv.status}`}>{statusLabel(inv.status)}</span></td>
                     <td style={{ whiteSpace: 'nowrap', color: inv.status === 'overdue' ? '#f87171' : undefined }}>{fmtDate(inv.due_date)}</td>
-                    <td className="num">{fmt$(inv.total, currency)}</td>
-                    <td className="num">{fmt$(inv.amount_paid, currency)}</td>
+                    <td className="num">{hubMajor(inv.total, inv.currency_code, t)}</td>
+                    <td className="num">{hubMajor(inv.amount_paid, inv.currency_code, t)}</td>
                     <td style={{ whiteSpace: 'nowrap' }}>
                       {inv.status === 'draft' && (
                         <button className="bh-btn sm" style={{ marginRight: '0.3rem' }} onClick={() => onSend(inv)} data-track="ui.83b215c0c9.51">{t('businessHub.btnSendInvoice')}</button>
@@ -3496,7 +3533,7 @@ function InvoicesTab({ data, businessId, onNew, onEdit, onPay, onDelete, onSend,
                     </td>
                   </tr>
                   {expandedInvoiceId === inv.id && (
-                    <tr><td colSpan={7}><InvoiceMatchedPayments businessId={businessId} invoice={inv} currency={currency} /></td></tr>
+                    <tr><td colSpan={7}><InvoiceMatchedPayments businessId={businessId} invoice={inv} /></td></tr>
                   )}
                   </Fragment>
                 ))}
@@ -3504,6 +3541,8 @@ function InvoicesTab({ data, businessId, onNew, onEdit, onPay, onDelete, onSend,
             </table>
           </div>
         )}
+        {data?.pagination?.offset > 0 && <button type="button" className="bh-btn" onClick={() => onPage(Math.max(0, data.pagination.offset - data.pagination.limit))}>{t('reviewW11Learn.previousPage')}</button>}
+        {data?.pagination?.hasMore && <button type="button" className="bh-btn" onClick={() => onPage(data.pagination.nextOffset)}>{t('reviewW11Learn.nextPage')}</button>}
       </div>
     </>
   );
