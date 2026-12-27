@@ -6,6 +6,7 @@
 const db = require('../db');
 const logger = require('../utils/logger');
 const storage = require('../utils/storage');
+const { withTransaction } = require('../utils/transaction');
 const staffEncryption = require('../security/staffDocumentUploadEncryption');
 
 const MAX_ATTEMPTS = 8;
@@ -118,17 +119,49 @@ const REFERENCE_CHECKS = [
   ['support_conversation_messages', 'attachment_url'],
 ];
 
-async function stillReferenced(key) {
-  const { rows: restaurantReferences } = await db.query(`SELECT 1 FROM restaurant_staff_documents WHERE (storage_key=$1 OR encrypted_storage_key=$1) AND deleted_at IS NULL UNION ALL SELECT 1 FROM restaurant_sop_acknowledgements WHERE signature_storage_key=$1 LIMIT 1`, [key]);
+async function stillReferenced(key, client = db) {
+  const { rows: restaurantReferences } = await client.query(`SELECT 1 FROM restaurant_staff_documents WHERE (storage_key=$1 OR encrypted_storage_key=$1) AND deleted_at IS NULL UNION ALL SELECT 1 FROM restaurant_sop_acknowledgements WHERE signature_storage_key=$1 LIMIT 1`, [key]);
   if (restaurantReferences.length) return true;
+  // New support uploads reserve their private key before writing. Keep any
+  // committed attachment, including evidence on an archived case; only an
+  // unreferenced reserved object can be removed after its grace period.
+  if (key.startsWith('restaurant-support-cases/')) {
+    const { rows: supportReferences } = await client.query(
+      "SELECT 1 FROM restaurant_support_case_attachments WHERE file_key = $1 OR file_url = 'private://' || $1 LIMIT 1",
+      [key],
+    );
+    if (supportReferences.length) return true;
+  }
   for (const [table, column] of REFERENCE_CHECKS) {
-    const { rows } = await db.query(
+    const { rows } = await client.query(
       `SELECT 1 FROM ${table} WHERE ${column} LIKE '%' || $1 LIMIT 1`,
       [key],
     );
     if (rows[0]) return true;
   }
   return false;
+}
+
+async function processSupportAttachmentReservation(row) {
+  return withTransaction(db, async client => {
+    // Same exact reservation lock as the uploader. If its insert won, its
+    // committed reference will be visible before we can remove the object.
+    const { rows: locked } = await client.query(
+      `SELECT id, storage_key FROM storage_deletion_queue
+        WHERE id=$1 AND storage_key=$2 AND deleted_at IS NULL
+          AND not_before <= clock_timestamp() AND attempts < $3 FOR UPDATE`,
+      [row.id, row.storage_key, MAX_ATTEMPTS],
+    );
+    if (!locked.length) return 'skipped';
+    if (await stillReferenced(row.storage_key, client)) {
+      await client.query('DELETE FROM storage_deletion_queue WHERE id=$1', [row.id]);
+      return 'kept';
+    }
+    await client.query("SET LOCAL idle_in_transaction_session_timeout = '5min'");
+    await storage.deleteFile(row.storage_key);
+    await client.query('UPDATE storage_deletion_queue SET deleted_at=NOW(), last_error=NULL WHERE id=$1', [row.id]);
+    return 'deleted';
+  }, 'restaurant_support_attachment_cleanup');
 }
 
 async function processStorageDeletionQueue({ limit = 100 } = {}) {
@@ -144,6 +177,12 @@ async function processStorageDeletionQueue({ limit = 100 } = {}) {
   let deleted = 0; let kept = 0; let failed = 0;
   for (const row of rows) {
     try {
+      if (row.storage_key.startsWith('restaurant-support-cases/')) {
+        const outcome = await processSupportAttachmentReservation(row);
+        if (outcome === 'kept') kept += 1;
+        if (outcome === 'deleted') deleted += 1;
+        continue;
+      }
       if (await stillReferenced(row.storage_key)) {
         await db.query('DELETE FROM storage_deletion_queue WHERE id = $1', [row.id]);
         kept += 1;

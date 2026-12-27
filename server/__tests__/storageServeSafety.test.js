@@ -66,6 +66,16 @@ describe('served headers', () => {
     expect(res.headers['content-disposition']).toMatch(/^attachment/);
   });
 
+  test('explicitly reserved object key keeps its local safe download filename', async () => {
+    const key=storage.generateKey('restaurant-support-cases','fixture receipt.png',PNG);
+    try {
+      await storage.uploadFile(key,PNG,'image/png',{originalName:'fixture receipt.png'});
+      const meta=await storage.readLocalObjectMeta(key);
+      expect(meta.originalName).toBe('fixture receipt.png');
+      expect(key).not.toContain('fixture receipt');
+    } finally { await storage.deleteFile(key); }
+  });
+
   test('a legacy key ending in .html is never served as text/html', async () => {
     const key = 'helper-covers/legacyattack.html';
     await storage.uploadFile(key, HTML, 'text/html');
