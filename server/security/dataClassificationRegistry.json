@@ -9,18 +9,18 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1691,
-   "columns": 20850,
+   "tables": 1692,
+   "columns": 20852,
    "jsonbColumns": 552,
    "byClass": {
-    "O1": 14885,
+    "O1": 14886,
     "S1": 340,
     "S3": 4506,
-    "S2": 1119
+    "S2": 1120
    },
    "byProtection": {
-    "plaintext-justified": 14885,
-    "encrypted": 84,
+    "plaintext-justified": 14886,
+    "encrypted": 85,
     "plaintext-debt": 5613,
     "hashed": 265,
     "never-stored": 3
@@ -114455,6 +114455,18 @@
     "O1",
     "plaintext-justified",
     "Closed verdict enum (pass/fail/review); the event tenants buy, no biometric data."
+   ]
+  },
+  "public.w9_address_private": {
+   "address_encrypted": [
+    "S2",
+    "encrypted",
+    "Staged exact W9 address ciphertext, row and owner bound; dedicated maintenance, source gates OFF"
+   ],
+   "w9_record_id": [
+    "O1",
+    "plaintext-justified",
+    "Operational W9 foreign key, follows original legal record retention, no address value"
    ]
   },
   "public.w9_records": {

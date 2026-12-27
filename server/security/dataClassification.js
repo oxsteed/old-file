@@ -113,6 +113,8 @@ const OVERRIDES = {
   'public.user_legacy_background_identity.archived_at': ['O1', 'plaintext-justified', 'Operational archive creation timestamp; no provider ID'],
   'public.user_legacy_background_identity.user_id': ['O1', 'plaintext-justified', 'User foreign key needed for row binding and ON DELETE CASCADE; no provider ID'],
   'public.restaurant_pay_run_lines.hourly_wage_cents_encrypted': ['S2', 'encrypted', 'Payroll DEK v2 row-id-bound wage snapshot; authenticated null sentinel; staged dual-write, legacy wage remains debt until independently verified cutover.'],
+  'public.w9_address_private.address_encrypted': ['S2', 'encrypted', 'Staged exact W9 address ciphertext, row and owner bound; dedicated maintenance, source gates OFF'],
+  'public.w9_address_private.w9_record_id': ['O1', 'plaintext-justified', 'Operational W9 foreign key, follows original legal record retention, no address value'],
   'public.property_vendors.license_number_present': ['O1', 'plaintext-justified', 'Nullable operational coverage/presence marker for authenticated vendor license; contains no license value'],
   'public.property_vendors.license_number': ['S2', 'plaintext-debt', 'phase2-identity-tax: dual-write bridge; license_number_encrypted is row-bound identity ciphertext; legacy remains until operator coverage proof and separate drop'],
   // Private individualized offer amounts; original mirrors and JSONB debt retained.
