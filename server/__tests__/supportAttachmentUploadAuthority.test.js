@@ -105,6 +105,7 @@ describe('restaurant support evidence upload authorization and durable compensat
       if(String(sql).includes('INSERT INTO storage_deletion_queue')) return {rows:[],rowCount:1};
       if(String(sql).includes('SELECT id FROM storage_deletion_queue')) {
         expect(sql).toContain('not_before > clock_timestamp()');
+        expect(sql).toContain('reason = $2');
         expect(sql).toContain('FOR UPDATE');
         return {rows:[]};
       }
