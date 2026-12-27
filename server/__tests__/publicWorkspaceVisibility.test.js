@@ -71,3 +71,29 @@ describe('public business workspaces only resolve live public businesses', () =>
     expect(res.json).not.toHaveBeenCalled();
   });
 });
+
+test('public trades workspace never reads private diagnostic rows but retains public aggregate/recommendation/trust response', async () => {
+  const calls=[];
+  const client={release:jest.fn(),query:jest.fn(async(sql,params)=>{
+    calls.push({sql,params});
+    if(/SELECT\s+\*\s+FROM trades_diagnostic_requests\b/i.test(sql))throw Error('public private diagnostic projection forbidden');
+    if(sql.includes('FROM trades_operation_settings'))return {rows:[{diagnostics_enabled:true,emergency_phone:'fixture'}]};
+    if(sql.includes('WITH diagnostic_stats'))return {rows:[{total_requests:4,open_requests:2}]};
+    if(sql.includes('FROM trades_service_recommendations'))return {rows:[{id:'recommendation-fixture'}]};
+    if(sql.includes('FROM trades_trust_records'))return {rows:[{id:'trust-fixture'}]};
+    return {rows:[]};
+  })};
+  pool.connect.mockResolvedValue(client);
+  mockQuery.mockResolvedValue({rows:[{id:7,business_name:'Live business',is_active:true,active_template:'trades_pro'}]});
+  const req={params:{businessId:'7'}},res=response(),next=jest.fn();
+  await trades.getPublicWorkspace(req,res,next);
+  expect(next).not.toHaveBeenCalled();
+  expect(calls.filter(c=>c.sql.includes('FROM trades_diagnostic_requests'))).toHaveLength(1);
+  expect(calls.find(c=>c.sql.includes('FROM trades_diagnostic_requests')).sql).toContain('COUNT(*)::int AS total_requests');
+  expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
+    metrics:{total_requests:4,open_requests:2},recommendations:[{id:'recommendation-fixture'}],trustRecords:[{id:'trust-fixture'}],
+    settings:expect.objectContaining({diagnostics_enabled:true,emergency_phone:'fixture'})
+  }));
+  expect(res.json.mock.calls[0][0]).not.toHaveProperty('diagnostics');
+  expect(client.release).toHaveBeenCalled();
+});
