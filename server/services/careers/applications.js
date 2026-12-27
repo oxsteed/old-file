@@ -1,4 +1,5 @@
 'use strict';
+const compensation = require('../../security/careerOfferCompensation');
 const {userContactRead: contactRead}=require('../../security/userContactRead');
 const openingBackground = require('../../security/careerOpeningBackground');
 
@@ -404,7 +405,7 @@ async function listMine(db, userId) {
             o.compensation_min, o.compensation_max, o.compensation_period, o.currency_code, o.timezone,
             CASE WHEN o.employer_type = 'platform' THEN 'OxSteed' ELSE b.business_name END AS employer_name,
             COALESCE(json_agg(DISTINCT jsonb_build_object(
-              'id', of.id, 'status', of.status, 'title', of.title, 'pay_cents', of.pay_cents,
+              'id', of.id, 'status', of.status, 'title', of.title, ${compensation.mode.strictRead ? "'__offer_id', of.id::text, '__application_id', of.application_id::text, 'compensation_offer_id', ocp.offer_id::text, 'compensation_encrypted', ocp.compensation_encrypted, 'pay_cents_encrypted', ocp.pay_cents_encrypted, 'snapshot_pay_encrypted', ocp.snapshot_pay_encrypted" : "'pay_cents', of.pay_cents"},
               'pay_period', of.pay_period, 'currency_code', of.currency_code, 'start_date', of.start_date,
               'expires_at', of.expires_at, 'location_id', of.location_id, 'team_role', of.team_role,
               'conditions', of.conditions, 'is_conditional', of.is_conditional, 'first_shift', of.first_shift,
@@ -421,6 +422,7 @@ async function listMine(db, userId) {
        JOIN career_openings o ON o.id = a.opening_id
        LEFT JOIN businesses b ON b.id = o.business_id
        LEFT JOIN career_offers of ON of.application_id = a.id
+       ${compensation.mode.join('of')}
        LEFT JOIN career_interviews i ON i.application_id = a.id AND i.cancelled_at IS NULL
       WHERE a.user_id = $1
       GROUP BY a.id, o.id, b.business_name
@@ -428,7 +430,13 @@ async function listMine(db, userId) {
       LIMIT 200`,
     [userId]
   );
-  return rows;
+  if (!compensation.mode.strictRead) return rows;
+  return rows.map(row=>({...row,offers:row.offers.map(offer=>{
+    const {__offer_id,__application_id,...safe}=offer;
+    const hydrated=compensation.hydrate({...safe,id:__offer_id,application_id:__application_id},{kind:'jsonPay'});
+    delete hydrated.application_id;
+    return {...hydrated,id:offer.id};
+  })}));
 }
 
 async function lockOwnApplication(db, applicationId, userId) {
