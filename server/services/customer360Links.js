@@ -140,7 +140,7 @@ async function graph(customerId, kinds, { limit = 25 } = {}) {
         WHERE s.user_id <> $1 AND sh.holders <= $3
         GROUP BY s.user_id)
      SELECT l.user_id, l.kinds, l.last_seen, u.first_name, left(u.last_name, 1) AS last_initial,
-            ${userContactRead.encrypted ? userContactRead.projectJoined(GRAPH_CONTACT) : `regexp_replace(u.email, '^(.).*(@.*)$', '\\\\1***\\\\2') AS email_masked`}, u.created_at,
+            ${userContactRead.encrypted ? userContactRead.projectJoined(GRAPH_CONTACT) : `regexp_replace(u.email, '^(.).*(@.*)$', '\\1***\\2') AS email_masked`}, u.created_at,
             COALESCE(u.is_suspended, false) AS is_suspended, u.role,
             (SELECT json_agg(json_build_object('kind', kind, 'holders', holders)) FROM shared WHERE holders > $3) AS common
        FROM links l JOIN users u ON u.id = l.user_id

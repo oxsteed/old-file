@@ -6,6 +6,7 @@ const legalCsvContact=[{alias:'u',prefix:'subject',fields:{email:'email'},delete
 const express = require('express');
 const router = express.Router();
 const { authenticate } = require('../middleware/auth');
+const { requireSensitiveReauth } = require('../middleware/requireSensitiveReauth');
 const { requireAdmin, requirePermission } = require('../middleware/adminAuth');
 const { generalLimiter, strictLimiter } = require('../middleware/rateLimiter');
 const legalController = require('../controllers/legalDocumentsController');
@@ -504,6 +505,8 @@ router.get('/ccpa-requests/:requestId',
 
 // Bulk completion for the privacy admin queue. Registered before any
 // :requestId POST route so '/bulk/mark-completed' is never captured as an id.
+router.post('/ccpa-requests/:requestId/verify-erasure', strictLimiter, authenticate, requireSensitiveReauth, ccpaController.verifyCCPAErasureRequest);
+
 router.post('/ccpa-requests/bulk/mark-completed',
   authenticate,
   requireAdmin, requirePermission('manage_operations'),

@@ -1825,7 +1825,7 @@
     "wildcardHint": true
   },
   "services/ccpaErasureService.js": {
-    "status": "not-contact-reader",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },

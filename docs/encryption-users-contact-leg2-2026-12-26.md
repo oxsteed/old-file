@@ -274,7 +274,7 @@ separate, and new strict profile audit phone logs are redacted like email logs.
 stored audit values remain their own separate classification scope), plus
 `customer360Workspace` and `customer360Alerts` domain predicate reads.
 
-Migration `20261226201500_user_internal_system_classification.sql` adds nullable
+Migration `20261227025501_user_internal_system_classification.sql` adds nullable
 O1 `users.is_internal_contact_domain`, no automatic backfill. Trigger derives
 case-insensitive suffix from legacy canonical email on every insert/contact
 change (including erasure) and flag-write attempts; no self-service flag forgery.
@@ -567,3 +567,11 @@ synthetic fixture rehearsal on the exact integrated release, complete
 current-key owner readiness report, backup/restore rehearsal and separate
 approval remain mandatory; no flag works around them. See
 [owner production checklist](encryption-owner-production-checklist.md).
+
+### CCPA verified-erasure integration (2026-12-27)
+
+Merged default `0dbad36d3` (#1483), preserving the signed-in, reauthenticated exact deletion-request proof, immutable subject association, provider cancellation and final erasure guard under existing ordered user → request → live lease locks. Newly introduced `services/ccpaErasureService.js` canonical reader is staged: strict proof SELECT projects current email ciphertext and blind index, never plaintext; shared reader verifies subject-row AAD, current index and exact request snapshot, with existing active/nondeleted/verified/role checks and user/request locks. Disabled mode preserves legacy-only eligibility and requires available ciphertext to agree with canonical plaintext and the existing request snapshot. Strict mismatch/corruption/missing ciphertext never authorizes proof, queuing or worker actions. Existing CCPA list and privacy export staging preserved; no request or worker actually executed.
+
+The reviewed, not-yet-landed internal classification migration was retimestamped byte-equivalently to `20261227025501_user_internal_system_classification.sql` after the landed CCPA proof migration (references updated). Classification registry combines both sets of O1 overrides: 20,759 columns, 550 JSONB flags, 5,613 frozen debt, 47 encrypted. Inventory now 549 total (226 staged, 311 direct-reviewed nonreaders, 12 infrastructure; zero unreviewed). No production activation, deployment, key or database access; source gate stays off.
+
+Integration verification: 14 targeted suites 124/124 (13 new strict actual proof route cases); after adding explicit legacy-only/drift regression, 3 exact suites 39/39. Real synthetic PostgreSQL readiness rehearsal 8/8 (persisted sweep zero cannot hide stale non-null index; bounded verified CAS, corrupt/wrong AAD rejection), internal classification rehearsal passed with pg-compatible affected-row adapter, registry and route check pass, i18n all 20 CCPA catalog entries preserved and verification passes.

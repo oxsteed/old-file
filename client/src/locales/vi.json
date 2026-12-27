@@ -60396,5 +60396,17 @@
   "wsReliability.workers.lastSuccess": "Lần thành công gần nhất",
   "wsReliability.workers.note": "Nhịp tim của worker trong fleet chỉ từ tiến trình này. Trạng thái tính theo từng tiến trình và đặt lại khi khởi động lại; ở chế độ worker chuyên dụng, danh sách này trống và tiến trình worker giữ trạng thái. Lỗi vẫn tạo sự cố.",
   "wsReliability.workers.skips": "Lần bỏ qua",
-  "wsReliability.workers.worker": "Worker"
+  "wsReliability.workers.worker": "Worker",
+  "privacyErasureVerify": {
+    "title": "Xác minh yêu cầu xóa dữ liệu riêng tư",
+    "intro": "Nhập số trên biên nhận yêu cầu quyền riêng tư và xác nhận danh tính của bạn. Thao tác này chỉ xác minh yêu cầu, không xóa tài khoản. Yêu cầu vẫn phải được xem xét và các biện pháp bảo vệ hiện có vẫn áp dụng.",
+    "requestId": "Số yêu cầu quyền riêng tư",
+    "confirm": "Nhập {{phrase}} để xác nhận.",
+    "submit": "Xác minh yêu cầu",
+    "busy": "Đang xác minh…",
+    "verified": "Danh tính của bạn đã được xác minh cho yêu cầu này. Yêu cầu vẫn phải được xem xét; tài khoản của bạn chưa bị xóa.",
+    "review": "Không thể tự động xác minh yêu cầu này. Liên hệ bộ phận hỗ trợ quyền riêng tư để được xem xét.",
+    "reauth": "Không thể xác minh mật khẩu hoặc mã xác thực. Kiểm tra thông tin đăng nhập và thử lại.",
+    "failed": "Không thể xác nhận kết quả xác minh. Đăng nhập và thử lại hoặc liên hệ bộ phận hỗ trợ quyền riêng tư."
+  }
 }
