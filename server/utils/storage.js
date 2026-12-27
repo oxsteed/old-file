@@ -234,6 +234,9 @@ async function uploadFile(arg1, arg2, arg3, arg4) {
 // this single home so no call site can mint a longer-lived link.
 const MAX_SIGNED_URL_SECONDS = 900;
 async function getSignedDownloadUrl(key, expiresIn = MAX_SIGNED_URL_SECONDS) {
+  // Ciphertext shadows are never bearer-download objects.
+  if (normalizeKey(key)?.startsWith('private/encrypted-staff-documents/'))
+    throw new Error('Encrypted staff document requires authenticated download');
   const bounded = Math.max(1, Math.min(Number(expiresIn) || MAX_SIGNED_URL_SECONDS, MAX_SIGNED_URL_SECONDS));
   if (s3) {
     const command = new GetObjectCommand({ Bucket: BUCKET, Key: key });
@@ -467,7 +470,7 @@ function extractKeyFromStoredUrl(stored) {
 function verifyLocalDownloadSignature(key, exp, sig) {
   const normalized = normalizeKey(key);
   const expiry = Number.parseInt(String(exp || ''), 10);
-  if (!normalized || !Number.isFinite(expiry) || expiry < Math.floor(Date.now() / 1000)) return false;
+  if (!normalized || normalized.startsWith('private/encrypted-staff-documents/') || !Number.isFinite(expiry) || expiry < Math.floor(Date.now() / 1000)) return false;
   const secret = signingSecret();
   if (!secret) return false;
   const expected = crypto.createHmac('sha256', secret).update(`${normalized}:${expiry}`).digest('hex');
@@ -537,6 +540,7 @@ async function downloadObjectToFile(key, destPath) {
 
 module.exports = {
   uploadFile,
+  generateKey,
   getSignedDownloadUrl,
   MAX_SIGNED_URL_SECONDS,
   deleteFile,

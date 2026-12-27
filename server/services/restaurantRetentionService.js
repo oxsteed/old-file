@@ -236,7 +236,7 @@ async function anonymizeFormerStaff(db, { businessId, restaurantId, userId, reta
   const { rows: deletedDocs } = await db.query(
     `UPDATE restaurant_staff_documents SET deleted_at = NOW()
       WHERE restaurant_id = $1 AND user_id = $2 AND deleted_at IS NULL
-      RETURNING id, storage_key`,
+      RETURNING id, storage_key, encrypted_storage_key`,
     [restaurantId, userId]
   );
   const storageKeysToDelete = [];
@@ -248,6 +248,7 @@ async function anonymizeFormerStaff(db, { businessId, restaurantId, userId, reta
     // caller; the keys travel in the return value, never in a stored
     // outcome row.
     if (doc.storage_key) storageKeysToDelete.push(doc.storage_key);
+    if (doc.encrypted_storage_key) storageKeysToDelete.push(doc.encrypted_storage_key);
   }
   // Background-jobs audit #40: a retry after a mid-person throw
   // must recover the keys of documents that were already
@@ -265,13 +266,14 @@ async function anonymizeFormerStaff(db, { businessId, restaurantId, userId, reta
   // exclusion list, so recovery of a previous attempt's keys is
   // unaffected.
   const { rows: orphaned } = await db.query(
-    `SELECT storage_key FROM restaurant_staff_documents
-      WHERE restaurant_id = $1 AND user_id = $2 AND deleted_at IS NOT NULL
-        AND storage_key IS NOT NULL
-        AND id <> ALL($3::bigint[])
+    `SELECT object_key.storage_key FROM restaurant_staff_documents d
+      CROSS JOIN LATERAL (VALUES (d.storage_key), (d.encrypted_storage_key)) object_key(storage_key)
+      WHERE d.restaurant_id = $1 AND d.user_id = $2 AND d.deleted_at IS NOT NULL
+        AND object_key.storage_key IS NOT NULL
+        AND d.id <> ALL($3::bigint[])
         AND NOT EXISTS (
           SELECT 1 FROM storage_deletion_queue q
-           WHERE q.storage_key = restaurant_staff_documents.storage_key
+           WHERE q.storage_key = object_key.storage_key
         )`,
     [restaurantId, userId, justDeletedDocIds]
   );

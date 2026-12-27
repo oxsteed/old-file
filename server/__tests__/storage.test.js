@@ -117,3 +117,18 @@ test('copyObject duplicates a local object under a new key (P3-6-F10)', async ()
   await storage.deleteFile(srcKey);
   await storage.deleteFile(destKey);
 });
+
+test('encrypted staff object prefix cannot mint or validate a bearer download; legacy remains unchanged', async () => {
+  const crypto = require('node:crypto');
+  const storage = require('../utils/storage');
+  const secret = process.env.SIGNED_URL_SECRET; // isolated Jest fixture key
+  const exp = Math.floor(Date.now() / 1000) + 600;
+  const shadow = 'private/encrypted-staff-documents/' + 'a'.repeat(64) + '.enc';
+  const legacy = 'restaurants/21/staff-documents/fixture/old.pdf';
+  const sign = k => crypto.createHmac('sha256', secret).update(k + ':' + exp).digest('hex');
+  await expect(storage.getSignedDownloadUrl(shadow, 600)).rejects.toThrow('authenticated download');
+  expect(storage.verifyLocalDownloadSignature(shadow, exp, sign(shadow))).toBe(false);
+  expect(storage.isPublicKeyAllowed(shadow)).toBe(false);
+  expect(storage.verifyLocalDownloadSignature(legacy, exp, sign(legacy))).toBe(true);
+  expect(await storage.getSignedDownloadUrl(legacy, 600)).toContain('/api/storage/files/');
+});
