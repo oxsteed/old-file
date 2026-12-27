@@ -260,6 +260,16 @@ function withFranchiseTotal(rows, presented) {
 // D-2442 (B9): incidental actor PII is HQ-only. Member/operator
 // payloads keep display names; the email is never the name fallback
 // outside HQ.
+function actorContactSpec(alias, prefix) {
+  return { alias, prefix, fields: { email: `${prefix}_email` }, deleted: 'null' };
+}
+function actorContactProjection(spec, includePii, legacy) {
+  if (!contactRead.encrypted) return legacy;
+  return includePii ? contactRead.projectJoined([spec]) : `NULL::text AS ${spec.fields.email}`;
+}
+function actorContactRows(rows, specs, includePii) {
+  return contactRead.encrypted && includePii ? rows.map(row => contactRead.hydrateJoined(row, specs)) : rows;
+}
 function actorDisplayName(row, prefix, includePii) {
   return [row[`${prefix}_first_name`], row[`${prefix}_last_name`]]
     .filter(Boolean).join(' ')
@@ -7493,7 +7503,7 @@ async function fetchEscalations(applicationId, { ownUserId = null, page = null, 
             t.franchise_location_id AS location_id, l.name AS location_name,
             u.first_name AS escalated_by_first_name,
             u.last_name AS escalated_by_last_name,
-            u.email AS escalated_by_email,
+            ${actorContactProjection(actorContactSpec('u', 'escalated_by'), includePii, 'u.email AS escalated_by_email')},
             COUNT(*) OVER()::int AS __total_count
        FROM franchise_ticket_escalations e
        JOIN support_conversations t ON t.id = e.ticket_id
@@ -7504,7 +7514,7 @@ async function fetchEscalations(applicationId, { ownUserId = null, page = null, 
       ORDER BY e.created_at DESC, e.id DESC${franchisePageClause(params, page)}`,
     params
   );
-  return withFranchiseTotal(rows, rows.map((row) => presentActorRow(
+  return withFranchiseTotal(rows, actorContactRows(rows, [actorContactSpec('u', 'escalated_by')], includePii).map((row) => presentActorRow(
     row, ['escalated_by'], includePii,
     { escalated_by_name: actorDisplayName(row, 'escalated_by', includePii) }
   )));
@@ -7742,33 +7752,37 @@ function territoryReadScope(viewer) {
 // who accepted a territory invite, or an opening-team helper. The member
 // picker for remediation assignment (and the bundle) draws from this,
 // never from a role label.
-async function fetchTerritoryMembers(applicationId) {
+async function fetchTerritoryMembers(applicationId, { includeContactDetails = true } = {}) {
+  const bindings = contactRead.encrypted ? await acceptedInviteContactBindings(db, applicationId) : [];
+  const memberSpec = alias => ({ alias, prefix: 'roster', fields: { email: 'email' }, deleted: 'null' });
+  const memberProjection = alias => !contactRead.encrypted ? `${alias}.email` : includeContactDetails ? contactRead.projectJoined([memberSpec(alias)]) : 'NULL::text AS email';
   const { rows } = await db.query(
-    `SELECT u.id AS user_id, u.first_name, u.last_name, u.email, 'operator' AS kind
+    `SELECT u.id AS user_id, u.first_name, u.last_name, ${memberProjection('u')}, 'operator' AS kind
        FROM franchise_applications fa
        JOIN users u ON u.id = fa.owner_user_id
       WHERE fa.id = $1 AND fa.owner_user_id IS NOT NULL
      UNION
-     SELECT iu.id, iu.first_name, iu.last_name, iu.email, 'invitee' AS kind
+     SELECT iu.id, iu.first_name, iu.last_name, ${memberProjection('iu')}, 'invitee' AS kind
        FROM franchise_territory_invitations i
-       JOIN users iu ON lower(iu.email) = lower(i.email)
+       ${contactRead.encrypted ? VERIFIED_ACCEPTED_INVITE_JOIN : 'JOIN users iu ON lower(iu.email) = lower(i.email)'}
       WHERE i.application_id = $1 AND i.status = 'accepted'
      UNION
-     SELECT hu.id, hu.first_name, hu.last_name, hu.email, 'helper' AS kind
+     SELECT hu.id, hu.first_name, hu.last_name, ${memberProjection('hu')}, 'helper' AS kind
        FROM franchise_opening_team_members m
        JOIN users hu ON hu.id = m.helper_user_id
       WHERE m.application_id = $1
      UNION
-     SELECT mu.id, mu.first_name, mu.last_name, mu.email, 'manager' AS kind
+     SELECT mu.id, mu.first_name, mu.last_name, ${memberProjection('mu')}, 'manager' AS kind
        FROM franchise_location_managers lm
        JOIN users mu ON mu.id = lm.manager_user_id
       WHERE lm.application_id = $1
       ORDER BY kind, last_name, first_name`,
-    [applicationId]
+    [applicationId, ...bindings]
   );
   const kindRank = { operator: 0, manager: 1, invitee: 2, helper: 3 };
   const byUser = new Map();
-  for (const row of rows) {
+  for (const raw of rows) {
+    const row = contactRead.encrypted && includeContactDetails ? contactRead.hydrateJoined(raw, [memberSpec('u')]) : raw;
     const key = String(row.user_id);
     if (!byUser.has(key) || kindRank[row.kind] < kindRank[byUser.get(key).kind]) byUser.set(key, row);
   }
@@ -7789,7 +7803,7 @@ async function fetchRemediations(applicationId, { ownerId = null, page = null, i
     `SELECT r.*, t.case_number AS ticket_number, t.subject, t.category, t.priority, t.status,
             t.franchise_location_id AS location_id, l.name AS location_name,
             u.first_name AS owner_first_name, u.last_name AS owner_last_name,
-            u.email AS owner_email,
+            ${actorContactProjection(actorContactSpec('u', 'owner'), includePii, 'u.email AS owner_email')},
             COUNT(*) OVER()::int AS __total_count
        FROM franchise_remediations r
        JOIN support_conversations t ON t.id = r.ticket_id
@@ -7799,7 +7813,7 @@ async function fetchRemediations(applicationId, { ownerId = null, page = null, i
       ORDER BY r.due_date ASC, r.created_at DESC, r.id DESC${franchisePageClause(params, page)}`,
     params
   );
-  return withFranchiseTotal(rows, rows.map((row) => presentActorRow(
+  return withFranchiseTotal(rows, actorContactRows(rows, [actorContactSpec('u', 'owner')], includePii).map((row) => presentActorRow(
     row, ['owner'], includePii,
     { owner_name: actorDisplayName(row, 'owner', includePii) }
   )));
@@ -7986,11 +8000,19 @@ async function listRemediationsAsAdmin(req, res) {
 async function listMyRemediations(req, res) {
   const page = parseFranchiseListPage(req.query);
   try {
+    let bindings = [req.user?.id, page.limit, page.offset];
+    if (contactRead.encrypted) {
+      const { rows: [stored] } = await db.query(
+        `SELECT id, ${contactRead.project(['email'])} FROM users WHERE id = $1 AND deleted_at IS NULL`, [req.user?.id]);
+      if (!stored) return res.status(403).json({ error: 'User contact read unavailable.' });
+      const user = contactRead.hydrate(stored, ['email']);
+      bindings.push(user.email, stored.email_blind_index);
+    }
     const { rows } = await db.query(
       `SELECT r.*, t.case_number AS ticket_number, t.subject, t.category, t.priority, t.status,
               t.franchise_location_id AS location_id, l.name AS location_name,
               u.first_name AS owner_first_name, u.last_name AS owner_last_name,
-              u.email AS owner_email,
+              ${contactRead.encrypted ? 'NULL::text AS owner_email' : 'u.email AS owner_email'},
               COUNT(*) OVER()::int AS __total_count
          FROM franchise_remediations r
          JOIN support_conversations t ON t.id = r.ticket_id
@@ -8010,7 +8032,7 @@ async function listMyRemediations(req, res) {
             UNION
             SELECT 1 FROM franchise_territory_invitations i
              WHERE i.application_id = r.application_id
-               AND lower(i.email) = lower((SELECT email FROM users WHERE id = $1))
+               ${contactRead.encrypted ? 'AND lower(i.email) = lower($4) AND EXISTS (SELECT 1 FROM users cu_current WHERE cu_current.id = $1 AND cu_current.email_blind_index = $5 AND cu_current.deleted_at IS NULL)' : 'AND lower(i.email) = lower((SELECT email FROM users WHERE id = $1))'}
                AND i.status = 'accepted'
             UNION
             SELECT 1 FROM franchise_opening_team_members m
@@ -8021,7 +8043,7 @@ async function listMyRemediations(req, res) {
           )
         ORDER BY r.due_date ASC, r.created_at DESC, r.id DESC
         LIMIT $2 OFFSET $3`,
-      [req.user?.id, page.limit, page.offset]
+      bindings
     );
     const remediations = rows.map((row) => presentActorRow(
       row, ['owner'], false,
@@ -8087,7 +8109,7 @@ async function fetchCorrectiveActions(applicationId, { ticketId = null, status =
             r.id AS remediation_id, r.owner_user_id AS remediation_owner_id,
             r.due_date AS remediation_due_date,
             u.first_name AS owner_first_name, u.last_name AS owner_last_name,
-            u.email AS owner_email,
+            ${actorContactProjection(actorContactSpec('u', 'owner'), includePii, 'u.email AS owner_email')},
             (SELECT COUNT(*)::int FROM franchise_action_evidence e WHERE e.action_id = a.id) AS evidence_count,
             COUNT(*) OVER()::int AS __total_count
        FROM franchise_corrective_actions a
@@ -8098,7 +8120,7 @@ async function fetchCorrectiveActions(applicationId, { ticketId = null, status =
       ORDER BY a.created_at ASC, a.id ASC${franchisePageClause(params, page)}`,
     params
   );
-  return withFranchiseTotal(rows, rows.map((row) => presentActorRow(
+  return withFranchiseTotal(rows, actorContactRows(rows, [actorContactSpec('u', 'owner')], includePii).map((row) => presentActorRow(
     row, ['owner'], includePii,
     { remediation_owner_name: row.remediation_owner_id
       ? actorDisplayName(row, 'owner', includePii) : null }
@@ -8422,7 +8444,7 @@ async function fetchActionEvidence(applicationId, actionId, { page = null, inclu
   const params = [applicationId, actionId];
   const { rows } = await db.query(
     `SELECT e.*, u.first_name AS uploaded_by_first_name,
-            u.last_name AS uploaded_by_last_name, u.email AS uploaded_by_email,
+            u.last_name AS uploaded_by_last_name, ${actorContactProjection(actorContactSpec('u', 'uploaded_by'), includePii, 'u.email AS uploaded_by_email')},
             COUNT(*) OVER()::int AS __total_count
        FROM franchise_action_evidence e
        LEFT JOIN users u ON u.id = e.uploaded_by
@@ -8430,7 +8452,7 @@ async function fetchActionEvidence(applicationId, actionId, { page = null, inclu
       ORDER BY e.created_at DESC, e.id DESC${franchisePageClause(params, page)}`,
     params
   );
-  const presented = await Promise.all(rows.map(presentFranchiseActionEvidence));
+  const presented = await Promise.all(actorContactRows(rows, [actorContactSpec('u', 'uploaded_by')], includePii).map(presentFranchiseActionEvidence));
   return withFranchiseTotal(rows, presented.map((row) => presentActorRow(
     row, ['uploaded_by'], includePii,
     { uploaded_by_name: actorDisplayName(row, 'uploaded_by', includePii) }
@@ -9213,7 +9235,7 @@ async function fetchOpsAppointments(applicationId, { page = null, includePii = f
   const { rows } = await db.query(
     `SELECT s.*,
             bu.first_name AS booked_by_first_name, bu.last_name AS booked_by_last_name,
-            bu.email AS booked_by_email,
+            ${actorContactProjection(actorContactSpec('bu', 'booked_by'), includePii, 'bu.email AS booked_by_email')},
             cu.first_name AS confirmed_by_first_name, cu.last_name AS confirmed_by_last_name,
             pu.first_name AS completed_by_first_name, pu.last_name AS completed_by_last_name,
             xu.first_name AS cancelled_by_first_name, xu.last_name AS cancelled_by_last_name,
@@ -9228,7 +9250,7 @@ async function fetchOpsAppointments(applicationId, { page = null, includePii = f
     params
   );
   const prefixes = ['booked_by', 'confirmed_by', 'completed_by', 'cancelled_by'];
-  return withFranchiseTotal(rows, rows.map((row) => presentActorRow(row, prefixes, includePii, {
+  return withFranchiseTotal(rows, actorContactRows(rows, [actorContactSpec('bu', 'booked_by')], includePii).map((row) => presentActorRow(row, prefixes, includePii, {
     booked_by_name: actorDisplayName(row, 'booked_by', includePii),
     confirmed_by_name: actorDisplayName(row, 'confirmed_by', includePii),
     completed_by_name: actorDisplayName(row, 'completed_by', includePii),
@@ -9619,10 +9641,10 @@ async function fetchTrainingEscalations(applicationId, { ownUserId = null, page 
             a.module_title AS assignment_module_title,
             a.location_id AS assignment_location_id,
             m.first_name AS member_first_name, m.last_name AS member_last_name,
-            m.email AS member_email,
+            ${actorContactProjection(actorContactSpec('m', 'member'), includePii, 'm.email AS member_email')},
             l.name AS location_name,
             u.first_name AS escalated_by_first_name, u.last_name AS escalated_by_last_name,
-            u.email AS escalated_by_email,
+            ${actorContactProjection(actorContactSpec('u', 'escalated_by'), includePii, 'u.email AS escalated_by_email')},
             r.first_name AS resolved_by_first_name, r.last_name AS resolved_by_last_name,
             COUNT(*) OVER()::int AS __total_count
        FROM franchise_training_escalations e
@@ -9637,7 +9659,7 @@ async function fetchTrainingEscalations(applicationId, { ownUserId = null, page 
     params
   );
   const prefixes = ['member', 'escalated_by', 'resolved_by'];
-  return withFranchiseTotal(rows, rows.map((row) => presentActorRow(row, prefixes, includePii, {
+  return withFranchiseTotal(rows, actorContactRows(rows, [actorContactSpec('m', 'member'), actorContactSpec('u', 'escalated_by')], includePii).map((row) => presentActorRow(row, prefixes, includePii, {
     module_title: row.module_title || row.assignment_module_title || null,
     location_id: row.location_id || row.assignment_location_id || null,
     member_name: actorDisplayName(row, 'member', includePii),
@@ -11727,9 +11749,9 @@ async function fetchCandidateLocations(applicationId, { status = null, page = nu
   }
   const { rows } = await db.query(
     `SELECT c.*, u.first_name AS proposer_first_name, u.last_name AS proposer_last_name,
-            u.email AS proposer_email,
+            ${actorContactProjection(actorContactSpec('u', 'proposer'), includePii, 'u.email AS proposer_email')},
             r.first_name AS reviewer_first_name, r.last_name AS reviewer_last_name,
-            r.email AS reviewer_email,
+            ${actorContactProjection(actorContactSpec('r', 'reviewer'), includePii, 'r.email AS reviewer_email')},
             COUNT(*) OVER()::int AS __total_count
        FROM franchise_candidate_locations c
        LEFT JOIN users u ON u.id = c.proposed_by
@@ -11738,7 +11760,7 @@ async function fetchCandidateLocations(applicationId, { status = null, page = nu
       ORDER BY c.created_at DESC, c.id DESC${franchisePageClause(params, page)}`,
     params
   );
-  return withFranchiseTotal(rows, rows.map((row) => presentActorRow(
+  return withFranchiseTotal(rows, actorContactRows(rows, [actorContactSpec('u', 'proposer'), actorContactSpec('r', 'reviewer')], includePii).map((row) => presentActorRow(
     row, ['proposer', 'reviewer'], includePii, {
       area: [row.city, row.region, row.country].filter(Boolean).join(', ') || null,
       proposed_by_name: actorDisplayName(row, 'proposer', includePii),
@@ -12977,7 +12999,7 @@ async function fetchExpansionNotes(applicationId, { page = null, includePii = fa
   const { rows } = await db.query(
     `SELECT n.*, l.name AS location_name,
             u.first_name AS author_first_name, u.last_name AS author_last_name,
-            u.email AS author_email,
+            ${actorContactProjection(actorContactSpec('u', 'author'), includePii, 'u.email AS author_email')},
             COUNT(*) OVER()::int AS __total_count
        FROM franchise_expansion_notes n
        LEFT JOIN franchise_locations l ON l.id = n.location_id
@@ -12986,7 +13008,7 @@ async function fetchExpansionNotes(applicationId, { page = null, includePii = fa
       ORDER BY n.created_at DESC, n.id DESC${franchisePageClause(params, page)}`,
     params
   );
-  return withFranchiseTotal(rows, rows.map((row) => ({
+  return withFranchiseTotal(rows, actorContactRows(rows, [actorContactSpec('u', 'author')], includePii).map((row) => ({
     id: row.id,
     application_id: row.application_id,
     location_id: row.location_id,
@@ -13804,8 +13826,8 @@ async function fetchHandoffTransfers(applicationId, handoffId, { page = null, in
   const params = [applicationId, handoffId];
   const { rows } = await db.query(
     `SELECT t.*, tk.case_number AS ticket_number, tk.subject,
-            fu.first_name AS from_first_name, fu.last_name AS from_last_name, fu.email AS from_email,
-            tu.first_name AS to_first_name, tu.last_name AS to_last_name, tu.email AS to_email,
+            fu.first_name AS from_first_name, fu.last_name AS from_last_name, ${actorContactProjection(actorContactSpec('fu', 'from'), includePii, 'fu.email AS from_email')},
+            tu.first_name AS to_first_name, tu.last_name AS to_last_name, ${actorContactProjection(actorContactSpec('tu', 'to'), includePii, 'tu.email AS to_email')},
             COUNT(*) OVER()::int AS __total_count
        FROM franchise_handoff_transfers t
        LEFT JOIN support_conversations tk ON tk.id = t.ticket_id
@@ -13815,7 +13837,7 @@ async function fetchHandoffTransfers(applicationId, handoffId, { page = null, in
       ORDER BY t.created_at DESC, t.id DESC${franchisePageClause(params, page)}`,
     params
   );
-  return withFranchiseTotal(rows, rows.map((row) => presentActorRow(
+  return withFranchiseTotal(rows, actorContactRows(rows, [actorContactSpec('fu', 'from'), actorContactSpec('tu', 'to')], includePii).map((row) => presentActorRow(
     row, ['from', 'to'], includePii, {
       from_name: actorDisplayName(row, 'from', includePii),
       to_name: actorDisplayName(row, 'to', includePii),
@@ -14239,7 +14261,7 @@ async function fetchContactDirectoryEntries(applicationId, { page = null } = {})
 
 async function buildContactDirectory(applicationId, { includeContactDetails = true, page = null } = {}) {
   const entries = await fetchContactDirectoryEntries(applicationId, { page });
-  const roster = await fetchTerritoryMembers(applicationId);
+  const roster = await fetchTerritoryMembers(applicationId, { includeContactDetails });
   const listedUserIds = new Set(entries.filter((e) => e.contact_user_id).map((e) => String(e.contact_user_id)));
   // G12R-B12: member-scoped reads do not spread other people's
   // emails, phones, or notes; operator/HQ keep the full directory.

@@ -88,3 +88,13 @@ test('all-status invitation display resolves an exact current identity, but does
   mockQuery.mockResolvedValueOnce({rows:[{id:invitation,email}]}).mockResolvedValueOnce({rows:[user]});
   const b=await displayInviteContactBindings({query:mockQuery},app);expect(b).toEqual([[invitation],[email.toUpperCase()],[user.email_blind_index],[user.id]]);expect(mockQuery.mock.calls[0][0]).not.toContain("status = 'accepted'");expect(mockQuery.mock.calls[1][0]).not.toContain("i.status = 'accepted'");expect(VERIFIED_INVITE_DISPLAY_JOIN).toContain('LEFT JOIN users iu ON iu.id = v.user_id AND iu.email_blind_index = v.contact_index AND iu.deleted_at IS NULL');
 });
+
+test('HQ escalation contact is hydrated only for authorized HQ; operator path projects no encrypted or plaintext contact', async () => {
+  const franchise=require('../controllers/franchiseController');const actor=userContactColumns(generateUserId(),{email,phone:null});const operator=generateUserId();
+  const res=()=>({status:jest.fn().mockReturnThis(),json:jest.fn().mockReturnThis()});
+  const base={id:generateUserId(),escalated_by:actor.id,escalated_by_first_name:'Fixture',escalated_by_last_name:'Actor',__total_count:1};
+  mockQuery.mockResolvedValueOnce({rows:[{id:app}]}).mockResolvedValueOnce({rows:[{...base,__uc_escalated_by_id:actor.id,__uc_escalated_by_deleted_at:null,__uc_escalated_by_email_encrypted:actor.email_encrypted,__uc_escalated_by_email_blind_index:actor.email_blind_index}]});
+  const hq=res();await franchise.listEscalationsAsAdmin({params:{id:app},query:{},user:{role:'admin',id:generateUserId()}},hq);const payload=hq.json.mock.calls[0][0];expect(payload.escalations[0]).toMatchObject({escalated_by_email:email,escalated_by_name:'Fixture Actor'});expect(JSON.stringify(payload)).not.toMatch(/__uc_|email_blind_index|email_encrypted/);expect(mockQuery.mock.calls[1][0]).toContain('u.email_encrypted AS __uc_escalated_by_email_encrypted');
+  resetMocks();mockQuery.mockResolvedValueOnce({rows:[{id:app,status:'launched',owner_user_id:operator}]}).mockResolvedValueOnce({rows:[{...base,escalated_by_email:null}]});
+  const member=res();await franchise.listEscalations({params:{id:app},query:{},user:{role:'customer',id:operator}},member);const result=member.json.mock.calls[0][0];expect(result.escalations[0]).toMatchObject({escalated_by_name:'Fixture Actor'});expect(result.escalations[0]).not.toHaveProperty('escalated_by_email');expect(mockQuery.mock.calls[1][0]).toContain('NULL::text AS escalated_by_email');expect(mockQuery.mock.calls[1][0]).not.toMatch(/u\.email|email_encrypted|email_blind_index/);
+});
