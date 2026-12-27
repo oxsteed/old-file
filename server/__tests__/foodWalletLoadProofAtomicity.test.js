@@ -48,7 +48,7 @@ async function makeFixture(kind){
     CREATE TABLE helper_profiles(cover_image_url text,cover_photo_url text,profile_photo_url text);
     CREATE TABLE marketplace_products(product_image_url text);CREATE TABLE qr_codes(logo_url text);
     CREATE TABLE support_conversation_messages(attachment_url text);`);
-  for(const n of ['349_food_customer_wallet_load_approvals.sql','20261207170400_credit25_money_restaurant_loads.sql','779_storage_deletion_queue.sql'])await exec(migration(n));
+  for(const n of ['349_food_customer_wallet_load_approvals.sql','20261207170400_credit25_money_restaurant_loads.sql','779_storage_deletion_queue.sql','20261227042800_food_wallet_load_proof_encryption.sql'])await exec(migration(n));
   await run('INSERT INTO users(id) VALUES ($1),($2)',[owner,other]);
   await exec("INSERT INTO businesses(id) VALUES(7),(8); INSERT INTO food_restaurants(id,business_id,display_name,currency_code,status) VALUES(7,7,'Fixture','USD','active'),(8,8,'Other','USD','active')");
   const objects=new Map();
@@ -109,6 +109,13 @@ describe.each(pgKinds.length?pgKinds:['unavailable'])('actual database %s',kind=
       await f.run("UPDATE storage_deletion_queue SET not_before=NOW()-interval '1 hour'");
       expect((await cleanup.processStorageDeletionQueue()).kept).toBe(1);
       expect(f.objects.has(source)).toBe(true);
+      // Unclaimed original and encrypted shadow both retain exact references.
+      const shadow='private/encrypted-food-wallet-load-proofs/'+'d'.repeat(64)+'.enc';
+      await f.run("UPDATE food_wallet_load_proofs SET encrypted_storage_key=$1,encrypted_payload_format='food-wallet-load-proof-v2',encrypted_at=NOW() WHERE storage_key=$2",[shadow,source]);
+      f.objects.set(shadow,Buffer.from('synthetic shadow'));
+      await f.run("INSERT INTO storage_deletion_queue(storage_key,reason,not_before) VALUES($1,'fixture',NOW()-interval '1 hour')",[shadow]);
+      expect((await cleanup.processStorageDeletionQueue()).kept).toBe(1);
+      expect(f.objects.has(shadow)).toBe(true);
       const loser=source.replace('a'.repeat(32),'c'.repeat(32));storage.generateKey.mockReturnValue(loser);
       withTransaction.mockImplementationOnce(async(_pool,work)=>f.tx(async client=>{await work(client);throw Error('synthetic rollback');}));
       await expect(proofService.uploadProof({restaurantId:7,customerId:owner,file})).rejects.toThrow('rollback');

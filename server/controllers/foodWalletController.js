@@ -3332,10 +3332,29 @@ exports.getCustomerWalletLoadRequestProof = async (req, res, next) => {
     const restaurantId = parsePositiveInt(req.params.restaurantId);
     const requestId = parsePositiveInt(req.params.requestId);
     if (!restaurantId || !requestId) throw new AppError('Receipt not found', 404, 'proof_upload_not_found');
+    const encryption=require('../security/foodWalletProofUploadEncryption');
+    const content=req.query?.content==='1';
+    if(content&&!encryption.READ_FOOD_WALLET_LOAD_PROOF)throw new AppError('Receipt not found',404,'proof_upload_not_found');
     const restaurant=await requireRestaurantAccess(req.user.id,restaurantId);
     assertWalletOperator(restaurant);
+    // The route has already audited any platform-admin standing. Check the
+    // current user role before using that request-context standing and again
+    // after decryption. Subsequent scopeModel calls consume no cached gate row.
+    const authorizeRelease=async()=>{
+      const {rows:[actor]}=await pool.query('SELECT id,role,is_active,deleted_at FROM users WHERE id=$1',[req.user.id]);
+      if(!actor||actor.deleted_at||actor.is_active!==true||actor.role!==req.user.role)throw new AppError('Receipt not found',404,'proof_upload_not_found');
+      assertWalletOperator(await requireRestaurantAccess(req.user.id,restaurantId));
+    };
+    if(encryption.READ_FOOD_WALLET_LOAD_PROOF)await authorizeRelease();
     res.set('Cache-Control', 'no-store');
-    res.json(await foodWalletProofService.signedProofUrlForRequest({ restaurantId, requestId }));
+    const result=await foodWalletProofService.signedProofUrlForRequest({restaurantId,requestId,content,authorizeRelease});
+    if(!result.stream)return res.json(result);
+    const {stream,mimeType,fileName,sizeBytes}=result;
+    res.set({'Content-Type':mimeType,'Content-Length':String(sizeBytes),
+      'Content-Disposition':`attachment; filename="${String(fileName||'receipt').replace(/[^A-Za-z0-9._ -]/g,'_')}"`,
+      'X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; sandbox"});
+    if(req.aborted||res.destroyed){stream.destroy();return;}
+    try{await require('node:stream/promises').pipeline(stream,res);}catch{res.destroy();}finally{stream.destroy();}
   } catch (err) {
     next(err);
   }

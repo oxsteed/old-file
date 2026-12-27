@@ -16,7 +16,9 @@ const crypto = require('crypto');
 const path = require('path');
 const pool = require('../db');
 const AppError = require('../utils/appError');
-const { uploadFile, generateKey, getSignedDownloadUrl } = require('../utils/storage');
+const storage=require('../utils/storage');
+const { uploadFile, generateKey, getSignedDownloadUrl } = storage;
+const encryption=require('../security/foodWalletProofUploadEncryption');
 const { enqueueStorageDeletion, refreshStagedUploadReservation } = require('./storageCleanupService');
 const { withTransaction } = require('../utils/transaction');
 
@@ -71,10 +73,12 @@ async function uploadProof({ restaurantId, customerId, file }) {
         `INSERT INTO food_wallet_load_proofs
            (restaurant_id, customer_id, storage_key, mime_type, size_bytes, file_name, sha256)
          VALUES ($1,$2,$3,$4,$5,$6,$7)
-         RETURNING id,mime_type,size_bytes,file_name,created_at`,
+         RETURNING *`,
         [restaurantId,customerId,key,mime,file.buffer.length,fileName,sha256]);
       if(!inserted[0])throw new AppError('Upload failed. Try again.',502,'proof_upload_failed');
-      return inserted[0];
+      return encryption.STAGE_FOOD_WALLET_LOAD_PROOF
+        ? await encryption.stageShadow({row:inserted[0],bytes:file.buffer,client,storage,queue:enqueueStorageDeletion})
+        : inserted[0];
     },'food_wallet_proof_upload');
   }catch(error){
     // Unknown commit outcome may mean the source is retained. The worker
@@ -124,18 +128,34 @@ async function bindProofToRequest(client, { proofId, requestId }) {
 }
 
 /** Restaurant staff (already access-checked) open a request's proof. */
-async function signedProofUrlForRequest({ restaurantId, requestId }) {
-  const { rows } = await pool.query(
-    `SELECT p.storage_key, p.mime_type, p.file_name
+async function loadBoundProof({restaurantId,requestId}) {
+  const {rows}=await pool.query(
+    `SELECT p.*
        FROM food_customer_wallet_load_requests r
-       JOIN food_wallet_load_proofs p ON p.id = r.proof_upload_id AND p.restaurant_id = r.restaurant_id
+       JOIN food_wallet_load_proofs p ON p.id=r.proof_upload_id AND p.restaurant_id=r.restaurant_id
           AND p.customer_id=r.customer_id AND p.request_id=r.id
-      WHERE r.id = $1 AND r.restaurant_id = $2`,
-    [requestId, restaurantId],
-  );
-  if (!rows[0]) throw new AppError('Receipt not found', 404, 'proof_upload_not_found');
-  const url = await getSignedDownloadUrl(rows[0].storage_key, SIGNED_URL_SECONDS);
-  return { url, mimeType: rows[0].mime_type, fileName: rows[0].file_name, expiresInSeconds: SIGNED_URL_SECONDS };
+      WHERE r.id=$1 AND r.restaurant_id=$2`,[requestId,restaurantId]);
+  if(!rows[0])throw new AppError('Receipt not found',404,'proof_upload_not_found');
+  return rows[0];
+}
+async function signedProofUrlForRequest({restaurantId,requestId,content=false,authorizeRelease}) {
+  if(content&&!encryption.READ_FOOD_WALLET_LOAD_PROOF)throw new AppError('Receipt not found',404,'proof_upload_not_found');
+  const row=await loadBoundProof({restaurantId,requestId});
+  const metadata={mimeType:row.mime_type,fileName:row.file_name};
+  if(!encryption.READ_FOOD_WALLET_LOAD_PROOF)
+    return {...metadata,url:await getSignedDownloadUrl(row.storage_key,SIGNED_URL_SECONDS),expiresInSeconds:SIGNED_URL_SECONDS};
+  if(!encryption.metadataReady(row))throw encryption.failure();
+  if(!content)return {...metadata,url:null,downloadAuthenticated:true,sizeBytes:Number(row.size_bytes)};
+  const stream=await encryption.downloadShadow({row,storage,authorizeRelease:async()=>{
+    if(typeof authorizeRelease!=='function')throw encryption.failure();
+    await authorizeRelease();
+    const current=await loadBoundProof({restaurantId,requestId});
+    for(const field of ['id','restaurant_id','customer_id','request_id','storage_key','mime_type','file_name','size_bytes','sha256','encrypted_storage_key','encrypted_payload_format','encrypted_at']){
+      const exact=value=>value==null?null:String(value);
+      if(exact(current[field])!==exact(row[field]))throw encryption.failure();
+    }
+  }});
+  return {...metadata,stream,sizeBytes:Number(row.size_bytes)};
 }
 
 module.exports = {

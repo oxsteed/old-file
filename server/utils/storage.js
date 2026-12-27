@@ -242,6 +242,7 @@ async function getSignedDownloadUrl(key, expiresIn = MAX_SIGNED_URL_SECONDS) {
     throw new Error('Encrypted staff document requires authenticated download');
   if (normalizeKey(key)?.startsWith('private/encrypted-credit-dispute-evidence/'))
     throw new Error('Encrypted credit evidence requires authenticated download');
+  if (normalizeKey(key)?.startsWith('private/encrypted-food-wallet-load-proofs/'))throw new Error('Encrypted receipt requires authenticated download');
   const bounded = Math.max(1, Math.min(Number(expiresIn) || MAX_SIGNED_URL_SECONDS, MAX_SIGNED_URL_SECONDS));
   if (s3) {
     const command = new GetObjectCommand({ Bucket: BUCKET, Key: key });
@@ -336,6 +337,9 @@ async function listObjectsByPrefix(prefix, { limit = 1000 } = {}) {
 // arbitrary prefix; existing generic list behavior is unchanged.
 async function listEncryptedStaffShadowPage(options = {}) {
   return listReservedObjectPage('private/encrypted-staff-documents/', 'staff shadow', /^[a-f0-9]{64}\.enc$/, options);
+}
+async function listFoodWalletProofShadowPage(options={}) {
+  return listReservedObjectPage('private/encrypted-food-wallet-load-proofs/','food wallet proof shadow',/^[a-f0-9]{64}\.enc$/,options);
 }
 async function listEncryptedCreditEvidenceShadowPage(options = {}) {
   return listReservedObjectPage('private/encrypted-credit-dispute-evidence/', 'credit evidence shadow', /^[a-f0-9]{64}\.enc$/, options);
@@ -543,7 +547,7 @@ function extractKeyFromStoredUrl(stored) {
 function verifyLocalDownloadSignature(key, exp, sig) {
   const normalized = normalizeKey(key);
   const expiry = Number.parseInt(String(exp || ''), 10);
-  if (!normalized || (normalized.startsWith('private/encrypted-staff-documents/') || normalized.startsWith('private/encrypted-credit-dispute-evidence/')) || !Number.isFinite(expiry) || expiry < Math.floor(Date.now() / 1000)) return false;
+  if (!normalized || (normalized.startsWith('private/encrypted-staff-documents/') || normalized.startsWith('private/encrypted-credit-dispute-evidence/') || normalized.startsWith('private/encrypted-food-wallet-load-proofs/')) || !Number.isFinite(expiry) || expiry < Math.floor(Date.now() / 1000)) return false;
   const secret = signingSecret();
   if (!secret) return false;
   const expected = crypto.createHmac('sha256', secret).update(`${normalized}:${expiry}`).digest('hex');
@@ -621,6 +625,7 @@ module.exports = {
   listKeysByPrefix,
   listObjectsByPrefix,
   listEncryptedStaffShadowPage,
+  listFoodWalletProofShadowPage,
   listEncryptedCreditEvidenceShadowPage,
   listCreditEvidenceSourcePage,
   copyObject,
