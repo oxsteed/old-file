@@ -114,7 +114,9 @@ const modulePath = process.env.PGLITE_MODULE;
   try {
     await db.exec(`CREATE TABLE restaurant_staff_documents(id bigint PRIMARY KEY, restaurant_id bigint NOT NULL,
       user_id uuid, size_bytes bigint, content_type text, storage_key text NOT NULL, deleted_at timestamptz);`);
-    await db.exec(fs.readFileSync(path.join(__dirname, '../migrations/20261227022100_staff_document_upload_encryption.sql'), 'utf8'));
+    const migration = fs.readFileSync(path.join(__dirname, '../migrations/20261227022100_staff_document_upload_encryption.sql'), 'utf8');
+    await db.exec(migration);
+    await db.exec(migration); // additive migration can safely be rehearsed twice
     for (const id of [5, 6, 7, 8]) await db.query(
       'INSERT INTO restaurant_staff_documents(id,restaurant_id,user_id,size_bytes,content_type,storage_key,deleted_at) VALUES ($1,$2,$3,$4,$5,$6,$7)',
       [id, row.restaurant_id, id === 8 ? null : user, row.size_bytes, row.content_type, row.storage_key, id === 7 ? new Date().toISOString() : null]);
