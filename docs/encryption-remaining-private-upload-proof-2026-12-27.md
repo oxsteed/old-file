@@ -149,3 +149,68 @@ nor proves provider cleanup; the latter is the gap. Set
 `PRIVATE_UPLOAD_PROOF_PGLITE_MODULE` to an authorized local PGlite module and
 use the Node VM module flag when required. Keep all live credentials, existing
 objects and user records outside these tests.
+
+### Business Launch follow-up: executable object and ownership proof (still inert)
+
+`server/security/businessLaunchAttachmentProof.js` is a deliberately isolated
+proof module, with all source writer/read/owner gates hard-off. It does not
+import the database, storage provider, route, cleanup service, or public
+signer. The only public owner function refuses before any I/O; the actual
+fixture primitives are exposed only under test mode. No new schema, registry
+entry, or runtime integration is claimed.
+
+The prospective object envelope reuses the existing explicit wrapped
+uploads-purpose v2 keyring, refusing bootstrap/legacy active keys and
+duplicate keys. It binds exact immutable case/request UUID, attachment UUID,
+uploader (currently RESTRICT FK), canonical source key, fresh reserved shadow
+key, original filename, closed MIME enum, byte size and existing SHA-256
+digest. The source namespace must match the exact request UUID; the shadow
+namespace accepts only a random 64-hex locator with .enc. It validates
+canonical v2 segments, authenticated bytes and existing digest, enforces the
+10MiB source cap and a calculated ciphertext cap, rejects missing/wrong
+scope/tampered source or shadow, and distinguishes active from retired key
+readback. Row proof returns metadata-only status and always false
+activationReady. Tombstoned rows return retentionUnresolved without object
+reads; no object-retention authority is inferred from a deleted_at value.
+
+A synthetic authenticated content gateway checks current authoritative
+fixture attachment, request and actor before reading shadow bytes, then
+rechecks actor, live request association, visibility, tombstone and immutable
+ciphertext context before returning a Readable. Party reassignment, visibility
+revocation, tombstone and pointer replacement during read fail closed without
+returning any stream. Only the shadow is fetched in this contract; no
+fallback to plaintext object and no public/signed URL. A bounded injected
+read adapter rejects missing, oversized or hanging streams. This is not an
+HTTP endpoint, existing client contract, or proof of a provider adapter:
+the fixture has no network, and a real provider integration must explicitly
+adapt cancellation, process-wide concurrency/memory limits, immutable key
+generation, durable reservation and safe content-serving headers. The
+reserved prefix is not yet enabled in storage or its public/signed guards,
+so this code must not write real ciphertext objects.
+
+The additional PGlite ownership proof uses actual legacy attachments DDL but
+a **fixture-only** prospective independent object-ownership ledger (not a
+migration). Independent reservation commits precede a simulated writer. A
+rollback leaves both reservations intact; successful/uncertain commit leaves
+both attached references. The ledger's attachment/request IDs intentionally
+survive parent cascade, so removing the canonical attachment cannot make
+either object immediately eligible for deletion. Both become
+retention_pending instead, with no delete-authorized transition exercised.
+This demonstrates a necessary integration shape; it does not prove actual
+queue-worker concurrency, provider publication/rollback or that the desired
+policy permits preserving a locator after lawful erasure.
+
+Required architecture gate before implementation/activation: owner-approved
+retention/legal-hold treatment of the independent object ledger, transaction
+and provider failure/unknown-commit semantics, authoritative actor/permission
+revalidation at byte release, reservation/cleanup lock ordering and complete
+reference integration. Test actual cleanup worker concurrent with publication,
+late provider writes, parent cascade and explicit tombstone/erase, and separately
+review ledger metadata minimization/disposal timing. A migration without that
+proof could itself extend retention or orphan objects; therefore migration
+20261227060800 remains unused. Existing JSON URL clients and existing
+plaintext storage/deletion behavior remain untouched.
+
+Both focused source-proof suites, including the optional PGlite actual
+canonical DDL fixtures, passed 35/35 tests. No real files, object store, identity
+provider, customer record, credentials or production operations were used.
