@@ -9,18 +9,18 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1696,
-   "columns": 20870,
+   "tables": 1697,
+   "columns": 20874,
    "jsonbColumns": 553,
    "byClass": {
-    "O1": 14896,
+    "O1": 14899,
     "S1": 340,
     "S3": 4508,
-    "S2": 1126
+    "S2": 1127
    },
    "byProtection": {
-    "plaintext-justified": 14896,
-    "encrypted": 93,
+    "plaintext-justified": 14899,
+    "encrypted": 94,
     "plaintext-debt": 5613,
     "hashed": 265,
     "never-stored": 3
@@ -108839,6 +108839,28 @@
     "O1",
     "plaintext-justified",
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ]
+  },
+  "public.support_transcript_content_envelopes": {
+   "encryption_version": [
+    "O1",
+    "plaintext-justified",
+    "Operational envelope version."
+   ],
+   "redacted_text_encrypted": [
+    "S2",
+    "encrypted",
+    "Staged explicit messaging DEK encrypted exact post-redaction snapshot, row/conversation/creator/count/expiry bound; original plaintext retained pending proof."
+   ],
+   "transcript_id": [
+    "O1",
+    "plaintext-justified",
+    "Existing immutable transcript identifier/FK for exact snapshot scope."
+   ],
+   "updated_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational shadow verification/rotation timestamp."
    ]
   },
   "public.team_daily_performance": {

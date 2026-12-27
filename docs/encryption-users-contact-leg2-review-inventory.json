@@ -1459,6 +1459,11 @@
     "contactHint": false,
     "wildcardHint": true
   },
+  "security/supportTranscriptContentEncryption.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
   "security/userContactRead.js": {
     "status": "writer-or-audit-only",
     "contactHint": true,
