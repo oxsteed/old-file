@@ -1,4 +1,5 @@
 'use strict';
+const { writeLastLoginIp } = require('../security/lastLoginIpEncryption');
 const { userContactRead: contactRead } = require('../security/userContactRead');
 
 const { bodyTokens } = require('../utils/authCookies');
@@ -268,7 +269,7 @@ async function authenticationOptions(req, res, next) {
 async function issueUserSession(user, req, res) {
   const tokens = generateTokens(user, { authMethod: 'passkey' });
   const issued = await insertSession(db, { user, tokens });
-  await db.query(`UPDATE users SET last_login_at = NOW(), last_login_ip = $1 WHERE id = $2`, [req.ip || null, user.id]).catch(() => {});
+  await writeLastLoginIp(db, req.ip || null, user.id, { touchTimestamp: true }).catch(() => {});
   await db.query(`INSERT INTO user_login_history (user_id, ip_address, user_agent, success) VALUES ($1, $2, $3, TRUE)`, [user.id, req.ip || null, req.headers['user-agent'] || null]).catch(() => {});
 
   // Set cookies for web clients (parity with password login). The refresh

@@ -9,20 +9,20 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1697,
-   "columns": 20874,
+   "tables": 1698,
+   "columns": 20878,
    "jsonbColumns": 553,
    "byClass": {
-    "O1": 14899,
+    "O1": 14901,
     "S1": 340,
     "S3": 4508,
-    "S2": 1127
+    "S2": 1129
    },
    "byProtection": {
-    "plaintext-justified": 14899,
-    "encrypted": 94,
+    "plaintext-justified": 14901,
+    "encrypted": 95,
     "plaintext-debt": 5613,
-    "hashed": 265,
+    "hashed": 266,
     "never-stored": 3
    }
   }
@@ -111971,6 +111971,28 @@
     "O1",
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.user_last_login_ip_private": {
+   "ip_bidx": [
+    "S2",
+    "hashed",
+    "Versioned dedicated HMAC over exact PG INET binary equality; source gates OFF"
+   ],
+   "ip_encrypted": [
+    "S2",
+    "encrypted",
+    "Staged exact PG INET display and binary equality tuple, owner UUID AAD; source gates OFF"
+   ],
+   "ip_index_key_id": [
+    "O1",
+    "plaintext-justified",
+    "Dedicated blind-index key generation identifier; no IP value"
+   ],
+   "user_id": [
+    "O1",
+    "plaintext-justified",
+    "Operational owner FK, inherits users retention; no IP value"
    ]
   },
   "public.user_legacy_background_identity": {

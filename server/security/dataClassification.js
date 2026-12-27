@@ -119,6 +119,11 @@ const OVERRIDES = {
   'public.restaurant_pay_run_lines.hourly_wage_cents_encrypted': ['S2', 'encrypted', 'Payroll DEK v2 row-id-bound wage snapshot; authenticated null sentinel; staged dual-write, legacy wage remains debt until independently verified cutover.'],
   'public.w9_address_private.address_encrypted': ['S2', 'encrypted', 'Staged exact W9 address ciphertext, row and owner bound; dedicated maintenance, source gates OFF'],
   'public.w9_address_private.w9_record_id': ['O1', 'plaintext-justified', 'Operational W9 foreign key, follows original legal record retention, no address value'],
+  'public.user_last_login_ip_private.user_id': ['O1', 'plaintext-justified', 'Operational owner FK, inherits users retention; no IP value'],
+  'public.user_last_login_ip_private.ip_encrypted': ['S2', 'encrypted', 'Staged exact PG INET display and binary equality tuple, owner UUID AAD; source gates OFF'],
+  'public.user_last_login_ip_private.ip_bidx': ['S2', 'hashed', 'Versioned dedicated HMAC over exact PG INET binary equality; source gates OFF'],
+  'public.user_last_login_ip_private.ip_index_key_id': ['O1', 'plaintext-justified', 'Dedicated blind-index key generation identifier; no IP value'],
+
   'public.property_vendors.license_number_present': ['O1', 'plaintext-justified', 'Nullable operational coverage/presence marker for authenticated vendor license; contains no license value'],
   'public.property_vendors.license_number': ['S2', 'plaintext-debt', 'phase2-identity-tax: dual-write bridge; license_number_encrypted is row-bound identity ciphertext; legacy remains until operator coverage proof and separate drop'],
   // Private individualized offer amounts; original mirrors and JSONB debt retained.
