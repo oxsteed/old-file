@@ -3,6 +3,8 @@
 const { userContactRead: contactRead } = require('../security/userContactRead');
 const DIRECT_ACTOR_CONTACT = [{ alias: 'u', prefix: 'direct_actor', fields: { email: 'actor_email' }, deleted: 'null' }];
 const db = require('../db');
+const directSavedAddressActivation = require('../security/directSavedAddressActivation');
+const directSavedAddress = require('../security/directSavedAddressEncryption');
 const logger = require('../utils/logger');
 const escapeHtml = require('../utils/escapeHtml');
 const { PLATFORM_CURRENCY_MINOR_UNITS } = require('../utils/platformCurrencies');
@@ -1014,13 +1016,15 @@ exports.getHistory = async (req, res) => {
 exports.getAccount = async (req, res) => {
   try {
     const profile = await loadProfileRow();
-    const { rows: locations } = await db.query(
-      `SELECT *
-         FROM direct_customer_locations
-        WHERE user_id = $1
-        ORDER BY is_default DESC, created_at DESC`,
-      [req.user.id]
-    );
+    const { rows: locations } = directSavedAddressActivation.strictRead
+      ? { rows: await directSavedAddress.listStrict(db, req.user.id) }
+      : await db.query(
+        `SELECT *
+           FROM direct_customer_locations
+          WHERE user_id = $1
+          ORDER BY is_default DESC, created_at DESC`,
+        [req.user.id]
+      );
 
     return res.json({
       profile: serializeProfile(profile),
@@ -1070,6 +1074,10 @@ exports.saveLocation = async (req, res) => {
     const client = await db.connect();
     try {
       await client.query('BEGIN');
+      if (directSavedAddressActivation.strictRead && !directSavedAddressActivation.dualWrite) {
+        throw new Error('Direct saved address encryption unavailable');
+      }
+      const addressKeys = directSavedAddressActivation.dualWrite ? directSavedAddress.prepareKeys() : null;
 
       if (isDefault) {
         await client.query(
@@ -1080,6 +1088,10 @@ exports.saveLocation = async (req, res) => {
 
       let saved;
       if (locationId) {
+        if (addressKeys && !await directSavedAddress.lockPrior(client, locationId, req.user.id, addressKeys)) {
+          await client.query('ROLLBACK');
+          return res.status(404).json({ error: 'Location not found' });
+        }
         const result = await client.query(
           `UPDATE direct_customer_locations
               SET label = $1,
@@ -1114,6 +1126,9 @@ exports.saveLocation = async (req, res) => {
         return res.status(404).json({ error: 'Location not found' });
       }
 
+      if (addressKeys) {
+        saved = await directSavedAddress.persistStage(client, saved, req.user.id, addressKeys);
+      }
       await client.query('COMMIT');
 
       return res.status(locationId ? 200 : 201).json({
@@ -2740,13 +2755,15 @@ exports.getAdminCustomer = async (req, res) => {
         LIMIT 50`,
       [userId]
     );
-    const { rows: locations } = await db.query(
-      `SELECT *
-         FROM direct_customer_locations
-        WHERE user_id = $1
-        ORDER BY is_default DESC, created_at DESC`,
-      [userId]
-    );
+    const { rows: locations } = directSavedAddressActivation.strictRead
+      ? { rows: await directSavedAddress.listStrict(db, userId) }
+      : await db.query(
+        `SELECT *
+           FROM direct_customer_locations
+          WHERE user_id = $1
+          ORDER BY is_default DESC, created_at DESC`,
+        [userId]
+      );
 
     return res.json({
       customer: {
