@@ -9,18 +9,18 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1686,
-   "columns": 20824,
+   "tables": 1687,
+   "columns": 20826,
    "jsonbColumns": 551,
    "byClass": {
-    "O1": 14868,
+    "O1": 14869,
     "S1": 340,
     "S3": 4506,
-    "S2": 1110
+    "S2": 1111
    },
    "byProtection": {
-    "plaintext-justified": 14868,
-    "encrypted": 75,
+    "plaintext-justified": 14869,
+    "encrypted": 76,
     "plaintext-debt": 5613,
     "hashed": 265,
     "never-stored": 3
@@ -37654,6 +37654,18 @@
     "S3",
     "plaintext-debt",
     "phase2-personal: unproven text column; encrypt or record a proven O1 justification in overrides"
+   ]
+  },
+  "public.credit_saved_method_bank_private": {
+   "bank_name_encrypted": [
+    "S2",
+    "encrypted",
+    "Authenticated typed nullable bank display name bound to exact user and saved method ID; phase2-payroll-payout"
+   ],
+   "method_id": [
+    "O1",
+    "plaintext-justified",
+    "Saved payment method identifier and FK for authenticated private display metadata"
    ]
   },
   "public.credit_saved_payment_methods": {
