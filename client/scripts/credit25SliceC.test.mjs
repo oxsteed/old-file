@@ -40,12 +40,12 @@ test('slice C items 17-19: the merchant proof and load-policy API exports exist'
   const food = read('src/api/food.js');
   assert.match(
     food,
-    /export const getMerchantWalletLoadProof = \(restaurantId, requestId\) =>/,
+    /export const getMerchantWalletLoadProof = \(restaurantId, requestId, signal\) =>/,
     'getMerchantWalletLoadProof export is missing',
   );
   assert.match(
     food,
-    /api\.get\(`\/food\/restaurants\/\$\{restaurantId\}\/customer-wallet-load-requests\/\$\{requestId\}\/proof`\)/,
+    /api\.get\(`\/food\/restaurants\/\$\{restaurantId\}\/customer-wallet-load-requests\/\$\{requestId\}\/proof`,\s*\{signal\}\)/,
     'merchant proof fetch does not hit the signed-link endpoint',
   );
   assert.match(
@@ -128,7 +128,10 @@ test('slice C item 17: server-confirmed charges finish 3-D Secure without a Paym
 
 test('slice C items 19-21: the merchant manager opens private receipts and owns the load policy', () => {
   const manager = read('src/pages/food/RestaurantCreditManager.jsx');
-  assert.match(manager, /getMerchantWalletLoadProof\(restaurant\.id, request\.id\)/, 'manager does not open private receipts through the signed link');
+  assert.match(manager, /getMerchantWalletLoadProof\(scope,request\.id,controller\.signal\)/, 'manager does not fetch the scoped proof capability');
+  assert.match(manager, /getMerchantWalletLoadProofContent\(scope,request\.id,controller\.signal\)/, 'manager does not fetch authenticated receipt bytes');
+  assert.match(manager, /String\(request\.restaurantId\)!==scope/, 'manager proof scope is not fenced');
+  assert.match(manager, /isCurrentAuthEpoch\(epoch\)/, 'manager proof lacks session guard');
   assert.match(manager, /window\.open\(proof\.url, '_blank', 'noopener,noreferrer'\)/, 'manager does not open the signed link in a new tab');
   assert.match(manager, /proofUnchecked/, 'manager does not flag pasted links as unchecked');
   assert.match(manager, /request\.proofUploadId/, 'manager does not distinguish private uploads from pasted links');

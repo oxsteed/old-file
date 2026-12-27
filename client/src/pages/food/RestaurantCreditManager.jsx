@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
 import {
@@ -8,11 +8,13 @@ import {
   formatFoodMoney,
   getMerchantCreditApproval,
   getMerchantWalletLoadProof,
+  getMerchantWalletLoadProofContent,
   getRestaurantTopupEligibility,
   grantMerchantFoodWalletCredit,
   listMerchantFoodWalletCreditRequests,
   setRestaurantCreditLoadPolicy,
 } from '../../api/food';
+import { currentAuthEpoch,isCurrentAuthEpoch } from '../../api/authSessionEpoch';
 import { apiErrorMessage } from './foodShared';
 import { formatCreditDateTime } from '../../lib/creditDateTime';
 import RestaurantCreditReservePanel from './RestaurantCreditReservePanel';
@@ -68,6 +70,10 @@ export default function RestaurantCreditManager({ restaurant, onReserveSnapshot,
   const [savingPolicy, setSavingPolicy] = useState(false);
   // D-1572: which request's private receipt is being opened.
   const [openingProofId, setOpeningProofId] = useState(null);
+  const proofRequest=useRef(null);
+  const proofScope=useRef(String(restaurant.id));
+  proofScope.current=String(restaurant.id);
+  useLayoutEffect(()=>{setOpeningProofId(null);return()=>{proofRequest.current?.abort();proofRequest.current=null;};},[restaurant.id]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -133,16 +139,32 @@ export default function RestaurantCreditManager({ restaurant, onReserveSnapshot,
   // D-1572: a private receipt opens through a short signed link. The
   // link is fetched on demand and never stored in the page.
   const openProof = async (request) => {
-    if (!request?.proofUploadId || openingProofId) return;
+    const scope=String(restaurant.id);
+    if(!request?.proofUploadId||openingProofId||proofRequest.current||String(request.restaurantId)!==scope)return;
+    const controller=new AbortController(),epoch=currentAuthEpoch();
+    proofRequest.current=controller;
+    const current=()=>proofRequest.current===controller&&!controller.signal.aborted&&proofScope.current===scope&&isCurrentAuthEpoch(epoch);
     setOpeningProofId(request.id);
     try {
-      const proof = await getMerchantWalletLoadProof(restaurant.id, request.id);
-      if (!proof?.url) throw new Error('proof-url-missing');
-      window.open(proof.url, '_blank', 'noopener,noreferrer');
-    } catch (error) {
-      toast.error(apiErrorMessage(error, t('food.creditCenter.manager.proofOpenFailed')));
+      const proof=await getMerchantWalletLoadProof(scope,request.id,controller.signal);
+      if(!current())return;
+      if(proof?.downloadAuthenticated===true&&proof.url===null){
+        if(!Number.isSafeInteger(proof.sizeBytes)||proof.sizeBytes<1||proof.sizeBytes>10*1024*1024)throw Error('invalid receipt');
+        const blob=await getMerchantWalletLoadProofContent(scope,request.id,controller.signal);
+        if(!current())return;
+        if(!(blob instanceof Blob)||blob.size!==proof.sizeBytes)throw Error('invalid receipt');
+        const url=URL.createObjectURL(blob);
+        try{
+          const link=document.createElement('a');
+          link.href=url;link.download=String(proof.fileName||'receipt').replace(/[^A-Za-z0-9._ -]/g,'_');
+          document.body.appendChild(link);try{link.click();}finally{link.remove();}
+        }finally{setTimeout(()=>URL.revokeObjectURL(url),1000);}
+      }else if(proof?.url)window.open(proof.url, '_blank', 'noopener,noreferrer');
+      else throw Error('proof-url-missing');
+    } catch(error) {
+      if(current())toast.error(apiErrorMessage(error,t('food.creditCenter.manager.proofOpenFailed')));
     } finally {
-      setOpeningProofId(null);
+      if(proofRequest.current===controller){proofRequest.current=null;setOpeningProofId(null);}
     }
   };
 

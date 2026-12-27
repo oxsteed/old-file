@@ -10,16 +10,16 @@
   ],
   "summary": {
    "tables": 1691,
-   "columns": 20847,
+   "columns": 20850,
    "jsonbColumns": 552,
    "byClass": {
-    "O1": 14882,
+    "O1": 14885,
     "S1": 340,
     "S3": 4506,
     "S2": 1119
    },
    "byProtection": {
-    "plaintext-justified": 14882,
+    "plaintext-justified": 14885,
     "encrypted": 84,
     "plaintext-debt": 5613,
     "hashed": 265,
@@ -49512,6 +49512,21 @@
     "O1",
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "encrypted_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational encrypted shadow creation timestamp for lifecycle and verification."
+   ],
+   "encrypted_payload_format": [
+    "O1",
+    "plaintext-justified",
+    "Fixed authenticated payload format identifier; no receipt contents."
+   ],
+   "encrypted_storage_key": [
+    "O1",
+    "plaintext-justified",
+    "Opaque random pointer to authenticated receipt ciphertext; no bearer URL or file contents; exact scoped wallet operator download."
    ],
    "file_name": [
     "S3",
