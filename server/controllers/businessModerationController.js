@@ -1,3 +1,13 @@
+const {userContactRead:contactRead}=require('../security/userContactRead');
+const {likeContains}=require('../utils/likeEscape');
+const OWNER_CONTACT=[{alias:'u',prefix:'owner',fields:{email:'owner_email'},deleted:'null'}];
+const DETAIL_CONTACT=[{alias:'u',prefix:'owner',fields:{email:'owner_email',phone:'owner_phone'},deleted:'null'}];
+function moderationSearch(search,params,legacy,fields,idField){
+ const p=params.length+1;params.push(contactRead.encrypted?likeContains(search):`%${search}%`);
+ if(!contactRead.encrypted)return `(${legacy.replaceAll('@p', '$'+p)})`;
+ const exact=contactRead.exactSearch(search,{alias:'u',param:p+1,fields:['email']});params.push(...exact.params);
+ return `(${[...fields.map(f=>`${f} ILIKE $${p}`),`${idField}::text ILIKE $${p}`,`u.id::text ILIKE $${p}`,...exact.clauses].join(' OR ')})`;
+}
 const db     = require('../db');
 const logger = require('../utils/logger');
 const { logAdminAction } = require('../services/auditService');
@@ -17,8 +27,7 @@ exports.listBusinesses = async (req, res) => {
     const params = []; let p = 1; const conds = [];
 
     if (search) {
-      conds.push(`(b.business_name ILIKE $${p} OR u.email ILIKE $${p} OR u.first_name || ' ' || u.last_name ILIKE $${p})`);
-      params.push(`%${search}%`); p++;
+      conds.push(moderationSearch(search,params,"b.business_name ILIKE @p OR u.email ILIKE @p OR u.first_name || ' ' || u.last_name ILIKE @p",["b.business_name", "u.first_name || ' ' || u.last_name"],"b.id"));p=params.length+1;
     }
     if (status === 'active')   conds.push('b.is_active = TRUE');
     if (status === 'inactive') conds.push('b.is_active = FALSE');
@@ -48,7 +57,7 @@ exports.listBusinesses = async (req, res) => {
              NULL::text AS category,
              u.id AS owner_id,
              u.first_name || ' ' || u.last_name AS owner_name,
-             u.email AS owner_email,
+             ${contactRead.projectJoined(OWNER_CONTACT)},
              COUNT(DISTINCT bm.id)::int AS member_count,
              (SELECT COUNT(*)::int FROM jobs WHERE assigned_helper_id = u.id AND deleted_at IS NULL) AS job_count,
              0::bigint AS total_earnings_cents
@@ -61,8 +70,8 @@ exports.listBusinesses = async (req, res) => {
                 b.description, b.website, b.phone, b.admin_notes,
                 b.admin_review_reason, b.admin_reviewed_at,
                 b.created_at, b.updated_at,
-                u.id, u.first_name, u.last_name, u.email
-       ORDER BY ${orderBy}
+                u.id, u.first_name, u.last_name${contactRead.encrypted?'':', u.email'}
+       ORDER BY ${orderBy}${contactRead.encrypted?', b.id ASC':''}
        LIMIT $${p} OFFSET $${p + 1}
     `, [...params, limit, offset]);
 
@@ -81,7 +90,7 @@ exports.listBusinesses = async (req, res) => {
 
     const stats = statsRows[0] || { total: 0, active: 0, inactive: 0, newThisMonth: 0, dormant: 0 };
 
-    res.json({ businesses: rows, total: stats.total, stats });
+    res.json({ businesses: rows.map(row=>contactRead.hydrateJoined(row,OWNER_CONTACT)), total: stats.total, stats,...(contactRead.encrypted?{contact_search:{mode:'exact_email'}}:{}) });
   } catch (err) {
     logger.error('listBusinesses error', { err });
     res.status(500).json({ error: 'Failed to fetch businesses.' });
@@ -171,8 +180,7 @@ exports.listToolRentals = async (req, res) => {
     const params = []; let p = 1; const conds = [];
 
     if (search) {
-      conds.push(`(tr.name ILIKE $${p} OR tr.category ILIKE $${p} OR u.email ILIKE $${p})`);
-      params.push(`%${search}%`); p++;
+      conds.push(moderationSearch(search,params,"tr.name ILIKE @p OR tr.category ILIKE @p OR u.email ILIKE @p",["tr.name", "tr.category"],"tr.id"));p=params.length+1;
     }
     if (available === 'true' || available === 'available')  conds.push('tr.is_available = TRUE');
     if (available === 'false' || available === 'hidden') conds.push('tr.is_available = FALSE');
@@ -184,18 +192,18 @@ exports.listToolRentals = async (req, res) => {
              (SELECT COUNT(*) FROM tool_rental_safety_documents d WHERE d.tool_id = tr.id) AS safety_documents_count,
              u.id AS owner_id,
              u.first_name || ' ' || u.last_name AS owner_name,
-             u.email AS owner_email
+             ${contactRead.projectJoined(OWNER_CONTACT)}
         FROM tool_rentals tr
         JOIN users u ON tr.user_id = u.id
         ${wc}
-       ORDER BY tr.created_at DESC
+       ORDER BY tr.created_at DESC${contactRead.encrypted?', tr.id ASC':''}
        LIMIT $${p} OFFSET $${p + 1}
     `, [...params, limit, offset]);
 
     const { rows: countRows } = await db.query(
       `SELECT COUNT(*) FROM tool_rentals tr JOIN users u ON tr.user_id = u.id ${wc}`, params
     );
-    res.json({ tools: rows, total: parseInt(countRows[0].count) });
+    res.json({ tools: rows.map(row=>contactRead.hydrateJoined(row,OWNER_CONTACT)), total: parseInt(countRows[0].count),...(contactRead.encrypted?{contact_search:{mode:'exact_email'}}:{}) });
   } catch (err) {
     logger.error('listToolRentals error', { err });
     res.status(500).json({ error: 'Failed to fetch tool rentals.' });
@@ -255,8 +263,7 @@ exports.listPlannedNeeds = async (req, res) => {
     const params = []; let p = 1; const conds = [];
 
     if (search) {
-      conds.push(`(pn.title ILIKE $${p} OR u.email ILIKE $${p})`);
-      params.push(`%${search}%`); p++;
+      conds.push(moderationSearch(search,params,"pn.title ILIKE @p OR u.email ILIKE @p",["pn.title"],"pn.id"));p=params.length+1;
     }
     if (status) { conds.push(`pn.status = $${p++}`); params.push(status); }
     const wc = conds.length ? `WHERE ${conds.join(' AND ')}` : '';
@@ -267,18 +274,18 @@ exports.listPlannedNeeds = async (req, res) => {
              pn.recurrence_type, pn.created_at,
              u.id AS owner_id,
              u.first_name || ' ' || u.last_name AS owner_name,
-             u.email AS owner_email
+             ${contactRead.projectJoined(OWNER_CONTACT)}
         FROM planned_needs pn
         JOIN users u ON pn.user_id = u.id
         ${wc}
-       ORDER BY pn.due_date ASC NULLS LAST, pn.created_at DESC
+       ORDER BY pn.due_date ASC NULLS LAST, pn.created_at DESC${contactRead.encrypted?', pn.id ASC':''}
        LIMIT $${p} OFFSET $${p + 1}
     `, [...params, limit, offset]);
 
     const { rows: countRows } = await db.query(
       `SELECT COUNT(*) FROM planned_needs pn JOIN users u ON pn.user_id = u.id ${wc}`, params
     );
-    res.json({ needs: rows, total: parseInt(countRows[0].count) });
+    res.json({ needs: rows.map(row=>contactRead.hydrateJoined(row,OWNER_CONTACT)), total: parseInt(countRows[0].count),...(contactRead.encrypted?{contact_search:{mode:'exact_email'}}:{}) });
   } catch (err) {
     logger.error('listPlannedNeeds error', { err });
     res.status(500).json({ error: 'Failed to fetch planned needs.' });
@@ -395,8 +402,7 @@ exports.getBusinessDetail = async (req, res) => {
              b.admin_review_reason, b.admin_reviewed_at,
              NULL::text AS category,
              u.id AS owner_id, u.first_name || ' ' || u.last_name AS owner_name,
-             u.email AS owner_email,
-             COALESCE(u.phone_number, u.phone) AS owner_phone,
+             ${contactRead.encrypted?contactRead.projectJoined(DETAIL_CONTACT)+', CASE WHEN u.deleted_at IS NULL THEN u.phone_number ELSE NULL END AS __owner_phone_number':'u.email AS owner_email, COALESCE(u.phone_number, u.phone) AS owner_phone'},
              COUNT(DISTINCT bm.id)::int AS member_count,
              (SELECT COUNT(*)::int FROM jobs WHERE assigned_helper_id = u.id AND deleted_at IS NULL) AS job_count
         FROM businesses b
@@ -407,12 +413,13 @@ exports.getBusinessDetail = async (req, res) => {
                 b.address_city, b.address_state, b.address_street, b.address_zip,
                 b.description, b.website, b.phone, b.created_at, b.updated_at, b.admin_notes,
                 b.admin_review_reason, b.admin_reviewed_at,
-                u.id, u.first_name, u.last_name, u.email, u.phone_number, u.phone
+                u.id, u.first_name, u.last_name${contactRead.encrypted?'':', u.email, u.phone_number, u.phone'}
     `, [id]);
 
     if (!bizRows.length) return res.status(404).json({ error: 'Business not found.' });
 
-    const business = bizRows[0];
+    const {__owner_phone_number,...business}=contactRead.hydrateJoined(bizRows[0],DETAIL_CONTACT);
+    if(contactRead.encrypted)business.owner_phone=__owner_phone_number||business.owner_phone||null;
 
     // Get recent jobs assigned to this business owner
     const { rows: jobs } = await db.query(`
