@@ -308,7 +308,9 @@ describe('F08: reschedule enforces booking rules', () => {
 
 describe('F13: auto-post links the paid deposit to the job', () => {
   const BOOKING_ID = 'b1';
-  function mockAutoPost({ paymentStatus = 'paid', amountCents = 2500, intentId = 'pi_123' } = {}) {
+  function mockAutoPost({ paymentStatus = 'paid', amountCents = 2500, intentId = 'pi_123',
+    serviceLocation = null, description = 'Please clean the kitchen.', requestedStart = '09:00',
+    requestedEnd = '10:00', recipientId = null, siteContactId = null } = {}) {
     const booking = {
       id: BOOKING_ID,
       status: 'pending',
@@ -316,16 +318,19 @@ describe('F13: auto-post links the paid deposit to the job', () => {
       customer_id: 'cust-1',
       expires_at: new Date(Date.now() - 3600 * 1000).toISOString(),
       service_name: 'Deep clean',
-      description: 'Please clean the kitchen.',
+      description,
       requested_date: '2026-10-20',
-      requested_start_time: '09:00',
-      requested_end_time: '10:00',
-      service_location: null,
+      requested_start_time: requestedStart,
+      requested_end_time: requestedEnd,
+      service_location: serviceLocation,
+      recipient_user_id: recipientId,
+      site_contact_user_id: siteContactId,
       payment_status: paymentStatus,
       payment_amount_cents: amountCents,
       stripe_payment_intent_id: intentId,
     };
     let jobDescription = null;
+    let jobInsertParams = null;
     let jobUpdateParams = null;
     let auditMetadata = null;
     mockQuery.mockImplementation(async (sql, params) => {
@@ -334,6 +339,7 @@ describe('F13: auto-post links the paid deposit to the job', () => {
       }
       if (sql.includes('INSERT INTO jobs')) {
         jobDescription = params[2];
+        jobInsertParams = params;
         return { rows: [{ id: 'job-1' }] };
       }
       if (sql.includes('UPDATE jobs') && sql.includes('source_booking_request_id')) {
@@ -351,6 +357,7 @@ describe('F13: auto-post links the paid deposit to the job', () => {
     });
     return {
       get jobDescription() { return jobDescription; },
+      get jobInsertParams() { return jobInsertParams; },
       get jobUpdateParams() { return jobUpdateParams; },
       get auditMetadata() { return auditMetadata; },
     };
@@ -382,6 +389,57 @@ describe('F13: auto-post links the paid deposit to the job', () => {
     expect(spies.jobUpdateParams).toBeNull();
     expect(spies.jobDescription).not.toContain('deposit');
     expect(spies.auditMetadata).toMatchObject({ depositCents: 0, depositRefundInitiated: false });
+    expect(bookingDeposits.settleTerminalBookingSoon).not.toHaveBeenCalled();
+  });
+
+  test('marketplace fallback does not copy exact private service location into the generated public description', async () => {
+    const fixtureLocation = 'Synthetic private service location';
+    const spies = mockAutoPost({ serviceLocation: fixtureLocation, recipientId: 'recipient-1', siteContactId: 'site-1' });
+    const result = await lifecycle.autoPostExpiredBooking(BOOKING_ID);
+    expect(result.jobId).toBe('job-1');
+    expect(spies.jobDescription).toBe([
+      'Please clean the kitchen.',
+      'Requested date: 2026-10-20',
+      'Requested time: 09:00–10:00',
+      'A deposit of $25.00 was paid on the original booking request and will be refunded to the original payment method.',
+    ].join('\n\n'));
+    expect(spies.jobInsertParams[4]).toBe(fixtureLocation); // separately scoped location_address
+    expect(spies.jobInsertParams[5]).toBe('recipient-1');
+    expect(spies.jobInsertParams[8]).toBe('site-1');
+    expect(spies.jobUpdateParams).toEqual(['job-1', BOOKING_ID, 2500]);
+    expect(bookingDeposits.settleTerminalBookingSoon).toHaveBeenCalledWith(BOOKING_ID, 'auto_posted');
+
+    // Use the actual public/party serializer, not a duplicate mask.
+    const { serializeJob } = require('../services/jobSerializer');
+    const row = {
+      id: 'job-1', client_id: 'cust-1', title: 'Deep clean',
+      description: spies.jobDescription, location_address: spies.jobInsertParams[4],
+      recipient_user_id: 'recipient-1', site_contact_user_id: 'site-1',
+      assigned_helper_id: 'helper-1', customer_total_cents: 2500,
+    };
+    const publicJob = serializeJob(row, { role: 'public' });
+    expect(publicJob).not.toHaveProperty('location_address');
+    expect(publicJob.description).not.toContain(fixtureLocation);
+    for (const id of ['cust-1', 'recipient-1', 'site-1']) {
+      expect(serializeJob(row, { user: { id } }).location_address).toBe(fixtureLocation);
+    }
+    expect(serializeJob(row, { user: { id: 'helper-1' } })).not.toHaveProperty('location_address');
+    expect(serializeJob({ ...row, attendance_confirmed_at: '2026-10-20T09:00:00Z' }, { user: { id: 'helper-1' } }).location_address).toBe(fixtureLocation);
+  });
+
+  test('preserves user-authored description and no-availability fallback without broad string redaction', async () => {
+    const fixtureLocation = 'Synthetic user-written venue';
+    const authored = 'Keep user-written text including ' + fixtureLocation + '.';
+    const spies = mockAutoPost({ serviceLocation: fixtureLocation, description: authored,
+      paymentStatus: 'not_required', amountCents: 0, intentId: null,
+      requestedStart: null, requestedEnd: null });
+    await lifecycle.autoPostExpiredBooking(BOOKING_ID);
+    expect(spies.jobDescription).toBe([
+      authored, 'Requested date: 2026-10-20',
+      'The provider had not published availability; please coordinate a time.',
+    ].join('\n\n'));
+    expect(spies.jobInsertParams[4]).toBe(fixtureLocation);
+    expect(spies.jobUpdateParams).toBeNull();
     expect(bookingDeposits.settleTerminalBookingSoon).not.toHaveBeenCalled();
   });
 

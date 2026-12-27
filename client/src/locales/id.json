@@ -7141,6 +7141,7 @@
     }
   },
   "businessHub": {
+    "financialAmountUnavailable": "Mata uang atau jumlah tidak dapat diverifikasi. Segarkan sebelum membuat perubahan.",
     "procurement": {
       "title": "Pengadaan",
       "subtitle": "Program pengadaan berulang dan permintaan pasokan yang terhubung ke bisnis ini.",
