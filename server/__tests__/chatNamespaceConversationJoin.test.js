@@ -11,6 +11,8 @@ const { mockQuery, resetMocks } = require('./setup');
 const { bindChatNamespace } = require('../realtime/chatNamespace');
 
 jest.mock('../services/chatThreadAccess', () => ({
+  // Keep the shared SQL predicate real; only route membership calls are stubbed.
+  conversationParticipantSql: jest.requireActual('../services/chatThreadAccess').conversationParticipantSql,
   assertConversationParticipant: jest.fn(async (userId, conversationId) => {
     const convs = global.__chatJoinTestConvs || {};
     const c = convs[conversationId];
