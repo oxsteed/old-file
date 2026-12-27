@@ -236,6 +236,9 @@ const OVERRIDES = {
   // Checkout tax batch A (2026-12-23): operational money/tax records,
   // no user content. tax_snapshot holds amounts, jurisdiction, rate,
   // and funding-source enums from checkoutTaxEngine only.
+  'public.marketplace_order_shipping_private.order_id': ['O1', 'plaintext-justified', 'Operational marketplace order foreign key, follows parent deletion; no shipping address value'],
+  'public.marketplace_order_shipping_private.street_encrypted': ['S2', 'encrypted', 'Staged exact typed street path shadow; source stays plaintext until separately approved reader and shape migration'],
+  'public.marketplace_order_shipping_private.unit_encrypted': ['S2', 'encrypted', 'Staged exact typed unit path shadow, includes missing/null distinction; source stays plaintext'],
   'public.marketplace_orders.tax_snapshot': ['O1', 'plaintext-justified', 'Checkout tax engine snapshot (amounts, jurisdiction, rate, funding-source enums); no user content, needed for settlement/refund audit.'],
   'public.businesses.tca_registered': ['O1', 'plaintext-justified', 'Owner-declared Haiti TCA registration flag (true/false/null); operational tax status, not an identifier.'],
   'public.marketplace_products.is_digital': ['O1', 'plaintext-justified', 'Digital-line marker for the Haiti counsel gate; catalog attribute, no user content.'],

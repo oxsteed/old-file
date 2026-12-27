@@ -1,3 +1,4 @@
+const marketplaceShippingPaths = require('../security/marketplaceOrderShippingPaths');
 const stripe = process.env.STRIPE_SECRET_KEY ? require('stripe')(process.env.STRIPE_SECRET_KEY) : null;
 const pool = require('../db');
 const { withTransaction } = require('../utils/transaction');
@@ -809,6 +810,8 @@ async function createPaymentIntentLocked(req, res) {
         `${r.product_id}:${r.quantity}:${r.unit_price_cents}`).sort().join('|');
       if (fingerprint(pendingLines) === fingerprint(lineItems)) { reuse = pending; break; }
     }
+    // Key readiness for a new shadowed order precedes any stale-intent retirement.
+    const shippingPathKeys = reuse ? null : marketplaceShippingPaths.prepareWriter();
     for (const pending of pendings) {
       if (reuse && String(pending.id) === String(reuse.id)) continue;
       const retired = await retirePendingOrder(pending, 'checkout_terms_changed');
@@ -947,6 +950,7 @@ async function createPaymentIntentLocked(req, res) {
       );
 
       const orderId = orderResult.rows[0].id;
+      await marketplaceShippingPaths.insertAfterOrder(client, orderId, userId, shippingPathKeys);
 
       // Batch B: child suborder per seller, allocated to the cent,
       // in the same transaction as the parent. Credit allocations

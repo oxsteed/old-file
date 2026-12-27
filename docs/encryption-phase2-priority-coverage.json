@@ -603,7 +603,8 @@
     {
       "column": "public.marketplace_orders.shipping_address",
       "phase": "phase2-address",
-      "status": "no-stage-mapped"
+      "status": "no-stage-mapped",
+      "note": "partial source-off street/unit exact typed path shadows (local marketplace wave, review b6fdb99d6); existing entire JSONB, geography, routing, checkout equality and payment reader/projection contract unresolved; NOT whole-field code-stage coverage."
     },
     {
       "column": "public.markets.zip_codes",
