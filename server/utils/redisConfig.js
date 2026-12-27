@@ -1,7 +1,8 @@
 'use strict';
 
 const fs = require('fs');
-const { isPrivateDatabaseHost, validateCaBundle } = require('./databaseConfig');
+const net = require('net');
+const { isPrivateDatabaseHost, validConnectionHost, assertSecureTlsEnvironment, validateCaBundle } = require('./databaseConfig');
 
 /**
  * Redis TLS posture (D-2451), mirroring the database rules (D-2430/D-2439):
@@ -20,13 +21,13 @@ const { isPrivateDatabaseHost, validateCaBundle } = require('./databaseConfig');
  *   follow-up once it has run in production.
  * Returns ioredis options to merge: {} for plaintext, { tls: {...} }.
  */
-function envFlag(name) {
-  return /^(1|true|yes|on)$/i.test(String(process.env[name] || '').trim());
+function envFlag(name, env = process.env) {
+  return /^(1|true|yes|on)$/i.test(String(env[name] || '').trim());
 }
 
-function readRedisCa() {
-  const inlineCa = String(process.env.REDIS_SSL_CA || '').trim();
-  const caPath = String(process.env.REDIS_SSL_CA_PATH || '').trim();
+function readRedisCa(env = process.env) {
+  const inlineCa = String(env.REDIS_SSL_CA || '').trim();
+  const caPath = String(env.REDIS_SSL_CA_PATH || '').trim();
   if (inlineCa) return { ca: inlineCa, source: 'REDIS_SSL_CA' };
   if (caPath) {
     try {
@@ -38,9 +39,14 @@ function readRedisCa() {
   return { ca: null, source: null };
 }
 
-function getRedisTlsOptions(redisUrl = process.env.REDIS_URL, nodeEnv = process.env.NODE_ENV) {
+function getRedisTlsOptions(redisUrl = process.env.REDIS_URL, nodeEnv = process.env.NODE_ENV, env = process.env) {
+  const requireTls = envFlag('REDIS_SSL_REQUIRE_TLS', env);
+  assertSecureTlsEnvironment(nodeEnv, env, requireTls);
   const value = String(redisUrl || '').trim();
-  if (!value) return {};
+  if (!value) {
+    if (requireTls) throw new Error('REDIS_URL is required when REDIS_SSL_REQUIRE_TLS=true.');
+    return {};
+  }
   let parsed;
   try {
     parsed = new URL(value);
@@ -50,11 +56,23 @@ function getRedisTlsOptions(redisUrl = process.env.REDIS_URL, nodeEnv = process.
   if (!['redis:', 'rediss:'].includes(parsed.protocol)) {
     throw new Error('REDIS_URL must use the redis or rediss scheme');
   }
-  const requireTls = envFlag('REDIS_SSL_REQUIRE_TLS');
-  if (requireTls && envFlag('REDIS_ALLOW_PLAINTEXT')) {
+  if (!parsed.hostname || !validConnectionHost(parsed.hostname)) {
+    throw new Error('REDIS_URL must include a valid Redis host in its authority');
+  }
+  // ioredis defaults() uses URL options first, so ?tls=false/profile
+  // would replace the app's actual CA and verification policy.
+  for (const key of parsed.searchParams.keys()) {
+    const normalized = key.toLowerCase();
+    if (['host','port','path','socket','connector','sentinels','sentinelhost','sentinelport'].includes(normalized)
+      || normalized.startsWith('tls') || normalized.startsWith('ssl')
+      || ['servername','rejectunauthorized','checkserveridentity','ca','cert','key','pfx','securecontext','minversion','maxversion'].includes(normalized)) {
+      throw new Error('REDIS_URL must specify its target in the authority and TLS via rediss:// and REDIS_SSL_CA, not URL transport overrides.');
+    }
+  }
+  if (requireTls && envFlag('REDIS_ALLOW_PLAINTEXT', env)) {
     throw new Error('REDIS_SSL_REQUIRE_TLS and REDIS_ALLOW_PLAINTEXT are both true; remove one.');
   }
-  if (requireTls && envFlag('REDIS_SSL_INSECURE_SKIP_VERIFY')) {
+  if (requireTls && envFlag('REDIS_SSL_INSECURE_SKIP_VERIFY', env)) {
     throw new Error('REDIS_SSL_REQUIRE_TLS and REDIS_SSL_INSECURE_SKIP_VERIFY are both true; remove one.');
   }
 
@@ -62,8 +80,8 @@ function getRedisTlsOptions(redisUrl = process.env.REDIS_URL, nodeEnv = process.
     if (requireTls) {
       throw new Error('REDIS_URL uses redis:// but REDIS_SSL_REQUIRE_TLS=true. Use rediss:// with REDIS_SSL_CA or REDIS_SSL_CA_PATH.');
     }
-    if (nodeEnv === 'production' && !isPrivateDatabaseHost(parsed.hostname)
-      && !envFlag('REDIS_ALLOW_PLAINTEXT')) {
+    if ((nodeEnv || 'production') === 'production' && !isPrivateDatabaseHost(parsed.hostname)
+      && !envFlag('REDIS_ALLOW_PLAINTEXT', env)) {
       throw new Error(
         'REDIS_URL uses plaintext redis:// to a public host in production. '
         + 'Use rediss:// with REDIS_SSL_CA, or set REDIS_ALLOW_PLAINTEXT=true explicitly.',
@@ -72,12 +90,12 @@ function getRedisTlsOptions(redisUrl = process.env.REDIS_URL, nodeEnv = process.
     return {};
   }
 
-  const tls = { rejectUnauthorized: !envFlag('REDIS_SSL_INSECURE_SKIP_VERIFY') };
+  const tls = { rejectUnauthorized: !envFlag('REDIS_SSL_INSECURE_SKIP_VERIFY', env) };
   const hostname = String(parsed.hostname || '').replace(/^\[|\]$/g, '');
-  if (hostname && !/^[\d.]+$/.test(hostname) && !hostname.includes(':')) {
+  if (hostname && !net.isIP(hostname)) {
     tls.servername = hostname;
   }
-  const { ca, source } = readRedisCa();
+  const { ca, source } = readRedisCa(env);
   if (ca) {
     validateCaBundle(ca, source);
     tls.ca = ca;
@@ -86,14 +104,14 @@ function getRedisTlsOptions(redisUrl = process.env.REDIS_URL, nodeEnv = process.
 }
 
 /** Secret-free posture summary for the TLS gate script. */
-function describeRedisTlsPosture(redisUrl = process.env.REDIS_URL, nodeEnv = process.env.NODE_ENV) {
+function describeRedisTlsPosture(redisUrl = process.env.REDIS_URL, nodeEnv = process.env.NODE_ENV, env = process.env) {
   const value = String(redisUrl || '').trim();
   if (!value) return { configured: false, mode: 'unconfigured' };
   const parsed = (() => {
     try { return new URL(value); } catch { return null; }
   })();
-  const options = getRedisTlsOptions(value, nodeEnv);
-  const { ca } = readRedisCa();
+  const options = getRedisTlsOptions(value, nodeEnv, env);
+  const { ca } = readRedisCa(env);
   return {
     configured: true,
     host: parsed?.hostname || '(unparseable)',
@@ -104,9 +122,9 @@ function describeRedisTlsPosture(redisUrl = process.env.REDIS_URL, nodeEnv = pro
       : 'plaintext',
     caConfigured: Boolean(ca),
     caExpiresAt: ca ? validateCaBundle(ca, 'REDIS_SSL_CA') : [],
-    requireTls: envFlag('REDIS_SSL_REQUIRE_TLS'),
-    allowPlaintext: envFlag('REDIS_ALLOW_PLAINTEXT'),
-    skipVerify: envFlag('REDIS_SSL_INSECURE_SKIP_VERIFY'),
+    requireTls: envFlag('REDIS_SSL_REQUIRE_TLS', env),
+    allowPlaintext: envFlag('REDIS_ALLOW_PLAINTEXT', env),
+    skipVerify: envFlag('REDIS_SSL_INSECURE_SKIP_VERIFY', env),
   };
 }
 
