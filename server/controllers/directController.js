@@ -124,6 +124,23 @@ function normalizeInteger(value) {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
+// Saved locations use BIGSERIAL. Keep exact decimal identifiers rather
+// than rounding through Number.parseInt and targeting an adjacent row.
+// Accept ordinary signed/zero-padded decimal strings as before, but do
+// not turn a present invalid identifier into a new location INSERT.
+function exactDirectLocationId(value) {
+  if (typeof value === 'number' && !Number.isSafeInteger(value)) return null;
+  if (typeof value !== 'number' && typeof value !== 'string') return null;
+  const text = String(value).trim();
+  if (!/^[+-]?\d+$/.test(text)) return null;
+  const negative = text.startsWith('-');
+  const digits = text.replace(/^[+-]/, '').replace(/^0+/, '');
+  if (!digits || digits.length > 19) return null;
+  const id = BigInt((negative ? '-' : '') + digits);
+  if (id < -(1n << 63n) || id > (1n << 63n) - 1n) return null;
+  return id.toString();
+}
+
 function normalizeTimestamp(value) {
   if (!value) return null;
   const date = new Date(value);
@@ -1038,7 +1055,12 @@ exports.saveLocation = async (req, res) => {
   const countryCode = cleanText(req.body.country_code || req.body.countryCode || 'US', 2).toUpperCase() || 'US';
   const notes = cleanText(req.body.notes, 2000);
   const isDefault = req.body.is_default === true || req.body.isDefault === true || req.body.is_default === 'true' || req.body.isDefault === 'true';
-  const locationId = normalizeInteger(req.params.locationId || req.body.locationId || req.body.location_id);
+  const inputId = [req.params.locationId, req.body.locationId, req.body.location_id]
+    .find((value) => value !== undefined && value !== null && value !== '');
+  const locationId = inputId === undefined ? null : exactDirectLocationId(inputId);
+  if (inputId !== undefined && !locationId) {
+    return res.status(400).json({ error: 'Valid location ID is required' });
+  }
 
   if (!label || !addressLine1 || !city) {
     return res.status(400).json({ error: 'Label, address, and city are required' });
@@ -1123,7 +1145,7 @@ exports.saveLocation = async (req, res) => {
 };
 
 exports.deleteLocation = async (req, res) => {
-  const locationId = normalizeInteger(req.params.locationId);
+  const locationId = exactDirectLocationId(req.params.locationId);
   if (!locationId) {
     return res.status(400).json({ error: 'Valid location ID is required' });
   }
