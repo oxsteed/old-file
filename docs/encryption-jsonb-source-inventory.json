@@ -1,7 +1,7 @@
 {
-  "generatedFromCommit": "c120ca77ea25f4282f35b6da0b6216064774431f",
+  "generatedFromCommit": "60a649cf599bcacffd3d527d5d89c391d2dec375",
   "scope": "Static server source only; no production data. Table and column co-occurrence is deliberately conservative, not proven SQL read/write. Table-only SQL can include wildcard or dynamic operations; lack of a static candidate never proves absence.",
-  "sourceFiles": 2228,
+  "sourceFiles": 2236,
   "fields": 553,
   "byKeyPathStatus": {
     "unclassified-pending-jsonb-phase": 551,
@@ -5126,6 +5126,7 @@
         "controllers/localDeliveryProofController.js",
         "realtime/chatNamespace.js",
         "scripts/verify-local-delivery.js",
+        "security/deliveryStopAddressEncryption.js",
         "services/deliveryDelayEscalationService.js",
         "services/deliveryDriverShiftService.js",
         "services/deliveryEtaService.js",
@@ -5171,6 +5172,7 @@
         "controllers/localDeliveryItemPhotoController.js",
         "controllers/localDeliveryProofController.js",
         "realtime/chatNamespace.js",
+        "security/deliveryStopAddressEncryption.js",
         "services/deliveryDelayEscalationService.js",
         "services/deliveryDriverShiftService.js",
         "services/deliveryEtaService.js",
