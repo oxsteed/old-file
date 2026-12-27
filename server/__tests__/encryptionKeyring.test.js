@@ -31,6 +31,41 @@ describe('v2 envelope keyring (bootstrap-derived DEKs)', () => {
       expect.objectContaining({ format: 'v2', keyId: 'tax-bootstrap-1', wellFormed: true }));
   });
 
+  test('rejects truncated tags and noncanonical segment encodings before decrypting', () => {
+    const blob = keyring.encryptValue('synthetic fixture', CTX, env);
+    const parts = blob.split('.');
+    const short = [...parts];
+    short[4] = Buffer.from(parts[4], 'base64url').subarray(0, 12).toString('base64url');
+    const padded = [...parts];
+    padded[3] += '=';
+    const junk = [...parts];
+    junk[3] += '!';
+    const badIv = [...parts];
+    badIv[2] = Buffer.alloc(11).toString('base64url');
+    const alternate = [...parts];
+    const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+    alternate[4] = parts[4].slice(0, -1) + alphabet[alphabet.indexOf(parts[4].slice(-1)) + 1];
+    expect(Buffer.from(alternate[4], 'base64url')).toEqual(Buffer.from(parts[4], 'base64url'));
+    for (const malformed of [short, padded, junk, badIv, alternate]) {
+      const value = malformed.join('.');
+      expect(keyring.classifyCiphertext(value)).toEqual(
+        expect.objectContaining({ format: 'v2', wellFormed: false }));
+      expect(() => keyring.decryptValue(value, CTX, env)).toThrow(/Invalid v2 ciphertext format/);
+    }
+    expect(keyring.decryptValue(blob, CTX, env)).toBe('synthetic fixture');
+    const empty = keyring.encryptValue('', CTX, env);
+    expect(keyring.classifyCiphertext(empty).wellFormed).toBe(true);
+    expect(keyring.decryptValue(empty, CTX, env)).toBe('');
+  });
+
+  test('rejects an odd hexadecimal suffix without treating the legacy envelope as cleartext', () => {
+    const blob = legacyV1('legacy fixture');
+    expect(keyring.classifyCiphertext(blob + 'f').format).toBe('v1');
+    expect(() => keyring.decryptValue(blob + 'f', CTX, env)).toThrow(/Invalid v1 ciphertext format/);
+    expect(keyring.decryptValue(blob, CTX, env)).toBe('legacy fixture');
+    expect(keyring.decryptValue(legacyV1(''), CTX, env)).toBe('');
+  });
+
   test('random IV: same plaintext encrypts differently', () => {
     expect(keyring.encryptValue('x', CTX, env)).not.toBe(keyring.encryptValue('x', CTX, env));
   });
@@ -117,6 +152,29 @@ describe('explicit wrapped keyring and rotation off ENCRYPTION_KEY', () => {
     expect(() => keyring.loadKeyring({
       OXSTEED_KEK: newKekHex, OXSTEED_DEK_KEYRING: JSON.stringify(entries),
     })).toThrow(/no active key for purpose messaging/);
+  });
+
+  test('wrapped DEKs require exactly 96-bit IV, 32-byte ciphertext and full 128-bit tag', () => {
+    const kek = 'b'.repeat(64);
+    const entries = keyring.generateExplicitKeyring({ newKekHex: kek, version: '2026a' });
+    const parts = entries[0].wrapped.split('.');
+    const short = [...parts];
+    short[3] = Buffer.from(parts[3], 'base64url').subarray(0, 12).toString('base64url');
+    const padded = [...parts];
+    padded[2] += '=';
+    const shortCipher = [...parts];
+    shortCipher[2] = Buffer.alloc(31).toString('base64url');
+    const badIv = [...parts];
+    badIv[1] = Buffer.alloc(13).toString('base64url');
+    for (const malformed of [short, padded, shortCipher, badIv]) {
+      const tampered = [{ ...entries[0], wrapped: malformed.join('.') }, ...entries.slice(1)];
+      expect(() => keyring.loadKeyring({
+        OXSTEED_KEK: kek, OXSTEED_DEK_KEYRING: JSON.stringify(tampered),
+      })).toThrow(/invalid format/);
+    }
+    expect(keyring.loadKeyring({
+      OXSTEED_KEK: kek, OXSTEED_DEK_KEYRING: JSON.stringify(entries),
+    }).mode).toBe('explicit-wrapped');
   });
 
   test('wrong KEK cannot unwrap DEKs', () => {

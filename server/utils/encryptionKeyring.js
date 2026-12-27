@@ -37,7 +37,27 @@ const KEY_ID_PATTERN = /^[a-z][a-z0-9-]{1,63}$/;
 const V1_PATTERN = /^[0-9a-fA-F]{32}:[0-9a-fA-F]{32}:[0-9a-fA-F]*$/;
 
 function b64url(buf) { return Buffer.from(buf).toString('base64url'); }
-function fromB64url(s) { return Buffer.from(String(s), 'base64url'); }
+// Node's base64url decoder tolerates padding, alternate alphabets, junk,
+// and noncanonical trailing bits. The persisted format is canonical and
+// authentication must use the full 128-bit tag emitted by every writer.
+function canonicalSegment(value, expectedBytes, { allowEmpty = false } = {}) {
+  if (typeof value !== 'string' || (!allowEmpty && !value.length)
+      || !/^[A-Za-z0-9_-]*$/.test(value)) return null;
+  const decoded = Buffer.from(value, 'base64url');
+  if (b64url(decoded) !== value
+      || (expectedBytes !== undefined && decoded.length !== expectedBytes)) return null;
+  return decoded;
+}
+
+function parseV2(value) {
+  if (typeof value !== 'string') return null;
+  const parts = value.split('.');
+  if (parts.length !== 5 || parts[0] !== 'v2' || !KEY_ID_PATTERN.test(parts[1])) return null;
+  const iv = canonicalSegment(parts[2], 12);
+  const ciphertext = canonicalSegment(parts[3], undefined, { allowEmpty: true });
+  const tag = canonicalSegment(parts[4], 16);
+  return iv && ciphertext && tag ? { keyId: parts[1], iv, ciphertext, tag } : null;
+}
 
 function parseHexKey(name, value) {
   if (!/^[0-9a-fA-F]{64}$/.test(String(value || '').trim())) {
@@ -75,14 +95,17 @@ function wrapDek(kek, keyId, purpose, dek) {
   return `w1.${b64url(iv)}.${b64url(ct)}.${b64url(cipher.getAuthTag())}`;
 }
 function unwrapDek(kek, keyId, purpose, wrapped) {
-  const parts = String(wrapped || '').split('.');
-  if (parts.length !== 4 || parts[0] !== 'w1') {
+  const parts = typeof wrapped === 'string' ? wrapped.split('.') : [];
+  const iv = canonicalSegment(parts[1], 12);
+  const ciphertext = canonicalSegment(parts[2], 32);
+  const tag = canonicalSegment(parts[3], 16);
+  if (parts.length !== 4 || parts[0] !== 'w1' || !iv || !ciphertext || !tag) {
     throw new Error(`Wrapped DEK for key ${keyId} has an invalid format`);
   }
-  const decipher = crypto.createDecipheriv('aes-256-gcm', kek, fromB64url(parts[1]));
+  const decipher = crypto.createDecipheriv('aes-256-gcm', kek, iv, { authTagLength: 16 });
   decipher.setAAD(Buffer.from(`oxsteed-dek-wrap|${keyId}|${purpose}`, 'utf8'));
-  decipher.setAuthTag(fromB64url(parts[3]));
-  const dek = Buffer.concat([decipher.update(fromB64url(parts[2])), decipher.final()]);
+  decipher.setAuthTag(tag);
+  const dek = Buffer.concat([decipher.update(ciphertext), decipher.final()]);
   if (dek.length !== 32) throw new Error(`Wrapped DEK for key ${keyId} did not unwrap to 32 bytes`);
   return dek;
 }
@@ -219,7 +242,11 @@ function classifyCiphertext(value) {
   if (typeof value !== 'string' || value.length === 0) return { format: 'empty' };
   if (value.startsWith('v2.')) {
     const parts = value.split('.');
-    return { format: 'v2', keyId: parts[1] || null, wellFormed: parts.length === 5 };
+    return {
+      format: 'v2',
+      keyId: KEY_ID_PATTERN.test(parts[1] || '') ? parts[1] : null,
+      wellFormed: Boolean(parseV2(value)),
+    };
   }
   if (V1_PATTERN.test(value)) return { format: 'v1' };
   return { format: 'unknown' };
@@ -227,26 +254,30 @@ function classifyCiphertext(value) {
 
 function decryptWithKeyring(ring, ciphertext, context, env = process.env) {
   const ctx = normalizeContext(context);
-  const info = classifyCiphertext(ciphertext);
-  if (info.format === 'v2') {
-    const parts = ciphertext.split('.');
-    if (parts.length !== 5) throw new Error('Invalid v2 ciphertext format');
-    const entry = ring.keys.get(parts[1]);
+  if (typeof ciphertext === 'string' && ciphertext.startsWith('v2.')) {
+    // Preserve the v2 discriminator even if the encoding is malformed;
+    // legacy dual-read callers must never fall back to plaintext.
+    const parsed = parseV2(ciphertext);
+    if (!parsed) throw new Error('Invalid v2 ciphertext format');
+    const entry = ring.keys.get(parsed.keyId);
     if (!entry) {
       // Fail closed: a blob naming an unknown keyId is never guessed at.
-      throw new Error(`Unknown encryption keyId ${parts[1]}; refusing to decrypt`);
+      throw new Error(`Unknown encryption keyId ${parsed.keyId}; refusing to decrypt`);
     }
     if (entry.purpose !== ctx.purpose) {
-      throw new Error(`Encryption key ${parts[1]} belongs to purpose ${entry.purpose}, not ${ctx.purpose}`);
+      throw new Error(`Encryption key ${parsed.keyId} belongs to purpose ${entry.purpose}, not ${ctx.purpose}`);
     }
-    const decipher = crypto.createDecipheriv('aes-256-gcm', entry.dek, fromB64url(parts[2]));
+    const decipher = crypto.createDecipheriv('aes-256-gcm', entry.dek, parsed.iv, { authTagLength: 16 });
     decipher.setAAD(aadFor(ctx));
-    decipher.setAuthTag(fromB64url(parts[4]));
-    return Buffer.concat([decipher.update(fromB64url(parts[3])), decipher.final()]).toString('utf8');
+    decipher.setAuthTag(parsed.tag);
+    return Buffer.concat([decipher.update(parsed.ciphertext), decipher.final()]).toString('utf8');
   }
-  if (info.format === 'v1') {
+  if (classifyCiphertext(ciphertext).format === 'v1') {
     const [ivHex, tagHex, ctHex] = ciphertext.split(':');
-    const decipher = crypto.createDecipheriv('aes-256-gcm', legacyKeyFromEnv(env), Buffer.from(ivHex, 'hex'));
+    // Buffer.from(hex) truncates an unmatched trailing nibble. Keep the
+    // recognized legacy envelope classified as ciphertext but reject it.
+    if (ctHex.length % 2 !== 0) throw new Error('Invalid v1 ciphertext format');
+    const decipher = crypto.createDecipheriv('aes-256-gcm', legacyKeyFromEnv(env), Buffer.from(ivHex, 'hex'), { authTagLength: 16 });
     decipher.setAuthTag(Buffer.from(tagHex, 'hex'));
     return Buffer.concat([decipher.update(Buffer.from(ctHex, 'hex')), decipher.final()]).toString('utf8');
   }

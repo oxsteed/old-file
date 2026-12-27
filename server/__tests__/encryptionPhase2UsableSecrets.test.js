@@ -30,6 +30,15 @@ describe('usable secret field encryption', () => {
     expect(() => decryptCcpaContent(stored, 'user-2')).toThrow();
   });
 
+  test('malformed encrypted CCPA content must never fall through to legacy plaintext', () => {
+    const content = '{"syntheticFixture":true}';
+    const parts = encryptCcpaContent(content, 'user-1').split('.');
+    parts[4] = Buffer.from(parts[4], 'base64url').subarray(0, 12).toString('base64url');
+    expect(() => decryptCcpaContent(parts.join('.'), 'user-1')).toThrow(/Invalid v2 ciphertext format/);
+    expect(() => decryptCcpaContent('v2.invalid', 'user-1')).toThrow(/Invalid v2 ciphertext format/);
+    expect(decryptCcpaContent(content, 'user-1')).toBe(content);
+  });
+
   test('legacy plaintext CCPA content dual-reads until swept', () => {
     expect(decryptCcpaContent('{"a":1}', 'user-1')).toBe('{"a":1}');
   });
