@@ -7140,6 +7140,7 @@
     }
   },
   "businessHub": {
+    "invoiceAmountsLocked": "Item dan total tidak dapat diubah setelah faktur dikirim.",
     "financialAmountUnavailable": "Mata uang atau jumlah tidak dapat diverifikasi. Segarkan sebelum membuat perubahan.",
     "procurement": {
       "title": "Pengadaan",

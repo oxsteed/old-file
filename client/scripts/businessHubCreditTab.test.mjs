@@ -35,9 +35,9 @@ test('a failed top-up history load shows an error, not the empty state', () => {
   assert.notEqual(start, -1, 'BusinessCreditFundingTab not found');
   const end = source.indexOf('</section>', start);
   const fn = source.slice(start, end === -1 ? start + 4000 : end);
-  // The catch records the failure instead of silently emptying history.
-  assert.match(fn, /historyError/, 'no history error state in the funding tab');
-  assert.match(fn, /\.catch\(\(\) => \{[^}]*setHistoryError\(true\)/, 'history load failure does not set the error state');
+  // The scoped resource distinguishes errors from genuinely empty rows.
+  assert.match(fn, /useWorkspaceResource/, 'no scoped history resource');
+  assert.match(fn, /historyError = resource\.status !== 'ready' && !historyLoading/, 'history load failure does not set the error state');
   // The render prefers the error branch over the empty state.
   assert.match(fn, /historyError \?/, 'no history-error render branch');
   assert.match(fn, /creditHistoryLoadFailed/, 'history error branch has no localized message');

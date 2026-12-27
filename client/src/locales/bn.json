@@ -7140,6 +7140,7 @@
     }
   },
   "businessHub": {
+    "invoiceAmountsLocked": "ইনভয়েস পাঠানোর পর লাইন আইটেম ও মোট পরিমাণ পরিবর্তন করা যায় না।",
     "financialAmountUnavailable": "মুদ্রা বা পরিমাণ যাচাই করা যায়নি। পরিবর্তন করার আগে রিফ্রেশ করুন।",
     "procurement": {
       "title": "ক্রয়",
