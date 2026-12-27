@@ -1,7 +1,7 @@
 {
-  "generatedFromCommit": "69b5152256d8a09524c6de2be7129aba509743e6",
+  "generatedFromCommit": "c120ca77ea25f4282f35b6da0b6216064774431f",
   "scope": "Static server source only; no production data. Table and column co-occurrence is deliberately conservative, not proven SQL read/write. Table-only SQL can include wildcard or dynamic operations; lack of a static candidate never proves absence.",
-  "sourceFiles": 2221,
+  "sourceFiles": 2228,
   "fields": 553,
   "byKeyPathStatus": {
     "unclassified-pending-jsonb-phase": 551,
@@ -1670,6 +1670,7 @@
         "scripts/verify-oxsteed-credit.js",
         "security/businessMemberWage.js",
         "security/businessMemberWageMaintenance.js",
+        "security/restaurantLocationRateEncryption.js",
         "services/access/accessAreas.js",
         "services/access/accessService.js",
         "services/access/backfill.js",
@@ -2107,10 +2108,13 @@
       "protection": "plaintext-justified",
       "keyPathStatus": "unclassified-pending-jsonb-phase",
       "literalMentionFiles": [
-        "security/dataClassification.js"
+        "security/dataClassification.js",
+        "security/shiftVersionWageProof.js"
       ],
       "possibleSqlWriteFiles": [],
-      "possibleSqlReadFiles": [],
+      "possibleSqlReadFiles": [
+        "security/shiftVersionWageProof.js"
+      ],
       "tableOnlySqlReviewFiles": [
         "scripts/business-member-wage-sql-check.cjs",
         "services/restaurantPortalSchedulePay.js"
@@ -2366,6 +2370,8 @@
         "scripts/writing-style-guide-strict-sql-check.cjs",
         "security/businessEinCoverage.js",
         "security/businessEinSuccessor.js",
+        "security/logisticsRecordAddressEncryption.js",
+        "security/shiftVersionWageProof.js",
         "services/access/accessAreas.js",
         "services/access/accessService.js",
         "services/access/backfill.js",
@@ -2647,6 +2653,8 @@
         "scripts/writing-style-guide-strict-sql-check.cjs",
         "security/businessEinCoverage.js",
         "security/businessEinSuccessor.js",
+        "security/logisticsRecordAddressEncryption.js",
+        "security/shiftVersionWageProof.js",
         "services/access/accessAreas.js",
         "services/access/accessService.js",
         "services/access/backfill.js",
@@ -3016,6 +3024,8 @@
         "scripts/writing-style-guide-strict-sql-check.cjs",
         "security/businessEinCoverage.js",
         "security/businessEinSuccessor.js",
+        "security/logisticsRecordAddressEncryption.js",
+        "security/shiftVersionWageProof.js",
         "services/access/accessAreas.js",
         "services/access/accessService.js",
         "services/access/backfill.js",
@@ -7013,6 +7023,8 @@
         "scripts/verify-credit-performance.js",
         "scripts/verify-oxsteed-credit.js",
         "scripts/verify-restaurant-screen-sync.cjs",
+        "security/restaurantLocationRateEncryption.js",
+        "security/shiftVersionWageProof.js",
         "services/abandonedRecoveryWorker.js",
         "services/access/accessAreas.js",
         "services/access/accessService.js",
@@ -7235,6 +7247,8 @@
         "scripts/verify-oxsteed-credit.js",
         "scripts/verify-restaurant-screen-sync.cjs",
         "scripts/verifyRestaurantStoreMenu.js",
+        "security/restaurantLocationRateEncryption.js",
+        "security/shiftVersionWageProof.js",
         "services/abandonedRecoveryWorker.js",
         "services/access/activation.js",
         "services/access/featureRegistry.js",
@@ -14146,6 +14160,8 @@
         "scripts/business-member-wage-sql-check.cjs",
         "scripts/credit-isolated-kiosk.js",
         "scripts/verify-restaurant-screen-sync.cjs",
+        "security/restaurantLocationRateEncryption.js",
+        "security/shiftVersionWageProof.js",
         "services/access/accessService.js",
         "services/access/financeStanding.js",
         "services/businessAuditLog.js",
