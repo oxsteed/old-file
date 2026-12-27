@@ -29,7 +29,7 @@ const { latestFreshAuthEvent, FRESH_AUTH_TTL_MINUTES } = require('../middleware/
 const adminAccountRequestService = require('../services/adminAccountRequestService');
 const metricsRegistry = require('../analytics/metricsRegistry');
 const { generateUserId, userContactColumns } = require('../security/contactFields');
-const { finishUserContactSuccessorWrite } = require('../security/userContactSuccessor');
+const { finishUserContactSuccessorWrite, runUserContactSourceWrite } = require('../security/userContactSuccessor');
 
 // Each admin report retains its existing row scope; erased/deleted actor
 // identities are redacted rather than guessed from a tombstone address.
@@ -1740,7 +1740,8 @@ exports.createUser = async (req, res) => {
     const membershipTier      = isHelper ? 'tier1' : null;
 
     const contact = userContactColumns(generateUserId(), { email: normalizedEmail });
-    const { rows } = await db.query(`
+    const { rows } = await runUserContactSourceWrite(db, async client => {
+      const result = await client.query(`
       INSERT INTO users (first_name, last_name, email, password_hash, role,
                          is_active, email_verified,
                          onboarding_completed, onboarding_status,
@@ -1755,6 +1756,9 @@ exports.createUser = async (req, res) => {
     `, [first_name.trim(), last_name.trim(), contact.email, passwordHash, role,
         onboardingCompleted, onboardingStatus, membershipTier,
         contact.id, contact.email_encrypted, contact.email_blind_index]);
+      await finishUserContactSuccessorWrite(client, contact, result.rows[0]?.id);
+      return result;
+    }, 'admin_direct_create_contact');
 
     // For helper accounts, ensure a helper_profiles row exists so that
     // toggleListing (and any other helper-profile queries) never return 404.

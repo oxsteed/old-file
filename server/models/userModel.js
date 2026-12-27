@@ -6,6 +6,7 @@ const { TERMS_CONFIG } = require('../constants/termsConfig');
 const { hashIP } = require('../utils/encryption');
 const { issueBearerToken, bearerTokenCandidates } = require('../security/bearerTokens');
 const { generateUserId, userContactColumns } = require('../security/contactFields');
+const { finishUserContactSuccessorWrite, runUserContactSourceWrite } = require('../security/userContactSuccessor');
 
 const { withTransaction } = require('../utils/transaction');
 
@@ -146,7 +147,8 @@ exports.create = async ({
   // D-3100: plaintext, ciphertext and blind indexes from one helper.
   const contact = userContactColumns(generateUserId(), { email, phone: phone ?? null });
 
-  const { rows } = await db.query(
+  const { rows } = await runUserContactSourceWrite(db, async client => {
+    const result = await client.query(
     `INSERT INTO users (
        email, password_hash, first_name, last_name,
        role, phone, last_known_ip_hash,
@@ -176,6 +178,9 @@ exports.create = async ({
       contact.phone_encrypted,
     ]
   );
+    await finishUserContactSuccessorWrite(client, contact, result.rows[0]?.id);
+    return result;
+  }, 'user_model_create_contact');
 
   const user = contactRead.hydrate(rows[0], ['email']);
 

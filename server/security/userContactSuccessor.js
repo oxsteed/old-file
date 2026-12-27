@@ -10,6 +10,7 @@ const activation = require('./userContactSuccessorActivation');
 const generation = require('./blindIndexGeneration');
 const keyring = require('../utils/encryptionKeyring');
 const { normalizeEmail, normalizePhone } = require('./contactFields');
+const { withTransaction } = require('../utils/transaction');
 
 const VERSION = 'users-contact-successor-proof-v1';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -321,6 +322,15 @@ async function insertMissingSynthetic(pool,row,ctx,expected) {
 // Hook called immediately after a reviewed canonical write, on its existing
 // transaction client. There is deliberately no operational proof provider,
 // environment switch or runtime candidate context in this bounded release.
+// Existing autocommit source writers use a deliberately narrow boundary
+// around their current SQL statement, not subsequent consent, notification
+// or profile effects. The strict legacy reader may already require a
+// transaction; keep that behavior independent of successor enablement.
+function runUserContactSourceWrite(pool, operation, name, { existingTransaction=false }={}) {
+  check(activation.dualWriteEnabled===false,'contact_successor_writer_incomplete');
+  return existingTransaction ? withTransaction(pool,operation,name) : operation(pool);
+}
+
 function finishUserContactSuccessorWrite(client, written, returnedId) {
   if (activation.dualWriteEnabled === false) return;
   throw unavailable('contact_successor_writer_incomplete');
@@ -371,7 +381,7 @@ async function finishSyntheticWrite(client, written, returnedId, ctx, expected) 
 }
 
 module.exports=Object.freeze({
-  verifyUserContactSuccessor, applyUserContactSuccessor, finishUserContactSuccessorWrite,
+  verifyUserContactSuccessor, applyUserContactSuccessor, finishUserContactSuccessorWrite, runUserContactSourceWrite,
   ...(process.env.NODE_ENV==='test'?{
     testOnly:Object.freeze({
       selectColumns:SELECT_COLUMNS,

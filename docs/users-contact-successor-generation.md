@@ -268,3 +268,67 @@ thirteen points until each is tested in the exact successor-active
 candidate and the outstanding eight paths are resolved. No successor
 write, production read, sweep, key provisioning, root change,
 plaintext retirement, or activation is included in this checkpoint.
+
+## Narrow autocommit boundaries (third source-disabled checkpoint)
+
+Four of the eight outstanding canonical call sites now have a
+source-disabled single-write boundary, for **17 of 21 total staged
+canonical helper sites**. The centrally named
+`runUserContactSourceWrite(pool, operation, name, options)` calls the
+same pool operation when source-OFF; no connection acquisition,
+BEGIN, query, or successor generation is added. An existing strict
+contact-read transaction is preserved by its independent option.
+Changing the literal dual-write flag alone still fails closed before
+the source statement; a real proof provider and full source enablement
+are not present. Synthetic fixture tests inject the real
+`withTransaction` and existing post-write test-only hook, never a
+production setting.
+
+- Ordinary user model creation: source INSERT and future candidate
+  are inside the narrow boundary. Password hashing/token generation
+  remains before it; existing two consent operations and helper
+  profile creation remain after it. A candidate failure rolls back
+  the user and creates neither consent nor profile. An unrelated
+  later consent failure still leaves the committed user (and its
+  valid staged candidate), matching the existing source boundary;
+  this does not fix or obscure the separate historical partial
+  registration consent behavior.
+- Helper onboarding phone: same role/capability SQL predicate,
+  exact existing row count, no candidate on zero changed rows.
+  Candidate failure prevents later profile upsert and false success;
+  its historical post-source profile operation remains separate.
+- Direct super-admin creation: same duplicate pre-check, role
+  validation, canonical INSERT and existing email uniqueness; only
+  the INSERT and future candidate share the narrow boundary.
+  Existing helper profile creation and best-effort audit remain
+  postcommit. No external provider is pulled into the transaction.
+- Self-admin profile: uses the new narrow boundary only when
+  canonical phone is actually assigned. Existing strict-read
+  transaction mode remains independent. The existing no-row contract,
+  own-ID scope and omitted-phone behavior stay unchanged.
+
+Disposable PGlite tests execute all four actual entrypoints, with
+the real transaction utility unmocked. They verify source-OFF no
+candidate query or transaction for legacy writes, success, rollback,
+role/duplicate/self scope, omitted phone, independent consent failure
+semantics and preservation of prior candidate after proof failure.
+
+Four call sites remain explicitly blocked for further transactional
+review, not silently considered covered: general SMS verification,
+admin challenge verification, retained admin lifecycle restoration,
+and the legacy missing-only sweeper. The first two currently consume
+challenge state before canonical source write; merely wrapping their
+existing successful UPDATE would strand challenges, and wrapping
+all failures would undo invalid-attempt/expiry accounting. They
+require a locked challenge success path, exact CAS, committed
+failure accounting, and explicit replay/expiry tests. Restoration
+must stage only after guarded reinstatement (not while deleted) and
+must account for the independent source-disabled strict-read
+activation; legacy restore currently does not authenticate retained
+contacts. The legacy sweeper may overwrite stale present components
+when another component is missing and cannot prove historic roots;
+do not turn it into a rotation tool or new owner sweep. Its
+successor-ready source path requires strict current-root provenance
+and independently reviewed scope/lock/CAS rules. Erasure remains
+key-independent. All production gates remain off and the coverage
+flag remains false.

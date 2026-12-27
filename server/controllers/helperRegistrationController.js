@@ -16,7 +16,7 @@ const w9AddressEncryption = require('../security/w9AddressEncryption');
 const { issueBearerToken, bearerTokenCandidates } = require('../security/bearerTokens');
 const { blindIndex } = require('../utils/blindIndex');
 const { generateUserId, userContactColumns } = require('../security/contactFields');
-const { finishUserContactSuccessorWrite } = require('../security/userContactSuccessor');
+const { finishUserContactSuccessorWrite, runUserContactSourceWrite } = require('../security/userContactSuccessor');
 const { trialDefaults, hasProAccess } = require('../utils/trial');
 const { validate, rules } = require('../utils/validate');
 const { assertRegistrationsOpen } = require('../middleware/maintenanceGate'); // Review P3-7-F07
@@ -603,7 +603,8 @@ async function submitOnboardingProfile(req, res) {
 
     // Update contact fields on users table (no bio/skills - those live in helper_profiles)
     const contact = userContactColumns(userId, { phone });
-    const { rowCount } = await pool.query(`
+    const { rowCount } = await runUserContactSourceWrite(pool, async client => {
+      const result = await client.query(`
       UPDATE users SET
         phone             = $1,
         phone_encrypted   = $7,
@@ -618,6 +619,9 @@ async function submitOnboardingProfile(req, res) {
       WHERE id = $5 AND (role = 'helper' OR $6::boolean)
     `, [contact.phone, city, state, zip_code, userId, approved,
         contact.phone_encrypted, contact.phone_blind_index]);
+      if (result.rowCount === 1) await finishUserContactSuccessorWrite(client, contact, userId);
+      return result;
+    }, 'helper_onboarding_contact');
     if (!rowCount) return res.status(404).json({ error: 'Helper not found' });
 
     // Upsert bio and location into helper_profiles
