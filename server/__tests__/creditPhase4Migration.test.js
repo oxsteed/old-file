@@ -141,6 +141,7 @@ describe('chat participant resolution', () => {
       CREDIT_CURRENCY: 'USD',
     }));
     jest.doMock('../services/chatThreadAccess', () => ({
+      conversationParticipantSql: jest.requireActual('../services/chatThreadAccess').conversationParticipantSql,
       assertConversationParticipant: jest.fn(),
       assertGuestInquiryAccess: jest.fn(),
       assertBusinessAccess: jest.fn(),

@@ -5,6 +5,8 @@ const request = require('supertest');
 const { mockQuery, resetMocks } = require('./setup');
 
 jest.mock('../services/chatThreadAccess', () => ({
+  // Keep the shared SQL predicate real; only route membership calls are stubbed.
+  conversationParticipantSql: jest.requireActual('../services/chatThreadAccess').conversationParticipantSql,
   assertConversationParticipant: jest.fn().mockResolvedValue({
     id: 'conversation-1',
     customer_id: 'customer-1',
