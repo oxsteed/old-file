@@ -1,3 +1,4 @@
+const guestMessageEncryption = require('../security/guestProfileMessageEncryption');
 const router = require('express').Router();
 const {
   chatMessage,
@@ -170,15 +171,17 @@ router.get('/sessions/guest/messages', chatLimiter, optionalAuth, async (req, re
   try {
     const session = req.guestSession;
     if (!session) return res.status(401).json({ error: 'Verified guest session required', code: 'auth_error' });
+    const strict = guestMessageEncryption.READ_GUEST_PROFILE_MESSAGES;
+    const fields = ['id','sender_type','sender_name','message','created_at'];
     const { rows } = await pool.query(
-      `SELECT id, sender_type, sender_name, message, created_at
+      `SELECT ${guestMessageEncryption.projection(fields,strict)}
          FROM guest_profile_chat_messages
         WHERE session_id = $1
         ORDER BY created_at ASC
         LIMIT 500`,
       [session.id],
     );
-    res.json(rows.map((row) => ({
+    res.json(guestMessageEncryption.presentRows(rows,fields,session.id,strict).map((row) => ({
       id: String(row.id),
       itemType: 'message',
       authorType: row.sender_type === 'guest' ? 'user' : 'helper_human',

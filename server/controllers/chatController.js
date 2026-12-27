@@ -1,3 +1,4 @@
+const guestMessageEncryption = require('../security/guestProfileMessageEncryption');
 const { SUPPORT_PROMPT, FINANCIAL_GUIDE, HANDOFF_MARKER, GUIDE_REVISION, buildSupportPrompt } = require('../services/assistantGuide');
 const logger        = require('../utils/logger');
 const { ROLES }     = require('../constants/roles');
@@ -1099,16 +1100,7 @@ exports.profileChatMessage = async (req, res, next) => {
       const content = String(lastMsg.content || '').trim().slice(0, 2000);
       if (!content) throw new AppError('Empty message', 400, 'validation_failed', { content: 'Message cannot be empty' });
 
-      const insertedGuestMessage = await pool.query(
-        `INSERT INTO guest_profile_chat_messages
-         (session_id, sender_type, sender_name, message, client_message_id)
-         VALUES ($1, 'guest', $2, $3, $4)
-         ON CONFLICT (session_id, client_message_id)
-         WHERE client_message_id IS NOT NULL
-         DO NOTHING
-         RETURNING id`,
-        [verifiedGuestSession.id, verifiedGuestSession.guest_name, content, clientMessageId]
-      );
+      const insertedGuestMessage = await guestMessageEncryption.insertGuestMessage(pool, 'guestKeyed', [verifiedGuestSession.id, verifiedGuestSession.guest_name, content, clientMessageId]);
       let guestMessageId = insertedGuestMessage.rows[0]?.id || null;
       const replayed = !guestMessageId && Boolean(clientMessageId);
       if (replayed) {
@@ -1643,8 +1635,10 @@ exports.claimGuestProfileChatSessions = async (req, res, next) => {
       const userEmail = String(user.email || '').trim().toLowerCase();
       if (!userEmail) throw new AppError('Your account needs an email before guest inquiries can be claimed.',400,'missing_email');
       const userName = `${user.first_name || ''} ${user.last_name || ''}`.trim() || 'OxSteed user';
+      const strict = guestMessageEncryption.READ_GUEST_PROFILE_MESSAGES;
+      const inbound = strict ? "(NULLIF(message,'') IS NOT NULL) AS has_legacy_body" : 'message';
       const { rows: sessions } = await client.query(
-        `SELECT id, helper_id, business_id, guest_name, guest_email, message, created_at
+        `SELECT id, helper_id, business_id, guest_name, guest_email, ${inbound}, created_at
            FROM guest_profile_chat_inbound
           WHERE LOWER(guest_email) = $1
             AND claimed_user_id IS NULL
@@ -1721,17 +1715,21 @@ exports.claimGuestProfileChatSessions = async (req, res, next) => {
         }
         if (!conversationId) throw new AppError('Failed to resolve claimed conversation', 500, 'processing_error');
 
-        const { rows: guestMessages } = await client.query(
-          `SELECT sender_type, sender_name, message, created_at
+        const fields = ['sender_type','sender_name','message','created_at'];
+        const { rows } = await client.query(
+          `SELECT ${guestMessageEncryption.projection(fields,strict)}
              FROM guest_profile_chat_messages
             WHERE session_id = $1
             ORDER BY created_at ASC`,
           [session.id]
         );
 
+        const guestMessages = guestMessageEncryption.presentRows(rows,fields,session.id,strict);
+        if (strict && !guestMessages.length && session.has_legacy_body)
+          throw guestMessageEncryption.fail('guest_legacy_inbound_body_unavailable');
         const messagesToClaim = guestMessages.length
           ? guestMessages.filter((msg) => msg.sender_type === 'guest' || msg.sender_type === 'helper')
-          : [{
+          : strict ? [] : [{
               sender_type: 'guest',
               sender_name: session.guest_name,
               message: session.message,
@@ -1976,12 +1974,16 @@ async function broadcastVerifiedLegacySession(sessionId) {
     [sessionId]
   );
   if (!session) return;
-  const { rows: [firstMessage] } = await pool.query(
-    `SELECT message, created_at FROM guest_profile_chat_messages
+  const strict = guestMessageEncryption.READ_GUEST_PROFILE_MESSAGES;
+  const fields = ['message','created_at'];
+  const { rows } = await pool.query(
+    `SELECT ${guestMessageEncryption.projection(fields,strict)} FROM guest_profile_chat_messages
       WHERE session_id = $1 AND sender_type = 'guest'
       ORDER BY created_at ASC, id ASC LIMIT 1`,
     [sessionId]
   );
+  if (strict && rows.some(row => row.sender_type !== 'guest')) throw guestMessageEncryption.fail();
+  const [firstMessage] = guestMessageEncryption.presentRows(rows,fields,sessionId,strict);
   if (!firstMessage) return;
   const createdAt = firstMessage.created_at
     ? new Date(firstMessage.created_at).toISOString()
@@ -2491,15 +2493,7 @@ exports.createMessengerGuestBooking = async (req, res, next) => {
         ? `${marker}\nBooking request: ${serviceName} · ${date} ${start}–${end}`
         : `Booking request: ${serviceName} · ${date} ${start}–${end}`;
       try {
-        const { rows: mirrorRows } = await pool.query(
-          `INSERT INTO guest_profile_chat_messages
-             (session_id, sender_type, sender_name, message, client_message_id)
-           VALUES ($1, 'guest', $2, $3, $4)
-           ON CONFLICT (session_id, client_message_id)
-           WHERE client_message_id IS NOT NULL DO NOTHING
-           RETURNING id`,
-          [verifiedGuestSession.id, guestName || 'Guest', summary, clientRequestId]
-        );
+        const { rows: mirrorRows } = await guestMessageEncryption.insertGuestMessage(pool, 'guestKeyed', [verifiedGuestSession.id, guestName || 'Guest', summary, clientRequestId]);
         const socketPayload = {
           conversationId: null,
           guestInquiry: true,

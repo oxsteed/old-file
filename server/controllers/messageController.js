@@ -1,3 +1,4 @@
+const guestMessageEncryption = require('../security/guestProfileMessageEncryption');
 const pool          = require('../db');
 const archiver      = require('archiver');
 const { recordScan } = require('../services/msgMediaScanRecord');
@@ -371,10 +372,13 @@ const getGuestInquiries = async (req, res) => {
   try {
     const userId = req.user.id;
     const filterBizId = req.query.business_id ? parseInt(req.query.business_id, 10) || null : null;
+    const strict = guestMessageEncryption.READ_GUEST_PROFILE_MESSAGES;
+    const inbound = strict ? "CASE WHEN g.message='' THEN ''::text ELSE NULL::text END AS message, (NULLIF(g.message,'') IS NOT NULL) AS has_legacy_body" : 'g.message';
+    const latestColumns = strict ? 'latest.id AS latest_id, latest.session_id AS latest_session_id, latest.sender_type AS latest_sender_type, latest.client_message_id AS latest_client_message_id, latest.message_encrypted AS latest_message_encrypted, latest.message_encryption_version AS latest_message_encryption_version' : 'COALESCE(latest.message, g.message) AS last_message';
     const result = await pool.query(
-      `SELECT g.id, g.helper_id, g.business_id, g.guest_name, g.guest_email, g.message, g.created_at,
+      `SELECT g.id, g.helper_id, g.business_id, g.guest_name, g.guest_email, ${inbound}, g.created_at,
               g.last_activity_at, cb.business_name AS conversation_business_name,
-              COALESCE(latest.message, g.message) AS last_message,
+              ${latestColumns},
               COALESCE(latest.created_at, g.last_guest_message_at, g.created_at) AS last_message_at,
               EXISTS (SELECT 1 FROM conversation_pins p WHERE p.user_id = $1 AND p.conversation_key = 'guest-' || g.id::text) AS is_pinned,
               EXISTS (SELECT 1 FROM conversation_mutes m WHERE m.user_id = $1 AND m.conversation_key = 'guest-' || g.id::text) AS is_muted,
@@ -390,7 +394,7 @@ const getGuestInquiries = async (req, res) => {
        LEFT JOIN guest_profile_chat_read_cursors read_cursor
          ON read_cursor.session_id = g.id AND read_cursor.reader_id = $1
        LEFT JOIN LATERAL (
-         SELECT gm.message, gm.created_at
+         SELECT ${strict ? guestMessageEncryption.projection(['message','created_at'],true,'gm') : 'gm.message, gm.created_at'}
            FROM guest_profile_chat_messages gm
           WHERE gm.session_id = g.id
           ORDER BY gm.id DESC
@@ -419,7 +423,20 @@ const getGuestInquiries = async (req, res) => {
       [userId, filterBizId],
     );
 
-    res.json(result.rows.map(mapGuestInquiryRow));
+    res.json(result.rows.map(row => {
+      if (strict) {
+        // Legacy inbox DTO includes the separate inbound body. This table
+        // migration cannot authenticate that copy; fail closed until the
+        // dedicated inbound-body family is staged.
+        if (row.has_legacy_body) throw guestMessageEncryption.fail('guest_legacy_inbound_body_unavailable');
+        row.last_message = row.latest_id == null ? '' : guestMessageEncryption.present({
+          id:row.latest_id, session_id:row.latest_session_id, sender_type:row.latest_sender_type,
+          client_message_id:row.latest_client_message_id, message_encrypted:row.latest_message_encrypted,
+          message_encryption_version:row.latest_message_encryption_version,
+        },['message'],row.id,true).message;
+      }
+      return mapGuestInquiryRow(row);
+    }));
   } catch (error) {
     logger.error('Error fetching guest inquiries', { err: error.message });
     res.status(500).json({ error: 'Failed to fetch guest inquiries' });
@@ -2110,7 +2127,7 @@ const getMessageReactions = async (req, res) => {
  */
 async function assertGuestInquiryAccess(userId, inquiryId, action = 'view') {
   const rowRes = await pool.query(
-    `SELECT g.id, g.helper_id, g.business_id, g.guest_name, g.guest_email, g.message, g.created_at,
+    `SELECT g.id, g.helper_id, g.business_id, g.guest_name, g.guest_email, ${guestMessageEncryption.READ_GUEST_PROFILE_MESSAGES ? "NULL::text AS message" : "g.message"}, g.created_at,
             g.guest_verified_at, g.session_status,
             cb.business_name AS conversation_business_name
      FROM guest_profile_chat_inbound g
@@ -2185,8 +2202,10 @@ const getGuestInquiryMessages = async (req, res) => {
     await assertGuestInquiryAccess(userId, inquiryId);
     await markGuestInquiryReadCursor(inquiryId, userId);
 
-    const { rows } = await pool.query(
-      `SELECT id, session_id, sender_type, sender_name, message, attachments, created_at
+    const strict = guestMessageEncryption.READ_GUEST_PROFILE_MESSAGES;
+    const fields = guestMessageEncryption.ATTACHMENT_FIELDS;
+    const result = await pool.query(
+      `SELECT ${guestMessageEncryption.projection(fields,strict)}
        FROM guest_profile_chat_messages
        WHERE session_id = $1
        ORDER BY created_at ASC
@@ -2194,6 +2213,16 @@ const getGuestInquiryMessages = async (req, res) => {
       [inquiryId]
     );
 
+    const rows = guestMessageEncryption.presentRows(result.rows,fields,inquiryId,strict);
+    // Seed remains legacy-only. A missing/corrupt encrypted row never
+    // becomes an unencrypted fallback, and a truly empty session stays empty.
+    if (strict && !rows.length) {
+      const {rows:[seed]} = await pool.query(
+        "SELECT (NULLIF(message,'') IS NOT NULL) AS has_legacy_body FROM guest_profile_chat_inbound WHERE id=$1",
+        [inquiryId]);
+      if (seed?.has_legacy_body) throw guestMessageEncryption.fail('guest_legacy_inbound_body_unavailable');
+      return res.json([]);
+    }
     // Seed with original inbound message when the messages table is empty
     if (!rows.length) {
       const seed = await pool.query(
@@ -2345,27 +2374,19 @@ const replyGuestInquiryMessage = async (req, res) => {
       String(req.user.email || '').split('@')[0] ||
       'Helper';
 
-    const { rows } = await pool.query(
-      `INSERT INTO guest_profile_chat_messages
-         (session_id, sender_type, sender_name, message, attachments, created_at, client_message_id)
-       VALUES ($1, 'helper', $2, $3, $4::jsonb, CURRENT_TIMESTAMP, $5)
-       ON CONFLICT (session_id, client_message_id)
-       WHERE client_message_id IS NOT NULL
-       DO NOTHING
-       RETURNING id, session_id, sender_type, sender_name, message, attachments, created_at`,
-      [inquiryId, senderName, message, JSON.stringify(attachments), clientMessageId]
-    );
+    const { rows } = await guestMessageEncryption.insertGuestMessage(pool, 'helperAttachments', [inquiryId, senderName, message, JSON.stringify(attachments), clientMessageId]);
     let msg = rows[0];
     const replayed = !msg && Boolean(clientMessageId);
     if (replayed) {
       const existing = await pool.query(
-        `SELECT id, session_id, sender_type, sender_name, message, attachments, created_at
+        `SELECT ${guestMessageEncryption.projection(guestMessageEncryption.ATTACHMENT_FIELDS,guestMessageEncryption.READ_GUEST_PROFILE_MESSAGES)}
          FROM guest_profile_chat_messages
          WHERE session_id = $1 AND client_message_id = $2
          LIMIT 1`,
         [inquiryId, clientMessageId]
       );
-      msg = existing.rows[0];
+      msg = guestMessageEncryption.presentRows(existing.rows,guestMessageEncryption.ATTACHMENT_FIELDS,
+        inquiryId,guestMessageEncryption.READ_GUEST_PROFILE_MESSAGES)[0];
       if (!msg) return res.status(409).json({ error: 'Message retry could not be resolved', code: 'idempotency_conflict' });
     }
 

@@ -1,4 +1,5 @@
 'use strict';
+const guestMessageEncryption = require('../security/guestProfileMessageEncryption');
 
 const db = require('../db');
 const logger = require('../utils/logger');
@@ -394,10 +395,15 @@ exports.getGuestInquiry = async (req, res) => {
       return res.status(400).json({ error: normalized.error, code: 'break_glass_reason_required' });
     }
 
+    const strict = guestMessageEncryption.READ_GUEST_PROFILE_MESSAGES;
+    const inboundColumns = strict ? GUEST_INQUIRY_COLUMNS.replace('guest_email, message,',
+      "guest_email, CASE WHEN message='' THEN ''::text ELSE NULL::text END AS message, (NULLIF(message,'') IS NOT NULL) AS has_legacy_body,") : GUEST_INQUIRY_COLUMNS;
     const { rows } = await db
-      .query(`SELECT ${GUEST_INQUIRY_COLUMNS} FROM guest_profile_chat_inbound WHERE id = $1`, [id])
+      .query(`SELECT ${inboundColumns} FROM guest_profile_chat_inbound WHERE id = $1`, [id])
       .catch(() => ({ rows: [] }));
     if (!rows.length) return res.status(404).json({ error: 'Guest inquiry not found.' });
+    if (strict && rows[0].has_legacy_body) throw guestMessageEncryption.fail('guest_legacy_inbound_body_unavailable');
+    if (strict) delete rows[0].has_legacy_body;
 
     await writeBreakGlassLog({
       adminId: req.user.id,
@@ -409,12 +415,13 @@ exports.getGuestInquiry = async (req, res) => {
     const { limit, requestedPage } = parseMessagePage(req);
     // The guest message table may not exist on older schemas; an empty
     // history is returned instead of failing the inquiry read.
+    const fields = ['id','sender_type','sender_name','message AS content','created_at'];
     let paged = { messages: [], total: 0, page: 1 };
     try {
       paged = await pagedMessages({
         countSql: 'SELECT COUNT(*) AS count FROM guest_profile_chat_messages WHERE session_id = $1',
         pageSql: `
-        SELECT id, sender_type, sender_name, message AS content, created_at
+        SELECT ${guestMessageEncryption.projection(fields,strict)}
            FROM guest_profile_chat_messages
           WHERE session_id = $1
           ORDER BY created_at ASC
@@ -423,8 +430,9 @@ exports.getGuestInquiry = async (req, res) => {
         limit,
         requestedPage,
       });
-    } catch { /* missing table: empty history */ }
-    const { messages, total, page } = paged;
+    } catch(error) { if (strict) throw error; /* legacy missing table: empty history */ }
+    const { total, page } = paged;
+    const messages = guestMessageEncryption.presentRows(paged.messages,fields,id,strict);
 
     const [pops, agreements, quotesH, quotesB, paymentRequests] = await Promise.all([
       db
