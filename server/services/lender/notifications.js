@@ -1,4 +1,6 @@
 'use strict';
+const { userContactRead:contactRead }=require('../../security/userContactRead');
+
 
 const { sendNotification } = require('../notificationService');
 const { sendEmail } = require('../../utils/email');
@@ -34,8 +36,8 @@ async function notifyLender(userId, type, { context = {}, details = [] } = {}) {
       action_url: context.linkUrl || '/lender/dashboard',
       idempotencyKey: context.idempotencyKey || `${type}:${userId}:${context.commitmentId || context.scheduledPayoutId || Date.now()}`,
     });
-    const { rows } = await pool.query('SELECT email FROM users WHERE id = $1', [userId]);
-    const email = rows[0]?.email;
+    const { rows } = await pool.query(`SELECT ${contactRead.project(['email'])} FROM users WHERE id = $1${contactRead.encrypted?' AND is_active=TRUE AND deleted_at IS NULL':''}`, [userId]);
+    const email = contactRead.hydrate(rows[0],['email'],{rowId:userId})?.email;
     if (email) {
       await sendEmail({
         to: email,

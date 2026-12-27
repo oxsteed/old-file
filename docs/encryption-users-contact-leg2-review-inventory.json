@@ -50,7 +50,7 @@
     "wildcardHint": false
   },
   "controllers/adminLenderController.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": true,
     "wildcardHint": false
   },
@@ -90,12 +90,12 @@
     "wildcardHint": false
   },
   "controllers/affiliatePayoutsController.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": true,
     "wildcardHint": true
   },
   "controllers/agentCreditAdjustmentController.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -485,7 +485,7 @@
     "wildcardHint": true
   },
   "controllers/investorReportingController.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -1590,12 +1590,12 @@
     "wildcardHint": true
   },
   "services/affiliateSupplierOrders.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": true,
     "wildcardHint": true
   },
   "services/affiliateSupplierReturns.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -1880,7 +1880,7 @@
     "wildcardHint": false
   },
   "services/creditCompliance/accessReviewService.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -1895,7 +1895,7 @@
     "wildcardHint": true
   },
   "services/creditCompliance/disputeSlaService.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -1905,12 +1905,12 @@
     "wildcardHint": true
   },
   "services/creditCompliance/kycRequirementsService.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
   "services/creditCompliance/notices.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": false
   },
@@ -1920,7 +1920,7 @@
     "wildcardHint": true
   },
   "services/creditCompliance/sarService.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -2135,7 +2135,7 @@
     "wildcardHint": true
   },
   "services/invest/investApi.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -2220,12 +2220,12 @@
     "wildcardHint": true
   },
   "services/lender/adminOverviewService.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
   "services/lender/bankLinkService.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -2235,7 +2235,7 @@
     "wildcardHint": true
   },
   "services/lender/notifications.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": false
   },
