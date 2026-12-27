@@ -1439,6 +1439,11 @@
     "contactHint": false,
     "wildcardHint": true
   },
+  "security/savedSearchContentEncryption.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
   "security/scheduledMessageContentEncryption.js": {
     "status": "not-contact-reader",
     "contactHint": false,

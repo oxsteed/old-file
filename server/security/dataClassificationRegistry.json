@@ -9,18 +9,18 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1685,
-   "columns": 20785,
+   "tables": 1686,
+   "columns": 20790,
    "jsonbColumns": 551,
    "byClass": {
-    "O1": 14851,
+    "O1": 14854,
     "S1": 332,
     "S3": 4501,
-    "S2": 1101
+    "S2": 1103
    },
    "byProtection": {
-    "plaintext-justified": 14851,
-    "encrypted": 55,
+    "plaintext-justified": 14854,
+    "encrypted": 57,
     "plaintext-debt": 5613,
     "hashed": 263,
     "never-stored": 3
@@ -101721,6 +101721,33 @@
     "O1",
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.saved_search_content_envelopes": {
+   "encryption_version": [
+    "O1",
+    "plaintext-justified",
+    "Operational envelope version."
+   ],
+   "name_encrypted": [
+    "S2",
+    "encrypted",
+    "Staged explicit messaging DEK encrypted saved-search name bound to row, owner and field. Legacy name uniqueness remains plaintext debt."
+   ],
+   "query_encrypted": [
+    "S2",
+    "encrypted",
+    "Staged explicit messaging DEK encrypted exact saved-search query bound to row, owner and field. Original query remains plaintext debt."
+   ],
+   "saved_search_id": [
+    "O1",
+    "plaintext-justified",
+    "Immutable saved-search FK and authenticated row identity."
+   ],
+   "updated_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational shadow rotation timestamp."
    ]
   },
   "public.saved_searches": {

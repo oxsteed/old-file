@@ -1,4 +1,5 @@
 'use strict';
+const savedSearchEncryption = require('../security/savedSearchContentEncryption');
 const primaryMessageEncryption = require('../security/primaryMessageContentEncryption');
 
 // Message search (slice G, items 62-69): global All-messages search, the
@@ -386,13 +387,7 @@ function sanitizeSavedFilters(raw) {
 
 const listSavedSearches = async (req, res) => {
   try {
-    const { rows } = await pool.query(
-      `SELECT id, name, query, filters, created_at
-       FROM msg_saved_searches
-       WHERE user_id = $1
-       ORDER BY created_at DESC`,
-      [req.user.id]
-    );
+    const rows = await savedSearchEncryption.readList(pool,req.user.id);
     res.json({ savedSearches: rows });
   } catch (err) {
     logger.error('Error listing saved searches', { err: err.message });
@@ -411,14 +406,7 @@ const createSavedSearch = async (req, res) => {
     if (!query && Object.keys(filters).length === 0) {
       return res.status(400).json({ error: 'A search term or filter is required' });
     }
-    const { rows } = await pool.query(
-      `INSERT INTO msg_saved_searches (user_id, name, query, filters)
-       VALUES ($1, $2, $3, $4::jsonb)
-       ON CONFLICT (user_id, name) DO UPDATE
-         SET query = EXCLUDED.query, filters = EXCLUDED.filters, updated_at = NOW()
-       RETURNING id, name, query, filters, created_at`,
-      [userId, name, query, JSON.stringify(filters)]
-    );
+    const { rows } = await savedSearchEncryption.upsert(pool,[userId,name,query,JSON.stringify(filters)]);
     res.json({ savedSearch: rows[0] });
   } catch (err) {
     logger.error('Error saving search', { err: err.message });

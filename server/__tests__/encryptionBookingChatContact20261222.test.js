@@ -49,7 +49,7 @@ describe('booking links (D-2860)', () => {
     const registry = JSON.parse(read('security/dataClassificationRegistry.json'));
     expect(registry.header.summary.byProtection['plaintext-debt']).toBe(5613); // 5612 after One Case Phase 4, plus guest chat attachments
     expect(registry.header.summary.byProtection.hashed).toBe(263); // +1 job_creation_requests.request_hash; no added plaintext debt
-    expect(registry.header.summary.byProtection.encrypted).toBe(55); // +4 Local Economy (D-2902..D-2905), +2 users contact leg 1 (D-3100), +1 staged primary-message envelope, +1 staged edit-history envelope, +1 staged scheduled-message envelope, +1 staged per-key notification-outbox envelope column, +2 standalone digest snapshot envelope columns, +2 new_message notification envelope columns
+    expect(registry.header.summary.byProtection.encrypted).toBe(57); // +4 Local Economy (D-2902..D-2905), +2 users contact leg 1 (D-3100), +1 staged primary-message envelope, +1 staged edit-history envelope, +1 staged scheduled-message envelope, +1 staged per-key notification-outbox envelope column, +2 standalone digest snapshot envelope columns, +2 new_message notification envelope columns
   });
 
   test('migration widens, adds delivery/contact storage, backfills nothing', () => {
