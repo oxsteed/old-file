@@ -26,9 +26,18 @@ if (url) {
 }
 jest.unmock('pg');
 jest.unmock('../db');
+// The global unit-test transaction mock forwards to pool.query without
+// BEGIN/COMMIT or a pinned connection. This native fixture must exercise real
+// outer row locks and per-message SAVEPOINT rollback on the same client.
+jest.unmock('../utils/transaction');
 const db = require('../db');
 const controller = require('../controllers/messageComposerController');
 const { deliverDueScheduledMessages } = require('../services/scheduledMessageDelivery');
+
+test('composer DB fixture uses the real pinned-client transaction implementation', () => {
+  expect(require('../utils/transaction').withTransaction)
+    .toBe(jest.requireActual('../utils/transaction').withTransaction);
+});
 
 const describeDb = url ? describe : describe.skip;
 
@@ -71,7 +80,7 @@ const ARCHIVED_CONV = '77777777-7777-4777-8777-777777777777';
 describeDb('message composer (slice C)', () => {
   beforeAll(async () => {
     await db.query(`CREATE SCHEMA ${schema}`);
-    await db.query(`CREATE TABLE users (id UUID PRIMARY KEY, first_name TEXT, last_name TEXT, deleted_at TIMESTAMPTZ)`);
+    await db.query(`CREATE TABLE users (id UUID PRIMARY KEY, first_name TEXT, last_name TEXT, is_active BOOLEAN DEFAULT TRUE, deleted_at TIMESTAMPTZ)`);
     await db.query(`CREATE TABLE businesses (id UUID PRIMARY KEY, user_id UUID, business_name TEXT, is_active BOOLEAN DEFAULT TRUE)`);
     // D-2486: composer access goes through the canonical conversation
     // fragment (businessMemberScope), so the stub mirrors the migrated

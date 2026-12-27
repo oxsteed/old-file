@@ -1,5 +1,6 @@
 'use strict';
 const primaryMessageEncryption = require('../security/primaryMessageContentEncryption');
+const scheduledMessageEncryption = require('../security/scheduledMessageContentEncryption');
 
 // Slice C (msg 26): delivery of scheduled messages. Claimed with
 // FOR UPDATE SKIP LOCKED inside one transaction per sweep, so several
@@ -15,6 +16,8 @@ const primaryMessageEncryption = require('../security/primaryMessageContentEncry
 // retrying forever.
 
 const logger = require('../utils/logger');
+const { isDeepStrictEqual } = require('node:util');
+const { conversationParticipantSql } = require('./chatThreadAccess');
 const { withTransaction } = require('../utils/transaction');
 const { sanitizeMessageMetadata } = require('../utils/messageMetadata');
 const contactMasking = require('../services/contactMaskingService');
@@ -38,14 +41,8 @@ async function deliverOne(client, row) {
             b.business_name
        FROM conversations c
        LEFT JOIN businesses b ON b.id = c.business_id AND b.is_active = TRUE
-      WHERE c.id = $1 AND (
-        c.customer_id = $2
-        OR c.helper_id = $2
-        OR (c.business_id IS NOT NULL AND EXISTS(
-          SELECT 1 FROM business_members bm
-          WHERE bm.business_id = c.business_id AND bm.member_id = $2 AND bm.status = 'active'
-        ))
-      )`,
+       JOIN users sender ON sender.id = $2 AND sender.is_active = TRUE AND sender.deleted_at IS NULL
+      WHERE c.id = $1 AND ${conversationParticipantSql('$2', { action: 'reply' })}`,
     [row.conversation_id, row.sender_id],
   );
   if (convResult.rows.length === 0) {
@@ -77,7 +74,14 @@ async function deliverOne(client, row) {
   }
 
   // Contact details are hidden until a hire, exactly as on a live send.
-  let content = row.content;
+  // A strict schedule may not copy a verified body into an unready
+  // primary storage/read path. Existing notification mirrors remain a
+  // separate cutover blocker; no source switch is enabled here.
+  if (scheduledMessageEncryption.READ_SCHEDULED_MESSAGES
+    && (!primaryMessageEncryption.STAGE_PRIMARY_MESSAGES || !primaryMessageEncryption.READ_PRIMARY_MESSAGES)) {
+    throw scheduledMessageEncryption.failure('scheduled_message_primary_cutover_unavailable');
+  }
+  let content = scheduledMessageEncryption.present(row,row.conversation_id,row.sender_id).content;
   const masking = await contactMasking.evaluate(client, conv);
   if (masking.mask && contactMasking.hasContactDetails(content)) {
     content = contactMasking.maskContactDetails(content);
@@ -102,6 +106,16 @@ async function deliverOne(client, row) {
     );
     message = replay.rows[0] ? primaryMessageEncryption.present(replay.rows[0], row.conversation_id) : null;
     if (!message) throw new Error('Failed to create scheduled message');
+    // A caller knowing this key cannot make a different actor/body or
+    // deleted message appear to be the successful scheduled delivery.
+    if (String(message.conversation_id) !== String(row.conversation_id)
+      || String(message.sender_id) !== String(row.sender_id)
+      || String(message.client_message_id) !== String(row.client_message_id)
+      || message.deleted_at != null || message.content !== content || message.message_type !== messageType
+      || !isDeepStrictEqual(message.attachments || [], attachments)
+      || !isDeepStrictEqual(message.metadata || {}, metadata)) {
+      throw Object.assign(new Error('Scheduled message replay conflict'), { code: 'scheduled_message_replay_conflict' });
+    }
   }
 
   await client.query(
@@ -136,7 +150,7 @@ async function deliverDueScheduledMessages(db, { conversationId = null, limit = 
       where += ` AND conversation_id = $${params.length}`;
     }
     const claimed = await client.query(
-      `SELECT sm.*, u.first_name AS sender_first_name, u.last_name AS sender_last_name
+      `SELECT ${scheduledMessageEncryption.fullProjection('sm')}, u.first_name AS sender_first_name, u.last_name AS sender_last_name
          FROM scheduled_messages sm
          LEFT JOIN users u ON u.id = sm.sender_id
         WHERE ${where}
@@ -148,19 +162,29 @@ async function deliverDueScheduledMessages(db, { conversationId = null, limit = 
     const out = [];
     let failed = 0;
     for (const row of claimed.rows) {
+      // Claim locks predate this savepoint and remain held. A PostgreSQL
+      // statement error poisons the whole transaction unless recovered:
+      // without this boundary COMMIT could roll back previous successes
+      // while post-commit fan-out mistakenly publishes phantom messages.
+      await client.query('SAVEPOINT scheduled_delivery_row');
+      let result;
       try {
-        const result = await deliverOne(client, row);
-        if (result.failed) failed += 1;
-        else out.push(result);
+        result = await deliverOne(client, row);
+        await client.query('RELEASE SAVEPOINT scheduled_delivery_row');
       } catch (err) {
-        // Transient failure (e.g. insert error): leave the row pending so
-        // the next sweep retries it instead of failing it permanently.
+        // If recovery itself fails, propagate; outer transaction rolls
+        // back and no fan-out is returned. Only recovered row failures retry.
+        await client.query('ROLLBACK TO SAVEPOINT scheduled_delivery_row');
+        await client.query('RELEASE SAVEPOINT scheduled_delivery_row');
         logger.warn('Scheduled message delivery attempt failed, will retry', {
           scheduledMessageId: row.id,
           error: err.message,
         });
         failed += 1;
+        continue;
       }
+      if (result.failed) failed += 1;
+      else out.push(result);
     }
     return { delivered: out, failed };
   }, 'deliver_scheduled_messages');
@@ -170,6 +194,12 @@ async function deliverDueScheduledMessages(db, { conversationId = null, limit = 
     const { message, conv, senderName } = item;
     const fullMessage = { ...message, sender_name: senderName };
     try {
+      // Subject erasure/inactivation may have completed after the DB
+      // delivery committed. Suppress known stale sender fan-out. External
+      // notifications still have their own separate delivery-time race.
+      const { rows: liveSender } = await db.query(
+        'SELECT id FROM users WHERE id=$1 AND is_active=TRUE AND deleted_at IS NULL',[message.sender_id]);
+      if (!liveSender.length) continue;
       socketService.broadcastToConversation(message.conversation_id, 'message:new', {
         conversationId: message.conversation_id,
         message: fullMessage,

@@ -187,6 +187,9 @@ const OVERRIDES = {
   'public.verify_identities.birth_year': ['S2', 'plaintext-debt', 'phase2-identity-tax: legacy plaintext dual-read only; new writes use birth_year_encrypted (D-2507), sweeper nulls this column, drop after zero-plaintext proof'],
   // External provider identifiers are S2 values, not internal FKs
   // (D-2509): the _id operational guard must not swallow them.
+  'public.business_member_wage_private.membership_id': ['O1','plaintext-justified','Membership row identifier/FK for authenticated private wage fields'],
+  'public.business_member_wage_private.hourly_wage_cents_encrypted': ['S2','encrypted','Authenticated typed hourly wage cents/null bound to exact stable business and membership ID; phase2-payroll'],
+  'public.business_member_wage_private.pay_rate_cents_encrypted': ['S2','encrypted','Authenticated typed pay rate cents/null bound to exact stable business and membership ID; phase2-payroll'],
   'public.background_checks.checkr_candidate_id': ['S2', 'plaintext-debt', 'phase2-background: dual-write bridge; row-bound ciphertext; retain until owner proof and separate drop'],
   'public.background_checks.checkr_candidate_id_blind_index': ['S2', 'hashed', 'Exact opaque case-sensitive HMAC blind index with background purpose for unique authenticated candidate webhook lookup'],
   'public.background_checks.checkr_candidate_id_present': ['O1', 'plaintext-justified', 'Nullable operational ciphertext coverage/presence marker; no provider identifier value'],
@@ -245,6 +248,14 @@ const OVERRIDES = {
   'public.message_content_envelopes.content_encrypted': ['S2', 'encrypted', 'Staged v2 explicit messaging DEK ciphertext; AAD binds message, conversation, sender, message type and nullable client key. Canonical plaintext/FTS debt remains until verified cutover.'],
   'public.message_content_envelopes.encryption_version': ['O1', 'plaintext-justified', 'Operational fixed envelope version; no body or user content.'],
   'public.message_content_envelopes.updated_at': ['O1', 'plaintext-justified', 'Operational envelope lifecycle timestamp required for rotation verification.'],
+  'public.message_edit_history_envelopes.history_id': ['O1', 'plaintext-justified', 'Exact immutable edit row identity/FK required for AAD and cascade erasure.'],
+  'public.message_edit_history_envelopes.previous_content_encrypted': ['S2', 'encrypted', 'Staged v2 messaging DEK ciphertext; bound to history row, parent message, conversation, sender and editor. Plaintext history remains debt until verified cutover.'],
+  'public.message_edit_history_envelopes.encryption_version': ['O1', 'plaintext-justified', 'Operational envelope version; no user content.'],
+  'public.message_edit_history_envelopes.updated_at': ['O1', 'plaintext-justified', 'Operational envelope lifecycle timestamp for verification/rotation.'],
+  'public.scheduled_message_content_envelopes.scheduled_message_id': ['O1', 'plaintext-justified', 'Immutable scheduled row identity/FK for authenticated scope and cascade erasure.'],
+  'public.scheduled_message_content_envelopes.content_encrypted': ['S2', 'encrypted', 'Staged v2 messaging DEK ciphertext bound to scheduled row, conversation, sender and client key. Original scheduled body remains plaintext debt until verified cutover.'],
+  'public.scheduled_message_content_envelopes.encryption_version': ['O1', 'plaintext-justified', 'Operational envelope version; no user content.'],
+  'public.scheduled_message_content_envelopes.updated_at': ['O1', 'plaintext-justified', 'Operational envelope lifecycle timestamp for verification/rotation.'],
   // Booking/chat/contact slice (D-2860..D-2862): shown once at
   // issuance/replacement/renewal/delivery or replaced by authenticated
   // access; writers store only the v1 hash, legacy plaintext dual-reads

@@ -76,6 +76,7 @@ describe('encryption rotation sweeper', () => {
     const report = await sweeper.runEncryptionRotationSweep({
       db, columns: [COLUMN], skipFingerprints: true, batchSize: 1, maxBatches: 10,
     });
+    expect(report.evidenceMode).toBe('prefix-only');
     expect(report.converted).toBe(1);
     expect(report.errors).toBe(0);
     expect(report.zeroV1).toBe(true);

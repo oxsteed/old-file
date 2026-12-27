@@ -9,7 +9,7 @@ const pool = require('../db');
 const logger = require('../utils/logger');
 const escapeHtml = require('../utils/escapeHtml');
 const { loadDigestRecipient, decideEmailDelivery, deliverDigestEmail } = require('../services/digestDelivery');
-const { hashIP } = require('../utils/encryption');
+const { discoverSearchIpHash } = require('../security/discoverSearchIpHash');
 const { resolvePublicDisplayName } = require('../utils/publicDisplayName');
 const { publicHelperStandingPredicate } = require('./helpersController');
 const accessRegistry = require('../services/access/featureRegistry');
@@ -165,7 +165,7 @@ function relativeFreshnessKey(days) {
 
 async function logDiscoverQuery({ req, query, radius, latNum, lngNum, resultCount }) {
   try {
-    const ipHash = hashIP(req.ip || '');
+    const ipHash = discoverSearchIpHash(req.ip || '');
     await pool.query(
       `INSERT INTO discover_search_log (query_normalized, result_count, radius_miles, ip_hash, user_id)
        VALUES ($1, $2, $3, $4, $5)`,
@@ -173,7 +173,7 @@ async function logDiscoverQuery({ req, query, radius, latNum, lngNum, resultCoun
         require('../growth/events/validate').scrubQuery(normalizeQuery(query)),
         resultCount,
         radius,
-        (ipHash || '').slice(0, 64),
+        ipHash || '',
         req.user?.id || null,
       ],
     );

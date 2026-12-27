@@ -13,6 +13,7 @@
  * All write endpoints require manager+ on the business.
  */
 
+const memberWage = require('../security/businessMemberWage');
 const crypto = require('crypto');
 const pool = require('../db');
 const { sendError } = require('../utils/apiError');
@@ -449,6 +450,7 @@ exports.redeemCode = async (req, res, next) => {
       consumeUse = true;
       isNewJoin = true;
     } else {
+      memberWage.mode.preflight();
       const ins = await client.query(
         `INSERT INTO business_members
            (business_id, owner_id, member_id, role, invite_email, status, accepted_at, role_updated_at, role_updated_by)
@@ -465,6 +467,7 @@ exports.redeemCode = async (req, res, next) => {
         ]
       );
       membershipId = ins.rows[0].id;
+      if(memberWage.mode.dualWrite)await memberWage.writeActual(client,membershipId,codeRow.business_id);
       consumeUse = true;
       isNewJoin = true;
     }

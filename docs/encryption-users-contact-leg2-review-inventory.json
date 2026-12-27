@@ -1419,10 +1419,25 @@
     "contactHint": false,
     "wildcardHint": false
   },
+  "security/messageEditHistoryEncryption.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "security/primaryMessageContentEncryption.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
   "security/savedLocationEncryption.js": {
     "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
+  },
+  "security/scheduledMessageContentEncryption.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
   },
   "security/userContactRead.js": {
     "status": "writer-or-audit-only",

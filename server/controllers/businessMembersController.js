@@ -24,6 +24,7 @@ const permissionsService = require('../services/permissionsService');
 // Roles that can be assigned through the email invite flow (S-03). The
 // catalog can also express owner, but ownership is never invitable.
 const INVITABLE_ROLES = ['manager', 'representative', 'employee', 'support_agent'];
+const memberWage = require('../security/businessMemberWage');
 const PAY_RATE_PERIODS = ['hour', 'week', 'month', 'year'];
 const INVITE_TTL_DAYS = 14;
 
@@ -212,7 +213,7 @@ async function listMembers(req, res) {
          bm.invited_at,
          bm.accepted_at,
          bm.job_role,
-         bm.pay_rate_cents,
+         ${memberWage.mode.rosterColumns},
          bm.pay_rate_period,
          bm.expires_at,
          bm.member_type,
@@ -224,7 +225,7 @@ async function listMembers(req, res) {
          u.last_name,
          ${memberProjection},
          u.profile_photo_url
-       FROM business_members bm
+       FROM business_members bm ${memberWage.mode.rosterJoin}
        LEFT JOIN users u ON u.id = bm.member_id
        WHERE bm.business_id = $1
          AND bm.owner_id    = $2
@@ -233,7 +234,11 @@ async function listMembers(req, res) {
       params
     );
 
-    return res.json({ members: rows.map(row=>contactRead.hydrateJoined(row,MEMBER_CONTACT)).map((row) => redactMemberRow(row, visibility, req.user.id)) });
+    return res.json({ members: rows.map((row) => {
+      const own=row.user_id!=null&&String(row.user_id)===String(req.user.id);
+      const hydrated=contactRead.hydrateJoined(row,MEMBER_CONTACT);
+      return redactMemberRow(memberWage.mode.rosterRow(hydrated,visibility.payRate||own),visibility,req.user.id);
+    }) });
   } catch (err) {
     logger.error('listMembers error', { err: err.message });
     return res.status(500).json({ error: 'Failed to load members' });
@@ -320,6 +325,7 @@ async function inviteMember(req, res) {
       const found=contactRead.hydrate(rawFound,['email'],{matchedEmail:normalizedEmail})||null;
       if(found&&String(found.id)===String(req.user.id))throw new AppError('You cannot invite yourself',400,'self_invite');
 
+      memberWage.mode.preflight();
       // Insert - partial unique index prevents duplicate pending invites.
       // owner_id is the BUSINESS owner's id (not the inviter's): listMembers
       // and the invite lifecycle scope rows by the business owner.
@@ -334,6 +340,7 @@ async function inviteMember(req, res) {
          jobRolePreset ? jobRolePreset.code : null, payRateCents, payRatePeriod]
       );
 
+      if(memberWage.mode.dualWrite)await memberWage.writeActual(client,created.id,biz.id);
       // S-03: a job-role preset applies its permission codes as allow
       // overrides on the new membership (shared with the careers onboarding run).
       await teamMembership.applyJobRolePreset(client, created.id, jobRolePreset, req.user.id);
@@ -775,15 +782,17 @@ async function rehireMember(req, res) {
       }
       // The revoked membership carries the role/job/pay to restore.
       const { rows: [prior] } = await client.query(
-        `SELECT * FROM business_members
+        `SELECT ${memberWage.mode.strictRead?'id,business_id,role,invite_email,job_role,pay_rate_period':'*'} FROM business_members
           WHERE business_id = $1 AND member_id = $2 AND status = 'revoked'
-          ORDER BY id DESC LIMIT 1`,
+          ORDER BY id DESC LIMIT 1${memberWage.mode.dualWrite?' FOR UPDATE':''}`,
         [biz.id, user.id]
       );
       if (!prior) return { conflict: 'no_prior_membership' };
       if (!canActOnRole(biz.actor_role, prior.role)) {
         return { conflict: 'target_rank_too_high' };
       }
+      const priorWage=memberWage.mode.dualWrite
+        ? await memberWage.validateLockedPrior(client,prior.id,biz.id):prior;
       const { rows: [record] } = await client.query(
         `SELECT * FROM staff_offboarding_records
           WHERE business_id = $1 AND user_id = $2
@@ -805,9 +814,10 @@ async function rehireMember(req, res) {
             NOW() + INTERVAL '${INVITE_TTL_DAYS} days', $10)
          RETURNING *`,
         [biz.id, biz.owner_id, user.id, prior.role, prior.invite_email,
-          prior.job_role, prior.pay_rate_cents, prior.pay_rate_period, prior.hourly_wage_cents,
+          prior.job_role, priorWage.pay_rate_cents, prior.pay_rate_period, priorWage.hourly_wage_cents,
           requiresOwnerApproval]
       );
+      if(memberWage.mode.dualWrite)await memberWage.writeActual(client,member.id,biz.id);
       if (record) {
         // Link the tenures; rehired_at stays NULL until the person accepts.
         await client.query(
