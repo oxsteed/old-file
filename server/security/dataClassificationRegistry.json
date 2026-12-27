@@ -9,18 +9,18 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1683,
-   "columns": 20807,
+   "tables": 1684,
+   "columns": 20810,
    "jsonbColumns": 551,
    "byClass": {
-    "O1": 14855,
+    "O1": 14856,
     "S1": 339,
     "S3": 4506,
-    "S2": 1107
+    "S2": 1109
    },
    "byProtection": {
-    "plaintext-justified": 14855,
-    "encrypted": 72,
+    "plaintext-justified": 14856,
+    "encrypted": 74,
     "plaintext-debt": 5613,
     "hashed": 264,
     "never-stored": 3
@@ -18511,6 +18511,23 @@
     "O1",
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.business_member_wage_private": {
+   "hourly_wage_cents_encrypted": [
+    "S2",
+    "encrypted",
+    "Authenticated typed hourly wage cents/null bound to exact stable business and membership ID; phase2-payroll"
+   ],
+   "membership_id": [
+    "O1",
+    "plaintext-justified",
+    "Membership row identifier/FK for authenticated private wage fields"
+   ],
+   "pay_rate_cents_encrypted": [
+    "S2",
+    "encrypted",
+    "Authenticated typed pay rate cents/null bound to exact stable business and membership ID; phase2-payroll"
    ]
   },
   "public.business_members": {

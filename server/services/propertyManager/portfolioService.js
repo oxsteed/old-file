@@ -3,6 +3,7 @@ const {userContactRead:contactRead}=require('../../security/userContactRead');
 
 
 // Group 7 items 301-310 (portfolio, delegation) and 346-350 (transfer).
+const memberWage = require('../../security/businessMemberWage');
 const pool = require('../../db');
 const logger = require('../../utils/logger');
 const { insertVendorRow, vendorLicenseForTransfer, vendorLicenseForDisplay, serializeVendor, vendorReadProjection, transferLicenseProjection } = require('../../security/propertyVendorIdentity');
@@ -414,11 +415,13 @@ async function inviteAssignment(businessId, p, actor, { role, unitId, inviteEmai
     // assignment. The invite is the clock: the assignment ends when it
     // expires. A reused invite past its expiry is refreshed first, so a
     // re-invite after expiry does not mint a stillborn assignment.
+    memberWage.mode.preflight();
     const { rows: [inv] } = await db.query(
       `INSERT INTO business_members (business_id, owner_id, member_id, role, invite_email, status, expires_at)
        VALUES ($1,$2,$3,'employee',$4,'pending', NOW() + INTERVAL '14 days')
        ON CONFLICT (business_id, invite_email) WHERE status='pending' DO NOTHING RETURNING *`,
       [businessId, biz.user_id, inviteeId, inviteEmail]);
+    if(inv&&memberWage.mode.dualWrite)await memberWage.writeActual(db,inv.id,businessId);
     let memberInvite = inv || (await db.query(
       `SELECT * FROM business_members WHERE business_id=$1 AND invite_email=$2 AND status='pending' ORDER BY invited_at DESC LIMIT 1`,
       [businessId, inviteEmail])).rows[0];

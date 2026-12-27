@@ -1,4 +1,5 @@
 'use strict';
+const memberWage = require('../../security/businessMemberWage');
 
 // Team membership building blocks shared by Business Hub invites/rehires
 // and the careers onboarding run (careers spec §14: "the onboarding run
@@ -88,8 +89,10 @@ async function activateHireMembership(db, {
       ORDER BY id DESC LIMIT 1 FOR UPDATE`,
     [businessId, userId, email || '']
   );
+  memberWage.mode.preflight();
   let member;
   if (pending) {
+    if(memberWage.mode.dualWrite)await memberWage.validateLockedPrior(db,pending.id,businessId);
     ({ rows: [member] } = await db.query(
       `UPDATE business_members
           SET member_id = $2, role = $3, status = 'active', accepted_at = NOW(), expires_at = NULL,
@@ -111,6 +114,7 @@ async function activateHireMembership(db, {
         preset ? preset.code : null, payRateCents, payRatePeriod, employmentBasis, careerOfferId]
     ));
   }
+  if(memberWage.mode.dualWrite)await memberWage.writeActual(db,member.id,businessId);
   await applyJobRolePreset(db, member.id, preset, grantedBy);
   let rehired = false;
   if (record && !record.rehired_at) {

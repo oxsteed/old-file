@@ -4,6 +4,7 @@
 
 const { userContactRead } = require('../security/userContactRead');
 const REDEEMER_CONTACT = [{alias:'u',prefix:'redeemer',fields:{email:'canonical_email'},deleted:'null'}];
+const memberWage = require('../security/businessMemberWage');
 const { issueBearerToken, bearerTokenCandidates } = require('../security/bearerTokens');
 const pool   = require('../db');
 const logger = require('../utils/logger');
@@ -284,6 +285,7 @@ async function redeemToken(req, res) {
     //    a racing redemption slipped past the lock check, ON CONFLICT yields
     //    rowCount 0 - roll back so the token is NOT burned for a membership
     //    that was never created.
+    memberWage.mode.preflight();
     const insertRes = await client.query(
       `INSERT INTO business_members
          (business_id, owner_id, member_id, role, invite_email, status, accepted_at)
@@ -298,6 +300,7 @@ async function redeemToken(req, res) {
       return res.status(409).json({ error: 'A membership already exists - the token was not consumed' });
     }
 
+    if(memberWage.mode.dualWrite)await memberWage.writeActual(client,insertRes.rows[0].id,record.business_id);
     // 6. Notify the business owner — captured for post-COMMIT
     // sendNotification. (The old direct INSERT sat inside this
     // transaction, bypassed every preference, and a failure here used to
