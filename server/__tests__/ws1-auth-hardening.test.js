@@ -610,10 +610,16 @@ describe('source-level regression guards', () => {
     }
   });
 
-  test('M22: jwt.verify is HS256-pinned in auth, 2FA, and chat code', () => {
-    const pinned = (read('controllers/authController.js').match(/algorithms:\s*\['HS256'\]/g) || []).length
-      + (read('controllers/twoFactorController.js').match(/algorithms:\s*\['HS256'\]/g) || []).length
-      + (read('realtime/chatNamespace.js').match(/algorithms:\s*\['HS256'\]/g) || []).length;
-    expect(pinned).toBeGreaterThanOrEqual(4);
+  test('M22: direct MFA/chat verifiers and delegated logout access verifier pin HS256', () => {
+    const authSource = read('controllers/authController.js');
+    for (const source of [authSource, read('controllers/twoFactorController.js'), read('realtime/chatNamespace.js')]) {
+      expect(source).toMatch(/jwt\.verify\([^,]+,[^,]+,\s*\{\s*algorithms:\s*\['HS256'\]/);
+    }
+    const logout = authSource.slice(authSource.indexOf('async function logout('), authSource.indexOf('// ===== CUSTOMER REGISTRATION FLOW'));
+    expect(logout).toContain('tryVerifyAccessToken(accessToken, JWT_SECRET)');
+    expect(logout).not.toContain('jwt.verify(');
+    const shared = read('utils/accessToken.js');
+    expect(shared).toMatch(/function verifyAccessToken[\s\S]*?jwt\.verify\(token, secret, \{ algorithms: \['HS256'\] \}\)/);
+    expect(shared).toMatch(/function tryVerifyAccessToken[\s\S]*?return verifyAccessToken\(token, secret\)/);
   });
 });
