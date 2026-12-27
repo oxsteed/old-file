@@ -4,7 +4,7 @@
 const { DatabaseSync } = require('node:sqlite');
 const crypto = require('crypto');
 const express = require('express');
-const { normalizeOfflineSale } = require('./storeHubService');
+const { normalizeOfflineSale } = require('./storeHubSaleNormalization');
 const { computeOrderTax, orderTotalWithTax } = require('./restaurantOrderTaxService');
 
 function failure(code, status = 409) { return Object.assign(new Error(code), { code, status }); }
