@@ -245,6 +245,10 @@ const OVERRIDES = {
   'public.message_content_envelopes.content_encrypted': ['S2', 'encrypted', 'Staged v2 explicit messaging DEK ciphertext; AAD binds message, conversation, sender, message type and nullable client key. Canonical plaintext/FTS debt remains until verified cutover.'],
   'public.message_content_envelopes.encryption_version': ['O1', 'plaintext-justified', 'Operational fixed envelope version; no body or user content.'],
   'public.message_content_envelopes.updated_at': ['O1', 'plaintext-justified', 'Operational envelope lifecycle timestamp required for rotation verification.'],
+  'public.message_edit_history_envelopes.history_id': ['O1', 'plaintext-justified', 'Exact immutable edit row identity/FK required for AAD and cascade erasure.'],
+  'public.message_edit_history_envelopes.previous_content_encrypted': ['S2', 'encrypted', 'Staged v2 messaging DEK ciphertext; bound to history row, parent message, conversation, sender and editor. Plaintext history remains debt until verified cutover.'],
+  'public.message_edit_history_envelopes.encryption_version': ['O1', 'plaintext-justified', 'Operational envelope version; no user content.'],
+  'public.message_edit_history_envelopes.updated_at': ['O1', 'plaintext-justified', 'Operational envelope lifecycle timestamp for verification/rotation.'],
   // Booking/chat/contact slice (D-2860..D-2862): shown once at
   // issuance/replacement/renewal/delivery or replaced by authenticated
   // access; writers store only the v1 hash, legacy plaintext dual-reads
