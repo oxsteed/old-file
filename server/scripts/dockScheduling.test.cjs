@@ -13,6 +13,21 @@ test('dock scheduling on '+(native?'native PostgreSQL':'single-session PostgreSQ
   const pool=await database();
   t.after(()=>pool.end());
   const {staff,one,two,other,q,site,owner,operator,runtime}=await fixture(pool);
+  await t.test('every staged Dock table column has a reviewed non-debt classification',async()=>{
+    const {classifyColumn}=require('../security/dataClassification');
+    const columns=await q(`SELECT c.table_name,c.column_name,c.data_type
+      FROM information_schema.columns c JOIN information_schema.tables t
+      ON t.table_schema=c.table_schema AND t.table_name=c.table_name
+      WHERE c.table_schema='public' AND left(c.table_name,5)='dock_' AND t.table_type='BASE TABLE'
+      ORDER BY c.table_name,c.ordinal_position`);
+    assert.equal(new Set(columns.map(c=>c.table_name)).size,12);
+    assert.ok(columns.length>60);
+    for(const c of columns){
+      const classified=classifyColumn('public.'+c.table_name,c.column_name,c.data_type);
+      assert.ok(['plaintext-justified','hashed','encrypted'].includes(classified.protection),
+        `${c.table_name}.${c.column_name}: ${classified.note}`);
+    }
+  });
   const config=plan();
   assert.equal((await staff.board(day)).planId,null);
   assert.deepEqual(await one.slots(day),[]);
