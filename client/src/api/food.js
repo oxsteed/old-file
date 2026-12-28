@@ -855,8 +855,11 @@ export const uploadFoodWalletLoadProof = (restaurantId, file) => {
     .then((r) => r.data?.proof || null);
 };
 
-export const getMerchantWalletLoadProof = (restaurantId, requestId) =>
-  api.get(`/food/restaurants/${restaurantId}/customer-wallet-load-requests/${requestId}/proof`).then((r) => r.data);
+export const getMerchantWalletLoadProof = (restaurantId, requestId, signal) =>
+  api.get(`/food/restaurants/${restaurantId}/customer-wallet-load-requests/${requestId}/proof`,{signal}).then((r) => r.data);
+
+export const getMerchantWalletLoadProofContent = (restaurantId,requestId,signal) =>
+  api.get(`/food/restaurants/${restaurantId}/customer-wallet-load-requests/${requestId}/proof`,{signal,params:{content:1},responseType:'blob'}).then(r=>r.data);
 
 // D-1571: how customers can add money at this restaurant.
 export const setRestaurantCreditLoadPolicy = (restaurantId, policy) =>

@@ -23,6 +23,7 @@ const { encrypt, decrypt } = require('../utils/encryption');
 const crypto = require('crypto');
 const { encryptBirthYear, rebindBirthYearForOwnerTransfer } = require('../security/phase2IdentityFields');
 const { encryptJsonbPayload } = require('../security/jsonbEncryption');
+const tenantAuditName = require('../security/verifyTenantAuditName');
 
 function fail(msg, code, status = 400) { throw new AppError(msg, status, code); }
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -225,6 +226,17 @@ async function audit(client, { actorUserId = null, identityId = null, tenantId =
     rowId: identityId || tenantId || actorUserId || 'system',
     operationalKeys: VERIFY_AUDIT_OPERATIONAL_KEYS,
   });
+  if (tenantAuditName.activation.dualWrite && action === tenantAuditName.ACTION) {
+    // Only createTenant reaches this staged family, inside the same
+    // transaction as its audit row. The original audit evidence stays intact.
+    const id = crypto.randomUUID();
+    await client.query(
+      `INSERT INTO verify_audit_log(id, actor_user_id, identity_id, tenant_id, action, detail)
+       VALUES ($1,$2,$3,$4,$5,$6::jsonb)`,
+      [id, actorUserId, identityId, tenantId, action, JSON.stringify(safeDetail)]);
+    await tenantAuditName.insertShadow(client, id, detail);
+    return;
+  }
   await client.query(
     `INSERT INTO verify_audit_log(actor_user_id, identity_id, tenant_id, action, detail)
      VALUES ($1,$2,$3,$4,$5::jsonb)`,
@@ -1554,13 +1566,17 @@ async function createTenant({ name, pricing = {}, retentionDays = 30, sandbox = 
     || Number(retentionDays) > 3650) {
     fail('retentionDays is invalid', 'verify_tenant_retention_invalid');
   }
-  const { rows } = await pool.query(
-    `INSERT INTO verify_tenants(name, pricing, retention_days, sandbox, created_by)
-     VALUES ($1,$2::jsonb,$3,$4,$5) RETURNING *`,
-    [String(name).trim().slice(0, 160), JSON.stringify(pricing || {}),
-      Number(retentionDays), Boolean(sandbox), actorUserId || null]);
-  await audit(pool, { actorUserId, tenantId: rows[0].id, action: 'tenant_created', detail: { name: rows[0].name, sandbox: Boolean(sandbox) } });
-  return rows[0];
+  // The tenant and its required audit record must commit together. A
+  // keyring or audit-storage failure must not leave an unlogged tenant.
+  return withTransaction(pool, async (client) => {
+    const { rows } = await client.query(
+      `INSERT INTO verify_tenants(name, pricing, retention_days, sandbox, created_by)
+       VALUES ($1,$2::jsonb,$3,$4,$5) RETURNING *`,
+      [String(name).trim().slice(0, 160), JSON.stringify(pricing || {}),
+        Number(retentionDays), Boolean(sandbox), actorUserId || null]);
+    await audit(client, { actorUserId, tenantId: rows[0].id, action: 'tenant_created', detail: { name: rows[0].name, sandbox: Boolean(sandbox) } });
+    return rows[0];
+  }, 'verify_create_tenant');
 }
 async function issueTenantKey({ tenantId, scopes = [], actorUserId }) {
   const allowed = ['tier_attestation', 'dedup_check', 'dedup_enroll', 'document_check', 'liveness_face_match', 'assisted_enrollment'];
