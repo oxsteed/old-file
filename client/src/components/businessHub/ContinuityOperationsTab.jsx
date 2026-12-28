@@ -12,6 +12,7 @@ import {
   updateContinuityTrustRecord,
 } from '../../api/continuityOperations';
 import { formatMoney } from '../../lib/format';
+import { Card, Section, Input, TextInput, TextArea, Select, SectorEmpty, EMPTY_SECTOR_SETTINGS } from './operations/SectorOperationsPresentation';
 
 const EMPTY_SETTINGS = {
   response_promise_hours: 12,
@@ -56,56 +57,10 @@ function parseCommaList(value) {
   return String(value || '').split(',').map((item) => item.trim()).filter(Boolean);
 }
 
-function Card({ label, value, hint }) {
-  return (
-    <div className="rounded-3xl border border-line-gray-800 bg-surf-gray-950/70 p-4">
-      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{label}</p>
-      <p className="mt-2 text-3xl font-semibold text-fg-white">{value}</p>
-      {hint ? <p className="mt-1 text-sm text-fg-gray-muted">{hint}</p> : null}
-    </div>
-  );
-}
-
-function Section({ title, subtitle, actions, children }) {
-  return (
-    <section className="rounded-3xl border border-line-gray-800 bg-surf-gray-900/95 px-6 py-5 shadow-[0_12px_48px_rgba(0,0,0,0.18)]">
-      <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-        <div>
-          <h3 className="text-lg font-semibold text-fg-white">{title}</h3>
-          {subtitle ? <p className="mt-1 text-sm leading-6 text-fg-gray-muted">{subtitle}</p> : null}
-        </div>
-        {actions}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-function Input({ label, wide = false, children }) {
-  return (
-    <label className={`${wide ? 'md:col-span-2' : ''} block`}>
-      <span className="mb-1.5 block text-sm font-medium text-fg-gray-strong">{label}</span>
-      {children}
-    </label>
-  );
-}
-
-function TextInput(props) {
-  return <input {...props} className={`w-full rounded-2xl border border-line-gray-700 bg-surf-gray-950 px-3 py-2.5 text-sm text-fg-white outline-none placeholder:text-fg-gray-muted ${props.className || ''}`} />;
-}
-
-function TextArea(props) {
-  return <textarea {...props} className={`w-full rounded-2xl border border-line-gray-700 bg-surf-gray-950 px-3 py-2.5 text-sm text-fg-white outline-none placeholder:text-fg-gray-muted ${props.className || ''}`} />;
-}
-
-function Select(props) {
-  return <select {...props} className={`w-full rounded-2xl border border-line-gray-700 bg-surf-gray-950 px-3 py-2.5 text-sm text-fg-white outline-none ${props.className || ''}`} />;
-}
-
 export default function ContinuityOperationsTab({ businessId, workspace, currency = 'USD', onRefresh, onJumpTab }) {
   const { t } = useTranslation();
   const copy = (key, options) => t(`businessHub.continuityOps.${key}`, options);
-  const settings = workspace?.settings || {};
+  const settings = workspace?.settings || EMPTY_SECTOR_SETTINGS;
   const intakeRequests = workspace?.intakeRequests || [];
   const plans = workspace?.plans || [];
   const trustRecords = workspace?.trustRecords || [];
@@ -204,11 +159,11 @@ export default function ContinuityOperationsTab({ businessId, workspace, currenc
   }
 
   return (
-    <div className="space-y-6">
-      <section className="rounded-[32px] border border-line-gray-800 bg-[radial-gradient(circle_at_top_left,_rgba(16,185,129,0.16),_transparent_36%),linear-gradient(135deg,var(--surf-zinc-900),var(--surf-slate-900))] p-6 shadow-[0_24px_80px_rgba(0,0,0,0.24)] sm:p-8">
-        <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+    <div className="bh-sector-room">
+      <section className="bh-sector-hero">
+        <div className="bh-sector-hero-content">
           <div className="max-w-3xl">
-            <span className="inline-flex rounded-full border border-line-emerald-400/60 bg-emerald-400/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-fg-emerald-strong">
+            <span className="bh-sector-hero-label ox-tone-primary">
               {copy('label')}
             </span>
             <h2 className="mt-4 text-3xl font-semibold text-fg-white">{copy('title')}</h2>
@@ -216,7 +171,7 @@ export default function ContinuityOperationsTab({ businessId, workspace, currenc
               {copy('description')}
             </p>
           </div>
-          <div className="grid gap-4 sm:grid-cols-2 lg:min-w-[360px]">
+          <div className="bh-sector-hero-metrics">
             <Card label={copy('openIntakes')} value={metrics.open_requests || 0} hint={copy('upcomingAppointments', { count: metrics.upcoming_appointments || 0 })} />
             <Card label={copy('continuingClients')} value={metrics.continuity_clients || 0} hint={copy('followUpsDue', { count: metrics.follow_up_due || 0 })} />
           </div>
@@ -238,48 +193,48 @@ export default function ContinuityOperationsTab({ businessId, workspace, currenc
         >
           <div className="space-y-4">
             {intakeRequests.slice(0, 12).map((item) => (
-              <div key={item.id} className="rounded-2xl border border-line-gray-800 bg-surf-gray-950 px-4 py-3">
+              <div key={item.id} className="bh-sector-row">
                 <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-full bg-surf-gray-800 px-2.5 py-1 text-[11px] font-semibold text-fg-gray">{item.template_slug}</span>
-                      <span className="rounded-full bg-emerald-400/10 px-2.5 py-1 text-[11px] font-semibold text-fg-emerald-strong">{item.workflow_stage}</span>
-                      <span className="rounded-full bg-sky-400/10 px-2.5 py-1 text-[11px] font-semibold text-fg-sky-strong">{item.relationship_type}</span>
+                      <span className="ox-status-pill ox-tone-neutral">{item.template_slug}</span>
+                      <span className="ox-status-pill ox-tone-success">{item.workflow_stage}</span>
+                      <span className="ox-status-pill ox-tone-info">{item.relationship_type}</span>
                     </div>
                     <p className="mt-2 text-sm font-semibold text-fg-white">{item.primary_goal}</p>
                     <p className="mt-1 text-sm text-fg-gray-muted">
                       {item.progress_target || copy('noProgressTarget')}{item.age_or_level ? ` · ${item.age_or_level}` : ''}{item.contact_name ? ` · ${item.contact_name}` : ''}
                     </p>
                   </div>
-                  <div className="flex gap-2">
+                  <div className="bh-sector-actions">
                     <button className="bh-btn sm" type="button" onClick={() => quickUpdateRequest(item.id, { status: 'scheduled', workflow_stage: 'scheduling' })} data-track="ui.4488f299ad.2">{copy('schedule')}</button>
                     <button className="bh-btn sm" type="button" onClick={() => quickUpdateRequest(item.id, { status: 'continuing', workflow_stage: 'retention' })} data-track="ui.4488f299ad.3">{copy('continuing')}</button>
                   </div>
                 </div>
               </div>
             ))}
-            {intakeRequests.length === 0 ? <p className="text-sm text-fg-gray-muted">{copy('noIntakes')}</p> : null}
+            {intakeRequests.length === 0 ? <SectorEmpty>{copy('noIntakes')}</SectorEmpty> : null}
           </div>
         </Section>
 
         <Section title={copy('queueSnapshot')} subtitle={copy('queueSnapshotSubtitle')}>
           <div className="space-y-4">
-            <div className="rounded-2xl border border-line-gray-800 bg-surf-gray-950 px-4 py-4">
+            <div className="bh-sector-row">
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{copy('newQualified')}</p>
               <p className="mt-2 text-sm text-fg-gray">{copy('newQualifiedHint', { count: groupedRequests.intake.length })}</p>
             </div>
-            <div className="rounded-2xl border border-line-gray-800 bg-surf-gray-950 px-4 py-4">
+            <div className="bh-sector-row">
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{copy('activeSupport')}</p>
               <p className="mt-2 text-sm text-fg-gray">{copy('activeSupportHint', { count: groupedRequests.active.length })}</p>
             </div>
-            <div className="rounded-2xl border border-line-gray-800 bg-surf-gray-950 px-4 py-4">
+            <div className="bh-sector-row">
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{copy('retentionRhythm')}</p>
               <p className="mt-2 text-sm text-fg-gray">{copy('retentionRhythmHint', { count: groupedRequests.retention.length })}</p>
             </div>
-            <div className="rounded-2xl border border-line-gray-800 bg-surf-gray-950 px-4 py-4">
+            <div className="bh-sector-row">
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{copy('upcomingTitle')}</p>
               <div className="mt-2 space-y-2">
-                {upcomingAppointments.length === 0 ? <p className="text-sm text-fg-gray-muted">{copy('noLinkedAppointments')}</p> : upcomingAppointments.slice(0, 4).map((item) => (
+                {upcomingAppointments.length === 0 ? <SectorEmpty>{copy('noLinkedAppointments')}</SectorEmpty> : upcomingAppointments.slice(0, 4).map((item) => (
                   <p key={item.id} className="text-sm text-fg-gray">{item.service_name || copy('session')} · {new Date(item.start_time).toLocaleString()}</p>
                 ))}
               </div>
@@ -322,14 +277,14 @@ export default function ContinuityOperationsTab({ businessId, workspace, currenc
             <Input label={copy('targetTemplates')} wide><TextInput value={planForm.target_templates} onChange={(e) => setPlanForm((current) => ({ ...current, target_templates: e.target.value }))} placeholder={copy('targetTemplatesPlaceholder')} /></Input>
             <Input label={copy('focusAreas')} wide><TextInput value={planForm.focus_areas} onChange={(e) => setPlanForm((current) => ({ ...current, focus_areas: e.target.value }))} placeholder={copy('focusAreasPlaceholder')} /></Input>
             <Input label={copy('descriptionField')} wide><TextArea rows={2} value={planForm.description} onChange={(e) => setPlanForm((current) => ({ ...current, description: e.target.value }))} /></Input>
-            <div className="md:col-span-2 flex gap-3">
+            <div className="md:col-span-2 bh-sector-actions">
               <button className="bh-btn primary" type="submit" data-track="ui.4488f299ad.6">{editingPlanId ? copy('updatePlan') : copy('addPlan')}</button>
               {editingPlanId ? <button className="bh-btn" type="button" onClick={() => { setEditingPlanId(null); setPlanForm(EMPTY_PLAN); }} data-track="ui.4488f299ad.7">{copy('cancel')}</button> : null}
             </div>
           </form>
           <div className="mt-5 space-y-3">
             {plans.map((item) => (
-              <div key={item.id} className="rounded-2xl border border-line-gray-800 bg-surf-gray-950 px-4 py-3">
+              <div key={item.id} className="bh-sector-row">
                 <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
@@ -339,7 +294,7 @@ export default function ContinuityOperationsTab({ businessId, workspace, currenc
                     <p className="mt-2 text-sm text-fg-gray-muted">{item.description || copy('noDescription')}</p>
                     <p className="mt-2 text-xs text-fg-gray-muted">{formatMoney((item.price_cents || 0) / 100, { currency })}{item.cadence_label ? ` · ${item.cadence_label}` : ''}</p>
                   </div>
-                  <div className="flex gap-2">
+                  <div className="bh-sector-actions">
                     <button className="bh-btn sm" type="button" onClick={() => {
                       setEditingPlanId(item.id);
                       setPlanForm({
@@ -367,7 +322,7 @@ export default function ContinuityOperationsTab({ businessId, workspace, currenc
                 </div>
               </div>
             ))}
-            {plans.length === 0 ? <p className="text-sm text-fg-gray-muted">{copy('noPlans')}</p> : null}
+            {plans.length === 0 ? <SectorEmpty>{copy('noPlans')}</SectorEmpty> : null}
           </div>
         </Section>
 
@@ -380,14 +335,14 @@ export default function ContinuityOperationsTab({ businessId, workspace, currenc
             <Input label={copy('expiresOn')}><TextInput type="date" value={trustForm.expires_on} onChange={(e) => setTrustForm((current) => ({ ...current, expires_on: e.target.value }))} /></Input>
             <Input label={copy('documentUrl')}><TextInput value={trustForm.document_url} onChange={(e) => setTrustForm((current) => ({ ...current, document_url: e.target.value }))} /></Input>
             <Input label={copy('notesField')} wide><TextArea rows={3} value={trustForm.notes} onChange={(e) => setTrustForm((current) => ({ ...current, notes: e.target.value }))} /></Input>
-            <div className="md:col-span-2 flex gap-3">
+            <div className="md:col-span-2 bh-sector-actions">
               <button className="bh-btn primary" type="submit" data-track="ui.4488f299ad.11">{editingTrustId ? copy('updateRecord') : copy('addRecord')}</button>
               {editingTrustId ? <button className="bh-btn" type="button" onClick={() => { setEditingTrustId(null); setTrustForm(EMPTY_TRUST); }} data-track="ui.4488f299ad.12">{copy('cancel')}</button> : null}
             </div>
           </form>
           <div className="mt-5 space-y-3">
             {trustRecords.map((item) => (
-              <div key={item.id} className="rounded-2xl border border-line-gray-800 bg-surf-gray-950 px-4 py-3">
+              <div key={item.id} className="bh-sector-row">
                 <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
@@ -396,7 +351,7 @@ export default function ContinuityOperationsTab({ businessId, workspace, currenc
                     </div>
                     <p className="mt-2 text-sm text-fg-gray-muted">{item.record_type}{item.issuer ? ` · ${item.issuer}` : ''}{item.expires_on ? ` · ${copy('expiresOnText', { date: item.expires_on })}` : ''}</p>
                   </div>
-                  <div className="flex gap-2">
+                  <div className="bh-sector-actions">
                     <button className="bh-btn sm" type="button" onClick={() => {
                       setEditingTrustId(item.id);
                       setTrustForm({
@@ -422,7 +377,7 @@ export default function ContinuityOperationsTab({ businessId, workspace, currenc
                 </div>
               </div>
             ))}
-            {trustRecords.length === 0 ? <p className="text-sm text-fg-gray-muted">{copy('noTrustRecords')}</p> : null}
+            {trustRecords.length === 0 ? <SectorEmpty>{copy('noTrustRecords')}</SectorEmpty> : null}
           </div>
         </Section>
       </div>

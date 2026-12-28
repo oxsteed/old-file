@@ -1,7 +1,8 @@
 // Groups 5-6 owner/manager side of team work (items 255-270, 277, 281-290):
 // team-work rules, permission requests, dispatch confirmations, the issue
 // queue, low-rating follow-ups, crews, service checklists, job documents.
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
+import { G56ReadState } from './G56Workspace';
 import { useBizG56 } from './useBizG56';
 import './g56.css';
 
@@ -9,7 +10,7 @@ function Rules({ businessId, role }) {
   const p = useBizG56(`/businesses/${businessId}/owner/policies`, 'team');
   const [f, setF] = useState(null);
   useEffect(() => { if (p.data) { const x = p.data.policy; setF({ allow_self_claim: !!x.allow_self_claim, require_completion_record: !!x.require_completion_record, dispatch_confirm_hours: x.dispatch_confirm_hours ?? '', escalation_hours: x.escalation_hours ?? 4 }); } }, [p.data]);
-  if (!p.data || !f) return null;
+  if (!p.data || !f) return <G56ReadState resource={p} label={p.tr('rules')} block hideDenied />;
   const set = k => e => setF({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
   return (
     <section className="g56-panel">
@@ -30,7 +31,8 @@ function Rules({ businessId, role }) {
 
 function Requests({ businessId }) {
   const p = useBizG56(`/businesses/${businessId}/owner/permission-requests`, 'team');
-  if (!p.data || !p.data.requests.length) return null;
+  if (!p.data) return <G56ReadState resource={p} label={p.tr('requests')} block hideDenied />;
+  if (!p.data.requests.length) return null;
   return (
     <section className="g56-panel">
       <h3>{p.tr('requests')}</h3>
@@ -46,22 +48,25 @@ function Requests({ businessId }) {
 function Dispatch({ businessId }) {
   const p = useBizG56(`/businesses/${businessId}/owner/dispatch`, 'team');
   const [open, setOpen] = useState(null);
+  const detailId = useId();
   const m = useBizG56(open ? `/businesses/${businessId}/owner/appointments/${open}/matches` : null, 'team');
   const [doc, setDoc] = useState({ title: '', body: '' });
-  if (!p.data) return null;
+  if (!p.data) return <G56ReadState resource={p} label={p.tr('dispatch')} block hideDenied />;
   return (
     <section className="g56-panel">
       <h3>{p.tr('dispatch')}</h3>
       <p>{p.tr('dispatchHelp', { hours: p.data.confirm_within_hours })}</p>
       {!p.data.pending.length ? <p>{p.common('none')}</p> : <ul className="g56-list">{p.data.pending.map(a => (
         <li key={a.id} className={a.overdue ? 'g56-miss' : ''}>{p.time(a.start_time)} · {a.service_name} · {a.staff_name}
-          <button type="button" onClick={() => setOpen(open === a.id ? null : a.id)} data-track="ui.234c9937d9.6">{p.tr('details')}</button>
-          {open === a.id && <div>
+          <button type="button" aria-expanded={open === a.id} aria-controls={open === a.id ? `${detailId}-${a.id}` : undefined} onClick={() => { setOpen(open === a.id ? null : a.id); setDoc({ title: '', body: '' }); }} data-track="ui.234c9937d9.6">{p.tr('details')}</button>
+          {open === a.id && <div id={`${detailId}-${a.id}`} className="g56-selection-detail">
             <h4>{p.tr('candidates')}</h4>
+            {!m.data && <G56ReadState resource={m} />}
+            {m.data && !(m.data.candidates || []).length && <p>{p.common('none')}</p>}
             <ul className="g56-list">{(m.data?.candidates || []).slice(0, 8).map(c => (
               <li key={c.user_id}>{c.name} {c.qualified ? '✓' : ''}{!c.available && <span className="g56-badge g56-miss">{p.tr('outside')}</span>}{c.conflict && <span className="g56-badge g56-miss">{p.tr('busy')}</span>}
                 <button type="button" disabled={m.busy || c.conflict || String(c.user_id) === String(m.data.appointment.staff_id)} onClick={() => m.send('put', `/businesses/${businessId}/owner/appointments/${a.id}/crew`, { members: [{ user_id: c.user_id }], additive: true })} data-track="ui.234c9937d9.7">{p.tr('addCrew')}</button></li>))}</ul>
-            {m.errorText && <p className="g56-error" role="alert">{m.errorText}</p>}
+            {m.data && m.errorText && <p className="g56-error" role="alert">{m.errorText}</p>}
             <h4>{p.tr('addDoc')}</h4>
             <div className="g56-row">
               <label>{p.tr('docTitle')}<input value={doc.title} onChange={e => setDoc({ ...doc, title: e.target.value })} maxLength={120} /></label>
@@ -83,7 +88,7 @@ function Issues({ businessId }) {
   // the move on resolve; a conversation-linked request parks as
   // move-pending until the workspace reassign lands.
   const [reassignTo, setReassignTo] = useState({});
-  if (!p.data) return null;
+  if (!p.data) return <G56ReadState resource={p} label={p.tr('issues')} block hideDenied />;
   return (
     <section className="g56-panel">
       <h3>{p.tr('issues')}</h3>
@@ -115,7 +120,8 @@ function Issues({ businessId }) {
 function FollowUps({ businessId }) {
   const p = useBizG56(`/businesses/${businessId}/owner/feedback-followups`, 'team');
   const [note, setNote] = useState({});
-  if (!p.data || !p.data.followups.length) return null;
+  if (!p.data) return <G56ReadState resource={p} label={p.tr('followUps')} block hideDenied />;
+  if (!p.data.followups.length) return null;
   return (
     <section className="g56-panel">
       <h3>{p.tr('followUps')}</h3>
@@ -135,7 +141,7 @@ function Crews({ businessId }) {
   const p = useBizG56(`/businesses/${businessId}/work/crews`, 'team');
   const tm = useBizG56(`/businesses/${businessId}/work/teammates`, 'team');
   const [f, setF] = useState({ name: '', lead_user_id: '', member_ids: [] });
-  if (!p.data) return null;
+  if (!p.data) return <G56ReadState resource={p} label={p.tr('crews')} block hideDenied />;
   const team = tm.data?.teammates || [];
   return (
     <section className="g56-panel">
@@ -155,7 +161,7 @@ function Crews({ businessId }) {
 function Checklists({ businessId }) {
   const p = useBizG56(`/businesses/${businessId}/owner/service-checklists`, 'team');
   const [edit, setEdit] = useState({});
-  if (!p.data) return null;
+  if (!p.data) return <G56ReadState resource={p} label={p.tr('checklists')} block hideDenied />;
   return (
     <section className="g56-panel">
       <h3>{p.tr('checklists')}</h3>
@@ -201,7 +207,7 @@ function Report({ businessId }) {
 
 function ShiftReviews({ businessId }) {
   const p = useBizG56(`/businesses/${businessId}/owner/shift-reviews`, 'team');
-  if (!p.data) return null;
+  if (!p.data) return <G56ReadState resource={p} label={p.tr('shiftReviews')} block hideDenied />;
   const unresolvedCount = (r) => {
     const u = r.unresolved || {};
     return ['in_progress', 'missing_completion', 'required_checklist_open', 'open_tasks', 'open_exceptions']
