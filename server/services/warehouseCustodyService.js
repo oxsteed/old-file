@@ -363,6 +363,72 @@ async function scanContainer(pool,actor,id,input) {
   },'warehouse_exact_container');
 }
 
+// Receiving setup needs only the current policy, receiving bins and open
+// notices. The catalog is paged separately; no current stock or audit rows.
+async function receivingSetup(pool,actor,id) {
+  const custodyId=uuid(id);
+  return withTransaction(pool,async db=>{
+    await db.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
+    const scope=await authorize(db,actor,custodyId,false);
+    const bins=(await db.query(`SELECT id,zone_id,zone_code,aisle,rack,level_code,code,bucket,cold_chain,fast_pick,min_c::text,max_c::text
+      FROM wms_bins WHERE custody_id=$1 AND bucket='receiving' ORDER BY zone_code,aisle,rack,level_code,code`,[scope.id])).rows;
+    const asns=(await db.query(`SELECT a.id,a.code FROM wms_asns a WHERE a.custody_id=$1
+      AND NOT EXISTS (SELECT 1 FROM wms_reconciliations x WHERE x.asn_id=a.id) ORDER BY a.code`,[scope.id])).rows;
+    const policies=(await db.query(`SELECT version,cold_chain,fast_pick,directed,stock_zone,require_lot,
+      minimum_days,min_c::text,max_c::text FROM wms_policies WHERE custody_id=$1 AND version=$2`,[scope.id,scope.policy_version])).rows;
+    return {scope,bins,asns,policies};
+  },'warehouse_receiving_setup');
+}
+
+const receiptItemSource=`
+  FROM wms_custody_items s LEFT JOIN business_product_variants v ON v.id=s.variant_id
+  LEFT JOIN business_products p ON p.id=v.product_id AND p.business_id=$2 AND p.is_active AND p.deleted_at IS NULL
+  WHERE s.custody_id=$1 AND (($2::int IS NULL AND s.variant_id IS NULL) OR p.id IS NOT NULL)`;
+const receiptItemLabel=`CASE WHEN p.id IS NOT NULL THEN
+  coalesce(nullif(concat_ws(' · ',nullif(p.name,''),nullif(v.variant_name,'')),''),s.sku) ELSE s.sku END AS display_label`;
+
+function receiptItemDirectoryInput(input) {
+  if (!input || typeof input!=='object' || Array.isArray(input) || Object.keys(input).length!==2 ||
+      !Object.hasOwn(input,'search') || !Object.hasOwn(input,'after') ||
+      typeof input.search!=='string' || input.search.length>100 || /[\x00-\x1f\x7f]/.test(input.search) ||
+      (input.after!==null && (typeof input.after!=='string' || !/^[A-Z0-9][A-Z0-9._/-]{0,99}$/.test(input.after)))) fail();
+  return {search:input.search.trim(),after:input.after};
+}
+async function receiptItemDirectory(pool,actor,id,input) {
+  const custodyId=uuid(id),{search,after}=receiptItemDirectoryInput(input);
+  return withTransaction(pool,async db=>{
+    await db.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
+    const scope=await authorize(db,actor,custodyId,false);
+    const rows=(await db.query(`SELECT s.id,s.sku,s.barcode,${receiptItemLabel} ${receiptItemSource}
+      AND ($3='' OR strpos(upper(s.sku),upper($3))>0 OR strpos(upper(s.barcode),upper($3))>0
+        OR (p.id IS NOT NULL AND strpos(upper(concat_ws(' · ',nullif(p.name,''),nullif(v.variant_name,''))),upper($3))>0))
+      AND ($4::text IS NULL OR s.sku::text COLLATE "C">$4::text COLLATE "C")
+      ORDER BY s.sku::text COLLATE "C" LIMIT ${BALANCE_PAGE_SIZE+1}`,
+      [scope.id,scope.business_id,search,after])).rows;
+    const items=rows.slice(0,BALANCE_PAGE_SIZE);
+    return {scope,items,after,next_after:rows.length>BALANCE_PAGE_SIZE?items.at(-1).sku:null};
+  },'warehouse_receipt_item_directory');
+}
+async function scanReceiptItem(pool,actor,id,input) {
+  const custodyId=uuid(id);
+  if (!input || typeof input!=='object' || Array.isArray(input) || Object.keys(input).length!==1 ||
+      !Object.hasOwn(input,'barcode') || typeof input.barcode!=='string' || input.barcode.length>120) fail();
+  const code=input.barcode.trim();
+  if(!/^[A-Za-z0-9][A-Za-z0-9._/-]{0,79}$/.test(code))fail();
+  const barcode=code.toUpperCase();
+  return withTransaction(pool,async db=>{
+    await db.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
+    const scope=await authorize(db,actor,custodyId,false);
+    const item=(await db.query(`SELECT s.id,s.sku,s.barcode,s.base_uom,s.track_lot,s.track_serial,s.track_expiry,
+      ${receiptItemLabel},(SELECT json_agg(json_build_object('code',u.code,'numerator',u.numerator,'denominator',u.denominator)
+      ORDER BY u.code) FROM wms_uoms u WHERE u.item_id=s.item_id) AS uoms ${receiptItemSource}
+      AND s.barcode=$3`,[scope.id,scope.business_id,barcode])).rows[0];
+    if(!item)fail('scope',404);
+    if(!Array.isArray(item.uoms)||!item.uoms.some(u=>u.code===item.base_uom))fail('combination',409);
+    return {scope,item};
+  },'warehouse_exact_receipt_item');
+}
+
 async function destinations(pool,actor,id,lpnId,positionEvent) {
   const custodyId=uuid(id), containerId=uuid(lpnId), eventId=uuid(positionEvent);
   return withTransaction(pool,async db=>{
@@ -373,7 +439,7 @@ async function destinations(pool,actor,id,lpnId,positionEvent) {
 }
 
 module.exports = {
-  list, snapshot, destinations, balancePage, containerDirectory, scanContainer,
+  list, snapshot, destinations, balancePage, containerDirectory, scanContainer, receivingSetup, receiptItemDirectory, scanReceiptItem,
   post: (pool,actor,id,input) => execute(pool,actor,id,input,false),
   // Internal substrate only. Never pass arbitrary HTTP commands to this function.
   internalMovement: (pool,actor,id,input) => execute(pool,actor,id,input,true),

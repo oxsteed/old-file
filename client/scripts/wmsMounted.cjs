@@ -83,7 +83,7 @@ module.exports=async function run({app,staff,merchant,house,unassigned}){
     const errors=[];
     page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
     let drop=false, attempts=[],breakRead=false,breakRoute=false,releaseRead;
-    let destinationReads=0, holdDestination=false, heldDestination, releaseDestination, scaleBalances=false, scaleSeed, snapshotReads=0, delayedSearch, releaseSearch, hideBox200=false, directoryError=false;
+    let destinationReads=0, holdDestination=false, heldDestination, releaseDestination, scaleBalances=false, scaleSeed, snapshotReads=0, delayedSearch, releaseSearch, hideBox200=false, directoryError=false, hideCoffee=false, itemDirectoryError=false, itemScanError=false;
     const pendingRead=new Promise(resolve=>{releaseRead=resolve;});
     await page.route('**/*',async route=>{
       const req=route.request();
@@ -109,6 +109,15 @@ module.exports=async function run({app,staff,merchant,house,unassigned}){
           const wait=new Promise(resolve=>{releaseSearch=resolve;});delayedSearch();delayedSearch=null;await wait;
         }
         return route.fulfill({response,json:payload});
+      }
+      if(req.url().endsWith('/items/directory')&&hideCoffee){
+        if(itemDirectoryError){itemDirectoryError=false;return route.fulfill({status:503,json:{code:'synthetic_error'}});}
+        const response=await route.fetch(),payload=await response.json();
+        payload.data.items=payload.data.items.filter(i=>i.barcode!=='001122');
+        return route.fulfill({response,json:payload});
+      }
+      if(req.url().endsWith('/items/scan')&&itemScanError){
+        itemScanError=false;return route.fulfill({status:503,json:{code:'synthetic_error'}});
       }
       if(req.url().endsWith('/containers/directory')&&hideBox200){
         if(directoryError){directoryError=false;return route.fulfill({status:503,json:{code:'synthetic_error'}});}
@@ -196,8 +205,10 @@ module.exports=async function run({app,staff,merchant,house,unassigned}){
     for(const [name,v] of Object.entries({sku:'COFFEE',barcode:'001122',lengthMm:'100',widthMm:'120',heightMm:'50',weightG:'250',pack:'CASE',numerator:'12'}))await field(name).fill(v);
     await field('trackLot').check();
     await click('createSku');await saved();
+    const beforeReceive=snapshotReads;
     await click('receive');
     await field('reference').fill('WEB-1');
+    assert.equal(snapshotReads,beforeReceive);
     await field('lpn').fill('BOX-100');
     await field('container').selectOption('carton');
     await field('toBin').selectOption({index:1});
@@ -233,13 +244,24 @@ module.exports=async function run({app,staff,merchant,house,unassigned}){
     await field('sku0').selectOption({label:'COFFEE · EA'});
     await field('expected0').fill('4');await field('lot0').fill('WEB-LOT');
     await layout('desktop-notice');await click('newAsn');await saved();
+    hideCoffee=true;itemDirectoryError=true;
     await click('receive');
     await field('asnId').selectOption({label:'WEB-ASN'});
+    await desk.getByRole('alert').waitFor();
+    assert.equal(await field('scan-0').isEnabled(),true);
+    await desk.getByRole('alert').getByRole('button').click();
+    await field('skuId-0').locator('option').filter({hasText:'RICE · 001234'}).waitFor({state:'attached'});
+    assert.doesNotMatch(await field('skuId-0').innerText(),/001122/);
     await field('reference').fill('WEB-2');await field('lpn').fill('BOX-200');
     await field('container').selectOption('carton');await field('toBin').selectOption({index:1});
     const before=attempts.length;
-    await field('scan-0').fill('001122');await field('scan-0').press('Enter');
+    itemScanError=true;await field('scan-0').fill('001122');await field('scan-0').press('Enter');
+    await desk.getByRole('alert').waitFor();
+    assert.equal(await field('quantity-0').count(),0);
+    await desk.getByRole('alert').getByRole('button').click();
+    await field('quantity-0').waitFor();
     assert.equal(attempts.length,before);
+    hideCoffee=false;
     await field('quantity-0').fill('4');await field('lot-0').fill('WEB-LOT');
     await click('post');await saved();
     await field('scanLpn').fill('BOX-200');await field('scanLpn').press('Enter');

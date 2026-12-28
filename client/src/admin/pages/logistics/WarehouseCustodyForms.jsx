@@ -1,4 +1,4 @@
-import { useCallback, useId, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import axios from '../../../api/axios';
 import { useFulfillmentRead } from '../../../components/logistics/fulfillmentReads';
 import { ReadState } from './FulfillmentAdminShared';
@@ -22,20 +22,6 @@ export function Field({name,label=name,choices,optional=false,...props}){
       {choices.map(c=><option key={c.id} value={c.id} dir="auto">{c.label}</option>)}
     </select> : <input name={name} dir="ltr" required={!optional} maxLength={40} autoComplete="off" {...props}/>}
   </label>;
-}
-export function Scan({name,label,records,onSelect,selected}){
-  const list=useId();
-  const [value,setValue]=useState('');
-  const tx=useWarehouseText();
-  const find=v=>records.find(r=>r.code===v.toUpperCase().trim());
-  return <div className="wms-scan">
-    <Field name={name} label={label} list={list} optional maxLength={80}
-      value={selected && find(value)?.id!==selected ? '' : value} autoCapitalize="characters"
-      onKeyDown={e=>{if(e.key==='Enter')e.preventDefault();}}
-      onChange={e=>{setValue(e.target.value);onSelect(find(e.target.value)?.id||'');}}/>
-    <datalist id={list}>{records.map(r=><option key={r.id} value={r.code}/>)}</datalist>
-    {!selected&&value&&!find(value)&&<span role="status">{tx('noMatches')}</span>}
-  </div>;
 }
 export const temperatureFields=v=>v.temperatureC?{temperatureC:v.temperatureC}:{};
 export const bandFields=v=>v.minC||v.maxC?{minC:v.minC,maxC:v.maxC}:{};
@@ -119,16 +105,69 @@ export function Catalog({data,send}){
   </div>;
 }
 
-function ReceiptLine({index,skus,remove}){
+// The receiving directory is shared by all form lines. Each individual
+// barcode lookup is independent of the current catalog page.
+function useReceiptItemDirectory(custodyId){
+  const [query,setQuery]=useState('');
+  const [search,setSearch]=useState('');
+  const [cursorStack,setCursorStack]=useState([null]);
+  const after=cursorStack.at(-1);
+  useEffect(()=>{
+    if(query.trim()===search)return;
+    const timer=setTimeout(()=>{setSearch(query.trim());setCursorStack([null]);},220);
+    return ()=>clearTimeout(timer);
+  },[query,search]);
+  const load=useCallback(async()=>{
+    const data=(await axios.post(custodyApi+'/'+custodyId+'/items/directory',{search,after})).data?.data;
+    if(data?.scope?.id!==custodyId || data.after!==after || !Array.isArray(data.items) || data.items.length>50 ||
+      !data.items.every(s=>['id','sku','barcode','display_label'].every(k=>typeof s?.[k]==='string')) ||
+      !(data.next_after===null||data.next_after===data.items.at(-1)?.sku))throw Error('Invalid item directory');
+    return data;
+  },[custodyId,search,after]);
+  const read=useFulfillmentRead(JSON.stringify([custodyId,search,after]),load);
+  const visible=query.trim()===search?read:{status:'loading'};
+  return {query,setQuery,read:visible,page:cursorStack.length,
+    previous:()=>setCursorStack(stack=>stack.length>1?stack.slice(0,-1):stack),
+    next:()=>visible.data?.next_after!=null&&setCursorStack(stack=>stack.at(-1)===after?[...stack,visible.data.next_after]:stack)};
+}
+
+function ReceiptLine({index,items,custodyId,remove}){
   const tx=useWarehouseText();
-  const [selected,setSelected]=useState('');
-  const sku=skus.find(s=>s.id===selected);
+  const [typed,setTyped]=useState('');
+  const [requested,setRequested]=useState('');
+  const [revision,setRevision]=useState(0);
+  const rawCode=typed.trim();
+  const valid=/^[A-Za-z0-9][A-Za-z0-9._/-]{0,79}$/.test(rawCode);
+  const load=useCallback(async()=>{
+    const data=(await axios.post(custodyApi+'/'+custodyId+'/items/scan',{barcode:requested})).data?.data;
+    const item=data?.item;
+    if(data?.scope?.id!==custodyId || item?.barcode!==requested ||
+      !['id','sku','base_uom','display_label'].every(k=>typeof item[k]==='string') ||
+      !['track_lot','track_serial','track_expiry'].every(k=>typeof item[k]==='boolean') ||
+      !Array.isArray(item.uoms)||!item.uoms.some(u=>u.code===item.base_uom))throw Error('Invalid receipt item');
+    return item;
+  },[custodyId,requested]);
+  const read=useFulfillmentRead(JSON.stringify([custodyId,requested,revision]),load,!!requested);
+  const sku=read.data;
+  const choices=items.filter(s=>s.id!==sku?.id);
+  if(sku)choices.push(sku);
+  const select=barcode=>{
+    const code=barcode.trim().toUpperCase();
+    setTyped(code);setRequested(code);setRevision(n=>n+1);
+  };
   const field=key=>key+'-'+index;
   return <fieldset className="wms-line"><legend>{tx('line')} {index+1}</legend>
-    <Scan name={field('scan')} label="scanItem" selected={selected} records={skus.map(s=>({code:s.barcode,id:s.id}))} onSelect={setSelected}/>
-    <Field name={field('skuId')} label="sku" choices={skus.map(s=>option(s.id,skuLabel(s)+' · '+s.barcode))}
-      value={selected} onChange={e=>setSelected(e.target.value)}/>
-    {sku&&<div key={sku.id} className="wms-grid">
+    <div className="wms-scan">
+      <Field name={field('scan')} label="scanItem" optional maxLength={120} autoCapitalize="characters" value={typed}
+        onChange={e=>{setTyped(e.target.value);setRequested('');}}
+        onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();e.stopPropagation();if(valid)select(rawCode);}}}/>
+      <button type="button" className="lx-btn-secondary" disabled={!valid} onClick={()=>select(rawCode)}>{tx('search')}</button>
+    </div>
+    {typed&&!valid&&<p role="status">{tx('invalid')}</p>}
+    <Field name={field('skuId')} label="sku" choices={choices.map(s=>option(s.id,skuLabel(s)+' · '+s.barcode))}
+      value={sku?.id||''} onChange={e=>select(choices.find(s=>s.id===e.target.value)?.barcode||'')}/>
+    {requested&&(read.status==='not_found'?<p role="status">{tx('noMatches')}</p>:<ReadState read={read}><></></ReadState>)}
+    {sku&&<div key={sku.id+revision} className="wms-grid">
       <Field name={field('quantity')} label="quantity" inputMode="decimal" defaultValue="1"/>
       <Field name={field('uom')} label="uom" defaultValue={sku.base_uom} choices={sku.uoms.map(u=>option(u.code,u.code))}/>
       {sku.track_lot&&<Field name={field('lot')} label="lot"/>}
@@ -139,12 +178,15 @@ function ReceiptLine({index,skus,remove}){
   </fieldset>;
 }
 
-export function Receiving({data,send}){
+function ReceiptForm({custodyId,data,send}){
   const tx=useWarehouseText();
+  const {t}=useTranslation();
   const [lines,setLines]=useState([0]);
+  const directory=useReceiptItemDirectory(custodyId);
+  const items=directory.read.data?.items||[];
   const dock=binChoices(data,'receiving');
   if(!data.scope.policy_version)return <p role="alert">{tx('policy')}</p>;
-  if(!dock.length||!data.skus.length)return <p>{tx('setup')}</p>;
+  if(!dock.length)return <p>{tx('setup')}</p>;
   return <Action label="post" send={send} build={v=>({
     kind:'receive',reference:v.reference,lpn:v.lpn,container:v.container,toBin:v.toBin,
     policyVersion:String(data.scope.policy_version),...(v.asnId?{asnId:v.asnId}:{}),...temperatureFields(v),
@@ -152,17 +194,42 @@ export function Receiving({data,send}){
   })}>
     <p>{tx('intakeHint')}</p>
     <div className="wms-grid">
-      <Field name="asnId" label="optionalAsn" optional choices={data.asns.filter(a=>!a.outcome).map(a=>option(a.id,a.code))}/>
+      <Field name="asnId" label="optionalAsn" optional choices={data.asns.map(a=>option(a.id,a.code))}/>
       <Field name="reference"/><Field name="lpn" onKeyDown={e=>{if(e.key==='Enter')e.preventDefault();}}/>
       <Temperature route={data.policies[0]}/>
       <Field name="container" choices={options(['pallet','tote','carton'],tx)}/>
       <Field name="toBin" label="receiving" choices={dock}/>
     </div>
-    {lines.map(i=><ReceiptLine key={i} index={i} skus={data.skus}
+    <Field name="receiptItemQuery" label="search" type="search" optional maxLength={100}
+      value={directory.query} onChange={e=>directory.setQuery(e.target.value)}/>
+    <ReadState read={directory.read}>
+      {!items.length&&<p>{tx('noMatches')}</p>}
+      {(directory.page>1||directory.read.data?.next_after!=null)&&<div className="lx-admin-pager">
+        <button type="button" className="lx-btn-secondary" disabled={directory.page===1} onClick={directory.previous}>{t('logisticsAdminFulfillment.previousPage')}</button>
+        <bdi>{directory.page}</bdi>
+        <button type="button" className="lx-btn-secondary" disabled={directory.read.data?.next_after==null} onClick={directory.next}>{t('logisticsAdminFulfillment.nextPage')}</button>
+      </div>}
+    </ReadState>
+    {lines.map(i=><ReceiptLine key={i} index={i} items={items} custodyId={custodyId}
       remove={lines.length>1?()=>setLines(lines.filter(n=>n!==i)):null}/>)}
     {lines.length<50&&<button type="button" className="lx-btn-secondary"
       onClick={()=>setLines([...lines,Math.max(...lines)+1])}>{tx('add')}</button>}
   </Action>;
+}
+export function Receiving({custodyId,send}){
+  const tx=useWarehouseText();
+  const load=useCallback(async()=>{
+    const data=(await axios.get(custodyApi+'/'+custodyId+'/receiving/setup')).data?.data;
+    if(data?.scope?.id!==custodyId||!Array.isArray(data.bins)||!Array.isArray(data.asns)||!Array.isArray(data.policies)||
+      !data.bins.every(b=>b.bucket==='receiving')||data.policies.length>1||
+      (data.scope.policy_version!=null&&data.policies[0]?.version!==data.scope.policy_version))throw Error('Invalid receiving setup');
+    return data;
+  },[custodyId]);
+  const read=useFulfillmentRead(custodyId,load);
+  return <ReadState read={read}>
+    <p className="lx-t-muted">{tx('privacyCodes')}</p>
+    <ReceiptForm custodyId={custodyId} data={read.data} send={send}/>
+  </ReadState>;
 }
 
 // Bounded operational code directory and exact, current server-side scan.

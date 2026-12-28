@@ -116,7 +116,7 @@ function Activity({data}){
 const panels={balances:Balances,notices:Notices,receive:Receiving,putaway:Inspection,floor:Floor,counts:Counts,
   locations:Locations,items:Catalog,rules:Rules,activity:Activity};
 
-const narrowTab=tab=>['balances','putaway','floor'].includes(tab);
+const narrowTab=tab=>['balances','receive','putaway','floor'].includes(tab);
 function Desk({custodyId,locked,setLocked}){
   const tx=useWarehouseText();
   const [tab,setTab]=useState('balances');

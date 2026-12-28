@@ -28,6 +28,9 @@ module.exports = function warehouseCustody(pool) {
   router.post('/:custodyId/balances/search',handle(custody.balancePage));
   router.post('/:custodyId/containers/directory',handle(custody.containerDirectory));
   router.post('/:custodyId/containers/scan',handle(custody.scanContainer));
+  router.get('/:custodyId/receiving/setup',handle(custody.receivingSetup));
+  router.post('/:custodyId/items/directory',handle(custody.receiptItemDirectory));
+  router.post('/:custodyId/items/scan',handle(custody.scanReceiptItem));
   router.get('/:custodyId/containers/:lpnId/destinations/:positionEvent',
     handle((db,actor,id,body,params)=>custody.destinations(db,actor,id,params.lpnId,params.positionEvent)));
   router.post('/:custodyId/commands',handle(custody.post));

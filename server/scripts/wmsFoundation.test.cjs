@@ -136,6 +136,39 @@ test('locations and variants use exact assignments, even for the same warehouse'
     [tenant,client,variantId]),{code:'23514'});
 });
 
+test('receiving setup and exact item read use scoped current operational catalog, not historic or foreign SKU',async()=>{
+  const initial=(await request(app).get(scope(merchant)+'/receiving/setup').expect(200)).body.data;
+  assert.equal(initial.scope.id,merchant);
+  assert.ok(initial.bins.every(b=>b.bucket==='receiving'));
+  assert.equal(initial.policies.length,1);
+  assert.ok(!Object.hasOwn(initial,'balances')&&!Object.hasOwn(initial,'skus')&&!Object.hasOwn(initial,'movements'));
+  const directory=(search='',after=null,who=staff,key=merchant)=>request(app).post(scope(key)+'/items/directory')
+    .set('x-fixture',who).send({search,after});
+  const scan=(barcode,who=staff,key=merchant)=>request(app).post(scope(key)+'/items/scan')
+    .set('x-fixture',who).send({barcode});
+  const found=await scan('000777').expect(200);
+  assert.match(found.headers['cache-control'],/no-store/);
+  assert.equal(found.body.data.item.id,serialSku);
+  assert.equal(found.body.data.item.track_serial,true);
+  assert.ok(found.body.data.item.uoms.some(u=>u.code==='EA'));
+  assert.equal((await directory('Grain · Tracked').expect(200)).body.data.items.length,1);
+  assert.equal((await directory('SYNTHETIC arbitrary legacy SKU').expect(200)).body.data.items.length,0);
+  assert.equal((await directory('%').expect(200)).body.data.items.length,0);
+  await scan('00077').expect(404);
+  await scan('000777',staff,house).expect(404);
+  await scan('000777',unassigned).expect(404);
+  await scan('000777',buyer).expect(403);
+  await scan('000777',foreign).expect(404);
+  await scan('ß').expect(400);
+  await directory('',null,unassigned).expect(404);
+  await q('UPDATE business_products SET is_active=false WHERE business_id=2');
+  try {
+    await scan('000777').expect(404);
+    assert.equal((await directory().expect(200)).body.data.items.length,0);
+  } finally {await q('UPDATE business_products SET is_active=true WHERE business_id=2');}
+  await scan('000777').expect(200);
+});
+
 test('reject malformed, fractional base, mismatched bins/owner, tracking and duplicate inputs with no partial line',async()=>{
   for (const quantity of ['0','-2','0.01','1e4','001','1.0000001',0.5,1,true,'9999999999999999999']) {
     await http(receipt({lines:[line({quantity})]})).expect(400);
@@ -586,4 +619,27 @@ test('many-container destination payload grows only with the selected LPN, not e
   assert.equal(moved.container.lines[0].available,'1');
   console.log('synthetic WMS exact scan outside directory page',JSON.stringify({directoryRows:directory.containers.length,lpns:1000,
     directoryBytes:bytes(directory),selectedDetailAndRouteBytes:bytes(exact)}));
+  // Register 55 distinct merchant variants, all with legacy SKU debt that
+  // never becomes a warehouse code. Exact barcode lookup works beyond page 1.
+  const product=(await q('SELECT product_id FROM business_product_variants WHERE id=$1',[variantId]))[0].product_id;
+  const codes=[];
+  for(let n=1;n<=55;n++){
+    const v=id(), barcode='ITEM-SCALE-'+String(n).padStart(3,'0');
+    await q('INSERT INTO business_product_variants(id,product_id,variant_name,sku) VALUES($1,$2,$3,$4)',[v,product,'Synthetic item '+n,'SYNTHETIC-LEGACY-'+n]);
+    await ok(write(profile({variantId:v,barcode}),isolated,other));codes.push(barcode);
+  }
+  const itemPage=await service.receiptItemDirectory(db,scopedActor,isolated,{search:'',after:null});
+  assert.equal(itemPage.items.length,50);assert.ok(itemPage.next_after);
+  const secondPage=await service.receiptItemDirectory(db,scopedActor,isolated,{search:'',after:itemPage.next_after});
+  assert.equal(secondPage.items.length,6);assert.equal(secondPage.next_after,null);
+  const omitted=codes.find(code=>!itemPage.items.some(i=>i.barcode===code));
+  assert.ok(omitted);
+  const item=await service.scanReceiptItem(db,scopedActor,isolated,{barcode:omitted.toLowerCase()});
+  assert.equal(item.item.barcode,omitted);
+  assert.match(item.item.sku,/^V-[0-9A-F-]{36}$/);
+  assert.doesNotMatch(JSON.stringify(item),/SYNTHETIC-LEGACY/);
+  const setup=await service.receivingSetup(db,scopedActor,isolated);
+  assert.ok(!Object.hasOwn(setup,'balances')&&!Object.hasOwn(setup,'skus'));
+  console.log('synthetic WMS receiving exact item lookup',JSON.stringify({registered:56,itemDirectoryRows:itemPage.items.length,
+    itemDirectoryBytes:bytes(itemPage),selectedItemBytes:bytes(item),setupBytes:bytes(setup)}));
 });
