@@ -179,3 +179,33 @@ test('catalog ambiguity, storefront holds and invalid counts cannot be treated a
     assert.ok(invalid.issues.includes(issue));
   }
 });
+
+test('Station confirmation holds existing switches and caps until its transaction ends', async () => {
+  // Exercise only the real configuration reader against disposable settings.
+  // No Station session, customer, wallet or posting exists in this cluster.
+  const cashback = require('../services/creditCashbackService');
+  await pool.query(`
+    CREATE TABLE credit_cashback_config (key varchar(80) PRIMARY KEY, value jsonb NOT NULL);
+    INSERT INTO credit_cashback_config (key,value)
+      VALUES ('enabled','true'), ('station_aml_daily_cap_minor','100');`);
+  const a = await pool.connect();
+  const b = await pool.connect();
+  try {
+    await a.query('BEGIN');
+    const cfg = await cashback.assertEnabled(a, { lockForConfirmation: true });
+    assert.equal(cfg.station_aml_daily_cap_minor, 100);
+    for (const key of ['enabled', 'station_aml_daily_cap_minor']) {
+      await assert.rejects(b.query('SELECT key FROM credit_cashback_config WHERE key=$1 FOR UPDATE NOWAIT', [key]),
+        { code: '55P03' });
+    }
+    await a.query('COMMIT');
+    await b.query("UPDATE credit_cashback_config SET value = 'false' WHERE key = 'enabled'");
+    await assert.rejects(cashback.assertEnabled(a, { lockForConfirmation: true }),
+      { code: 'bonus_disabled', status: 503 });
+    await b.query("DELETE FROM credit_cashback_config WHERE key = 'enabled'");
+    await assert.rejects(cashback.assertEnabled(a), { code: 'bonus_config_unavailable', status: 503 });
+  } finally {
+    a.release(true);
+    b.release(true);
+  }
+});
