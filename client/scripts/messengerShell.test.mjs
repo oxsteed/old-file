@@ -138,7 +138,8 @@ test('Business Hub Messages uses the unified helper messaging workspace', async 
       || src.includes("import('../components/messaging/MessagingWorkspace')"),
     'Business Hub Messages must use the shared workspace, either eagerly or through the lazy loader',
   );
-  assert.ok(src.includes('<MessagingWorkspace role="helper" businessId={bizId} embedded />'));
+  assert.ok(src.includes('<MessagingWorkspace key={workspaceScopeKey} role="helper" businessId={bizId} embedded />'));
+  assert.ok(src.includes('<TabErrorBoundary key={workspaceScopeKey} label={t(\'businessHub.tabMessagesLabel\')} resetKey="messages">'));
 });
 
 test('provider chat tools stay shared across helper and business routes', async () => {

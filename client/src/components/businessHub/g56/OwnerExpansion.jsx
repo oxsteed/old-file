@@ -1,6 +1,7 @@
 // Groups 5-6 items 236-240: service locations with launch checklists,
 // territory overview, capacity planning and the seasonal staffing forecast.
 import { useState } from 'react';
+import { G56ReadState } from './G56Workspace';
 import { useBizG56 } from './useBizG56';
 import './g56.css';
 
@@ -57,7 +58,7 @@ function Locations({ businessId }) {
   const p = useBizG56(base, 'expansion');
   const [editing, setEditing] = useState(null);
   const [item, setItem] = useState({});
-  if (!p.data) return p.errorText ? <p className="g56-error">{p.errorText}</p> : null;
+  if (!p.data) return <G56ReadState resource={p} label={p.tr('locations')} />;
   const save = async body => {
     const ok = editing === 'new' ? await p.send('post', base, body) : await p.send('put', `${base}/${editing.id}`, { ...body, expectedVersion: editing.version });
     if (ok) setEditing(null);
@@ -104,7 +105,7 @@ function Locations({ businessId }) {
 
 function Territory({ businessId }) {
   const p = useBizG56(`/businesses/${businessId}/owner/territory`, 'expansion');
-  if (!p.data) return p.errorText ? <p className="g56-error">{p.errorText}</p> : null;
+  if (!p.data) return <G56ReadState resource={p} label={p.tr('territory')} />;
   return (
     <div>
       <h4>{p.tr('territory')}</h4>
@@ -131,7 +132,7 @@ function Capacity({ businessId, locations }) {
         <label>{p.tr('weeks')}<select value={weeks} onChange={e => setWeeks(Number(e.target.value))}>{[1, 2, 4, 8, 12].map(w => <option key={w} value={w}>{w}</option>)}</select></label>
         {locations?.length > 0 && <label>{p.tr('location')}<select value={loc} onChange={e => setLoc(e.target.value)}><option value="">{p.tr('allLocations')}</option>{locations.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}</select></label>}
       </div>
-      {!p.data ? (p.errorText && <p className="g56-error">{p.errorText}</p>) : (
+      {!p.data ? <G56ReadState resource={p} /> : (
         <table className="g56-table">
           <thead><tr><th scope="col">{p.tr('weekOf')}</th><th scope="col">{p.tr('capacityHours')}</th><th scope="col">{p.tr('bookedHours')}</th><th scope="col">{p.tr('openHours')}</th><th scope="col">{p.tr('utilization')}</th></tr></thead>
           <tbody>{p.data.weeks.map(w => <tr key={w.week_start}><td>{w.week_start}</td><td>{w.capacity_hours}</td><td>{w.booked_hours}</td><td>{w.open_hours}</td><td className={w.utilization == null || w.utilization > 0.85 ? 'g56-miss' : 'g56-ok'}>{pct(w.utilization)}</td></tr>)}</tbody>
@@ -146,7 +147,7 @@ function Capacity({ businessId, locations }) {
 
 function Forecast({ businessId }) {
   const p = useBizG56(`/businesses/${businessId}/owner/staffing-forecast`, 'expansion');
-  if (!p.data) return p.errorText ? <p className="g56-error">{p.errorText}</p> : null;
+  if (!p.data) return <G56ReadState resource={p} label={p.tr('forecast')} />;
   return (
     <div>
       <h4>{p.tr('forecast')}</h4>
