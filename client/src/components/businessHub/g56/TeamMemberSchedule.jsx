@@ -3,13 +3,14 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../../hooks/useAuth';
+import { G56ReadState } from './G56Workspace';
 import { useBizG56 } from './useBizG56';
 import './g56.css';
 
 function Coverage({ businessId }) {
   const p = useBizG56(`/businesses/${businessId}/work/coverage`, 'sched');
   const [shiftId, setShiftId] = useState(''); const [reason, setReason] = useState('');
-  if (!p.data) return null;
+  if (!p.data) return <G56ReadState resource={p} label={p.tr('coverage')} block hideDenied />;
   const when = r => `${String(r.shift_date).slice(0, 10)} ${String(r.start_time).slice(0, 5)}–${String(r.end_time).slice(0, 5)}`;
   return (
     <section className="g56-panel">
@@ -42,7 +43,7 @@ function Coverage({ businessId }) {
 function Swaps({ businessId, team }) {
   const p = useBizG56(`/businesses/${businessId}/staff/shift-swaps`, 'sched');
   const { user } = useAuth();
-  if (!p.data) return null;
+  if (!p.data) return <G56ReadState resource={p} label={p.tr('swaps')} block hideDenied />;
   // G5-R11 (D-1838): incoming swap requests name this member as the
   // target — they answer here instead of waiting for a manager to open
   // the scheduler. Expired requests are cancelled on read by the server.
@@ -66,7 +67,7 @@ function Swaps({ businessId, team }) {
 function Handovers({ businessId, team }) {
   const p = useBizG56(`/businesses/${businessId}/work/handovers`, 'sched');
   const [f, setF] = useState({ to_user_id: '', summary: '', items: '' });
-  if (!p.data) return null;
+  if (!p.data) return <G56ReadState resource={p} label={p.tr('handovers')} block hideDenied />;
   return (
     <section className="g56-panel">
       <h3>{p.tr('handovers')}</h3>
@@ -92,7 +93,7 @@ function Delegation({ businessId, team }) {
   const [f, setF] = useState({ delegate_id: '', starts_at: '', ends_at: '', note: '' });
   const [xfer, setXfer] = useState({ to: '', ids: [] });
   const [skipped, setSkipped] = useState([]);
-  if (!p.data) return null;
+  if (!p.data) return <G56ReadState resource={p} label={p.tr('delegate')} block hideDenied />;
   const iso = v => (v ? new Date(v).toISOString() : '');
   const tasks = board.data?.tasks || [];
   return (
@@ -137,7 +138,10 @@ function Feedback({ businessId }) {
   const bf = useBizG56(`/businesses/${businessId}/work/booking-feedback`, 'sched');
   const mine = p.data?.feedback || [];
   const bookings = bf.data?.feedback || [];
-  if ((!p.data && !bf.data) || (!mine.length && !bookings.length)) return null;
+  if ((!p.data && !bf.data) || (!mine.length && !bookings.length)) {
+    return <><G56ReadState resource={p} label={p.tr('feedback')} block hideDenied />
+      <G56ReadState resource={bf} label={bf.tr('bookingFeedback')} block hideDenied /></>;
+  }
   return (
     <section className="g56-panel">
       <h3>{p.tr('feedback')}</h3>
@@ -158,7 +162,7 @@ function Leave({ businessId, role }) {
   return (
     <section className="g56-panel">
       <h3>{p.tr('leave')}</h3>
-      {!show ? <button type="button" onClick={() => setShow(true)} data-track="ui.af40cdbf1b.13">{p.tr('reviewLeave')}</button> : p.data && (<>
+      {!show ? <button type="button" onClick={() => setShow(true)} data-track="ui.af40cdbf1b.13">{p.tr('reviewLeave')}</button> : !p.data ? <G56ReadState resource={p} /> : (<>
         <ul className="g56-list">{Object.entries(p.data.counts).map(([k, v]) => <li key={k} className={v ? 'g56-miss' : 'g56-ok'}>{p.tr(`pending.${k}`, { count: v })}</li>)}</ul>
         {p.data.blockers.map(b => <p key={b} className="g56-error">{p.tr(`blocker.${b}`)}</p>)}
         <p>{p.tr('afterLeave', { years: p.data.after_leaving.former_access_years })}</p>
