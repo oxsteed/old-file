@@ -110,6 +110,10 @@ const ENCRYPTED_COLUMNS = new Set([
  * "schema.table.column": [class, protection, note]
  */
 const OVERRIDES = {
+  'public.direct_location_address_private.location_id': ['O1', 'plaintext-justified', 'Operational FK to saved location, inherits owner retention and carries no address value'],
+  'public.direct_location_address_private.address_line1_encrypted': ['S2', 'encrypted', 'Staged exact Direct saved location street address, composite row and owner AAD; source gates OFF'],
+  'public.direct_location_address_private.address_line2_encrypted': ['S2', 'encrypted', 'Staged exact Direct saved location optional address, typed null/string; source gates OFF'],
+  'public.direct_location_address_private.postal_code_encrypted': ['S2', 'encrypted', 'Staged exact Direct saved location postal value, typed null/string; source gates OFF'],
   'public.user_legacy_background_identity.archived_at': ['O1', 'plaintext-justified', 'Operational archive creation timestamp; no provider ID'],
   'public.user_legacy_background_identity.user_id': ['O1', 'plaintext-justified', 'User foreign key needed for row binding and ON DELETE CASCADE; no provider ID'],
   'public.restaurant_pay_run_lines.hourly_wage_cents_encrypted': ['S2', 'encrypted', 'Payroll DEK v2 row-id-bound wage snapshot; authenticated null sentinel; staged dual-write, legacy wage remains debt until independently verified cutover.'],
@@ -292,6 +296,11 @@ const OVERRIDES = {
   'public.email_digest_snapshot_envelopes.body_encrypted': ['S2', 'encrypted', 'Staged explicit messaging DEK v2 exact nullable body snapshot; same row/recipient/type/key scope but distinct field AAD. Original body remains plaintext debt.'],
   'public.email_digest_snapshot_envelopes.encryption_version': ['O1', 'plaintext-justified', 'Operational envelope version; no user content.'],
   'public.email_digest_snapshot_envelopes.updated_at': ['O1', 'plaintext-justified', 'Operational envelope lifecycle timestamp for verification/rotation.'],
+  'public.saved_search_content_envelopes.saved_search_id': ['O1', 'plaintext-justified', 'Immutable saved-search FK and authenticated row identity.'],
+  'public.saved_search_content_envelopes.name_encrypted': ['S2', 'encrypted', 'Staged explicit messaging DEK encrypted saved-search name bound to row, owner and field. Legacy name uniqueness remains plaintext debt.'],
+  'public.saved_search_content_envelopes.query_encrypted': ['S2', 'encrypted', 'Staged explicit messaging DEK encrypted exact saved-search query bound to row, owner and field. Original query remains plaintext debt.'],
+  'public.saved_search_content_envelopes.encryption_version': ['O1', 'plaintext-justified', 'Operational envelope version.'],
+  'public.saved_search_content_envelopes.updated_at': ['O1', 'plaintext-justified', 'Operational shadow rotation timestamp.'],
   'public.new_message_notification_envelopes.notification_id': ['O1', 'plaintext-justified', 'Immutable notification identity/FK for authenticated per-field display snapshots.'],
   'public.new_message_notification_envelopes.title_encrypted': ['S2', 'encrypted', 'Staged v2 explicit messaging DEK localized title for exact new_message notification row, recipient, type and nullable delivery key, field-bound. Original title remains debt.'],
   'public.new_message_notification_envelopes.body_encrypted': ['S2', 'encrypted', 'Staged v2 explicit messaging DEK localized body for exact new_message notification row, recipient, type and nullable delivery key, field-bound. Original body remains debt.'],
