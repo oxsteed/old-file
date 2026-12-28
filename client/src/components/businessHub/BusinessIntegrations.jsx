@@ -56,10 +56,26 @@ const HEALTH_LABELS = {
   never_delivered: 'healthNeverDelivered',
 };
 
+const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+const records = value => Array.isArray(value) && value.every(record);
+const count = value => (typeof value === 'number' || typeof value === 'string' && /^\d+$/.test(value)) && Number.isSafeInteger(Number(value)) && Number(value) >= 0;
+const integrationShape = data => record(data) &&
+  ['stripe_connected','webhooks_enabled','sms_enabled','calendar_sync_enabled'].every(key => typeof data[key] === 'boolean') &&
+  (typeof data.stripe_ready_for_checkout === 'boolean' || (data.stripe_connected === false && data.stripe_ready_for_checkout == null)) &&
+  (data.integrations_health == null || records(data.integrations_health));
+const webhookShape = data => records(data) && data.every(row => Array.isArray(row.events));
+const comparisonShape = data => record(data) && record(data.from) && record(data.to) && record(data.diff) &&
+  ['added','removed','changed'].every(key => records(data.diff[key]));
+
 export function BusinessIntegrations({ businessId }) {
+  return <ScopedBusinessIntegrations key={businessId} businessId={businessId} />;
+}
+
+function ScopedBusinessIntegrations({ businessId }) {
   const { t } = useTranslation();
   const [integrations, setIntegrations] = useState({});
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [readError, setReadError] = useState(false);
   const [webhooks, setWebhooks] = useState([]);
   const [showWebhookForm, setShowWebhookForm] = useState(false);
   const [webhookForm, setWebhookForm] = useState({
@@ -85,9 +101,15 @@ export function BusinessIntegrations({ businessId }) {
   const [deliveryPage, setDeliveryPage] = useState(1);
   const [deliveryFilters, setDeliveryFilters] = useState({ status: '', category: '', webhookId: '', failedOnly: false });
   const [deliveryLoading, setDeliveryLoading] = useState(false);
+  const [deliveryError, setDeliveryError] = useState(false);
+  const [requestedDeliveryPage, setRequestedDeliveryPage] = useState(1);
   const [selectedDelivery, setSelectedDelivery] = useState(null);
   const [loadingReceipt, setLoadingReceipt] = useState(false);
+  const [receiptId, setReceiptId] = useState(null);
+  const [receiptError, setReceiptError] = useState(false);
   const [replayingDeliveryId, setReplayingDeliveryId] = useState(null);
+  const visibleDelivery = useRef(null);
+  visibleDelivery.current = { receiptId, showHistory, deliveryPage, deliveryFilters };
   // Group 19 slice 5: environments (965/966/970), promotion (969),
   // config versions and compare (968), production owner (967).
   const [members, setMembers] = useState([]);
@@ -97,43 +119,65 @@ export function BusinessIntegrations({ businessId }) {
   const [versions, setVersions] = useState([]);
   const [versionsTotal, setVersionsTotal] = useState(0);
   const [versionsLoading, setVersionsLoading] = useState(false);
+  const [versionsError, setVersionsError] = useState(false);
   const [compareFrom, setCompareFrom] = useState('');
   const [compareTo, setCompareTo] = useState('');
   const [compareResult, setCompareResult] = useState(null);
   const [comparing, setComparing] = useState(false);
+  const [compareError, setCompareError] = useState(null);
   const [checklist, setChecklist] = useState(null);
   const [checklistLoading, setChecklistLoading] = useState(false);
+  const [checklistError, setChecklistError] = useState(null);
   const [promotingType, setPromotingType] = useState(null);
   const [creatingTestType, setCreatingTestType] = useState(null);
   const [ownerUserId, setOwnerUserId] = useState('');
   const [settingOwnerType, setSettingOwnerType] = useState(null);
 
+  // Generations fence overlapping reads inside the same mounted business.
+  // Parent also keys this owner room by workspace/auth scope.
+  const mounted = useRef(false);
+  const generations = useRef({});
+  const invalidateRead = name => { generations.current[name] = (generations.current[name] || 0) + 1; };
+  const startRead = name => {
+    invalidateRead(name);
+    const generation = generations.current[name];
+    return () => mounted.current && generations.current[name] === generation;
+  };
   useEffect(() => {
+    mounted.current = true;
     loadIntegrations();
+    return () => {
+      mounted.current = false;
+      for (const name of Object.keys(generations.current)) invalidateRead(name);
+    };
   }, [businessId]);
 
   const loadIntegrations = async () => {
+    if (!mounted.current) return;
+    const current = startRead('integrations');
+    setLoading(true); setReadError(false);
     try {
-      setLoading(true);
       const [intRes, webhookRes] = await Promise.all([
         api.get(`/businesses/${businessId}/integrations`),
         api.get(`/businesses/${businessId}/webhooks`)
       ]);
-      setIntegrations(intRes.data);
-      setWebhooks(webhookRes.data || []);
-      // Best-effort member list for the production-owner picker; a hub
-      // user without team.view simply gets the manual user-id field.
+      if (!current()) return;
+      if (!integrationShape(intRes.data) || !webhookShape(webhookRes.data)) throw new Error('Invalid integration response');
+      setIntegrations(intRes.data); setWebhooks(webhookRes.data);
+      // Existing best-effort member picker retains its manual user-id fallback.
       try {
         const memberRes = await api.get(`/businesses/${businessId}/memberships`);
-        setMembers(Array.isArray(memberRes.data?.data) ? memberRes.data.data : []);
-      } catch {
-        setMembers([]);
+        if (current()) setMembers(records(memberRes.data?.data) ? memberRes.data.data : []);
+      } catch { if (current()) setMembers([]); }
+    } catch {
+      if (current()) {
+        setReadError(true); setIntegrations({}); setWebhooks([]); setMembers([]);
+        for (const name of ['deliveries','receipt','versions','compare','checklist']) invalidateRead(name);
+        setShowHistory(false); setDeliveries([]); setSelectedDelivery(null); setReceiptId(null);
+        setVersionsType(''); setVersions([]); setCompareResult(null); setCompareError(null); setComparing(false);
+        setChecklist(null); setChecklistError(null); setChecklistLoading(false);
       }
-    } catch (error) {
-      toast.error(t('businessHub.integrations.toastLoadFail'));
-    } finally {
-      setLoading(false);
-    }
+    } finally { if (current()) setLoading(false); }
   };
 
   const handleAddWebhook = async () => {
@@ -210,62 +254,75 @@ export function BusinessIntegrations({ businessId }) {
     }
   };
 
+  const closeReceipt = () => {
+    visibleDelivery.current = { ...visibleDelivery.current, receiptId:null };
+    invalidateRead('receipt'); setReceiptId(null); setSelectedDelivery(null);
+    setReceiptError(false); setLoadingReceipt(false);
+  };
   const loadDeliveries = async (page = 1, filters = deliveryFilters) => {
+    const current = startRead('deliveries');
+    setDeliveryLoading(true); setDeliveryError(false); setRequestedDeliveryPage(page);
+    setDeliveries([]); setDeliveryTotal(0);
     try {
-      setDeliveryLoading(true);
       const params = new URLSearchParams({ page: String(page), limit: '20' });
       if (filters.failedOnly) params.set('status', 'failed');
       else if (filters.status) params.set('status', filters.status);
       if (filters.category) params.set('category', filters.category);
       if (filters.webhookId) params.set('webhook_id', filters.webhookId);
       const res = await api.get(`/businesses/${businessId}/webhooks/deliveries?${params.toString()}`);
-      setDeliveries(res.data?.deliveries || []);
-      setDeliveryTotal(res.data?.total || 0);
-      setDeliveryPage(res.data?.page || 1);
-    } catch (error) {
-      toast.error(t('businessHub.integrations.deliveryLoadFail'));
-    } finally {
-      setDeliveryLoading(false);
-    }
+      if (!current()) return;
+      if (!records(res.data?.deliveries) || !count(res.data.total) || !count(res.data.page) || Number(res.data.page)<1) throw new Error('Invalid delivery list');
+      setDeliveries(res.data.deliveries);
+      setDeliveryTotal(Number(res.data.total));
+      setDeliveryPage(Number(res.data.page));
+    } catch { if (current()) setDeliveryError(true); }
+    finally { if (current()) setDeliveryLoading(false); }
   };
 
   const toggleHistory = () => {
     const next = !showHistory;
+    visibleDelivery.current = { ...visibleDelivery.current, showHistory:next };
     setShowHistory(next);
     if (next) loadDeliveries(1, deliveryFilters);
+    else { invalidateRead('deliveries'); closeReceipt(); }
   };
 
   const applyDeliveryFilter = (patch) => {
     const nextFilters = { ...deliveryFilters, ...patch };
+    visibleDelivery.current = { ...visibleDelivery.current, deliveryFilters:nextFilters, deliveryPage:1 };
     setDeliveryFilters(nextFilters);
-    setSelectedDelivery(null);
+    closeReceipt();
     loadDeliveries(1, nextFilters);
   };
 
   const openDeliveryReceipt = async (deliveryId) => {
+    const current = startRead('receipt');
+    visibleDelivery.current = { ...visibleDelivery.current, receiptId:deliveryId };
+    setReceiptId(deliveryId); setSelectedDelivery(null); setReceiptError(false); setLoadingReceipt(true);
     try {
-      setLoadingReceipt(true);
       const res = await api.get(`/businesses/${businessId}/webhooks/deliveries/${deliveryId}`);
-      setSelectedDelivery(res.data?.delivery || null);
-    } catch (error) {
-      toast.error(t('businessHub.integrations.deliveryLoadFail'));
-    } finally {
-      setLoadingReceipt(false);
-    }
+      if (!current()) return;
+      if (!record(res.data?.delivery) || String(res.data.delivery.id) !== String(deliveryId)) throw new Error('Invalid delivery receipt');
+      setSelectedDelivery(res.data.delivery);
+    } catch { if (current()) setReceiptError(true); }
+    finally { if (current()) setLoadingReceipt(false); }
   };
 
   const handleReplayDelivery = async (deliveryId) => {
     try {
       setReplayingDeliveryId(deliveryId);
       await api.post(`/businesses/${businessId}/webhooks/deliveries/${deliveryId}/replay`);
+      if (!mounted.current) return;
       toast.success(t('businessHub.integrations.deliveryReplayed'));
       // Re-read the receipt so it shows the fresh attempt, signature
       // headers, and status instead of the replay response, which
       // carries no headers.
-      if (selectedDelivery && selectedDelivery.id === deliveryId) {
+      if (visibleDelivery.current.showHistory && String(visibleDelivery.current.receiptId) === String(deliveryId)) {
         await openDeliveryReceipt(deliveryId);
       }
-      loadDeliveries(deliveryPage, deliveryFilters);
+      if (mounted.current && visibleDelivery.current.showHistory) {
+        loadDeliveries(visibleDelivery.current.deliveryPage, visibleDelivery.current.deliveryFilters);
+      }
     } catch (error) {
       toast.error(error.response?.data?.error || t('businessHub.integrations.deliveryReplayFailed'));
     } finally {
@@ -367,15 +424,16 @@ export function BusinessIntegrations({ businessId }) {
     });
   };
 
-  const copyToClipboard = (text) => {
-    navigator.clipboard.writeText(text);
-    toast.success(t('common.copied'));
+  const copyToClipboard = async (text) => {
+    try { await navigator.clipboard.writeText(text); toast.success(t('common.copied')); }
+    catch { toast.error(t('common.failed')); }
   };
 
   const handleFinishStripeSetup = async () => {
     try {
       setSavingIntegration('stripe');
       const response = await api.post(`/businesses/${businessId}/integrations/stripe/continue-setup`);
+      if (!mounted.current) return;
       if (response.data?.already_ready) {
         toast.success(t('businessHub.integrations.stripeReady'));
         await loadIntegrations();
@@ -397,6 +455,7 @@ export function BusinessIntegrations({ businessId }) {
     try {
       setSavingIntegration('stripe');
       const response = await api.post(`/businesses/${businessId}/integrations/stripe/auth`);
+      if (!mounted.current) return;
       const url = response.data?.auth_url;
       if (!url) {
         throw new Error('missing_auth_url');
@@ -460,59 +519,47 @@ export function BusinessIntegrations({ businessId }) {
   };
 
   const handleLoadVersions = async (type, environment) => {
+    const current = startRead('versions');
+    invalidateRead('compare');
+    setVersionsLoading(true); setVersionsError(false); setVersions([]); setVersionsTotal(0);
+    setVersionsType(type); setVersionsEnvironment(environment);
+    setCompareResult(null); setCompareError(null); setComparing(false); setCompareFrom(''); setCompareTo('');
     try {
-      setVersionsLoading(true);
-      setVersionsType(type);
-      setVersionsEnvironment(environment);
-      setCompareResult(null);
-      setCompareFrom('');
-      setCompareTo('');
       const res = await api.get(`/businesses/${businessId}/integrations/${type}/config/versions`, { params: { environment, limit: 20 } });
-      setVersions(res.data?.versions || []);
-      setVersionsTotal(res.data?.total || 0);
-    } catch (error) {
-      toast.error(error.response?.data?.error || t('businessHub.integrations.versionsLoadFailed'));
-    } finally {
-      setVersionsLoading(false);
-    }
+      if (!current()) return;
+      if (!records(res.data?.versions) || !count(res.data.total)) throw new Error('Invalid version list');
+      setVersions(res.data.versions); setVersionsTotal(Number(res.data.total));
+    } catch { if (current()) setVersionsError(true); }
+    finally { if (current()) setVersionsLoading(false); }
   };
 
+  const readComparison = async (type, params) => {
+    const current = startRead('compare');
+    setComparing(true); setCompareResult(null); setCompareError(null);
+    try {
+      const res = await api.get(`/businesses/${businessId}/integrations/${type}/config/compare`, { params });
+      if (!current()) return;
+      if (!comparisonShape(res.data)) throw new Error('Invalid comparison');
+      setCompareResult(res.data);
+    } catch { if (current()) setCompareError({ type, params }); }
+    finally { if (current()) setComparing(false); }
+  };
   const handleCompareVersions = async () => {
     if (!compareFrom || !compareTo) return;
-    try {
-      setComparing(true);
-      const res = await api.get(`/businesses/${businessId}/integrations/${versionsType}/config/compare`, { params: { environment: versionsEnvironment, from: compareFrom, to: compareTo } });
-      setCompareResult(res.data || null);
-    } catch (error) {
-      toast.error(error.response?.data?.error || t('businessHub.integrations.compareFailed'));
-    } finally {
-      setComparing(false);
-    }
+    await readComparison(versionsType, { environment: versionsEnvironment, from: compareFrom, to: compareTo });
   };
-
-  const handleCompareEnvironments = async (type) => {
-    try {
-      setComparing(true);
-      const res = await api.get(`/businesses/${businessId}/integrations/${type}/config/compare`, { params: { mode: 'test-vs-production' } });
-      setCompareResult(res.data || null);
-      setVersionsType(type);
-    } catch (error) {
-      toast.error(error.response?.data?.error || t('businessHub.integrations.compareFailed'));
-    } finally {
-      setComparing(false);
-    }
-  };
+  const handleCompareEnvironments = type => readComparison(type, { mode: 'test-vs-production' });
 
   const handleLoadChecklist = async (type) => {
+    const current = startRead('checklist');
+    setChecklistLoading(true); setChecklist(null); setChecklistError(null);
     try {
-      setChecklistLoading(true);
       const res = await api.get(`/businesses/${businessId}/integrations/${type}/promote/checklist`);
+      if (!current()) return;
+      if (!records(res.data?.checks) || typeof res.data.promotable !== 'boolean') throw new Error('Invalid checklist');
       setChecklist({ type, ...res.data });
-    } catch (error) {
-      toast.error(error.response?.data?.error || t('businessHub.integrations.checklistLoadFailed'));
-    } finally {
-      setChecklistLoading(false);
-    }
+    } catch { if (current()) setChecklistError(type); }
+    finally { if (current()) setChecklistLoading(false); }
   };
 
   const handlePromote = async (type) => {
@@ -521,10 +568,11 @@ export function BusinessIntegrations({ businessId }) {
       setPromotingType(type);
       await api.post(`/businesses/${businessId}/integrations/${type}/promote`);
       toast.success(t('businessHub.integrations.promoted'));
-      setChecklist(null);
+      invalidateRead('checklist'); setChecklistLoading(false); setChecklistError(null); setChecklist(null);
       await loadIntegrations();
     } catch (error) {
       if (error.response?.data?.code === 'promotion_checklist_failed') {
+        invalidateRead('checklist'); setChecklistLoading(false); setChecklistError(null);
         setChecklist({ type, checks: error.response.data.checks || [], promotable: false });
         toast.error(t('businessHub.integrations.promoteBlocked'));
       } else {
@@ -557,8 +605,21 @@ export function BusinessIntegrations({ businessId }) {
     }
   };
 
-  if (loading) {
-    return <div className="bi-loading">{t('businessHub.integrations.loading')}</div>;
+  if (loading || readError) {
+    return <section className="bi-container" aria-busy={loading}>
+      <h3>{t('businessHub.integrations.title')}</h3>
+      {loading ? <div className="bi-loading" role="status">{t('businessHub.integrations.loading')}</div> :
+        <div className="bi-read-error" role="alert"><p>{t('businessHub.integrations.toastLoadFail')}</p>
+          <button type="button" className="bi-btn-secondary" onClick={loadIntegrations} data-track-private>{t('common.retry')}</button></div>}
+      {newWebhookSecret && <div className="bi-webhook-form-container"><h4>{t('businessHub.integrations.webhookSecretShownOnce')}</h4>
+        <p>{t('businessHub.integrations.webhookSecretHint')}</p><div className="bi-setting-value"><code>{newWebhookSecret}</code>
+          <button type="button" className="bi-btn-copy" aria-label={t('common.copy')} onClick={() => copyToClipboard(newWebhookSecret)} data-track-private><Copy size={16}/></button></div>
+        <button type="button" className="bi-btn-secondary" onClick={() => setNewWebhookSecret('')} data-track-private>{t('businessHub.integrations.hideWebhookSecret')}</button></div>}
+      {newApiKey && <div className="bi-webhook-form-container"><h4>{t('businessHub.integrations.apiKey')}</h4>
+        <p>{t('businessHub.integrations.copyKeyHint')}</p><div className="bi-setting-value"><code>{newApiKey}</code>
+          <button type="button" className="bi-btn-copy" aria-label={t('common.copy')} onClick={() => copyToClipboard(newApiKey)} data-track-private><Copy size={16}/></button></div>
+        <button type="button" className="bi-btn-secondary" onClick={() => setNewApiKey('')} data-track-private>{t('common.close')}</button></div>}
+    </section>;
   }
 
   return (
@@ -665,8 +726,8 @@ export function BusinessIntegrations({ businessId }) {
                       {t('businessHub.integrations.failedLast24h', { count: integrations.webhook_health.failed_24h })}
                     </p>
                   )}
-                  <button
-                    onClick={() => setShowWebhookForm(!showWebhookForm)}
+                  <button type="button"
+                    onClick={() => setShowWebhookForm(!showWebhookForm)} aria-expanded={showWebhookForm}
                     className="bi-btn-secondary" data-track="ui.f5d8f073bf.4"
                   >
                     <Plus size={16} /> {t('businessHub.integrations.addWebhook')}
@@ -679,7 +740,7 @@ export function BusinessIntegrations({ businessId }) {
                   <p className="bi-status-text">
                     {isEnabled ? t('businessHub.integrations.smsEnabled') : t('businessHub.integrations.smsPrompt')}
                   </p>
-                  <button
+                  <button type="button"
                     className={isEnabled ? 'bi-btn-danger' : 'bi-btn-primary'}
                     onClick={handleToggleSms}
                     disabled={savingIntegration === 'sms'} data-track="ui.f5d8f073bf.5"
@@ -696,7 +757,7 @@ export function BusinessIntegrations({ businessId }) {
                       ? t('businessHub.integrations.calendarSetupRequested')
                       : isEnabled ? t('businessHub.integrations.calendarSyncRequested') : t('businessHub.integrations.calendarSetupPrompt')}
                   </p>
-                  <button
+                  <button type="button"
                     className="bi-btn-primary"
                     onClick={handleRequestCalendarSetup}
                     disabled={savingIntegration === 'calendar'} data-track="ui.f5d8f073bf.6"
@@ -714,7 +775,7 @@ export function BusinessIntegrations({ businessId }) {
       <div className="bi-settings-section">
         <h4>{t('businessHub.integrations.environmentsTitle')}</h4>
         <p className="bi-status-text">{t('businessHub.integrations.environmentsDescription')}</p>
-        {healthRows.length === 0 ? (
+        {integrations.integrations_health == null ? <div className="bi-read-error" role="alert"><p>{t('common.sectionLoadFailed')}</p><button type="button" className="bi-btn-secondary" onClick={loadIntegrations} data-track-private>{t('common.retry')}</button></div> : healthRows.length === 0 ? (
           <p className="bi-status-text">{t('businessHub.integrations.environmentsEmpty')}</p>
         ) : (
           <div className="bi-webhooks-list">
@@ -819,6 +880,8 @@ export function BusinessIntegrations({ businessId }) {
             ))}
           </div>
         )}
+        {checklistLoading && <p className="bi-loading" role="status">{t('businessHub.integrations.loading')}</p>}
+        {checklistError && <div className="bi-read-error" role="alert"><p>{t('businessHub.integrations.checklistLoadFailed')}</p><button type="button" className="bi-btn-secondary" onClick={() => handleLoadChecklist(checklistError)} data-track-private>{t('common.retry')}</button></div>}
         {checklist && (
           <div className="bi-webhook-form-container">
             <h4>{t('businessHub.integrations.checklistTitle', { type: checklist.type })}</h4>
@@ -840,7 +903,9 @@ export function BusinessIntegrations({ businessId }) {
           <div className="bi-webhook-form-container">
             <h4>{t('businessHub.integrations.versionsTitle', { type: versionsType, environment: versionsEnvironment })}</h4>
             {versionsLoading ? (
-              <p className="bi-status-text">{t('businessHub.integrations.loading')}</p>
+              <p className="bi-status-text" role="status">{t('businessHub.integrations.loading')}</p>
+            ) : versionsError ? (
+              <div className="bi-read-error" role="alert"><p>{t('businessHub.integrations.versionsLoadFailed')}</p><button type="button" className="bi-btn-secondary" onClick={() => handleLoadVersions(versionsType, versionsEnvironment)} data-track-private>{t('common.retry')}</button></div>
             ) : versions.length === 0 ? (
               <p className="bi-status-text">{t('businessHub.integrations.versionsEmpty')}</p>
             ) : (
@@ -883,6 +948,8 @@ export function BusinessIntegrations({ businessId }) {
             )}
           </div>
         )}
+        {comparing && <p className="bi-loading" role="status">{t('businessHub.integrations.loading')}</p>}
+        {compareError && <div className="bi-read-error" role="alert"><p>{t('businessHub.integrations.compareFailed')}</p><button type="button" className="bi-btn-secondary" onClick={() => readComparison(compareError.type, compareError.params)} data-track-private>{t('common.retry')}</button></div>}
         {compareResult && (
           <div className="bi-webhook-form-container">
             <h4>{t('businessHub.integrations.compareTitle')}</h4>
@@ -934,8 +1001,8 @@ export function BusinessIntegrations({ businessId }) {
             <small>{t('businessHub.integrations.webhookEnvironmentHint')}</small>
           </div>
 
-          <div className="bi-form-group">
-            <label>{t('businessHub.integrations.eventsRequired')}</label>
+          <fieldset className="bi-form-group bi-event-fieldset">
+            <legend>{t('businessHub.integrations.eventsRequired')}</legend>
             <div className="bi-event-checkboxes">
               {WEBHOOK_EVENTS.map(event => (
                 <label key={event.id} className="bi-checkbox-label">
@@ -951,13 +1018,13 @@ export function BusinessIntegrations({ businessId }) {
                 </label>
               ))}
             </div>
-          </div>
+          </fieldset>
 
           <div className="bi-form-buttons">
-            <button onClick={() => setShowWebhookForm(false)} className="bi-btn-cancel" data-track="ui.f5d8f073bf.8">
+            <button type="button" onClick={() => setShowWebhookForm(false)} className="bi-btn-cancel" data-track="ui.f5d8f073bf.8">
               {t('common.cancel')}
             </button>
-            <button onClick={handleAddWebhook} className="bi-btn-save" data-track="ui.f5d8f073bf.9">
+            <button type="button" onClick={handleAddWebhook} className="bi-btn-save" data-track="ui.f5d8f073bf.9">
               {t('businessHub.integrations.createWebhook')}
             </button>
           </div>
@@ -970,31 +1037,31 @@ export function BusinessIntegrations({ businessId }) {
           <p className="bi-status-text">{t('businessHub.integrations.webhookSecretHint')}</p>
           <div className="bi-setting-value">
             <code>{newWebhookSecret}</code>
-            <button
+            <button type="button"
               onClick={() => copyToClipboard(newWebhookSecret)}
               className="bi-btn-copy"
-              aria-label={t('businessHub.integrations.copyUrl')} data-track="ui.f5d8f073bf.14"
+              aria-label={t('common.copy')} data-track="ui.f5d8f073bf.14"
             >
               <Copy size={14} />
             </button>
           </div>
           <div className="bi-form-buttons">
-            <button onClick={() => setNewWebhookSecret('')} className="bi-btn-cancel" data-track="ui.f5d8f073bf.15">
+            <button type="button" onClick={() => setNewWebhookSecret('')} className="bi-btn-cancel" data-track="ui.f5d8f073bf.15">
               {t('businessHub.integrations.hideWebhookSecret')}
             </button>
           </div>
         </div>
       )}
 
-      {webhooks.length > 0 && (
-        <div className="bi-webhooks-list">
+      <div className="bi-webhooks-list">
           <h4>{t('businessHub.integrations.activeWebhooks')}</h4>
+          {!webhooks.length && <p className="bi-empty">{t('businessHub.integrations.webhooksConfigured',{count:0})}</p>}
           {webhooks.map(webhook => (
             <div key={webhook.id} className="bi-webhook-item">
               <div className="bi-webhook-info">
                 <p className="bi-webhook-url">
                   {webhook.url}
-                  <button
+                  <button type="button"
                     onClick={() => copyToClipboard(webhook.url)}
                     className="bi-btn-copy"
                     aria-label={t('businessHub.integrations.copyUrl')} data-track="ui.f5d8f073bf.10"
@@ -1031,7 +1098,7 @@ export function BusinessIntegrations({ businessId }) {
                   </p>
                 )}
               </div>
-              <button
+              <button type="button"
                 onClick={() => handleRotateWebhookSecret(webhook.id)}
                 className="bi-btn-test"
                 disabled={rotatingWebhookId === webhook.id}
@@ -1039,7 +1106,7 @@ export function BusinessIntegrations({ businessId }) {
               >
                 <RefreshCw size={14} /> {t('businessHub.integrations.rotateWebhookSecret')}
               </button>
-              <button
+              <button type="button"
                 onClick={() => handleTestWebhook(webhook.id)}
                 className="bi-btn-test"
                 disabled={testingWebhookId === webhook.id}
@@ -1047,7 +1114,7 @@ export function BusinessIntegrations({ businessId }) {
               >
                 {t('businessHub.integrations.testWebhook')}
               </button>
-              <button
+              <button type="button"
                 onClick={() => handleDeleteWebhook(webhook.id)}
                 className="bi-btn-delete"
                 aria-label={t('businessHub.integrations.deleteWebhook')} data-track="ui.f5d8f073bf.12"
@@ -1057,13 +1124,12 @@ export function BusinessIntegrations({ businessId }) {
             </div>
           ))}
         </div>
-      )}
 
       {webhooks.length > 0 && (
         <div className="bi-webhooks-list">
           <h4>{t('businessHub.integrations.deliveryHistory')}</h4>
           <div className="bi-integration-actions">
-            <button onClick={toggleHistory} className="bi-btn-secondary" data-track="ui.f5d8f073bf.17">
+            <button type="button" onClick={toggleHistory} aria-expanded={showHistory} className="bi-btn-secondary" data-track="ui.f5d8f073bf.17">
               {showHistory ? t('businessHub.integrations.hideDeliveryHistory') : t('businessHub.integrations.viewDeliveryHistory')}
             </button>
           </div>
@@ -1113,7 +1179,9 @@ export function BusinessIntegrations({ businessId }) {
                 </label>
               </div>
               {deliveryLoading ? (
-                <p className="bi-status-text">{t('businessHub.integrations.loading')}</p>
+                <p className="bi-status-text" role="status">{t('businessHub.integrations.loading')}</p>
+              ) : deliveryError ? (
+                <div className="bi-read-error" role="alert"><p>{t('businessHub.integrations.deliveryLoadFail')}</p><button type="button" className="bi-btn-secondary" onClick={() => loadDeliveries(requestedDeliveryPage, deliveryFilters)} data-track-private>{t('common.retry')}</button></div>
               ) : deliveries.length === 0 ? (
                 <p className="bi-status-text">{t('businessHub.integrations.deliveryEmpty')}</p>
               ) : (
@@ -1149,29 +1217,31 @@ export function BusinessIntegrations({ businessId }) {
                   ))}
                 </div>
               )}
-              <div className="bi-form-buttons">
+              {!deliveryLoading && !deliveryError && <div className="bi-form-buttons">
                 <span className="bi-status-text">{t('businessHub.integrations.deliveryPage', { page: deliveryPage })}</span>
-                <button
+                <button type="button"
                   className="bi-btn-secondary"
                   disabled={deliveryPage <= 1 || deliveryLoading}
                   onClick={() => loadDeliveries(deliveryPage - 1, deliveryFilters)} data-track="ui.f5d8f073bf.20"
                 >
                   {t('businessHub.integrations.deliveryPrev')}
                 </button>
-                <button
+                <button type="button"
                   className="bi-btn-secondary"
                   disabled={deliveries.length < 20 || deliveryTotal <= deliveryPage * 20 || deliveryLoading}
                   onClick={() => loadDeliveries(deliveryPage + 1, deliveryFilters)} data-track="ui.f5d8f073bf.21"
                 >
                   {t('businessHub.integrations.deliveryNext')}
                 </button>
-              </div>
-              {selectedDelivery && (
+              </div>}
+              {receiptId !== null && (
                 <div className="bi-webhook-form-container">
                   <h4>{t('businessHub.integrations.deliveryReceipt')}</h4>
                   {loadingReceipt ? (
-                    <p className="bi-status-text">{t('businessHub.integrations.loading')}</p>
-                  ) : (
+                    <p className="bi-status-text" role="status">{t('businessHub.integrations.loading')}</p>
+                  ) : receiptError ? (
+                    <div className="bi-read-error" role="alert"><p>{t('businessHub.integrations.deliveryLoadFail')}</p><button type="button" className="bi-btn-secondary" onClick={() => openDeliveryReceipt(receiptId)} data-track-private>{t('common.retry')}</button><button type="button" className="bi-btn-cancel" onClick={closeReceipt} data-track-private>{t('common.close')}</button></div>
+                  ) : selectedDelivery ? (
                     <>
                       <p className="bi-webhook-status">{t('businessHub.integrations.deliveryEvent')}: {selectedDelivery.event_type}</p>
                       <p className="bi-webhook-status">{selectedDelivery.webhook_url}</p>
@@ -1220,11 +1290,11 @@ export function BusinessIntegrations({ businessId }) {
                         <p className="bi-webhook-status">{t('businessHub.integrations.signatureUnavailable')}</p>
                       )}
                       <div className="bi-form-buttons">
-                        <button onClick={() => setSelectedDelivery(null)} className="bi-btn-cancel" data-track="ui.f5d8f073bf.22">
+                        <button type="button" onClick={closeReceipt} className="bi-btn-cancel" data-track="ui.f5d8f073bf.22">
                           {t('common.close')}
                         </button>
                         {selectedDelivery.status !== 'delivered' && (
-                          <button
+                          <button type="button"
                             onClick={() => handleReplayDelivery(selectedDelivery.id)}
                             className="bi-btn-save"
                             disabled={replayingDeliveryId === selectedDelivery.id} data-track="ui.f5d8f073bf.23"
@@ -1234,7 +1304,7 @@ export function BusinessIntegrations({ businessId }) {
                         )}
                       </div>
                     </>
-                  )}
+                  ) : null}
                 </div>
               )}
             </>
@@ -1252,14 +1322,16 @@ export function BusinessIntegrations({ businessId }) {
           </div>
           <div className="bi-setting-value">
             <code>{newApiKey || integrations.api_key_masked || t('businessHub.integrations.noApiKey')}</code>
-            <button
+            <button type="button"
               onClick={() => copyToClipboard(newApiKey || '')}
               className="bi-btn-copy"
               disabled={!newApiKey}
+              aria-label={t('common.copy')}
               title={newApiKey ? undefined : t('businessHub.integrations.maskedKeyNoCopy')} data-track="ui.f5d8f073bf.12"
             >
               <Copy size={14} />
             </button>
+            {newApiKey && <button type="button" className="bi-btn-cancel" onClick={() => setNewApiKey('')} data-track-private>{t('common.close')}</button>}
           </div>
         </div>
 
@@ -1283,7 +1355,7 @@ export function BusinessIntegrations({ businessId }) {
                 })}</p>
               )}
           </div>
-          <button
+          <button type="button"
             onClick={handleRegenerateApiKey}
             className="bi-btn-secondary"
             disabled={savingIntegration === 'api-key'} data-track="ui.f5d8f073bf.13"

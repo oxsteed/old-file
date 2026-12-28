@@ -11,9 +11,11 @@ export function AppointmentCalendarView({ businessId, initialFilter = 'all', cur
   const { t } = useTranslation();
   const [appointments, setAppointments] = useState([]);
   const [services, setServices] = useState([]);
+  const [servicesState, setServicesState] = useState('loading');
+  const [serviceReload, setServiceReload] = useState(0);
   const [currentDate, setCurrentDate] = useState(new Date());
   const [selectedAppointment, setSelectedAppointment] = useState(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState(initialFilter); // 'all', 'pending', 'confirmed', 'completed', 'cancelled'
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showReschedule, setShowReschedule] = useState(false);
@@ -31,7 +33,14 @@ export function AppointmentCalendarView({ businessId, initialFilter = 'all', cur
   const [pendingPage, setPendingPage] = useState(0);
   const [pendingTotal, setPendingTotal] = useState(0);
   const [selectedDay, setSelectedDay] = useState(null);
+  const [requestKey, setRequestKey] = useState(null);
+  const expectedRequestKey = JSON.stringify([businessId,currentDate.getFullYear(),currentDate.getMonth(),filter,pendingPage,reload]);
+  const isLoading = loading || requestKey !== expectedRequestKey;
   const agendaHeading = useRef(null);
+  const detailHeading = useRef(null);
+  const detailReturn = useRef(null);
+  const [mutating, setMutating] = useState(false);
+  const mutationLock = useRef(false);
   const loadAppointments = () => setReload(value => value + 1);
 
   useEffect(() => { setFilter(initialFilter); setPendingPage(0); }, [initialFilter]);
@@ -40,7 +49,7 @@ export function AppointmentCalendarView({ businessId, initialFilter = 'all', cur
 
   useEffect(() => {
     const controller = new AbortController();
-    setLoading(true); setLoadError(false); setAppointments([]); setSelectedAppointment(null); setAccess(null);
+    setRequestKey(expectedRequestKey); setLoading(true); setLoadError(false); setAppointments([]); setSelectedAppointment(null); setAccess(null);
     const start = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1);
     const end = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 1);
     const pending = filter === 'pending';
@@ -51,18 +60,40 @@ export function AppointmentCalendarView({ businessId, initialFilter = 'all', cur
     }).then(response => {
       if (controller.signal.aborted) return;
       const payload = response.data?.data || response.data;
-      const items = Array.isArray(payload?.appointments) ? payload.appointments : [];
+      if (!Array.isArray(payload?.appointments)) throw new Error('invalid appointments response');
+      const items = payload.appointments;
       setAppointments(pending || filter === 'all' ? items : items.filter(item => item.status === filter));
       setPendingTotal(Number(payload?.total) || 0);
       setAccess(payload?.permissions || null);
     }).catch(() => { if (!controller.signal.aborted) setLoadError(true); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [businessId, currentDate, filter, pendingPage, reload]);
+  }, [businessId, currentDate, filter, pendingPage, reload, expectedRequestKey]);
 
   useEffect(() => {
-    loadServices();
-  }, [businessId]);
+    const controller = new AbortController();
+    setServices([]); setServicesState('loading');
+    api.get(`/businesses/${businessId}/services`, { signal: controller.signal }).then(({ data }) => {
+      if (controller.signal.aborted) return;
+      if (!Array.isArray(data)) throw new Error('invalid service response');
+      // Staff can create appointments for offline-only services; only hide
+      // inactive services that the API will reject for new appointments.
+      setServices(data.filter(service => service?.is_active !== false)); setServicesState('ready');
+    }).catch(() => { if (!controller.signal.aborted) setServicesState('error'); });
+    return () => controller.abort();
+  }, [businessId, serviceReload]);
+
+  const openAppointment = event => {
+    detailReturn.current = document.activeElement;
+    setSelectedAppointment(event);
+  };
+  useEffect(() => {
+    if (selectedAppointment) detailHeading.current?.focus();
+  }, [selectedAppointment?.id]);
+  const closeAppointment = () => {
+    setSelectedAppointment(null);
+    detailReturn.current?.focus({ preventScroll: true });
+  };
 
   useEffect(() => {
     setShowReschedule(false);
@@ -83,18 +114,6 @@ export function AppointmentCalendarView({ businessId, initialFilter = 'all', cur
       .catch(() => { if (!cancelled) setMatchCandidates(null); });
     return () => { cancelled = true; };
   }, [selectedAppointment?.id, access?.canManageAll, businessId]);
-
-  const loadServices = async () => {
-    try {
-      const response = await api.get(`/businesses/${businessId}/services`);
-      const rows = Array.isArray(response.data) ? response.data : [];
-      // Staff can create appointments for offline-only services; only hide
-      // inactive services that the API will reject for new appointments.
-      setServices(rows.filter((service) => service?.is_active !== false));
-    } catch (error) {
-      setServices([]);
-    }
-  };
 
   const getDaysInMonth = (date) => {
     return new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
@@ -125,16 +144,10 @@ export function AppointmentCalendarView({ businessId, initialFilter = 'all', cur
   const formatMoney = (cents) =>
     new Intl.NumberFormat(undefined, { style: 'currency', currency }).format((cents || 0) / 100);
 
-  const getStatusColor = (status) => {
-    const colors = {
-      pending: '#f59e0b',
-      confirmed: '#10b981',
-      completed: '#6366f1',
-      cancelled: '#ef4444',
-      'no-show': '#8b5cf6'
-    };
-    return colors[status] || '#6b7280';
-  };
+  const statusTone = status => ({
+    pending: 'warning', confirmed: 'success', completed: 'info', cancelled: 'error',
+    in_progress: 'primary', 'no-show': 'violet', no_show: 'violet',
+  })[status] || 'neutral';
 
   const statusLabel = (status) => status === 'in_progress' ? t('businessOperations.inProgress') : t(`businessAppointments.status.${status === 'no_show' ? 'no-show' : status || 'unknown'}`, {
     defaultValue: String(status || '').replace(/_/g, ' '),
@@ -155,6 +168,8 @@ export function AppointmentCalendarView({ businessId, initialFilter = 'all', cur
   };
 
   const handleUpdateStatus = async (appointmentId, newStatus) => {
+    if (mutationLock.current) return;
+    mutationLock.current = true; setMutating(true);
     try {
       await api.put(`/businesses/${businessId}/appointments/${appointmentId}/status`, {
         status: newStatus
@@ -164,6 +179,8 @@ export function AppointmentCalendarView({ businessId, initialFilter = 'all', cur
       loadAppointments();
     } catch (error) {
       toast.error(error.response?.data?.message || t('businessAppointments.updateFailed'));
+    } finally {
+      mutationLock.current = false; setMutating(false);
     }
   };
 
@@ -171,6 +188,8 @@ export function AppointmentCalendarView({ businessId, initialFilter = 'all', cur
   // POST .../cancel endpoint (cancellation policy, cancelled_by audit) with
   // zero callers. Cancel through the dedicated endpoint now.
   const handleCancel = async (appointmentId) => {
+    if (mutationLock.current) return;
+    mutationLock.current = true; setMutating(true);
     try {
       const res = await api.post(`/businesses/${businessId}/appointments/${appointmentId}/cancel`, {
         cancelled_by: 'business'
@@ -186,6 +205,8 @@ export function AppointmentCalendarView({ businessId, initialFilter = 'all', cur
       loadAppointments();
     } catch (error) {
       toast.error(error.response?.data?.message || t('businessAppointments.cancelFailed'));
+    } finally {
+      mutationLock.current = false; setMutating(false);
     }
   };
 
@@ -195,6 +216,8 @@ export function AppointmentCalendarView({ businessId, initialFilter = 'all', cur
       toast.error(t('businessAppointments.fillRequired'));
       return;
     }
+    if (mutationLock.current) return;
+    mutationLock.current = true; setMutating(true);
     try {
       const durationMs = new Date(appointment.end_time).getTime() - new Date(appointment.start_time).getTime();
       const newStart = new Date(`${rescheduleDate}T${rescheduleTime}:00`);
@@ -209,11 +232,15 @@ export function AppointmentCalendarView({ businessId, initialFilter = 'all', cur
       loadAppointments();
     } catch (error) {
       toast.error(error.response?.data?.message || t('businessAppointments.rescheduleFailed'));
+    } finally {
+      mutationLock.current = false; setMutating(false);
     }
   };
 
   // P3-8-F07: reassign staff in place (no cancel + recreate).
   const handleReassignStaff = async (appointment) => {
+    if (mutationLock.current) return;
+    mutationLock.current = true; setMutating(true);
     try {
       await api.put(`/businesses/${businessId}/appointments/${appointment.id}/staff`, {
         staff_id: reassignStaffId || null,
@@ -223,12 +250,16 @@ export function AppointmentCalendarView({ businessId, initialFilter = 'all', cur
       loadAppointments();
     } catch (error) {
       toast.error(error.response?.data?.message || t('businessAppointments.reassignFailed'));
+    } finally {
+      mutationLock.current = false; setMutating(false);
     }
   };
 
   // P3-8-F05: record an off-platform payment collection for an upfront-
   // payment appointment.
   const handleRecordPayment = async (appointment) => {
+    if (mutationLock.current) return;
+    mutationLock.current = true; setMutating(true);
     try {
       await api.post(`/businesses/${businessId}/appointments/${appointment.id}/record-payment`, {
         amount_cents: appointment.final_price_cents,
@@ -239,6 +270,8 @@ export function AppointmentCalendarView({ businessId, initialFilter = 'all', cur
       loadAppointments();
     } catch (error) {
       toast.error(error.response?.data?.message || t('businessAppointments.paymentFailed'));
+    } finally {
+      mutationLock.current = false; setMutating(false);
     }
   };
 
@@ -271,11 +304,10 @@ export function AppointmentCalendarView({ businessId, initialFilter = 'all', cur
             {dayAppointments.slice(0, 2).map(apt => (
               <button type="button"
                 key={apt.id} 
-                className="acv-day-apt-badge"
-                style={{ backgroundColor: getStatusColor(apt.status) }}
-                onClick={() => setSelectedAppointment(apt)}
+                className={`acv-day-apt-badge ox-tone-${statusTone(apt.status)}`}
+                onClick={() => openAppointment(apt)}
                 title={apt.service_name}
-                aria-label={`${apt.service_name} · ${formatTime(apt.start_time)}`} data-track="ui.5b1136a2d6.16"
+                aria-label={`${apt.service_name} · ${formatTime(apt.start_time)} · ${statusLabel(apt.status)}`} data-track="ui.5b1136a2d6.16"
               >
                 {formatTime(apt.start_time)}
               </button>
@@ -323,6 +355,7 @@ export function AppointmentCalendarView({ businessId, initialFilter = 'all', cur
             {['all', 'pending', 'confirmed', 'in_progress', 'completed', 'cancelled'].map(status => (
               <button
                 key={status}
+                type="button" aria-pressed={filter === status}
                 className={`acv-filter-btn ${filter === status ? 'active' : ''}`}
                 onClick={() => { setFilter(status); setPendingPage(0); }} data-track="ui.5b1136a2d6.1"
               >
@@ -330,19 +363,25 @@ export function AppointmentCalendarView({ businessId, initialFilter = 'all', cur
               </button>
             ))}
           </div>
-          {access?.canCreate && <button className="acv-btn acv-btn-primary" onClick={() => setShowCreateModal(true)} data-track="ui.5b1136a2d6.2">
+          {!isLoading && !loadError && access?.canCreate && <button type="button" disabled={servicesState !== 'ready' || !services.length} className="acv-btn acv-btn-primary" onClick={() => setShowCreateModal(true)} data-track="ui.5b1136a2d6.2">
             <Plus size={16} />
             {t('businessAppointments.newAppointment')}
           </button>}
         </div>
       </div>
 
-      {loading && <p role="status">{t('businessOperations.loading')}</p>}
-      {loadError && <p role="alert">{t('businessAppointments.loadFailed')}</p>}
-      {!loading && !loadError && filter === 'pending' && <section className="acv-pending-list" aria-label={t('businessOperations.needsAttention')}>
+      {!isLoading && !loadError && (access?.canCreate || access?.canManageAll) && servicesState === 'error' && <div className="acv-state" role="alert">
+        <p>{t('businessHub.errorLoadServices')}</p>
+        <button type="button" className="acv-btn acv-btn-secondary" onClick={() => setServiceReload(value => value + 1)} data-track="business.calendar.services.retry">{t('common.retry')}</button>
+      </div>}
+      {!isLoading && !loadError && access?.canCreate && servicesState === 'ready' && !services.length && <p className="acv-state">{t('businessHub.noServicesYet')}</p>}
+      {isLoading && <div className="acv-state" role="status">{t('businessOperations.loading')}</div>}
+      {!isLoading && loadError && <div className="acv-state" role="alert"><p>{t('businessAppointments.loadFailed')}</p>
+        <button type="button" className="acv-btn acv-btn-secondary" onClick={loadAppointments} data-track="business.calendar.retry">{t('common.retry')}</button></div>}
+      {!isLoading && !loadError && filter === 'pending' && <section className="acv-pending-list" aria-label={t('businessOperations.needsAttention')}>
         <h4>{t('businessOperations.pendingCount', { count: pendingTotal })}</h4>
         {appointments.length ? <ul>{appointments.map(appointment => <li key={appointment.id}>
-          <button type="button" onClick={() => setSelectedAppointment(appointment)} data-track="business.calendar.pending.select">
+          <button type="button" onClick={() => openAppointment(appointment)} data-track="business.calendar.pending.select">
             <span>{appointment.service_name} · {appointment.customer_name}</span>
             <span>{formatDate(appointment.start_time)} · {formatTime(appointment.start_time)}</span>
           </button>
@@ -352,7 +391,7 @@ export function AppointmentCalendarView({ businessId, initialFilter = 'all', cur
           <button type="button" disabled={(pendingPage + 1) * 25 >= pendingTotal} onClick={() => setPendingPage(page => page + 1)} data-track="business.calendar.pending.next">{t('businessOperations.next')}</button>
         </div>
       </section>}
-      {filter !== 'pending' && <div className="acv-calendar">
+      {!isLoading && !loadError && filter !== 'pending' && <div className="acv-calendar">
         <div className="acv-calendar-header">
           <button onClick={handlePrevMonth} className="acv-nav-btn" aria-label={t('businessOperations.previous')} data-track="ui.5b1136a2d6.3">
             <ChevronLeft size={18} />
@@ -363,6 +402,7 @@ export function AppointmentCalendarView({ businessId, initialFilter = 'all', cur
           </button>
         </div>
 
+        <div className="acv-grid-scroll" role="region" aria-label={monthYear} tabIndex={0}>
         <div className="acv-weekdays">
           {['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'].map(day => (
             <div key={day} className="acv-weekday">{t(`businessAppointments.weekdays.${day}`)}</div>
@@ -372,10 +412,11 @@ export function AppointmentCalendarView({ businessId, initialFilter = 'all', cur
         <div className="acv-days-grid">
           {renderCalendarDays()}
         </div>
+        </div>
         {selectedDay !== null && <section className="acv-day-agenda acv-pending-list" aria-labelledby="acv-agenda-title">
           <h4 id="acv-agenda-title" ref={agendaHeading} tabIndex={-1}>{t('businessOperations.dayBookings', { date: formatDate(new Date(currentDate.getFullYear(), currentDate.getMonth(), selectedDay)) })}</h4>
           <ul>{getAppointmentsForDate(selectedDay).map(appointment => <li key={appointment.id}>
-            <button type="button" onClick={() => setSelectedAppointment(appointment)} data-track="ui.5b1136a2d6.18">
+            <button type="button" onClick={() => openAppointment(appointment)} data-track="ui.5b1136a2d6.18">
               <span>{appointment.service_name} · {appointment.customer_name}</span>
               <span>{formatTime(appointment.start_time)} · {statusLabel(appointment.status)}</span>
             </button>
@@ -383,23 +424,24 @@ export function AppointmentCalendarView({ businessId, initialFilter = 'all', cur
         </section>}
       </div>}
 
-      {showCreateModal && access?.canCreate && (
+      {!isLoading && !loadError && showCreateModal && access?.canCreate && (
         <StaffCreateAppointmentModal
           businessId={businessId}
           services={services}
+          currency={currency}
           onClose={() => setShowCreateModal(false)}
           onCreated={loadAppointments}
         />
       )}
 
-      {selectedAppointment && (
+      {!isLoading && !loadError && selectedAppointment && (
         <div className="acv-detail-panel">
           <div className="acv-detail-header">
-            <h4>{t('businessAppointments.detailsTitle')}</h4>
-            <button onClick={() => setSelectedAppointment(null)} className="acv-detail-close" aria-label={t('businessOperations.closeBooking')} data-track="ui.5b1136a2d6.5">×</button>
+            <h4 ref={detailHeading} tabIndex={-1}>{t('businessAppointments.detailsTitle')}</h4>
+            <button type="button" onClick={closeAppointment} disabled={mutating} className="acv-detail-close" aria-label={t('businessOperations.closeBooking')} data-track="ui.5b1136a2d6.5">×</button>
           </div>
 
-          <div className="acv-detail-content">
+          <fieldset className="acv-detail-content" disabled={mutating}>
             <div className="acv-detail-section">
               <h5>{selectedAppointment.service_name}</h5>
               <div className="acv-detail-row">
@@ -419,8 +461,7 @@ export function AppointmentCalendarView({ businessId, initialFilter = 'all', cur
             <div className="acv-detail-section">
               <div className="label">{t('businessAppointments.statusLabel')}</div>
               <div 
-                className="acv-status-badge"
-                style={{ backgroundColor: getStatusColor(selectedAppointment.status) }}
+                className={`acv-status-badge ox-tone-${statusTone(selectedAppointment.status)}`}
               >
                 {statusLabel(selectedAppointment.status)}
               </div>
@@ -478,6 +519,7 @@ export function AppointmentCalendarView({ businessId, initialFilter = 'all', cur
                 <div className="label">{t('businessAppointments.reassignStaff')}</div>
                 <div className="acv-inline-form">
                   <select
+                    aria-label={t('businessAppointments.reassignStaff')}
                     value={reassignStaffId}
                     onChange={(e) => setReassignStaffId(e.target.value)}
                     disabled={staffOptions.length === 0}
@@ -503,7 +545,7 @@ export function AppointmentCalendarView({ businessId, initialFilter = 'all', cur
                   {t('businessAppointments.paymentDue', { amount: formatMoney(selectedAppointment.final_price_cents) })}
                 </div>
                 <div className="acv-inline-form">
-                  <select value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)}>
+                  <select aria-label={t('businessAppointments.recordPayment')} value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)}>
                     {['cash', 'card', 'transfer', 'other'].map((m) => (
                       <option key={m} value={m}>{t(`businessAppointments.paymentMethods.${m}`)}</option>
                     ))}
@@ -539,12 +581,12 @@ export function AppointmentCalendarView({ businessId, initialFilter = 'all', cur
                 <div className="label">{t('businessAppointments.rescheduleTitle')}</div>
                 <div className="acv-inline-form">
                   <input
-                    type="date"
+                    type="date" aria-label={t('businessAppointments.date')}
                     value={rescheduleDate}
                     onChange={(e) => setRescheduleDate(e.target.value)}
                   />
                   <input
-                    type="time"
+                    type="time" aria-label={t('businessAppointments.startTime')}
                     value={rescheduleTime}
                     onChange={(e) => setRescheduleTime(e.target.value)}
                   />
@@ -600,7 +642,7 @@ export function AppointmentCalendarView({ businessId, initialFilter = 'all', cur
                 </>
               )}
             </div>
-          </div>
+          </fieldset>
         </div>
       )}
     </div>

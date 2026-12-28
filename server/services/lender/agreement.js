@@ -48,12 +48,12 @@ async function signAgreement({ userId, agreementVersion, documentHash: clientHas
   return withTransaction(pool, async (client) => {
     const { rows } = await client.query(
       `UPDATE lender_profiles
-          SET agreement_version = $2,
-              agreement_signed_at = CASE WHEN agreement_version = $2 AND agreement_document_hash = $3
+          SET agreement_version = $2::varchar,
+              agreement_signed_at = CASE WHEN agreement_version = $2::varchar AND agreement_document_hash = $3::bpchar
                                          THEN agreement_signed_at ELSE NOW() END,
-              agreement_document_hash = $3,
-              agreement_ip = COALESCE(CASE WHEN agreement_version = $2 AND agreement_document_hash = $3 THEN agreement_ip END, $4),
-              agreement_user_agent = COALESCE(CASE WHEN agreement_version = $2 AND agreement_document_hash = $3 THEN agreement_user_agent END, $5),
+              agreement_document_hash = $3::bpchar,
+              agreement_ip = COALESCE(CASE WHEN agreement_version = $2::varchar AND agreement_document_hash = $3::bpchar THEN agreement_ip END, $4),
+              agreement_user_agent = COALESCE(CASE WHEN agreement_version = $2::varchar AND agreement_document_hash = $3::bpchar THEN agreement_user_agent END, $5),
               status = CASE WHEN bank_account_linked_at IS NOT NULL THEN 'active' ELSE status END,
               updated_at = NOW()
         WHERE user_id = $1
