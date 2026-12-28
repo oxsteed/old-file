@@ -261,16 +261,20 @@ test('business hub and profile: secondary reads fail named (D-3000..D-3001)', ()
   }
   assert.match(hub, /teamSectionErrors/);
   assert.match(hub, /managedListError/);
-  // Post-mutation refresh failure keeps stale tokens/codes, flags error
+  // Post-mutation refresh failure retains prior model state while hiding stale controls and flags error
   // in the extracted controller and renders it in the mounted Team room.
   const teamController = read('src/hooks/useBusinessTeamController.js');
   const teamRoom = read('src/components/businessHub/operations/BusinessTeamWorkspace.jsx');
   assert.match(hub, /useBusinessTeamController/);
   assert.match(hub, /teamSectionErrors=\{teamSectionErrors\}/);
-  assert.match(teamController, /tokens: true/);
-  assert.match(teamController, /codes: true/);
-  assert.match(teamRoom, /Object\.values\(teamSectionErrors\)\.some\(Boolean\)/);
-  assert.match(teamRoom, /<SectionLoadError compact onRetry=\{onRetryTeam\}/);
+  assert.match(teamController, /settle\('tokens', listVortexTokens\(bizId, \{ strict: true \}\)\)/);
+  assert.match(teamController, /settle\('codes', listAccessCodes\(bizId, \{ strict: true \}\)\)/);
+  assert.match(teamController, /errors\[key\] = true/);
+  assert.match(teamController, /refreshSecondaryList\(action, 'tokens'\)/);
+  assert.match(teamController, /refreshSecondaryList\(action, 'codes'\)/);
+  assert.match(teamController, /setTeamSectionErrors\(e => \(\{ \.\.\.e, \[kind\]: true \}\)\)/);
+  assert.match(teamRoom, /teamSectionErrors\.tokens \? <SectionLoadError compact onRetry=\{onRetryTeam\}/);
+  assert.match(teamRoom, /teamSectionErrors\.codes \? <SectionLoadError compact onRetry=\{onRetryTeam\}/);
   assert.match(profile, /opsSectionError/);
   assert.match(profile, /setOpsSectionError\(true\)/);
 });
