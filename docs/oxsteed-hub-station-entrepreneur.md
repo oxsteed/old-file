@@ -71,3 +71,25 @@ The [parcel workspace](../client/src/pages/OxsteedParcelsPage.jsx) lets an authe
 Destination staff can narrow their existing list by full tracking reference. Results require a matching active Station and no pending handoff. Failed or loading reads suppress the comparison. The underlying queries return at most 100 recent shipments and 200 active Stations. A miss cannot establish that a parcel does not exist. The slip does not confer access, release custody, record a payment or replace authentication. No account-free collection, private kiosk session, shelf assignment or offline release was added. The storefront still cannot choose this Station at checkout.
 
 `cd client && node --test scripts/driverParcelExperience.browser-check.cjs` passed in headless Chrome. Synthetic data covers exact destination matching, other parties, stale directory failure, pending or closed parcels, the separate print document, no writes and RTL at 320 pixels. A physical printer and a real Station were not exercised. English, Haitian Creole, French, Spanish and Arabic keys were added in both catalogs.
+
+## Proposed migration sequence for Dot
+
+This branch needs **zero** migration slots. None are reserved. After the existing Wave 18–25 reservations, coordinate the staged WMS and Dock promotion separately with their owners. Do not copy their SQL into another package. For planning, the following five future groups each need at least one reviewed append-only slot if adopted. The final number depends on the schema and backfill review.
+
+| Proposed group | Depends on | Acceptance evidence required |
+| --- | --- | --- |
+| 1. Pallet and workstation rentals | Approved merchant custody and site, pricing registry, availability calendars | Two competing customers cannot both book the last unit. Reschedule, no-show, cancellation, expiry and partial release retain the accepted currency, price version and local time interval. |
+| 2. Assembly and product QA | Rental entitlement, warehouse receipt and movement history, catalog variant | Issue components once, post scrap and yield, quarantine failed lots, rework or recall by lineage. An independent approver releases only inspected finished units. |
+| 3. Retail fulfillment assignment | Released variant and lot, site authority, suborder line, WMS outbound and parcel contracts | Commit exactly one source per allocated quantity. Race, retry, split, substitution, cancellation, partial shipment and refund cannot consume stock twice. A parcel and a WMS package remain traceable in both directions. |
+| 4. Assisted Station collection | Destination selected during retail checkout, parcel receipt and custody proof, approved identity flow | A customer without a phone or home address can complete a private counter session. Reject wrong site, expired or reused proof and conflicting delegates. Recover a disconnected draft online. Clear sensitive state on timeout. Return unclaimed parcels with evidence. |
+| 5. Earnings and reconciliation | Tender, allocation, return and dispute records, confirmed fulfillment, warehouse charge and settlement references | Trace every native-currency debit and credit through paid, reversed, partially refunded, disputed and retried orders. Reconcile seller net separately from tax, fees, transport, storage and holds. An unmatched entry stays open for review. |
+
+Start design review with group 1. Confirm which site resource owns capacity and how a reservation transitions into occupied storage at actual receipt. A reservation must be reversible without fabricating a physical movement. Keep the release decision separate from migration approval.
+
+## Verification after Wave 19
+
+Rebased the isolated feature branch onto [f8d645ddf](https://github.com/oxsteed/old-file/commit/f8d645ddff299ab381d9ab198c5bdec526fcb332). Wave 19 changed no client files or files in this patch.
+
+- Jest passed 512/512 tests in 42 suites again. The disposable PostgreSQL harness with `--merchant` passed 10/10 after adding a two-connection test of the Station configuration lock. A concurrent lock request failed for both the existing master switch and a cap, then a subsequent pause and a missing switch were refused. This exercises the reader only. It does not prove posting behavior, prevent insertion of previously absent rows or establish production role privileges.
+- Re-ran `bash scripts/test-wms-foundation.sh --outbound` and `--client` with browser coverage enabled. All 14 outbound and 2 client checks passed with no skips. Headless Chrome exercised the existing WMS screens against a disposable local database.
+- `npm run build:ci` passed in a space-free temporary copy of the client using the same local dependencies. The original worktree path made the existing `apiPrefixGuard` look for literal `%20` directories. The first temporary copy also lacked the root Dockerfile. Exposing the same repository context to the copy allowed all checks to run unchanged. Verified 1,656 emitted assets and byte-compared the changed client files. The client build and browser fixtures are local evidence. Hosted CI, real providers, hardware, production data, activation and deployment remain unverified.
