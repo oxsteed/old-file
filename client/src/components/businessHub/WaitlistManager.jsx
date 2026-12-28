@@ -1,94 +1,110 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import api from '../../api/axios';
 import toast from 'react-hot-toast';
 import { Users, Check, X } from 'lucide-react';
+import { StatusPill } from '../ui/primitives';
+import '../../styles/WaitlistManager.css';
+
+const STATUSES = ['waiting', 'notified', 'booked', 'removed'];
+const TONES = { waiting: 'warning', notified: 'info', booked: 'success', removed: 'neutral' };
 
 export function WaitlistManager({ businessId }) {
   const { t } = useTranslation();
-  const [entries, setEntries] = useState([]);
-  const [loading, setLoading] = useState(false);
   const [filter, setFilter] = useState('waiting');
+  const [reload, setReload] = useState(0);
+  const scope = `${businessId}:${filter}`;
+  const latestScope = useRef(scope);
+  latestScope.current = scope;
+  const [result, setResult] = useState(null);
+  const [busyScope, setBusyScope] = useState(null);
+  const inFlight = useRef(new Set());
+  const current = result?.scope === scope ? result : null;
+  const entries = current?.entries || [];
+  const loading = !current || current.state === 'loading';
+  const failed = current?.state === 'error';
+  const busy = busyScope === scope;
 
-  useEffect(() => { load(); }, [businessId, filter]);
+  useEffect(() => {
+    const controller = new AbortController();
+    setResult({ scope, state: 'loading' });
+    api.get(`/businesses/${businessId}/waitlist`, { signal: controller.signal, params: { status: filter } })
+      .then(({ data: raw }) => {
+        if (controller.signal.aborted) return;
+        const rows = Array.isArray(raw) ? raw : raw?.data;
+        if (!Array.isArray(rows)) throw new Error('invalid waitlist response');
+        setResult({ scope, state: 'ready', entries: rows });
+      }).catch(() => {
+        if (!controller.signal.aborted) setResult({ scope, state: 'error' });
+      });
+    return () => controller.abort();
+  }, [businessId, filter, scope, reload]);
 
-  const load = async () => {
-    setLoading(true);
+  const mutate = async (id, status) => {
+    // One in-flight mutation for this visible scope; stale responses cannot
+    // refresh or present a success/failure toast in a different business.
+    if (inFlight.current.has(scope)) return;
+    if (status === 'removed' && !window.confirm(t('businessHub.waitlist.confirmRemove'))) return;
+    inFlight.current.add(scope);
+    setBusyScope(scope);
     try {
-      const res = await api.get(`/businesses/${businessId}/waitlist`, { params: { status: filter } });
-      const raw = res.data;
-      setEntries(Array.isArray(raw) ? raw : (Array.isArray(raw?.data) ? raw.data : []));
-    } catch { toast.error(t('businessHub.waitlist.toastLoadFail')); setEntries([]); }
-    finally { setLoading(false); }
+      if (status === 'removed') await api.delete(`/businesses/${businessId}/waitlist/${id}`);
+      else await api.put(`/businesses/${businessId}/waitlist/${id}`, { status });
+      if (latestScope.current === scope) {
+        toast.success(status === 'removed' ? t('businessHub.waitlist.toastRemoved') : t('businessHub.waitlist.toastStatusUpdated'));
+        setReload(value => value + 1);
+      }
+    } catch {
+      if (latestScope.current === scope) toast.error(status === 'removed' ? t('common.failed') : t('businessHub.waitlist.toastUpdateFail'));
+    } finally {
+      inFlight.current.delete(scope);
+      setBusyScope(value => value === scope ? null : value);
+    }
   };
 
-  const update = async (id, status) => {
-    try {
-      await api.put(`/businesses/${businessId}/waitlist/${id}`, { status });
-      toast.success(status === 'notified' ? t('businessHub.waitlist.toastCustomerNotified') : t('businessHub.waitlist.toastStatusUpdated'));
-      load();
-    } catch { toast.error(t('businessHub.waitlist.toastUpdateFail')); }
-  };
-
-  const remove = async (id) => {
-    if (!window.confirm(t('businessHub.waitlist.confirmRemove'))) return;
-    try { await api.delete(`/businesses/${businessId}/waitlist/${id}`); toast.success(t('businessHub.waitlist.toastRemoved')); load(); }
-    catch { toast.error(t('common.failed')); }
-  };
-
-  const STATUS_LABEL = {
-    waiting: t('businessHub.waitlist.status.waiting'),
-    notified: t('businessHub.waitlist.status.notified'),
-    booked: t('businessHub.waitlist.status.booked'),
-    removed: t('businessHub.waitlist.status.removed'),
-  };
-  const STATUS_COLOR = { waiting: '#f59e0b', notified: '#3b82f6', booked: '#10b981', removed: '#94a3b8' };
+  const label = status => t(`businessHub.waitlist.status.${status}`, { defaultValue: String(status || '') });
 
   return (
-    <div style={{ padding: '1.5rem' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
+    <section className="bh-waitlist" aria-label={t('businessHub.waitlist.title')} aria-busy={loading || busy}>
+      <div className="bh-waitlist-header">
         <div>
-          <h3 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 600 }}>{t('businessHub.waitlist.title')}</h3>
-          <p style={{ margin: '0.25rem 0 0', color: 'var(--muted-text)', fontSize: '0.875rem' }}>{t('businessHub.waitlist.subtitle')}</p>
+          <h3>{t('businessHub.waitlist.title')}</h3>
+          <p>{t('businessHub.waitlist.subtitle')}</p>
         </div>
-        <div style={{ background: '#f97316', color: '#fff', borderRadius: '999px', padding: '0.25rem 0.75rem', fontWeight: 700, fontSize: '0.875rem' }}>
-          {t('businessHub.waitlist.waitingCount', { count: entries.filter(e => e.status === 'waiting').length })}
-        </div>
+        {!loading && !failed && filter === 'waiting' && <StatusPill tone="warning">{t('businessHub.waitlist.waitingCount', { count: entries.filter(e => e.status === 'waiting').length })}</StatusPill>}
       </div>
 
-      <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1.5rem' }}>
-        {['waiting','notified','booked','removed'].map(s => (
-          <button key={s} onClick={() => setFilter(s)} style={{ padding: '0.4rem 0.9rem', borderRadius: '999px', border: '1px solid var(--border-color)', background: filter === s ? STATUS_COLOR[s] : 'transparent', color: filter === s ? '#fff' : 'var(--app-text)', cursor: 'pointer', fontSize: '0.875rem', fontWeight: filter === s ? 600 : 400 }} data-track="ui.22e8b9b070.1">{STATUS_LABEL[s]}</button>
-        ))}
+      <div className="bh-waitlist-filters" role="group" aria-label={t('businessHub.waitlist.title')}>
+        {STATUSES.map(status => <button type="button" key={status} className={`bh-waitlist-filter ${filter === status ? 'active' : ''}`}
+          aria-pressed={filter === status} disabled={busy} onClick={() => setFilter(status)} data-track="ui.22e8b9b070.1">{label(status)}</button>)}
       </div>
 
-      {loading ? <p style={{ color: 'var(--muted-text)' }}>{t('common.loading')}</p> : entries.length === 0 ? (
-        <div style={{ textAlign: 'center', padding: '3rem', color: 'var(--muted-text)' }}>
-          <Users size={48} style={{ opacity: 0.3, marginBottom: '1rem' }} />
-          <p>{t('businessHub.waitlist.empty', { status: STATUS_LABEL[filter].toLowerCase() })}</p>
+      {loading ? <div className="bh-calendar-state" role="status">{t('common.loading')}</div> : failed ? (
+        <div className="bh-calendar-state" role="alert"><p>{t('businessHub.waitlist.toastLoadFail')}</p>
+          <button type="button" className="bh-waitlist-btn" onClick={() => setReload(value => value + 1)} data-track="business.waitlist.retry">{t('common.retry')}</button>
         </div>
+      ) : entries.length === 0 ? (
+        <div className="bh-calendar-state"><Users size={32} aria-hidden="true" /><p>{t('businessHub.waitlist.empty', { status: label(filter).toLowerCase() })}</p></div>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-          {entries.map((e, idx) => (
-            <div key={e.id} style={{ display: 'flex', alignItems: 'center', gap: '1rem', background: 'var(--card-bg)', border: '1px solid var(--border-color)', borderRadius: '0.5rem', padding: '0.75rem 1rem' }}>
-              <div style={{ width: 28, height: 28, borderRadius: '50%', background: '#f97316', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: '0.75rem', flexShrink: 0 }}>#{idx + 1}</div>
-              <div style={{ flex: 1 }}>
-                <div style={{ fontWeight: 600, fontSize: '0.875rem' }}>{e.customer_name || e.customer_email || t('businessHub.waitlist.customerFallback')}</div>
-                <div style={{ fontSize: '0.75rem', color: 'var(--muted-text)' }}>
-                  {e.service_name && `${e.service_name} · `}
-                  {e.preferred_date ? `${t('businessHub.waitlist.preferredPrefix')} ${new Date(e.preferred_date).toLocaleDateString()}` : t('businessHub.waitlist.anyDate')}
-                  {e.preferred_time_range && ` · ${e.preferred_time_range}`}
-                </div>
+        <ul className="bh-waitlist-list">
+          {entries.map((entry, index) => (
+            <li key={entry.id} className="bh-waitlist-card">
+              <span className="bh-waitlist-position">#{index + 1}</span>
+              <div className="bh-waitlist-person">
+                <strong>{entry.customer_name || entry.customer_email || t('businessHub.waitlist.customerFallback')}</strong>
+                <span>{entry.service_name && `${entry.service_name} · `}
+                  {entry.preferred_date ? `${t('businessHub.waitlist.preferredPrefix')} ${new Date(entry.preferred_date).toLocaleDateString()}` : t('businessHub.waitlist.anyDate')}
+                  {entry.preferred_time_range && ` · ${entry.preferred_time_range}`}</span>
               </div>
-              <span style={{ fontSize: '0.75rem', padding: '0.1rem 0.5rem', borderRadius: '999px', background: STATUS_COLOR[e.status] + '22', color: STATUS_COLOR[e.status], fontWeight: 600 }}>{STATUS_LABEL[e.status]}</span>
-              <div style={{ display: 'flex', gap: '0.25rem' }}>
-                {e.status === 'waiting' && <button onClick={() => update(e.id, 'notified')} title={t('businessHub.waitlist.markNotified')} style={{ padding: '0.35rem', background: '#3b82f622', border: 'none', borderRadius: '0.35rem', cursor: 'pointer', color: '#3b82f6' }} data-track="ui.22e8b9b070.2"><Check size={14} /></button>}
-                {e.status !== 'removed' && <button onClick={() => remove(e.id)} title={t('businessHub.waitlist.remove')} style={{ padding: '0.35rem', background: '#ef444422', border: 'none', borderRadius: '0.35rem', cursor: 'pointer', color: '#ef4444' }} data-track="ui.22e8b9b070.3"><X size={14} /></button>}
+              <StatusPill tone={TONES[entry.status]}>{label(entry.status)}</StatusPill>
+              <div className="bh-waitlist-actions">
+                {entry.status === 'waiting' && <button type="button" className="bh-waitlist-btn" disabled={busy} onClick={() => mutate(entry.id, 'notified')} data-track="ui.22e8b9b070.2"><Check size={16} aria-hidden="true" />{t('businessHub.waitlist.markNotified')}</button>}
+                {entry.status !== 'removed' && <button type="button" className="bh-waitlist-btn danger" disabled={busy} onClick={() => mutate(entry.id, 'removed')} data-track="ui.22e8b9b070.3"><X size={16} aria-hidden="true" />{t('businessHub.waitlist.remove')}</button>}
               </div>
-            </div>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
-    </div>
+    </section>
   );
 }
