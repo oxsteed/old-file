@@ -119,6 +119,11 @@ const OVERRIDES = {
   'public.restaurant_pay_run_lines.hourly_wage_cents_encrypted': ['S2', 'encrypted', 'Payroll DEK v2 row-id-bound wage snapshot; authenticated null sentinel; staged dual-write, legacy wage remains debt until independently verified cutover.'],
   'public.w9_address_private.address_encrypted': ['S2', 'encrypted', 'Staged exact W9 address ciphertext, row and owner bound; dedicated maintenance, source gates OFF'],
   'public.w9_address_private.w9_record_id': ['O1', 'plaintext-justified', 'Operational W9 foreign key, follows original legal record retention, no address value'],
+  'public.user_last_login_ip_private.user_id': ['O1', 'plaintext-justified', 'Operational owner FK, inherits users retention; no IP value'],
+  'public.user_last_login_ip_private.ip_encrypted': ['S2', 'encrypted', 'Staged exact PG INET display and binary equality tuple, owner UUID AAD; source gates OFF'],
+  'public.user_last_login_ip_private.ip_bidx': ['S2', 'hashed', 'Versioned dedicated HMAC over exact PG INET binary equality; source gates OFF'],
+  'public.user_last_login_ip_private.ip_index_key_id': ['O1', 'plaintext-justified', 'Dedicated blind-index key generation identifier; no IP value'],
+
   'public.property_vendors.license_number_present': ['O1', 'plaintext-justified', 'Nullable operational coverage/presence marker for authenticated vendor license; contains no license value'],
   'public.property_vendors.license_number': ['S2', 'plaintext-debt', 'phase2-identity-tax: dual-write bridge; license_number_encrypted is row-bound identity ciphertext; legacy remains until operator coverage proof and separate drop'],
   // Private individualized offer amounts; original mirrors and JSONB debt retained.
@@ -137,6 +142,9 @@ const OVERRIDES = {
   'public.guest_profile_chat_messages.message_encryption_version': ['O1', 'plaintext-justified', 'Closed version/coverage marker, no message body'],
   // Saved-location family: explicitly staged composite owner/row binding.
   // Legacy fields remain named debt until owner-proven separate removal.
+  'public.user_home_address_private.home_id': ['O1', 'plaintext-justified', 'Operational FK to owned home, inherits retention; no address value'],
+  'public.user_home_address_private.address_encrypted': ['S2', 'encrypted', 'Staged exact home street address, composite row and owner AAD; source gates OFF'],
+  'public.user_home_address_private.zip_encrypted': ['S3', 'encrypted', 'Staged exact optional home postal value, typed null/string; source gates OFF'],
   'public.customer_saved_locations.label_encrypted': ['S3', 'encrypted', 'V2 address-purpose DEK and composite owner/row/column binding; staged writer and dedicated owner rotation'],
   'public.customer_saved_locations.address_encrypted': ['S2', 'encrypted', 'V2 address-purpose DEK and composite owner/row/column binding; staged writer and dedicated owner rotation'],
   'public.customer_saved_locations.entry_instructions_encrypted': ['S3', 'encrypted', 'V2 address-purpose DEK; exact optional entry text bound to row and owner'],
@@ -178,6 +186,9 @@ const OVERRIDES = {
   'public.food_wallet_load_proofs.encrypted_storage_key': ['O1','plaintext-justified','Opaque random pointer to authenticated receipt ciphertext; no bearer URL or file contents; exact scoped wallet operator download.'],
   'public.food_wallet_load_proofs.encrypted_payload_format': ['O1','plaintext-justified','Fixed authenticated payload format identifier; no receipt contents.'],
   'public.food_wallet_load_proofs.encrypted_at': ['O1','plaintext-justified','Operational encrypted shadow creation timestamp for lifecycle and verification.'],
+  'public.franchise_application_documents.encrypted_storage_key': ['O1','plaintext-justified','Opaque random pointer to authenticated document ciphertext; never a bearer URL; existing scoped applicant/HQ download only.'],
+  'public.franchise_application_documents.encrypted_payload_format': ['O1','plaintext-justified','Fixed authenticated payload format; no document content.'],
+  'public.franchise_application_documents.encrypted_at': ['O1','plaintext-justified','Operational encrypted shadow creation timestamp for lifecycle and verification.'],
   // Job creation retries store a digest of submitted intent and attachment
   // hashes, not raw job content or a usable credential. Treat the derived
   // personal fingerprint as hashed S3; authentication and actor-scoped UUID
@@ -296,6 +307,10 @@ const OVERRIDES = {
   'public.email_digest_snapshot_envelopes.body_encrypted': ['S2', 'encrypted', 'Staged explicit messaging DEK v2 exact nullable body snapshot; same row/recipient/type/key scope but distinct field AAD. Original body remains plaintext debt.'],
   'public.email_digest_snapshot_envelopes.encryption_version': ['O1', 'plaintext-justified', 'Operational envelope version; no user content.'],
   'public.email_digest_snapshot_envelopes.updated_at': ['O1', 'plaintext-justified', 'Operational envelope lifecycle timestamp for verification/rotation.'],
+  'public.support_transcript_content_envelopes.transcript_id': ['O1', 'plaintext-justified', 'Existing immutable transcript identifier/FK for exact snapshot scope.'],
+  'public.support_transcript_content_envelopes.redacted_text_encrypted': ['S2', 'encrypted', 'Staged explicit messaging DEK encrypted exact post-redaction snapshot, row/conversation/creator/count/expiry bound; original plaintext retained pending proof.'],
+  'public.support_transcript_content_envelopes.encryption_version': ['O1', 'plaintext-justified', 'Operational envelope version.'],
+  'public.support_transcript_content_envelopes.updated_at': ['O1', 'plaintext-justified', 'Operational shadow verification/rotation timestamp.'],
   'public.saved_search_content_envelopes.saved_search_id': ['O1', 'plaintext-justified', 'Immutable saved-search FK and authenticated row identity.'],
   'public.saved_search_content_envelopes.name_encrypted': ['S2', 'encrypted', 'Staged explicit messaging DEK encrypted saved-search name bound to row, owner and field. Legacy name uniqueness remains plaintext debt.'],
   'public.saved_search_content_envelopes.query_encrypted': ['S2', 'encrypted', 'Staged explicit messaging DEK encrypted exact saved-search query bound to row, owner and field. Original query remains plaintext debt.'],

@@ -1,4 +1,6 @@
 const primaryMessageEncryption = require('../security/primaryMessageContentEncryption');
+const lastLoginIpActivation = require('../security/lastLoginIpActivation');
+const lastLoginIp = require('../security/lastLoginIpEncryption');
 const { userContactRead: contactRead } = require('../security/userContactRead');
 const { reinstateStrictUserContact } = require('../security/userContactRestoration');
 const db = require('../db');
@@ -901,9 +903,10 @@ exports.getUserDetail = async (req, res) => {
     if (hasPhoneNumber) cols.push('u.phone_number');
 
     // Columns added in migration 154 — only include when the migration has run
+    if(lastLoginIpActivation.strictRead&&!hasMig154Cols)throw new Error('Last login IP encryption unavailable');
     if (hasMig154Cols) {
       cols.push(
-        'u.last_login_ip',
+        lastLoginIpActivation.strictRead ? lastLoginIp.projection() : 'u.last_login_ip',
         'COALESCE(u.is_suspended, FALSE) AS is_suspended',
         'u.suspended_until',
         'u.suspension_reason',
@@ -929,6 +932,7 @@ exports.getUserDetail = async (req, res) => {
     }
 
     const joins = [];
+    if(lastLoginIpActivation.strictRead)joins.push(lastLoginIp.strictJoin);
     if (hasSubs) { joins.push("LEFT JOIN subscriptions s ON s.user_id = u.id AND s.status = 'active'"); cols.push('s.status AS sub_status, s.stripe_subscription_id, s.current_period_start, s.current_period_end, s.cancel_at_period_end'); }
     if (hasPlanTable) { joins.push('LEFT JOIN plans p ON p.id = s.plan_id'); cols.push('p.slug AS plan_slug, p.name AS plan_name'); }
     if (hasHP)   { joins.push('LEFT JOIN helper_profiles hp ON hp.user_id = u.id'); cols.push('hp.bio_short, hp.bio_long, hp.avg_rating, hp.total_reviews, hp.completed_jobs_count, hp.is_background_checked, hp.is_identity_verified, hp.tier AS helper_tier, hp.hourly_rate_min, hp.hourly_rate_max, hp.service_city, hp.service_state, hp.profile_photo_url AS hp_profile_photo_url, hp.stripe_account_id AS hp_stripe_account_id, hp.stripe_charges_enabled AS hp_charges_enabled, hp.stripe_payouts_enabled AS hp_payouts_enabled'); }
@@ -949,7 +953,7 @@ exports.getUserDetail = async (req, res) => {
     if (['admin', 'super_admin'].includes(projected.role) && req.user?.role !== 'super_admin') {
       return res.status(403).json({ error: 'Cannot view admin account details.' });
     }
-    const raw = contactRead.hydrateJoined(projected, DIRECT_USER_CONTACT);
+    const raw = lastLoginIp.hydrateDisplay(contactRead.hydrateJoined(projected, DIRECT_USER_CONTACT));
     if (contactRead.encrypted) {
       delete raw.is_internal_contact_domain;
       if (projected.__uc_user_deleted_at != null) raw.phone_number = null;

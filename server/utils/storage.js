@@ -254,6 +254,7 @@ async function getSignedDownloadUrl(key, expiresIn = MAX_SIGNED_URL_SECONDS) {
   if (normalizeKey(key)?.startsWith('private/encrypted-access-request-attachments/'))
     throw new Error('Encrypted access attachment requires authenticated download');
   if (normalizeKey(key)?.startsWith('private/encrypted-food-wallet-load-proofs/'))throw new Error('Encrypted receipt requires authenticated download');
+  if(normalizeKey(key)?.startsWith('private/encrypted-franchise-application-documents/'))throw Error('Encrypted document requires authenticated download');
   const bounded = Math.max(1, Math.min(Number(expiresIn) || MAX_SIGNED_URL_SECONDS, MAX_SIGNED_URL_SECONDS));
   if (s3) {
     const command = new GetObjectCommand({ Bucket: BUCKET, Key: key });
@@ -354,6 +355,9 @@ async function listAccessAttachmentShadowPage(options = {}) {
 }
 async function listFoodWalletProofShadowPage(options={}) {
   return listReservedObjectPage('private/encrypted-food-wallet-load-proofs/','food wallet proof shadow',/^[a-f0-9]{64}\.enc$/,options);
+}
+async function listFranchiseDocumentShadowPage(options={}){
+  return listReservedObjectPage('private/encrypted-franchise-application-documents/','franchise document shadow',/^[a-f0-9]{64}\.enc$/,options);
 }
 async function listEncryptedCreditEvidenceShadowPage(options = {}) {
   return listReservedObjectPage('private/encrypted-credit-dispute-evidence/', 'credit evidence shadow', /^[a-f0-9]{64}\.enc$/, options);
@@ -567,7 +571,7 @@ function extractKeyFromStoredUrl(stored) {
 function verifyLocalDownloadSignature(key, exp, sig) {
   const normalized = normalizeKey(key);
   const expiry = Number.parseInt(String(exp || ''), 10);
-  if (!normalized || (normalized.startsWith('private/encrypted-staff-documents/') || normalized.startsWith('private/encrypted-credit-dispute-evidence/') || normalized.startsWith('private/encrypted-restaurant-support-attachments/') || normalized.startsWith('private/encrypted-career-resumes/') || normalized.startsWith('private/encrypted-access-request-attachments/') || normalized.startsWith('private/encrypted-food-wallet-load-proofs/')) || !Number.isFinite(expiry) || expiry < Math.floor(Date.now() / 1000)) return false;
+  if (!normalized || (normalized.startsWith('private/encrypted-staff-documents/') || normalized.startsWith('private/encrypted-credit-dispute-evidence/') || normalized.startsWith('private/encrypted-restaurant-support-attachments/') || normalized.startsWith('private/encrypted-career-resumes/') || normalized.startsWith('private/encrypted-access-request-attachments/') || normalized.startsWith('private/encrypted-food-wallet-load-proofs/') || normalized.startsWith('private/encrypted-franchise-application-documents/')) || !Number.isFinite(expiry) || expiry < Math.floor(Date.now() / 1000)) return false;
   const secret = signingSecret();
   if (!secret) return false;
   const expected = crypto.createHmac('sha256', secret).update(`${normalized}:${expiry}`).digest('hex');
@@ -648,6 +652,7 @@ module.exports = {
   listEncryptedStaffShadowPage,
   listAccessAttachmentShadowPage,
   listFoodWalletProofShadowPage,
+  listFranchiseDocumentShadowPage,
   listEncryptedCreditEvidenceShadowPage,
   listCreditEvidenceSourcePage,
   listEncryptedSupportAttachmentShadowPage,

@@ -9,20 +9,20 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1695,
-   "columns": 20864,
+   "tables": 1698,
+   "columns": 20878,
    "jsonbColumns": 553,
    "byClass": {
-    "O1": 14892,
+    "O1": 14901,
     "S1": 340,
-    "S3": 4507,
-    "S2": 1125
+    "S3": 4508,
+    "S2": 1129
    },
    "byProtection": {
-    "plaintext-justified": 14892,
-    "encrypted": 91,
+    "plaintext-justified": 14901,
+    "encrypted": 95,
     "plaintext-debt": 5613,
-    "hashed": 265,
+    "hashed": 266,
     "never-stored": 3
    }
   }
@@ -50085,6 +50085,21 @@
     "O1",
     "plaintext-justified",
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "encrypted_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational encrypted shadow creation timestamp for lifecycle and verification."
+   ],
+   "encrypted_payload_format": [
+    "O1",
+    "plaintext-justified",
+    "Fixed authenticated payload format; no document content."
+   ],
+   "encrypted_storage_key": [
+    "O1",
+    "plaintext-justified",
+    "Opaque random pointer to authenticated document ciphertext; never a bearer URL; existing scoped applicant/HQ download only."
    ],
    "file_name": [
     "S3",
@@ -108826,6 +108841,28 @@
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
    ]
   },
+  "public.support_transcript_content_envelopes": {
+   "encryption_version": [
+    "O1",
+    "plaintext-justified",
+    "Operational envelope version."
+   ],
+   "redacted_text_encrypted": [
+    "S2",
+    "encrypted",
+    "Staged explicit messaging DEK encrypted exact post-redaction snapshot, row/conversation/creator/count/expiry bound; original plaintext retained pending proof."
+   ],
+   "transcript_id": [
+    "O1",
+    "plaintext-justified",
+    "Existing immutable transcript identifier/FK for exact snapshot scope."
+   ],
+   "updated_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational shadow verification/rotation timestamp."
+   ]
+  },
   "public.team_daily_performance": {
    "avg_csat_score": [
     "O1",
@@ -111723,6 +111760,23 @@
     "Row identifier or foreign key needed for joins and references; carries no user content."
    ]
   },
+  "public.user_home_address_private": {
+   "address_encrypted": [
+    "S2",
+    "encrypted",
+    "Staged exact home street address, composite row and owner AAD; source gates OFF"
+   ],
+   "home_id": [
+    "O1",
+    "plaintext-justified",
+    "Operational FK to owned home, inherits retention; no address value"
+   ],
+   "zip_encrypted": [
+    "S3",
+    "encrypted",
+    "Staged exact optional home postal value, typed null/string; source gates OFF"
+   ]
+  },
   "public.user_homes": {
    "address": [
     "S2",
@@ -111917,6 +111971,28 @@
     "O1",
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.user_last_login_ip_private": {
+   "ip_bidx": [
+    "S2",
+    "hashed",
+    "Versioned dedicated HMAC over exact PG INET binary equality; source gates OFF"
+   ],
+   "ip_encrypted": [
+    "S2",
+    "encrypted",
+    "Staged exact PG INET display and binary equality tuple, owner UUID AAD; source gates OFF"
+   ],
+   "ip_index_key_id": [
+    "O1",
+    "plaintext-justified",
+    "Dedicated blind-index key generation identifier; no IP value"
+   ],
+   "user_id": [
+    "O1",
+    "plaintext-justified",
+    "Operational owner FK, inherits users retention; no IP value"
    ]
   },
   "public.user_legacy_background_identity": {

@@ -2,6 +2,7 @@
 // + Customer Registration Flow (3-step)
 // + 2FA (TOTP) support on login
 // OxSteed v2
+const { writeLastLoginIp } = require('../security/lastLoginIpEncryption');
 const bcrypt = require('bcrypt');
 const crypto = require('crypto');
 const { withTransaction } = require('../utils/transaction');
@@ -683,10 +684,7 @@ async function login(req, res, next) {
 
       // last_login_ip was added in migration 154; write separately so a missing
       // column doesn't prevent last_login_at from being recorded.
-      await pool.query(
-        `UPDATE users SET last_login_ip = $1 WHERE id = $2`,
-        [loginIp, user.id]
-      ).catch(() => {});
+      await writeLastLoginIp(pool, loginIp, user.id).catch(() => {});
 
       await pool.query(
         `INSERT INTO user_login_history (user_id, ip_address, user_agent, success) VALUES ($1, $2, $3, TRUE)`,
@@ -907,7 +905,7 @@ async function loginWith2FA(req, res, next) {
         || req.socket?.remoteAddress || req.ip || null;
       const loginUa = req.headers['user-agent'] || null;
       await pool.query(`UPDATE users SET last_login_at = NOW() WHERE id = $1`, [user.id]).catch(() => {});
-      await pool.query(`UPDATE users SET last_login_ip = $1 WHERE id = $2`, [loginIp, user.id]).catch(() => {});
+      await writeLastLoginIp(pool, loginIp, user.id).catch(() => {});
       await pool.query(
         `INSERT INTO user_login_history (user_id, ip_address, user_agent, success) VALUES ($1, $2, $3, TRUE)`,
         [user.id, loginIp, loginUa]

@@ -1419,6 +1419,11 @@
     "contactHint": false,
     "wildcardHint": false
   },
+  "security/lastLoginIpEncryption.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
   "security/legacyUserBackgroundArchive.js": {
     "status": "not-contact-reader",
     "contactHint": false,
@@ -1458,6 +1463,11 @@
     "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": true
+  },
+  "security/supportTranscriptContentEncryption.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
   },
   "security/userContactRead.js": {
     "status": "writer-or-audit-only",
