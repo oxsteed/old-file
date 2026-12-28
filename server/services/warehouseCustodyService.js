@@ -443,6 +443,18 @@ async function destinations(pool,actor,id,lpnId,positionEvent) {
   },'warehouse_destinations');
 }
 
+async function inboundWindows(pool,actor,id){
+  return withTransaction(pool,async db=>{
+    await db.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
+    const scope=await authorize(db,actor,uuid(id),false);
+    const windows=await db.query(`SELECT w.asn_id,w.starts_at,w.ends_at
+      FROM wms_inbound_windows w WHERE custody_id=$1 AND NOT EXISTS
+        (SELECT 1 FROM wms_reconciliations r WHERE r.custody_id=w.custody_id AND r.asn_id=w.asn_id)
+      ORDER BY w.starts_at,w.asn_id`,[scope.id]);
+    return {custody_id:scope.id,windows:windows.rows};
+  },'warehouse_inbound_windows');
+}
+
 async function outboundBoard(pool,actor,id,input){
   return withTransaction(pool,async db=>{
     await db.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
@@ -452,7 +464,7 @@ async function outboundBoard(pool,actor,id,input){
 }
 
 module.exports = {
-  outboundBoard, list, snapshot, destinations, balancePage, containerDirectory, scanContainer, receivingSetup, receiptItemDirectory, scanReceiptItem,
+  inboundWindows, outboundBoard, list, snapshot, destinations, balancePage, containerDirectory, scanContainer, receivingSetup, receiptItemDirectory, scanReceiptItem,
   post: (pool,actor,id,input) => execute(pool,actor,id,input,false),
   // Internal substrate only. Never pass arbitrary HTTP commands to this function.
   internalMovement: (pool,actor,id,input) => execute(pool,actor,id,input,true),

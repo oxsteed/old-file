@@ -143,6 +143,7 @@ router.get('/shipments/:id/documents/:docId/download', requireAuth, shipCtrl.dow
 
 // ─── Warehouses / Receiving / Allocations / Delivery ─────────
 
+router.use('/warehouse-clients', requireAuth, require('./warehouseClient')(require('../db')));
 router.use('/warehouse-custody', requireAuth, require('./warehouseCustody')(require('../db')));
 router.get('/warehouses',                     requireAuth, whCtrl.listWarehouses);
 router.get('/inventory-receipts',             requireAuth, requireWarehouseOps, whCtrl.listReceipts);

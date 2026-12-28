@@ -8,7 +8,7 @@ const {build}=require('esbuild');
 const {chromium}=require('playwright-core');
 const root=path.resolve(__dirname,'..');
 
-async function mount(app,staff) {
+async function mount(app,staff,clientViewer=null) {
   const catalog=Object.fromEntries(['en','ar','fr','ht','es'].map(lang=>{
     const data=JSON.parse(fs.readFileSync(path.join(root,'src/locales/'+lang+'.json'),'utf8'));
     return [lang,Object.fromEntries(Object.entries(data).filter(([k])=>
@@ -62,7 +62,7 @@ async function mount(app,staff) {
   app.get('/api/logistics/dashboard/warehouse-counts',(req,res)=>res.json({counts:{totalWarehouses:1,openReceipts:0,totalAllocations:0,totalDeliveries:0}}));
   app.get('/logistics/warehousing',(req,res)=>{
     const lang=Object.hasOwn(catalog,req.query.lang)?req.query.lang:'en';
-    const viewer={id:staff,role:'employee',internal_access_route:'operations',logistics_role:'warehouse_operator'};
+    const viewer=clientViewer||{id:staff,role:'employee',internal_access_route:'operations',logistics_role:'warehouse_operator'};
     res.type('html').send(`<!doctype html><html lang="${lang}" dir="${lang==='ar'?'rtl':'ltr'}" class="${req.query.dark?'dark':''}">
       <head><meta name="viewport" content="width=device-width,initial-scale=1"><style>${base}\n${css}\nbody{margin:0;padding:12px;font-family:system-ui}</style></head>
       <body><div id="root"></div><script>window.viewer=${JSON.stringify(viewer)};window.catalog=${JSON.stringify({[lang]:catalog[lang]}).replace(/</g,'\\u003c')}</script>

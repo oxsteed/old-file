@@ -17,7 +17,7 @@ const app = express();
 app.use(express.json());
 app.use((req,res,next)=>{
   const role=req.get('x-synthetic-role');
-  if(role)req.user={id:'fixture',role:'employee',logistics_role:role};
+  if(role)req.user={id:req.get('x-synthetic-user')||'fixture',role:'employee',logistics_role:role};
   next();
 });
 app.use('/api/logistics',logistics);
@@ -62,4 +62,23 @@ test('outbound reads and commands cannot supply their own country',async()=>{
       .set('x-buyer-country','HT').send({country:'HT'}).expect(428);
   }
   expect(db.query).toHaveBeenCalledTimes(2);
+});
+
+test('client storage mounts with authentication, live country and exact owner scope',async()=>{
+  const path='/api/logistics/warehouse-clients';
+  const viewer='00000000-0000-4000-8000-000000000001';
+  const open=()=>request(app).get(path+'?country=US&buyer_user_id=elsewhere')
+    .set('x-synthetic-role','business_buyer').set('x-synthetic-user',viewer);
+  await request(app).get(path).expect(401);
+  await request(app).post(path+'/arbitrary/windows').expect(401);
+  expect(db.query).not.toHaveBeenCalled();
+  db.query.mockResolvedValueOnce({rows:[]});
+  await open().expect(428);
+  db.query.mockResolvedValueOnce({rows:[{country:'HT'}]}).mockResolvedValueOnce({rows:[]});
+  const result=await open().expect(200);
+  expect(result.headers['cache-control']).toMatch(/no-store/);
+  expect(result.body.data).toEqual([]);
+  expect(db.query.mock.calls.at(-1)[1]).toEqual([viewer,'HT']);
+  await request(app).get(root+'/arbitrary/inbound-windows')
+    .set('x-synthetic-role','business_buyer').expect(403);
 });

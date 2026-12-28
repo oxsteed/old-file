@@ -11,7 +11,11 @@ psql -X -q -v ON_ERROR_STOP=1 -h "$dir" -U synthetic -d postgres \
   -f staging/wms/synthetic-base.sql -f staging/wms/physical-custody.sql -f staging/wms/floor-flows.sql -f staging/wms/outbound.sql
 case "${1:-}" in
   --outbound) suite=scripts/wmsOutbound.test.cjs ;;
+  --client)
+    psql -X -q -v ON_ERROR_STOP=1 -h "$dir" -U synthetic -d postgres \
+      -f staging/wms/synthetic-client.sql -f staging/wms/client-billing.sql
+    suite=scripts/wmsClient.test.cjs ;;
   "") suite=scripts/wmsFoundation.test.cjs ;;
-  *) echo "usage: $0 [--outbound]" >&2; exit 2 ;;
+  *) echo "usage: $0 [--outbound|--client]" >&2; exit 2 ;;
 esac
 NODE_ENV=test WMS_TEST_SOCKET="$dir" node --test "$suite"

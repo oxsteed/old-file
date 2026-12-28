@@ -8,6 +8,7 @@ import { listWarehouses, listInventoryReceipts, listAllocations, listDeliveries 
 import PageShell from '../../components/PageShell';
 import LogisticsLayout from '../../components/logistics/LogisticsLayout';
 import LogisticsStatusPill from '../../components/logistics/LogisticsStatusPill';
+import WarehouseClient from './WarehouseClient';
 import { WorkspaceTabs, WorkspaceList, Fact } from './FulfillmentWorkspacePanels';
 import { useFulfillmentList,listPayload,numberOrNull,localNumber,localDate } from './fulfillmentWorkspaceReads';
 import '../../styles/logistics/LogisticsHomePage.css';
@@ -35,12 +36,13 @@ function WarehouseWorkspace(){
   // cannot prevent the user from opening other authorized views.
   const [tab,setTab]=useState('allocations');
   const tabs=['allocations','deliveries','warehouses','receipts'].map(key=>({key,label:t('logistics.warehousing.'+key)}));
+  if(user?.id)tabs.push({key:'client',label:t('logistics.wmsClient.title')});
   return <PageShell><LogisticsLayout className="logistics-experience logistics-fulfillment" title={t('logistics.warehousing.title')} subtitle={t('logistics.warehousing.subtitle')}>
     {canAccessOperationsWorkspace(user)&&user?.logistics_role!=='sourcing_operator'&&
       <Link className="lx-btn-secondary" to="/logistics/operations/warehouse-ops">{t('logistics.custody.title')}</Link>}
     <WorkspaceTabs tabs={tabs} selected={tab} onSelect={setTab} id="warehouse-views" label={t('logistics.warehousing.tabsLabel')}/>
     <div role="tabpanel" id="warehouse-views-panel" aria-labelledby={'warehouse-views-'+tab}>
-      <WarehouseResults key={tab} tab={tab}/>
+      {tab==='client'?<WarehouseClient/>:<WarehouseResults key={tab} tab={tab}/>}
     </div>
   </LogisticsLayout></PageShell>;
 }

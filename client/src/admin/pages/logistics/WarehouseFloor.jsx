@@ -1,4 +1,9 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import axios from '../../../api/axios';
+import { useFulfillmentRead } from '../../../components/logistics/fulfillmentReads';
+import { windowText } from '../../../pages/logistics/warehouseWindow';
+import { ReadState } from './FulfillmentAdminShared';
 import { Action, Check, ContainerPicker, Field, Temperature, bandFields, destinationChoices, pathOf, skuLabel, temperatureFields, useContainerPicker, useWarehouseText } from './WarehouseCustodyForms';
 
 const options=(keys,tx)=>keys.map(id=>({id,label:tx(id)}));
@@ -8,14 +13,31 @@ const lineName=(data,l)=>[skuLabel(item(data,l.sku_id)),l.lot,l.serial,l.expires
 
 export function Notices({data,send}){
   const tx=useWarehouseText();
+  const {t}=useTranslation();
+  const site=data.scope.id;
+  const [show,setShow]=useState(false);
+  const load=useCallback(async()=>{
+    const result=(await axios.get('/logistics/warehouse-custody/'+site+'/inbound-windows')).data?.data;
+    if(result?.custody_id!==site||!Array.isArray(result.windows)||result.windows.some(w=>!w.asn_id||
+      ![w.starts_at,w.ends_at].every(v=>typeof v==='string'&&Number.isFinite(Date.parse(v)))))throw Error('Invalid windows');
+    return new Map(result.windows.map(w=>[w.asn_id,w]));
+  },[site]);
+  const requests=useFulfillmentRead(site,load,show);
   const [lines,setLines]=useState([0]);
   const choices=data.skus.map(s=>({id:s.id,label:skuLabel(s)+' · '+s.base_uom}));
   return <div className="lx-admin-stack">
     {!data.asns.length&&<p>{tx('noAsn')}</p>}
+    {!!data.asns.length&&<button className="lx-btn-secondary" type="button" onClick={()=>show?requests.refresh():setShow(true)}>
+      {t('logistics.wmsClient.loadWindows')}
+    </button>}
+    {show&&<ReadState read={requests}>
+      <p role="status">{t(requests.data?.size?'logistics.wmsClient.handoff':'logistics.wmsClient.noWindows')}</p>
+    </ReadState>}
     {data.asns.map(a=><section className="wms-record" key={a.id}>
       <div className="wms-row"><strong><bdi>{a.code}</bdi></strong>
         <span className="wms-badge">{a.outcome?tx('closed')+' · '+tx(a.outcome):tx('openAsn')}</span>
       </div>
+      {requests.data?.has(a.id)&&<p>{t('logistics.wmsClient.requested')} <bdi dir="ltr">{windowText(requests.data.get(a.id))}</bdi></p>}
       {a.lines.map(l=><div className="wms-row" key={l.sku_id}>
         <bdi>{[skuLabel(item(data,l.sku_id)),l.lot,l.expiry].filter(Boolean).join(' · ')}</bdi>
         <span>{tx('received')} / {tx('expected')} <bdi dir="ltr">{l.received} / {l.expected} {item(data,l.sku_id).base_uom}</bdi> · {tx('extra')} {l.extra}</span>
