@@ -1,6 +1,7 @@
 // Groups 5-6 items 226-228: approval thresholds, work authorization policy,
 // cancellation settings, and the pending-approval list.
 import { useEffect, useState } from 'react';
+import { G56ReadState } from './G56Workspace';
 import { useBizG56 } from './useBizG56';
 import './g56.css';
 
@@ -19,7 +20,7 @@ export default function OwnerPolicies({ businessId, role }) {
       fee: policy.default_cancellation_fee_percent, noShow: policy.no_show_fee_percent, notice: cancellation.notice_hours,
       reschedule: cancellation.allow_customer_reschedule !== false, autoNoShow: cancellation.auto_cancel_no_show_hours ?? '' });
   }, [p.data]);
-  if (!p.data || !f) return p.errorText ? <section className="g56-panel"><p className="g56-error">{p.errorText}</p></section> : null;
+  if (!p.data || !f) return <G56ReadState resource={p} label={p.tr('title')} block />;
   const owner = role === 'owner';
   const set = k => e => setF({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
   const save = () => p.send('put', `/businesses/${businessId}/owner/policies`, {
