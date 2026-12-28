@@ -12,6 +12,7 @@ const cashback = require('./creditCashbackService');
 const { minorUnitDecimals, formatMinorUnits } = require('../utils/currencyPrecision');
 const { absoluteUrl } = require('../utils/publicSiteUrl');
 const { generateUserId, userContactColumns } = require('../security/contactFields');
+const { finishUserContactSuccessorWrite } = require('../security/userContactSuccessor');
 
 function fail(msg, code, status = 400) { throw new AppError(msg, status, code); }
 function currency(v) {
@@ -1136,6 +1137,7 @@ async function confirmSession(input) {
           [contact.email, contact.phone, contact.id,
             contact.email_encrypted, contact.email_blind_index,
             contact.phone_encrypted, contact.phone_blind_index]);
+        await finishUserContactSuccessorWrite(client, contact, u.rows[0]?.id);
         const ins = await client.query(
           'INSERT INTO credit_provisional_accounts (phone, user_id, country_code) VALUES ($1,$2,$3) RETURNING *',
           [phone, u.rows[0].id, input.countryCode || null]);

@@ -16,6 +16,7 @@ const { withTransaction } = require('../utils/transaction');
 const { logAdminAction } = require('../services/auditService');
 const { validateRuleInput, ALERTABLE_METRICS } = require('../analytics/metricAlerts');
 const { userContactColumns } = require('../security/contactFields');
+const { finishUserContactSuccessorWrite, runUserContactSourceWrite } = require('../security/userContactSuccessor');
 
 // ── Profile ────────────────────────────────────────────────────────────────
 
@@ -55,9 +56,12 @@ async function updateMyProfile(req, res, next) {
         contact ? contact.phone_blind_index : null]
     );
       if (contactRead.encrypted && !rows[0]) throw new AppError('User not found', 404, 'not_found');
+      if (contact?.phone && rows[0]) await finishUserContactSuccessorWrite(client, contact, rows[0].id);
       return contactRead.hydrate(rows[0], ['email', 'phone']);
     };
-    const profile = contactRead.encrypted ? await withTransaction(db, apply, 'admin_profile_contact') : await apply(db);
+    const profile = contact?.phone
+      ? await runUserContactSourceWrite(db, apply, 'admin_profile_contact', { existingTransaction: contactRead.encrypted })
+      : contactRead.encrypted ? await withTransaction(db, apply, 'admin_profile_contact') : await apply(db);
     res.json(profile);
   } catch (err) { next(err); }
 }

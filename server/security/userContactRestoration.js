@@ -8,6 +8,7 @@ const { userContactColumns, normalizeEmail, normalizePhone } = require('./contac
 const { decryptValue } = require('../utils/encryptionKeyring');
 const { blindIndex } = require('../utils/blindIndex');
 const { createUserContactReader } = require('./userContactRead');
+const { finishUserContactSuccessorWrite, runUserContactStrictRestorationBoundary } = require('./userContactSuccessor');
 
 function recoveryUnavailable() {
   const err = new Error('Account contact cannot be safely restored; authorized contact recovery is required.');
@@ -32,6 +33,13 @@ function verifyRetainedField(row, field, plain, env) {
     }
   } catch (_) { throw recoveryUnavailable(); }
   return cipher == null || index == null;
+}
+
+// Internal tuple only; never returned from the public restoration API.
+function retainedTuple(row,email,phone) {
+  return { id:row.id,email,phone,email_encrypted:row.email_encrypted,
+    email_blind_index:row.email_blind_index,phone_encrypted:row.phone_encrypted,
+    phone_blind_index:row.phone_blind_index };
 }
 
 // Caller must already hold a transaction. The first query locks the target
@@ -68,7 +76,7 @@ async function prepareUserContactRestoration(client, userId, env = process.env, 
       // legacy canonical phone despite null crypto columns. Do not silently
       // reactivate that unreviewed state: require existing authorized data.
       if (row.deleted_at != null && contact.phone === null) throw recoveryUnavailable();
-      return { row, email: contact.email };
+      return { row, email: contact.email, written:retainedTuple(row,contact.email,contact.phone) };
     } catch (_) { throw recoveryUnavailable(); }
   }
   const { rows: retained } = await client.query(
@@ -83,6 +91,7 @@ async function prepareUserContactRestoration(client, userId, env = process.env, 
   if (isErasedEmail(email) || emailHash(email) !== row.original_email_hash.toLowerCase()) throw recoveryUnavailable();
   const emailMissing = verifyRetainedField(row, 'email', email, env);
   const phoneMissing = verifyRetainedField(row, 'phone', phone, env);
+  let written=retainedTuple(row,email,phone);
   if (emailMissing || phoneMissing) {
     // All six columns are generated together from verified retained source,
     // not from input by an admin or current request. Never overwrite a
@@ -97,11 +106,35 @@ async function prepareUserContactRestoration(client, userId, env = process.env, 
       [contact.email, contact.email_encrypted, contact.email_blind_index,
         contact.phone, contact.phone_encrypted, contact.phone_blind_index, String(userId), row.original_email_hash]);
     if (result.rowCount !== 1) throw recoveryUnavailable();
+    written=contact;
   }
-  return { row, email };
+  return { row, email, written };
 }
 
 async function reinstateStrictUserContact(client, userId, env = process.env, options = {}) {
+  return runUserContactStrictRestorationBoundary(
+    ()=>reinstateStrictUserContactInternal(client,userId,env,options,false),
+    ()=>reinstateStrictUserContactInternal(client,userId,env,options,true));
+}
+
+async function reinstateStrictUserContactInternal(client,userId,env,options,stageSuccessor) {
+  let exactState=null;
+  if(stageSuccessor) {
+    // Refuse an autocommit caller before any source read or write.
+    await client.query('SAVEPOINT users_contact_successor_restore');
+    // Never reach even retained-contact reads for pseudonymized users. Lock
+    // before all subsequent legacy authorization/retention checks. The
+    // existing caller's transaction still owns all subsequent writes.
+    const {rows}=await client.query(`SELECT id,pseudonymized_at,deleted_at::text AS exact_deleted_at,
+      deletion_scheduled_at::text AS exact_deletion_scheduled_at
+      FROM users WHERE id::text=$1 FOR UPDATE`,[String(userId)]);
+    if(rows.length!==1||String(rows[0].id)!==String(userId)||rows[0].pseudonymized_at!==null)throw recoveryUnavailable();
+    exactState=rows[0];
+    // A maker-checker request which raced an already restored target must
+    // not be treated as a new approved restoration; ordinary active
+    // reactivation does not pass adminRestoreApproved.
+    if(options.adminRestoreApproved===true&&exactState.exact_deleted_at===null&&exactState.exact_deletion_scheduled_at===null)throw recoveryUnavailable();
+  }
   const prepared = await prepareUserContactRestoration(client, userId, env, options);
   // Recheck state/expiry in the final write even though the row is locked:
   // clock_timestamp may cross the documented boundary during recovery.
@@ -116,8 +149,14 @@ async function reinstateStrictUserContact(client, userId, env = process.env, opt
        AND deletion_type IS DISTINCT FROM 'self' AND deletion_finalized_at IS NULL
        AND deletion_scheduled_at IS NOT DISTINCT FROM $4::timestamptz
        AND (deletion_scheduled_at IS NULL OR deletion_scheduled_at > clock_timestamp())`,
-    [String(userId), prepared.row.deleted_at, prepared.row.deletion_type, prepared.row.deletion_scheduled_at, prepared.row.role]);
+    [String(userId), stageSuccessor ? exactState.exact_deleted_at : prepared.row.deleted_at,
+      prepared.row.deletion_type,stageSuccessor ? exactState.exact_deletion_scheduled_at : prepared.row.deletion_scheduled_at,
+      prepared.row.role]);
   if (result.rowCount !== 1) throw recoveryUnavailable();
+  if(stageSuccessor) {
+    await finishUserContactSuccessorWrite(client,prepared.written,prepared.row.id);
+    await client.query('RELEASE SAVEPOINT users_contact_successor_restore');
+  }
   return { email: prepared.email };
 }
 

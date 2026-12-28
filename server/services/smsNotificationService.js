@@ -7,6 +7,7 @@ const logger = require('../utils/logger');
 const crypto = require('crypto');
 const { hashLowEntropyCode, lowEntropyCodeCandidates } = require('../security/bearerTokens');
 const { userContactColumns } = require('../security/contactFields');
+const { finishUserContactSuccessorWrite, runUserContactVerificationBoundary } = require('../security/userContactSuccessor');
 
 const client = process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN
   ? twilio(process.env.TWILIO_ACCOUNT_SID, process.env.TWILIO_AUTH_TOKEN)
@@ -353,6 +354,39 @@ async function requestPhoneVerification(userId, phoneNumber) {
 
 // Verify phone with OTP
 async function verifyPhoneWithOTP(userId, otp) {
+  return runUserContactVerificationBoundary(pool,
+    () => verifyPhoneWithOTPLegacy(userId, otp),
+    client => verifyPhoneWithOTPSuccessor(client, userId, otp), 'sms_contact_verification');
+}
+
+async function verifyPhoneWithOTPSuccessor(client,userId,otp) {
+  // Parent-first lock, then one exact still-valid matching token. This
+  // avoids silently selecting an arbitrary phone if two live tokens match.
+  const parent=await client.query(`SELECT id FROM users WHERE id=$1 AND deleted_at IS NULL
+    AND pseudonymized_at IS NULL AND deletion_finalized_at IS NULL FOR UPDATE`,[userId]);
+  if(parent.rows.length!==1) throw new Error('Invalid or expired OTP');
+  const {rows}=await client.query(`SELECT id,phone_number,token FROM sms_opt_in_tokens
+    WHERE user_id=$1 AND token=ANY($2::text[]) AND verified=FALSE
+      AND expires_at>clock_timestamp() ORDER BY id LIMIT 2 FOR UPDATE`,
+    [userId,lowEntropyCodeCandidates(otp)]);
+  if(rows.length!==1) throw new Error('Invalid or expired OTP');
+  const challenge=rows[0];
+  const consumed=await client.query(`UPDATE sms_opt_in_tokens SET verified=TRUE,verified_at=CURRENT_TIMESTAMP
+    WHERE id=$1 AND user_id=$2 AND phone_number=$3 AND token=$4
+      AND verified=FALSE AND expires_at>clock_timestamp()`,
+    [challenge.id,userId,challenge.phone_number,challenge.token]);
+  if(consumed.rowCount!==1) throw new Error('Invalid or expired OTP');
+  const contact=userContactColumns(userId,{phone:challenge.phone_number});
+  const changed=await client.query(`UPDATE users SET phone=$1,phone_number=$1,phone_encrypted=$3,phone_blind_index=$4,
+    phone_verified=TRUE,phone_verified_at=CURRENT_TIMESTAMP
+    WHERE id=$2 AND deleted_at IS NULL AND pseudonymized_at IS NULL AND deletion_finalized_at IS NULL RETURNING id`,
+    [contact.phone,userId,contact.phone_encrypted,contact.phone_blind_index]);
+  if(changed.rows.length!==1)throw new Error('Invalid or expired OTP');
+  await finishUserContactSuccessorWrite(client,contact,changed.rows[0].id);
+  return {success:true,phoneNumber:challenge.phone_number};
+}
+
+async function verifyPhoneWithOTPLegacy(userId, otp) {
   try {
     const result = await pool.query(
       `SELECT id, phone_number FROM sms_opt_in_tokens

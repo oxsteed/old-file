@@ -29,6 +29,7 @@ const { latestFreshAuthEvent, FRESH_AUTH_TTL_MINUTES } = require('../middleware/
 const adminAccountRequestService = require('../services/adminAccountRequestService');
 const metricsRegistry = require('../analytics/metricsRegistry');
 const { generateUserId, userContactColumns } = require('../security/contactFields');
+const { finishUserContactSuccessorWrite, runUserContactSourceWrite, requireStrictSuccessorRestorationMode } = require('../security/userContactSuccessor');
 
 // Each admin report retains its existing row scope; erased/deleted actor
 // identities are redacted rather than guessed from a tombstone address.
@@ -200,6 +201,7 @@ async function clearAdminScheduledDeletionIfPresent(userId, queryRunner = db) {
 
 /** Clears admin-scheduled deletion state and sets the account active (never for self-deletes, never for finalized deletions). */
 async function reinstateAfterPendingAdminDeletion(userId, queryRunner = db, options = {}) {
+  requireStrictSuccessorRestorationMode(contactRead.encrypted);
   if (contactRead.encrypted) {
     return queryRunner === db
       ? withTransaction(db, client => reinstateStrictUserContact(client, userId, process.env, options), 'restore_user_contact')
@@ -1739,7 +1741,8 @@ exports.createUser = async (req, res) => {
     const membershipTier      = isHelper ? 'tier1' : null;
 
     const contact = userContactColumns(generateUserId(), { email: normalizedEmail });
-    const { rows } = await db.query(`
+    const { rows } = await runUserContactSourceWrite(db, async client => {
+      const result = await client.query(`
       INSERT INTO users (first_name, last_name, email, password_hash, role,
                          is_active, email_verified,
                          onboarding_completed, onboarding_status,
@@ -1754,6 +1757,9 @@ exports.createUser = async (req, res) => {
     `, [first_name.trim(), last_name.trim(), contact.email, passwordHash, role,
         onboardingCompleted, onboardingStatus, membershipTier,
         contact.id, contact.email_encrypted, contact.email_blind_index]);
+      await finishUserContactSuccessorWrite(client, contact, result.rows[0]?.id);
+      return result;
+    }, 'admin_direct_create_contact');
 
     // For helper accounts, ensure a helper_profiles row exists so that
     // toggleListing (and any other helper-profile queries) never return 404.
@@ -5371,6 +5377,7 @@ exports.updateUserProfile = async (req, res) => {
         err.code = 'user_state_changed';
         throw err;
       }
+      if (contact) await finishUserContactSuccessorWrite(client, contact, result.rows[0].id);
 
       if (emailChanged) {
         await client.query(
