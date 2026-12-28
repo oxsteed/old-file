@@ -59244,6 +59244,14 @@
     "payoutBoostLine": "Credit payout boost: payouts settled in OxSteed Credit earn 2% back in Bonus Credit. Bank and card payouts do not earn the boost."
   },
   "oxsteedParcels": {
+    "referenceTitle": "OxSteed Station tracking slip",
+    "printReference": "Print tracking slip",
+    "referenceHelp": "Use this slip to find the parcel. To collect it, the recipient must sign in on a trusted device and get a separate pickup code.",
+    "printUnavailable": "Printing is unavailable. Write down the tracking number and pickup station.",
+    "deskLookup": "Find a parcel by tracking code",
+    "deskHelp": "Enter the full tracking code. This searches parcels received at your stations in your 100 most recent shipments. Verify the private pickup code online before handing over a parcel.",
+    "deskNoMatch": "No matching parcel in the recent Station list. Refresh the list or check the tracking code.",
+    "clearLookup": "Clear search",
     "adminDisable": "Disable",
     "adminEnable": "Enable",
     "adminSwitchLabel": {

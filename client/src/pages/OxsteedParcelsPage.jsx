@@ -4,6 +4,7 @@ import api from '../api/axios';
 import SectionLoadError from '../components/SectionLoadError';
 import { useAuth } from '../context/AuthContext';
 import { Package, MapPin, Search, Truck, ShieldCheck } from 'lucide-react';
+import { stationReference, printStationReference } from './parcelStationReference';
 import { deliveryMoney } from '../api/delivery';
 import './OxsteedVerifyPage.css';
 import '../styles/LogisticsExperience.css';
@@ -52,6 +53,7 @@ function ParcelWorkspace() {
   const [notice, setNotice] = useState('');
   const [quote, setQuote] = useState(null);
   const [created, setCreated] = useState(null);
+  const [deskCode, setDeskCode] = useState('');
   const [trackCode, setTrackCode] = useState('');
   const [tracked, setTracked] = useState(null);
   const [pickupCodes, setPickupCodes] = useState({});
@@ -183,6 +185,12 @@ function ParcelWorkspace() {
   const quoteCurrent = quote && quote.draftRevision === draftRevision.current && quote.currency === form.currency;
   const canSend = Boolean(quoteCurrent && quote.distanceKnown === true && quote.totalMinor != null && Number.isFinite(Number(quote.totalMinor)) && form.attested && form.originStationId && form.destStationId && form.recipientName.trim() && form.recipientUserId.trim() && !stationsLoading && !sectionErrors.stations);
   const mineActionDisabled = busy || mineLoading || sectionErrors.mine;
+  const deskQuery = deskCode.trim().toUpperCase();
+  const showDesk = deskCode || mine.some(s => s.roles?.includes('dest_station'));
+  const referenceAvailable = !mineLoading && !stationsLoading && !sectionErrors.mine && !sectionErrors.stations;
+  const references = new Map(mine.map(s => [s.id, referenceAvailable ? stationReference(s, stations) : null]));
+  const records = deskQuery ? mine.filter(s => s.roles?.includes('dest_station')
+    && references.get(s.id)?.code === deskQuery) : mine;
   const driverActionDisabled = busy || offerLoading || !['registered','required'].includes(offerState);
   const bondTargetValid = bond.amount.trim() !== '' && Number.isFinite(Number(bond.amount)) && Number(bond.amount) >= 0 && CURRENCIES.includes(bond.currency);
   const statusTone = status => status === 'delivered' ? 'ok' : ['cancelled','lost','exception','returned'].includes(status) ? 'error' : ['created','dropped_off','at_dest_station'].includes(status) ? 'pending' : 'info';
@@ -361,6 +369,23 @@ function ParcelWorkspace() {
 
       <section className="verify-card logistics-panel" id="parcel-mine">
         <h2 className="logistics-section">{t('oxsteedParcels.mineTitle')}</h2>
+        {showDesk && (
+          <div className="verify-form dpx-station-lookup" data-track-private>
+            <label>{t('oxsteedParcels.deskLookup')}
+              <input type="search" autoComplete="off" dir="ltr" value={deskCode} maxLength={32}
+                onChange={e => setDeskCode(e.target.value)} aria-describedby="parcel-desk-help" />
+            </label>
+            <p className="logistics-muted" id="parcel-desk-help">{t('oxsteedParcels.deskHelp')}</p>
+            <div className="verify-actions">
+              <button type="button" disabled={busy || mineLoading || stationsLoading}
+                onClick={() => Promise.all([loadMine(), loadStations()])}>{t('common.refresh')}</button>
+              {deskCode && <button type="button" onClick={() => setDeskCode('')}>{t('oxsteedParcels.clearLookup')}</button>}
+            </div>
+            {deskQuery && referenceAvailable && records.length === 0 && (
+              <p role="status">{t('oxsteedParcels.deskNoMatch')}</p>
+            )}
+          </div>
+        )}
         <label>{t('oxsteedParcels.exceptionNote')}
           <input value={exceptionNote}
             onChange={(e) => setExceptionNote(e.target.value)} /></label>
@@ -368,7 +393,7 @@ function ParcelWorkspace() {
         {mineLoading && <p role="status">{t('common.loading')}</p>}
         {!mineLoading && mineLoaded && mine.length === 0 && !sectionErrors.mine && <p>{t('oxsteedParcels.mineEmpty')}</p>}
         <ul className="verify-list">
-          {mine.map((s) => (
+          {records.map((s) => (
             <li key={s.id} className="dpx-parcel-record">
               <div className="dpx-parcel-record-summary"><strong><bdi>{s.tracking_code}</bdi></strong> <span className="logistics-status" data-tone={statusTone(s.status)}>{t(`oxsteedParcels.status_${s.status}`)}</span>
                 {s.total_minor != null && (<>{' '}· {money(s.total_minor, s.currency)}</>)}
@@ -385,6 +410,17 @@ function ParcelWorkspace() {
                   <> · {t('oxsteedParcels.storageDue', {
                     fee: money(s.storage_fee_due_minor, s.currency) })}</>)}
               </div>
+              {references.get(s.id) && (
+                <div className="dpx-station-reference" data-track-private>
+                  <span>{t('oxsteedParcels.destStation')} · <bdi>{references.get(s.id).location}</bdi></span>
+                  <p className="logistics-muted">{t('oxsteedParcels.referenceHelp')}</p>
+                  <button type="button" className="logistics-button logistics-button--secondary" disabled={busy}
+                    onClick={() => {
+                      try { printStationReference(references.get(s.id), t, i18n); }
+                      catch { setError(t('oxsteedParcels.printUnavailable')); }
+                    }}>{t('oxsteedParcels.printReference')}</button>
+                </div>
+              )}
               <span className="verify-actions dpx-parcel-record-actions">
                 {(() => {
                   const roles = s.roles || [];
