@@ -295,6 +295,44 @@ test('bounded balance search is scoped, literal, complete-container, and read-on
   assert.equal((await q('SELECT count(*) FROM wms_operations'))[0].count,before);
 });
 
+test('exact scanner and bounded operation directory honor current custody, position and receiving filter',async()=>{
+  const before=(await q('SELECT count(*) FROM wms_operations'))[0].count;
+  const read=await snapshot(merchant);
+  const active=read.balances.find(l=>l.bucket==='stock');
+  assert.ok(active);
+  const scan=(code,bucket=null,who=staff,key=merchant)=>request(app).post(scope(key)+'/containers/scan')
+    .set('x-fixture',who).send({code,bucket});
+  const dir=(after=null,bucket=null,who=staff,key=merchant)=>request(app).post(scope(key)+'/containers/directory')
+    .set('x-fixture',who).send({after,bucket});
+  const found=await scan(active.lpn.toLowerCase()).expect(200);
+  assert.match(found.headers['cache-control'],/no-store/);
+  const data=found.body.data;
+  assert.equal(data.scope.id,merchant);
+  assert.equal(data.container.position_event,active.position_event);
+  assert.equal(data.container.bin.id,active.bin_id);
+  assert.equal(data.route.position_event,active.position_event);
+  assert.ok(data.container.lines.some(l=>l.line_id===active.line_id));
+  assert.equal(typeof data.container.frozen,'boolean');
+  await scan(active.lpn.slice(0,-1)).expect(404);
+  await scan(active.lpn,'receiving').expect(404);
+  await scan(active.lpn,null,staff,house).expect(404);
+  await scan(active.lpn,null,unassigned).expect(404);
+  await scan(active.lpn,null,buyer).expect(403);
+  await scan('bad code').expect(400);
+  await scan('ß').expect(400);
+  await scan('%').expect(400);
+  await dir(null,'receiving',unassigned).expect(404);
+  await dir(null,null,foreign).expect(404);
+  await dir(null,null,buyer).expect(403);
+  const list=(await dir().expect(200)).body.data;
+  assert.ok(list.containers.some(c=>c.code===active.lpn&&c.bucket==='stock'));
+  assert.ok(list.containers.every(c=>Object.keys(c).sort().join(',')==='bucket,code,id'));
+  const receiving=(await dir(null,'receiving').expect(200)).body.data;
+  assert.ok(receiving.containers.every(c=>c.bucket==='receiving'));
+  const operationCount=(await q('SELECT count(*) FROM wms_operations'))[0].count;
+  assert.equal(operationCount,before);
+});
+
 test('mounted Logistics warehouse room, receipt retry, account isolation, desktop, mobile and RTL',
   {timeout:210000},async()=>{
     const permissions=enabled=>q(`UPDATE wms_assignments SET can_adjust=$1,can_review=$1,can_configure=$1
@@ -519,6 +557,13 @@ test('many-container destination payload grows only with the selected LPN, not e
   const large=await service.balancePage(db,scopedActor,isolated,{search:'',after:null});
   const largePageMs=performance.now()-largeStart;
   assert.equal(large.total,'1000');assert.equal(large.containers.length,50);
+  const directory=await service.containerDirectory(db,scopedActor,isolated,{after:null,bucket:'receiving'});
+  assert.equal(directory.containers.length,50);
+  assert.ok(directory.next_after);
+  assert.ok(!directory.containers.some(c=>c.code==='SCALE-999'));
+  const exact=await service.scanContainer(db,scopedActor,isolated,{code:'scale-999',bucket:'receiving'});
+  assert.equal(exact.container.code,'SCALE-999');assert.equal(exact.container.lines[0].on_hand,'1');
+  assert.equal(exact.container.position_event,exact.route.position_event);
   const find=await service.balancePage(db,scopedActor,isolated,{search:'SCALE-999',after:null});
   assert.equal(find.total,'1');assert.equal(find.containers[0].code,'SCALE-999');
   const largeSnapshotStart=performance.now();
@@ -528,4 +573,17 @@ test('many-container destination payload grows only with the selected LPN, not e
   assert.ok(bytes(largeSnapshot)>10*bytes(large));
   console.log('synthetic WMS growing warehouse comparison',JSON.stringify({lpns:1000,page:large.containers.length,
     pageBytes:bytes(large),fullSnapshotBytes:bytes(largeSnapshot),pageMs:Math.round(largePageMs),snapshotMs:Math.round(largeSnapshotMs)}));
+  // A fresh scan after another operator's committed movement supplies a new
+  // current position; the old receiving scan and stale move are rejected.
+  const cmd={kind:'putaway',lpnId:exact.container.id,positionEvent:exact.container.position_event,
+    fromBin:exact.container.bin.id,toBin:exact.route.stock[0],reason:'passed'};
+  await ok(write(cmd,isolated,other));
+  await assert.rejects(service.scanContainer(db,scopedActor,isolated,{code:'SCALE-999',bucket:'receiving'}),{status:404});
+  const moved=await service.scanContainer(db,scopedActor,isolated,{code:'SCALE-999',bucket:null});
+  assert.equal(moved.container.bucket,'stock');
+  assert.notEqual(moved.container.position_event,exact.container.position_event);
+  await write(cmd,isolated,other).expect(409);
+  assert.equal(moved.container.lines[0].available,'1');
+  console.log('synthetic WMS exact scan outside directory page',JSON.stringify({directoryRows:directory.containers.length,lpns:1000,
+    directoryBytes:bytes(directory),selectedDetailAndRouteBytes:bytes(exact)}));
 });

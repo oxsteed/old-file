@@ -256,19 +256,11 @@ const matchedContainers=`
       )
     )`;
 
-async function balancePage(pool,actor,id,input) {
-  const custodyId=uuid(id), {search,after}=balanceQuery(input);
-  return withTransaction(pool,async db=>{
-    await db.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
-    const scope=await authorize(db,actor,custodyId,false);
-    const params=[scope.id,search,scope.business_id];
-    const total=(await db.query(`SELECT count(*)::text AS total ${matchedContainers}`,params)).rows[0].total;
-    const candidates=(await db.query(`SELECT l.id,l.code ${matchedContainers}
-      AND ($4::text IS NULL OR l.code::text COLLATE "C">$4::text COLLATE "C")
-      ORDER BY l.code::text COLLATE "C" LIMIT ${BALANCE_PAGE_SIZE+1}`,[...params,after])).rows;
-    const page=candidates.slice(0,BALANCE_PAGE_SIZE);
-    const ids=page.map(l=>l.id);
-    const lines=ids.length?(await db.query(`SELECT b.line_id,b.lpn_id,l.code AS lpn,l.container,l.policy_version,
+// A single current-position projection serves the balance page and exact
+// scanner detail. The immutable stock ledger remains the source of quantities.
+async function containerDetails(db,scope,page) {
+  const ids=page.map(l=>l.id);
+  const lines=ids.length?(await db.query(`SELECT b.line_id,b.lpn_id,l.code AS lpn,l.container,l.policy_version,
       b.bin_id,b.position_event,b.sku_id,b.lot,b.serial,b.expires_on::text,b.bucket,
       b.on_hand::text,b.reserved::text,b.available::text,
       s.sku,s.barcode,s.base_uom,CASE WHEN p.id IS NOT NULL THEN
@@ -281,22 +273,94 @@ async function balancePage(pool,actor,id,input) {
       LEFT JOIN business_products p ON p.id=v.product_id AND p.business_id=$3 AND p.is_active AND p.deleted_at IS NULL
       WHERE b.custody_id=$1 AND b.lpn_id=ANY($2::uuid[])
       ORDER BY l.code::text COLLATE "C",b.sku_id,b.line_id`,[scope.id,ids,scope.business_id])).rows:[];
-    // A matching line causes the complete container to be returned, even if
-    // its other items do not match. Avoid implying partial contents are all stock.
-    const grouped=new Map(page.map(l=>[l.id,{id:l.id,code:l.code,lines:[]}]));
-    for(const row of lines){
+  // A matching line causes the complete container to be returned, even if
+  // its other items do not match. Avoid implying partial contents are all stock.
+  const grouped=new Map(page.map(l=>[l.id,{id:l.id,code:l.code,lines:[]}]));
+  for(const row of lines){
       const c=grouped.get(row.lpn_id);
       if(!c)fail('changed',409);
-      c.container=row.container;c.bucket=row.bucket;
+      c.container=row.container;c.bucket=row.bucket;c.position_event=row.position_event;c.policy_version=row.policy_version;
       c.bin={id:row.bin_id,zone_code:row.zone_code,aisle:row.aisle,rack:row.rack,level_code:row.level_code,code:row.bin_code};
       c.lines.push({line_id:row.line_id,sku_id:row.sku_id,sku:row.sku,barcode:row.barcode,display_label:row.display_label,
         base_uom:row.base_uom,lot:row.lot,serial:row.serial,expires_on:row.expires_on,
         on_hand:row.on_hand,reserved:row.reserved,available:row.available});
-    }
-    if([...grouped.values()].some(c=>!c.lines.length || c.lines.length>50))fail('changed',409);
-    return {scope,containers:[...grouped.values()],total,after,
+  }
+  if([...grouped.values()].some(c=>!c.lines.length || c.lines.length>50))fail('changed',409);
+  return [...grouped.values()];
+}
+
+async function balancePage(pool,actor,id,input) {
+  const custodyId=uuid(id), {search,after}=balanceQuery(input);
+  return withTransaction(pool,async db=>{
+    await db.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
+    const scope=await authorize(db,actor,custodyId,false);
+    const params=[scope.id,search,scope.business_id];
+    const total=(await db.query(`SELECT count(*)::text AS total ${matchedContainers}`,params)).rows[0].total;
+    const candidates=(await db.query(`SELECT l.id,l.code ${matchedContainers}
+      AND ($4::text IS NULL OR l.code::text COLLATE "C">$4::text COLLATE "C")
+      ORDER BY l.code::text COLLATE "C" LIMIT ${BALANCE_PAGE_SIZE+1}`,[...params,after])).rows;
+    const page=candidates.slice(0,BALANCE_PAGE_SIZE);
+    const containers=(await containerDetails(db,scope,page)).map(({position_event,policy_version,...display})=>display);
+    return {scope,containers,total,after,
       next_after:candidates.length>BALANCE_PAGE_SIZE?page.at(-1).code:null};
   },'warehouse_balance_page');
+}
+
+function directoryInput(input) {
+  if (!input || typeof input!=='object' || Array.isArray(input) || Object.keys(input).length!==2 ||
+      !Object.hasOwn(input,'after') || !Object.hasOwn(input,'bucket') ||
+      (input.after!==null && (typeof input.after!=='string' || input.after.length>40 ||
+        !/^[A-Z0-9][A-Z0-9._/-]*$/.test(input.after))) ||
+      ![null,'receiving'].includes(input.bucket)) fail();
+  return input;
+}
+
+// Operational selection is intentionally a bounded code-only directory, not
+// a snapshot of every container's quantities and historical events.
+async function containerDirectory(pool,actor,id,input) {
+  const custodyId=uuid(id), {after,bucket}=directoryInput(input);
+  return withTransaction(pool,async db=>{
+    await db.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
+    const scope=await authorize(db,actor,custodyId,false);
+    const rows=(await db.query(`SELECT l.id,l.code,b.bucket
+      FROM wms_lpns l JOIN wms_lpn_positions pos ON pos.custody_id=l.custody_id AND pos.lpn_id=l.id
+      JOIN wms_bins b ON b.id=pos.bin_id AND b.custody_id=l.custody_id
+      WHERE l.custody_id=$1 AND ($2::text IS NULL OR b.bucket=$2)
+        AND ($3::text IS NULL OR l.code::text COLLATE "C">$3::text COLLATE "C")
+      ORDER BY l.code::text COLLATE "C" LIMIT ${BALANCE_PAGE_SIZE+1}`,[scope.id,bucket,after])).rows;
+    const containers=rows.slice(0,BALANCE_PAGE_SIZE);
+    return {scope,containers,after,bucket,next_after:rows.length>BALANCE_PAGE_SIZE?containers.at(-1).code:null};
+  },'warehouse_container_directory');
+}
+
+function scanInput(input) {
+  if (!input || typeof input!=='object' || Array.isArray(input) || Object.keys(input).length!==2 ||
+      !Object.hasOwn(input,'code') || !Object.hasOwn(input,'bucket') ||
+      typeof input.code!=='string' || input.code.length>80 || ![null,'receiving'].includes(input.bucket))fail();
+  const code=input.code.trim();
+  if (!/^[A-Za-z0-9][A-Za-z0-9._/-]{0,39}$/.test(code))fail();
+  return {code:code.toUpperCase(),bucket:input.bucket};
+}
+
+// A keyboard wedge or typed code can resolve a container outside any visible
+// page. Only full exact code within the actor's authorized custody is accepted.
+// Position, quantities, count hold and destination options share one snapshot.
+async function scanContainer(pool,actor,id,input) {
+  const custodyId=uuid(id), {code,bucket}=scanInput(input);
+  return withTransaction(pool,async db=>{
+    await db.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
+    const scope=await authorize(db,actor,custodyId,false);
+    const selected=(await db.query(`SELECT l.id,l.code
+      FROM wms_lpns l JOIN wms_lpn_positions pos ON pos.custody_id=l.custody_id AND pos.lpn_id=l.id
+      JOIN wms_bins b ON b.id=pos.bin_id AND b.custody_id=l.custody_id
+      WHERE l.custody_id=$1 AND l.code=$2 AND ($3::text IS NULL OR b.bucket=$3)`,[scope.id,code,bucket])).rows[0];
+    if(!selected)fail('scope',404);
+    const [container]=await containerDetails(db,scope,[selected]);
+    container.frozen=(await db.query(`SELECT EXISTS(SELECT 1 FROM wms_count_status
+      WHERE custody_id=$1 AND lpn_id=$2 AND status IN ('counting','variance')) AS frozen`,[scope.id,container.id])).rows[0].frozen;
+    const route=await floorRoute(db,scope.id,container.id,container.position_event);
+    return {scope,container,route};
+  },'warehouse_exact_container');
 }
 
 async function destinations(pool,actor,id,lpnId,positionEvent) {
@@ -309,7 +373,7 @@ async function destinations(pool,actor,id,lpnId,positionEvent) {
 }
 
 module.exports = {
-  list, snapshot, destinations, balancePage,
+  list, snapshot, destinations, balancePage, containerDirectory, scanContainer,
   post: (pool,actor,id,input) => execute(pool,actor,id,input,false),
   // Internal substrate only. Never pass arbitrary HTTP commands to this function.
   internalMovement: (pool,actor,id,input) => execute(pool,actor,id,input,true),

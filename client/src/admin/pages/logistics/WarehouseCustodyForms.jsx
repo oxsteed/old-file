@@ -165,68 +165,115 @@ export function Receiving({data,send}){
   </Action>;
 }
 
-// Exact selection scopes every async response to the custody and current
-// position event. Late responses never supply another container's destinations.
-export function useContainerDestinations(custodyId,line){
-  const lpnId=line?.lpn_id, event=line?.position_event;
-  const load=useCallback(async()=>{
-    const path='/logistics/warehouse-custody/'+custodyId+'/containers/'+lpnId+'/destinations/'+event;
-    const route=(await axios.get(path)).data?.data;
-    if(route?.custody_id!==custodyId || route?.lpn_id!==lpnId || route?.position_event!==event ||
-      !['stock','quarantine','receiving','transfers','bins'].every(k=>Array.isArray(route[k])) ||
-      typeof route.asn_pending!=='boolean')throw Error('Invalid destination scope');
-    if(!route.bins.every(b=>['id','zone_code','aisle','rack','level_code','code'].every(k=>typeof b?.[k]==='string')))
-      throw Error('Invalid destination path');
-    const bins=new Set(route.bins.map(b=>b.id));
-    if(bins.size!==route.bins.length || ![...route.stock,...route.quarantine,...route.receiving,...route.transfers].every(id=>bins.has(id)))
-      throw Error('Missing destination path');
-    return route;
-  },[custodyId,lpnId,event]);
-  return useFulfillmentRead(JSON.stringify([custodyId,lpnId,event]),load,!!event);
+// Bounded operational code directory and exact, current server-side scan.
+// A scanner can resolve a code that is not on the visible directory page.
+const custodyApi='/logistics/warehouse-custody';
+function validRoute(route,custodyId,c) {
+  if(route?.custody_id!==custodyId || route?.lpn_id!==c.id || route?.position_event!==c.position_event ||
+    !['stock','quarantine','receiving','transfers','bins'].every(k=>Array.isArray(route[k])) ||
+    typeof route.asn_pending!=='boolean')return false;
+  if(!route.bins.every(b=>['id','zone_code','aisle','rack','level_code','code'].every(k=>typeof b?.[k]==='string')))return false;
+  const bins=new Set(route.bins.map(b=>b.id));
+  return bins.size===route.bins.length && [...route.stock,...route.quarantine,...route.receiving,...route.transfers].every(id=>bins.has(id));
+}
+export function useContainerPicker(custodyId,bucket=null){
+  const [typed,setTyped]=useState('');
+  const [requested,setRequested]=useState('');
+  const [revision,setRevision]=useState(0);
+  const [cursorStack,setCursorStack]=useState([null]);
+  const after=cursorStack.at(-1);
+  const loadDirectory=useCallback(async()=>{
+    const data=(await axios.post(custodyApi+'/'+custodyId+'/containers/directory',{after,bucket})).data?.data;
+    if(data?.scope?.id!==custodyId || data.after!==after || data.bucket!==bucket ||
+      !Array.isArray(data.containers) || data.containers.length>50 ||
+      !data.containers.every(c=>typeof c?.id==='string'&&typeof c.code==='string'&&(!bucket||c.bucket===bucket)) ||
+      !(data.next_after===null || data.next_after===data.containers.at(-1)?.code))throw Error('Invalid container directory');
+    return data;
+  },[custodyId,after,bucket]);
+  const directory=useFulfillmentRead(JSON.stringify([custodyId,bucket,after]),loadDirectory);
+  const loadScan=useCallback(async()=>{
+    const data=(await axios.post(custodyApi+'/'+custodyId+'/containers/scan',{code:requested,bucket})).data?.data;
+    const c=data?.container;
+    if(data?.scope?.id!==custodyId || c?.code!==requested || typeof c.id!=='string' ||
+      typeof c.position_event!=='string' || typeof c.frozen!=='boolean' ||
+      (bucket&&c.bucket!==bucket) || !c.bin || !Array.isArray(c.lines) || !c.lines.length || c.lines.length>50 ||
+      !validRoute(data.route,custodyId,c))throw Error('Invalid scanned container');
+    return data;
+  },[custodyId,requested,bucket]);
+  const scan=useFulfillmentRead(JSON.stringify([custodyId,requested,bucket,revision]),loadScan,!!requested);
+  const select=code=>{const normalized=code.trim().toUpperCase();setTyped(normalized);setRequested(normalized);setRevision(n=>n+1);};
+  const type=value=>{setTyped(value);setRequested('');};
+  const previous=()=>setCursorStack(stack=>stack.length>1?stack.slice(0,-1):stack);
+  const next=()=>directory.data?.next_after!=null&&setCursorStack(stack=>stack.at(-1)===after?[...stack,directory.data.next_after]:stack);
+  return {typed,requested,select,type,directory,scan,previous,next,page:cursorStack.length,bucket};
 }
 
+export function ContainerPicker({picker,scanName,selectName,reset}){
+  const tx=useWarehouseText();
+  const {t}=useTranslation();
+  const {directory,scan,requested,typed}=picker;
+  const rawCode=typed.trim();
+  const valid=/^[A-Za-z0-9][A-Za-z0-9._/-]{0,39}$/.test(rawCode);
+  const code=rawCode.toUpperCase();
+  const options=directory.data?.containers.map(c=>option(c.code,c.code))||[];
+  const active=scan.data?.container;
+  if(active&&!options.some(o=>o.id===active.code))options.push(option(active.code,active.code));
+  const select=value=>{reset();picker.select(value);};
+  return <div className="lx-admin-stack">
+    <div className="wms-scan">
+      <Field name={scanName} label="scanLpn" optional value={typed} maxLength={80} autoCapitalize="characters"
+        onChange={e=>{reset();picker.type(e.target.value);}}
+        onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();e.stopPropagation();if(valid)select(code);}}}/>
+      <button type="button" className="lx-btn-secondary" disabled={!valid} onClick={()=>select(code)}>{tx('search')}</button>
+    </div>
+    {typed&&!valid&&<p role="status">{tx('invalid')}</p>}
+    <ReadState read={directory}>
+      {options.length?<Field name={selectName} label="lpn" choices={options}
+        value={options.some(o=>o.id===requested)?requested:''} onChange={e=>select(e.target.value)}/>:<p>{tx(picker.bucket==='receiving'?'nonePending':'empty')}</p>}
+      {(picker.page>1||directory.data?.next_after!=null)&&<div className="lx-admin-pager">
+        <button type="button" className="lx-btn-secondary" disabled={picker.page===1} onClick={picker.previous}>{t('logisticsAdminFulfillment.previousPage')}</button>
+        <bdi>{picker.page}</bdi>
+        <button type="button" className="lx-btn-secondary" disabled={directory.data?.next_after==null} onClick={picker.next}>{t('logisticsAdminFulfillment.nextPage')}</button>
+      </div>}
+    </ReadState>
+    {requested&&(scan.status==='not_found'?<p role="status">{tx('noMatches')}</p>:<ReadState read={scan}><></></ReadState>)}
+  </div>;
+}
 export function destinationChoices(route,key){
   if(!route||!key)return [];
   const bins=new Map(route.bins.map(b=>[b.id,b]));
   return (route[key]||[]).map(id=>option(id,pathOf(bins.get(id))));
 }
 
-export function Inspection({data,send}){
+export function Inspection({custodyId,send}){
   const tx=useWarehouseText();
-  const [lpn,setLpn]=useState('');
   const [reason,setReason]=useState('');
-  const staged=data.balances.filter(b=>b.bucket==='receiving');
-  const choices=[...new Map(staged.map(b=>[b.lpn_id,option(b.lpn_id,b.lpn)])).values()];
-  const contents=staged.filter(b=>b.lpn_id===lpn);
-  const first=contents[0];
-  const routeRead=useContainerDestinations(data.scope.id,first);
-  const route=routeRead.data;
+  const picker=useContainerPicker(custodyId,'receiving');
+  const data=picker.scan.data;
+  const c=data?.container, route=data?.route;
   const bucket=reason==='passed'?'stock':'quarantine';
   const destinations=destinationChoices(route,bucket);
   const pending=route?.asn_pending;
-  if(!choices.length)return <p>{tx('nonePending')}</p>;
-  return <Action label="move" send={send} disabled={!first||routeRead.status!=='ready'||!reason||!destinations.length} build={v=>({
-    kind:'putaway',lpnId:lpn,positionEvent:first.position_event,fromBin:first.bin_id,toBin:v.toBin,reason,...temperatureFields(v),
-  })}>
-    <p>{tx('whole')}</p>
-    <Scan name="scanLpn" label="scanLpn" selected={lpn} records={choices.map(c=>({id:c.id,code:c.label}))}
-      onSelect={v=>{setLpn(v);setReason('');}}/>
-    <Field name="lpnId" label="lpn" choices={choices} value={lpn} onChange={e=>{setLpn(e.target.value);setReason('');}}/>
-    {first&&<div className="lx-admin-stack">
-      <bdi dir="ltr">{pathOf(data.bins.find(b=>b.id===first.bin_id))}</bdi>
-      {contents.map(line=>{
-        const item=data.skus.find(s=>s.id===line.sku_id);
-        return <div className="wms-row" key={line.line_id}><bdi>{skuLabel(item)} · {line.on_hand} {item.base_uom}</bdi>
-          <bdi>{[line.lot,line.serial,line.expires_on].filter(Boolean).join(' · ')}</bdi></div>;
-      })}
-      <ReadState read={routeRead}>
-      <Field name="reason" choices={options(['passed','damaged','expired','review'],tx)}
-        value={reason} onChange={e=>setReason(e.target.value)}/>
-      {route?.directed&&reason==='passed'&&<p>{tx('directed')}</p>}
-      <Temperature key={lpn} route={route}/>
-      {reason&&<Field key={lpn+reason} name="toBin" label={reason==='passed'?'stock':'quarantine'} choices={destinations}/>}
-      {reason&&!destinations.length&&<p role="alert">{pending&&reason==='passed'?tx('asnPending'):tx('noBin')}</p>}
-      </ReadState>
-    </div>}
-  </Action>;
+  return <div className="lx-admin-stack">
+    <ContainerPicker picker={picker} scanName="scanLpn" selectName="lpnId" reset={()=>setReason('')}/>
+    <Action label="move" send={send} disabled={!c||c.frozen||picker.scan.status!=='ready'||!reason||!destinations.length} build={v=>({
+      kind:'putaway',lpnId:c.id,positionEvent:c.position_event,fromBin:c.bin.id,toBin:v.toBin,reason,...temperatureFields(v),
+    })}>
+      <p>{tx('whole')}</p>
+      {c&&<div className="lx-admin-stack">
+        <strong><bdi>{c.code}</bdi></strong>
+        <bdi dir="ltr">{pathOf(c.bin)}</bdi>
+        {c.lines.map(line=><div className="wms-row" key={line.line_id}><bdi>{skuLabel(line)} · {line.on_hand} {line.base_uom}</bdi>
+          <bdi>{[line.lot,line.serial,line.expires_on].filter(Boolean).join(' · ')}</bdi></div>)}
+        {c.frozen?<p role="status">{tx('frozen')}</p>:<>
+          <Field name="reason" choices={options(['passed','damaged','expired','review'],tx)}
+            value={reason} onChange={e=>setReason(e.target.value)}/>
+          {route.directed&&reason==='passed'&&<p>{tx('directed')}</p>}
+          <Temperature key={c.position_event} route={route}/>
+          {reason&&<Field key={c.position_event+reason} name="toBin" label={reason==='passed'?'stock':'quarantine'} choices={destinations}/>}
+          {reason&&!destinations.length&&<p role="alert">{pending&&reason==='passed'?tx('asnPending'):tx('noBin')}</p>}
+        </>}
+      </div>}
+    </Action>
+  </div>;
 }

@@ -83,7 +83,7 @@ module.exports=async function run({app,staff,merchant,house,unassigned}){
     const errors=[];
     page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
     let drop=false, attempts=[],breakRead=false,breakRoute=false,releaseRead;
-    let destinationReads=0, holdDestination=false, heldDestination, releaseDestination, scaleBalances=false, scaleSeed, snapshotReads=0, delayedSearch, releaseSearch;
+    let destinationReads=0, holdDestination=false, heldDestination, releaseDestination, scaleBalances=false, scaleSeed, snapshotReads=0, delayedSearch, releaseSearch, hideBox200=false, directoryError=false;
     const pendingRead=new Promise(resolve=>{releaseRead=resolve;});
     await page.route('**/*',async route=>{
       const req=route.request();
@@ -110,7 +110,13 @@ module.exports=async function run({app,staff,merchant,house,unassigned}){
         }
         return route.fulfill({response,json:payload});
       }
-      if(req.url().includes('/destinations/')){
+      if(req.url().endsWith('/containers/directory')&&hideBox200){
+        if(directoryError){directoryError=false;return route.fulfill({status:503,json:{code:'synthetic_error'}});}
+        const response=await route.fetch(), payload=await response.json();
+        payload.data.containers=payload.data.containers.filter(c=>c.code!=='BOX-200');
+        return route.fulfill({response,json:payload});
+      }
+      if(req.url().endsWith('/containers/scan')){
         destinationReads++;
         if(breakRoute){breakRoute=false;return route.fulfill({status:503,json:{code:'synthetic_error'}});}
         if(holdDestination){
@@ -236,23 +242,34 @@ module.exports=async function run({app,staff,merchant,house,unassigned}){
     assert.equal(attempts.length,before);
     await field('quantity-0').fill('4');await field('lot-0').fill('WEB-LOT');
     await click('post');await saved();
-    await field('scanLpn').fill('BOX-200');
+    await field('scanLpn').fill('BOX-200');await field('scanLpn').press('Enter');
     await field('reason').selectOption('passed');
     await desk.getByText(t.asnPending,{exact:true}).waitFor();
     await click('notices');await click('reconcile');await saved();
+    const beforeFloor=snapshotReads;
+    hideBox200=true;directoryError=true;
     await click('floor');
+    await desk.getByRole('alert').waitFor();
+    assert.equal(await field('floorScan').isEnabled(),true);
+    await desk.getByRole('alert').getByRole('button').click();
+    await field('floorLpn').waitFor();
+    assert.doesNotMatch(await field('floorLpn').innerText(),/BOX-200/);
     holdDestination=true;
     const held=new Promise(resolve=>{heldDestination=resolve;});
     await field('floorLpn').selectOption({label:'BOX-100'});
     await held;
+    assert.equal(snapshotReads,beforeFloor);
+    const commandsBeforeScan=attempts.length;
     await field('floorScan').fill('BOX-200');await field('floorScan').press('Enter');
     await field('operation').selectOption('inspect');
-    const late=page.waitForResponse(r=>r.url().includes('/destinations/'));
+    assert.equal(attempts.length,commandsBeforeScan);
+    const late=page.waitForResponse(r=>r.url().endsWith('/containers/scan')&&r.request().postDataJSON().code==='BOX-100');
     releaseDestination();
     await late;
     assert.equal(await field('operation').inputValue(),'inspect');
-    assert.match(await desk.locator('.wms-panel .wms-record').first().innerText(),/BOX-200/);await click('confirmFloor');await saved();
-    await click('putaway');await field('scanLpn').fill('BOX-200');
+    assert.match(await desk.locator('.wms-panel .wms-record').first().innerText(),/BOX-200/);
+    hideBox200=false;await click('confirmFloor');await saved();
+    await click('putaway');await field('scanLpn').fill('BOX-200');await field('scanLpn').press('Enter');await field('scanLpn').press('Enter');
     await field('reason').selectOption('passed');await field('toBin').selectOption({index:1});
     await click('move');await saved();
     await click('counts');

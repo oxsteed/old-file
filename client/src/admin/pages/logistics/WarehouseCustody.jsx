@@ -116,11 +116,13 @@ function Activity({data}){
 const panels={balances:Balances,notices:Notices,receive:Receiving,putaway:Inspection,floor:Floor,counts:Counts,
   locations:Locations,items:Catalog,rules:Rules,activity:Activity};
 
+const narrowTab=tab=>['balances','putaway','floor'].includes(tab);
 function Desk({custodyId,locked,setLocked}){
   const tx=useWarehouseText();
   const [tab,setTab]=useState('balances');
   const [balanceRevision,setBalanceRevision]=useState(0);
   const [operationsRevision,setOperationsRevision]=useState(0);
+  const [floorRevision,setFloorRevision]=useState(0);
   const load=useCallback(async()=>{
     const data=(await axios.get(api+'/'+custodyId)).data?.data;
     if(data?.scope?.id!==custodyId || !['zones','bins','skus','variants','balances','movements','policies','asns','counts'].every(k=>Array.isArray(data[k]))) {
@@ -128,7 +130,7 @@ function Desk({custodyId,locked,setLocked}){
     }
     return data;
   },[custodyId]);
-  const read=useFulfillmentRead(JSON.stringify([custodyId,operationsRevision]),load,tab!=='balances');
+  const read=useFulfillmentRead(JSON.stringify([custodyId,operationsRevision]),load,!narrowTab(tab));
   const [notice,setNotice]=useState(null);
   const inFlight=useRef(false);
   const [uncertain,setUncertain]=useState(null);
@@ -144,11 +146,9 @@ function Desk({custodyId,locked,setLocked}){
       if(!live.current)return;
       setUncertain(null);
       if(command.kind==='putaway'){setTab('balances');setBalanceRevision(v=>v+1);}
-      else {
-        await read.refresh();
-        if(!live.current)return;
-        if(command.kind==='receive')setTab('putaway');
-      }
+      else if(command.kind==='receive'){setTab('putaway');setFloorRevision(v=>v+1);}
+      else if(narrowTab(tab))setFloorRevision(v=>v+1);
+      else {await read.refresh();if(!live.current)return;}
       setNotice({kind:'success',key:result.data.data.replay?'replayed':'saved'});
     } catch(err){
       if(!live.current)return;
@@ -173,10 +173,10 @@ function Desk({custodyId,locked,setLocked}){
   const busy=locked||!!uncertain;
   const switchTab=k=>{
     setNotice(null);
-    if(tab==='balances'&&k!=='balances')setOperationsRevision(v=>v+1);
+    if(narrowTab(tab)&&!narrowTab(k))setOperationsRevision(v=>v+1);
     setTab(k);
   };
-  const refresh=()=>{setNotice(null);if(tab==='balances')setBalanceRevision(v=>v+1);else read.refresh();};
+  const refresh=()=>{setNotice(null);if(tab==='balances')setBalanceRevision(v=>v+1);else if(narrowTab(tab))setFloorRevision(v=>v+1);else read.refresh();};
   return <>
     <div className="wms-handheld-nav">
       <Field name="floorPanel" label="operation" choices={Object.keys(panels).map(id=>({id,label:tx(id)}))}
@@ -190,7 +190,10 @@ function Desk({custodyId,locked,setLocked}){
     </div>
     {notice&&<Notice kind={notice.kind}>{tx(notice.key)}</Notice>}
     {uncertain&&<button type="button" className="lx-btn-primary" disabled={locked} onClick={()=>submit(uncertain)}>{tx('retry')}</button>}
-    {tab==='balances'?<Balances key={balanceRevision} custodyId={custodyId} busy={busy}/>:<ReadState read={read}>
+    {tab==='balances'?<Balances key={balanceRevision} custodyId={custodyId} busy={busy}/>:narrowTab(tab)?
+      <fieldset className="wms-panel" aria-label={tx(tab)} disabled={busy} aria-busy={locked}>
+        <Panel key={tab+floorRevision} custodyId={custodyId} send={body=>submit({...body,requestId:crypto.randomUUID()})}/>
+      </fieldset>:<ReadState read={read}>
       <fieldset className="wms-panel" aria-label={tx(tab)} disabled={busy} aria-busy={locked}>
         {['notices','receive','locations','items'].includes(tab)&&<p className="lx-t-muted">{tx('privacyCodes')}</p>}
         <Panel data={read.data} send={body=>submit({...body,requestId:crypto.randomUUID()})}/>

@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import { Action, Check, Field, Scan, Temperature, bandFields, destinationChoices, pathOf, skuLabel, temperatureFields, useContainerDestinations, useWarehouseText } from './WarehouseCustodyForms';
-import { ReadState } from './FulfillmentAdminShared';
+import { Action, Check, ContainerPicker, Field, Temperature, bandFields, destinationChoices, pathOf, skuLabel, temperatureFields, useContainerPicker, useWarehouseText } from './WarehouseCustodyForms';
 
 const options=(keys,tx)=>keys.map(id=>({id,label:tx(id)}));
 const item=(data,id)=>data.skus.find(s=>s.id===id);
@@ -51,43 +50,37 @@ export function Notices({data,send}){
   </div>;
 }
 
-export function Floor({data,send}){
+export function Floor({custodyId,send}){
   const tx=useWarehouseText();
-  const [lpn,select]=useState('');
   const [kind,choose]=useState('');
-  const change=id=>{ select(id);choose(''); };
-  const labels=[...new Map(data.balances.map(l=>[l.lpn_id,{id:l.lpn_id,code:l.lpn,label:l.lpn}])).values()];
-  const contents=data.balances.filter(b=>b.lpn_id===lpn);
-  const first=contents[0];
-  const routeRead=useContainerDestinations(data.scope.id,first);
-  const route=routeRead.data;
-  const frozen=data.counts.some(c=>c.lpn_id===lpn&&['counting','variance'].includes(c.status));
+  const picker=useContainerPicker(custodyId);
+  const data=picker.scan.data;
+  const c=data?.container, route=data?.route;
   const choices=['transfer'];
-  if(first?.bucket==='receiving')choices.push('inspect');
-  if(first?.bucket!=='quarantine')choices.push('hold');
-  else if(data.scope.can_review)choices.push('release');
+  if(c?.bucket==='receiving')choices.push('inspect');
+  if(c?.bucket!=='quarantine')choices.push('hold');
+  else if(data?.scope.can_review)choices.push('release');
   const targets=destinationChoices(route,{transfer:'transfers',hold:'quarantine',release:'receiving'}[kind]);
-  if(!labels.length)return <p>{tx('empty')}</p>;
   return <div className="lx-admin-stack">
-    <Scan name="floorScan" label="scanLpn" selected={lpn} records={labels} onSelect={change}/>
-    <Field name="floorLpn" label="lpn" choices={labels} value={lpn} onChange={e=>change(e.target.value)}/>
-    {first&&<section className="wms-record">
-      <strong><bdi>{first.lpn}</bdi> · {tx(first.bucket)}</strong>
-      <bdi dir="ltr">{pathOf(bin(data,first.bin_id))}</bdi>
-      {contents.map(l=><div key={l.line_id} className="wms-row"><bdi>{lineName(data,l)}</bdi>
-        <bdi>{l.on_hand} {item(data,l.sku_id).base_uom}</bdi></div>)}
-      {frozen?<p role="status">{tx('frozen')}</p>:<ReadState read={routeRead}>
+    <ContainerPicker picker={picker} scanName="floorScan" selectName="floorLpn" reset={()=>choose('')}/>
+    {c&&<section className="wms-record">
+      <strong><bdi>{c.code}</bdi> · {tx(c.bucket)}</strong>
+      <bdi dir="ltr">{pathOf(c.bin)}</bdi>
+      {c.lines.map(l=><div key={l.line_id} className="wms-row">
+        <bdi>{[skuLabel(l),l.lot,l.serial,l.expires_on].filter(Boolean).join(' · ')}</bdi>
+        <bdi>{l.on_hand} {l.base_uom}</bdi></div>)}
+      {c.frozen?<p role="status">{tx('frozen')}</p>:<>
         <Field name="operation" choices={options(choices,tx)} value={kind} onChange={e=>choose(e.target.value)}/>
-        {kind&&(kind==='inspect'||targets.length?<Action key={lpn+kind} label="confirmFloor" send={send} build={v=>({
-          kind,lpnId:lpn,fromBin:first.bin_id,positionEvent:first.position_event,
-          toBin:kind==='inspect'?first.bin_id:v.toBin,...(kind==='hold'?{reason:v.reason}:{}),...temperatureFields(v),
+        {kind&&(kind==='inspect'||targets.length?<Action key={c.position_event+kind} label="confirmFloor" send={send} build={v=>({
+          kind,lpnId:c.id,fromBin:c.bin.id,positionEvent:c.position_event,
+          toBin:kind==='inspect'?c.bin.id:v.toBin,...(kind==='hold'?{reason:v.reason}:{}),...temperatureFields(v),
         })}>
           {kind==='hold'&&<Field name="reason" choices={options(['damaged','expired','review','temperature'],tx)}/>}
           {kind==='release'&&<p>{tx('returnDock')}</p>}
           {kind!=='inspect'&&<Field name="toBin" label="destination" choices={targets}/>}
           <Temperature route={route}/>
         </Action>:<p>{tx('noBin')}</p>)}
-      </ReadState>}
+      </>}
     </section>}
   </div>;
 }
