@@ -2,7 +2,7 @@
 
 const { preflight } = require('../staging/wms/capacityContracts');
 const { planAssembly, decideQuality } = require('../staging/wms/assemblyQualityContracts');
-const { assignOrderLines, assistedStationPreflight } = require('../staging/wms/fulfillmentContracts');
+const { assignOrderLines, assistedStationPreflight, reconcileMerchantSettlement } = require('../staging/wms/fulfillmentContracts');
 
 const U = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const baseCapacity = () => ({
@@ -96,4 +96,17 @@ test('assisted Station lookup needs a current online-bound recipient session', (
     .toThrow(expect.objectContaining({ code: 'wms_station_scope' }));
   expect(() => assistedStationPreflight({ ...input, proof: { ...input.proof, verifiedAt: '2027-01-03T10:06:00.000Z' } }))
     .toThrow(expect.objectContaining({ code: 'wms_proof' }));
+});
+
+test('settlement evidence calculates seller net and stays open on any mismatch', () => {
+  const input = { currency: 'USD', orderStatus: 'completed', chargeStatus: 'succeeded', fulfillmentStatus: 'delivered',
+    settlementStatus: 'posted', grossMinor: '10000', taxMinor: '1000', platformFeeMinor: '500',
+    transportFeeMinor: '250', storageFeeMinor: '0', refundMinor: '750', expectedSellerNetMinor: '7500',
+    postedSellerNetMinor: '7500' };
+  expect(reconcileMerchantSettlement(input)).toMatchObject({ reconciled: true, calculatedSellerNetMinor: '7500', evidenceOnly: true });
+  const pending = reconcileMerchantSettlement({ ...input, fulfillmentStatus: 'packed', postedSellerNetMinor: '7000' });
+  expect(pending.reconciled).toBe(false);
+  expect(pending.issues).toEqual(['fulfillment_unconfirmed', 'posted_net_mismatch']);
+  expect(() => reconcileMerchantSettlement({ ...input, currency: 'HTG' }))
+    .toThrow(expect.objectContaining({ code: 'checkout_currency_unsupported' }));
 });
