@@ -8737,6 +8737,14 @@
     }
   },
   "oxsteedParcels": {
+    "referenceTitle": "Ficha de seguimiento de OxSteed Station",
+    "printReference": "Imprimir ficha de seguimiento",
+    "referenceHelp": "Esta ficha sirve para localizar el paquete. Para recogerlo, el destinatario debe iniciar sesión en un dispositivo de confianza y obtener un código de recogida aparte.",
+    "printUnavailable": "No se puede imprimir. Anota el número de seguimiento y la estación de recogida.",
+    "deskLookup": "Buscar un paquete por código de seguimiento",
+    "deskHelp": "Introduce el código completo. La búsqueda incluye los paquetes recibidos en tus estaciones entre tus 100 envíos más recientes. Verifica el código privado de recogida en línea antes de entregar el paquete.",
+    "deskNoMatch": "No hay coincidencias en la lista reciente de estaciones. Actualiza la lista o revisa el código de seguimiento.",
+    "clearLookup": "Borrar búsqueda",
     "adminDisable": "Desactivar",
     "adminEnable": "Activar",
     "adminSwitches": "Controles de servicio",

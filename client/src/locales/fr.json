@@ -59244,6 +59244,14 @@
     "payoutBoostLine": "Bonus de versement en Crédit : les versements réglés en Crédit OxSteed rapportent 2 % en Crédit Bonus. Les versements par banque ou carte ne rapportent pas ce bonus."
   },
   "oxsteedParcels": {
+    "referenceTitle": "Fiche de suivi OxSteed Station",
+    "printReference": "Imprimer la fiche de suivi",
+    "referenceHelp": "Cette fiche sert à retrouver le colis. Pour le retirer, le destinataire doit se connecter sur un appareil de confiance et obtenir un code de retrait distinct.",
+    "printUnavailable": "Impression indisponible. Notez le numéro de suivi et la station de retrait.",
+    "deskLookup": "Rechercher un colis par code de suivi",
+    "deskHelp": "Saisissez le code complet. La recherche porte sur les colis reçus dans vos stations parmi vos 100 derniers envois. Vérifiez le code de retrait privé en ligne avant de remettre le colis.",
+    "deskNoMatch": "Aucun colis correspondant dans la liste récente des stations. Actualisez la liste ou vérifiez le code de suivi.",
+    "clearLookup": "Effacer la recherche",
     "adminDisable": "Désactiver",
     "adminEnable": "Activer",
     "adminSwitchLabel": {

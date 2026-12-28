@@ -30,6 +30,25 @@ test('driver own-data read failures and parcel current estimate, role/code contr
  const parcelApi=`
  const delay=ms=>new Promise(r=>setTimeout(r,ms));
  const get=async(url)=>{
+  if(location.search.includes('desk')){
+   if(url==='/parcels/stations'){
+    if(window.failStationDirectory)throw Error('unavailable');
+    return {data:{stations:[{id:'b',name:'Marché Central',territory:'Ouest',country_code:'HT'}]}};
+   }
+   if(url==='/parcels/shipments/mine'){
+    const row={id:'desk',tracking_code:'OXL-AB12345678',recipient_name:'Private customer',
+     recipient_phone:'555-0000',status:'at_dest_station',roles:['dest_station'],dest_station_id:'b',
+     currency:'USD',total_minor:5467};
+    return {data:{shipments:[row,
+     {...row,id:'other',tracking_code:'OXL-AA12345678',roles:['recipient']},
+     {...row,id:'transit',tracking_code:'OXL-BA12345678',status:'in_transit'},
+     {...row,id:'pending',tracking_code:'OXL-CA12345678',pending_handoff:'last_mile'},
+     {...row,id:'closed',tracking_code:'OXL-DA12345678',status:'delivered'},
+     {...row,id:'missing',tracking_code:'OXL-EA12345678',dest_station_id:'unknown'},
+     {...row,id:'driver',tracking_code:'OXL-FA12345678',roles:['driver']},
+    ]}};
+   }
+  }
   if(url==='/parcels/stations')return {data:{stations:[{id:'a',name:'Origin Station',country_code:'US'},{id:'b',name:'Destination Station',country_code:'HT'}]}};
   if(url==='/parcels/shipments/mine')return {data:{shipments:[{id:'s',tracking_code:'SENDER-001',status:'created',roles:['sender'],currency:'USD',total_minor:1000},{id:'r',tracking_code:'RECIPIENT-001',status:'at_dest_station',roles:['recipient'],currency:'EUR',total_minor:1000}]}};
   if(url==='/parcels/driver/offers'){if(window.offerMode==='unregistered'){throw {response:{status:403,data:{code:'parcel_driver_required'}}}}if(window.offerMode==='error'){throw {response:{status:503}}}return {data:{offers:[],bondMinor:12345,bondReservedMinor:2345,bondAvailableMinor:10000,bondCurrency:'EUR'}}}
@@ -146,6 +165,61 @@ test('driver own-data read failures and parcel current estimate, role/code contr
   await page.goto(base+'/parcels?offer=error');
   await page.getByText('Fixture section error').waitFor();
   assert.ok(await page.getByRole('button',{name:'Register as driver',exact:true}).isDisabled());
+  assert.equal(await page.evaluate(()=>window.writes),0);
+  await page.setViewportSize({width:320,height:780});
+  await page.goto(base+'/parcels?desk&rtl&dark');
+  const mine=page.locator('#parcel-mine');
+  const lookup=mine.getByRole('searchbox');
+  const print=mine.getByRole('button',{name:'Print tracking slip'});
+  await lookup.waitFor();
+  await print.first().waitFor();
+  assert.equal(await print.count(),2);
+  await lookup.fill('OXL-AA12345678'); // Recipient, no destination custody.
+  await mine.getByText(/No matching parcel/).waitFor();
+  assert.equal(await mine.locator('.dpx-parcel-record').count(),0);
+  for(const code of ['OXL-AB','OXL-BA12345678','OXL-CA12345678','OXL-DA12345678','OXL-EA12345678','OXL-FA12345678']){
+    await lookup.fill(code);
+    assert.equal(await print.count(),0);
+  }
+  await lookup.fill(' oxl-ab12345678 ');
+  await print.waitFor();
+  assert.equal(await mine.locator('.dpx-parcel-record').count(),1);
+  assert.match(await mine.innerText(),/Marché Central · Ouest · HT/);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  // Capture only the document submitted to print. No real printer or parcel.
+  await page.evaluate(()=>{
+    const append=document.body.append.bind(document.body);
+    document.body.append=(...nodes)=>{
+      append(...nodes);
+      const frame=nodes[0];
+      if(frame.tagName!=='IFRAME')return;
+      frame.contentWindow.print=()=>{
+        const doc=frame.contentDocument;
+        window.slip={text:doc.body.innerText,dir:doc.documentElement.dir,codeDir:doc.querySelector('strong').dir,
+          controls:doc.querySelectorAll('input,button,script,img').length};
+        frame.contentWindow.dispatchEvent(new Event('afterprint'));
+      };
+    };
+  });
+  await mine.locator('.dpx-parcel-record-actions input').fill('private-draft');
+  await print.click();
+  const slip=await page.evaluate(()=>window.slip);
+  assert.match(slip.text,/Marché Central · Ouest · HT/);
+  assert.match(slip.text,/OXL-AB12345678/);
+  assert.match(slip.text,/separate pickup code/);
+  assert.doesNotMatch(slip.text,/Private customer|555-0000|54\.67|private-draft|OXL-AA/);
+  assert.deepEqual([slip.dir,slip.codeDir,slip.controls],['rtl','ltr',0]);
+  assert.equal(await page.locator('.dpx-reference-frame').count(),0);
+  await page.evaluate(()=>window.failStationDirectory=true);
+  await mine.getByRole('button',{name:'Refresh'}).click();
+  await page.getByText('Fixture section error').waitFor();
+  assert.equal(await print.count(),0);
+  assert.equal(await mine.locator('.dpx-parcel-record').count(),0);
+  await page.evaluate(()=>window.failStationDirectory=false);
+  await mine.getByRole('button',{name:'Refresh'}).click();
+  await print.waitFor();
+  await mine.getByRole('button',{name:'Clear search'}).click();
+  assert.equal(await print.count(),2);
   assert.equal(await page.evaluate(()=>window.writes),0);
  }finally{await browser?.close();await new Promise(r=>server.close(r));}
 });
