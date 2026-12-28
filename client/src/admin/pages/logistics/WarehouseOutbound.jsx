@@ -139,21 +139,21 @@ export default function WarehouseOutbound({custodyId,send,revision}){
       e.preventDefault();
       const value=new FormData(e.currentTarget).get('findOrder').toUpperCase();
       if(value===order)read.refresh();else setOrder(value);
-    }}>
+    }} data-track-private>
       <Field name="findOrder" label="orderCode" defaultValue={order||''} pattern="[A-Za-z0-9][A-Za-z0-9._\x2F\x2D]*"/>
-      <button type="submit" className="lx-btn-secondary">{tx('findOrder')}</button>
-      {order&&<button type="button" className="lx-btn-secondary" onClick={()=>setOrder(null)}>{tx('orderListAll')}</button>}
+      <button type="submit" className="lx-btn-secondary" data-track-private>{tx('findOrder')}</button>
+      {order&&<button type="button" className="lx-btn-secondary" onClick={()=>setOrder(null)} data-track-private>{tx('orderListAll')}</button>}
     </form>
     <ReadState read={read}>
       {data&&!data.orders.length&&<p role="status">{tx(order?'noMatches':'noOrders')}</p>}
       {data&&!order&&<>
         {data.permissions.can_plan&&<ImportAndWave key={revision} send={send}/>}
-        {data.orders.map(o=><button key={o.id} type="button" className="wms-order lx-btn-secondary" onClick={()=>setOrder(o.code)}>
+        {data.orders.map(o=><button key={o.id} type="button" className="wms-order lx-btn-secondary" onClick={()=>setOrder(o.code)} data-track-private>
           <bdi>{o.code}</bdi><span>{tx('out_'+o.state)}</span>
         </button>)}
         <div className="wms-row">
-          {pages.length>1&&<button type="button" className="lx-btn-secondary" onClick={()=>setPages(p=>p.slice(0,-1))}>{t('logisticsAdminFulfillment.previousPage')}</button>}
-          {data.next&&<button type="button" className="lx-btn-secondary" onClick={()=>setPages(p=>[...p,data.next])}>{t('logisticsAdminFulfillment.nextPage')}</button>}
+          {pages.length>1&&<button type="button" className="lx-btn-secondary" onClick={()=>setPages(p=>p.slice(0,-1))} data-track-private>{t('logisticsAdminFulfillment.previousPage')}</button>}
+          {data.next&&<button type="button" className="lx-btn-secondary" onClick={()=>setPages(p=>[...p,data.next])} data-track-private>{t('logisticsAdminFulfillment.nextPage')}</button>}
         </div>
       </>}
       {data&&order&&data.orders.length===1&&<Detail key={order+revision} data={data} send={send}/>}

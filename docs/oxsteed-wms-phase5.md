@@ -6,7 +6,7 @@ The local branch `codex/wms-phase5-integrations` starts at the frozen [Phase 4](
 
 | Component | Boundary |
 | --- | --- |
-| [Ingress router factory](../server/routes/warehouseIntegrationIngress.js) and [receiver](../server/services/warehouseIntegrations/inbound.js) | A synthetic HTTP request can reach a normalized staging record after signature verification. No registration in `server/index.js`. |
+| [Ingress router factory](../server/staging/wms/warehouseIntegrationIngress.js) and [receiver](../server/services/warehouseIntegrations/inbound.js) | A synthetic HTTP request can reach a normalized staging record after signature verification. No registration in `server/index.js`. |
 | [X12 reader](../server/services/warehouseIntegrations/x12.js) | Four test profiles stage operational evidence. An 850 never funds procurement. A 945 never confirms physical shipment. |
 | [Publisher](../server/services/warehouseIntegrations/outbound.js) | Prepares a signed, replayable book change from committed WMS events. No delivery, destination or worker. |
 | [Parcel adapter](../server/services/warehouseIntegrations/parcelRates.js) | Checks a warehouse package, compares supplied quotes and can price an explicitly supplied merchant parcel snapshot. No label, booking, tender, invoice or escrow. |

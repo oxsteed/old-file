@@ -16,7 +16,7 @@ function Result({read,children}){
   if(read.status==='loading')return <p role="status">{t('logistics.modal.loading')}</p>;
   if(read.status!=='ready')return <div className="lx-fulfillment-error" role="alert">
     <p>{t('logistics.warehousing.error')}</p>
-    <button type="button" className="lx-btn-secondary" onClick={read.refresh}>{t('logistics.workspace.dataError.retry')}</button>
+    <button type="button" className="lx-btn-secondary" onClick={read.refresh} data-track="ui.3675c4f79c.1">{t('logistics.workspace.dataError.retry')}</button>
   </div>;
   return children;
 }
@@ -83,11 +83,11 @@ export function WarehouseClientRecord({section,row,canRequest,busy,submit}){
           const fields=new FormData(e.currentTarget);
           submit({asnId:row.id,requestId:crypto.randomUUID(),startsAt:fields.get('startsAt')+':00.000Z',
             endsAt:fields.get('endsAt')+':00.000Z'});
-        }}>
+        }} data-track="ui.3675c4f79c.2">
           {['startsAt','endsAt'].map(name=><label key={name}>{label(name)}
             <input dir="ltr" type="datetime-local" required name={name} step="60"/>
           </label>)}
-          <button className="lx-btn-primary" disabled={busy} type="submit">{label('submit')}</button>
+          <button className="lx-btn-primary" disabled={busy} type="submit" data-track="ui.3675c4f79c.3">{label('submit')}</button>
         </form>
       </details>}
   </article>;
@@ -133,11 +133,11 @@ function ClientRecords({scope,busy,setBusy,pending,setPending}){
         {['inventory','orders','inbound',...(scope.can_read_charges?['charges']:[])].map(k=>
           <option key={k} value={k}>{label(k)}</option>)}
       </select></label>
-      <button className="lx-btn-secondary" type="button" onClick={read.refresh} disabled={busy||!!pending}>{stock('refresh')}</button>
+      <button className="lx-btn-secondary" type="button" onClick={read.refresh} disabled={busy||!!pending} data-track="ui.3675c4f79c.4">{stock('refresh')}</button>
     </div>
     {section==='charges'&&<p>{label('provisional')}</p>}
     {notice&&<p role={notice==='sent'?'status':'alert'}>{label(notice)}</p>}
-    {pending&&<button className="lx-btn-primary" type="button" disabled={busy} onClick={()=>send(pending)}>{stock('retry')}</button>}
+    {pending&&<button className="lx-btn-primary" type="button" disabled={busy} onClick={()=>send(pending)} data-track="ui.3675c4f79c.5">{stock('retry')}</button>}
     <Result read={read}>
       {data&&!data.records.length&&<p role="status">{label('empty')}</p>}
       {data&&<fieldset disabled={busy||!!pending} aria-label={label(section)} className="lx-fulfillment-grid">
@@ -146,9 +146,9 @@ function ClientRecords({scope,busy,setBusy,pending,setPending}){
       </fieldset>}
       {data&&(cursors.length>1||data.next)&&<nav className="lx-fulfillment-pagination" aria-label={t('logistics.fulfillment.pagination')}>
         {cursors.length>1&&<button type="button" disabled={busy||!!pending} className="lx-btn-secondary"
-          onClick={()=>setCursors(c=>c.slice(0,-1))}>{t('logistics.fulfillment.previous')}</button>}
+          onClick={()=>setCursors(c=>c.slice(0,-1))} data-track="ui.3675c4f79c.6">{t('logistics.fulfillment.previous')}</button>}
         {data.next&&<button type="button" disabled={busy||!!pending} className="lx-btn-secondary"
-          onClick={()=>setCursors(c=>[...c,data.next])}>{t('common.next')}</button>}
+          onClick={()=>setCursors(c=>[...c,data.next])} data-track="ui.3675c4f79c.7">{t('common.next')}</button>}
       </nav>}
     </Result>
   </>;

@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const {connection,id,erpText,shopText,interchange} = require('./wmsIntegrationFixture.cjs');
 const {parse} = require('../services/warehouseIntegrations/x12');
 const {receiver} = require('../services/warehouseIntegrations/inbound');
-const routes = require('../routes/warehouseIntegrationIngress');
+const routes = require('../staging/wms/warehouseIntegrationIngress');
 const express = require('express');
 const request = require('supertest');
 

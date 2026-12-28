@@ -32,7 +32,7 @@ export function Temperature({route}){
 }
 export function Check({name,...props}){
   const tx=useWarehouseText();
-  return <label className="wms-check"><input type="checkbox" name={name} {...props}/>{tx(name)}</label>;
+  return <label className="wms-check"><input type="checkbox" name={name} {...props} data-track-private/>{tx(name)}</label>;
 }
 export function Action({label,children,send,build,disabled=false}){
   const tx=useWarehouseText();
@@ -44,8 +44,8 @@ export function Action({label,children,send,build,disabled=false}){
     if(disabled)return;
     const fields=Object.fromEntries(new FormData(event.currentTarget));
     send(build(fields));
-  }}>
-    {children}<button type="submit" className="lx-btn-primary" disabled={disabled}>{tx(label)}</button>
+  }} data-track-private>
+    {children}<button type="submit" className="lx-btn-primary" disabled={disabled} data-track-private>{tx(label)}</button>
   </form>;
 }
 
@@ -161,7 +161,7 @@ function ReceiptLine({index,items,custodyId,remove}){
       <Field name={field('scan')} label="scanItem" optional maxLength={120} autoCapitalize="characters" value={typed}
         onChange={e=>{setTyped(e.target.value);setRequested('');}}
         onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();e.stopPropagation();if(valid)select(rawCode);}}}/>
-      <button type="button" className="lx-btn-secondary" disabled={!valid} onClick={()=>select(rawCode)}>{tx('search')}</button>
+      <button type="button" className="lx-btn-secondary" disabled={!valid} onClick={()=>select(rawCode)} data-track-private>{tx('search')}</button>
     </div>
     {typed&&!valid&&<p role="status">{tx('invalid')}</p>}
     <Field name={field('skuId')} label="sku" choices={choices.map(s=>option(s.id,skuLabel(s)+' · '+s.barcode))}
@@ -174,7 +174,7 @@ function ReceiptLine({index,items,custodyId,remove}){
       {sku.track_serial&&<Field name={field('serial')} label="serial"/>}
       {sku.track_expiry&&<Field name={field('expiry')} label="expiry" type="date"/>}
     </div>}
-    {remove&&<button type="button" className="lx-btn-secondary" onClick={remove}>{tx('remove')}</button>}
+    {remove&&<button type="button" className="lx-btn-secondary" onClick={remove} data-track-private>{tx('remove')}</button>}
   </fieldset>;
 }
 
@@ -205,15 +205,15 @@ function ReceiptForm({custodyId,data,send}){
     <ReadState read={directory.read}>
       {!items.length&&<p>{tx('noMatches')}</p>}
       {(directory.page>1||directory.read.data?.next_after!=null)&&<div className="lx-admin-pager">
-        <button type="button" className="lx-btn-secondary" disabled={directory.page===1} onClick={directory.previous}>{t('logisticsAdminFulfillment.previousPage')}</button>
+        <button type="button" className="lx-btn-secondary" disabled={directory.page===1} onClick={directory.previous} data-track-private>{t('logisticsAdminFulfillment.previousPage')}</button>
         <bdi>{directory.page}</bdi>
-        <button type="button" className="lx-btn-secondary" disabled={directory.read.data?.next_after==null} onClick={directory.next}>{t('logisticsAdminFulfillment.nextPage')}</button>
+        <button type="button" className="lx-btn-secondary" disabled={directory.read.data?.next_after==null} onClick={directory.next} data-track-private>{t('logisticsAdminFulfillment.nextPage')}</button>
       </div>}
     </ReadState>
     {lines.map(i=><ReceiptLine key={i} index={i} items={items} custodyId={custodyId}
       remove={lines.length>1?()=>setLines(lines.filter(n=>n!==i)):null}/>)}
     {lines.length<50&&<button type="button" className="lx-btn-secondary"
-      onClick={()=>setLines([...lines,Math.max(...lines)+1])}>{tx('add')}</button>}
+      onClick={()=>setLines([...lines,Math.max(...lines)+1])} data-track-private>{tx('add')}</button>}
   </Action>;
 }
 export function Receiving({custodyId,send}){
@@ -291,16 +291,16 @@ export function ContainerPicker({picker,scanName,selectName,reset}){
       <Field name={scanName} label="scanLpn" optional value={typed} maxLength={80} autoCapitalize="characters"
         onChange={e=>{reset();picker.type(e.target.value);}}
         onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();e.stopPropagation();if(valid)select(code);}}}/>
-      <button type="button" className="lx-btn-secondary" disabled={!valid} onClick={()=>select(code)}>{tx('search')}</button>
+      <button type="button" className="lx-btn-secondary" disabled={!valid} onClick={()=>select(code)} data-track-private>{tx('search')}</button>
     </div>
     {typed&&!valid&&<p role="status">{tx('invalid')}</p>}
     <ReadState read={directory}>
       {options.length?<Field name={selectName} label="lpn" choices={options}
         value={options.some(o=>o.id===requested)?requested:''} onChange={e=>select(e.target.value)}/>:<p>{tx(picker.bucket==='receiving'?'nonePending':'empty')}</p>}
       {(picker.page>1||directory.data?.next_after!=null)&&<div className="lx-admin-pager">
-        <button type="button" className="lx-btn-secondary" disabled={picker.page===1} onClick={picker.previous}>{t('logisticsAdminFulfillment.previousPage')}</button>
+        <button type="button" className="lx-btn-secondary" disabled={picker.page===1} onClick={picker.previous} data-track-private>{t('logisticsAdminFulfillment.previousPage')}</button>
         <bdi>{picker.page}</bdi>
-        <button type="button" className="lx-btn-secondary" disabled={directory.data?.next_after==null} onClick={picker.next}>{t('logisticsAdminFulfillment.nextPage')}</button>
+        <button type="button" className="lx-btn-secondary" disabled={directory.data?.next_after==null} onClick={picker.next} data-track-private>{t('logisticsAdminFulfillment.nextPage')}</button>
       </div>}
     </ReadState>
     {requested&&(scan.status==='not_found'?<p role="status">{tx('noMatches')}</p>:<ReadState read={scan}><></></ReadState>)}
