@@ -1,0 +1,219 @@
+'use strict';
+
+const { createHash } = require('crypto');
+const { withTransaction } = require('../utils/transaction');
+const { fail, uuid, normalize, baseUnits } = require('./warehouseCustodyInput');
+
+// An operator must hold warehouse.manage AND a live assignment to the exact
+// tenant, client and physical warehouse. Even admin reads are assignment-bound.
+const scopes = `SELECT c.id,c.tenant_id,c.client_id,cl.owner_kind,cl.business_id,c.warehouse_id,
+    w.code AS warehouse_code,w.name AS warehouse_name,w.country,b.business_name,
+    op.business_name AS operator_name,
+    (SELECT max(version) FROM wms_policies WHERE custody_id=c.id) AS policy_version
+  FROM wms_assignments a
+  JOIN wms_custodies c ON c.id=a.custody_id AND c.active
+  JOIN wms_clients cl ON cl.id=c.client_id AND cl.active
+  JOIN wms_tenants t ON t.id=c.tenant_id AND t.active
+  JOIN businesses op ON op.id=t.operator_business_id AND op.is_active AND op.deleted_at IS NULL
+  JOIN warehouses w ON w.id=c.warehouse_id AND w.is_active
+  JOIN users u ON u.id=a.user_id AND u.deleted_at IS NULL
+  LEFT JOIN businesses b ON b.id=cl.business_id AND b.is_active AND b.deleted_at IS NULL
+  WHERE a.user_id=$1 AND w.country::text=$2 AND upper(trim(u.country))=$2
+    AND (cl.owner_kind='oxsteed' OR b.id IS NOT NULL)`;
+
+async function authorize(db, actor, id, writing) {
+  const lock = writing ? 'FOR UPDATE OF c FOR SHARE OF a,w,u,cl,t,op' : '';
+  const result = await db.query(`${scopes} AND c.id=$3 ${lock}`, [actor.userId,actor.country,id]);
+  const scope = result.rows[0];
+  if (!scope) fail('scope',404);
+  if (writing && scope.business_id != null) {
+    const owner = await db.query('SELECT 1 FROM businesses WHERE id=$1 AND is_active AND deleted_at IS NULL FOR SHARE', [scope.business_id]);
+    if (!owner.rowCount) fail('scope',404);
+  }
+  return scope;
+}
+
+async function variant(db, scope, variantId) {
+  const result = await db.query(`SELECT v.sku FROM business_product_variants v
+    JOIN business_products p ON p.id=v.product_id
+    WHERE p.business_id=$1 AND v.id=$2 AND p.is_active AND p.deleted_at IS NULL
+    FOR SHARE OF p,v`, [scope.business_id,variantId]);
+  if (!result.rows[0]) fail('combination',409);
+  return result.rows[0].sku;
+}
+
+async function createProfile(db,scope,op) {
+  const house = scope.owner_kind==='oxsteed';
+  if (house ? (!op.sku || op.variantId) : (!op.variantId || op.sku)) fail('combination',409);
+  const sku = house ? op.sku : await variant(db,scope,op.variantId);
+  const profile = {
+    tenant_id:scope.tenant_id, client_id:scope.client_id, sku, barcode:op.barcode, variant_id:op.variantId,
+    length_mm:op.lengthMm, width_mm:op.widthMm, height_mm:op.heightMm, weight_g:op.weightG,
+    base_uom:op.baseUom, track_lot:op.trackLot, track_serial:op.trackSerial, track_expiry:op.trackExpiry,
+  };
+  const units = [{code:op.baseUom,numerator:1,denominator:1},...op.conversions];
+  const created = await db.query(`INSERT INTO wms_items
+    (tenant_id,client_id,sku,barcode,variant_id,length_mm,width_mm,height_mm,weight_g,base_uom,track_lot,track_serial,track_expiry)
+    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+    ON CONFLICT (tenant_id,client_id,sku) DO NOTHING RETURNING id`,Object.values(profile));
+  let itemId = created.rows[0]?.id;
+  if (itemId) {
+    for (const u of units) {
+      await db.query(`INSERT INTO wms_uoms(tenant_id,client_id,item_id,code,numerator,denominator)
+        VALUES ($1,$2,$3,$4,$5,$6)`,[scope.tenant_id,scope.client_id,itemId,u.code,u.numerator,u.denominator]);
+    }
+  } else {
+    // Concurrent registrations at two sites converge on the same master.
+    // Never let a second warehouse silently weaken tracking or alter pack size.
+    const existing = await db.query(`SELECT * FROM wms_items
+      WHERE tenant_id=$1 AND client_id=$2 AND sku=$3`,[scope.tenant_id,scope.client_id,sku]);
+    const item = existing.rows[0];
+    if (!item || Object.keys(profile).some(k=>profile[k]!==item[k])) fail('combination',409);
+    itemId = item.id;
+    const stored = await db.query('SELECT code,numerator,denominator FROM wms_uoms WHERE item_id=$1',[itemId]);
+    if (stored.rowCount!==units.length || units.some(u=>!stored.rows.some(v=>
+      v.code===u.code && v.numerator===u.numerator && v.denominator===u.denominator))) fail('combination',409);
+  }
+  await db.query(`INSERT INTO wms_skus(custody_id,tenant_id,client_id,warehouse_id,item_id)
+    VALUES ($1,$2,$3,$4,$5)`,[scope.id,scope.tenant_id,scope.client_id,scope.warehouse_id,itemId]);
+}
+
+async function receive(db,scope,op,operationId) {
+  if (scope.policy_version!==op.policyVersion) fail('policy',409);
+  const { rows } = await db.query(`INSERT INTO wms_lpns(custody_id,policy_version,receipt_id,code,container)
+    VALUES ($1,$2,$3,$4,$5) RETURNING id`,[scope.id,op.policyVersion,operationId,op.lpn,op.container]);
+  const lpnId = rows[0].id;
+  for (const line of op.lines) {
+    const result = await db.query(`SELECT s.*,u.numerator,u.denominator FROM wms_custody_items s
+      JOIN wms_uoms u ON u.item_id=s.item_id
+      WHERE s.custody_id=$1 AND s.id=$2 AND u.code=$3`,[scope.id,line.skuId,line.uom]);
+    const profile = result.rows[0];
+    if (!profile || (scope.business_id!=null && await variant(db,scope,profile.variant_id)!==profile.sku)) {
+      fail('combination',409);
+    }
+    const units = baseUnits(line,profile);
+    await db.query(`INSERT INTO wms_receipt_lines
+      (custody_id,tenant_id,client_id,warehouse_id,lpn_id,operation_id,sku_id,uom,entered_quantity,book_delta,lot,serial,expires_on)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+    [scope.id,scope.tenant_id,scope.client_id,scope.warehouse_id,lpnId,operationId,
+      line.skuId,line.uom,line.quantity,units,line.lot,line.serial,line.expiry]);
+  }
+  return lpnId;
+}
+
+async function apply(db, scope, op, operationId) {
+  const move = (lpn,from,to,reason,line=null,delta='0',reservation=null) => db.query(`
+    INSERT INTO wms_movements(id,kind,custody_id,lpn_id,source_bin,destination_bin,reason,line_id,reserve_delta,reservation_id)
+    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+  [operationId,op.kind,scope.id,lpn,from,to,reason,line,delta,reservation]);
+  switch (op.kind) {
+    case 'zone':
+      return db.query('INSERT INTO wms_zones(custody_id,code) VALUES ($1,$2)',[scope.id,op.code]);
+    case 'bin': {
+      const result = await db.query(`INSERT INTO wms_bins
+        (warehouse_id,custody_id,zone_id,zone_code,aisle,rack,level_code,code,bucket,cold_chain,fast_pick)
+        SELECT $1,$2,z.id,z.code,$4,$5,$6,$7,$8,$9,$10 FROM wms_zones z WHERE z.id=$3 AND z.custody_id=$2`,
+      [scope.warehouse_id,scope.id,op.zoneId,op.aisle,op.rack,op.level,op.code,op.bucket,op.coldChain,op.fastPick]);
+      if (!result.rowCount) fail('combination',409);
+      return;
+    }
+    case 'sku': return createProfile(db,scope,op);
+    case 'receive':
+      return move(await receive(db,scope,op,operationId),null,op.toBin,'inbound');
+    case 'putaway':
+    case 'transfer': {
+      const position = await db.query(`SELECT 1 FROM wms_lpn_positions
+        WHERE custody_id=$1 AND lpn_id=$2 AND bin_id=$3 AND position_event=$4`,
+      [scope.id,op.lpnId,op.fromBin,op.positionEvent]);
+      if (!position.rowCount) fail('changed',409);
+      return move(op.lpnId,op.fromBin,op.toBin,op.reason);
+    }
+    case 'reserve': {
+      const { rows } = await db.query(`SELECT lpn_id,bin_id FROM wms_line_balances
+        WHERE custody_id=$1 AND line_id=$2 AND position_event=$3`,[scope.id,op.lineId,op.positionEvent]);
+      if (!rows[0]) fail('changed',409);
+      return move(rows[0].lpn_id,rows[0].bin_id,rows[0].bin_id,op.kind,op.lineId,op.units);
+    }
+    case 'unreserve': {
+      const { rows } = await db.query(`SELECT lpn_id,destination_bin,line_id,-reserve_delta AS delta
+        FROM wms_movements WHERE custody_id=$1 AND id=$2 AND kind='reserve'`,[scope.id,op.reservationId]);
+      const r = rows[0];
+      if (!r) fail('combination',409);
+      return move(r.lpn_id,r.destination_bin,r.destination_bin,op.kind,r.line_id,r.delta,op.reservationId);
+    }
+    default: fail();
+  }
+}
+
+async function execute(pool, actor, id, input, internal) {
+  const scopeId = uuid(id);
+  const op = normalize(input,internal);
+  const fingerprint = createHash('sha256').update(JSON.stringify(op)).digest();
+  try {
+    return await withTransaction(pool, async db => {
+      await db.query('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');
+      const scope = await authorize(db,actor,scopeId,true);
+      // Serialize requests per custody before looking up a replay or reading
+      // available stock. A concurrent caller sees the previous commit.
+      const prior = await db.query(`SELECT id,actor_id,fingerprint FROM wms_operations
+        WHERE custody_id=$1 AND request_id=$2`, [scope.id,op.requestId]);
+      const row = prior.rows[0];
+      if (row) {
+        if (row.actor_id !== actor.userId || !row.fingerprint.equals(fingerprint)) fail('conflict',409);
+        return { operationId: row.id, replay: true };
+      }
+      const { rows } = await db.query(`INSERT INTO wms_operations
+        (custody_id,actor_id,request_id,fingerprint,kind,receipt_ref)
+        VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`,
+      [scope.id,actor.userId,op.requestId,fingerprint,op.kind,op.reference ?? null]);
+      await apply(db,scope,op,rows[0].id);
+      return { operationId: rows[0].id, replay: false };
+    }, 'warehouse_custody');
+  } catch (err) {
+    if (err.constraint === 'wms_stale_policy') fail('policy',409);
+    if (err.constraint === 'wms_expired') fail('expired',409);
+    if (err.constraint === 'wms_available') fail('unavailable',409);
+    if (err.code === '23505') fail('duplicate',409);
+    if (['23514','23503'].includes(err.code)) fail('combination',409);
+    throw err;
+  }
+}
+
+async function list(pool, actor) {
+  return (await pool.query(scopes+' ORDER BY w.code,cl.owner_kind,b.business_name,c.id', [actor.userId,actor.country])).rows;
+}
+
+async function snapshot(pool, actor, id) {
+  return withTransaction(pool, async db => {
+    await db.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
+    const scope = await authorize(db,actor,uuid(id),false);
+    const rows = async (sql, key=scope.id) => (await db.query(sql,[key])).rows;
+    const zones = await rows('SELECT id,code FROM wms_zones WHERE custody_id=$1 ORDER BY code');
+    const bins = await rows(`SELECT id,zone_id,zone_code,aisle,rack,level_code,code,bucket,cold_chain,fast_pick
+      FROM wms_bins WHERE custody_id=$1 ORDER BY zone_code,aisle,rack,level_code,code`);
+    const variants = scope.business_id == null ? [] : await rows(`SELECT v.id,v.sku,v.variant_name,p.name
+      FROM business_product_variants v JOIN business_products p ON p.id=v.product_id
+      WHERE p.business_id=$1 AND p.is_active AND p.deleted_at IS NULL ORDER BY v.sku,p.id`,scope.business_id);
+    const skus = await rows(`SELECT s.*, (SELECT json_agg(json_build_object(
+      'code',u.code,'numerator',u.numerator,'denominator',u.denominator) ORDER BY u.code)
+      FROM wms_uoms u WHERE u.item_id=s.item_id) AS uoms
+      FROM wms_custody_items s WHERE s.custody_id=$1 ORDER BY sku`);
+    const balances = await rows(`SELECT b.line_id,b.lpn_id,l.code AS lpn,l.container,l.policy_version,
+      b.bin_id,b.position_event,b.sku_id,b.lot,b.serial,b.expires_on::text,b.bucket,
+      b.on_hand::text,b.reserved::text,b.available::text
+      FROM wms_line_balances b JOIN wms_lpns l ON l.id=b.lpn_id
+      WHERE b.custody_id=$1 ORDER BY l.code,b.sku_id,b.line_id`);
+    const movements = await rows(`SELECT m.id,m.lpn_id,m.kind,m.source_bin,m.destination_bin,m.reason,
+      m.reserve_delta::text,o.created_at,o.receipt_ref,o.actor_id,l.code AS lpn
+      FROM wms_movements m JOIN wms_operations o ON o.id=m.id JOIN wms_lpns l ON l.id=m.lpn_id
+      WHERE m.custody_id=$1 ORDER BY m.seq DESC LIMIT 50`);
+    return { scope,zones,bins,variants,skus,balances,movements };
+  },'warehouse_snapshot');
+}
+
+module.exports = {
+  list, snapshot,
+  post: (pool,actor,id,input) => execute(pool,actor,id,input,false),
+  // Internal substrate only. Never pass arbitrary HTTP commands to this function.
+  internalMovement: (pool,actor,id,input) => execute(pool,actor,id,input,true),
+};

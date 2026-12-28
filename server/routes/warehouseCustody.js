@@ -1,0 +1,29 @@
+'use strict';
+
+const { Router } = require('express');
+const custody = require('../services/warehouseCustodyService');
+const { rejectImpersonated } = require('../middleware/rejectImpersonated');
+const { requireLogisticsCapability, requireCountryOnFile } = require('../middleware/requireLogisticsAccess');
+
+// Mounted under the authenticated Logistics router, using its existing capability.
+module.exports = function warehouseCustody(pool) {
+  const router = Router();
+  router.use(rejectImpersonated,requireLogisticsCapability('warehouse.manage'),requireCountryOnFile());
+  const handle = (fn) => async (req,res,next) => {
+    res.set('Cache-Control','private, no-store');
+    try {
+      const actor = { userId:req.user.id, country:req.buyerCountry };
+      const data = await fn(pool,actor,req.params.custodyId,req.body);
+      return res.status(data?.replay===false ? 201 : 200).json({ success:true,data });
+    } catch (err) {
+      if (err.code==='42P01' || err.code==='42703') {
+        return res.status(503).json({ code:'wms_pending' });
+      }
+      return next(err);
+    }
+  };
+  router.get('/',handle(custody.list));
+  router.get('/:custodyId',handle(custody.snapshot));
+  router.post('/:custodyId/commands',handle(custody.post));
+  return router;
+};

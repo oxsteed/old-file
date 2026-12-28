@@ -1,0 +1,203 @@
+'use strict';
+// Invoked only by scripts/test-wms-foundation.sh. Real warehouse pages and
+// capability guard. The surrounding shell and login use a synthetic identity.
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const {build}=require('esbuild');
+const {chromium}=require('playwright-core');
+const root=path.resolve(__dirname,'..');
+
+async function mount(app,staff) {
+  const catalog=Object.fromEntries(['en','ar','fr','ht','es'].map(lang=>{
+    const data=JSON.parse(fs.readFileSync(path.join(root,'src/locales/'+lang+'.json'),'utf8'));
+    return [lang,Object.fromEntries(Object.entries(data).filter(([k])=>
+      k.startsWith('logistics') || ['common','adminWarehouseOps'].includes(k)))];
+  }));
+  const bundle=await build({
+    stdin:{resolveDir:root,loader:'jsx',contents:`
+      import React from 'react';
+      import {createRoot} from 'react-dom/client';
+      import {BrowserRouter,Routes,Route} from 'react-router-dom';
+      import i18n from 'i18next';
+      import {initReactI18next} from 'react-i18next';
+      import WarehousingPage from './src/pages/logistics/WarehousingPage';
+      import LogisticsOperatorGuard from './src/components/LogisticsOperatorGuard';
+      import WarehouseOpsDashboard from './src/admin/pages/logistics/WarehouseOpsDashboard';
+      const resources=Object.fromEntries(Object.entries(window.catalog).map(([lang,translation])=>[lang,{translation}]));
+      i18n.use(initReactI18next).init({lng:document.documentElement.lang,resources,interpolation:{escapeValue:false}});
+      function App(){
+        const [,update]=React.useState(0);
+        window.switchUser=who=>{window.viewer=who;update(n=>n+1)};
+        return <BrowserRouter><Routes>
+          <Route path="/logistics/warehousing" element={<WarehousingPage/>}/>
+          <Route path="/logistics/operations/warehouse-ops" element={<LogisticsOperatorGuard><WarehouseOpsDashboard/></LogisticsOperatorGuard>}/>
+        </Routes></BrowserRouter>
+      }
+      createRoot(document.getElementById('root')).render(<App/>);
+    `},
+    bundle:true,write:false,jsx:'automatic',format:'esm',outdir:'fixture',loader:{'.css':'css'},define:{'import.meta.env':'{}'},
+    plugins:[{name:'synthetic',setup(b){
+      const mocks={
+        AuthContext:'export const useAuth=()=>({user:window.viewer});',
+        PageShell:'export default ({children})=>children;',
+        SessionRecoveryPanel:'export default ()=>null;',
+        PageLoadingState:'export default ()=>null;',
+        axios:`import axios from 'axios'; export default axios.create({baseURL:'/api'});`,
+        vortex:'export const getMyBusinesses=()=>{},getMyMembership=()=>{};',
+      };
+      b.onResolve({filter:/^\./},args=>{
+        const key=path.basename(args.path);
+        if(Object.hasOwn(mocks,key))return {path:key,namespace:'mock'};
+      });
+      b.onLoad({filter:/.*/,namespace:'mock'},a=>({contents:mocks[a.path],loader:'jsx',resolveDir:root}));
+    }}],
+  });
+  const js=bundle.outputFiles.find(f=>f.path.endsWith('.js')).text;
+  const css=bundle.outputFiles.find(f=>f.path.endsWith('.css')).text;
+  const base=fs.readFileSync(path.join(root,'src/index.css'),'utf8');
+  app.get('/fixture.js',(req,res)=>res.type('js').send(js));
+  app.get('/api/logistics/allocations',(req,res)=>res.json({total:0,data:[]}));
+  app.get('/api/logistics/warehouses',(req,res)=>res.json({data:[{id:1,name:'Port',country:'HT'}]}));
+  app.get('/api/logistics/dashboard/warehouse-counts',(req,res)=>res.json({counts:{totalWarehouses:1,openReceipts:0,totalAllocations:0,totalDeliveries:0}}));
+  app.get('/logistics/warehousing',(req,res)=>{
+    const lang=Object.hasOwn(catalog,req.query.lang)?req.query.lang:'en';
+    const viewer={id:staff,role:'employee',internal_access_route:'operations',logistics_role:'warehouse_operator'};
+    res.type('html').send(`<!doctype html><html lang="${lang}" dir="${lang==='ar'?'rtl':'ltr'}" class="${req.query.dark?'dark':''}">
+      <head><meta name="viewport" content="width=device-width,initial-scale=1"><style>${base}\n${css}\nbody{margin:0;padding:12px;font-family:system-ui}</style></head>
+      <body><div id="root"></div><script>window.viewer=${JSON.stringify(viewer)};window.catalog=${JSON.stringify({[lang]:catalog[lang]}).replace(/</g,'\\u003c')}</script>
+      <script type="module" src="/fixture.js"></script></body></html>`);
+  });
+  return catalog;
+}
+
+module.exports=async function run({app,staff,merchant,house,unassigned}){
+  const catalog=await mount(app,staff);
+  const server=await new Promise(resolve=>{const s=app.listen(0,'127.0.0.1',()=>resolve(s))});
+  let browser;
+  try {
+    browser=await chromium.launch({channel:'chrome',headless:true});
+    const origin='http://127.0.0.1:'+server.address().port;
+    const page=await browser.newPage({viewport:{width:1366,height:940}});
+    page.setDefaultTimeout(18000);
+    const errors=[];
+    page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
+    let drop=false, attempts=[];
+    await page.route('**/*',async route=>{
+      const req=route.request();
+      if(!req.url().startsWith(origin+'/'))return route.abort();
+      if(req.url().endsWith('/commands')){
+        attempts.push(req.postDataJSON());
+        if(drop){drop=false;const result=await route.fetch();assert.equal(result.status(),201);return route.abort('failed');}
+      }
+      return route.continue();
+    });
+    const desk=page.locator('.wms');
+    const field=n=>desk.locator('[name="'+n+'"]');
+    let t;
+    const click=key=>desk.getByRole('button',{name:t[key],exact:true}).click();
+    const ready=()=>desk.locator('.wms-panel').waitFor();
+    const open=async(lang,width,scope,dark=false)=>{
+      t=catalog[lang].logistics.custody;
+      await page.setViewportSize({width,height:880});
+      await page.goto(origin+'/logistics/warehousing?lang='+lang+(dark?'&dark=1':''));
+      await page.getByRole('link',{name:t.title,exact:true}).click();
+      await page.waitForURL('**/logistics/operations/warehouse-ops');
+      await click('open');
+      await field('assignment').selectOption(scope);
+      await ready();
+    };
+    const saved=async()=>{
+      await desk.getByText(t.saved,{exact:true}).waitFor();
+      await ready();
+    };
+    const layout=async tag=>{
+      const report=await desk.evaluate(el=>({
+        width:document.documentElement.scrollWidth,
+        viewport:innerWidth,
+        over:[...el.querySelectorAll('input,select,button,fieldset,section,details,dl')].filter(n=>n.getBoundingClientRect().right>innerWidth+1||n.getBoundingClientRect().left< -1).map(n=>n.outerHTML.slice(0,80)),
+        text:el.innerText,
+      }));
+      assert.ok(report.width<=report.viewport+1,JSON.stringify(report.over)+' '+tag+' '+report.width);
+      assert.deepEqual(report.over,[]);
+      assert.doesNotMatch(report.text,/logistics\.custody\.|undefined|NaN/);
+      if(process.env.WMS_SCREENSHOTS)await desk.screenshot({path:path.join(process.env.WMS_SCREENSHOTS,tag+'.png')});
+    };
+
+    await open('en',1366,house);
+    await click('locations');
+    await field('zone').fill('WEST');
+    await click('createZone');await saved();
+    await field('zoneId').selectOption({label:'WEST'});
+    for(const [name,v] of Object.entries({aisle:'A',rack:'R',level:'2',bin:'OK1'}))await field(name).fill(v);
+    await field('bucket').selectOption('stock');
+    await click('createBin');await saved();
+    await click('items');
+    for(const [name,v] of Object.entries({sku:'COFFEE',barcode:'001122',lengthMm:'100',widthMm:'120',heightMm:'50',weightG:'250',pack:'CASE',numerator:'12'}))await field(name).fill(v);
+    await field('trackLot').check();
+    await click('createSku');await saved();
+    await click('receive');
+    await field('reference').fill('WEB-1');
+    await field('lpn').fill('BOX-100');
+    await field('container').selectOption('carton');
+    await field('toBin').selectOption({index:1});
+    await field('skuId-0').selectOption({label:'COFFEE · 001122'});
+    await field('uom-0').selectOption('CASE');await field('quantity-0').fill('1.5');
+    await field('lot-0').fill('COF-A');
+    await click('add');
+    await field('skuId-1').selectOption({label:'COFFEE · 001122'});
+    await field('lot-1').fill('COF-B');
+    await layout('desktop-receive');
+    drop=true;await click('post');await click('retry');
+    await desk.getByText(t.replayed,{exact:true}).waitFor();
+    assert.deepEqual(attempts.at(-1),attempts.at(-2));
+    await field('lpnId').selectOption({label:'BOX-100'});
+    await field('reason').selectOption('passed');await field('toBin').selectOption({index:1});
+    await layout('desktop-putaway');await click('move');await saved();
+    await desk.getByText('BOX-100',{exact:false}).first().waitFor();
+    assert.match(await desk.innerText(),/18 EA/);
+    await desk.locator('summary').first().click();
+    await desk.locator('svg rect').first().waitFor({state:'attached'});
+    await layout('desktop-balances');
+    await field('assignment').selectOption(merchant);await ready();
+    assert.doesNotMatch(await desk.innerText(),/COF-A|BOX-100/);
+    await click('activity');await desk.locator('summary').first().click();
+    await layout('desktop-history');
+    for(const [lang,width,dark] of [['fr',390,false],['ht',360,true],['es',390,false],['ar',320,true]]) {
+      await open(lang,width,merchant,dark);
+      await layout(lang+'-inventory');
+      await click('receive');await field('skuId-0').selectOption({label:'TRACK · 000777'});
+      await layout(lang+'-receive');
+      if(lang==='ar'){
+        await field('reference').fill('MOBILE-1');
+        await field('lpn').fill('TOTE-RTL');
+        await field('container').selectOption('tote');
+        await field('toBin').selectOption({index:1});
+        await field('lot-0').fill('LOT-M');
+        await field('serial-0').fill('SN-M');
+        await field('expiry-0').fill('2099-03-31');
+        await click('post');await saved();
+        await field('lpnId').selectOption({label:'TOTE-RTL'});
+        await field('reason').selectOption('damaged');await field('toBin').selectOption({index:1});
+        await layout('ar-inspect');
+        await click('move');await saved();
+        await field('query').fill('SN-M');
+        const held=desk.locator('.wms-record');
+        assert.match(await held.innerText(),/TOTE-RTL/);
+        assert.equal(await held.locator('.wms-badge').innerText(),t.quarantine);
+        assert.deepEqual(await held.locator('dd').allTextContents(),['1 EA','0 EA','0 EA','1 EA']);
+        await layout('ar-held');
+      }
+      await click('items');await layout(lang+'-items');
+      await click('locations');await layout(lang+'-locations');
+      await click('activity');await desk.locator('summary').first().click();await layout(lang+'-history');
+    }
+    await page.evaluate(id=>window.switchUser({id,role:'employee',internal_access_route:'operations',logistics_role:'warehouse_operator'}),unassigned);
+    await desk.getByText(t.open,{exact:true}).waitFor();
+    assert.doesNotMatch(await desk.innerText(),/PALLET1|COF-A|Merchant A/);
+    assert.deepEqual(errors,[]);
+  } finally {
+    if(browser)await browser.close();
+    await new Promise(resolve=>server.close(resolve));
+  }
+};

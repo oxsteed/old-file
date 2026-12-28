@@ -1,0 +1,170 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import JsBarcode from 'jsbarcode';
+import axios from '../../../api/axios';
+import { useFulfillmentRead } from '../../../components/logistics/fulfillmentReads';
+import { Notice, ReadState } from './FulfillmentAdminShared';
+import { Catalog, Field, Inspection, Locations, pathOf, Receiving, useWarehouseText } from './WarehouseCustodyForms';
+import '../../../styles/logistics/WarehouseCustody.css';
+
+const api='/logistics/warehouse-custody';
+const errors=['invalid','quantity','combination','conflict','duplicate','duplicate_line','tracking','expired','changed','policy','scope','pending'];
+const loadAssignments=async()=>{
+  const result=(await axios.get(api)).data?.data;
+  if(!Array.isArray(result))throw Error('Invalid assignments');
+  return result;
+};
+function Label({code}){
+  const ref=useRef(null);
+  useEffect(()=>{
+    JsBarcode(ref.current,code,{format:'CODE128',displayValue:false,height:36,width:2,margin:8});
+  },[code]);
+  return <svg ref={ref} className="wms-barcode" role="img" aria-label={code}/>;
+}
+function Balances({data}){
+  const tx=useWarehouseText();
+  const [query,setQuery]=useState('');
+  const filter=query.trim().toUpperCase();
+  const items=new Map(data.skus.map(s=>[s.id,s]));
+  const bins=new Map(data.bins.map(b=>[b.id,b]));
+  const containers=new Map();
+  for(const line of data.balances){
+    const s=items.get(line.sku_id);
+    if(![line.lpn,s.barcode,s.sku,line.lot,line.serial].some(v=>v?.toUpperCase().includes(filter)))continue;
+    if(!containers.has(line.lpn))containers.set(line.lpn,[]);
+    containers.get(line.lpn).push(line);
+  }
+  return <div className="lx-admin-stack">
+    <Field label="search" name="query" type="search" value={query} optional maxLength={100} onChange={e=>setQuery(e.target.value)}/>
+    {!containers.size&&<p>{filter?tx('noMatches'):tx('empty')}</p>}
+    {[...containers].map(([lpn,lines])=>{
+      const first=lines[0];
+      return <section key={lpn} className="wms-record">
+        <div className="wms-row">
+          <div><h3><bdi>{lpn}</bdi> · {tx(first.container)}</h3>
+            <bdi dir="ltr">{pathOf(bins.get(first.bin_id))}</bdi></div>
+          <span className={'wms-badge wms-'+first.bucket}>{tx(first.bucket)}</span>
+        </div>
+        <details><summary>{tx('label')}</summary><Label code={lpn}/></details>
+        {lines.map(b=>{
+          const s=items.get(b.sku_id);
+          return <div className="wms-item" key={b.line_id}>
+            <strong><bdi>{s.sku} · {s.barcode}</bdi></strong>
+            <div className="lx-t-muted">{[['lot',b.lot],['serial',b.serial],['expiry',b.expires_on]].filter(([,v])=>v)
+              .map(([k,v])=><span key={k}>{tx(k)} <bdi>{v}</bdi> </span>)}</div>
+            <dl className="wms-counts">{['on_hand','reserved','available','quarantine'].map(k=>
+              <div key={k}><dt>{tx(k)}</dt><dd><bdi>{k==='quarantine'?(b.bucket==='quarantine'?b.on_hand:'0'):b[k]} {s.base_uom}</bdi></dd></div>)}</dl>
+          </div>;
+        })}
+      </section>;
+    })}
+  </div>;
+}
+function Activity({data}){
+  const tx=useWarehouseText();
+  const {i18n}=useTranslation();
+  const bins=new Map(data.bins.map(b=>[b.id,pathOf(b)]));
+  return <div className="lx-admin-stack"><p>{tx('recent')}</p>
+    {!data.movements.length&&<p>{tx('empty')}</p>}
+    {data.movements.map(m=><details className="wms-record" key={m.id}>
+      <summary><strong><bdi>{m.lpn}</bdi> · {tx(m.kind)}</strong> · {new Date(m.created_at).toLocaleString(i18n.language)}</summary>
+      <p>{tx(m.reason)} <bdi>{m.receipt_ref}</bdi></p>
+      <p><bdi dir="ltr">{[bins.get(m.source_bin),bins.get(m.destination_bin)].filter(Boolean).join(' → ')}</bdi></p>
+      <p>{tx('event')} <bdi>{m.id}</bdi></p><p>{tx('actor')} <bdi>{m.actor_id}</bdi></p>
+    </details>)}
+  </div>;
+}
+const panels={balances:Balances,receive:Receiving,putaway:Inspection,locations:Locations,items:Catalog,activity:Activity};
+
+function Desk({custodyId,locked,setLocked}){
+  const tx=useWarehouseText();
+  const load=useCallback(async()=>{
+    const data=(await axios.get(api+'/'+custodyId)).data?.data;
+    if(data?.scope?.id!==custodyId || !['zones','bins','skus','variants','balances','movements'].every(k=>Array.isArray(data[k]))) {
+      throw Error('Invalid custody snapshot');
+    }
+    return data;
+  },[custodyId]);
+  const read=useFulfillmentRead(custodyId,load);
+  const [tab,setTab]=useState('balances');
+  const [notice,setNotice]=useState(null);
+  const inFlight=useRef(false);
+  const [uncertain,setUncertain]=useState(null);
+  const [denied,setDenied]=useState(false);
+  const live=useRef(true);
+  useEffect(()=>{ live.current=true;return ()=>{live.current=false;}; },[]);
+  async function submit(command){
+    if(inFlight.current)return;
+    inFlight.current=true;setLocked(true);setNotice(null);
+    try {
+      const result=await axios.post(api+'/'+custodyId+'/commands',command);
+      if(!result.data?.data?.operationId)throw Error('Missing acknowledgment');
+      if(!live.current)return;
+      setUncertain(null);
+      setNotice({kind:'success',key:result.data.data.replay?'replayed':'saved'});
+      if(command.kind==='receive')setTab('putaway');
+      if(command.kind==='putaway')setTab('balances');
+      await read.refresh();
+    } catch(err){
+      if(!live.current)return;
+      const status=err.response?.status;
+      const error=err.response?.data?.code?.replace(/^wms_/,'');
+      if([401,403,404,428].includes(status)){
+        setDenied(true);
+        return;
+      }
+      const ambiguous=!status||status>=500||status===408;
+      setUncertain(ambiguous?command:null);
+      const key=error==='quantity'?'invalidQuantity':errors.includes(error)?error:'invalid';
+      setNotice({kind:'error',key:ambiguous?'unknown':key});
+    } finally {
+      inFlight.current=false;
+      if(live.current)setLocked(false);
+    }
+  }
+  if(denied)return <Notice>{tx('scope')}</Notice>;
+  const Panel=panels[tab];
+  const busy=locked||!!uncertain;
+  return <>
+    <div className="lx-admin-tabs">
+      {Object.keys(panels).map(k=><button key={k} type="button" className="lx-btn-secondary"
+        disabled={busy} aria-pressed={tab===k} onClick={()=>{setNotice(null);setTab(k);}}>{tx(k)}</button>)}
+      <button type="button" className="lx-btn-secondary" disabled={busy} onClick={()=>{setNotice(null);read.refresh();}}>{tx('refresh')}</button>
+    </div>
+    {notice&&<Notice kind={notice.kind}>{tx(notice.key)}</Notice>}
+    {uncertain&&<button type="button" className="lx-btn-primary" disabled={locked} onClick={()=>submit(uncertain)}>{tx('retry')}</button>}
+    <ReadState read={read}>
+      <fieldset className="wms-panel" disabled={busy} aria-busy={locked}>
+        <Panel data={read.data} send={body=>submit({...body,requestId:crypto.randomUUID()})}/>
+      </fieldset>
+    </ReadState>
+  </>;
+}
+
+function SelectDesk({scope}){
+  const tx=useWarehouseText();
+  const [custody,setCustody]=useState('');
+  const [locked,setLocked]=useState(false);
+  const assignments=useFulfillmentRead(scope,loadAssignments);
+  const choices=assignments.data?.map(s=>({id:s.id,label:[s.warehouse_code,s.operator_name,
+    s.owner_kind==='merchant'?s.business_name+' · '+s.business_id:tx('house')].join(' / ')}))||[];
+  return <ReadState read={assignments}>
+    {!choices.length?<p>{tx('unassigned')}</p>:<>
+      <Field name="assignment" choices={choices} disabled={locked} value={custody} onChange={e=>setCustody(e.target.value)}/>
+      {custody&&<>
+        <strong className="wms-scope"><bdi>{choices.find(c=>c.id===custody)?.label}</bdi></strong>
+        <Desk key={custody} custodyId={custody} locked={locked} setLocked={setLocked}/>
+      </>}
+    </>}
+  </ReadState>;
+}
+export default function WarehouseCustody({scope}){
+  const tx=useWarehouseText();
+  const [open,setOpen]=useState(false);
+  return <section className="lx-card lx-admin-section wms" data-track-private>
+    <div className="lx-admin-section-head"><div><h2>{tx('title')}</h2><p className="lx-t-muted">{tx('subtitle')}</p></div>
+      {!open&&<button className="lx-btn-primary" type="button" onClick={()=>setOpen(true)}>{tx('open')}</button>}
+    </div>
+    {open&&<SelectDesk scope={scope}/>}
+  </section>;
+}
