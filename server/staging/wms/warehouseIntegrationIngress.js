@@ -4,7 +4,7 @@
 // parsers, supply the dedicated staging pool and a trusted resolver, and
 // apply the platform's public ingress controls. No operator/user fallback.
 const express = require('express');
-const {receiver,maxBytes} = require('../services/warehouseIntegrations/inbound');
+const {receiver,maxBytes} = require('../../services/warehouseIntegrations/inbound');
 
 module.exports = function integrationIngress(pool,resolve) {
   const router = express.Router();

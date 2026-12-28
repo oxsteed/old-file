@@ -27,7 +27,7 @@ export function Notices({data,send}){
   const choices=data.skus.map(s=>({id:s.id,label:skuLabel(s)+' · '+s.base_uom}));
   return <div className="lx-admin-stack">
     {!data.asns.length&&<p>{tx('noAsn')}</p>}
-    {!!data.asns.length&&<button className="lx-btn-secondary" type="button" onClick={()=>show?requests.refresh():setShow(true)}>
+    {!!data.asns.length&&<button className="lx-btn-secondary" type="button" onClick={()=>show?requests.refresh():setShow(true)} data-track-private>
       {t('logistics.wmsClient.loadWindows')}
     </button>}
     {show&&<ReadState read={requests}>
@@ -64,10 +64,10 @@ export function Notices({data,send}){
           <Field name={'expiry'+i} label="optionalExpiry" type="date" optional/>
         </div>
         {lines.length>1&&<button className="lx-btn-secondary" type="button"
-          onClick={()=>setLines(lines.filter(x=>x!==i))}>{tx('remove')}</button>}
+          onClick={()=>setLines(lines.filter(x=>x!==i))} data-track-private>{tx('remove')}</button>}
       </fieldset>)}
       {lines.length<Math.min(50,choices.length)&&<button className="lx-btn-secondary" type="button"
-        onClick={()=>setLines([...lines,Math.max(...lines)+1])}>{tx('add')}</button>}
+        onClick={()=>setLines([...lines,Math.max(...lines)+1])} data-track-private>{tx('add')}</button>}
     </Action>:<p>{tx('setup')}</p>}
   </div>;
 }

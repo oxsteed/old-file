@@ -87,8 +87,8 @@ function Balances({custodyId,busy}){
           </div>)}
         </section>)}
         {result&&(result.next_after!==null||cursorStack.length>1)&&<div className="lx-admin-pager">
-          <button type="button" className="lx-btn-secondary" onClick={previous} disabled={cursorStack.length===1}>{t('logisticsAdminFulfillment.previousPage')}</button>
-          <button type="button" className="lx-btn-secondary" onClick={next} disabled={result.next_after===null}>{t('logisticsAdminFulfillment.nextPage')}</button>
+          <button type="button" className="lx-btn-secondary" onClick={previous} disabled={cursorStack.length===1} data-track-private>{t('logisticsAdminFulfillment.previousPage')}</button>
+          <button type="button" className="lx-btn-secondary" onClick={next} disabled={result.next_after===null} data-track-private>{t('logisticsAdminFulfillment.nextPage')}</button>
         </div>}
       </fieldset>
     </ReadState>
@@ -184,15 +184,15 @@ function Desk({custodyId,locked,setLocked}){
     <div className="wms-handheld-nav">
       <Field name="floorPanel" label="operation" choices={Object.keys(panels).map(id=>({id,label:tx(id)}))}
         value={tab} disabled={busy} onChange={e=>{if(e.target.value)switchTab(e.target.value);}}/>
-      <button type="button" className="lx-btn-secondary" disabled={busy} onClick={refresh}>{tx('refresh')}</button>
+      <button type="button" className="lx-btn-secondary" disabled={busy} onClick={refresh} data-track-private>{tx('refresh')}</button>
     </div>
     <div className="lx-admin-tabs">
       {Object.keys(panels).map(k=><button key={k} type="button" className="lx-btn-secondary"
-        disabled={busy} aria-pressed={tab===k} onClick={()=>switchTab(k)}>{tx(k)}</button>)}
-      <button type="button" className="lx-btn-secondary" disabled={busy} onClick={refresh}>{tx('refresh')}</button>
+        disabled={busy} aria-pressed={tab===k} onClick={()=>switchTab(k)} data-track-private>{tx(k)}</button>)}
+      <button type="button" className="lx-btn-secondary" disabled={busy} onClick={refresh} data-track-private>{tx('refresh')}</button>
     </div>
     {notice&&<Notice kind={notice.kind}>{tx(notice.key)}</Notice>}
-    {uncertain&&<button type="button" className="lx-btn-primary" disabled={locked} onClick={()=>submit(uncertain)}>{tx('retry')}</button>}
+    {uncertain&&<button type="button" className="lx-btn-primary" disabled={locked} onClick={()=>submit(uncertain)} data-track-private>{tx('retry')}</button>}
     {tab==='balances'?<Balances key={balanceRevision} custodyId={custodyId} busy={busy}/>:narrowTab(tab)?
       <fieldset className="wms-panel" aria-label={tx(tab)} disabled={busy} aria-busy={locked}>
         <Panel key={tab==='outbound'?tab:tab+floorRevision} custodyId={custodyId} revision={floorRevision} send={body=>submit({...body,requestId:crypto.randomUUID()})}/>
@@ -227,7 +227,7 @@ export default function WarehouseCustody({scope}){
   const [open,setOpen]=useState(false);
   return <section className="lx-card lx-admin-section wms" data-track-private>
     <div className="lx-admin-section-head"><div><h2>{tx('title')}</h2><p className="lx-t-muted">{tx('subtitle')}</p></div>
-      {!open&&<button className="lx-btn-primary" type="button" onClick={()=>setOpen(true)}>{tx('open')}</button>}
+      {!open&&<button className="lx-btn-primary" type="button" onClick={()=>setOpen(true)} data-track-private>{tx('open')}</button>}
     </div>
     {open&&<SelectDesk scope={scope}/>}
   </section>;
