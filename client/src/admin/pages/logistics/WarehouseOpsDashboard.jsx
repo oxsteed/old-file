@@ -5,6 +5,7 @@ import {adminListWarehouses,adminListAllocations} from '../../../api/logistics';
 import {actualCount,actualRows,useFulfillmentRead} from '../../../components/logistics/fulfillmentReads';
 import SectionLoadError from '../../../components/SectionLoadError';
 import {ROOT,ScopedAdmin,Header,ReadState,Metrics,Table,PageControls,useRows,useWarehouseCapability,Notice,number} from './FulfillmentAdminShared';
+import WarehouseCustody from './WarehouseCustody';
 const SIZE=10;
 export default function WarehouseOpsDashboard(){return <ScopedAdmin component={WarehouseOps}/>;}
 function WarehouseOps({scope}){
@@ -30,6 +31,7 @@ function WarehouseOps({scope}){
      [tx('stats.deliveries'),actualCount(counts.data?.totalDeliveries)],
    ]}/></ReadState>
    <ReadState read={caps}>{caps.data===false&&<Notice kind="info">{t('logisticsAdminFulfillment.readOnly')}</Notice>}</ReadState>
+   {caps.status==='ready'&&caps.data===true&&<WarehouseCustody scope={scope}/>}
    <section className="lx-card lx-admin-section"><h2>{tx('stats.warehouses')}</h2>
     <ReadState read={warehouses} empty={tx('noWarehouses')}><Table label={tx('title')} headers={[tx('table.warehouse'),tx('table.country'),t('logisticsAdminFulfillment.receiptsNotClosed'),tx('table.pendingAllocations')]}>
       {visible.map(w=><WarehouseLine key={w.id} warehouse={w} scope={scope} locale={i18n.language} canRead={caps.status==='ready'&&caps.data===true}/>)}
