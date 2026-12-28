@@ -2809,6 +2809,16 @@
     "contactHint": true,
     "wildcardHint": true
   },
+  "services/warehouseCustodyService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/warehouseIntegrations/parcelRates.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
   "services/warehouseService.js": {
     "status": "not-contact-reader",
     "contactHint": false,

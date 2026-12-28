@@ -1,0 +1,63 @@
+.dy-room {
+  color: var(--color-text);
+  inline-size: 100%;
+  min-inline-size: 0;
+  max-inline-size: 78rem;
+  margin-inline: auto;
+  overflow-wrap: anywhere;
+}
+.dy-room, .dy-room :is(.dy-main,.dy-day,.dy-change,.dy-group,.dy-section,.dy-editor form,.dy-card) {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  align-content: start;
+  gap: .85rem;
+}
+.dy-room :is(h2,h3,h4,p,fieldset,legend) { margin: 0; }
+.dy-room :is(h2,h3,h4,legend,summary) { font-weight: 650; }
+.dy-room :is(fieldset,legend,label) { min-inline-size: 0; padding: 0; border: 0; }
+.dy-room :is(.dy-grid,.dy-fields) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,16rem),1fr));
+  gap: .85rem;
+  align-items: start;
+}
+.dy-room :is(.dy-fields,.dy-actions,.dy-features,.dy-toolbar) { gap: .6rem; }
+.dy-room :is(.dy-actions,.dy-features,.dy-toolbar) { display: flex; align-items: end; flex-wrap: wrap; }
+.dy-room :is(.dy-change,.dy-column,.dy-editor,.dy-section) {
+  min-inline-size: 0;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  border-radius: var(--logistics-radius,12px);
+  padding: clamp(.7rem,2vw,1.15rem);
+}
+.dy-room .dy-card { padding-block: .8rem; border-block-start: 1px solid var(--color-border); margin-block-start: .6rem; }
+.dy-room :is(input,select,button,summary) {
+  min-block-size: 44px;
+  min-inline-size: 44px;
+  max-inline-size: 100%;
+  font-size: 1rem;
+  white-space: normal;
+  box-sizing: border-box;
+}
+.dy-room :is(button,summary) { cursor: pointer; padding: .55rem .8rem; justify-self: start; }
+.dy-room button:disabled { cursor: default; opacity: .65; }
+.dy-room label { display: grid; gap: .3rem; font-weight: 550; grid-template-columns: minmax(0,1fr); }
+.dy-room .dy-toolbar label { flex: 1 1 12rem; }
+.dy-room :is(input,select) {
+  inline-size: 100%;
+  font-weight: 400;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  padding-inline: .55rem;
+}
+.dy-room .dy-features label { display: flex; align-items: center; min-block-size: 44px; }
+.dy-room .dy-features input { inline-size: 44px; margin: 0; accent-color: var(--color-action); }
+.dy-room :focus-visible { outline: 3px solid var(--color-action); outline-offset: 3px; }
+.dy-room bdi { font-variant-numeric: tabular-nums; }
+.dy-room [role="alert"] { padding: .75rem; border-inline-start: 4px solid var(--color-action); }
+@media (max-width: 420px) {
+  .dy-room button { inline-size: 100%; }
+  .dy-room .dy-editor { padding: .55rem; }
+}
