@@ -1,4 +1,5 @@
 const { userContactRead: contactRead } = require('../security/userContactRead');
+const digestEncryption=require('../security/emailDigestSnapshotEncryption');
 const pool = require('../db');
 const logger = require('../utils/logger');
 const { sendEmail, sendEmailBatch } = require('../utils/email');
@@ -165,26 +166,45 @@ async function processSingleUserDigest(userId, digestType, { prepareOnly = false
     // Get queued notifications
     const notificationsResult = await pool.query(`
       SELECT edq.id,
-             COALESCE(n.type, edq.notification_type) AS type,
-             COALESCE(n.title, edq.title) AS title,
-             COALESCE(n.body, edq.body) AS body,
+             CASE WHEN edq.notification_id IS NULL THEN edq.notification_type ELSE n.type END AS type,
+             ${digestEncryption.contentProjection()},
              COALESCE(n.created_at, edq.queued_at) AS created_at
       FROM email_digest_queue edq
-      LEFT JOIN notifications n ON n.id = edq.notification_id
+      JOIN users u ON u.id = edq.user_id AND u.deleted_at IS NULL
+      JOIN notification_preferences np ON np.user_id = edq.user_id
+      LEFT JOIN notifications n ON n.id = edq.notification_id AND n.user_id = edq.user_id
       WHERE edq.user_id = $1
         AND edq.sent_at IS NULL
+        AND edq.dead_lettered_at IS NULL
+        AND np.email_frequency = $3 AND np.unsubscribe_all = FALSE AND np.email_notifications = TRUE
         AND ($2::bigint IS NULL OR edq.id <= $2)
         AND (n.id IS NOT NULL OR edq.notification_id IS NULL)
+        AND NOT EXISTS (
+          SELECT 1 FROM notification_type_opt_outs o
+           WHERE o.user_id = edq.user_id AND o.channel = 'email'
+             AND (o.notification_type = edq.notification_type OR o.notification_type = n.type)
+        )
       ORDER BY edq.id ASC
       LIMIT 50
-    `, [userId, highWater]);
+    `, [userId, highWater, digestType]);
 
     if (!notificationsResult.rows.length) {
       logger.debug('No pending notifications for user', { userId });
       return true;
     }
 
-    const notifications = notificationsResult.rows;
+    const notifications = [];
+    for (const row of notificationsResult.rows) {
+      try {
+        notifications.push(digestEncryption.present(row,userId));
+      } catch {
+        // Strict snapshot failures never deliver a partial or plaintext
+        // digest. Only the exact scoped broken row counts toward the
+        // existing retry/dead-letter budget.
+        await recordDigestDeliveryAttempt(pool,[row.id],false);
+        return false;
+      }
+    }
 
     // Build and deliver through the shared Resend path. The key is stable for
     // one user/frequency/window, so a scheduler retry cannot duplicate it.

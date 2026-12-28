@@ -1,4 +1,5 @@
 'use strict';
+const compensation = require('../../security/careerOfferCompensation');
 const {userContactRead: contactRead}=require('../../security/userContactRead');
 
 // The onboarding run (careers spec §4.6, §6.8): accepting an offer turns
@@ -57,13 +58,14 @@ async function startRun(db, { app, offer }) {
 
 async function loadContext(db, runId) {
   const { rows: [ctx] } = await db.query(
-    `SELECT r.*, of.id AS offer_id, of.team_role, of.job_role_code, of.pay_cents, of.pay_period, of.location_id,
+    `SELECT r.*, of.id AS offer_id, of.team_role, of.job_role_code, ${compensation.mode.strictRead ? `of.application_id AS compensation_application_id, ${compensation.shadowProjection}` : 'of.pay_cents'}, of.pay_period, of.location_id,
             of.first_shift, of.employer_model, of.start_date, of.created_by AS offer_created_by, of.title AS offer_title,
             a.opening_id, o.path_stage, o.required_credentials, o.title AS opening_title, o.country_code, o.region, o.city,
             b.user_id AS owner_id, b.business_name, ${contactRead.encrypted ? '' : 'u.email, '}u.first_name, u.last_name,
             fr.id AS restaurant_id, l.name AS location_name, l.address_state AS location_state, l.address_country AS location_country
        FROM career_onboarding_runs r
        JOIN career_offers of ON of.id = r.offer_id
+       ${compensation.mode.join('of')}
        JOIN career_applications a ON a.id = r.application_id
        JOIN career_openings o ON o.id = a.opening_id
        JOIN businesses b ON b.id = r.business_id
@@ -100,6 +102,10 @@ const handlers = {
     const actor = { id: ctx.offer_created_by };
     const access = await resolveHiringAccess(actor, ctx.business_id, { db });
     if (!access || !access.canHire) throw stepError('acting_user_lost_access', 'The person who made this offer can no longer hire at this business');
+    if (compensation.mode.strictRead && compensation.exactId(ctx.application_id)!==compensation.exactId(ctx.compensation_application_id)) {
+      throw stepError('offer_compensation_unavailable','Offer compensation unavailable');
+    }
+    const currentPay = compensation.mode.strictRead ? compensation.readStrict({...ctx,id:ctx.offer_id,application_id:ctx.compensation_application_id}).pay_cents : ctx.pay_cents;
     const result = await teamMembership.activateHireMembership(db, {
       businessId: ctx.business_id,
       ownerId: ctx.owner_id,
@@ -108,7 +114,7 @@ const handlers = {
       role: ctx.team_role || 'employee',
       actorRole: access.isOwner ? null : access.role,
       jobRole: ctx.job_role_code,
-      payRateCents: MEMBER_PERIOD[ctx.pay_period] ? Number(ctx.pay_cents) : null,
+      payRateCents: MEMBER_PERIOD[ctx.pay_period] ? Number(currentPay) : null,
       payRatePeriod: MEMBER_PERIOD[ctx.pay_period] || null,
       employmentBasis: employmentBasisFor(ctx.path_stage),
       careerOfferId: ctx.offer_id,

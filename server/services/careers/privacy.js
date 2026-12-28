@@ -1,4 +1,5 @@
 'use strict';
+const compensation = require('../../security/careerOfferCompensation');
 
 // Careers data in the privacy export and account erasure (careers spec
 // §12.6, fixes C-11). Applications keep their de-identified stage history
@@ -44,7 +45,11 @@ async function exportData(conn, userId) {
       applications,
       application_events: await byApp('SELECT application_id, from_stage, to_stage, reason_code, created_at FROM career_application_events WHERE application_id = ANY($1::bigint[]) ORDER BY id'),
       interviews: await byApp('SELECT application_id, scheduled_at, timezone, mode, location, status FROM career_interviews WHERE application_id = ANY($1::bigint[])'),
-      offers: await byApp(
+      offers: compensation.mode.strictRead ? (await byApp(
+        `SELECT of.id,of.application_id,of.title,of.pay_period,of.currency_code,of.start_date,of.expires_at,of.status,of.conditions,
+                of.employer_model,of.first_shift,of.created_at,of.decided_at,${compensation.snapshotProjection('of')},${compensation.shadowProjection}
+           FROM career_offers of ${compensation.join('of')} WHERE of.application_id = ANY($1::bigint[]) AND of.status <> 'awaiting_approval'`
+      )).map(row=>{const result=compensation.hydrate(row,{kind:'snapshot'});delete result.id;return result;}) : await byApp(
         `SELECT application_id, title, pay_cents, pay_period, currency_code, start_date, expires_at, status, conditions,
                 employer_model, first_shift, accepted_terms_snapshot, created_at, decided_at
            FROM career_offers WHERE application_id = ANY($1::bigint[]) AND status <> 'awaiting_approval'`

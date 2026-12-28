@@ -1,3 +1,4 @@
+const digestEncryption=require('../security/emailDigestSnapshotEncryption');
 const { userContactRead: contactRead, stripUserContactMetadata } = require('../security/userContactRead');
 const db                = require('../db');
 const crypto            = require('crypto');
@@ -774,17 +775,14 @@ exports.sendNotification = async ({
         // one, fall back to realtime email rather than dropping it.
         if (deliveryKey) {
           try {
-            await db.query(
-              `INSERT INTO email_digest_queue
-                 (user_id, notification_id, digest_type, notification_type, title, body, delivery_key)
-               VALUES ($1, NULL, $2, $3, $4, $5, $6)
-               ON CONFLICT (delivery_key) WHERE delivery_key IS NOT NULL DO NOTHING`,
+            await digestEncryption.insertSnapshot(db,
               [userId, emailFrequency, type, finalTitle || type, finalBody || '', deliveryKey]
             );
             emailQueued = true;
             sendRealtimeEmail = false;
             logger.debug('[Notification] email-only entry queued for digest', { userId, type, emailFrequency });
           } catch (queueErr) {
+            if (digestEncryption.STAGE_EMAIL_DIGEST_SNAPSHOTS) throw new Error('Email digest snapshot is unavailable');
             logger.warn('[Notification] email-only digest queue insert failed; sending realtime', {
               userId, type, error: queueErr.message,
             });

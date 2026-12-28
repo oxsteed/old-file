@@ -115,6 +115,10 @@ const OVERRIDES = {
   'public.restaurant_pay_run_lines.hourly_wage_cents_encrypted': ['S2', 'encrypted', 'Payroll DEK v2 row-id-bound wage snapshot; authenticated null sentinel; staged dual-write, legacy wage remains debt until independently verified cutover.'],
   'public.property_vendors.license_number_present': ['O1', 'plaintext-justified', 'Nullable operational coverage/presence marker for authenticated vendor license; contains no license value'],
   'public.property_vendors.license_number': ['S2', 'plaintext-debt', 'phase2-identity-tax: dual-write bridge; license_number_encrypted is row-bound identity ciphertext; legacy remains until operator coverage proof and separate drop'],
+  // Private individualized offer amounts; original mirrors and JSONB debt retained.
+  'public.career_offer_compensation_private.compensation_encrypted': ['S2', 'encrypted', 'Staged authenticated exact nullable NUMERIC(12,2) offer compensation, payroll purpose, application/offer binding'],
+  'public.career_offer_compensation_private.pay_cents_encrypted': ['S2', 'encrypted', 'Staged authenticated exact nullable BIGINT individual offer pay, dedicated payroll rotation'],
+  'public.career_offer_compensation_private.snapshot_pay_encrypted': ['S2', 'encrypted', 'Staged authenticated accepted-terms pay key including absent and null states; original snapshot remains JSONB debt'],
   // Staged restaurant support message family; dedicated composite-row AAD
   // and owner-only proof/rotation. Legacy body columns remain named debt.
   'public.restaurant_support_case_messages.message_encrypted': ['S2', 'encrypted', 'V2 messaging DEK with composite authenticated row/case/visibility binding; staged writer, dedicated rotation'],
@@ -268,6 +272,15 @@ const OVERRIDES = {
   'public.scheduled_message_content_envelopes.content_encrypted': ['S2', 'encrypted', 'Staged v2 messaging DEK ciphertext bound to scheduled row, conversation, sender and client key. Original scheduled body remains plaintext debt until verified cutover.'],
   'public.scheduled_message_content_envelopes.encryption_version': ['O1', 'plaintext-justified', 'Operational envelope version; no user content.'],
   'public.scheduled_message_content_envelopes.updated_at': ['O1', 'plaintext-justified', 'Operational envelope lifecycle timestamp for verification/rotation.'],
+  'public.message_notification_outbox_envelopes.outbox_id': ['O1', 'plaintext-justified', 'Immutable outbox identity/FK for row-bound authenticated snapshot and cascade erasure.'],
+  'public.message_notification_outbox_envelopes.payload_encrypted': ['S2', 'encrypted', 'Staged JSONB containing only v2 explicit messaging DEK envelopes for exact queued body and senderName paths; bound to row/message/conversation/recipient and path. Original payload remains plaintext debt.'],
+  'public.message_notification_outbox_envelopes.encryption_version': ['O1', 'plaintext-justified', 'Operational envelope version; no user content.'],
+  'public.message_notification_outbox_envelopes.updated_at': ['O1', 'plaintext-justified', 'Operational envelope lifecycle timestamp for verification/rotation.'],
+  'public.email_digest_snapshot_envelopes.queue_id': ['O1', 'plaintext-justified', 'Exact standalone digest queue row identity/FK for authenticated snapshot and cascade erasure.'],
+  'public.email_digest_snapshot_envelopes.title_encrypted': ['S2', 'encrypted', 'Staged explicit messaging DEK v2 title snapshot; AAD binds queue row, recipient, type and delivery key. Original title remains plaintext debt.'],
+  'public.email_digest_snapshot_envelopes.body_encrypted': ['S2', 'encrypted', 'Staged explicit messaging DEK v2 exact nullable body snapshot; same row/recipient/type/key scope but distinct field AAD. Original body remains plaintext debt.'],
+  'public.email_digest_snapshot_envelopes.encryption_version': ['O1', 'plaintext-justified', 'Operational envelope version; no user content.'],
+  'public.email_digest_snapshot_envelopes.updated_at': ['O1', 'plaintext-justified', 'Operational envelope lifecycle timestamp for verification/rotation.'],
   // Booking/chat/contact slice (D-2860..D-2862): shown once at
   // issuance/replacement/renewal/delivery or replaced by authenticated
   // access; writers store only the v1 hash, legacy plaintext dual-reads
