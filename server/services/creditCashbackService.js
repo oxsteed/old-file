@@ -109,11 +109,21 @@ function capForCurrency({ scalarValue = null, mapValue = null, currencyCode }) {
   return Math.floor(scalar / (10 ** (-shift)));
 }
 
-async function getConfig(client = pool) {
-  const { rows } = await client.query('SELECT key, value FROM credit_cashback_config').catch(() => ({ rows: [] }));
-  const cfg = { ...DEFAULTS };
-  for (const r of rows) cfg[r.key] = r.value;
-  return cfg;
+async function getConfig(client = pool, { lockForConfirmation = false } = {}) {
+  // The migration seeds the master switch. A missing row is not a decision
+  // to enable, or to record a permanent zero reward for a transient outage.
+  const sql = 'SELECT key, value FROM credit_cashback_config';
+  let rows;
+  try {
+    ({ rows } = await client.query(lockForConfirmation ? sql + ' ORDER BY key FOR SHARE' : sql));
+  } catch {
+    fail('Station and cashback settings are unavailable', 'bonus_config_unavailable', 503);
+  }
+  const stored = Object.fromEntries(rows.map(r => [r.key, r.value]));
+  if (typeof stored.enabled !== 'boolean') {
+    fail('Station and cashback settings are unavailable', 'bonus_config_unavailable', 503);
+  }
+  return { ...DEFAULTS, ...stored };
 }
 const CONFIG_RANGES = {
   headline_rate_bps: [0, 10000], commission_cap_fraction_bps: [0, 10000],
@@ -181,8 +191,8 @@ function validateConfigValue(key, value) {
     if (value !== null && Number.isNaN(Date.parse(value))) fail('station_haiti_launch_until invalid', 'bonus_config_invalid');
   }
 }
-async function assertEnabled(client = pool) {
-  const cfg = await getConfig(client);
+async function assertEnabled(client = pool, options) {
+  const cfg = await getConfig(client, options);
   if (!cfg.enabled) fail('OxSteed Credit cashback and Stations are paused', 'bonus_disabled', 503);
   return cfg;
 }

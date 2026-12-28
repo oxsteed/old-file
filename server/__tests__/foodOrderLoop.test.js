@@ -205,12 +205,12 @@ describe('food order loop E2E (F7)', () => {
           modifier_groups: [],
         }],
       })
-      .mockResolvedValueOnce({ rows: [{ id: 1 }] })
-      .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({ rows: [] }) // F-19 tax rules
-      .mockResolvedValueOnce({ rows: [] }) // bonus tender config (slice D quote)
+      .mockResolvedValueOnce({ rows: [{ key: 'enabled', value: true }] }) // bonus tender config
       .mockResolvedValueOnce({ rows: [{ vested: 0, pending: 0 }] }) // bonus balance lots
       .mockResolvedValueOnce({ rows: [] }) // bonus account
+      .mockResolvedValueOnce({ rows: [{ id: RESTAURANT_ID }] }) // restaurant lock
+      .mockResolvedValueOnce({ rows: [] }) // no existing order
       .mockResolvedValueOnce({ rows: [{ last_queue_number: 7 }] })
       .mockResolvedValueOnce({ rows: [createdOrder] })
       .mockResolvedValueOnce({ rows: [{ id: 501 }] })

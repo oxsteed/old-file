@@ -417,11 +417,20 @@ function sanitizeConfig(raw) {
   return cfg;
 }
 async function getConfig(client = pool) {
-  const { rows } = await client.query(
-    'SELECT key, value FROM logistics_parcel_config').catch(() => ({ rows: [] }));
-  const raw = {};
-  for (const r of rows) raw[r.key] = r.value;
-  return sanitizeConfig(raw);
+  let rows;
+  try {
+    ({ rows } = await client.query('SELECT key, value FROM logistics_parcel_config'));
+  } catch {
+    fail('Parcel settings are unavailable', 'parcel_config_unavailable', 503);
+  }
+  const raw = Object.fromEntries(rows.map(r => [r.key, r.value]));
+  const cfg = sanitizeConfig(raw);
+  // New bookings and quotes need explicit switches. Keep existing custody
+  // and admin repair paths readable when just one lane has no decision.
+  for (const [key, value] of Object.entries(DEFAULTS)) {
+    if (typeof value === 'boolean') cfg[key] = raw[key] === true;
+  }
+  return cfg;
 }
 function assertServiceEnabled(cfg, serviceType) {
   if (!cfg.enabled) fail('OxSteed Logistics is paused', 'parcel_disabled', 503);
