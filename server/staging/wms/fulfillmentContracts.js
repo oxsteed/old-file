@@ -4,6 +4,7 @@
 // and a Station. They validate evidence only. They do not reserve stock,
 // mutate an order, issue a pickup code or release a parcel.
 const AppError = require('../../utils/appError');
+const { assertUsdCheckoutCurrency } = require('../../services/marketplaceCheckoutCurrency');
 
 const UUID = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
 const INTEGER = /^(0|[1-9]\d{0,18})$/;
@@ -110,4 +111,29 @@ function assistedStationPreflight(input) {
     canRequestPickupCode: true });
 }
 
-module.exports = { assignOrderLines, assistedStationPreflight };
+function reconcileMerchantSettlement(input) {
+  const fields = ['currency', 'orderStatus', 'chargeStatus', 'fulfillmentStatus', 'settlementStatus',
+    'grossMinor', 'taxMinor', 'platformFeeMinor', 'transportFeeMinor', 'storageFeeMinor',
+    'refundMinor', 'expectedSellerNetMinor', 'postedSellerNetMinor'];
+  if (!input || typeof input !== 'object' || Array.isArray(input)
+      || Object.keys(input).length !== fields.length || !fields.every(key => Object.hasOwn(input, key))) {
+    fail('request');
+  }
+  assertUsdCheckoutCurrency(input.currency);
+  const values = Object.fromEntries(fields.slice(5).map(key => [key, BigInt(amount(input[key]))]));
+  const deductions = values.taxMinor + values.platformFeeMinor + values.transportFeeMinor
+    + values.storageFeeMinor + values.refundMinor;
+  if (deductions > values.grossMinor) fail('settlement_amount', 409);
+  const calculated = values.grossMinor - deductions;
+  const issues = [];
+  if (!['paid', 'completed'].includes(input.orderStatus)) issues.push('order_unpaid');
+  if (input.chargeStatus !== 'succeeded') issues.push('charge_unconfirmed');
+  if (input.fulfillmentStatus !== 'delivered') issues.push('fulfillment_unconfirmed');
+  if (input.settlementStatus !== 'posted') issues.push('settlement_unposted');
+  if (BigInt(input.expectedSellerNetMinor) !== calculated) issues.push('expected_net_mismatch');
+  if (BigInt(input.postedSellerNetMinor) !== calculated) issues.push('posted_net_mismatch');
+  return Object.freeze({ currency: 'USD', calculatedSellerNetMinor: calculated.toString(),
+    reconciled: issues.length === 0, issues: Object.freeze(issues), evidenceOnly: true });
+}
+
+module.exports = { assignOrderLines, assistedStationPreflight, reconcileMerchantSettlement };

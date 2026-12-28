@@ -102,6 +102,8 @@ The same module provides an assisted Station preflight for a parcel already at i
 
 The contract tests now pass 6/6. This batch still has no route, migration, stock write, checkout mutation, pickup-code issuance or parcel release. Durable work must bind the selected site to the order and WMS package, persist the private assisted session with timeout and revocation, and reconcile the resulting custody event against payment and merchant settlement.
 
+The same contract module includes an evidence-only seller-net reconciliation. It computes gross minus tax, platform, transport, storage and refund amounts in exact minor units. It remains open for an unpaid order, unconfirmed charge, undelivered fulfillment, unposted settlement or any net mismatch. It accepts the existing USD-only retail rule and performs no wallet, provider, payout or statement write.
+
 ## Verification after Wave 19
 
 Rebased the isolated feature branch onto [f8d645ddf](https://github.com/oxsteed/old-file/commit/f8d645ddff299ab381d9ab198c5bdec526fcb332). Wave 19 changed no client files or files in this patch.
