@@ -4,6 +4,7 @@
 // session list is meaningful. Never throws: losing context must not break login.
 const crypto = require('crypto');
 const logger = require('./logger');
+const { writeContext } = require('../security/sessionDeviceContextEncryption');
 const { REFRESH_COOKIE_NAME } = require('./authCookies');
 
 function hashRefreshToken(token) {
@@ -21,14 +22,7 @@ function clientUserAgent(req) {
 
 async function recordSessionContext(db, hashedRefresh, req) {
   try {
-    await db.query(
-      `UPDATE sessions
-          SET last_used_at = NOW(),
-              ip_address = COALESCE($2, ip_address),
-              user_agent = COALESCE($3, user_agent)
-        WHERE refresh_token = $1`,
-      [hashedRefresh, req?.ip ? String(req.ip).slice(0, 64) : null, clientUserAgent(req)]
-    );
+    await writeContext(db,hashedRefresh,req?.ip ? String(req.ip).slice(0,64) : null,clientUserAgent(req));
   } catch (err) {
     logger.warn('Failed to record session context', { error: err.message });
   }

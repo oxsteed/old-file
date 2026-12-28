@@ -8,6 +8,7 @@ const ctrl = require('../controllers/adminLenderController');
 
 const router = express.Router();
 
+router.get('/commitments/:commitmentId/proof', authenticate, requireAdmin, requirePermission('review_lender_participation'), require('../services/lender/proofDownloadService').downloadProof);
 router.get('/oversight', authenticate, requireAdmin, requirePermission('review_lender_participation'), ctrl.getOversight);
 router.get('/audit', authenticate, requireAdmin, requirePermission('review_lender_participation'), ctrl.listAudit);
 router.get('/payout-sweep-failures', authenticate, requireAdmin, requirePermission('review_lender_participation'), ctrl.listPayoutSweepFailures);

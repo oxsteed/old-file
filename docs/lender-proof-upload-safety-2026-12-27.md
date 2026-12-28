@@ -1,0 +1,7 @@
+# Lender proof upload transaction safety
+
+The local source family is lender_commitments.proof_storage_key, not credit dispute evidence or food wallet proof. Existing lender participation/Didit/money middleware, reserved proof-only status, proof reference, scan/type/size rules, and reserved→awaiting_proof_review transition are unchanged. No payment, ledger, review, or retention policy changes.
+
+Previously the newly uploaded key was directly deleted even when PostgreSQL committed but returned an ambiguous response. The old key was also directly deleted using an unlocked snapshot. Now the exact generated key is durably queued before put; the same live reservation and commitment are locked in a transaction, owner/status/method are rechecked, and only the prior actual locked reference is queued after the update. A failed queue operation rolls back the mutation. Unknown outcomes refresh only the same staging reason, never delete immediately. The existing cleanup worker fences this prefix and protects exact retained references in any commitment status, including another commitment that still points to the previous key.
+
+Synthetic disposable PostgreSQL tests (mock storage) cover lost commit acknowledgement, rollback, replay, wrong owner, status change during upload, retained shared old pointer, and unreferenced delayed removal. No real data/storage/provider or production action. No historical source sweep.

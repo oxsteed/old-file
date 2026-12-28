@@ -162,7 +162,7 @@ async function fundRaise(req, res, next) {
     }
     // Terminal commitments, closed raises and expired funding windows can
     // be replayed as recorded, without opening another payment lifecycle.
-    res.status(201).json({ commitment, payment });
+    res.status(201).json({ commitment:require('../services/lender/proofUploadService').presentCommitment(commitment), payment });
   } catch (err) { next(err); }
 }
 
@@ -176,7 +176,7 @@ async function submitProofFunding(req, res, next) {
       file: req.file,
       proofReference: proofReference || null,
     });
-    res.json({ commitment });
+    res.json({ commitment:proofUpload.presentCommitment(commitment) });
   } catch (err) { next(err); }
 }
 

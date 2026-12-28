@@ -17,6 +17,7 @@ const supportEncryption = require('../security/restaurantSupportAttachmentEncryp
 const {isCareerResumeQueue,resumeReferenced}=require('./careers/resumeReferences');
 const resumeEncryption=require('../security/careerResumeEncryption');
 
+const lenderProofEncryption=require('../security/lenderProofUploadEncryption');
 const MAX_ATTEMPTS = 8;
 
 // The drain runs by default: the queue only ever holds objects an explicit
@@ -173,6 +174,10 @@ async function stillReferenced(key, client = db) {
     const {rows}=await client.query('SELECT 1 FROM franchise_application_documents WHERE storage_key=$1 OR encrypted_storage_key=$1 LIMIT 1',[key]);
     if(rows.length)return true;
   }
+  if ((key.startsWith('lender-payment-proofs/') || key.startsWith('private/encrypted-lender-proofs/'))) {
+    const { rows } = await client.query('SELECT 1 FROM lender_commitments WHERE proof_storage_key=$1 OR proof_encrypted_storage_key=$1 LIMIT 1', [key]);
+    if (rows.length) return true;
+  }
   // Both the retained original and encrypted shadow are private evidence.
   // The same locked cleanup transaction checks all durable references.
   if (isCreditEvidenceKey(key)) {
@@ -254,7 +259,7 @@ async function processStorageDeletionQueue({ limit = 100 } = {}) {
   let deleted = 0; let kept = 0; let failed = 0;
   for (const row of rows) {
     try {
-      if (row.storage_key.startsWith('restaurant-support-cases/') || row.storage_key.startsWith('private/encrypted-restaurant-support-attachments/') || isCreditEvidenceKey(row.storage_key) || isStaffReservationKey(row.storage_key) || isCareerResumeQueue(row.storage_key,row.reason) || resumeEncryption.isShadowKey(row.storage_key) || isAccessAttachmentKey(row.storage_key) || isFoodWalletProofKey(row.storage_key) || isFranchiseDocumentKey(row.storage_key)) {
+      if (row.storage_key.startsWith('restaurant-support-cases/') || row.storage_key.startsWith('private/encrypted-restaurant-support-attachments/') || row.storage_key.startsWith('lender-payment-proofs/') || row.storage_key.startsWith('private/encrypted-lender-proofs/') || isCreditEvidenceKey(row.storage_key) || isStaffReservationKey(row.storage_key) || isCareerResumeQueue(row.storage_key,row.reason) || resumeEncryption.isShadowKey(row.storage_key) || isAccessAttachmentKey(row.storage_key) || isFoodWalletProofKey(row.storage_key) || isFranchiseDocumentKey(row.storage_key)) {
         const outcome = await processFencedUploadReservation(row);
         if (outcome === 'kept') kept += 1;
         if (outcome === 'deleted') deleted += 1;
@@ -448,6 +453,27 @@ async function sweepFranchiseDocumentShadows({limit=10,cursor=null}={}){
 // Exactly two reserved evidence namespaces. Shadow paging may run as
 // part of the staged worker; original paging is explicit owner-only and
 // never scheduled. Only queue aged exact-shape unreferenced objects.
+async function sweepLenderProofShadows({limit=10,cursor=null}={}){
+  const result={scanned:0,queued:0,nextCursor:cursor,failed:false};
+  if(!lenderProofEncryption.STAGE_LENDER_PROOF||!cleanupEnabled())return {...result,skipped:true};
+  if(!Number.isSafeInteger(limit)||limit<1||limit>10)return {...result,failed:true};
+  try{
+    const page=await storage.listLenderProofShadowPage({limit,cursor});
+    const oldest=Date.now()-24*60*60*1000;
+    for(const object of page.objects){
+      result.scanned++;
+      const key=object.key,modified=object.lastModified?.getTime?.();
+      if(!lenderProofEncryption.isShadowKey(key)||!Number.isFinite(modified)||modified>oldest)continue;
+      const {rows}=await db.query('SELECT 1 FROM storage_deletion_queue WHERE storage_key=$1 AND deleted_at IS NULL LIMIT 1',[key]);
+      if(rows.length||await stillReferenced(key))continue;
+      if(!await enqueueStorageDeletion(key,'lender-proof-shadow-orphan',{graceHours:168}))throw Error('shadow queue unavailable');
+      result.queued++;
+    }
+    result.nextCursor=page.nextCursor;
+  }catch(error){result.failed=true;logger.warn('[storageCleanup] lender proof shadow sweep failed',{code:error.code||'storage_unavailable'});}
+  return result;
+}
+
 async function sweepEncryptedCreditEvidenceShadows(options = {}) {
   return sweepCreditEvidenceOrphans(false,options);
 }
@@ -539,4 +565,4 @@ async function sweepOrphanedProfileMedia({ limit = 500, graceHours = 168 } = {})
   return { scanned, queued };
 }
 
-module.exports = { sweepFranchiseDocumentShadows, sweepFoodWalletProofShadows, sweepAccessAttachmentShadows, sweepEncryptedStaffShadows, sweepEncryptedSupportAttachmentShadows, sweepEncryptedCreditEvidenceShadows, sweepCreditEvidenceSourceOrphans, enqueueStorageDeletion, refreshStagedUploadReservation, processStorageDeletionQueue, sweepOrphanedProfileMedia, cleanupEnabled, resolveKey, MAX_ATTEMPTS };
+module.exports = { sweepLenderProofShadows, sweepFranchiseDocumentShadows, sweepFoodWalletProofShadows, sweepAccessAttachmentShadows, sweepEncryptedStaffShadows, sweepEncryptedSupportAttachmentShadows, sweepEncryptedCreditEvidenceShadows, sweepCreditEvidenceSourceOrphans, enqueueStorageDeletion, refreshStagedUploadReservation, processStorageDeletionQueue, sweepOrphanedProfileMedia, cleanupEnabled, resolveKey, MAX_ATTEMPTS };

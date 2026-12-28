@@ -27,6 +27,8 @@ const { withTransaction } = require('../../utils/transaction');
 const { normalizeName, nameSimilarity, jaroWinkler, tokens } = require('./nameMatching');
 const parsers = require('./sanctions/parsers');
 const { insertComplianceAudit } = require('./audit');
+const matchBirthDates=require('../../security/sanctionsMatchBirthDatesEncryption');
+const matchBirthDatesActivation=require('../../security/sanctionsMatchBirthDatesActivation');
 // SSRF-safe fetcher (spec 13.3): HTTPS only, no credentials, no
 // non-default port, every DNS answer must be globally routable with the
 // address pinned against rebind, redirects re-validated per hop.
@@ -432,12 +434,8 @@ async function recordScreeningEvidence(client, screening, { subjectType, subject
     [screening.id, JSON.stringify(evidence.versions || []), (evidence.names || []).join(' | ').slice(0, 1000) || null, evidence.topScore || 0, triggerReason]
   );
   for (const m of evidence.matches || []) {
-    await client.query(
-      `INSERT INTO credit_sanctions_screening_matches
-         (screening_id, source_id, version_id, entry_id, external_id, query_name, matched_name, score, entry_type, programs, countries, birth_dates)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
-      [screening.id, m.sourceId, m.versionId, m.entryId, m.externalId, m.queryName, m.matchedName, m.score, m.entryType, m.programs, m.countries, m.birthDates]
-    );
+    await matchBirthDates.recordMatch(client,
+      [screening.id, m.sourceId, m.versionId, m.entryId, m.externalId, m.queryName, m.matchedName, m.score, m.entryType, m.programs, m.countries, m.birthDates]);
   }
   for (const name of evidence.names || []) {
     await client.query(
@@ -728,6 +726,12 @@ async function listSources(client = pool) {
 }
 
 async function listScreeningMatches(client, screeningId) {
+  if(matchBirthDatesActivation.strictRead){
+    const {rows}=await client.query(`SELECT ${matchBirthDates.LIST_FIELDS},${matchBirthDates.SHADOW}
+      FROM credit_sanctions_screening_matches m ${matchBirthDates.JOIN}
+      WHERE m.screening_id = $1 ORDER BY m.score DESC`,[screeningId]);
+    return matchBirthDates.hydrate(rows,screeningId);
+  }
   const { rows } = await client.query(
     'SELECT * FROM credit_sanctions_screening_matches WHERE screening_id = $1 ORDER BY score DESC', [screeningId]
   );
@@ -754,10 +758,12 @@ async function getScreeningMatchDetails(client, screeningId) {
     `SELECT m.id::text AS id, m.source_id, src.display_name AS source_name, src.authority AS source_authority,
             m.version_id, v.sha256 AS version_sha256, v.published_at AS version_published_at, v.fetched_at AS version_fetched_at,
             v.status AS version_status, m.entry_id::text AS entry_id, m.external_id, m.query_name, m.matched_name,
-            m.score::text AS score, m.entry_type, m.programs, m.countries, m.birth_dates, m.created_at,
+            m.score::text AS score, m.entry_type, m.programs, m.countries,
+            ${matchBirthDatesActivation.strictRead?`m.screening_id AS "__screening_id",${matchBirthDates.SHADOW}`:'m.birth_dates'}, m.created_at,
             e.primary_name,
             nm.is_primary AS matched_primary, nm.strength AS matched_strength
        FROM credit_sanctions_screening_matches m
+       ${matchBirthDatesActivation.strictRead?matchBirthDates.JOIN:''}
        LEFT JOIN credit_sanctions_list_sources src ON src.id = m.source_id
        LEFT JOIN credit_sanctions_list_versions v ON v.id = m.version_id
        LEFT JOIN credit_sanctions_list_entries e ON e.id = m.entry_id
@@ -770,7 +776,8 @@ async function getScreeningMatchDetails(client, screeningId) {
       ORDER BY m.score DESC, m.id`,
     [screeningId]
   );
-  const matches = rows.map((r) => {
+  const evidenceRows=matchBirthDatesActivation.strictRead?matchBirthDates.hydrate(rows,screeningId,{detail:true}):rows;
+  const matches = evidenceRows.map((r) => {
     const matchedFields = [];
     if (r.matched_primary === true || (r.primary_name && r.primary_name === r.matched_name)) matchedFields.push('primary_name');
     else matchedFields.push('alias');

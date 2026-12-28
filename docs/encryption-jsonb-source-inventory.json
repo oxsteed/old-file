@@ -1,7 +1,7 @@
 {
-  "generatedFromCommit": "9ede7f7fe57b9992724cb646f6b83b4616d3f508",
+  "generatedFromCommit": "ac0d7764aa015640206e0179d0c3e08cb14a17a9",
   "scope": "Static server source only; no production data. Table and column co-occurrence is deliberately conservative, not proven SQL read/write. Table-only SQL can include wildcard or dynamic operations; lack of a static candidate never proves absence.",
-  "sourceFiles": 2145,
+  "sourceFiles": 2158,
   "fields": 553,
   "byKeyPathStatus": {
     "unclassified-pending-jsonb-phase": 551,
@@ -16328,13 +16328,15 @@
       "protection": "plaintext-debt",
       "keyPathStatus": "unclassified-pending-jsonb-phase",
       "literalMentionFiles": [
-        "modules/translation/translationRepository.js"
+        "modules/translation/translationRepository.js",
+        "security/translationRequestContentEncryption.js"
       ],
       "possibleSqlWriteFiles": [
         "modules/translation/translationRepository.js"
       ],
       "possibleSqlReadFiles": [
-        "modules/translation/translationRepository.js"
+        "modules/translation/translationRepository.js",
+        "security/translationRequestContentEncryption.js"
       ],
       "tableOnlySqlReviewFiles": [],
       "disposition": "source-review-required"
@@ -16354,7 +16356,9 @@
       "possibleSqlReadFiles": [
         "modules/translation/translationRepository.js"
       ],
-      "tableOnlySqlReviewFiles": [],
+      "tableOnlySqlReviewFiles": [
+        "security/translationRequestContentEncryption.js"
+      ],
       "disposition": "source-review-required"
     },
     {
@@ -16380,7 +16384,9 @@
       "possibleSqlReadFiles": [
         "modules/translation/translationRepository.js"
       ],
-      "tableOnlySqlReviewFiles": [],
+      "tableOnlySqlReviewFiles": [
+        "security/translationCacheContentEncryption.js"
+      ],
       "disposition": "source-review-required"
     },
     {

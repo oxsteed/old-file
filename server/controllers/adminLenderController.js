@@ -93,7 +93,7 @@ async function confirmProofFunding(req, res, next) {
       interestStartsAt: new Date(),
       confirmedByAdmin: req.user.id,
     });
-    res.json({ commitment });
+    res.json({ commitment:require('../services/lender/proofUploadService').presentCommitment(commitment) });
   } catch (err) { next(err); }
 }
 
@@ -163,7 +163,7 @@ async function rejectProofFunding(req, res, next) {
     const commitment = await rejectService.rejectProofFunding({
       commitmentId: req.params.commitmentId, actorId: req.user.id, reason: req.body?.reason,
     });
-    res.json({ commitment });
+    res.json({ commitment:require('../services/lender/proofUploadService').presentCommitment(commitment) });
   } catch (err) { next(err); }
 }
 
