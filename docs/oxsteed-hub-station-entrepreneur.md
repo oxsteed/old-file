@@ -86,6 +86,14 @@ This branch needs **zero** migration slots. None are reserved. After the existin
 
 Start design review with group 1. Confirm which site resource owns capacity and how a reservation transitions into occupied storage at actual receipt. A reservation must be reversible without fabricating a physical movement. Keep the release decision separate from migration approval.
 
+## Batch 5 • capacity and assembly contracts
+
+[Capacity preflight](../server/staging/wms/capacityContracts.js) now provides a pure contract for a proposed pallet or workstation interval. It validates the requested quantity, half-open time window, native currency, exact minor price and pricing version. Only overlapping `held`, `confirmed` and `occupied` records consume capacity. Cancelled or expired records are ignored. A stale price version, malformed hold or competing quantity refuses the preflight. The result is advisory and cannot create a reservation, charge a renter or alter a WMS balance.
+
+[Assembly and QA contracts](../server/staging/wms/assemblyQualityContracts.js) preserve input SKU and lot lineage through a proposed output lot. Yield cannot exceed the supplied input quantity. A reviewer must differ from the operator, every named check must be unique and a failed check quarantines the output. A passing decision produces `released` evidence only in memory. These contracts do not issue components, create work in progress, change lot custody, release stock, or create a recall.
+
+`server/__tests__/wmsCapacityAssemblyContracts.test.js` passes 4/4 synthetic tests. The tests cover overlapping holds, competing capacity, stale pricing, exact lineage, reviewer separation, failed QA quarantine and duplicate inputs. No migration slot, database role, route or feature flag was added. Before activation, the durable design still needs a locked resource calendar, rental agreement and cancellation states, workstation entitlement, BOM version ownership, component issue and return, lot genealogy, QA authority, recall linkage and a reviewed native-currency billing contract.
+
 ## Verification after Wave 19
 
 Rebased the isolated feature branch onto [f8d645ddf](https://github.com/oxsteed/old-file/commit/f8d645ddff299ab381d9ab198c5bdec526fcb332). Wave 19 changed no client files or files in this patch.
