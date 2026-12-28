@@ -23,24 +23,25 @@ const scopes = `SELECT c.id,c.tenant_id,c.client_id,cl.owner_kind,cl.business_id
     AND (cl.owner_kind='oxsteed' OR b.id IS NOT NULL)`;
 
 async function authorize(db, actor, id, writing) {
-  const lock = writing ? 'FOR UPDATE OF c FOR SHARE OF a,w,u,cl,t,op' : '';
-  const result = await db.query(`${scopes} AND c.id=$3 ${lock}`, [actor.userId,actor.country,id]);
+  if(writing){
+    // The same live scope and upstream authorization rows are locked by the
+    // schema owner's narrowly scoped routine, not by granting UPDATE to
+    // the warehouse command role on sensitive upstream records.
+    const locked=await db.query('SELECT wms_lock_scope($1,$2,$3) AS allowed',[actor.userId,actor.country,id]);
+    if(locked.rows[0]?.allowed!==true)fail('scope',404);
+  }
+  // In READ COMMITTED this fresh read follows the custody lock, so policy
+  // version/assignment reflect any preceding committed command.
+  const result = await db.query(`${scopes} AND c.id=$3`, [actor.userId,actor.country,id]);
   const scope = result.rows[0];
   if (!scope) fail('scope',404);
-  if (writing && scope.business_id != null) {
-    const owner = await db.query('SELECT 1 FROM businesses WHERE id=$1 AND is_active AND deleted_at IS NULL FOR SHARE', [scope.business_id]);
-    if (!owner.rowCount) fail('scope',404);
-  }
   return scope;
 }
 
 async function authorizeVariant(db, scope, variantId) {
-  const result = await db.query(`SELECT v.id FROM business_product_variants v
-    JOIN business_products p ON p.id=v.product_id
-    WHERE p.business_id=$1 AND v.id=$2 AND p.is_active AND p.deleted_at IS NULL
-    FOR SHARE OF p,v`, [scope.business_id,variantId]);
-  if (!result.rows[0]) fail('combination',409);
-  return result.rows[0].id;
+  const result=await db.query('SELECT wms_lock_variant($1,$2) AS allowed',[scope.business_id,variantId]);
+  if(result.rows[0]?.allowed!==true)fail('combination',409);
+  return variantId;
 }
 
 async function createProfile(db,scope,op) {

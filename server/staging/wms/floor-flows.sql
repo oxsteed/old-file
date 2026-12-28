@@ -284,4 +284,61 @@ BEGIN
       FOR EACH STATEMENT EXECUTE FUNCTION wms_immutable()',tbl);
   END LOOP;
 END $$;
+
+-- Restricted runtime rehearsal: separate app SELECT/INSERT from row-lock
+-- authority. PostgreSQL FOR SHARE/UPDATE requires UPDATE privilege on a
+-- locked relation. These narrow definer functions perform the exact existing
+-- authorization/locking queries without granting UPDATE on users, businesses,
+-- warehouse, assignment or custody tables to the command role.
+CREATE FUNCTION wms_lock_scope(actor_id uuid, actor_country text, scope_id uuid)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE owner_id integer;
+BEGIN
+  SELECT cl.business_id INTO owner_id
+    FROM wms_assignments a
+    JOIN wms_custodies c ON c.id=a.custody_id AND c.active
+    JOIN wms_clients cl ON cl.id=c.client_id AND cl.active
+    JOIN wms_tenants t ON t.id=c.tenant_id AND t.active
+    JOIN businesses op ON op.id=t.operator_business_id AND op.is_active AND op.deleted_at IS NULL
+    JOIN warehouses w ON w.id=c.warehouse_id AND w.is_active
+    JOIN users u ON u.id=a.user_id AND u.deleted_at IS NULL
+    WHERE a.user_id=$1 AND w.country::text=$2 AND upper(trim(u.country))=$2
+      AND c.id=$3
+    FOR UPDATE OF c FOR SHARE OF a,w,u,cl,t,op;
+  IF NOT FOUND THEN RETURN false; END IF;
+  IF owner_id IS NOT NULL THEN
+    PERFORM 1 FROM businesses WHERE id=owner_id AND is_active AND deleted_at IS NULL FOR SHARE;
+    IF NOT FOUND THEN RETURN false; END IF;
+  END IF;
+  RETURN true;
+END $$;
+CREATE FUNCTION wms_lock_variant(owner_id integer, variant_id uuid)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+BEGIN
+  PERFORM 1 FROM business_product_variants v JOIN business_products p ON p.id=v.product_id
+    WHERE p.business_id=$1 AND v.id=$2 AND p.is_active AND p.deleted_at IS NULL
+    FOR SHARE OF p,v;
+  RETURN FOUND;
+END $$;
+
+-- The six existing narrow INSERT triggers lock rows / append the outbox as
+-- their trusted migration owner. Their bodies and row checks are unchanged.
+-- Harden function lookup even in a scratch schema, place pg_temp last, and
+-- revoke direct/public execution before any runtime grant. Trigger execution
+-- is attached only to the existing canonical WMS tables by the schema owner.
+DO $wms_role$
+DECLARE sch text:=current_schema(); fn text;
+BEGIN
+  FOREACH fn IN ARRAY ARRAY['wms_check_cold_bin','wms_verify_variant','wms_validate_line',
+    'wms_guard_movement','wms_check_floor','wms_enqueue']
+  LOOP
+    EXECUTE format('ALTER FUNCTION %I.%I() SECURITY DEFINER',sch,fn);
+    EXECUTE format('ALTER FUNCTION %I.%I() SET search_path TO pg_catalog,%I,pg_temp',sch,fn,sch);
+    EXECUTE format('REVOKE ALL ON FUNCTION %I.%I() FROM PUBLIC',sch,fn);
+  END LOOP;
+  EXECUTE format('ALTER FUNCTION %I.wms_lock_scope(uuid,text,uuid) SET search_path TO pg_catalog,%I,pg_temp',sch,sch);
+  EXECUTE format('ALTER FUNCTION %I.wms_lock_variant(integer,uuid) SET search_path TO pg_catalog,%I,pg_temp',sch,sch);
+  EXECUTE format('REVOKE ALL ON FUNCTION %I.wms_lock_scope(uuid,text,uuid) FROM PUBLIC',sch);
+  EXECUTE format('REVOKE ALL ON FUNCTION %I.wms_lock_variant(integer,uuid) FROM PUBLIC',sch);
+END $wms_role$;
 COMMIT;

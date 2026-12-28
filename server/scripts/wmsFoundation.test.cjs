@@ -643,3 +643,5 @@ test('many-container destination payload grows only with the selected LPN, not e
   console.log('synthetic WMS receiving exact item lookup',JSON.stringify({registered:56,itemDirectoryRows:itemPage.items.length,
     itemDirectoryBytes:bytes(itemPage),selectedItemBytes:bytes(item),setupBytes:bytes(setup)}));
 });
+
+require('./wmsRoleChecks.cjs')({q,id,db,service,actor,isolated,other,staff,unassigned,variantId,profile,line,receipt,bin,zone});
