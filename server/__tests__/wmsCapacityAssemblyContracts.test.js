@@ -1,0 +1,67 @@
+'use strict';
+
+const { preflight } = require('../staging/wms/capacityContracts');
+const { planAssembly, decideQuality } = require('../staging/wms/assemblyQualityContracts');
+
+const U = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const baseCapacity = () => ({
+  resourceKind: 'pallet', totalUnits: '4', requestedUnits: '2',
+  startsAt: '2027-01-01T10:00:00.000Z', endsAt: '2027-01-02T10:00:00.000Z',
+  currency: 'HTG', priceMinor: '13000', pricingVersion: 7, holds: [],
+});
+const baseAssembly = () => ({
+  batchId: U(1), workstationId: U(2), operatorId: U(3), outputLotId: U(4),
+  unit: 'EA', bomVersion: 2, outputUnits: '3',
+  inputs: [{ skuId: U(5), lotId: U(6), units: '2' }, { skuId: U(7), lotId: U(8), units: '2' }],
+});
+
+test('capacity preflight counts only overlapping active holds', () => {
+  const input = baseCapacity();
+  input.holds = [
+    { id: 'old', units: '2', startsAt: '2026-12-01T00:00:00.000Z', endsAt: '2026-12-31T23:59:59.000Z', status: 'confirmed', currency: 'HTG', pricingVersion: 7 },
+    { id: 'active', units: '1', startsAt: '2027-01-01T09:00:00.000Z', endsAt: '2027-01-01T12:00:00.000Z', status: 'held', currency: 'HTG', pricingVersion: 7 },
+    { id: 'cancelled', units: '4', startsAt: '2027-01-01T00:00:00.000Z', endsAt: '2027-01-03T00:00:00.000Z', status: 'cancelled', currency: 'HTG', pricingVersion: 7 },
+  ];
+  const result = preflight(input);
+  expect(result.availableUnits).toBe(3);
+  expect(result.committedUnits).toBe(1);
+  expect(result.activeHoldIds).toEqual(['active']);
+  expect(result.canReserve).toBe(true);
+});
+
+test('capacity refuses competing quantity and stale pricing without writing', () => {
+  const input = baseCapacity();
+  input.holds = [{ id: 'hold', units: '3', startsAt: input.startsAt, endsAt: input.endsAt,
+    status: 'occupied', currency: 'HTG', pricingVersion: 7 }];
+  expect(() => preflight(input)).toThrow(expect.objectContaining({ code: 'wms_capacity_unavailable' }));
+  input.holds[0].units = '1';
+  input.holds[0].pricingVersion = 6;
+  expect(() => preflight(input)).toThrow(expect.objectContaining({ code: 'wms_pricing_changed' }));
+  expect(() => preflight({ ...baseCapacity(), startsAt: '2027-01-01T10:00:00Z' }))
+    .toThrow(expect.objectContaining({ code: 'wms_date' }));
+});
+
+test('assembly preserves lot lineage and requires an independent reviewer', () => {
+  const plan = planAssembly(baseAssembly());
+  expect(plan.status).toBe('awaiting_quality');
+  expect(plan.lineage.inputLots).toEqual([U(6), U(8)]);
+  expect(() => decideQuality(plan, { reviewerId: U(3), checks: [{ name: 'seal', passed: true }], note: 'ok' }))
+    .toThrow(expect.objectContaining({ code: 'wms_independent_reviewer' }));
+  const released = decideQuality(plan, {
+    reviewerId: U(9), checks: [{ name: 'seal', passed: true }, { name: 'label', passed: true }], note: 'passed',
+  });
+  expect(released.status).toBe('released');
+  expect(released.qa.reviewerId).toBe(U(9));
+});
+
+test('failed QA quarantines output and malformed or excessive yield is refused', () => {
+  const plan = planAssembly(baseAssembly());
+  const held = decideQuality(plan, { reviewerId: U(9), checks: [{ name: 'seal', passed: false }], note: 'seal failed' });
+  expect(held.status).toBe('quarantined');
+  expect(() => decideQuality(held, { reviewerId: U(10), checks: [{ name: 'seal', passed: true }], note: 'retry' }))
+    .toThrow(expect.objectContaining({ code: 'wms_state' }));
+  expect(() => planAssembly({ ...baseAssembly(), outputUnits: '5' }))
+    .toThrow(expect.objectContaining({ code: 'wms_yield' }));
+  expect(() => planAssembly({ ...baseAssembly(), inputs: [...baseAssembly().inputs, ...baseAssembly().inputs] }))
+    .toThrow(expect.objectContaining({ code: 'wms_duplicate_input' }));
+});
