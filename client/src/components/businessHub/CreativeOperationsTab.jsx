@@ -12,6 +12,7 @@ import {
   updateCreativePackage,
 } from '../../api/creativeOperations';
 import { formatMoney } from '../../lib/format';
+import { Card, Section, Input, TextInput, TextArea, Select, SectorEmpty, EMPTY_SECTOR_SETTINGS } from './operations/SectorOperationsPresentation';
 
 const EMPTY_SETTINGS = {
   response_promise_hours: 12,
@@ -53,56 +54,10 @@ function parseCommaList(value) {
   return String(value || '').split(',').map((item) => item.trim()).filter(Boolean);
 }
 
-function Card({ label, value, hint }) {
-  return (
-    <div className="rounded-3xl border border-line-gray-800 bg-surf-gray-950/70 p-4">
-      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{label}</p>
-      <p className="mt-2 text-3xl font-semibold text-fg-white">{value}</p>
-      {hint ? <p className="mt-1 text-sm text-fg-gray-muted">{hint}</p> : null}
-    </div>
-  );
-}
-
-function Section({ title, subtitle, actions, children }) {
-  return (
-    <section className="rounded-3xl border border-line-gray-800 bg-surf-gray-900/95 px-6 py-5 shadow-[0_12px_48px_rgba(0,0,0,0.18)]">
-      <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-        <div>
-          <h3 className="text-lg font-semibold text-fg-white">{title}</h3>
-          {subtitle ? <p className="mt-1 text-sm leading-6 text-fg-gray-muted">{subtitle}</p> : null}
-        </div>
-        {actions}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-function Input({ label, children, wide = false }) {
-  return (
-    <label className={`${wide ? 'md:col-span-2' : ''} block`}>
-      <span className="mb-1.5 block text-sm font-medium text-fg-gray-strong">{label}</span>
-      {children}
-    </label>
-  );
-}
-
-function TextInput(props) {
-  return <input {...props} className={`w-full rounded-2xl border border-line-gray-700 bg-surf-gray-950 px-3 py-2.5 text-sm text-fg-white outline-none placeholder:text-fg-gray-muted ${props.className || ''}`} />;
-}
-
-function TextArea(props) {
-  return <textarea {...props} className={`w-full rounded-2xl border border-line-gray-700 bg-surf-gray-950 px-3 py-2.5 text-sm text-fg-white outline-none placeholder:text-fg-gray-muted ${props.className || ''}`} />;
-}
-
-function Select(props) {
-  return <select {...props} className={`w-full rounded-2xl border border-line-gray-700 bg-surf-gray-950 px-3 py-2.5 text-sm text-fg-white outline-none ${props.className || ''}`} />;
-}
-
 export default function CreativeOperationsTab({ businessId, workspace, currency = 'USD', onRefresh, onJumpTab }) {
   const { t } = useTranslation();
   const copy = (key, options) => t(`businessHub.creativeOps.${key}`, options);
-  const settings = workspace?.settings || {};
+  const settings = workspace?.settings || EMPTY_SECTOR_SETTINGS;
   const intakeRequests = workspace?.intakeRequests || [];
   const packages = workspace?.packages || [];
   const approvalRecords = workspace?.approvalRecords || [];
@@ -196,11 +151,11 @@ export default function CreativeOperationsTab({ businessId, workspace, currency 
   }
 
   return (
-    <div className="space-y-6">
-      <section className="rounded-[32px] border border-line-gray-800 bg-[radial-gradient(circle_at_top_left,_rgba(249,115,22,0.18),_transparent_36%),linear-gradient(135deg,var(--surf-gray-900),var(--surf-stone-900))] p-6 shadow-[0_24px_80px_rgba(0,0,0,0.24)] sm:p-8">
-        <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+    <div className="bh-sector-room">
+      <section className="bh-sector-hero">
+        <div className="bh-sector-hero-content">
           <div className="max-w-3xl">
-            <span className="inline-flex rounded-full border border-line-orange-400/60 bg-orange-400/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-fg-orange-strong">
+            <span className="bh-sector-hero-label ox-tone-primary">
               {copy('label')}
             </span>
             <h2 className="mt-4 text-3xl font-semibold text-fg-white">{copy('title')}</h2>
@@ -208,7 +163,7 @@ export default function CreativeOperationsTab({ businessId, workspace, currency 
               {copy('description')}
             </p>
           </div>
-          <div className="grid gap-4 sm:grid-cols-2 lg:min-w-[360px]">
+          <div className="bh-sector-hero-metrics">
             <Card label={copy('openIntakes')} value={metrics.open_intakes || 0} hint={copy('proposalsWaiting', { count: metrics.proposals_waiting || 0 })} />
             <Card label={copy('approvalPressure')} value={metrics.approvals_pending || 0} hint={copy('overdueApprovals', { count: metrics.approvals_overdue || 0 })} />
           </div>
@@ -230,24 +185,24 @@ export default function CreativeOperationsTab({ businessId, workspace, currency 
         >
           <div className="space-y-4">
             {intakeRequests.slice(0, 12).map((item) => (
-              <div key={item.id} className="rounded-2xl border border-line-gray-800 bg-surf-gray-950 px-4 py-3">
+              <div key={item.id} className="bh-sector-row">
                 <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-full bg-surf-gray-800 px-2.5 py-1 text-[11px] font-semibold text-fg-gray">{item.template_slug}</span>
-                      <span className="rounded-full bg-orange-400/10 px-2.5 py-1 text-[11px] font-semibold text-fg-orange-strong">{item.workflow_stage}</span>
+                      <span className="ox-status-pill ox-tone-neutral">{item.template_slug}</span>
+                      <span className="ox-status-pill ox-tone-primary">{item.workflow_stage}</span>
                     </div>
                     <p className="mt-2 text-sm font-semibold text-fg-white">{item.project_type}</p>
                     <p className="mt-1 text-sm text-fg-gray-muted">{item.package_interest || copy('customScope')}{item.contact_name ? ` · ${item.contact_name}` : ''}</p>
                   </div>
-                  <div className="flex gap-2">
+                  <div className="bh-sector-actions">
                     <button className="bh-btn sm" type="button" onClick={() => quickUpdateIntake(item.id, { status: 'proposal_sent', workflow_stage: 'proposal' })} data-track="ui.ca2e1f5f4d.2">{copy('proposalSent')}</button>
                     <button className="bh-btn sm" type="button" onClick={() => quickUpdateIntake(item.id, { status: 'delivered', workflow_stage: 'follow_up' })} data-track="ui.ca2e1f5f4d.3">{copy('delivered')}</button>
                   </div>
                 </div>
               </div>
             ))}
-            {intakeRequests.length === 0 ? <p className="text-sm text-fg-gray-muted">{copy('noIntakes')}</p> : null}
+            {intakeRequests.length === 0 ? <SectorEmpty>{copy('noIntakes')}</SectorEmpty> : null}
           </div>
         </Section>
 
@@ -257,15 +212,15 @@ export default function CreativeOperationsTab({ businessId, workspace, currency 
           actions={<button type="button" className="bh-btn" onClick={() => onRefresh?.()} data-track="ui.ca2e1f5f4d.4">{copy('refresh')}</button>}
         >
           <div className="space-y-4">
-            <div className="rounded-2xl border border-line-gray-800 bg-surf-gray-950 px-4 py-4">
+            <div className="bh-sector-row">
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{copy('discoveryQueue')}</p>
               <p className="mt-2 text-sm text-fg-gray">{copy('discoveryQueueHint', { count: groupedIntakes.discovery.length })}</p>
             </div>
-            <div className="rounded-2xl border border-line-gray-800 bg-surf-gray-950 px-4 py-4">
+            <div className="bh-sector-row">
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{copy('proposalProduction')}</p>
               <p className="mt-2 text-sm text-fg-gray">{copy('proposalProductionHint', { count: groupedIntakes.proposal.length })}</p>
             </div>
-            <div className="rounded-2xl border border-line-gray-800 bg-surf-gray-950 px-4 py-4">
+            <div className="bh-sector-row">
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{copy('reviewDelivery')}</p>
               <p className="mt-2 text-sm text-fg-gray">{copy('reviewDeliveryHint', { count: groupedIntakes.review.length })}</p>
             </div>
@@ -304,24 +259,25 @@ export default function CreativeOperationsTab({ businessId, workspace, currency 
             <Input label={copy('targetTemplates')} wide><TextInput value={packageForm.target_templates} onChange={(e) => setPackageForm((current) => ({ ...current, target_templates: e.target.value }))} placeholder={copy('targetTemplatesPlaceholder')} /></Input>
             <Input label={copy('deliverables')} wide><TextInput value={packageForm.deliverables} onChange={(e) => setPackageForm((current) => ({ ...current, deliverables: e.target.value }))} placeholder={copy('deliverablesPlaceholder')} /></Input>
             <Input label={copy('descriptionField')} wide><TextArea rows={2} value={packageForm.description} onChange={(e) => setPackageForm((current) => ({ ...current, description: e.target.value }))} /></Input>
-            <div className="md:col-span-2 flex gap-3">
+            <div className="md:col-span-2 bh-sector-actions">
               <button className="bh-btn primary" type="submit" data-track="ui.ca2e1f5f4d.7">{editingPackageId ? copy('updatePackage') : copy('addPackage')}</button>
               {editingPackageId ? <button className="bh-btn" type="button" onClick={() => { setEditingPackageId(null); setPackageForm(EMPTY_PACKAGE); }} data-track="ui.ca2e1f5f4d.8">{copy('cancel')}</button> : null}
             </div>
           </form>
           <div className="mt-5 space-y-3">
+            {packages.length === 0 && <SectorEmpty>{t('common.noResults')}</SectorEmpty>}
             {packages.map((item) => (
-              <div key={item.id} className="rounded-2xl border border-line-gray-800 bg-surf-gray-950 px-4 py-3">
+              <div key={item.id} className="bh-sector-row">
                 <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="text-sm font-semibold text-fg-white">{item.package_name}</p>
-                      <span className="rounded-full bg-orange-400/10 px-2.5 py-1 text-[11px] font-semibold text-fg-orange-strong">{copy(`packageTypes.${item.package_type}`)}</span>
+                      <span className="ox-status-pill ox-tone-primary">{copy(`packageTypes.${item.package_type}`)}</span>
                     </div>
                     {item.description ? <p className="mt-1 text-sm text-fg-gray-muted">{item.description}</p> : null}
                     <p className="mt-2 text-sm font-semibold text-fg-white">{formatMoney((item.price_cents || 0) / 100, { currency })}</p>
                   </div>
-                  <div className="flex gap-2">
+                  <div className="bh-sector-actions">
                     <button className="bh-btn sm" type="button" onClick={() => {
                       setEditingPackageId(item.id);
                       setPackageForm({
@@ -335,7 +291,7 @@ export default function CreativeOperationsTab({ businessId, workspace, currency 
                         active: item.active !== false,
                       });
                     }} data-track="ui.ca2e1f5f4d.9">{copy('edit')}</button>
-                    <button className="bh-btn sm" type="button" onClick={async () => { await deleteCreativePackage(businessId, item.id); toast.success(copy('packageDeleted')); await onRefresh?.(); }} data-track="ui.ca2e1f5f4d.10">{copy('delete')}</button>
+                    <button className="bh-btn sm" type="button" onClick={async () => { try { await deleteCreativePackage(businessId, item.id); toast.success(copy('packageDeleted')); await onRefresh?.(); } catch { toast.error(t('common.failedToDelete')); } }} data-track="ui.ca2e1f5f4d.10">{copy('delete')}</button>
                   </div>
                 </div>
               </div>
@@ -352,24 +308,25 @@ export default function CreativeOperationsTab({ businessId, workspace, currency 
             <Input label={copy('dueAt')}><TextInput type="datetime-local" value={recordForm.due_at} onChange={(e) => setRecordForm((current) => ({ ...current, due_at: e.target.value }))} /></Input>
             <Input label={copy('assetUrl')}><TextInput value={recordForm.asset_url} onChange={(e) => setRecordForm((current) => ({ ...current, asset_url: e.target.value }))} /></Input>
             <Input label={copy('notesField')} wide><TextArea rows={2} value={recordForm.notes} onChange={(e) => setRecordForm((current) => ({ ...current, notes: e.target.value }))} /></Input>
-            <div className="md:col-span-2 flex gap-3">
+            <div className="md:col-span-2 bh-sector-actions">
               <button className="bh-btn primary" type="submit" data-track="ui.ca2e1f5f4d.12">{editingRecordId ? copy('updateRecord') : copy('addRecord')}</button>
               {editingRecordId ? <button className="bh-btn" type="button" onClick={() => { setEditingRecordId(null); setRecordForm(EMPTY_RECORD); }} data-track="ui.ca2e1f5f4d.13">{copy('cancel')}</button> : null}
             </div>
           </form>
           <div className="mt-5 space-y-3">
+            {approvalRecords.length === 0 && <SectorEmpty>{t('common.noResults')}</SectorEmpty>}
             {approvalRecords.map((item) => (
-              <div key={item.id} className="rounded-2xl border border-line-gray-800 bg-surf-gray-950 px-4 py-3">
+              <div key={item.id} className="bh-sector-row">
                 <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="text-sm font-semibold text-fg-white">{item.title}</p>
-                      <span className="rounded-full bg-surf-gray-800 px-2.5 py-1 text-[11px] font-semibold text-fg-gray">{copy(`recordTypes.${item.record_type}`)}</span>
-                      <span className="rounded-full bg-orange-400/10 px-2.5 py-1 text-[11px] font-semibold text-fg-orange-strong">{copy(`statuses.${item.status}`)}</span>
+                      <span className="ox-status-pill ox-tone-neutral">{copy(`recordTypes.${item.record_type}`)}</span>
+                      <span className="ox-status-pill ox-tone-primary">{copy(`statuses.${item.status}`)}</span>
                     </div>
                     {item.notes ? <p className="mt-1 text-sm text-fg-gray-muted">{item.notes}</p> : null}
                   </div>
-                  <div className="flex gap-2">
+                  <div className="bh-sector-actions">
                     <button className="bh-btn sm" type="button" onClick={() => {
                       setEditingRecordId(item.id);
                       setRecordForm({
@@ -382,7 +339,7 @@ export default function CreativeOperationsTab({ businessId, workspace, currency 
                         notes: item.notes || '',
                       });
                     }} data-track="ui.ca2e1f5f4d.14">{copy('edit')}</button>
-                    <button className="bh-btn sm" type="button" onClick={async () => { await deleteCreativeApprovalRecord(businessId, item.id); toast.success(copy('recordDeleted')); await onRefresh?.(); }} data-track="ui.ca2e1f5f4d.15">{copy('delete')}</button>
+                    <button className="bh-btn sm" type="button" onClick={async () => { try { await deleteCreativeApprovalRecord(businessId, item.id); toast.success(copy('recordDeleted')); await onRefresh?.(); } catch { toast.error(t('common.failedToDelete')); } }} data-track="ui.ca2e1f5f4d.15">{copy('delete')}</button>
                   </div>
                 </div>
               </div>
