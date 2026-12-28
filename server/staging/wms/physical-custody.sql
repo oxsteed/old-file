@@ -165,6 +165,8 @@ CREATE TABLE wms_lpns (
   UNIQUE (id,custody_id)
 );
 
+CREATE INDEX wms_container_page ON wms_lpns(custody_id,(code::text COLLATE "C"));
+
 -- Seal receipt lines by appending the movement header last. The deferred
 -- foreign key prevents orphan lines and the insert trigger prevents late ones.
 CREATE TABLE wms_receipt_lines (

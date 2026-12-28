@@ -24,6 +24,8 @@ module.exports = function warehouseCustody(pool) {
   };
   router.get('/',handle(custody.list));
   router.get('/:custodyId',handle(custody.snapshot));
+  // A read-only POST keeps operator-entered search text out of URLs.
+  router.post('/:custodyId/balances/search',handle(custody.balancePage));
   router.get('/:custodyId/containers/:lpnId/destinations/:positionEvent',
     handle((db,actor,id,body,params)=>custody.destinations(db,actor,id,params.lpnId,params.positionEvent)));
   router.post('/:custodyId/commands',handle(custody.post));

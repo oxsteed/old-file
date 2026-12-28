@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Counts, Floor, Notices, Rules } from './WarehouseFloor';
 import JsBarcode from 'jsbarcode';
 import axios from '../../../api/axios';
 import { useFulfillmentRead } from '../../../components/logistics/fulfillmentReads';
-import { Notice, PageControls, ReadState } from './FulfillmentAdminShared';
+import { Notice, ReadState } from './FulfillmentAdminShared';
 import { Catalog, Field, Inspection, Locations, pathOf, Receiving, skuLabel, useWarehouseText } from './WarehouseCustodyForms';
 import '../../../styles/logistics/WarehouseCustody.css';
 
@@ -31,56 +31,65 @@ function LabelDetails({code}){
     {expanded&&<Label code={code}/>}
   </details>;
 }
-const BALANCE_PAGE=50;
-function Balances({data}){
+function Balances({custodyId,busy}){
   const tx=useWarehouseText();
   const {t}=useTranslation();
   const [query,setQuery]=useState('');
-  const [page,setPage]=useState(0);
-  const filter=query.trim().toUpperCase();
-  const items=useMemo(()=>new Map(data.skus.map(s=>[s.id,s])),[data.skus]);
-  const bins=useMemo(()=>new Map(data.bins.map(b=>[b.id,b])),[data.bins]);
-  const containers=useMemo(()=>{
-    const found=new Map();
-    for(const line of data.balances){
-      const s=items.get(line.sku_id);
-      if(![line.lpn,s.barcode,s.sku,skuLabel(s),line.lot,line.serial].some(v=>v?.toUpperCase().includes(filter)))continue;
-      if(!found.has(line.lpn))found.set(line.lpn,[]);
-      found.get(line.lpn).push(line);
-    }
-    return [...found];
-  },[data.balances,items,filter]);
-  const total=containers.length;
-  const pages=Math.max(1,Math.ceil(total/BALANCE_PAGE));
-  const activePage=Math.min(page,pages-1);
-  const visible=containers.slice(activePage*BALANCE_PAGE,(activePage+1)*BALANCE_PAGE);
+  const [search,setSearch]=useState('');
+  const [cursorStack,setCursorStack]=useState([null]);
+  const after=cursorStack.at(-1);
+  // A scanner can finish typing a full code without sending 40 requests.
+  useEffect(()=>{
+    if(query.trim()===search)return;
+    const timer=setTimeout(()=>{setSearch(query.trim());setCursorStack([null]);},220);
+    return ()=>clearTimeout(timer);
+  },[query,search]);
+  const load=useCallback(async()=>{
+    const data=(await axios.post(api+'/'+custodyId+'/balances/search',{search,after})).data?.data;
+    if(data?.scope?.id!==custodyId || data?.after!==after || !Array.isArray(data.containers) || data.containers.length>50 ||
+      typeof data.total!=='string' || !/^\d+$/.test(data.total) ||
+      !(data.next_after===null || typeof data.next_after==='string') ||
+      !data.containers.every(c=>typeof c?.code==='string'&&Array.isArray(c.lines)&&c.lines.length>0&&c.lines.length<=50&&c.bin))
+      throw Error('Invalid balance page');
+    if(data.next_after!==null && data.next_after!==data.containers.at(-1)?.code)throw Error('Invalid balance cursor');
+    return data;
+  },[custodyId,search,after]);
+  const read=useFulfillmentRead(JSON.stringify([custodyId,search,after]),load);
+  const visibleRead=query.trim()===search?read:{status:'loading'};
+  const result=visibleRead.data;
+  const previous=()=>setCursorStack(stack=>stack.length>1?stack.slice(0,-1):stack);
+  const next=()=>result?.next_after!=null&&setCursorStack(stack=>stack.at(-1)===after?[...stack,result.next_after]:stack);
   return <div className="lx-admin-stack">
-    <Field label="search" name="query" type="search" value={query} optional maxLength={100} onChange={e=>{setQuery(e.target.value);setPage(0);}}/>
-    {!total&&<p>{filter?tx('noMatches'):tx('empty')}</p>}
-    {total>BALANCE_PAGE&&<div role="status" className="wms-row"><span>{t('logisticsAdminFulfillment.showing',{shown:visible.length,total})}</span>
-      <bdi>{activePage+1} / {pages}</bdi></div>}
-    {visible.map(([lpn,lines])=>{
-      const first=lines[0];
-      return <section key={lpn} className="wms-record">
-        <div className="wms-row">
-          <div><h3><bdi>{lpn}</bdi> · {tx(first.container)}</h3>
-            <bdi dir="ltr">{pathOf(bins.get(first.bin_id))}</bdi></div>
-          <span className={'wms-badge wms-'+first.bucket}>{tx(first.bucket)}</span>
-        </div>
-        <LabelDetails code={lpn}/>
-        {lines.map(b=>{
-          const s=items.get(b.sku_id);
-          return <div className="wms-item" key={b.line_id}>
-            <strong><bdi>{skuLabel(s)} · {s.barcode}</bdi></strong>
+    <Field label="search" name="query" type="search" value={query} optional maxLength={100} disabled={busy}
+      onChange={e=>setQuery(e.target.value)}/>
+    <ReadState read={visibleRead}>
+      <fieldset className="wms-panel lx-admin-stack" aria-label={tx('balances')} disabled={busy}>
+        {!result?.containers.length&&<p>{search?tx('noMatches'):tx('empty')}</p>}
+        {result&&(result.next_after!==null||cursorStack.length>1)&&<div role="status" className="wms-row">
+          <span>{t('logisticsAdminFulfillment.showing',{shown:result.containers.length,total:result.total})}</span>
+          <bdi>{cursorStack.length}</bdi>
+        </div>}
+        {result?.containers.map(c=><section key={c.id} className="wms-record">
+          <div className="wms-row">
+            <div><h3><bdi>{c.code}</bdi> · {tx(c.container)}</h3>
+              <bdi dir="ltr">{pathOf(c.bin)}</bdi></div>
+            <span className={'wms-badge wms-'+c.bucket}>{tx(c.bucket)}</span>
+          </div>
+          <LabelDetails code={c.code}/>
+          {c.lines.map(b=><div className="wms-item" key={b.line_id}>
+            <strong><bdi>{skuLabel(b)} · {b.barcode}</bdi></strong>
             <div className="lx-t-muted">{[['lot',b.lot],['serial',b.serial],['expiry',b.expires_on]].filter(([,v])=>v)
               .map(([k,v])=><span key={k}>{tx(k)} <bdi>{v}</bdi> </span>)}</div>
             <dl className="wms-counts">{['on_hand','reserved','available','quarantine'].map(k=>
-              <div key={k}><dt>{tx(k)}</dt><dd><bdi>{k==='quarantine'?(b.bucket==='quarantine'?b.on_hand:'0'):b[k]} {s.base_uom}</bdi></dd></div>)}</dl>
-          </div>;
-        })}
-      </section>;
-    })}
-    <PageControls page={activePage} total={total} size={BALANCE_PAGE} setPage={setPage}/>
+              <div key={k}><dt>{tx(k)}</dt><dd><bdi>{k==='quarantine'?(c.bucket==='quarantine'?b.on_hand:'0'):b[k]} {b.base_uom}</bdi></dd></div>)}</dl>
+          </div>)}
+        </section>)}
+        {result&&(result.next_after!==null||cursorStack.length>1)&&<div className="lx-admin-pager">
+          <button type="button" className="lx-btn-secondary" onClick={previous} disabled={cursorStack.length===1}>{t('logisticsAdminFulfillment.previousPage')}</button>
+          <button type="button" className="lx-btn-secondary" onClick={next} disabled={result.next_after===null}>{t('logisticsAdminFulfillment.nextPage')}</button>
+        </div>}
+      </fieldset>
+    </ReadState>
   </div>;
 }
 function itemName(data,lineId){
@@ -109,6 +118,9 @@ const panels={balances:Balances,notices:Notices,receive:Receiving,putaway:Inspec
 
 function Desk({custodyId,locked,setLocked}){
   const tx=useWarehouseText();
+  const [tab,setTab]=useState('balances');
+  const [balanceRevision,setBalanceRevision]=useState(0);
+  const [operationsRevision,setOperationsRevision]=useState(0);
   const load=useCallback(async()=>{
     const data=(await axios.get(api+'/'+custodyId)).data?.data;
     if(data?.scope?.id!==custodyId || !['zones','bins','skus','variants','balances','movements','policies','asns','counts'].every(k=>Array.isArray(data[k]))) {
@@ -116,8 +128,7 @@ function Desk({custodyId,locked,setLocked}){
     }
     return data;
   },[custodyId]);
-  const read=useFulfillmentRead(custodyId,load);
-  const [tab,setTab]=useState('balances');
+  const read=useFulfillmentRead(JSON.stringify([custodyId,operationsRevision]),load,tab!=='balances');
   const [notice,setNotice]=useState(null);
   const inFlight=useRef(false);
   const [uncertain,setUncertain]=useState(null);
@@ -132,10 +143,13 @@ function Desk({custodyId,locked,setLocked}){
       if(!result.data?.data?.operationId)throw Error('Missing acknowledgment');
       if(!live.current)return;
       setUncertain(null);
+      if(command.kind==='putaway'){setTab('balances');setBalanceRevision(v=>v+1);}
+      else {
+        await read.refresh();
+        if(!live.current)return;
+        if(command.kind==='receive')setTab('putaway');
+      }
       setNotice({kind:'success',key:result.data.data.replay?'replayed':'saved'});
-      if(command.kind==='receive')setTab('putaway');
-      if(command.kind==='putaway')setTab('balances');
-      await read.refresh();
     } catch(err){
       if(!live.current)return;
       const status=err.response?.status;
@@ -157,8 +171,12 @@ function Desk({custodyId,locked,setLocked}){
   if(denied)return <Notice>{tx('scope')}</Notice>;
   const Panel=panels[tab];
   const busy=locked||!!uncertain;
-  const switchTab=k=>{setNotice(null);setTab(k);};
-  const refresh=()=>{setNotice(null);read.refresh();};
+  const switchTab=k=>{
+    setNotice(null);
+    if(tab==='balances'&&k!=='balances')setOperationsRevision(v=>v+1);
+    setTab(k);
+  };
+  const refresh=()=>{setNotice(null);if(tab==='balances')setBalanceRevision(v=>v+1);else read.refresh();};
   return <>
     <div className="wms-handheld-nav">
       <Field name="floorPanel" label="operation" choices={Object.keys(panels).map(id=>({id,label:tx(id)}))}
@@ -172,12 +190,12 @@ function Desk({custodyId,locked,setLocked}){
     </div>
     {notice&&<Notice kind={notice.kind}>{tx(notice.key)}</Notice>}
     {uncertain&&<button type="button" className="lx-btn-primary" disabled={locked} onClick={()=>submit(uncertain)}>{tx('retry')}</button>}
-    <ReadState read={read}>
+    {tab==='balances'?<Balances key={balanceRevision} custodyId={custodyId} busy={busy}/>:<ReadState read={read}>
       <fieldset className="wms-panel" aria-label={tx(tab)} disabled={busy} aria-busy={locked}>
         {['notices','receive','locations','items'].includes(tab)&&<p className="lx-t-muted">{tx('privacyCodes')}</p>}
         <Panel data={read.data} send={body=>submit({...body,requestId:crypto.randomUUID()})}/>
       </fieldset>
-    </ReadState>
+    </ReadState>}
   </>;
 }
 

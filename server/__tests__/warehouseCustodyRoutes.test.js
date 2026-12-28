@@ -28,6 +28,7 @@ test('anonymous, buyer and sourcing users cannot open the custody room',async()=
   for(const role of ['business_buyer','sourcing_operator']){
     await request(app).get(root).set('x-synthetic-role',role).expect(403);
     await request(app).post(root+'/arbitrary/commands').set('x-synthetic-role',role).send({}).expect(403);
+    await request(app).post(root+'/arbitrary/balances/search').set('x-synthetic-role',role).send({search:'',after:null}).expect(403);
     await request(app).get(root+'/arbitrary/containers/arbitrary/destinations/arbitrary').set('x-synthetic-role',role).expect(403);
   }
   expect(db.query).not.toHaveBeenCalled();

@@ -270,6 +270,31 @@ test('destination reads are lazy, exact-position scoped, private and side-effect
   await request(app).get(address).expect(200);
 });
 
+test('bounded balance search is scoped, literal, complete-container, and read-only',async()=>{
+  const path=scope(merchant)+'/balances/search';
+  const read=(search='',after=null,who=staff,key=merchant)=>request(app).post(scope(key)+'/balances/search').set('x-fixture',who).send({search,after});
+  const before=(await q('SELECT count(*) FROM wms_operations'))[0].count;
+  const page=(await read('S1').expect(200));
+  assert.match(page.headers['cache-control'],/no-store/);
+  assert.equal(page.body.data.scope.id,merchant);
+  assert.equal(page.body.data.total,'1');
+  const container=page.body.data.containers[0];
+  assert.ok(container.lines.some(l=>l.serial==='S1'));
+  assert.ok(container.lines.some(l=>l.serial==='S2'));
+  assert.equal(container.lines.length,3);
+  assert.equal((await read('%').expect(200)).body.data.total,'0');
+  assert.equal((await read('SYNTHETIC arbitrary legacy SKU').expect(200)).body.data.total,'0');
+  assert.equal((await read('Grain · Unit').expect(200)).body.data.total,'2');
+  assert.equal((await read('S1',null,staff,house).expect(200)).body.data.total,'0');
+  await read('',null,unassigned).expect(404);
+  await read('',null,buyer).expect(403);
+  await read('',null,foreign).expect(404);
+  await request(app).post(path).set('x-impersonated','yes').send({search:'',after:null}).expect(403);
+  for(const body of [{search:'',after:null,limit:999},{search:['S1'],after:null},{search:'a'.repeat(101),after:null},{search:'',after:'bad cursor'}])
+    await request(app).post(path).send(body).expect(400);
+  assert.equal((await q('SELECT count(*) FROM wms_operations'))[0].count,before);
+});
+
 test('mounted Logistics warehouse room, receipt retry, account isolation, desktop, mobile and RTL',
   {timeout:210000},async()=>{
     const permissions=enabled=>q(`UPDATE wms_assignments SET can_adjust=$1,can_review=$1,can_configure=$1
@@ -437,6 +462,22 @@ test('many-container destination payload grows only with the selected LPN, not e
   const snapshotMs=performance.now()-start;
   assert.equal(state.balances.length,100);
   assert.equal(Object.hasOwn(state,'routes'),false);
+  const pageStart=performance.now();
+  const first=await service.balancePage(db,scopedActor,isolated,{search:'',after:null});
+  const pageMs=performance.now()-pageStart;
+  assert.equal(first.total,'100');assert.equal(first.containers.length,50);
+  assert.equal(first.next_after,first.containers.at(-1).code);
+  const last=await service.balancePage(db,scopedActor,isolated,{search:'',after:first.next_after});
+  assert.equal(last.containers.length,50);assert.equal(last.next_after,null);
+  assert.ok((await q("SELECT indexname FROM pg_indexes WHERE schemaname=current_schema() AND indexname='wms_container_page'")).length===1);
+  assert.ok(Buffer.byteLength(JSON.stringify(first))<Buffer.byteLength(JSON.stringify(state)));
+  console.log('synthetic WMS balance pagination',JSON.stringify({total:first.total,firstPage:first.containers.length,
+    nextPage:last.containers.length,firstPageBytes:Buffer.byteLength(JSON.stringify(first)),
+    oldFullSnapshotBytes:Buffer.byteLength(JSON.stringify(state)),firstPageMs:Math.round(pageMs)}));
+  const allIds=[...first.containers,...last.containers].map(c=>c.id);
+  assert.equal(new Set(allIds).size,100);
+  const tail=await service.balancePage(db,scopedActor,isolated,{search:'SCALE-99',after:null});
+  assert.equal(tail.total,'1');assert.equal(tail.containers[0].code,'SCALE-99');
   const selected=state.balances[50];
   // A different operator adds one destination after this snapshot. The next
   // destination read must include its authoritative path without a desk reload.
@@ -469,4 +510,22 @@ test('many-container destination payload grows only with the selected LPN, not e
   console.log('synthetic WMS destination comparison',JSON.stringify({lpns:100,bins:54,
     previousDestinationBytes:bytes(previous),selectedDestinationBytes:bytes(current),snapshotMs:Math.round(snapshotMs),
     previousAllDestinationMs:Math.round(legacyMs),selectedDestinationMs:Math.round(oneMs)}));
+  // Add another 900 synthetic records. The page size and exact code lookup
+  // stay bounded, while the complete warehouse overview necessarily grows.
+  for(let i=100;i<1000;i++){
+    await ok(http(receipt({lpn:'SCALE-'+i,toBin,lines:[line({skuId:fixture.skus[0].id,quantity:'1',uom:'EA'})]}),isolated,other));
+  }
+  const largeStart=performance.now();
+  const large=await service.balancePage(db,scopedActor,isolated,{search:'',after:null});
+  const largePageMs=performance.now()-largeStart;
+  assert.equal(large.total,'1000');assert.equal(large.containers.length,50);
+  const find=await service.balancePage(db,scopedActor,isolated,{search:'SCALE-999',after:null});
+  assert.equal(find.total,'1');assert.equal(find.containers[0].code,'SCALE-999');
+  const largeSnapshotStart=performance.now();
+  const largeSnapshot=await snapshot(isolated,other);
+  const largeSnapshotMs=performance.now()-largeSnapshotStart;
+  assert.equal(largeSnapshot.balances.length,1000);
+  assert.ok(bytes(largeSnapshot)>10*bytes(large));
+  console.log('synthetic WMS growing warehouse comparison',JSON.stringify({lpns:1000,page:large.containers.length,
+    pageBytes:bytes(large),fullSnapshotBytes:bytes(largeSnapshot),pageMs:Math.round(largePageMs),snapshotMs:Math.round(largeSnapshotMs)}));
 });

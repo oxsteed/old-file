@@ -225,6 +225,80 @@ async function snapshot(pool, actor, id) {
   },'warehouse_snapshot');
 }
 
+const BALANCE_PAGE_SIZE=50;
+function balanceQuery(input) {
+  if (!input || typeof input!=='object' || Array.isArray(input) ||
+    Object.keys(input).length!==2 || !Object.hasOwn(input,'search') || !Object.hasOwn(input,'after') ||
+    typeof input.search!=='string' || input.search.length>100 || /[\x00-\x1f\x7f]/.test(input.search) ||
+    (input.after!==null && (typeof input.after!=='string' || input.after.length>40 ||
+      !/^[A-Z0-9][A-Z0-9._/-]*$/.test(input.after)))) fail();
+  return {search:input.search.trim(),after:input.after};
+}
+
+// The selection query is intentionally separate from the ledger balance view.
+// Only the 50 selected containers' lines need current quantities. Search uses
+// literal substrings against authorized metadata; it does not expose a legacy SKU.
+const matchedContainers=`
+  FROM wms_lpns l
+  WHERE l.custody_id=$1
+    AND EXISTS (SELECT 1 FROM wms_movements m WHERE m.id=l.receipt_id AND m.custody_id=l.custody_id
+      AND m.lpn_id=l.id AND m.kind='receive')
+    AND EXISTS (
+      SELECT 1 FROM wms_receipt_lines r
+      JOIN wms_custody_items s ON s.id=r.sku_id AND s.custody_id=r.custody_id
+      LEFT JOIN business_product_variants v ON v.id=s.variant_id
+      LEFT JOIN business_products p ON p.id=v.product_id AND p.business_id=$3 AND p.is_active AND p.deleted_at IS NULL
+      WHERE r.custody_id=l.custody_id AND r.lpn_id=l.id AND (
+        $2='' OR strpos(upper(l.code::text),upper($2))>0 OR strpos(upper(s.sku),upper($2))>0
+        OR strpos(upper(s.barcode),upper($2))>0 OR strpos(upper(coalesce(r.lot::text,'')),upper($2))>0
+        OR strpos(upper(coalesce(r.serial::text,'')),upper($2))>0
+        OR (p.id IS NOT NULL AND strpos(upper(concat_ws(' · ',nullif(p.name,''),nullif(v.variant_name,''))),upper($2))>0)
+      )
+    )`;
+
+async function balancePage(pool,actor,id,input) {
+  const custodyId=uuid(id), {search,after}=balanceQuery(input);
+  return withTransaction(pool,async db=>{
+    await db.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
+    const scope=await authorize(db,actor,custodyId,false);
+    const params=[scope.id,search,scope.business_id];
+    const total=(await db.query(`SELECT count(*)::text AS total ${matchedContainers}`,params)).rows[0].total;
+    const candidates=(await db.query(`SELECT l.id,l.code ${matchedContainers}
+      AND ($4::text IS NULL OR l.code::text COLLATE "C">$4::text COLLATE "C")
+      ORDER BY l.code::text COLLATE "C" LIMIT ${BALANCE_PAGE_SIZE+1}`,[...params,after])).rows;
+    const page=candidates.slice(0,BALANCE_PAGE_SIZE);
+    const ids=page.map(l=>l.id);
+    const lines=ids.length?(await db.query(`SELECT b.line_id,b.lpn_id,l.code AS lpn,l.container,l.policy_version,
+      b.bin_id,b.position_event,b.sku_id,b.lot,b.serial,b.expires_on::text,b.bucket,
+      b.on_hand::text,b.reserved::text,b.available::text,
+      s.sku,s.barcode,s.base_uom,CASE WHEN p.id IS NOT NULL THEN
+        coalesce(nullif(concat_ws(' · ',nullif(p.name,''),nullif(v.variant_name,'')),''),s.sku) ELSE s.sku END AS display_label,
+      loc.zone_code,loc.aisle,loc.rack,loc.level_code,loc.code AS bin_code
+      FROM wms_line_balances b JOIN wms_lpns l ON l.id=b.lpn_id AND l.custody_id=b.custody_id
+      JOIN wms_custody_items s ON s.id=b.sku_id AND s.custody_id=b.custody_id
+      JOIN wms_bins loc ON loc.id=b.bin_id AND loc.custody_id=b.custody_id
+      LEFT JOIN business_product_variants v ON v.id=s.variant_id
+      LEFT JOIN business_products p ON p.id=v.product_id AND p.business_id=$3 AND p.is_active AND p.deleted_at IS NULL
+      WHERE b.custody_id=$1 AND b.lpn_id=ANY($2::uuid[])
+      ORDER BY l.code::text COLLATE "C",b.sku_id,b.line_id`,[scope.id,ids,scope.business_id])).rows:[];
+    // A matching line causes the complete container to be returned, even if
+    // its other items do not match. Avoid implying partial contents are all stock.
+    const grouped=new Map(page.map(l=>[l.id,{id:l.id,code:l.code,lines:[]}]));
+    for(const row of lines){
+      const c=grouped.get(row.lpn_id);
+      if(!c)fail('changed',409);
+      c.container=row.container;c.bucket=row.bucket;
+      c.bin={id:row.bin_id,zone_code:row.zone_code,aisle:row.aisle,rack:row.rack,level_code:row.level_code,code:row.bin_code};
+      c.lines.push({line_id:row.line_id,sku_id:row.sku_id,sku:row.sku,barcode:row.barcode,display_label:row.display_label,
+        base_uom:row.base_uom,lot:row.lot,serial:row.serial,expires_on:row.expires_on,
+        on_hand:row.on_hand,reserved:row.reserved,available:row.available});
+    }
+    if([...grouped.values()].some(c=>!c.lines.length || c.lines.length>50))fail('changed',409);
+    return {scope,containers:[...grouped.values()],total,after,
+      next_after:candidates.length>BALANCE_PAGE_SIZE?page.at(-1).code:null};
+  },'warehouse_balance_page');
+}
+
 async function destinations(pool,actor,id,lpnId,positionEvent) {
   const custodyId=uuid(id), containerId=uuid(lpnId), eventId=uuid(positionEvent);
   return withTransaction(pool,async db=>{
@@ -235,7 +309,7 @@ async function destinations(pool,actor,id,lpnId,positionEvent) {
 }
 
 module.exports = {
-  list, snapshot, destinations,
+  list, snapshot, destinations, balancePage,
   post: (pool,actor,id,input) => execute(pool,actor,id,input,false),
   // Internal substrate only. Never pass arbitrary HTTP commands to this function.
   internalMovement: (pool,actor,id,input) => execute(pool,actor,id,input,true),

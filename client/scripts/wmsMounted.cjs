@@ -83,22 +83,31 @@ module.exports=async function run({app,staff,merchant,house,unassigned}){
     const errors=[];
     page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
     let drop=false, attempts=[],breakRead=false,breakRoute=false,releaseRead;
-    let destinationReads=0, holdDestination=false, heldDestination, releaseDestination, scaleBalances=false;
+    let destinationReads=0, holdDestination=false, heldDestination, releaseDestination, scaleBalances=false, scaleSeed, snapshotReads=0, delayedSearch, releaseSearch;
     const pendingRead=new Promise(resolve=>{releaseRead=resolve;});
     await page.route('**/*',async route=>{
       const req=route.request();
       if(!req.url().startsWith(origin+'/'))return route.abort();
-      if(breakRead&&req.url().endsWith('/warehouse-custody/'+house)){
+      if(req.url().endsWith('/warehouse-custody/'+house))snapshotReads++;
+      if(breakRead&&req.url().endsWith('/warehouse-custody/'+house+'/balances/search')){
         breakRead=false;
         await pendingRead;
         return route.fulfill({status:503,json:{code:'synthetic_error'}});
       }
-      if(scaleBalances&&req.url().endsWith('/warehouse-custody/'+merchant)){
+      if(scaleBalances&&req.url().endsWith('/warehouse-custody/'+merchant+'/balances/search')){
         const response=await route.fetch();
         const payload=await response.json();
-        const seed=payload.data.balances[0];
-        payload.data.balances=Array.from({length:55},(_,i)=>({...seed,lpn:'SCALE-'+String(i+1).padStart(3,'0'),
-          lpn_id:'synthetic-lpn-'+i,line_id:'synthetic-line-'+i}));
+        scaleSeed=scaleSeed||payload.data.containers[0];
+        const {search,after}=req.postDataJSON();
+        const all=Array.from({length:55},(_,i)=>({...scaleSeed,code:'SCALE-'+String(i+1).padStart(3,'0'),
+          id:'synthetic-lpn-'+i,lines:scaleSeed.lines.map((line,j)=>({...line,line_id:'synthetic-line-'+i+'-'+j}))}))
+          .filter(c=>c.code.includes(search.toUpperCase()));
+        const remaining=all.filter(c=>after===null||c.code>after);
+        payload.data={...payload.data,containers:remaining.slice(0,50),total:String(all.length),after,
+          next_after:remaining.length>50?remaining[49].code:null};
+        if(search==='SCALE-005' && delayedSearch){
+          const wait=new Promise(resolve=>{releaseSearch=resolve;});delayedSearch();delayedSearch=null;await wait;
+        }
         return route.fulfill({response,json:payload});
       }
       if(req.url().includes('/destinations/')){
@@ -159,6 +168,7 @@ module.exports=async function run({app,staff,merchant,house,unassigned}){
 
     await open('en',1366,house);
     await desk.getByText(t.empty,{exact:true}).waitFor();
+    assert.equal(snapshotReads,0);
     breakRead=true;
     await click('refresh');
     await desk.locator('.lx-loading[role=status]').waitFor();
@@ -276,6 +286,7 @@ module.exports=async function run({app,staff,merchant,house,unassigned}){
         await layout('ar-inspect');
         await click('move');await saved();
         await field('query').fill('SN-M');
+        await desk.getByText('TOTE-RTL',{exact:true}).waitFor();
         const held=desk.locator('.wms-record');
         assert.match(await held.innerText(),/TOTE-RTL/);
         assert.equal(await held.locator('.wms-badge').innerText(),t.quarantine);
@@ -308,6 +319,7 @@ module.exports=async function run({app,staff,merchant,house,unassigned}){
     assert.doesNotMatch(await desk.innerText(),/SCALE-055/);
     const pageWords=catalog.ar.logisticsAdminFulfillment;
     await desk.getByRole('button',{name:pageWords.nextPage,exact:true}).click();
+    await desk.getByText('SCALE-055',{exact:true}).waitFor();
     assert.equal(await desk.locator('.wms-panel .wms-record').count(),5);
     assert.match(await desk.innerText(),/SCALE-055/);
     assert.equal(await desk.locator('.wms-barcode').count(),0);
@@ -316,9 +328,19 @@ module.exports=async function run({app,staff,merchant,house,unassigned}){
     assert.equal(await desk.locator('.wms-barcode').count(),1);
     await layout('ar-paged-balances');
     await field('query').fill('SCALE-002');
+    await desk.getByText('SCALE-002',{exact:true}).waitFor();
     assert.equal(await desk.locator('.wms-panel .wms-record').count(),1);
     assert.match(await desk.innerText(),/SCALE-002/);
     assert.equal(await desk.locator('.wms-barcode').count(),0);
+    const searchHeld=new Promise(resolve=>{delayedSearch=resolve;});
+    await field('query').fill('SCALE-005');await searchHeld;
+    assert.equal(await desk.locator('.wms-panel .wms-record').count(),0);
+    await field('query').fill('SCALE-055');
+    await desk.getByText('SCALE-055',{exact:true}).waitFor();
+    const delayed=page.waitForResponse(r=>r.url().endsWith('/balances/search')&&r.request().postDataJSON().search==='SCALE-005');
+    releaseSearch();await delayed;
+    assert.match(await desk.innerText(),/SCALE-055/);
+    assert.doesNotMatch(await desk.innerText(),/SCALE-005/);
     scaleBalances=false;
     await page.evaluate(id=>window.switchUser({id,role:'employee',internal_access_route:'operations',logistics_role:'warehouse_operator'}),unassigned);
     await desk.getByText(t.open,{exact:true}).waitFor();
