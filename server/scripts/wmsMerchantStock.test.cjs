@@ -110,6 +110,10 @@ test('real publication uses catalog stock and is independent of the warehouse', 
   assert.deepEqual(await read(), result);
 });
 
+test('single-seller sales require matching payment, allocation and stock evidence', async () => {
+  await require('./wmsMerchantOrderChecks.cjs')(pool, actor);
+});
+
 test('one warehouse reservation, pick and shipment leave catalog and storefront untouched', async () => {
   const order = 'BATCH1';
   await post({ kind: 'out_import', lines: [{ order, barcode: '0008', units: '1', lot: null, serial: null }] });
