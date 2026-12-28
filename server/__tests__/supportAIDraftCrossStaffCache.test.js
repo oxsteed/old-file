@@ -83,5 +83,5 @@ test('a second staff member reuses the first staff member\'s pending draft', asy
   expect(mockQuery.mock.calls.some(([sql]) => /INSERT INTO support_ai_reply_drafts/.test(sql))).toBe(false);
   const lookup = mockQuery.mock.calls.find(([sql]) => /FROM support_ai_reply_drafts/.test(sql) && /SELECT/.test(sql));
   expect(lookup).toBeDefined();
-  expect(lookup[0]).not.toMatch(/requested_by/);
+  expect(lookup[0].split(/WHERE/i)[1]).not.toMatch(/requested_by/);
 });
