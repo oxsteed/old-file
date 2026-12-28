@@ -1424,7 +1424,22 @@
     "contactHint": true,
     "wildcardHint": false
   },
+  "security/creditBankReferenceProof.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "security/creditPayoutBankCodeEncryption.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
   "security/customerPolicyIpProof.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "security/deliveryStopAddressEncryption.js": {
     "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": true
