@@ -6,6 +6,7 @@ import api from '../../../api/axios';
 import { currentAuthEpoch, isCurrentAuthEpoch } from '../../../api/authSessionEpoch';
 import { ACCESS_CHANGED_EVENT } from '../../../hooks/useAccessProjection';
 import { createMessageRequestId } from '../../../lib/messageRequestId';
+import { useG56WorkspaceScope } from './G56Workspace';
 
 export const requestId = () => createMessageRequestId();
 
@@ -53,47 +54,73 @@ export function useBizG56(url, section) {
   const { t, i18n } = useTranslation();
   const tr = useCallback((key, vars) => t(`bizG56.${section}.${key}`, vars), [t, section]);
   const common = useCallback((key, vars) => t(`bizG56.common.${key}`, vars), [t]);
+  const scoped = useG56WorkspaceScope();
   const epoch = useRef(currentAuthEpoch());
   const gen = useRef(0);
+  const scope = useRef({ mounted: true, url, version: 0 });
+  if (scope.current.url !== url) {
+    scope.current.url = url;
+    scope.current.version++;
+  }
+  useEffect(() => {
+    scope.current.mounted = true;
+    return () => { scope.current.mounted = false; };
+  }, []);
   const [data, setData] = useState(null);
+  const [settledUrl, setSettledUrl] = useState(null);
+  const [settledReload, setSettledReload] = useState(null);
   const [error, setError] = useState('');
   const [errorDetail, setErrorDetail] = useState(null);
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [reload, setReload] = useState(0);
   const refresh = useCallback(() => setReload(v => v + 1), []);
+  useEffect(() => { if (scoped) setBusy(false); }, [scoped, url]);
   useEffect(() => {
     if (!url) return undefined;
     let cancelled = false; const seq = ++gen.current;
     api.get(url).then(({ data: value }) => {
-      if (!cancelled && seq === gen.current && isCurrentAuthEpoch(epoch.current)) { setData(value); setError(''); }
+      if (!cancelled && seq === gen.current && isCurrentAuthEpoch(epoch.current)) {
+        const malformed = scoped && (!value || typeof value !== 'object');
+        setData(malformed ? null : value);
+        setError(malformed ? 'loadError' : '');
+        setSettledUrl(url); setSettledReload(reload);
+      }
     }).catch(err => {
-      if (!cancelled && seq === gen.current && isCurrentAuthEpoch(epoch.current)) { setData(null); setError([403, 404].includes(err.response?.status) ? 'noAccess' : 'loadError'); }
+      if (!cancelled && seq === gen.current && isCurrentAuthEpoch(epoch.current)) { setData(null); setError([403, 404].includes(err.response?.status) ? 'noAccess' : 'loadError'); setSettledUrl(url); setSettledReload(reload); }
     });
     return () => { cancelled = true; };
-  }, [url, reload]);
+  }, [url, reload, scoped]);
   useEffect(() => {
-    const revoke = () => { gen.current++; setData(null); refresh(); };
+    const revoke = () => { gen.current++; if (scoped) scope.current.version++; setData(null); refresh(); };
     window.addEventListener(ACCESS_CHANGED_EVENT, revoke);
     return () => window.removeEventListener(ACCESS_CHANGED_EVENT, revoke);
-  }, [refresh]);
+  }, [refresh, scoped]);
   const send = useCallback(async (method, path, body) => {
     if (busy) return null;
+    const actionVersion = scope.current.version;
+    const current = () => !scoped || (scope.current.mounted && scope.current.version === actionVersion && scope.current.url === url && isCurrentAuthEpoch(epoch.current));
+    if (!current()) return null;
     setBusy(true); setError(''); setErrorDetail(null); setNotice('');
     try {
       const { data: value } = await api[method](path, body);
+      if (!current()) return null;
       if (isCurrentAuthEpoch(epoch.current)) { setNotice('saved'); refresh(); }
       return value ?? true;
     } catch (err) {
-      if (isCurrentAuthEpoch(epoch.current)) {
+      if (current() && isCurrentAuthEpoch(epoch.current)) {
         const code = err.response?.data?.code || err.response?.data?.error?.code;
         setError(err.response?.status === 409 ? (code || 'conflict') : (code || 'saveError'));
         setErrorDetail(err.response?.data || null);
       }
       return null;
-    } finally { setBusy(false); }
-  }, [busy, refresh]);
+    } finally { if (current()) setBusy(false); }
+  }, [busy, refresh, scoped, url]);
   const time = useCallback(v => (v ? new Date(v).toLocaleString(i18n.language) : ''), [i18n.language]);
-  const errorText = error ? t(`bizG56.errors.${error}`, { defaultValue: t('bizG56.errors.saveError') }) : '';
-  return { t, tr, common, data, error, errorDetail, errorText, notice, busy, send, refresh, time };
+  const currentUrl = !scoped || (settledUrl === url && isCurrentAuthEpoch(epoch.current));
+  const currentError = currentUrl ? error : '';
+  const loading = Boolean(scoped && url && (!currentUrl || (!data && settledReload !== reload)));
+  const errorText = currentError ? t(`bizG56.errors.${currentError}`, { defaultValue: t('bizG56.errors.saveError') }) : '';
+  return { t, tr, common, data: currentUrl ? data : null, error: currentError, errorDetail: currentUrl ? errorDetail : null,
+    errorText, notice: currentUrl ? notice : '', loading, busy, send, refresh, time };
 }
