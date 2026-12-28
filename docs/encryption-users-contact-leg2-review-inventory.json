@@ -1424,6 +1424,11 @@
     "contactHint": false,
     "wildcardHint": false
   },
+  "security/guestMessageQueueEncryption.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
   "security/lastLoginIpEncryption.js": {
     "status": "not-contact-reader",
     "contactHint": false,
