@@ -135,7 +135,7 @@ async function backup(roots, settings, runner = runStrict) {
   return proof;
 }
 async function main(args) {
-  requireValue(args.length === 3 && ['--plan','--backup','--monitor'].includes(args[0]) && args[1] === '--config', 'schedule_usage');
+  requireValue(args.length === 3 && ['--plan','--backup','--monitor','--monitor-local'].includes(args[0]) && args[1] === '--config', 'schedule_usage');
   process.umask(0o077);
   const settings = await readConfig(args[2]);
   const roots = await checkRoots(settings);
@@ -146,6 +146,9 @@ async function main(args) {
   }
   const result = await withLocks(roots, async () => {
     const proof = args[0] === '--backup' ? await backup(roots,settings) : await monitor(roots,settings);
+    // Local-only monitoring is explicit, never a fallback for failed remote
+    // verification. Preserve the same strict pair checks and locks.
+    if (args[0] === '--monitor-local') return {...proof,monitorMode:'local-only'};
     return settings.offsite ? offsite(roots,settings,proof,{publish:args[0] === '--backup'}) : proof;
   });
   console.log(JSON.stringify({success:true, ...result}));

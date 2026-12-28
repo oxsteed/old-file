@@ -247,3 +247,31 @@ test('remote namespace unexpected/newer snapshot and stale local proof block pub
   await assert.rejects(offsite(roots,{...settings,maxAgeMs:-1},proof,{publish:true,remote}),/stale_or_future/);
   assert.equal(remote.keys.size,0);
 });
+
+test('explicit local monitor checks the same pair and never invokes a configured provider; full monitor cannot silently fall back',async t=>{
+  const {tmp,roots}=await fixture(t,remoteConfig);
+  const id=await snapshot(roots),bin=path.join(tmp,'fake-provider'),calls=path.join(tmp,'provider-called');
+  await fsp.writeFile(bin,`#!${process.execPath}
+require('node:fs').writeFileSync(${JSON.stringify(calls)},'called');
+process.exit(9);
+`,{mode:0o700});
+  const file=path.join(tmp,'config.json');
+  await fsp.writeFile(file,JSON.stringify({...config,...remoteConfig,R2_AWS_BIN:bin,BACKUP_ROOT:roots[0],BACKUP_MIRROR_ROOT:roots[1]}),{mode:0o600});
+  const {spawnSync}=require('node:child_process');
+  const run=mode=>spawnSync(process.execPath,[path.join(__dirname,'encrypted-backup-schedule.cjs'),mode,'--config',file],{encoding:'utf8'});
+  const local=run('--monitor-local');assert.equal(local.status,0);
+  const proof=JSON.parse(local.stdout);
+  assert.equal(proof.snapshotId,id);assert.equal(proof.monitorMode,'local-only');
+  assert.equal(proof.pairedCopiesVerified,true);assert.equal(proof.offsiteVerification,'not_checked');
+  assert.equal(proof.offsiteCommittedVerified,undefined);assert.equal(proof.offsiteCheckedAtUtc,undefined);
+  assert.equal(proof.authenticatedDecryptionVerified,false);assert.equal(proof.databaseRestorationVerified,false);
+  await assert.rejects(fsp.stat(calls),{code:'ENOENT'});
+  const remote=run('--monitor');assert.equal(remote.status,1);assert.equal(remote.stdout,'');
+  assert.deepEqual(JSON.parse(remote.stderr),{success:false,code:'offsite_provider_operation_failed'});
+  assert.equal(await fsp.readFile(calls,'utf8'),'called');
+  await fsp.unlink(calls);
+  await fsp.appendFile(path.join(roots[1],id,'oxsteed-db.dump.age'),'tampered');
+  const invalid=run('--monitor-local');assert.equal(invalid.status,1);assert.equal(invalid.stdout,'');
+  assert.deepEqual(JSON.parse(invalid.stderr),{success:false,code:'archive_ciphertext_checksum_mismatch'});
+  await assert.rejects(fsp.stat(calls),{code:'ENOENT'});
+});
