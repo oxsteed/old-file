@@ -1,6 +1,7 @@
 // Groups 5-6 items 241-245: ownership transfer, deputy, open work transition,
 // departed members' record access and the closure checklist.
 import { useState } from 'react';
+import { G56ReadState } from './G56Workspace';
 import { useBizG56 } from './useBizG56';
 import './g56.css';
 
@@ -9,7 +10,7 @@ function Transfer({ businessId, owner }) {
   const p = useBizG56(url, 'continuity');
   const [f, setF] = useState({ to: '', name: '', note: '' });
   const [accepted, setAccepted] = useState(null);
-  if (!p.data) return p.errorText ? <p className="g56-error">{p.errorText}</p> : null;
+  if (!p.data) return <G56ReadState resource={p} label={p.tr('transfer')} />;
   const { open, mine, candidates } = p.data;
   return (
     <div>
@@ -65,7 +66,7 @@ function Deputy({ businessId, owner }) {
   const url = `/businesses/${businessId}/owner/deputy`;
   const p = useBizG56(url, 'continuity');
   const [f, setF] = useState({ user: '', ends: '', note: '' });
-  if (!p.data) return p.errorText ? <p className="g56-error">{p.errorText}</p> : null;
+  if (!p.data) return <G56ReadState resource={p} label={p.tr('deputy')} />;
   const cur = p.data.current;
   return (
     <div>
@@ -111,7 +112,7 @@ function WorkTransition({ businessId, staff }) {
 function Departed({ businessId, owner }) {
   const p = useBizG56(`/businesses/${businessId}/owner/departed-members`, 'continuity');
   const [dates, setDates] = useState({});
-  if (!p.data) return p.errorText ? <p className="g56-error">{p.errorText}</p> : null;
+  if (!p.data) return <G56ReadState resource={p} label={p.tr('departed')} />;
   return (
     <div>
       <h4>{p.tr('departed')}</h4>
@@ -140,7 +141,7 @@ function Departed({ businessId, owner }) {
 function Closure({ businessId }) {
   const p = useBizG56(`/businesses/${businessId}/owner/closure-checklist`, 'continuity');
   const [f, setF] = useState(null);
-  if (!p.data) return null;
+  if (!p.data) return <G56ReadState resource={p} label={p.tr('closure')} hideDenied />;
   const plan = p.data.plan || {};
   const form = f || { target_date: plan.target_date?.slice(0, 10) || '', reason: plan.reason || '', customer_message: plan.customer_message || '', export_confirmed: !!plan.export_confirmed_at };
   return (

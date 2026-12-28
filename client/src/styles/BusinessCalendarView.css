@@ -474,3 +474,42 @@
   .bcv-agenda-meta { grid-column: 2; grid-row: 3; flex-wrap: wrap; }
   .bcv-grid-2 { grid-template-columns: 1fr; }
 }
+
+/* Same controls and theme surfaces as the appointments and waitlist panels. */
+.bcv-root { min-width:0; }
+.bcv-toolbar { background:var(--card-bg); gap:.75rem; }
+.bcv-toolbar-nav,.bcv-toolbar-right { min-width:0; }
+.bcv-range-label { min-width:0; margin-inline-start:.25rem; overflow-wrap:anywhere; }
+.bcv-view-switch button,.bcv-filter select,.bcv-btn,.bcv-day-add,.bcv-event-chip,.bcv-agenda-item {
+  min-height:44px; min-width:44px; box-sizing:border-box;
+}
+.bcv-root button:focus-visible,.bcv-root :is(select,input,textarea):focus-visible { outline:2px solid var(--color-action,#c2410c); outline-offset:2px; }
+.bcv-view-switch { overflow:visible; }
+.bcv-view-switch button { border-radius:8px; }
+.bcv-filter { min-width:0; }
+.bcv-filter select { max-width:100%; font-size:1rem; }
+.bcv-day { min-width:0; }
+.bcv-day header { position:static; flex-wrap:wrap; gap:.375rem; }
+.bcv-day header span { margin-inline-start:auto; margin-left:0; }
+.bcv-day-add { border-radius:8px; margin-inline-start:.25rem; margin-left:0; }
+.bcv-event-chip { text-align:start; overflow-wrap:anywhere; }
+.bcv-agenda-item { text-align:start; }
+.bcv-agenda-title { white-space:normal; overflow-wrap:anywhere; }
+.bcv-agenda-meta { flex-wrap:wrap; min-width:0; overflow-wrap:anywhere; }
+.bcv-error { display:grid; justify-items:center; gap:.5rem; }
+.bcv-error p { margin:0; }
+.bcv-modal-body { padding:0; overflow:visible; gap:1rem; }
+.bcv-field { min-width:0; }
+.bcv-field span { font-weight:650; font-size:.875rem; letter-spacing:normal; text-transform:none; color:var(--app-text); }
+.bcv-field :is(input, select, textarea) { min-width:0; max-width:100%; min-height:44px; box-sizing:border-box; font-size:1rem; }
+.bcv-grid-2 { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.bcv-modal-foot { padding:.85rem 0 0; margin-block-start:1rem; flex-wrap:wrap; }
+.bcv-modal-actions { flex-wrap:wrap; }
+@media(max-width:1150px) { .bcv-week { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:640px) {
+ .bcv-week,.bcv-grid-2 { grid-template-columns:minmax(0,1fr); }
+ .bcv-toolbar-nav,.bcv-toolbar-right { width:100%; }
+ .bcv-range-label { flex-basis:100%; }
+ .bcv-modal-actions { flex:1; }
+ .bcv-modal-actions .bcv-btn { flex:1 1 auto; }
+}
