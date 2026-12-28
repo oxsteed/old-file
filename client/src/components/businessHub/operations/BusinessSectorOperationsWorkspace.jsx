@@ -21,6 +21,24 @@ const ROOMS = {
 export const isSectorOperationsRoom = room => Object.prototype.hasOwnProperty.call(ROOMS, room);
 const record = value => value && typeof value === 'object' && !Array.isArray(value);
 
+const SETTINGS_LISTS = {
+  'property-ops': ['supported_issue_categories','trust_artifacts','managed_property_types'],
+  'trades-ops': ['supported_issue_types','service_asset_types','trust_artifacts'],
+  'beauty-ops': ['service_focuses','concern_tags','trust_artifacts','consent_requirements'],
+  'creative-ops': ['gallery_focus_tags','deliverable_types','trust_artifacts'],
+  'professional-ops': ['document_checklist','obligation_types','trust_artifacts'],
+  'continuity-ops': ['intake_focuses','trust_artifacts','plan_focuses','progress_prompts','consent_requirements'],
+};
+const EDIT_LISTS = {
+  'property-ops': { packages: ['includes'] },
+  'beauty-ops': { packages: ['target_templates','perks'] },
+  'creative-ops': { packages: ['target_templates','deliverables'] },
+  'professional-ops': { packages: ['target_templates','deliverables'] },
+  'continuity-ops': { plans: ['target_templates','focus_areas'] },
+};
+const optionalList = value => value == null || Array.isArray(value);
+
+
 export default function BusinessSectorOperationsWorkspace({ room, businessId, scopeKey, currency, onJumpTab }) {
   const { t } = useTranslation();
   const descriptor = isSectorOperationsRoom(room) ? ROOMS[room] : null;
@@ -29,9 +47,14 @@ export default function BusinessSectorOperationsWorkspace({ room, businessId, sc
     const data = await descriptor.read(businessId);
     // Existing successful APIs return metrics and their sector-specific row
     // collections; a failed or malformed response is not an empty workspace.
-    if (!record(data) || !record(data.metrics) || descriptor.rows.some(key => !Array.isArray(data[key]))) throw new Error('Invalid workspace response');
+    if (!record(data) || !record(data.metrics) ||
+        (data.settings != null && (!record(data.settings) || SETTINGS_LISTS[room].some(key => !optionalList(data.settings[key])))) ||
+        descriptor.rows.some(key => !Array.isArray(data[key]) || data[key].some(item => !record(item))) ||
+        Object.entries(EDIT_LISTS[room] || {}).some(([key, fields]) => data[key].some(item => fields.some(field => !optionalList(item[field]))))) {
+      throw new Error('Invalid workspace response');
+    }
     return data;
-  }, [descriptor, businessId]);
+  }, [descriptor, businessId, room]);
   const resource = useWorkspaceResource({ scopeKey: JSON.stringify([scopeKey, businessId, room]), enabled: Boolean(descriptor && businessId), read });
   if (!descriptor) return null;
   const Component = descriptor.Component;

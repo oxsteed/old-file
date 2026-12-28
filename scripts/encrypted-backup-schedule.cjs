@@ -2,6 +2,8 @@
 
 // Opt-in launchd entrypoint. Never reads legacy environment overrides, never
 // invokes the legacy runner, and cannot decrypt or certify offsite recovery.
+// Optional offsite configuration verifies ciphertext only.
+const { CONFIG_KEYS, parseOffsite, offsite } = require('./encrypted-backup-offsite.cjs');
 const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const path = require('node:path');
@@ -21,7 +23,8 @@ function parseConfig(raw) {
   let input;
   try { input = JSON.parse(raw); } catch { throw fail('schedule_config_invalid'); }
   requireValue(input && typeof input === 'object' && !Array.isArray(input), 'schedule_config_invalid');
-  const allowed = [...BASE, 'MAX_AGE_HOURS', ...(input.BACKUP_SCOPE === 'full-recovery' ? FULL : [])];
+  const remote = parseOffsite(input);
+  const allowed = [...BASE, 'MAX_AGE_HOURS', ...(remote ? CONFIG_KEYS : []), ...(input.BACKUP_SCOPE === 'full-recovery' ? FULL : [])];
   requireValue(Object.keys(input).every(k => allowed.includes(k)), 'schedule_unknown_config_key');
   requireValue(allowed.every(k => typeof input[k] === 'string' && input[k] && input[k] === input[k].trim() && !/[\r\n\0]/.test(input[k])), 'schedule_explicit_config_required');
   for (const k of ['AGE_BIN','DOCKER_BIN']) requireValue(path.isAbsolute(input[k]), 'schedule_absolute_tool_required');
@@ -33,9 +36,9 @@ function parseConfig(raw) {
   requireValue(/^\d+$/.test(input.MAX_AGE_HOURS) && Number.isSafeInteger(hours) && hours >= 1 && hours <= 168, 'schedule_max_age_invalid');
   const timeout = Number(input.BACKUP_TIMEOUT_MS);
   requireValue(/^\d+$/.test(input.BACKUP_TIMEOUT_MS) && Number.isSafeInteger(timeout) && timeout > 0 && timeout <= 2147483647, 'backup_timeout_invalid');
-  const env = Object.fromEntries(allowed.filter(k => k !== 'MAX_AGE_HOURS').map(k => [k, input[k]]));
+  const env = Object.fromEntries(allowed.filter(k => k !== 'MAX_AGE_HOURS' && !CONFIG_KEYS.includes(k)).map(k => [k, input[k]]));
   Object.assign(env, { BACKUP_REQUIRE_ENCRYPTION:'1', BACKUP_REQUIRE_MIRROR:'1', HOME:os.homedir(), PATH:SAFE_PATH });
-  return { env, config:configuration(env), maxAgeMs:hours * 3600000 };
+  return { env, config:configuration(env), maxAgeMs:hours * 3600000, offsite:remote };
 }
 async function readConfig(file) {
   requireValue(path.isAbsolute(file), 'schedule_absolute_config_required');
@@ -132,16 +135,22 @@ async function backup(roots, settings, runner = runStrict) {
   return proof;
 }
 async function main(args) {
-  requireValue(args.length === 3 && ['--plan','--backup','--monitor'].includes(args[0]) && args[1] === '--config', 'schedule_usage');
+  requireValue(args.length === 3 && ['--plan','--backup','--monitor','--monitor-local'].includes(args[0]) && args[1] === '--config', 'schedule_usage');
   process.umask(0o077);
   const settings = await readConfig(args[2]);
   const roots = await checkRoots(settings);
   if (args[0] === '--plan') {
     console.log(JSON.stringify({dryRun:true, scope:settings.config.scope, artifacts:scopeArtifacts(settings.config.scope).length,
-      maximumAgeHours:settings.maxAgeMs/3600000, encryptionRequired:true, mirrorRequired:true, installs:0, backupRuns:0, offsiteVerification:'not_checked'}));
+      maximumAgeHours:settings.maxAgeMs/3600000, encryptionRequired:true, mirrorRequired:true, installs:0, backupRuns:0, offsiteConfigured:Boolean(settings.offsite), offsiteVerification:'not_checked'}));
     return;
   }
-  const result = await withLocks(roots, () => args[0] === '--backup' ? backup(roots,settings) : monitor(roots,settings));
+  const result = await withLocks(roots, async () => {
+    const proof = args[0] === '--backup' ? await backup(roots,settings) : await monitor(roots,settings);
+    // Local-only monitoring is explicit, never a fallback for failed remote
+    // verification. Preserve the same strict pair checks and locks.
+    if (args[0] === '--monitor-local') return {...proof,monitorMode:'local-only'};
+    return settings.offsite ? offsite(roots,settings,proof,{publish:args[0] === '--backup'}) : proof;
+  });
   console.log(JSON.stringify({success:true, ...result}));
 }
 if (require.main === module) main(process.argv.slice(2)).catch(error => {
