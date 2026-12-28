@@ -1,0 +1,39 @@
+{
+  "extends": "contracts.outbound.v1.json",
+  "schemaVersion": 1,
+  "scope": ["custody_id", "tenant_id", "client_id", "warehouse_id"],
+  "ownerKind": "merchant",
+  "portal": {
+    "requiresCurrentBusinessOwner": true,
+    "requiresExplicitGrant": true,
+    "grants": ["can_request", "can_read_charges"],
+    "arrivalWindow": "request_only",
+    "requiresOpenUnstartedASN": true,
+    "timeZone": "UTC"
+  },
+  "rates": {
+    "pricingChannel": "logistics",
+    "approval": "two_distinct_scoped_super_admins",
+    "validity": "[valid_from,valid_until)",
+    "timeZone": "UTC",
+    "unitRateFormat": "nonnegative_int64_minor_units_as_string",
+    "missing": "unpriced"
+  },
+  "meters": {
+    "receive_lpn": "wms.inventory.receive.v1",
+    "putaway_lpn": "wms.inventory.putaway.v1",
+    "pick_unit": "wms.inventory.pick.v1",
+    "pack_order": "wms.inventory.pack.v1",
+    "ship_order": "wms.inventory.ship.v1",
+    "on_hand_lpn_day": "closed_utc_day"
+  },
+  "eventKey": ["event_id"],
+  "orderEventOwner": "first_movement_by_seq_per_command_and_kind",
+  "storageKey": ["custody_id", "storage_day"],
+  "storageBasis": "distinct_lpn_with_positive_book_quantity",
+  "allowInvoices": false,
+  "allowWalletDeductions": false,
+  "allowPayments": false,
+  "allowNotifications": false,
+  "allowProviderCalls": false
+}
