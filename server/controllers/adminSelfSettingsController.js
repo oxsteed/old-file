@@ -3,6 +3,8 @@
 // Admin self-service settings: the logged-in admin's own profile,
 // sessions, notification preferences, and API keys.
 
+const sessionContextActivation = require('../security/sessionDeviceContextActivation');
+const sessionContextCrypto = require('../security/sessionDeviceContextEncryption');
 const { userContactRead: contactRead } = require('../security/userContactRead');
 const db = require('../db');
 const { currentRefreshHash } = require('../utils/sessionContext');
@@ -64,7 +66,17 @@ async function updateMyProfile(req, res, next) {
 
 async function listMySessions(req, res, next) {
   try {
-    const { rows } = await db.query(
+    const { rows } = sessionContextActivation.strictDisplay?await db.query(
+      `SELECT s.id, s.created_at, s.expires_at,
+              COALESCE(s.last_used_at, s.created_at) AS last_used_at,
+              ${sessionContextCrypto.strictProjection},
+              (s.refresh_token = $2) AS is_current
+       FROM sessions s ${sessionContextCrypto.strictJoin}
+       WHERE s.user_id = $1 AND s.is_valid = true AND s.is_revoked = false
+         AND (s.expires_at IS NULL OR s.expires_at > NOW())
+       ORDER BY COALESCE(s.last_used_at, s.created_at) DESC NULLS LAST`,
+      [req.user.id, currentRefreshHash(req)]
+    ):await db.query(
       `SELECT id, created_at, expires_at,
               COALESCE(last_used_at, created_at) AS last_used_at,
               ip_address, COALESCE(user_agent, device_info) AS user_agent,
@@ -75,7 +87,7 @@ async function listMySessions(req, res, next) {
        ORDER BY COALESCE(last_used_at, created_at) DESC NULLS LAST`,
       [req.user.id, currentRefreshHash(req)]
     );
-    res.json({ sessions: rows });
+    res.json({ sessions: sessionContextCrypto.hydrateDisplays(rows,req.user.id) });
   } catch (err) { next(err); }
 }
 

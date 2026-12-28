@@ -1469,6 +1469,11 @@
     "contactHint": false,
     "wildcardHint": false
   },
+  "security/translationRequestContentEncryption.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
   "security/userContactRead.js": {
     "status": "writer-or-audit-only",
     "contactHint": true,
@@ -2312,6 +2317,11 @@
   "services/lender/notifications.js": {
     "status": "staged",
     "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/lender/proofDownloadService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
     "wildcardHint": false
   },
   "services/localDeliveryDispatchService.js": {

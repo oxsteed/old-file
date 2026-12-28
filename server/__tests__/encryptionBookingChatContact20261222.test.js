@@ -48,8 +48,8 @@ describe('booking links (D-2860)', () => {
     }
     const registry = JSON.parse(read('security/dataClassificationRegistry.json'));
     expect(registry.header.summary.byProtection['plaintext-debt']).toBe(5613); // 5612 after One Case Phase 4, plus guest chat attachments
-    expect(registry.header.summary.byProtection.hashed).toBe(266); // +1 exact background candidate HMAC +1 immutable resume source fingerprint and +1 staged login IP HMAC
-    expect(registry.header.summary.byProtection.encrypted).toBe(95); // +48 combined staged ciphertext columns
+    expect(registry.header.summary.byProtection.hashed).toBe(267); // +1 exact background candidate HMAC +1 immutable resume source fingerprint +1 staged login IP HMAC and +1 session device HMAC
+    expect(registry.header.summary.byProtection.encrypted).toBe(101); // +54 combined staged ciphertext columns
   });
 
   test('migration widens, adds delivery/contact storage, backfills nothing', () => {

@@ -110,6 +110,12 @@ const ENCRYPTED_COLUMNS = new Set([
  * "schema.table.column": [class, protection, note]
  */
 const OVERRIDES = {
+  'public.session_device_context_private.session_id': ['O1', 'plaintext-justified', 'Operational FK to session row, inherits retention and carries no device value'],
+  'public.session_device_context_private.context_encrypted': ['S2', 'encrypted', 'Staged exact typed nullable IP/UA/device context, composite session and owner AAD; source gates OFF'],
+  'public.session_device_context_private.device_bidx': ['S2', 'hashed', 'Dedicated versioned HMAC of exact existing AML concatenation for non-null IP; source gates OFF'],
+  'public.session_device_context_private.device_index_key_id': ['O1', 'plaintext-justified', 'Dedicated device HMAC generation identifier; no device value'],
+  'public.credit_sanctions_match_birth_dates_private.match_id': ['O1', 'plaintext-justified', 'Operational screening evidence FK preserving original retention; no birth-date value'],
+  'public.credit_sanctions_match_birth_dates_private.birth_dates_encrypted': ['S2', 'encrypted', 'Staged authenticated exact PostgreSQL array evidence snapshot, match and screening row-bound identity DEK; source gates OFF'],
   'public.direct_location_address_private.location_id': ['O1', 'plaintext-justified', 'Operational FK to saved location, inherits owner retention and carries no address value'],
   'public.direct_location_address_private.address_line1_encrypted': ['S2', 'encrypted', 'Staged exact Direct saved location street address, composite row and owner AAD; source gates OFF'],
   'public.direct_location_address_private.address_line2_encrypted': ['S2', 'encrypted', 'Staged exact Direct saved location optional address, typed null/string; source gates OFF'],
@@ -174,6 +180,11 @@ const OVERRIDES = {
   // Upload encryption shadow metadata is operational, not the file bytes.
   // The opaque prefix is never a bearer URL; the signer refuses it and the
   // authenticated route authorizes the existing retained document row.
+  'public.lender_commitments.proof_encrypted_storage_key': ['O1','plaintext-justified','Opaque random pointer to authenticated proof ciphertext; never a bearer URL.'],
+  'public.lender_commitments.proof_encrypted_payload_format': ['O1','plaintext-justified','Fixed authenticated object format; no proof contents.'],
+  'public.lender_commitments.proof_encrypted_at': ['O1','plaintext-justified','Shadow lifecycle timestamp.'],
+  'public.lender_commitments.proof_mime_type': ['O1','plaintext-justified','Actual sniffed file type for authenticated proof serving.'],
+  'public.lender_commitments.proof_size_bytes': ['O1','plaintext-justified','Actual bounded proof byte size.'],
   'public.restaurant_staff_documents.encrypted_storage_key': ['O1', 'plaintext-justified', 'Opaque random pointer to authenticated uploads ciphertext; not a bearer URL or user filename; signer denies encrypted prefix and scoped route authorizes access.'],
   'public.restaurant_staff_documents.encrypted_payload_format': ['O1', 'plaintext-justified', 'Fixed authenticated payload format enum for encrypted staff-document reader; no user content.'],
   'public.restaurant_staff_documents.encrypted_at': ['O1', 'plaintext-justified', 'Operational encrypted shadow creation timestamp required for lifecycle and verification.'],
@@ -307,6 +318,16 @@ const OVERRIDES = {
   'public.email_digest_snapshot_envelopes.body_encrypted': ['S2', 'encrypted', 'Staged explicit messaging DEK v2 exact nullable body snapshot; same row/recipient/type/key scope but distinct field AAD. Original body remains plaintext debt.'],
   'public.email_digest_snapshot_envelopes.encryption_version': ['O1', 'plaintext-justified', 'Operational envelope version; no user content.'],
   'public.email_digest_snapshot_envelopes.updated_at': ['O1', 'plaintext-justified', 'Operational envelope lifecycle timestamp for verification/rotation.'],
+  'public.translation_request_content_envelopes.request_id': ['O1', 'plaintext-justified', 'Existing immutable translation request identifier/FK.'],
+  'public.translation_request_content_envelopes.source_text_encrypted': ['S2', 'encrypted', 'Staged explicit messaging DEK exact typed nullable raw request text, bound to row/current nullable requester/field; legacy retained.'],
+  'public.translation_request_content_envelopes.normalized_source_text_encrypted': ['S2', 'encrypted', 'Staged explicit messaging DEK exact typed nullable normalized request source; row/current nullable requester/field bound; legacy retained.'],
+  'public.translation_request_content_envelopes.encryption_version': ['O1', 'plaintext-justified', 'Operational envelope version.'],
+  'public.translation_request_content_envelopes.updated_at': ['O1', 'plaintext-justified', 'Operational shadow verification/rotation timestamp.'],
+  'public.translation_cache_content_envelopes.translation_id': ['O1', 'plaintext-justified', 'Existing immutable shared translation cache row/FK.'],
+  'public.translation_cache_content_envelopes.normalized_source_text_encrypted': ['S2', 'encrypted', 'Staged explicit messaging DEK exact SQL cache source, bound to row/cache key/languages/field; legacy retained.'],
+  'public.translation_cache_content_envelopes.translated_text_encrypted': ['S2', 'encrypted', 'Staged explicit messaging DEK exact SQL cache translated output, bound to row/cache key/languages/field; legacy retained.'],
+  'public.translation_cache_content_envelopes.encryption_version': ['O1', 'plaintext-justified', 'Operational envelope version.'],
+  'public.translation_cache_content_envelopes.updated_at': ['O1', 'plaintext-justified', 'Operational shadow verification/rotation timestamp.'],
   'public.support_transcript_content_envelopes.transcript_id': ['O1', 'plaintext-justified', 'Existing immutable transcript identifier/FK for exact snapshot scope.'],
   'public.support_transcript_content_envelopes.redacted_text_encrypted': ['S2', 'encrypted', 'Staged explicit messaging DEK encrypted exact post-redaction snapshot, row/conversation/creator/count/expiry bound; original plaintext retained pending proof.'],
   'public.support_transcript_content_envelopes.encryption_version': ['O1', 'plaintext-justified', 'Operational envelope version.'],
