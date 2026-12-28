@@ -1,0 +1,71 @@
+{
+  "extends": "contracts.client.v1.json",
+  "schemaVersion": 1,
+  "scope": ["custody_id", "tenant_id", "client_id", "warehouse_id"],
+  "connection": {
+    "ownerKind": "merchant",
+    "requiresCurrentOwnerGrant": true,
+    "directions": ["inbound", "outbound"],
+    "providers": ["shopify", "erp", "x12"],
+    "itemMapping": ["connection_id", "custody_id", "external_item", "sku_id"]
+  },
+  "inbound": {
+    "mode": "stage_only",
+    "maxBytes": 65536,
+    "maxDistinctLines": 50,
+    "quantity": "positive_int64_base_units",
+    "deliveryIdentity": ["connection_id", "delivery_id"],
+    "documentIdentity": ["connection_id", "kind", "reference"],
+    "digestIdentity": ["connection_id", "body_digest"],
+    "shopify": {
+      "topics": ["orders/create"],
+      "authentication": "base64_hmac_sha256_raw_body",
+      "mapping": "variant_id",
+      "unit": "EA"
+    },
+    "erp": {"types": ["order.created", "asn.created"]},
+    "x12": {
+      "version": "004010",
+      "usage": "T",
+      "groups": {"850": "PO", "856": "SH", "940": "OW", "945": "SW"},
+      "interchangeIdentity": ["connection_id", "interchange"],
+      "transactionSetsPerInterchange": 1
+    },
+    "erpAndX12": {
+      "authentication": "wms.v1",
+      "mac": "hmac_sha256",
+      "signedFields": ["wms.v1", "provider", "connection_id", "delivery_id", "unix_seconds", "raw_body"],
+      "separator": "LF",
+      "maxClockSkewSeconds": 300
+    }
+  },
+  "outbound": {
+    "providers": ["shopify", "erp"],
+    "source": "wms_outbox",
+    "events": {
+      "wms.inventory.receive.v1": "wms.book.receive.v1",
+      "wms.inventory.adjust.v1": "wms.book.adjust.v1",
+      "wms.inventory.ship.v1": "wms.book.ship.v1"
+    },
+    "shipmentSource": "first_movement_by_seq_per_command",
+    "identity": ["connection_id", "source_id"],
+    "lineFields": ["item", "uom", "bookDelta"],
+    "encoding": "signed_decimal_string",
+    "headers": ["X-OxSteed-Event", "X-OxSteed-Delivery-Id", "Idempotency-Key", "X-OxSteed-Signature"],
+    "mode": "prepare_only"
+  },
+  "parcel": {
+    "scope": "warehouse.manage",
+    "grant": "can_ship",
+    "states": ["packed", "staged"],
+    "offerFields": ["requestId", "carrier", "service", "quoteId", "rateVersion", "currency", "decimals", "amountMinor", "quotedAt", "expiresAt", "allIn"],
+    "maximumOffers": 50,
+    "comparison": "ascending_same_currency_integer_minor_units",
+    "mode": "advisory_only"
+  },
+  "allowFinancialActions": false,
+  "allowProviderCalls": false,
+  "allowStockMutations": false,
+  "registerWorkers": false,
+  "mountRoutes": false
+}

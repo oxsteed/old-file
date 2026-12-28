@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "facilityIdentity": "warehouses.id",
+  "visibility": ["warehouse_id", "custody_id", "grant_id", "user_id", "country"],
+  "carrier": {
+    "requires": ["warehouse.view", "active_business_owner", "active_dock_grant"],
+    "actions": ["book", "reschedule", "cancel"]
+  },
+  "operator": {
+    "requires": ["warehouse.manage", "active_wms_assignment", "active_dock_grant"],
+    "actions": ["cancel", "reassign"],
+    "publishRequires": ["dock_grants.can_setup", "wms_assignments.can_configure"]
+  },
+  "schedule": {
+    "timezone": "warehouse IANA zone",
+    "dates": "[first,until)",
+    "intervals": "[start,end)",
+    "slotMinutes": 15,
+    "maximumPlanDays": 366,
+    "maximumDoors": 32,
+    "maximumLoads": 32,
+    "maximumClosures": 100,
+    "maximumWorkers": 500,
+    "maximumLeadMinutes": 43200,
+    "maximumDurationMinutes": 720,
+    "weekdays": "ISO 1-7",
+    "capabilities": ["ambient", "chilled", "frozen", "liftgate", "oversize"],
+    "flows": ["inbound", "outbound"],
+    "allowOffsetChangeWithinLoad": false,
+    "distinguishRepeatedInstants": true,
+    "instantFormat": "UTC"
+  },
+  "idempotencyKey": ["grant_id", "request_id"],
+  "optimisticChecks": ["planId", "expected"],
+  "commandLog": "dock_commands",
+  "appointmentHistory": "dock_events",
+  "occupancyProjection": "dock_active",
+  "optionalInboundLink": "wms_inbound_windows.id",
+  "requireInvitationForLink": true,
+  "allowStockMutation": false,
+  "allowShipmentMutation": false,
+  "allowBilling": false,
+  "allowNotifications": false,
+  "mountRoutes": false
+}

@@ -3,6 +3,7 @@ const {build}=require('esbuild'), {chromium}=require('playwright-core');
 const root=path.resolve(__dirname,'..');
 test('warehouse and sourcing selected tabs, pagination, read failures and account isolation',async()=>{
  const mocks={
+  '../../api/axios':"export default {get(){throw Error('Unexpected client read')},post(){throw Error('Unexpected client command')}};",
   '../../api/logistics':`const delay=ms=>new Promise(r=>setTimeout(r,ms)); const call=(name,p)=>window.calls.push([name,p]); const deny=()=>{const e=new Error('Forbidden');e.response={status:403};throw e;};
   export async function listSourcingRequests(p){call('requests',p);const owner=window.currentUser;await delay(owner==='slow'?220:30);if(window.failRequests)throw Error('read failed');return {total:27,requests:[{id:p.offset?21:1,title:owner==='slow'?'Private old request':p.offset?'Second page request':'Fixture request',reference:p.offset?'REQ-21':'REQ-1',status:'open',target_qty:0,target_unit:'units',quote_count:null,origin_country:'US',destination_country:'HT',category:'Fixture'}]};}
   export async function listSuppliers(p){call('suppliers',p);await delay(20);if(window.failSuppliers)throw Error('read failed');return {total:2,suppliers:[{id:1,company_name:'Known zero supplier',quality_score:0,product_count:0},{id:2,company_name:'Unknown score supplier',quality_score:null,product_count:null}]};}
