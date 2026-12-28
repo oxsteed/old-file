@@ -53,7 +53,7 @@ beforeEach(() => {
 describe('HIGH concurrent restore vs replay', () => {
   test('replay takes the shared restore lock and re-caps at the current quote, restoring the excess', async () => {
     route([
-      [/FROM credit_cashback_config/, { rows: [], rowCount: 0 }],
+      [/FROM credit_cashback_config/, { rows: [{ key: 'enabled', value: true }], rowCount: 1 }],
       [/pg_advisory_xact_lock/, { rows: [], rowCount: 1 }],
       [/FROM credit_bonus_ledger WHERE idempotency_key/, {
         rows: [{
@@ -144,7 +144,7 @@ describe('MED earn velocity cap race', () => {
   test('velocity accounting serializes per user and currency', async () => {
     route([
       [/FROM credit_cashback_config/, {
-        rows: [{ key: 'velocity_daily_cap_minor', value: 1000 }], rowCount: 1,
+        rows: [{ key: 'enabled', value: true }, { key: 'velocity_daily_cap_minor', value: 1000 }], rowCount: 2,
       }],
       [/pg_advisory_xact_lock/, { rows: [], rowCount: 1 }],
       [/FROM credit_bonus_earn_events WHERE idempotency_key/, { rows: [], rowCount: 0 }],

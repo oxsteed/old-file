@@ -41,7 +41,7 @@ function queueThroughPendings({ cart = { id: 'cart-1', currency: 'USD' }, item =
     .mockResolvedValueOnce({ rows: [cart] }) // cart
     .mockResolvedValueOnce({ rows: [item] }) // items
     .mockResolvedValueOnce({ rows: [] }) // open manual record
-    .mockResolvedValueOnce({ rows: [] }) // bonus config
+    .mockResolvedValueOnce({ rows: [{ key: 'enabled', value: true }] }) // bonus config
     .mockResolvedValueOnce({ rows: [{ vested: 0, pending: 0 }] }) // bonus lots
     .mockResolvedValueOnce({ rows: [] }) // bonus account
     .mockResolvedValueOnce({ rows: [] }) // credit balance
