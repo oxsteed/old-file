@@ -42,6 +42,9 @@ const apiNames = [
 const mocks = {
   'react-i18next': 'export const useTranslation=()=>({t:window.t,i18n:{language:window.language}});',
   'react-hot-toast': 'export default { success:()=>{}, error:()=>{} };',
+  // Strict SOP download imports the authenticated API client directly. Mock
+  // that boundary too; this fixture must never initialize a real Vite API client.
+  '../../api/axios': 'export default {get:(...args)=>window.request("getSopSignature",args)};',
   '../../api/restaurants': apiNames.map((name) => `export const ${name}=(...args)=>window.request('${name}',args);`).join('\n'),
   '../../api/restaurantsOffline': 'export const submitTrainingQuizOffline=(...args)=>window.request("submitTrainingQuizOffline",args);',
   './restaurantOperationsContext': `export const permits=(restaurant,code)=>restaurant.effective_role==='owner'||restaurant.permissions.includes('*')||restaurant.permissions.includes(code);
@@ -194,6 +197,7 @@ test('personal workforce preserves currency and scope, and training uses its own
     await downloaded.delete();
     assert.deepEqual(await page.evaluate(() => window.calls.find(call=>call.name==='downloadStaffDocument').args.slice(0,2)),[2,1]);
     assert.equal(await page.locator('.training-compliance a[href*="storage"]').count(),0);
+    assert.equal(await page.evaluate(() => window.calls.some(call=>call.name==='getSopSignature')),false);
 
     assert.equal(await page.evaluate(() => window.calls.some((call) => call.name==='listTrainingCompletions'||call.name==='listRestaurantStaff')),false);
 

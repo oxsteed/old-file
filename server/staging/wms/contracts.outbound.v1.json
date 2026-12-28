@@ -1,0 +1,34 @@
+{
+  "extends": "contracts.floor.v1.json",
+  "schemaVersion": 1,
+  "scope": ["custody_id", "tenant_id", "client_id", "warehouse_id"],
+  "dispatchGrants": {
+    "can_plan": ["out_import", "out_wave", "out_cancel"],
+    "can_pick": ["out_pick", "out_pack", "out_stage"],
+    "can_ship": ["out_ship"]
+  },
+  "manifest": {
+    "header": "order,barcode,units,lot,serial",
+    "quantity": "positive_int64_base_units_as_string",
+    "limits": {"lines": 50, "orders": 12, "tasks": 150}
+  },
+  "strategyBinding": "order_import",
+  "handlingPolicyBinding": ["receipt", "order_import"],
+  "states": ["new", "allocated", "picking", "picked", "packed", "staged", "shipped", "cancelled"],
+  "cancellable": ["new", "allocated"],
+  "cancellationReasons": ["withdrawn", "duplicate", "shortage"],
+  "additionalMovementEvents": [
+    "wms.inventory.pick.v1",
+    "wms.inventory.pack.v1",
+    "wms.inventory.stage.v1",
+    "wms.inventory.ship.v1"
+  ],
+  "reusedMovementEvents": ["wms.inventory.reserve.v1", "wms.inventory.unreserve.v1"],
+  "reservedMovementTypes": [],
+  "movementIdentity": "event_id",
+  "commandIdentity": ["custody_id", "request_id"],
+  "consumerDeduplication": ["consumer_id", "event_id"],
+  "publishAfterCommit": true,
+  "allowFinancialActions": false,
+  "allowProviderCalls": false
+}
