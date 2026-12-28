@@ -138,3 +138,4 @@ module.exports=({q,id,db,service,actor,isolated,other,staff,unassigned,variantId
     }finally{c.release();}
   });
 };
+module.exports.fixtureTables={readTables,appendTables};

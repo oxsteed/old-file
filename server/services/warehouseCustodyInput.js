@@ -83,7 +83,7 @@ function normalize(input, internal) {
       fields('code','zoneId','aisle','rack','level','bucket','coldChain','fastPick',...optional('minC','maxC'));
       return { kind, requestId, code: code(input.code), zoneId: uuid(input.zoneId),
         aisle: code(input.aisle), rack: code(input.rack), level: code(input.level),
-        bucket: choice(input.bucket,['receiving','stock','quarantine']),
+        bucket: choice(input.bucket,['receiving','stock','quarantine','staging']),
         coldChain: flag(input.coldChain),fastPick: flag(input.fastPick),...band(input) };
     case 'sku': {
       fields('sku','barcode','variantId','lengthMm','widthMm','heightMm','weightG','baseUom',
@@ -185,4 +185,4 @@ function normalize(input, internal) {
       fail();
   }
 }
-module.exports = { normalize, baseUnits, fail, uuid };
+module.exports = { normalize, baseUnits, fail, uuid, shape, code, units, temperature, choice };

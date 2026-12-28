@@ -8,5 +8,10 @@ unset PGHOST PGHOSTADDR PGPORT PGUSER PGDATABASE PGOPTIONS PGSERVICE PGSERVICEFI
 initdb --no-sync -E UTF8 --locale=C -D "$dir/data" -A trust -U synthetic >/dev/null
 pg_ctl -D "$dir/data" -o "-k $dir -c listen_addresses='' -c shared_buffers=16MB -c jit=off" -l "$dir/log" -w start >/dev/null
 psql -X -q -v ON_ERROR_STOP=1 -h "$dir" -U synthetic -d postgres \
-  -f staging/wms/synthetic-base.sql -f staging/wms/physical-custody.sql -f staging/wms/floor-flows.sql
-NODE_ENV=test WMS_TEST_SOCKET="$dir" node --test scripts/wmsFoundation.test.cjs
+  -f staging/wms/synthetic-base.sql -f staging/wms/physical-custody.sql -f staging/wms/floor-flows.sql -f staging/wms/outbound.sql
+case "${1:-}" in
+  --outbound) suite=scripts/wmsOutbound.test.cjs ;;
+  "") suite=scripts/wmsFoundation.test.cjs ;;
+  *) echo "usage: $0 [--outbound]" >&2; exit 2 ;;
+esac
+NODE_ENV=test WMS_TEST_SOCKET="$dir" node --test "$suite"

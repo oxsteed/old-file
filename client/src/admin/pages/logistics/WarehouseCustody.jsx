@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Counts, Floor, Notices, Rules } from './WarehouseFloor';
+import WarehouseOutbound from './WarehouseOutbound';
 import JsBarcode from 'jsbarcode';
 import axios from '../../../api/axios';
 import { useFulfillmentRead } from '../../../components/logistics/fulfillmentReads';
@@ -10,7 +11,7 @@ import '../../../styles/logistics/WarehouseCustody.css';
 
 const api='/logistics/warehouse-custody';
 const errors=['invalid','quantity','combination','conflict','duplicate','duplicate_line','tracking','expired','changed','policy','scope','pending'];
-const floorErrors={review:'independent',asn:'asnMismatch',temperature:'tempError',frozen:'frozen',
+const floorErrors={manifest:'manifestError',scan:'scanError',review:'independent',asn:'asnMismatch',temperature:'tempError',frozen:'frozen',
   destination:'noBin',unavailable:'unavailable',permission:'permission'};
 const loadAssignments=async()=>{
   const result=(await axios.get(api)).data?.data;
@@ -80,6 +81,7 @@ function Balances({custodyId,busy}){
             <strong><bdi>{skuLabel(b)} · {b.barcode}</bdi></strong>
             <div className="lx-t-muted">{[['lot',b.lot],['serial',b.serial],['expiry',b.expires_on]].filter(([,v])=>v)
               .map(([k,v])=><span key={k}>{tx(k)} <bdi>{v}</bdi> </span>)}</div>
+            {b.picked&&b.picked!=='0'&&<p>{tx('pickedUnits')} <bdi>{b.picked}</bdi> · {tx('inBin')} <bdi>{b.at_bin} {b.base_uom}</bdi></p>}
             <dl className="wms-counts">{['on_hand','reserved','available','quarantine'].map(k=>
               <div key={k}><dt>{tx(k)}</dt><dd><bdi>{k==='quarantine'?(c.bucket==='quarantine'?b.on_hand:'0'):b[k]} {b.base_uom}</bdi></dd></div>)}</dl>
           </div>)}
@@ -101,11 +103,12 @@ function Activity({data}){
   const tx=useWarehouseText();
   const {i18n}=useTranslation();
   const bins=new Map(data.bins.map(b=>[b.id,pathOf(b)]));
+  const eventNames={pick:'out_picked',pack:'out_packed',stage:'out_staged',ship:'out_shipped'};
   return <div className="lx-admin-stack"><p>{tx('recent')}</p>
     {!data.movements.length&&<p>{tx('empty')}</p>}
     {data.movements.map(m=><details className="wms-record" key={m.id}>
-      <summary><strong><bdi>{m.lpn}</bdi> · {tx(m.kind)}</strong> · {new Date(m.created_at).toLocaleString(i18n.language)}</summary>
-      <p>{tx(m.reason)} <bdi>{m.receipt_ref}</bdi></p>
+      <summary><strong><bdi>{m.lpn}</bdi> · {tx(eventNames[m.kind]||m.kind)}</strong> · {new Date(m.created_at).toLocaleString(i18n.language)}</summary>
+      {m.reason!==m.kind&&<p>{tx(m.reason)} <bdi>{m.receipt_ref}</bdi></p>}
       <p><bdi dir="ltr">{[bins.get(m.source_bin),bins.get(m.destination_bin)].filter(Boolean).join(' → ')}</bdi></p>
       {m.adjustment_delta!=null&&<p>{tx('adjust')} <bdi>{m.adjustment_delta} {itemName(data,m.adjustment_line)}</bdi></p>}
       {m.temperature_c!=null&&<p>{tx('temperatureC')} <bdi>{m.temperature_c} °C</bdi></p>}
@@ -113,10 +116,10 @@ function Activity({data}){
     </details>)}
   </div>;
 }
-const panels={balances:Balances,notices:Notices,receive:Receiving,putaway:Inspection,floor:Floor,counts:Counts,
+const panels={balances:Balances,outbound:WarehouseOutbound,notices:Notices,receive:Receiving,putaway:Inspection,floor:Floor,counts:Counts,
   locations:Locations,items:Catalog,rules:Rules,activity:Activity};
 
-const narrowTab=tab=>['balances','receive','putaway','floor'].includes(tab);
+const narrowTab=tab=>['balances','receive','putaway','floor','outbound'].includes(tab);
 function Desk({custodyId,locked,setLocked}){
   const tx=useWarehouseText();
   const [tab,setTab]=useState('balances');
@@ -192,7 +195,7 @@ function Desk({custodyId,locked,setLocked}){
     {uncertain&&<button type="button" className="lx-btn-primary" disabled={locked} onClick={()=>submit(uncertain)}>{tx('retry')}</button>}
     {tab==='balances'?<Balances key={balanceRevision} custodyId={custodyId} busy={busy}/>:narrowTab(tab)?
       <fieldset className="wms-panel" aria-label={tx(tab)} disabled={busy} aria-busy={locked}>
-        <Panel key={tab+floorRevision} custodyId={custodyId} send={body=>submit({...body,requestId:crypto.randomUUID()})}/>
+        <Panel key={tab==='outbound'?tab:tab+floorRevision} custodyId={custodyId} revision={floorRevision} send={body=>submit({...body,requestId:crypto.randomUUID()})}/>
       </fieldset>:<ReadState read={read}>
       <fieldset className="wms-panel" aria-label={tx(tab)} disabled={busy} aria-busy={locked}>
         {['notices','receive','locations','items'].includes(tab)&&<p className="lx-t-muted">{tx('privacyCodes')}</p>}

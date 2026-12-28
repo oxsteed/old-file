@@ -390,3 +390,4 @@ module.exports=async function run({app,staff,merchant,house,unassigned}){
     await new Promise(resolve=>server.close(resolve));
   }
 };
+module.exports.mount=mount;

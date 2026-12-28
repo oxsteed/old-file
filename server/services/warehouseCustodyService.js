@@ -1,5 +1,6 @@
 'use strict';
 
+const outbound = require('./warehouseOutbound');
 const { createHash } = require('crypto');
 const { requireFloorAccess, applyFloor, floorSnapshot, floorRoute } = require('./warehouseFloor');
 const { withTransaction } = require('../utils/transaction');
@@ -154,13 +155,15 @@ async function apply(db, scope, op, operationId) {
 
 async function execute(pool, actor, id, input, internal) {
   const scopeId = uuid(id);
-  const op = normalize(input,internal);
+  const dispatch = outbound.commands.has(input?.kind);
+  const op = dispatch ? outbound.normalize(input) : normalize(input,internal);
   const fingerprint = createHash('sha256').update(JSON.stringify(op)).digest();
   try {
     return await withTransaction(pool, async db => {
       await db.query('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');
       const scope = await authorize(db,actor,scopeId,true);
-      requireFloorAccess(scope,op);
+      if(dispatch)await outbound.access(db,scope,op.kind);
+      else requireFloorAccess(scope,op);
       // Serialize requests per custody before looking up a replay or reading
       // available stock. A concurrent caller sees the previous commit.
       const prior = await db.query(`SELECT id,actor_id,fingerprint FROM wms_operations
@@ -174,7 +177,8 @@ async function execute(pool, actor, id, input, internal) {
         (custody_id,actor_id,request_id,fingerprint,kind,receipt_ref)
         VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`,
       [scope.id,actor.userId,op.requestId,fingerprint,op.kind,op.reference ?? null]);
-      await apply(db,scope,op,rows[0].id);
+      if(dispatch)await outbound.apply(db,scope,op,rows[0].id,authorizeVariant);
+      else await apply(db,scope,op,rows[0].id);
       return { operationId: rows[0].id, replay: false };
     }, 'warehouse_custody');
   } catch (err) {
@@ -263,7 +267,7 @@ async function containerDetails(db,scope,page) {
   const ids=page.map(l=>l.id);
   const lines=ids.length?(await db.query(`SELECT b.line_id,b.lpn_id,l.code AS lpn,l.container,l.policy_version,
       b.bin_id,b.position_event,b.sku_id,b.lot,b.serial,b.expires_on::text,b.bucket,
-      b.on_hand::text,b.reserved::text,b.available::text,
+      b.on_hand::text,b.reserved::text,b.available::text,b.picked::text,b.at_bin::text,
       s.sku,s.barcode,s.base_uom,CASE WHEN p.id IS NOT NULL THEN
         coalesce(nullif(concat_ws(' · ',nullif(p.name,''),nullif(v.variant_name,'')),''),s.sku) ELSE s.sku END AS display_label,
       loc.zone_code,loc.aisle,loc.rack,loc.level_code,loc.code AS bin_code
@@ -284,7 +288,7 @@ async function containerDetails(db,scope,page) {
       c.bin={id:row.bin_id,zone_code:row.zone_code,aisle:row.aisle,rack:row.rack,level_code:row.level_code,code:row.bin_code};
       c.lines.push({line_id:row.line_id,sku_id:row.sku_id,sku:row.sku,barcode:row.barcode,display_label:row.display_label,
         base_uom:row.base_uom,lot:row.lot,serial:row.serial,expires_on:row.expires_on,
-        on_hand:row.on_hand,reserved:row.reserved,available:row.available});
+        on_hand:row.on_hand,reserved:row.reserved,available:row.available,picked:row.picked,at_bin:row.at_bin});
   }
   if([...grouped.values()].some(c=>!c.lines.length || c.lines.length>50))fail('changed',409);
   return [...grouped.values()];
@@ -439,8 +443,16 @@ async function destinations(pool,actor,id,lpnId,positionEvent) {
   },'warehouse_destinations');
 }
 
+async function outboundBoard(pool,actor,id,input){
+  return withTransaction(pool,async db=>{
+    await db.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
+    const scope=await authorize(db,actor,uuid(id),false);
+    return outbound.board(db,scope,input);
+  },'warehouse_outbound_read');
+}
+
 module.exports = {
-  list, snapshot, destinations, balancePage, containerDirectory, scanContainer, receivingSetup, receiptItemDirectory, scanReceiptItem,
+  outboundBoard, list, snapshot, destinations, balancePage, containerDirectory, scanContainer, receivingSetup, receiptItemDirectory, scanReceiptItem,
   post: (pool,actor,id,input) => execute(pool,actor,id,input,false),
   // Internal substrate only. Never pass arbitrary HTTP commands to this function.
   internalMovement: (pool,actor,id,input) => execute(pool,actor,id,input,true),

@@ -25,9 +25,11 @@ beforeEach(()=>db.query.mockReset());
 
 test('anonymous, buyer and sourcing users cannot open the custody room',async()=>{
   await request(app).get(root).expect(401);
+  await request(app).post(root+'/arbitrary/outbound/search').send({order:null,after:null}).expect(401);
   for(const role of ['business_buyer','sourcing_operator']){
     await request(app).get(root).set('x-synthetic-role',role).expect(403);
     await request(app).post(root+'/arbitrary/commands').set('x-synthetic-role',role).send({}).expect(403);
+    await request(app).post(root+'/arbitrary/outbound/search').set('x-synthetic-role',role).send({order:null,after:null}).expect(403);
     await request(app).get(root+'/arbitrary/receiving/setup').set('x-synthetic-role',role).expect(403);
     await request(app).post(root+'/arbitrary/items/directory').set('x-synthetic-role',role).send({search:'',after:null}).expect(403);
     await request(app).post(root+'/arbitrary/items/scan').set('x-synthetic-role',role).send({barcode:'ABC'}).expect(403);
@@ -51,4 +53,13 @@ test('staged schema absence never reports a successful empty warehouse',async()=
   db.query.mockResolvedValueOnce({rows:[{country:'HT'}]}).mockRejectedValueOnce({code:'42P01'});
   const res=await request(app).get(root).set('x-synthetic-role','warehouse_operator').expect(503);
   expect(res.body).toEqual({code:'wms_pending'});
+});
+
+test('outbound reads and commands cannot supply their own country',async()=>{
+  for(const action of ['outbound/search','commands']){
+    db.query.mockResolvedValueOnce({rows:[]});
+    await request(app).post(root+'/arbitrary/'+action+'?country=HT').set('x-synthetic-role','warehouse_operator')
+      .set('x-buyer-country','HT').send({country:'HT'}).expect(428);
+  }
+  expect(db.query).toHaveBeenCalledTimes(2);
 });

@@ -33,6 +33,7 @@ module.exports = function warehouseCustody(pool) {
   router.post('/:custodyId/items/scan',handle(custody.scanReceiptItem));
   router.get('/:custodyId/containers/:lpnId/destinations/:positionEvent',
     handle((db,actor,id,body,params)=>custody.destinations(db,actor,id,params.lpnId,params.positionEvent)));
+  router.post('/:custodyId/outbound/search',handle(custody.outboundBoard));
   router.post('/:custodyId/commands',handle(custody.post));
   return router;
 };

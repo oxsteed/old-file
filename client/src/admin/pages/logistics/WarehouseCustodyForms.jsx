@@ -62,13 +62,13 @@ export function Locations({data,send}){
       <div className="wms-grid">
         <Field name="zoneId" label="zone" choices={data.zones.map(z=>option(z.id,z.code))}/>
         {['aisle','rack','level','bin'].map(n=><Field key={n} name={n}/>)}
-        <Field name="bucket" choices={options(['receiving','stock','quarantine'],tx)}/>
+        <Field name="bucket" choices={options(['receiving','stock','quarantine','staging'],tx)}/>
         <Check name="coldChain"/><Check name="fastPick"/>
         <Field name="minC" inputMode="decimal" optional/><Field name="maxC" inputMode="decimal" optional/>
       </div>
     </Action>}
     {data.bins.map(b=><div className="wms-row" key={b.id}>
-      <bdi dir="ltr">{pathOf(b)}</bdi><span>{[tx(b.bucket),b.cold_chain&&tx('coldChain'),b.min_c!=null&&[b.min_c,b.max_c].join(' – ')+' °C',b.fast_pick&&tx('fastPick')].filter(Boolean).join(' · ')}</span>
+      <bdi dir="ltr">{pathOf(b).split(' / ').join('|')}</bdi><span>{[tx(b.bucket),b.cold_chain&&tx('coldChain'),b.min_c!=null&&[b.min_c,b.max_c].join(' – ')+' °C',b.fast_pick&&tx('fastPick')].filter(Boolean).join(' · ')}</span>
     </div>)}
   </div>;
 }
