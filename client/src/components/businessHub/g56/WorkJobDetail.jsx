@@ -2,6 +2,8 @@
 // people working it — handoff summary, checklist, progress, crew, documents,
 // notes with mentions, completion record, materials, history, and blockers.
 import { useEffect, useState } from 'react';
+import BusinessWorkspaceDialog from '../BusinessWorkspaceDialog';
+import { G56ReadState } from './G56Workspace';
 import { useBizG56, requestId } from './useBizG56';
 import { getBookingChecklist } from '../../../api/bookings';
 import './g56.css';
@@ -11,7 +13,7 @@ const KINDS = ['exception', 'missing_instruction', 'incident', 'access_denied', 
 function Blocker({ businessId, appointmentId }) {
   const p = useBizG56(`/businesses/${businessId}/work/exceptions`, 'job');
   const [f, setF] = useState({ kind: 'missing_instruction', category: '', severity: '', description: '' });
-  if (!p.data) return null;
+  if (!p.data) return <G56ReadState resource={p} label={p.tr('blockers')} hideDenied />;
   const cats = p.data.kinds?.[f.kind] || [];
   const mine = p.data.raised.filter(e => e.appointment_id === appointmentId);
   return (
@@ -64,17 +66,24 @@ export default function WorkJobDetail({ businessId, appointmentId, onClose }) {
       .catch(() => { if (!cancelled) setBookingChecklist(null); });
     return () => { cancelled = true; };
   }, [linkedBookingId]);
-  if (!hs.data) return hs.errorText ? <section className="g56-panel"><p className="g56-error">{hs.errorText}</p><button type="button" onClick={onClose} data-track="ui.68ec2fbbcd.3">{hs.tr('close')}</button></section> : null;
+  if (!hs.data) return (
+    <BusinessWorkspaceDialog title={hs.tr('title')} onClose={onClose}>
+      <section className="g56-panel"><G56ReadState resource={hs} />
+        <div className="g56-row"><button type="button" onClick={onClose} data-track="ui.68ec2fbbcd.3">{hs.tr('close')}</button></div>
+      </section>
+    </BusinessWorkspaceDialog>
+  );
   const h = hs.data; const a = h.appointment;
   const items = cl.data?.items || (Array.isArray(cl.data) ? cl.data : []);
   const rec = comp.data?.record;
   // D-1866 (G5-R28): only the assignee, the crew lead, or a manager can
   // save a completion record; the form is disabled for other crew with a
   // note instead of letting them fill it in and hit a 403.
-  const canSaveCompletion = comp.data ? comp.data.can_save_completion !== false : true;
+  const canSaveCompletion = Boolean(comp.data && comp.data.can_save_completion !== false);
   const form = cf || { summary: rec?.summary || '', follow_up_needed: !!rec?.follow_up_needed, follow_up_note: rec?.follow_up_note || '', customer_signoff_name: rec?.customer_signoff_name || '' };
   const people = tm.data?.teammates || [];
   return (
+    <BusinessWorkspaceDialog title={hs.tr('title')} onClose={onClose}>
     <section className="g56-panel" aria-label={hs.tr('title')}>
       <div className="g56-row"><h3 className="g56-grow">{a.service_name} · {hs.time(a.start_time)}</h3><button type="button" onClick={onClose} data-track="ui.68ec2fbbcd.4">{hs.tr('close')}</button></div>
       <p>{a.customer_name}{a.customer_notes && <> · {a.customer_notes}</>}</p>
@@ -90,13 +99,14 @@ export default function WorkJobDetail({ businessId, appointmentId, onClose }) {
       <h4>{hs.tr('handoff')}</h4>
       {h.open_exceptions.length > 0 && <p className="g56-miss">{hs.tr('openIssues', { count: h.open_exceptions.length })}</p>}
       {h.acknowledged_at ? <p className="g56-ok">{hs.tr('acked', { date: hs.time(h.acknowledged_at) })}</p>
-        : <button type="button" disabled={hs.busy} onClick={() => hs.send('post', `${base}/handoff/ack`)} data-track="ui.68ec2fbbcd.5">{hs.tr('ack')}</button>}
+        : <button className="g56-primary" type="button" disabled={hs.busy} onClick={() => hs.send('post', `${base}/handoff/ack`)} data-track="ui.68ec2fbbcd.5">{hs.tr('ack')}</button>}
 
       <h4>{hs.tr('checklist')}</h4>
+      {!cl.data && <G56ReadState resource={cl} />}
       <ul className="g56-list">{items.map(i => (
         <li key={i.id}><label><span><input type="checkbox" checked={!!i.done_at} disabled={cl.busy} onChange={e => cl.send('patch', `${base}/checklist/${i.id}`, { done: e.target.checked })} data-track="ui.68ec2fbbcd.6" /> {i.label}{i.required && ' *'}</span></label></li>))}</ul>
       <div className="g56-row"><input aria-label={hs.tr('addItem')} value={item} onChange={e => setItem(e.target.value)} maxLength={160} />
-        <button type="button" disabled={cl.busy || !item.trim()} onClick={async () => { if (await cl.send('post', `${base}/checklist`, { label: item })) setItem(''); }} data-track="ui.68ec2fbbcd.7">{hs.tr('addItem')}</button></div>
+        <button className="g56-primary" type="button" disabled={cl.busy || !cl.data || !item.trim()} onClick={async () => { if (await cl.send('post', `${base}/checklist`, { label: item })) setItem(''); }} data-track="ui.68ec2fbbcd.7">{hs.tr('addItem')}</button></div>
 
       {bookingChecklist?.items?.length > 0 && (<>
         <h4>{hs.t('booking.token.checklistTitle')}</h4>
@@ -105,10 +115,11 @@ export default function WorkJobDetail({ businessId, appointmentId, onClose }) {
       </>)}
 
       <h4>{hs.tr('progress')}</h4>
+      {!pg.data && <G56ReadState resource={pg} />}
       <div className="g56-row">
         <label>%<input type="number" min="0" max="100" value={prog.percent} onChange={e => setProg({ ...prog, percent: e.target.value })} /></label>
         <label className="g56-grow">{hs.tr('progressNote')}<input value={prog.note} onChange={e => setProg({ ...prog, note: e.target.value })} maxLength={1000} /></label>
-        <button type="button" disabled={pg.busy || !prog.note.trim()} onClick={async () => { if (await pg.send('post', `${base}/progress`, prog)) setProg({ note: '', percent: '' }); }} data-track="ui.68ec2fbbcd.8">{hs.tr('post')}</button>
+        <button className="g56-primary" type="button" disabled={pg.busy || !pg.data || !prog.note.trim()} onClick={async () => { if (await pg.send('post', `${base}/progress`, prog)) setProg({ note: '', percent: '' }); }} data-track="ui.68ec2fbbcd.8">{hs.tr('post')}</button>
       </div>
       <ul className="g56-list">{(pg.data?.updates || []).map(u => <li key={u.id}>{u.percent != null && `${u.percent}% · `}{u.note} · {u.author_name} · {hs.time(u.created_at)}</li>)}</ul>
 
@@ -116,6 +127,7 @@ export default function WorkJobDetail({ businessId, appointmentId, onClose }) {
       <ul className="g56-list">{h.crew.map(c => <li key={c.user_id}>{c.name} · {hs.tr(`crewRole.${c.role}`)} · <span className="g56-badge">{hs.tr(`attend.${c.attendance}`)}</span>{c.task_note && <> · {c.task_note}</>}</li>)}</ul>
 
       <h4>{hs.tr('notes')}</h4>
+      {!nt.data && <G56ReadState resource={nt} />}
       <ul className="g56-list">{(nt.data?.notes || h.notes).map(n => <li key={n.id}>{n.is_pinned && <span className="g56-badge">{hs.tr('pinned')}</span>} {n.content} · {n.author}</li>)}</ul>
       <div className="g56-row">
         <label className="g56-grow">{hs.tr('noteText')}<input value={noteText} onChange={e => setNoteText(e.target.value)} maxLength={4000} /></label>
@@ -123,13 +135,15 @@ export default function WorkJobDetail({ businessId, appointmentId, onClose }) {
         <button type="button" disabled={hs.busy || !noteText.trim()} onClick={async () => { if (await hs.send('post', `${base}/team-notes`, { content: noteText, mention_user_ids: mentions })) { setNoteText(''); setMentions([]); nt.refresh(); } }} data-track="ui.68ec2fbbcd.9">{hs.tr('post')}</button>
       </div>
 
+      {!docs.data && <G56ReadState resource={docs} label={hs.tr('documents')} hideDenied />}
       {(docs.data?.documents || []).length > 0 && <><h4>{hs.tr('documents')}</h4>
         <ul className="g56-list">{docs.data.documents.map(d => <li key={d.id}><strong>{d.title}</strong> {d.body}{d.url && <> · <a href={d.url} target="_blank" rel="noopener noreferrer" data-track="ui.68ec2fbbcd.10">{hs.tr('openLink')}</a></>}</li>)}</ul></>}
 
       <h4>{hs.tr('completion')}{comp.data?.required && ` (${hs.tr('required')})`}</h4>
-      {!canSaveCompletion && <p className="g56-miss" role="note">{hs.tr('completionNotAllowed')}</p>}
+      {!comp.data && <G56ReadState resource={comp} />}
+      {comp.data && !canSaveCompletion && <p className="g56-miss" role="note">{hs.tr('completionNotAllowed')}</p>}
       <div className="g56-row">
-        <label className="g56-grow">{hs.tr('summary')}<textarea value={form.summary} onChange={e => setCf({ ...form, summary: e.target.value })} maxLength={2000} disabled={!canSaveCompletion} /></label>
+        <label className="g56-grow">{hs.tr('summary')}<textarea aria-label={hs.tr('summary')} value={form.summary} onChange={e => setCf({ ...form, summary: e.target.value })} maxLength={2000} disabled={!canSaveCompletion} /></label>
         <label>{hs.tr('signoff')}<input value={form.customer_signoff_name} onChange={e => setCf({ ...form, customer_signoff_name: e.target.value })} maxLength={120} disabled={!canSaveCompletion} /></label>
         <label><span><input type="checkbox" checked={form.follow_up_needed} onChange={e => setCf({ ...form, follow_up_needed: e.target.checked })} disabled={!canSaveCompletion} data-track="ui.68ec2fbbcd.11" /> {hs.tr('followUp')}</span></label>
         {form.follow_up_needed && <label className="g56-grow">{hs.tr('followUpNote')}<input value={form.follow_up_note} onChange={e => setCf({ ...form, follow_up_note: e.target.value })} maxLength={1000} disabled={!canSaveCompletion} /></label>}
@@ -138,12 +152,13 @@ export default function WorkJobDetail({ businessId, appointmentId, onClose }) {
       {comp.errorText && <p className="g56-error" role="alert">{comp.errorText}</p>}
 
       <h4>{hs.tr('materials')}</h4>
+      {!mat.data && <G56ReadState resource={mat} />}
       <div className="g56-row">
         <label>{hs.tr('material')}<input value={m.name} onChange={e => setM({ ...m, name: e.target.value })} maxLength={120} /></label>
         <label>{hs.tr('qty')}<input type="number" min="0" step="any" value={m.quantity} onChange={e => setM({ ...m, quantity: e.target.value })} /></label>
         <label>{hs.tr('unit')}<input value={m.unit} onChange={e => setM({ ...m, unit: e.target.value })} maxLength={20} /></label>
         <label>{hs.tr('cost')}<input type="number" min="0" step="0.01" value={m.cost} onChange={e => setM({ ...m, cost: e.target.value })} /></label>
-        <button type="button" disabled={mat.busy || !m.name.trim() || !(Number(m.quantity) > 0)} onClick={async () => {
+        <button type="button" disabled={mat.busy || !mat.data || !m.name.trim() || !(Number(m.quantity) > 0)} onClick={async () => {
           if (await mat.send('post', `${base}/materials`, { name: m.name, quantity: Number(m.quantity), unit: m.unit || undefined, cost_cents: m.cost === '' ? undefined : Math.round(Number(m.cost) * 100) })) setM({ name: '', quantity: '1', unit: '', cost: '' });
         }} data-track="ui.68ec2fbbcd.13">{hs.tr('add')}</button>
       </div>
@@ -153,8 +168,10 @@ export default function WorkJobDetail({ businessId, appointmentId, onClose }) {
       <Blocker businessId={businessId} appointmentId={appointmentId} />
 
       <h4>{hs.tr('history')}</h4>
+      {!hist.data && <G56ReadState resource={hist} />}
       <ul className="g56-list">{(hist.data?.events || []).map((e, i) => <li key={i}>{hs.time(e.at)} · {hs.tr(`ev.${e.event}`, { defaultValue: e.event })} · {[e.from_name, e.to_name].filter(Boolean).join(' → ')}{e.actor_name && ` (${e.actor_name})`}</li>)}</ul>
       {[hs, cl, pg, mat].map(x => x.errorText).filter(Boolean).slice(0, 1).map(t => <p key={t} className="g56-error" role="alert">{t}</p>)}
     </section>
+    </BusinessWorkspaceDialog>
   );
 }

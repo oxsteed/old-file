@@ -1,4 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useCallback } from 'react';
+import useWorkspaceResource from '../../hooks/useWorkspaceResource';
+import WorkspaceRoomState from './WorkspaceRoomState';
 import { useTranslation } from 'react-i18next';
 import api from '../../api/axios';
 import toast from 'react-hot-toast';
@@ -30,10 +32,17 @@ function normaliseService(s) {
   };
 }
 
-export function BusinessServicesTab({ businessId }) {
+export function BusinessServicesTab({ businessId, scopeKey }) {
   const { t } = useTranslation();
-  const [services, setServices] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const read = useCallback(async () => {
+    const response = await api.get(`/businesses/${businessId}/services/manage`);
+    const raw = Array.isArray(response.data) ? response.data : Array.isArray(response.data?.services) ? response.data.services : response.data?.data;
+    if (!Array.isArray(raw) || raw.some(row => !row || typeof row !== 'object' || Array.isArray(row))) throw new Error('Invalid bookable services response');
+    return raw.map(normaliseService).filter(Boolean);
+  }, [businessId]);
+  const resource = useWorkspaceResource({ scopeKey: JSON.stringify([scopeKey, businessId, 'bookable-services']), enabled: Boolean(businessId), read });
+  const services = resource.data || [];
+  const loadServices = resource.reload;
   const [showForm, setShowForm] = useState(false);
   const [selectedService, setSelectedService] = useState(null);
   const [formData, setFormData] = useState({
@@ -48,26 +57,6 @@ export function BusinessServicesTab({ businessId }) {
     allow_online_booking: true,
     preparation_minutes: 0
   });
-
-  useEffect(() => {
-    loadServices();
-  }, [businessId]);
-
-  const loadServices = async () => {
-    try {
-      setLoading(true);
-      const response = await api.get(`/businesses/${businessId}/services/manage`);
-      const raw = Array.isArray(response.data)
-        ? response.data
-        : (Array.isArray(response.data?.services) ? response.data.services : []);
-      setServices(raw.map(normaliseService).filter(Boolean));
-    } catch (error) {
-      toast.error(t('businessServices.toastLoadFailed'));
-      setServices([]);
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const handleSaveService = async () => {
     if (!formData.name || formData.duration_minutes < 15) {
@@ -155,6 +144,11 @@ export function BusinessServicesTab({ businessId }) {
     });
     setShowForm(true);
   };
+
+  if (resource.status !== 'ready') return <div className="bst-services-container">
+    <div className="bst-header"><h3>{t('businessServices.title')}</h3></div>
+    <WorkspaceRoomState resource={resource} loadingLabel={t('businessServices.loading')} />
+  </div>;
 
   return (
     <div className="bst-services-container">
@@ -288,9 +282,7 @@ export function BusinessServicesTab({ businessId }) {
         </div>
       ) : (
         <div className="bst-services-grid">
-          {loading ? (
-            <div className="bst-loading">{t('businessServices.loading')}</div>
-          ) : services.length === 0 ? (
+          {services.length === 0 ? (
             <div className="bst-empty">
               <p>{t('businessServices.emptyTitle')}</p>
               <button onClick={resetForm} className="bst-btn-new-large" data-track="ui.b1627ffe61.4">

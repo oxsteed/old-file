@@ -1,6 +1,7 @@
 // Groups 5-6 items 246-250: quote acceptance, utilization, service quality
 // trends, operating cost snapshots and recurring revenue.
 import { useState } from 'react';
+import { G56ReadState, G56DataTable } from './G56Workspace';
 import { useBizG56, moneyFmt } from './useBizG56';
 import './g56.css';
 
@@ -9,7 +10,7 @@ const useMoney = currency => c => moneyFmt(c, currency);
 const PERIODS = ['30d', '90d', '365d'];
 
 function Period({ p, value, onChange }) {
-  return <label>{p.tr('period')}<select value={value} onChange={e => onChange(e.target.value)}>{PERIODS.map(v => <option key={v} value={v}>{p.tr(`periods.${v}`)}</option>)}</select></label>;
+  return <label>{p.tr('period')}<select aria-label={p.tr('period')} value={value} onChange={e => onChange(e.target.value)}>{PERIODS.map(v => <option key={v} value={v}>{p.tr(`periods.${v}`)}</option>)}</select></label>;
 }
 
 function Quotes({ base }) {
@@ -20,7 +21,7 @@ function Quotes({ base }) {
     <div>
       <h4>{p.tr('quotes')}</h4>
       <Period p={p} value={period} onChange={setPeriod} />
-      {!p.data ? (p.errorText && <p className="g56-error">{p.errorText}</p>) : (
+      {!p.data ? <G56ReadState resource={p} /> : (
         <>
           <div className="g56-row">
             <span className="g56-badge">{p.tr('acceptance')}: {pct(p.data.acceptance_rate)}</span>
@@ -33,10 +34,10 @@ function Quotes({ base }) {
             {p.data.totals.internal_declined > 0 && <span className="g56-badge">{p.tr('internalDeclined')}: {p.data.totals.internal_declined}</span>}
           </div>
           {p.data.by_person.length > 0 && (
-            <table className="g56-table">
+            <G56DataTable title={p.tr('quotes')}><table className="g56-table">
               <thead><tr><th scope="col">{p.tr('person')}</th><th scope="col">{p.tr('sent')}</th><th scope="col">{p.tr('accepted')}</th><th scope="col">{p.tr('acceptance')}</th><th scope="col">{p.tr('acceptedValue')}</th></tr></thead>
               <tbody>{p.data.by_person.map(r => <tr key={r.user_id || 'none'}><td>{r.name || '—'}</td><td>{r.sent}</td><td>{r.accepted}</td><td>{pct(r.acceptance_rate)}</td><td>{money(r.accepted_cents)}</td></tr>)}</tbody>
-            </table>
+            </table></G56DataTable>
           )}
           {p.data.decline_reasons.length > 0 && <p>{p.tr('topReasons')}: {p.data.decline_reasons.map(r => `${r.reason} (${r.n})`).join(' · ')}</p>}
         </>
@@ -52,13 +53,13 @@ function Utilization({ base }) {
     <div>
       <h4>{p.tr('utilization')}</h4>
       <Period p={p} value={period} onChange={setPeriod} />
-      {!p.data ? (p.errorText && <p className="g56-error">{p.errorText}</p>) : (
+      {!p.data ? <G56ReadState resource={p} /> : (
         <>
           <p>{p.tr('utilizationSummary', { booked: p.data.booked_hours, scheduled: p.data.scheduled_hours, rate: pct(p.data.utilization) })}</p>
-          <table className="g56-table">
+          <G56DataTable title={p.tr('utilization')}><table className="g56-table">
             <thead><tr><th scope="col">{p.tr('person')}</th><th scope="col">{p.tr('scheduled')}</th><th scope="col">{p.tr('booked')}</th><th scope="col">{p.tr('visits')}</th><th scope="col">{p.tr('utilization')}</th></tr></thead>
             <tbody>{p.data.people.map(r => <tr key={r.user_id}><td>{r.name}</td><td>{r.scheduled_hours}</td><td>{r.booked_hours}</td><td>{r.visits}</td><td>{pct(r.utilization)}</td></tr>)}</tbody>
-          </table>
+          </table></G56DataTable>
         </>
       )}
     </div>
@@ -67,14 +68,14 @@ function Utilization({ base }) {
 
 function Quality({ base }) {
   const p = useBizG56(`${base}/quality`, 'reports');
-  if (!p.data) return p.errorText ? <p className="g56-error">{p.errorText}</p> : null;
+  if (!p.data) return <G56ReadState resource={p} label={p.tr('quality')} />;
   return (
     <div>
       <h4>{p.tr('quality')}</h4>
-      <table className="g56-table">
+      <G56DataTable title={p.tr('quality')}><table className="g56-table">
         <thead><tr><th scope="col">{p.tr('month')}</th><th scope="col">{p.tr('completed')}</th><th scope="col">{p.tr('rating')}</th><th scope="col">{p.tr('feedbackRating')}</th><th scope="col">{p.tr('issueRate')}</th><th scope="col">{p.tr('noShowRate')}</th><th scope="col">{p.tr('cancelRate')}</th></tr></thead>
         <tbody>{p.data.months.map(m => <tr key={m.month}><td>{m.month}</td><td>{m.completed}</td><td>{m.avg_rating ?? '—'}{m.ratings ? ` (${m.ratings})` : ''}</td><td>{m.feedback_avg_rating ?? '—'}{m.feedback_ratings ? ` (${m.feedback_ratings})` : ''}</td><td>{pct(m.issue_rate)}</td><td>{pct(m.no_show_rate)}</td><td>{pct(m.cancel_rate)}</td></tr>)}</tbody>
-      </table>
+      </table></G56DataTable>
       {p.data.services.length > 0 && (
         <ul className="g56-list">{p.data.services.map(s => <li key={s.id}>{s.name} · {p.tr('completed')} {s.completed} · {p.tr('rating')} {s.avg_rating ?? '—'} · {p.tr('issueRate')} {pct(s.issue_rate)}</li>)}</ul>
       )}
@@ -95,7 +96,7 @@ function Costs({ base }) {
     <div>
       <h4>{p.tr('costs')}</h4>
       <label>{p.tr('month')}<input type="month" value={month} onChange={e => e.target.value && setMonth(e.target.value)} /></label>
-      {!p.data ? (p.errorText && <p className="g56-error">{p.errorText}</p>) : (
+      {!p.data ? <G56ReadState resource={p} /> : (
         <>
           <div className="g56-row">
             {l.mixed_currency
@@ -112,10 +113,10 @@ function Costs({ base }) {
           <button type="button" disabled={p.busy || month >= currentMonth || l.mixed_currency} onClick={() => p.send('post', `${base}/costs/snapshots`, { month })} data-track="ui.d4a1b6c552.1">{p.tr('saveSnapshot')}</button>
           {p.errorText && <p className="g56-error" role="alert">{p.errorText}</p>}
           {p.data.snapshots.length > 0 && (
-            <table className="g56-table">
+            <G56DataTable title={p.tr('costs')}><table className="g56-table">
               <thead><tr><th scope="col">{p.tr('month')}</th><th scope="col">{p.tr('revenue')}</th><th scope="col">{p.tr('expenses')}</th><th scope="col">{p.tr('labor')}</th><th scope="col">{p.tr('margin')}</th><th scope="col">{p.tr('savedAt')}</th></tr></thead>
               <tbody>{p.data.snapshots.map(s => <tr key={s.id}><td>{s.month} v{s.version}</td><td>{money(s.revenue_cents)}</td><td>{money(s.expense_cents)}</td><td>{money(s.labor_cents)}</td><td>{money(Number(s.revenue_cents) - Number(s.expense_cents) - Number(s.labor_cents))}</td><td>{p.time(s.created_at)}</td></tr>)}</tbody>
-            </table>
+            </table></G56DataTable>
           )}
         </>
       )}
@@ -126,7 +127,7 @@ function Costs({ base }) {
 function Recurring({ base }) {
   const p = useBizG56(`${base}/recurring`, 'reports');
   const money = useMoney(p.data?.currency_code);
-  if (!p.data) return p.errorText ? <p className="g56-error">{p.errorText}</p> : null;
+  if (!p.data) return <G56ReadState resource={p} label={p.tr('recurring')} />;
   const d = p.data;
   return (
     <div>

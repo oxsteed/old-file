@@ -3,6 +3,7 @@
 // review, upkeep, vendors, and work orders. Server enforces every
 // permission; the panel only renders what the API returns.
 import { useEffect, useState } from 'react';
+import { G56ReadState } from './G56Workspace';
 import { useBizG56, moneyFmt } from './useBizG56';
 import api from '../../../api/axios';
 import './g56.css';
@@ -171,7 +172,7 @@ function PortfolioSection({ base, showArchived, setShowArchived, selectedId, onS
         <button type="submit" disabled={p.busy || !form.label.trim()} data-track="ui.e96cf59a5b.2">{p.tr('createProperty')}</button>
       </form>
       <label><input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} data-track="ui.e96cf59a5b.3" /> {showArchived ? p.tr('hideArchived') : p.tr('showArchived')}</label>
-      {!p.data ? null : p.data.properties.length === 0 ? (
+      {!p.data ? <G56ReadState resource={p} hideDenied /> : p.data.properties.length === 0 ? (
         <p>{p.tr('empty')}</p>
       ) : (
         <div className="g56-table-wrap">
@@ -276,7 +277,7 @@ function PropertyDetail({ base, propertyId, businessId, onBack, onTransferred })
   const p = useBizG56(`${base}/p/${propertyId}${historyOffset ? `?history_offset=${historyOffset}` : ''}`, 'properties');
   const money = useMoney();
   const [requestId, setRequestId] = useState(null);
-  if (!p.data) return p.errorText ? <p className="g56-error">{p.errorText}</p> : null;
+  if (!p.data) return <G56ReadState resource={p} label={p.tr('title')} />;
   const { property, units, common_areas: areas, assignments, history } = p.data;
   const saveProfile = async (e) => {
     e.preventDefault();

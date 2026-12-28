@@ -167,9 +167,14 @@ test('workspace navigation defers inactive editors and remains usable during del
         const loadingDialog = page.getByRole('dialog', { name: catalog.businessHub.rooms.loadingWorkspace, exact: true });
         await loadingDialog.waitFor();
         const cancel = loadingDialog.getByRole('button', { name: catalog.businessHub.btnCancel, exact: true });
+        const close = loadingDialog.getByRole('button', { name: catalog.common.close, exact: true });
         await cancel.focus();
         await page.keyboard.press('Tab');
-        assert.equal(await cancel.evaluate(element => element === document.activeElement), true);
+        assert.equal(await close.evaluate(element => element === document.activeElement), true, 'focus wraps to the explicit Close control');
+        await page.keyboard.press('Tab');
+        assert.equal(await cancel.evaluate(element => element === document.activeElement), true, 'focus remains in the loading dialog');
+        await page.keyboard.press('Shift+Tab');
+        assert.equal(await close.evaluate(element => element === document.activeElement), true, 'reverse focus is also contained');
         await page.keyboard.press('Escape');
         await loadingDialog.waitFor({ state: 'detached' });
         releaseWizard();
