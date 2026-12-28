@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import api from '../../api/axios';
 import toast from 'react-hot-toast';
+import BusinessWorkspaceDialog from './BusinessWorkspaceDialog';
 import '../../styles/StaffCreateAppointmentModal.css';
 
 // Staff-facing walk-in / phone booking form for the business hub calendar.
@@ -9,7 +10,7 @@ import '../../styles/StaffCreateAppointmentModal.css';
 // staff may book walk-ins inside the normal advance-notice window).
 // P3-8-F10: the hub calendar was list + status only; this is the staff
 // booking UI.
-export function StaffCreateAppointmentModal({ businessId, services, onClose, onCreated }) {
+export function StaffCreateAppointmentModal({ businessId, services, currency, onClose, onCreated }) {
   const { t } = useTranslation();
   const [serviceId, setServiceId] = useState('');
   const [staffId, setStaffId] = useState('');
@@ -18,9 +19,12 @@ export function StaffCreateAppointmentModal({ businessId, services, onClose, onC
   const [customerEmail, setCustomerEmail] = useState('');
   const [notes, setNotes] = useState('');
   const [date, setDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const initialDate = useRef(date);
   const [time, setTime] = useState('09:00');
   const [confirmImmediately, setConfirmImmediately] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const submitLock = useRef(false);
+  const dirty = Boolean(serviceId || staffId || customerName || customerPhone || customerEmail || notes || date !== initialDate.current || time !== '09:00' || !confirmImmediately);
 
   const service = services.find((s) => String(s.id) === String(serviceId));
   const staffOptions = Array.isArray(service?.staff) ? service.staff : [];
@@ -29,15 +33,20 @@ export function StaffCreateAppointmentModal({ businessId, services, onClose, onC
     setStaffId('');
   }, [serviceId]);
 
-  const formatMoney = (cents) =>
-    new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD' }).format((cents || 0) / 100);
+  const formatMoney = (cents) => {
+    if (!currency || cents == null) return '—';
+    try { return new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(cents / 100); }
+    catch { return '—'; }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submitLock.current) return;
     if (!serviceId || !date || !time || !customerName.trim()) {
       toast.error(t('businessAppointments.fillRequired'));
       return;
     }
+    submitLock.current = true;
     setSubmitting(true);
     try {
       const start = new Date(`${date}T${time}:00`);
@@ -52,7 +61,6 @@ export function StaffCreateAppointmentModal({ businessId, services, onClose, onC
       const finalPrice = priceRes.data?.final_price_cents;
       if (!Number.isSafeInteger(finalPrice)) {
         toast.error(t('businessAppointments.priceUnavailable'));
-        setSubmitting(false);
         return;
       }
 
@@ -71,7 +79,16 @@ export function StaffCreateAppointmentModal({ businessId, services, onClose, onC
       const created = createRes.data;
 
       if (confirmImmediately && created?.id) {
-        await api.put(`/businesses/${businessId}/appointments/${created.id}/status`, { status: 'confirmed' });
+        try {
+          await api.put(`/businesses/${businessId}/appointments/${created.id}/status`, { status: 'confirmed' });
+        } catch {
+          // The appointment already exists. Refresh its actual state rather
+          // than presenting the entire create as failed and inviting a retry.
+          toast.error(`${t('businessAppointments.appointmentCreated')}. ${t('businessAppointments.updateFailed')}`);
+          onCreated();
+          onClose();
+          return;
+        }
       }
 
       toast.success(t('businessAppointments.appointmentCreated'));
@@ -80,17 +97,13 @@ export function StaffCreateAppointmentModal({ businessId, services, onClose, onC
     } catch (error) {
       toast.error(error.response?.data?.message || t('businessAppointments.createFailed'));
     } finally {
+      submitLock.current = false;
       setSubmitting(false);
     }
   };
 
   return (
-    <div className="scam-overlay" role="presentation" onClick={onClose} onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}>
-      <div className="scam-modal" role="dialog" aria-modal="true" aria-label={t('businessAppointments.newAppointment')} onClick={(e) => e.stopPropagation()}>
-        <div className="scam-header">
-          <h4>{t('businessAppointments.newAppointment')}</h4>
-          <button type="button" className="scam-close" onClick={onClose} aria-label={t('common.close')} data-track="ui.1d98805aba.1">×</button>
-        </div>
+    <BusinessWorkspaceDialog title={t('businessAppointments.newAppointment')} onClose={onClose} busy={submitting} dirty={dirty}>
         <form onSubmit={handleSubmit} className="scam-form" data-track="ui.1d98805aba.2">
           <label>
             <span>{t('businessAppointments.selectService')}</span>
@@ -174,7 +187,7 @@ export function StaffCreateAppointmentModal({ businessId, services, onClose, onC
           </label>
 
           <div className="scam-actions">
-            <button type="button" className="scam-btn scam-btn-secondary" onClick={onClose} data-track="ui.1d98805aba.4">
+            <button type="button" className="scam-btn scam-btn-secondary" data-workspace-dialog-cancel data-track="ui.1d98805aba.4">
               {t('businessAppointments.cancel')}
             </button>
             <button type="submit" className="scam-btn scam-btn-primary" disabled={submitting} data-track="ui.1d98805aba.5">
@@ -182,7 +195,6 @@ export function StaffCreateAppointmentModal({ businessId, services, onClose, onC
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </BusinessWorkspaceDialog>
   );
 }
