@@ -94,6 +94,14 @@ Start design review with group 1. Confirm which site resource owns capacity and 
 
 `server/__tests__/wmsCapacityAssemblyContracts.test.js` passes 4/4 synthetic tests. The tests cover overlapping holds, competing capacity, stale pricing, exact lineage, reviewer separation, failed QA quarantine and duplicate inputs. No migration slot, database role, route or feature flag was added. Before activation, the durable design still needs a locked resource calendar, rental agreement and cancellation states, workstation entitlement, BOM version ownership, component issue and return, lot genealogy, QA authority, recall linkage and a reviewed native-currency billing contract.
 
+## Batch 6 • order assignment and assisted collection preflight
+
+[Fulfillment contracts](../server/staging/wms/fulfillmentContracts.js) require each order line to name a concrete product variant. Every ordered unit must be allocated across explicit custody sites with matching warehouse, country, policy version and eligible-unit evidence. Duplicate site allocations, missing lines, variant mismatches, wrong-country evidence and over-allocation refuse the plan. The result is `ready_for_online_reservation`, not a reservation.
+
+The same module provides an assisted Station preflight for a parcel already at its destination Station. It requires an exact Station match, no pending handoff and a current recipient session verified online. It intentionally returns `offlineRelease: false`. A counter session can help a person without a smartphone or formal street address request the private pickup-code flow, while the final custody release remains an authenticated online action.
+
+The contract tests now pass 6/6. This batch still has no route, migration, stock write, checkout mutation, pickup-code issuance or parcel release. Durable work must bind the selected site to the order and WMS package, persist the private assisted session with timeout and revocation, and reconcile the resulting custody event against payment and merchant settlement.
+
 ## Verification after Wave 19
 
 Rebased the isolated feature branch onto [f8d645ddf](https://github.com/oxsteed/old-file/commit/f8d645ddff299ab381d9ab198c5bdec526fcb332). Wave 19 changed no client files or files in this patch.
