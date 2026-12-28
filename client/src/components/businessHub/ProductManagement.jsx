@@ -4,78 +4,75 @@
  * Used as a tab inside BusinessHubPage.
  */
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import api from '../../api/axios';
 import toast from 'react-hot-toast';
+import { Eye, Plus, Trash2, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import '../../styles/ProductManagement.css';
 import QuickAddRow, { autoSku } from '../quick/QuickAddRow';
 import WritingAssistant from '../writing/WritingAssistant';
+import WorkspaceRoomState from './WorkspaceRoomState';
+import BusinessWorkspaceDialog from './BusinessWorkspaceDialog';
+import useWorkspaceResource from '../../hooks/useWorkspaceResource';
 
-export function ProductManagement({ businessId }) {
+const EMPTY_PRODUCT = { name: '', category: '', description: '', price: '', cost: '', sku: '' };
+const EMPTY_VARIANT = { variantName: '', sku: '', priceAdjustment: 0, stock: 0, reorderLevel: 10 };
+function displayProductPrice(value, t) {
+  // Presentation only. Preserve the catalogue's existing two-digit display,
+  // but do not invent a zero for missing or malformed prices.
+  const numeric = typeof value === 'number' || (typeof value === 'string' && /^[+-]?\d+(?:\.\d+)?$/.test(value.trim()));
+  const amount = numeric ? Number(value) : NaN;
+  return Number.isFinite(amount) ? `$${amount.toFixed(2)}` : t('businessHub.financialAmountUnavailable');
+}
+function requireRows(data) {
+  if (!Array.isArray(data) || data.some(row => !row || typeof row !== 'object' || Array.isArray(row))) throw new Error('Invalid product workspace response');
+  return data;
+}
+
+export function ProductManagement({ businessId, scopeKey }) {
   const { t } = useTranslation();
-  const [products, setProducts]               = useState([]);
-  const [loading, setLoading]                 = useState(false);
   const [showNewProductModal, setShowNewProductModal] = useState(false);
-  const [selectedProduct, setSelectedProduct] = useState(null);
+  const [selectedProductId, setSelectedProductId] = useState(null);
   const [showVariantModal, setShowVariantModal] = useState(false);
-  const [lowStockAlerts, setLowStockAlerts]   = useState([]);
-  const [stockHistory, setStockHistory]       = useState([]);
-
-  const [productForm, setProductForm] = useState({
-    name: '', category: '', description: '', price: '', cost: '', sku: '',
-  });
-  const [variantForm, setVariantForm] = useState({
-    variantName: '', sku: '', priceAdjustment: 0, stock: 0, reorderLevel: 10,
-  });
-
-  const loadProducts = useCallback(async () => {
-    try {
-      setLoading(true);
-      const res = await api.get(`/businesses/${businessId}/products`, {
-        params: { limit: 100 },
-      });
-      setProducts(res.data.data || []);
-    } catch {
-      toast.error(t('common.failedToLoad'));
-    } finally {
-      setLoading(false);
-    }
-  }, [businessId, t]);
-
-  const loadLowStockAlerts = useCallback(async () => {
-    try {
-      const res = await api.get(
-        `/businesses/${businessId}/products/alerts/low-stock`
-      );
-      setLowStockAlerts(res.data.data || []);
-    } catch {
-      // Non-fatal — alerts are supplementary
-    }
+  const [productForm, setProductForm] = useState(EMPTY_PRODUCT);
+  const [variantForm, setVariantForm] = useState(EMPTY_VARIANT);
+  const [busy, setBusy] = useState(false);
+  const [formError, setFormError] = useState('');
+  const readProducts = useCallback(async () => {
+    const res = await api.get(`/businesses/${businessId}/products`, { params: { limit: 100 } });
+    return requireRows(res.data?.data);
   }, [businessId]);
-
-  useEffect(() => {
-    loadProducts();
-    loadLowStockAlerts();
-  }, [loadProducts, loadLowStockAlerts]);
-
-  useEffect(() => {
-    if (!selectedProduct) { setStockHistory([]); return; }
-    let cancelled = false;
-    api.get(`/businesses/${businessId}/products/${selectedProduct.id}/stock-history`)
-      .then(res => { if (!cancelled) setStockHistory(res.data.data || []); })
-      .catch(() => { if (!cancelled) setStockHistory([]); });
-    return () => { cancelled = true; };
-  }, [businessId, selectedProduct]);
+  const productsResource = useWorkspaceResource({ scopeKey: scopeKey || businessId, enabled: Boolean(businessId), read: readProducts });
+  const products = productsResource.data || [];
+  const selectedProduct = products.find(row => String(row.id) === String(selectedProductId));
+  const loadProducts = productsResource.reload;
+  const readAlerts = useCallback(async () => {
+    const res = await api.get(`/businesses/${businessId}/products/alerts/low-stock`);
+    return requireRows(res.data?.data);
+  }, [businessId]);
+  const alertsResource = useWorkspaceResource({ scopeKey: scopeKey || businessId, enabled: Boolean(businessId), read: readAlerts });
+  const lowStockAlerts = alertsResource.data || [];
+  const loadLowStockAlerts = alertsResource.reload;
+  const readHistory = useCallback(async () => {
+    const res = await api.get(`/businesses/${businessId}/products/${selectedProductId}/stock-history`);
+    return requireRows(res.data?.data);
+  }, [businessId, selectedProductId]);
+  const historyResource = useWorkspaceResource({ scopeKey: JSON.stringify([scopeKey || businessId, selectedProductId]), enabled: Boolean(businessId && selectedProduct), read: readHistory });
+  const stockHistory = historyResource.data || [];
+  function openProduct() { setProductForm(EMPTY_PRODUCT); setFormError(''); setShowNewProductModal(true); }
+  function openVariant(product) { setSelectedProductId(product.id); setVariantForm(EMPTY_VARIANT); setFormError(''); setShowVariantModal(true); }
 
   const handleCreateProduct = async (e) => {
     e.preventDefault();
+    if (busy) return;
     if (!productForm.name || !productForm.category || !productForm.sku) {
-      toast.error(t('common.fillRequiredFields'));
+      setFormError(t('common.fillRequiredFields'));
       return;
     }
+    setBusy(true); setFormError('');
     try {
-      const res = await api.post(`/businesses/${businessId}/products`, {
+      await api.post(`/businesses/${businessId}/products`, {
         name:        productForm.name,
         category:    productForm.category,
         description: productForm.description,
@@ -83,21 +80,21 @@ export function ProductManagement({ businessId }) {
         cost:        productForm.cost ? parseFloat(productForm.cost) : 0,
         sku:         productForm.sku,
       });
-      setProducts([res.data.data, ...products]);
-      setProductForm({ name: '', category: '', description: '', price: '', cost: '', sku: '' });
+      setProductForm(EMPTY_PRODUCT);
       setShowNewProductModal(false);
       toast.success(t('products.created'));
+      await loadProducts(); await loadLowStockAlerts();
     } catch (err) {
-      toast.error(err?.response?.data?.error || t('common.errorCreating'));
-    }
+      setFormError(err?.response?.data?.error || t('common.errorCreating'));
+    } finally { setBusy(false); }
   };
 
   const handleDeleteProduct = async (productId) => {
     if (!window.confirm(t('common.confirmDeleteProduct'))) return;
     try {
       await api.delete(`/businesses/${businessId}/products/${productId}`);
-      setProducts(products.filter(p => p.id !== productId));
-      if (selectedProduct?.id === productId) setSelectedProduct(null);
+      if (selectedProduct?.id === productId) setSelectedProductId(null);
+      await loadProducts(); await loadLowStockAlerts();
       toast.success(t('common.deleted'));
     } catch {
       toast.error(t('common.failedToDelete'));
@@ -106,10 +103,12 @@ export function ProductManagement({ businessId }) {
 
   const handleCreateVariant = async (e) => {
     e.preventDefault();
+    if (busy) return;
     if (!selectedProduct || !variantForm.variantName || !variantForm.sku) {
-      toast.error(t('common.fillRequiredFields'));
+      setFormError(t('common.fillRequiredFields'));
       return;
     }
+    setBusy(true); setFormError('');
     try {
       await api.post(
         `/businesses/${businessId}/products/${selectedProduct.id}/variants`,
@@ -121,13 +120,13 @@ export function ProductManagement({ businessId }) {
           reorderLevel:    parseInt(variantForm.reorderLevel),
         }
       );
-      setVariantForm({ variantName: '', sku: '', priceAdjustment: 0, stock: 0, reorderLevel: 10 });
+      setVariantForm(EMPTY_VARIANT);
       setShowVariantModal(false);
-      loadProducts();
+      await loadProducts(); await loadLowStockAlerts();
       toast.success(t('products.variantCreated'));
     } catch (err) {
-      toast.error(err?.response?.data?.error || t('common.errorCreating'));
-    }
+      setFormError(err?.response?.data?.error || t('common.errorCreating'));
+    } finally { setBusy(false); }
   };
 
   const handleUpdateInventory = async (variantId, quantityChange, reason) => {
@@ -149,7 +148,7 @@ export function ProductManagement({ businessId }) {
       {/* Header */}
       <div className="pm-header">
         <h2>{t('products.management')}</h2>
-        <button className="pm-btn-primary" onClick={() => setShowNewProductModal(true)} data-track="ui.4585c3174b.1">
+        <button className="pm-btn-primary" onClick={openProduct} data-track="ui.4585c3174b.1">
           + {t('products.addProduct')}
         </button>
       </div>
@@ -159,10 +158,10 @@ export function ProductManagement({ businessId }) {
         withCategory
         onAdd={async ({ name, price, category }) => {
           try {
-            const res = await api.post(`/businesses/${businessId}/products`, {
+            await api.post(`/businesses/${businessId}/products`, {
               name, category: category || t('quickAdd.generalCategory'), description: '', price, cost: 0, sku: autoSku(name),
             });
-            setProducts((current) => [res.data.data, ...current]);
+            await loadProducts(); await loadLowStockAlerts();
             toast.success(t('products.created'));
             return true;
           } catch (err) {
@@ -173,6 +172,8 @@ export function ProductManagement({ businessId }) {
       />
 
       {/* Low Stock Alerts */}
+      <section aria-label={t('inventory.lowStockAlerts')}>
+      <WorkspaceRoomState resource={alertsResource} loadingLabel={t('common.loading')}>
       {lowStockAlerts.length > 0 && (
         <div className="pm-alerts">
           <h3>⚠️ {t('inventory.lowStockAlerts')} ({lowStockAlerts.length})</h3>
@@ -186,20 +187,21 @@ export function ProductManagement({ businessId }) {
           </div>
         </div>
       )}
+      </WorkspaceRoomState>
+      </section>
 
       {/* Products Table */}
       <div className="pm-products">
-        {loading ? (
-          <p className="pm-loading">{t('common.loading')}</p>
-        ) : products.length === 0 ? (
+        <WorkspaceRoomState resource={productsResource} loadingLabel={t('common.loading')}>
+        {products.length === 0 ? (
           <div className="pm-empty">
             <p>{t('products.noProducts')}</p>
-            <button className="pm-btn-secondary" onClick={() => setShowNewProductModal(true)} data-track="ui.4585c3174b.2">
+            <button className="pm-btn-secondary" onClick={openProduct} data-track="ui.4585c3174b.2">
               {t('products.createFirst')}
             </button>
           </div>
         ) : (
-          <table className="pm-table">
+          <div className="pm-table-scroll" role="region" aria-label={t('products.management')} tabIndex={0}><table className="pm-table">
             <thead>
               <tr>
                 <th>{t('common.name')}</th>
@@ -216,64 +218,61 @@ export function ProductManagement({ businessId }) {
                   <td><strong>{product.name}</strong></td>
                   <td>{product.category}</td>
                   <td className="pm-monospace">{product.sku || '-'}</td>
-                  <td>${product.price?.toFixed(2)}</td>
+                  <td>{displayProductPrice(product.price, t)}</td>
                   <td>
                     <span className={product.totalStock === 0 ? 'pm-out-of-stock' : ''}>
                       {product.totalStock}
                     </span>
                   </td>
                   <td className="pm-actions">
-                    <button className="pm-btn-small" onClick={() => setSelectedProduct(product)} title={t('common.view')} data-track="ui.4585c3174b.3">👁️</button>
-                    <button className="pm-btn-small" onClick={() => { setSelectedProduct(product); setShowVariantModal(true); }} title={t('products.addVariant')} data-track="ui.4585c3174b.4">➕</button>
-                    <button className="pm-btn-small pm-btn-delete" onClick={() => handleDeleteProduct(product.id)} title={t('common.delete')} data-track="ui.4585c3174b.5">🗑️</button>
+                    <button className="pm-btn-small" onClick={() => setSelectedProductId(product.id)} title={t('common.view')} aria-label={t('common.view')+' '+product.name} data-track="ui.4585c3174b.3"><Eye size={18} /></button>
+                    <button className="pm-btn-small" onClick={() => openVariant(product)} title={t('products.addVariant')} aria-label={t('products.addVariant')+' '+product.name} data-track="ui.4585c3174b.4"><Plus size={18} /></button>
+                    <button className="pm-btn-small pm-btn-delete" onClick={() => handleDeleteProduct(product.id)} title={t('common.delete')} aria-label={t('common.delete')+' '+product.name} data-track="ui.4585c3174b.5"><Trash2 size={18} /></button>
                   </td>
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         )}
+        </WorkspaceRoomState>
       </div>
 
       {/* New Product Modal */}
       {showNewProductModal && (
-        <div className="pm-modal-overlay" onClick={() => setShowNewProductModal(false)}>
-          <div className="pm-modal" onClick={e => e.stopPropagation()}>
-            <h3>{t('products.createNew')}</h3>
-            <form onSubmit={handleCreateProduct} data-track="ui.4585c3174b.6">
-              <input type="text" placeholder={`${t('common.name')} *`} value={productForm.name} onChange={e => setProductForm({ ...productForm, name: e.target.value })} required />
-              <input type="text" placeholder={`${t('products.category')} *`} value={productForm.category} onChange={e => setProductForm({ ...productForm, category: e.target.value })} required />
-              <input type="text" placeholder={`${t('products.sku')} *`} value={productForm.sku} onChange={e => setProductForm({ ...productForm, sku: e.target.value })} required />
-              <input type="number" placeholder={`${t('common.price')} *`} value={productForm.price} onChange={e => setProductForm({ ...productForm, price: e.target.value })} step="0.01" min="0" required />
-              <input type="number" placeholder={t('products.cost')} value={productForm.cost} onChange={e => setProductForm({ ...productForm, cost: e.target.value })} step="0.01" min="0" />
-              <textarea placeholder={t('common.description')} value={productForm.description} onChange={e => setProductForm({ ...productForm, description: e.target.value })} rows="3" />
+        <BusinessWorkspaceDialog title={t('products.createNew')} busy={busy} dirty={JSON.stringify(productForm)!==JSON.stringify(EMPTY_PRODUCT)} onClose={() => setShowNewProductModal(false)}>
+            <form className="pm-dialog-form" onSubmit={handleCreateProduct} data-track="ui.4585c3174b.6">
+              <label className="bh-field"><span>{t('common.name')}</span><input type="text" placeholder={`${t('common.name')} *`} value={productForm.name} onChange={e => setProductForm({ ...productForm, name: e.target.value })} required /></label>
+              <label className="bh-field"><span>{t('products.category')}</span><input type="text" placeholder={`${t('products.category')} *`} value={productForm.category} onChange={e => setProductForm({ ...productForm, category: e.target.value })} required /></label>
+              <label className="bh-field"><span>{t('products.sku')}</span><input type="text" placeholder={`${t('products.sku')} *`} value={productForm.sku} onChange={e => setProductForm({ ...productForm, sku: e.target.value })} required /></label>
+              <label className="bh-field"><span>{t('common.price')}</span><input type="number" placeholder={`${t('common.price')} *`} value={productForm.price} onChange={e => setProductForm({ ...productForm, price: e.target.value })} step="0.01" min="0" required /></label>
+              <label className="bh-field"><span>{t('products.cost')}</span><input type="number" placeholder={t('products.cost')} value={productForm.cost} onChange={e => setProductForm({ ...productForm, cost: e.target.value })} step="0.01" min="0" /></label>
+              <label className="bh-field"><span>{t('common.description')}</span><textarea placeholder={t('common.description')} value={productForm.description} onChange={e => setProductForm({ ...productForm, description: e.target.value })} rows="3" /></label>
               <WritingAssistant value={productForm.description} onChange={(description) => setProductForm((f) => ({ ...f, description }))} surface="listings" businessId={businessId} />
+              {formError && <p role="alert" className="bh-error">{formError}</p>}
               <div className="pm-modal-actions">
-                <button type="button" onClick={() => setShowNewProductModal(false)} data-track="ui.4585c3174b.7">{t('common.cancel')}</button>
+                <button type="button" className="bh-btn" data-workspace-dialog-cancel data-track="ui.4585c3174b.7">{t('common.cancel')}</button>
                 <button type="submit" className="pm-btn-primary" data-track="ui.4585c3174b.8">{t('common.create')}</button>
               </div>
             </form>
-          </div>
-        </div>
+        </BusinessWorkspaceDialog>
       )}
 
       {/* Variant Modal */}
       {showVariantModal && selectedProduct && (
-        <div className="pm-modal-overlay" onClick={() => setShowVariantModal(false)}>
-          <div className="pm-modal" onClick={e => e.stopPropagation()}>
-            <h3>{t('products.addVariant')}: {selectedProduct.name}</h3>
-            <form onSubmit={handleCreateVariant} data-track="ui.4585c3174b.9">
-              <input type="text" placeholder={`${t('products.variantName')} *`} value={variantForm.variantName} onChange={e => setVariantForm({ ...variantForm, variantName: e.target.value })} required />
-              <input type="text" placeholder={`${t('products.sku')} *`} value={variantForm.sku} onChange={e => setVariantForm({ ...variantForm, sku: e.target.value })} required />
-              <input type="number" placeholder={t('products.priceAdjustment')} value={variantForm.priceAdjustment} onChange={e => setVariantForm({ ...variantForm, priceAdjustment: e.target.value })} step="0.01" />
-              <input type="number" placeholder={`${t('inventory.initialStock')} *`} value={variantForm.stock} onChange={e => setVariantForm({ ...variantForm, stock: e.target.value })} min="0" required />
-              <input type="number" placeholder={t('inventory.reorderLevel')} value={variantForm.reorderLevel} onChange={e => setVariantForm({ ...variantForm, reorderLevel: e.target.value })} min="0" />
+        <BusinessWorkspaceDialog title={t('products.addVariant')+': '+selectedProduct.name} busy={busy} dirty={JSON.stringify(variantForm)!==JSON.stringify(EMPTY_VARIANT)} onClose={() => setShowVariantModal(false)}>
+            <form className="pm-dialog-form" onSubmit={handleCreateVariant} data-track="ui.4585c3174b.9">
+              <label className="bh-field"><span>{t('products.variantName')}</span><input type="text" placeholder={`${t('products.variantName')} *`} value={variantForm.variantName} onChange={e => setVariantForm({ ...variantForm, variantName: e.target.value })} required /></label>
+              <label className="bh-field"><span>{t('products.sku')}</span><input type="text" placeholder={`${t('products.sku')} *`} value={variantForm.sku} onChange={e => setVariantForm({ ...variantForm, sku: e.target.value })} required /></label>
+              <label className="bh-field"><span>{t('products.priceAdjustment')}</span><input type="number" placeholder={t('products.priceAdjustment')} value={variantForm.priceAdjustment} onChange={e => setVariantForm({ ...variantForm, priceAdjustment: e.target.value })} step="0.01" /></label>
+              <label className="bh-field"><span>{t('inventory.initialStock')}</span><input type="number" placeholder={`${t('inventory.initialStock')} *`} value={variantForm.stock} onChange={e => setVariantForm({ ...variantForm, stock: e.target.value })} min="0" required /></label>
+              <label className="bh-field"><span>{t('inventory.reorderLevel')}</span><input type="number" placeholder={t('inventory.reorderLevel')} value={variantForm.reorderLevel} onChange={e => setVariantForm({ ...variantForm, reorderLevel: e.target.value })} min="0" /></label>
+              {formError && <p role="alert" className="bh-error">{formError}</p>}
               <div className="pm-modal-actions">
-                <button type="button" onClick={() => setShowVariantModal(false)} data-track="ui.4585c3174b.10">{t('common.cancel')}</button>
+                <button type="button" className="bh-btn" data-workspace-dialog-cancel data-track="ui.4585c3174b.10">{t('common.cancel')}</button>
                 <button type="submit" className="pm-btn-primary" data-track="ui.4585c3174b.11">{t('common.create')}</button>
               </div>
             </form>
-          </div>
-        </div>
+        </BusinessWorkspaceDialog>
       )}
 
       {/* Product Detail Panel */}
@@ -281,12 +280,12 @@ export function ProductManagement({ businessId }) {
         <div className="pm-detail">
           <div className="pm-detail-header">
             <h3>{selectedProduct.name}</h3>
-            <button className="pm-btn-close" onClick={() => setSelectedProduct(null)} data-track="ui.4585c3174b.12">✕</button>
+            <button className="pm-btn-close" onClick={() => setSelectedProductId(null)} aria-label={t('common.close')} data-track="ui.4585c3174b.12"><X size={18} /></button>
           </div>
           {selectedProduct.variants && selectedProduct.variants.length > 0 && (
             <div className="pm-detail-section">
               <h4>{t('products.variants')} ({selectedProduct.variants.length})</h4>
-              <table className="pm-variant-table">
+              <div className="pm-table-scroll" tabIndex={0} role="region" aria-label={t('products.variants')}><table className="pm-variant-table">
                 <thead>
                   <tr>
                     <th>{t('common.name')}</th>
@@ -311,15 +310,16 @@ export function ProductManagement({ businessId }) {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </table></div>
             </div>
           )}
           <div className="pm-detail-section">
             <h4>{t('inventory.stockHistory')}</h4>
+            <WorkspaceRoomState resource={historyResource} loadingLabel={t('common.loading')}>
             {stockHistory.length === 0 ? (
               <p>{t('inventory.noStockHistory')}</p>
             ) : (
-              <table className="pm-variant-table">
+              <div className="pm-table-scroll" tabIndex={0} role="region" aria-label={t('inventory.stockHistory')}><table className="pm-variant-table">
                 <tbody>
                   {stockHistory.map(entry => (
                     <tr key={entry.id}>
@@ -338,8 +338,9 @@ export function ProductManagement({ businessId }) {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </table></div>
             )}
+            </WorkspaceRoomState>
           </div>
         </div>
       )}

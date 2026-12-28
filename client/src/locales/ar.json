@@ -10610,6 +10610,8 @@
     }
   },
   "businessHub": {
+    "invoiceAmountsLocked": "لا يمكن تعديل بنود الفاتورة أو مبالغها بعد إرسالها.",
+    "financialAmountUnavailable": "تعذر التحقق من العملة أو المبلغ. حدّث الصفحة قبل إجراء التغييرات.",
     "raiseCapital": "جمع رأس المال",
     "raiseCapitalTitle": "جمع رأس المال من المستثمرين لهذه الشركة",
     "procurement": {

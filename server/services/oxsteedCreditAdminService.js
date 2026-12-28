@@ -1418,12 +1418,16 @@ async function attachSettlementReserveStatuses(settlements) {
   return settlements;
 }
 
-async function listSettlements({ partnerId, status, currencyCode, cycleId, payoutStatus, limit = 100, offset = 0, includePagination = false } = {}) {
+async function listSettlements({ partnerId, businessId, status, currencyCode, cycleId, payoutStatus, limit = 100, offset = 0, includePagination = false } = {}) {
   const params = [];
   const filters = [];
   if (partnerId !== undefined && partnerId !== null && partnerId !== '') {
     params.push(parsePositiveInt(partnerId, 'partnerId'));
     filters.push(`s.partner_id = $${params.length}`);
+  }
+  if (businessId !== undefined) {
+    params.push(parsePositiveInt(businessId, 'businessId'));
+    filters.push(`p.business_id = $${params.length}`);
   }
   if (status) {
     const normalizedStatus = normalizeString(status, 20);
@@ -1467,9 +1471,11 @@ async function listSettlements({ partnerId, status, currencyCode, cycleId, payou
        LEFT JOIN food_restaurants fr ON fr.id = p.restaurant_id
        LEFT JOIN businesses b ON b.id = p.business_id
        LEFT JOIN users au ON au.id = s.approved_by
-       LEFT JOIN businesses ab ON ab.user_id = au.id
+       ${businessId === undefined
+         ? 'LEFT JOIN businesses ab ON ab.user_id = au.id'
+         : 'LEFT JOIN LATERAL (SELECT business_name FROM businesses WHERE user_id = au.id ORDER BY id LIMIT 1) ab ON TRUE'}
       ${filters.length ? `WHERE ${filters.join(' AND ')}` : ''}
-      ORDER BY s.period_end DESC, s.created_at DESC
+      ORDER BY s.period_end DESC, s.created_at DESC, s.id DESC
       LIMIT $${limitParam} OFFSET $${offsetParam}`,
     params
   );

@@ -195,6 +195,7 @@ export default function BusinessProfileEditor({
   bizId,
   restaurantSetupHref,
   active = true,
+  snapshotVersion,
 }) {
   const { t } = useTranslation();
   const country = form?.address_country || 'US';
@@ -222,7 +223,7 @@ export default function BusinessProfileEditor({
     : false;
 
   useEffect(() => {
-    if (!form || saving) return;
+    if (!form || (snapshotVersion == null && saving)) return;
     setBaseline(serializeProfileState(form, logoPreview, coverPreview));
     baselineSnapRef.current = {
       form: { ...form },
@@ -232,7 +233,7 @@ export default function BusinessProfileEditor({
     setLocalLogo(undefined);
     setLocalCover(undefined);
     setRadiusDisplay(milesToDisplay(form.service_radius_miles, form.address_country || 'US'));
-  }, [bizId, saving]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [bizId, snapshotVersion ?? saving]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     setRadiusDisplay(milesToDisplay(form?.service_radius_miles, country));
