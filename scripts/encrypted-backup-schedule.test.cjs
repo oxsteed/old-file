@@ -31,9 +31,9 @@ async function snapshot(roots,{at=new Date(),scope='databases-only',commit=true,
   const payload=Buffer.from('age-encryption.org/v1\nsynthetic opaque bytes');
   const artifacts=scopeArtifacts(scope).map(x=>({...x,bytes:payload.length,sha256:digest(payload)}));
   const manifest=Buffer.from(JSON.stringify({format,schemaVersion:1,encryption:'age',snapshotId:id,scope,
-    createdAtUtc:at.toISOString(),completedAtUtc:at.toISOString(),artifacts}));
+    createdAtUtc:at.toISOString(),completedAtUtc:at.toISOString(),artifacts},null,2)+'\n');
   const sums=Buffer.from([...artifacts.map(x=>x.sha256+'  '+x.name),digest(manifest)+'  MANIFEST.json'].join('\n')+'\n');
-  const marker=JSON.stringify({format,snapshotId:id,manifestSha256:digest(manifest),checksumsSha256:digest(sums)});
+  const marker=JSON.stringify({format,snapshotId:id,manifestSha256:digest(manifest),checksumsSha256:digest(sums)})+'\n';
   for (const root of roots) {
     const directory=path.join(root,id); await fsp.mkdir(directory,{mode:0o700});
     for (const artifact of artifacts) await fsp.writeFile(path.join(directory,artifact.name),payload);
@@ -139,8 +139,111 @@ test('CLI plan is inert and emits only bounded metadata, not config or secret pa
   const result=spawnSync(process.execPath,[path.join(__dirname,'encrypted-backup-schedule.cjs'),'--plan','--config',file],{encoding:'utf8'});
   assert.equal(result.status,0);
   assert.deepEqual(JSON.parse(result.stdout),{dryRun:true,scope:'databases-only',artifacts:2,maximumAgeHours:30,
-    encryptionRequired:true,mirrorRequired:true,installs:0,backupRuns:0,offsiteVerification:'not_checked'});
+    encryptionRequired:true,mirrorRequired:true,installs:0,backupRuns:0,offsiteConfigured:false,offsiteVerification:'not_checked'});
   assert.equal(result.stderr,'');
   assert.equal(result.stdout.includes(config.BACKUP_AGE_RECIPIENT),false);
   for(const root of roots) assert.deepEqual(await fsp.readdir(root),[]);
+});
+
+const {offsite,provider}=require('./encrypted-backup-offsite.cjs');
+const remoteConfig={R2_AWS_BIN:'/synthetic/aws',R2_PROFILE:'fixture-only',R2_ENDPOINT:'https://'+'a'.repeat(32)+'.r2.cloudflarestorage.com',
+  R2_BUCKET:'fixture-encrypted',R2_PREFIX:'encrypted-backups-v1/fixture-databases',R2_TIMEOUT_MS:'60000'};
+function fakeRemote() {
+  const keys=new Map(),events=[];
+  return {keys,events,
+    async census(){return [...keys.keys()];},
+    async list(id){return [...keys.keys()].filter(k=>k.startsWith(id+'/')).map(k=>k.slice(id.length+1));},
+    async put(id,name,file){const key=id+'/'+name;assert.equal(keys.has(key),false);keys.set(key,await fsp.readFile(file));events.push('put:'+name);},
+    async readback(id,name,expected){const value=keys.get(id+'/'+name);assert.ok(value);if(value.length!==expected.bytes||digest(value)!==expected.sha256)throw Error('offsite_readback_mismatch');events.push('read:'+name);}
+  };
+}
+test('offsite settings are explicit opt-in, not inherited by backup child',()=>{
+  assert.equal(parse().offsite,null);
+  assert.throws(()=>parse({R2_PROFILE:'fixture'}),/offsite_explicit_config/);
+  for(const [key,value] of [['R2_ENDPOINT','http://fixture.invalid'],['R2_ENDPOINT','https://'+'a'.repeat(32)+'.r2.cloudflarestorage.com/path'],['R2_PREFIX','legacy-backups'],['R2_AWS_BIN','aws']])
+    assert.throws(()=>parse({...remoteConfig,[key]:value}),/offsite_/);
+  const settings=parse(remoteConfig);assert.equal(settings.offsite.profile,'fixture-only');
+  assert.equal(settings.env.R2_PROFILE,undefined);
+  assert.throws(()=>parse({...remoteConfig,AWS_SECRET_ACCESS_KEY:'fixture'}),/unknown_config/);
+});
+test('full encrypted pair publishes only verified allowed files; commit last and monitor independently checks every byte',async t=>{
+  const {roots,settings}=await fixture(t,remoteConfig);
+  const id=await snapshot(roots),proof=await monitor(roots,settings),remote=fakeRemote();
+  const result=await offsite(roots,settings,proof,{publish:true,remote});
+  assert.equal(result.offsiteObjects,5);assert.equal(result.offsiteVerification,'ciphertext_full_sha256_readback');
+  assert.equal(result.authenticatedDecryptionVerified,false);assert.equal(result.databaseRestorationVerified,false);
+  const commit=remote.events.indexOf('put:COMMITTED.json');
+  for(const name of ['oxsteed-db.dump.age','coolify-db.sql.gz.age','MANIFEST.json','SHA256SUMS']) assert.ok(remote.events.indexOf('read:'+name)<commit);
+  remote.events.length=0;
+  await offsite(roots,settings,proof,{remote});assert.equal(remote.events.length,5);assert.ok(remote.events.every(e=>e.startsWith('read:')));
+  await assert.rejects(offsite(roots,settings,proof,{publish:true,remote}),/target_mismatch/);
+  remote.keys.set(id+'/oxsteed-db.dump.age',Buffer.from('tampered'));await assert.rejects(offsite(roots,settings,proof,{remote}),/readback_mismatch/);
+});
+test('partial publication or ambiguous old prefix fails without commit, overwrite or automatic cleanup',async t=>{
+  const {roots,settings}=await fixture(t,remoteConfig);
+  await snapshot(roots);const proof=await monitor(roots,settings),remote=fakeRemote();
+  const put=remote.put; remote.put=async (...args)=>{await put(...args);throw Error('ambiguous synthetic timeout');};
+  await assert.rejects(offsite(roots,settings,proof,{publish:true,remote}),/ambiguous/);
+  assert.equal(remote.keys.size,1);assert.ok(!remote.keys.has(proof.snapshotId+'/COMMITTED.json'));
+  remote.put=put;
+  await assert.rejects(offsite(roots,settings,proof,{publish:true,remote}),/incomplete_snapshot/);
+  const newer=await snapshot(roots,{at:new Date(Date.now()+1000)});
+  const newerProof={...proof,snapshotId:newer}; // cannot fake local pair proof
+  await assert.rejects(offsite(roots,settings,newerProof,{publish:true,remote}),/pair_changed/);
+  assert.equal(remote.keys.size,1);
+});
+test('tampered remote precommit or extra object fails before commit',async t=>{
+  const {roots,settings}=await fixture(t,remoteConfig);
+  const id=await snapshot(roots),proof=await monitor(roots,settings),remote=fakeRemote();
+  const read=remote.readback;remote.readback=async (...args)=>{remote.keys.set(id+'/'+args[1],Buffer.from('bad'));await read(...args);};
+  await assert.rejects(offsite(roots,settings,proof,{publish:true,remote}),/readback_mismatch/);
+  assert.ok(!remote.keys.has(id+'/COMMITTED.json'));
+});
+test('metadata containing unrecognized fields is never published even if pair checksum verification accepts it',async t=>{
+  const {roots,settings}=await fixture(t,remoteConfig);
+  const id=await snapshot(roots),remote=fakeRemote();
+  for(const root of roots) {
+    const file=path.join(root,id,'COMMITTED.json'),marker=JSON.parse(await fsp.readFile(file));
+    marker.unexpected='synthetic plaintext';await fsp.writeFile(file,JSON.stringify(marker));
+  }
+  const proof=await monitor(roots,settings);
+  await assert.rejects(offsite(roots,settings,proof,{publish:true,remote}),/metadata_fields_invalid/);
+  assert.equal(remote.keys.size,0);
+});
+test('fake CLI verifies conditional put and exact GET bytes; no inherited credential environment',async t=>{
+  const {tmp}=await fixture(t);
+  const bin=path.join(tmp,'fake-aws'), payload=Buffer.from('opaque synthetic ciphertext');
+  await fsp.writeFile(bin,`#!${process.execPath}
+const a=process.argv.slice(2);
+if(process.env.AWS_SECRET_ACCESS_KEY||process.env.AWS_SESSION_TOKEN||process.env.AWS_ENDPOINT_URL||process.env.AWS_MAX_ATTEMPTS!=='1')process.exit(7);
+if(a.includes('list-objects-v2'))console.log(JSON.stringify({IsTruncated:false,KeyCount:0,Contents:[]}));
+else if(a.includes('put-object')&&a[a.indexOf('--if-none-match')+1]==='*')console.log('{}');
+else if(a.includes('cp')&&a.includes('--only-show-errors'))process.stdout.write('opaque synthetic ciphertext');
+else process.exit(8);
+`,{mode:0o700});
+  const remote=provider(parse({...remoteConfig,R2_AWS_BIN:bin}).offsite);
+  assert.deepEqual(await remote.census(),[]);
+  const file=path.join(tmp,'opaque.age');await fsp.writeFile(file,payload);
+  await remote.put('fixture','opaque.age',file);
+  await remote.readback('fixture','opaque.age',{bytes:payload.length,sha256:digest(payload)});
+  await assert.rejects(remote.readback('fixture','opaque.age',{bytes:payload.length,sha256:'0'.repeat(64)}),/readback_mismatch/);
+});
+test('full-recovery scope publishes exactly four ciphertexts and three fixed metadata files',async t=>{
+  const {roots,settings}=await fixture(t,{...remoteConfig,BACKUP_SCOPE:'full-recovery',
+    COOLIFY_CONTAINER:'fixture-coolify',CLOUDFLARE_TOKEN_FILE:'/synthetic/token',BACKUP_AGE_SECRETS_RECIPIENT:'age1'+'b'.repeat(58)});
+  const id=await snapshot(roots,{scope:'full-recovery'}), proof=await monitor(roots,settings),remote=fakeRemote();
+  const result=await offsite(roots,settings,proof,{publish:true,remote});
+  assert.equal(result.offsiteObjects,7);
+  assert.ok(remote.keys.has(id+'/cloudflared-tunnel.token.age'));
+  assert.ok(!remote.keys.has(id+'/cloudflared-tunnel.token'));
+  assert.equal(result.databaseRestorationVerified,false);
+});
+test('remote namespace unexpected/newer snapshot and stale local proof block publishing',async t=>{
+  const {roots,settings}=await fixture(t,remoteConfig);
+  const id=await snapshot(roots),proof=await monitor(roots,settings),remote=fakeRemote();
+  remote.keys.set('unexpected.txt',Buffer.from('fixture'));
+  await assert.rejects(offsite(roots,settings,proof,{publish:true,remote}),/unexpected_key/);
+  remote.keys.clear();
+  await assert.rejects(offsite(roots,{...settings,maxAgeMs:-1},proof,{publish:true,remote}),/stale_or_future/);
+  assert.equal(remote.keys.size,0);
 });

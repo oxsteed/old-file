@@ -150,23 +150,80 @@ At the separately approved maintenance/cutover window:
 
 ## Independent R2 gating and rollback
 
-This entrypoint does not have R2 credentials and **never claims** R2 verified.
-Before offsite scheduling can be accepted, the owner must approve the existing
-private backup bucket and provider integration, separate least-privilege
-write/readback authority, object versioning/retention and custody policy.
-The publisher must upload only the independently checked ciphertext files
-and their fixed manifest/checksum metadata, then publish the commit marker
-last. Use unique snapshot-specific keys and no public URLs. A separate
-readback verifier must fetch the exact object set into a private ciphertext-only
-scratch root, check allowed names and hashes including the commit marker against
-the independently verified local manifest digest, enforce scope/freshness,
-and retain metadata-only evidence tied to that snapshot ID. Missing or stale
-readback must alarm; provider upload success/ETag alone is insufficient.
-Authenticate with owner-approved provider credentials outside source/config
-and never log them. No automatic deletion/pruning. Exercise missing, tampered,
-wrong-scope and stale object cases with synthetic data before integration.
+Without offsite configuration this entrypoint still reports
+`offsiteVerification:"not_checked"`. Optional recurring ciphertext publication
+and independent full-byte readback are implemented, but **not installed,
+configured or verified against live R2**. The owner must authorize a dedicated
+private bucket/prefix and credential profile, and confirm the provider behavior
+before cutover. Existing one-off R2 readback does not establish recurring proof.
+
+Add **all six** of the following keys to the same owner-private config, or omit
+all six for local/mirror-only operation. These names are not credential values:
+
+| Key | Contract |
+| --- | --- |
+| `R2_AWS_BIN` | absolute trusted AWS CLI v2 executable with S3 conditional PUT support |
+| `R2_PROFILE` | dedicated owner-provisioned AWS CLI credential profile name |
+| `R2_ENDPOINT` | exact HTTPS account R2 endpoint, `https://<32 hexadecimal account ID>.r2.cloudflarestorage.com` |
+| `R2_BUCKET` | approved private bucket name |
+| `R2_PREFIX` | dedicated `encrypted-backups-v1/<scope-specific-name>` prefix, initially empty; never reuse a plaintext namespace |
+| `R2_TIMEOUT_MS` | explicit per-command timeout in milliseconds |
+
+Use separate dedicated prefixes for different recovery scopes. Scope/country
+changes or switching credentials require operator review. The profile and its
+local AWS CLI configuration/credential provider must be trusted and private,
+with only required List/Get/conditional Put authorization to the approved
+namespace, no delete or public-access authority where supported. Verify the
+actual policy independently; an S3-compatible provider may have coarser
+permissions. The CLI is invoked without inherited AWS credential/endpoint or
+legacy environment overrides, metadata service discovery, interactive prompt,
+or automatic provider retries. No secret keys or private age identities are
+accepted in this scheduler configuration. A credential profile name is not
+proof of credential isolation. Do not use a profile that changes endpoints,
+TLS trust, or runs unreviewed credential commands.
+
+Under the existing pair locks the backup verifies exact canonical metadata,
+allowed ciphertext names, scope and freshness. It stages **one** verified
+ciphertext/metadata object in private local scratch before conditional
+`put-object --if-none-match '*'`. It refuses over-5,000,000,000-byte objects:
+no multipart or unconditional-put fallback. Ensure private scratch can hold
+the largest object plus operational headroom. It lists the exact remote
+object set and streams every GET back through an independent full-byte
+SHA-256 check, then publishes COMMITTED last, then repeats full readback
+including COMMITTED. The monitor independently checks the newest committed
+local pair against the remote namespace and full bytes, not an upload
+response/ETag. No decrypted output or restore claim. Its success field is
+`offsiteVerification:"ciphertext_full_sha256_readback"`; decryption and
+database restoration remain false.
+
+Any existing target key, extra key, malformed/incomplete remote snapshot,
+newer/ambiguous remote snapshot, truncated listing, stale pair, failed GET,
+digest mismatch, conditional-write conflict or ambiguous timeout fails closed.
+Partial remote writes are intentionally preserved for investigation; no automatic
+resume, overwrite, deletion or marker fabrication. A subsequent run refuses
+an unresolved incomplete namespace. Namespace census is bounded at 1,000
+objects (at most 142 complete full-recovery snapshots or 200 database-only
+snapshots per dedicated prefix; no automatic rollover). Older namespace
+members are checked for complete exact names, not re-downloaded at each run;
+only the reported newest snapshot receives full SHA verification. Owner must
+plan capacity and approved retention/rollover before the bound. No automatic
+pruning, retention change or new bucket creation.
+
+Before actual adoption, run the fake-provider test suite locally, then at an
+owner-approved separate synthetic provider prefix verify conditional PUT
+semantics (second create must fail), complete listing and full GET bytes,
+read/write scope, TLS certificate validation, and absence of public access.
+The currently implemented adapter assumes AWS CLI v2 supports those commands
+and R2 enforces the conditional write. Provider verification is a separate
+gate; no real endpoint/credentials have been exercised by these tests. Do not
+activate scheduling if any gate fails. Review actual largest-artifact size,
+temporary disk, bandwidth/command timeout and namespace capacity in advance.
+A failure after a possibly accepted commit marker remains ambiguous until
+independent owner inspection; a later monitor must verify every byte.
+
 Only an isolated offline restore with owner-held identities demonstrates
-recoverability; a successful ciphertext readback is not a decrypted restore.
+recoverability. Owner approval for actual provider configuration, recurring
+job activation, legacy job retirement and retention remains required.
 
 If a new job fails after switching, disable the new job and its monitor;
 assess the last known verified encrypted copy and estimated recovery point.
