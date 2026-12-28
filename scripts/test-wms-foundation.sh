@@ -11,6 +11,12 @@ psql -X -q -v ON_ERROR_STOP=1 -h "$dir" -U synthetic -d postgres \
   -f staging/wms/synthetic-base.sql -f staging/wms/physical-custody.sql -f staging/wms/floor-flows.sql -f staging/wms/outbound.sql
 case "${1:-}" in
   --outbound) suite=scripts/wmsOutbound.test.cjs ;;
+  --dock)
+    psql -X -q -v ON_ERROR_STOP=1 -h "$dir" -U synthetic -d postgres \
+      -f staging/wms/synthetic-client.sql -f staging/wms/client-billing.sql -f staging/wms/integrations.sql \
+      -f staging/dock-yard/scheduling.sql
+    export DOCK_TEST_NATIVE=1
+    suite=scripts/dockScheduling.test.cjs ;;
   --integrations)
     psql -X -q -v ON_ERROR_STOP=1 -h "$dir" -U synthetic -d postgres \
       -f staging/wms/synthetic-client.sql -f staging/wms/client-billing.sql -f staging/wms/integrations.sql
@@ -21,6 +27,6 @@ case "${1:-}" in
       -f staging/wms/synthetic-client.sql -f staging/wms/client-billing.sql
     suite=scripts/wmsClient.test.cjs ;;
   "") suite=scripts/wmsFoundation.test.cjs ;;
-  *) echo "usage: $0 [--outbound|--client|--integrations]" >&2; exit 2 ;;
+  *) echo "usage: $0 [--outbound|--client|--integrations|--dock]" >&2; exit 2 ;;
 esac
 NODE_ENV=test WMS_TEST_SOCKET="$dir" node --test "$suite"

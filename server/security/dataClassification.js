@@ -110,6 +110,18 @@ const ENCRYPTED_COLUMNS = new Set([
  * "schema.table.column": [class, protection, note]
  */
 const OVERRIDES = {
+  // Dock & Yard staged schema. Exact closed enums and operational resource
+  // identifiers only; never store driver identity, address, contact, or notes.
+  'public.dock_grants.mode': ['O1','plaintext-justified','Closed operator or carrier authorization role; no personal data.'],
+  'public.dock_commands.action': ['O1','plaintext-justified','Closed publish, book, cancel, reschedule or reassign command enum.'],
+  'public.dock_commands.fingerprint': ['S1','hashed','Fixed SHA-256 of the validated command body for scoped replay comparison; never stores the body or acts as a credential.'],
+  'public.dock_facilities.zone': ['O1','plaintext-justified','Validated warehouse IANA time zone for operational scheduling, not a person location.'],
+  'public.dock_doors.code': ['O1','plaintext-justified','Constrained warehouse door code, not a driver or vehicle identifier.'],
+  'public.dock_resources.capabilities': ['O1','plaintext-justified','Closed operational equipment capability enum array.'],
+  'public.dock_templates.code': ['O1','plaintext-justified','Constrained warehouse load-template code, not a personal identifier.'],
+  'public.dock_templates.flow': ['O1','plaintext-justified','Closed inbound/outbound workflow enum.'],
+  'public.dock_templates.needs': ['O1','plaintext-justified','Closed operational equipment requirement enum array.'],
+  'public.dock_events.template': ['O1','plaintext-justified','Constrained template code, verified against plan/template composite foreign key.'],
   // WMS staged schema: field-specific operational identifiers and constrained
   // enums. No free-text notes or legacy merchant SKU copies. Direct labels must
   // identify products, locations or containers, never a person.
