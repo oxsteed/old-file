@@ -106,6 +106,10 @@ const modulePath=process.env.PGLITE_MODULE;
   await db.exec(migration);await db.exec(migration);
   await db.exec(file('20261207142001_msg_slice_c_scheduled_messages.sql'));
   await db.exec(file('20261227040400_scheduled_message_content_envelopes.sql'));
+  await db.exec('CREATE TABLE notifications(id bigserial PRIMARY KEY); CREATE TABLE support_email_outbox(id bigserial PRIMARY KEY,status text);');
+  await db.exec(file('555_message_notification_outbox.sql'));
+  await db.exec(file('592_outbox_lease_fencing.sql'));
+  await db.exec(file('20261227041200_message_notification_outbox_envelopes.sql'));
   const tx=fn=>db.transaction(fn);
   const create=(conversation,user,bodyText)=>tx(client=>primary.insertMessage(client,'claimedTextId',true,[conversation,user,bodyText],{stage:true,env})).then(r=>r.rows[0].id);
   const edit=(id,conversation,user,bodyText,options={})=>tx(client=>primary.editWithHistory(client,{

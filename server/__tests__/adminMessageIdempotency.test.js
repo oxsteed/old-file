@@ -136,7 +136,11 @@ describe('admin messaging idempotency', () => {
     expect(res.status).toHaveBeenCalledWith(201);
     expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ conversation_id: 'conversation-raced' }));
     expect(mockQuery.mock.calls.some(([sql]) => /ON CONFLICT DO NOTHING/.test(sql))).toBe(true);
-    expect(mockQuery.mock.calls.filter(([sql]) => /FROM conversations/.test(sql))).toHaveLength(2);
+    // Count the two actual locked conversation lookups, not the subsequent
+    // outbox INSERT's authorization EXISTS subquery over conversations.
+    const lookups = mockQuery.mock.calls.filter(([sql]) => /^\s*SELECT id FROM conversations\b/i.test(sql));
+    expect(lookups).toHaveLength(2);
+    expect(lookups.every(([sql]) => /FOR UPDATE\s*$/i.test(sql))).toBe(true);
   });
 
   test('rejects malformed request identifiers before touching the database', async () => {
@@ -189,7 +193,11 @@ describe('super-admin messaging idempotency', () => {
     expect(res.status).toHaveBeenCalledWith(201);
     expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ conversation_id: 'conversation-raced' }));
     expect(mockQuery.mock.calls.some(([sql]) => /ON CONFLICT DO NOTHING/.test(sql))).toBe(true);
-    expect(mockQuery.mock.calls.filter(([sql]) => /FROM conversations/.test(sql))).toHaveLength(2);
+    // Count the two actual locked conversation lookups, not the subsequent
+    // outbox INSERT's authorization EXISTS subquery over conversations.
+    const lookups = mockQuery.mock.calls.filter(([sql]) => /^\s*SELECT id FROM conversations\b/i.test(sql));
+    expect(lookups).toHaveLength(2);
+    expect(lookups.every(([sql]) => /FOR UPDATE\s*$/i.test(sql))).toBe(true);
   });
 });
 

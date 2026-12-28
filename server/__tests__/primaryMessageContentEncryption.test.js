@@ -89,6 +89,10 @@ const modulePath=process.env.PGLITE_MODULE;
   await db.exec(file('20261227040000_message_edit_history_envelopes.sql'));
   await db.exec(file('20261207142001_msg_slice_c_scheduled_messages.sql'));
   await db.exec(file('20261227040400_scheduled_message_content_envelopes.sql'));
+  await db.exec('CREATE TABLE notifications(id bigserial PRIMARY KEY); CREATE TABLE support_email_outbox(id bigserial PRIMARY KEY,status text);');
+  await db.exec(file('555_message_notification_outbox.sql'));
+  await db.exec(file('592_outbox_lease_fencing.sql'));
+  await db.exec(file('20261227041200_message_notification_outbox_envelopes.sql'));
   await db.query('INSERT INTO users(id) VALUES($1),($2)',[sender,recipient]);
   await db.query('INSERT INTO conversations(id,customer_id,helper_id) VALUES($1,$2,$3),($4,$2,$3)',[conversation,sender,recipient,otherConversation]);
   const input=(spec)=>({

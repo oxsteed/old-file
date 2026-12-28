@@ -1,4 +1,5 @@
 'use strict';
+const compensation = require('../../security/careerOfferCompensation');
 
 // Employer endpoints (careers spec §7 "Employer"). Business hiring goes
 // through Q17 access (brand, region, store) and the rank guard (C-01);
@@ -246,12 +247,12 @@ exports.getApplication = handle(async (req, res) => {
   const [{ rows: events }, { rows: interviews }, { rows: offerRows }] = await Promise.all([
     pool.query('SELECT from_stage, to_stage, reason_code, metadata, created_at FROM career_application_events WHERE application_id = $1 ORDER BY id', [app.id]),
     pool.query('SELECT * FROM career_interviews WHERE application_id = $1 ORDER BY scheduled_at', [app.id]),
-    pool.query('SELECT * FROM career_offers WHERE application_id = $1 ORDER BY id DESC', [app.id]),
+    pool.query(compensation.mode.strictRead ? `SELECT ${compensation.readProjection('of')} FROM career_offers of ${compensation.join('of')} WHERE of.application_id=$1 ORDER BY of.id DESC` : 'SELECT * FROM career_offers WHERE application_id = $1 ORDER BY id DESC', [app.id]),
   ]);
   const opening = (await pool.query(`SELECT ${openingBackground.projection()} FROM career_openings WHERE id = $1`, [app.opening_id])).rows[0];
   // The room key is a capability secret; the team only needs to know a room exists.
   const safeInterviews = interviews.map(({ video_room_key: roomKey, ...i }) => ({ ...i, has_video_room: Boolean(roomKey) }));
-  const card = applications.presentForEmployer(app, { checklist: checklistFor(opening, app), interviews: safeInterviews, offers: offerRows, events, includeScreenerAnswers: true });
+  const card = applications.presentForEmployer(app, { checklist: checklistFor(opening, app), interviews: safeInterviews, offers: offerRows.map(row=>compensation.mode.hydrate(row)), events, includeScreenerAnswers: true });
   // Employer-only facts (rehire eligibility from this business's records,
   // and the status of a check this business ordered), §9.1.
   if (app.user_id && access.kind === 'business') {
