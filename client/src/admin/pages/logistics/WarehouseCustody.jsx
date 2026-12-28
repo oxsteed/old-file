@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Counts, Floor, Notices, Rules } from './WarehouseFloor';
 import JsBarcode from 'jsbarcode';
 import axios from '../../../api/axios';
 import { useFulfillmentRead } from '../../../components/logistics/fulfillmentReads';
@@ -9,6 +10,8 @@ import '../../../styles/logistics/WarehouseCustody.css';
 
 const api='/logistics/warehouse-custody';
 const errors=['invalid','quantity','combination','conflict','duplicate','duplicate_line','tracking','expired','changed','policy','scope','pending'];
+const floorErrors={review:'independent',asn:'asnMismatch',temperature:'tempError',frozen:'frozen',
+  destination:'noBin',unavailable:'unavailable',permission:'permission'};
 const loadAssignments=async()=>{
   const result=(await axios.get(api)).data?.data;
   if(!Array.isArray(result))throw Error('Invalid assignments');
@@ -60,6 +63,11 @@ function Balances({data}){
     })}
   </div>;
 }
+function itemName(data,lineId){
+  const line=data.balances.find(l=>l.line_id===lineId);
+  const sku=data.skus.find(s=>s.id===line?.sku_id);
+  return [sku?.base_uom,sku?.sku,line?.lot,line?.serial].filter(Boolean).join(' · ');
+}
 function Activity({data}){
   const tx=useWarehouseText();
   const {i18n}=useTranslation();
@@ -70,17 +78,20 @@ function Activity({data}){
       <summary><strong><bdi>{m.lpn}</bdi> · {tx(m.kind)}</strong> · {new Date(m.created_at).toLocaleString(i18n.language)}</summary>
       <p>{tx(m.reason)} <bdi>{m.receipt_ref}</bdi></p>
       <p><bdi dir="ltr">{[bins.get(m.source_bin),bins.get(m.destination_bin)].filter(Boolean).join(' → ')}</bdi></p>
+      {m.adjustment_delta!=null&&<p>{tx('adjust')} <bdi>{m.adjustment_delta} {itemName(data,m.adjustment_line)}</bdi></p>}
+      {m.temperature_c!=null&&<p>{tx('temperatureC')} <bdi>{m.temperature_c} °C</bdi></p>}
       <p>{tx('event')} <bdi>{m.id}</bdi></p><p>{tx('actor')} <bdi>{m.actor_id}</bdi></p>
     </details>)}
   </div>;
 }
-const panels={balances:Balances,receive:Receiving,putaway:Inspection,locations:Locations,items:Catalog,activity:Activity};
+const panels={balances:Balances,notices:Notices,receive:Receiving,putaway:Inspection,floor:Floor,counts:Counts,
+  locations:Locations,items:Catalog,rules:Rules,activity:Activity};
 
 function Desk({custodyId,locked,setLocked}){
   const tx=useWarehouseText();
   const load=useCallback(async()=>{
     const data=(await axios.get(api+'/'+custodyId)).data?.data;
-    if(data?.scope?.id!==custodyId || !['zones','bins','skus','variants','balances','movements'].every(k=>Array.isArray(data[k]))) {
+    if(data?.scope?.id!==custodyId || !['zones','bins','skus','variants','balances','movements','policies','asns','counts','routes'].every(k=>Array.isArray(data[k]))) {
       throw Error('Invalid custody snapshot');
     }
     return data;
@@ -109,13 +120,14 @@ function Desk({custodyId,locked,setLocked}){
       if(!live.current)return;
       const status=err.response?.status;
       const error=err.response?.data?.code?.replace(/^wms_/,'');
-      if([401,403,404,428].includes(status)){
+      if([401,403,404,428].includes(status)&&error!=='permission'){
         setDenied(true);
         return;
       }
       const ambiguous=!status||status>=500||status===408;
       setUncertain(ambiguous?command:null);
-      const key=error==='quantity'?'invalidQuantity':errors.includes(error)?error:'invalid';
+      const key=error==='quantity'?'invalidQuantity':Object.hasOwn(floorErrors,error)?floorErrors[error]:
+        errors.includes(error)?error:'invalid';
       setNotice({kind:'error',key:ambiguous?'unknown':key});
     } finally {
       inFlight.current=false;
@@ -125,16 +137,23 @@ function Desk({custodyId,locked,setLocked}){
   if(denied)return <Notice>{tx('scope')}</Notice>;
   const Panel=panels[tab];
   const busy=locked||!!uncertain;
+  const switchTab=k=>{setNotice(null);setTab(k);};
+  const refresh=()=>{setNotice(null);read.refresh();};
   return <>
+    <div className="wms-handheld-nav">
+      <Field name="floorPanel" label="operation" choices={Object.keys(panels).map(id=>({id,label:tx(id)}))}
+        value={tab} disabled={busy} onChange={e=>{if(e.target.value)switchTab(e.target.value);}}/>
+      <button type="button" className="lx-btn-secondary" disabled={busy} onClick={refresh}>{tx('refresh')}</button>
+    </div>
     <div className="lx-admin-tabs">
       {Object.keys(panels).map(k=><button key={k} type="button" className="lx-btn-secondary"
-        disabled={busy} aria-pressed={tab===k} onClick={()=>{setNotice(null);setTab(k);}}>{tx(k)}</button>)}
-      <button type="button" className="lx-btn-secondary" disabled={busy} onClick={()=>{setNotice(null);read.refresh();}}>{tx('refresh')}</button>
+        disabled={busy} aria-pressed={tab===k} onClick={()=>switchTab(k)}>{tx(k)}</button>)}
+      <button type="button" className="lx-btn-secondary" disabled={busy} onClick={refresh}>{tx('refresh')}</button>
     </div>
     {notice&&<Notice kind={notice.kind}>{tx(notice.key)}</Notice>}
     {uncertain&&<button type="button" className="lx-btn-primary" disabled={locked} onClick={()=>submit(uncertain)}>{tx('retry')}</button>}
     <ReadState read={read}>
-      <fieldset className="wms-panel" disabled={busy} aria-busy={locked}>
+      <fieldset className="wms-panel" aria-label={tx(tab)} disabled={busy} aria-busy={locked}>
         <Panel data={read.data} send={body=>submit({...body,requestId:crypto.randomUUID()})}/>
       </fieldset>
     </ReadState>

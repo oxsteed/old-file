@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 export function useWarehouseText(){
@@ -19,13 +19,37 @@ export function Field({name,label=name,choices,optional=false,...props}){
     </select> : <input name={name} dir="ltr" required={!optional} maxLength={40} autoComplete="off" {...props}/>}
   </label>;
 }
-function Check({name}){
+export function Scan({name,label,records,onSelect,selected}){
+  const list=useId();
+  const [value,setValue]=useState('');
   const tx=useWarehouseText();
-  return <label className="wms-check"><input type="checkbox" name={name}/>{tx(name)}</label>;
+  const find=v=>records.find(r=>r.code===v.toUpperCase().trim());
+  return <div className="wms-scan">
+    <Field name={name} label={label} list={list} optional maxLength={80}
+      value={selected && find(value)?.id!==selected ? '' : value} autoCapitalize="characters"
+      onKeyDown={e=>{if(e.key==='Enter')e.preventDefault();}}
+      onChange={e=>{setValue(e.target.value);onSelect(find(e.target.value)?.id||'');}}/>
+    <datalist id={list}>{records.map(r=><option key={r.id} value={r.code}/>)}</datalist>
+    {!selected&&value&&!find(value)&&<span role="status">{tx('noMatches')}</span>}
+  </div>;
 }
-function Action({label,children,send,build}){
+export const temperatureFields=v=>v.temperatureC?{temperatureC:v.temperatureC}:{};
+export const bandFields=v=>v.minC||v.maxC?{minC:v.minC,maxC:v.maxC}:{};
+export function Temperature({route}){
+  return route?.min_c!=null?<div className="wms-row">
+    <Field name="temperatureC" inputMode="decimal"/><bdi dir="ltr">{route.min_c} – {route.max_c} °C</bdi>
+  </div>:null;
+}
+export function Check({name,...props}){
   const tx=useWarehouseText();
-  return <form className="wms-form" onSubmit={event=>{
+  return <label className="wms-check"><input type="checkbox" name={name} {...props}/>{tx(name)}</label>;
+}
+export function Action({label,children,send,build}){
+  const tx=useWarehouseText();
+  return <form className="wms-form" onKeyDown={event=>{
+    // A scanner's trailing Enter must never confirm stock movements.
+    if(event.key==='Enter'&&event.target.tagName==='INPUT')event.preventDefault();
+  }} onSubmit={event=>{
     event.preventDefault();
     const fields=Object.fromEntries(new FormData(event.currentTarget));
     send(build(fields));
@@ -42,17 +66,18 @@ export function Locations({data,send}){
     </Action>
     {data.zones.length>0&&<Action label="createBin" send={send} build={v=>({
       kind:'bin',zoneId:v.zoneId,aisle:v.aisle,rack:v.rack,level:v.level,code:v.bin,bucket:v.bucket,
-      coldChain:!!v.coldChain,fastPick:!!v.fastPick,
+      coldChain:!!v.coldChain,fastPick:!!v.fastPick,...bandFields(v),
     })}>
       <div className="wms-grid">
         <Field name="zoneId" label="zone" choices={data.zones.map(z=>option(z.id,z.code))}/>
         {['aisle','rack','level','bin'].map(n=><Field key={n} name={n}/>)}
         <Field name="bucket" choices={options(['receiving','stock','quarantine'],tx)}/>
         <Check name="coldChain"/><Check name="fastPick"/>
+        <Field name="minC" inputMode="decimal" optional/><Field name="maxC" inputMode="decimal" optional/>
       </div>
     </Action>}
     {data.bins.map(b=><div className="wms-row" key={b.id}>
-      <bdi dir="ltr">{pathOf(b)}</bdi><span>{[tx(b.bucket),b.cold_chain&&tx('coldChain'),b.fast_pick&&tx('fastPick')].filter(Boolean).join(' · ')}</span>
+      <bdi dir="ltr">{pathOf(b)}</bdi><span>{[tx(b.bucket),b.cold_chain&&tx('coldChain'),b.min_c!=null&&[b.min_c,b.max_c].join(' – ')+' °C',b.fast_pick&&tx('fastPick')].filter(Boolean).join(' · ')}</span>
     </div>)}
   </div>;
 }
@@ -95,6 +120,7 @@ function ReceiptLine({index,skus,remove}){
   const sku=skus.find(s=>s.id===selected);
   const field=key=>key+'-'+index;
   return <fieldset className="wms-line"><legend>{tx('line')} {index+1}</legend>
+    <Scan name={field('scan')} label="scanItem" selected={selected} records={skus.map(s=>({code:s.barcode,id:s.id}))} onSelect={setSelected}/>
     <Field name={field('skuId')} label="sku" choices={skus.map(s=>option(s.id,s.sku+' · '+s.barcode))}
       value={selected} onChange={e=>setSelected(e.target.value)}/>
     {sku&&<div key={sku.id} className="wms-grid">
@@ -116,12 +142,14 @@ export function Receiving({data,send}){
   if(!dock.length||!data.skus.length)return <p>{tx('setup')}</p>;
   return <Action label="post" send={send} build={v=>({
     kind:'receive',reference:v.reference,lpn:v.lpn,container:v.container,toBin:v.toBin,
-    policyVersion:String(data.scope.policy_version),
+    policyVersion:String(data.scope.policy_version),...(v.asnId?{asnId:v.asnId}:{}),...temperatureFields(v),
     lines:lines.map(i=>Object.fromEntries(['skuId','quantity','uom','lot','serial','expiry'].map(k=>[k,v[k+'-'+i]||null]))),
   })}>
     <p>{tx('intakeHint')}</p>
     <div className="wms-grid">
-      <Field name="reference"/><Field name="lpn"/>
+      <Field name="asnId" label="optionalAsn" optional choices={data.asns.filter(a=>!a.outcome).map(a=>option(a.id,a.code))}/>
+      <Field name="reference"/><Field name="lpn" onKeyDown={e=>{if(e.key==='Enter')e.preventDefault();}}/>
+      <Temperature route={data.policies[0]}/>
       <Field name="container" choices={options(['pallet','tote','carton'],tx)}/>
       <Field name="toBin" label="receiving" choices={dock}/>
     </div>
@@ -140,12 +168,17 @@ export function Inspection({data,send}){
   const choices=[...new Map(staged.map(b=>[b.lpn_id,option(b.lpn_id,b.lpn)])).values()];
   const contents=staged.filter(b=>b.lpn_id===lpn);
   const first=contents[0];
-  const destinations=binChoices(data,reason==='passed'?'stock':'quarantine');
+  const route=data.routes.find(r=>r.lpn_id===lpn);
+  const bucket=reason==='passed'?'stock':'quarantine';
+  const destinations=binChoices(data,bucket).filter(b=>route?.[bucket].includes(b.id));
+  const pending=route?.asn_id && data.asns.some(a=>a.id===route.asn_id&&!a.outcome);
   if(!choices.length)return <p>{tx('nonePending')}</p>;
   return <Action label="move" send={send} build={v=>({
-    kind:'putaway',lpnId:lpn,positionEvent:first.position_event,fromBin:first.bin_id,toBin:v.toBin,reason,
+    kind:'putaway',lpnId:lpn,positionEvent:first.position_event,fromBin:first.bin_id,toBin:v.toBin,reason,...temperatureFields(v),
   })}>
     <p>{tx('whole')}</p>
+    <Scan name="scanLpn" label="scanLpn" selected={lpn} records={choices.map(c=>({id:c.id,code:c.label}))}
+      onSelect={v=>{setLpn(v);setReason('');}}/>
     <Field name="lpnId" label="lpn" choices={choices} value={lpn} onChange={e=>{setLpn(e.target.value);setReason('');}}/>
     {first&&<div className="lx-admin-stack">
       <bdi dir="ltr">{pathOf(data.bins.find(b=>b.id===first.bin_id))}</bdi>
@@ -156,8 +189,10 @@ export function Inspection({data,send}){
       })}
       <Field name="reason" choices={options(['passed','damaged','expired','review'],tx)}
         value={reason} onChange={e=>setReason(e.target.value)}/>
+      {route?.directed&&reason==='passed'&&<p>{tx('directed')}</p>}
+      <Temperature key={lpn} route={route}/>
       {reason&&<Field key={lpn+reason} name="toBin" label={reason==='passed'?'stock':'quarantine'} choices={destinations}/>}
-      {reason&&!destinations.length&&<p role="alert">{tx('noBin')}</p>}
+      {reason&&!destinations.length&&<p role="alert">{pending&&reason==='passed'?tx('asnPending'):tx('noBin')}</p>}
     </div>}
   </Action>;
 }

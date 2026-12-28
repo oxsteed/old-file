@@ -82,10 +82,16 @@ module.exports=async function run({app,staff,merchant,house,unassigned}){
     page.setDefaultTimeout(18000);
     const errors=[];
     page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
-    let drop=false, attempts=[];
+    let drop=false, attempts=[],breakRead=false,releaseRead;
+    const pendingRead=new Promise(resolve=>{releaseRead=resolve;});
     await page.route('**/*',async route=>{
       const req=route.request();
       if(!req.url().startsWith(origin+'/'))return route.abort();
+      if(breakRead&&req.url().endsWith('/warehouse-custody/'+house)){
+        breakRead=false;
+        await pendingRead;
+        return route.fulfill({status:503,json:{code:'synthetic_error'}});
+      }
       if(req.url().endsWith('/commands')){
         attempts.push(req.postDataJSON());
         if(drop){drop=false;const result=await route.fetch();assert.equal(result.status(),201);return route.abort('failed');}
@@ -95,7 +101,10 @@ module.exports=async function run({app,staff,merchant,house,unassigned}){
     const desk=page.locator('.wms');
     const field=n=>desk.locator('[name="'+n+'"]');
     let t;
-    const click=key=>desk.getByRole('button',{name:t[key],exact:true}).click();
+    const tabs=['balances','notices','receive','putaway','floor','counts','locations','items','rules','activity'];
+    const click=key=>page.viewportSize().width<=640&&tabs.includes(key)
+      ?field('floorPanel').selectOption(key)
+      :desk.getByRole('button',{name:t[key],exact:true}).click();
     const ready=()=>desk.locator('.wms-panel').waitFor();
     const open=async(lang,width,scope,dark=false)=>{
       t=catalog[lang].logistics.custody;
@@ -116,15 +125,29 @@ module.exports=async function run({app,staff,merchant,house,unassigned}){
         width:document.documentElement.scrollWidth,
         viewport:innerWidth,
         over:[...el.querySelectorAll('input,select,button,fieldset,section,details,dl')].filter(n=>n.getBoundingClientRect().right>innerWidth+1||n.getBoundingClientRect().left< -1).map(n=>n.outerHTML.slice(0,80)),
+        unnamed:[...el.querySelectorAll('input,select,button')].filter(n=>n.tagName==='BUTTON'?
+          !n.textContent.trim()&&!n.getAttribute('aria-label'):!n.labels?.length).map(n=>n.name),
         text:el.innerText,
       }));
       assert.ok(report.width<=report.viewport+1,JSON.stringify(report.over)+' '+tag+' '+report.width);
       assert.deepEqual(report.over,[]);
+      assert.deepEqual(report.unnamed,[]);
       assert.doesNotMatch(report.text,/logistics\.custody\.|undefined|NaN/);
       if(process.env.WMS_SCREENSHOTS)await desk.screenshot({path:path.join(process.env.WMS_SCREENSHOTS,tag+'.png')});
     };
 
     await open('en',1366,house);
+    await desk.getByText(t.empty,{exact:true}).waitFor();
+    breakRead=true;
+    await click('refresh');
+    await desk.locator('.lx-loading[role=status]').waitFor();
+    assert.equal(await desk.getByText(t.empty,{exact:true}).count(),0);
+    releaseRead();
+    const failed=desk.getByRole('alert');
+    await failed.waitFor();
+    assert.equal(await desk.getByText(t.empty,{exact:true}).count(),0);
+    await failed.getByRole('button').press('Enter');await ready();
+    await desk.getByText(t.empty,{exact:true}).waitFor();
     await click('locations');
     await field('zone').fill('WEST');
     await click('createZone');await saved();
@@ -159,6 +182,39 @@ module.exports=async function run({app,staff,merchant,house,unassigned}){
     await desk.locator('summary').first().click();
     await desk.locator('svg rect').first().waitFor({state:'attached'});
     await layout('desktop-balances');
+    await click('notices');
+    await desk.getByText(t.noAsn,{exact:true}).waitFor();
+    await field('noticeCode').fill('WEB-ASN');
+    await field('sku0').selectOption({label:'COFFEE · EA'});
+    await field('expected0').fill('4');await field('lot0').fill('WEB-LOT');
+    await layout('desktop-notice');await click('newAsn');await saved();
+    await click('receive');
+    await field('asnId').selectOption({label:'WEB-ASN'});
+    await field('reference').fill('WEB-2');await field('lpn').fill('BOX-200');
+    await field('container').selectOption('carton');await field('toBin').selectOption({index:1});
+    const before=attempts.length;
+    await field('scan-0').fill('001122');await field('scan-0').press('Enter');
+    assert.equal(attempts.length,before);
+    await field('quantity-0').fill('4');await field('lot-0').fill('WEB-LOT');
+    await click('post');await saved();
+    await field('scanLpn').fill('BOX-200');
+    await field('reason').selectOption('passed');
+    await desk.getByText(t.asnPending,{exact:true}).waitFor();
+    await click('notices');await click('reconcile');await saved();
+    await click('floor');
+    await field('floorScan').fill('BOX-200');await field('floorScan').press('Enter');
+    await field('operation').selectOption('inspect');await click('confirmFloor');await saved();
+    await click('putaway');await field('scanLpn').fill('BOX-200');
+    await field('reason').selectOption('passed');await field('toBin').selectOption({index:1});
+    await click('move');await saved();
+    await click('counts');
+    await field('countLine').selectOption({label:'BOX-200 · COFFEE · WEB-LOT'});
+    await layout('desktop-count');
+    await click('startCount');await saved();
+    await field('observed').fill('4');await click('recordCount');await saved();
+    await desk.locator('summary').first().click();
+    await desk.getByText(t.matched,{exact:true}).waitFor();
+    await click('rules');await layout('desktop-rules');
     await field('assignment').selectOption(merchant);await ready();
     assert.doesNotMatch(await desk.innerText(),/COF-A|BOX-100/);
     await click('activity');await desk.locator('summary').first().click();
@@ -188,6 +244,18 @@ module.exports=async function run({app,staff,merchant,house,unassigned}){
         assert.deepEqual(await held.locator('dd').allTextContents(),['1 EA','0 EA','0 EA','1 EA']);
         await layout('ar-held');
       }
+      await click('floor');
+      await field('floorScan').fill('PALLET1');await field('floorScan').press('Enter');
+      await field('operation').selectOption('transfer');
+      await field('toBin').selectOption({index:1});await layout(lang+'-transfer');
+      if(lang==='ar'){
+        drop=true;await click('confirmFloor');await click('retry');
+        await desk.getByText(t.replayed,{exact:true}).waitFor();await ready();
+        assert.deepEqual(attempts.at(-1),attempts.at(-2));
+      }
+      await click('notices');await layout(lang+'-notices');
+      await click('counts');await field('countLine').selectOption({index:1});await layout(lang+'-counts');
+      await click('rules');await layout(lang+'-rules');
       await click('items');await layout(lang+'-items');
       await click('locations');await layout(lang+'-locations');
       await click('activity');await desk.locator('summary').first().click();await layout(lang+'-history');

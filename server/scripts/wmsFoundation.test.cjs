@@ -222,7 +222,13 @@ test('quarantine, expired lots and rational conversions are enforced in the data
 
 
 test('mounted Logistics warehouse room, receipt retry, account isolation, desktop, mobile and RTL',
-  {timeout:210000},()=>require('../../client/scripts/wmsMounted.cjs')({app,staff,merchant,house,unassigned}));
+  {timeout:210000},async()=>{
+    const permissions=enabled=>q(`UPDATE wms_assignments SET can_adjust=$1,can_review=$1,can_configure=$1
+      WHERE custody_id=$2 AND user_id=$3`,[enabled,house,staff]);
+    await permissions(true);
+    try { await require('../../client/scripts/wmsMounted.cjs')({app,staff,merchant,house,unassigned}); }
+    finally { await permissions(false); }
+  });
 test('each committed movement has one versioned outbox envelope with matching scope and no payload',async()=>{
   const contract=require('../staging/wms/contracts.v1.json');
   const events=await q(`SELECT e.* FROM wms_outbox e JOIN wms_movements m ON m.id=e.event_id
@@ -355,3 +361,6 @@ test('exact base quantity beyond JavaScript safe integers and explicit cold-chai
   assert.equal(stopped.available,'0');
   await http(receipt({toBin:cold.id,policyVersion:'2'})).expect(409);
 });
+
+require('./wmsFloorChecks.cjs')({q,id,staff,second,other,merchant,house,snapshot,http,write,ok,
+  zone,bin,profile,line,receipt,db,service,actor});

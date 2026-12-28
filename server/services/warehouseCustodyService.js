@@ -1,6 +1,7 @@
 'use strict';
 
 const { createHash } = require('crypto');
+const { requireFloorAccess, applyFloor, floorSnapshot } = require('./warehouseFloor');
 const { withTransaction } = require('../utils/transaction');
 const { fail, uuid, normalize, baseUnits } = require('./warehouseCustodyInput');
 
@@ -8,7 +9,7 @@ const { fail, uuid, normalize, baseUnits } = require('./warehouseCustodyInput');
 // tenant, client and physical warehouse. Even admin reads are assignment-bound.
 const scopes = `SELECT c.id,c.tenant_id,c.client_id,cl.owner_kind,cl.business_id,c.warehouse_id,
     w.code AS warehouse_code,w.name AS warehouse_name,w.country,b.business_name,
-    op.business_name AS operator_name,
+    op.business_name AS operator_name,a.user_id,a.can_adjust,a.can_review,a.can_configure,w.is_cold_storage,
     (SELECT max(version) FROM wms_policies WHERE custody_id=c.id) AS policy_version
   FROM wms_assignments a
   JOIN wms_custodies c ON c.id=a.custody_id AND c.active
@@ -80,8 +81,8 @@ async function createProfile(db,scope,op) {
 
 async function receive(db,scope,op,operationId) {
   if (scope.policy_version!==op.policyVersion) fail('policy',409);
-  const { rows } = await db.query(`INSERT INTO wms_lpns(custody_id,policy_version,receipt_id,code,container)
-    VALUES ($1,$2,$3,$4,$5) RETURNING id`,[scope.id,op.policyVersion,operationId,op.lpn,op.container]);
+  const { rows } = await db.query(`INSERT INTO wms_lpns(custody_id,policy_version,receipt_id,code,container,asn_id)
+    VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`,[scope.id,op.policyVersion,operationId,op.lpn,op.container,op.asnId]);
   const lpnId = rows[0].id;
   for (const line of op.lines) {
     const result = await db.query(`SELECT s.*,u.numerator,u.denominator FROM wms_custody_items s
@@ -103,23 +104,26 @@ async function receive(db,scope,op,operationId) {
 
 async function apply(db, scope, op, operationId) {
   const move = (lpn,from,to,reason,line=null,delta='0',reservation=null) => db.query(`
-    INSERT INTO wms_movements(id,kind,custody_id,lpn_id,source_bin,destination_bin,reason,line_id,reserve_delta,reservation_id)
-    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
-  [operationId,op.kind,scope.id,lpn,from,to,reason,line,delta,reservation]);
+    INSERT INTO wms_movements(id,kind,custody_id,lpn_id,source_bin,destination_bin,reason,line_id,reserve_delta,reservation_id,temperature_c)
+    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+  [operationId,op.kind,scope.id,lpn,from,to,reason,line,delta,reservation,op.temperatureC]);
   switch (op.kind) {
     case 'zone':
       return db.query('INSERT INTO wms_zones(custody_id,code) VALUES ($1,$2)',[scope.id,op.code]);
     case 'bin': {
       const result = await db.query(`INSERT INTO wms_bins
-        (warehouse_id,custody_id,zone_id,zone_code,aisle,rack,level_code,code,bucket,cold_chain,fast_pick)
-        SELECT $1,$2,z.id,z.code,$4,$5,$6,$7,$8,$9,$10 FROM wms_zones z WHERE z.id=$3 AND z.custody_id=$2`,
-      [scope.warehouse_id,scope.id,op.zoneId,op.aisle,op.rack,op.level,op.code,op.bucket,op.coldChain,op.fastPick]);
+        (warehouse_id,custody_id,zone_id,zone_code,aisle,rack,level_code,code,bucket,cold_chain,fast_pick,min_c,max_c)
+        SELECT $1,$2,z.id,z.code,$4,$5,$6,$7,$8,$9,$10,$11,$12 FROM wms_zones z WHERE z.id=$3 AND z.custody_id=$2`,
+      [scope.warehouse_id,scope.id,op.zoneId,op.aisle,op.rack,op.level,op.code,op.bucket,op.coldChain,op.fastPick,op.minC,op.maxC]);
       if (!result.rowCount) fail('combination',409);
       return;
     }
     case 'sku': return createProfile(db,scope,op);
     case 'receive':
       return move(await receive(db,scope,op,operationId),null,op.toBin,'inbound');
+    case 'inspect':
+    case 'hold':
+    case 'release':
     case 'putaway':
     case 'transfer': {
       const position = await db.query(`SELECT 1 FROM wms_lpn_positions
@@ -141,7 +145,7 @@ async function apply(db, scope, op, operationId) {
       if (!r) fail('combination',409);
       return move(r.lpn_id,r.destination_bin,r.destination_bin,op.kind,r.line_id,r.delta,op.reservationId);
     }
-    default: fail();
+    default: return applyFloor(db,scope,op,operationId);
   }
 }
 
@@ -153,6 +157,7 @@ async function execute(pool, actor, id, input, internal) {
     return await withTransaction(pool, async db => {
       await db.query('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');
       const scope = await authorize(db,actor,scopeId,true);
+      requireFloorAccess(scope,op);
       // Serialize requests per custody before looking up a replay or reading
       // available stock. A concurrent caller sees the previous commit.
       const prior = await db.query(`SELECT id,actor_id,fingerprint FROM wms_operations
@@ -170,6 +175,8 @@ async function execute(pool, actor, id, input, internal) {
       return { operationId: rows[0].id, replay: false };
     }, 'warehouse_custody');
   } catch (err) {
+    if (['wms_tracking','wms_asn','wms_review','wms_frozen','wms_temperature','wms_destination'].includes(err.constraint))
+      fail(err.constraint.slice(4),409);
     if (err.constraint === 'wms_stale_policy') fail('policy',409);
     if (err.constraint === 'wms_expired') fail('expired',409);
     if (err.constraint === 'wms_available') fail('unavailable',409);
@@ -189,7 +196,7 @@ async function snapshot(pool, actor, id) {
     const scope = await authorize(db,actor,uuid(id),false);
     const rows = async (sql, key=scope.id) => (await db.query(sql,[key])).rows;
     const zones = await rows('SELECT id,code FROM wms_zones WHERE custody_id=$1 ORDER BY code');
-    const bins = await rows(`SELECT id,zone_id,zone_code,aisle,rack,level_code,code,bucket,cold_chain,fast_pick
+    const bins = await rows(`SELECT id,zone_id,zone_code,aisle,rack,level_code,code,bucket,cold_chain,fast_pick,min_c::text,max_c::text
       FROM wms_bins WHERE custody_id=$1 ORDER BY zone_code,aisle,rack,level_code,code`);
     const variants = scope.business_id == null ? [] : await rows(`SELECT v.id,v.sku,v.variant_name,p.name
       FROM business_product_variants v JOIN business_products p ON p.id=v.product_id
@@ -204,10 +211,10 @@ async function snapshot(pool, actor, id) {
       FROM wms_line_balances b JOIN wms_lpns l ON l.id=b.lpn_id
       WHERE b.custody_id=$1 ORDER BY l.code,b.sku_id,b.line_id`);
     const movements = await rows(`SELECT m.id,m.lpn_id,m.kind,m.source_bin,m.destination_bin,m.reason,
-      m.reserve_delta::text,o.created_at,o.receipt_ref,o.actor_id,l.code AS lpn
+      m.reserve_delta::text,m.adjustment_line,m.adjustment_delta::text,m.count_id,m.temperature_c::text,o.created_at,o.receipt_ref,o.actor_id,l.code AS lpn
       FROM wms_movements m JOIN wms_operations o ON o.id=m.id JOIN wms_lpns l ON l.id=m.lpn_id
       WHERE m.custody_id=$1 ORDER BY m.seq DESC LIMIT 50`);
-    return { scope,zones,bins,variants,skus,balances,movements };
+    return { scope,zones,bins,variants,skus,balances,movements,...await floorSnapshot(rows) };
   },'warehouse_snapshot');
 }
 

@@ -20,11 +20,20 @@
 .wms summary { cursor: pointer; padding-block: .55rem; }
 .wms .wms-barcode { max-inline-size: 100%; height: auto; }
 .wms details { min-width: 0; }
+.wms .wms-handheld-nav { display: none; }
 @media (max-width: 640px){
   .wms .wms-counts { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .wms .wms-record, .wms .wms-line, .wms .wms-form { padding: .7rem; }
-  .wms .lx-admin-tabs { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .45rem; }
-  .wms .lx-admin-tabs button { min-width: 0; padding-inline: .4rem; overflow-wrap: anywhere; }
+  .wms .lx-admin-tabs { display: none; }
+  .wms .wms-handheld-nav { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: end; gap: .45rem; }
+  .wms .wms-handheld-nav button { max-inline-size: 6rem; padding-inline: .5rem; }
   .wms .wms-form button, .wms .wms-line button { width: 100%; }
 }
 .wms .wms-scope { font-size: .92rem; padding: .65rem; border-inline-start: 3px solid var(--logistics-action); background: var(--logistics-bg); }
+
+.wms :is(.wms-scan, .wms-grid > *, .lx-admin-stack, .wms-row > *) { min-inline-size: 0; }
+.wms .wms-field :is(input,select), .wms summary { min-block-size: 44px; }
+.wms :is(button, input, select, summary):focus-visible { outline: 3px solid var(--logistics-action); outline-offset: 2px; }
+.wms .wms-scan { display: grid; gap: .35rem; }
+.wms .wms-record .wms-form { padding: 0; border: 0; }
+.wms .wms-row bdi { overflow-wrap: anywhere; }
