@@ -69,7 +69,11 @@ test('realtime and nav: identity-bound socket, one control projection', () => {
 test('invalid business route: honest panel, no silent redirect or tab fallback', () => {
   const hub = read('src/pages/BusinessHubPage.jsx');
   assert.match(hub, /workspaceUnavailableTitle/);
-  assert.match(hub, /unknownSectionTitle/);
+  const navigation = read('src/components/businessHub/BusinessWorkspaceNavigation.jsx');
+  assert.match(hub, /<BusinessWorkspaceNavigation[\s\S]*?invalidRequestedTab=\{invalidRequestedTab\}/);
+  assert.match(navigation, /invalidRequestedTab[\s\S]*?role="alert"[\s\S]*?unknownSectionTitle/);
+  assert.match(hub, /if \(!routeBusinessId \|\| invalidRequestedTab\) return;/);
+  assert.match(hub, /if \(routeBusinessId \|\| invalidRequestedTab\) return;/);
   assert.doesNotMatch(hub, /if \(tab !== requestedTab\) setTab\(tab\)/);
   assert.doesNotMatch(hub, /!known && businesses\.length > 0\) \{ navigate\('\/'/);
 });
@@ -257,9 +261,20 @@ test('business hub and profile: secondary reads fail named (D-3000..D-3001)', ()
   }
   assert.match(hub, /teamSectionErrors/);
   assert.match(hub, /managedListError/);
-  // Post-mutation refresh failure keeps stale tokens/codes, flags error.
-  assert.match(hub, /tokens: true/);
-  assert.match(hub, /codes: true/);
+  // Post-mutation refresh failure retains prior model state while hiding stale controls and flags error
+  // in the extracted controller and renders it in the mounted Team room.
+  const teamController = read('src/hooks/useBusinessTeamController.js');
+  const teamRoom = read('src/components/businessHub/operations/BusinessTeamWorkspace.jsx');
+  assert.match(hub, /useBusinessTeamController/);
+  assert.match(hub, /teamSectionErrors=\{teamSectionErrors\}/);
+  assert.match(teamController, /settle\('tokens', listVortexTokens\(bizId, \{ strict: true \}\)\)/);
+  assert.match(teamController, /settle\('codes', listAccessCodes\(bizId, \{ strict: true \}\)\)/);
+  assert.match(teamController, /errors\[key\] = true/);
+  assert.match(teamController, /refreshSecondaryList\(action, 'tokens'\)/);
+  assert.match(teamController, /refreshSecondaryList\(action, 'codes'\)/);
+  assert.match(teamController, /setTeamSectionErrors\(e => \(\{ \.\.\.e, \[kind\]: true \}\)\)/);
+  assert.match(teamRoom, /teamSectionErrors\.tokens \? <SectionLoadError compact onRetry=\{onRetryTeam\}/);
+  assert.match(teamRoom, /teamSectionErrors\.codes \? <SectionLoadError compact onRetry=\{onRetryTeam\}/);
   assert.match(profile, /opsSectionError/);
   assert.match(profile, /setOpsSectionError\(true\)/);
 });

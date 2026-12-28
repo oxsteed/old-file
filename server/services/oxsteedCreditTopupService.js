@@ -573,15 +573,22 @@ async function getBusinessTopup({ businessId, topupId }) {
   return rows[0] || null;
 }
 
-async function listBusinessTopups({ businessId, limit = 20, offset = 0 }) {
+async function listBusinessTopups({ businessId, limit = 20, offset = 0, includePagination = false }) {
+  const safeLimit = Math.min(Math.max(Number.parseInt(String(limit), 10) || 20, 1), 100);
+  const safeOffset = Math.max(Number.parseInt(String(offset), 10) || 0, 0);
   const { rows } = await pool.query(
     `SELECT ${TOPUP_WITH_FUNDING_COLUMNS} FROM ${TOPUP_WITH_FUNDING_JOINS}
       WHERE t.funded_by_business_id = $1
-      ORDER BY t.created_at DESC
+      ORDER BY t.created_at DESC, t.id DESC
       LIMIT $2 OFFSET $3`,
-    [businessId, Math.min(Math.max(Number(limit) || 20, 1), 100), Math.max(Number(offset) || 0, 0)]
+    [businessId, includePagination ? safeLimit + 1 : safeLimit, safeOffset]
   );
-  return rows;
+  if (!includePagination) return rows;
+  const hasMore = rows.length > safeLimit;
+  return { rows: rows.slice(0, safeLimit), pagination: {
+    limit: safeLimit, offset: safeOffset, hasMore,
+    nextOffset: hasMore ? safeOffset + safeLimit : null,
+  } };
 }
 
 // Group 13 Slice 4b (657): the customer's own top-ups, newest first,

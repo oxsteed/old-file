@@ -7141,6 +7141,8 @@
     }
   },
   "businessHub": {
+    "invoiceAmountsLocked": "Le voci e i totali non possono essere modificati dopo l’invio della fattura.",
+    "financialAmountUnavailable": "Impossibile verificare la valuta o l'importo. Aggiorna prima di apportare modifiche.",
     "procurement": {
       "title": "Approvvigionamento",
       "subtitle": "Programmi di approvvigionamento ricorrenti e richieste di fornitura collegati a questa attività.",
