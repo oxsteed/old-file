@@ -1,6 +1,7 @@
 // Groups 5-6 items 231-234: invoice aging, refund request tracker, payout
 // reconciliation against recorded bank deposits, and business expense categories.
 import { useState } from 'react';
+import { G56ReadState } from './G56Workspace';
 import { useBizG56, moneyFmt } from './useBizG56';
 import './g56.css';
 
@@ -11,7 +12,7 @@ const useMoney = currency => c => moneyFmt(c, currency);
 
 function InvoiceOverview({ businessId }) {
   const p = useBizG56(`/businesses/${businessId}/owner/invoice-overview`, 'finance');
-  if (!p.data) return p.errorText ? <p className="g56-error">{p.errorText}</p> : null;
+  if (!p.data) return <G56ReadState resource={p} label={p.tr('invoices')} />;
   const tt = p.data.totals;
   // D-2172 (BO-B10): mixed-currency invoices render per currency, never summed.
   const groups = p.data.mixed_currency
@@ -51,7 +52,7 @@ function InvoiceOverview({ businessId }) {
 
 function RefundTracker({ businessId }) {
   const p = useBizG56(`/businesses/${businessId}/owner/refund-tracker`, 'finance');
-  if (!p.data) return p.errorText ? <p className="g56-error">{p.errorText}</p> : null;
+  if (!p.data) return <G56ReadState resource={p} label={p.tr('refunds')} />;
   return (
     <div>
       <h4>{p.tr('refunds')}</h4>
@@ -79,7 +80,7 @@ function Reconciliation({ businessId }) {
   const money = useMoney(p.data?.currency_code);
   const [picked, setPicked] = useState({});
   const [f, setF] = useState({ amount: '', date: '', reference: '' });
-  if (!p.data) return p.errorText ? <p className="g56-error">{p.errorText}</p> : null;
+  if (!p.data) return <G56ReadState resource={p} label={p.tr('reconcile')} />;
   const key = u => `${u.source}:${u.source_id}`;
   const items = p.data.unmatched.filter(u => picked[key(u)]).map(u => ({ source: u.source, source_id: u.source_id }));
   // D-2172: selected total is per currency, matching the server deposit rule.
@@ -148,7 +149,7 @@ function ExpenseCategories({ businessId }) {
   const p = useBizG56(`/businesses/${businessId}/owner/expense-categories`, 'finance');
   const money = useMoney(p.data?.currency_code);
   const [f, setF] = useState({ name: '', base: 'materials' });
-  if (!p.data) return p.errorText ? <p className="g56-error">{p.errorText}</p> : null;
+  if (!p.data) return <G56ReadState resource={p} label={p.tr('categories')} />;
   const add = async () => { if (await p.send('post', `/businesses/${businessId}/owner/expense-categories`, { name: f.name, base_category: f.base })) setF({ name: '', base: 'materials' }); };
   return (
     <div>

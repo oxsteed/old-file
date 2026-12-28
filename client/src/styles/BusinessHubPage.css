@@ -1317,6 +1317,7 @@ html:not(.dark) .bh-status-pending {
   overflow: hidden;
 }
 .bh-page .bh-workspace-dialog > .bh-modal {
+  background: var(--color-surface); /* opaque against the dialog backdrop */
   max-height: calc(var(--bh-visible-height, 100dvh) - 2rem);
   overscroll-behavior: contain;
   scroll-padding-block: 1rem;
@@ -1333,7 +1334,7 @@ html:not(.dark) .bh-status-pending {
 .bh-page .bh-invoice-actions button { min-height: 44px; margin: 0 !important; }
 .bh-page .bh-invpay-panel .bh-table-wrap { max-width: 100%; overflow-x: auto; }
 .bh-page .bh-discard-overlay { position: fixed; top: var(--bh-visible-top, 0px); left: var(--bh-visible-left, 0px); width: var(--bh-visible-width, 100%); height: var(--bh-visible-height, 100dvh); z-index: 1100; background: rgba(0,0,0,.58); display: flex; align-items: center; justify-content: center; padding: 1rem; }
-.bh-page .bh-discard-dialog { max-width: 26rem; }
+.bh-page .bh-discard-dialog { max-width: 26rem; background: var(--color-surface); }
 @media(max-width:640px) {
   .bh-page .bh-workspace-dialog { align-items: flex-end; padding: .75rem; padding-block-end: max(.75rem, env(safe-area-inset-bottom)); }
   .bh-page .bh-workspace-dialog > .bh-modal { max-height: calc(var(--bh-visible-height, 100dvh) - 1.5rem); }
@@ -1354,4 +1355,35 @@ html:not(.dark) .bh-status-pending {
   .bh-page .bh-role-widget-hint { display: none; }
   .bh-page .bh-role-summary { margin-block-end: .4rem; }
   .bh-page .bh-workspace-navigation .bh-mobile-tab-select { margin-block: .5rem; }
+}
+
+/* Active content and schedule room surfaces reuse local workspace tokens. */
+.bh-page :is(.bh-content-card,.bh-content-hours,.bh-content-hours-row,.bh-hours-edit-day) {
+  min-width: 0;
+  border: 1px solid var(--bo-border);
+  border-radius: 8px;
+  padding: clamp(.75rem, 2vw, 1rem);
+  background: var(--bo-surface);
+  color: var(--bo-ink);
+}
+.bh-page .bh-content-hours-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem; margin-block-end: 1rem; }
+.bh-page .bh-content-hours-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem; }
+.bh-page .bh-content-add { width: 100%; }
+.bh-page .bh-content-toggle-group { display: flex; flex-wrap: wrap; gap: .75rem; }
+.bh-page .bh-content-toggle { display: flex; align-items: center; gap: .5rem; min-height: 44px; cursor: pointer; color: var(--bo-ink); }
+.bh-page .bh-workspace-dialog .bh-content-toggle input[type=checkbox] { min-height: auto; inline-size: 20px; block-size: 20px; }
+.bh-page .bh-hours-edit-days { display: grid; gap: .75rem; }
+.bh-page .bh-hours-edit-day legend { padding-inline: .35rem; font-weight: 650; }
+.bh-page .bh-content-dialog-note { color: var(--bo-muted); font-size: .9rem; margin-block-end: 1rem; }
+.bh-page .bh-content-hours-row > span { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+
+@media (max-width: 640px) {
+  /* Month header was wider than the actual Hub viewport (200px title +
+   * two 44px buttons); preserve the existing local calendar room geometry. */
+  .bh-page .bh-calendar-panel { padding: .75rem; }
+  .bh-page .acv-container { padding: .5rem; min-width: 0; }
+  .bh-page .acv-calendar { padding: .5rem; min-width: 0; }
+  .bh-page .acv-calendar-header { gap: .25rem; }
+  .bh-page .acv-calendar-header h4 { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+  .bh-page .acv-calendar-header .acv-nav-btn { flex: 0 0 44px; }
 }

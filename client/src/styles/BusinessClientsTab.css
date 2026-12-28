@@ -461,3 +461,29 @@
   .bct-summary { grid-template-columns: 1fr 1fr; }
   .bct-grid-2, .bct-grid-3 { grid-template-columns: 1fr; }
 }
+
+/* Mounted Hub CRM uses the same room/card/field and action dimensions. */
+.bh-page .bct-root { min-width: 0; }
+.bh-page .bct-kicker { color: var(--bo-accent); }
+.bh-page .bct-btn, .bh-page .bct-status-pill { min-height: 44px; border-radius: 8px; }
+.bh-page .bct-btn.primary { background: var(--bo-action); color: #fff; border-color: var(--bo-action); }
+.bh-page .bct-btn.primary:hover { background: var(--bo-action-hover); }
+.bh-page .bct-card-status { border-radius: 999px; font-weight: 650; background: var(--color-surface-2); color: var(--color-text); border: 1px solid var(--bo-border); }
+.bh-page .bct-card-status[data-status=active] { background: #dcfce7; color: #166534; }
+.bh-page .bct-card-status[data-status=lead] { background: #ffedd5; color: #9a3412; }
+.bh-page .bct-card-status[data-status=blocked] { background: #fee2e2; color: #991b1b; }
+.bh-page .bct-card, .bh-page .bct-summary > div, .bh-page .bct-controls { min-width: 0; border-radius: 12px; }
+.bh-page .bct-card { max-width: 100%; text-align: start; }
+.bh-page .bct-card-meta { overflow-wrap: anywhere; }
+.bh-page .bct-field :is(input,select,textarea) { min-height: 44px; width: 100%; min-width: 0; border-radius: 8px; font-size: 1rem; }
+.bh-page .bct-modal-body { max-height: none; overflow: visible; padding: 0; }
+.bh-page .bct-modal-foot { flex-wrap: wrap; gap: .75rem; }
+.bh-page .bct-modal-actions { flex-wrap: wrap; }
+@media(max-width: 640px) {
+  .bh-page .bct-field, .bh-page .bct-grid-2, .bh-page .bct-grid-3 { min-width: 0; }
+  .bh-page .bct-grid-2, .bh-page .bct-grid-3 { grid-template-columns: minmax(0,1fr); }
+  .bh-page .bct-summary { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .bh-page .bct-grid { grid-template-columns: minmax(0,1fr); }
+  .bh-page .bct-modal-foot, .bh-page .bct-modal-actions { width: 100%; }
+  .bh-page .bct-modal-actions button { flex: 1 1 auto; }
+}
