@@ -12,6 +12,7 @@ import {
   updateBeautyTrustRecord,
 } from '../../api/beautyOperations';
 import { formatMoney } from '../../lib/format';
+import { Card, Section, Input, TextInput, TextArea, Select, SectorEmpty, EMPTY_SECTOR_SETTINGS } from './operations/SectorOperationsPresentation';
 
 const EMPTY_SETTINGS = {
   response_promise_hours: 6,
@@ -56,56 +57,10 @@ function parseCommaList(value) {
   return String(value || '').split(',').map((item) => item.trim()).filter(Boolean);
 }
 
-function Card({ label, value, hint }) {
-  return (
-    <div className="rounded-3xl border border-line-gray-800 bg-surf-gray-950/70 p-4">
-      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{label}</p>
-      <p className="mt-2 text-3xl font-semibold text-fg-white">{value}</p>
-      {hint ? <p className="mt-1 text-sm text-fg-gray-muted">{hint}</p> : null}
-    </div>
-  );
-}
-
-function Section({ title, subtitle, actions, children }) {
-  return (
-    <section className="rounded-3xl border border-line-gray-800 bg-surf-gray-900/95 px-6 py-5 shadow-[0_12px_48px_rgba(0,0,0,0.18)]">
-      <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-        <div>
-          <h3 className="text-lg font-semibold text-fg-white">{title}</h3>
-          {subtitle ? <p className="mt-1 text-sm leading-6 text-fg-gray-muted">{subtitle}</p> : null}
-        </div>
-        {actions}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-function Input({ label, children, wide = false }) {
-  return (
-    <label className={`${wide ? 'md:col-span-2' : ''} block`}>
-      <span className="mb-1.5 block text-sm font-medium text-fg-gray-strong">{label}</span>
-      {children}
-    </label>
-  );
-}
-
-function TextInput(props) {
-  return <input {...props} className={`w-full rounded-2xl border border-line-gray-700 bg-surf-gray-950 px-3 py-2.5 text-sm text-fg-white outline-none placeholder:text-fg-gray-muted ${props.className || ''}`} />;
-}
-
-function TextArea(props) {
-  return <textarea {...props} className={`w-full rounded-2xl border border-line-gray-700 bg-surf-gray-950 px-3 py-2.5 text-sm text-fg-white outline-none placeholder:text-fg-gray-muted ${props.className || ''}`} />;
-}
-
-function Select(props) {
-  return <select {...props} className={`w-full rounded-2xl border border-line-gray-700 bg-surf-gray-950 px-3 py-2.5 text-sm text-fg-white outline-none ${props.className || ''}`} />;
-}
-
 export default function BeautyOperationsTab({ businessId, workspace, currency = 'USD', onRefresh, onJumpTab }) {
   const { t } = useTranslation();
   const copy = (key, options) => t(`businessHub.beautyOps.${key}`, options);
-  const settings = workspace?.settings || {};
+  const settings = workspace?.settings || EMPTY_SECTOR_SETTINGS;
   const intakeRequests = workspace?.intakeRequests || [];
   const packages = workspace?.packages || [];
   const trustRecords = workspace?.trustRecords || [];
@@ -118,6 +73,7 @@ export default function BeautyOperationsTab({ businessId, workspace, currency = 
   const [editingPackageId, setEditingPackageId] = useState(null);
   const [trustForm, setTrustForm] = useState(EMPTY_TRUST);
   const [editingTrustId, setEditingTrustId] = useState(null);
+  const [deleteStates, setDeleteStates] = useState({});
 
   useEffect(() => {
     setSettingsForm({
@@ -190,6 +146,23 @@ export default function BeautyOperationsTab({ businessId, workspace, currency = 
     }
   }
 
+  // Keep failed deletion feedback next to the affected row. A floating
+  // toast can cover retry controls on a narrow screen and pause on hover.
+  async function removeRecord(kind, itemId) {
+    const key = `${kind}:${itemId}`;
+    setDeleteStates(current => ({ ...current, [key]: 'pending' }));
+    try {
+      if (kind === 'package') await deleteBeautyPackage(businessId, itemId);
+      else await deleteBeautyTrustRecord(businessId, itemId);
+    } catch {
+      setDeleteStates(current => ({ ...current, [key]: 'failed' }));
+      return;
+    }
+    setDeleteStates(current => ({ ...current, [key]: null }));
+    toast.success(copy(kind === 'package' ? 'packageDeleted' : 'trustRecordDeleted'));
+    try { await onRefresh?.(); } catch { /* Workspace read owns its retry state. */ }
+  }
+
   async function quickUpdateIntake(requestId, patch) {
     try {
       await updateBeautyIntakeRequest(businessId, requestId, patch);
@@ -201,11 +174,11 @@ export default function BeautyOperationsTab({ businessId, workspace, currency = 
   }
 
   return (
-    <div className="space-y-6">
-      <section className="rounded-[32px] border border-line-gray-800 bg-[radial-gradient(circle_at_top_left,_rgba(244,114,182,0.16),_transparent_36%),linear-gradient(135deg,var(--surf-zinc-900),var(--surf-zinc-800))] p-6 shadow-[0_24px_80px_rgba(0,0,0,0.24)] sm:p-8">
-        <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+    <div className="bh-sector-room">
+      <section className="bh-sector-hero">
+        <div className="bh-sector-hero-content">
           <div className="max-w-3xl">
-            <span className="inline-flex rounded-full border border-line-pink-400/60 bg-pink-400/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-fg-pink-strong">
+            <span className="bh-sector-hero-label ox-tone-primary">
               {copy('label')}
             </span>
             <h2 className="mt-4 text-3xl font-semibold text-fg-white">{copy('title')}</h2>
@@ -213,7 +186,7 @@ export default function BeautyOperationsTab({ businessId, workspace, currency = 
               {copy('description')}
             </p>
           </div>
-          <div className="grid gap-4 sm:grid-cols-2 lg:min-w-[360px]">
+          <div className="bh-sector-hero-metrics">
             <Card label={copy('openIntakes')} value={metrics.open_intakes || 0} hint={copy('upcomingAppointments', { count: metrics.upcoming_appointments || 0 })} />
             <Card label={copy('rebookMomentum')} value={metrics.rebooked_requests || 0} hint={copy('followUpsDue', { count: metrics.follow_up_due || 0 })} />
           </div>
@@ -235,27 +208,27 @@ export default function BeautyOperationsTab({ businessId, workspace, currency = 
         >
           <div className="space-y-4">
             {intakeRequests.slice(0, 12).map((item) => (
-              <div key={item.id} className="rounded-2xl border border-line-gray-800 bg-surf-gray-950 px-4 py-3">
+              <div key={item.id} className="bh-sector-row">
                 <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-full bg-surf-gray-800 px-2.5 py-1 text-[11px] font-semibold text-fg-gray">{item.template_slug}</span>
-                      <span className="rounded-full bg-pink-400/10 px-2.5 py-1 text-[11px] font-semibold text-fg-pink-strong">{item.workflow_stage}</span>
-                      <span className="rounded-full bg-amber-400/10 px-2.5 py-1 text-[11px] font-semibold text-fg-amber-strong">{item.client_segment}</span>
+                      <span className="ox-status-pill ox-tone-neutral">{item.template_slug}</span>
+                      <span className="ox-status-pill ox-tone-violet">{item.workflow_stage}</span>
+                      <span className="ox-status-pill ox-tone-warning">{item.client_segment}</span>
                     </div>
                     <p className="mt-2 text-sm font-semibold text-fg-white">{item.desired_service}</p>
                     <p className="mt-1 text-sm text-fg-gray-muted">
                       {item.desired_look || copy('noLookNotes')}{item.preferred_staff ? ` · ${copy('prefers')} ${item.preferred_staff}` : ''}{item.contact_name ? ` · ${item.contact_name}` : ''}
                     </p>
                   </div>
-                  <div className="flex gap-2">
+                  <div className="bh-sector-actions">
                     <button className="bh-btn sm" type="button" onClick={() => quickUpdateIntake(item.id, { status: 'booked', workflow_stage: 'booking' })} data-track="ui.22cc39afed.2">{copy('markBooked')}</button>
                     <button className="bh-btn sm" type="button" onClick={() => quickUpdateIntake(item.id, { status: 'rebooked', workflow_stage: 'closed' })} data-track="ui.22cc39afed.3">{copy('rebooked')}</button>
                   </div>
                 </div>
               </div>
             ))}
-            {intakeRequests.length === 0 ? <p className="text-sm text-fg-gray-muted">{copy('noIntakes')}</p> : null}
+            {intakeRequests.length === 0 ? <SectorEmpty>{copy('noIntakes')}</SectorEmpty> : null}
           </div>
         </Section>
 
@@ -265,15 +238,15 @@ export default function BeautyOperationsTab({ businessId, workspace, currency = 
           actions={<button type="button" className="bh-btn" onClick={() => onRefresh?.()} data-track="ui.22cc39afed.4">{copy('refresh')}</button>}
         >
           <div className="space-y-4">
-            <div className="rounded-2xl border border-line-gray-800 bg-surf-gray-950 px-4 py-4">
+            <div className="bh-sector-row">
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{copy('consultationQueue')}</p>
               <p className="mt-2 text-sm text-fg-gray">{copy('consultationQueueHint', { count: groupedIntakes.consult.length })}</p>
             </div>
-            <div className="rounded-2xl border border-line-gray-800 bg-surf-gray-950 px-4 py-4">
+            <div className="bh-sector-row">
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{copy('prepAndVisit')}</p>
               <p className="mt-2 text-sm text-fg-gray">{copy('prepAndVisitHint', { count: groupedIntakes.prep.length })}</p>
             </div>
-            <div className="rounded-2xl border border-line-gray-800 bg-surf-gray-950 px-4 py-4">
+            <div className="bh-sector-row">
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{copy('followUpAndRebook')}</p>
               <p className="mt-2 text-sm text-fg-gray">{copy('followUpAndRebookHint', { count: groupedIntakes.followUp.length })}</p>
             </div>
@@ -315,24 +288,25 @@ export default function BeautyOperationsTab({ businessId, workspace, currency = 
             <Input label={copy('targetTemplates')} wide><TextInput value={packageForm.target_templates} onChange={(e) => setPackageForm((current) => ({ ...current, target_templates: e.target.value }))} placeholder={copy('targetTemplatesPlaceholder')} /></Input>
             <Input label={copy('perks')} wide><TextInput value={packageForm.perks} onChange={(e) => setPackageForm((current) => ({ ...current, perks: e.target.value }))} placeholder={copy('perksPlaceholder')} /></Input>
             <Input label={copy('descriptionLabel')} wide><TextArea rows={2} value={packageForm.description} onChange={(e) => setPackageForm((current) => ({ ...current, description: e.target.value }))} /></Input>
-            <div className="md:col-span-2 flex gap-3">
+            <div className="md:col-span-2 bh-sector-actions">
               <button className="bh-btn primary" type="submit" data-track="ui.22cc39afed.7">{editingPackageId ? copy('updatePackage') : copy('addPackage')}</button>
               {editingPackageId ? <button className="bh-btn" type="button" onClick={() => { setEditingPackageId(null); setPackageForm(EMPTY_PACKAGE); }} data-track="ui.22cc39afed.8">{t('common.cancel')}</button> : null}
             </div>
           </form>
           <div className="mt-5 space-y-3">
+            {packages.length === 0 && <SectorEmpty>{t('common.noResults')}</SectorEmpty>}
             {packages.map((item) => (
-              <div key={item.id} className="rounded-2xl border border-line-gray-800 bg-surf-gray-950 px-4 py-3">
+              <div key={item.id} className="bh-sector-row">
                 <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="text-sm font-semibold text-fg-white">{item.package_name}</p>
-                      <span className="rounded-full bg-pink-400/10 px-2.5 py-1 text-[11px] font-semibold text-fg-pink-strong">{item.package_type}</span>
+                      <span className="ox-status-pill ox-tone-violet">{item.package_type}</span>
                     </div>
                     {item.description ? <p className="mt-1 text-sm text-fg-gray-muted">{item.description}</p> : null}
                     <p className="mt-2 text-sm font-semibold text-fg-white">{formatMoney((item.price_cents || 0) / 100, { currency })}</p>
                   </div>
-                  <div className="flex gap-2">
+                  <div className="bh-sector-actions">
                     <button className="bh-btn sm" type="button" onClick={() => {
                       setEditingPackageId(item.id);
                       setPackageForm({
@@ -346,9 +320,10 @@ export default function BeautyOperationsTab({ businessId, workspace, currency = 
                         active: item.active !== false,
                       });
                     }} data-track="ui.22cc39afed.9">{t('common.edit')}</button>
-                    <button className="bh-btn sm" type="button" onClick={async () => { await deleteBeautyPackage(businessId, item.id); toast.success(copy('packageDeleted')); await onRefresh?.(); }} data-track="ui.22cc39afed.10">{t('common.delete')}</button>
+                    <button className="bh-btn sm" type="button" disabled={deleteStates[`package:${item.id}`] === 'pending'} onClick={() => removeRecord('package', item.id)} data-track="ui.22cc39afed.10">{t('common.delete')}</button>
                   </div>
                 </div>
+                {deleteStates[`package:${item.id}`] === 'failed' && <p role="alert" className="ox-alert ox-tone-error mt-3">{t('common.failedToDelete')}</p>}
               </div>
             ))}
           </div>
@@ -363,24 +338,25 @@ export default function BeautyOperationsTab({ businessId, workspace, currency = 
             <Input label={copy('expiresOn')}><TextInput type="date" value={trustForm.expires_on} onChange={(e) => setTrustForm((current) => ({ ...current, expires_on: e.target.value }))} /></Input>
             <Input label={copy('documentUrl')}><TextInput value={trustForm.document_url} onChange={(e) => setTrustForm((current) => ({ ...current, document_url: e.target.value }))} /></Input>
             <Input label={copy('notesLabel')} wide><TextArea rows={2} value={trustForm.notes} onChange={(e) => setTrustForm((current) => ({ ...current, notes: e.target.value }))} /></Input>
-            <div className="md:col-span-2 flex gap-3">
+            <div className="md:col-span-2 bh-sector-actions">
               <button className="bh-btn primary" type="submit" data-track="ui.22cc39afed.12">{editingTrustId ? copy('updateTrustRecord') : copy('addTrustRecord')}</button>
               {editingTrustId ? <button className="bh-btn" type="button" onClick={() => { setEditingTrustId(null); setTrustForm(EMPTY_TRUST); }} data-track="ui.22cc39afed.13">{t('common.cancel')}</button> : null}
             </div>
           </form>
           <div className="mt-5 space-y-3">
+            {trustRecords.length === 0 && <SectorEmpty>{t('common.noResults')}</SectorEmpty>}
             {trustRecords.map((item) => (
-              <div key={item.id} className="rounded-2xl border border-line-gray-800 bg-surf-gray-950 px-4 py-3">
+              <div key={item.id} className="bh-sector-row">
                 <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="text-sm font-semibold text-fg-white">{item.title}</p>
-                      <span className="rounded-full bg-surf-gray-800 px-2.5 py-1 text-[11px] font-semibold text-fg-gray">{item.record_type}</span>
-                      <span className="rounded-full bg-amber-400/10 px-2.5 py-1 text-[11px] font-semibold text-fg-amber-strong">{item.status}</span>
+                      <span className="ox-status-pill ox-tone-neutral">{item.record_type}</span>
+                      <span className="ox-status-pill ox-tone-warning">{item.status}</span>
                     </div>
                     {item.notes ? <p className="mt-1 text-sm text-fg-gray-muted">{item.notes}</p> : null}
                   </div>
-                  <div className="flex gap-2">
+                  <div className="bh-sector-actions">
                     <button className="bh-btn sm" type="button" onClick={() => {
                       setEditingTrustId(item.id);
                       setTrustForm({
@@ -393,9 +369,10 @@ export default function BeautyOperationsTab({ businessId, workspace, currency = 
                         notes: item.notes || '',
                       });
                     }} data-track="ui.22cc39afed.14">{t('common.edit')}</button>
-                    <button className="bh-btn sm" type="button" onClick={async () => { await deleteBeautyTrustRecord(businessId, item.id); toast.success(copy('trustRecordDeleted')); await onRefresh?.(); }} data-track="ui.22cc39afed.15">{t('common.delete')}</button>
+                    <button className="bh-btn sm" type="button" disabled={deleteStates[`trust:${item.id}`] === 'pending'} onClick={() => removeRecord('trust', item.id)} data-track="ui.22cc39afed.15">{t('common.delete')}</button>
                   </div>
                 </div>
+                {deleteStates[`trust:${item.id}`] === 'failed' && <p role="alert" className="ox-alert ox-tone-error mt-3">{t('common.failedToDelete')}</p>}
               </div>
             ))}
           </div>
@@ -409,15 +386,15 @@ export default function BeautyOperationsTab({ businessId, workspace, currency = 
       >
         <div className="space-y-3">
           {upcomingAppointments.length === 0 ? (
-            <p className="text-sm text-fg-gray-muted">{copy('noUpcoming')}</p>
+            <SectorEmpty>{copy('noUpcoming')}</SectorEmpty>
           ) : upcomingAppointments.map((item) => (
-            <div key={item.id} className="rounded-2xl border border-line-gray-800 bg-surf-gray-950 px-4 py-3">
+            <div key={item.id} className="bh-sector-row">
               <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
                 <div>
                   <p className="text-sm font-semibold text-fg-white">{item.service_name || copy('appointment')}</p>
                   <p className="text-sm text-fg-gray-muted">{item.customer_name || copy('guestClient')} · {new Date(item.start_time).toLocaleString()}</p>
                 </div>
-                <span className="rounded-full bg-surf-gray-800 px-2.5 py-1 text-[11px] font-semibold text-fg-gray">{item.status}</span>
+                <span className="ox-status-pill ox-tone-neutral">{item.status}</span>
               </div>
             </div>
           ))}

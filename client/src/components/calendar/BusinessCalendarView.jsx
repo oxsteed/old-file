@@ -6,10 +6,10 @@
 //
 // Views: week, agenda. Categories are colour-coded.
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  CalendarDays, ChevronLeft, ChevronRight, Clock, Eye, Filter, MapPin, Plus, Tag,
-  Trash2, Users, X,
+  CalendarDays, ChevronLeft, ChevronRight, Clock, Filter, MapPin, Plus, Tag,
+  Trash2, Users,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
@@ -19,6 +19,7 @@ import {
   updateBusinessEvent,
   deleteBusinessEvent,
 } from '../../api/businesses';
+import BusinessWorkspaceDialog from '../businessHub/BusinessWorkspaceDialog';
 import '../../styles/BusinessCalendarView.css';
 
 const CATEGORIES = [
@@ -67,26 +68,20 @@ function categoryLabel(category, t) {
   return t(`calendar.business.categories.${category?.labelKey || category?.id || 'other'}`, { defaultValue: category?.labelKey || category?.id || '' });
 }
 
-function EventModal({ open, initial, onClose, onSave, onDelete, canManage, t }) {
+function EventModal({ open, initial, onClose, onSave, onDelete, canManage, busy, t }) {
   const [draft, setDraft] = useState(() => initial);
   useEffect(() => { setDraft(initial); }, [initial]);
   if (!open || !draft) return null;
 
   const update = (patch) => setDraft({ ...draft, ...patch });
+  const dirty = canManage && JSON.stringify(draft) !== JSON.stringify(initial);
 
   return (
-    <div className="bcv-modal-backdrop" role="dialog" aria-modal="true">
-      <div className="bcv-modal">
-        <div className="bcv-modal-head">
-          <h3>{draft.raw_id ? t('calendar.business.editEvent') : t('calendar.business.newEvent')}</h3>
-          <button type="button" onClick={onClose} aria-label={t('common.close')} data-track="ui.bd7361465a.1"><X size={18} /></button>
-        </div>
-
+    <BusinessWorkspaceDialog title={draft.kind === 'appointment' ? t('calendar.business.customerAppointment') : draft.raw_id ? t('calendar.business.editEvent') : t('calendar.business.newEvent')} onClose={onClose} busy={busy} dirty={dirty}>
         <div className="bcv-modal-body">
           <label className="bcv-field">
             <span>{t('calendar.business.title')}</span>
             <input
-              autoFocus
               value={draft.title || ''}
               onChange={(e) => update({ title: e.target.value })}
               maxLength={200}
@@ -118,7 +113,7 @@ function EventModal({ open, initial, onClose, onSave, onDelete, canManage, t }) 
               <input
                 type="datetime-local"
                 value={draft.starts_at ? toLocalInput(draft.starts_at) : ''}
-                onChange={(e) => update({ starts_at: new Date(e.target.value).toISOString() })}
+                onChange={(e) => update({ starts_at: e.target.value ? new Date(e.target.value).toISOString() : '' })}
                 disabled={!canManage}
               />
             </label>
@@ -127,7 +122,7 @@ function EventModal({ open, initial, onClose, onSave, onDelete, canManage, t }) 
               <input
                 type="datetime-local"
                 value={draft.ends_at ? toLocalInput(draft.ends_at) : ''}
-                onChange={(e) => update({ ends_at: new Date(e.target.value).toISOString() })}
+                onChange={(e) => update({ ends_at: e.target.value ? new Date(e.target.value).toISOString() : '' })}
                 disabled={!canManage}
               />
             </label>
@@ -191,7 +186,7 @@ function EventModal({ open, initial, onClose, onSave, onDelete, canManage, t }) 
             </button>
           ) : <span />}
           <div className="bcv-modal-actions">
-            <button type="button" className="bcv-btn ghost" onClick={onClose} data-track="ui.bd7361465a.3">{t('common.cancel')}</button>
+            <button type="button" className="bcv-btn ghost" data-workspace-dialog-cancel data-track="ui.bd7361465a.3">{t('common.cancel')}</button>
             {canManage && (
               <button type="button" className="bcv-btn primary" onClick={() => onSave(draft)} data-track="ui.bd7361465a.4">
                 {draft.raw_id ? t('calendar.business.saveChanges') : t('calendar.business.createEvent')}
@@ -199,18 +194,27 @@ function EventModal({ open, initial, onClose, onSave, onDelete, canManage, t }) 
             )}
           </div>
         </div>
-      </div>
-    </div>
+    </BusinessWorkspaceDialog>
   );
 }
 
-export default function BusinessCalendarView({ bizId, canManage = true }) {
+export default function BusinessCalendarView(props) {
+  return <ScopedBusinessCalendar key={props.bizId} {...props} />;
+}
+
+function ScopedBusinessCalendar({ bizId, canManage = true }) {
   const { t, i18n } = useTranslation();
   const locale = i18n.resolvedLanguage || i18n.language;
   const [anchorDate, setAnchorDate] = useState(() => new Date());
   const [viewMode, setViewMode] = useState('week'); // 'week' | 'agenda'
   const [items, setItems] = useState({ events: [], appointments: [] });
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [reload, setReload] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const mutation = useRef(false);
+  const mounted = useRef(false);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [modalOpen, setModalOpen] = useState(false);
   const [modalDraft, setModalDraft] = useState(null);
@@ -219,28 +223,27 @@ export default function BusinessCalendarView({ bizId, canManage = true }) {
   const weekEnd   = useMemo(() => addDays(weekStart, 7), [weekStart]);
   const rangeFrom = useMemo(() => addDays(weekStart, -1), [weekStart]);
   const rangeTo   = useMemo(() => addDays(weekEnd, 7), [weekEnd]);
+  const expectedScope = JSON.stringify([bizId, rangeFrom.toISOString(), rangeTo.toISOString(), reload]);
+  const [requestScope, setRequestScope] = useState(null);
+  const isLoading = loading || requestScope !== expectedScope;
 
-  const loadCalendar = useCallback(async () => {
-    if (!bizId) return;
-    setLoading(true);
-    try {
-      const data = await getBusinessCalendar(bizId, {
-        from: rangeFrom.toISOString(),
-        to:   rangeTo.toISOString(),
-      });
-      setItems({
-        events: Array.isArray(data?.events) ? data.events : [],
-        appointments: Array.isArray(data?.appointments) ? data.appointments : [],
-      });
-    } catch (err) {
-      toast.error(t('calendar.errorLoading'));
-      setItems({ events: [], appointments: [] });
-    } finally {
-      setLoading(false);
-    }
-  }, [bizId, rangeFrom, rangeTo]);
-
-  useEffect(() => { loadCalendar(); }, [loadCalendar]);
+  const loadCalendar = () => setReload(value => value + 1);
+  useEffect(() => {
+    if (!bizId) return undefined;
+    let current = true;
+    setRequestScope(expectedScope); setLoading(true); setLoadError(false); setItems({ events: [], appointments: [] });
+    getBusinessCalendar(bizId, {
+      from: rangeFrom.toISOString(),
+      to: rangeTo.toISOString(),
+    }).then(data => {
+      if (!current) return;
+      if (!Array.isArray(data?.events) || !Array.isArray(data?.appointments)) throw new Error('invalid calendar response');
+      setItems({ events: data.events, appointments: data.appointments });
+    }).catch(() => {
+      if (current) setLoadError(true);
+    }).finally(() => { if (current) setLoading(false); });
+    return () => { current = false; };
+  }, [bizId, rangeFrom, rangeTo, reload, expectedScope]);
 
   const allItems = useMemo(() => {
     const merged = [
@@ -292,7 +295,9 @@ export default function BusinessCalendarView({ bizId, canManage = true }) {
 
   const handleSave = async (draft) => {
     if (!draft.title?.trim()) { toast.error(t('calendar.business.addTitle')); return; }
-    if (new Date(draft.ends_at) <= new Date(draft.starts_at)) { toast.error(t('calendar.endAfterStart')); return; }
+    if (!draft.starts_at || !draft.ends_at || new Date(draft.ends_at) <= new Date(draft.starts_at)) { toast.error(t('calendar.endAfterStart')); return; }
+    if (mutation.current) return;
+    mutation.current = true; setBusy(true);
     try {
       const payload = {
         title: draft.title,
@@ -307,28 +312,33 @@ export default function BusinessCalendarView({ bizId, canManage = true }) {
       };
       if (draft.raw_id) {
         await updateBusinessEvent(bizId, draft.raw_id, payload);
-        toast.success(t('calendar.business.eventUpdated'));
+        if (mounted.current) toast.success(t('calendar.business.eventUpdated'));
       } else {
         await createBusinessEvent(bizId, payload);
-        toast.success(t('calendar.business.eventAdded'));
+        if (mounted.current) toast.success(t('calendar.business.eventAdded'));
       }
-      setModalOpen(false);
-      loadCalendar();
+      if (mounted.current) { setModalOpen(false); loadCalendar(); }
     } catch (err) {
       const msg = err?.response?.data?.message || err?.response?.data?.error || t('calendar.business.saveFailed');
-      toast.error(typeof msg === 'string' ? msg : t('calendar.business.saveFailed'));
+      if (mounted.current) toast.error(typeof msg === 'string' ? msg : t('calendar.business.saveFailed'));
+    } finally {
+      mutation.current = false;
+      if (mounted.current) setBusy(false);
     }
   };
 
   const handleDelete = async (draft) => {
     if (!draft.raw_id) { setModalOpen(false); return; }
+    if (mutation.current) return;
+    mutation.current = true; setBusy(true);
     try {
       await deleteBusinessEvent(bizId, draft.raw_id);
-      toast.success(t('calendar.business.eventRemoved'));
-      setModalOpen(false);
-      loadCalendar();
+      if (mounted.current) { toast.success(t('calendar.business.eventRemoved')); setModalOpen(false); loadCalendar(); }
     } catch {
-      toast.error(t('calendar.business.deleteFailed'));
+      if (mounted.current) toast.error(t('calendar.business.deleteFailed'));
+    } finally {
+      mutation.current = false;
+      if (mounted.current) setBusy(false);
     }
   };
 
@@ -353,9 +363,9 @@ export default function BusinessCalendarView({ bizId, canManage = true }) {
           </span>
         </div>
         <div className="bcv-toolbar-right">
-          <div className="bcv-view-switch" role="tablist" aria-label={t('calendar.business.calendarView')}>
-            <button type="button" className={viewMode === 'week' ? 'active' : ''} onClick={() => setViewMode('week')} data-track="ui.bd7361465a.8">{t('calendar.week')}</button>
-            <button type="button" className={viewMode === 'agenda' ? 'active' : ''} onClick={() => setViewMode('agenda')} data-track="ui.bd7361465a.9">{t('calendar.agenda')}</button>
+          <div className="bcv-view-switch" role="group" aria-label={t('calendar.business.calendarView')}>
+            <button type="button" aria-pressed={viewMode === 'week'} className={viewMode === 'week' ? 'active' : ''} onClick={() => setViewMode('week')} data-track="ui.bd7361465a.8">{t('calendar.week')}</button>
+            <button type="button" aria-pressed={viewMode === 'agenda'} className={viewMode === 'agenda' ? 'active' : ''} onClick={() => setViewMode('agenda')} data-track="ui.bd7361465a.9">{t('calendar.agenda')}</button>
           </div>
           <label className="bcv-filter">
             <Filter size={14} />
@@ -372,8 +382,12 @@ export default function BusinessCalendarView({ bizId, canManage = true }) {
         </div>
       </div>
 
-      {loading ? (
-        <div className="bcv-empty">{t('calendar.business.loading')}</div>
+      {isLoading ? (
+        <div className="bcv-empty" role="status">{t('calendar.business.loading')}</div>
+      ) : loadError ? (
+        <div className="bcv-empty bcv-error" role="alert"><p>{t('calendar.errorLoading')}</p>
+          <button type="button" className="bcv-btn ghost" onClick={loadCalendar} data-track="business.calendar.events.retry">{t('common.retry')}</button>
+        </div>
       ) : viewMode === 'week' ? (
         <WeekView
           days={days}
@@ -387,7 +401,7 @@ export default function BusinessCalendarView({ bizId, canManage = true }) {
         <AgendaView items={allItems} onOpen={openExisting} locale={locale} t={t} />
       )}
 
-      {visibleCategories.length > 0 && (
+      {!isLoading && !loadError && (visibleCategories.length > 0 || items.appointments.length > 0) && (
         <div className="bcv-legend" aria-label={t('calendar.business.categoryLegend')}>
           {visibleCategories.map((c) => (
             <span key={c.id}><i style={{ background: c.color }} />{categoryLabel(c, t)}</span>
@@ -398,15 +412,16 @@ export default function BusinessCalendarView({ bizId, canManage = true }) {
         </div>
       )}
 
-      <EventModal
+      {modalOpen && <EventModal
         open={modalOpen}
         initial={modalDraft}
         onClose={() => setModalOpen(false)}
         onSave={handleSave}
         onDelete={handleDelete}
         canManage={canManage && modalDraft?.kind !== 'appointment'}
+        busy={busy}
         t={t}
-      />
+      />}
     </div>
   );
 }
