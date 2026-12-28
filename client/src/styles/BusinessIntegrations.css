@@ -624,3 +624,56 @@
   color: inherit;
   font-size: 0.85rem;
 }
+
+/* Owner workspace: consistent semantic cards, responsive diagnostic rows,
+   and legible controls without changing connection or provider behavior. */
+.bi-container { display:grid; gap:1rem; min-width:0; max-width:none; padding:clamp(.5rem,2vw,1rem); overflow-wrap:anywhere; color:var(--app-text); }
+.bi-container h3 { font-size:clamp(1.15rem,2.4vw,1.5rem); font-weight:750; margin:0; }
+.bi-header { margin:0; }
+.bi-integrations-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr)); gap:.75rem; margin:0; }
+.bi-container :is(.bi-integration-card,.bi-webhooks-list,.bi-settings-section,.bi-webhook-form-container) {
+  min-width:0; max-width:100%; padding:clamp(.75rem,2vw,1.125rem); border-radius:12px; border:1px solid var(--border-color); background:var(--card-bg); margin:0;
+}
+.bi-container :is(.bi-integration-card.enabled,.bi-integration-card.pending) { background:var(--card-bg); border-color:var(--border-color); border-inline-start:4px solid var(--tone-success-border,var(--color-action)); }
+.bi-container .bi-integration-card.pending { border-inline-start-color:var(--tone-warning-border,var(--color-action)); }
+.bi-container :is(.bi-integration-desc,.bi-status-text,.bi-webhook-status,.bi-webhook-events,.bi-setting-info p,.bi-event-desc) { font-size:.875rem; line-height:1.55; color:var(--muted-text); }
+.bi-container .bi-status-badge { border-radius:8px; white-space:normal; overflow-wrap:anywhere; font-size:.78rem; line-height:1.35; }
+.bi-container .bi-status-badge.active { background:var(--tone-success-bg); color:var(--tone-success-fg); border:1px solid var(--tone-success-border); }
+.bi-container .bi-status-badge.inactive { background:var(--tone-neutral-bg); color:var(--tone-neutral-fg); border:1px solid var(--tone-neutral-border); }
+.bi-container .pending .bi-status-badge { background:var(--tone-warning-bg); color:var(--tone-warning-fg); border:1px solid var(--tone-warning-border); }
+.bi-container button,.bi-container :is(input:not([type=checkbox]),select) {
+  min-height:44px; min-width:44px; max-width:100%; box-sizing:border-box; border-radius:8px; font-size:.875rem;
+}
+.bi-container button { justify-content:center; white-space:normal; overflow-wrap:anywhere; }
+.bi-container button:disabled { opacity:.55; cursor:not-allowed; }
+.bi-container :is(.bi-btn-save,.bi-btn-primary) { background:var(--color-action,#c2410c); color:var(--color-on-action,#fff); border:1px solid var(--color-action,#c2410c); }
+.bi-container :is(.bi-btn-save,.bi-btn-primary):hover { background:var(--color-action,#c2410c); }
+.bi-container :is(.bi-btn-danger,.bi-btn-delete) { background:var(--tone-error-bg); color:var(--tone-error-fg); border:1px solid var(--tone-error-border); }
+.bi-container :is(.bi-btn-danger,.bi-btn-delete):hover { background:var(--tone-error-bg); }
+.bi-container :is(select,input:not([type=checkbox])) { background:var(--app-bg); color:var(--app-text); border:1px solid var(--border-color); padding:.625rem .75rem; font-size:1rem; }
+.bi-container .bi-btn-copy { border:1px solid var(--border-color); flex:0 0 44px; }
+.bi-container :is(button,select,input):focus-visible { outline:2px solid var(--color-action,#c2410c); outline-offset:2px; }
+.bi-container .bi-webhook-item { flex-wrap:wrap; min-width:0; gap:.65rem; }
+.bi-container .bi-webhook-info { flex:1 1 240px; min-width:0; }
+.bi-container .bi-webhook-url,.bi-container .bi-setting-value { flex-wrap:wrap; min-width:0; max-width:100%; }
+.bi-container .bi-setting-info { min-width:0; }
+.bi-container .bi-setting-value code { min-width:0; max-width:100%; white-space:normal; overflow-wrap:anywhere; text-overflow:clip; padding:.5rem; background:var(--app-bg); color:var(--app-text); }
+.bi-container .bi-setting-item { flex-wrap:wrap; }
+.bi-container .bi-delivery-item { min-width:0; min-height:44px; text-align:start; overflow-wrap:anywhere; }
+.bi-container .bi-delivery-pre { max-width:100%; min-width:0; background:var(--app-bg); color:var(--app-text); overflow-wrap:anywhere; }
+.bi-container .bi-delivery-filters label,.bi-container .bi-owner-picker { min-width:0; max-width:100%; flex-wrap:wrap; }
+.bi-container :is(.bi-delivery-filters select,.bi-form-group select,.bi-owner-picker input,.bi-owner-picker select) { min-width:0; max-width:100%; }
+.bi-container .bi-checkbox-label { min-height:44px; align-items:center; }
+.bi-container .bi-checkbox-label input[type=checkbox] { min-width:22px; width:22px; height:22px; accent-color:var(--color-action,#c2410c); }
+.bi-event-fieldset { border:0; min-width:0; padding:0; margin:0 0 1rem; }
+.bi-event-fieldset legend { font-size:.875rem; font-weight:650; color:var(--app-text); }
+.bi-container .bi-checkbox-text { min-width:0; }
+.bi-container :is(.bi-loading,.bi-empty,.bi-read-error) { display:grid; gap:.75rem; justify-items:center; margin:.75rem 0; padding:1rem; color:var(--muted-text); border:1px dashed var(--border-color); border-radius:12px; text-align:center; }
+.bi-container .bi-read-error p { margin:0; }
+.bi-container .bi-form-buttons { flex-wrap:wrap; gap:.5rem; }
+@media(max-width:520px) {
+ .bi-container .bi-integrations-grid { grid-template-columns:minmax(0,1fr); }
+ .bi-container .bi-setting-value { width:100%; }
+ .bi-container .bi-webhook-info { flex-basis:100%; }
+ .bi-container .bi-integration-actions { width:100%; }
+}

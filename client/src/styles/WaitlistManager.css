@@ -1,0 +1,26 @@
+.bh-waitlist { min-width: 0; display:grid; gap: 1rem; color:var(--app-text); }
+.bh-waitlist-header { display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:.75rem; }
+.bh-waitlist-header h3 { margin:0; font-size:1.1rem; font-weight:700; }
+.bh-waitlist-header p { margin:.25rem 0 0; color:var(--muted-text); font-size:.9rem; }
+.bh-waitlist-filters,.bh-waitlist-actions { display:flex; flex-wrap:wrap; gap:.5rem; }
+.bh-waitlist-filter,.bh-waitlist-btn { display:inline-flex; align-items:center; justify-content:center; gap:.375rem; min-width:44px; min-height:44px; padding:.5rem .85rem; border:1px solid var(--border-color); border-radius:8px; background:var(--card-bg); color:var(--app-text); font-weight:650; font-size:.875rem; cursor:pointer; }
+.bh-waitlist-filter.active { background:var(--color-action,#c2410c); color:var(--color-on-action,#fff); border-color:var(--color-action,#c2410c); }
+.bh-waitlist-btn:hover:not(:disabled),.bh-waitlist-filter:not(.active):hover:not(:disabled) { border-color:var(--color-action,#c2410c); }
+.bh-waitlist-btn.danger { color:var(--color-danger,#b91c1c); }
+.bh-waitlist button:disabled { opacity:.55; cursor:not-allowed; }
+.bh-waitlist button:focus-visible { outline:2px solid var(--color-action,#c2410c); outline-offset:2px; }
+.bh-calendar-state { display:flex; flex-direction:column; gap:.75rem; align-items:center; justify-content:center; text-align:center; color:var(--muted-text); min-height:8rem; padding:1rem; border:1px dashed var(--border-color); border-radius:12px; }
+.bh-calendar-state p { margin:0; }
+.bh-waitlist-list { display:grid; gap:.625rem; padding:0; margin:0; list-style:none; }
+.bh-waitlist-card { padding:.875rem; display:grid; grid-template-columns:auto minmax(0,1fr) auto auto; align-items:center; gap:.75rem; border:1px solid var(--border-color); background:var(--card-bg); border-radius:12px; min-width:0; }
+.bh-waitlist-person { display:grid; gap:.25rem; overflow-wrap:anywhere; }
+.bh-waitlist-person span { color:var(--muted-text); font-size:.85rem; }
+.bh-waitlist-position { display:grid; place-items:center; min-width:34px; height:34px; padding-inline:.25rem; border-radius:8px; background:var(--app-bg); color:var(--app-text); font-size:.8rem; font-weight:700; }
+@media(max-width:850px) {
+ .bh-waitlist-card { grid-template-columns:auto minmax(0,1fr) auto; }
+ .bh-waitlist-actions { grid-column:2/-1; }
+}
+@media(max-width:480px) {
+ .bh-waitlist-card { grid-template-columns:auto minmax(0,1fr); }
+ .bh-waitlist-card .ox-status-pill,.bh-waitlist-actions { grid-column:2/-1; justify-self:start; }
+}
