@@ -23,6 +23,7 @@ import {
 import { currentAuthEpoch, isCurrentAuthEpoch } from '../../api/authSessionEpoch';
 import { submitTrainingQuizOffline } from '../../api/restaurantsOffline';
 import { ConfirmDialog } from './foodShared';
+import SopSignatureDownload from './SopSignatureDownload';
 import SignaturePad from '../../components/SignaturePad';
 import '../../styles/FoodExperience.css';
 import '../../styles/FoodWorkforceExperience.css';
@@ -886,7 +887,7 @@ function ComplianceSection({ t, restaurantId, isManager }) {
       {loadError&&<p role="alert">{t('restaurants.ops.shared.loadError')} <button type="button" className="fd-btn" onClick={load} data-track="ui.2265f208ce.41">{t('restaurants.ops.shared.retry')}</button></p>}
       <div className="fd-row"><button type="button" className="fd-btn" disabled={!documentOffset} onClick={()=>setDocumentOffset(n=>Math.max(0,n-25))} data-track="ui.2265f208ce.42">{t('restaurants.ops.shared.previous')}</button><button type="button" className="fd-btn" disabled={!documentMore} onClick={()=>setDocumentOffset(n=>n+25)} data-track="ui.2265f208ce.43">{t('restaurants.ops.shared.next')}</button></div>
       <p className="fd-card-meta">{t('restaurants.ops.documents.noTaxData')}</p>
-      {acks.map(ack=><details key={ack.id}><summary>{ack.signed_title||ack.sop_title} · {ack.first_name} {ack.last_name} · v{ack.sop_version}</summary><p style={{whiteSpace:'pre-wrap'}}>{ack.signed_body}</p>{ack.signature_url&&<a href={ack.signature_url} target="_blank" rel="noreferrer" data-track="ui.2265f208ce.44">{t('restaurants.ops.shared.signedVersion')}</a>}</details>)}
+      {acks.map(ack=><details key={ack.id}><summary>{ack.signed_title||ack.sop_title} · {ack.first_name} {ack.last_name} · v{ack.sop_version}</summary><p style={{whiteSpace:'pre-wrap'}}>{ack.signed_body}</p><SopSignatureDownload restaurantId={restaurantId} ack={ack} isManager={isManager} t={t}/></details>)}
       <div className="fd-row"><button type="button" className="fd-btn" disabled={!ackOffset} onClick={()=>setAckOffset(n=>Math.max(0,n-25))} data-track="ui.2265f208ce.45">{t('restaurants.ops.shared.previous')}</button><button type="button" className="fd-btn" disabled={!ackMore} onClick={()=>setAckOffset(n=>n+25)} data-track="ui.2265f208ce.46">{t('restaurants.ops.shared.next')}</button></div>
 
       {documents.length === 0 && !loadError ? (

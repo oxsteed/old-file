@@ -404,6 +404,7 @@ router.post('/:restaurantId/sops/:sopId/acknowledge',
   upload.single('signature'),
   validateFileUpload,
   staffDocuments.acknowledgeSop);
+router.get('/:restaurantId/sop-acknowledgements/:ackId/signature', requireRestaurantAccess(), staffDocuments.downloadSopSignature);
 router.get('/:restaurantId/sop-acknowledgements', requireRestaurantAccess(), staffDocuments.listSopAcknowledgements);
 
 // Quality audits (franchise system)
