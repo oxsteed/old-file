@@ -1065,10 +1065,12 @@ const getConversationMeta = async (req, res) => {
 // Search messages in a conversation by keyword and/or sender
 const searchMessages = async (req, res) => {
   try {
-    if (primaryMessageEncryption.READ_PRIMARY_MESSAGES) return res.status(503).json({ error: 'Encrypted message search is not yet available', code: 'primary_message_encrypted_search_not_available' });
     const userId = req.user.id;
     const { conversationId } = req.params;
     const q = (req.query.q || '').trim().slice(0, 200);
+    // The metadata-only path has no content predicate. Never silently
+    // substitute a nonempty text query with a metadata-only result.
+    if (primaryMessageEncryption.READ_PRIMARY_MESSAGES && q) return res.status(503).json({ error: 'Encrypted message search is not yet available', code: 'primary_message_encrypted_search_not_available' });
     const sender = (req.query.sender || 'all').toLowerCase();
     const limit = Math.min(parseInt(req.query.limit) || 50, 100);
     const offset = Math.max(parseInt(req.query.offset) || 0, 0);
@@ -1163,7 +1165,7 @@ const searchMessages = async (req, res) => {
     params.push(offset);
     const result = await pool.query(
       `WITH filtered_messages AS (
-         SELECT m.*, u.first_name || ' ' || u.last_name AS sender_name,
+         SELECT ${primaryMessageEncryption.fullProjection('m')}, u.first_name || ' ' || u.last_name AS sender_name,
                 COUNT(*) OVER() AS total
          FROM messages m
          LEFT JOIN users u ON m.sender_id = u.id
@@ -1175,10 +1177,19 @@ const searchMessages = async (req, res) => {
       params
     );
 
-    const total = result.rows.length > 0 ? parseInt(result.rows[0].total) : 0;
+    let total = result.rows.length > 0 ? parseInt(result.rows[0].total,10) : 0;
+    // COUNT OVER has no row to carry the total when OFFSET goes beyond
+    // the result set. Recount the same already authorized/filter scope.
+    if (!result.rows.length && offset > 0) {
+      const { rows: [count] } = await pool.query(
+        `SELECT COUNT(*) AS total FROM messages m
+          LEFT JOIN users u ON m.sender_id = u.id
+          WHERE ${whereClause}`, params.slice(0,-2));
+      total = parseInt(count?.total || '0',10);
+    }
 
     res.json({
-      results: result.rows,
+      results: primaryMessageEncryption.presentRows(result.rows,conversationId),
       total,
       limit,
       offset,
@@ -1186,6 +1197,8 @@ const searchMessages = async (req, res) => {
     });
   } catch (error) {
     logger.error('Error searching messages', { err: error.message });
+    if (primaryMessageEncryption.READ_PRIMARY_MESSAGES && error.status === 503)
+      return res.status(503).json({error:'Message content is unavailable',code:error.code});
     res.status(500).json({ error: 'Failed to search messages' });
   }
 };

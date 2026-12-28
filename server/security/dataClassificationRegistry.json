@@ -9,18 +9,18 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1691,
-   "columns": 20847,
-   "jsonbColumns": 552,
+   "tables": 1695,
+   "columns": 20864,
+   "jsonbColumns": 553,
    "byClass": {
-    "O1": 14882,
+    "O1": 14892,
     "S1": 340,
-    "S3": 4506,
-    "S2": 1119
+    "S3": 4507,
+    "S2": 1125
    },
    "byProtection": {
-    "plaintext-justified": 14882,
-    "encrypted": 84,
+    "plaintext-justified": 14892,
+    "encrypted": 91,
     "plaintext-debt": 5613,
     "hashed": 265,
     "never-stored": 3
@@ -44686,6 +44686,28 @@
     "phase2-address: field-encrypt per spec section 6"
    ]
   },
+  "public.direct_location_address_private": {
+   "address_line1_encrypted": [
+    "S2",
+    "encrypted",
+    "Staged exact Direct saved location street address, composite row and owner AAD; source gates OFF"
+   ],
+   "address_line2_encrypted": [
+    "S2",
+    "encrypted",
+    "Staged exact Direct saved location optional address, typed null/string; source gates OFF"
+   ],
+   "location_id": [
+    "O1",
+    "plaintext-justified",
+    "Operational FK to saved location, inherits owner retention and carries no address value"
+   ],
+   "postal_code_encrypted": [
+    "S2",
+    "encrypted",
+    "Staged exact Direct saved location postal value, typed null/string; source gates OFF"
+   ]
+  },
   "public.direct_quote_lookup_challenges": {
    "attempts": [
     "O1",
@@ -49512,6 +49534,21 @@
     "O1",
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "encrypted_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational encrypted shadow creation timestamp for lifecycle and verification."
+   ],
+   "encrypted_payload_format": [
+    "O1",
+    "plaintext-justified",
+    "Fixed authenticated payload format identifier; no receipt contents."
+   ],
+   "encrypted_storage_key": [
+    "O1",
+    "plaintext-justified",
+    "Opaque random pointer to authenticated receipt ciphertext; no bearer URL or file contents; exact scoped wallet operator download."
    ],
    "file_name": [
     "S3",
@@ -101998,6 +102035,33 @@
     "Row identifier or foreign key needed for joins and references; carries no user content."
    ]
   },
+  "public.saved_search_content_envelopes": {
+   "encryption_version": [
+    "O1",
+    "plaintext-justified",
+    "Operational envelope version."
+   ],
+   "name_encrypted": [
+    "S2",
+    "encrypted",
+    "Staged explicit messaging DEK encrypted saved-search name bound to row, owner and field. Legacy name uniqueness remains plaintext debt."
+   ],
+   "query_encrypted": [
+    "S2",
+    "encrypted",
+    "Staged explicit messaging DEK encrypted exact saved-search query bound to row, owner and field. Original query remains plaintext debt."
+   ],
+   "saved_search_id": [
+    "O1",
+    "plaintext-justified",
+    "Immutable saved-search FK and authenticated row identity."
+   ],
+   "updated_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational shadow rotation timestamp."
+   ]
+  },
   "public.saved_searches": {
    "category": [
     "S3",
@@ -113415,6 +113479,27 @@
     "Row identifier or foreign key needed for joins and references; carries no user content."
    ]
   },
+  "public.verify_audit_tenant_name_private": {
+   "audit_id": [
+    "O1",
+    "plaintext-justified",
+    "Audit row primary/foreign key required for exact authenticated row binding and existing audit deletion cascade"
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp of additive audit-name shadow creation; original audit timestamp unchanged"
+   ],
+   "name_encrypted": [
+    "S3",
+    "encrypted",
+    "phase-jsonb: exact typed name key bound to immutable audit row UUID; source-off tenant_created family only; legacy audit detail retained",
+    {
+     "jsonb": true,
+     "keyPathStatus": "strict-envelope-staged-source-off"
+    }
+   ]
+  },
   "public.verify_config": {
    "key": [
     "S3",
@@ -114440,6 +114525,18 @@
     "O1",
     "plaintext-justified",
     "Closed verdict enum (pass/fail/review); the event tenants buy, no biometric data."
+   ]
+  },
+  "public.w9_address_private": {
+   "address_encrypted": [
+    "S2",
+    "encrypted",
+    "Staged exact W9 address ciphertext, row and owner bound; dedicated maintenance, source gates OFF"
+   ],
+   "w9_record_id": [
+    "O1",
+    "plaintext-justified",
+    "Operational W9 foreign key, follows original legal record retention, no address value"
    ]
   },
   "public.w9_records": {

@@ -1,4 +1,5 @@
 'use strict';
+const savedSearchEncryption = require('../security/savedSearchContentEncryption');
 const primaryMessageEncryption = require('../security/primaryMessageContentEncryption');
 
 // Message search (slice G, items 62-69): global All-messages search, the
@@ -167,18 +168,29 @@ function appendMessageTerms({ filters, params, messageAlias, userId }) {
 // messages newest-first with their conversation context and a total count.
 const searchAllMessages = async (req, res) => {
   try {
-    if (primaryMessageEncryption.READ_PRIMARY_MESSAGES) return res.status(503).json({ error: 'Encrypted message search is not yet available', code: 'primary_message_encrypted_search_not_available' });
     const userId = req.user.id;
     const { filters, error } = parseMessageSearchFilters(req.query || {});
     if (error) return res.status(400).json({ error });
+    if (primaryMessageEncryption.READ_PRIMARY_MESSAGES && filters.q) return res.status(503).json({ error: 'Encrypted message search is not yet available', code: 'primary_message_encrypted_search_not_available' });
     const params = [userId];
     const messageTerms = appendMessageTerms({ filters, params, messageAlias: 'm', userId });
     params.push(filters.limit);
     const limitParam = params.length;
     params.push(filters.offset);
     const offsetParam = params.length;
+    const fromWhere = `FROM messages m
+       JOIN conversations c ON c.id = m.conversation_id
+       LEFT JOIN users h ON c.helper_id = h.id
+       LEFT JOIN users cu ON c.customer_id = cu.id
+       LEFT JOIN users u ON m.sender_id = u.id
+       LEFT JOIN jobs j ON c.job_id = j.id
+       LEFT JOIN businesses cb ON cb.id = c.business_id AND cb.is_active = TRUE
+       WHERE m.deleted_at IS NULL
+         AND c.status = 'active' AND c.archived_at IS NULL
+         AND ${conversationAccessSql('$1')}
+         ${messageTerms}`;
     const result = await pool.query(
-      `SELECT m.id, m.conversation_id, m.sender_id, m.content, m.message_type,
+      `SELECT m.id, m.conversation_id, m.sender_id, ${primaryMessageEncryption.READ_PRIMARY_MESSAGES ? primaryMessageEncryption.bodyProjection('m') : 'm.content'}, m.message_type,
               m.created_at, m.attachments,
               u.first_name || ' ' || u.last_name AS sender_name,
               ${hasAttachmentSql('m')} AS has_attachment,
@@ -190,23 +202,18 @@ const searchAllMessages = async (req, res) => {
               END AS other_user_name,
               j.title AS job_title,
               COUNT(*) OVER() AS _total_count
-       FROM messages m
-       JOIN conversations c ON c.id = m.conversation_id
-       LEFT JOIN users h ON c.helper_id = h.id
-       LEFT JOIN users cu ON c.customer_id = cu.id
-       LEFT JOIN users u ON m.sender_id = u.id
-       LEFT JOIN jobs j ON c.job_id = j.id
-       LEFT JOIN businesses cb ON cb.id = c.business_id AND cb.is_active = TRUE
-       WHERE m.deleted_at IS NULL
-         AND c.status = 'active' AND c.archived_at IS NULL
-         AND ${conversationAccessSql('$1')}
-         ${messageTerms}
+       ${fromWhere}
        ORDER BY m.created_at DESC
        LIMIT $${limitParam} OFFSET $${offsetParam}`,
       params
     );
-    const total = result.rows.length > 0 ? parseInt(result.rows[0]._total_count, 10) : 0;
-    const results = result.rows.map(({ _total_count, ...rest }) => rest);
+    let total = result.rows.length > 0 ? parseInt(result.rows[0]._total_count, 10) : 0;
+    if (!result.rows.length && filters.offset > 0) {
+      const { rows: [count] } = await pool.query(
+        `SELECT COUNT(*) AS total ${fromWhere}`,params.slice(0,-2));
+      total = parseInt(count?.total || '0',10);
+    }
+    const results = result.rows.map(({ _total_count, ...rest }) => primaryMessageEncryption.present(rest,rest.conversation_id));
     res.json({
       results,
       total,
@@ -216,6 +223,8 @@ const searchAllMessages = async (req, res) => {
     });
   } catch (err) {
     logger.error('Error searching all messages', { err: err.message });
+    if (primaryMessageEncryption.READ_PRIMARY_MESSAGES && err.status === 503)
+      return res.status(503).json({error:'Message content is unavailable',code:err.code});
     res.status(500).json({ error: 'Failed to search messages' });
   }
 };
@@ -226,6 +235,10 @@ const searchAllMessages = async (req, res) => {
 // needs-attention flags the list renders.
 const searchConversations = async (req, res) => {
   try {
+    // Even q-empty lists compute has_unread_quote from embedded business
+    // quote markers in message content. Keep the entire strict path
+    // explicitly unavailable pending an exact authenticated reference
+    // proof; a business_quotes FK is not proven equivalent.
     if (primaryMessageEncryption.READ_PRIMARY_MESSAGES) return res.status(503).json({ error: 'Encrypted message search is not yet available', code: 'primary_message_encrypted_search_not_available' });
     const userId = req.user.id;
     const { filters, error } = parseMessageSearchFilters(req.query || {});
@@ -258,6 +271,28 @@ const searchConversations = async (req, res) => {
     const limitParam = params.length;
     params.push(filters.offset);
     const offsetParam = params.length;
+    const fromWhere = `FROM conversations c
+       LEFT JOIN users h ON c.helper_id = h.id
+       LEFT JOIN users cu ON c.customer_id = cu.id
+       LEFT JOIN jobs j ON c.job_id = j.id
+       LEFT JOIN businesses hb ON hb.user_id = c.helper_id AND hb.is_primary = TRUE AND hb.is_active = TRUE
+       LEFT JOIN businesses cb ON cb.id = c.business_id AND cb.is_active = TRUE
+       LEFT JOIN LATERAL (
+         SELECT content, sender_id
+         FROM messages
+         WHERE conversation_id = c.id
+         ORDER BY created_at DESC
+         LIMIT 1
+       ) lm ON TRUE
+       LEFT JOIN LATERAL (
+         SELECT COUNT(*) AS cnt
+         FROM messages
+         WHERE conversation_id = c.id AND sender_id != $1 AND is_read = FALSE
+       ) uc ON TRUE
+       WHERE c.status = 'active' AND c.archived_at IS NULL
+         AND ${conversationAccessSql('$1')}
+         ${matchCondition}
+         ${extraTerms}`;
     const result = await pool.query(
       `SELECT c.id, c.job_id, c.customer_id, c.helper_id, c.business_id, c.status,
               c.archived_at, c.last_message_at, c.created_at, c.updated_at,
@@ -291,33 +326,17 @@ const searchConversations = async (req, res) => {
               ${hasUnreadQuoteSql('c')} AS has_unread_quote,
               ${hasUnpaidPaymentRequestSql('c')} AS has_unpaid_payment_request,
               COUNT(*) OVER() AS _total_count
-       FROM conversations c
-       LEFT JOIN users h ON c.helper_id = h.id
-       LEFT JOIN users cu ON c.customer_id = cu.id
-       LEFT JOIN jobs j ON c.job_id = j.id
-       LEFT JOIN businesses hb ON hb.user_id = c.helper_id AND hb.is_primary = TRUE AND hb.is_active = TRUE
-       LEFT JOIN businesses cb ON cb.id = c.business_id AND cb.is_active = TRUE
-       LEFT JOIN LATERAL (
-         SELECT content, sender_id
-         FROM messages
-         WHERE conversation_id = c.id
-         ORDER BY created_at DESC
-         LIMIT 1
-       ) lm ON TRUE
-       LEFT JOIN LATERAL (
-         SELECT COUNT(*) AS cnt
-         FROM messages
-         WHERE conversation_id = c.id AND sender_id != $1 AND is_read = FALSE
-       ) uc ON TRUE
-       WHERE c.status = 'active' AND c.archived_at IS NULL
-         AND ${conversationAccessSql('$1')}
-         ${matchCondition}
-         ${extraTerms}
+       ${fromWhere}
        ORDER BY c.last_message_at DESC NULLS LAST
        LIMIT $${limitParam} OFFSET $${offsetParam}`,
       params
     );
-    const total = result.rows.length > 0 ? parseInt(result.rows[0]._total_count, 10) : 0;
+    let total = result.rows.length > 0 ? parseInt(result.rows[0]._total_count, 10) : 0;
+    if (!result.rows.length && filters.offset > 0) {
+      const { rows: [count] } = await pool.query(
+        `SELECT COUNT(*) AS total ${fromWhere}`,params.slice(0,-2));
+      total = parseInt(count?.total || '0',10);
+    }
     const conversations = result.rows.map(({ _total_count, ...rest }) => rest);
     res.json({
       conversations,
@@ -368,13 +387,7 @@ function sanitizeSavedFilters(raw) {
 
 const listSavedSearches = async (req, res) => {
   try {
-    const { rows } = await pool.query(
-      `SELECT id, name, query, filters, created_at
-       FROM msg_saved_searches
-       WHERE user_id = $1
-       ORDER BY created_at DESC`,
-      [req.user.id]
-    );
+    const rows = await savedSearchEncryption.readList(pool,req.user.id);
     res.json({ savedSearches: rows });
   } catch (err) {
     logger.error('Error listing saved searches', { err: err.message });
@@ -393,14 +406,7 @@ const createSavedSearch = async (req, res) => {
     if (!query && Object.keys(filters).length === 0) {
       return res.status(400).json({ error: 'A search term or filter is required' });
     }
-    const { rows } = await pool.query(
-      `INSERT INTO msg_saved_searches (user_id, name, query, filters)
-       VALUES ($1, $2, $3, $4::jsonb)
-       ON CONFLICT (user_id, name) DO UPDATE
-         SET query = EXCLUDED.query, filters = EXCLUDED.filters, updated_at = NOW()
-       RETURNING id, name, query, filters, created_at`,
-      [userId, name, query, JSON.stringify(filters)]
-    );
+    const { rows } = await savedSearchEncryption.upsert(pool,[userId,name,query,JSON.stringify(filters)]);
     res.json({ savedSearch: rows[0] });
   } catch (err) {
     logger.error('Error saving search', { err: err.message });
