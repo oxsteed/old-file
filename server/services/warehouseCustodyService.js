@@ -1,7 +1,7 @@
 'use strict';
 
 const { createHash } = require('crypto');
-const { requireFloorAccess, applyFloor, floorSnapshot } = require('./warehouseFloor');
+const { requireFloorAccess, applyFloor, floorSnapshot, floorRoute } = require('./warehouseFloor');
 const { withTransaction } = require('../utils/transaction');
 const { fail, uuid, normalize, baseUnits } = require('./warehouseCustodyInput');
 
@@ -225,8 +225,17 @@ async function snapshot(pool, actor, id) {
   },'warehouse_snapshot');
 }
 
+async function destinations(pool,actor,id,lpnId,positionEvent) {
+  const custodyId=uuid(id), containerId=uuid(lpnId), eventId=uuid(positionEvent);
+  return withTransaction(pool,async db=>{
+    await db.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
+    const scope=await authorize(db,actor,custodyId,false);
+    return floorRoute(db,scope.id,containerId,eventId);
+  },'warehouse_destinations');
+}
+
 module.exports = {
-  list, snapshot,
+  list, snapshot, destinations,
   post: (pool,actor,id,input) => execute(pool,actor,id,input,false),
   // Internal substrate only. Never pass arbitrary HTTP commands to this function.
   internalMovement: (pool,actor,id,input) => execute(pool,actor,id,input,true),

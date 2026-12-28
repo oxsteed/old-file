@@ -235,6 +235,41 @@ test('quarantine, expired lots and rational conversions are enforced in the data
 });
 
 
+test('destination reads are lazy, exact-position scoped, private and side-effect free',async()=>{
+  const current=await snapshot();
+  assert.equal(Object.hasOwn(current,'routes'),false);
+  const active=current.balances.find(b=>b.sku_id===sku && b.bucket==='stock');
+  const path=(custody,lpn,event)=>scope(custody)+'/containers/'+lpn+'/destinations/'+event;
+  const address=path(merchant,active.lpn_id,active.position_event);
+  const before=(await q('SELECT count(*) FROM wms_operations'))[0].count;
+  const result=await request(app).get(address).expect(200);
+  assert.match(result.headers['cache-control'],/no-store/);
+  assert.equal(result.body.data.custody_id,merchant);
+  assert.equal(result.body.data.lpn_id,active.lpn_id);
+  assert.equal(result.body.data.position_event,active.position_event);
+  assert.ok(result.body.data.transfers.every(v=>[stock,stock2].includes(v)&&v!==active.bin_id));
+  for(const [who,status] of [[unassigned,404],[foreign,404],[buyer,403]]) {
+    await request(app).get(address).set('x-fixture',who).expect(status);
+  }
+  await request(app).get(address).set('x-impersonated','yes').expect(403);
+  await request(app).get(path(house,active.lpn_id,active.position_event)).expect(409);
+  await request(app).get(path(merchant,id(),active.position_event)).expect(409);
+  await request(app).get(path(merchant,active.lpn_id,id())).expect(409);
+  await request(app).get(path(merchant,active.lpn_id,'invalid')).expect(400);
+  assert.equal((await q('SELECT count(*) FROM wms_operations'))[0].count,before);
+  // In the disposable database, force the expensive helper to fail.
+  // Ordinary snapshots must not depend on it, while destination reads fail
+  // honestly (rather than returning empty or stale destination candidates).
+  const original=(await q("SELECT pg_get_functiondef('wms_destinations(uuid,uuid,text,boolean)'::regprocedure) AS ddl"))[0].ddl;
+  await q(`CREATE OR REPLACE FUNCTION wms_destinations(scope_id uuid,label_id uuid,use_type text,direct boolean)
+    RETURNS TABLE(bin_id uuid) LANGUAGE plpgsql STABLE AS $$ BEGIN RAISE EXCEPTION 'synthetic destination error'; END $$`);
+  try {
+    assert.deepEqual((await snapshot()).balances,current.balances);
+    await request(app).get(address).expect(500);
+  } finally {await q(original);}
+  await request(app).get(address).expect(200);
+});
+
 test('mounted Logistics warehouse room, receipt retry, account isolation, desktop, mobile and RTL',
   {timeout:210000},async()=>{
     const permissions=enabled=>q(`UPDATE wms_assignments SET can_adjust=$1,can_review=$1,can_configure=$1
@@ -383,3 +418,55 @@ test('exact base quantity beyond JavaScript safe integers and explicit cold-chai
 
 require('./wmsFloorChecks.cjs')({q,id,staff,second,other,merchant,house,snapshot,http,write,ok,
   zone,bin,profile,line,receipt,db,service,actor});
+
+test('many-container destination payload grows only with the selected LPN, not every LPN', {timeout:60000},async()=>{
+  const scopedActor={...actor,userId:other};
+  await ok(write(zone('SCALE'),isolated,other));
+  const scopeZone=(await snapshot(isolated,other)).zones[0].id;
+  await ok(write(bin(scopeZone,'DOCK','receiving'),isolated,other));
+  for(let i=0;i<40;i++)await ok(write(bin(scopeZone,'S-'+i,'stock'),isolated,other));
+  for(let i=0;i<12;i++)await ok(write(bin(scopeZone,'Q-'+i,'quarantine'),isolated,other));
+  await ok(write(profile(),isolated,other));
+  const fixture=await snapshot(isolated,other);
+  const toBin=fixture.bins.find(b=>b.bucket==='receiving').id;
+  for(let i=0;i<100;i++){
+    await ok(http(receipt({lpn:'SCALE-'+i,toBin,lines:[line({skuId:fixture.skus[0].id,quantity:'1',uom:'EA'})]}),isolated,other));
+  }
+  const start=performance.now();
+  const state=await snapshot(isolated,other);
+  const snapshotMs=performance.now()-start;
+  assert.equal(state.balances.length,100);
+  assert.equal(Object.hasOwn(state,'routes'),false);
+  const selected=state.balances[50];
+  // A different operator adds one destination after this snapshot. The next
+  // destination read must include its authoritative path without a desk reload.
+  await ok(write(bin(scopeZone,'S-NEW','stock'),isolated,other));
+  const t=performance.now();
+  const current=await service.destinations(db,scopedActor,isolated,selected.lpn_id,selected.position_event);
+  const oneMs=performance.now()-t;
+  assert.equal(current.stock.length,41);
+  assert.equal(current.quarantine.length,12);
+  assert.equal(current.receiving.length,1);
+  const legacyStart=performance.now();
+  const previous=await q(`SELECT l.id AS lpn_id,l.asn_id,p.directed,p.min_c::text,p.max_c::text,
+    ARRAY(SELECT bin_id FROM wms_destinations(l.custody_id,l.id,'stock',p.directed)) stock,
+    ARRAY(SELECT bin_id FROM wms_destinations(l.custody_id,l.id,'quarantine',false)) quarantine,
+    ARRAY(SELECT bin_id FROM wms_destinations(l.custody_id,l.id,'receiving',false)) receiving,
+    ARRAY(SELECT dest.bin_id FROM wms_destinations(l.custody_id,l.id,b.bucket,false) dest WHERE dest.bin_id<>b.id) transfers
+    FROM wms_lpns l JOIN wms_policies p ON p.custody_id=l.custody_id AND p.version=l.policy_version
+    JOIN wms_lpn_positions pos ON pos.lpn_id=l.id JOIN wms_bins b ON b.id=pos.bin_id
+    WHERE l.custody_id=$1`,[isolated]);
+  const legacyMs=performance.now()-legacyStart;
+  assert.equal(previous.length,100);
+  const match=previous.find(r=>r.lpn_id===current.lpn_id);
+  for(const key of ['stock','quarantine','receiving','transfers'])assert.deepEqual(current[key],match[key]);
+  const bytes=v=>Buffer.byteLength(JSON.stringify(v));
+  assert.ok(bytes(previous)>10*bytes(current));
+  assert.equal(current.bins.length,54);
+  const newBin=current.bins.find(b=>b.code==='S-NEW');
+  assert.ok(newBin && current.stock.includes(newBin.id) && !state.bins.some(b=>b.id===newBin.id));
+  assert.equal(current.asn_pending,false);
+  console.log('synthetic WMS destination comparison',JSON.stringify({lpns:100,bins:54,
+    previousDestinationBytes:bytes(previous),selectedDestinationBytes:bytes(current),snapshotMs:Math.round(snapshotMs),
+    previousAllDestinationMs:Math.round(legacyMs),selectedDestinationMs:Math.round(oneMs)}));
+});

@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Action, Check, Field, Scan, Temperature, bandFields, pathOf, skuLabel, temperatureFields, useWarehouseText } from './WarehouseCustodyForms';
+import { Action, Check, Field, Scan, Temperature, bandFields, destinationChoices, pathOf, skuLabel, temperatureFields, useContainerDestinations, useWarehouseText } from './WarehouseCustodyForms';
+import { ReadState } from './FulfillmentAdminShared';
 
 const options=(keys,tx)=>keys.map(id=>({id,label:tx(id)}));
 const item=(data,id)=>data.skus.find(s=>s.id===id);
@@ -57,14 +58,15 @@ export function Floor({data,send}){
   const change=id=>{ select(id);choose(''); };
   const labels=[...new Map(data.balances.map(l=>[l.lpn_id,{id:l.lpn_id,code:l.lpn,label:l.lpn}])).values()];
   const contents=data.balances.filter(b=>b.lpn_id===lpn);
-  const route=data.routes.find(r=>r.lpn_id===lpn);
   const first=contents[0];
+  const routeRead=useContainerDestinations(data.scope.id,first);
+  const route=routeRead.data;
   const frozen=data.counts.some(c=>c.lpn_id===lpn&&['counting','variance'].includes(c.status));
   const choices=['transfer'];
   if(first?.bucket==='receiving')choices.push('inspect');
   if(first?.bucket!=='quarantine')choices.push('hold');
   else if(data.scope.can_review)choices.push('release');
-  const targets=route?.[{transfer:'transfers',hold:'quarantine',release:'receiving'}[kind]]||[];
+  const targets=destinationChoices(route,{transfer:'transfers',hold:'quarantine',release:'receiving'}[kind]);
   if(!labels.length)return <p>{tx('empty')}</p>;
   return <div className="lx-admin-stack">
     <Scan name="floorScan" label="scanLpn" selected={lpn} records={labels} onSelect={change}/>
@@ -74,7 +76,7 @@ export function Floor({data,send}){
       <bdi dir="ltr">{pathOf(bin(data,first.bin_id))}</bdi>
       {contents.map(l=><div key={l.line_id} className="wms-row"><bdi>{lineName(data,l)}</bdi>
         <bdi>{l.on_hand} {item(data,l.sku_id).base_uom}</bdi></div>)}
-      {frozen?<p role="status">{tx('frozen')}</p>:<>
+      {frozen?<p role="status">{tx('frozen')}</p>:<ReadState read={routeRead}>
         <Field name="operation" choices={options(choices,tx)} value={kind} onChange={e=>choose(e.target.value)}/>
         {kind&&(kind==='inspect'||targets.length?<Action key={lpn+kind} label="confirmFloor" send={send} build={v=>({
           kind,lpnId:lpn,fromBin:first.bin_id,positionEvent:first.position_event,
@@ -82,10 +84,10 @@ export function Floor({data,send}){
         })}>
           {kind==='hold'&&<Field name="reason" choices={options(['damaged','expired','review','temperature'],tx)}/>}
           {kind==='release'&&<p>{tx('returnDock')}</p>}
-          {kind!=='inspect'&&<Field name="toBin" label="destination" choices={targets.map(id=>({id,label:pathOf(bin(data,id))}))}/>}
+          {kind!=='inspect'&&<Field name="toBin" label="destination" choices={targets}/>}
           <Temperature route={route}/>
         </Action>:<p>{tx('noBin')}</p>)}
-      </>}
+      </ReadState>}
     </section>}
   </div>;
 }

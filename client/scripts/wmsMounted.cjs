@@ -82,7 +82,8 @@ module.exports=async function run({app,staff,merchant,house,unassigned}){
     page.setDefaultTimeout(18000);
     const errors=[];
     page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
-    let drop=false, attempts=[],breakRead=false,releaseRead;
+    let drop=false, attempts=[],breakRead=false,breakRoute=false,releaseRead;
+    let destinationReads=0, holdDestination=false, heldDestination, releaseDestination, scaleBalances=false;
     const pendingRead=new Promise(resolve=>{releaseRead=resolve;});
     await page.route('**/*',async route=>{
       const req=route.request();
@@ -91,6 +92,26 @@ module.exports=async function run({app,staff,merchant,house,unassigned}){
         breakRead=false;
         await pendingRead;
         return route.fulfill({status:503,json:{code:'synthetic_error'}});
+      }
+      if(scaleBalances&&req.url().endsWith('/warehouse-custody/'+merchant)){
+        const response=await route.fetch();
+        const payload=await response.json();
+        const seed=payload.data.balances[0];
+        payload.data.balances=Array.from({length:55},(_,i)=>({...seed,lpn:'SCALE-'+String(i+1).padStart(3,'0'),
+          lpn_id:'synthetic-lpn-'+i,line_id:'synthetic-line-'+i}));
+        return route.fulfill({response,json:payload});
+      }
+      if(req.url().includes('/destinations/')){
+        destinationReads++;
+        if(breakRoute){breakRoute=false;return route.fulfill({status:503,json:{code:'synthetic_error'}});}
+        if(holdDestination){
+          holdDestination=false;
+          const res=await route.fetch();
+          const pending=new Promise(resolve=>{releaseDestination=resolve;});
+          heldDestination();
+          await pending;
+          return route.fulfill({response:res});
+        }
       }
       if(req.url().endsWith('/commands')){
         attempts.push(req.postDataJSON());
@@ -174,7 +195,15 @@ module.exports=async function run({app,staff,merchant,house,unassigned}){
     drop=true;await click('post');await click('retry');
     await desk.getByText(t.replayed,{exact:true}).waitFor();
     assert.deepEqual(attempts.at(-1),attempts.at(-2));
+    assert.equal(destinationReads,0);
+    breakRoute=true;
     await field('lpnId').selectOption({label:'BOX-100'});
+    const routeFailure=desk.getByRole('alert');
+    await routeFailure.waitFor();
+    assert.equal(await desk.getByRole('button',{name:t.move,exact:true}).isDisabled(),true);
+    assert.equal(await field('reason').count(),0);
+    assert.equal(destinationReads,1);
+    await routeFailure.getByRole('button').click();
     await field('reason').selectOption('passed');await field('toBin').selectOption({index:1});
     await layout('desktop-putaway');await click('move');await saved();
     await desk.getByText('BOX-100',{exact:false}).first().waitFor();
@@ -202,8 +231,17 @@ module.exports=async function run({app,staff,merchant,house,unassigned}){
     await desk.getByText(t.asnPending,{exact:true}).waitFor();
     await click('notices');await click('reconcile');await saved();
     await click('floor');
+    holdDestination=true;
+    const held=new Promise(resolve=>{heldDestination=resolve;});
+    await field('floorLpn').selectOption({label:'BOX-100'});
+    await held;
     await field('floorScan').fill('BOX-200');await field('floorScan').press('Enter');
-    await field('operation').selectOption('inspect');await click('confirmFloor');await saved();
+    await field('operation').selectOption('inspect');
+    const late=page.waitForResponse(r=>r.url().includes('/destinations/'));
+    releaseDestination();
+    await late;
+    assert.equal(await field('operation').inputValue(),'inspect');
+    assert.match(await desk.locator('.wms-panel .wms-record').first().innerText(),/BOX-200/);await click('confirmFloor');await saved();
     await click('putaway');await field('scanLpn').fill('BOX-200');
     await field('reason').selectOption('passed');await field('toBin').selectOption({index:1});
     await click('move');await saved();
@@ -260,6 +298,28 @@ module.exports=async function run({app,staff,merchant,house,unassigned}){
       await click('locations');await layout(lang+'-locations');
       await click('activity');await desk.locator('summary').first().click();await layout(lang+'-history');
     }
+    // The screen can render a bounded page from a larger authorized synthetic
+    // snapshot; labels are created only on demand and search includes every
+    // returned container (including those not on the visible page).
+    scaleBalances=true;
+    await open('ar',320,merchant,true);
+    assert.equal(await desk.locator('.wms-panel .wms-record').count(),50);
+    assert.equal(await desk.locator('.wms-barcode').count(),0);
+    assert.doesNotMatch(await desk.innerText(),/SCALE-055/);
+    const pageWords=catalog.ar.logisticsAdminFulfillment;
+    await desk.getByRole('button',{name:pageWords.nextPage,exact:true}).click();
+    assert.equal(await desk.locator('.wms-panel .wms-record').count(),5);
+    assert.match(await desk.innerText(),/SCALE-055/);
+    assert.equal(await desk.locator('.wms-barcode').count(),0);
+    await desk.locator('.wms-panel summary').first().click();
+    await desk.locator('.wms-barcode rect').first().waitFor({state:'attached'});
+    assert.equal(await desk.locator('.wms-barcode').count(),1);
+    await layout('ar-paged-balances');
+    await field('query').fill('SCALE-002');
+    assert.equal(await desk.locator('.wms-panel .wms-record').count(),1);
+    assert.match(await desk.innerText(),/SCALE-002/);
+    assert.equal(await desk.locator('.wms-barcode').count(),0);
+    scaleBalances=false;
     await page.evaluate(id=>window.switchUser({id,role:'employee',internal_access_route:'operations',logistics_role:'warehouse_operator'}),unassigned);
     await desk.getByText(t.open,{exact:true}).waitFor();
     assert.doesNotMatch(await desk.innerText(),/PALLET1|COF-A|Merchant A/);

@@ -13,7 +13,7 @@ module.exports = function warehouseCustody(pool) {
     res.set('Cache-Control','private, no-store');
     try {
       const actor = { userId:req.user.id, country:req.buyerCountry };
-      const data = await fn(pool,actor,req.params.custodyId,req.body);
+      const data = await fn(pool,actor,req.params.custodyId,req.body,req.params);
       return res.status(data?.replay===false ? 201 : 200).json({ success:true,data });
     } catch (err) {
       if (err.code==='42P01' || err.code==='42703') {
@@ -24,6 +24,8 @@ module.exports = function warehouseCustody(pool) {
   };
   router.get('/',handle(custody.list));
   router.get('/:custodyId',handle(custody.snapshot));
+  router.get('/:custodyId/containers/:lpnId/destinations/:positionEvent',
+    handle((db,actor,id,body,params)=>custody.destinations(db,actor,id,params.lpnId,params.positionEvent)));
   router.post('/:custodyId/commands',handle(custody.post));
   return router;
 };

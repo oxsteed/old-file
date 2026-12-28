@@ -129,14 +129,29 @@ async function floorSnapshot(rows) {
     c.review_id,review.actor_id reviewer,can.reason FROM wms_count_status c
     JOIN wms_operations o ON o.id=c.id LEFT JOIN wms_operations review ON review.id=c.review_id
     LEFT JOIN wms_count_cancellations can ON can.count_id=c.id WHERE c.custody_id=$1 ORDER BY o.created_at DESC`);
-  const routes=await rows(`SELECT l.id AS lpn_id,l.asn_id,p.directed,p.min_c::text,p.max_c::text,
+  return {asns,policies,counts};
+}
+
+// Compute destination candidates only for the selected, current container.
+// The command transaction still revalidates every constraint under its lock.
+async function floorRoute(db,scopeId,lpnId,positionEvent) {
+  const {rows}=await db.query(`SELECT l.custody_id,l.id AS lpn_id,pos.position_event,l.asn_id,p.directed,p.min_c::text,p.max_c::text,
+    (l.asn_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM wms_reconciliations r WHERE r.asn_id=l.asn_id)) asn_pending,
     ARRAY(SELECT bin_id FROM wms_destinations(l.custody_id,l.id,'stock',p.directed)) stock,
     ARRAY(SELECT bin_id FROM wms_destinations(l.custody_id,l.id,'quarantine',false)) quarantine,
     ARRAY(SELECT bin_id FROM wms_destinations(l.custody_id,l.id,'receiving',false)) receiving,
     ARRAY(SELECT dest.bin_id FROM wms_destinations(l.custody_id,l.id,b.bucket,false) dest WHERE dest.bin_id<>b.id) transfers
     FROM wms_lpns l JOIN wms_policies p ON p.custody_id=l.custody_id AND p.version=l.policy_version
     JOIN wms_lpn_positions pos ON pos.lpn_id=l.id JOIN wms_bins b ON b.id=pos.bin_id
-    WHERE l.custody_id=$1`);
-  return {asns,policies,counts,routes};
+    WHERE l.custody_id=$1 AND l.id=$2 AND pos.position_event=$3`,[scopeId,lpnId,positionEvent]);
+  const route=rows[0];
+  if (!route) fail('changed',409);
+  // Paths are read in this same repeatable-read transaction, so a bin
+  // created after the workspace snapshot can still be displayed safely.
+  const ids=[...new Set([...route.stock,...route.quarantine,...route.receiving,...route.transfers])];
+  route.bins=(await db.query(`SELECT id,zone_code,aisle,rack,level_code,code FROM wms_bins
+    WHERE custody_id=$1 AND id=ANY($2::uuid[])`,[scopeId,ids])).rows;
+  if (route.bins.length!==ids.length) fail('changed',409);
+  return route;
 }
-module.exports={requireFloorAccess,applyFloor,floorSnapshot};
+module.exports={requireFloorAccess,applyFloor,floorSnapshot,floorRoute};

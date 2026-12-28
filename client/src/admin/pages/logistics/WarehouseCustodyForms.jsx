@@ -1,4 +1,7 @@
-import { useId, useState } from 'react';
+import { useCallback, useId, useState } from 'react';
+import axios from '../../../api/axios';
+import { useFulfillmentRead } from '../../../components/logistics/fulfillmentReads';
+import { ReadState } from './FulfillmentAdminShared';
 import { useTranslation } from 'react-i18next';
 
 export function useWarehouseText(){
@@ -45,17 +48,18 @@ export function Check({name,...props}){
   const tx=useWarehouseText();
   return <label className="wms-check"><input type="checkbox" name={name} {...props}/>{tx(name)}</label>;
 }
-export function Action({label,children,send,build}){
+export function Action({label,children,send,build,disabled=false}){
   const tx=useWarehouseText();
   return <form className="wms-form" onKeyDown={event=>{
     // A scanner's trailing Enter must never confirm stock movements.
     if(event.key==='Enter'&&event.target.tagName==='INPUT')event.preventDefault();
   }} onSubmit={event=>{
     event.preventDefault();
+    if(disabled)return;
     const fields=Object.fromEntries(new FormData(event.currentTarget));
     send(build(fields));
   }}>
-    {children}<button type="submit" className="lx-btn-primary">{tx(label)}</button>
+    {children}<button type="submit" className="lx-btn-primary" disabled={disabled}>{tx(label)}</button>
   </form>;
 }
 
@@ -161,6 +165,32 @@ export function Receiving({data,send}){
   </Action>;
 }
 
+// Exact selection scopes every async response to the custody and current
+// position event. Late responses never supply another container's destinations.
+export function useContainerDestinations(custodyId,line){
+  const lpnId=line?.lpn_id, event=line?.position_event;
+  const load=useCallback(async()=>{
+    const path='/logistics/warehouse-custody/'+custodyId+'/containers/'+lpnId+'/destinations/'+event;
+    const route=(await axios.get(path)).data?.data;
+    if(route?.custody_id!==custodyId || route?.lpn_id!==lpnId || route?.position_event!==event ||
+      !['stock','quarantine','receiving','transfers','bins'].every(k=>Array.isArray(route[k])) ||
+      typeof route.asn_pending!=='boolean')throw Error('Invalid destination scope');
+    if(!route.bins.every(b=>['id','zone_code','aisle','rack','level_code','code'].every(k=>typeof b?.[k]==='string')))
+      throw Error('Invalid destination path');
+    const bins=new Set(route.bins.map(b=>b.id));
+    if(bins.size!==route.bins.length || ![...route.stock,...route.quarantine,...route.receiving,...route.transfers].every(id=>bins.has(id)))
+      throw Error('Missing destination path');
+    return route;
+  },[custodyId,lpnId,event]);
+  return useFulfillmentRead(JSON.stringify([custodyId,lpnId,event]),load,!!event);
+}
+
+export function destinationChoices(route,key){
+  if(!route||!key)return [];
+  const bins=new Map(route.bins.map(b=>[b.id,b]));
+  return (route[key]||[]).map(id=>option(id,pathOf(bins.get(id))));
+}
+
 export function Inspection({data,send}){
   const tx=useWarehouseText();
   const [lpn,setLpn]=useState('');
@@ -169,12 +199,13 @@ export function Inspection({data,send}){
   const choices=[...new Map(staged.map(b=>[b.lpn_id,option(b.lpn_id,b.lpn)])).values()];
   const contents=staged.filter(b=>b.lpn_id===lpn);
   const first=contents[0];
-  const route=data.routes.find(r=>r.lpn_id===lpn);
+  const routeRead=useContainerDestinations(data.scope.id,first);
+  const route=routeRead.data;
   const bucket=reason==='passed'?'stock':'quarantine';
-  const destinations=binChoices(data,bucket).filter(b=>route?.[bucket].includes(b.id));
-  const pending=route?.asn_id && data.asns.some(a=>a.id===route.asn_id&&!a.outcome);
+  const destinations=destinationChoices(route,bucket);
+  const pending=route?.asn_pending;
   if(!choices.length)return <p>{tx('nonePending')}</p>;
-  return <Action label="move" send={send} build={v=>({
+  return <Action label="move" send={send} disabled={!first||routeRead.status!=='ready'||!reason||!destinations.length} build={v=>({
     kind:'putaway',lpnId:lpn,positionEvent:first.position_event,fromBin:first.bin_id,toBin:v.toBin,reason,...temperatureFields(v),
   })}>
     <p>{tx('whole')}</p>
@@ -188,12 +219,14 @@ export function Inspection({data,send}){
         return <div className="wms-row" key={line.line_id}><bdi>{skuLabel(item)} · {line.on_hand} {item.base_uom}</bdi>
           <bdi>{[line.lot,line.serial,line.expires_on].filter(Boolean).join(' · ')}</bdi></div>;
       })}
+      <ReadState read={routeRead}>
       <Field name="reason" choices={options(['passed','damaged','expired','review'],tx)}
         value={reason} onChange={e=>setReason(e.target.value)}/>
       {route?.directed&&reason==='passed'&&<p>{tx('directed')}</p>}
       <Temperature key={lpn} route={route}/>
       {reason&&<Field key={lpn+reason} name="toBin" label={reason==='passed'?'stock':'quarantine'} choices={destinations}/>}
       {reason&&!destinations.length&&<p role="alert">{pending&&reason==='passed'?tx('asnPending'):tx('noBin')}</p>}
+      </ReadState>
     </div>}
   </Action>;
 }

@@ -192,7 +192,7 @@ module.exports=({q,id,staff,second,other,merchant,house,snapshot,http,write,ok,
     await post(inbound('P2','4')).expect(409);
     await ok(post(inbound('P2','4',{policyVersion:'2'})));
     const docked=await scan('P2');
-    const route=(await read()).routes.find(r=>r.lpn_id===docked.lpn_id);
+    const route=await service.destinations(db,actor,house,docked.lpn_id,docked.position_event);
     assert.deepEqual(route.stock,[store2]);
     await post(place(docked,store)).expect(409);
     await post(place(docked,ambient)).expect(409);

@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Counts, Floor, Notices, Rules } from './WarehouseFloor';
 import JsBarcode from 'jsbarcode';
 import axios from '../../../api/axios';
 import { useFulfillmentRead } from '../../../components/logistics/fulfillmentReads';
-import { Notice, ReadState } from './FulfillmentAdminShared';
+import { Notice, PageControls, ReadState } from './FulfillmentAdminShared';
 import { Catalog, Field, Inspection, Locations, pathOf, Receiving, skuLabel, useWarehouseText } from './WarehouseCustodyForms';
 import '../../../styles/logistics/WarehouseCustody.css';
 
@@ -24,23 +24,42 @@ function Label({code}){
   },[code]);
   return <svg ref={ref} className="wms-barcode" role="img" aria-label={code}/>;
 }
+function LabelDetails({code}){
+  const tx=useWarehouseText();
+  const [expanded,setExpanded]=useState(false);
+  return <details onToggle={e=>setExpanded(e.currentTarget.open)}><summary>{tx('label')}</summary>
+    {expanded&&<Label code={code}/>}
+  </details>;
+}
+const BALANCE_PAGE=50;
 function Balances({data}){
   const tx=useWarehouseText();
+  const {t}=useTranslation();
   const [query,setQuery]=useState('');
+  const [page,setPage]=useState(0);
   const filter=query.trim().toUpperCase();
-  const items=new Map(data.skus.map(s=>[s.id,s]));
-  const bins=new Map(data.bins.map(b=>[b.id,b]));
-  const containers=new Map();
-  for(const line of data.balances){
-    const s=items.get(line.sku_id);
-    if(![line.lpn,s.barcode,s.sku,skuLabel(s),line.lot,line.serial].some(v=>v?.toUpperCase().includes(filter)))continue;
-    if(!containers.has(line.lpn))containers.set(line.lpn,[]);
-    containers.get(line.lpn).push(line);
-  }
+  const items=useMemo(()=>new Map(data.skus.map(s=>[s.id,s])),[data.skus]);
+  const bins=useMemo(()=>new Map(data.bins.map(b=>[b.id,b])),[data.bins]);
+  const containers=useMemo(()=>{
+    const found=new Map();
+    for(const line of data.balances){
+      const s=items.get(line.sku_id);
+      if(![line.lpn,s.barcode,s.sku,skuLabel(s),line.lot,line.serial].some(v=>v?.toUpperCase().includes(filter)))continue;
+      if(!found.has(line.lpn))found.set(line.lpn,[]);
+      found.get(line.lpn).push(line);
+    }
+    return [...found];
+  },[data.balances,items,filter]);
+  const total=containers.length;
+  const pages=Math.max(1,Math.ceil(total/BALANCE_PAGE));
+  const activePage=Math.min(page,pages-1);
+  const visible=containers.slice(activePage*BALANCE_PAGE,(activePage+1)*BALANCE_PAGE);
   return <div className="lx-admin-stack">
-    <Field label="search" name="query" type="search" value={query} optional maxLength={100} onChange={e=>setQuery(e.target.value)}/>
-    {!containers.size&&<p>{filter?tx('noMatches'):tx('empty')}</p>}
-    {[...containers].map(([lpn,lines])=>{
+    <Field label="search" name="query" type="search" value={query} optional maxLength={100} onChange={e=>{setQuery(e.target.value);setPage(0);}}/>
+    {!total&&<p>{filter?tx('noMatches'):tx('empty')}</p>}
+    {total>BALANCE_PAGE&&<div role="status" className="wms-row"><span>{t('logisticsAdminFulfillment.showing',{shown:visible.length,total})}</span>
+      <bdi>{activePage+1} / {pages}</bdi></div>}
+    {visible.map(([lpn,lines])=>{
       const first=lines[0];
       return <section key={lpn} className="wms-record">
         <div className="wms-row">
@@ -48,7 +67,7 @@ function Balances({data}){
             <bdi dir="ltr">{pathOf(bins.get(first.bin_id))}</bdi></div>
           <span className={'wms-badge wms-'+first.bucket}>{tx(first.bucket)}</span>
         </div>
-        <details><summary>{tx('label')}</summary><Label code={lpn}/></details>
+        <LabelDetails code={lpn}/>
         {lines.map(b=>{
           const s=items.get(b.sku_id);
           return <div className="wms-item" key={b.line_id}>
@@ -61,6 +80,7 @@ function Balances({data}){
         })}
       </section>;
     })}
+    <PageControls page={activePage} total={total} size={BALANCE_PAGE} setPage={setPage}/>
   </div>;
 }
 function itemName(data,lineId){
@@ -91,7 +111,7 @@ function Desk({custodyId,locked,setLocked}){
   const tx=useWarehouseText();
   const load=useCallback(async()=>{
     const data=(await axios.get(api+'/'+custodyId)).data?.data;
-    if(data?.scope?.id!==custodyId || !['zones','bins','skus','variants','balances','movements','policies','asns','counts','routes'].every(k=>Array.isArray(data[k]))) {
+    if(data?.scope?.id!==custodyId || !['zones','bins','skus','variants','balances','movements','policies','asns','counts'].every(k=>Array.isArray(data[k]))) {
       throw Error('Invalid custody snapshot');
     }
     return data;
