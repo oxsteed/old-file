@@ -1741,19 +1741,19 @@ function BusinessHubInner() {
 
             {/* ── Hiring tab ───────────────────────────────────────── */}
             {tab === 'hiring' && bizId && canHire && (
-              <HiringPipelineBoard employerType="business" businessId={bizId} />
+              <HiringPipelineBoard key={workspaceScopeKey} employerType="business" businessId={bizId} />
             )}
 
             {/* ── Messages tab ─────────────────────────────────────── */}
             {tab === 'messages' && bizId && canAccessMessages && (
-              <TabErrorBoundary label={t('businessHub.tabMessagesLabel')} resetKey="messages">
+              <TabErrorBoundary key={workspaceScopeKey} label={t('businessHub.tabMessagesLabel')} resetKey="messages">
                 {/* 289 (D-929): the support-conversation workspace, where the
                     escalation status for each conversation is shown. */}
                 <div className="bh-support-link-block">
                   <Link className="bh-btn" to={`/support/agent/workspace?business=${bizId}`}>{t('businessHub.openSupportConversations')}</Link>
                   <p className="bh-support-link-hint">{t('businessHub.supportConversationsHint')}</p>
                 </div>
-                <MessagingWorkspace role="helper" businessId={bizId} embedded />
+                <MessagingWorkspace key={workspaceScopeKey} role="helper" businessId={bizId} embedded />
               </TabErrorBoundary>
             )}
 
@@ -1799,7 +1799,7 @@ function BusinessHubInner() {
 
             {/* ── Staff Scheduler ──────────────────────────────────── */}
             {tab === 'staff' && bizId && canEditBizProfile && (
-              <StaffScheduler businessId={bizId} isManager={canEditBizProfile} restaurantExperience={isRestaurantBusiness} />
+              <StaffScheduler key={workspaceScopeKey} businessId={bizId} isManager={canEditBizProfile} restaurantExperience={isRestaurantBusiness} />
             )}
 
             {/* ── Review Manager ───────────────────────────────────── */}

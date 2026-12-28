@@ -52,7 +52,7 @@ test('Business Hub canonical navigation and scoped service/sector room states',{
  const restaurants=[brand(1,'Fixture Tenant Alpha'),brand(2,'Fixture Tenant Beta','employee')];
  const business=(id,name,kind,role='owner')=>({id,business_id:id,user_id:role==='owner'?'fixture-owner':'other-owner',business_name:name,business_kind:kind,setup_status:'active',status:'active',is_owner:role==='owner',role,permissions:role==='owner'?['*']:['business.view','payments.view','messages.view_assigned','calendar.view_self'],is_listed:true,restaurant_id:kind==='restaurant'?1:null,restaurant_status:'active',restaurant_discovery_status:'visible',restaurant_accepts_online_orders:true,restaurant_is_accepting_orders_now:true,logo_url:origin+'/logo.svg'});
  const owned=[business(101,'Fixture Tenant Alpha','restaurant'),business(301,'Fixture Service Company','service'),business(401,'Fixture Property A','service'),business(402,'Fixture Property B','service')],managed=[business(202,'Fixture Managed Company','service','manager')];
- owned[1].active_template='trades_pro';owned[2].active_template='property_manager';owned[3].active_template='property_manager';
+ owned[1].active_template='trades_pro';owned[2].active_template='property_manager';owned[3].active_template='property_manager';owned.push({...business(102,'Fixture Restaurant Other','restaurant'),restaurant_id:2});
  const now='2026-12-27T12:00:00Z';const section=data=>({status:'ok',asOf:now,data});
  const home={scope:{stores:[{locationId:1,name:'Fixture Downtown',timezone:'America/New_York',currencyCode:'KWD'}],assigned:false},sections:{identity:section({restaurantId:1,businessId:101,displayName:'Fixture Tenant Alpha',status:'active',currencyCode:'KWD',timezone:'America/New_York',effectiveRole:'owner'}),kpis:section({businessDate:'2026-12-27',currencyCode:'KWD',salesCents:0,orderCount:0,paidOrderCount:0,avgTicketCents:0,excludedByCurrency:[]}),truth:{status:'unavailable'},queue:{status:'unavailable'},kitchen:{status:'unavailable'},staff:{status:'unavailable'},inventory:{status:'unavailable'},money:{status:'forbidden'},stores:{status:'unavailable'},setup:{status:'unavailable'},support:{status:'unavailable'},exceptions:{status:'unavailable'}}};
  let serviceState='error',bookingState='error',tradesState='error',propertyState='error',maintenanceState='error',filterState='error',teamState='error';
@@ -111,6 +111,11 @@ test('Business Hub canonical navigation and scoped service/sector room states',{
   if(p==='/api/businesses/managed')return managedFail?fail():json({businesses:managed});
   if(p==='/api/businesses/202')return json({business:managed[0]});
   if(p==='/api/businesses/101')return json({business:owned[0]});
+  if(p==='/api/businesses/102')return json({business:owned[4]});
+  if(/^\/api\/businesses\/(101|102)\/staff\//.test(p))return json(p.endsWith('/shifts')?[]:{});
+  if(/^\/api\/businesses\/(101|102)\/members$/.test(p))return json({members:[{id:'staff-'+p.split('/')[3],user_id:'fixture-staff-'+p.split('/')[3],status:'active',first_name:'Fixture Staff '+p.split('/')[3]}]});
+  if(p==='/api/careers/employer/openings')return json({openings:[],locations:[],access:{is_owner:true}});
+  if(p==='/api/careers/employer/settings')return json({settings:{}});
   if(p==='/api/businesses/301')return json({business:owned[1]});
   if(p==='/api/businesses/401')return json({business:owned[2]});
   if(p==='/api/businesses/402')return json({business:owned[3]});
@@ -442,6 +447,30 @@ test('Business Hub canonical navigation and scoped service/sector room states',{
    assert.equal(await page.getByRole('heading',{name:'Goals',exact:true}).count(),0);
  }
  assert.equal(calls.some(row=>/^\/api\/businesses\/301\/(tax|goals)(?:\/|$)/.test(row.p)),false);
+ // Restaurant staff is a mounted Hub room, not a second restaurant scheduler.
+ // A local unsaved shift form must reset on a current-tenant switch without
+ // touching the shared staff API or changing grants. Reuse the mounted room.
+ await navigate('/business/101/workspace/staff');
+ const staff=page.locator('.food-restaurant-scheduler');
+ await staff.waitFor();
+ await staff.locator('[data-track="ui.34ed3b0a4c.2"]').click();
+ await staff.locator('input[type=datetime-local]').first().waitFor();
+ await staff.locator('input[type=datetime-local]').first().fill('2026-12-28T09:00');
+ await page.evaluate(()=>window.fixtureNavigate('/business/102/workspace/staff'));
+ await page.waitForURL('**/business/102/workspace/staff');
+ await page.getByText('Fixture Restaurant Other',{exact:true}).first().waitFor();
+ await staff.waitFor();
+ assert.equal(await staff.locator('input[type=datetime-local]').count(),0,'old tenant unsaved shift must not remain');
+ await staff.locator('[data-track="ui.34ed3b0a4c.2"]').click();
+ await staff.locator('input[type=datetime-local]').first().waitFor();
+ assert.equal(await staff.locator('input[type=datetime-local]').first().inputValue(),'');
+ // Existing shared Hiring component is mounted only under its current grant.
+ await page.evaluate(()=>window.fixtureNavigate('/business/102/workspace/hiring'));
+ await page.waitForURL('**/business/102/workspace/hiring');
+ await page.locator('.ox-careers').first().waitFor();
+ await page.waitForFunction(()=>document.querySelector('.ox-careers')?.querySelector('h2'));
+ assert.equal(await staff.count(),0);
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth));
  assert.equal(writes.length,6);assert.deepEqual(errors,[]);
  }finally{if(browser)await browser.close();await new Promise(r=>server.close(r))}
 });
