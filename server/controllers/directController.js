@@ -5,6 +5,7 @@ const DIRECT_ACTOR_CONTACT = [{ alias: 'u', prefix: 'direct_actor', fields: { em
 const db = require('../db');
 const directSavedAddressActivation = require('../security/directSavedAddressActivation');
 const directSavedAddress = require('../security/directSavedAddressEncryption');
+const quoteChallengeZip = require('../security/directQuoteChallengeZipEncryption');
 const logger = require('../utils/logger');
 const escapeHtml = require('../utils/escapeHtml');
 const { PLATFORM_CURRENCY_MINOR_UNITS } = require('../utils/platformCurrencies');
@@ -536,7 +537,7 @@ async function loadLookupChallengeByToken(challengeToken) {
   const token = cleanText(challengeToken || '', 120);
   if (!token) return null;
   const { rows } = await db.query(
-    `SELECT *
+    `SELECT ${quoteChallengeZip.projection()}
        FROM direct_quote_lookup_challenges
       WHERE challenge_token = $1
       LIMIT 1`,
@@ -585,20 +586,9 @@ async function createLookupChallenge(request, zipCode) {
       [request.id]
     );
 
-    const result = await client.query(
-      `INSERT INTO direct_quote_lookup_challenges
-         (quote_request_id, challenge_token, code_hash, zip_code, email_address, code_expires_at)
-       VALUES ($1, $2, $3, $4, $5, $6)
-       RETURNING *`,
-      [
-        request.id,
-        challengeToken,
-        codeHash,
-        zipCode,
-        request.email,
-        expiresAt,
-      ]
-    );
+    const result = await quoteChallengeZip.insertChallenge(client,[
+      request.id,challengeToken,codeHash,zipCode,request.email,expiresAt,
+    ]);
 
     return {
       challenge: result.rows[0] || null,
@@ -1322,6 +1312,11 @@ exports.verifyPublicLookupCode = async (req, res) => {
       );
       return res.status(400).json({ error: 'Invalid verification code' });
     }
+
+    // Authenticate the stored challenge ZIP audit shadow only after the
+    // existing current-quote ZIP and token-to-quote scope checks. It is not a
+    // replacement or additional comparison for the current quote ZIP factor.
+    quoteChallengeZip.authenticateChallengeZip(challenge);
 
     await db.query(
       `UPDATE direct_quote_lookup_challenges
