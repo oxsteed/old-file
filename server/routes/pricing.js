@@ -76,6 +76,27 @@ router.get('/admin/rules', requireSuperAdmin, async (req, res) => {
 });
 router.post('/admin/stepup-challenges', requireSuperAdmin, strictLimiter, rejectImpersonated,
   issueAdminActionStepup('fee_config_update'));
+// Warehouse contract terms remain private to the authorized site reviewers.
+const warehouseRates=require('../pricing/warehouseRates');
+const ratePath='/admin/warehouse-rates/:custodyId';
+const rateHandler=fn=>async(req,res,next)=>{
+  res.set('Cache-Control','private, no-store');
+  try{
+    const data=await fn(db,req.user.id,req.params.custodyId,req.body,req.params.id);
+    return res.status(data.replay===false?201:200).json({data});
+  }catch(err){
+    if(err.constraint==='wms_client_denied')return res.status(403).json({code:'wms_permission'});
+    if(['23503','23514','23505'].includes(err.code))return res.status(409).json({code:'wms_conflict'});
+    if(['42P01','42703','42883'].includes(err.code))return res.status(503).json({code:'wms_pending'});
+    return next(err);
+  }
+};
+router.get(ratePath,requireSuperAdmin,rejectImpersonated,rateHandler(warehouseRates.list));
+router.post(ratePath+'/drafts',requireSuperAdmin,strictLimiter,rejectImpersonated,
+  requireAdminActionStepup('fee_config_update'),rateHandler(warehouseRates.draft));
+router.post(ratePath+'/drafts/:id/approve',requireSuperAdmin,strictLimiter,rejectImpersonated,
+  requireAdminActionStepup('fee_config_update'),rateHandler(warehouseRates.approve));
+
 router.post('/admin/drafts', requireSuperAdmin, strictLimiter, rejectImpersonated,
   requireAdminActionStepup('fee_config_update'), async (req, res) => {
     try {

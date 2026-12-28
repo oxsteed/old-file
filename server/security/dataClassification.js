@@ -110,6 +110,47 @@ const ENCRYPTED_COLUMNS = new Set([
  * "schema.table.column": [class, protection, note]
  */
 const OVERRIDES = {
+  // Dock & Yard staged schema. Exact closed enums and operational resource
+  // identifiers only; never store driver identity, address, contact, or notes.
+  'public.dock_grants.mode': ['O1','plaintext-justified','Closed operator or carrier authorization role; no personal data.'],
+  'public.dock_commands.action': ['O1','plaintext-justified','Closed publish, book, cancel, reschedule or reassign command enum.'],
+  'public.dock_commands.fingerprint': ['S1','hashed','Fixed SHA-256 of the validated command body for scoped replay comparison; never stores the body or acts as a credential.'],
+  'public.dock_facilities.zone': ['O1','plaintext-justified','Validated warehouse IANA time zone for operational scheduling, not a person location.'],
+  'public.dock_doors.code': ['O1','plaintext-justified','Constrained warehouse door code, not a driver or vehicle identifier.'],
+  'public.dock_resources.capabilities': ['O1','plaintext-justified','Closed operational equipment capability enum array.'],
+  'public.dock_templates.code': ['O1','plaintext-justified','Constrained warehouse load-template code, not a personal identifier.'],
+  'public.dock_templates.flow': ['O1','plaintext-justified','Closed inbound/outbound workflow enum.'],
+  'public.dock_templates.needs': ['O1','plaintext-justified','Closed operational equipment requirement enum array.'],
+  'public.dock_events.template': ['O1','plaintext-justified','Constrained template code, verified against plan/template composite foreign key.'],
+  // WMS staged schema: field-specific operational identifiers and constrained
+  // enums. No free-text notes or legacy merchant SKU copies. Direct labels must
+  // identify products, locations or containers, never a person.
+  'public.wms_asn_lines.lot': ['O1', 'plaintext-justified', 'Optional wms_code manufacturer batch match for receipt traceability; no person or identity identifier.'],
+  'public.wms_asns.code': ['O1', 'plaintext-justified', 'Warehouse-only wms_code inbound notice identifier, unique within custody; no carrier personal data.'],
+  'public.wms_bins.aisle': ['O1', 'plaintext-justified', 'wms_code physical aisle identifier, required in scannable warehouse path.'],
+  'public.wms_bins.bucket': ['O1', 'plaintext-justified', 'Closed receiving, stock or quarantine bin-use enum enforced by CHECK.'],
+  'public.wms_bins.code': ['O1', 'plaintext-justified', 'wms_code bin identifier within physical warehouse path; operational scanner lookup.'],
+  'public.wms_bins.rack': ['O1', 'plaintext-justified', 'wms_code physical rack identifier, required in scannable warehouse path.'],
+  'public.wms_bins.zone_code': ['O1', 'plaintext-justified', 'wms_code warehouse zone identifier bound to matching zone and custody by composite FK.'],
+  'public.wms_count_cancellations.reason': ['O1', 'plaintext-justified', 'Closed recount or interrupted enum enforced by CHECK; no narrative.'],
+  'public.wms_counts.position_event': ['O1', 'plaintext-justified', 'UUID foreign key to immutable movement position; stale-scan token, not PII.'],
+  'public.wms_items.barcode': ['O1', 'plaintext-justified', 'Code-constrained physical product barcode for scanning; no account, patient or identity identifiers.'],
+  'public.wms_items.base_uom': ['O1', 'plaintext-justified', 'wms_code stock base unit identifier required for exact quantity conversion.'],
+  'public.wms_items.sku': ['O1', 'plaintext-justified', 'Warehouse operational code; merchant alias derived only from variant UUID and DB-checked, house code regex-constrained. Never copies the legacy merchant SKU.'],
+  'public.wms_lpns.code': ['O1', 'plaintext-justified', 'Unique wms_code physical container label for custody scanning; no personal identifier.'],
+  'public.wms_lpns.container': ['O1', 'plaintext-justified', 'Closed pallet, tote or carton enum enforced by CHECK.'],
+  'public.wms_movements.adjustment_line': ['O1', 'plaintext-justified', 'UUID component of composite FK to receipt line, container and custody; stock correction reference.'],
+  'public.wms_movements.destination_bin': ['O1', 'plaintext-justified', 'UUID composite FK to destination bin within custody; physical location reference.'],
+  'public.wms_movements.reason': ['O1', 'plaintext-justified', 'Closed movement-specific reason codes enforced by database triggers; no narrative.'],
+  'public.wms_policies.stock_zone': ['O1', 'plaintext-justified', 'Nullable UUID composite FK to configured stock zone in custody.'],
+  'public.wms_policies.strategy': ['O1', 'plaintext-justified', 'Closed FIFO, FEFO, LIFO or exact_lot strategy enum enforced by CHECK.'],
+  'public.wms_receipt_lines.entered_quantity': ['O1', 'plaintext-justified', 'Decimal string constrained by regex and exact numeric conversion trigger, not free text.'],
+  'public.wms_receipt_lines.lot': ['O1', 'plaintext-justified', 'wms_code product batch identifier for traceability and expiration allocation; not person or identity data.'],
+  'public.wms_receipt_lines.serial': ['O1', 'plaintext-justified', 'wms_code physical product serial label, unique per tenant/client; no person, national ID or account identifier.'],
+  'public.wms_receipt_lines.uom': ['O1', 'plaintext-justified', 'wms_code unit identifier validated against registered exact unit conversion.'],
+  'public.wms_reconciliations.outcome': ['O1', 'plaintext-justified', 'Closed exact, short, over or mixed ASN reconciliation enum enforced by CHECK.'],
+  'public.wms_uoms.code': ['O1', 'plaintext-justified', 'wms_code unit-of-measure identifier in immutable conversion table.'],
+  'public.wms_zones.code': ['O1', 'plaintext-justified', 'wms_code physical zone identifier unique within custody; operational location label.'],
   'public.payout_method_display_private.method_id': ['O1', 'plaintext-justified', 'Operational FK to payout method; no account or routing value'],
   'public.payout_method_display_private.bank_name_encrypted': ['S2', 'encrypted', 'Staged exact nullable legacy bank name, composite method and owner AAD; source gates OFF'],
   'public.payout_method_display_private.routing_number_last_four_encrypted': ['S2', 'encrypted', 'Staged exact nullable legacy routing suffix, composite method and owner AAD; source gates OFF'],

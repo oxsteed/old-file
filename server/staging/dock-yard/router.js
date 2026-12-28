@@ -1,0 +1,36 @@
+'use strict';
+
+// Phase 1 composition only. No production mount or rollout flag.
+const {Router}=require('express');
+const {requireAuth}=require('../../middleware/auth');
+const {rejectImpersonated}=require('../../middleware/rejectImpersonated');
+const {requireLogisticsCapability,requireCountryOnFile}=require('../../middleware/requireLogisticsAccess');
+const schedule=require('../../services/dockScheduling');
+
+module.exports=function dockScheduling(pool) {
+  const router=Router();
+  router.use(requireAuth,rejectImpersonated,requireCountryOnFile());
+  for (const mode of ['carrier','operator']) {
+    const root='/'+mode;
+    router.use(root,requireLogisticsCapability(mode==='operator'?'warehouse.manage':'warehouse.view'));
+    const handle=fn=>async(req,res,next)=>{
+      res.set('Cache-Control','private, no-store');
+      try {
+        const actor={userId:req.user.id,country:req.buyerCountry,mode};
+        const data=await fn(pool,actor,req.params.id,req.body);
+        return res.status(data?.replay===false?201:200).json({data});
+      } catch (err) {
+        if (err.constraint==='dock_denied') return res.status(404).json({code:'dock_denied'});
+        if (['23505','23514','23503','23P01'].includes(err.code)) return res.status(409).json({code:'dock_changed'});
+        if (['42P01','42883','42703','40001','40P01'].includes(err.code)) return res.status(503).json({code:'dock_unavailable'});
+        if (err.status===400 || err.status===403) return res.status(err.status).json({code:'dock_refused'});
+        return next(err);
+      }
+    };
+    router.get(root,handle(schedule.listGrants));
+    router.post(root+'/:id/board',handle(schedule.board));
+    router.post(root+'/:id/slots',handle(schedule.slots));
+    router.post(root+'/:id/commands',handle(schedule.execute));
+  }
+  return router;
+};
