@@ -1073,7 +1073,7 @@ async function verifyProvisional({ phone, adminUserId }) {
 // user or set an existing user's PIN. No client-asserted passkey flag:
 // PIN is required until real WebAuthn verification is wired.
 async function confirmSession(input) {
-  const previewConfig = await cashback.assertEnabled();
+  const cfg = await cashback.assertEnabled();
   // Session lookup and agent-code attempts commit outside the money
   // transaction so the 3-strike cancel persists on failure.
   const found = await pool.query('SELECT * FROM credit_station_sessions WHERE token_hash=$1', [sha256(input.token || '')]);
@@ -1089,7 +1089,7 @@ async function confirmSession(input) {
   const station0 = await getStation(pool, session0.station_id);
   if (station0.status !== 'active') fail('Station is not active', 'station_inactive', 409);
   assertKindAvailable(station0, session0.kind);
-  verifyConsent(session0, station0, previewConfig, input.consentToken);
+  verifyConsent(session0, station0, cfg, input.consentToken);
   // Atomic attempt claim BEFORE comparing the agent code: parallel
   // guesses each burn one of three attempts, never more.
   const claim = await pool.query(
@@ -1180,8 +1180,8 @@ async function confirmSession(input) {
     assertKindAvailable(station, session.kind);
     // The pause switch or limits may have changed during identity checks.
     // Hold the current configuration through the journal commit.
-    const cfg = await cashback.assertEnabled(client, { lockForConfirmation: true });
-    verifyConsent(session, station, cfg, input.consentToken);
+    const confirmationConfig = await cashback.assertEnabled(client, { lockForConfirmation: true });
+    verifyConsent(session, station, confirmationConfig, input.consentToken);
     if (String(station.owner_user_id) === String(customerUserId)) {
       fail('You cannot transact at your own station', 'station_self_transaction', 403);
     }

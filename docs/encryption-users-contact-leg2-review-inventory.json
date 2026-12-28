@@ -2829,6 +2829,11 @@
     "contactHint": false,
     "wildcardHint": true
   },
+  "staging/wms/merchantOrderReview.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
   "services/warehouseIntegrations/parcelRates.js": {
     "status": "not-contact-reader",
     "contactHint": false,
