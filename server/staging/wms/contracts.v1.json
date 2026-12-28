@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "scope": ["tenant_id", "client_id", "warehouse_id", "custody_id"],
+  "workflow": {
+    "binding": ["custody_id", "version"],
+    "execution": "reserved",
+    "inbound": ["EXPECTED", "ARRIVED", "QA_HOLD", "RECEIVED", "PUTAWAY", "AVAILABLE"],
+    "outbound": ["NEW", "ALLOCATED", "PICKING", "PACKED", "STAGED", "SHIPPED"],
+    "strategies": ["FEFO", "FIFO", "LIFO", "exact_lot"],
+    "locationFlags": ["cold_chain", "fast_pick", "quarantine"],
+    "allowedPredicateNames": ["lot_present", "serial_present", "expiry_valid", "cold_chain_match", "inspection_passed"],
+    "allowCustomerCode": false,
+    "allowPermissionOverrides": false,
+    "allowFinancialActions": false
+  },
+  "outbox": {
+    "table": "wms_outbox",
+    "eventIdentity": "event_id",
+    "schemaVersion": 1,
+    "eventTypes": [
+      "wms.inventory.receive.v1",
+      "wms.inventory.putaway.v1",
+      "wms.inventory.transfer.v1",
+      "wms.inventory.reserve.v1",
+      "wms.inventory.unreserve.v1"
+    ],
+    "reservedMovementTypes": ["pick", "adjust", "ship"],
+    "consumerDeduplication": ["consumer_id", "event_id"],
+    "delivery": "at-least-once",
+    "publishAfterCommit": true
+  }
+}
