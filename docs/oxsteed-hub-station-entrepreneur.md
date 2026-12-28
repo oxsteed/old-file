@@ -38,3 +38,20 @@ Independent strongest-model review is required before merging changes that affec
 - Station confirmation rechecks the current master switch and caps inside its existing transaction. A shared row lock on the current configuration prevents a concurrent edit to those rows until the confirmation finishes. Review lock order, runtime database privileges and pause timing independently. No new ledger or posting rules.
 - Two temporary baseline tests were removed. Permanent coverage in `server/__tests__/hubServiceAvailability.test.js` exercises read failure before downstream calls, enabled and malformed states, a pause between reads, and lane independence. Four existing synthetic suites now provide the actual migration-seeded switch. The food fixture also aligns its scripted rows with the current query order. No checkout implementation was edited.
 - From `server/`, Jest with `NODE_ENV=test`, `--runInBand --runTestsByPath` passed 500 tests across 40 non-DB suites matching `^(hubServiceAvailability|creditWiringFix.*|creditCashback.*|creditLegs|foodRetailCashback|jobCashback|oxsteedLogistics|warehouseCustodyRoutes|cartCheckout.*|marketplace.*|bonusTender|foodOrderLoop|pricingRegistry)\\.test\\.js$`. Uses local dependencies. A real Station posting race and provider behavior remain untested.
+
+## Batch 2 • merchant stock comparison
+
+[Staged router](../server/staging/wms/merchantStockRouter.js) and [read model](../server/services/warehouseIntegrations/merchantStock.js) provide a read-only comparison for one owner, business, product, variant and custody. The proposed relative path is `GET /:businessId/products/:productId/variants/:variantId/warehouse/:custodyId`. It is intentionally unmounted. No new migration or live role. Authentication, impersonation rejection, owner access, `products.view`, `warehouse.view` and country on file precede the query. The query checks the merchant grant, active site, SKU and both directions of the storefront link in the same snapshot. An invalid link fails without disclosing the target. A missing policy gives unknown eligibility.
+
+| Synthetic checkpoint | WMS at one site | Catalog for one variant | Listing for the whole product |
+| --- | --- | --- | --- |
+| Receive and put away two pallets | 4 eligible | Missing | Unpublished |
+| Enter 5 with 1 reserved in the catalog and run the existing publisher | 4 eligible | 4 free | 4 free |
+| Reserve then pick 1 via WMS | 4 on hand, 1 reserved, 3 eligible | 4 free | 4 free |
+| Ship that package via WMS | 3 on hand, 3 eligible | 4 free | 4 free |
+| New dispatch policy requires a lot unavailable on the receipts | 3 on hand, 0 eligible | 4 free | 4 free |
+
+The comparison exposes differences for investigation. It never synchronizes, reserves, quotes, sells or confirms QA. A match cannot prove the same units back all three records. Multiple variants, missing quantities, unit conversion, lot or serial requirements and unsupported checkout currency are explicit. Picked units are already reserved. No monetary conversion.
+
+- `bash scripts/test-wms-foundation.sh --merchant` passed 8/8 [socket-only PostgreSQL checks](../server/scripts/wmsMerchantStock.test.cjs). Staged WMS, real warehouse commands and the real catalog publisher use minimal upstream tables. The diagnostic runs under a disposable read-only connection. The fixture role is not a deployment grant template.
+- `cd server && NODE_ENV=test node_modules/.bin/jest --runInBand --runTestsByPath __tests__/merchantStockRouter.test.js` passed 8/8 using the real authorization middleware with synthetic authenticated sessions, scope lookups and DB rows. Verify runtime grants, query costs and the combined authorization boundary independently before mounting. Tests used local dependencies including Axios 1.20 in place of the manifest's 1.22 override.

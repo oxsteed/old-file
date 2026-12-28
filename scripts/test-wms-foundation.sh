@@ -22,11 +22,12 @@ case "${1:-}" in
       -f staging/wms/synthetic-client.sql -f staging/wms/client-billing.sql -f staging/wms/integrations.sql
     export WMS_INTEGRATION_NATIVE=1
     suite=scripts/wmsIntegrationLedger.test.cjs ;;
-  --client)
+  --client|--merchant)
     psql -X -q -v ON_ERROR_STOP=1 -h "$dir" -U synthetic -d postgres \
       -f staging/wms/synthetic-client.sql -f staging/wms/client-billing.sql
-    suite=scripts/wmsClient.test.cjs ;;
+    if [[ "$1" == "--merchant" ]]; then suite=scripts/wmsMerchantStock.test.cjs
+    else suite=scripts/wmsClient.test.cjs; fi ;;
   "") suite=scripts/wmsFoundation.test.cjs ;;
-  *) echo "usage: $0 [--outbound|--client|--integrations|--dock]" >&2; exit 2 ;;
+  *) echo "usage: $0 [--outbound|--client|--merchant|--integrations|--dock]" >&2; exit 2 ;;
 esac
 NODE_ENV=test WMS_TEST_SOCKET="$dir" node --test "$suite"
