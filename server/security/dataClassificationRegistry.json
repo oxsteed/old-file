@@ -9,18 +9,18 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1705,
-   "columns": 20913,
+   "tables": 1709,
+   "columns": 20926,
    "jsonbColumns": 553,
    "byClass": {
-    "O1": 14926,
+    "O1": 14933,
     "S1": 340,
     "S3": 4508,
-    "S2": 1139
+    "S2": 1145
    },
    "byProtection": {
-    "plaintext-justified": 14926,
-    "encrypted": 104,
+    "plaintext-justified": 14933,
+    "encrypted": 110,
     "plaintext-debt": 5613,
     "hashed": 267,
     "never-stored": 3
@@ -36720,6 +36720,18 @@
     "Row identifier or foreign key needed for joins and references; carries no user content."
    ]
   },
+  "public.credit_payout_bank_name_private": {
+   "bank_name_encrypted": [
+    "S2",
+    "encrypted",
+    "Staged exact bank display name, composite destination and owner AAD; source gates OFF"
+   ],
+   "destination_id": [
+    "O1",
+    "plaintext-justified",
+    "Operational FK to payout destination; no bank display/routing value"
+   ]
+  },
   "public.credit_payout_destinations": {
    "account_fingerprint": [
     "S1",
@@ -53470,6 +53482,33 @@
     "O1",
     "plaintext-justified",
     "Workflow status/enum needed for state machines and filtering; not user content."
+   ]
+  },
+  "public.guest_inbound_body_envelopes": {
+   "encryption_version": [
+    "O1",
+    "plaintext-justified",
+    "Operational envelope version."
+   ],
+   "message_encrypted": [
+    "S2",
+    "encrypted",
+    "Staged explicit messaging DEK exact nullable inbound body bound to session, client key, presence; original retained."
+   ],
+   "message_present": [
+    "O1",
+    "plaintext-justified",
+    "Authenticated operational nonnull marker retains legacy unread-count semantics, including empty string."
+   ],
+   "session_id": [
+    "O1",
+    "plaintext-justified",
+    "Existing immutable guest session FK for exact inbound body scope."
+   ],
+   "updated_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational shadow verification/rotation timestamp."
    ]
   },
   "public.guest_profile_chat_inbound": {
@@ -80130,6 +80169,23 @@
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
    ]
   },
+  "public.payout_method_display_private": {
+   "bank_name_encrypted": [
+    "S2",
+    "encrypted",
+    "Staged exact nullable legacy bank name, composite method and owner AAD; source gates OFF"
+   ],
+   "method_id": [
+    "O1",
+    "plaintext-justified",
+    "Operational FK to payout method; no account or routing value"
+   ],
+   "routing_number_last_four_encrypted": [
+    "S2",
+    "encrypted",
+    "Staged exact nullable legacy routing suffix, composite method and owner AAD; source gates OFF"
+   ]
+  },
   "public.payout_methods": {
    "account_holder_name": [
     "S3",
@@ -80299,6 +80355,23 @@
     "O1",
     "plaintext-justified",
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ]
+  },
+  "public.pending_registration_address_private": {
+   "address_line1_encrypted": [
+    "S2",
+    "encrypted",
+    "Staged exact private draft street value, typed null/string with UUID AAD; source gates OFF"
+   ],
+   "registration_id": [
+    "O1",
+    "plaintext-justified",
+    "Operational FK to exact draft UUID, inherits expiry and carries no address value"
+   ],
+   "zip_code_encrypted": [
+    "S2",
+    "encrypted",
+    "Staged exact private draft postal value, UUID AAD; source gates OFF"
    ]
   },
   "public.pending_registrations": {

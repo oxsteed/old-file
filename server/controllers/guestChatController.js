@@ -1,4 +1,5 @@
 const guestMessageEncryption = require('../security/guestProfileMessageEncryption');
+const inboundEncryption=require('../security/guestInboundBodyEncryption');
 const {resolveLegacyGuestReplay}=require('../services/guestInquiryReplay');
 const db = require('../db');
 const crypto = require('crypto');
@@ -190,15 +191,8 @@ async function createGuestSession(req, res, next) {
       sessionId = uuidv4();
 
       // Create guest session
-      const { rows: [session] } = await client.query(
-        `INSERT INTO guest_profile_chat_inbound
-         (id, helper_id, business_id, guest_name, guest_email, session_status, helper_response_deadline, guest_consent_monitoring, consent_requested_at, created_at, client_request_id)
-         VALUES ($1, $2, $3, $4, $5, 'waiting_for_helper', CURRENT_TIMESTAMP + INTERVAL '5 minutes', $6, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, $7)
-         ON CONFLICT (client_request_id)
-         WHERE client_request_id IS NOT NULL DO NOTHING
-         RETURNING *`,
-        [sessionId, resolvedHelperId, resolvedBusinessId, guestName, email, consentMonitoring, clientMessageId]
-      );
+      const { rows: [session] } = await inboundEncryption.insertInbound(client,'legacy',
+        [sessionId,resolvedHelperId,resolvedBusinessId,guestName,email,consentMonitoring,clientMessageId],{transactional:true});
 
       if (!session && clientMessageId) {
         ({sessionId,messageId}=await resolveRetry());
@@ -671,7 +665,8 @@ async function getSession(req, res, next) {
     // Explicit guest-facing column list: never leak internal columns
     // (ai_summary, helper_id, deadlines, token/code hashes, metadata).
     const strict = guestMessageEncryption.READ_GUEST_PROFILE_MESSAGES;
-    const inbound = strict ? "CASE WHEN message='' THEN ''::text ELSE NULL::text END AS message, (NULLIF(message,'') IS NOT NULL) AS has_legacy_body" : 'message';
+    const inboundStrict=inboundEncryption.READ_GUEST_INBOUND_BODY;
+    const inbound = inboundStrict ? inboundEncryption.projection('',true) : strict ? "CASE WHEN message='' THEN ''::text ELSE NULL::text END AS message, (NULLIF(message,'') IS NOT NULL) AS has_legacy_body" : 'message';
     const { rows: [session] } = await db.query(
       `SELECT id, guest_name, guest_email, session_status, ${inbound},
               verification_status, created_at
@@ -683,7 +678,7 @@ async function getSession(req, res, next) {
       throw new AppError('Session not found', 404, 'not_found');
     }
 
-    if (strict && session.has_legacy_body) throw guestMessageEncryption.fail('guest_legacy_inbound_body_unavailable');
+    if (strict && !inboundStrict && session.has_legacy_body) throw guestMessageEncryption.fail('guest_legacy_inbound_body_unavailable');
     if (strict) delete session.has_legacy_body;
     const fields = ['id','sender_type','sender_name','message','created_at'];
     const { rows } = await db.query(
@@ -695,7 +690,7 @@ async function getSession(req, res, next) {
     );
 
     res.json({
-      session,
+      session:inboundEncryption.present(session,sessionId,inboundStrict),
       messages: guestMessageEncryption.presentRows(rows,fields,sessionId,strict)
     });
   } catch (err) {

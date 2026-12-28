@@ -1,3 +1,5 @@
+const payoutDisplayActivation = require('../security/legacyPayoutDisplayActivation');
+const payoutDisplayCrypto = require('../security/legacyPayoutDisplayEncryption');
 const pool = require('../db');
 const logger = require('../utils/logger');
 const { sendError, sendValidationError } = require('../utils/apiError');
@@ -254,6 +256,7 @@ class PayoutController {
         const workingPrimary = existingPrimary
           && ['verified', 'active'].includes(String(existingPrimary.status));
         const makePrimary = !workingPrimary;
+        const displayKeys=payoutDisplayActivation.dualWrite?payoutDisplayCrypto.prepareKeys():null;
         if (makePrimary) {
           await client.query(
             `UPDATE payout_methods SET is_primary = FALSE
@@ -281,6 +284,10 @@ class PayoutController {
           stripeAccountId,
           makePrimary,
         ]);
+        if(displayKeys){
+          const row=result.rows[0];
+          await payoutDisplayCrypto.persistNew(client,{id:row.id,helper_id:row.helper_id,bank_name:row.bank_name,routing_number_last_four:row.routing_number_last_four},helper_id,displayKeys);
+        }
         await client.query('COMMIT');
       } catch (txErr) {
         await client.query('ROLLBACK');

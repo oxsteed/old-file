@@ -6,6 +6,7 @@
  */
 
 const pool = require('../db');
+const inboundEncryption=require('../security/guestInboundBodyEncryption');
 const guestProfileVerify = require('./guestProfileChatVerification');
 const memberScope = require('./businessMemberScope');
 const { businessHelperPartySql, businessMessageScopeSql } = memberScope;
@@ -117,7 +118,7 @@ async function assertGuestInquiryAccess(userId, guestSessionId, action = 'view',
   // optional transaction path pins the exact same checks to the locked
   // current parent and resolves permissions without the ordinary cache.
   const lookup = client.query(
-    'SELECT g.* FROM guest_profile_chat_inbound g WHERE g.id = $1' + (lock ? ' FOR UPDATE' : ''),
+    (inboundEncryption.READ_GUEST_INBOUND_BODY ? 'SELECT g.id,g.helper_id,g.business_id,g.guest_name,g.guest_email,g.guest_id,g.claimed_user_id,g.guest_verified_at,g.verification_status,g.session_status FROM guest_profile_chat_inbound g WHERE g.id = $1' : 'SELECT g.* FROM guest_profile_chat_inbound g WHERE g.id = $1') + (lock ? ' FOR UPDATE' : ''),
     [guestSessionId],
   );
   const { rows } = client === pool ? await lookup.catch(() => ({ rows: [] })) : await lookup;
