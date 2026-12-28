@@ -6718,6 +6718,7 @@
     "verificationNotePlaceholder": "Was Sie geprüft haben (optional)"
   },
   "activity": {
+    "messageNotificationSearchLimited": "Die Textsuche in Nachrichtenbenachrichtigungen ist vorübergehend nicht verfügbar. Ergebnisse anderer Aktivitäten werden angezeigt.",
     "title": "Aktivität",
     "liveHistory": "Live-Verlauf",
     "description": "Ein Ort für Gebote, Bestellungen, Buchungen, Nachrichten, Supportfälle und Direktzahlungsbelege, damit Nachweise und Verlauf nie verschwinden.",

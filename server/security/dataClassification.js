@@ -166,6 +166,9 @@ const OVERRIDES = {
   'public.oxsteed_credit_dispute_evidence.encrypted_storage_key': ['O1', 'plaintext-justified', 'Opaque random pointer to authenticated dispute evidence ciphertext; not a bearer URL or user filename; scoped authorized download only.'],
   'public.oxsteed_credit_dispute_evidence.encrypted_payload_format': ['O1', 'plaintext-justified', 'Fixed authenticated payload format identifier; carries no user content.'],
   'public.oxsteed_credit_dispute_evidence.encrypted_at': ['O1', 'plaintext-justified', 'Operational encrypted shadow creation timestamp needed for lifecycle verification.'],
+  'public.access_request_attachments.encrypted_storage_key': ['O1', 'plaintext-justified', 'Opaque random ciphertext pointer; never a bearer URL or user filename; existing reviewer authorization required.'],
+  'public.access_request_attachments.encrypted_payload_format': ['O1', 'plaintext-justified', 'Fixed authenticated payload format; no user content.'],
+  'public.access_request_attachments.encrypted_at': ['O1', 'plaintext-justified', 'Operational encrypted shadow creation timestamp for lifecycle and verification.'],
   // Job creation retries store a digest of submitted intent and attachment
   // hashes, not raw job content or a usable credential. Treat the derived
   // personal fingerprint as hashed S3; authentication and actor-scoped UUID
@@ -281,6 +284,11 @@ const OVERRIDES = {
   'public.email_digest_snapshot_envelopes.body_encrypted': ['S2', 'encrypted', 'Staged explicit messaging DEK v2 exact nullable body snapshot; same row/recipient/type/key scope but distinct field AAD. Original body remains plaintext debt.'],
   'public.email_digest_snapshot_envelopes.encryption_version': ['O1', 'plaintext-justified', 'Operational envelope version; no user content.'],
   'public.email_digest_snapshot_envelopes.updated_at': ['O1', 'plaintext-justified', 'Operational envelope lifecycle timestamp for verification/rotation.'],
+  'public.new_message_notification_envelopes.notification_id': ['O1', 'plaintext-justified', 'Immutable notification identity/FK for authenticated per-field display snapshots.'],
+  'public.new_message_notification_envelopes.title_encrypted': ['S2', 'encrypted', 'Staged v2 explicit messaging DEK localized title for exact new_message notification row, recipient, type and nullable delivery key, field-bound. Original title remains debt.'],
+  'public.new_message_notification_envelopes.body_encrypted': ['S2', 'encrypted', 'Staged v2 explicit messaging DEK localized body for exact new_message notification row, recipient, type and nullable delivery key, field-bound. Original body remains debt.'],
+  'public.new_message_notification_envelopes.encryption_version': ['O1', 'plaintext-justified', 'Operational envelope version; no user content.'],
+  'public.new_message_notification_envelopes.updated_at': ['O1', 'plaintext-justified', 'Operational envelope rotation/verification timestamp.'],
   // Booking/chat/contact slice (D-2860..D-2862): shown once at
   // issuance/replacement/renewal/delivery or replaced by authenticated
   // access; writers store only the v1 hash, legacy plaintext dual-reads

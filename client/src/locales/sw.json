@@ -6607,6 +6607,7 @@
     "verificationNotePlaceholder": "Ulichokikagua (hiari)"
   },
   "activity": {
+    "messageNotificationSearchLimited": "Utafutaji wa maandishi katika arifa za ujumbe haupatikani kwa muda. Matokeo ya shughuli nyingine yanaonyeshwa.",
     "title": "Shughuli",
     "liveHistory": "Historia ya moja kwa moja",
     "description": "Mahali pamoja kwa zabuni, oda, uhifadhi, ujumbe, kesi za msaada, na risiti za malipo ya moja kwa moja ili ushahidi na historia visipotee kamwe.",

@@ -10186,6 +10186,7 @@
     }
   },
   "activity": {
+    "messageNotificationSearchLimited": "La búsqueda de texto en las notificaciones de mensajes no está disponible temporalmente. Se muestran los resultados de otras actividades.",
     "title": "Actividad",
     "liveHistory": "Historial en vivo",
     "description": "Un solo lugar para ofertas, pedidos, reservas, mensajes, casos de soporte y comprobantes de pagos directos, para que las pruebas y el historial no desaparezcan.",

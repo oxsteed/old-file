@@ -6718,6 +6718,7 @@
     "verificationNotePlaceholder": "O que você verificou (opcional)"
   },
   "activity": {
+    "messageNotificationSearchLimited": "A pesquisa de texto nas notificações de mensagens está temporariamente indisponível. São exibidos os resultados de outras atividades.",
     "title": "Atividade",
     "liveHistory": "Histórico ao vivo",
     "description": "Um só lugar para lances, pedidos, reservas, mensagens, casos de suporte e recibos de pagamento direto, para que provas e histórico nunca desapareçam.",

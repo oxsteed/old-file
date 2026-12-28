@@ -6718,6 +6718,7 @@
     "verificationNotePlaceholder": "Neyi kontrol ettiniz (isteğe bağlı)"
   },
   "activity": {
+    "messageNotificationSearchLimited": "Mesaj bildirimlerinde metin araması geçici olarak kullanılamıyor. Diğer etkinliklerin sonuçları gösteriliyor.",
     "title": "Etkinlik",
     "liveHistory": "Canlı Geçmiş",
     "description": "Teklifler, siparişler, rezervasyonlar, mesajlar, destek talepleri ve doğrudan ödeme makbuzları tek bir yerde, böylece kanıt ve geçmiş asla kaybolmaz.",

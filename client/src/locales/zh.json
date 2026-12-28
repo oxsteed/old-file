@@ -6718,6 +6718,7 @@
     "verificationNotePlaceholder": "您核查的内容（可选）"
   },
   "activity": {
+    "messageNotificationSearchLimited": "消息通知的文本搜索暂时不可用。当前显示其他活动的搜索结果。",
     "title": "动态",
     "liveHistory": "实时记录",
     "description": "竞标、订单、预订、消息、支持案件和直接付款收据集中一处，让证明和记录永不丢失。",

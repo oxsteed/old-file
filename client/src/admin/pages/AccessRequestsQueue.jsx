@@ -3,10 +3,11 @@
 // server decides authority on every call (scoped queue, 404 resource
 // hiding, self-review ban, version + evidence checks); this page only
 // renders what it is given and sends the version it rendered.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import { accessAPI } from '../../api/access';
+import { currentAuthEpoch, isCurrentAuthEpoch } from '../../api/authSessionEpoch';
 import { adminListProvisioningRequests, adminDecideProvisioningRequest, adminClaimProvisioningRequest, adminTransferProvisioningRequest, adminEscalateProvisioningRequest, adminListProvisioningReviewers, adminGetProvisioningRequest, adminLinkProvisioningDuplicate, adminUnlinkProvisioningDuplicate, adminEditProvisioningDecisionNote, adminSaveProvisioningPrivateNote, adminGetProvisioningDisclosurePreview, adminGetProvisioningRetention, adminHandoffProvisioningRequest, adminSetProvisioningManifest, adminReportProvisioningIssuance, adminVerifyProvisioningActivation, adminAcknowledgeProvisioningRequest, adminFileProvisioningException, adminResolveProvisioningException, adminListProvisioningExceptions } from '../../api/signupProvisioning';
 
 const NS = 'common';
@@ -95,7 +96,7 @@ function formatAnswer(value) {
   return value === undefined || value === null ? '' : String(value);
 }
 
-function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, onDraftChange }) {
+export function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, onDraftChange }) {
   const req = data.request;
   // D-1051 (Group 17 slice 5, 873): the decide draft lives in the
   // parent keyed by request id, so a reload that remounts this panel
@@ -147,6 +148,8 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
   // D-1040 (Group 17 slice 3, 862): which attachment download is in
   // flight, so the button shows its own busy state.
   const [downloadBusy, setDownloadBusy] = useState(null);
+  const attachmentRequest = useRef(null);
+  useLayoutEffect(() => () => { attachmentRequest.current?.abort(); attachmentRequest.current = null; }, [req.id,req.version]);
   // 740 (D-783): retained scope — datasets/entities from the prior
   // audience the reviewer explicitly keeps. Both start empty: nothing
   // is retained by default, retention is a deliberate check.
@@ -339,18 +342,40 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
   // D-1040 (Group 17 slice 3, 862): download a supporting file through
   // its signed URL. The storage key never reaches this page.
   const downloadAttachment = async (attachment) => {
-    if (downloadBusy) return;
+    if (attachmentRequest.current || downloadBusy) return;
+    const controller=new AbortController();
+    const epoch=currentAuthEpoch();
+    attachmentRequest.current=controller;
+    const current=()=>attachmentRequest.current===controller&&!controller.signal.aborted&&isCurrentAuthEpoch(epoch);
     setDownloadBusy(attachment.id);
     try {
-      const d = await accessAPI.reviewAttachmentDownload(req.id, attachment.id);
-      if (d?.downloadUrl) window.open(d.downloadUrl, '_blank', 'noopener');
+      const d=await accessAPI.reviewAttachmentDownload(req.id,attachment.id,controller.signal);
+      if(!current())return;
+      if(d?.downloadAuthenticated===true && d.downloadUrl===null) {
+        if(!Number.isSafeInteger(d.sizeBytes)||d.sizeBytes<1||d.sizeBytes>10*1024*1024)throw Error('invalid attachment');
+        const blob=await accessAPI.reviewAttachmentContent(req.id,attachment.id,controller.signal);
+        if(!current())return;
+        if(!(blob instanceof Blob)||blob.size!==d.sizeBytes)throw Error('invalid attachment');
+        const url=URL.createObjectURL(blob);
+        try{
+          const link=document.createElement('a');
+          link.href=url;link.download=String(d.fileName||'attachment').replace(/[^A-Za-z0-9._-]/g,'_');
+          document.body.appendChild(link);
+          try{link.click();}finally{link.remove();}
+        }finally{setTimeout(()=>URL.revokeObjectURL(url),0);}
+      } else if(d?.downloadUrl)window.open(d.downloadUrl,'_blank','noopener');
+      else throw Error('attachment unavailable');
     } catch (err) {
+      if(!current())return;
       const code = errorCode(err);
       toast.error(t(code === 'attachment_restricted'
         ? 'progressiveAccess.admin.attachments.restrictedDownload'
         : 'progressiveAccess.errors.generic', { ns: NS }));
     } finally {
-      setDownloadBusy(null);
+      if(attachmentRequest.current===controller){
+        attachmentRequest.current=null;
+        setDownloadBusy(null);
+      }
     }
   };
 

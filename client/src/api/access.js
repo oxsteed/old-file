@@ -54,7 +54,8 @@ export const accessAPI = {
   // duplicate linking on an access case.
   reviewLinkDuplicate: (id, body, key) => api.post(`/admin/access-requests/${encodeURIComponent(id)}/link-duplicate`, body, withKey(key)).then((r) => r.data),
   reviewUnlinkDuplicate: (id, body, key) => api.post(`/admin/access-requests/${encodeURIComponent(id)}/unlink-duplicate`, body, withKey(key)).then((r) => r.data),
-  reviewAttachmentDownload: (id, attachmentId) => api.get(`/admin/access-requests/${encodeURIComponent(id)}/attachments/${encodeURIComponent(attachmentId)}/download`).then((r) => r.data),
+  reviewAttachmentDownload: (id, attachmentId, signal) => api.get(`/admin/access-requests/${encodeURIComponent(id)}/attachments/${encodeURIComponent(attachmentId)}/download`, {signal}).then((r) => r.data),
+  reviewAttachmentContent: (id, attachmentId, signal) => api.get(`/admin/access-requests/${encodeURIComponent(id)}/attachments/${encodeURIComponent(attachmentId)}/download`, {signal,params:{content:1},responseType:'blob'}).then(r=>r.data),
   // D-1044/D-1047 (Group 17 slice 4): question templates for a
   // capability, and reminding the applicant a case waits on information.
   reviewQuestionTemplates: (capability) => api.get('/admin/access-requests/question-templates', { params: { capability } }).then((r) => r.data),

@@ -1,4 +1,5 @@
 'use strict';
+const notificationEncryption=require('../security/newMessageNotificationEncryption');
 const {userContactRead:contactRead}=require('../security/userContactRead');
 
 
@@ -341,9 +342,13 @@ function publicHomeErrorCode(err) {
 
 async function loadActivitySource(key, loader) {
   try {
+    const loaded=await loader();
+    if(key==='notifications' && loaded?.errorCode===notificationEncryption.SEARCH_LIMITATION && Array.isArray(loaded.partialEvents)){
+      return {key,data:loaded.partialEvents,status:'degraded',errorCode:loaded.errorCode};
+    }
     return {
       key,
-      data: await loader(),
+      data: loaded,
       status: 'ok',
       errorCode: null,
     };
@@ -1301,8 +1306,7 @@ async function queryActivityNotifications(userId, limit, user = null) {
   const { rows } = await pool.query(
     `SELECT id,
             type,
-            title,
-            body,
+            ${notificationEncryption.contentProjection()},
             data,
             COALESCE(action_url, data->>'action_url') AS action_url,
             is_read,
@@ -1314,7 +1318,8 @@ async function queryActivityNotifications(userId, limit, user = null) {
     [userId, limit]
   );
 
-  return rows.map((row) => {
+  return rows.map((raw) => {
+    const row=notificationEncryption.present(raw,userId);
     const type = activityTypeFromNotification(row.type);
     return {
       id: `notification-${row.id}`,
@@ -1609,19 +1614,25 @@ function compareActivityEvents(a, b) {
 async function pagedActivityNotifications(userId, limit, cursor, q, user = null) {
   const params = [userId];
   const keyset = activityKeyset(params, cursor, { timeExpr: 'n.created_at', idExpr: 'n.id', source: 'notification' });
-  const search = activitySearch(params, q, ['n.title', 'n.body']);
+  const searchLimited=notificationEncryption.READ_NEW_MESSAGE_NOTIFICATIONS && Boolean(q);
+  // Preserve exact non-message SQL text matching and independent source
+  // pagination. Never query target plaintext strings in strict search.
+  const search = activitySearch(params, q, searchLimited
+    ? ["CASE WHEN n.type<>'new_message' THEN n.title END", "CASE WHEN n.type<>'new_message' THEN n.body END"]
+    : ['n.title', 'n.body']);
   params.push(limit);
   const { rows } = await pool.query(
-    `SELECT n.id, n.type, n.title, n.body,
+    `SELECT n.id, n.type, ${notificationEncryption.contentProjection('n')},
             COALESCE(n.action_url, n.data->>'action_url') AS action_url,
             n.is_read, n.created_at, n.created_at::text AS cursor_at
        FROM notifications n
-      WHERE n.user_id = $1${keyset}${search}
+      WHERE n.user_id = $1${keyset}${searchLimited ? " AND n.type<>'new_message'" : ""}${search}
       ORDER BY n.created_at DESC, n.id::text DESC
       LIMIT $${params.length}`,
     params,
   );
-  return rows.map((row) => {
+  const events=rows.map((raw) => {
+    const row=notificationEncryption.present(raw,userId);
     const type = activityTypeFromNotification(row.type);
     return {
       id: `notification-${row.id}`, source: 'notification', sourceId: String(row.id), type,
@@ -1637,6 +1648,7 @@ async function pagedActivityNotifications(userId, limit, cursor, q, user = null)
       canMarkRead: true, canDelete: true,
     };
   });
+  return searchLimited ? { partialEvents:events, errorCode:notificationEncryption.SEARCH_LIMITATION } : events;
 }
 
 async function pagedActivityBids(userId, limit, cursor, q) {
@@ -1875,7 +1887,7 @@ async function getActivityFeedPaged(req, res, next) {
     const sources = await Promise.all(keys.map((key) => loadActivitySource(key, loaders[key])));
     const merged = sources.flatMap((s) => s.data).sort(compareActivityEvents);
     const page = merged.slice(0, limit);
-    const degraded = sources.some((s) => s.status !== 'ok');
+    const degraded = sources.some((s) => s.status !== 'ok' && s.errorCode!==notificationEncryption.SEARCH_LIMITATION);
     // A degraded source could hide rows, so never claim the end of the feed
     // while one failed; offer the cursor of the last shown row instead.
     const hasMore = merged.length > limit || (degraded && page.length > 0);
