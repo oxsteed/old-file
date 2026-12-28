@@ -1414,6 +1414,11 @@
     "contactHint": true,
     "wildcardHint": false
   },
+  "security/emailDigestSnapshotEncryption.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
   "security/legacyUserBackgroundArchive.js": {
     "status": "not-contact-reader",
     "contactHint": false,
@@ -1423,6 +1428,11 @@
     "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
+  },
+  "security/messageNotificationOutboxEncryption.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
   },
   "security/primaryMessageContentEncryption.js": {
     "status": "not-contact-reader",
@@ -2355,6 +2365,11 @@
     "wildcardHint": false
   },
   "services/mediaSafetyPolicy.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/messageNotificationAccess.js": {
     "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false

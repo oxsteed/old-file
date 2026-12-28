@@ -22,6 +22,8 @@ jest.mock('../services/chatThreadAccess', () => {
   const CONV = '00000000-0000-4000-8000-000000000e03';
   const conv = { id: CONV, customer_id: CUSTOMER, helper_id: HELPER, business_id: null };
   return {
+    // Keep the shared SQL predicate real; only route membership calls are stubbed.
+    conversationParticipantSql: jest.requireActual('../services/chatThreadAccess').conversationParticipantSql,
     assertConversationParticipant: jest.fn(async (userId) => (userId ? conv : null)),
     assertGuestInquiryAccess: jest.fn(async () => ({ id: 'gs1', helper_id: HELPER, business_id: null, guest_name: 'G', guest_email: 'g@x.com' })),
     assertBusinessAccess: jest.fn(async () => ({ id: 'b1', user_id: HELPER, business_name: 'Biz' })),

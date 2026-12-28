@@ -4,6 +4,7 @@
 // Only the candidate can accept. A conditional offer (background check)
 // can be accepted, but the hire is final only once the check is clear.
 
+const compensation = require('../../security/careerOfferCompensation');
 const { AppError } = require('../../middleware/errorHandler');
 const { COMPENSATION_PERIODS, TEAM_ROLES } = require('../careerCatalog');
 const { FieldErrors, text, money } = require('./validation');
@@ -114,7 +115,7 @@ function parseOffer(body, app, { settings = null } = {}) {
 
 async function loadOfferForUpdate(db, offerId) {
   if (!/^\d+$/.test(String(offerId))) throw new AppError('Offer not found', 404, 'not_found');
-  const { rows: [offer] } = await db.query('SELECT * FROM career_offers WHERE id = $1 FOR UPDATE', [offerId]);
+  const { rows: [offer] } = await db.query(compensation.mode.strictRead ? `SELECT ${compensation.readProjection('of')} FROM career_offers of ${compensation.join('of')} WHERE of.id=$1 FOR UPDATE OF of` : 'SELECT * FROM career_offers WHERE id = $1 FOR UPDATE', [offerId]);
   if (!offer) throw new AppError('Offer not found', 404, 'not_found');
   return offer;
 }
@@ -138,6 +139,7 @@ async function createOffer(db, { app, access, actor, body, settings }) {
   // The old rule (v.aboveRange && !access?.canApproveAboveRange) let a
   // brand manager write and instantly approve their own above-range offer.
   const needsApproval = v.aboveRange;
+  compensation.mode.preflight();
   let offer;
   try {
     ({ rows: [offer] } = await db.query(
@@ -146,7 +148,7 @@ async function createOffer(db, { app, access, actor, body, settings }) {
          status, created_by, location_id, job_role_code, pay_cents, pay_period, outside_posted_range_reason,
          first_shift, conditions, employer_model, above_range, above_range_approved_by, above_range_approved_at, is_conditional
        ) VALUES ($1,$2,$3,$4,$5,$6, NOW() + make_interval(days => $7::int), $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)
-       RETURNING *`,
+       RETURNING ${compensation.mode.returning}`,
       [
         app.id, v.title, app.opening_currency || 'USD', v.payCents / 100, v.payPeriod, v.startDate, v.expiresInDays, v.teamRole,
         needsApproval ? 'awaiting_approval' : 'pending', actor.id, v.locationId, v.jobRoleCode, v.payCents, v.payPeriod, v.outsideReason,
@@ -158,6 +160,8 @@ async function createOffer(db, { app, access, actor, body, settings }) {
     if (err.code === '23505') throw new AppError('This application already has a live offer', 409, 'offer_exists');
     throw err;
   }
+  await compensation.writeActual(db, offer.id, app.id);
+  offer = await compensation.readAfter(db, offer);
   if (app.stage !== 'offer') {
     await db.query(`UPDATE career_applications SET stage = 'offer', updated_at = NOW() WHERE id = $1`, [app.id]);
   }
@@ -241,12 +245,14 @@ async function approveAboveRange(db, { offer, app, access, actor }) {
   if (String(actor.id) === String(offer.created_by) && !(await isSoleApprover(db, app, actor))) {
     throw new AppError('The approver must be different from the person who made the offer', 403, 'approval_self_forbidden');
   }
-  const { rows: [updated] } = await db.query(
+  await compensation.validateLockedPrior(db, offer.id, offer.application_id);
+  const { rows: [updatedRow] } = await db.query(
     `UPDATE career_offers SET status = 'pending', above_range_approved_by = $2, above_range_approved_at = NOW(),
             expires_at = GREATEST(expires_at, NOW() + INTERVAL '1 day')
-      WHERE id = $1 RETURNING *`,
+      WHERE id = $1 RETURNING ${compensation.mode.returning}`,
     [offer.id, actor.id]
   );
+  const updated = await compensation.readAfter(db, updatedRow);
   await recordEvent(db, { applicationId: app.id, actorId: actor.id, from: app.stage, to: app.stage, metadata: { offer_id: offer.id, above_range_approved: true } });
   await notifyOfferMade(db, app, updated);
   return updated;
@@ -256,10 +262,12 @@ async function withdrawOffer(db, { offer, app, actor, reason = 'employer_withdre
   if (!['pending', 'awaiting_approval'].includes(offer.status) && !(offer.status === 'accepted' && app.stage === 'offer')) {
     throw new AppError('This offer can no longer be withdrawn', 409, 'invalid_transition');
   }
-  const { rows: [updated] } = await db.query(
-    `UPDATE career_offers SET status = 'withdrawn', decided_at = NOW(), withdrawn_reason = $2 WHERE id = $1 RETURNING *`,
+  await compensation.validateLockedPrior(db, offer.id, offer.application_id);
+  const { rows: [updatedRow] } = await db.query(
+    `UPDATE career_offers SET status = 'withdrawn', decided_at = NOW(), withdrawn_reason = $2 WHERE id = $1 RETURNING ${compensation.mode.returning}`,
     [offer.id, String(reason).slice(0, 80)]
   );
+  const updated = await compensation.readAfter(db, updatedRow);
   await db.query(
     `UPDATE career_background_checks SET status = 'cancelled', updated_at = NOW()
       WHERE offer_id = $1 AND status IN ('invited','consented','pending')`,
@@ -299,7 +307,7 @@ async function backgroundCheckClear(db, offerId) {
  */
 async function decideOffer(db, { offerId, user, decision, startRun }) {
   if (!['accept', 'decline'].includes(decision)) throw new AppError('Validation failed', 400, 'validation_failed', { decision: 'accept or decline' });
-  const offer = await loadOfferForUpdate(db, offerId);
+  let offer = await loadOfferForUpdate(db, offerId);
   const { rows: [app] } = await db.query(
     `SELECT a.*, o.title AS opening_title, o.employer_type, o.business_id, o.created_by AS opening_created_by,
             o.location_ids AS opening_location_ids, o.timezone AS opening_timezone,
@@ -311,6 +319,8 @@ async function decideOffer(db, { offerId, user, decision, startRun }) {
   );
   // 404, not 403: an offer that isn't yours doesn't exist for you.
   if (!app || !app.user_id || app.user_id !== user.id) throw new AppError('Offer not found', 404, 'not_found');
+  await compensation.validateLockedPrior(db, offer.id, offer.application_id);
+  offer = compensation.mode.hydrate(offer);
   if (offer.status !== 'pending') throw new AppError('This offer is no longer open', 409, 'offer_not_pending');
   if (offer.expires_at && new Date(offer.expires_at) <= new Date()) {
     await db.query(`UPDATE career_offers SET status = 'expired', decided_at = NOW() WHERE id = $1`, [offer.id]);
@@ -319,7 +329,8 @@ async function decideOffer(db, { offerId, user, decision, startRun }) {
   if (app.stage !== 'offer') throw new AppError('This application is not at the offer stage', 409, 'invalid_transition');
 
   if (decision === 'decline') {
-    const { rows: [updated] } = await db.query(`UPDATE career_offers SET status = 'declined', decided_at = NOW() WHERE id = $1 RETURNING *`, [offer.id]);
+    const { rows: [updatedRow] } = await db.query(`UPDATE career_offers SET status = 'declined', decided_at = NOW() WHERE id = $1 RETURNING ${compensation.mode.returning}`, [offer.id]);
+    const updated = await compensation.readAfter(db, updatedRow);
     await db.query(`UPDATE career_applications SET stage = 'offer_declined', updated_at = NOW() WHERE id = $1`, [app.id]);
     await recordEvent(db, { applicationId: app.id, actorId: user.id, from: 'offer', to: 'offer_declined', metadata: { offer_id: offer.id } });
     await stampDecision(db, app.id, { decidedBy: user.id });
@@ -335,10 +346,12 @@ async function decideOffer(db, { offerId, user, decision, startRun }) {
   if (!(await isIdentityVerified(db, user.id))) {
     throw new AppError('Verify your identity before accepting this offer', 403, 'identity_verification_required');
   }
-  const { rows: [updated] } = await db.query(
-    `UPDATE career_offers SET status = 'accepted', decided_at = NOW(), accepted_terms_snapshot = $2 WHERE id = $1 RETURNING *`,
+  const { rows: [updatedRow] } = await db.query(
+    `UPDATE career_offers SET status = 'accepted', decided_at = NOW(), accepted_terms_snapshot = $2 WHERE id = $1 RETURNING ${compensation.mode.returning}`,
     [offer.id, JSON.stringify(termsSnapshot(offer, app))]
   );
+  await compensation.writeActual(db, offer.id, offer.application_id);
+  const updated = await compensation.readAfter(db, updatedRow);
   await recordEvent(db, { applicationId: app.id, actorId: user.id, from: 'offer', to: 'offer', metadata: { offer_id: offer.id, accepted: true } });
   const conditional = (offer.conditions || []).includes('background_check');
   if (conditional && !(await backgroundCheckClear(db, offer.id))) {
@@ -425,12 +438,12 @@ async function sweepOffers(db) {
 
 async function offerForCandidate(db, { offerId, userId }) {
   if (!/^\d+$/.test(String(offerId))) throw new AppError('Offer not found', 404, 'not_found');
-  const { rows: [row] } = await db.query(
-    `SELECT of.*, a.user_id, a.stage AS application_stage, o.title AS opening_title, o.employer_type,
+  const { rows: [offerRow] } = await db.query(
+    `SELECT ${compensation.mode.columns('of')}, a.user_id, a.stage AS application_stage, o.title AS opening_title, o.employer_type,
             CASE WHEN o.employer_type = 'platform' THEN 'OxSteed' ELSE b.business_name END AS employer_name,
             l.name AS location_name, o.timezone,
             (SELECT status FROM career_background_checks c WHERE c.offer_id = of.id AND c.status <> 'cancelled' ORDER BY c.id DESC LIMIT 1) AS background_check_status
-       FROM career_offers of
+       FROM career_offers of ${compensation.mode.join('of')}
        JOIN career_applications a ON a.id = of.application_id
        JOIN career_openings o ON o.id = a.opening_id
        LEFT JOIN businesses b ON b.id = o.business_id
@@ -438,7 +451,8 @@ async function offerForCandidate(db, { offerId, userId }) {
       WHERE of.id = $1 AND a.user_id = $2 AND of.status <> 'awaiting_approval'`,
     [offerId, userId]
   );
-  if (!row) throw new AppError('Offer not found', 404, 'not_found');
+  if (!offerRow) throw new AppError('Offer not found', 404, 'not_found');
+  const row = compensation.mode.hydrate(offerRow);
   delete row.created_by; delete row.above_range_approved_by; delete row.outside_posted_range_reason;
   return row;
 }
