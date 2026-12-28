@@ -112,7 +112,23 @@ test('explicit dormant source references remain enumerated, no application sidec
   if(/\buser_legacy_background_identity\b/.test(source))sidecarReferences.push(rel);
  }}
  walk(root);
- expect(sourceReferences.sort()).toEqual(['security/dataClassification.js','security/legacyUserBackgroundArchive.js','services/careers/backgroundChecks.js']);
+ // The generation sidecar has a separate SERIAL background_checks FK with the
+ // same identifier as the legacy users column. Enumerate it without relaxing
+ // the exact scan, and fence its use to the successor-index SQL only.
+ expect(sourceReferences.sort()).toEqual(['security/backgroundCandidateSuccessor.js','security/dataClassification.js','security/legacyUserBackgroundArchive.js','services/careers/backgroundChecks.js']);
+ const successor=fs.readFileSync(path.join(root,'security/backgroundCandidateSuccessor.js'),'utf8');
+ expect(successor.split('\n').filter(line=>/\bbackground_check_id\b/.test(line)).map(line=>line.trim())).toEqual([
+  's.background_check_id::text AS successor_background_check_id,s.owner_user_id::text AS successor_owner_user_id,',
+  "AND pg_catalog.pg_get_indexdef(i.indexrelid,1,true)='background_check_id') AS sidecar_pk,",
+  'LEFT JOIN public.background_candidate_successor_indexes s ON s.background_check_id=b.id',
+  'LEFT JOIN public.background_candidate_successor_indexes s ON s.background_check_id=b.id WHERE b.id=$1::int FOR UPDATE OF b`,[row.id]);',
+  '(background_check_id,owner_user_id,generation_id,checkr_candidate_id_blind_index) VALUES($1,$2,$3,$4) ON CONFLICT(background_check_id) DO NOTHING`,'
+ ]);
+ expect(successor.split('\n').filter(line=>/\bpublic\.users\b/.test(line)).map(line=>line.trim())).toEqual([
+  'EXISTS(SELECT 1 FROM public.users u WHERE u.id=b.user_id) AS owner_exists,',
+  "AND confrelid='public.users'::regclass AND contype='f' AND convalidated AND confdeltype='c'"
+ ]);
+ expect(successor).not.toMatch(/\bbackground_check_report_id\b/);
  expect(sidecarReferences.sort()).toEqual(['security/dataClassification.js','security/encryptedColumns.js','security/legacyUserBackgroundArchive.js']);
  for(const field of FIELDS){
   expect(classifyColumn('public.users',field,'varchar').protection).toBe('plaintext-debt');
