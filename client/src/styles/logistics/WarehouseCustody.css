@@ -1,0 +1,62 @@
+.wms { overflow-wrap: anywhere; }
+.wms .wms-panel, .wms .wms-line { min-inline-size: 0; padding: 0; margin: 0; border: 0; }
+.wms .wms-line, .wms .wms-record, .wms .wms-form { display: grid; gap: .85rem; min-width: 0; border: 1px solid var(--logistics-border); border-radius: var(--logistics-radius); padding: 1rem; }
+.wms .wms-line legend { font-weight: 650; padding-inline: .4rem; }
+.wms .wms-grid, .wms .wms-counts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%,13rem),1fr)); gap: .85rem; min-width: 0; }
+.wms .wms-field { min-width: 0; display: grid; gap: .35rem; font-weight: 600; }
+.wms .wms-field :is(select,input) { width: 100%; max-width: 100%; min-width: 0; font-size: 1rem; font-weight: normal; border: 1px solid var(--logistics-border); padding-inline: .6rem; }
+.wms .wms-form button, .wms .wms-line button { justify-self: start; }
+.wms button { min-height: 44px; max-width: 100%; white-space: normal; }
+.wms .wms-check, .wms .wms-row { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; min-height: 44px; }
+.wms .wms-check input { width: 1.25rem; height: 1.25rem; }
+.wms .wms-row { justify-content: space-between; }
+.wms .wms-badge { font-size: .9rem; font-weight: 600; background: var(--logistics-info-bg); color: var(--logistics-info-fg); padding: .35rem .75rem; border-radius: var(--logistics-radius); }
+.wms .wms-stock { background: var(--logistics-ok-bg); color: var(--logistics-ok-fg); }
+.wms .wms-quarantine { background: var(--logistics-error-bg); color: var(--logistics-error-fg); }
+.wms .wms-counts { grid-template-columns: repeat(4,minmax(0,1fr)); margin: .75rem 0 0; }
+.wms .wms-counts dt { color: var(--logistics-muted); font-size: .88rem; }
+.wms .wms-counts dd { margin: 0; font-weight: 650; font-variant-numeric: tabular-nums; }
+.wms .wms-item { padding-block-start: .75rem; border-block-start: 1px solid var(--logistics-border); }
+.wms summary { cursor: pointer; padding-block: .55rem; }
+.wms .wms-barcode { max-inline-size: 100%; height: auto; }
+.wms details { min-width: 0; }
+.wms .wms-handheld-nav { display: none; }
+@media (max-width: 640px){
+  .wms .wms-counts { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .wms .wms-record, .wms .wms-line, .wms .wms-form { padding: .7rem; }
+  .wms .lx-admin-tabs { display: none; }
+  .wms .wms-handheld-nav { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: end; gap: .45rem; }
+  .wms .wms-handheld-nav button { max-inline-size: 6rem; padding-inline: .5rem; }
+  .wms .wms-form button, .wms .wms-line button { width: 100%; }
+}
+.wms .wms-scope { font-size: .92rem; padding: .65rem; border-inline-start: 3px solid var(--logistics-action); background: var(--logistics-bg); }
+
+.wms :is(.wms-scan, .wms-grid > *, .lx-admin-stack, .wms-row > *) { min-inline-size: 0; }
+.wms .wms-field :is(input,select), .wms summary { min-block-size: 44px; }
+.wms :is(button, input, select, summary):focus-visible { outline: 3px solid var(--logistics-action); outline-offset: 2px; }
+.wms .wms-scan { display: grid; gap: .35rem; }
+.wms .wms-record .wms-form { padding: 0; border: 0; }
+.wms .wms-row bdi { overflow-wrap: anywhere; }
+
+.wms .wms-outbound { min-width: 0; }
+.wms .wms-outbound :is(input,select,textarea,button,summary) { min-block-size: 44px; box-sizing: border-box; }
+.wms .wms-outbound summary { display: list-item; padding-block: .75rem; cursor: pointer; }
+.wms .wms-outbound textarea {
+  width: 100%; min-width: 0; background: var(--logistics-bg); color: inherit; font: 1rem monospace;
+  border: 1px solid var(--logistics-border); border-radius: var(--logistics-radius); padding: .7rem; resize: vertical;
+}
+.wms .wms-outbound textarea:focus-visible { outline: 3px solid var(--logistics-action); outline-offset: 2px; }
+.wms .wms-outbound .wms-order { display: flex; flex-wrap: wrap; width: 100%; gap: .75rem; justify-content: space-between; }
+.wms .wms-outbound .wms-order bdi { overflow-wrap: anywhere; min-width: 0; }
+.wms .wms-outbound .wms-out-actions { display: grid; gap: .75rem; min-width: 0; }
+.wms .wms-outbound .wms-row .wms-field { flex: 1 1 16rem; }
+.wms .wms-outbound .wms-row { align-items: end; }
+@media (min-width: 860px) {
+  .wms .wms-outbound .wms-out-actions { grid-template-columns: repeat(2,minmax(0,1fr)); align-items: start; }
+}
+.wms .wms-outbound .wms-amount {
+  display: inline-block;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}

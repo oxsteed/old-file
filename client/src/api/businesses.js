@@ -90,7 +90,10 @@ export const approveRehire           = (id, memberId) => api.post(`/businesses/$
 export const listJobRoles        = (id)           => api.get(`/businesses/${id}/team/job-roles`).then(r => r.data?.job_roles || []);
 
 // ── Invitations (received by the logged-in user) ──────────────────────────────
-export const listMyInvitations   = ()             => api.get('/businesses/invitations').then(r => r.data?.invitations || []);
+export const listMyInvitations = ({ strict = false } = {}) => api.get('/businesses/invitations').then(r => {
+  if (strict && !Array.isArray(r.data?.invitations)) throw new Error('Invalid invitation list');
+  return r.data?.invitations || [];
+});
 export const acceptInvitation    = (id)           => api.post(`/businesses/invitations/${id}/accept`).then(r => r.data);
 export const declineInvitation   = (id)           => api.post(`/businesses/invitations/${id}/decline`).then(r => r.data);
 
@@ -167,7 +170,12 @@ export const deleteBusinessClient       = (id, clientId) =>
   api.delete(`/businesses/${id}/clients/${clientId}`).then(r => r.data);
 
 // ── Vortex tokens ─────────────────────────────────────────────────────────────
-export const listVortexTokens    = (bizId)               => api.get(`/businesses/${bizId}/vortex-tokens`).then(r => r.data?.tokens || []);
+export const listVortexTokens    = (bizId, { strict = false } = {}) =>
+  api.get(`/businesses/${bizId}/vortex-tokens`).then(r => {
+    const rows = r.data?.tokens;
+    if (strict && (!Array.isArray(rows) || rows.some(row => !row || row.id == null || typeof row.status !== 'string'))) throw new Error('Invalid team token list');
+    return rows || [];
+  });
 export const generateVortexToken = (bizId, payload)      => api.post(`/businesses/${bizId}/vortex-tokens`, payload).then(r => r.data?.token);
 export const revokeVortexToken   = (bizId, tokenId)      => api.delete(`/businesses/${bizId}/vortex-tokens/${tokenId}`).then(r => r.data);
 export const redeemVortexToken   = (token)               => api.post('/businesses/vortex/redeem', { token }).then(r => r.data);
@@ -183,7 +191,10 @@ function asArray(payload, ...keys) {
 }
 
 // ── Business content: Services ─────────────────────────────────────────────────
-export const listBusinessServices  = (bizId)             => api.get(`/businesses/${bizId}/services`).then(r => asArray(r.data, 'services'));
+export const listBusinessServices = (bizId, { strict = false } = {}) => api.get(`/businesses/${bizId}/services`).then(r => {
+  if (strict && !Array.isArray(r.data) && !Array.isArray(r.data?.services) && !Array.isArray(r.data?.data)) throw new Error('Invalid business service catalog response');
+  return asArray(r.data, 'services');
+});
 export const createBusinessService = (bizId, payload)    => api.post(`/businesses/${bizId}/services`, payload).then(r => r.data);
 export const updateBusinessService = (bizId, svcId, p)   => api.put(`/businesses/${bizId}/services/${svcId}`, p).then(r => r.data);
 export const deleteBusinessService = (bizId, svcId)      => api.delete(`/businesses/${bizId}/services/${svcId}`).then(r => r.data);
@@ -207,7 +218,10 @@ export const updateBusinessFAQ     = (bizId, faqId, p)   => api.put(`/businesses
 export const deleteBusinessFAQ     = (bizId, faqId)      => api.delete(`/businesses/${bizId}/faqs/${faqId}`).then(r => r.data);
 
 // ── Business content: Hours ────────────────────────────────────────────────────
-export const listBusinessHours     = (bizId)             => api.get(`/businesses/${bizId}/hours`).then(r => asArray(r.data, 'hours'));
+export const listBusinessHours = (bizId, { strict = false } = {}) => api.get(`/businesses/${bizId}/hours`).then(r => {
+  if (strict && !Array.isArray(r.data) && !Array.isArray(r.data?.hours) && !Array.isArray(r.data?.data)) throw new Error('Invalid business hours response');
+  return asArray(r.data, 'hours');
+});
 export const updateBusinessHours   = (bizId, payload)    => api.put(`/businesses/${bizId}/hours`, payload).then(r => r.data);
 
 // ── Business content: Skills ───────────────────────────────────────────────────

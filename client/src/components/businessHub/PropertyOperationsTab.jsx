@@ -15,6 +15,7 @@ import {
 } from '../../api/propertyOperations';
 import { listBusinessProperties } from '../../api/maintenanceRequests';
 import { formatMoney } from '../../lib/format';
+import { Card as MetricCard, Section, Input, TextInput, TextArea, Select, SectorEmpty, EMPTY_SECTOR_SETTINGS } from './operations/SectorOperationsPresentation';
 
 const EMPTY_SETTINGS = {
   emergency_phone: '',
@@ -76,57 +77,11 @@ function parseCommaList(value) {
     .filter(Boolean);
 }
 
-function MetricCard({ label, value, hint }) {
-  return (
-    <div className="rounded-3xl border border-line-gray-800 bg-surf-gray-950/70 p-4">
-      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{label}</p>
-      <p className="mt-2 text-3xl font-semibold text-fg-white">{value}</p>
-      {hint ? <p className="mt-1 text-sm text-fg-gray-muted">{hint}</p> : null}
-    </div>
-  );
-}
-
-function Section({ title, subtitle, actions, children }) {
-  return (
-    <section className="rounded-3xl border border-line-gray-800 bg-surf-gray-900/95 px-6 py-5 shadow-[0_12px_48px_rgba(0,0,0,0.18)]">
-      <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-        <div>
-          <h3 className="text-lg font-semibold text-fg-white">{title}</h3>
-          {subtitle ? <p className="mt-1 text-sm leading-6 text-fg-gray-muted">{subtitle}</p> : null}
-        </div>
-        {actions}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-function Input({ label, children, wide = false }) {
-  return (
-    <label className={`${wide ? 'md:col-span-2' : ''} block`}>
-      <span className="mb-1.5 block text-sm font-medium text-fg-gray-strong">{label}</span>
-      {children}
-    </label>
-  );
-}
-
-function TextInput(props) {
-  return <input {...props} className={`w-full rounded-2xl border border-line-gray-700 bg-surf-gray-950 px-3 py-2.5 text-sm text-fg-white outline-none placeholder:text-fg-gray-muted ${props.className || ''}`} />;
-}
-
-function TextArea(props) {
-  return <textarea {...props} className={`w-full rounded-2xl border border-line-gray-700 bg-surf-gray-950 px-3 py-2.5 text-sm text-fg-white outline-none placeholder:text-fg-gray-muted ${props.className || ''}`} />;
-}
-
-function Select(props) {
-  return <select {...props} className={`w-full rounded-2xl border border-line-gray-700 bg-surf-gray-950 px-3 py-2.5 text-sm text-fg-white outline-none ${props.className || ''}`} />;
-}
-
 export default function PropertyOperationsTab({ businessId, workspace, currency = 'USD', onRefresh, onJumpTab }) {
   const { t, i18n } = useTranslation();
   const locale = i18n.resolvedLanguage || i18n.language || undefined;
   const metrics = workspace?.metrics || {};
-  const settings = workspace?.settings || {};
+  const settings = workspace?.settings || EMPTY_SECTOR_SETTINGS;
   const units = workspace?.units || [];
   const packages = workspace?.packages || [];
   const compliance = workspace?.compliance || [];
@@ -147,14 +102,20 @@ export default function PropertyOperationsTab({ businessId, workspace, currency 
   // 303 (Batch F): canonical properties for the unit picker. A unit linked
   // to one carries its property_id; the label is synced server-side.
   const [properties, setProperties] = useState([]);
+  const [propertyState, setPropertyState] = useState('loading');
+  const [propertyReload, setPropertyReload] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
-    listBusinessProperties(businessId)
-      .then((rows) => { if (!cancelled) setProperties(rows); })
-      .catch(() => { if (!cancelled) setProperties([]); });
+    setPropertyState('loading'); setProperties([]);
+    listBusinessProperties(businessId, {}, { strict: true })
+      .then((rows) => {
+        if (rows.some(item => !item || typeof item !== 'object' || item.id == null)) throw new Error('Invalid property list');
+        if (!cancelled) { setProperties(rows); setPropertyState('ready'); }
+      })
+      .catch(() => { if (!cancelled) setPropertyState('error'); });
     return () => { cancelled = true; };
-  }, [businessId]);
+  }, [businessId, propertyReload]);
 
   // '' = no property chosen yet, '__custom' = free-text label, otherwise a
   // canonical property id.
@@ -271,17 +232,17 @@ export default function PropertyOperationsTab({ businessId, workspace, currency 
   }
 
   return (
-    <div className="space-y-6">
-      <section className="rounded-[32px] border border-line-gray-800 bg-[radial-gradient(circle_at_top_left,_rgba(245,158,11,0.12),_transparent_36%),linear-gradient(135deg,var(--surf-gray-900),var(--surf-slate-900))] p-6 shadow-[0_24px_80px_rgba(0,0,0,0.24)] sm:p-8">
-        <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+    <div className="bh-sector-room">
+      <section className="bh-sector-hero">
+        <div className="bh-sector-hero-content">
           <div className="max-w-3xl">
-            <span className="inline-flex rounded-full border border-line-amber-400/60 bg-amber-400/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-fg-amber-strong">
+            <span className="bh-sector-hero-label ox-tone-primary">
               {t('businessHub.propertyOps.badge')}
             </span>
             <h2 className="mt-4 text-3xl font-semibold text-fg-white">{t('businessHub.propertyOps.title')}</h2>
             <p className="mt-3 text-sm leading-7 text-fg-gray">{t('businessHub.propertyOps.description')}</p>
           </div>
-          <div className="grid gap-4 sm:grid-cols-2 lg:min-w-[360px]">
+          <div className="bh-sector-hero-metrics">
             <MetricCard label={t('businessHub.propertyOps.metrics.unitsTracked')} value={metrics.total_units || 0} hint={t('businessHub.propertyOps.metrics.unitsTrackedHint', { occupied: occupancySummary.occupied || 0, turnover: occupancySummary.turnover || 0 })} />
             <MetricCard label={t('businessHub.propertyOps.metrics.complianceRisk')} value={metrics.compliance_overdue || 0} hint={t('businessHub.propertyOps.metrics.complianceRiskHint')} />
           </div>
@@ -302,19 +263,19 @@ export default function PropertyOperationsTab({ businessId, workspace, currency 
           actions={<button type="button" className="bh-btn" onClick={() => onRefresh?.()} data-track="ui.4e4f008510.1">{t('businessHub.propertyOps.common.refresh')}</button>}
         >
           {followUps.length === 0 ? (
-            <div className="rounded-2xl border border-line-gray-800 bg-surf-gray-950 px-4 py-4 text-sm text-fg-gray-muted">
+            <div className="bh-sector-empty">
               {t('businessHub.propertyOps.followUpQueue.empty')}
             </div>
           ) : (
             <div className="space-y-3">
               {followUps.map((item) => (
-                <div key={item.id} className="rounded-2xl border border-line-gray-800 bg-surf-gray-950 px-4 py-3">
+                <div key={item.id} className="bh-sector-row">
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <p className="text-sm font-semibold text-fg-white">{item.title}</p>
                       <p className="mt-1 text-sm leading-6 text-fg-gray-muted">{item.detail}</p>
                     </div>
-                    <span className="rounded-full bg-amber-400/10 px-2.5 py-1 text-[11px] font-semibold text-fg-amber-strong">
+                    <span className="ox-status-pill ox-tone-warning">
                       {item.due_at ? new Date(item.due_at).toLocaleDateString(locale) : t('businessHub.propertyOps.followUpQueue.dueNow')}
                     </span>
                   </div>
@@ -335,15 +296,15 @@ export default function PropertyOperationsTab({ businessId, workspace, currency 
         >
           <div className="space-y-3">
             {recentRequests.length === 0 ? (
-              <div className="rounded-2xl border border-line-gray-800 bg-surf-gray-950 px-4 py-4 text-sm text-fg-gray-muted">
+              <div className="bh-sector-empty">
                 {t('businessHub.propertyOps.recentWorkflow.empty')}
               </div>
             ) : recentRequests.map((request) => (
-              <div key={request.id} className="rounded-2xl border border-line-gray-800 bg-surf-gray-950 px-4 py-3">
+              <div key={request.id} className="bh-sector-row">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-full bg-blue-400/10 px-2.5 py-1 text-[11px] font-semibold text-fg-blue-strong">{request.workflow_stage}</span>
-                  <span className="rounded-full bg-surf-gray-800 px-2.5 py-1 text-[11px] font-semibold text-fg-gray">{request.status}</span>
-                  <span className="rounded-full bg-rose-400/10 px-2.5 py-1 text-[11px] font-semibold text-fg-rose-strong">{request.urgency}</span>
+                  <span className="ox-status-pill ox-tone-info">{request.workflow_stage}</span>
+                  <span className="ox-status-pill ox-tone-neutral">{request.status}</span>
+                  <span className="ox-status-pill ox-tone-error">{request.urgency}</span>
                 </div>
                 <p className="mt-2 text-sm font-semibold text-fg-white">{request.title}</p>
                 <p className="mt-1 text-sm text-fg-gray-muted">
@@ -403,12 +364,19 @@ export default function PropertyOperationsTab({ businessId, workspace, currency 
         <Section title={t('businessHub.propertyOps.units.title')} subtitle={t('businessHub.propertyOps.units.subtitle')}>
           <form className="grid gap-4 md:grid-cols-2" onSubmit={handleSaveUnit} data-track="ui.4e4f008510.4">
             <Input label={t('businessHub.propertyOps.units.property')}>
-              <Select value={unitPropertySelect} onChange={(e) => handleUnitPropertySelect(e.target.value)}>
+              <Select value={unitPropertySelect} onChange={(e) => handleUnitPropertySelect(e.target.value)} disabled={propertyState === 'loading'}>
                 <option value="">{t('businessHub.propertyOps.units.noProperty')}</option>
+                {unitForm.property_id && !properties.some(property => String(property.id) === String(unitForm.property_id)) &&
+                  <option value={unitForm.property_id}>{unitForm.property_label}</option>}
                 {properties.map((property) => <option key={property.id} value={property.id}>{property.label}</option>)}
                 <option value="__custom">{t('businessHub.propertyOps.units.customProperty')}</option>
               </Select>
             </Input>
+            {propertyState === 'loading' && <div className="bh-sector-property-read" role="status">{t('common.loading')}</div>}
+            {propertyState === 'error' && <div className="bh-sector-property-read" role="alert">
+              <span>{t('common.sectionLoadFailed')}</span>
+              <button type="button" className="bh-btn" onClick={() => setPropertyReload(value => value + 1)} data-track="business.property.picker.retry">{t('common.retry')}</button>
+            </div>}
             {unitForm.property_id ? null : (
               <Input label={t('businessHub.propertyOps.units.propertyLabel')}><TextInput value={unitForm.property_label} onChange={(e) => setUnitForm((current) => ({ ...current, property_label: e.target.value }))} /></Input>
             )}
@@ -428,14 +396,15 @@ export default function PropertyOperationsTab({ businessId, workspace, currency 
             <Input label={t('businessHub.propertyOps.units.priorityTier')}><Select value={unitForm.priority_tier} onChange={(e) => setUnitForm((current) => ({ ...current, priority_tier: e.target.value }))}><option value="standard">{t('businessHub.propertyOps.options.priority.standard')}</option><option value="priority">{t('businessHub.propertyOps.options.priority.priority')}</option><option value="vip">{t('businessHub.propertyOps.options.priority.vip')}</option></Select></Input>
             <Input label={t('businessHub.propertyOps.units.accessSummary')} wide><TextArea rows={2} value={unitForm.access_summary} onChange={(e) => setUnitForm((current) => ({ ...current, access_summary: e.target.value }))} /></Input>
             <Input label={t('businessHub.propertyOps.units.notes')} wide><TextArea rows={2} value={unitForm.notes} onChange={(e) => setUnitForm((current) => ({ ...current, notes: e.target.value }))} /></Input>
-            <div className="md:col-span-2 flex gap-3">
+            <div className="md:col-span-2 bh-sector-actions">
               <button className="bh-btn primary" type="submit" data-track="ui.4e4f008510.5">{editingUnitId ? t('businessHub.propertyOps.units.updateUnit') : t('businessHub.propertyOps.units.addUnit')}</button>
               {editingUnitId ? <button className="bh-btn" type="button" onClick={() => { setEditingUnitId(null); setUnitForm(EMPTY_UNIT); }} data-track="ui.4e4f008510.6">{t('businessHub.propertyOps.common.cancel')}</button> : null}
             </div>
           </form>
           <div className="mt-5 space-y-3">
+            {units.length === 0 && <SectorEmpty>{t('common.noResults')}</SectorEmpty>}
             {units.map((unit) => (
-              <div key={unit.id} className="rounded-2xl border border-line-gray-800 bg-surf-gray-950 px-4 py-3">
+              <div key={unit.id} className="bh-sector-row">
                 <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                   <div>
                     <p className="text-sm font-semibold text-fg-white">{unit.property_name || unit.property_label}{unit.unit_label ? ` · ${unit.unit_label}` : ''}</p>
@@ -445,9 +414,9 @@ export default function PropertyOperationsTab({ businessId, workspace, currency 
                     ) : null}
                     {unit.access_summary ? <p className="mt-2 text-sm leading-6 text-fg-gray-muted">{unit.access_summary}</p> : null}
                   </div>
-                  <div className="flex gap-2">
+                  <div className="bh-sector-actions">
                     <button className="bh-btn sm" type="button" onClick={() => { setEditingUnitId(unit.id); setUnitForm({ ...EMPTY_UNIT, ...unit }); }} data-track="ui.4e4f008510.7">{t('businessHub.propertyOps.common.edit')}</button>
-                    <button className="bh-btn sm danger" type="button" onClick={async () => { if (!window.confirm(t('businessHub.propertyOps.confirms.deleteUnit'))) return; await deletePropertyUnit(businessId, unit.id); toast.success(t('businessHub.propertyOps.toasts.unitDeleted')); await onRefresh?.(); }} data-track="ui.4e4f008510.8">{t('businessHub.propertyOps.common.delete')}</button>
+                    <button className="bh-btn sm danger" type="button" onClick={async () => { if (!window.confirm(t('businessHub.propertyOps.confirms.deleteUnit'))) return; try { await deletePropertyUnit(businessId, unit.id); toast.success(t('businessHub.propertyOps.toasts.unitDeleted')); await onRefresh?.(); } catch { toast.error(t('common.failedToDelete')); } }} data-track="ui.4e4f008510.8">{t('businessHub.propertyOps.common.delete')}</button>
                   </div>
                 </div>
               </div>
@@ -465,27 +434,28 @@ export default function PropertyOperationsTab({ businessId, workspace, currency 
             <Input label={t('businessHub.propertyOps.packages.targetTurnaroundHours')}><TextInput type="number" min="0" value={packageForm.target_turnaround_hours} onChange={(e) => setPackageForm((current) => ({ ...current, target_turnaround_hours: e.target.value }))} /></Input>
             <Input label={t('businessHub.propertyOps.packages.descriptionLabel')} wide><TextArea rows={2} value={packageForm.description} onChange={(e) => setPackageForm((current) => ({ ...current, description: e.target.value }))} /></Input>
             <Input label={t('businessHub.propertyOps.packages.includes')} wide><TextInput value={packageForm.includes} onChange={(e) => setPackageForm((current) => ({ ...current, includes: e.target.value }))} placeholder={t('businessHub.propertyOps.packages.includesPlaceholder')} /></Input>
-            <div className="md:col-span-2 flex gap-3">
+            <div className="md:col-span-2 bh-sector-actions">
               <button className="bh-btn primary" type="submit" data-track="ui.4e4f008510.10">{editingPackageId ? t('businessHub.propertyOps.packages.updatePackage') : t('businessHub.propertyOps.packages.addPackage')}</button>
               {editingPackageId ? <button className="bh-btn" type="button" onClick={() => { setEditingPackageId(null); setPackageForm(EMPTY_PACKAGE); }} data-track="ui.4e4f008510.11">{t('businessHub.propertyOps.common.cancel')}</button> : null}
             </div>
           </form>
           <div className="mt-5 space-y-3">
+            {packages.length === 0 && <SectorEmpty>{t('common.noResults')}</SectorEmpty>}
             {packages.map((item) => (
-              <div key={item.id} className="rounded-2xl border border-line-gray-800 bg-surf-gray-950 px-4 py-3">
+              <div key={item.id} className="bh-sector-row">
                 <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="text-sm font-semibold text-fg-white">{item.name}</p>
-                      <span className="rounded-full bg-surf-gray-800 px-2.5 py-1 text-[11px] font-semibold text-fg-gray">{item.pricing_model}</span>
-                      <span className="rounded-full bg-amber-400/10 px-2.5 py-1 text-[11px] font-semibold text-fg-amber-strong">{item.bill_to_party}</span>
+                      <span className="ox-status-pill ox-tone-neutral">{item.pricing_model}</span>
+                      <span className="ox-status-pill ox-tone-warning">{item.bill_to_party}</span>
                     </div>
                     <p className="mt-1 text-sm text-fg-gray-muted">{formatMoney((item.base_price_cents || 0) / 100, { currency })} {t('businessHub.propertyOps.packages.baseSuffix')}{item.after_hours_surcharge_cents ? ` · ${formatMoney((item.after_hours_surcharge_cents || 0) / 100, { currency })} ${t('businessHub.propertyOps.packages.afterHoursSuffix')}` : ''}</p>
                     {item.description ? <p className="mt-2 text-sm leading-6 text-fg-gray-muted">{item.description}</p> : null}
                   </div>
-                  <div className="flex gap-2">
+                  <div className="bh-sector-actions">
                     <button className="bh-btn sm" type="button" onClick={() => { setEditingPackageId(item.id); setPackageForm({ ...EMPTY_PACKAGE, ...item, includes: (item.includes || []).join(', ') }); }} data-track="ui.4e4f008510.12">{t('businessHub.propertyOps.common.edit')}</button>
-                    <button className="bh-btn sm danger" type="button" onClick={async () => { if (!window.confirm(t('businessHub.propertyOps.confirms.deletePackage'))) return; await deletePropertyPackage(businessId, item.id); toast.success(t('businessHub.propertyOps.toasts.packageDeleted')); await onRefresh?.(); }} data-track="ui.4e4f008510.13">{t('businessHub.propertyOps.common.delete')}</button>
+                    <button className="bh-btn sm danger" type="button" onClick={async () => { if (!window.confirm(t('businessHub.propertyOps.confirms.deletePackage'))) return; try { await deletePropertyPackage(businessId, item.id); toast.success(t('businessHub.propertyOps.toasts.packageDeleted')); await onRefresh?.(); } catch { toast.error(t('common.failedToDelete')); } }} data-track="ui.4e4f008510.13">{t('businessHub.propertyOps.common.delete')}</button>
                   </div>
                 </div>
               </div>
@@ -504,26 +474,27 @@ export default function PropertyOperationsTab({ businessId, workspace, currency 
           <Input label={t('businessHub.propertyOps.compliance.vendor')}><TextInput value={complianceForm.vendor_name} onChange={(e) => setComplianceForm((current) => ({ ...current, vendor_name: e.target.value }))} /></Input>
           <Input label={t('businessHub.propertyOps.compliance.documentUrl')} wide><TextInput value={complianceForm.document_url} onChange={(e) => setComplianceForm((current) => ({ ...current, document_url: e.target.value }))} /></Input>
           <Input label={t('businessHub.propertyOps.compliance.notes')} wide><TextArea rows={2} value={complianceForm.notes} onChange={(e) => setComplianceForm((current) => ({ ...current, notes: e.target.value }))} /></Input>
-          <div className="md:col-span-2 flex gap-3">
+          <div className="md:col-span-2 bh-sector-actions">
             <button className="bh-btn primary" type="submit" data-track="ui.4e4f008510.15">{editingComplianceId ? t('businessHub.propertyOps.compliance.updateRecord') : t('businessHub.propertyOps.compliance.addRecord')}</button>
             {editingComplianceId ? <button className="bh-btn" type="button" onClick={() => { setEditingComplianceId(null); setComplianceForm(EMPTY_COMPLIANCE); }} data-track="ui.4e4f008510.16">{t('businessHub.propertyOps.common.cancel')}</button> : null}
           </div>
         </form>
         <div className="mt-5 space-y-3">
+          {compliance.length === 0 && <SectorEmpty>{t('common.noResults')}</SectorEmpty>}
           {compliance.map((record) => (
-            <div key={record.id} className="rounded-2xl border border-line-gray-800 bg-surf-gray-950 px-4 py-3">
+            <div key={record.id} className="bh-sector-row">
               <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="text-sm font-semibold text-fg-white">{record.title}</p>
-                    <span className="rounded-full bg-surf-gray-800 px-2.5 py-1 text-[11px] font-semibold text-fg-gray">{record.record_type}</span>
-                    <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${record.status === 'overdue' ? 'bg-rose-400/10 text-fg-rose-strong' : record.status === 'complete' ? 'bg-emerald-400/10 text-fg-emerald-strong' : 'bg-amber-400/10 text-fg-amber-strong'}`}>{record.status}</span>
+                    <span className="ox-status-pill ox-tone-neutral">{record.record_type}</span>
+                    <span className={`ox-status-pill ox-tone-${record.status === 'overdue' ? 'error' : record.status === 'complete' ? 'success' : 'warning'}`}>{record.status}</span>
                   </div>
                   <p className="mt-1 text-sm text-fg-gray-muted">{record.unit_property_label || t('businessHub.propertyOps.compliance.generalRecord')}{record.due_date ? ` · ${t('businessHub.propertyOps.compliance.duePrefix')} ${new Date(record.due_date).toLocaleDateString(locale)}` : ''}</p>
                 </div>
-                <div className="flex gap-2">
+                <div className="bh-sector-actions">
                   <button className="bh-btn sm" type="button" onClick={() => { setEditingComplianceId(record.id); setComplianceForm({ ...EMPTY_COMPLIANCE, ...record, due_date: record.due_date ? String(record.due_date).slice(0, 10) : '' }); }} data-track="ui.4e4f008510.17">{t('businessHub.propertyOps.common.edit')}</button>
-                  <button className="bh-btn sm danger" type="button" onClick={async () => { if (!window.confirm(t('businessHub.propertyOps.confirms.deleteRecord'))) return; await deletePropertyComplianceRecord(businessId, record.id); toast.success(t('businessHub.propertyOps.toasts.complianceDeleted')); await onRefresh?.(); }} data-track="ui.4e4f008510.18">{t('businessHub.propertyOps.common.delete')}</button>
+                  <button className="bh-btn sm danger" type="button" onClick={async () => { if (!window.confirm(t('businessHub.propertyOps.confirms.deleteRecord'))) return; try { await deletePropertyComplianceRecord(businessId, record.id); toast.success(t('businessHub.propertyOps.toasts.complianceDeleted')); await onRefresh?.(); } catch { toast.error(t('common.failedToDelete')); } }} data-track="ui.4e4f008510.18">{t('businessHub.propertyOps.common.delete')}</button>
                 </div>
               </div>
             </div>
