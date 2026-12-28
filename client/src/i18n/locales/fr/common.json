@@ -3565,6 +3565,7 @@
       "trackSerial": "Série obligatoire (EA)",
       "trackExpiry": "Péremption obligatoire",
       "packHint": "Conversion facultative. Un colis vaut le numérateur divisé par le dénominateur en unités de base.",
+      "privacyCodes": "Utilisez uniquement des codes de produits, lots, contenants et emplacements. Ne saisissez ni noms, ni coordonnées, ni numéros d’identification personnelle.",
       "pack": "Unité de colisage",
       "numerator": "Numérateur",
       "denominator": "Dénominateur",

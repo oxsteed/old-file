@@ -3565,6 +3565,7 @@
       "trackSerial": "Require serial (EA)",
       "trackExpiry": "Require expiration",
       "packHint": "Optional conversion. One pack equals the numerator divided by the denominator in base units.",
+      "privacyCodes": "Use product, lot, container and location codes only. Do not enter names, contact details or personal identification numbers.",
       "pack": "Pack unit",
       "numerator": "Numerator",
       "denominator": "Denominator",

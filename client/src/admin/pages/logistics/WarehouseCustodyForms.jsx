@@ -5,6 +5,7 @@ export function useWarehouseText(){
   const {t}=useTranslation();
   return key=>t('logistics.custody.'+key);
 }
+export const skuLabel=s=>s?.display_label||s?.sku||'';
 export const pathOf=b=>[b.zone_code,b.aisle,b.rack,b.level_code,b.code].join(' / ');
 const option = (id,label)=>({id,label});
 const options = (values,tx)=>values.map(v=>option(v,tx(v)));
@@ -95,7 +96,7 @@ export function Catalog({data,send}){
       conversions:v.pack ? [{code:v.pack,numerator:v.numerator,denominator:v.denominator}] : [],
     })}>
       <div className="wms-grid">
-        {merchant?<Field name="variantId" label="sku" choices={variants.map(v=>option(v.id,[v.sku,v.name,v.variant_name].join(' · ')))}/>
+        {merchant?<Field name="variantId" label="sku" choices={variants.map(v=>option(v.id,[v.name,v.variant_name].join(' · ')))}/>
           :<Field name="sku" maxLength={100}/>}
         <Field name="barcode" maxLength={80}/><Field name="baseUom" defaultValue="EA"/>
         {['lengthMm','widthMm','heightMm','weightG'].map(n=><Field name={n} key={n} inputMode="numeric"/>)}
@@ -106,7 +107,7 @@ export function Catalog({data,send}){
         <Field name="denominator" inputMode="numeric" defaultValue="1"/></div>
     </Action>}
     {data.skus.map(s=><section className="wms-record" key={s.id}>
-      <h3><bdi>{s.sku}</bdi> · <bdi>{s.barcode}</bdi></h3>
+      <h3><bdi>{skuLabel(s)}</bdi> · <bdi>{s.barcode}</bdi></h3>
       <bdi dir="ltr">{s.length_mm} × {s.width_mm} × {s.height_mm} mm · {s.weight_g} g</bdi>
       <p>{s.uoms.map(u=><bdi key={u.code} dir="ltr">{u.code} = {u.numerator}/{u.denominator} {s.base_uom} </bdi>)}</p>
       <p>{[s.track_lot&&tx('lot'),s.track_serial&&tx('serial'),s.track_expiry&&tx('expiry')].filter(Boolean).join(' · ')}</p>
@@ -121,7 +122,7 @@ function ReceiptLine({index,skus,remove}){
   const field=key=>key+'-'+index;
   return <fieldset className="wms-line"><legend>{tx('line')} {index+1}</legend>
     <Scan name={field('scan')} label="scanItem" selected={selected} records={skus.map(s=>({code:s.barcode,id:s.id}))} onSelect={setSelected}/>
-    <Field name={field('skuId')} label="sku" choices={skus.map(s=>option(s.id,s.sku+' · '+s.barcode))}
+    <Field name={field('skuId')} label="sku" choices={skus.map(s=>option(s.id,skuLabel(s)+' · '+s.barcode))}
       value={selected} onChange={e=>setSelected(e.target.value)}/>
     {sku&&<div key={sku.id} className="wms-grid">
       <Field name={field('quantity')} label="quantity" inputMode="decimal" defaultValue="1"/>
@@ -184,7 +185,7 @@ export function Inspection({data,send}){
       <bdi dir="ltr">{pathOf(data.bins.find(b=>b.id===first.bin_id))}</bdi>
       {contents.map(line=>{
         const item=data.skus.find(s=>s.id===line.sku_id);
-        return <div className="wms-row" key={line.line_id}><bdi>{item.sku} · {line.on_hand} {item.base_uom}</bdi>
+        return <div className="wms-row" key={line.line_id}><bdi>{skuLabel(item)} · {line.on_hand} {item.base_uom}</bdi>
           <bdi>{[line.lot,line.serial,line.expires_on].filter(Boolean).join(' · ')}</bdi></div>;
       })}
       <Field name="reason" choices={options(['passed','damaged','expired','review'],tx)}

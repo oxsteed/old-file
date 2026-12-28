@@ -1,15 +1,15 @@
 import { useState } from 'react';
-import { Action, Check, Field, Scan, Temperature, bandFields, pathOf, temperatureFields, useWarehouseText } from './WarehouseCustodyForms';
+import { Action, Check, Field, Scan, Temperature, bandFields, pathOf, skuLabel, temperatureFields, useWarehouseText } from './WarehouseCustodyForms';
 
 const options=(keys,tx)=>keys.map(id=>({id,label:tx(id)}));
 const item=(data,id)=>data.skus.find(s=>s.id===id);
 const bin=(data,id)=>data.bins.find(b=>b.id===id);
-const lineName=(data,l)=>[item(data,l.sku_id).sku,l.lot,l.serial,l.expires_on].filter(Boolean).join(' · ');
+const lineName=(data,l)=>[skuLabel(item(data,l.sku_id)),l.lot,l.serial,l.expires_on].filter(Boolean).join(' · ');
 
 export function Notices({data,send}){
   const tx=useWarehouseText();
   const [lines,setLines]=useState([0]);
-  const choices=data.skus.map(s=>({id:s.id,label:s.sku+' · '+s.base_uom}));
+  const choices=data.skus.map(s=>({id:s.id,label:skuLabel(s)+' · '+s.base_uom}));
   return <div className="lx-admin-stack">
     {!data.asns.length&&<p>{tx('noAsn')}</p>}
     {data.asns.map(a=><section className="wms-record" key={a.id}>
@@ -17,7 +17,7 @@ export function Notices({data,send}){
         <span className="wms-badge">{a.outcome?tx('closed')+' · '+tx(a.outcome):tx('openAsn')}</span>
       </div>
       {a.lines.map(l=><div className="wms-row" key={l.sku_id}>
-        <bdi>{[item(data,l.sku_id).sku,l.lot,l.expiry].filter(Boolean).join(' · ')}</bdi>
+        <bdi>{[skuLabel(item(data,l.sku_id)),l.lot,l.expiry].filter(Boolean).join(' · ')}</bdi>
         <span>{tx('received')} / {tx('expected')} <bdi dir="ltr">{l.received} / {l.expected} {item(data,l.sku_id).base_uom}</bdi> · {tx('extra')} {l.extra}</span>
       </div>)}
       {!a.outcome&&a.last_receipt&&<>

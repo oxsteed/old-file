@@ -34,19 +34,21 @@ async function authorize(db, actor, id, writing) {
   return scope;
 }
 
-async function variant(db, scope, variantId) {
-  const result = await db.query(`SELECT v.sku FROM business_product_variants v
+async function authorizeVariant(db, scope, variantId) {
+  const result = await db.query(`SELECT v.id FROM business_product_variants v
     JOIN business_products p ON p.id=v.product_id
     WHERE p.business_id=$1 AND v.id=$2 AND p.is_active AND p.deleted_at IS NULL
     FOR SHARE OF p,v`, [scope.business_id,variantId]);
   if (!result.rows[0]) fail('combination',409);
-  return result.rows[0].sku;
+  return result.rows[0].id;
 }
 
 async function createProfile(db,scope,op) {
   const house = scope.owner_kind==='oxsteed';
   if (house ? (!op.sku || op.variantId) : (!op.variantId || op.sku)) fail('combination',409);
-  const sku = house ? op.sku : await variant(db,scope,op.variantId);
+  // The previous catalog SKU is arbitrary legacy plaintext debt. Keep a
+  // stable WMS-only code derived from the authorized variant ID instead.
+  const sku = house ? op.sku : 'V-'+(await authorizeVariant(db,scope,op.variantId)).toUpperCase();
   const profile = {
     tenant_id:scope.tenant_id, client_id:scope.client_id, sku, barcode:op.barcode, variant_id:op.variantId,
     length_mm:op.lengthMm, width_mm:op.widthMm, height_mm:op.heightMm, weight_g:op.weightG,
@@ -89,7 +91,7 @@ async function receive(db,scope,op,operationId) {
       JOIN wms_uoms u ON u.item_id=s.item_id
       WHERE s.custody_id=$1 AND s.id=$2 AND u.code=$3`,[scope.id,line.skuId,line.uom]);
     const profile = result.rows[0];
-    if (!profile || (scope.business_id!=null && await variant(db,scope,profile.variant_id)!==profile.sku)) {
+    if (!profile || (scope.business_id!=null && 'V-'+(await authorizeVariant(db,scope,profile.variant_id)).toUpperCase()!==profile.sku)) {
       fail('combination',409);
     }
     const units = baseUnits(line,profile);
@@ -198,13 +200,18 @@ async function snapshot(pool, actor, id) {
     const zones = await rows('SELECT id,code FROM wms_zones WHERE custody_id=$1 ORDER BY code');
     const bins = await rows(`SELECT id,zone_id,zone_code,aisle,rack,level_code,code,bucket,cold_chain,fast_pick,min_c::text,max_c::text
       FROM wms_bins WHERE custody_id=$1 ORDER BY zone_code,aisle,rack,level_code,code`);
-    const variants = scope.business_id == null ? [] : await rows(`SELECT v.id,v.sku,v.variant_name,p.name
+    const variants = scope.business_id == null ? [] : await rows(`SELECT v.id,v.variant_name,p.name
       FROM business_product_variants v JOIN business_products p ON p.id=v.product_id
-      WHERE p.business_id=$1 AND p.is_active AND p.deleted_at IS NULL ORDER BY v.sku,p.id`,scope.business_id);
+      WHERE p.business_id=$1 AND p.is_active AND p.deleted_at IS NULL ORDER BY p.name,v.variant_name,v.id`,scope.business_id);
     const skus = await rows(`SELECT s.*, (SELECT json_agg(json_build_object(
       'code',u.code,'numerator',u.numerator,'denominator',u.denominator) ORDER BY u.code)
       FROM wms_uoms u WHERE u.item_id=s.item_id) AS uoms
       FROM wms_custody_items s WHERE s.custody_id=$1 ORDER BY sku`);
+    // Labels are read from the same scoped active catalog projection, never
+    // stored in WMS nor copied from legacy SKU. Historic inactive items keep
+    // their durable warehouse code and barcode.
+    const variantLabels = new Map(variants.map(v=>[v.id,[v.name,v.variant_name].filter(Boolean).join(' · ')]));
+    for (const item of skus) item.display_label = variantLabels.get(item.variant_id) || item.sku;
     const balances = await rows(`SELECT b.line_id,b.lpn_id,l.code AS lpn,l.container,l.policy_version,
       b.bin_id,b.position_event,b.sku_id,b.lot,b.serial,b.expires_on::text,b.bucket,
       b.on_hand::text,b.reserved::text,b.available::text

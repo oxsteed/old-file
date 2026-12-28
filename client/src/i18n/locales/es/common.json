@@ -3565,6 +3565,7 @@
       "trackSerial": "Exigir serie (EA)",
       "trackExpiry": "Exigir vencimiento",
       "packHint": "Conversión opcional. Un paquete equivale al numerador dividido por el denominador en unidades base.",
+      "privacyCodes": "Usa únicamente códigos de productos, lotes, contenedores y ubicaciones. No introduzcas nombres, datos de contacto ni números de identificación personal.",
       "pack": "Unidad de paquete",
       "numerator": "Numerador",
       "denominator": "Denominador",

@@ -222,7 +222,7 @@ module.exports=async function run({app,staff,merchant,house,unassigned}){
     for(const [lang,width,dark] of [['fr',390,false],['ht',360,true],['es',390,false],['ar',320,true]]) {
       await open(lang,width,merchant,dark);
       await layout(lang+'-inventory');
-      await click('receive');await field('skuId-0').selectOption({label:'TRACK · 000777'});
+      await click('receive');await field('skuId-0').selectOption({label:'Grain · Tracked · 000777'});
       await layout(lang+'-receive');
       if(lang==='ar'){
         await field('reference').fill('MOBILE-1');

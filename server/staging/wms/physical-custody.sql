@@ -87,7 +87,10 @@ CREATE TABLE wms_items (
   tenant_id uuid NOT NULL, client_id uuid NOT NULL,
   FOREIGN KEY (tenant_id,client_id) REFERENCES wms_clients(tenant_id,id),
   variant_id uuid REFERENCES business_product_variants(id),
-  sku varchar(100) NOT NULL CHECK (length(trim(sku))>0),
+  -- Merchant alias is generated from the catalog variant UUID, not copied
+  -- from its unclassified, arbitrary legacy SKU. House codes are operational.
+  sku varchar(100) NOT NULL CHECK (sku ~ '^[A-Z0-9][A-Z0-9._/-]*$'),
+  CHECK (variant_id IS NULL OR sku='V-'||upper(variant_id::text)),
   barcode varchar(80) NOT NULL CHECK (barcode ~ '^[A-Z0-9][A-Z0-9._/-]*$'),
   length_mm integer NOT NULL CHECK(length_mm>0),
   width_mm integer NOT NULL CHECK(width_mm>0),
@@ -109,7 +112,7 @@ BEGIN
   ELSE
     PERFORM 1 FROM business_product_variants v JOIN business_products p ON p.id=v.product_id
       WHERE v.id=NEW.variant_id AND p.business_id=owner_id AND p.is_active
-        AND p.deleted_at IS NULL AND v.sku=NEW.sku FOR SHARE OF p,v;
+        AND p.deleted_at IS NULL FOR SHARE OF p,v;
     IF NOT FOUND THEN RAISE EXCEPTION 'invalid merchant SKU' USING ERRCODE='23514'; END IF;
   END IF;
   RETURN NEW;

@@ -81,7 +81,7 @@ before(async()=>{
   const pa=id(),pb=id();
   await q(`INSERT INTO business_products(id,business_id,name) VALUES ($1,2,'Grain'),($2,3,'Other')`,[pa,pb]);
   await q(`INSERT INTO business_product_variants(id,product_id,variant_name,sku)
-    VALUES ($1,$2,'Unit','RICE'),($3,$2,'Tracked','TRACK'),($4,$5,'Other','RICE')`,[variantId,pa,variant2,id(),pb]);
+    VALUES ($1,$2,'Unit','SYNTHETIC arbitrary legacy SKU'),($3,$2,'Tracked','TRACK'),($4,$5,'Other','RICE')`,[variantId,pa,variant2,id(),pb]);
   await q(`INSERT INTO business_product_inventory VALUES ($1,7)`,[variantId]);
 });
 after(async()=>{await db.end()});
@@ -118,8 +118,22 @@ test('locations and variants use exact assignments, even for the same warehouse'
   await ok(write(bin((await snapshot(house)).zones[0].id,'H','receiving'),house));
   otherSku=(await snapshot(house)).skus[0].id;
   otherBin=(await snapshot(house)).bins[0].id;
-  [sku,serialSku]=(await snapshot()).skus.map(s=>s.id);
-  assert.equal((await snapshot()).skus[0].barcode,'001234');
+  const scoped=await snapshot();
+  const ordinary=scoped.skus.find(s=>s.variant_id===variantId);
+  const tracked=scoped.skus.find(s=>s.variant_id===variant2);
+  sku=ordinary.id; serialSku=tracked.id;
+  assert.equal(ordinary.barcode,'001234');
+  assert.equal(ordinary.sku,'V-'+variantId.toUpperCase());
+  assert.equal(ordinary.display_label,'Grain · Unit');
+  assert.equal(tracked.sku,'V-'+variant2.toUpperCase());
+  assert.ok(scoped.variants.every(v=>!Object.hasOwn(v,'sku')));
+  assert.doesNotMatch(JSON.stringify(scoped),/SYNTHETIC arbitrary legacy SKU/);
+  assert.equal((await q("SELECT count(*)::int n FROM wms_items WHERE sku LIKE 'SYNTHETIC%'"))[0].n,0);
+  // Even a direct insertion cannot create another plaintext merchant SKU.
+  await assert.rejects(q(`INSERT INTO wms_items
+    (tenant_id,client_id,variant_id,sku,barcode,length_mm,width_mm,height_mm,weight_g,base_uom,track_lot,track_serial,track_expiry)
+    VALUES ($1,$2,$3,'LEGACY-CODE','12355',1,1,1,1,'EA',false,false,false)`,
+    [tenant,client,variantId]),{code:'23514'});
 });
 
 test('reject malformed, fractional base, mismatched bins/owner, tracking and duplicate inputs with no partial line',async()=>{
@@ -304,8 +318,13 @@ test('no command can alter historic scope, sell stock or bypass current assignme
   await q('UPDATE business_products SET is_active=false WHERE business_id=2');
   try { await http(receipt()).expect(409); }
   finally { await q('UPDATE business_products SET is_active=true WHERE business_id=2'); }
+  // Changes to the legacy SKU string cannot alter the immutable WMS
+  // product association or make a valid variant receipt fail.
+  await q("UPDATE business_product_variants SET sku='SYNTHETIC-CATALOG-CHANGED' WHERE id=$1",[variantId]);
   const cmd=receipt();
   await ok(http(cmd,merchant,second));
+  assert.equal((await snapshot()).skus.find(i=>i.variant_id===variantId).sku,'V-'+variantId.toUpperCase());
+  assert.doesNotMatch(JSON.stringify(await snapshot()),/SYNTHETIC-CATALOG-CHANGED/);
   await q('DELETE FROM wms_assignments WHERE user_id=$1',[second]);
   await http(cmd,merchant,second).expect(404);
   await q('UPDATE warehouses SET is_active=false WHERE id=1');

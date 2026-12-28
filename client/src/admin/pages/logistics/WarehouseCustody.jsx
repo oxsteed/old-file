@@ -5,7 +5,7 @@ import JsBarcode from 'jsbarcode';
 import axios from '../../../api/axios';
 import { useFulfillmentRead } from '../../../components/logistics/fulfillmentReads';
 import { Notice, ReadState } from './FulfillmentAdminShared';
-import { Catalog, Field, Inspection, Locations, pathOf, Receiving, useWarehouseText } from './WarehouseCustodyForms';
+import { Catalog, Field, Inspection, Locations, pathOf, Receiving, skuLabel, useWarehouseText } from './WarehouseCustodyForms';
 import '../../../styles/logistics/WarehouseCustody.css';
 
 const api='/logistics/warehouse-custody';
@@ -33,7 +33,7 @@ function Balances({data}){
   const containers=new Map();
   for(const line of data.balances){
     const s=items.get(line.sku_id);
-    if(![line.lpn,s.barcode,s.sku,line.lot,line.serial].some(v=>v?.toUpperCase().includes(filter)))continue;
+    if(![line.lpn,s.barcode,s.sku,skuLabel(s),line.lot,line.serial].some(v=>v?.toUpperCase().includes(filter)))continue;
     if(!containers.has(line.lpn))containers.set(line.lpn,[]);
     containers.get(line.lpn).push(line);
   }
@@ -52,7 +52,7 @@ function Balances({data}){
         {lines.map(b=>{
           const s=items.get(b.sku_id);
           return <div className="wms-item" key={b.line_id}>
-            <strong><bdi>{s.sku} · {s.barcode}</bdi></strong>
+            <strong><bdi>{skuLabel(s)} · {s.barcode}</bdi></strong>
             <div className="lx-t-muted">{[['lot',b.lot],['serial',b.serial],['expiry',b.expires_on]].filter(([,v])=>v)
               .map(([k,v])=><span key={k}>{tx(k)} <bdi>{v}</bdi> </span>)}</div>
             <dl className="wms-counts">{['on_hand','reserved','available','quarantine'].map(k=>
@@ -66,7 +66,7 @@ function Balances({data}){
 function itemName(data,lineId){
   const line=data.balances.find(l=>l.line_id===lineId);
   const sku=data.skus.find(s=>s.id===line?.sku_id);
-  return [sku?.base_uom,sku?.sku,line?.lot,line?.serial].filter(Boolean).join(' · ');
+  return [sku?.base_uom,skuLabel(sku),line?.lot,line?.serial].filter(Boolean).join(' · ');
 }
 function Activity({data}){
   const tx=useWarehouseText();
@@ -154,6 +154,7 @@ function Desk({custodyId,locked,setLocked}){
     {uncertain&&<button type="button" className="lx-btn-primary" disabled={locked} onClick={()=>submit(uncertain)}>{tx('retry')}</button>}
     <ReadState read={read}>
       <fieldset className="wms-panel" aria-label={tx(tab)} disabled={busy} aria-busy={locked}>
+        {['notices','receive','locations','items'].includes(tab)&&<p className="lx-t-muted">{tx('privacyCodes')}</p>}
         <Panel data={read.data} send={body=>submit({...body,requestId:crypto.randomUUID()})}/>
       </fieldset>
     </ReadState>
