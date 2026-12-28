@@ -73,6 +73,7 @@ export default function BeautyOperationsTab({ businessId, workspace, currency = 
   const [editingPackageId, setEditingPackageId] = useState(null);
   const [trustForm, setTrustForm] = useState(EMPTY_TRUST);
   const [editingTrustId, setEditingTrustId] = useState(null);
+  const [deleteStates, setDeleteStates] = useState({});
 
   useEffect(() => {
     setSettingsForm({
@@ -143,6 +144,23 @@ export default function BeautyOperationsTab({ businessId, workspace, currency = 
     } catch (error) {
       toast.error(error?.response?.data?.error || copy('trustRecordSaveFailed'));
     }
+  }
+
+  // Keep failed deletion feedback next to the affected row. A floating
+  // toast can cover retry controls on a narrow screen and pause on hover.
+  async function removeRecord(kind, itemId) {
+    const key = `${kind}:${itemId}`;
+    setDeleteStates(current => ({ ...current, [key]: 'pending' }));
+    try {
+      if (kind === 'package') await deleteBeautyPackage(businessId, itemId);
+      else await deleteBeautyTrustRecord(businessId, itemId);
+    } catch {
+      setDeleteStates(current => ({ ...current, [key]: 'failed' }));
+      return;
+    }
+    setDeleteStates(current => ({ ...current, [key]: null }));
+    toast.success(copy(kind === 'package' ? 'packageDeleted' : 'trustRecordDeleted'));
+    try { await onRefresh?.(); } catch { /* Workspace read owns its retry state. */ }
   }
 
   async function quickUpdateIntake(requestId, patch) {
@@ -302,9 +320,10 @@ export default function BeautyOperationsTab({ businessId, workspace, currency = 
                         active: item.active !== false,
                       });
                     }} data-track="ui.22cc39afed.9">{t('common.edit')}</button>
-                    <button className="bh-btn sm" type="button" onClick={async () => { try { await deleteBeautyPackage(businessId, item.id); toast.success(copy('packageDeleted')); await onRefresh?.(); } catch { toast.error(t('common.failedToDelete')); } }} data-track="ui.22cc39afed.10">{t('common.delete')}</button>
+                    <button className="bh-btn sm" type="button" disabled={deleteStates[`package:${item.id}`] === 'pending'} onClick={() => removeRecord('package', item.id)} data-track="ui.22cc39afed.10">{t('common.delete')}</button>
                   </div>
                 </div>
+                {deleteStates[`package:${item.id}`] === 'failed' && <p role="alert" className="ox-alert ox-tone-error mt-3">{t('common.failedToDelete')}</p>}
               </div>
             ))}
           </div>
@@ -350,9 +369,10 @@ export default function BeautyOperationsTab({ businessId, workspace, currency = 
                         notes: item.notes || '',
                       });
                     }} data-track="ui.22cc39afed.14">{t('common.edit')}</button>
-                    <button className="bh-btn sm" type="button" onClick={async () => { try { await deleteBeautyTrustRecord(businessId, item.id); toast.success(copy('trustRecordDeleted')); await onRefresh?.(); } catch { toast.error(t('common.failedToDelete')); } }} data-track="ui.22cc39afed.15">{t('common.delete')}</button>
+                    <button className="bh-btn sm" type="button" disabled={deleteStates[`trust:${item.id}`] === 'pending'} onClick={() => removeRecord('trust', item.id)} data-track="ui.22cc39afed.15">{t('common.delete')}</button>
                   </div>
                 </div>
+                {deleteStates[`trust:${item.id}`] === 'failed' && <p role="alert" className="ox-alert ox-tone-error mt-3">{t('common.failedToDelete')}</p>}
               </div>
             ))}
           </div>

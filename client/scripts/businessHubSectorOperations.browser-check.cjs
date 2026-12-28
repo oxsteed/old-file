@@ -24,7 +24,7 @@ test('All six mounted template operation rooms: scoped read, retry, empty, ordin
  import React,{useState,Suspense} from 'react';import{createRoot}from'react-dom/client';import i18n from'i18next';import{I18nextProvider}from'react-i18next';import{Toaster}from'react-hot-toast';
  import BusinessSectorOperationsWorkspace from './src/components/businessHub/operations/BusinessSectorOperationsWorkspace';import './src/styles/BusinessHubPage.css';
  const lang=new URLSearchParams(location.search).get('lang')||'en';document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';document.documentElement.dataset.theme=lang==='ar'?'dark':'light';document.documentElement.classList.toggle('dark',lang==='ar');
- function Fixture(){const[room,setRoom]=useState('beauty-ops'),[businessId,setBiz]=useState(4);window.fixtureRoom=setRoom;window.fixtureBusiness=setBiz;return <main className="bh-page"><Suspense fallback={<p>Loading...</p>}><BusinessSectorOperationsWorkspace key={room} room={room} businessId={businessId} scopeKey={'fixture:'+businessId} currency="EUR" onJumpTab={tab=>{window.fixtureJump=tab}}/></Suspense><Toaster/></main>}
+ function Fixture(){const[room,setRoom]=useState('beauty-ops'),[businessId,setBiz]=useState(4);window.fixtureRoom=setRoom;window.fixtureBusiness=setBiz;return <main className="bh-page"><Suspense fallback={<p>Loading...</p>}><BusinessSectorOperationsWorkspace key={room} room={room} businessId={businessId} scopeKey={'fixture:'+businessId} currency="EUR" onJumpTab={tab=>{window.fixtureJump=tab}}/></Suspense><Toaster position="top-right" toastOptions={{duration:4000}}/></main>}
  fetch('/lang/'+lang+'.json').then(r=>r.json()).then(resources=>i18n.init({lng:lang,resources:{[lang]:resources},interpolation:{escapeValue:false}})).then(()=>createRoot(document.getElementById('root')).render(<I18nextProvider i18n={i18n}><Fixture/></I18nextProvider>));
  `},bundle:true,write:false,jsx:'automatic',format:'esm',outdir,entryNames:'main',loader:{'.css':'css','.js':'jsx','.svg':'dataurl','.png':'dataurl','.webp':'dataurl','.woff2':'dataurl'},define:{'import.meta.env':'{}'},
  plugins:[{name:'fixture-api-only',setup(p){
@@ -51,7 +51,7 @@ test('All six mounted template operation rooms: scoped read, retry, empty, ordin
   for(const [lang,width] of [['en',1150],['ar',320]]){
    const page=await browser.newPage({viewport:{width,height:900}}),errors=[],writes=[],calls=[];
    page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(12000);
-   const mode=Object.fromEntries(Object.keys(sectors).map(s=>[s,'error']));let propertyFail=true,delay=false,deleteFail=false,createdUnit=null;
+   const mode=Object.fromEntries(Object.keys(sectors).map(s=>[s,'error']));let propertyFail=true,delay=false,deleteFail=false,packageDeleted=false,createdUnit=null;
    await page.route('**/*',async route=>{
     const request=route.request(),url=new URL(request.url()),p=url.pathname,m=request.method();
     if(url.origin!==origin)return route.abort();if(!p.startsWith('/api/'))return route.continue();calls.push({p,m});
@@ -61,7 +61,7 @@ test('All six mounted template operation rooms: scoped read, retry, empty, ordin
     const [,sector,biz,suffix]=match,desc=sectors[sector];if(!desc)return json({},404);
     if(m!=='GET'){
       const body=request.postDataJSON();writes.push({p,m,body});
-      if(m==='DELETE')return deleteFail?json({error:'Synthetic delete failure'},503):json({});
+      if(m==='DELETE'){if(deleteFail)return json({error:'Synthetic delete failure'},503);if(sector==='beauty'&&suffix==='packages/8')packageDeleted=true;return json({});}
       if(sector==='property'&&suffix==='units'&&m==='POST')createdUnit={id:23,...body};
       return json({request:{id:1},unit:{id:23},settings:{}});
     }
@@ -71,12 +71,12 @@ test('All six mounted template operation rooms: scoped read, retry, empty, ordin
     if(mode[sector]==='malformed'){data.settings={trust_artifacts:'invalid'};return json(data);}
     if(mode[sector]==='normal'){
       data[desc.main]=[{id:1,title:`Fixture ${sector} ${biz}`,[desc.field]:`Fixture ${sector} ${biz}`,focus_area:`Fixture ${sector} ${biz}`,intake_focus:`Fixture ${sector} ${biz}`,status:'new',template_slug:sector,workflow_stage:'intake',urgency:'normal'}];
-      if(sector==='beauty')data.packages=[{id:8,package_name:'Fixture package',package_type:'membership',active:true,price_cents:1200}];
+      if(sector==='beauty'){data.packages=packageDeleted?[]:[{id:8,package_name:'Fixture package',package_type:'membership',active:true,price_cents:1200}];data.trustRecords=[{id:18,title:'Fixture trust evidence',record_type:'License',status:'active'}];}
       if(sector==='property'&&createdUnit)data.units=[createdUnit];
     }return json(data);
    });
    await page.goto(origin+'/?lang='+lang);await page.waitForFunction(()=>typeof window.fixtureRoom==='function');
-   const panel=page.locator('.bh-sector-room'),alert=page.getByRole('alert');
+   const panel=page.locator('.bh-sector-room'),alert=page.getByRole('alert').filter({hasText:require('../src/locales/'+lang+'.json').common.sectionLoadFailed});
    for(const [sector,desc] of Object.entries(sectors)){
      await page.evaluate(s=>window.fixtureRoom(s+'-ops'),sector);await alert.waitFor();assert.equal(await panel.count(),0,'failed read is not a blank room');
      mode[sector]='malformed';await Promise.all([page.waitForResponse(r=>r.url().includes('/'+sector+'-operations/business/4')&&r.request().method()==='GET'),alert.getByRole('button').click()]);await alert.waitFor();assert.equal(await panel.count(),0);
@@ -98,8 +98,18 @@ test('All six mounted template operation rooms: scoped read, retry, empty, ordin
        assert.deepEqual(w.body,{status:desc.status[0],workflow_stage:desc.status[1]});
        if(sector==='beauty'){
         deleteFail=true;const packageRow=panel.locator('.bh-sector-row').filter({hasText:'Fixture package'});await packageRow.locator('button').last().click();
-        await page.getByText(require('../src/locales/'+lang+'.json').common.failedToDelete,{exact:true}).waitFor();
-        assert.equal(await packageRow.count(),1);assert.equal(writes.at(-1).m,'DELETE');assert.match(writes.at(-1).p,/beauty-operations\/business\/4\/packages\/8$/);deleteFail=false;
+        await packageRow.getByRole('alert').getByText(require('../src/locales/'+lang+'.json').common.failedToDelete,{exact:true}).waitFor();
+        assert.equal(await packageRow.locator('button').last().isEnabled(),true,'failed deletion remains retryable without a floating error');
+        assert.equal(await packageRow.count(),1);assert.equal(writes.at(-1).m,'DELETE');assert.match(writes.at(-1).p,/beauty-operations\/business\/4\/packages\/8$/);
+        const trustRow=panel.locator('.bh-sector-row').filter({hasText:'Fixture trust evidence'});await trustRow.locator('button').last().click();
+        await trustRow.getByRole('alert').getByText(require('../src/locales/'+lang+'.json').common.failedToDelete,{exact:true}).waitFor();
+        assert.match(writes.at(-1).p,/beauty-operations\/business\/4\/trust-records\/18$/);
+        assert.equal(await trustRow.count(),1);assert.equal(await trustRow.locator('button').last().isEnabled(),true);
+        deleteFail=false;await packageRow.locator('button').last().click();await panel.waitFor();await packageRow.waitFor({state:'detached'});
+        assert.equal(packageDeleted,true);assert.match(writes.at(-1).p,/beauty-operations\/business\/4\/packages\/8$/);
+        // Success remains a transient notification; move the pointer outside it
+        // as a user would before entering the next room. Do not force any click.
+        await page.mouse.move(0,899);await page.getByText(require('../src/locales/'+lang+'.json').businessHub.beautyOps.packageDeleted,{exact:true}).waitFor({state:'hidden'});
        }
      }else{
        await panel.locator('.bh-sector-property-read[role=alert]').waitFor();propertyFail=false;
