@@ -1404,6 +1404,11 @@
     "contactHint": false,
     "wildcardHint": false
   },
+  "security/appointmentAddressEncryption.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
   "security/bearerTokens.js": {
     "status": "not-contact-reader",
     "contactHint": true,
@@ -1494,7 +1499,17 @@
     "contactHint": false,
     "wildcardHint": false
   },
+  "security/payoutReconciliationProof.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
   "security/primaryMessageContentEncryption.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "security/purchaseOrderAddressEncryption.js": {
     "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": true
