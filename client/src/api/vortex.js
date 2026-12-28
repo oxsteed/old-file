@@ -22,8 +22,12 @@ export const setWorkspaceContext = (businessId) =>
   api.post('/me/workspace-context', { business_id: businessId }).then((r) => r.data?.data);
 
 // ── Manager+ scoped: access-code CRUD ───────────────────────────────────────
-export const listAccessCodes = (businessId) =>
-  api.get(`/businesses/${businessId}/access-codes`).then((r) => r.data?.data || []);
+export const listAccessCodes = (businessId, { strict = false } = {}) =>
+  api.get(`/businesses/${businessId}/access-codes`).then((r) => {
+    const rows = r.data?.data;
+    if (strict && (!Array.isArray(rows) || rows.some(row => !row || row.id == null || typeof row.is_active !== 'boolean'))) throw new Error('Invalid access code list');
+    return rows || [];
+  });
 
 export const createAccessCode = (businessId, payload) =>
   api.post(`/businesses/${businessId}/access-codes`, payload).then((r) => r.data?.data);
@@ -38,8 +42,11 @@ export const revokeAccessCode = (businessId, codeId) =>
   api.delete(`/businesses/${businessId}/access-codes/${codeId}`).then((r) => r.data?.data);
 
 // ── Membership management (manager+ except role change which is owner-only) ─
-export const listMemberships = (businessId) =>
-  api.get(`/businesses/${businessId}/memberships`).then((r) => r.data?.data || []);
+export const listMemberships = (businessId, { strict = false } = {}) =>
+  api.get(`/businesses/${businessId}/memberships`).then((r) => {
+    if (strict && !Array.isArray(r.data?.data)) throw new Error('Invalid team membership list');
+    return r.data?.data || [];
+  });
 
 export const getMyMembership = (businessId) =>
   api.get(`/businesses/${businessId}/me`).then((r) => r.data?.data);
