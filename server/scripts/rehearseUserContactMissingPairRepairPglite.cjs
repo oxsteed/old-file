@@ -2,7 +2,7 @@
 // Runs against a new in-memory PGlite instance, or the disposable local
 // PostgreSQL UNIX-socket harness's exact cluster; never a database URL.
 process.env.NODE_ENV='test';
-const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const native=process.argv.length===4&&process.argv[2]==='--native-socket';
 const nativeSocket=native?process.argv[3]:null;
 function validatePrivateSocket(){
@@ -41,7 +41,7 @@ async function fixtureDb(){
 }
 const {generateExplicitKeyring}=require('../utils/encryptionKeyring');
 const {userContactColumns,generateUserId}=require('../security/contactFields');
-const {repairMissingUserContacts,testOnly}=require('../services/userContactMissingPairRepair');
+const {repairMissingUserContacts,censusConfiguredUserContacts,testOnly}=require('../services/userContactMissingPairRepair');
 const kek='a'.repeat(64),oldRoot='b'.repeat(64);
 const env={OXSTEED_KEK:kek,OXSTEED_DEK_KEYRING:JSON.stringify(generateExplicitKeyring({newKekHex:kek,version:'fixture1'})),ENCRYPTION_KEY:oldRoot};
 const other={...env,OXSTEED_BLIND_INDEX_KEY:'c'.repeat(64)};
@@ -76,6 +76,20 @@ const expectedKeyProof=testOnly.keyProof(env);
   assert.equal(dry.counts.missingPairs,1);assert.equal(dry.counts.missingIndexes,1);
   assert.equal(dry.counts.repairableRows,2);assert.equal(dry.strictReadiness,false);
   assert.deepEqual(await row(a.id),beforeA);assert.deepEqual(await row(b.id),beforeB);
+  if(native){
+   const migration=['00001_fixture.sql','applied','a'.repeat(64)];
+   await db.exec('CREATE TABLE public._migrations(filename text PRIMARY KEY,status text,checksum text)');
+   await query('INSERT INTO public._migrations VALUES($1,$2,$3)',migration);
+   const scope={databaseName:'contact_missing_pair_test',roleName:'synthetic',schemaMigrationCount:1,
+     migrationCatalogSha256:crypto.createHash('sha256').update(JSON.stringify([migration])).digest('hex')};
+   const realRead=await censusConfiguredUserContacts(pool,{env,expectedKeyProof,expectedScope:scope,batchSize:1});
+   assert.equal(realRead.scopeVerified,true);assert.equal(realRead.readOnly,true);
+   assert.equal(realRead.counts.missingPairs,1);assert.equal(realRead.counts.missingIndexes,1);
+   assert.equal(realRead.strictReadiness,false);assert.deepEqual(await row(a.id),beforeA);
+   await assert.rejects(censusConfiguredUserContacts(pool,{env,expectedKeyProof,
+     expectedScope:{...scope,migrationCatalogSha256:'f'.repeat(64)}}),{code:'contact_missing_pair_schema_scope'});
+   assert.deepEqual(await row(a.id),beforeA);
+  }
   await assert.rejects(run({env:other}),{code:'contact_missing_pair_key_continuity'});
   const applied=await run({apply:true,approvedCounts:dry.counts});assert.equal(applied.updatedRows,2);
   const afterA=await row(a.id),afterB=await row(b.id);
