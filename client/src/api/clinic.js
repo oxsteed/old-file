@@ -314,6 +314,16 @@ export async function listQueue(clinicId, date) {
   return data;
 }
 
+export async function listStaleVisits(clinicId) {
+  const { data } = await api.get(`/clinic/${clinicId}/queue/stale`);
+  return data;
+}
+
+export async function listOverdueAppointments(clinicId) {
+  const { data } = await api.get(`/clinic/${clinicId}/appointments/overdue`);
+  return data;
+}
+
 export async function transitionVisit(clinicId, visitId, status) {
   const { data } = await api.post(`/clinic/${clinicId}/visits/${visitId}/transition`, { status });
   return data;

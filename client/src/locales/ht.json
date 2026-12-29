@@ -60635,7 +60635,8 @@
       "complete": "Fin",
       "noShow": "Pa vini",
       "openChart": "Dosye",
-      "empty": "Pa gen moun k ap tann kounye a."
+      "empty": "Pa gen moun k ap tann kounye a.",
+      "staleTitle": "Toujou ouvè depi lòt jou"
     },
     "checkin": {
       "title": "Anrejistreman",
@@ -60765,7 +60766,8 @@
         "arrived": "Rive",
         "cancelled": "Anile",
         "no_show": "Pa vini"
-      }
+      },
+      "overdueTitle": "Randevou yo rate"
     },
     "pharmacy": {
       "expiringTitle": "Sa k prèt pou ekspire ak sa k ekspire",

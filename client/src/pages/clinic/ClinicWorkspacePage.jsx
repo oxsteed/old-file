@@ -54,6 +54,8 @@ import {
   findPatientByPhone,
   getPatient,
   listAppointments,
+  listOverdueAppointments,
+  listStaleVisits,
   listMyClinics,
   listPatientVisits,
   listPatients,
@@ -107,6 +109,8 @@ export default function ClinicWorkspacePage() {
   const [tab, setTab] = useState('queue');
 
   const [queue, setQueue] = useState(null);
+  const [staleVisits, setStaleVisits] = useState([]);
+  const [overdueAppts, setOverdueAppts] = useState([]);
   const [queueError, setQueueError] = useState(null);
   const [busyVisitId, setBusyVisitId] = useState(null);
 
@@ -237,7 +241,22 @@ export default function ClinicWorkspacePage() {
       .catch(() => setQueueError(t('clinic.loadError')));
   }, [clinicId, t]);
 
+  // Work left open on earlier days gets its own strip (second review
+  // finding 8): the board itself stays today-only.
+  const refreshStale = useCallback(() => {
+    listStaleVisits(clinicId)
+      .then((rows) => setStaleVisits(rows || []))
+      .catch(() => {});
+  }, [clinicId]);
+
+  const refreshOverdue = useCallback(() => {
+    listOverdueAppointments(clinicId)
+      .then((rows) => setOverdueAppts(rows || []))
+      .catch(() => {});
+  }, [clinicId]);
+
   useEffect(() => { if (clinic) refreshQueue(); }, [clinic, refreshQueue]);
+  useEffect(() => { if (clinic) refreshStale(); }, [clinic, refreshStale]);
 
   // A shared queue board cannot wait for a manual reload (review
   // finding 15): poll while the workspace is open.
@@ -281,6 +300,9 @@ export default function ClinicWorkspacePage() {
 
   useEffect(() => { if (clinic && tab === 'appointments') refreshAppointments(); },
     [clinic, tab, refreshAppointments]);
+
+  useEffect(() => { if (clinic && tab === 'appointments') refreshOverdue(); },
+    [clinic, tab, refreshOverdue]);
 
   const searchApptPatient = async () => {
     const q = apptQuery.trim();
@@ -330,6 +352,7 @@ export default function ClinicWorkspacePage() {
       const { visit } = await arriveAppointment(clinicId, appointment.id);
       setLastToken(visit.queueToken);
       refreshAppointments();
+      refreshOverdue();
       refreshQueue();
     } catch (err) {
       setApptError(err?.response?.data?.error || t('clinic.loadError'));
@@ -345,6 +368,7 @@ export default function ClinicWorkspacePage() {
       if (action === 'cancelled') await cancelAppointment(clinicId, appointment.id);
       else await noShowAppointment(clinicId, appointment.id);
       refreshAppointments();
+      refreshOverdue();
     } catch (err) {
       setApptError(err?.response?.data?.error || t('clinic.loadError'));
     } finally {
@@ -968,6 +992,7 @@ export default function ClinicWorkspacePage() {
     try {
       const updated = await transitionVisit(clinicId, visit.id, status);
       refreshQueue();
+      refreshStale();
       if (activeVisit?.id === visit.id) {
         setActiveVisit(updated);
         setChartVisits((rows) => (rows || []).map((v) => (v.id === updated.id ? updated : v)));
@@ -1334,6 +1359,44 @@ export default function ClinicWorkspacePage() {
         {tab === 'queue' && (
           <section aria-label={t('clinic.tabs.queue')}>
             {queueError ? <p className="clinic-alert" role="alert">{queueError}</p> : null}
+            {staleVisits.length ? (
+              <div className="clinic-panel clinic-panel--alert">
+                <h3>{t('clinic.queue.staleTitle')}</h3>
+                <ul className="clinic-rows">
+                  {staleVisits.map((visit) => (
+                    <li key={visit.id} className="clinic-row">
+                      <span className="clinic-row__main">
+                        <strong>#{visit.queueToken}</strong>
+                        <span className="clinic-muted">
+                          {visit.patientCode} · {visit.visitDate} · {t(`clinic.statuses.${visit.status}`)}
+                        </span>
+                      </span>
+                      {canClinical && visit.status === 'waiting' ? (
+                        <button type="button" className="clinic-btn clinic-btn--primary" disabled={busyVisitId === visit.id}
+                          onClick={() => doTransition(visit, 'in_consultation')}>
+                          {t('clinic.queue.start')}
+                        </button>
+                      ) : null}
+                      <button type="button" className="clinic-btn" onClick={() => openChart(visit.patientId, visit.id)}>
+                        {t('clinic.queue.openChart')}
+                      </button>
+                      {canFrontDesk ? (
+                        <>
+                          <button type="button" className="clinic-btn clinic-btn--quiet" disabled={busyVisitId === visit.id}
+                            onClick={() => doTransition(visit, 'no_show')}>
+                            {t('clinic.queue.noShow')}
+                          </button>
+                          <button type="button" className="clinic-btn clinic-btn--quiet" disabled={busyVisitId === visit.id}
+                            onClick={() => doTransition(visit, 'cancelled')}>
+                            {t('clinic.cancel')}
+                          </button>
+                        </>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
             {canFrontDesk ? (
               <div className="clinic-actions">
                 <button
@@ -2304,6 +2367,37 @@ export default function ClinicWorkspacePage() {
 
         {tab === 'appointments' && (
           <section aria-label={t('clinic.tabs.appointments')}>
+            {overdueAppts.length ? (
+              <div className="clinic-panel clinic-panel--alert">
+                <h3>{t('clinic.appointments.overdueTitle')}</h3>
+                <ul className="clinic-rows">
+                  {overdueAppts.map((a) => (
+                    <li key={a.id} className="clinic-row">
+                      <span className="clinic-row__main">
+                        <strong>{a.patientCode}</strong>
+                        <span className="clinic-muted">
+                          {a.appointmentDate}{a.appointmentTime ? ` · ${a.appointmentTime}` : ''}
+                          {a.reason ? ` · ${a.reason}` : ''}
+                        </span>
+                      </span>
+                      {canFrontDesk ? (
+                        <>
+                          <button type="button" className="clinic-btn clinic-btn--primary" disabled={apptBusy} onClick={() => doArrive(a)}>
+                            {t('clinic.appointments.arrive')}
+                          </button>
+                          <button type="button" className="clinic-btn clinic-btn--quiet" disabled={apptBusy} onClick={() => doApptStatus(a, 'no_show')}>
+                            {t('clinic.queue.noShow')}
+                          </button>
+                          <button type="button" className="clinic-btn clinic-btn--quiet" disabled={apptBusy} onClick={() => doApptStatus(a, 'cancelled')}>
+                            {t('clinic.cancel')}
+                          </button>
+                        </>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
             <div className="clinic-panel">
               <h3>{t('clinic.reminders.dueTitle')}</h3>
               {reminderError ? <p className="clinic-alert" role="alert">{reminderError}</p> : null}

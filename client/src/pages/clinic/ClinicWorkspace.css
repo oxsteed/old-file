@@ -42,6 +42,13 @@
   margin: 0 0 12px;
 }
 
+/* Leftover-work strips (stale visits, overdue appointments): the
+   amber exception surface, so unfinished work from earlier days is
+   impossible to miss without shouting like an error. */
+.clinic-panel--alert {
+  border-color: var(--accent-amber-border, #f59e0b);
+}
+
 .clinic-empty {
   color: var(--app-text-muted);
   border: 1px dashed var(--app-border);

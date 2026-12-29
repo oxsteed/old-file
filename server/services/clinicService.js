@@ -793,6 +793,47 @@ async function listQueue(clinicId, actorUserId, date) {
   }
 }
 
+// Visits left open on earlier days (second review finding 8): the
+// queue board is today-only, so a patient checked in late yesterday
+// would vanish from every surface while still holding an open
+// visit. This projection (same privacy shape as the queue) lists
+// them for the front desk to work or close.
+async function listStaleVisits(clinicId, actorUserId) {
+  assertUuid(clinicId, 'clinicId');
+  await requireMembership(clinicId, actorUserId);
+  const client = await db.connect();
+  try {
+    const today = await clinicLocalDate(client, clinicId);
+    const { rows } = await client.query(
+      `SELECT v.id, v.clinic_id, v.patient_id, v.visit_date, v.queue_token,
+              v.visit_type, v.status, v.checked_in_at, v.started_at,
+              p.patient_code
+         FROM clinic_visits v
+         JOIN clinic_patients p ON p.id = v.patient_id
+        WHERE v.clinic_id = $1 AND v.visit_date < $2
+          AND v.status IN ('waiting', 'in_consultation')
+          AND v.deleted_at IS NULL
+        ORDER BY v.visit_date ASC, v.queue_token ASC`,
+      [clinicId, today]
+    );
+    return rows.map((row) => ({
+      id: row.id,
+      clinicId: row.clinic_id,
+      patientId: row.patient_id,
+      patientCode: row.patient_code,
+      visitDate: row.visit_date instanceof Date
+        ? row.visit_date.toISOString().slice(0, 10) : row.visit_date,
+      queueToken: row.queue_token,
+      visitType: row.visit_type,
+      status: row.status,
+      checkedInAt: row.checked_in_at,
+      startedAt: row.started_at,
+    }));
+  } finally {
+    client.release();
+  }
+}
+
 const VISIT_TRANSITIONS = Object.freeze({
   waiting: ['in_consultation', 'cancelled', 'no_show'],
   in_consultation: ['completed', 'waiting', 'cancelled'],
@@ -1063,6 +1104,32 @@ async function listAppointments(clinicId, actorUserId, date) {
   return rows.map(appointmentView);
 }
 
+// Appointments whose day passed while still marked scheduled
+// (second review finding 8): the appointments board defaults to
+// today, so a missed booking would otherwise never be surfaced for
+// a no-show mark or a late arrival.
+async function listOverdueAppointments(clinicId, actorUserId) {
+  assertUuid(clinicId, 'clinicId');
+  await requireMembership(clinicId, actorUserId);
+  const client = await db.connect();
+  try {
+    const today = await clinicLocalDate(client, clinicId);
+    const { rows } = await client.query(
+      `SELECT a.*, p.patient_code
+         FROM clinic_appointments a
+         JOIN clinic_patients p ON p.id = a.patient_id
+        WHERE a.clinic_id = $1 AND a.appointment_date < $2
+          AND a.status = 'scheduled'
+          AND a.deleted_at IS NULL
+        ORDER BY a.appointment_date ASC, a.appointment_time ASC NULLS LAST`,
+      [clinicId, today]
+    );
+    return rows.map(appointmentView);
+  } finally {
+    client.release();
+  }
+}
+
 async function setAppointmentStatus(clinicId, actorUserId, appointmentId, nextStatus) {
   assertUuid(clinicId, 'clinicId');
   assertUuid(appointmentId, 'appointmentId');
@@ -1196,11 +1263,13 @@ module.exports = {
   listPatients,
   checkInVisit,
   listQueue,
+  listStaleVisits,
   transitionVisit,
   recordEncounter,
   listPatientVisits,
   bookAppointment,
   listAppointments,
+  listOverdueAppointments,
   setAppointmentStatus,
   arriveAppointment,
   // Shared with the module's sibling services (pharmacy, billing, lab):

@@ -60635,7 +60635,8 @@
       "complete": "Completar",
       "noShow": "No se presentó",
       "openChart": "Expediente",
-      "empty": "No hay nadie esperando ahora."
+      "empty": "No hay nadie esperando ahora.",
+      "staleTitle": "Aún abiertos de días anteriores"
     },
     "checkin": {
       "title": "Registro de llegada",
@@ -60765,7 +60766,8 @@
         "arrived": "Llegó",
         "cancelled": "Cancelada",
         "no_show": "No se presentó"
-      }
+      },
+      "overdueTitle": "Citas perdidas"
     },
     "pharmacy": {
       "expiringTitle": "Por vencer y vencidos",

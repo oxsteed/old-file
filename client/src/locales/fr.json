@@ -60635,7 +60635,8 @@
       "complete": "Terminer",
       "noShow": "Absent",
       "openChart": "Dossier",
-      "empty": "Personne n'attend en ce moment."
+      "empty": "Personne n'attend en ce moment.",
+      "staleTitle": "Toujours ouverts des jours précédents"
     },
     "checkin": {
       "title": "Enregistrement",
@@ -60765,7 +60766,8 @@
         "arrived": "Arrivé",
         "cancelled": "Annulé",
         "no_show": "Absent"
-      }
+      },
+      "overdueTitle": "Rendez-vous manqués"
     },
     "pharmacy": {
       "expiringTitle": "Expiration proche et produits expirés",

@@ -119,6 +119,13 @@ exports.listQueue = (req, res) => {
     req.params.clinicId, userId, req.query.date || null));
 };
 
+exports.listStaleVisits = (req, res) => {
+  const userId = requireUser(req, res);
+  if (!userId) return;
+  return handle(res, clinicService.listStaleVisits(
+    req.params.clinicId, userId));
+};
+
 exports.transitionVisit = (req, res) => {
   const userId = requireUser(req, res);
   if (!userId) return;
@@ -145,6 +152,13 @@ exports.listAppointments = (req, res) => {
   if (!userId) return;
   return handle(res, clinicService.listAppointments(
     req.params.clinicId, userId, req.query.date || null));
+};
+
+exports.listOverdueAppointments = (req, res) => {
+  const userId = requireUser(req, res);
+  if (!userId) return;
+  return handle(res, clinicService.listOverdueAppointments(
+    req.params.clinicId, userId));
 };
 
 exports.cancelAppointment = (req, res) => {

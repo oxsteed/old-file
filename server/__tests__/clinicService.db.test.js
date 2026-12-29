@@ -338,6 +338,42 @@ describeDatabase('clinic service (real DB)', () => {
     expect(mine.find((r) => r.appointmentId === appt3.id).status).toBe('cancelled');
   });
 
+  test('stale work surfaces: yesterday\'s open visits and missed appointments are listed', async () => {
+    // Second review finding 8: both boards default to today, so
+    // work left open overnight needs its own surface.
+    const patient = await svc.registerPatient(clinic.id, users.receptionist.id, {
+      firstName: 'Yvenie', lastName: 'Lafleur', phone: '3111 1212',
+    });
+    const visit = await svc.checkInVisit(clinic.id, users.receptionist.id, {
+      patientId: patient.id, chiefComplaint: 'Late arrival',
+    });
+    const today = new Date().toISOString().slice(0, 10);
+    const appt = await svc.bookAppointment(clinic.id, users.receptionist.id, {
+      patientId: patient.id, date: today, time: '08:00',
+    });
+    // Backdate both rows to yesterday, as the end of a clinic day
+    // would leave them.
+    await pool.query(
+      `UPDATE clinic_visits SET visit_date = (NOW() AT TIME ZONE 'America/Port-au-Prince')::date - 1
+        WHERE id = $1`, [visit.id]);
+    await pool.query(
+      `UPDATE clinic_appointments SET appointment_date = (NOW() AT TIME ZONE 'America/Port-au-Prince')::date - 1
+        WHERE id = $1`, [appt.id]);
+    const queueToday = await svc.listQueue(clinic.id, users.receptionist.id);
+    expect(queueToday.map((v) => v.id)).not.toContain(visit.id);
+    const stale = await svc.listStaleVisits(clinic.id, users.receptionist.id);
+    const staleVisit = stale.find((v) => v.id === visit.id);
+    expect(staleVisit).toBeTruthy();
+    expect(staleVisit.patientCode).toBe(patient.patientCode);
+    const overdue = await svc.listOverdueAppointments(clinic.id, users.receptionist.id);
+    expect(overdue.map((a) => a.id)).toContain(appt.id);
+    // The stale visit still works through the normal transitions.
+    const closed = await svc.transitionVisit(clinic.id, users.receptionist.id, visit.id, 'no_show');
+    expect(closed.status).toBe('no_show');
+    const staleAfter = await svc.listStaleVisits(clinic.id, users.receptionist.id);
+    expect(staleAfter.map((v) => v.id)).not.toContain(visit.id);
+  });
+
   test('pharmacy: FEFO dispense, expired lots refused, void returns stock', async () => {
     const pharmacy = require('../services/clinicPharmacyService');
     const daysFromNow = (n) => {

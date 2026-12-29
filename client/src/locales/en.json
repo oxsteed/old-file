@@ -60635,7 +60635,8 @@
       "complete": "Complete",
       "noShow": "No-show",
       "openChart": "Chart",
-      "empty": "No one is waiting right now."
+      "empty": "No one is waiting right now.",
+      "staleTitle": "Still open from earlier days"
     },
     "checkin": {
       "title": "Check in",
@@ -60765,7 +60766,8 @@
         "arrived": "Arrived",
         "cancelled": "Cancelled",
         "no_show": "No-show"
-      }
+      },
+      "overdueTitle": "Missed appointments"
     },
     "pharmacy": {
       "expiringTitle": "Expiring soon and expired",

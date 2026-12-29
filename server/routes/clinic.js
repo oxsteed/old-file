@@ -33,6 +33,7 @@ router.get('/:clinicId/patients/:patientId/visits', clinicController.listPatient
 
 router.post('/:clinicId/appointments', clinicController.bookAppointment);
 router.get('/:clinicId/appointments', clinicController.listAppointments);
+router.get('/:clinicId/appointments/overdue', clinicController.listOverdueAppointments);
 router.post('/:clinicId/appointments/:appointmentId/cancel', clinicController.cancelAppointment);
 router.post('/:clinicId/appointments/:appointmentId/no-show', clinicController.noShowAppointment);
 router.post('/:clinicId/appointments/:appointmentId/arrive', clinicController.arriveAppointment);
@@ -83,6 +84,7 @@ router.post('/:clinicId/reminders/:reminderId/cancel', clinicReminderController.
 
 router.post('/:clinicId/visits', clinicController.checkInVisit);
 router.get('/:clinicId/queue', clinicController.listQueue);
+router.get('/:clinicId/queue/stale', clinicController.listStaleVisits);
 router.post('/:clinicId/visits/:visitId/transition', clinicController.transitionVisit);
 router.put('/:clinicId/visits/:visitId/encounter', clinicController.recordEncounter);
 
