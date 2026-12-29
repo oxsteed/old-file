@@ -81,6 +81,11 @@ async function runRelease(plan,{state,ops,clock=()=>new Date().toISOString()}){
    if(await step('verify_cloud',()=>ops.verifyOrigin('cloud',build,plan.base))!==true)refuse('cloud_origin_unready');
    await step('switch_mac',()=>ops.switchOrigin('mac',plan.base,build));
    if(await step('verify_mac',()=>ops.verifyOrigin('mac',build,plan.base))!==true)refuse('mac_origin_unready');
+   // Stop/drain superseded web containers while their original worker still
+   // owns the lease. A Cloudflare keepalive established before pointer CAS
+   // must reconnect to the new origin rather than outlive its worker.
+   await step('drain_previous_webs',()=>ops.drainPreviousWebs(plan.base,build));
+   if(await step('verify_new_webs',()=>ops.verifyNewWebs(build,plan.base))!==true)refuse('new_webs_unready_after_drain');
    workerAttempted=true;
    await step('worker_handoff',()=>ops.handoffWorker(plan.base,build));
    const live=await step('verify_all',()=>ops.liveReadiness());

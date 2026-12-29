@@ -16,7 +16,7 @@ function fixture(failAt){
   encryptedBackup:async sha=>{hit(sha===a?'pre_backup':'post_backup');return {releaseSha:sha,snapshot:'encrypted-cloud-20261229T053006Z-73148efe-c981-4146-82fc-893e13e1a9b8',manifestSha256:'f'.repeat(64),cloudVerified:true,macVerified:true,offsiteVerified:true,verifiedAt:clock()};},
   stageStandbys:async()=>hit('stage'),verifyStandbys:async()=>true,
   switchOrigin:async(name)=>{if(name==='cloud')cloud=build;else mac=build;hit('switch_'+name);},
-  verifyOrigin:async()=>true,handoffWorker:async()=>{worker=build;hit('handoff');},
+  verifyOrigin:async()=>true,drainPreviousWebs:async()=>hit('drain_webs'),verifyNewWebs:async()=>true,handoffWorker:async()=>{worker=build;hit('handoff');},
   verifySingleWorker:async r=>worker.sha===r.sha,
   restoreWorker:async()=>{hit('restore_worker');worker=base;},restoreOrigin:async name=>{hit('restore_'+name);if(name==='cloud')cloud=base;else mac=base;},
   recordHistory:async r=>{hit('history');assert.equal(r.releaseSha,b);return {verified:true,releaseSha:b,deploymentId:'test-receipt'};}}
@@ -24,11 +24,11 @@ function fixture(failAt){
 }
 test('verified orchestration orders build, backup, standbys, origin changes, single worker, postbackup then genuine history',async()=>{
  const f=fixture();const r=await runRelease(plan,{...f,clock});assert.equal(r.status,'verified');assert.equal(f.record.status,'verified');
- assert.deepEqual(f.calls,['build','pre_backup','stage','switch_cloud','switch_mac','handoff','post_backup','history']);
+ assert.deepEqual(f.calls,['build','pre_backup','stage','switch_cloud','switch_mac','drain_webs','handoff','post_backup','history']);
  assert.deepEqual(await runRelease(plan,{...f,clock}),{status:'already_verified',sha:b});
 });
 test('ambiguous first or second pointer change and worker handoff failure restore exact prior release',async()=>{
- for(const at of ['switch_cloud','switch_mac','handoff']){
+ for(const at of ['switch_cloud','switch_mac','drain_webs','handoff']){
   const f=fixture(at);const r=await runRelease(plan,{...f,clock});
   assert.equal(r.status,'rolled_back');assert.ok(f.calls.includes('restore_cloud'));assert.ok(f.calls.includes('restore_mac'));
   assert.equal(f.calls.includes('history'),false);
