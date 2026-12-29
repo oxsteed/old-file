@@ -772,6 +772,26 @@ test('restricted future checkout writer binds exact immutable order item and alr
  await seed.query('COMMIT');
  }catch(e){await seed.query('ROLLBACK');throw e;}finally{seed.release();}
  const writer=rolePool('proof_checkout_writer');
+ const handoffReader=rolePool('proof_station_handoff_reader');
+ const handoffArgs=[intent,c.id,station,fixture.operator];
+ const handoffQuery='SELECT * FROM wms_inspect_station_handoff($1,$2,$3,$4)';
+ const inspectHandoff=async(args=handoffArgs,db=handoffReader)=>{
+   const tx=await db.connect();
+   try{
+     await tx.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+     const {rows}=await tx.query(handoffQuery,args);
+     await tx.query('COMMIT');
+     assert.equal(rows.length,1);
+     return rows[0];
+   }catch(e){await tx.query('ROLLBACK').catch(()=>{});throw e;}finally{tx.release();}
+ };
+ const assertHandoffNoAuthority=review=>{
+   assert.equal(review.synthetic_rehearsal,true);
+   for(const flag of ['verified_funding','dispatch_authorized','station_receipt_verified','pickup_authorized','earnings_authorized','settlement_authorized'])
+     assert.equal(review[flag],false,flag);
+   for(const issue of ['verified_rail_capture_missing','commercial_dispatch_disabled','order_specific_package_station_receipt_missing','verified_recipient_pickup_missing','merchant_earnings_reconciliation_missing'])assert.ok(review.issues.includes(issue),issue);
+   assert.deepEqual(Object.keys(review).sort(),['checkpoint','warehouse_phase','issues','synthetic_rehearsal','verified_funding','dispatch_authorized','station_receipt_verified','pickup_authorized','earnings_authorized','settlement_authorized'].sort());
+ };
  try{
    const req={intentId:intent,checkoutRequestId:request,marketplaceOrderItemId:'1301',holdOrderId:held.orderId};
    const call=()=>bindRehearsalCheckout(writer,{userId:buyer},req);
@@ -839,6 +859,9 @@ test('restricted future checkout writer binds exact immutable order item and alr
    const selection=await Promise.all([stationCall(),stationCall()]);
    assert.deepEqual(selection.map(x=>x.rows[0].replayed).sort(),[false,true]);
    assert.equal(await nSelected(),1);assert.equal(await nReviewed(),0);
+   const unconfirmed=await inspectHandoff();
+   assert.equal(unconfirmed.checkpoint,'awaiting_confirmed_promise');assert.equal(unconfirmed.warehouse_phase,'allocated');
+   assertHandoffNoAuthority(unconfirmed);assert.ok(unconfirmed.issues.includes('immutable_review_missing'));
    assert.ok(selection.every(x=>x.rows[0].synthetic_rehearsal&&!x.rows[0].verified_funding&&!x.rows[0].payment_authorized&&!x.rows[0].dispatch_authorized&&!x.rows[0].pickup_authorized&&!x.rows[0].settlement_authorized));
    assert.equal(await countMovements(),before);
    await assert.rejects(q('UPDATE wms_station_selected_promises SET station_id=$1',[foreignStation]),{code:'55000'});
@@ -925,6 +948,48 @@ test('restricted future checkout writer binds exact immutable order item and alr
    assert.ok(reviewed.every(x=>x.rows[0].reviewed_intent===intent&&x.rows[0].station_id===station&&x.rows[0].synthetic_rehearsal
       &&!x.rows[0].verified_funding&&!x.rows[0].payment_authorized&&!x.rows[0].dispatch_authorized&&!x.rows[0].pickup_authorized&&!x.rows[0].settlement_authorized));
    assert.equal(await nReviewed(),1);assert.equal(await count(),1);assert.equal(await countMovements(),before);
+   // Exact confirmed named Station + bound item are still not authority to
+   // pick, ship, receive or reconcile. A separate read-only operator role
+   // sees diagnostics, no buyer, amount, proof IDs, provider or package data.
+   const reserved=await inspectHandoff();
+   assert.equal(reserved.checkpoint,'reserved_review_only');assert.equal(reserved.warehouse_phase,'allocated');
+   assertHandoffNoAuthority(reserved);assert.equal(reserved.issues.length,5);
+   assert.deepEqual(await inspectHandoff(),reserved);
+   await assert.rejects(handoffReader.query(handoffQuery,handoffArgs),{code:'42501'});
+   for(const db of [writer,operatorPool,clientPool])await assert.rejects(inspectHandoff(handoffArgs,db),{code:'42501'});
+   for(const [idx,bad] of [[0,randomUUID()],[1,randomUUID()],[2,foreignStation],[3,buyer],[3,fixture.owner]])
+     await assert.rejects(inspectHandoff(handoffArgs.map((v,j)=>j===idx?bad:v)),{code:'23514'});
+   for(const sql of ['SELECT * FROM wms_checkout_line_intents','SELECT * FROM marketplace_transactions',
+     'SELECT * FROM wms_station_buyer_attestations','INSERT INTO wms_movements DEFAULT VALUES',
+     'SELECT * FROM wms_rehearse_checkout_bind(NULL,NULL,NULL,NULL,NULL)','SET ROLE proof_schema_owner','SET ROLE proof_checkout_writer'])
+     await assert.rejects(handoffReader.query(sql),{code:'42501'},sql);
+   const handoffRole=(await handoffReader.query(`SELECT current_user::text AS current,session_user::text AS session,
+      rolsuper,rolcreaterole,rolcreatedb,rolbypassrls,
+      pg_has_role(current_user,'proof_schema_owner','MEMBER') AS owner,
+      has_schema_privilege(current_user,'public','CREATE') AS ddl FROM pg_roles WHERE rolname=current_user`)).rows[0];
+   assert.deepEqual(handoffRole,{current:'proof_station_handoff_reader',session:'proof_station_handoff_reader',rolsuper:false,rolcreaterole:false,rolcreatedb:false,rolbypassrls:false,owner:false,ddl:false});
+   await q('UPDATE wms_dispatch_grants SET can_ship=false WHERE custody_id=$1 AND user_id=$2',[c.id,fixture.operator]);
+   await assert.rejects(inspectHandoff(),{code:'23514'});
+   await q('UPDATE wms_dispatch_grants SET can_ship=true WHERE custody_id=$1 AND user_id=$2',[c.id,fixture.operator]);
+   await q('UPDATE wms_station_buyer_attestations SET revoked=true WHERE id=$1',[identityId]);
+   let stale=await inspectHandoff();assertHandoffNoAuthority(stale);assert.equal(stale.checkpoint,'blocked_review');assert.ok(stale.issues.includes('station_or_identity_review_stale'));
+   await q('UPDATE wms_station_buyer_attestations SET revoked=false WHERE id=$1',[identityId]);
+   await q('INSERT INTO marketplace_transaction_refunds VALUES(1504,1101,1401)');
+   stale=await inspectHandoff();assertHandoffNoAuthority(stale);assert.equal(stale.checkpoint,'blocked_review');assert.ok(stale.issues.includes('order_or_tender_review_stale'));
+   await q('DELETE FROM marketplace_transaction_refunds WHERE id=1504');
+   // A read-only snapshot can become stale; no cached result authorizes any
+   // subsequent write. New snapshots see committed evidence changes.
+   const staleTx=await handoffReader.connect();
+   try{
+     await staleTx.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+     assert.deepEqual((await staleTx.query(handoffQuery,handoffArgs)).rows[0],reserved);
+     await q('INSERT INTO marketplace_transaction_refunds VALUES(1505,1101,1401)');
+     assert.deepEqual((await staleTx.query(handoffQuery,handoffArgs)).rows[0],reserved);
+     assert.ok((await inspectHandoff()).issues.includes('order_or_tender_review_stale'));
+     await q('DELETE FROM marketplace_transaction_refunds WHERE id=1505');
+     await staleTx.query('COMMIT');
+   }finally{await staleTx.query('ROLLBACK').catch(()=>{});staleTx.release();}
+   assert.equal(await countMovements(),before);
    const results=await Promise.all([call(),call()]);
    assert.deepEqual(results.map(x=>x.replayed),[true,true]);
    assert.ok(results.every(x=>x.syntheticRehearsal&&!x.verifiedFunding&&!x.dispatchAuthorized&&!x.pickupAuthorized&&!x.settlementAuthorized));
@@ -976,8 +1041,11 @@ test('restricted future checkout writer binds exact immutable order item and alr
    await post({kind:'out_cancel',order:held.orderCode,orderId:held.orderId,reason:'withdrawn'});
    await assert.rejects(call(),{code:'wms_checkout_binding'});
    await deny(reviewArgs);assert.equal(await nReviewed(),1);
+   const cancelled=await inspectHandoff();assertHandoffNoAuthority(cancelled);
+   assert.equal(cancelled.checkpoint,'blocked_review');assert.equal(cancelled.warehouse_phase,'cancelled');
+   assert.ok(cancelled.issues.includes('hold_cancelled'));assert.ok(cancelled.issues.includes('reserved_qa_custody_unavailable'));
    assert.equal(await count(),1); // immutable historical record, not renewed authority
- }finally{await writer.end();}
+ }finally{await writer.end();await handoffReader.end();}
 });
 
 test('QA-released manufactured stock cannot be increased by generic found or count variance corrections',async()=>{

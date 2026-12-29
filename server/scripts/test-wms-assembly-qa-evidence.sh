@@ -33,9 +33,11 @@ psql -X -q -v ON_ERROR_STOP=1 -h "$dir" -U synthetic -d postgres \
   -f staging/wms/commerce-role-locks.sql \
   -f staging/wms/checkout-hold-binding-rehearsal.sql \
   -f staging/wms/checkout-station-promise-rehearsal.sql \
+  -f staging/wms/checkout-station-handoff-review.sql \
   -c 'RESET ROLE' \
   -f staging/wms/runtime-roles.sql \
   -f staging/wms/synthetic-assembly-role-proof.sql \
   -f staging/wms/synthetic-funding-reader-role.sql \
-  -f staging/wms/synthetic-checkout-binding-role.sql
+  -f staging/wms/synthetic-checkout-binding-role.sql \
+  -f staging/wms/synthetic-station-handoff-role.sql
 NODE_ENV=test WMS_ASSEMBLY_TEST_SOCKET="$dir" node --test scripts/wmsAssemblyQaEvidence.test.cjs
