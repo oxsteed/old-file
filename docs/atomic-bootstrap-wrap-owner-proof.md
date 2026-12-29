@@ -194,3 +194,35 @@ and decryption on the owner side, then a separate local peer process with an
 empty environment and only stdin; synthetic file paths are accessible solely
 through the imported test harness, not executable peer CLI arguments. Test:
 `node --test server/scripts/atomic-bootstrap-wrap-private-bridge.test.cjs server/scripts/atomic-bootstrap-wrap-owner.test.cjs server/scripts/offline-snapshot-key-continuity.test.cjs server/scripts/bootstrap-keyring-continuity.test.cjs`.
+
+## Owner-local private archive/role attestation
+
+Two additional read-only APIs keep the authenticated owner package on the Mac
+and return only metadata; neither reads a file, launches a process, accesses a
+network, or changes activation.
+
+* `attestOwnerRecovery({packageBytes,adapter,id:'cloud',attest})` authenticates
+  the age package and verifies the complete old/new continuity pair. A single
+  explicit synchronous trusted callback receives a frozen object containing
+  bounded independent Buffer copies `source` and `candidate`. Use these only
+  inside the private owner process, e.g. compare approved effective runtime
+  key roots against independently authenticated role observations. Callback
+  must return primitive boolean; false yields failure metadata. Objects,
+  raw buffers, promises, thrown failures and mutations of either copy refuse.
+  Copies are wiped after callback and not returned. Do not log, serialize,
+  copy, expose or retain their contents; trusted callback behavior cannot
+  be enforced by a JavaScript library. The API does not itself attest actual
+  runtime roles, query cloud, inspect backups or prove production convergence.
+* `classifyOwnerSnapshot({packageBytes,adapter,id:'cloud',envBytes})` compares
+  privately supplied bounded raw bytes to exact authenticated package source
+  and candidate. Returns only source/candidate/divergent and success flag;
+  input is never changed or returned. The caller must independently prove the
+  archive is authentic and the correct unique app.env member was streamed in
+  full; exact equality is not an archive authentication proof. A materially
+  different configuration (even unrelated changes) is divergent, not silently
+  treated as candidate. Wipe input in caller finally.
+
+Manual synthetic tests:
+`node --test server/scripts/atomic-bootstrap-wrap-local-attestation.test.cjs`.
+Actual disposable age identity only; no production roles, files or archive
+access, no real key exposure.

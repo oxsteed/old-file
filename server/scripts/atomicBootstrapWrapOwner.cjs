@@ -297,5 +297,30 @@ function applyOwnerRemoteRecovery({packageBytes,adapter,id,direction,invokeApply
   return Object.freeze({ok:true,direction,state:target,remoteFileVerified:true,activationChanged:false});
  }));
 }
+// Owner-local private attestation only; package and identity never leave the
+// owner process. Trusted callback must compare privately and return boolean.
+function attestOwnerRecovery({packageBytes,adapter,id,attest}){
+ return safe(()=>withPackage(packageBytes,adapter,items=>{
+  verifyItems(items);
+  const item=items.find(x=>x.id===id);if(!item||typeof attest!=='function')refuse('input');
+  const old=Buffer.from(item.old),candidate=Buffer.from(item.next);
+  try{
+   let result;
+   try{result=attest(Object.freeze({source:old,candidate}));}
+   catch{refuse('attestation_failed');}
+   if(typeof result!=='boolean'||!same(old,item.old)||!same(candidate,item.next))refuse('attestation_failed');
+   return Object.freeze({ok:result,attestationVerified:result,activationChanged:false});
+  }finally{old.fill(0);candidate.fill(0);}
+ }));
+}
+function classifyOwnerSnapshot({packageBytes,adapter,id,envBytes}){
+ return safe(()=>withPackage(packageBytes,adapter,items=>{
+  verifyItems(items);
+  const item=items.find(x=>x.id===id);
+  if(!item||!Buffer.isBuffer(envBytes)||!envBytes.length||envBytes.length>MAX)refuse('input');
+  const state=same(envBytes,item.old)?'source':same(envBytes,item.next)?'candidate':'divergent';
+  return Object.freeze({ok:state!=='divergent',state,activationChanged:false});
+ }));
+}
 module.exports={prepareOwnerRecovery,applyOwnerRecovery,verifyOwnerRecovery,applyOwnerRemoteRecovery,verifyOwnerRemoteRecovery,
- runRemoteFrame,REMOTE_FRAME_MAX};
+ attestOwnerRecovery,classifyOwnerSnapshot,runRemoteFrame,REMOTE_FRAME_MAX};
