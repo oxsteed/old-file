@@ -58,6 +58,7 @@ test('staged staff yard spots, actual claims and door handoff on native PostgreS
     await q('INSERT INTO wms_assignments(custody_id,user_id,can_configure) VALUES($1,$2,$3)',[custody,userId,setup]);
     await q(`INSERT INTO dock_grants(id,custody_id,warehouse_id,user_id,mode,can_setup,active)
       VALUES($1,$2,$3,$4,'operator',$5,true)`,[grant,custody,warehouse,userId,setup]);
+    if (setup) await q('INSERT INTO dock_facility_plan_grants(grant_id,custody_id,warehouse_id,actor_id,active) VALUES($1,$2,$3,$4,true)',[grant,custody,warehouse,userId]);
     await q('INSERT INTO dock_gate_grants(grant_id,active,can_operate,can_stage_yard) VALUES($1,true,true,true)',[grant]);
     return grant;
   };

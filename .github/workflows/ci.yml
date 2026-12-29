@@ -553,6 +553,7 @@ jobs:
             server/scripts/owner-wrap-trusted-adapter.test.cjs \
             scripts/two-host-keyring-maintenance.test.cjs \
             scripts/two-host-keyring-role-attestation.test.cjs \
+            scripts/two-host-contact-census-invocation.test.cjs \
             scripts/two-host-release-coordinator.test.cjs \
             scripts/two-host-auto-release.test.cjs
 
