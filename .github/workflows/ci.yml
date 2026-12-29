@@ -534,6 +534,7 @@ jobs:
             server/scripts/offline-snapshot-key-continuity.test.cjs \
             server/scripts/atomic-bootstrap-wrap-owner.test.cjs \
             server/scripts/atomic-bootstrap-wrap-private-bridge.test.cjs \
+            server/scripts/atomic-bootstrap-wrap-local-attestation.test.cjs \
             scripts/two-host-keyring-maintenance.test.cjs \
             scripts/two-host-release-coordinator.test.cjs \
             scripts/two-host-auto-release.test.cjs
