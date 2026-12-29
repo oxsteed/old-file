@@ -624,6 +624,14 @@ jobs:
           bash scripts/test-wms-foundation.sh --dock-driver-request
           bash scripts/test-wms-foundation.sh --dock-scorecard
           bash server/scripts/test-wms-audit-trigger-fences.sh
+          node --test server/scripts/pricingScopePublicationFence.test.cjs
+          # Exact schema-bridge transaction runs only in an isolated socket-only
+          # PostgreSQL cluster. No service DB, application config, or deployment.
+          env -i PATH="$PATH" NODE_ENV=test node --test \
+            scripts/pricing-scope-schema-bridge.test.cjs \
+            scripts/pricing-schema-first-orchestrator.test.cjs \
+            scripts/pricing-schema-first-host-evidence.test.cjs \
+            server/scripts/pricingScopeSchemaBridge.test.cjs
 
       - name: Staffed Station native evidence (source only)
         run: |
@@ -1326,6 +1334,7 @@ jobs:
         run: |
           node --test ../scripts/migration-rehearsal.test.cjs
           REHEARSAL_DATABASE_URL="$DATABASE_URL" node ../scripts/migration-rehearsal.cjs --from 785
+          node scripts/verify-pricing-scope-publication-fence.cjs
 
       - name: Rehearse card security and concurrent recovery
         working-directory: server
