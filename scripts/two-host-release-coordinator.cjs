@@ -60,7 +60,7 @@ async function runRelease(plan,{state,ops,clock=()=>new Date().toISOString()}){
     !plan.checks?.ok||plan.checks.sha!==plan.sha||plan.checks.passed!==plan.checks.required||plan.checks.required<21||
     plan.checks.failed?.length||plan.checks.waiting?.length)refuse('release_plan_not_eligible');
  const releaseLock=state.acquire();
- let record,build,promotionStarted=false,workerAttempted=false;
+ let record,build,promotionStarted=false,stageAttempted=false;
  const save=(patch)=>{record={...record,...patch,updatedAt:clock()};state.write(record);};
  const step=async(name,fn)=>{
    save({pendingOperation:name});
@@ -89,6 +89,7 @@ async function runRelease(plan,{state,ops,clock=()=>new Date().toISOString()}){
    build=validateBuild(await step('build',()=>ops.buildVerifiedImage(plan)),plan);save({build});
    if(await step('schema_preflight',()=>ops.schemaPreflight(build,plan.base))!==true)refuse('candidate_schema_unverified');
    const pre=requireBackup(await step('pre_backup',()=>ops.encryptedBackup(plan.base.sha)),plan.base.sha);save({preBackup:pre});
+   stageAttempted=true;
    await step('stage_standbys',()=>ops.stageStandbys(build,plan.base));
    if(await step('verify_standbys',()=>ops.verifyStandbys(build,plan.base))!==true)refuse('standbys_unready');
    await fresh();requireBase(await ops.liveReadiness(),plan.base);
@@ -103,7 +104,6 @@ async function runRelease(plan,{state,ops,clock=()=>new Date().toISOString()}){
    // must reconnect to the new origin rather than outlive its worker.
    await step('drain_previous_webs',()=>ops.drainPreviousWebs(plan.base,build));
    if(await step('verify_new_webs',()=>ops.verifyNewWebs(build,plan.base))!==true)refuse('new_webs_unready_after_drain');
-   workerAttempted=true;
    await step('worker_handoff',()=>ops.handoffWorker(plan.base,build));
    const live=await step('verify_all',()=>ops.liveReadiness());
    const next={sha:build.sha,digest:build.digest,schema:plan.base.schema};
@@ -131,13 +131,22 @@ async function runRelease(plan,{state,ops,clock=()=>new Date().toISOString()}){
    try{
     if(promotionStarted){
      // Restore the single lease first if handoff may have reached the host.
-     if(workerAttempted)await step('rollback_worker',()=>ops.restoreWorker(plan.base,build));
+     if(stageAttempted)await step('rollback_worker',()=>ops.restoreWorker(plan.base,build));
      // Idempotent adapter reconciles actual pointer, never guessing whether
      // a prior switch completed after an ambiguous response.
      for(const origin of ['mac','cloud'])await step('rollback_'+origin,()=>ops.restoreOrigin(origin,plan.base,build));
      requireBase(await step('rollback_verify',()=>ops.liveReadiness()),plan.base);
      if(await step('rollback_single_worker',()=>ops.verifySingleWorker(plan.base))!==true)refuse('rollback_worker_unverified');
-    }else requireBase(await ops.liveReadiness(),plan.base);
+    }else{
+     if(stageAttempted){
+      // Fenced candidate admission must be removed even if staging failed
+      // before any pointer switch; do not leave a second running standby.
+      await step('abort_staged_worker',()=>ops.restoreWorker(plan.base,build));
+      for(const origin of ['mac','cloud'])await step('abort_staged_'+origin,()=>ops.restoreOrigin(origin,plan.base,build));
+      if(await step('abort_single_worker',()=>ops.verifySingleWorker(plan.base))!==true)refuse('abort_worker_unverified');
+     }
+     requireBase(await ops.liveReadiness(),plan.base);
+    }
     save({status:promotionStarted?'rolled_back':'failed_before_promotion'});
    }catch(rollback){save({status:'rollback_failed',pendingOperation:null,rollbackError:rollback.code||'rollback_step_failed'});}
    return {status:record.status,sha:plan.sha,error:record.error};
