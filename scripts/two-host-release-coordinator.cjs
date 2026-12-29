@@ -4,7 +4,7 @@
 // installed by a GitHub merge. A crash must be reconciled before retrying.
 const fs=require('node:fs');const path=require('node:path');
 const {exactServing}=require('./two-host-release-plan.cjs');
-const {verifiedReceipt}=require('./two-host-release-receipt.cjs');
+const {verifiedReceipt,validateReceipt}=require('./two-host-release-receipt.cjs');
 const SHA=/^[a-f0-9]{40}$/;const DIGEST=/^sha256:[a-f0-9]{64}$/;
 function refuse(code){throw Object.assign(Error('Release refused: '+code),{code});}
 function journal(directory){
@@ -24,7 +24,20 @@ function journal(directory){
   fs.writeFileSync(fd,JSON.stringify({pid:process.pid,at:new Date().toISOString()}));fs.fsyncSync(fd);
   return ()=>{fs.closeSync(fd);fs.unlinkSync(lock);};
  }
- return {read,write,acquire};
+ function archive(record){
+  if(record?.status!=='verified'||!SHA.test(record.sha)||record.history?.verified!==true)refuse('archive_unverified_release');
+  validateReceipt(record.receipt);
+  const dir=path.join(directory,'verified');fs.mkdirSync(dir,{recursive:true,mode:0o700});
+  const st=fs.lstatSync(dir);if(!st.isDirectory()||(st.mode&0o077)!==0)refuse('archive_permissions');
+  const dest=path.join(dir,record.sha+'.json'),bytes=JSON.stringify(record,null,2)+'\n';
+  if(fs.existsSync(dest)){
+   const old=fs.lstatSync(dest);if(!old.isFile()||(old.mode&0o077)!==0||fs.readFileSync(dest,'utf8')!==bytes)refuse('archive_conflict');
+   return;
+  }
+  const fd=fs.openSync(dest,'wx',0o600);try{fs.writeFileSync(fd,bytes);fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
+  const d=fs.openSync(dir,'r');try{fs.fsyncSync(d);}finally{fs.closeSync(d);}
+ }
+ return {read,write,acquire,archive};
 }
 function same(a,b){return a.sha===b.sha&&a.digest===b.digest&&a.schema===b.schema;}
 function requireBase(live,base){if(!same(exactServing(live),base))refuse('serving_base_changed');}
@@ -37,7 +50,10 @@ function requireBackup(b,sha){
  return b;
 }
 async function runRelease(plan,{state,ops,clock=()=>new Date().toISOString()}){
- if(plan.kind==='already_live')return {status:'already_live',sha:plan.sha};
+ if(plan.kind==='already_live'){
+  const recovery=await resumeReceipt({state,ops,clock});
+  return recovery??{status:'already_live',sha:plan.sha};
+ }
  // Initial auto lane is ordinary schema-compatible releases. Additive DDL
  // must use a separately rehearsed bridge controller, not this rollback path.
  if(plan.kind!=='zero_schema_change'||!SHA.test(plan.sha)||!SHA.test(plan.tree)||!plan.base||
@@ -62,7 +78,8 @@ async function runRelease(plan,{state,ops,clock=()=>new Date().toISOString()}){
    // Avoid blindly replaying failed or rolled-back deployment attempts.
    refuse('prior_release_requires_review');
   }
-  record={version:1,sha:plan.sha,tree:plan.tree,base:plan.base,status:'running',completed:[],pendingOperation:null,startedAt:clock()};
+  if(prior?.status==='verified'&&state.archive)state.archive(prior);
+  record={version:1,sha:plan.sha,tree:plan.tree,base:plan.base,checks:plan.checks,status:'running',completed:[],pendingOperation:null,startedAt:clock()};
   save({});
   try{
    await fresh();requireBase(await ops.liveReadiness(),plan.base);
@@ -127,4 +144,40 @@ async function runRelease(plan,{state,ops,clock=()=>new Date().toISOString()}){
   }
  }finally{releaseLock();}
 }
-module.exports={journal,runRelease,requireBackup,validateBuild};
+// Recovery may only repeat a backup or the idempotent Coolify receipt, never
+// an ambiguous routing or worker side effect. Run before observing new default.
+async function resumeReceipt({state,ops,clock=()=>new Date().toISOString()}){
+ const unlock=state.acquire();
+ try{
+  let record=state.read();
+  if(!record||record.status==='verified'||record.status==='rolled_back'||record.status==='failed_before_promotion')return null;
+  const save=patch=>{record={...record,...patch,updatedAt:clock()};state.write(record);};
+  const status=record.status;
+  if(!['post_backup_pending','history_pending'].includes(status)||
+     (record.pendingOperation&&record.pendingOperation!==(status==='history_pending'?'coolify_history':'post_backup')))refuse('previous_release_requires_reconciliation');
+  const build=validateBuild(record.build,{sha:record.sha,tree:record.tree,base:record.base});
+  const expected={sha:build.sha,digest:build.digest,schema:record.base.schema};
+  const checks=record.checks;
+  if(!checks?.ok||checks.sha!==build.sha||checks.passed!==checks.required||checks.required<21||checks.failed?.length||checks.waiting?.length)refuse('receipt_checks_invalid');
+  requireBase(await ops.liveReadiness(),expected);
+  if(await ops.verifySingleWorker(build)!==true)refuse('worker_lease_unverified');
+  if(status==='post_backup_pending'){
+   try{
+    let post=record.postBackup;
+    if(!post){save({pendingOperation:'post_backup'});post=requireBackup(await ops.encryptedBackup(build.sha),build.sha);save({postBackup:post,pendingOperation:null});}
+    else requireBackup(post,build.sha);
+    const receipt=verifiedReceipt({build,checks,readiness:await ops.liveReadiness(),backup:post,finishedAt:clock()});
+    save({status:'history_pending',receipt,pendingOperation:null,error:null});
+   }catch(e){save({pendingOperation:null,error:e.code||'post_backup_failed'});return {status:'post_backup_pending',sha:build.sha};}
+  }
+  try{
+   const receipt=validateReceipt(record.receipt);
+   if(receipt.releaseSha!==build.sha||receipt.imageDigest!==build.digest||receipt.schema!==expected.schema)refuse('recovery_receipt_identity');
+   save({pendingOperation:'coolify_history'});
+   const history=await ops.recordHistory(receipt);
+   if(history?.verified!==true||history.releaseSha!==build.sha||typeof history.deploymentId!=='string'||!history.deploymentId)refuse('history_unverified');
+   save({status:'verified',history,pendingOperation:null,error:null});return {status:'verified',sha:build.sha,history};
+  }catch(e){save({pendingOperation:null,error:e.code||'history_failed'});return {status:'history_pending',sha:build.sha};}
+ }finally{unlock();}
+}
+module.exports={journal,runRelease,resumeReceipt,requireBackup,validateBuild};

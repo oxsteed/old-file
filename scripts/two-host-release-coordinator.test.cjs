@@ -50,3 +50,21 @@ test('journal persists fsync-backed state and rejects concurrent or uncertain lo
  try{const j=journal(dir),unlock=j.acquire();j.write({status:'running'});assert.deepEqual(j.read(),{status:'running'});assert.throws(()=>j.acquire(),{code:'release_lock_busy_or_uncertain'});unlock();const again=j.acquire();again();}
  finally{fs.rmSync(dir,{recursive:true,force:true});}
 });
+test('receipt recovery never repeats a healthy rollout or changes an immutable prior receipt',async()=>{
+ const {resumeReceipt}=require('./two-host-release-coordinator.cjs');
+ const f=fixture('history');
+ assert.equal((await runRelease(plan,{...f,clock})).status,'history_pending');
+ const receipt=f.record.receipt;let recorded=0;
+ f.ops.recordHistory=async r=>{assert.deepEqual(r,receipt);recorded++;return {verified:true,releaseSha:b,deploymentId:'recovered-receipt'};};
+ assert.equal((await resumeReceipt({...f,clock})).status,'verified');
+ assert.equal(recorded,1);assert.equal(f.calls.filter(x=>x==='handoff').length,1);
+});
+test('backup recovery rechecks both live origins and sole worker before retrying',async()=>{
+ const {resumeReceipt}=require('./two-host-release-coordinator.cjs');
+ const f=fixture('post_backup');assert.equal((await runRelease(plan,{...f,clock})).status,'post_backup_pending');
+ f.ops.verifySingleWorker=async()=>false;
+ await assert.rejects(resumeReceipt({...f,clock}),{code:'worker_lease_unverified'});
+ f.ops.verifySingleWorker=async()=>true;
+ f.ops.encryptedBackup=async sha=>({releaseSha:sha,snapshot:'encrypted-cloud-20261229T053006Z-73148efe-c981-4146-82fc-893e13e1a9b8',manifestSha256:'f'.repeat(64),cloudVerified:true,macVerified:true,offsiteVerified:true,verifiedAt:clock()});
+ assert.equal((await resumeReceipt({...f,clock})).status,'verified');assert.equal(f.calls.filter(x=>x==='handoff').length,1);
+});
