@@ -110,7 +110,7 @@ const surfaces = [['Business Hub', business, 1], ['personal helper', helper, 11]
     `);
     // Apply the real source-history and proof-use migrations, not a mock
     // of their financial observation / append-only behavior.
-    for (const migration of ['694_settlement_source_history.sql','20261229124900_business_invoice_proof_use_history.sql']) {
+    for (const migration of ['694_settlement_source_history.sql','20261229125000_business_invoice_proof_use_history.sql']) {
       await pool.query(readFileSync(pathModule.join(__dirname, '../migrations', migration), 'utf8'));
     }
   });
