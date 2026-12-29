@@ -612,6 +612,8 @@ jobs:
           bash scripts/test-wms-foundation.sh --dock
           bash scripts/test-wms-foundation.sh --dock-gate
           bash scripts/test-wms-foundation.sh --dock-operations
+          bash scripts/test-wms-foundation.sh --dock-yard
+          bash scripts/test-wms-foundation.sh --dock-driver-request
           bash server/scripts/test-wms-audit-trigger-fences.sh
 
       - name: Staffed Station native evidence (source only)
