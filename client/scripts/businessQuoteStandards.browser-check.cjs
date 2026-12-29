@@ -23,7 +23,9 @@ await page.evaluate(()=>window.settings.defaults.version++);await page.getByLabe
 await page.evaluate(()=>window.openPublic());await page.getByText('Agreed terms',{exact:true}).waitFor();
  // Historical currency is unknown: no acceptance action or guessed dollar amount.
  const accept=page.getByRole('button',{name:tr.accept,exact:true});assert.equal(await accept.isDisabled(),true);
- assert.equal(await page.getByText(en.businessHub.financialAmountUnavailable,{exact:true}).count()>0,true);
+ const unresolved=await page.locator('.helper-work').innerText();
+ assert.ok(unresolved.includes(en.businessHub.financialAmountUnavailable),'legacy quote shows unavailable denomination');
+ assert.doesNotMatch(unresolved,/157[.,]50|150[.,]00|\$/);
  assert.equal(await page.evaluate(()=>window.calls.filter(c=>c.path.includes('/quotes/view/')).length),0);
  // A persisted snapshot makes the very same terms eligible for consent.
  await page.evaluate(()=>{window.quote.currency_code='HTG'});await page.getByRole('button',{name:tr.reloadQuote,exact:true}).click();

@@ -24,7 +24,7 @@ const as = (u) => ({ 'x-user': u });
 describeDb('Groups 5-6: business policies', () => {
   beforeAll(async () => {
     for (const id of [owner, manager, employee]) await pool.query("INSERT INTO users(id,email,password_hash,first_name,last_name,role,is_active,email_verified) VALUES($1,$2,'x','Pol','User','customer',TRUE,TRUE)", [id, `g56p-${id}@example.invalid`]);
-    ({ rows: [{ id: bizId }] } = await pool.query("INSERT INTO businesses(user_id,business_name,business_kind,is_active) VALUES($1,'Policy Co','service',TRUE) RETURNING id", [owner]));
+    ({ rows: [{ id: bizId }] } = await pool.query("INSERT INTO businesses(user_id,business_name,business_kind,is_active,currency_code) VALUES($1,'Policy Co','service',TRUE,'USD') RETURNING id", [owner]));
     for (const [id, role] of [[manager, 'manager'], [employee, 'employee']]) await pool.query("INSERT INTO business_members(business_id,owner_id,member_id,invite_email,role,status) VALUES($1,$2,$3,$4,$5,'active')", [bizId, owner, id, `g56p-${id}@x.invalid`, role]);
     ({ rows: [{ id: serviceId }] } = await pool.query("INSERT INTO business_services(business_id,name,base_price_cents,duration_minutes,is_active) VALUES($1,'Install',20000,60,TRUE) RETURNING id", [bizId]));
     const { router } = require('../routes/businessOwnerConsole');

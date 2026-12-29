@@ -121,7 +121,7 @@ ddescribe('personal and business invoices from one identity (WP-054, real databa
   test('revoking business finance rights closes business surfaces only, with no duplicate billing', async () => {
     const owner = await newUser('owner'); const mgr = await newUser('mgr');
     const { rows: [b] } = await pool.query(
-      `INSERT INTO businesses (user_id, business_name, is_primary, is_active, is_listed) VALUES ($1, 'Ledger Cleaning', FALSE, TRUE, FALSE) RETURNING id`, [owner]);
+      `INSERT INTO businesses (user_id, business_name, is_primary, is_active, is_listed,currency_code) VALUES ($1, 'Ledger Cleaning', FALSE, TRUE, FALSE,NULL) RETURNING id`, [owner]);
     const biz = b.id;
     const { rows: [m] } = await pool.query(
       `INSERT INTO business_members (business_id, owner_id, member_id, role, invite_email, status, accepted_at)
@@ -142,8 +142,16 @@ ddescribe('personal and business invoices from one identity (WP-054, real databa
     });
     expect(plan.status).toBe(201);
     expect((await as(mgr).post(`/api/businesses/${biz}/recurring-billing/${plan.body.id}/generate-invoice`)).status).toBe(201);
-    const quote = await as(mgr).post(`/api/businesses/${biz}/quotes`, { client_name: 'Quote Quinn', title: 'Windows', line_items: line });
+    const unknownCurrency = await as(mgr).post(`/api/businesses/${biz}/quotes`, { client_name: 'Quote Quinn', title: 'Windows', line_items: line });
+    // A synthetic profile without an explicitly configured currency
+    // cannot create a payable quote. Never infer the nominal invoice unit.
+    expect(unknownCurrency.status).toBe(409);
+    expect(unknownCurrency.body.code).toBe('quote_currency_unverified');
+    expect((await pool.query('SELECT count(*)::int AS n FROM business_quotes WHERE business_id=$1',[biz])).rows[0].n).toBe(0);
+    await pool.query("UPDATE businesses SET currency_code='USD' WHERE id=$1",[biz]);
+    const quote = await as(mgr).post(`/api/businesses/${biz}/quotes`, { client_name: 'Quote Quinn', title: 'Windows', line_items: line,expected_currency_code:'USD' });
     expect(quote.status).toBe(201);
+    expect(quote.body.currency_code).toBe('USD');
 
     // Revoke finance rights (demote to representative).
     await pool.query(`UPDATE business_members SET role = 'representative', role_updated_by = $2 WHERE id = $1`, [m.id, owner]);

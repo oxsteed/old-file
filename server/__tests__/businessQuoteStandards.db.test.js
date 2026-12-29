@@ -11,8 +11,8 @@ const template=(extra={})=>({name:'Standard repair',line_items:[{description:'La
 describeDb('business quote terms and scoped pricing templates',()=>{
  beforeAll(async()=>{
   for(const id of [owner,reader,outsider])await db.query(`INSERT INTO users(id,email,password_hash,first_name,last_name,role,email_verified,is_active) VALUES($1,$2,'x','Business','Fixture','customer',TRUE,TRUE)`,[id,`standards-${id}@example.invalid`]);
-  businessId=(await db.query(`INSERT INTO businesses(user_id,business_name,is_primary,is_active,is_listed) VALUES($1,'Standards test',FALSE,TRUE,FALSE) RETURNING id`,[owner])).rows[0].id;
-  otherBusiness=(await db.query(`INSERT INTO businesses(user_id,business_name,is_primary,is_active,is_listed) VALUES($1,'Other business',FALSE,TRUE,FALSE) RETURNING id`,[outsider])).rows[0].id;
+  businessId=(await db.query(`INSERT INTO businesses(user_id,business_name,is_primary,is_active,is_listed,currency_code) VALUES($1,'Standards test',FALSE,TRUE,FALSE,'HTG') RETURNING id`,[owner])).rows[0].id;
+  otherBusiness=(await db.query(`INSERT INTO businesses(user_id,business_name,is_primary,is_active,is_listed,currency_code) VALUES($1,'Other business',FALSE,TRUE,FALSE,'USD') RETURNING id`,[outsider])).rows[0].id;
   memberId=(await db.query(`INSERT INTO business_members(business_id,owner_id,member_id,invite_email,role,status) VALUES($1,$2,$3,$4,'employee','active') RETURNING id`,[businessId,owner,reader,`standards-${reader}@example.invalid`])).rows[0].id;
   await db.query(`INSERT INTO membership_permission_overrides(membership_id,permission_id,effect,reason) SELECT $1,id,'allow','Read-only accountant' FROM team_permissions WHERE code='invoices.view'`,[memberId]);
  });
@@ -52,12 +52,12 @@ describeDb('business quote terms and scoped pricing templates',()=>{
  test('public handoff shows frozen terms, requires sending and records a single customer decision',async()=>{
   const request=require('supertest'),client=request(app());
   const created=await client.post(`/api/businesses/${businessId}/quotes`).set('x-business-user',owner).send({client_name:'Customer',title:'Repair quote',line_items:template().line_items,tax_rate:5,valid_until:'2030-12-31',standard_terms:'Reviewed custom terms'}).expect(201);
-  const quote=created.body;expect(quote.total_cents).toBe(15750);expect(quote.standard_terms).toBe('Reviewed custom terms');
+  const quote=created.body;expect(quote.total_cents).toBe(15750);expect(quote.currency_code).toBe('HTG');expect(quote.standard_terms).toBe('Reviewed custom terms');
   await client.get(`/api/businesses/quotes/view/${quote.token}`).expect(404);
   const sent=await client.post(`/api/businesses/${businessId}/quotes/${quote.id}/send`).set('x-business-user',owner).send({}).expect(200);
   // D-2822: send rotates the link; the draft token shown at create is dead.
   await client.get(`/api/businesses/quotes/view/${quote.token}`).expect(404);
-  const shared=await client.get(`/api/businesses/quotes/view/${sent.body.token}`).expect(200);expect(shared.body.standard_terms).toBe('Reviewed custom terms');expect(shared.headers['cache-control']).toBe('no-store');expect(shared.body).not.toHaveProperty('client_email');
+  const shared=await client.get(`/api/businesses/quotes/view/${sent.body.token}`).expect(200);expect(shared.body.standard_terms).toBe('Reviewed custom terms');expect(shared.body.currency_code).toBe('HTG');expect(shared.headers['cache-control']).toBe('no-store');expect(shared.body).not.toHaveProperty('client_email');
   await client.put(`/api/businesses/${businessId}/quotes/${quote.id}`).set('x-business-user',owner).send({standard_terms:'Secret replacement'}).expect(409);
   // Slice B (BO-17, D-1177): a public quote response requires the responder's typed name.
   const accepted=await client.post(`/api/businesses/quotes/view/${sent.body.token}/respond`).send({response:'approved', responderName:'Customer'}).expect(200);expect(accepted.body.standard_terms).toBe('Reviewed custom terms');
