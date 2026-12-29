@@ -7,14 +7,14 @@ const path=require('node:path');
 const registry=require('../security/dataClassificationRegistry.json');
 const root=path.resolve(__dirname,'..');
 const stage=path.join(root,'staging','wms');
-const files=fs.readdirSync(stage).filter(name=>/^(assembly|capacity|commerce|checkoutHold|fundedOrder|synthetic-funding|synthetic-assembly|synthetic-commerce)/.test(name));
+const files=fs.readdirSync(stage).filter(name=>/^(assembly|capacity|commerce|checkoutHold|checkout-hold|checkout-station|fundedOrder|synthetic-checkout|synthetic-station|synthetic-funding|synthetic-assembly|synthetic-commerce)/.test(name));
 const stagedTables=new Set();
 for(const file of files.filter(x=>x.endsWith('.sql'))){
   const text=fs.readFileSync(path.join(stage,file),'utf8');
   for(const match of text.matchAll(/\bCREATE\s+TABLE\s+(wms_[a-z_]+)/gi))stagedTables.add(match[1]);
 }
 const stagedNames=files.map(file=>path.basename(file,path.extname(file)));
-const forbidden=new RegExp('(?:'+[...stagedNames,...stagedTables].join('|')+')\\b');
+const forbidden=new RegExp('(?:'+[...stagedNames,...stagedTables,'wms_inspect_station_handoff'].join('|')+')\\b');
 function walk(dir){
   const result=[];
   for(const entry of fs.readdirSync(dir,{withFileTypes:true})){
