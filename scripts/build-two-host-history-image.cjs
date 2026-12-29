@@ -33,6 +33,10 @@ function createHistoryImage(receipt,{run=docker}={}){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'oxsteed-history-image-'));
  try{
   fs.writeFileSync(path.join(dir,'receipt.json'),bytes,{mode:0o644});
+  // launchd's umask 077 is correct for the controller, but COPY preserves
+  // this public, non-secret receipt's mode. The isolated 0700 context stays
+  // private; the non-root history image must be able to read its receipt.
+  fs.chmodSync(path.join(dir,'receipt.json'),0o644);
   fs.writeFileSync(path.join(dir,'Dockerfile'),[
    'FROM busybox:musl',
    'LABEL org.opencontainers.image.revision="'+r.releaseSha+'"',

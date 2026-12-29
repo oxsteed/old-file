@@ -20,3 +20,26 @@ test('mismatched release, unverified backup, failed CI, future backup, or duplic
   f=>f.backup.verifiedAt='2026-12-29T05:32:00.000Z'
  ]){const f=fixture();mutate(f);assert.throws(()=>verifiedReceipt(f));}
 });
+
+test('history image receipt is readable by non-root even with controller umask 077',()=>{
+ const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
+ const {createHistoryImage,BASE,HISTORY_REPO}=require('./build-two-host-history-image.cjs');
+ const receipt=verifiedReceipt(fixture()),id='sha256:'+'e'.repeat(64);let fileHash;
+ const old=process.umask(0o077);
+ try{
+  const built=createHistoryImage(receipt,{run(args){
+   if(args[0]==='image'&&args[1]==='inspect'&&args[2]==='busybox:musl')return BASE+' arm64';
+   if(args[0]==='image'&&args[1]==='ls')return '';
+   if(args[0]==='build'){
+    const dir=args.at(-1),f=path.join(dir,'receipt.json');
+    assert.equal(fs.statSync(dir).mode&0o777,0o700);
+    assert.equal(fs.statSync(f).mode&0o777,0o644);
+    fileHash=crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');return '';
+   }
+   if(args[0]==='image'&&args[1]==='inspect')return id;
+   if(args[0]==='run'){assert.ok(args.includes('65534:65534'));return fileHash+'  /www/ready';}
+   assert.fail('unexpected docker operation');
+  }});
+  assert.equal(built.image,HISTORY_REPO+':sha-'+sha);assert.equal(built.receiptSha256,fileHash);
+ }finally{process.umask(old);}
+});
