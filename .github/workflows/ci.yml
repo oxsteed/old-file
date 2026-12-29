@@ -542,13 +542,22 @@ jobs:
 
       - name: WMS native custody, dispatch, 3PL, integration and Dock regression
         run: |
+          set -euo pipefail
           if [ ! -x /usr/lib/postgresql/16/bin/initdb ]; then
             sudo apt-get update
             sudo apt-get install -y postgresql-16
           fi
           export PATH="/usr/lib/postgresql/16/bin:$PATH"
           npm ci --prefix client
-          node --test server/scripts/wmsMigrationContract.test.cjs
+          node --test server/scripts/wmsMigrationContract.test.cjs \
+            server/scripts/wmsOutboundContract.test.cjs \
+            server/scripts/wmsClientContract.test.cjs \
+            server/scripts/wmsStagedCustodyIsolation.test.cjs
+          # Source-only Hub custody proof. Each harness is fail-closed and
+          # creates its own socket-only disposable cluster (not a service DB).
+          bash server/scripts/test-wms-capacity-reservations.sh
+          bash server/scripts/test-wms-canonical-capacity-evidence.sh
+          bash server/scripts/test-wms-assembly-qa-evidence.sh
           bash scripts/test-wms-foundation.sh
           bash scripts/test-wms-foundation.sh --outbound
           bash scripts/test-wms-foundation.sh --client
