@@ -462,3 +462,23 @@ failure, test user-namespace availability as the same isolated unprivileged
 process without changing host policy or dropping the Chromium sandbox.
 The next hosted run is required to establish the exact browser blocker.
 No application behavior, safety gates or fixture acceptance were relaxed.
+
+### Fourth mounted CI retry: distribution-profiled Chromium sandbox
+
+Run 52547920709 / job 162586764412 reported precisely
+`sandboxed-chromium-launch`, `no-usable-sandbox`, `browser-closed`, line 90,
+`userNamespace: refused`. The job acquired Chrome for Testing from a zip
+through setup-chrome. Ubuntu 24.04 restricts unprivileged user namespaces;
+[Chromium's official explanation](https://chromium.googlesource.com/chromium/src/+/main/docs/security/apparmor-userns-restrictions.md)
+identifies the distribution's existing stable Chrome profile at
+`/opt/google/chrome/chrome`. [GitHub's Ubuntu 24.04 runner image inventory](https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2404-Readme.md)
+includes the installed stable package. Use only that exact existing package
+executable and verify package ownership, canonical path, root-owned
+non-writable path chain before entering the existing kernel namespace. If
+the runner's package or permissions do not meet that gate, stop. No new
+AppArmor profile, global sysctl, capability, setuid workaround, executable
+permission repair, alternate path, sandbox override or host policy change.
+Actual launch still requires `chromiumSandbox: true` under non-root,
+no-new-privileges and loopback-only network restrictions. The next hosted
+run remains required; the documented OS mechanism is not claimed as a
+verified runtime result.

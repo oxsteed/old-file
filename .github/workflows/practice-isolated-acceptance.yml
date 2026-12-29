@@ -112,14 +112,17 @@ jobs:
         run: |
           node scripts/splitLocaleCatalogs.mjs
           npm run build:ci
-      - name: Install Chromium-capable Chrome
-        id: chrome
-        uses: browser-actions/setup-chrome@48ad923757ca74d66703209fe939badbdf80f2f4 # v2.2.0
-        with:
-          chrome-version: stable
+      - name: Verify distribution-profiled stable Chrome
+        # Ubuntu 24.04 already supplies an AppArmor user-namespace profile
+        # for the Google Chrome stable package's canonical executable. The
+        # Chrome-for-Testing zip path lacks that profile. Do not change host
+        # AppArmor policy or global namespace controls, use the supported
+        # package and refuse any unexpected or writable executable.
+        run: |
+          bash scripts/verify-practice-fixture-chrome.sh
       - name: Start isolated native fixture and mounted browser test
         env:
-          FIXTURE_CHROME_PATH: ${{ steps.chrome.outputs.chrome-path }}
+          FIXTURE_CHROME_PATH: /opt/google/chrome/chrome
         run: |
           test "$(uname -s)" = Linux
           test ! -e .env

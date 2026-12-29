@@ -8,6 +8,7 @@ set -euo pipefail
 repo="$(realpath "$2")"; node_bin="$(realpath "$3")"; chrome="$(realpath "$4")"
 rootdir="${PRACTICE_DISPOSABLE_ROOT:?}"
 [[ -d "$rootdir" && -O "$rootdir" && -x "$chrome" ]]
+[[ "$chrome" == /opt/google/chrome/chrome && ! -w "$chrome" ]]
 [[ ! -f "$repo/.env" && ! -f "$repo/server/.env" && ! -f "$repo/client/.env" ]]
 [[ -f "$repo/client/dist/index.html" && -d "$repo/client/dist/assets" ]]
 for binary in redis-server redis-cli clamd openssl certutil curl; do command -v "$binary" >/dev/null; done
