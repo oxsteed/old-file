@@ -28,7 +28,7 @@ async function verify(db) {
        AND t.tgname='pricing_scope_publication_fence' AND NOT t.tgisinternal
   `)).rows;
   assert.deepEqual(trigger,[{
-    tgenabled:'O',tgtype:23,prosecdef:false,function_schema:'public',
+    tgenabled:'O',tgtype:31,prosecdef:false,function_schema:'public',
     proname:'guard_pricing_scope_publication',public_execute_revoked:true
   }]);
   // Fresh/catch-up rehearsal seeds have no published scope. A future approved

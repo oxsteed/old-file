@@ -10,8 +10,25 @@ LANGUAGE plpgsql
 SET search_path TO pg_catalog, public, pg_temp
 AS $$
 BEGIN
+  -- A published scoped rule is historical charge/quote evidence. Removing
+  -- it from quotable history (including by relabeling its status) is not
+  -- retirement: preserve the row and narrow its existing window instead.
+  IF TG_OP = 'DELETE' THEN
+    IF (OLD.country IS NOT NULL OR OLD.currency IS NOT NULL)
+       AND OLD.status IN ('active', 'superseded') THEN
+      RAISE EXCEPTION 'Published country pricing history cannot be deleted while publication is fenced'
+        USING ERRCODE = '23514', CONSTRAINT = 'pricing_scope_charge_parity_pending';
+    END IF;
+    RETURN OLD;
+  END IF;
   -- No two-step relabel of an existing scoped draft into a global draft.
   IF TG_OP = 'UPDATE' THEN
+    IF (OLD.country IS NOT NULL OR OLD.currency IS NOT NULL)
+       AND OLD.status IN ('active', 'superseded')
+       AND NEW.status NOT IN ('active', 'superseded') THEN
+      RAISE EXCEPTION 'Published country pricing history cannot become a draft or rejected record'
+        USING ERRCODE = '23514', CONSTRAINT = 'pricing_scope_charge_parity_pending';
+    END IF;
     IF (OLD.country IS NOT NULL OR OLD.currency IS NOT NULL)
        AND ROW(NEW.country, NEW.currency) IS DISTINCT FROM ROW(OLD.country, OLD.currency) THEN
       RAISE EXCEPTION 'Country pricing scope cannot be relabeled while publication is fenced'
@@ -62,7 +79,7 @@ REVOKE ALL ON FUNCTION public.guard_pricing_scope_publication() FROM PUBLIC;
 -- behind the table lock until the new guard is committed.
 DROP TRIGGER IF EXISTS pricing_scope_publication_fence ON public.pricing_rules;
 CREATE TRIGGER pricing_scope_publication_fence
-  BEFORE INSERT OR UPDATE ON public.pricing_rules
+  BEFORE INSERT OR UPDATE OR DELETE ON public.pricing_rules
   FOR EACH ROW EXECUTE FUNCTION public.guard_pricing_scope_publication();
 
 COMMIT;

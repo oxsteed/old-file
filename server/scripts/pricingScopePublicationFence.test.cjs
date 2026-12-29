@@ -54,12 +54,20 @@ test('publication fence preserves history, blocks pre-fence SQL, permits global 
     const secondDraft = await insert({version:3});
     const partial = await insert({country:null,currency:'HTG',version:4});
     const blank = await insert({country:'',currency:null,version:5});
+    // The existing pricing_quotes immutable UPDATE rule makes FK SET NULL
+    // deletion refuse even if no quote exists. Record the pre-fence behavior;
+    // do not change it just to demonstrate a permissive trigger path.
+    const oldScopedDraft=await insert({version:10});
+    const oldGlobalDraft=await insert({country:null,currency:null,version:10});
+    for(const id of [oldScopedDraft,oldGlobalDraft])
+      await assert.rejects(pool.query('DELETE FROM pricing_rules WHERE id=$1',[id]),{code:'XX000'});
     const before = (await pool.query('SELECT * FROM pricing_rules ORDER BY id')).rows;
     await pool.query(sql('20261229043020_pricing_scope_publication_fence.sql'));
     await pool.query(sql('20261229043020_pricing_scope_publication_fence.sql')); // direct DDL replay
     assert.deepEqual((await pool.query('SELECT * FROM pricing_rules ORDER BY id')).rows,before);
     await pool.query(`CREATE ROLE pricing_app_fixture NOLOGIN;
-      GRANT SELECT,INSERT,UPDATE ON pricing_rules,pricing_rule_audit TO pricing_app_fixture;
+      GRANT SELECT,INSERT,UPDATE,DELETE ON pricing_rules TO pricing_app_fixture;
+      GRANT SELECT,INSERT,UPDATE ON pricing_rule_audit TO pricing_app_fixture;
       GRANT USAGE,SELECT ON ALL SEQUENCES IN SCHEMA public TO pricing_app_fixture`);
     const denied = {code:'23514',constraint:'pricing_scope_charge_parity_pending'};
     // Exact pre-fence approveDraft transaction SQL; both old processes race.
@@ -93,8 +101,39 @@ test('publication fence preserves history, blocks pre-fence SQL, permits global 
     const newDraft=await insert({version:8});
     await assert.rejects(oldApproval(newDraft),denied);
     await assert.rejects(pool.query('UPDATE pricing_rules SET rate_bps=999 WHERE id=$1',[historic]),denied);
+    // Published history is protected even from direct ordinary DML by a
+    // restricted app role. An old API cannot exploit draft/rejected as an
+    // intermediate state, nor remove its published evidence.
+    async function direct(sql, params) {
+      const c=await pool.connect();
+      try {
+        await c.query('BEGIN');
+        await c.query('SET LOCAL ROLE pricing_app_fixture');
+        const result=await c.query(sql,params);
+        await c.query('COMMIT');
+        return result;
+      } catch(e) {await c.query('ROLLBACK');throw e;}
+      finally {c.release();}
+    }
+    const beforeHistory=(await pool.query('SELECT * FROM pricing_rules WHERE id=$1',[historic])).rows;
+    await assert.rejects(direct("UPDATE pricing_rules SET status='draft',rate_bps=999 WHERE id=$1",[historic]),denied);
+    await assert.rejects(direct("UPDATE pricing_rules SET status='rejected' WHERE id=$1",[historic]),denied);
+    await assert.rejects(direct("DELETE FROM pricing_rules WHERE id=$1",[historic]),denied);
+    assert.deepEqual((await pool.query('SELECT * FROM pricing_rules WHERE id=$1',[historic])).rows,beforeHistory);
+    // Unpublished planning records and the pre-existing global behavior
+    // retain their lifecycle: no broad DELETE/UPDATE restriction.
+    const scopedDraft=await insert({version:9});
+    await direct("UPDATE pricing_rules SET status='rejected' WHERE id=$1",[scopedDraft]);
+    await assert.rejects(direct("DELETE FROM pricing_rules WHERE id=$1",[scopedDraft]),{code:'XX000'});
+    const disposableGlobal=await insert({country:null,currency:null,version:9});
+    await direct("UPDATE pricing_rules SET status='active' WHERE id=$1",[disposableGlobal]);
+    await direct("UPDATE pricing_rules SET status='rejected' WHERE id=$1",[disposableGlobal]);
+    await assert.rejects(direct("DELETE FROM pricing_rules WHERE id=$1",[disposableGlobal]),{code:'XX000'});
+
     await pool.query("UPDATE pricing_rules SET status='superseded',effective_to='2035-01-01' WHERE id=$1",[historic]);
     await assert.rejects(pool.query("UPDATE pricing_rules SET status='active' WHERE id=$1",[historic]),denied);
+    await assert.rejects(direct("UPDATE pricing_rules SET status='draft' WHERE id=$1",[historic]),denied);
+    await assert.rejects(direct('DELETE FROM pricing_rules WHERE id=$1',[historic]),denied);
     await assert.rejects(pool.query("UPDATE pricing_rules SET effective_to=NULL WHERE id=$1",[historic]),denied);
     await pool.query("UPDATE pricing_rules SET effective_to='2034-01-01' WHERE id=$1",[historic]);
     const global=await insert({country:null,currency:null,version:8});
