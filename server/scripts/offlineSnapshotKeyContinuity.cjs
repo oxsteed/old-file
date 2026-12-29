@@ -152,4 +152,4 @@ if(require.main===module){
  process.stdout.write(JSON.stringify(result)+'\n');
  if(!result.ok)process.exitCode=1;
 }
-module.exports={rehearseSnapshot};
+module.exports={rehearseSnapshot,parseAppEnv};
