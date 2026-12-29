@@ -49,6 +49,35 @@ function settlementCurrency({ job }) {
   return money.normalizeCurrency(job?.settlement_currency) || money.normalizeCurrency(job?.currency_code) || 'USD';
 }
 
+// Card planning must never reinterpret an explicitly native, malformed, or
+// conflicting job currency as the legacy USD default. Truly untyped legacy
+// rows retain USD compatibility; a declared but unsupported one fails closed.
+function cardJobCurrency(job) {
+  const declared = [job?.settlement_currency, job?.currency_code].filter(value => value != null);
+  if (!declared.length) return 'USD';
+  const currencies = declared.map(money.normalizeCurrency);
+  if (currencies.some(value => !value || value !== currencies[0])) {
+    throw new AppError('The job currency is unavailable or inconsistent. Refresh the job before paying.', 409, 'payment_currency_mismatch');
+  }
+  return currencies[0];
+}
+
+function assertCardCurrencyAllowed(job) {
+  const currency = cardJobCurrency(job);
+  if (currency !== 'USD' && !flags.isEnabled('STRIPE_INTL')) {
+    throw new AppError('Card payment is not enabled for this job currency.', 409, 'international_not_enabled');
+  }
+  return currency;
+}
+
+function cardCurrencyBlock(job) {
+  try { assertCardCurrencyAllowed(job); return null; }
+  catch (err) {
+    if (['payment_currency_mismatch', 'international_not_enabled'].includes(err.code)) return err.code;
+    throw err;
+  }
+}
+
 function isSubscribed(user) {
   return String(user?.subscription_status || '').toLowerCase() === 'active'
     && String(user?.tier || user?.membership_tier || 'free').toLowerCase() !== 'free';
@@ -68,12 +97,13 @@ async function railOptions(client, { job, amountMinor, customer, helper, custome
   const country = jobCountry(job, customer);
   const hCountry = helperCountry(helper);
   if (!flags.isEnabled('PAYMENT_RAILS')) {
+    const stripeReason = cardCurrencyBlock(job);
     return {
       engine: false,
       country,
-      settlement_currency: money.normalizeCurrency(job?.currency_code) || 'USD',
+      settlement_currency: settlementCurrency({ job }),
       rails: [
-        { rail: 'stripe', available: true, reason: null, mode: 'card', protection: PROTECTION.stripe, requires_offline_ack: false, charge_model: 'direct' },
+        { rail: 'stripe', available: !stripeReason, reason: stripeReason, mode: 'card', protection: PROTECTION.stripe, requires_offline_ack: false, charge_model: 'direct' },
         { rail: 'offline', available: true, reason: null, mode: 'direct', protection: PROTECTION.offline, requires_offline_ack: false, charge_model: null },
       ],
     };
@@ -87,7 +117,7 @@ async function railOptions(client, { job, amountMinor, customer, helper, custome
       : !policy.enabled ? 'country_not_enabled' : null;
 
   // Stripe card rail.
-  let stripeReason = countryBlock;
+  let stripeReason = countryBlock || cardCurrencyBlock(job);
   let chargeModel = 'direct';
   if (!stripeReason) {
     if (!policy.stripe_rail_enabled) stripeReason = 'rail_disabled_in_country';
@@ -188,7 +218,7 @@ function isDowngrade(from, to) {
 module.exports = {
   RAILS,
   PROTECTION,
-  getCountryPolicy,
+  getCountryPolicy, cardJobCurrency, assertCardCurrencyAllowed,
   clearPolicyCache,
   jobCountry,
   helperCountry,
