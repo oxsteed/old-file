@@ -8737,6 +8737,14 @@
     }
   },
   "oxsteedParcels": {
+    "referenceTitle": "Fich swivi OxSteed Station",
+    "printReference": "Enprime fich swivi a",
+    "referenceHelp": "Fich sa a sèvi pou jwenn pakè a. Li pa bay otorizasyon pou pran pakè a. Moun k ap resevwa a dwe konekte sou yon aparèy li fè konfyans epi jwenn yon lòt kòd pou pran pakè a.",
+    "printUnavailable": "Enprimant lan pa disponib. Ekri nimewo swivi a ak non estasyon kote w ap pran pakè a.",
+    "deskLookup": "Chèche yon pakè ak kòd swivi a",
+    "deskHelp": "Antre tout kòd swivi a. Rechèch la limite a 100 dènye pakè w yo ki rive nan estasyon w yo ki nan lis estasyon aktif la (jiska 200). Si pa gen rezilta, sa pa vle di pakè a pa la. Verifye kòd prive pou retrè a sou entènèt anvan ou remèt pakè a.",
+    "deskNoMatch": "Pa gen pakè ki koresponn nan lis resan estasyon yo. Rafrechi lis la oswa verifye kòd swivi a.",
+    "clearLookup": "Efase rechèch la",
     "adminDisable": "Dezaktive",
     "adminEnable": "Aktive",
     "adminSwitches": "Kontwòl sèvis",

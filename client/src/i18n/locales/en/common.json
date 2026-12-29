@@ -8737,6 +8737,14 @@
     }
   },
   "oxsteedParcels": {
+    "referenceTitle": "OxSteed Station tracking slip",
+    "printReference": "Print tracking slip",
+    "referenceHelp": "Use this slip to find the parcel. It does not authorize pickup. The recipient must sign in on a trusted device and get a separate pickup code.",
+    "printUnavailable": "Printing is unavailable. Write down the tracking number and pickup station.",
+    "deskLookup": "Find a parcel by tracking code",
+    "deskHelp": "Enter the full tracking code. Searches only your 100 most recent shipments received at your Stations shown in the active directory (up to 200). A missing result does not mean the parcel is absent. Verify the private pickup code online before handing it over.",
+    "deskNoMatch": "No matching parcel in the recent Station list. Refresh the list or check the tracking code.",
+    "clearLookup": "Clear search",
     "adminDisable": "Disable",
     "adminEnable": "Enable",
     "adminSwitches": "Service switches",
