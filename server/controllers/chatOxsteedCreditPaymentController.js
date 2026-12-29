@@ -12,10 +12,10 @@ const {
   spendWithCreditInTransaction,
   resolveSpendParticipant,
 } = require('../services/creditSpendAdapter');
+const { canAccessBusinessThread } = require('../services/businessMemberScope');
 const {
   assertConversationParticipant,
   assertGuestInquiryAccess,
-  assertBusinessAccess,
   isProviderOnConversation,
   isCustomerOnConversation,
 } = require('../services/chatThreadAccess');
@@ -611,14 +611,19 @@ exports.payWithOxsteedCredit = async (req, res, next) => {
             const { rows: [locked] } = await client.query(
               'SELECT * FROM chat_payment_requests WHERE id = $1 FOR UPDATE', [paymentRequest.id],
             );
-            const pinned = ['conversation_id', 'business_id', 'helper_id', 'quote_kind', 'quote_id', 'currency', 'amount_cents'];
+            const pinned = ['conversation_id', 'guest_session_id', 'business_id', 'helper_id', 'quote_kind', 'quote_id', 'currency', 'amount_cents'];
             if (!locked || locked.status !== 'open' || isPaymentRequestExpired(locked)
-                || pinned.some(field => String(locked[field] ?? '') !== String(paymentRequest[field] ?? ''))
+                || pinned.some(field => !sameChatId(locked[field],paymentRequest[field]))
                 || locked.currency !== normalized.currency) {
               throw new AppError('Payment request changed', 409, 'payment_request_changed');
             }
           }
 
+          const lockedConv = await assertConversationParticipant(userId, normalized.conversationId,
+            { writable: true, client, lock: true });
+          if (!lockedConv || !chatPaymentPayeeMatches(lockedConv,conv) || !sameChatId(lockedConv.customer_id,conv.customer_id)) {
+            throw new AppError('Conversation changed before payment',409,'payment_request_changed');
+          }
           await requireExactPaymentQuote(client,quoteContext);
 
           const spendResult = await spendWithCreditInTransaction(client, {
@@ -839,8 +844,9 @@ exports.requestPayment = async (req, res, next) => {
       if (!conv) return bad(res, 403, 'Not a conversation participant', 'forbidden');
       conversationParticipants = [conv.customer_id, conv.helper_id];
       const isProvider =
-        isProviderOnConversation(userId, conv) ||
-        (conv.business_id && (await assertBusinessAccess(userId, conv.business_id)));
+        conv.business_id != null
+        ? await canAccessBusinessThread(userId, conv.business_id, { assignedHelperId: conv.helper_id, action: 'reply', fresh: true })
+        : isProviderOnConversation(userId, conv);
       if (!isProvider && isCustomerOnConversation(userId, conv)) {
         return bad(res, 403, 'Only the provider can request payment', 'provider_only');
       }
@@ -1220,8 +1226,9 @@ exports.refundChatCreditPayment = async (req, res, next) => {
     if (!conv) return bad(res, 403, 'Not a conversation participant', 'forbidden');
 
     const isProvider =
-      isProviderOnConversation(userId, conv) ||
-      (conv.business_id && (await assertBusinessAccess(userId, conv.business_id)));
+      conv.business_id != null
+      ? await canAccessBusinessThread(userId, conv.business_id, { assignedHelperId: conv.helper_id, action: 'reply', fresh: true })
+      : isProviderOnConversation(userId, conv);
     if (!isProvider) {
       return bad(res, 403, 'Only the provider can refund chat credit payments', 'provider_only');
     }
@@ -1344,6 +1351,15 @@ exports.refundChatCreditPayment = async (req, res, next) => {
             || Number(lockedPop.amount_cents) !== maxRefundable || lockedPop.currency !== pop.currency
             || Number(lockedPop.refunded_amount_cents || 0) !== alreadyRefunded) {
           throw new AppError('Payment changed before refund', 409, 'credit_refund_changed');
+        }
+        const lockedConv = await assertConversationParticipant(userId, conversationId,
+          { writable: true, client, lock: true });
+        if (!lockedConv || !chatPaymentPayeeMatches(lockedConv,conv) || !sameChatId(lockedConv.customer_id,conv.customer_id)) {
+          throw new AppError('Conversation changed before refund',409,'credit_refund_changed');
+        }
+        if (lockedConv.business_id != null && !await canAccessBusinessThread(userId, lockedConv.business_id,
+          { assignedHelperId: lockedConv.helper_id, action:'reply', fresh:true, client })) {
+          throw new AppError('Provider access changed before refund',403,'provider_only');
         }
         const refundQuoteContext={quoteKind:lockedPop.quote_kind??null,quoteId:lockedPop.quote_id??null,
           conversationId,guestSessionId:null,businessId:conv.business_id??null,helperId:conv.helper_id??null};

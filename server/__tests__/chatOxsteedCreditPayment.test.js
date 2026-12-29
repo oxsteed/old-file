@@ -384,6 +384,25 @@ describe('chat credit payee pin (Dec 1 batch A3, decision 3)', () => {
     expect(mockQuery.mock.calls.some(([sql])=>sql.includes('INSERT INTO chat_proof_of_payments'))).toBe(false);
   });
 
+  test.each(['guest destination changed','conversation helper changed'])(
+    'locks and rejects %s before any Credit posting', async drift => {
+      creditSpendAdapter.resolveSpendParticipant.mockResolvedValue({partnerId:'partner'});
+      mockQuery.mockImplementation(async sql => {
+        if (sql.includes('FROM chat_payment_requests WHERE id')) return {rows:[openRequest(
+          sql.includes('FOR UPDATE') && drift === 'guest destination changed' ? {guest_session_id:'foreign'} : {})]};
+        return {rows:[]};
+      });
+      chatThreadAccess.assertConversationParticipant.mockImplementation(async (_user,_id,opts) => ({
+        id:'conv-1', customer_id:'cust-1', helper_id:opts?.lock && drift === 'conversation helper changed' ? 'new-helper' : 'help-1',
+      }));
+      const {req,res,next}=mockReqRes({conversationId:'conv-1',amountCents:1000,currency:'USD',
+        idempotencyKey:'fixture-race-pin',paymentRequestId:'pr-1'});
+      await controller.payWithOxsteedCredit(req,res,next);
+      expect(next).not.toHaveBeenCalled(); expect(res.status).toHaveBeenCalledWith(409);
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({code:'payment_request_changed'}));
+      expect(creditSpendAdapter.spendWithCreditInTransaction).not.toHaveBeenCalled();
+    });
+
   test('same-key replay with a different quote does not claim success',async()=>{
     creditSpendAdapter.resolveSpendParticipant.mockResolvedValue({partnerId:'partner'});
     mockQuery.mockImplementation(async sql=>{

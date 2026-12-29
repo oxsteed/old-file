@@ -59,7 +59,7 @@ function normalizeIdempotencyKey(value) {
  */
 // Exact contextual bindings for money artifacts. A missing identity is
 // not a wildcard; a direct helper thread cannot acquire a business payee.
-function sameChatId(a,b) { return String(a ?? '')===String(b ?? ''); }
+function sameChatId(a,b) { return a == null || b == null ? a == null && b == null : String(a)===String(b); }
 function validChatQuoteTuple(kind,id) {
   return (kind==null && id==null) || (['business','helper'].includes(kind) && id!=null && String(id).trim()!=='');
 }
