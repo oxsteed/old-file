@@ -748,8 +748,8 @@ const OVERRIDES = {
   'public.clinic_visits.queue_token': ['O1', 'plaintext-justified', 'Daily walk-in queue token number; identifies the visit inside one clinic day only.'],
   'public.clinic_visits.visit_type': ['O1', 'plaintext-justified', 'Closed visit-type enum, check-constrained.'],
   'public.clinic_visits.status': ['O1', 'plaintext-justified', 'Closed visit status enum, check-constrained; drives the queue state machine.'],
-  'public.clinic_visits.encounter_encrypted': ['S2', 'encrypted', 'v2 envelope (purpose identity): chief complaint, diagnosis, and treatment notes JSON; no plaintext copy exists.'],
-  'public.clinic_visits.vitals': ['O1', 'plaintext-justified', 'Numeric vitals only (temperature, blood pressure, pulse, respiration, SpO2, weight, height, glucose) under a closed key allowlist enforced in clinicService; no free text.', 'clinic-vitals-numeric-keys-only'],
+  'public.clinic_visits.encounter_encrypted': ['S2', 'encrypted', 'v2 envelope (purpose identity): chief complaint, diagnosis, treatment notes and numeric vital measurements JSON; legacy vitals column forced empty.'],
+  'public.clinic_visits.vitals': ['S2', 'never-stored', 'Patient-linked clinical vital measurements are sensitive even when numeric. Validated CHECK (vitals = empty JSON object) prevents raw values; all vitals stored in encounter_encrypted, legacy nonempty values block migration.', 'clinic-vitals-empty-sentinel'],
   // Clinic Phase 3 pharmacy (goal_9dcda01bcd86): catalog and stock data
   // are clinic operations data, not patient data. The only patient-linked
   // free text is the prescription instructions, envelope-encrypted like

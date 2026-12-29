@@ -211,6 +211,18 @@ describeDatabase('clinic service (real DB)', () => {
     });
     expect(saved.vitals.temperatureC).toBe(38.4);
     expect(saved.vitals.pulseBpm).toBe(96);
+    const {rows:[stored]}=await pool.query('SELECT encounter_encrypted,vitals FROM clinic_visits WHERE id=$1',[visit.id]);
+    expect(stored.vitals).toEqual({});
+    const {decrypt}=require('../utils/encryption');
+    expect(JSON.parse(decrypt(stored.encounter_encrypted,{purpose:'identity',table:'clinic_visits',column:'encounter_encrypted',rowId:visit.id}))).toMatchObject({
+      chiefComplaint:'Fever',vitals:{temperatureC:38.4,pulseBpm:96}
+    });
+    await expect(pool.query("UPDATE clinic_visits SET vitals='{\"pulseBpm\":96}'::jsonb WHERE id=$1",[visit.id]))
+      .rejects.toMatchObject({code:'23514'});
+    const metadata=await svc.listPatientVisits(clinic.id,users.receptionist.id,patient.id);
+    expect(metadata.find(x=>x.id===visit.id)).not.toHaveProperty('vitals');
+    const clinical=await svc.listPatientVisits(clinic.id,users.clinician.id,patient.id);
+    expect(clinical.find(x=>x.id===visit.id).vitals).toEqual({temperatureC:38.4,pulseBpm:96});
 
     const ghost = await svc.checkInVisit(clinic.id, users.receptionist.id, {
       patientId: patient.id, allowDuplicate: true,

@@ -13,17 +13,17 @@
    "columns": 21556,
    "jsonbColumns": 554,
    "byClass": {
-    "O1": 15510,
+    "O1": 15509,
     "S1": 342,
     "S3": 4511,
-    "S2": 1193
+    "S2": 1194
    },
    "byProtection": {
-    "plaintext-justified": 15511,
+    "plaintext-justified": 15510,
     "encrypted": 149,
     "plaintext-debt": 5613,
     "hashed": 280,
-    "never-stored": 3
+    "never-stored": 4
    }
   }
  },
@@ -30624,7 +30624,7 @@
    "encounter_encrypted": [
     "S2",
     "encrypted",
-    "v2 envelope (purpose identity): chief complaint, diagnosis, and treatment notes JSON; no plaintext copy exists."
+    "v2 envelope (purpose identity): chief complaint, diagnosis, treatment notes and numeric vital measurements JSON; legacy vitals column forced empty."
    ],
    "id": [
     "O1",
@@ -30667,12 +30667,12 @@
     "Closed visit-type enum, check-constrained."
    ],
    "vitals": [
-    "O1",
-    "plaintext-justified",
-    "Numeric vitals only (temperature, blood pressure, pulse, respiration, SpO2, weight, height, glucose) under a closed key allowlist enforced in clinicService; no free text.",
+    "S2",
+    "never-stored",
+    "Patient-linked clinical vital measurements are sensitive even when numeric. Validated CHECK (vitals = empty JSON object) prevents raw values; all vitals stored in encounter_encrypted, legacy nonempty values block migration.",
     {
      "jsonb": true,
-     "keyPathStatus": "clinic-vitals-numeric-keys-only"
+     "keyPathStatus": "clinic-vitals-empty-sentinel"
     }
    ]
   },

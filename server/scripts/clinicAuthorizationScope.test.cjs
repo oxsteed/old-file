@@ -28,7 +28,7 @@ test('clinic facility, staff lock order and audited minimal disclosure',async t=
   const svc=require('../services/clinicService'),reminders=require('../services/clinicReminderService'),lab=require('../services/clinicLabService');
   const q=async(sql,params)=>(await pool.query(sql,params)).rows;
   await q('CREATE TABLE users(id uuid PRIMARY KEY,first_name text,last_name text)');
-  for(const f of fs.readdirSync(path.join(__dirname,'../migrations')).filter(n=>/^20261229.*_clinic_.*\.sql$/.test(n)).sort()){
+  for(const f of fs.readdirSync(path.join(__dirname,'../migrations')).filter(n=>/^20261229.*_clinic_.*\.sql$/.test(n)&&!n.startsWith('20261229124600_')).sort()){
     await q(fs.readFileSync(path.join(__dirname,'../migrations',f),'utf8'));
   }
   const [clinic,other,owner,clinical,front,cashier,bench,foreign]=Array.from({length:8},id);
@@ -47,6 +47,20 @@ test('clinic facility, staff lock order and audited minimal disclosure',async t=
   const testItem=await lab.createLabTest(clinic,bench,{name:'Synthetic assay'});
   const order=await lab.orderLab(clinic,clinical,visit.id,{labTestId:testItem.id});
   const order2=await lab.orderLab(clinic,clinical,visit2.id,{labTestId:testItem.id});
+  await t.test('additive encrypted-vitals guard refuses historical values and old writes without erasing evidence',async()=>{
+    const guard=fs.readFileSync(path.join(__dirname,'../migrations/20261229124600_clinic_vitals_encryption_guard.sql'),'utf8');
+    // Deliberate synthetic legacy row only. Never applied to an actual chart.
+    await q("UPDATE clinic_visits SET vitals='{\"pulseBpm\":88}'::jsonb WHERE id=$1",[visit.id]);
+    await assert.rejects(q(guard),{code:'P0001'});
+    assert.deepEqual((await q('SELECT vitals FROM clinic_visits WHERE id=$1',[visit.id]))[0].vitals,{pulseBpm:88});
+    // Reset the deliberately inserted fixture, not a data migration.
+    await q("UPDATE clinic_visits SET vitals='{}'::jsonb WHERE id=$1",[visit.id]);
+    await q(guard);
+    await assert.rejects(q("UPDATE clinic_visits SET vitals='{\"pulseBpm\":88}'::jsonb WHERE id=$1",[visit.id]),{code:'23514'});
+    const encrypted=await svc.recordEncounter(clinic,clinical,visit.id,{vitals:{pulseBpm:88}});
+    assert.equal(encrypted.vitals.pulseBpm,88);
+    assert.deepEqual((await q('SELECT vitals FROM clinic_visits WHERE id=$1',[visit.id]))[0].vitals,{});
+  });
   await t.test('minimal operational identity, clinic isolation, receipt of authorized appointment reason only',async()=>{
     const found=await svc.findPatientByCode(clinic,cashier,patient.patientCode);
     assert.equal(found.firstName,'Fixture');assert.equal(found.id,patient.id);

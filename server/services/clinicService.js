@@ -1080,6 +1080,37 @@ function sanitizeVitals(vitals) {
   return out;
 }
 
+// Stored vital values must be the exact numeric schema. Unlike intake,
+// no coercion, unknown keys or invalid values are accepted on read.
+function storedVitals(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value))
+    throw new ClinicError(503,'Clinic record temporarily unavailable');
+  const keys=Object.keys(value);
+  for (const key of keys) {
+    if (!Object.hasOwn(VITALS_RANGES,key) || typeof value[key] !== 'number'
+      || !Number.isFinite(value[key]) || value[key] < VITALS_RANGES[key][0] || value[key] > VITALS_RANGES[key][1])
+      throw new ClinicError(503,'Clinic record temporarily unavailable');
+  }
+  return value;
+}
+
+function decodeVisitEncounter(row,visitId=row.id) {
+  const decoded=decJson(row.encounter_encrypted,'identity','clinic_visits','encounter_encrypted',visitId);
+  const encounter=decoded===null?{}:decoded;
+  if (!encounter || typeof encounter!=='object' || Array.isArray(encounter))
+    throw new ClinicError(503,'Clinic record temporarily unavailable');
+  const legacy=storedVitals(row.vitals);
+  if (Object.hasOwn(encounter,'vitals')) {
+    // Any two sources are ambiguous, even when their numeric values
+    // happen to match. Never silently prefer or combine them.
+    if (Object.keys(legacy).length) throw new ClinicError(503,'Clinic record temporarily unavailable');
+    return {encounter,vitals:storedVitals(encounter.vitals),legacyPresent:false};
+  }
+  // Read compatibility for a legacy encounter before approved backfill.
+  // The additive migration blocks launch until the legacy column is empty.
+  return {encounter,vitals:legacy,legacyPresent:Object.keys(legacy).length>0};
+}
+
 // The clinic's local calendar date (clinic timezone), used for the
 // visit day and the daily queue token sequence.
 async function clinicLocalDate(client, clinicId) {
@@ -1166,8 +1197,9 @@ async function insertVisit(client, clinicId, actorUserId, { patientId, visitType
   );
   const { rows: idRows } = await client.query('SELECT gen_random_uuid() AS id');
   const visitId = idRows[0].id;
-  const encounter = chiefComplaint
-    ? { chiefComplaint: String(chiefComplaint).trim() } : null;
+  const measures=storedVitals(vitals||{});
+  const encounter = chiefComplaint || Object.keys(measures).length
+    ? {...(chiefComplaint?{chiefComplaint:String(chiefComplaint).trim()}:{}),vitals:measures} : null;
   const encounterEncrypted = encJson(encounter, 'identity',
     'clinic_visits', 'encounter_encrypted', visitId);
   const { rows } = await client.query(
@@ -1177,7 +1209,7 @@ async function insertVisit(client, clinicId, actorUserId, { patientId, visitType
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9)
      RETURNING ${clinicalResponse ? '*' : VISIT_METADATA_COLUMNS}`,
     [visitId, clinicId, patientId, visitDate, token.rows[0].last_token,
-      visitType, encounterEncrypted, JSON.stringify(vitals || {}), actorUserId]
+      visitType, encounterEncrypted, '{}', actorUserId]
   );
   return clinicalResponse ? visitView(rows[0]) : visitMetadataView(rows[0]);
 }
@@ -1192,15 +1224,14 @@ function visitMetadataView(row) {
   };
 }
 function visitView(row) {
-  const encounter = decJson(row.encounter_encrypted, 'identity',
-    'clinic_visits', 'encounter_encrypted', row.id) || {};
+  const {encounter,vitals} = decodeVisitEncounter(row);
   return {
     ...visitMetadataView(row),
     chiefComplaint: encounter.chiefComplaint || null,
     diagnosis: encounter.diagnosis || null,
     diagnosisNotes: encounter.diagnosisNotes || null,
     treatmentNotes: encounter.treatmentNotes || null,
-    vitals: row.vitals || {},
+    vitals,
   };
 }
 
@@ -1324,12 +1355,7 @@ async function transitionVisit(clinicId, actorUserId, visitId, nextStatus) {
     // at least one clinical fact (complaint, diagnosis, treatment, or
     // a vital) must be on record, so a chart never shows a completed
     // visit with nothing in it.
-    const encounter = visit.encounter_encrypted
-      ? decJson(visit.encounter_encrypted, 'identity',
-        'clinic_visits', 'encounter_encrypted', visitId) || {}
-      : {};
-    const vitals = visit.vitals && typeof visit.vitals === 'object'
-      ? visit.vitals : {};
+    const {encounter,vitals}=decodeVisitEncounter(visit,visitId);
     const hasContent = Boolean(
       encounter.chiefComplaint || encounter.diagnosis
       || encounter.treatmentNotes
@@ -1413,8 +1439,8 @@ async function recordEncounter(clinicId, actorUserId, visitId, input) {
         || visit.status === 'no_show') {
       throw new ClinicError(409, 'A closed visit cannot be edited');
     }
-    const current = decJson(visit.encounter_encrypted, 'identity',
-      'clinic_visits', 'encounter_encrypted', visit.id) || {};
+    const {encounter:current,vitals:priorVitals,legacyPresent}=decodeVisitEncounter(visit);
+    if (legacyPresent) throw new ClinicError(409,'Legacy clinical record requires authenticated migration before editing');
     const next = { ...current };
     for (const key of ['chiefComplaint', 'diagnosis', 'diagnosisNotes', 'treatmentNotes']) {
       if (input?.[key] !== undefined) {
@@ -1423,9 +1449,9 @@ async function recordEncounter(clinicId, actorUserId, visitId, input) {
     }
     // Vitals merge key by key (review finding 8): a partial payload adds
     // or corrects the keys it carries and never deletes the rest.
-    const vitals = input?.vitals !== undefined
-      ? { ...(visit.vitals || {}), ...sanitizeVitals(input.vitals) }
-      : visit.vitals;
+    next.vitals = input?.vitals !== undefined
+      ? {...priorVitals,...sanitizeVitals(input.vitals)}
+      : priorVitals;
     const encounterEncrypted = encJson(next, 'identity',
       'clinic_visits', 'encounter_encrypted', visit.id);
     const { rows: updated } = await client.query(
@@ -1433,7 +1459,7 @@ async function recordEncounter(clinicId, actorUserId, visitId, input) {
           SET encounter_encrypted = $1, vitals = $2::jsonb, updated_at = NOW()
         WHERE id = $3 AND clinic_id = $4
         RETURNING *`,
-      [encounterEncrypted, JSON.stringify(vitals), visitId, clinicId]
+      [encounterEncrypted, '{}', visitId, clinicId]
     );
     await writeAccess(client,clinicId,patientId,actorUserId,staff.role,'visit_encounter_update');
     const response=visitView(updated[0]);
