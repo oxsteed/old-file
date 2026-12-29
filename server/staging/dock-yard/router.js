@@ -1,6 +1,6 @@
 'use strict';
 
-// Phase 1 composition only. No production mount or rollout flag.
+// Staged composition only. No production mount or rollout flag.
 const {Router}=require('express');
 const {requireAuth}=require('../../middleware/auth');
 const {rejectImpersonated}=require('../../middleware/rejectImpersonated');
@@ -23,12 +23,14 @@ module.exports=function dockScheduling(pool) {
         if (err.constraint==='dock_denied') return res.status(404).json({code:'dock_denied'});
         if (['23505','23514','23503','23P01'].includes(err.code)) return res.status(409).json({code:'dock_changed'});
         if (['42P01','42883','42703','40001','40P01'].includes(err.code)) return res.status(503).json({code:'dock_unavailable'});
+        if (err.status===503) return res.status(503).json({code:'dock_unavailable'});
         if (err.status===400 || err.status===403) return res.status(err.status).json({code:'dock_refused'});
         return next(err);
       }
     };
     router.get(root,handle(schedule.listGrants));
     router.post(root+'/:id/board',handle(schedule.board));
+    if (mode==='operator') router.post(root+'/:id/floor',handle(schedule.floor));
     router.post(root+'/:id/slots',handle(schedule.slots));
     router.post(root+'/:id/commands',handle(schedule.execute));
   }

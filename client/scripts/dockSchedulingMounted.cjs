@@ -54,9 +54,10 @@ module.exports=async function mounted({app,one,staff,day,setViewer}) {
     browser=await chromium.launch({headless:true,...(process.env.DOCK_CHROME_PATH?
       {executablePath:process.env.DOCK_CHROME_PATH}:{channel:'chrome'})});
     const page=await browser.newPage();
+    await page.clock.install();
     page.setDefaultTimeout(15000);
     const errors=[], attempts=[];
-    let fail=true;
+    let fail=true,failFloor=true,floorReads=0;
     const wait=new Promise(resolve=>{unblock=resolve;});
     page.on('pageerror',e=>errors.push(e.message));
     await page.route('**/*',async route=>{
@@ -66,6 +67,10 @@ module.exports=async function mounted({app,one,staff,day,setViewer}) {
         fail=false;
         await wait;
         return route.fulfill({status:503,json:{code:'fixture'}});
+      }
+      if (url.endsWith('/floor')) {
+        floorReads++;
+        if (failFloor) { failFloor=false;return route.fulfill({status:503,json:{code:'fixture'}}); }
       }
       if (url.endsWith('/commands')) {
         attempts.push(route.request().postDataJSON());
@@ -105,6 +110,7 @@ module.exports=async function mounted({app,one,staff,day,setViewer}) {
     unblock();
     await area.getByRole('alert').getByRole('button').press('Enter');
     await area.getByText(ar.empty,{exact:true}).waitFor();
+    assert.equal(await area.getByRole('button',{name:ar.floorEnter,exact:true}).count(),0);
     await click(ar.new);
     await field('load').selectOption('LIGHT');
     await field('start').selectOption({index:1});
@@ -137,6 +143,41 @@ module.exports=async function mounted({app,one,staff,day,setViewer}) {
     await open('operator','ar',320);
     await area.locator('summary').click();
     await layout('dock-mobile-setup','rtl');
+    await click(ar.floorEnter);
+    await area.getByRole('alert').getByRole('button').click();
+    await area.getByRole('heading',{name:ar.floorTitle}).waitFor();
+    await area.getByText(ar.floorMetricsUnavailable,{exact:true}).waitFor();
+    assert.equal(await area.getByRole('button',{name:ar.reassign,exact:true}).count(),0);
+    const floor=area.locator('.dy-floor');
+    assert.doesNotMatch(await floor.innerText(),/Carrier One|Other carrier|HEAVY/);
+    await layout('dock-mobile-floor','rtl');
+    const reads=floorReads;
+    const manualResponse=page.waitForResponse(response=>response.url().endsWith('/floor')&&response.status()===200);
+    await click(messages.ar.logistics.custody.refresh);
+    await manualResponse;
+    await area.locator('[aria-busy="false"] .dy-floor').waitFor();
+    assert.equal(floorReads,reads+1);
+    // A background refresh uses the same actual restricted endpoint. A
+    // failure must hide the existing board instead of treating it as empty.
+    failFloor=true;
+    const autoResponse=page.waitForResponse(response=>response.url().endsWith('/floor')&&response.status()===503);
+    await page.clock.fastForward(31000);
+    await autoResponse;
+    await area.getByRole('alert').getByRole('button').waitFor();
+    assert.equal(await floor.count(),0);
+    assert.equal(floorReads,reads+2);
+    await area.getByRole('alert').getByRole('button').click();
+    await area.getByRole('heading',{name:ar.floorTitle}).waitFor();
+    assert.equal(await field('grant').count(),0);
+    const beforeExit=floorReads;
+    await click(ar.floorExit);
+    await area.locator('summary').waitFor();
+    await page.clock.fastForward(31000);
+    assert.equal(floorReads,beforeExit);
+    await open('operator','en',1366);
+    await click(en.floorEnter);
+    await area.getByRole('heading',{name:en.floorTitle}).waitFor();
+    await layout('dock-desktop-floor','ltr');
     assert.deepEqual(errors,[]);
   } finally {
     unblock?.();

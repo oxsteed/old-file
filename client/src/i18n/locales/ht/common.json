@@ -3582,7 +3582,19 @@
       "oversize": "Gwo dimansyon",
       "remove": "Retire",
       "add": "Ajoute",
-      "publish": "Pibliye orè a"
+      "publish": "Pibliye orè a",
+      "floorEnter": "Ekran waf yo",
+      "floorExit": "Retounen nan kalandriye waf yo",
+      "floorTitle": "Orè waf yo pou jodi a",
+      "floorReadOnly": "Pou li sèlman · Afektasyon sa a",
+      "floorAsOf": "Obsève a",
+      "floorHint": "Se sèlman lè ki rezève yo. Yon kolòn vid pa vle di yon waf disponib; lòt afektasyon ak aktivite fizik yo pa parèt.",
+      "floorEmpty": "Pa gen randevou vizib pou afektasyon sa a.",
+      "floor_upcoming": "Lè rezèvasyon k ap vini",
+      "floor_reserved": "Lè rezèvasyon aktyèl",
+      "floor_elapsed": "Lè ki te pwograme a fini",
+      "floorRefreshHint": "Mizajou chak 30 segonn apre chak repons.",
+      "floorMetricsUnavailable": "Dat ak lè arive reyèl, tan pase sou plas ak ponktyalite pa disponib jiskaske gen prèv anrejistreman arive."
     },
     "wmsClient": {
       "title": "Depo kliyan",
