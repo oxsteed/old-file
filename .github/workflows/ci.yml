@@ -558,6 +558,19 @@ jobs:
           bash scripts/test-wms-foundation.sh --dock-operations
           bash server/scripts/test-wms-audit-trigger-fences.sh
 
+      - name: Staffed Station native evidence (source only)
+        run: |
+          set -euo pipefail
+          export PATH="/usr/lib/postgresql/16/bin:$PATH"
+          # No runtime import or migration reference to the staged evidence slice.
+          if git grep -n -E 'staffed-station|staffed_station\.' -- server ':!server/staging' ':!server/scripts' ':!server/__tests__'; then
+            echo "Unexpected runtime or migration reference to staged Station evidence"
+            exit 1
+          else
+            test "$?" -eq 1
+          fi
+          bash server/staging/staffed-station/test.sh
+
       - name: Restaurant LAN outage and printer recovery
         run: node --test scripts/restaurant-store-hub.test.cjs scripts/restaurant-store-hub.browser.test.cjs
 
