@@ -42,6 +42,26 @@ exports.addStaffMember = (req, res) => {
     clinicService.addStaffMember(req.params.clinicId, userId, req.body || {}), 201);
 };
 
+exports.listStaff = (req, res) => {
+  const userId = requireUser(req, res);
+  if (!userId) return;
+  return handle(res, clinicService.listStaff(req.params.clinicId, userId));
+};
+
+exports.deactivateStaffMember = (req, res) => {
+  const userId = requireUser(req, res);
+  if (!userId) return;
+  return handle(res, clinicService.deactivateStaffMember(
+    req.params.clinicId, userId, req.params.userId));
+};
+
+exports.updatePatient = (req, res) => {
+  const userId = requireUser(req, res);
+  if (!userId) return;
+  return handle(res, clinicService.updatePatient(
+    req.params.clinicId, userId, req.params.patientId, req.body || {}));
+};
+
 exports.registerPatient = (req, res) => {
   const userId = requireUser(req, res);
   if (!userId) return;

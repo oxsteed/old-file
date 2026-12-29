@@ -36,6 +36,30 @@ class ClinicError extends Error {
   }
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// Path and body ids arrive as strings; a malformed id is a client error
+// (400), never a Postgres cast failure surfacing as a 500.
+function assertUuid(value, label) {
+  if (!UUID_RE.test(String(value || ''))) {
+    throw new ClinicError(400, `Invalid ${label}`);
+  }
+  return String(value);
+}
+
+function assertDateString(value, label) {
+  const text = String(value || '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) {
+    throw new ClinicError(400, `${label} must be a YYYY-MM-DD date`);
+  }
+  const parsed = new Date(`${text}T12:00:00Z`);
+  if (Number.isNaN(parsed.getTime())
+      || parsed.toISOString().slice(0, 10) !== text) {
+    throw new ClinicError(400, `${label} must be a real calendar date`);
+  }
+  return text;
+}
+
 function encField(value, purpose, table, column, rowId) {
   if (value === null || value === undefined) return null;
   return encrypt(String(value), { purpose, table, column, rowId });
@@ -80,6 +104,15 @@ async function createClinic(ownerUserId, input) {
   if (!['HTG', 'USD'].includes(currency)) {
     throw new ClinicError(400, 'defaultCurrency must be HTG or USD');
   }
+  // An invalid timezone would poison clinicLocalDate and break every
+  // queue read and check-in for the clinic, so reject it up front.
+  if (input?.timezone) {
+    try {
+      Intl.DateTimeFormat('en-US', { timeZone: String(input.timezone) });
+    } catch {
+      throw new ClinicError(400, 'Unknown timezone');
+    }
+  }
   const client = await db.connect();
   try {
     await client.query('BEGIN');
@@ -118,20 +151,103 @@ async function listMyClinics(userId) {
   return rows;
 }
 
+async function resolveStaffTarget(input) {
+  if (input?.userId) return assertUuid(input.userId, 'userId');
+  if (input?.email) {
+    const index = blindIndex('contact-email', 'email', String(input.email));
+    const { rows } = await db.query(
+      'SELECT id FROM users WHERE email_blind_index = $1 LIMIT 1',
+      [index]
+    );
+    if (!rows[0]) {
+      throw new ClinicError(404, 'No OxSteed account uses that email');
+    }
+    return rows[0].id;
+  }
+  throw new ClinicError(400, 'userId or email is required');
+}
+
+// Staff rules that keep a clinic's owner safe and roles honest:
+// - The owner membership row can never be changed or deactivated through
+//   this API (ownership transfer is a deliberate, separate act).
+// - Nobody can grant the owner role here, and only the owner can grant
+//   or change admin roles; an admin manages the working roles only.
+// - Deactivation is the removal path: the row stays for audit, access
+//   ends immediately because every check filters is_active.
+async function guardStaffChange(clinicId, actor, targetUserId, nextRole) {
+  const { rows } = await db.query(
+    `SELECT role FROM clinic_staff WHERE clinic_id = $1 AND user_id = $2`,
+    [clinicId, targetUserId]
+  );
+  const target = rows[0] || null;
+  if (target?.role === 'owner') {
+    throw new ClinicError(403, 'The clinic owner cannot be changed here');
+  }
+  if (nextRole === 'owner') {
+    throw new ClinicError(403, 'The owner role cannot be granted here');
+  }
+  const touchesAdmin = nextRole === 'admin' || target?.role === 'admin';
+  if (touchesAdmin && actor.role !== 'owner') {
+    throw new ClinicError(403, 'Only the clinic owner manages admin roles');
+  }
+  return target;
+}
+
 async function addStaffMember(clinicId, actorUserId, input) {
-  await requireMembership(clinicId, actorUserId, ['owner', 'admin']);
+  assertUuid(clinicId, 'clinicId');
+  const actor = await requireMembership(clinicId, actorUserId, ['owner', 'admin']);
   if (!CLINIC_ROLES.includes(input?.role)) {
     throw new ClinicError(400, 'Unknown clinic role');
   }
-  if (!input?.userId) throw new ClinicError(400, 'userId is required');
+  const targetUserId = await resolveStaffTarget(input || {});
+  await guardStaffChange(clinicId, actor, targetUserId, input.role);
   const { rows } = await db.query(
     `INSERT INTO clinic_staff (clinic_id, user_id, role)
      VALUES ($1, $2, $3)
      ON CONFLICT (clinic_id, user_id)
      DO UPDATE SET role = EXCLUDED.role, is_active = TRUE, updated_at = NOW()
      RETURNING clinic_id, user_id, role, is_active`,
-    [clinicId, input.userId, input.role]
+    [clinicId, targetUserId, input.role]
   );
+  return rows[0];
+}
+
+async function listStaff(clinicId, actorUserId) {
+  assertUuid(clinicId, 'clinicId');
+  await requireMembership(clinicId, actorUserId, ['owner', 'admin']);
+  const { rows } = await db.query(
+    `SELECT s.clinic_id, s.user_id, s.role, s.is_active, s.created_at,
+            u.first_name, u.last_name
+       FROM clinic_staff s
+       JOIN users u ON u.id = s.user_id
+      WHERE s.clinic_id = $1
+      ORDER BY (s.role = 'owner') DESC, s.created_at ASC`,
+    [clinicId]
+  );
+  return rows.map((row) => ({
+    clinicId: row.clinic_id,
+    userId: row.user_id,
+    role: row.role,
+    isActive: row.is_active,
+    firstName: row.first_name || null,
+    lastName: row.last_name || null,
+    createdAt: row.created_at,
+  }));
+}
+
+async function deactivateStaffMember(clinicId, actorUserId, targetUserId) {
+  assertUuid(clinicId, 'clinicId');
+  assertUuid(targetUserId, 'userId');
+  const actor = await requireMembership(clinicId, actorUserId, ['owner', 'admin']);
+  await guardStaffChange(clinicId, actor, targetUserId, null);
+  const { rows } = await db.query(
+    `UPDATE clinic_staff
+        SET is_active = FALSE, updated_at = NOW()
+      WHERE clinic_id = $1 AND user_id = $2 AND is_active = TRUE
+      RETURNING clinic_id, user_id, role, is_active`,
+    [clinicId, targetUserId]
+  );
+  if (!rows[0]) throw new ClinicError(404, 'Active staff member not found');
   return rows[0];
 }
 
@@ -163,6 +279,26 @@ function validatePatientInput(input) {
   if (!['female', 'male', 'other', 'unknown'].includes(sex)) {
     throw new ClinicError(400, 'Unknown sex value');
   }
+  let dateOfBirth = null;
+  if (input?.dateOfBirth) {
+    dateOfBirth = assertDateString(input.dateOfBirth, 'dateOfBirth');
+    const today = new Date().toISOString().slice(0, 10);
+    if (dateOfBirth > today) {
+      throw new ClinicError(400, 'dateOfBirth cannot be in the future');
+    }
+  }
+  let ageYears = null;
+  if (input?.ageYears !== undefined && input?.ageYears !== null && input?.ageYears !== '') {
+    ageYears = Number(input.ageYears);
+    if (!Number.isInteger(ageYears) || ageYears < 0 || ageYears > 130) {
+      throw new ClinicError(400, 'ageYears must be a whole number between 0 and 130');
+    }
+  }
+  const bloodType = input?.bloodType || null;
+  if (bloodType && !['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-', 'unknown']
+    .includes(bloodType)) {
+    throw new ClinicError(400, 'Unknown blood type');
+  }
   return {
     identity: {
       firstName,
@@ -181,9 +317,9 @@ function validatePatientInput(input) {
       notes: input?.notes ? String(input.notes).trim() : null,
     },
     sex,
-    dateOfBirth: input?.dateOfBirth || null,
-    ageYears: input?.ageYears ?? null,
-    bloodType: input?.bloodType || null,
+    dateOfBirth,
+    ageYears,
+    bloodType,
   };
 }
 
@@ -217,6 +353,7 @@ function patientView(row) {
 }
 
 async function registerPatient(clinicId, actorUserId, input) {
+  assertUuid(clinicId, 'clinicId');
   await requireMembership(clinicId, actorUserId, FRONT_DESK_ROLES);
   const v = validatePatientInput(input);
   const client = await db.connect();
@@ -261,7 +398,84 @@ async function registerPatient(clinicId, actorUserId, input) {
   }
 }
 
+const IDENTITY_FIELDS = Object.freeze([
+  'firstName', 'lastName', 'phone', 'secondaryPhone', 'address',
+  'emergencyContactName', 'emergencyContactPhone',
+]);
+const PROFILE_FIELDS = Object.freeze(['allergies', 'chronicConditions', 'notes']);
+const STRUCTURED_FIELDS = Object.freeze(['sex', 'dateOfBirth', 'ageYears', 'bloodType']);
+
+// Patient correction path (review finding 1): demographics are corrected
+// by the front desk, the standing clinical profile (allergies above all)
+// by clinical staff. Fields merge into the current payloads, so learning
+// an allergy during a visit updates the profile without touching the
+// rest of the chart, and a phone change re-keys the blind index.
+async function updatePatient(clinicId, actorUserId, patientId, input) {
+  assertUuid(clinicId, 'clinicId');
+  assertUuid(patientId, 'patientId');
+  const membership = await requireMembership(clinicId, actorUserId);
+  const touchesProfile = PROFILE_FIELDS.some((k) => input?.[k] !== undefined);
+  const touchesIdentity = IDENTITY_FIELDS.some((k) => input?.[k] !== undefined)
+    || STRUCTURED_FIELDS.some((k) => input?.[k] !== undefined);
+  if (!touchesProfile && !touchesIdentity) {
+    throw new ClinicError(400, 'Nothing to update');
+  }
+  if (touchesProfile && !CLINICAL_WRITE_ROLES.includes(membership.role)) {
+    throw new ClinicError(403, 'Only clinical staff can change the clinical profile');
+  }
+  if (touchesIdentity && !FRONT_DESK_ROLES.includes(membership.role)) {
+    throw new ClinicError(403, 'Your clinic role cannot change patient demographics');
+  }
+  const { rows } = await db.query(
+    `SELECT * FROM clinic_patients
+      WHERE id = $1 AND clinic_id = $2 AND deleted_at IS NULL`,
+    [patientId, clinicId]
+  );
+  const row = rows[0];
+  if (!row) throw new ClinicError(404, 'Patient not found');
+  const current = patientView(row);
+  const merged = {
+    firstName: current.firstName,
+    lastName: current.lastName,
+    phone: current.phone,
+    secondaryPhone: current.secondaryPhone,
+    address: current.address,
+    emergencyContactName: current.emergencyContactName,
+    emergencyContactPhone: current.emergencyContactPhone,
+    allergies: current.allergies,
+    chronicConditions: current.chronicConditions,
+    notes: current.notes,
+    sex: current.sex,
+    dateOfBirth: current.dateOfBirth,
+    ageYears: current.ageYears,
+    bloodType: current.bloodType,
+  };
+  for (const key of [...IDENTITY_FIELDS, ...PROFILE_FIELDS, ...STRUCTURED_FIELDS]) {
+    if (input?.[key] !== undefined) merged[key] = input[key];
+  }
+  const v = validatePatientInput(merged);
+  const identityEncrypted = encJson(v.identity, 'contact',
+    'clinic_patients', 'identity_encrypted', patientId);
+  const clinicalEncrypted = encJson(v.clinicalProfile, 'identity',
+    'clinic_patients', 'clinical_profile_encrypted', patientId);
+  const phoneIndex = v.identity.phone
+    ? blindIndex('contact-phone', 'phone', v.identity.phone) : null;
+  const { rows: updated } = await db.query(
+    `UPDATE clinic_patients
+        SET identity_encrypted = $1, clinical_profile_encrypted = $2,
+            phone_blind_index = $3, sex = $4, date_of_birth = $5,
+            age_years = $6, blood_type = $7, updated_at = NOW()
+      WHERE id = $8 AND clinic_id = $9
+      RETURNING *`,
+    [identityEncrypted, clinicalEncrypted, phoneIndex, v.sex, v.dateOfBirth,
+      v.ageYears, v.bloodType, patientId, clinicId]
+  );
+  return patientView(updated[0]);
+}
+
 async function getPatient(clinicId, actorUserId, patientId) {
+  assertUuid(clinicId, 'clinicId');
+  assertUuid(patientId, 'patientId');
   await requireMembership(clinicId, actorUserId);
   const { rows } = await db.query(
     `SELECT * FROM clinic_patients
@@ -273,6 +487,7 @@ async function getPatient(clinicId, actorUserId, patientId) {
 }
 
 async function findPatientByPhone(clinicId, actorUserId, phoneInput) {
+  assertUuid(clinicId, 'clinicId');
   await requireMembership(clinicId, actorUserId);
   const phone = normalizeHaitiPhone(phoneInput);
   if (!phone) throw new ClinicError(400, 'Phone must be a Haitian +509 number');
@@ -287,6 +502,7 @@ async function findPatientByPhone(clinicId, actorUserId, phoneInput) {
 }
 
 async function findPatientByCode(clinicId, actorUserId, code) {
+  assertUuid(clinicId, 'clinicId');
   await requireMembership(clinicId, actorUserId);
   const { rows } = await db.query(
     `SELECT * FROM clinic_patients
@@ -298,6 +514,7 @@ async function findPatientByCode(clinicId, actorUserId, code) {
 }
 
 async function listPatients(clinicId, actorUserId, { limit = 50, offset = 0 } = {}) {
+  assertUuid(clinicId, 'clinicId');
   await requireMembership(clinicId, actorUserId);
   const safeLimit = Math.min(Math.max(Number(limit) || 50, 1), 200);
   const safeOffset = Math.max(Number(offset) || 0, 0);
@@ -320,6 +537,21 @@ const VITALS_KEYS = Object.freeze([
   'spo2Pct', 'weightKg', 'heightCm', 'glucoseMgDl',
 ]);
 
+// Plausible human ranges (review finding 10): a value outside these is
+// a typo, not a measurement, and a medical record must refuse it loudly
+// instead of storing dangerous nonsense.
+const VITALS_RANGES = Object.freeze({
+  temperatureC: [25, 45],
+  bpSystolic: [40, 300],
+  bpDiastolic: [20, 200],
+  pulseBpm: [20, 250],
+  respRate: [2, 80],
+  spo2Pct: [1, 100],
+  weightKg: [0.5, 500],
+  heightCm: [20, 280],
+  glucoseMgDl: [10, 900],
+});
+
 function sanitizeVitals(vitals) {
   if (!vitals || typeof vitals !== 'object') return {};
   const out = {};
@@ -329,6 +561,10 @@ function sanitizeVitals(vitals) {
     const num = Number(value);
     if (!Number.isFinite(num)) {
       throw new ClinicError(400, `Vital ${key} must be a number`);
+    }
+    const [min, max] = VITALS_RANGES[key];
+    if (num < min || num > max) {
+      throw new ClinicError(400, `Vital ${key} must be between ${min} and ${max}`);
     }
     out[key] = num;
   }
@@ -348,6 +584,8 @@ async function clinicLocalDate(client, clinicId) {
 }
 
 async function checkInVisit(clinicId, actorUserId, input) {
+  assertUuid(clinicId, 'clinicId');
+  assertUuid(input?.patientId, 'patientId');
   await requireMembership(clinicId, actorUserId, FRONT_DESK_ROLES);
   if (!input?.patientId) throw new ClinicError(400, 'patientId is required');
   const visitType = input.visitType || 'walk_in';
@@ -423,37 +661,43 @@ function visitView(row) {
 }
 
 async function listQueue(clinicId, actorUserId, date) {
+  assertUuid(clinicId, 'clinicId');
   await requireMembership(clinicId, actorUserId);
+  if (date) assertDateString(date, 'date');
   const client = await db.connect();
   try {
     const visitDate = date || await clinicLocalDate(client, clinicId);
-    const { rows } = await db.query(
-      `SELECT v.*, p.patient_code
+    // Projection only (review finding 7): the queue never selects the
+    // encounter ciphertext, so it cannot decrypt clinical content and a
+    // damaged encounter row can never take the board down. Emergencies
+    // sort ahead of ordinary waiting visits (review finding 3).
+    const { rows } = await client.query(
+      `SELECT v.id, v.clinic_id, v.patient_id, v.visit_date, v.queue_token,
+              v.visit_type, v.status, v.checked_in_at, v.started_at,
+              p.patient_code
          FROM clinic_visits v
          JOIN clinic_patients p ON p.id = v.patient_id
         WHERE v.clinic_id = $1 AND v.visit_date = $2
           AND v.status IN ('waiting', 'in_consultation')
           AND v.deleted_at IS NULL
-        ORDER BY (v.status = 'in_consultation') DESC, v.queue_token ASC`,
+        ORDER BY (v.status = 'in_consultation') DESC,
+                 (v.visit_type = 'emergency') DESC,
+                 v.queue_token ASC`,
       [clinicId, visitDate]
     );
-    // The queue board shows the patient code and token only: names and
-    // clinical content stay encrypted and open only on the patient chart.
-    return rows.map((row) => {
-      const view = visitView(row);
-      return {
-        id: view.id,
-        clinicId: view.clinicId,
-        patientId: view.patientId,
-        patientCode: row.patient_code,
-        visitDate: view.visitDate,
-        queueToken: view.queueToken,
-        visitType: view.visitType,
-        status: view.status,
-        checkedInAt: view.checkedInAt,
-        startedAt: view.startedAt,
-      };
-    });
+    return rows.map((row) => ({
+      id: row.id,
+      clinicId: row.clinic_id,
+      patientId: row.patient_id,
+      patientCode: row.patient_code,
+      visitDate: row.visit_date instanceof Date
+        ? row.visit_date.toISOString().slice(0, 10) : row.visit_date,
+      queueToken: row.queue_token,
+      visitType: row.visit_type,
+      status: row.status,
+      checkedInAt: row.checked_in_at,
+      startedAt: row.started_at,
+    }));
   } finally {
     client.release();
   }
@@ -468,9 +712,11 @@ const VISIT_TRANSITIONS = Object.freeze({
 });
 
 async function transitionVisit(clinicId, actorUserId, visitId, nextStatus) {
+  assertUuid(clinicId, 'clinicId');
+  assertUuid(visitId, 'visitId');
   const membership = await requireMembership(clinicId, actorUserId);
   const { rows } = await db.query(
-    `SELECT * FROM clinic_visits
+    `SELECT status FROM clinic_visits
       WHERE id = $1 AND clinic_id = $2 AND deleted_at IS NULL`,
     [visitId, clinicId]
   );
@@ -485,22 +731,31 @@ async function transitionVisit(clinicId, actorUserId, visitId, nextStatus) {
       && !CLINICAL_WRITE_ROLES.includes(membership.role)) {
     throw new ClinicError(403, 'Only clinical staff can start a consultation');
   }
+  // Atomic compare-and-swap (review finding 6): the update only lands
+  // when the visit is still in the status the transition was validated
+  // against, so two staff acting at once cannot both succeed; the loser
+  // gets a 409 instead of silently overwriting the winner.
   const stamp = nextStatus === 'in_consultation'
-    ? ', started_at = NOW(), clinician_user_id = $4'
+    ? ', started_at = NOW(), clinician_user_id = $5'
     : nextStatus === 'completed' ? ', completed_at = NOW()' : '';
-  const params = [nextStatus, visitId, clinicId];
+  const params = [nextStatus, visitId, clinicId, visit.status];
   if (nextStatus === 'in_consultation') params.push(actorUserId);
   const { rows: updated } = await db.query(
     `UPDATE clinic_visits
         SET status = $1, updated_at = NOW()${stamp}
-      WHERE id = $2 AND clinic_id = $3
+      WHERE id = $2 AND clinic_id = $3 AND status = $4
       RETURNING *`,
     params
   );
+  if (!updated[0]) {
+    throw new ClinicError(409, 'Visit changed while updating; reload and try again');
+  }
   return visitView(updated[0]);
 }
 
 async function recordEncounter(clinicId, actorUserId, visitId, input) {
+  assertUuid(clinicId, 'clinicId');
+  assertUuid(visitId, 'visitId');
   await requireMembership(clinicId, actorUserId, CLINICAL_WRITE_ROLES);
   const { rows } = await db.query(
     `SELECT * FROM clinic_visits
@@ -509,7 +764,8 @@ async function recordEncounter(clinicId, actorUserId, visitId, input) {
   );
   const visit = rows[0];
   if (!visit) throw new ClinicError(404, 'Visit not found');
-  if (visit.status === 'completed' || visit.status === 'cancelled') {
+  if (visit.status === 'completed' || visit.status === 'cancelled'
+      || visit.status === 'no_show') {
     throw new ClinicError(409, 'A closed visit cannot be edited');
   }
   const current = decJson(visit.encounter_encrypted, 'identity',
@@ -520,8 +776,11 @@ async function recordEncounter(clinicId, actorUserId, visitId, input) {
       next[key] = input[key] ? String(input[key]).trim() : null;
     }
   }
+  // Vitals merge key by key (review finding 8): a partial payload adds
+  // or corrects the keys it carries and never deletes the rest.
   const vitals = input?.vitals !== undefined
-    ? sanitizeVitals(input.vitals) : visit.vitals;
+    ? { ...(visit.vitals || {}), ...sanitizeVitals(input.vitals) }
+    : visit.vitals;
   const encounterEncrypted = encJson(next, 'identity',
     'clinic_visits', 'encounter_encrypted', visit.id);
   const { rows: updated } = await db.query(
@@ -535,6 +794,8 @@ async function recordEncounter(clinicId, actorUserId, visitId, input) {
 }
 
 async function listPatientVisits(clinicId, actorUserId, patientId) {
+  assertUuid(clinicId, 'clinicId');
+  assertUuid(patientId, 'patientId');
   await requireMembership(clinicId, actorUserId);
   const { rows } = await db.query(
     `SELECT * FROM clinic_visits
@@ -555,7 +816,10 @@ module.exports = {
   createClinic,
   listMyClinics,
   addStaffMember,
+  listStaff,
+  deactivateStaffMember,
   registerPatient,
+  updatePatient,
   getPatient,
   findPatientByPhone,
   findPatientByCode,

@@ -749,6 +749,21 @@ const OVERRIDES = {
   'public.clinic_visits.status': ['O1', 'plaintext-justified', 'Closed visit status enum, check-constrained; drives the queue state machine.'],
   'public.clinic_visits.encounter_encrypted': ['S2', 'encrypted', 'v2 envelope (purpose identity): chief complaint, diagnosis, and treatment notes JSON; no plaintext copy exists.'],
   'public.clinic_visits.vitals': ['O1', 'plaintext-justified', 'Numeric vitals only (temperature, blood pressure, pulse, respiration, SpO2, weight, height, glucose) under a closed key allowlist enforced in clinicService; no free text.', 'clinic-vitals-numeric-keys-only'],
+  // Clinic Phase 3 pharmacy (goal_9dcda01bcd86): catalog and stock data
+  // are clinic operations data, not patient data. The only patient-linked
+  // free text is the prescription instructions, envelope-encrypted like
+  // the visit encounter.
+  'public.clinic_medications.name': ['O1', 'plaintext-justified', 'Medication catalog display name for the clinic pharmacy; product data, not a person.'],
+  'public.clinic_medications.generic_name': ['O1', 'plaintext-justified', 'Medication generic name in the clinic catalog; product data, not a person.'],
+  'public.clinic_medications.strength': ['O1', 'plaintext-justified', 'Medication strength label (for example 500mg) in the clinic catalog; product data.'],
+  'public.clinic_medications.form': ['O1', 'plaintext-justified', 'Closed medication form enum, check-constrained.'],
+  'public.clinic_medications.unit_label': ['O1', 'plaintext-justified', 'Dispensing unit label (tablet, ml, vial) for stock counts; product data.'],
+  'public.clinic_stock_lots.batch_number': ['O1', 'plaintext-justified', 'Supplier batch/lot number printed on the medication packaging; needed for recalls and expiry control, not a person.'],
+  'public.clinic_stock_lots.cost_currency': ['O1', 'plaintext-justified', 'Closed HTG/USD code for the lot acquisition cost.'],
+  'public.clinic_prescriptions.instructions_encrypted': ['S2', 'encrypted', 'v2 envelope (purpose identity): dosage, frequency, duration, and patient instructions JSON; no plaintext copy exists.'],
+  'public.clinic_dispenses.void_reason': ['O1', 'plaintext-justified', 'Staff-entered reason for voiding a dispense (for example wrong medication pulled); operational audit text about the stock action, contains no clinical notes by design.'],
+  'public.clinic_stock_movements.movement_type': ['O1', 'plaintext-justified', 'Closed stock movement enum, check-constrained.'],
+  'public.clinic_stock_movements.reason': ['O1', 'plaintext-justified', 'Staff-entered reason for a manual stock adjustment or waste entry; operational audit text about inventory, contains no patient data by design.'],
 };
 
 const O1_JUSTIFICATIONS = {

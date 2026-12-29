@@ -15,8 +15,11 @@ router.post('/', clinicController.createClinic);
 router.get('/mine', clinicController.listMyClinics);
 
 router.post('/:clinicId/staff', clinicController.addStaffMember);
+router.get('/:clinicId/staff', clinicController.listStaff);
+router.delete('/:clinicId/staff/:userId', clinicController.deactivateStaffMember);
 
 router.post('/:clinicId/patients', clinicController.registerPatient);
+router.put('/:clinicId/patients/:patientId', clinicController.updatePatient);
 router.get('/:clinicId/patients', clinicController.listPatients);
 router.get('/:clinicId/patients/by-phone', clinicController.findPatientByPhone);
 router.get('/:clinicId/patients/by-code', clinicController.findPatientByCode);

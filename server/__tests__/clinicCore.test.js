@@ -105,7 +105,7 @@ describe('registerPatient', () => {
     mockQuery.mockResolvedValue({ rows: [{ role: 'receptionist' }] });
     mockClientQuery.mockImplementation(async (sql, params) => {
       if (sql.includes('UPDATE clinics')) return { rows: [{ seq: 7 }] };
-      if (sql.includes('gen_random_uuid')) return { rows: [{ id: 'patient-uuid' }] };
+      if (sql.includes('gen_random_uuid')) return { rows: [{ id: '44444444-4444-4444-8444-444444444444' }] };
       if (sql.includes('INSERT INTO clinic_patients')) {
         return {
           rows: [{
@@ -150,7 +150,7 @@ describe('registerPatient', () => {
 describe('transitionVisit', () => {
   function visitRow(status) {
     return {
-      id: 'visit-uuid', clinic_id: CLINIC_ID, patient_id: 'patient-uuid',
+      id: '33333333-3333-4333-8333-333333333333', clinic_id: CLINIC_ID, patient_id: '44444444-4444-4444-8444-444444444444',
       visit_date: '2026-12-29', queue_token: 3, visit_type: 'walk_in',
       status, encounter_encrypted: null, vitals: {},
       clinician_user_id: null, checked_in_at: new Date(),
@@ -164,7 +164,7 @@ describe('transitionVisit', () => {
       if (sql.includes('FROM clinic_visits')) return { rows: [visitRow('waiting')] };
       return { rows: [] };
     });
-    await expect(clinic.transitionVisit(CLINIC_ID, USER_ID, 'visit-uuid', 'completed'))
+    await expect(clinic.transitionVisit(CLINIC_ID, USER_ID, '33333333-3333-4333-8333-333333333333', 'completed'))
       .rejects.toMatchObject({ status: 409 });
   });
 
@@ -174,19 +174,22 @@ describe('transitionVisit', () => {
       if (sql.includes('FROM clinic_visits')) return { rows: [visitRow('waiting')] };
       return { rows: [] };
     });
-    await expect(clinic.transitionVisit(CLINIC_ID, USER_ID, 'visit-uuid', 'in_consultation'))
+    await expect(clinic.transitionVisit(CLINIC_ID, USER_ID, '33333333-3333-4333-8333-333333333333', 'in_consultation'))
       .rejects.toMatchObject({ status: 403 });
 
     mockQuery.mockImplementation(async (sql, params) => {
       if (sql.includes('FROM clinic_staff')) return { rows: [{ role: 'clinician' }] };
       if (sql.includes('FROM clinic_visits')) return { rows: [visitRow('waiting')] };
       if (sql.includes('UPDATE clinic_visits')) {
-        return { rows: [{ ...visitRow('in_consultation'), clinician_user_id: params[3] }] };
+        // Atomic compare-and-swap params: [status, visitId, clinicId,
+        // expectedStatus, actorUserId].
+        expect(params[3]).toBe('waiting');
+        return { rows: [{ ...visitRow('in_consultation'), clinician_user_id: params[4] }] };
       }
       return { rows: [] };
     });
     const started = await clinic.transitionVisit(
-      CLINIC_ID, USER_ID, 'visit-uuid', 'in_consultation');
+      CLINIC_ID, USER_ID, '33333333-3333-4333-8333-333333333333', 'in_consultation');
     expect(started.status).toBe('in_consultation');
     expect(started.clinicianUserId).toBe(USER_ID);
   });
