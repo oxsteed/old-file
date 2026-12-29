@@ -5,13 +5,15 @@ const clinicService = require('../services/clinicService');
 const reminders = require('../services/clinicReminderService');
 
 function handle(res, promise, status = 200) {
+  res.set('Cache-Control', 'private, no-store');
   return promise
     .then((data) => res.status(status).json(data))
     .catch((err) => {
       if (err instanceof clinicService.ClinicError) {
         return res.status(err.status).json({ error: err.message });
       }
-      logger.error('Clinic reminder request failed', { error: err.message });
+      // Avoid database error details or decrypted content in logs.
+      logger.error('Clinic reminder request failed');
       return res.status(500).json({ error: 'Clinic reminder request failed' });
     });
 }
