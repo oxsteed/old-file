@@ -1200,12 +1200,15 @@ describeDatabase('clinic service (real DB)', () => {
     const frontHistory=await svc.listPatientVisits(clinic.id, users.receptionist.id, patient.id);
     expect(frontHistory.find(x=>x.id===visit.id)).toBeDefined();
     for (const field of ['diagnosis','vitals','chiefComplaint']) expect(frontHistory.find(x=>x.id===visit.id)).not.toHaveProperty(field);
-    for (const promise of [
-      lab.listLabWorklist(clinic.id, users.receptionist.id),
-      lab.listVisitLabOrders(clinic.id, users.receptionist.id, visit.id),
-      pharmacy.listVisitPrescriptions(clinic.id, users.receptionist.id, visit.id),
-      pharmacy.listPendingPrescriptions(clinic.id, users.receptionist.id)
-    ]) await expect(promise).rejects.toMatchObject({status:403});
+    // Start each request only once its rejection assertion is attached.
+    // Starting all four promises before awaiting the first allowed a
+    // faster 403 to surface as an unhandled rejection under slower CI I/O.
+    for (const read of [
+      () => lab.listLabWorklist(clinic.id, users.receptionist.id),
+      () => lab.listVisitLabOrders(clinic.id, users.receptionist.id, visit.id),
+      () => pharmacy.listVisitPrescriptions(clinic.id, users.receptionist.id, visit.id),
+      () => pharmacy.listPendingPrescriptions(clinic.id, users.receptionist.id)
+    ]) await expect(read()).rejects.toMatchObject({status:403});
     await expect(svc.transitionVisit(clinic.id, users.receptionist.id, visit.id, 'completed'))
       .rejects.toMatchObject({ status: 403 });
     const completed = await svc.transitionVisit(clinic.id, users.clinician.id, visit.id, 'completed');
