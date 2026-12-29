@@ -72,6 +72,8 @@ async function fixture(pool) {
     ($1,$2,1,$3,'operator',NULL,true,true),($4,$2,1,$5,'carrier',3,false,true),
     ($6,$2,1,$7,'carrier',4,false,true),($8,$9,1,$10,'carrier',5,false,true)`,
   [staff,site,operator,delivery,carrier,alternate,rival,outside,foreign,neighbor]);
+  // Explicit synthetic facility-wide publication entitlement, separate from custody setup.
+  await q('INSERT INTO dock_facility_plan_grants(grant_id,custody_id,warehouse_id,actor_id,active) VALUES($1,$2,1,$3,true)',[staff,site,operator]);
   await q(`CREATE ROLE dock_runtime_test NOLOGIN;
     GRANT USAGE ON SCHEMA public TO dock_runtime_test;
     GRANT EXECUTE ON FUNCTION dock_list(uuid,text,text),dock_board(uuid,text,text,uuid,date),
