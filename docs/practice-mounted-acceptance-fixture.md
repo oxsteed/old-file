@@ -262,3 +262,23 @@ detail, SQL, values or connection strings. Local diagnostic/refusal checks
 passed. The next native run is needed to prove the exact unique-key blocker;
 the browser/physical cleanup gates remain separate. No production data or
 actual provider credentials were used.
+
+### Native seed: canonical restaurant primary store
+
+Run 52516109490 / job 162473598403 proved that world A failed with
+SQLSTATE 23505 on public.restaurant_locations,
+idx_restaurant_locations_one_primary. Migration 963 installs an AFTER INSERT
+trigger on food_restaurants to provision the only primary location. The
+current 20261215130000 launch gate deliberately creates it paused. The
+practice seed erroneously tried to insert a second primary. The repaired seed
+sets the intended restaurant timezone before the canonical trigger fires,
+then resolves and locks the **existing** primary by exact restaurant and
+practice world, and uses that ID for the sample order and staff memberships.
+It never creates another primary or marks the provisioned store launched/
+active. Missing or foreign primary fails closed. No index, trigger, launch
+gate, RLS or cleanup behavior is disabled. An in-memory SQL regression using
+the actual 319 index, 963 AFTER INSERT trigger and current launch migration
+reproduced the original 23505, verified exactly one paused location per two
+worlds, rejected cross-world/missing IDs and activation without readiness,
+and passed. Hosted native full-chain and remaining mounted acceptance are
+still required.

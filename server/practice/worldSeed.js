@@ -23,6 +23,20 @@ async function grantCapability(client, userId, capability, {
   );
 }
 
+// food_restaurants' canonical AFTER INSERT trigger provisions the sole
+// primary store (born paused by the readiness launch gate). Reuse that
+// exact world-scoped store; never insert another primary or activate it here.
+async function resolvePracticePrimaryLocation(client, restaurantId, worldId) {
+  const { rows } = await client.query(
+    `SELECT id FROM restaurant_locations
+      WHERE restaurant_id = $1 AND practice_world_id = $2 AND is_primary = TRUE
+      FOR UPDATE`,
+    [restaurantId, worldId],
+  );
+  if (rows.length !== 1) throw new Error('Practice restaurant canonical primary location is unavailable');
+  return rows[0].id;
+}
+
 async function seedPracticeWorld(client, worldId, identities) {
   const { rows: seeded } = await client.query(
     `SELECT 1 FROM practice_world_seed_versions
@@ -72,10 +86,10 @@ async function seedPracticeWorld(client, worldId, identities) {
     const { rows: restaurantRows } = await client.query(
       `INSERT INTO food_restaurants (
          business_id, owner_user_id, slug, display_name, cuisine_tags, description,
-         address_city, address_state, address_zip, address_country, status
+         address_city, address_state, address_zip, address_country, timezone, status
        ) VALUES ($1, $2, $3, 'Practice Sample Harbor Kitchen', ARRAY['sample', 'comfort-food'],
                  'A sample restaurant for trying OxSteed practice features.',
-                 'Practice City', 'AZ', '85001', 'US', 'active')
+                 'Practice City', 'AZ', '85001', 'US', 'America/Phoenix', 'active')
        RETURNING id`,
       [businessId, restaurantOwner.userId, `practice-${worldId}`],
     );
@@ -96,14 +110,7 @@ async function seedPracticeWorld(client, worldId, identities) {
        RETURNING id`,
       [restaurantId, categoryRows[0].id],
     );
-    const { rows: locationRows } = await client.query(
-      `INSERT INTO restaurant_locations (
-         restaurant_id, name, address_city, address_state, address_zip,
-         address_country, timezone, is_primary, status
-       ) VALUES ($1, 'Practice Sample Main Street', 'Practice City', 'AZ', '85001', 'US', 'America/Phoenix', TRUE, 'active')
-       RETURNING id`,
-      [restaurantId],
-    );
+    const locationId = await resolvePracticePrimaryLocation(client, restaurantId, worldId);
     await grantCapability(client, restaurantOwner.userId, 'restaurant.own', {
       subjectType: 'business', subjectId: String(businessId), subjectKey: `business:${businessId}`,
       policyVersion: 'restaurant-owner-policy-1',
@@ -119,7 +126,7 @@ async function seedPracticeWorld(client, worldId, identities) {
                    1299, 1299, 'USD', 1001,
                    'Practice sample order. Complete payment only with practice controls.')
          RETURNING id`,
-        [restaurantId, businessId, locationRows[0].id, customer.userId],
+        [restaurantId, businessId, locationId, customer.userId],
       );
       await client.query(
         `INSERT INTO food_order_items (
@@ -142,7 +149,7 @@ async function seedPracticeWorld(client, worldId, identities) {
         `INSERT INTO restaurant_location_memberships (
            restaurant_id, location_id, membership_id, role_override, status, created_by
          ) VALUES ($1, $2, $3, $4, 'active', $5)`,
-        [restaurantId, locationRows[0].id, membershipRows[0].id,
+        [restaurantId, locationId, membershipRows[0].id,
           identity.persona === 'restaurant_manager' ? 'manager' : 'employee', restaurantOwner.userId],
       );
     }
@@ -240,4 +247,4 @@ async function seedPracticeWorld(client, worldId, identities) {
   return { seeded: true, version: WORLD_SEED_VERSION };
 }
 
-module.exports = { WORLD_SEED_VERSION, grantCapability, seedPracticeWorld };
+module.exports = { WORLD_SEED_VERSION, grantCapability, seedPracticeWorld, resolvePracticePrimaryLocation };
