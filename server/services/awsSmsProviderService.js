@@ -3,12 +3,13 @@ const {
   SendTextMessageCommand,
 } = require('@aws-sdk/client-pinpoint-sms-voice-v2');
 const logger = require('../utils/logger');
+const { isPracticeMode } = require('../practice/runtime');
 
 const ENABLED = 'true';
 let client;
 
 function isEnabled() {
-  return String(process.env.AWS_SMS_ADMIN_VERIFICATION_ENABLED || '').toLowerCase() === ENABLED;
+  return !isPracticeMode() && String(process.env.AWS_SMS_ADMIN_VERIFICATION_ENABLED || '').toLowerCase() === ENABLED;
 }
 
 function getConfiguration() {
@@ -42,6 +43,9 @@ function createProviderError(code, message, statusCode = 503) {
 }
 
 async function sendVerificationCode({ phoneNumber, code }) {
+  // This external provider is an admin verification path. The practice
+  // sandbox has no admin persona and must never initiate this request.
+  if (isPracticeMode()) throw createProviderError('practice_aws_sms_disabled', 'External SMS is disabled in practice mode.');
   const config = getConfiguration();
   if (!config.enabled) {
     throw createProviderError('aws_sms_disabled', 'AWS phone verification is not enabled.');

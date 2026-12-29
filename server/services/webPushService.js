@@ -28,6 +28,7 @@
 const webpush = require('web-push');
 const db      = require('../db');
 const logger  = require('../utils/logger');
+const { isPracticeMode } = require('../practice/runtime');
 
 const VAPID_PUBLIC_KEY  = process.env.VAPID_PUBLIC_KEY  || '';
 const VAPID_PRIVATE_KEY = process.env.VAPID_PRIVATE_KEY || '';
@@ -139,6 +140,7 @@ exports.ttlForNotificationType = ttlForNotificationType;
  * completion; the abort takes effect between chunks.
  */
 exports.sendToUser = async (userId, payload) => {
+  if (isPracticeMode()) return { sent: 0, failed: 0, deactivated: 0, skipped: true, practiceSuppressed: true };
   if (!configured) return { sent: 0, failed: 0, deactivated: 0, skipped: true };
 
   const { rows: subs } = await db.query(

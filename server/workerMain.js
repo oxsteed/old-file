@@ -12,6 +12,8 @@
 require('./utils/validateEnv')();
 
 const logger = require('./utils/logger');
+const { isPracticeMode } = require('./practice/runtime');
+const { withPracticeSystemContext } = require('./practice/worldContext');
 const {
   QUEUES,
   getNextJob,
@@ -107,7 +109,9 @@ const processJob = async (queueKey, job) => {
       return;
     }
     leaseTimer = startJobLeaseRenewal(queueKey, job);
-    const result = await processor(job);
+    const result = isPracticeMode()
+      ? await withPracticeSystemContext(() => processor(job))
+      : await processor(job);
     await completeJob(queueKey, job);
     logger.info('Job processed successfully', { queueKey, jobId: job.id, result });
   } catch (err) {
@@ -213,7 +217,9 @@ const runWorker = async () => {
 
   translationInterval = setInterval(() => {
     if (stopping) return;
-    pollTranslationJobs().catch((err) => {
+    const run = () => pollTranslationJobs();
+    const result = isPracticeMode() ? withPracticeSystemContext(run) : run();
+    result.catch((err) => {
       logger.error('Translation worker loop failed', { error: err.message });
     });
   }, 1500);

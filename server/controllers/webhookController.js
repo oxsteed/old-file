@@ -6,10 +6,11 @@ const logger = require('../utils/logger');
 const { AppError } = require('../middleware/errorHandler');
 const { sendNotification } = require('../services/notificationService');
 
-if (!process.env.STRIPE_SECRET_KEY) {
+const { isPracticeMode } = require('../practice/runtime');
+if (!process.env.STRIPE_SECRET_KEY && !isPracticeMode()) {
   logger.error('[FATAL] STRIPE_SECRET_KEY is not set - Stripe webhooks will fail.');
 }
-const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+const stripe = require('../practice/stripeClient.js').getStripeClient();
 const db = require('../db');
 const chargebackEvidence = require('../services/chargebackEvidenceService');
 const bookingDeposits = require('../services/bookingDepositService');

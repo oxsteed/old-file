@@ -4,6 +4,8 @@
 const { Pool } = require('pg');
 const { createPoolMonitor, createTrackingPoolWrapper, resolvePoolMax } = require('./utils/poolMonitor');
 const { buildDatabaseConnectionConfig } = require('./utils/databaseConfig');
+const { assertStandardDatabaseTarget } = require('./practice/runtime');
+assertStandardDatabaseTarget();
 
 // Determine SSL config from DATABASE_URL.
 // Local Docker PostgreSQL (sslmode=disable) needs ssl: false.
@@ -77,6 +79,16 @@ const poolMonitor = createPoolMonitor(pool);
 
 // Wrap pool.query() to automatically track metrics
 createTrackingPoolWrapper(pool, poolMonitor);
+
+// Practice deployments share the application code with production, but every
+// authenticated request must carry its private world through the database
+// boundary. The wrapper keeps each pool.query() inside a transaction-local
+// RLS context and gives checked-out transaction clients the same context.
+if (require('./practice/runtime').isPracticeMode()) {
+  const { wrapPracticePool } = require('./practice/dbContext');
+  const { currentPracticeContext } = require('./practice/worldContext');
+  wrapPracticePool(pool, { currentContext: currentPracticeContext });
+}
 
 module.exports = pool;
 module.exports.poolMonitor = poolMonitor;

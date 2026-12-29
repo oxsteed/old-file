@@ -44,7 +44,7 @@ function backoffSeconds(attempts) {
 }
 
 function getStripe() {
-  return require('stripe')(process.env.STRIPE_SECRET_KEY);
+  return require('../practice/stripeClient.js').getStripeClient();
 }
 
 /**
