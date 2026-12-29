@@ -60722,7 +60722,9 @@
       "labOrders": "Lab orders",
       "labEmpty": "No lab orders for this visit yet.",
       "orderLab": "Order test",
-      "chooseTest": "Choose a test"
+      "chooseTest": "Choose a test",
+      "accessTitle": "Who opened this chart",
+      "accessEmpty": "No opens recorded yet."
     },
     "vitals": {
       "title": "Vitals",

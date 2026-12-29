@@ -28,6 +28,7 @@ router.get('/:clinicId/patients', clinicController.listPatients);
 router.get('/:clinicId/patients/by-phone', clinicController.findPatientByPhone);
 router.get('/:clinicId/patients/by-code', clinicController.findPatientByCode);
 router.get('/:clinicId/patients/:patientId', clinicController.getPatient);
+router.get('/:clinicId/patients/:patientId/access-log', clinicController.listPatientAccessLog);
 router.get('/:clinicId/patients/:patientId/visits', clinicController.listPatientVisits);
 
 router.post('/:clinicId/appointments', clinicController.bookAppointment);

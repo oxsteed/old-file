@@ -76,6 +76,13 @@ exports.getPatient = (req, res) => {
     clinicService.getPatient(req.params.clinicId, userId, req.params.patientId));
 };
 
+exports.listPatientAccessLog = (req, res) => {
+  const userId = requireUser(req, res);
+  if (!userId) return;
+  return handle(res, clinicService.listPatientAccessLog(
+    req.params.clinicId, userId, req.params.patientId));
+};
+
 exports.findPatientByPhone = (req, res) => {
   const userId = requireUser(req, res);
   if (!userId) return;

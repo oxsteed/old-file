@@ -60722,7 +60722,9 @@
       "labOrders": "Pruebas de laboratorio",
       "labEmpty": "No hay pruebas para esta visita.",
       "orderLab": "Ordenar prueba",
-      "chooseTest": "Elegir una prueba"
+      "chooseTest": "Elegir una prueba",
+      "accessTitle": "Quién abrió esta historia",
+      "accessEmpty": "Todavía no hay accesos registrados."
     },
     "vitals": {
       "title": "Signos vitales",

@@ -19,6 +19,7 @@ import {
   createMedication,
   createReminder,
   dispense,
+  getPatientAccessLog,
   listDueReminders,
   listLabTests,
   listLabWorklist,
@@ -190,6 +191,8 @@ export default function ClinicWorkspacePage() {
   const [resultForm, setResultForm] = useState({ orderId: '', resultValue: '', resultFlag: 'normal', notes: '' });
   const [visitLabOrders, setVisitLabOrders] = useState([]);
   const [labOrderForm, setLabOrderForm] = useState({ labTestId: '' });
+
+  const [accessLog, setAccessLog] = useState([]);
 
   const [dueReminders, setDueReminders] = useState(null);
   const [patientReminders, setPatientReminders] = useState([]);
@@ -865,6 +868,16 @@ export default function ClinicWorkspacePage() {
       .then((rows) => setPatientReminders(rows || []))
       .catch(() => setPatientReminders([]));
   }, [clinicId, chartPatient]);
+
+  useEffect(() => {
+    if (!chartPatient || !(role === 'owner' || role === 'admin')) {
+      setAccessLog([]);
+      return;
+    }
+    getPatientAccessLog(clinicId, chartPatient.id)
+      .then((rows) => setAccessLog(rows || []))
+      .catch(() => setAccessLog([]));
+  }, [clinicId, chartPatient, role]);
 
   const doReminderAction = async (reminder, action) => {
     setReminderError(null);
@@ -2086,6 +2099,28 @@ export default function ClinicWorkspacePage() {
                             </div>
                           </form>
                         </div>
+                        {(role === 'owner' || role === 'admin') ? (
+                          <div className="clinic-panel">
+                            <h3>{t('clinic.chart.accessTitle')}</h3>
+                            {accessLog.length === 0 ? (
+                              <p className="clinic-empty">{t('clinic.chart.accessEmpty')}</p>
+                            ) : (
+                              <ul className="clinic-rows">
+                                {accessLog.map((entry) => (
+                                  <li key={entry.id} className="clinic-row">
+                                    <span className="clinic-row__main">
+                                      <strong>{entry.actorName || entry.actorUserId}</strong>
+                                      <span className="clinic-muted">{entry.actorRole}</span>
+                                    </span>
+                                    <span className="clinic-muted">
+                                      {new Date(entry.createdAt).toLocaleString()}
+                                    </span>
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                          </div>
+                        ) : null}
                 {chartPatient && visitRx.length > 0 ? (
                   <div className="clinic-print-sheet" aria-hidden="true">
                     <h2>{clinic.name}</h2>

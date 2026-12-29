@@ -474,17 +474,72 @@ async function updatePatient(clinicId, actorUserId, patientId, input) {
   return patientView(updated[0]);
 }
 
+// The chart is the one read that reveals clinical content (profile
+// and encounter), so it is scoped to the roles that work the chart
+// (review finding 13) and every open is written to the access log
+// (finding 14). Lookup and roster reads stay broader but never
+// carry the clinical profile.
+const CHART_READ_ROLES = Object.freeze([
+  'owner', 'admin', 'clinician', 'nurse', 'receptionist',
+]);
+
+function lookupPatientView(row) {
+  const view = patientView(row);
+  delete view.allergies;
+  delete view.chronicConditions;
+  delete view.notes;
+  return view;
+}
+
 async function getPatient(clinicId, actorUserId, patientId) {
   assertUuid(clinicId, 'clinicId');
   assertUuid(patientId, 'patientId');
-  await requireMembership(clinicId, actorUserId);
+  const membership = await requireMembership(clinicId, actorUserId, CHART_READ_ROLES);
   const { rows } = await db.query(
     `SELECT * FROM clinic_patients
       WHERE id = $1 AND clinic_id = $2 AND deleted_at IS NULL`,
     [patientId, clinicId]
   );
   if (!rows[0]) throw new ClinicError(404, 'Patient not found');
+  try {
+    await db.query(
+      `INSERT INTO clinic_access_log
+         (clinic_id, patient_id, actor_user_id, actor_role, action)
+       VALUES ($1, $2, $3, $4, 'chart_open')`,
+      [clinicId, patientId, actorUserId, membership.role]
+    );
+  } catch (err) {
+    // The audit write must never block care; a failure is loud in the
+    // server log instead.
+    require('../utils/logger').error('Clinic access log write failed', {
+      error: err.message, clinicId, patientId,
+    });
+  }
   return patientView(rows[0]);
+}
+
+async function listPatientAccessLog(clinicId, actorUserId, patientId) {
+  assertUuid(clinicId, 'clinicId');
+  assertUuid(patientId, 'patientId');
+  await requireMembership(clinicId, actorUserId, ['owner', 'admin']);
+  const { rows } = await db.query(
+    `SELECT l.id, l.action, l.actor_role, l.actor_user_id, l.created_at,
+            u.first_name, u.last_name
+       FROM clinic_access_log l
+       LEFT JOIN users u ON u.id = l.actor_user_id
+      WHERE l.clinic_id = $1 AND l.patient_id = $2
+      ORDER BY l.created_at DESC
+      LIMIT 100`,
+    [clinicId, patientId]
+  );
+  return rows.map((row) => ({
+    id: row.id,
+    action: row.action,
+    actorRole: row.actor_role,
+    actorUserId: row.actor_user_id,
+    actorName: `${row.first_name || ''} ${row.last_name || ''}`.trim() || null,
+    createdAt: row.created_at,
+  }));
 }
 
 async function findPatientByPhone(clinicId, actorUserId, phoneInput) {
@@ -499,7 +554,7 @@ async function findPatientByPhone(clinicId, actorUserId, phoneInput) {
       ORDER BY created_at ASC`,
     [clinicId, index]
   );
-  return rows.map(patientView);
+  return rows.map(lookupPatientView);
 }
 
 async function findPatientByCode(clinicId, actorUserId, code) {
@@ -511,12 +566,12 @@ async function findPatientByCode(clinicId, actorUserId, code) {
     [clinicId, String(code || '').trim().toUpperCase()]
   );
   if (!rows[0]) throw new ClinicError(404, 'Patient not found');
-  return patientView(rows[0]);
+  return lookupPatientView(rows[0]);
 }
 
 async function listPatients(clinicId, actorUserId, { limit = 50, offset = 0 } = {}) {
   assertUuid(clinicId, 'clinicId');
-  await requireMembership(clinicId, actorUserId);
+  await requireMembership(clinicId, actorUserId, FRONT_DESK_ROLES);
   const safeLimit = Math.min(Math.max(Number(limit) || 50, 1), 200);
   const safeOffset = Math.max(Number(offset) || 0, 0);
   const { rows } = await db.query(
@@ -526,7 +581,7 @@ async function listPatients(clinicId, actorUserId, { limit = 50, offset = 0 } = 
       LIMIT $2 OFFSET $3`,
     [clinicId, safeLimit, safeOffset]
   );
-  return rows.map(patientView);
+  return rows.map(lookupPatientView);
 }
 
 /* ------------------------------------------------------------------ */
@@ -797,7 +852,7 @@ async function recordEncounter(clinicId, actorUserId, visitId, input) {
 async function listPatientVisits(clinicId, actorUserId, patientId) {
   assertUuid(clinicId, 'clinicId');
   assertUuid(patientId, 'patientId');
-  await requireMembership(clinicId, actorUserId);
+  await requireMembership(clinicId, actorUserId, CHART_READ_ROLES);
   const { rows } = await db.query(
     `SELECT * FROM clinic_visits
       WHERE clinic_id = $1 AND patient_id = $2 AND deleted_at IS NULL
@@ -994,6 +1049,8 @@ module.exports = {
   registerPatient,
   updatePatient,
   getPatient,
+  listPatientAccessLog,
+  CHART_READ_ROLES,
   findPatientByPhone,
   findPatientByCode,
   listPatients,

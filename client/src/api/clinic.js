@@ -253,6 +253,11 @@ export async function cancelReminder(clinicId, reminderId) {
   return data;
 }
 
+export async function getPatientAccessLog(clinicId, patientId) {
+  const { data } = await api.get(`/clinic/${clinicId}/patients/${patientId}/access-log`);
+  return data;
+}
+
 export async function updatePatient(clinicId, patientId, payload) {
   const { data } = await api.put(`/clinic/${clinicId}/patients/${patientId}`, payload);
   return data;

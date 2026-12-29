@@ -60722,7 +60722,9 @@
       "labOrders": "Tès laboratwa",
       "labEmpty": "Pa gen tès laboratwa pou vizit sa a.",
       "orderLab": "Kòmande tès la",
-      "chooseTest": "Chwazi yon tès"
+      "chooseTest": "Chwazi yon tès",
+      "accessTitle": "Ki moun ki ouvri dosye sa a",
+      "accessEmpty": "Poko gen aksè ki anrejistre."
     },
     "vitals": {
       "title": "Siy vital yo",

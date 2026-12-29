@@ -795,6 +795,11 @@ const OVERRIDES = {
   'public.clinic_reminders.message_encrypted': ['S2', 'encrypted', 'v2 envelope (purpose identity): reminder message JSON; no plaintext copy exists.'],
   'public.clinic_reminders.kind': ['O1', 'plaintext-justified', 'Closed reminder kind enum, check-constrained (appointment, follow_up, medication, lab_result, custom).'],
   'public.clinic_reminders.channel': ['O1', 'plaintext-justified', 'Closed contact channel enum, check-constrained (whatsapp, phone_call, in_person).'],
+  // Clinic access audit (review findings 13/14): who opened which
+  // chart, in which role. Operational accountability data about
+  // staff, not patient content.
+  'public.clinic_access_log.actor_role': ['O1', 'plaintext-justified', 'The clinic role the staff member held when they opened the chart; one of the closed clinic role set.'],
+  'public.clinic_access_log.action': ['O1', 'plaintext-justified', 'Closed access action enum (chart_open).'],
 };
 
 const O1_JUSTIFICATIONS = {

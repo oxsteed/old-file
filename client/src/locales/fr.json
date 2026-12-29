@@ -60722,7 +60722,9 @@
       "labOrders": "Examens de laboratoire",
       "labEmpty": "Aucun examen pour cette visite.",
       "orderLab": "Commander l'examen",
-      "chooseTest": "Choisir un examen"
+      "chooseTest": "Choisir un examen",
+      "accessTitle": "Qui a ouvert ce dossier",
+      "accessEmpty": "Aucun accès enregistré."
     },
     "vitals": {
       "title": "Signes vitaux",

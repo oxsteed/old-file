@@ -73,6 +73,7 @@ describeDatabase('clinic service (real DB)', () => {
   afterAll(async () => {
     await pool.query('DELETE FROM clinic_payments WHERE clinic_id = $1', [clinic.id]);
     await pool.query('DELETE FROM clinic_invoice_lines WHERE clinic_id = $1', [clinic.id]);
+    await pool.query('DELETE FROM clinic_access_log WHERE clinic_id = $1', [clinic.id]);
     await pool.query('DELETE FROM clinic_reminders WHERE clinic_id = $1', [clinic.id]);
     await pool.query('DELETE FROM clinic_lab_orders WHERE clinic_id = $1', [clinic.id]);
     await pool.query('DELETE FROM clinic_lab_tests WHERE clinic_id = $1', [clinic.id]);
@@ -664,6 +665,43 @@ describeDatabase('clinic service (real DB)', () => {
     mine = await reminders.listPatientReminders(
       clinic.id, users.receptionist.id, patient.id);
     expect(mine.find((r) => r.id === manual.id).status).toBe('sent');
+  });
+
+  test('access: chart reads are role-scoped, lookups carry no clinical profile, opens are logged', async () => {
+    const patient = await svc.registerPatient(clinic.id, users.receptionist.id, {
+      firstName: 'Secret', lastName: 'Chart', phone: '3555 0909',
+    });
+    await svc.updatePatient(clinic.id, users.clinician.id, patient.id, {
+      allergies: 'Penicillin',
+    });
+    // Cashier and pharmacist cannot open the chart or the visit list.
+    await expect(svc.getPatient(clinic.id, users.cashier.id, patient.id))
+      .rejects.toMatchObject({ status: 403 });
+    await expect(svc.getPatient(clinic.id, users.pharmacist.id, patient.id))
+      .rejects.toMatchObject({ status: 403 });
+    await expect(svc.listPatientVisits(clinic.id, users.lab.id, patient.id))
+      .rejects.toMatchObject({ status: 403 });
+    await expect(svc.listPatients(clinic.id, users.pharmacist.id, {}))
+      .rejects.toMatchObject({ status: 403 });
+    // Lookup still finds the patient for any member, but the clinical
+    // profile is not in the lookup view.
+    const found = await svc.findPatientByCode(
+      clinic.id, users.cashier.id, patient.patientCode);
+    expect(found.firstName).toBe('Secret');
+    expect('allergies' in found).toBe(false);
+    const byPhone = await svc.findPatientByPhone(
+      clinic.id, users.lab.id, '3555 0909');
+    expect(byPhone[0].allergies).toBeUndefined();
+    // Front desk opens the chart and sees the profile; the open logs.
+    const chart = await svc.getPatient(clinic.id, users.receptionist.id, patient.id);
+    expect(chart.allergies).toBe('Penicillin');
+    await expect(svc.listPatientAccessLog(clinic.id, users.clinician.id, patient.id))
+      .rejects.toMatchObject({ status: 403 });
+    const log = await svc.listPatientAccessLog(clinic.id, users.owner.id, patient.id);
+    expect(log).toHaveLength(1);
+    expect(log[0].action).toBe('chart_open');
+    expect(log[0].actorRole).toBe('receptionist');
+    expect(log[0].actorName).toBe('Rita Test');
   });
 
   test('queue projection: a damaged encounter row cannot take the board down', async () => {

@@ -9,17 +9,17 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1751,
-   "columns": 21228,
+   "tables": 1752,
+   "columns": 21235,
    "jsonbColumns": 554,
    "byClass": {
-    "O1": 15189,
+    "O1": 15196,
     "S1": 340,
     "S3": 4512,
     "S2": 1187
    },
    "byProtection": {
-    "plaintext-justified": 15191,
+    "plaintext-justified": 15198,
     "encrypted": 143,
     "plaintext-debt": 5613,
     "hashed": 278,
@@ -29487,6 +29487,43 @@
     "O1",
     "plaintext-justified",
     "Workflow status/enum needed for state machines and filtering; not user content."
+   ]
+  },
+  "public.clinic_access_log": {
+   "action": [
+    "O1",
+    "plaintext-justified",
+    "Closed access action enum (chart_open)."
+   ],
+   "actor_role": [
+    "O1",
+    "plaintext-justified",
+    "The clinic role the staff member held when they opened the chart; one of the closed clinic role set."
+   ],
+   "actor_user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "clinic_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "patient_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
    ]
   },
   "public.clinic_appointments": {
