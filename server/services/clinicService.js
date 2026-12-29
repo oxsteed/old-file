@@ -427,14 +427,22 @@ async function updatePatient(clinicId, actorUserId, patientId, input) {
   if (touchesIdentity && !FRONT_DESK_ROLES.includes(membership.role)) {
     throw new ClinicError(403, 'Your clinic role cannot change patient demographics');
   }
-  const { rows } = await db.query(
-    `SELECT * FROM clinic_patients
-      WHERE id = $1 AND clinic_id = $2 AND deleted_at IS NULL`,
-    [patientId, clinicId]
-  );
-  const row = rows[0];
-  if (!row) throw new ClinicError(404, 'Patient not found');
-  const current = patientView(row);
+  // Same merge discipline as the encounter (second review finding 1):
+  // the read, merge, and write run under the patient row lock, so two
+  // staff correcting the same chart at once cannot lose each other's
+  // fields.
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query(
+      `SELECT * FROM clinic_patients
+        WHERE id = $1 AND clinic_id = $2 AND deleted_at IS NULL
+        FOR UPDATE`,
+      [patientId, clinicId]
+    );
+    const row = rows[0];
+    if (!row) throw new ClinicError(404, 'Patient not found');
+    const current = patientView(row);
   const merged = {
     firstName: current.firstName,
     lastName: current.lastName,
@@ -461,7 +469,7 @@ async function updatePatient(clinicId, actorUserId, patientId, input) {
     'clinic_patients', 'clinical_profile_encrypted', patientId);
   const phoneIndex = v.identity.phone
     ? blindIndex('contact-phone', 'phone', v.identity.phone) : null;
-  const { rows: updated } = await db.query(
+  const { rows: updated } = await client.query(
     `UPDATE clinic_patients
         SET identity_encrypted = $1, clinical_profile_encrypted = $2,
             phone_blind_index = $3, sex = $4, date_of_birth = $5,
@@ -471,7 +479,14 @@ async function updatePatient(clinicId, actorUserId, patientId, input) {
     [identityEncrypted, clinicalEncrypted, phoneIndex, v.sex, v.dateOfBirth,
       v.ageYears, v.bloodType, patientId, clinicId]
   );
-  return patientView(updated[0]);
+    await client.query('COMMIT');
+    return patientView(updated[0]);
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
 }
 
 // The chart is the one read that reveals clinical content (profile
@@ -834,40 +849,57 @@ async function recordEncounter(clinicId, actorUserId, visitId, input) {
   assertUuid(clinicId, 'clinicId');
   assertUuid(visitId, 'visitId');
   await requireMembership(clinicId, actorUserId, CLINICAL_WRITE_ROLES);
-  const { rows } = await db.query(
-    `SELECT * FROM clinic_visits
-      WHERE id = $1 AND clinic_id = $2 AND deleted_at IS NULL`,
-    [visitId, clinicId]
-  );
-  const visit = rows[0];
-  if (!visit) throw new ClinicError(404, 'Visit not found');
-  if (visit.status === 'completed' || visit.status === 'cancelled'
-      || visit.status === 'no_show') {
-    throw new ClinicError(409, 'A closed visit cannot be edited');
-  }
-  const current = decJson(visit.encounter_encrypted, 'identity',
-    'clinic_visits', 'encounter_encrypted', visit.id) || {};
-  const next = { ...current };
-  for (const key of ['chiefComplaint', 'diagnosis', 'diagnosisNotes', 'treatmentNotes']) {
-    if (input?.[key] !== undefined) {
-      next[key] = input[key] ? String(input[key]).trim() : null;
+  // The merge reads the current encounter, so the read and the write
+  // happen under the visit row lock inside one transaction (second
+  // review finding 1): a nurse saving vitals and a clinician saving
+  // notes at the same moment serialize, and each merge lands on the
+  // other's committed result instead of silently restoring a stale
+  // copy read earlier.
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query(
+      `SELECT * FROM clinic_visits
+        WHERE id = $1 AND clinic_id = $2 AND deleted_at IS NULL
+        FOR UPDATE`,
+      [visitId, clinicId]
+    );
+    const visit = rows[0];
+    if (!visit) throw new ClinicError(404, 'Visit not found');
+    if (visit.status === 'completed' || visit.status === 'cancelled'
+        || visit.status === 'no_show') {
+      throw new ClinicError(409, 'A closed visit cannot be edited');
     }
+    const current = decJson(visit.encounter_encrypted, 'identity',
+      'clinic_visits', 'encounter_encrypted', visit.id) || {};
+    const next = { ...current };
+    for (const key of ['chiefComplaint', 'diagnosis', 'diagnosisNotes', 'treatmentNotes']) {
+      if (input?.[key] !== undefined) {
+        next[key] = input[key] ? String(input[key]).trim() : null;
+      }
+    }
+    // Vitals merge key by key (review finding 8): a partial payload adds
+    // or corrects the keys it carries and never deletes the rest.
+    const vitals = input?.vitals !== undefined
+      ? { ...(visit.vitals || {}), ...sanitizeVitals(input.vitals) }
+      : visit.vitals;
+    const encounterEncrypted = encJson(next, 'identity',
+      'clinic_visits', 'encounter_encrypted', visit.id);
+    const { rows: updated } = await client.query(
+      `UPDATE clinic_visits
+          SET encounter_encrypted = $1, vitals = $2::jsonb, updated_at = NOW()
+        WHERE id = $3 AND clinic_id = $4
+        RETURNING *`,
+      [encounterEncrypted, JSON.stringify(vitals), visitId, clinicId]
+    );
+    await client.query('COMMIT');
+    return visitView(updated[0]);
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
   }
-  // Vitals merge key by key (review finding 8): a partial payload adds
-  // or corrects the keys it carries and never deletes the rest.
-  const vitals = input?.vitals !== undefined
-    ? { ...(visit.vitals || {}), ...sanitizeVitals(input.vitals) }
-    : visit.vitals;
-  const encounterEncrypted = encJson(next, 'identity',
-    'clinic_visits', 'encounter_encrypted', visit.id);
-  const { rows: updated } = await db.query(
-    `UPDATE clinic_visits
-        SET encounter_encrypted = $1, vitals = $2::jsonb, updated_at = NOW()
-      WHERE id = $3 AND clinic_id = $4
-      RETURNING *`,
-    [encounterEncrypted, JSON.stringify(vitals), visitId, clinicId]
-  );
-  return visitView(updated[0]);
 }
 
 async function listPatientVisits(clinicId, actorUserId, patientId) {

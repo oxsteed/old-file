@@ -53,6 +53,7 @@ describeDatabase('clinic service (real DB)', () => {
     await makeUser('pharmacist', 'Pharma');
     await makeUser('cashier', 'Katia');
     await makeUser('lab', 'Lubin');
+    await makeUser('nurse', 'Nadia');
     clinic = await svc.createClinic(users.owner.id, {
       name: `Clinic ${runId}`, commune: 'Delmas', department: 'Ouest',
     });
@@ -68,6 +69,8 @@ describeDatabase('clinic service (real DB)', () => {
       { userId: users.cashier.id, role: 'cashier' });
     await svc.addStaffMember(clinic.id, users.owner.id,
       { userId: users.lab.id, role: 'lab' });
+    await svc.addStaffMember(clinic.id, users.owner.id,
+      { userId: users.nurse.id, role: 'nurse' });
   });
 
   afterAll(async () => {
@@ -215,6 +218,34 @@ describeDatabase('clinic service (real DB)', () => {
     await expect(svc.recordEncounter(clinic.id, users.clinician.id, ghost.id, {
       diagnosis: 'Should not stick',
     })).rejects.toMatchObject({ status: 409 });
+  });
+
+  test('encounter: concurrent nurse and clinician saves both survive', async () => {
+    // Second review finding 1: the merge must serialize on the visit
+    // row lock, so a vitals save and a notes save issued at the same
+    // moment merge onto each other's committed state.
+    const patient = await svc.registerPatient(clinic.id, users.receptionist.id, {
+      firstName: 'Manno', lastName: 'Charles', phone: '3777 0303',
+    });
+    const visit = await svc.checkInVisit(clinic.id, users.receptionist.id, {
+      patientId: patient.id, chiefComplaint: 'Cough',
+    });
+    await svc.transitionVisit(clinic.id, users.clinician.id, visit.id, 'in_consultation');
+    await Promise.all([
+      svc.recordEncounter(clinic.id, users.nurse.id, visit.id, {
+        vitals: { temperatureC: 39.1, pulseBpm: 110 },
+      }),
+      svc.recordEncounter(clinic.id, users.clinician.id, visit.id, {
+        diagnosis: 'Pneumonia', treatmentNotes: 'Amoxicillin 500mg',
+      }),
+    ]);
+    const visits = await svc.listPatientVisits(clinic.id, users.clinician.id, patient.id);
+    const saved = visits.find((v) => v.id === visit.id);
+    expect(saved.vitals.temperatureC).toBe(39.1);
+    expect(saved.vitals.pulseBpm).toBe(110);
+    expect(saved.diagnosis).toBe('Pneumonia');
+    expect(saved.treatmentNotes).toBe('Amoxicillin 500mg');
+    expect(saved.chiefComplaint).toBe('Cough');
   });
 
   test('appointments: book, list, arrive into the queue, cancel, no-show', async () => {
