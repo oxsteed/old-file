@@ -102,6 +102,11 @@ test('clinic facility, staff lock order and audited minimal disclosure',async t=
     assert.equal((await q('SELECT status FROM clinic_lab_orders WHERE id=$1',[order.id]))[0].status,'ordered');
   });
   await t.test('suspension or staff revocation between preflight and write fails closed under row locks',async()=>{
+    // The earlier encrypted-vitals proof already wrote an authenticated
+    // encounter. A denied write must preserve that exact ciphertext, not
+    // require the previously populated encounter to be NULL.
+    const before=(await q('SELECT encounter_encrypted,vitals FROM clinic_visits WHERE id=$1',[visit.id]))[0];
+    assert.ok(before.encounter_encrypted);assert.deepEqual(before.vitals,{});
     const lock=await pool.connect();
     try{
       await lock.query('BEGIN');
@@ -118,7 +123,7 @@ test('clinic facility, staff lock order and audited minimal disclosure',async t=
       await lock.query('COMMIT');await writing;
       await q('UPDATE clinic_staff SET is_active=TRUE WHERE clinic_id=$1 AND user_id=$2',[clinic,clinical]);
     }finally{await lock.query('ROLLBACK');lock.release();}
-    assert.equal((await q('SELECT encounter_encrypted FROM clinic_visits WHERE id=$1',[visit.id]))[0].encounter_encrypted,null);
+    assert.deepEqual((await q('SELECT encounter_encrypted,vitals FROM clinic_visits WHERE id=$1',[visit.id]))[0],before);
     assert.equal((await q('SELECT status FROM clinic_lab_orders WHERE id=$1',[order.id]))[0].status,'ordered');
   });
   await t.test('concurrent distinct lab collection advances clinic sequence without shared-lock upgrade race',async()=>{
