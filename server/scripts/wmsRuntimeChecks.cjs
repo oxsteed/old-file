@@ -69,6 +69,24 @@ module.exports=async function check({pool,fixture}){
     await assert.rejects(portal.list(merchant.pool,owner),{code:'wms_pending'});
     await q('REVOKE EXECUTE ON FUNCTION wms_lock_scope(uuid,text,uuid) FROM oxsteed_wms_client');
     assert.ok((await portal.list(merchant.pool,owner)).length);
+    // Unrelated private application tables and legacy definer routines must
+    // be outside both warehouse principals, not merely outside WMS tables.
+    await q('CREATE TABLE unrelated_private_fixture(secret text)');
+    await q('GRANT SELECT(secret) ON unrelated_private_fixture TO oxsteed_wms_client');
+    await assert.rejects(portal.list(merchant.pool,owner),{code:'wms_pending'});
+    await q('REVOKE SELECT(secret) ON unrelated_private_fixture FROM oxsteed_wms_client');
+    await q('GRANT TRIGGER ON unrelated_private_fixture TO oxsteed_wms_operator');
+    await assert.rejects(operator.list(staff.pool,actor),{code:'wms_pending'});
+    await q('REVOKE TRIGGER ON unrelated_private_fixture FROM oxsteed_wms_operator');
+    await q("CREATE FUNCTION unrelated_definer_fixture() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$ BEGIN RETURN NEW; END $$");
+    await assert.rejects(portal.list(merchant.pool,owner),{code:'wms_pending'});
+    await assert.rejects(operator.list(staff.pool,actor),{code:'wms_pending'});
+    await q('REVOKE ALL ON FUNCTION unrelated_definer_fixture() FROM PUBLIC');
+    assert.ok((await portal.list(merchant.pool,owner)).length);
+    await q('CREATE SEQUENCE unrelated_sequence_fixture; GRANT USAGE ON SEQUENCE unrelated_sequence_fixture TO oxsteed_wms_operator');
+    await assert.rejects(operator.list(staff.pool,actor),{code:'wms_pending'});
+    await q('REVOKE USAGE ON SEQUENCE unrelated_sequence_fixture FROM oxsteed_wms_operator');
+    assert.ok((await operator.list(staff.pool,actor)).length);
     env.WMS_RUNTIME_ENABLED='false';
     await assert.rejects(operator.list(staff.pool,actor),{code:'wms_pending'});
   }finally{
