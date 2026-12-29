@@ -128,6 +128,7 @@ export default function ClinicWorkspacePage() {
   const [checkinPatient, setCheckinPatient] = useState(null);
   const [checkinForm, setCheckinForm] = useState({ visitType: 'walk_in', chiefComplaint: '' });
   const [checkinError, setCheckinError] = useState(null);
+  const [dupCheckin, setDupCheckin] = useState(null);
   const [checkingIn, setCheckingIn] = useState(false);
   const [lastToken, setLastToken] = useState(null);
 
@@ -1124,7 +1125,7 @@ export default function ClinicWorkspacePage() {
     }
   };
 
-  const submitCheckin = async () => {
+  const submitCheckin = async (allowDuplicate = false) => {
     if (!checkinPatient) return;
     setCheckingIn(true);
     setCheckinError(null);
@@ -1133,15 +1134,21 @@ export default function ClinicWorkspacePage() {
         patientId: checkinPatient.id,
         visitType: checkinForm.visitType,
         chiefComplaint: checkinForm.chiefComplaint.trim() || undefined,
+        allowDuplicate: allowDuplicate || undefined,
       });
       setLastToken(visit.queueToken);
+      setDupCheckin(null);
       setCheckinPatient(null);
       setCheckinResults(null);
       setCheckinQuery('');
       setCheckinForm({ visitType: 'walk_in', chiefComplaint: '' });
       refreshQueue();
     } catch (err) {
-      setCheckinError(err?.response?.data?.error || t('clinic.loadError'));
+      if (err?.response?.data?.code === 'DUPLICATE_CHECKIN') {
+        setDupCheckin(err.response.data.details || {});
+      } else {
+        setCheckinError(err?.response?.data?.error || t('clinic.loadError'));
+      }
     } finally {
       setCheckingIn(false);
     }
@@ -1504,11 +1511,33 @@ export default function ClinicWorkspacePage() {
                         />
                       </label>
                     </div>
+                    {dupCheckin ? (
+                      <div className="clinic-panel clinic-panel--alert">
+                        <p>{t('clinic.checkin.duplicateWarning', { token: dupCheckin.tokenNumber })}</p>
+                        <div className="clinic-form__actions">
+                          <button
+                            type="button"
+                            className="clinic-btn"
+                            onClick={() => submitCheckin(true)}
+                            disabled={checkingIn}
+                          >
+                            {t('clinic.checkin.anyway')}
+                          </button>
+                          <button
+                            type="button"
+                            className="clinic-btn clinic-btn--quiet"
+                            onClick={() => { setDupCheckin(null); setCheckinPatient(null); }}
+                          >
+                            {t('clinic.cancel')}
+                          </button>
+                        </div>
+                      </div>
+                    ) : null}
                     <div className="clinic-form__actions">
                       <button
                         type="button"
                         className="clinic-btn clinic-btn--primary"
-                        onClick={submitCheckin}
+                        onClick={() => submitCheckin()}
                         disabled={checkingIn}
                       >
                         {t('clinic.checkin.submit')}

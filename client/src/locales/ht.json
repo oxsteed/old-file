@@ -60646,7 +60646,9 @@
       "select": "Chwazi",
       "visitType": "Kalite vizit",
       "chiefComplaint": "Rezon vizit la",
-      "submit": "Anrejistre"
+      "submit": "Anrejistre",
+      "duplicateWarning": "Pasyan sa a deja anrejistre jodi a (nimewo {{token}}).",
+      "anyway": "Anrejistre kanmenm"
     },
     "visitTypes": {
       "walk_in": "San randevou",

@@ -8,7 +8,10 @@ function handle(res, promise, status = 200) {
     .then((data) => res.status(status).json(data))
     .catch((err) => {
       if (err instanceof clinicService.ClinicError) {
-        return res.status(err.status).json({ error: err.message });
+        const body = { error: err.message };
+        if (err.code) body.code = err.code;
+        if (err.details) body.details = err.details;
+        return res.status(err.status).json(body);
       }
       logger.error('Clinic request failed', { error: err.message });
       return res.status(500).json({ error: 'Clinic request failed' });

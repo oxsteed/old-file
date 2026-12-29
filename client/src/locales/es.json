@@ -60646,7 +60646,9 @@
       "select": "Seleccionar",
       "visitType": "Tipo de visita",
       "chiefComplaint": "Motivo de la visita",
-      "submit": "Registrar llegada"
+      "submit": "Registrar llegada",
+      "duplicateWarning": "Este paciente ya está registrado hoy (número {{token}}).",
+      "anyway": "Registrar de todos modos"
     },
     "visitTypes": {
       "walk_in": "Sin cita",

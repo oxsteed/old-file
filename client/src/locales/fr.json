@@ -60646,7 +60646,9 @@
       "select": "Choisir",
       "visitType": "Type de visite",
       "chiefComplaint": "Motif de la visite",
-      "submit": "Enregistrer"
+      "submit": "Enregistrer",
+      "duplicateWarning": "Ce patient est déjà enregistré aujourd’hui (numéro {{token}}).",
+      "anyway": "Enregistrer quand même"
     },
     "visitTypes": {
       "walk_in": "Sans rendez-vous",

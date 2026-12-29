@@ -213,12 +213,38 @@ describeDatabase('clinic service (real DB)', () => {
     expect(saved.vitals.pulseBpm).toBe(96);
 
     const ghost = await svc.checkInVisit(clinic.id, users.receptionist.id, {
-      patientId: patient.id,
+      patientId: patient.id, allowDuplicate: true,
     });
     await svc.transitionVisit(clinic.id, users.receptionist.id, ghost.id, 'no_show');
     await expect(svc.recordEncounter(clinic.id, users.clinician.id, ghost.id, {
       diagnosis: 'Should not stick',
     })).rejects.toMatchObject({ status: 409 });
+  });
+
+  test('check-in: a second open visit the same day needs an explicit override', async () => {
+    const patient = await svc.registerPatient(clinic.id, users.receptionist.id, {
+      firstName: 'Double', lastName: 'Desk', phone: '3777 3131',
+    });
+    const first = await svc.checkInVisit(clinic.id, users.receptionist.id, {
+      patientId: patient.id,
+    });
+    const dup = await svc.checkInVisit(clinic.id, users.receptionist.id, {
+      patientId: patient.id,
+    }).catch((e) => e);
+    expect(dup.status).toBe(409);
+    expect(dup.code).toBe('DUPLICATE_CHECKIN');
+    expect(dup.details.tokenNumber).toBe(first.queueToken);
+    const second = await svc.checkInVisit(clinic.id, users.receptionist.id, {
+      patientId: patient.id, allowDuplicate: true,
+    });
+    expect(second.queueToken).toBe(first.queueToken + 1);
+    // Once both visits close, a fresh check-in needs no override.
+    await svc.transitionVisit(clinic.id, users.receptionist.id, first.id, 'no_show');
+    await svc.transitionVisit(clinic.id, users.receptionist.id, second.id, 'no_show');
+    const third = await svc.checkInVisit(clinic.id, users.receptionist.id, {
+      patientId: patient.id,
+    });
+    expect(third.queueToken).toBe(second.queueToken + 1);
   });
 
   test('encounter: concurrent nurse and clinician saves both survive', async () => {
@@ -610,7 +636,7 @@ describeDatabase('clinic service (real DB)', () => {
 
     // Second invoice: Credit needs a rate and a reference.
     const visit2 = await svc.checkInVisit(clinic.id, users.receptionist.id, {
-      patientId: patient.id, chiefComplaint: 'Refill',
+      patientId: patient.id, chiefComplaint: 'Refill', allowDuplicate: true,
     });
     const rx2 = await pharmacy.prescribe(clinic.id, users.clinician.id, visit2.id, {
       medicationId: med.id, quantity: 10,
@@ -701,7 +727,7 @@ describeDatabase('clinic service (real DB)', () => {
     // A visit cancelled at the front desk takes its pending
     // prescriptions with it.
     const visit2 = await svc.checkInVisit(clinic.id, users.receptionist.id, {
-      patientId: patient.id, chiefComplaint: 'Fever',
+      patientId: patient.id, chiefComplaint: 'Fever', allowDuplicate: true,
     });
     const rx2 = await pharmacy.prescribe(clinic.id, users.clinician.id, visit2.id, {
       medicationId: med.id, quantity: 3,

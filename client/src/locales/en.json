@@ -60646,7 +60646,9 @@
       "select": "Select",
       "visitType": "Visit type",
       "chiefComplaint": "Reason for visit",
-      "submit": "Check in"
+      "submit": "Check in",
+      "duplicateWarning": "This patient is already checked in today (number {{token}}).",
+      "anyway": "Check in anyway"
     },
     "visitTypes": {
       "walk_in": "Walk-in",

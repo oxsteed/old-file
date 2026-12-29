@@ -60804,7 +60804,9 @@
       "select": "اختيار",
       "visitType": "نوع الزيارة",
       "chiefComplaint": "سبب الزيارة",
-      "submit": "تسجيل الوصول"
+      "submit": "تسجيل الوصول",
+      "duplicateWarning": "هذا المريض مسجل بالفعل اليوم (رقم {{token}}).",
+      "anyway": "التسجيل على أي حال"
     },
     "visitTypes": {
       "walk_in": "بدون موعد",

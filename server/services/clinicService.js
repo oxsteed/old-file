@@ -672,6 +672,30 @@ async function checkInVisit(clinicId, actorUserId, input) {
   const client = await db.connect();
   try {
     await client.query('BEGIN');
+    // A second open visit for the same patient on the same day is
+    // almost always a desk mistake (second review, remaining scope):
+    // refuse it with the existing visit named, unless staff confirm
+    // the patient really is being seen twice.
+    if (input.allowDuplicate !== true) {
+      const today = await clinicLocalDate(client, clinicId);
+      const { rows: open } = await client.query(
+        `SELECT id, queue_token FROM clinic_visits
+          WHERE clinic_id = $1 AND patient_id = $2 AND visit_date = $3
+            AND status IN ('waiting', 'in_consultation')
+          ORDER BY queue_token LIMIT 1`,
+        [clinicId, input.patientId, today]
+      );
+      if (open[0]) {
+        const err = new ClinicError(409,
+          'This patient already has an open visit today');
+        err.code = 'DUPLICATE_CHECKIN';
+        err.details = {
+          visitId: open[0].id,
+          tokenNumber: open[0].queue_token,
+        };
+        throw err;
+      }
+    }
     const visit = await insertVisit(client, clinicId, actorUserId, {
       patientId: input.patientId,
       visitType,
