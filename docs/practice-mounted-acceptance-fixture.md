@@ -537,3 +537,19 @@ network change, application change or production machine. The full existing
 package and path gate still runs after signed installation and before
 namespace entry. Hosted retry and actual sandboxed browser verification
 remain mandatory.
+
+### Eighth mounted CI retry: complete fixed directory-chain restriction
+
+Run 52560155011 / job 162625847886 again authenticated and installed the
+official signed package; `/opt` passed its restrictive normalization. The
+next exact immutable failure was `/opt/google` writable. Apply the approved
+complete fixed directory-chain restriction once, parent-first, to **only**
+`/opt`, `/opt/google`, `/opt/google/chrome`, before signed reinstall and
+candidate hooks. Each must be a canonical real root-owned directory, not
+a symlink. Change only group/other write bits when present, assert the exact
+old mode AND NOT 0022 result and unprivileged non-writability afterward.
+No executable chmod, arbitrary paths, recursion, chown, additive permission,
+AppArmor/sysctl or Chromium sandbox modifications. The signed package
+reinstall and separate entire path/executable validation still run. If the
+executable or path cannot be independently trusted after reinstall, refuse
+launch and return for review. No production or local machine chmod.

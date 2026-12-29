@@ -107,7 +107,7 @@ jobs:
         # The disposable runner does not configure the Google repository.
         # Use only its pinned signing key and dedicated signed-by HTTPS source;
         # no global APT trust or host AppArmor/namespace policy edits.
-        # Restrict the proven writable canonical root-owned /opt only.
+        # Restrict only the three canonical root-owned Chrome directories.
         run: bash scripts/install-practice-fixture-chrome.sh
       - name: Install locked dependencies before namespace isolation
         run: |

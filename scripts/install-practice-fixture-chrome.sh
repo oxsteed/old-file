@@ -1,26 +1,29 @@
 #!/usr/bin/env bash
 # Only the disposable hosted GitHub runner, before candidate dependency hooks.
 # No host sandbox policy edits, globally trusted keys or fallback. Only the
-# proven writable /opt ancestor has its exact group/other write bits removed.
+# fixed canonical Chrome directory ancestors lose group/other write bits.
 set -euo pipefail
 [[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hosted && "$(uname -s)" == Linux && "$(uname -m)" == x86_64 ]] || { echo 'Disposable hosted Linux fixture required'; exit 1; }
 [[ "$EUID" -ne 0 ]] || { echo 'Run as the unprivileged hosted fixture user'; exit 1; }
 for command in curl gpg apt-get apt-cache sudo; do command -v "$command" >/dev/null; done
-# Hosted run 52558148579 proved signed Chrome installation succeeded but
-# root-owned /opt was writable. Tighten this exact ancestor only, before any
-# candidate dependency hooks or browser launch. Never chmod recursively,
-# follow a symlink, chown, add mode bits, or change AppArmor/kernel policy.
-[[ -d /opt && ! -L /opt && "$(readlink -f /opt)" == /opt && "$(stat -c '%u' /opt)" == 0 ]] || { echo 'Canonical root-owned /opt required'; exit 1; }
-opt_before="$(stat -c '%a' /opt)"
-[[ "$opt_before" =~ ^[0-7]{3,4}$ ]] || { echo 'Unexpected /opt permissions'; exit 1; }
-opt_expected=$((8#$opt_before & ~0022))
-if (( (8#$opt_before & 0022) != 0 )); then
-  sudo chmod go-w -- /opt
-fi
-opt_after="$(stat -c '%a' /opt)"
-[[ "$opt_after" =~ ^[0-7]{3,4}$ && -d /opt && ! -L /opt && "$(readlink -f /opt)" == /opt && "$(stat -c '%u' /opt)" == 0 ]] || { echo 'Canonical /opt ownership changed'; exit 1; }
-(( 8#$opt_after == opt_expected )) && [[ ! -w /opt ]] || { echo 'Restricted /opt mode verification failed'; exit 1; }
-printf 'Disposable canonical /opt permissions verified: %s -> %s (only group/other write bits removed).\n' "$opt_before" "$opt_after"
+# Hosted runs proved each of /opt and /opt/google writable despite signed
+# package installation. Tighten the *complete fixed canonical directory
+# chain*, parent first, before reinstall, dependency hooks or browser launch.
+# Never operate on executable files, accept supplied paths, recurse, follow
+# a symlink, chown, add mode bits, or change AppArmor/kernel policy.
+for chrome_dir in /opt /opt/google /opt/google/chrome; do
+  [[ -d "$chrome_dir" && ! -L "$chrome_dir" && "$(readlink -f "$chrome_dir")" == "$chrome_dir" && "$(stat -c '%u' "$chrome_dir")" == 0 ]] || { echo 'Canonical root-owned Chrome directory required'; exit 1; }
+  mode_before="$(stat -c '%a' "$chrome_dir")"
+  [[ "$mode_before" =~ ^[0-7]{3,4}$ ]] || { echo 'Unexpected Chrome directory permissions'; exit 1; }
+  mode_expected=$((8#$mode_before & ~0022))
+  if (( (8#$mode_before & 0022) != 0 )); then
+    sudo chmod go-w -- "$chrome_dir"
+  fi
+  mode_after="$(stat -c '%a' "$chrome_dir")"
+  [[ "$mode_after" =~ ^[0-7]{3,4}$ && -d "$chrome_dir" && ! -L "$chrome_dir" && "$(readlink -f "$chrome_dir")" == "$chrome_dir" && "$(stat -c '%u' "$chrome_dir")" == 0 ]] || { echo 'Canonical Chrome directory ownership changed'; exit 1; }
+  (( 8#$mode_after == mode_expected )) && [[ ! -w "$chrome_dir" ]] || { echo 'Restricted Chrome directory mode verification failed'; exit 1; }
+  printf 'Disposable canonical Chrome directory %s permissions verified: %s -> %s (only group/other write bits removed).\n' "$chrome_dir" "$mode_before" "$mode_after"
+done
 
 root="$(mktemp -d)"
 keyring=/etc/apt/keyrings/oxsteed-practice-google-chrome.gpg
