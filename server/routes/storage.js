@@ -3,11 +3,14 @@ const fs = require('fs/promises');
 const { Readable } = require('stream');
 const { resolveServedType, applyStoredObjectHeaders } = require('../utils/storageContentSafety');
 const { isStatementStorageKey } = require('../utils/statementStorage');
+const { isPracticeMode } = require('../practice/runtime');
 const {
   LOCAL_STORAGE_ROOT,
   getObjectStream,
   isPublicKeyAllowed,
   normalizeStorageKey,
+  scopePracticeObjectKey,
+  logicalPracticeObjectKey,
   readLocalObjectMeta,
   resolveLocalStoragePath,
   verifyLocalDownloadSignature,
@@ -16,9 +19,10 @@ const {
 const router = express.Router();
 
 function decodeRouteKey(req) {
+  if (isPracticeMode() && (!req.user?.id || !req.practiceWorldId)) return null;
   const raw = req.params[0] || req.params.key || '';
   try {
-    return normalizeStorageKey(decodeURIComponent(raw));
+    return scopePracticeObjectKey(normalizeStorageKey(decodeURIComponent(raw)));
   } catch {
     return null;
   }
@@ -32,7 +36,7 @@ async function sendLocalFile(req, res, { signed = false } = {}) {
 
   // Even legacy local statements must go through record-level authorization.
   // A generic signed link does not establish account access.
-  if (isStatementStorageKey(key)) {
+  if (isStatementStorageKey(logicalPracticeObjectKey(key))) {
     return res.status(404).json({ error: 'File not found' });
   }
 
@@ -79,12 +83,15 @@ async function sendLocalFile(req, res, { signed = false } = {}) {
   }
 }
 
-async function sendRemotePublicFile(req, res) {
+async function sendRemotePublicFile(req, res, { signed = false } = {}) {
   const key = decodeRouteKey(req);
-  if (!key || !isPublicKeyAllowed(key) || isStatementStorageKey(key)) {
+  if (!key || (!signed && !isPublicKeyAllowed(key)) || isStatementStorageKey(logicalPracticeObjectKey(key))) {
     return res.status(404).json({ error: 'File not found' });
   }
 
+  if (signed && !verifyLocalDownloadSignature(key, req.query.exp, req.query.sig)) {
+    return res.status(403).json({ error: 'Invalid or expired download link' });
+  }
   const stream = await getObjectStream(key);
   if (!stream) return res.status(404).json({ error: 'File not found' });
 
@@ -100,7 +107,7 @@ async function sendRemotePublicFile(req, res) {
   const head = first.done ? Buffer.alloc(0) : Buffer.from(first.value);
   const served = resolveServedType({ buffer: head.length ? head : null, key });
   applyStoredObjectHeaders(res, served);
-  res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+  res.setHeader('Cache-Control', signed || isPracticeMode() ? 'private, max-age=0, no-store' : 'public, max-age=31536000, immutable');
   const rest = Readable.from((async function* remaining() {
     if (head.length) yield head;
     for (let next = await iterator.next(); !next.done; next = await iterator.next()) yield next.value;
@@ -114,12 +121,14 @@ async function sendRemotePublicFile(req, res) {
 
 router.get('/public/*', (req, res) => {
   const remoteStorageConfigured = Boolean(
-    process.env.AWS_S3_ENDPOINT || process.env.S3_ENDPOINT,
+    process.env.AWS_S3_ENDPOINT || process.env.S3_ENDPOINT
+      || (isPracticeMode() && (process.env.AWS_ACCESS_KEY_ID || process.env.S3_ACCESS_KEY_ID)),
   );
   return remoteStorageConfigured
     ? sendRemotePublicFile(req, res)
     : sendLocalFile(req, res, { signed: false });
 });
-router.get('/files/*', (req, res) => sendLocalFile(req, res, { signed: true }));
+router.get('/files/*', (req, res) => isPracticeMode() && (process.env.AWS_ACCESS_KEY_ID || process.env.S3_ACCESS_KEY_ID)
+  ? sendRemotePublicFile(req, res, { signed: true }) : sendLocalFile(req, res, { signed: true }));
 
 module.exports = router;

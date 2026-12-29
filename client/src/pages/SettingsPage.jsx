@@ -115,6 +115,12 @@ export default function SettingsPage() {
   const { user, logout, refreshUser, setUser, hasHelperAccess, switchRole } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const [practiceAvailable, setPracticeAvailable] = useState(false);
+  useEffect(() => {
+    let active = true;
+    api.get('/practice/status').then(({ data }) => { if (active) setPracticeAvailable(Boolean(data?.enabled)); }).catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   // Declared before TABS (TDZ-safe): the tax tab is helper-only.
   const isHelper = hasHelperAccess || HELPER_ROLES.includes(user?.role);
@@ -1355,6 +1361,11 @@ export default function SettingsPage() {
       {accessRequestsOn && (
         <Link to="/settings/access" className="sp-btn sp-btn-primary">
           {t('nav.access')}
+        </Link>
+      )}
+      {practiceAvailable && (
+        <Link to="/settings/practice" className="sp-btn sp-btn-ghost">
+          {t('practiceAccount.title')}
         </Link>
       )}
     </div>

@@ -1,9 +1,15 @@
 const express = require('express');
 const { getPublicSiteUrl } = require('../utils/publicSiteUrl');
+const { isPracticeMode } = require('../practice/runtime');
 
 const router = express.Router();
 
 router.get('/', (req, res) => {
+  if (isPracticeMode()) {
+    res.set('Content-Type', 'text/plain; charset=utf-8');
+    res.set('Cache-Control', 'no-store');
+    return res.send('User-agent: *\nDisallow: /\n');
+  }
   const origin = getPublicSiteUrl();
   const body = [
     'User-agent: *',

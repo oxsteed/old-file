@@ -15,6 +15,7 @@ const { AppError } = require('../middleware/errorHandler');
 
 const pool = require('../db');
 const logger = require('../utils/logger');
+const { isPracticeMode } = require('../practice/runtime');
 
 const DIDIT_API_URL = 'https://verification.didit.me/v3/session/';
 const { diditAllowUserSkip, isDiditIdentitySatisfied } = require('../utils/diditGate');
@@ -189,6 +190,22 @@ async function diditMintsToday(client, userId) {
 async function createSession(req, res) {
   try {
     const userId = req.user.id;
+    if (isPracticeMode()) {
+      await pool.query(
+        `UPDATE users
+            SET didit_status = 'verified', didit_verified_at = COALESCE(didit_verified_at, NOW()),
+                identity_verified = TRUE, identity_verified_at = COALESCE(identity_verified_at, NOW()),
+                updated_at = NOW()
+          WHERE id = $1`,
+        [userId],
+      );
+      return res.status(409).json({
+        error: 'identity_already_verified',
+        message: 'Practice identity verification is simulated and already complete.',
+        status: 'verified',
+        practice: true,
+      });
+    }
     const purpose = req.body?.purpose || req.body?.verificationPurpose;
     // Phase 1: short locked read. Decides verified / reuse / cap, then
     // releases the lock before any network call.

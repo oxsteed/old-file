@@ -57,6 +57,9 @@ function isNeverHideable(routePath) {
   if (p === '/admin' || p.startsWith('/admin/')) return true;
   if (p === '/internal' || p.startsWith('/internal/')) return true;
   if (p === '/status') return true;
+  // Practice handoff and session/reset/inbox are private system routes, not
+  // ordinary browsable pages. Explicit practice launch gates remain separate.
+  if (p === '/practice' || p.startsWith('/practice/')) return true;
   if (p === '/access' || p.startsWith('/access/') || p.startsWith('/access-gate/')) return true;
   if (p === '/early-access' || p.startsWith('/early-access/')) return true;
   if (p === '/login' || p.endsWith('/login')) return true;

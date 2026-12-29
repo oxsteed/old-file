@@ -69,7 +69,7 @@ function parseInFlightMinutes() {
 
 function defaultGetStripe() {
   if (!process.env.STRIPE_SECRET_KEY) return null;
-  return require('stripe')(process.env.STRIPE_SECRET_KEY);
+  return require('../practice/stripeClient.js').getStripeClient();
 }
 
 function parseReconPeriod(periodStart, periodEnd) {
