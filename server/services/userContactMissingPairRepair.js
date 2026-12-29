@@ -100,7 +100,7 @@ function blockers(t){
     'plaintextMismatch','indexMismatch','missingCipherWithIndex','inconsistentNull'].some(k=>t[k]!==0);
 }
 function equalCounts(a,b){return b&&Object.keys(a).length===Object.keys(b).length&&Object.keys(a).every(k=>a[k]===b[k]);}
-async function census(client,ctx,batchSize){
+async function census(client,ctx,batchSize,{collectPlans=true,diagnostics=null,generation=null}={}){
   const tally=Object.fromEntries(COUNTS.map(k=>[k,0]));
   const {rows:totals}=await client.query(`SELECT COUNT(*)::bigint AS total,
    COUNT(*) FILTER (WHERE deleted_at IS NULL)::bigint AS active,
@@ -123,7 +123,8 @@ async function census(client,ctx,batchSize){
     for(const row of rows){
       check(typeof row.id==='string'&&UUID.test(row.id)&&(!after||row.id>after),'census_invalid');
       tally.activeRows++;check(tally.activeRows<=active,'census_invalid');after=row.id;
-      const plan=inspectRow(row,ctx,tally);if(plan)plans.push(plan);
+      const plan=inspectRow(row,ctx,tally);if(plan&&collectPlans)plans.push(plan);
+      if(diagnostics)countDiagnostics(row,ctx,generation,diagnostics);
     }
   }
   check(tally.activeRows===active,'census_incomplete');
@@ -190,11 +191,131 @@ async function runSynthetic(pool,{env,expectedKeyProof,apply=false,approvedCount
     throw fail('transaction_refused');
   }finally{if(client)client.release();}
 }
+// Additional read-only evidence. These counters never authorize repair of a
+// non-current ciphertext, HMAC-only source, or a lifecycle tombstone.
+const DETAIL_COUNTS=['activeTombstoneRows','lifecycleExcludedRows','classificationExcludedRows',
+  'legacyV1Cipher','knownRetiredCipher','retiredAuthenticatedContactCipher','retiredUnverifiedCipher',
+  'retiredPlaintextMismatch','retiredIndexMismatch','unknownGenerationCipher','wrongPurposeCipher',
+  'malformedCipher','currentAuthenticationFailure','malformedIndex'];
+function countDiagnostics(row,ctx,generation,t){
+  const email=normalizeEmail(row.email);
+  if(email&&/^(?:deleted_.*@oxsteed\.(?:removed|invalid)|erased\+.*@invalid\.oxsteed\.com)$/i.test(email)){
+    t.activeTombstoneRows++;return;
+  }
+  if(row.pseudonymized_at!==null||row.deletion_finalized_at!==null
+    ||row.deletion_scheduled_at!==null||row.deletion_type==='self'){t.lifecycleExcludedRows++;return;}
+  if(typeof row.is_internal_contact_domain!=='boolean'||row.is_internal_contact_domain!==row.expected_internal_contact_domain){
+    t.classificationExcludedRows++;return;
+  }
+  for(const field of FIELDS){
+    const cipher=row[field+'_encrypted'],index=row[field+'_blind_index'],value=canonical(field,row);
+    if(index!==null&&(typeof index!=='string'||!HASH.test(index)))t.malformedIndex++;
+    if(cipher===null)continue;
+    const parsed=keyring.classifyCiphertext(cipher);
+    if(parsed.format==='v1'){t.legacyV1Cipher++;continue;}
+    if(parsed.format!=='v2'||!parsed.wellFormed||!parsed.keyId){t.malformedCipher++;continue;}
+    if(parsed.keyId!==ctx.proof.contactKeyId){
+      if(generation.retired.has(parsed.keyId)){
+        t.knownRetiredCipher++;
+        // A retired label is not proof of purpose or AAD. Do not read an
+        // absent/invalid canonical source or classify it as recoverable.
+        if(value===undefined||value===null){t.retiredUnverifiedCipher++;continue;}
+        let decoded;
+        try{decoded=keyring.decryptValue(cipher,{purpose:'contact',table:'users',column:field+'_encrypted',rowId:row.id},ctx.pinned);}
+        catch(_){t.retiredUnverifiedCipher++;continue;}
+        t.retiredAuthenticatedContactCipher++;
+        if(decoded!==value)t.retiredPlaintextMismatch++;
+        if(index!==null&&!digestEqual(blindIndex('contact-'+field,field,decoded,ctx.pinned),index))t.retiredIndexMismatch++;
+      }else if(generation.activeOther.has(parsed.keyId))t.wrongPurposeCipher++;
+      else t.unknownGenerationCipher++;
+      continue;
+    }
+    if(value===undefined||value===null)continue;
+    try{keyring.decryptValue(cipher,{purpose:'contact',table:'users',column:field+'_encrypted',rowId:row.id},ctx.pinned);}
+    catch(_){t.currentAuthenticationFailure++;}
+  }
+}
+function validatedScope(expected){
+  check(expected&&Object.keys(expected).sort().join(',')==='databaseName,migrationCatalogSha256,roleName,schemaMigrationCount'
+    &&[expected.databaseName,expected.roleName].every(v=>typeof v==='string'&&/^[A-Za-z0-9_]{1,63}$/.test(v))
+    &&Number.isSafeInteger(expected.schemaMigrationCount)&&expected.schemaMigrationCount>0&&expected.schemaMigrationCount<=10000
+    &&typeof expected.migrationCatalogSha256==='string'&&HASH.test(expected.migrationCatalogSha256),'scope_proof_required');
+  return Object.freeze({...expected});
+}
+function catalogFingerprint(rows){
+  check(Array.isArray(rows)&&rows.length>0&&rows.length<=10000,'schema_scope');
+  const names=new Set(),tuples=[];
+  for(const row of rows){
+    check(row&&Object.keys(row).sort().join(',')==='checksum,filename,status'
+      &&typeof row.filename==='string'&&/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,255}\.sql$/.test(row.filename)
+      &&!names.has(row.filename)&&row.status==='applied'
+      &&(row.checksum===null||(typeof row.checksum==='string'&&HASH.test(row.checksum))),'schema_scope');
+    names.add(row.filename);tuples.push([row.filename,row.status,row.checksum]);
+  }
+  tuples.sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0);
+  return crypto.createHash('sha256').update(JSON.stringify(tuples)).digest('hex');
+}
+async function proveReadOnlyScope(client,expected){
+  // Do not accept DSNs, caller-supplied SQL, advisory writes, arbitrary
+  // schema/table names or an environment mode flag. RLS off does not bypass
+  // RLS for a restricted subject: PostgreSQL errors if rows would be hidden.
+  const {rows}=await client.query(`SELECT current_database() AS database_name,
+    current_user AS active_role,session_user AS session_role,pg_catalog.pg_is_in_recovery() AS recovery,
+    current_setting('transaction_read_only') AS read_only,current_setting('transaction_isolation') AS isolation,
+    current_setting('row_security') AS row_security,
+    (SELECT relkind FROM pg_catalog.pg_class WHERE oid=pg_catalog.to_regclass('public.users')) AS relation_kind`);
+  check(rows.length===1&&rows[0].database_name===expected.databaseName&&rows[0].active_role===expected.roleName
+    &&rows[0].session_role===expected.roleName&&rows[0].recovery===false&&rows[0].read_only==='on'
+    &&rows[0].isolation==='repeatable read'&&rows[0].row_security==='off'&&rows[0].relation_kind==='r','database_scope');
+  const {rows:migrations}=await client.query(`SELECT filename,status,checksum FROM public._migrations
+    ORDER BY filename COLLATE "C" LIMIT $1`,[expected.schemaMigrationCount+1]);
+  check(migrations.length===expected.schemaMigrationCount
+    &&digestEqual(catalogFingerprint(migrations),expected.migrationCatalogSha256),'schema_scope');
+}
+// Operational READ-ONLY adapter, not a standalone CLI. A separately reviewed
+// trusted local operator supplies the explicitly pinned private env and pool,
+// authenticated owner proof, exact serving-release catalog fingerprint and
+// target scope. This method never authorizes an operator or config changes.
+// There is no production write path, even if caller passes arbitrary options.
+async function censusConfiguredUserContacts(pool,options={}){
+  const allowed=['env','expectedKeyProof','expectedScope','batchSize'];
+  check(options&&Object.keys(options).every(k=>allowed.includes(k)),'input');
+  const {env,expectedKeyProof,expectedScope,batchSize=250}=options;
+  check(Number.isSafeInteger(batchSize)&&batchSize>=1&&batchSize<=MAX_ROWS,'input');
+  const scope=validatedScope(expectedScope),ctx=proofContext(env);requireProof(ctx,expectedKeyProof);
+  const status=keyring.keyringStatus(ctx.pinned);
+  check(status.configured===true&&Array.isArray(status.retiredKeyIds),'key_or_gate');
+  const generation={retired:new Set(status.retiredKeyIds),
+    activeOther:new Set(Object.values(status.activeKeyIds).filter(k=>k!==ctx.proof.contactKeyId))};
+  const diagnostics=Object.fromEntries(DETAIL_COUNTS.map(k=>[k,0]));
+  let client,transaction=false;
+  try{
+    client=await pool.connect();
+    await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');transaction=true;
+    await client.query("SET LOCAL statement_timeout = '30s'");
+    await client.query("SET LOCAL lock_timeout = '3s'");
+    await client.query("SET LOCAL idle_in_transaction_session_timeout = '30s'");
+    await client.query('SET LOCAL row_security = off');
+    await proveReadOnlyScope(client,scope);
+    const {tally}=await census(client,ctx,batchSize,{collectPlans:false,diagnostics,generation});
+    await proveReadOnlyScope(client,scope);
+    requireProof(proofContext(env),ctx.proof);
+    await client.query('COMMIT');transaction=false;
+    return Object.freeze({version:'users-contact-configured-census-v1',readOnly:true,scopeVerified:true,
+      censusComplete:true,counts:Object.freeze(tally),diagnostics:Object.freeze(diagnostics),
+      blockersPresent:blockers(tally),strictReadiness:false,activationChanged:false,productionAuthorized:false});
+  }catch(e){
+    if(transaction)try{await client.query('ROLLBACK');}catch(_){}
+    if(typeof e?.code==='string'&&e.code.startsWith('contact_missing_pair_'))throw e;
+    throw fail('read_only_census_refused');
+  }finally{if(client)client.release();}
+}
+
 // A local test is not authority to run a production operation. A distinct
 // reviewed source change must supply a trusted owner package adapter/fleet
 // lock and approval binding, not expose this function via env or a CLI flag.
 async function repairMissingUserContacts(){throw fail('owner_maintenance_inactive');}
-module.exports=Object.freeze({repairMissingUserContacts,...(process.env.NODE_ENV==='test'?{
+module.exports=Object.freeze({repairMissingUserContacts,censusConfiguredUserContacts,...(process.env.NODE_ENV==='test'?{
   testOnly:Object.freeze({
     keyProof(env){check(env&&env!==process.env,'synthetic_env_required');return proofContext(env).proof;},
     run(pool,options){check(options?.env&&options.env!==process.env,'synthetic_env_required');return runSynthetic(pool,options);}

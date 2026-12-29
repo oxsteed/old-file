@@ -98,3 +98,65 @@ synthetic database/user, PostgreSQL version and disabled TCP listener before
 creating fixture tables. It additionally exercises an actual second-session
 concurrent lifecycle write, which must win while the repair rolls back. The
 isolated count/crypto proof also runs in the existing keyring test step.
+
+## Read-only operational census adapter (separate from any apply)
+
+A separately reviewed trusted local adapter may call
+`censusConfiguredUserContacts(pool,{env,expectedKeyProof,expectedScope,batchSize})`.
+No standalone CLI or DB connections are created by the module, and no actual
+operator invocation, production credential or write is authorized by this
+source. `repairMissingUserContacts` still unconditionally refuses. The
+read-only entrypoint accepts no apply option, DSN, SQL, arbitrary table/schema,
+or environment enable flag.
+
+Before invoking on a real target, the owner/operator must independently:
+- authenticate the existing encrypted owner recovery package and exact
+  current authoritative app.env, compare old/new continuity and derive
+  expected key proof from the authenticated candidate (current wrapped mode,
+  contact DEK ID, retained BI source, fixed-public-text legacy root probe);
+  do not use the caller's current env to self-approve the expected proof;
+- pin actual protected serving release/image/authoritative database endpoint
+  and immutable connection scope, owner-approved local transport, exact DB
+  name/session role, current migration snapshot already verified against the
+  release catalog, and active contact/successor gates OFF across both origins
+  and sole worker; do not trust a user-supplied address or a shallow equality
+  check on a clone's database name;
+- supply `expectedScope` containing exactly `databaseName,roleName,
+  schemaMigrationCount,migrationCatalogSha256`. The latter is SHA-256 of
+  canonical JSON array of `[filename,status,checksum]` tuples, sorted by
+  filename in ordinal order, from that independent verified migration
+  snapshot. It contains no user data, and is not emitted in the count report.
+  Null legacy checksums are permitted only when in the exact authenticated
+  snapshot; no checksum baseline is written. Do not fabricate scope proof
+  based on the census target's own returned metadata.
+- separately approve reading the actual user-contact census and keep keys,
+  row values, stored HMACs and encrypted material inside the authorized
+  execution environment. Report counts only; all errors use stable codes.
+
+The adapter verifies exact database/session role, not a replica, an ordinary
+public.users table, transaction isolation/read-only state and row security
+before selecting user rows. In the repeatable-read **READ ONLY** transaction,
+statement/lock/idle bounds are local, and row_security=off causes an error
+where RLS would otherwise filter rows (it does not bypass policy for a
+restricted reader). It verifies the migration count and exact fingerprint
+before and after the bounded complete census. The census retains no repair
+plan for later use. Any scope, key proof, catalog, row projection or complete
+count disagreement fails closed. As with the repair fixture, an active
+population above 1,000 refuses, not a partial success.
+
+Additional diagnostics distinguish malformed ciphertext/index, legacy v1
+(unbound; never decrypt), unknown generation, wrong-purpose active
+generation, current AAD/authentication failure, known retired labels and
+retired contact ciphertext actually authenticated to the row/column. A retired
+label alone does not prove purpose; unverified retired values stay blocked.
+Active tombstones and lifecycle/classification exclusions are counted; deleted
+rows remain aggregate-only and their contact payloads are not decrypted.
+Even fully matching counts are not a real production sweep, writer
+authorization, strict readiness, or permission to change any key. Every
+report includes fixed false authorization/activation/strict-readiness flags.
+
+The existing isolated Node and native PostgreSQL fixture suites exercise
+the scope/census gate, malformed/retired/unknown generations, missing pairs,
+strict count-only output, refusal before user SQL on unexpected target and
+failure without writes. Actual owner invocation remains a distinct approval
+and trusted adapter review; the source does not implement production writes.

@@ -572,6 +572,11 @@ jobs:
           export PATH="/usr/lib/postgresql/16/bin:$PATH"
           bash server/scripts/test-user-contact-missing-pair-repair.sh
 
+      - name: Native Station counter reconciliation evidence (source-only)
+        run: |
+          export PATH="/usr/lib/postgresql/16/bin:$PATH"
+          bash server/staging/station-reconciliation/test.sh
+
       - name: Configure static FFmpeg for video regression tests
         working-directory: server
         run: |
@@ -614,6 +619,7 @@ jobs:
           bash scripts/test-wms-foundation.sh --dock-operations
           bash scripts/test-wms-foundation.sh --dock-yard
           bash scripts/test-wms-foundation.sh --dock-driver-request
+          bash scripts/test-wms-foundation.sh --dock-scorecard
           bash server/scripts/test-wms-audit-trigger-fences.sh
 
       - name: Staffed Station native evidence (source only)
