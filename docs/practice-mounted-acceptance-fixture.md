@@ -245,3 +245,20 @@ untyped CREATE ROLE and GRANT statements; the typed helper regression passed
 actual CREATE/ALTER/GRANT SQL, quoted synthetic passwords, and confirmed
 the restricted login's privileges. The next native PG16 run is still needed;
 the failed job did not reach the complete migration chain.
+
+### Native retry: complete schema proof, world seed still blocked
+
+Run 52511574469 / job 162458390047 **passed** the actual kernel deny probe,
+restricted bootstrap, all 1,620 migrations plus checksum replay, 1,787
+protected tables and 26 protected views, and native preflight verifying
+PUBLIC and ordinary-role CONNECT denial. Its next step failed creating
+synthetic practice worlds with SQLSTATE 23505. This does not identify
+the failing unique constraint; no constraint or seed behavior is changed
+speculatively. The diagnostic-only successor logs the phase (create world
+A/B, capture inbox A/B, or compare IDs), SQLSTATE, and PostgreSQL table/
+constraint names **only when matched to the verified disposable PG16
+public-schema index/constraint catalog**. It never logs exception message,
+detail, SQL, values or connection strings. Local diagnostic/refusal checks
+passed. The next native run is needed to prove the exact unique-key blocker;
+the browser/physical cleanup gates remain separate. No production data or
+actual provider credentials were used.
