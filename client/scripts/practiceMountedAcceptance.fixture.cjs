@@ -7,7 +7,8 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const https = require('node:https');
-const { execFileSync } = require('node:child_process');
+const { execFileSync, spawnSync } = require('node:child_process');
+const { describeMountedFailure } = require('./practiceMountedFailureDiagnostic.cjs');
 const ROOT = path.resolve(__dirname, '../..');
 const ORIGIN = 'https://practice-app.test:8443';
 const HANDOFF = 'https://practice-handoff.test:9443';
@@ -59,7 +60,9 @@ function createBackchannel(tls) {
 }
 let mountedStage="preflight";
 async function main() {
+  mountedStage='isolated-preflight';
   const tls=preflight();
+  mountedStage='locale-catalog';
   const copy = require('../src/locales/en.json').practiceAccount;
   const verifyNative = (...flags) => {
     const stdout=execFileSync(process.execPath,[path.join(ROOT,'server/scripts/verifyPracticeNativeFixture.cjs'),
@@ -68,10 +71,13 @@ async function main() {
     assert.ok(report, 'Native PG16 verification must succeed');
     return report;
   };
+  mountedStage='native-preflight';
   const nativePreflight=verifyNative('--preflight-only');
   assert.equal(nativePreflight.publicConnect,'denied');
   assert.equal(nativePreflight.standardRoleConnect,'denied');
+  mountedStage='browser-module';
   const { chromium } = require('playwright-core'); // existing dependency
+  mountedStage='local-handoff-listener';
   const { server,issue }=createBackchannel(tls);
   await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(9443,'127.0.0.1',resolve);});
   let browser;
@@ -80,6 +86,7 @@ async function main() {
   const seeded=new Map();
   const blocked=new Set();
   try {
+    mountedStage='sandboxed-chromium-launch';
     browser=await chromium.launch({headless:true, chromiumSandbox:true, executablePath:process.env.PRACTICE_FIXTURE_CHROMIUM});
     const session=async viewport=>{
       const context=await browser.newContext({viewport, serviceWorkers:'block',locale:'en-US'});
@@ -238,4 +245,14 @@ async function main() {
     await new Promise(resolve=>server.close(resolve));
   }
 }
-if(require.main===module) main().catch(error=>{console.error('Mounted practice acceptance failed:',mountedStage,error.code||error.name);process.exitCode=1;});
+if(require.main===module) main().catch(error=>{
+  const report=describeMountedFailure(mountedStage,error);
+  if(mountedStage==='sandboxed-chromium-launch'){
+    // Probe actual user-namespace availability only within the same isolated
+    // unprivileged process after a genuine browser launch failure. No change
+    // to host policy, capabilities, egress, browser flags, or app readiness.
+    const probe=spawnSync('unshare',['--user','--map-root-user','/usr/bin/true'],{stdio:'ignore',timeout:5000});
+    report.userNamespace=probe.status===0?'available':probe.error?'probe-unavailable':'refused';
+  }
+  console.error(JSON.stringify(report));process.exitCode=1;
+});

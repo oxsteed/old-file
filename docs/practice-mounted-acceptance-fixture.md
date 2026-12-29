@@ -445,3 +445,20 @@ or change ordinary production readiness. All background activity stays inside
 the same kernel no-egress namespace, synthetic DB and local test endpoints.
 Hosted retry is required; this does not certify every worker operation or
 production provider/ACL/activation readiness.
+
+### Third mounted CI retry: combined app ready, browser diagnosis
+
+Run 52542238682 / job 162563562071 passed full native migration/ACL, actual
+ClamAV, S3 SigV4, production-configured startup, exact SHA release and
+combined worker readiness before reaching the mounted browser script. It
+then reported `preflight Error` (the original label covered initial fixture
+assertions, locale loading, native preflight subprocess, Playwright module,
+loopback handoff listener and Chromium launch). Source inspection confirms
+the correct locale catalog exists and local dependency listeners use other
+ports; the exact failure is not proven by this output. Distinguish each
+operation and report only fixed known error categories plus bounded fixture
+line numbers, never raw exceptions or paths. On an actual Chromium launch
+failure, test user-namespace availability as the same isolated unprivileged
+process without changing host policy or dropping the Chromium sandbox.
+The next hosted run is required to establish the exact browser blocker.
+No application behavior, safety gates or fixture acceptance were relaxed.
