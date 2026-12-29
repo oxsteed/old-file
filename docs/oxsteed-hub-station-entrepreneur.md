@@ -104,9 +104,17 @@ The contract tests now pass 6/6. This batch still has no route, migration, stock
 
 The same contract module includes an evidence-only seller-net reconciliation. It computes gross minus tax, platform, transport, storage and refund amounts in exact minor units. It remains open for an unpaid order, unconfirmed charge, undelivered fulfillment, unposted settlement or any net mismatch. It accepts the existing USD-only retail rule and performs no wallet, provider, payout or statement write.
 
-## Verification after Wave 19
+## Batch 7 • staged capacity reservation lifecycle
 
-Rebased the isolated feature branch onto [f8d645ddf](https://github.com/oxsteed/old-file/commit/f8d645ddff299ab381d9ab198c5bdec526fcb332). Wave 19 changed no client files or files in this patch.
+[The reservation contract](../server/staging/wms/capacityReservationContracts.js) models the missing pallet/workstation hold lifecycle without mounting an API or touching a database. It binds every request to a tenant, facility and resource, pins the native currency, exact minor price and pricing version, and returns a stable lock key for the durable adapter. A replay with the same idempotency key and immutable fingerprint returns the original hold; a changed payload is refused. Overlapping half-open intervals consume units, while adjacent intervals do not. Foreign scope, stale pricing, malformed windows and over-capacity requests fail closed.
+
+[The staged SQL shape](../server/staging/wms/capacity-reservations.sql) is intentionally outside `server/migrations/`. It describes composite tenant/facility foreign keys, an idempotency anchor, immutable price fields, expiry and lifecycle statuses. Its transaction recipe requires locking the resource row before summing overlapping active holds, because a range exclusion constraint cannot express quantity capacity. Expiry, confirm, occupy, cancel and release are guarded transitions; retries of an already-applied transition are safe, but no transition creates a charge or warehouse movement.
+
+`server/__tests__/capacityReservationContracts.test.js` passes 4/4 synthetic checks, and the earlier capacity, assembly, assignment and settlement suite passes 7/7 in the combined selection. The concurrency case uses a serialized in-memory adapter to demonstrate the required one-at-a-time decision; it is not production locking evidence. No migration slot, role, grant, route, feature flag, payment call or operator/merchant UI was added. A future migration remains unreserved until the WMS/Dock owners approve custody ownership, facility authority, pricing source, no-show/partial release policy and the exact lock/constraint plan after Wave 25.
+
+## Verification baseline and current branch
+
+The earlier browser and WMS evidence below was collected after Wave 19. This isolated branch was subsequently rebased onto the current protected default, Wave 20 [`cd07a2e`](https://github.com/oxsteed/old-file/commit/cd07a2ebcb8dcab000f9974c4b473b9ee4c0b0ed). Wave 20 changed no client files or files in this patch.
 
 - Jest passed 512/512 tests in 42 suites again. The disposable PostgreSQL harness with `--merchant` passed 10/10 after adding a two-connection test of the Station configuration lock. A concurrent lock request failed for both the existing master switch and a cap, then a subsequent pause and a missing switch were refused. This exercises the reader only. It does not prove posting behavior, prevent insertion of previously absent rows or establish production role privileges.
 - Re-ran `bash scripts/test-wms-foundation.sh --outbound` and `--client` with browser coverage enabled. All 14 outbound and 2 client checks passed with no skips. Headless Chrome exercised the existing WMS screens against a disposable local database.
