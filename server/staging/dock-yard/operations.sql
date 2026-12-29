@@ -52,6 +52,14 @@ CREATE TABLE dock_door_claims (
   FOREIGN KEY(door_id,warehouse_id) REFERENCES dock_doors(id,warehouse_id)
 );
 
+-- With no staged yard package there is no yard state; the yard package
+-- replaces this internal hook inside its own schema transaction. It is
+-- revoked from PUBLIC and is never an application entry point.
+CREATE FUNCTION dock_assert_yard_clearance(arrival uuid) RETURNS void LANGUAGE plpgsql AS $$
+BEGIN
+  RETURN;
+END $$;
+
 CREATE FUNCTION dock_operational_event_guard() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE arrival_time timestamptz; prior dock_operational_events%ROWTYPE; required_stage text;
 BEGIN
@@ -61,6 +69,7 @@ BEGIN
   -- Same warehouse lock as scheduling and gate arrival; the projection's
   -- unique key is an additional fence, not an alternative to that lock.
   PERFORM pg_advisory_xact_lock(840761,NEW.warehouse_id);
+  PERFORM dock_assert_yard_clearance(NEW.arrival_id);
   SELECT a.recorded_at INTO arrival_time FROM dock_arrivals a WHERE a.id=NEW.arrival_id;
   IF NOT FOUND OR NEW.recorded_at<arrival_time THEN
     RAISE EXCEPTION 'missing arrival or clock regression' USING ERRCODE='23514';
@@ -195,6 +204,7 @@ BEGIN
       RAISE EXCEPTION 'arrival placement projection mismatch' USING ERRCODE='23514';
     END IF;
     leaf:=dock_ops_leaf(evidence.id);
+    IF leaf.id IS NOT NULL THEN PERFORM dock_assert_yard_clearance(evidence.id); END IF;
     SELECT max(e.recorded_at) FILTER (WHERE e.stage='door_assigned'),
       max(e.recorded_at) FILTER (WHERE e.stage='at_door'),max(e.recorded_at) FILTER (WHERE e.stage='in_progress'),
       max(e.recorded_at) FILTER (WHERE e.stage='completed'),max(e.recorded_at) FILTER (WHERE e.stage='departed')
@@ -228,7 +238,7 @@ END $$;
 DO $$
 DECLARE routine regprocedure; sch text:=current_schema();
 BEGIN
-  FOREACH routine IN ARRAY ARRAY['dock_operational_event_guard()','dock_operational_claim_update()','dock_ops_leaf(uuid)',
+  FOREACH routine IN ARRAY ARRAY['dock_assert_yard_clearance(uuid)','dock_operational_event_guard()','dock_operational_claim_update()','dock_ops_leaf(uuid)',
     'dock_record_operation(uuid,text,text,uuid,uuid,uuid,uuid,uuid,text,text)',
     'dock_operation_summary(uuid,text,text,uuid,uuid)']::regprocedure[]
   LOOP
