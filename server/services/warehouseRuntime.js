@@ -15,12 +15,12 @@ const profiles = Object.freeze({
     append: ['wms_policies','wms_zones','wms_bins','wms_items','wms_uoms','wms_skus','wms_operations','wms_lpns',
       'wms_receipt_lines','wms_movements','wms_asns','wms_asn_lines','wms_reconciliations','wms_counts','wms_observations',
       'wms_count_cancellations','wms_out_orders','wms_out_lines','wms_out_steps','wms_pick_tasks','wms_waves'],
-    execute: ['wms_lock_scope','wms_lock_variant','wms_lock_dispatch'] }),
+    execute: ['wms_lock_scope(uuid,text,uuid)','wms_lock_variant(integer,uuid)','wms_lock_dispatch(uuid,uuid)'] }),
   client: Object.freeze({ envKey: 'WMS_CLIENT_DATABASE_URL', role: 'oxsteed_wms_client',
     schema: ['wms_portal_scopes','wms_out_status','wms_charge_history','wms_inbound_windows'],
     read: ['wms_portal_scopes','wms_line_balances','wms_custody_items','wms_out_status','wms_out_lines',
       'wms_lpns','wms_asns','wms_asn_status','wms_reconciliations','wms_inbound_windows','wms_charge_history'],
-    append: ['wms_inbound_windows'], execute: ['wms_lock_portal'] }),
+    append: ['wms_inbound_windows'], execute: ['wms_lock_portal(uuid,uuid,text)'] }),
 });
 
 // Checking readiness on the same checked-out session prevents a shared or
@@ -51,14 +51,14 @@ const readiness = `
       WHERE to_regclass('public.'||t.name) IS NULL)
     AND NOT EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
       WHERE n.nspname='public' AND c.relkind IN ('r','p')
-      AND (left(c.relname,4)='wms_' OR c.relname IN ('users','businesses','warehouses','business_products','business_product_variants'))
-      AND (has_any_column_privilege(r.oid,c.oid,'UPDATE') OR has_table_privilege(r.oid,c.oid,'DELETE,TRUNCATE')))
+      AND (has_any_column_privilege(r.oid,c.oid,'UPDATE,REFERENCES') OR has_table_privilege(r.oid,c.oid,'DELETE,TRUNCATE,TRIGGER')))
     AND NOT EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
       WHERE n.nspname='public' AND c.relkind IN ('r','p')
-      AND (left(c.relname,4)='wms_' OR c.relname IN ('users','businesses','warehouses','business_products','business_product_variants'))
       AND NOT c.relname=ANY($4::text[]) AND has_any_column_privilege(r.oid,c.oid,'INSERT'))
     AND NOT EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
-      WHERE n.nspname='public' AND c.relkind IN ('r','p','v','m') AND left(c.relname,4)='wms_'
+      WHERE n.nspname='public' AND c.relkind IN ('r','p','v','m')
+        AND c.relname NOT IN ('users','businesses','warehouses','business_products','business_product_variants',
+          'geography_columns','geometry_columns','spatial_ref_sys')
         AND NOT c.relname=ANY($5::text[]) AND has_any_column_privilege(r.oid,c.oid,'SELECT'))
     AND NOT EXISTS (SELECT 1 FROM pg_attribute a JOIN pg_class c ON c.oid=a.attrelid
       JOIN pg_namespace n ON n.oid=c.relnamespace
@@ -73,8 +73,13 @@ const readiness = `
           WHEN 'business_product_variants' THEN a.attname IN ('id','product_id','variant_name')
           ELSE false END))
     AND NOT EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
-      WHERE n.nspname='public' AND left(p.proname,4)='wms_' AND p.prosecdef
-        AND NOT p.proname=ANY($6::text[]) AND has_function_privilege(r.oid,p.oid,'EXECUTE'))
+      WHERE n.nspname='public' AND p.prosecdef AND has_function_privilege(r.oid,p.oid,'EXECUTE')
+        AND NOT EXISTS (SELECT 1 FROM unnest($6::text[]) sig(value)
+          WHERE p.oid=to_regprocedure('public.'||sig.value)))
+    AND NOT EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+      WHERE n.nspname='public' AND c.relkind='S'
+        AND NOT (r.rolname='oxsteed_wms_operator' AND c.relname='wms_movements_seq_seq')
+        AND CASE WHEN c.relkind='S' THEN has_sequence_privilege(r.oid,c.oid,'USAGE,SELECT,UPDATE') ELSE false END)
     AS ready FROM pg_roles r WHERE r.rolname=current_user`;
 
 function pending() {
