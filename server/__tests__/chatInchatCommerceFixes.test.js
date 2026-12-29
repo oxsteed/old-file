@@ -269,7 +269,7 @@ describe('F08 refund rolls back quote paid metadata', () => {
       if (text.includes('FROM chat_payment_requests WHERE id = $1')) return { rows: [payReq] };
       if (text.includes('FROM chat_proof_of_payments WHERE id = $1')) return { rows: [pop] };
       if (text.includes('FROM chat_credit_refunds')) return { rows: [] };
-      if (text.includes('FROM helper_quotes WHERE id =')) return {rows:[{id:'q9',conversation_id:__ids.CONV,guest_session_id:null,helper_id:__ids.HELPER,business_id:null}]};
+      if (text.includes('FROM helper_quotes WHERE id =')) return {rows:[{id:'q9',conversation_id:__ids.CONV,guest_session_id:null,helper_id:__ids.HELPER,business_id:null,currency_code:'USD'}]};
       if (text.includes('UPDATE chat_proof_of_payments')) return { rows: [{ ...pop, status: 'refunded', refunded_amount_cents: 5000 }] };
       if (text.includes('UPDATE chat_payment_requests')) return { rows: [{ ...payReq, status: 'refunded', refunded_amount_cents: 5000 }] };
       if (text.includes('UPDATE helper_quotes') && text.includes('amount_paid_cents = GREATEST')) {
@@ -533,6 +533,8 @@ describe('messenger Credit refund binding and recovery', () => {
     ['foreign business on direct proof',{pop:{...proof,business_id:42}}],
     ['foreign quote on proof',{pop:{...proof,quote_kind:'helper',quote_id:'q1'},
       quote:{id:'q1',conversation_id:'other-conversation',helper_id:__ids.HELPER}}],
+    ['quote currency mismatch',{pop:{...proof,quote_kind:'helper',quote_id:'q1'},
+      quote:{id:'q1',conversation_id:__ids.CONV,helper_id:__ids.HELPER,currency_code:'HTG'}}],
     ['concurrently changed quote',{pop:{...proof,quote_kind:'helper',quote_id:'q1'},
       current:{...proof,quote_kind:'helper',quote_id:'q2'}}],
 

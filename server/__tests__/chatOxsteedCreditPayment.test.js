@@ -403,6 +403,21 @@ describe('chat credit payee pin (Dec 1 batch A3, decision 3)', () => {
       expect(creditSpendAdapter.spendWithCreditInTransaction).not.toHaveBeenCalled();
     });
 
+  test.each(['HTG',null])('unbound quote payment rejects unverified currency %s before spending',async currency_code=>{
+    creditSpendAdapter.resolveSpendParticipant.mockResolvedValue({partnerId:'partner'});
+    mockQuery.mockImplementation(async sql=>{
+      if(sql.includes('FROM helper_quotes WHERE id'))return {rows:[{id:'q1',conversation_id:'conv-1',
+        guest_session_id:null,helper_id:'help-1',business_id:null,currency_code}]};
+      return {rows:[]};
+    });
+    const {req,res,next}=mockReqRes({conversationId:'conv-1',amountCents:1000,currency:'USD',
+      idempotencyKey:'fixture-wrong-currency',quoteKind:'helper',quoteId:'q1'});
+    await controller.payWithOxsteedCredit(req,res,next);
+    expect(next).not.toHaveBeenCalled();expect(res.status).toHaveBeenCalledWith(409);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({code:'quote_currency_unverified'}));
+    expect(creditSpendAdapter.spendWithCreditInTransaction).not.toHaveBeenCalled();
+  });
+
   test('same-key replay with a different quote does not claim success',async()=>{
     creditSpendAdapter.resolveSpendParticipant.mockResolvedValue({partnerId:'partner'});
     mockQuery.mockImplementation(async sql=>{

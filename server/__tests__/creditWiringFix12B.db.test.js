@@ -211,9 +211,9 @@ describeDb('credit wiring fix12 B chat/kiosk/counter key planting', () => {
        VALUES ($1,$2,$3,'Job',CURRENT_DATE,'09:00:00','10:00:00','Home','completed')`,
       [payerId, providerId, convTip]);
     const { rows: [quote] } = await pool.query(
-      `INSERT INTO helper_quotes (helper_id, conversation_id, status, total_cents, amount_paid_cents)
-       VALUES ($1,$2,'sent',5000,0) RETURNING id`,
-      [providerId, convPayer]);
+      `INSERT INTO helper_quotes (helper_id, conversation_id, status, total_cents, amount_paid_cents,currency_code)
+       VALUES ($1,$2,'sent',5000,0,$3) RETURNING id`,
+      [providerId, convPayer,CUR]);
     quoteId = quote.id;
 
     for (const [uid, key] of [[payerId, 'seed-payer'], [attackerId, 'seed-attacker']]) {
@@ -721,4 +721,54 @@ describeDb('credit wiring fix12 B chat/kiosk/counter key planting', () => {
     await expect(deviceOrder('not-a-uuid'))
       .rejects.toMatchObject({ code: 'screen_kiosk_attempt_required' });
   });
+  test('native quote sharing serializes cross-thread key, replays lost ACK, refuses orphan and rolls back audit failure', async () => {
+    const quoteCtrl = require('../controllers/chatQuotesController');
+    const body = (conversationId, clientRequestId, extra={}) => ({kind:'helper',conversationId,clientRequestId,
+      title:'Synthetic atomic quote',line_items:[{description:'Synthetic line',quantity:1,unit_price:10}],...extra});
+    const share = (thread,key,extra={}) => call(quoteCtrl.shareQuote,chatReq(providerId,body(thread,key,extra)));
+    const count = async (table,key) => {
+      const sql = table === 'messages' ? 'SELECT count(*)::int AS n FROM messages WHERE client_message_id=$1'
+        : table === 'helper_quotes' ? 'SELECT count(*)::int AS n FROM helper_quotes WHERE client_request_id=$1 AND helper_id=$2'
+        : 'SELECT count(*)::int AS n FROM chat_quote_shares WHERE client_request_id=$1 AND shared_by=$2';
+      return (await pool.query(sql,table==='messages'?[key]:[key,providerId])).rows[0].n;
+    };
+    const key=crypto.randomUUID();
+    const [a,b]=await Promise.all([share(convPayer,key),share(convAttacker,key)]);
+    expect([a.statusCode,b.statusCode].sort()).toEqual([201,409]);
+    const winner=a.statusCode===201?a:b;
+    const thread=a.statusCode===201?convPayer:convAttacker;
+    expect(await count('helper_quotes',key)).toBe(1);
+    expect(await count('messages',key)).toBe(1);
+    expect(await count('chat_quote_shares',key)).toBe(1);
+    const replay=await share(thread,key);
+    expect(replay.statusCode).toBe(200);
+    expect(String(replay.body.quote.id)).toBe(String(winner.body.quote.id));
+    expect(await count('messages',key)).toBe(1);
+    const orphan=crypto.randomUUID();
+    await pool.query(`INSERT INTO helper_quotes(helper_id,conversation_id,status,total_cents,client_request_id)
+      VALUES($1,$2,'sent',100,$3)`,[providerId,thread,orphan]);
+    expect((await share(thread,orphan)).statusCode).toBe(409);
+    expect(await count('messages',orphan)).toBe(0);
+    expect(await count('chat_quote_shares',orphan)).toBe(0);
+
+    // The scoped trigger rejects only this synthetic audit record. It
+    // runs after quote, artifact and outbox writes, proving real rollback.
+    const failure=crypto.randomUUID();
+    const suffix=crypto.randomBytes(8).toString('hex');
+    const fn=`fixture_quote_audit_${suffix}`, tr=`fixture_quote_tr_${suffix}`;
+    await pool.query(`CREATE FUNCTION ${fn}() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+      RAISE EXCEPTION 'synthetic quote audit failure'; END; $$`);
+    try {
+      await pool.query(`CREATE TRIGGER ${tr} BEFORE INSERT ON chat_quote_shares FOR EACH ROW
+        WHEN (NEW.client_request_id = '${failure}'::uuid) EXECUTE FUNCTION ${fn}()`);
+      await expect(share(thread,failure)).rejects.toThrow('synthetic quote audit failure');
+      expect(await count('helper_quotes',failure)).toBe(0);
+      expect(await count('messages',failure)).toBe(0);
+      expect(await count('chat_quote_shares',failure)).toBe(0);
+    } finally {
+      await pool.query(`DROP TRIGGER IF EXISTS ${tr} ON chat_quote_shares`);
+      await pool.query(`DROP FUNCTION IF EXISTS ${fn}()`);
+    }
+  });
+
 });

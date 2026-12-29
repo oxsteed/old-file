@@ -392,8 +392,8 @@ async function loadChatQuote(quoteKind, quoteId, client = pool, lock = false) {
   // (the catch swallowed the error, Postgres aborted the txn, and
   // the message insert then failed). Select per kind.
   const ownerColumns = quoteKind === 'business'
-    ? 'business_id, NULL::uuid AS helper_id'
-    : 'NULL::bigint AS business_id, helper_id';
+    ? 'business_id, NULL::uuid AS helper_id, NULL::varchar AS currency_code'
+    : 'NULL::bigint AS business_id, helper_id, currency_code';
   const { rows } = await client.query(
     `SELECT id, conversation_id, guest_session_id, ${ownerColumns},
             status, total_cents, amount_paid_cents
@@ -410,6 +410,8 @@ async function requireExactPaymentQuote(client,context) {
   const quote=await loadChatQuote(context.quoteKind,context.quoteId,client,true);
   if (!chatQuoteMatchesPayment(quote,context))
     throw new AppError('Quote does not match this payment context',409,'quote_thread_mismatch');
+  if (!quote.currency_code || quote.currency_code !== context.currency)
+    throw new AppError('Quote currency cannot be verified for this payment',409,'quote_currency_unverified');
   return quote;
 }
 
@@ -486,7 +488,7 @@ exports.payWithOxsteedCredit = async (req, res, next) => {
     const boundQuote=bindChatPaymentQuote(normalized,paymentRequest);
     if(!boundQuote) return bad(res,409,'Payment quote does not match this request','quote_thread_mismatch');
     const {quoteKind,quoteId}=boundQuote;
-    const quoteContext={quoteKind,quoteId,conversationId:normalized.conversationId,guestSessionId:null,businessId,helperId};
+    const quoteContext={quoteKind,quoteId,conversationId:normalized.conversationId,guestSessionId:null,businessId,helperId,currency:normalized.currency};
 
     // Resolve the payee to a Credit participant (no restaurant row required).
     let participantRef;
@@ -872,6 +874,10 @@ exports.requestPayment = async (req, res, next) => {
         conversationId:normalized.conversationId,guestSessionId:normalized.guestSessionId,businessId,helperId})) {
         return bad(res,403,'This quote does not belong to this conversation','quote_thread_mismatch');
       }
+      // Business quotes have no immutable stored currency. Do not infer it
+      // from a mutable business profile (or nominal USD) at settlement.
+      if (!quoted.currency_code || quoted.currency_code !== normalized.currency)
+        return bad(res,409,'Quote currency cannot be verified for this payment','quote_currency_unverified');
     }
 
     // Idempotent replay for provider request. The message is repaired below if
@@ -1362,7 +1368,7 @@ exports.refundChatCreditPayment = async (req, res, next) => {
           throw new AppError('Provider access changed before refund',403,'provider_only');
         }
         const refundQuoteContext={quoteKind:lockedPop.quote_kind??null,quoteId:lockedPop.quote_id??null,
-          conversationId,guestSessionId:null,businessId:conv.business_id??null,helperId:conv.helper_id??null};
+          conversationId,guestSessionId:null,businessId:conv.business_id??null,helperId:conv.helper_id??null,currency:lockedPop.currency};
         await requireExactPaymentQuote(client,refundQuoteContext);
         const refundTxn = await creditService.refundCreditInTransaction(client, {
           purchaseTransactionId: purchaseTxnId,
