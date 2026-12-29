@@ -101,7 +101,20 @@ async function main() {
       });
       const page=await context.newPage(); page.setDefaultTimeout(30000);
       let csrf='';
-      page.on('response',response=>{if(response.url().startsWith(ORIGIN+'/api/')){const next=response.headers()['x-csrf-token'];if(next)csrf=next;}});
+      const currentObservations=[];
+      page.on('response',response=>{
+        if(response.url().startsWith(ORIGIN+'/api/')){const next=response.headers()['x-csrf-token'];if(next)csrf=next;}
+        if(response.url()===ORIGIN+'/api/practice/current'&&currentObservations.length<12){
+          const resource=response.request().resourceType();
+          const observation={type:['xhr','fetch'].includes(resource)?resource:'other',status:response.status()};
+          currentObservations.push(observation);
+          // Only fixed synthetic metadata; never print response bodies.
+          void response.json().then(data=>{
+            observation.success=data?.success===true;
+            if(Array.isArray(data?.personas))observation.personas=Math.min(data.personas.length,99);
+          }).catch(()=>{});
+        }
+      });
       async function api(route,method='GET', body) {
         assert.ok(route.startsWith('/api/'));
         return page.evaluate(async ({route,method,body,csrf})=>{
@@ -117,7 +130,7 @@ async function main() {
           return {status:res.status,data,text,cache:res.headers.get('cache-control')};
         },{route,method,body,csrf});
       }
-      return {page,context,api};
+      return {page,context,api,currentObservations};
     };
     const start=async(session,label)=>{
       const code=issue(label);
@@ -133,8 +146,28 @@ async function main() {
       assert.equal(new Set(current.data.personas.map(p=>p.userId)).size,12);
       const ids=current.data.personas;
       for(const persona of ids) {
-        const button=session.page.locator('main').getByRole('button',{name:new RegExp('^'+copy.personas[persona.persona])});
-        await button.waitFor();
+        const accessibleName=new RegExp('^'+copy.personas[persona.persona]);
+        const button=session.page.locator('main').getByRole('button',{name:accessibleName});
+        try { await button.waitFor(); }
+        catch(error){
+          // Mounted evidence only: fixed persona labels, counts/statuses, no
+          // raw page text, DOM, response bodies, URLs, cookies or identities.
+          try {
+            const page=session.page;
+            const bounded=async locator=>Math.min(await locator.count(),99);
+            console.error(JSON.stringify({fixture:'mounted-persona-card-diagnostic',
+              world:label==='A'?'A':'B',persona:PRACTICE_PERSONAS.includes(persona.persona)?persona.persona:'unknown',
+              mains:await bounded(page.locator('main')),
+              mainButtons:await bounded(page.locator('main').getByRole('button')),
+              matchingRole:await bounded(page.getByRole('button',{name:accessibleName})),
+              matchingMainRole:await bounded(button),
+              matchingTextInMainButton:await bounded(page.locator('main button').filter({hasText:copy.personas[persona.persona]})),
+              sampleLabelsInMain:await bounded(page.locator('main').getByText(copy.sampleIdentity,{exact:true})),
+              knownActionFailure:await bounded(page.getByRole('alert').filter({hasText:copy.actionFailed})),
+              currentRequests:session.currentObservations}));
+          }catch { console.error('Mounted persona-card diagnostics unavailable'); }
+          throw error;
+        }
       }
       return {world:current.data.world.id,personas:ids,code};
     };

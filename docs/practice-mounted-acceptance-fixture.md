@@ -553,3 +553,23 @@ AppArmor/sysctl or Chromium sandbox modifications. The signed package
 reinstall and separate entire path/executable validation still run. If the
 executable or path cannot be independently trusted after reinstall, refuse
 launch and return for review. No production or local machine chmod.
+
+### Ninth mounted CI retry: real browser passes launch and handoff
+
+Run 52561488883 / job 162630654374 passed signed Chrome package and entire
+immutable executable path, native PG16/CONNECT/ACL and kernel no-egress,
+actual combined worker readiness, local TLS/ClamAV/S3, and **sandboxed
+Chromium launch**. Both handoff navigation and practice page heading/banner
+were reached for the attempted world; native `/api/practice/current`
+returned HTTP 200 with expected world display name, exact 12 distinct
+personas. The next failure was a Playwright `TimeoutError`, stage
+`handoff-and-personas`, lines 137/143, on the required accessible persona
+button visibility wait. The canonical mounted `PracticeHomePage` renders
+its cards from its own `/practice/current` state, and both English locale
+catalogs agree on these labels. No source evidence yet proves whether the
+UI state or accessible role matcher is failing. Retain the real access
+checks and report only the fixed synthetic persona key, bounded role/text
+counts, known error presence and practice-current XHR/fetch status/count
+metadata. Do not expose DOM, screenshots, response data, session cookies,
+IDs or URLs. No browser or runner security settings changed; next hosted
+result is needed for the precise UI correction.
