@@ -1,3 +1,4 @@
+import ChatActionDialog from '../../messaging/ChatActionDialog';
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Loader2, Send, Wallet, X } from 'lucide-react';
@@ -21,6 +22,7 @@ export default function PaymentRequestSharePanel({
   const [memo, setMemo] = useState('');
   const [sharing, setSharing] = useState(false);
   const [error, setError] = useState(null);
+  const submitting = useRef(false);
   const pendingRequestIdRef = useRef(null);
 
   useEffect(() => {
@@ -30,6 +32,8 @@ export default function PaymentRequestSharePanel({
   if (!open) return null;
 
   const share = async () => {
+    if (submitting.current) return;
+    submitting.current = true;
     setSharing(true);
     setError(null);
     try {
@@ -39,9 +43,7 @@ export default function PaymentRequestSharePanel({
         setSharing(false);
         return;
       }
-      const clientRequestId = pendingRequestIdRef.current || createMessageRequestId();
-      pendingRequestIdRef.current = clientRequestId;
-      const { data } = await api.post('/chat/payments/request', {
+      const payload = {
         conversationId: conversationId || undefined,
         guestSessionId: guestSessionId || undefined,
         businessId: businessId || undefined,
@@ -50,8 +52,15 @@ export default function PaymentRequestSharePanel({
         memo: memo || undefined,
         quoteKind: quoteKind || undefined,
         quoteId: quoteId || undefined,
-        idempotencyKey: clientRequestId,
+      };
+      const signature = JSON.stringify(payload);
+      if (signature !== pendingRequestIdRef.current?.signature) {
+        pendingRequestIdRef.current = { signature, id: createMessageRequestId() };
+      }
+      const { data } = await api.post('/chat/payments/request', {
+        ...payload, idempotencyKey: pendingRequestIdRef.current.id,
       });
+      if (!data?.paymentRequest?.id || !data.message?.id) throw new Error();
       pendingRequestIdRef.current = null;
       onShared?.(data);
       onClose?.();
@@ -63,14 +72,14 @@ export default function PaymentRequestSharePanel({
           : err?.response?.data?.error || t('messages.paymentRequestShare.failed'),
       );
     } finally {
+      submitting.current = false;
       setSharing(false);
     }
   };
 
   return (
-    <div
+    <ChatActionDialog onClose={onClose} busy={sharing}
       className="messenger-share-panel"
-      role="dialog"
       aria-label={t('messages.paymentRequestShare.title')}
     >
       <div className="messenger-share-panel-head">
@@ -79,7 +88,7 @@ export default function PaymentRequestSharePanel({
         <button
           type="button"
           className="messenger-share-close"
-          onClick={onClose}
+          onClick={onClose} disabled={sharing}
           aria-label={t('common.close')} data-track-private
         >
           <X size={16} />
@@ -88,7 +97,7 @@ export default function PaymentRequestSharePanel({
       <div className="messenger-share-panel-body">
         <label>
           {t('messages.paymentRequestShare.amount')}
-          <input
+          <input disabled={sharing}
             type="number"
             min="0"
             step="0.01"
@@ -98,7 +107,7 @@ export default function PaymentRequestSharePanel({
         </label>
         <label>
           {t('messages.paymentRequestShare.memo')}
-          <input
+          <input disabled={sharing}
             value={memo}
             onChange={(e) => setMemo(e.target.value)}
             placeholder={t('messages.paymentRequestShare.memoPh')}
@@ -106,11 +115,13 @@ export default function PaymentRequestSharePanel({
           />
         </label>
         {error ? <p className="artifact-error">{error}</p> : null}
+      </div>
+      <div className="messenger-share-panel-foot">
         <button type="button" className="artifact-btn primary" disabled={sharing} onClick={share} data-track-private>
           {sharing ? <Loader2 className="spin" size={14} /> : <Send size={14} />}{' '}
           {t('messages.paymentRequestShare.send')}
         </button>
       </div>
-    </div>
+    </ChatActionDialog>
   );
 }

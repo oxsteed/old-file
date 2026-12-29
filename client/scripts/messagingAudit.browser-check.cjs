@@ -1,0 +1,227 @@
+// node --test scripts/messagingAudit.browser-check.cjs (installed Chrome, no API server)
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const { readFileSync } = require('node:fs');
+const { chromium } = require('playwright-core');
+const { build } = require('esbuild');
+const src = path.resolve(__dirname, '../src');
+const read = name => readFileSync(path.join(src, name), 'utf8');
+let browser, js, css;
+before(async () => {
+  const routes = [...read('App.jsx').matchAll(/<Route path="(\/(?:helper\/)?messages[^"]*)"[^\n]*?<RouteErrorBoundary><(\w+) /g)];
+  assert.equal(routes.length, 7);
+  const modules = [...new Set(routes.map(m => m[2]))];
+  const files = await build({
+    entryPoints: [path.join(__dirname, 'messagingAudit.fixture.jsx')], bundle: true, write: false, outdir: 'unused',
+    minify: true, jsx: 'automatic', define: { 'process.env.NODE_ENV': '"production"', 'import.meta.env': '{}' },
+    mainFields: ['browser', 'main', 'module'], loader: { '.js': 'jsx' }, logLevel: 'silent',
+    plugins: [{ name: 'synthetic', setup(b) {
+      b.onLoad({ filter: /locales\/(en|ar)\.json$/ }, args => {
+        const all = JSON.parse(readFileSync(args.path, 'utf8'));
+        const selected = Object.fromEntries(Object.entries(all).filter(([key]) =>
+          /^(msg|messages|helperProfile|common|partsList)/.test(key)));
+        return { loader: 'json', contents: JSON.stringify(selected) };
+      });
+      b.onResolve({ filter: /^(mounted-message-routes|.*\/(AuthContext|useSocket|axios|Navbar|Footer|PageMeta)(\.jsx?)?)$/ },
+        args => ({ path: path.basename(args.path).split('.')[0], namespace: 'fixtures' }));
+      b.onLoad({ filter: /.*/, namespace: 'fixtures' }, ({ path: id }) => ({
+        loader: 'jsx', resolveDir: src, contents: ({
+          'mounted-message-routes': modules.map(m => `import ${m} from './pages/${m}';`).join('\n')
+            + 'export default [' + routes.map(m => `['${m[1]}', ${m[2]}]`).join(',') + ']',
+          AuthContext: 'export function useAuth(){ return {user: window.user, hasHelperAccess: window.user.id==="provider"} }',
+          useSocket: 'export function useSocket(){return {socket: window.socket, joinConversation() {}, leaveConversation() {}, connected:true}}',
+          axios: 'export default new Proxy({}, {get: (_,key) => window.api[key]})',
+          Navbar: 'export default () => <nav style={{flex:"0 0 56px"}}/>',
+          Footer: 'export default () => <footer className="site-footer">Footer</footer>',
+          PageMeta: 'export default () => null',
+        })[id],
+      }));
+    } }],
+  });
+  js = files.outputFiles.find(f => f.path.endsWith('.js')).text;
+  css = '*{box-sizing:border-box}body,h2,h3,p{margin:0}button,input{font:inherit}button{border:none}svg{max-width:20px;max-height:20px}'
+    + read('index.css').replace(/^@.*$/gm, line => /^@(import|config)/.test(line) ? '' : line)
+    + files.outputFiles.find(f => f.path.endsWith('.css')).text;
+  browser = await chromium.launch({ channel: 'chrome', headless: true });
+});
+after(() => browser?.close());
+async function open(t, route, width, height, rtl = false, pair = {}) {
+  const page = await browser.newPage({ viewport: { width, height } });
+  t.after(() => page.close());
+  page.setDefaultTimeout(7000);
+  page.on('pageerror', err => console.error(err.message.slice(0, 250)));
+  const self = route.startsWith('/helper') ? 'helper' : 'customer';
+  pair[self] = page;
+  await page.exposeFunction('relay', (event, data) => {
+    const other = pair[self === 'helper' ? 'customer' : 'helper'];
+    if (other && !other.isClosed()) return other.evaluate(([e, d]) => window.receive(e, d), [event, data]);
+  });
+  await page.route('**/*', r => r.request().isNavigationRequest() && r.request().url() === 'https://fixture.invalid' + route
+    ? r.fulfill({ contentType: 'text/html', body: `<!doctype html><html lang="${rtl ? 'ar' : 'en'}" dir="${rtl ? 'rtl' : 'ltr'}" class="${rtl ? 'dark' : ''}"><meta name="viewport" content="width=device-width"><style>${css}</style><body><div id="root"></div></body></html>` })
+    : r.abort());
+  await page.goto('https://fixture.invalid' + route);
+  await page.addScriptTag({ content: js });
+  await page.locator('.messages-page').waitFor();
+  return page;
+}
+const quoteButton = '.provider-messenger-toolbar button:first-child';
+const send = '.quote-share-panel__send';
+async function visible(page, selector) {
+  const result = await page.locator(selector).evaluate(el => {
+    const { left, right, top, bottom } = el.getBoundingClientRect();
+    const vv = window.visualViewport;
+    return { left, right, top, bottom, reachable: top >= vv.offsetTop && bottom <= vv.height + vv.offsetTop
+      && left >= 0 && right <= innerWidth && el.contains(document.elementFromPoint((left + right)/2, (top + bottom)/2)) };
+  });
+  assert.ok(result.reachable, selector + JSON.stringify(result));
+}
+test('two participants can minimize, send and open a quote', async t => {
+  const pair = {};
+  const a = await open(t, '/helper/messages/one', 1160, 650, false, pair);
+  const b = await open(t, '/messages/one', 375, 650, false, pair);
+  await a.locator('.inbox-call').last().click();
+  await b.locator('.inbox-call-controls button').first().click();
+  for (const p of [a, b]) {
+    await p.waitForFunction(() => window.peer?.connectionState === 'connected');
+    assert.equal(await p.locator('dialog:modal').count(), 0);
+    await p.locator('.inbox-call-toggle').click();
+  }
+  const input = a.locator('.messages-composer textarea:visible').first();
+  await input.fill('Test chat');
+  await a.locator('.messages-composer button[type=submit]:visible').first().click();
+  await b.locator('.messages-bubble').getByText('Test chat', { exact: true }).first().waitFor();
+  await a.locator(quoteButton).click();
+  await visible(a, send);
+  await a.locator('dialog .inbox-call-controls button[aria-pressed]').first().click();
+  assert.equal(await a.evaluate(() => tracks[0].enabled), false);
+  await a.keyboard.press('Escape');
+  await a.locator('dialog.chat-action-dialog').waitFor({ state: 'detached' });
+  assert.equal(await a.evaluate(selector => document.activeElement.matches(selector), quoteButton), true);
+  await a.evaluate(() => go('/helper/messages'));
+  await a.locator('.messages-row').first().waitFor();
+  await a.evaluate(() => go('/helper/messages/two'));
+  await a.locator('.messages-thread-name').filter({ hasText: 'Sky' }).first().waitFor();
+  assert.match(await a.locator('.inbox-call-panel').innerText(), /Jamie/);
+  await a.locator('.inbox-call-toggle').click();
+  await a.waitForURL('**/helper/messages/one');
+  assert.equal(await a.evaluate(() => tracks.length), 2);
+  await b.locator('.inbox-end').click();
+  for (const page of [a,b]) {
+    await page.waitForFunction(() => peer.closed && tracks.every(track => track.stopped));
+    assert.equal(await page.locator('.inbox-call-panel').count(), 0);
+  }
+});
+test('portrait quote submit', async t => {
+  const a = await open(t, '/helper/messages/one', 375, 667);
+  await a.locator(quoteButton).click();
+  await a.locator('.quote-share-panel__tabs button').last().click();
+  await visible(a, send);
+});
+test('quote actions remain above a simulated keyboard', async t => {
+  const page = await open(t, '/helper/messages/one', 320, 568);
+  await page.locator(quoteButton).click();
+  await page.locator('.quote-share-panel__tabs button').last().click();
+  await page.locator('.quote-share-panel__line input').first().fill('test work');
+  await page.evaluate(() => {
+    Object.defineProperty(visualViewport, 'height', { value: 263, configurable: true });
+    visualViewport.dispatchEvent(new Event('resize'));
+  });
+  await visible(page, send);
+  await page.locator(send).click();
+  assert.equal(await page.locator('.quote-share-panel__line input').last().evaluate(el => document.activeElement === el), true);
+  await page.locator('.quote-share-panel__line input').last().fill('12');
+  await page.evaluate(() => { window.failShare = true; });
+  await page.locator(send).evaluate(el => { el.click(); el.click(); });
+  await page.locator('.quote-share-panel__error').waitFor();
+  assert.equal(await page.evaluate(() => shares.length), 1);
+  await page.evaluate(() => { window.failShare = false; });
+  await page.locator(send).click();
+  await page.locator('.messenger-quote-card__title').waitFor();
+  const ids = await page.evaluate(() => shares.map(s => s.clientRequestId));
+  assert.equal(ids.length, 2);
+  assert.equal(ids[0], ids[1]);
+  assert.equal(await page.locator('.messenger-quote-card').count(), 1);
+});
+test('Arabic dark mode, rotation, short desktop, zoom and long quote', async t => {
+  const page = await open(t, '/helper/messages/one', 375, 667, true);
+  await page.locator(quoteButton).click();
+  await page.locator('.quote-share-panel__tabs button').last().click();
+  const input = page.locator('.quote-share-panel__line input').first();
+  await input.fill('Synthetic draft');
+  for (let i = 0; i < 7; i++) await page.locator('.quote-share-panel__add-line').click();
+  for (const [width,height] of [[640,320],[1180,400],[320,568]]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForFunction(() => document.querySelector('dialog').offsetWidth === innerWidth);
+    await visible(page, send);
+    assert.equal(await input.inputValue(), 'Synthetic draft');
+  }
+  await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+  await visible(page, send);
+  await page.keyboard.press('Escape');
+  await page.locator(quoteButton).waitFor();
+});
+test('guest inquiry uses scoped quote actions and no direct call action', async t => {
+  const id = '11111111-1111-4111-8111-111111111111';
+  const page = await open(t, '/helper/messages/guest/' + id, 375, 640);
+  await page.locator('.messages-guest-composer-row button[aria-expanded]').first().click();
+  await page.locator('.messages-guest-composer-tools button').first().click();
+  await page.locator('.quote-share-panel__tabs button').last().click();
+  await page.locator('.quote-share-panel__line input').first().fill('Test work');
+  await page.locator('.quote-share-panel__line input').last().fill('12');
+  await page.locator(send).click();
+  await page.locator('.messenger-quote-card').first().waitFor();
+  assert.equal(await page.evaluate(() => shares[0].guestSessionId), id);
+  assert.equal(await page.locator('.inbox-call').count(), 0);
+});
+test('decline, denial, audio retry, network recovery and lost permission', async t => {
+  const pair = {};
+  const a = await open(t, '/helper/messages/one', 375, 667, false, pair);
+  const b = await open(t, '/messages/one', 1100, 700, false, pair);
+  assert.equal(await b.locator(quoteButton).count(), 0);
+  const call = a.locator('.inbox-call').first();
+  await call.click();
+  await b.locator('.inbox-end').click();
+  await call.waitFor();
+  assert.equal(await a.evaluate(() => tracks.length), 0);
+  await a.evaluate(() => { window.denied = true; });
+  await call.click();
+  await b.locator('.inbox-call-controls button').first().click();
+  await call.waitFor();
+  await a.evaluate(() => { window.denied = false; });
+  await call.click();
+  await b.locator('.inbox-call-controls button').first().click();
+  await a.waitForFunction(() => window.peer?.connectionState === 'connected');
+  await a.evaluate(() => {
+    receive('call:signal', { id: 'fixture', type: 'accept' });
+    peer.connectionState = 'disconnected';
+    peer.onconnectionstatechange();
+  });
+  await a.getByText(/Connecting…/).first().waitFor();
+  await a.evaluate(() => peer.connect());
+  assert.equal(await a.evaluate(() => tracks.length), 1);
+  await a.evaluate(() => tracks[0].dispatchEvent(new Event('ended')));
+  await b.waitForFunction(() => peer.closed && tracks.every(track => track.stopped));
+  await call.waitFor();
+});
+test('customer payment needs eligibility and retries with one key after a missing receipt', async t => {
+  const page = await open(t, '/messages/one', 375, 667);
+  await page.locator('.inbox-call').first().waitFor();
+  await page.evaluate(() => receive('message:new', { conversationId: 'one', message: {
+    id: 'quote', sender_id: 'provider', content: '[quote:helper|fixture|none|sent|1200|Test||v1]',
+    created_at: new Date().toISOString(),
+  } }));
+  await page.getByText('Pay with OxSteed Credit', { exact: true }).first().click();
+  const confirm = page.locator('dialog .artifact-btn.primary');
+  assert.equal(await confirm.isDisabled(), true);
+  await page.evaluate(() => { window.eligible = true; });
+  await page.locator('dialog').getByText('Retry').click();
+  await confirm.click();
+  await page.locator('dialog .artifact-error').waitFor();
+  await confirm.click();
+  const keys = await page.evaluate(() => payments);
+  assert.equal(keys.length, 2);
+  assert.equal(keys[0], keys[1]);
+  assert.ok(keys[0]);
+  await visible(page, 'dialog .artifact-btn.primary');
+});

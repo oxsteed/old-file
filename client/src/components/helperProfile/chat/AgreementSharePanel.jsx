@@ -1,3 +1,4 @@
+import ChatActionDialog from '../../messaging/ChatActionDialog';
 import React, { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Loader2, ScrollText, Send, X } from 'lucide-react';
@@ -56,11 +57,11 @@ export default function AgreementSharePanel({
   };
 
   return (
-    <div className="messenger-share-panel" role="dialog" aria-label={t('messages.agreementShare.title')}>
+    <ChatActionDialog onClose={onClose} busy={sharing} className="messenger-share-panel" aria-label={t('messages.agreementShare.title')}>
       <div className="messenger-share-panel-head">
         <ScrollText size={16} aria-hidden />
         <strong>{t('messages.agreementShare.title')}</strong>
-        <button type="button" className="messenger-share-close" onClick={onClose} data-track-private>
+        <button type="button" className="messenger-share-close" disabled={sharing} aria-label={t('common.close')} onClick={onClose} data-track-private>
           <X size={16} />
         </button>
       </div>
@@ -92,6 +93,6 @@ export default function AgreementSharePanel({
           {sharing ? <Loader2 className="spin" size={14} /> : <Send size={14} />} {t('messages.agreementShare.send')}
         </button>
       </div>
-    </div>
+    </ChatActionDialog>
   );
 }

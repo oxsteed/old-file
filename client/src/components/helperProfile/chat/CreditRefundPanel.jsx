@@ -1,3 +1,4 @@
+import ChatActionDialog from '../../messaging/ChatActionDialog';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
@@ -71,10 +72,10 @@ export default function CreditRefundPanel({
   };
 
   return (
-    <div className="messenger-share-panel credit-refund-panel" role="dialog" aria-label={t('messages.creditRefund.title')}>
+    <ChatActionDialog onClose={onClose} busy={busy} className="messenger-share-panel credit-refund-panel" aria-label={t('messages.creditRefund.title')}>
       <header>
         <h3>{t('messages.creditRefund.title')}</h3>
-        <button type="button" onClick={onClose} data-track-private>{t('common.close')}</button>
+        <button type="button" disabled={busy} onClick={onClose} data-track-private>{t('common.close')}</button>
       </header>
       <form onSubmit={submit} data-track-private>
         <label>
@@ -105,6 +106,6 @@ export default function CreditRefundPanel({
           </button>
         </div>
       </form>
-    </div>
+    </ChatActionDialog>
   );
 }

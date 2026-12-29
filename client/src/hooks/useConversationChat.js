@@ -862,6 +862,7 @@ export function useConversationChat(
 
   return {
     messages,
+    appendMessageIfNew,
     applyMessageUpdate,
     applyReactions,
     removeMessage,

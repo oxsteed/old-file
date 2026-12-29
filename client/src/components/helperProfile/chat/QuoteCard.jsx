@@ -74,10 +74,8 @@ export default function QuoteCard({
     setLoading(true);
     setError(null);
     try {
-      const params = token ? { token } : {};
       const { data } = await api.get(`/chat/quotes/${kind}/${quoteId}`, {
-        params,
-        headers: guestAuthHeaders || undefined,
+        headers: token ? { ...guestAuthHeaders, 'x-quote-token': token } : guestAuthHeaders || undefined,
       });
       setQuote(data);
     } catch (err) {
@@ -247,10 +245,11 @@ export default function QuoteCard({
         },
         { headers: guestAuthHeaders || undefined },
       );
+      if (!data?.quote?.status || String(data.quote.id) !== String(quoteId) || data.quote.kind !== kind) throw new Error();
       pendingResponseRef.current = null;
       if (data?.jobBid?.jobId) setJobBid(data.jobBid);
-      setQuote(data.quote || { ...quote, status: action === 'accept' ? 'accepted' : 'declined' });
-      onStatusChange?.(data.quote?.status || (action === 'accept' ? 'accepted' : 'declined'), data);
+      setQuote(data.quote);
+      onStatusChange?.(data.quote.status, data);
       if (action === 'accept') onAccepted?.(data);
       else onDeclined?.(data, action);
       setShowReason(false);

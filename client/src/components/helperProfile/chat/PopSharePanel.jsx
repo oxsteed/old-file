@@ -1,3 +1,4 @@
+import ChatActionDialog from '../../messaging/ChatActionDialog';
 import React, { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Loader2, Receipt, Send, X } from 'lucide-react';
@@ -64,11 +65,11 @@ export default function PopSharePanel({
   };
 
   return (
-    <div className="messenger-share-panel" role="dialog" aria-label={t('messages.popShare.title')}>
+    <ChatActionDialog onClose={onClose} busy={sharing} className="messenger-share-panel" aria-label={t('messages.popShare.title')}>
       <div className="messenger-share-panel-head">
         <Receipt size={16} aria-hidden />
         <strong>{t('messages.popShare.title')}</strong>
-        <button type="button" className="messenger-share-close" onClick={onClose} aria-label={t('common.close')} data-track-private>
+        <button type="button" className="messenger-share-close" disabled={sharing} onClick={onClose} aria-label={t('common.close')} data-track-private>
           <X size={16} />
         </button>
       </div>
@@ -104,6 +105,6 @@ export default function PopSharePanel({
           {sharing ? <Loader2 className="spin" size={14} /> : <Send size={14} />} {t('messages.popShare.send')}
         </button>
       </div>
-    </div>
+    </ChatActionDialog>
   );
 }

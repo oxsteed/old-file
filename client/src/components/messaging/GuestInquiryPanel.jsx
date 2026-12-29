@@ -146,6 +146,7 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack,
         const { data } = await api.get(`/messages/guest-inquiries/${inquiryUuid}`);
         if (cancelled) return;
         const next = {
+          businessId: data.business_id,
           guestName: data.other_user_name,
           guestEmail: data.guest_email,
           message: data.guest_message_full || data.last_message,
@@ -735,21 +736,18 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack,
             <QuoteSharePanel
               open={showQuoteShare}
               onClose={() => setShowQuoteShare(false)}
-              kind="helper"
+              kind={payload?.businessId ? 'business' : 'helper'}
+              businessId={payload?.businessId}
               guestSessionId={inquiryUuid}
               clientName={guestName}
               clientEmail={guestEmail}
               onShared={(data) => {
-                if (data?.message) {
-                  setMessages((prev) => [...prev, {
-                    id: data.message.id || `share-${Date.now()}`,
-                    sender_type: 'helper',
-                    sender_name: data.message.sender_name || '',
-                    message: data.content || data.message.message || data.message.content,
-                    content: data.content || data.message.message || data.message.content,
-                    created_at: data.message.created_at || new Date().toISOString(),
-                  }]);
-                }
+                const content = data.content || data.message.message || data.message.content;
+                if (content) {
+                  setMessages(prev => appendGuestMessage(prev, {
+                    ...data.message, sender_type: 'helper', message: content, content,
+                  }));
+                } else loadMessages();
                 setShowQuoteShare(false);
               }}
             />

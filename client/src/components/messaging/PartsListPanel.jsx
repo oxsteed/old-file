@@ -1,3 +1,4 @@
+import ChatActionDialog from './ChatActionDialog';
 import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Loader2, Plus, Search, ShoppingCart, X } from 'lucide-react';
@@ -279,13 +280,13 @@ export default function PartsListPanel({
     : 0;
 
   return (
-    <div className="quote-share-panel parts-list-panel" role="dialog" aria-modal="true" aria-label={t('partsList.title')}>
+    <ChatActionDialog onClose={onClose} busy={building || sharing} className="quote-share-panel parts-list-panel" aria-label={t('partsList.title')}>
       <header className="quote-share-panel__head">
         <h3>
           <ShoppingCart className="w-4 h-4" aria-hidden />
           {step === 'pick' ? t('partsList.title') : t('partsList.reviewTitle')}
         </h3>
-        <button type="button" className="quote-share-panel__close" onClick={onClose} aria-label={t('common.close')} data-track="ui.36964654c6.1">
+        <button type="button" className="quote-share-panel__close" disabled={building || sharing} onClick={onClose} aria-label={t('common.close')} data-track="ui.36964654c6.1">
           <X className="w-4 h-4" />
         </button>
       </header>
@@ -464,6 +465,6 @@ export default function PartsListPanel({
           </button>
         ) : null}
       </footer>
-    </div>
+    </ChatActionDialog>
   );
 }

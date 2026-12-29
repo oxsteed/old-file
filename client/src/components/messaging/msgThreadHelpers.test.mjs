@@ -25,10 +25,10 @@ function msg(id, senderId, createdAt, extra = {}) {
 }
 
 test('dayKeyOf groups by local calendar day', () => {
-  assert.equal(dayKeyOf('2026-12-07T09:00:00.000Z'), dayKeyOf('2026-12-07T23:59:00.000Z'));
-  assert.notEqual(dayKeyOf('2026-12-07T09:00:00.000Z'), dayKeyOf('2026-12-06T09:00:00.000Z'));
+  assert.equal(dayKeyOf('2026-12-07T09:00:00.000'), dayKeyOf('2026-12-07T23:59:00.000'));
+  assert.notEqual(dayKeyOf('2026-12-07T09:00:00.000'), dayKeyOf('2026-12-06T09:00:00.000'));
   assert.equal(dayKeyOf('bad-date'), '');
-  assert.equal(isSameDay('2026-12-07T01:00:00Z', '2026-12-07T22:00:00Z'), true);
+  assert.equal(isSameDay('2026-12-07T01:00:00', '2026-12-07T22:00:00'), true);
 });
 
 test('describeDay flags today and yesterday', () => {

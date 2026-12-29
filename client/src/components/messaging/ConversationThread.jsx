@@ -491,7 +491,7 @@ export default function ConversationThread({
     }
   };
 
-  const canUseProviderTools = providerMode
+  const canUseProviderTools = (providerMode || (helperId && String(helperId) === String(user?.id)))
     && !isArchived
     && isBusinessCustomerConversation
     && Boolean(artifactConversationId);
@@ -2140,10 +2140,10 @@ export default function ConversationThread({
           businessId={businessId}
           conversationId={artifactConversationId}
           onShared={(data) => {
-            // Optimistic append if socket lags
-            if (data?.message) {
-              /* useConversationChat will pick up via socket */
-            }
+            if (!isBusinessConversation && data.message?.content) chat.appendMessageIfNew(data.message);
+            else fetchMessages({ markRead: false });
+            money.refresh?.();
+            scrollToLatest('auto');
             setShowQuoteShare(false);
           }}
         />
@@ -2194,7 +2194,11 @@ export default function ConversationThread({
           onClose={() => setShowPaymentRequestShare(false)}
           conversationId={artifactConversationId}
           businessId={businessId}
-          onShared={() => setShowPaymentRequestShare(false)}
+          onShared={() => {
+            setShowPaymentRequestShare(false);
+            fetchMessages({ markRead: false });
+            money.refresh?.();
+          }}
         />
       )}
       {/* D-1635: header Pay modal. Same PayWithCreditModal and server pay
