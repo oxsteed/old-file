@@ -143,6 +143,9 @@ function reserveCapacity({ resource: rawResource, request: rawRequest, reservati
   let committed = 0n;
   for (const row of reservations) {
     if (!row || typeof row !== 'object' || !scopeMatches(row, resource)) fail('capacity_scope', 404);
+    if (!['held', 'confirmed', 'occupied', 'cancelled', 'expired', 'released'].includes(row.status)) {
+      fail('reservation');
+    }
     if (!ACTIVE.has(row.status)) continue;
     time(row.startsAt); time(row.endsAt);
     if (row.startsAt >= row.endsAt) fail('date');

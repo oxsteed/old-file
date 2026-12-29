@@ -21,6 +21,9 @@ test('reservation lifecycle is scoped, price-pinned and replay-safe', () => {
   const replay = reserveCapacity({ resource: resource(), request: request(), reservations: [first],
     now: '2026-12-28T10:01:00.000Z' });
   expect(replay).toMatchObject({ id: first.id, replayed: true, status: 'held' });
+  expect(reserveCapacity({ resource: resource(), request: request(7, {
+    startsAt: '2027-01-02T10:00:00.000Z', endsAt: '2027-01-03T10:00:00.000Z', units: '2',
+  }), reservations: [first], now: '2026-12-28T10:01:00.000Z' })).toMatchObject({ status: 'held' });
   expect(() => reserveCapacity({ resource: resource(), request: request(5, { units: '2' }), reservations: [first],
     now: '2026-12-28T10:01:00.000Z' })).toThrow(expect.objectContaining({ code: 'wms_capacity_unavailable' }));
   expect(() => reserveCapacity({ resource: resource(), request: request(6, { priceMinor: '14000' }), reservations: [first],
