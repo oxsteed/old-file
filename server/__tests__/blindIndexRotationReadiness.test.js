@@ -10,6 +10,7 @@ test('eleven legacy columns, eight staged candidate columns, and distinct suppor
   const legacy=FAMILIES.flatMap(f=>f.legacy),candidate=FAMILIES.flatMap(f=>f.successor);
   expect(legacy).toHaveLength(11);expect(new Set(legacy.map(c=>c.split('.').slice(0,2).join('.'))).size).toBe(9);
   expect(candidate).toHaveLength(8);expect(new Set([...legacy,...candidate,CANDIDATE_CACHE.column]).size).toBe(20);
+  expect(sourceReport()).toMatchObject({legacyTables:9,legacyColumns:11,stagedSuccessorColumns:8,candidateCacheColumns:1});
   const listed=[];
   for(const [table,columns] of Object.entries(registry.tables))for(const [column,classification] of Object.entries(columns)){
     if(!column.endsWith('_blind_index'))continue;
@@ -44,6 +45,7 @@ test('source literals hard OFF; synthetic reported successes and env flags canno
     expect(sourceReport(synthetic)).toMatchObject({ready:false,rotationAuthorized:false,legacyRootRetirementAuthorized:false,
       ownerEvidenceVerified:false,freshEncryptedRestoreVerified:false,sourceCutoverApproved:false,sourceRetirementApproved:false,
       candidateGenerationEnabled:false,strictUserReadsEnabled:false,strictBackgroundReadsEnabled:false,
+      legacyTables:9,legacyColumns:11,stagedSuccessorColumns:8,candidateCacheColumns:1,
       allFamilyWriterCoverageComplete:false,allSuccessorReadersComplete:false,usersStagedLogicalWriters:20,usersKnownLogicalWriters:21});
     for(const f of FAMILIES){if(f.gates)expect(Object.values(f.gates).every(v=>v===false)).toBe(true);}
     const support=read('security/supportAiDraftBodyEncryption.js');

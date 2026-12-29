@@ -72,14 +72,18 @@ const REQUIRED_OWNER_EVIDENCE=Object.freeze([
 ]);
 function sourceReport(){
   // Do not accept caller evidence, environment flags or report input.
-  // Counts describe source only, not production state.
+  // Counts describe source only, not production state. The reviewed
+  // inventory is independently pinned against the classification registry.
+  const legacy=FAMILIES.flatMap(f=>f.legacy);
+  const successor=FAMILIES.flatMap(f=>f.successor);
   return Object.freeze({
     ready:false,rotationAuthorized:false,legacyRootRetirementAuthorized:false,
     sourceCutoverApproved:ROTATION_CUTOVER_APPROVED,sourceRetirementApproved:LEGACY_ROOT_RETIREMENT_APPROVED,
     candidateGenerationEnabled:generation.candidateGenerationEnabled,
     strictUserReadsEnabled:strictUser.encryptedReads,strictBackgroundReadsEnabled:strictBackground.BACKGROUND_CHECK_STRICT_READ,
     ownerEvidenceVerified:false,freshEncryptedRestoreVerified:false,
-    legacyTables:7,legacyColumns:9,stagedSuccessorColumns:8,candidateCacheColumns:1,
+    legacyTables:new Set(legacy.map(c=>c.split('.').slice(0,2).join('.'))).size,
+    legacyColumns:legacy.length,stagedSuccessorColumns:successor.length,candidateCacheColumns:1,
     usersStagedLogicalWriters:20,usersKnownLogicalWriters:21,
     allFamilyWriterCoverageComplete:false,allSuccessorReadersComplete:false,
     requiredOwnerEvidence:REQUIRED_OWNER_EVIDENCE,
