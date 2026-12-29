@@ -60823,7 +60823,8 @@
       "noPrice": "No price",
       "priceTitle": "Sale price",
       "salePrice": "Sale price",
-      "priceSave": "Save price"
+      "priceSave": "Save price",
+      "cancelPrescription": "Cancel prescription"
     },
     "billing": {
       "reconTitle": "Today at the till",

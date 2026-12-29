@@ -656,6 +656,54 @@ describeDatabase('clinic service (real DB)', () => {
     expect(outstanding.balance).toBe(390);
   });
 
+  test('prescriptions: cancel stops dispensing, and a cancelled visit cancels its open prescriptions', async () => {
+    const pharmacy = require('../services/clinicPharmacyService');
+
+    const patient = await svc.registerPatient(clinic.id, users.receptionist.id, {
+      firstName: 'Ketia', lastName: 'Moise', phone: '3222 1313',
+    });
+    const med = await pharmacy.createMedication(clinic.id, users.pharmacist.id, {
+      name: 'Ibuprofen', strength: '400mg', form: 'tablet',
+    });
+    await pharmacy.receiveStock(clinic.id, users.pharmacist.id, med.id, { quantity: 20 });
+
+    const visit = await svc.checkInVisit(clinic.id, users.receptionist.id, {
+      patientId: patient.id, chiefComplaint: 'Back pain',
+    });
+    await svc.transitionVisit(clinic.id, users.clinician.id, visit.id, 'in_consultation');
+    const rx = await pharmacy.prescribe(clinic.id, users.clinician.id, visit.id, {
+      medicationId: med.id, quantity: 6,
+    });
+    await pharmacy.dispense(clinic.id, users.pharmacist.id, {
+      prescriptionId: rx.id, quantity: 2,
+    });
+    // Partially dispensed: cancel stops the rest, the 2 out stay out.
+    const cancelled = await pharmacy.cancelPrescription(clinic.id, users.clinician.id, rx.id);
+    expect(cancelled.status).toBe('cancelled');
+    expect(cancelled.quantityDispensed).toBe(2);
+    await expect(pharmacy.dispense(clinic.id, users.pharmacist.id, {
+      prescriptionId: rx.id, quantity: 1,
+    })).rejects.toMatchObject({ status: 409 });
+    await expect(pharmacy.cancelPrescription(clinic.id, users.clinician.id, rx.id))
+      .rejects.toMatchObject({ status: 409 });
+    await expect(pharmacy.cancelPrescription(clinic.id, users.cashier.id, rx.id))
+      .rejects.toMatchObject({ status: 403 });
+
+    // A visit cancelled at the front desk takes its pending
+    // prescriptions with it.
+    const visit2 = await svc.checkInVisit(clinic.id, users.receptionist.id, {
+      patientId: patient.id, chiefComplaint: 'Fever',
+    });
+    const rx2 = await pharmacy.prescribe(clinic.id, users.clinician.id, visit2.id, {
+      medicationId: med.id, quantity: 3,
+    });
+    await svc.transitionVisit(clinic.id, users.receptionist.id, visit2.id, 'cancelled');
+    const rows = await pharmacy.listVisitPrescriptions(clinic.id, users.clinician.id, visit2.id);
+    expect(rows.find((r) => r.id === rx2.id).status).toBe('cancelled');
+    const pending = await pharmacy.listPendingPrescriptions(clinic.id, users.pharmacist.id);
+    expect(pending.map((r) => r.id)).not.toContain(rx2.id);
+  });
+
   test('billing seams: void releases lines, billed dispense resists void, Credit reference is single-use', async () => {
     const pharmacy = require('../services/clinicPharmacyService');
     const billing = require('../services/clinicBillingService');

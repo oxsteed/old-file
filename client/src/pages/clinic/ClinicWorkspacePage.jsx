@@ -11,6 +11,7 @@ import {
   bookAppointment,
   cancelAppointment,
   cancelLabOrder,
+  cancelPrescription,
   amendLabResult,
   cancelReminder,
   checkInVisit,
@@ -220,6 +221,7 @@ export default function ClinicWorkspacePage() {
   const canMoney = MONEY_ROLES.includes(role);
   const canLab = LAB_ROLES.includes(role);
   const canManageLabCatalog = ['owner', 'admin', 'lab'].includes(role);
+  const canCancelRx = ['owner', 'admin', 'clinician', 'nurse', 'pharmacist'].includes(role);
   const canManageStaff = role === 'owner' || role === 'admin';
 
   useEffect(() => {
@@ -477,6 +479,23 @@ export default function ClinicWorkspacePage() {
         setLots(rows || []);
       }
       refreshPharmacy();
+    } catch (err) {
+      setPharmacyError(err?.response?.data?.error || t('clinic.loadError'));
+    } finally {
+      setPharmacyBusy(false);
+    }
+  };
+
+  const doCancelRx = async (rx) => {
+    setPharmacyBusy(true);
+    setPharmacyError(null);
+    try {
+      await cancelPrescription(clinicId, rx.id);
+      refreshPharmacy();
+      if (activeVisit) {
+        const rows = await listVisitPrescriptions(clinicId, activeVisit.id);
+        setVisitRx(rows || []);
+      }
     } catch (err) {
       setPharmacyError(err?.response?.data?.error || t('clinic.loadError'));
     } finally {
@@ -2047,6 +2066,11 @@ export default function ClinicWorkspacePage() {
                                     {rx.quantityDispensed} / {rx.quantityPrescribed} {rx.unitLabel}
                                   </span>
                                   <span className="clinic-chip">{t(`clinic.pharmacy.rxStatuses.${rx.status}`)}</span>
+                                  {canCancelRx && ['pending', 'partially_dispensed'].includes(rx.status) ? (
+                                    <button type="button" className="clinic-btn clinic-btn--quiet" disabled={pharmacyBusy} onClick={() => doCancelRx(rx)}>
+                                      {t('clinic.pharmacy.cancelPrescription')}
+                                    </button>
+                                  ) : null}
                                 </li>
                               ))}
                             </ul>
@@ -2621,6 +2645,11 @@ export default function ClinicWorkspacePage() {
                             {t('clinic.pharmacy.dispense')}
                           </button>
                         </>
+                      ) : null}
+                      {canCancelRx ? (
+                        <button type="button" className="clinic-btn clinic-btn--quiet" disabled={pharmacyBusy} onClick={() => doCancelRx(rx)}>
+                          {t('clinic.pharmacy.cancelPrescription')}
+                        </button>
                       ) : null}
                     </li>
                   ))}

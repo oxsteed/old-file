@@ -92,6 +92,13 @@ exports.dispense = (req, res) => {
     pharmacy.dispense(req.params.clinicId, userId, req.body || {}), 201);
 };
 
+exports.cancelPrescription = (req, res) => {
+  const userId = requireUser(req, res);
+  if (!userId) return;
+  return handle(res, pharmacy.cancelPrescription(
+    req.params.clinicId, userId, req.params.prescriptionId));
+};
+
 exports.voidDispense = (req, res) => {
   const userId = requireUser(req, res);
   if (!userId) return;

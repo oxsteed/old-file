@@ -223,6 +223,11 @@ export async function cancelLabOrder(clinicId, orderId) {
   return data;
 }
 
+export async function cancelPrescription(clinicId, prescriptionId) {
+  const { data } = await api.post(`/clinic/${clinicId}/prescriptions/${prescriptionId}/cancel`);
+  return data;
+}
+
 export async function amendLabResult(clinicId, orderId, payload) {
   const { data } = await api.post(`/clinic/${clinicId}/lab/orders/${orderId}/amend`, payload);
   return data;

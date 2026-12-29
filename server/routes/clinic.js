@@ -47,6 +47,7 @@ router.get('/:clinicId/pharmacy/expiring', clinicPharmacyController.listExpiring
 router.get('/:clinicId/pharmacy/pending', clinicPharmacyController.listPendingPrescriptions);
 router.post('/:clinicId/visits/:visitId/prescriptions', clinicPharmacyController.prescribe);
 router.get('/:clinicId/visits/:visitId/prescriptions', clinicPharmacyController.listVisitPrescriptions);
+router.post('/:clinicId/prescriptions/:prescriptionId/cancel', clinicPharmacyController.cancelPrescription);
 router.post('/:clinicId/dispenses', clinicPharmacyController.dispense);
 router.post('/:clinicId/dispenses/:dispenseId/void', clinicPharmacyController.voidDispense);
 

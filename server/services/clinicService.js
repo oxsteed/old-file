@@ -913,6 +913,18 @@ async function transitionVisit(clinicId, actorUserId, visitId, nextStatus) {
   if (!updated[0]) {
     throw new ClinicError(409, 'Visit changed while updating; reload and try again');
   }
+  if (nextStatus === 'cancelled') {
+    // A cancelled visit takes its open prescriptions down with it
+    // (second review finding 9): they must not stay dispensable on
+    // the pharmacy queue for a visit that will never happen.
+    await db.query(
+      `UPDATE clinic_prescriptions
+          SET status = 'cancelled', updated_at = NOW()
+        WHERE visit_id = $1 AND clinic_id = $2
+          AND status IN ('pending', 'partially_dispensed')`,
+      [visitId, clinicId]
+    );
+  }
   return visitView(updated[0]);
 }
 

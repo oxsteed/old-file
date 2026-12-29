@@ -60823,7 +60823,8 @@
       "noPrice": "Aucun prix",
       "priceTitle": "Prix de vente",
       "salePrice": "Prix de vente",
-      "priceSave": "Enregistrer le prix"
+      "priceSave": "Enregistrer le prix",
+      "cancelPrescription": "Annuler l’ordonnance"
     },
     "billing": {
       "reconTitle": "La caisse aujourd'hui",

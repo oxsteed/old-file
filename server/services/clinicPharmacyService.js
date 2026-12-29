@@ -403,6 +403,51 @@ async function prescribe(clinicId, actorUserId, visitId, input) {
   return prescriptionView(full[0]);
 }
 
+// Cancelling a prescription (second review finding 9): a
+// prescription could be created and dispensed but never cancelled,
+// so orders on cancelled visits or changed treatment plans stayed
+// pending and dispensable forever. Cancellation stops future
+// dispensing; units already dispensed stay out and stay billed.
+const RX_CANCEL_ROLES = Object.freeze(
+  ['owner', 'admin', 'clinician', 'nurse', 'pharmacist']);
+
+async function cancelPrescription(clinicId, actorUserId, prescriptionId) {
+  assertUuid(clinicId, 'clinicId');
+  assertUuid(prescriptionId, 'prescriptionId');
+  await requireMembership(clinicId, actorUserId, RX_CANCEL_ROLES);
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query(
+      `SELECT * FROM clinic_prescriptions
+        WHERE id = $1 AND clinic_id = $2 AND deleted_at IS NULL
+        FOR UPDATE`,
+      [prescriptionId, clinicId]
+    );
+    const rx = rows[0];
+    if (!rx) throw new ClinicError(404, 'Prescription not found');
+    if (!['pending', 'partially_dispensed'].includes(rx.status)) {
+      throw new ClinicError(409, 'Prescription is no longer open');
+    }
+    await client.query(
+      `UPDATE clinic_prescriptions
+          SET status = 'cancelled', updated_at = NOW()
+        WHERE id = $1`,
+      [prescriptionId]
+    );
+    await client.query('COMMIT');
+    const { rows: full } = await db.query(
+      `${PRESCRIPTION_SELECT} WHERE rx.id = $1`, [prescriptionId]
+    );
+    return prescriptionView(full[0]);
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
 async function listVisitPrescriptions(clinicId, actorUserId, visitId) {
   assertUuid(clinicId, 'clinicId');
   assertUuid(visitId, 'visitId');
@@ -719,6 +764,7 @@ module.exports = {
   adjustStock,
   listExpiring,
   prescribe,
+  cancelPrescription,
   listVisitPrescriptions,
   listPendingPrescriptions,
   dispense,

@@ -60823,7 +60823,8 @@
       "noPrice": "Pa gen pri",
       "priceTitle": "Pri vant",
       "salePrice": "Pri vant",
-      "priceSave": "Anrejistre pri a"
+      "priceSave": "Anrejistre pri a",
+      "cancelPrescription": "Anile preskripsyon an"
     },
     "billing": {
       "reconTitle": "Kès la jodi a",

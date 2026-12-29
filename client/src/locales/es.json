@@ -60823,7 +60823,8 @@
       "noPrice": "Sin precio",
       "priceTitle": "Precio de venta",
       "salePrice": "Precio de venta",
-      "priceSave": "Guardar precio"
+      "priceSave": "Guardar precio",
+      "cancelPrescription": "Cancelar receta"
     },
     "billing": {
       "reconTitle": "La caja de hoy",

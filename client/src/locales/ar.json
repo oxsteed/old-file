@@ -60981,7 +60981,8 @@
       "noPrice": "لا يوجد سعر",
       "priceTitle": "سعر البيع",
       "salePrice": "سعر البيع",
-      "priceSave": "حفظ السعر"
+      "priceSave": "حفظ السعر",
+      "cancelPrescription": "إلغاء الوصفة"
     },
     "billing": {
       "reconTitle": "الصندوق اليوم",
