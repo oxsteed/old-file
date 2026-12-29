@@ -2914,6 +2914,16 @@
     "contactHint": true,
     "wildcardHint": false
   },
+  "staging/wms/capacityCanonicalEvidence.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "staging/wms/fundedOrderCustodyEvidence.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
   "utils/disputeView.js": {
     "status": "staged",
     "contactHint": true,
