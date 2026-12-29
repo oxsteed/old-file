@@ -47,7 +47,9 @@ def workers_running():
         obj=inspect(name)
         if NET not in obj["NetworkSettings"]["Networks"]:continue
         env=dict(x.split("=",1) for x in obj["Config"].get("Env",[]) if "=" in x)
-        if env.get("OXSTEED_RUNTIME_ROLE")=="combined" or (not env.get("OXSTEED_RUNTIME_ROLE") and (env.get("SOURCE_COMMIT") or env.get("GIT_SHA"))):result.append(name)
+        entrypoint=obj["Config"].get("Entrypoint") or []
+        app_default=any(x=="scripts/docker-entrypoint.sh" or x=="/app/server/scripts/docker-entrypoint.sh" for x in entrypoint)
+        if env.get("OXSTEED_RUNTIME_ROLE")=="combined" or (app_default and not env.get("OXSTEED_RUNTIME_ROLE") and (env.get("SOURCE_COMMIT") or env.get("GIT_SHA"))):result.append(name)
     return set(result)
 def sole(release):
     _,name=names(release["sha"]);m,p=worker_admit()
