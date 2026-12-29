@@ -7,18 +7,26 @@ const {rejectImpersonated}=require('../../middleware/rejectImpersonated');
 const {requireLogisticsCapability,requireCountryOnFile}=require('../../middleware/requireLogisticsAccess');
 const schedule=require('../../services/dockScheduling');
 const gate=require('../../services/dockGate');
+const ops=require('../../services/dockOperations');
 
-module.exports=function dockScheduling(pool,{includeGate=false}={}) {
+module.exports=function dockScheduling(pool,{includeGate=false,includeOperations=false,
+  operationReadPool,operationWritePool}={}) {
+  const composeOperations=includeGate===true&&includeOperations===true;
+  if (composeOperations && (typeof operationReadPool?.connect!=='function'||typeof operationWritePool?.connect!=='function'||
+    operationReadPool===operationWritePool||operationReadPool===pool||operationWritePool===pool||
+    !ops.verifiedOperationPools(operationReadPool,operationWritePool))) {
+    throw Error('Separate restricted dock operation read and write pools with current readiness proof required');
+  }
   const router=Router();
   router.use(requireAuth,rejectImpersonated,requireCountryOnFile());
   for (const mode of ['carrier','operator']) {
     const root='/'+mode;
     router.use(root,requireLogisticsCapability(mode==='operator'?'warehouse.manage':'warehouse.view'));
-    const handle=fn=>async(req,res,next)=>{
+    const handle=(fn,selectedPool=pool)=>async(req,res,next)=>{
       res.set('Cache-Control','private, no-store');
       try {
         const actor={userId:req.user.id,country:req.buyerCountry,mode};
-        const data=await fn(pool,actor,req.params.id,req.body);
+        const data=await fn(selectedPool,actor,req.params.id,req.body);
         return res.status(data?.replay===false?201:200).json({data});
       } catch (err) {
         if (err.constraint==='dock_denied') return res.status(404).json({code:'dock_denied'});
@@ -33,7 +41,13 @@ module.exports=function dockScheduling(pool,{includeGate=false}={}) {
     router.post(root+'/:id/board',handle(schedule.board));
     if (mode==='operator') {
       router.post(root+'/:id/floor',handle(schedule.floor));
-      if (includeGate===true) router.post(root+'/:id/arrival',handle(gate.recordArrival));
+      if (includeGate===true) {
+        router.post(root+'/:id/arrival',handle(gate.recordArrival));
+        if (composeOperations) {
+          router.post(root+'/:id/operation',handle(ops.recordOperation,operationWritePool));
+          router.post(root+'/:id/operation-summary',handle(ops.summary,operationReadPool));
+        }
+      }
     }
     router.post(root+'/:id/slots',handle(schedule.slots));
     router.post(root+'/:id/commands',handle(schedule.execute));

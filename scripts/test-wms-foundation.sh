@@ -4,22 +4,28 @@ set -euo pipefail
 cd "$(dirname "$0")/../server"
 dir=$(mktemp -d /tmp/oxsteed-wms.XXXXXXXX)
 trap 'if [[ -s "$dir/data/postmaster.pid" ]]; then pg_ctl -D "$dir/data" -m fast -w stop >/dev/null || exit 1; fi; rm -rf -- "$dir"' EXIT
-unset PGHOST PGHOSTADDR PGPORT PGUSER PGDATABASE PGOPTIONS PGSERVICE PGSERVICEFILE DATABASE_URL DOCK_TEST_NATIVE DOCK_TEST_GATE
+unset PGHOST PGHOSTADDR PGPORT PGUSER PGDATABASE PGOPTIONS PGSERVICE PGSERVICEFILE DATABASE_URL DOCK_TEST_NATIVE DOCK_TEST_GATE DOCK_TEST_OPERATIONS
 initdb --no-sync -E UTF8 --locale=C -D "$dir/data" -A trust -U synthetic >/dev/null
 pg_ctl -D "$dir/data" -o "-k $dir -c listen_addresses='' -c shared_buffers=16MB -c jit=off" -l "$dir/log" -w start >/dev/null
 psql -X -q -v ON_ERROR_STOP=1 -h "$dir" -U synthetic -d postgres \
   -f staging/wms/synthetic-base.sql -f staging/wms/physical-custody.sql -f staging/wms/floor-flows.sql -f staging/wms/outbound.sql
 case "${1:-}" in
   --outbound) suite=scripts/wmsOutbound.test.cjs ;;
-  --dock|--dock-gate)
+  --dock|--dock-gate|--dock-operations)
     psql -X -q -v ON_ERROR_STOP=1 -h "$dir" -U synthetic -d postgres \
       -f staging/wms/synthetic-client.sql -f staging/wms/client-billing.sql -f staging/wms/integrations.sql \
       -f staging/wms/schema-owner.sql -f staging/dock-yard/scheduling.sql
     export DOCK_TEST_NATIVE=1
-    if [[ "$1" == --dock-gate ]]; then
+    if [[ "$1" == --dock-gate || "$1" == --dock-operations ]]; then
       psql -X -q -v ON_ERROR_STOP=1 -h "$dir" -U synthetic -d postgres -f staging/dock-yard/gate.sql
       export DOCK_TEST_GATE=1
-      suite=scripts/dockGate.test.cjs
+      if [[ "$1" == --dock-operations ]]; then
+        psql -X -q -v ON_ERROR_STOP=1 -h "$dir" -U synthetic -d postgres -f staging/dock-yard/operations.sql
+        export DOCK_TEST_OPERATIONS=1
+        suite=scripts/dockOperations.test.cjs
+      else
+        suite=scripts/dockGate.test.cjs
+      fi
     else
       suite=scripts/dockScheduling.test.cjs
     fi ;;
@@ -33,6 +39,6 @@ case "${1:-}" in
       -f staging/wms/synthetic-client.sql -f staging/wms/client-billing.sql -f staging/wms/schema-owner.sql
     suite=scripts/wmsClient.test.cjs ;;
   "") suite=scripts/wmsFoundation.test.cjs ;;
-  *) echo "usage: $0 [--outbound|--client|--integrations|--dock|--dock-gate]" >&2; exit 2 ;;
+  *) echo "usage: $0 [--outbound|--client|--integrations|--dock|--dock-gate|--dock-operations]" >&2; exit 2 ;;
 esac
 NODE_ENV=test WMS_TEST_SOCKET="$dir" node --test "$suite"

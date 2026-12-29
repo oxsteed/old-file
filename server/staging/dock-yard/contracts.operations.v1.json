@@ -1,0 +1,100 @@
+{
+  "version": 1,
+  "phase": "3-staff-attested-door-operation",
+  "compositionOptions": {
+    "includeGate": false,
+    "includeOperations": false
+  },
+  "command": {
+    "method": "POST",
+    "path": "/operator/:grantId/operation",
+    "bodyKeys": [
+      "requestId",
+      "appointmentId",
+      "arrivalId",
+      "expected",
+      "stage",
+      "door"
+    ]
+  },
+  "read": {
+    "method": "POST",
+    "path": "/operator/:grantId/operation-summary",
+    "bodyKeys": [
+      "appointmentId"
+    ]
+  },
+  "requires": [
+    "warehouse.manage",
+    "active_operator_dock_grant",
+    "active_wms_assignment",
+    "active_explicit_gate_entitlement",
+    "explicit_can_operate",
+    "country_on_file",
+    "not_impersonated"
+  ],
+  "commandRequires": [
+    "immutable_arrival",
+    "exact_booked_placement",
+    "explicit_matching_physical_door"
+  ],
+  "operationPermissionDefault": false,
+  "eventLedger": "dock_operational_events",
+  "doorClaimProjection": "dock_door_claims",
+  "transitionOrder": [
+    "arrived",
+    "door_assigned",
+    "at_door",
+    "in_progress",
+    "completed",
+    "departed"
+  ],
+  "explicitDoorAssignmentRequired": true,
+  "doorClaimStartsAt": "door_assigned",
+  "doorClaimReleasedOnlyAt": "departed",
+  "physicalPresenceEvidenceStartsAt": "at_door",
+  "allowAlternativeDoorOrYardSpot": false,
+  "allowAutomaticExpiry": false,
+  "idempotencyKey": [
+    "grant_id",
+    "request_id"
+  ],
+  "uniqueStage": [
+    "arrival_id",
+    "stage"
+  ],
+  "optimisticChecks": [
+    "appointmentId",
+    "arrivalId",
+    "expected"
+  ],
+  "clock": "database observed time, monotonic nondecreasing within the chain",
+  "evidence": "staff_attested",
+  "metrics": {
+    "arrivalOffsetSeconds": "signed exact observed arrival minus booked start; null before arrival",
+    "dwellSeconds": "exact observed departure minus arrival; null before departure",
+    "serviceSeconds": "exact observed completion minus service start; null before completion",
+    "onTime": null
+  },
+  "allowDriverDataOrQrCredentials": false,
+  "allowBOLSignature": false,
+  "allowOperationalCorrection": false,
+  "allowNotifications": false,
+  "allowStockMutation": false,
+  "allowPORelease": false,
+  "allowShipmentMutation": false,
+  "allowBilling": false,
+  "mountRoutes": false,
+  "runtimeReadiness": {
+    "requiresDistinctVerifiedPools": true,
+    "requiresMatchingDatabaseIdentity": true,
+    "requiresSessionLoginIdentity": true,
+    "readExecuteOnly": "public.dock_operation_summary(uuid,text,text,uuid,uuid)",
+    "writeExecuteOnly": "public.dock_record_operation(uuid,text,text,uuid,uuid,uuid,uuid,uuid,text,text)",
+    "noDirectDomainTableColumnSequencePrivileges": true,
+    "noOwnerMembershipOrBroadRole": true,
+    "recheckEffectiveAclEachTransaction": true,
+    "invalidateOnFailedProof": true,
+    "sourcePrerequisite": "review wms_destinations(uuid,uuid,text,boolean) PUBLIC EXECUTE and preserve intended WMS operator grant before any ACL change; disposable rehearsal only"
+  }
+}
