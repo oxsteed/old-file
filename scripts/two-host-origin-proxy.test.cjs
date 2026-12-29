@@ -34,3 +34,20 @@ test('real TCP connections switch only for new sessions; rollback and broken poi
   assert.deepEqual(proxy.connectionCounts(),{[old]:2,[next]:2});
  }finally{for(const x of [a,b,c,d])x?.destroy();await proxy.close();for(const s of originSockets)s.destroy();await Promise.all([one,two].map(s=>new Promise(r=>s.close(r))));}
 });
+test('HTTP keepalive repeats old revision until per-origin drain; fresh probe and reconnect see new revision',async()=>{
+ const http=require('node:http');const make=label=>http.createServer((req,res)=>res.end(label));
+ const first=make('old'),second=make('new');const p1=await listen(first),p2=await listen(second);
+ let pointer=old;const proxy=createOriginProxy({origin:'cloud',read:()=>pointer,connect:host=>net.createConnection({host:'127.0.0.1',port:host===old?p1:p2})});
+ const port=await listen(proxy.server);const agent=new http.Agent({keepAlive:true,maxSockets:1});
+ const check=a=>new Promise((resolve,reject)=>{http.get({host:'127.0.0.1',port,path:'/ready',agent:a},r=>{let s='';r.on('data',c=>s+=c);r.on('end',()=>resolve(s));}).on('error',reject);});
+ try{
+  assert.equal(await check(agent),'old');pointer=next;
+  assert.equal(await check(false),'new','new private connection proves new pointer before draining');
+  assert.equal(await check(agent),'old','existing tunnel connection is still on old revision');
+  await new Promise(resolve=>first.close(resolve));
+  // A request racing the idle socket close can see one reset; the controller
+  // retries read-only readiness, never a customer mutation.
+  let observed;for(let i=0;i<5;i++){try{observed=await check(agent);break;}catch(e){if(e.code!=='ECONNRESET')throw e;}}
+  assert.equal(observed,'new','the pooled tunnel reconnects after graceful old-server drain');
+ }finally{agent.destroy();await proxy.close();first.closeAllConnections();second.closeAllConnections();await Promise.all([first,second].map(s=>new Promise(r=>s.close(r))));}
+});

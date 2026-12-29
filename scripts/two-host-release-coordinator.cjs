@@ -95,14 +95,17 @@ async function runRelease(plan,{state,ops,clock=()=>new Date().toISOString()}){
    await fresh();requireBase(await ops.liveReadiness(),plan.base);
    promotionStarted=true;
    // Each switch is compare-and-set to the exact previously served target.
+   // A tunnel connection established before pointer CAS can keep reaching
+   // the old web until that web drains. Each drain checks the new private
+   // route first and leaves the other serving origin and sole worker intact.
+   // Do not require the public probe to advance on a pooled TCP connection
+   // before draining the old web on that host.
    await step('switch_cloud',()=>ops.switchOrigin('cloud',plan.base,build));
+   await step('drain_cloud',()=>ops.drainPreviousWeb('cloud',plan.base,build));
    if(await step('verify_cloud',()=>ops.verifyOrigin('cloud',build,plan.base))!==true)refuse('cloud_origin_unready');
    await step('switch_mac',()=>ops.switchOrigin('mac',plan.base,build));
+   await step('drain_mac',()=>ops.drainPreviousWeb('mac',plan.base,build));
    if(await step('verify_mac',()=>ops.verifyOrigin('mac',build,plan.base))!==true)refuse('mac_origin_unready');
-   // Stop/drain superseded web containers while their original worker still
-   // owns the lease. A Cloudflare keepalive established before pointer CAS
-   // must reconnect to the new origin rather than outlive its worker.
-   await step('drain_previous_webs',()=>ops.drainPreviousWebs(plan.base,build));
    if(await step('verify_new_webs',()=>ops.verifyNewWebs(build,plan.base))!==true)refuse('new_webs_unready_after_drain');
    await step('worker_handoff',()=>ops.handoffWorker(plan.base,build));
    const next={sha:build.sha,digest:build.digest,schema:plan.base.schema};
