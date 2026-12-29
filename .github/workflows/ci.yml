@@ -213,6 +213,10 @@ jobs:
           test "${#files[@]}" -gt 0
           node --test "${files[@]}"
 
+      - name: S10 Station counter accessibility evidence (source only)
+        if: matrix.shard == 1
+        run: node --test server/staging/station-counter-accessibility/counter.browser.cjs
+
   client-pwa-matrix:
     name: PWA installed-mode recovery matrix
     needs: client-build
@@ -515,6 +519,42 @@ jobs:
         working-directory: server
         run: npm ci
 
+      - name: Synthetic keyring continuity, owner bridge and maintenance proofs (source-only)
+        run: |
+          # Real age roundtrip with disposable test identity only. Provision
+          # Ubuntu 24.04's signed distro package explicitly, never in tests.
+          if [ ! -x /usr/bin/age ] || [ ! -x /usr/bin/age-keygen ]; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends age
+          fi
+          command -v age >/dev/null
+          command -v age-keygen >/dev/null
+          # The reviewed owner adapter pins the Mac binary path; exercise
+          # exactly that path with signed distro binaries in this disposable
+          # Ubuntu runner, refusing any unexpected existing file or link.
+          sudo install -d -m 0755 -o root -g root /opt/homebrew/bin
+          for tool in age age-keygen; do
+            distro="/usr/bin/$tool"
+            target="/opt/homebrew/bin/$tool"
+            test -x "$distro"
+            if [ -e "$target" ] || [ -L "$target" ]; then
+              test "$(readlink -f "$target")" = "$(readlink -f "$distro")"
+            else
+              sudo ln -s "$distro" "$target"
+            fi
+          done
+          env -i PATH="$PATH" NODE_ENV=test node --test \
+            server/scripts/bootstrap-keyring-continuity.test.cjs \
+            server/scripts/offline-snapshot-key-continuity.test.cjs \
+            server/scripts/atomic-bootstrap-wrap-owner.test.cjs \
+            server/scripts/atomic-bootstrap-wrap-private-bridge.test.cjs \
+            server/scripts/atomic-bootstrap-wrap-local-attestation.test.cjs \
+            server/scripts/owner-wrap-trusted-adapter.test.cjs \
+            scripts/two-host-keyring-maintenance.test.cjs \
+            scripts/two-host-keyring-role-attestation.test.cjs \
+            scripts/two-host-release-coordinator.test.cjs \
+            scripts/two-host-auto-release.test.cjs
+
       - name: Native PostgreSQL invoice state and race regression
         run: |
           # Use a separate socket-only cluster, not the shared service or any application DB.
@@ -542,13 +582,22 @@ jobs:
 
       - name: WMS native custody, dispatch, 3PL, integration and Dock regression
         run: |
+          set -euo pipefail
           if [ ! -x /usr/lib/postgresql/16/bin/initdb ]; then
             sudo apt-get update
             sudo apt-get install -y postgresql-16
           fi
           export PATH="/usr/lib/postgresql/16/bin:$PATH"
           npm ci --prefix client
-          node --test server/scripts/wmsMigrationContract.test.cjs
+          node --test server/scripts/wmsMigrationContract.test.cjs \
+            server/scripts/wmsOutboundContract.test.cjs \
+            server/scripts/wmsClientContract.test.cjs \
+            server/scripts/wmsStagedCustodyIsolation.test.cjs
+          # Source-only Hub custody proof. Each harness is fail-closed and
+          # creates its own socket-only disposable cluster (not a service DB).
+          bash server/scripts/test-wms-capacity-reservations.sh
+          bash server/scripts/test-wms-canonical-capacity-evidence.sh
+          bash server/scripts/test-wms-assembly-qa-evidence.sh
           bash scripts/test-wms-foundation.sh
           bash scripts/test-wms-foundation.sh --outbound
           bash scripts/test-wms-foundation.sh --client
@@ -557,6 +606,55 @@ jobs:
           bash scripts/test-wms-foundation.sh --dock-gate
           bash scripts/test-wms-foundation.sh --dock-operations
           bash server/scripts/test-wms-audit-trigger-fences.sh
+
+      - name: Staffed Station native evidence (source only)
+        run: |
+          set -euo pipefail
+          export PATH="/usr/lib/postgresql/16/bin:$PATH"
+          # No runtime import or migration reference to the staged evidence slice.
+          if git grep -n -E 'staffed-station|staffed_station\.' -- server ':!server/staging' ':!server/scripts' ':!server/__tests__'; then
+            echo "Unexpected runtime or migration reference to staged Station evidence"
+            exit 1
+          else
+            test "$?" -eq 1
+          fi
+          bash server/staging/staffed-station/test.sh
+
+      - name: Parcel depot native evidence (source only)
+        run: |
+          set -euo pipefail
+          export PATH="/usr/lib/postgresql/16/bin:$PATH"
+          if git grep -n -E 'parcel-depot|depot_proof\.' -- server ':!server/staging' ':!server/scripts' ':!server/__tests__'; then
+            echo "Unexpected runtime or migration reference to staged depot evidence"
+            exit 1
+          else
+            test "$?" -eq 1
+          fi
+          bash server/staging/parcel-depot/test.sh
+
+      - name: Parcel movement native evidence (source only)
+        run: |
+          set -euo pipefail
+          export PATH="/usr/lib/postgresql/16/bin:$PATH"
+          if git grep -n -E 'parcel-movement|movement_proof\.' -- server ':!server/staging' ':!server/scripts' ':!server/__tests__'; then
+            echo "Unexpected runtime or migration reference to staged movement evidence"
+            exit 1
+          else
+            test "$?" -eq 1
+          fi
+          bash server/staging/parcel-movement/test.sh
+
+      - name: Parcel local pickup native evidence (source only)
+        run: |
+          set -euo pipefail
+          export PATH="/usr/lib/postgresql/16/bin:$PATH"
+          if git grep -n -E 'parcel-local-pickup|local_pickup_proof\.' -- server ':!server/staging' ':!server/scripts' ':!server/__tests__'; then
+            echo "Unexpected runtime or migration reference to staged local pickup evidence"
+            exit 1
+          else
+            test "$?" -eq 1
+          fi
+          bash server/staging/parcel-local-pickup/test.sh
 
       - name: Restaurant LAN outage and printer recovery
         run: node --test scripts/restaurant-store-hub.test.cjs scripts/restaurant-store-hub.browser.test.cjs

@@ -23806,6 +23806,14 @@
       "on_hand_lpn_day": "Containers on hand at day end (UTC)"
     },
     "custody": {
+      "runtimePending": "Warehouse service is not available yet. Ask your administrator to verify its setup, then retry.",
+      "setupStatus": "Receiving setup at last authorized read",
+      "setupReadOnly": "These are configuration records, not permission to receive, release or ship physical stock.",
+      "setupPolicyVersion": "Workflow policy version",
+      "setupNotConfigured": "Not configured",
+      "setupReceivingBins": "Receiving bins configured",
+      "setupOpenNotices": "Open inbound notices",
+      "setupIncomplete": "Receiving setup is incomplete. Authorized configuration tools remain available.",
       "title": "Warehouse custody",
       "subtitle": "Physical storage only. Purchase orders and parcels stay in their own workflows.",
       "open": "Open inventory",
@@ -59285,6 +59293,7 @@
     "subtitle": "Send it home. Track it. They pick it up with their ID and code.",
     "noCash": "Drivers never carry cash. Pay in OxSteed Credit or prepaid, never cash at the door.",
     "assisted": "Assisted mode, read aloud",
+    "voiceNoCreole": "This device has no Haitian Creole voice. The written instructions remain on screen.",
     "error": "Something went wrong. Try again.",
     "success": "Done.",
     "sendTitle": "Send a parcel",

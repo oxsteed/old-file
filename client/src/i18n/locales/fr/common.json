@@ -3631,6 +3631,14 @@
       "on_hand_lpn_day": "Conteneurs présents en fin de journée (UTC)"
     },
     "custody": {
+      "runtimePending": "Le service d’entrepôt n’est pas encore disponible. Demandez à votre administrateur de vérifier sa configuration, puis réessayez.",
+      "setupStatus": "Configuration de réception lors de la dernière consultation autorisée",
+      "setupReadOnly": "Il s’agit de données de configuration, et non d’une autorisation de réceptionner, libérer ou expédier des stocks physiques.",
+      "setupPolicyVersion": "Version de la procédure",
+      "setupNotConfigured": "Non configurée",
+      "setupReceivingBins": "Emplacements de réception configurés",
+      "setupOpenNotices": "Avis de réception ouverts",
+      "setupIncomplete": "La configuration de réception est incomplète. Les outils de configuration autorisés restent disponibles.",
       "title": "Garde des marchandises",
       "subtitle": "Stockage physique uniquement. Les achats et les colis gardent leurs propres circuits.",
       "open": "Ouvrir le stock",
@@ -8791,6 +8799,7 @@
     }
   },
   "oxsteedParcels": {
+    "voiceNoCreole": "Cet appareil ne dispose pas de voix en créole haïtien. Les instructions écrites restent affichées à l’écran.",
     "referenceTitle": "Fiche de suivi OxSteed Station",
     "printReference": "Imprimer la fiche de suivi",
     "referenceHelp": "Cette fiche sert à retrouver le colis. Elle n’autorise pas son retrait. Le destinataire doit se connecter sur un appareil de confiance et obtenir un code de retrait distinct.",

@@ -1419,15 +1419,15 @@
     "contactHint": false,
     "wildcardHint": true
   },
-  "security/bearerTokens.js": {
-    "status": "not-contact-reader",
-    "contactHint": true,
-    "wildcardHint": false
-  },
   "security/backgroundCandidateSuccessor.js": {
     "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": true
+  },
+  "security/bearerTokens.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": false
   },
   "security/businessEinSuccessor.js": {
     "status": "not-contact-reader",
@@ -2937,6 +2937,31 @@
   "services/websocketService.js": {
     "status": "staged",
     "contactHint": true,
+    "wildcardHint": false
+  },
+  "staging/staffed-station/continuityChecks.cjs": {
+    "status": "writer-or-audit-only",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "staging/staffed-station/desk.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "staging/staffed-station/desk.test.cjs": {
+    "status": "writer-or-audit-only",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "staging/wms/capacityCanonicalEvidence.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "staging/wms/fundedOrderCustodyEvidence.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
     "wildcardHint": false
   },
   "utils/disputeView.js": {
