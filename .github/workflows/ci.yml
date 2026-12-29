@@ -519,7 +519,7 @@ jobs:
         working-directory: server
         run: npm ci
 
-      - name: Synthetic bootstrap, offline and atomic owner continuity proof (source-only)
+      - name: Synthetic keyring continuity, owner bridge and maintenance proofs (source-only)
         run: |
           # Real age roundtrip with disposable test identity only. Provision
           # Ubuntu 24.04's signed distro package explicitly, never in tests.
@@ -532,7 +532,11 @@ jobs:
           env -i PATH="$PATH" NODE_ENV=test node --test \
             server/scripts/bootstrap-keyring-continuity.test.cjs \
             server/scripts/offline-snapshot-key-continuity.test.cjs \
-            server/scripts/atomic-bootstrap-wrap-owner.test.cjs
+            server/scripts/atomic-bootstrap-wrap-owner.test.cjs \
+            server/scripts/atomic-bootstrap-wrap-private-bridge.test.cjs \
+            scripts/two-host-keyring-maintenance.test.cjs \
+            scripts/two-host-release-coordinator.test.cjs \
+            scripts/two-host-auto-release.test.cjs
 
       - name: Native PostgreSQL invoice state and race regression
         run: |
