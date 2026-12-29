@@ -6,6 +6,7 @@ const { userContactRead: contactRead } = require('../security/userContactRead');
 const crypto = require('crypto');
 const pool = require('../db');
 const logger = require('../utils/logger');
+const AppError = require('../utils/appError');
 const socketService = require('../services/socketService');
 const guestProfileVerify = require('../services/guestProfileChatVerification');
 const {
@@ -89,6 +90,7 @@ async function postConversationMessage({
   isProfileChat,
   businessId = null,
   clientMessageId = null,
+  verifyShare = false,
   recipientIds = null,
 }) {
   const { messageRow, replayed } = await withTransaction(pool, async (client) => {
@@ -105,6 +107,12 @@ async function postConversationMessage({
       [conversationId, clientMessageId],
       );
       messageRow = replay.rows[0] ? primaryMessageEncryption.present(replay.rows[0], conversationId) : undefined;
+    }
+    // A partial retry shares the client ID namespace with ordinary sends.
+    // Never link a different sender's message or an unrelated body as proof.
+    if (verifyShare && replayed && (!messageRow || messageRow.deleted_at
+        || String(messageRow.sender_id) !== String(senderId) || messageRow.content !== content)) {
+      throw new AppError('Quote message does not match this request', 409, 'quote_message_mismatch');
     }
     if (!messageRow) throw new Error('Failed to create quote chat message');
     if (!replayed) {
@@ -158,6 +166,7 @@ async function postGuestMessage({
   helperId,
   senderType = 'helper',
   clientMessageId = null,
+  verifyShare = false,
 }) {
   const { rows } = await guestMessageEncryption.insertGuestMessage(pool, 'artifact', [guestSessionId, senderType, senderName, content, clientMessageId]);
   let msg = rows[0];
@@ -171,6 +180,9 @@ async function postGuestMessage({
     );
     msg = guestMessageEncryption.presentRows(replay.rows, guestMessageEncryption.ARTIFACT_FIELDS,
       guestSessionId, guestMessageEncryption.READ_GUEST_PROFILE_MESSAGES)[0];
+  }
+  if (verifyShare && replayed && (!msg || msg.sender_type !== senderType || msg.message !== content)) {
+    throw new AppError('Quote message does not match this request', 409, 'quote_message_mismatch');
   }
   if (!msg) throw new Error('Failed to create guest quote message');
   if (replayed) return msg;
@@ -529,6 +541,7 @@ exports.shareQuote = async (req, res, next) => {
         isProfileChat: !conv?.job_id,
         businessId,
         clientMessageId: clientRequestId,
+        verifyShare: true,
         recipientIds: [conv.customer_id, conv.helper_id],
       });
     } else if (guestSessionId) {
@@ -538,6 +551,7 @@ exports.shareQuote = async (req, res, next) => {
         content,
         helperId: access.helperId || helperId,
         clientMessageId: clientRequestId,
+        verifyShare: true,
       });
     }
 
@@ -562,6 +576,15 @@ exports.shareQuote = async (req, res, next) => {
         ],
       );
       shareCreated = shareRows.length > 0;
+      if (!shareCreated && clientRequestId) {
+        const { rows: [winner] } = await pool.query(
+          `SELECT quote_kind, quote_id, conversation_id, guest_session_id, message_id
+             FROM chat_quote_shares WHERE shared_by = $1 AND client_request_id = $2`,
+          [userId, clientRequestId],
+        );
+        if (!winner || !matchesDestination(winner) || winner.quote_kind !== kind
+            || !same(winner.quote_id, quote.id) || !same(winner.message_id, message?.id)) return conflict();
+      }
     } catch (e) {
       if (clientRequestId) throw e;
       logger.warn('[chatQuotes] share audit insert failed', { error: e.message });

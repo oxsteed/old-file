@@ -239,3 +239,43 @@ test.each([{ conversation_id: 'other' }, { guest_session_id: 'g1' }, { client_us
     expect(res.status).toBe(409);
     expect(mockQuery).toHaveBeenCalledTimes(3);
   });
+
+test.each([
+  ['different sender', false, { sender_id: 'customer-1' }, 409],
+  ['unrelated text', false, { content: 'ordinary message' }, 409],
+  ['deleted message', false, { deleted_at: '2026-12-29' }, 409],
+  ['guest reply', true, { sender_type: 'guest' }, 409],
+  ['another guest quote', true, { message: 'Quote\n[quote:q2]' }, 409],
+  ['matching guest message', true, {}, 201],
+  ['matching registered message', false, {}, 201],
+])('partial share with a prior message: %s', async (_, guest, changes, expected) => {
+  const destination = guest ? { guest_session_id: 'g1' } : { conversation_id: thread.id };
+  const quote = { ...destination, id: 'q1', helper_id: 'provider-1', status: 'sent', token: 'fixture' };
+  const text = 'Quote\n[quote:q1]';
+  const prior = guest ? { sender_type: 'helper', message: text } : { sender_id: 'provider-1', content: text };
+  mockQuery.mockResolvedValueOnce({ rows: [guest ? { id: 'g1', helper_id: 'provider-1' } : thread] })
+    .mockResolvedValueOnce({ rows: [] })
+    .mockResolvedValueOnce({ rows: [quote] })
+    .mockResolvedValueOnce({ rows: [quote] });
+  if (!guest) mockQuery.mockResolvedValueOnce({ rows: [thread] });
+  mockQuery.mockResolvedValueOnce({ rows: [] })
+    .mockResolvedValueOnce({ rows: [{ id: 'm1', ...prior, ...changes }] })
+    .mockResolvedValueOnce({ rows: [{ id: 'share1' }] });
+  const body = guest ? { ...requestBody, conversationId: null, guestSessionId: 'g1' } : requestBody;
+  const response = await request(buildApp()).post('/api/chat/quotes/share').send(body);
+  expect(response.status).toBe(expected);
+  expect(mockQuery.mock.calls.some(([sql]) => sql.includes('INSERT INTO chat_quote_shares'))).toBe(expected === 201);
+  expect(socketService.broadcastToConversation).not.toHaveBeenCalled();
+});
+
+test.each([['m1', 200], ['other', 409]])('verifies the concurrent share winner with message %s', async (messageId, expected) => {
+  const quote = { id: 'q1', helper_id: 'provider-1', conversation_id: thread.id, status: 'sent', token: 'fixture' };
+  const existing = { id: 'm1', sender_id: 'provider-1', content: 'Quote\n[quote:q1]' };
+  const winner = { conversation_id: thread.id, quote_kind: 'helper', quote_id: 'q1', message_id: messageId };
+  for (const row of [thread, null, quote, quote, thread, null, existing, null, winner]) {
+    mockQuery.mockResolvedValueOnce({ rows: row ? [row] : [] });
+  }
+  const response = await request(buildApp()).post('/api/chat/quotes/share').send(requestBody);
+  expect(response.status).toBe(expected);
+  expect(socketService.broadcastToConversation).not.toHaveBeenCalled();
+});
