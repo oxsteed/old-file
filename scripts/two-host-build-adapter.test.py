@@ -25,7 +25,7 @@ class AdapterTest(unittest.TestCase):
    p=actual(*a,**k);children.append(p);return p
   with patch.object(adapter.subprocess,"Popen",side_effect=capture):
    with self.assertRaises(adapter.BuildFailure) as e:
-    adapter.stream_archive([sys.executable,"-c","import time;time.sleep(30)"],["/does-not-exist-synthetic"],1)
+    adapter.stream_archive([sys.executable,"-c","import sys,time;sys.stdout.buffer.write(b'x');sys.stdout.buffer.flush();time.sleep(30)"],["/does-not-exist-synthetic"],1)
   self.assertEqual((e.exception.stage,e.exception.reason),("archive_ssh_start","startup_or_io"))
   self.assertEqual(len(children),1);self.assertIsNotNone(children[0].poll())
  def test_transport_exit_not_claimed_empty(self):
@@ -41,6 +41,30 @@ class AdapterTest(unittest.TestCase):
    start=time.monotonic()
    with self.assertRaises(adapter.BuildFailure) as e:self.invoke(producer,consumer,.2)
    self.assertEqual(e.exception.reason,"timeout");self.assertLess(time.monotonic()-start,6)
+ def test_local_git_startup_failure_never_spawns_receiver_and_sanitizes(self):
+  children=[];actual=subprocess.Popen
+  def capture(*a,**k):
+   p=actual(*a,**k);children.append(p);return p
+  with patch.object(adapter.subprocess,"Popen",side_effect=capture):
+   with self.assertRaises(adapter.BuildFailure) as e:
+    self.invoke("import sys;sys.stderr.write('fatal: not a git repository: /synthetic/private-path');sys.exit(128)","raise RuntimeError('receiver must not run')")
+  self.assertEqual(e.exception.reason,"git_repository")
+  self.assertEqual(len(children),1);self.assertEqual(children[0].returncode,128)
+  self.assertNotIn("private-path",str(e.exception.receipt()))
+ def test_stderr_categories_and_bounded_noisy_producer(self):
+  for text,reason in [
+   ("fatal: detected dubious ownership in repository","git_ownership"),
+   ("fatal: Permission denied /synthetic/private","git_permission"),
+   ("fatal: bad object synthetic","git_object"),
+   ("error: cannot fork","git_resource"),
+   ("fatal: no space left on device","git_io"),
+   ("error: broken pipe","git_pipe")]:
+   with self.assertRaises(adapter.BuildFailure) as e:self.invoke("import sys;sys.stderr.write("+repr(text)+");sys.exit(128)","raise RuntimeError('receiver must not run')")
+   self.assertEqual(e.exception.reason,reason)
+  # Stderr larger than a pipe must be drained before first archive bytes;
+  # memory retains only a fixed prefix and successful transfer is unaffected.
+  h=self.invoke("import sys;sys.stderr.write('x'*1000000);sys.stderr.flush();sys.stdout.buffer.write(b'valid')","import sys;sys.stdin.buffer.read()")
+  self.assertEqual(h,hashlib.sha256(b"valid").hexdigest())
  def test_stage_categories_hide_exception_content(self):
   with self.assertRaises(adapter.BuildFailure) as e:
    adapter.guarded("registry_publish",lambda: (_ for _ in ()).throw(ValueError("synthetic secret content")))

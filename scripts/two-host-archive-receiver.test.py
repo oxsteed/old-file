@@ -22,6 +22,11 @@ class ArchiveTransactionTest(unittest.TestCase):
   self.assertEqual([p.name for p in self.stage.iterdir()],["source.tar.gz"])
   self.assertEqual(self.stage.stat().st_mode&0o777,0o700)
   self.assertEqual((self.stage/"source.tar.gz").stat().st_mode&0o777,0o600)
+ def test_git_access_denial_before_first_byte_never_creates_stage(self):
+  with self.assertRaises(adapter.BuildFailure) as e:
+   self.stream("import sys;sys.stderr.write('fatal: not a git repository');sys.exit(128)")
+  self.assertEqual(e.exception.reason,"git_repository")
+  self.assertFalse(self.stage.exists())
  def test_remote_exit_after_stage_creation_no_build(self):
   command="import os,pathlib,sys; pathlib.Path.home().joinpath('builds','auto-'+sys.argv[1]).mkdir(mode=0o700);sys.exit(255)"
   with self.assertRaises(adapter.BuildFailure) as e:
