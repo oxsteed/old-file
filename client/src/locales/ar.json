@@ -61070,7 +61070,11 @@
         "critical": "حرج",
         "positive": "إيجابي",
         "negative": "سلبي"
-      }
+      },
+      "correctResult": "تصحيح النتيجة",
+      "corrected": "صُححت ×{{count}}",
+      "amendReason": "سبب التصحيح",
+      "previousResult": "سابقًا"
     },
     "reminders": {
       "dueTitle": "متابعات مستحقة",

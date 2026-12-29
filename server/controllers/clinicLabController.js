@@ -71,6 +71,13 @@ exports.resultLab = (req, res) => {
     req.params.clinicId, userId, req.params.orderId, req.body || {}));
 };
 
+exports.amendLabResult = (req, res) => {
+  const userId = requireUser(req, res);
+  if (!userId) return;
+  return handle(res, lab.amendLabResult(
+    req.params.clinicId, userId, req.params.orderId, req.body || {}));
+};
+
 exports.cancelLabOrder = (req, res) => {
   const userId = requireUser(req, res);
   if (!userId) return;

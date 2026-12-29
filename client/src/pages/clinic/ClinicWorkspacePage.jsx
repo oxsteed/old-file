@@ -11,6 +11,7 @@ import {
   bookAppointment,
   cancelAppointment,
   cancelLabOrder,
+  amendLabResult,
   cancelReminder,
   checkInVisit,
   collectSample,
@@ -816,6 +817,32 @@ export default function ClinicWorkspacePage() {
       });
       setResultForm({ orderId: '', resultValue: '', resultFlag: 'normal', notes: '' });
       refreshLab();
+    } catch (err) {
+      setLabError(err?.response?.data?.error || t('clinic.loadError'));
+    } finally {
+      setLabBusy(false);
+    }
+  };
+
+  const [amendForm, setAmendForm] = useState({ orderId: null, resultValue: '', resultFlag: 'normal', notes: '', reason: '' });
+
+  const submitAmend = async (event) => {
+    event.preventDefault();
+    if (!amendForm.orderId) return;
+    setLabBusy(true);
+    setLabError(null);
+    try {
+      await amendLabResult(clinicId, amendForm.orderId, {
+        resultValue: amendForm.resultValue,
+        resultFlag: amendForm.resultFlag,
+        notes: amendForm.notes,
+        reason: amendForm.reason,
+      });
+      setAmendForm({ orderId: null, resultValue: '', resultFlag: 'normal', notes: '', reason: '' });
+      if (activeVisit) {
+        const rows = await listVisitLabOrders(clinicId, activeVisit.id);
+        setVisitLabOrders(rows || []);
+      }
     } catch (err) {
       setLabError(err?.response?.data?.error || t('clinic.loadError'));
     } finally {
@@ -2025,7 +2052,7 @@ export default function ClinicWorkspacePage() {
                           ) : (
                             <ul className="clinic-rows">
                               {visitLabOrders.map((order) => (
-                                <li key={order.id} className="clinic-row">
+                                <li key={order.id} className="clinic-row clinic-row--wrap">
                                   <span className="clinic-row__main">
                                     <strong>{order.testName}</strong>
                                     <span className="clinic-muted">
@@ -2034,8 +2061,70 @@ export default function ClinicWorkspacePage() {
                                         ? `${order.resultValue} ${order.unitLabel || ''} (${t(`clinic.lab.flags.${order.resultFlag}`)})`
                                         : ''}
                                     </span>
+                                    {(order.amendments || []).map((amendment) => (
+                                      <span key={amendment.id} className="clinic-muted">
+                                        {t('clinic.lab.previousResult')}: {amendment.previousValue}
+                                        {amendment.previousFlag ? ` (${t(`clinic.lab.flags.${amendment.previousFlag}`)})` : ''}
+                                        {` · ${amendment.reason}`}
+                                      </span>
+                                    ))}
                                   </span>
                                   <span className="clinic-chip">{t(`clinic.lab.statuses.${order.status}`)}</span>
+                                  {(order.amendments || []).length ? (
+                                    <span className="clinic-chip clinic-chip--alert">
+                                      {t('clinic.lab.corrected', { count: order.amendments.length })}
+                                    </span>
+                                  ) : null}
+                                  {canLab && order.status === 'resulted' ? (
+                                    <button
+                                      type="button"
+                                      className="clinic-btn clinic-btn--quiet"
+                                      onClick={() => setAmendForm({
+                                        orderId: order.id,
+                                        resultValue: order.resultValue || '',
+                                        resultFlag: order.resultFlag || 'normal',
+                                        notes: order.resultNotes || '',
+                                        reason: '',
+                                      })}
+                                    >
+                                      {t('clinic.lab.correctResult')}
+                                    </button>
+                                  ) : null}
+                                  {amendForm.orderId === order.id ? (
+                                    <form className="clinic-form clinic-form--inline" onSubmit={submitAmend}>
+                                      <div className="clinic-form__grid">
+                                        <label>
+                                          <span>{t('clinic.lab.resultValue')}</span>
+                                          <input required value={amendForm.resultValue}
+                                            onChange={(e) => setAmendForm({ ...amendForm, resultValue: e.target.value })} />
+                                        </label>
+                                        <label>
+                                          <span>{t('clinic.lab.flag')}</span>
+                                          <select value={amendForm.resultFlag}
+                                            onChange={(e) => setAmendForm({ ...amendForm, resultFlag: e.target.value })}>
+                                            {RESULT_FLAGS.map((flag) => (
+                                              <option key={flag} value={flag}>{t(`clinic.lab.flags.${flag}`)}</option>
+                                            ))}
+                                          </select>
+                                        </label>
+                                        <label>
+                                          <span>{t('clinic.lab.notes')}</span>
+                                          <input value={amendForm.notes}
+                                            onChange={(e) => setAmendForm({ ...amendForm, notes: e.target.value })} />
+                                        </label>
+                                        <label>
+                                          <span>{t('clinic.lab.amendReason')}</span>
+                                          <input required value={amendForm.reason}
+                                            onChange={(e) => setAmendForm({ ...amendForm, reason: e.target.value })} />
+                                        </label>
+                                      </div>
+                                      <div className="clinic-form__actions">
+                                        <button type="submit" className="clinic-btn clinic-btn--primary" disabled={labBusy}>
+                                          {t('clinic.lab.correctResult')}
+                                        </button>
+                                      </div>
+                                    </form>
+                                  ) : null}
                                 </li>
                               ))}
                             </ul>

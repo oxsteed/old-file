@@ -78,6 +78,7 @@ describeDatabase('clinic service (real DB)', () => {
     await pool.query('DELETE FROM clinic_invoice_lines WHERE clinic_id = $1', [clinic.id]);
     await pool.query('DELETE FROM clinic_access_log WHERE clinic_id = $1', [clinic.id]);
     await pool.query('DELETE FROM clinic_reminders WHERE clinic_id = $1', [clinic.id]);
+    await pool.query('DELETE FROM clinic_lab_result_amendments WHERE clinic_id = $1', [clinic.id]);
     await pool.query('DELETE FROM clinic_lab_orders WHERE clinic_id = $1', [clinic.id]);
     await pool.query('DELETE FROM clinic_lab_tests WHERE clinic_id = $1', [clinic.id]);
     await pool.query('DELETE FROM clinic_invoices WHERE clinic_id = $1', [clinic.id]);
@@ -639,6 +640,35 @@ describeDatabase('clinic service (real DB)', () => {
     expect(cancelled.status).toBe('cancelled');
     await expect(lab.cancelLabOrder(clinic.id, users.lab.id, order.id))
       .rejects.toMatchObject({ status: 409 });
+
+    // Correcting a result (second review finding 3): the previous
+    // value is preserved with its reason, the new value lands, and a
+    // correction without a reason, from a non-lab role, or on an
+    // unresulted order is refused.
+    await expect(lab.amendLabResult(clinic.id, users.lab.id, order.id, {
+      resultValue: '9.8', resultFlag: 'low',
+    })).rejects.toMatchObject({ status: 400 });
+    await expect(lab.amendLabResult(clinic.id, users.cashier.id, order.id, {
+      resultValue: '9.8', resultFlag: 'low', reason: 'Transcription error',
+    })).rejects.toMatchObject({ status: 403 });
+    await expect(lab.amendLabResult(clinic.id, users.lab.id, order2.id, {
+      resultValue: '9.8', resultFlag: 'low', reason: 'Transcription error',
+    })).rejects.toMatchObject({ status: 409 });
+    const amended = await lab.amendLabResult(clinic.id, users.lab.id, order.id, {
+      resultValue: '9.8', resultFlag: 'low', reason: 'Transcription error',
+      notes: 'Anemia confirmed on repeat',
+    });
+    expect(amended.resultValue).toBe('9.8');
+    expect(amended.resultFlag).toBe('low');
+    expect(amended.resultNotes).toBe('Anemia confirmed on repeat');
+    expect(amended.amendments).toHaveLength(1);
+    expect(amended.amendments[0].previousValue).toBe('13.2');
+    expect(amended.amendments[0].previousFlag).toBe('normal');
+    expect(amended.amendments[0].previousNotes).toBe('No anemia');
+    expect(amended.amendments[0].reason).toBe('Transcription error');
+    const chartOrders = await lab.listVisitLabOrders(clinic.id, users.clinician.id, visit.id);
+    const chartOrder = chartOrders.find((o) => o.id === order.id);
+    expect(chartOrder.amendments).toHaveLength(1);
   });
 
   test('reminders: bookings write their own, due list decrypts, sent is one-way', async () => {

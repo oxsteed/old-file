@@ -800,6 +800,14 @@ const OVERRIDES = {
   // staff, not patient content.
   'public.clinic_access_log.actor_role': ['O1', 'plaintext-justified', 'The clinic role the staff member held when they opened the chart; one of the closed clinic role set.'],
   'public.clinic_access_log.action': ['O1', 'plaintext-justified', 'Closed access action enum (chart_open).'],
+  // Clinic lab result corrections (second review finding 3): each
+  // amendment preserves the superseded result. Value and flag mirror
+  // the live order columns they came from; the notes stay ciphertext,
+  // copied verbatim from the order and still bound to it.
+  'public.clinic_lab_result_amendments.previous_value': ['S3', 'plaintext-justified', 'Superseded structured lab result value, copied from clinic_lab_orders.result_value at correction time; retained plaintext by the same design as the live value. Named S3 personal.'],
+  'public.clinic_lab_result_amendments.previous_flag': ['O1', 'plaintext-justified', 'Superseded closed lab result flag enum, copied from clinic_lab_orders.result_flag at correction time.'],
+  'public.clinic_lab_result_amendments.previous_notes_encrypted': ['S2', 'encrypted', 'v2 envelope (purpose identity): superseded result interpretation notes JSON, copied verbatim from clinic_lab_orders.result_notes_encrypted; no plaintext copy exists.'],
+  'public.clinic_lab_result_amendments.reason': ['O1', 'plaintext-justified', 'Staff-entered reason for correcting a lab result (for example transcription error); operational audit text about the correction.'],
 };
 
 const O1_JUSTIFICATIONS = {

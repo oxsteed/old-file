@@ -71,6 +71,7 @@ router.post('/:clinicId/visits/:visitId/lab-orders', clinicLabController.orderLa
 router.get('/:clinicId/visits/:visitId/lab-orders', clinicLabController.listVisitLabOrders);
 router.post('/:clinicId/lab/orders/:orderId/collect', clinicLabController.collectSample);
 router.post('/:clinicId/lab/orders/:orderId/result', clinicLabController.resultLab);
+router.post('/:clinicId/lab/orders/:orderId/amend', clinicLabController.amendLabResult);
 router.post('/:clinicId/lab/orders/:orderId/cancel', clinicLabController.cancelLabOrder);
 
 router.post('/:clinicId/reminders', clinicReminderController.createReminder);

@@ -9,18 +9,18 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1752,
-   "columns": 21235,
+   "tables": 1753,
+   "columns": 21244,
    "jsonbColumns": 554,
    "byClass": {
-    "O1": 15196,
+    "O1": 15203,
     "S1": 340,
-    "S3": 4512,
-    "S2": 1187
+    "S3": 4513,
+    "S2": 1188
    },
    "byProtection": {
-    "plaintext-justified": 15198,
-    "encrypted": 143,
+    "plaintext-justified": 15206,
+    "encrypted": 144,
     "plaintext-debt": 5613,
     "hashed": 278,
     "never-stored": 3
@@ -29933,6 +29933,53 @@
     "O1",
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.clinic_lab_result_amendments": {
+   "amended_by_user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "clinic_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "lab_order_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "previous_flag": [
+    "O1",
+    "plaintext-justified",
+    "Superseded closed lab result flag enum, copied from clinic_lab_orders.result_flag at correction time."
+   ],
+   "previous_notes_encrypted": [
+    "S2",
+    "encrypted",
+    "v2 envelope (purpose identity): superseded result interpretation notes JSON, copied verbatim from clinic_lab_orders.result_notes_encrypted; no plaintext copy exists."
+   ],
+   "previous_value": [
+    "S3",
+    "plaintext-justified",
+    "Superseded structured lab result value, copied from clinic_lab_orders.result_value at correction time; retained plaintext by the same design as the live value. Named S3 personal."
+   ],
+   "reason": [
+    "O1",
+    "plaintext-justified",
+    "Staff-entered reason for correcting a lab result (for example transcription error); operational audit text about the correction."
    ]
   },
   "public.clinic_lab_tests": {

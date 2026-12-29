@@ -60912,7 +60912,11 @@
         "critical": "Crítico",
         "positive": "Positivo",
         "negative": "Negativo"
-      }
+      },
+      "correctResult": "Corregir resultado",
+      "corrected": "Corregido ×{{count}}",
+      "amendReason": "Motivo de la corrección",
+      "previousResult": "Anteriormente"
     },
     "reminders": {
       "dueTitle": "Seguimientos por hacer",

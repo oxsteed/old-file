@@ -95,6 +95,47 @@ async function listLabTests(clinicId, actorUserId) {
   return rows.map(labTestView);
 }
 
+function amendmentView(row) {
+  const notes = row.previous_notes_encrypted
+    ? decJson(row.previous_notes_encrypted, 'identity',
+      'clinic_lab_orders', 'result_notes_encrypted', row.lab_order_id) || {}
+    : {};
+  return {
+    id: row.id,
+    labOrderId: row.lab_order_id,
+    previousValue: row.previous_value,
+    previousFlag: row.previous_flag,
+    previousNotes: notes.notes || null,
+    reason: row.reason,
+    amendedByUserId: row.amended_by_user_id,
+    createdAt: row.created_at,
+  };
+}
+
+// Correction history rides along on every order read (second review
+// finding 3): a resulted value that was amended must never look like
+// an original entry, in the worklist, the chart, or anywhere else.
+async function attachAmendments(views) {
+  if (!views.length) return views;
+  const ids = views.map((view) => view.id);
+  const { rows } = await db.query(
+    `SELECT * FROM clinic_lab_result_amendments
+      WHERE lab_order_id = ANY($1::uuid[])
+      ORDER BY created_at ASC`,
+    [ids]
+  );
+  const byOrder = new Map();
+  for (const row of rows) {
+    const list = byOrder.get(row.lab_order_id) || [];
+    list.push(amendmentView(row));
+    byOrder.set(row.lab_order_id, list);
+  }
+  for (const view of views) {
+    view.amendments = byOrder.get(view.id) || [];
+  }
+  return views;
+}
+
 function labOrderView(row) {
   const notes = row.result_notes_encrypted
     ? decJson(row.result_notes_encrypted, 'identity',
@@ -119,6 +160,7 @@ function labOrderView(row) {
     collectedAt: row.collected_at,
     resultedAt: row.resulted_at,
     createdAt: row.created_at,
+    amendments: [],
   };
 }
 
@@ -171,7 +213,7 @@ async function listVisitLabOrders(clinicId, actorUserId, visitId) {
       ORDER BY o.created_at ASC`,
     [clinicId, visitId]
   );
-  return rows.map(labOrderView);
+  return attachAmendments(rows.map(labOrderView));
 }
 
 async function listLabWorklist(clinicId, actorUserId) {
@@ -184,7 +226,7 @@ async function listLabWorklist(clinicId, actorUserId) {
       ORDER BY (o.status = 'sample_collected') DESC, o.created_at ASC`,
     [clinicId]
   );
-  return rows.map(labOrderView);
+  return attachAmendments(rows.map(labOrderView));
 }
 
 async function transitionOrder(clinicId, actorUserId, orderId, fromStatus, update) {
@@ -206,7 +248,8 @@ async function transitionOrder(clinicId, actorUserId, orderId, fromStatus, updat
     const updated = await update(client, order);
     await client.query('COMMIT');
     const { rows: full } = await db.query(`${ORDER_SELECT} WHERE o.id = $1`, [updated.id]);
-    return labOrderView(full[0]);
+    const [view] = await attachAmendments([labOrderView(full[0])]);
+    return view;
   } catch (err) {
     await client.query('ROLLBACK');
     throw err;
@@ -293,7 +336,71 @@ async function cancelLabOrder(clinicId, actorUserId, orderId) {
     }
     await client.query('COMMIT');
     const { rows: full } = await db.query(`${ORDER_SELECT} WHERE o.id = $1`, [orderId]);
-    return labOrderView(full[0]);
+    const [view] = await attachAmendments([labOrderView(full[0])]);
+    return view;
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+// Correcting a resulted value (second review finding 3): the previous
+// result is preserved in clinic_lab_result_amendments with the reason
+// before the new value lands, so the chart always shows what the
+// result is now and what it was before each correction.
+async function amendLabResult(clinicId, actorUserId, orderId, input) {
+  assertUuid(clinicId, 'clinicId');
+  assertUuid(orderId, 'orderId');
+  await requireMembership(clinicId, actorUserId, LAB_ROLES);
+  const resultValue = String(input?.resultValue || '').trim();
+  if (!resultValue) throw new ClinicError(400, 'A corrected result value is required');
+  if (!RESULT_FLAGS.includes(input?.resultFlag)) {
+    throw new ClinicError(400, 'Unknown result flag');
+  }
+  const reason = input?.reason ? String(input.reason).trim() : null;
+  if (!reason) throw new ClinicError(400, 'A reason is required to correct a result');
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query(
+      `SELECT * FROM clinic_lab_orders
+        WHERE id = $1 AND clinic_id = $2 AND deleted_at IS NULL
+        FOR UPDATE`,
+      [orderId, clinicId]
+    );
+    const order = rows[0];
+    if (!order) throw new ClinicError(404, 'Lab order not found');
+    if (order.status !== 'resulted') {
+      throw new ClinicError(409, 'Only a resulted order can be corrected');
+    }
+    await client.query(
+      `INSERT INTO clinic_lab_result_amendments
+         (clinic_id, lab_order_id, previous_value, previous_flag,
+          previous_notes_encrypted, reason, amended_by_user_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [clinicId, orderId, order.result_value, order.result_flag,
+        order.result_notes_encrypted, reason, actorUserId]
+    );
+    const notesEncrypted = input?.notes !== undefined
+      ? (input.notes
+        ? encJson({ notes: String(input.notes).trim() }, 'identity',
+          'clinic_lab_orders', 'result_notes_encrypted', orderId)
+        : null)
+      : order.result_notes_encrypted;
+    await client.query(
+      `UPDATE clinic_lab_orders
+          SET result_value = $1, result_flag = $2,
+              result_notes_encrypted = $3, resulted_by_user_id = $4,
+              resulted_at = NOW(), updated_at = NOW()
+        WHERE id = $5`,
+      [resultValue, input.resultFlag, notesEncrypted, actorUserId, orderId]
+    );
+    await client.query('COMMIT');
+    const { rows: full } = await db.query(`${ORDER_SELECT} WHERE o.id = $1`, [orderId]);
+    const [view] = await attachAmendments([labOrderView(full[0])]);
+    return view;
   } catch (err) {
     await client.query('ROLLBACK');
     throw err;
@@ -312,5 +419,6 @@ module.exports = {
   listLabWorklist,
   collectSample,
   resultLab,
+  amendLabResult,
   cancelLabOrder,
 };

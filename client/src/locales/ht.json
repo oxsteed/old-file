@@ -60912,7 +60912,11 @@
         "critical": "Kritik",
         "positive": "Pozitif",
         "negative": "Negatif"
-      }
+      },
+      "correctResult": "Korije rezilta a",
+      "corrected": "Korije ×{{count}}",
+      "amendReason": "Rezon koreksyon an",
+      "previousResult": "Anvan"
     },
     "reminders": {
       "dueTitle": "Rapèl ki dwe fèt",
