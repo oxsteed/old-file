@@ -1,4 +1,17 @@
 {
+  "businessHub": {
+    "paymentReview": "Review payment",
+    "paymentSubmit": "Submit proof",
+    "paymentConfirm": "Confirm payment",
+    "paymentProofSubmitted": "Proof submitted. A second team member can now review it.",
+    "paymentProofLabel": "Payment proof",
+    "paymentBalance": "Already paid {{paid}} · Remaining {{remaining}}",
+    "paymentReceived": "Amount received ({{currency}})",
+    "paymentInvalidAmount": "Enter an amount above zero and up to {{remaining}}.",
+    "paymentPartial": "Partial payment recorded.",
+    "paymentReviewRefresh": "Reload the invoice to check its latest payment status before trying again.",
+    "invoiceMarkPaidMakerCheckerNote": "Submit payment proof for a different finance team member to review and confirm."
+  },
   "pricingPage": {
     "title": "Pricing",
     "heading": "Simple pricing. No hidden fees.",
