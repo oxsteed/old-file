@@ -276,6 +276,14 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack,
     else navigate('/helper/messages');
   };
 
+  const reconcileShare = (data) => {
+    const content = data.content || data.message.message || data.message.content;
+    if (!content) return void loadMessages();
+    setMessages(prev => appendGuestMessage(prev, {
+      ...data.message, sender_type: 'helper', message: content, content,
+    }));
+  };
+
   const sendReply = async (event) => {
     event?.preventDefault?.();
     const text = draft.trim();
@@ -742,15 +750,7 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack,
               guestSessionId={inquiryUuid}
               clientName={guestName}
               clientEmail={guestEmail}
-              onShared={(data) => {
-                const content = data.content || data.message.message || data.message.content;
-                if (content) {
-                  setMessages(prev => appendGuestMessage(prev, {
-                    ...data.message, sender_type: 'helper', message: content, content,
-                  }));
-                } else loadMessages();
-                setShowQuoteShare(false);
-              }}
+              onShared={reconcileShare}
             />
           )}
           {showPopShare && (
@@ -758,19 +758,7 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack,
               open={showPopShare}
               onClose={() => setShowPopShare(false)}
               guestSessionId={inquiryUuid}
-              onShared={(data) => {
-                if (data?.message) {
-                  setMessages((prev) => [...prev, {
-                    id: data.message.id || `pop-${Date.now()}`,
-                    sender_type: 'helper',
-                    sender_name: '',
-                    message: data.message.message || data.message.content,
-                    content: data.message.message || data.message.content,
-                    created_at: data.message.created_at || new Date().toISOString(),
-                  }]);
-                }
-                setShowPopShare(false);
-              }}
+              onShared={reconcileShare}
             />
           )}
           {showAgreementShare && (
@@ -778,19 +766,7 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack,
               open={showAgreementShare}
               onClose={() => setShowAgreementShare(false)}
               guestSessionId={inquiryUuid}
-              onShared={(data) => {
-                if (data?.message) {
-                  setMessages((prev) => [...prev, {
-                    id: data.message.id || `agr-${Date.now()}`,
-                    sender_type: 'helper',
-                    sender_name: '',
-                    message: data.message.message || data.message.content,
-                    content: data.message.message || data.message.content,
-                    created_at: data.message.created_at || new Date().toISOString(),
-                  }]);
-                }
-                setShowAgreementShare(false);
-              }}
+              onShared={reconcileShare}
             />
           )}
           {showIntakeShare && (
@@ -799,32 +775,7 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack,
               onClose={() => { setFollowUpIntakeId(null); setShowIntakeShare(false); }}
               guestSessionId={inquiryUuid}
               followUpFor={followUpIntakeId}
-              onShared={(data) => {
-                if (data?.intake) {
-                  const markerPayload = {
-                    id: data.intake.id,
-                    title: data.intake.title,
-                    description: data.intake.description,
-                    fields: data.intake.fields,
-                    status: data.intake.status,
-                  };
-                  if (followUpIntakeId) {
-                    markerPayload.responses = data.intake.responses || {};
-                    markerPayload.followUp = true;
-                  }
-                  const marker = `[[OXS_CLIENT_INTAKE]]${JSON.stringify(markerPayload)}`;
-                  setMessages((prev) => [...prev, {
-                    id: data.messageId || `intake-${Date.now()}`,
-                    sender_type: 'helper',
-                    sender_name: '',
-                    message: marker,
-                    content: marker,
-                    created_at: new Date().toISOString(),
-                  }]);
-                }
-                setFollowUpIntakeId(null);
-                setShowIntakeShare(false);
-              }}
+              onShared={() => { void loadMessages(); }}
             />
           )}
           <form className="messages-composer messages-guest-composer" onSubmit={sendReply} data-track="ui.ad1a37c5b3.10">

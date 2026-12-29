@@ -22,6 +22,7 @@ export default function PaymentRequestSharePanel({
   const [memo, setMemo] = useState('');
   const [sharing, setSharing] = useState(false);
   const [error, setError] = useState(null);
+  const amountInput = useRef(null);
   const submitting = useRef(false);
   const pendingRequestIdRef = useRef(null);
 
@@ -33,16 +34,17 @@ export default function PaymentRequestSharePanel({
 
   const share = async () => {
     if (submitting.current) return;
+    const amountCents = Math.round(Number(amount) * 100);
+    if (!/^\d+(?:\.\d{1,2})?$/.test(amount) || !Number.isSafeInteger(amountCents) || amountCents <= 0) {
+      setError(t('messages.paymentRequestShare.amountRequired'));
+      amountInput.current?.focus();
+      amountInput.current?.scrollIntoView({ block: 'nearest' });
+      return;
+    }
     submitting.current = true;
     setSharing(true);
     setError(null);
     try {
-      const amountCents = Math.round(Number(amount) * 100);
-      if (!Number.isFinite(amountCents) || amountCents <= 0) {
-        setError(t('messages.paymentRequestShare.amountRequired'));
-        setSharing(false);
-        return;
-      }
       const payload = {
         conversationId: conversationId || undefined,
         guestSessionId: guestSessionId || undefined,
@@ -98,7 +100,7 @@ export default function PaymentRequestSharePanel({
         <label>
           {t('messages.paymentRequestShare.amount')}
           <input disabled={sharing}
-            type="number"
+            ref={amountInput} type="number"
             min="0"
             step="0.01"
             value={amount}
@@ -114,7 +116,7 @@ export default function PaymentRequestSharePanel({
             maxLength={500}
           />
         </label>
-        {error ? <p className="artifact-error">{error}</p> : null}
+        {error ? <p className="artifact-error" role="alert">{error}</p> : null}
       </div>
       <div className="messenger-share-panel-foot">
         <button type="button" className="artifact-btn primary" disabled={sharing} onClick={share} data-track-private>

@@ -14,7 +14,7 @@ before(async () => {
   const modules = [...new Set(routes.map(m => m[2]))];
   const files = await build({
     entryPoints: [path.join(__dirname, 'messagingAudit.fixture.jsx')], bundle: true, write: false, outdir: 'unused',
-    minify: true, jsx: 'automatic', define: { 'process.env.NODE_ENV': '"production"', 'import.meta.env': '{}' },
+    preserveSymlinks: true, minify: true, jsx: 'automatic', define: { 'process.env.NODE_ENV': '"production"', 'import.meta.env': '{}' },
     mainFields: ['browser', 'main', 'module'], loader: { '.js': 'jsx' }, logLevel: 'silent',
     plugins: [{ name: 'synthetic', setup(b) {
       b.onLoad({ filter: /locales\/(en|ar)\.json$/ }, args => {
@@ -370,4 +370,119 @@ test('reconnect fills a history gap without dropping a newer socket message or o
   });
   await page.locator('#msg-posted').waitFor();
   assert.equal(await queued.count(), 1);
+});
+
+async function showProof(page, verified) {
+  await page.locator(quoteButton).waitFor();
+  await page.evaluate(verified => {
+    const get = api.get;
+    api.get = async (url, options) => {
+      if (url === '/chat/pop/receipt') {
+        if (!verified) throw new Error('Unavailable');
+        return { data: { id: 'receipt', conversation_id: 'one', status: 'partially_refunded',
+          amount_cents: 1200, refunded_amount_cents: 200, payment_method: 'oxsteed_credit', credit_refundable: true } };
+      }
+      return get(url, options);
+    };
+    window.refunds = [];
+    const post = api.post;
+    api.post = async (url, body) => {
+      if (!url.endsWith('/refund')) return post(url, body);
+      refunds.push({ url, ...body });
+      if (window.returnReceipt) return { data: { refund: {
+        id: 'posted', refundTxnId: 'posted-txn', status: 'posted', conversationId: 'one',
+        popId: 'receipt', amountCents: 1000, currency: 'USD',
+      } } };
+      return { data: {} };
+    };
+    receive('message:new', { conversationId: 'one', message: {
+      id: 'proof', sender_id: 'customer', content: '[pop:receipt|confirmed|1200|oxsteed_credit|none||none|none]',
+      created_at: new Date().toISOString(),
+    } });
+  }, verified);
+  await page.locator('.pop-card .artifact-card-actions').waitFor({ state: 'attached' });
+}
+test('a proof marker alone does not authorize a refund', async t => {
+  const page = await open(t, '/helper/messages/one', 375, 667);
+  await showProof(page, false);
+  assert.equal(await page.locator('.pop-card button').count(), 0);
+});
+test('partial refund requires a posted receipt and retries only once per click with the original key', async t => {
+  const page = await open(t, '/helper/messages/one', 375, 667);
+  await showProof(page, true);
+  await page.locator('.pop-card button').click();
+  assert.equal(await page.locator('dialog input').inputValue(), '10.00');
+  await page.locator('dialog textarea').fill('Fixture reason');
+  const submit = page.locator('dialog button[type=submit]');
+  await submit.click();
+  await page.locator('dialog [role=alert]').waitFor();
+  await submit.click();
+  const results = await page.evaluate(() => refunds);
+  assert.equal(results.length, 2);
+  assert.equal(results[0].url, '/chat/payments/by-pop/refund');
+  assert.ok(results[0].idempotencyKey);
+  assert.equal(results[0].idempotencyKey, results[1].idempotencyKey);
+  assert.equal(results[0].amountCents, 1000);
+  await page.evaluate(() => { window.returnReceipt = true; });
+  await submit.click();
+  await page.locator('dialog.credit-refund-panel, dialog .credit-refund-panel').waitFor({ state: 'detached' });
+  assert.equal(await page.evaluate(() => refunds[2].idempotencyKey), results[0].idempotencyKey);
+});
+for (const [action, index] of [['agreement', 4], ['proof', 5]]) {
+  test(action + ' rejects a missing share result, keeps the draft and reconciles a confirmed message', async t => {
+    const page = await open(t, '/helper/messages/one', 320, 568);
+    await page.locator('.provider-messenger-toolbar button[data-track$=".' + index + '"]').click();
+    const input = page.locator('dialog input').first();
+    await input.fill(action === 'agreement' ? 'Test agreement' : '10');
+    await page.evaluate(() => {
+      window.artifactKeys = [];
+      const post = api.post;
+      api.post = async (url, body, options) => {
+        if (!url.endsWith('/share')) return post(url, body, options);
+        artifactKeys.push(options.headers['Idempotency-Key']);
+        if (artifactKeys.length === 1) return { data: {} };
+        return { data: { [url.includes('agreements') ? 'agreement' : 'pop']: { id: 'artifact' },
+          message: { id: 'artifact', sender_id: user.id, content: 'Shared fixture', created_at: new Date().toISOString() } } };
+      };
+    });
+    const selector = 'dialog .artifact-btn.primary';
+    await visible(page, selector);
+    await page.locator(selector).click();
+    await page.locator('dialog [role=alert]').waitFor();
+    assert.ok(await input.inputValue());
+    await page.locator(selector).click();
+    await page.locator('#msg-artifact').waitFor();
+    const keys = await page.evaluate(() => artifactKeys);
+    assert.ok(keys[0]);
+    assert.equal(keys[0], keys[1]);
+  });
+}
+
+test('payment request rejects a fractional cent, focuses amount and preserves its retry key', async t => {
+  const page = await open(t, '/helper/messages/one', 375, 667);
+  await page.locator('.provider-messenger-toolbar button[data-track$=".3"]').click();
+  await page.evaluate(() => {
+    window.paymentRequests = [];
+    const post = api.post;
+    api.post = async (url, data) => {
+      if (!url.endsWith('/request')) return post(url, data);
+      paymentRequests.push(data);
+      return { data: {} };
+    };
+  });
+  const amount = page.locator('dialog input[type=number]');
+  const sendRequest = page.locator('dialog .artifact-btn.primary');
+  await amount.fill('10.005');
+  await sendRequest.click();
+  assert.equal(await amount.evaluate(el => el === document.activeElement), true);
+  assert.equal(await page.evaluate(() => paymentRequests.length), 0);
+  await amount.fill('10.05');
+  await sendRequest.click();
+  await page.locator('dialog [role=alert]').waitFor();
+  await sendRequest.click();
+  const attempts = await page.evaluate(() => paymentRequests);
+  assert.equal(attempts.length, 2);
+  assert.equal(attempts[0].amountCents, 1005);
+  assert.ok(attempts[0].idempotencyKey);
+  assert.equal(attempts[0].idempotencyKey, attempts[1].idempotencyKey);
 });

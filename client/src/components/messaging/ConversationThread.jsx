@@ -1021,6 +1021,12 @@ export default function ConversationThread({
     );
   }
 
+  const reconcileShare = (data) => {
+    if (!isBusinessConversation && data.message?.content) chat.appendMessageIfNew(data.message);
+    else fetchMessages({ markRead: false });
+    money.refresh?.();
+    scrollToLatest('auto');
+  };
   const composerDisabled = sendBlocked || counterpartInactive || conversationBlocked || paused;
 
   const searchLabel = t('msgSearch.inThreadSearch');
@@ -1753,6 +1759,7 @@ export default function ConversationThread({
                           ) : null}
                           {popParsed ? (
                             <ProofOfPaymentCard
+                              conversationId={artifactConversationId}
                               markerText={msg.content}
                               isProvider={canUseProviderTools}
                               readOnly={isArchived}
@@ -2139,13 +2146,7 @@ export default function ConversationThread({
           kind={businessId ? 'business' : 'helper'}
           businessId={businessId}
           conversationId={artifactConversationId}
-          onShared={(data) => {
-            if (!isBusinessConversation && data.message?.content) chat.appendMessageIfNew(data.message);
-            else fetchMessages({ markRead: false });
-            money.refresh?.();
-            scrollToLatest('auto');
-            setShowQuoteShare(false);
-          }}
+          onShared={reconcileShare}
         />
       )}
       {showPartsList && (
@@ -2163,7 +2164,7 @@ export default function ConversationThread({
           onClose={() => setShowPopShare(false)}
           conversationId={artifactConversationId}
           businessId={businessId}
-          onShared={() => setShowPopShare(false)}
+          onShared={reconcileShare}
         />
       )}
       {showAgreementShare && (
@@ -2172,7 +2173,7 @@ export default function ConversationThread({
           onClose={() => setShowAgreementShare(false)}
           conversationId={artifactConversationId}
           businessId={businessId}
-          onShared={() => setShowAgreementShare(false)}
+          onShared={reconcileShare}
         />
       )}
       {showCreditRefund && (
@@ -2185,7 +2186,13 @@ export default function ConversationThread({
           creditTxnId={refundTarget?.creditTxnId || null}
           maxAmountCents={refundTarget?.amountCents || null}
           currency={refundTarget?.currency || 'USD'}
-          onRefunded={() => { setShowCreditRefund(false); setRefundTarget(null); }}
+          onRefunded={() => {
+            refundTarget?.reload?.();
+            fetchMessages({ markRead: false });
+            money.refresh?.();
+            setShowCreditRefund(false);
+            setRefundTarget(null);
+          }}
         />
       )}
       {showPaymentRequestShare && (
@@ -2194,11 +2201,7 @@ export default function ConversationThread({
           onClose={() => setShowPaymentRequestShare(false)}
           conversationId={artifactConversationId}
           businessId={businessId}
-          onShared={() => {
-            setShowPaymentRequestShare(false);
-            fetchMessages({ markRead: false });
-            money.refresh?.();
-          }}
+          onShared={reconcileShare}
         />
       )}
       {/* D-1635: header Pay modal. Same PayWithCreditModal and server pay

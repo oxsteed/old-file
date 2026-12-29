@@ -65,6 +65,7 @@ export default function ClientIntakeSharePanel({ open = false, onClose, guestSes
           description: description.trim(),
           fields: cleanedFields,
         });
+      if (!data?.intake?.id || !data.messageId) throw new Error();
       onShared?.(data);
       onClose?.();
     } catch (err) {
