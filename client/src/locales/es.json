@@ -59256,6 +59256,14 @@
     "payoutBoostLine": "Impulso de pago en Crédito: los pagos liquidados en Crédito OxSteed ganan 2% en Crédito Bonus. Los pagos por banco o tarjeta no ganan el impulso."
   },
   "oxsteedParcels": {
+    "referenceTitle": "Ficha de seguimiento de OxSteed Station",
+    "printReference": "Imprimir ficha de seguimiento",
+    "referenceHelp": "Esta ficha sirve para localizar el paquete. No autoriza su recogida. El destinatario debe iniciar sesión en un dispositivo de confianza y obtener un código de recogida aparte.",
+    "printUnavailable": "No se puede imprimir. Anota el número de seguimiento y la estación de recogida.",
+    "deskLookup": "Buscar un paquete por código de seguimiento",
+    "deskHelp": "Introduce el código completo. La búsqueda se limita a tus 100 envíos más recientes recibidos en tus estaciones que figuran en el directorio activo (hasta 200 estaciones). Que no haya resultados no significa que el paquete no esté allí. Verifica el código privado de recogida en línea antes de entregar el paquete.",
+    "deskNoMatch": "No hay coincidencias en la lista reciente de estaciones. Actualiza la lista o revisa el código de seguimiento.",
+    "clearLookup": "Borrar búsqueda",
     "adminDisable": "Desactivar",
     "adminEnable": "Activar",
     "adminSwitchLabel": {
