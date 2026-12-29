@@ -26,11 +26,7 @@ async function bootstrapPracticeAppRole({ env = process.env, PoolClass = Pool } 
     ? `ALTER ROLE ${await quoteRole(client, role, password)}`
       : await createRoleSql(client, role, password);
     await client.query(roleSql);
-    const { rows: connectRows } = await client.query(
-      `SELECT format('GRANT CONNECT ON DATABASE %I TO %I', current_database(), $1) AS sql`,
-      [role],
-    );
-    await client.query(connectRows[0].sql);
+    await client.query(await grantConnectSql(client, role));
     return { role, databaseName: env.PRACTICE_DATABASE_NAME };
   } finally {
     client.release();
@@ -38,9 +34,19 @@ async function bootstrapPracticeAppRole({ env = process.env, PoolClass = Pool } 
   }
 }
 
+// format() is variadic any; PG16 cannot infer untyped bind parameters
+// (42P18). Explicit text casts preserve PostgreSQL identifier/literal quoting.
+async function grantConnectSql(client, role) {
+  const { rows } = await client.query(
+    `SELECT format('GRANT CONNECT ON DATABASE %I TO %I', current_database(), $1::text) AS sql`,
+    [role],
+  );
+  return rows[0].sql;
+}
+
 async function quoteRole(client, role, password) {
   const { rows } = await client.query(
-    `SELECT format('%I WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT PASSWORD %L', $1, $2) AS clause`,
+    `SELECT format('%I WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT PASSWORD %L', $1::text, $2::text) AS clause`,
     [role, password],
   );
   return rows[0].clause;
@@ -48,7 +54,7 @@ async function quoteRole(client, role, password) {
 
 async function createRoleSql(client, role, password) {
   const { rows } = await client.query(
-    `SELECT format('CREATE ROLE %I WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT PASSWORD %L', $1, $2) AS sql`,
+    `SELECT format('CREATE ROLE %I WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT PASSWORD %L', $1::text, $2::text) AS sql`,
     [role, password],
   );
   return rows[0].sql;
@@ -63,4 +69,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { bootstrapPracticeAppRole, createRoleSql, quoteRole };
+module.exports = { bootstrapPracticeAppRole, createRoleSql, quoteRole, grantConnectSql };

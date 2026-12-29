@@ -230,3 +230,18 @@ passed locally (107/107), plus practiceSandbox.test.js (14/14), pure/PGlite
 boundary suite (10/10) and mocked egress suite (12/12, zero intercepted
 outbound attempts). These remain synthetic checks; native, mounted browser and
 physical cleanup still require independent proof before any merge/activation.
+
+### Draft native retry: typed SQL bootstrap repair
+
+The next dedicated run (52507037387, job 162443102272) passed the actual
+kernel IPv4/IPv6 deny probe and started disposable PostgreSQL 16, then
+failed role bootstrap with SQLSTATE 42P18. PostgreSQL's variadic format()
+cannot infer the type of bind variables in these calls. Add explicit text
+casts to role/password parameters for CREATE/ALTER ROLE and the CONNECT
+grant. This preserves database-side %I/%L quoting, exact role target,
+non-superuser/no-bypass flags, and all namespace/role/ACL checks. No migration
+or readiness check was skipped. Reproduced 42P18 in in-memory PGlite for
+untyped CREATE ROLE and GRANT statements; the typed helper regression passed
+actual CREATE/ALTER/GRANT SQL, quoted synthetic passwords, and confirmed
+the restricted login's privileges. The next native PG16 run is still needed;
+the failed job did not reach the complete migration chain.
