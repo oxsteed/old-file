@@ -140,3 +140,30 @@ transaction compatibility, schema-specific invariant measurements (PHI
 or sandbox isolation where relevant), rollback bridge, launch gate OFF
 and native protected migration-chain proof. Do not use the pricing-only
 checksum or pricing snapshots to authorize another schema or runtime.
+
+### Hosted native PostgreSQL fixture
+
+Protected CI's existing native PostgreSQL step now runs the mocked adapter
+contract and `server/scripts/pricingScopeSchemaBridge.test.cjs` with only
+`PATH` and `NODE_ENV=test`. The native suite starts one fresh PG16 socket-only
+cluster with trust restricted to its private temporary directory, creates a
+fresh database per scenario, applies the exact original registry and correction
+SQL, and seeds synthetic scoped history, audit, immutable quote and exact base
+markers. The fixture exercises:
+
+- One actual transaction containing the reviewed DDL and checksum marker, with
+  a different backend proving each of the four table locks and advisory lock
+  unavailable and the uncommitted trigger invisible.
+- Distinct backend readback, denied scoped mutation, and retained schema
+  rollback compatibility metadata.
+- Actual concurrent ROW EXCLUSIVE lock refusal, and journal refusal before
+  COMMIT restoring both marker and trigger absence and the exact baseline.
+- Real successful COMMIT with synthetic lost acknowledgement, same-backend
+  readback disguised as a separate object, and a postcommit audit drift
+  observed by the separate reader. Each refuses success and keeps maintenance
+  closed; no automatic rollback or retry after COMMIT.
+
+This is executable synthetic proof only, not a host gate, backup, owner approval,
+provider drainage, exact image/rollback compatibility or production release.
+Native execution is delegated to hosted CI; local source syntax and mocked
+tests are not counted as a native pass.

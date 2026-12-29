@@ -616,6 +616,11 @@ jobs:
           bash scripts/test-wms-foundation.sh --dock-driver-request
           bash server/scripts/test-wms-audit-trigger-fences.sh
           node --test server/scripts/pricingScopePublicationFence.test.cjs
+          # Exact schema-bridge transaction runs only in an isolated socket-only
+          # PostgreSQL cluster. No service DB, application config, or deployment.
+          env -i PATH="$PATH" NODE_ENV=test node --test \
+            scripts/pricing-scope-schema-bridge.test.cjs \
+            server/scripts/pricingScopeSchemaBridge.test.cjs
 
       - name: Staffed Station native evidence (source only)
         run: |
