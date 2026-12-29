@@ -37,3 +37,18 @@ Classification generation and verification pass: 1,780 tables, 21,354 columns, 5
 3. **Provider-deny egress:** in the disposable network, record all DNS/TLS requests with a deny-by-default firewall/proxy. Permit only isolated Postgres/Redis, synthetic mock object/scan services, and a synthetic signed handoff endpoint. Exercise missing/accidental provider credentials, user integration settings, all payment rails, refund/payout/order/worker retry, SMS/email/push, webhook/notification paths, verification/Checkr/Didit, statement/audit artifacts and cleanup; verify no outbound provider call, no real charge or message, no shared state, no fabricated success. New direct provider paths and system jobs not specifically converted must fail closed; explicitly audit each new provider and credential family against current runtime. The in-memory fake does not emulate every Stripe resource or survive a restart; unknown references fail closed, and authorized cross-persona direct financial lifecycle functions require a DB-backed, same-world rehearsal rather than implicit simulated success.
 4. **Mounted browser integration:** authenticated two-persona/two-world sessions, 320px mobile and desktop, English/Haitian Creole/French/Arabic RTL. Verify the one-time code remains in the fragment (not request URL), proper country gate, only the signed handoff transfers link ID/display name/language/country, persona switch/same-world interactions, refresh/revoked session behavior, private inbox and storage URLs own-world only with no cache, simulated checkout and no false success, reset + return to OxSteed. Confirm practice remains hidden when not configured. No live practice user creation.
 5. **Infrastructure review before activation:** original runbook assumed the Mac/Coolify local host. The Mac secondary now has a 4 GB VM; the proposed practice Postgres, Redis, scanner and application limits cannot coexist safely there as written. The cloud build/production machine also has limited disk and a live primary. Prepare a separate reviewed deployment target, dedicated DB/Redis/network/bucket/keys, protected migration/rollback, and sufficient measured RAM/disk and credit headroom; do not deploy this Compose stack onto either existing serving origin without owner approval and independent isolation proof. The only production-facing operation eventually intended is the explicit signed handoff/deletion linkage; no production practice enrollment/configuration is authorized at this checkpoint.
+
+
+## Default f6e28b9a reconciliation
+The subsequently landed clinic migrations extend the frozen default tail to
+`20261229124800_clinic_demographics_encryption_guard.sql`. Only the never-landed
+practice migration was retimestamped, from `20261229075000` to
+`20261229124801_practice_account_sandbox.sql`, preserving the exact SQL bytes
+(SHA-256 `9d13b39efbd452e398bc8ba14863beb81dd466a4708ac88bc70aae4fa505c403`).
+The old practice migration is absent from protected default history; any
+production schema-first rollout must separately confirm its absence from the
+actual migration ledger. No clinic/default migration was renamed or changed.
+The combined clinic and practice classification registry and route/slug
+reservations preserve both scopes; ordinary contact writer accounting stays
+21 known/20 staged, isolated practice adds 1/1, aggregate 22/21. All activation
+and production release decisions remain separate.

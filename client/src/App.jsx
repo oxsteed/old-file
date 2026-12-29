@@ -62,6 +62,9 @@ const Login = lazyWithRetry(() => import('./pages/Login'));
 const InvestorInvitePage = lazyWithRetry(() => import('./pages/InvestorInvitePage'));
 const JoinPage = lazyWithRetry(() => import('./pages/JoinPage'));
 const ConsultingIntakePage = lazyWithRetry(() => import('./pages/ConsultingIntakePage'));
+const ClinicLaunchGate = lazyWithRetry(() => import('./pages/clinic/ClinicLaunchGate'));
+const ClinicHomePage = lazyWithRetry(() => import('./pages/clinic/ClinicHomePage'));
+const ClinicWorkspacePage = lazyWithRetry(() => import('./pages/clinic/ClinicWorkspacePage'));
 const ConsultingFeedbackPage = lazyWithRetry(() => import('./pages/ConsultingFeedbackPage'));
 const BusinessLaunchStatusPage = lazyWithRetry(() => import('./pages/BusinessLaunchStatusPage'));
 const FranchiseIntakePage = lazyWithRetry(() => import('./pages/FranchiseIntakePage'));
@@ -1143,6 +1146,10 @@ export default function App() {
                     {/* Work agreement records room: bilateral agreements with drawn signatures */}
                     <Route path="/agreements/new" element={<Guarded><ProtectedRoute><RouteErrorBoundary><NewWorkAgreementPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     <Route path="/agreements/:id" element={<Guarded><ProtectedRoute><RouteErrorBoundary><WorkAgreementPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
+
+                    {/* Clinic workspace (Haiti clinic module) */}
+                    <Route path="/clinic" element={<Guarded><ProtectedRoute><RouteErrorBoundary><ClinicLaunchGate><ClinicHomePage /></ClinicLaunchGate></RouteErrorBoundary></ProtectedRoute></Guarded>} />
+                    <Route path="/clinic/:clinicId" element={<Guarded><ProtectedRoute><RouteErrorBoundary><ClinicLaunchGate><ClinicWorkspacePage /></ClinicLaunchGate></RouteErrorBoundary></ProtectedRoute></Guarded>} />
 
                     {/* Consulting Portal (All Phases) */}
                     <Route path="/consulting/portal" element={<Guarded><ProtectedRoute><RouteErrorBoundary><ConsultingFullPortal /></RouteErrorBoundary></ProtectedRoute></Guarded>} />

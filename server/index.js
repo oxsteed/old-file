@@ -147,6 +147,7 @@ const discoverRoutes       = require('./routes/discover');
 const growthRoutes         = require('./routes/growth');
 const qrCodesRoutes        = require('./routes/qrCodes');
 const consultingRoutes     = require('./routes/consulting');
+const clinicRoutes         = require('./routes/clinic');
 const quoteRequestsRoutes  = require('./routes/quoteRequests');
 const consultingAllPhasesRoutes = require('./routes/consultingAllPhases');
 const consultingAdminRoutes = require('./routes/consultingAdmin');
@@ -864,6 +865,7 @@ app.use('/api/consulting',   requireConsultingLaunched, consultingAllPhasesRoute
 // requireConsultingLaunched.
 app.use('/api/consulting/admin', consultingAdminRoutes);
 app.use('/api/consulting',   consultingRoutes);
+app.use('/api/clinic', clinicRoutes);
 app.use('/api/invoices',     invoiceRoutes);
 app.use('/api/consulting/feedback', requireConsultingLaunched, consultingFeedbackRoutes);
 app.use('/api/consulting/business-launch', requireConsultingLaunched, businessLaunchRoutes);

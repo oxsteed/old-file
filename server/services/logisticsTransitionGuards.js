@@ -32,6 +32,7 @@
 const crypto = require('crypto');
 const { registerTransitionGuard } = require('./logisticsStateMachine');
 const { logLogisticsAction } = require('./logisticsAuditService');
+const allocationIntegrity = require('./warehouseAllocationIntegrity');
 
 // ─── Blocker catalog ─────────────────────────────────────────────
 // Codes are stable identifiers the client localizes (see
@@ -201,17 +202,23 @@ async function guardPurchasePlacement(client,{id}) {
   return await subjectFullyFunded(client,'purchase_order',id,'deposit')?null:
     BLOCKERS.final_balance_not_collected({purchaseOrderId:id});
 }
-async function guardReleaseAllocation(client, { id }) {
-  const {rows}=await client.query(`SELECT ia.participant_id,ia.buyer_user_id,
-    ir.purchase_order_id FROM inventory_allocations ia
-    JOIN inventory_receipts ir ON ir.id=ia.inventory_receipt_id WHERE ia.id=$1`,[id]);
+async function guardReleaseAllocation(client, { id, advisory = false }) {
+  // The state machine has already locked the allocation for real writes.
+  // Receipt lock serializes with allocation creation/receiving; never use a
+  // payment belonging to another participant or an uninspected receipt.
+  const {rows}=await client.query('SELECT * FROM inventory_allocations WHERE id=$1',[id]);
   const alloc=rows[0];
-  if(!alloc) return BLOCKERS.allocation_not_found({allocationId:id});
-  const type=alloc.participant_id?'pooled_participant':'purchase_order';
-  const subjectId=alloc.participant_id||alloc.purchase_order_id;
-  if(!subjectId) return BLOCKERS.no_payment_subject_linked();
-  return await subjectFullyFunded(client,type,subjectId,'final')?null:
-    BLOCKERS.final_balance_not_collected({participantId:alloc.participant_id,purchaseOrderId:alloc.purchase_order_id});
+  if(!alloc)return BLOCKERS.allocation_not_found({allocationId:id});
+  if(alloc.released_at!=null||alloc.released_by!=null)return allocationIntegrity.unreleased();
+  const receipt=await allocationIntegrity.lockReceipt(client,alloc.inventory_receipt_id,advisory);
+  if(allocationIntegrity.acceptedUnits(receipt)===null)return allocationIntegrity.unready();
+  if(receipt.purchase_order_id==null&&receipt.pooled_order_id==null)return BLOCKERS.no_payment_subject_linked();
+  const {subject,blocker}=await allocationIntegrity.resolveSubject(client,receipt,alloc,{strict:true,advisory});
+  if(blocker)return blocker;
+  const stock=await allocationIntegrity.stockBlocker(client,receipt,subject);
+  if(stock)return stock;
+  return await subjectFullyFunded(client,subject.type,subject.id,'final')?null:
+    BLOCKERS.final_balance_not_collected({participantId:alloc.participant_id,purchaseOrderId:receipt.purchase_order_id});
 }
 
 // ─── Missed-funding review exceptions ─────────────────────────────

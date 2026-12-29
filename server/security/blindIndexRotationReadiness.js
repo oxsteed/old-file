@@ -50,6 +50,10 @@ const FAMILIES=Object.freeze([
     migration:null,gates:null,stagedLogicalWriters:0,
     readers:'historical HMAC-only evidence; independent bearer token unaffected',
     blockers:['historical-address-unreconstructible','unknown-historical-root-provenance','retain-authoritative-keys-for-retention']}),
+  Object.freeze({name:'clinic-patient-phone',legacy:['public.clinic_patients.phone_blind_index','public.clinics.phone_blind_index'],successor:[],
+    migration:null,gates:null,stagedLogicalWriters:0,
+    readers:'clinic-patient phone exact clinic-scoped lookup; facility phone blind-index column nullable and currently has no runtime reader or writer; staff email resolution reads legacy users index, not a clinic writer',
+    blockers:['unproven-clinic-facility-unused-null-invariant','clinic-patient-register-update-merge-generation-and-tenant-proof','clinic-deletion-restore-retention-and-fleet-fence','retain-authoritative-keys-for-retention']}),
 ].map(f=>Object.freeze({...f,legacy:Object.freeze(f.legacy),successor:Object.freeze(f.successor),blockers:Object.freeze(f.blockers)})));
 const CANDIDATE_CACHE=Object.freeze({column:'public.support_ai_reply_drafts.source_content_blind_index',migration:'20261227052000',
   sourceGates:Object.freeze(['STAGE_SUPPORT_AI_DRAFT_BODIES','READ_SUPPORT_AI_DRAFT_BODIES','SUPPORT_AI_DRAFT_CUTOVER_APPROVED']),
@@ -68,14 +72,18 @@ const REQUIRED_OWNER_EVIDENCE=Object.freeze([
 ]);
 function sourceReport(){
   // Do not accept caller evidence, environment flags or report input.
-  // Counts describe source only, not production state.
+  // Counts describe source only, not production state. The reviewed
+  // inventory is independently pinned against the classification registry.
+  const legacy=FAMILIES.flatMap(f=>f.legacy);
+  const successor=FAMILIES.flatMap(f=>f.successor);
   return Object.freeze({
     ready:false,rotationAuthorized:false,legacyRootRetirementAuthorized:false,
     sourceCutoverApproved:ROTATION_CUTOVER_APPROVED,sourceRetirementApproved:LEGACY_ROOT_RETIREMENT_APPROVED,
     candidateGenerationEnabled:generation.candidateGenerationEnabled,
     strictUserReadsEnabled:strictUser.encryptedReads,strictBackgroundReadsEnabled:strictBackground.BACKGROUND_CHECK_STRICT_READ,
     ownerEvidenceVerified:false,freshEncryptedRestoreVerified:false,
-    legacyTables:7,legacyColumns:9,stagedSuccessorColumns:8,candidateCacheColumns:1,
+    legacyTables:new Set(legacy.map(c=>c.split('.').slice(0,2).join('.'))).size,
+    legacyColumns:legacy.length,stagedSuccessorColumns:successor.length,candidateCacheColumns:1,
     usersStagedLogicalWriters:21,usersKnownLogicalWriters:22,
     allFamilyWriterCoverageComplete:false,allSuccessorReadersComplete:false,
     requiredOwnerEvidence:REQUIRED_OWNER_EVIDENCE,

@@ -222,8 +222,10 @@ async function applyAcceptance(client, { job, bid, customerId, paymentMethod, re
     // engine path, instead of spending bonus in the bid's
     // currency against a charge in the job's.
     const money = require('../../validation/money');
-    const legacyCurrency = money.normalizeCurrency(job.settlement_currency)
-      || money.normalizeCurrency(job.currency_code) || 'USD';
+    // A disabled/mismatched native card rail cannot bind or spend bonus at
+    // acceptance for a job that could only later produce a USD card plan.
+    const legacyCurrency = rail === 'stripe' ? railPolicy.assertCardCurrencyAllowed(job)
+      : money.normalizeCurrency(job.settlement_currency) || money.normalizeCurrency(job.currency_code) || 'USD';
     if (bid.currency_code
       && money.normalizeCurrency(String(bid.currency_code)) !== legacyCurrency) {
       throw new AppError('The bid currency does not match the job currency', 409, 'bid_currency_mismatch', { currency_code: 'bid_currency_mismatch' });

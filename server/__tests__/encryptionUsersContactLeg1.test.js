@@ -112,7 +112,7 @@ describe('migration and registry (D-3100/D-3102)', () => {
       expect(c.note).toMatch(/D-3100/);
     }
     const registry = JSON.parse(read('security/dataClassificationRegistry.json'));
-    expect(registry.header.summary.byProtection.encrypted).toBe(141); // +5 practice encrypted fields; prior staged ciphertext unchanged; debt unchanged
+    expect(registry.header.summary.byProtection.encrypted).toBe(154); // clinic +13 and practice +5 encrypted fields; debt unchanged
     for (const [table,column,classification] of [
       ['public.practice_worlds','display_name','S3'], ['public.practice_inbox_messages','to_address','S2'],
       ['public.practice_inbox_messages','subject','S2'], ['public.practice_inbox_messages','body','S2'],

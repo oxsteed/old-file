@@ -48,11 +48,11 @@ describe('booking links (D-2860)', () => {
     }
     const registry = JSON.parse(read('security/dataClassificationRegistry.json'));
     expect(registry.header.summary.byProtection['plaintext-debt']).toBe(5613); // 5612 after One Case Phase 4, plus guest chat attachments
-    expect(registry.header.summary.byProtection.hashed).toBe(279); // +1 hashed practice handoff code; prior WMS fingerprint/digest unchanged
+    expect(registry.header.summary.byProtection.hashed).toBe(281); // clinic +2 and practice +1 hashed handoff; WMS unchanged
     expect(registry.tables['public.practice_handoff_codes'].code_hash.slice(0,2)).toEqual(['S1','hashed']);
     expect(registry.tables['public.wms_operations'].fingerprint.slice(0,2)).toEqual(['S1','hashed']);
     expect(registry.tables['public.wms_integration_documents'].body_digest.slice(0,2)).toEqual(['S1','hashed']);
-    expect(registry.header.summary.byProtection.encrypted).toBe(141); // +5 practice encrypted fields; prior staged ciphertext unchanged
+    expect(registry.header.summary.byProtection.encrypted).toBe(154); // clinic +13 and practice +5 encrypted fields; prior staged ciphertext unchanged
     for (const [table,column,classification] of [
       ['public.practice_worlds','display_name','S3'], ['public.practice_inbox_messages','to_address','S2'],
       ['public.practice_inbox_messages','subject','S2'], ['public.practice_inbox_messages','body','S2'],

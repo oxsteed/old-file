@@ -2029,6 +2029,11 @@
     "contactHint": true,
     "wildcardHint": true
   },
+  "services/clinicService.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
   "services/complianceCaseService.js": {
     "status": "staged",
     "contactHint": true,
