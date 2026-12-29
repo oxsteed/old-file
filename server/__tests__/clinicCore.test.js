@@ -104,6 +104,7 @@ describe('registerPatient', () => {
   test('assigns the clinic sequence code, encrypts identity, indexes phone', async () => {
     mockQuery.mockResolvedValue({ rows: [{ role: 'clinician' }] });
     mockClientQuery.mockImplementation(async (sql, params) => {
+      if (sql.includes('SELECT id FROM clinics WHERE')) return {rows:[{id:CLINIC_ID}]};
       if (sql.includes('FROM clinic_staff')) return { rows: [{ role: 'clinician' }] };
       if (sql.includes('UPDATE clinics')) return { rows: [{ seq: 7 }] };
       if (sql.includes('gen_random_uuid')) return { rows: [{ id: '44444444-4444-4444-8444-444444444444' }] };
@@ -166,6 +167,7 @@ describe('transitionVisit', () => {
       return { rows: [] };
     });
     mockClientQuery.mockImplementation(async (sql)=>{
+      if(sql.includes('SELECT id FROM clinics WHERE')) return {rows:[{id:CLINIC_ID}]};
       if(sql.includes('FROM clinic_patients')) return {rows:[{id:visitRow('waiting').patient_id}]};
       return mockQuery(sql);
     });
@@ -194,6 +196,7 @@ describe('transitionVisit', () => {
       return { rows: [] };
     });
     mockClientQuery.mockImplementation(async (sql,params)=>{
+      if(sql.includes('SELECT id FROM clinics WHERE')) return {rows:[{id:CLINIC_ID}]};
       if(sql.includes('FROM clinic_patients')) return {rows:[{id:visitRow('waiting').patient_id}]};
       return mockQuery(sql,params);
     });

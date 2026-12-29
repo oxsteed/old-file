@@ -34,6 +34,7 @@ function chart(id, clinical = {}, details = {}) {
 const matches = text => mockTx.mock.calls.filter(([sql]) => sql.includes(text));
 function configureMerge(source, target) {
   mockTx.mockImplementation(async (sql) => {
+    if (sql.includes('SELECT id FROM clinics WHERE')) return {rows:[{id:C}]};
     if (sql.includes('FROM clinic_staff')) return { rows: [{ role: 'admin' }] };
     if (sql.includes('ORDER BY id FOR UPDATE')) return { rows: [source, target] };
     if (sql.includes('AS inconsistent_scope')) return { rows: [{ inconsistent_scope: false }] };
@@ -75,6 +76,7 @@ test.each([
 });
 test('delete checks all patient history under the patient lock and refuses appointment-only chart', async () => {
   mockTx.mockImplementation(async (sql) => {
+    if (sql.includes('SELECT id FROM clinics WHERE')) return {rows:[{id:C}]};
     if (sql.includes('FROM clinic_staff')) return { rows: [{ role: 'admin' }] };
     if (sql.includes('FOR UPDATE')) return { rows: [{ id: S }] };
     if (sql.includes('SELECT * FROM clinic_patients')) return { rows: [chart(S)] };
@@ -90,6 +92,7 @@ test('delete checks all patient history under the patient lock and refuses appoi
 });
 test('standing clinical-only chart cannot be deleted', async () => {
   mockTx.mockImplementation(async (sql) => {
+    if (sql.includes('SELECT id FROM clinics WHERE')) return {rows:[{id:C}]};
     if (sql.includes('FROM clinic_staff')) return { rows: [{ role: 'admin' }] };
     if (sql.includes('FOR UPDATE')) return { rows: [{ id: S }] };
     if (sql.includes('SELECT * FROM clinic_patients')) return { rows: [chart(S, { allergies: 'synthetic allergy' })] };
@@ -108,19 +111,28 @@ test('receptionist cannot create or update standing clinical profile or blood ty
 });
 test('appointment board excludes unrelated roles; direct mutation cannot manufacture arrived status', async () => {
   mockQuery.mockResolvedValue({ rows: [{ role:'cashier' }] });
+  mockTx.mockImplementation(async sql=>{
+    if(sql.includes('SELECT id FROM clinics WHERE')) return {rows:[{id:C}]};
+    if(sql.includes('FROM clinic_staff')) return {rows:[{role:'cashier'}]};
+    if(sql==='BEGIN'||sql==='ROLLBACK') return {rows:[]};
+    throw Error('unexpected patient/child access');
+  });
   await expect(svc.listAppointments(C,U,'2026-12-29')).rejects.toMatchObject({ status:403 });
   await expect(svc.listOverdueAppointments(C,U)).rejects.toMatchObject({ status:403 });
   await expect(svc.setAppointmentStatus(C,U,AP,'arrived')).rejects.toMatchObject({ status:400 });
-  expect(mockTx).not.toHaveBeenCalled();
+  expect(matches('ROLLBACK')).toHaveLength(2);
+  expect(matches('clinic_appointments')).toHaveLength(0);
 });
 test('appointment booking and check-in reject an inactive patient before any child insert', async () => {
   mockTx.mockImplementation(async sql => {
+    if (sql.includes('SELECT id FROM clinics WHERE')) return {rows:[{id:C}]};
+    if (sql.includes('FROM clinic_staff')) return {rows:[{role:'admin'}]};
     if (sql.includes('local_date')) return { rows: [{ local_date:'2026-12-29' }] };
     return { rows: [] };
   });
   await expect(svc.bookAppointment(C,U,{ patientId:S,date:'2026-12-29' })).rejects.toMatchObject({ status:404 });
   await expect(svc.checkInVisit(C,U,{ patientId:S })).rejects.toMatchObject({ status:404 });
-  expect(matches('FOR UPDATE')).toHaveLength(2);
+  expect(matches('FOR UPDATE').filter(([sql])=>sql.includes('clinic_patients'))).toHaveLength(2);
   expect(matches('INSERT INTO clinic_')).toHaveLength(0);
 });
 test('staff mutation rechecks actor role after serializing with owner transfer', async () => {

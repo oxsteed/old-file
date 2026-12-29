@@ -34,6 +34,7 @@ async function init(){
  await query(migration('20261229094000_clinic_lab.sql'));
  await query(migration('20261229120000_clinic_lab_result_amendments.sql'));
  await query(migration('20261229103000_clinic_access_log.sql'));
+ await query(migration('20261229123000_clinic_patient_merge.sql'));
  // Exact parent keys are owned by the preceding staged reminder scope
  // migration; only its two relevant parent indexes are needed here.
  await query('CREATE UNIQUE INDEX clinic_scope_patients_key ON clinic_patients(clinic_id,id); CREATE UNIQUE INDEX clinic_scope_visits_key ON clinic_visits(clinic_id,patient_id,id)');
