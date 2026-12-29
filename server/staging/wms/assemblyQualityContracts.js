@@ -16,7 +16,7 @@ function id(value, code = 'id') {
   return value.toLowerCase();
 }
 function quantity(value) {
-  if (typeof value !== 'string' || !UNITS.test(value)) fail('quantity');
+  if (typeof value !== 'string' || !UNITS.test(value) || BigInt(value) > 9223372036854775807n) fail('quantity');
   return BigInt(value);
 }
 function label(value) {
@@ -43,12 +43,13 @@ function planAssembly(input) {
   }
   const seen = new Set();
   let inputUnits = 0n;
-  const inputs = input.inputs.map((raw) => {
+  const inputs = Array.from(input.inputs, (raw) => {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)
         || Object.keys(raw).length !== 3 || !['skuId', 'lotId', 'units']
           .every(key => Object.hasOwn(raw, key))) fail('inputs');
     const skuId = id(raw.skuId);
     const lotId = id(raw.lotId);
+    if (lotId === outputLotId) fail('circular_lineage');
     const key = `${skuId}:${lotId}`;
     if (seen.has(key)) fail('duplicate_input');
     seen.add(key);
@@ -60,35 +61,43 @@ function planAssembly(input) {
   return Object.freeze({
     batchId, workstationId, operatorId, outputLotId, unit,
     bomVersion: input.bomVersion, outputUnits: input.outputUnits,
-    inputs: Object.freeze(inputs), status: 'awaiting_quality',
+    inputs: Object.freeze(inputs), status: 'awaiting_quality', evidenceOnly: true,
+    canConsumeInputs: false, publishable: false, yieldVerified: false,
     lineage: Object.freeze({ outputLotId, inputLots: Object.freeze(inputs.map(item => item.lotId)) }),
   });
 }
 
 function decideQuality(batch, decision) {
   if (!batch || batch.status !== 'awaiting_quality') fail('state', 409);
+  // Rebuild the proposed lineage. Never propagate a supplied release flag,
+  // yield claim, downstream identifier or substituted set of lot links.
+  const { batchId, workstationId, operatorId, outputLotId, unit, bomVersion, outputUnits, inputs } = batch;
+  const plan = planAssembly({ batchId, workstationId, operatorId, outputLotId, unit, bomVersion, outputUnits, inputs });
   if (!decision || typeof decision !== 'object' || Array.isArray(decision)
       || Object.keys(decision).length !== 3
       || !['reviewerId', 'checks', 'note'].every(key => Object.hasOwn(decision, key))) fail('decision');
   const reviewerId = id(decision.reviewerId);
-  if (reviewerId === batch.operatorId) fail('independent_reviewer', 403);
+  if (reviewerId === plan.operatorId) fail('independent_reviewer', 403);
   if (!Array.isArray(decision.checks) || decision.checks.length === 0 || decision.checks.length > 50) {
     fail('checks');
   }
   const names = new Set();
-  const checks = decision.checks.map((check) => {
+  const checks = Array.from(decision.checks, (check) => {
     if (!check || typeof check !== 'object' || Array.isArray(check)
         || Object.keys(check).length !== 2 || !['name', 'passed'].every(key => Object.hasOwn(check, key))
         || typeof check.passed !== 'boolean') fail('checks');
     const name = label(check.name);
-    if (names.has(name)) fail('duplicate_check');
-    names.add(name);
+    const normalized = name.normalize('NFC').toLowerCase();
+    if (names.has(normalized)) fail('duplicate_check');
+    names.add(normalized);
     return Object.freeze({ name, passed: check.passed });
   });
   const passed = checks.every(check => check.passed);
   return Object.freeze({
-    ...batch,
-    status: passed ? 'released' : 'quarantined',
+    ...plan,
+    status: passed ? 'checks_passed' : 'quarantined',
+    evidenceOnly: true, publishable: false, canConsumeInputs: false,
+    reviewerAuthorityVerified: false, canReleaseStock: false,
     qa: Object.freeze({ reviewerId, checks: Object.freeze(checks), note: label(decision.note) }),
   });
 }

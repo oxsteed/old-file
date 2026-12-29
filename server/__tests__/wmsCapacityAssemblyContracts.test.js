@@ -48,11 +48,42 @@ test('assembly preserves lot lineage and requires an independent reviewer', () =
   expect(plan.lineage.inputLots).toEqual([U(6), U(8)]);
   expect(() => decideQuality(plan, { reviewerId: U(3), checks: [{ name: 'seal', passed: true }], note: 'ok' }))
     .toThrow(expect.objectContaining({ code: 'wms_independent_reviewer' }));
-  const released = decideQuality(plan, {
+  const checked = decideQuality(plan, {
     reviewerId: U(9), checks: [{ name: 'seal', passed: true }, { name: 'label', passed: true }], note: 'passed',
   });
-  expect(released.status).toBe('released');
-  expect(released.qa.reviewerId).toBe(U(9));
+  expect(checked).toMatchObject({ status: 'checks_passed', reviewerAuthorityVerified: false,
+    canReleaseStock: false, publishable: false, qa: { reviewerId: U(9) } });
+  expect(() => decideQuality(checked, { reviewerId: U(10), checks: [{ name: 'label', passed: true }], note: 'retry' }))
+    .toThrow(expect.objectContaining({ code: 'wms_state' }));
+});
+
+test('QA rebuilds proposed lineage and discards unverified release or publication claims', () => {
+  const batch = baseAssembly();
+  const decision = { reviewerId: U(9), checks: [{ name: 'Seal', passed: true }], note: 'review' };
+  const plan = planAssembly(batch);
+  const result = decideQuality({ ...plan, lineage: { inputLots: [] }, stockReleaseId: U(14),
+    yieldVerified: true, canConsumeInputs: true, publishable: true }, decision);
+  expect(result).toMatchObject({ lineage: plan.lineage, yieldVerified: false, canConsumeInputs: false,
+    canReleaseStock: false, publishable: false, evidenceOnly: true });
+  expect(result).not.toHaveProperty('stockReleaseId');
+  expect(() => decideQuality({ status: 'awaiting_quality', operatorId: U(3) }, decision))
+    .toThrow(expect.objectContaining({ code: 'wms_id' }));
+});
+
+test('QA rejects empty checks, repeated labels, circular lots and quantities beyond the ledger range', () => {
+  const batch = baseAssembly();
+  const plan = planAssembly(batch);
+  const inspect = checks => decideQuality(plan, { reviewerId: U(9), checks, note: 'review' });
+  expect(() => inspect([])).toThrow(expect.objectContaining({ code: 'wms_checks' }));
+  expect(() => planAssembly({ ...batch, inputs: new Array(1) }))
+    .toThrow(expect.objectContaining({ code: 'wms_inputs' }));
+  expect(() => inspect(new Array(1))).toThrow(expect.objectContaining({ code: 'wms_checks' }));
+  expect(() => inspect([{ name: 'Seal', passed: true }, { name: ' seal ', passed: true }]))
+    .toThrow(expect.objectContaining({ code: 'wms_duplicate_check' }));
+  expect(() => planAssembly({ ...batch, outputLotId: batch.inputs[0].lotId }))
+    .toThrow(expect.objectContaining({ code: 'wms_circular_lineage' }));
+  expect(() => planAssembly({ ...batch, outputUnits: '9223372036854775808' }))
+    .toThrow(expect.objectContaining({ code: 'wms_quantity' }));
 });
 
 test('failed QA quarantines output and malformed or excessive yield is refused', () => {
