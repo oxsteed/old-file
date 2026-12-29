@@ -99,17 +99,52 @@ async function resolveSubject(db,receipt,allocation,{strict=false,advisory=false
 async function stockBlocker(db,receipt,subject,extra=0){
  const available=acceptedUnits(receipt);
  if(available===null)return unready();
- const stats=`COALESCE(sum(ia.allocated_qty),0)::text AS used,count(*) FILTER(WHERE ia.allocated_qty<=0
-   OR ia.status IS NULL OR ia.status NOT IN ('pending','ready','released','delivered','disputed'))::int AS invalid`;
- const {rows:[local]}=await db.query(`SELECT ${stats} FROM inventory_allocations ia WHERE ia.inventory_receipt_id=$1`,[receipt.id]);
- const {rows:[demand]}=subject.type==='pooled_participant'
-   ?await db.query(`SELECT ${stats} FROM inventory_allocations ia WHERE ia.participant_id=$1`,[subject.id])
-   :await db.query(`SELECT ${stats} FROM inventory_allocations ia JOIN inventory_receipts ir ON ir.id=ia.inventory_receipt_id
-     WHERE ir.purchase_order_id=$1 AND ia.participant_id IS NULL`,[subject.id]);
+ const pooled=subject.type==='pooled_participant';
+ const joins=`FROM inventory_allocations ia JOIN inventory_receipts ir ON ir.id=ia.inventory_receipt_id
+   LEFT JOIN purchase_orders po ON po.id=ir.purchase_order_id
+   LEFT JOIN pooled_order_participants pp ON pp.id=ia.participant_id
+   LEFT JOIN shipment_records sh ON sh.id=ir.shipment_id`;
+ // Old writers could store a contradictory payable subject or buyer. Do not
+ // drop these rows with a filtering predicate: first audit their identity.
+ // Existing terminal members can own historical deliveries; their present
+ // participant status is not an identity test or permission to release again.
+ const receiptMatches=pooled?`((ir.purchase_order_id IS NULL AND ir.pooled_order_id=$2::integer)
+     OR (po.id IS NOT NULL AND po.pooled_order_id=$2::integer
+       AND (ir.pooled_order_id IS NULL OR ir.pooled_order_id=$2::integer)))`
+   :`(ir.purchase_order_id=$2::integer AND po.id IS NOT NULL
+      AND po.pooled_order_id IS NULL AND ir.pooled_order_id IS NULL)`;
+ const shipmentMatches=`(ir.shipment_id IS NULL OR (sh.id IS NOT NULL
+      AND (sh.purchase_order_id IS NOT NULL OR sh.pooled_order_id IS NOT NULL)
+      AND (sh.purchase_order_id IS NULL OR sh.purchase_order_id IS NOT DISTINCT FROM ir.purchase_order_id)
+      AND ${pooled?'(sh.pooled_order_id IS NULL OR sh.pooled_order_id=$2::integer)':'sh.pooled_order_id IS NULL'}))`;
+ const buyerMatches=pooled?`(pp.id IS NOT NULL AND pp.pooled_order_id=$2::integer AND pp.user_id IS NOT NULL
+     AND ia.pooled_order_id=$2::integer AND ia.buyer_user_id IS NOT DISTINCT FROM pp.user_id
+     AND ia.buyer_business_id IS NOT DISTINCT FROM pp.business_id)`
+   :`(ia.participant_id IS NULL AND ia.pooled_order_id IS NULL AND po.buyer_user_id IS NOT NULL
+     AND ia.buyer_user_id IS NOT DISTINCT FROM po.buyer_user_id
+     AND ia.buyer_business_id IS NOT DISTINCT FROM po.buyer_business_id)`;
+ const counts=(sumExpr)=>`COALESCE(${sumExpr},0)::text AS used,count(*) FILTER(WHERE ia.allocated_qty<=0
+   OR ia.status IS NULL OR ia.status NOT IN ('pending','ready','released','delivered','disputed'))::int AS invalid,
+   count(*) FILTER(WHERE (${receiptMatches} AND ${shipmentMatches} AND ${buyerMatches}) IS NOT TRUE)::int AS invalid_scope`;
+ const scopedId=pooled?subject.pooled_order_id:subject.id;
+ const {rows:[local]}=await db.query(`SELECT ${counts('sum(ia.allocated_qty)')} ${joins}
+   WHERE ia.inventory_receipt_id=$1`,[receipt.id,scopedId]);
+ // For a direct PO count *every* allocation on all of its receipts, even a
+ // malformed old participant link. For a pool, audit all rows attributed to
+ // the group, its receipts or any of its participants, including missing or
+ // wrong participant links. Only exact allocations to this buyer count toward
+ // their demand; ambiguity elsewhere in the group blocks rather than guessing.
+ const {rows:[demand]}=pooled
+   ?await db.query(`SELECT ${counts('sum(ia.allocated_qty) FILTER(WHERE ia.participant_id=$1::integer)')} ${joins}
+     WHERE ia.participant_id=$1 OR ia.pooled_order_id=$2 OR pp.pooled_order_id=$2
+        OR ir.pooled_order_id=$2 OR po.pooled_order_id=$2`,[subject.id,scopedId])
+   :await db.query(`SELECT ${counts('sum(ia.allocated_qty)')} ${joins}
+     WHERE ir.purchase_order_id=$1`,[subject.id,scopedId]);
  // Every allocation counts, including released/delivered/disputed. There is
  // no cancellation/restock ledger in the legacy model; do not invent stock.
  for(const [row,max] of [[local,available],[demand,subject.units]]){
-    if(!row||row.invalid!==0||typeof row.used!=='string'||!/^[0-9]+$/.test(row.used)||
+    if(!row||row.invalid_scope!==0)return badScope();
+    if(row.invalid!==0||typeof row.used!=='string'||!/^[0-9]+$/.test(row.used)||
        BigInt(row.used)+BigInt(extra)>BigInt(max))return unavailable();
  }
  return null;

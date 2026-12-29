@@ -178,3 +178,103 @@ test('completed pooled supplier PO can still distribute to its active exact part
  await assert.rejects(service.releaseAllocation(row.id,staff),e=>e.code==='transition_guard_blocked'&&e.details.blocker.code==='allocation_procurement_scope');
  assert.equal((await query('SELECT status FROM inventory_allocations WHERE id=$1',[row.id])).rows[0].status,'pending');
 });
+
+test('historical direct-PO allocations with a wrong participant cannot disappear from cross-receipt demand',async()=>{
+ await query("INSERT INTO purchase_orders VALUES(50,NULL,$1,1,10,'warehoused')",[buyerA]);
+ await query(`INSERT INTO inventory_receipts(id,reference,purchase_order_id,warehouse_id,status,expected_qty,received_qty,damaged_qty,shortage_qty,received_by,received_at,reconciled_at)
+ VALUES(14,'HIST-DIRECT',50,1,'reconciled',6,6,0,0,$1,now()-interval '2 minutes',now()-interval '1 minute'),
+       (15,'HIST-DIRECT-NEW',50,1,'reconciled',10,10,0,0,$1,now()-interval '2 minutes',now()-interval '1 minute')`,[staff]);
+ // An old writer retained apparently paid physical release under an unrelated
+ // participant on this direct order. Filtering participant_id IS NULL must not
+ // make those six units disappear from its original procurement commitment.
+ await query(`INSERT INTO inventory_allocations(inventory_receipt_id,pooled_order_id,participant_id,buyer_user_id,buyer_business_id,allocated_qty,status,released_by,released_at)
+ VALUES(14,11,1,$1,1,6,'released',$2,now()-interval '1 minute')`,[buyerA,staff]);
+ await assert.rejects(submit(direct(15,10)),{code:'allocation_procurement_scope'});
+ assert.equal((await query('SELECT sum(allocated_qty)::int n FROM inventory_allocations WHERE inventory_receipt_id IN (14,15)')).rows[0].n,6);
+});
+
+test('a funded correct direct allocation cannot release beside malformed local historical buyer evidence',async()=>{
+ await query("INSERT INTO purchase_orders VALUES(51,NULL,$1,1,10,'warehoused')",[buyerA]);
+ await query("INSERT INTO logistics_buyer_quotes VALUES('purchase_order',51,NULL,'accepted',1,30,70);INSERT INTO logistics_verified_funding VALUES('purchase_order',51,'deposit',30),('purchase_order',51,'final',70)");
+ await query(`INSERT INTO inventory_receipts(id,reference,purchase_order_id,warehouse_id,status,expected_qty,received_qty,damaged_qty,shortage_qty,received_by,received_at,reconciled_at)
+ VALUES(16,'LOCAL-BAD',51,1,'reconciled',10,10,0,0,$1,now()-interval '2 minutes',now()-interval '1 minute')`,[staff]);
+ const right=(await query('INSERT INTO inventory_allocations(inventory_receipt_id,buyer_user_id,buyer_business_id,allocated_qty) VALUES(16,$1,1,2) RETURNING id',[buyerA])).rows[0].id;
+ await query("INSERT INTO inventory_allocations(inventory_receipt_id,buyer_user_id,buyer_business_id,allocated_qty,status) VALUES(16,$1,2,1,'disputed')",[buyerB]);
+ await assert.rejects(service.releaseAllocation(right,staff),e=>e.code==='transition_guard_blocked'&&e.details.blocker.code==='allocation_procurement_scope');
+ assert.deepEqual((await query('SELECT status,released_by,released_at FROM inventory_allocations WHERE id=$1',[right])).rows[0],{status:'pending',released_by:null,released_at:null});
+});
+
+test('an unattributed historical pooled allocation cannot vanish from pooled demand or permit another buyer release',async()=>{
+ await query("INSERT INTO pooled_orders VALUES(51,'receiving')");
+ await query("INSERT INTO pooled_order_participants VALUES(51,51,$1,1,10,'locked'),(52,51,$2,2,10,'locked')",[buyerA,buyerB]);
+ await query(`INSERT INTO inventory_receipts(id,reference,pooled_order_id,warehouse_id,status,expected_qty,received_qty,damaged_qty,shortage_qty,received_by,received_at,reconciled_at)
+ VALUES(17,'HIST-POOL',51,1,'reconciled',6,6,0,0,$1,now()-interval '2 minutes',now()-interval '1 minute'),
+       (18,'HIST-POOL-NEW',51,1,'reconciled',12,12,0,0,$1,now()-interval '2 minutes',now()-interval '1 minute')`,[staff]);
+ await query(`INSERT INTO inventory_allocations(inventory_receipt_id,pooled_order_id,buyer_user_id,buyer_business_id,allocated_qty,status,released_by,released_at)
+ VALUES(17,51,$1,1,6,'delivered',$2,now()-interval '1 minute')`,[buyerA,staff]);
+ await assert.rejects(submit({inventory_receipt_id:18,allocated_qty:10,pooled_order_id:51,participant_id:51,buyer_user_id:buyerA,buyer_business_id:1}),{code:'allocation_procurement_scope'});
+ await assert.rejects(submit({inventory_receipt_id:18,allocated_qty:1,pooled_order_id:51,participant_id:52,buyer_user_id:buyerB,buyer_business_id:2}),{code:'allocation_procurement_scope'});
+ assert.equal((await query('SELECT count(*)::int n FROM inventory_allocations WHERE inventory_receipt_id=18')).rows[0].n,0);
+});
+
+test('valid pooled histories of another fulfilled participant stay counted locally without blocking exact replay',async()=>{
+ await query("INSERT INTO pooled_orders VALUES(52,'receiving')");
+ await query("INSERT INTO pooled_order_participants VALUES(53,52,$1,1,10,'locked'),(54,52,$2,2,10,'fulfilled')",[buyerA,buyerB]);
+ await query(`INSERT INTO inventory_receipts(id,reference,pooled_order_id,warehouse_id,status,expected_qty,received_qty,damaged_qty,shortage_qty,received_by,received_at,reconciled_at)
+ VALUES(19,'POOL-VALID',52,1,'reconciled',10,10,0,0,$1,now()-interval '2 minutes',now()-interval '1 minute')`,[staff]);
+ await query(`INSERT INTO inventory_allocations(inventory_receipt_id,pooled_order_id,participant_id,buyer_user_id,buyer_business_id,allocated_qty,status,released_by,released_at)
+ VALUES(19,52,54,$1,2,6,'delivered',$2,now()-interval '1 minute')`,[buyerB,staff]);
+ const req={inventory_receipt_id:19,allocated_qty:4,pooled_order_id:52,participant_id:53,buyer_user_id:buyerA,buyer_business_id:1};
+ await assert.rejects(submit({...req,allocated_qty:5}),{code:'allocation_stock_unavailable'});
+ const first=await submit(req),replay=await submit(req,otherStaff);
+ assert.equal(first.id,replay.id);assert.equal((await query('SELECT sum(allocated_qty)::int n FROM inventory_allocations WHERE inventory_receipt_id=19')).rows[0].n,10);
+});
+
+test('pooled history cannot borrow a participant from another campaign or contradict its receipt linkage',async()=>{
+ await query("INSERT INTO pooled_orders VALUES(53,'receiving'),(54,'receiving')");
+ await query("INSERT INTO pooled_order_participants VALUES(55,53,$1,1,10,'locked'),(56,54,$2,2,10,'locked')",[buyerA,buyerB]);
+ await query(`INSERT INTO inventory_receipts(id,reference,pooled_order_id,warehouse_id,status,expected_qty,received_qty,damaged_qty,shortage_qty,received_by,received_at,reconciled_at)
+ VALUES(21,'POOL-CROSS-HISTORY',53,1,'reconciled',10,10,0,0,$1,now()-interval '2 minutes',now()-interval '1 minute'),
+       (22,'POOL-CROSS-NEW',53,1,'reconciled',10,10,0,0,$1,now()-interval '2 minutes',now()-interval '1 minute')`,[staff]);
+ await query(`INSERT INTO inventory_allocations(inventory_receipt_id,pooled_order_id,participant_id,buyer_user_id,buyer_business_id,allocated_qty,status)
+ VALUES(21,54,56,$1,2,1,'pending')`,[buyerB]);
+ const req={inventory_receipt_id:22,allocated_qty:1,pooled_order_id:53,participant_id:55,buyer_user_id:buyerA,buyer_business_id:1};
+ await assert.rejects(submit(req),{code:'allocation_procurement_scope'});
+ assert.equal((await query('SELECT count(*)::int n FROM inventory_allocations WHERE inventory_receipt_id=22')).rows[0].n,0);
+});
+
+test('existing payment-attempt→subject lock inversion aborts release atomically rather than bypass funding',async()=>{
+ const {applyTransition}=require('../services/logisticsStateMachine');
+ await query("INSERT INTO purchase_orders VALUES(52,NULL,$1,1,10,'warehoused')",[buyerA]);
+ await query("INSERT INTO logistics_buyer_quotes VALUES('purchase_order',52,NULL,'accepted',1,30,70);INSERT INTO logistics_verified_funding VALUES('purchase_order',52,'deposit',30),('purchase_order',52,'final',70);INSERT INTO logistics_payment_attempts VALUES(100,'purchase_order',52,NULL)");
+ await query(`INSERT INTO inventory_receipts(id,reference,purchase_order_id,warehouse_id,status,expected_qty,received_qty,damaged_qty,shortage_qty,received_by,received_at,reconciled_at)
+ VALUES(20,'LOCK-INVERSION',52,1,'reconciled',10,10,0,0,$1,now()-interval '2 minutes',now()-interval '1 minute')`,[staff]);
+ const alloc=await submit(direct(20,1));
+ const other=await pool.connect();
+ const releasePool={connect:async()=>{
+   const c=await pool.connect();await c.query("SET deadlock_timeout='350ms'");
+   return {query:(...args)=>c.query(...args),release:()=>c.release(true)};
+ }};
+ let attempted;
+ try{
+   await other.query('BEGIN');await other.query("SET LOCAL deadlock_timeout='5s'");
+   // Mirrors the existing signed settlement writer: lock payment attempt
+   // first, then later update the payable subject. No real webhook/provider.
+   await other.query('SELECT id FROM logistics_payment_attempts WHERE id=100 FOR UPDATE');
+   attempted=applyTransition(releasePool,{entityType:'inventory_allocation',id:alloc.id,to:'released',actorUserId:staff,set:{released_by:staff},nowColumns:['released_at']})
+     .then(result=>({result}),error=>({error}));
+   let waiting=false;
+   for(let i=0;i<25&&!waiting;i++){
+     const r=await query(`SELECT count(*)::int n FROM pg_stat_activity WHERE datname=current_database()
+       AND query LIKE 'SELECT id FROM logistics_payment_attempts WHERE subject_type=%' AND wait_event_type='Lock'`);
+     waiting=r.rows[0].n===1;if(!waiting)await new Promise(r=>setTimeout(r,8));
+   }
+   assert.equal(waiting,true,'release must wait for the actual funding attempt lock');
+   await other.query('UPDATE purchase_orders SET status=status WHERE id=52');
+   const out=await attempted;assert.equal(out.error?.code,'40P01');
+   await other.query('ROLLBACK');
+ }finally{await other.query('ROLLBACK').catch(()=>{});other.release();await attempted;}
+ assert.deepEqual((await query('SELECT status,released_by,released_at FROM inventory_allocations WHERE id=$1',[alloc.id])).rows[0],{status:'pending',released_by:null,released_at:null});
+ // Once lock contention clears, retry follows the same funding protocol.
+ const released=await service.releaseAllocation(alloc.id,staff);assert.equal(released.status,'released');assert.equal(released.released_by,staff);
+});

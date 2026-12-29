@@ -166,7 +166,7 @@ function releaseHandler({ finalSucceeded = false, participantId = 7, allocStatus
     if (text.startsWith('SELECT id FROM')) return {rows:[]};
     if (text.startsWith('SELECT status AS status')) return { rows: [{ status: allocStatus }] };
     if (text.includes('FROM inventory_allocations')&&text.includes('sum(ia.allocated_qty)')) {
-      return { rows: [{ used:'1',invalid:0 }] };
+      return { rows: [{ used:'1',invalid:0,invalid_scope:0 }] };
     }
     if (text.includes('FROM inventory_allocations')) {
       return { rows: [{ inventory_receipt_id:4,participant_id:participantId,pooled_order_id:3,buyer_user_id:'u1',buyer_business_id:null,
