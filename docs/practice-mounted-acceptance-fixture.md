@@ -499,3 +499,22 @@ mode/ownership edits, AppArmor changes, sandbox override, provider access
 or production state. If the authentic package install leaves a writable
 path, the hosted job MUST refuse rather than launch. Actual package
 reinstall and browser launch remain unverified until hosted retry.
+
+### Sixth mounted CI retry: missing official APT source
+
+Run 52553722707 / job 162603341733 stopped at the signed-source plan before
+any Chrome installation output. The actual apt update preceding it listed
+Ubuntu and Microsoft sources but no Google Chrome repository. Configure
+only a disposable runner's dedicated HTTPS Chrome source, not global trust.
+Google's [official Linux repository key publication](https://www.google.com/linuxrepositories/)
+identifies the active primary signing fingerprint
+`EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796`. Fetch it over HTTPS, require
+exact primary fingerprint, export that active key only, and isolate the
+APT source to the dedicated signed-by keyring. Explicitly refuse
+unauthenticated/insecure repositories. APT verifies signed repository
+metadata and archive hashes, then the immutable path gate independently
+verifies the installed package. Fixed stage failures distinguish absent
+source, key mismatch, candidate absence, unexpected download source, and
+installation failure. No manual file mode repairs, host sandbox policy
+changes, globally trusted key, credentials, or production operations.
+Hosted validation mandatory; no claim that reinstall fixed runner mode yet.

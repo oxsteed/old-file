@@ -104,20 +104,10 @@ jobs:
           command -v clamd
           command -v certutil
       - name: Restore immutable packaged stable Chrome before candidate code
-        # The hosted runner's preinstalled binary failed the immutable path
-        # gate. Reinstall only from the image's configured signed Google APT
-        # repository. Do not change filesystem modes or AppArmor policy.
-        run: |
-          apt_flags=(-o Acquire::AllowInsecureRepositories=false -o Acquire::AllowDowngradeToInsecureRepositories=false -o APT::Get::AllowUnauthenticated=false)
-          chrome_version="$(apt-cache policy google-chrome-stable | awk '$1=="Candidate:" {print $2}')"
-          [[ "$chrome_version" =~ ^[0-9][0-9A-Za-z.+:~-]*$ ]]
-          # Pin the exact signed-index candidate and refuse a substituted
-          # repository. APT independently verifies the archive hashes from
-          # authenticated repository metadata on actual download/install.
-          chrome_plan="$(sudo apt-get "${apt_flags[@]}" --print-uris --download-only --reinstall install -y --no-install-recommends "google-chrome-stable=$chrome_version")"
-          printf '%s\n' "$chrome_plan" | grep -Eq "^'https?://dl\.google\.com/linux/chrome/deb/pool/main/g/google-chrome-stable/[^' ]+\.deb' "
-          sudo DEBIAN_FRONTEND=noninteractive apt-get "${apt_flags[@]}" install -y --no-install-recommends --reinstall "google-chrome-stable=$chrome_version"
-          bash scripts/verify-practice-fixture-chrome.sh
+        # The disposable runner does not configure the Google repository.
+        # Use only its pinned signing key and dedicated signed-by HTTPS source;
+        # no global APT trust or host AppArmor/namespace policy edits.
+        run: bash scripts/install-practice-fixture-chrome.sh
       - name: Install locked dependencies before namespace isolation
         run: |
           npm ci --prefix server
