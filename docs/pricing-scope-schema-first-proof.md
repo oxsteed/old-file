@@ -16,7 +16,7 @@ historical plan.
 `scripts/pricing-scope-schema-bridge.cjs` has no CLI, process.env, filesystem,
 DB connect, shell, remote host or provider operation. It accepts only the
 single exact pre-reviewed migration
-`20261229043020_pricing_scope_publication_fence.sql`, exact SHA-256
+`20261229124900_pricing_scope_publication_fence.sql`, exact SHA-256
 `0888ffdc9a78fdcdc447a09b4eea95535c23025a00d657d5a0c099548c8538dd`.
 No generic arbitrary SQL or user-supplied migration scope. The caller
 must supply explicit bytes from the exact tested artifact (not a mutable
@@ -269,3 +269,46 @@ the exact base and snapshot manifest. Sole new combined worker and Coolify
 history receipt also bind exact target digest/schema rather than generic
 success. Any stale or failed proof remains incomplete in the journal, closure
 is preserved/reestablished and automatic resume remains forbidden.
+
+#### Trusted host evidence validation (not an installed transport)
+
+The selected ordinary observer's local LaunchAgent source reference was
+read independently at review time. This historical source comparison is not a
+current host attestation; repeat the exact pin check against the actual
+selected bundle and serving release immediately before any authorized
+maintenance. The unlanded pricing filename was retimestamped after the
+merged clinic schema without changing its exact SQL/checksum; the bridge
+remains one-addition only after all prior releases are verified. Its pinned bundle commit
+`50de501eda9900c2942ad5ba56d3a6a5b8fae389` has 16 files; all observed
+bytes matched its manifest, exact Git source and protected default
+`415abfea0f85e53a2869f3e40ce7b083d6891d22`. The source-only
+`pricing-schema-first-host-evidence.cjs` contract pins those hashes. A change
+to the selected observer or its files requires new independent inspection,
+not automatic repinning. No service state, env, key, DB, provider or remote
+host operation was needed to establish this source comparison.
+
+The new pure verifier accepts only sanitized measurements from a future
+independently pinned host transport. It binds exact old/new release SHA,
+digest, schema, source tree and a fresh challenge and observation time. It
+requires disabled + booted-out ordinary observer, no competing observer or
+children, exact owner flight and fsynced durable inhibition/journal; seven
+fresh direct/public probes including authenticated maintenance responses,
+no old TCP connections; all three exact old container IDs/images/roles
+stopped, restart disabled, successful graceful exit, no OOM or old marker,
+zero identity-complete session/request/worker/cron/provider backlog and no
+unknown orphan operations. Exact new combined standby and active sole-worker
+proofs distinguish network membership, restart policy, marker, actual
+readiness SHA/digest/schema, broker admission and sole lease. No generic
+Docker/SSH runner, credentials, CLI or mutation is supplied.
+
+This verifier is deliberately not a gate that can be authorized by matching
+JSON. A trusted real transport must measure actual launchd process tree,
+Docker ID/image and sanitized role predicates, root-owned persistent
+authenticated maintenance endpoints and independent direct paths, session/
+lease/queue/provider census and broker/worker state, then provide fresh
+bound evidence. If Cloudflare returns an unsigned origin-unavailable error
+instead of the authentic maintenance response, or a direct path is not
+independently probed, this verifier refuses closure; do not weaken it.
+Protected source tests are synthetic only and do not install or start
+anything. Exact real host transport, rollback bridge artifact, DB client
+binding and owner maintenance authorization remain outstanding.

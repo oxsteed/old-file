@@ -7,7 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { Client } = require('pg');
 
-const migration = '20261229043020_pricing_scope_publication_fence.sql';
+const migration = '20261229124900_pricing_scope_publication_fence.sql';
 
 async function verify(db) {
   const checksum = createHash('sha256').update(

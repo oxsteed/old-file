@@ -13,7 +13,7 @@ The old two-admin pricing approval code is a legitimate activation path, includi
 
 ## Reconciled protected baseline and CI proof
 
-The migration slot is append-only after the existing 2026-12-29 WMS audit trigger fence on protected baseline `741e4a2b56bc1b846a3beb5f93fe81d8915502ef`. The registry and correction migrations are unchanged. The WMS client-billing migration only reads/references pricing rules, not a new publication writer. Replacing the fence trigger in the same DDL transaction makes direct SQL replay safe while holding the table lock. No previously applied migration is edited.
+The original candidate was staged after the 2026-12-29 WMS audit trigger fence on protected baseline `741e4a2b56bc1b846a3beb5f93fe81d8915502ef`. The still-unlanded pricing file is now byte-preservingly retimestamped to `20261229124900_pricing_scope_publication_fence.sql` after the merged clinic migration slot `20261229124800` on exact protected baseline `f6e28b9a8c5f9ad5dced4d019c3c498385abba5f`. No previously landed filename is changed. The separate unlanded practice slot `20261229124801` sorts before this one; if another migration lands first, recheck actual default append order and retimestamp only a still-unlanded candidate. The registry and correction migrations are unchanged. The WMS client-billing migration only reads/references pricing rules, not a new publication writer. Replacing the fence trigger in the same DDL transaction makes direct SQL replay safe while holding the table lock. No previously applied migration is edited.
 
 The existing protected native PostgreSQL regression step now runs the socket-only mixed-version fixture (including the real pricing-truth correction, replay twice, restricted legacy approval SQL under concurrent connections, grandfathered retirement, and read-only catalog/checksum/seed proof in a second tiny synthetic database). The existing protected **PostgreSQL migration rehearsal** continues its actual entire catch-up and checksum replay against disposable PostGIS 16, then runs the read-only `verify-pricing-scope-publication-fence.cjs` script to prove the migration marker/hash, enabled row trigger, no PUBLIC EXECUTE or SECURITY DEFINER escalation, unchanged selected global seeded fee terms and no published scoped seed in that fresh rehearsal database. The verifier deliberately refuses other database targets. It is not a production readiness/activation probe.
 
@@ -44,7 +44,13 @@ marker or edit an already-applied migration.
 ## Controlled two-host schema-first release (operator review only)
 
 This is an explicit plan, **not** a deployed maintenance controller or
-authorization to execute production DDL. The existing ordinary observer
+authorization to execute production DDL. At source review, the last verified
+serving release `415abfea0f85e53a2869f3e40ce7b083d6891d22` (schema 1619)
+precedes the current protected default by 17 clinic migration additions.
+The pricing bridge must not apply that backlog or combine it with practice.
+First separately rehearse and verify the exact clinic release and any
+practice release that lands ahead of pricing; then bind this one-addition
+pricing plan to the actual verified serving base, schema and owner approval. The existing ordinary observer
 cannot apply this schema-bearing release: `scripts/two-host-release-plan.cjs`
 returns `waiting_for_reviewed_schema_bridge`, and
 `scripts/two-host-auto-release.cjs` / `two-host-release-coordinator.cjs`
@@ -59,7 +65,7 @@ transaction are not an old-writer drain.
    default SHA/tree and all exact-head required checks. Inspect:
    `git diff --name-status --no-renames "$LIVE_SHA" "$TARGET_SHA" -- server/migrations`
    must show exactly one addition of this SQL (unless a separately reviewed
-   batch explicitly handles another migration); `git show "$TARGET_SHA:server/migrations/20261229043020_pricing_scope_publication_fence.sql" | shasum -a 256`
+   batch explicitly handles another migration); `git show "$TARGET_SHA:server/migrations/20261229124900_pricing_scope_publication_fence.sql" | shasum -a 256`
    must match the independently reviewed hash above. No historical checksum
    changes or uncontrolled pending migrations. Use the exact tested target
    image ID/digest; no Mac compilation, unpinned branch/tag, or host execution
@@ -121,7 +127,7 @@ transaction are not an old-writer drain.
    SELECT count(*) AS migrations, count(*) FILTER (WHERE status='applied' AND checksum IS NOT NULL) AS checksummed_applied
      FROM public._migrations;
    SELECT count(*) AS fence_marker_count FROM public._migrations
-    WHERE filename='20261229043020_pricing_scope_publication_fence.sql';
+    WHERE filename='20261229124900_pricing_scope_publication_fence.sql';
    ROLLBACK;
    ```
    Bound aggregate sizes before capture if actual tables are large; use a
@@ -186,7 +192,7 @@ transaction are not an old-writer drain.
     WHERE t.tgrelid='public.pricing_rules'::regclass
       AND t.tgname='pricing_scope_publication_fence' AND NOT t.tgisinternal;
    SELECT status,checksum FROM public._migrations
-    WHERE filename='20261229043020_pricing_scope_publication_fence.sql';
+    WHERE filename='20261229124900_pricing_scope_publication_fence.sql';
    ROLLBACK;
    ```
    Expect exactly one trigger, enabled O, tgtype 31, ordinary invoker,

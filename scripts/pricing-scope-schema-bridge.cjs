@@ -2,7 +2,7 @@
 // Source-only, explicit injected operator boundary. No CLI, env, credentials,
 // network, actual host control or provider. Never wire into ordinary release.
 const crypto=require('node:crypto');
-const FILE='20261229043020_pricing_scope_publication_fence.sql';
+const FILE='20261229124900_pricing_scope_publication_fence.sql';
 const CHECKSUM='0888ffdc9a78fdcdc447a09b4eea95535c23025a00d657d5a0c099548c8538dd';
 const SHA=/^[a-f0-9]{40}$/,HASH=/^[a-f0-9]{64}$/,DIGEST=/^sha256:[a-f0-9]{64}$/;
 const INGRESS=['website','api','cloud-edge','mac-edge','cloud-direct','mac-direct','worker-direct'];

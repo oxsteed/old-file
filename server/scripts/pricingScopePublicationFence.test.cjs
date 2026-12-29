@@ -30,7 +30,7 @@ test('publication fence preserves history, blocks pre-fence SQL, permits global 
       await fresh.query('CREATE TABLE users(id uuid PRIMARY KEY)');
       await fresh.query(sql('20261218093031_pricing_registry.sql'));
       await fresh.query(sql('20261222182116_pricing_truth_corrections.sql'));
-      const fence = '20261229043020_pricing_scope_publication_fence.sql';
+      const fence = '20261229124900_pricing_scope_publication_fence.sql';
       await fresh.query(sql(fence));
       await fresh.query(sql(fence));
       await fresh.query('CREATE TABLE _migrations(filename varchar(255),status varchar(20),checksum char(64))');
@@ -62,8 +62,8 @@ test('publication fence preserves history, blocks pre-fence SQL, permits global 
     for(const id of [oldScopedDraft,oldGlobalDraft])
       await assert.rejects(pool.query('DELETE FROM pricing_rules WHERE id=$1',[id]),{code:'XX000'});
     const before = (await pool.query('SELECT * FROM pricing_rules ORDER BY id')).rows;
-    await pool.query(sql('20261229043020_pricing_scope_publication_fence.sql'));
-    await pool.query(sql('20261229043020_pricing_scope_publication_fence.sql')); // direct DDL replay
+    await pool.query(sql('20261229124900_pricing_scope_publication_fence.sql'));
+    await pool.query(sql('20261229124900_pricing_scope_publication_fence.sql')); // direct DDL replay
     assert.deepEqual((await pool.query('SELECT * FROM pricing_rules ORDER BY id')).rows,before);
     await pool.query(`CREATE ROLE pricing_app_fixture NOLOGIN;
       GRANT SELECT,INSERT,UPDATE,DELETE ON pricing_rules TO pricing_app_fixture;
