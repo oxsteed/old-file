@@ -21,7 +21,7 @@ function run(cmd,args,{timeout=30000,input,cwd}={}){
 // durable release history. Never journal raw stderr, subprocess commands,
 // paths, credentials or arbitrary child output.
 const BUILD_STAGES=new Set(['adapter','github_gate','archive_stage','archive_git_start','archive_ssh_start','archive_transfer','archive_receive','archive_checksum','cloud_build','github_publish_gate','registry_publish','mac_pull']);
-const BUILD_REASONS=new Set(['timeout','startup_or_io','operation_or_validation','ssh_transport','ssh_exit','git_exit','broken_pipe','empty_archive','interrupted','invalid_source','unsafe_parent','stage_exists','unsafe_stage','partial_stream','protocol_error','hash_mismatch','final_exists','remote_io','receipt_invalid','receipt_mismatch']);
+const BUILD_REASONS=new Set(['timeout','startup_or_io','operation_or_validation','ssh_transport','ssh_exit','git_exit','git_signal','git_repository','git_ownership','git_permission','git_object','git_resource','git_io','git_pipe','broken_pipe','empty_archive','interrupted','invalid_source','unsafe_parent','stage_exists','unsafe_stage','partial_stream','protocol_error','hash_mismatch','final_exists','remote_io','receipt_invalid','receipt_mismatch']);
 function buildFailureCode(raw){
  if(typeof raw!=='string'||raw.length>512)return null;
  try{
