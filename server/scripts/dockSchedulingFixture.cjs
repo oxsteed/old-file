@@ -5,6 +5,7 @@ assert.equal(process.env.NODE_ENV,'test');
 const native=process.env.DOCK_TEST_NATIVE==='1';
 const gate=process.env.DOCK_TEST_GATE==='1';
 const operations=process.env.DOCK_TEST_OPERATIONS==='1';
+const yard=process.env.DOCK_TEST_YARD==='1';
 
 async function memoryPool() {
   const {PGlite}=require('@electric-sql/pglite');
@@ -12,6 +13,7 @@ async function memoryPool() {
   const layers = ['synthetic-base','physical-custody','floor-flows','outbound','synthetic-client','client-billing','integrations','../dock-yard/scheduling'];
   if (gate) layers.push('../dock-yard/gate');
   if (operations) layers.push('../dock-yard/operations');
+  if (yard) layers.push('../dock-yard/yard-staging');
   for (const name of layers) {
     await pg.exec(require('node:fs').readFileSync(require('node:path').join(__dirname,'../staging/wms/'+name+'.sql'),'utf8'));
   }
@@ -24,7 +26,7 @@ async function memoryPool() {
 }
 
 async function database() {
-  if (operations && !native) throw Error('Dock operational ACL proof requires native synthetic PostgreSQL');
+  if ((operations||yard) && !native) throw Error('Dock operational ACL proof requires native synthetic PostgreSQL');
   if (!native) return memoryPool();
   const socket=process.env.WMS_TEST_SOCKET;
   assert.match(socket,/^\/tmp\/oxsteed-wms\.[a-zA-Z0-9]+$/);
@@ -81,6 +83,11 @@ async function fixture(pool) {
     GRANT EXECUTE ON FUNCTION dock_operation_summary(uuid,text,text,uuid,uuid) TO dock_ops_reader_test;
     GRANT EXECUTE ON FUNCTION dock_record_operation(uuid,text,text,uuid,uuid,uuid,uuid,uuid,text,text)
       TO dock_ops_writer_test`);
+  if (yard) await q(`CREATE ROLE dock_yard_reader_test LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS;
+    CREATE ROLE dock_yard_writer_test LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS;
+    GRANT USAGE ON SCHEMA public TO dock_yard_reader_test,dock_yard_writer_test;
+    GRANT EXECUTE ON FUNCTION dock_yard_summary(uuid,text,text,uuid,uuid) TO dock_yard_reader_test;
+    GRANT EXECUTE ON FUNCTION dock_record_yard(uuid,text,text,uuid,uuid,uuid,uuid,uuid,text,text) TO dock_yard_writer_test`);
   const restricted=role=>({async connect(){
     const db=await pool.connect();
     return {release:()=>db.release(),query:async(sql,params)=>{
@@ -95,6 +102,8 @@ async function fixture(pool) {
   const operationPool=user=>new (require('pg').Pool)({host:process.env.WMS_TEST_SOCKET,port:5432,user,database:'postgres',max:3});
   const operationReadPool=operations?operationPool('dock_ops_reader_test'):null;
   const operationWritePool=operations?operationPool('dock_ops_writer_test'):null;
+  const yardReadPool=yard?operationPool('dock_yard_reader_test'):null;
+  const yardWritePool=yard?operationPool('dock_yard_writer_test'):null;
   const schedule=require('../services/dockScheduling');
   function bind(userId,grant,mode='carrier') {
     const actor={userId,country:'US',mode};
@@ -105,7 +114,7 @@ async function fixture(pool) {
         (await schedule.slots(runtime,actor,grant,{day,load,appointmentId,windowId})).slots,
       run:body=>schedule.execute(runtime,actor,grant,body)};
   }
-  return {q,site,owner,foreign,operator,runtime,operationReadPool,operationWritePool,staff:bind(operator,staff,'operator'),one:bind(carrier,delivery),
+  return {q,site,owner,foreign,operator,runtime,operationReadPool,operationWritePool,yardReadPool,yardWritePool,staff:bind(operator,staff,'operator'),one:bind(carrier,delivery),
     two:bind(rival,alternate),other:bind(neighbor,outside)};
 }
 module.exports={database,fixture,plan,id,tuesday,native,inject};
