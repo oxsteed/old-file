@@ -110,6 +110,11 @@ const ENCRYPTED_COLUMNS = new Set([
  * "schema.table.column": [class, protection, note]
  */
 const OVERRIDES = {
+  // Manual invoice proof-use receipts use a row-bound payout envelope. The
+  // version is an operational PostgreSQL concurrency marker, not a credential.
+  'public.business_invoice_payment_proof_uses.proof_ref_encrypted': ['S2', 'encrypted', 'v2 payout DEK envelope; bound to ledger ID, business and invoice; retained decrypt key required'],
+  'public.business_invoice_payment_proof_uses.review_version': ['O1', 'plaintext-justified', 'Invoice row-version marker, compared only for concurrency; grants no authorization'],
+
   'public.payout_reconciliation_private.reconciliation_id': ['O1', 'plaintext-justified', 'Operational statement evidence FK; original retention, no bank reference or amount'],
   'public.payout_reconciliation_private.bank_reference_encrypted': ['S2', 'encrypted', 'Proof-only exact nullable statement reference; statement provenance and settlement owner parity unresolved, source OFF'],
   'public.payout_reconciliation_private.bank_amount_cents_encrypted': ['S2', 'encrypted', 'Proof-only exact signed bigint statement amount, no currency inference; statement provenance and settlement owner parity unresolved, source OFF'],

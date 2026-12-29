@@ -4,6 +4,7 @@
 // flows into the Life Pulse regardless of how money was earned.
 
 const pool   = require('../db');
+const { randomUUID } = require('node:crypto');
 const {userContactRead:contactRead}=require('../security/userContactRead');
 async function invoiceRecipient(client,email){
  const address=String(email).toLowerCase();
@@ -21,6 +22,12 @@ const { sendBusinessInvoiceEmail } = require('../utils/businessInvoiceEmail');
 const { sendNotification } = require('../services/notificationService');
 const { logAdminAction } = require('../services/auditService');
 const { logBusinessAction } = require('../services/businessAuditLog');
+const { isImpersonatedRequest } = require('../middleware/rejectImpersonated');
+const {
+  reviewError, requiredReviewVersion, assertReviewVersion, balanceOf, requestedAmount,
+  canonicalProofReference, assertUnusedProof, requireBoundProof, appendProofUse, majorFromMinor,
+} = require('../utils/businessInvoicePaymentReview');
+
 const {
   round2,
   PUBLIC_VIEW_STATUSES,
@@ -120,9 +127,22 @@ async function listInvoices(req, res) {
 // PostgreSQL changes xmin on each committed row replacement, including proof
 // changes within the same millisecond. This is never an authorization check.
 const paymentReviewVersion = "id::text || '.' || xmin::text";
-function invalidReviewVersion(body) {
-  return Object.hasOwn(body ?? {}, 'expectedPaymentVersion')
-    && (typeof body.expectedPaymentVersion !== 'string' || !/^\d{1,19}\.\d{1,10}$/.test(body.expectedPaymentVersion));
+async function reviewedInvoice(client, access, req) {
+  const { rows: [row] } = await client.query(
+    `SELECT *, ${paymentReviewVersion} AS payment_review_version
+       FROM business_invoices WHERE id = $1 AND business_id = $2 FOR UPDATE`,
+    [req.params.invoiceId, access.id]);
+  if (!row) throw reviewError(404, 'invoice_not_found', 'Invoice not found.');
+  if (!['draft', 'sent', 'partial', 'overdue'].includes(row.status)) {
+    throw reviewError(409, 'invoice_not_payable', 'Invoice is not payable.');
+  }
+  assertReviewVersion(req.body, row);
+  return row;
+}
+function assertNotImpersonated(req) {
+  if (req.impersonatedBy || isImpersonatedRequest(req)) {
+    throw reviewError(403, 'impersonation_blocked', 'Impersonated sessions cannot perform this action.');
+  }
 }
 
 // ── Get single invoice (with full line items) ─────────────────────────────────
@@ -274,112 +294,91 @@ async function submitBusinessInvoicePaymentProof(req, res) {
   try {
     const access = await canWriteBusinessFinance(req.user.id, req.params.id);
     if (!access) return res.status(404).json({ error: 'Business not found' });
-    if (invalidReviewVersion(req.body)) return res.status(400).json({ error: 'Invalid invoice version' });
-    const proofRef = String(req.body?.paymentProofReference || req.body?.payment_proof_reference || '').trim().slice(0, 200);
-    const attachment = String(req.body?.paymentProofAttachment || req.body?.payment_proof_attachment || '').trim().slice(0, 2000) || null;
-    if (!proofRef) {
-      return res.status(400).json({ error: 'Payment proof reference is required', code: 'invoice_payment_proof_required' });
+    assertNotImpersonated(req);
+    requiredReviewVersion(req.body);
+    const proofRef = canonicalProofReference(req.body?.paymentProofReference ?? req.body?.payment_proof_reference);
+    const rawAttachment = req.body?.paymentProofAttachment ?? req.body?.payment_proof_attachment;
+    if (rawAttachment != null && (typeof rawAttachment !== 'string' || rawAttachment.trim().length > 2000)) {
+      throw reviewError(400, 'invoice_payment_attachment_invalid', 'Invalid payment proof attachment.');
     }
-    const { rows: [inv] } = await pool.query(
-      `UPDATE business_invoices SET
-         payment_proof_reference = $3,
-         payment_proof_attachment = $4,
-         payment_proof_submitted_at = NOW(),
-         payment_proof_submitted_by = $5,
-         mark_paid_confirmed_by = NULL,
-         mark_paid_confirmed_at = NULL,
-         updated_at = NOW()
-       WHERE id = $1 AND business_id = $2 AND status NOT IN ('paid', 'cancelled')
-         AND ($6::text IS NULL OR ${paymentReviewVersion} = $6)
-       RETURNING *`,
-      [req.params.invoiceId, access.id, proofRef, attachment, req.user.id, req.body.expectedPaymentVersion ?? null]
-    );
-    if (!inv) return res.status(409).json({ error: 'Invoice not found or not payable', code: 'invoice_not_payable' });
-    await logBusinessAction(req, {
-      business_id: access.id,
-      action: 'business.invoice.payment_proof_submitted',
-      target_type: 'invoice',
-      target_id: inv.id,
-      after_state: { payment_proof_reference: proofRef },
-    });
+    const attachment = rawAttachment?.trim() || null;
+    const inv = await withTransaction(pool, async client => {
+      const existing = await reviewedInvoice(client, access, req);
+      const balance = balanceOf(existing);
+      const amount = requestedAmount(req.body, balance);
+      await assertUnusedProof(client, existing, balance, proofRef);
+      const { rows: [updated] } = await client.query(
+        `UPDATE business_invoices SET
+           payment_proof_reference = $3,
+           payment_proof_attachment = $4,
+           payment_proof_submitted_at = NOW(),
+           payment_proof_submitted_by = $5,
+           payment_proof_amount_minor = $6,
+           payment_proof_total_minor = $7,
+           payment_proof_previous_paid_minor = $8,
+           payment_proof_currency_code = $9,
+           payment_proof_currency_minor_units = $10,
+           payment_proof_binding_id = $11,
+           mark_paid_confirmed_by = NULL,
+           mark_paid_confirmed_at = NULL,
+           updated_at = NOW()
+         WHERE id = $1 AND business_id = $2
+         RETURNING *`,
+        [req.params.invoiceId, access.id, proofRef, attachment, req.user.id,
+          String(amount), String(balance.total), String(balance.prior), balance.currency, balance.digits, randomUUID()]);
+      if (!updated) throw reviewError(409, 'invoice_review_changed', 'The invoice changed. Reload before retrying.');
+      await logBusinessAction(req, {
+        client, throwOnError: true, business_id: access.id,
+        action: 'business.invoice.payment_proof_submitted', target_type: 'invoice', target_id: updated.id,
+        after_state: { amount_minor: String(amount), currency_code: balance.currency, currency_minor_units: balance.digits },
+      });
+      return updated;
+    }, 'business_invoice_proof_submitted');
     return res.json({ invoice: serializeInvoice(inv), pendingApproval: true });
   } catch (err) {
-    logger.error('submitBusinessInvoicePaymentProof error', { err: err.message });
-    return res.status(500).json({ error: 'Failed to submit payment proof' });
+    if (err.status) return res.status(err.status).json({ error: err.message, code: err.code || undefined });
+    // SQL and crypto errors may contain sensitive parameters. Log only a code.
+    logger.error('submitBusinessInvoicePaymentProof error', { code: err.code || 'unavailable' });
+    return res.status(503).json({ error: 'Payment proof status unavailable. Reload the invoice before retrying.', code: 'invoice_payment_evidence_unavailable' });
   }
 }
 
-// ── Mark invoice paid (full or partial) ───────────────────────────────────────
-// POST /api/businesses/:id/invoices/:invoiceId/pay
-// Requires stored proof and a distinct confirmer (maker-checker).
+// ── Record a manual invoice payment (distinct checker) ──────────────────────
+// Requires the exact current reviewed row and the maker's bound amount.
+// Legacy corrections and reused proof cannot be expressed by this action.
 async function markInvoicePaid(req, res) {
   try {
     const access = await canWriteBusinessFinance(req.user.id, req.params.id);
     if (!access) return res.status(404).json({ error: 'Business not found' });
-    if (invalidReviewVersion(req.body)) return res.status(400).json({ error: 'Invalid invoice version' });
-
-    const { amount, paymentProofReference, payment_proof_reference: proofSnake } = req.body;
-    const proofRef = String(paymentProofReference || proofSnake || '').trim().slice(0, 200);
-    const confirmerId = req.user.id;
-
-  const invoice = await withTransaction(pool, async (client) => {
-      const { rows: [existing] } = await client.query(
-        `SELECT *, ${paymentReviewVersion} AS payment_review_version
-           FROM business_invoices WHERE id = $1 AND business_id = $2 FOR UPDATE`,
-        [req.params.invoiceId, access.id]
-      );
-      if (!existing) {
-        const err = new Error('Invoice not found');
-        err.status = 404;
-        throw err;
-      }
-      if (req.body.expectedPaymentVersion != null && req.body.expectedPaymentVersion !== existing.payment_review_version) {
-        const err = new Error('The invoice changed. Reload before retrying.');
-        err.status = 409;
-        err.code = 'invoice_review_changed';
-        throw err;
-      }
-      if (['cancelled', 'voided'].includes(existing.status)) {
-        const err = new Error(`Cannot record payment on invoice in '${existing.status}' status`);
-        err.status = 409;
-        throw err;
-      }
+    assertNotImpersonated(req);
+    requiredReviewVersion(req.body);
+    const confirmerId = String(req.user.id).toLowerCase();
+    const invoice = await withTransaction(pool, async client => {
+      const existing = await reviewedInvoice(client, access, req);
       const proofReference = existing.payment_proof_reference;
       const proofSubmittedBy = existing.payment_proof_submitted_by;
-      if (!proofReference && !proofRef) {
-        const err = new Error('Payment proof reference is required');
-        err.status = 400;
-        err.code = 'invoice_payment_proof_required';
-        throw err;
+      if (!proofReference || !proofSubmittedBy || !existing.payment_proof_submitted_at ||
+          String(proofSubmittedBy).toLowerCase() === confirmerId) {
+        throw reviewError(403, 'invoice_mark_paid_second_approver_required', 'A second team member must confirm submitted payment proof.');
       }
-      // An inline proof would be made by this same confirmer. It cannot
-      // satisfy maker-checker, and an unowned historical proof cannot either.
-      // Save proof only through the dedicated submission action.
-      if (!proofReference || !proofSubmittedBy || String(proofSubmittedBy) === String(confirmerId)) {
-        const err = new Error('A second team member must confirm this payment');
-        err.status = 403;
-        err.code = 'invoice_mark_paid_second_approver_required';
-        throw err;
+      if (existing.mark_paid_confirmed_at || existing.mark_paid_confirmed_by) {
+        throw reviewError(409, 'invoice_mark_paid_already_confirmed', 'This payment proof has already been confirmed.');
       }
-      if (existing.mark_paid_confirmed_by && String(existing.mark_paid_confirmed_by) !== String(confirmerId)) {
-        const err = new Error('This payment was already confirmed');
-        err.status = 409;
-        err.code = 'invoice_mark_paid_already_confirmed';
-        throw err;
+      const echoed = req.body.paymentProofReference ?? req.body.payment_proof_reference;
+      if (echoed != null && canonicalProofReference(echoed) !== proofReference) {
+        throw reviewError(409, 'invoice_payment_proof_changed', 'The submitted payment proof differs.');
       }
-      const paidAmount = resolvePaymentDelta(amount, existing.total, existing.amount_paid);
-      if (paidAmount.error) {
-        const err = new Error(paidAmount.error);
-        err.status = paidAmount.error.includes('fully paid') ? 409 : 400;
-        throw err;
+      if (req.body.paymentProofAttachment != null || req.body.payment_proof_attachment != null) {
+        throw reviewError(400, 'invoice_payment_proof_changed', 'Confirmation cannot change proof attachments.');
       }
-      const newPaidTotal = paidAmount.targetPaid != null
-        ? paidAmount.targetPaid
-        : round2(Number(existing.amount_paid || 0) + paidAmount.value);
+      const balance = balanceOf(existing);
+      const amount = requestedAmount(req.body, balance);
+      requireBoundProof(existing, balance, amount);
+      await assertUnusedProof(client, existing, balance, proofReference);
+      const useId = await appendProofUse(client, existing, balance, amount, confirmerId);
 
-      const isFullyPaid = newPaidTotal >= parseFloat(existing.total) - 0.01;
-      const newStatus = isFullyPaid ? 'paid' : 'partial';
-
+      const newPaidTotal = majorFromMinor(balance.prior + amount, balance.digits);
+      const newStatus = balance.prior + amount === balance.total ? 'paid' : 'partial';
       const { rows: [inv] } = await client.query(
         `UPDATE business_invoices SET
            amount_paid = $1::numeric(12,2),
@@ -392,32 +391,25 @@ async function markInvoicePaid(req, res) {
          RETURNING *`,
         [newPaidTotal, newStatus, req.params.invoiceId, access.id, confirmerId]
       );
+      if (!inv || String(inv.amount_paid) !== newPaidTotal || inv.status !== newStatus) {
+        throw reviewError(409, 'invoice_review_changed', 'The invoice changed. Reload before retrying.');
+      }
       await logBusinessAction(req, {
-        client,
-        business_id: access.id,
-        action: 'business.invoice.marked_paid',
-        target_type: 'invoice',
-        target_id: inv.id,
+        client, throwOnError: true, business_id: access.id,
+        action: 'business.invoice.marked_paid', target_type: 'invoice', target_id: inv.id,
         before_state: { amount_paid: existing.amount_paid, status: existing.status },
-        after_state: {
-          amount_paid: newPaidTotal,
-          status: newStatus,
-          payment_proof_reference: proofReference,
-          confirmed_by: confirmerId,
-          submitted_by: proofSubmittedBy,
-        },
+        after_state: { amount_paid: newPaidTotal, status: newStatus, proof_use_id: useId,
+          amount_minor: String(amount), currency_code: balance.currency, currency_minor_units: balance.digits,
+          confirmed_by: confirmerId, submitted_by: proofSubmittedBy },
       });
       return inv;
     }, 'business_invoice_mark_paid');
-
-    await notifyInvoiceOwner(access.owner_id, invoice, 'business_invoice_paid');
+    await notifyInvoiceOwner(access.owner_id, invoice, invoice.status === 'paid' ? 'business_invoice_paid' : 'business_invoice_partial');
     return res.json({ invoice: serializeInvoice(invoice) });
   } catch (err) {
-    if (err.status) {
-      return res.status(err.status).json({ error: err.message, code: err.code || undefined });
-    }
-    logger.error('markInvoicePaid error', { err: err.message });
-    return res.status(500).json({ error: 'Failed to mark invoice paid' });
+    if (err.status) return res.status(err.status).json({ error: err.message, code: err.code || undefined });
+    logger.error('markInvoicePaid error', { code: err.code || 'unavailable' });
+    return res.status(503).json({ error: 'Payment status unavailable. Reload the invoice before retrying.', code: 'invoice_payment_evidence_unavailable' });
   }
 }
 
@@ -1128,8 +1120,11 @@ async function notifyInvoiceOwner(ownerId, invoice, type) {
     await sendNotification({
       userId: ownerId,
       type,
-      title: type === 'business_invoice_paid' ? 'Invoice marked paid' : 'Invoice voided',
-      body: `${invoice.invoice_number || `Invoice ${invoice.id}`} is now ${type === 'business_invoice_paid' ? 'paid' : 'voided'}.`,
+      title: type === 'business_invoice_partial' ? 'Invoice partial payment recorded'
+        : type === 'business_invoice_paid' ? 'Invoice marked paid' : 'Invoice voided',
+      body: type === 'business_invoice_partial'
+        ? `A partial payment was recorded for ${invoice.invoice_number || `invoice ${invoice.id}`}.`
+        : `${invoice.invoice_number || `Invoice ${invoice.id}`} is now ${type === 'business_invoice_paid' ? 'paid' : 'voided'}.`,
       data: { invoice_id: String(invoice.id), business_id: String(invoice.business_id || '') },
       action_url: '/invoices',
       idempotencyKey: `business-invoice:${invoice.id}:${type}:${invoice.updated_at || invoice.status}`,

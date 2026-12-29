@@ -73,7 +73,10 @@ test('Business Hub invoice safe workflows: read-only roles, honest loading, auth
     const invoice={id:'sent',business_id:301,currency_code:'USD',status:'sent',total:'24.68',amount_paid:'0.00'};
     if(p.endsWith('/proof')){
       payment={payment_review_version:'1.2',payment_proof_reference:body.paymentProofReference,
-        payment_proof_attachment:body.paymentProofAttachment,payment_proof_submitted_by:'fixture-owner'};
+        payment_proof_attachment:body.paymentProofAttachment,payment_proof_submitted_by:'fixture-owner',
+        payment_proof_submitted_at:'2026-12-29T06:30:00Z',payment_proof_binding_id:'00000000-0000-4000-8000-000000000001',
+        payment_proof_amount_minor:String(Math.round(Number(body.amount)*100)),payment_proof_previous_paid_minor:'0',
+        payment_proof_total_minor:'2468',payment_proof_currency_code:'USD',payment_proof_currency_minor_units:2};
       return route.fulfill({json:{invoice:{...invoice,...payment},pendingApproval:true}});
     }
     return route.fulfill({json:{invoice:{...invoice,...payment,mark_paid_confirmed_by:'fixture-owner',amount_paid:body.amount,status:'partial'}}});
@@ -227,36 +230,41 @@ test('Business Hub invoice safe workflows: read-only roles, honest loading, auth
  const reviewButton=sent.getByRole('button',{name:'Mark Paid',exact:true});
  const review=page.getByRole('dialog',{name:'Review payment',exact:true});
  await reviewButton.click();await review.waitFor();
- assert.equal(await review.locator('#bh-invoice-amount').count(),0);
+ const received=review.locator('#bh-invoice-amount');
+ assert.equal(await received.inputValue(),'24.68');
  await review.getByRole('button',{name:'Submit proof'}).click();
  await review.getByRole('alert').waitFor();
  assert.equal(paymentWrites.length,0);
  await review.locator('#bh-invoice-proof').fill(' SYN-123 ');
  await review.locator('#bh-invoice-attachment').fill('Synthetic receipt');
+ for(const invalid of ['0','5.005','25','1e1','']){
+   await received.fill(invalid);await review.getByRole('button',{name:'Submit proof'}).click();
+   await review.getByRole('alert').waitFor();
+ }
+ assert.equal(paymentWrites.length,0);
+ await received.fill('5,00');
  await review.getByRole('button',{name:'Submit proof'}).click();await review.waitFor({state:'hidden'});
  assert.deepEqual(paymentWrites,[{p:'/api/businesses/301/invoices/sent/pay/proof',body:{
-   expectedPaymentVersion:'1.1',paymentProofReference:'SYN-123',paymentProofAttachment:'Synthetic receipt'}}]);
+   expectedPaymentVersion:'1.1',amount:'5.00',paymentProofReference:'SYN-123',paymentProofAttachment:'Synthetic receipt'}}]);
  await reviewButton.click();await review.getByRole('status').waitFor();
  assert.equal(await review.getByRole('button',{name:'Confirm payment'}).count(),0);
+ assert.equal(await received.inputValue(),'5.00');
+ assert.equal(await received.getAttribute('readonly'),'');
  await page.keyboard.press('Escape');await review.waitFor({state:'hidden'});
  payment.payment_proof_submitted_by='other-finance-member';
  await reviewButton.click();await review.getByText('Synthetic receipt',{exact:true}).waitFor();
  const confirm=review.getByRole('button',{name:'Confirm payment',exact:true});
- const received=review.locator('#bh-invoice-amount');
- assert.equal(await received.inputValue(),'24.68');
- for(const invalid of ['0','5.005','25','1e1','']){
-   await received.fill(invalid);await confirm.click();await review.getByRole('alert').waitFor();
- }
- assert.equal(paymentWrites.length,1);
+ assert.equal(await received.inputValue(),'5.00');
+ assert.equal(await received.getAttribute('readonly'),'');
  stalePayment=true;
- await received.fill('5.00');await confirm.click();
+ await confirm.click();
  await review.getByRole('button',{name:'Retry',exact:true}).waitFor();
  assert.equal(await confirm.count(),0);
  stalePayment=false;payment.payment_review_version='1.3';payment.payment_proof_reference='REVISED';
  await review.getByRole('button',{name:'Retry',exact:true}).click();
  await review.getByText('REVISED',{exact:true}).waitFor();
- assert.equal(await received.inputValue(),'24.68');
- await received.fill('5,00');await confirm.click();await review.waitFor({state:'hidden'});
+ assert.equal(await received.inputValue(),'5.00');
+ await confirm.click();await review.waitFor({state:'hidden'});
  assert.deepEqual(paymentWrites.slice(1),['1.2','1.3'].map(expectedPaymentVersion=>({
    p:'/api/businesses/301/invoices/sent/pay',body:{expectedPaymentVersion,amount:'5.00'}})));
  payment={payment_review_version:'1.4',status:'paid'};
@@ -268,9 +276,10 @@ test('Business Hub invoice safe workflows: read-only roles, honest loading, auth
  await reviewButton.click();await review.getByRole('button',{name:'Retry',exact:true}).waitFor();
  assert.equal(await review.getByText('WRONG BUSINESS',{exact:true}).count(),0);
  assert.equal(await confirm.count(),0);
- payment={payment_review_version:'1.6',amount_paid:'5.00',status:'partial',payment_proof_reference:'NEXT',payment_proof_submitted_by:'other'};
+ payment={payment_review_version:'1.6',amount_paid:'5.00',status:'partial',payment_proof_reference:'OLD UNBOUND',payment_proof_submitted_by:'other'};
  await review.getByRole('button',{name:'Retry',exact:true}).click();
  await received.waitFor();assert.equal(await received.inputValue(),'19.68');
+ assert.equal(await confirm.count(),0); // historical proof requires fresh amount-bound submission
  await page.keyboard.press('Escape');await review.waitFor({state:'hidden'});
  payment={payment_review_version:'1.7'};
 

@@ -16,6 +16,18 @@ function hundredths(value, invoice) {
   return Number(match[1]) * 100 + Number((match[2] || '').padEnd(2, '0'));
 }
 
+function nativeMinor(value, invoice) {
+  const h = hundredths(value, invoice);
+  if (h == null || !Number.isInteger(invoice.currencyMinorUnits) ||
+      invoice.currencyMinorUnits < 0 || invoice.currencyMinorUnits > 3) return null;
+  const minor = h * (10 ** invoice.currencyMinorUnits) / 100;
+  return Number.isSafeInteger(minor) ? minor : null;
+}
+function storedMinor(value) {
+  if ((typeof value !== 'string' && typeof value !== 'number') || !/^\d{1,13}$/.test(String(value))) return null;
+  const n = Number(value);
+  return Number.isSafeInteger(n) ? n : null;
+}
 function scoped(invoice, businessId, invoiceId) {
   return invoice && String(invoice.id) === String(invoiceId) && String(invoice.business_id) === String(businessId);
 }
@@ -51,9 +63,26 @@ export default function InvoicePaymentDialog({ businessId, invoiceId, userId, on
     if (hasProof !== Boolean(submitted) || (!hasProof && invoice.payment_proof_attachment)) {
       throw new Error('Incomplete payment proof');
     }
-    const pending = hasProof && !invoice.mark_paid_confirmed_by && !invoice.mark_paid_confirmed_at;
+    const totalMinor = nativeMinor(invoice.total, invoice);
+    const paidMinor = nativeMinor(invoice.amount_paid, invoice);
+    if (totalMinor == null || paidMinor == null) throw new Error('Unavailable invoice currency');
+    const boundMinor = storedMinor(invoice.payment_proof_amount_minor);
+    const boundMajor = boundMinor == null ? null :
+      (boundMinor / (10 ** invoice.currencyMinorUnits)).toFixed(Math.min(2, invoice.currencyMinorUnits));
+    const bound = typeof invoice.payment_proof_binding_id === 'string' && !!invoice.payment_proof_binding_id && boundMinor != null && boundMinor > 0 && boundMinor <= totalMinor - paidMinor &&
+      nativeMinor(boundMajor, invoice) === boundMinor &&
+      storedMinor(invoice.payment_proof_previous_paid_minor) === paidMinor &&
+      storedMinor(invoice.payment_proof_total_minor) === totalMinor &&
+      invoice.payment_proof_currency_code === invoice.currency_code &&
+      invoice.payment_proof_currency_minor_units === invoice.currencyMinorUnits;
+    // An old/unbound proof cannot be confirmed. A finance member must submit
+    // fresh evidence and its exact amount. The server independently checks
+    // historical rows and will not manufacture an opening balance.
+    const pending = hasProof && bound && invoice.payment_proof_submitted_at &&
+      !invoice.mark_paid_confirmed_by && !invoice.mark_paid_confirmed_at;
     const mode = !pending ? 'submit' : String(submitted) === String(userId) ? 'waiting' : 'confirm';
-    return { invoice, mode, total, paid, remaining: ((total - paid) / 100).toFixed(Math.min(2, invoice.currencyMinorUnits)) };
+    return { invoice, mode, total, paid, totalMinor, paidMinor, boundMinor, boundMajor,
+      remaining: ((total - paid) / 100).toFixed(Math.min(2, invoice.currencyMinorUnits)) };
   }, [businessId, invoiceId, userId]);
   const review = useWorkspaceResource({ scopeKey: JSON.stringify([businessId, invoiceId, userId]), enabled: true, read });
   const title = t('businessHub.paymentReview');
@@ -77,7 +106,7 @@ export default function InvoicePaymentDialog({ businessId, invoiceId, userId, on
     </BusinessWorkspaceDialog>
   );
 
-  const { invoice, mode, total, paid, remaining } = review.data;
+  const { invoice, mode, total, paid, totalMinor, paidMinor, boundMinor, boundMajor, remaining } = review.data;
   if (mode === 'closed') return (
     <BusinessWorkspaceDialog title={title} onClose={onClose}>
       <p role="status">{invoice.invoice_number} · {invoice.status === 'paid' ? t('businessHub.invoiceStatusPaid') : t('businessHub.statusCancelled')}</p>
@@ -85,15 +114,15 @@ export default function InvoicePaymentDialog({ businessId, invoiceId, userId, on
     </BusinessWorkspaceDialog>
   );
   const money = value => hubMajor(value, invoice.currency_code, t, invoice.currencyMinorUnits);
-  const received = (amount ?? remaining).replace(',', '.');
-  const dirty = Boolean(reference || attachment || received !== remaining);
+  const received = mode === 'submit' ? (amount ?? remaining).replace(',', '.') : boundMajor;
+  const dirty = mode === 'submit' && Boolean(reference || attachment || received !== remaining);
 
   async function save() {
     if (sending.current || mode === 'waiting') return;
     const version = { expectedPaymentVersion: invoice.payment_review_version };
-    const units = hundredths(received, invoice);
+    const units = nativeMinor(received, invoice);
     if (mode === 'submit' && !reference.trim()) return setError(t('businessHub.invoicePaymentProofRequired'));
-    if (mode === 'confirm' && (units == null || units <= 0 || units > total - paid)) {
+    if (units == null || units <= 0 || units > totalMinor - paidMinor || (mode === 'confirm' && units !== boundMinor)) {
       return setError(t('businessHub.paymentInvalidAmount', { remaining: money(remaining) }));
     }
     sending.current = true;
@@ -102,16 +131,23 @@ export default function InvoicePaymentDialog({ businessId, invoiceId, userId, on
     try {
       if (mode === 'submit') {
         const result = await submitInvoicePaymentProof(businessId, invoiceId, {
-          ...version, paymentProofReference: reference.trim(), paymentProofAttachment: attachment.trim() || undefined,
+          ...version, amount: received, paymentProofReference: reference.trim(), paymentProofAttachment: attachment.trim() || undefined,
         });
         if (!scoped(result?.invoice, businessId, invoiceId) || result.pendingApproval !== true ||
             String(result.invoice.payment_proof_submitted_by) !== String(userId) ||
-            result.invoice.payment_proof_reference !== reference.trim()) throw new Error('Unverified proof submission');
+            result.invoice.payment_proof_reference !== reference.trim() || !result.invoice.payment_proof_binding_id ||
+            storedMinor(result.invoice.payment_proof_amount_minor) !== units ||
+            storedMinor(result.invoice.payment_proof_previous_paid_minor) !== paidMinor ||
+            storedMinor(result.invoice.payment_proof_total_minor) !== totalMinor ||
+            result.invoice.payment_proof_currency_code !== invoice.currency_code ||
+            result.invoice.payment_proof_currency_minor_units !== invoice.currencyMinorUnits) throw new Error('Unverified proof submission');
         if (mounted.current) onComplete(t('businessHub.paymentProofSubmitted'));
       } else {
         const result = await markInvoicePaid(businessId, invoiceId, { ...version, amount: received });
         if (!scoped(result, businessId, invoiceId) || !['partial', 'paid'].includes(result.status) ||
-            result.currency_code !== invoice.currency_code || String(result.mark_paid_confirmed_by) !== String(userId)) {
+            result.currency_code !== invoice.currency_code || String(result.mark_paid_confirmed_by) !== String(userId) ||
+            nativeMinor(result.amount_paid, invoice) !== paidMinor + units ||
+            result.status !== (paidMinor + units === totalMinor ? 'paid' : 'partial')) {
           throw new Error('Unverified confirmation');
         }
         if (mounted.current) onComplete(t(result.status === 'paid' ? 'businessHub.toastInvoicePaid' : 'businessHub.paymentPartial'));
@@ -132,6 +168,11 @@ export default function InvoicePaymentDialog({ businessId, invoiceId, userId, on
       {mode === 'submit' ? <>
         <p className="text-sm mb-3">{t('businessHub.invoiceMarkPaidMakerCheckerNote')}</p>
         <div className="bh-field">
+          <label htmlFor="bh-invoice-amount">{t('businessHub.paymentReceived', { currency: invoice.currency_code })}</label>
+          <input type="text" inputMode="decimal" id="bh-invoice-amount" data-track-private autoComplete="off"
+            value={amount ?? remaining} onChange={event => setAmount(event.target.value)} required />
+        </div>
+        <div className="bh-field">
           <label htmlFor="bh-invoice-proof">{t('businessHub.fieldPaymentProofReference')}</label>
           <input id="bh-invoice-proof" data-track-private autoComplete="off" maxLength={200} required
             value={reference} onChange={event => setReference(event.target.value)} placeholder={t('businessHub.placeholderPaymentProof')} />
@@ -147,12 +188,12 @@ export default function InvoicePaymentDialog({ businessId, invoiceId, userId, on
           <p dir="auto">{invoice.payment_proof_reference}</p>
           {invoice.payment_proof_attachment && <p dir="auto">{invoice.payment_proof_attachment}</p>}
         </div>
-        {mode === 'waiting' ? <p role="status">{t('businessHub.invoiceMarkPaidSecondApprover')}</p> :
-          <div className="bh-field">
-            <label htmlFor="bh-invoice-amount">{t('businessHub.paymentReceived', { currency: invoice.currency_code })}</label>
-            <input type="text" inputMode="decimal" id="bh-invoice-amount" data-track-private autoComplete="off"
-              value={amount ?? remaining} onChange={event => setAmount(event.target.value)} required />
-          </div>}
+        <div className="bh-field">
+          <label htmlFor="bh-invoice-amount">{t('businessHub.paymentReceived', { currency: invoice.currency_code })}</label>
+          <input type="text" id="bh-invoice-amount" data-track-private autoComplete="off"
+            value={boundMajor || ''} readOnly />
+        </div>
+        {mode === 'waiting' && <p role="status">{t('businessHub.invoiceMarkPaidSecondApprover')}</p>}
       </>}
       {error && <p role="alert" className="bh-invpay-error">{error}</p>}
       <div className="bh-modal-actions">
