@@ -55,7 +55,7 @@ test('replays quote acceptance and repairs the durable status message', async ()
   const quote = {
     id: 'quote-1',
     status: 'sent',
-    title: 'Ceiling fan installation',
+    title: 'Ceiling fan installation',currency_code:'USD',
     business_id: 'business-1',
     conversation_id: 'conversation-1',
     guest_session_id: null,

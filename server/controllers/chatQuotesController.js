@@ -4,6 +4,7 @@ const primaryMessageEncryption = require('../security/primaryMessageContentEncry
 
 const { userContactRead: contactRead } = require('../security/userContactRead');
 const crypto = require('crypto');
+const { PLATFORM_CURRENCY_MINOR_UNITS } = require('../utils/platformCurrencies');
 const pool = require('../db');
 const logger = require('../utils/logger');
 const AppError = require('../utils/appError');
@@ -360,6 +361,7 @@ exports.shareQuote = async (req, res, next) => {
         const existingQuote = await loadQuote(kind, existingShare.quote_id, client, true);
         if (!existingQuote || !matchesDestination(existingQuote) || !matchesProvider(existingQuote)
             || !matchesClient(existingQuote)) return conflict();
+        if (body.expected_currency_code!=null && existingQuote.currency_code!==body.expected_currency_code) return abort(409,'Quote currency changed','quote_currency_unverified');
         const existingCard = toPublicQuoteCard(kind, existingQuote);
         const existingMarker = buildQuoteMarker({
           kind,
@@ -433,15 +435,15 @@ exports.shareQuote = async (req, res, next) => {
           const { rows } = await client.query(
             `INSERT INTO business_quotes
              (business_id, client_name, client_email, title, line_items, subtotal_cents, tax_rate, total_cents,
-              valid_until, token, status, conversation_id, guest_session_id, created_by, version, client_request_id)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'sent',$11,$12,$13,1,$14)
+              valid_until, token, status, conversation_id, guest_session_id, created_by, version, client_request_id,currency_code)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'sent',$11,$12,$13,1,$14,public.business_quote_currency_snapshot($1,NULL,$15))
              ON CONFLICT (business_id, client_request_id)
              WHERE client_request_id IS NOT NULL DO NOTHING
              RETURNING *`,
             [
               bid, clientName, clientEmail, title, JSON.stringify(normalized.items),
               subtotal, taxRate, total, validUntil, storedToken,
-              conversationId, guestSessionId, userId, clientRequestId,
+              conversationId, guestSessionId, userId, clientRequestId,body.expected_currency_code??null,
             ],
           );
           quote = rows[0] || null;
@@ -485,6 +487,8 @@ exports.shareQuote = async (req, res, next) => {
       }
     }
 
+    if (quote && body.expected_currency_code!=null && quote.currency_code!==body.expected_currency_code) return abort(409,'Quote currency changed','quote_currency_unverified');
+    if (quote && PLATFORM_CURRENCY_MINOR_UNITS[quote.currency_code]!==2) return abort(409,'Quote currency requires reconciliation','quote_currency_unverified');
     if (!quote || !matchesProvider(quote) || !matchesClient(quote)
         || ((quote.conversation_id || quote.guest_session_id) && !matchesDestination(quote))) return conflict();
 
@@ -538,6 +542,7 @@ exports.shareQuote = async (req, res, next) => {
       marker,
       title: card.title,
       totalCents: card.total_cents,
+      currency: card.currency,
       tPreface: body.preface || null,
     });
 
@@ -616,6 +621,7 @@ exports.shareQuote = async (req, res, next) => {
     }
     return res.status(result.status).json(result.body);
   } catch (err) {
+    if (err.code==='23514' && /business quote currency/.test(err.message)) return bad(res,409,'Quote currency changed or is unavailable','quote_currency_unverified');
     if (err instanceof AppError && err.status < 500) return bad(res, err.status, err.message, err.code);
     next(err);
   }
@@ -740,6 +746,8 @@ exports.respondQuote = async (req, res, next) => {
       replayed = true;
     }
 
+    if (!replayed && action==='accept' && kind==='business' && !quote.currency_code)
+      return bad(res,409,'Quote currency requires reconciliation','quote_currency_unverified');
     const gate = replayed ? { ok: true } : canRespond(quote);
     if (!gate.ok) {
       return bad(res, 409, `Cannot respond: ${gate.reason}`, gate.reason);
@@ -919,6 +927,7 @@ exports.reviseQuote = async (req, res, next) => {
     const { stored: storedToken } = issueBearerToken();
     const nextVersion = (Number(parent.version) || 1) + 1;
 
+    if (PLATFORM_CURRENCY_MINOR_UNITS[parent.currency_code]!==2) return bad(res,409,'Quote currency requires reconciliation','quote_currency_unverified');
     // Mark parent superseded
     const table = kind === 'business' ? 'business_quotes' : 'helper_quotes';
     await pool.query(
@@ -932,8 +941,8 @@ exports.reviseQuote = async (req, res, next) => {
         `INSERT INTO business_quotes
            (business_id, client_name, client_email, title, line_items, subtotal_cents, tax_rate, total_cents,
             valid_until, token, status, conversation_id, guest_session_id, created_by, parent_quote_id, version,
-            booking_request_id)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'sent',$11,$12,$13,$14,$15,$16)
+            booking_request_id,currency_code)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'sent',$11,$12,$13,$14,$15,$16,public.business_quote_currency_snapshot($1,$14))
          RETURNING *`,
         [
           parent.business_id,
@@ -962,8 +971,8 @@ exports.reviseQuote = async (req, res, next) => {
         `INSERT INTO helper_quotes
            (job_id, helper_id, line_items, tax_rate, subtotal_cents, tax_cents, total_cents,
             notes, status, valid_until, conversation_id, guest_session_id, client_user_id,
-            client_name, client_email, title, token, parent_quote_id, version, booking_request_id)
-         VALUES ($1,$2,$3::jsonb,$4,$5,$6,$7,$8,'sent',$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)
+            client_name, client_email, title, token, parent_quote_id, version, booking_request_id,currency_code)
+         VALUES ($1,$2,$3::jsonb,$4,$5,$6,$7,$8,'sent',$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)
          RETURNING *`,
         [
           parent.job_id,
@@ -986,7 +995,7 @@ exports.reviseQuote = async (req, res, next) => {
           nextVersion,
           // P2-10-F05: carry the link so accept->schedule on a revised quote
           // reuses the existing booking request instead of forking a second.
-          parent.booking_request_id || null,
+          parent.booking_request_id || null,parent.currency_code,
         ],
       );
       created = rows[0];
@@ -1019,6 +1028,7 @@ exports.reviseQuote = async (req, res, next) => {
         marker,
         title,
         totalCents: created.total_cents,
+        currency: created.currency_code,
         tPreface: `Updated quote (v${nextVersion}): ${title}`,
       });
       const senderName =
@@ -1463,7 +1473,7 @@ exports.listForThread = async (req, res, next) => {
           LIMIT $2`,
         [businessId, limit],
       );
-      return res.json({ quotes: rows.map((r) => toPublicQuoteCard('business', r)) });
+      return res.json({ quotes: rows.map((r) => toPublicQuoteCard('business', r)), newQuoteCurrency: PLATFORM_CURRENCY_MINOR_UNITS[access.business.currency_code]===2?access.business.currency_code:null });
     }
 
     // helper
@@ -1475,7 +1485,7 @@ exports.listForThread = async (req, res, next) => {
         LIMIT $2`,
       [userId, limit],
     );
-    return res.json({ quotes: rows.map((r) => toPublicQuoteCard('helper', r)) });
+    return res.json({ quotes: rows.map((r) => toPublicQuoteCard('helper', r)), newQuoteCurrency:'USD' });
   } catch (err) {
     next(err);
   }

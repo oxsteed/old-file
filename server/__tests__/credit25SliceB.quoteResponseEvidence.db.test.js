@@ -58,9 +58,9 @@ describeDb('Slice B item 13: quote responses carry proof', () => {
     token = crypto.randomBytes(16).toString('hex');
     await db.query(
       `INSERT INTO business_quotes (business_id, client_name, client_email, title, line_items,
-            subtotal_cents, tax_rate, total_cents, status, valid_until, token, standard_terms)
+            subtotal_cents, tax_rate, total_cents, status, valid_until, token, standard_terms,currency_code)
        VALUES ($1, 'Dana Client', 'dana@example.invalid', 'Fixture quote', '[]',
-            10000, 0, 10000, 'sent', CURRENT_DATE + INTERVAL '30 days', $2, 'Standard terms v1.')`,
+            10000, 0, 10000, 'sent', CURRENT_DATE + INTERVAL '30 days', $2, 'Standard terms v1.',public.business_quote_currency_snapshot($1,NULL))`,
       [businessId, token],
     );
   });

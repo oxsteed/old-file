@@ -593,7 +593,7 @@ const getConversations = async (req, res) => {
            SELECT total_cents, currency_code, created_at FROM helper_quotes
             WHERE conversation_id = c.id AND superseded_at IS NULL
            UNION ALL
-           SELECT total_cents, 'USD' AS currency_code, created_at FROM business_quotes
+           SELECT total_cents, currency_code, created_at FROM business_quotes
             WHERE conversation_id = c.id AND superseded_at IS NULL
          ) quotes ORDER BY created_at DESC LIMIT 1
        ) lq ON TRUE
@@ -2090,7 +2090,7 @@ const getArchivedConversations = async (req, res) => {
            SELECT total_cents, currency_code, created_at FROM helper_quotes
             WHERE conversation_id = c.id AND superseded_at IS NULL
            UNION ALL
-           SELECT total_cents, 'USD' AS currency_code, created_at FROM business_quotes
+           SELECT total_cents, currency_code, created_at FROM business_quotes
             WHERE conversation_id = c.id AND superseded_at IS NULL
          ) quotes ORDER BY created_at DESC LIMIT 1
        ) lq ON TRUE

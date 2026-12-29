@@ -54,7 +54,7 @@ test('replays a quick-built quote without creating another quote or message', as
     guest_session_id: null,
     title: 'Service quote',
     total_cents: 2900,
-    status: 'sent',
+    status: 'sent', currency_code:'USD',
     token: 'quote-token',
     version: 1,
   };
@@ -135,7 +135,7 @@ test('share audit ON CONFLICT predicate matches migration 547 partial index pred
     guest_session_id: null,
     title: 'Service quote',
     total_cents: 2900,
-    status: 'sent',
+    status: 'sent', currency_code:'USD',
     token: 'quote-token',
     version: 1,
   };
@@ -255,7 +255,7 @@ test.each([
   ['matching registered message (legacy orphan)', false, {}, 409],
 ])('partial share with a prior message: %s', async (_, guest, changes, expected) => {
   const destination = guest ? { guest_session_id: 'g1' } : { conversation_id: thread.id };
-  const quote = { ...destination, id: 'q1', helper_id: 'provider-1', status: 'sent', token: 'fixture' };
+  const quote = { ...destination, id: 'q1', helper_id: 'provider-1', status: 'sent', currency_code:'USD', token: 'fixture' };
   const text = 'Quote\n[quote:q1]';
   const prior = guest ? { sender_type: 'helper', message: text } : { sender_id: 'provider-1', content: text };
   mockQuery.mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [guest ? { id: 'g1', helper_id: 'provider-1' } : thread] })
@@ -274,7 +274,7 @@ test.each([
 });
 
 test.each([['m1', 409], ['other', 409]])('refuses legacy bypass winner with message %s', async (messageId, expected) => {
-  const quote = { id: 'q1', helper_id: 'provider-1', conversation_id: thread.id, status: 'sent', token: 'fixture' };
+  const quote = { id: 'q1', helper_id: 'provider-1', conversation_id: thread.id, status: 'sent', currency_code:'USD', token: 'fixture' };
   const existing = { id: 'm1', sender_id: 'provider-1', content: 'Quote\n[quote:q1]' };
   const winner = { conversation_id: thread.id, quote_kind: 'helper', quote_id: 'q1', message_id: messageId };
   for (const row of [null, thread, null, null, quote, quote, thread, {id:'fresh'}, null, null, null, null, winner]) {

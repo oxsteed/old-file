@@ -40,7 +40,7 @@ function fixture({ failAudit = false } = {}) {
       if (sql.includes('FROM conversations c')) return {rows:[{id:params[0],customer_id:'customer',helper_id:actor,business_id:null,job_id:null}]};
       if (sql.includes('FROM chat_quote_shares')) return {rows:winner?[winner]:[]};
       if (sql.includes("SELECT 'helper' AS kind") || sql.includes('FROM helper_quotes WHERE helper_id')) return {rows:[]};
-      const quote = id => ({id:'q1',helper_id:actor,conversation_id:id,status:'sent',title:'Fixture',total_cents:1000, token:'token',line_items:[], version:1});
+      const quote = id => ({id:'q1',helper_id:actor,conversation_id:id,status:'sent',currency_code:'USD',title:'Fixture',total_cents:1000, token:'token',line_items:[], version:1});
       if (sql.includes('SELECT * FROM helper_quotes WHERE id')) return {rows:[quote(winner.conversation_id)]};
       if (sql.includes('INSERT INTO helper_quotes')) {writes.push({quote:1});return {rows:[quote(params[9])]}};
       if (sql.includes('UPDATE helper_quotes')) return {rows:[quote(params[1])]};

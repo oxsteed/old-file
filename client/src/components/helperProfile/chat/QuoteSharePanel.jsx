@@ -28,6 +28,7 @@ export default function QuoteSharePanel({
   const [tab, setTab] = useState('pick'); // pick | build
   const [quotes, setQuotes] = useState([]);
   const [loadingList, setLoadingList] = useState(false);
+  const [newQuoteCurrency,setNewQuoteCurrency] = useState(null);
   const [selectedId, setSelectedId] = useState(null);
   const [title, setTitle] = useState('');
   const [lines, setLines] = useState([{ ...EMPTY_LINE }]);
@@ -41,7 +42,7 @@ export default function QuoteSharePanel({
   const [listFailed, setListFailed] = useState(false);
 
   const loadList = useCallback(async () => {
-    setLoadingList(true);
+    setLoadingList(true);setNewQuoteCurrency(null);
     setListFailed(false);
     setError(null);
     try {
@@ -49,6 +50,7 @@ export default function QuoteSharePanel({
       if (kind === 'business' && businessId) params.businessId = businessId;
       const { data } = await api.get('/chat/quotes/list', { params });
       if (!Array.isArray(data?.quotes)) throw new Error();
+      setNewQuoteCurrency(data.newQuoteCurrency || null);
       setQuotes(data.quotes.filter(q => (!q.conversation_id || String(q.conversation_id) === String(conversationId))
         && (!q.guest_session_id || String(q.guest_session_id) === String(guestSessionId))));
     } catch {
@@ -104,8 +106,13 @@ export default function QuoteSharePanel({
           (fields.current.querySelector('input') || fields.current.querySelector('button'))?.focus();
           return;
         }
+        const selected=quotes.find(q=>String(q.id)===String(selectedId));
+        if (!selected?.currency_code) { setError(t('businessHub.financialAmountUnavailable')); return; }
         payload.quoteId = selectedId;
+        payload.expected_currency_code=selected.currency_code;
       } else {
+        if (!newQuoteCurrency) { setError(t('businessHub.financialAmountUnavailable')); return; }
+        payload.expected_currency_code=newQuoteCurrency;
         const clean = lines
           .map((li) => ({
             description: String(li.description || '').trim(),
@@ -212,7 +219,7 @@ export default function QuoteSharePanel({
                           <small>
                             {t(`helperProfile.messenger.quoteStatus.${q.status}`, { defaultValue: q.status })}
                             {' · '}
-                            {formatCents(q.total_cents, locale)}
+                            {q.currency_code?formatCents(q.total_cents, locale,q.currency_code):t('businessHub.financialAmountUnavailable')}
                           </small>
                         </span>
                       </label>
@@ -297,7 +304,7 @@ export default function QuoteSharePanel({
                   </label>
                 </div>
                 <p className="quote-share-panel__total">
-                  {t('helperProfile.messenger.quoteTotal')}: <strong>{formatCents(totalCents, locale)}</strong>
+                  {t('helperProfile.messenger.quoteTotal')}: <strong>{newQuoteCurrency?formatCents(totalCents, locale,newQuoteCurrency):t('businessHub.financialAmountUnavailable')}</strong>
                 </p>
               </div>
             )}
@@ -314,7 +321,7 @@ export default function QuoteSharePanel({
         <button type="button" className="quote-share-panel__cancel" onClick={onClose} disabled={sharing} data-track-private>
           {t('common.cancel')}
         </button>
-        <button type="button" className="quote-share-panel__send" onClick={share} disabled={sharing} data-track-private>
+        <button type="button" className="quote-share-panel__send" onClick={share} disabled={sharing || (tab!=='pick' && !newQuoteCurrency)} data-track-private>
           {sharing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
           {t('messages.quoteShare.send')}
         </button>

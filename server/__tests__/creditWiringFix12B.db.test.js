@@ -33,7 +33,7 @@ describeDb('credit wiring fix12 B chat/kiosk/counter key planting', () => {
   let pool; let credit; let chatCtrl; let msgMoney; let cardService; let cardCtrl;
   let screensCtrl; let foodCtrl;
   let adminId; let admin2Id; let payerId; let attackerId; let providerId; let ownerId;
-  let partnerId; let kioskPartnerId; let chatAgreementId; let kioskAgreementId; let restaurantId; let locationId; let menuItemId;
+  let providerBizId; let partnerId; let kioskPartnerId; let chatAgreementId; let kioskAgreementId; let restaurantId; let locationId; let menuItemId;
   let device1Id; let device2Id; let displayDeviceId; let displayToken;
   let convPayer; let convAttacker; let convTip; let quoteId;
   let priorRail;
@@ -123,7 +123,7 @@ describeDb('credit wiring fix12 B chat/kiosk/counter key planting', () => {
       `INSERT INTO businesses (user_id, business_name, is_active, is_listed, setup_status)
        VALUES ($1,$2,TRUE,TRUE,'active') RETURNING id`,
       [owner, `${tag} ${name}`])).rows[0].id;
-    const providerBiz = await biz(providerId, 'provider shop');
+    const providerBiz = await biz(providerId, 'provider shop'); providerBizId=providerBiz;
     const restaurantBiz = await biz(ownerId, 'grill');
 
     const mkPartner = async ({ restaurant = null, business = null }) => {
@@ -769,6 +769,46 @@ describeDb('credit wiring fix12 B chat/kiosk/counter key planting', () => {
       await pool.query(`DROP TRIGGER IF EXISTS ${tr} ON chat_quote_shares`);
       await pool.query(`DROP FUNCTION IF EXISTS ${fn}()`);
     }
+  });
+
+  test('native business quote snapshots denomination, refuses drift/overpay, supports exact request/pay/refund', async () => {
+    const quoteCtrl=require('../controllers/chatQuotesController');
+    // Synthetic exact business enrollment. It must not fall back to the
+    // helper participant even though both belong to the same fixture owner.
+    await pool.query(`INSERT INTO credit_participants
+      (partner_id,participant_type,business_id,status,didit_verified,didit_verified_at,allowed_surfaces)
+      VALUES($1,'business',$2,'active',TRUE,NOW(),'{chat}')`,[partnerId,providerBizId]);
+    await pool.query('UPDATE businesses SET currency_code=$2 WHERE id=$1',[providerBizId,CUR]);
+    await pool.query('UPDATE conversations SET business_id=$2 WHERE id=$1',[convAttacker,providerBizId]);
+    const create = expected => call(quoteCtrl.shareQuote,chatReq(providerId,{kind:'business',businessId:providerBizId,
+      conversationId:convAttacker,clientRequestId:crypto.randomUUID(),expected_currency_code:expected,
+      title:'Native currency fixture',line_items:[{description:'Fixture',quantity:1,unit_price_cents:1000}]}));
+    expect((await create('USD')).statusCode).toBe(409);
+    const created=await create(CUR);expect(created.statusCode).toBe(201);
+    const id=created.body.quote.id;
+    expect(created.body.quote.currency_code).toBe(CUR);
+    await expect(pool.query('UPDATE business_quotes SET currency_code=$2 WHERE id=$1',[id,'USD']))
+      .rejects.toThrow('business quote currency lineage is immutable');
+    await pool.query('UPDATE businesses SET currency_code=$2 WHERE id=$1',[providerBizId,'USD']);
+    expect((await pool.query('SELECT currency_code FROM business_quotes WHERE id=$1',[id])).rows[0].currency_code).toBe(CUR);
+    const request=(amount,currency)=>call(chatCtrl.requestPayment,chatReq(providerId,{conversationId:convAttacker,
+      quoteKind:'business',quoteId:id,amountCents:amount,currency,idempotencyKey:crypto.randomUUID()}));
+    expect((await request(1000,'USD')).statusCode).toBe(409);
+    expect((await request(1001,CUR)).statusCode).toBe(409);
+    const bound=await request(1000,CUR);expect(bound.statusCode).toBe(201);
+    const before=await walletBalance(attackerId);
+    const paid=await pay(attackerId,convAttacker,1000,`${tag}-business-exact-pay`,{paymentRequestId:bound.body.paymentRequest.id});
+    expect(paid.statusCode).toBe(201);
+    expect(await walletBalance(attackerId)).toBe(before-1000);
+    const over=await pay(attackerId,convAttacker,1,`${tag}-business-overpay`,{quoteKind:'business',quoteId:id});
+    expect(over.statusCode).toBe(409);
+    expect(await walletBalance(attackerId)).toBe(before-1000);
+    const refunded=await refund({conversationId:convAttacker,popId:paid.body.pop.id,amountCents:1000,
+      reason:'Synthetic currency proof',idempotencyKey:`${tag}-business-exact-refund`},{id:'by-pop'});
+    expect(refunded.statusCode).toBe(201);
+    expect(await walletBalance(attackerId)).toBe(before);
+    const row=(await pool.query('SELECT currency_code, amount_paid_cents FROM business_quotes WHERE id=$1',[id])).rows[0];
+    expect(row.currency_code).toBe(CUR);expect(Number(row.amount_paid_cents)).toBe(0);
   });
 
 });

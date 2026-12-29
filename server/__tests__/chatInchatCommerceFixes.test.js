@@ -108,7 +108,7 @@ describe('F05 reviseQuote status gate', () => {
 
   test('declined quote stays revisable (reaches supersede write)', async () => {
     routeForRevise({
-      id: 'q1', status: 'declined', version: 1, superseded_at: null,
+      id: 'q1', status: 'declined', version: 1, superseded_at: null,currency_code:'USD',
       business_id: 'b1', conversation_id: __ids.CONV, guest_session_id: null,
       booking_request_id: null, line_items: [], tax_rate: 0,
       title: 'T', client_name: 'C', client_email: 'c@x.com', valid_until: null,
@@ -269,7 +269,7 @@ describe('F08 refund rolls back quote paid metadata', () => {
       if (text.includes('FROM chat_payment_requests WHERE id = $1')) return { rows: [payReq] };
       if (text.includes('FROM chat_proof_of_payments WHERE id = $1')) return { rows: [pop] };
       if (text.includes('FROM chat_credit_refunds')) return { rows: [] };
-      if (text.includes('FROM helper_quotes WHERE id =')) return {rows:[{id:'q9',conversation_id:__ids.CONV,guest_session_id:null,helper_id:__ids.HELPER,business_id:null,currency_code:'USD'}]};
+      if (text.includes('FROM helper_quotes WHERE id =')) return {rows:[{id:'q9',conversation_id:__ids.CONV,guest_session_id:null,helper_id:__ids.HELPER,business_id:null,currency_code:'USD',total_cents:5000,amount_paid_cents:5000}]};
       if (text.includes('UPDATE chat_proof_of_payments')) return { rows: [{ ...pop, status: 'refunded', refunded_amount_cents: 5000 }] };
       if (text.includes('UPDATE chat_payment_requests')) return { rows: [{ ...payReq, status: 'refunded', refunded_amount_cents: 5000 }] };
       if (text.includes('UPDATE helper_quotes') && text.includes('amount_paid_cents = GREATEST')) {

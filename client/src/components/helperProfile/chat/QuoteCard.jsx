@@ -282,6 +282,9 @@ export default function QuoteCard({
 
   const title = quote?.title || parsed?.title || t('helperProfile.messenger.quoteFallbackTitle');
   const total = quote?.total_cents ?? parsed?.totalCents ?? 0;
+  const outstanding = Math.max(0,total-(Number(quote?.amount_paid_cents)||0));
+  const quoteCurrency = quote?.currency_code || quote?.currency || null;
+  const quoteAmount = value => quoteCurrency ? formatCents(value,locale,quoteCurrency) : t('businessHub.financialAmountUnavailable');
   const version = quote?.version || parsed?.version || 1;
 
   const statusLabel = t(`helperProfile.messenger.quoteStatus.${status}`, {
@@ -334,7 +337,7 @@ export default function QuoteCard({
                   {item.description}
                   {qty !== 1 ? ` × ${qty}` : ''}
                 </span>
-                <span>{formatCents(unit * qty, locale)}</span>
+                <span>{quoteAmount(unit * qty)}</span>
               </li>
             );
           })}
@@ -343,7 +346,7 @@ export default function QuoteCard({
 
       <div className="messenger-quote-card__total">
         <span>{t('helperProfile.messenger.quoteTotal')}</span>
-        <strong>{formatCents(total, locale)}</strong>
+        <strong>{quoteAmount(total)}</strong>
       </div>
 
       {(quote?.valid_until || parsed?.validUntil) && (
@@ -392,7 +395,7 @@ export default function QuoteCard({
               <button
                 type="button"
                 className="messenger-quote-card__btn messenger-quote-card__btn--primary"
-                disabled={busy || expired}
+                disabled={busy || expired || !quoteCurrency}
                 onClick={() => respond('accept')} data-track-private
               >
                 {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
@@ -443,7 +446,7 @@ export default function QuoteCard({
       )}
 
 
-      {!readOnly && !isProvider && (status === 'accepted' || status === 'sent') && !quote?.superseded_at && !expired && (
+      {quoteCurrency && outstanding>0 && !readOnly && !isProvider && (status === 'accepted' || status === 'sent') && !quote?.superseded_at && !expired && (
         <div className="messenger-quote-card__actions" style={{ marginTop: 8 }}>
           {isAuthenticated ? (
             <button
@@ -467,11 +470,11 @@ export default function QuoteCard({
       )}
 
       <PayWithCreditModal
-        open={showCreditPay && !readOnly}
+        open={showCreditPay && !readOnly && Boolean(quoteCurrency)}
         onClose={() => setShowCreditPay(false)}
         conversationId={conversationId}
-        amountCents={total}
-        currency={quote?.currency || 'USD'}
+        amountCents={outstanding}
+        currency={quoteCurrency}
         quoteKind={kind}
         quoteId={quoteId}
         payeeBusinessId={payeeBusinessId}

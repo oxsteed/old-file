@@ -15,8 +15,8 @@ const STATUS_COLORS = {
 
 const STATUS_TABS = ['all','draft','sent','approved','declined','expired','converted'];
 
-function fmtCents(cents) {
-  return formatCents(cents);
+function fmtCents(cents,currency,t) {
+  return currency?formatCents(cents,{currency}):t('businessHub.financialAmountUnavailable');
 }
 
 function calcTotals(lineItems, taxRate) {
@@ -33,6 +33,7 @@ const DEFAULT_FORM = {
 
 export function QuotesTab({ businessId, setTab }) {
   const { t } = useTranslation();
+  const [newQuoteCurrency,setNewQuoteCurrency]=useState(null);
   const [quotes, setQuotes] = useState([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -41,6 +42,7 @@ export function QuotesTab({ businessId, setTab }) {
   const [editQuote, setEditQuote] = useState(null);
   const [form, setForm] = useState(DEFAULT_FORM);
   const [saving, setSaving] = useState(false);
+  const formCurrency=editQuote?editQuote.currency_code:newQuoteCurrency;
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -49,6 +51,7 @@ export function QuotesTab({ businessId, setTab }) {
       if (statusFilter !== 'all') params.set('status', statusFilter);
       const { data } = await api.get(`/businesses/${businessId}/quotes?${params}`);
       setQuotes(data.quotes || []);
+      setNewQuoteCurrency(data.newQuoteCurrency||null);
       setTotal(data.total || 0);
     } catch {
       toast.error(t('businessQuotes.toastLoadFailed'));
@@ -102,7 +105,7 @@ export function QuotesTab({ businessId, setTab }) {
         await api.put(`/businesses/${businessId}/quotes/${editQuote.id}`, payload);
         toast.success(t('businessQuotes.toastUpdated'));
       } else {
-        await api.post(`/businesses/${businessId}/quotes`, payload);
+        await api.post(`/businesses/${businessId}/quotes`, {...payload,expected_currency_code:formCurrency});
         toast.success(t('businessQuotes.toastCreated'));
       }
       setShowForm(false);
@@ -223,8 +226,8 @@ export function QuotesTab({ businessId, setTab }) {
                 className="w-24 bg-surf-gray-700 border border-line-gray-600 text-fg-white rounded px-3 py-2 text-sm" min="0" max="100" step="0.01" />
             </div>
               <div className="ms-auto text-end text-sm">
-              <div className="text-fg-gray-muted">{t('businessQuotes.subtotal')}: ${subtotal.toFixed(2)}</div>
-              <div className="text-fg-white font-bold">{t('businessQuotes.total')}: ${grandTotal.toFixed(2)}</div>
+              <div className="text-fg-gray-muted">{t('businessQuotes.subtotal')}: {fmtCents(Math.round(subtotal*100),formCurrency,t)}</div>
+              <div className="text-fg-white font-bold">{t('businessQuotes.total')}: {fmtCents(Math.round(grandTotal*100),formCurrency,t)}</div>
             </div>
           </div>
 
@@ -273,7 +276,7 @@ export function QuotesTab({ businessId, setTab }) {
                 </div>
               </div>
               <div className="text-end">
-                <div className="text-lg font-bold text-fg-orange-muted">{fmtCents(q.total_cents)}</div>
+                <div className="text-lg font-bold text-fg-orange-muted">{fmtCents(q.total_cents,q.currency_code,t)}</div>
                 <div className="flex gap-2 mt-2 flex-wrap justify-end">
                   {q.status === 'draft' && (
                     <>

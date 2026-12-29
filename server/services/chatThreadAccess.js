@@ -140,7 +140,7 @@ async function assertBusinessAccess(userId, businessId) {
   if (!userId || !businessId) return null;
   const { rows } = await pool
     .query(
-      `SELECT b.id, b.user_id, b.business_name
+      `SELECT b.id, b.user_id, b.business_name,b.currency_code
          FROM businesses b
         WHERE b.id = $1 AND b.is_active = TRUE
           AND (

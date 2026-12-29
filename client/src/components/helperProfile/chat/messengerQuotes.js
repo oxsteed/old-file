@@ -127,12 +127,12 @@ export function buildRequestChangesMessage({ title, reason } = {}) {
   return `I'd like some changes on the quote "${t}". Could you revise the line items or total?`;
 }
 
-export function formatCents(cents, locale = 'en') {
+export function formatCents(cents, locale = 'en', currency = 'USD') {
   const n = (Number(cents) || 0) / 100;
   try {
-    return new Intl.NumberFormat(locale, { style: 'currency', currency: 'USD' }).format(n);
+    return new Intl.NumberFormat(locale, { style: 'currency', currency }).format(n);
   } catch {
-    return `$${n.toFixed(2)}`;
+    return currency ? `${currency} ${n.toFixed(2)}` : '—';
   }
 }
 

@@ -16,7 +16,7 @@ const first = { id: 'one', customer_id: 'customer', helper_id: 'provider',
   status: 'active', last_message_at: '2026-01-01', last_message_preview: 'Hello' };
 const conversations = [first, { ...first, id: 'two', other_user_id: 'third', other_user_name: 'Sky' }];
 const messages = [];
-const quote = { kind: 'helper', id: 'fixture', title: 'Test estimate', total_cents: 1200, status: 'sent' };
+const quote = { kind: 'helper', id: 'fixture', title: 'Test estimate', total_cents: 1200, currency:'USD',currency_code:'USD',status: 'sent' };
 window.shares = [];
 window.payments = [];
 window.api = {
@@ -27,7 +27,7 @@ window.api = {
     if (url.endsWith('/meta')) data = conversations.find(c => url.includes('/' + c.id + '/'));
     if (url === '/messages/conversations/one') data = [...messages];
     if (url.includes('guest-inquiries/')) data = url.endsWith('/messages') ? [] : { other_user_name: 'Guest' };
-    if (url === '/chat/quotes/list') data = { quotes: [] };
+    if (url === '/chat/quotes/list') data = { quotes: [],newQuoteCurrency:'USD' };
     if (url === '/chat/quotes/helper/fixture') data = quote;
     return { data };
   },

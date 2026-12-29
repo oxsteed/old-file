@@ -601,7 +601,7 @@ export default function ConversationThread({
     if (id === 'askUpdate') return t('msgMoney.hero.askUpdate');
     if (id === 'changeTime') return t('msgMoney.hero.changeTime');
     if (id === 'sendPhoto') return t('msgMoney.hero.sendPhoto');
-    if (id === 'pay') return t('msgMoney.pay.shortcut', { amount: formatCents(headerPay.amountCents, i18n.language || 'en') });
+    if (id === 'pay') return t('msgMoney.pay.shortcut', { amount: formatCents(headerPay.amountCents, i18n.language || 'en',headerPay.quote.currency) });
     if (id === 'sendQuote') return t('msgMoney.hero.sendQuote');
     if (id === 'proposeTime') return t('msgMoney.hero.proposeTime');
     if (id === 'onMyWay') return t('messages.quickReplies.onMyWay');
@@ -1199,7 +1199,7 @@ export default function ConversationThread({
               data-track-private
             >
               {t('msgMoney.pay.shortcut', {
-                amount: formatCents(headerPay.amountCents, i18n.language || 'en'),
+                amount: formatCents(headerPay.amountCents, i18n.language || 'en',headerPay.quote.currency),
               })}
             </button>
           ) : null}
@@ -2213,7 +2213,7 @@ export default function ConversationThread({
           onClose={() => setShowHeaderPay(false)}
           conversationId={artifactConversationId}
           amountCents={headerPay.amountCents}
-          currency={headerPay.quote.currency || 'USD'}
+          currency={headerPay.quote.currency}
           quoteKind={headerPay.quote.kind}
           quoteId={headerPay.quote.id}
           payeeBusinessId={businessId}
