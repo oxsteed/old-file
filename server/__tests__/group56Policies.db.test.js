@@ -141,7 +141,7 @@ describeDb('Groups 5-6: business policies', () => {
       VALUES($1,$2,$3) RETURNING id`,[employee,manager,bizId]);
     const invoke=async(fn,user,body,params={})=>{
       const res={statusCode:200,body:null,status(c){this.statusCode=c;return this},json(b){this.body=b;return this}};
-      let failure;await fn({user:{id:user},body,params,get:()=>null},res,e=>{failure=e});
+      let failure;await fn({user:{id:user},body,params,query:{},headers:{},ip:'127.0.0.1',get:()=>null},res,e=>{failure=e});
       if(failure)throw failure;return res;
     };
     const payload={kind:'business',businessId:bizId,conversationId:thread.id,
