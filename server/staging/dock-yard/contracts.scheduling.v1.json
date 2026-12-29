@@ -9,7 +9,8 @@
   "operator": {
     "requires": ["warehouse.manage", "active_wms_assignment", "active_dock_grant"],
     "actions": ["cancel", "reassign"],
-    "publishRequires": ["dock_grants.can_setup", "wms_assignments.can_configure"]
+    "publishRequires": ["dock_grants.can_setup", "wms_assignments.can_configure", "dock_facility_plan_grants.active_exact_grant_custody_warehouse_actor"],
+    "facilityPublicationEntitlement": {"provisionerOnly": true, "defaultActive": false, "exactIdentity": ["grant_id", "custody_id", "warehouse_id", "actor_id"], "replayRechecks": true, "configurationVisibilityRechecks": true}
   },
   "schedule": {
     "timezone": "warehouse IANA zone",

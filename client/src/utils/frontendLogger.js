@@ -14,6 +14,7 @@
  */
 
 import * as Sentry from '@sentry/react';
+import { clinicTelemetryPrivate } from './clinicPrivacy.mjs';
 
 const IS_PROD = import.meta.env.PROD;
 const SENTRY_CONFIGURED = Boolean(import.meta.env.VITE_SENTRY_DSN);
@@ -82,6 +83,7 @@ function formatEntry(level, message, context = {}) {
  * @param {Object} entry - Formatted entry
  */
 function output(level, entry) {
+  if (clinicTelemetryPrivate()) return;
   if (IS_PROD) {
     const logFn = level === 'error' ? console.error : level === 'warn' ? console.warn : console.log;
     logFn(JSON.stringify(entry));
@@ -115,6 +117,7 @@ function output(level, entry) {
 }
 
 function reportException(error, entry) {
+  if (clinicTelemetryPrivate()) return;
   if (!IS_PROD || !SENTRY_CONFIGURED || !(error instanceof Error)) return;
 
   // Keep financial, identity, and request payloads out of the error provider.
