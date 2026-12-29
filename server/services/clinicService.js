@@ -667,44 +667,58 @@ async function checkInVisit(clinicId, actorUserId, input) {
   const client = await db.connect();
   try {
     await client.query('BEGIN');
-    const patient = await client.query(
-      `SELECT id FROM clinic_patients
-        WHERE id = $1 AND clinic_id = $2 AND deleted_at IS NULL`,
-      [input.patientId, clinicId]
-    );
-    if (!patient.rows[0]) throw new ClinicError(404, 'Patient not found');
-    const visitDate = await clinicLocalDate(client, clinicId);
-    const token = await client.query(
-      `INSERT INTO clinic_daily_counters (clinic_id, counter_date, last_token)
-       VALUES ($1, $2, 1)
-       ON CONFLICT (clinic_id, counter_date)
-       DO UPDATE SET last_token = clinic_daily_counters.last_token + 1
-       RETURNING last_token`,
-      [clinicId, visitDate]
-    );
-    const { rows: idRows } = await client.query('SELECT gen_random_uuid() AS id');
-    const visitId = idRows[0].id;
-    const encounter = input.chiefComplaint
-      ? { chiefComplaint: String(input.chiefComplaint).trim() } : null;
-    const encounterEncrypted = encJson(encounter, 'identity',
-      'clinic_visits', 'encounter_encrypted', visitId);
-    const { rows } = await client.query(
-      `INSERT INTO clinic_visits
-         (id, clinic_id, patient_id, visit_date, queue_token, visit_type,
-          encounter_encrypted, vitals, checked_in_by_user_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9)
-       RETURNING *`,
-      [visitId, clinicId, input.patientId, visitDate, token.rows[0].last_token,
-        visitType, encounterEncrypted, JSON.stringify(vitals), actorUserId]
-    );
+    const visit = await insertVisit(client, clinicId, actorUserId, {
+      patientId: input.patientId,
+      visitType,
+      chiefComplaint: input.chiefComplaint,
+      vitals,
+    });
     await client.query('COMMIT');
-    return visitView(rows[0]);
+    return visit;
   } catch (err) {
     await client.query('ROLLBACK');
     throw err;
   } finally {
     client.release();
   }
+}
+
+// The visit insert itself, on the caller's transaction: checkInVisit
+// wraps it alone; arriveAppointment wraps it with the appointment
+// status change so the two land or fail together (second review
+// finding 5).
+async function insertVisit(client, clinicId, actorUserId, { patientId, visitType, chiefComplaint, vitals }) {
+  const patient = await client.query(
+    `SELECT id FROM clinic_patients
+      WHERE id = $1 AND clinic_id = $2 AND deleted_at IS NULL`,
+    [patientId, clinicId]
+  );
+  if (!patient.rows[0]) throw new ClinicError(404, 'Patient not found');
+  const visitDate = await clinicLocalDate(client, clinicId);
+  const token = await client.query(
+    `INSERT INTO clinic_daily_counters (clinic_id, counter_date, last_token)
+     VALUES ($1, $2, 1)
+     ON CONFLICT (clinic_id, counter_date)
+     DO UPDATE SET last_token = clinic_daily_counters.last_token + 1
+     RETURNING last_token`,
+    [clinicId, visitDate]
+  );
+  const { rows: idRows } = await client.query('SELECT gen_random_uuid() AS id');
+  const visitId = idRows[0].id;
+  const encounter = chiefComplaint
+    ? { chiefComplaint: String(chiefComplaint).trim() } : null;
+  const encounterEncrypted = encJson(encounter, 'identity',
+    'clinic_visits', 'encounter_encrypted', visitId);
+  const { rows } = await client.query(
+    `INSERT INTO clinic_visits
+       (id, clinic_id, patient_id, visit_date, queue_token, visit_type,
+        encounter_encrypted, vitals, checked_in_by_user_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9)
+     RETURNING *`,
+    [visitId, clinicId, patientId, visitDate, token.rows[0].last_token,
+      visitType, encounterEncrypted, JSON.stringify(vitals || {}), actorUserId]
+  );
+  return visitView(rows[0]);
 }
 
 function visitView(row) {
@@ -954,49 +968,53 @@ async function bookAppointment(clinicId, actorUserId, input) {
     }
     time = String(input.time);
   }
+  // Booking and its reminder land in one transaction (second review
+  // finding 13): a booking whose reminder failed to write would
+  // silently break the invariant the reminder list is built on.
   const client = await db.connect();
-  let today;
   try {
-    today = await clinicLocalDate(client, clinicId);
+    await client.query('BEGIN');
+    const today = await clinicLocalDate(client, clinicId);
     if (date < today) {
       throw new ClinicError(400, 'Cannot book an appointment in the past');
     }
+    const { rows: patientRows } = await client.query(
+      `SELECT id, patient_code FROM clinic_patients
+        WHERE id = $1 AND clinic_id = $2 AND deleted_at IS NULL`,
+      [input.patientId, clinicId]
+    );
+    if (!patientRows[0]) throw new ClinicError(404, 'Patient not found');
+    const appointmentId = crypto.randomUUID();
+    const reasonEncrypted = input?.reason
+      ? encJson({ reason: String(input.reason).trim() }, 'identity',
+        'clinic_appointments', 'reason_encrypted', appointmentId)
+      : null;
+    const { rows } = await client.query(
+      `INSERT INTO clinic_appointments
+         (id, clinic_id, patient_id, appointment_date, appointment_time,
+          reason_encrypted, created_by_user_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
+       RETURNING *`,
+      [appointmentId, clinicId, input.patientId, date, time, reasonEncrypted, actorUserId]
+    );
+    // Every booking writes its own reminder, due the day before (or
+    // today for a same-day booking), so the Phase 6 due list builds
+    // itself instead of depending on someone remembering to add it.
+    await client.query(
+      `INSERT INTO clinic_reminders
+         (clinic_id, patient_id, appointment_id, kind, due_date, created_by_user_id)
+       VALUES ($1, $2, $3, 'appointment',
+               GREATEST(($4::date - INTERVAL '1 day')::date, $5::date), $6)`,
+      [clinicId, input.patientId, appointmentId, date, today, actorUserId]
+    );
+    await client.query('COMMIT');
+    return appointmentView({ ...rows[0], patient_code: patientRows[0].patient_code });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
   } finally {
     client.release();
   }
-  const { rows: patientRows } = await db.query(
-    `SELECT id FROM clinic_patients
-      WHERE id = $1 AND clinic_id = $2 AND deleted_at IS NULL`,
-    [input.patientId, clinicId]
-  );
-  if (!patientRows[0]) throw new ClinicError(404, 'Patient not found');
-  const appointmentId = crypto.randomUUID();
-  const reasonEncrypted = input?.reason
-    ? encJson({ reason: String(input.reason).trim() }, 'identity',
-      'clinic_appointments', 'reason_encrypted', appointmentId)
-    : null;
-  const { rows } = await db.query(
-    `INSERT INTO clinic_appointments
-       (id, clinic_id, patient_id, appointment_date, appointment_time,
-        reason_encrypted, created_by_user_id)
-     VALUES ($1, $2, $3, $4, $5, $6, $7)
-     RETURNING *`,
-    [appointmentId, clinicId, input.patientId, date, time, reasonEncrypted, actorUserId]
-  );
-  // Every booking writes its own reminder, due the day before (or
-  // today for a same-day booking), so the Phase 6 due list builds
-  // itself instead of depending on someone remembering to add it.
-  await db.query(
-    `INSERT INTO clinic_reminders
-       (clinic_id, patient_id, appointment_id, kind, due_date, created_by_user_id)
-     VALUES ($1, $2, $3, 'appointment',
-             GREATEST(($4::date - INTERVAL '1 day')::date, $5::date), $6)`,
-    [clinicId, input.patientId, appointmentId, date, today, actorUserId]
-  );
-  const { rows: codeRows } = await db.query(
-    'SELECT patient_code FROM clinic_patients WHERE id = $1', [input.patientId]
-  );
-  return appointmentView({ ...rows[0], patient_code: codeRows[0]?.patient_code });
 }
 
 async function listAppointments(clinicId, actorUserId, date) {
@@ -1029,63 +1047,112 @@ async function setAppointmentStatus(clinicId, actorUserId, appointmentId, nextSt
   assertUuid(clinicId, 'clinicId');
   assertUuid(appointmentId, 'appointmentId');
   await requireMembership(clinicId, actorUserId, FRONT_DESK_ROLES);
-  // Same compare-and-swap discipline as visit transitions.
-  const { rows } = await db.query(
-    `UPDATE clinic_appointments
-        SET status = $1, updated_at = NOW()
-      WHERE id = $2 AND clinic_id = $3 AND status = 'scheduled'
-        AND deleted_at IS NULL
-      RETURNING *`,
-    [nextStatus, appointmentId, clinicId]
-  );
-  if (!rows[0]) {
-    const { rows: existing } = await db.query(
-      `SELECT id FROM clinic_appointments
-        WHERE id = $1 AND clinic_id = $2 AND deleted_at IS NULL`,
-      [appointmentId, clinicId]
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+    // Same compare-and-swap discipline as visit transitions.
+    const { rows } = await client.query(
+      `UPDATE clinic_appointments
+          SET status = $1, updated_at = NOW()
+        WHERE id = $2 AND clinic_id = $3 AND status = 'scheduled'
+          AND deleted_at IS NULL
+        RETURNING *`,
+      [nextStatus, appointmentId, clinicId]
     );
-    if (!existing[0]) throw new ClinicError(404, 'Appointment not found');
-    throw new ClinicError(409, 'Appointment is no longer scheduled');
+    if (!rows[0]) {
+      const { rows: existing } = await client.query(
+        `SELECT id FROM clinic_appointments
+          WHERE id = $1 AND clinic_id = $2 AND deleted_at IS NULL`,
+        [appointmentId, clinicId]
+      );
+      if (!existing[0]) throw new ClinicError(404, 'Appointment not found');
+      throw new ClinicError(409, 'Appointment is no longer scheduled');
+    }
+    // The appointment's own reminder follows its lifecycle (second
+    // review finding 6): a cancelled or missed appointment must not
+    // prompt staff to message the patient about it.
+    if (nextStatus === 'cancelled' || nextStatus === 'no_show') {
+      await client.query(
+        `UPDATE clinic_reminders
+            SET status = 'cancelled', updated_at = NOW()
+          WHERE appointment_id = $1 AND clinic_id = $2 AND status = 'scheduled'`,
+        [appointmentId, clinicId]
+      );
+    }
+    await client.query('COMMIT');
+    const { rows: codeRows } = await db.query(
+      'SELECT patient_code FROM clinic_patients WHERE id = $1', [rows[0].patient_id]
+    );
+    return appointmentView({ ...rows[0], patient_code: codeRows[0]?.patient_code });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
   }
-  const { rows: codeRows } = await db.query(
-    'SELECT patient_code FROM clinic_patients WHERE id = $1', [rows[0].patient_id]
-  );
-  return appointmentView({ ...rows[0], patient_code: codeRows[0]?.patient_code });
 }
 
 async function arriveAppointment(clinicId, actorUserId, appointmentId) {
   assertUuid(clinicId, 'clinicId');
   assertUuid(appointmentId, 'appointmentId');
   await requireMembership(clinicId, actorUserId, FRONT_DESK_ROLES);
-  const { rows } = await db.query(
-    `SELECT * FROM clinic_appointments
-      WHERE id = $1 AND clinic_id = $2 AND deleted_at IS NULL`,
-    [appointmentId, clinicId]
-  );
-  const appointment = rows[0];
-  if (!appointment) throw new ClinicError(404, 'Appointment not found');
-  if (appointment.status !== 'scheduled') {
-    throw new ClinicError(409, 'Appointment is no longer scheduled');
+  // One transaction under the appointment row lock (second review
+  // finding 5): the status check, the visit creation, and the status
+  // change land together, so two staff arriving the same patient at
+  // once produce exactly one queue visit; the second arrival sees
+  // the committed 'arrived' status and stops before creating
+  // anything.
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query(
+      `SELECT * FROM clinic_appointments
+        WHERE id = $1 AND clinic_id = $2 AND deleted_at IS NULL
+        FOR UPDATE`,
+      [appointmentId, clinicId]
+    );
+    const appointment = rows[0];
+    if (!appointment) throw new ClinicError(404, 'Appointment not found');
+    if (appointment.status !== 'scheduled') {
+      throw new ClinicError(409, 'Appointment is no longer scheduled');
+    }
+    const visit = await insertVisit(client, clinicId, actorUserId, {
+      patientId: appointment.patient_id,
+      visitType: 'appointment',
+      chiefComplaint: appointment.reason_encrypted
+        ? (decJson(appointment.reason_encrypted, 'identity',
+          'clinic_appointments', 'reason_encrypted', appointment.id) || {}).reason
+        : undefined,
+      vitals: {},
+    });
+    const { rows: updated } = await client.query(
+      `UPDATE clinic_appointments
+          SET status = 'arrived', arrived_visit_id = $1, updated_at = NOW()
+        WHERE id = $2 AND clinic_id = $3 AND status = 'scheduled'
+        RETURNING *`,
+      [visit.id, appointmentId, clinicId]
+    );
+    // Arrival closes the appointment's reminder (finding 6).
+    await client.query(
+      `UPDATE clinic_reminders
+          SET status = 'done', updated_at = NOW()
+        WHERE appointment_id = $1 AND clinic_id = $2 AND status = 'scheduled'`,
+      [appointmentId, clinicId]
+    );
+    await client.query('COMMIT');
+    const { rows: codeRows } = await db.query(
+      'SELECT patient_code FROM clinic_patients WHERE id = $1', [appointment.patient_id]
+    );
+    return {
+      appointment: appointmentView({ ...updated[0], patient_code: codeRows[0]?.patient_code }),
+      visit,
+    };
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
   }
-  const visit = await checkInVisit(clinicId, actorUserId, {
-    patientId: appointment.patient_id,
-    visitType: 'appointment',
-    chiefComplaint: appointment.reason_encrypted
-      ? (decJson(appointment.reason_encrypted, 'identity',
-        'clinic_appointments', 'reason_encrypted', appointment.id) || {}).reason
-      : undefined,
-  });
-  const { rows: updated } = await db.query(
-    `UPDATE clinic_appointments
-        SET status = 'arrived', arrived_visit_id = $1, updated_at = NOW()
-      WHERE id = $2 AND clinic_id = $3 AND status = 'scheduled'
-      RETURNING *`,
-    [visit.id, appointmentId, clinicId]
-  );
-  if (!updated[0]) {
-    throw new ClinicError(409, 'Appointment changed while arriving; the visit was created, reload to reconcile');
-  }
-  return { appointment: appointmentView(updated[0]), visit };
 }
 
 module.exports = {

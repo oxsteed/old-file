@@ -290,6 +290,54 @@ describeDatabase('clinic service (real DB)', () => {
       .rejects.toMatchObject({ status: 409 });
   });
 
+  test('appointments: double arrival creates one visit; cancel and no-show close the reminder', async () => {
+    const reminders = require('../services/clinicReminderService');
+    const daysFromNow = (n) => new Date(Date.now() + n * 86400000)
+      .toISOString().slice(0, 10);
+
+    const patient = await svc.registerPatient(clinic.id, users.receptionist.id, {
+      firstName: 'Guerda', lastName: 'Toussaint', phone: '3999 0808',
+    });
+    const appt = await svc.bookAppointment(clinic.id, users.receptionist.id, {
+      patientId: patient.id, date: daysFromNow(1), time: '09:30', reason: 'Dressing change',
+    });
+    // Two front-desk staff arrive the patient at the same moment:
+    // exactly one visit lands on the queue (second review finding 5).
+    const results = await Promise.allSettled([
+      svc.arriveAppointment(clinic.id, users.receptionist.id, appt.id),
+      svc.arriveAppointment(clinic.id, users.receptionist.id, appt.id),
+    ]);
+    const succeeded = results.filter((r) => r.status === 'fulfilled');
+    const failed = results.filter((r) => r.status === 'rejected');
+    expect(succeeded).toHaveLength(1);
+    expect(failed).toHaveLength(1);
+    expect(failed[0].reason).toMatchObject({ status: 409 });
+    const queue = await svc.listQueue(clinic.id, users.receptionist.id);
+    expect(queue.filter((v) => v.patientId === patient.id)).toHaveLength(1);
+    // Arrival closed the booking's reminder (finding 6).
+    let mine = await reminders.listPatientReminders(clinic.id, users.receptionist.id, patient.id);
+    const apptReminder = mine.find((r) => r.appointmentId === appt.id);
+    expect(apptReminder.status).toBe('done');
+
+    // A cancelled appointment takes its reminder down with it.
+    const appt2 = await svc.bookAppointment(clinic.id, users.receptionist.id, {
+      patientId: patient.id, date: daysFromNow(2), time: '10:00',
+    });
+    await svc.setAppointmentStatus(clinic.id, users.receptionist.id, appt2.id, 'cancelled');
+    mine = await reminders.listPatientReminders(clinic.id, users.receptionist.id, patient.id);
+    expect(mine.find((r) => r.appointmentId === appt2.id).status).toBe('cancelled');
+    const due = await reminders.listDueReminders(clinic.id, users.receptionist.id, { days: 7 });
+    expect(due.map((r) => r.appointmentId)).not.toContain(appt2.id);
+
+    // Same for a no-show.
+    const appt3 = await svc.bookAppointment(clinic.id, users.receptionist.id, {
+      patientId: patient.id, date: daysFromNow(3), time: '11:00',
+    });
+    await svc.setAppointmentStatus(clinic.id, users.receptionist.id, appt3.id, 'no_show');
+    mine = await reminders.listPatientReminders(clinic.id, users.receptionist.id, patient.id);
+    expect(mine.find((r) => r.appointmentId === appt3.id).status).toBe('cancelled');
+  });
+
   test('pharmacy: FEFO dispense, expired lots refused, void returns stock', async () => {
     const pharmacy = require('../services/clinicPharmacyService');
     const daysFromNow = (n) => {
