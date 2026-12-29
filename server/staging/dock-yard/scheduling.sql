@@ -20,6 +20,32 @@ CREATE UNIQUE INDEX dock_carrier_once ON dock_grants(user_id,custody_id,carrier_
 CREATE TRIGGER dock_fixed_grant BEFORE UPDATE OF id,custody_id,warehouse_id,user_id,mode,carrier_business_id
   OR DELETE OR TRUNCATE ON dock_grants FOR EACH STATEMENT EXECUTE FUNCTION wms_immutable();
 
+-- Publishing changes a physical facility's shared resource plan for every
+-- custody at that warehouse. A custody configuration grant alone is not
+-- facility authority. Explicit separate provisioner-only entitlement,
+-- default false, bound to the immutable exact operator grant and actor.
+CREATE TABLE dock_facility_plan_grants (
+  grant_id uuid PRIMARY KEY,
+  custody_id uuid NOT NULL,
+  warehouse_id integer NOT NULL,
+  actor_id uuid NOT NULL,
+  active boolean NOT NULL DEFAULT false,
+  FOREIGN KEY(grant_id,custody_id,warehouse_id) REFERENCES dock_grants(id,custody_id,warehouse_id),
+  FOREIGN KEY(grant_id,actor_id) REFERENCES dock_grants(id,user_id)
+);
+CREATE FUNCTION dock_facility_plan_grant_guard() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF NOT EXISTS(SELECT 1 FROM dock_grants g WHERE g.id=NEW.grant_id AND g.mode='operator') THEN
+    RAISE EXCEPTION 'facility publication requires operator' USING ERRCODE='23514';
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER dock_facility_plan_operator BEFORE INSERT ON dock_facility_plan_grants
+  FOR EACH ROW EXECUTE FUNCTION dock_facility_plan_grant_guard();
+CREATE TRIGGER dock_facility_plan_identity BEFORE UPDATE OF grant_id,custody_id,warehouse_id,actor_id
+  OR DELETE OR TRUNCATE ON dock_facility_plan_grants FOR EACH STATEMENT EXECUTE FUNCTION wms_immutable();
+REVOKE ALL ON dock_facility_plan_grants FROM PUBLIC;
+
 -- An inbound request is disclosed to a carrier only by an explicit
 -- assignment. It never consumes capacity by itself.
 CREATE TABLE dock_invitations (
@@ -132,7 +158,9 @@ CREATE INDEX dock_active_site ON dock_active(warehouse_id,starts_at,ends_at);
 
 CREATE VIEW dock_scopes AS
   SELECT g.id,g.mode,g.user_id,g.custody_id,g.warehouse_id,w.code AS warehouse,w.country::text AS country,
-    (g.can_setup AND a.can_configure IS TRUE) AS setup, f.zone, g.carrier_business_id,
+    (g.can_setup AND a.can_configure IS TRUE AND EXISTS(SELECT 1 FROM dock_facility_plan_grants fg
+      WHERE fg.grant_id=g.id AND fg.custody_id=g.custody_id AND fg.warehouse_id=g.warehouse_id
+        AND fg.actor_id=g.user_id AND fg.active)) AS setup, f.zone, g.carrier_business_id,
     op.business_name AS operator_name, cb.business_name AS carrier_name, mb.business_name AS client_name
   FROM dock_grants g JOIN users u ON u.id=g.user_id AND u.is_active AND u.deleted_at IS NULL
   JOIN wms_custodies c ON c.id=g.custody_id AND c.warehouse_id=g.warehouse_id AND c.active
@@ -335,6 +363,20 @@ BEGIN
     RAISE EXCEPTION 'fresh snapshot required' USING ERRCODE='23514';
   END IF;
   s:=dock_lock(actor,region,side,access_id);
+  IF action_name='publish' THEN
+    -- Only a physical-plan publish (including exact replay) needs the
+    -- facility-wide entitlement. The existing warehouse lock serializes
+    -- all physical plans; SHARE prevents provisioner revocation from
+    -- racing this authorization. Gate and ordinary booking/operations
+    -- do not acquire this separate publication row.
+    PERFORM 1 FROM dock_facility_plan_grants fg WHERE fg.grant_id=access_id
+      AND fg.custody_id=s.custody_id AND fg.warehouse_id=s.warehouse_id
+      AND fg.actor_id=actor AND fg.active FOR SHARE;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'facility publication denied' USING ERRCODE='23514',CONSTRAINT='dock_denied';
+    END IF;
+    s:=dock_scope_for(actor,region,side,access_id);
+  END IF;
   IF (action_name='publish' AND NOT s.setup) OR (action_name IN ('book','reschedule') AND side<>'carrier')
     OR (action_name='reassign' AND side<>'operator') THEN
     RAISE EXCEPTION 'action denied' USING ERRCODE='23514',CONSTRAINT='dock_denied';
@@ -456,7 +498,7 @@ BEGIN
     EXECUTE format('CREATE TRIGGER dock_history BEFORE UPDATE OR DELETE OR TRUNCATE ON %I
       FOR EACH STATEMENT EXECUTE FUNCTION wms_immutable()',tbl);
   END LOOP;
-  FOREACH routine IN ARRAY ARRAY['dock_scope_for(uuid,text,text,uuid)','dock_lock(uuid,text,text,uuid)',
+  FOREACH routine IN ARRAY ARRAY['dock_facility_plan_grant_guard()','dock_scope_for(uuid,text,text,uuid)','dock_lock(uuid,text,text,uuid)',
     'dock_plan(integer,date)','dock_current(dock_scopes,uuid)','dock_slots(dock_scopes,date,text,uuid,uuid)',
     'dock_publish(dock_scopes,uuid,jsonb)','dock_execute(uuid,text,text,uuid,jsonb)','dock_list(uuid,text,text)',
     'dock_board(uuid,text,text,uuid,date)','dock_availability(uuid,text,text,uuid,date,text,uuid,uuid)']::regprocedure[]
