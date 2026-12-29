@@ -41,7 +41,7 @@ test('dock scheduling on '+(native?'native PostgreSQL':'single-session PostgreSQ
       ON t.table_schema=c.table_schema AND t.table_name=c.table_name
       WHERE c.table_schema='public' AND left(c.table_name,5)='dock_' AND t.table_type='BASE TABLE'
       ORDER BY c.table_name,c.ordinal_position`);
-    assert.equal(new Set(columns.map(c=>c.table_name)).size,12);
+    assert.equal(new Set(columns.map(c=>c.table_name)).size,13);
     assert.ok(columns.length>60);
     for(const c of columns){
       const classified=classifyColumn('public.'+c.table_name,c.column_name,c.data_type);
@@ -334,4 +334,80 @@ test('dock scheduling on '+(native?'native PostgreSQL':'single-session PostgreSQ
       await require('../../client/scripts/dockSchedulingMounted.cjs')({app,staff,one,day,setViewer:user=>{viewer=user;}});
     }
   });
+
+  await t.test('physical facility plan publication requires separate exact provisioner authority; revocation fences replay and configuration',async()=>{
+    // A different tenant/custody sharing the same physical site may have
+    // WMS configure and ordinary Dock operator rights without permission
+    // to alter everyone's shared doors/labor/opening hours.
+    const actor={userId:id(),country:'US',mode:'operator'},grant=id();
+    await q("INSERT INTO users(id,country) VALUES($1,'US')",[actor.userId]);
+    await q('INSERT INTO wms_assignments(custody_id,user_id,can_configure) VALUES($1,$2,true)',[foreign,actor.userId]);
+    await q(`INSERT INTO dock_grants(id,custody_id,warehouse_id,user_id,mode,can_setup,active)
+      VALUES($1,$2,1,$3,'operator',true,true)`,[grant,foreign,actor.userId]);
+    const board=date=>service.board(runtime,actor,grant,{day:date});
+    const run=body=>service.execute(runtime,actor,grant,body);
+    const denied=promise=>assert.rejects(promise,{code:'23514',constraint:'dock_denied'});
+    const revision=(await q('SELECT COALESCE(max(revision),0)::int AS rev FROM dock_plans WHERE warehouse_id=1'))[0].rev;
+    const config={...plan(),first:'2042-08-01',until:'2042-08-04',revision,blackouts:[],
+      hours:[1,2,3,4,5,6,7].map(weekday=>({weekday,opens:0,closes:1440}))};
+    const commandCount=async()=>(await q('SELECT count(*)::int AS n FROM dock_commands'))[0].n;
+    const before=await commandCount();
+    assert.equal((await board(day)).setup,false);
+    assert.equal((await board(day)).configuration,null);
+    await denied(run(config));assert.equal(await commandCount(),before);
+    await assert.rejects(q('INSERT INTO dock_facility_plan_grants(grant_id,custody_id,warehouse_id,actor_id) VALUES($1,$2,2,$3)',[grant,foreign,actor.userId]),{code:'23503'});
+    await assert.rejects(q('INSERT INTO dock_facility_plan_grants(grant_id,custody_id,warehouse_id,actor_id) VALUES($1,$2,1,$3)',[grant,foreign,staff.actor.userId]),{code:'23503'});
+    await assert.rejects(q('INSERT INTO dock_facility_plan_grants(grant_id,custody_id,warehouse_id,actor_id) VALUES($1,$2,1,$3)',[other.grant,foreign,other.actor.userId]),{code:'23514'});
+    await q('INSERT INTO dock_facility_plan_grants(grant_id,custody_id,warehouse_id,actor_id) VALUES($1,$2,1,$3)',[grant,foreign,actor.userId]);
+    assert.equal((await q('SELECT active FROM dock_facility_plan_grants WHERE grant_id=$1',[grant]))[0].active,false);
+    await denied(run(config));
+    assert.equal((await board(day)).configuration,null);
+    // Runtime cannot inspect or provision this separate authority.
+    const db=await runtime.connect();
+    try{
+      await db.query('BEGIN');
+      await assert.rejects(db.query('SELECT * FROM dock_facility_plan_grants'),{code:'42501'});
+      await db.query('ROLLBACK');
+      await db.query('BEGIN');
+      await assert.rejects(db.query('UPDATE dock_facility_plan_grants SET active=true'),{code:'42501'});
+    }finally{await db.query('ROLLBACK');db.release();}
+    await assert.rejects(q('UPDATE dock_facility_plan_grants SET actor_id=actor_id WHERE grant_id=$1',[grant]),{code:'55000'});
+    await q('UPDATE dock_facility_plan_grants SET active=true WHERE grant_id=$1',[grant]);
+    const published=await run(config);
+    assert.equal(published.replay,false);
+    assert.deepEqual(await run(config),{...published,replay:true});
+    const visible=await board(config.first);
+    assert.equal(visible.setup,true);assert.equal(visible.planId,published.eventId);assert.equal(visible.configuration.doors.length,3);
+    assert.equal((await one.board(config.first)).configuration,null);
+    const slot=(await other.slots(config.first,'LIGHT'))[0];
+    assert.ok(slot);
+    const booking=await other.run(book(slot,'LIGHT',config.first));
+    assert.ok((await board(config.first)).appointments.some(x=>x.id===booking.appointmentId));
+    assert.ok(!(await staff.board(config.first)).appointments.some(x=>x.id===booking.appointmentId));
+    await q('UPDATE dock_facility_plan_grants SET active=false WHERE grant_id=$1',[grant]);
+    await denied(run(config));assert.equal((await board(config.first)).setup,false);
+    assert.equal((await board(config.first)).configuration,null);
+    // Revoking physical-plan authority does not revoke ordinary scoped
+    // custody appointment handling or a carrier's own booking rights.
+    assert.ok((await board(config.first)).appointments.some(x=>x.id===booking.appointmentId));
+    await run({kind:'cancel',requestId:id(),appointmentId:booking.appointmentId,expected:booking.eventId});
+    if(native){
+      await q('UPDATE dock_facility_plan_grants SET active=true WHERE grant_id=$1',[grant]);
+      const lock=await pool.connect();
+      const countBefore=await commandCount();
+      const later={...config,requestId:id(),revision:revision+1,first:'2042-09-01',until:'2042-09-02'};
+      try{
+        await lock.query('BEGIN');
+        await lock.query('SELECT grant_id FROM dock_facility_plan_grants WHERE grant_id=$1 FOR UPDATE',[grant]);
+        const refused=denied(run(later));
+        await new Promise(resolve=>setTimeout(resolve,40));
+        await lock.query('UPDATE dock_facility_plan_grants SET active=false WHERE grant_id=$1',[grant]);
+        await lock.query('COMMIT');await refused;
+      }finally{await lock.query('ROLLBACK');lock.release();}
+      assert.equal(await commandCount(),countBefore);
+    }
+    for(const table of ['wms_movements','wms_outbox','wms_unbilled','wms_out_orders','business_product_inventory'])
+      assert.deepEqual(await q('SELECT * FROM '+table),[]);
+  });
+
 });
