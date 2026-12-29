@@ -60719,6 +60719,8 @@
       "rxNotes": "Instrucciones",
       "prescribe": "Agregar receta",
       "printPrescription": "Imprimir receta",
+      "printVisitSummary": "Imprimir resumen de la visita",
+      "summaryTitle": "Resumen de la visita",
       "labOrders": "Pruebas de laboratorio",
       "labEmpty": "No hay pruebas para esta visita.",
       "orderLab": "Ordenar prueba",

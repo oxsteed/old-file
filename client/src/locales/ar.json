@@ -60877,6 +60877,8 @@
       "rxNotes": "التعليمات",
       "prescribe": "إضافة وصفة",
       "printPrescription": "طباعة الوصفة",
+      "printVisitSummary": "طباعة ملخص الزيارة",
+      "summaryTitle": "ملخص الزيارة",
       "labOrders": "فحوصات المختبر",
       "labEmpty": "لا توجد فحوصات لهذه الزيارة بعد.",
       "orderLab": "طلب الفحص",

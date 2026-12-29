@@ -60719,6 +60719,8 @@
       "rxNotes": "Enstriksyon",
       "prescribe": "Ajoute preskripsyon",
       "printPrescription": "Enprime preskripsyon an",
+      "printVisitSummary": "Enprime rezime vizit la",
+      "summaryTitle": "Rezime vizit",
       "labOrders": "Tès laboratwa",
       "labEmpty": "Pa gen tès laboratwa pou vizit sa a.",
       "orderLab": "Kòmande tès la",

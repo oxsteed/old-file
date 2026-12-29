@@ -133,6 +133,10 @@ export default function ClinicWorkspacePage() {
   const [savingEncounter, setSavingEncounter] = useState(false);
   const [encounterSaved, setEncounterSaved] = useState(false);
   const [encounterDirty, setEncounterDirty] = useState(false);
+  // Which chart print sheet the next window.print() should show: the
+  // prescription ('rx') or the patient visit summary ('summary'). Only
+  // the chosen sheet is rendered, so the two never stack on paper.
+  const [chartPrint, setChartPrint] = useState(null);
   const [profileOpen, setProfileOpen] = useState(false);
   const [profileForm, setProfileForm] = useState(null);
   const [savingProfile, setSavingProfile] = useState(false);
@@ -984,6 +988,11 @@ export default function ClinicWorkspacePage() {
       treatmentNotes: visit.treatmentNotes || '',
       vitals: Object.fromEntries(VITAL_KEYS.map((k) => [k, visit.vitals?.[k] ?? ''])),
     });
+  };
+
+  const printChartSheet = (mode) => {
+    setChartPrint(mode);
+    window.setTimeout(() => window.print(), 60);
   };
 
   const goTab = (next) => {
@@ -1851,6 +1860,13 @@ export default function ClinicWorkspacePage() {
                           </span>
                         </p>
                         {encounter ? (
+                          <div className="clinic-form__actions">
+                            <button type="button" className="clinic-btn" onClick={() => printChartSheet('summary')}>
+                              {t('clinic.chart.printVisitSummary')}
+                            </button>
+                          </div>
+                        ) : null}
+                        {encounter ? (
                           <div className="clinic-form">
                             <fieldset className="clinic-vitals">
                               <legend>{t('clinic.vitals.title')}</legend>
@@ -1989,7 +2005,7 @@ export default function ClinicWorkspacePage() {
                                   {t('clinic.chart.prescribe')}
                                 </button>
                                 {visitRx.length > 0 ? (
-                                  <button type="button" className="clinic-btn" onClick={() => window.print()}>
+                                  <button type="button" className="clinic-btn" onClick={() => printChartSheet('rx')}>
                                     {t('clinic.chart.printPrescription')}
                                   </button>
                                 ) : null}
@@ -2121,7 +2137,7 @@ export default function ClinicWorkspacePage() {
                             )}
                           </div>
                         ) : null}
-                {chartPatient && visitRx.length > 0 ? (
+                {chartPatient && visitRx.length > 0 && chartPrint === 'rx' ? (
                   <div className="clinic-print-sheet" aria-hidden="true">
                     <h2>{clinic.name}</h2>
                     <p>{chartPatient.firstName} {chartPatient.lastName} · {chartPatient.patientCode}</p>
@@ -2140,6 +2156,54 @@ export default function ClinicWorkspacePage() {
                         </li>
                       ))}
                     </ul>
+                  </div>
+                ) : null}
+                {chartPatient && activeVisit && encounter && chartPrint === 'summary' ? (
+                  <div className="clinic-print-sheet" aria-hidden="true">
+                    <h2>{clinic.name}</h2>
+                    <p>{chartPatient.firstName} {chartPatient.lastName} · {chartPatient.patientCode}</p>
+                    <p>{activeVisit.visitDate || ''}</p>
+                    <h3>{t('clinic.chart.summaryTitle')}</h3>
+                    {encounter.chiefComplaint ? (
+                      <p><strong>{t('clinic.checkin.chiefComplaint')}:</strong> {encounter.chiefComplaint}</p>
+                    ) : null}
+                    {VITAL_KEYS.some((key) => encounter.vitals[key] !== '' && encounter.vitals[key] !== null && encounter.vitals[key] !== undefined) ? (
+                      <>
+                        <h4>{t('clinic.vitals.title')}</h4>
+                        <ul>
+                          {VITAL_KEYS.filter((key) => encounter.vitals[key] !== '' && encounter.vitals[key] !== null && encounter.vitals[key] !== undefined).map((key) => (
+                            <li key={key}>{t(`clinic.vitals.${key}`)}: {encounter.vitals[key]}</li>
+                          ))}
+                        </ul>
+                      </>
+                    ) : null}
+                    {encounter.diagnosis ? (
+                      <p><strong>{t('clinic.chart.diagnosis')}:</strong> {encounter.diagnosis}</p>
+                    ) : null}
+                    {encounter.diagnosisNotes ? (
+                      <p><strong>{t('clinic.chart.diagnosisNotes')}:</strong> {encounter.diagnosisNotes}</p>
+                    ) : null}
+                    {encounter.treatmentNotes ? (
+                      <p><strong>{t('clinic.chart.treatmentNotes')}:</strong> {encounter.treatmentNotes}</p>
+                    ) : null}
+                    {visitRx.length > 0 ? (
+                      <>
+                        <h4>{t('clinic.chart.prescriptions')}</h4>
+                        <ul>
+                          {visitRx.map((rx) => (
+                            <li key={rx.id}>
+                              <strong>{rx.medicationName}{rx.strength ? ` ${rx.strength}` : ''}</strong>
+                              {' '}{rx.quantityPrescribed} {rx.unitLabel}
+                              {[rx.instructions.dosage, rx.instructions.frequency, rx.instructions.duration, rx.instructions.notes]
+                                .filter(Boolean).length ? (
+                                <span>: {[rx.instructions.dosage, rx.instructions.frequency, rx.instructions.duration, rx.instructions.notes]
+                                  .filter(Boolean).join(', ')}</span>
+                              ) : null}
+                            </li>
+                          ))}
+                        </ul>
+                      </>
+                    ) : null}
                   </div>
                 ) : null}
               </>

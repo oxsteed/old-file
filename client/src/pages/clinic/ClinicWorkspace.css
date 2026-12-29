@@ -443,6 +443,15 @@
     margin-bottom: 4px;
   }
 
+  .clinic-print-sheet h3,
+  .clinic-print-sheet h4 {
+    margin: 12px 0 4px;
+  }
+
+  .clinic-print-sheet p {
+    margin: 4px 0;
+  }
+
   .clinic-print-sheet ul {
     padding-left: 18px;
   }
