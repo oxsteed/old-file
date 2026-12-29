@@ -545,6 +545,7 @@ jobs:
           done
           env -i PATH="$PATH" NODE_ENV=test node --test \
             server/scripts/bootstrap-keyring-continuity.test.cjs \
+            server/scripts/user-contact-missing-pair-proof.test.cjs \
             server/scripts/offline-snapshot-key-continuity.test.cjs \
             server/scripts/atomic-bootstrap-wrap-owner.test.cjs \
             server/scripts/atomic-bootstrap-wrap-private-bridge.test.cjs \
@@ -564,6 +565,12 @@ jobs:
           fi
           export PATH="/usr/lib/postgresql/16/bin:$PATH"
           bash server/scripts/test-business-invoice-edits.sh
+
+      - name: Native PostgreSQL users-contact missing-pair repair (source only)
+        run: |
+          # Reuse the existing PostgreSQL 16 binaries, never the service DB.
+          export PATH="/usr/lib/postgresql/16/bin:$PATH"
+          bash server/scripts/test-user-contact-missing-pair-repair.sh
 
       - name: Configure static FFmpeg for video regression tests
         working-directory: server
