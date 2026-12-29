@@ -52,8 +52,8 @@ const FAMILIES=Object.freeze([
     blockers:['historical-address-unreconstructible','unknown-historical-root-provenance','retain-authoritative-keys-for-retention']}),
   Object.freeze({name:'clinic-patient-phone',legacy:['public.clinic_patients.phone_blind_index','public.clinics.phone_blind_index'],successor:[],
     migration:null,gates:null,stagedLogicalWriters:0,
-    readers:'clinic module phone lookups (findPatientByPhone and clinic contact phone); born on the current HMAC key in 20261229050000, never plaintext-era columns',
-    blockers:['retain-authoritative-keys-for-retention']}),
+    readers:'clinic-patient phone exact clinic-scoped lookup; facility phone blind-index column nullable and currently has no runtime reader or writer; staff email resolution reads legacy users index, not a clinic writer',
+    blockers:['unproven-clinic-facility-unused-null-invariant','clinic-patient-register-update-merge-generation-and-tenant-proof','clinic-deletion-restore-retention-and-fleet-fence','retain-authoritative-keys-for-retention']}),
 ].map(f=>Object.freeze({...f,legacy:Object.freeze(f.legacy),successor:Object.freeze(f.successor),blockers:Object.freeze(f.blockers)})));
 const CANDIDATE_CACHE=Object.freeze({column:'public.support_ai_reply_drafts.source_content_blind_index',migration:'20261227052000',
   sourceGates:Object.freeze(['STAGE_SUPPORT_AI_DRAFT_BODIES','READ_SUPPORT_AI_DRAFT_BODIES','SUPPORT_AI_DRAFT_CUTOVER_APPROVED']),

@@ -64,6 +64,42 @@ test('logical 20 of 21 staged canonical writer sites are tied to reviewed lexica
   expect(user.blockers).toContain('missing-only-sweeper');
   expect(user.blockers).toContain('legacy-restore');
 });
+test('clinic legacy phone indexes are explicitly accounted separately from canonical users writers',()=>{
+  const file='services/clinicService.js',entry=inventory[file];
+  expect(entry).toEqual({imports:['blindIndex'],env:[],calls:{blindIndex:5},columns:['email_blind_index','phone_blind_index']});
+  expect(counts(file)).toEqual([0,0]);
+  const source=fs.readFileSync(path.join(__dirname,'..',file),'utf8');
+  // Exact lexical function sites: staff email is a read only; register,
+  // update and merge write patient indexes; exact phone lookup reads them.
+  const sites=[...source.matchAll(/(?:async )?function (\w+)\(/g)];
+  const hmacs=[...source.matchAll(/\bblindIndex\s*\(/g)];
+  expect(hmacs.map(h=>sites.filter(f=>f.index<h.index).at(-1)?.[1]))
+    .toEqual(['resolveStaffTarget','registerPatient','updatePatient','mergePatients','findPatientByPhone']);
+  for (const name of ['registerPatient','updatePatient','mergePatients']) {
+    const start=sites.find(f=>f[1]===name),end=sites.find(f=>f.index>start.index);
+    const body=source.slice(start.index,end?.index);
+    expect(body).toContain("blindIndex('contact-phone', 'phone', v.identity.phone)");
+    expect(body).toMatch(/(?:INSERT INTO|UPDATE) clinic_patients/);
+    expect(body).toContain('phone_blind_index');
+  }
+  const staff=source.slice(sites.find(f=>f[1]==='resolveStaffTarget').index,sites.find(f=>f[1]==='guardStaffChange').index);
+  expect(staff).toContain('SELECT id FROM users WHERE email_blind_index = $1');
+  expect(staff).not.toMatch(/(?:UPDATE|INSERT INTO) users/);
+  const lookup=source.slice(sites.find(f=>f[1]==='findPatientByPhone').index,sites.find(f=>f[1]==='findPatientByCode').index);
+  expect(lookup).toMatch(/WHERE clinic_id=\$1 AND phone_blind_index=\$2 AND deleted_at IS NULL AND merged_into_patient_id IS NULL/);
+  expect(lookup).toContain('FOR SHARE');
+  // The facility column is legacy-root by schema but presently unconsumed;
+  // do not infer a write or reconstruct a non-null value from a patient.
+  const family=FAMILIES.find(f=>f.name==='clinic-patient-phone');
+  expect(family).toMatchObject({legacy:['public.clinic_patients.phone_blind_index','public.clinics.phone_blind_index'],successor:[],
+    gates:null,migration:null,stagedLogicalWriters:0});
+  expect(family.blockers).toEqual(['unproven-clinic-facility-unused-null-invariant','clinic-patient-register-update-merge-generation-and-tenant-proof',
+    'clinic-deletion-restore-retention-and-fleet-fence','retain-authoritative-keys-for-retention']);
+  const registry=require('../security/dataClassificationRegistry.json').tables;
+  for(const table of ['public.clinic_patients','public.clinics'])expect(registry[table].phone_blind_index[1]).toBe('hashed');
+  expect(sourceReport()).toMatchObject({legacyTables:9,legacyColumns:11,usersKnownLogicalWriters:21,usersStagedLogicalWriters:20,
+    allFamilyWriterCoverageComplete:false,ready:false,rotationAuthorized:false,legacyRootRetirementAuthorized:false});
+});
 test('zero missing pairs, full read-only census, and staged writer count are never operational proof',async()=>{
   const invented={censusComplete:true,scopeVerified:true,strictReadiness:true,
     counts:{activeRows:16,missingPairs:0,missingIndexes:0,verifiedRows:16},
