@@ -627,6 +627,7 @@ jobs:
           env -i PATH="$PATH" NODE_ENV=test node --test \
             scripts/pricing-scope-schema-bridge.test.cjs \
             scripts/pricing-schema-first-orchestrator.test.cjs \
+            scripts/pricing-schema-first-host-evidence.test.cjs \
             server/scripts/pricingScopeSchemaBridge.test.cjs
 
       - name: Staffed Station native evidence (source only)
