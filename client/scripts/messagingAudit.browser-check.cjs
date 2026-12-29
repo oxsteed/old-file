@@ -30,7 +30,7 @@ before(async () => {
           'mounted-message-routes': modules.map(m => `import ${m} from './pages/${m}';`).join('\n')
             + 'export default [' + routes.map(m => `['${m[1]}', ${m[2]}]`).join(',') + ']',
           AuthContext: 'export function useAuth(){ return {user: window.user, hasHelperAccess: window.user.id==="provider"} }',
-          useSocket: 'export function useSocket(){return {socket: window.socket, joinConversation() {}, leaveConversation() {}, connected:true}}',
+          useSocket: 'export function subscribeSocketReconnect(fn){window.socket.on("reconnect", fn);return () => window.socket.off("reconnect", fn)} export function useSocket(){return {socket: window.socket, joinConversation() {}, leaveConversation() {}, connected:true}}',
           axios: 'export default new Proxy({}, {get: (_,key) => window.api[key]})',
           Navbar: 'export default () => <nav style={{flex:"0 0 56px"}}/>',
           Footer: 'export default () => <footer className="site-footer">Footer</footer>',
@@ -224,4 +224,150 @@ test('customer payment needs eligibility and retries with one key after a missin
   assert.equal(keys[0], keys[1]);
   assert.ok(keys[0]);
   await visible(page, 'dialog .artifact-btn.primary');
+});
+test('isolation: guest timeline rejects unrelated profile traffic', async t => {
+  const id = '11111111-1111-4111-8111-111111111111';
+  const page = await open(t, '/helper/messages/guest/' + id, 375, 640);
+  await page.locator('.messages-guest-thread').waitFor();
+  await page.evaluate(guestSessionId => {
+    const message = { id: 'different', content: 'Other thread' };
+    receive('profile_chat:new_message', { conversationId: 'two', message });
+    receive('guest_chat:message', { guestSessionId: 'foreign', message });
+    receive('profile_chat:new_message', { guestSessionId, message: { id: 'matching', content: 'For this guest' } });
+  }, id);
+  await page.getByText('For this guest', { exact: true }).first().waitFor();
+  assert.doesNotMatch(await page.locator('.messages-guest-thread').innerText(), /Other thread/);
+});
+test('two socket channels update the unread count once and preserve the newest preview', async t => {
+  const page = await open(t, '/messages/one', 1200, 720);
+  const row = page.locator('.messages-row').filter({ hasText: 'Sky' }).first();
+  await row.waitFor();
+  const deliver = (id, content, stamp, channel) => page.evaluate(([id, content, stamp, channel]) =>
+    receive(channel, { conversationId: 'two', message: { id, sender_id: 'third', content, created_at: stamp } }),
+  [id, content, stamp, channel]);
+  await deliver('m2', 'Newest', '2026-01-03', 'message:new');
+  await row.getByText('Newest').waitFor();
+  await deliver('m2', 'Newest', '2026-01-03', 'profile_chat:new_message');
+  await deliver('m1', 'Earlier', '2026-01-02', 'message:new');
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  assert.equal(await row.locator('.messages-unread').innerText(), '2');
+  assert.match(await row.innerText(), /Newest/);
+});
+test('search does not copy private text into the address bar and drafts survive switching', async t => {
+  const page = await open(t, '/messages/one', 1200, 720);
+  const composer = page.locator('.messages-composer textarea:visible').first();
+  await composer.fill('Draft one');
+  const search = page.locator('.messages-search input').first();
+  await search.fill('Sky');
+  await page.locator('.messages-row').filter({ hasText: 'Sky' }).first().click();
+  await page.waitForURL('**/messages/two*');
+  assert.equal(new URL(page.url()).searchParams.has('q'), false);
+  assert.equal(await composer.inputValue(), '');
+  await page.goBack();
+  await page.waitForURL('**/messages/one*');
+  assert.equal(await composer.inputValue(), 'Draft one');
+  assert.equal(await search.inputValue(), 'Sky');
+});
+test('in-thread search uses a private body, Escape closes just search', async t => {
+  const page = await open(t, '/messages/one', 1160, 650);
+  await page.locator('.inbox-call').first().waitFor();
+  await page.evaluate(() => {
+    const post = api.post.bind(api);
+    api.post = async (url, data) => {
+      if (url.endsWith('/search')) window.searchRequest = { url, data };
+      return post(url, data);
+    };
+  });
+  await page.keyboard.press('Control+f');
+  await page.locator('.msg-thread-search input').fill('fixture phrase');
+  await page.waitForFunction(() => window.searchRequest?.data.q === 'fixture phrase');
+  assert.equal(await page.evaluate(() => searchRequest.url), '/messages/conversations/one/search');
+  await page.keyboard.press('Escape');
+  await page.locator('.msg-thread-search').waitFor({ state: 'detached' });
+  assert.equal(new URL(page.url()).pathname, '/messages/one');
+});
+test('unrelated own echo does not replace a pending send or duplicate its acknowledgment', async t => {
+  const page = await open(t, '/messages/one', 1160, 650);
+  await page.locator('.inbox-call').first().waitFor();
+  await page.evaluate(() => {
+    const original = api.post;
+    api.post = async (url, body) => {
+      if (!url.endsWith('/one')) return original(url, body);
+      const deliver = message => receive('message:new', { conversationId: 'one', message });
+      const sent = { id: 'mine', content: body.content, sender_id: user.id,
+        client_message_id: body.clientMessageId, created_at: new Date().toISOString() };
+      deliver({ ...sent, id: 'other', content: 'Other device', client_message_id: 'other-device' });
+      await new Promise(resolve => { window.confirmPending = resolve; });
+      deliver(sent);
+      deliver(sent);
+      return { data: sent };
+    };
+  });
+  await page.locator('.messages-composer textarea:visible').first().fill('Pending here');
+  await page.locator('.messages-composer button[type=submit]:visible').first().click();
+  await page.locator('.messages-bubble').filter({ hasText: 'Other device' }).waitFor();
+  const mine = page.locator('.messages-bubble').filter({ hasText: 'Pending here' });
+  assert.equal(await mine.count(), 1);
+  await page.evaluate(() => confirmPending());
+  await page.locator('#msg-mine').waitFor();
+  assert.equal(await mine.count(), 1);
+});
+test('busy, duplicate invite, page hide and account change release media without redial', async t => {
+  const page = await open(t, '/messages/one', 375, 667);
+  const call = page.locator('.inbox-call').first();
+  await page.evaluate(() => { window.busy = true; });
+  await call.click();
+  await call.waitFor();
+  assert.equal(await page.evaluate(() => tracks.length), 0);
+  for (const reason of ['pagehide', 'identity']) {
+    await page.evaluate(() => { window.busy = false; });
+    await call.click();
+    await page.evaluate(() => {
+      receive('call:signal', { id: 'fixture', type: 'accept' });
+      receive('call:incoming', { id: 'fixture', name: 'Duplicate' });
+    });
+    await page.waitForFunction(() => window.peer && !peer.closed && peer.localDescription);
+    await page.evaluate(reason => {
+      if (reason === 'pagehide') dispatchEvent(new Event('pagehide'));
+      else { window.user = { id: 'replacement' }; go('/messages'); }
+    }, reason);
+    await page.waitForFunction(() => peer.closed && tracks.every(t => t.stopped));
+    await page.locator('.inbox-call-panel').waitFor({ state: 'detached' });
+  }
+  assert.equal(await page.evaluate(() => tracks.length), 2);
+});
+test('reconnect fills a history gap without dropping a newer socket message or offline send', async t => {
+  const page = await open(t, '/messages/one', 375, 667);
+  await page.locator('.inbox-call').first().waitFor();
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'onLine', { value: false, configurable: true });
+    dispatchEvent(new Event('offline'));
+    const get = api.get;
+    api.get = async (url, options) => {
+      if (url.endsWith('/one') && options?.params?.limit > 1) {
+        await new Promise(resolve => { window.returnHistory = resolve; });
+        return { data: [{ id: 'gap', content: 'While disconnected', sender_id: 'provider', created_at: '2026-01-02' }] };
+      }
+      return get(url, options);
+    };
+  });
+  await page.locator('.msg-mobile-sheet textarea:visible').first().fill('Send when online');
+  await page.locator('.msg-mobile-sheet button[type=submit]:visible').first().click();
+  const queued = page.locator('.messages-bubble').filter({ hasText: 'Send when online' });
+  await queued.waitFor();
+  await page.evaluate(() => receive('reconnect'));
+  await page.waitForFunction(() => typeof window.returnHistory === 'function');
+  await page.evaluate(() => {
+    receive('message:new', { conversationId: 'one', message: { id: 'live', content: 'Just arrived', sender_id: 'provider', created_at: '2026-01-03' } });
+    returnHistory();
+  });
+  await page.locator('#msg-gap').waitFor();
+  assert.equal(await page.locator('#msg-live').count(), 1);
+  assert.equal(await queued.count(), 1);
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'onLine', { value: true, configurable: true });
+    dispatchEvent(new Event('online'));
+  });
+  await page.locator('#msg-posted').waitFor();
+  assert.equal(await queued.count(), 1);
 });

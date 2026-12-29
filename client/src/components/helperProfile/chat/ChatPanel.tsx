@@ -1220,8 +1220,8 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
     }
 
     try {
-      const { data } = await api.get(`/messages/conversations/${conversationId}/search`, {
-        params: { q: normalizedQuery, sender: 'all', limit: 50, offset: 0 },
+      const { data } = await api.post(`/messages/conversations/${conversationId}/search`, {
+        q: normalizedQuery, sender: 'all', limit: 50, offset: 0,
       });
       if (requestId === searchRequestRef.current) {
         setSearchResults(Array.isArray(data?.results) ? data.results : []);

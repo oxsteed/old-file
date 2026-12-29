@@ -780,7 +780,7 @@ export default function ConversationThread({
         await api.post(`/messages/conversations/${conversationId}/${message.id}/star`);
       }
     } catch (error) {
-      console.error('Failed to toggle star:', error);
+      console.error('Failed to toggle star:', error?.response?.status);
       setStarOverrides((prev) => new Map(prev).set(message.id, starred));
       toast.error(t('msgThread.starFailed'));
     }
@@ -800,7 +800,7 @@ export default function ConversationThread({
       const { data } = await api.get(`/messages/conversations/${conversationId}/${messageId}/edit-history`);
       setHistoryData(data);
     } catch (error) {
-      console.error('Failed to load edit history:', error);
+      console.error('Failed to load edit history:', error?.response?.status);
       setHistoryError(true);
     } finally {
       setHistoryLoading(false);
@@ -2105,7 +2105,7 @@ export default function ConversationThread({
                 setProposingBookingId(null);
                 setReschedulingBooking(null);
               } catch (err) {
-                console.error('schedule/propose failed', err);
+                console.error('schedule/propose failed', err?.response?.status);
                 const code = err?.response?.data?.code;
                 const agreements = err?.response?.data?.agreements;
                 if (code === 'agreement_required') {

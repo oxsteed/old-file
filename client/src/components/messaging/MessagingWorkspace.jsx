@@ -149,11 +149,8 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   const fetchArchivedRef = useRef(null);
   const [convHasMore, setConvHasMore] = useState(false);
   const [convLoadingMore, setConvLoadingMore] = useState(false);
-  // Mobile refactor v2: pane, conversation, search, and filter live in
-  // the URL. The conversation is the route; search/filter/scope are
-  // query params, so Back returns to the list with state kept and a
-  // shared link lands on the same filtered list. Embedded workspaces
-  // (Business Hub, media) keep local state and never touch the URL.
+  // Only non-sensitive filters belong in shareable URLs. Keep names
+  // and search text in this account's workspace while switching threads.
   const [searchParams, setSearchParams] = useSearchParams();
   const showArchived = embedded ? embeddedArchived : searchParams.get('archive') === '1';
   const [query, setQueryState] = useState(() => (embedded ? '' : searchParams.get('q') || ''));
@@ -272,7 +269,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
       return next;
     }, { replace: true });
   };
-  const setQuery = (value) => { setQueryState(value); writeListParams({ q: value }); };
+  const setQuery = setQueryState;
   const setFilter = (value) => { setFilterState(value); writeListParams({ filter: value }); };
   const setSideFilter = (value) => { setSideFilterState(value); writeListParams({ side: value }); };
   const setShowArchived = (value) => {
@@ -307,7 +304,6 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   const listSearchString = (archive = showArchived) => {
     if (embedded) return '';
     const params = new URLSearchParams();
-    if (query) params.set('q', query);
     if (filter !== 'all') params.set('filter', filter);
     if (sideFilter !== 'all') params.set('side', sideFilter);
     if (archive) params.set('archive', '1');
@@ -315,16 +311,16 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
     return text ? `?${text}` : '';
   };
 
-  // D-2465: the URL is the list-state truth, so Back/forward and shared
-  // links re-drive query/filter/side instead of leaving the state the
-  // page first mounted with. Local writes use replace, so this only
-  // fires on real navigation.
+  // Back/forward re-drives filters and side without serializing the search.
   useEffect(() => {
     if (embedded) return;
-    const nextQuery = searchParams.get('q') || '';
+    if (searchParams.has('q')) {
+      // Consume legacy deep links once and scrub the address bar.
+      setQueryState(searchParams.get('q') || '');
+      writeListParams({ q: null });
+    }
     const nextFilter = searchParams.get('filter') || 'all';
     const nextSide = searchParams.get('side') || 'all';
-    setQueryState((value) => (value === nextQuery ? value : nextQuery));
     setFilterState((value) => {
       const valid = ['all', 'unread', 'needs-reply', 'bookings', 'active-jobs', 'guests', 'pinned', 'starred', 'muted'].includes(nextFilter) ? nextFilter : 'all';
       return value === valid ? value : valid;
@@ -501,7 +497,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
       setConvHasMore(pageHasMore);
     } catch (err) {
       if (!isCurrentFetch()) return;
-      console.error('Failed to load conversations:', err);
+      console.error('Failed to load conversations:', err?.response?.status);
       setLoadError(isRateLimited(err) ? t('messages.rateLimitedWait') : t('messages.loadFailed'));
     } finally {
       if (isCurrentFetch()) {
@@ -602,7 +598,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
         lastMessage: event?.detail?.message?.content,
         lastMessageAt: event?.detail?.message?.created_at,
       });
-      if (updated) setConversations(updated);
+      if (updated) { conversationsRef.current = updated; setConversations(updated); }
     };
     window.addEventListener('oxs:conversation-sent', handleSent);
     return () => window.removeEventListener('oxs:conversation-sent', handleSent);
@@ -614,18 +610,28 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   // Slice A (item 6, D-1458): an inbound message for a conversation that is
   // not open bumps that row's unread_count by one so the badge shows the
   // real number; muted rows stay silent.
+  // The personal room, conversation room and profile channel can all
+  // deliver the same durable row. Deduplicate before badges AND sound.
+  const recentDeliveries = useRef(new Set());
   const applyInboundMessage = useCallback(({ conversationId: id, message }) => {
     if (!id) {
       void fetchConversations();
       return;
     }
     const targetId = String(id);
+    if (message?.id != null) {
+      const key = JSON.stringify([userId, businessId, targetId, String(message.id)]);
+      const recent = recentDeliveries.current;
+      if (recent.has(key)) return;
+      recent.add(key);
+      if (recent.size > 512) recent.delete(recent.values().next().value);
+    }
     const target = conversationsRef.current.find((conv) => String(conv.id) === targetId);
     const senderId = message?.sender_id ?? message?.senderId;
     const isOwn = senderId != null
       ? String(senderId) === String(userId)
       : message?.sender_type === 'helper';
-    const isOpen = targetId === String(selectedId);
+    const isOpen = targetId === String(selectedId) && document.visibilityState === 'visible';
     const muted = Boolean(target?.is_muted);
     const inboundUnread = !isOwn && !isOpen && !muted;
     const updated = applyIncomingConversationUpdate(conversationsRef.current, targetId, {
@@ -636,6 +642,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
       unreadDelta: inboundUnread ? 1 : 0,
     });
     if (updated) {
+      conversationsRef.current = updated;
       setConversations(updated);
     } else {
       void fetchConversations();
@@ -663,19 +670,25 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
         }];
         return next.slice(-3);
       });
-    } else if (!isOwn) {
+    } else if (!isOwn && !muted) {
       playMessageAlertSound();
     }
-  }, [fetchConversations, selectedId, userId]);
+  }, [fetchConversations, selectedId, userId, businessId]);
 
   useEffect(() => {
     if (!socket) return undefined;
     const handleMessageNew = (payload) => {
+      if (businessId) return;
       applyInboundMessage(payload || {});
     };
     const handleProfileChat = (payload) => {
-      if (payload?.guestInquiry && payload?.guestInquiryId != null) {
-        applyInboundMessage({ conversationId: `guest-${payload.guestInquiryId}`, message: payload?.message });
+      if (businessId) {
+        if (payload?.guestInquiry) void fetchConversations();
+        return;
+      }
+      const guestId = payload?.guestInquiryId ?? payload?.guestSessionId;
+      if (payload?.guestInquiry && guestId != null) {
+        applyInboundMessage({ conversationId: `guest-${guestId}`, message: payload?.message });
         return;
       }
       if (payload?.conversationId) applyInboundMessage(payload);
@@ -1685,7 +1698,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
           <div className="messages-thread-pane" onKeyDown={keyboardNav.handleThreadKeyDown}>
             {inquiryId || selectedGuestId ? (
               <GuestInquiryPanel
-                key={`guest-${selectedGuestId}`}
+                key={JSON.stringify([userId, businessId, 'guest', selectedGuestId])}
                 inquiryId={selectedGuestId}
                 embedded
                 onBack={closeThread}
@@ -1699,7 +1712,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                 sharedMoney={businessId ? null : inboxMoney}
                 inbox={!embedded}
                 jobActionRef={jobActionRef}
-                key={`thread-${conversationId}`}
+                key={JSON.stringify([userId, businessId, conversationId])}
                 conversationId={conversationId}
                 role={threadRole}
                 providerMode={Boolean(businessId || (selectedConversation && threadRole === 'helper'))}
@@ -1759,7 +1772,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
               </button>
             <MessageContextPanel
               sharedMoney={businessId ? null : inboxMoney}
-              key={`details-${conversationId}`}
+              key={JSON.stringify([userId, businessId, 'details', conversationId])}
               conversationId={conversationId}
               role={threadRole}
               collapsed={contextPanelCollapsed}

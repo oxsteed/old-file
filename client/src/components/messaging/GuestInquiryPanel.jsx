@@ -197,12 +197,13 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack,
         incoming?.guestSessionId ||
         incoming?.guestInquiryId ||
         incoming?.sessionId;
-      if (sid != null && String(sid) !== String(inquiryUuid)) return;
+      if (!sid || String(sid) !== String(inquiryUuid) || incoming?.conversationId) return;
+      if (incoming.message?.session_id && String(incoming.message.session_id) !== String(sid)) return;
       if (!incoming?.guestInquiry && !incoming?.message && !incoming?.messageId) return;
       const content = String(
         incoming?.message?.content ||
           incoming?.message?.message ||
-          incoming?.message ||
+          (typeof incoming?.message === 'string' ? incoming.message : '') ||
           incoming?.content ||
           '',
       ).trim();

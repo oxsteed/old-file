@@ -32,7 +32,11 @@ const VALID_SENDERS = ['all', 'me', 'other'];
 // permission scope), plus the G-7 booking site-contact leg search has
 // always admitted. One fragment, owned by chatThreadAccess.
 function conversationAccessSql(userParam) {
-  return conversationParticipantSql(userParam, { includeSiteContact: true });
+  return `${conversationParticipantSql(userParam, { includeSiteContact: true })}
+         AND NOT EXISTS (
+           SELECT 1 FROM msg_conversation_leaves ml
+           WHERE ml.conversation_id = c.id AND ml.user_id = ${userParam}
+         )`;
 }
 
 // A message has an attachment when its attachments array is non-empty or
@@ -169,7 +173,7 @@ function appendMessageTerms({ filters, params, messageAlias, userId }) {
 const searchAllMessages = async (req, res) => {
   try {
     const userId = req.user.id;
-    const { filters, error } = parseMessageSearchFilters(req.query || {});
+    const { filters, error } = parseMessageSearchFilters((req.method === 'POST' ? req.body : req.query) || {});
     if (error) return res.status(400).json({ error });
     if (primaryMessageEncryption.READ_PRIMARY_MESSAGES && filters.q) return res.status(503).json({ error: 'Encrypted message search is not yet available', code: 'primary_message_encrypted_search_not_available' });
     const params = [userId];
@@ -241,7 +245,7 @@ const searchConversations = async (req, res) => {
     // proof; a business_quotes FK is not proven equivalent.
     if (primaryMessageEncryption.READ_PRIMARY_MESSAGES) return res.status(503).json({ error: 'Encrypted message search is not yet available', code: 'primary_message_encrypted_search_not_available' });
     const userId = req.user.id;
-    const { filters, error } = parseMessageSearchFilters(req.query || {});
+    const { filters, error } = parseMessageSearchFilters((req.method === 'POST' ? req.body : req.query) || {});
     if (error) return res.status(400).json({ error });
     const params = [userId];
     const messageTerms = appendMessageTerms({ filters, params, messageAlias: 'sm', userId });
@@ -280,14 +284,14 @@ const searchConversations = async (req, res) => {
        LEFT JOIN LATERAL (
          SELECT content, sender_id
          FROM messages
-         WHERE conversation_id = c.id
+         WHERE conversation_id = c.id AND deleted_at IS NULL
          ORDER BY created_at DESC
          LIMIT 1
        ) lm ON TRUE
        LEFT JOIN LATERAL (
          SELECT COUNT(*) AS cnt
          FROM messages
-         WHERE conversation_id = c.id AND sender_id != $1 AND is_read = FALSE
+         WHERE conversation_id = c.id AND deleted_at IS NULL AND sender_id != $1 AND is_read = FALSE
        ) uc ON TRUE
        WHERE c.status = 'active' AND c.archived_at IS NULL
          AND ${conversationAccessSql('$1')}

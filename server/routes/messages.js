@@ -115,6 +115,7 @@ router.get('/conversations/:conversationId', rejectConversationLeaver, getMessag
 
 // GET /api/messages/conversations/:conversationId/search - Search messages in conversation
 router.get('/conversations/:conversationId/search', searchMessages);
+router.post('/conversations/:conversationId/search', userChatLimiter, searchMessages);
 
 // Slice G (items 62-69): global message search, filtered conversation
 // search, and saved searches. All handlers re-check conversation access.
@@ -127,7 +128,9 @@ const {
 } = require('../controllers/messageSearchController');
 
 router.get('/search', searchAllMessages);
+router.post('/search', userChatLimiter, searchAllMessages);
 router.get('/search/conversations', searchConversations);
+router.post('/search/conversations', userChatLimiter, searchConversations);
 router.get('/saved-searches', listSavedSearches);
 router.post('/saved-searches', userChatLimiter, createSavedSearch);
 router.delete('/saved-searches/:id', userChatLimiter, deleteSavedSearch);

@@ -1073,18 +1073,19 @@ const searchMessages = async (req, res) => {
   try {
     const userId = req.user.id;
     const { conversationId } = req.params;
-    const q = (req.query.q || '').trim().slice(0, 200);
+    const filters = (req.method === 'POST' ? req.body : req.query) || {};
+    const q = String(filters.q || '').trim().slice(0, 200);
     // The metadata-only path has no content predicate. Never silently
     // substitute a nonempty text query with a metadata-only result.
     if (primaryMessageEncryption.READ_PRIMARY_MESSAGES && q) return res.status(503).json({ error: 'Encrypted message search is not yet available', code: 'primary_message_encrypted_search_not_available' });
-    const sender = (req.query.sender || 'all').toLowerCase();
-    const limit = Math.min(parseInt(req.query.limit) || 50, 100);
-    const offset = Math.max(parseInt(req.query.offset) || 0, 0);
+    const sender = String(filters.sender || 'all').toLowerCase();
+    const limit = Math.min(parseInt(filters.limit) || 50, 100);
+    const offset = Math.max(parseInt(filters.offset) || 0, 0);
     // Slice G (items 61, 63): in-thread search also filters by date range
     // and by whether the message carries an attachment. Dates are
     // YYYY-MM-DD; an invalid value is a 400, never a silent ignore.
-    const dateFrom = (req.query.date_from || '').trim();
-    const dateTo = (req.query.date_to || '').trim();
+    const dateFrom = String(filters.date_from || '').trim();
+    const dateTo = String(filters.date_to || '').trim();
     const datePattern = /^\d{4}-\d{2}-\d{2}$/;
     // A YYYY-MM-DD shape is not enough: 2026-13-01 matches the pattern
     // but is not a calendar date.
@@ -1100,12 +1101,16 @@ const searchMessages = async (req, res) => {
       || (dateFrom && dateTo && dateFrom > dateTo)) {
       return res.status(400).json({ error: 'Invalid date filter (use YYYY-MM-DD)' });
     }
-    const hasAttachment = req.query.has_attachment === 'true' || req.query.has_attachment === '1';
+    const hasAttachment = filters.has_attachment === 'true' || filters.has_attachment === '1';
 
-    // Verify user is part of conversation
+    // Leaving overrides every access path, including the crew fallback.
+    const stillInThread = `NOT EXISTS (
+      SELECT 1 FROM msg_conversation_leaves ml
+      WHERE ml.conversation_id = c.id AND ml.user_id = $2
+    )`;
     let conv = await pool.query(
       `SELECT c.customer_id, c.helper_id FROM conversations c
-       WHERE c.id = $1 AND (
+       WHERE c.id = $1 AND ${stillInThread} AND (
          c.customer_id = $2
          OR ${businessHelperPartySql({ alias: 'c', userParam: '$2', action: 'view' })}
          OR (c.business_id IS NOT NULL AND ${businessMessageScopeSql({ businessExpr: 'c.business_id', helperExpr: 'c.helper_id', userParam: '$2', action: 'view' })})
@@ -1124,8 +1129,8 @@ const searchMessages = async (req, res) => {
         return res.status(403).json({ error: 'Access denied' });
       }
       conv = await pool.query(
-        'SELECT c.customer_id, c.helper_id FROM conversations c WHERE c.id = $1',
-        [conversationId]
+        `SELECT c.customer_id, c.helper_id FROM conversations c WHERE c.id = $1 AND ${stillInThread}`,
+        [conversationId, userId]
       );
     }
     if (conv.rows.length === 0) return res.status(403).json({ error: 'Access denied' });

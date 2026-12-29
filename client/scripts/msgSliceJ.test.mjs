@@ -21,6 +21,7 @@ import {
 } from '../src/components/messaging/messengerShellState.js';
 import {
   OutboxQueue,
+  outboxScope,
   createMemoryStore,
   getBrowserOutboxQueue,
   isOnline,
@@ -258,4 +259,21 @@ test('item 91: msgMobile keys are identical across all five locales', async () =
       assert.equal(catalog.msgMobile[key].includes('—'), false, `${locale}.${key} has an em dash`);
     }
   }
+});
+
+test('shared browser never flushes another account, business or unowned legacy message', async () => {
+  const store = createMemoryStore();
+  await store.add({ id: 'old', conversationId: 'same', content: 'legacy' });
+  const queues = [['one', null], ['two', null], ['one', 3], ['one', 4]]
+    .map(([viewer, business]) => new OutboxQueue(store, outboxScope(viewer, business)));
+  for (const [index, queue] of queues.entries()) {
+    await queue.enqueue({ conversationId: 'same', content: String(index) });
+  }
+  for (const [index, queue] of queues.entries()) {
+    assert.equal(await queue.countFor('same'), 1);
+    const sent = [];
+    await queue.flushFor('same', async entry => sent.push(entry.content));
+    assert.deepEqual(sent, [String(index)]);
+  }
+  assert.deepEqual((await store.list()).map(entry => entry.id), ['old']);
 });
