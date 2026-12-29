@@ -83,7 +83,7 @@ function opsFor({repo,approvalFile}){
   verifyStandbys:(b,base)=>{const next=buildRelease(b,base);return cloudRuntime('standby',base,next).ok===true&&macRuntime('standby',base,next).ok===true;},
   switchOrigin:(origin,base,b)=>{const next=buildRelease(b,base);requireOk(origin==='cloud'?cloudRuntime('switch',base,next):macRuntime('switch',base,next));},
   verifyOrigin:(origin,b,base)=>retry(()=>isExact(curlRead(ENDPOINTS[origin]),buildRelease(b,base),'delegated')),
-  drainPreviousWebs:(base,b)=>{const next=buildRelease(b,base);requireOk(cloudRuntime('drain',base,next));requireOk(macRuntime('drain',base,next));},
+  drainPreviousWeb:(origin,base,b)=>{const next=buildRelease(b,base);requireOk(origin==='cloud'?cloudRuntime('drain',base,next):macRuntime('drain',base,next));},
   verifyNewWebs:async(b,base)=>{
    const next=buildRelease(b,base);
    if(cloudRuntime('web-ready',base,next).ok!==true||macRuntime('web-ready',base,next).ok!==true)return false;

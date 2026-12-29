@@ -132,9 +132,17 @@ def switch(old,new):
 def stop(name):
     run(["update","--restart=no",name]);run(["stop","--time","90",name],timeout=110)
     if inspect(name)["State"]["Running"]:raise RuntimeError("container not stopped")
+def proxy_ready(b):
+    # A fresh loopback TCP connection through the actual stable proxy, not
+    # a request to the candidate directly or a reused Cloudflare connection.
+    js = """const x=JSON.parse(process.argv[1]);const h=require('http');const q=h.get({hostname:'127.0.0.1',port:5000,path:'/ready',agent:false,timeout:5000},r=>{let s='';r.on('data',d=>{s+=d;if(s.length>65536)q.destroy()});r.on('end',()=>{try{const d=JSON.parse(s),m=d.releaseMetadata,c=d.checks.migrations,w=d.checks.workers;if(r.statusCode!==200||d.status!=='ready'||m.gitSha!==x.sha||m.imageDigest!==x.digest||c.ok!==true||c.applied!==x.schema||c.expected!==x.schema||c.pendingCount!==0||c.unexpectedCount!==0||w.ok!==true||w.mode!=='delegated')process.exitCode=2;}catch{process.exitCode=3;}});});q.on('timeout',()=>q.destroy());q.on('error',()=>process.exitCode=4);"""
+    try:
+        run(["exec","ox-prod-release-routing-edge","node","-e",js,json.dumps({k:b[k] for k in ("sha","digest","schema")})],timeout=12)
+        return True
+    except (subprocess.SubprocessError,ValueError,KeyError):return False
 def drain(base,b):
     oldweb,_=names(base["sha"]);web,_=names(b["sha"])
-    if pointer()!=web or not ready(web,b,"delegated"):raise ValueError("cloud candidate not serving")
+    if pointer()!=web or not ready(web,b,"delegated") or not proxy_ready(b):raise ValueError("cloud candidate not serving")
     container_matches(oldweb,base,"web")
     stop(oldweb);run(["update","--restart=unless-stopped",web])
     wait(web,b,"delegated",60)
