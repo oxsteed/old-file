@@ -1,0 +1,125 @@
+'use strict';
+// Source-only coordinator contract. Host adapters are trusted local tooling,
+// not executable code downloaded from a release. This module is never auto
+// installed by a GitHub merge. A crash must be reconciled before retrying.
+const fs=require('node:fs');const path=require('node:path');
+const {exactServing}=require('./two-host-release-plan.cjs');
+const {verifiedReceipt}=require('./two-host-release-receipt.cjs');
+const SHA=/^[a-f0-9]{40}$/;const DIGEST=/^sha256:[a-f0-9]{64}$/;
+function refuse(code){throw Object.assign(Error('Release refused: '+code),{code});}
+function journal(directory){
+ if(!path.isAbsolute(directory))refuse('journal_path');
+ fs.mkdirSync(directory,{recursive:true,mode:0o700});
+ const st=fs.lstatSync(directory);if(!st.isDirectory()||(st.mode&0o077)!==0)refuse('journal_permissions');
+ const file=path.join(directory,'state.json'),lock=path.join(directory,'active.lock');
+ function read(){if(!fs.existsSync(file))return null;const s=fs.lstatSync(file);if(!s.isFile()||s.size>131072||(s.mode&0o077)!==0)refuse('journal_invalid');return JSON.parse(fs.readFileSync(file,'utf8'));}
+ function write(value){
+  const next=file+'.next';let fd;
+  try{fd=fs.openSync(next,'wx',0o600);fs.writeFileSync(fd,JSON.stringify(value,null,2)+'\n');fs.fsyncSync(fd);fs.closeSync(fd);fd=undefined;fs.renameSync(next,file);
+   const d=fs.openSync(directory,'r');try{fs.fsyncSync(d);}finally{fs.closeSync(d);}
+  }catch(e){if(fd!==undefined)fs.closeSync(fd);throw e;}
+ }
+ function acquire(){
+  let fd;try{fd=fs.openSync(lock,'wx',0o600);}catch(e){if(e.code==='EEXIST')refuse('release_lock_busy_or_uncertain');throw e;}
+  fs.writeFileSync(fd,JSON.stringify({pid:process.pid,at:new Date().toISOString()}));fs.fsyncSync(fd);
+  return ()=>{fs.closeSync(fd);fs.unlinkSync(lock);};
+ }
+ return {read,write,acquire};
+}
+function same(a,b){return a.sha===b.sha&&a.digest===b.digest&&a.schema===b.schema;}
+function requireBase(live,base){if(!same(exactServing(live),base))refuse('serving_base_changed');}
+function validateBuild(b,plan){
+ if(!b||b.sha!==plan.sha||b.tree!==plan.tree||b.architecture!=='arm64'||!DIGEST.test(b.digest)||b.digest===plan.base.digest)refuse('image_receipt_mismatch');
+ return b;
+}
+function requireBackup(b,sha){
+ if(!b||b.releaseSha!==sha||!b.cloudVerified||!b.macVerified||!b.offsiteVerified||!/^encrypted-cloud-\d{8}T\d{6}Z-[a-f0-9-]{36}$/.test(b.snapshot)||! /^[a-f0-9]{64}$/.test(b.manifestSha256)||!Number.isFinite(Date.parse(b.verifiedAt)))refuse('encrypted_backup_unverified');
+ return b;
+}
+async function runRelease(plan,{state,ops,clock=()=>new Date().toISOString()}){
+ if(plan.kind==='already_live')return {status:'already_live',sha:plan.sha};
+ // Initial auto lane is ordinary schema-compatible releases. Additive DDL
+ // must use a separately rehearsed bridge controller, not this rollback path.
+ if(plan.kind!=='zero_schema_change'||!SHA.test(plan.sha)||!SHA.test(plan.tree)||!plan.base||
+    !plan.checks?.ok||plan.checks.sha!==plan.sha||plan.checks.passed!==plan.checks.required||plan.checks.required<21||
+    plan.checks.failed?.length||plan.checks.waiting?.length)refuse('release_plan_not_eligible');
+ const releaseLock=state.acquire();
+ let record,build,promotionStarted=false,workerAttempted=false;
+ const save=(patch)=>{record={...record,...patch,updatedAt:clock()};state.write(record);};
+ const step=async(name,fn)=>{
+   save({pendingOperation:name});
+   const out=await fn();
+   save({pendingOperation:null,completed:[...record.completed,name]});return out;
+ };
+ const fresh=async()=>{if(await ops.defaultHead()!==plan.sha)refuse('stale_default');};
+ try{
+  const prior=state.read();
+  if(prior?.pendingOperation||prior?.status==='running'||prior?.status==='rollback_failed')refuse('previous_release_requires_reconciliation');
+  if(prior&&prior.sha!==plan.sha&&['post_backup_pending','history_pending'].includes(prior.status))refuse('prior_release_receipt_pending');
+  if(prior?.sha===plan.sha){
+   if(prior.status==='verified')return {status:'already_verified',sha:plan.sha};
+   if(['history_pending','post_backup_pending'].includes(prior.status))return {status:prior.status,sha:plan.sha};
+   // Avoid blindly replaying failed or rolled-back deployment attempts.
+   refuse('prior_release_requires_review');
+  }
+  record={version:1,sha:plan.sha,tree:plan.tree,base:plan.base,status:'running',completed:[],pendingOperation:null,startedAt:clock()};
+  save({});
+  try{
+   await fresh();requireBase(await ops.liveReadiness(),plan.base);
+   // No trust in a user-controlled release file declaring its own rolling
+   // safety: host-side approved policy checks the exact diff, including jobs.
+   if(await ops.rollingCompatibility(plan)!==true)refuse('rolling_compatibility_unproven');
+   build=validateBuild(await step('build',()=>ops.buildVerifiedImage(plan)),plan);save({build});
+   if(await step('schema_preflight',()=>ops.schemaPreflight(build,plan.base))!==true)refuse('candidate_schema_unverified');
+   const pre=requireBackup(await step('pre_backup',()=>ops.encryptedBackup(plan.base.sha)),plan.base.sha);save({preBackup:pre});
+   await step('stage_standbys',()=>ops.stageStandbys(build,plan.base));
+   if(await step('verify_standbys',()=>ops.verifyStandbys(build,plan.base))!==true)refuse('standbys_unready');
+   await fresh();requireBase(await ops.liveReadiness(),plan.base);
+   promotionStarted=true;
+   // Each switch is compare-and-set to the exact previously served target.
+   await step('switch_cloud',()=>ops.switchOrigin('cloud',plan.base,build));
+   if(await step('verify_cloud',()=>ops.verifyOrigin('cloud',build,plan.base))!==true)refuse('cloud_origin_unready');
+   await step('switch_mac',()=>ops.switchOrigin('mac',plan.base,build));
+   if(await step('verify_mac',()=>ops.verifyOrigin('mac',build,plan.base))!==true)refuse('mac_origin_unready');
+   workerAttempted=true;
+   await step('worker_handoff',()=>ops.handoffWorker(plan.base,build));
+   const live=await step('verify_all',()=>ops.liveReadiness());
+   const next={sha:build.sha,digest:build.digest,schema:plan.base.schema};
+   requireBase(live,next);
+   if(await step('verify_single_worker',()=>ops.verifySingleWorker(build))!==true)refuse('worker_lease_unverified');
+   // Once both origins and the sole worker are proved healthy, a
+   // backup transport problem blocks further releases but must not roll
+   // back an otherwise good live release or discard intervening traffic.
+   save({status:'post_backup_pending'});
+   let post;
+   try{post=requireBackup(await step('post_backup',()=>ops.encryptedBackup(build.sha)),build.sha);save({postBackup:post});}
+   catch(e){save({status:'post_backup_pending',pendingOperation:null,error:e.code||'post_backup_failed'});return {status:'post_backup_pending',sha:build.sha};}
+   let receipt;
+   try{receipt=verifiedReceipt({build,checks:plan.checks,readiness:await ops.liveReadiness(),backup:post,finishedAt:clock()});}
+   catch(e){save({status:'post_backup_pending',error:e.code||'receipt_proof_failed'});return {status:'post_backup_pending',sha:build.sha};}
+   save({status:'history_pending',receipt});
+   // Recording history is a separate side effect. A dashboard outage must
+   // not undo a healthy, verified production deployment.
+   try{const history=await step('coolify_history',()=>ops.recordHistory(receipt));
+    if(history?.verified!==true||history.releaseSha!==build.sha||typeof history.deploymentId!=='string'||!history.deploymentId)refuse('history_unverified');
+    save({status:'verified',history});return {status:'verified',sha:build.sha,history};
+   }catch(e){save({status:'history_pending',pendingOperation:null,error:e.code||'history_failed'});return {status:'history_pending',sha:build.sha};}
+  }catch(e){
+   save({status:'failed',error:e.code||'release_step_failed',pendingOperation:null});
+   try{
+    if(promotionStarted){
+     // Restore the single lease first if handoff may have reached the host.
+     if(workerAttempted)await step('rollback_worker',()=>ops.restoreWorker(plan.base,build));
+     // Idempotent adapter reconciles actual pointer, never guessing whether
+     // a prior switch completed after an ambiguous response.
+     for(const origin of ['mac','cloud'])await step('rollback_'+origin,()=>ops.restoreOrigin(origin,plan.base,build));
+     requireBase(await step('rollback_verify',()=>ops.liveReadiness()),plan.base);
+     if(await step('rollback_single_worker',()=>ops.verifySingleWorker(plan.base))!==true)refuse('rollback_worker_unverified');
+    }else requireBase(await ops.liveReadiness(),plan.base);
+    save({status:promotionStarted?'rolled_back':'failed_before_promotion'});
+   }catch(rollback){save({status:'rollback_failed',pendingOperation:null,rollbackError:rollback.code||'rollback_step_failed'});}
+   return {status:record.status,sha:plan.sha,error:record.error};
+  }
+ }finally{releaseLock();}
+}
+module.exports={journal,runRelease,requireBackup,validateBuild};
