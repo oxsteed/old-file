@@ -17,6 +17,7 @@ router.use(authenticate);
 
 router.post('/', clinicController.createClinic);
 router.get('/mine', clinicController.listMyClinics);
+router.patch('/:clinicId/settings', clinicController.updateClinicSettings);
 
 router.post('/:clinicId/staff', clinicController.addStaffMember);
 router.get('/:clinicId/staff', clinicController.listStaff);

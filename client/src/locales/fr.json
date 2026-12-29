@@ -60943,6 +60943,16 @@
         "lab_result": "Résultat de labo",
         "custom": "Autre"
       }
+    },
+    "settings": {
+      "title": "Paramètres de la clinique",
+      "name": "Nom de la clinique",
+      "commune": "Commune",
+      "department": "Département",
+      "currency": "Devise par défaut",
+      "timezone": "Fuseau horaire",
+      "save": "Enregistrer",
+      "saved": "Enregistré."
     }
   }
 }

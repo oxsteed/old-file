@@ -38,6 +38,13 @@ exports.listMyClinics = (req, res) => {
   return handle(res, clinicService.listMyClinics(userId));
 };
 
+exports.updateClinicSettings = (req, res) => {
+  const userId = requireUser(req, res);
+  if (!userId) return;
+  return handle(res, clinicService.updateClinicSettings(
+    req.params.clinicId, userId, req.body || {}));
+};
+
 exports.addStaffMember = (req, res) => {
   const userId = requireUser(req, res);
   if (!userId) return;

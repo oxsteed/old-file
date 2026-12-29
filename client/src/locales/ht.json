@@ -60943,6 +60943,16 @@
         "lab_result": "Rezilta laboratwa",
         "custom": "Lòt"
       }
+    },
+    "settings": {
+      "title": "Paramèt klinik la",
+      "name": "Non klinik la",
+      "commune": "Komin",
+      "department": "Depatman",
+      "currency": "Lajan pa defo",
+      "timezone": "Zòn lè",
+      "save": "Anrejistre paramèt yo",
+      "saved": "Anrejistre."
     }
   }
 }

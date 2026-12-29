@@ -60943,6 +60943,16 @@
         "lab_result": "Lab result",
         "custom": "Custom"
       }
+    },
+    "settings": {
+      "title": "Clinic settings",
+      "name": "Clinic name",
+      "commune": "Commune",
+      "department": "Department",
+      "currency": "Default currency",
+      "timezone": "Timezone",
+      "save": "Save settings",
+      "saved": "Saved."
     }
   }
 }

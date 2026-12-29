@@ -139,6 +139,57 @@ async function createClinic(ownerUserId, input) {
   }
 }
 
+// Correct the clinic's own settings after creation (remaining
+// scope): name, location labels, default currency, timezone.
+// Partial: only the fields sent change. The Credit rate keeps its
+// own endpoint. Existing invoices and visit dates keep the values
+// they were recorded under; the new defaults apply going forward.
+async function updateClinicSettings(clinicId, actorUserId, input) {
+  assertUuid(clinicId, 'clinicId');
+  await requireMembership(clinicId, actorUserId, ['owner', 'admin']);
+  const sets = [];
+  const params = [];
+  const push = (column, value) => {
+    params.push(value);
+    sets.push(`${column} = $${params.length}`);
+  };
+  if (input?.name !== undefined) {
+    const name = String(input.name || '').trim();
+    if (!name) throw new ClinicError(400, 'Clinic name is required');
+    push('name', name);
+  }
+  if (input?.commune !== undefined) {
+    push('commune', input.commune ? String(input.commune).trim() : null);
+  }
+  if (input?.department !== undefined) {
+    push('department', input.department ? String(input.department).trim() : null);
+  }
+  if (input?.defaultCurrency !== undefined) {
+    if (!['HTG', 'USD'].includes(input.defaultCurrency)) {
+      throw new ClinicError(400, 'defaultCurrency must be HTG or USD');
+    }
+    push('default_currency', input.defaultCurrency);
+  }
+  if (input?.timezone !== undefined) {
+    try {
+      Intl.DateTimeFormat('en-US', { timeZone: String(input.timezone) });
+    } catch {
+      throw new ClinicError(400, 'Unknown timezone');
+    }
+    push('timezone', String(input.timezone));
+  }
+  if (!sets.length) throw new ClinicError(400, 'Nothing to update');
+  params.push(clinicId);
+  const { rows } = await db.query(
+    `UPDATE clinics SET ${sets.join(', ')}, updated_at = NOW()
+      WHERE id = $${params.length} AND deleted_at IS NULL
+      RETURNING id, name, commune, department, default_currency, timezone, created_at`,
+    params
+  );
+  if (!rows[0]) throw new ClinicError(404, 'Clinic not found');
+  return rows[0];
+}
+
 async function listMyClinics(userId) {
   const { rows } = await db.query(
     `SELECT c.id, c.name, c.commune, c.department, c.default_currency,
@@ -1285,6 +1336,7 @@ module.exports = {
   FRONT_DESK_ROLES,
   VITALS_KEYS,
   createClinic,
+  updateClinicSettings,
   listMyClinics,
   addStaffMember,
   listStaff,

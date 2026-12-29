@@ -221,6 +221,31 @@ describeDatabase('clinic service (real DB)', () => {
     })).rejects.toMatchObject({ status: 409 });
   });
 
+  test('settings: owner and admin correct the clinic profile; bad values refused', async () => {
+    const saved = await svc.updateClinicSettings(clinic.id, users.admin.id, {
+      name: 'Clinique Espoir Renamed', commune: 'Pétion-Ville',
+      defaultCurrency: 'USD', timezone: 'America/New_York',
+    });
+    expect(saved.name).toBe('Clinique Espoir Renamed');
+    expect(saved.commune).toBe('Pétion-Ville');
+    expect(saved.default_currency).toBe('USD');
+    expect(saved.timezone).toBe('America/New_York');
+    await expect(svc.updateClinicSettings(clinic.id, users.admin.id, {
+      timezone: 'Not/AZone',
+    })).rejects.toMatchObject({ status: 400 });
+    await expect(svc.updateClinicSettings(clinic.id, users.admin.id, {
+      defaultCurrency: 'EUR',
+    })).rejects.toMatchObject({ status: 400 });
+    await expect(svc.updateClinicSettings(clinic.id, users.receptionist.id, {
+      name: 'Nope',
+    })).rejects.toMatchObject({ status: 403 });
+    // Restore the values the rest of the suite assumes.
+    await svc.updateClinicSettings(clinic.id, users.owner.id, {
+      name: 'Clinique Espoir', commune: 'Delmas',
+      defaultCurrency: 'HTG', timezone: 'America/Port-au-Prince',
+    });
+  });
+
   test('check-in: a second open visit the same day needs an explicit override', async () => {
     const patient = await svc.registerPatient(clinic.id, users.receptionist.id, {
       firstName: 'Double', lastName: 'Desk', phone: '3777 3131',

@@ -14,6 +14,11 @@ export async function createClinic(payload) {
   return data;
 }
 
+export async function updateClinicSettings(clinicId, payload) {
+  const { data } = await api.patch(`/clinic/${clinicId}/settings`, payload);
+  return data;
+}
+
 export async function addStaffMember(clinicId, payload) {
   const { data } = await api.post(`/clinic/${clinicId}/staff`, payload);
   return data;

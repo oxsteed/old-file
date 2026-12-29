@@ -58,6 +58,7 @@ import {
   listOverdueAppointments,
   listStaleVisits,
   listMyClinics,
+  updateClinicSettings,
   listPatientVisits,
   listPatients,
   listQueue,
@@ -214,6 +215,9 @@ export default function ClinicWorkspacePage() {
   const [staffError, setStaffError] = useState(null);
   const [staffForm, setStaffForm] = useState({ identifier: '', role: 'receptionist' });
   const [staffBusy, setStaffBusy] = useState(false);
+  const [settingsForm, setSettingsForm] = useState(null);
+  const [settingsBusy, setSettingsBusy] = useState(false);
+  const [settingsSaved, setSettingsSaved] = useState(false);
 
   const role = clinic?.role || null;
   const canClinical = CLINICAL_ROLES.includes(role);
@@ -1002,6 +1006,18 @@ export default function ClinicWorkspacePage() {
   useEffect(() => { if (clinic && tab === 'staff' && canManageStaff) refreshStaff(); },
     [clinic, tab, canManageStaff, refreshStaff]);
 
+  useEffect(() => {
+    if (clinic && settingsForm === null) {
+      setSettingsForm({
+        name: clinic.name || '',
+        commune: clinic.commune || '',
+        department: clinic.department || '',
+        default_currency: clinic.default_currency || 'HTG',
+        timezone: clinic.timezone || 'America/Port-au-Prince',
+      });
+    }
+  }, [clinic, settingsForm]);
+
   const waitingCount = useMemo(
     () => (queue || []).filter((v) => v.status === 'waiting').length, [queue]);
   const inConsultCount = useMemo(
@@ -1249,6 +1265,29 @@ export default function ClinicWorkspacePage() {
       setChartError(err?.response?.data?.error || t('clinic.loadError'));
     } finally {
       setSavingProfile(false);
+    }
+  };
+
+  const submitSettings = async (event) => {
+    event.preventDefault();
+    if (!settingsForm) return;
+    setSettingsBusy(true);
+    setSettingsSaved(false);
+    setStaffError(null);
+    try {
+      const saved = await updateClinicSettings(clinicId, {
+        name: settingsForm.name,
+        commune: settingsForm.commune || null,
+        department: settingsForm.department || null,
+        defaultCurrency: settingsForm.default_currency,
+        timezone: settingsForm.timezone,
+      });
+      setClinic((prev) => ({ ...prev, ...saved }));
+      setSettingsSaved(true);
+    } catch (err) {
+      setStaffError(err?.response?.data?.error || t('clinic.loadError'));
+    } finally {
+      setSettingsBusy(false);
     }
   };
 
@@ -3370,6 +3409,57 @@ export default function ClinicWorkspacePage() {
         {tab === 'staff' && canManageStaff && (
           <section aria-label={t('clinic.tabs.staff')}>
             {staffError ? <p className="clinic-alert" role="alert">{staffError}</p> : null}
+            {settingsForm ? (
+              <form className="clinic-form" onSubmit={submitSettings}>
+                <h3>{t('clinic.settings.title')}</h3>
+                <div className="clinic-form__grid">
+                  <label>
+                    <span>{t('clinic.settings.name')}</span>
+                    <input
+                      value={settingsForm.name}
+                      onChange={(e) => setSettingsForm({ ...settingsForm, name: e.target.value })}
+                    />
+                  </label>
+                  <label>
+                    <span>{t('clinic.settings.commune')}</span>
+                    <input
+                      value={settingsForm.commune}
+                      onChange={(e) => setSettingsForm({ ...settingsForm, commune: e.target.value })}
+                    />
+                  </label>
+                  <label>
+                    <span>{t('clinic.settings.department')}</span>
+                    <input
+                      value={settingsForm.department}
+                      onChange={(e) => setSettingsForm({ ...settingsForm, department: e.target.value })}
+                    />
+                  </label>
+                  <label>
+                    <span>{t('clinic.settings.currency')}</span>
+                    <select
+                      value={settingsForm.default_currency}
+                      onChange={(e) => setSettingsForm({ ...settingsForm, default_currency: e.target.value })}
+                    >
+                      <option value="HTG">HTG</option>
+                      <option value="USD">USD</option>
+                    </select>
+                  </label>
+                  <label>
+                    <span>{t('clinic.settings.timezone')}</span>
+                    <input
+                      value={settingsForm.timezone}
+                      onChange={(e) => setSettingsForm({ ...settingsForm, timezone: e.target.value })}
+                    />
+                  </label>
+                </div>
+                <div className="clinic-form__actions">
+                  <button type="submit" className="clinic-btn clinic-btn--primary" disabled={settingsBusy}>
+                    {t('clinic.settings.save')}
+                  </button>
+                  {settingsSaved ? <span className="clinic-muted">{t('clinic.settings.saved')}</span> : null}
+                </div>
+              </form>
+            ) : null}
             <form className="clinic-form" onSubmit={submitStaffAdd}>
               <h3>{t('clinic.staff.addTitle')}</h3>
               <div className="clinic-form__grid">

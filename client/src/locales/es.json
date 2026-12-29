@@ -60943,6 +60943,16 @@
         "lab_result": "Resultado de laboratorio",
         "custom": "Otro"
       }
+    },
+    "settings": {
+      "title": "Configuración de la clínica",
+      "name": "Nombre de la clínica",
+      "commune": "Comuna",
+      "department": "Departamento",
+      "currency": "Moneda predeterminada",
+      "timezone": "Zona horaria",
+      "save": "Guardar configuración",
+      "saved": "Guardado."
     }
   }
 }
