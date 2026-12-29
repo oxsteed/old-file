@@ -12,6 +12,7 @@
 
 const pool = require('../db');
 const { userContactRead: contactRead } = require('../security/userContactRead');
+const {afterDirectAppointmentAddressWrite}=require('../security/appointmentAddressEncryption');
 const APPOINTMENT_CUSTOMER_CONTACT = [{ alias: 'c', prefix: 'appointment_customer', fields: { email: 'customer_email' }, deleted: 'null' }];
 function appointmentContactRow(raw) {
   const row = contactRead.hydrateJoined(raw, APPOINTMENT_CUSTOMER_CONTACT);
@@ -335,6 +336,7 @@ exports.createAppointment = async (req, res, next) => {
         ]
       );
       const appointment = apptInsert.rows[0];
+      await afterDirectAppointmentAddressWrite(client,appointment,{customerId:customer_id,helperId:helper_id});
 
       await require('../growth/emit').emitDomainEvent(client, 'appointment.booked', {}, { userId: customer_id, req });
 

@@ -1,15 +1,15 @@
 {
-  "asOf": "2026-12-27T16:19:51Z",
-  "verifiedDefault": "9714a25b268c71a117bde936dacf60c723ba4145",
-  "referenceLocalWave": "60a649cf599bcacffd3d527d5d89c391d2dec375",
+  "asOf": "2026-12-27T16:53:07Z",
+  "verifiedDefault": "9aaccdf724197a625354bf8ede5f2329e9280696",
+  "referenceLocalWave": "f6745aeee472ae77ac93fcfcb089a8b743d59921",
   "registryDebtBaseline": 5613,
   "scope": "Only the four exact priority phase tags. Staging or proof does not count as encrypted production, historical data swept, plaintext retired or full writer/read coverage. Status no-stage-mapped means no prepared stage identified by this audit, not an assertion the field is used or should be encrypted unchanged.",
   "counts": {
     "phase2-address": {
       "total": 130,
-      "codeOrArchive": 21,
+      "codeOrArchive": 24,
       "proofOnly": 2,
-      "noStageMapped": 107
+      "noStageMapped": 104
     },
     "phase2-background": {
       "total": 7,
@@ -20,8 +20,8 @@
     "phase2-payroll-payout": {
       "total": 27,
       "codeOrArchive": 10,
-      "proofOnly": 2,
-      "noStageMapped": 15
+      "proofOnly": 4,
+      "noStageMapped": 13
     },
     "phase2-identity-tax": {
       "total": 18,
@@ -64,12 +64,16 @@
     {
       "column": "public.appointments.address_unit",
       "phase": "phase2-address",
-      "status": "no-stage-mapped"
+      "status": "staged-code",
+      "reviewedRef": "292ab063",
+      "note": "Typed exact standalone personal optional unit source-off only, null/empty and current participant scope; no linked/guest inference or strict reader."
     },
     {
       "column": "public.appointments.location_address",
       "phase": "phase2-address",
-      "status": "no-stage-mapped"
+      "status": "staged-code",
+      "reviewedRef": "292ab063",
+      "note": "Typed exact standalone direct user-created address source-off only, no linked job/business/guest/AI or retained scope inference; other writer/read/calendar/notification/retention blockers."
     },
     {
       "column": "public.appointments.location_lat",
@@ -566,7 +570,7 @@
       "column": "public.jobs.location_address",
       "phase": "phase2-address",
       "status": "no-stage-mapped",
-      "note": "Source-only design and synthetic role/template review 9e7bd1f7d; six inserts, dynamic revision JSONB/appointment mirror/exact reveal/arrival and public approximate geo blockers; no whole-field stage. Separate generated booking description correction reviewed in code-only PR #1563, no historical/live exposure claim."
+      "note": "Source-only design 9e7bd1f7d, job/revision/appointment/geo/reveal mirrors block full-field candidate. Generated booking-description correction #1563 merged actual9aaccdf72, ordinary native DTO proof verified; separate address/reveal preserved, no historical/live exposure claim."
     },
     {
       "column": "public.jobs.location_approx_lat",
@@ -665,12 +669,16 @@
     {
       "column": "public.payout_reconciliation.bank_amount_cents",
       "phase": "phase2-payroll-payout",
-      "status": "no-stage-mapped"
+      "status": "proof-only",
+      "reviewedRef": "6b4a549f7",
+      "note": "Exact signed BIGINT retained statement evidence proof only; missing currency/provenance and settlement owner parity gate. No financial matching/calculation change."
     },
     {
       "column": "public.payout_reconciliation.bank_reference",
       "phase": "phase2-payroll-payout",
-      "status": "no-stage-mapped"
+      "status": "proof-only",
+      "reviewedRef": "6b4a549f7",
+      "note": "Exact nullable opaque statement reference proof only; external ingestion/statement truth unverified; no settlement behavior change."
     },
     {
       "column": "public.pending_registrations.address_line1",
@@ -715,22 +723,26 @@
     {
       "column": "public.properties.address",
       "phase": "phase2-address",
-      "status": "no-stage-mapped"
+      "status": "no-stage-mapped",
+      "note": "Source mixed public/authorized property scope design fd2eeebb; storefront tenant selector intentionally displays full address for listed service businesses, private residential/portfolio/maintenance aliases require product decision, no live exposure or encryption claim."
     },
     {
       "column": "public.properties.address_city",
       "phase": "phase2-address",
-      "status": "no-stage-mapped"
+      "status": "no-stage-mapped",
+      "note": "Source mixed public/authorized property scope design fd2eeebb; storefront tenant selector intentionally displays full address for listed service businesses, private residential/portfolio/maintenance aliases require product decision, no live exposure or encryption claim."
     },
     {
       "column": "public.properties.address_state",
       "phase": "phase2-address",
-      "status": "no-stage-mapped"
+      "status": "no-stage-mapped",
+      "note": "Source mixed public/authorized property scope design fd2eeebb; storefront tenant selector intentionally displays full address for listed service businesses, private residential/portfolio/maintenance aliases require product decision, no live exposure or encryption claim."
     },
     {
       "column": "public.properties.address_zip",
       "phase": "phase2-address",
-      "status": "no-stage-mapped"
+      "status": "no-stage-mapped",
+      "note": "Source mixed public/authorized property scope design fd2eeebb; storefront tenant selector intentionally displays full address for listed service businesses, private residential/portfolio/maintenance aliases require product decision, no live exposure or encryption claim."
     },
     {
       "column": "public.property_vendors.license_number",
@@ -747,7 +759,9 @@
     {
       "column": "public.purchase_orders.destination_address",
       "phase": "phase2-address",
-      "status": "no-stage-mapped"
+      "status": "staged-code",
+      "reviewedRef": "8c9ab01a",
+      "note": "Exact typed direct buyer-user-backed standalone PO shadow only; current supplier/lane/product/quote scope, linked/ownerless/current lifecycle blockers; pricing and money-release remain untouched."
     },
     {
       "column": "public.quote_requests.service_address",
@@ -881,7 +895,8 @@
     {
       "column": "public.support_agent_hiring_profiles.compensation_summary",
       "phase": "phase2-payroll-payout",
-      "status": "no-stage-mapped"
+      "status": "no-stage-mapped",
+      "note": "Source classification-only review11c06c23: mixed draft/public employer recruitment copy, historical applicant view reads current summary, not individualized payroll; product/privacy publication/retention decision, no shadow or reclassification."
     },
     {
       "column": "public.tool_rental_terms_acceptance.ip_address",

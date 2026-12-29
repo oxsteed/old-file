@@ -110,6 +110,9 @@ const ENCRYPTED_COLUMNS = new Set([
  * "schema.table.column": [class, protection, note]
  */
 const OVERRIDES = {
+  'public.payout_reconciliation_private.reconciliation_id': ['O1', 'plaintext-justified', 'Operational statement evidence FK; original retention, no bank reference or amount'],
+  'public.payout_reconciliation_private.bank_reference_encrypted': ['S2', 'encrypted', 'Proof-only exact nullable statement reference; statement provenance and settlement owner parity unresolved, source OFF'],
+  'public.payout_reconciliation_private.bank_amount_cents_encrypted': ['S2', 'encrypted', 'Proof-only exact signed bigint statement amount, no currency inference; statement provenance and settlement owner parity unresolved, source OFF'],
   'public.credit_card_shipping_address_private.card_id': ['O1', 'plaintext-justified', 'Operational physical card FK; inherits parent deletion and holds no address value'],
   'public.credit_card_shipping_address_private.shipping_address_encrypted': ['S2', 'encrypted', 'Source-disabled exact private physical card shipping JSONB address-purpose envelope, card and customer AAD; legacy source remains debt'],
   // Dock & Yard staged schema. Exact closed enums and operational resource
@@ -211,8 +214,13 @@ const OVERRIDES = {
   'public.pending_registration_address_private.registration_id': ['O1', 'plaintext-justified', 'Operational FK to exact draft UUID, inherits expiry and carries no address value'],
   'public.pending_registration_address_private.address_line1_encrypted': ['S2', 'encrypted', 'Staged exact private draft street value, typed null/string with UUID AAD; source gates OFF'],
   'public.pending_registration_address_private.zip_code_encrypted': ['S2', 'encrypted', 'Staged exact private draft postal value, UUID AAD; source gates OFF'],
+  'public.appointment_address_private.appointment_id': ['O1', 'plaintext-justified', 'Operational BIGINT FK to standalone appointment and cascade retention'],
+  'public.appointment_address_private.location_address_encrypted': ['S2', 'encrypted', 'Source-disabled exact direct standalone appointment street, typed null/string and participant AAD'],
+  'public.appointment_address_private.address_unit_encrypted': ['S2', 'encrypted', 'Source-disabled exact direct standalone appointment unit, typed null/string and participant AAD'],
   'public.delivery_stop_address_private.stop_id': ['O1', 'plaintext-justified', 'Operational BIGINT FK to stored delivery stop; inherits parent retention'],
   'public.delivery_stop_address_private.address_encrypted': ['S2', 'encrypted', 'Source-disabled typed stored stop address, exact stop/job/customer/type/core AAD; mirrors and gates unchanged'],
+  'public.purchase_order_destination_private.purchase_order_id': ['O1', 'plaintext-justified', 'Operational SERIAL FK to exact direct buyer-backed PO; inherits parent retention'],
+  'public.purchase_order_destination_private.destination_address_encrypted': ['S2', 'encrypted', 'Source-disabled typed direct PO destination, exact buyer/supplier/lane/link AAD; all other scopes pending'],
   'public.pooled_participant_destination_private.participant_id': ['O1', 'plaintext-justified', 'Operational SERIAL FK to exact participant scope; inherits parent retention'],
   'public.pooled_participant_destination_private.destination_address_encrypted': ['S2', 'encrypted', 'Source-disabled typed destination with participant, campaign, user and nullable business AAD'],
   'public.delivery_order_address_private.delivery_order_id': ['O1', 'plaintext-justified', 'Operational SERIAL FK to exact delivery record; inherits parent retention'],

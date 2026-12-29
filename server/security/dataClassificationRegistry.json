@@ -9,18 +9,18 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1730,
-   "columns": 20993,
+   "tables": 1733,
+   "columns": 21001,
    "jsonbColumns": 553,
    "byClass": {
-    "O1": 14970,
+    "O1": 14973,
     "S1": 340,
     "S3": 4508,
-    "S2": 1175
+    "S2": 1180
    },
    "byProtection": {
-    "plaintext-justified": 14970,
-    "encrypted": 131,
+    "plaintext-justified": 14973,
+    "encrypted": 136,
     "plaintext-debt": 5613,
     "hashed": 276,
     "never-stored": 3
@@ -11358,6 +11358,23 @@
     "S3",
     "plaintext-debt",
     "phase5-uploads: storage keys random/unguessable; private media app-layer encrypted"
+   ]
+  },
+  "public.appointment_address_private": {
+   "address_unit_encrypted": [
+    "S2",
+    "encrypted",
+    "Source-disabled exact direct standalone appointment unit, typed null/string and participant AAD"
+   ],
+   "appointment_id": [
+    "O1",
+    "plaintext-justified",
+    "Operational BIGINT FK to standalone appointment and cascade retention"
+   ],
+   "location_address_encrypted": [
+    "S2",
+    "encrypted",
+    "Source-disabled exact direct standalone appointment street, typed null/string and participant AAD"
    ]
   },
   "public.appointment_attachments": {
@@ -80526,6 +80543,23 @@
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
    ]
   },
+  "public.payout_reconciliation_private": {
+   "bank_amount_cents_encrypted": [
+    "S2",
+    "encrypted",
+    "Proof-only exact signed bigint statement amount, no currency inference; statement provenance and settlement owner parity unresolved, source OFF"
+   ],
+   "bank_reference_encrypted": [
+    "S2",
+    "encrypted",
+    "Proof-only exact nullable statement reference; statement provenance and settlement owner parity unresolved, source OFF"
+   ],
+   "reconciliation_id": [
+    "O1",
+    "plaintext-justified",
+    "Operational statement evidence FK; original retention, no bank reference or amount"
+   ]
+  },
   "public.payout_transactions": {
    "completed_at": [
     "O1",
@@ -86851,6 +86885,18 @@
     "O1",
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.purchase_order_destination_private": {
+   "destination_address_encrypted": [
+    "S2",
+    "encrypted",
+    "Source-disabled typed direct PO destination, exact buyer/supplier/lane/link AAD; all other scopes pending"
+   ],
+   "purchase_order_id": [
+    "O1",
+    "plaintext-justified",
+    "Operational SERIAL FK to exact direct buyer-backed PO; inherits parent retention"
    ]
   },
   "public.purchase_orders": {
