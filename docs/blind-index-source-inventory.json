@@ -1292,6 +1292,21 @@
         "phone_blind_index"
       ]
     },
+    "scripts/rehearseUserContactMissingPairRepairPglite.cjs": {
+      "imports": [
+        "contactFields"
+      ],
+      "env": [
+        "OXSTEED_BLIND_INDEX_KEY"
+      ],
+      "calls": {
+        "userContactColumns": 4
+      },
+      "columns": [
+        "email_blind_index",
+        "phone_blind_index"
+      ]
+    },
     "scripts/rehearseUserContactReadinessPglite.cjs": {
       "imports": [],
       "env": [
@@ -1326,6 +1341,21 @@
       "env": [],
       "calls": {},
       "columns": []
+    },
+    "scripts/user-contact-missing-pair-proof.test.cjs": {
+      "imports": [
+        "contactFields"
+      ],
+      "env": [
+        "OXSTEED_BLIND_INDEX_KEY"
+      ],
+      "calls": {
+        "userContactColumns": 1
+      },
+      "columns": [
+        "email_blind_index",
+        "phone_blind_index"
+      ]
     },
     "scripts/vehicle-plate-coverage-sql-check.cjs": {
       "imports": [
@@ -2528,6 +2558,25 @@
       "env": [],
       "calls": {},
       "columns": []
+    },
+    "services/userContactMissingPairRepair.js": {
+      "imports": [
+        "blindIndex",
+        "contactFields"
+      ],
+      "env": [
+        "OXSTEED_BLIND_INDEX_KEY",
+        "OXSTEED_BLIND_INDEX_NEXT_GENERATION_ID",
+        "OXSTEED_BLIND_INDEX_NEXT_KEY"
+      ],
+      "calls": {
+        "blindIndex": 3,
+        "userContactColumns": 1
+      },
+      "columns": [
+        "email_blind_index",
+        "phone_blind_index"
+      ]
     },
     "services/userContactReadiness.js": {
       "imports": [
