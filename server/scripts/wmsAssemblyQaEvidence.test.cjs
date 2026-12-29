@@ -719,6 +719,267 @@ test('funded legacy order cannot authorize an unrelated canonical manufacturing 
  }finally{await readRole.end();}
 });
 
+test('W09 actual marketplace fulfillment helpers refuse named station, Haiti shipping and non-USD checkout',()=>{
+ const {parseFulfillment}=require('../services/checkoutFulfillment');
+ const {buildPickupLocations}=require('../services/checkoutPickupLocations');
+ const {assertUsdCheckoutCurrency}=require('../services/marketplaceCheckoutCurrency');
+ const address={street:'Synthetic street',city:'Jacmel',zip:'00000',country:'HT'};
+ assert.ok(parseFulfillment({fulfillmentMethod:'station_pickup',stationId:randomUUID()}).error.fulfillmentMethod);
+ assert.match(parseFulfillment({fulfillmentMethod:'shipping',shippingAddress:address}).error.shippingAddress,/not available/);
+ const pickup=parseFulfillment({fulfillmentMethod:'pickup',stationId:randomUUID()});
+ assert.equal(pickup.shippingAddress,null);assert.equal(Object.hasOwn(pickup,'stationId'),false);
+ assert.equal(buildPickupLocations([{source_business_id:2,pickup_business_name:'No storefront',pickup_country:'HT',name:'Synthetic SKU'}]).pickupAvailable,false);
+ assert.throws(()=>assertUsdCheckoutCurrency('HTG'),{code:'checkout_currency_unsupported'});
+ assert.throws(()=>assertUsdCheckoutCurrency(null),{code:'checkout_currency_unsupported'});
+});
+
+test('restricted future checkout writer binds exact immutable order item and already-held QA stock once, never dispatch or funds',async()=>{
+ const {bindRehearsalCheckout}=require('../staging/wms/checkoutHoldBindingRepository');
+ const {prepareCommerceOrderHold}=require('../staging/wms/commerceOrderHoldRepository');
+ const q=(sql,args)=>pool.query(sql,args);
+ const b=(await q('SELECT * FROM wms_commerce_bindings')).rows[0];
+ const offer=(await q('SELECT id,revision,currency,decimals,unit_minor::text,actor_id FROM wms_commerce_offers ORDER BY revision DESC LIMIT 1')).rows[0];
+ const held=await prepareCommerceOrderHold(operatorPool,staff,{custodyId:b.custody_id,
+   productId:b.business_product_id,variantId:b.variant_id,offerId:offer.id,requestId:randomUUID(),units:'1',lot:'MFG-LOT1',serial:'MFG-SER2'});
+ const hold=(await q('SELECT * FROM wms_commerce_order_holds WHERE order_id=$1',[held.orderId])).rows[0];
+ const c=(await q('SELECT * FROM wms_custodies WHERE id=$1',[b.custody_id])).rows[0];
+ const buyer=randomUUID(),market=randomUUID(),intent=randomUUID(),request=randomUUID(),allocation=randomUUID();
+ const station=randomUUID(),foreignStation=randomUUID(),quoteId=randomUUID(),identityId=randomUUID();
+
+ const seed=await pool.connect();
+ try{
+ await seed.query('BEGIN');
+ const seedQ=(sql,args)=>seed.query(sql,args);
+ await seedQ("INSERT INTO users(id,country) VALUES($1,'HT')",[buyer]);
+ // Explicit synthetic future catalog identity: deliberately inactive,
+ // unavailable, zero stock, no business_product_id legacy mapping. No
+ // production listing or checkout integration is asserted.
+ await seedQ(`INSERT INTO marketplace_products(id,source,source_business_id,business_product_id,is_active,is_available,quantity_available,reserved_quantity,currency,is_digital)
+   VALUES($1,'wms_checkout_rehearsal',2,NULL,false,false,0,0,$2,false)`,[market,offer.currency]);
+ await seedQ("INSERT INTO marketplace_orders(id,customer_id,status,currency_code,total_cents,subtotal_cents,payment_method) VALUES(1101,$1,'pending',$2,$3,$3,'card')",[buyer,offer.currency,offer.unit_minor]);
+ await seedQ(`INSERT INTO marketplace_suborders(id,order_id,seller_business_id,seller_owner_id,status,currency_code,subtotal_cents,total_cents)
+   VALUES(1201,1101,2,$1,'pending',$2,$3,$3)`,[offer.actor_id,offer.currency,offer.unit_minor]);
+ await seedQ('INSERT INTO marketplace_order_items(id,order_id,suborder_id,product_id,quantity,unit_price_cents,total_price_cents) VALUES(1301,1101,1201,$1,1,$2,$2)',[market,offer.unit_minor]);
+ const insertIntent=(actorId=buyer,requestId=request,holdFingerprint=hold.fingerprint)=>seedQ(`INSERT INTO wms_checkout_line_intents
+   (id,checkout_request_id,marketplace_order_id,marketplace_suborder_id,marketplace_order_item_id,buyer_id,merchant_business_id,
+    merchant_owner_id,marketplace_product_id,business_product_id,variant_id,sku_id,tenant_id,client_id,custody_id,warehouse_id,
+    offer_id,offer_revision,hold_order_id,hold_request_id,hold_fingerprint,quantity,lot,serial,currency,minor_exponent,unit_minor,line_minor,
+    accepted_total_minor,tender_allocation_id)
+    VALUES($1,$2,1101,1201,1301,$3,2,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,1,$18,$19,$20,$21,$22,$22,$22,$23)`,
+    [intent,requestId,actorId,offer.actor_id,market,b.business_product_id,b.variant_id,b.sku_id,c.tenant_id,c.client_id,c.id,c.warehouse_id,
+    offer.id,offer.revision,held.orderId,hold.request_id,holdFingerprint,hold.lot,hold.serial,offer.currency,offer.decimals,offer.unit_minor,allocation]);
+ await insertIntent();
+ await seed.query('COMMIT');
+ }catch(e){await seed.query('ROLLBACK');throw e;}finally{seed.release();}
+ const writer=rolePool('proof_checkout_writer');
+ try{
+   const req={intentId:intent,checkoutRequestId:request,marketplaceOrderItemId:'1301',holdOrderId:held.orderId};
+   const call=()=>bindRehearsalCheckout(writer,{userId:buyer},req);
+   const count=async()=>Number((await q('SELECT count(*) n FROM wms_checkout_bound_items')).rows[0].n);
+   const before=await countMovements();
+   // W09 selection must precede synthetic tender, use exact active Station,
+   // separate buyer identity/consent and zero-fee fixture quote. No order
+   // mutation/dispatch/rail/provider action occurs inside the review.
+   const stationArgs=[intent,request,buyer,2,'1301',held.orderId,station,quoteId,identityId,'station_pickup','select'];
+   const stationCall=(args=stationArgs,db=writer)=>db.query('SELECT * FROM wms_rehearse_station_promise($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)',args);
+   const changed=(idx,value,source=stationArgs)=>source.map((entry,j)=>j===idx?value:entry);
+   const deny=async args=>assert.rejects(stationCall(args),{code:'23514'});
+   const nSelected=async()=>Number((await q('SELECT count(*) n FROM wms_station_selected_promises')).rows[0].n);
+   const nReviewed=async()=>Number((await q('SELECT count(*) n FROM wms_station_confirmed_promises')).rows[0].n);
+   await q("INSERT INTO credit_stations VALUES($1,$2,'HT','Mache Santral','active'),($3,$2,'HT','Other Station','active')",[station,offer.actor_id,foreignStation]);
+   await q("INSERT INTO wms_station_seller_eligibility VALUES($1,$2,$3,$4,$5,2,true,now()+interval '1 hour')",
+      [station,c.id,c.tenant_id,c.client_id,c.warehouse_id]);
+   await q(`INSERT INTO wms_station_quote_intents(id,intent_id,station_id,station_public_name,station_country,revision,mode,currency,item_minor,tax_minor,shipping_minor,
+     station_fee_minor,total_minor,tender,authority,valid_until) VALUES($1,$2,$3,'Mache Santral','HT',1,'station_pickup',$4,$5,0,0,0,$5,'card','synthetic_rehearsal_only',now()+interval '10 minutes')`,
+     [quoteId,intent,station,offer.currency,offer.unit_minor]);
+   await deny(stationArgs); // No identity authority for no-phone claim.
+   await q("INSERT INTO wms_station_buyer_attestations VALUES($1,$2,$3,$4,'assisted_no_phone_identity_review','synthetic_rehearsal_only',clock_timestamp(),now()+interval '10 minutes',false)",
+      [identityId,intent,station,buyer]);
+   for(const [field,value] of [[0,randomUUID()],[1,randomUUID()],[2,fixture.owner],[3,999],[4,'1302'],[5,randomUUID()],[6,foreignStation],[7,randomUUID()],[8,randomUUID()],[9,'local_delivery'],[10,'review']])
+     await deny(changed(field,value));
+   await assert.rejects(stationCall(stationArgs,operatorPool),{code:'42501'});
+   for(const sql of ['SELECT * FROM wms_station_buyer_attestations','INSERT INTO wms_station_selected_promises DEFAULT VALUES',
+    'INSERT INTO wms_station_confirmed_promises DEFAULT VALUES','INSERT INTO wms_station_quote_intents DEFAULT VALUES','SET ROLE proof_schema_owner'])
+     await assert.rejects(writer.query(sql),{code:'42501'});
+   const stationChecks=[
+    ["UPDATE credit_stations SET name='Renamed' WHERE id=$1","UPDATE credit_stations SET name='Mache Santral' WHERE id=$1",[station]],
+    ["UPDATE credit_stations SET status='inactive' WHERE id=$1","UPDATE credit_stations SET status='active' WHERE id=$1",[station]],
+    ["UPDATE credit_stations SET country_code='US' WHERE id=$1","UPDATE credit_stations SET country_code='HT' WHERE id=$1",[station]],
+    ["UPDATE wms_station_seller_eligibility SET active=false WHERE station_id=$1","UPDATE wms_station_seller_eligibility SET active=true WHERE station_id=$1",[station]],
+    ["UPDATE wms_station_buyer_attestations SET revoked=true WHERE id=$1","UPDATE wms_station_buyer_attestations SET revoked=false WHERE id=$1",[identityId]],
+    ["UPDATE wms_station_buyer_attestations SET buyer_id=$2 WHERE id=$1","UPDATE wms_station_buyer_attestations SET buyer_id=$3 WHERE id=$1 AND buyer_id=$2",[identityId,fixture.owner,buyer]],
+    ["UPDATE marketplace_orders SET payment_method='credit' WHERE id=1101","UPDATE marketplace_orders SET payment_method='card' WHERE id=1101",[]],
+    ["UPDATE marketplace_orders SET currency_code='USD' WHERE id=1101","UPDATE marketplace_orders SET currency_code='HTG' WHERE id=1101",[]],
+   ];
+   for(const [bad,restore,args] of stationChecks){
+     const countParams=x=>Math.max(0,...Array.from(x.matchAll(/\$(\d+)/g),m=>Number(m[1])));
+     await q(bad,args.slice(0,countParams(bad)));await deny(stationArgs);await q(restore,args.slice(0,countParams(restore)));
+   }
+   // A second eligible Station cannot replace the buyer's exact quoted
+   // site. No unsupported mixed seller/consolidation may be promised.
+   await q("INSERT INTO wms_station_seller_eligibility VALUES($1,$2,$3,$4,$5,2,true,now()+interval '1 hour')",
+      [foreignStation,c.id,c.tenant_id,c.client_id,c.warehouse_id]);
+   await deny(changed(6,foreignStation));
+   await q("INSERT INTO marketplace_suborders(id,order_id,seller_business_id,seller_owner_id,status,currency_code,subtotal_cents,total_cents) VALUES(1999,1101,2,$1,'pending',$2,$3,$3)",
+      [offer.actor_id,offer.currency,offer.unit_minor]);
+   await deny(stationArgs);
+   await q('DELETE FROM marketplace_suborders WHERE id=1999');
+   const originalIdentity=(await q('SELECT consented_at,valid_until FROM wms_station_buyer_attestations WHERE id=$1',[identityId])).rows[0];
+   await q("UPDATE wms_station_buyer_attestations SET consented_at=now()-interval '2 hours',valid_until=now()-interval '1 hour' WHERE id=$1",[identityId]);
+   await deny(stationArgs);
+   await q('UPDATE wms_station_buyer_attestations SET consented_at=$2,valid_until=$3 WHERE id=$1',[identityId,originalIdentity.consented_at,originalIdentity.valid_until]);
+   assert.equal(await nSelected(),0);assert.equal(await nReviewed(),0);
+   const otherConn=await writer.connect();
+   try{
+     await otherConn.query('BEGIN');
+     await stationCall(stationArgs,otherConn);
+     await otherConn.query('ROLLBACK');
+   }finally{otherConn.release();}
+   assert.equal(await nSelected(),0);
+   const selection=await Promise.all([stationCall(),stationCall()]);
+   assert.deepEqual(selection.map(x=>x.rows[0].replayed).sort(),[false,true]);
+   assert.equal(await nSelected(),1);assert.equal(await nReviewed(),0);
+   assert.ok(selection.every(x=>x.rows[0].synthetic_rehearsal&&!x.rows[0].verified_funding&&!x.rows[0].payment_authorized&&!x.rows[0].dispatch_authorized&&!x.rows[0].pickup_authorized&&!x.rows[0].settlement_authorized));
+   assert.equal(await countMovements(),before);
+   await assert.rejects(q('UPDATE wms_station_selected_promises SET station_id=$1',[foreignStation]),{code:'55000'});
+   await q("UPDATE marketplace_orders SET status='paid' WHERE id=1101");
+   await q("UPDATE marketplace_suborders SET status='paid' WHERE id=1201");
+   await q(`INSERT INTO marketplace_transactions(id,order_id,payment_intent_id,status,currency,amount_cents,completed_at)
+      VALUES(1401,1101,'pi_SYNTHETICREHEARSAL','succeeded',$1,$2,clock_timestamp())`,[offer.currency,offer.unit_minor]);
+   await deny(stationArgs); // No post-payment selection/replay.
+   const reviewArgs=changed(10,'review');
+   await deny(reviewArgs); // Recorded local payment alone is not rail authority.
+   assert.equal(await count(),0);
+   // Existing local paid row is not a synthetic rail authority, much less
+   // real provider proof. The separate trusted fixture record is mandatory.
+   await assert.rejects(call(),{code:'wms_checkout_binding'});
+   await assert.rejects(writer.query('INSERT INTO wms_checkout_tender_attestations DEFAULT VALUES'),{code:'42501'});
+   await assert.rejects(writer.query('INSERT INTO wms_checkout_line_intents DEFAULT VALUES'),{code:'42501'});
+   await assert.rejects(writer.query('INSERT INTO wms_checkout_bound_items DEFAULT VALUES'),{code:'42501'});
+   await assert.rejects(writer.query('INSERT INTO wms_movements DEFAULT VALUES'),{code:'42501'});
+   await assert.rejects(writer.query('SELECT * FROM marketplace_transactions'),{code:'42501'});
+   await assert.rejects(operatorPool.query('SELECT * FROM wms_rehearse_checkout_bind($1,$2,$3,$4,$5)',[intent,request,buyer,'1301',held.orderId]),{code:'42501'});
+   const role=await writer.query(`SELECT current_user::text AS current,session_user::text AS session,rolsuper,rolcreaterole,rolcreatedb,
+     rolbypassrls,pg_has_role(current_user,'proof_schema_owner','MEMBER') AS owner,
+     has_schema_privilege(current_user,'public','CREATE') AS ddl FROM pg_roles WHERE rolname=current_user`);
+   assert.deepEqual(role.rows,[{current:'proof_checkout_writer',session:'proof_checkout_writer',rolsuper:false,rolcreaterole:false,rolcreatedb:false,rolbypassrls:false,owner:false,ddl:false}]);
+   // Fixture owner attestation explicitly NOT a real provider or rail event.
+   await q(`INSERT INTO wms_checkout_tender_attestations VALUES($1,1401,1101,$2,$3,$4,decode(repeat('a5',32),'hex'),'synthetic_rehearsal_only')`,
+     [allocation,buyer,offer.currency,offer.unit_minor]);
+   for(const change of [{intentId:randomUUID()},{checkoutRequestId:randomUUID()},{marketplaceOrderItemId:'1302'},{holdOrderId:randomUUID()}])
+      await assert.rejects(bindRehearsalCheckout(writer,{userId:buyer},{...req,...change}),{code:'wms_checkout_binding'});
+   await assert.rejects(bindRehearsalCheckout(writer,{userId:fixture.owner},req),{code:'wms_checkout_binding'});
+   await assert.rejects(bindRehearsalCheckout(writer,{userId:buyer},{...req,verifiedFunding:true}),{code:'wms_invalid'});
+   const checks=[
+     ["UPDATE marketplace_orders SET status='pending' WHERE id=1101","UPDATE marketplace_orders SET status='paid' WHERE id=1101"],
+     ['UPDATE marketplace_transactions SET amount_cents=amount_cents-1 WHERE id=1401','UPDATE marketplace_transactions SET amount_cents=amount_cents+1 WHERE id=1401'],
+     ['UPDATE marketplace_order_items SET quantity=2 WHERE id=1301','UPDATE marketplace_order_items SET quantity=1 WHERE id=1301'],
+     ["UPDATE marketplace_order_items SET fulfilled_quantity=1 WHERE id=1301","UPDATE marketplace_order_items SET fulfilled_quantity=0 WHERE id=1301"],
+     ["UPDATE marketplace_suborders SET currency_code='USD' WHERE id=1201","UPDATE marketplace_suborders SET currency_code='HTG' WHERE id=1201"],
+     ["UPDATE marketplace_products SET source='business' WHERE id=$1","UPDATE marketplace_products SET source='wms_checkout_rehearsal' WHERE id=$1",[market]],
+     ["UPDATE wms_commerce_grants SET can_bind=false WHERE custody_id=$1 AND user_id=$2","UPDATE wms_commerce_grants SET can_bind=true WHERE custody_id=$1 AND user_id=$2",[c.id,offer.actor_id]],
+   ];
+   for(const [change,undo,args] of checks){await q(change,args);await assert.rejects(call(),{code:'wms_checkout_binding'});await q(undo,args);}
+   await q('INSERT INTO marketplace_transaction_refunds VALUES(1501,1101,1401)');
+   await assert.rejects(call(),{code:'wms_checkout_binding'});
+   await q('DELETE FROM marketplace_transaction_refunds WHERE id=1501');
+   await q('INSERT INTO marketplace_stock_reservations VALUES(1101,$1)',[market]);
+   await assert.rejects(call(),{code:'wms_checkout_binding'});
+   await q('DELETE FROM marketplace_stock_reservations WHERE order_id=1101');
+   assert.equal(await count(),0);
+   // Force a failure after validation and inside the actual bind transaction.
+   await q(`CREATE FUNCTION fail_checkout_test() RETURNS trigger LANGUAGE plpgsql AS $$BEGIN RAISE EXCEPTION 'synthetic commit failure' USING ERRCODE='23514'; END$$;
+     CREATE TRIGGER fail_checkout_test BEFORE INSERT ON wms_checkout_bound_items FOR EACH ROW EXECUTE FUNCTION fail_checkout_test()`);
+   await assert.rejects(call(),{code:'wms_checkout_binding'});assert.equal(await count(),0);
+   await deny(reviewArgs);assert.equal(await count(),0);assert.equal(await nReviewed(),0);
+   await q('DROP TRIGGER fail_checkout_test ON wms_checkout_bound_items; DROP FUNCTION fail_checkout_test()');
+   // A changed/expired/revoked Station promise, unsupported tender or current
+   // refund cannot create a binding or renew a prior promise.
+   for(const [field,value] of [[2,fixture.owner],[3,999],[6,foreignStation],[7,randomUUID()],[8,randomUUID()],[9,'shipping']])
+     await deny(changed(field,value,reviewArgs));
+   await q('UPDATE wms_station_buyer_attestations SET revoked=true WHERE id=$1',[identityId]);
+   await deny(reviewArgs);
+   await q('UPDATE wms_station_buyer_attestations SET revoked=false WHERE id=$1',[identityId]);
+   await q("UPDATE marketplace_transactions SET completed_at=(SELECT selected_at-interval '1 second' FROM wms_station_selected_promises WHERE intent_id=$1) WHERE id=1401",[intent]);
+   await deny(reviewArgs);
+   await q('UPDATE marketplace_transactions SET completed_at=clock_timestamp() WHERE id=1401');
+   await q('INSERT INTO marketplace_transaction_refunds VALUES(1502,1101,1401)');
+   await deny(reviewArgs);
+   await q('DELETE FROM marketplace_transaction_refunds WHERE id=1502');
+   // A concurrent refund insertion cannot cross the synthetic reader's
+   // source-lock window; rollback leaves neither new bound nor review row.
+   const stationTx=await writer.connect(), refundTx=await pool.connect();
+   try{
+     await stationTx.query('BEGIN');
+     await stationCall(reviewArgs,stationTx);
+     await refundTx.query('BEGIN');
+     await refundTx.query("SET LOCAL lock_timeout='100ms'");
+     await assert.rejects(refundTx.query('INSERT INTO marketplace_transaction_refunds VALUES(1503,1101,1401)'),{code:'55P03'});
+   }finally{
+     await refundTx.query('ROLLBACK');refundTx.release();
+     await stationTx.query('ROLLBACK');stationTx.release();
+   }
+   assert.equal(await nReviewed(),0);assert.equal(await count(),0);
+   const reviewed=await Promise.all([stationCall(reviewArgs),stationCall(reviewArgs)]);
+   assert.deepEqual(reviewed.map(x=>x.rows[0].replayed).sort(),[false,true]);
+   assert.ok(reviewed.every(x=>x.rows[0].reviewed_intent===intent&&x.rows[0].station_id===station&&x.rows[0].synthetic_rehearsal
+      &&!x.rows[0].verified_funding&&!x.rows[0].payment_authorized&&!x.rows[0].dispatch_authorized&&!x.rows[0].pickup_authorized&&!x.rows[0].settlement_authorized));
+   assert.equal(await nReviewed(),1);assert.equal(await count(),1);assert.equal(await countMovements(),before);
+   const results=await Promise.all([call(),call()]);
+   assert.deepEqual(results.map(x=>x.replayed),[true,true]);
+   assert.ok(results.every(x=>x.syntheticRehearsal&&!x.verifiedFunding&&!x.dispatchAuthorized&&!x.pickupAuthorized&&!x.settlementAuthorized));
+   await assert.rejects(q('DELETE FROM wms_station_confirmed_promises'),{code:'55000'});
+   assert.deepEqual((await q('SELECT intent_id,order_id,order_item_id,hold_order_id,tender_allocation_id,transaction_id FROM wms_checkout_bound_items')).rows,
+     [{intent_id:intent,order_id:'1101',order_item_id:'1301',hold_order_id:held.orderId,tender_allocation_id:allocation,transaction_id:'1401'}]);
+   await assert.rejects(q('UPDATE wms_checkout_bound_items SET order_item_id=1302'),{code:'55000'});
+   await assert.rejects(q('DELETE FROM wms_checkout_line_intents'),{code:'55000'});
+   await assert.rejects(q('DELETE FROM wms_checkout_tender_attestations'),{code:'55000'});
+   // A second immutable checkout line cannot reuse the canonical hold (even
+   // a privileged fixture author with a separately valid order/item).
+   await q("INSERT INTO marketplace_orders(id,customer_id,status,currency_code,total_cents,subtotal_cents,payment_method) VALUES(1102,$1,'paid',$2,$3,$3,'card')",[buyer,offer.currency,offer.unit_minor]);
+   await q(`INSERT INTO marketplace_suborders(id,order_id,seller_business_id,seller_owner_id,status,currency_code,subtotal_cents,total_cents)
+     VALUES(1202,1102,2,$1,'paid',$2,$3,$3)`,[offer.actor_id,offer.currency,offer.unit_minor]);
+   await q('INSERT INTO marketplace_order_items(id,order_id,suborder_id,product_id,quantity,unit_price_cents,total_price_cents) VALUES(1302,1102,1202,$1,1,$2,$2)',[market,offer.unit_minor]);
+   await assert.rejects(q(`INSERT INTO wms_checkout_line_intents
+     SELECT gen_random_uuid(),gen_random_uuid(),1102,1202,1302,buyer_id,merchant_business_id,merchant_owner_id,marketplace_product_id,
+       business_product_id,variant_id,sku_id,tenant_id,client_id,custody_id,warehouse_id,offer_id,offer_revision,hold_order_id,
+       hold_request_id,hold_fingerprint,quantity,lot,serial,currency,minor_exponent,unit_minor,line_minor,accepted_total_minor,gen_random_uuid()
+     FROM wms_checkout_line_intents WHERE id=$1`,[intent]),{code:'23505'});
+   // Separate trusted synthetic checkout intents are constructed with a
+   // legitimately new hold and item but the wrong variant or fingerprint.
+   // The immutable snapshot itself is not authority to substitute identity.
+   const wrongVariant=(await q('SELECT id FROM business_product_variants WHERE id<>$1 LIMIT 1',[b.variant_id])).rows[0].id;
+   for(const [idx,kind] of [[2,'variant'],[3,'fingerprint']]){
+     const wrongHold=await prepareCommerceOrderHold(operatorPool,staff,{custodyId:c.id,
+       productId:b.business_product_id,variantId:b.variant_id,offerId:offer.id,requestId:randomUUID(),units:'1',lot:'MFG-LOT1',serial:'MFG-SER1'});
+     const wh=(await q('SELECT * FROM wms_commerce_order_holds WHERE order_id=$1',[wrongHold.orderId])).rows[0];
+     const oi=1100+idx,si=1200+idx,li=1300+idx,bi=randomUUID(),br=randomUUID(),ba=randomUUID();
+     if(idx===3){
+       await q("INSERT INTO marketplace_orders(id,customer_id,status,currency_code,total_cents,subtotal_cents,payment_method) VALUES($1,$2,'paid',$3,$4,$4,'card')",[oi,buyer,offer.currency,offer.unit_minor]);
+       await q(`INSERT INTO marketplace_suborders(id,order_id,seller_business_id,seller_owner_id,status,currency_code,subtotal_cents,total_cents)
+         VALUES($1,$2,2,$3,'paid',$4,$5,$5)`,[si,oi,offer.actor_id,offer.currency,offer.unit_minor]);
+       await q('INSERT INTO marketplace_order_items(id,order_id,suborder_id,product_id,quantity,unit_price_cents,total_price_cents) VALUES($1,$2,$3,$4,1,$5,$5)',[li,oi,si,market,offer.unit_minor]);
+     }
+     await q(`INSERT INTO wms_checkout_line_intents
+       SELECT $2,$3,$4,$5,$6,buyer_id,merchant_business_id,merchant_owner_id,marketplace_product_id,
+       business_product_id,$7,sku_id,tenant_id,client_id,custody_id,warehouse_id,offer_id,offer_revision,$8,
+       $9,$10,quantity,lot,$11,currency,minor_exponent,unit_minor,line_minor,accepted_total_minor,$12
+       FROM wms_checkout_line_intents WHERE id=$1`,[intent,bi,br,oi,si,li,kind==='variant'?wrongVariant:b.variant_id,
+       wrongHold.orderId,wh.request_id,kind==='fingerprint'?Buffer.alloc(32):wh.fingerprint,wh.serial,ba]);
+     await assert.rejects(writer.query('SELECT * FROM wms_rehearse_checkout_bind($1,$2,$3,$4,$5)',[bi,br,buyer,String(li),wrongHold.orderId]),
+       err=>err.code==='23514'&&err.message==='checkout hold identity invalid');
+     await post({kind:'out_cancel',order:wrongHold.orderCode,orderId:wrongHold.orderId,reason:'withdrawn'});
+   }
+   const board=await floor.outboundBoard(operatorPool,staff,c.id,{order:held.orderCode,after:null}),task=board.task;
+   await assert.rejects(post({kind:'out_pick',wave:board.orders[0].wave_code,order:held.orderCode,taskId:task.id,
+      bin:task.path,lpn:task.lpn,barcode:task.barcode,units:'1',lot:task.lot,serial:task.serial}),{code:'wms_combination'});
+   await post({kind:'out_cancel',order:held.orderCode,orderId:held.orderId,reason:'withdrawn'});
+   await assert.rejects(call(),{code:'wms_checkout_binding'});
+   await deny(reviewArgs);assert.equal(await nReviewed(),1);
+   assert.equal(await count(),1); // immutable historical record, not renewed authority
+ }finally{await writer.end();}
+});
+
 test('QA-released manufactured stock cannot be increased by generic found or count variance corrections',async()=>{
  const q=(sql,args)=>pool.query(sql,args);
  const line=(await q(`SELECT l.line_id,l.lpn_id FROM wms_line_balances l JOIN wms_assembly_outputs o ON o.lpn_id=l.lpn_id

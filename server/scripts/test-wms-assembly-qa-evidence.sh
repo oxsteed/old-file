@@ -10,6 +10,7 @@ initdb --no-sync -E UTF8 --locale=C -D "$dir/data" -A trust -U synthetic >/dev/n
 pg_ctl -D "$dir/data" -o "-k $dir -c listen_addresses='' -c shared_buffers=16MB -c jit=off" -l "$dir/log" -w start >/dev/null
 psql -X -q -v ON_ERROR_STOP=1 -h "$dir" -U synthetic -d postgres \
   -c 'CREATE ROLE proof_schema_owner NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS; ALTER SCHEMA public OWNER TO proof_schema_owner; REVOKE CREATE ON SCHEMA public FROM PUBLIC' \
+  -c "ALTER DATABASE postgres SET wms_station_rehearsal.socket_path TO '$dir'" \
   -c 'SET ROLE proof_schema_owner' \
   -f staging/wms/synthetic-base.sql \
   -f staging/wms/physical-custody.sql \
@@ -30,8 +31,11 @@ psql -X -q -v ON_ERROR_STOP=1 -h "$dir" -U synthetic -d postgres \
   -f staging/wms/commerce-offer.sql \
   -f staging/wms/commerce-order-hold.sql \
   -f staging/wms/commerce-role-locks.sql \
+  -f staging/wms/checkout-hold-binding-rehearsal.sql \
+  -f staging/wms/checkout-station-promise-rehearsal.sql \
   -c 'RESET ROLE' \
   -f staging/wms/runtime-roles.sql \
   -f staging/wms/synthetic-assembly-role-proof.sql \
-  -f staging/wms/synthetic-funding-reader-role.sql
+  -f staging/wms/synthetic-funding-reader-role.sql \
+  -f staging/wms/synthetic-checkout-binding-role.sql
 NODE_ENV=test WMS_ASSEMBLY_TEST_SOCKET="$dir" node --test scripts/wmsAssemblyQaEvidence.test.cjs
