@@ -15,7 +15,6 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import api from './api/axios';
 import { CookieConsentProvider } from './context/CookieConsentContext';
 import './i18n'; // initialise i18next before any component renders
-import './styles/practice.css';
 import ProtectedRoute from './components/ProtectedRoute';
 import ErrorBoundary, { RouterAwareErrorBoundary } from './components/ErrorBoundary';
 import RouteErrorBoundary from './components/RouteErrorBoundary';
@@ -32,7 +31,6 @@ import PolicyNotice from './growth/PolicyNotice';
 const GrowthPrivacy = lazyWithRetry(() => import('./growth/PrivacyControls'));
 const GrowthOffer = lazyWithRetry(() => import('./growth/OfferPage'));
 import ImpersonationBanner from './components/ImpersonationBanner';
-import PracticeBanner from './components/PracticeBanner';
 import { lazyWithRetry } from './utils/lazyWithRetry';
 import { settingsAccessRedirectTarget } from './utils/settingsAccessRedirect';
 import { subscribeSocketReconnect } from './hooks/useSocket';
@@ -48,6 +46,8 @@ const ImpersonatePage = lazyWithRetry(() => import('./pages/ImpersonatePage'));
 // of the PWA startup bundle; it renders null for everyone except admins
 // on a hidden page.
 const HiddenPageBanner = lazyWithRetry(() => import('./components/HiddenPageBanner'));
+// Do not download the private practice banner for ordinary deployments.
+const PracticeBanner = lazyWithRetry(() => import('./components/PracticeBanner'));
 // Page Visibility route guard (ADMIN-A8/D-1974): lazy like the banner so
 // it stays out of the PWA startup bundle; it renders NotFound for guests
 // and non-admins who reach a hidden route inside the loaded SPA.
@@ -543,6 +543,24 @@ function RouteMeta() {
   return null;
 }
 
+// The old banner already queried this public no-store status endpoint on
+// each navigation. Cache only the confirmed deployment mode in component
+// memory; normal pages never download practice-only UI or query a world.
+function PracticeBannerGate() {
+  const { pathname } = useLocation();
+  const [mode, setMode] = useState(null);
+  useEffect(() => {
+    if (mode !== null) return undefined;
+    let live = true;
+    api.get('/practice/status').then(({ data }) => {
+      if (live && typeof data?.practiceMode === 'boolean') setMode(data);
+    }).catch(() => {}); // unknown: fail closed and retry on navigation
+    return () => { live = false; };
+  }, [pathname, mode]);
+  if (mode?.practiceMode !== true) return null;
+  return <Suspense fallback={null}><PracticeBanner returnUrl={mode.returnUrl} /></Suspense>;
+}
+
 function LaunchScopeRouteGate({ children }) {
   const location = useLocation();
   const redirect = getLaunchRedirect(location.pathname);
@@ -642,7 +660,7 @@ export default function App() {
                 <RouteMeta />
                 <PageviewBeacon />
                 <ImpersonationBanner />
-                <PracticeBanner />
+                <PracticeBannerGate />
                 <Suspense fallback={null}>
                   <HiddenPageBanner />
                 </Suspense>

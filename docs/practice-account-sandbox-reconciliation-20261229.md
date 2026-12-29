@@ -65,3 +65,17 @@ translation, namespace, test assertion, splitter threshold or runtime
 activation gate changed. Fresh hosted build and mounted verification are
 still required. The subsequent inert default `c5c632c4` adds no schema, so
 practice migration `20261229124801` remains append-safe.
+
+## Practice-only banner startup budget
+Run 52602848464/job 162774710068 passed the client production build but
+ordinary PWA startup measured 246,141 gzip bytes against the unchanged
+246,000 ceiling (778,463 raw bytes under 800,000). The practice banner was
+an eager shell import. Defer its real code and CSS behind the existing
+public no-store `/practice/status` server check: only explicit true
+practice mode downloads it, normal mode keeps it absent, and an unknown
+status retries on navigation. Cache confirmed mode only in component
+memory; no new credential, storage or practice-world request on ordinary
+pages. The lazy banner still verifies the active world on navigation and
+preserves private reset/inbox/persona UI. No budget increase or test
+weakening. New focused source test passes and fresh hosted startup budget
+and full mounted practice acceptance remain mandatory.

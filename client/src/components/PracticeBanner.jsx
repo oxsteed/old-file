@@ -3,8 +3,9 @@ import { Link, useLocation } from 'react-router-dom';
 import { FlaskConical, RotateCcw, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import api from '../api/axios';
+import '../styles/practice.css';
 
-export default function PracticeBanner() {
+export default function PracticeBanner({ returnUrl = null }) {
   const { t } = useTranslation('common');
   const location = useLocation();
   const [session, setSession] = useState(null);
@@ -13,15 +14,13 @@ export default function PracticeBanner() {
   useEffect(() => {
     let live = true;
     setSession(null);
-    api.get('/practice/status').then(async (statusResponse) => {
-      if (!statusResponse.data?.practiceMode) return null;
-      const currentResponse = await api.get('/practice/current');
-      return { ...(currentResponse.data || {}), returnUrl: statusResponse.data.returnUrl };
-    }).then((value) => {
-      if (live && value?.success) setSession(value);
+    // The shell loads this chunk only after the server confirms practice
+    // mode; this separate world request still requires the active session.
+    api.get('/practice/current').then(({ data }) => {
+      if (live && data?.success) setSession({ ...data, returnUrl });
     }).catch(() => {});
     return () => { live = false; };
-  }, [location.pathname]);
+  }, [location.pathname, returnUrl]);
 
   const reset = async () => {
     if (!window.confirm(t('practiceAccount.resetConfirm'))) return;
