@@ -307,7 +307,6 @@ async function markInvoicePaid(req, res) {
 
     const { amount, paymentProofReference, payment_proof_reference: proofSnake } = req.body;
     const proofRef = String(paymentProofReference || proofSnake || '').trim().slice(0, 200);
-    const attachment = String(req.body?.paymentProofAttachment || req.body?.payment_proof_attachment || '').trim().slice(0, 2000) || null;
     const confirmerId = req.user.id;
 
   const invoice = await withTransaction(pool, async (client) => {
@@ -320,28 +319,23 @@ async function markInvoicePaid(req, res) {
         err.status = 404;
         throw err;
       }
-      let proofReference = existing.payment_proof_reference;
-      let proofSubmittedBy = existing.payment_proof_submitted_by;
-      if (!proofReference) {
-        if (!proofRef) {
-          const err = new Error('Payment proof reference is required');
-          err.status = 400;
-          err.code = 'invoice_payment_proof_required';
-          throw err;
-        }
-        proofReference = proofRef;
-        proofSubmittedBy = confirmerId;
-        await client.query(
-          `UPDATE business_invoices SET
-             payment_proof_reference = $3,
-             payment_proof_attachment = COALESCE($4, payment_proof_attachment),
-             payment_proof_submitted_at = NOW(),
-             payment_proof_submitted_by = $5
-           WHERE id = $1`,
-          [existing.id, access.id, proofReference, attachment, proofSubmittedBy]
-        );
+      if (['cancelled', 'voided'].includes(existing.status)) {
+        const err = new Error(`Cannot record payment on invoice in '${existing.status}' status`);
+        err.status = 409;
+        throw err;
       }
-      if (String(proofSubmittedBy) === String(confirmerId)) {
+      const proofReference = existing.payment_proof_reference;
+      const proofSubmittedBy = existing.payment_proof_submitted_by;
+      if (!proofReference && !proofRef) {
+        const err = new Error('Payment proof reference is required');
+        err.status = 400;
+        err.code = 'invoice_payment_proof_required';
+        throw err;
+      }
+      // An inline proof would be made by this same confirmer. It cannot
+      // satisfy maker-checker, and an unowned historical proof cannot either.
+      // Save proof only through the dedicated submission action.
+      if (!proofReference || !proofSubmittedBy || String(proofSubmittedBy) === String(confirmerId)) {
         const err = new Error('A second team member must confirm this payment');
         err.status = 403;
         err.code = 'invoice_mark_paid_second_approver_required';
@@ -553,7 +547,7 @@ async function sendInvoice(req, res) {
 
     // Fetch the invoice
     const { rows: [inv] } = await client.query(
-      'SELECT * FROM business_invoices WHERE id = $1 AND business_id = $2',
+      'SELECT * FROM business_invoices WHERE id = $1 AND business_id = $2 FOR UPDATE',
       [req.params.invoiceId, access.id]
     );
     if (!inv) {
@@ -570,7 +564,7 @@ async function sendInvoice(req, res) {
     const { token: publicTokenForSend, stored: storedPublicTokenForSend } = issueBearerToken();
     const { rows: [updatedInv] } = await client.query(`
       UPDATE business_invoices SET
-        status = 'sent',
+        status = CASE WHEN status = 'draft' THEN 'sent' ELSE status END,
         sent_at = NOW(),
         public_token = $2,
         updated_at = NOW()
@@ -863,9 +857,9 @@ async function markHelperInvoicePaid(req, res) {
 
       const { rows: [updated] } = await client.query(
         `UPDATE business_invoices SET
-           amount_paid = $1,
-           status      = $2,
-           paid_at     = CASE WHEN $2 = 'paid' AND paid_at IS NULL THEN NOW() ELSE paid_at END,
+           amount_paid = $1::numeric(12,2),
+           status      = $2::varchar(20),
+           paid_at     = CASE WHEN $2::varchar(20) = 'paid' AND paid_at IS NULL THEN NOW() ELSE paid_at END,
            updated_at  = NOW()
          WHERE id = $3 AND user_id = $4 AND business_id IS NULL
          RETURNING *`,
@@ -953,24 +947,28 @@ async function sendHelperInvoice(req, res) {
     const userId = req.user.id;
     const invoiceId = req.params.invoiceId;
 
-    // Fetch the invoice
+    await client.query('BEGIN');
+
+    // Fetch and lock the invoice before validating status and recipient.
     const { rows: [inv] } = await client.query(
-      'SELECT * FROM business_invoices WHERE id = $1 AND user_id = $2 AND business_id IS NULL',
+      'SELECT * FROM business_invoices WHERE id = $1 AND user_id = $2 AND business_id IS NULL FOR UPDATE',
       [invoiceId, userId]
     );
-    if (!inv) return res.status(404).json({ error: 'Invoice not found' });
+    if (!inv) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Invoice not found' });
+    }
     if (['paid', 'cancelled'].includes(String(inv.status || '').toLowerCase())) {
+      await client.query('ROLLBACK');
       return res.status(400).json({ error: `Cannot send an invoice in '${inv.status}' status` });
     }
-
-    await client.query('BEGIN');
 
     // Every send rotates (D-2823): the emailed link is minted here,
     // shown once, and any earlier link stops working.
     const { token: publicTokenForSend, stored: storedPublicTokenForSend } = issueBearerToken();
     const { rows: [updatedInv] } = await client.query(`
       UPDATE business_invoices SET
-        status = 'sent',
+        status = CASE WHEN status = 'draft' THEN 'sent' ELSE status END,
         sent_at = NOW(),
         public_token = $2,
         updated_at = NOW()
@@ -1070,7 +1068,7 @@ async function voidInvoice(req, res) {
     if (!access) return res.status(404).json({ error: 'Business not found' });
 
     const { reason } = req.body;
-    if (!reason?.trim()) {
+    if (typeof reason !== 'string' || !reason.trim()) {
       return res.status(400).json({ error: 'A void reason is required' });
     }
 
@@ -1088,12 +1086,14 @@ async function voidInvoice(req, res) {
       UPDATE business_invoices SET
         status = 'cancelled',
         public_token = NULL,
-        notes = TRIM(BOTH FROM CONCAT(COALESCE(notes, ''), E'\\n', $1)),
+        notes = TRIM(BOTH FROM CONCAT(COALESCE(notes, ''), E'\\n', $1::text)),
         updated_at = NOW()
       WHERE id = $2 AND business_id = $3
+        AND status = $4::varchar(20) AND amount_paid IS NOT DISTINCT FROM $5::numeric
       RETURNING *
-    `, [voidNote, req.params.invoiceId, access.id]);
+    `, [voidNote, req.params.invoiceId, access.id, existing.status, existing.amount_paid]);
 
+    if (!inv) return res.status(409).json({ error: 'The invoice changed. Reload before retrying.' });
     await notifyInvoiceOwner(access.owner_id, inv, 'business_invoice_voided');
     return res.json({ invoice: serializeInvoice(inv) });
   } catch (err) {
@@ -1124,7 +1124,7 @@ async function voidHelperInvoice(req, res) {
     const userId = req.user.id;
     const invoiceId = req.params.invoiceId;
     const { reason } = req.body;
-    if (!reason?.trim()) {
+    if (typeof reason !== 'string' || !reason.trim()) {
       return res.status(400).json({ error: 'A void reason is required' });
     }
 
@@ -1142,12 +1142,14 @@ async function voidHelperInvoice(req, res) {
       UPDATE business_invoices SET
         status = 'cancelled',
         public_token = NULL,
-        notes = TRIM(BOTH FROM CONCAT(COALESCE(notes, ''), E'\\n', $1)),
+        notes = TRIM(BOTH FROM CONCAT(COALESCE(notes, ''), E'\\n', $1::text)),
         updated_at = NOW()
       WHERE id = $2 AND user_id = $3 AND business_id IS NULL
+        AND status = $4::varchar(20) AND amount_paid IS NOT DISTINCT FROM $5::numeric
       RETURNING *
-    `, [voidNote, invoiceId, userId]);
+    `, [voidNote, invoiceId, userId, existing.status, existing.amount_paid]);
 
+    if (!inv) return res.status(409).json({ error: 'The invoice changed. Reload before retrying.' });
     return res.json({ invoice: serializeInvoice(inv) });
   } catch (err) {
     logger.error('voidHelperInvoice error', { err: err.message });

@@ -510,6 +510,16 @@ jobs:
         working-directory: server
         run: npm ci
 
+      - name: Native PostgreSQL invoice state and race regression
+        run: |
+          # Use a separate socket-only cluster, not the shared service or any application DB.
+          if [ ! -x /usr/lib/postgresql/16/bin/initdb ]; then
+            sudo apt-get update
+            sudo apt-get install -y postgresql-16
+          fi
+          export PATH="/usr/lib/postgresql/16/bin:$PATH"
+          bash server/scripts/test-business-invoice-edits.sh
+
       - name: Configure static FFmpeg for video regression tests
         working-directory: server
         run: |

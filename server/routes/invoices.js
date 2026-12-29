@@ -129,10 +129,12 @@ router.patch('/:id/mark-paid', authenticate, requireSuperAdmin, async (req, res)
     const { rows: [inv] } = await pool.query(
       `UPDATE business_invoices
        SET status = 'paid', paid_at = COALESCE(paid_at, NOW()), amount_paid = total
-       WHERE id = $1 RETURNING *`,
-      [req.params.id]
+       WHERE id = $1 AND status = $2::varchar(20)
+         AND amount_paid IS NOT DISTINCT FROM $3::numeric
+         AND total IS NOT DISTINCT FROM $4::numeric RETURNING *`,
+      [req.params.id, existing.status, existing.amount_paid, existing.total]
     );
-    if (!inv) return res.status(404).json({ error: 'Invoice not found' });
+    if (!inv) return res.status(409).json({ error: 'The invoice changed. Reload before retrying.' });
     try {
       await logAdminAction({
         adminId: req.user.id,
@@ -160,7 +162,7 @@ router.patch('/:id/status', authenticate, requireSuperAdmin, async (req, res) =>
       return res.status(400).json({ error: 'Valid status required', valid });
     }
     const { rows: [before] } = await pool.query(
-      'SELECT id, status FROM business_invoices WHERE id = $1',
+      'SELECT id, status, sent_at, amount_paid FROM business_invoices WHERE id = $1',
       [req.params.id]
     );
     if (!before) return res.status(404).json({ error: 'Invoice not found' });
@@ -181,21 +183,24 @@ router.patch('/:id/status', authenticate, requireSuperAdmin, async (req, res) =>
     if (transitionError) return res.status(400).json({ error: transitionError });
     const { rows: [inv] } = await pool.query(
       `UPDATE business_invoices
-          SET status = $1,
+          SET status = $1::varchar(20),
               paid_at = CASE
-                WHEN $1 = 'paid' THEN COALESCE(paid_at, NOW())
-                WHEN $1 IN ('sent', 'partial', 'overdue', 'draft') THEN NULL
+                WHEN $1::varchar(20) = 'paid' THEN COALESCE(paid_at, NOW())
+                WHEN $1::varchar(20) IN ('sent', 'partial', 'overdue', 'draft') THEN NULL
                 ELSE paid_at
               END,
               amount_paid = CASE
-                WHEN $1 = 'paid' THEN total
-                WHEN $1 IN ('sent', 'overdue', 'draft') AND status = 'paid' THEN 0
+                WHEN $1::varchar(20) = 'paid' THEN total
+                WHEN $1::varchar(20) IN ('sent', 'overdue', 'draft') AND status = 'paid' THEN 0
                 ELSE amount_paid
               END
-        WHERE id = $2
+        WHERE id = $2 AND status = $3::varchar(20)
+          AND amount_paid IS NOT DISTINCT FROM $4::numeric
+          AND (sent_at IS NULL) = $5::boolean
         RETURNING *`,
-      [status, req.params.id]
+      [status, req.params.id, before.status, before.amount_paid, before.sent_at == null]
     );
+    if (!inv) return res.status(409).json({ error: 'The invoice changed. Reload before retrying.' });
     try {
       await logAdminAction({
         adminId: req.user.id,
@@ -278,16 +283,18 @@ router.post('/:id/resend-email', authenticate, generalLimiter, invoiceResendPerS
                 status = CASE WHEN status = 'draft' THEN 'sent' ELSE status END,
                 updated_at = NOW()
           WHERE id = $1 AND status <> 'cancelled'
-          RETURNING id`,
-        [full.id, storedPublicToken]
+            AND client_email IS NOT DISTINCT FROM $3::text
+            AND user_id = $4 AND business_id IS NOT DISTINCT FROM $5::integer
+          RETURNING *`,
+        [full.id, storedPublicToken, full.client_email, full.user_id, full.business_id]
       );
       if (!rotated) {
         await client.query('ROLLBACK');
         return res.status(409).json({ error: 'Invoice cannot be resent in its current status' });
       }
       const emailResult = await sendBusinessInvoiceEmail({
-        invoice: { ...full, public_token: publicToken },
-        recipientEmail: full.client_email,
+        invoice: { ...rotated, public_token: publicToken },
+        recipientEmail: rotated.client_email,
         issuerName: full.business_name || 'OxSteed',
         language: full.preferred_language || 'en',
         idempotencyKey: `business-invoice:resend:${full.id}:${randomUUID()}:${full.client_email.toLowerCase()}`,

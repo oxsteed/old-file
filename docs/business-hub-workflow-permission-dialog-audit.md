@@ -18,7 +18,7 @@ No real account, customer, provider, invoice, payment or data used. No productio
 - Remaining Hub room resource lifecycles: goals/tax/analytics/maintenance/sector ops/content and team have different data/stale/error behaviors. Some are launch-hidden. Use shared scoped resource primitive selectively after auditing endpoint, role and launch contracts. Do not assume unused source is launchable or remove alternative app routes.
 - Remaining legacy inline forms/dialogs, creation wizard/team one-time tokens, external room-specific popovers/sheets and native destructive confirmation still use their original flows. Adopt shared primitive in subsequent targeted room refactor only after testing busy/dirty/one-time-secret behavior. No blanket swipe-down for unsaved money forms.
 - Multiple role rail/tab registry permission maps and duplicate menu semantics need dedicated registry/navigation refactor. Current room visibility and action guards are authoritative; role rail's narrower labels remain non-authoritative and intersection with allowed tabs prevents access expansion.
-- Ordinary invoice edits now have a separate state guard. Dedicated actions still need independent review as described below.
+- Ordinary invoice edits and dedicated send, payment, void, admin status and email resend now have lifecycle race guards. See the native evidence below.
 - Existing invoice two-decimal storage/round2 writer and cross-invoice payment reference reuse remain separate documented financial contracts, not solved by UI refactor.
 
 ## Invoice edit integrity after Wave 25
@@ -37,9 +37,17 @@ On default `061971a7b08d468c47299d700c0e562559e35696`, both [business](../server
 - Fifteen focused Jest suites passed 132/132 with PGlite and the separate disposable native invoice-link database enabled. Coverage included admin transitions, payment proof, currency, links, card and Credit paths, route permissions, financial reads, reminders and payer inbox. Run Jest with `node --experimental-vm-modules` when supplying `PGLITE_MODULE` on Node 22. The new native suite requires the dedicated runner above.
 - `node --test scripts/businessHubInvoiceWorkflow.browser-check.cjs` from `client/` passed in Chrome. A temporary local bridge also forwarded the browser fixture's three actual Save Changes payloads to the mounted business PUT route with numeric fixture IDs and PostgreSQL. Draft metadata, draft line edits and sent metadata persisted. Other browser reads stayed simulated. No helper browser, real identity, deployed service, provider or customer was used.
 
-### Separate action blockers
+### Reproduced dedicated action blockers on the original candidate
 
 1. In a disposable database, send an invoice, submit synthetic proof as a writer and queue the owner's pay request behind a row lock. Queue send next and release the lock. Both business actions returned 200. The final row was sent with the full 20.00 still paid and a payment timestamp. The send handler checks an earlier read, then updates by ID. A separate review must coordinate send, void, payment and admin writers, including recipient selection and side effects.
 2. Both valid void requests failed on PostgreSQL with an unresolved `$1` type in `CONCAT`. Helper payment after send failed on inconsistent `$2` types in the status assignment and paid-time comparison against the schema's `varchar(20)`. In a temporary type-only experiment, a queued business void after payment returned 200 and left a cancelled, fully paid row. The experiment was removed. Review these bindings together with the action races before enabling the affected operations.
 
-Independent strongest-model review of the financial state and authorization boundaries remains required before integration.
+### Independent follow-up correction and acceptance
+
+The independent follow-up reproduced and corrected these issues, leaving the two-decimal accounting contract and all existing access gates unchanged:
+
+- Send locks the scoped invoice before validating state and recipient and does not downgrade partial or overdue invoices on resend. A queued send cannot revive a paid or cancelled invoice.
+- Both void paths bind text explicitly and match the previously observed lifecycle status and paid balance; both return conflict on a lost race. Personal helper pay binds the existing numeric and varchar schema types. Business payment rejects a cancelled invoice and requires a separately submitted, attributable proof; an inline self-submitted proof cannot pass maker-checker.
+- Super-admin status and mark-paid match the observed status and financial state before changing a row; stale changes return conflict before audit. Unified resend checks the exact recipient and issuer scope at token rotation and uses the returned current invoice snapshot. A recipient changed during a queued resend receives no email until the sender retries. The recipient and financial mutations are synthetic only.
+- The native runner passed 39/39 on PostgreSQL, including both orderings of void versus payment, paid versus send/admin mutations, partial resend, stale email recipient, maker-checker, ordinary edit races and scope boundaries. The dedicated CI step runs the same socket-only test on every protected build.
+- Existing card/Credit, reminder, payer inbox and other payment writers retain their existing rules. This review does not certify provider settlement or new currency precision; real payment integrations were not invoked.

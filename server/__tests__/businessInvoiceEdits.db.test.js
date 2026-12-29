@@ -24,9 +24,25 @@ jest.mock('../services/access/accessService', () => ({
   ...jest.requireActual('../services/access/accessService'),
   can: async (user, code) => ({ allowed: code === 'helper.offer_services' && ['owner', 'other'].includes(user) }),
 }));
-jest.mock('../utils/businessInvoiceEmail', () => ({ sendBusinessInvoiceEmail: jest.fn() }));
+jest.mock('../utils/businessInvoiceEmail', () => ({ sendBusinessInvoiceEmail: jest.fn().mockResolvedValue({ success: true }) }));
+// Only the unified inbox's read lookup is substituted for this focused
+// action test; the actual route's issuer/member checks and write run below.
+jest.mock('../services/userInvoicesService', () => ({
+  ...jest.requireActual('../services/userInvoicesService'),
+  getUserInvoiceById: jest.fn(async ({ compositeId }) => ({
+    invoice_kind: 'business', source_id: Number(compositeId), perspective: 'issued',
+  })),
+  listFinanceReadableBusinessIds: jest.fn().mockResolvedValue([1]),
+}));
 jest.mock('../services/notificationService', () => ({ sendNotification: jest.fn() }));
 jest.mock('../services/businessAuditLog', () => ({ logBusinessAction: jest.fn() }));
+jest.mock('../services/auditService', () => ({
+  ...jest.requireActual('../services/auditService'), logAdminAction: jest.fn(),
+}));
+jest.mock('../middleware/adminAuth', () => ({
+  ...jest.requireActual('../middleware/adminAuth'),
+  requireSuperAdmin: (req, res, next) => req.user.id === 'fixture-admin' ? next() : res.sendStatus(403),
+}));
 jest.mock('../security/bearerTokens', () => ({
   ...jest.requireActual('../security/bearerTokens'),
   issueBearerToken: () => ({ token: 'synthetic-only', stored: 'fixture' }),
@@ -37,11 +53,13 @@ const app = express();
 app.use(express.json());
 app.use('/api/businesses', require('../routes/businesses'));
 app.use('/api/helpers', require('../routes/helpers'));
+app.use('/api/invoices', require('../routes/invoices'));
 
 const business = '/api/businesses/1/invoices/';
 const helper = '/api/helpers/invoices/';
 const edit = (path, data, user = 'owner') => request(app).put(path).set('x-fixture-user', user).send(data);
 const action = (path, data = {}, user = 'owner') => request(app).post(path).set('x-fixture-user', user).send(data);
+const admin = (id, action, data = {}, user = 'fixture-admin') => request(app).patch('/api/invoices/' + id + '/' + action).set('x-fixture-user', user).send(data);
 const lines = [{ description: 'New', quantity: 2, unit_price: 50, type: 'item' }];
 const draftChange = { client_name: 'Edited', notes: 'Edited', line_items: lines, invoice_tax_rate: 5 };
 const surfaces = [['Business Hub', business, 1], ['personal helper', helper, 11]];
@@ -62,8 +80,8 @@ const surfaces = [['Business Hub', business, 1], ['personal helper', helper, 11]
       CREATE TABLE businesses(id int PRIMARY KEY,user_id text,business_name text,is_primary bool,tax_rate numeric,is_active bool,deleted_at timestamptz,business_type text,description text,website text,phone text,logo_url text,is_listed bool,business_kind text,business_mode text,setup_status text,currency_code text,address_country text);
       INSERT INTO businesses(id,user_id,business_name,is_primary,tax_rate,is_active,currency_code) VALUES
         (1,'owner','Fixture One',true,0,true,'KWD'),(2,'other','Fixture Two',true,0,true,'USD');
-      CREATE TABLE users(id text PRIMARY KEY,first_name text,last_name text);
-      INSERT INTO users VALUES ('owner','Fixture','One'),('other','Fixture','Two');
+      CREATE TABLE users(id text PRIMARY KEY,first_name text,last_name text,preferred_language text);
+      INSERT INTO users VALUES ('owner','Fixture','One','en'),('other','Fixture','Two','en');
       CREATE TABLE business_members(id int,business_id int,member_id text,owner_id text,role text,status text,access_valid_until timestamptz,accepted_at timestamptz);
       INSERT INTO business_members VALUES
         (1,1,'reader','owner','representative','active',now()+interval '1 day',now()),
@@ -90,6 +108,7 @@ const surfaces = [['Business Hub', business, 1], ['personal helper', helper, 11]
   afterAll(async () => { await pool?.end(); });
 
   beforeEach(async () => {
+    require('../utils/businessInvoiceEmail').sendBusinessInvoiceEmail.mockClear();
     await pool.query(`
       TRUNCATE business_invoices, admin_audit_log;
       INSERT INTO business_invoices(id,business_id,user_id,invoice_number,client_name,status,
@@ -110,6 +129,16 @@ const surfaces = [['Business Hub', business, 1], ['personal helper', helper, 11]
     for (const id of [1, 2, 11, 12]) expect((await read(id)).total).toBe('20.00');
     await edit(business + 1, { notes: 'Delegate' }, 'writer').expect(200);
     expect(await read(1)).toMatchObject({ user_id: 'owner', notes: 'Delegate' });
+  });
+
+  test('inline and unattributed business payment proofs cannot satisfy maker-checker', async () => {
+    await action(business + '1/send').expect(200);
+    const before = await read(1);
+    await action(business + '1/pay', { paymentProofReference: 'SELF' }).expect(403);
+    expect(await read(1)).toEqual(before);
+    await pool.query("UPDATE business_invoices SET payment_proof_reference='UNATTRIBUTED' WHERE id=1");
+    await action(business + '1/pay').expect(403);
+    expect(await read(1)).toMatchObject({ status: 'sent', amount_paid: '0.00', payment_proof_submitted_by: null });
   });
 
   describe.each(surfaces)('%s', (_name, base, id) => {
@@ -163,9 +192,8 @@ const surfaces = [['Business Hub', business, 1], ['personal helper', helper, 11]
       expect(await read(id)).toEqual(before);
     });
 
-    // The dedicated void and helper pay SQL have independent binding issues.
-    // Exercise the edit's concurrency guard directly against committed fixture
-    // state. These tests cannot certify those action routes.
+    // Direct fixture transitions independently exercise the edit predicate;
+    // real action routes are additionally verified below.
     const transitions = ['cancelled', 'sent timestamp only'];
     if (base === helper) transitions.push('paid');
     test.each(transitions)('concurrent fixture change to %s blocks the entire PUT', async transition => {
@@ -191,6 +219,111 @@ const surfaces = [['Business Hub', business, 1], ['personal helper', helper, 11]
       }
       expect((await pending).status).toBe(409);
       expect(await read(id)).toEqual(expected);
+    });
+
+    async function preparePayment() {
+      await action(path + '/send').expect(200);
+      if (base === business) await action(path + '/pay/proof', { paymentProofReference: 'FIXTURE' }, 'writer').expect(200);
+    }
+
+    test('real void clears the public token, retains the record and prevents later payment', async () => {
+      await preparePayment();
+      await action(path + '/void', { reason: 'Fixture cancellation' }).expect(200);
+      expect(await read(id)).toMatchObject({ status: 'cancelled', public_token: null, amount_paid: '0.00' });
+      expect((await read(id)).notes).toContain('Fixture cancellation');
+      await action(path + '/pay').expect(409);
+      await action(path + '/send').expect(400);
+      expect((await read(id)).status).toBe('cancelled');
+    });
+
+    test('real partial payment and resend preserve partial state, then full payment completes', async () => {
+      await preparePayment();
+      await action(path + '/pay', { amount: 5 }).expect(200);
+      expect(await read(id)).toMatchObject({ status: 'partial', amount_paid: '5.00', paid_at: null });
+      await action(path + '/send').expect(200);
+      expect(await read(id)).toMatchObject({ status: 'partial', amount_paid: '5.00', paid_at: null });
+      await action(path + '/pay').expect(200);
+      expect(await read(id)).toMatchObject({ status: 'paid', amount_paid: '20.00' });
+      expect((await read(id)).paid_at).not.toBeNull();
+    });
+
+    test.each(['send', 'void', 'admin status', 'admin mark-paid'])('queued payment wins over stale %s', async kind => {
+      await preparePayment();
+      const blocker = await pool.connect();
+      const pending = [];
+      try {
+        await blocker.query('BEGIN');
+        await blocker.query('SELECT id FROM business_invoices WHERE id=$1 FOR UPDATE', [id]);
+        pending.push(action(path + '/pay').then(res => res));
+        await waitForLocks(1);
+        const next = kind === 'admin status' ? admin(id, 'status', { status: 'cancelled' })
+          : kind === 'admin mark-paid' ? admin(id, 'mark-paid')
+          : action(path + '/' + kind, { reason: 'Stale void' });
+        pending.push(next.then(res => res));
+        await waitForLocks(2);
+      } finally {
+        await blocker.query('ROLLBACK');
+        blocker.release();
+        await Promise.allSettled(pending);
+      }
+      const [payment, stale] = await Promise.all(pending);
+      expect(payment.status).toBe(200);
+      expect(stale.status).toBe(kind === 'send' ? 400 : 409);
+      expect(await read(id)).toMatchObject({ status: 'paid', amount_paid: '20.00' });
+      expect((await read(id)).paid_at).not.toBeNull();
+    });
+
+    test('queued void wins over payment and never resurrects a cancelled invoice', async () => {
+      await preparePayment();
+      const blocker = await pool.connect();
+      const pending = [];
+      try {
+        await blocker.query('BEGIN');
+        await blocker.query('SELECT id FROM business_invoices WHERE id=$1 FOR UPDATE', [id]);
+        pending.push(action(path + '/void', { reason: 'Fixture cancellation' }).then(res => res));
+        await waitForLocks(1);
+        pending.push(action(path + '/pay').then(res => res));
+        await waitForLocks(2);
+      } finally {
+        await blocker.query('ROLLBACK');
+        blocker.release();
+        await Promise.allSettled(pending);
+      }
+      const [voided, payment] = await Promise.all(pending);
+      expect([voided.status, payment.status]).toEqual([200, 409]);
+      expect(await read(id)).toMatchObject({ status: 'cancelled', amount_paid: '0.00', public_token: null });
+    });
+
+    test('email resend rejects stale recipient and uses the current invoice on retry', async () => {
+      await pool.query("UPDATE business_invoices SET client_email='old@example.invalid' WHERE id=$1", [id]);
+      const blocker = await pool.connect();
+      const send = require('../utils/businessInvoiceEmail').sendBusinessInvoiceEmail;
+      let pending;
+      try {
+        await blocker.query('BEGIN');
+        await blocker.query("UPDATE business_invoices SET client_email='new@example.invalid' WHERE id=$1", [id]);
+        pending = action('/api/invoices/' + id + '/resend-email').then(res => res);
+        await waitForLocks(1);
+        await blocker.query('COMMIT');
+      } finally {
+        blocker.release(true);
+        if (pending) await pending;
+      }
+      expect((await pending).status).toBe(409);
+      expect(send).not.toHaveBeenCalled();
+      expect((await read(id)).public_token).toBeNull();
+      await action('/api/invoices/' + id + '/resend-email').expect(200);
+      expect(send).toHaveBeenCalledWith(expect.objectContaining({
+        recipientEmail: 'new@example.invalid', invoice: expect.objectContaining({ status: 'sent', total: '20.00', client_email: 'new@example.invalid' }),
+      }));
+    });
+
+    test('real admin transitions remain authorized and type-safe', async () => {
+      await admin(id, 'status', { status: 'sent' }, 'owner').expect(403);
+      await admin(id, 'status', { status: 'sent' }).expect(200);
+      await admin(id, 'mark-paid').expect(200);
+      expect(await read(id)).toMatchObject({ status: 'paid', amount_paid: '20.00' });
+      await admin(id, 'status', { status: 'cancelled' }).expect(400);
     });
 
     // The blocker orders two real HTTP requests. The action queues first.
