@@ -60622,7 +60622,8 @@
       "staff": "Staff",
       "appointments": "Appointments",
       "pharmacy": "Pharmacy",
-      "billing": "Billing"
+      "billing": "Billing",
+      "lab": "Lab"
     },
     "queue": {
       "waitingCount": "waiting",
@@ -60717,7 +60718,11 @@
       "duration": "Duration",
       "rxNotes": "Instructions",
       "prescribe": "Add prescription",
-      "printPrescription": "Print prescription"
+      "printPrescription": "Print prescription",
+      "labOrders": "Lab orders",
+      "labEmpty": "No lab orders for this visit yet.",
+      "orderLab": "Order test",
+      "chooseTest": "Choose a test"
     },
     "vitals": {
       "title": "Vitals",
@@ -60869,6 +60874,40 @@
         "lab": "Lab",
         "other": "Other",
         "medication": "Medication"
+      }
+    },
+    "lab": {
+      "catalogTitle": "Lab tests",
+      "addTest": "Add a test",
+      "testName": "Test name",
+      "code": "Code",
+      "unit": "Unit",
+      "referenceRange": "Reference range",
+      "price": "Price",
+      "addButton": "Add test",
+      "catalogEmpty": "No lab tests yet.",
+      "worklistTitle": "Lab worklist",
+      "worklistEmpty": "Nothing waiting at the lab.",
+      "collect": "Collect sample",
+      "result": "Result",
+      "resultValue": "Result",
+      "flag": "Interpretation",
+      "notes": "Notes",
+      "saveResult": "Save result",
+      "cancel": "Cancel order",
+      "statuses": {
+        "ordered": "Ordered",
+        "sample_collected": "Sample collected",
+        "resulted": "Resulted",
+        "cancelled": "Cancelled"
+      },
+      "flags": {
+        "normal": "Normal",
+        "high": "High",
+        "low": "Low",
+        "critical": "Critical",
+        "positive": "Positive",
+        "negative": "Negative"
       }
     }
   }

@@ -60622,7 +60622,8 @@
       "staff": "Personal",
       "appointments": "Citas",
       "pharmacy": "Farmacia",
-      "billing": "Facturación"
+      "billing": "Facturación",
+      "lab": "Laboratorio"
     },
     "queue": {
       "waitingCount": "en espera",
@@ -60717,7 +60718,11 @@
       "duration": "Duración",
       "rxNotes": "Instrucciones",
       "prescribe": "Agregar receta",
-      "printPrescription": "Imprimir receta"
+      "printPrescription": "Imprimir receta",
+      "labOrders": "Pruebas de laboratorio",
+      "labEmpty": "No hay pruebas para esta visita.",
+      "orderLab": "Ordenar prueba",
+      "chooseTest": "Elegir una prueba"
     },
     "vitals": {
       "title": "Signos vitales",
@@ -60869,6 +60874,40 @@
         "lab": "Laboratorio",
         "other": "Otro",
         "medication": "Medicamento"
+      }
+    },
+    "lab": {
+      "catalogTitle": "Pruebas de laboratorio",
+      "addTest": "Agregar una prueba",
+      "testName": "Nombre de la prueba",
+      "code": "Código",
+      "unit": "Unidad",
+      "referenceRange": "Rango de referencia",
+      "price": "Precio",
+      "addButton": "Agregar",
+      "catalogEmpty": "Todavía no hay pruebas.",
+      "worklistTitle": "Lista de trabajo del laboratorio",
+      "worklistEmpty": "Nada en espera en el laboratorio.",
+      "collect": "Tomar muestra",
+      "result": "Resultado",
+      "resultValue": "Resultado",
+      "flag": "Interpretación",
+      "notes": "Notas",
+      "saveResult": "Guardar resultado",
+      "cancel": "Cancelar la orden",
+      "statuses": {
+        "ordered": "Ordenado",
+        "sample_collected": "Muestra tomada",
+        "resulted": "Con resultado",
+        "cancelled": "Cancelado"
+      },
+      "flags": {
+        "normal": "Normal",
+        "high": "Alto",
+        "low": "Bajo",
+        "critical": "Crítico",
+        "positive": "Positivo",
+        "negative": "Negativo"
       }
     }
   }

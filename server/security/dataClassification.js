@@ -777,6 +777,18 @@ const OVERRIDES = {
   'public.clinic_payments.tender': ['O1', 'plaintext-justified', 'Closed tender enum, check-constrained (cash HTG, cash USD, OxSteed Credit).'],
   'public.clinic_payments.reference': ['O1', 'plaintext-justified', 'Payment reference shown by the payer (the OxSteed Credit transaction reference); an opaque transaction identifier used for reconciliation matching, not a credential.'],
   'public.clinic_payments.void_reason': ['O1', 'plaintext-justified', 'Staff-entered reason for voiding a payment; operational audit text about the money record.'],
+  // Clinic Phase 5 lab (goal_9dcda01bcd86): the catalog is clinic
+  // operations data. Results are structured clinical measurements in
+  // the vitals class (short value plus a closed flag set); free-text
+  // interpretation is envelope-encrypted.
+  'public.clinic_lab_tests.name': ['O1', 'plaintext-justified', 'Lab test catalog display name; product data, not a person.'],
+  'public.clinic_lab_tests.code': ['O1', 'plaintext-justified', 'Short lab test code printed on sample labels and result sheets; product data.'],
+  'public.clinic_lab_tests.unit_label': ['O1', 'plaintext-justified', 'Result unit label for the test (for example g/dL); product data.'],
+  'public.clinic_lab_tests.reference_range': ['O1', 'plaintext-justified', 'Reference range text for the test, printed on result sheets; product data.'],
+  'public.clinic_lab_orders.sample_code': ['O1', 'plaintext-justified', 'Per-clinic sequential sample code (LAB-00001) printed on the sample label; identifies the sample inside one clinic only.'],
+  'public.clinic_lab_orders.result_value': ['S3', 'plaintext-justified', 'Structured lab result value (short coded or numeric result, for example Positive or 13.2) recorded by lab staff for care; retained plaintext by design like vitals so results can be listed, filtered, and printed without a decrypt pass. Named S3 personal.'],
+  'public.clinic_lab_orders.result_flag': ['O1', 'plaintext-justified', 'Closed lab result flag enum, check-constrained (normal, high, low, critical, positive, negative).'],
+  'public.clinic_lab_orders.result_notes_encrypted': ['S2', 'encrypted', 'v2 envelope (purpose identity): free-text result interpretation notes JSON; no plaintext copy exists.'],
 };
 
 const O1_JUSTIFICATIONS = {

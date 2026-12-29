@@ -60622,7 +60622,8 @@
       "staff": "Personnel",
       "appointments": "Rendez-vous",
       "pharmacy": "Pharmacie",
-      "billing": "Facturation"
+      "billing": "Facturation",
+      "lab": "Laboratoire"
     },
     "queue": {
       "waitingCount": "en attente",
@@ -60717,7 +60718,11 @@
       "duration": "Durée",
       "rxNotes": "Instructions",
       "prescribe": "Ajouter l'ordonnance",
-      "printPrescription": "Imprimer l'ordonnance"
+      "printPrescription": "Imprimer l'ordonnance",
+      "labOrders": "Examens de laboratoire",
+      "labEmpty": "Aucun examen pour cette visite.",
+      "orderLab": "Commander l'examen",
+      "chooseTest": "Choisir un examen"
     },
     "vitals": {
       "title": "Signes vitaux",
@@ -60869,6 +60874,40 @@
         "lab": "Laboratoire",
         "other": "Autre",
         "medication": "Médicament"
+      }
+    },
+    "lab": {
+      "catalogTitle": "Examens de laboratoire",
+      "addTest": "Ajouter un examen",
+      "testName": "Nom de l'examen",
+      "code": "Code",
+      "unit": "Unité",
+      "referenceRange": "Valeurs de référence",
+      "price": "Prix",
+      "addButton": "Ajouter",
+      "catalogEmpty": "Aucun examen pour le moment.",
+      "worklistTitle": "File du laboratoire",
+      "worklistEmpty": "Rien en attente au laboratoire.",
+      "collect": "Prélever",
+      "result": "Résultat",
+      "resultValue": "Résultat",
+      "flag": "Interprétation",
+      "notes": "Notes",
+      "saveResult": "Enregistrer le résultat",
+      "cancel": "Annuler la commande",
+      "statuses": {
+        "ordered": "Commandé",
+        "sample_collected": "Échantillon prélevé",
+        "resulted": "Résultat prêt",
+        "cancelled": "Annulé"
+      },
+      "flags": {
+        "normal": "Normal",
+        "high": "Élevé",
+        "low": "Bas",
+        "critical": "Critique",
+        "positive": "Positif",
+        "negative": "Négatif"
       }
     }
   }

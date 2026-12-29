@@ -60622,7 +60622,8 @@
       "staff": "Ekip",
       "appointments": "Randevou",
       "pharmacy": "Famasi",
-      "billing": "Faktirasyon"
+      "billing": "Faktirasyon",
+      "lab": "Laboratwa"
     },
     "queue": {
       "waitingCount": "k ap tann",
@@ -60717,7 +60718,11 @@
       "duration": "Dire",
       "rxNotes": "Enstriksyon",
       "prescribe": "Ajoute preskripsyon",
-      "printPrescription": "Enprime preskripsyon an"
+      "printPrescription": "Enprime preskripsyon an",
+      "labOrders": "Tès laboratwa",
+      "labEmpty": "Pa gen tès laboratwa pou vizit sa a.",
+      "orderLab": "Kòmande tès la",
+      "chooseTest": "Chwazi yon tès"
     },
     "vitals": {
       "title": "Siy vital yo",
@@ -60869,6 +60874,40 @@
         "lab": "Laboratwa",
         "other": "Lòt",
         "medication": "Medikaman"
+      }
+    },
+    "lab": {
+      "catalogTitle": "Tès laboratwa",
+      "addTest": "Ajoute yon tès",
+      "testName": "Non tès la",
+      "code": "Kòd",
+      "unit": "Inite",
+      "referenceRange": "Valè referans",
+      "price": "Pri",
+      "addButton": "Ajoute",
+      "catalogEmpty": "Poko gen tès laboratwa.",
+      "worklistTitle": "Lis travay laboratwa",
+      "worklistEmpty": "Pa gen anyen k ap tann nan laboratwa a.",
+      "collect": "Pran echantiyon",
+      "result": "Rezilta",
+      "resultValue": "Rezilta",
+      "flag": "Entèpretasyon",
+      "notes": "Nòt",
+      "saveResult": "Anrejistre rezilta a",
+      "cancel": "Anile kòmand lan",
+      "statuses": {
+        "ordered": "Kòmande",
+        "sample_collected": "Echantiyon pran",
+        "resulted": "Rezilta pare",
+        "cancelled": "Anile"
+      },
+      "flags": {
+        "normal": "Nòmal",
+        "high": "Wo",
+        "low": "Ba",
+        "critical": "Kritik",
+        "positive": "Pozitif",
+        "negative": "Negatif"
       }
     }
   }

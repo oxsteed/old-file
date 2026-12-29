@@ -52,6 +52,7 @@ describeDatabase('clinic service (real DB)', () => {
     await makeUser('secondAdmin', 'Second');
     await makeUser('pharmacist', 'Pharma');
     await makeUser('cashier', 'Katia');
+    await makeUser('lab', 'Lubin');
     clinic = await svc.createClinic(users.owner.id, {
       name: `Clinic ${runId}`, commune: 'Delmas', department: 'Ouest',
     });
@@ -65,11 +66,15 @@ describeDatabase('clinic service (real DB)', () => {
       { userId: users.pharmacist.id, role: 'pharmacist' });
     await svc.addStaffMember(clinic.id, users.owner.id,
       { userId: users.cashier.id, role: 'cashier' });
+    await svc.addStaffMember(clinic.id, users.owner.id,
+      { userId: users.lab.id, role: 'lab' });
   });
 
   afterAll(async () => {
     await pool.query('DELETE FROM clinic_payments WHERE clinic_id = $1', [clinic.id]);
     await pool.query('DELETE FROM clinic_invoice_lines WHERE clinic_id = $1', [clinic.id]);
+    await pool.query('DELETE FROM clinic_lab_orders WHERE clinic_id = $1', [clinic.id]);
+    await pool.query('DELETE FROM clinic_lab_tests WHERE clinic_id = $1', [clinic.id]);
     await pool.query('DELETE FROM clinic_invoices WHERE clinic_id = $1', [clinic.id]);
     await pool.query('DELETE FROM clinic_stock_movements WHERE clinic_id = $1', [clinic.id]);
     await pool.query('DELETE FROM clinic_dispenses WHERE clinic_id = $1', [clinic.id]);
@@ -531,6 +536,76 @@ describeDatabase('clinic service (real DB)', () => {
     expect(credit.invoiceTotal).toBe(260);
     const outstanding = rec.outstanding.find((row) => row.currency === 'HTG');
     expect(outstanding.balance).toBe(390);
+  });
+
+  test('lab: order, sample, result, and the resulted order bills once', async () => {
+    const lab = require('../services/clinicLabService');
+    const billing = require('../services/clinicBillingService');
+
+    const test1 = await lab.createLabTest(clinic.id, users.lab.id, {
+      name: 'Hemoglobin', code: 'HGB', unitLabel: 'g/dL',
+      referenceRange: '12.0-15.5', price: 300, priceCurrency: 'HTG',
+    });
+    await expect(lab.createLabTest(clinic.id, users.lab.id, {
+      name: 'hemoglobin',
+    })).rejects.toMatchObject({ status: 409 });
+
+    const patient = await svc.registerPatient(clinic.id, users.receptionist.id, {
+      firstName: 'Nadia', lastName: 'Lab', phone: '3222 0707',
+    });
+    const visit = await svc.checkInVisit(clinic.id, users.receptionist.id, {
+      patientId: patient.id, chiefComplaint: 'Fatigue',
+    });
+    await svc.transitionVisit(clinic.id, users.clinician.id, visit.id, 'in_consultation');
+    // Cashier cannot order lab work; reception cannot collect.
+    await expect(lab.orderLab(clinic.id, users.cashier.id, visit.id, {
+      labTestId: test1.id,
+    })).rejects.toMatchObject({ status: 403 });
+    const order = await lab.orderLab(clinic.id, users.clinician.id, visit.id, {
+      labTestId: test1.id,
+    });
+    expect(order.status).toBe('ordered');
+    expect(order.sampleCode).toBeNull();
+    await expect(lab.collectSample(clinic.id, users.receptionist.id, order.id))
+      .rejects.toMatchObject({ status: 403 });
+    // Resulting before collection is refused by the state machine.
+    await expect(lab.resultLab(clinic.id, users.lab.id, order.id, {
+      resultValue: '13.2', resultFlag: 'normal',
+    })).rejects.toMatchObject({ status: 409 });
+    const collected = await lab.collectSample(clinic.id, users.lab.id, order.id);
+    expect(collected.status).toBe('sample_collected');
+    expect(collected.sampleCode).toMatch(/^LAB-\d{5}$/);
+    await expect(lab.collectSample(clinic.id, users.lab.id, order.id))
+      .rejects.toMatchObject({ status: 409 });
+    await expect(lab.resultLab(clinic.id, users.lab.id, order.id, {
+      resultValue: '13.2', resultFlag: 'weird',
+    })).rejects.toMatchObject({ status: 400 });
+    const resulted = await lab.resultLab(clinic.id, users.lab.id, order.id, {
+      resultValue: '13.2', resultFlag: 'normal', notes: 'No anemia',
+    });
+    expect(resulted.status).toBe('resulted');
+    expect(resulted.resultValue).toBe('13.2');
+    expect(resulted.resultNotes).toBe('No anemia');
+    const worklist = await lab.listLabWorklist(clinic.id, users.lab.id);
+    expect(worklist.map((o) => o.id)).not.toContain(order.id);
+
+    // The resulted order bills onto the visit invoice exactly once.
+    const invoice = await billing.createInvoice(clinic.id, users.receptionist.id, {
+      patientId: patient.id, visitId: visit.id,
+    });
+    const detail = await billing.getInvoice(clinic.id, users.cashier.id, invoice.id);
+    const labLines = detail.lines.filter((l) => l.lineType === 'lab');
+    expect(labLines).toHaveLength(1);
+    expect(labLines[0].unitAmount).toBe(300);
+
+    // Cancellation is one-way from open states.
+    const order2 = await lab.orderLab(clinic.id, users.clinician.id, visit.id, {
+      labTestId: test1.id,
+    });
+    const cancelled = await lab.cancelLabOrder(clinic.id, users.lab.id, order2.id);
+    expect(cancelled.status).toBe('cancelled');
+    await expect(lab.cancelLabOrder(clinic.id, users.lab.id, order.id))
+      .rejects.toMatchObject({ status: 409 });
   });
 
   test('queue projection: a damaged encounter row cannot take the board down', async () => {

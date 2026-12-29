@@ -60780,7 +60780,8 @@
       "staff": "الفريق",
       "appointments": "المواعيد",
       "pharmacy": "الصيدلية",
-      "billing": "الفواتير"
+      "billing": "الفواتير",
+      "lab": "المختبر"
     },
     "queue": {
       "waitingCount": "في الانتظار",
@@ -60875,7 +60876,11 @@
       "duration": "المدة",
       "rxNotes": "التعليمات",
       "prescribe": "إضافة وصفة",
-      "printPrescription": "طباعة الوصفة"
+      "printPrescription": "طباعة الوصفة",
+      "labOrders": "فحوصات المختبر",
+      "labEmpty": "لا توجد فحوصات لهذه الزيارة بعد.",
+      "orderLab": "طلب الفحص",
+      "chooseTest": "اختيار فحص"
     },
     "vitals": {
       "title": "العلامات الحيوية",
@@ -61027,6 +61032,40 @@
         "lab": "مختبر",
         "other": "آخر",
         "medication": "دواء"
+      }
+    },
+    "lab": {
+      "catalogTitle": "فحوصات المختبر",
+      "addTest": "إضافة فحص",
+      "testName": "اسم الفحص",
+      "code": "الرمز",
+      "unit": "الوحدة",
+      "referenceRange": "النطاق المرجعي",
+      "price": "السعر",
+      "addButton": "إضافة",
+      "catalogEmpty": "لا توجد فحوصات بعد.",
+      "worklistTitle": "قائمة عمل المختبر",
+      "worklistEmpty": "لا شيء بانتظار المختبر.",
+      "collect": "أخذ العينة",
+      "result": "النتيجة",
+      "resultValue": "النتيجة",
+      "flag": "التفسير",
+      "notes": "ملاحظات",
+      "saveResult": "حفظ النتيجة",
+      "cancel": "إلغاء الطلب",
+      "statuses": {
+        "ordered": "مطلوب",
+        "sample_collected": "تم أخذ العينة",
+        "resulted": "ظهرت النتيجة",
+        "cancelled": "ملغي"
+      },
+      "flags": {
+        "normal": "طبيعي",
+        "high": "مرتفع",
+        "low": "منخفض",
+        "critical": "حرج",
+        "positive": "إيجابي",
+        "negative": "سلبي"
       }
     }
   }

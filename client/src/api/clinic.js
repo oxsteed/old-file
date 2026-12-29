@@ -183,6 +183,46 @@ export async function voidInvoice(clinicId, invoiceId, payload) {
   return data;
 }
 
+export async function createLabTest(clinicId, payload) {
+  const { data } = await api.post(`/clinic/${clinicId}/lab/tests`, payload);
+  return data;
+}
+
+export async function listLabTests(clinicId) {
+  const { data } = await api.get(`/clinic/${clinicId}/lab/tests`);
+  return data;
+}
+
+export async function orderLab(clinicId, visitId, payload) {
+  const { data } = await api.post(`/clinic/${clinicId}/visits/${visitId}/lab-orders`, payload);
+  return data;
+}
+
+export async function listVisitLabOrders(clinicId, visitId) {
+  const { data } = await api.get(`/clinic/${clinicId}/visits/${visitId}/lab-orders`);
+  return data;
+}
+
+export async function listLabWorklist(clinicId) {
+  const { data } = await api.get(`/clinic/${clinicId}/lab/worklist`);
+  return data;
+}
+
+export async function collectSample(clinicId, orderId) {
+  const { data } = await api.post(`/clinic/${clinicId}/lab/orders/${orderId}/collect`);
+  return data;
+}
+
+export async function resultLab(clinicId, orderId, payload) {
+  const { data } = await api.post(`/clinic/${clinicId}/lab/orders/${orderId}/result`, payload);
+  return data;
+}
+
+export async function cancelLabOrder(clinicId, orderId) {
+  const { data } = await api.post(`/clinic/${clinicId}/lab/orders/${orderId}/cancel`);
+  return data;
+}
+
 export async function updatePatient(clinicId, patientId, payload) {
   const { data } = await api.put(`/clinic/${clinicId}/patients/${patientId}`, payload);
   return data;

@@ -260,6 +260,37 @@ async function createInvoice(clinicId, actorUserId, input) {
             d.quantity, unit, round2(unit * d.quantity), d.dispense_id, d.medication_id]
         );
       }
+      // Resulted lab orders bill the same way: priced from the test
+      // catalog, frozen on the line, once ever.
+      const { rows: labOrders } = await client.query(
+        `SELECT o.id AS lab_order_id, t.name, t.price, t.price_currency
+           FROM clinic_lab_orders o
+           JOIN clinic_lab_tests t ON t.id = o.lab_test_id
+          WHERE o.clinic_id = $1 AND o.visit_id = $2 AND o.status = 'resulted'
+            AND o.deleted_at IS NULL
+            AND NOT EXISTS (
+              SELECT 1 FROM clinic_invoice_lines l WHERE l.lab_order_id = o.id)
+          ORDER BY o.created_at ASC`,
+        [clinicId, input.visitId]
+      );
+      for (const order of labOrders) {
+        if (order.price === null) {
+          throw new ClinicError(409,
+            `No price set for lab test ${order.name}; set it in the lab catalog first`);
+        }
+        if (order.price_currency !== invoice.currency) {
+          throw new ClinicError(409,
+            `Lab test ${order.name} is priced in ${order.price_currency} but this invoice is in ${invoice.currency}`);
+        }
+        const unit = Number(order.price);
+        await client.query(
+          `INSERT INTO clinic_invoice_lines
+             (clinic_id, invoice_id, line_type, description, quantity,
+              unit_amount, line_total, lab_order_id)
+           VALUES ($1, $2, 'lab', $3, 1, $4, $4, $5)`,
+          [clinicId, invoice.id, order.name, unit, order.lab_order_id]
+        );
+      }
       invoice = await recomputeInvoice(client, invoice.id);
     }
     await client.query('COMMIT');

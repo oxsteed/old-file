@@ -10,10 +10,18 @@ import {
   arriveAppointment,
   bookAppointment,
   cancelAppointment,
+  cancelLabOrder,
   checkInVisit,
+  collectSample,
   createInvoice,
+  createLabTest,
   createMedication,
   dispense,
+  listLabTests,
+  listLabWorklist,
+  listVisitLabOrders,
+  orderLab,
+  resultLab,
   getBillingSettings,
   getInvoice,
   getReconciliation,
@@ -55,6 +63,8 @@ const CLINICAL_ROLES = ['owner', 'admin', 'clinician', 'nurse'];
 const FRONT_DESK_ROLES = ['owner', 'admin', 'clinician', 'nurse', 'receptionist'];
 const PHARMACY_ROLES = ['owner', 'admin', 'pharmacist', 'nurse'];
 const MONEY_ROLES = ['owner', 'admin', 'cashier'];
+const LAB_ROLES = ['owner', 'admin', 'lab', 'nurse', 'clinician'];
+const RESULT_FLAGS = ['normal', 'high', 'low', 'critical', 'positive', 'negative'];
 const MEDICATION_FORMS = ['tablet', 'capsule', 'syrup', 'injection', 'cream', 'drops', 'inhaler', 'suppository', 'other'];
 const VISIT_TYPES = ['walk_in', 'appointment', 'follow_up', 'emergency'];
 const VITAL_KEYS = [
@@ -166,6 +176,15 @@ export default function ClinicWorkspacePage() {
   const [paymentForm, setPaymentForm] = useState({ tender: 'cash_htg', amount: '', reference: '' });
   const [priceForm, setPriceForm] = useState({ medicationId: '', salePrice: '', saleCurrency: 'HTG' });
 
+  const [labTests, setLabTests] = useState(null);
+  const [worklist, setWorklist] = useState(null);
+  const [labError, setLabError] = useState(null);
+  const [labBusy, setLabBusy] = useState(false);
+  const [testForm, setTestForm] = useState({ name: '', code: '', unitLabel: '', referenceRange: '', price: '', priceCurrency: 'HTG' });
+  const [resultForm, setResultForm] = useState({ orderId: '', resultValue: '', resultFlag: 'normal', notes: '' });
+  const [visitLabOrders, setVisitLabOrders] = useState([]);
+  const [labOrderForm, setLabOrderForm] = useState({ labTestId: '' });
+
   const [staff, setStaff] = useState(null);
   const [staffError, setStaffError] = useState(null);
   const [staffForm, setStaffForm] = useState({ identifier: '', role: 'receptionist' });
@@ -176,6 +195,8 @@ export default function ClinicWorkspacePage() {
   const canFrontDesk = FRONT_DESK_ROLES.includes(role);
   const canPharmacy = PHARMACY_ROLES.includes(role);
   const canMoney = MONEY_ROLES.includes(role);
+  const canLab = LAB_ROLES.includes(role);
+  const canManageLabCatalog = ['owner', 'admin', 'lab'].includes(role);
   const canManageStaff = role === 'owner' || role === 'admin';
 
   useEffect(() => {
@@ -704,6 +725,120 @@ export default function ClinicWorkspacePage() {
     }
   };
 
+  const refreshLab = useCallback(() => {
+    Promise.all([listLabTests(clinicId), listLabWorklist(clinicId)])
+      .then(([tests, work]) => {
+        setLabTests(tests || []);
+        setWorklist(work || []);
+        setLabError(null);
+      })
+      .catch(() => setLabError(t('clinic.loadError')));
+  }, [clinicId, t]);
+
+  useEffect(() => { if (clinic && tab === 'lab') refreshLab(); },
+    [clinic, tab, refreshLab]);
+
+  useEffect(() => {
+    if (clinic && tab === 'chart') {
+      listLabTests(clinicId).then((tests) => setLabTests(tests || [])).catch(() => {});
+    }
+  }, [clinic, tab, clinicId]);
+
+  useEffect(() => {
+    if (!activeVisit) { setVisitLabOrders([]); return; }
+    listVisitLabOrders(clinicId, activeVisit.id)
+      .then((rows) => setVisitLabOrders(rows || []))
+      .catch(() => setVisitLabOrders([]));
+  }, [clinicId, activeVisit]);
+
+  const submitLabTest = async (event) => {
+    event.preventDefault();
+    setLabBusy(true);
+    setLabError(null);
+    try {
+      await createLabTest(clinicId, {
+        name: testForm.name,
+        code: testForm.code || undefined,
+        unitLabel: testForm.unitLabel || undefined,
+        referenceRange: testForm.referenceRange || undefined,
+        price: testForm.price === '' ? undefined : Number(testForm.price),
+        priceCurrency: testForm.priceCurrency,
+      });
+      setTestForm({ name: '', code: '', unitLabel: '', referenceRange: '', price: '', priceCurrency: 'HTG' });
+      refreshLab();
+    } catch (err) {
+      setLabError(err?.response?.data?.error || t('clinic.loadError'));
+    } finally {
+      setLabBusy(false);
+    }
+  };
+
+  const doCollect = async (order) => {
+    setLabBusy(true);
+    setLabError(null);
+    try {
+      await collectSample(clinicId, order.id);
+      refreshLab();
+    } catch (err) {
+      setLabError(err?.response?.data?.error || t('clinic.loadError'));
+    } finally {
+      setLabBusy(false);
+    }
+  };
+
+  const submitResult = async (event) => {
+    event.preventDefault();
+    setLabBusy(true);
+    setLabError(null);
+    try {
+      await resultLab(clinicId, resultForm.orderId, {
+        resultValue: resultForm.resultValue,
+        resultFlag: resultForm.resultFlag,
+        notes: resultForm.notes || undefined,
+      });
+      setResultForm({ orderId: '', resultValue: '', resultFlag: 'normal', notes: '' });
+      refreshLab();
+    } catch (err) {
+      setLabError(err?.response?.data?.error || t('clinic.loadError'));
+    } finally {
+      setLabBusy(false);
+    }
+  };
+
+  const doCancelOrder = async (order) => {
+    setLabBusy(true);
+    setLabError(null);
+    try {
+      await cancelLabOrder(clinicId, order.id);
+      refreshLab();
+      if (activeVisit) {
+        const rows = await listVisitLabOrders(clinicId, activeVisit.id);
+        setVisitLabOrders(rows || []);
+      }
+    } catch (err) {
+      setLabError(err?.response?.data?.error || t('clinic.loadError'));
+    } finally {
+      setLabBusy(false);
+    }
+  };
+
+  const submitLabOrder = async (event) => {
+    event.preventDefault();
+    if (!activeVisit || !labOrderForm.labTestId) return;
+    setSavingEncounter(true);
+    setChartError(null);
+    try {
+      await orderLab(clinicId, activeVisit.id, { labTestId: labOrderForm.labTestId });
+      setLabOrderForm({ labTestId: '' });
+      const rows = await listVisitLabOrders(clinicId, activeVisit.id);
+      setVisitLabOrders(rows || []);
+    } catch (err) {
+      setChartError(err?.response?.data?.error || t('clinic.loadError'));
+    } finally {
+      setSavingEncounter(false);
+    }
+  };
+
   const refreshStaff = useCallback(() => {
     listStaff(clinicId)
       .then((rows) => { setStaff(rows || []); setStaffError(null); })
@@ -1062,6 +1197,9 @@ export default function ClinicWorkspacePage() {
           </button>
           <button type="button" className={tab === 'billing' ? 'is-active' : ''} onClick={() => goTab('billing')}>
             {t('clinic.tabs.billing')}
+          </button>
+          <button type="button" className={tab === 'lab' ? 'is-active' : ''} onClick={() => goTab('lab')}>
+            {t('clinic.tabs.lab')}
           </button>
           <button
             type="button"
@@ -1784,6 +1922,55 @@ export default function ClinicWorkspacePage() {
                     )}
                   </div>
                 </div>
+                        {activeVisit ? (
+                        <div className="clinic-panel">
+                          <h3>{t('clinic.chart.labOrders')}</h3>
+                          {visitLabOrders.length === 0 ? (
+                            <p className="clinic-empty">{t('clinic.chart.labEmpty')}</p>
+                          ) : (
+                            <ul className="clinic-rows">
+                              {visitLabOrders.map((order) => (
+                                <li key={order.id} className="clinic-row">
+                                  <span className="clinic-row__main">
+                                    <strong>{order.testName}</strong>
+                                    <span className="clinic-muted">
+                                      {order.sampleCode ? `${order.sampleCode} · ` : ''}
+                                      {order.status === 'resulted'
+                                        ? `${order.resultValue} ${order.unitLabel || ''} (${t(`clinic.lab.flags.${order.resultFlag}`)})`
+                                        : ''}
+                                    </span>
+                                  </span>
+                                  <span className="clinic-chip">{t(`clinic.lab.statuses.${order.status}`)}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                          {canClinical && !['completed', 'cancelled', 'no_show'].includes(activeVisit.status) ? (
+                            <form onSubmit={submitLabOrder}>
+                              <div className="clinic-form__grid">
+                                <label>
+                                  <span>{t('clinic.lab.testName')}</span>
+                                  <select
+                                    required
+                                    value={labOrderForm.labTestId}
+                                    onChange={(e) => setLabOrderForm({ labTestId: e.target.value })}
+                                  >
+                                    <option value="">{t('clinic.chart.chooseTest')}</option>
+                                    {(labTests || []).map((test) => (
+                                      <option key={test.id} value={test.id}>{test.name}</option>
+                                    ))}
+                                  </select>
+                                </label>
+                              </div>
+                              <div className="clinic-form__actions">
+                                <button type="submit" className="clinic-btn" disabled={savingEncounter}>
+                                  {t('clinic.chart.orderLab')}
+                                </button>
+                              </div>
+                            </form>
+                          ) : null}
+                        </div>
+                        ) : null}
                 {chartPatient && visitRx.length > 0 ? (
                   <div className="clinic-print-sheet" aria-hidden="true">
                     <h2>{clinic.name}</h2>
@@ -2535,6 +2722,150 @@ export default function ClinicWorkspacePage() {
                 </div>
               </div>
             )}
+          </section>
+        )}
+
+        {tab === 'lab' && (
+          <section aria-label={t('clinic.tabs.lab')}>
+            {labError ? <p className="clinic-alert" role="alert">{labError}</p> : null}
+            <div className="clinic-panel">
+              <h3>{t('clinic.lab.worklistTitle')}</h3>
+              {worklist === null ? (
+                <p className="clinic-muted">{t('clinic.loading')}</p>
+              ) : worklist.length === 0 ? (
+                <p className="clinic-empty">{t('clinic.lab.worklistEmpty')}</p>
+              ) : (
+                <ul className="clinic-rows">
+                  {worklist.map((order) => (
+                    <li key={order.id} className="clinic-row clinic-row--wrap">
+                      <span className="clinic-row__main">
+                        <strong>{order.testName}</strong>
+                        <span className="clinic-muted">
+                          {order.patientCode}
+                          {order.sampleCode ? ` · ${order.sampleCode}` : ''}
+                          {order.referenceRange ? ` · ${t('clinic.lab.referenceRange')}: ${order.referenceRange}` : ''}
+                        </span>
+                      </span>
+                      <span className="clinic-chip">{t(`clinic.lab.statuses.${order.status}`)}</span>
+                      {canLab && order.status === 'ordered' ? (
+                        <button type="button" className="clinic-btn clinic-btn--primary" disabled={labBusy} onClick={() => doCollect(order)}>
+                          {t('clinic.lab.collect')}
+                        </button>
+                      ) : null}
+                      {canLab && order.status === 'sample_collected' ? (
+                        <button
+                          type="button"
+                          className="clinic-btn clinic-btn--primary"
+                          onClick={() => setResultForm({ orderId: order.id, resultValue: '', resultFlag: 'normal', notes: '' })}
+                        >
+                          {t('clinic.lab.result')}
+                        </button>
+                      ) : null}
+                      {canLab ? (
+                        <button type="button" className="clinic-btn clinic-btn--quiet" disabled={labBusy} onClick={() => doCancelOrder(order)}>
+                          {t('clinic.lab.cancel')}
+                        </button>
+                      ) : null}
+                      {resultForm.orderId === order.id ? (
+                        <form className="clinic-form clinic-form--inline" onSubmit={submitResult}>
+                          <div className="clinic-form__grid">
+                            <label>
+                              <span>{t('clinic.lab.resultValue')}</span>
+                              <input required value={resultForm.resultValue}
+                                onChange={(e) => setResultForm({ ...resultForm, resultValue: e.target.value })} />
+                            </label>
+                            <label>
+                              <span>{t('clinic.lab.flag')}</span>
+                              <select value={resultForm.resultFlag}
+                                onChange={(e) => setResultForm({ ...resultForm, resultFlag: e.target.value })}>
+                                {RESULT_FLAGS.map((flag) => (
+                                  <option key={flag} value={flag}>{t(`clinic.lab.flags.${flag}`)}</option>
+                                ))}
+                              </select>
+                            </label>
+                            <label>
+                              <span>{t('clinic.lab.notes')}</span>
+                              <input value={resultForm.notes}
+                                onChange={(e) => setResultForm({ ...resultForm, notes: e.target.value })} />
+                            </label>
+                          </div>
+                          <div className="clinic-form__actions">
+                            <button type="submit" className="clinic-btn clinic-btn--primary" disabled={labBusy}>
+                              {t('clinic.lab.saveResult')}
+                            </button>
+                          </div>
+                        </form>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            {canManageLabCatalog ? (
+              <form className="clinic-form" onSubmit={submitLabTest}>
+                <h3>{t('clinic.lab.addTest')}</h3>
+                <div className="clinic-form__grid">
+                  <label>
+                    <span>{t('clinic.lab.testName')}</span>
+                    <input required value={testForm.name} onChange={(e) => setTestForm({ ...testForm, name: e.target.value })} />
+                  </label>
+                  <label>
+                    <span>{t('clinic.lab.code')}</span>
+                    <input value={testForm.code} onChange={(e) => setTestForm({ ...testForm, code: e.target.value })} />
+                  </label>
+                  <label>
+                    <span>{t('clinic.lab.unit')}</span>
+                    <input value={testForm.unitLabel} onChange={(e) => setTestForm({ ...testForm, unitLabel: e.target.value })} />
+                  </label>
+                  <label>
+                    <span>{t('clinic.lab.referenceRange')}</span>
+                    <input value={testForm.referenceRange} onChange={(e) => setTestForm({ ...testForm, referenceRange: e.target.value })} />
+                  </label>
+                  <label>
+                    <span>{t('clinic.lab.price')}</span>
+                    <input type="number" min="0" step="0.01" value={testForm.price} onChange={(e) => setTestForm({ ...testForm, price: e.target.value })} />
+                  </label>
+                  <label>
+                    <span>{t('clinic.billing.currency')}</span>
+                    <select value={testForm.priceCurrency} onChange={(e) => setTestForm({ ...testForm, priceCurrency: e.target.value })}>
+                      <option value="HTG">HTG</option>
+                      <option value="USD">USD</option>
+                    </select>
+                  </label>
+                </div>
+                <div className="clinic-form__actions">
+                  <button type="submit" className="clinic-btn clinic-btn--primary" disabled={labBusy}>
+                    {t('clinic.lab.addButton')}
+                  </button>
+                </div>
+              </form>
+            ) : null}
+            <div className="clinic-panel">
+              <h3>{t('clinic.lab.catalogTitle')}</h3>
+              {labTests === null ? (
+                <p className="clinic-muted">{t('clinic.loading')}</p>
+              ) : labTests.length === 0 ? (
+                <p className="clinic-empty">{t('clinic.lab.catalogEmpty')}</p>
+              ) : (
+                <ul className="clinic-rows">
+                  {labTests.map((test) => (
+                    <li key={test.id} className="clinic-row">
+                      <span className="clinic-row__main">
+                        <strong>{test.name}</strong>
+                        <span className="clinic-muted">
+                          {test.code || ''}{test.referenceRange ? ` · ${test.referenceRange}` : ''}
+                        </span>
+                      </span>
+                      {test.price !== null ? (
+                        <span className="clinic-chip">{test.price} {test.priceCurrency}</span>
+                      ) : (
+                        <span className="clinic-chip clinic-chip--alert">{t('clinic.pharmacy.noPrice')}</span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           </section>
         )}
 

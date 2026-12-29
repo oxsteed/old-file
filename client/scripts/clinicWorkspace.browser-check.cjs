@@ -142,7 +142,7 @@ export default {
     await page.getByText('Sulfa', { exact: false }).waitFor();
 
     // Prescribe from the chart, then dispense from the pharmacy tab.
-    await page.getByLabel(tr.pharmacy.medName).selectOption('m1');
+    await page.locator('select:has(option[value="m1"])').selectOption('m1');
     await page.getByLabel(tr.pharmacy.quantity, { exact: true }).fill('30');
     await page.getByLabel(tr.chart.dosage, { exact: true }).fill('1 tablet');
     await page.getByRole('button', { name: tr.chart.prescribe, exact: true }).click();
