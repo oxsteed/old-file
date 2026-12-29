@@ -4,7 +4,9 @@ import api from '../api/axios';
 import SectionLoadError from '../components/SectionLoadError';
 import { useAuth } from '../context/AuthContext';
 import { Package, MapPin, Search, Truck, ShieldCheck } from 'lucide-react';
+import { stationReference, printStationReference, authorizedParcelRows, activeStationRows } from './parcelStationReference';
 import { deliveryMoney } from '../api/delivery';
+import { speechLangFor, pickVoice, creoleVoiceMissing } from './creditVoice';
 import './OxsteedVerifyPage.css';
 import '../styles/LogisticsExperience.css';
 import '../styles/DriverParcelExperience.css';
@@ -21,10 +23,10 @@ const CATEGORIES = ['general', 'documents', 'clothing', 'electronics',
   'food_nonperishable', 'merchant_stock', 'other'];
 export default function OxsteedParcelsPage() {
   const { user } = useAuth();
-  return <ParcelWorkspace key={user?.id || 'none'} />;
+  return <ParcelWorkspace key={user?.id || 'none'} viewerId={user?.id} />;
 }
 
-function ParcelWorkspace() {
+function ParcelWorkspace({ viewerId }) {
   const { t, i18n } = useTranslation();
   const [stations, setStations] = useState([]);
   const [mine, setMine] = useState([]);
@@ -35,6 +37,7 @@ function ParcelWorkspace() {
   // stay, and no failure renders as an empty list or missing bond.
   const [sectionErrors, setSectionErrors] = useState({});
   const [mineLoaded, setMineLoaded] = useState(false);
+  const [stationsLoaded, setStationsLoaded] = useState(false);
   const [stationsLoading, setStationsLoading] = useState(true);
   const [mineLoading, setMineLoading] = useState(true);
   const [offerState, setOfferState] = useState('loading');
@@ -52,10 +55,15 @@ function ParcelWorkspace() {
   const [notice, setNotice] = useState('');
   const [quote, setQuote] = useState(null);
   const [created, setCreated] = useState(null);
+  const [deskCode, setDeskCode] = useState('');
   const [trackCode, setTrackCode] = useState('');
   const [tracked, setTracked] = useState(null);
   const [pickupCodes, setPickupCodes] = useState({});
   const [assisted, setAssisted] = useState(false);
+  const [voiceMissing, setVoiceMissing] = useState(false);
+  const language = i18n.language;
+  const voiceContext = useRef({ assisted, language });
+  voiceContext.current = { assisted, language };
   const [busy, setBusy] = useState(false);
   const [myCode, setMyCode] = useState({});
   const [actualWeights, setActualWeights] = useState({});
@@ -79,7 +87,7 @@ function ParcelWorkspace() {
     try {
       const res = await api.get('/parcels/stations');
       if (!mounted.current || readRevision.current.stations !== revision) return;
-      setStations(res.data.stations || []); clearSectionError('stations');
+      setStations(activeStationRows(res.data)); setStationsLoaded(true); clearSectionError('stations');
     } catch { if (mounted.current && readRevision.current.stations === revision) markSectionError('stations'); }
     finally { if (mounted.current && readRevision.current.stations === revision) setStationsLoading(false); }
   }, []);
@@ -90,7 +98,7 @@ function ParcelWorkspace() {
     try {
       const res = await api.get('/parcels/shipments/mine');
       if (!mounted.current || readRevision.current.mine !== revision) return;
-      const shipments = res.data.shipments || [];
+      const shipments = authorizedParcelRows(res.data, viewerId);
       setMine(shipments); setMineLoaded(true); clearSectionError('mine');
       // A code remains visible only while this account still has the
       // recipient role on that parcel and it is not terminal.
@@ -98,7 +106,7 @@ function ParcelWorkspace() {
       setMyCode(previous => Object.fromEntries(Object.entries(previous).filter(([key]) => allowed.has(String(key)))));
     } catch { if (mounted.current && readRevision.current.mine === revision) markSectionError('mine'); }
     finally { if (mounted.current && readRevision.current.mine === revision) setMineLoading(false); }
-  }, []);
+  }, [viewerId]);
   const loadOffers = useCallback(async () => {
     const revision = (readRevision.current.offers || 0) + 1;
     readRevision.current.offers = revision;
@@ -125,11 +133,47 @@ function ParcelWorkspace() {
   }, [loadStations, loadMine, loadOffers]);
   useEffect(() => { mounted.current = true; load(); return () => { mounted.current = false; }; }, [load]);
 
+  useEffect(() => {
+    if (!assisted || speechLangFor(language) !== 'ht-HT') {
+      setVoiceMissing(false); return undefined;
+    }
+    const synth = window.speechSynthesis;
+    const check = () => {
+      try {
+        setVoiceMissing(!synth || typeof window.SpeechSynthesisUtterance !== 'function'
+          || creoleVoiceMissing(synth.getVoices?.(), language));
+      } catch { setVoiceMissing(true); }
+    };
+    check();
+    synth?.addEventListener?.('voiceschanged', check);
+    return () => synth?.removeEventListener?.('voiceschanged', check);
+  }, [assisted, language]);
+
   const speak = (text) => {
-    if (!assisted || !window.speechSynthesis) return;
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = i18n.language === 'ht' ? 'fr-HT' : i18n.language;
-    window.speechSynthesis.speak(u);
+    // A mutation may finish after switching language or turning assistance off.
+    // Do not speak stale translated text, or treat unavailable audio as a failed mutation.
+    if (!assisted || !voiceContext.current.assisted || voiceContext.current.language !== language) return;
+    const synth = window.speechSynthesis;
+    const creole = speechLangFor(language) === 'ht-HT';
+    try {
+      if (!synth || typeof window.SpeechSynthesisUtterance !== 'function') {
+        if (creole) setVoiceMissing(true);
+        return;
+      }
+      const voices = synth.getVoices?.() || [];
+      if (creoleVoiceMissing(voices, language)) { setVoiceMissing(true); return; }
+      const u = new window.SpeechSynthesisUtterance(text);
+      u.lang = speechLangFor(language);
+      const voice = pickVoice(voices, language);
+      if (voice) u.voice = voice;
+      if (creole) u.onerror = () => {
+        if (mounted.current && voiceContext.current.assisted && voiceContext.current.language === language)
+          setVoiceMissing(true);
+      };
+      synth.cancel();
+      synth.speak(u);
+      if (creole) setVoiceMissing(false);
+    } catch { if (creole) setVoiceMissing(true); }
   };
   // One action at a time: a double click cannot double-create,
   // double-pay, or double-deliver.
@@ -183,6 +227,12 @@ function ParcelWorkspace() {
   const quoteCurrent = quote && quote.draftRevision === draftRevision.current && quote.currency === form.currency;
   const canSend = Boolean(quoteCurrent && quote.distanceKnown === true && quote.totalMinor != null && Number.isFinite(Number(quote.totalMinor)) && form.attested && form.originStationId && form.destStationId && form.recipientName.trim() && form.recipientUserId.trim() && !stationsLoading && !sectionErrors.stations);
   const mineActionDisabled = busy || mineLoading || sectionErrors.mine;
+  const deskQuery = deskCode.trim().toUpperCase();
+  const showDesk = deskCode || mine.some(s => s.roles?.includes('dest_station'));
+  const referenceAvailable = mineLoaded && stationsLoaded && !mineLoading && !stationsLoading && !sectionErrors.mine && !sectionErrors.stations;
+  const references = new Map(mine.map(s => [s.id, referenceAvailable ? stationReference(s, stations) : null]));
+  const records = deskQuery ? mine.filter(s => s.roles?.includes('dest_station')
+    && references.get(s.id)?.code === deskQuery) : mine;
   const driverActionDisabled = busy || offerLoading || !['registered','required'].includes(offerState);
   const bondTargetValid = bond.amount.trim() !== '' && Number.isFinite(Number(bond.amount)) && Number(bond.amount) >= 0 && CURRENCIES.includes(bond.currency);
   const statusTone = status => status === 'delivered' ? 'ok' : ['cancelled','lost','exception','returned'].includes(status) ? 'error' : ['created','dropped_off','at_dest_station'].includes(status) ? 'pending' : 'info';
@@ -195,6 +245,7 @@ function ParcelWorkspace() {
           onChange={(e) => setAssisted(e.target.checked)} />
         {' '}{t('oxsteedParcels.assisted')}
       </label>
+      {assisted && voiceMissing && <p role="status">{t('oxsteedParcels.voiceNoCreole')}</p>}
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
 
@@ -361,6 +412,23 @@ function ParcelWorkspace() {
 
       <section className="verify-card logistics-panel" id="parcel-mine">
         <h2 className="logistics-section">{t('oxsteedParcels.mineTitle')}</h2>
+        {showDesk && (
+          <div className="verify-form dpx-station-lookup" data-track-private>
+            <label>{t('oxsteedParcels.deskLookup')}
+              <input type="search" autoComplete="off" dir="ltr" value={deskCode} maxLength={32}
+                onChange={e => setDeskCode(e.target.value)} aria-describedby="parcel-desk-help" />
+            </label>
+            <p className="logistics-muted" id="parcel-desk-help">{t('oxsteedParcels.deskHelp')}</p>
+            <div className="verify-actions">
+              <button type="button" disabled={busy || mineLoading || stationsLoading}
+                onClick={() => Promise.all([loadMine(), loadStations()])}>{t('common.refresh')}</button>
+              {deskCode && <button type="button" onClick={() => setDeskCode('')}>{t('oxsteedParcels.clearLookup')}</button>}
+            </div>
+            {deskQuery && referenceAvailable && records.length === 0 && (
+              <p role="status">{t('oxsteedParcels.deskNoMatch')}</p>
+            )}
+          </div>
+        )}
         <label>{t('oxsteedParcels.exceptionNote')}
           <input value={exceptionNote}
             onChange={(e) => setExceptionNote(e.target.value)} /></label>
@@ -368,7 +436,7 @@ function ParcelWorkspace() {
         {mineLoading && <p role="status">{t('common.loading')}</p>}
         {!mineLoading && mineLoaded && mine.length === 0 && !sectionErrors.mine && <p>{t('oxsteedParcels.mineEmpty')}</p>}
         <ul className="verify-list">
-          {mine.map((s) => (
+          {records.map((s) => (
             <li key={s.id} className="dpx-parcel-record">
               <div className="dpx-parcel-record-summary"><strong><bdi>{s.tracking_code}</bdi></strong> <span className="logistics-status" data-tone={statusTone(s.status)}>{t(`oxsteedParcels.status_${s.status}`)}</span>
                 {s.total_minor != null && (<>{' '}· {money(s.total_minor, s.currency)}</>)}
@@ -385,6 +453,17 @@ function ParcelWorkspace() {
                   <> · {t('oxsteedParcels.storageDue', {
                     fee: money(s.storage_fee_due_minor, s.currency) })}</>)}
               </div>
+              {references.get(s.id) && (
+                <div className="dpx-station-reference" data-track-private>
+                  <span>{t('oxsteedParcels.destStation')} · <bdi>{references.get(s.id).location}</bdi></span>
+                  <p className="logistics-muted">{t('oxsteedParcels.referenceHelp')}</p>
+                  <button type="button" className="logistics-button logistics-button--secondary" disabled={busy}
+                    onClick={() => {
+                      try { printStationReference(references.get(s.id), t, i18n); }
+                      catch { setError(t('oxsteedParcels.printUnavailable')); }
+                    }}>{t('oxsteedParcels.printReference')}</button>
+                </div>
+              )}
               <span className="verify-actions dpx-parcel-record-actions">
                 {(() => {
                   const roles = s.roles || [];

@@ -11,6 +11,8 @@ import {
   useNavigationType,
 } from 'react-router-dom';
 
+import { clinicTelemetryPrivate, clinicPrivateTransport, clinicReference, registerClinicRecordingStop } from './utils/clinicPrivacy.mjs';
+
 const dsn = import.meta.env.VITE_SENTRY_DSN;
 
 // H8c: scrub sensitive query params (auth/impersonation/reset tokens) from
@@ -41,6 +43,7 @@ function scrubUrl(raw) {
 }
 
 function scrubEvent(event) {
+  if (clinicTelemetryPrivate() || clinicReference(event?.request?.url) || clinicReference(event?.transaction)) return null;
   try {
     // FRONTEND-1D: Axios 400s are client validation failures (bad login
     // input, unchecked terms, etc.) — expected user behavior, not app
@@ -78,8 +81,21 @@ if (!dsn) {
     tracePropagationTargets.push(apiBase);
   }
 
+  const clinicInitial = clinicTelemetryPrivate();
+  const replay = clinicInitial ? null : Sentry.replayIntegration({
+    maskAllText: true, maskAllInputs: true, blockAllMedia: true,
+    block: ['[data-track-private]'],
+    networkCaptureBodies: false,
+    networkDetailDenyUrls: [/\/api\/clinic(?:\/|$)/i],
+    beforeAddRecordingEvent: event => clinicTelemetryPrivate() ? null : event,
+    beforeErrorSampling: () => !clinicTelemetryPrivate(),
+  });
+  // This callback is installed before React mounts; the route gate waits
+  // for stop() and cannot expose any clinic data if it fails.
+  registerClinicRecordingStop(() => replay ? replay.stop() : undefined);
   Sentry.init({
     dsn,
+    transport: options => clinicPrivateTransport(Sentry.makeFetchTransport(options)),
     environment: import.meta.env.MODE,
     release: import.meta.env.VITE_SENTRY_RELEASE || import.meta.env.VITE_APP_VERSION || undefined,
 
@@ -95,10 +111,7 @@ if (!dsn) {
         createRoutesFromChildren,
         matchRoutes,
       }),
-      Sentry.replayIntegration({
-        maskAllText: true,
-        blockAllMedia: true,
-      }),
+      ...(replay ? [replay] : []),
     ],
 
     tracesSampleRate: import.meta.env.PROD ? 0.2 : 1.0,
@@ -107,8 +120,12 @@ if (!dsn) {
     // H8c: redact tokens from captured URLs (impersonation ?token=, reset
     // links, OTP codes) before they leave the browser.
     beforeSend: scrubEvent,
+    beforeSendTransaction: scrubEvent,
+    beforeBreadcrumb: breadcrumb => clinicTelemetryPrivate()
+      || clinicReference(breadcrumb?.data?.url) || clinicReference(breadcrumb?.data?.to)
+      || clinicReference(breadcrumb?.data?.from) ? null : breadcrumb,
 
-    replaysSessionSampleRate: 0.1,
-    replaysOnErrorSampleRate: 1.0,
+    replaysSessionSampleRate: clinicInitial ? 0 : 0.1,
+    replaysOnErrorSampleRate: clinicInitial ? 0 : 1.0,
   });
 }

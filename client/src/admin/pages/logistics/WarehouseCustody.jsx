@@ -4,6 +4,7 @@ import { Counts, Floor, Notices, Rules } from './WarehouseFloor';
 import WarehouseOutbound from './WarehouseOutbound';
 import JsBarcode from 'jsbarcode';
 import axios from '../../../api/axios';
+import { readAssignments, readReceivingSetup } from './warehouseReadiness';
 import { useFulfillmentRead } from '../../../components/logistics/fulfillmentReads';
 import { Notice, ReadState } from './FulfillmentAdminShared';
 import { Catalog, Field, Inspection, Locations, pathOf, Receiving, skuLabel, useWarehouseText } from './WarehouseCustodyForms';
@@ -13,11 +14,6 @@ const api='/logistics/warehouse-custody';
 const errors=['invalid','quantity','combination','conflict','duplicate','duplicate_line','tracking','expired','changed','policy','scope','pending'];
 const floorErrors={manifest:'manifestError',scan:'scanError',review:'independent',asn:'asnMismatch',temperature:'tempError',frozen:'frozen',
   destination:'noBin',unavailable:'unavailable',permission:'permission'};
-const loadAssignments=async()=>{
-  const result=(await axios.get(api)).data?.data;
-  if(!Array.isArray(result))throw Error('Invalid assignments');
-  return result;
-};
 function Label({code}){
   const ref=useRef(null);
   useEffect(()=>{
@@ -205,30 +201,66 @@ function Desk({custodyId,locked,setLocked}){
   </>;
 }
 
-function SelectDesk({scope}){
+function PendingSetup({retry}){
   const tx=useWarehouseText();
-  const [custody,setCustody]=useState('');
-  const [locked,setLocked]=useState(false);
-  const assignments=useFulfillmentRead(scope,loadAssignments);
-  const choices=assignments.data?.map(s=>({id:s.id,label:[s.warehouse_code,s.operator_name,
-    s.owner_kind==='merchant'?s.business_name+' · '+s.business_id:tx('house')].join(' / ')}))||[];
-  return <ReadState read={assignments}>
-    {!choices.length?<p>{tx('unassigned')}</p>:<>
-      <Field name="assignment" choices={choices} disabled={locked} value={custody} onChange={e=>setCustody(e.target.value)}/>
-      {custody&&<>
-        <strong className="wms-scope"><bdi>{choices.find(c=>c.id===custody)?.label}</bdi></strong>
-        <Desk key={custody} custodyId={custody} locked={locked} setLocked={setLocked}/>
-      </>}
+  return <div className="lx-admin-stack wms-pending" role="status">
+    <p>{tx('runtimePending')}</p>
+    <button className="lx-btn-secondary" type="button" onClick={retry} data-track-private>{tx('refresh')}</button>
+  </div>;
+}
+function AssignmentDesk({selected,viewerId,locked,setLocked}){
+  const tx=useWarehouseText();
+  const load=useCallback(()=>readReceivingSetup(axios,selected,viewerId),[selected,viewerId]);
+  const setup=useFulfillmentRead(JSON.stringify([viewerId,selected.id]),load);
+  const result=setup.data;
+  return <ReadState read={setup}>
+    {result?.status==='pending'?<PendingSetup retry={setup.refresh}/>:result?.status==='available'&&<>
+      <section className="lx-card lx-admin-stack wms-readiness" aria-label={tx('setupStatus')}>
+        <h3>{tx('setupStatus')}</h3>
+        <p>{tx('setupReadOnly')}</p>
+        <dl className="wms-counts">
+          <div><dt>{tx('setupPolicyVersion')}</dt><dd>{result.data.policyVersion===null?tx('setupNotConfigured'):<bdi>{result.data.policyVersion}</bdi>}</dd></div>
+          <div><dt>{tx('setupReceivingBins')}</dt><dd><bdi>{result.data.receivingBins}</bdi></dd></div>
+          <div><dt>{tx('setupOpenNotices')}</dt><dd><bdi>{result.data.openNotices}</bdi></dd></div>
+        </dl>
+        {(result.data.policyVersion===null||result.data.receivingBins===0)&&<p role="status">{tx('setupIncomplete')}</p>}
+      </section>
+      <Desk key={selected.id} custodyId={selected.id} locked={locked} setLocked={setLocked}/>
     </>}
   </ReadState>;
 }
-export default function WarehouseCustody({scope}){
+function SelectDesk({scope,viewerId}){
+  const tx=useWarehouseText();
+  const [custody,setCustody]=useState('');
+  const [locked,setLocked]=useState(false);
+  const load=useCallback(()=>readAssignments(axios,viewerId),[viewerId]);
+  const assignments=useFulfillmentRead(scope,load);
+  const result=assignments.data;
+  const rows=result?.status==='available'?result.data:[];
+  const choices=rows.map(s=>({id:s.id,label:[s.warehouse_code,s.operator_name,
+    s.owner_kind==='merchant'?s.business_name+' · '+s.business_id:tx('house')].join(' / ')}));
+  const selected=rows.find(r=>r.id===custody);
+  return <ReadState read={assignments}>
+    {result?.status==='pending'?<PendingSetup retry={assignments.refresh}/>:
+      result?.status==='available'&&(!choices.length?<div className="lx-admin-stack">
+        <p>{tx('unassigned')}</p>
+        <button className="lx-btn-secondary" type="button" onClick={assignments.refresh} data-track-private>{tx('refresh')}</button>
+      </div>:<>
+        <Field name="assignment" choices={choices} disabled={locked} value={selected?custody:''} onChange={e=>setCustody(e.target.value)}/>
+        {selected&&<>
+          <strong className="wms-scope"><bdi>{choices.find(c=>c.id===selected.id)?.label}</bdi></strong>
+          <AssignmentDesk key={selected.id} selected={selected} viewerId={viewerId} locked={locked} setLocked={setLocked}/>
+        </>}
+      </>)}
+  </ReadState>;
+}
+export default function WarehouseCustody({scope,viewerId}){
   const tx=useWarehouseText();
   const [open,setOpen]=useState(false);
   return <section className="lx-card lx-admin-section wms" data-track-private>
     <div className="lx-admin-section-head"><div><h2>{tx('title')}</h2><p className="lx-t-muted">{tx('subtitle')}</p></div>
       {!open&&<button className="lx-btn-primary" type="button" onClick={()=>setOpen(true)} data-track-private>{tx('open')}</button>}
     </div>
-    {open&&<SelectDesk scope={scope}/>}
+    {open&&<SelectDesk scope={scope} viewerId={viewerId}/>}
   </section>;
 }

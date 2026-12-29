@@ -48,8 +48,19 @@ function stripQuery(url) {
   return cut === -1 ? value : value.slice(0, cut);
 }
 
+function isClinicTelemetryPath(value) {
+  if (typeof value !== 'string') return false;
+  // Accept raw request paths, absolute URLs and method-prefixed spans.
+  const candidate = value.replace(/^[A-Z]+\s+/, '');
+  try {
+    const parsed = new URL(candidate, 'https://oxsteed.invalid');
+    return /^\/(?:api\/)?clinic(?:\/|$)/i.test(decodeURIComponent(parsed.pathname));
+  } catch { return false; }
+}
+
 function redactPath(path) {
   let out = stripQuery(path);
+  if (isClinicTelemetryPath(out)) return /^\/api\//i.test(out) ? '/api/clinic/:redacted' : '/clinic/:redacted';
   const consulting = out.match(CONSULTING_FEEDBACK);
   if (consulting) out = `${consulting[1]}${REDACTED}/${REDACTED}${consulting[4]}`;
   for (const pattern of CAPABILITY_ROUTES) {
@@ -66,4 +77,4 @@ function redactUrlForTelemetry(url) {
   return origin + redactPath(value.slice(origin.length));
 }
 
-module.exports = { REDACTED, redactPath, redactUrlForTelemetry, looksLikeSecret };
+module.exports = { REDACTED, redactPath, redactUrlForTelemetry, looksLikeSecret, isClinicTelemetryPath };

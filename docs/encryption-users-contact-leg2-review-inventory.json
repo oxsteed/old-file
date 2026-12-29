@@ -1394,7 +1394,17 @@
     "contactHint": false,
     "wildcardHint": false
   },
+  "scripts/rehearseUserContactMissingPairRepairPglite.cjs": {
+    "status": "writer-or-audit-only",
+    "contactHint": true,
+    "wildcardHint": true
+  },
   "scripts/rehearseUserContactReadinessPglite.cjs": {
+    "status": "writer-or-audit-only",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "scripts/user-contact-missing-pair-proof.test.cjs": {
     "status": "writer-or-audit-only",
     "contactHint": true,
     "wildcardHint": false
@@ -1409,15 +1419,15 @@
     "contactHint": false,
     "wildcardHint": true
   },
-  "security/bearerTokens.js": {
-    "status": "not-contact-reader",
-    "contactHint": true,
-    "wildcardHint": false
-  },
   "security/backgroundCandidateSuccessor.js": {
     "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": true
+  },
+  "security/bearerTokens.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": false
   },
   "security/businessEinSuccessor.js": {
     "status": "not-contact-reader",
@@ -2005,6 +2015,11 @@
     "wildcardHint": true
   },
   "services/chargebackEvidenceService.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/clinicService.js": {
     "status": "staged",
     "contactHint": true,
     "wildcardHint": true
@@ -2874,6 +2889,11 @@
     "contactHint": true,
     "wildcardHint": true
   },
+  "services/userContactMissingPairRepair.js": {
+    "status": "writer-or-audit-only",
+    "contactHint": true,
+    "wildcardHint": true
+  },
   "services/userContactReadiness.js": {
     "status": "writer-or-audit-only",
     "contactHint": true,
@@ -2912,6 +2932,31 @@
   "services/websocketService.js": {
     "status": "staged",
     "contactHint": true,
+    "wildcardHint": false
+  },
+  "staging/staffed-station/continuityChecks.cjs": {
+    "status": "writer-or-audit-only",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "staging/staffed-station/desk.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "staging/staffed-station/desk.test.cjs": {
+    "status": "writer-or-audit-only",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "staging/wms/capacityCanonicalEvidence.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "staging/wms/fundedOrderCustodyEvidence.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
     "wildcardHint": false
   },
   "utils/disputeView.js": {

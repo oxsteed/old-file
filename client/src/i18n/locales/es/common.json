@@ -3595,7 +3595,19 @@
       "oversize": "Sobredimensionado",
       "remove": "Quitar",
       "add": "Añadir",
-      "publish": "Publicar horario"
+      "publish": "Publicar horario",
+      "floorEnter": "Pantalla de muelles",
+      "floorExit": "Volver al calendario de muelles",
+      "floorTitle": "Programa de muelles de hoy",
+      "floorReadOnly": "Solo lectura · Esta asignación",
+      "floorAsOf": "Observado a las",
+      "floorHint": "Solo franjas reservadas. Una columna vacía no significa que un muelle esté disponible; no se muestran otras asignaciones ni la actividad física.",
+      "floorEmpty": "No hay citas visibles para esta asignación.",
+      "floor_upcoming": "Franja próxima",
+      "floor_reserved": "Franja reservada ahora",
+      "floor_elapsed": "Franja programada finalizada",
+      "floorRefreshHint": "Se actualiza cada 30 segundos después de cada respuesta.",
+      "floorMetricsUnavailable": "La llegada real, el tiempo de permanencia y la puntualidad no están disponibles hasta que se registre la entrada."
     },
     "wmsClient": {
       "title": "Almacenamiento de clientes",
@@ -3632,6 +3644,14 @@
       "on_hand_lpn_day": "Contenedores al cierre del día (UTC)"
     },
     "custody": {
+      "runtimePending": "El servicio de almacén aún no está disponible. Solicita a tu administrador que verifique su configuración y vuelve a intentarlo.",
+      "setupStatus": "Configuración de recepción en la última consulta autorizada",
+      "setupReadOnly": "Estos son datos de configuración, no permisos para recibir, liberar ni enviar existencias físicas.",
+      "setupPolicyVersion": "Versión del procedimiento",
+      "setupNotConfigured": "Sin configurar",
+      "setupReceivingBins": "Ubicaciones de recepción configuradas",
+      "setupOpenNotices": "Avisos de recepción abiertos",
+      "setupIncomplete": "La configuración de recepción está incompleta. Las herramientas de configuración autorizadas siguen disponibles.",
       "title": "Custodia de almacén",
       "subtitle": "Solo almacenamiento físico. Las compras y los paquetes mantienen sus propios procesos.",
       "open": "Abrir inventario",
@@ -8750,6 +8770,15 @@
     }
   },
   "oxsteedParcels": {
+    "voiceNoCreole": "Este dispositivo no tiene una voz en criollo haitiano. Las instrucciones escritas siguen en pantalla.",
+    "referenceTitle": "Ficha de seguimiento de OxSteed Station",
+    "printReference": "Imprimir ficha de seguimiento",
+    "referenceHelp": "Esta ficha sirve para localizar el paquete. No autoriza su recogida. El destinatario debe iniciar sesión en un dispositivo de confianza y obtener un código de recogida aparte.",
+    "printUnavailable": "No se puede imprimir. Anota el número de seguimiento y la estación de recogida.",
+    "deskLookup": "Buscar un paquete por código de seguimiento",
+    "deskHelp": "Introduce el código completo. La búsqueda se limita a tus 100 envíos más recientes recibidos en tus estaciones que figuran en el directorio activo (hasta 200 estaciones). Que no haya resultados no significa que el paquete no esté allí. Verifica el código privado de recogida en línea antes de entregar el paquete.",
+    "deskNoMatch": "No hay coincidencias en la lista reciente de estaciones. Actualiza la lista o revisa el código de seguimiento.",
+    "clearLookup": "Borrar búsqueda",
     "adminDisable": "Desactivar",
     "adminEnable": "Activar",
     "adminSwitches": "Controles de servicio",

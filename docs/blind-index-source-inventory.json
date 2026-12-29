@@ -1180,6 +1180,14 @@
         "email_blind_index"
       ]
     },
+    "scripts/atomic-bootstrap-wrap-owner.test.cjs": {
+      "imports": [],
+      "env": [
+        "OXSTEED_BLIND_INDEX_KEY"
+      ],
+      "calls": {},
+      "columns": []
+    },
     "scripts/background-check-sql-check.cjs": {
       "imports": [
         "backgroundCheckBackfill",
@@ -1204,6 +1212,32 @@
       "calls": {},
       "columns": []
     },
+    "scripts/bootstrap-keyring-continuity.test.cjs": {
+      "imports": [
+        "blindIndex"
+      ],
+      "env": [
+        "OXSTEED_BLIND_INDEX_KEY"
+      ],
+      "calls": {
+        "blindIndex": 4,
+        "messageWordBlindIndexes": 2
+      },
+      "columns": []
+    },
+    "scripts/bootstrapKeyringContinuity.js": {
+      "imports": [
+        "blindIndex"
+      ],
+      "env": [
+        "OXSTEED_BLIND_INDEX_KEY"
+      ],
+      "calls": {
+        "blindIndex": 2,
+        "messageWordBlindIndexes": 2
+      },
+      "columns": []
+    },
     "scripts/business-ein-coverage-sql-check.cjs": {
       "imports": [
         "businessEin",
@@ -1226,6 +1260,68 @@
       "env": [],
       "calls": {},
       "columns": []
+    },
+    "scripts/clinic-billing-pharmacy-integrity-owner-native.cjs": {
+      "imports": [],
+      "env": [
+        "OXSTEED_BLIND_INDEX_KEY"
+      ],
+      "calls": {},
+      "columns": []
+    },
+    "scripts/clinicAuthorizationScope.test.cjs": {
+      "imports": [],
+      "env": [
+        "OXSTEED_BLIND_INDEX_KEY"
+      ],
+      "calls": {},
+      "columns": []
+    },
+    "scripts/offline-snapshot-key-continuity.test.cjs": {
+      "imports": [
+        "contactFields"
+      ],
+      "env": [
+        "OXSTEED_BLIND_INDEX_KEY"
+      ],
+      "calls": {
+        "userContactColumns": 1
+      },
+      "columns": [
+        "email_blind_index",
+        "phone_blind_index"
+      ]
+    },
+    "scripts/offlineSnapshotKeyContinuity.cjs": {
+      "imports": [
+        "blindIndex",
+        "contactFields"
+      ],
+      "env": [
+        "OXSTEED_BLIND_INDEX_KEY"
+      ],
+      "calls": {
+        "blindIndex": 2
+      },
+      "columns": [
+        "email_blind_index",
+        "phone_blind_index"
+      ]
+    },
+    "scripts/rehearseUserContactMissingPairRepairPglite.cjs": {
+      "imports": [
+        "contactFields"
+      ],
+      "env": [
+        "OXSTEED_BLIND_INDEX_KEY"
+      ],
+      "calls": {
+        "userContactColumns": 4
+      },
+      "columns": [
+        "email_blind_index",
+        "phone_blind_index"
+      ]
     },
     "scripts/rehearseUserContactReadinessPglite.cjs": {
       "imports": [],
@@ -1261,6 +1357,21 @@
       "env": [],
       "calls": {},
       "columns": []
+    },
+    "scripts/user-contact-missing-pair-proof.test.cjs": {
+      "imports": [
+        "contactFields"
+      ],
+      "env": [
+        "OXSTEED_BLIND_INDEX_KEY"
+      ],
+      "calls": {
+        "userContactColumns": 2
+      },
+      "columns": [
+        "email_blind_index",
+        "phone_blind_index"
+      ]
     },
     "scripts/vehicle-plate-coverage-sql-check.cjs": {
       "imports": [
@@ -1912,6 +2023,19 @@
       "calls": {},
       "columns": []
     },
+    "services/clinicService.js": {
+      "imports": [
+        "blindIndex"
+      ],
+      "env": [],
+      "calls": {
+        "blindIndex": 5
+      },
+      "columns": [
+        "email_blind_index",
+        "phone_blind_index"
+      ]
+    },
     "services/complianceCaseService.js": {
       "imports": [
         "userContactRead"
@@ -2463,6 +2587,25 @@
       "env": [],
       "calls": {},
       "columns": []
+    },
+    "services/userContactMissingPairRepair.js": {
+      "imports": [
+        "blindIndex",
+        "contactFields"
+      ],
+      "env": [
+        "OXSTEED_BLIND_INDEX_KEY",
+        "OXSTEED_BLIND_INDEX_NEXT_GENERATION_ID",
+        "OXSTEED_BLIND_INDEX_NEXT_KEY"
+      ],
+      "calls": {
+        "blindIndex": 4,
+        "userContactColumns": 1
+      },
+      "columns": [
+        "email_blind_index",
+        "phone_blind_index"
+      ]
     },
     "services/userContactReadiness.js": {
       "imports": [

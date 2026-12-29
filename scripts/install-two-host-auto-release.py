@@ -4,7 +4,7 @@ import hashlib, json, os, pathlib, plistlib, re, shutil, shlex, subprocess, sys,
 HOME=pathlib.Path.home()
 BASE=HOME/".local/share/oxsteed-two-host-release"
 LABEL="com.oxsteed.two-host-release"
-FILES=("two-host-auto-release.cjs","two-host-release-plan.cjs","two-host-release-coordinator.cjs","two-host-release-receipt.cjs","coolify-two-host-history.cjs","build-two-host-history-image.cjs","verify-web-release.cjs","verify-container-shutdown.cjs","two-host-build-adapter.py","two-host-cloud-build.py","two-host-registry-push.sh","two-host-schema-preflight.py","two-host-backup-adapter.py","two-host-cloud-runtime.py","two-host-mac-runtime.py")
+FILES=("two-host-auto-release.cjs","two-host-release-plan.cjs","two-host-release-coordinator.cjs","two-host-release-receipt.cjs","coolify-two-host-history.cjs","build-two-host-history-image.cjs","verify-web-release.cjs","verify-container-shutdown.cjs","two-host-build-adapter.py","two-host-archive-receiver.py","two-host-cloud-build.py","two-host-registry-push.sh","two-host-schema-preflight.py","two-host-backup-adapter.py","two-host-cloud-runtime.py","two-host-mac-runtime.py")
 def command(args,timeout=120):
     return subprocess.check_output(args,stderr=subprocess.DEVNULL,timeout=timeout)
 def hashfile(p):return hashlib.sha256(p.read_bytes()).hexdigest()

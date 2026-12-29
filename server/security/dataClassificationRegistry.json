@@ -9,21 +9,21 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1775,
-   "columns": 21331,
-   "jsonbColumns": 553,
+   "tables": 1795,
+   "columns": 21578,
+   "jsonbColumns": 554,
    "byClass": {
-    "O1": 15300,
+    "O1": 15527,
     "S1": 342,
-    "S3": 4508,
-    "S2": 1181
+    "S3": 4512,
+    "S2": 1197
    },
    "byProtection": {
-    "plaintext-justified": 15300,
-    "encrypted": 137,
+    "plaintext-justified": 15527,
+    "encrypted": 150,
     "plaintext-debt": 5613,
-    "hashed": 278,
-    "never-stored": 3
+    "hashed": 280,
+    "never-stored": 8
    }
   }
  },
@@ -29589,6 +29589,1285 @@
     "O1",
     "plaintext-justified",
     "Workflow status/enum needed for state machines and filtering; not user content."
+   ]
+  },
+  "public.clinic_access_log": {
+   "action": [
+    "O1",
+    "plaintext-justified",
+    "Fixed operational audit action labels, including distinct chart identity/clinical/history, lab result, prescription and reminder reads; no clinical content."
+   ],
+   "actor_role": [
+    "O1",
+    "plaintext-justified",
+    "The clinic role the staff member held when they opened the chart; one of the closed clinic role set."
+   ],
+   "actor_user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "clinic_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "patient_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.clinic_appointments": {
+   "appointment_date": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "appointment_time": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "arrived_visit_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "clinic_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "created_by_user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "deleted_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "patient_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "reason_encrypted": [
+    "S2",
+    "encrypted",
+    "v2 envelope (purpose identity): appointment reason for visit JSON; no plaintext copy exists."
+   ],
+   "status": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "updated_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ]
+  },
+  "public.clinic_daily_counters": {
+   "clinic_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "counter_date": [
+    "O1",
+    "plaintext-justified",
+    "Clinic local calendar date for the daily queue counter."
+   ],
+   "last_token": [
+    "O1",
+    "plaintext-justified",
+    "Last queue token issued that day; aggregate counter, not user content."
+   ]
+  },
+  "public.clinic_dispense_allocations": {
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "dispense_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "lot_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "quantity": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ]
+  },
+  "public.clinic_dispenses": {
+   "clinic_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "dispensed_by_user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "operation_id": [
+    "O1",
+    "plaintext-justified",
+    "Opaque caller UUID required for new dispense, unique per clinic; binds retry to existing actor, prescription and quantity, not a credential. Historical NULL retained."
+   ],
+   "patient_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "prescription_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "quantity": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "status": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "updated_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "void_reason": [
+    "O1",
+    "plaintext-justified",
+    "Staff-entered reason for voiding a dispense (for example wrong medication pulled); operational audit text about the stock action, contains no clinical notes by design."
+   ],
+   "voided_by_user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.clinic_invoice_lines": {
+   "clinic_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "description": [
+    "O1",
+    "plaintext-justified",
+    "Bill line description: a service name or a medication name and strength copied from the catalog; operational billing text, not clinical notes."
+   ],
+   "dispense_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "invoice_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "lab_order_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "line_total": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "line_type": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "medication_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "quantity": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "unit_amount": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ]
+  },
+  "public.clinic_invoices": {
+   "amount_paid": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "clinic_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "created_by_user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "currency": [
+    "O1",
+    "plaintext-justified",
+    "Currency/locale/country code needed for formatting and jurisdiction rules."
+   ],
+   "deleted_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "discount_amount": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "discount_percent": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "discount_reason": [
+    "O1",
+    "plaintext-justified",
+    "Staff-entered reason for a waiver or sliding-scale discount (for example indigent care); operational audit text about the money decision."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "invoice_number": [
+    "O1",
+    "plaintext-justified",
+    "Per-clinic sequential invoice number (INV-00001) printed on the patient bill; identifies the document inside one clinic only."
+   ],
+   "patient_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "status": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "subtotal": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "total": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "updated_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "visit_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "void_reason": [
+    "O1",
+    "plaintext-justified",
+    "Staff-entered reason for voiding an invoice; operational audit text about the money record."
+   ]
+  },
+  "public.clinic_lab_orders": {
+   "clinic_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "collected_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "collected_by_user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "deleted_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "lab_test_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "ordered_by_user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "patient_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "result_flag_encrypted": [
+    "S2",
+    "encrypted",
+    "v2 envelope (identity): validated closed clinical flag including positive/negative; authenticated to exact lab order ID and column, no plaintext copy."
+   ],
+   "result_notes_encrypted": [
+    "S2",
+    "encrypted",
+    "v2 envelope (purpose identity): free-text result interpretation notes JSON; no plaintext copy exists."
+   ],
+   "result_value_encrypted": [
+    "S2",
+    "encrypted",
+    "v2 envelope (identity): clinical value including coded or numeric result; authenticated to exact lab order ID and column, no plaintext copy."
+   ],
+   "resulted_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "resulted_by_user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "sample_code": [
+    "O1",
+    "plaintext-justified",
+    "Per-clinic sequential sample code (LAB-00001) printed on the sample label; identifies the sample inside one clinic only."
+   ],
+   "status": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "updated_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "visit_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.clinic_lab_result_amendments": {
+   "amended_by_user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "clinic_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "lab_order_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "previous_flag_encrypted": [
+    "S2",
+    "encrypted",
+    "v2 envelope (identity): superseded clinical flag, re-encrypted to this amendment ID and column with parent and revision authenticated in payload, no plaintext copy."
+   ],
+   "previous_notes_encrypted": [
+    "S2",
+    "encrypted",
+    "v2 envelope (identity): superseded interpretation notes re-encrypted to this amendment ID/table/column with parent and revision authenticated in payload, never copied from the order envelope."
+   ],
+   "previous_value_encrypted": [
+    "S2",
+    "encrypted",
+    "v2 envelope (identity): superseded result value, re-encrypted to this amendment ID and column with parent and revision authenticated in payload, no plaintext copy."
+   ],
+   "reason_encrypted": [
+    "S2",
+    "encrypted",
+    "v2 envelope (identity): staff-entered correction reason may contain clinical information; authenticated to this amendment ID and column with parent and revision authenticated in payload, no plaintext copy."
+   ],
+   "revision": [
+    "O1",
+    "plaintext-justified",
+    "Monotonic correction sequence scoped to the lab order; operational chronology only, no clinical content."
+   ]
+  },
+  "public.clinic_lab_tests": {
+   "clinic_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "code": [
+    "O1",
+    "plaintext-justified",
+    "Short lab test code printed on sample labels and result sheets; product data."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "created_by_user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "deleted_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "is_active": [
+    "O1",
+    "plaintext-justified",
+    "Boolean operational flag needed for workflow gating."
+   ],
+   "name": [
+    "O1",
+    "plaintext-justified",
+    "Lab test catalog display name; product data, not a person."
+   ],
+   "price": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "price_currency": [
+    "O1",
+    "plaintext-justified",
+    "Currency/locale/country code needed for formatting and jurisdiction rules."
+   ],
+   "reference_range": [
+    "O1",
+    "plaintext-justified",
+    "Reference range text for the test, printed on result sheets; product data."
+   ],
+   "unit_label": [
+    "O1",
+    "plaintext-justified",
+    "Result unit label for the test (for example g/dL); product data."
+   ],
+   "updated_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ]
+  },
+  "public.clinic_medications": {
+   "clinic_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "created_by_user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "deleted_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "form": [
+    "O1",
+    "plaintext-justified",
+    "Closed medication form enum, check-constrained."
+   ],
+   "generic_name": [
+    "O1",
+    "plaintext-justified",
+    "Medication generic name in the clinic catalog; product data, not a person."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "is_active": [
+    "O1",
+    "plaintext-justified",
+    "Boolean operational flag needed for workflow gating."
+   ],
+   "name": [
+    "O1",
+    "plaintext-justified",
+    "Medication catalog display name for the clinic pharmacy; product data, not a person."
+   ],
+   "reorder_threshold": [
+    "O1",
+    "plaintext-justified",
+    "Aggregate counter needed for limits and reporting; not user content."
+   ],
+   "sale_currency": [
+    "O1",
+    "plaintext-justified",
+    "Currency/locale/country code needed for formatting and jurisdiction rules."
+   ],
+   "sale_price": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "strength": [
+    "O1",
+    "plaintext-justified",
+    "Medication strength label (for example 500mg) in the clinic catalog; product data."
+   ],
+   "unit_label": [
+    "O1",
+    "plaintext-justified",
+    "Dispensing unit label (tablet, ml, vial) for stock counts; product data."
+   ],
+   "updated_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ]
+  },
+  "public.clinic_patients": {
+   "age_years": [
+    "S3",
+    "never-stored",
+    "Patient-linked approximate age is in the row-bound contact envelope; validated CHECK (age_years IS NULL) prevents plaintext storage."
+   ],
+   "blood_type": [
+    "S2",
+    "never-stored",
+    "Clinical blood type is in the row-bound clinical-only profile envelope; validated CHECK (blood_type IS NULL) prevents plaintext storage."
+   ],
+   "clinic_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "clinical_profile_encrypted": [
+    "S2",
+    "encrypted",
+    "v2 envelope (purpose identity): allergies, chronic conditions, standing notes and blood type JSON; legacy blood type column forced empty."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "created_by_user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "date_of_birth": [
+    "S3",
+    "never-stored",
+    "Birth date is in the row-bound contact envelope; validated CHECK (date_of_birth IS NULL) prevents plaintext storage."
+   ],
+   "deleted_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "identity_encrypted": [
+    "S2",
+    "encrypted",
+    "v2 envelope (purpose contact): patient names, phones, address, emergency contact, DOB, age and sex JSON; legacy structured columns forced to empty sentinels."
+   ],
+   "merged_into_patient_id": [
+    "O1",
+    "plaintext-justified",
+    "Surviving chart id recorded when a duplicate chart is merged into it; an internal record pointer with no patient content."
+   ],
+   "patient_code": [
+    "O1",
+    "plaintext-justified",
+    "Clinic-scoped human patient code (P-00001) printed on the patient card; identifies the record inside one clinic only."
+   ],
+   "phone_blind_index": [
+    "S3",
+    "hashed",
+    "HMAC blind index (contact-phone) of the patient primary phone for exact lookup; the number itself is never stored."
+   ],
+   "sex": [
+    "S2",
+    "never-stored",
+    "Patient-linked sex is carried in the authorized contact envelope; validated CHECK (sex=unknown) forces legacy column to an empty sentinel."
+   ],
+   "updated_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ]
+  },
+  "public.clinic_payments": {
+   "clinic_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "invoice_amount": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "invoice_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "operation_id": [
+    "O1",
+    "plaintext-justified",
+    "Opaque caller UUID required for new recorded cash payment, unique per clinic; retry only, never settlement evidence or credential. Historical NULL retained."
+   ],
+   "rate_used": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "received_by_user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "reference": [
+    "O1",
+    "plaintext-justified",
+    "Payment reference shown by the payer (the OxSteed Credit transaction reference); an opaque transaction identifier used for reconciliation matching, not a credential."
+   ],
+   "status": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "tender": [
+    "O1",
+    "plaintext-justified",
+    "Closed tender enum, check-constrained (cash HTG, cash USD, OxSteed Credit)."
+   ],
+   "tender_amount": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "tender_currency": [
+    "O1",
+    "plaintext-justified",
+    "Currency/locale/country code needed for formatting and jurisdiction rules."
+   ],
+   "updated_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "void_reason": [
+    "O1",
+    "plaintext-justified",
+    "Staff-entered reason for voiding a payment; operational audit text about the money record."
+   ],
+   "voided_by_user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.clinic_prescriptions": {
+   "clinic_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "deleted_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "instructions_encrypted": [
+    "S2",
+    "encrypted",
+    "v2 envelope (purpose identity): dosage, frequency, duration, and patient instructions JSON; no plaintext copy exists."
+   ],
+   "medication_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "patient_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "prescribed_by_user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "quantity_dispensed": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "quantity_prescribed": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "status": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "updated_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "visit_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.clinic_reminders": {
+   "appointment_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "channel": [
+    "O1",
+    "plaintext-justified",
+    "Closed contact channel enum, check-constrained (whatsapp, phone_call, in_person)."
+   ],
+   "clinic_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "created_by_user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "deleted_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "due_date": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "kind": [
+    "O1",
+    "plaintext-justified",
+    "Closed reminder kind enum, check-constrained (appointment, follow_up, medication, lab_result, custom)."
+   ],
+   "message_encrypted": [
+    "S2",
+    "encrypted",
+    "v2 envelope (purpose identity): reminder message JSON; no plaintext copy exists."
+   ],
+   "patient_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "sent_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "sent_by_user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "status": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "updated_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "visit_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.clinic_staff": {
+   "clinic_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "is_active": [
+    "O1",
+    "plaintext-justified",
+    "Boolean operational flag needed for workflow gating."
+   ],
+   "role": [
+    "O1",
+    "plaintext-justified",
+    "Closed clinic staff role enum, check-constrained; authorization data, not user content."
+   ],
+   "updated_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.clinic_stock_lots": {
+   "batch_number": [
+    "O1",
+    "plaintext-justified",
+    "Supplier batch/lot number printed on the medication packaging; needed for recalls and expiry control, not a person."
+   ],
+   "clinic_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "cost_currency": [
+    "O1",
+    "plaintext-justified",
+    "Closed HTG/USD code for the lot acquisition cost."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "deleted_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "expires_on": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "medication_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "quantity_on_hand": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "quantity_received": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "received_by_user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "unit_cost": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "updated_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ]
+  },
+  "public.clinic_stock_movements": {
+   "actor_user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "clinic_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "dispense_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "lot_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "medication_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "movement_type": [
+    "O1",
+    "plaintext-justified",
+    "Closed stock movement enum, check-constrained."
+   ],
+   "quantity_delta": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "reason": [
+    "O1",
+    "plaintext-justified",
+    "Staff-entered reason for a manual stock adjustment or waste entry; operational audit text about inventory, contains no patient data by design."
+   ]
+  },
+  "public.clinic_visits": {
+   "checked_in_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "checked_in_by_user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "clinic_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "clinician_user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "completed_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "deleted_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "encounter_encrypted": [
+    "S2",
+    "encrypted",
+    "v2 envelope (purpose identity): chief complaint, diagnosis, treatment notes and numeric vital measurements JSON; legacy vitals column forced empty."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "patient_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "queue_token": [
+    "O1",
+    "plaintext-justified",
+    "Daily walk-in queue token number; identifies the visit inside one clinic day only."
+   ],
+   "started_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "status": [
+    "O1",
+    "plaintext-justified",
+    "Closed visit status enum, check-constrained; drives the queue state machine."
+   ],
+   "updated_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "visit_date": [
+    "O1",
+    "plaintext-justified",
+    "Clinic local visit date needed for the daily queue and visit history."
+   ],
+   "visit_type": [
+    "O1",
+    "plaintext-justified",
+    "Closed visit-type enum, check-constrained."
+   ],
+   "vitals": [
+    "S2",
+    "never-stored",
+    "Patient-linked clinical vital measurements are sensitive even when numeric. Validated CHECK (vitals = empty JSON object) prevents raw values; all vitals stored in encounter_encrypted, legacy nonempty values block migration.",
+    {
+     "jsonb": true,
+     "keyPathStatus": "clinic-vitals-empty-sentinel"
+    }
+   ]
+  },
+  "public.clinics": {
+   "commune": [
+    "O1",
+    "plaintext-justified",
+    "Coarse facility geography (commune) needed for service-area display; not a person address."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "credit_usd_htg_rate": [
+    "O1",
+    "plaintext-justified",
+    "Clinic-configured HTG per USD rate used to accept OxSteed Credit against HTG invoices; snapshotted onto each payment."
+   ],
+   "default_currency": [
+    "O1",
+    "plaintext-justified",
+    "Closed HTG/USD billing currency code for the facility."
+   ],
+   "deleted_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "department": [
+    "O1",
+    "plaintext-justified",
+    "Coarse facility geography (department) needed for service-area display; not a person address."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "is_active": [
+    "O1",
+    "plaintext-justified",
+    "Boolean operational flag needed for workflow gating."
+   ],
+   "name": [
+    "O1",
+    "plaintext-justified",
+    "Clinic facility display name, public-by-design for the tenant workspace header; not a person."
+   ],
+   "next_invoice_seq": [
+    "O1",
+    "plaintext-justified",
+    "Aggregate counter needed for limits and reporting; not user content."
+   ],
+   "next_lab_seq": [
+    "O1",
+    "plaintext-justified",
+    "Aggregate counter needed for limits and reporting; not user content."
+   ],
+   "next_patient_seq": [
+    "O1",
+    "plaintext-justified",
+    "Per-clinic patient-code sequence counter; carries no user content."
+   ],
+   "owner_user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "phone_blind_index": [
+    "S3",
+    "hashed",
+    "HMAC blind index of the clinic facility phone for exact lookup; the number itself is never stored."
+   ],
+   "timezone": [
+    "O1",
+    "plaintext-justified",
+    "Facility IANA timezone driving the clinic local day and queue counters."
+   ],
+   "updated_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
    ]
   },
   "public.connect_accounts": {

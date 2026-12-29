@@ -132,6 +132,11 @@ const OVERRIDES = {
   'public.dock_templates.flow': ['O1','plaintext-justified','Closed inbound/outbound workflow enum.'],
   'public.dock_templates.needs': ['O1','plaintext-justified','Closed operational equipment requirement enum array.'],
   'public.dock_events.template': ['O1','plaintext-justified','Constrained template code, verified against plan/template composite foreign key.'],
+  'public.dock_operational_events.stage': ['O1','plaintext-justified','Closed staged door assignment, at-door, service-start, completion and departure event enum; not a driver identity.'],
+  'public.dock_yard_spots.code': ['O1','plaintext-justified','Constrained physical yard spot code, never a trailer or driver identifier.'],
+  'public.dock_yard_events.stage': ['O1','plaintext-justified','Closed yard spot assignment, parked observation and cleared observation enum.'],
+  'public.dock_driver_credentials.token_hash': ['S1','hashed','SHA-256 of 256-bit one-use opaque credential; no plaintext, no driver identity.'],
+  'public.dock_driver_credential_end.disposition': ['O1','plaintext-justified','Closed revocation, replacement and untrusted arrival request disposition.'],
   // WMS staged schema: field-specific operational identifiers and constrained
   // enums. No free-text notes or legacy merchant SKU copies. Direct labels must
   // identify products, locations or containers, never a person.
@@ -725,6 +730,95 @@ const OVERRIDES = {
   'public.le_settlement_lines.receipt_ref': ['O1', 'plaintext-justified', 'Operator cash-receipt reference needed to reconcile attested payout; carries no user content.'],
   'public.le_settlement_lines.attested_by': ['O1', 'plaintext-justified', 'Actor user foreign key needed for audit attribution; carries no user content.'],
   'public.le_settlement_lines.idempotency_key': ['O1', 'plaintext-justified', 'Service-generated deduplication key; carries no user content.'],
+  // Clinic module Phase 1 (goal_9dcda01bcd86): patient identity, contact,
+  // and clinical free text exist ONLY as envelope ciphertext plus HMAC
+  // blind indexes; the plaintext columns below are closed enums, dates,
+  // counters, and actor FKs. Zero new plaintext debt by design.
+  'public.clinics.name': ['O1', 'plaintext-justified', 'Clinic facility display name, public-by-design for the tenant workspace header; not a person.'],
+  'public.clinics.commune': ['O1', 'plaintext-justified', 'Coarse facility geography (commune) needed for service-area display; not a person address.'],
+  'public.clinics.department': ['O1', 'plaintext-justified', 'Coarse facility geography (department) needed for service-area display; not a person address.'],
+  'public.clinics.phone_blind_index': ['S3', 'hashed', 'HMAC blind index of the clinic facility phone for exact lookup; the number itself is never stored.'],
+  'public.clinics.default_currency': ['O1', 'plaintext-justified', 'Closed HTG/USD billing currency code for the facility.'],
+  'public.clinics.timezone': ['O1', 'plaintext-justified', 'Facility IANA timezone driving the clinic local day and queue counters.'],
+  'public.clinics.next_patient_seq': ['O1', 'plaintext-justified', 'Per-clinic patient-code sequence counter; carries no user content.'],
+  'public.clinic_staff.role': ['O1', 'plaintext-justified', 'Closed clinic staff role enum, check-constrained; authorization data, not user content.'],
+  'public.clinic_patients.patient_code': ['O1', 'plaintext-justified', 'Clinic-scoped human patient code (P-00001) printed on the patient card; identifies the record inside one clinic only.'],
+  'public.clinic_patients.identity_encrypted': ['S2', 'encrypted', 'v2 envelope (purpose contact): patient names, phones, address, emergency contact, DOB, age and sex JSON; legacy structured columns forced to empty sentinels.'],
+  'public.clinic_patients.phone_blind_index': ['S3', 'hashed', 'HMAC blind index (contact-phone) of the patient primary phone for exact lookup; the number itself is never stored.'],
+  'public.clinic_patients.clinical_profile_encrypted': ['S2', 'encrypted', 'v2 envelope (purpose identity): allergies, chronic conditions, standing notes and blood type JSON; legacy blood type column forced empty.'],
+  'public.clinic_patients.sex': ['S2', 'never-stored', 'Patient-linked sex is carried in the authorized contact envelope; validated CHECK (sex=unknown) forces legacy column to an empty sentinel.'],
+  'public.clinic_patients.date_of_birth': ['S3', 'never-stored', 'Birth date is in the row-bound contact envelope; validated CHECK (date_of_birth IS NULL) prevents plaintext storage.'],
+  'public.clinic_patients.age_years': ['S3', 'never-stored', 'Patient-linked approximate age is in the row-bound contact envelope; validated CHECK (age_years IS NULL) prevents plaintext storage.'],
+  'public.clinic_patients.blood_type': ['S2', 'never-stored', 'Clinical blood type is in the row-bound clinical-only profile envelope; validated CHECK (blood_type IS NULL) prevents plaintext storage.'],
+  'public.clinic_patients.merged_into_patient_id': ['O1', 'plaintext-justified', 'Surviving chart id recorded when a duplicate chart is merged into it; an internal record pointer with no patient content.'],
+  'public.clinic_daily_counters.counter_date': ['O1', 'plaintext-justified', 'Clinic local calendar date for the daily queue counter.'],
+  'public.clinic_daily_counters.last_token': ['O1', 'plaintext-justified', 'Last queue token issued that day; aggregate counter, not user content.'],
+  'public.clinic_visits.visit_date': ['O1', 'plaintext-justified', 'Clinic local visit date needed for the daily queue and visit history.'],
+  'public.clinic_visits.queue_token': ['O1', 'plaintext-justified', 'Daily walk-in queue token number; identifies the visit inside one clinic day only.'],
+  'public.clinic_visits.visit_type': ['O1', 'plaintext-justified', 'Closed visit-type enum, check-constrained.'],
+  'public.clinic_visits.status': ['O1', 'plaintext-justified', 'Closed visit status enum, check-constrained; drives the queue state machine.'],
+  'public.clinic_visits.encounter_encrypted': ['S2', 'encrypted', 'v2 envelope (purpose identity): chief complaint, diagnosis, treatment notes and numeric vital measurements JSON; legacy vitals column forced empty.'],
+  'public.clinic_visits.vitals': ['S2', 'never-stored', 'Patient-linked clinical vital measurements are sensitive even when numeric. Validated CHECK (vitals = empty JSON object) prevents raw values; all vitals stored in encounter_encrypted, legacy nonempty values block migration.', 'clinic-vitals-empty-sentinel'],
+  // Clinic Phase 3 pharmacy (goal_9dcda01bcd86): catalog and stock data
+  // are clinic operations data, not patient data. The only patient-linked
+  // free text is the prescription instructions, envelope-encrypted like
+  // the visit encounter.
+  'public.clinic_medications.name': ['O1', 'plaintext-justified', 'Medication catalog display name for the clinic pharmacy; product data, not a person.'],
+  'public.clinic_medications.generic_name': ['O1', 'plaintext-justified', 'Medication generic name in the clinic catalog; product data, not a person.'],
+  'public.clinic_medications.strength': ['O1', 'plaintext-justified', 'Medication strength label (for example 500mg) in the clinic catalog; product data.'],
+  'public.clinic_medications.form': ['O1', 'plaintext-justified', 'Closed medication form enum, check-constrained.'],
+  'public.clinic_medications.unit_label': ['O1', 'plaintext-justified', 'Dispensing unit label (tablet, ml, vial) for stock counts; product data.'],
+  'public.clinic_stock_lots.batch_number': ['O1', 'plaintext-justified', 'Supplier batch/lot number printed on the medication packaging; needed for recalls and expiry control, not a person.'],
+  'public.clinic_stock_lots.cost_currency': ['O1', 'plaintext-justified', 'Closed HTG/USD code for the lot acquisition cost.'],
+  'public.clinic_prescriptions.instructions_encrypted': ['S2', 'encrypted', 'v2 envelope (purpose identity): dosage, frequency, duration, and patient instructions JSON; no plaintext copy exists.'],
+  'public.clinic_dispenses.operation_id': ['O1', 'plaintext-justified', 'Opaque caller UUID required for new dispense, unique per clinic; binds retry to existing actor, prescription and quantity, not a credential. Historical NULL retained.'],
+  'public.clinic_dispenses.void_reason': ['O1', 'plaintext-justified', 'Staff-entered reason for voiding a dispense (for example wrong medication pulled); operational audit text about the stock action, contains no clinical notes by design.'],
+  'public.clinic_stock_movements.movement_type': ['O1', 'plaintext-justified', 'Closed stock movement enum, check-constrained.'],
+  'public.clinic_stock_movements.reason': ['O1', 'plaintext-justified', 'Staff-entered reason for a manual stock adjustment or waste entry; operational audit text about inventory, contains no patient data by design.'],
+  'public.clinic_appointments.reason_encrypted': ['S2', 'encrypted', 'v2 envelope (purpose identity): appointment reason for visit JSON; no plaintext copy exists.'],
+  // Clinic Phase 4 billing (goal_9dcda01bcd86): amounts ride the
+  // numeric/money rules; the text columns are operational records
+  // about services and money, written by staff about the transaction,
+  // never clinical notes or patient free text.
+  'public.clinics.credit_usd_htg_rate': ['O1', 'plaintext-justified', 'Clinic-configured HTG per USD rate used to accept OxSteed Credit against HTG invoices; snapshotted onto each payment.'],
+  'public.clinic_invoices.invoice_number': ['O1', 'plaintext-justified', 'Per-clinic sequential invoice number (INV-00001) printed on the patient bill; identifies the document inside one clinic only.'],
+  'public.clinic_invoices.discount_reason': ['O1', 'plaintext-justified', 'Staff-entered reason for a waiver or sliding-scale discount (for example indigent care); operational audit text about the money decision.'],
+  'public.clinic_invoices.void_reason': ['O1', 'plaintext-justified', 'Staff-entered reason for voiding an invoice; operational audit text about the money record.'],
+  'public.clinic_invoice_lines.description': ['O1', 'plaintext-justified', 'Bill line description: a service name or a medication name and strength copied from the catalog; operational billing text, not clinical notes.'],
+  'public.clinic_payments.operation_id': ['O1', 'plaintext-justified', 'Opaque caller UUID required for new recorded cash payment, unique per clinic; retry only, never settlement evidence or credential. Historical NULL retained.'],
+  'public.clinic_payments.tender': ['O1', 'plaintext-justified', 'Closed tender enum, check-constrained (cash HTG, cash USD, OxSteed Credit).'],
+  'public.clinic_payments.reference': ['O1', 'plaintext-justified', 'Payment reference shown by the payer (the OxSteed Credit transaction reference); an opaque transaction identifier used for reconciliation matching, not a credential.'],
+  'public.clinic_payments.void_reason': ['O1', 'plaintext-justified', 'Staff-entered reason for voiding a payment; operational audit text about the money record.'],
+  // Clinic Phase 5 lab (goal_9dcda01bcd86): the catalog is clinic
+  // operations data. Result content and flags disclose clinical
+  // information even if coded/numeric, so all are encrypted.
+  'public.clinic_lab_tests.name': ['O1', 'plaintext-justified', 'Lab test catalog display name; product data, not a person.'],
+  'public.clinic_lab_tests.code': ['O1', 'plaintext-justified', 'Short lab test code printed on sample labels and result sheets; product data.'],
+  'public.clinic_lab_tests.unit_label': ['O1', 'plaintext-justified', 'Result unit label for the test (for example g/dL); product data.'],
+  'public.clinic_lab_tests.reference_range': ['O1', 'plaintext-justified', 'Reference range text for the test, printed on result sheets; product data.'],
+  'public.clinic_lab_orders.sample_code': ['O1', 'plaintext-justified', 'Per-clinic sequential sample code (LAB-00001) printed on the sample label; identifies the sample inside one clinic only.'],
+  'public.clinic_lab_orders.result_value_encrypted': ['S2', 'encrypted', 'v2 envelope (identity): clinical value including coded or numeric result; authenticated to exact lab order ID and column, no plaintext copy.'],
+  'public.clinic_lab_orders.result_flag_encrypted': ['S2', 'encrypted', 'v2 envelope (identity): validated closed clinical flag including positive/negative; authenticated to exact lab order ID and column, no plaintext copy.'],
+  'public.clinic_lab_orders.result_notes_encrypted': ['S2', 'encrypted', 'v2 envelope (purpose identity): free-text result interpretation notes JSON; no plaintext copy exists.'],
+  // Clinic Phase 6 reminders (goal_9dcda01bcd86): the message can
+  // reference the patient's care, so it is encrypted; kind and
+  // channel are closed enums.
+  'public.clinic_reminders.message_encrypted': ['S2', 'encrypted', 'v2 envelope (purpose identity): reminder message JSON; no plaintext copy exists.'],
+  'public.clinic_reminders.kind': ['O1', 'plaintext-justified', 'Closed reminder kind enum, check-constrained (appointment, follow_up, medication, lab_result, custom).'],
+  'public.clinic_reminders.channel': ['O1', 'plaintext-justified', 'Closed contact channel enum, check-constrained (whatsapp, phone_call, in_person).'],
+  // Clinic access audit (review findings 13/14): who opened which
+  // chart, in which role. Operational accountability data about
+  // staff, not patient content.
+  'public.clinic_access_log.actor_role': ['O1', 'plaintext-justified', 'The clinic role the staff member held when they opened the chart; one of the closed clinic role set.'],
+  'public.clinic_access_log.action': ['O1', 'plaintext-justified', 'Fixed operational audit action labels, including distinct chart identity/clinical/history, lab result, prescription and reminder reads; no clinical content.'],
+  // Clinic lab corrections have their own per-row bound envelopes.
+  // The order's prior values and notes are authenticated before a
+  // new amendment is appended; ciphertext is never copied across IDs.
+  'public.clinic_lab_result_amendments.revision': ['O1', 'plaintext-justified', 'Monotonic correction sequence scoped to the lab order; operational chronology only, no clinical content.'],
+  'public.clinic_lab_result_amendments.previous_value_encrypted': ['S2', 'encrypted', 'v2 envelope (identity): superseded result value, re-encrypted to this amendment ID and column with parent and revision authenticated in payload, no plaintext copy.'],
+  'public.clinic_lab_result_amendments.previous_flag_encrypted': ['S2', 'encrypted', 'v2 envelope (identity): superseded clinical flag, re-encrypted to this amendment ID and column with parent and revision authenticated in payload, no plaintext copy.'],
+  'public.clinic_lab_result_amendments.previous_notes_encrypted': ['S2', 'encrypted', 'v2 envelope (identity): superseded interpretation notes re-encrypted to this amendment ID/table/column with parent and revision authenticated in payload, never copied from the order envelope.'],
+  'public.clinic_lab_result_amendments.reason_encrypted': ['S2', 'encrypted', 'v2 envelope (identity): staff-entered correction reason may contain clinical information; authenticated to this amendment ID and column with parent and revision authenticated in payload, no plaintext copy.'],
 };
 
 const O1_JUSTIFICATIONS = {
