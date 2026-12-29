@@ -546,6 +546,23 @@ async function recordPayment(clinicId, actorUserId, invoiceId, input) {
         throw new ClinicError(400, 'A Credit payment needs its transaction reference');
       }
       input.reference = reference;
+      // One reference, one payment (second review finding 10): the
+      // same Credit transaction recorded twice double-counts money at
+      // reconciliation, so refuse it here with the invoice it already
+      // paid; the partial unique index is the race backstop.
+      const { rows: prior } = await client.query(
+        `SELECT i.invoice_number
+           FROM clinic_payments p
+           JOIN clinic_invoices i ON i.id = p.invoice_id
+          WHERE p.clinic_id = $1 AND p.tender = 'oxsteed_credit'
+            AND p.status = 'completed' AND p.reference = $2
+          LIMIT 1`,
+        [clinicId, reference]
+      );
+      if (prior[0]) {
+        throw new ClinicError(409,
+          `That Credit reference already paid ${prior[0].invoice_number}`);
+      }
       if (invoice.currency === 'USD') {
         invoiceAmount = tenderAmount;
       } else {
@@ -579,6 +596,11 @@ async function recordPayment(clinicId, actorUserId, invoiceId, input) {
     return { payment: paymentView(rows[0]), invoice: invoiceView(updated) };
   } catch (err) {
     await client.query('ROLLBACK');
+    // The reference index backstop (finding 10) racing the pre-check.
+    if (err && err.code === '23505') {
+      throw new ClinicError(409,
+        'That Credit reference is already recorded on another payment');
+    }
     throw err;
   } finally {
     client.release();
@@ -638,6 +660,15 @@ async function voidInvoice(clinicId, actorUserId, invoiceId, input) {
     if (Number(invoice.amount_paid) > 0) {
       throw new ClinicError(409, 'Void the payments first, then the invoice');
     }
+    // Voiding releases the bill-once hold (second review finding 2):
+    // the invoice's lines are deleted with it, so the dispenses and
+    // lab orders it pulled become billable again on a corrected
+    // invoice instead of being trapped as billed forever by a dead
+    // document.
+    await client.query(
+      'DELETE FROM clinic_invoice_lines WHERE invoice_id = $1',
+      [invoiceId]
+    );
     const { rows } = await client.query(
       `UPDATE clinic_invoices
           SET status = 'voided', void_reason = $1, updated_at = NOW()

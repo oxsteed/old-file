@@ -582,6 +582,23 @@ async function voidDispense(clinicId, actorUserId, dispenseId, input) {
     if (dispenseRow.status !== 'completed') {
       throw new ClinicError(409, 'Dispense is already voided');
     }
+    // A billed dispense cannot quietly return to stock (second
+    // review finding 4): its invoice line would keep charging for
+    // medicine that went back on the shelf. Voided invoices delete
+    // their lines, so any line still present belongs to a live
+    // invoice and blocks the void with its number.
+    const { rows: billed } = await client.query(
+      `SELECT i.invoice_number
+         FROM clinic_invoice_lines l
+         JOIN clinic_invoices i ON i.id = l.invoice_id
+        WHERE l.dispense_id = $1
+        LIMIT 1`,
+      [dispenseId]
+    );
+    if (billed[0]) {
+      throw new ClinicError(409,
+        `This dispense is billed on ${billed[0].invoice_number}; void that invoice before returning the stock`);
+    }
     const { rows: allocations } = await client.query(
       `SELECT a.*, l.medication_id
          FROM clinic_dispense_allocations a

@@ -572,6 +572,85 @@ describeDatabase('clinic service (real DB)', () => {
     expect(outstanding.balance).toBe(390);
   });
 
+  test('billing seams: void releases lines, billed dispense resists void, Credit reference is single-use', async () => {
+    const pharmacy = require('../services/clinicPharmacyService');
+    const billing = require('../services/clinicBillingService');
+
+    const patient = await svc.registerPatient(clinic.id, users.receptionist.id, {
+      firstName: 'Sonia', lastName: 'Baptiste', phone: '3444 0606',
+    });
+    const visit = await svc.checkInVisit(clinic.id, users.receptionist.id, {
+      patientId: patient.id, chiefComplaint: 'Malaria symptoms',
+    });
+    await svc.transitionVisit(clinic.id, users.clinician.id, visit.id, 'in_consultation');
+    const med = await pharmacy.createMedication(clinic.id, users.pharmacist.id, {
+      name: 'Artemether', strength: '80mg', form: 'tablet',
+    });
+    await pharmacy.receiveStock(clinic.id, users.pharmacist.id, med.id, { quantity: 10 });
+    await pharmacy.setMedicationPrice(clinic.id, users.pharmacist.id, med.id, {
+      salePrice: 100, saleCurrency: 'HTG',
+    });
+    const rx = await pharmacy.prescribe(clinic.id, users.clinician.id, visit.id, {
+      medicationId: med.id, quantity: 2,
+    });
+    const dispensed = await pharmacy.dispense(clinic.id, users.pharmacist.id, {
+      prescriptionId: rx.id, quantity: 2,
+    });
+
+    // First invoice pulls the dispense; voiding it must release the
+    // line so a corrected invoice can bill the same dispense again
+    // (second review finding 2).
+    const first = await billing.createInvoice(clinic.id, users.receptionist.id, {
+      patientId: patient.id, visitId: visit.id,
+    });
+    const firstDetail = await billing.getInvoice(clinic.id, users.cashier.id, first.id);
+    expect(firstDetail.lines.filter((l) => l.lineType === 'medication')).toHaveLength(1);
+    await billing.voidInvoice(clinic.id, users.owner.id, first.id, { reason: 'Wrong patient file' });
+    const second = await billing.createInvoice(clinic.id, users.receptionist.id, {
+      patientId: patient.id, visitId: visit.id,
+    });
+    const secondDetail = await billing.getInvoice(clinic.id, users.cashier.id, second.id);
+    expect(secondDetail.lines.filter((l) => l.lineType === 'medication')).toHaveLength(1);
+
+    // While that invoice lives, the dispense cannot return to stock
+    // (finding 4); once the invoice is voided, it can.
+    await expect(pharmacy.voidDispense(clinic.id, users.pharmacist.id,
+      dispensed.dispense.id, { reason: 'Patient returned the box' }))
+      .rejects.toMatchObject({ status: 409 });
+    await billing.voidInvoice(clinic.id, users.owner.id, second.id, { reason: 'Visit reopened' });
+    const voided = await pharmacy.voidDispense(clinic.id, users.pharmacist.id,
+      dispensed.dispense.id, { reason: 'Patient returned the box' });
+    expect(voided.dispense.status).toBe('voided');
+
+    // One Credit reference pays once (finding 10): a second invoice
+    // cannot book the same reference, even for a different patient.
+    const invoiceA = await billing.createInvoice(clinic.id, users.receptionist.id, {
+      patientId: patient.id,
+    });
+    await billing.addLine(clinic.id, users.receptionist.id, invoiceA.id, {
+      lineType: 'consultation', description: 'Consult', quantity: 1, unitAmount: 130,
+    });
+    await billing.issueInvoice(clinic.id, users.receptionist.id, invoiceA.id);
+    await billing.setCreditRate(clinic.id, users.owner.id, { creditUsdHtgRate: 130 });
+    const paidA = await billing.recordPayment(clinic.id, users.cashier.id, invoiceA.id, {
+      tender: 'oxsteed_credit', amount: 1, reference: 'CR-SEAM-1',
+    });
+    expect(paidA.invoice.status).toBe('paid');
+    const other = await svc.registerPatient(clinic.id, users.receptionist.id, {
+      firstName: 'Ti', lastName: 'Jean', phone: '3555 0707',
+    });
+    const invoiceB = await billing.createInvoice(clinic.id, users.receptionist.id, {
+      patientId: other.id,
+    });
+    await billing.addLine(clinic.id, users.receptionist.id, invoiceB.id, {
+      lineType: 'consultation', description: 'Consult', quantity: 1, unitAmount: 130,
+    });
+    await billing.issueInvoice(clinic.id, users.receptionist.id, invoiceB.id);
+    await expect(billing.recordPayment(clinic.id, users.cashier.id, invoiceB.id, {
+      tender: 'oxsteed_credit', amount: 1, reference: 'CR-SEAM-1',
+    })).rejects.toMatchObject({ status: 409 });
+  });
+
   test('lab: order, sample, result, and the resulted order bills once', async () => {
     const lab = require('../services/clinicLabService');
     const billing = require('../services/clinicBillingService');
