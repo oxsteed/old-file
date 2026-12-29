@@ -1424,6 +1424,11 @@
     "contactHint": true,
     "wildcardHint": false
   },
+  "security/customerPolicyIpProof.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
   "security/directQuoteChallengeZipEncryption.js": {
     "status": "not-contact-reader",
     "contactHint": false,
@@ -1499,6 +1504,11 @@
     "contactHint": false,
     "wildcardHint": false
   },
+  "security/toolTermsIpEncryption.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
   "security/translationRequestContentEncryption.js": {
     "status": "not-contact-reader",
     "contactHint": false,
@@ -1527,6 +1537,11 @@
   "security/userInternalClassification.js": {
     "status": "writer-or-audit-only",
     "contactHint": true,
+    "wildcardHint": true
+  },
+  "security/userProfileStreetEncryption.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
     "wildcardHint": true
   },
   "security/vehiclePlateSuccessor.js": {

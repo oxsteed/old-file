@@ -110,6 +110,8 @@ const ENCRYPTED_COLUMNS = new Set([
  * "schema.table.column": [class, protection, note]
  */
 const OVERRIDES = {
+  'public.credit_card_shipping_address_private.card_id': ['O1', 'plaintext-justified', 'Operational physical card FK; inherits parent deletion and holds no address value'],
+  'public.credit_card_shipping_address_private.shipping_address_encrypted': ['S2', 'encrypted', 'Source-disabled exact private physical card shipping JSONB address-purpose envelope, card and customer AAD; legacy source remains debt'],
   // Dock & Yard staged schema. Exact closed enums and operational resource
   // identifiers only; never store driver identity, address, contact, or notes.
   'public.dock_grants.mode': ['O1','plaintext-justified','Closed operator or carrier authorization role; no personal data.'],
@@ -205,6 +207,9 @@ const OVERRIDES = {
   'public.pending_registration_address_private.registration_id': ['O1', 'plaintext-justified', 'Operational FK to exact draft UUID, inherits expiry and carries no address value'],
   'public.pending_registration_address_private.address_line1_encrypted': ['S2', 'encrypted', 'Staged exact private draft street value, typed null/string with UUID AAD; source gates OFF'],
   'public.pending_registration_address_private.zip_code_encrypted': ['S2', 'encrypted', 'Staged exact private draft postal value, UUID AAD; source gates OFF'],
+  'public.user_profile_street_private.user_id': ['O1', 'plaintext-justified', 'Operational profile UUID FK and exact street sidecar scope'],
+  'public.user_profile_street_private.address_line1_encrypted': ['S2', 'encrypted', 'Source-disabled exact profile street typed null/string with user UUID and field AAD'],
+  'public.user_profile_street_private.address_line2_encrypted': ['S2', 'encrypted', 'Source-disabled exact optional profile street typed null/string with user UUID and field AAD'],
   'public.user_home_address_private.home_id': ['O1', 'plaintext-justified', 'Operational FK to owned home, inherits retention; no address value'],
   'public.user_home_address_private.address_encrypted': ['S2', 'encrypted', 'Staged exact home street address, composite row and owner AAD; source gates OFF'],
   'public.user_home_address_private.zip_encrypted': ['S3', 'encrypted', 'Staged exact optional home postal value, typed null/string; source gates OFF'],
@@ -219,6 +224,10 @@ const OVERRIDES = {
   'public.platform_feature_licenses.license_number_encrypted': ['S2', 'encrypted', 'Identity DEK v2 envelope bound to feature-key row; staged only, source gates off until immutable audit-mirror protection and owner proof, legacy license number remains debt.'],
   'public.login_agreement_ip_private.ip_address_encrypted': ['S2', 'encrypted', 'Staged exact nullable login agreement IP legal evidence, identity purpose, dedicated row/subject/signer/time proof, source gates OFF'],
   'public.login_agreement_ip_private.agreement_id': ['O1', 'plaintext-justified', 'Operational login agreement FK, follows parent deletion, no IP value'],
+  'public.tool_terms_ip_private.ip_address_encrypted': ['S2', 'encrypted', 'Staged exact nullable tool-rental terms IP with recorded booking/subject/role/version/time binding, source OFF'],
+  'public.tool_terms_ip_private.acceptance_id': ['O1', 'plaintext-justified', 'Operational tool terms acceptance FK; follows parent deletion, no IP value'],
+  'public.customer_policy_ip_private.ip_address_encrypted': ['S2', 'encrypted', 'Proof-only exact retained nullable customer policy IP with identity purpose; no app writer, no inferred policy version, source OFF'],
+  'public.customer_policy_ip_private.acceptance_id': ['O1', 'plaintext-justified', 'Operational customer policy acceptance FK; follows parent deletion, no IP evidence'],
   'public.legal_acceptance_ip_private.ip_address_encrypted': ['S2', 'encrypted', 'Proof-only exact nullable retained legal acceptance IP, identity purpose, independent row/subject/document/version/signer/time binding; writer and activation blocked'],
   'public.legal_acceptance_ip_private.acceptance_id': ['O1', 'plaintext-justified', 'Operational acceptance FK, follows parent retention/deletion; no IP value'],
   'public.user_legal_acceptances.signature_first_name_encrypted': ['S2', 'encrypted', 'Staged v2 identity envelope for exact independent nullable signature evidence; row/subject/document/version bound; source OFF pending audit and schema proof.'],
