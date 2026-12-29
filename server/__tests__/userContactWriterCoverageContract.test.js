@@ -32,6 +32,12 @@ const product=Object.freeze({
   'services/lender/inviteService.js':[1,1,1,1],
   'services/smsNotificationService.js':[2,1,1,1], // legacy + candidate
 });
+// Isolated practice runtime has its own database and source-off successor
+// hook. Count its lexical/logical site separately: it is not another
+// ordinary production writer and must never be used as proof of coverage.
+const isolatedPractice=Object.freeze({
+  'services/practiceWorldService.js':[1,1,1,1],
+});
 const notProduct=Object.freeze({
   'security/contactFields.js':[3,0], // definition/documentation
   'security/userContactSuccessor.js':[0,1], // hook definition
@@ -42,8 +48,8 @@ function counts(file){
   return [(source.match(/\buserContactColumns\s*\(/g)||[]).length,
     (source.match(/\bfinishUserContactSuccessorWrite\s*\(/g)||[]).length];
 }
-test('logical 20 of 21 staged canonical writer sites are tied to reviewed lexical source accounting',()=>{
-  const reviewed={...product,...notProduct};
+test('ordinary 20 of 21 staged canonical sites and isolated practice 1 of 1 are tied to reviewed lexical source accounting',()=>{
+  const reviewed={...product,...isolatedPractice,...notProduct};
   const discovered=Object.entries(inventory).filter(([file,entry])=>!file.startsWith('scripts/')
     &&(entry.calls.userContactColumns||entry.calls.finishUserContactSuccessorWrite)).map(([file])=>file).sort();
   expect(discovered).toEqual(Object.keys(reviewed).sort());
@@ -56,9 +62,15 @@ test('logical 20 of 21 staged canonical writer sites are tied to reviewed lexica
   expect(actual).toEqual([21,20]);
   expect(Object.entries(product).filter(([,v])=>v[2]!==v[3]).map(([file])=>file))
     .toEqual(['services/encryptionRotationSweeper.js']);
-  expect(sourceReport()).toMatchObject({usersKnownLogicalWriters:21,usersStagedLogicalWriters:20,
+  const isolated=Object.values(isolatedPractice).reduce((s,v)=>[s[0]+v[2],s[1]+v[3]],[0,0]);
+  expect(isolated).toEqual([1,1]);
+  // Aggregate source census includes the synthetic practice writer; the
+  // production denominator and uncovered broad sweeper above stay exact.
+  expect([actual[0]+isolated[0],actual[1]+isolated[1]]).toEqual([22,21]);
+  expect(sourceReport()).toMatchObject({usersKnownLogicalWriters:22,usersStagedLogicalWriters:21,
     allFamilyWriterCoverageComplete:false,allSuccessorReadersComplete:false,ready:false});
   const user=FAMILIES.find(f=>f.name==='users-contact');
+  expect(user).toMatchObject({knownLogicalWriters:22,stagedLogicalWriters:21});
   expect(user.successor).toEqual(['public.user_contact_successor_indexes.email_blind_index',
     'public.user_contact_successor_indexes.phone_blind_index']);
   expect(user.blockers).toContain('missing-only-sweeper');
