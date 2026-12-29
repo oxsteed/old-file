@@ -226,3 +226,94 @@ Manual synthetic tests:
 `node --test server/scripts/atomic-bootstrap-wrap-local-attestation.test.cjs`.
 Actual disposable age identity only; no production roles, files or archive
 access, no real key exposure.
+
+## Reviewed owner-local CLI adapter (source-only)
+
+`server/scripts/ownerWrapTrustedAdapter.cjs` is an explicit owner-only adapter
+for the preceding fixed peer, not part of runtime and not a deployment
+controller. It accepts only these exact actions and flags, no stdin commands,
+shell sourcing, free-form role or path selection on cloud, or implicit default
+key/package. The cloud package slot is always `cloud`.
+
+```text
+node server/scripts/ownerWrapTrustedAdapter.cjs verify --package <private-absolute-package> --package-sha <64-lowercase-hex> --identity <private-absolute-owner-age-identity> --image-id sha256:<64-lowercase-hex> --tooling-commit <40-lowercase-hex>
+node server/scripts/ownerWrapTrustedAdapter.cjs install <same-five-options>
+node server/scripts/ownerWrapTrustedAdapter.cjs rollback <same-five-options>
+node server/scripts/ownerWrapTrustedAdapter.cjs classify-archive --package <private-absolute-package> --package-sha <64-lowercase-hex> --identity <private-absolute-owner-age-identity> --archive <private-absolute-encrypted-runtime-config-tar-age> --archive-sha <64-lowercase-hex>
+```
+
+Use the independently verified exact owner package digest, not a recomputed
+digest of an unknown file; use the exact verified release-journal generic
+Docker image ID, and the reviewed public helper source commit. The source
+does not validate GitHub CI, install source, inspect a live image, attest an SSH
+host, or own the external maintenance gate. The caller must prove those before
+action, and verify root ownership and exact source manifest in the fixed
+remote directory `/var/lib/oxsteed-owner-wrap-tooling/<trustedcommit>`. No
+owner age identity is in this directory. Keep its parent root-owned mode700
+and source read-only, not user-writable. Required helper files are the pinned
+`server/scripts/atomicBootstrapWrapRemote.cjs`, `atomicBootstrapWrapOwner.cjs`,
+`offlineSnapshotKeyContinuity.cjs`, `bootstrapKeyringContinuity.js`,
+`server/utils/encryptionKeyring.js`, `blindIndex.js` and
+`server/security/contactFields.js` plus their exact pinned transitive source
+dependencies. Review the actual require graph at the exact commit.
+
+Package, archive and identity must be regular single-link private mode400/600
+owner files under canonical nonsymlink owner directories not group/world
+writable. Package and archive bytes are bounded and SHA-256 compared before
+use. Identity is opened read-only with O_NOFOLLOW, held for inode provenance,
+and each local age decryption uses a fresh O_RDONLY descriptor to the same
+verified inode and metadata via inherited fd3, never contents in argv, env,
+remote transfer, or persisted plaintext. Use a locally available
+`/opt/homebrew/bin/age` noninteractive native identity; encrypted/passphrase
+or plugin identities requiring prompts are not supported by this unattended
+adapter. Local age stdout is privately captured in bounded memory; errors and
+stderr are discarded, never logged. Owner needs to protect the identity path,
+directory and process memory independently.
+
+Remote SSH is fixed `/usr/bin/ssh -F $HOME/.ssh/oxsteed_gcp_build_config` and
+the existing IAP alias `oxsteed-gcp-build-arm-01` with batch mode, strict host
+key checking, no TTY, local commands, agent/X11 forwarding, multiplex reuse or
+port forwards. The trusted owner must independently confirm this exact config
+uses the approved IAP and pinned host identity. The only remote command is
+fixed `sudo -n /usr/bin/docker run` with exact generic image ID and
+`--rm --interactive --network none --pull never --read-only --cap-drop ALL
+--security-opt no-new-privileges --log-driver none --no-healthcheck --user 0:0
+--pids-limit 64 --memory 256m --entrypoint node`, read-only pinned helper bind
+and fixed authoritative app directory bind. The app directory is **read-only**
+for verify, writable only for install/rollback. Only privately framed
+old/new config bytes enter stdin; no secret enters command args. No shell
+metacharacter-bearing variables; only validated image ID and commit are
+interpolated. No Docker build, pull, provider action, or network access in peer.
+
+Strict exact one-line compact JSON receipt, status0/no stderr, fresh
+challenge and independent read-only compare required. Fixed local age timeout
+60s, IAP/SSH timeout120s, SSH connection/keepalive timeouts and kill signal.
+An SSH timeout may leave remote operation completed or in progress (including
+a proxy descendant); never interpret killed local process as proof of remote
+failure. Preserve external maintenance inhibit; inspect independently before
+any explicit next action. No automatic retry. CLI stdout one metadata JSON
+line; false/divergent or any uncertainty is nonzero, with sanitized reason.
+Do not use this CLI as substitute for full private role/image/marker
+attestation (separate reviewed owner callback).
+
+Archive classification locally authenticates exact encrypted
+`runtime-config.tar.age` and parses uncompressed GNU/POSIX USTAR in memory.
+Exactly four root regular members `app.env,postgres.env,redis.conf,cloudflared.token`
+must occur once each. Verify header checksums, canonical names, bounded sizes,
+no links, no extensions, trailing data, invalid padding or duplicate members,
+proper end blocks, exact unique app.env. Unsupported archive format refuses;
+do not loosen parser to accommodate unknown input without review. It returns
+source/candidate/divergent based on complete raw app.env bytes against the
+authenticated owner package. Other three members are never printed or written.
+The actual archive's expected hash must come from trusted backup proof;
+identity authentication and exact archive match do not replace full native
+restore, runtime role convergence or contact sweep.
+
+Synthetic test:
+`node --test server/scripts/owner-wrap-trusted-adapter.test.cjs`.
+Actual disposable local age identity FD, actual synthetic GNU/POSIX archive,
+distinct private peer processes; injected subprocess runner asserts exact
+SSH/Docker command but never executes SSH, Google Cloud or production. Tested
+mode/hash/argument refusal, malformed/duplicate JSON, stderr, timeout/lost
+acknowledgment, independent compare failure, tar duplicate/missing/extra,
+checksum/padding/truncation and authenticated divergent/tampered archive.
