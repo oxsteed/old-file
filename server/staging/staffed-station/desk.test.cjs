@@ -420,3 +420,5 @@ test('No staged data access for an unrelated PostgreSQL role',async()=>{
     await reject(db.query('INSERT INTO staffed_station.revocations(binding_id) VALUES(gen_random_uuid())'),'42501');
   } finally{await db.query('RESET ROLE');db.release();}
 });
+
+require('./continuityChecks.cjs')({test,assert,id,pool,sql,opened,act,command,reject,observations});
