@@ -719,6 +719,11 @@
     "contactHint": false,
     "wildcardHint": true
   },
+  "controllers/practiceController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": false
+  },
   "controllers/professionalOperationsController.js": {
     "status": "not-contact-reader",
     "contactHint": false,
@@ -1272,6 +1277,11 @@
   "models/userModel.js": {
     "status": "staged",
     "contactHint": true,
+    "wildcardHint": true
+  },
+  "practice/worldIsolation.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
     "wildcardHint": true
   },
   "realtime/chatNamespace.js": {
@@ -2603,6 +2613,21 @@
     "status": "staged",
     "contactHint": true,
     "wildcardHint": true
+  },
+  "services/practiceHandoffService.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/practiceInboxService.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/practiceWorldService.js": {
+    "status": "writer-or-audit-only",
+    "contactHint": true,
+    "wildcardHint": false
   },
   "services/privacyInvoiceExportQuery.js": {
     "status": "staged",

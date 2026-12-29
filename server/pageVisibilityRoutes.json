@@ -1485,6 +1485,11 @@
     "title": "Settings Payment Policies"
   },
   {
+    "path": "/settings/practice",
+    "section": "settings",
+    "title": "Settings Practice"
+  },
+  {
     "path": "/settings/privacy",
     "section": "settings",
     "title": "Settings Privacy"

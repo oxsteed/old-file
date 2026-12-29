@@ -1,0 +1,232 @@
+# Practice sandbox: independent mounted acceptance gate
+
+**Source-only; not a deployment or passed native/browser test.** Candidate
+parent: 0f682caa7af3c9ec797e21d54b455301e78c0152. Preserve original PR #1252
+and frozen candidates. The fixture must run on a new isolated disposable
+Linux CI runner with no mounted production files, secrets, Docker socket,
+SSH agent, live services, provider account, or actual practice enrollment.
+Never run this on the OxSteed production host, Mac, or cloud-primary VM.
+No fallback from an unavailable namespace or scanner is allowed.
+
+## Requirements and exact commands
+
+Provision the fresh Linux runner with Node 22, existing checkout dependencies,
+built client/server artifacts, Chrome/Chromium with sandbox support, PostgreSQL
+**16** + required extensions (same PostGIS release as practice compose), Redis,
+ClamAV with previously downloaded synthetic-test scanner database, OpenSSL,
+iproute2 and util-linux before isolating. Reserve sufficient disk/RAM for the
+full chain. Use the exact candidate's migration history, not a production
+dump, and do not reuse a database or any host service. Fixture tooling does not
+install packages or download data.
+
+The namespace wrapper is executable and fails closed if Linux, root or the
+kernel namespace/mount features are absent. Run as root only on the disposable
+runner, specify an existing **non-root unprivileged fixture user** and its
+group (e.g. UID/GID 1001; do not assume these on another system).
+The wrapper drops root, groups and capabilities before launching the provided
+local fixture provisioner. All services must be launched in its namespace
+as its descendants, not by host Docker, systemd or remote APIs.
+
+```sh
+sudo ./scripts/run-practice-acceptance-no-egress.sh --run-disposable \
+  --uid 1001 --gid 1001 -- /absolute/path/to/local-fixture-provisioner
+```
+
+The wrapper uses a fresh network + PID + mount namespace, only loopback, no
+default IP route, no external DNS, private `/run`, cleared inherited env and
+kernel connect denial on both reserved IPv4 and IPv6 addresses. The local
+provisioner is **runner-owned and not bundled**: use local binaries/services
+and synthetic fixture environment as specified below. Its exit status is the
+wrapper result; don't claim the gate passes if provisioning/browser fails.
+The wrapper is an egress harness, not a general filesystem sandbox. The runner
+must itself be disposable and free of actual customer data/credentials.
+
+### Local provisioner contract
+
+1. Create files only below `$PRACTICE_DISPOSABLE_ROOT` (wrapper-owned 0700
+   temporary directory) and inherit `PRACTICE_NO_EGRESS_NET` from the wrapper.
+   Generate a new `PRACTICE_NATIVE_MARKER=fixture-<32 lowercase hex>` and
+   `PRACTICE_HANDOFF_SECRET=fixture-<64 lowercase hex>`; all other fixture
+   credentials and keys must be newly generated, never copied. No real APIs.
+2. Start PG16 using a dedicated fresh data directory; bind to loopback
+   port 5432 and create exactly `practice_acceptance`, with the owner login
+   `practice_fixture_owner` (temporary isolated migration superuser),
+   non-superuser app `practice_fixture_app`, and valid synthetic login
+   `practice_fixture_standard_probe` solely for proving **database** denial.
+   Configure SCRAM passwords and require peer fixture access only. Set the
+   database comment exactly `oxsteed-disposable-practice:<marker>`. Revoke
+   PUBLIC and ordinary probe CONNECT and grant app CONNECT before app startup.
+
+   SQL on that new disposable service only, as fixture owner:
+   ```sql
+   REVOKE CONNECT ON DATABASE practice_acceptance FROM PUBLIC;
+   REVOKE CONNECT ON DATABASE practice_acceptance FROM practice_fixture_standard_probe;
+   GRANT CONNECT ON DATABASE practice_acceptance TO practice_fixture_app;
+   ```
+
+   Do not pass these role/ACL adjustments off as an existing production
+   guarantee. Current bootstrap grants app CONNECT but does **not** itself
+   explicitly revoke PUBLIC CONNECT; a deployment must prove this separately.
+3. Configure three explicit synthetic fixture-only DSNs:
+   `PRACTICE_NATIVE_OWNER_URL=postgresql://practice_fixture_owner:<generated>@practice-db:5432/practice_acceptance`,
+   `PRACTICE_NATIVE_APP_URL=postgresql://practice_fixture_app:<generated>@practice-db:5432/practice_acceptance`,
+   `PRACTICE_NATIVE_STANDARD_PROBE_URL=postgresql://practice_fixture_standard_probe:<generated>@practice-db:5432/practice_acceptance`.
+   These are example formats, not actual secrets. Export
+   `PRACTICE_NATIVE_DISPOSABLE=true` (wrapper), `OXSTEED_APP_MODE=practice`,
+   `PRACTICE_DEPLOYMENT=true`, `PRACTICE_DATABASE_NAME=practice_acceptance`,
+   `PRACTICE_APP_DB_ROLE=practice_fixture_app`,
+   `PRACTICE_APP_DB_PASSWORD=<generated>` and
+   `MIGRATION_DATABASE_URL=$PRACTICE_NATIVE_OWNER_URL` only for migrations;
+   use `DATABASE_SSL_ALLOW_PLAINTEXT=true` and `DATABASE_SSL_REQUIRE_TLS=false`
+   solely for this local network namespace. Follow the actual startup steps:
+   ```sh
+   node scripts/bootstrap-practice-db-role.js
+   node server/scripts/prepare-runtime-schema.cjs
+   node server/scripts/verifyPracticeNativeFixture.cjs --run-disposable-native --preflight-only
+   ```
+   The verifier queries actual PG16 role/database/comment identity, insists
+   app isn't an owner member, and checks PUBLIC and ordinary role lack CONNECT.
+   It also tries the ordinary role's correct synthetic password and demands PG
+   42501 (not DNS, SSL, bad password, network failure or a guessed refusal).
+   It verifies actual RLS/routine/view policy. Failure blocks the rest of the
+   gate. Do not replace full migrations with a toy schema.
+4. Start Redis and ClamAV on loopback only with dedicated fixture directories
+   and no updating/fetching from outside. Start a synthetic S3-compatible
+   local fixture endpoint `https://practice-store.test:<port>` with a private
+   `fixture-practice-bucket` and dedicated synthetic credentials; pre-create
+   the bucket. Local CA trust for that endpoint, app and handoff is required.
+   Configure the actual app with `DATABASE_URL=$PRACTICE_NATIVE_APP_URL` (no
+   owner DSN in app runtime), `PRACTICE_MIGRATIONS_MANAGED=true`,
+   `PRACTICE_APP_URL=https://practice-app.test:8443`,
+   `PRACTICE_PRODUCTION_API_URL=https://practice-handoff.test:9443`,
+   `APP_URL`, `CLIENT_URL`, `CORS_ORIGINS` equal to practice app origin.
+   Configure remaining runtime-only keys from the repository practice compose
+   and deployment runbook, generated locally; disable all real payment,
+   email, SMS, KYC, growth, tracking, telemetry, analytics, push and integration
+   credentials. A fixture-local safety scanner stub may provide synthetic hash
+   screening by documented local endpoint if needed; never bypass production
+   safety requirements or import actual scanner keys. This checks no provider
+   egress and generic private PDF upload, **not** external scanner or
+   cloud-bucket IAM certification. Do not set a live bucket or public endpoint.
+5. Use a local HTTPS reverse proxy on `practice-app.test:8443` to the actual
+   mounted app (port 5000). Required trusted CA must be local and certificate
+   SAN must match the literal hosts; do **not** disable browser TLS validation.
+   Create a separate local TLS certificate for `practice-handoff.test` under
+   `$PRACTICE_DISPOSABLE_ROOT/handoff-cert.pem` with key
+   `handoff-key.pem`; the browser runner itself starts the synthetic signed,
+   one-use handoff listener on port 9443. The app trusts that fixture-only CA.
+   Verify mounted `/ready` before proceeding, no mock routes for app API.
+   Use an already-built candidate client, **not** a mock HTML page.
+6. Execute from checkout root, with fixture-only **test** environment (owner
+   and probe DSNs supplied to verifier, not actual app process):
+   ```sh
+   node server/scripts/testPracticeEgressFixture.cjs
+   node client/scripts/practiceMountedAcceptance.fixture.cjs --run-disposable-mounted
+   ```
+   Set `PRACTICE_FIXTURE_CHROMIUM` to the absolute installed chromium
+   executable if the existing Playwright core installation lacks a browser.
+   The mounted fixture invokes native preflight itself before browser use,
+   then real handoff (synthetic signed local backchannel), desktop and mobile
+   contexts, 24 persona switches, actual authenticated /auth/me, distinct
+   user IDs/worlds, actual encrypted inbox capture via native fixture app role,
+   two-world native RLS proof, mounted inbox read and foreign mutation rejection,
+   private signed upload URLs with cross-world denial, mounted reset, old
+   object URL + old cookie denial, B persistence and one-use code rejection.
+   Result is evidence only when every assertion passes. The browser aborts
+   off-origin requests; it does not replace app/server API responses.
+7. Preserve a **secret-free JSON** result and process exit status, then stop all
+   namespace children and discard fixture directories. Do not upload any
+   cookies, app logs containing test secrets, TLS key or fixture database.
+   The wrapper kills its PID namespace on exit and deletes its temporary
+   directory. The fixture runner closes Chrome and its handoff listener.
+
+## Remaining gates not implied by this fixture
+
+- Actual native PG16 full migration chain and mounted browser run are unexecuted
+  at this checkpoint. Existing local PGlite is PG19, not an acceptable stand-in.
+- Full production-side **synthetic standard-app** handoff issuance/country
+  authorization and true cross-process production/practice isolation must
+  be independently rehearsed; mounted fixture signs a local synthetic profile
+  rather than instantiating an ordinary app with a production-like schema.
+- Native foreign keys/views/functions plus actual live ACL topology, practice
+  bucket-specific IAM, actual retirement cleanup worker verifies physical
+  deletion, provider/identity/notification worker interactions and world-scoped
+  Stripe simulations must receive independent complete acceptance. The mock
+  provider deny suite is evidence only for covered adapters.
+- The browser's actual upload gate may reveal scanner, authorization or runtime
+  blockers; don't change validation to make fixture pass. Capturing email/SMS
+  content is world-scoped (all personas within same world may view it by design),
+  and no real message/payment may escape. Existing dashboard/source gating
+  remains unchanged; no practice activation, push or production changes.
+
+## Local checkpoint
+
+On macOS, source syntax validation and fail-closed invocation checks only:
+`node --check` for both new Node fixtures and native verifier, `bash -n`
+for wrapper, plain browser/native invocation refuses, fixture seeding without
+namespace refuses, Linux wrapper on macOS refuses. No Docker, PG16 cluster,
+browser build, install, live credentials, provider calls, push or merge.
+
+## Hosted native CI successor
+
+The separate `Practice isolated native acceptance` GitHub Actions workflow
+(`.github/workflows/practice-isolated-acceptance.yml`) stages a reproducible
+**native-only** gate. It uses the repository's existing Ubuntu 24.04 hosted
+runner/pinned checkout and setup-node revisions, Node 22 and locked server npm
+dependencies. Checkout does not persist credentials; permissions are only
+contents: read. There is no deployment trigger, production environment,
+secrets reference, self-hosted runner, or provider API action.
+
+The existing migration job uses `postgis/postgis:16-3.4-alpine`; this gate
+installs native Ubuntu PG16/PostGIS before network isolation, so the exact
+PostGIS patch version can differ. No Docker service, mounted host socket,
+root app process or existing database is used. The workflow invokes the
+no-egress wrapper with the installed Node path passed only to the
+**unprivileged** local provisioner, which creates a fresh native PG16
+database with generated synthetic password and key material, explicitly
+revokes PUBLIC/probe CONNECT, runs real complete migration entrypoint
+twice (checksum replay), verifies all migration files appear as applied with
+checksums, and independently runs the native preflight before any world
+creation. The app-role-only seed process uses actual world and inbox
+services, creates 2 worlds × 12 identities, and then the native verifier
+checks actual RLS, ACL and cross-world denied SELECT/UPDATE/DELETE.
+The existing synthetic adapter deny suite runs inside the same kernel
+no-egress namespace. Both the kernel proof and every native assertion must
+pass; no skip or fallback. The temporary namespace and data are destroyed.
+
+This workflow does **not** start the mounted app, Redis, ClamAV, S3 emulator,
+or local TLS handoff/browser runner. It must not be treated as the mounted
+browser or physical cleanup gate. The fixture provisioner above remains
+required for those independently. Native CI and browser acceptance were not
+run in this source-only checkpoint; no workflow dispatch, push or merge.
+
+### Draft PR #1611 first hosted CI repair
+
+The first native job (run 52502019156, job 162426048477) failed **before
+PostgreSQL started** because Ubuntu's /etc/resolv.conf symlink pointed into
+/run, which the isolated wrapper had deliberately hidden. The repaired wrapper
+resolves the existing resolver target before mounting private /run, recreates
+only that precise target inside the private tmpfs if applicable, binds the
+isolated DNS file to it, and verifies /etc/resolv.conf matches. The original
+network namespace, no-default-route, kernel deny probe and privilege-drop
+requirements remain mandatory. A dangling or unexpected target still fails
+closed. This Linux repair needs hosted CI verification; no native acceptance
+has passed yet.
+
+Ordinary draft CI (run 52502019065) reported seven failing suites: practice's
+private system routes lacked a visibility disposition, root slug was not
+reserved, encrypted/hashed registry totals had advanced, the new world seed
+writer and contact readers were absent from the exact lexical inventories.
+The /practice session/handoff/home/reset/inbox namespace is now explicitly
+never hideable (the opt-in /settings/practice page remains registered); practice
+is reserved against profile slug claims. Exact registry protection assertions
+account for five new encrypted fields and one hashed handoff token, with the
+plaintext debt baseline unchanged. The world creation transaction uses the
+canonical contact writer and the same source-off successor finish fence; logical
+writer coverage is now 21/22, not activated. The exact source and contact-reader
+inventories record the reviewed new callsites, including the fact that the
+handoff copies no contact data. All seven failed suites were reproduced and
+passed locally (107/107), plus practiceSandbox.test.js (14/14), pure/PGlite
+boundary suite (10/10) and mocked egress suite (12/12, zero intercepted
+outbound attempts). These remain synthetic checks; native, mounted browser and
+physical cleanup still require independent proof before any merge/activation.

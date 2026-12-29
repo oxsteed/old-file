@@ -26,7 +26,7 @@ const TIPPABLE = new Set(['in_progress', 'completed', 'closed']);
 const MAX_TIP_SHARE = 1; // a tip can be at most 100% of the job price
 
 function stripeClient() {
-  return require('stripe')(process.env.STRIPE_SECRET_KEY);
+  return require('../../practice/stripeClient.js').getStripeClient();
 }
 
 async function quoteTip({ jobId, user, amountMinor }) {

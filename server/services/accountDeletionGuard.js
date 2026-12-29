@@ -20,7 +20,7 @@ const logger = require('../utils/logger');
 const LIVE_SUBSCRIPTION_STATUSES = ['active', 'trialing', 'past_due', 'paused'];
 
 function getStripe() {
-  return require('stripe')(process.env.STRIPE_SECRET_KEY);
+  return require('../practice/stripeClient.js').getStripeClient();
 }
 
 async function tableExists(db, table) {

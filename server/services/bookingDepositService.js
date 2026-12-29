@@ -34,7 +34,7 @@ const MAX_REFUND_ATTEMPTS = 20;
 
 function stripeClient() {
   // eslint-disable-next-line global-require
-  return require('stripe')(process.env.STRIPE_SECRET_KEY);
+  return require('../practice/stripeClient.js').getStripeClient();
 }
 
 function isBookingIntent(pi) {

@@ -32,9 +32,7 @@ const { logAdminAction } = require('./auditService');
 const { displayNamesForUserIds } = require('./statementSnapshotService');
 const payoutRails = require('./payoutRails');
 
-const stripe = process.env.STRIPE_SECRET_KEY
-  ? require('stripe')(process.env.STRIPE_SECRET_KEY)
-  : null;
+const stripe = require('../practice/stripeClient.js').getStripeClient();
 
 const MIN_PAYOUT_CENTS = (() => {
   const parsed = Number.parseInt(process.env.RESTAURANT_PAYOUT_MIN_CENTS || '', 10);

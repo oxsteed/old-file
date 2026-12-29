@@ -24,7 +24,8 @@ const PAYOUT_OWNER_CONTACT = [{ alias: 'u', prefix: 'owner', fields: { email: 'o
 // the local row caches it and is refreshed from the Stripe API on reads.
 
 const pool = require('../db');
-const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+const stripe = require('../practice/stripeClient.js').getStripeClient();
+const { isPracticeMode } = require('../practice/runtime');
 const logger = require('../utils/logger');
 const { AppError } = require('../middleware/errorHandler');
 const { resolveRestaurantAccess } = require('../services/scopeModel');
@@ -151,7 +152,7 @@ async function refreshRestaurantConnectStatus(restaurantId, accountRow) {
     charges_enabled: false,
     payouts_enabled: false,
   };
-  if (!process.env.STRIPE_SECRET_KEY || !accountRow.stripe_account_id) {
+  if ((!process.env.STRIPE_SECRET_KEY && !isPracticeMode()) || !accountRow.stripe_account_id) {
     return unavailable;
   }
   try {
@@ -407,7 +408,7 @@ async function executeAdminPayoutConnect({ approval, payload, approverId, client
   if (existing) {
     return { restaurantId, alreadyConnected: true, connected: true };
   }
-  if (!process.env.STRIPE_SECRET_KEY) {
+  if (!process.env.STRIPE_SECRET_KEY && !isPracticeMode()) {
     throw new AppError('Stripe is not configured on the server.', 503, 'stripe_not_configured');
   }
   const restaurant = contactRead.hydrateJoined(rawRestaurant, PAYOUT_OWNER_CONTACT);
@@ -487,7 +488,7 @@ exports.createConnectRestaurantAccount = async (req, res, next) => {
       // Stripe or the payout link until that approval.
       return await queueAdminPayoutConnectionChange(req, res, 'connect', null);
     }
-    if (!process.env.STRIPE_SECRET_KEY) {
+    if (!process.env.STRIPE_SECRET_KEY && !isPracticeMode()) {
       throw new AppError('Stripe is not configured on the server.', 503, 'stripe_not_configured');
     }
     const restaurantId = req.restaurantId;
