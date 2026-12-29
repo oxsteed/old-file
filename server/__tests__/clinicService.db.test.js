@@ -169,7 +169,7 @@ describeDatabase('clinic service (real DB)', () => {
       firstName: 'Jean', lastName: 'Baptiste', phone: '3555 0101',
     });
     const visit = await svc.checkInVisit(clinic.id, users.receptionist.id, {
-      patientId: patient.id, visitType: 'walk_in',
+      patientId: patient.id, visitType: 'walk_in', chiefComplaint: 'Headache',
     });
     // Out-of-range vitals are refused at check-in.
     await expect(svc.checkInVisit(clinic.id, users.receptionist.id, {
@@ -702,6 +702,24 @@ describeDatabase('clinic service (real DB)', () => {
     expect(log[0].action).toBe('chart_open');
     expect(log[0].actorRole).toBe('receptionist');
     expect(log[0].actorName).toBe('Rita Test');
+  });
+
+  test('a visit cannot complete on an empty encounter', async () => {
+    const patient = await svc.registerPatient(clinic.id, users.receptionist.id, {
+      firstName: 'Vide', lastName: 'Encounter', phone: '3666 1010',
+    });
+    const visit = await svc.checkInVisit(clinic.id, users.receptionist.id, {
+      patientId: patient.id,
+    });
+    await svc.transitionVisit(clinic.id, users.clinician.id, visit.id, 'in_consultation');
+    await expect(svc.transitionVisit(clinic.id, users.clinician.id, visit.id, 'completed'))
+      .rejects.toMatchObject({ status: 400 });
+    await svc.recordEncounter(clinic.id, users.clinician.id, visit.id, {
+      diagnosis: 'Migraine',
+    });
+    const completed = await svc.transitionVisit(
+      clinic.id, users.clinician.id, visit.id, 'completed');
+    expect(completed.status).toBe('completed');
   });
 
   test('queue projection: a damaged encounter row cannot take the board down', async () => {

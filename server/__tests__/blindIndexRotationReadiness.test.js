@@ -5,11 +5,11 @@ const {scan}=require('../scripts/blindIndexSourceInventory.cjs');
 const root=path.resolve(__dirname,'..'),repo=path.resolve(root,'..');
 const read=name=>fs.readFileSync(path.join(root,name),'utf8');
 const readRepo=name=>fs.readFileSync(path.join(repo,name),'utf8');
-test('nine legacy columns, eight staged candidate columns, and distinct support AI candidate cache; registry cannot silently expand',()=>{
+test('eleven legacy columns, eight staged candidate columns, and distinct support AI candidate cache; registry cannot silently expand',()=>{
   const registry=JSON.parse(read('security/dataClassificationRegistry.json'));
   const legacy=FAMILIES.flatMap(f=>f.legacy),candidate=FAMILIES.flatMap(f=>f.successor);
-  expect(legacy).toHaveLength(9);expect(new Set(legacy.map(c=>c.split('.').slice(0,2).join('.'))).size).toBe(7);
-  expect(candidate).toHaveLength(8);expect(new Set([...legacy,...candidate,CANDIDATE_CACHE.column]).size).toBe(18);
+  expect(legacy).toHaveLength(11);expect(new Set(legacy.map(c=>c.split('.').slice(0,2).join('.'))).size).toBe(9);
+  expect(candidate).toHaveLength(8);expect(new Set([...legacy,...candidate,CANDIDATE_CACHE.column]).size).toBe(20);
   const listed=[];
   for(const [table,columns] of Object.entries(registry.tables))for(const [column,classification] of Object.entries(columns)){
     if(!column.endsWith('_blind_index'))continue;

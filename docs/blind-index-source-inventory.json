@@ -1912,6 +1912,19 @@
       "calls": {},
       "columns": []
     },
+    "services/clinicService.js": {
+      "imports": [
+        "blindIndex"
+      ],
+      "env": [],
+      "calls": {
+        "blindIndex": 4
+      },
+      "columns": [
+        "email_blind_index",
+        "phone_blind_index"
+      ]
+    },
     "services/complianceCaseService.js": {
       "imports": [
         "userContactRead"

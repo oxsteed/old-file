@@ -772,7 +772,7 @@ async function transitionVisit(clinicId, actorUserId, visitId, nextStatus) {
   assertUuid(visitId, 'visitId');
   const membership = await requireMembership(clinicId, actorUserId);
   const { rows } = await db.query(
-    `SELECT status FROM clinic_visits
+    `SELECT status, encounter_encrypted, vitals FROM clinic_visits
       WHERE id = $1 AND clinic_id = $2 AND deleted_at IS NULL`,
     [visitId, clinicId]
   );
@@ -782,6 +782,27 @@ async function transitionVisit(clinicId, actorUserId, visitId, nextStatus) {
   if (!allowed.includes(nextStatus)) {
     throw new ClinicError(409,
       `Visit in status ${visit.status} cannot move to ${nextStatus}`);
+  }
+  if (nextStatus === 'completed') {
+    // A visit cannot close on an empty encounter (review finding 5):
+    // at least one clinical fact (complaint, diagnosis, treatment, or
+    // a vital) must be on record, so a chart never shows a completed
+    // visit with nothing in it.
+    const encounter = visit.encounter_encrypted
+      ? decJson(visit.encounter_encrypted, 'identity',
+        'clinic_visits', 'encounter_encrypted', visitId) || {}
+      : {};
+    const vitals = visit.vitals && typeof visit.vitals === 'object'
+      ? visit.vitals : {};
+    const hasContent = Boolean(
+      encounter.chiefComplaint || encounter.diagnosis
+      || encounter.treatmentNotes
+      || Object.values(vitals).some((v) => v !== null && v !== undefined)
+    );
+    if (!hasContent) {
+      throw new ClinicError(400,
+        'Record something in the encounter before completing the visit');
+    }
   }
   if (nextStatus === 'in_consultation'
       && !CLINICAL_WRITE_ROLES.includes(membership.role)) {
