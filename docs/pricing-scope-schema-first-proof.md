@@ -167,3 +167,77 @@ This is executable synthetic proof only, not a host gate, backup, owner approval
 provider drainage, exact image/rollback compatibility or production release.
 Native execution is delegated to hosted CI; local source syntax and mocked
 tests are not counted as a native pass.
+
+### Pricing-specific stopped-old orchestration contract
+
+`scripts/pricing-schema-first-orchestrator.cjs` is a source-only coordinator
+with explicit injected trusted operations and journal; no CLI, default
+transport, installed controller, SQL connection, provider, or activation.
+It accepts only the exact one-migration pricing publication fence. A separate
+owner approval binds exact base release identity, merged green target SHA/tree,
+migration checksum, pinned controller, complete old stop, controlled sole
+worker admission, retained-fence rollback, and public reopening. Candidate
+source or matching synthetic values cannot authorize this operation.
+
+The ordinary equal-schema controller cannot run it. Its `stage` and `handoff`
+require an old healthy worker and both old/new app schema counts to agree.
+Ordinary recovery also assumes unchanged schema. The source-only distinct
+orchestrator verifies and journals these ordered operations:
+
+1. Prove externally durable ordinary inhibition, exact current default/CI and
+   existing serving base. Build exact target while old site is healthy using
+   the existing build-only adapter; verify both ARM64 image identities and
+   the separate retained-schema rollback artifact. A tiny rollback image
+   from the exact old combined image may add only an approved migration
+   compatibility manifest for this exact checksum. Its runtime catalog is
+   still the old count, its physical DB count is the new count. Verify old
+   code/entrypoint and all three roles on isolated restored schema; do not
+   reuse the stale November web-only GHCR bridge recipe as a substitute.
+2. Fresh three-location encrypted backup and separately authenticated restore
+   bound to the exact old release; no ordinary backup receipt alone proves
+   restore. Close authenticated persistent public edge responses and direct
+   ingress. Initial public closure precedes graceful stop of all old web and
+   worker roles, restart disabled, admission revoked, zero old/unknown DB
+   sessions, jobs, queued DML, accepted requests, leases or unresolved
+   provider traces. No provider calls, replay, or cancellation in this proof.
+3. Confirm all seven ingress paths closed, capture independent baseline,
+   call the frozen native-tested `applyPricingFence` through a separately
+   trusted DB transport. Its internal lock and fsync precommit/commit/
+   postflight journal are mandatory, not replaced by the parent stage
+   journal. No target runtime before exact independently read schema proof.
+4. Start private managed combined standby with no provider egress, active
+   marker, admission or public/direct bypass. Recheck old drain and closure;
+   admit the sole new worker under quarantine. Then start private delegated
+   web roles (their bootstrap requires active worker, so no stale old
+   fallback). Verify both exact new private origin identities plus active
+   worker, target schema, old absence, unchanged activation gates.
+5. Prefer fresh target backup under closure. The actual root backup producer
+   must independently prove it can identify the private target; otherwise
+   stop for explicit revised owner sequencing, not fabricated receipt or
+   silent reopen. This implementation refuses any failed postbackup and
+   keeps closed. Recheck default, closure, private readiness and old absence,
+   reopen only exact target, verify all five actual readiness endpoints.
+   Then publish normal truthful Coolify history (its verifier requires real
+   live public endpoints); verify the exact live target once more. Healthy
+   target with history transport failure can stay open only after independent
+   exact recheck and durable pending journal, ordinary lane stays inhibited.
+6. No automatic resume, old restart, rollback or retry. Any ambiguous commit,
+   failed postflight, old/direct bypass, failed backup, partially reopened
+   route or lost durable journal stays closed or is independently reclosed.
+   Reconciliation must retain trigger/marker if committed. Only distinct
+   owner review may invoke separately rehearsed old-code rollback bridge
+   and retain its physical schema proof; no ordinary success receipt for
+   that bridge and no schema decrement. Explicit owner resume after exact
+   default/live/new history/backup proof must be implemented separately.
+
+Actual host adapters still required: installed launchd observer stop/disable
+and child census, shared ordinary flight lock and durable sticky inhibition,
+authenticated persistent two origin maintenance responders (TCP pointer
+alone is insufficient), direct ingress containment and worker/provider
+reconciliation, exact independent PG connections and trusted private fsynced
+journal, isolated combined admission and new web construction, physical
+rollback-image and target backup labeling checks. None is implied by mocked
+callbacks. Current source-only maintenance adapter is equal-schema payment/
+allocation oriented; do not impersonate its preconditions or repurpose its
+rollback logic. The new schema orchestrator has no operation that automatically
+resumes ordinary or starts a rollback image.
