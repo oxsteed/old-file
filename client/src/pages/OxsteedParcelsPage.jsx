@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { Package, MapPin, Search, Truck, ShieldCheck } from 'lucide-react';
 import { stationReference, printStationReference, authorizedParcelRows, activeStationRows } from './parcelStationReference';
 import { deliveryMoney } from '../api/delivery';
+import { speechLangFor, pickVoice, creoleVoiceMissing } from './creditVoice';
 import './OxsteedVerifyPage.css';
 import '../styles/LogisticsExperience.css';
 import '../styles/DriverParcelExperience.css';
@@ -59,6 +60,10 @@ function ParcelWorkspace({ viewerId }) {
   const [tracked, setTracked] = useState(null);
   const [pickupCodes, setPickupCodes] = useState({});
   const [assisted, setAssisted] = useState(false);
+  const [voiceMissing, setVoiceMissing] = useState(false);
+  const language = i18n.language;
+  const voiceContext = useRef({ assisted, language });
+  voiceContext.current = { assisted, language };
   const [busy, setBusy] = useState(false);
   const [myCode, setMyCode] = useState({});
   const [actualWeights, setActualWeights] = useState({});
@@ -128,11 +133,47 @@ function ParcelWorkspace({ viewerId }) {
   }, [loadStations, loadMine, loadOffers]);
   useEffect(() => { mounted.current = true; load(); return () => { mounted.current = false; }; }, [load]);
 
+  useEffect(() => {
+    if (!assisted || speechLangFor(language) !== 'ht-HT') {
+      setVoiceMissing(false); return undefined;
+    }
+    const synth = window.speechSynthesis;
+    const check = () => {
+      try {
+        setVoiceMissing(!synth || typeof window.SpeechSynthesisUtterance !== 'function'
+          || creoleVoiceMissing(synth.getVoices?.(), language));
+      } catch { setVoiceMissing(true); }
+    };
+    check();
+    synth?.addEventListener?.('voiceschanged', check);
+    return () => synth?.removeEventListener?.('voiceschanged', check);
+  }, [assisted, language]);
+
   const speak = (text) => {
-    if (!assisted || !window.speechSynthesis) return;
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = i18n.language === 'ht' ? 'fr-HT' : i18n.language;
-    window.speechSynthesis.speak(u);
+    // A mutation may finish after switching language or turning assistance off.
+    // Do not speak stale translated text, or treat unavailable audio as a failed mutation.
+    if (!assisted || !voiceContext.current.assisted || voiceContext.current.language !== language) return;
+    const synth = window.speechSynthesis;
+    const creole = speechLangFor(language) === 'ht-HT';
+    try {
+      if (!synth || typeof window.SpeechSynthesisUtterance !== 'function') {
+        if (creole) setVoiceMissing(true);
+        return;
+      }
+      const voices = synth.getVoices?.() || [];
+      if (creoleVoiceMissing(voices, language)) { setVoiceMissing(true); return; }
+      const u = new window.SpeechSynthesisUtterance(text);
+      u.lang = speechLangFor(language);
+      const voice = pickVoice(voices, language);
+      if (voice) u.voice = voice;
+      if (creole) u.onerror = () => {
+        if (mounted.current && voiceContext.current.assisted && voiceContext.current.language === language)
+          setVoiceMissing(true);
+      };
+      synth.cancel();
+      synth.speak(u);
+      if (creole) setVoiceMissing(false);
+    } catch { if (creole) setVoiceMissing(true); }
   };
   // One action at a time: a double click cannot double-create,
   // double-pay, or double-deliver.
@@ -204,6 +245,7 @@ function ParcelWorkspace({ viewerId }) {
           onChange={(e) => setAssisted(e.target.checked)} />
         {' '}{t('oxsteedParcels.assisted')}
       </label>
+      {assisted && voiceMissing && <p role="status">{t('oxsteedParcels.voiceNoCreole')}</p>}
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
 

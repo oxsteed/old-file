@@ -3631,6 +3631,14 @@
       "on_hand_lpn_day": "Kontenè ki nan depo a nan fen jounen an (UTC)"
     },
     "custody": {
+      "runtimePending": "Sèvis depo a poko disponib. Mande administratè w la verifye konfigirasyon an, epi eseye ankò.",
+      "setupStatus": "Konfigirasyon resepsyon nan dènye lekti otorize a",
+      "setupReadOnly": "Sa yo se done konfigirasyon, se pa otorizasyon pou resevwa, lage oswa ekspedye machandiz fizik.",
+      "setupPolicyVersion": "Vèsyon pwosedi a",
+      "setupNotConfigured": "Pa konfigire",
+      "setupReceivingBins": "Espas resepsyon ki konfigire",
+      "setupOpenNotices": "Avi resepsyon ki ouvè",
+      "setupIncomplete": "Konfigirasyon resepsyon an poko konplè. Zouti konfigirasyon ou gen otorizasyon pou itilize yo toujou disponib.",
       "title": "Jesyon machandiz nan depo",
       "subtitle": "Pou depo fizik sèlman. Kòmann acha ak pakè yo rete nan pwòp pwosesis pa yo.",
       "open": "Ouvri envantè",
@@ -8749,6 +8757,7 @@
     }
   },
   "oxsteedParcels": {
+    "voiceNoCreole": "Aparèy sa a pa gen vwa kreyòl ayisyen. Enstriksyon ekri yo toujou sou ekran an.",
     "referenceTitle": "Fich swivi OxSteed Station",
     "printReference": "Enprime fich swivi a",
     "referenceHelp": "Fich sa a sèvi pou jwenn pakè a. Li pa bay otorizasyon pou pran pakè a. Moun k ap resevwa a dwe konekte sou yon aparèy li fè konfyans epi jwenn yon lòt kòd pou pran pakè a.",

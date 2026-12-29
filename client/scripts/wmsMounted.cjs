@@ -83,11 +83,37 @@ module.exports=async function run({app,staff,merchant,house,unassigned}){
     const errors=[];
     page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
     let drop=false, attempts=[],breakRead=false,breakRoute=false,releaseRead;
+    let listFault=null, setupFault=null, setupHeld=false, signalSetup, releaseSetup, unassignedList=false;
     let destinationReads=0, holdDestination=false, heldDestination, releaseDestination, scaleBalances=false, scaleSeed, snapshotReads=0, delayedSearch, releaseSearch, hideBox200=false, directoryError=false, hideCoffee=false, itemDirectoryError=false, itemScanError=false;
     const pendingRead=new Promise(resolve=>{releaseRead=resolve;});
     await page.route('**/*',async route=>{
       const req=route.request();
       if(!req.url().startsWith(origin+'/'))return route.abort();
+      if(req.url().endsWith('/warehouse-custody')){
+        if(unassignedList)return route.continue({headers:{...req.headers(),'x-fixture':unassigned}});
+        if(listFault==='pending')return route.fulfill({status:503,json:{code:'wms_pending'}});
+        if(listFault==='malformed'||listFault==='cross-viewer'){
+          const response=await route.fetch(),payload=await response.json();
+          if(listFault==='malformed')payload.data[0].warehouse_id=null;
+          else payload.data[0].user_id=unassigned;
+          return route.fulfill({response,json:payload});
+        }
+      }
+      if(req.url().endsWith('/receiving/setup')){
+        if(setupFault==='pending')return route.fulfill({status:503,json:{code:'wms_pending'}});
+        if(setupFault==='scope'||setupFault==='malformed'){
+          const response=await route.fetch(),payload=await response.json();
+          if(setupFault==='scope')payload.data.scope.tenant_id=unassigned;
+          else payload.data.policies=[{version:-1}];
+          return route.fulfill({response,json:payload});
+        }
+        if(setupHeld&&req.url().endsWith('/warehouse-custody/'+merchant+'/receiving/setup')){
+          setupHeld=false;const response=await route.fetch();const payload=await response.json();
+          const wait=new Promise(r=>{releaseSetup=r;});signalSetup();await wait;
+          // Even a malformed stale response cannot affect the newer selection.
+          payload.data.scope.id=unassigned;return route.fulfill({response,json:payload});
+        }
+      }
       if(req.url().endsWith('/warehouse-custody/'+house))snapshotReads++;
       if(breakRead&&req.url().endsWith('/warehouse-custody/'+house+'/balances/search')){
         breakRead=false;
@@ -181,7 +207,48 @@ module.exports=async function run({app,staff,merchant,house,unassigned}){
       if(process.env.WMS_SCREENSHOTS)await desk.screenshot({path:path.join(process.env.WMS_SCREENSHOTS,tag+'.png')});
     };
 
-    await open('en',1366,house);
+    // New readiness view uses actual scoped list/setup routes; inject fault
+    // responses only to exercise user-facing boundaries. No operations before
+    // a successful exact authenticated setup read.
+    t=catalog.en.logistics.custody;
+    await page.goto(origin+'/logistics/warehousing?lang=en');
+    await page.getByRole('link',{name:t.title,exact:true}).click();
+    listFault='pending';await click('open');
+    await desk.getByText(t.runtimePending,{exact:true}).waitFor();
+    assert.equal(await field('assignment').count(),0);
+    assert.equal(await desk.getByText(t.unassigned,{exact:true}).count(),0);
+    assert.equal(await desk.locator('.wms-panel').count(),0);
+    listFault='cross-viewer';await click('refresh');
+    await desk.getByRole('alert').waitFor();
+    assert.equal(await field('assignment').count(),0);
+    listFault='malformed';await desk.getByRole('alert').getByRole('button').click();
+    await desk.getByRole('alert').waitFor();
+    assert.equal(await field('assignment').count(),0);
+    listFault=null;await desk.getByRole('alert').getByRole('button').click();
+    setupFault='scope';await field('assignment').selectOption(house);
+    await desk.getByRole('alert').waitFor();
+    assert.equal(await desk.locator('.wms-readiness').count(),0);
+    assert.equal(await desk.locator('.wms-panel').count(),0);
+    setupFault='malformed';await desk.getByRole('alert').getByRole('button').click();
+    await desk.getByRole('alert').waitFor();
+    assert.equal(await desk.locator('.wms-panel').count(),0);
+    setupFault='pending';await desk.getByRole('alert').getByRole('button').click();
+    await desk.getByText(t.runtimePending,{exact:true}).waitFor();
+    assert.equal(await desk.locator('.wms-panel').count(),0);
+    setupFault=null;await click('refresh');await ready();
+    const setupRegion=desk.getByRole('region',{name:t.setupStatus});
+    await setupRegion.waitFor();
+    assert.ok((await setupRegion.innerText()).includes(t.setupReadOnly));
+    assert.equal(await setupRegion.locator('dd').count(),3);
+    const houseSetup=await setupRegion.innerText();
+    setupHeld=true;const holdSetup=new Promise(r=>{signalSetup=r;});
+    await field('assignment').selectOption(merchant);await holdSetup;
+    assert.equal(await desk.locator('.wms-panel').count(),0);
+    await field('assignment').selectOption(house);await ready();
+    const delayedSetup=page.waitForResponse(r=>r.url().endsWith('/warehouse-custody/'+merchant+'/receiving/setup'));
+    releaseSetup();await delayedSetup;
+    assert.equal(await setupRegion.innerText(),houseSetup);
+    assert.equal(await desk.getByRole('alert').count(),0);
     await desk.getByText(t.empty,{exact:true}).waitFor();
     assert.equal(snapshotReads,0);
     breakRead=true;
@@ -308,6 +375,8 @@ module.exports=async function run({app,staff,merchant,house,unassigned}){
     await layout('desktop-history');
     for(const [lang,width,dark] of [['fr',390,false],['ht',360,true],['es',390,false],['ar',320,true]]) {
       await open(lang,width,merchant,dark);
+      await desk.getByRole('region',{name:t.setupStatus}).waitFor();
+      assert.equal(await desk.getByRole('region',{name:t.setupStatus}).locator('dd').count(),3);
       await layout(lang+'-inventory');
       await click('receive');await field('skuId-0').selectOption({label:'Grain · Tracked · 000777'});
       await layout(lang+'-receive');
@@ -384,6 +453,11 @@ module.exports=async function run({app,staff,merchant,house,unassigned}){
     await page.evaluate(id=>window.switchUser({id,role:'employee',internal_access_route:'operations',logistics_role:'warehouse_operator'}),unassigned);
     await desk.getByText(t.open,{exact:true}).waitFor();
     assert.doesNotMatch(await desk.innerText(),/PALLET1|COF-A|Merchant A/);
+    unassignedList=true;await click('open');
+    await desk.getByText(t.unassigned,{exact:true}).waitFor();
+    assert.equal(await field('assignment').count(),0);
+    assert.equal(await desk.locator('.wms-panel').count(),0);
+    assert.equal(await desk.getByText(t.runtimePending,{exact:true}).count(),0);
     assert.deepEqual(errors,[]);
   } finally {
     if(browser)await browser.close();
