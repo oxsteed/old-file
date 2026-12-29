@@ -86,6 +86,19 @@ before(async()=>{
 });
 after(async()=>{await db.end()});
 
+test('deactivated operator retains no custody read or command authority despite assignment',async()=>{
+  await q('UPDATE users SET is_active=false WHERE id=$1',[second]);
+  try{
+    const actor={userId:second,country:'HT'};
+    assert.equal((await service.list(db,actor)).length,0);
+    await request(app).get(scope(merchant)).set('x-fixture',second).expect(404);
+    await write(zone('DISABLED'),merchant,second).expect(404);
+    assert.equal((await q("SELECT count(*)::int AS n FROM wms_zones WHERE code='DISABLED'"))[0].n,0);
+  }finally{
+    await q('UPDATE users SET is_active=true WHERE id=$1',[second]);
+  }
+});
+
 test('capability, impersonation, live country, client, facility and tenant are independent', async()=>{
   const list=await request(app).get(root).expect(200);
   assert.deepEqual(list.body.data.map(x=>x.id).sort(),[house,merchant].sort());

@@ -4,9 +4,10 @@ const portal=require('../services/warehouseClient');
 const {rejectImpersonated}=require('../middleware/rejectImpersonated');
 const {requireLogisticsCapability,requireCountryOnFile}=require('../middleware/requireLogisticsAccess');
 
-module.exports=function warehouseClient(pool){
+module.exports=function warehouseClient(pool, guard){
   const router=Router();
   router.use(rejectImpersonated,requireLogisticsCapability('warehouse.view'),requireCountryOnFile());
+  if (guard) router.use(guard);
   const handle=fn=>async(req,res,next)=>{
     res.set('Cache-Control','private, no-store');
     try{
@@ -16,7 +17,7 @@ module.exports=function warehouseClient(pool){
     }catch(err){
       if(err.constraint==='wms_client_denied')return res.status(404).json({code:'wms_scope'});
       if(['23503','23505','23514'].includes(err.code))return res.status(409).json({code:'wms_changed'});
-      if(['42P01','42703','42883'].includes(err.code))return res.status(503).json({code:'wms_pending'});
+      if(['42P01','42703','42883','42501','wms_pending'].includes(err.code))return res.status(503).json({code:'wms_pending'});
       return next(err);
     }
   };

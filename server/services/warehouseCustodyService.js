@@ -18,7 +18,7 @@ const scopes = `SELECT c.id,c.tenant_id,c.client_id,cl.owner_kind,cl.business_id
   JOIN wms_tenants t ON t.id=c.tenant_id AND t.active
   JOIN businesses op ON op.id=t.operator_business_id AND op.is_active AND op.deleted_at IS NULL
   JOIN warehouses w ON w.id=c.warehouse_id AND w.is_active
-  JOIN users u ON u.id=a.user_id AND u.deleted_at IS NULL
+  JOIN users u ON u.id=a.user_id AND u.is_active AND u.deleted_at IS NULL
   LEFT JOIN businesses b ON b.id=cl.business_id AND b.is_active AND b.deleted_at IS NULL
   WHERE a.user_id=$1 AND w.country::text=$2 AND upper(trim(u.country))=$2
     AND (cl.owner_kind='oxsteed' OR b.id IS NOT NULL)`;

@@ -17,6 +17,10 @@ test('separate connections serialize client requests, approvals and unpriced day
   fixture=await checks({pool,concurrent:true});
 });
 
+test('actual socket login principals are distinct and fail closed on privilege drift',async()=>{
+  await require('./wmsRuntimeChecks.cjs')({pool,fixture});
+});
+
 test('client handoff through the mounted Warehousing page on desktop and 320px RTL',
   {skip:process.env.WMS_SKIP_BROWSER==='1'},async()=>{
     const app=express();

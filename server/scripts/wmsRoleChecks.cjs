@@ -23,7 +23,7 @@ module.exports=({q,id,db,service,actor,isolated,other,staff,unassigned,variantId
       GRANT USAGE ON SCHEMA public TO ${role};
       GRANT SELECT ON ${readTables.join(',')} TO ${role};
       GRANT INSERT ON ${appendTables.join(',')} TO ${role};
-      GRANT SELECT(id,country,deleted_at) ON users TO ${role};
+      GRANT SELECT(id,country,deleted_at,is_active) ON users TO ${role};
       GRANT SELECT(id,business_name,is_active,deleted_at) ON businesses TO ${role};
       GRANT SELECT(id,code,name,country,is_active,is_cold_storage) ON warehouses TO ${role};
       GRANT SELECT(id,business_id,name,is_active,deleted_at) ON business_products TO ${role};

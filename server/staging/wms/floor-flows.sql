@@ -301,7 +301,7 @@ BEGIN
     JOIN wms_tenants t ON t.id=c.tenant_id AND t.active
     JOIN businesses op ON op.id=t.operator_business_id AND op.is_active AND op.deleted_at IS NULL
     JOIN warehouses w ON w.id=c.warehouse_id AND w.is_active
-    JOIN users u ON u.id=a.user_id AND u.deleted_at IS NULL
+    JOIN users u ON u.id=a.user_id AND u.is_active AND u.deleted_at IS NULL
     WHERE a.user_id=$1 AND w.country::text=$2 AND upper(trim(u.country))=$2
       AND c.id=$3
     FOR UPDATE OF c FOR SHARE OF a,w,u,cl,t,op;
