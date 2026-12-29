@@ -1,0 +1,16 @@
+{
+  "status": "source-only",
+  "schema": "driver-request.sql",
+  "dependencies": ["scheduling.sql", "gate.sql"],
+  "mount": false,
+  "issuerEntitlement": "dock_gate_grants.can_issue_driver_request",
+  "ttlSeconds": 900,
+  "credential": {"randomBytes": 32, "encoding": "hex", "storage": "sha256-only", "returnOnce": true},
+  "issuerRoutine": "dock_manage_driver_request(uuid,text,uuid,uuid,uuid,text,text,uuid)",
+  "presenterRoutine": "dock_submit_driver_request(text)",
+  "dispositions": ["revoked", "replaced", "requested"],
+  "presenterResponse": {"state": "contact_gate_staff"},
+  "evidence": "untrusted arrival request only",
+  "prohibits": ["driver identity claim", "actual gate arrival", "trailer custody", "inventory", "PO release", "payment", "notification", "BOL signing"],
+  "activation": ["separate current restricted LOGIN proof", "authoritative database", "authenticated issuer", "safe POST ingress and token redaction", "abuse controls", "staff review and independent arrival", "privacy retention", "approved live ACL audit and provisioning"]
+}
