@@ -108,11 +108,13 @@ async function lockIdentity(client){
  if(!Number.isInteger(r.pid)||r.pid<=0||typeof r.xid!=='string'||! /^[1-9]\d{0,19}$/.test(r.xid)||r.held!==TABLES.length)fail('lock_identity');
  return r;
 }
-async function gate(ops,plan,phase,schemaBackendPid=null){
+async function gate(ops,plan,phase,operationNonce,schemaBackendPid=null){
  // This callback must be independently measured by a pinned owner controller;
  // a boolean or matching object from an untrusted caller is not authorization.
- let p;try{p=await ops.proveGate(plan,Object.freeze({phase,schemaBackendPid}));}catch{fail('gate');}
- if(!p||p.defaultSha!==plan.target.sha||p.tree!==plan.tree||!approvedChecks(p.checks,plan.target.sha)||
+ const challenge=crypto.randomBytes(32).toString('hex'),started=Date.now();
+ let p;try{p=await ops.proveGate(plan,Object.freeze({phase,schemaBackendPid,operationNonce,challenge}));}catch{fail('gate');}
+ const observed=Date.parse(p?.observedAt);
+ if(!p||p.challenge!==challenge||p.operationNonce!==operationNonce||!Number.isFinite(observed)||observed<started||observed>Date.now()||Date.now()-observed>10000||p.defaultSha!==plan.target.sha||p.tree!==plan.tree||!approvedChecks(p.checks,plan.target.sha)||
   p.ordinaryInhibited!==true||p.allIngressClosed!==true||!exact(p.ingress,INGRESS)||INGRESS.some(k=>p.ingress[k]!==true)||p.oldListenersStopped!==true||p.oldPoolsDrained!==true||
   p.unknownSessions!==0||p.queuedWrites!==0||p.soleWorkerStopped!==true||p.noCompetingMigrations!==true||
   p.backupAndRestoreVerified!==true||p.rollbackBridgeVerified!==true||p.rollbackOldCodeSha!==plan.base.sha||
@@ -149,21 +151,21 @@ async function capturePricingBaseline({client,plan,baseCatalog,targetCatalog}){
   return Object.freeze(s);
  }catch(e){if(begun)await client.query('ROLLBACK').catch(()=>{});fail('baseline');}
 }
-async function applyPricingFence({client,plan,approval,baseCatalog,targetCatalog,migrationBytes,expectedBaseline,ops}){
+async function applyPricingFence({client,plan,approval,baseCatalog,targetCatalog,migrationBytes,expectedBaseline,operationNonce,ops}){
  requirePlan(plan,approval);
  // No callback may mutate source/target/approval identities after validation.
  plan=Object.freeze({...plan,base:Object.freeze({...plan.base}),target:Object.freeze({...plan.target}),
    migrations:Object.freeze({...plan.migrations}),checks:Object.freeze({...plan.checks,failed:Object.freeze([]),waiting:Object.freeze([])})});
  approval=Object.freeze({...approval,base:plan.base,target:plan.target});
  const catalogs=requiredCatalogs(plan,baseCatalog,targetCatalog),sql=reviewedSql(migrationBytes);
- if(!validSnapshot(expectedBaseline)||!ops||typeof ops.proveGate!=='function'||typeof ops.record!=='function'||
+ if(!HASH.test(operationNonce)||!validSnapshot(expectedBaseline)||!ops||typeof ops.proveGate!=='function'||typeof ops.record!=='function'||
     typeof ops.openIndependentReadClient!=='function')fail('input');
  expectedBaseline=Object.freeze({...expectedBaseline});
  // Only journal explicit metadata, never SQL errors, row contents, env or keys.
- const metadata={scope:approval.scope,base:plan.base,target:plan.target,tree:plan.tree,migration:FILE,checksum:CHECKSUM,retainFenceOnRollback:true,baselineProof:expectedBaseline};
+ const metadata={scope:approval.scope,base:plan.base,target:plan.target,tree:plan.tree,migration:FILE,checksum:CHECKSUM,retainFenceOnRollback:true,baselineProof:expectedBaseline,operationNonce};
  let begun=false,commitAttempted=false,oldLock,functionDigest,readClient;
  try{
-  await gate(ops,plan,'before_transaction');
+  await gate(ops,plan,'before_transaction',operationNonce);
   await durable(ops,{...metadata,status:'schema_transaction_pending',observerResumeAuthorized:false});
   await client.query('BEGIN');begun=true;
   await client.query(SETTINGS);
@@ -178,7 +180,7 @@ async function applyPricingFence({client,plan,approval,baseCatalog,targetCatalog
   await verifyMarkers(client,catalogs.target);
   functionDigest=await verifyInstalled(client);
   if(!equalSnapshot(await snapshot(client),before))fail('changed_data');
-  await gate(ops,plan,'under_lock',oldLock.pid);
+  await gate(ops,plan,'under_lock',operationNonce,oldLock.pid);
   const lock=await lockIdentity(client);
   if(lock.pid!==oldLock.pid||lock.xid!==oldLock.xid)fail('lock_lost');
   await durable(ops,{...metadata,status:'schema_commit_pending',functionDigest,observerResumeAuthorized:false});
@@ -186,14 +188,14 @@ async function applyPricingFence({client,plan,approval,baseCatalog,targetCatalog
   await client.query('COMMIT');begun=false;
   // Failed/lost commit ACK is uncertainty, not permission to retry or undo.
   await durable(ops,{...metadata,status:'schema_postflight_pending',functionDigest,observerResumeAuthorized:false});
-  await gate(ops,plan,'after_commit',oldLock.pid);
+  await gate(ops,plan,'after_commit',operationNonce,oldLock.pid);
   readClient=await ops.openIndependentReadClient();
   if(!readClient||readClient===client||typeof readClient.release!=='function')fail('independent_readback');
   await readPostflight(readClient,catalogs.target,expectedBaseline,functionDigest,oldLock.pid);
   await readClient.release();readClient=null;
   await durable(ops,{...metadata,status:'schema_verified_keep_closed',functionDigest,observerResumeAuthorized:false});
   return Object.freeze({ok:true,schemaVerified:true,ruleAndAuditHistoryUnchanged:true,quoteCountUnchanged:true,
-    migrationChecksum:CHECKSUM,functionDigest,retainedSchemaRollbackRequired:true,observerResumeAuthorized:false});
+    migrationChecksum:CHECKSUM,functionDigest,base:plan.base,target:plan.target,tree:plan.tree,operationNonce,baselineProof:expectedBaseline,retainedSchemaRollbackRequired:true,observerResumeAuthorized:false});
  }catch(e){
   let uncertain=commitAttempted;
   if(begun&&!commitAttempted){try{await client.query('ROLLBACK');begun=false;}catch{uncertain=true;}}

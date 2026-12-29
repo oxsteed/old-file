@@ -67,16 +67,16 @@ function fixture(fault={}){
   },async release(){trace.push({pid,sql:'RELEASE'});}};
  }
  const writer=client(111,false),ops={
-  async proveGate(p,context){gateCalls++;assert.equal(p.target.sha,targetSha);assert.equal(context.phase,['before_transaction','under_lock','after_commit'][gateCalls-1]);assert.equal(context.schemaBackendPid,gateCalls===1?null:111);if(fault.gate===gateCalls)return {...okGate,ordinaryInhibited:false};return okGate;},
+  async proveGate(p,context){gateCalls++;assert.equal(p.target.sha,targetSha);assert.equal(context.phase,['before_transaction','under_lock','after_commit'][gateCalls-1]);assert.equal(context.schemaBackendPid,gateCalls===1?null:111);if(fault.gate===gateCalls)return {...okGate,challenge:context.challenge,operationNonce:context.operationNonce,observedAt:new Date().toISOString(),ordinaryInhibited:false};return {...okGate,challenge:context.challenge,operationNonce:context.operationNonce,observedAt:new Date().toISOString()};},
   async record(r){journals.push(r);return r.status!==fault.journal;},
   async openIndependentReadClient(){return client(fault.samePid?111:222,true);}
  };
- return {state,trace,journals,writer,ops,read:()=>client(333,true),args:{client:writer,plan,approval,baseCatalog,targetCatalog,migrationBytes,expectedBaseline:baseline,ops}};
+ return {state,trace,journals,writer,ops,read:()=>client(333,true),args:{client:writer,plan,approval,baseCatalog,targetCatalog,migrationBytes,expectedBaseline:baseline,operationNonce:'f'.repeat(64),ops}};
 }
 function statuses(x){return x.journals.map(r=>r.status);}
 test('exact rule/audit digests, marker and installed trigger commit together under verified table+advisory lock; independent postflight',async()=>{
  const x=fixture();const receipt=await applyPricingFence(x.args);
- assert.equal(receipt.ok,true);assert.equal(receipt.observerResumeAuthorized,false);assert.equal(x.state.applied,true);assert.equal(x.state.trigger,true);
+ assert.equal(receipt.ok,true);assert.deepEqual(receipt.base,base);assert.deepEqual(receipt.target,target);assert.equal(receipt.tree,tree);assert.equal(receipt.operationNonce,x.args.operationNonce);assert.deepEqual(receipt.baselineProof,baseline);assert.equal(receipt.observerResumeAuthorized,false);assert.equal(x.state.applied,true);assert.equal(x.state.trigger,true);
  const writer=x.trace.filter(q=>q.pid===111).map(q=>q.sql);
  assert.ok(writer[0]==='BEGIN');assert.ok(writer.findIndex(q=>q.startsWith('LOCK TABLE'))<writer.findIndex(q=>q.startsWith('SELECT filename')));
  assert.ok(writer.findIndex(q=>q.includes('CREATE OR REPLACE FUNCTION'))<writer.findIndex(q=>q.startsWith('INSERT INTO public._migrations')));
@@ -126,5 +126,14 @@ test('lost commit acknowledgment or independent postflight failure remains fence
   if(!fault.samePid)assert.equal(x.trace.some(q=>q.pid===111&&q.sql==='ROLLBACK'),false);
   assert.equal(statuses(x).at(-1),'schema_reconciliation_required');
   assert.ok(x.journals.every(r=>r.observerResumeAuthorized===false));
+ }
+});
+
+test('native transaction refuses malformed operation nonce, stale/replayed gate proof before DDL',async()=>{
+ const invalid=fixture();await assert.rejects(applyPricingFence({...invalid.args,operationNonce:'bad'}),{code:'pricing_bridge_input'});assert.equal(invalid.state.applied,false);
+ for(const fault of ['challenge','operationNonce','observedAt']){
+  const x=fixture(),fn=x.ops.proveGate;
+  x.ops.proveGate=async(p,c)=>{const proof=await fn(p,c);return {...proof,[fault]:fault==='observedAt'?'2020-01-01T00:00:00Z':'0'.repeat(64)};};
+  await assert.rejects(applyPricingFence(x.args),{code:'pricing_bridge_gate'});assert.equal(x.state.applied,false);
  }
 });

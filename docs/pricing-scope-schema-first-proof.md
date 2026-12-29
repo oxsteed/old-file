@@ -241,3 +241,31 @@ callbacks. Current source-only maintenance adapter is equal-schema payment/
 allocation oriented; do not impersonate its preconditions or repurpose its
 rollback logic. The new schema orchestrator has no operation that automatically
 resumes ordinary or starts a rollback image.
+
+#### Receipt binding and validation-before-completion
+
+The separate pricing coordinator now generates a fresh random 256-bit challenge
+for every trusted measured result (including inhibition/default, base,
+rollback artifact, backup/restore, closure/drain, private/public role readiness
+and history). The measured adapter must return the challenge, operation stage,
+exact base identity, target SHA/tree, target identity once built, fresh UTC
+measurement time (within the invoking request and not older than ten seconds)
+and result. This binds the evidence to the invocation; it is not a replacement
+for independent actual host measurements and a pinned trusted transport.
+Each receipt is validated before marking a proof step completed. Mutation
+command acknowledgements have separate independently measured proof stages.
+
+The native schema transaction also requires its own caller-generated random
+operation nonce, persisted alongside exact base/target/tree/checksum before
+attempting the schema operation. It challenges each internal gate separately
+with a fresh observation time and the operation nonce (the under-lock gate
+still cannot access locked relations and must finish before idle transaction
+timeout). It returns only metadata: exact base and target SHA/digest/schema,
+tree, operation nonce, baseline count/digests, migration checksum and installed
+function digest. The parent refuses any mismatch, including a valid stale
+receipt from another operation. Pre/post backup receipts must be fresh for the
+actual operation, distinct snapshots, and authenticated pre-restore proof binds
+the exact base and snapshot manifest. Sole new combined worker and Coolify
+history receipt also bind exact target digest/schema rather than generic
+success. Any stale or failed proof remains incomplete in the journal, closure
+is preserved/reestablished and automatic resume remains forbidden.

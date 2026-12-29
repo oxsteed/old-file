@@ -86,12 +86,12 @@ test('native exact pricing bridge: lock, atomic rollback, retained guard, uncert
         assert.equal((await c.query("SELECT count(*)::int n FROM pg_trigger WHERE tgname='pricing_scope_publication_fence'")).rows[0].n,0);
        }finally{c.release();}
       }
-      return gate;
+      return {...gate,challenge:context.challenge,operationNonce:context.operationNonce,observedAt:new Date().toISOString()};
      },
      async record(r){journals.push(r.status);assert.equal(r.observerResumeAuthorized,false);return true;},
      async openIndependentReadClient(){return pool.connect();}
     };
-    const args={client:writer,plan,approval,baseCatalog,targetCatalog,migrationBytes:bytes(FILE),expectedBaseline:baseline,ops};
+    const args={client:writer,plan,approval,baseCatalog,targetCatalog,migrationBytes:bytes(FILE),expectedBaseline:baseline,operationNonce:'f'.repeat(64),ops};
     async function catalog(expected){
      const q=await pool.query("SELECT (SELECT count(*)::int FROM _migrations WHERE filename=$1 AND status='applied' AND checksum=$2) markers,(SELECT count(*)::int FROM pg_trigger WHERE tgname='pricing_scope_publication_fence' AND tgenabled='O' AND tgtype=31) triggers",[FILE,CHECKSUM]);
      assert.deepEqual(q.rows,[{markers:expected,triggers:expected}]);
@@ -104,7 +104,7 @@ test('native exact pricing bridge: lock, atomic rollback, retained guard, uncert
    let readerPid;
    x.ops.openIndependentReadClient=async()=>{const c=await x.pool.connect();readerPid=(await c.query('SELECT pg_backend_pid() AS pid')).rows[0].pid;return c;};
    const receipt=await applyPricingFence(x.args);
-   assert.equal(receipt.ok,true);assert.notEqual(readerPid,x.writerPid);assert.equal(receipt.observerResumeAuthorized,false);
+   assert.equal(receipt.ok,true);assert.deepEqual(receipt.base,base);assert.deepEqual(receipt.target,target);assert.equal(receipt.tree,tree);assert.equal(receipt.operationNonce,x.args.operationNonce);assert.deepEqual(receipt.baselineProof,x.baseline);assert.notEqual(readerPid,x.writerPid);assert.equal(receipt.observerResumeAuthorized,false);
    assert.deepEqual(x.phases,['before_transaction','under_lock','after_commit']);assert.deepEqual(x.journals,statuses);
    await x.catalog(1);
    for(const [q,p] of [["UPDATE pricing_rules SET status='active' WHERE id=$1",[x.draft]],["UPDATE pricing_rules SET status='draft' WHERE id=$1",[x.historic]],["DELETE FROM pricing_rules WHERE id=$1",[x.historic]]])await assert.rejects(x.pool.query(q,p),denied);

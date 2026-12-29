@@ -3,6 +3,7 @@
 // default transport, credentials, host/DB/provider access or installation.
 // Every injected operation must be independently measured by a trusted pinned
 // operator. Never treat synthetic booleans as actual maintenance authorization.
+const {randomBytes}=require('node:crypto');
 const {FILE,CHECKSUM}=require('./pricing-scope-schema-bridge.cjs');
 const SHA=/^[a-f0-9]{40}$/,DIGEST=/^sha256:[a-f0-9]{64}$/,HASH=/^[a-f0-9]{64}$/;
 const INGRESS=['website','api','cloud-edge','mac-edge','cloud-direct','mac-direct','worker-direct'];
@@ -29,7 +30,8 @@ function drained(p){return p?.oldRestartDisabled===true&&p.oldAdmissionRevoked==
 function standby(p,next){return p?.role==='combined-standby'&&same(p.release,next)&&p.oldAbsent===true&&p.providerEgressDisabled===true&&p.workerAdmissionDisabled===true&&p.restartDisabled===true&&p.noPublicOrDirectIngress===true;}
 function promoted(p,next){return p?.soleWorker===true&&same(p.cloud,next)&&same(p.mac,next)&&same(p.worker,next)&&p.oldAbsent===true&&p.directIsolated===true&&p.activationGatesUnchanged===true;}
 function publicProof(p,next){return p&&['website','api','cloud','mac','worker'].every(k=>same(p[k],next))&&p.soleWorker===true&&p.oldAbsent===true&&p.noDirectBypass===true;}
-function schemaProof(p,next){return p?.ok===true&&p.schemaVerified===true&&p.ruleAndAuditHistoryUnchanged===true&&p.quoteCountUnchanged===true&&p.migrationChecksum===CHECKSUM&&HASH.test(p.functionDigest)&&p.retainedSchemaRollbackRequired===true&&p.observerResumeAuthorized===false&&next.schema>1;}
+function equalSnapshot(a,b){return a&&b&&Object.keys(a).length===Object.keys(b).length&&Object.keys(a).every(k=>a[k]===b[k]);}
+function schemaProof(p,plan,next,nonce,baseline){return same(p?.base,plan.base)&&same(p?.target,next)&&p.tree===plan.tree&&p.operationNonce===nonce&&equalSnapshot(p.baselineProof,baseline)&&p?.ok===true&&p.schemaVerified===true&&p.ruleAndAuditHistoryUnchanged===true&&p.quoteCountUnchanged===true&&p.migrationChecksum===CHECKSUM&&HASH.test(p.functionDigest)&&p.retainedSchemaRollbackRequired===true&&p.observerResumeAuthorized===false&&next.schema>1;}
 async function runPricingSchemaFirst(rawPlan,{state,ops,approval:rawApproval,clock=()=>new Date().toISOString()}){
  validate(rawPlan,rawApproval);
  const plan=Object.freeze({...rawPlan,base:Object.freeze({...rawPlan.base}),migrations:Object.freeze({...rawPlan.migrations}),checks:Object.freeze({...rawPlan.checks,failed:Object.freeze([]),waiting:Object.freeze([])})});
@@ -37,13 +39,23 @@ async function runPricingSchemaFirst(rawPlan,{state,ops,approval:rawApproval,clo
  const unlock=state.acquire();
  let record,build,next,rollback,closureAttempted=false,schemaAttempted=false,reopenAttempted=false,healthyOpen=false;
  const save=patch=>{record={...record,...patch,updatedAt:clock()};requireTrue(state.write(record),'journal');};
- const ensureInhibited=async()=>requireTrue(await ops.ordinaryInhibited(plan),'ordinary_not_inhibited');
- const fresh=async()=>{const p=await ops.defaultProof(plan);requireTrue(p?.sha===plan.sha&&p.tree===plan.tree&&checks(p.checks,plan.sha),'default_changed');};
- const closed=async()=>requireTrue(closure(await ops.verifyClosure(plan)),'closure');
- const oldGone=async()=>requireTrue(drained(await ops.verifyOldDrain(plan)),'old_not_drained');
- const step=async(name,fn)=>{
+ // Trusted read proof is bound to this invocation, exact release identities
+ // and measurement time; a reused receipt or wrong target is never accepted.
+ const measure=async(name,...args)=>{
+  const started=Date.now(),challenge=randomBytes(32).toString('hex');
+  const context=Object.freeze({challenge,base:plan.base,targetSha:plan.sha,tree:plan.tree,target:next??null,stage:name});
+  const p=await ops[name](...args,context),observed=Date.parse(p?.observedAt),now=Date.now();
+  if(!p||p.challenge!==challenge||p.stage!==name||!same(p.base,plan.base)||p.targetSha!==plan.sha||p.tree!==plan.tree||
+    (next?!same(p.target,next):p.target!==null)||!Number.isFinite(observed)||observed<started||observed>now||now-observed>10000)deny('proof_binding');
+  return p.result;
+ };
+ const ensureInhibited=async()=>requireTrue(await measure('ordinaryInhibited',plan),'ordinary_not_inhibited');
+ const fresh=async()=>{const p=await measure('defaultProof',plan);requireTrue(p?.sha===plan.sha&&p.tree===plan.tree&&checks(p.checks,plan.sha),'default_changed');};
+ const closed=async()=>requireTrue(closure(await measure('verifyClosure',plan)),'closure');
+ const oldGone=async()=>requireTrue(drained(await measure('verifyOldDrain',plan)),'old_not_drained');
+ const step=async(name,fn,verify=()=>true)=>{
   await ensureInhibited();save({pendingOperation:name});
-  const out=await fn();save({pendingOperation:null,completed:[...record.completed,name]});return out;
+  const out=await fn();requireTrue(verify(out),name+'_proof');save({pendingOperation:null,completed:[...record.completed,name]});return out;
  };
  try {
   if(state.read()!==null)deny('prior_reconciliation');
@@ -51,69 +63,70 @@ async function runPricingSchemaFirst(rawPlan,{state,ops,approval:rawApproval,clo
    status:'preparing_keep_inhibited',pendingOperation:null,completed:[],observerResumeAuthorized:false,startedAt:clock()};
   save({});
   try{
-   await step('base_default',async()=>{await fresh();requireTrue(await ops.verifyBaseExact(plan.base),'base');});
-   build=await step('prebuild',()=>ops.prebuild(plan));
-   requireTrue(artifact(build,plan),'artifact');
+   await step('base_default',async()=>{await fresh();requireTrue(publicProof(await measure('verifyBaseExact',plan.base),plan.base),'base');});
+   build=await step('prebuild',()=>ops.prebuild(plan),v=>artifact(v,plan));
    build=Object.freeze({...build});next=Object.freeze({sha:build.sha,digest:build.digest,schema:build.schema});
    save({build:{sha:build.sha,tree:build.tree,digest:build.digest,imageId:build.imageId,architecture:build.architecture,schema:build.schema}});
-   rollback=await step('retained_schema_rollback_artifact',()=>ops.verifyRollbackBridge(plan,next));
-   requireTrue(proofOfRollback(rollback,plan),'rollback_bridge');rollback=Object.freeze({...rollback,compatibilityManifest:Object.freeze({...rollback.compatibilityManifest})});
+   rollback=await step('retained_schema_rollback_artifact',()=>measure('verifyRollbackBridge',plan,next),v=>proofOfRollback(v,plan));rollback=Object.freeze({...rollback,compatibilityManifest:Object.freeze({...rollback.compatibilityManifest})});
    save({rollbackBridge:{oldCodeSha:rollback.oldCodeSha,baseDigest:rollback.baseDigest,digest:rollback.digest,imageId:rollback.imageId,
     oldCatalogCount:rollback.oldCatalogCount,actualSchemaCount:rollback.actualSchemaCount,compatibilityManifest:rollback.compatibilityManifest}});
-   const pre=await step('prebackup',()=>ops.createBackup(plan.base.sha));
-   requireTrue(backup(pre,plan.base.sha),'prebackup');
-   requireTrue(await step('authenticate_prebackup_restore',()=>ops.verifyPreRestore(pre,plan.base))===true,'restore');
+   const preStarted=Date.now();
+   const pre=await step('prebackup',()=>measure('createBackup',plan.base.sha),v=>backup(v,plan.base.sha)&&Date.parse(v.verifiedAt)>=preStarted&&Date.parse(v.verifiedAt)<=Date.now());
+   await step('authenticate_prebackup_restore',()=>measure('verifyPreRestore',backupMetadata(pre),plan.base),
+    v=>v?.ok===true&&v.restoreAuthenticated===true&&same(v.release,plan.base)&&v.snapshot===pre.snapshot&&v.manifestSha256===pre.manifestSha256);
    save({preBackup:backupMetadata(pre)});
    await fresh();
    closureAttempted=true;
    await step('close_public_and_direct_disable_restart',()=>ops.closeIngressAndDisableOldRestart(plan,next));
    // Initial public closure can precede stopping old direct listeners.
-   const initial=await step('prove_public_closure',()=>ops.verifyPublicClosure(plan));
-   requireTrue(initial?.cloudPersistent===true&&initial.macPersistent===true&&initial.freshVerification===true&&['website','api','cloud-edge','mac-edge'].every(k=>initial.ingress?.[k]===true),'public_closure');
+   await step('prove_public_closure',()=>measure('verifyPublicClosure',plan),v=>v?.cloudPersistent===true&&v.macPersistent===true&&v.freshVerification===true&&['website','api','cloud-edge','mac-edge'].every(k=>v.ingress?.[k]===true));
    await step('drain_stop_all_old',()=>ops.drainStopOld(plan,next));await step('prove_old_drained',oldGone);
    await step('prove_closed_before_schema',closed);
    await fresh();
-   const baseline=await step('capture_independent_baseline',()=>ops.captureIndependentBaseline(plan,next));
-   // Do not persist data, opaque callback details or any row values here.
-   requireTrue(baseline&&typeof baseline==='object'&&HASH.test(baseline.ruleDigest)&&HASH.test(baseline.auditDigest),'baseline');
+   const baseline=Object.freeze({...await step('capture_independent_baseline',()=>measure('captureIndependentBaseline',plan,next),
+    v=>v&&typeof v==='object'&&HASH.test(v.ruleDigest)&&HASH.test(v.auditDigest))});
    // applyExactSchema binds frozen native-tested pricing-scope-schema-bridge
    // (including its own durable precommit records and separately measured
    // closure/default/under-lock callbacks) to the trusted owner DB transport.
    const schemaPlan=Object.freeze({kind:plan.kind,base:plan.base,target:next,tree:plan.tree,migrations:plan.migrations,checks:plan.checks});
    const schemaApproval=Object.freeze({...approval,target:next});
    schemaAttempted=true;
-   const schema=await step('apply_exact_schema_transaction',()=>ops.applyExactSchema({plan:schemaPlan,approval:schemaApproval,baseline,rollbackBridge:rollback}));
-   requireTrue(schemaProof(schema,next),'schema_receipt');save({schemaProof:{checksum:CHECKSUM,functionDigest:schema.functionDigest,retainedSchemaRollbackRequired:true}});
+   const operationNonce=randomBytes(32).toString('hex');
+   // Bind the parent journal even when the native transaction ACK is lost.
+   save({schemaIntent:{base:plan.base,target:next,tree:plan.tree,operationNonce,checksum:CHECKSUM}});
+   const schema=await step('apply_exact_schema_transaction',()=>ops.applyExactSchema({plan:schemaPlan,approval:schemaApproval,baseline,rollbackBridge:rollback,operationNonce}),
+    v=>schemaProof(v,plan,next,operationNonce,baseline));
+   save({schemaProof:{checksum:CHECKSUM,functionDigest:schema.functionDigest,base:plan.base,target:next,tree:plan.tree,operationNonce,retainedSchemaRollbackRequired:true}});
    await step('prove_closed_after_schema',closed);await step('prove_old_absent_after_schema',oldGone);await fresh();
    // Candidate old/new catalogs differ. No service starts before actual
    // target-schema verification. The new worker starts isolated first;
    // delegated web bootstrap requires an active worker so admit exactly
    // one new worker only after another old-absence/closure proof.
    await step('start_private_combined_standby',()=>ops.stagePrivateCombined(next,build));
-   requireTrue(standby(await step('verify_combined_standby',()=>ops.verifyPrivateCombinedStandby(next)),next),'standby');
+   await step('verify_combined_standby',()=>measure('verifyPrivateCombinedStandby',next),v=>standby(v,next));
    await step('prove_old_absent_before_admission',oldGone);await step('prove_closure_before_admission',closed);
    await step('admit_sole_new_worker',()=>ops.admitSoleNewWorker(next,build));
-   requireTrue(await step('verify_sole_new_worker',()=>ops.verifySoleNewWorker(next))===true,'worker');
+   await step('verify_sole_new_worker',()=>measure('verifySoleNewWorker',next),v=>v?.soleWorker===true&&v.oldAbsent===true&&v.mode==='combined'&&same(v.release,next));
    await step('start_private_new_webs',()=>ops.startPrivateNewWebs(next,build));
-   requireTrue(promoted(await step('verify_private_target',()=>ops.verifyPrivateTarget(next)),next),'private_target');
+   await step('verify_private_target',()=>measure('verifyPrivateTarget',next),v=>promoted(v,next));
    await step('prove_closure_before_postbackup',closed);
    // Prefer authenticated backup under closure, if the independently
    // measured actual backup producer can identify private target. A failed
    // backup never grants reopening authority, do NOT silently move to public.
-   const post=await step('postbackup_under_closure',()=>ops.createBackup(next.sha));
-   requireTrue(backup(post,next.sha),'postbackup');save({postBackup:backupMetadata(post)});
+   const postStarted=Date.now();
+   const post=await step('postbackup_under_closure',()=>measure('createBackup',next.sha),
+    v=>backup(v,next.sha)&&v.snapshot!==pre.snapshot&&Date.parse(v.verifiedAt)>=postStarted&&Date.parse(v.verifiedAt)<=Date.now());save({postBackup:backupMetadata(post)});
    await fresh();await step('final_old_absent',oldGone);await step('final_closure',closed);
-   requireTrue(promoted(await step('final_private_target',()=>ops.verifyPrivateTarget(next)),next),'private_target');
+   await step('final_private_target',()=>measure('verifyPrivateTarget',next),v=>promoted(v,next));
    reopenAttempted=true;
    await step('reopen_only_exact_target',()=>ops.reopenExactNew(next,build));
-   requireTrue(publicProof(await step('verify_public_target',()=>ops.verifyPublicTarget(next)),next),'public_target');
+   await step('verify_public_target',()=>measure('verifyPublicTarget',next),v=>publicProof(v,next));
    healthyOpen=true;save({status:'healthy_target_history_pending'});
    // Existing Coolify receipt needs actual five public/private endpoints.
    // History failure never rolls back already healthy exact target or traffic;
    // ordinary lane remains inhibited and owner reconciles receipt idempotently.
-   const h=await step('record_exact_live_history',()=>ops.recordHistory({plan,next,build,backup:backupMetadata(post)}));
-   requireTrue(h?.verified===true&&h.releaseSha===next.sha&&typeof h.deploymentId==='string'&&h.deploymentId.length>0,'history');
-   requireTrue(publicProof(await step('verify_public_after_history',()=>ops.verifyPublicTarget(next)),next),'public_target');
+   const h=await step('record_exact_live_history',()=>measure('recordHistory',{plan,next,build,backup:backupMetadata(post)}),v=>v?.verified===true&&v.releaseSha===next.sha&&v.imageDigest===next.digest&&v.schema===next.schema&&typeof v.deploymentId==='string'&&v.deploymentId.length>0);
+   await step('verify_public_after_history',()=>measure('verifyPublicTarget',next),v=>publicProof(v,next));
    save({status:'verified_keep_ordinary_inhibited',history:{verified:true,releaseSha:h.releaseSha,deploymentId:h.deploymentId}});
    return {status:record.status,sha:next.sha,schema:next.schema,observerResumeAuthorized:false};
   }catch(e){
@@ -129,7 +142,7 @@ async function runPricingSchemaFirst(rawPlan,{state,ops,approval:rawApproval,clo
    // close again even if the journal is unavailable. Leave the durable
    // external inhibitor intact; never assume cleanup grants authority.
    if(isHistoryPending&&!journalFailed){
-    try{requireTrue(publicProof(await ops.verifyPublicTarget(next),next),'public_target');return {status:record.status,sha:next.sha,schema:next.schema,observerResumeAuthorized:false};}
+    try{requireTrue(publicProof(await measure('verifyPublicTarget',next),next),'public_target');return {status:record.status,sha:next.sha,schema:next.schema,observerResumeAuthorized:false};}
     catch{safeSave({status:'reconciliation_required_keep_closed'});}
    }
    if(closureAttempted||reopenAttempted){
