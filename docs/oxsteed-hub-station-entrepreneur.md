@@ -118,6 +118,14 @@ The same contract module includes an evidence-only seller-net reconciliation. It
 
 [The disposable harness](../server/scripts/test-wms-capacity-reservations.sh) creates a private socket-only PostgreSQL cluster, loads only the staged SQL, and runs five independent-connection tests. They cover a blocked second connection and last-unit exclusion, exact replay versus changed fingerprint, foreign-tenant denial, pricing failure with zero persisted rows, expiry, confirm, occupy, cancel, release and replay. This is real local PostgreSQL evidence only; the adapter remains unmounted, ungranted and outside `server/migrations/`.
 
+## Batch 9 • canonical ownership and pricing evidence
+
+[The evidence adapter](../server/staging/wms/capacityCanonicalEvidence.js) reads the existing ownership graph instead of inventing a capacity owner: `wms_tenants.operator_business_id` → `wms_clients` → immutable `wms_custodies` → active `warehouses`. Operator access follows the existing live `wms_assignments` and country checks; merchant access follows the existing business owner plus `wms_portal_grants.can_request`. Cross-tenant, wrong-actor and wrong-country lookups return the same scoped 404. The result deliberately marks `capacityEntitlement: not_defined`; no rental entitlement is implied by warehouse access.
+
+The same module reads the canonical `pricing_rules` registry only for an explicitly named capacity channel, preserving country, currency, effective interval and version. The current registry has no `pallet_rental` or `workstation_rental` channel, so the adapter returns `wms_capacity_pricing_unavailable` rather than borrowing the `logistics` rate or treating `flat_minor_usd` as an HTG rental price. A hypothetical future scoped rule is tested only in the disposable fixture and still returns `capacityAmountMinor: null` until a reviewed capacity-rate contract exists.
+
+`server/scripts/test-wms-canonical-capacity-evidence.sh` passed 4/4 real PostgreSQL checks. This proves the existing custody joins and fail-closed pricing decision, not production provisioning, grants or activation. The remaining blockers are an approved capacity entitlement tied to a custody/resource, a capacity-specific pricing channel with exact minor-unit semantics, and the operator/merchant role decision for who may create or cancel a rental.
+
 ## Verification baseline and current branch
 
 The earlier browser and WMS evidence below was collected after Wave 19. This isolated branch was subsequently rebased onto the current protected default, Wave 20 [`cd07a2e`](https://github.com/oxsteed/old-file/commit/cd07a2ebcb8dcab000f9974c4b473b9ee4c0b0ed). Wave 20 changed no client files or files in this patch.
