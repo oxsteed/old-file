@@ -2156,6 +2156,7 @@ export default function ClinicWorkspacePage() {
                         </li>
                       ))}
                     </ul>
+                    <p className="clinic-print-sheet__footer">{t('clinic.poweredBy')}</p>
                   </div>
                 ) : null}
                 {chartPatient && activeVisit && encounter && chartPrint === 'summary' ? (
@@ -2204,6 +2205,7 @@ export default function ClinicWorkspacePage() {
                         </ul>
                       </>
                     ) : null}
+                    <p className="clinic-print-sheet__footer">{t('clinic.poweredBy')}</p>
                   </div>
                 ) : null}
               </>
@@ -2973,6 +2975,7 @@ export default function ClinicWorkspacePage() {
                   <p>{t('clinic.billing.total')}: {invoiceDetail.total} {invoiceDetail.currency}</p>
                   <p>{t('clinic.billing.paid')}: {invoiceDetail.amountPaid} {invoiceDetail.currency}</p>
                   <p>{t('clinic.billing.balance')}: {invoiceDetail.balance} {invoiceDetail.currency}</p>
+                  <p className="clinic-print-sheet__footer">{t('clinic.poweredBy')}</p>
                 </div>
               </div>
             )}

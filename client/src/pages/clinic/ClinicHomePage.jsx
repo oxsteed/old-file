@@ -149,6 +149,7 @@ export default function ClinicHomePage() {
           </>
         )}
       </div>
+      <footer className="clinic-powered">{t('clinic.poweredBy')}</footer>
     </PageShell>
   );
 }
