@@ -276,11 +276,17 @@ describeDb('credit wiring fix12 B chat/kiosk/counter key planting', () => {
   test('chat pay retry bound and unbound replays one journal/POP/quote increment/message', async () => {
     const reqRes = await call(chatCtrl.requestPayment, chatReq(providerId, {
       conversationId: convPayer, amountCents: 500, currency: CUR,
-      idempotencyKey: `${tag}-req-bound`,
+      idempotencyKey: `${tag}-req-bound`, quoteKind:'helper',quoteId:String(quoteId),
     }));
     expect(reqRes.statusCode).toBe(201);
     const paymentRequestId = reqRes.body.paymentRequest.id;
 
+    const balanceBeforeMismatch=await walletBalance(payerId);
+    const mismatch=await pay(payerId,convPayer,500,`${tag}-wrong-quote-ref`,{
+      paymentRequestId,quoteKind:'helper',quoteId:'different-quote',
+    });
+    expect(mismatch.statusCode).toBe(409);
+    expect(await walletBalance(payerId)).toBe(balanceBeforeMismatch);
     const messagesBefore = await messageCount(convPayer);
     const first = await pay(payerId, convPayer, 500, `${tag}-pay-bound`, {
       paymentRequestId, quoteKind: 'helper', quoteId: String(quoteId),

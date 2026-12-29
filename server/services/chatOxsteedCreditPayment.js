@@ -57,6 +57,37 @@ function normalizeIdempotencyKey(value) {
 /**
  * Normalize POST /api/chat/payments/oxsteed-credit body.
  */
+// Exact contextual bindings for money artifacts. A missing identity is
+// not a wildcard; a direct helper thread cannot acquire a business payee.
+function sameChatId(a,b) { return String(a ?? '')===String(b ?? ''); }
+function validChatQuoteTuple(kind,id) {
+  return (kind==null && id==null) || (['business','helper'].includes(kind) && id!=null && String(id).trim()!=='');
+}
+function sameChatQuote(kind,id,otherKind,otherId) {
+  return validChatQuoteTuple(kind,id) && validChatQuoteTuple(otherKind,otherId)
+    && sameChatId(kind,otherKind) && sameChatId(id,otherId);
+}
+function chatPaymentPayeeMatches(record,thread) {
+  return !!record && !!thread && sameChatId(record.business_id,thread.business_id)
+    && sameChatId(record.helper_id,thread.helper_id);
+}
+function bindChatPaymentQuote(input,request) {
+  const kind=input.quoteKind??null,id=input.quoteId??null;
+  if(!validChatQuoteTuple(kind,id)) return null;
+  if(!request) return {quoteKind:kind,quoteId:id};
+  const boundKind=request.quote_kind??null,boundId=request.quote_id??null;
+  if(!validChatQuoteTuple(boundKind,boundId) || (kind!=null && !sameChatQuote(kind,id,boundKind,boundId))) return null;
+  return {quoteKind:boundKind,quoteId:boundId};
+}
+function chatQuoteMatchesPayment(row,{quoteKind,quoteId,conversationId=null,guestSessionId=null,businessId=null,helperId=null}) {
+  return Boolean(row && validChatQuoteTuple(quoteKind,quoteId) && quoteKind && sameChatId(row.id,quoteId)
+    && Boolean(conversationId)!==Boolean(guestSessionId)
+    && sameChatId(row.conversation_id,conversationId) && sameChatId(row.guest_session_id,guestSessionId)
+    && (businessId!=null
+      ? quoteKind==='business' && sameChatId(row.business_id,businessId)
+      : quoteKind==='helper' && helperId!=null && sameChatId(row.helper_id,helperId)));
+}
+
 function normalizeCreditPayPayload(body = {}) {
   const conversationId = body.conversationId || body.conversation_id || null;
   if (!conversationId) {
@@ -82,8 +113,8 @@ function normalizeCreditPayPayload(body = {}) {
 
   const quoteKind = body.quoteKind || body.quote_kind || null;
   const quoteId = body.quoteId || body.quote_id || null;
-  if (quoteKind && !['business', 'helper'].includes(String(quoteKind))) {
-    return { error: 'Invalid quoteKind', code: 'validation_failed' };
+  if (!validChatQuoteTuple(quoteKind ? String(quoteKind) : null,quoteId!=null&&String(quoteId).trim()?String(quoteId).trim():null)) {
+    return { error: 'Invalid quote reference', code: 'validation_failed' };
   }
 
   const payeeBusinessIdRaw = body.payeeBusinessId ?? body.payee_business_id ?? null;
@@ -120,8 +151,8 @@ function normalizeCreditPayPayload(body = {}) {
 function normalizePaymentRequestPayload(body = {}) {
   const conversationId = body.conversationId || body.conversation_id || null;
   const guestSessionId = body.guestSessionId || body.guest_session_id || null;
-  if (!conversationId && !guestSessionId) {
-    return { error: 'conversationId or guestSessionId required', code: 'validation_failed' };
+  if (Boolean(conversationId) === Boolean(guestSessionId)) {
+    return { error: 'Choose one payment request destination', code: 'validation_failed' };
   }
 
   const amountSource =
@@ -140,8 +171,8 @@ function normalizePaymentRequestPayload(body = {}) {
 
   const quoteKind = body.quoteKind || body.quote_kind || null;
   const quoteId = body.quoteId || body.quote_id || null;
-  if (quoteKind && !['business', 'helper'].includes(String(quoteKind))) {
-    return { error: 'Invalid quoteKind', code: 'validation_failed' };
+  if (!validChatQuoteTuple(quoteKind ? String(quoteKind) : null,quoteId!=null&&String(quoteId).trim()?String(quoteId).trim():null)) {
+    return { error: 'Invalid quote reference', code: 'validation_failed' };
   }
 
   return {
@@ -478,6 +509,7 @@ function isScopedIdempotencyKeySpelling(rawKey) {
 }
 
 module.exports = {
+  sameChatId, validChatQuoteTuple, sameChatQuote, chatPaymentPayeeMatches, bindChatPaymentQuote, chatQuoteMatchesPayment,
   MAX_AMOUNT_CENTS,
   PAYMENT_REQ_STATUSES,
   CREDIT_PAY_METHOD,

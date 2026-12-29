@@ -251,14 +251,14 @@ describe('F08 refund rolls back quote paid metadata', () => {
 
   test('full refund decrements amount_paid_cents and recomputes payment_status', async () => {
     const pop = {
-      id: 'pop1', conversation_id: __ids.CONV, status: 'confirmed',
+      id: 'pop1', conversation_id: __ids.CONV, helper_id: __ids.HELPER, business_id:null, status: 'confirmed',
       amount_cents: 5000, refunded_amount_cents: 0, currency: 'USD',
       payment_method: 'oxsteed_credit', transaction_id: 'purchase-txn-1',
       credit_txn_id: 'purchase-txn-1', quote_kind: 'helper', quote_id: 'q9',
       payment_request_id: 'pr1',
     };
     const payReq = {
-      id: 'pr1', conversation_id: __ids.CONV, status: 'paid',
+      id: 'pr1', conversation_id: __ids.CONV, helper_id: __ids.HELPER, business_id:null, status: 'paid',
       amount_cents: 5000, refunded_amount_cents: 0, currency: 'USD',
       credit_txn_id: 'purchase-txn-1', paid_pop_id: 'pop1',
       quote_kind: 'helper', quote_id: 'q9',
@@ -269,6 +269,7 @@ describe('F08 refund rolls back quote paid metadata', () => {
       if (text.includes('FROM chat_payment_requests WHERE id = $1')) return { rows: [payReq] };
       if (text.includes('FROM chat_proof_of_payments WHERE id = $1')) return { rows: [pop] };
       if (text.includes('FROM chat_credit_refunds')) return { rows: [] };
+      if (text.includes('FROM helper_quotes WHERE id =')) return {rows:[{id:'q9',conversation_id:__ids.CONV,guest_session_id:null,helper_id:__ids.HELPER,business_id:null}]};
       if (text.includes('UPDATE chat_proof_of_payments')) return { rows: [{ ...pop, status: 'refunded', refunded_amount_cents: 5000 }] };
       if (text.includes('UPDATE chat_payment_requests')) return { rows: [{ ...payReq, status: 'refunded', refunded_amount_cents: 5000 }] };
       if (text.includes('UPDATE helper_quotes') && text.includes('amount_paid_cents = GREATEST')) {
@@ -498,9 +499,9 @@ describe('F13 intake follow-up rounds', () => {
 describe('messenger Credit refund binding and recovery', () => {
   const controller = require('../controllers/chatOxsteedCreditPaymentController');
   const credit = require('../services/oxsteedCreditService');
-  const proof = { id: 'proof', conversation_id: __ids.CONV, credit_txn_id: 'purchase', transaction_id: 'purchase',
+  const proof = { id: 'proof', conversation_id: __ids.CONV, helper_id:__ids.HELPER, business_id:null, credit_txn_id: 'purchase', transaction_id: 'purchase',
     payment_method: 'oxsteed_credit', status: 'confirmed', amount_cents: 1000, refunded_amount_cents: 0, currency: 'USD' };
-  async function attempt({ pop = proof, current = pop, payment = null, path = 'by-pop' } = {}) {
+  async function attempt({ pop = proof, current = pop, payment = null, path = 'by-pop', quote = null } = {}) {
     let readRequest = false;
     mockQuery.mockImplementation(async sql => {
       if (sql.includes('FROM chat_payment_requests WHERE id')) {
@@ -508,6 +509,7 @@ describe('messenger Credit refund binding and recovery', () => {
         return { rows: payment ? [payment] : [] };
       }
       if (sql.includes('FROM chat_proof_of_payments WHERE id')) return { rows: [sql.includes('FOR UPDATE') ? current : pop] };
+      if (sql.includes('FROM helper_quotes WHERE id')) return {rows:quote?[quote]:[]};
       if (sql.includes('UPDATE chat_proof_of_payments')) return { rows: [current] };
       if (sql.includes('INSERT INTO chat_credit_refunds')) return { rows: [{ id: 'refund', refund_txn_id: 'posted', amount_cents: 300 }] };
       if (sql.includes('INSERT INTO messages')) return { rows: [{ id: 'm1' }] };
@@ -527,6 +529,13 @@ describe('messenger Credit refund binding and recovery', () => {
     ['unconfirmed receipt', { pop: { ...proof, status: 'submitted' } }],
     ['unlinked payment request', { path: 'request', payment: { id: 'request', conversation_id: __ids.CONV, credit_txn_id: 'purchase' } }],
     ['concurrent partial refund', { current: { ...proof, status: 'partially_refunded', refunded_amount_cents: 900 } }],
+    ['foreign provider proof',{pop:{...proof,helper_id:'other-provider'}}],
+    ['foreign business on direct proof',{pop:{...proof,business_id:42}}],
+    ['foreign quote on proof',{pop:{...proof,quote_kind:'helper',quote_id:'q1'},
+      quote:{id:'q1',conversation_id:'other-conversation',helper_id:__ids.HELPER}}],
+    ['concurrently changed quote',{pop:{...proof,quote_kind:'helper',quote_id:'q1'},
+      current:{...proof,quote_kind:'helper',quote_id:'q2'}}],
+
   ])('rejects %s before ledger access', async (_, input) => {
     expect((await attempt(input)).status).toBe(409);
     expect(credit.refundCreditInTransaction).not.toHaveBeenCalled();
