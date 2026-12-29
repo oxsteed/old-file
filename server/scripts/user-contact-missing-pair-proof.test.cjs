@@ -1,9 +1,10 @@
 'use strict';
 process.env.NODE_ENV='test';
 const {test}=require('node:test'),assert=require('node:assert/strict');
-const {generateExplicitKeyring}=require('../utils/encryptionKeyring');
+const {generateExplicitKeyring,encryptValue}=require('../utils/encryptionKeyring');
+const crypto=require('node:crypto');
 const {userContactColumns,generateUserId}=require('../security/contactFields');
-const {repairMissingUserContacts,testOnly}=require('../services/userContactMissingPairRepair');
+const {repairMissingUserContacts,censusConfiguredUserContacts,testOnly}=require('../services/userContactMissingPairRepair');
 const kek='a'.repeat(64),env={OXSTEED_KEK:kek,OXSTEED_DEK_KEYRING:JSON.stringify(generateExplicitKeyring({newKekHex:kek,version:'fixture1'})),ENCRYPTION_KEY:'b'.repeat(64)};
 const expectedKeyProof=testOnly.keyProof(env);
 function fixture(contact,override={}){
@@ -73,4 +74,69 @@ test('concurrent CAS aborts entire bounded operation and absent approval fails c
  await assert.rejects(run(d,{apply:true}),{code:'contact_missing_pair_apply_evidence'});
  await assert.rejects(run(d,{apply:true,approvedCounts:dry.counts}),{code:'contact_missing_pair_concurrent_change'});
  assert.equal(d.data[0].email_encrypted,null);assert.equal(d.calls.at(-1),'ROLLBACK');
+});
+
+const migrations=[{filename:'00001_fixture.sql',status:'applied',checksum:'a'.repeat(64)}];
+const scope={databaseName:'synthetic_db',roleName:'synthetic',schemaMigrationCount:1,
+ migrationCatalogSha256:crypto.createHash('sha256').update(JSON.stringify(migrations.map(r=>[r.filename,r.status,r.checksum]))).digest('hex')};
+function readOnlyDb(rows,{scopeOverride={},catalog=migrations}={}){
+ const d=db(rows),scopeCalls=[];
+ const pool={connect:async()=>{
+  const client=await d.pool.connect();
+  return {release:client.release,query:async(sql,args)=>{
+   scopeCalls.push(sql);
+   if(sql.startsWith('SET LOCAL'))return {rows:[]};
+   if(sql.startsWith('SELECT current_database()'))return {rows:[{database_name:'synthetic_db',
+    active_role:'synthetic',session_role:'synthetic',recovery:false,read_only:'on',isolation:'repeatable read',
+    row_security:'off',relation_kind:'r',...scopeOverride}]};
+   if(sql.startsWith('SELECT filename,status,checksum'))return {rows:catalog};
+   return client.query(sql,args);
+  }};
+ }};
+ return {pool,scopeCalls,d};
+}
+test('configured aggregate census verifies exact scope and catalog before user SQL, count-only',async()=>{
+ const row=fixture({email:'a@example.test',phone:'+15550101111'},{email_encrypted:null,email_blind_index:null});
+ const d=readOnlyDb([row]);
+ const report=await censusConfiguredUserContacts(d.pool,{env,expectedKeyProof,expectedScope:scope,batchSize:1});
+ assert.equal(report.counts.missingPairs,1);assert.equal(report.readOnly,true);assert.equal(report.strictReadiness,false);
+ assert.equal(report.productionAuthorized,false);assert.equal(report.scopeVerified,true);
+ assert(!JSON.stringify(report).includes(row.email));assert(!JSON.stringify(report).includes(row.id));
+ assert(!JSON.stringify(report).includes(expectedKeyProof.blindIndexProbe));
+ assert(d.scopeCalls.every(s=>/^(?:BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY|SET LOCAL|SELECT|COMMIT)$/s.test(s)||s.startsWith('SET LOCAL')||s.startsWith('SELECT')));
+ assert(d.scopeCalls.includes('SET LOCAL row_security = off'));assert.deepEqual(d.d.data[0],row);
+ for(const override of [{database_name:'wrong'},{recovery:true},{read_only:'off'},{session_role:'wrong'},{row_security:'on'},{relation_kind:'v'}]){
+  const bad=readOnlyDb([row],{scopeOverride:override});
+  await assert.rejects(censusConfiguredUserContacts(bad.pool,{env,expectedKeyProof,expectedScope:scope}),{code:'contact_missing_pair_database_scope'});
+  assert(!bad.scopeCalls.some(s=>s.startsWith('SELECT COUNT')));
+  assert.equal(bad.scopeCalls.at(-1),'ROLLBACK');
+ }
+ const bad=readOnlyDb([row],{catalog:[{...migrations[0],checksum:'b'.repeat(64)}]});
+ await assert.rejects(censusConfiguredUserContacts(bad.pool,{env,expectedKeyProof,expectedScope:scope}),{code:'contact_missing_pair_schema_scope'});
+ assert(!bad.scopeCalls.some(s=>s.startsWith('SELECT COUNT')));
+ await assert.rejects(censusConfiguredUserContacts(d.pool,{env,expectedKeyProof,expectedScope:scope,apply:true}),{code:'contact_missing_pair_input'});
+});
+test('configured census distinguishes retired authenticated contact, unknown, malformed, wrong purpose, tombstone and v1; no values returned',async()=>{
+ const legacyEnv={ENCRYPTION_KEY:'b'.repeat(64)};
+ const wrapped={...env,OXSTEED_DEK_KEYRING:JSON.stringify(generateExplicitKeyring({newKekHex:kek,oldEncryptionKeyHex:legacyEnv.ENCRYPTION_KEY,version:'fixture2'}))};
+ const wrappedProof=testOnly.keyProof(wrapped);
+ const asRow=(email,used=wrapped)=>({...userContactColumns(generateUserId(),{email,phone:null},used),
+  deleted_at:null,pseudonymized_at:null,deletion_finalized_at:null,deletion_type:null,deletion_scheduled_at:null,
+  original_email_hash:null,is_internal_contact_domain:false,expected_internal_contact_domain:false});
+ const retired=asRow('retired@example.test',legacyEnv);
+ const unknown=asRow('unknown@example.test');unknown.email_encrypted=unknown.email_encrypted.replace(/^v2\.[^.]+\./,'v2.unknown-key.');
+ const malformed=asRow('malformed@example.test');malformed.email_encrypted='v2.invalid';malformed.email_blind_index='malformed';
+ const wrong=asRow('wrong@example.test');wrong.email_encrypted=encryptValue(wrong.email,{purpose:'identity',table:'users',column:'email_encrypted',rowId:wrong.id},wrapped);
+ const legacy=asRow('legacy@example.test');legacy.email_encrypted='0'.repeat(32)+':'+ '0'.repeat(32)+':00';
+ const tomb=asRow('tomb@example.test');tomb.email='erased+synthetic@invalid.oxsteed.com';
+ const corrupt=asRow('corrupt@example.test');corrupt.email_encrypted=unknown.email_encrypted.replace(/^v2\.[^.]+\./, 'v2.'+wrappedProof.contactKeyId+'.');
+ const d=readOnlyDb([retired,unknown,malformed,wrong,legacy,tomb,corrupt]);
+ const report=await censusConfiguredUserContacts(d.pool,{env:wrapped,expectedKeyProof:wrappedProof,expectedScope:scope});
+ assert.equal(report.diagnostics.knownRetiredCipher,1);assert.equal(report.diagnostics.retiredAuthenticatedContactCipher,1);
+ assert.equal(report.diagnostics.unknownGenerationCipher,1);assert.equal(report.diagnostics.malformedCipher,1);
+ assert.equal(report.diagnostics.wrongPurposeCipher,1);assert.equal(report.diagnostics.legacyV1Cipher,1);
+ assert.equal(report.diagnostics.activeTombstoneRows,1);assert.equal(report.diagnostics.currentAuthenticationFailure,1);
+ assert.equal(report.diagnostics.malformedIndex,1);assert(report.blockersPresent);
+ assert(!JSON.stringify(report).includes(retired.email));assert(!JSON.stringify(report).includes(retired.email_encrypted));
+ assert(!JSON.stringify(report).includes(wrappedProof.contactKeyId));
 });
