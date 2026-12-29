@@ -41,6 +41,7 @@ window.__patient = { id: 'p2', clinicId: 'c1', patientCode: 'P-00002', firstName
 window.__visit = { id: 'v2', clinicId: 'c1', patientId: 'p2', visitDate: '2026-12-29', queueToken: 2, visitType: 'follow_up', status: 'in_consultation', chiefComplaint: 'Fever', diagnosis: null, diagnosisNotes: null, treatmentNotes: null, vitals: { temperatureC: 38.4 }, clinicianUserId: 'u1', checkedInAt: '2026-12-29T13:05:00Z', startedAt: '2026-12-29T13:10:00Z', completedAt: null };
 window.__meds = [{ id: 'm1', clinicId: 'c1', name: 'Paracetamol', genericName: null, strength: '500mg', form: 'tablet', unitLabel: 'tablet', reorderThreshold: 10, isActive: true, usableStock: 90, expiredStock: 0, earliestExpiry: '2027-06-01', lowStock: false }];
 window.__rx = [];
+window.__dispenseOperations = [];
 export default {
   get: async (url) => {
     if (url === '/clinic/mine') return { data: [{ id: 'c1', name: 'Clinique Espoir', commune: 'Delmas', department: 'Ouest', default_currency: 'HTG', role: 'nurse' }] };
@@ -66,11 +67,18 @@ export default {
       return { data: structuredClone(rx) };
     }
     if (url === '/clinic/c1/dispenses') {
+      if (!/^[a-f0-9-]{36}$/i.test(body.operationId)) throw new Error('fixture dispense requires explicit operation UUID');
       const rx = window.__rx.find((r) => r.id === body.prescriptionId);
-      rx.quantityDispensed += body.quantity;
-      rx.quantityRemaining -= body.quantity;
-      rx.status = rx.quantityRemaining === 0 ? 'dispensed' : 'partially_dispensed';
-      return { data: { dispense: { id: 'd1', quantity: body.quantity, status: 'completed' }, allocations: [], prescription: structuredClone(rx) } };
+      const previous = window.__dispenseOperations.find(op => op.operationId === body.operationId);
+      if (previous && (previous.prescriptionId !== body.prescriptionId || previous.quantity !== body.quantity))
+        throw new Error('fixture dispense intent differs');
+      if (!previous) {
+        window.__dispenseOperations.push(structuredClone(body));
+        rx.quantityDispensed += body.quantity;
+        rx.quantityRemaining -= body.quantity;
+        rx.status = rx.quantityRemaining === 0 ? 'dispensed' : 'partially_dispensed';
+      }
+      return { data: { dispense: { id: 'd1', operationId: body.operationId, quantity: body.quantity, status: 'completed' }, allocations: [], prescription: structuredClone(rx), replayed: !!previous } };
     }
     throw new Error('unexpected POST ' + url);
   },
@@ -100,10 +108,13 @@ export default {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     const css = fs.readFileSync(path.join(root, 'src/pages/clinic/ClinicWorkspace.css'), 'utf8');
-    await page.route('http://clinic.test/**', (route) => new URL(route.request().url()).pathname === '/app.js'
+    // Loopback is a browser secure context; fulfill every request locally
+    // so WebCrypto works without a real server, certificate or any network.
+    await page.route('http://127.0.0.1/**', (route) => new URL(route.request().url()).pathname === '/app.js'
       ? route.fulfill({ contentType: 'text/javascript', body: bundle.outputFiles[0].text })
       : route.fulfill({ contentType: 'text/html', body: `<style>${css}</style><div id='root'></div><script type='module' src='/app.js'></script>` }));
-    await page.goto('http://clinic.test');
+    await page.goto('http://127.0.0.1');
+    assert.equal(await page.evaluate(() => window.isSecureContext && typeof crypto.randomUUID === 'function' && !!crypto.subtle), true);
     const tr = en.clinic;
 
     // Tenant identity leads; the live pulse counts both states.
@@ -151,6 +162,13 @@ export default {
     await page.getByText(tr.pharmacy.pendingTitle, { exact: true }).waitFor();
     await page.getByRole('button', { name: tr.pharmacy.dispense, exact: true }).click();
     await page.getByText(tr.pharmacy.pendingEmpty, { exact: true }).waitFor();
+    const dispenseProof=await page.evaluate(()=>({operations:window.__dispenseOperations,quantityDispensed:window.__rx[0].quantityDispensed,
+      pending:sessionStorage.getItem('oxs:clinic-pending:c1:dispense')}));
+    assert.equal(dispenseProof.operations.length,1);
+    assert.equal(dispenseProof.operations[0].prescriptionId,'rx1');
+    assert.equal(dispenseProof.quantityDispensed,30);
+    assert.match(dispenseProof.operations[0].operationId,/^[a-f0-9-]{36}$/i);
+    assert.equal(dispenseProof.pending,null);
 
     // Creole: the same workspace renders Haitian Creole labels.
     await page.evaluate(() => window.creole());
