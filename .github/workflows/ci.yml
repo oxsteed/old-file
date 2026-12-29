@@ -519,6 +519,12 @@ jobs:
         working-directory: server
         run: npm ci
 
+      - name: Synthetic bootstrap and offline keyring continuity proof (source-only)
+        run: |
+          env -i PATH="$PATH" NODE_ENV=test node --test \
+            server/scripts/bootstrap-keyring-continuity.test.cjs \
+            server/scripts/offline-snapshot-key-continuity.test.cjs
+
       - name: Native PostgreSQL invoice state and race regression
         run: |
           # Use a separate socket-only cluster, not the shared service or any application DB.
