@@ -6724,6 +6724,8 @@
       "openJob": "View job"
     },
     "quoteShare": {
+      "loadFailed": "Could not load quotes.",
+      "invalidLine": "Enter a description, a positive quantity and a valid price for each item.",
       "title": "Share a quote",
       "button": "Quote",
       "pickTab": "Pick existing",
@@ -59648,6 +59650,8 @@
     "pickerHelpers": "Helpers",
     "pickerNoResults": "No matches for that search.",
     "inbox": {
+      "minimizeCall": "Minimize call",
+      "restoreCall": "Return to call",
       "verifiedHelper": "Verified Helper",
       "job": "Job: {{title}}",
       "status": "Status: {{status}}",

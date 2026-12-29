@@ -6724,6 +6724,8 @@
       "openJob": "Ver trabajo"
     },
     "quoteShare": {
+      "loadFailed": "No se pudieron cargar las cotizaciones.",
+      "invalidLine": "Ingresa una descripción, una cantidad positiva y un precio válido para cada artículo.",
       "title": "Compartir presupuesto",
       "button": "Presupuesto",
       "pickTab": "Elegir existente",
@@ -59648,6 +59650,8 @@
     "pickerHelpers": "Ayudantes",
     "pickerNoResults": "Sin resultados para esa búsqueda.",
     "inbox": {
+      "minimizeCall": "Minimizar llamada",
+      "restoreCall": "Volver a la llamada",
       "verifiedHelper": "Ayudante verificado",
       "job": "Trabajo: {{title}}",
       "status": "Estado: {{status}}",

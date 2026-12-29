@@ -6724,6 +6724,8 @@
       "openJob": "عرض العمل"
     },
     "quoteShare": {
+      "loadFailed": "تعذّر تحميل عروض الأسعار.",
+      "invalidLine": "أدخل وصفًا وكمية موجبة وسعرًا صالحًا لكل بند.",
       "title": "مشاركة عرض سعر",
       "button": "عرض سعر",
       "pickTab": "اختيار موجود",
@@ -59806,6 +59808,8 @@
     "pickerHelpers": "المساعدون",
     "pickerNoResults": "لا نتائج لهذا البحث.",
     "inbox": {
+      "minimizeCall": "تصغير المكالمة",
+      "restoreCall": "العودة إلى المكالمة",
       "verifiedHelper": "مساعد موثّق",
       "job": "العمل: {{title}}",
       "status": "الحالة: {{status}}",

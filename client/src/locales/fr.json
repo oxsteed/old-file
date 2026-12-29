@@ -6724,6 +6724,8 @@
       "openJob": "Voir le travail"
     },
     "quoteShare": {
+      "loadFailed": "Impossible de charger les devis.",
+      "invalidLine": "Saisissez une description, une quantité positive et un prix valide pour chaque article.",
       "title": "Partager un devis",
       "button": "Devis",
       "pickTab": "Choisir existant",
@@ -59648,6 +59650,8 @@
     "pickerHelpers": "Prestataires",
     "pickerNoResults": "Aucun résultat pour cette recherche.",
     "inbox": {
+      "minimizeCall": "Réduire l’appel",
+      "restoreCall": "Revenir à l’appel",
       "verifiedHelper": "Prestataire vérifié",
       "job": "Mission : {{title}}",
       "status": "Statut : {{status}}",

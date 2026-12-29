@@ -7025,6 +7025,8 @@
       "openJob": "Gade travay la"
     },
     "quoteShare": {
+      "loadFailed": "Nou pa t ka chaje devi yo.",
+      "invalidLine": "Mete yon deskripsyon, yon kantite ki pi gran pase zewo ak yon pri ki valab pou chak atik.",
       "title": "Pataje yon devi",
       "button": "Devi",
       "pickTab": "Chwazi ki egziste",
@@ -59648,6 +59650,8 @@
     "pickerHelpers": "Èd yo",
     "pickerNoResults": "Pa gen rezilta pou rechèch sa a.",
     "inbox": {
+      "minimizeCall": "Minimize apèl la",
+      "restoreCall": "Retounen nan apèl la",
       "verifiedHelper": "Èd verifye",
       "job": "Travay: {{title}}",
       "status": "Eta: {{status}}",

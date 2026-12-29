@@ -1702,7 +1702,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                 key={`thread-${conversationId}`}
                 conversationId={conversationId}
                 role={threadRole}
-                providerMode={helperRoute}
+                providerMode={Boolean(businessId || (selectedConversation && threadRole === 'helper'))}
                 onBack={closeThread}
                 onArchive={() => archiveConversation(conversationId)}
                 onRestore={() => restoreArchived(conversationId)}
@@ -1765,7 +1765,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
               collapsed={contextPanelCollapsed}
               exceptionCount={contextPanelCollapsed ? detailsExceptionCount(selectedConversation, { userId, newInbound }) : 0}
               onToggleCollapsed={() => setContextPanelCollapsed((value) => !value)}
-              providerMode={helperRoute}
+              providerMode={Boolean(businessId || (selectedConversation && threadRole === 'helper'))}
               isBusinessConversation={Boolean(businessId)}
               isArchived={isSelectedArchived}
               showInboxSummary={!embedded && !businessId}
@@ -1807,7 +1807,9 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
         <div className="messages-embedded-workspace">{workspaceContent}</div>
       ) : (
         <PageShell>
-          <MessageCallProvider socket={socket} connected={connected} enabled={!businessId}>
+          <MessageCallProvider socket={socket} connected={connected} enabled={Boolean(userId && !businessId)} onReturn={(id) => {
+            if (id !== conversationId) navigate(`${basePath}/${id}${listSearchString()}`);
+          }}>
             {workspaceContent}
           </MessageCallProvider>
         </PageShell>

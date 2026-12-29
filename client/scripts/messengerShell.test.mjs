@@ -159,7 +159,8 @@ test('provider chat tools stay shared across helper and business routes', async 
     join(root, 'src/components/messaging/ProviderMessengerToolbar.jsx'),
     'utf8',
   );
-  assert.ok(workspace.includes('providerMode={helperRoute}'));
+  assert.equal(workspace.split("providerMode={Boolean(businessId || (selectedConversation && threadRole === 'helper'))}").length - 1, 2);
+  assert.ok(!workspace.includes('providerMode={helperRoute}'), 'a route alone cannot grant provider tools');
   assert.ok(thread.includes('providerMode = role === \'helper\''));
   assert.ok(thread.includes('{canUseProviderTools ? ('));
   assert.ok(toolbar.includes('onClick={onQuote}'));
