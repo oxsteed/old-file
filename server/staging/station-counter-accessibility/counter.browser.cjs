@@ -39,9 +39,9 @@ test('S10 actual parcel component: multilingual desk, private tracking print and
  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'oxsteed-counter-'));
  let server,browser;
  try{
-  // Materialize immutable source files only, including styles and the two existing
-  // parcel components, so sparse local worktrees and protected CI use the same source.
-  const sourceFiles=['src/pages/OxsteedParcelsPage.jsx','src/pages/parcelStationReference.js','src/index.css',
+  // Materialize immutable source files only, including styles, the parcel
+  // components and the existing shared language voice helper, so sparse local worktrees and protected CI use the same source.
+  const sourceFiles=['src/pages/OxsteedParcelsPage.jsx','src/pages/parcelStationReference.js','src/pages/creditVoice.js','src/index.css',
     'src/pages/OxsteedVerifyPage.css','src/styles/LogisticsExperience.css','src/styles/DriverParcelExperience.css'];
   for(const file of sourceFiles){const dest=path.join(temp,file);fs.mkdirSync(path.dirname(dest),{recursive:true});fs.writeFileSync(dest,read('client/'+file));}
   fs.symlinkSync(deps,path.join(temp,'node_modules'),'dir');
@@ -59,7 +59,11 @@ test('S10 actual parcel component: multilingual desk, private tracking print and
   server=http.createServer((r,s)=>{
    if(r.url==='/app.js'){s.setHeader('Content-Type','text/javascript');return s.end(bundle.outputFiles[0].contents);}
    s.setHeader('Content-Type','text/html;charset=utf-8');
-   s.end(`<!doctype html><html lang="ht" dir="ltr"><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>${css}</style></head><body><div id="root"></div><script>window.resources=${JSON.stringify(resources).replace(/</g,'\\u003c')};window.quotes=[];window.writes=0;window.offline=false;</script><script type="module" src="/app.js"></script></body></html>`);
+   s.end(`<!doctype html><html lang="ht" dir="ltr"><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>${css}</style></head><body><div id="root"></div><script>window.resources=${JSON.stringify(resources).replace(/</g,'\\u003c')};window.quotes=[];window.writes=0;window.offline=false;
+   window.voices=[{lang:'fr-FR'}];window.spoken=0;
+   const synth=new EventTarget();synth.getVoices=()=>window.voices;synth.cancel=()=>{};
+   synth.speak=()=>{window.spoken++;throw Error('audio playback is blocked in this read-only fixture');};
+   Object.defineProperty(window,'speechSynthesis',{value:synth});window.SpeechSynthesisUtterance=class{constructor(text){this.text=text;}};</script><script type="module" src="/app.js"></script></body></html>`);
   });
   await new Promise(r=>server.listen(0,'127.0.0.1',r));
   browser=await chromium.launch({channel:'chrome',headless:true});
@@ -68,6 +72,16 @@ test('S10 actual parcel component: multilingual desk, private tracking print and
   const origin='http://127.0.0.1:'+server.address().port;
   await page.route('**/*',route=>route.request().url().startsWith(origin+'/')?route.continue():route.abort());
   await page.goto(origin+'/parcels');
+  // Real updated parcel component must refuse a French-only device as Creole
+  // speech and show the translated written fallback, never play audio here.
+  const assisted=page.getByRole('checkbox',{name:parcel('ht').assisted,exact:true});
+  await assisted.check();
+  const voiceNotice=page.getByText(parcel('ht').voiceNoCreole,{exact:true});
+  await voiceNotice.waitFor();
+  await page.evaluate(()=>{window.voices.push({lang:'ht-HT'});speechSynthesis.dispatchEvent(new Event('voiceschanged'));});
+  await voiceNotice.waitFor({state:'detached'});
+  await assisted.uncheck();
+  assert.equal(await page.evaluate(()=>window.spoken),0);
   const mine=page.locator('#parcel-mine');
   await mine.getByRole('button',{name:parcel('ht').printReference,exact:true}).waitFor();
   const code=mine.getByRole('searchbox');await code.fill('OXL-AB12345678');
@@ -158,7 +172,7 @@ test('S10 existing credit voice helper refuses French-only Creole speech; locali
  assert.equal(pickVoice([french,creole],'fr'),french);
  for(const lang of langs){
   for(const key of ['title','referenceTitle','referenceHelp','printUnavailable','deskHelp','recipientAccountId','recipientPhone',
-    'attestation','getQuote','quoteRequired','sendButton','error','recipientCodeOnly']){
+    'attestation','getQuote','quoteRequired','sendButton','error','recipientCodeOnly','voiceNoCreole']){
    assert.equal(typeof parcel(lang)[key],'string',lang+':'+key);
    assert.ok(parcel(lang)[key].trim().length>0,lang+':'+key);
   }
