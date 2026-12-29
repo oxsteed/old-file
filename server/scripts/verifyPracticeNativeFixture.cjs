@@ -61,6 +61,8 @@ async function main() {
     assert.equal(acl.public_connect, false, 'practice database must revoke PUBLIC CONNECT');
     assert.equal(acl.standard_connect, false, 'synthetic ordinary role must have no CONNECT');
     assert.equal(acl.app_connect, true); assert.equal(acl.app_owner_member, false);
+    const {rows:[creditFlag]}=await owner.query("SELECT is_enabled FROM feature_flags WHERE key='oxsteed_credit_enabled'");
+    assert.equal(creditFlag?.is_enabled,false,'practice Credit rail must remain fail-closed without separately approved simulation');
     // Actual connection denial on the verified disposable *same service*,
     // not a request to any production host. Authentication/DNS failures are
     // not evidence of the database CONNECT fence.

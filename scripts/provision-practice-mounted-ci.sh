@@ -12,6 +12,10 @@ rootdir="${PRACTICE_DISPOSABLE_ROOT:?}"
 [[ -f "$repo/client/dist/index.html" && -d "$repo/client/dist/assets" ]]
 for binary in redis-server redis-cli clamd openssl certutil curl; do command -v "$binary" >/dev/null; done
 cd "$repo"
+# Actual built checkout identity, not invented deployment metadata.
+export COMMIT_SHA="$(git rev-parse HEAD)"
+[[ "$COMMIT_SHA" =~ ^[a-f0-9]{40}$ ]]
+export GIT_SHA="$COMMIT_SHA" SOURCE_COMMIT="$COMMIT_SHA"
 export NODE_ENV=production OXSTEED_RUNTIME_ROLE=web OXSTEED_MANAGED_WORKER=false PRACTICE_MIGRATIONS_MANAGED=true
 export PRACTICE_FIXTURE_CHROMIUM="$chrome" PORT=5000
 export PRACTICE_APP_URL=https://practice-app.test:8443 PRACTICE_PRODUCTION_API_URL=https://practice-handoff.test:9443
@@ -110,14 +114,17 @@ env -u MIGRATION_DATABASE_URL -u PRACTICE_NATIVE_OWNER_URL -u PRACTICE_NATIVE_ST
 env -u MIGRATION_DATABASE_URL -u PRACTICE_NATIVE_OWNER_URL -u PRACTICE_NATIVE_STANDARD_PROBE_URL \
   "$node_bin" server/index.js > "$rootdir/app.log" 2>&1 &
 app_pid=$!
+diagnose_startup(){
+  "$node_bin" server/scripts/reportPracticeMountedStartupFailure.cjs --report-disposable-startup || true
+}
 ready=false
 for i in $(seq 1 120);do
-  kill -0 "$app_pid" || { echo 'Production-configured local app exited before ready (no raw logs)'; exit 1; }
+  kill -0 "$app_pid" || { echo 'Production-configured local app exited before ready (sanitized diagnostics only)'; diagnose_startup; exit 1; }
   if curl -sSf --cacert "$NODE_EXTRA_CA_CERTS" https://practice-app.test:8443/ready -o "$rootdir/app-ready.json";then ready=true;break;fi
   sleep 1
 done
-[[ "$ready" == true ]]
-"$node_bin" -e 'const x=require(process.argv[1]);if(x.status!=="ready")process.exit(1)' "$rootdir/app-ready.json"
+[[ "$ready" == true ]] || { diagnose_startup; exit 1; }
+"$node_bin" -e 'const x=require(process.argv[1]);if(x.status!=="ready"||x.release!==process.env.COMMIT_SHA||x.checks?.creditRail?.enabled!==false)process.exit(1)' "$rootdir/app-ready.json"
 # Real mounted browser and independent physical cleanup run in namespace.
 "$node_bin" client/scripts/practiceMountedAcceptance.fixture.cjs --run-disposable-mounted
 printf 'Mounted local TLS/Redis/ClamAV/private S3/native cleanup gate passed; no external provider route.\n'

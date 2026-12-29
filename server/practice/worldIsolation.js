@@ -322,9 +322,13 @@ END;
 $practice_fk_triggers$`);
     await client.query("SELECT set_config('app.practice_world_id', '', true)");
     await client.query("SELECT set_config('app.practice_system', 'on', true)");
+    // Practice has no administrator issuance authority or certified
+    // production monitoring. Keep the financial rail fail-closed until a
+    // separately approved practice-only Credit simulation exists. Internal
+    // Stripe-free checkout does not require this Credit rail.
     await client.query(
       `UPDATE feature_flags
-          SET is_enabled = TRUE, updated_by = NULL, updated_at = NOW()
+          SET is_enabled = FALSE, updated_by = NULL, updated_at = NOW()
         WHERE key = 'oxsteed_credit_enabled'`,
     );
     await client.query("SELECT set_config('app.practice_system', 'off', true)");

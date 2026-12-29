@@ -391,3 +391,38 @@ real provider/worker review, production ACL/IAM/operator readiness, and owner
 activation remain separate. Do not report mounted/cleanup as passed before
 the dedicated job is green. No push/workflow dispatch/merge/deployment or
 production/provider action in this source-only checkpoint.
+
+### First mounted CI retry: real readiness prerequisites
+
+Run 52532537428 / job 162530191915 successfully repeated 1,620 migrations,
+actual restricted CONNECT/ACL and row isolation preflight, the kernel
+no-egress proof, real ClamAV synthetic clean/flagged decisions, local signed
+S3 protocol checks, web schema verification and asset synchronization.
+The actual app exited before /ready, with no raw logs printed. Independent
+source/config review found two deterministic readiness blockers: the
+practice-only isolation installer enabled the Credit rail even though
+practice has no admin issuance/production monitoring and fixture
+SENTRY_ENABLED=false; readiness requires genuine monitoring before enabling
+Credit. Also the namespace intentionally clears inherited environment, and
+the fixture did not supply a release identifier (the actual checkout has no
+tracked runtime .release file). Production readiness correctly rejects
+both conditions. The exact fatal error was not emitted by that run, so
+additional blockers remain possible.
+
+Do not relax readiness or manufacture monitoring. Practice-only isolation
+now keeps the Credit rail suspended, consistent with the prior optional
+grant removal: no issuance or treasury movement, independent simulated
+checkout remains unchanged. Native preflight explicitly checks the suspended
+flag. The mounted fixture passes the exact checked-out SHA as COMMIT_SHA,
+SOURCE_COMMIT and GIT_SHA, then requires /ready's release to match and rail
+to remain suspended. This is actual fixture build provenance, not invented
+deployment metadata. A local startup diagnostic parses only fixed known
+stages, guard labels, readiness-check names and existing repository-relative
+server source locations; it emits no raw logs, credentials, URL/token,
+values, query or error details. Local existing-lock Jest 23/23 passed
+(including actual production-configured prerequisite refusal, suspended
+Credit hold denial before money writes, and release evidence); actual
+PGlite isolation 10/10 proved the previously enabled fixture flag is
+suspended with RLS retained, fake checkout/provider egress 12/12 with zero
+attempted sinks, and syntax/refusal/diff checks passed. Hosted mounted
+retry is mandatory; browser and physical cleanup remain unverified.

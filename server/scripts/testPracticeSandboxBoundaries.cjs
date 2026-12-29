@@ -183,7 +183,7 @@ test('practice RLS rehearsal fences foreign rows, foreign keys, materialized vie
     await db.exec(`CREATE ROLE practice_app LOGIN NOSUPERUSER NOBYPASSRLS;
       CREATE TABLE _migrations(id integer PRIMARY KEY);
       CREATE TABLE feature_flags(key text PRIMARY KEY,is_enabled bool,updated_by uuid,updated_at timestamptz);
-      INSERT INTO feature_flags VALUES ('oxsteed_credit_enabled',false,null,now());
+      INSERT INTO feature_flags VALUES ('oxsteed_credit_enabled',true,null,now());
       CREATE TABLE practice_worlds(practice_world_id uuid PRIMARY KEY,status text NOT NULL);
       CREATE TABLE users(id integer PRIMARY KEY,practice_world_id uuid);
       CREATE TABLE child(id integer PRIMARY KEY,user_id integer REFERENCES users(id),practice_world_id uuid);
@@ -195,8 +195,10 @@ test('practice RLS rehearsal fences foreign rows, foreign keys, materialized vie
       CREATE FUNCTION owner_read() RETURNS bigint LANGUAGE SQL SECURITY DEFINER AS $$SELECT count(*) FROM users$$;`);
     const installed = await ensurePracticeWorldIsolation(pool, { env });
     assert.equal(installed.applied, true);
+    assert.equal((await db.query("SELECT is_enabled FROM feature_flags WHERE key='oxsteed_credit_enabled'")).rows[0].is_enabled,false);
     await db.exec('SET ROLE practice_app');
     assert.equal((await verifyPracticeWorldIsolation(pool, { env })).ready, true);
+    assert.equal((await db.query("SELECT is_enabled FROM feature_flags WHERE key='oxsteed_credit_enabled'")).rows[0].is_enabled,false);
     await db.exec(`BEGIN; SELECT set_config('app.practice_world_id', '${A}', true), set_config('app.practice_system','off',true);`);
     assert.deepEqual((await db.query('SELECT id FROM users ORDER BY id')).rows, [{ id: 1 }]);
     assert.deepEqual((await db.query('SELECT id FROM ordinary ORDER BY id')).rows, [{ id: 1 }]);
