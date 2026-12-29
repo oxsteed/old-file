@@ -1,5 +1,6 @@
 const marketplaceShippingPaths = require('../security/marketplaceOrderShippingPaths');
-const stripe = process.env.STRIPE_SECRET_KEY ? require('stripe')(process.env.STRIPE_SECRET_KEY) : null;
+const stripe = require('../practice/stripeClient.js').getStripeClient();
+const { isPracticeMode } = require('../practice/runtime');
 const pool = require('../db');
 const { withTransaction } = require('../utils/transaction');
 const logger = require('../utils/logger');
@@ -55,6 +56,7 @@ function requirePaymentIntentHandoff(paymentIntent) {
 // the expiry reconcile (D-2214).
 async function cancelIntentVerified(paymentIntentId) {
   if (!paymentIntentId) return true;
+  if (isPracticeMode() && !process.env.STRIPE_SECRET_KEY) return true;
   if (!stripe?.paymentIntents?.cancel) {
     throw new AppError('Payment processor is unavailable; try again shortly', 503, 'payment_intent_unavailable');
   }
@@ -1197,6 +1199,7 @@ async function createPaymentIntentLocked(req, res) {
         orderId: order.id,
         clientSecret: validatedPaymentIntent.clientSecret,
         paymentIntentId: validatedPaymentIntent.id,
+        practiceSimulation: isPracticeMode() && !process.env.STRIPE_SECRET_KEY,
         total,
         charge_total: chargeTotal,
         bonus_paid_minor: bonusPaidMinor,
@@ -1332,7 +1335,16 @@ async function confirmPayment(req, res) {
 
     // Retrieve PaymentIntent from Stripe and verify the values used to create
     // the order transaction before changing local payment state.
-    const paymentIntent = await stripe.paymentIntents.retrieve(paymentIntentId);
+    const paymentIntent = isPracticeMode() && !process.env.STRIPE_SECRET_KEY
+      ? {
+        id: paymentIntentId,
+        status: 'succeeded',
+        amount: Number(storedTransaction.amount_cents),
+        amount_received: Number(storedTransaction.amount_cents),
+        currency: String(storedTransaction.currency || 'usd').toLowerCase(),
+        metadata: { orderId: String(orderId), userId: String(userId) },
+      }
+      : await stripe.paymentIntents.retrieve(paymentIntentId);
 
     const expectedAmount = Number(storedTransaction.amount_cents);
     // Batch C ledger equality: the stored charge must equal the

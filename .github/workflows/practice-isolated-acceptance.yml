@@ -1,0 +1,63 @@
+name: Practice isolated native acceptance
+# No workflow_run, release or deployment hooks. No production secrets,
+# environment, self-hosted runner, provider key or write token.
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [old-files-claude, backup]
+    paths:
+      - '.github/workflows/practice-isolated-acceptance.yml'
+      - 'server/practice/**'
+      - 'server/scripts/*Practice*Fixture.cjs'
+      - 'server/services/practice*'
+      - 'server/controllers/practiceController.js'
+      - 'server/migrations/*practice*'
+      - 'scripts/run-practice-acceptance-no-egress.sh'
+      - 'scripts/provision-practice-native-ci.sh'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: practice-native-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  practice-native:
+    name: Practice PG16 full-chain and kernel isolation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout candidate without persisted credentials
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - name: Install PostgreSQL 16 and PostGIS on the disposable runner
+        # Existing CI uses postgis/postgis:16-3.4-alpine. Native binaries
+        # support the equivalent PG16 full chain inside our isolated network
+        # namespace; apt may supply a different PostGIS patch/minor version.
+        # Do not use a Docker or host DB service through the namespace.
+        run: |
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends postgresql-16 postgresql-16-postgis-3 postgresql-contrib
+          /usr/lib/postgresql/16/bin/postgres --version
+          test -r /usr/share/postgresql/16/extension/postgis.control
+      - name: Install locked server dependencies before network isolation
+        working-directory: server
+        run: npm ci
+      - name: Refuse unisolated fixture and run full synthetic native acceptance
+        run: |
+          test "$(uname -s)" = Linux
+          test ! -e .env
+          test ! -e server/.env
+          sudo ./scripts/run-practice-acceptance-no-egress.sh --run-disposable \
+            --uid "$(id -u)" --gid "$(id -g)" -- \
+            "$PWD/scripts/provision-practice-native-ci.sh" --run-disposable-native "$PWD" "$(command -v node)"

@@ -20,7 +20,7 @@ const strictBackground=require('./backgroundCheckReadActivation');
 const FAMILIES=Object.freeze([
   Object.freeze({name:'users-contact',legacy:['public.users.email_blind_index','public.users.phone_blind_index'],
     successor:['public.user_contact_successor_indexes.email_blind_index','public.user_contact_successor_indexes.phone_blind_index'],
-    migration:'20261227051400',gates:user,stagedLogicalWriters:20,knownLogicalWriters:21,
+    migration:'20261227051400',gates:user,stagedLogicalWriters:21,knownLogicalWriters:22,
     readers:'legacy-contact-readers-active; strict leg2 separate and OFF; no successor reader',
     blockers:['missing-only-sweeper','legacy-restore','owner-proof-provider','exact-successor-active-entrypoint-tests','direct-sql-and-fleet-coverage','strict-reader-release']}),
   Object.freeze({name:'pending-registration',legacy:['public.pending_registrations.email_blind_index','public.pending_registrations.phone_blind_index'],
@@ -76,7 +76,7 @@ function sourceReport(){
     strictUserReadsEnabled:strictUser.encryptedReads,strictBackgroundReadsEnabled:strictBackground.BACKGROUND_CHECK_STRICT_READ,
     ownerEvidenceVerified:false,freshEncryptedRestoreVerified:false,
     legacyTables:7,legacyColumns:9,stagedSuccessorColumns:8,candidateCacheColumns:1,
-    usersStagedLogicalWriters:20,usersKnownLogicalWriters:21,
+    usersStagedLogicalWriters:21,usersKnownLogicalWriters:22,
     allFamilyWriterCoverageComplete:false,allSuccessorReadersComplete:false,
     requiredOwnerEvidence:REQUIRED_OWNER_EVIDENCE,
   });

@@ -10,6 +10,9 @@ const { isDiditIdentitySatisfied } = require('../utils/diditGate');
 const { getEffectiveTier, hasProAccess } = require('../utils/trial');
 const { ACCESS_TOKEN_TYPE, verifyAccessToken, isAccessTokenPayload } = require('../utils/accessToken');
 const { liftExpiredSuspension } = require('../utils/suspension');
+const { isPracticeMode } = require('../practice/runtime');
+const { currentPracticeContext, normalizeWorldId } = require('../practice/worldContext');
+const { PRACTICE_PERSONAS } = require('../practice/worldScope');
 
 const { userContactRead: contactRead } = require('../security/userContactRead');
 
@@ -35,20 +38,31 @@ function generateTokens(user, extraClaims = {}) {
   // unchanged: they are looked up by hash in the session row, which is
   // where the sid lives.
   const sid = extraClaims.sid || crypto.randomUUID();
+  const practiceMode = isPracticeMode();
+  const practiceContext = practiceMode ? currentPracticeContext() : null;
+  if (practiceMode && (!practiceContext?.worldId || !PRACTICE_PERSONAS.includes(practiceContext.persona)
+      || (practiceContext.userId && practiceContext.userId !== user.id)
+      || (user?.practice_persona && user.practice_persona !== practiceContext.persona))) {
+    throw new Error('Practice session tokens require an active world context');
+  }
+  if (!practiceMode && (extraClaims.practice_world_id || user?.practice_world_id)) {
+    throw new Error('Practice tokens cannot be issued by the production runtime');
+  }
+  const practiceClaims = practiceMode ? {
+    practice_world_id: normalizeWorldId(practiceContext.worldId),
+    ...(user?.practice_persona || practiceContext.persona
+      ? { practice_persona: user?.practice_persona || practiceContext.persona }
+      : {}),
+  } : {};
   const accessToken = jwt.sign(
     // F-16: `typ` is set last so no caller-supplied claim can override it.
-    // D-2760: every token carries a unique jti. Without one, two tokens
-    // minted in the same second for the same user are byte-identical:
-    // a rapid refresh rotation reissued the consumed refresh token, and
-    // the next presentation read as token reuse and revoked the family
-    // (reload logs the user out).
-    { id: user.id, email: user.email, role: user.role, ...extraClaims, sid, jti: crypto.randomUUID(), typ: ACCESS_TOKEN_TYPE },
+    { id: user.id, email: user.email, role: user.role, ...extraClaims, ...practiceClaims, sid, jti: crypto.randomUUID(), typ: ACCESS_TOKEN_TYPE },
     JWT_SECRET,
     { expiresIn: JWT_EXPIRES_IN, algorithm: 'HS256' }
   );
   // B6 (D-1013): admin/super_admin refresh tokens expire in 12h, not 7d.
   const refreshToken = jwt.sign(
-    { id: user.id, type: 'refresh', jti: crypto.randomUUID() },
+    { id: user.id, type: 'refresh', ...practiceClaims, jti: crypto.randomUUID() },
     JWT_SECRET,
     { expiresIn: isAdminRole(user.role) ? adminRefreshExpiresIn() : REFRESH_EXPIRES_IN, algorithm: 'HS256' }
   );
@@ -215,6 +229,13 @@ async function authenticate(req, res, next) {
     if (!isAccessTokenPayload(decoded)) {
       return res.status(401).json({ error: 'Invalid token', code: 'invalid_token_type' });
     }
+    const tokenWorldId = normalizeWorldId(decoded.practice_world_id);
+    if (isPracticeMode() && !practiceIdentityMatchesContext(decoded)) {
+      return res.status(401).json({ error: 'A practice session is required.', code: 'practice_world_required' });
+    }
+    if (!isPracticeMode() && decoded.practice_world_id) {
+      return res.status(401).json({ error: 'Practice sessions cannot access the production application.' });
+    }
 
     // Impersonation tokens: skip the standard revocation check (they are
     // short-lived and tracked separately in user_impersonation_log), but
@@ -326,6 +347,10 @@ async function authenticate(req, res, next) {
 
     // Compute consistent onboarding_step matching authController.formatAuthUser
     user.onboarding_step = computeOnboardingStep(user);
+    if (isPracticeMode()) {
+      user.practice_world_id = tokenWorldId;
+      user.practice_persona = decoded.practice_persona || null;
+    }
     user.internal_access_route = decoded.internalAccessRoute || null;
     user.internal_access_id = decoded.internalAccessId || null;
     user.stripe_account_id = user.connect_stripe_account_id || null;
@@ -565,6 +590,13 @@ function clearRequestIdentity(req) {
  * request must be treated as a guest. The Didit gate stays in authenticate
  * only (see the deliberate exception below).
  */
+function practiceIdentityMatchesContext(decoded) {
+  const context = currentPracticeContext();
+  return !!context?.worldId && normalizeWorldId(decoded?.practice_world_id) === context.worldId
+    && PRACTICE_PERSONAS.includes(context.persona) && decoded.practice_persona === context.persona
+    && decoded.id === context.userId && decoded.impersonation !== true;
+}
+
 async function resolveOptionalIdentity(req, token) {
   let decoded;
   try {
@@ -572,6 +604,7 @@ async function resolveOptionalIdentity(req, token) {
   } catch {
     return null;
   }
+  if (isPracticeMode() ? !practiceIdentityMatchesContext(decoded) : Boolean(decoded.practice_world_id)) return null;
   let impersonation = null;
   if (decoded.impersonation) {
     const check = await verifyImpersonationSession(token, decoded).catch(() => ({ valid: false }));

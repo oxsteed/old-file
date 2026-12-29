@@ -68,7 +68,7 @@ function validateStripeSignature(req, res, next) {
   }
 
   // Validate signature using Stripe's official method
-  const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+  const stripe = require('../practice/stripeClient.js').getStripeClient();
 
   try {
     // This will throw if signature is invalid
