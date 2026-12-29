@@ -282,3 +282,25 @@ reproduced the original 23505, verified exactly one paused location per two
 worlds, rejected cross-world/missing IDs and activation without readiness,
 and passed. Hosted native full-chain and remaining mounted acceptance are
 still required.
+
+### Native seed: custom trigger diagnostic
+
+Run 52521422696 / job 162491549069 again passed kernel network isolation,
+all 1,620 migrations with checksum replay, and native restricted-role/
+1,787-table isolation preflight. The preceding duplicate-primary repair
+progressed to a new world-A SQLSTATE 23514, without a catalog table or check
+constraint name. Source contains several possible custom 23514 raises,
+including the practice foreign-key guard, but this result does not prove
+which raised the error. Do not change a product guard speculatively.
+
+The diagnostic-only successor preserves the verified disposable PG16
+catalog and adds a verified public trigger-function catalog, an explicit
+fixed allowlist of known guard signals, and a fixture-only query wrapper
+that associates the original thrown error with its allowlisted leading
+INSERT/UPDATE/DELETE operation and catalog table. No actual SQL, arguments,
+error message/detail/context, row values or DSN are printed. Unknown trigger
+or table names are not output. The wrapper preserves exact original result,
+error, callback and transaction behavior; no seed retries or bypasses.
+Local positive/negative and original-result/error assertions passed, as did
+plain invocation refusal. Hosted retry is required for a precise causal
+fix; no native world proof, browser or activation is claimed yet.

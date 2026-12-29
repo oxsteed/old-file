@@ -12,16 +12,71 @@ let phase='fixture-preflight';
 // diagnostics; never print error.message, detail, values, query text or DSNs.
 const safeIdentifier=value=>typeof value==='string'&&/^[A-Za-z_][A-Za-z0-9_]{0,62}$/.test(value)?value:undefined;
 const fixtureCatalog=new Map();
+const fixtureTriggerFunctions=new Set();
+const failureOperations=new WeakMap();
+// Exact static signals from repository guards; output only fixed labels,
+// never the underlying message or PG context (which can include row values).
+const staticGuardSignals=Object.freeze([
+  {code:'23514',constraint:'oxsteed_practice_world_foreign_key',message:'practice world foreign-key boundary violation',label:'practice-world-foreign-key'},
+  {code:'23514',message:'location_launch_required',label:'restaurant-location-launch-required'},
+  {code:'23514',constraint:'bids_currency_matches_job',trigger:'bids_currency_and_minor_units',label:'bid-currency-mismatch'},
+]);
 
-function failureReport(error,knownCatalog=fixtureCatalog) {
+function failedOperation(sql,knownCatalog=fixtureCatalog) {
+  const text=typeof sql==='string'?sql:sql?.text;
+  if(typeof text!=='string')return undefined;
+  // Recognize only a leading fixed DML verb and a verified public table.
+  const match=/^\s*(INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+(?:public\.)?([A-Za-z_][A-Za-z0-9_]{0,62})\b/i.exec(text);
+  if(!match||!knownCatalog.has(match[2].toLowerCase()))return undefined;
+  return {verb:match[1].toUpperCase().replace(/\s+/g,' '),table:match[2].toLowerCase()};
+}
+function traceFixtureQuery(query,args,knownCatalog=fixtureCatalog) {
+  const operation=failedOperation(args[0],knownCatalog);
+  function record(error){
+    if(error&&typeof error==='object'&&operation&&!failureOperations.has(error))failureOperations.set(error,operation);
+    return error;
+  }
+  if(typeof args.at(-1)==='function'){
+    const callback=args.at(-1);args=[...args.slice(0,-1),(error,...values)=>callback(record(error),...values)];
+  }
+  try {
+    const result=query(...args);
+    return result&&typeof result.catch==='function'?result.catch(error=>{throw record(error);}):result;
+  }catch(error){throw record(error);}
+}
+function traceFixturePool(pool) {
+  const originalConnect=pool.connect.bind(pool),originalQuery=pool.query.bind(pool);
+  const wrap=client=>new Proxy(client,{get(target,prop){
+    const value=Reflect.get(target,prop,target);
+    return prop==='query'?(...args)=>traceFixtureQuery(value.bind(target),args):
+      (typeof value==='function'?value.bind(target):value);
+  }});
+  // Preserve both application pool contracts. The wrapper only records an
+  // allowlisted failed operation; results/errors/transaction context remain
+  // the original values, with no retry or fallback.
+  pool.connect=callback=>typeof callback==='function'
+    ?originalConnect((error,client,release)=>callback(error,client?wrap(client):client,release))
+    :originalConnect().then(wrap);
+  pool.query=(...args)=>traceFixtureQuery(originalQuery,args);
+}
+
+function failureReport(error,knownCatalog=fixtureCatalog,knownFunctions=fixtureTriggerFunctions) {
   const code=typeof error?.code==='string'&&/^[A-Z0-9_]{1,40}$/.test(error.code)?error.code:'FIXTURE_FAILURE';
   const schema=safeIdentifier(error?.schema),table=safeIdentifier(error?.table),constraint=safeIdentifier(error?.constraint);
   const known=schema==='public'&&table?knownCatalog.get(table):undefined;
+  const functionName=typeof error?.where==='string'
+    ?/PL\/pgSQL function (?:public\.)?([A-Za-z_][A-Za-z0-9_]{0,62})\(/.exec(error.where)?.[1]:undefined;
+  const triggerFunction=knownFunctions.has(functionName)?functionName:undefined;
+  const guard=staticGuardSignals.find(signal=>signal.code===code
+    && (!signal.constraint||signal.constraint===constraint)
+    && (!signal.message||signal.message===error?.message)
+    && (!signal.trigger||signal.trigger===triggerFunction))?.label;
   // Output names only if independently observed in the verified disposable
   // database's own public-schema catalog, never arbitrary error strings.
   return {error:'Native synthetic world creation failed',phase,code,
     schema:known?schema:undefined,table:known?table:undefined,
-    constraint:known&&known.has(constraint)?constraint:undefined};
+    constraint:known&&known.has(constraint)?constraint:undefined,
+    triggerFunction,guard,operation:failureOperations.get(error)};
 }
 
 async function main() {
@@ -54,11 +109,18 @@ async function main() {
       fixtureCatalog.get(table).add(name);
     }
     assert.ok(fixtureCatalog.size>0,'verified fixture constraint catalog is empty');
+    const triggerRows=await check.query(`SELECT DISTINCT p.proname AS function_name
+      FROM pg_catalog.pg_trigger t JOIN pg_catalog.pg_proc p ON p.oid=t.tgfoid
+      JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
+      WHERE n.nspname='public' AND NOT t.tgisinternal`);
+    for(const row of triggerRows.rows){const name=safeIdentifier(row.function_name);if(name)fixtureTriggerFunctions.add(name);}
+    assert.ok(fixtureTriggerFunctions.size>0,'verified fixture trigger catalog is empty');
   }
   finally { await check.end(); }
   const { createOrResumeWorld }=require('../services/practiceWorldService');
   const { captureOutboundMessage }=require('../services/practiceInboxService');
   const pool=require('../db');
+  traceFixturePool(pool);
   try {
     const worlds=[];
     for(const label of ['A','B']){
@@ -79,4 +141,4 @@ async function main() {
   } finally { await pool.end(); }
 }
 if(require.main===module)main().catch(error=>{console.error(JSON.stringify(failureReport(error)));process.exitCode=1;});
-module.exports={failureReport};
+module.exports={failureReport,failedOperation,traceFixtureQuery,traceFixturePool};
