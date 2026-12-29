@@ -1,10 +1,27 @@
 #!/usr/bin/env bash
 # Only the disposable hosted GitHub runner, before candidate dependency hooks.
-# No host sandbox edits, globally trusted keys, direct mode fixes or fallback.
+# No host sandbox policy edits, globally trusted keys or fallback. Only the
+# proven writable /opt ancestor has its exact group/other write bits removed.
 set -euo pipefail
 [[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hosted && "$(uname -s)" == Linux && "$(uname -m)" == x86_64 ]] || { echo 'Disposable hosted Linux fixture required'; exit 1; }
 [[ "$EUID" -ne 0 ]] || { echo 'Run as the unprivileged hosted fixture user'; exit 1; }
 for command in curl gpg apt-get apt-cache sudo; do command -v "$command" >/dev/null; done
+# Hosted run 52558148579 proved signed Chrome installation succeeded but
+# root-owned /opt was writable. Tighten this exact ancestor only, before any
+# candidate dependency hooks or browser launch. Never chmod recursively,
+# follow a symlink, chown, add mode bits, or change AppArmor/kernel policy.
+[[ -d /opt && ! -L /opt && "$(readlink -f /opt)" == /opt && "$(stat -c '%u' /opt)" == 0 ]] || { echo 'Canonical root-owned /opt required'; exit 1; }
+opt_before="$(stat -c '%a' /opt)"
+[[ "$opt_before" =~ ^[0-7]{3,4}$ ]] || { echo 'Unexpected /opt permissions'; exit 1; }
+opt_expected=$((8#$opt_before & ~0022))
+if (( (8#$opt_before & 0022) != 0 )); then
+  sudo chmod go-w -- /opt
+fi
+opt_after="$(stat -c '%a' /opt)"
+[[ "$opt_after" =~ ^[0-7]{3,4}$ && -d /opt && ! -L /opt && "$(readlink -f /opt)" == /opt && "$(stat -c '%u' /opt)" == 0 ]] || { echo 'Canonical /opt ownership changed'; exit 1; }
+(( 8#$opt_after == opt_expected )) && [[ ! -w /opt ]] || { echo 'Restricted /opt mode verification failed'; exit 1; }
+printf 'Disposable canonical /opt permissions verified: %s -> %s (only group/other write bits removed).\n' "$opt_before" "$opt_after"
+
 root="$(mktemp -d)"
 keyring=/etc/apt/keyrings/oxsteed-practice-google-chrome.gpg
 source=/etc/apt/sources.list.d/oxsteed-practice-google-chrome.list

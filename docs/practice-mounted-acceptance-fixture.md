@@ -518,3 +518,22 @@ source, key mismatch, candidate absence, unexpected download source, and
 installation failure. No manual file mode repairs, host sandbox policy
 changes, globally trusted key, credentials, or production operations.
 Hosted validation mandatory; no claim that reinstall fixed runner mode yet.
+
+### Seventh mounted CI retry: exact writable parent directory
+
+Run 52558148579 / job 162618757404 successfully authenticated, downloaded
+and installed official Chrome 159.0.8154.112-1 from the pinned signed
+Google HTTPS repository. The immutable gate then reported the exact
+root-owned writable ancestor: `/opt`. Another reinstall cannot repair
+that ancestor. For the disposable hosted Linux runner only, before any
+candidate dependency hooks, verify `/opt` is a canonical, real, root-owned
+directory (no symlink); remove only its group/other write bits, preserving
+all other bits and root ownership. Verify exact before/after masks and
+non-writability as the unprivileged fixture user. Refuse any unexpected mode,
+owner, canonical-path or write-access outcome. This is a restrictive
+normalization, not a sandbox policy change. No recursive chmod/chown,
+additive permission, arbitrary path, AppArmor/sysctl, setuid fallback,
+network change, application change or production machine. The full existing
+package and path gate still runs after signed installation and before
+namespace entry. Hosted retry and actual sandboxed browser verification
+remain mandatory.
