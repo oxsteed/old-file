@@ -41,8 +41,8 @@ function switchTarget({origin,file,expected,target}){
  const lock=file+'.lock',fd=fs.openSync(lock,'wx',0o600),tmp=file+'.next';let created=false;
  try{
   if(readTarget(file,origin)!==expected)throw Error('origin switch compare-and-set failed');
-  const out=fs.openSync(tmp,'wx',0o600);created=true;
-  try{fs.writeFileSync(out,target+'\n');fs.fsyncSync(out);}finally{fs.closeSync(out);}
+  const out=fs.openSync(tmp,'wx',0o644);created=true;
+  try{fs.fchmodSync(out,0o644);fs.writeFileSync(out,target+'\n');fs.fsyncSync(out);}finally{fs.closeSync(out);}
   fs.renameSync(tmp,file);
   const dir=fs.openSync(path.dirname(file),'r');try{fs.fsyncSync(dir);}finally{fs.closeSync(dir);}
  }finally{fs.closeSync(fd);fs.unlinkSync(lock);if(created&&fs.existsSync(tmp))fs.unlinkSync(tmp);}
