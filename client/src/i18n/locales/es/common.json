@@ -3631,6 +3631,14 @@
       "on_hand_lpn_day": "Contenedores al cierre del día (UTC)"
     },
     "custody": {
+      "runtimePending": "El servicio de almacén aún no está disponible. Solicita a tu administrador que verifique su configuración y vuelve a intentarlo.",
+      "setupStatus": "Configuración de recepción en la última consulta autorizada",
+      "setupReadOnly": "Estos son datos de configuración, no permisos para recibir, liberar ni enviar existencias físicas.",
+      "setupPolicyVersion": "Versión del procedimiento",
+      "setupNotConfigured": "Sin configurar",
+      "setupReceivingBins": "Ubicaciones de recepción configuradas",
+      "setupOpenNotices": "Avisos de recepción abiertos",
+      "setupIncomplete": "La configuración de recepción está incompleta. Las herramientas de configuración autorizadas siguen disponibles.",
       "title": "Custodia de almacén",
       "subtitle": "Solo almacenamiento físico. Las compras y los paquetes mantienen sus propios procesos.",
       "open": "Abrir inventario",
@@ -8749,6 +8757,7 @@
     }
   },
   "oxsteedParcels": {
+    "voiceNoCreole": "Este dispositivo no tiene una voz en criollo haitiano. Las instrucciones escritas siguen en pantalla.",
     "referenceTitle": "Ficha de seguimiento de OxSteed Station",
     "printReference": "Imprimir ficha de seguimiento",
     "referenceHelp": "Esta ficha sirve para localizar el paquete. No autoriza su recogida. El destinatario debe iniciar sesión en un dispositivo de confianza y obtener un código de recogida aparte.",
