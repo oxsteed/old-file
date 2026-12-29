@@ -2914,6 +2914,16 @@
     "contactHint": true,
     "wildcardHint": false
   },
+  "staging/staffed-station/desk.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "staging/staffed-station/desk.test.cjs": {
+    "status": "writer-or-audit-only",
+    "contactHint": false,
+    "wildcardHint": true
+  },
   "utils/disputeView.js": {
     "status": "staged",
     "contactHint": true,
