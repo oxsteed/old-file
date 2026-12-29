@@ -105,8 +105,9 @@ async function runRelease(plan,{state,ops,clock=()=>new Date().toISOString()}){
    await step('drain_previous_webs',()=>ops.drainPreviousWebs(plan.base,build));
    if(await step('verify_new_webs',()=>ops.verifyNewWebs(build,plan.base))!==true)refuse('new_webs_unready_after_drain');
    await step('worker_handoff',()=>ops.handoffWorker(plan.base,build));
-   const live=await step('verify_all',()=>ops.liveReadiness());
    const next={sha:build.sha,digest:build.digest,schema:plan.base.schema};
+   if(ops.verifyPromoted&&await step('wait_promoted',()=>ops.verifyPromoted(next))!==true)refuse('promoted_origins_unready');
+   const live=await step('verify_all',()=>ops.liveReadiness());
    requireBase(live,next);
    if(await step('verify_single_worker',()=>ops.verifySingleWorker(build))!==true)refuse('worker_lease_unverified');
    // Once both origins and the sole worker are proved healthy, a

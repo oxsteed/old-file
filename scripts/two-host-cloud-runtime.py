@@ -43,12 +43,11 @@ def change_admission(expected,new):
     m.write(p,expected,new)
 def workers_running():
     result=[]
-    for name in run(["ps","--format","{{.Names}}"]).splitlines():
-        if not name.startswith("ox-prod-"):continue
+    for name in run(["ps","--filter","network="+NET,"--format","{{.Names}}"]).splitlines():
         obj=inspect(name)
         if NET not in obj["NetworkSettings"]["Networks"]:continue
         env=dict(x.split("=",1) for x in obj["Config"].get("Env",[]) if "=" in x)
-        if env.get("OXSTEED_RUNTIME_ROLE")=="combined":result.append(name)
+        if env.get("OXSTEED_RUNTIME_ROLE")=="combined" or (not env.get("OXSTEED_RUNTIME_ROLE") and (env.get("SOURCE_COMMIT") or env.get("GIT_SHA"))):result.append(name)
     return set(result)
 def sole(release):
     _,name=names(release["sha"]);m,p=worker_admit()
