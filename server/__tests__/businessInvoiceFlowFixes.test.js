@@ -7,6 +7,7 @@ const { processBusinessInvoiceOverdue } = require('../services/businessInvoiceOv
 const {
   resolvePaymentDelta,
   isInvoicePayer,
+  validateInvoiceEdit,
   validateInvoiceUpdate,
 } = require('../utils/businessInvoiceHelpers');
 
@@ -50,6 +51,28 @@ describe('business invoice flow fixes', () => {
     const invoice = { user_id: 'issuer', client_email: 'client@example.com' };
     expect(isInvoicePayer(invoice, { id: 'issuer', email: 'client@example.com' })).toBe(false);
     expect(isInvoicePayer(invoice, { id: 'payer', email: 'client@example.com' })).toBe(true);
+  });
+
+  test.each(['draft', 'sent', 'overdue', 'partial'])('ordinary %s edits accept only unchanged status', status => {
+    const existing = { status };
+    expect(validateInvoiceEdit(existing, { notes: 'Metadata' })).toBeNull();
+    expect(validateInvoiceEdit(existing, { status, notes: 'Metadata' })).toBeNull();
+    for (const target of ['draft', 'sent', 'overdue', 'partial', 'paid', 'cancelled', [status], false]) {
+      if (target !== status) expect(validateInvoiceEdit(existing, { status: target })).toBeTruthy();
+    }
+  });
+
+  test('prior send evidence locks draft money, and dedicated admin transitions remain separate', () => {
+    const existing = { status: 'draft', sent_at: '2026-12-28T00:00:00Z' };
+    for (const field of ['line_items', 'invoice_tax_rate', 'subtotal', 'tax_amount', 'total']) {
+      expect(validateInvoiceEdit(existing, { [field]: 0 })).toBeTruthy();
+    }
+    expect(validateInvoiceEdit(existing, { status: 'draft', notes: 'Retained' })).toBeNull();
+    expect(validateInvoiceUpdate({ status: 'sent' }, { status: 'cancelled' })).toBeNull();
+    expect(validateInvoiceUpdate({ status: 'draft' }, { status: 'sent' })).toBeNull();
+    for (const status of ['paid', 'cancelled']) {
+      expect(validateInvoiceEdit({ status }, { status, notes: 'Edited' })).toBeTruthy();
+    }
   });
 
   test('validateInvoiceUpdate blocks line item edits after sent', () => {
