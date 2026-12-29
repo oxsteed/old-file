@@ -281,8 +281,10 @@ describeDatabase('clinic service (real DB)', () => {
       firstName: 'Survivor', lastName: 'Chart', phone: '3777 4141',
     });
     const duplicate = await svc.registerPatient(clinic.id, users.receptionist.id, {
-      firstName: 'Duplicate', lastName: 'Chart', phone: '3777 4242',
+      firstName: 'Survivor', lastName: 'Chart', phone: '3777 4141',
     });
+    await svc.updatePatient(clinic.id, users.clinician.id, duplicate.id,
+      { allergies: 'Synthetic allergy', chronicConditions: 'Synthetic condition' });
     const dupVisit = await svc.checkInVisit(clinic.id, users.receptionist.id, {
       patientId: duplicate.id, chiefComplaint: 'Fever',
     });
@@ -298,6 +300,9 @@ describeDatabase('clinic service (real DB)', () => {
     const survivorVisits = await svc.listPatientVisits(
       clinic.id, users.clinician.id, survivor.id);
     expect(survivorVisits.map((v) => v.id)).toContain(dupVisit.id);
+    const mergedChart = await svc.getPatient(clinic.id, users.clinician.id, survivor.id);
+    expect(mergedChart.allergies).toBe('Synthetic allergy');
+    expect(mergedChart.chronicConditions).toBe('Synthetic condition');
     // The source chart no longer opens; its code answers with the
     // surviving chart's id through the merge pointer.
     await expect(svc.getPatient(clinic.id, users.clinician.id, duplicate.id))
@@ -373,6 +378,44 @@ describeDatabase('clinic service (real DB)', () => {
     expect(saved.diagnosis).toBe('Pneumonia');
     expect(saved.treatmentNotes).toBe('Amoxicillin 500mg');
     expect(saved.chiefComplaint).toBe('Cough');
+  });
+
+  test('patient lifecycle: conflicting evidence remains intact, appointment/delete and duplicate check-in serialize', async () => {
+    const source = await svc.registerPatient(clinic.id, users.clinician.id, {
+      firstName: 'Conflict', lastName: 'Chart', bloodType: 'A+', allergies: 'Synthetic allergy',
+    });
+    const target = await svc.registerPatient(clinic.id, users.clinician.id, {
+      firstName: 'Conflict', lastName: 'Chart', bloodType: 'O+',
+    });
+    await expect(svc.mergePatients(clinic.id, users.owner.id, source.id, target.id))
+      .rejects.toMatchObject({ status: 409, code: 'CLINIC_CHART_RECONCILIATION_REQUIRED' });
+    expect((await svc.getPatient(clinic.id, users.clinician.id, source.id)).allergies)
+      .toBe('Synthetic allergy');
+    expect((await svc.getPatient(clinic.id, users.clinician.id, target.id)).bloodType).toBe('O+');
+
+    const patient = await svc.registerPatient(clinic.id, users.receptionist.id, {
+      firstName: 'Appointment', lastName: 'Race',
+    });
+    const future = '2099-01-01';
+    const concurrent = await Promise.allSettled([
+      svc.bookAppointment(clinic.id, users.receptionist.id, { patientId: patient.id, date: future }),
+      svc.deletePatient(clinic.id, users.owner.id, patient.id),
+    ]);
+    expect(concurrent.filter(r => r.status === 'fulfilled')).toHaveLength(1);
+    expect([404,409]).toContain(concurrent.find(r => r.status === 'rejected').reason.status);
+    const state = await pool.query(
+      `SELECT p.deleted_at, EXISTS (SELECT 1 FROM clinic_appointments a
+        WHERE a.patient_id = p.id) AS booked
+        FROM clinic_patients p WHERE p.id = $1`, [patient.id]);
+    expect(Boolean(state.rows[0].deleted_at)).toBe(!state.rows[0].booked);
+
+    const checkins = await Promise.allSettled([
+      svc.checkInVisit(clinic.id, users.receptionist.id, { patientId: target.id }),
+      svc.checkInVisit(clinic.id, users.receptionist.id, { patientId: target.id }),
+    ]);
+    expect(checkins.filter(r => r.status === 'fulfilled')).toHaveLength(1);
+    expect(checkins.find(r => r.status === 'rejected').reason)
+      .toMatchObject({ status: 409, code: 'DUPLICATE_CHECKIN' });
   });
 
   test('appointments: book, list, arrive into the queue, cancel, no-show', async () => {
@@ -1048,12 +1091,17 @@ describeDatabase('clinic service (real DB)', () => {
       patientId: patient.id, dueDate: daysFromNow(1), kind: 'medication',
       message: 'Rapel: pran medikaman ou chak maten',
     });
-    expect(manual.message).toBe('Rapel: pran medikaman ou chak maten');
+    expect(manual.message).toBeNull();
+    const clinicalReminders = await reminders.listPatientReminders(
+      clinic.id, users.clinician.id, patient.id);
+    expect(clinicalReminders.find(r => r.id === manual.id).message)
+      .toBe('Rapel: pran medikaman ou chak maten');
     const due = await reminders.listDueReminders(clinic.id, users.receptionist.id, { days: 7 });
     const dueManual = due.find((r) => r.id === manual.id);
     expect(dueManual).toBeTruthy();
     expect(dueManual.phone).toBe('+50934440808');
     expect(dueManual.patientCode).toBe(patient.patientCode);
+    expect(dueManual.message).toBeNull();
 
     const sent = await reminders.markReminderSent(
       clinic.id, users.receptionist.id, manual.id, { channel: 'whatsapp' });
@@ -1105,10 +1153,11 @@ describeDatabase('clinic service (real DB)', () => {
     await expect(svc.listPatientAccessLog(clinic.id, users.clinician.id, patient.id))
       .rejects.toMatchObject({ status: 403 });
     const log = await svc.listPatientAccessLog(clinic.id, users.owner.id, patient.id);
-    expect(log).toHaveLength(1);
-    expect(log[0].action).toBe('chart_open');
-    expect(log[0].actorRole).toBe('receptionist');
-    expect(log[0].actorName).toBe('Rita Test');
+    const chartOpens = log.filter(entry => entry.action === 'chart_open');
+    expect(chartOpens).toHaveLength(1);
+    expect(chartOpens[0].actorRole).toBe('receptionist');
+    expect(chartOpens[0].actorName).toBe('Rita Test');
+    expect(log.some(entry => entry.action === 'clinical_profile_update')).toBe(true);
 
     // Second review group 5 (findings 7, 11, 12): reading the visit
     // history is itself an audited chart read; lab values, prescription

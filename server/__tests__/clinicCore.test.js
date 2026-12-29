@@ -102,8 +102,9 @@ describe('sanitizeVitals', () => {
 
 describe('registerPatient', () => {
   test('assigns the clinic sequence code, encrypts identity, indexes phone', async () => {
-    mockQuery.mockResolvedValue({ rows: [{ role: 'receptionist' }] });
+    mockQuery.mockResolvedValue({ rows: [{ role: 'clinician' }] });
     mockClientQuery.mockImplementation(async (sql, params) => {
+      if (sql.includes('FROM clinic_staff')) return { rows: [{ role: 'clinician' }] };
       if (sql.includes('UPDATE clinics')) return { rows: [{ seq: 7 }] };
       if (sql.includes('gen_random_uuid')) return { rows: [{ id: '44444444-4444-4444-8444-444444444444' }] };
       if (sql.includes('INSERT INTO clinic_patients')) {

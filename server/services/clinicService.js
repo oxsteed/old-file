@@ -76,8 +76,8 @@ function decJson(ciphertext, purpose, table, column, rowId) {
   return JSON.parse(decrypt(ciphertext, { purpose, table, column, rowId }));
 }
 
-async function getMembership(clinicId, userId) {
-  const { rows } = await db.query(
+async function getMembership(clinicId, userId, client = db) {
+  const { rows } = await client.query(
     `SELECT role FROM clinic_staff
       WHERE clinic_id = $1 AND user_id = $2 AND is_active = TRUE`,
     [clinicId, userId]
@@ -85,8 +85,8 @@ async function getMembership(clinicId, userId) {
   return rows[0] || null;
 }
 
-async function requireMembership(clinicId, userId, roles) {
-  const membership = await getMembership(clinicId, userId);
+async function requireMembership(clinicId, userId, roles, client = db) {
+  const membership = await getMembership(clinicId, userId, client);
   if (!membership) throw new ClinicError(403, 'Not a member of this clinic');
   if (roles && !roles.includes(membership.role)) {
     throw new ClinicError(403, 'Your clinic role cannot do this');
@@ -282,8 +282,8 @@ async function resolveStaffTarget(input) {
 //   or change admin roles; an admin manages the working roles only.
 // - Deactivation is the removal path: the row stays for audit, access
 //   ends immediately because every check filters is_active.
-async function guardStaffChange(clinicId, actor, targetUserId, nextRole) {
-  const { rows } = await db.query(
+async function guardStaffChange(client, clinicId, actor, targetUserId, nextRole) {
+  const { rows } = await client.query(
     `SELECT role FROM clinic_staff WHERE clinic_id = $1 AND user_id = $2`,
     [clinicId, targetUserId]
   );
@@ -301,23 +301,46 @@ async function guardStaffChange(clinicId, actor, targetUserId, nextRole) {
   return target;
 }
 
+// All staff-management mutations serialize on the same clinic row as
+// ownership transfer, then re-read the actor and target under that lock.
+async function withStaffMutation(clinicId, actorUserId, change) {
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query(
+      `SELECT id FROM clinics WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`, [clinicId]);
+    if (!rows[0]) throw new ClinicError(404, 'Clinic not found');
+    const actor = await requireMembership(clinicId, actorUserId, ['owner', 'admin'], client);
+    const result = await change(client, actor);
+    await client.query('COMMIT');
+    return result;
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
 async function addStaffMember(clinicId, actorUserId, input) {
   assertUuid(clinicId, 'clinicId');
-  const actor = await requireMembership(clinicId, actorUserId, ['owner', 'admin']);
+  await requireMembership(clinicId, actorUserId, ['owner', 'admin']);
   if (!CLINIC_ROLES.includes(input?.role)) {
     throw new ClinicError(400, 'Unknown clinic role');
   }
   const targetUserId = await resolveStaffTarget(input || {});
-  await guardStaffChange(clinicId, actor, targetUserId, input.role);
-  const { rows } = await db.query(
-    `INSERT INTO clinic_staff (clinic_id, user_id, role)
-     VALUES ($1, $2, $3)
-     ON CONFLICT (clinic_id, user_id)
-     DO UPDATE SET role = EXCLUDED.role, is_active = TRUE, updated_at = NOW()
-     RETURNING clinic_id, user_id, role, is_active`,
-    [clinicId, targetUserId, input.role]
-  );
-  return rows[0];
+  return withStaffMutation(clinicId, actorUserId, async (client, actor) => {
+    await guardStaffChange(client, clinicId, actor, targetUserId, input.role);
+    const { rows } = await client.query(
+      `INSERT INTO clinic_staff (clinic_id, user_id, role)
+       VALUES ($1, $2, $3)
+       ON CONFLICT (clinic_id, user_id)
+       DO UPDATE SET role = EXCLUDED.role, is_active = TRUE, updated_at = NOW()
+       RETURNING clinic_id, user_id, role, is_active`,
+      [clinicId, targetUserId, input.role]
+    );
+    return rows[0];
+  });
 }
 
 async function listStaff(clinicId, actorUserId) {
@@ -346,17 +369,18 @@ async function listStaff(clinicId, actorUserId) {
 async function deactivateStaffMember(clinicId, actorUserId, targetUserId) {
   assertUuid(clinicId, 'clinicId');
   assertUuid(targetUserId, 'userId');
-  const actor = await requireMembership(clinicId, actorUserId, ['owner', 'admin']);
-  await guardStaffChange(clinicId, actor, targetUserId, null);
-  const { rows } = await db.query(
-    `UPDATE clinic_staff
-        SET is_active = FALSE, updated_at = NOW()
-      WHERE clinic_id = $1 AND user_id = $2 AND is_active = TRUE
-      RETURNING clinic_id, user_id, role, is_active`,
-    [clinicId, targetUserId]
-  );
-  if (!rows[0]) throw new ClinicError(404, 'Active staff member not found');
-  return rows[0];
+  return withStaffMutation(clinicId, actorUserId, async (client, actor) => {
+    await guardStaffChange(client, clinicId, actor, targetUserId, null);
+    const { rows } = await client.query(
+      `UPDATE clinic_staff
+          SET is_active = FALSE, updated_at = NOW()
+        WHERE clinic_id = $1 AND user_id = $2 AND is_active = TRUE
+        RETURNING clinic_id, user_id, role, is_active`,
+      [clinicId, targetUserId]
+    );
+    if (!rows[0]) throw new ClinicError(404, 'Active staff member not found');
+    return rows[0];
+  });
 }
 
 /* ------------------------------------------------------------------ */
@@ -431,11 +455,11 @@ function validatePatientInput(input) {
   };
 }
 
-function patientView(row) {
+function patientView(row, includeClinical = true) {
   const identity = decJson(row.identity_encrypted, 'contact',
     'clinic_patients', 'identity_encrypted', row.id) || {};
-  const clinical = decJson(row.clinical_profile_encrypted, 'identity',
-    'clinic_patients', 'clinical_profile_encrypted', row.id) || {};
+  const clinical = includeClinical ? (decJson(row.clinical_profile_encrypted, 'identity',
+    'clinic_patients', 'clinical_profile_encrypted', row.id) || {}) : {};
   return {
     id: row.id,
     clinicId: row.clinic_id,
@@ -463,8 +487,12 @@ function patientView(row) {
 
 async function registerPatient(clinicId, actorUserId, input) {
   assertUuid(clinicId, 'clinicId');
-  await requireMembership(clinicId, actorUserId, FRONT_DESK_ROLES);
+  const membership = await requireMembership(clinicId, actorUserId, FRONT_DESK_ROLES);
   const v = validatePatientInput(input);
+  if ((Object.values(v.clinicalProfile).some(Boolean) || (v.bloodType && v.bloodType !== 'unknown'))
+      && !CLINICAL_WRITE_ROLES.includes(membership.role)) {
+    throw new ClinicError(403, 'Only clinical staff can enter the clinical profile');
+  }
   const client = await db.connect();
   try {
     await client.query('BEGIN');
@@ -475,6 +503,11 @@ async function registerPatient(clinicId, actorUserId, input) {
       [clinicId]
     );
     if (!seq.rows[0]) throw new ClinicError(404, 'Clinic not found');
+    const activeMembership = await requireMembership(clinicId, actorUserId, FRONT_DESK_ROLES, client);
+    if ((Object.values(v.clinicalProfile).some(Boolean) || (v.bloodType && v.bloodType !== 'unknown'))
+        && !CLINICAL_WRITE_ROLES.includes(activeMembership.role)) {
+      throw new ClinicError(403, 'Only clinical staff can enter the clinical profile');
+    }
     const patientCode = `P-${String(seq.rows[0].seq).padStart(5, '0')}`;
     // The row id is generated client-side so ciphertext can be bound to
     // it (AAD) before the insert.
@@ -497,8 +530,11 @@ async function registerPatient(clinicId, actorUserId, input) {
         clinicalEncrypted, v.sex, v.dateOfBirth, v.ageYears, v.bloodType,
         actorUserId]
     );
+    if (Object.values(v.clinicalProfile).some(Boolean) || (v.bloodType && v.bloodType !== 'unknown')) {
+      await writeAccess(client, clinicId, patientId, actorUserId, activeMembership.role, 'clinical_profile_create');
+    }
     await client.query('COMMIT');
-    return patientView(rows[0]);
+    return CLINICAL_WRITE_ROLES.includes(activeMembership.role) ? patientView(rows[0]) : lookupPatientView(rows[0]);
   } catch (err) {
     await client.query('ROLLBACK');
     throw err;
@@ -523,9 +559,10 @@ async function updatePatient(clinicId, actorUserId, patientId, input) {
   assertUuid(clinicId, 'clinicId');
   assertUuid(patientId, 'patientId');
   const membership = await requireMembership(clinicId, actorUserId);
-  const touchesProfile = PROFILE_FIELDS.some((k) => input?.[k] !== undefined);
+  const touchesProfile = PROFILE_FIELDS.some((k) => input?.[k] !== undefined)
+    || input?.bloodType !== undefined;
   const touchesIdentity = IDENTITY_FIELDS.some((k) => input?.[k] !== undefined)
-    || STRUCTURED_FIELDS.some((k) => input?.[k] !== undefined);
+    || STRUCTURED_FIELDS.some((k) => k !== 'bloodType' && input?.[k] !== undefined);
   if (!touchesProfile && !touchesIdentity) {
     throw new ClinicError(400, 'Nothing to update');
   }
@@ -550,7 +587,15 @@ async function updatePatient(clinicId, actorUserId, patientId, input) {
     );
     const row = rows[0];
     if (!row) throw new ClinicError(404, 'Patient not found');
-    const current = patientView(row);
+    const currentRole = await requireMembership(clinicId, actorUserId,
+      touchesProfile ? CLINICAL_WRITE_ROLES : FRONT_DESK_ROLES, client);
+    if (touchesProfile) {
+      const stored = decJson(row.clinical_profile_encrypted, 'identity', 'clinic_patients', 'clinical_profile_encrypted', row.id);
+      if (Object.keys(stored || {}).some(key => !PROFILE_FIELDS.includes(key))) {
+        throw new ClinicError(409, 'Unrecognized chart fields require clinician reconciliation');
+      }
+    }
+    const current = patientView(row, touchesProfile);
   const merged = {
     firstName: current.firstName,
     lastName: current.lastName,
@@ -573,8 +618,8 @@ async function updatePatient(clinicId, actorUserId, patientId, input) {
   const v = validatePatientInput(merged);
   const identityEncrypted = encJson(v.identity, 'contact',
     'clinic_patients', 'identity_encrypted', patientId);
-  const clinicalEncrypted = encJson(v.clinicalProfile, 'identity',
-    'clinic_patients', 'clinical_profile_encrypted', patientId);
+  const clinicalEncrypted = touchesProfile ? encJson(v.clinicalProfile, 'identity',
+    'clinic_patients', 'clinical_profile_encrypted', patientId) : row.clinical_profile_encrypted;
   const phoneIndex = v.identity.phone
     ? blindIndex('contact-phone', 'phone', v.identity.phone) : null;
   const { rows: updated } = await client.query(
@@ -587,8 +632,9 @@ async function updatePatient(clinicId, actorUserId, patientId, input) {
     [identityEncrypted, clinicalEncrypted, phoneIndex, v.sex, v.dateOfBirth,
       v.ageYears, v.bloodType, patientId, clinicId]
   );
+    if (touchesProfile) await writeAccess(client, clinicId, patientId, actorUserId, currentRole.role, 'clinical_profile_update');
     await client.query('COMMIT');
-    return patientView(updated[0]);
+    return touchesProfile ? patientView(updated[0]) : lookupPatientView(updated[0]);
   } catch (err) {
     await client.query('ROLLBACK');
     throw err;
@@ -607,14 +653,52 @@ const CHART_READ_ROLES = Object.freeze([
 ]);
 
 function lookupPatientView(row) {
-  const view = patientView(row);
+  const view = patientView(row, false);
   delete view.allergies;
   delete view.chronicConditions;
   delete view.notes;
+  delete view.bloodType;
   return view;
 }
 
 const PATIENT_ADMIN_ROLES = ['owner', 'admin'];
+
+const PATIENT_HISTORY_TABLES = Object.freeze(['clinic_visits', 'clinic_appointments',
+  'clinic_prescriptions', 'clinic_dispenses', 'clinic_lab_orders',
+  'clinic_invoices', 'clinic_reminders']);
+
+// Also exported for sibling services. All new history writers must hold
+// this lock before selecting/locking their child records and inserting.
+async function lockActivePatient(client, clinicId, patientId) {
+  const { rows } = await client.query(
+    `SELECT id, patient_code FROM clinic_patients
+      WHERE id = $1 AND clinic_id = $2 AND deleted_at IS NULL
+        AND merged_into_patient_id IS NULL
+      FOR UPDATE`, [patientId, clinicId]);
+  if (!rows[0]) throw new ClinicError(404, 'Patient not found');
+  return rows[0];
+}
+
+function reconciledPatientProfile(source, target) {
+  const values = {};
+  const conflicts = [];
+  for (const key of [...IDENTITY_FIELDS, ...PROFILE_FIELDS, ...STRUCTURED_FIELDS]) {
+    const unknown = (v) => v === null || v === undefined || v === ''
+      || (['sex', 'bloodType'].includes(key) && v === 'unknown');
+    const a = source[key], b = target[key];
+    if (!unknown(a) && !unknown(b) && a !== b) conflicts.push(key);
+    values[key] = unknown(b) ? a ?? b : b;
+  }
+  if (conflicts.length) {
+    // Do not return values (PHI) in errors/logs. The authorized chart
+    // editor must reconcile the conflicting fields before retrying.
+    const err = new ClinicError(409,
+      'Conflicting chart fields require clinician reconciliation before merging: ' + conflicts.join(', '));
+    err.code = 'CLINIC_CHART_RECONCILIATION_REQUIRED';
+    throw err;
+  }
+  return validatePatientInput(values);
+}
 
 // Delete a chart that was created by mistake (remaining scope).
 // Fail-closed: a chart with any visit or invoice history is never
@@ -626,24 +710,24 @@ async function deletePatient(clinicId, actorUserId, patientId) {
   const client = await db.connect();
   try {
     await client.query('BEGIN');
-    const { rows } = await client.query(
-      `SELECT id FROM clinic_patients
-        WHERE id = $1 AND clinic_id = $2 AND deleted_at IS NULL
-        FOR UPDATE`,
-      [patientId, clinicId]
-    );
-    if (!rows[0]) throw new ClinicError(404, 'Patient not found');
+    await lockActivePatient(client, clinicId, patientId);
+    await requireMembership(clinicId, actorUserId, PATIENT_ADMIN_ROLES, client);
+    const { rows: chart } = await client.query(
+      `SELECT * FROM clinic_patients WHERE id = $1 AND clinic_id = $2`, [patientId, clinicId]);
+    const view = patientView(chart[0]);
+    if (PROFILE_FIELDS.some(key => view[key]) || (view.bloodType && view.bloodType !== 'unknown')) {
+      throw new ClinicError(409, 'This chart contains standing clinical information. Merge it into the surviving chart instead of deleting it.');
+    }
     const { rows: counts } = await client.query(
-      `SELECT
-         (SELECT COUNT(*)::int FROM clinic_visits
-           WHERE clinic_id = $1 AND patient_id = $2) AS visits,
-         (SELECT COUNT(*)::int FROM clinic_invoices
-           WHERE clinic_id = $1 AND patient_id = $2) AS invoices`,
+      `SELECT (${PATIENT_HISTORY_TABLES.map((table) =>
+        `EXISTS (SELECT 1 FROM ${table} WHERE patient_id = $2)`).join(' OR ')}
+        OR EXISTS (SELECT 1 FROM clinic_patients
+          WHERE merged_into_patient_id = $2)
+        OR NOT EXISTS (SELECT 1 FROM clinic_patients WHERE id = $2 AND clinic_id = $1)) AS has_history`,
       [clinicId, patientId]
     );
-    if (counts[0].visits > 0 || counts[0].invoices > 0) {
-      throw new ClinicError(409,
-        `This chart has ${counts[0].visits} visit(s) and ${counts[0].invoices} invoice(s) on record. Merge it into the surviving chart instead of deleting it.`);
+    if (counts[0].has_history) {
+      throw new ClinicError(409, 'This chart has history or merged charts on record. Merge it into the surviving chart instead of deleting it.');
     }
     await client.query(
       `UPDATE clinic_patients SET deleted_at = NOW(), updated_at = NOW()
@@ -677,7 +761,7 @@ async function mergePatients(clinicId, actorUserId, sourcePatientId, targetPatie
   try {
     await client.query('BEGIN');
     const { rows } = await client.query(
-      `SELECT id, deleted_at, merged_into_patient_id FROM clinic_patients
+      `SELECT * FROM clinic_patients
         WHERE clinic_id = $1 AND id IN ($2, $3)
         ORDER BY id FOR UPDATE`,
       [clinicId, sourcePatientId, targetPatientId]
@@ -685,13 +769,36 @@ async function mergePatients(clinicId, actorUserId, sourcePatientId, targetPatie
     const source = rows.find((r) => r.id === sourcePatientId);
     const target = rows.find((r) => r.id === targetPatientId);
     if (!source || !target) throw new ClinicError(404, 'Patient not found');
-    if (source.deleted_at || target.deleted_at) {
+    if (source.deleted_at || target.deleted_at || source.merged_into_patient_id || target.merged_into_patient_id) {
       throw new ClinicError(409, 'A deleted or already-merged chart cannot take part in a merge');
     }
+    for (const row of [source, target]) {
+      const identity = decJson(row.identity_encrypted, 'contact', 'clinic_patients', 'identity_encrypted', row.id);
+      const profile = decJson(row.clinical_profile_encrypted, 'identity', 'clinic_patients', 'clinical_profile_encrypted', row.id);
+      if (Object.keys(identity || {}).some(key => !IDENTITY_FIELDS.includes(key))
+          || Object.keys(profile || {}).some(key => !PROFILE_FIELDS.includes(key))) {
+        throw new ClinicError(409, 'Unrecognized chart fields require clinician reconciliation before merging');
+      }
+    }
+    const membership = await requireMembership(clinicId, actorUserId, PATIENT_ADMIN_ROLES, client);
+    const v = reconciledPatientProfile(patientView(source), patientView(target));
+    const { rows: scope } = await client.query(
+      `SELECT (${PATIENT_HISTORY_TABLES.map(table =>
+        `EXISTS (SELECT 1 FROM ${table} WHERE patient_id IN ($2, $3) AND clinic_id <> $1)`).join(' OR ')}
+        OR EXISTS (SELECT 1 FROM clinic_patients
+          WHERE merged_into_patient_id IN ($2, $3) AND clinic_id <> $1)) AS inconsistent_scope`,
+      [clinicId, sourcePatientId, targetPatientId]);
+    if (scope[0].inconsistent_scope) throw new ClinicError(409, 'Inconsistent chart history requires reconciliation');
+    const identity = encJson(v.identity, 'contact', 'clinic_patients', 'identity_encrypted', targetPatientId);
+    const profile = encJson(v.clinicalProfile, 'identity', 'clinic_patients', 'clinical_profile_encrypted', targetPatientId);
+    const phoneIndex = v.identity.phone ? blindIndex('contact-phone', 'phone', v.identity.phone) : null;
+    await client.query(
+      `UPDATE clinic_patients SET identity_encrypted = $1, clinical_profile_encrypted = $2,
+        phone_blind_index = $3, sex = $4, date_of_birth = $5, age_years = $6, blood_type = $7, updated_at = NOW()
+        WHERE id = $8 AND clinic_id = $9`,
+      [identity, profile, phoneIndex, v.sex, v.dateOfBirth, v.ageYears, v.bloodType, targetPatientId, clinicId]);
     const moved = {};
-    for (const table of ['clinic_visits', 'clinic_appointments',
-      'clinic_prescriptions', 'clinic_dispenses', 'clinic_lab_orders',
-      'clinic_invoices', 'clinic_reminders']) {
+    for (const table of PATIENT_HISTORY_TABLES) {
       const result = await client.query(
         `UPDATE ${table} SET patient_id = $1
           WHERE clinic_id = $2 AND patient_id = $3`,
@@ -700,11 +807,17 @@ async function mergePatients(clinicId, actorUserId, sourcePatientId, targetPatie
       moved[table.replace('clinic_', '')] = result.rowCount;
     }
     await client.query(
+      `UPDATE clinic_patients SET merged_into_patient_id = $1, updated_at = NOW()
+        WHERE clinic_id = $2 AND merged_into_patient_id = $3`,
+      [targetPatientId, clinicId, sourcePatientId]);
+    await client.query(
       `UPDATE clinic_patients
           SET deleted_at = NOW(), merged_into_patient_id = $1, updated_at = NOW()
         WHERE id = $2`,
       [targetPatientId, sourcePatientId]
     );
+    await writeAccess(client, clinicId, sourcePatientId, actorUserId, membership.role, 'chart_merge_source');
+    await writeAccess(client, clinicId, targetPatientId, actorUserId, membership.role, 'chart_merge_target');
     await client.query('COMMIT');
     return { merged: true, sourcePatientId, targetPatientId, moved };
   } catch (err) {
@@ -729,17 +842,18 @@ async function getPatient(clinicId, actorUserId, patientId) {
   return patientView(rows[0]);
 }
 
+async function writeAccess(client, clinicId, patientId, actorUserId, actorRole, action) {
+  await client.query(
+    `INSERT INTO clinic_access_log (clinic_id, patient_id, actor_user_id, actor_role, action)
+     VALUES ($1, $2, $3, $4, $5)`, [clinicId, patientId, actorUserId, actorRole, action]);
+}
+
 // One audit writer for every clinical-content read (second review
 // finding 12): the write must never block care, so a failure is loud
 // in the server log instead of failing the read.
 async function logAccess(clinicId, patientId, actorUserId, actorRole, action) {
   try {
-    await db.query(
-      `INSERT INTO clinic_access_log
-         (clinic_id, patient_id, actor_user_id, actor_role, action)
-       VALUES ($1, $2, $3, $4, $5)`,
-      [clinicId, patientId, actorUserId, actorRole, action]
-    );
+    await writeAccess(db, clinicId, patientId, actorUserId, actorRole, action);
   } catch (err) {
     require('../utils/logger').error('Clinic access log write failed', {
       error: err.message, clinicId, patientId, action,
@@ -890,6 +1004,8 @@ async function checkInVisit(clinicId, actorUserId, input) {
   const client = await db.connect();
   try {
     await client.query('BEGIN');
+    await lockActivePatient(client, clinicId, input.patientId);
+    await requireMembership(clinicId, actorUserId, FRONT_DESK_ROLES, client);
     // A second open visit for the same patient on the same day is
     // almost always a desk mistake (second review, remaining scope):
     // refuse it with the existing visit named, unless staff confirm
@@ -935,12 +1051,7 @@ async function checkInVisit(clinicId, actorUserId, input) {
 // status change so the two land or fail together (second review
 // finding 5).
 async function insertVisit(client, clinicId, actorUserId, { patientId, visitType, chiefComplaint, vitals }) {
-  const patient = await client.query(
-    `SELECT id FROM clinic_patients
-      WHERE id = $1 AND clinic_id = $2 AND deleted_at IS NULL`,
-    [patientId, clinicId]
-  );
-  if (!patient.rows[0]) throw new ClinicError(404, 'Patient not found');
+  await lockActivePatient(client, clinicId, patientId);
   const visitDate = await clinicLocalDate(client, clinicId);
   const token = await client.query(
     `INSERT INTO clinic_daily_counters (clinic_id, counter_date, last_token)
@@ -1293,12 +1404,8 @@ async function bookAppointment(clinicId, actorUserId, input) {
     if (date < today) {
       throw new ClinicError(400, 'Cannot book an appointment in the past');
     }
-    const { rows: patientRows } = await client.query(
-      `SELECT id, patient_code FROM clinic_patients
-        WHERE id = $1 AND clinic_id = $2 AND deleted_at IS NULL`,
-      [input.patientId, clinicId]
-    );
-    if (!patientRows[0]) throw new ClinicError(404, 'Patient not found');
+    const patient = await lockActivePatient(client, clinicId, input.patientId);
+    await requireMembership(clinicId, actorUserId, FRONT_DESK_ROLES, client);
     const appointmentId = crypto.randomUUID();
     const reasonEncrypted = input?.reason
       ? encJson({ reason: String(input.reason).trim() }, 'identity',
@@ -1323,7 +1430,7 @@ async function bookAppointment(clinicId, actorUserId, input) {
       [clinicId, input.patientId, appointmentId, date, today, actorUserId]
     );
     await client.query('COMMIT');
-    return appointmentView({ ...rows[0], patient_code: patientRows[0].patient_code });
+    return appointmentView({ ...rows[0], patient_code: patient.patient_code });
   } catch (err) {
     await client.query('ROLLBACK');
     throw err;
@@ -1334,7 +1441,7 @@ async function bookAppointment(clinicId, actorUserId, input) {
 
 async function listAppointments(clinicId, actorUserId, date) {
   assertUuid(clinicId, 'clinicId');
-  await requireMembership(clinicId, actorUserId);
+  const membership = await requireMembership(clinicId, actorUserId, FRONT_DESK_ROLES);
   let visitDate = date;
   if (visitDate) {
     assertDateString(visitDate, 'date');
@@ -1355,6 +1462,9 @@ async function listAppointments(clinicId, actorUserId, date) {
       ORDER BY a.appointment_time ASC NULLS LAST, a.created_at ASC`,
     [clinicId, visitDate]
   );
+  for (const patientId of new Set(rows.filter(r => r.reason_encrypted).map(r => r.patient_id))) {
+    await logAccess(clinicId, patientId, actorUserId, membership.role, 'appointment_read');
+  }
   return rows.map(appointmentView);
 }
 
@@ -1364,11 +1474,12 @@ async function listAppointments(clinicId, actorUserId, date) {
 // a no-show mark or a late arrival.
 async function listOverdueAppointments(clinicId, actorUserId) {
   assertUuid(clinicId, 'clinicId');
-  await requireMembership(clinicId, actorUserId);
+  const membership = await requireMembership(clinicId, actorUserId, FRONT_DESK_ROLES);
   const client = await db.connect();
+  let rows;
   try {
     const today = await clinicLocalDate(client, clinicId);
-    const { rows } = await client.query(
+    ({ rows } = await client.query(
       `SELECT a.*, p.patient_code
          FROM clinic_appointments a
          JOIN clinic_patients p ON p.id = a.patient_id
@@ -1377,28 +1488,39 @@ async function listOverdueAppointments(clinicId, actorUserId) {
           AND a.deleted_at IS NULL
         ORDER BY a.appointment_date ASC, a.appointment_time ASC NULLS LAST`,
       [clinicId, today]
-    );
-    return rows.map(appointmentView);
+    ));
   } finally {
     client.release();
   }
+  for (const patientId of new Set(rows.filter(r => r.reason_encrypted).map(r => r.patient_id))) {
+    await logAccess(clinicId, patientId, actorUserId, membership.role, 'appointment_read');
+  }
+  return rows.map(appointmentView);
 }
 
 async function setAppointmentStatus(clinicId, actorUserId, appointmentId, nextStatus) {
   assertUuid(clinicId, 'clinicId');
   assertUuid(appointmentId, 'appointmentId');
+  if (!['cancelled', 'no_show'].includes(nextStatus)) throw new ClinicError(400, 'Invalid appointment status');
   await requireMembership(clinicId, actorUserId, FRONT_DESK_ROLES);
   const client = await db.connect();
   try {
     await client.query('BEGIN');
+    const { rows: hints } = await client.query(
+      `SELECT patient_id FROM clinic_appointments
+        WHERE id = $1 AND clinic_id = $2 AND deleted_at IS NULL`,
+      [appointmentId, clinicId]);
+    if (!hints[0]) throw new ClinicError(404, 'Appointment not found');
+    const patient = await lockActivePatient(client, clinicId, hints[0].patient_id);
+    const actor = await requireMembership(clinicId, actorUserId, FRONT_DESK_ROLES, client);
     // Same compare-and-swap discipline as visit transitions.
     const { rows } = await client.query(
       `UPDATE clinic_appointments
           SET status = $1, updated_at = NOW()
         WHERE id = $2 AND clinic_id = $3 AND status = 'scheduled'
-          AND deleted_at IS NULL
+          AND deleted_at IS NULL AND patient_id = $4
         RETURNING *`,
-      [nextStatus, appointmentId, clinicId]
+      [nextStatus, appointmentId, clinicId, patient.id]
     );
     if (!rows[0]) {
       const { rows: existing } = await client.query(
@@ -1420,11 +1542,10 @@ async function setAppointmentStatus(clinicId, actorUserId, appointmentId, nextSt
         [appointmentId, clinicId]
       );
     }
+    if (rows[0].reason_encrypted) await writeAccess(client, clinicId, patient.id, actorUserId, actor.role, 'appointment_read');
+    const result = appointmentView({ ...rows[0], patient_code: patient.patient_code });
     await client.query('COMMIT');
-    const { rows: codeRows } = await db.query(
-      'SELECT patient_code FROM clinic_patients WHERE id = $1', [rows[0].patient_id]
-    );
-    return appointmentView({ ...rows[0], patient_code: codeRows[0]?.patient_code });
+    return result;
   } catch (err) {
     await client.query('ROLLBACK');
     throw err;
@@ -1446,6 +1567,13 @@ async function arriveAppointment(clinicId, actorUserId, appointmentId) {
   const client = await db.connect();
   try {
     await client.query('BEGIN');
+    const { rows: hints } = await client.query(
+      `SELECT patient_id FROM clinic_appointments
+        WHERE id = $1 AND clinic_id = $2 AND deleted_at IS NULL`,
+      [appointmentId, clinicId]);
+    if (!hints[0]) throw new ClinicError(404, 'Appointment not found');
+    const patient = await lockActivePatient(client, clinicId, hints[0].patient_id);
+    const actor = await requireMembership(clinicId, actorUserId, FRONT_DESK_ROLES, client);
     const { rows } = await client.query(
       `SELECT * FROM clinic_appointments
         WHERE id = $1 AND clinic_id = $2 AND deleted_at IS NULL
@@ -1454,6 +1582,7 @@ async function arriveAppointment(clinicId, actorUserId, appointmentId) {
     );
     const appointment = rows[0];
     if (!appointment) throw new ClinicError(404, 'Appointment not found');
+    if (appointment.patient_id !== patient.id) throw new ClinicError(409, 'Appointment chart changed; retry');
     if (appointment.status !== 'scheduled') {
       throw new ClinicError(409, 'Appointment is no longer scheduled');
     }
@@ -1480,14 +1609,10 @@ async function arriveAppointment(clinicId, actorUserId, appointmentId) {
         WHERE appointment_id = $1 AND clinic_id = $2 AND status = 'scheduled'`,
       [appointmentId, clinicId]
     );
+    if (appointment.reason_encrypted) await writeAccess(client, clinicId, patient.id, actorUserId, actor.role, 'appointment_read');
+    const result = { appointment: appointmentView({ ...updated[0], patient_code: patient.patient_code }), visit };
     await client.query('COMMIT');
-    const { rows: codeRows } = await db.query(
-      'SELECT patient_code FROM clinic_patients WHERE id = $1', [appointment.patient_id]
-    );
-    return {
-      appointment: appointmentView({ ...updated[0], patient_code: codeRows[0]?.patient_code }),
-      visit,
-    };
+    return result;
   } catch (err) {
     await client.query('ROLLBACK');
     throw err;
@@ -1539,6 +1664,7 @@ module.exports = {
     assertUuid,
     assertDateString,
     clinicLocalDate,
+    lockActivePatient,
   },
   sanitizeVitals,
   validatePatientInput,
