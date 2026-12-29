@@ -14,6 +14,7 @@
 const crypto = require('crypto');
 const db = require('../db');
 const clinicService = require('./clinicService');
+const { classifyCiphertext } = require('../utils/encryption');
 
 const { ClinicError, CLINICAL_WRITE_ROLES } = clinicService;
 const {
@@ -30,6 +31,100 @@ const LAB_READ_ROLES = Object.freeze(
   ['owner', 'admin', 'lab', 'clinician', 'nurse', 'receptionist']);
 const RESULT_FLAGS = Object.freeze(
   ['normal', 'high', 'low', 'critical', 'positive', 'negative']);
+
+const ORDER_TABLE = 'clinic_lab_orders';
+const AMENDMENT_TABLE = 'clinic_lab_result_amendments';
+
+// The lab migration has never shipped. Every value (including a closed
+// flag, which can disclose a positive diagnosis), notes, and amendment
+// reason is encrypted. This path must never accept unbound legacy v1,
+// plaintext or a ciphertext copied from another row/column.
+function clinicalText(input, label, limit, { required = true, number = false } = {}) {
+  if (input == null || input === '') {
+    if (!required) return null;
+    throw new ClinicError(400, label + ' is required');
+  }
+  if (typeof input !== 'string' && !(number && typeof input === 'number' && Number.isFinite(input))) {
+    throw new ClinicError(400, label + ' must be text');
+  }
+  const value = String(input).trim();
+  if (!value) {
+    if (!required) return null;
+    throw new ClinicError(400, label + ' is required');
+  }
+  if (value.length > limit) throw new ClinicError(400, label + ' is too long');
+  return value;
+}
+function labEvidenceError() {
+  // No key ID, raw clinical data, malformed ciphertext or JSON parse
+  // snippets in an exception returned to the controller or logs.
+  return new ClinicError(500, 'Lab result evidence unavailable');
+}
+function encryptClinical(value, table, column, rowId, field, binding = {}) {
+  if (value === null) return null;
+  try {
+    const cipher = encJson({ [field]: value, ...binding }, 'identity', table, column, rowId);
+    const info = classifyCiphertext(cipher);
+    if (info.format !== 'v2' || !info.wellFormed) throw labEvidenceError();
+    return cipher;
+  } catch (_) { throw labEvidenceError(); }
+}
+function decryptClinical(cipher, table, column, rowId, field, required = false, binding = {}) {
+  if (cipher === null) {
+    if (required) throw labEvidenceError();
+    return null;
+  }
+  try {
+    const info = classifyCiphertext(cipher);
+    if (info.format !== 'v2' || !info.wellFormed) throw labEvidenceError();
+    const decoded = decJson(cipher, 'identity', table, column, rowId);
+    if (!decoded || typeof decoded !== 'object' || Array.isArray(decoded)
+      || Object.keys(decoded).length !== 1 + Object.keys(binding).length
+      || Object.entries(binding).some(([k, v]) => decoded[k] !== v)
+      || typeof decoded[field] !== 'string' || !decoded[field].trim() || (field === 'flag' && !RESULT_FLAGS.includes(decoded[field]))) {
+      throw labEvidenceError();
+    }
+    return decoded[field];
+  } catch (_) { throw labEvidenceError(); }
+}
+function readResult(row) {
+  if (row.status !== 'resulted') {
+    if (row.result_value_encrypted !== null || row.result_flag_encrypted !== null
+        || row.result_notes_encrypted !== null) throw labEvidenceError();
+    return { value: null, flag: null, notes: null };
+  }
+  return {
+    value: decryptClinical(row.result_value_encrypted, ORDER_TABLE, 'result_value_encrypted', row.id, 'value', true),
+    flag: decryptClinical(row.result_flag_encrypted, ORDER_TABLE, 'result_flag_encrypted', row.id, 'flag', true),
+    notes: decryptClinical(row.result_notes_encrypted, ORDER_TABLE, 'result_notes_encrypted', row.id, 'notes'),
+  };
+}
+
+// Every patient-dependent lab writer locks the active scoped patient
+// before any visit/order child row. A merge/delete can change the
+// preliminary identity: re-read under the patient lock and refuse
+// if the child has moved or the patient is no longer active.
+async function lockActivePatient(client, clinicId, patientId) {
+  const { rows } = await client.query(
+    `SELECT id FROM clinic_patients
+       WHERE id = $1 AND clinic_id = $2 AND deleted_at IS NULL FOR UPDATE`,
+    [patientId, clinicId]);
+  if (!rows[0]) throw new ClinicError(409, 'Patient is no longer active; refresh the chart');
+}
+async function lockOrder(client, clinicId, orderId) {
+  const { rows: prior } = await client.query(
+    `SELECT patient_id FROM clinic_lab_orders
+       WHERE id = $1 AND clinic_id = $2 AND deleted_at IS NULL`, [orderId, clinicId]);
+  if (!prior[0]) throw new ClinicError(404, 'Lab order not found');
+  await lockActivePatient(client, clinicId, prior[0].patient_id);
+  const { rows } = await client.query(
+    `SELECT * FROM clinic_lab_orders
+      WHERE id = $1 AND clinic_id = $2 AND deleted_at IS NULL FOR UPDATE`, [orderId, clinicId]);
+  if (!rows[0] || rows[0].patient_id !== prior[0].patient_id) {
+    throw new ClinicError(409, 'Lab order changed; refresh the chart');
+  }
+  return rows[0];
+}
 
 async function createLabTest(clinicId, actorUserId, input) {
   assertUuid(clinicId, 'clinicId');
@@ -111,33 +206,31 @@ async function listLabTests(clinicId, actorUserId) {
 }
 
 function amendmentView(row) {
-  const notes = row.previous_notes_encrypted
-    ? decJson(row.previous_notes_encrypted, 'identity',
-      'clinic_lab_orders', 'result_notes_encrypted', row.lab_order_id) || {}
-    : {};
+  const binding = { labOrderId: row.lab_order_id, revision: row.revision };
   return {
     id: row.id,
     labOrderId: row.lab_order_id,
-    previousValue: row.previous_value,
-    previousFlag: row.previous_flag,
-    previousNotes: notes.notes || null,
-    reason: row.reason,
+    previousValue: decryptClinical(row.previous_value_encrypted, AMENDMENT_TABLE, 'previous_value_encrypted', row.id, 'value', true, binding),
+    previousFlag: decryptClinical(row.previous_flag_encrypted, AMENDMENT_TABLE, 'previous_flag_encrypted', row.id, 'flag', true, binding),
+    previousNotes: decryptClinical(row.previous_notes_encrypted, AMENDMENT_TABLE, 'previous_notes_encrypted', row.id, 'notes', false, binding),
+    reason: decryptClinical(row.reason_encrypted, AMENDMENT_TABLE, 'reason_encrypted', row.id, 'reason', true, binding),
     amendedByUserId: row.amended_by_user_id,
     createdAt: row.created_at,
   };
 }
 
-// Correction history rides along on every order read (second review
-// finding 3): a resulted value that was amended must never look like
-// an original entry, in the worklist, the chart, or anywhere else.
-async function attachAmendments(views) {
+// Complete correction history is scoped to the exact clinic and ordered
+// by a monotonic revision recorded under the patient's and order's locks.
+async function attachAmendments(views, client = db) {
   if (!views.length) return views;
+  const clinicId = views[0].clinicId;
+  if (views.some(view => view.clinicId !== clinicId)) throw labEvidenceError();
   const ids = views.map((view) => view.id);
-  const { rows } = await db.query(
+  const { rows } = await client.query(
     `SELECT * FROM clinic_lab_result_amendments
-      WHERE lab_order_id = ANY($1::uuid[])
-      ORDER BY created_at ASC`,
-    [ids]
+      WHERE clinic_id = $1 AND lab_order_id = ANY($2::uuid[])
+      ORDER BY revision ASC`,
+    [clinicId, ids]
   );
   const byOrder = new Map();
   for (const row of rows) {
@@ -152,10 +245,7 @@ async function attachAmendments(views) {
 }
 
 function labOrderView(row) {
-  const notes = row.result_notes_encrypted
-    ? decJson(row.result_notes_encrypted, 'identity',
-      'clinic_lab_orders', 'result_notes_encrypted', row.id) || {}
-    : {};
+  const result = readResult(row);
   return {
     id: row.id,
     clinicId: row.clinic_id,
@@ -169,9 +259,9 @@ function labOrderView(row) {
     referenceRange: row.reference_range || null,
     status: row.status,
     sampleCode: row.sample_code,
-    resultValue: row.result_value,
-    resultFlag: row.result_flag,
-    resultNotes: notes.notes || null,
+    resultValue: result.value,
+    resultFlag: result.flag,
+    resultNotes: result.notes,
     collectedAt: row.collected_at,
     resultedAt: row.resulted_at,
     createdAt: row.created_at,
@@ -183,87 +273,102 @@ const ORDER_SELECT = `
   SELECT o.*, t.name AS test_name, t.code AS test_code,
          t.unit_label, t.reference_range, p.patient_code
     FROM clinic_lab_orders o
-    JOIN clinic_lab_tests t ON t.id = o.lab_test_id
-    JOIN clinic_patients p ON p.id = o.patient_id`;
+    JOIN clinic_lab_tests t ON t.id = o.lab_test_id AND t.clinic_id = o.clinic_id
+    JOIN clinic_patients p ON p.id = o.patient_id AND p.clinic_id = o.clinic_id AND p.deleted_at IS NULL
+    JOIN clinic_visits v ON v.id = o.visit_id AND v.clinic_id = o.clinic_id AND v.patient_id = o.patient_id AND v.deleted_at IS NULL`;
+
+async function readOrderInTransaction(client, clinicId, orderId) {
+  const { rows } = await client.query(`${ORDER_SELECT}
+    WHERE o.id = $1 AND o.clinic_id = $2 AND o.deleted_at IS NULL`, [orderId, clinicId]);
+  if (!rows[0]) throw labEvidenceError();
+  const [view] = await attachAmendments([labOrderView(rows[0])], client);
+  return view;
+}
 
 async function orderLab(clinicId, actorUserId, visitId, input) {
   assertUuid(clinicId, 'clinicId');
   assertUuid(visitId, 'visitId');
   assertUuid(input?.labTestId, 'labTestId');
   await requireMembership(clinicId, actorUserId, CLINICAL_WRITE_ROLES);
-  const { rows: visits } = await db.query(
-    `SELECT id, patient_id, status FROM clinic_visits
-      WHERE id = $1 AND clinic_id = $2 AND deleted_at IS NULL`,
-    [visitId, clinicId]
-  );
-  const visit = visits[0];
-  if (!visit) throw new ClinicError(404, 'Visit not found');
-  if (['completed', 'cancelled', 'no_show'].includes(visit.status)) {
-    throw new ClinicError(409, 'A closed visit cannot gain a lab order');
-  }
-  const { rows: tests } = await db.query(
-    `SELECT id FROM clinic_lab_tests
-      WHERE id = $1 AND clinic_id = $2 AND deleted_at IS NULL AND is_active = TRUE`,
-    [input.labTestId, clinicId]
-  );
-  if (!tests[0]) throw new ClinicError(404, 'Lab test not found');
-  const { rows } = await db.query(
-    `INSERT INTO clinic_lab_orders
-       (id, clinic_id, visit_id, patient_id, lab_test_id, ordered_by_user_id)
-     VALUES ($1, $2, $3, $4, $5, $6)
-     RETURNING id`,
-    [crypto.randomUUID(), clinicId, visitId, visit.patient_id, input.labTestId, actorUserId]
-  );
-  const { rows: full } = await db.query(`${ORDER_SELECT} WHERE o.id = $1`, [rows[0].id]);
-  return labOrderView(full[0]);
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows: prior } = await client.query(
+      `SELECT patient_id FROM clinic_visits
+        WHERE id = $1 AND clinic_id = $2 AND deleted_at IS NULL`, [visitId, clinicId]);
+    if (!prior[0]) throw new ClinicError(404, 'Visit not found');
+    await lockActivePatient(client, clinicId, prior[0].patient_id);
+    const { rows: visits } = await client.query(
+      `SELECT id, patient_id, status FROM clinic_visits
+        WHERE id = $1 AND clinic_id = $2 AND deleted_at IS NULL FOR UPDATE`, [visitId, clinicId]);
+    const visit = visits[0];
+    if (!visit || visit.patient_id !== prior[0].patient_id) {
+      throw new ClinicError(409, 'Visit changed; refresh the chart');
+    }
+    if (['completed', 'cancelled', 'no_show'].includes(visit.status)) {
+      throw new ClinicError(409, 'A closed visit cannot gain a lab order');
+    }
+    const { rows: tests } = await client.query(
+      `SELECT id FROM clinic_lab_tests
+        WHERE id = $1 AND clinic_id = $2 AND deleted_at IS NULL AND is_active = TRUE FOR SHARE`,
+      [input.labTestId, clinicId]);
+    if (!tests[0]) throw new ClinicError(404, 'Lab test not found');
+    const { rows } = await client.query(
+      `INSERT INTO clinic_lab_orders
+         (id, clinic_id, visit_id, patient_id, lab_test_id, ordered_by_user_id)
+       VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+      [crypto.randomUUID(), clinicId, visitId, visit.patient_id, input.labTestId, actorUserId]);
+    const view = await readOrderInTransaction(client, clinicId, rows[0].id);
+    await client.query('COMMIT');
+    return view;
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally { client.release(); }
+
 }
 
+async function listOrderSnapshot(sql, values) {
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+    const { rows } = await client.query(sql, values);
+    const views = await attachAmendments(rows.map(labOrderView), client);
+    await client.query('COMMIT');
+    return views;
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally { client.release(); }
+}
 async function listVisitLabOrders(clinicId, actorUserId, visitId) {
   assertUuid(clinicId, 'clinicId');
   assertUuid(visitId, 'visitId');
   await requireMembership(clinicId, actorUserId, LAB_READ_ROLES);
-  const { rows } = await db.query(
-    `${ORDER_SELECT}
+  return listOrderSnapshot(`${ORDER_SELECT}
       WHERE o.clinic_id = $1 AND o.visit_id = $2 AND o.deleted_at IS NULL
-      ORDER BY o.created_at ASC`,
-    [clinicId, visitId]
-  );
-  return attachAmendments(rows.map(labOrderView));
+      ORDER BY o.created_at ASC`, [clinicId, visitId]);
 }
-
 async function listLabWorklist(clinicId, actorUserId) {
   assertUuid(clinicId, 'clinicId');
   await requireMembership(clinicId, actorUserId, LAB_READ_ROLES);
-  const { rows } = await db.query(
-    `${ORDER_SELECT}
+  return listOrderSnapshot(`${ORDER_SELECT}
       WHERE o.clinic_id = $1 AND o.deleted_at IS NULL
         AND o.status IN ('ordered', 'sample_collected')
-      ORDER BY (o.status = 'sample_collected') DESC, o.created_at ASC`,
-    [clinicId]
-  );
-  return attachAmendments(rows.map(labOrderView));
+      ORDER BY (o.status = 'sample_collected') DESC, o.created_at ASC`, [clinicId]);
 }
 
 async function transitionOrder(clinicId, actorUserId, orderId, fromStatus, update) {
   const client = await db.connect();
   try {
     await client.query('BEGIN');
-    const { rows } = await client.query(
-      `SELECT * FROM clinic_lab_orders
-        WHERE id = $1 AND clinic_id = $2 AND deleted_at IS NULL
-        FOR UPDATE`,
-      [orderId, clinicId]
-    );
-    const order = rows[0];
-    if (!order) throw new ClinicError(404, 'Lab order not found');
-    if (order.status !== fromStatus) {
-      throw new ClinicError(409,
-        `Lab order in status ${order.status} cannot move from ${fromStatus}`);
+    const order = await lockOrder(client, clinicId, orderId);
+    if (![].concat(fromStatus).includes(order.status)) {
+      throw new ClinicError(409, 'Lab order status changed; refresh the chart');
     }
     const updated = await update(client, order);
+    const view = await readOrderInTransaction(client, clinicId, updated.id);
     await client.query('COMMIT');
-    const { rows: full } = await db.query(`${ORDER_SELECT} WHERE o.id = $1`, [updated.id]);
-    const [view] = await attachAmendments([labOrderView(full[0])]);
     return view;
   } catch (err) {
     await client.query('ROLLBACK');
@@ -277,7 +382,7 @@ async function collectSample(clinicId, actorUserId, orderId) {
   assertUuid(clinicId, 'clinicId');
   assertUuid(orderId, 'orderId');
   await requireMembership(clinicId, actorUserId, LAB_ROLES);
-  return transitionOrder(clinicId, actorUserId, orderId, 'ordered', async (client) => {
+  return transitionOrder(clinicId, actorUserId, orderId, 'ordered', async (client, order) => {
     const { rows: clinics } = await client.query(
       `UPDATE clinics SET next_lab_seq = next_lab_seq + 1, updated_at = NOW()
         WHERE id = $1
@@ -289,9 +394,9 @@ async function collectSample(clinicId, actorUserId, orderId) {
       `UPDATE clinic_lab_orders
           SET status = 'sample_collected', sample_code = $1,
               collected_by_user_id = $2, collected_at = NOW(), updated_at = NOW()
-        WHERE id = $3
+        WHERE id = $3 AND clinic_id = $4 AND patient_id = $5
         RETURNING *`,
-      [sampleCode, actorUserId, orderId]
+      [sampleCode, actorUserId, orderId, clinicId, order.patient_id]
     );
     return rows[0];
   });
@@ -301,25 +406,24 @@ async function resultLab(clinicId, actorUserId, orderId, input) {
   assertUuid(clinicId, 'clinicId');
   assertUuid(orderId, 'orderId');
   await requireMembership(clinicId, actorUserId, LAB_ROLES);
-  const resultValue = String(input?.resultValue || '').trim();
-  if (!resultValue) throw new ClinicError(400, 'A result value is required');
+  const resultValue = clinicalText(input?.resultValue, 'Result value', 4096, {number:true});
+  const notes = clinicalText(input?.notes, 'Result notes', 12000, {required:false});
   if (!RESULT_FLAGS.includes(input?.resultFlag)) {
     throw new ClinicError(400, 'Unknown result flag');
   }
   return transitionOrder(clinicId, actorUserId, orderId, 'sample_collected',
     async (client, order) => {
-      const notesEncrypted = input?.notes
-        ? encJson({ notes: String(input.notes).trim() }, 'identity',
-          'clinic_lab_orders', 'result_notes_encrypted', order.id)
-        : null;
+      const valueCipher = encryptClinical(resultValue, ORDER_TABLE, 'result_value_encrypted', order.id, 'value');
+      const flagCipher = encryptClinical(input.resultFlag, ORDER_TABLE, 'result_flag_encrypted', order.id, 'flag');
+      const notesCipher = encryptClinical(notes, ORDER_TABLE, 'result_notes_encrypted', order.id, 'notes');
       const { rows } = await client.query(
         `UPDATE clinic_lab_orders
-            SET status = 'resulted', result_value = $1, result_flag = $2,
+            SET status = 'resulted', result_value_encrypted = $1, result_flag_encrypted = $2,
                 result_notes_encrypted = $3, resulted_by_user_id = $4,
                 resulted_at = NOW(), updated_at = NOW()
-          WHERE id = $5
+          WHERE id = $5 AND clinic_id = $6 AND patient_id = $7
           RETURNING *`,
-        [resultValue, input.resultFlag, notesEncrypted, actorUserId, orderId]
+        [valueCipher, flagCipher, notesCipher, actorUserId, orderId, clinicId, order.patient_id]
       );
       return rows[0];
     });
@@ -329,36 +433,14 @@ async function cancelLabOrder(clinicId, actorUserId, orderId) {
   assertUuid(clinicId, 'clinicId');
   assertUuid(orderId, 'orderId');
   await requireMembership(clinicId, actorUserId, LAB_ROLES);
-  const client = await db.connect();
-  try {
-    await client.query('BEGIN');
+  return transitionOrder(clinicId, actorUserId, orderId, ['ordered', 'sample_collected'], async (client, order) => {
     const { rows } = await client.query(
       `UPDATE clinic_lab_orders
           SET status = 'cancelled', updated_at = NOW()
-        WHERE id = $1 AND clinic_id = $2 AND deleted_at IS NULL
-          AND status IN ('ordered', 'sample_collected')
-        RETURNING id`,
-      [orderId, clinicId]
-    );
-    if (!rows[0]) {
-      const { rows: existing } = await client.query(
-        `SELECT id FROM clinic_lab_orders
-          WHERE id = $1 AND clinic_id = $2 AND deleted_at IS NULL`,
-        [orderId, clinicId]
-      );
-      if (!existing[0]) throw new ClinicError(404, 'Lab order not found');
-      throw new ClinicError(409, 'A resulted lab order cannot be cancelled');
-    }
-    await client.query('COMMIT');
-    const { rows: full } = await db.query(`${ORDER_SELECT} WHERE o.id = $1`, [orderId]);
-    const [view] = await attachAmendments([labOrderView(full[0])]);
-    return view;
-  } catch (err) {
-    await client.query('ROLLBACK');
-    throw err;
-  } finally {
-    client.release();
-  }
+        WHERE id = $1 AND clinic_id = $2 AND patient_id = $3 RETURNING *`,
+      [orderId, clinicId, order.patient_id]);
+    return rows[0];
+  });
 }
 
 // Correcting a resulted value (second review finding 3): the previous
@@ -369,59 +451,51 @@ async function amendLabResult(clinicId, actorUserId, orderId, input) {
   assertUuid(clinicId, 'clinicId');
   assertUuid(orderId, 'orderId');
   await requireMembership(clinicId, actorUserId, LAB_ROLES);
-  const resultValue = String(input?.resultValue || '').trim();
-  if (!resultValue) throw new ClinicError(400, 'A corrected result value is required');
+  const resultValue = clinicalText(input?.resultValue, 'Corrected result value', 4096, {number:true});
   if (!RESULT_FLAGS.includes(input?.resultFlag)) {
     throw new ClinicError(400, 'Unknown result flag');
   }
-  const reason = input?.reason ? String(input.reason).trim() : null;
-  if (!reason) throw new ClinicError(400, 'A reason is required to correct a result');
-  const client = await db.connect();
-  try {
-    await client.query('BEGIN');
-    const { rows } = await client.query(
-      `SELECT * FROM clinic_lab_orders
-        WHERE id = $1 AND clinic_id = $2 AND deleted_at IS NULL
-        FOR UPDATE`,
-      [orderId, clinicId]
-    );
-    const order = rows[0];
-    if (!order) throw new ClinicError(404, 'Lab order not found');
-    if (order.status !== 'resulted') {
-      throw new ClinicError(409, 'Only a resulted order can be corrected');
-    }
+  const reason = clinicalText(input?.reason, 'Correction reason', 4000);
+  const notes = input?.notes !== undefined
+    ? clinicalText(input.notes, 'Result notes', 12000, {required:false}) : undefined;
+  return transitionOrder(clinicId, actorUserId, orderId, 'resulted', async (client, order) => {
+    // Authenticate and decode every old clinical field before writing any
+    // record. Re-encrypt for the new immutable amendment's own UUID,
+    // column and table; copying the order ciphertext is forbidden.
+    const old = readResult(order);
+    const amendmentId = crypto.randomUUID();
+    const { rows: revisions } = await client.query(
+      `SELECT COALESCE(MAX(revision), 0) + 1 AS next_revision
+         FROM clinic_lab_result_amendments WHERE clinic_id = $1 AND lab_order_id = $2`,
+      [clinicId, orderId]);
+    const revision = revisions[0].next_revision;
+    if (!Number.isSafeInteger(revision) || revision <= 0) throw labEvidenceError();
+    // The actual parent and sequence are authenticated in the payload,
+    // in addition to the conventional exact amendment row ID AAD.
+    const binding = { labOrderId: order.id, revision };
+    const previousValue = encryptClinical(old.value, AMENDMENT_TABLE, 'previous_value_encrypted', amendmentId, 'value', binding);
+    const previousFlag = encryptClinical(old.flag, AMENDMENT_TABLE, 'previous_flag_encrypted', amendmentId, 'flag', binding);
+    const previousNotes = encryptClinical(old.notes, AMENDMENT_TABLE, 'previous_notes_encrypted', amendmentId, 'notes', binding);
+    const reasonCipher = encryptClinical(reason, AMENDMENT_TABLE, 'reason_encrypted', amendmentId, 'reason', binding);
+    const valueCipher = encryptClinical(resultValue, ORDER_TABLE, 'result_value_encrypted', order.id, 'value');
+    const flagCipher = encryptClinical(input.resultFlag, ORDER_TABLE, 'result_flag_encrypted', order.id, 'flag');
+    const notesCipher = encryptClinical(notes === undefined ? old.notes : notes,
+      ORDER_TABLE, 'result_notes_encrypted', order.id, 'notes');
     await client.query(
       `INSERT INTO clinic_lab_result_amendments
-         (clinic_id, lab_order_id, previous_value, previous_flag,
-          previous_notes_encrypted, reason, amended_by_user_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-      [clinicId, orderId, order.result_value, order.result_flag,
-        order.result_notes_encrypted, reason, actorUserId]
-    );
-    const notesEncrypted = input?.notes !== undefined
-      ? (input.notes
-        ? encJson({ notes: String(input.notes).trim() }, 'identity',
-          'clinic_lab_orders', 'result_notes_encrypted', orderId)
-        : null)
-      : order.result_notes_encrypted;
-    await client.query(
+         (id, clinic_id, lab_order_id, revision, previous_value_encrypted, previous_flag_encrypted,
+          previous_notes_encrypted, reason_encrypted, amended_by_user_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+      [amendmentId, clinicId, orderId, revision, previousValue, previousFlag, previousNotes, reasonCipher, actorUserId]);
+    const { rows } = await client.query(
       `UPDATE clinic_lab_orders
-          SET result_value = $1, result_flag = $2,
+          SET result_value_encrypted = $1, result_flag_encrypted = $2,
               result_notes_encrypted = $3, resulted_by_user_id = $4,
               resulted_at = NOW(), updated_at = NOW()
-        WHERE id = $5`,
-      [resultValue, input.resultFlag, notesEncrypted, actorUserId, orderId]
-    );
-    await client.query('COMMIT');
-    const { rows: full } = await db.query(`${ORDER_SELECT} WHERE o.id = $1`, [orderId]);
-    const [view] = await attachAmendments([labOrderView(full[0])]);
-    return view;
-  } catch (err) {
-    await client.query('ROLLBACK');
-    throw err;
-  } finally {
-    client.release();
-  }
+        WHERE id = $5 AND clinic_id = $6 AND patient_id = $7 RETURNING *`,
+      [valueCipher, flagCipher, notesCipher, actorUserId, orderId, clinicId, order.patient_id]);
+    return rows[0];
+  });
 }
 
 module.exports = {

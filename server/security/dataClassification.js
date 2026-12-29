@@ -779,16 +779,15 @@ const OVERRIDES = {
   'public.clinic_payments.reference': ['O1', 'plaintext-justified', 'Payment reference shown by the payer (the OxSteed Credit transaction reference); an opaque transaction identifier used for reconciliation matching, not a credential.'],
   'public.clinic_payments.void_reason': ['O1', 'plaintext-justified', 'Staff-entered reason for voiding a payment; operational audit text about the money record.'],
   // Clinic Phase 5 lab (goal_9dcda01bcd86): the catalog is clinic
-  // operations data. Results are structured clinical measurements in
-  // the vitals class (short value plus a closed flag set); free-text
-  // interpretation is envelope-encrypted.
+  // operations data. Result content and flags disclose clinical
+  // information even if coded/numeric, so all are encrypted.
   'public.clinic_lab_tests.name': ['O1', 'plaintext-justified', 'Lab test catalog display name; product data, not a person.'],
   'public.clinic_lab_tests.code': ['O1', 'plaintext-justified', 'Short lab test code printed on sample labels and result sheets; product data.'],
   'public.clinic_lab_tests.unit_label': ['O1', 'plaintext-justified', 'Result unit label for the test (for example g/dL); product data.'],
   'public.clinic_lab_tests.reference_range': ['O1', 'plaintext-justified', 'Reference range text for the test, printed on result sheets; product data.'],
   'public.clinic_lab_orders.sample_code': ['O1', 'plaintext-justified', 'Per-clinic sequential sample code (LAB-00001) printed on the sample label; identifies the sample inside one clinic only.'],
-  'public.clinic_lab_orders.result_value': ['S3', 'plaintext-justified', 'Structured lab result value (short coded or numeric result, for example Positive or 13.2) recorded by lab staff for care; retained plaintext by design like vitals so results can be listed, filtered, and printed without a decrypt pass. Named S3 personal.'],
-  'public.clinic_lab_orders.result_flag': ['O1', 'plaintext-justified', 'Closed lab result flag enum, check-constrained (normal, high, low, critical, positive, negative).'],
+  'public.clinic_lab_orders.result_value_encrypted': ['S2', 'encrypted', 'v2 envelope (identity): clinical value including coded or numeric result; authenticated to exact lab order ID and column, no plaintext copy.'],
+  'public.clinic_lab_orders.result_flag_encrypted': ['S2', 'encrypted', 'v2 envelope (identity): validated closed clinical flag including positive/negative; authenticated to exact lab order ID and column, no plaintext copy.'],
   'public.clinic_lab_orders.result_notes_encrypted': ['S2', 'encrypted', 'v2 envelope (purpose identity): free-text result interpretation notes JSON; no plaintext copy exists.'],
   // Clinic Phase 6 reminders (goal_9dcda01bcd86): the message can
   // reference the patient's care, so it is encrypted; kind and
@@ -801,14 +800,14 @@ const OVERRIDES = {
   // staff, not patient content.
   'public.clinic_access_log.actor_role': ['O1', 'plaintext-justified', 'The clinic role the staff member held when they opened the chart; one of the closed clinic role set.'],
   'public.clinic_access_log.action': ['O1', 'plaintext-justified', 'Closed access action enum (chart_open, visit_history_read).'],
-  // Clinic lab result corrections (second review finding 3): each
-  // amendment preserves the superseded result. Value and flag mirror
-  // the live order columns they came from; the notes stay ciphertext,
-  // copied verbatim from the order and still bound to it.
-  'public.clinic_lab_result_amendments.previous_value': ['S3', 'plaintext-justified', 'Superseded structured lab result value, copied from clinic_lab_orders.result_value at correction time; retained plaintext by the same design as the live value. Named S3 personal.'],
-  'public.clinic_lab_result_amendments.previous_flag': ['O1', 'plaintext-justified', 'Superseded closed lab result flag enum, copied from clinic_lab_orders.result_flag at correction time.'],
-  'public.clinic_lab_result_amendments.previous_notes_encrypted': ['S2', 'encrypted', 'v2 envelope (purpose identity): superseded result interpretation notes JSON, copied verbatim from clinic_lab_orders.result_notes_encrypted; no plaintext copy exists.'],
-  'public.clinic_lab_result_amendments.reason': ['O1', 'plaintext-justified', 'Staff-entered reason for correcting a lab result (for example transcription error); operational audit text about the correction.'],
+  // Clinic lab corrections have their own per-row bound envelopes.
+  // The order's prior values and notes are authenticated before a
+  // new amendment is appended; ciphertext is never copied across IDs.
+  'public.clinic_lab_result_amendments.revision': ['O1', 'plaintext-justified', 'Monotonic correction sequence scoped to the lab order; operational chronology only, no clinical content.'],
+  'public.clinic_lab_result_amendments.previous_value_encrypted': ['S2', 'encrypted', 'v2 envelope (identity): superseded result value, re-encrypted to this amendment ID and column with parent and revision authenticated in payload, no plaintext copy.'],
+  'public.clinic_lab_result_amendments.previous_flag_encrypted': ['S2', 'encrypted', 'v2 envelope (identity): superseded clinical flag, re-encrypted to this amendment ID and column with parent and revision authenticated in payload, no plaintext copy.'],
+  'public.clinic_lab_result_amendments.previous_notes_encrypted': ['S2', 'encrypted', 'v2 envelope (identity): superseded interpretation notes re-encrypted to this amendment ID/table/column with parent and revision authenticated in payload, never copied from the order envelope.'],
+  'public.clinic_lab_result_amendments.reason_encrypted': ['S2', 'encrypted', 'v2 envelope (identity): staff-entered correction reason may contain clinical information; authenticated to this amendment ID and column with parent and revision authenticated in payload, no plaintext copy.'],
 };
 
 const O1_JUSTIFICATIONS = {

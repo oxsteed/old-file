@@ -4,10 +4,11 @@
 -- Workflow: a clinician orders a test on an open visit; the lab
 -- collects a sample, which is when it gets its printed sample code
 -- (LAB-00001, per-clinic sequence); the result lands with a value and
--- a closed flag. Results are structured clinical measurements like
--- vitals (short value, closed flag set), classified per column in
--- security/dataClassification.js; free-text interpretation notes are
--- envelope-encrypted (purpose 'identity') like all clinical prose.
+-- a closed flag at the API boundary. Every patient result value,
+-- including numeric/coded values and positive/negative flags, and
+-- free-text interpretation notes is envelope-encrypted (identity
+-- purpose, exact order ID/table/column binding). No plaintext result
+-- columns are created in this unshipped clinic migration.
 --
 -- Billing joins here: a resulted order bills onto the visit invoice
 -- as a 'lab' line priced from the test catalog and snapshotted, with
@@ -45,11 +46,12 @@ CREATE TABLE IF NOT EXISTS public.clinic_lab_orders (
   status TEXT NOT NULL DEFAULT 'ordered'
     CHECK (status IN ('ordered', 'sample_collected', 'resulted', 'cancelled')),
   sample_code TEXT,
-  result_value TEXT,
-  result_flag TEXT
-    CHECK (result_flag IS NULL OR result_flag IN (
-      'normal', 'high', 'low', 'critical', 'positive', 'negative')),
-  result_notes_encrypted TEXT,
+  result_value_encrypted TEXT CHECK (result_value_encrypted IS NULL OR
+    result_value_encrypted ~ '^v2\.[a-z][a-z0-9-]{1,63}\.[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{22}$'),
+  result_flag_encrypted TEXT CHECK (result_flag_encrypted IS NULL OR
+    result_flag_encrypted ~ '^v2\.[a-z][a-z0-9-]{1,63}\.[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{22}$'),
+  result_notes_encrypted TEXT CHECK (result_notes_encrypted IS NULL OR
+    result_notes_encrypted ~ '^v2\.[a-z][a-z0-9-]{1,63}\.[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{22}$'),
   ordered_by_user_id UUID REFERENCES public.users(id),
   collected_by_user_id UUID REFERENCES public.users(id),
   resulted_by_user_id UUID REFERENCES public.users(id),
@@ -57,7 +59,11 @@ CREATE TABLE IF NOT EXISTS public.clinic_lab_orders (
   resulted_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  deleted_at TIMESTAMPTZ
+  deleted_at TIMESTAMPTZ,
+  CHECK ((status = 'resulted' AND result_value_encrypted IS NOT NULL
+       AND result_flag_encrypted IS NOT NULL)
+    OR (status <> 'resulted' AND result_value_encrypted IS NULL
+       AND result_flag_encrypted IS NULL AND result_notes_encrypted IS NULL))
 );
 CREATE INDEX IF NOT EXISTS idx_clinic_lab_orders_visit
   ON public.clinic_lab_orders (clinic_id, visit_id)
