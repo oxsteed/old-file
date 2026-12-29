@@ -27,15 +27,25 @@ env -i PATH=/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin HOME="$fixture_root" TM
   bash --noprofile --norc -euo pipefail -c '
     [[ "$(readlink /proc/self/ns/net)" != "$PRACTICE_OUTER_NET" ]]
     mount --make-rprivate /
+    # Ubuntu may symlink /etc/resolv.conf to the systemd stub under /run.
+    # Resolve it before hiding /run; never write the host resolver or follow
+    # a dangling symlink. Recreate only the exact target inside private tmpfs.
+    resolver_target="$(readlink -f /etc/resolv.conf)"
+    [[ "$resolver_target" == /* && -f "$resolver_target" ]]
     # On a fresh isolated Linux runner, hide standard host service sockets.
     # Do not mount any host Docker/SSH agent socket or credential directory.
     mount -t tmpfs -o mode=0755,size=8m tmpfs /run
+    case "$resolver_target" in
+      /run/*) mkdir -p "$(dirname "$resolver_target")"; touch "$resolver_target";;
+      *) [[ -f "$resolver_target" ]];;
+    esac
     ip link set lo up
     printf "%s\n" "127.0.0.1 localhost practice-db practice-app.test practice-handoff.test practice-store.test practice-redis practice-clamav" "::1 localhost" > "$PRACTICE_DISPOSABLE_ROOT/hosts"
     mount --bind "$PRACTICE_DISPOSABLE_ROOT/hosts" /etc/hosts
     # Hide host DNS, including cloud-internal resolver; no fallback if mount fails.
     printf "nameserver 127.0.0.1\noptions attempts:1 timeout:1\n" > "$PRACTICE_DISPOSABLE_ROOT/resolv.conf"
-    mount --bind "$PRACTICE_DISPOSABLE_ROOT/resolv.conf" /etc/resolv.conf
+    mount --bind "$PRACTICE_DISPOSABLE_ROOT/resolv.conf" "$resolver_target"
+    cmp -s "$PRACTICE_DISPOSABLE_ROOT/resolv.conf" /etc/resolv.conf
     [[ "$(ip -o link show | wc -l)" -eq 1 ]]
     [[ -z "$(ip -4 route show default)" && -z "$(ip -6 route show default)" ]]
     # Kernel proof, independent of app-level mocks. TEST-NET addresses never

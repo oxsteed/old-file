@@ -5,6 +5,7 @@ const bcrypt = require('bcrypt');
 const pool = require('../db');
 const { encrypt, decrypt } = require('../utils/encryption');
 const { userContactColumns } = require('../security/contactFields');
+const { finishUserContactSuccessorWrite } = require('../security/userContactSuccessor');
 const { withPracticeSystemContext, withPracticeWorld } = require('../practice/worldContext');
 const { seedPracticeWorld } = require('../practice/worldSeed');
 
@@ -271,6 +272,10 @@ async function createPracticeUser(client, { worldId, persona, profile }) {
   );
   const user = rows[0];
   if (!user) throw new Error('Practice identity could not be created');
+  // The outer world transaction owns rollback for both canonical and staged
+  // successor writes. The current source-off helper performs no sidecar write
+  // and refuses if future activation occurs without reviewed completion.
+  await finishUserContactSuccessorWrite(client, contact, user.user_id);
   await client.query(
     `INSERT INTO practice_world_personas (practice_world_id, persona, user_id)
      VALUES ($1, $2, $3)`,

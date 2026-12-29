@@ -199,3 +199,34 @@ or local TLS handoff/browser runner. It must not be treated as the mounted
 browser or physical cleanup gate. The fixture provisioner above remains
 required for those independently. Native CI and browser acceptance were not
 run in this source-only checkpoint; no workflow dispatch, push or merge.
+
+### Draft PR #1611 first hosted CI repair
+
+The first native job (run 52502019156, job 162426048477) failed **before
+PostgreSQL started** because Ubuntu's /etc/resolv.conf symlink pointed into
+/run, which the isolated wrapper had deliberately hidden. The repaired wrapper
+resolves the existing resolver target before mounting private /run, recreates
+only that precise target inside the private tmpfs if applicable, binds the
+isolated DNS file to it, and verifies /etc/resolv.conf matches. The original
+network namespace, no-default-route, kernel deny probe and privilege-drop
+requirements remain mandatory. A dangling or unexpected target still fails
+closed. This Linux repair needs hosted CI verification; no native acceptance
+has passed yet.
+
+Ordinary draft CI (run 52502019065) reported seven failing suites: practice's
+private system routes lacked a visibility disposition, root slug was not
+reserved, encrypted/hashed registry totals had advanced, the new world seed
+writer and contact readers were absent from the exact lexical inventories.
+The /practice session/handoff/home/reset/inbox namespace is now explicitly
+never hideable (the opt-in /settings/practice page remains registered); practice
+is reserved against profile slug claims. Exact registry protection assertions
+account for five new encrypted fields and one hashed handoff token, with the
+plaintext debt baseline unchanged. The world creation transaction uses the
+canonical contact writer and the same source-off successor finish fence; logical
+writer coverage is now 21/22, not activated. The exact source and contact-reader
+inventories record the reviewed new callsites, including the fact that the
+handoff copies no contact data. All seven failed suites were reproduced and
+passed locally (107/107), plus practiceSandbox.test.js (14/14), pure/PGlite
+boundary suite (10/10) and mocked egress suite (12/12, zero intercepted
+outbound attempts). These remain synthetic checks; native, mounted browser and
+physical cleanup still require independent proof before any merge/activation.
