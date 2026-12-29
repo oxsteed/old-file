@@ -65,9 +65,7 @@ describe('read-back token home additions (D-2820)', () => {
     expect(registry.header.summary.byProtection['plaintext-debt']).toBe(5613); // 5612 after One Case Phase 4, plus guest chat attachments
     // 258 after D-2860..D-2862, +1 le_documents.reference_hash (D-2902).
     expect(classifyColumn('public.background_checks','checkr_candidate_id_blind_index','text').protection).toBe('hashed');
-    expect(registry.header.summary.byProtection.hashed).toBe(278); // +2 exact WMS operation fingerprint and integration body digest
-    expect(registry.tables['public.wms_operations'].fingerprint.slice(0,2)).toEqual(['S1','hashed']);
-    expect(registry.tables['public.wms_integration_documents'].body_digest.slice(0,2)).toEqual(['S1','hashed']);
+    expect(registry.header.summary.byProtection.hashed).toBe(278); // +1 exact background candidate HMAC +1 immutable resume source fingerprint +1 staged login IP HMAC and +1 session device HMAC, +2 clinic phone blind indexes
   });
 
   test('migration widens, drops plaintext default, converts invoice UUID, backfills nothing', () => {

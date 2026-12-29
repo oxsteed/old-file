@@ -1,0 +1,114 @@
+'use strict';
+
+const logger = require('../utils/logger');
+const clinicService = require('../services/clinicService');
+
+function handle(res, promise, status = 200) {
+  return promise
+    .then((data) => res.status(status).json(data))
+    .catch((err) => {
+      if (err instanceof clinicService.ClinicError) {
+        return res.status(err.status).json({ error: err.message });
+      }
+      logger.error('Clinic request failed', { error: err.message });
+      return res.status(500).json({ error: 'Clinic request failed' });
+    });
+}
+
+function requireUser(req, res) {
+  if (!req.user?.id) {
+    res.status(401).json({ error: 'Authentication required' });
+    return null;
+  }
+  return req.user.id;
+}
+
+exports.createClinic = (req, res) => {
+  const userId = requireUser(req, res);
+  if (!userId) return;
+  return handle(res, clinicService.createClinic(userId, req.body || {}), 201);
+};
+
+exports.listMyClinics = (req, res) => {
+  const userId = requireUser(req, res);
+  if (!userId) return;
+  return handle(res, clinicService.listMyClinics(userId));
+};
+
+exports.addStaffMember = (req, res) => {
+  const userId = requireUser(req, res);
+  if (!userId) return;
+  return handle(res,
+    clinicService.addStaffMember(req.params.clinicId, userId, req.body || {}), 201);
+};
+
+exports.registerPatient = (req, res) => {
+  const userId = requireUser(req, res);
+  if (!userId) return;
+  return handle(res,
+    clinicService.registerPatient(req.params.clinicId, userId, req.body || {}), 201);
+};
+
+exports.getPatient = (req, res) => {
+  const userId = requireUser(req, res);
+  if (!userId) return;
+  return handle(res,
+    clinicService.getPatient(req.params.clinicId, userId, req.params.patientId));
+};
+
+exports.findPatientByPhone = (req, res) => {
+  const userId = requireUser(req, res);
+  if (!userId) return;
+  return handle(res, clinicService.findPatientByPhone(
+    req.params.clinicId, userId, req.query.phone));
+};
+
+exports.findPatientByCode = (req, res) => {
+  const userId = requireUser(req, res);
+  if (!userId) return;
+  return handle(res, clinicService.findPatientByCode(
+    req.params.clinicId, userId, req.query.code));
+};
+
+exports.listPatients = (req, res) => {
+  const userId = requireUser(req, res);
+  if (!userId) return;
+  return handle(res, clinicService.listPatients(req.params.clinicId, userId, {
+    limit: req.query.limit, offset: req.query.offset,
+  }));
+};
+
+exports.checkInVisit = (req, res) => {
+  const userId = requireUser(req, res);
+  if (!userId) return;
+  return handle(res,
+    clinicService.checkInVisit(req.params.clinicId, userId, req.body || {}), 201);
+};
+
+exports.listQueue = (req, res) => {
+  const userId = requireUser(req, res);
+  if (!userId) return;
+  return handle(res, clinicService.listQueue(
+    req.params.clinicId, userId, req.query.date || null));
+};
+
+exports.transitionVisit = (req, res) => {
+  const userId = requireUser(req, res);
+  if (!userId) return;
+  return handle(res, clinicService.transitionVisit(
+    req.params.clinicId, userId, req.params.visitId, req.body?.status));
+};
+
+exports.recordEncounter = (req, res) => {
+  const userId = requireUser(req, res);
+  if (!userId) return;
+  return handle(res, clinicService.recordEncounter(
+    req.params.clinicId, userId, req.params.visitId, req.body || {}));
+};
+
+exports.listPatientVisits = (req, res) => {
+  const userId = requireUser(req, res);
+  if (!userId) return;
+  return handle(res, clinicService.listPatientVisits(
+    req.params.clinicId, userId, req.params.patientId));
+};
