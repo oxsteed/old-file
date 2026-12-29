@@ -1372,7 +1372,7 @@
         "OXSTEED_BLIND_INDEX_KEY"
       ],
       "calls": {
-        "userContactColumns": 1
+        "userContactColumns": 2
       },
       "columns": [
         "email_blind_index",
@@ -2614,7 +2614,7 @@
         "OXSTEED_BLIND_INDEX_NEXT_KEY"
       ],
       "calls": {
-        "blindIndex": 3,
+        "blindIndex": 4,
         "userContactColumns": 1
       },
       "columns": [

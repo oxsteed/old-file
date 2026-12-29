@@ -1,0 +1,16 @@
+{
+  "status": "source-only",
+  "schema": "carrier-scorecard.sql",
+  "dependencies": ["scheduling.sql", "gate.sql", "operations.sql", "yard-staging.sql"],
+  "mount": false,
+  "entitlement": "dock_gate_grants.can_read_scorecard",
+  "routine": "dock_carrier_scorecard(uuid,text,uuid,uuid,date,date)",
+  "transaction": "REPEATABLE READ READ ONLY",
+  "cohort": "observed_arrival_utc",
+  "maximumDays": 31,
+  "maximumObservations": 2000,
+  "evidence": "staff_attested",
+  "nonMetrics": ["onTime", "noShow", "detention"],
+  "prohibits": ["individual identity", "raw arrival rows", "driver authentication", "booking-based presence inference", "stock or PO action", "payment", "external notifications"],
+  "activation": ["dedicated restricted read-only LOGIN and verified effective ACL", "approved live role and schema", "current application authorization", "safeguarded metric use and retention", "operator UX"]
+}
