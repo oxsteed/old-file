@@ -6,9 +6,10 @@ const { rejectImpersonated } = require('../middleware/rejectImpersonated');
 const { requireLogisticsCapability, requireCountryOnFile } = require('../middleware/requireLogisticsAccess');
 
 // Mounted under the authenticated Logistics router, using its existing capability.
-module.exports = function warehouseCustody(pool) {
+module.exports = function warehouseCustody(pool, guard) {
   const router = Router();
   router.use(rejectImpersonated,requireLogisticsCapability('warehouse.manage'),requireCountryOnFile());
+  if (guard) router.use(guard);
   const handle = (fn) => async (req,res,next) => {
     res.set('Cache-Control','private, no-store');
     try {
@@ -16,7 +17,7 @@ module.exports = function warehouseCustody(pool) {
       const data = await fn(pool,actor,req.params.custodyId,req.body,req.params);
       return res.status(data?.replay===false ? 201 : 200).json({ success:true,data });
     } catch (err) {
-      if (err.code==='42P01' || err.code==='42703') {
+      if (['42P01','42703','42883','42501','wms_pending'].includes(err.code)) {
         return res.status(503).json({ code:'wms_pending' });
       }
       return next(err);

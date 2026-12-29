@@ -74,7 +74,7 @@ before(async()=>{
     GRANT USAGE ON SCHEMA public TO wms_dispatch_fixture;
     GRANT SELECT ON ${[...readTables,...docs].join(',')},wms_dispatch_grants,wms_out_stock,wms_dispatch_candidates,wms_out_status,wms_next_pick TO wms_dispatch_fixture;
     GRANT INSERT ON ${[...appendTables,...docs].join(',')} TO wms_dispatch_fixture;
-    GRANT SELECT(id,country,deleted_at) ON users TO wms_dispatch_fixture;
+    GRANT SELECT(id,country,deleted_at,is_active) ON users TO wms_dispatch_fixture;
     GRANT SELECT(id,business_name,is_active,deleted_at) ON businesses TO wms_dispatch_fixture;
     GRANT SELECT(id,code,name,country,is_active,is_cold_storage) ON warehouses TO wms_dispatch_fixture;
     GRANT SELECT(id,business_id,name,is_active,deleted_at) ON business_products TO wms_dispatch_fixture;

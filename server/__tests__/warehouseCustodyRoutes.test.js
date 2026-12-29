@@ -7,6 +7,10 @@ jest.mock('../middleware/auth', () => ({
   ...jest.requireActual('../middleware/auth'),
   requireAuth: (req,res,next)=>req.user ? next() : res.sendStatus(401),
 }));
+// These mounted API tests exercise the real scopes with a synthetic pool.
+jest.mock('../services/warehouseRuntime',()=>({
+  createWarehouseRuntime:()=>({pool:require('../db'),guard:(_req,_res,next)=>next()}),
+}));
 const express = require('express');
 const request = require('supertest');
 const db = require('../db');

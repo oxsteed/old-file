@@ -1,5 +1,5 @@
 -- Minimal upstream tables for the disposable PostgreSQL harness only.
-CREATE TABLE users(id uuid PRIMARY KEY, country text, deleted_at timestamp);
+CREATE TABLE users(id uuid PRIMARY KEY, country text, deleted_at timestamp, is_active boolean NOT NULL DEFAULT true);
 CREATE TABLE businesses(id serial PRIMARY KEY,business_name text,is_active boolean DEFAULT true,deleted_at timestamp);
 CREATE TABLE warehouses(id serial PRIMARY KEY,code text,name text,country char(2),is_cold_storage boolean DEFAULT false,is_active boolean DEFAULT true);
 CREATE TABLE business_products(id uuid PRIMARY KEY,business_id integer REFERENCES businesses(id),
