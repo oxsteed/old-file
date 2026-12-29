@@ -4,7 +4,9 @@ import { useTranslation } from 'react-i18next';
 import { AlertTriangle, ArrowLeft, ClipboardList, Search, UserPlus, Users } from 'lucide-react';
 import PageShell from '../../components/PageShell';
 import {
+  addStaffMember,
   checkInVisit,
+  deactivateStaffMember,
   findPatientByCode,
   findPatientByPhone,
   getPatient,
@@ -12,9 +14,11 @@ import {
   listPatientVisits,
   listPatients,
   listQueue,
+  listStaff,
   recordEncounter,
   registerPatient,
   transitionVisit,
+  updatePatient,
 } from '../../api/clinic';
 import './ClinicWorkspace.css';
 
@@ -79,10 +83,25 @@ export default function ClinicWorkspacePage() {
   const [chartError, setChartError] = useState(null);
   const [savingEncounter, setSavingEncounter] = useState(false);
   const [encounterSaved, setEncounterSaved] = useState(false);
+  const [encounterDirty, setEncounterDirty] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [profileForm, setProfileForm] = useState(null);
+  const [savingProfile, setSavingProfile] = useState(false);
+
+  const [dupWarning, setDupWarning] = useState(null);
+  const [registerCheckin, setRegisterCheckin] = useState(true);
+  const [patientsHasMore, setPatientsHasMore] = useState(false);
+  const [loadingMorePatients, setLoadingMorePatients] = useState(false);
+
+  const [staff, setStaff] = useState(null);
+  const [staffError, setStaffError] = useState(null);
+  const [staffForm, setStaffForm] = useState({ identifier: '', role: 'receptionist' });
+  const [staffBusy, setStaffBusy] = useState(false);
 
   const role = clinic?.role || null;
   const canClinical = CLINICAL_ROLES.includes(role);
   const canFrontDesk = FRONT_DESK_ROLES.includes(role);
+  const canManageStaff = role === 'owner' || role === 'admin';
 
   useEffect(() => {
     let alive = true;
@@ -105,13 +124,48 @@ export default function ClinicWorkspacePage() {
 
   useEffect(() => { if (clinic) refreshQueue(); }, [clinic, refreshQueue]);
 
+  // A shared queue board cannot wait for a manual reload (review
+  // finding 15): poll while the workspace is open.
+  useEffect(() => {
+    if (!clinic) return undefined;
+    const timer = setInterval(refreshQueue, 30000);
+    return () => clearInterval(timer);
+  }, [clinic, refreshQueue]);
+
   const refreshPatients = useCallback(() => {
     listPatients(clinicId, { limit: 100 })
-      .then((rows) => { setPatients(rows || []); setPatientError(null); })
+      .then((rows) => {
+        setPatients(rows || []);
+        setPatientsHasMore((rows || []).length === 100);
+        setPatientError(null);
+      })
       .catch(() => setPatientError(t('clinic.loadError')));
   }, [clinicId, t]);
 
   useEffect(() => { if (clinic && tab === 'patients') refreshPatients(); }, [clinic, tab, refreshPatients]);
+
+  const loadMorePatients = async () => {
+    if (!patients) return;
+    setLoadingMorePatients(true);
+    try {
+      const rows = await listPatients(clinicId, { limit: 100, offset: patients.length });
+      setPatients([...patients, ...(rows || [])]);
+      setPatientsHasMore((rows || []).length === 100);
+    } catch {
+      setPatientError(t('clinic.loadError'));
+    } finally {
+      setLoadingMorePatients(false);
+    }
+  };
+
+  const refreshStaff = useCallback(() => {
+    listStaff(clinicId)
+      .then((rows) => { setStaff(rows || []); setStaffError(null); })
+      .catch(() => setStaffError(t('clinic.loadError')));
+  }, [clinicId, t]);
+
+  useEffect(() => { if (clinic && tab === 'staff' && canManageStaff) refreshStaff(); },
+    [clinic, tab, canManageStaff, refreshStaff]);
 
   const waitingCount = useMemo(
     () => (queue || []).filter((v) => v.status === 'waiting').length, [queue]);
@@ -153,9 +207,15 @@ export default function ClinicWorkspacePage() {
     }
   };
 
-  const selectVisit = (visit) => {
+  const selectVisit = (visit, force = false) => {
+    // Unsaved encounter edits are never discarded silently (review
+    // finding 16).
+    if (!force && encounterDirty && visit?.id !== activeVisit?.id) {
+      if (!window.confirm(t('clinic.chart.unsavedWarning'))) return;
+    }
     setActiveVisit(visit);
     setEncounterSaved(false);
+    setEncounterDirty(false);
     if (!visit) { setEncounter(null); return; }
     setEncounter({
       chiefComplaint: visit.chiefComplaint || '',
@@ -164,6 +224,20 @@ export default function ClinicWorkspacePage() {
       treatmentNotes: visit.treatmentNotes || '',
       vitals: Object.fromEntries(VITAL_KEYS.map((k) => [k, visit.vitals?.[k] ?? ''])),
     });
+  };
+
+  const goTab = (next) => {
+    if (next !== tab && tab === 'chart' && encounterDirty) {
+      if (!window.confirm(t('clinic.chart.unsavedWarning'))) return;
+      setEncounterDirty(false);
+    }
+    setTab(next);
+  };
+
+  const touchEncounter = (next) => {
+    setEncounter(next);
+    setEncounterDirty(true);
+    setEncounterSaved(false);
   };
 
   const saveEncounter = async () => {
@@ -185,6 +259,7 @@ export default function ClinicWorkspacePage() {
       setActiveVisit(updated);
       setChartVisits((rows) => (rows || []).map((v) => (v.id === updated.id ? updated : v)));
       setEncounterSaved(true);
+      setEncounterDirty(false);
       refreshQueue();
     } catch (err) {
       setChartError(err?.response?.data?.error || t('clinic.loadError'));
@@ -245,12 +320,121 @@ export default function ClinicWorkspacePage() {
       const patient = await registerPatient(clinicId, payload);
       setPatientForm(emptyPatientForm());
       setShowRegister(false);
+      setDupWarning(null);
       refreshPatients();
-      openChart(patient.id);
+      // One motion for a walk-in (review finding 17): register and
+      // check in together, landing on the queue with the token issued.
+      if (registerCheckin) {
+        const visit = await checkInVisit(clinicId, {
+          patientId: patient.id, visitType: 'walk_in',
+        });
+        setLastToken(visit.queueToken);
+        refreshQueue();
+        goTab('queue');
+      } else {
+        openChart(patient.id);
+      }
     } catch (err) {
       setPatientError(err?.response?.data?.error || t('clinic.loadError'));
     } finally {
       setRegistering(false);
+    }
+  };
+
+  // Warn before a duplicate chart is created (review finding 19): the
+  // moment the phone is typed is the cheapest moment to catch it.
+  const checkDuplicatePhone = async () => {
+    const phone = patientForm.phone.trim();
+    if (!phone) { setDupWarning(null); return; }
+    try {
+      const rows = await findPatientByPhone(clinicId, phone);
+      setDupWarning(rows && rows.length ? rows : null);
+    } catch {
+      setDupWarning(null);
+    }
+  };
+
+  const openProfileEditor = () => {
+    if (!chartPatient) return;
+    setProfileForm({
+      firstName: chartPatient.firstName || '',
+      lastName: chartPatient.lastName || '',
+      phone: chartPatient.phone || '',
+      secondaryPhone: chartPatient.secondaryPhone || '',
+      address: chartPatient.address || '',
+      emergencyContactName: chartPatient.emergencyContactName || '',
+      emergencyContactPhone: chartPatient.emergencyContactPhone || '',
+      allergies: chartPatient.allergies || '',
+      chronicConditions: chartPatient.chronicConditions || '',
+      notes: chartPatient.notes || '',
+      sex: chartPatient.sex || 'unknown',
+      dateOfBirth: chartPatient.dateOfBirth || '',
+      ageYears: chartPatient.ageYears ?? '',
+      bloodType: chartPatient.bloodType || '',
+    });
+    setProfileOpen(true);
+  };
+
+  const saveProfile = async (event) => {
+    event.preventDefault();
+    if (!chartPatient || !profileForm) return;
+    setSavingProfile(true);
+    setChartError(null);
+    try {
+      const payload = {};
+      if (canFrontDesk) {
+        for (const key of ['firstName', 'lastName', 'phone', 'secondaryPhone',
+          'address', 'emergencyContactName', 'emergencyContactPhone',
+          'sex', 'dateOfBirth', 'bloodType']) {
+          payload[key] = profileForm[key] === '' ? null : profileForm[key];
+        }
+        payload.ageYears = profileForm.ageYears === '' ? null : Number(profileForm.ageYears);
+      }
+      if (canClinical) {
+        for (const key of ['allergies', 'chronicConditions', 'notes']) {
+          payload[key] = profileForm[key] === '' ? null : profileForm[key];
+        }
+      }
+      const updated = await updatePatient(clinicId, chartPatient.id, payload);
+      setChartPatient(updated);
+      setProfileOpen(false);
+    } catch (err) {
+      setChartError(err?.response?.data?.error || t('clinic.loadError'));
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
+  const submitStaffAdd = async (event) => {
+    event.preventDefault();
+    const identifier = staffForm.identifier.trim();
+    if (!identifier) return;
+    setStaffBusy(true);
+    setStaffError(null);
+    try {
+      await addStaffMember(clinicId, {
+        ...(identifier.includes('@') ? { email: identifier } : { userId: identifier }),
+        role: staffForm.role,
+      });
+      setStaffForm({ identifier: '', role: 'receptionist' });
+      refreshStaff();
+    } catch (err) {
+      setStaffError(err?.response?.data?.error || t('clinic.loadError'));
+    } finally {
+      setStaffBusy(false);
+    }
+  };
+
+  const doDeactivateStaff = async (member) => {
+    setStaffBusy(true);
+    setStaffError(null);
+    try {
+      await deactivateStaffMember(clinicId, member.userId);
+      refreshStaff();
+    } catch (err) {
+      setStaffError(err?.response?.data?.error || t('clinic.loadError'));
+    } finally {
+      setStaffBusy(false);
     }
   };
 
@@ -318,20 +502,25 @@ export default function ClinicWorkspacePage() {
         </div>
 
         <nav className="clinic-tabs" aria-label={t('clinic.tabs.label')}>
-          <button type="button" className={tab === 'queue' ? 'is-active' : ''} onClick={() => setTab('queue')}>
+          <button type="button" className={tab === 'queue' ? 'is-active' : ''} onClick={() => goTab('queue')}>
             <ClipboardList size={16} aria-hidden /> {t('clinic.tabs.queue')}
           </button>
-          <button type="button" className={tab === 'patients' ? 'is-active' : ''} onClick={() => setTab('patients')}>
+          <button type="button" className={tab === 'patients' ? 'is-active' : ''} onClick={() => goTab('patients')}>
             <Users size={16} aria-hidden /> {t('clinic.tabs.patients')}
           </button>
           <button
             type="button"
             className={tab === 'chart' ? 'is-active' : ''}
-            onClick={() => setTab('chart')}
+            onClick={() => goTab('chart')}
             disabled={!chartPatient}
           >
             {t('clinic.tabs.chart')}
           </button>
+          {canManageStaff ? (
+            <button type="button" className={tab === 'staff' ? 'is-active' : ''} onClick={() => goTab('staff')}>
+              {t('clinic.tabs.staff')}
+            </button>
+          ) : null}
         </nav>
 
         {tab === 'queue' && (
@@ -377,7 +566,7 @@ export default function ClinicWorkspacePage() {
                           <button
                             type="button"
                             className="clinic-link"
-                            onClick={() => { setCheckinOpen(false); setTab('patients'); setShowRegister(true); }}
+                            onClick={() => { setCheckinOpen(false); goTab('patients'); setShowRegister(true); }}
                           >
                             {t('clinic.checkin.registerNew')}
                           </button>
@@ -464,6 +653,11 @@ export default function ClinicWorkspacePage() {
                         {t(`clinic.visitTypes.${visit.visitType}`)} · {timeLabel(visit.checkedInAt)}
                       </span>
                     </span>
+                    {visit.visitType === 'emergency' ? (
+                      <span className="clinic-chip clinic-chip--alert">
+                        {t('clinic.visitTypes.emergency')}
+                      </span>
+                    ) : null}
                     <span className={`clinic-chip clinic-chip--${visit.status}`}>
                       {t(`clinic.statuses.${visit.status}`)}
                     </span>
@@ -568,6 +762,7 @@ export default function ClinicWorkspacePage() {
                   <label>
                     <span>{t('clinic.patient.phone')}</span>
                     <input value={patientForm.phone} inputMode="tel" placeholder="+509"
+                      onBlur={checkDuplicatePhone}
                       onChange={(e) => setPatientForm({ ...patientForm, phone: e.target.value })} />
                   </label>
                   <label>
@@ -635,6 +830,20 @@ export default function ClinicWorkspacePage() {
                       onChange={(e) => setPatientForm({ ...patientForm, notes: e.target.value })} />
                   </label>
                 </div>
+                {dupWarning ? (
+                  <p className="clinic-alert" role="alert">
+                    {t('clinic.patients.duplicateWarning')}{' '}
+                    {dupWarning.map((p) => `${p.firstName} ${p.lastName} (${p.patientCode})`).join(', ')}
+                  </p>
+                ) : null}
+                <label className="clinic-check">
+                  <input
+                    type="checkbox"
+                    checked={registerCheckin}
+                    onChange={(e) => setRegisterCheckin(e.target.checked)}
+                  />
+                  <span>{t('clinic.patients.registerAndCheckin')}</span>
+                </label>
                 <div className="clinic-form__actions">
                   <button type="submit" className="clinic-btn clinic-btn--primary" disabled={registering}>
                     {t('clinic.patients.registerButton')}
@@ -669,6 +878,18 @@ export default function ClinicWorkspacePage() {
                 ))}
               </ul>
             )}
+            {patients && patientsHasMore ? (
+              <div className="clinic-actions">
+                <button
+                  type="button"
+                  className="clinic-btn"
+                  onClick={loadMorePatients}
+                  disabled={loadingMorePatients}
+                >
+                  {t('clinic.patients.loadMore')}
+                </button>
+              </div>
+            ) : null}
           </section>
         )}
 
@@ -696,7 +917,106 @@ export default function ClinicWorkspacePage() {
                       <AlertTriangle size={14} aria-hidden /> {t('clinic.chart.allergies')}: {chartPatient.allergies}
                     </span>
                   ) : null}
+                  {canFrontDesk || canClinical ? (
+                    <button type="button" className="clinic-btn" onClick={openProfileEditor}>
+                      {t('clinic.chart.editProfile')}
+                    </button>
+                  ) : null}
                 </header>
+                {profileOpen && profileForm ? (
+                  <form className="clinic-form" onSubmit={saveProfile}>
+                    <h3>{t('clinic.chart.profileTitle')}</h3>
+                    <div className="clinic-form__grid">
+                      <label>
+                        <span>{t('clinic.patient.firstName')}</span>
+                        <input required disabled={!canFrontDesk} value={profileForm.firstName}
+                          onChange={(e) => setProfileForm({ ...profileForm, firstName: e.target.value })} />
+                      </label>
+                      <label>
+                        <span>{t('clinic.patient.lastName')}</span>
+                        <input required disabled={!canFrontDesk} value={profileForm.lastName}
+                          onChange={(e) => setProfileForm({ ...profileForm, lastName: e.target.value })} />
+                      </label>
+                      <label>
+                        <span>{t('clinic.patient.phone')}</span>
+                        <input disabled={!canFrontDesk} value={profileForm.phone} inputMode="tel" placeholder="+509"
+                          onChange={(e) => setProfileForm({ ...profileForm, phone: e.target.value })} />
+                      </label>
+                      <label>
+                        <span>{t('clinic.patient.secondaryPhone')}</span>
+                        <input disabled={!canFrontDesk} value={profileForm.secondaryPhone} inputMode="tel" placeholder="+509"
+                          onChange={(e) => setProfileForm({ ...profileForm, secondaryPhone: e.target.value })} />
+                      </label>
+                      <label>
+                        <span>{t('clinic.patient.sex')}</span>
+                        <select disabled={!canFrontDesk} value={profileForm.sex}
+                          onChange={(e) => setProfileForm({ ...profileForm, sex: e.target.value })}>
+                          {['unknown', 'female', 'male', 'other'].map((s) => (
+                            <option key={s} value={s}>{t(`clinic.sex.${s}`)}</option>
+                          ))}
+                        </select>
+                      </label>
+                      <label>
+                        <span>{t('clinic.patient.dateOfBirth')}</span>
+                        <input type="date" disabled={!canFrontDesk} value={profileForm.dateOfBirth}
+                          onChange={(e) => setProfileForm({ ...profileForm, dateOfBirth: e.target.value })} />
+                      </label>
+                      <label>
+                        <span>{t('clinic.patient.ageYears')}</span>
+                        <input type="number" min="0" max="130" disabled={!canFrontDesk} value={profileForm.ageYears}
+                          onChange={(e) => setProfileForm({ ...profileForm, ageYears: e.target.value })} />
+                      </label>
+                      <label>
+                        <span>{t('clinic.patient.bloodType')}</span>
+                        <select disabled={!canFrontDesk} value={profileForm.bloodType}
+                          onChange={(e) => setProfileForm({ ...profileForm, bloodType: e.target.value })}>
+                          <option value="">{t('clinic.patient.bloodTypeUnknown')}</option>
+                          {['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].map((b) => (
+                            <option key={b} value={b}>{b}</option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="clinic-form__wide">
+                        <span>{t('clinic.patient.address')}</span>
+                        <input disabled={!canFrontDesk} value={profileForm.address}
+                          onChange={(e) => setProfileForm({ ...profileForm, address: e.target.value })} />
+                      </label>
+                      <label className="clinic-form__wide">
+                        <span>{t('clinic.patient.allergies')}</span>
+                        <input disabled={!canClinical} value={profileForm.allergies}
+                          onChange={(e) => setProfileForm({ ...profileForm, allergies: e.target.value })} />
+                      </label>
+                      <label className="clinic-form__wide">
+                        <span>{t('clinic.patient.chronicConditions')}</span>
+                        <input disabled={!canClinical} value={profileForm.chronicConditions}
+                          onChange={(e) => setProfileForm({ ...profileForm, chronicConditions: e.target.value })} />
+                      </label>
+                      <label>
+                        <span>{t('clinic.patient.emergencyContactName')}</span>
+                        <input disabled={!canFrontDesk} value={profileForm.emergencyContactName}
+                          onChange={(e) => setProfileForm({ ...profileForm, emergencyContactName: e.target.value })} />
+                      </label>
+                      <label>
+                        <span>{t('clinic.patient.emergencyContactPhone')}</span>
+                        <input disabled={!canFrontDesk} value={profileForm.emergencyContactPhone} inputMode="tel" placeholder="+509"
+                          onChange={(e) => setProfileForm({ ...profileForm, emergencyContactPhone: e.target.value })} />
+                      </label>
+                      <label className="clinic-form__wide">
+                        <span>{t('clinic.patient.notes')}</span>
+                        <input disabled={!canClinical} value={profileForm.notes}
+                          onChange={(e) => setProfileForm({ ...profileForm, notes: e.target.value })} />
+                      </label>
+                    </div>
+                    <div className="clinic-form__actions">
+                      <button type="submit" className="clinic-btn clinic-btn--primary" disabled={savingProfile}>
+                        {t('clinic.chart.saveProfile')}
+                      </button>
+                      <button type="button" className="clinic-btn clinic-btn--quiet" onClick={() => setProfileOpen(false)}>
+                        {t('clinic.cancel')}
+                      </button>
+                    </div>
+                  </form>
+                ) : null}
                 {chartPatient.chronicConditions ? (
                   <p className="clinic-chart__fact">
                     <strong>{t('clinic.patient.chronicConditions')}:</strong> {chartPatient.chronicConditions}
@@ -771,7 +1091,7 @@ export default function ClinicWorkspacePage() {
                                       step="any"
                                       value={encounter.vitals[key]}
                                       disabled={!canClinical}
-                                      onChange={(e) => setEncounter({
+                                      onChange={(e) => touchEncounter({
                                         ...encounter,
                                         vitals: { ...encounter.vitals, [key]: e.target.value },
                                       })}
@@ -785,7 +1105,7 @@ export default function ClinicWorkspacePage() {
                               <input
                                 value={encounter.chiefComplaint}
                                 disabled={!canClinical}
-                                onChange={(e) => setEncounter({ ...encounter, chiefComplaint: e.target.value })}
+                                onChange={(e) => touchEncounter({ ...encounter, chiefComplaint: e.target.value })}
                               />
                             </label>
                             <label>
@@ -793,7 +1113,7 @@ export default function ClinicWorkspacePage() {
                               <input
                                 value={encounter.diagnosis}
                                 disabled={!canClinical}
-                                onChange={(e) => setEncounter({ ...encounter, diagnosis: e.target.value })}
+                                onChange={(e) => touchEncounter({ ...encounter, diagnosis: e.target.value })}
                               />
                             </label>
                             <label>
@@ -802,7 +1122,7 @@ export default function ClinicWorkspacePage() {
                                 rows={3}
                                 value={encounter.diagnosisNotes}
                                 disabled={!canClinical}
-                                onChange={(e) => setEncounter({ ...encounter, diagnosisNotes: e.target.value })}
+                                onChange={(e) => touchEncounter({ ...encounter, diagnosisNotes: e.target.value })}
                               />
                             </label>
                             <label>
@@ -811,7 +1131,7 @@ export default function ClinicWorkspacePage() {
                                 rows={3}
                                 value={encounter.treatmentNotes}
                                 disabled={!canClinical}
-                                onChange={(e) => setEncounter({ ...encounter, treatmentNotes: e.target.value })}
+                                onChange={(e) => touchEncounter({ ...encounter, treatmentNotes: e.target.value })}
                               />
                             </label>
                             {canClinical && activeVisit.status !== 'completed'
@@ -835,6 +1155,76 @@ export default function ClinicWorkspacePage() {
                   </div>
                 </div>
               </>
+            )}
+          </section>
+        )}
+
+        {tab === 'staff' && canManageStaff && (
+          <section aria-label={t('clinic.tabs.staff')}>
+            {staffError ? <p className="clinic-alert" role="alert">{staffError}</p> : null}
+            <form className="clinic-form" onSubmit={submitStaffAdd}>
+              <h3>{t('clinic.staff.addTitle')}</h3>
+              <div className="clinic-form__grid">
+                <label>
+                  <span>{t('clinic.staff.identifier')}</span>
+                  <input
+                    value={staffForm.identifier}
+                    onChange={(e) => setStaffForm({ ...staffForm, identifier: e.target.value })}
+                    placeholder={t('clinic.staff.identifierPlaceholder')}
+                    autoComplete="off"
+                  />
+                </label>
+                <label>
+                  <span>{t('clinic.staff.role')}</span>
+                  <select
+                    value={staffForm.role}
+                    onChange={(e) => setStaffForm({ ...staffForm, role: e.target.value })}
+                  >
+                    {['admin', 'clinician', 'nurse', 'receptionist', 'pharmacist', 'cashier', 'lab']
+                      .filter((r) => r !== 'admin' || role === 'owner')
+                      .map((r) => (
+                        <option key={r} value={r}>{t(`clinic.roles.${r}`)}</option>
+                      ))}
+                  </select>
+                </label>
+              </div>
+              <div className="clinic-form__actions">
+                <button type="submit" className="clinic-btn clinic-btn--primary" disabled={staffBusy}>
+                  {t('clinic.staff.addButton')}
+                </button>
+              </div>
+            </form>
+            {staff === null ? (
+              <p className="clinic-muted">{t('clinic.loading')}</p>
+            ) : staff.length === 0 ? (
+              <p className="clinic-empty">{t('clinic.staff.empty')}</p>
+            ) : (
+              <ul className="clinic-rows">
+                {staff.map((member) => (
+                  <li key={member.userId} className="clinic-row">
+                    <span className="clinic-row__main">
+                      <strong>
+                        {[member.firstName, member.lastName].filter(Boolean).join(' ') || member.userId}
+                      </strong>
+                      <span className="clinic-muted">{member.userId}</span>
+                    </span>
+                    <span className="clinic-chip">{t(`clinic.roles.${member.role}`)}</span>
+                    {!member.isActive ? (
+                      <span className="clinic-chip clinic-chip--cancelled">{t('clinic.staff.inactive')}</span>
+                    ) : null}
+                    {member.isActive && member.role !== 'owner' ? (
+                      <button
+                        type="button"
+                        className="clinic-btn clinic-btn--quiet"
+                        disabled={staffBusy}
+                        onClick={() => doDeactivateStaff(member)}
+                      >
+                        {t('clinic.staff.deactivate')}
+                      </button>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
             )}
           </section>
         )}

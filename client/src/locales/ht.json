@@ -60618,7 +60618,8 @@
       "label": "Seksyon klinik la",
       "queue": "Liy atant",
       "patients": "Pasyan",
-      "chart": "Dosye pasyan"
+      "chart": "Dosye pasyan",
+      "staff": "Ekip"
     },
     "queue": {
       "waitingCount": "k ap tann",
@@ -60660,7 +60661,10 @@
       "registerButton": "Anrejistre pasyan",
       "registerTitle": "Nouvo pasyan",
       "empty": "Nou pa jwenn pasyan.",
-      "openChart": "Ouvri dosye a"
+      "openChart": "Ouvri dosye a",
+      "registerAndCheckin": "Anrejistre l rive menm lè a (san randevou)",
+      "duplicateWarning": "Telefòn sa a gen yon dosye deja:",
+      "loadMore": "Chaje plis"
     },
     "patient": {
       "firstName": "Non",
@@ -60697,7 +60701,11 @@
       "diagnosisNotes": "Nòt sou dyagnostik la",
       "treatmentNotes": "Tretman ak plan",
       "save": "Anrejistre konsiltasyon an",
-      "saved": "Li anrejistre."
+      "saved": "Li anrejistre.",
+      "editProfile": "Modifye dosye a",
+      "profileTitle": "Pwofil pasyan an",
+      "saveProfile": "Anrejistre pwofil la",
+      "unsavedWarning": "Ou gen nòt konsiltasyon ou poko anrejistre. Ou vle kite san w pa anrejistre?"
     },
     "vitals": {
       "title": "Siy vital yo",
@@ -60710,6 +60718,16 @@
       "weightKg": "Pwa (kg)",
       "heightCm": "Wotè (cm)",
       "glucoseMgDl": "Sik nan san (mg/dL)"
+    },
+    "staff": {
+      "addTitle": "Ajoute yon moun nan ekip la",
+      "identifier": "Imèl oswa idantifyan OxSteed",
+      "identifierPlaceholder": "non@egzanp.com",
+      "role": "Wòl",
+      "addButton": "Ajoute",
+      "deactivate": "Dezaktive",
+      "inactive": "Pa aktif",
+      "empty": "Poko gen moun nan ekip la."
     }
   }
 }

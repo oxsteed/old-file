@@ -61,6 +61,10 @@ export default {
       Object.assign(window.__visit, body, { vitals: body.vitals || window.__visit.vitals });
       return { data: structuredClone(window.__visit) };
     }
+    if (url === '/clinic/c1/patients/p2') {
+      for (const [k, v] of Object.entries(body)) if (v !== undefined) window.__patient[k] = v;
+      return { data: structuredClone(window.__patient) };
+    }
     throw new Error('unexpected PUT ' + url);
   },
 };`,
@@ -111,6 +115,13 @@ export default {
     await page.getByLabel(tr.chart.diagnosis, { exact: true }).fill('Malaria');
     await page.getByRole('button', { name: tr.chart.save, exact: true }).click();
     await page.getByText(tr.chart.saved, { exact: true }).waitFor();
+
+    // Profile correction: a clinician records a newly learned allergy on
+    // the standing profile, and the warning chip updates in place.
+    await page.getByRole('button', { name: tr.chart.editProfile, exact: true }).click();
+    await page.getByLabel(tr.patient.allergies, { exact: true }).fill('Penicillin, Sulfa');
+    await page.getByRole('button', { name: tr.chart.saveProfile, exact: true }).click();
+    await page.getByText('Sulfa', { exact: false }).waitFor();
 
     // Creole: the same workspace renders Haitian Creole labels.
     await page.evaluate(() => window.creole());

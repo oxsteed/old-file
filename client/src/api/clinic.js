@@ -19,6 +19,21 @@ export async function addStaffMember(clinicId, payload) {
   return data;
 }
 
+export async function listStaff(clinicId) {
+  const { data } = await api.get(`/clinic/${clinicId}/staff`);
+  return data;
+}
+
+export async function deactivateStaffMember(clinicId, userId) {
+  const { data } = await api.delete(`/clinic/${clinicId}/staff/${userId}`);
+  return data;
+}
+
+export async function updatePatient(clinicId, patientId, payload) {
+  const { data } = await api.put(`/clinic/${clinicId}/patients/${patientId}`, payload);
+  return data;
+}
+
 export async function registerPatient(clinicId, payload) {
   const { data } = await api.post(`/clinic/${clinicId}/patients`, payload);
   return data;

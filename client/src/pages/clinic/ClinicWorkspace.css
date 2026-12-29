@@ -389,6 +389,21 @@
   align-items: center;
 }
 
+.clinic-check {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.clinic-check input {
+  min-height: 0;
+  width: 20px;
+  height: 20px;
+}
+
 .clinic-vitals {
   border: 1px solid var(--app-border);
   border-radius: 10px;

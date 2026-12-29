@@ -60618,7 +60618,8 @@
       "label": "Secciones de la clínica",
       "queue": "Cola",
       "patients": "Pacientes",
-      "chart": "Expediente"
+      "chart": "Expediente",
+      "staff": "Personal"
     },
     "queue": {
       "waitingCount": "en espera",
@@ -60660,7 +60661,10 @@
       "registerButton": "Registrar paciente",
       "registerTitle": "Paciente nuevo",
       "empty": "No se encontraron pacientes.",
-      "openChart": "Abrir expediente"
+      "openChart": "Abrir expediente",
+      "registerAndCheckin": "Registrar la llegada de inmediato (sin cita)",
+      "duplicateWarning": "Este teléfono ya tiene un expediente:",
+      "loadMore": "Cargar más"
     },
     "patient": {
       "firstName": "Nombre",
@@ -60697,7 +60701,11 @@
       "diagnosisNotes": "Notas del diagnóstico",
       "treatmentNotes": "Tratamiento y plan",
       "save": "Guardar consulta",
-      "saved": "Guardado."
+      "saved": "Guardado.",
+      "editProfile": "Editar perfil",
+      "profileTitle": "Perfil del paciente",
+      "saveProfile": "Guardar perfil",
+      "unsavedWarning": "Tiene notas de consulta sin guardar. ¿Salir sin guardar?"
     },
     "vitals": {
       "title": "Signos vitales",
@@ -60710,6 +60718,16 @@
       "weightKg": "Peso (kg)",
       "heightCm": "Estatura (cm)",
       "glucoseMgDl": "Glucosa (mg/dL)"
+    },
+    "staff": {
+      "addTitle": "Agregar un miembro del personal",
+      "identifier": "Correo o ID de OxSteed",
+      "identifierPlaceholder": "nombre@ejemplo.com",
+      "role": "Rol",
+      "addButton": "Agregar",
+      "deactivate": "Desactivar",
+      "inactive": "Inactivo",
+      "empty": "Todavía no hay personal."
     }
   }
 }

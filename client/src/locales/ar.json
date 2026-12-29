@@ -60776,7 +60776,8 @@
       "label": "أقسام العيادة",
       "queue": "قائمة الانتظار",
       "patients": "المرضى",
-      "chart": "ملف المريض"
+      "chart": "ملف المريض",
+      "staff": "الفريق"
     },
     "queue": {
       "waitingCount": "في الانتظار",
@@ -60818,7 +60819,10 @@
       "registerButton": "تسجيل مريض",
       "registerTitle": "مريض جديد",
       "empty": "لم يتم العثور على مرضى.",
-      "openChart": "فتح الملف"
+      "openChart": "فتح الملف",
+      "registerAndCheckin": "تسجيل الوصول فورًا (بدون موعد)",
+      "duplicateWarning": "هذا الهاتف له ملف بالفعل:",
+      "loadMore": "تحميل المزيد"
     },
     "patient": {
       "firstName": "الاسم الأول",
@@ -60855,7 +60859,11 @@
       "diagnosisNotes": "ملاحظات التشخيص",
       "treatmentNotes": "العلاج والخطة",
       "save": "حفظ الاستشارة",
-      "saved": "تم الحفظ."
+      "saved": "تم الحفظ.",
+      "editProfile": "تعديل الملف",
+      "profileTitle": "ملف المريض",
+      "saveProfile": "حفظ الملف",
+      "unsavedWarning": "لديك ملاحظات استشارة غير محفوظة. المغادرة دون حفظ؟"
     },
     "vitals": {
       "title": "العلامات الحيوية",
@@ -60868,6 +60876,16 @@
       "weightKg": "الوزن (كغ)",
       "heightCm": "الطول (سم)",
       "glucoseMgDl": "السكر (mg/dL)"
+    },
+    "staff": {
+      "addTitle": "إضافة عضو إلى الفريق",
+      "identifier": "البريد الإلكتروني أو معرّف OxSteed",
+      "identifierPlaceholder": "name@example.com",
+      "role": "الدور",
+      "addButton": "إضافة",
+      "deactivate": "إلغاء التفعيل",
+      "inactive": "غير نشط",
+      "empty": "لا يوجد فريق بعد."
     }
   }
 }

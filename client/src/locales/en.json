@@ -60618,7 +60618,8 @@
       "label": "Clinic sections",
       "queue": "Queue",
       "patients": "Patients",
-      "chart": "Patient chart"
+      "chart": "Patient chart",
+      "staff": "Staff"
     },
     "queue": {
       "waitingCount": "waiting",
@@ -60660,7 +60661,10 @@
       "registerButton": "Register patient",
       "registerTitle": "New patient",
       "empty": "No patients found.",
-      "openChart": "Open chart"
+      "openChart": "Open chart",
+      "registerAndCheckin": "Check in right away (walk-in)",
+      "duplicateWarning": "This phone already has a chart:",
+      "loadMore": "Load more"
     },
     "patient": {
       "firstName": "First name",
@@ -60697,7 +60701,11 @@
       "diagnosisNotes": "Diagnosis notes",
       "treatmentNotes": "Treatment and plan",
       "save": "Save encounter",
-      "saved": "Saved."
+      "saved": "Saved.",
+      "editProfile": "Edit profile",
+      "profileTitle": "Patient profile",
+      "saveProfile": "Save profile",
+      "unsavedWarning": "You have unsaved encounter notes. Leave without saving?"
     },
     "vitals": {
       "title": "Vitals",
@@ -60710,6 +60718,16 @@
       "weightKg": "Weight (kg)",
       "heightCm": "Height (cm)",
       "glucoseMgDl": "Glucose (mg/dL)"
+    },
+    "staff": {
+      "addTitle": "Add a staff member",
+      "identifier": "Email or OxSteed user ID",
+      "identifierPlaceholder": "name@example.com",
+      "role": "Role",
+      "addButton": "Add staff member",
+      "deactivate": "Deactivate",
+      "inactive": "Inactive",
+      "empty": "No staff yet."
     }
   }
 }

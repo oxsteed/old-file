@@ -60618,7 +60618,8 @@
       "label": "Sections de la clinique",
       "queue": "File d'attente",
       "patients": "Patients",
-      "chart": "Dossier patient"
+      "chart": "Dossier patient",
+      "staff": "Personnel"
     },
     "queue": {
       "waitingCount": "en attente",
@@ -60660,7 +60661,10 @@
       "registerButton": "Inscrire un patient",
       "registerTitle": "Nouveau patient",
       "empty": "Aucun patient trouvé.",
-      "openChart": "Ouvrir le dossier"
+      "openChart": "Ouvrir le dossier",
+      "registerAndCheckin": "Enregistrer l'arrivée tout de suite (sans rendez-vous)",
+      "duplicateWarning": "Ce téléphone a déjà un dossier :",
+      "loadMore": "Charger plus"
     },
     "patient": {
       "firstName": "Prénom",
@@ -60697,7 +60701,11 @@
       "diagnosisNotes": "Notes de diagnostic",
       "treatmentNotes": "Traitement et conduite à tenir",
       "save": "Enregistrer la consultation",
-      "saved": "Enregistré."
+      "saved": "Enregistré.",
+      "editProfile": "Modifier le dossier",
+      "profileTitle": "Profil du patient",
+      "saveProfile": "Enregistrer le profil",
+      "unsavedWarning": "Vous avez des notes de consultation non enregistrées. Quitter sans enregistrer ?"
     },
     "vitals": {
       "title": "Signes vitaux",
@@ -60710,6 +60718,16 @@
       "weightKg": "Poids (kg)",
       "heightCm": "Taille (cm)",
       "glucoseMgDl": "Glycémie (mg/dL)"
+    },
+    "staff": {
+      "addTitle": "Ajouter un membre du personnel",
+      "identifier": "Courriel ou identifiant OxSteed",
+      "identifierPlaceholder": "nom@exemple.com",
+      "role": "Rôle",
+      "addButton": "Ajouter",
+      "deactivate": "Désactiver",
+      "inactive": "Inactif",
+      "empty": "Aucun membre du personnel."
     }
   }
 }
