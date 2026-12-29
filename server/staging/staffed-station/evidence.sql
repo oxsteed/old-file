@@ -28,6 +28,7 @@ CREATE TABLE staffed_station.warehouse_links (
   link_id uuid NOT NULL REFERENCES staffed_station.links,
   custody_id uuid NOT NULL,
   warehouse_id integer NOT NULL,
+  assigned_user_id uuid NOT NULL REFERENCES users,
   effective tstzrange NOT NULL,
   FOREIGN KEY (custody_id,warehouse_id) REFERENCES wms_custodies(id,warehouse_id),
   CHECK (NOT isempty(effective) AND lower_inc(effective) AND NOT upper_inc(effective)),
@@ -57,6 +58,14 @@ BEGIN
       IF NOT FOUND THEN RAISE EXCEPTION 'invalid location link'; END IF;
     END IF;
   ELSE
+    -- Take the upstream custody lock first, before any shared row locks.
+    -- An assignment is necessary evidence only. This never grants warehouse.manage.
+    IF public.wms_lock_scope(NEW.assigned_user_id,
+       (SELECT s.country_code::text FROM staffed_station.links site
+         JOIN credit_stations s ON s.id=site.station_id WHERE site.id=NEW.link_id),
+       NEW.custody_id) IS NOT TRUE THEN
+      RAISE EXCEPTION 'invalid warehouse assignment';
+    END IF;
     PERFORM 1 FROM staffed_station.links l
       JOIN wms_tenants t ON t.operator_business_id=l.business_id AND t.active
       JOIN wms_custodies c ON c.tenant_id=t.id AND c.active
@@ -83,6 +92,7 @@ CREATE TABLE staffed_station.bindings (
   link_id uuid NOT NULL REFERENCES staffed_station.links,
   device_id bigint NOT NULL REFERENCES restaurant_devices,
   source_device_id bigint NOT NULL REFERENCES restaurant_app_devices,
+  source_valid_until timestamptz NOT NULL,
   effective tstzrange NOT NULL,
   CHECK (NOT isempty(effective) AND lower_inc(effective) AND NOT upper_inc(effective)
     AND NOT upper_inf(effective) AND isfinite(lower(effective)) AND isfinite(upper(effective))),
@@ -90,6 +100,31 @@ CREATE TABLE staffed_station.bindings (
   EXCLUDE USING gist (device_id WITH =, effective WITH &&),
   EXCLUDE USING gist (source_device_id WITH =, effective WITH &&)
 );
+
+-- Keep pairing identity with the existing device registry. A reviewed
+-- binding can narrow the canonical app lease, never extend or refresh it.
+CREATE FUNCTION staffed_station.check_binding() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM 1 FROM staffed_station.links l
+    JOIN restaurant_locations loc ON loc.id=l.location_id AND loc.status='active'
+    JOIN food_restaurants r ON r.id=loc.restaurant_id AND r.business_id=l.business_id
+    JOIN restaurant_devices dev ON dev.restaurant_id=r.id AND dev.location_id=loc.id
+    JOIN restaurant_app_devices app ON app.id=dev.source_app_device_id
+      AND app.restaurant_id=r.id AND app.location_id=loc.id
+    WHERE l.id=NEW.link_id AND l.effective @> NEW.effective AND r.status='active'
+      AND dev.id=NEW.device_id AND dev.pairing_source='app_device'
+      AND dev.device_role='pos' AND dev.status='active'
+      AND app.id=NEW.source_device_id AND app.app_key='pos' AND app.status='paired'
+      AND isfinite(app.device_token_expires_at)
+      AND app.device_token_expires_at=NEW.source_valid_until
+      AND NEW.source_valid_until>clock_timestamp()
+      AND upper(NEW.effective)<=NEW.source_valid_until
+    FOR SHARE OF l,loc,r,dev,app;
+  IF NOT FOUND THEN RAISE EXCEPTION 'invalid device binding'; END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER verify_binding BEFORE INSERT ON staffed_station.bindings
+  FOR EACH ROW EXECUTE FUNCTION staffed_station.check_binding();
 
 CREATE TABLE staffed_station.duties (
   id uuid PRIMARY KEY,
@@ -167,6 +202,9 @@ CREATE TABLE staffed_station.observations (
   kind text NOT NULL CHECK (kind IN ('parcel','flagged_cash_out')),
   source_id uuid NOT NULL,
   source_status text NOT NULL,
+  -- Independent settlement proof has no accepted source in this batch.
+  -- Neither a completed status nor shift closure can mark an exception paid.
+  settlement_verified boolean NOT NULL DEFAULT false CHECK (NOT settlement_verified),
   pending_handoff text,
   PRIMARY KEY(request_id,kind,source_id)
 );

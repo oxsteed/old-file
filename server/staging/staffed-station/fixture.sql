@@ -8,7 +8,8 @@ CREATE TABLE le_facilities(id uuid PRIMARY KEY,town_id uuid,operator_id uuid,kin
 CREATE TABLE credit_stations(id uuid PRIMARY KEY,country_code char(2),owner_user_id uuid,status text);
 CREATE TABLE warehouses(id int PRIMARY KEY,country char(2),is_active boolean DEFAULT true);
 CREATE TABLE wms_tenants(id uuid PRIMARY KEY,operator_business_id int,active boolean DEFAULT true);
-CREATE TABLE wms_clients(id uuid PRIMARY KEY,tenant_id uuid,active boolean DEFAULT true);
+CREATE TABLE wms_clients(id uuid PRIMARY KEY,tenant_id uuid,active boolean DEFAULT true,business_id integer);
+CREATE TABLE wms_assignments(custody_id uuid,user_id uuid,PRIMARY KEY(custody_id,user_id));
 CREATE TABLE wms_custodies(id uuid PRIMARY KEY,tenant_id uuid,client_id uuid,warehouse_id int,
  active boolean DEFAULT true, UNIQUE(id,warehouse_id));
 CREATE TABLE food_restaurants(id bigint PRIMARY KEY,business_id bigint,status text);

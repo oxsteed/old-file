@@ -1,6 +1,6 @@
 'use strict';
 
-const {test,after}=require('node:test');
+const {test,before,after}=require('node:test');
 const assert=require('node:assert/strict');
 const {randomUUID:id}=require('node:crypto');
 const {Pool}=require('pg');
@@ -10,6 +10,16 @@ assert.ok(process.env.NODE_ENV==='test' && /^\/tmp\/oxsteed-staffed\.[a-zA-Z0-9]
 const pool=new Pool({host:socket,user:'synthetic',port:5432,database:'staffed_station_test',
   max:8,statement_timeout:5000,connectionTimeoutMillis:5000});
 after(()=>pool.end());
+before(async()=>{
+  const migration=require('node:fs').readFileSync(require('node:path').join(__dirname,
+    '../../migrations/20261229031100_wms_floor_flows.sql'),'utf8');
+  // Load only the exact production assignment check in this private cluster.
+  const start=migration.indexOf('CREATE FUNCTION wms_lock_scope(');
+  const end=migration.indexOf('CREATE FUNCTION wms_lock_variant(',start);
+  assert.ok(start>=0 && end>start);
+  await pool.query(migration.slice(start,end));
+  await pool.query('REVOKE ALL ON FUNCTION wms_lock_scope(uuid,text,uuid) FROM PUBLIC');
+});
 
 // Keep normal auth and platform bootstrap outside this fixture. The two
 // restaurant scope/permission readers themselves are unmodified.
@@ -52,7 +62,7 @@ async function fixture(){
     await q("INSERT INTO wms_custodies VALUES($1,$2,$3,$4,true)",custody,tenant,client,n);
     await q('INSERT INTO staffed_station.links VALUES($1,$2,$3,$4,$5,$6,$7,'+span+')',
       link,facility,business,owner,station,location,training);
-    await q('INSERT INTO staffed_station.bindings VALUES($1,$2,$3,$4,'+span+')',binding,link,device,app);
+    await q("INSERT INTO staffed_station.bindings VALUES($1,$2,$3,$4,now()+interval '2 hours',"+span+")",binding,link,device,app);
     async function worker(num,lead,role,copy){
       const who=id(),duty=id(),k=n+num,manager=n+lead;
       await q('INSERT INTO users(id) VALUES($1)',who);
@@ -69,6 +79,7 @@ async function fixture(){
         dutyId:duty,bindingId:binding,deviceId:String(device),sourceDeviceId:String(app)};
     }
     const lead=await worker(10,10,'manager',true);
+    await q('INSERT INTO wms_assignments VALUES($1,$2)',custody,lead.userId);
     const next=await worker(11,11,'manager',true);
     const clerk=await worker(12,10,'representative',true);
     const kitchen=await worker(13,10,'employee',false);
@@ -97,8 +108,8 @@ const count=async link=>Number((await sql('SELECT count(*) FROM staffed_station.
 
 test('S01: attach a warehouse without changing facility, legal entity or custody',async()=>{
   const f=await opened(),g=await fixture();
-  const attach=(site,source,period=range)=>sql('INSERT INTO staffed_station.warehouse_links VALUES($1,$2,$3,$4,'+period+')',
-    [id(),site.link,source.custody,source.n]);
+  const attach=(site,source,period=range)=>sql('INSERT INTO staffed_station.warehouse_links VALUES($1,$2,$3,$4,$5,'+period+')',
+    [id(),site.link,source.custody,source.n,source.lead.userId]);
   await assert.rejects(attach(f,g),/invalid warehouse link/);
   await assert.rejects(attach(f,f,"tstzrange(now(),now()+interval '1 day')"),/invalid warehouse link/);
   const results=await Promise.allSettled([attach(f,f),attach(f,f)]);
@@ -107,6 +118,19 @@ test('S01: attach a warehouse without changing facility, legal entity or custody
   const {rows:[row]}=await sql('SELECT l.facility_id,l.business_id,w.custody_id FROM staffed_station.links l JOIN staffed_station.warehouse_links w ON w.link_id=l.id WHERE l.id=$1',[f.link]);
   assert.deepEqual(row,{facility_id:f.facility,business_id:f.n,custody_id:f.custody});
   assert.equal(await count(f.link),1);
+});
+
+test('S01: real WMS scope denies unassigned, deactivated and wrong-country warehouse actors',async()=>{
+  const f=await fixture();
+  const attach=actor=>sql('INSERT INTO staffed_station.warehouse_links VALUES($1,$2,$3,$4,$5,'+range+')',
+    [id(),f.link,f.custody,f.n,actor.userId]);
+  await assert.rejects(attach(f.clerk),/invalid warehouse assignment/);
+  await sql('UPDATE users SET is_active=false WHERE id=$1',[f.lead.userId]);
+  await assert.rejects(attach(f.lead),/invalid warehouse assignment/);
+  await sql("UPDATE users SET is_active=true,country='US' WHERE id=$1",[f.lead.userId]);
+  await assert.rejects(attach(f.lead),/invalid warehouse assignment/);
+  await sql("UPDATE users SET country='HT' WHERE id=$1",[f.lead.userId]);
+  await attach(f.lead);
 });
 
 test('S01: strict owner/location binding, no overlaps, exact adjacent intervals retained',async()=>{
@@ -167,6 +191,8 @@ for (const [reason,stmt,key] of [
   ['device disabled',"UPDATE restaurant_devices SET status='disabled' WHERE id=$1",'device'],
   ['device no longer paired',"UPDATE restaurant_app_devices SET status='disabled' WHERE id=$1",'app'],
   ['device lease expired','UPDATE restaurant_app_devices SET device_token_expires_at=now() WHERE id=$1','app'],
+  ['lease replaced','UPDATE restaurant_app_devices SET device_token_expires_at=now()+interval \'1 day\' WHERE id=$1','app'],
+  ['registry reassigned','UPDATE restaurant_devices SET source_app_device_id=source_app_device_id+1 WHERE id=$1','device'],
 ]) test('S03/S06: deny active desk after '+reason,async()=>{
   const f=await opened();
   const keys={...f,member:f.n+12,module:f.n+5,actor:f.clerk.userId,supervisor:f.n+10,duty:f.clerk.dutyId};
@@ -310,6 +336,80 @@ test('S05: injected evidence failure rolls back opening and allows the same retr
   } finally {await sql('DROP TRIGGER fail_snapshot ON staffed_station.observations');}
   await act(f.lead,c);
   assert.equal((await observations(c.requestId)).length,4);
+});
+
+test('S05: digital completion or disappearance does not settle a flagged cash-out',async()=>{
+  const f=await opened();
+  const offer=command('offer',f.prev,{nextDutyId:f.next.dutyId});
+  await act(f.lead,offer);
+  await sql("UPDATE credit_station_transactions SET status='completed' WHERE station_id=$1",[f.station]);
+  await reject(act(f.next,command('accept',offer.requestId)),'inventory_changed');
+  const withdraw=command('withdraw',offer.requestId);
+  await act(f.lead,withdraw);
+  const again=command('offer',withdraw.requestId,{nextDutyId:f.next.dutyId});
+  await act(f.lead,again);
+  const accepted=command('accept',again.requestId);
+  await act(f.next,accepted);
+  await sql('DELETE FROM credit_station_transactions WHERE station_id=$1',[f.station]);
+  const close=command('close',accepted.requestId);
+  await act(f.next,close);
+  const {rows}=await sql(`SELECT source_id,source_status,settlement_verified
+    FROM staffed_station.observations JOIN staffed_station.events USING(request_id)
+    WHERE link_id=$1 AND kind='flagged_cash_out' ORDER BY seq`,[f.link]);
+  assert.equal(new Set(rows.map(row=>row.source_id)).size,1);
+  assert.deepEqual(rows.map(row=>row.source_status),['flagged','flagged','completed','completed','missing']);
+  assert.ok(rows.every(row=>row.settlement_verified===false));
+});
+
+test('S06: pairing must match this store, source and reviewed expiry window',async()=>{
+  const a=await fixture(),b=await fixture();
+  const bind=(registry,app)=>sql(`INSERT INTO staffed_station.bindings
+    SELECT $1,$2,$3,$4,device_token_expires_at,${range}
+    FROM restaurant_app_devices WHERE id=$4`,[id(),a.link,registry,app]);
+  await assert.rejects(bind(b.device,b.app),/invalid device binding/);
+  await assert.rejects(bind(a.device,b.app),/invalid device binding/);
+  await sql("UPDATE restaurant_app_devices SET device_token_expires_at=now()+interval '30 minutes' WHERE id=$1",[a.app]);
+  await assert.rejects(bind(a.device,a.app),/invalid device binding/);
+});
+
+test('S06: a failed print cannot be claimed twice through concurrent request IDs',async()=>{
+  const f=await opened();
+  const outcomes=await Promise.allSettled([act(f.clerk,copy(f)),act(f.clerk,copy(f))]);
+  assert.equal(outcomes.filter(r=>r.status==='fulfilled').length,1);
+  assert.equal(outcomes.find(r=>r.status==='rejected').reason.code,'stale');
+  assert.equal(await count(f.link),2);
+});
+
+test('S03: opening with a matching but noncurrent duty must fail',async()=>{
+  const f=await fixture();
+  // Historical and future duties can coexist in the schedule. Neither can
+  // become live by matching the same user's current device and time entry.
+  const {rows:[duty]}=await sql(`INSERT INTO staffed_station.duties
+    SELECT gen_random_uuid(),link_id,binding_id,membership_id,membership_version,
+      assignment_id,user_id,punch_id,lead_punch_id,completion_id,can_lead,can_request_copy,
+      tstzrange(now()+interval '75 minutes',now()+interval '90 minutes')
+    FROM staffed_station.duties WHERE id=$1 RETURNING id`,[f.lead.dutyId]);
+  await reject(act({...f.lead,dutyId:duty.id},command('open')));
+  assert.equal(await count(f.link),0);
+});
+
+test('S05: wrong-site and revoked incoming leads cannot take over',async()=>{
+  const f=await opened(),b=await fixture();
+  await reject(act(f.lead,command('offer',f.prev,{nextDutyId:b.lead.dutyId})));
+  const c=command('offer',f.prev,{nextDutyId:f.next.dutyId});
+  await act(f.lead,c);
+  await sql('INSERT INTO staffed_station.revocations(duty_id) VALUES($1)',[f.next.dutyId]);
+  await reject(act(f.next,command('accept',c.requestId)));
+  assert.equal(await count(f.link),2);
+});
+
+test('Outside the isolated test profile the adapter fails before checkout',async()=>{
+  const f=await fixture();
+  const previous=process.env.NODE_ENV;
+  process.env.NODE_ENV='development';
+  try {
+    await reject(record({connect(){throw Error('must not connect')}},f.lead,command('open')));
+  } finally {process.env.NODE_ENV=previous;}
 });
 
 test('No staged data access for an unrelated PostgreSQL role',async()=>{

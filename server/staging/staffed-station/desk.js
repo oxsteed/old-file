@@ -73,6 +73,7 @@ const staffSql = `
     AND rd.pairing_source='app_device' AND rd.source_app_device_id=b.source_device_id
  JOIN restaurant_app_devices a ON a.id=rd.source_app_device_id AND a.location_id=loc.id
     AND a.restaurant_id=r.id AND a.status='paired' AND a.app_key='pos'
+    AND a.device_token_expires_at=b.source_valid_until
  WHERE l.id=$1 AND d.id=$2 AND l.business_id=$3
    AND u.id<>l.owner_id AND m.status='active' AND biz.is_active AND biz.deleted_at IS NULL
    AND f.status='open' AND NOT f.emergency_mode AND o.status='active' AND o.credential_status='verified'
@@ -108,7 +109,7 @@ async function resolve(db,actor,dutyId) {
   return x;
 }
 
-async function snapshot(db,station) {
+async function snapshot(db,station,linkId) {
   // A local snapshot, never authority to collect, transfer or clear a parcel.
   // The two sector queries use actual primary keys and hold their matched rows.
   const {rows:parcels}=await db.query(`
@@ -119,11 +120,24 @@ async function snapshot(db,station) {
         OR ((origin_station_id=$1 OR dest_station_id=$1) AND
             (status='exception' OR pending_handoff IS NOT NULL))
      ORDER BY id FOR SHARE`,[station]);
+  // The desk never adjudicates a payout. Retain previously flagged IDs
+  // across closes. Missing or changed upstream evidence stays visible.
   const {rows:payouts}=await db.query(`
-    SELECT 'flagged_cash_out' AS kind,id AS source_id,status AS source_status,NULL AS pending_handoff
-      FROM credit_station_transactions
-     WHERE station_id=$1 AND kind='cash_out' AND status='flagged'
-     ORDER BY id FOR SHARE`,[station]);
+    WITH previous AS (
+      SELECT DISTINCT o.source_id
+        FROM staffed_station.observations o
+        JOIN staffed_station.events e ON e.request_id=o.request_id
+       WHERE e.link_id=$2 AND o.kind='flagged_cash_out'
+    ), observed AS (
+      SELECT id,status FROM credit_station_transactions
+       WHERE station_id=$1 AND kind='cash_out'
+         AND (status='flagged' OR id IN (SELECT source_id FROM previous))
+       ORDER BY id FOR SHARE
+    )
+    SELECT 'flagged_cash_out' AS kind,coalesce(o.id,p.source_id) AS source_id,
+           coalesce(o.status,'missing') AS source_status,NULL AS pending_handoff
+      FROM observed o FULL JOIN previous p ON o.id=p.source_id
+     ORDER BY source_id`,[station,linkId]);
   return parcels.concat(payouts);
 }
 
@@ -204,7 +218,7 @@ async function append(db,actor,c) {
   }
 
   const evidence=['open','offer','accept','close'].includes(c.action)
-    ? await snapshot(db,staff.station_id) : [];
+    ? await snapshot(db,staff.station_id,actor.linkId) : [];
   if (c.action==='accept') {
     const {rows:offered}=await db.query(`
       SELECT kind,source_id,source_status,pending_handoff FROM staffed_station.observations
@@ -241,6 +255,9 @@ async function record(pool,actor,command) {
     const {rows:[target]}=await db.query(`SELECT current_database()='staffed_station_test'
       AND inet_server_addr() IS NULL AS disposable`);
     check(target.disposable);
+    // All joins in this primary-key lookup already follow the pinned duty.
+    // Bound planning work for the large authorization query, in this transaction only.
+    await db.query('SET LOCAL join_collapse_limit=1');
     const result=await append(db,who,request);
     await db.query('COMMIT');
     return result;
