@@ -1404,7 +1404,17 @@
     "contactHint": false,
     "wildcardHint": false
   },
+  "scripts/rehearseUserContactMissingPairRepairPglite.cjs": {
+    "status": "writer-or-audit-only",
+    "contactHint": true,
+    "wildcardHint": true
+  },
   "scripts/rehearseUserContactReadinessPglite.cjs": {
+    "status": "writer-or-audit-only",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "scripts/user-contact-missing-pair-proof.test.cjs": {
     "status": "writer-or-audit-only",
     "contactHint": true,
     "wildcardHint": false
@@ -2896,6 +2906,11 @@
   },
   "services/supportWaitService.js": {
     "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/userContactMissingPairRepair.js": {
+    "status": "writer-or-audit-only",
     "contactHint": true,
     "wildcardHint": true
   },
