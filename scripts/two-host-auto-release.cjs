@@ -17,6 +17,29 @@ function run(cmd,args,{timeout=30000,input,cwd}={}){
  try{return execFileSync(cmd,args,{timeout,input,cwd,encoding:'utf8',stdio:[input===undefined?'ignore':'pipe','pipe','pipe'],maxBuffer:2*1024*1024}).trim();}
  catch{refuse('trusted_operation_failed');}
 }
+// Only exact machine-generated, allowlisted failure categories may enter
+// durable release history. Never journal raw stderr, subprocess commands,
+// paths, credentials or arbitrary child output.
+const BUILD_STAGES=new Set(['adapter','github_gate','archive_stage','archive_git_start','archive_ssh_start','archive_transfer','archive_receive','archive_checksum','cloud_build','github_publish_gate','registry_publish','mac_pull']);
+const BUILD_REASONS=new Set(['timeout','startup_or_io','operation_or_validation','ssh_transport','ssh_exit','git_exit','broken_pipe','empty_archive','interrupted','invalid_source','unsafe_parent','stage_exists','unsafe_stage','partial_stream','protocol_error','hash_mismatch','final_exists','remote_io','receipt_invalid','receipt_mismatch']);
+function buildFailureCode(raw){
+ if(typeof raw!=='string'||raw.length>512)return null;
+ try{
+  const v=JSON.parse(raw);
+  if(!v||Object.keys(v).sort().join(',')!=='reason,stage,status'||v.status!=='build_refused'||!BUILD_STAGES.has(v.stage)||!BUILD_REASONS.has(v.reason))return null;
+  return 'build_'+v.stage+'_'+v.reason;
+ }catch{return null;}
+}
+function runBuildAdapter(p,repo,execute=execFileSync){
+ try{
+  return result(execute('python3',[path.join(ROOT,'two-host-build-adapter.py'),p.sha,p.tree,repo],{timeout:3000000,encoding:'utf8',stdio:['ignore','pipe','pipe'],maxBuffer:2*1024*1024}));
+ }catch(e){
+  const failure=buildFailureCode(e.stdout);
+  if(failure)refuse(failure);
+  if(e.code==='ETIMEDOUT')refuse('build_adapter_timeout');
+  refuse('build_adapter_unclassified');
+ }
+}
 function result(s){try{return JSON.parse(s);}catch{refuse('operation_response_invalid');}}
 function curlRead(url){return result(run('/usr/bin/curl',['-fsS','--max-time','10','--header','Cache-Control: no-cache',url],{timeout:12000}));}
 function liveReadiness(read=curlRead){return Object.fromEntries(Object.entries(ENDPOINTS).map(([k,url])=>[k,read(url)]));}
@@ -76,7 +99,7 @@ function opsFor({repo,approvalFile}){
    const raw=run('git',['-C',repo,'diff','--name-only','--no-renames','-z',p.base.sha,p.sha]);
    return approvedCompatibility(p,raw.split('\0').filter(Boolean),approvalFile)&&cloudRuntime('policy',p.base,p.base).ok===true;
   },
-  buildVerifiedImage:p=>result(run('python3',[path.join(ROOT,'two-host-build-adapter.py'),p.sha,p.tree,repo],{timeout:3000000})),
+  buildVerifiedImage:p=>runBuildAdapter(p,repo),
   schemaPreflight:(b,base)=>{const r=result(run('python3',[path.join(ROOT,'two-host-schema-preflight.py'),b.sha,b.imageId,String(base.schema)],{timeout:120000}));return r.ok===true&&r.appliedMigrations===base.schema;},
   encryptedBackup:sha=>result(run('python3',[path.join(ROOT,'two-host-backup-adapter.py'),sha],{timeout:1500000})),
   stageStandbys:(b,base)=>{const next=buildRelease(b,base);requireOk(cloudRuntime('stage',base,next));requireOk(macRuntime('stage',base,next));},
@@ -124,4 +147,4 @@ async function main(){
  console.log(JSON.stringify(await runRelease(p,{state,ops})));
 }
 if(require.main===module)main().catch(e=>{console.error(e.code||'automatic_release_failed');process.exitCode=1;});
-module.exports={automaticPaths,approvedCompatibility,isExact,opsFor,liveReadiness};
+module.exports={automaticPaths,approvedCompatibility,isExact,opsFor,liveReadiness,buildFailureCode,runBuildAdapter};
