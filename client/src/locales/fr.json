@@ -60582,5 +60582,134 @@
     "review": "Cette demande ne peut pas être vérifiée automatiquement. Contactez le service de confidentialité pour examen.",
     "reauth": "Votre mot de passe ou code d’authentification n’a pas pu être vérifié. Vérifiez vos identifiants et réessayez.",
     "failed": "La vérification n’a pas pu être confirmée. Connectez-vous et réessayez, ou contactez le service de confidentialité."
+  },
+  "clinic": {
+    "loading": "Chargement…",
+    "loadError": "Un problème est survenu. Veuillez réessayer.",
+    "notMember": "Vous ne faites pas partie du personnel de cette clinique.",
+    "backToClinics": "Toutes les cliniques",
+    "cancel": "Annuler",
+    "back": "Retour",
+    "search": "Rechercher",
+    "poweredBy": "Propulsé par OxSteed",
+    "home": {
+      "title": "Mes cliniques",
+      "subtitle": "Ouvrez l'espace de travail d'une clinique ou créez-en une nouvelle.",
+      "empty": "Vous ne faites encore partie du personnel d'aucune clinique. Créez votre clinique pour commencer.",
+      "open": "Ouvrir",
+      "createTitle": "Créer une clinique",
+      "nameLabel": "Nom de la clinique",
+      "communeLabel": "Commune",
+      "departmentLabel": "Département",
+      "currencyLabel": "Devise de facturation",
+      "createButton": "Créer la clinique"
+    },
+    "roles": {
+      "owner": "Propriétaire",
+      "admin": "Administrateur",
+      "clinician": "Médecin",
+      "nurse": "Infirmier",
+      "receptionist": "Réceptionniste",
+      "pharmacist": "Pharmacien",
+      "cashier": "Caissier",
+      "lab": "Laboratoire"
+    },
+    "tabs": {
+      "label": "Sections de la clinique",
+      "queue": "File d'attente",
+      "patients": "Patients",
+      "chart": "Dossier patient"
+    },
+    "queue": {
+      "waitingCount": "en attente",
+      "inConsultCount": "en consultation",
+      "lastToken": "Dernier numéro remis : {{token}}",
+      "checkInButton": "Enregistrer un patient",
+      "token": "Numéro de file",
+      "start": "Commencer",
+      "complete": "Terminer",
+      "noShow": "Absent",
+      "openChart": "Dossier",
+      "empty": "Personne n'attend en ce moment."
+    },
+    "checkin": {
+      "title": "Enregistrement",
+      "searchPlaceholder": "Téléphone (+509…) ou code patient",
+      "notFound": "Aucun patient ne correspond à cette recherche.",
+      "registerNew": "Inscrire un nouveau patient",
+      "select": "Choisir",
+      "visitType": "Type de visite",
+      "chiefComplaint": "Motif de la visite",
+      "submit": "Enregistrer"
+    },
+    "visitTypes": {
+      "walk_in": "Sans rendez-vous",
+      "appointment": "Rendez-vous",
+      "follow_up": "Suivi",
+      "emergency": "Urgence"
+    },
+    "statuses": {
+      "waiting": "En attente",
+      "in_consultation": "En consultation",
+      "completed": "Terminée",
+      "cancelled": "Annulée",
+      "no_show": "Absent"
+    },
+    "patients": {
+      "searchPlaceholder": "Rechercher par téléphone (+509…) ou code patient",
+      "registerButton": "Inscrire un patient",
+      "registerTitle": "Nouveau patient",
+      "empty": "Aucun patient trouvé.",
+      "openChart": "Ouvrir le dossier"
+    },
+    "patient": {
+      "firstName": "Prénom",
+      "lastName": "Nom",
+      "phone": "Téléphone",
+      "secondaryPhone": "Autre téléphone",
+      "address": "Adresse",
+      "sex": "Sexe",
+      "dateOfBirth": "Date de naissance",
+      "ageYears": "Âge (ans)",
+      "ageShort": "{{age}} ans",
+      "bloodType": "Groupe sanguin",
+      "bloodTypeUnknown": "Inconnu",
+      "allergies": "Allergies",
+      "chronicConditions": "Maladies chroniques",
+      "notes": "Notes",
+      "emergencyContactName": "Contact d'urgence",
+      "emergencyContactPhone": "Téléphone du contact d'urgence"
+    },
+    "sex": {
+      "unknown": "Inconnu",
+      "female": "Femme",
+      "male": "Homme",
+      "other": "Autre"
+    },
+    "chart": {
+      "noPatient": "Choisissez un patient dans la file ou la liste pour ouvrir son dossier.",
+      "visitHistory": "Visites",
+      "noVisits": "Aucune visite pour le moment.",
+      "selectVisit": "Choisissez une visite pour voir la consultation.",
+      "encounterTitle": "Consultation",
+      "allergies": "Allergies",
+      "diagnosis": "Diagnostic",
+      "diagnosisNotes": "Notes de diagnostic",
+      "treatmentNotes": "Traitement et conduite à tenir",
+      "save": "Enregistrer la consultation",
+      "saved": "Enregistré."
+    },
+    "vitals": {
+      "title": "Signes vitaux",
+      "temperatureC": "Temp. (°C)",
+      "bpSystolic": "TA systolique",
+      "bpDiastolic": "TA diastolique",
+      "pulseBpm": "Pouls (bpm)",
+      "respRate": "Fréq. respiratoire",
+      "spo2Pct": "SpO2 (%)",
+      "weightKg": "Poids (kg)",
+      "heightCm": "Taille (cm)",
+      "glucoseMgDl": "Glycémie (mg/dL)"
+    }
   }
 }

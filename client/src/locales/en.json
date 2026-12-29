@@ -60582,5 +60582,134 @@
     "review": "This request cannot be verified automatically. Contact privacy support for review.",
     "reauth": "Your password or authentication code could not be verified. Check your credentials and try again.",
     "failed": "Verification could not be confirmed. Sign in and try again, or contact privacy support."
+  },
+  "clinic": {
+    "loading": "Loading…",
+    "loadError": "Something went wrong. Please try again.",
+    "notMember": "You are not on this clinic's staff.",
+    "backToClinics": "All clinics",
+    "cancel": "Cancel",
+    "back": "Back",
+    "search": "Search",
+    "poweredBy": "Powered by OxSteed",
+    "home": {
+      "title": "My clinics",
+      "subtitle": "Open a clinic workspace, or set up a new clinic.",
+      "empty": "You are not on any clinic staff yet. Set up your clinic to get started.",
+      "open": "Open",
+      "createTitle": "Set up a clinic",
+      "nameLabel": "Clinic name",
+      "communeLabel": "Commune",
+      "departmentLabel": "Department",
+      "currencyLabel": "Billing currency",
+      "createButton": "Create clinic"
+    },
+    "roles": {
+      "owner": "Owner",
+      "admin": "Admin",
+      "clinician": "Clinician",
+      "nurse": "Nurse",
+      "receptionist": "Receptionist",
+      "pharmacist": "Pharmacist",
+      "cashier": "Cashier",
+      "lab": "Lab"
+    },
+    "tabs": {
+      "label": "Clinic sections",
+      "queue": "Queue",
+      "patients": "Patients",
+      "chart": "Patient chart"
+    },
+    "queue": {
+      "waitingCount": "waiting",
+      "inConsultCount": "in consultation",
+      "lastToken": "Last token issued: {{token}}",
+      "checkInButton": "Check in a patient",
+      "token": "Queue number",
+      "start": "Start",
+      "complete": "Complete",
+      "noShow": "No-show",
+      "openChart": "Chart",
+      "empty": "No one is waiting right now."
+    },
+    "checkin": {
+      "title": "Check in",
+      "searchPlaceholder": "Phone (+509…) or patient code",
+      "notFound": "No patient matches that search.",
+      "registerNew": "Register a new patient",
+      "select": "Select",
+      "visitType": "Visit type",
+      "chiefComplaint": "Reason for visit",
+      "submit": "Check in"
+    },
+    "visitTypes": {
+      "walk_in": "Walk-in",
+      "appointment": "Appointment",
+      "follow_up": "Follow-up",
+      "emergency": "Emergency"
+    },
+    "statuses": {
+      "waiting": "Waiting",
+      "in_consultation": "In consultation",
+      "completed": "Completed",
+      "cancelled": "Cancelled",
+      "no_show": "No-show"
+    },
+    "patients": {
+      "searchPlaceholder": "Search by phone (+509…) or patient code",
+      "registerButton": "Register patient",
+      "registerTitle": "New patient",
+      "empty": "No patients found.",
+      "openChart": "Open chart"
+    },
+    "patient": {
+      "firstName": "First name",
+      "lastName": "Last name",
+      "phone": "Phone",
+      "secondaryPhone": "Second phone",
+      "address": "Address",
+      "sex": "Sex",
+      "dateOfBirth": "Date of birth",
+      "ageYears": "Age (years)",
+      "ageShort": "{{age}} yrs",
+      "bloodType": "Blood type",
+      "bloodTypeUnknown": "Unknown",
+      "allergies": "Allergies",
+      "chronicConditions": "Chronic conditions",
+      "notes": "Notes",
+      "emergencyContactName": "Emergency contact",
+      "emergencyContactPhone": "Emergency contact phone"
+    },
+    "sex": {
+      "unknown": "Unknown",
+      "female": "Female",
+      "male": "Male",
+      "other": "Other"
+    },
+    "chart": {
+      "noPatient": "Select a patient from the queue or the patient list to open their chart.",
+      "visitHistory": "Visits",
+      "noVisits": "No visits yet.",
+      "selectVisit": "Select a visit to see the encounter.",
+      "encounterTitle": "Encounter",
+      "allergies": "Allergies",
+      "diagnosis": "Diagnosis",
+      "diagnosisNotes": "Diagnosis notes",
+      "treatmentNotes": "Treatment and plan",
+      "save": "Save encounter",
+      "saved": "Saved."
+    },
+    "vitals": {
+      "title": "Vitals",
+      "temperatureC": "Temp (°C)",
+      "bpSystolic": "BP systolic",
+      "bpDiastolic": "BP diastolic",
+      "pulseBpm": "Pulse (bpm)",
+      "respRate": "Resp. rate",
+      "spo2Pct": "SpO2 (%)",
+      "weightKg": "Weight (kg)",
+      "heightCm": "Height (cm)",
+      "glucoseMgDl": "Glucose (mg/dL)"
+    }
   }
 }

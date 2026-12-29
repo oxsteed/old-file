@@ -1,0 +1,846 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { AlertTriangle, ArrowLeft, ClipboardList, Search, UserPlus, Users } from 'lucide-react';
+import PageShell from '../../components/PageShell';
+import {
+  checkInVisit,
+  findPatientByCode,
+  findPatientByPhone,
+  getPatient,
+  listMyClinics,
+  listPatientVisits,
+  listPatients,
+  listQueue,
+  recordEncounter,
+  registerPatient,
+  transitionVisit,
+} from '../../api/clinic';
+import './ClinicWorkspace.css';
+
+const CLINICAL_ROLES = ['owner', 'admin', 'clinician', 'nurse'];
+const FRONT_DESK_ROLES = ['owner', 'admin', 'clinician', 'nurse', 'receptionist'];
+const VISIT_TYPES = ['walk_in', 'appointment', 'follow_up', 'emergency'];
+const VITAL_KEYS = [
+  'temperatureC', 'bpSystolic', 'bpDiastolic', 'pulseBpm', 'respRate',
+  'spo2Pct', 'weightKg', 'heightCm', 'glucoseMgDl',
+];
+
+function timeLabel(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
+function emptyPatientForm() {
+  return {
+    firstName: '', lastName: '', phone: '', secondaryPhone: '', address: '',
+    sex: 'unknown', dateOfBirth: '', ageYears: '', bloodType: '',
+    allergies: '', chronicConditions: '', notes: '',
+    emergencyContactName: '', emergencyContactPhone: '',
+  };
+}
+
+// Operator workspace for one clinic. Job order: who is waiting now and
+// what happens next (queue), then the roster (patients), then the chart
+// where clinical decisions live. The queue never shows names; names open
+// only on the chart of a patient a staff member selected.
+export default function ClinicWorkspacePage() {
+  const { t } = useTranslation();
+  const { clinicId } = useParams();
+  const [clinic, setClinic] = useState(null);
+  const [loadError, setLoadError] = useState(null);
+  const [tab, setTab] = useState('queue');
+
+  const [queue, setQueue] = useState(null);
+  const [queueError, setQueueError] = useState(null);
+  const [busyVisitId, setBusyVisitId] = useState(null);
+
+  const [patients, setPatients] = useState(null);
+  const [patientQuery, setPatientQuery] = useState('');
+  const [patientError, setPatientError] = useState(null);
+  const [showRegister, setShowRegister] = useState(false);
+  const [patientForm, setPatientForm] = useState(emptyPatientForm());
+  const [registering, setRegistering] = useState(false);
+
+  const [checkinOpen, setCheckinOpen] = useState(false);
+  const [checkinQuery, setCheckinQuery] = useState('');
+  const [checkinResults, setCheckinResults] = useState(null);
+  const [checkinPatient, setCheckinPatient] = useState(null);
+  const [checkinForm, setCheckinForm] = useState({ visitType: 'walk_in', chiefComplaint: '' });
+  const [checkinError, setCheckinError] = useState(null);
+  const [checkingIn, setCheckingIn] = useState(false);
+  const [lastToken, setLastToken] = useState(null);
+
+  const [chartPatient, setChartPatient] = useState(null);
+  const [chartVisits, setChartVisits] = useState(null);
+  const [activeVisit, setActiveVisit] = useState(null);
+  const [encounter, setEncounter] = useState(null);
+  const [chartError, setChartError] = useState(null);
+  const [savingEncounter, setSavingEncounter] = useState(false);
+  const [encounterSaved, setEncounterSaved] = useState(false);
+
+  const role = clinic?.role || null;
+  const canClinical = CLINICAL_ROLES.includes(role);
+  const canFrontDesk = FRONT_DESK_ROLES.includes(role);
+
+  useEffect(() => {
+    let alive = true;
+    listMyClinics()
+      .then((rows) => {
+        if (!alive) return;
+        const mine = (rows || []).find((row) => row.id === clinicId);
+        if (mine) setClinic(mine);
+        else setLoadError(t('clinic.notMember'));
+      })
+      .catch(() => { if (alive) setLoadError(t('clinic.loadError')); });
+    return () => { alive = false; };
+  }, [clinicId, t]);
+
+  const refreshQueue = useCallback(() => {
+    listQueue(clinicId)
+      .then((rows) => { setQueue(rows || []); setQueueError(null); })
+      .catch(() => setQueueError(t('clinic.loadError')));
+  }, [clinicId, t]);
+
+  useEffect(() => { if (clinic) refreshQueue(); }, [clinic, refreshQueue]);
+
+  const refreshPatients = useCallback(() => {
+    listPatients(clinicId, { limit: 100 })
+      .then((rows) => { setPatients(rows || []); setPatientError(null); })
+      .catch(() => setPatientError(t('clinic.loadError')));
+  }, [clinicId, t]);
+
+  useEffect(() => { if (clinic && tab === 'patients') refreshPatients(); }, [clinic, tab, refreshPatients]);
+
+  const waitingCount = useMemo(
+    () => (queue || []).filter((v) => v.status === 'waiting').length, [queue]);
+  const inConsultCount = useMemo(
+    () => (queue || []).filter((v) => v.status === 'in_consultation').length, [queue]);
+
+  const doTransition = async (visit, status) => {
+    setBusyVisitId(visit.id);
+    try {
+      const updated = await transitionVisit(clinicId, visit.id, status);
+      refreshQueue();
+      if (activeVisit?.id === visit.id) {
+        setActiveVisit(updated);
+        setChartVisits((rows) => (rows || []).map((v) => (v.id === updated.id ? updated : v)));
+      }
+    } catch (err) {
+      setQueueError(err?.response?.data?.error || t('clinic.loadError'));
+    } finally {
+      setBusyVisitId(null);
+    }
+  };
+
+  const openChart = async (patientId, visitId = null) => {
+    setChartError(null);
+    try {
+      const [patient, visits] = await Promise.all([
+        getPatient(clinicId, patientId),
+        listPatientVisits(clinicId, patientId),
+      ]);
+      setChartPatient(patient);
+      setChartVisits(visits || []);
+      const visit = visitId
+        ? (visits || []).find((v) => v.id === visitId)
+        : (visits || []).find((v) => v.status === 'waiting' || v.status === 'in_consultation');
+      selectVisit(visit || null);
+      setTab('chart');
+    } catch (err) {
+      setChartError(err?.response?.data?.error || t('clinic.loadError'));
+    }
+  };
+
+  const selectVisit = (visit) => {
+    setActiveVisit(visit);
+    setEncounterSaved(false);
+    if (!visit) { setEncounter(null); return; }
+    setEncounter({
+      chiefComplaint: visit.chiefComplaint || '',
+      diagnosis: visit.diagnosis || '',
+      diagnosisNotes: visit.diagnosisNotes || '',
+      treatmentNotes: visit.treatmentNotes || '',
+      vitals: Object.fromEntries(VITAL_KEYS.map((k) => [k, visit.vitals?.[k] ?? ''])),
+    });
+  };
+
+  const saveEncounter = async () => {
+    if (!activeVisit || !encounter) return;
+    setSavingEncounter(true);
+    setChartError(null);
+    try {
+      const vitals = {};
+      for (const key of VITAL_KEYS) {
+        if (encounter.vitals[key] !== '') vitals[key] = Number(encounter.vitals[key]);
+      }
+      const updated = await recordEncounter(clinicId, activeVisit.id, {
+        chiefComplaint: encounter.chiefComplaint || undefined,
+        diagnosis: encounter.diagnosis || undefined,
+        diagnosisNotes: encounter.diagnosisNotes || undefined,
+        treatmentNotes: encounter.treatmentNotes || undefined,
+        vitals,
+      });
+      setActiveVisit(updated);
+      setChartVisits((rows) => (rows || []).map((v) => (v.id === updated.id ? updated : v)));
+      setEncounterSaved(true);
+      refreshQueue();
+    } catch (err) {
+      setChartError(err?.response?.data?.error || t('clinic.loadError'));
+    } finally {
+      setSavingEncounter(false);
+    }
+  };
+
+  const searchCheckin = async () => {
+    const q = checkinQuery.trim();
+    if (!q) return;
+    setCheckinError(null);
+    setCheckinResults(null);
+    try {
+      const rows = /^\+?[0-9][0-9\s-]*$/.test(q) && q.replace(/\D/g, '').length >= 8
+        ? await findPatientByPhone(clinicId, q)
+        : [await findPatientByCode(clinicId, q)];
+      setCheckinResults(rows || []);
+    } catch (err) {
+      if (err?.response?.status === 404) setCheckinResults([]);
+      else setCheckinError(err?.response?.data?.error || t('clinic.loadError'));
+    }
+  };
+
+  const submitCheckin = async () => {
+    if (!checkinPatient) return;
+    setCheckingIn(true);
+    setCheckinError(null);
+    try {
+      const visit = await checkInVisit(clinicId, {
+        patientId: checkinPatient.id,
+        visitType: checkinForm.visitType,
+        chiefComplaint: checkinForm.chiefComplaint.trim() || undefined,
+      });
+      setLastToken(visit.queueToken);
+      setCheckinPatient(null);
+      setCheckinResults(null);
+      setCheckinQuery('');
+      setCheckinForm({ visitType: 'walk_in', chiefComplaint: '' });
+      refreshQueue();
+    } catch (err) {
+      setCheckinError(err?.response?.data?.error || t('clinic.loadError'));
+    } finally {
+      setCheckingIn(false);
+    }
+  };
+
+  const submitRegister = async (event) => {
+    event.preventDefault();
+    setRegistering(true);
+    setPatientError(null);
+    try {
+      const payload = { ...patientForm };
+      for (const key of Object.keys(payload)) {
+        if (payload[key] === '') payload[key] = undefined;
+      }
+      if (payload.ageYears !== undefined) payload.ageYears = Number(payload.ageYears);
+      const patient = await registerPatient(clinicId, payload);
+      setPatientForm(emptyPatientForm());
+      setShowRegister(false);
+      refreshPatients();
+      openChart(patient.id);
+    } catch (err) {
+      setPatientError(err?.response?.data?.error || t('clinic.loadError'));
+    } finally {
+      setRegistering(false);
+    }
+  };
+
+  const searchPatients = async () => {
+    const q = patientQuery.trim();
+    if (!q) { refreshPatients(); return; }
+    setPatientError(null);
+    try {
+      const rows = /^\+?[0-9][0-9\s-]*$/.test(q) && q.replace(/\D/g, '').length >= 8
+        ? await findPatientByPhone(clinicId, q)
+        : [await findPatientByCode(clinicId, q)];
+      setPatients(rows || []);
+    } catch (err) {
+      if (err?.response?.status === 404) setPatients([]);
+      else setPatientError(err?.response?.data?.error || t('clinic.loadError'));
+    }
+  };
+
+  if (loadError) {
+    return (
+      <PageShell>
+        <div className="clinic-work ox-density-operator">
+          <p className="clinic-alert" role="alert">{loadError}</p>
+          <Link to="/clinic" className="clinic-btn clinic-btn--quiet">
+            <ArrowLeft size={16} aria-hidden /> {t('clinic.backToClinics')}
+          </Link>
+        </div>
+      </PageShell>
+    );
+  }
+
+  if (!clinic) {
+    return (
+      <PageShell>
+        <div className="clinic-work ox-density-operator">
+          <p className="clinic-muted">{t('clinic.loading')}</p>
+        </div>
+      </PageShell>
+    );
+  }
+
+  return (
+    <PageShell>
+      <div className="clinic-work ox-density-operator">
+        <header className="clinic-work__head">
+          <div className="clinic-work__identity">
+            <h1>{clinic.name}</h1>
+            <p className="clinic-muted">
+              {[clinic.commune, clinic.department].filter(Boolean).join(', ')}
+              {clinic.commune || clinic.department ? ' · ' : ''}
+              {t(`clinic.roles.${clinic.role}`)} · {clinic.default_currency}
+            </p>
+          </div>
+          <Link to="/clinic" className="clinic-btn clinic-btn--quiet">
+            <ArrowLeft size={16} aria-hidden /> {t('clinic.backToClinics')}
+          </Link>
+        </header>
+
+        <div className="clinic-pulse" role="status">
+          <span><strong>{waitingCount}</strong> {t('clinic.queue.waitingCount')}</span>
+          <span><strong>{inConsultCount}</strong> {t('clinic.queue.inConsultCount')}</span>
+          {lastToken != null ? (
+            <span className="clinic-pulse__token">{t('clinic.queue.lastToken', { token: lastToken })}</span>
+          ) : null}
+        </div>
+
+        <nav className="clinic-tabs" aria-label={t('clinic.tabs.label')}>
+          <button type="button" className={tab === 'queue' ? 'is-active' : ''} onClick={() => setTab('queue')}>
+            <ClipboardList size={16} aria-hidden /> {t('clinic.tabs.queue')}
+          </button>
+          <button type="button" className={tab === 'patients' ? 'is-active' : ''} onClick={() => setTab('patients')}>
+            <Users size={16} aria-hidden /> {t('clinic.tabs.patients')}
+          </button>
+          <button
+            type="button"
+            className={tab === 'chart' ? 'is-active' : ''}
+            onClick={() => setTab('chart')}
+            disabled={!chartPatient}
+          >
+            {t('clinic.tabs.chart')}
+          </button>
+        </nav>
+
+        {tab === 'queue' && (
+          <section aria-label={t('clinic.tabs.queue')}>
+            {queueError ? <p className="clinic-alert" role="alert">{queueError}</p> : null}
+            {canFrontDesk ? (
+              <div className="clinic-actions">
+                <button
+                  type="button"
+                  className="clinic-btn clinic-btn--primary"
+                  onClick={() => { setCheckinOpen(!checkinOpen); setLastToken(null); }}
+                >
+                  <UserPlus size={16} aria-hidden /> {t('clinic.queue.checkInButton')}
+                </button>
+              </div>
+            ) : null}
+
+            {checkinOpen && canFrontDesk ? (
+              <div className="clinic-panel">
+                <h2>{t('clinic.checkin.title')}</h2>
+                {checkinError ? <p className="clinic-alert" role="alert">{checkinError}</p> : null}
+                {!checkinPatient ? (
+                  <>
+                    <div className="clinic-search">
+                      <label className="clinic-search__field">
+                        <Search size={16} aria-hidden />
+                        <input
+                          value={checkinQuery}
+                          onChange={(e) => setCheckinQuery(e.target.value)}
+                          onKeyDown={(e) => { if (e.key === 'Enter') searchCheckin(); }}
+                          placeholder={t('clinic.checkin.searchPlaceholder')}
+                          inputMode="tel"
+                        />
+                      </label>
+                      <button type="button" className="clinic-btn" onClick={searchCheckin}>
+                        {t('clinic.search')}
+                      </button>
+                    </div>
+                    {checkinResults !== null ? (
+                      checkinResults.length === 0 ? (
+                        <p className="clinic-muted">
+                          {t('clinic.checkin.notFound')}{' '}
+                          <button
+                            type="button"
+                            className="clinic-link"
+                            onClick={() => { setCheckinOpen(false); setTab('patients'); setShowRegister(true); }}
+                          >
+                            {t('clinic.checkin.registerNew')}
+                          </button>
+                        </p>
+                      ) : (
+                        <ul className="clinic-rows">
+                          {checkinResults.map((p) => (
+                            <li key={p.id} className="clinic-row">
+                              <span className="clinic-row__main">
+                                <strong>{p.firstName} {p.lastName}</strong>
+                                <span className="clinic-muted">{p.patientCode} · {p.phone || ''}</span>
+                              </span>
+                              <button type="button" className="clinic-btn" onClick={() => setCheckinPatient(p)}>
+                                {t('clinic.checkin.select')}
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      )
+                    ) : null}
+                  </>
+                ) : (
+                  <div className="clinic-form">
+                    <p>
+                      <strong>{checkinPatient.firstName} {checkinPatient.lastName}</strong>{' '}
+                      <span className="clinic-muted">{checkinPatient.patientCode}</span>
+                    </p>
+                    <div className="clinic-form__grid">
+                      <label>
+                        <span>{t('clinic.checkin.visitType')}</span>
+                        <select
+                          value={checkinForm.visitType}
+                          onChange={(e) => setCheckinForm({ ...checkinForm, visitType: e.target.value })}
+                        >
+                          {VISIT_TYPES.map((type) => (
+                            <option key={type} value={type}>{t(`clinic.visitTypes.${type}`)}</option>
+                          ))}
+                        </select>
+                      </label>
+                      <label>
+                        <span>{t('clinic.checkin.chiefComplaint')}</span>
+                        <input
+                          value={checkinForm.chiefComplaint}
+                          onChange={(e) => setCheckinForm({ ...checkinForm, chiefComplaint: e.target.value })}
+                        />
+                      </label>
+                    </div>
+                    <div className="clinic-form__actions">
+                      <button
+                        type="button"
+                        className="clinic-btn clinic-btn--primary"
+                        onClick={submitCheckin}
+                        disabled={checkingIn}
+                      >
+                        {t('clinic.checkin.submit')}
+                      </button>
+                      <button
+                        type="button"
+                        className="clinic-btn clinic-btn--quiet"
+                        onClick={() => setCheckinPatient(null)}
+                      >
+                        {t('clinic.back')}
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : null}
+
+            {queue === null ? (
+              <p className="clinic-muted">{t('clinic.loading')}</p>
+            ) : queue.length === 0 ? (
+              <p className="clinic-empty">{t('clinic.queue.empty')}</p>
+            ) : (
+              <ul className="clinic-rows">
+                {queue.map((visit) => (
+                  <li key={visit.id} className="clinic-row">
+                    <span className="clinic-token" aria-label={t('clinic.queue.token')}>
+                      {visit.queueToken}
+                    </span>
+                    <span className="clinic-row__main">
+                      <strong>{visit.patientCode}</strong>
+                      <span className="clinic-muted">
+                        {t(`clinic.visitTypes.${visit.visitType}`)} · {timeLabel(visit.checkedInAt)}
+                      </span>
+                    </span>
+                    <span className={`clinic-chip clinic-chip--${visit.status}`}>
+                      {t(`clinic.statuses.${visit.status}`)}
+                    </span>
+                    <span className="clinic-row__actions">
+                      {visit.status === 'waiting' && canClinical ? (
+                        <button
+                          type="button"
+                          className="clinic-btn clinic-btn--primary"
+                          disabled={busyVisitId === visit.id}
+                          onClick={() => doTransition(visit, 'in_consultation')}
+                        >
+                          {t('clinic.queue.start')}
+                        </button>
+                      ) : null}
+                      {visit.status === 'in_consultation' ? (
+                        <button
+                          type="button"
+                          className="clinic-btn clinic-btn--primary"
+                          disabled={busyVisitId === visit.id}
+                          onClick={() => doTransition(visit, 'completed')}
+                        >
+                          {t('clinic.queue.complete')}
+                        </button>
+                      ) : null}
+                      <button
+                        type="button"
+                        className="clinic-btn"
+                        onClick={() => openChart(visit.patientId, visit.id)}
+                      >
+                        {t('clinic.queue.openChart')}
+                      </button>
+                      {visit.status === 'waiting' ? (
+                        <>
+                          <button
+                            type="button"
+                            className="clinic-btn clinic-btn--quiet"
+                            disabled={busyVisitId === visit.id}
+                            onClick={() => doTransition(visit, 'no_show')}
+                          >
+                            {t('clinic.queue.noShow')}
+                          </button>
+                          <button
+                            type="button"
+                            className="clinic-btn clinic-btn--quiet"
+                            disabled={busyVisitId === visit.id}
+                            onClick={() => doTransition(visit, 'cancelled')}
+                          >
+                            {t('clinic.cancel')}
+                          </button>
+                        </>
+                      ) : null}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
+
+        {tab === 'patients' && (
+          <section aria-label={t('clinic.tabs.patients')}>
+            {patientError ? <p className="clinic-alert" role="alert">{patientError}</p> : null}
+            <div className="clinic-search">
+              <label className="clinic-search__field">
+                <Search size={16} aria-hidden />
+                <input
+                  value={patientQuery}
+                  onChange={(e) => setPatientQuery(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter') searchPatients(); }}
+                  placeholder={t('clinic.patients.searchPlaceholder')}
+                  inputMode="tel"
+                />
+              </label>
+              <button type="button" className="clinic-btn" onClick={searchPatients}>
+                {t('clinic.search')}
+              </button>
+              {canFrontDesk ? (
+                <button
+                  type="button"
+                  className="clinic-btn clinic-btn--primary"
+                  onClick={() => setShowRegister(!showRegister)}
+                >
+                  <UserPlus size={16} aria-hidden /> {t('clinic.patients.registerButton')}
+                </button>
+              ) : null}
+            </div>
+
+            {showRegister && canFrontDesk ? (
+              <form className="clinic-form" onSubmit={submitRegister}>
+                <h2>{t('clinic.patients.registerTitle')}</h2>
+                <div className="clinic-form__grid">
+                  <label>
+                    <span>{t('clinic.patient.firstName')}</span>
+                    <input required value={patientForm.firstName}
+                      onChange={(e) => setPatientForm({ ...patientForm, firstName: e.target.value })} />
+                  </label>
+                  <label>
+                    <span>{t('clinic.patient.lastName')}</span>
+                    <input required value={patientForm.lastName}
+                      onChange={(e) => setPatientForm({ ...patientForm, lastName: e.target.value })} />
+                  </label>
+                  <label>
+                    <span>{t('clinic.patient.phone')}</span>
+                    <input value={patientForm.phone} inputMode="tel" placeholder="+509"
+                      onChange={(e) => setPatientForm({ ...patientForm, phone: e.target.value })} />
+                  </label>
+                  <label>
+                    <span>{t('clinic.patient.secondaryPhone')}</span>
+                    <input value={patientForm.secondaryPhone} inputMode="tel" placeholder="+509"
+                      onChange={(e) => setPatientForm({ ...patientForm, secondaryPhone: e.target.value })} />
+                  </label>
+                  <label>
+                    <span>{t('clinic.patient.sex')}</span>
+                    <select value={patientForm.sex}
+                      onChange={(e) => setPatientForm({ ...patientForm, sex: e.target.value })}>
+                      {['unknown', 'female', 'male', 'other'].map((s) => (
+                        <option key={s} value={s}>{t(`clinic.sex.${s}`)}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    <span>{t('clinic.patient.dateOfBirth')}</span>
+                    <input type="date" value={patientForm.dateOfBirth}
+                      onChange={(e) => setPatientForm({ ...patientForm, dateOfBirth: e.target.value })} />
+                  </label>
+                  <label>
+                    <span>{t('clinic.patient.ageYears')}</span>
+                    <input type="number" min="0" max="130" value={patientForm.ageYears}
+                      onChange={(e) => setPatientForm({ ...patientForm, ageYears: e.target.value })} />
+                  </label>
+                  <label>
+                    <span>{t('clinic.patient.bloodType')}</span>
+                    <select value={patientForm.bloodType}
+                      onChange={(e) => setPatientForm({ ...patientForm, bloodType: e.target.value })}>
+                      <option value="">{t('clinic.patient.bloodTypeUnknown')}</option>
+                      {['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].map((b) => (
+                        <option key={b} value={b}>{b}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="clinic-form__wide">
+                    <span>{t('clinic.patient.address')}</span>
+                    <input value={patientForm.address}
+                      onChange={(e) => setPatientForm({ ...patientForm, address: e.target.value })} />
+                  </label>
+                  <label className="clinic-form__wide">
+                    <span>{t('clinic.patient.allergies')}</span>
+                    <input value={patientForm.allergies}
+                      onChange={(e) => setPatientForm({ ...patientForm, allergies: e.target.value })} />
+                  </label>
+                  <label className="clinic-form__wide">
+                    <span>{t('clinic.patient.chronicConditions')}</span>
+                    <input value={patientForm.chronicConditions}
+                      onChange={(e) => setPatientForm({ ...patientForm, chronicConditions: e.target.value })} />
+                  </label>
+                  <label>
+                    <span>{t('clinic.patient.emergencyContactName')}</span>
+                    <input value={patientForm.emergencyContactName}
+                      onChange={(e) => setPatientForm({ ...patientForm, emergencyContactName: e.target.value })} />
+                  </label>
+                  <label>
+                    <span>{t('clinic.patient.emergencyContactPhone')}</span>
+                    <input value={patientForm.emergencyContactPhone} inputMode="tel" placeholder="+509"
+                      onChange={(e) => setPatientForm({ ...patientForm, emergencyContactPhone: e.target.value })} />
+                  </label>
+                  <label className="clinic-form__wide">
+                    <span>{t('clinic.patient.notes')}</span>
+                    <input value={patientForm.notes}
+                      onChange={(e) => setPatientForm({ ...patientForm, notes: e.target.value })} />
+                  </label>
+                </div>
+                <div className="clinic-form__actions">
+                  <button type="submit" className="clinic-btn clinic-btn--primary" disabled={registering}>
+                    {t('clinic.patients.registerButton')}
+                  </button>
+                  <button type="button" className="clinic-btn clinic-btn--quiet" onClick={() => setShowRegister(false)}>
+                    {t('clinic.cancel')}
+                  </button>
+                </div>
+              </form>
+            ) : null}
+
+            {patients === null ? (
+              <p className="clinic-muted">{t('clinic.loading')}</p>
+            ) : patients.length === 0 ? (
+              <p className="clinic-empty">{t('clinic.patients.empty')}</p>
+            ) : (
+              <ul className="clinic-rows">
+                {patients.map((p) => (
+                  <li key={p.id} className="clinic-row">
+                    <span className="clinic-row__main">
+                      <strong>{p.firstName} {p.lastName}</strong>
+                      <span className="clinic-muted">
+                        {p.patientCode}
+                        {p.phone ? ` · ${p.phone}` : ''}
+                        {p.ageYears != null ? ` · ${t('clinic.patient.ageShort', { age: p.ageYears })}` : ''}
+                      </span>
+                    </span>
+                    <button type="button" className="clinic-btn" onClick={() => openChart(p.id)}>
+                      {t('clinic.patients.openChart')}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
+
+        {tab === 'chart' && (
+          <section aria-label={t('clinic.tabs.chart')}>
+            {chartError ? <p className="clinic-alert" role="alert">{chartError}</p> : null}
+            {!chartPatient ? (
+              <p className="clinic-empty">{t('clinic.chart.noPatient')}</p>
+            ) : (
+              <>
+                <header className="clinic-chart__head">
+                  <div>
+                    <h2>{chartPatient.firstName} {chartPatient.lastName}</h2>
+                    <p className="clinic-muted">
+                      {chartPatient.patientCode}
+                      {chartPatient.phone ? ` · ${chartPatient.phone}` : ''}
+                      {' · '}{t(`clinic.sex.${chartPatient.sex}`)}
+                      {chartPatient.dateOfBirth ? ` · ${chartPatient.dateOfBirth}` : ''}
+                      {chartPatient.ageYears != null ? ` · ${t('clinic.patient.ageShort', { age: chartPatient.ageYears })}` : ''}
+                      {chartPatient.bloodType ? ` · ${chartPatient.bloodType}` : ''}
+                    </p>
+                  </div>
+                  {chartPatient.allergies ? (
+                    <span className="clinic-chip clinic-chip--alert">
+                      <AlertTriangle size={14} aria-hidden /> {t('clinic.chart.allergies')}: {chartPatient.allergies}
+                    </span>
+                  ) : null}
+                </header>
+                {chartPatient.chronicConditions ? (
+                  <p className="clinic-chart__fact">
+                    <strong>{t('clinic.patient.chronicConditions')}:</strong> {chartPatient.chronicConditions}
+                  </p>
+                ) : null}
+                {chartPatient.address ? (
+                  <p className="clinic-chart__fact">
+                    <strong>{t('clinic.patient.address')}:</strong> {chartPatient.address}
+                  </p>
+                ) : null}
+                {chartPatient.emergencyContactName ? (
+                  <p className="clinic-chart__fact">
+                    <strong>{t('clinic.patient.emergencyContactName')}:</strong>{' '}
+                    {chartPatient.emergencyContactName}
+                    {chartPatient.emergencyContactPhone ? ` · ${chartPatient.emergencyContactPhone}` : ''}
+                  </p>
+                ) : null}
+
+                <div className="clinic-chart__layout">
+                  <div className="clinic-chart__visits">
+                    <h3>{t('clinic.chart.visitHistory')}</h3>
+                    {chartVisits === null ? (
+                      <p className="clinic-muted">{t('clinic.loading')}</p>
+                    ) : chartVisits.length === 0 ? (
+                      <p className="clinic-empty">{t('clinic.chart.noVisits')}</p>
+                    ) : (
+                      <ul className="clinic-rows">
+                        {chartVisits.map((v) => (
+                          <li key={v.id}>
+                            <button
+                              type="button"
+                              className={`clinic-row clinic-row--button ${activeVisit?.id === v.id ? 'is-active' : ''}`}
+                              onClick={() => selectVisit(v)}
+                            >
+                              <span className="clinic-row__main">
+                                <strong>{v.visitDate} · #{v.queueToken ?? ''}</strong>
+                                <span className="clinic-muted">{t(`clinic.visitTypes.${v.visitType}`)}</span>
+                              </span>
+                              <span className={`clinic-chip clinic-chip--${v.status}`}>
+                                {t(`clinic.statuses.${v.status}`)}
+                              </span>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+
+                  <div className="clinic-chart__encounter">
+                    {!activeVisit ? (
+                      <p className="clinic-empty">{t('clinic.chart.selectVisit')}</p>
+                    ) : (
+                      <>
+                        <h3>
+                          {t('clinic.chart.encounterTitle')} · {activeVisit.visitDate} · #{activeVisit.queueToken ?? ''}
+                        </h3>
+                        <p>
+                          <span className={`clinic-chip clinic-chip--${activeVisit.status}`}>
+                            {t(`clinic.statuses.${activeVisit.status}`)}
+                          </span>
+                        </p>
+                        {encounter ? (
+                          <div className="clinic-form">
+                            <fieldset className="clinic-vitals">
+                              <legend>{t('clinic.vitals.title')}</legend>
+                              <div className="clinic-form__grid">
+                                {VITAL_KEYS.map((key) => (
+                                  <label key={key}>
+                                    <span>{t(`clinic.vitals.${key}`)}</span>
+                                    <input
+                                      type="number"
+                                      step="any"
+                                      value={encounter.vitals[key]}
+                                      disabled={!canClinical}
+                                      onChange={(e) => setEncounter({
+                                        ...encounter,
+                                        vitals: { ...encounter.vitals, [key]: e.target.value },
+                                      })}
+                                    />
+                                  </label>
+                                ))}
+                              </div>
+                            </fieldset>
+                            <label>
+                              <span>{t('clinic.checkin.chiefComplaint')}</span>
+                              <input
+                                value={encounter.chiefComplaint}
+                                disabled={!canClinical}
+                                onChange={(e) => setEncounter({ ...encounter, chiefComplaint: e.target.value })}
+                              />
+                            </label>
+                            <label>
+                              <span>{t('clinic.chart.diagnosis')}</span>
+                              <input
+                                value={encounter.diagnosis}
+                                disabled={!canClinical}
+                                onChange={(e) => setEncounter({ ...encounter, diagnosis: e.target.value })}
+                              />
+                            </label>
+                            <label>
+                              <span>{t('clinic.chart.diagnosisNotes')}</span>
+                              <textarea
+                                rows={3}
+                                value={encounter.diagnosisNotes}
+                                disabled={!canClinical}
+                                onChange={(e) => setEncounter({ ...encounter, diagnosisNotes: e.target.value })}
+                              />
+                            </label>
+                            <label>
+                              <span>{t('clinic.chart.treatmentNotes')}</span>
+                              <textarea
+                                rows={3}
+                                value={encounter.treatmentNotes}
+                                disabled={!canClinical}
+                                onChange={(e) => setEncounter({ ...encounter, treatmentNotes: e.target.value })}
+                              />
+                            </label>
+                            {canClinical && activeVisit.status !== 'completed'
+                              && activeVisit.status !== 'cancelled' ? (
+                              <div className="clinic-form__actions">
+                                <button
+                                  type="button"
+                                  className="clinic-btn clinic-btn--primary"
+                                  onClick={saveEncounter}
+                                  disabled={savingEncounter}
+                                >
+                                  {t('clinic.chart.save')}
+                                </button>
+                                {encounterSaved ? <span className="clinic-saved" role="status">{t('clinic.chart.saved')}</span> : null}
+                              </div>
+                            ) : null}
+                          </div>
+                        ) : null}
+                      </>
+                    )}
+                  </div>
+                </div>
+              </>
+            )}
+          </section>
+        )}
+
+        <footer className="clinic-powered">{t('clinic.poweredBy')}</footer>
+      </div>
+    </PageShell>
+  );
+}

@@ -64,6 +64,7 @@ export const SECTION_NAMES = {
   careers: 'Careers',
   cart: 'Cart',
   checkout: 'Checkout',
+  clinic: 'Clinic',
   community: 'Community',
   'consultant-availability': 'Consultant Availability',
   consultants: 'Consultants',

@@ -60582,5 +60582,134 @@
     "review": "Nou pa ka verifye demann sa a otomatikman. Kontakte sèvis konfidansyalite a pou revizyon.",
     "reauth": "Nou pa t ka verifye modpas oswa kòd otantifikasyon w lan. Tcheke enfòmasyon w epi eseye ankò.",
     "failed": "Nou pa t ka konfime verifikasyon an. Konekte epi eseye ankò, oswa kontakte sèvis konfidansyalite a."
+  },
+  "clinic": {
+    "loading": "N ap chaje…",
+    "loadError": "Gen yon pwoblèm. Tanpri eseye ankò.",
+    "notMember": "Ou pa nan ekip klinik sa a.",
+    "backToClinics": "Tout klinik yo",
+    "cancel": "Anile",
+    "back": "Retounen",
+    "search": "Chèche",
+    "poweredBy": "OxSteed ki bay sèvis sa a",
+    "home": {
+      "title": "Klinik mwen yo",
+      "subtitle": "Ouvri espas travay yon klinik, oswa kreye yon nouvo klinik.",
+      "empty": "Ou poko nan ekip okenn klinik. Kreye klinik ou a pou w kòmanse.",
+      "open": "Ouvri",
+      "createTitle": "Kreye yon klinik",
+      "nameLabel": "Non klinik la",
+      "communeLabel": "Komin",
+      "departmentLabel": "Depatman",
+      "currencyLabel": "Lajan pou bòdwo",
+      "createButton": "Kreye klinik la"
+    },
+    "roles": {
+      "owner": "Pwopriyetè",
+      "admin": "Administratè",
+      "clinician": "Doktè",
+      "nurse": "Enfimyè",
+      "receptionist": "Resèpsyonis",
+      "pharmacist": "Farmasyen",
+      "cashier": "Kesye",
+      "lab": "Laboratwa"
+    },
+    "tabs": {
+      "label": "Seksyon klinik la",
+      "queue": "Liy atant",
+      "patients": "Pasyan",
+      "chart": "Dosye pasyan"
+    },
+    "queue": {
+      "waitingCount": "k ap tann",
+      "inConsultCount": "nan konsiltasyon",
+      "lastToken": "Dènye nimewo nou bay: {{token}}",
+      "checkInButton": "Anrejistre yon pasyan",
+      "token": "Nimewo nan liy lan",
+      "start": "Kòmanse",
+      "complete": "Fin",
+      "noShow": "Pa vini",
+      "openChart": "Dosye",
+      "empty": "Pa gen moun k ap tann kounye a."
+    },
+    "checkin": {
+      "title": "Anrejistreman",
+      "searchPlaceholder": "Telefòn (+509…) oswa kòd pasyan",
+      "notFound": "Pa gen pasyan ki koresponn ak rechèch sa a.",
+      "registerNew": "Anrejistre yon nouvo pasyan",
+      "select": "Chwazi",
+      "visitType": "Kalite vizit",
+      "chiefComplaint": "Rezon vizit la",
+      "submit": "Anrejistre"
+    },
+    "visitTypes": {
+      "walk_in": "San randevou",
+      "appointment": "Randevou",
+      "follow_up": "Swivi",
+      "emergency": "Ijans"
+    },
+    "statuses": {
+      "waiting": "K ap tann",
+      "in_consultation": "Nan konsiltasyon",
+      "completed": "Fini",
+      "cancelled": "Anile",
+      "no_show": "Pa vini"
+    },
+    "patients": {
+      "searchPlaceholder": "Chèche pa telefòn (+509…) oswa kòd pasyan",
+      "registerButton": "Anrejistre pasyan",
+      "registerTitle": "Nouvo pasyan",
+      "empty": "Nou pa jwenn pasyan.",
+      "openChart": "Ouvri dosye a"
+    },
+    "patient": {
+      "firstName": "Non",
+      "lastName": "Siyati",
+      "phone": "Telefòn",
+      "secondaryPhone": "Lòt telefòn",
+      "address": "Adrès",
+      "sex": "Sèks",
+      "dateOfBirth": "Dat nesans",
+      "ageYears": "Laj (ane)",
+      "ageShort": "{{age}} an",
+      "bloodType": "Gwoup san",
+      "bloodTypeUnknown": "Nou pa konnen",
+      "allergies": "Alèji",
+      "chronicConditions": "Maladi kwonik",
+      "notes": "Nòt",
+      "emergencyContactName": "Moun pou kontakte nan ijans",
+      "emergencyContactPhone": "Telefòn moun ijans lan"
+    },
+    "sex": {
+      "unknown": "Nou pa konnen",
+      "female": "Fi",
+      "male": "Gason",
+      "other": "Lòt"
+    },
+    "chart": {
+      "noPatient": "Chwazi yon pasyan nan liy lan oswa nan lis la pou ouvri dosye li.",
+      "visitHistory": "Vizit yo",
+      "noVisits": "Poko gen vizit.",
+      "selectVisit": "Chwazi yon vizit pou wè konsiltasyon an.",
+      "encounterTitle": "Konsiltasyon",
+      "allergies": "Alèji",
+      "diagnosis": "Dyagnostik",
+      "diagnosisNotes": "Nòt sou dyagnostik la",
+      "treatmentNotes": "Tretman ak plan",
+      "save": "Anrejistre konsiltasyon an",
+      "saved": "Li anrejistre."
+    },
+    "vitals": {
+      "title": "Siy vital yo",
+      "temperatureC": "Tanperati (°C)",
+      "bpSystolic": "Tansyon sistolik",
+      "bpDiastolic": "Tansyon diyastolik",
+      "pulseBpm": "Batman kè (bpm)",
+      "respRate": "Respirasyon",
+      "spo2Pct": "SpO2 (%)",
+      "weightKg": "Pwa (kg)",
+      "heightCm": "Wotè (cm)",
+      "glucoseMgDl": "Sik nan san (mg/dL)"
+    }
   }
 }

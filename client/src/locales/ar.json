@@ -60740,5 +60740,134 @@
     "review": "لا يمكن التحقق من هذا الطلب تلقائيًا. تواصل مع دعم الخصوصية للمراجعة.",
     "reauth": "تعذر التحقق من كلمة المرور أو رمز المصادقة. تحقق من بياناتك وحاول مرة أخرى.",
     "failed": "تعذر تأكيد التحقق. سجل الدخول وحاول مجددًا، أو تواصل مع دعم الخصوصية."
+  },
+  "clinic": {
+    "loading": "جارٍ التحميل…",
+    "loadError": "حدث خطأ ما. حاول مرة أخرى.",
+    "notMember": "أنت لست من فريق هذه العيادة.",
+    "backToClinics": "كل العيادات",
+    "cancel": "إلغاء",
+    "back": "رجوع",
+    "search": "بحث",
+    "poweredBy": "بدعم من OxSteed",
+    "home": {
+      "title": "عياداتي",
+      "subtitle": "افتح مساحة عمل عيادة أو أنشئ عيادة جديدة.",
+      "empty": "لست بعد من فريق أي عيادة. أنشئ عيادتك للبدء.",
+      "open": "فتح",
+      "createTitle": "إنشاء عيادة",
+      "nameLabel": "اسم العيادة",
+      "communeLabel": "البلدية",
+      "departmentLabel": "المحافظة",
+      "currencyLabel": "عملة الفوترة",
+      "createButton": "إنشاء العيادة"
+    },
+    "roles": {
+      "owner": "المالك",
+      "admin": "مسؤول",
+      "clinician": "طبيب",
+      "nurse": "ممرض",
+      "receptionist": "موظف استقبال",
+      "pharmacist": "صيدلي",
+      "cashier": "أمين صندوق",
+      "lab": "المختبر"
+    },
+    "tabs": {
+      "label": "أقسام العيادة",
+      "queue": "قائمة الانتظار",
+      "patients": "المرضى",
+      "chart": "ملف المريض"
+    },
+    "queue": {
+      "waitingCount": "في الانتظار",
+      "inConsultCount": "في الاستشارة",
+      "lastToken": "آخر رقم صدر: {{token}}",
+      "checkInButton": "تسجيل وصول مريض",
+      "token": "رقم الانتظار",
+      "start": "بدء",
+      "complete": "إنهاء",
+      "noShow": "لم يحضر",
+      "openChart": "الملف",
+      "empty": "لا يوجد أحد في الانتظار الآن."
+    },
+    "checkin": {
+      "title": "تسجيل الوصول",
+      "searchPlaceholder": "الهاتف (+509…) أو رمز المريض",
+      "notFound": "لا يوجد مريض يطابق هذا البحث.",
+      "registerNew": "تسجيل مريض جديد",
+      "select": "اختيار",
+      "visitType": "نوع الزيارة",
+      "chiefComplaint": "سبب الزيارة",
+      "submit": "تسجيل الوصول"
+    },
+    "visitTypes": {
+      "walk_in": "بدون موعد",
+      "appointment": "موعد",
+      "follow_up": "متابعة",
+      "emergency": "طوارئ"
+    },
+    "statuses": {
+      "waiting": "في الانتظار",
+      "in_consultation": "في الاستشارة",
+      "completed": "مكتملة",
+      "cancelled": "ملغاة",
+      "no_show": "لم يحضر"
+    },
+    "patients": {
+      "searchPlaceholder": "ابحث بالهاتف (+509…) أو رمز المريض",
+      "registerButton": "تسجيل مريض",
+      "registerTitle": "مريض جديد",
+      "empty": "لم يتم العثور على مرضى.",
+      "openChart": "فتح الملف"
+    },
+    "patient": {
+      "firstName": "الاسم الأول",
+      "lastName": "اسم العائلة",
+      "phone": "الهاتف",
+      "secondaryPhone": "هاتف آخر",
+      "address": "العنوان",
+      "sex": "الجنس",
+      "dateOfBirth": "تاريخ الولادة",
+      "ageYears": "العمر (سنوات)",
+      "ageShort": "{{age}} سنة",
+      "bloodType": "فصيلة الدم",
+      "bloodTypeUnknown": "غير معروف",
+      "allergies": "الحساسية",
+      "chronicConditions": "الأمراض المزمنة",
+      "notes": "ملاحظات",
+      "emergencyContactName": "جهة اتصال للطوارئ",
+      "emergencyContactPhone": "هاتف جهة اتصال الطوارئ"
+    },
+    "sex": {
+      "unknown": "غير معروف",
+      "female": "أنثى",
+      "male": "ذكر",
+      "other": "آخر"
+    },
+    "chart": {
+      "noPatient": "اختر مريضًا من قائمة الانتظار أو قائمة المرضى لفتح ملفه.",
+      "visitHistory": "الزيارات",
+      "noVisits": "لا توجد زيارات بعد.",
+      "selectVisit": "اختر زيارة لعرض الاستشارة.",
+      "encounterTitle": "الاستشارة",
+      "allergies": "الحساسية",
+      "diagnosis": "التشخيص",
+      "diagnosisNotes": "ملاحظات التشخيص",
+      "treatmentNotes": "العلاج والخطة",
+      "save": "حفظ الاستشارة",
+      "saved": "تم الحفظ."
+    },
+    "vitals": {
+      "title": "العلامات الحيوية",
+      "temperatureC": "الحرارة (°C)",
+      "bpSystolic": "الضغط الانقباضي",
+      "bpDiastolic": "الضغط الانبساطي",
+      "pulseBpm": "النبض (نبضة/دقيقة)",
+      "respRate": "معدل التنفس",
+      "spo2Pct": "SpO2 (%)",
+      "weightKg": "الوزن (كغ)",
+      "heightCm": "الطول (سم)",
+      "glucoseMgDl": "السكر (mg/dL)"
+    }
   }
 }

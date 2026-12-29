@@ -215,6 +215,16 @@
     "title": "Checkout Cart Id"
   },
   {
+    "path": "/clinic",
+    "section": "clinic",
+    "title": "Clinic"
+  },
+  {
+    "path": "/clinic/:clinicId",
+    "section": "clinic",
+    "title": "Clinic Clinic Id"
+  },
+  {
     "path": "/community",
     "section": "community",
     "title": "Community"

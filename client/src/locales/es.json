@@ -60582,5 +60582,134 @@
     "review": "No se puede verificar esta solicitud automáticamente. Contacta con el servicio de privacidad para su revisión.",
     "reauth": "No se pudo verificar tu contraseña o código de autenticación. Comprueba tus credenciales e inténtalo de nuevo.",
     "failed": "No se pudo confirmar la verificación. Inicia sesión e inténtalo de nuevo o contacta con el servicio de privacidad."
+  },
+  "clinic": {
+    "loading": "Cargando…",
+    "loadError": "Algo salió mal. Inténtelo de nuevo.",
+    "notMember": "Usted no forma parte del personal de esta clínica.",
+    "backToClinics": "Todas las clínicas",
+    "cancel": "Cancelar",
+    "back": "Atrás",
+    "search": "Buscar",
+    "poweredBy": "Con tecnología de OxSteed",
+    "home": {
+      "title": "Mis clínicas",
+      "subtitle": "Abra el espacio de trabajo de una clínica o cree una nueva.",
+      "empty": "Todavía no forma parte del personal de ninguna clínica. Cree su clínica para empezar.",
+      "open": "Abrir",
+      "createTitle": "Crear una clínica",
+      "nameLabel": "Nombre de la clínica",
+      "communeLabel": "Comuna",
+      "departmentLabel": "Departamento",
+      "currencyLabel": "Moneda de facturación",
+      "createButton": "Crear clínica"
+    },
+    "roles": {
+      "owner": "Propietario",
+      "admin": "Administrador",
+      "clinician": "Médico",
+      "nurse": "Enfermero",
+      "receptionist": "Recepcionista",
+      "pharmacist": "Farmacéutico",
+      "cashier": "Cajero",
+      "lab": "Laboratorio"
+    },
+    "tabs": {
+      "label": "Secciones de la clínica",
+      "queue": "Cola",
+      "patients": "Pacientes",
+      "chart": "Expediente"
+    },
+    "queue": {
+      "waitingCount": "en espera",
+      "inConsultCount": "en consulta",
+      "lastToken": "Último número entregado: {{token}}",
+      "checkInButton": "Registrar un paciente",
+      "token": "Número de cola",
+      "start": "Iniciar",
+      "complete": "Completar",
+      "noShow": "No se presentó",
+      "openChart": "Expediente",
+      "empty": "No hay nadie esperando ahora."
+    },
+    "checkin": {
+      "title": "Registro de llegada",
+      "searchPlaceholder": "Teléfono (+509…) o código de paciente",
+      "notFound": "Ningún paciente coincide con esa búsqueda.",
+      "registerNew": "Registrar un paciente nuevo",
+      "select": "Seleccionar",
+      "visitType": "Tipo de visita",
+      "chiefComplaint": "Motivo de la visita",
+      "submit": "Registrar llegada"
+    },
+    "visitTypes": {
+      "walk_in": "Sin cita",
+      "appointment": "Cita",
+      "follow_up": "Seguimiento",
+      "emergency": "Emergencia"
+    },
+    "statuses": {
+      "waiting": "En espera",
+      "in_consultation": "En consulta",
+      "completed": "Completada",
+      "cancelled": "Cancelada",
+      "no_show": "No se presentó"
+    },
+    "patients": {
+      "searchPlaceholder": "Buscar por teléfono (+509…) o código de paciente",
+      "registerButton": "Registrar paciente",
+      "registerTitle": "Paciente nuevo",
+      "empty": "No se encontraron pacientes.",
+      "openChart": "Abrir expediente"
+    },
+    "patient": {
+      "firstName": "Nombre",
+      "lastName": "Apellido",
+      "phone": "Teléfono",
+      "secondaryPhone": "Otro teléfono",
+      "address": "Dirección",
+      "sex": "Sexo",
+      "dateOfBirth": "Fecha de nacimiento",
+      "ageYears": "Edad (años)",
+      "ageShort": "{{age}} años",
+      "bloodType": "Grupo sanguíneo",
+      "bloodTypeUnknown": "Desconocido",
+      "allergies": "Alergias",
+      "chronicConditions": "Enfermedades crónicas",
+      "notes": "Notas",
+      "emergencyContactName": "Contacto de emergencia",
+      "emergencyContactPhone": "Teléfono del contacto de emergencia"
+    },
+    "sex": {
+      "unknown": "Desconocido",
+      "female": "Femenino",
+      "male": "Masculino",
+      "other": "Otro"
+    },
+    "chart": {
+      "noPatient": "Seleccione un paciente de la cola o de la lista para abrir su expediente.",
+      "visitHistory": "Visitas",
+      "noVisits": "Todavía no hay visitas.",
+      "selectVisit": "Seleccione una visita para ver la consulta.",
+      "encounterTitle": "Consulta",
+      "allergies": "Alergias",
+      "diagnosis": "Diagnóstico",
+      "diagnosisNotes": "Notas del diagnóstico",
+      "treatmentNotes": "Tratamiento y plan",
+      "save": "Guardar consulta",
+      "saved": "Guardado."
+    },
+    "vitals": {
+      "title": "Signos vitales",
+      "temperatureC": "Temp. (°C)",
+      "bpSystolic": "PA sistólica",
+      "bpDiastolic": "PA diastólica",
+      "pulseBpm": "Pulso (lpm)",
+      "respRate": "Frec. respiratoria",
+      "spo2Pct": "SpO2 (%)",
+      "weightKg": "Peso (kg)",
+      "heightCm": "Estatura (cm)",
+      "glucoseMgDl": "Glucosa (mg/dL)"
+    }
   }
 }
