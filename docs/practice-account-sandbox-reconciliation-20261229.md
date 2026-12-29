@@ -52,3 +52,16 @@ The combined clinic and practice classification registry and route/slug
 reservations preserve both scopes; ordinary contact writer accounting stays
 21 known/20 staged, isolated practice adds 1/1, aggregate 22/21. All activation
 and production release decisions remain separate.
+
+## Combined locale shard reconciliation
+Both hosted client build and mounted practice build on `dd799429` failed
+at the unchanged `localeShardLoaders.test.mjs`: the combined clinic and
+practice French catalog produces six legacy shards but the static loader
+imported and counted only five. Add the sixth `fr-5.json` import before
+namespace modules and set its exact legacy count to six. The existing real
+splitter/loader test passes for all 20 source locales in a disposable local
+fixture; all six French shards are under the unchanged 528 KiB cap. No
+translation, namespace, test assertion, splitter threshold or runtime
+activation gate changed. Fresh hosted build and mounted verification are
+still required. The subsequent inert default `c5c632c4` adds no schema, so
+practice migration `20261229124801` remains append-safe.
