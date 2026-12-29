@@ -354,7 +354,7 @@ async function applyTransition(db, {
   if (idColumn !== 'id') throw new Error(`logisticsStateMachine: rejected idColumn for ${entityType}: ${String(idColumn)}`);
   const client = await db.connect();
   try {
-    await client.query('BEGIN');
+    await client.query(entityType==='inventory_allocation'?'BEGIN ISOLATION LEVEL READ COMMITTED':'BEGIN');
     const cur = await client.query(
       `SELECT ${statusColumn} AS status FROM ${table} WHERE ${idColumn} = $1 FOR UPDATE`,
       [id]
@@ -371,11 +371,45 @@ async function applyTransition(db, {
         entityType, id, from, to, allowed: machine.allowedFrom(from),
       };
     }
+    // Release is a recorded physical handoff, not an editable status. On
+    // exact state replay return the original evidence under its existing row
+    // lock, without resetting actor/time, repeating funding, or auditing a
+    // second handoff. A malformed historical release must be reviewed.
+    if (entityType === 'inventory_allocation' && from === 'released' && to === 'released') {
+      const {rows:[record]}=await client.query('SELECT * FROM inventory_allocations WHERE id=$1',[id]);
+      if(!record?.released_by||record.released_at==null||!Number.isFinite(new Date(record.released_at).getTime())){
+        await client.query('ROLLBACK');
+        return {ok:false,reason:'guard_blocked',code:'transition_guard_blocked',entityType,id,from,to,
+          blocker:{code:'allocation_release_evidence_missing',message:'Original release evidence is missing. Review the historical allocation.'}};
+      }
+      await client.query('COMMIT');
+      return {ok:true,record,from,to,replayed:true};
+    }
+    if(entityType==='inventory_allocation'){
+      const releaseCols=new Set(['released_at','released_by']);
+      const hasReleaseWrite=[...Object.keys(set),...nowColumns].some(c=>releaseCols.has(c))||
+        releaseCols.has(appendNotes?.column);
+      // Only the original release transition may stamp metadata. Generic
+      // callers can neither supply a claimed timestamp nor erase/update it
+      // during a dispute, reopen or delivery.
+      if(to==='released' ? (!actorUserId||set.released_by!==actorUserId||
+          Object.keys(set).length!==1||nowColumns.length!==1||nowColumns[0]!=='released_at'||appendNotes)
+        : hasReleaseWrite){
+        await client.query('ROLLBACK');
+        return {ok:false,reason:'guard_blocked',code:'transition_guard_blocked',entityType,id,from,to,
+          blocker:{code:'allocation_release_evidence_invalid',message:'Release evidence is immutable and must be recorded by the authorized release command.'}};
+      }
+    }
     // Funding/fulfillment gate: a registered guard may refuse the move even
     // when the graph allows it. Refusals roll back and surface as
     // { ok: false, reason: 'guard_blocked', blocker } so callers can return
     // the blocker to the UI instead of throwing a generic 409.
     const guard = getTransitionGuard(entityType, to);
+    if(entityType==='inventory_allocation'&&to==='released'&&from!==to&&!guard){
+      await client.query('ROLLBACK');
+      return {ok:false,reason:'guard_blocked',code:'transition_guard_blocked',entityType,id,from,to,
+        blocker:{code:'allocation_release_guard_missing',message:'Release requirements could not be verified.'}};
+    }
     if (guard && from !== to) {
       const blocker = await guard(client, { entityType, id, from, to, actorUserId });
       if (blocker) {

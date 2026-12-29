@@ -1,3 +1,4 @@
+import { isClinicPath } from '../utils/clinicPrivacy.mjs';
 export function uuidv7(now = Date.now()) {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   for (let i = 5, n = now; i >= 0; i--, n = Math.floor(n / 256))
@@ -60,6 +61,7 @@ const ROOT_SLUG_EXCLUDED_SEGMENTS = new Set([
   "vehicles", "verify", "wallet",
 ]);
 export function routeTemplate(pathname, routes) {
+  if (isClinicPath(pathname)) return null;
   const singleSegment = /^\/([^/?#]+)\/?$/.exec(String(pathname || ""));
   if (singleSegment && ROOT_SLUG_EXCLUDED_SEGMENTS.has(singleSegment[1].toLowerCase())) {
     return null;
@@ -124,7 +126,7 @@ export function safeProps(name, props, fields, routes) {
     Object.keys(props).some((k) => !fields[name].includes(k))
   )
     return null;
-  if ("route" in props && !routes.includes(props.route)) return null;
+  if ("route" in props && (isClinicPath(props.route) || !routes.includes(props.route))) return null;
   if (
     Object.values(props).some(
       (v) => !["string", "number", "boolean"].includes(typeof v),

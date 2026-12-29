@@ -120,3 +120,21 @@ describe('logger', () => {
     expect(line).not.toContain('a@b.co');
   });
 });
+
+describe('clinic telemetry isolation',()=>{
+ test('no clinic resource identifiers or patient lookup query survive logs',()=>{
+   expect(redactPath('/api/clinic/clinic-1/patients/patient-2?phone=synthetic')).toBe('/api/clinic/:redacted');
+   expect(redactPath('/clinic/clinic-1')).toBe('/clinic/:redacted');
+   expect(redactPath('/api/clinics-public/synthetic')).toBe('/api/clinics-public/synthetic');
+ });
+ test.each([
+  {request:{url:'https://oxsteed.com/api/clinic/fixture/patients'},message:'PRIVATE-SYNTHETIC'},
+  {transaction:'POST /api/clinic/:clinicId/patients/by-phone'},
+  {spans:[{description:'GET /api/clinic/fixture/patients'}]},
+  {breadcrumbs:{values:[{data:{url:'/clinic/fixture'}}]}},
+ ])('entire clinic provider event is discarded',event=>expect(scrubTelemetryEvent(event)).toBeNull());
+ test('clinic breadcrumb discarded; unrelated event retained',()=>{
+   expect(scrubBreadcrumb({data:{url:'/api/clinic/fixture'}})).toBeNull();
+   expect(scrubTelemetryEvent({request:{url:'/api/jobs/fixture'}})).not.toBeNull();
+ });
+});
