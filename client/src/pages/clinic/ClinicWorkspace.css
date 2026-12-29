@@ -1,0 +1,560 @@
+/* Clinic workspace: operator density, tenant-led header, compact rows.
+   Colors and surfaces come from the shared theme tokens in index.css so
+   light, dark, and RTL behave like every other operator surface. */
+
+.clinic-home,
+.clinic-work {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: var(--density-pad, 16px);
+  color: var(--app-text);
+}
+
+.clinic-home__head {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  margin-bottom: 16px;
+}
+
+.clinic-home__head h1,
+.clinic-work__head h1 {
+  font-size: var(--text-2xl);
+  margin: 0;
+}
+
+.clinic-home__head p,
+.clinic-work__head p {
+  margin: 4px 0 0;
+}
+
+.clinic-muted {
+  color: var(--app-text-muted);
+  font-size: var(--text-sm);
+}
+
+.clinic-alert {
+  background: var(--accent-red-bg, #fef2f2);
+  color: var(--accent-red-fg, #991b1b);
+  border: 1px solid var(--accent-red-border, #fca5a5);
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin: 0 0 12px;
+}
+
+/* Leftover-work strips (stale visits, overdue appointments): the
+   amber exception surface, so unfinished work from earlier days is
+   impossible to miss without shouting like an error. */
+.clinic-panel--alert {
+  border-color: var(--accent-amber-border, #f59e0b);
+}
+
+.clinic-empty {
+  color: var(--app-text-muted);
+  border: 1px dashed var(--app-border);
+  border-radius: 8px;
+  padding: 14px;
+  text-align: center;
+}
+
+.clinic-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--app-border-solid);
+  background: var(--app-surface);
+  color: var(--app-text);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.clinic-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.clinic-btn--primary {
+  background: var(--app-brand);
+  border-color: var(--app-brand);
+  color: #fff;
+}
+
+.clinic-btn--quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--app-text-muted);
+}
+
+.clinic-link {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--app-brand);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.clinic-picker {
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.clinic-picker__row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 12px 14px;
+  border: 1px solid var(--app-border);
+  border-radius: 10px;
+  background: var(--app-surface);
+  color: var(--app-text);
+  cursor: pointer;
+  text-align: start;
+}
+
+.clinic-picker__main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.clinic-picker__open {
+  color: var(--app-brand);
+  font-weight: 600;
+  font-size: var(--text-sm);
+}
+
+.clinic-work__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.clinic-pulse {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  align-items: baseline;
+  padding: 10px 14px;
+  border: 1px solid var(--app-border);
+  border-radius: 10px;
+  background: var(--app-surface-2);
+  margin-bottom: 12px;
+  font-size: var(--text-sm);
+}
+
+.clinic-pulse strong {
+  font-size: var(--text-lg);
+}
+
+.clinic-pulse__token {
+  color: var(--app-brand);
+  font-weight: 700;
+}
+
+.clinic-tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--app-border);
+  margin-bottom: 14px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.clinic-tabs button {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--app-text-muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.clinic-tabs button.is-active {
+  color: var(--app-text);
+  border-bottom-color: var(--app-brand);
+}
+
+.clinic-tabs button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.clinic-actions {
+  margin-bottom: 12px;
+}
+
+.clinic-panel {
+  border: 1px solid var(--app-border);
+  border-radius: 10px;
+  background: var(--app-surface);
+  padding: 14px;
+  margin-bottom: 14px;
+}
+
+.clinic-panel h2 {
+  font-size: var(--text-lg);
+  margin: 0 0 10px;
+}
+
+.clinic-search {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.clinic-search__field {
+  flex: 1;
+  min-width: 220px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--app-border-solid);
+  border-radius: 8px;
+  background: var(--app-surface);
+  padding: 0 10px;
+}
+
+.clinic-search__field input {
+  flex: 1;
+  min-height: 44px;
+  border: none;
+  background: none;
+  color: var(--app-text);
+  font: inherit;
+  outline: none;
+}
+
+.clinic-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.clinic-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid var(--app-border);
+  border-radius: 10px;
+  background: var(--app-surface);
+  color: var(--app-text);
+}
+
+.clinic-row--button {
+  cursor: pointer;
+  text-align: start;
+  font: inherit;
+}
+
+.clinic-row--button.is-active {
+  border-color: var(--app-brand);
+}
+
+.clinic-row__main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.clinic-row__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+.clinic-token {
+  font-size: var(--text-2xl);
+  font-weight: 800;
+  min-width: 52px;
+  text-align: center;
+  padding: 6px 0;
+  border-radius: 8px;
+  background: var(--app-surface-2);
+}
+
+.clinic-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--app-border-solid);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.clinic-chip--waiting {
+  background: var(--accent-amber-bg, #fffbeb);
+  color: var(--accent-amber-fg, #92400e);
+  border-color: var(--accent-amber-border, #fcd34d);
+}
+
+.clinic-chip--in_consultation {
+  background: var(--accent-indigo-bg, #eef2ff);
+  color: var(--accent-indigo-fg, #3730a3);
+  border-color: var(--accent-indigo-border, #a5b4fc);
+}
+
+.clinic-chip--completed {
+  background: var(--accent-green-bg, #f0fdf4);
+  color: var(--accent-green-fg, #166534);
+  border-color: var(--accent-green-border, #86efac);
+}
+
+.clinic-chip--alert {
+  background: var(--accent-red-bg, #fef2f2);
+  color: var(--accent-red-fg, #991b1b);
+  border-color: var(--accent-red-border, #fca5a5);
+}
+
+.clinic-form {
+  border: 1px solid var(--app-border);
+  border-radius: 10px;
+  background: var(--app-surface);
+  padding: 14px;
+  margin-bottom: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.clinic-form h2,
+.clinic-form h3 {
+  margin: 0;
+}
+
+.clinic-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.clinic-form label > span {
+  color: var(--app-text-muted);
+}
+
+.clinic-form input,
+.clinic-form select,
+.clinic-form textarea {
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--app-border-solid);
+  border-radius: 8px;
+  background: var(--app-surface);
+  color: var(--app-text);
+  font: inherit;
+  font-weight: 400;
+}
+
+.clinic-form__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+}
+
+.clinic-form__wide {
+  grid-column: span 2;
+}
+
+.clinic-form__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.clinic-qty {
+  width: 72px;
+  min-height: 44px;
+  padding: 6px 8px;
+  border: 1px solid var(--app-border);
+  border-radius: 8px;
+  background: var(--app-surface);
+  color: var(--app-text);
+}
+
+.clinic-row--wrap {
+  flex-wrap: wrap;
+}
+
+.clinic-form--inline {
+  flex: 1 1 100%;
+  border-top: 1px solid var(--app-border);
+  padding-top: 10px;
+}
+
+/* The prescription print sheet exists only on paper: the patient
+   carries it to the pharmacy counter and home. */
+.clinic-print-sheet {
+  display: none;
+}
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+
+  .clinic-print-sheet,
+  .clinic-print-sheet * {
+    visibility: visible;
+  }
+
+  .clinic-print-sheet {
+    display: block !important;
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    color: #000;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  .clinic-print-sheet h2 {
+    margin-bottom: 4px;
+  }
+
+  .clinic-print-sheet h3,
+  .clinic-print-sheet h4 {
+    margin: 12px 0 4px;
+  }
+
+  .clinic-print-sheet p {
+    margin: 4px 0;
+  }
+
+  /* The clinic owns the document; OxSteed is only the platform line
+     at the foot of the page. */
+  .clinic-print-sheet__footer {
+    margin-top: 18px !important;
+    font-size: 11px;
+    color: #555;
+  }
+
+  .clinic-print-sheet ul {
+    padding-left: 18px;
+  }
+}
+
+.clinic-check {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.clinic-check input {
+  min-height: 0;
+  width: 20px;
+  height: 20px;
+}
+
+.clinic-vitals {
+  border: 1px solid var(--app-border);
+  border-radius: 10px;
+  padding: 12px;
+  margin: 0;
+}
+
+.clinic-vitals legend {
+  font-weight: 700;
+  padding: 0 6px;
+}
+
+.clinic-chart__head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.clinic-chart__head h2 {
+  margin: 0;
+  font-size: var(--text-xl);
+}
+
+.clinic-chart__fact {
+  margin: 2px 0;
+  font-size: var(--text-sm);
+}
+
+.clinic-chart__layout {
+  display: grid;
+  grid-template-columns: minmax(240px, 340px) 1fr;
+  gap: 14px;
+  align-items: start;
+  margin-top: 12px;
+}
+
+.clinic-chart__visits h3,
+.clinic-chart__encounter h3 {
+  margin: 0 0 8px;
+  font-size: var(--text-base);
+}
+
+.clinic-saved {
+  color: var(--accent-green-fg, #166534);
+  font-weight: 600;
+  font-size: var(--text-sm);
+}
+
+.clinic-powered {
+  margin-top: 22px;
+  text-align: center;
+  color: var(--app-text-faint);
+  font-size: var(--text-xs);
+}
+
+@media (max-width: 760px) {
+  .clinic-chart__layout {
+    grid-template-columns: 1fr;
+  }
+
+  .clinic-form__wide {
+    grid-column: span 1;
+  }
+
+  .clinic-row {
+    flex-wrap: wrap;
+  }
+}

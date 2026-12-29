@@ -72,13 +72,24 @@ integrity depends on the existing root even while strict reads stay off.
 The support-AI candidate cache is a distinct generation-bound dependency,
 not a reason to activate candidate generation or make provider calls.
 
-Clinic #1617 is outside this deployed baseline. Its future two legacy-root
-columns require explicit inventory and recovery review before any rotation:
-facility phone HMAC has no current writer or reconstructable source;
-patient primary phone is recovered only from authenticated row-bound
-encrypted identity JSON and exact clinic membership scope. See the
-missing-pair repair document. No clinic launch or additional key family is
-authorized here.
+Clinic #1617 is included in this reconciled source candidate, not the
+original deployed baseline. The exact reviewed registry now includes two
+additional legacy-root columns: **11 across 9 tables** (8 existing staged
+successor columns and 1 independent support cache unchanged). The
+canonical users product counts remain **21 logical sites, 20 staged**.
+The separate clinic inventory pins exactly five HMAC sites: staff email
+resolution reads the legacy users email index (no write), patient
+registration/update/merge write the clinic-scoped patient phone index,
+and exact patient lookup reads it. No clinic successor reader, writer or
+generation flag exists. Facility phone HMAC remains nullable and has no
+runtime writer, reader or reconstructable source. Require proof of an
+unused NULL facility column or a separately reviewed retirement; never
+infer source from patient data. Patient primary phone is recoverable only
+from authenticated row-bound identity JSON; prove key generation, tenant
+scope, merge/update/deletion/restore and fleet fences before rotation.
+The new structured demographics envelope does not add a blind index or
+change canonical contact writers. See the missing-pair repair document.
+Clinic operations, rotation and legacy key retirement stay OFF.
 
 ## Exact operational blockers retained
 
