@@ -34,9 +34,26 @@ const MEDICATION_FORMS = Object.freeze([
   'inhaler', 'suppository', 'other',
 ]);
 
+async function lockActivePatient(client,clinicId,patientId) {
+  const { rows } = await client.query(
+    `SELECT id FROM clinic_patients WHERE id=$1 AND clinic_id=$2 AND deleted_at IS NULL FOR UPDATE`, [patientId,clinicId]);
+  if (!rows[0]) throw new ClinicError(404, 'Active patient not found');
+}
+
+async function lockPrescription(client,clinicId,prescriptionId) {
+  const { rows: before } = await client.query(
+    `SELECT patient_id FROM clinic_prescriptions WHERE id=$1 AND clinic_id=$2 AND deleted_at IS NULL`, [prescriptionId,clinicId]);
+  if (!before[0]) throw new ClinicError(404,'Prescription not found');
+  await lockActivePatient(client,clinicId,before[0].patient_id);
+  const { rows } = await client.query(
+    `SELECT * FROM clinic_prescriptions WHERE id=$1 AND clinic_id=$2 AND deleted_at IS NULL FOR UPDATE`, [prescriptionId,clinicId]);
+  if(!rows[0]||rows[0].patient_id!==before[0].patient_id) throw new ClinicError(409,'Prescription patient changed; reload and retry');
+  return rows[0];
+}
+
 function positiveInt(value, label) {
   const num = Number(value);
-  if (!Number.isInteger(num) || num <= 0) {
+  if ((typeof value!=='string'&&typeof value!=='number') || !Number.isSafeInteger(num) || num <= 0 || num>2147483647) {
     throw new ClinicError(400, `${label} must be a positive whole number`);
   }
   return num;
@@ -363,8 +380,8 @@ const PRESCRIPTION_SELECT = `
   SELECT rx.*, m.name AS medication_name, m.strength, m.form, m.unit_label,
          p.patient_code
     FROM clinic_prescriptions rx
-    JOIN clinic_medications m ON m.id = rx.medication_id
-    JOIN clinic_patients p ON p.id = rx.patient_id`;
+    JOIN clinic_medications m ON m.id = rx.medication_id AND m.clinic_id=rx.clinic_id
+    JOIN clinic_patients p ON p.id = rx.patient_id AND p.clinic_id=rx.clinic_id`;
 
 async function prescribe(clinicId, actorUserId, visitId, input) {
   assertUuid(clinicId, 'clinicId');
@@ -372,44 +389,55 @@ async function prescribe(clinicId, actorUserId, visitId, input) {
   assertUuid(input?.medicationId, 'medicationId');
   await requireMembership(clinicId, actorUserId, CLINICAL_WRITE_ROLES);
   const quantity = positiveInt(input?.quantity, 'quantity');
-  const { rows: visits } = await db.query(
-    `SELECT id, patient_id, status FROM clinic_visits
-      WHERE id = $1 AND clinic_id = $2 AND deleted_at IS NULL`,
-    [visitId, clinicId]
-  );
-  const visit = visits[0];
-  if (!visit) throw new ClinicError(404, 'Visit not found');
-  if (['completed', 'cancelled', 'no_show'].includes(visit.status)) {
-    throw new ClinicError(409, 'A closed visit cannot gain a prescription');
-  }
-  const { rows: meds } = await db.query(
-    `SELECT id FROM clinic_medications
-      WHERE id = $1 AND clinic_id = $2 AND deleted_at IS NULL AND is_active = TRUE`,
-    [input.medicationId, clinicId]
-  );
-  if (!meds[0]) throw new ClinicError(404, 'Medication not found');
-  const rxId = require('crypto').randomUUID();
-  const instructions = {};
-  for (const key of ['dosage', 'frequency', 'duration', 'notes']) {
-    if (input?.[key]) instructions[key] = String(input[key]).trim();
-  }
-  const instructionsEncrypted = Object.keys(instructions).length
-    ? encJson(instructions, 'identity',
-      'clinic_prescriptions', 'instructions_encrypted', rxId)
-    : null;
-  const { rows } = await db.query(
-    `INSERT INTO clinic_prescriptions
-       (id, clinic_id, visit_id, patient_id, medication_id,
-        quantity_prescribed, instructions_encrypted, prescribed_by_user_id)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-     RETURNING id`,
-    [rxId, clinicId, visitId, visit.patient_id, input.medicationId,
-      quantity, instructionsEncrypted, actorUserId]
-  );
-  const { rows: full } = await db.query(
-    `${PRESCRIPTION_SELECT} WHERE rx.id = $1`, [rows[0].id]
-  );
-  return prescriptionView(full[0]);
+  const client=await db.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows: before }=await client.query(
+      `SELECT patient_id FROM clinic_visits WHERE id=$1 AND clinic_id=$2 AND deleted_at IS NULL`,[visitId,clinicId]);
+    if(!before[0])throw new ClinicError(404,'Visit not found');
+    await lockActivePatient(client,clinicId,before[0].patient_id);
+    const { rows: visits } = await client.query(
+      `SELECT id, patient_id, status FROM clinic_visits
+        WHERE id = $1 AND clinic_id = $2 AND deleted_at IS NULL FOR UPDATE`,
+      [visitId, clinicId]
+    );
+    const visit = visits[0];
+    if (!visit || visit.patient_id!==before[0].patient_id) throw new ClinicError(409, 'Visit patient changed; reload and retry');
+    if (['completed', 'cancelled', 'no_show'].includes(visit.status)) {
+      throw new ClinicError(409, 'A closed visit cannot gain a prescription');
+    }
+    const { rows: meds } = await client.query(
+      `SELECT id FROM clinic_medications
+        WHERE id = $1 AND clinic_id = $2 AND deleted_at IS NULL AND is_active = TRUE`,
+      [input.medicationId, clinicId]
+    );
+    if (!meds[0]) throw new ClinicError(404, 'Medication not found');
+    const rxId = require('crypto').randomUUID();
+    const instructions = {};
+    for (const key of ['dosage', 'frequency', 'duration', 'notes']) {
+      if (input?.[key]) instructions[key] = String(input[key]).trim();
+    }
+    const instructionsEncrypted = Object.keys(instructions).length
+      ? encJson(instructions, 'identity',
+        'clinic_prescriptions', 'instructions_encrypted', rxId)
+      : null;
+    const { rows } = await client.query(
+      `INSERT INTO clinic_prescriptions
+         (id, clinic_id, visit_id, patient_id, medication_id,
+          quantity_prescribed, instructions_encrypted, prescribed_by_user_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       RETURNING id`,
+      [rxId, clinicId, visitId, visit.patient_id, input.medicationId,
+        quantity, instructionsEncrypted, actorUserId]
+    );
+    const { rows: full } = await client.query(
+      `${PRESCRIPTION_SELECT} WHERE rx.id = $1`, [rows[0].id]
+    );
+    const result=prescriptionView(full[0]);
+    await client.query('COMMIT');
+    return result;
+  } catch(err){await client.query('ROLLBACK');throw err;}
+  finally{client.release();}
 }
 
 // Cancelling a prescription (second review finding 9): a
@@ -427,14 +455,7 @@ async function cancelPrescription(clinicId, actorUserId, prescriptionId) {
   const client = await db.connect();
   try {
     await client.query('BEGIN');
-    const { rows } = await client.query(
-      `SELECT * FROM clinic_prescriptions
-        WHERE id = $1 AND clinic_id = $2 AND deleted_at IS NULL
-        FOR UPDATE`,
-      [prescriptionId, clinicId]
-    );
-    const rx = rows[0];
-    if (!rx) throw new ClinicError(404, 'Prescription not found');
+    const rx=await lockPrescription(client,clinicId,prescriptionId);
     if (!['pending', 'partially_dispensed'].includes(rx.status)) {
       throw new ClinicError(409, 'Prescription is no longer open');
     }
@@ -444,11 +465,12 @@ async function cancelPrescription(clinicId, actorUserId, prescriptionId) {
         WHERE id = $1`,
       [prescriptionId]
     );
-    await client.query('COMMIT');
-    const { rows: full } = await db.query(
+    const { rows: full } = await client.query(
       `${PRESCRIPTION_SELECT} WHERE rx.id = $1`, [prescriptionId]
     );
-    return prescriptionView(full[0]);
+    const result=prescriptionView(full[0]);
+    await client.query('COMMIT');
+    return result;
   } catch (err) {
     await client.query('ROLLBACK');
     throw err;
@@ -507,14 +529,7 @@ async function dispense(clinicId, actorUserId, input) {
       // Lock the prescription row first (review finding 21): the
       // remaining quantity is re-checked under the lock, so two
       // dispensers can never dispense past the prescribed amount.
-      const { rows } = await client.query(
-        `SELECT * FROM clinic_prescriptions
-          WHERE id = $1 AND clinic_id = $2 AND deleted_at IS NULL
-          FOR UPDATE`,
-        [input.prescriptionId, clinicId]
-      );
-      prescription = rows[0];
-      if (!prescription) throw new ClinicError(404, 'Prescription not found');
+      prescription=await lockPrescription(client,clinicId,input.prescriptionId);
       if (!['pending', 'partially_dispensed'].includes(prescription.status)) {
         throw new ClinicError(409, 'Prescription is not open for dispensing');
       }
@@ -525,6 +540,10 @@ async function dispense(clinicId, actorUserId, input) {
       }
       patientId = prescription.patient_id;
       medicationId = prescription.medication_id;
+      const { rows: visits }=await client.query(
+        `SELECT status FROM clinic_visits WHERE id=$1 AND clinic_id=$2 AND patient_id=$3 AND deleted_at IS NULL FOR UPDATE`,
+        [prescription.visit_id,clinicId,patientId]);
+      if(!visits[0]||['cancelled','no_show'].includes(visits[0].status))throw new ClinicError(409,'Prescription visit is unavailable for dispensing');
     }
     // FEFO allocation with the lot rows locked. Expired lots are
     // excluded by the date predicate, never by a flag a caller can set.
@@ -533,7 +552,7 @@ async function dispense(clinicId, actorUserId, input) {
         WHERE clinic_id = $1 AND medication_id = $2 AND deleted_at IS NULL
           AND quantity_on_hand > 0
           AND (expires_on IS NULL OR expires_on >= $3)
-        ORDER BY expires_on ASC NULLS LAST, created_at ASC
+        ORDER BY expires_on ASC NULLS LAST, created_at ASC, id ASC
         FOR UPDATE`,
       [clinicId, medicationId, today]
     );
@@ -625,14 +644,22 @@ async function voidDispense(clinicId, actorUserId, dispenseId, input) {
   const client = await db.connect();
   try {
     await client.query('BEGIN');
-    const { rows } = await client.query(
-      `SELECT * FROM clinic_dispenses
-        WHERE id = $1 AND clinic_id = $2
-        FOR UPDATE`,
-      [dispenseId, clinicId]
-    );
-    const dispenseRow = rows[0];
-    if (!dispenseRow) throw new ClinicError(404, 'Dispense not found');
+    const { rows: before }=await client.query(
+      `SELECT patient_id,prescription_id FROM clinic_dispenses WHERE id=$1 AND clinic_id=$2`,[dispenseId,clinicId]);
+    if(!before[0])throw new ClinicError(404,'Dispense not found');
+    const prior=before[0];
+    if(!prior.patient_id||!prior.prescription_id)throw new ClinicError(409,'Legacy dispense requires reconciliation before returning stock');
+    await lockActivePatient(client,clinicId,prior.patient_id);
+    const { rows: prescriptions }=await client.query(
+      `SELECT * FROM clinic_prescriptions WHERE id=$1 AND clinic_id=$2 AND patient_id=$3 AND deleted_at IS NULL FOR UPDATE`,
+      [prior.prescription_id,clinicId,prior.patient_id]);
+    const rx=prescriptions[0];
+    if(!rx)throw new ClinicError(409,'Dispense prescription scope changed');
+    const { rows }=await client.query(
+      `SELECT * FROM clinic_dispenses WHERE id=$1 AND clinic_id=$2 FOR UPDATE`,[dispenseId,clinicId]);
+    const dispenseRow=rows[0];
+    if(!dispenseRow||dispenseRow.patient_id!==prior.patient_id||dispenseRow.prescription_id!==prior.prescription_id)
+      throw new ClinicError(409,'Dispense changed; reload and retry');
     if (dispenseRow.status !== 'completed') {
       throw new ClinicError(409, 'Dispense is already voided');
     }
@@ -642,7 +669,7 @@ async function voidDispense(clinicId, actorUserId, dispenseId, input) {
     // their lines, so any line still present belongs to a live
     // invoice and blocks the void with its number.
     const { rows: billed } = await client.query(
-      `SELECT i.invoice_number
+      `SELECT i.invoice_number,i.clinic_id AS invoice_clinic_id,l.clinic_id AS line_clinic_id
          FROM clinic_invoice_lines l
          JOIN clinic_invoices i ON i.id = l.invoice_id
         WHERE l.dispense_id = $1
@@ -650,17 +677,22 @@ async function voidDispense(clinicId, actorUserId, dispenseId, input) {
       [dispenseId]
     );
     if (billed[0]) {
+      if(billed[0].invoice_clinic_id!==clinicId||billed[0].line_clinic_id!==clinicId)throw new ClinicError(409,'Dispense billing custody requires reconciliation');
       throw new ClinicError(409,
         `This dispense is billed on ${billed[0].invoice_number}; void that invoice before returning the stock`);
     }
     const { rows: allocations } = await client.query(
-      `SELECT a.*, l.medication_id
+      `SELECT a.*, l.medication_id,l.clinic_id,l.deleted_at
          FROM clinic_dispense_allocations a
          JOIN clinic_stock_lots l ON l.id = a.lot_id
         WHERE a.dispense_id = $1
+        ORDER BY l.expires_on ASC NULLS LAST,l.created_at ASC,l.id ASC
         FOR UPDATE OF l`,
       [dispenseId]
     );
+    if(!allocations.length||allocations.some(a=>a.clinic_id!==clinicId||a.medication_id!==rx.medication_id||a.deleted_at!==null||!Number.isSafeInteger(a.quantity)||a.quantity<=0)||
+       allocations.reduce((sum,a)=>sum+a.quantity,0)!==dispenseRow.quantity||rx.quantity_dispensed<dispenseRow.quantity)
+      throw new ClinicError(409,'Dispense stock/custody evidence does not reconcile');
     for (const allocation of allocations) {
       await client.query(
         `UPDATE clinic_stock_lots
@@ -687,14 +719,9 @@ async function voidDispense(clinicId, actorUserId, dispenseId, input) {
     );
     let updatedPrescription = null;
     if (dispenseRow.prescription_id) {
-      const { rows: rxRows } = await client.query(
-        `SELECT * FROM clinic_prescriptions WHERE id = $1 FOR UPDATE`,
-        [dispenseRow.prescription_id]
-      );
-      const rx = rxRows[0];
-      const newDispensed = Math.max(0, rx.quantity_dispensed - dispenseRow.quantity);
-      const newStatus = newDispensed === 0
-        ? 'pending' : 'partially_dispensed';
+      const newDispensed = rx.quantity_dispensed - dispenseRow.quantity;
+      const newStatus = rx.status==='cancelled' ? 'cancelled' :
+        newDispensed === 0 ? 'pending' : 'partially_dispensed';
       await client.query(
         `UPDATE clinic_prescriptions
             SET quantity_dispensed = $1, status = $2, updated_at = NOW()
