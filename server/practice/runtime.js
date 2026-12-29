@@ -21,6 +21,36 @@ function normalizePracticeUrl(value, name) {
   return parsed;
 }
 
+// The inverse fence is just as important: an ordinary application must
+// never start its pool, schema probe or migrator against the practice
+// service/role/database, even if a practice DSN is copied by mistake.
+function assertStandardDatabaseTarget(env = process.env) {
+  if (isPracticeMode(env)) return;
+  if (env.PRACTICE_DEPLOYMENT === 'true') throw new Error('Standard runtime cannot use a practice database deployment');
+  const practiceHost = value => /(^|[.-])practice([.-]|$)/i.test(String(value || ''));
+  const practiceIdentity = value => /^practice/i.test(String(value || ''));
+  for (const name of ['DATABASE_URL', 'MIGRATION_DATABASE_URL']) {
+    if (!env[name]) continue;
+    let url;
+    try { url = new URL(env[name]); } catch { continue; } // ordinary DSN validation reports malformed URLs
+    const path = decodeURIComponent(url.pathname.replace(/^\//, ''));
+    const role = decodeURIComponent(url.username);
+    if (practiceHost(url.hostname) || practiceIdentity(path) || practiceIdentity(role)
+      || ['database', 'dbname', 'user'].some(k => url.searchParams.getAll(k).some(practiceIdentity))
+      || ['host', 'hostaddr'].some(k => url.searchParams.getAll(k).some(practiceHost))) {
+      throw new Error(`${name} cannot target a practice database in standard mode`);
+    }
+  }
+  if (practiceHost(env.PGHOST) || practiceIdentity(env.PGDATABASE) || practiceIdentity(env.PGUSER)) {
+    throw new Error('Standard PostgreSQL environment cannot target a practice database');
+  }
+}
+
+function isDedicatedPracticeBucket(value) {
+  const bucket = String(value || '');
+  return /^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(bucket) && /(^|[.-])practice([.-]|$)/.test(bucket);
+}
+
 // Schema/bootstrap/purge tools run before the ordinary web environment
 // validator. Refuse a misconfigured target *before* connecting or applying
 // any migration, then verify actual database identity and owner privilege.
@@ -47,4 +77,4 @@ async function verifyPracticeMigrationIdentity(client, env = process.env) {
     || rows[0]?.rolsuper !== true) throw new Error('Practice maintenance connected to an unexpected database or role');
 }
 
-module.exports = { appMode, isPracticeMode, normalizePracticeUrl, validatePracticeMigrationTarget, verifyPracticeMigrationIdentity };
+module.exports = { appMode, isPracticeMode, normalizePracticeUrl, assertStandardDatabaseTarget, isDedicatedPracticeBucket, validatePracticeMigrationTarget, verifyPracticeMigrationIdentity };

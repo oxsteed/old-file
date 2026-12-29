@@ -4,6 +4,8 @@
 const { Pool } = require('pg');
 const { createPoolMonitor, createTrackingPoolWrapper, resolvePoolMax } = require('./utils/poolMonitor');
 const { buildDatabaseConnectionConfig } = require('./utils/databaseConfig');
+const { assertStandardDatabaseTarget } = require('./practice/runtime');
+assertStandardDatabaseTarget();
 
 // Determine SSL config from DATABASE_URL.
 // Local Docker PostgreSQL (sslmode=disable) needs ssl: false.

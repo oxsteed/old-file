@@ -1468,6 +1468,10 @@ async function sendEmailOrThrow(options) {
 }
 
 async function sendEmailBatch(messages,{idempotencyKey}={}) {
+  // Never reach Resend from practice even if a key is accidentally injected.
+  // Single messages use the encrypted inbox; atomic batch capture/replay is
+  // not yet modeled, so claiming a batch was sent would be a false success.
+  if (isPracticeMode()) throw new EmailDeliveryError('Practice batch delivery is unavailable', 'practice_email_batch_unavailable');
   if(!Array.isArray(messages)||!messages.length||messages.length>100||!idempotencyKey)throw new Error('invalid_email_batch');
   if(!emailConfigured)throw new Error('email_not_configured');
   // D-2720: batch mail gets the same transport branding as single
@@ -1509,6 +1513,7 @@ async function sendEmailBatch(messages,{idempotencyKey}={}) {
 // Delivery reconciliation returns only provider identity and event, never message
 // bodies (gift-card emails contain bearer value codes).
 async function getEmailDeliveryStatus(id) {
+  if (isPracticeMode()) return { success: false, code: 'practice_delivery_status_unavailable' };
   if (!emailConfigured || !/^[a-f0-9-]{36}$/i.test(String(id || ''))) return { success: false };
   try {
     const response = await fetch(`https://api.resend.com/emails/${encodeURIComponent(id)}`, {
@@ -1524,7 +1529,7 @@ async function getEmailDeliveryStatus(id) {
 
 module.exports = {
   getEmailDeliveryStatus,
-  emailDeliveryAvailable: () => emailConfigured,
+  emailDeliveryAvailable: () => !isPracticeMode() && emailConfigured,
   sendEmailBatch,
   sendEmail,
   sendEmailOrThrow,

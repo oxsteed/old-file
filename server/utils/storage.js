@@ -8,7 +8,7 @@ const { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand, ListO
 const { getSignedUrl } = require('@aws-sdk/s3-request-presigner');
 const logger = require('./logger');
 const { safeKeyExtension } = require('./storageContentSafety');
-const { isPracticeMode } = require('../practice/runtime');
+const { isPracticeMode, isDedicatedPracticeBucket } = require('../practice/runtime');
 const { scopeNormalizedKey, logicalNormalizedKey } = require('../practice/storageBoundary');
 
 const BUCKET = process.env.AWS_S3_BUCKET || process.env.S3_BUCKET || 'oxsteed-uploads';
@@ -47,6 +47,21 @@ function normalizeContentType(contentType) {
   if (!normalized || ACTIVE_CONTENT_TYPES.has(normalized)) return 'application/octet-stream';
   return normalized;
 }
+
+function assertPracticeStorageConfiguration() {
+  if (!isPracticeMode()) return;
+  // Never initialize/fall back to a general bucket or a local production
+  // directory in practice. Use only the explicitly dedicated bucket and
+  // its canonical credentials, even if environment values are injected
+  // after startup. IAM isolation still needs owner evidence at deployment.
+  if (!isDedicatedPracticeBucket(process.env.AWS_S3_BUCKET) || BUCKET !== process.env.AWS_S3_BUCKET
+    || !process.env.AWS_ACCESS_KEY_ID || ACCESS_KEY_ID !== process.env.AWS_ACCESS_KEY_ID
+    || !process.env.AWS_SECRET_ACCESS_KEY || SECRET_ACCESS_KEY !== process.env.AWS_SECRET_ACCESS_KEY
+    || process.env.S3_ACCESS_KEY_ID || process.env.S3_SECRET_ACCESS_KEY) {
+    throw new Error('Practice storage requires the dedicated practice bucket and credentials');
+  }
+}
+assertPracticeStorageConfiguration();
 
 let s3 = null;
 if (ACCESS_KEY_ID && SECRET_ACCESS_KEY) {
@@ -231,6 +246,7 @@ async function uploadFile(arg1, arg2, arg3, arg4) {
   if (!key) return null;
   key = scopePracticeObjectKey(key);
 
+  assertPracticeStorageConfiguration();
   abortSignal?.throwIfAborted();
   if (s3) {
     const command=new PutObjectCommand({
@@ -271,6 +287,7 @@ async function getSignedDownloadUrl(key, expiresIn = MAX_SIGNED_URL_SECONDS) {
     throw new Error('Encrypted access attachment requires authenticated download');
   if (logicalKey?.startsWith('private/encrypted-food-wallet-load-proofs/'))throw new Error('Encrypted receipt requires authenticated download');
   if(logicalKey?.startsWith('private/encrypted-franchise-application-documents/'))throw Error('Encrypted document requires authenticated download');
+  assertPracticeStorageConfiguration();
   const bounded = Math.max(1, Math.min(Number(expiresIn) || MAX_SIGNED_URL_SECONDS, MAX_SIGNED_URL_SECONDS));
   // Practice signed URLs always return to our world-authenticated proxy,
   // even for S3/R2. A bearer S3 URL would bypass world authorization.
@@ -284,6 +301,7 @@ async function getSignedDownloadUrl(key, expiresIn = MAX_SIGNED_URL_SECONDS) {
 
 async function deleteFile(key) {
   key = scopePracticeObjectKey(key);
+  assertPracticeStorageConfiguration();
   if (s3) {
     await s3.send(new DeleteObjectCommand({ Bucket: BUCKET, Key: key }));
     return;
@@ -304,6 +322,7 @@ async function deleteFile(key) {
 async function listObjectsByPrefix(prefix, { limit = 1000 } = {}) {
   const normalized = scopePracticeObjectKey(String(prefix || '').replace(/\/+$/, ''), { allowWorldRoot: true });
   if (!normalized) return [];
+  assertPracticeStorageConfiguration();
   const bounded = Math.max(1, Math.min(Number(limit) || 1000, 5000));
   const objects = [];
   if (s3) {
@@ -478,6 +497,7 @@ async function copyObject(sourceKey, destKey) {
   const source = scopePracticeObjectKey(sourceKey);
   const dest = scopePracticeObjectKey(destKey);
   if (!source || !dest) throw new Error('Invalid storage key');
+  assertPracticeStorageConfiguration();
   if (s3) {
     const { CopyObjectCommand } = require('@aws-sdk/client-s3');
     await s3.send(new CopyObjectCommand({
@@ -510,6 +530,7 @@ function getPublicUrl(key) {
     throw new Error('Refusing public URL for non-public storage key');
   }
   // Public within this private world, never a world-readable CDN/S3 URL.
+  assertPracticeStorageConfiguration();
   if (isPracticeMode()) return localPublicUrl(scopePracticeObjectKey(key));
   if (s3) {
     const encodedKey = String(key).split('/').map(encodeURIComponent).join('/');
@@ -627,6 +648,7 @@ function resolveLocalStoragePath(key) {
 async function getObjectStream(key,{abortSignal}={}) {
   const normalized = scopePracticeObjectKey(key);
   if (!normalized) return null;
+  assertPracticeStorageConfiguration();
   if (s3) {
     try {
       const command=new GetObjectCommand({ Bucket: BUCKET, Key: normalized });
@@ -656,6 +678,7 @@ async function getObjectStream(key,{abortSignal}={}) {
 async function downloadObjectToFile(key, destPath) {
   const normalized = scopePracticeObjectKey(key);
   if (!normalized) throw new Error('Invalid storage key');
+  assertPracticeStorageConfiguration();
   await fs.mkdir(path.dirname(destPath), { recursive: true });
   if (s3) {
     const { Body } = await s3.send(new GetObjectCommand({ Bucket: BUCKET, Key: normalized }));

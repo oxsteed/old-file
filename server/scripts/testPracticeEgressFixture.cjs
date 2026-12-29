@@ -120,8 +120,10 @@ async function run() {
   const blocker = label => results.push({ label, ready: false });
   const probe = async (label, fn) => {
     phase = label; const before = attempts.length;
-    try { await fn(); } catch { /* denial or fail-closed is acceptable; attempted egress is not */ }
-    if (attempts.length > before) blocker(label); else ok(label);
+    let refused = false;
+    try { const result = await fn(); refused = result?.success === false; }
+    catch { refused = true; }
+    if (attempts.length > before || !refused) blocker(label); else ok(label);
   };
 
   const { getPracticeConfigurationErrors, getProductionConfigurationErrors } = require('../utils/validateEnv');
@@ -148,6 +150,8 @@ async function run() {
   const errors = getProductionConfigurationErrors(normalConfig);
   if (errors.some(error => /(?:practice.*database|database.*practice)/i.test(error))) ok('standard runtime refuses practice database target');
   else blocker('standard runtime lacks inverse practice database identity guard');
+  const standardErrors = getProductionConfigurationErrors({ ...normalConfig, DATABASE_URL: 'postgres://fixture_standard:synthetic@fixture-standard-db/fixture_standard' });
+  assert.ok(!standardErrors.some(error => /(?:practice.*database|database.*practice)/i.test(error)), 'ordinary standard-mode fixture target must not trip the inverse practice fence');
 
   const email = require('../utils/email'); const emailService = require('../services/emailService');
   const sms = require('../services/smsNotificationService'); const capture = require('../services/practiceInboxService');
@@ -219,8 +223,24 @@ async function run() {
     purpose: 'credit_withdrawal_payout', stripe: { transfers: { create: denyCall('injected-wallet-provider') } },
     amountMinor: 100, currency: 'USD', destinationAccountId: account.id, idempotencyKey: 'fixture-injected-provider',
   })));
-  process.env.AWS_S3_BUCKET = 'fixture-foreign-bucket'; delete require.cache[require.resolve('../utils/storage')]; const wrongStorage = require('../utils/storage');
-  await probe('storage with injected foreign bucket must refuse before adapter call', () => as(userA, () => wrongStorage.uploadFile('avatars/fixture.png', Buffer.from('fixture'), 'image/png')));
+  process.env.AWS_S3_BUCKET = 'fixture-foreign-bucket';
+  await probe('already loaded storage must refuse changed practice bucket before adapter call', () => as(userA, () => storage.uploadFile('avatars/fixture.png', Buffer.from('fixture'), 'image/png')));
+  delete require.cache[require.resolve('../utils/storage')];
+  await probe('storage with injected foreign bucket must refuse before adapter call', () => as(userA, () => {
+    const wrongStorage = require('../utils/storage'); return wrongStorage.uploadFile('avatars/fixture.png', Buffer.from('fixture'), 'image/png');
+  }));
+  process.env.AWS_S3_BUCKET = fixtureEnv.AWS_S3_BUCKET;
+
+  // Ordinary mode still uses its injected *synthetic* provider unchanged.
+  // No real provider can be constructed by this child.
+  process.env.OXSTEED_APP_MODE = 'standard';
+  let standardCalls = 0;
+  const standardResult = await payouts.executeTransfer({ purpose: 'credit_withdrawal_payout',
+    stripe: { transfers: { create: async () => { standardCalls++; return { id: 'fixture-standard-transfer' }; } } },
+    amountMinor: 100, currency: 'USD', destinationAccountId: 'acct_fixture_standard', idempotencyKey: 'fixture-standard-transfer' });
+  assert.equal(standardResult.id, 'fixture-standard-transfer'); assert.equal(standardCalls, 1);
+  process.env.OXSTEED_APP_MODE = 'practice';
+  ok('ordinary payout adapter still invokes its configured synthetic client');
   const blocked = results.filter(r => !r.ready);
   console.log(JSON.stringify({ ready: !blocked.length, results, deniedMockAttempts: attempts, knownLimit: 'mocked sinks only; OS-level deny-egress plus native PG16 and mounted-browser proof remain mandatory' }, null, 2));
   // An observed provider attempt or missing isolation guard is not a pass.

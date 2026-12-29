@@ -12,7 +12,7 @@ const { scopeNormalizedKey, logicalNormalizedKey } = require('../practice/storag
 const { userContactColumns, decryptUserContact } = require('../security/contactFields');
 const { getPracticeConfigurationErrors } = require('../utils/validateEnv');
 const { ensurePracticeWorldIsolation, verifyPracticeWorldIsolation } = require('../practice/worldIsolation');
-const { validatePracticeMigrationTarget } = require('../practice/runtime');
+const { validatePracticeMigrationTarget, assertStandardDatabaseTarget, isDedicatedPracticeBucket } = require('../practice/runtime');
 const { deletePracticeWorldRows } = require('../practice/cleanup');
 const { wrapPracticePool } = require('../practice/dbContext');
 const { currentPracticeContext } = require('../practice/worldScope');
@@ -139,6 +139,23 @@ test('maintenance fences a misconfigured target before any database operation an
   } };
   await assert.rejects(deletePracticeWorldRows(client, A, { env: maintenance }), /previously retired world/);
   assert.ok(!sql.some(s => /DISABLE TRIGGER|DELETE FROM/.test(s)));
+});
+
+test('inverse database fence preserves ordinary targets and rejects practice host, role, database, migration and environment targets', () => {
+  const standard = { OXSTEED_APP_MODE: 'standard', DATABASE_URL: 'postgres://fixture_standard:synthetic@fixture-standard-db/fixture_standard' };
+  assert.doesNotThrow(() => assertStandardDatabaseTarget(standard));
+  for (const env of [
+    { ...standard, DATABASE_URL: 'postgres://fixture_standard:synthetic@practice-db/fixture_standard' },
+    { ...standard, DATABASE_URL: 'postgres://fixture_standard:synthetic@fixture-standard-db/practice_app' },
+    { ...standard, DATABASE_URL: 'postgres://practice_fixture_app:synthetic@fixture-standard-db/fixture_standard' },
+    { ...standard, MIGRATION_DATABASE_URL: 'postgres://owner:synthetic@practice-db/fixture_standard' },
+    { ...standard, DATABASE_URL: `${standard.DATABASE_URL}?dbname=practice_app` },
+    { ...standard, PGHOST: 'practice-db' }, { ...standard, PGDATABASE: 'practice_app' },
+    { ...standard, PRACTICE_DEPLOYMENT: 'true' },
+  ]) assert.throws(() => assertStandardDatabaseTarget(env), /practice database/i);
+  assert.doesNotThrow(() => assertStandardDatabaseTarget(maintenance));
+  assert.ok(isDedicatedPracticeBucket('oxsteed-practice-fixture'));
+  assert.ok(!isDedicatedPracticeBucket('fixture-foreign-bucket'));
 });
 
 test('seed transaction acquires an exclusive world lease directly without a shared-lock upgrade', async () => {

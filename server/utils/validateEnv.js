@@ -4,7 +4,7 @@
 
 const logger = require('./logger');
 const { parseDatabaseUrl } = require('./databaseConfig');
-const { isPracticeMode, normalizePracticeUrl } = require('../practice/runtime');
+const { isPracticeMode, normalizePracticeUrl, assertStandardDatabaseTarget, isDedicatedPracticeBucket } = require('../practice/runtime');
 
 const REQUIRED = [
   'JWT_SECRET',
@@ -90,6 +90,7 @@ function getProductionConfigurationErrors(env = process.env) {
 
   const errors = [];
   errors.push(...getStandardPracticeLinkErrors(env));
+  try { assertStandardDatabaseTarget(env); } catch (error) { errors.push(error.message); }
   errors.push(...require('../growth/config').configurationErrors(env));
   const requiredProductionSecrets = [
     'JWT_SECRET',
@@ -256,7 +257,7 @@ function getPracticeConfigurationErrors(env = process.env) {
       errors.push('Practice REDIS_URL is invalid');
     }
   }
-  if (String(env.AWS_S3_BUCKET || '').toLowerCase().indexOf('practice') < 0) {
+  if (!isDedicatedPracticeBucket(env.AWS_S3_BUCKET)) {
     errors.push('AWS_S3_BUCKET must identify the separate practice upload bucket');
   }
   if (env.FILE_SCAN_REQUIRE_MALWARE !== 'true' || env.FILE_SCAN_ALLOW_SKIP === 'true') {

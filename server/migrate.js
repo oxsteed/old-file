@@ -8,7 +8,7 @@ const path = require('path');
 const crypto = require('crypto');
 const logger = require('./utils/logger');
 const { sortMigrationFiles, isValidTimestampMigration, migrationPrefix } = require('./migrationOrder');
-const { isPracticeMode, validatePracticeMigrationTarget, verifyPracticeMigrationIdentity } = require('./practice/runtime');
+const { isPracticeMode, assertStandardDatabaseTarget, validatePracticeMigrationTarget, verifyPracticeMigrationIdentity } = require('./practice/runtime');
 const { ensurePracticeWorldIsolation } = require('./practice/worldIsolation');
 // Frozen at the Q11 runner change (careers spec 6.14): every file in this
 // list keeps its historical name and order, whatever the current rules
@@ -23,6 +23,7 @@ const {
 } = require('./utils/databaseConfig');
 
 if (isPracticeMode() || process.env.PRACTICE_DEPLOYMENT === 'true') validatePracticeMigrationTarget();
+else assertStandardDatabaseTarget();
 const pool = new Pool({
   ...buildDatabaseConnectionConfig(process.env.MIGRATION_DATABASE_URL || process.env.DATABASE_URL, process.env.NODE_ENV),
   connectionTimeoutMillis: Math.max(1000, Math.min(Number.parseInt(process.env.DB_CONNECTION_TIMEOUT_MS, 10) || 5000, 30000)),

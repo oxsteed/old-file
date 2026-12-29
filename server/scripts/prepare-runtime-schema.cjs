@@ -1,9 +1,10 @@
 'use strict';
 
 const { runtimeRole, usesManagedWorkerHandoff } = require('../utils/runtimeRole');
-const { isPracticeMode } = require('../practice/runtime');
+const { isPracticeMode, assertStandardDatabaseTarget } = require('../practice/runtime');
 
 async function verifyUsingEnvironment(env) {
+  assertStandardDatabaseTarget(env);
   const { Pool } = require('pg');
   const { buildDatabaseConnectionConfig } = require('../utils/databaseConfig');
   const { verifyWebSchema } = require('../services/webSchemaPreflight');
@@ -16,6 +17,7 @@ async function verifyUsingEnvironment(env) {
 
 async function prepareRuntimeSchema({ env = process.env, verify = verifyUsingEnvironment,
   migrate = () => require('../migrate').migrate() } = {}) {
+  assertStandardDatabaseTarget(env);
   // Staged replacements check the schema without loading the migration writer.
   if (usesManagedWorkerHandoff(env) || runtimeRole(env) === 'web'
     || (isPracticeMode(env) && env.PRACTICE_MIGRATIONS_MANAGED === 'true')) return verify(env);

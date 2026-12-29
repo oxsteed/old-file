@@ -165,4 +165,10 @@ function getStripeClient() {
   return singleton;
 }
 
-module.exports = { getStripeClient, forgetPracticeWorldPaymentState };
+// Adapters receiving an injected client can verify its identity without
+// accessing a single property (which could itself invoke a foreign getter).
+function isPracticeStripeClient(value) {
+  return isPracticeMode() && singleton !== null && value === singleton;
+}
+
+module.exports = { getStripeClient, forgetPracticeWorldPaymentState, isPracticeStripeClient };
