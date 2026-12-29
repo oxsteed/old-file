@@ -995,6 +995,16 @@ module.exports = {
   listAppointments,
   setAppointmentStatus,
   arriveAppointment,
+  // Shared with the module's sibling services (pharmacy, billing, lab):
+  // one membership gate, one encryption shape, one id/date discipline.
+  _shared: {
+    requireMembership,
+    encJson,
+    decJson,
+    assertUuid,
+    assertDateString,
+    clinicLocalDate,
+  },
   sanitizeVitals,
   validatePatientInput,
 };

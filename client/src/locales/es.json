@@ -60620,7 +60620,8 @@
       "patients": "Pacientes",
       "chart": "Expediente",
       "staff": "Personal",
-      "appointments": "Citas"
+      "appointments": "Citas",
+      "pharmacy": "Farmacia"
     },
     "queue": {
       "waitingCount": "en espera",
@@ -60706,7 +60707,16 @@
       "editProfile": "Editar perfil",
       "profileTitle": "Perfil del paciente",
       "saveProfile": "Guardar perfil",
-      "unsavedWarning": "Tiene notas de consulta sin guardar. ¿Salir sin guardar?"
+      "unsavedWarning": "Tiene notas de consulta sin guardar. ¿Salir sin guardar?",
+      "prescriptions": "Recetas",
+      "prescriptionsEmpty": "Todavía no hay recetas para esta visita.",
+      "chooseMedication": "Elegir un medicamento",
+      "dosage": "Dosis",
+      "frequency": "Frecuencia",
+      "duration": "Duración",
+      "rxNotes": "Instrucciones",
+      "prescribe": "Agregar receta",
+      "printPrescription": "Imprimir receta"
     },
     "vitals": {
       "title": "Signos vitales",
@@ -60745,6 +60755,58 @@
         "arrived": "Llegó",
         "cancelled": "Cancelada",
         "no_show": "No se presentó"
+      }
+    },
+    "pharmacy": {
+      "expiringTitle": "Por vencer y vencidos",
+      "expires": "Vence",
+      "expired": "Vencido",
+      "batch": "Lote",
+      "pendingTitle": "Recetas por entregar",
+      "pendingEmpty": "No hay recetas en espera.",
+      "quantity": "Cantidad",
+      "dispense": "Entregar",
+      "addMedication": "Agregar un medicamento",
+      "medName": "Nombre",
+      "genericName": "Nombre genérico",
+      "strength": "Concentración",
+      "form": "Forma",
+      "unitLabel": "Unidad",
+      "reorderThreshold": "Reordenar al llegar a",
+      "addButton": "Agregar",
+      "catalogTitle": "Catálogo y existencias",
+      "catalogEmpty": "Todavía no hay medicamentos.",
+      "lowStock": "Existencias bajas",
+      "receive": "Recibir",
+      "lots": "Lotes",
+      "receiveButton": "Recibir existencias",
+      "expiresOn": "Fecha de vencimiento",
+      "unitCost": "Costo unitario",
+      "costCurrency": "Moneda del costo",
+      "adjust": "Ajustar",
+      "adjustDelta": "Cambio (+ o -)",
+      "adjustReason": "Motivo",
+      "waste": "Merma",
+      "wasteNone": "No es merma",
+      "wasteExpired": "Merma: vencido",
+      "wasteOther": "Merma: otro",
+      "adjustButton": "Guardar ajuste",
+      "rxStatuses": {
+        "pending": "Pendiente",
+        "partially_dispensed": "Entrega parcial",
+        "dispensed": "Entregada",
+        "cancelled": "Cancelada"
+      },
+      "forms": {
+        "tablet": "Tableta",
+        "capsule": "Cápsula",
+        "syrup": "Jarabe",
+        "injection": "Inyección",
+        "cream": "Crema",
+        "drops": "Gotas",
+        "inhaler": "Inhalador",
+        "suppository": "Supositorio",
+        "other": "Otro"
       }
     }
   }

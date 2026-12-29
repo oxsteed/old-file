@@ -60778,7 +60778,8 @@
       "patients": "المرضى",
       "chart": "ملف المريض",
       "staff": "الفريق",
-      "appointments": "المواعيد"
+      "appointments": "المواعيد",
+      "pharmacy": "الصيدلية"
     },
     "queue": {
       "waitingCount": "في الانتظار",
@@ -60864,7 +60865,16 @@
       "editProfile": "تعديل الملف",
       "profileTitle": "ملف المريض",
       "saveProfile": "حفظ الملف",
-      "unsavedWarning": "لديك ملاحظات استشارة غير محفوظة. المغادرة دون حفظ؟"
+      "unsavedWarning": "لديك ملاحظات استشارة غير محفوظة. المغادرة دون حفظ؟",
+      "prescriptions": "الوصفات",
+      "prescriptionsEmpty": "لا توجد وصفات لهذه الزيارة بعد.",
+      "chooseMedication": "اختيار دواء",
+      "dosage": "الجرعة",
+      "frequency": "التكرار",
+      "duration": "المدة",
+      "rxNotes": "التعليمات",
+      "prescribe": "إضافة وصفة",
+      "printPrescription": "طباعة الوصفة"
     },
     "vitals": {
       "title": "العلامات الحيوية",
@@ -60903,6 +60913,58 @@
         "arrived": "وصل",
         "cancelled": "ملغي",
         "no_show": "لم يحضر"
+      }
+    },
+    "pharmacy": {
+      "expiringTitle": "قرب الانتهاء والمنتهية",
+      "expires": "ينتهي",
+      "expired": "منتهي",
+      "batch": "الدفعة",
+      "pendingTitle": "وصفات بانتظار الصرف",
+      "pendingEmpty": "لا توجد وصفات بانتظار الصرف.",
+      "quantity": "الكمية",
+      "dispense": "صرف",
+      "addMedication": "إضافة دواء",
+      "medName": "الاسم",
+      "genericName": "الاسم العلمي",
+      "strength": "التركيز",
+      "form": "الشكل",
+      "unitLabel": "الوحدة",
+      "reorderThreshold": "إعادة الطلب عند",
+      "addButton": "إضافة",
+      "catalogTitle": "كتالوج الأدوية والمخزون",
+      "catalogEmpty": "لا توجد أدوية بعد.",
+      "lowStock": "مخزون منخفض",
+      "receive": "استلام",
+      "lots": "الدفعات",
+      "receiveButton": "استلام المخزون",
+      "expiresOn": "تاريخ الانتهاء",
+      "unitCost": "تكلفة الوحدة",
+      "costCurrency": "عملة التكلفة",
+      "adjust": "تعديل",
+      "adjustDelta": "التغيير (+ أو -)",
+      "adjustReason": "السبب",
+      "waste": "هدر",
+      "wasteNone": "ليس هدرًا",
+      "wasteExpired": "هدر: منتهي",
+      "wasteOther": "هدر: آخر",
+      "adjustButton": "حفظ التعديل",
+      "rxStatuses": {
+        "pending": "قيد الانتظار",
+        "partially_dispensed": "صُرف جزئيًا",
+        "dispensed": "صُرف",
+        "cancelled": "ملغي"
+      },
+      "forms": {
+        "tablet": "قرص",
+        "capsule": "كبسولة",
+        "syrup": "شراب",
+        "injection": "حقنة",
+        "cream": "كريم",
+        "drops": "قطرات",
+        "inhaler": "بخاخ",
+        "suppository": "تحميلة",
+        "other": "آخر"
       }
     }
   }

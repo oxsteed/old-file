@@ -39,13 +39,19 @@ window.__queue = [
 ];
 window.__patient = { id: 'p2', clinicId: 'c1', patientCode: 'P-00002', firstName: 'Marie', lastName: 'Jean', phone: '+50934567890', secondaryPhone: null, address: 'Delmas 33', emergencyContactName: null, emergencyContactPhone: null, allergies: 'Penicillin', chronicConditions: null, notes: null, sex: 'female', dateOfBirth: '1990-04-02', ageYears: null, bloodType: 'O+', createdAt: '2026-12-29T12:00:00Z', updatedAt: '2026-12-29T12:00:00Z' };
 window.__visit = { id: 'v2', clinicId: 'c1', patientId: 'p2', visitDate: '2026-12-29', queueToken: 2, visitType: 'follow_up', status: 'in_consultation', chiefComplaint: 'Fever', diagnosis: null, diagnosisNotes: null, treatmentNotes: null, vitals: { temperatureC: 38.4 }, clinicianUserId: 'u1', checkedInAt: '2026-12-29T13:05:00Z', startedAt: '2026-12-29T13:10:00Z', completedAt: null };
+window.__meds = [{ id: 'm1', clinicId: 'c1', name: 'Paracetamol', genericName: null, strength: '500mg', form: 'tablet', unitLabel: 'tablet', reorderThreshold: 10, isActive: true, usableStock: 90, expiredStock: 0, earliestExpiry: '2027-06-01', lowStock: false }];
+window.__rx = [];
 export default {
   get: async (url) => {
-    if (url === '/clinic/mine') return { data: [{ id: 'c1', name: 'Clinique Espoir', commune: 'Delmas', department: 'Ouest', default_currency: 'HTG', role: 'clinician' }] };
+    if (url === '/clinic/mine') return { data: [{ id: 'c1', name: 'Clinique Espoir', commune: 'Delmas', department: 'Ouest', default_currency: 'HTG', role: 'nurse' }] };
     if (url === '/clinic/c1/queue') return { data: structuredClone(window.__queue) };
     if (url === '/clinic/c1/patients/p2') return { data: structuredClone(window.__patient) };
     if (url === '/clinic/c1/patients/p2/visits') return { data: [structuredClone(window.__visit)] };
     if (url === '/clinic/c1/patients') return { data: [structuredClone(window.__patient)] };
+    if (url === '/clinic/c1/medications') return { data: structuredClone(window.__meds) };
+    if (url === '/clinic/c1/visits/v2/prescriptions') return { data: structuredClone(window.__rx) };
+    if (url === '/clinic/c1/pharmacy/pending') return { data: structuredClone(window.__rx.filter((r) => r.status === 'pending' || r.status === 'partially_dispensed')) };
+    if (url === '/clinic/c1/pharmacy/expiring') return { data: [] };
     throw new Error('unexpected GET ' + url);
   },
   post: async (url, body) => {
@@ -53,6 +59,18 @@ export default {
       const row = window.__queue.find((v) => v.id === 'v1');
       row.status = body.status;
       return { data: { ...window.__visit, id: 'v1', status: body.status } };
+    }
+    if (url === '/clinic/c1/visits/v2/prescriptions') {
+      const rx = { id: 'rx1', clinicId: 'c1', visitId: 'v2', patientId: 'p2', patientCode: 'P-00002', medicationId: body.medicationId, medicationName: 'Paracetamol', strength: '500mg', form: 'tablet', unitLabel: 'tablet', quantityPrescribed: body.quantity, quantityDispensed: 0, quantityRemaining: body.quantity, instructions: { dosage: body.dosage || null, frequency: body.frequency || null, duration: body.duration || null, notes: body.notes || null }, status: 'pending', createdAt: '2026-12-29T13:20:00Z' };
+      window.__rx.push(rx);
+      return { data: structuredClone(rx) };
+    }
+    if (url === '/clinic/c1/dispenses') {
+      const rx = window.__rx.find((r) => r.id === body.prescriptionId);
+      rx.quantityDispensed += body.quantity;
+      rx.quantityRemaining -= body.quantity;
+      rx.status = rx.quantityRemaining === 0 ? 'dispensed' : 'partially_dispensed';
+      return { data: { dispense: { id: 'd1', quantity: body.quantity, status: 'completed' }, allocations: [], prescription: structuredClone(rx) } };
     }
     throw new Error('unexpected POST ' + url);
   },
@@ -122,6 +140,17 @@ export default {
     await page.getByLabel(tr.patient.allergies, { exact: true }).fill('Penicillin, Sulfa');
     await page.getByRole('button', { name: tr.chart.saveProfile, exact: true }).click();
     await page.getByText('Sulfa', { exact: false }).waitFor();
+
+    // Prescribe from the chart, then dispense from the pharmacy tab.
+    await page.getByLabel(tr.pharmacy.medName).selectOption('m1');
+    await page.getByLabel(tr.pharmacy.quantity, { exact: true }).fill('30');
+    await page.getByLabel(tr.chart.dosage, { exact: true }).fill('1 tablet');
+    await page.getByRole('button', { name: tr.chart.prescribe, exact: true }).click();
+    await page.getByText('Paracetamol', { exact: false }).first().waitFor();
+    await page.getByRole('button', { name: tr.tabs.pharmacy, exact: true }).click();
+    await page.getByText(tr.pharmacy.pendingTitle, { exact: true }).waitFor();
+    await page.getByRole('button', { name: tr.pharmacy.dispense, exact: true }).click();
+    await page.getByText(tr.pharmacy.pendingEmpty, { exact: true }).waitFor();
 
     // Creole: the same workspace renders Haitian Creole labels.
     await page.evaluate(() => window.creole());

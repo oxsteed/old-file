@@ -50,6 +50,7 @@ describeDatabase('clinic service (real DB)', () => {
     await makeUser('clinician', 'Claire');
     await makeUser('receptionist', 'Rita');
     await makeUser('secondAdmin', 'Second');
+    await makeUser('pharmacist', 'Pharma');
     clinic = await svc.createClinic(users.owner.id, {
       name: `Clinic ${runId}`, commune: 'Delmas', department: 'Ouest',
     });
@@ -59,9 +60,16 @@ describeDatabase('clinic service (real DB)', () => {
       { userId: users.receptionist.id, role: 'receptionist' });
     await svc.addStaffMember(clinic.id, users.owner.id,
       { userId: users.admin.id, role: 'admin' });
+    await svc.addStaffMember(clinic.id, users.owner.id,
+      { userId: users.pharmacist.id, role: 'pharmacist' });
   });
 
   afterAll(async () => {
+    await pool.query('DELETE FROM clinic_stock_movements WHERE clinic_id = $1', [clinic.id]);
+    await pool.query('DELETE FROM clinic_dispenses WHERE clinic_id = $1', [clinic.id]);
+    await pool.query('DELETE FROM clinic_stock_lots WHERE clinic_id = $1', [clinic.id]);
+    await pool.query('DELETE FROM clinic_prescriptions WHERE clinic_id = $1', [clinic.id]);
+    await pool.query('DELETE FROM clinic_medications WHERE clinic_id = $1', [clinic.id]);
     await pool.query('DELETE FROM clinic_appointments WHERE clinic_id = $1', [clinic.id]);
     await pool.query('DELETE FROM clinic_visits WHERE clinic_id = $1', [clinic.id]);
     await pool.query('DELETE FROM clinic_patients WHERE clinic_id = $1', [clinic.id]);
@@ -235,6 +243,139 @@ describeDatabase('clinic service (real DB)', () => {
     await expect(svc.setAppointmentStatus(
       clinic.id, users.receptionist.id, second.id, 'no_show'))
       .rejects.toMatchObject({ status: 409 });
+  });
+
+  test('pharmacy: FEFO dispense, expired lots refused, void returns stock', async () => {
+    const pharmacy = require('../services/clinicPharmacyService');
+    const daysFromNow = (n) => {
+      const d = new Date(Date.now() + n * 86400000);
+      return d.toISOString().slice(0, 10);
+    };
+    // Catalog dedupe is case-insensitive on name + strength + form.
+    const med = await pharmacy.createMedication(clinic.id, users.pharmacist.id, {
+      name: 'Paracetamol', strength: '500mg', form: 'tablet',
+      unitLabel: 'tablet', reorderThreshold: 25,
+    });
+    await expect(pharmacy.createMedication(clinic.id, users.pharmacist.id, {
+      name: 'paracetamol', strength: '500mg', form: 'tablet',
+    })).rejects.toMatchObject({ status: 409 });
+    // Clinicians prescribe but do not run the stock room.
+    await expect(pharmacy.receiveStock(clinic.id, users.clinician.id, med.id, {
+      quantity: 5,
+    })).rejects.toMatchObject({ status: 403 });
+
+    const lotSoon = await pharmacy.receiveStock(clinic.id, users.pharmacist.id, med.id, {
+      quantity: 50, batchNumber: 'B-SOON', expiresOn: daysFromNow(10),
+    });
+    const lotLater = await pharmacy.receiveStock(clinic.id, users.pharmacist.id, med.id, {
+      quantity: 100, batchNumber: 'B-LATER', expiresOn: daysFromNow(200),
+    });
+    await pharmacy.receiveStock(clinic.id, users.pharmacist.id, med.id, {
+      quantity: 40, batchNumber: 'B-OLD', expiresOn: daysFromNow(-1),
+    });
+    let catalog = await pharmacy.listMedications(clinic.id, users.pharmacist.id);
+    let summary = catalog.find((m) => m.id === med.id);
+    expect(summary.usableStock).toBe(150);
+    expect(summary.expiredStock).toBe(40);
+
+    const patient = await svc.registerPatient(clinic.id, users.receptionist.id, {
+      firstName: 'Paul', lastName: 'Medecin', phone: '3999 0505',
+    });
+    const visit = await svc.checkInVisit(clinic.id, users.receptionist.id, {
+      patientId: patient.id, chiefComplaint: 'Pain',
+    });
+    await svc.transitionVisit(clinic.id, users.clinician.id, visit.id, 'in_consultation');
+    const rx = await pharmacy.prescribe(clinic.id, users.clinician.id, visit.id, {
+      medicationId: med.id, quantity: 60, dosage: '1 tablet', frequency: '3x daily',
+    });
+    expect(rx.status).toBe('pending');
+    expect(rx.instructions.dosage).toBe('1 tablet');
+
+    // FEFO: the soonest-expiring usable lot empties first.
+    const first = await pharmacy.dispense(clinic.id, users.pharmacist.id, {
+      prescriptionId: rx.id, quantity: 30,
+    });
+    expect(first.allocations).toEqual([{ lotId: lotSoon.id, quantity: 30 }]);
+    expect(first.prescription.status).toBe('partially_dispensed');
+    const second = await pharmacy.dispense(clinic.id, users.pharmacist.id, {
+      prescriptionId: rx.id, quantity: 30,
+    });
+    expect(second.allocations).toEqual([
+      { lotId: lotSoon.id, quantity: 20 },
+      { lotId: lotLater.id, quantity: 10 },
+    ]);
+    expect(second.prescription.status).toBe('dispensed');
+    expect(second.prescription.quantityDispensed).toBe(60);
+    // Nothing remains on the prescription.
+    await expect(pharmacy.dispense(clinic.id, users.pharmacist.id, {
+      prescriptionId: rx.id, quantity: 1,
+    })).rejects.toMatchObject({ status: 409 });
+
+    // Over-dispensing against a fresh prescription is refused.
+    const rx2 = await pharmacy.prescribe(clinic.id, users.clinician.id, visit.id, {
+      medicationId: med.id, quantity: 10,
+    });
+    await expect(pharmacy.dispense(clinic.id, users.pharmacist.id, {
+      prescriptionId: rx2.id, quantity: 11,
+    })).rejects.toMatchObject({ status: 400 });
+
+    // A dispense the stock cannot satisfy fails closed: nothing moves.
+    const rx3 = await pharmacy.prescribe(clinic.id, users.clinician.id, visit.id, {
+      medicationId: med.id, quantity: 5000,
+    });
+    await expect(pharmacy.dispense(clinic.id, users.pharmacist.id, {
+      prescriptionId: rx3.id, quantity: 5000,
+    })).rejects.toMatchObject({ status: 409 });
+    catalog = await pharmacy.listMedications(clinic.id, users.pharmacist.id);
+    summary = catalog.find((m) => m.id === med.id);
+    expect(summary.usableStock).toBe(90);
+
+    // Reception cannot dispense.
+    await expect(pharmacy.dispense(clinic.id, users.receptionist.id, {
+      prescriptionId: rx2.id, quantity: 5,
+    })).rejects.toMatchObject({ status: 403 });
+
+    // Voiding returns units to the original lots and reopens the rx.
+    const dispensed = await pharmacy.dispense(clinic.id, users.pharmacist.id, {
+      prescriptionId: rx2.id, quantity: 10,
+    });
+    expect(dispensed.prescription.status).toBe('dispensed');
+    const voided = await pharmacy.voidDispense(clinic.id, users.pharmacist.id,
+      dispensed.dispense.id, { reason: 'Patient declined' });
+    expect(voided.dispense.status).toBe('voided');
+    expect(voided.prescription.status).toBe('pending');
+    expect(voided.prescription.quantityDispensed).toBe(0);
+    catalog = await pharmacy.listMedications(clinic.id, users.pharmacist.id);
+    summary = catalog.find((m) => m.id === med.id);
+    expect(summary.usableStock).toBe(90);
+
+    // Expired stock is never dispensed, even for a direct dispense.
+    const oldMed = await pharmacy.createMedication(clinic.id, users.pharmacist.id, {
+      name: 'Old Syrup', form: 'syrup', unitLabel: 'bottle',
+    });
+    await pharmacy.receiveStock(clinic.id, users.pharmacist.id, oldMed.id, {
+      quantity: 5, expiresOn: daysFromNow(-2),
+    });
+    await expect(pharmacy.dispense(clinic.id, users.pharmacist.id, {
+      patientId: patient.id, medicationId: oldMed.id, quantity: 1,
+    })).rejects.toMatchObject({ status: 409 });
+
+    // Expiring view: expired lots with stock show; the emptied soon
+    // lot and the far-future lot correctly do not.
+    const expiring = await pharmacy.listExpiring(clinic.id, users.pharmacist.id, 30);
+    const expiringIds = expiring.map((l) => l.id);
+    expect(expiring.some((l) => l.expired)).toBe(true);
+    expect(expiringIds).not.toContain(lotLater.id);
+    expect(expiringIds).not.toContain(lotSoon.id);
+
+    // Adjustments need a reason and cannot take a lot below zero.
+    await expect(pharmacy.adjustStock(clinic.id, users.pharmacist.id, lotLater.id, {
+      quantityDelta: -1000, reason: 'Count correction',
+    })).rejects.toMatchObject({ status: 409 });
+    const adjusted = await pharmacy.adjustStock(clinic.id, users.pharmacist.id, lotLater.id, {
+      quantityDelta: -5, reason: 'Broken bottles', waste: 'other',
+    });
+    expect(adjusted.quantityOnHand).toBe(85);
   });
 
   test('queue projection: a damaged encounter row cannot take the board down', async () => {

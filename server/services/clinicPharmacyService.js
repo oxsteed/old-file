@@ -1,0 +1,671 @@
+'use strict';
+
+/**
+ * Clinic Phase 3: pharmacy and inventory (goal_9dcda01bcd86).
+ *
+ * Stock truth is the movement ledger: every receive, dispense, void
+ * return, adjustment, and waste entry writes a signed movement row,
+ * and lot quantities are the running balance. Dispensing allocates
+ * FEFO (first expiry, first out) inside one transaction with the lot
+ * rows locked, so two dispensers can never hand out the same units,
+ * an expired lot is never dispensed, and a dispense that cannot be
+ * fully satisfied fails closed with nothing allocated. Voiding a
+ * dispense returns its units to the original lots.
+ */
+
+const db = require('../db');
+const clinicService = require('./clinicService');
+
+const { ClinicError, CLINICAL_WRITE_ROLES } = clinicService;
+const {
+  requireMembership, encJson, decJson, assertUuid, assertDateString, clinicLocalDate,
+} = clinicService._shared;
+
+// Who runs the pharmacy counter: the pharmacist, a nurse, or the
+// owner/admin. Clinicians prescribe; they do not manage stock.
+const PHARMACY_ROLES = Object.freeze(['owner', 'admin', 'pharmacist', 'nurse']);
+const MEDICATION_FORMS = Object.freeze([
+  'tablet', 'capsule', 'syrup', 'injection', 'cream', 'drops',
+  'inhaler', 'suppository', 'other',
+]);
+
+function positiveInt(value, label) {
+  const num = Number(value);
+  if (!Number.isInteger(num) || num <= 0) {
+    throw new ClinicError(400, `${label} must be a positive whole number`);
+  }
+  return num;
+}
+
+async function createMedication(clinicId, actorUserId, input) {
+  assertUuid(clinicId, 'clinicId');
+  await requireMembership(clinicId, actorUserId, PHARMACY_ROLES);
+  const name = String(input?.name || '').trim();
+  if (!name) throw new ClinicError(400, 'Medication name is required');
+  const form = input?.form || 'tablet';
+  if (!MEDICATION_FORMS.includes(form)) {
+    throw new ClinicError(400, 'Unknown medication form');
+  }
+  const strength = input?.strength ? String(input.strength).trim() : null;
+  // Catalog dedupe (review finding 20): the same name, strength, and
+  // form twice fragments stock and FEFO, so refuse the second entry.
+  const { rows: existing } = await db.query(
+    `SELECT id FROM clinic_medications
+      WHERE clinic_id = $1 AND deleted_at IS NULL AND is_active = TRUE
+        AND lower(name) = lower($2)
+        AND lower(coalesce(strength, '')) = lower(coalesce($3, ''))
+        AND form = $4`,
+    [clinicId, name, strength, form]
+  );
+  if (existing[0]) {
+    throw new ClinicError(409, 'That medication already exists in the catalog');
+  }
+  const reorderThreshold = input?.reorderThreshold === undefined
+    ? 0 : Number(input.reorderThreshold);
+  if (!Number.isInteger(reorderThreshold) || reorderThreshold < 0) {
+    throw new ClinicError(400, 'reorderThreshold must be a whole number >= 0');
+  }
+  const { rows } = await db.query(
+    `INSERT INTO clinic_medications
+       (clinic_id, name, generic_name, strength, form, unit_label,
+        reorder_threshold, created_by_user_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+     RETURNING *`,
+    [clinicId, name,
+      input?.genericName ? String(input.genericName).trim() : null,
+      strength, form,
+      input?.unitLabel ? String(input.unitLabel).trim() : 'unit',
+      reorderThreshold, actorUserId]
+  );
+  return medicationView(rows[0]);
+}
+
+function medicationView(row) {
+  return {
+    id: row.id,
+    clinicId: row.clinic_id,
+    name: row.name,
+    genericName: row.generic_name,
+    strength: row.strength,
+    form: row.form,
+    unitLabel: row.unit_label,
+    reorderThreshold: row.reorder_threshold,
+    isActive: row.is_active,
+    createdAt: row.created_at,
+  };
+}
+
+async function listMedications(clinicId, actorUserId) {
+  assertUuid(clinicId, 'clinicId');
+  await requireMembership(clinicId, actorUserId);
+  const client = await db.connect();
+  try {
+    const today = await clinicLocalDate(client, clinicId);
+    const { rows } = await client.query(
+      `SELECT m.*,
+              COALESCE(SUM(l.quantity_on_hand) FILTER (
+                WHERE l.expires_on IS NULL OR l.expires_on >= $2), 0) AS usable_stock,
+              COALESCE(SUM(l.quantity_on_hand) FILTER (
+                WHERE l.expires_on IS NOT NULL AND l.expires_on < $2), 0) AS expired_stock,
+              MIN(l.expires_on) FILTER (
+                WHERE l.quantity_on_hand > 0
+                  AND (l.expires_on IS NULL OR l.expires_on >= $2)) AS earliest_expiry
+         FROM clinic_medications m
+         LEFT JOIN clinic_stock_lots l
+           ON l.medication_id = m.id AND l.clinic_id = m.clinic_id
+          AND l.deleted_at IS NULL
+        WHERE m.clinic_id = $1 AND m.deleted_at IS NULL AND m.is_active = TRUE
+        GROUP BY m.id
+        ORDER BY m.name ASC`,
+      [clinicId, today]
+    );
+    return rows.map((row) => ({
+      ...medicationView(row),
+      usableStock: Number(row.usable_stock),
+      expiredStock: Number(row.expired_stock),
+      earliestExpiry: row.earliest_expiry instanceof Date
+        ? row.earliest_expiry.toISOString().slice(0, 10) : row.earliest_expiry,
+      lowStock: Number(row.usable_stock) <= row.reorder_threshold,
+    }));
+  } finally {
+    client.release();
+  }
+}
+
+async function receiveStock(clinicId, actorUserId, medicationId, input) {
+  assertUuid(clinicId, 'clinicId');
+  assertUuid(medicationId, 'medicationId');
+  await requireMembership(clinicId, actorUserId, PHARMACY_ROLES);
+  const quantity = positiveInt(input?.quantity, 'quantity');
+  let expiresOn = null;
+  if (input?.expiresOn) expiresOn = assertDateString(input.expiresOn, 'expiresOn');
+  let unitCost = null;
+  let costCurrency = null;
+  if (input?.unitCost !== undefined && input?.unitCost !== null && input?.unitCost !== '') {
+    unitCost = Number(input.unitCost);
+    if (!Number.isFinite(unitCost) || unitCost < 0) {
+      throw new ClinicError(400, 'unitCost must be a number >= 0');
+    }
+    costCurrency = input?.costCurrency || 'HTG';
+    if (!['HTG', 'USD'].includes(costCurrency)) {
+      throw new ClinicError(400, 'costCurrency must be HTG or USD');
+    }
+  }
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows: meds } = await client.query(
+      `SELECT id FROM clinic_medications
+        WHERE id = $1 AND clinic_id = $2 AND deleted_at IS NULL AND is_active = TRUE`,
+      [medicationId, clinicId]
+    );
+    if (!meds[0]) throw new ClinicError(404, 'Medication not found');
+    const { rows } = await client.query(
+      `INSERT INTO clinic_stock_lots
+         (clinic_id, medication_id, batch_number, expires_on,
+          quantity_on_hand, quantity_received, unit_cost, cost_currency,
+          received_by_user_id)
+       VALUES ($1, $2, $3, $4, $5, $5, $6, $7, $8)
+       RETURNING *`,
+      [clinicId, medicationId,
+        input?.batchNumber ? String(input.batchNumber).trim() : null,
+        expiresOn, quantity, unitCost, costCurrency, actorUserId]
+    );
+    await client.query(
+      `INSERT INTO clinic_stock_movements
+         (clinic_id, medication_id, lot_id, movement_type, quantity_delta, actor_user_id)
+       VALUES ($1, $2, $3, 'receive', $4, $5)`,
+      [clinicId, medicationId, rows[0].id, quantity, actorUserId]
+    );
+    await client.query('COMMIT');
+    return lotView(rows[0], null);
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+function lotView(row, today) {
+  const expiresOn = row.expires_on instanceof Date
+    ? row.expires_on.toISOString().slice(0, 10) : row.expires_on;
+  return {
+    id: row.id,
+    clinicId: row.clinic_id,
+    medicationId: row.medication_id,
+    batchNumber: row.batch_number,
+    expiresOn,
+    expired: Boolean(today && expiresOn && expiresOn < today),
+    quantityOnHand: row.quantity_on_hand,
+    quantityReceived: row.quantity_received,
+    unitCost: row.unit_cost === null ? null : Number(row.unit_cost),
+    costCurrency: row.cost_currency,
+    createdAt: row.created_at,
+  };
+}
+
+async function listLots(clinicId, actorUserId, medicationId) {
+  assertUuid(clinicId, 'clinicId');
+  assertUuid(medicationId, 'medicationId');
+  await requireMembership(clinicId, actorUserId);
+  const client = await db.connect();
+  try {
+    const today = await clinicLocalDate(client, clinicId);
+    const { rows } = await client.query(
+      `SELECT * FROM clinic_stock_lots
+        WHERE clinic_id = $1 AND medication_id = $2 AND deleted_at IS NULL
+        ORDER BY expires_on ASC NULLS LAST, created_at ASC`,
+      [clinicId, medicationId]
+    );
+    return rows.map((row) => lotView(row, today));
+  } finally {
+    client.release();
+  }
+}
+
+async function adjustStock(clinicId, actorUserId, lotId, input) {
+  assertUuid(clinicId, 'clinicId');
+  assertUuid(lotId, 'lotId');
+  await requireMembership(clinicId, actorUserId, PHARMACY_ROLES);
+  const delta = Number(input?.quantityDelta);
+  if (!Number.isInteger(delta) || delta === 0) {
+    throw new ClinicError(400, 'quantityDelta must be a non-zero whole number');
+  }
+  const reason = input?.reason ? String(input.reason).trim() : null;
+  if (!reason) throw new ClinicError(400, 'A reason is required for a stock adjustment');
+  let movementType = 'adjust';
+  if (delta < 0 && input?.waste) {
+    movementType = input.waste === 'expired' ? 'waste_expired' : 'waste_other';
+  }
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query(
+      `SELECT * FROM clinic_stock_lots
+        WHERE id = $1 AND clinic_id = $2 AND deleted_at IS NULL
+        FOR UPDATE`,
+      [lotId, clinicId]
+    );
+    const lot = rows[0];
+    if (!lot) throw new ClinicError(404, 'Stock lot not found');
+    if (lot.quantity_on_hand + delta < 0) {
+      throw new ClinicError(409, 'Adjustment would take the lot below zero');
+    }
+    const { rows: updated } = await client.query(
+      `UPDATE clinic_stock_lots
+          SET quantity_on_hand = quantity_on_hand + $1, updated_at = NOW()
+        WHERE id = $2
+        RETURNING *`,
+      [delta, lotId]
+    );
+    await client.query(
+      `INSERT INTO clinic_stock_movements
+         (clinic_id, medication_id, lot_id, movement_type, quantity_delta, reason, actor_user_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [clinicId, lot.medication_id, lotId, movementType, delta, reason, actorUserId]
+    );
+    await client.query('COMMIT');
+    const today = await clinicLocalDate(client, clinicId).catch(() => null);
+    return lotView(updated[0], today);
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+async function listExpiring(clinicId, actorUserId, withinDays = 30) {
+  assertUuid(clinicId, 'clinicId');
+  await requireMembership(clinicId, actorUserId);
+  const days = Number(withinDays);
+  if (!Number.isInteger(days) || days < 0 || days > 365) {
+    throw new ClinicError(400, 'withinDays must be a whole number between 0 and 365');
+  }
+  const client = await db.connect();
+  try {
+    const today = await clinicLocalDate(client, clinicId);
+    const { rows } = await client.query(
+      `SELECT l.*, m.name AS medication_name, m.strength, m.form, m.unit_label
+         FROM clinic_stock_lots l
+         JOIN clinic_medications m ON m.id = l.medication_id
+        WHERE l.clinic_id = $1 AND l.deleted_at IS NULL
+          AND l.quantity_on_hand > 0 AND l.expires_on IS NOT NULL
+          AND l.expires_on <= ($2::date + $3::int)
+        ORDER BY l.expires_on ASC`,
+      [clinicId, today, days]
+    );
+    return rows.map((row) => ({
+      ...lotView(row, today),
+      medicationName: row.medication_name,
+      strength: row.strength,
+      form: row.form,
+      unitLabel: row.unit_label,
+    }));
+  } finally {
+    client.release();
+  }
+}
+
+// ---------------------------------------------------------------------
+// Prescriptions and dispensing
+// ---------------------------------------------------------------------
+
+function prescriptionView(row) {
+  const instructions = row.instructions_encrypted
+    ? decJson(row.instructions_encrypted, 'identity',
+      'clinic_prescriptions', 'instructions_encrypted', row.id) || {}
+    : {};
+  return {
+    id: row.id,
+    clinicId: row.clinic_id,
+    visitId: row.visit_id,
+    patientId: row.patient_id,
+    patientCode: row.patient_code || null,
+    medicationId: row.medication_id,
+    medicationName: row.medication_name || null,
+    strength: row.strength || null,
+    form: row.form || null,
+    unitLabel: row.unit_label || null,
+    quantityPrescribed: row.quantity_prescribed,
+    quantityDispensed: row.quantity_dispensed,
+    quantityRemaining: row.quantity_prescribed - row.quantity_dispensed,
+    instructions: {
+      dosage: instructions.dosage || null,
+      frequency: instructions.frequency || null,
+      duration: instructions.duration || null,
+      notes: instructions.notes || null,
+    },
+    status: row.status,
+    createdAt: row.created_at,
+  };
+}
+
+const PRESCRIPTION_SELECT = `
+  SELECT rx.*, m.name AS medication_name, m.strength, m.form, m.unit_label,
+         p.patient_code
+    FROM clinic_prescriptions rx
+    JOIN clinic_medications m ON m.id = rx.medication_id
+    JOIN clinic_patients p ON p.id = rx.patient_id`;
+
+async function prescribe(clinicId, actorUserId, visitId, input) {
+  assertUuid(clinicId, 'clinicId');
+  assertUuid(visitId, 'visitId');
+  assertUuid(input?.medicationId, 'medicationId');
+  await requireMembership(clinicId, actorUserId, CLINICAL_WRITE_ROLES);
+  const quantity = positiveInt(input?.quantity, 'quantity');
+  const { rows: visits } = await db.query(
+    `SELECT id, patient_id, status FROM clinic_visits
+      WHERE id = $1 AND clinic_id = $2 AND deleted_at IS NULL`,
+    [visitId, clinicId]
+  );
+  const visit = visits[0];
+  if (!visit) throw new ClinicError(404, 'Visit not found');
+  if (['completed', 'cancelled', 'no_show'].includes(visit.status)) {
+    throw new ClinicError(409, 'A closed visit cannot gain a prescription');
+  }
+  const { rows: meds } = await db.query(
+    `SELECT id FROM clinic_medications
+      WHERE id = $1 AND clinic_id = $2 AND deleted_at IS NULL AND is_active = TRUE`,
+    [input.medicationId, clinicId]
+  );
+  if (!meds[0]) throw new ClinicError(404, 'Medication not found');
+  const rxId = require('crypto').randomUUID();
+  const instructions = {};
+  for (const key of ['dosage', 'frequency', 'duration', 'notes']) {
+    if (input?.[key]) instructions[key] = String(input[key]).trim();
+  }
+  const instructionsEncrypted = Object.keys(instructions).length
+    ? encJson(instructions, 'identity',
+      'clinic_prescriptions', 'instructions_encrypted', rxId)
+    : null;
+  const { rows } = await db.query(
+    `INSERT INTO clinic_prescriptions
+       (id, clinic_id, visit_id, patient_id, medication_id,
+        quantity_prescribed, instructions_encrypted, prescribed_by_user_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+     RETURNING id`,
+    [rxId, clinicId, visitId, visit.patient_id, input.medicationId,
+      quantity, instructionsEncrypted, actorUserId]
+  );
+  const { rows: full } = await db.query(
+    `${PRESCRIPTION_SELECT} WHERE rx.id = $1`, [rows[0].id]
+  );
+  return prescriptionView(full[0]);
+}
+
+async function listVisitPrescriptions(clinicId, actorUserId, visitId) {
+  assertUuid(clinicId, 'clinicId');
+  assertUuid(visitId, 'visitId');
+  await requireMembership(clinicId, actorUserId);
+  const { rows } = await db.query(
+    `${PRESCRIPTION_SELECT}
+      WHERE rx.clinic_id = $1 AND rx.visit_id = $2 AND rx.deleted_at IS NULL
+      ORDER BY rx.created_at ASC`,
+    [clinicId, visitId]
+  );
+  return rows.map(prescriptionView);
+}
+
+async function listPendingPrescriptions(clinicId, actorUserId) {
+  assertUuid(clinicId, 'clinicId');
+  await requireMembership(clinicId, actorUserId);
+  const { rows } = await db.query(
+    `${PRESCRIPTION_SELECT}
+      WHERE rx.clinic_id = $1 AND rx.deleted_at IS NULL
+        AND rx.status IN ('pending', 'partially_dispensed')
+      ORDER BY rx.created_at ASC`,
+    [clinicId]
+  );
+  return rows.map(prescriptionView);
+}
+
+async function dispense(clinicId, actorUserId, input) {
+  assertUuid(clinicId, 'clinicId');
+  await requireMembership(clinicId, actorUserId, PHARMACY_ROLES);
+  const quantity = positiveInt(input?.quantity, 'quantity');
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+    const today = await clinicLocalDate(client, clinicId);
+    let prescription = null;
+    let patientId = input?.patientId || null;
+    let medicationId = input?.medicationId || null;
+    if (input?.prescriptionId) {
+      assertUuid(input.prescriptionId, 'prescriptionId');
+      // Lock the prescription row first (review finding 21): the
+      // remaining quantity is re-checked under the lock, so two
+      // dispensers can never dispense past the prescribed amount.
+      const { rows } = await client.query(
+        `SELECT * FROM clinic_prescriptions
+          WHERE id = $1 AND clinic_id = $2 AND deleted_at IS NULL
+          FOR UPDATE`,
+        [input.prescriptionId, clinicId]
+      );
+      prescription = rows[0];
+      if (!prescription) throw new ClinicError(404, 'Prescription not found');
+      if (!['pending', 'partially_dispensed'].includes(prescription.status)) {
+        throw new ClinicError(409, 'Prescription is not open for dispensing');
+      }
+      const remaining = prescription.quantity_prescribed - prescription.quantity_dispensed;
+      if (quantity > remaining) {
+        throw new ClinicError(400,
+          `Only ${remaining} of this prescription remain to dispense`);
+      }
+      patientId = prescription.patient_id;
+      medicationId = prescription.medication_id;
+    } else {
+      if (!patientId || !medicationId) {
+        throw new ClinicError(400,
+          'A direct dispense needs patientId and medicationId');
+      }
+      assertUuid(patientId, 'patientId');
+      assertUuid(medicationId, 'medicationId');
+      const { rows: patients } = await client.query(
+        `SELECT id FROM clinic_patients
+          WHERE id = $1 AND clinic_id = $2 AND deleted_at IS NULL`,
+        [patientId, clinicId]
+      );
+      if (!patients[0]) throw new ClinicError(404, 'Patient not found');
+    }
+    // FEFO allocation with the lot rows locked. Expired lots are
+    // excluded by the date predicate, never by a flag a caller can set.
+    const { rows: lots } = await client.query(
+      `SELECT * FROM clinic_stock_lots
+        WHERE clinic_id = $1 AND medication_id = $2 AND deleted_at IS NULL
+          AND quantity_on_hand > 0
+          AND (expires_on IS NULL OR expires_on >= $3)
+        ORDER BY expires_on ASC NULLS LAST, created_at ASC
+        FOR UPDATE`,
+      [clinicId, medicationId, today]
+    );
+    const available = lots.reduce((sum, lot) => sum + lot.quantity_on_hand, 0);
+    if (available < quantity) {
+      throw new ClinicError(409,
+        `Not enough usable stock: ${available} available, ${quantity} requested`);
+    }
+    const { rows: dispenseRows } = await client.query(
+      `INSERT INTO clinic_dispenses
+         (clinic_id, prescription_id, patient_id, quantity, dispensed_by_user_id)
+       VALUES ($1, $2, $3, $4, $5)
+       RETURNING *`,
+      [clinicId, prescription?.id || null, patientId, quantity, actorUserId]
+    );
+    const dispenseRow = dispenseRows[0];
+    let remainingToAllocate = quantity;
+    const allocations = [];
+    for (const lot of lots) {
+      if (remainingToAllocate <= 0) break;
+      const take = Math.min(lot.quantity_on_hand, remainingToAllocate);
+      remainingToAllocate -= take;
+      allocations.push({ lotId: lot.id, quantity: take });
+      await client.query(
+        `UPDATE clinic_stock_lots
+            SET quantity_on_hand = quantity_on_hand - $1, updated_at = NOW()
+          WHERE id = $2`,
+        [take, lot.id]
+      );
+      await client.query(
+        `INSERT INTO clinic_dispense_allocations (dispense_id, lot_id, quantity)
+         VALUES ($1, $2, $3)`,
+        [dispenseRow.id, lot.id, take]
+      );
+      await client.query(
+        `INSERT INTO clinic_stock_movements
+           (clinic_id, medication_id, lot_id, movement_type, quantity_delta,
+            dispense_id, actor_user_id)
+         VALUES ($1, $2, $3, 'dispense', $4, $5, $6)`,
+        [clinicId, medicationId, lot.id, -take, dispenseRow.id, actorUserId]
+      );
+    }
+    let updatedPrescription = null;
+    if (prescription) {
+      const newDispensed = prescription.quantity_dispensed + quantity;
+      const newStatus = newDispensed >= prescription.quantity_prescribed
+        ? 'dispensed' : 'partially_dispensed';
+      const { rows: rxRows } = await client.query(
+        `UPDATE clinic_prescriptions
+            SET quantity_dispensed = $1, status = $2, updated_at = NOW()
+          WHERE id = $3
+          RETURNING id`,
+        [newDispensed, newStatus, prescription.id]
+      );
+      const { rows: full } = await client.query(
+        `${PRESCRIPTION_SELECT} WHERE rx.id = $1`, [rxRows[0].id]
+      );
+      updatedPrescription = prescriptionView(full[0]);
+    }
+    await client.query('COMMIT');
+    return {
+      dispense: {
+        id: dispenseRow.id,
+        clinicId: dispenseRow.clinic_id,
+        prescriptionId: dispenseRow.prescription_id,
+        patientId: dispenseRow.patient_id,
+        medicationId,
+        quantity: dispenseRow.quantity,
+        status: dispenseRow.status,
+        createdAt: dispenseRow.created_at,
+      },
+      allocations,
+      prescription: updatedPrescription,
+    };
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+async function voidDispense(clinicId, actorUserId, dispenseId, input) {
+  assertUuid(clinicId, 'clinicId');
+  assertUuid(dispenseId, 'dispenseId');
+  await requireMembership(clinicId, actorUserId, PHARMACY_ROLES);
+  const reason = input?.reason ? String(input.reason).trim() : null;
+  if (!reason) throw new ClinicError(400, 'A reason is required to void a dispense');
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query(
+      `SELECT * FROM clinic_dispenses
+        WHERE id = $1 AND clinic_id = $2
+        FOR UPDATE`,
+      [dispenseId, clinicId]
+    );
+    const dispenseRow = rows[0];
+    if (!dispenseRow) throw new ClinicError(404, 'Dispense not found');
+    if (dispenseRow.status !== 'completed') {
+      throw new ClinicError(409, 'Dispense is already voided');
+    }
+    const { rows: allocations } = await client.query(
+      `SELECT a.*, l.medication_id
+         FROM clinic_dispense_allocations a
+         JOIN clinic_stock_lots l ON l.id = a.lot_id
+        WHERE a.dispense_id = $1
+        FOR UPDATE OF l`,
+      [dispenseId]
+    );
+    for (const allocation of allocations) {
+      await client.query(
+        `UPDATE clinic_stock_lots
+            SET quantity_on_hand = quantity_on_hand + $1, updated_at = NOW()
+          WHERE id = $2`,
+        [allocation.quantity, allocation.lot_id]
+      );
+      await client.query(
+        `INSERT INTO clinic_stock_movements
+           (clinic_id, medication_id, lot_id, movement_type, quantity_delta,
+            reason, dispense_id, actor_user_id)
+         VALUES ($1, $2, $3, 'void_return', $4, $5, $6, $7)`,
+        [clinicId, allocation.medication_id, allocation.lot_id,
+          allocation.quantity, reason, dispenseId, actorUserId]
+      );
+    }
+    const { rows: updated } = await client.query(
+      `UPDATE clinic_dispenses
+          SET status = 'voided', voided_by_user_id = $1, void_reason = $2,
+              updated_at = NOW()
+        WHERE id = $3
+        RETURNING *`,
+      [actorUserId, reason, dispenseId]
+    );
+    let updatedPrescription = null;
+    if (dispenseRow.prescription_id) {
+      const { rows: rxRows } = await client.query(
+        `SELECT * FROM clinic_prescriptions WHERE id = $1 FOR UPDATE`,
+        [dispenseRow.prescription_id]
+      );
+      const rx = rxRows[0];
+      const newDispensed = Math.max(0, rx.quantity_dispensed - dispenseRow.quantity);
+      const newStatus = newDispensed === 0
+        ? 'pending' : 'partially_dispensed';
+      await client.query(
+        `UPDATE clinic_prescriptions
+            SET quantity_dispensed = $1, status = $2, updated_at = NOW()
+          WHERE id = $3`,
+        [newDispensed, newStatus, rx.id]
+      );
+      const { rows: full } = await client.query(
+        `${PRESCRIPTION_SELECT} WHERE rx.id = $1`, [rx.id]
+      );
+      updatedPrescription = prescriptionView(full[0]);
+    }
+    await client.query('COMMIT');
+    return {
+      dispense: {
+        id: updated[0].id,
+        clinicId: updated[0].clinic_id,
+        prescriptionId: updated[0].prescription_id,
+        patientId: updated[0].patient_id,
+        quantity: updated[0].quantity,
+        status: updated[0].status,
+        voidReason: updated[0].void_reason,
+        createdAt: updated[0].created_at,
+      },
+      prescription: updatedPrescription,
+    };
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+module.exports = {
+  PHARMACY_ROLES,
+  MEDICATION_FORMS,
+  createMedication,
+  listMedications,
+  receiveStock,
+  listLots,
+  adjustStock,
+  listExpiring,
+  prescribe,
+  listVisitPrescriptions,
+  listPendingPrescriptions,
+  dispense,
+  voidDispense,
+};

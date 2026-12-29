@@ -392,6 +392,62 @@
   align-items: center;
 }
 
+.clinic-qty {
+  width: 72px;
+  min-height: 44px;
+  padding: 6px 8px;
+  border: 1px solid var(--app-border);
+  border-radius: 8px;
+  background: var(--app-surface);
+  color: var(--app-text);
+}
+
+.clinic-row--wrap {
+  flex-wrap: wrap;
+}
+
+.clinic-form--inline {
+  flex: 1 1 100%;
+  border-top: 1px solid var(--app-border);
+  padding-top: 10px;
+}
+
+/* The prescription print sheet exists only on paper: the patient
+   carries it to the pharmacy counter and home. */
+.clinic-print-sheet {
+  display: none;
+}
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+
+  .clinic-print-sheet,
+  .clinic-print-sheet * {
+    visibility: visible;
+  }
+
+  .clinic-print-sheet {
+    display: block !important;
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    color: #000;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  .clinic-print-sheet h2 {
+    margin-bottom: 4px;
+  }
+
+  .clinic-print-sheet ul {
+    padding-left: 18px;
+  }
+}
+
 .clinic-check {
   display: flex;
   flex-direction: row;

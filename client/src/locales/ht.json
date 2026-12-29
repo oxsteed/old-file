@@ -60620,7 +60620,8 @@
       "patients": "Pasyan",
       "chart": "Dosye pasyan",
       "staff": "Ekip",
-      "appointments": "Randevou"
+      "appointments": "Randevou",
+      "pharmacy": "Famasi"
     },
     "queue": {
       "waitingCount": "k ap tann",
@@ -60706,7 +60707,16 @@
       "editProfile": "Modifye dosye a",
       "profileTitle": "Pwofil pasyan an",
       "saveProfile": "Anrejistre pwofil la",
-      "unsavedWarning": "Ou gen nòt konsiltasyon ou poko anrejistre. Ou vle kite san w pa anrejistre?"
+      "unsavedWarning": "Ou gen nòt konsiltasyon ou poko anrejistre. Ou vle kite san w pa anrejistre?",
+      "prescriptions": "Preskripsyon",
+      "prescriptionsEmpty": "Poko gen preskripsyon pou vizit sa a.",
+      "chooseMedication": "Chwazi yon medikaman",
+      "dosage": "Dozaj",
+      "frequency": "Konbyen fwa",
+      "duration": "Dire",
+      "rxNotes": "Enstriksyon",
+      "prescribe": "Ajoute preskripsyon",
+      "printPrescription": "Enprime preskripsyon an"
     },
     "vitals": {
       "title": "Siy vital yo",
@@ -60745,6 +60755,58 @@
         "arrived": "Rive",
         "cancelled": "Anile",
         "no_show": "Pa vini"
+      }
+    },
+    "pharmacy": {
+      "expiringTitle": "Sa k prèt pou ekspire ak sa k ekspire",
+      "expires": "Ekspire",
+      "expired": "Ekspire deja",
+      "batch": "Lo",
+      "pendingTitle": "Preskripsyon pou bay",
+      "pendingEmpty": "Pa gen preskripsyon k ap tann.",
+      "quantity": "Kantite",
+      "dispense": "Bay medikaman an",
+      "addMedication": "Ajoute yon medikaman",
+      "medName": "Non",
+      "genericName": "Non jenerik",
+      "strength": "Fòs",
+      "form": "Fòm",
+      "unitLabel": "Inite",
+      "reorderThreshold": "Rekòmande lè l rive nan",
+      "addButton": "Ajoute",
+      "catalogTitle": "Katalòg medikaman ak stok",
+      "catalogEmpty": "Poko gen medikaman.",
+      "lowStock": "Stok la ba",
+      "receive": "Resevwa",
+      "lots": "Lo yo",
+      "receiveButton": "Resevwa stok la",
+      "expiresOn": "Dat ekspirasyon",
+      "unitCost": "Pri pa inite",
+      "costCurrency": "Deviz pri a",
+      "adjust": "Ajiste",
+      "adjustDelta": "Chanjman (+ oswa -)",
+      "adjustReason": "Rezon",
+      "waste": "Pèt",
+      "wasteNone": "Se pa yon pèt",
+      "wasteExpired": "Pèt: ekspire",
+      "wasteOther": "Pèt: lòt",
+      "adjustButton": "Anrejistre ajisteman an",
+      "rxStatuses": {
+        "pending": "Ap tann",
+        "partially_dispensed": "Bay yon pati",
+        "dispensed": "Fin bay",
+        "cancelled": "Anile"
+      },
+      "forms": {
+        "tablet": "Konprime",
+        "capsule": "Kapsil",
+        "syrup": "Siwo",
+        "injection": "Piki",
+        "cream": "Krèm",
+        "drops": "Gout",
+        "inhaler": "Inalatè",
+        "suppository": "Sipositwa",
+        "other": "Lòt"
       }
     }
   }

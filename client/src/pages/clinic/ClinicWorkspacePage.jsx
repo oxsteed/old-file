@@ -5,10 +5,20 @@ import { AlertTriangle, ArrowLeft, ClipboardList, Search, UserPlus, Users } from
 import PageShell from '../../components/PageShell';
 import {
   addStaffMember,
+  adjustStock,
   arriveAppointment,
   bookAppointment,
   cancelAppointment,
   checkInVisit,
+  createMedication,
+  dispense,
+  listExpiring,
+  listLots,
+  listMedications,
+  listPendingPrescriptions,
+  listVisitPrescriptions,
+  prescribe,
+  receiveStock,
   deactivateStaffMember,
   findPatientByCode,
   findPatientByPhone,
@@ -29,6 +39,8 @@ import './ClinicWorkspace.css';
 
 const CLINICAL_ROLES = ['owner', 'admin', 'clinician', 'nurse'];
 const FRONT_DESK_ROLES = ['owner', 'admin', 'clinician', 'nurse', 'receptionist'];
+const PHARMACY_ROLES = ['owner', 'admin', 'pharmacist', 'nurse'];
+const MEDICATION_FORMS = ['tablet', 'capsule', 'syrup', 'injection', 'cream', 'drops', 'inhaler', 'suppository', 'other'];
 const VISIT_TYPES = ['walk_in', 'appointment', 'follow_up', 'emergency'];
 const VITAL_KEYS = [
   'temperatureC', 'bpSystolic', 'bpDiastolic', 'pulseBpm', 'respRate',
@@ -107,6 +119,21 @@ export default function ClinicWorkspacePage() {
   const [apptQuery, setApptQuery] = useState('');
   const [apptResults, setApptResults] = useState(null);
 
+  const [medications, setMedications] = useState(null);
+  const [expiring, setExpiring] = useState([]);
+  const [pendingRx, setPendingRx] = useState(null);
+  const [pharmacyError, setPharmacyError] = useState(null);
+  const [pharmacyBusy, setPharmacyBusy] = useState(false);
+  const [medForm, setMedForm] = useState({ name: '', genericName: '', strength: '', form: 'tablet', unitLabel: '', reorderThreshold: '' });
+  const [receiveFor, setReceiveFor] = useState(null);
+  const [receiveForm, setReceiveForm] = useState({ quantity: '', batchNumber: '', expiresOn: '', unitCost: '', costCurrency: 'HTG' });
+  const [lotsFor, setLotsFor] = useState(null);
+  const [lots, setLots] = useState([]);
+  const [adjustForm, setAdjustForm] = useState({ lotId: '', quantityDelta: '', reason: '', waste: '' });
+  const [dispenseQty, setDispenseQty] = useState({});
+  const [visitRx, setVisitRx] = useState([]);
+  const [rxForm, setRxForm] = useState({ medicationId: '', quantity: '', dosage: '', frequency: '', duration: '', notes: '' });
+
   const [staff, setStaff] = useState(null);
   const [staffError, setStaffError] = useState(null);
   const [staffForm, setStaffForm] = useState({ identifier: '', role: 'receptionist' });
@@ -115,6 +142,7 @@ export default function ClinicWorkspacePage() {
   const role = clinic?.role || null;
   const canClinical = CLINICAL_ROLES.includes(role);
   const canFrontDesk = FRONT_DESK_ROLES.includes(role);
+  const canPharmacy = PHARMACY_ROLES.includes(role);
   const canManageStaff = role === 'owner' || role === 'admin';
 
   useEffect(() => {
@@ -248,6 +276,153 @@ export default function ClinicWorkspacePage() {
       setApptError(err?.response?.data?.error || t('clinic.loadError'));
     } finally {
       setApptBusy(false);
+    }
+  };
+
+  const refreshPharmacy = useCallback(() => {
+    Promise.all([
+      listMedications(clinicId),
+      listExpiring(clinicId, 30).catch(() => []),
+      listPendingPrescriptions(clinicId),
+    ]).then(([meds, exp, pending]) => {
+      setMedications(meds || []);
+      setExpiring(exp || []);
+      setPendingRx(pending || []);
+      setPharmacyError(null);
+    }).catch(() => setPharmacyError(t('clinic.loadError')));
+  }, [clinicId, t]);
+
+  useEffect(() => { if (clinic && tab === 'pharmacy') refreshPharmacy(); },
+    [clinic, tab, refreshPharmacy]);
+
+  useEffect(() => {
+    if (clinic && tab === 'chart') {
+      listMedications(clinicId).then((meds) => setMedications(meds || [])).catch(() => {});
+    }
+  }, [clinic, tab, clinicId]);
+
+  useEffect(() => {
+    if (!activeVisit) { setVisitRx([]); return; }
+    listVisitPrescriptions(clinicId, activeVisit.id)
+      .then((rows) => setVisitRx(rows || []))
+      .catch(() => setVisitRx([]));
+  }, [clinicId, activeVisit]);
+
+  const submitMedication = async (event) => {
+    event.preventDefault();
+    setPharmacyBusy(true);
+    setPharmacyError(null);
+    try {
+      await createMedication(clinicId, {
+        name: medForm.name,
+        genericName: medForm.genericName || undefined,
+        strength: medForm.strength || undefined,
+        form: medForm.form,
+        unitLabel: medForm.unitLabel || undefined,
+        reorderThreshold: medForm.reorderThreshold === '' ? 0 : Number(medForm.reorderThreshold),
+      });
+      setMedForm({ name: '', genericName: '', strength: '', form: 'tablet', unitLabel: '', reorderThreshold: '' });
+      refreshPharmacy();
+    } catch (err) {
+      setPharmacyError(err?.response?.data?.error || t('clinic.loadError'));
+    } finally {
+      setPharmacyBusy(false);
+    }
+  };
+
+  const submitReceive = async (event) => {
+    event.preventDefault();
+    if (!receiveFor) return;
+    setPharmacyBusy(true);
+    setPharmacyError(null);
+    try {
+      await receiveStock(clinicId, receiveFor, {
+        quantity: Number(receiveForm.quantity),
+        batchNumber: receiveForm.batchNumber || undefined,
+        expiresOn: receiveForm.expiresOn || undefined,
+        unitCost: receiveForm.unitCost === '' ? undefined : Number(receiveForm.unitCost),
+        costCurrency: receiveForm.costCurrency,
+      });
+      setReceiveFor(null);
+      setReceiveForm({ quantity: '', batchNumber: '', expiresOn: '', unitCost: '', costCurrency: 'HTG' });
+      refreshPharmacy();
+    } catch (err) {
+      setPharmacyError(err?.response?.data?.error || t('clinic.loadError'));
+    } finally {
+      setPharmacyBusy(false);
+    }
+  };
+
+  const toggleLots = async (medicationId) => {
+    if (lotsFor === medicationId) { setLotsFor(null); setLots([]); return; }
+    setLotsFor(medicationId);
+    try {
+      const rows = await listLots(clinicId, medicationId);
+      setLots(rows || []);
+    } catch {
+      setLots([]);
+    }
+  };
+
+  const submitAdjust = async (event) => {
+    event.preventDefault();
+    setPharmacyBusy(true);
+    setPharmacyError(null);
+    try {
+      await adjustStock(clinicId, adjustForm.lotId, {
+        quantityDelta: Number(adjustForm.quantityDelta),
+        reason: adjustForm.reason,
+        waste: adjustForm.waste || undefined,
+      });
+      setAdjustForm({ lotId: '', quantityDelta: '', reason: '', waste: '' });
+      if (lotsFor) {
+        const rows = await listLots(clinicId, lotsFor);
+        setLots(rows || []);
+      }
+      refreshPharmacy();
+    } catch (err) {
+      setPharmacyError(err?.response?.data?.error || t('clinic.loadError'));
+    } finally {
+      setPharmacyBusy(false);
+    }
+  };
+
+  const doDispense = async (rx) => {
+    const quantity = Number(dispenseQty[rx.id] ?? rx.quantityRemaining);
+    if (!quantity) return;
+    setPharmacyBusy(true);
+    setPharmacyError(null);
+    try {
+      await dispense(clinicId, { prescriptionId: rx.id, quantity });
+      refreshPharmacy();
+    } catch (err) {
+      setPharmacyError(err?.response?.data?.error || t('clinic.loadError'));
+    } finally {
+      setPharmacyBusy(false);
+    }
+  };
+
+  const submitPrescription = async (event) => {
+    event.preventDefault();
+    if (!activeVisit || !rxForm.medicationId) return;
+    setSavingEncounter(true);
+    setChartError(null);
+    try {
+      await prescribe(clinicId, activeVisit.id, {
+        medicationId: rxForm.medicationId,
+        quantity: Number(rxForm.quantity),
+        dosage: rxForm.dosage || undefined,
+        frequency: rxForm.frequency || undefined,
+        duration: rxForm.duration || undefined,
+        notes: rxForm.notes || undefined,
+      });
+      setRxForm({ medicationId: '', quantity: '', dosage: '', frequency: '', duration: '', notes: '' });
+      const rows = await listVisitPrescriptions(clinicId, activeVisit.id);
+      setVisitRx(rows || []);
+    } catch (err) {
+      setChartError(err?.response?.data?.error || t('clinic.loadError'));
+    } finally {
+      setSavingEncounter(false);
     }
   };
 
@@ -603,6 +778,9 @@ export default function ClinicWorkspacePage() {
           </button>
           <button type="button" className={tab === 'appointments' ? 'is-active' : ''} onClick={() => goTab('appointments')}>
             {t('clinic.tabs.appointments')}
+          </button>
+          <button type="button" className={tab === 'pharmacy' ? 'is-active' : ''} onClick={() => goTab('pharmacy')}>
+            {t('clinic.tabs.pharmacy')}
           </button>
           <button
             type="button"
@@ -1246,10 +1424,106 @@ export default function ClinicWorkspacePage() {
                             ) : null}
                           </div>
                         ) : null}
+                        <div className="clinic-panel">
+                          <h3>{t('clinic.chart.prescriptions')}</h3>
+                          {visitRx.length === 0 ? (
+                            <p className="clinic-empty">{t('clinic.chart.prescriptionsEmpty')}</p>
+                          ) : (
+                            <ul className="clinic-rows">
+                              {visitRx.map((rx) => (
+                                <li key={rx.id} className="clinic-row">
+                                  <span className="clinic-row__main">
+                                    <strong>{rx.medicationName}{rx.strength ? ` ${rx.strength}` : ''}</strong>
+                                    <span className="clinic-muted">
+                                      {[rx.instructions.dosage, rx.instructions.frequency, rx.instructions.duration]
+                                        .filter(Boolean).join(' · ')}
+                                    </span>
+                                  </span>
+                                  <span className="clinic-chip">
+                                    {rx.quantityDispensed} / {rx.quantityPrescribed} {rx.unitLabel}
+                                  </span>
+                                  <span className="clinic-chip">{t(`clinic.pharmacy.rxStatuses.${rx.status}`)}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                          {canClinical && !['completed', 'cancelled', 'no_show'].includes(activeVisit.status) ? (
+                            <form onSubmit={submitPrescription}>
+                              <div className="clinic-form__grid">
+                                <label>
+                                  <span>{t('clinic.pharmacy.medName')}</span>
+                                  <select
+                                    required
+                                    value={rxForm.medicationId}
+                                    onChange={(e) => setRxForm({ ...rxForm, medicationId: e.target.value })}
+                                  >
+                                    <option value="">{t('clinic.chart.chooseMedication')}</option>
+                                    {(medications || []).map((med) => (
+                                      <option key={med.id} value={med.id}>
+                                        {med.name}{med.strength ? ` ${med.strength}` : ''} ({med.usableStock} {med.unitLabel})
+                                      </option>
+                                    ))}
+                                  </select>
+                                </label>
+                                <label>
+                                  <span>{t('clinic.pharmacy.quantity')}</span>
+                                  <input required type="number" min="1" value={rxForm.quantity} onChange={(e) => setRxForm({ ...rxForm, quantity: e.target.value })} />
+                                </label>
+                                <label>
+                                  <span>{t('clinic.chart.dosage')}</span>
+                                  <input value={rxForm.dosage} onChange={(e) => setRxForm({ ...rxForm, dosage: e.target.value })} />
+                                </label>
+                                <label>
+                                  <span>{t('clinic.chart.frequency')}</span>
+                                  <input value={rxForm.frequency} onChange={(e) => setRxForm({ ...rxForm, frequency: e.target.value })} />
+                                </label>
+                                <label>
+                                  <span>{t('clinic.chart.duration')}</span>
+                                  <input value={rxForm.duration} onChange={(e) => setRxForm({ ...rxForm, duration: e.target.value })} />
+                                </label>
+                                <label>
+                                  <span>{t('clinic.chart.rxNotes')}</span>
+                                  <input value={rxForm.notes} onChange={(e) => setRxForm({ ...rxForm, notes: e.target.value })} />
+                                </label>
+                              </div>
+                              <div className="clinic-form__actions">
+                                <button type="submit" className="clinic-btn clinic-btn--primary" disabled={savingEncounter}>
+                                  {t('clinic.chart.prescribe')}
+                                </button>
+                                {visitRx.length > 0 ? (
+                                  <button type="button" className="clinic-btn" onClick={() => window.print()}>
+                                    {t('clinic.chart.printPrescription')}
+                                  </button>
+                                ) : null}
+                              </div>
+                            </form>
+                          ) : null}
+                        </div>
                       </>
                     )}
                   </div>
                 </div>
+                {chartPatient && visitRx.length > 0 ? (
+                  <div className="clinic-print-sheet" aria-hidden="true">
+                    <h2>{clinic.name}</h2>
+                    <p>{chartPatient.firstName} {chartPatient.lastName} · {chartPatient.patientCode}</p>
+                    <p>{activeVisit?.visitDate || ''}</p>
+                    <h3>{t('clinic.chart.prescriptions')}</h3>
+                    <ul>
+                      {visitRx.map((rx) => (
+                        <li key={rx.id}>
+                          <strong>{rx.medicationName}{rx.strength ? ` ${rx.strength}` : ''}</strong>
+                          {' '}{rx.quantityPrescribed} {rx.unitLabel}
+                          {[rx.instructions.dosage, rx.instructions.frequency, rx.instructions.duration, rx.instructions.notes]
+                            .filter(Boolean).length ? (
+                            <span>: {[rx.instructions.dosage, rx.instructions.frequency, rx.instructions.duration, rx.instructions.notes]
+                              .filter(Boolean).join(', ')}</span>
+                          ) : null}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
               </>
             )}
           </section>
@@ -1378,6 +1652,239 @@ export default function ClinicWorkspacePage() {
                 ))}
               </ul>
             )}
+          </section>
+        )}
+
+        {tab === 'pharmacy' && (
+          <section aria-label={t('clinic.tabs.pharmacy')}>
+            {pharmacyError ? <p className="clinic-alert" role="alert">{pharmacyError}</p> : null}
+            {expiring.length > 0 ? (
+              <div className="clinic-panel">
+                <h3>{t('clinic.pharmacy.expiringTitle')}</h3>
+                <ul className="clinic-rows">
+                  {expiring.map((lot) => (
+                    <li key={lot.id} className="clinic-row">
+                      <span className="clinic-row__main">
+                        <strong>{lot.medicationName}{lot.strength ? ` ${lot.strength}` : ''}</strong>
+                        <span className="clinic-muted">
+                          {lot.batchNumber ? `${t('clinic.pharmacy.batch')} ${lot.batchNumber} · ` : ''}
+                          {lot.quantityOnHand} {lot.unitLabel}
+                        </span>
+                      </span>
+                      <span className={`clinic-chip ${lot.expired ? 'clinic-chip--alert' : ''}`}>
+                        {lot.expired ? t('clinic.pharmacy.expired') : t('clinic.pharmacy.expires')} {lot.expiresOn}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+
+            <div className="clinic-panel">
+              <h3>{t('clinic.pharmacy.pendingTitle')}</h3>
+              {pendingRx === null ? (
+                <p className="clinic-muted">{t('clinic.loading')}</p>
+              ) : pendingRx.length === 0 ? (
+                <p className="clinic-empty">{t('clinic.pharmacy.pendingEmpty')}</p>
+              ) : (
+                <ul className="clinic-rows">
+                  {pendingRx.map((rx) => (
+                    <li key={rx.id} className="clinic-row">
+                      <span className="clinic-row__main">
+                        <strong>{rx.medicationName}{rx.strength ? ` ${rx.strength}` : ''}</strong>
+                        <span className="clinic-muted">
+                          {rx.patientCode} · {rx.instructions.dosage || ''} {rx.instructions.frequency || ''}
+                        </span>
+                      </span>
+                      <span className="clinic-chip">
+                        {rx.quantityRemaining} / {rx.quantityPrescribed} {rx.unitLabel}
+                      </span>
+                      {canPharmacy ? (
+                        <>
+                          <input
+                            type="number"
+                            min="1"
+                            max={rx.quantityRemaining}
+                            className="clinic-qty"
+                            aria-label={t('clinic.pharmacy.quantity')}
+                            value={dispenseQty[rx.id] ?? rx.quantityRemaining}
+                            onChange={(e) => setDispenseQty({ ...dispenseQty, [rx.id]: e.target.value })}
+                          />
+                          <button type="button" className="clinic-btn clinic-btn--primary" disabled={pharmacyBusy} onClick={() => doDispense(rx)}>
+                            {t('clinic.pharmacy.dispense')}
+                          </button>
+                        </>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            {canPharmacy ? (
+              <form className="clinic-form" onSubmit={submitMedication}>
+                <h3>{t('clinic.pharmacy.addMedication')}</h3>
+                <div className="clinic-form__grid">
+                  <label>
+                    <span>{t('clinic.pharmacy.medName')}</span>
+                    <input required value={medForm.name} onChange={(e) => setMedForm({ ...medForm, name: e.target.value })} />
+                  </label>
+                  <label>
+                    <span>{t('clinic.pharmacy.genericName')}</span>
+                    <input value={medForm.genericName} onChange={(e) => setMedForm({ ...medForm, genericName: e.target.value })} />
+                  </label>
+                  <label>
+                    <span>{t('clinic.pharmacy.strength')}</span>
+                    <input value={medForm.strength} onChange={(e) => setMedForm({ ...medForm, strength: e.target.value })} />
+                  </label>
+                  <label>
+                    <span>{t('clinic.pharmacy.form')}</span>
+                    <select value={medForm.form} onChange={(e) => setMedForm({ ...medForm, form: e.target.value })}>
+                      {MEDICATION_FORMS.map((f) => (
+                        <option key={f} value={f}>{t(`clinic.pharmacy.forms.${f}`)}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    <span>{t('clinic.pharmacy.unitLabel')}</span>
+                    <input value={medForm.unitLabel} onChange={(e) => setMedForm({ ...medForm, unitLabel: e.target.value })} />
+                  </label>
+                  <label>
+                    <span>{t('clinic.pharmacy.reorderThreshold')}</span>
+                    <input type="number" min="0" value={medForm.reorderThreshold} onChange={(e) => setMedForm({ ...medForm, reorderThreshold: e.target.value })} />
+                  </label>
+                </div>
+                <div className="clinic-form__actions">
+                  <button type="submit" className="clinic-btn clinic-btn--primary" disabled={pharmacyBusy}>
+                    {t('clinic.pharmacy.addButton')}
+                  </button>
+                </div>
+              </form>
+            ) : null}
+
+            <div className="clinic-panel">
+              <h3>{t('clinic.pharmacy.catalogTitle')}</h3>
+              {medications === null ? (
+                <p className="clinic-muted">{t('clinic.loading')}</p>
+              ) : medications.length === 0 ? (
+                <p className="clinic-empty">{t('clinic.pharmacy.catalogEmpty')}</p>
+              ) : (
+                <ul className="clinic-rows">
+                  {medications.map((med) => (
+                    <li key={med.id} className="clinic-row clinic-row--wrap">
+                      <span className="clinic-row__main">
+                        <strong>{med.name}{med.strength ? ` ${med.strength}` : ''}</strong>
+                        <span className="clinic-muted">{t(`clinic.pharmacy.forms.${med.form}`)} · {med.unitLabel}</span>
+                      </span>
+                      <span className="clinic-chip">{med.usableStock} {med.unitLabel}</span>
+                      {med.expiredStock > 0 ? (
+                        <span className="clinic-chip clinic-chip--alert">{med.expiredStock} {t('clinic.pharmacy.expired')}</span>
+                      ) : null}
+                      {med.lowStock ? (
+                        <span className="clinic-chip clinic-chip--alert">{t('clinic.pharmacy.lowStock')}</span>
+                      ) : null}
+                      {canPharmacy ? (
+                        <button type="button" className="clinic-btn" onClick={() => setReceiveFor(receiveFor === med.id ? null : med.id)}>
+                          {t('clinic.pharmacy.receive')}
+                        </button>
+                      ) : null}
+                      <button type="button" className="clinic-btn clinic-btn--quiet" onClick={() => toggleLots(med.id)}>
+                        {t('clinic.pharmacy.lots')}
+                      </button>
+                      {receiveFor === med.id ? (
+                        <form className="clinic-form clinic-form--inline" onSubmit={submitReceive}>
+                          <div className="clinic-form__grid">
+                            <label>
+                              <span>{t('clinic.pharmacy.quantity')}</span>
+                              <input required type="number" min="1" value={receiveForm.quantity} onChange={(e) => setReceiveForm({ ...receiveForm, quantity: e.target.value })} />
+                            </label>
+                            <label>
+                              <span>{t('clinic.pharmacy.batch')}</span>
+                              <input value={receiveForm.batchNumber} onChange={(e) => setReceiveForm({ ...receiveForm, batchNumber: e.target.value })} />
+                            </label>
+                            <label>
+                              <span>{t('clinic.pharmacy.expiresOn')}</span>
+                              <input type="date" value={receiveForm.expiresOn} onChange={(e) => setReceiveForm({ ...receiveForm, expiresOn: e.target.value })} />
+                            </label>
+                            <label>
+                              <span>{t('clinic.pharmacy.unitCost')}</span>
+                              <input type="number" min="0" step="0.01" value={receiveForm.unitCost} onChange={(e) => setReceiveForm({ ...receiveForm, unitCost: e.target.value })} />
+                            </label>
+                            <label>
+                              <span>{t('clinic.pharmacy.costCurrency')}</span>
+                              <select value={receiveForm.costCurrency} onChange={(e) => setReceiveForm({ ...receiveForm, costCurrency: e.target.value })}>
+                                <option value="HTG">HTG</option>
+                                <option value="USD">USD</option>
+                              </select>
+                            </label>
+                          </div>
+                          <div className="clinic-form__actions">
+                            <button type="submit" className="clinic-btn clinic-btn--primary" disabled={pharmacyBusy}>
+                              {t('clinic.pharmacy.receiveButton')}
+                            </button>
+                          </div>
+                        </form>
+                      ) : null}
+                      {lotsFor === med.id ? (
+                        <div className="clinic-form clinic-form--inline">
+                          <ul className="clinic-rows">
+                            {lots.map((lot) => (
+                              <li key={lot.id} className="clinic-row">
+                                <span className="clinic-row__main">
+                                  <strong>{lot.batchNumber || '·'}</strong>
+                                  <span className="clinic-muted">{lot.quantityOnHand} {med.unitLabel}</span>
+                                </span>
+                                {lot.expiresOn ? (
+                                  <span className={`clinic-chip ${lot.expired ? 'clinic-chip--alert' : ''}`}>
+                                    {lot.expired ? t('clinic.pharmacy.expired') : t('clinic.pharmacy.expires')} {lot.expiresOn}
+                                  </span>
+                                ) : null}
+                                {canPharmacy ? (
+                                  <button
+                                    type="button"
+                                    className="clinic-btn clinic-btn--quiet"
+                                    onClick={() => setAdjustForm({ ...adjustForm, lotId: lot.id })}
+                                  >
+                                    {t('clinic.pharmacy.adjust')}
+                                  </button>
+                                ) : null}
+                              </li>
+                            ))}
+                          </ul>
+                          {canPharmacy && adjustForm.lotId ? (
+                            <form onSubmit={submitAdjust}>
+                              <div className="clinic-form__grid">
+                                <label>
+                                  <span>{t('clinic.pharmacy.adjustDelta')}</span>
+                                  <input required type="number" value={adjustForm.quantityDelta} onChange={(e) => setAdjustForm({ ...adjustForm, quantityDelta: e.target.value })} />
+                                </label>
+                                <label>
+                                  <span>{t('clinic.pharmacy.adjustReason')}</span>
+                                  <input required value={adjustForm.reason} onChange={(e) => setAdjustForm({ ...adjustForm, reason: e.target.value })} />
+                                </label>
+                                <label>
+                                  <span>{t('clinic.pharmacy.waste')}</span>
+                                  <select value={adjustForm.waste} onChange={(e) => setAdjustForm({ ...adjustForm, waste: e.target.value })}>
+                                    <option value="">{t('clinic.pharmacy.wasteNone')}</option>
+                                    <option value="expired">{t('clinic.pharmacy.wasteExpired')}</option>
+                                    <option value="other">{t('clinic.pharmacy.wasteOther')}</option>
+                                  </select>
+                                </label>
+                              </div>
+                              <div className="clinic-form__actions">
+                                <button type="submit" className="clinic-btn" disabled={pharmacyBusy}>
+                                  {t('clinic.pharmacy.adjustButton')}
+                                </button>
+                              </div>
+                            </form>
+                          ) : null}
+                        </div>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           </section>
         )}
 

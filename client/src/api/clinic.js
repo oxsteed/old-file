@@ -56,6 +56,61 @@ export async function arriveAppointment(clinicId, appointmentId) {
   return data;
 }
 
+export async function createMedication(clinicId, payload) {
+  const { data } = await api.post(`/clinic/${clinicId}/medications`, payload);
+  return data;
+}
+
+export async function listMedications(clinicId) {
+  const { data } = await api.get(`/clinic/${clinicId}/medications`);
+  return data;
+}
+
+export async function receiveStock(clinicId, medicationId, payload) {
+  const { data } = await api.post(`/clinic/${clinicId}/medications/${medicationId}/receive`, payload);
+  return data;
+}
+
+export async function listLots(clinicId, medicationId) {
+  const { data } = await api.get(`/clinic/${clinicId}/medications/${medicationId}/lots`);
+  return data;
+}
+
+export async function adjustStock(clinicId, lotId, payload) {
+  const { data } = await api.post(`/clinic/${clinicId}/lots/${lotId}/adjust`, payload);
+  return data;
+}
+
+export async function listExpiring(clinicId, days = 30) {
+  const { data } = await api.get(`/clinic/${clinicId}/pharmacy/expiring`, { params: { days } });
+  return data;
+}
+
+export async function prescribe(clinicId, visitId, payload) {
+  const { data } = await api.post(`/clinic/${clinicId}/visits/${visitId}/prescriptions`, payload);
+  return data;
+}
+
+export async function listVisitPrescriptions(clinicId, visitId) {
+  const { data } = await api.get(`/clinic/${clinicId}/visits/${visitId}/prescriptions`);
+  return data;
+}
+
+export async function listPendingPrescriptions(clinicId) {
+  const { data } = await api.get(`/clinic/${clinicId}/pharmacy/pending`);
+  return data;
+}
+
+export async function dispense(clinicId, payload) {
+  const { data } = await api.post(`/clinic/${clinicId}/dispenses`, payload);
+  return data;
+}
+
+export async function voidDispense(clinicId, dispenseId, payload) {
+  const { data } = await api.post(`/clinic/${clinicId}/dispenses/${dispenseId}/void`, payload);
+  return data;
+}
+
 export async function updatePatient(clinicId, patientId, payload) {
   const { data } = await api.put(`/clinic/${clinicId}/patients/${patientId}`, payload);
   return data;

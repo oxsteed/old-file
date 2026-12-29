@@ -60620,7 +60620,8 @@
       "patients": "Patients",
       "chart": "Patient chart",
       "staff": "Staff",
-      "appointments": "Appointments"
+      "appointments": "Appointments",
+      "pharmacy": "Pharmacy"
     },
     "queue": {
       "waitingCount": "waiting",
@@ -60706,7 +60707,16 @@
       "editProfile": "Edit profile",
       "profileTitle": "Patient profile",
       "saveProfile": "Save profile",
-      "unsavedWarning": "You have unsaved encounter notes. Leave without saving?"
+      "unsavedWarning": "You have unsaved encounter notes. Leave without saving?",
+      "prescriptions": "Prescriptions",
+      "prescriptionsEmpty": "No prescriptions for this visit yet.",
+      "chooseMedication": "Choose a medication",
+      "dosage": "Dosage",
+      "frequency": "Frequency",
+      "duration": "Duration",
+      "rxNotes": "Instructions",
+      "prescribe": "Add prescription",
+      "printPrescription": "Print prescription"
     },
     "vitals": {
       "title": "Vitals",
@@ -60745,6 +60755,58 @@
         "arrived": "Arrived",
         "cancelled": "Cancelled",
         "no_show": "No-show"
+      }
+    },
+    "pharmacy": {
+      "expiringTitle": "Expiring soon and expired",
+      "expires": "Expires",
+      "expired": "Expired",
+      "batch": "Batch",
+      "pendingTitle": "Prescriptions to dispense",
+      "pendingEmpty": "No prescriptions waiting.",
+      "quantity": "Quantity",
+      "dispense": "Dispense",
+      "addMedication": "Add a medication",
+      "medName": "Name",
+      "genericName": "Generic name",
+      "strength": "Strength",
+      "form": "Form",
+      "unitLabel": "Unit",
+      "reorderThreshold": "Reorder at or below",
+      "addButton": "Add medication",
+      "catalogTitle": "Medication catalog and stock",
+      "catalogEmpty": "No medications yet.",
+      "lowStock": "Low stock",
+      "receive": "Receive",
+      "lots": "Lots",
+      "receiveButton": "Receive stock",
+      "expiresOn": "Expiry date",
+      "unitCost": "Unit cost",
+      "costCurrency": "Cost currency",
+      "adjust": "Adjust",
+      "adjustDelta": "Change (+ or -)",
+      "adjustReason": "Reason",
+      "waste": "Waste",
+      "wasteNone": "Not waste",
+      "wasteExpired": "Waste: expired",
+      "wasteOther": "Waste: other",
+      "adjustButton": "Save adjustment",
+      "rxStatuses": {
+        "pending": "Pending",
+        "partially_dispensed": "Partially dispensed",
+        "dispensed": "Dispensed",
+        "cancelled": "Cancelled"
+      },
+      "forms": {
+        "tablet": "Tablet",
+        "capsule": "Capsule",
+        "syrup": "Syrup",
+        "injection": "Injection",
+        "cream": "Cream",
+        "drops": "Drops",
+        "inhaler": "Inhaler",
+        "suppository": "Suppository",
+        "other": "Other"
       }
     }
   }

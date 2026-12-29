@@ -60620,7 +60620,8 @@
       "patients": "Patients",
       "chart": "Dossier patient",
       "staff": "Personnel",
-      "appointments": "Rendez-vous"
+      "appointments": "Rendez-vous",
+      "pharmacy": "Pharmacie"
     },
     "queue": {
       "waitingCount": "en attente",
@@ -60706,7 +60707,16 @@
       "editProfile": "Modifier le dossier",
       "profileTitle": "Profil du patient",
       "saveProfile": "Enregistrer le profil",
-      "unsavedWarning": "Vous avez des notes de consultation non enregistrées. Quitter sans enregistrer ?"
+      "unsavedWarning": "Vous avez des notes de consultation non enregistrées. Quitter sans enregistrer ?",
+      "prescriptions": "Ordonnances",
+      "prescriptionsEmpty": "Aucune ordonnance pour cette visite.",
+      "chooseMedication": "Choisir un médicament",
+      "dosage": "Posologie",
+      "frequency": "Fréquence",
+      "duration": "Durée",
+      "rxNotes": "Instructions",
+      "prescribe": "Ajouter l'ordonnance",
+      "printPrescription": "Imprimer l'ordonnance"
     },
     "vitals": {
       "title": "Signes vitaux",
@@ -60745,6 +60755,58 @@
         "arrived": "Arrivé",
         "cancelled": "Annulé",
         "no_show": "Absent"
+      }
+    },
+    "pharmacy": {
+      "expiringTitle": "Expiration proche et produits expirés",
+      "expires": "Expire le",
+      "expired": "Expiré",
+      "batch": "Lot",
+      "pendingTitle": "Ordonnances à délivrer",
+      "pendingEmpty": "Aucune ordonnance en attente.",
+      "quantity": "Quantité",
+      "dispense": "Délivrer",
+      "addMedication": "Ajouter un médicament",
+      "medName": "Nom",
+      "genericName": "Nom générique",
+      "strength": "Dosage",
+      "form": "Forme",
+      "unitLabel": "Unité",
+      "reorderThreshold": "Seuil de réapprovisionnement",
+      "addButton": "Ajouter",
+      "catalogTitle": "Catalogue et stock",
+      "catalogEmpty": "Aucun médicament pour le moment.",
+      "lowStock": "Stock bas",
+      "receive": "Recevoir",
+      "lots": "Lots",
+      "receiveButton": "Recevoir le stock",
+      "expiresOn": "Date d'expiration",
+      "unitCost": "Coût unitaire",
+      "costCurrency": "Devise du coût",
+      "adjust": "Ajuster",
+      "adjustDelta": "Changement (+ ou -)",
+      "adjustReason": "Motif",
+      "waste": "Perte",
+      "wasteNone": "Pas une perte",
+      "wasteExpired": "Perte : expiré",
+      "wasteOther": "Perte : autre",
+      "adjustButton": "Enregistrer l'ajustement",
+      "rxStatuses": {
+        "pending": "En attente",
+        "partially_dispensed": "Partiellement délivrée",
+        "dispensed": "Délivrée",
+        "cancelled": "Annulée"
+      },
+      "forms": {
+        "tablet": "Comprimé",
+        "capsule": "Gélule",
+        "syrup": "Sirop",
+        "injection": "Injection",
+        "cream": "Crème",
+        "drops": "Gouttes",
+        "inhaler": "Inhalateur",
+        "suppository": "Suppositoire",
+        "other": "Autre"
       }
     }
   }
