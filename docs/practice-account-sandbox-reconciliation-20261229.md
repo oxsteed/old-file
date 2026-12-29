@@ -79,3 +79,14 @@ pages. The lazy banner still verifies the active world on navigation and
 preserves private reset/inbox/persona UI. No budget increase or test
 weakening. New focused source test passes and fresh hosted startup budget
 and full mounted practice acceptance remain mandatory.
+
+## Pricing migration ordering
+Default `6670000de95c5adf764ba4c2c8908704c2b60063` includes the landed
+`20261229124900_pricing_scope_publication_fence.sql`. Retimestamp only the
+never-landed practice migration from `20261229124801` to
+`20261229124901_practice_account_sandbox.sql` after that pricing migration
+and before the proposed invoice migration; the practice SQL bytes and SHA256
+are unchanged. Recheck latest default migration history before any release.
+The default pricing migration, schema bridge, and hard-off practice behavior
+are preserved. Fresh combined hosted native/browser and protected CI remain
+mandatory; actual practice activation requires separate approval.
