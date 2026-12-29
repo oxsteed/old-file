@@ -19,6 +19,7 @@ import {
 // after the local chunk load, so no events are lost. Until they resolve,
 // track() is a no-op and no page.view fires.
 import { TrackingContext, useTrack } from "./useTrack";
+import { clinicTelemetryPrivate, clinicReference } from "../utils/clinicPrivacy.mjs";
 import { getCsrfToken } from "../api/csrfToken";
 export { useTrack };
 export default function ActivityTracker({ children }) {
@@ -58,6 +59,7 @@ export default function ActivityTracker({ children }) {
     session = useRef(null);
   const metadata = useRef({});
   const flush = useCallback(() => {
+    if (clinicTelemetryPrivate()) { queue.current = []; return; }
     if (!config.current?.enabled || !queue.current.length) return;
     const events = takeBatch(queue.current, metadata.current);
     queue.current = queue.current.slice(events.length);
@@ -77,6 +79,7 @@ export default function ActivityTracker({ children }) {
   }, []);
   const track = useCallback(
     (name, props) => {
+      if (clinicTelemetryPrivate()) { queue.current = []; return; }
       if (!config.current?.enabled || !registries) return;
       props = safeProps(name, props, registries.eventProps, registries.routes);
       if (!props) return;
@@ -103,6 +106,7 @@ export default function ActivityTracker({ children }) {
       // Stop collecting during every refresh; stale permission is never assumed.
       config.current = null;
       queue.current = [];
+      if (clinicTelemetryPrivate()) return;
       try {
         const response = await fetch("/api/activity/config", {
           credentials: "same-origin",
@@ -113,7 +117,7 @@ export default function ActivityTracker({ children }) {
         });
         if (!response.ok) return;
         const data = await response.json();
-        if (!active) return;
+        if (!active || clinicTelemetryPrivate()) return;
         config.current = data;
         const route = registries
           ? routeTemplate(window.location.pathname, registries.routes)
@@ -152,6 +156,7 @@ export default function ActivityTracker({ children }) {
   }, [location.pathname, track, registries]);
   useEffect(() => {
     const capture = (event) => {
+      if (clinicTelemetryPrivate()) { queue.current = []; return; }
       if (!config.current?.enabled || !registries) return;
       const route = routeTemplate(window.location.pathname, registries.routes);
       if (!route) return;
@@ -165,7 +170,7 @@ export default function ActivityTracker({ children }) {
       const destination =
         element.closest("a[href]")?.getAttribute("href") || "";
       if (
-        /\/(?:admin|credit|wallet|payments?|messages?|support|disputes?|statements?|auth|login|password)(?:[/?#]|$)/i.test(
+        clinicReference(destination) || /\/(?:admin|credit|wallet|payments?|messages?|support|disputes?|statements?|auth|login|password)(?:[/?#]|$)/i.test(
           destination,
         )
       )

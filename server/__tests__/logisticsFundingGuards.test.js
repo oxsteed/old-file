@@ -38,7 +38,7 @@ function makePool(handler) {
   const queries = [];
   const run = async (text, params) => {
     queries.push({ text, params });
-    if (text === 'BEGIN' || text === 'COMMIT' || text === 'ROLLBACK') return { rows: [] };
+    if (text === 'BEGIN' || text === 'BEGIN ISOLATION LEVEL READ COMMITTED' || text === 'COMMIT' || text === 'ROLLBACK') return { rows: [] };
     return handler(text, params);
   };
   const client = { query: jest.fn(run), release: jest.fn() };
@@ -165,9 +165,19 @@ function releaseHandler({ finalSucceeded = false, participantId = 7, allocStatus
   return (text) => {
     if (text.startsWith('SELECT id FROM')) return {rows:[]};
     if (text.startsWith('SELECT status AS status')) return { rows: [{ status: allocStatus }] };
-    if (text.includes('FROM inventory_allocations')) {
-      return { rows: [{ participant_id: participantId, pooled_order_id: 3, buyer_user_id: 'u1' }] };
+    if (text.includes('FROM inventory_allocations')&&text.includes('sum(ia.allocated_qty)')) {
+      return { rows: [{ used:'1',invalid:0,invalid_scope:0 }] };
     }
+    if (text.includes('FROM inventory_allocations')) {
+      return { rows: [{ inventory_receipt_id:4,participant_id:participantId,pooled_order_id:3,buyer_user_id:'u1',buyer_business_id:null,
+        released_by:null,released_at:null,allocated_qty:1 }] };
+    }
+    if (text.includes('FROM inventory_receipts')) return { rows:[{ id:4,pooled_order_id:3,purchase_order_id:null,
+      status:'reconciled',warehouse_active:true,received_qty:10,damaged_qty:0,shortage_qty:0,
+      received_by:'receiver',received_at:'2026-12-01T10:00:00Z',reconciled_at:'2026-12-01T11:00:00Z' }] };
+    if (text.includes('FROM pooled_orders')) return {rows:[{status:'receiving'}]};
+    if (text.includes('FROM pooled_order_participants')) return {rows:[{id:participantId,pooled_order_id:3,
+      user_id:'u1',business_id:null,committed_qty:10,status:'locked'}]};
     if (text.includes('FROM logistics_buyer_quotes')) {
       return finalSucceeded ? { rows: [{ status:'accepted',deposit_cents:300,final_cents:700,deposit_net_cents:300,final_net_cents:700 }] } : NO_ROWS;
     }

@@ -16,13 +16,34 @@ function isLegacy() {
   return !flags.isEnabled('STRIPE_INTL') && !flags.isEnabled('PLATFORM_HOLD') && !flags.isEnabled('COUNTRY_FEES');
 }
 
+// A native job must carry its authoritative integer-minor-unit amount.
+// Historic USD records may have only the original decimal USD value; parse
+// that amount exactly, never multiply an unknown/native value by 100.
+function jobCardFacts(job) {
+  const currency = railPolicy.assertCardCurrencyAllowed(job);
+  let amountMinor;
+  if (job?.job_value_cents != null) {
+    const raw = job.job_value_cents;
+    amountMinor = typeof raw === 'number' ? raw : typeof raw === 'string' && /^\d+$/.test(raw) ? Number(raw) : NaN;
+  } else if (currency === 'USD') {
+    amountMinor = money.toMinor(job?.job_value, 'USD');
+  }
+  if (!money.isMinorAmount(amountMinor) || amountMinor <= 0) {
+    throw new AppError('The job amount is unavailable or invalid. Refresh the job before paying.', 409, 'payment_amount_unavailable');
+  }
+  return { currency, amountMinor, country: railPolicy.jobCountry(job, null) };
+}
+
 async function planIntent(client, { job, helper, amountMinor, requestedMethodType = null }) {
   const legacy = isLegacy();
-  const currency = railPolicy.settlementCurrency({ job });
+  const { currency, amountMinor: agreedAmount } = jobCardFacts(job);
+  if (amountMinor !== agreedAmount) {
+    throw new AppError('The job amount changed. Refresh the job before paying.', 409, 'payment_intent_mismatch');
+  }
   if (legacy) {
-    // Today's behaviour, unchanged: direct USD card charge, US fee schedule.
-    const fees = railPolicy.computeFees({ amountMinor, currency: 'USD' });
-    return { model: 'direct', currency: 'USD', amountMinor, fees, paymentMethodTypes: ['card'], feeCountry: null };
+    // Only USD is possible here after the explicit native denomination gate.
+    const fees = railPolicy.computeFees({ amountMinor, currency });
+    return { model: 'direct', currency, amountMinor, fees, paymentMethodTypes: ['card'], feeCountry: null };
   }
   const country = railPolicy.jobCountry(job, null);
   const policy = await railPolicy.getCountryPolicy(client, country);
@@ -66,4 +87,4 @@ async function connectCountryFor(client, user) {
   return country;
 }
 
-module.exports = { planIntent, feesFor, connectCountryFor, isLegacy };
+module.exports = { planIntent, feesFor, connectCountryFor, isLegacy, jobCardFacts };
