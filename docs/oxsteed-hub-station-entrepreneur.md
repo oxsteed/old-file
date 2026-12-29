@@ -126,6 +126,14 @@ The same module reads the canonical `pricing_rules` registry only for an explici
 
 `server/scripts/test-wms-canonical-capacity-evidence.sh` passed 4/4 real PostgreSQL checks. This proves the existing custody joins and fail-closed pricing decision, not production provisioning, grants or activation. The remaining blockers are an approved capacity entitlement tied to a custody/resource, a capacity-specific pricing channel with exact minor-unit semantics, and the operator/merchant role decision for who may create or cancel a rental.
 
+## Batch 10 • assembly, QA and publishable-stock evidence
+
+[The evidence reader](../server/staging/wms/assemblyQaEvidence.js) uses the existing `wms_custody_items` and `wms_line_balances` projections. It preserves each receipt line's lot, serial, expiry, bin and position token, checks non-negative ledger conservation, excludes count-frozen lines from stock totals, and requires stock-bucket availability before an input can even be considered. It never consumes a line, creates work in progress, creates an output lot, records QA, or updates catalog inventory. Its handoff result remains `canConsumeInputs: false` and `publishable: false` with explicit missing-contract issues.
+
+The canonical floor has real inspection and quarantine semantics: `inspect` records a passed movement, `hold` moves stock to quarantine, and `release` requires a different reviewer before returning it to receiving. There is no durable assembly batch/output-lot table, no independent QA decision record for finished goods, and no trusted WMS-to-`business_product_inventory` publication link. Therefore this branch does not invent a second ledger or mark warehouse availability as retail publishability.
+
+`server/scripts/test-wms-assembly-qa-evidence.sh` passed 3/3 native PostgreSQL checks after running the existing WMS fixture. It verifies lot/serial identity and quantity evidence, missing output/QA/catalog links, duplicate and insufficient inputs, quarantine refusal and no catalog write. The fixture exercises canonical WMS projections only; it does not prove a future assembly write, QA approval, catalog sync, real operators or production grants.
+
 ## Verification baseline and current branch
 
 The earlier browser and WMS evidence below was collected after Wave 19. This isolated branch was subsequently rebased onto the current protected default, Wave 20 [`cd07a2e`](https://github.com/oxsteed/old-file/commit/cd07a2ebcb8dcab000f9974c4b473b9ee4c0b0ed). Wave 20 changed no client files or files in this patch.
