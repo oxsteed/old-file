@@ -16,7 +16,7 @@
  *     string (messages, exception values, breadcrumbs, extra).
  */
 
-const { redactUrlForTelemetry, redactPath } = require("./sensitiveUrl");
+const { redactUrlForTelemetry, redactPath, isClinicTelemetryPath } = require("./sensitiveUrl");
 const { redactPiiInString, isFinancialKey } = require("./piiRedaction");
 
 const PRIVATE_KEYS = new Set([
@@ -79,8 +79,21 @@ function scrubRequest(request) {
   return out;
 }
 
+// Drop a whole clinic telemetry event rather than trying to redact every
+// possible diagnosis, patient ID, free-text exception or SQL span field.
+function hasClinicReference(value) {
+  const seen = new WeakSet();
+  function visit(item, depth) {
+    if (typeof item === 'string') return isClinicTelemetryPath(item);
+    if (!item || typeof item !== 'object' || seen.has(item) || depth > 12) return false;
+    seen.add(item);
+    return Object.values(item).some(v => visit(v, depth + 1));
+  }
+  return visit(value, 0);
+}
 function scrubTelemetryEvent(event) {
   if (!event || typeof event !== "object") return event;
+  if (hasClinicReference(event)) return null;
   const result = deepScrub(event);
   if (result.request) result.request = scrubRequest(result.request);
   if (typeof result.transaction === "string") {
@@ -101,6 +114,7 @@ function scrubTelemetryEvent(event) {
 
 function scrubBreadcrumb(breadcrumb) {
   if (!breadcrumb || typeof breadcrumb !== "object") return breadcrumb;
+  if (hasClinicReference(breadcrumb)) return null;
   return deepScrub(breadcrumb);
 }
 
