@@ -1,0 +1,90 @@
+'use strict';
+// Native, disposable PostgreSQL test. Never reads DATABASE_URL or existing DBs.
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { execFileSync } = require('node:child_process');
+const { Pool } = require('pg');
+const { randomUUID } = require('node:crypto');
+
+test('publication fence preserves history, blocks pre-fence SQL, permits global approval', async () => {
+  const root = fs.mkdtempSync('/tmp/ox-pricing-fence.');
+  const data = path.join(root, 'db');
+  const run = (command, args) => execFileSync(command, args, { stdio: 'pipe', env: { PATH: process.env.PATH, LANG: 'C' } });
+  let pool;
+  let started = false;
+  const port = 5423;
+  try {
+    run('initdb', ['-D', data, '-U', 'synthetic', '-A', 'trust', '--no-locale']);
+    run('pg_ctl', ['-D', data, '-l', path.join(root, 'pg.log'), '-o', `-k ${root} -p ${port} -c listen_addresses='' -c max_connections=12 -c shared_buffers=16MB`, '-w', 'start']);
+    started = true;
+    pool = new Pool({ host: root, port, user: 'synthetic', database: 'postgres', max: 4 });
+    const sql = name => fs.readFileSync(path.join(__dirname, '..', 'migrations', name), 'utf8');
+    await pool.query('CREATE TABLE users(id uuid PRIMARY KEY)');
+    await pool.query(sql('20261218093031_pricing_registry.sql'));
+    const actor = randomUUID(), reviewer = randomUUID();
+    await pool.query('INSERT INTO users VALUES($1),($2)', [actor, reviewer]);
+    const insert = async ({ status='draft', country='HT', currency='HTG', version, rate=500 }) => (await pool.query(
+      `INSERT INTO pricing_rules(channel,persona,tax_category,stripe_tax_code,fee_type,rate_bps,payer,country,currency,version,status,effective_from,created_by)
+       VALUES('qr','businesses','service','txcd_20030000','commission',$1,'seller',$2,$3,$4,$5,$7,$6) RETURNING id`,
+      [rate,country,currency,version,status,actor,status==='draft'?'2030-01-01':'2020-01-01'])).rows[0].id;
+    const historic = await insert({status:'active',version:1});
+    const oldDraft = await insert({version:2});
+    const secondDraft = await insert({version:3});
+    const partial = await insert({country:null,currency:'HTG',version:4});
+    const blank = await insert({country:'',currency:null,version:5});
+    const before = (await pool.query('SELECT * FROM pricing_rules ORDER BY id')).rows;
+    await pool.query(sql('20261229043020_pricing_scope_publication_fence.sql'));
+    assert.deepEqual((await pool.query('SELECT * FROM pricing_rules ORDER BY id')).rows,before);
+    await pool.query(`CREATE ROLE pricing_app_fixture NOLOGIN;
+      GRANT SELECT,INSERT,UPDATE ON pricing_rules,pricing_rule_audit TO pricing_app_fixture;
+      GRANT USAGE,SELECT ON ALL SEQUENCES IN SCHEMA public TO pricing_app_fixture`);
+    const denied = {code:'23514',constraint:'pricing_scope_charge_parity_pending'};
+    // Exact pre-fence approveDraft transaction SQL; both old processes race.
+    // Any attempted superseding of historic pricing is rolled back atomically.
+    async function oldApproval(id) {
+      const c = await pool.connect();
+      try {
+        await c.query('BEGIN');
+        await c.query('SET LOCAL ROLE pricing_app_fixture');
+        const {rows:[d]} = await c.query('SELECT * FROM pricing_rules WHERE id = $1 FOR UPDATE',[id]);
+        await c.query(`UPDATE pricing_rules SET status = 'superseded', effective_to = $2, updated_at = now()
+          WHERE channel = $1 AND status IN ('active','superseded') AND id <> $3
+          AND COALESCE(country,'') = COALESCE($4,'') AND COALESCE(currency,'') = COALESCE($5,'')
+          AND (effective_to IS NULL OR effective_to > $2)`,
+          [d.channel,d.effective_from,d.id,d.country,d.currency]);
+        await c.query("UPDATE pricing_rules SET status = 'active', approved_by = $2, updated_at = now() WHERE id = $1 RETURNING *",[id,reviewer]);
+        await c.query("INSERT INTO pricing_rule_audit(rule_id,action,actor_id) VALUES($1,'approved',$2)",[id,reviewer]);
+        await c.query('COMMIT');
+      } catch(e) { await c.query('ROLLBACK'); throw e; } finally { c.release(); }
+    }
+    await Promise.all([assert.rejects(oldApproval(oldDraft),denied),assert.rejects(oldApproval(secondDraft),denied)]);
+    assert.deepEqual((await pool.query('SELECT * FROM pricing_rules ORDER BY id')).rows,before);
+    assert.equal((await pool.query('SELECT count(*)::int AS n FROM pricing_rule_audit')).rows[0].n,0);
+    for (const id of [oldDraft,partial,blank]) {
+      await assert.rejects(pool.query("UPDATE pricing_rules SET status='active' WHERE id=$1",[id]),denied);
+      await assert.rejects(pool.query("UPDATE pricing_rules SET status='superseded' WHERE id=$1",[id]),denied);
+      await assert.rejects(pool.query("UPDATE pricing_rules SET country=NULL,currency=NULL WHERE id=$1",[id]),denied);
+    }
+    await assert.rejects(insert({status:'active',version:8}),denied);
+    await assert.rejects(insert({status:'superseded',version:8}),denied);
+    const newDraft=await insert({version:8});
+    await assert.rejects(oldApproval(newDraft),denied);
+    await assert.rejects(pool.query('UPDATE pricing_rules SET rate_bps=999 WHERE id=$1',[historic]),denied);
+    await pool.query("UPDATE pricing_rules SET status='superseded',effective_to='2035-01-01' WHERE id=$1",[historic]);
+    await assert.rejects(pool.query("UPDATE pricing_rules SET status='active' WHERE id=$1",[historic]),denied);
+    await assert.rejects(pool.query("UPDATE pricing_rules SET effective_to=NULL WHERE id=$1",[historic]),denied);
+    await pool.query("UPDATE pricing_rules SET effective_to='2034-01-01' WHERE id=$1",[historic]);
+    const global=await insert({country:null,currency:null,version:8});
+    await oldApproval(global);
+    assert.equal((await pool.query('SELECT status FROM pricing_rules WHERE id=$1',[global])).rows[0].status,'active');
+    // ON DELETE SET NULL attribution must not prevent user deletion.
+    await pool.query('DELETE FROM users WHERE id=$1',[actor]);
+    assert.equal((await pool.query('SELECT created_by FROM pricing_rules WHERE id=$1',[historic])).rows[0].created_by,null);
+  } finally {
+    if (pool) await pool.end();
+    if (started) run('pg_ctl',['-D',data,'-m','fast','-w','stop']);
+    fs.rmSync(root,{recursive:true,force:true});
+  }
+});
