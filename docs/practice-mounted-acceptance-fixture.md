@@ -573,3 +573,25 @@ counts, known error presence and practice-current XHR/fetch status/count
 metadata. Do not expose DOM, screenshots, response data, session cookies,
 IDs or URLs. No browser or runner security settings changed; next hosted
 result is needed for the precise UI correction.
+
+### Tenth mounted CI retry: real synthetic Terms/Privacy journey
+
+Run 52564773447 / job 162641930264 reached both the mounted practice
+heading and banner, then found zero `main` elements or persona buttons.
+The actual `/practice/current` XHRs returned two 200 responses with all 12
+personas and direct fetch also returned 200. Source inspection confirms
+`createPracticeUser` makes no `user_consents` rows; canonical
+`/api/consent/status` derives Terms/Privacy from these rows; global
+`TermsGate` asynchronously loads outstanding consents and unmounts route
+children when a newly created user must acknowledge policies. The fixture
+previously skipped this actual user journey. It now verifies exact
+disposable practice world + current persona identity, checks canonical
+consent status, uses actual mounted checkboxes and accept button for new
+synthetic personas, verifies the real POST result and subsequent canonical
+readback, and then checks all accessible persona controls. Repeat for
+newly switched synthetic identities and reset customer; previously
+acknowledged customer must already be up-to-date, no second mutation.
+Require exactly 25 fresh acknowledgements over two 12-persona worlds and
+reset customer. No direct POST shortcut, fake seed consent, real user
+legal acceptance or TermsGate bypass. Ordinary application consent and
+security policy unchanged; hosted retry is mandatory.

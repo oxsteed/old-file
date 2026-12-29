@@ -9,6 +9,7 @@ const path = require('node:path');
 const https = require('node:https');
 const { execFileSync, spawnSync } = require('node:child_process');
 const { describeMountedFailure } = require('./practiceMountedFailureDiagnostic.cjs');
+const { acknowledgeFixturePersonaTerms } = require('./practiceMountedConsent.fixture.cjs');
 const ROOT = path.resolve(__dirname, '../..');
 const ORIGIN = 'https://practice-app.test:8443';
 const HANDOFF = 'https://practice-handoff.test:9443';
@@ -63,7 +64,13 @@ async function main() {
   mountedStage='isolated-preflight';
   const tls=preflight();
   mountedStage='locale-catalog';
-  const copy = require('../src/locales/en.json').practiceAccount;
+  const locale = require('../src/locales/en.json');
+  const copy = locale.practiceAccount;
+  const termsCopy = locale.termsGate;
+  let syntheticConsentAcks=0;
+  const acknowledge=async(session,worldId,userId,expectFresh)=>{
+    if(await acknowledgeFixturePersonaTerms(session,{worldId,userId,expectFresh,copy:termsCopy}))syntheticConsentAcks++;
+  };
   const verifyNative = (...flags) => {
     const stdout=execFileSync(process.execPath,[path.join(ROOT,'server/scripts/verifyPracticeNativeFixture.cjs'),
       '--run-disposable-native',...flags],{encoding:'utf8'});
@@ -136,8 +143,6 @@ async function main() {
       const code=issue(label);
       await session.page.goto(ORIGIN+'/practice/enter#'+new URLSearchParams({code}));
       await session.page.waitForURL(url=>url.pathname==='/practice/home');
-      await session.page.getByRole('heading',{name:copy.choosePersona,exact:true}).waitFor();
-      await session.page.getByRole('region',{name:copy.banner,exact:true}).waitFor();
       assert.equal(new URL(session.page.url()).hash,'');
       const current=await session.api('/api/practice/current');
       assert.equal(current.status,200);
@@ -145,6 +150,10 @@ async function main() {
       assert.deepEqual(current.data.personas.map(p=>p.persona).sort(),[...PRACTICE_PERSONAS].sort());
       assert.equal(new Set(current.data.personas.map(p=>p.userId)).size,12);
       const ids=current.data.personas;
+      const customer=ids.find(p=>p.persona==='customer');assert.ok(customer);
+      await acknowledge(session,current.data.world.id,customer.userId,true);
+      await session.page.getByRole('heading',{name:copy.choosePersona,exact:true}).waitFor();
+      await session.page.getByRole('region',{name:copy.banner,exact:true}).waitFor();
       for(const persona of ids) {
         const accessibleName=new RegExp('^'+copy.personas[persona.persona]);
         const button=session.page.locator('main').getByRole('button',{name:accessibleName});
@@ -185,6 +194,7 @@ async function main() {
       assert.equal(who.status,200); assert.equal((who.data.user||who.data).id,p.userId);
       const same=await s.api('/api/practice/current');
       assert.equal(same.data.world.id,world.world);
+      await acknowledge(s,world.world,p.userId,p.persona!=='customer');
       await s.page.goto(ORIGIN+'/practice/home');
       await s.page.getByRole('heading',{name:copy.choosePersona,exact:true}).waitFor();
     }
@@ -250,6 +260,9 @@ async function main() {
     await a.page.waitForURL(url=>url.pathname==='/practice/home');
     const newA=await a.api('/api/practice/current');assert.equal(newA.status,200);
     assert.ok(newA.data.world.id!==A.world);assert.equal(newA.data.personas.length,12);
+    const resetCustomer=newA.data.personas.find(p=>p.persona==='customer');assert.ok(resetCustomer);
+    await acknowledge(a,newA.data.world.id,resetCustomer.userId,true);
+    assert.equal(syntheticConsentAcks,25);
     const oldFile=await a.api(fileA.route);assert.ok([401,403,404,410].includes(oldFile.status));
     const inbox=await a.api('/api/practice/inbox');assert.ok(!inbox.data.messages.some(m=>m.id===seeded.get('A')));
     const unchanged=await b.api('/api/practice/current');assert.equal(unchanged.data.world.id,B.world);
@@ -269,7 +282,7 @@ async function main() {
     const physical=cleanupOutput.split('\n').map(line=>{try{return JSON.parse(line);}catch{return {};}}).find(row=>row.fixture==='physical-cleanup');
     assert.ok(physical?.ready&&physical.retiredWorldRowsRemoved&&physical.activeWorldsPreserved&&physical.activeObjectPreserved&&physical.triggerModesRestored);
     assert.equal((await b.api(fileB.route)).text,fileB.data);
-    console.log(JSON.stringify({ready:true,twoWorlds:true,personas:24,mountedSwitches:24,privateInbox:true,privateUploads:true,
+    console.log(JSON.stringify({ready:true,twoWorlds:true,personas:24,mountedSwitches:24,syntheticConsentAcks,privateInbox:true,privateUploads:true,
       resetAndOldSessionRevocation:true,oneUseHandoff:true,nativePg16Proof:true,physicalCleanup:physical,localHashOnly:hashProof.localHashOnly,blockedBrowserOrigins:[...blocked].sort(),
       scope:'local fixture handoff and S3 emulator; standard-app handoff, real bucket IAM and deployed provider certification still separate'}));
   } finally {
