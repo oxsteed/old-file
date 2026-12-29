@@ -74,13 +74,18 @@ test('stderr, nonzero/timeout, duplicate JSON and failed independent receipt nev
   assert.equal(executeOwnerWrap(args(x,'verify'),{home:dir,run:runner(x)}).state,'candidate');
  }
 });
-function makeTar(name,env,{format='gnutar',members=['app.env','postgres.env','redis.conf','cloudflared.token']}={}){
+// GNU tar and BSD tar spell the same GNU archive format differently;
+// preserve the real archive parser tests on both host and Ubuntu CI.
+const tarVersion=run('/usr/bin/tar',['--version']).toString();
+assert.match(tarVersion,/GNU tar|bsdtar/);
+const gnuFormat=tarVersion.includes('GNU tar')?'gnu':'gnutar';
+function makeTar(name,env,{format=gnuFormat,members=['app.env','postgres.env','redis.conf','cloudflared.token']}={}){
  const folder=path.join(dir,name);fs.mkdirSync(folder,{mode:0o700});
  for(const n of ['app.env','postgres.env','redis.conf','cloudflared.token','extra'])file(path.join(folder,n),n==='app.env'?env:Buffer.from('synthetic\n'));
  return run('/usr/bin/tar',['--format',format,'-C',folder,'-cf','-',...members]);
 }
 test('actual four-member GNU and USTAR archive, exact local authenticated candidate/source classification',()=>{
- const x=fixture('archive');const inputs=[{name:'source-tar',env:x.old,state:'source',format:'gnutar'}];
+ const x=fixture('archive');const inputs=[{name:'source-tar',env:x.old,state:'source',format:gnuFormat}];
  // Synthetic candidate obtained only through trusted private callback.
  attestOwnerRecovery({packageBytes:x.pkg,adapter,id:'cloud',attest:({candidate})=>{
   const tar=makeTar('candidate-tar',candidate,{format:'ustar'}),encrypted=adapter.encrypt(tar),p=file(path.join(dir,'candidate-tar.age'),encrypted);

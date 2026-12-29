@@ -523,18 +523,33 @@ jobs:
         run: |
           # Real age roundtrip with disposable test identity only. Provision
           # Ubuntu 24.04's signed distro package explicitly, never in tests.
-          if ! command -v age >/dev/null || ! command -v age-keygen >/dev/null; then
+          if [ ! -x /usr/bin/age ] || [ ! -x /usr/bin/age-keygen ]; then
             sudo apt-get update
             sudo apt-get install -y --no-install-recommends age
           fi
           command -v age >/dev/null
           command -v age-keygen >/dev/null
+          # The reviewed owner adapter pins the Mac binary path; exercise
+          # exactly that path with signed distro binaries in this disposable
+          # Ubuntu runner, refusing any unexpected existing file or link.
+          sudo install -d -m 0755 -o root -g root /opt/homebrew/bin
+          for tool in age age-keygen; do
+            distro="/usr/bin/$tool"
+            target="/opt/homebrew/bin/$tool"
+            test -x "$distro"
+            if [ -e "$target" ] || [ -L "$target" ]; then
+              test "$(readlink -f "$target")" = "$(readlink -f "$distro")"
+            else
+              sudo ln -s "$distro" "$target"
+            fi
+          done
           env -i PATH="$PATH" NODE_ENV=test node --test \
             server/scripts/bootstrap-keyring-continuity.test.cjs \
             server/scripts/offline-snapshot-key-continuity.test.cjs \
             server/scripts/atomic-bootstrap-wrap-owner.test.cjs \
             server/scripts/atomic-bootstrap-wrap-private-bridge.test.cjs \
             server/scripts/atomic-bootstrap-wrap-local-attestation.test.cjs \
+            server/scripts/owner-wrap-trusted-adapter.test.cjs \
             scripts/two-host-keyring-maintenance.test.cjs \
             scripts/two-host-keyring-role-attestation.test.cjs \
             scripts/two-host-release-coordinator.test.cjs \
