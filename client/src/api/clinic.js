@@ -19,6 +19,17 @@ export async function updateClinicSettings(clinicId, payload) {
   return data;
 }
 
+export async function deletePatient(clinicId, patientId) {
+  const { data } = await api.delete(`/clinic/${clinicId}/patients/${patientId}`);
+  return data;
+}
+
+export async function mergePatients(clinicId, sourcePatientId, targetPatientId) {
+  const { data } = await api.post(
+    `/clinic/${clinicId}/patients/${sourcePatientId}/merge`, { targetPatientId });
+  return data;
+}
+
 export async function addStaffMember(clinicId, payload) {
   const { data } = await api.post(`/clinic/${clinicId}/staff`, payload);
   return data;

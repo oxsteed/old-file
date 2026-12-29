@@ -60953,6 +60953,19 @@
       "timezone": "Zòn lè",
       "save": "Anrejistre paramèt yo",
       "saved": "Anrejistre."
+    },
+    "chartTools": {
+      "title": "Zouti dosye a",
+      "mergeLabel": "Mete dosye sa a nan",
+      "mergePlaceholder": "Kòd pasyan ki rete a",
+      "mergeFind": "Chèche dosye",
+      "mergeConfirm": "Mete nan {{name}} ({{code}})",
+      "selfMerge": "Se dosye sa a menm.",
+      "targetMerged": "Dosye sa a deja mete nan yon lòt.",
+      "mergedNote": "Dosye yo mete ansanm. W ap gade dosye ki rete a.",
+      "delete": "Efase dosye sa a",
+      "deleteConfirm": "Konfime efase",
+      "hint": "Lè w mete dosye ansanm, tout vizit, preskripsyon, analiz ak fakti ale nan dosye ki rete a. Efase mache sèlman pou yon dosye ki pa gen vizit ni fakti."
     }
   }
 }

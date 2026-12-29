@@ -86,6 +86,21 @@ exports.getPatient = (req, res) => {
     clinicService.getPatient(req.params.clinicId, userId, req.params.patientId));
 };
 
+exports.deletePatient = (req, res) => {
+  const userId = requireUser(req, res);
+  if (!userId) return;
+  return handle(res, clinicService.deletePatient(
+    req.params.clinicId, userId, req.params.patientId));
+};
+
+exports.mergePatients = (req, res) => {
+  const userId = requireUser(req, res);
+  if (!userId) return;
+  return handle(res, clinicService.mergePatients(
+    req.params.clinicId, userId, req.params.patientId,
+    (req.body || {}).targetPatientId));
+};
+
 exports.listPatientAccessLog = (req, res) => {
   const userId = requireUser(req, res);
   if (!userId) return;

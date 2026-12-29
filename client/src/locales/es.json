@@ -60953,6 +60953,19 @@
       "timezone": "Zona horaria",
       "save": "Guardar configuración",
       "saved": "Guardado."
+    },
+    "chartTools": {
+      "title": "Herramientas del expediente",
+      "mergeLabel": "Fusionar este expediente en",
+      "mergePlaceholder": "Código del paciente que queda",
+      "mergeFind": "Buscar expediente",
+      "mergeConfirm": "Fusionar en {{name}} ({{code}})",
+      "selfMerge": "Ese es este mismo expediente.",
+      "targetMerged": "Ese expediente ya se fusionó en otro.",
+      "mergedNote": "Expedientes fusionados. Está viendo el expediente que queda.",
+      "delete": "Eliminar este expediente",
+      "deleteConfirm": "Confirmar eliminación",
+      "hint": "La fusión mueve cada visita, receta, análisis y factura al expediente que queda. Eliminar solo funciona para un expediente sin visitas ni facturas."
     }
   }
 }

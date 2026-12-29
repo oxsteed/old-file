@@ -60953,6 +60953,19 @@
       "timezone": "Timezone",
       "save": "Save settings",
       "saved": "Saved."
+    },
+    "chartTools": {
+      "title": "Chart tools",
+      "mergeLabel": "Merge this chart into",
+      "mergePlaceholder": "Surviving patient code",
+      "mergeFind": "Find chart",
+      "mergeConfirm": "Merge into {{name}} ({{code}})",
+      "selfMerge": "That is this chart itself.",
+      "targetMerged": "That chart was already merged into another one.",
+      "mergedNote": "Charts merged. You are viewing the surviving chart.",
+      "delete": "Delete this chart",
+      "deleteConfirm": "Confirm delete",
+      "hint": "Merging moves every visit, prescription, lab order, and invoice to the surviving chart. Delete only works for a chart with no visits or invoices."
     }
   }
 }

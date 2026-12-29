@@ -394,6 +394,7 @@ function patientView(row) {
     allergies: clinical.allergies || null,
     chronicConditions: clinical.chronicConditions || null,
     notes: clinical.notes || null,
+    mergedIntoPatientId: row.merged_into_patient_id || null,
     sex: row.sex,
     dateOfBirth: row.date_of_birth instanceof Date
       ? row.date_of_birth.toISOString().slice(0, 10) : row.date_of_birth,
@@ -557,6 +558,107 @@ function lookupPatientView(row) {
   return view;
 }
 
+const PATIENT_ADMIN_ROLES = ['owner', 'admin'];
+
+// Delete a chart that was created by mistake (remaining scope).
+// Fail-closed: a chart with any visit or invoice history is never
+// deleted; the merge flow is the answer for real duplicates.
+async function deletePatient(clinicId, actorUserId, patientId) {
+  assertUuid(clinicId, 'clinicId');
+  assertUuid(patientId, 'patientId');
+  await requireMembership(clinicId, actorUserId, PATIENT_ADMIN_ROLES);
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query(
+      `SELECT id FROM clinic_patients
+        WHERE id = $1 AND clinic_id = $2 AND deleted_at IS NULL
+        FOR UPDATE`,
+      [patientId, clinicId]
+    );
+    if (!rows[0]) throw new ClinicError(404, 'Patient not found');
+    const { rows: counts } = await client.query(
+      `SELECT
+         (SELECT COUNT(*)::int FROM clinic_visits
+           WHERE clinic_id = $1 AND patient_id = $2) AS visits,
+         (SELECT COUNT(*)::int FROM clinic_invoices
+           WHERE clinic_id = $1 AND patient_id = $2) AS invoices`,
+      [clinicId, patientId]
+    );
+    if (counts[0].visits > 0 || counts[0].invoices > 0) {
+      throw new ClinicError(409,
+        `This chart has ${counts[0].visits} visit(s) and ${counts[0].invoices} invoice(s) on record. Merge it into the surviving chart instead of deleting it.`);
+    }
+    await client.query(
+      `UPDATE clinic_patients SET deleted_at = NOW(), updated_at = NOW()
+        WHERE id = $1`,
+      [patientId]
+    );
+    await client.query('COMMIT');
+    return { deleted: true, patientId };
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+// Merge a duplicate chart into the surviving chart (remaining
+// scope): every clinical and money record moves to the survivor in
+// one transaction, then the source soft-deletes with a pointer to
+// the survivor. The access log keeps pointing at the source: those
+// reads really happened on the source chart.
+async function mergePatients(clinicId, actorUserId, sourcePatientId, targetPatientId) {
+  assertUuid(clinicId, 'clinicId');
+  assertUuid(sourcePatientId, 'sourcePatientId');
+  assertUuid(targetPatientId, 'targetPatientId');
+  if (sourcePatientId === targetPatientId) {
+    throw new ClinicError(400, 'A chart cannot be merged into itself');
+  }
+  await requireMembership(clinicId, actorUserId, PATIENT_ADMIN_ROLES);
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query(
+      `SELECT id, deleted_at, merged_into_patient_id FROM clinic_patients
+        WHERE clinic_id = $1 AND id IN ($2, $3)
+        ORDER BY id FOR UPDATE`,
+      [clinicId, sourcePatientId, targetPatientId]
+    );
+    const source = rows.find((r) => r.id === sourcePatientId);
+    const target = rows.find((r) => r.id === targetPatientId);
+    if (!source || !target) throw new ClinicError(404, 'Patient not found');
+    if (source.deleted_at || target.deleted_at) {
+      throw new ClinicError(409, 'A deleted or already-merged chart cannot take part in a merge');
+    }
+    const moved = {};
+    for (const table of ['clinic_visits', 'clinic_appointments',
+      'clinic_prescriptions', 'clinic_dispenses', 'clinic_lab_orders',
+      'clinic_invoices', 'clinic_reminders']) {
+      const result = await client.query(
+        `UPDATE ${table} SET patient_id = $1
+          WHERE clinic_id = $2 AND patient_id = $3`,
+        [targetPatientId, clinicId, sourcePatientId]
+      );
+      moved[table.replace('clinic_', '')] = result.rowCount;
+    }
+    await client.query(
+      `UPDATE clinic_patients
+          SET deleted_at = NOW(), merged_into_patient_id = $1, updated_at = NOW()
+        WHERE id = $2`,
+      [targetPatientId, sourcePatientId]
+    );
+    await client.query('COMMIT');
+    return { merged: true, sourcePatientId, targetPatientId, moved };
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
 async function getPatient(clinicId, actorUserId, patientId) {
   assertUuid(clinicId, 'clinicId');
   assertUuid(patientId, 'patientId');
@@ -636,8 +738,17 @@ async function findPatientByCode(clinicId, actorUserId, code) {
       WHERE clinic_id = $1 AND patient_code = $2 AND deleted_at IS NULL`,
     [clinicId, String(code || '').trim().toUpperCase()]
   );
-  if (!rows[0]) throw new ClinicError(404, 'Patient not found');
-  return lookupPatientView(rows[0]);
+  if (rows[0]) return lookupPatientView(rows[0]);
+  // A merged chart answers with where its history went, so an old
+  // code on a paper card still leads staff to the surviving chart.
+  const { rows: merged } = await db.query(
+    `SELECT * FROM clinic_patients
+      WHERE clinic_id = $1 AND patient_code = $2
+        AND merged_into_patient_id IS NOT NULL`,
+    [clinicId, String(code || '').trim().toUpperCase()]
+  );
+  if (merged[0]) return lookupPatientView(merged[0]);
+  throw new ClinicError(404, 'Patient not found');
 }
 
 async function listPatients(clinicId, actorUserId, { limit = 50, offset = 0 } = {}) {
@@ -1337,6 +1448,8 @@ module.exports = {
   VITALS_KEYS,
   createClinic,
   updateClinicSettings,
+  deletePatient,
+  mergePatients,
   listMyClinics,
   addStaffMember,
   listStaff,

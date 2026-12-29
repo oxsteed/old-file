@@ -59,6 +59,8 @@ import {
   listStaleVisits,
   listMyClinics,
   updateClinicSettings,
+  deletePatient,
+  mergePatients,
   listPatientVisits,
   listPatients,
   listQueue,
@@ -146,6 +148,12 @@ export default function ClinicWorkspacePage() {
   // the chosen sheet is rendered, so the two never stack on paper.
   const [chartPrint, setChartPrint] = useState(null);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [mergeCode, setMergeCode] = useState('');
+  const [mergeTarget, setMergeTarget] = useState(null);
+  const [deleteArmed, setDeleteArmed] = useState(false);
+  const [chartToolBusy, setChartToolBusy] = useState(false);
+  const [chartToolError, setChartToolError] = useState(null);
+  const [chartToolNote, setChartToolNote] = useState(null);
   const [profileForm, setProfileForm] = useState(null);
   const [savingProfile, setSavingProfile] = useState(false);
 
@@ -1217,6 +1225,60 @@ export default function ClinicWorkspacePage() {
     }
   };
 
+  const doDeletePatient = async () => {
+    if (!chartPatient) return;
+    if (!deleteArmed) { setDeleteArmed(true); return; }
+    setChartToolBusy(true);
+    setChartToolError(null);
+    try {
+      await deletePatient(clinicId, chartPatient.id);
+      setChartPatient(null);
+      setDeleteArmed(false);
+      refreshPatients();
+      goTab('patients');
+    } catch (err) {
+      setChartToolError(err?.response?.data?.error || t('clinic.loadError'));
+      setDeleteArmed(false);
+    } finally {
+      setChartToolBusy(false);
+    }
+  };
+
+  const doMergePatient = async () => {
+    if (!chartPatient) return;
+    setChartToolBusy(true);
+    setChartToolError(null);
+    setChartToolNote(null);
+    try {
+      if (!mergeTarget) {
+        if (!mergeCode.trim()) return;
+        const target = await findPatientByCode(clinicId, mergeCode.trim());
+        if (target.id === chartPatient.id) {
+          setChartToolError(t('clinic.chartTools.selfMerge'));
+          return;
+        }
+        if (target.mergedIntoPatientId) {
+          setChartToolError(t('clinic.chartTools.targetMerged'));
+          return;
+        }
+        setMergeTarget(target);
+        return;
+      }
+      await mergePatients(clinicId, chartPatient.id, mergeTarget.id);
+      const targetId = mergeTarget.id;
+      setMergeTarget(null);
+      setMergeCode('');
+      setChartToolNote(t('clinic.chartTools.mergedNote'));
+      openChart(targetId);
+      refreshPatients();
+    } catch (err) {
+      setChartToolError(err?.response?.data?.error || t('clinic.loadError'));
+      setMergeTarget(null);
+    } finally {
+      setChartToolBusy(false);
+    }
+  };
+
   const openProfileEditor = () => {
     if (!chartPatient) return;
     setProfileForm({
@@ -1881,6 +1943,50 @@ export default function ClinicWorkspacePage() {
                     </button>
                   ) : null}
                 </header>
+                {canManageStaff ? (
+                  <div className="clinic-panel">
+                    <h3>{t('clinic.chartTools.title')}</h3>
+                    {chartToolError ? <p className="clinic-alert" role="alert">{chartToolError}</p> : null}
+                    {chartToolNote ? <p className="clinic-muted">{chartToolNote}</p> : null}
+                    <div className="clinic-form__grid">
+                      <label>
+                        <span>{t('clinic.chartTools.mergeLabel')}</span>
+                        <input
+                          value={mergeCode}
+                          onChange={(e) => { setMergeCode(e.target.value); setMergeTarget(null); }}
+                          placeholder={t('clinic.chartTools.mergePlaceholder')}
+                        />
+                      </label>
+                    </div>
+                    <div className="clinic-form__actions">
+                      <button type="button" className="clinic-btn" onClick={doMergePatient} disabled={chartToolBusy}>
+                        {mergeTarget
+                          ? t('clinic.chartTools.mergeConfirm', {
+                            name: `${mergeTarget.firstName} ${mergeTarget.lastName}`,
+                            code: mergeTarget.patientCode,
+                          })
+                          : t('clinic.chartTools.mergeFind')}
+                      </button>
+                      {mergeTarget ? (
+                        <button type="button" className="clinic-btn clinic-btn--quiet"
+                          onClick={() => setMergeTarget(null)}>
+                          {t('clinic.cancel')}
+                        </button>
+                      ) : null}
+                      <button type="button" className="clinic-btn clinic-btn--quiet"
+                        onClick={doDeletePatient} disabled={chartToolBusy}>
+                        {deleteArmed ? t('clinic.chartTools.deleteConfirm') : t('clinic.chartTools.delete')}
+                      </button>
+                      {deleteArmed ? (
+                        <button type="button" className="clinic-btn clinic-btn--quiet"
+                          onClick={() => setDeleteArmed(false)}>
+                          {t('clinic.cancel')}
+                        </button>
+                      ) : null}
+                    </div>
+                    <p className="clinic-muted">{t('clinic.chartTools.hint')}</p>
+                  </div>
+                ) : null}
                 {profileOpen && profileForm ? (
                   <form className="clinic-form" onSubmit={saveProfile}>
                     <h3>{t('clinic.chart.profileTitle')}</h3>

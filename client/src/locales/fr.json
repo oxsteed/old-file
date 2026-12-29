@@ -60953,6 +60953,19 @@
       "timezone": "Fuseau horaire",
       "save": "Enregistrer",
       "saved": "Enregistré."
+    },
+    "chartTools": {
+      "title": "Outils du dossier",
+      "mergeLabel": "Fusionner ce dossier dans",
+      "mergePlaceholder": "Code du patient conservé",
+      "mergeFind": "Trouver le dossier",
+      "mergeConfirm": "Fusionner dans {{name}} ({{code}})",
+      "selfMerge": "C’est ce dossier lui-même.",
+      "targetMerged": "Ce dossier a déjà été fusionné dans un autre.",
+      "mergedNote": "Dossiers fusionnés. Vous voyez le dossier conservé.",
+      "delete": "Supprimer ce dossier",
+      "deleteConfirm": "Confirmer la suppression",
+      "hint": "La fusion déplace chaque visite, ordonnance, analyse et facture vers le dossier conservé. La suppression ne marche que pour un dossier sans visite ni facture."
     }
   }
 }

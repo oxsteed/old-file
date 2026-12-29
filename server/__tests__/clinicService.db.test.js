@@ -246,6 +246,51 @@ describeDatabase('clinic service (real DB)', () => {
     });
   });
 
+  test('patients: merge moves the whole history; delete only takes an empty chart', async () => {
+    const survivor = await svc.registerPatient(clinic.id, users.receptionist.id, {
+      firstName: 'Survivor', lastName: 'Chart', phone: '3777 4141',
+    });
+    const duplicate = await svc.registerPatient(clinic.id, users.receptionist.id, {
+      firstName: 'Duplicate', lastName: 'Chart', phone: '3777 4242',
+    });
+    const dupVisit = await svc.checkInVisit(clinic.id, users.receptionist.id, {
+      patientId: duplicate.id, chiefComplaint: 'Fever',
+    });
+    // A chart with history refuses deletion and names the merge path.
+    await expect(svc.deletePatient(clinic.id, users.admin.id, duplicate.id))
+      .rejects.toMatchObject({ status: 409 });
+    // Reception cannot merge or delete.
+    await expect(svc.mergePatients(clinic.id, users.receptionist.id,
+      duplicate.id, survivor.id)).rejects.toMatchObject({ status: 403 });
+    const merged = await svc.mergePatients(clinic.id, users.admin.id,
+      duplicate.id, survivor.id);
+    expect(merged.moved.visits).toBe(1);
+    const survivorVisits = await svc.listPatientVisits(
+      clinic.id, users.clinician.id, survivor.id);
+    expect(survivorVisits.map((v) => v.id)).toContain(dupVisit.id);
+    // The source chart no longer opens; its code answers with the
+    // surviving chart's id through the merge pointer.
+    await expect(svc.getPatient(clinic.id, users.clinician.id, duplicate.id))
+      .rejects.toMatchObject({ status: 404 });
+    const byCode = await svc.findPatientByCode(
+      clinic.id, users.receptionist.id, duplicate.patientCode);
+    expect(byCode.mergedIntoPatientId).toBe(survivor.id);
+    // Merging again, or into itself, is refused.
+    await expect(svc.mergePatients(clinic.id, users.admin.id,
+      duplicate.id, survivor.id)).rejects.toMatchObject({ status: 409 });
+    await expect(svc.mergePatients(clinic.id, users.admin.id,
+      survivor.id, survivor.id)).rejects.toMatchObject({ status: 400 });
+
+    // An empty chart deletes cleanly.
+    const empty = await svc.registerPatient(clinic.id, users.receptionist.id, {
+      firstName: 'Mistake', lastName: 'Entry', phone: '3777 4343',
+    });
+    const deleted = await svc.deletePatient(clinic.id, users.owner.id, empty.id);
+    expect(deleted.deleted).toBe(true);
+    await expect(svc.getPatient(clinic.id, users.clinician.id, empty.id))
+      .rejects.toMatchObject({ status: 404 });
+  });
+
   test('check-in: a second open visit the same day needs an explicit override', async () => {
     const patient = await svc.registerPatient(clinic.id, users.receptionist.id, {
       firstName: 'Double', lastName: 'Desk', phone: '3777 3131',
