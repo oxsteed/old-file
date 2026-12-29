@@ -29,6 +29,33 @@ export async function deactivateStaffMember(clinicId, userId) {
   return data;
 }
 
+export async function bookAppointment(clinicId, payload) {
+  const { data } = await api.post(`/clinic/${clinicId}/appointments`, payload);
+  return data;
+}
+
+export async function listAppointments(clinicId, date) {
+  const { data } = await api.get(`/clinic/${clinicId}/appointments`, {
+    params: date ? { date } : {},
+  });
+  return data;
+}
+
+export async function cancelAppointment(clinicId, appointmentId) {
+  const { data } = await api.post(`/clinic/${clinicId}/appointments/${appointmentId}/cancel`);
+  return data;
+}
+
+export async function noShowAppointment(clinicId, appointmentId) {
+  const { data } = await api.post(`/clinic/${clinicId}/appointments/${appointmentId}/no-show`);
+  return data;
+}
+
+export async function arriveAppointment(clinicId, appointmentId) {
+  const { data } = await api.post(`/clinic/${clinicId}/appointments/${appointmentId}/arrive`);
+  return data;
+}
+
 export async function updatePatient(clinicId, patientId, payload) {
   const { data } = await api.put(`/clinic/${clinicId}/patients/${patientId}`, payload);
   return data;

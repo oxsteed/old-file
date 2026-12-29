@@ -764,6 +764,7 @@ const OVERRIDES = {
   'public.clinic_dispenses.void_reason': ['O1', 'plaintext-justified', 'Staff-entered reason for voiding a dispense (for example wrong medication pulled); operational audit text about the stock action, contains no clinical notes by design.'],
   'public.clinic_stock_movements.movement_type': ['O1', 'plaintext-justified', 'Closed stock movement enum, check-constrained.'],
   'public.clinic_stock_movements.reason': ['O1', 'plaintext-justified', 'Staff-entered reason for a manual stock adjustment or waste entry; operational audit text about inventory, contains no patient data by design.'],
+  'public.clinic_appointments.reason_encrypted': ['S2', 'encrypted', 'v2 envelope (purpose identity): appointment reason for visit JSON; no plaintext copy exists.'],
 };
 
 const O1_JUSTIFICATIONS = {

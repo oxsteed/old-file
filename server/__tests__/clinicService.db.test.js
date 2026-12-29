@@ -62,6 +62,7 @@ describeDatabase('clinic service (real DB)', () => {
   });
 
   afterAll(async () => {
+    await pool.query('DELETE FROM clinic_appointments WHERE clinic_id = $1', [clinic.id]);
     await pool.query('DELETE FROM clinic_visits WHERE clinic_id = $1', [clinic.id]);
     await pool.query('DELETE FROM clinic_patients WHERE clinic_id = $1', [clinic.id]);
     await pool.query('DELETE FROM clinic_daily_counters WHERE clinic_id = $1', [clinic.id]);
@@ -193,6 +194,47 @@ describeDatabase('clinic service (real DB)', () => {
     await expect(svc.recordEncounter(clinic.id, users.clinician.id, ghost.id, {
       diagnosis: 'Should not stick',
     })).rejects.toMatchObject({ status: 409 });
+  });
+
+  test('appointments: book, list, arrive into the queue, cancel, no-show', async () => {
+    const patient = await svc.registerPatient(clinic.id, users.receptionist.id, {
+      firstName: 'Rose', lastName: 'Casseus', phone: '3888 0404',
+    });
+    const today = new Date().toISOString().slice(0, 10);
+    // Past bookings are refused.
+    await expect(svc.bookAppointment(clinic.id, users.receptionist.id, {
+      patientId: patient.id, date: '2020-01-01',
+    })).rejects.toMatchObject({ status: 400 });
+    const appt = await svc.bookAppointment(clinic.id, users.receptionist.id, {
+      patientId: patient.id, date: today, time: '09:30', reason: 'Prenatal check',
+    });
+    expect(appt.status).toBe('scheduled');
+    expect(appt.patientCode).toBe(patient.patientCode);
+    expect(appt.reason).toBe('Prenatal check');
+    const listed = await svc.listAppointments(clinic.id, users.receptionist.id, today);
+    expect(listed.map((a) => a.id)).toContain(appt.id);
+    // Arrival converts to a same-day appointment visit in the queue.
+    const { appointment, visit } = await svc.arriveAppointment(
+      clinic.id, users.receptionist.id, appt.id);
+    expect(appointment.status).toBe('arrived');
+    expect(appointment.arrivedVisitId).toBe(visit.id);
+    expect(visit.visitType).toBe('appointment');
+    expect(visit.chiefComplaint).toBe('Prenatal check');
+    const queue = await svc.listQueue(clinic.id, users.receptionist.id);
+    expect(queue.map((v) => v.id)).toContain(visit.id);
+    // A second arrival is refused.
+    await expect(svc.arriveAppointment(clinic.id, users.receptionist.id, appt.id))
+      .rejects.toMatchObject({ status: 409 });
+    // Cancel and no-show are one-way from scheduled.
+    const second = await svc.bookAppointment(clinic.id, users.receptionist.id, {
+      patientId: patient.id, date: today,
+    });
+    const cancelled = await svc.setAppointmentStatus(
+      clinic.id, users.receptionist.id, second.id, 'cancelled');
+    expect(cancelled.status).toBe('cancelled');
+    await expect(svc.setAppointmentStatus(
+      clinic.id, users.receptionist.id, second.id, 'no_show'))
+      .rejects.toMatchObject({ status: 409 });
   });
 
   test('queue projection: a damaged encounter row cannot take the board down', async () => {

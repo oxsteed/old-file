@@ -126,6 +126,41 @@ exports.recordEncounter = (req, res) => {
     req.params.clinicId, userId, req.params.visitId, req.body || {}));
 };
 
+exports.bookAppointment = (req, res) => {
+  const userId = requireUser(req, res);
+  if (!userId) return;
+  return handle(res,
+    clinicService.bookAppointment(req.params.clinicId, userId, req.body || {}), 201);
+};
+
+exports.listAppointments = (req, res) => {
+  const userId = requireUser(req, res);
+  if (!userId) return;
+  return handle(res, clinicService.listAppointments(
+    req.params.clinicId, userId, req.query.date || null));
+};
+
+exports.cancelAppointment = (req, res) => {
+  const userId = requireUser(req, res);
+  if (!userId) return;
+  return handle(res, clinicService.setAppointmentStatus(
+    req.params.clinicId, userId, req.params.appointmentId, 'cancelled'));
+};
+
+exports.noShowAppointment = (req, res) => {
+  const userId = requireUser(req, res);
+  if (!userId) return;
+  return handle(res, clinicService.setAppointmentStatus(
+    req.params.clinicId, userId, req.params.appointmentId, 'no_show'));
+};
+
+exports.arriveAppointment = (req, res) => {
+  const userId = requireUser(req, res);
+  if (!userId) return;
+  return handle(res, clinicService.arriveAppointment(
+    req.params.clinicId, userId, req.params.appointmentId), 201);
+};
+
 exports.listPatientVisits = (req, res) => {
   const userId = requireUser(req, res);
   if (!userId) return;

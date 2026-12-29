@@ -60619,7 +60619,8 @@
       "queue": "File d'attente",
       "patients": "Patients",
       "chart": "Dossier patient",
-      "staff": "Personnel"
+      "staff": "Personnel",
+      "appointments": "Rendez-vous"
     },
     "queue": {
       "waitingCount": "en attente",
@@ -60728,6 +60729,23 @@
       "deactivate": "Désactiver",
       "inactive": "Inactif",
       "empty": "Aucun membre du personnel."
+    },
+    "appointments": {
+      "bookTitle": "Prendre un rendez-vous",
+      "date": "Date",
+      "time": "Heure (facultatif)",
+      "reason": "Motif de la visite",
+      "bookButton": "Réserver",
+      "choose": "Choisir",
+      "forPatient": "Rendez-vous pour",
+      "empty": "Aucun rendez-vous ce jour-là.",
+      "arrive": "Arrivée",
+      "statuses": {
+        "scheduled": "Prévu",
+        "arrived": "Arrivé",
+        "cancelled": "Annulé",
+        "no_show": "Absent"
+      }
     }
   }
 }

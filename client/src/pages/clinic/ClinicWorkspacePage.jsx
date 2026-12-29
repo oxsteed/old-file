@@ -5,16 +5,21 @@ import { AlertTriangle, ArrowLeft, ClipboardList, Search, UserPlus, Users } from
 import PageShell from '../../components/PageShell';
 import {
   addStaffMember,
+  arriveAppointment,
+  bookAppointment,
+  cancelAppointment,
   checkInVisit,
   deactivateStaffMember,
   findPatientByCode,
   findPatientByPhone,
   getPatient,
+  listAppointments,
   listMyClinics,
   listPatientVisits,
   listPatients,
   listQueue,
   listStaff,
+  noShowAppointment,
   recordEncounter,
   registerPatient,
   transitionVisit,
@@ -93,6 +98,15 @@ export default function ClinicWorkspacePage() {
   const [patientsHasMore, setPatientsHasMore] = useState(false);
   const [loadingMorePatients, setLoadingMorePatients] = useState(false);
 
+  const [apptDate, setApptDate] = useState(() => new Date().toLocaleDateString('en-CA'));
+  const [appointments, setAppointments] = useState(null);
+  const [apptError, setApptError] = useState(null);
+  const [apptBusy, setApptBusy] = useState(false);
+  const [apptForm, setApptForm] = useState({ date: '', time: '', reason: '' });
+  const [apptPatient, setApptPatient] = useState(null);
+  const [apptQuery, setApptQuery] = useState('');
+  const [apptResults, setApptResults] = useState(null);
+
   const [staff, setStaff] = useState(null);
   const [staffError, setStaffError] = useState(null);
   const [staffForm, setStaffForm] = useState({ identifier: '', role: 'receptionist' });
@@ -155,6 +169,85 @@ export default function ClinicWorkspacePage() {
       setPatientError(t('clinic.loadError'));
     } finally {
       setLoadingMorePatients(false);
+    }
+  };
+
+  const refreshAppointments = useCallback(() => {
+    listAppointments(clinicId, apptDate)
+      .then((rows) => { setAppointments(rows || []); setApptError(null); })
+      .catch(() => setApptError(t('clinic.loadError')));
+  }, [clinicId, apptDate, t]);
+
+  useEffect(() => { if (clinic && tab === 'appointments') refreshAppointments(); },
+    [clinic, tab, refreshAppointments]);
+
+  const searchApptPatient = async () => {
+    const q = apptQuery.trim();
+    if (!q) return;
+    setApptError(null);
+    setApptResults(null);
+    try {
+      const rows = /^\+?[0-9][0-9\s-]*$/.test(q) && q.replace(/\D/g, '').length >= 8
+        ? await findPatientByPhone(clinicId, q)
+        : [await findPatientByCode(clinicId, q)];
+      setApptResults(rows || []);
+      if (rows && rows.length === 1) setApptPatient(rows[0]);
+    } catch (err) {
+      if (err?.response?.status === 404) setApptResults([]);
+      else setApptError(err?.response?.data?.error || t('clinic.loadError'));
+    }
+  };
+
+  const submitAppointment = async (event) => {
+    event.preventDefault();
+    if (!apptPatient) return;
+    setApptBusy(true);
+    setApptError(null);
+    try {
+      await bookAppointment(clinicId, {
+        patientId: apptPatient.id,
+        date: apptForm.date || apptDate,
+        time: apptForm.time || undefined,
+        reason: apptForm.reason || undefined,
+      });
+      setApptForm({ date: '', time: '', reason: '' });
+      setApptPatient(null);
+      setApptQuery('');
+      setApptResults(null);
+      refreshAppointments();
+    } catch (err) {
+      setApptError(err?.response?.data?.error || t('clinic.loadError'));
+    } finally {
+      setApptBusy(false);
+    }
+  };
+
+  const doArrive = async (appointment) => {
+    setApptBusy(true);
+    setApptError(null);
+    try {
+      const { visit } = await arriveAppointment(clinicId, appointment.id);
+      setLastToken(visit.queueToken);
+      refreshAppointments();
+      refreshQueue();
+    } catch (err) {
+      setApptError(err?.response?.data?.error || t('clinic.loadError'));
+    } finally {
+      setApptBusy(false);
+    }
+  };
+
+  const doApptStatus = async (appointment, action) => {
+    setApptBusy(true);
+    setApptError(null);
+    try {
+      if (action === 'cancelled') await cancelAppointment(clinicId, appointment.id);
+      else await noShowAppointment(clinicId, appointment.id);
+      refreshAppointments();
+    } catch (err) {
+      setApptError(err?.response?.data?.error || t('clinic.loadError'));
+    } finally {
+      setApptBusy(false);
     }
   };
 
@@ -507,6 +600,9 @@ export default function ClinicWorkspacePage() {
           </button>
           <button type="button" className={tab === 'patients' ? 'is-active' : ''} onClick={() => goTab('patients')}>
             <Users size={16} aria-hidden /> {t('clinic.tabs.patients')}
+          </button>
+          <button type="button" className={tab === 'appointments' ? 'is-active' : ''} onClick={() => goTab('appointments')}>
+            {t('clinic.tabs.appointments')}
           </button>
           <button
             type="button"
@@ -1155,6 +1251,132 @@ export default function ClinicWorkspacePage() {
                   </div>
                 </div>
               </>
+            )}
+          </section>
+        )}
+
+        {tab === 'appointments' && (
+          <section aria-label={t('clinic.tabs.appointments')}>
+            {apptError ? <p className="clinic-alert" role="alert">{apptError}</p> : null}
+            <div className="clinic-actions">
+              <label>
+                <span>{t('clinic.appointments.date')}</span>
+                <input
+                  type="date"
+                  value={apptDate}
+                  onChange={(e) => setApptDate(e.target.value)}
+                />
+              </label>
+            </div>
+            {canFrontDesk ? (
+              <form className="clinic-form" onSubmit={submitAppointment}>
+                <h3>{t('clinic.appointments.bookTitle')}</h3>
+                <div className="clinic-search">
+                  <label className="clinic-search__field">
+                    <Search size={16} aria-hidden />
+                    <input
+                      value={apptQuery}
+                      onChange={(e) => setApptQuery(e.target.value)}
+                      onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); searchApptPatient(); } }}
+                      placeholder={t('clinic.checkin.searchPlaceholder')}
+                      inputMode="tel"
+                    />
+                  </label>
+                  <button type="button" className="clinic-btn" onClick={searchApptPatient}>
+                    {t('clinic.search')}
+                  </button>
+                </div>
+                {apptResults !== null && !apptPatient ? (
+                  apptResults.length === 0 ? (
+                    <p className="clinic-muted">{t('clinic.checkin.notFound')}</p>
+                  ) : (
+                    <ul className="clinic-rows">
+                      {apptResults.map((p) => (
+                        <li key={p.id} className="clinic-row">
+                          <span className="clinic-row__main">
+                            <strong>{p.firstName} {p.lastName}</strong>
+                            <span className="clinic-muted">{p.patientCode} · {p.phone || ''}</span>
+                          </span>
+                          <button type="button" className="clinic-btn" onClick={() => setApptPatient(p)}>
+                            {t('clinic.checkin.select')}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )
+                ) : null}
+                {apptPatient ? (
+                  <p className="clinic-muted">
+                    {t('clinic.appointments.forPatient')}: <strong>{apptPatient.firstName} {apptPatient.lastName}</strong> ({apptPatient.patientCode})
+                  </p>
+                ) : null}
+                <div className="clinic-form__grid">
+                  <label>
+                    <span>{t('clinic.appointments.date')}</span>
+                    <input
+                      type="date"
+                      value={apptForm.date || apptDate}
+                      onChange={(e) => setApptForm({ ...apptForm, date: e.target.value })}
+                    />
+                  </label>
+                  <label>
+                    <span>{t('clinic.appointments.time')}</span>
+                    <input
+                      type="time"
+                      value={apptForm.time}
+                      onChange={(e) => setApptForm({ ...apptForm, time: e.target.value })}
+                    />
+                  </label>
+                  <label className="clinic-form__wide">
+                    <span>{t('clinic.appointments.reason')}</span>
+                    <input
+                      value={apptForm.reason}
+                      onChange={(e) => setApptForm({ ...apptForm, reason: e.target.value })}
+                    />
+                  </label>
+                </div>
+                <div className="clinic-form__actions">
+                  <button type="submit" className="clinic-btn clinic-btn--primary" disabled={apptBusy || !apptPatient}>
+                    {t('clinic.appointments.bookButton')}
+                  </button>
+                </div>
+              </form>
+            ) : null}
+            {appointments === null ? (
+              <p className="clinic-muted">{t('clinic.loading')}</p>
+            ) : appointments.length === 0 ? (
+              <p className="clinic-empty">{t('clinic.appointments.empty')}</p>
+            ) : (
+              <ul className="clinic-rows">
+                {appointments.map((a) => (
+                  <li key={a.id} className="clinic-row">
+                    <span className="clinic-row__token">{a.appointmentTime || '·'}</span>
+                    <span className="clinic-row__main">
+                      <strong>{a.patientCode}</strong>
+                      {a.reason ? <span className="clinic-muted">{a.reason}</span> : null}
+                    </span>
+                    <span className={`clinic-chip clinic-chip--${a.status === 'scheduled' ? 'waiting' : a.status === 'arrived' ? 'in_consultation' : 'cancelled'}`}>
+                      {t(`clinic.appointments.statuses.${a.status}`)}
+                    </span>
+                    {canFrontDesk && a.status === 'scheduled' ? (
+                      <>
+                        <button type="button" className="clinic-btn clinic-btn--primary" disabled={apptBusy} onClick={() => doArrive(a)}>
+                          {t('clinic.appointments.arrive')}
+                        </button>
+                        <button type="button" className="clinic-btn" disabled={apptBusy} onClick={() => doApptStatus(a, 'no_show')}>
+                          {t('clinic.queue.noShow')}
+                        </button>
+                        <button type="button" className="clinic-btn clinic-btn--quiet" disabled={apptBusy} onClick={() => doApptStatus(a, 'cancelled')}>
+                          {t('clinic.cancel')}
+                        </button>
+                      </>
+                    ) : null}
+                    <button type="button" className="clinic-btn" onClick={() => openChart(a.patientId)}>
+                      {t('clinic.patients.openChart')}
+                    </button>
+                  </li>
+                ))}
+              </ul>
             )}
           </section>
         )}

@@ -26,6 +26,12 @@ router.get('/:clinicId/patients/by-code', clinicController.findPatientByCode);
 router.get('/:clinicId/patients/:patientId', clinicController.getPatient);
 router.get('/:clinicId/patients/:patientId/visits', clinicController.listPatientVisits);
 
+router.post('/:clinicId/appointments', clinicController.bookAppointment);
+router.get('/:clinicId/appointments', clinicController.listAppointments);
+router.post('/:clinicId/appointments/:appointmentId/cancel', clinicController.cancelAppointment);
+router.post('/:clinicId/appointments/:appointmentId/no-show', clinicController.noShowAppointment);
+router.post('/:clinicId/appointments/:appointmentId/arrive', clinicController.arriveAppointment);
+
 router.post('/:clinicId/visits', clinicController.checkInVisit);
 router.get('/:clinicId/queue', clinicController.listQueue);
 router.post('/:clinicId/visits/:visitId/transition', clinicController.transitionVisit);

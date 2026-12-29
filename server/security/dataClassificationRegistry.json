@@ -9,18 +9,18 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1744,
-   "columns": 21119,
+   "tables": 1745,
+   "columns": 21131,
    "jsonbColumns": 554,
    "byClass": {
-    "O1": 15084,
+    "O1": 15095,
     "S1": 340,
     "S3": 4511,
-    "S2": 1184
+    "S2": 1185
    },
    "byProtection": {
-    "plaintext-justified": 15085,
-    "encrypted": 140,
+    "plaintext-justified": 15096,
+    "encrypted": 141,
     "plaintext-debt": 5613,
     "hashed": 278,
     "never-stored": 3
@@ -29487,6 +29487,68 @@
     "O1",
     "plaintext-justified",
     "Workflow status/enum needed for state machines and filtering; not user content."
+   ]
+  },
+  "public.clinic_appointments": {
+   "appointment_date": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "appointment_time": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "arrived_visit_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "clinic_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "created_by_user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "deleted_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "patient_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "reason_encrypted": [
+    "S2",
+    "encrypted",
+    "v2 envelope (purpose identity): appointment reason for visit JSON; no plaintext copy exists."
+   ],
+   "status": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "updated_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
    ]
   },
   "public.clinic_daily_counters": {

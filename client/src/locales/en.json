@@ -60619,7 +60619,8 @@
       "queue": "Queue",
       "patients": "Patients",
       "chart": "Patient chart",
-      "staff": "Staff"
+      "staff": "Staff",
+      "appointments": "Appointments"
     },
     "queue": {
       "waitingCount": "waiting",
@@ -60728,6 +60729,23 @@
       "deactivate": "Deactivate",
       "inactive": "Inactive",
       "empty": "No staff yet."
+    },
+    "appointments": {
+      "bookTitle": "Book an appointment",
+      "date": "Date",
+      "time": "Time (optional)",
+      "reason": "Reason for the visit",
+      "bookButton": "Book appointment",
+      "choose": "Choose",
+      "forPatient": "Appointment for",
+      "empty": "No appointments for this day.",
+      "arrive": "Arrive",
+      "statuses": {
+        "scheduled": "Scheduled",
+        "arrived": "Arrived",
+        "cancelled": "Cancelled",
+        "no_show": "No-show"
+      }
     }
   }
 }

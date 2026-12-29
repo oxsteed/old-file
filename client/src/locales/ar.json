@@ -60777,7 +60777,8 @@
       "queue": "قائمة الانتظار",
       "patients": "المرضى",
       "chart": "ملف المريض",
-      "staff": "الفريق"
+      "staff": "الفريق",
+      "appointments": "المواعيد"
     },
     "queue": {
       "waitingCount": "في الانتظار",
@@ -60886,6 +60887,23 @@
       "deactivate": "إلغاء التفعيل",
       "inactive": "غير نشط",
       "empty": "لا يوجد فريق بعد."
+    },
+    "appointments": {
+      "bookTitle": "حجز موعد",
+      "date": "التاريخ",
+      "time": "الوقت (اختياري)",
+      "reason": "سبب الزيارة",
+      "bookButton": "احجز",
+      "choose": "اختيار",
+      "forPatient": "موعد لـ",
+      "empty": "لا توجد مواعيد في هذا اليوم.",
+      "arrive": "وصل",
+      "statuses": {
+        "scheduled": "مجدول",
+        "arrived": "وصل",
+        "cancelled": "ملغي",
+        "no_show": "لم يحضر"
+      }
     }
   }
 }

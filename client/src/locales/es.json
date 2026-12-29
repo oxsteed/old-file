@@ -60619,7 +60619,8 @@
       "queue": "Cola",
       "patients": "Pacientes",
       "chart": "Expediente",
-      "staff": "Personal"
+      "staff": "Personal",
+      "appointments": "Citas"
     },
     "queue": {
       "waitingCount": "en espera",
@@ -60728,6 +60729,23 @@
       "deactivate": "Desactivar",
       "inactive": "Inactivo",
       "empty": "Todavía no hay personal."
+    },
+    "appointments": {
+      "bookTitle": "Reservar una cita",
+      "date": "Fecha",
+      "time": "Hora (opcional)",
+      "reason": "Motivo de la visita",
+      "bookButton": "Reservar",
+      "choose": "Elegir",
+      "forPatient": "Cita para",
+      "empty": "No hay citas para este día.",
+      "arrive": "Llegó",
+      "statuses": {
+        "scheduled": "Programada",
+        "arrived": "Llegó",
+        "cancelled": "Cancelada",
+        "no_show": "No se presentó"
+      }
     }
   }
 }

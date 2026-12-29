@@ -165,10 +165,13 @@
   gap: 4px;
   border-bottom: 1px solid var(--app-border);
   margin-bottom: 14px;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 
 .clinic-tabs button {
   display: inline-flex;
+  flex: 0 0 auto;
   align-items: center;
   gap: 6px;
   min-height: 44px;

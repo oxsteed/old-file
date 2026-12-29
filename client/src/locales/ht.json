@@ -60619,7 +60619,8 @@
       "queue": "Liy atant",
       "patients": "Pasyan",
       "chart": "Dosye pasyan",
-      "staff": "Ekip"
+      "staff": "Ekip",
+      "appointments": "Randevou"
     },
     "queue": {
       "waitingCount": "k ap tann",
@@ -60728,6 +60729,23 @@
       "deactivate": "Dezaktive",
       "inactive": "Pa aktif",
       "empty": "Poko gen moun nan ekip la."
+    },
+    "appointments": {
+      "bookTitle": "Pran yon randevou",
+      "date": "Dat",
+      "time": "Lè (si w vle)",
+      "reason": "Rezon vizit la",
+      "bookButton": "Rezève",
+      "choose": "Chwazi",
+      "forPatient": "Randevou pou",
+      "empty": "Pa gen randevou pou jou sa a.",
+      "arrive": "Li rive",
+      "statuses": {
+        "scheduled": "Pwograme",
+        "arrived": "Rive",
+        "cancelled": "Anile",
+        "no_show": "Pa vini"
+      }
     }
   }
 }

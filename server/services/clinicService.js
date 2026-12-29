@@ -13,6 +13,7 @@
  * plaintext.
  */
 
+const crypto = require('crypto');
 const db = require('../db');
 const { encrypt, decrypt } = require('../utils/encryption');
 const { blindIndex } = require('../utils/blindIndex');
@@ -807,6 +808,167 @@ async function listPatientVisits(clinicId, actorUserId, patientId) {
   return rows.map(visitView);
 }
 
+// ---------------------------------------------------------------------
+// Appointments (review finding 2). Booked ahead for a clinic-local
+// date; arrival converts to a same-day visit through checkInVisit so
+// the queue remains the single board for everyone present.
+// ---------------------------------------------------------------------
+
+function appointmentView(row) {
+  return {
+    id: row.id,
+    clinicId: row.clinic_id,
+    patientId: row.patient_id,
+    patientCode: row.patient_code || null,
+    appointmentDate: row.appointment_date instanceof Date
+      ? row.appointment_date.toISOString().slice(0, 10) : row.appointment_date,
+    appointmentTime: row.appointment_time
+      ? String(row.appointment_time).slice(0, 5) : null,
+    reason: row.reason_encrypted
+      ? (decJson(row.reason_encrypted, 'identity',
+        'clinic_appointments', 'reason_encrypted', row.id) || {}).reason || null
+      : null,
+    status: row.status,
+    arrivedVisitId: row.arrived_visit_id,
+    createdAt: row.created_at,
+  };
+}
+
+async function bookAppointment(clinicId, actorUserId, input) {
+  assertUuid(clinicId, 'clinicId');
+  assertUuid(input?.patientId, 'patientId');
+  await requireMembership(clinicId, actorUserId, FRONT_DESK_ROLES);
+  const date = assertDateString(input?.date, 'date');
+  let time = null;
+  if (input?.time) {
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(input.time))) {
+      throw new ClinicError(400, 'time must be HH:MM');
+    }
+    time = String(input.time);
+  }
+  const client = await db.connect();
+  try {
+    const today = await clinicLocalDate(client, clinicId);
+    if (date < today) {
+      throw new ClinicError(400, 'Cannot book an appointment in the past');
+    }
+  } finally {
+    client.release();
+  }
+  const { rows: patientRows } = await db.query(
+    `SELECT id FROM clinic_patients
+      WHERE id = $1 AND clinic_id = $2 AND deleted_at IS NULL`,
+    [input.patientId, clinicId]
+  );
+  if (!patientRows[0]) throw new ClinicError(404, 'Patient not found');
+  const appointmentId = crypto.randomUUID();
+  const reasonEncrypted = input?.reason
+    ? encJson({ reason: String(input.reason).trim() }, 'identity',
+      'clinic_appointments', 'reason_encrypted', appointmentId)
+    : null;
+  const { rows } = await db.query(
+    `INSERT INTO clinic_appointments
+       (id, clinic_id, patient_id, appointment_date, appointment_time,
+        reason_encrypted, created_by_user_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7)
+     RETURNING *`,
+    [appointmentId, clinicId, input.patientId, date, time, reasonEncrypted, actorUserId]
+  );
+  const { rows: codeRows } = await db.query(
+    'SELECT patient_code FROM clinic_patients WHERE id = $1', [input.patientId]
+  );
+  return appointmentView({ ...rows[0], patient_code: codeRows[0]?.patient_code });
+}
+
+async function listAppointments(clinicId, actorUserId, date) {
+  assertUuid(clinicId, 'clinicId');
+  await requireMembership(clinicId, actorUserId);
+  let visitDate = date;
+  if (visitDate) {
+    assertDateString(visitDate, 'date');
+  } else {
+    const client = await db.connect();
+    try {
+      visitDate = await clinicLocalDate(client, clinicId);
+    } finally {
+      client.release();
+    }
+  }
+  const { rows } = await db.query(
+    `SELECT a.*, p.patient_code
+       FROM clinic_appointments a
+       JOIN clinic_patients p ON p.id = a.patient_id
+      WHERE a.clinic_id = $1 AND a.appointment_date = $2
+        AND a.deleted_at IS NULL
+      ORDER BY a.appointment_time ASC NULLS LAST, a.created_at ASC`,
+    [clinicId, visitDate]
+  );
+  return rows.map(appointmentView);
+}
+
+async function setAppointmentStatus(clinicId, actorUserId, appointmentId, nextStatus) {
+  assertUuid(clinicId, 'clinicId');
+  assertUuid(appointmentId, 'appointmentId');
+  await requireMembership(clinicId, actorUserId, FRONT_DESK_ROLES);
+  // Same compare-and-swap discipline as visit transitions.
+  const { rows } = await db.query(
+    `UPDATE clinic_appointments
+        SET status = $1, updated_at = NOW()
+      WHERE id = $2 AND clinic_id = $3 AND status = 'scheduled'
+        AND deleted_at IS NULL
+      RETURNING *`,
+    [nextStatus, appointmentId, clinicId]
+  );
+  if (!rows[0]) {
+    const { rows: existing } = await db.query(
+      `SELECT id FROM clinic_appointments
+        WHERE id = $1 AND clinic_id = $2 AND deleted_at IS NULL`,
+      [appointmentId, clinicId]
+    );
+    if (!existing[0]) throw new ClinicError(404, 'Appointment not found');
+    throw new ClinicError(409, 'Appointment is no longer scheduled');
+  }
+  const { rows: codeRows } = await db.query(
+    'SELECT patient_code FROM clinic_patients WHERE id = $1', [rows[0].patient_id]
+  );
+  return appointmentView({ ...rows[0], patient_code: codeRows[0]?.patient_code });
+}
+
+async function arriveAppointment(clinicId, actorUserId, appointmentId) {
+  assertUuid(clinicId, 'clinicId');
+  assertUuid(appointmentId, 'appointmentId');
+  await requireMembership(clinicId, actorUserId, FRONT_DESK_ROLES);
+  const { rows } = await db.query(
+    `SELECT * FROM clinic_appointments
+      WHERE id = $1 AND clinic_id = $2 AND deleted_at IS NULL`,
+    [appointmentId, clinicId]
+  );
+  const appointment = rows[0];
+  if (!appointment) throw new ClinicError(404, 'Appointment not found');
+  if (appointment.status !== 'scheduled') {
+    throw new ClinicError(409, 'Appointment is no longer scheduled');
+  }
+  const visit = await checkInVisit(clinicId, actorUserId, {
+    patientId: appointment.patient_id,
+    visitType: 'appointment',
+    chiefComplaint: appointment.reason_encrypted
+      ? (decJson(appointment.reason_encrypted, 'identity',
+        'clinic_appointments', 'reason_encrypted', appointment.id) || {}).reason
+      : undefined,
+  });
+  const { rows: updated } = await db.query(
+    `UPDATE clinic_appointments
+        SET status = 'arrived', arrived_visit_id = $1, updated_at = NOW()
+      WHERE id = $2 AND clinic_id = $3 AND status = 'scheduled'
+      RETURNING *`,
+    [visit.id, appointmentId, clinicId]
+  );
+  if (!updated[0]) {
+    throw new ClinicError(409, 'Appointment changed while arriving; the visit was created, reload to reconcile');
+  }
+  return { appointment: appointmentView(updated[0]), visit };
+}
+
 module.exports = {
   ClinicError,
   CLINIC_ROLES,
@@ -829,6 +991,10 @@ module.exports = {
   transitionVisit,
   recordEncounter,
   listPatientVisits,
+  bookAppointment,
+  listAppointments,
+  setAppointmentStatus,
+  arriveAppointment,
   sanitizeVitals,
   validatePatientInput,
 };
