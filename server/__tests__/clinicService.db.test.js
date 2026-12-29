@@ -73,6 +73,7 @@ describeDatabase('clinic service (real DB)', () => {
   afterAll(async () => {
     await pool.query('DELETE FROM clinic_payments WHERE clinic_id = $1', [clinic.id]);
     await pool.query('DELETE FROM clinic_invoice_lines WHERE clinic_id = $1', [clinic.id]);
+    await pool.query('DELETE FROM clinic_reminders WHERE clinic_id = $1', [clinic.id]);
     await pool.query('DELETE FROM clinic_lab_orders WHERE clinic_id = $1', [clinic.id]);
     await pool.query('DELETE FROM clinic_lab_tests WHERE clinic_id = $1', [clinic.id]);
     await pool.query('DELETE FROM clinic_invoices WHERE clinic_id = $1', [clinic.id]);
@@ -606,6 +607,63 @@ describeDatabase('clinic service (real DB)', () => {
     expect(cancelled.status).toBe('cancelled');
     await expect(lab.cancelLabOrder(clinic.id, users.lab.id, order.id))
       .rejects.toMatchObject({ status: 409 });
+  });
+
+  test('reminders: bookings write their own, due list decrypts, sent is one-way', async () => {
+    const reminders = require('../services/clinicReminderService');
+    const daysFromNow = (n) => new Date(Date.now() + n * 86400000)
+      .toISOString().slice(0, 10);
+
+    const patient = await svc.registerPatient(clinic.id, users.receptionist.id, {
+      firstName: 'Ruth', lastName: 'Rapel', phone: '3444 0808',
+    });
+    // Booking three days out writes a reminder due the day before.
+    const appointment = await svc.bookAppointment(clinic.id, users.receptionist.id, {
+      patientId: patient.id, date: daysFromNow(3), time: '09:30', reason: 'Checkup',
+    });
+    let mine = await reminders.listPatientReminders(
+      clinic.id, users.receptionist.id, patient.id);
+    const auto = mine.find((r) => r.appointmentId === appointment.id);
+    expect(auto).toBeTruthy();
+    expect(auto.kind).toBe('appointment');
+    expect(auto.dueDate).toBe(daysFromNow(2));
+    expect(auto.status).toBe('scheduled');
+
+    // A manual follow-up with an encrypted message.
+    await expect(reminders.createReminder(clinic.id, users.pharmacist.id, {
+      patientId: patient.id, dueDate: daysFromNow(1), kind: 'follow_up',
+    })).rejects.toMatchObject({ status: 403 });
+    await expect(reminders.createReminder(clinic.id, users.nurse?.id || users.clinician.id, {
+      patientId: patient.id, dueDate: daysFromNow(-1), kind: 'follow_up',
+    })).rejects.toMatchObject({ status: 400 });
+    const manual = await reminders.createReminder(clinic.id, users.clinician.id, {
+      patientId: patient.id, dueDate: daysFromNow(1), kind: 'medication',
+      message: 'Rapel: pran medikaman ou chak maten',
+    });
+    expect(manual.message).toBe('Rapel: pran medikaman ou chak maten');
+    const due = await reminders.listDueReminders(clinic.id, users.receptionist.id, { days: 7 });
+    const dueManual = due.find((r) => r.id === manual.id);
+    expect(dueManual).toBeTruthy();
+    expect(dueManual.phone).toBe('+50934440808');
+    expect(dueManual.patientCode).toBe(patient.patientCode);
+
+    const sent = await reminders.markReminderSent(
+      clinic.id, users.receptionist.id, manual.id, { channel: 'whatsapp' });
+    expect(sent.status).toBe('sent');
+    expect(sent.channel).toBe('whatsapp');
+    expect(sent.sentAt).toBeTruthy();
+    await expect(reminders.markReminderSent(
+      clinic.id, users.receptionist.id, manual.id, {}))
+      .rejects.toMatchObject({ status: 409 });
+    await expect(reminders.markReminderDone(
+      clinic.id, users.receptionist.id, manual.id))
+      .rejects.toMatchObject({ status: 409 });
+    const done = await reminders.markReminderDone(
+      clinic.id, users.receptionist.id, auto.id);
+    expect(done.status).toBe('done');
+    mine = await reminders.listPatientReminders(
+      clinic.id, users.receptionist.id, patient.id);
+    expect(mine.find((r) => r.id === manual.id).status).toBe('sent');
   });
 
   test('queue projection: a damaged encounter row cannot take the board down', async () => {

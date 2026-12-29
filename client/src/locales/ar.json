@@ -61067,6 +61067,27 @@
         "positive": "إيجابي",
         "negative": "سلبي"
       }
+    },
+    "reminders": {
+      "dueTitle": "متابعات مستحقة",
+      "dueEmpty": "لا توجد متابعات مستحقة هذا الأسبوع.",
+      "whatsapp": "واتساب",
+      "markSent": "تم الإرسال",
+      "markDone": "تم",
+      "title": "تذكيرات المتابعة",
+      "noneScheduled": "لا توجد تذكيرات مجدولة.",
+      "cancel": "إلغاء",
+      "dueDate": "التاريخ المستحق",
+      "kind": "النوع",
+      "message": "الرسالة",
+      "schedule": "جدولة التذكير",
+      "kinds": {
+        "appointment": "موعد",
+        "follow_up": "متابعة",
+        "medication": "دواء",
+        "lab_result": "نتيجة مختبر",
+        "custom": "آخر"
+      }
     }
   }
 }

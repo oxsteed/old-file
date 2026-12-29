@@ -60909,6 +60909,27 @@
         "positive": "Positive",
         "negative": "Negative"
       }
+    },
+    "reminders": {
+      "dueTitle": "Follow-ups due",
+      "dueEmpty": "No follow-ups due in the next week.",
+      "whatsapp": "WhatsApp",
+      "markSent": "Mark sent",
+      "markDone": "Done",
+      "title": "Follow-up reminders",
+      "noneScheduled": "No follow-ups scheduled.",
+      "cancel": "Cancel",
+      "dueDate": "Due date",
+      "kind": "Kind",
+      "message": "Message",
+      "schedule": "Schedule follow-up",
+      "kinds": {
+        "appointment": "Appointment",
+        "follow_up": "Follow-up",
+        "medication": "Medication",
+        "lab_result": "Lab result",
+        "custom": "Custom"
+      }
     }
   }
 }

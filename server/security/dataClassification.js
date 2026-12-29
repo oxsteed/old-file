@@ -789,6 +789,12 @@ const OVERRIDES = {
   'public.clinic_lab_orders.result_value': ['S3', 'plaintext-justified', 'Structured lab result value (short coded or numeric result, for example Positive or 13.2) recorded by lab staff for care; retained plaintext by design like vitals so results can be listed, filtered, and printed without a decrypt pass. Named S3 personal.'],
   'public.clinic_lab_orders.result_flag': ['O1', 'plaintext-justified', 'Closed lab result flag enum, check-constrained (normal, high, low, critical, positive, negative).'],
   'public.clinic_lab_orders.result_notes_encrypted': ['S2', 'encrypted', 'v2 envelope (purpose identity): free-text result interpretation notes JSON; no plaintext copy exists.'],
+  // Clinic Phase 6 reminders (goal_9dcda01bcd86): the message can
+  // reference the patient's care, so it is encrypted; kind and
+  // channel are closed enums.
+  'public.clinic_reminders.message_encrypted': ['S2', 'encrypted', 'v2 envelope (purpose identity): reminder message JSON; no plaintext copy exists.'],
+  'public.clinic_reminders.kind': ['O1', 'plaintext-justified', 'Closed reminder kind enum, check-constrained (appointment, follow_up, medication, lab_result, custom).'],
+  'public.clinic_reminders.channel': ['O1', 'plaintext-justified', 'Closed contact channel enum, check-constrained (whatsapp, phone_call, in_person).'],
 };
 
 const O1_JUSTIFICATIONS = {

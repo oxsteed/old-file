@@ -9,18 +9,18 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1750,
-   "columns": 21212,
+   "tables": 1751,
+   "columns": 21228,
    "jsonbColumns": 554,
    "byClass": {
-    "O1": 15174,
+    "O1": 15189,
     "S1": 340,
     "S3": 4512,
-    "S2": 1186
+    "S2": 1187
    },
    "byProtection": {
-    "plaintext-justified": 15176,
-    "encrypted": 142,
+    "plaintext-justified": 15191,
+    "encrypted": 143,
     "plaintext-debt": 5613,
     "hashed": 278,
     "never-stored": 3
@@ -30241,6 +30241,88 @@
     "O1",
     "plaintext-justified",
     "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "status": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "updated_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "visit_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.clinic_reminders": {
+   "appointment_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "channel": [
+    "O1",
+    "plaintext-justified",
+    "Closed contact channel enum, check-constrained (whatsapp, phone_call, in_person)."
+   ],
+   "clinic_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "created_by_user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "deleted_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "due_date": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "kind": [
+    "O1",
+    "plaintext-justified",
+    "Closed reminder kind enum, check-constrained (appointment, follow_up, medication, lab_result, custom)."
+   ],
+   "message_encrypted": [
+    "S2",
+    "encrypted",
+    "v2 envelope (purpose identity): reminder message JSON; no plaintext copy exists."
+   ],
+   "patient_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "sent_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "sent_by_user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
    ],
    "status": [
     "O1",

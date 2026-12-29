@@ -60909,6 +60909,27 @@
         "positive": "Positif",
         "negative": "Négatif"
       }
+    },
+    "reminders": {
+      "dueTitle": "Relances à faire",
+      "dueEmpty": "Aucune relance due dans la semaine.",
+      "whatsapp": "WhatsApp",
+      "markSent": "Marquer envoyé",
+      "markDone": "Terminé",
+      "title": "Relances de suivi",
+      "noneScheduled": "Aucune relance planifiée.",
+      "cancel": "Annuler",
+      "dueDate": "Date due",
+      "kind": "Type",
+      "message": "Message",
+      "schedule": "Planifier la relance",
+      "kinds": {
+        "appointment": "Rendez-vous",
+        "follow_up": "Suivi",
+        "medication": "Médicament",
+        "lab_result": "Résultat de labo",
+        "custom": "Autre"
+      }
     }
   }
 }

@@ -223,6 +223,36 @@ export async function cancelLabOrder(clinicId, orderId) {
   return data;
 }
 
+export async function createReminder(clinicId, payload) {
+  const { data } = await api.post(`/clinic/${clinicId}/reminders`, payload);
+  return data;
+}
+
+export async function listDueReminders(clinicId, days = 7) {
+  const { data } = await api.get(`/clinic/${clinicId}/reminders/due`, { params: { days } });
+  return data;
+}
+
+export async function listPatientReminders(clinicId, patientId) {
+  const { data } = await api.get(`/clinic/${clinicId}/patients/${patientId}/reminders`);
+  return data;
+}
+
+export async function markReminderSent(clinicId, reminderId, payload) {
+  const { data } = await api.post(`/clinic/${clinicId}/reminders/${reminderId}/sent`, payload);
+  return data;
+}
+
+export async function markReminderDone(clinicId, reminderId) {
+  const { data } = await api.post(`/clinic/${clinicId}/reminders/${reminderId}/done`);
+  return data;
+}
+
+export async function cancelReminder(clinicId, reminderId) {
+  const { data } = await api.post(`/clinic/${clinicId}/reminders/${reminderId}/cancel`);
+  return data;
+}
+
 export async function updatePatient(clinicId, patientId, payload) {
   const { data } = await api.put(`/clinic/${clinicId}/patients/${patientId}`, payload);
   return data;

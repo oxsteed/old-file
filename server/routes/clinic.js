@@ -6,6 +6,7 @@ const clinicController = require('../controllers/clinicController');
 const clinicPharmacyController = require('../controllers/clinicPharmacyController');
 const clinicBillingController = require('../controllers/clinicBillingController');
 const clinicLabController = require('../controllers/clinicLabController');
+const clinicReminderController = require('../controllers/clinicReminderController');
 const { authenticate } = require('../middleware/auth');
 
 // Clinic module (Phase 1). Every route requires an OxSteed login; clinic
@@ -70,6 +71,13 @@ router.get('/:clinicId/visits/:visitId/lab-orders', clinicLabController.listVisi
 router.post('/:clinicId/lab/orders/:orderId/collect', clinicLabController.collectSample);
 router.post('/:clinicId/lab/orders/:orderId/result', clinicLabController.resultLab);
 router.post('/:clinicId/lab/orders/:orderId/cancel', clinicLabController.cancelLabOrder);
+
+router.post('/:clinicId/reminders', clinicReminderController.createReminder);
+router.get('/:clinicId/reminders/due', clinicReminderController.listDue);
+router.get('/:clinicId/patients/:patientId/reminders', clinicReminderController.listForPatient);
+router.post('/:clinicId/reminders/:reminderId/sent', clinicReminderController.markSent);
+router.post('/:clinicId/reminders/:reminderId/done', clinicReminderController.markDone);
+router.post('/:clinicId/reminders/:reminderId/cancel', clinicReminderController.cancel);
 
 router.post('/:clinicId/visits', clinicController.checkInVisit);
 router.get('/:clinicId/queue', clinicController.listQueue);

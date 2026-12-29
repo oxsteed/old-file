@@ -60909,6 +60909,27 @@
         "positive": "Positivo",
         "negative": "Negativo"
       }
+    },
+    "reminders": {
+      "dueTitle": "Seguimientos por hacer",
+      "dueEmpty": "No hay seguimientos en la próxima semana.",
+      "whatsapp": "WhatsApp",
+      "markSent": "Marcar enviado",
+      "markDone": "Hecho",
+      "title": "Recordatorios de seguimiento",
+      "noneScheduled": "No hay recordatorios programados.",
+      "cancel": "Cancelar",
+      "dueDate": "Fecha",
+      "kind": "Tipo",
+      "message": "Mensaje",
+      "schedule": "Programar recordatorio",
+      "kinds": {
+        "appointment": "Cita",
+        "follow_up": "Seguimiento",
+        "medication": "Medicamento",
+        "lab_result": "Resultado de laboratorio",
+        "custom": "Otro"
+      }
     }
   }
 }

@@ -60909,6 +60909,27 @@
         "positive": "Pozitif",
         "negative": "Negatif"
       }
+    },
+    "reminders": {
+      "dueTitle": "Rapèl ki dwe fèt",
+      "dueEmpty": "Pa gen rapèl pou semèn sa a.",
+      "whatsapp": "WhatsApp",
+      "markSent": "Make voye",
+      "markDone": "Fin fèt",
+      "title": "Rapèl swivi",
+      "noneScheduled": "Pa gen rapèl ki pwograme.",
+      "cancel": "Anile",
+      "dueDate": "Dat li dwe fèt",
+      "kind": "Tip",
+      "message": "Mesaj",
+      "schedule": "Pwograme rapèl la",
+      "kinds": {
+        "appointment": "Randevou",
+        "follow_up": "Swivi",
+        "medication": "Medikaman",
+        "lab_result": "Rezilta laboratwa",
+        "custom": "Lòt"
+      }
     }
   }
 }

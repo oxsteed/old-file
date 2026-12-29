@@ -847,8 +847,9 @@ async function bookAppointment(clinicId, actorUserId, input) {
     time = String(input.time);
   }
   const client = await db.connect();
+  let today;
   try {
-    const today = await clinicLocalDate(client, clinicId);
+    today = await clinicLocalDate(client, clinicId);
     if (date < today) {
       throw new ClinicError(400, 'Cannot book an appointment in the past');
     }
@@ -873,6 +874,16 @@ async function bookAppointment(clinicId, actorUserId, input) {
      VALUES ($1, $2, $3, $4, $5, $6, $7)
      RETURNING *`,
     [appointmentId, clinicId, input.patientId, date, time, reasonEncrypted, actorUserId]
+  );
+  // Every booking writes its own reminder, due the day before (or
+  // today for a same-day booking), so the Phase 6 due list builds
+  // itself instead of depending on someone remembering to add it.
+  await db.query(
+    `INSERT INTO clinic_reminders
+       (clinic_id, patient_id, appointment_id, kind, due_date, created_by_user_id)
+     VALUES ($1, $2, $3, 'appointment',
+             GREATEST(($4::date - INTERVAL '1 day')::date, $5::date), $6)`,
+    [clinicId, input.patientId, appointmentId, date, today, actorUserId]
   );
   const { rows: codeRows } = await db.query(
     'SELECT patient_code FROM clinic_patients WHERE id = $1', [input.patientId]

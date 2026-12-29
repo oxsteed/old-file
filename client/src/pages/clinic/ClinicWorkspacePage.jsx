@@ -11,15 +11,21 @@ import {
   bookAppointment,
   cancelAppointment,
   cancelLabOrder,
+  cancelReminder,
   checkInVisit,
   collectSample,
   createInvoice,
   createLabTest,
   createMedication,
+  createReminder,
   dispense,
+  listDueReminders,
   listLabTests,
   listLabWorklist,
+  listPatientReminders,
   listVisitLabOrders,
+  markReminderDone,
+  markReminderSent,
   orderLab,
   resultLab,
   getBillingSettings,
@@ -184,6 +190,11 @@ export default function ClinicWorkspacePage() {
   const [resultForm, setResultForm] = useState({ orderId: '', resultValue: '', resultFlag: 'normal', notes: '' });
   const [visitLabOrders, setVisitLabOrders] = useState([]);
   const [labOrderForm, setLabOrderForm] = useState({ labTestId: '' });
+
+  const [dueReminders, setDueReminders] = useState(null);
+  const [patientReminders, setPatientReminders] = useState([]);
+  const [reminderError, setReminderError] = useState(null);
+  const [followForm, setFollowForm] = useState({ dueDate: '', kind: 'follow_up', message: '' });
 
   const [staff, setStaff] = useState(null);
   const [staffError, setStaffError] = useState(null);
@@ -832,6 +843,61 @@ export default function ClinicWorkspacePage() {
       setLabOrderForm({ labTestId: '' });
       const rows = await listVisitLabOrders(clinicId, activeVisit.id);
       setVisitLabOrders(rows || []);
+    } catch (err) {
+      setChartError(err?.response?.data?.error || t('clinic.loadError'));
+    } finally {
+      setSavingEncounter(false);
+    }
+  };
+
+  const refreshDue = useCallback(() => {
+    listDueReminders(clinicId, 7)
+      .then((rows) => { setDueReminders(rows || []); setReminderError(null); })
+      .catch(() => setReminderError(t('clinic.loadError')));
+  }, [clinicId, t]);
+
+  useEffect(() => { if (clinic && tab === 'appointments') refreshDue(); },
+    [clinic, tab, refreshDue]);
+
+  useEffect(() => {
+    if (!chartPatient) { setPatientReminders([]); return; }
+    listPatientReminders(clinicId, chartPatient.id)
+      .then((rows) => setPatientReminders(rows || []))
+      .catch(() => setPatientReminders([]));
+  }, [clinicId, chartPatient]);
+
+  const doReminderAction = async (reminder, action) => {
+    setReminderError(null);
+    try {
+      if (action === 'sent') await markReminderSent(clinicId, reminder.id, { channel: 'whatsapp' });
+      if (action === 'done') await markReminderDone(clinicId, reminder.id);
+      if (action === 'cancel') await cancelReminder(clinicId, reminder.id);
+      refreshDue();
+      if (chartPatient) {
+        const rows = await listPatientReminders(clinicId, chartPatient.id);
+        setPatientReminders(rows || []);
+      }
+    } catch (err) {
+      setReminderError(err?.response?.data?.error || t('clinic.loadError'));
+    }
+  };
+
+  const submitFollowUp = async (event) => {
+    event.preventDefault();
+    if (!chartPatient || !followForm.dueDate) return;
+    setSavingEncounter(true);
+    setChartError(null);
+    try {
+      await createReminder(clinicId, {
+        patientId: chartPatient.id,
+        visitId: activeVisit?.id || undefined,
+        dueDate: followForm.dueDate,
+        kind: followForm.kind,
+        message: followForm.message || undefined,
+      });
+      setFollowForm({ dueDate: '', kind: 'follow_up', message: '' });
+      const rows = await listPatientReminders(clinicId, chartPatient.id);
+      setPatientReminders(rows || []);
     } catch (err) {
       setChartError(err?.response?.data?.error || t('clinic.loadError'));
     } finally {
@@ -1971,6 +2037,55 @@ export default function ClinicWorkspacePage() {
                           ) : null}
                         </div>
                         ) : null}
+                        <div className="clinic-panel">
+                          <h3>{t('clinic.reminders.title')}</h3>
+                          {patientReminders.filter((r) => r.status === 'scheduled').length === 0 ? (
+                            <p className="clinic-empty">{t('clinic.reminders.noneScheduled')}</p>
+                          ) : (
+                            <ul className="clinic-rows">
+                              {patientReminders.filter((r) => r.status === 'scheduled').map((reminder) => (
+                                <li key={reminder.id} className="clinic-row">
+                                  <span className="clinic-row__main">
+                                    <strong>{reminder.dueDate}</strong>
+                                    <span className="clinic-muted">{reminder.message || ''}</span>
+                                  </span>
+                                  <span className="clinic-chip">{t(`clinic.reminders.kinds.${reminder.kind}`)}</span>
+                                  <button type="button" className="clinic-btn clinic-btn--quiet" onClick={() => doReminderAction(reminder, 'cancel')}>
+                                    {t('clinic.reminders.cancel')}
+                                  </button>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                          <form onSubmit={submitFollowUp}>
+                            <div className="clinic-form__grid">
+                              <label>
+                                <span>{t('clinic.reminders.dueDate')}</span>
+                                <input required type="date" value={followForm.dueDate}
+                                  onChange={(e) => setFollowForm({ ...followForm, dueDate: e.target.value })} />
+                              </label>
+                              <label>
+                                <span>{t('clinic.reminders.kind')}</span>
+                                <select value={followForm.kind}
+                                  onChange={(e) => setFollowForm({ ...followForm, kind: e.target.value })}>
+                                  {['follow_up', 'medication', 'lab_result', 'appointment', 'custom'].map((kind) => (
+                                    <option key={kind} value={kind}>{t(`clinic.reminders.kinds.${kind}`)}</option>
+                                  ))}
+                                </select>
+                              </label>
+                              <label>
+                                <span>{t('clinic.reminders.message')}</span>
+                                <input value={followForm.message}
+                                  onChange={(e) => setFollowForm({ ...followForm, message: e.target.value })} />
+                              </label>
+                            </div>
+                            <div className="clinic-form__actions">
+                              <button type="submit" className="clinic-btn" disabled={savingEncounter}>
+                                {t('clinic.reminders.schedule')}
+                              </button>
+                            </div>
+                          </form>
+                        </div>
                 {chartPatient && visitRx.length > 0 ? (
                   <div className="clinic-print-sheet" aria-hidden="true">
                     <h2>{clinic.name}</h2>
@@ -1999,6 +2114,46 @@ export default function ClinicWorkspacePage() {
 
         {tab === 'appointments' && (
           <section aria-label={t('clinic.tabs.appointments')}>
+            <div className="clinic-panel">
+              <h3>{t('clinic.reminders.dueTitle')}</h3>
+              {reminderError ? <p className="clinic-alert" role="alert">{reminderError}</p> : null}
+              {dueReminders === null ? (
+                <p className="clinic-muted">{t('clinic.loading')}</p>
+              ) : dueReminders.length === 0 ? (
+                <p className="clinic-empty">{t('clinic.reminders.dueEmpty')}</p>
+              ) : (
+                <ul className="clinic-rows">
+                  {dueReminders.map((reminder) => (
+                    <li key={reminder.id} className="clinic-row">
+                      <span className="clinic-row__main">
+                        <strong>{reminder.patientName || reminder.patientCode}</strong>
+                        <span className="clinic-muted">
+                          {reminder.dueDate} · {reminder.phone || ''}
+                          {reminder.message ? ` · ${reminder.message}` : ''}
+                        </span>
+                      </span>
+                      <span className="clinic-chip">{t(`clinic.reminders.kinds.${reminder.kind}`)}</span>
+                      {reminder.phone ? (
+                        <a
+                          className="clinic-btn clinic-btn--primary"
+                          href={`https://wa.me/${reminder.phone.replace(/\D/g, '')}${reminder.message ? `?text=${encodeURIComponent(reminder.message)}` : ''}`}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          {t('clinic.reminders.whatsapp')}
+                        </a>
+                      ) : null}
+                      <button type="button" className="clinic-btn" onClick={() => doReminderAction(reminder, 'sent')}>
+                        {t('clinic.reminders.markSent')}
+                      </button>
+                      <button type="button" className="clinic-btn clinic-btn--quiet" onClick={() => doReminderAction(reminder, 'done')}>
+                        {t('clinic.reminders.markDone')}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
             {apptError ? <p className="clinic-alert" role="alert">{apptError}</p> : null}
             <div className="clinic-actions">
               <label>
