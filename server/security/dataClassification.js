@@ -741,6 +741,7 @@ const OVERRIDES = {
   'public.clinic_patients.date_of_birth': ['S3', 'plaintext-justified', 'Structured birth date needed for age-based care and dosing; no free text. Named S3 personal, retained plaintext by design for clinical safety queries.'],
   'public.clinic_patients.age_years': ['O1', 'plaintext-justified', 'Approximate age in years recorded when the birth date is unknown; needed for age-based care.'],
   'public.clinic_patients.blood_type': ['O1', 'plaintext-justified', 'Closed blood-type enum, check-constrained; needed for transfusion safety.'],
+  'public.clinic_patients.merged_into_patient_id': ['O1', 'plaintext-justified', 'Surviving chart id recorded when a duplicate chart is merged into it; an internal record pointer with no patient content.'],
   'public.clinic_daily_counters.counter_date': ['O1', 'plaintext-justified', 'Clinic local calendar date for the daily queue counter.'],
   'public.clinic_daily_counters.last_token': ['O1', 'plaintext-justified', 'Last queue token issued that day; aggregate counter, not user content.'],
   'public.clinic_visits.visit_date': ['O1', 'plaintext-justified', 'Clinic local visit date needed for the daily queue and visit history.'],

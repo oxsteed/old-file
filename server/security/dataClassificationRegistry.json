@@ -10,16 +10,16 @@
   ],
   "summary": {
    "tables": 1753,
-   "columns": 21244,
+   "columns": 21245,
    "jsonbColumns": 554,
    "byClass": {
-    "O1": 15203,
+    "O1": 15204,
     "S1": 340,
     "S3": 4513,
     "S2": 1188
    },
    "byProtection": {
-    "plaintext-justified": 15206,
+    "plaintext-justified": 15207,
     "encrypted": 144,
     "plaintext-debt": 5613,
     "hashed": 278,
@@ -30176,6 +30176,11 @@
     "S2",
     "encrypted",
     "v2 envelope (purpose contact): patient names, phones, address, emergency contact JSON; no plaintext copy exists."
+   ],
+   "merged_into_patient_id": [
+    "O1",
+    "plaintext-justified",
+    "Surviving chart id recorded when a duplicate chart is merged into it; an internal record pointer with no patient content."
    ],
    "patient_code": [
     "O1",
