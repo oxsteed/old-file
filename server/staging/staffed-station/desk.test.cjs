@@ -1,0 +1,322 @@
+'use strict';
+
+const {test,after}=require('node:test');
+const assert=require('node:assert/strict');
+const {randomUUID:id}=require('node:crypto');
+const {Pool}=require('pg');
+const {record}=require('./desk');
+const socket=process.env.STATION_TEST_SOCKET;
+assert.ok(process.env.NODE_ENV==='test' && /^\/tmp\/oxsteed-staffed\.[a-zA-Z0-9]{8}$/.test(socket));
+const pool=new Pool({host:socket,user:'synthetic',port:5432,database:'staffed_station_test',
+  max:8,statement_timeout:5000,connectionTimeoutMillis:5000});
+after(()=>pool.end());
+
+// Keep normal auth and platform bootstrap outside this fixture. The two
+// restaurant scope/permission readers themselves are unmodified.
+function inject(path,value) {
+  const filename=require.resolve(path);
+  require.cache[filename]={id:filename,filename,loaded:true,exports:value};
+}
+inject('../../db',{query(){throw Error('unexpected shared pool')}});
+inject('../../utils/logger',{});
+inject('../../middleware/errorHandler',{AppError:Error});
+const sql=(s,p)=>pool.query(s,p);
+const span="tstzrange(now()-interval '10 minutes',now()+interval '2 hours','[)')";
+const range="tstzrange(now()-interval '1 minute',now()+interval '1 hour','[)')";
+const command=(action,previousId=null,fields={})=>({action,previousId,requestId:id(),...fields});
+const act=(actor,c)=>record(pool,actor,c);
+const reject=(promise,code='scope')=>assert.rejects(promise,err=>err.code===code);
+let counter=0;
+async function fixture(){
+  const n=++counter*100;
+  const [owner,facility,station,town,operator,link,binding,tenant,client,custody]=Array.from({length:10},()=>id());
+  const business=n,restaurant=n+1,location=n+2,device=n+3,app=n+4,training=n+5;
+  const db=await pool.connect();
+  try {
+    const q=(s,...p)=>db.query(s,p);
+    await q('BEGIN');
+    await q('INSERT INTO users(id) VALUES ($1)',owner);
+    await q('INSERT INTO businesses(id,user_id) VALUES($1,$2)',business,owner);
+    await q("INSERT INTO le_towns VALUES($1,'HT','active')",town);
+    await q("INSERT INTO le_operators VALUES($1,$2,$3,'active','verified',NULL)",operator,town,owner);
+    await q("INSERT INTO le_facilities VALUES($1,$2,$3,'service_center','open')",facility,town,operator);
+    await q("INSERT INTO credit_stations VALUES($1,'HT',$2,'active')",station,owner);
+    await q("INSERT INTO food_restaurants VALUES($1,$2,'active')",restaurant,business);
+    await q("INSERT INTO restaurant_locations VALUES($1,$2,'HT','active')",location,restaurant);
+    await q('INSERT INTO restaurant_training_modules VALUES($1,$2)',training,restaurant);
+    await q("INSERT INTO restaurant_devices VALUES($1,$2,$3,$4,'pos','app_device','active')",device,restaurant,location,app);
+    await q("INSERT INTO restaurant_app_devices VALUES($1,$2,$3,'pos','paired',now()+interval '2 hours')",app,restaurant,location);
+    await q("INSERT INTO warehouses VALUES($1,'HT',true)",n);
+    await q("INSERT INTO wms_tenants VALUES($1,$2,true)",tenant,business);
+    await q("INSERT INTO wms_clients VALUES($1,$2,true)",client,tenant);
+    await q("INSERT INTO wms_custodies VALUES($1,$2,$3,$4,true)",custody,tenant,client,n);
+    await q('INSERT INTO staffed_station.links VALUES($1,$2,$3,$4,$5,$6,$7,'+span+')',
+      link,facility,business,owner,station,location,training);
+    await q('INSERT INTO staffed_station.bindings VALUES($1,$2,$3,$4,'+span+')',binding,link,device,app);
+    async function worker(num,lead,role,copy){
+      const who=id(),duty=id(),k=n+num,manager=n+lead;
+      await q('INSERT INTO users(id) VALUES($1)',who);
+      await q("INSERT INTO business_members VALUES($1,$2,$3,$4,$5,'active',1)",k,business,who,owner,role);
+      await q("INSERT INTO restaurant_location_memberships VALUES($1,$2,$3,$1,'active')",k,restaurant,location);
+      await q("INSERT INTO business_time_entries VALUES($1,$2,$3,$4,now())",k,business,who,location);
+      await q("INSERT INTO restaurant_shift_ledger_events VALUES(DEFAULT,$1,$2,$3,$4,$5,'clock_in',now())",
+        business,restaurant,location,who,k);
+      await q("INSERT INTO restaurant_training_assignments VALUES($1,$2,$3,$4,'completed')",k,training,who,restaurant);
+      await q('INSERT INTO restaurant_training_completions VALUES($1,$1,true,1,now(),NULL)',k);
+      await q('INSERT INTO staffed_station.duties VALUES($1,$2,$3,$4,1,$4,$5,$4,$6,$4,$7,$8,'+range+')',
+        duty,link,binding,k,who,manager,num===lead,copy);
+      return {authenticated:true,impersonated:false,userId:who,businessId:business,linkId:link,
+        dutyId:duty,bindingId:binding,deviceId:String(device),sourceDeviceId:String(app)};
+    }
+    const lead=await worker(10,10,'manager',true);
+    const next=await worker(11,11,'manager',true);
+    const clerk=await worker(12,10,'representative',true);
+    const kitchen=await worker(13,10,'employee',false);
+    const helper=await worker(14,10,'representative',false);
+    await q('INSERT INTO food_orders VALUES($1,$2,$3)',n,restaurant,location);
+    await q('INSERT INTO restaurant_pos_receipt_events VALUES($1,$2,$3,$1)',n,restaurant,location);
+    await q("INSERT INTO restaurant_printer_jobs VALUES($1,$2,$3,$1,'receipt','failed')",n,restaurant,location);
+    await q("INSERT INTO logistics_shipments SELECT gen_random_uuid(),NULL,$1,'at_dest_station',NULL FROM generate_series(1,3)",station);
+    await q("INSERT INTO credit_station_transactions VALUES(gen_random_uuid(),$1,'cash_out','flagged')",station);
+    await q('COMMIT');
+    return {n,lead,next,clerk,kitchen,helper,link,owner,station,custody,device,app,location,facility,operator,binding};
+  } catch(err){await db.query('ROLLBACK');throw err;}
+  finally{db.release();}
+}
+
+async function opened(){
+  const f=await fixture(),c=command('open');
+  await act(f.lead,c);
+  return {...f,prev:c.requestId};
+}
+const copy=(f,prev=f.prev)=>command('reprint_request',prev,{failedJobId:String(f.n),receiptId:String(f.n)});
+async function observations(request){
+  return (await sql('SELECT kind,source_id FROM staffed_station.observations WHERE request_id=$1 ORDER BY source_id',[request])).rows;
+}
+const count=async link=>Number((await sql('SELECT count(*) FROM staffed_station.events WHERE link_id=$1',[link])).rows[0].count);
+
+test('S01: attach a warehouse without changing facility, legal entity or custody',async()=>{
+  const f=await opened(),g=await fixture();
+  const attach=(site,source,period=range)=>sql('INSERT INTO staffed_station.warehouse_links VALUES($1,$2,$3,$4,'+period+')',
+    [id(),site.link,source.custody,source.n]);
+  await assert.rejects(attach(f,g),/invalid warehouse link/);
+  await assert.rejects(attach(f,f,"tstzrange(now(),now()+interval '1 day')"),/invalid warehouse link/);
+  const results=await Promise.allSettled([attach(f,f),attach(f,f)]);
+  assert.equal(results.filter(r=>r.status==='fulfilled').length,1);
+  assert.equal(results.find(r=>r.status==='rejected').reason.code,'23P01');
+  const {rows:[row]}=await sql('SELECT l.facility_id,l.business_id,w.custody_id FROM staffed_station.links l JOIN staffed_station.warehouse_links w ON w.link_id=l.id WHERE l.id=$1',[f.link]);
+  assert.deepEqual(row,{facility_id:f.facility,business_id:f.n,custody_id:f.custody});
+  assert.equal(await count(f.link),1);
+});
+
+test('S01: strict owner/location binding, no overlaps, exact adjacent intervals retained',async()=>{
+  const a=await fixture(),b=await fixture();
+  const version=(station,location,effective)=>sql(`INSERT INTO staffed_station.links
+    SELECT $2,facility_id,business_id,owner_id,$3,$4,training_module_id,${effective}
+    FROM staffed_station.links WHERE id=$1`,[a.link,id(),station,location]);
+  const adjacent="tstzrange(upper(effective),upper(effective)+interval '1 day')";
+  await assert.rejects(version(b.station,a.location,adjacent),/invalid facility/);
+  await assert.rejects(version(a.station,b.location,adjacent),/invalid location/);
+  await reject(version(a.station,a.location,'effective'),'23P01');
+  await version(a.station,a.location,adjacent);
+  await assert.rejects(sql('UPDATE staffed_station.links SET facility_id=facility_id'),/immutable/);
+});
+
+test('S03: a named trained worker is limited to their own active assignment and POS',async()=>{
+  const a=await opened(),b=await fixture(),start=command('guest_start',a.prev);
+  for(const patch of [{impersonated:true},{authenticated:false},{userId:a.owner},{businessId:b.n},
+    {deviceId:b.lead.deviceId},{sourceDeviceId:b.lead.sourceDeviceId},{bindingId:b.binding},
+    {linkId:b.link},{dutyId:b.lead.dutyId}]) await reject(act({...a.clerk,...patch},start));
+  await reject(act(a.kitchen,start));
+  await reject(act(a.clerk,command('close',a.prev)));
+  await reject(act(a.helper,copy(a)));
+  await reject(act(a.lead,command('cash_out',a.prev)),'input');
+  await reject(act(a.lead,command('release_parcel',a.prev)),'input');
+  await act(a.clerk,start);
+  assert.equal(await count(a.link),2);
+});
+
+test('S03: live location override and fresh Business Hub denial narrow POS authority',async()=>{
+  const a=await opened(),c=command('guest_start',a.prev);
+  await sql("UPDATE restaurant_location_memberships SET role_override='employee' WHERE id=$1",[a.n+12]);
+  await reject(act(a.clerk,c));
+  await sql('UPDATE restaurant_location_memberships SET role_override=NULL WHERE id=$1',[a.n+12]);
+  await sql("INSERT INTO membership_permission_overrides VALUES($1,2,'deny',NULL)",[a.n+12]);
+  await reject(act(a.clerk,c));
+  assert.equal(await count(a.link),1);
+});
+
+for (const [reason,stmt,key] of [
+  ['revoked membership',"UPDATE business_members SET status='revoked' WHERE id=$1",'member'],
+  ['changed membership version','UPDATE business_members SET permission_version=2 WHERE id=$1','member'],
+  ['expired access','UPDATE business_members SET access_valid_until=now() WHERE id=$1','member'],
+  ['expired membership','UPDATE business_members SET expires_at=now() WHERE id=$1','member'],
+  ['store transfer',"UPDATE restaurant_location_memberships SET status='revoked' WHERE id=$1",'member'],
+  ['inactive employee','UPDATE users SET is_active=false WHERE id=$1','actor'],
+  ['on break',`UPDATE business_time_entries SET breaks='[{"started_at":"now","ended_at":null}]' WHERE id=$1`,'member'],
+  ['time entry closed','UPDATE business_time_entries SET clock_out_at=now() WHERE id=$1','member'],
+  ['clock evidence missing','DELETE FROM restaurant_shift_ledger_events WHERE time_entry_id=$1','member'],
+  ['training expired','UPDATE restaurant_training_completions SET expires_at=now() WHERE id=$1','member'],
+  ['training replaced','UPDATE restaurant_training_modules SET current_version=2 WHERE id=$1','module'],
+  ['lead off duty','UPDATE business_time_entries SET voided_at=now() WHERE id=$1','supervisor'],
+  ['facility emergency','UPDATE le_facilities SET emergency_mode=true WHERE id=$1','facility'],
+  ['operator credential expired','UPDATE le_operators SET credential_expires_at=now() WHERE id=$1','operator'],
+  ['station suspended',"UPDATE credit_stations SET status='suspended' WHERE id=$1",'station'],
+  ['role grant withdrawn','INSERT INTO staffed_station.revocations(duty_id) VALUES($1)','duty'],
+  ['device revoked','INSERT INTO staffed_station.revocations(binding_id) VALUES($1)','binding'],
+  ['device disabled',"UPDATE restaurant_devices SET status='disabled' WHERE id=$1",'device'],
+  ['device no longer paired',"UPDATE restaurant_app_devices SET status='disabled' WHERE id=$1",'app'],
+  ['device lease expired','UPDATE restaurant_app_devices SET device_token_expires_at=now() WHERE id=$1','app'],
+]) test('S03/S06: deny active desk after '+reason,async()=>{
+  const f=await opened();
+  const keys={...f,member:f.n+12,module:f.n+5,actor:f.clerk.userId,supervisor:f.n+10,duty:f.clerk.dutyId};
+  await sql(stmt,[keys[key]]);
+  await reject(act(f.clerk,command('guest_start',f.prev)));
+  assert.equal(await count(f.link),1);
+});
+
+test('S05: another lead accepts three exact parcel references and one open cash exception',async()=>{
+  const f=await opened();
+  const offer=command('offer',f.prev,{nextDutyId:f.next.dutyId});
+  await reject(act(f.lead,command('offer',f.prev,{nextDutyId:f.lead.dutyId})));
+  await act(f.lead,offer);
+  const accept=command('accept',offer.requestId);
+  await reject(act(f.lead,accept),'sequence');
+  await reject(act(f.clerk,command('guest_start',offer.requestId)),'sequence');
+  await act(f.next,accept);
+  await reject(act(f.clerk,command('guest_start',accept.requestId)));
+  await reject(act(f.lead,command('close',accept.requestId)));
+  const close=command('close',accept.requestId);
+  await act(f.next,close);
+  const opening=await observations(f.prev);
+  assert.deepEqual(opening.map(r=>r.kind).sort(),['flagged_cash_out','parcel','parcel','parcel']);
+  for (const c of [offer,accept,close]) assert.deepEqual(await observations(c.requestId),opening);
+  await reject(act(f.next,command('open',close.requestId)),'sequence');
+  assert.equal((await sql('SELECT status FROM credit_station_transactions WHERE station_id=$1',[f.station])).rows[0].status,'flagged');
+  await assert.rejects(sql('DELETE FROM staffed_station.observations WHERE request_id=$1',[close.requestId]),/immutable/);
+  await assert.rejects(sql('UPDATE staffed_station.events SET phase=phase'),/immutable/);
+});
+
+test('S05: a changed set blocks acceptance even at equal counts, then requires a new offer',async()=>{
+  const f=await opened();
+  const send=prev=>command('offer',prev,{nextDutyId:f.next.dutyId});
+  const first=send(f.prev);
+  await act(f.lead,first);
+  await sql('UPDATE logistics_shipments SET id=gen_random_uuid() WHERE dest_station_id=$1',[f.station]);
+  await reject(act(f.next,command('accept',first.requestId)),'inventory_changed');
+  const withdraw=command('withdraw',first.requestId);
+  await act(f.lead,withdraw);
+  const second=send(withdraw.requestId);
+  await act(f.lead,second);
+  await act(f.next,command('accept',second.requestId));
+  assert.equal(await count(f.link),5);
+});
+
+test('S05: concurrent open, accept and close have one winner at each revision',async()=>{
+  const f=await fixture();
+  async function race(who,kind,previous){
+    const result=await Promise.allSettled([act(who,command(kind,previous)),act(who,command(kind,previous))]);
+    assert.equal(result.filter(x=>x.status==='fulfilled').length,1);
+    assert.equal(result.find(x=>x.status==='rejected').reason.code,'stale');
+    return result.find(x=>x.status==='fulfilled').value.recorded;
+  }
+  const prev=await race(f.lead,'open',null);
+  const offer=command('offer',prev,{nextDutyId:f.next.dutyId});
+  await act(f.lead,offer);
+  const accepted=await race(f.next,'accept',offer.requestId);
+  await race(f.next,'close',accepted);
+  assert.equal(await count(f.link),4);
+});
+
+test('S06: no guest payload or print while private, stale guest reset cannot clear next guest',async()=>{
+  const f=await opened();
+  const first=command('guest_start',f.prev);
+  await reject(act(f.clerk,{...first,guestName:'private'}),'input');
+  await act(f.clerk,first);
+  const reset=command('guest_reset',first.requestId);
+  await reject(act(f.helper,reset),'sequence');
+  await reject(act(f.clerk,copy(f,first.requestId)),'sequence');
+  await reject(act(f.lead,command('close',first.requestId)),'sequence');
+  await act(f.clerk,reset);
+  const second=command('guest_start',reset.requestId);
+  await act(f.helper,second);
+  await reject(act(f.clerk,command('guest_reset',first.requestId)),'stale');
+  assert.deepEqual(await act(f.clerk,reset),{recorded:reset.requestId,replay:true});
+  assert.equal(await count(f.link),4);
+  await act(f.lead,command('guest_reset',second.requestId));
+});
+
+test('S06: failed-job retry audits the original scoped receipt once without an external send',async()=>{
+  const f=await opened(),other=await fixture(),c=copy(f);
+  await reject(act(f.clerk,copy(other,f.prev)),'receipt');
+  await reject(act(f.clerk,{...c,receiptId:String(other.n)}),'receipt');
+  const results=await Promise.all([act(f.clerk,c),act(f.clerk,c)]);
+  assert.deepEqual(results.map(x=>x.replay).sort(),[false,true]);
+  await reject(act(f.clerk,{...c,action:'guest_start'}),'input');
+  await reject(act(f.clerk,{...c,failedJobId:String(other.n)}),'conflict');
+  await reject(act(f.clerk,copy(f,c.requestId)),'23505');
+  const {rows:[audit]}=await sql('SELECT receipt_id,failed_job_id,duty_id FROM staffed_station.events WHERE request_id=$1',[c.requestId]);
+  assert.deepEqual(audit,{receipt_id:String(f.n),failed_job_id:String(f.n),duty_id:f.clerk.dutyId});
+  assert.equal((await sql('SELECT status FROM restaurant_printer_jobs WHERE id=$1',[f.n])).rows[0].status,'failed');
+  await sql('INSERT INTO staffed_station.revocations(binding_id) VALUES($1)',[f.binding]);
+  await reject(act(f.clerk,c));
+});
+
+test('S06: printed or ambiguous receipt is ineligible',async()=>{
+  const f=await opened();
+  await sql("UPDATE restaurant_printer_jobs SET status='printed' WHERE id=$1",[f.n]);
+  await reject(act(f.clerk,copy(f)),'receipt');
+  await sql("UPDATE restaurant_printer_jobs SET status='failed' WHERE id=$1",[f.n]);
+  await sql('INSERT INTO restaurant_pos_receipt_events SELECT $1+50,restaurant_id,location_id,food_order_id FROM restaurant_pos_receipt_events WHERE id=$1',[f.n]);
+  await reject(act(f.clerk,copy(f)),'receipt');
+});
+
+test('S03: a command queued behind revocation rechecks after the lock, on distinct backend sessions',async()=>{
+  const f=await opened(),writer=await pool.connect(),reader=await pool.connect();
+  let attempt;
+  try{
+    assert.notEqual(writer.processID,reader.processID);
+    await writer.query('BEGIN');
+    await writer.query('INSERT INTO staffed_station.revocations(binding_id) VALUES($1)',[f.binding]);
+    const pinned={connect:async()=>({query:reader.query.bind(reader),release(){}})};
+    attempt=reject(record(pinned,f.clerk,copy(f)));
+    const start=Date.now();
+    let blocked=false;
+    while(!blocked && Date.now()-start<2000){
+      const {rows:[row]}=await pool.query('SELECT $1::int=ANY(pg_blocking_pids($2)) AS waiting',[writer.processID,reader.processID]);
+      blocked=row.waiting;
+      if(!blocked) await new Promise(resolve=>setTimeout(resolve,5));
+    }
+    assert.ok(blocked);
+    await writer.query('COMMIT');
+    await attempt;
+    assert.equal(await count(f.link),1);
+  } finally {
+    await writer.query('ROLLBACK');
+    if(attempt) await attempt;
+    writer.release(); reader.release();
+  }
+});
+
+test('S05: injected evidence failure rolls back opening and allows the same retry',async()=>{
+  const f=await fixture(),c=command('open');
+  await sql(`CREATE FUNCTION fail_snapshot() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN RAISE EXCEPTION 'fixture rollback'; END $$;
+    CREATE TRIGGER fail_snapshot BEFORE INSERT ON staffed_station.observations
+      FOR EACH ROW EXECUTE FUNCTION fail_snapshot()`);
+  try {
+    await assert.rejects(act(f.lead,c),/fixture rollback/);
+    assert.equal(await count(f.link),0);
+  } finally {await sql('DROP TRIGGER fail_snapshot ON staffed_station.observations');}
+  await act(f.lead,c);
+  assert.equal((await observations(c.requestId)).length,4);
+});
+
+test('No staged data access for an unrelated PostgreSQL role',async()=>{
+  const db=await pool.connect();
+  try{
+    await db.query('SET ROLE fixture_bystander');
+    await reject(db.query('SELECT * FROM staffed_station.events'),'42501');
+    await reject(db.query('INSERT INTO staffed_station.revocations(binding_id) VALUES(gen_random_uuid())'),'42501');
+  } finally{await db.query('RESET ROLE');db.release();}
+});
