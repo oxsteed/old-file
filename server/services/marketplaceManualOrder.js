@@ -11,6 +11,7 @@
 // (hashes only) stop the same proof backing two orders.
 
 const crypto = require('crypto');
+const marketplaceShippingPaths = require('../security/marketplaceOrderShippingPaths');
 const { AppError } = require('../middleware/errorHandler');
 const {
   planSuborders, createSubordersInTransaction, suborderIdForSeller,
@@ -52,6 +53,7 @@ async function createManualOrderInTransaction(client, {
   await assertManualProofNotDuplicate(client, {
     ...fingerprints, excludePaymentRequestId: paymentRequest.id,
   });
+  const shippingPathKeys = marketplaceShippingPaths.prepareWriter();
   const fulfillment = priced.fulfillment || { method: 'shipping', shippingAddress: {} };
   const pickupCode = fulfillment.method === 'pickup'
     ? String(crypto.randomInt(100000, 1000000)) : null;
@@ -68,6 +70,7 @@ async function createManualOrderInTransaction(client, {
       JSON.stringify(fulfillment.shippingAddress || {}), fulfillment.method,
       pickupCode, fulfillment.pickupWindowStart || null,
       fulfillment.pickupWindowEnd || null]);
+  await marketplaceShippingPaths.insertAfterOrder(client, order.id, userId, shippingPathKeys);
   const plan = planSuborders({
     lines: priced.lines,
     subtotalCents: priced.subtotalCents, taxCents: priced.taxCents,
