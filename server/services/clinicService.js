@@ -485,11 +485,64 @@ function validatePatientInput(input) {
   };
 }
 
+// Demographics are patient-linked sensitive information, even when closed
+// enums or numeric. Existing contact envelope serves authorized front-desk
+// intake/age projection. Blood type stays with the clinical-only profile.
+const CONTACT_DEMOGRAPHICS=Object.freeze(['sex','dateOfBirth','ageYears']);
+function contactPayload(v) {
+  return {...v.identity,sex:v.sex,dateOfBirth:v.dateOfBirth,ageYears:v.ageYears};
+}
+function clinicalPayload(v) {
+  return {...v.clinicalProfile,bloodType:v.bloodType};
+}
+function legacyContactDemographics(row) {
+  return {sex:row.sex,dateOfBirth:row.date_of_birth instanceof Date
+    ? row.date_of_birth.toISOString().slice(0,10):row.date_of_birth,ageYears:row.age_years};
+}
+function legacyContactPresent(row) {
+  const old=legacyContactDemographics(row);
+  return (old.sex!==null&&old.sex!==undefined&&old.sex!=='unknown')
+    || old.dateOfBirth!=null || old.ageYears!=null;
+}
+function legacyDemographicsPresent(row) {
+  return legacyContactPresent(row)||row.blood_type!=null;
+}
+function requireMigratedDemographics(row) {
+  if(legacyDemographicsPresent(row))throw new ClinicError(409,'Legacy demographics require authenticated migration before editing');
+}
+function demographicEvidenceError() {return new ClinicError(503,'Clinic record temporarily unavailable');}
+function readContactDemographics(row,identity) {
+  if(!identity||typeof identity!=='object'||Array.isArray(identity))throw demographicEvidenceError();
+  const embedded=CONTACT_DEMOGRAPHICS.filter(k=>Object.hasOwn(identity,k));
+  if(embedded.length && (embedded.length!==CONTACT_DEMOGRAPHICS.length||legacyContactPresent(row)))throw demographicEvidenceError();
+  const value=embedded.length?Object.fromEntries(CONTACT_DEMOGRAPHICS.map(k=>[k,identity[k]])):legacyContactDemographics(row);
+  const sex=value.sex??'unknown',dob=value.dateOfBirth??null,age=value.ageYears??null;
+  if(!['female','male','other','unknown'].includes(sex)|| (age!==null&&(!Number.isInteger(age)||age<0||age>130)))throw demographicEvidenceError();
+  if(dob!==null){
+    if(typeof dob!=='string')throw demographicEvidenceError();
+    try{assertDateString(dob,'dateOfBirth');}catch(_){throw demographicEvidenceError();}
+    if(dob>new Date().toISOString().slice(0,10))throw demographicEvidenceError();
+  }
+  // New envelopes include the full typed tuple, never undefined/null sex or
+  // omitted data. Legacy null/unknown values are accepted read-only.
+  if(embedded.length&&(value.sex!==sex||value.dateOfBirth!==dob||value.ageYears!==age))throw demographicEvidenceError();
+  return {sex,dateOfBirth:dob,ageYears:age};
+}
+function readClinicalBloodType(row,profile) {
+  if(!profile||typeof profile!=='object'||Array.isArray(profile))throw demographicEvidenceError();
+  const embedded=Object.hasOwn(profile,'bloodType');
+  if(embedded&&row.blood_type!=null)throw demographicEvidenceError();
+  const value=embedded?profile.bloodType:row.blood_type??null;
+  if(value!==null&&!['A+','A-','B+','B-','AB+','AB-','O+','O-','unknown'].includes(value))throw demographicEvidenceError();
+  return value;
+}
+
 function patientView(row, includeClinical = true) {
   const identity = decJson(row.identity_encrypted, 'contact',
-    'clinic_patients', 'identity_encrypted', row.id) || {};
+    'clinic_patients', 'identity_encrypted', row.id) ?? {};
   const clinical = includeClinical ? (decJson(row.clinical_profile_encrypted, 'identity',
-    'clinic_patients', 'clinical_profile_encrypted', row.id) || {}) : {};
+    'clinic_patients', 'clinical_profile_encrypted', row.id) ?? {}) : {};
+  const demographics=readContactDemographics(row,identity);
   return {
     id: row.id,
     clinicId: row.clinic_id,
@@ -505,11 +558,8 @@ function patientView(row, includeClinical = true) {
     chronicConditions: clinical.chronicConditions || null,
     notes: clinical.notes || null,
     mergedIntoPatientId: row.merged_into_patient_id || null,
-    sex: row.sex,
-    dateOfBirth: row.date_of_birth instanceof Date
-      ? row.date_of_birth.toISOString().slice(0, 10) : row.date_of_birth,
-    ageYears: row.age_years,
-    bloodType: row.blood_type,
+    ...demographics,
+    bloodType: includeClinical ? readClinicalBloodType(row,clinical) : null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -543,9 +593,9 @@ async function registerPatient(clinicId, actorUserId, input) {
     // it (AAD) before the insert.
     const { rows: idRows } = await client.query('SELECT gen_random_uuid() AS id');
     const patientId = idRows[0].id;
-    const identityEncrypted = encJson(v.identity, 'contact',
+    const identityEncrypted = encJson(contactPayload(v), 'contact',
       'clinic_patients', 'identity_encrypted', patientId);
-    const clinicalEncrypted = encJson(v.clinicalProfile, 'identity',
+    const clinicalEncrypted = encJson(clinicalPayload(v), 'identity',
       'clinic_patients', 'clinical_profile_encrypted', patientId);
     const phoneIndex = v.identity.phone
       ? blindIndex('contact-phone', 'phone', v.identity.phone) : null;
@@ -557,7 +607,7 @@ async function registerPatient(clinicId, actorUserId, input) {
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
        RETURNING *`,
       [patientId, clinicId, patientCode, identityEncrypted, phoneIndex,
-        clinicalEncrypted, v.sex, v.dateOfBirth, v.ageYears, v.bloodType,
+        clinicalEncrypted, 'unknown', null, null, null,
         actorUserId]
     );
     await writeAccess(client,clinicId,patientId,actorUserId,activeMembership.role,
@@ -619,9 +669,10 @@ async function updatePatient(clinicId, actorUserId, patientId, input) {
     );
     const row = rows[0];
     if (!row) throw new ClinicError(404, 'Patient not found');
+    requireMigratedDemographics(row);
     if (touchesProfile) {
       const stored = decJson(row.clinical_profile_encrypted, 'identity', 'clinic_patients', 'clinical_profile_encrypted', row.id);
-      if (Object.keys(stored || {}).some(key => !PROFILE_FIELDS.includes(key))) {
+      if (Object.keys(stored || {}).some(key => !PROFILE_FIELDS.includes(key) && key!=='bloodType')) {
         throw new ClinicError(409, 'Unrecognized chart fields require clinician reconciliation');
       }
     }
@@ -646,9 +697,9 @@ async function updatePatient(clinicId, actorUserId, patientId, input) {
     if (input?.[key] !== undefined) merged[key] = input[key];
   }
   const v = validatePatientInput(merged);
-  const identityEncrypted = encJson(v.identity, 'contact',
+  const identityEncrypted = encJson(contactPayload(v), 'contact',
     'clinic_patients', 'identity_encrypted', patientId);
-  const clinicalEncrypted = touchesProfile ? encJson(v.clinicalProfile, 'identity',
+  const clinicalEncrypted = touchesProfile ? encJson(clinicalPayload(v), 'identity',
     'clinic_patients', 'clinical_profile_encrypted', patientId) : row.clinical_profile_encrypted;
   const phoneIndex = v.identity.phone
     ? blindIndex('contact-phone', 'phone', v.identity.phone) : null;
@@ -659,8 +710,8 @@ async function updatePatient(clinicId, actorUserId, patientId, input) {
             age_years = $6, blood_type = $7, updated_at = NOW()
       WHERE id = $8 AND clinic_id = $9
       RETURNING *`,
-    [identityEncrypted, clinicalEncrypted, phoneIndex, v.sex, v.dateOfBirth,
-      v.ageYears, v.bloodType, patientId, clinicId]
+    [identityEncrypted, clinicalEncrypted, phoneIndex, 'unknown', null,
+      null, null, patientId, clinicId]
   );
     await writeAccess(client, clinicId, patientId, actorUserId, currentRole.role, touchesProfile?'clinical_profile_update':'identity_update');
     const result=touchesProfile?patientView(updated[0]):lookupPatientView(updated[0]);
@@ -745,6 +796,7 @@ async function deletePatient(clinicId, actorUserId, patientId) {
     await lockActivePatient(client, clinicId, patientId);
     const { rows: chart } = await client.query(
       `SELECT * FROM clinic_patients WHERE id = $1 AND clinic_id = $2`, [patientId, clinicId]);
+    requireMigratedDemographics(chart[0]);
     const view = patientView(chart[0]);
     if (PROFILE_FIELDS.some(key => view[key]) || (view.bloodType && view.bloodType !== 'unknown')) {
       throw new ClinicError(409, 'This chart contains standing clinical information. Merge it into the surviving chart instead of deleting it.');
@@ -806,10 +858,11 @@ async function mergePatients(clinicId, actorUserId, sourcePatientId, targetPatie
       throw new ClinicError(409, 'A deleted or already-merged chart cannot take part in a merge');
     }
     for (const row of [source, target]) {
+      requireMigratedDemographics(row);
       const identity = decJson(row.identity_encrypted, 'contact', 'clinic_patients', 'identity_encrypted', row.id);
       const profile = decJson(row.clinical_profile_encrypted, 'identity', 'clinic_patients', 'clinical_profile_encrypted', row.id);
-      if (Object.keys(identity || {}).some(key => !IDENTITY_FIELDS.includes(key))
-          || Object.keys(profile || {}).some(key => !PROFILE_FIELDS.includes(key))) {
+      if (Object.keys(identity || {}).some(key => !IDENTITY_FIELDS.includes(key) && !CONTACT_DEMOGRAPHICS.includes(key))
+          || Object.keys(profile || {}).some(key => !PROFILE_FIELDS.includes(key) && key!=='bloodType')) {
         throw new ClinicError(409, 'Unrecognized chart fields require clinician reconciliation before merging');
       }
     }
@@ -821,14 +874,14 @@ async function mergePatients(clinicId, actorUserId, sourcePatientId, targetPatie
           WHERE merged_into_patient_id IN ($2, $3) AND clinic_id <> $1)) AS inconsistent_scope`,
       [clinicId, sourcePatientId, targetPatientId]);
     if (scope[0].inconsistent_scope) throw new ClinicError(409, 'Inconsistent chart history requires reconciliation');
-    const identity = encJson(v.identity, 'contact', 'clinic_patients', 'identity_encrypted', targetPatientId);
-    const profile = encJson(v.clinicalProfile, 'identity', 'clinic_patients', 'clinical_profile_encrypted', targetPatientId);
+    const identity = encJson(contactPayload(v), 'contact', 'clinic_patients', 'identity_encrypted', targetPatientId);
+    const profile = encJson(clinicalPayload(v), 'identity', 'clinic_patients', 'clinical_profile_encrypted', targetPatientId);
     const phoneIndex = v.identity.phone ? blindIndex('contact-phone', 'phone', v.identity.phone) : null;
     await client.query(
       `UPDATE clinic_patients SET identity_encrypted = $1, clinical_profile_encrypted = $2,
         phone_blind_index = $3, sex = $4, date_of_birth = $5, age_years = $6, blood_type = $7, updated_at = NOW()
         WHERE id = $8 AND clinic_id = $9`,
-      [identity, profile, phoneIndex, v.sex, v.dateOfBirth, v.ageYears, v.bloodType, targetPatientId, clinicId]);
+      [identity, profile, phoneIndex, 'unknown', null, null, null, targetPatientId, clinicId]);
     const moved = {};
     for (const table of PATIENT_HISTORY_TABLES) {
       const result = await client.query(
@@ -957,10 +1010,11 @@ async function listPatientAccessLog(clinicId, actorUserId, patientId) {
 // Non-front-desk operational lookup roles need a patient match, not the
 // patient's contact information, family contacts, demographics or chart.
 function patientMatch(row,frontDesk=false) {
-  const identity=decJson(row.identity_encrypted,'contact','clinic_patients','identity_encrypted',row.id)||{};
+  const identity=decJson(row.identity_encrypted,'contact','clinic_patients','identity_encrypted',row.id)??{};
+  if(!identity||typeof identity!=='object'||Array.isArray(identity))throw demographicEvidenceError();
   return {id:row.id,clinicId:row.clinic_id,patientCode:row.patient_code,
     firstName:identity.firstName||null,lastName:identity.lastName||null,mergedIntoPatientId:null,
-    ...(frontDesk?{phone:identity.phone||null,ageYears:row.age_years}: {})};
+    ...(frontDesk?{phone:identity.phone||null,ageYears:readContactDemographics(row,identity).ageYears}: {})};
 }
 function lookupForRole(row,role) {
   return patientMatch(row, FRONT_DESK_ROLES.includes(role));
@@ -974,7 +1028,7 @@ async function findPatientByPhone(clinicId,actorUserId,phoneInput) {
     const index=blindIndex('contact-phone','phone',phone);
     const full=FRONT_DESK_ROLES.includes(actor.role);
     const {rows}=await client.query(
-      `SELECT id,clinic_id,patient_code,identity_encrypted,created_at${full?',age_years':''} FROM clinic_patients
+      `SELECT id,clinic_id,patient_code,identity_encrypted,created_at${full?',sex,date_of_birth,age_years':''} FROM clinic_patients
         WHERE clinic_id=$1 AND phone_blind_index=$2 AND deleted_at IS NULL AND merged_into_patient_id IS NULL
         ORDER BY id FOR SHARE`,[clinicId,index]);
     await auditPatients(client,clinicId,actorUserId,actor,rows,'patient_phone_lookup');
@@ -990,7 +1044,7 @@ async function findPatientByCode(clinicId,actorUserId,code) {
   return withClinicTransaction(clinicId,actorUserId,CLINIC_ROLES,async(client,actor)=>{
     const full=FRONT_DESK_ROLES.includes(actor.role);
     const {rows}=await client.query(
-      `SELECT id,clinic_id,patient_code,identity_encrypted${full?',age_years':''} FROM clinic_patients
+      `SELECT id,clinic_id,patient_code,identity_encrypted${full?',sex,date_of_birth,age_years':''} FROM clinic_patients
         WHERE clinic_id=$1 AND patient_code=$2 AND deleted_at IS NULL AND merged_into_patient_id IS NULL FOR SHARE`,
       [clinicId,patientCode]);
     if(rows[0]) {
@@ -1027,7 +1081,7 @@ async function listPatients(clinicId,actorUserId,{limit=50,offset=0}={}) {
   return withClinicTransaction(clinicId,actorUserId,FRONT_DESK_ROLES,async(client,actor)=>{
     // Select a bounded page of IDs, then lock the page in stable id order.
     const {rows}=await client.query(
-      `SELECT id,clinic_id,patient_code,identity_encrypted,created_at,age_years FROM clinic_patients
+      `SELECT id,clinic_id,patient_code,identity_encrypted,created_at,sex,date_of_birth,age_years FROM clinic_patients
         WHERE id IN(SELECT id FROM clinic_patients WHERE clinic_id=$1 AND deleted_at IS NULL AND merged_into_patient_id IS NULL
           ORDER BY created_at DESC,id LIMIT $2 OFFSET $3)
           AND clinic_id=$1 AND deleted_at IS NULL AND merged_into_patient_id IS NULL

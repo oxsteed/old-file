@@ -124,19 +124,23 @@ describe('registerPatient', () => {
 
     const patient = await clinic.registerPatient(CLINIC_ID, USER_ID, {
       firstName: 'Marie', lastName: 'Jean', phone: '3456 7890',
-      allergies: 'Penicillin',
+      allergies: 'Penicillin', sex:'female', dateOfBirth:'2000-01-01',ageYears:25,bloodType:'O+',
     });
 
     expect(patient.patientCode).toBe('P-00007');
     expect(patient.firstName).toBe('Marie');
     expect(patient.phone).toBe('+50934567890');
     expect(patient.allergies).toBe('Penicillin');
+    expect(patient).toMatchObject({sex:'female',dateOfBirth:'2000-01-01',ageYears:25,bloodType:'O+'});
 
     const insert = mockClientQuery.mock.calls
       .find(([sql]) => sql.includes('INSERT INTO clinic_patients'));
     // Identity travels only inside the encrypted payload parameter.
     expect(insert[1][3]).toMatch(/^enc:/);
     expect(insert[1][4]).toBe('bi:contact-phone:+50934567890');
+    expect(JSON.parse(insert[1][3].slice(4))).toMatchObject({sex:'female',dateOfBirth:'2000-01-01',ageYears:25});
+    expect(JSON.parse(insert[1][5].slice(4))).toMatchObject({bloodType:'O+'});
+    expect(insert[1].slice(6,10)).toEqual(['unknown',null,null,null]);
     // No parameter carries the raw phone outside the ciphertext payload.
     expect(insert[1].filter((p) => p === '+50934567890')).toHaveLength(0);
   });

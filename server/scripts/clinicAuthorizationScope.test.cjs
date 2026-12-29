@@ -28,7 +28,7 @@ test('clinic facility, staff lock order and audited minimal disclosure',async t=
   const svc=require('../services/clinicService'),reminders=require('../services/clinicReminderService'),lab=require('../services/clinicLabService');
   const q=async(sql,params)=>(await pool.query(sql,params)).rows;
   await q('CREATE TABLE users(id uuid PRIMARY KEY,first_name text,last_name text)');
-  for(const f of fs.readdirSync(path.join(__dirname,'../migrations')).filter(n=>/^20261229.*_clinic_.*\.sql$/.test(n)&&!n.startsWith('20261229124600_')).sort()){
+  for(const f of fs.readdirSync(path.join(__dirname,'../migrations')).filter(n=>/^20261229.*_clinic_.*\.sql$/.test(n)&&!n.startsWith('20261229124600_')&&!n.startsWith('20261229124800_')).sort()){
     await q(fs.readFileSync(path.join(__dirname,'../migrations',f),'utf8'));
   }
   const [clinic,other,owner,clinical,front,cashier,bench,foreign]=Array.from({length:8},id);
@@ -47,6 +47,25 @@ test('clinic facility, staff lock order and audited minimal disclosure',async t=
   const testItem=await lab.createLabTest(clinic,bench,{name:'Synthetic assay'});
   const order=await lab.orderLab(clinic,clinical,visit.id,{labTestId:testItem.id});
   const order2=await lab.orderLab(clinic,clinical,visit2.id,{labTestId:testItem.id});
+  await t.test('demographics guard refuses legacy plaintext intact and enforces encrypted-only tuple',async()=>{
+    const guard=fs.readFileSync(path.join(__dirname,'../migrations/20261229124800_clinic_demographics_encryption_guard.sql'),'utf8');
+    // Deliberate synthetic pre-guard legacy values, never actual PHI.
+    await q("UPDATE clinic_patients SET sex='female',date_of_birth='2000-01-01',age_years=25,blood_type='O+' WHERE id=$1",[second.id]);
+    const before=(await q('SELECT sex,date_of_birth,age_years,blood_type FROM clinic_patients WHERE id=$1',[second.id]))[0];
+    await assert.rejects(q(guard),{code:'P0001'});
+    assert.deepEqual((await q('SELECT sex,date_of_birth,age_years,blood_type FROM clinic_patients WHERE id=$1',[second.id]))[0],before);
+    await q("UPDATE clinic_patients SET sex='unknown',date_of_birth=NULL,age_years=NULL,blood_type=NULL WHERE id=$1",[second.id]);
+    await q(guard);
+    const updated=await svc.updatePatient(clinic,clinical,second.id,{sex:'female',dateOfBirth:'2000-01-01',ageYears:25,bloodType:'O+'});
+    assert.equal(updated.bloodType,'O+');assert.equal(updated.dateOfBirth,'2000-01-01');
+    assert.deepEqual((await q('SELECT sex,date_of_birth,age_years,blood_type FROM clinic_patients WHERE id=$1',[second.id]))[0],{sex:'unknown',date_of_birth:null,age_years:null,blood_type:null});
+    for(const sql of ["sex='female'","date_of_birth='2000-01-01'","age_years=25","blood_type='O+'"])
+      await assert.rejects(q(`UPDATE clinic_patients SET ${sql} WHERE id=$1`,[second.id]),{code:'23514'});
+    const frontRead=await svc.getPatient(clinic,front,second.id);
+    assert.equal(frontRead.ageYears,25);assert.equal(frontRead.sex,'female');assert.ok(!('bloodType' in frontRead));
+    const minimal=await svc.findPatientByCode(clinic,cashier,second.patientCode);
+    for(const key of ['dateOfBirth','ageYears','sex','bloodType'])assert.ok(!(key in minimal),key);
+  });
   await t.test('additive encrypted-vitals guard refuses historical values and old writes without erasing evidence',async()=>{
     const guard=fs.readFileSync(path.join(__dirname,'../migrations/20261229124600_clinic_vitals_encryption_guard.sql'),'utf8');
     // Deliberate synthetic legacy row only. Never applied to an actual chart.

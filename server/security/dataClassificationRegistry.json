@@ -13,17 +13,17 @@
    "columns": 21558,
    "jsonbColumns": 554,
    "byClass": {
-    "O1": 15511,
+    "O1": 15508,
     "S1": 342,
-    "S3": 4511,
-    "S2": 1194
+    "S3": 4512,
+    "S2": 1196
    },
    "byProtection": {
-    "plaintext-justified": 15512,
+    "plaintext-justified": 15508,
     "encrypted": 149,
     "plaintext-debt": 5613,
     "hashed": 280,
-    "never-stored": 4
+    "never-stored": 8
    }
   }
  },
@@ -30138,14 +30138,14 @@
   },
   "public.clinic_patients": {
    "age_years": [
-    "O1",
-    "plaintext-justified",
-    "Approximate age in years recorded when the birth date is unknown; needed for age-based care."
+    "S3",
+    "never-stored",
+    "Patient-linked approximate age is in the row-bound contact envelope; validated CHECK (age_years IS NULL) prevents plaintext storage."
    ],
    "blood_type": [
-    "O1",
-    "plaintext-justified",
-    "Closed blood-type enum, check-constrained; needed for transfusion safety."
+    "S2",
+    "never-stored",
+    "Clinical blood type is in the row-bound clinical-only profile envelope; validated CHECK (blood_type IS NULL) prevents plaintext storage."
    ],
    "clinic_id": [
     "O1",
@@ -30155,7 +30155,7 @@
    "clinical_profile_encrypted": [
     "S2",
     "encrypted",
-    "v2 envelope (purpose identity): allergies, chronic conditions, standing notes JSON; no plaintext copy exists."
+    "v2 envelope (purpose identity): allergies, chronic conditions, standing notes and blood type JSON; legacy blood type column forced empty."
    ],
    "created_at": [
     "O1",
@@ -30169,8 +30169,8 @@
    ],
    "date_of_birth": [
     "S3",
-    "plaintext-justified",
-    "Structured birth date needed for age-based care and dosing; no free text. Named S3 personal, retained plaintext by design for clinical safety queries."
+    "never-stored",
+    "Birth date is in the row-bound contact envelope; validated CHECK (date_of_birth IS NULL) prevents plaintext storage."
    ],
    "deleted_at": [
     "O1",
@@ -30185,7 +30185,7 @@
    "identity_encrypted": [
     "S2",
     "encrypted",
-    "v2 envelope (purpose contact): patient names, phones, address, emergency contact JSON; no plaintext copy exists."
+    "v2 envelope (purpose contact): patient names, phones, address, emergency contact, DOB, age and sex JSON; legacy structured columns forced to empty sentinels."
    ],
    "merged_into_patient_id": [
     "O1",
@@ -30203,9 +30203,9 @@
     "HMAC blind index (contact-phone) of the patient primary phone for exact lookup; the number itself is never stored."
    ],
    "sex": [
-    "O1",
-    "plaintext-justified",
-    "Closed clinical sex enum, check-constrained; needed for care and reporting."
+    "S2",
+    "never-stored",
+    "Patient-linked sex is carried in the authorized contact envelope; validated CHECK (sex=unknown) forces legacy column to an empty sentinel."
    ],
    "updated_at": [
     "O1",

@@ -25,11 +25,11 @@ const enc = (object, purpose, column, rowId) => JSON.stringify({
   plaintext: JSON.stringify(object), aad: { purpose, table: 'clinic_patients', column, rowId }
 });
 function chart(id, clinical = {}, details = {}) {
-  return { id, clinic_id: C, sex: 'unknown', age_years: null, date_of_birth: null,
-    blood_type: null, identity_encrypted: enc({ firstName: 'Test', lastName: 'Patient' },
-      'contact', 'identity_encrypted', id),
-    clinical_profile_encrypted: enc(clinical, 'identity', 'clinical_profile_encrypted', id),
-    ...details };
+  const {sex='unknown',dateOfBirth=null,ageYears=null,bloodType=null,...legacy}=details;
+  return {id,clinic_id:C,sex:'unknown',age_years:null,date_of_birth:null,blood_type:null,
+    identity_encrypted:enc({firstName:'Test',lastName:'Patient',sex,dateOfBirth,ageYears},'contact','identity_encrypted',id),
+    clinical_profile_encrypted:enc({...clinical,bloodType},'identity','clinical_profile_encrypted',id),
+    ...legacy};
 }
 const matches = text => mockTx.mock.calls.filter(([sql]) => sql.includes(text));
 function configureMerge(source, target) {
@@ -47,7 +47,7 @@ beforeEach(() => {
 });
 test('merge reencrypts standing clinical profile with target AAD before moving all history', async () => {
   configureMerge(chart(S, { allergies: 'synthetic allergy', chronicConditions: 'synthetic condition' },
-    { blood_type: 'O+' }), chart(T, { notes: 'synthetic note' }));
+    { bloodType: 'O+', dateOfBirth:'2000-01-01', ageYears:25, sex:'female' }), chart(T, { notes: 'synthetic note' }));
   const result = await svc.mergePatients(C, U, S, T);
   expect(result.moved).toEqual({ visits: 1, appointments: 1, prescriptions: 1,
     dispenses: 1, lab_orders: 1, invoices: 1, reminders: 1 });
@@ -55,16 +55,18 @@ test('merge reencrypts standing clinical profile with target AAD before moving a
   const stored = JSON.parse(params[1]);
   expect(stored.aad.rowId).toBe(T);
   expect(JSON.parse(stored.plaintext)).toEqual({
-    allergies: 'synthetic allergy', chronicConditions: 'synthetic condition', notes: 'synthetic note',
+    allergies: 'synthetic allergy', chronicConditions: 'synthetic condition', notes: 'synthetic note', bloodType:'O+',
   });
-  expect(params[6]).toBe('O+');
+  const contact=JSON.parse(params[0]);expect(contact.aad.rowId).toBe(T);
+  expect(JSON.parse(contact.plaintext)).toMatchObject({sex:'female',dateOfBirth:'2000-01-01',ageYears:25});
+  expect(params.slice(3,7)).toEqual(['unknown',null,null,null]);
   expect(matches('INSERT INTO clinic_access_log')).toHaveLength(2);
   expect(matches('COMMIT')).toHaveLength(1);
 });
 test.each([
-  [chart(S, {}, { blood_type: 'A+' }), chart(T, {}, { blood_type: 'O+' }), 'bloodType'],
+  [chart(S, {}, { bloodType: 'A+' }), chart(T, {}, { bloodType: 'O+' }), 'bloodType'],
   [chart(S, { allergies: 'none' }), chart(T, { allergies: 'synthetic allergy' }), 'allergies'],
-  [chart(S, {}, { date_of_birth: '2000-01-01' }), chart(T, {}, { date_of_birth: '2001-01-01' }), 'dateOfBirth'],
+  [chart(S, {}, { dateOfBirth: '2000-01-01' }), chart(T, {}, { dateOfBirth: '2001-01-01' }), 'dateOfBirth'],
 ])('conflicting charts abort before mutation', async (source, target, key) => {
   configureMerge(source, target);
   await expect(svc.mergePatients(C, U, S, T)).rejects.toMatchObject({
@@ -73,6 +75,11 @@ test.each([
   });
   expect(matches('UPDATE clinic_')).toHaveLength(0);
   expect(matches('ROLLBACK')).toHaveLength(1);
+});
+test('legacy nonempty demographics refuse merge before touching source or target',async()=>{
+  configureMerge(chart(S,{}, {date_of_birth:'2000-01-01'}),chart(T));
+  await expect(svc.mergePatients(C,U,S,T)).rejects.toMatchObject({status:409});
+  expect(matches('UPDATE clinic_')).toHaveLength(0);expect(matches('ROLLBACK')).toHaveLength(1);
 });
 test('delete checks all patient history under the patient lock and refuses appointment-only chart', async () => {
   mockTx.mockImplementation(async (sql) => {
