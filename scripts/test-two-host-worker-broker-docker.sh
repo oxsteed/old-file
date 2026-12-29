@@ -32,7 +32,7 @@ done
 for n in "${created[@]}";do [[ "$("${D[@]}" inspect "$n" --format '{{len .HostConfig.PortBindings}}')" == 0 ]];done
 cp "$(dirname "$0")/two-host-worker-targets.py" "$(dirname "$0")/two-host-private-data-proxy.py" "$dir/"
 cat >"$dir/test.py" <<'PY'
-import importlib.util,json,os,pathlib,subprocess,sys,time
+import importlib.util,json,os,pathlib,subprocess,sys,time,threading,urllib.request
 p=pathlib.Path(__file__).with_name("two-host-private-data-proxy.py")
 s=importlib.util.spec_from_file_location("proxy",p);m=importlib.util.module_from_spec(s);s.loader.exec_module(m)
 one,two,other,net=sys.argv[1:]
@@ -56,6 +56,43 @@ subprocess.run(["docker","exec",one,"sh","-c","printf combined >/tmp/mode"],chec
 assert m.select_worker(ips,(one,two)) is None
 assert m.select_worker(ips,(two,))==ips[two]
 assert m.select_worker(ips,()) is None
+# Now exercise the actual TCP listener, isolated from production ports.
+fixture_port=55216
+file=pathlib.Path(__file__).with_name("fixture-admission.json")
+def set_admit(current,candidate):
+    file.write_text(json.dumps({"version":1,"current":current,"candidate":candidate}))
+    file.chmod(0o600)
+orig_admit=m.admitted;orig_resolve=m.resolve
+m.admitted=lambda:orig_admit(file)
+m.resolve=lambda names:orig_resolve(names,network=net)
+set_admit(one,two)
+threading.Thread(target=m.serve,args=({fixture_port:(None,5000)},),daemon=True).start()
+def probe(want):
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{fixture_port}/ready",timeout=3) as r:
+            value=json.load(r)["fixture"]
+    except Exception:
+        value=None
+    assert value==want,(value,want)
+for _ in range(10):
+    time.sleep(1)
+    try:probe(None);break
+    except AssertionError:pass
+probe(None)
+set_admit(one,None)
+for _ in range(10):
+    time.sleep(1)
+    try:probe(one);break
+    except AssertionError:pass
+else:raise AssertionError("fixture listener never selected current")
+set_admit(two,None)
+for _ in range(10):
+    time.sleep(1)
+    try:probe(two);break
+    except AssertionError:pass
+else:raise AssertionError("fixture listener never selected replacement")
+file.chmod(0o644)
+probe(None)
 print("Native private Docker worker broker: duplicate combined denied, standby excluded, exact handoff and rejected removed worker verified")
 PY
 sudo -n python3 -B "$dir/test.py" "$one" "$two" "$other" "$net"
