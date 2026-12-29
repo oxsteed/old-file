@@ -58,6 +58,9 @@ END;
 $$;
 
 REVOKE ALL ON FUNCTION public.guard_pricing_scope_publication() FROM PUBLIC;
+-- Same-transaction replacement is replay-safe and keeps concurrent writers
+-- behind the table lock until the new guard is committed.
+DROP TRIGGER IF EXISTS pricing_scope_publication_fence ON public.pricing_rules;
 CREATE TRIGGER pricing_scope_publication_fence
   BEFORE INSERT OR UPDATE ON public.pricing_rules
   FOR EACH ROW EXECUTE FUNCTION public.guard_pricing_scope_publication();

@@ -6,7 +6,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { Pool } = require('pg');
-const { randomUUID } = require('node:crypto');
+const { randomUUID, createHash } = require('node:crypto');
+const { verify } = require('./verify-pricing-scope-publication-fence.cjs');
 
 test('publication fence preserves history, blocks pre-fence SQL, permits global approval', async () => {
   const root = fs.mkdtempSync('/tmp/ox-pricing-fence.');
@@ -21,8 +22,27 @@ test('publication fence preserves history, blocks pre-fence SQL, permits global 
     started = true;
     pool = new Pool({ host: root, port, user: 'synthetic', database: 'postgres', max: 4 });
     const sql = name => fs.readFileSync(path.join(__dirname, '..', 'migrations', name), 'utf8');
+    // Exercise the full-chain read-only verifier itself on a separate small,
+    // synthetic pricing schema; the actual full chain runs in protected CI.
+    await pool.query('CREATE DATABASE pricing_clean_replay');
+    const fresh = new Pool({ host: root, port, user: 'synthetic', database: 'pricing_clean_replay', max: 1 });
+    try {
+      await fresh.query('CREATE TABLE users(id uuid PRIMARY KEY)');
+      await fresh.query(sql('20261218093031_pricing_registry.sql'));
+      await fresh.query(sql('20261222182116_pricing_truth_corrections.sql'));
+      const fence = '20261229043020_pricing_scope_publication_fence.sql';
+      await fresh.query(sql(fence));
+      await fresh.query(sql(fence));
+      await fresh.query('CREATE TABLE _migrations(filename varchar(255),status varchar(20),checksum char(64))');
+      await fresh.query("INSERT INTO _migrations VALUES($1,'applied',$2)",
+        [fence,createHash('sha256').update(sql(fence)).digest('hex')]);
+      await verify(fresh);
+    } finally {
+      await fresh.end();
+    }
     await pool.query('CREATE TABLE users(id uuid PRIMARY KEY)');
     await pool.query(sql('20261218093031_pricing_registry.sql'));
+    await pool.query(sql('20261222182116_pricing_truth_corrections.sql'));
     const actor = randomUUID(), reviewer = randomUUID();
     await pool.query('INSERT INTO users VALUES($1),($2)', [actor, reviewer]);
     const insert = async ({ status='draft', country='HT', currency='HTG', version, rate=500 }) => (await pool.query(
@@ -36,6 +56,7 @@ test('publication fence preserves history, blocks pre-fence SQL, permits global 
     const blank = await insert({country:'',currency:null,version:5});
     const before = (await pool.query('SELECT * FROM pricing_rules ORDER BY id')).rows;
     await pool.query(sql('20261229043020_pricing_scope_publication_fence.sql'));
+    await pool.query(sql('20261229043020_pricing_scope_publication_fence.sql')); // direct DDL replay
     assert.deepEqual((await pool.query('SELECT * FROM pricing_rules ORDER BY id')).rows,before);
     await pool.query(`CREATE ROLE pricing_app_fixture NOLOGIN;
       GRANT SELECT,INSERT,UPDATE ON pricing_rules,pricing_rule_audit TO pricing_app_fixture;
