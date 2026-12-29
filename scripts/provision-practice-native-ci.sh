@@ -2,7 +2,8 @@
 # Runs only as unprivileged child of the disposable no-egress harness on a
 # fresh hosted Linux CI runner, with preinstalled PG16/PostGIS/Node 22.
 set -euo pipefail
-[[ "${1:-}" == --run-disposable-native && $# -eq 3 ]] || exit 2
+mode="${1:-}"
+{ [[ "$mode" == --run-disposable-native && $# -eq 3 ]] || [[ "$mode" == --run-disposable-mounted && $# -eq 4 ]]; } || exit 2
 [[ "${PRACTICE_NATIVE_DISPOSABLE:-}" == true && "${PRACTICE_NO_EGRESS_NET:-}" == "$(readlink /proc/self/ns/net)" && "$EUID" -ne 0 ]]
 repo="$(realpath "$2")"
 node_bin="$(realpath "$3")"
@@ -63,6 +64,12 @@ PGPASSWORD="$owner_pw" "$pg/psql" -X -At -v ON_ERROR_STOP=1 -h practice-db -p 54
 expected="$(find server/migrations -maxdepth 1 -type f -name '*.sql' | wc -l | tr -d ' ')"
 [[ "$expected" =~ ^[1-9][0-9]*$ && "$(cat "$rootdir/migration-counts")" == "$expected|0" ]]
 printf 'Full migration ledger: %s applied with checksums; zero incomplete.\n' "$expected"
+if [[ "$mode" == --run-disposable-mounted ]]; then
+  # Browser handoff creates both worlds itself. No pre-seeded worlds or
+  # modified app/DB behavior; common native schema/ACL gate remains unchanged.
+  "$repo/scripts/provision-practice-mounted-ci.sh" --run-disposable-mounted "$repo" "$node_bin" "$4"
+  exit
+fi
 # App-role process receives no owner/probe credential.
 env -u MIGRATION_DATABASE_URL -u PRACTICE_NATIVE_OWNER_URL -u PRACTICE_NATIVE_STANDARD_PROBE_URL \
   "$node_bin" server/scripts/seedPracticeNativeWorldsFixture.cjs --seed-disposable-native

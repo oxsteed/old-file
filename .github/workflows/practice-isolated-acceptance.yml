@@ -1,4 +1,4 @@
-name: Practice isolated native acceptance
+name: Practice isolated acceptance
 # No workflow_run, release or deployment hooks. No production secrets,
 # environment, self-hosted runner, provider key or write token.
 on:
@@ -14,6 +14,10 @@ on:
       - 'server/migrations/*practice*'
       - 'scripts/run-practice-acceptance-no-egress.sh'
       - 'scripts/provision-practice-native-ci.sh'
+      - 'scripts/provision-practice-mounted-ci.sh'
+      - 'client/scripts/practiceMountedAcceptance.fixture.cjs'
+      - 'server/scripts/practiceMountedLocalDependencies.cjs'
+      - 'server/practice/cleanup.js'
 
 permissions:
   contents: read
@@ -61,3 +65,68 @@ jobs:
           sudo ./scripts/run-practice-acceptance-no-egress.sh --run-disposable \
             --uid "$(id -u)" --gid "$(id -g)" -- \
             "$PWD/scripts/provision-practice-native-ci.sh" --run-disposable-native "$PWD" "$(command -v node)"
+
+
+  practice-mounted:
+    name: Practice mounted two-world and physical purge
+    needs: practice-native
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout candidate without persisted credentials
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            server/package-lock.json
+            client/package-lock.json
+      - name: Install local native fixture binaries only
+        run: |
+          # Never start a host daemon or freshclam updater during installation.
+          # This disposable runner is not the OxSteed deployment.
+          if [ -e /usr/sbin/policy-rc.d ] || [ -L /usr/sbin/policy-rc.d ]; then
+            sudo mv /usr/sbin/policy-rc.d "$RUNNER_TEMP/practice-original-policy-rc.d"
+          fi
+          printf '#!/bin/sh\nexit 101\n' > "$RUNNER_TEMP/practice-policy-rc.d"
+          sudo install -m 755 "$RUNNER_TEMP/practice-policy-rc.d" /usr/sbin/policy-rc.d
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            postgresql-16 postgresql-16-postgis-3 postgresql-contrib redis-server clamav-daemon libnss3-tools
+          test -x /usr/lib/postgresql/16/bin/postgres
+          command -v redis-server
+          command -v clamd
+          command -v certutil
+      - name: Install locked dependencies before namespace isolation
+        run: |
+          npm ci --prefix server
+          npm ci --prefix client
+      - name: Build real client without provider keys
+        working-directory: client
+        run: |
+          node scripts/splitLocaleCatalogs.mjs
+          npm run build:ci
+      - name: Install Chromium-capable Chrome
+        id: chrome
+        uses: browser-actions/setup-chrome@48ad923757ca74d66703209fe939badbdf80f2f4 # v2.2.0
+        with:
+          chrome-version: stable
+      - name: Start isolated native fixture and mounted browser test
+        env:
+          FIXTURE_CHROME_PATH: ${{ steps.chrome.outputs.chrome-path }}
+        run: |
+          test "$(uname -s)" = Linux
+          test ! -e .env
+          test ! -e server/.env
+          test ! -e client/.env
+          test -x "$FIXTURE_CHROME_PATH"
+          sudo ./scripts/run-practice-acceptance-no-egress.sh --run-disposable \
+            --uid "$(id -u)" --gid "$(id -g)" -- \
+            "$PWD/scripts/provision-practice-native-ci.sh" --run-disposable-mounted \
+            "$PWD" "$(command -v node)" "$FIXTURE_CHROME_PATH"

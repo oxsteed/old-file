@@ -329,3 +329,65 @@ reproduced 23514 for the original system adjustment and verified zero ledger
 rows; the actual customer-only seed then completed once, replayed idempotently,
 and left the ledger untouched. PASS. Full native PG16 retry and mounted
 acceptance remain required.
+
+## Mounted hosted CI successor (staged, unexecuted)
+
+The preceding native job at 663b257e passed all 22 GitHub checks including
+run 52526689733/job 162509453563. The successor adds a **separate** hosted
+`Practice mounted two-world and physical purge` job after the existing
+native gate. It uses the same namespace wrapper and common PG16 full-chain/
+checksum replay/CONNECT proof with a fresh empty fixture DB, then browser
+handoff creates the worlds (not the native seed shortcut). Native job behavior
+remains unchanged. The mounted job has only contents:read, no environment,
+secrets, provider account, deploy event, persistent checkout token or
+self-hosted runner. Dependency installation and client build happen before
+network isolation. No host services or freshclam updater should start during
+apt installation (disposable runner service-start policy denies them).
+
+The mounted provisioner generates its synthetic app/Redis/S3/hash/TLS keys
+inside the 0700 disposable namespace root. It starts real Redis and actual
+clamd with a single benign synthetic marker signature, proves actual INSTREAM
+clean/flagged (never static skip), and mounts the built production-configured
+web-only app (worker interaction still separate) with no migration-owner or
+probe DSN, actual origin lock and private CA HTTPS proxy.
+Node trusts the generated CA; Chrome receives it through disposable NSS trust
+and must run with Chromium sandbox enabled; no TLS or browser-security
+override. The local endpoints are:
+- `practice-app.test:8443`: HTTPS proxy exclusively to loopback actual app;
+- `practice-handoff.test:9443`: synthetic signed one-use handoff listener;
+- `practice-store.test:9444`: local bounded S3-compatible endpoint (actual
+  AWS SDK SigV4 request verification, one fixed practice bucket, safe
+  world-prefixed keys, disk objects, verified signatures; rejects wrong
+  credentials, bucket, path or unsupported operation);
+- `practice-store.test:9445`: local synthetic hash-only Thorn protocol
+  response; endpoint accepts only SHA-256 and source (no raw files, real
+  credentials, external provider or actual CSAM database).
+
+Browser exercises desktop+mobile, 24 mounted persona switches, complete
+native RLS proof, encrypted private inboxes/read mutation, actual PDF upload
+through clamd and real S3 SDK, private signed app links and foreign-world
+denial, and a local hash-only request via the actual configured adapter.
+Then reset, stale-cookie denial and one-use replay proof. It invokes the real
+cleanup entrypoint using the independently verified disposable owner role,
+after proving old world retired and the other two active. Verify every
+world-scoped relation has zero old-world rows, two active worlds' core counts
+unchanged, old object's actual disk file and all old-prefix objects absent,
+B object's bytes preserved, all original public trigger modes restored, then
+B browser re-reads its object. App/browser subprocesses do not receive
+production credentials and browser seed/hash subprocesses do not inherit
+owner/probe DSNs. Failures report stage and safe code rather than raw URLs/
+cookies/signed links. The wrapper kills the namespace children and discards
+fixture data; no object/DB artifact/credential upload.
+
+Local proof only: actual existing AWS SDK signed PUT/LIST/GET/DELETE through
+a mocked transport passed, wrong secret/mutated bucket/unsafe path denied;
+exact ClamAV synthetic signature checked; source syntax (Node, bash, YAML)
+and unapproved direct-invocation refusals passed. No local app build,
+dependency installation, actual browser, TLS proxy, clamd daemon, Redis,
+PG16 or physical cleanup run was performed; **hosted execution is mandatory**.
+A local emulator is not evidence of real dedicated bucket IAM or actual
+vendor certification. Standard-side synthetic handoff/country authorization,
+real provider/worker review, production ACL/IAM/operator readiness, and owner
+activation remain separate. Do not report mounted/cleanup as passed before
+the dedicated job is green. No push/workflow dispatch/merge/deployment or
+production/provider action in this source-only checkpoint.

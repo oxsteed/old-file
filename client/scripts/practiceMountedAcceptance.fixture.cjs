@@ -57,6 +57,7 @@ function createBackchannel(tls) {
   });
   return {server,issue};
 }
+let mountedStage="preflight";
 async function main() {
   const tls=preflight();
   const copy = require('../src/locales/en.json').practiceAccount;
@@ -79,7 +80,7 @@ async function main() {
   const seeded=new Map();
   const blocked=new Set();
   try {
-    browser=await chromium.launch({headless:true, executablePath:process.env.PRACTICE_FIXTURE_CHROMIUM});
+    browser=await chromium.launch({headless:true, chromiumSandbox:true, executablePath:process.env.PRACTICE_FIXTURE_CHROMIUM});
     const session=async viewport=>{
       const context=await browser.newContext({viewport, serviceWorkers:'block',locale:'en-US'});
       contexts.push(context);
@@ -130,10 +131,12 @@ async function main() {
       }
       return {world:current.data.world.id,personas:ids,code};
     };
+    mountedStage='handoff-and-personas';
     const a=await session({width:1280,height:900}), b=await session({width:390,height:844});
     const A=await start(a,'A'),B=await start(b,'B');
     assert.ok(normalizeWorldId(A.world)&&normalizeWorldId(B.world)&&A.world!==B.world);
     assert.equal(new Set([...A.personas,...B.personas].map(p=>p.userId)).size,24);
+    mountedStage='persona-switches';
     // Verify real persona switches on each mounted page and exact auth identity.
     for(const [s,world] of [[a,A],[b,B]])for(const p of world.personas){
       await s.page.locator('main').getByRole('button',{name:new RegExp('^'+copy.personas[p.persona])}).click();
@@ -145,10 +148,12 @@ async function main() {
       await s.page.goto(ORIGIN+'/practice/home');
       await s.page.getByRole('heading',{name:copy.choosePersona,exact:true}).waitFor();
     }
+    mountedStage='native-inbox';
     // Actual native capture function with same synthetic practice app-role DB;
     // no outbound provider or direct plaintext fixture inserts.
     for(const [w,label] of [[A,'A'],[B,'B']]){
-      const stdout=execFileSync(process.execPath,[path.join(ROOT,'server/scripts/seedPracticeMountedFixture.cjs'),w.world,marker,label],{encoding:'utf8'});
+      const seedEnv={...process.env};for(const key of ['MIGRATION_DATABASE_URL','PRACTICE_NATIVE_OWNER_URL','PRACTICE_NATIVE_STANDARD_PROBE_URL'])delete seedEnv[key];
+      const stdout=execFileSync(process.execPath,[path.join(ROOT,'server/scripts/seedPracticeMountedFixture.cjs'),w.world,marker,label],{encoding:'utf8',env:seedEnv});
       const row=stdout.split('\n').map(line=>{try{return JSON.parse(line);}catch{return {};}}).find(row=>row.fixtureMessageId);
       assert.ok(row?.fixtureMessageId);seeded.set(label,row.fixtureMessageId);
     }
@@ -164,6 +169,7 @@ async function main() {
       const denied=await s.api('/api/practice/inbox/'+seeded.get(foreign)+'/read','POST',{});
       assert.equal(denied.status,404);
     }
+    mountedStage='private-upload-and-hash';
     // Real synthetic uploads: only own world may read the signed app URL.
     function fixturePdf(label) {
       // Minimal valid single-page PDF, ASCII bytes including distinct comment
@@ -185,12 +191,19 @@ async function main() {
       assert.ok(url.pathname.startsWith('/api/'));
       const route=url.pathname+url.search;
       const own=await s.api(route);assert.equal(own.status,200);assert.equal(own.text,data);
-      return {route,data};
+      assert.ok(up.data.key.startsWith('practice-worlds/'));
+      return {route,data,key:up.data.key};
     }
     const fileA=await upload(a,'A'),fileB=await upload(b,'B');
+    const hashEnv={...process.env};for(const key of ['MIGRATION_DATABASE_URL','PRACTICE_NATIVE_OWNER_URL','PRACTICE_NATIVE_STANDARD_PROBE_URL'])delete hashEnv[key];
+    const hashOutput=execFileSync(process.execPath,[path.join(ROOT,'server/scripts/checkPracticeMountedHashFixture.cjs'),
+      '--check-disposable-local-hash',A.world,fileA.key],{encoding:'utf8',env:hashEnv});
+    const hashProof=hashOutput.split('\n').map(line=>{try{return JSON.parse(line);}catch{return {};}}).find(row=>row.localHashOnly);
+    assert.ok(hashProof?.ready&&hashProof.localHashOnly);
     for(const [s,file] of [[a,fileB],[b,fileA]]){
       const denied=await s.api(file.route);assert.ok([401,403,404,410].includes(denied.status));assert.ok(!denied.text.includes(file.data));
     }
+    mountedStage='reset-stale-session-and-replay';
     const saved=await a.context.storageState();
     const reset=a.page.getByRole('region',{name:copy.banner,exact:true}).getByRole('button',{name:copy.reset,exact:true});
     a.page.once('dialog',dialog=>dialog.accept());await reset.click();
@@ -210,13 +223,19 @@ async function main() {
     await replay.page.goto(ORIGIN+'/practice/enter#'+new URLSearchParams({code:A.code}));
     assert.equal((await replayResponse).status(),410);
     await replay.page.getByRole('alert').filter({hasText:copy.handoffExpired}).waitFor();
+    mountedStage='physical-cleanup';
+    const cleanupOutput=execFileSync(process.execPath,[path.join(ROOT,'server/scripts/verifyPracticeMountedCleanupFixture.cjs'),
+      '--verify-disposable-cleanup',A.world,newA.data.world.id,B.world,fileA.key,fileB.key],{encoding:'utf8',timeout:180000});
+    const physical=cleanupOutput.split('\n').map(line=>{try{return JSON.parse(line);}catch{return {};}}).find(row=>row.fixture==='physical-cleanup');
+    assert.ok(physical?.ready&&physical.retiredWorldRowsRemoved&&physical.activeWorldsPreserved&&physical.activeObjectPreserved&&physical.triggerModesRestored);
+    assert.equal((await b.api(fileB.route)).text,fileB.data);
     console.log(JSON.stringify({ready:true,twoWorlds:true,personas:24,mountedSwitches:24,privateInbox:true,privateUploads:true,
-      resetAndOldSessionRevocation:true,oneUseHandoff:true,nativePg16Proof:true,blockedBrowserOrigins:[...blocked].sort(),
-      scope:'fixture handoff only; standard-app handoff and actual retired-object deletion still separately required'}));
+      resetAndOldSessionRevocation:true,oneUseHandoff:true,nativePg16Proof:true,physicalCleanup:physical,localHashOnly:hashProof.localHashOnly,blockedBrowserOrigins:[...blocked].sort(),
+      scope:'local fixture handoff and S3 emulator; standard-app handoff, real bucket IAM and deployed provider certification still separate'}));
   } finally {
     for(const c of contexts)await c.close().catch(()=>{});
     if(browser)await browser.close();
     await new Promise(resolve=>server.close(resolve));
   }
 }
-if(require.main===module) main().catch(error=>{console.error('Mounted practice acceptance failed:',error.message);process.exitCode=1;});
+if(require.main===module) main().catch(error=>{console.error('Mounted practice acceptance failed:',mountedStage,error.code||error.name);process.exitCode=1;});
