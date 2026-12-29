@@ -7,7 +7,7 @@ const path=require('node:path');
 const registry=require('../security/dataClassificationRegistry.json');
 const root=path.resolve(__dirname,'..');
 const stage=path.join(root,'staging','wms');
-const files=fs.readdirSync(stage).filter(name=>/^(assembly|capacity|commerce|synthetic-assembly|synthetic-commerce)/.test(name));
+const files=fs.readdirSync(stage).filter(name=>/^(assembly|capacity|commerce|checkoutHold|fundedOrder|synthetic-funding|synthetic-assembly|synthetic-commerce)/.test(name));
 const stagedTables=new Set();
 for(const file of files.filter(x=>x.endsWith('.sql'))){
   const text=fs.readFileSync(path.join(stage,file),'utf8');

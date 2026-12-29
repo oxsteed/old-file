@@ -25,11 +25,13 @@ psql -X -q -v ON_ERROR_STOP=1 -h "$dir" -U synthetic -d postgres \
   -f staging/wms/assembly-output.sql \
   -f staging/wms/assembly-quality-release.sql \
   -f staging/wms/synthetic-commerce.sql \
+  -f staging/wms/synthetic-funding-custody.sql \
   -f staging/wms/commerce-binding.sql \
   -f staging/wms/commerce-offer.sql \
   -f staging/wms/commerce-order-hold.sql \
   -f staging/wms/commerce-role-locks.sql \
   -c 'RESET ROLE' \
   -f staging/wms/runtime-roles.sql \
-  -f staging/wms/synthetic-assembly-role-proof.sql
+  -f staging/wms/synthetic-assembly-role-proof.sql \
+  -f staging/wms/synthetic-funding-reader-role.sql
 NODE_ENV=test WMS_ASSEMBLY_TEST_SOCKET="$dir" node --test scripts/wmsAssemblyQaEvidence.test.cjs

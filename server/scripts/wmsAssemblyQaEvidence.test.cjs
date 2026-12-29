@@ -651,6 +651,74 @@ test('two different concurrent commercial orders cannot reserve one exact QA ser
  }finally{await restricted.query('ROLLBACK').catch(()=>{});restricted.release();}
 });
 
+test('funded legacy order cannot authorize an unrelated canonical manufacturing hold',async()=>{
+ const {inspectFundedOrderCustody}=require('../staging/wms/fundedOrderCustodyEvidence');
+ const {prepareCommerceOrderHold}=require('../staging/wms/commerceOrderHoldRepository');
+ const b=(await pool.query('SELECT * FROM wms_commerce_bindings')).rows[0];
+ const offer=(await pool.query('SELECT id,unit_minor::text FROM wms_commerce_offers ORDER BY revision DESC LIMIT 1')).rows[0];
+ const held=await prepareCommerceOrderHold(operatorPool,staff,{custodyId:b.custody_id,productId:b.business_product_id,
+   variantId:b.variant_id,offerId:offer.id,requestId:randomUUID(),units:'1',lot:'MFG-LOT1',serial:'MFG-SER1'});
+ const legacy=(await pool.query('SELECT id FROM business_products WHERE business_id=2 AND id<>$1 LIMIT 1',[b.business_product_id])).rows[0].id;
+ const market=randomUUID();
+ await pool.query(`INSERT INTO marketplace_products(id,source,source_business_id,business_product_id,is_active,is_available,quantity_available,reserved_quantity,currency,is_digital)
+     VALUES($1,'business',2,$2,true,true,1,0,'USD',false)`,[market,legacy]);
+ await pool.query("INSERT INTO marketplace_orders(id,customer_id,status,currency_code,total_cents,subtotal_cents,payment_method) VALUES(101,$1,'paid','USD',$2,$2,'card')",[fixture.owner,offer.unit_minor]);
+ await pool.query(`INSERT INTO marketplace_suborders(id,order_id,seller_business_id,seller_owner_id,status,currency_code,subtotal_cents,total_cents)
+   VALUES(201,101,2,$1,'paid','USD',$2,$2)`,[fixture.owner,offer.unit_minor]);
+ await pool.query('INSERT INTO marketplace_order_items(id,order_id,suborder_id,product_id,quantity,unit_price_cents,total_price_cents) VALUES(301,101,201,$1,1,$2,$2)',[market,offer.unit_minor]);
+ await pool.query(`INSERT INTO marketplace_transactions(id,order_id,payment_intent_id,status,currency,amount_cents,completed_at)
+   VALUES(401,101,'pi_SYNTHETIC','succeeded','usd',$1,clock_timestamp())`,[offer.unit_minor]);
+ await pool.query('INSERT INTO marketplace_stock_reservations VALUES(101,$1)',[market]);
+ const readRole=rolePool('proof_funded_reader');
+ try{
+   const req={custodyId:b.custody_id,holdOrderId:held.orderId,marketplaceOrderId:'101',marketplaceOrderItemId:'301'};
+   const movementBefore=await countMovements();
+   const check=()=>inspectFundedOrderCustody(readRole,staff,req);
+   const evidence=await check();
+   assert.equal(evidence.recordedCardState,'matching_local_card_record');
+   assert.equal(evidence.verifiedFunding,false);assert.equal(evidence.allocationAuthorized,false);
+   assert.equal(evidence.dispatchAuthorized,false);assert.equal(evidence.pickupAuthorized,false);assert.equal(evidence.settlementAuthorized,false);
+   assert.ok(evidence.issues.includes('product_binding_mismatch'));assert.ok(evidence.issues.includes('currency_mismatch'));
+   assert.ok(evidence.issues.includes('legacy_stock_not_wms_custody'));assert.ok(evidence.issues.includes('checkout_binding_missing'));
+   assert.ok(!evidence.issues.includes('custody_hold_unavailable'));
+   assert.deepEqual(await check(),evidence);
+   for(const change of [{custodyId:fixture.foreign},{marketplaceOrderItemId:'302'},{marketplaceOrderId:'102'},{holdOrderId:randomUUID()}])
+     await assert.rejects(inspectFundedOrderCustody(readRole,staff,{...req,...change}),{code:'wms_commerce_scope'});
+   await assert.rejects(inspectFundedOrderCustody(readRole,actor,req),{code:'wms_commerce_scope'});
+   await pool.query('UPDATE marketplace_suborders SET seller_business_id=1,seller_owner_id=$1 WHERE id=201',[fixture.operator]);
+   await assert.rejects(check(),{code:'wms_commerce_scope'});
+   await pool.query('UPDATE marketplace_suborders SET seller_business_id=2,seller_owner_id=$1 WHERE id=201',[fixture.owner]);
+   // Existing staging fence refuses placing even an otherwise plausible
+   // legacy marketplace product against a WMS-bound manufactured variant.
+   await assert.rejects(pool.query(`INSERT INTO marketplace_products(source,source_business_id,business_product_id,is_active,is_available,quantity_available,reserved_quantity,currency)
+     VALUES('business',2,$1,true,true,1,0,'HTG')`,[b.business_product_id]),{code:'23514'});
+   await assert.rejects(inspectFundedOrderCustody(readRole,staff,{...req,verifiedFunding:true}),{code:'wms_invalid'});
+   await pool.query('UPDATE marketplace_order_items SET quantity=2,total_price_cents=unit_price_cents*2 WHERE id=301');
+   assert.ok((await check()).issues.includes('line_amount_mismatch'));
+   await pool.query('UPDATE marketplace_order_items SET quantity=1,total_price_cents=unit_price_cents WHERE id=301');
+   await pool.query('UPDATE marketplace_transactions SET amount_cents=amount_cents-1 WHERE id=401');
+   assert.equal((await check()).recordedCardState,'unconfirmed');
+   await pool.query('UPDATE marketplace_transactions SET amount_cents=amount_cents+1 WHERE id=401');
+   await pool.query('INSERT INTO marketplace_transaction_refunds VALUES(501,101,401)');
+   assert.ok((await check()).issues.includes('refund_or_dispute_review'));
+   await pool.query('DELETE FROM marketplace_transaction_refunds WHERE id=501');
+   await pool.query('INSERT INTO marketplace_manual_payments VALUES(601,101)');
+   assert.ok((await check()).issues.includes('separate_tender_review'));
+   await pool.query('DELETE FROM marketplace_manual_payments WHERE id=601');
+   await assert.rejects(readRole.query("UPDATE marketplace_orders SET status='paid' WHERE id=101"),{code:'42501'});
+   await assert.rejects(readRole.query('INSERT INTO wms_movements DEFAULT VALUES'),{code:'42501'});
+   await assert.rejects(readRole.query('SELECT client_secret,receipt_email FROM marketplace_transactions'),{code:'42501'});
+   await assert.rejects(readRole.query('SELECT customer_id FROM marketplace_orders'),{code:'42501'});
+   assert.equal(await countMovements(),movementBefore);
+   // The actual canonical scanner still refuses this order despite the paid record.
+   const board=await floor.outboundBoard(operatorPool,staff,b.custody_id,{order:held.orderCode,after:null}),task=board.task;
+   await assert.rejects(post({kind:'out_pick',wave:board.orders[0].wave_code,order:held.orderCode,taskId:task.id,
+     bin:task.path,lpn:task.lpn,barcode:task.barcode,units:'1',lot:task.lot,serial:task.serial}),{code:'wms_combination'});
+   await post({kind:'out_cancel',order:held.orderCode,orderId:held.orderId,reason:'withdrawn'});
+   assert.ok((await check()).issues.includes('custody_hold_unavailable'));
+ }finally{await readRole.end();}
+});
+
 test('QA-released manufactured stock cannot be increased by generic found or count variance corrections',async()=>{
  const q=(sql,args)=>pool.query(sql,args);
  const line=(await q(`SELECT l.line_id,l.lpn_id FROM wms_line_balances l JOIN wms_assembly_outputs o ON o.lpn_id=l.lpn_id
