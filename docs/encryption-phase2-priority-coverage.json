@@ -1,15 +1,15 @@
 {
-  "asOf": "2026-12-27T16:03:47Z",
-  "verifiedDefault": "5f16156935acda63006535eef5719b4dea3ac366",
-  "referenceLocalWave": "c120ca77ea25f4282f35b6da0b6216064774431f",
+  "asOf": "2026-12-27T16:19:51Z",
+  "verifiedDefault": "9714a25b268c71a117bde936dacf60c723ba4145",
+  "referenceLocalWave": "60a649cf599bcacffd3d527d5d89c391d2dec375",
   "registryDebtBaseline": 5613,
   "scope": "Only the four exact priority phase tags. Staging or proof does not count as encrypted production, historical data swept, plaintext retired or full writer/read coverage. Status no-stage-mapped means no prepared stage identified by this audit, not an assertion the field is used or should be encrypted unchanged.",
   "counts": {
     "phase2-address": {
       "total": 130,
-      "codeOrArchive": 20,
+      "codeOrArchive": 21,
       "proofOnly": 2,
-      "noStageMapped": 108
+      "noStageMapped": 107
     },
     "phase2-background": {
       "total": 7,
@@ -19,9 +19,9 @@
     },
     "phase2-payroll-payout": {
       "total": 27,
-      "codeOrArchive": 9,
-      "proofOnly": 1,
-      "noStageMapped": 17
+      "codeOrArchive": 10,
+      "proofOnly": 2,
+      "noStageMapped": 15
     },
     "phase2-identity-tax": {
       "total": 18,
@@ -241,12 +241,16 @@
     {
       "column": "public.credit_bank_payout_instructions.bank_reference",
       "phase": "phase2-payroll-payout",
-      "status": "no-stage-mapped"
+      "status": "proof-only",
+      "reviewedRef": "072652456",
+      "note": "Exact opaque retained audit/settlement reference proof only; dual-admin confirmation/settlement and immutable raw audit mirror unchanged."
     },
     {
       "column": "public.credit_payout_destinations.bank_code",
       "phase": "phase2-payroll-payout",
-      "status": "no-stage-mapped"
+      "status": "staged-code",
+      "reviewedRef": "495a4171b",
+      "note": "Exact nullable routing mirror shadow source-off, canonical encrypted details/fingerprint and legacy CSV fallback unchanged; routing parity/duplicate integrity and read switch blocked."
     },
     {
       "column": "public.credit_payout_destinations.bank_name",
@@ -326,7 +330,9 @@
     {
       "column": "public.delivery_job_stops.address",
       "phase": "phase2-address",
-      "status": "no-stage-mapped"
+      "status": "staged-code",
+      "reviewedRef": "8cf104058",
+      "note": "Bounded stored-stop source-off shadow only pinned core/addStop writers; pool/read/sweep materialization, virtual/partial/missing core and parent source/lifecycle scope block full coverage and activation."
     },
     {
       "column": "public.delivery_job_stops.lat",
@@ -559,7 +565,8 @@
     {
       "column": "public.jobs.location_address",
       "phase": "phase2-address",
-      "status": "no-stage-mapped"
+      "status": "no-stage-mapped",
+      "note": "Source-only design and synthetic role/template review 9e7bd1f7d; six inserts, dynamic revision JSONB/appointment mirror/exact reveal/arrival and public approximate geo blockers; no whole-field stage. Separate generated booking description correction reviewed in code-only PR #1563, no historical/live exposure claim."
     },
     {
       "column": "public.jobs.location_approx_lat",

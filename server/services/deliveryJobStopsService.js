@@ -19,6 +19,8 @@
 const { roundCoord, maskPhone } = require('./localDeliveryIntegrity');
 const AppError = require('../utils/appError');
 const relayService = require('./deliveryPhoneRelayService');
+const addressActivation=require('../security/deliveryStopAddressActivation');
+const {preparePinnedStopMaterialization,afterStopAddressWrite}=require('../security/deliveryStopAddressEncryption');
 
 // Group 9 Slice C (item 463, D-69): a window is "closing" when its end is
 // within this many minutes. Warn-only: no auto-cancel, no auto-reschedule.
@@ -108,24 +110,27 @@ async function loadJobStops(db, job) {
 // Insert the two legacy stops for a job that has none (the sweep's
 // materialization path, and the create path's insert). Idempotent: a
 // second call for the same job inserts nothing.
-async function ensureJobStops(client, job) {
+async function ensureJobStops(client, job, { pinned=false, actor=null }={}) {
   const { rows } = await client.query(
     `SELECT id FROM delivery_job_stops WHERE delivery_job_id = $1 LIMIT 1`,
     [job.id],
   );
   if (rows.length) return false;
+  const stage=addressActivation.dualWrite&&pinned;
+  if(stage)await preparePinnedStopMaterialization(client,job,actor);
   const stops = virtualStops(job);
   for (const stop of stops) {
-    await client.query(
+    const saved=await client.query(
       `INSERT INTO delivery_job_stops
          (delivery_job_id, stop_order, stop_type, address, city, state, country, lat, lng,
           contact_name, contact_phone, instructions, window_start, window_end, status, completed_at, is_core)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,TRUE)
-       ON CONFLICT (delivery_job_id, stop_order) DO NOTHING`,
+       ON CONFLICT (delivery_job_id, stop_order) DO NOTHING${stage?' RETURNING *':''}`,
       [job.id, stop.stop_order, stop.stop_type, stop.address, stop.city, stop.state, stop.country,
         stop.lat, stop.lng, stop.contact_name, stop.contact_phone, stop.instructions,
         stop.window_start, stop.window_end, stop.status, stop.completed_at],
     );
+    if(stage&&saved.rows[0])await afterStopAddressWrite(client,job,saved.rows[0],actor);
   }
   return true;
 }
