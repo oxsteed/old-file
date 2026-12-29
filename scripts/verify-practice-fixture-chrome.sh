@@ -10,8 +10,8 @@ chrome=/opt/google/chrome/chrome
 [[ "$(readlink -f "$chrome")" == "$chrome" && -f "$chrome" && -x "$chrome" ]] || { echo 'Canonical stable Chrome executable required'; exit 1; }
 for entry in /opt /opt/google /opt/google/chrome "$chrome"; do
   mode="$(stat -c '%a' "$entry")" || exit 1
-  [[ "$(stat -c '%u' "$entry")" == 0 && "$mode" =~ ^[0-7]{3,4}$ ]] || { echo 'Stable Chrome path ownership is unsafe'; exit 1; }
-  (( (8#$mode & 0022) == 0 )) && [[ ! -w "$entry" ]] || { echo 'Stable Chrome path is writable by the fixture user'; exit 1; }
+  [[ "$(stat -c '%u' "$entry")" == 0 && "$mode" =~ ^[0-7]{3,4}$ ]] || { printf 'Stable Chrome path ownership is unsafe: %s\n' "$entry"; exit 1; }
+  (( (8#$mode & 0022) == 0 )) && [[ ! -w "$entry" ]] || { printf 'Stable Chrome path is writable by the fixture user: %s\n' "$entry"; exit 1; }
 done
 # Do not use an arbitrary launcher or downloaded Chrome-for-Testing binary.
 # The packaged stable executable is activated only by the existing no-egress

@@ -482,3 +482,20 @@ Actual launch still requires `chromiumSandbox: true` under non-root,
 no-new-privileges and loopback-only network restrictions. The next hosted
 run remains required; the documented OS mechanism is not claimed as a
 verified runtime result.
+
+### Fifth mounted CI retry: official stable package integrity
+
+Run 52550687789 / job 162592700960 found the installed stable Chrome package
+and canonical executable but correctly stopped because the runner path
+was writable by the fixture user. Before any candidate dependency install
+or browser launch, reinstall only the exact stable candidate from the
+runner's existing Google APT source. Require the package download plan to
+identify the official Google Chrome Debian repository and explicitly disable
+unauthenticated or insecure APT repositories; actual install verifies signed
+repository metadata and archive hashes. The read-only exact ownership and
+non-writability checks run immediately after reinstall and again before
+namespace entry. A failure prints only the fixed affected path. No manual
+mode/ownership edits, AppArmor changes, sandbox override, provider access
+or production state. If the authentic package install leaves a writable
+path, the hosted job MUST refuse rather than launch. Actual package
+reinstall and browser launch remain unverified until hosted retry.
