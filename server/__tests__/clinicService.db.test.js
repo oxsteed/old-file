@@ -246,6 +246,36 @@ describeDatabase('clinic service (real DB)', () => {
     });
   });
 
+  test('ownership: only the owner transfers, to an active staff member', async () => {
+    // A separate clinic so the shared fixture clinic keeps its owner.
+    const clinic2 = await svc.createClinic(users.secondAdmin.id, {
+      name: 'Clinique Transfert', defaultCurrency: 'HTG',
+    });
+    try {
+      await svc.addStaffMember(clinic2.id, users.secondAdmin.id, {
+        userId: users.cashier.id, role: 'cashier',
+      });
+      // An admin who is not the owner cannot transfer.
+      await expect(svc.transferClinicOwnership(clinic2.id, users.admin.id,
+        users.cashier.id)).rejects.toMatchObject({ status: 403 });
+      // The new owner must already be on staff.
+      await expect(svc.transferClinicOwnership(clinic2.id, users.secondAdmin.id,
+        users.lab.id)).rejects.toMatchObject({ status: 409 });
+      const result = await svc.transferClinicOwnership(
+        clinic2.id, users.secondAdmin.id, users.cashier.id);
+      expect(result.ownerUserId).toBe(users.cashier.id);
+      const cashierClinics = await svc.listMyClinics(users.cashier.id);
+      expect(cashierClinics.find((c) => c.id === clinic2.id).role).toBe('owner');
+      const formerClinics = await svc.listMyClinics(users.secondAdmin.id);
+      expect(formerClinics.find((c) => c.id === clinic2.id).role).toBe('admin');
+      // The former owner cannot transfer it back.
+      await expect(svc.transferClinicOwnership(clinic2.id, users.secondAdmin.id,
+        users.secondAdmin.id)).rejects.toMatchObject({ status: 403 });
+    } finally {
+      await pool.query('DELETE FROM clinics WHERE id = $1', [clinic2.id]);
+    }
+  });
+
   test('patients: merge moves the whole history; delete only takes an empty chart', async () => {
     const survivor = await svc.registerPatient(clinic.id, users.receptionist.id, {
       firstName: 'Survivor', lastName: 'Chart', phone: '3777 4141',

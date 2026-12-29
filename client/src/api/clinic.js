@@ -19,6 +19,12 @@ export async function updateClinicSettings(clinicId, payload) {
   return data;
 }
 
+export async function transferClinicOwnership(clinicId, newOwnerUserId) {
+  const { data } = await api.post(`/clinic/${clinicId}/transfer-ownership`,
+    { newOwnerUserId });
+  return data;
+}
+
 export async function deletePatient(clinicId, patientId) {
   const { data } = await api.delete(`/clinic/${clinicId}/patients/${patientId}`);
   return data;

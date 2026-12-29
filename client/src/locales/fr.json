@@ -60966,6 +60966,15 @@
       "delete": "Supprimer ce dossier",
       "deleteConfirm": "Confirmer la suppression",
       "hint": "La fusion déplace chaque visite, ordonnance, analyse et facture vers le dossier conservé. La suppression ne marche que pour un dossier sans visite ni facture."
+    },
+    "transfer": {
+      "title": "Transférer la propriété",
+      "newOwner": "Nouveau propriétaire",
+      "choose": "Choisissez un membre du personnel",
+      "button": "Transférer la propriété",
+      "confirm": "Confirmer le transfert",
+      "hint": "Le nouveau propriétaire doit déjà faire partie du personnel. Vous restez administrateur.",
+      "done": "Propriété transférée. Vous êtes maintenant administrateur de cette clinique."
     }
   }
 }

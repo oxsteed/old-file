@@ -60966,6 +60966,15 @@
       "delete": "Eliminar este expediente",
       "deleteConfirm": "Confirmar eliminación",
       "hint": "La fusión mueve cada visita, receta, análisis y factura al expediente que queda. Eliminar solo funciona para un expediente sin visitas ni facturas."
+    },
+    "transfer": {
+      "title": "Transferir la propiedad",
+      "newOwner": "Nuevo propietario",
+      "choose": "Elija un miembro del personal",
+      "button": "Transferir la propiedad",
+      "confirm": "Confirmar la transferencia",
+      "hint": "El nuevo propietario ya debe ser parte del personal. Usted queda como administrador.",
+      "done": "Propiedad transferida. Ahora es administrador de esta clínica."
     }
   }
 }

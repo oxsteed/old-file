@@ -60966,6 +60966,15 @@
       "delete": "Delete this chart",
       "deleteConfirm": "Confirm delete",
       "hint": "Merging moves every visit, prescription, lab order, and invoice to the surviving chart. Delete only works for a chart with no visits or invoices."
+    },
+    "transfer": {
+      "title": "Transfer ownership",
+      "newOwner": "New owner",
+      "choose": "Choose a staff member",
+      "button": "Transfer ownership",
+      "confirm": "Confirm transfer",
+      "hint": "The new owner must already be on staff. You stay on as an admin.",
+      "done": "Ownership transferred. You are now an admin of this clinic."
     }
   }
 }

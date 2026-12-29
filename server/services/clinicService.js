@@ -190,6 +190,62 @@ async function updateClinicSettings(clinicId, actorUserId, input) {
   return rows[0];
 }
 
+// Transfer clinic ownership to another active staff member
+// (remaining scope). Only the current owner can do this; the new
+// owner must already work at the clinic. The previous owner stays
+// on as admin, so nothing about daily access changes for them
+// except the owner-only powers move.
+async function transferClinicOwnership(clinicId, actorUserId, newOwnerUserId) {
+  assertUuid(clinicId, 'clinicId');
+  assertUuid(newOwnerUserId, 'newOwnerUserId');
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query(
+      `SELECT owner_user_id FROM clinics
+        WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`,
+      [clinicId]
+    );
+    if (!rows[0]) throw new ClinicError(404, 'Clinic not found');
+    if (rows[0].owner_user_id !== actorUserId) {
+      throw new ClinicError(403, 'Only the clinic owner can transfer ownership');
+    }
+    if (newOwnerUserId === actorUserId) {
+      throw new ClinicError(400, 'You already own this clinic');
+    }
+    const { rows: staff } = await client.query(
+      `SELECT user_id FROM clinic_staff
+        WHERE clinic_id = $1 AND user_id = $2 AND is_active = TRUE`,
+      [clinicId, newOwnerUserId]
+    );
+    if (!staff[0]) {
+      throw new ClinicError(409,
+        'The new owner must be an active member of this clinic\u2019s staff');
+    }
+    await client.query(
+      `UPDATE clinic_staff SET role = 'admin', updated_at = NOW()
+        WHERE clinic_id = $1 AND user_id = $2`,
+      [clinicId, actorUserId]
+    );
+    await client.query(
+      `UPDATE clinic_staff SET role = 'owner', updated_at = NOW()
+        WHERE clinic_id = $1 AND user_id = $2`,
+      [clinicId, newOwnerUserId]
+    );
+    await client.query(
+      `UPDATE clinics SET owner_user_id = $1, updated_at = NOW() WHERE id = $2`,
+      [newOwnerUserId, clinicId]
+    );
+    await client.query('COMMIT');
+    return { clinicId, ownerUserId: newOwnerUserId };
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
 async function listMyClinics(userId) {
   const { rows } = await db.query(
     `SELECT c.id, c.name, c.commune, c.department, c.default_currency,
@@ -1450,6 +1506,7 @@ module.exports = {
   updateClinicSettings,
   deletePatient,
   mergePatients,
+  transferClinicOwnership,
   listMyClinics,
   addStaffMember,
   listStaff,

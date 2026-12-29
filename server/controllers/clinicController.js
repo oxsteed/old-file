@@ -45,6 +45,13 @@ exports.updateClinicSettings = (req, res) => {
     req.params.clinicId, userId, req.body || {}));
 };
 
+exports.transferClinicOwnership = (req, res) => {
+  const userId = requireUser(req, res);
+  if (!userId) return;
+  return handle(res, clinicService.transferClinicOwnership(
+    req.params.clinicId, userId, (req.body || {}).newOwnerUserId));
+};
+
 exports.addStaffMember = (req, res) => {
   const userId = requireUser(req, res);
   if (!userId) return;

@@ -60966,6 +60966,15 @@
       "delete": "Efase dosye sa a",
       "deleteConfirm": "Konfime efase",
       "hint": "Lè w mete dosye ansanm, tout vizit, preskripsyon, analiz ak fakti ale nan dosye ki rete a. Efase mache sèlman pou yon dosye ki pa gen vizit ni fakti."
+    },
+    "transfer": {
+      "title": "Transfere pwopriyete a",
+      "newOwner": "Nouvo pwopriyetè",
+      "choose": "Chwazi yon manm ekip la",
+      "button": "Transfere pwopriyete a",
+      "confirm": "Konfime transfè a",
+      "hint": "Nouvo pwopriyetè a dwe deja nan ekip la. Ou rete kòm admin.",
+      "done": "Pwopriyete a transfere. Kounye a ou se yon admin klinik sa a."
     }
   }
 }

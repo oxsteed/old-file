@@ -61,6 +61,7 @@ import {
   updateClinicSettings,
   deletePatient,
   mergePatients,
+  transferClinicOwnership,
   listPatientVisits,
   listPatients,
   listQueue,
@@ -226,6 +227,10 @@ export default function ClinicWorkspacePage() {
   const [settingsForm, setSettingsForm] = useState(null);
   const [settingsBusy, setSettingsBusy] = useState(false);
   const [settingsSaved, setSettingsSaved] = useState(false);
+  const [transferTarget, setTransferTarget] = useState('');
+  const [transferArmed, setTransferArmed] = useState(false);
+  const [transferBusy, setTransferBusy] = useState(false);
+  const [transferDone, setTransferDone] = useState(false);
 
   const role = clinic?.role || null;
   const canClinical = CLINICAL_ROLES.includes(role);
@@ -1350,6 +1355,25 @@ export default function ClinicWorkspacePage() {
       setStaffError(err?.response?.data?.error || t('clinic.loadError'));
     } finally {
       setSettingsBusy(false);
+    }
+  };
+
+  const doTransferOwnership = async () => {
+    if (!transferTarget) return;
+    if (!transferArmed) { setTransferArmed(true); return; }
+    setTransferBusy(true);
+    setStaffError(null);
+    try {
+      await transferClinicOwnership(clinicId, transferTarget);
+      setTransferDone(true);
+      setTransferArmed(false);
+      setClinic((prev) => (prev ? { ...prev, role: 'admin' } : prev));
+      refreshStaff();
+    } catch (err) {
+      setStaffError(err?.response?.data?.error || t('clinic.loadError'));
+      setTransferArmed(false);
+    } finally {
+      setTransferBusy(false);
     }
   };
 
@@ -3565,6 +3589,46 @@ export default function ClinicWorkspacePage() {
                   {settingsSaved ? <span className="clinic-muted">{t('clinic.settings.saved')}</span> : null}
                 </div>
               </form>
+            ) : null}
+            {role === 'owner' && !transferDone ? (
+              <div className="clinic-form">
+                <h3>{t('clinic.transfer.title')}</h3>
+                <div className="clinic-form__grid">
+                  <label>
+                    <span>{t('clinic.transfer.newOwner')}</span>
+                    <select
+                      value={transferTarget}
+                      onChange={(e) => { setTransferTarget(e.target.value); setTransferArmed(false); }}
+                    >
+                      <option value="">{t('clinic.transfer.choose')}</option>
+                      {(staff || [])
+                        .filter((m) => m.isActive && m.role !== 'owner')
+                        .map((m) => (
+                          <option key={m.userId} value={m.userId}>
+                            {[m.firstName, m.lastName].filter(Boolean).join(' ') || m.userId}
+                            {' · '}{t(`clinic.roles.${m.role}`)}
+                          </option>
+                        ))}
+                    </select>
+                  </label>
+                </div>
+                <div className="clinic-form__actions">
+                  <button type="button" className="clinic-btn"
+                    onClick={doTransferOwnership} disabled={transferBusy || !transferTarget}>
+                    {transferArmed ? t('clinic.transfer.confirm') : t('clinic.transfer.button')}
+                  </button>
+                  {transferArmed ? (
+                    <button type="button" className="clinic-btn clinic-btn--quiet"
+                      onClick={() => setTransferArmed(false)}>
+                      {t('clinic.cancel')}
+                    </button>
+                  ) : null}
+                </div>
+                <p className="clinic-muted">{t('clinic.transfer.hint')}</p>
+              </div>
+            ) : null}
+            {transferDone ? (
+              <p className="clinic-muted">{t('clinic.transfer.done')}</p>
             ) : null}
             <form className="clinic-form" onSubmit={submitStaffAdd}>
               <h3>{t('clinic.staff.addTitle')}</h3>
