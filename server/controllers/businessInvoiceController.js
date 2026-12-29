@@ -116,6 +116,15 @@ async function listInvoices(req, res) {
   }
 }
 
+// A short-lived optimistic concurrency check for the Hub's payment dialog.
+// PostgreSQL changes xmin on each committed row replacement, including proof
+// changes within the same millisecond. This is never an authorization check.
+const paymentReviewVersion = "id::text || '.' || xmin::text";
+function invalidReviewVersion(body) {
+  return Object.hasOwn(body ?? {}, 'expectedPaymentVersion')
+    && (typeof body.expectedPaymentVersion !== 'string' || !/^\d{1,19}\.\d{1,10}$/.test(body.expectedPaymentVersion));
+}
+
 // ── Get single invoice (with full line items) ─────────────────────────────────
 async function getInvoice(req, res) {
   try {
@@ -123,7 +132,8 @@ async function getInvoice(req, res) {
     if (!access) return res.status(404).json({ error: 'Business not found' });
 
     const { rows: [inv] } = await pool.query(
-      'SELECT * FROM business_invoices WHERE id = $1 AND business_id = $2',
+      `SELECT *, ${paymentReviewVersion} AS payment_review_version
+         FROM business_invoices WHERE id = $1 AND business_id = $2`,
       [req.params.invoiceId, access.id]
     );
     if (!inv) return res.status(404).json({ error: 'Invoice not found' });
@@ -264,6 +274,7 @@ async function submitBusinessInvoicePaymentProof(req, res) {
   try {
     const access = await canWriteBusinessFinance(req.user.id, req.params.id);
     if (!access) return res.status(404).json({ error: 'Business not found' });
+    if (invalidReviewVersion(req.body)) return res.status(400).json({ error: 'Invalid invoice version' });
     const proofRef = String(req.body?.paymentProofReference || req.body?.payment_proof_reference || '').trim().slice(0, 200);
     const attachment = String(req.body?.paymentProofAttachment || req.body?.payment_proof_attachment || '').trim().slice(0, 2000) || null;
     if (!proofRef) {
@@ -279,8 +290,9 @@ async function submitBusinessInvoicePaymentProof(req, res) {
          mark_paid_confirmed_at = NULL,
          updated_at = NOW()
        WHERE id = $1 AND business_id = $2 AND status NOT IN ('paid', 'cancelled')
+         AND ($6::text IS NULL OR ${paymentReviewVersion} = $6)
        RETURNING *`,
-      [req.params.invoiceId, access.id, proofRef, attachment, req.user.id]
+      [req.params.invoiceId, access.id, proofRef, attachment, req.user.id, req.body.expectedPaymentVersion ?? null]
     );
     if (!inv) return res.status(409).json({ error: 'Invoice not found or not payable', code: 'invoice_not_payable' });
     await logBusinessAction(req, {
@@ -304,6 +316,7 @@ async function markInvoicePaid(req, res) {
   try {
     const access = await canWriteBusinessFinance(req.user.id, req.params.id);
     if (!access) return res.status(404).json({ error: 'Business not found' });
+    if (invalidReviewVersion(req.body)) return res.status(400).json({ error: 'Invalid invoice version' });
 
     const { amount, paymentProofReference, payment_proof_reference: proofSnake } = req.body;
     const proofRef = String(paymentProofReference || proofSnake || '').trim().slice(0, 200);
@@ -311,12 +324,19 @@ async function markInvoicePaid(req, res) {
 
   const invoice = await withTransaction(pool, async (client) => {
       const { rows: [existing] } = await client.query(
-        `SELECT * FROM business_invoices WHERE id = $1 AND business_id = $2 FOR UPDATE`,
+        `SELECT *, ${paymentReviewVersion} AS payment_review_version
+           FROM business_invoices WHERE id = $1 AND business_id = $2 FOR UPDATE`,
         [req.params.invoiceId, access.id]
       );
       if (!existing) {
         const err = new Error('Invoice not found');
         err.status = 404;
+        throw err;
+      }
+      if (req.body.expectedPaymentVersion != null && req.body.expectedPaymentVersion !== existing.payment_review_version) {
+        const err = new Error('The invoice changed. Reload before retrying.');
+        err.status = 409;
+        err.code = 'invoice_review_changed';
         throw err;
       }
       if (['cancelled', 'voided'].includes(existing.status)) {

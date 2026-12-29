@@ -57,6 +57,8 @@ test('Business Hub invoice safe workflows: read-only roles, honest loading, auth
  let invoiceFailure=true,matchingFailure=true,detailFailure=true,detailDelay=false,managedWrite=false,managedCredit=false,managedEmpty=false,ownerEmpty=false,ownerInvoiceDelay=false;
  let browser,listFail=false,portfolioFail=false,managedFail=false,ownedFail=false,emptyMerchant=false,emptyPortfolio=false,slowMerchant=false,homeFail=false,reportsFail=false,hubSalesFail=false;
  const calls=[],writes=[],errors=[];
+ const paymentWrites=[];
+ let payment={payment_review_version:'1.1'},stalePayment=false;
  try{
  browser=await chromium.launch({channel:'chrome',headless:true});const page=await browser.newPage({viewport:{width:1280,height:920}});page.setDefaultTimeout(20000);page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/*',async route=>{
@@ -64,6 +66,18 @@ test('Business Hub invoice safe workflows: read-only roles, honest loading, auth
   if(url.origin!==origin)return route.abort();
   if(!p.startsWith('/api/'))return route.continue();
   calls.push({p,m});
+  if(m==='POST' && ['/api/businesses/301/invoices/sent/pay/proof','/api/businesses/301/invoices/sent/pay'].includes(p)){
+    const body=request.postDataJSON();
+    paymentWrites.push({p,body});
+    if(stalePayment)return route.fulfill({status:409,json:{code:'invoice_review_changed'}});
+    const invoice={id:'sent',business_id:301,currency_code:'USD',status:'sent',total:'24.68',amount_paid:'0.00'};
+    if(p.endsWith('/proof')){
+      payment={payment_review_version:'1.2',payment_proof_reference:body.paymentProofReference,
+        payment_proof_attachment:body.paymentProofAttachment,payment_proof_submitted_by:'fixture-owner'};
+      return route.fulfill({json:{invoice:{...invoice,...payment},pendingApproval:true}});
+    }
+    return route.fulfill({json:{invoice:{...invoice,...payment,mark_paid_confirmed_by:'fixture-owner',amount_paid:body.amount,status:'partial'}}});
+  }
   if(m==='PUT' && /^\/api\/businesses\/301\/invoices\/(draft|sent)$/.test(p)){writes.push({p,m,body:request.postDataJSON()});return route.fulfill({json:{invoice:{id:p.split('/').pop()}}});}
   if(m!=='GET'){writes.push({p,m});return route.fulfill({status:403,json:{error:'Unexpected write in visual fixture'}})}
   const fail=()=>route.fulfill({status:503,json:{error:'Fixture unavailable'}}),json=x=>route.fulfill({json:x});
@@ -106,7 +120,7 @@ test('Business Hub invoice safe workflows: read-only roles, honest loading, auth
   if(/^\/api\/businesses\/(301|202)\/invoices\/(draft|sent|reader)$/.test(p)){
     const id=p.split('/').pop(),biz=p.split('/')[3];if(detailDelay)await new Promise(r=>setTimeout(r,typeof detailDelay==='number'?detailDelay:750));if(detailFailure)return fail();
     const inv=row(id,id==='sent'?'sent':'draft',{business_id:biz,invoice_tax_rate:'0.00',notes:'Fixture note',line_items:[{description:'Authoritative first line',quantity:2,unit_price:12.34,type:'item',amount:24.68},{description:'Authoritative discount',quantity:1,unit_price:1,type:'discount',amount:1}]});
-    return json({invoice:inv});
+    return json({invoice:id==='sent'?{...inv,...payment}:inv});
   }
   if(p==='/api/businesses/301/credit-topups'){const next=url.searchParams.get('offset')==='20';return json({topups:next?[{id:'fixture-topup-old',recipientCustomerId:'fixture-owner',currencyCode:'JPY',amountCents:17,status:'pending'}]:[{id:'fixture-topup-1',recipientCustomerId:'fixture-owner',currencyCode:'JPY',amountCents:1234,status:'pending'},{id:'fixture-topup-2',recipientCustomerId:'fixture-owner',currencyCode:'KWD',amountCents:4567,status:'pending'},{id:'fixture-iqd',recipientCustomerId:'fixture-owner',currencyCode:'IQD',currencyMinorUnits:3,amountCents:1234,status:'pending'},{id:'fixture-aed',recipientCustomerId:'fixture-owner',currencyCode:'AED',currencyMinorUnits:2,amountCents:1234,status:'pending'},{id:'fixture-vuv',recipientCustomerId:'fixture-owner',currencyCode:'VUV',currencyMinorUnits:0,amountCents:1234,status:'pending'},{id:'fixture-topup-3',recipientCustomerId:'fixture-owner',currencyCode:null,amountCents:5000,status:'pending'}],pagination:{limit:20,offset:next?20:0,hasMore:!next,nextOffset:next?null:20}});}
   if(p.endsWith('/memberships'))return json({data:[{id:'fixture-member',user_id:'fixture-owner',user_email:'fixture@example.test',role:'employee',status:'active'}]});
@@ -208,6 +222,58 @@ test('Business Hub invoice safe workflows: read-only roles, honest loading, auth
  assert.deepEqual(Object.keys(writes[2].body).sort(),['client_company','client_email','client_name','due_date','notes']);
  assert.equal(writes[2].body.client_name,'Sent metadata only');
 
+ // A proof is a pending request. Only a different finance member can
+ // confirm the reviewed version, and retries must reread that version.
+ const reviewButton=sent.getByRole('button',{name:'Mark Paid',exact:true});
+ const review=page.getByRole('dialog',{name:'Review payment',exact:true});
+ await reviewButton.click();await review.waitFor();
+ assert.equal(await review.locator('#bh-invoice-amount').count(),0);
+ await review.getByRole('button',{name:'Submit proof'}).click();
+ await review.getByRole('alert').waitFor();
+ assert.equal(paymentWrites.length,0);
+ await review.locator('#bh-invoice-proof').fill(' SYN-123 ');
+ await review.locator('#bh-invoice-attachment').fill('Synthetic receipt');
+ await review.getByRole('button',{name:'Submit proof'}).click();await review.waitFor({state:'hidden'});
+ assert.deepEqual(paymentWrites,[{p:'/api/businesses/301/invoices/sent/pay/proof',body:{
+   expectedPaymentVersion:'1.1',paymentProofReference:'SYN-123',paymentProofAttachment:'Synthetic receipt'}}]);
+ await reviewButton.click();await review.getByRole('status').waitFor();
+ assert.equal(await review.getByRole('button',{name:'Confirm payment'}).count(),0);
+ await page.keyboard.press('Escape');await review.waitFor({state:'hidden'});
+ payment.payment_proof_submitted_by='other-finance-member';
+ await reviewButton.click();await review.getByText('Synthetic receipt',{exact:true}).waitFor();
+ const confirm=review.getByRole('button',{name:'Confirm payment',exact:true});
+ const received=review.locator('#bh-invoice-amount');
+ assert.equal(await received.inputValue(),'24.68');
+ for(const invalid of ['0','5.005','25','1e1','']){
+   await received.fill(invalid);await confirm.click();await review.getByRole('alert').waitFor();
+ }
+ assert.equal(paymentWrites.length,1);
+ stalePayment=true;
+ await received.fill('5.00');await confirm.click();
+ await review.getByRole('button',{name:'Retry',exact:true}).waitFor();
+ assert.equal(await confirm.count(),0);
+ stalePayment=false;payment.payment_review_version='1.3';payment.payment_proof_reference='REVISED';
+ await review.getByRole('button',{name:'Retry',exact:true}).click();
+ await review.getByText('REVISED',{exact:true}).waitFor();
+ assert.equal(await received.inputValue(),'24.68');
+ await received.fill('5,00');await confirm.click();await review.waitFor({state:'hidden'});
+ assert.deepEqual(paymentWrites.slice(1),['1.2','1.3'].map(expectedPaymentVersion=>({
+   p:'/api/businesses/301/invoices/sent/pay',body:{expectedPaymentVersion,amount:'5.00'}})));
+ payment={payment_review_version:'1.4',status:'paid'};
+ await reviewButton.click();await review.getByRole('status').waitFor();
+ assert.equal(await confirm.count(),0);
+ assert.equal(await review.locator('#bh-invoice-proof').count(),0);
+ await page.keyboard.press('Escape');await review.waitFor({state:'hidden'});
+ payment={payment_review_version:'1.5',business_id:202,payment_proof_reference:'WRONG BUSINESS',payment_proof_submitted_by:'other'};
+ await reviewButton.click();await review.getByRole('button',{name:'Retry',exact:true}).waitFor();
+ assert.equal(await review.getByText('WRONG BUSINESS',{exact:true}).count(),0);
+ assert.equal(await confirm.count(),0);
+ payment={payment_review_version:'1.6',amount_paid:'5.00',status:'partial',payment_proof_reference:'NEXT',payment_proof_submitted_by:'other'};
+ await review.getByRole('button',{name:'Retry',exact:true}).click();
+ await received.waitFor();assert.equal(await received.inputValue(),'19.68');
+ await page.keyboard.press('Escape');await review.waitFor({state:'hidden'});
+ payment={payment_review_version:'1.7'};
+
  // Clean and dirty exits restore focus and cannot write.
  await page.getByRole('button',{name:'+ New Invoice',exact:true}).click();
  let newDialog=page.getByRole('dialog',{name:'New Invoice',exact:true});await newDialog.waitFor();
@@ -295,6 +361,6 @@ test('Business Hub invoice safe workflows: read-only roles, honest loading, auth
  const small320=await mobileDialog.locator('button:visible,input:visible,textarea:visible,select:visible').evaluateAll(els=>els.map(e=>({w:e.getBoundingClientRect().width,h:e.getBoundingClientRect().height})).filter(r=>r.w<43.9||r.h<43.9));
  assert.deepEqual(small320,[]);
  await page.keyboard.press('Escape');await mobileDialog.waitFor({state:'hidden'});
- assert.equal(writes.length,3);assert.deepEqual(errors,[]);
+ assert.equal(writes.length,3);assert.equal(paymentWrites.length,3);assert.deepEqual(errors,[]);
  }finally{if(browser)await browser.close();await new Promise(r=>server.close(r))}
 });

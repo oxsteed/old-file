@@ -141,6 +141,83 @@ const surfaces = [['Business Hub', business, 1], ['personal helper', helper, 11]
     expect(await read(1)).toMatchObject({ status: 'sent', amount_paid: '0.00', payment_proof_submitted_by: null });
   });
 
+  const review = async (user = 'owner') => {
+    const { body } = await request(app).get(business + 1).set('x-fixture-user', user).expect(200);
+    const version = body.invoice.payment_review_version;
+    expect(typeof version).toBe('string');
+    expect(version.length).toBeGreaterThan(0);
+    return { expectedPaymentVersion: version };
+  };
+
+  test('Hub proof submission and confirmation are separate scoped actions on a reviewed invoice', async () => {
+    const path = business + 1;
+    await action(path + '/send').expect(200);
+    const first = await review('writer');
+    const proof = { ...first, paymentProofReference: 'SYN-123', paymentProofAttachment: 'Synthetic receipt' };
+    await action(path + '/pay/proof', proof, 'reader').expect(403);
+    await action(business + '2/pay/proof', proof).expect(409);
+    const pending = await action(path + '/pay/proof', proof, 'writer').expect(200);
+    expect(pending.body.pendingApproval).toBe(true);
+    expect(await read(1)).toMatchObject({ amount_paid: '0.00', status: 'sent', payment_proof_submitted_by: 'writer' });
+    const current = await review();
+    await action(path + '/pay/proof', proof, 'writer').expect(409);
+    await action(path + '/pay', current, 'writer').expect(403);
+    await action(path + '/pay', current, 'reader').expect(403);
+    await action(path + '/pay', { ...current, amount: '5.00' }).expect(200);
+    const partial = await read(1);
+    expect(partial).toMatchObject({ status: 'partial', amount_paid: '5.00', mark_paid_confirmed_by: 'owner' });
+    await action(path + '/pay', { ...current, amount: '5.00' }).expect(409);
+    expect(await read(1)).toEqual(partial);
+  });
+
+  test.each(['owner', 'second-reviewer'])('concurrent partial confirmation by %s records the amount only once', async other => {
+    const path = business + 1;
+    if (other !== 'owner') {
+      await pool.query(`INSERT INTO business_members VALUES
+        (3,1,'second-reviewer','owner','manager','active',now()+interval '1 day',now())`);
+    }
+    await action(path + '/send').expect(200);
+    await action(path + '/pay/proof', { ...await review('writer'), paymentProofReference: 'ONCE' }, 'writer').expect(200);
+    const payment = { ...await review(), amount: '5.00' };
+    const secondPayment = { ...await review(other), amount: '5.00' };
+    const results = await Promise.all([action(path + '/pay', payment), action(path + '/pay', secondPayment, other)]);
+    expect(results.map(r => r.status).sort()).toEqual([200, 409]);
+    expect(results.find(r => r.status === 409).body.code).toBe('invoice_review_changed');
+    expect(await read(1)).toMatchObject({ status: 'partial', amount_paid: '5.00' });
+    const nextProof = { ...await review('writer'), paymentProofReference: 'NEXT' };
+    await action(path + '/pay/proof', nextProof, 'writer').expect(200);
+    await action(path + '/pay', { ...await review(), amount: '15.00' }).expect(200);
+    expect(await read(1)).toMatchObject({ status: 'paid', amount_paid: '20.00' });
+  });
+
+  test('a queued confirmation cannot approve replacement proof or a different draft total', async () => {
+    const path = business + 1;
+    const before = await review();
+    await edit(path, draftChange).expect(200);
+    await action(path + '/pay/proof', { ...before, paymentProofReference: 'STALE' }, 'writer').expect(409);
+    await action(path + '/pay/proof', { ...await review(), paymentProofReference: 'ORIGINAL' }, 'writer').expect(200);
+    const current = await review();
+    const blocker = await pool.connect();
+    const pending = [];
+    try {
+      await blocker.query('BEGIN');
+      await blocker.query('SELECT id FROM business_invoices WHERE id=1 FOR UPDATE');
+      pending.push(action(path + '/pay/proof', { ...current, paymentProofReference: 'REPLACED' }, 'writer').then(r => r));
+      await waitForLocks(1);
+      pending.push(action(path + '/pay', current).then(r => r));
+      await waitForLocks(2);
+    } finally {
+      await blocker.query('ROLLBACK');
+      blocker.release();
+      await Promise.allSettled(pending);
+    }
+    expect((await Promise.all(pending)).map(r => r.status)).toEqual([200, 409]);
+    expect(await read(1)).toMatchObject({ payment_proof_reference: 'REPLACED', amount_paid: '0.00', status: 'draft' });
+    await action(path + '/pay', { expectedPaymentVersion: null }).expect(400);
+    await action(path + '/pay', await review()).expect(200);
+    expect(await read(1)).toMatchObject({ amount_paid: '105.00', status: 'paid' });
+  });
+
   describe.each(surfaces)('%s', (_name, base, id) => {
     const path = base + id;
 
