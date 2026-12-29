@@ -25,7 +25,7 @@ const {
   round2,
   PUBLIC_VIEW_STATUSES,
   assertCreatableStatus,
-  validateInvoiceUpdate,
+  validateInvoiceEdit,
   validateLineItems,
   computeInvoiceTotals,
   resolvePaymentDelta,
@@ -199,17 +199,17 @@ async function updateInvoice(req, res) {
     if (!access) return res.status(404).json({ error: 'Business not found' });
 
     const { rows: [existing] } = await pool.query(
-      'SELECT * FROM business_invoices WHERE id = $1 AND business_id = $2',
-      [req.params.invoiceId, access.id]
+      'SELECT status, sent_at FROM business_invoices WHERE id = $1 AND business_id = $2 AND user_id = $3',
+      [req.params.invoiceId, access.id, access.owner_id]
     );
     if (!existing) return res.status(404).json({ error: 'Invoice not found' });
 
-    const immutabilityError = validateInvoiceUpdate(existing, req.body);
+    const immutabilityError = validateInvoiceEdit(existing, req.body);
     if (immutabilityError) return res.status(400).json({ error: immutabilityError });
 
     const {
       client_name, client_email, client_company,
-      due_date, line_items, invoice_tax_rate, notes, status,
+      due_date, line_items, invoice_tax_rate, notes,
     } = req.body;
 
     // Recalculate totals if line items provided
@@ -220,6 +220,8 @@ async function updateInvoice(req, res) {
       ({ subtotal, tax_amount, total } = computeInvoiceTotals(line_items, invoice_tax_rate));
     }
 
+    // PostgreSQL rechecks the lifecycle predicate after a concurrent action
+    // releases its row lock. Never apply a stale edit or write status here.
     const { rows: [inv] } = await pool.query(`
       UPDATE business_invoices SET
         client_name      = COALESCE($1, client_name),
@@ -232,10 +234,9 @@ async function updateInvoice(req, res) {
         tax_amount       = COALESCE($8, tax_amount),
         total            = COALESCE($9, total),
         notes            = COALESCE($10, notes),
-        status           = COALESCE($11, status),
-        sent_at          = CASE WHEN $11 = 'sent' AND sent_at IS NULL THEN NOW() ELSE sent_at END,
         updated_at       = NOW()
-      WHERE id = $12 AND business_id = $13 AND user_id = $14
+      WHERE id = $11 AND business_id = $12 AND user_id = $13
+        AND status = $14 AND (sent_at IS NULL) = $15
       RETURNING *
     `, [
       client_name || null, client_email || null, client_company || null,
@@ -245,11 +246,11 @@ async function updateInvoice(req, res) {
       subtotal != null ? subtotal : null,
       tax_amount != null ? tax_amount : null,
       total != null ? total : null,
-      notes || null, status || null,
-      req.params.invoiceId, access.id, access.owner_id,
+      notes || null, req.params.invoiceId, access.id, access.owner_id,
+      existing.status, existing.sent_at == null,
     ]);
 
-    if (!inv) return res.status(404).json({ error: 'Invoice not found' });
+    if (!inv) return res.status(409).json({ error: 'The invoice changed. Reload before retrying.' });
     return res.json({ invoice: serializeInvoice(inv) });
   } catch (err) {
     logger.error('updateInvoice error', { err: err.message });
@@ -751,17 +752,17 @@ async function updateHelperInvoice(req, res) {
     const invoiceId = req.params.invoiceId;
 
     const { rows: [existing] } = await pool.query(
-      'SELECT * FROM business_invoices WHERE id = $1 AND user_id = $2 AND business_id IS NULL',
+      'SELECT status, sent_at FROM business_invoices WHERE id = $1 AND user_id = $2 AND business_id IS NULL',
       [invoiceId, userId]
     );
     if (!existing) return res.status(404).json({ error: 'Invoice not found' });
 
-    const immutabilityError = validateInvoiceUpdate(existing, req.body);
+    const immutabilityError = validateInvoiceEdit(existing, req.body);
     if (immutabilityError) return res.status(400).json({ error: immutabilityError });
 
     const {
       client_name, client_email, client_company,
-      due_date, line_items, invoice_tax_rate, notes, status,
+      due_date, line_items, invoice_tax_rate, notes,
     } = req.body;
 
     // Recalculate totals if line items provided
@@ -784,10 +785,9 @@ async function updateHelperInvoice(req, res) {
         tax_amount       = COALESCE($8, tax_amount),
         total            = COALESCE($9, total),
         notes            = COALESCE($10, notes),
-        status           = COALESCE($11, status),
-        sent_at          = CASE WHEN $11 = 'sent' AND sent_at IS NULL THEN NOW() ELSE sent_at END,
         updated_at       = NOW()
-      WHERE id = $12 AND user_id = $13 AND business_id IS NULL
+      WHERE id = $11 AND user_id = $12 AND business_id IS NULL
+        AND status = $13 AND (sent_at IS NULL) = $14
       RETURNING *
     `, [
       client_name || null, client_email || null, client_company || null,
@@ -797,11 +797,11 @@ async function updateHelperInvoice(req, res) {
       subtotal != null ? subtotal : null,
       tax_amount != null ? tax_amount : null,
       total != null ? total : null,
-      notes || null, status || null,
-      invoiceId, userId,
+      notes || null, invoiceId, userId,
+      existing.status, existing.sent_at == null,
     ]);
 
-    if (!inv) return res.status(404).json({ error: 'Invoice not found' });
+    if (!inv) return res.status(409).json({ error: 'The invoice changed. Reload before retrying.' });
     return res.json({ invoice: serializeInvoice(inv) });
   } catch (err) {
     logger.error('updateHelperInvoice error', { err: err.message });

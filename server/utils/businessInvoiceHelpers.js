@@ -15,6 +15,15 @@ function assertCreatableStatus(status) {
   return null;
 }
 
+// Ordinary PUT accepts an echoed status from older clients, never a transition.
+// Admin actions have separate transition rules and call validateInvoiceUpdate.
+function validateInvoiceEdit(existing, body) {
+  if (body.status != null && body.status !== existing.status) {
+    return 'Use the dedicated invoice action to change status';
+  }
+  return validateInvoiceUpdate(existing, body);
+}
+
 function validateInvoiceUpdate(existing, body) {
   const status = String(existing.status || '').toLowerCase();
   if (status === 'paid' || status === 'cancelled') {
@@ -22,7 +31,7 @@ function validateInvoiceUpdate(existing, body) {
   }
 
   const requestedStatus = body.status != null ? String(body.status).toLowerCase() : null;
-  if (LOCKED_LINE_ITEM_STATUSES.has(status)) {
+  if (LOCKED_LINE_ITEM_STATUSES.has(status) || existing.sent_at != null) {
     const forbiddenFields = ['line_items', 'invoice_tax_rate', 'subtotal', 'tax_amount', 'total'];
     for (const field of forbiddenFields) {
       if (body[field] !== undefined && body[field] !== null) {
@@ -207,6 +216,7 @@ module.exports = {
   round2,
   PUBLIC_VIEW_STATUSES,
   assertCreatableStatus,
+  validateInvoiceEdit,
   validateInvoiceUpdate,
   validateLineItems,
   computeInvoiceTotals,
