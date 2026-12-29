@@ -8,14 +8,20 @@ const clinicBillingController = require('../controllers/clinicBillingController'
 const clinicLabController = require('../controllers/clinicLabController');
 const clinicReminderController = require('../controllers/clinicReminderController');
 const { authenticate } = require('../middleware/auth');
+const { rejectImpersonated } = require('../middleware/rejectImpersonated');
+const { noClinicCache, requireClinicRuntime, rejectClinicPracticeSession,
+  clinicAvailability, availableToSession, clinicProvisioningUnavailable } = require('../middleware/clinicLaunchGate');
 
-// Clinic module (Phase 1). Every route requires an OxSteed login; clinic
-// membership and role checks run in the service layer against
-// clinic_staff, so a login alone never grants access to a clinic's
-// patients.
-router.use(authenticate);
+// Explicit default-OFF clinic runtime. The status probe is intentionally
+// non-sensitive; no clinic controller runs before launch, authenticated
+// standard non-impersonated session, and existing service membership checks.
+router.use(noClinicCache);
+router.get('/availability', clinicAvailability, authenticate, rejectImpersonated,
+  rejectClinicPracticeSession, availableToSession);
+router.use(requireClinicRuntime, authenticate, rejectImpersonated, rejectClinicPracticeSession);
 
-router.post('/', clinicController.createClinic);
+// Self-service creation remains closed even if the runtime is enabled.
+router.post('/', clinicProvisioningUnavailable);
 router.get('/mine', clinicController.listMyClinics);
 router.patch('/:clinicId/settings', clinicController.updateClinicSettings);
 router.post('/:clinicId/transfer-ownership', clinicController.transferClinicOwnership);

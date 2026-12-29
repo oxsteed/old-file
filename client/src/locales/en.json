@@ -60584,6 +60584,21 @@
     "failed": "Verification could not be confirmed. Sign in and try again, or contact privacy support."
   },
   "clinic": {
+    "launch": {
+      "title": "Clinic workspace",
+      "unavailable": "The clinic workspace is not available yet. Please try again after approved setup.",
+      "homeSubtitle": "Open an approved clinic workspace.",
+      "noMembership": "You do not have an active clinic assignment.",
+      "provisioningUnavailable": "New clinic setup requires a separately approved provisioning process."
+    },
+    "safety": {
+      "creditUnavailable": "OxSteed Credit is not available for clinic settlement; reference-only claims are not payments.",
+      "requiresReconciliation": "Requires reconciliation",
+      "settlementUnknown": "Paid amount and balance are not verified.",
+      "recordedUnverified": "Recorded, not verified",
+      "voidReference": "Void recorded reference",
+      "voidReferencePrompt": "Reason to void this recorded reference (record correction only; no wallet refund):"
+    },
     "loading": "Loading…",
     "loadError": "Something went wrong. Please try again.",
     "notMember": "You are not on this clinic's staff.",

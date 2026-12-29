@@ -60584,6 +60584,21 @@
     "failed": "Nou pa t ka konfime verifikasyon an. Konekte epi eseye ankò, oswa kontakte sèvis konfidansyalite a."
   },
   "clinic": {
+    "launch": {
+      "title": "Espas klinik",
+      "unavailable": "Espas klinik la poko disponib. Eseye ankò apre konfigirasyon ki apwouve a.",
+      "homeSubtitle": "Louvri yon espas klinik ki apwouve.",
+      "noMembership": "Ou pa gen okenn afektasyon klinik aktif.",
+      "provisioningUnavailable": "Pou mete yon nouvo klinik sou pye, fòk gen yon pwosesis apwobasyon apa."
+    },
+    "safety": {
+      "creditUnavailable": "OxSteed Credit pa disponib pou regle peman klinik; yon referans sèlman se pa yon peman.",
+      "requiresReconciliation": "Bezwen rekonsilyasyon",
+      "settlementUnknown": "Montan ki peye a ak balans lan pa verifye.",
+      "recordedUnverified": "Anrejistre, pa verifye",
+      "voidReference": "Anile referans ki anrejistre a",
+      "voidReferencePrompt": "Rezon pou anile referans sa a (se koreksyon dosye sèlman, pa gen ranbousman nan bous):"
+    },
     "loading": "N ap chaje…",
     "loadError": "Gen yon pwoblèm. Tanpri eseye ankò.",
     "notMember": "Ou pa nan ekip klinik sa a.",

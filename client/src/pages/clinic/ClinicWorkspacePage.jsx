@@ -45,7 +45,6 @@ import {
   receiveStock,
   recordPayment,
   removeInvoiceLine,
-  setCreditRate,
   setInvoiceDiscount,
   setMedicationPrice,
   voidInvoice,
@@ -73,9 +72,10 @@ import {
   updatePatient,
 } from '../../api/clinic';
 import './ClinicWorkspace.css';
+import { CLINICAL_ROLES, FRONT_DESK_ROLES, patientPayload, reminderMessageFor, reminderWhatsAppUrl,
+  cashTenderFor, invoiceSettlementKnown, paymentRecordedUnverified, canVoidPaymentRecord,
+  reconciliationSettlementKnown } from './clinicSafetyPresentation';
 
-const CLINICAL_ROLES = ['owner', 'admin', 'clinician', 'nurse'];
-const FRONT_DESK_ROLES = ['owner', 'admin', 'clinician', 'nurse', 'receptionist'];
 const PHARMACY_ROLES = ['owner', 'admin', 'pharmacist', 'nurse'];
 const MONEY_ROLES = ['owner', 'admin', 'cashier'];
 const LAB_ROLES = ['owner', 'admin', 'lab', 'nurse', 'clinician'];
@@ -192,8 +192,6 @@ export default function ClinicWorkspacePage() {
   const [billingError, setBillingError] = useState(null);
   const [billingBusy, setBillingBusy] = useState(false);
   const [recon, setRecon] = useState(null);
-  const [billingSettings, setBillingSettings] = useState(null);
-  const [rateForm, setRateForm] = useState('');
   const [invQuery, setInvQuery] = useState('');
   const [invResults, setInvResults] = useState(null);
   const [invPatient, setInvPatient] = useState(null);
@@ -201,7 +199,7 @@ export default function ClinicWorkspacePage() {
   const [invForm, setInvForm] = useState({ visitId: '', currency: 'HTG' });
   const [lineForm, setLineForm] = useState({ lineType: 'consultation', description: '', quantity: '1', unitAmount: '' });
   const [discountForm, setDiscountForm] = useState({ percent: '', reason: '' });
-  const [paymentForm, setPaymentForm] = useState({ tender: 'cash_htg', amount: '', reference: '' });
+  const [paymentForm, setPaymentForm] = useState({ tender: 'cash_htg', amount: '' });
   const [priceForm, setPriceForm] = useState({ medicationId: '', salePrice: '', saleCurrency: 'HTG' });
 
   const [labTests, setLabTests] = useState(null);
@@ -566,8 +564,6 @@ export default function ClinicWorkspacePage() {
       .catch(() => setBillingError(t('clinic.loadError')));
     getBillingSettings(clinicId)
       .then((settings) => {
-        setBillingSettings(settings);
-        setRateForm(settings.creditUsdHtgRate ?? '');
         setInvForm((form) => ({ ...form, currency: settings.defaultCurrency || 'HTG' }));
       })
       .catch(() => {});
@@ -589,9 +585,8 @@ export default function ClinicWorkspacePage() {
         reason: detail.discountReason || '',
       });
       setPaymentForm({
-        tender: detail.currency === 'USD' ? 'cash_usd' : 'cash_htg',
-        amount: detail.balance > 0 ? String(detail.balance) : '',
-        reference: '',
+        tender: cashTenderFor(detail.currency) || '',
+        amount: invoiceSettlementKnown(detail) && detail.balance > 0 ? String(detail.balance) : '',
       });
     } catch (err) {
       setBillingError(err?.response?.data?.error || t('clinic.loadError'));
@@ -657,7 +652,7 @@ export default function ClinicWorkspacePage() {
 
   const submitLine = async (event) => {
     event.preventDefault();
-    if (!invoiceDetail) return;
+    if (!invoiceSettlementKnown(invoiceDetail)) return;
     setBillingBusy(true);
     setBillingError(null);
     try {
@@ -677,7 +672,7 @@ export default function ClinicWorkspacePage() {
   };
 
   const doRemoveLine = async (line) => {
-    if (!invoiceDetail) return;
+    if (!invoiceSettlementKnown(invoiceDetail)) return;
     setBillingBusy(true);
     setBillingError(null);
     try {
@@ -692,7 +687,7 @@ export default function ClinicWorkspacePage() {
 
   const submitDiscount = async (event) => {
     event.preventDefault();
-    if (!invoiceDetail) return;
+    if (!invoiceSettlementKnown(invoiceDetail)) return;
     setBillingBusy(true);
     setBillingError(null);
     try {
@@ -709,7 +704,7 @@ export default function ClinicWorkspacePage() {
   };
 
   const doIssue = async () => {
-    if (!invoiceDetail) return;
+    if (!invoiceSettlementKnown(invoiceDetail)) return;
     setBillingBusy(true);
     setBillingError(null);
     try {
@@ -724,14 +719,14 @@ export default function ClinicWorkspacePage() {
 
   const submitPayment = async (event) => {
     event.preventDefault();
-    if (!invoiceDetail) return;
+    if (!canMoney || !invoiceSettlementKnown(invoiceDetail)
+      || paymentForm.tender!==cashTenderFor(invoiceDetail.currency)) return;
     setBillingBusy(true);
     setBillingError(null);
     try {
       await recordPayment(clinicId, invoiceDetail.id, {
         tender: paymentForm.tender,
         amount: Number(paymentForm.amount),
-        reference: paymentForm.reference || undefined,
       });
       await refreshDetail(invoiceDetail.id);
     } catch (err) {
@@ -742,7 +737,9 @@ export default function ClinicWorkspacePage() {
   };
 
   const doVoidPayment = async (payment) => {
-    const reason = window.prompt(t('clinic.billing.voidReasonPrompt'));
+    if(!canMoney || !canVoidPaymentRecord(invoiceDetail,payment))return;
+    const reason = window.prompt(t(paymentRecordedUnverified(payment)
+      ? 'clinic.safety.voidReferencePrompt' : 'clinic.billing.voidReasonPrompt'));
     if (!reason) return;
     setBillingBusy(true);
     setBillingError(null);
@@ -757,7 +754,7 @@ export default function ClinicWorkspacePage() {
   };
 
   const doVoidInvoice = async () => {
-    if (!invoiceDetail) return;
+    if (!invoiceSettlementKnown(invoiceDetail)) return;
     const reason = window.prompt(t('clinic.billing.voidReasonPrompt'));
     if (!reason) return;
     setBillingBusy(true);
@@ -765,20 +762,6 @@ export default function ClinicWorkspacePage() {
     try {
       await voidInvoice(clinicId, invoiceDetail.id, { reason });
       await refreshDetail(invoiceDetail.id);
-    } catch (err) {
-      setBillingError(err?.response?.data?.error || t('clinic.loadError'));
-    } finally {
-      setBillingBusy(false);
-    }
-  };
-
-  const submitRate = async (event) => {
-    event.preventDefault();
-    setBillingBusy(true);
-    setBillingError(null);
-    try {
-      const saved = await setCreditRate(clinicId, Number(rateForm));
-      setBillingSettings((s) => ({ ...(s || {}), creditUsdHtgRate: saved.creditUsdHtgRate }));
     } catch (err) {
       setBillingError(err?.response?.data?.error || t('clinic.loadError'));
     } finally {
@@ -946,20 +929,23 @@ export default function ClinicWorkspacePage() {
   };
 
   const refreshDue = useCallback(() => {
+    if(!canFrontDesk){setDueReminders(null);return;}
     listDueReminders(clinicId, 7)
       .then((rows) => { setDueReminders(rows || []); setReminderError(null); })
       .catch(() => setReminderError(t('clinic.loadError')));
-  }, [clinicId, t]);
+  }, [clinicId, t, canFrontDesk]);
 
   useEffect(() => { if (clinic && tab === 'appointments') refreshDue(); },
     [clinic, tab, refreshDue]);
 
   useEffect(() => {
-    if (!chartPatient) { setPatientReminders([]); return; }
+    if (!chartPatient || !canFrontDesk) { setPatientReminders([]); return; }
+    let alive=true;
     listPatientReminders(clinicId, chartPatient.id)
-      .then((rows) => setPatientReminders(rows || []))
-      .catch(() => setPatientReminders([]));
-  }, [clinicId, chartPatient]);
+      .then((rows) => {if(alive)setPatientReminders(rows || []);})
+      .catch(() => {if(alive)setPatientReminders([]);});
+    return ()=>{alive=false;};
+  }, [clinicId, chartPatient, canFrontDesk, role]);
 
   useEffect(() => {
     if (!chartPatient || !(role === 'owner' || role === 'admin')) {
@@ -972,6 +958,7 @@ export default function ClinicWorkspacePage() {
   }, [clinicId, chartPatient, role]);
 
   const doReminderAction = async (reminder, action) => {
+    if(!canFrontDesk)return;
     setReminderError(null);
     try {
       if (action === 'sent') await markReminderSent(clinicId, reminder.id, { channel: 'whatsapp' });
@@ -989,7 +976,7 @@ export default function ClinicWorkspacePage() {
 
   const submitFollowUp = async (event) => {
     event.preventDefault();
-    if (!chartPatient || !followForm.dueDate) return;
+    if (!canFrontDesk || !chartPatient || !followForm.dueDate) return;
     setSavingEncounter(true);
     setChartError(null);
     try {
@@ -998,7 +985,7 @@ export default function ClinicWorkspacePage() {
         visitId: activeVisit?.id || undefined,
         dueDate: followForm.dueDate,
         kind: followForm.kind,
-        message: followForm.message || undefined,
+        ...(canClinical && followForm.message ? {message:followForm.message} : {}),
       });
       setFollowForm({ dueDate: '', kind: 'follow_up', message: '' });
       const rows = await listPatientReminders(clinicId, chartPatient.id);
@@ -1188,11 +1175,8 @@ export default function ClinicWorkspacePage() {
     setRegistering(true);
     setPatientError(null);
     try {
-      const payload = { ...patientForm };
-      for (const key of Object.keys(payload)) {
-        if (payload[key] === '') payload[key] = undefined;
-      }
-      if (payload.ageYears !== undefined) payload.ageYears = Number(payload.ageYears);
+      const payload = patientPayload(patientForm,role);
+      if (!payload) return;
       const patient = await registerPatient(clinicId, payload);
       setPatientForm(emptyPatientForm());
       setShowRegister(false);
@@ -1294,13 +1278,15 @@ export default function ClinicWorkspacePage() {
       address: chartPatient.address || '',
       emergencyContactName: chartPatient.emergencyContactName || '',
       emergencyContactPhone: chartPatient.emergencyContactPhone || '',
-      allergies: chartPatient.allergies || '',
-      chronicConditions: chartPatient.chronicConditions || '',
-      notes: chartPatient.notes || '',
       sex: chartPatient.sex || 'unknown',
       dateOfBirth: chartPatient.dateOfBirth || '',
       ageYears: chartPatient.ageYears ?? '',
-      bloodType: chartPatient.bloodType || '',
+      ...(canClinical ? {
+        allergies: chartPatient.allergies || '',
+        chronicConditions: chartPatient.chronicConditions || '',
+        notes: chartPatient.notes || '',
+        bloodType: chartPatient.bloodType || '',
+      } : {}),
     });
     setProfileOpen(true);
   };
@@ -1311,23 +1297,13 @@ export default function ClinicWorkspacePage() {
     setSavingProfile(true);
     setChartError(null);
     try {
-      const payload = {};
-      if (canFrontDesk) {
-        for (const key of ['firstName', 'lastName', 'phone', 'secondaryPhone',
-          'address', 'emergencyContactName', 'emergencyContactPhone',
-          'sex', 'dateOfBirth', 'bloodType']) {
-          payload[key] = profileForm[key] === '' ? null : profileForm[key];
-        }
-        payload.ageYears = profileForm.ageYears === '' ? null : Number(profileForm.ageYears);
-      }
-      if (canClinical) {
-        for (const key of ['allergies', 'chronicConditions', 'notes']) {
-          payload[key] = profileForm[key] === '' ? null : profileForm[key];
-        }
-      }
+      const payload = patientPayload(profileForm,role,true);
+      if (!payload) return;
       const updated = await updatePatient(clinicId, chartPatient.id, payload);
       setChartPatient(updated);
       setProfileOpen(false);
+      // Demographic-only responses deliberately omit clinical profile fields.
+      // Do not reintroduce omitted fields from stale client state.
     } catch (err) {
       setChartError(err?.response?.data?.error || t('clinic.loadError'));
     } finally {
@@ -1833,6 +1809,7 @@ export default function ClinicWorkspacePage() {
                     <input type="number" min="0" max="130" value={patientForm.ageYears}
                       onChange={(e) => setPatientForm({ ...patientForm, ageYears: e.target.value })} />
                   </label>
+                  {canClinical ? (
                   <label>
                     <span>{t('clinic.patient.bloodType')}</span>
                     <select value={patientForm.bloodType}
@@ -1843,21 +1820,26 @@ export default function ClinicWorkspacePage() {
                       ))}
                     </select>
                   </label>
+                  ) : null}
                   <label className="clinic-form__wide">
                     <span>{t('clinic.patient.address')}</span>
                     <input value={patientForm.address}
                       onChange={(e) => setPatientForm({ ...patientForm, address: e.target.value })} />
                   </label>
+                  {canClinical ? (
                   <label className="clinic-form__wide">
                     <span>{t('clinic.patient.allergies')}</span>
                     <input value={patientForm.allergies}
                       onChange={(e) => setPatientForm({ ...patientForm, allergies: e.target.value })} />
                   </label>
+                  ) : null}
+                  {canClinical ? (
                   <label className="clinic-form__wide">
                     <span>{t('clinic.patient.chronicConditions')}</span>
                     <input value={patientForm.chronicConditions}
                       onChange={(e) => setPatientForm({ ...patientForm, chronicConditions: e.target.value })} />
                   </label>
+                  ) : null}
                   <label>
                     <span>{t('clinic.patient.emergencyContactName')}</span>
                     <input value={patientForm.emergencyContactName}
@@ -1868,11 +1850,13 @@ export default function ClinicWorkspacePage() {
                     <input value={patientForm.emergencyContactPhone} inputMode="tel" placeholder="+509"
                       onChange={(e) => setPatientForm({ ...patientForm, emergencyContactPhone: e.target.value })} />
                   </label>
+                  {canClinical ? (
                   <label className="clinic-form__wide">
                     <span>{t('clinic.patient.notes')}</span>
                     <input value={patientForm.notes}
                       onChange={(e) => setPatientForm({ ...patientForm, notes: e.target.value })} />
                   </label>
+                  ) : null}
                 </div>
                 {dupWarning ? (
                   <p className="clinic-alert" role="alert">
@@ -1953,10 +1937,10 @@ export default function ClinicWorkspacePage() {
                       {' · '}{t(`clinic.sex.${chartPatient.sex}`)}
                       {chartPatient.dateOfBirth ? ` · ${chartPatient.dateOfBirth}` : ''}
                       {chartPatient.ageYears != null ? ` · ${t('clinic.patient.ageShort', { age: chartPatient.ageYears })}` : ''}
-                      {chartPatient.bloodType ? ` · ${chartPatient.bloodType}` : ''}
+                      {canClinical && chartPatient.bloodType ? ` · ${chartPatient.bloodType}` : ''}
                     </p>
                   </div>
-                  {chartPatient.allergies ? (
+                  {canClinical && chartPatient.allergies ? (
                     <span className="clinic-chip clinic-chip--alert">
                       <AlertTriangle size={14} aria-hidden /> {t('clinic.chart.allergies')}: {chartPatient.allergies}
                     </span>
@@ -2054,9 +2038,10 @@ export default function ClinicWorkspacePage() {
                         <input type="number" min="0" max="130" disabled={!canFrontDesk} value={profileForm.ageYears}
                           onChange={(e) => setProfileForm({ ...profileForm, ageYears: e.target.value })} />
                       </label>
+                      {canClinical ? (
                       <label>
                         <span>{t('clinic.patient.bloodType')}</span>
-                        <select disabled={!canFrontDesk} value={profileForm.bloodType}
+                        <select value={profileForm.bloodType}
                           onChange={(e) => setProfileForm({ ...profileForm, bloodType: e.target.value })}>
                           <option value="">{t('clinic.patient.bloodTypeUnknown')}</option>
                           {['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].map((b) => (
@@ -2064,21 +2049,26 @@ export default function ClinicWorkspacePage() {
                           ))}
                         </select>
                       </label>
+                      ) : null}
                       <label className="clinic-form__wide">
                         <span>{t('clinic.patient.address')}</span>
                         <input disabled={!canFrontDesk} value={profileForm.address}
                           onChange={(e) => setProfileForm({ ...profileForm, address: e.target.value })} />
                       </label>
+                      {canClinical ? (
                       <label className="clinic-form__wide">
                         <span>{t('clinic.patient.allergies')}</span>
-                        <input disabled={!canClinical} value={profileForm.allergies}
+                        <input value={profileForm.allergies}
                           onChange={(e) => setProfileForm({ ...profileForm, allergies: e.target.value })} />
                       </label>
+                      ) : null}
+                      {canClinical ? (
                       <label className="clinic-form__wide">
                         <span>{t('clinic.patient.chronicConditions')}</span>
-                        <input disabled={!canClinical} value={profileForm.chronicConditions}
+                        <input value={profileForm.chronicConditions}
                           onChange={(e) => setProfileForm({ ...profileForm, chronicConditions: e.target.value })} />
                       </label>
+                      ) : null}
                       <label>
                         <span>{t('clinic.patient.emergencyContactName')}</span>
                         <input disabled={!canFrontDesk} value={profileForm.emergencyContactName}
@@ -2089,11 +2079,13 @@ export default function ClinicWorkspacePage() {
                         <input disabled={!canFrontDesk} value={profileForm.emergencyContactPhone} inputMode="tel" placeholder="+509"
                           onChange={(e) => setProfileForm({ ...profileForm, emergencyContactPhone: e.target.value })} />
                       </label>
+                      {canClinical ? (
                       <label className="clinic-form__wide">
                         <span>{t('clinic.patient.notes')}</span>
-                        <input disabled={!canClinical} value={profileForm.notes}
+                        <input value={profileForm.notes}
                           onChange={(e) => setProfileForm({ ...profileForm, notes: e.target.value })} />
                       </label>
+                      ) : null}
                     </div>
                     <div className="clinic-form__actions">
                       <button type="submit" className="clinic-btn clinic-btn--primary" disabled={savingProfile}>
@@ -2105,7 +2097,7 @@ export default function ClinicWorkspacePage() {
                     </div>
                   </form>
                 ) : null}
-                {chartPatient.chronicConditions ? (
+                {canClinical && chartPatient.chronicConditions ? (
                   <p className="clinic-chart__fact">
                     <strong>{t('clinic.patient.chronicConditions')}:</strong> {chartPatient.chronicConditions}
                   </p>
@@ -2440,7 +2432,7 @@ export default function ClinicWorkspacePage() {
                           ) : null}
                         </div>
                         ) : null}
-                        <div className="clinic-panel">
+                        {canFrontDesk ? <div className="clinic-panel">
                           <h3>{t('clinic.reminders.title')}</h3>
                           {patientReminders.filter((r) => r.status === 'scheduled').length === 0 ? (
                             <p className="clinic-empty">{t('clinic.reminders.noneScheduled')}</p>
@@ -2450,7 +2442,7 @@ export default function ClinicWorkspacePage() {
                                 <li key={reminder.id} className="clinic-row">
                                   <span className="clinic-row__main">
                                     <strong>{reminder.dueDate}</strong>
-                                    <span className="clinic-muted">{reminder.message || ''}</span>
+                                    <span className="clinic-muted">{reminderMessageFor(role,reminder.message) || ''}</span>
                                   </span>
                                   <span className="clinic-chip">{t(`clinic.reminders.kinds.${reminder.kind}`)}</span>
                                   <button type="button" className="clinic-btn clinic-btn--quiet" onClick={() => doReminderAction(reminder, 'cancel')}>
@@ -2476,11 +2468,13 @@ export default function ClinicWorkspacePage() {
                                   ))}
                                 </select>
                               </label>
-                              <label>
-                                <span>{t('clinic.reminders.message')}</span>
-                                <input value={followForm.message}
-                                  onChange={(e) => setFollowForm({ ...followForm, message: e.target.value })} />
-                              </label>
+                              {canClinical ? (
+                                <label>
+                                  <span>{t('clinic.reminders.message')}</span>
+                                  <input value={followForm.message}
+                                    onChange={(e) => setFollowForm({ ...followForm, message: e.target.value })} />
+                                </label>
+                              ) : null}
                             </div>
                             <div className="clinic-form__actions">
                               <button type="submit" className="clinic-btn" disabled={savingEncounter}>
@@ -2488,7 +2482,7 @@ export default function ClinicWorkspacePage() {
                               </button>
                             </div>
                           </form>
-                        </div>
+                        </div> : null}
                         {(role === 'owner' || role === 'admin') ? (
                           <div className="clinic-panel">
                             <h3>{t('clinic.chart.accessTitle')}</h3>
@@ -2620,7 +2614,7 @@ export default function ClinicWorkspacePage() {
                 </ul>
               </div>
             ) : null}
-            <div className="clinic-panel">
+            {canFrontDesk ? <div className="clinic-panel">
               <h3>{t('clinic.reminders.dueTitle')}</h3>
               {reminderError ? <p className="clinic-alert" role="alert">{reminderError}</p> : null}
               {dueReminders === null ? (
@@ -2635,16 +2629,17 @@ export default function ClinicWorkspacePage() {
                         <strong>{reminder.patientName || reminder.patientCode}</strong>
                         <span className="clinic-muted">
                           {reminder.dueDate} · {reminder.phone || ''}
-                          {reminder.message ? ` · ${reminder.message}` : ''}
+                          {reminderMessageFor(role,reminder.message) ? ` · ${reminderMessageFor(role,reminder.message)}` : ''}
                         </span>
                       </span>
                       <span className="clinic-chip">{t(`clinic.reminders.kinds.${reminder.kind}`)}</span>
-                      {reminder.phone ? (
+                      {reminderWhatsAppUrl(reminder.phone) ? (
                         <a
                           className="clinic-btn clinic-btn--primary"
-                          href={`https://wa.me/${reminder.phone.replace(/\D/g, '')}${reminder.message ? `?text=${encodeURIComponent(reminder.message)}` : ''}`}
+                          href={reminderWhatsAppUrl(reminder.phone)}
                           target="_blank"
-                          rel="noreferrer"
+                          rel="noopener noreferrer"
+                          referrerPolicy="no-referrer"
                         >
                           {t('clinic.reminders.whatsapp')}
                         </a>
@@ -2659,7 +2654,7 @@ export default function ClinicWorkspacePage() {
                   ))}
                 </ul>
               )}
-            </div>
+            </div> : null}
             {apptError ? <p className="clinic-alert" role="alert">{apptError}</p> : null}
             <div className="clinic-actions">
               <label>
@@ -3086,40 +3081,42 @@ export default function ClinicWorkspacePage() {
                 ) : (
                   <ul className="clinic-rows">
                     {recon.tenders.map((row) => (
-                      <li key={row.tender} className="clinic-row">
+                      <li key={JSON.stringify([row.tender,row.tenderCurrency,row.invoiceCurrency])} className="clinic-row">
                         <span className="clinic-row__main">
                           <strong>{t(`clinic.billing.tenders.${row.tender}`)}</strong>
                           <span className="clinic-muted">{row.payments} {t('clinic.billing.payments')}</span>
+                          {(row.tender==='oxsteed_credit'||row.settlementVerified!==true) ? (
+                            <span className="clinic-chip clinic-chip--alert">{t('clinic.safety.recordedUnverified')}</span>
+                          ) : null}
                         </span>
                         <span className="clinic-chip">{row.tenderTotal} {row.tenderCurrency}</span>
                       </li>
                     ))}
                   </ul>
                 )}
-                {recon.outstanding.map((row) => (
-                  <p key={row.currency} className="clinic-muted">
-                    {t('clinic.billing.outstanding')}: {row.balance} {row.currency} ({row.count})
-                  </p>
-                ))}
+                {reconciliationSettlementKnown(recon)?<>
+                  {recon.invoices.filter(row=>row.settlementVerified===false).map(row=>(
+                    <p key={JSON.stringify([row.currency,row.recordedStatus])} className="clinic-alert">
+                      {t('clinic.safety.requiresReconciliation')} · {row.count} · {row.currency}
+                      {typeof row.recordedPaid==='number' ? ` · ${t('clinic.safety.recordedUnverified')}: ${row.recordedPaid}` : ''}
+                    </p>
+                  ))}
+                  {recon.unverifiedOutstanding.map(row=>(
+                    <p key={'unverified-'+row.currency} className="clinic-alert">
+                      {t('clinic.safety.requiresReconciliation')} · {row.count} · {row.currency}
+                      {' · '}{t('clinic.safety.recordedUnverified')}: {row.recordedTotal}
+                      {' · '}{t('clinic.safety.settlementUnknown')}
+                    </p>
+                  ))}
+                  {recon.outstanding.map((row) => (
+                    <p key={row.currency} className="clinic-muted">
+                      {t('clinic.billing.outstanding')}: {row.balance} {row.currency} ({row.count})
+                    </p>
+                  ))}
+                </>:<p className="clinic-alert">{t('clinic.safety.requiresReconciliation')}</p>}
               </div>
             ) : null}
-            {(role === 'owner' || role === 'admin') ? (
-              <form className="clinic-form" onSubmit={submitRate}>
-                <h3>{t('clinic.billing.rateTitle')}</h3>
-                <div className="clinic-form__grid">
-                  <label>
-                    <span>{t('clinic.billing.rateLabel')}</span>
-                    <input type="number" min="0" step="0.01" value={rateForm}
-                      onChange={(e) => setRateForm(e.target.value)} placeholder="130" />
-                  </label>
-                </div>
-                <div className="clinic-form__actions">
-                  <button type="submit" className="clinic-btn" disabled={billingBusy}>
-                    {t('clinic.billing.rateSave')}
-                  </button>
-                </div>
-              </form>
-            ) : null}
+            <p className="clinic-muted">{t('clinic.safety.creditUnavailable')}</p>
 
             {!invoiceDetail ? (
               <>
@@ -3206,12 +3203,12 @@ export default function ClinicWorkspacePage() {
                             <span className="clinic-muted">{inv.patientCode}</span>
                           </span>
                           <span className="clinic-chip">{inv.total} {inv.currency}</span>
-                          {inv.balance > 0 ? (
+                          {invoiceSettlementKnown(inv) && inv.balance > 0 ? (
                             <span className="clinic-chip clinic-chip--alert">
                               {t('clinic.billing.balance')}: {inv.balance}
                             </span>
                           ) : null}
-                          <span className="clinic-chip">{t(`clinic.billing.statuses.${inv.status}`)}</span>
+                          <span className="clinic-chip">{invoiceSettlementKnown(inv) ? t(`clinic.billing.statuses.${inv.status}`) : t('clinic.safety.requiresReconciliation')}</span>
                           <button type="button" className="clinic-btn" onClick={() => openInvoice(inv.id)}>
                             {t('clinic.billing.open')}
                           </button>
@@ -3230,7 +3227,7 @@ export default function ClinicWorkspacePage() {
                   <button type="button" className="clinic-btn" onClick={() => window.print()}>
                     {t('clinic.billing.print')}
                   </button>
-                  {invoiceDetail.status !== 'voided' && invoiceDetail.status !== 'paid' ? (
+                  {invoiceSettlementKnown(invoiceDetail) && invoiceDetail.status !== 'voided' && invoiceDetail.status !== 'paid' ? (
                     <button type="button" className="clinic-btn clinic-btn--quiet" disabled={billingBusy} onClick={doVoidInvoice}>
                       {t('clinic.billing.voidInvoice')}
                     </button>
@@ -3238,11 +3235,13 @@ export default function ClinicWorkspacePage() {
                 </div>
                 <h3>{invoiceDetail.invoiceNumber} · {invoiceDetail.patientCode}</h3>
                 <p>
-                  <span className="clinic-chip">{t(`clinic.billing.statuses.${invoiceDetail.status}`)}</span>{' '}
+                  <span className="clinic-chip">{invoiceSettlementKnown(invoiceDetail) ? t(`clinic.billing.statuses.${invoiceDetail.status}`) : t('clinic.safety.requiresReconciliation')}</span>{' '}
                   <span className="clinic-muted">
-                    {t('clinic.billing.total')}: {invoiceDetail.total} {invoiceDetail.currency} ·{' '}
-                    {t('clinic.billing.paid')}: {invoiceDetail.amountPaid} ·{' '}
-                    {t('clinic.billing.balance')}: {invoiceDetail.balance}
+                    {t('clinic.billing.total')}: {invoiceDetail.total} {invoiceDetail.currency}
+                    {invoiceSettlementKnown(invoiceDetail)?<>
+                      {' · '}{t('clinic.billing.paid')}: {invoiceDetail.amountPaid}
+                      {' · '}{t('clinic.billing.balance')}: {invoiceDetail.balance}
+                    </>:<> {' · '}{t('clinic.safety.settlementUnknown')}</>}
                   </span>
                 </p>
                 <ul className="clinic-rows">
@@ -3253,7 +3252,7 @@ export default function ClinicWorkspacePage() {
                         <span className="clinic-muted">{line.quantity} × {line.unitAmount}</span>
                       </span>
                       <span className="clinic-chip">{line.lineTotal} {invoiceDetail.currency}</span>
-                      {invoiceDetail.status === 'draft' && !line.dispenseId ? (
+                      {invoiceSettlementKnown(invoiceDetail) && invoiceDetail.status === 'draft' && !line.dispenseId ? (
                         <button type="button" className="clinic-btn clinic-btn--quiet" disabled={billingBusy} onClick={() => doRemoveLine(line)}>
                           {t('clinic.billing.removeLine')}
                         </button>
@@ -3261,7 +3260,7 @@ export default function ClinicWorkspacePage() {
                     </li>
                   ))}
                 </ul>
-                {invoiceDetail.status === 'draft' ? (
+                {invoiceSettlementKnown(invoiceDetail) && invoiceDetail.status === 'draft' ? (
                   <>
                     <form onSubmit={submitLine}>
                       <div className="clinic-form__grid">
@@ -3297,7 +3296,7 @@ export default function ClinicWorkspacePage() {
                     </form>
                   </>
                 ) : null}
-                {canMoney && invoiceDetail.amountPaid === 0 && invoiceDetail.status !== 'voided' ? (
+                {canMoney && invoiceSettlementKnown(invoiceDetail) && invoiceDetail.amountPaid === 0 && invoiceDetail.status !== 'voided' ? (
                   <form onSubmit={submitDiscount}>
                     <div className="clinic-form__grid">
                       <label>
@@ -3327,27 +3326,29 @@ export default function ClinicWorkspacePage() {
                           <span className="clinic-muted">
                             {payment.tenderAmount} {payment.tenderCurrency}
                             {payment.reference ? ` · ${payment.reference}` : ''}
+                            {paymentRecordedUnverified(payment)?` · ${t('clinic.safety.recordedUnverified')}`:''}
                           </span>
                         </span>
-                        <span className="clinic-chip">{payment.invoiceAmount} {invoiceDetail.currency}</span>
+                        <span className="clinic-chip">{paymentRecordedUnverified(payment) ? t('clinic.safety.recordedUnverified')+' · ':' '}
+                          {payment.invoiceAmount} {invoiceDetail.currency}</span>
                         {payment.status === 'voided' ? (
                           <span className="clinic-chip clinic-chip--cancelled">{t('clinic.billing.voided')}</span>
-                        ) : canMoney ? (
+                        ) : canMoney && canVoidPaymentRecord(invoiceDetail,payment) ? (
                           <button type="button" className="clinic-btn clinic-btn--quiet" disabled={billingBusy} onClick={() => doVoidPayment(payment)}>
-                            {t('clinic.billing.voidPayment')}
+                            {t(paymentRecordedUnverified(payment)?'clinic.safety.voidReference':'clinic.billing.voidPayment')}
                           </button>
                         ) : null}
                       </li>
                     ))}
                   </ul>
                 ) : null}
-                {canMoney && (invoiceDetail.status === 'issued' || invoiceDetail.status === 'partially_paid') ? (
+                {canMoney && invoiceSettlementKnown(invoiceDetail) && cashTenderFor(invoiceDetail.currency) && (invoiceDetail.status === 'issued' || invoiceDetail.status === 'partially_paid') ? (
                   <form onSubmit={submitPayment}>
                     <div className="clinic-form__grid">
                       <label>
                         <span>{t('clinic.billing.tender')}</span>
                         <select value={paymentForm.tender} onChange={(e) => setPaymentForm({ ...paymentForm, tender: e.target.value })}>
-                          {['cash_htg', 'cash_usd', 'oxsteed_credit'].map((tender) => (
+                          {[cashTenderFor(invoiceDetail.currency)].map((tender) => (
                             <option key={tender} value={tender}>{t(`clinic.billing.tenders.${tender}`)}</option>
                           ))}
                         </select>
@@ -3357,13 +3358,6 @@ export default function ClinicWorkspacePage() {
                         <input required type="number" min="0" step="0.01" value={paymentForm.amount}
                           onChange={(e) => setPaymentForm({ ...paymentForm, amount: e.target.value })} />
                       </label>
-                      {paymentForm.tender === 'oxsteed_credit' ? (
-                        <label>
-                          <span>{t('clinic.billing.reference')}</span>
-                          <input required value={paymentForm.reference}
-                            onChange={(e) => setPaymentForm({ ...paymentForm, reference: e.target.value })} />
-                        </label>
-                      ) : null}
                     </div>
                     <div className="clinic-form__actions">
                       <button type="submit" className="clinic-btn clinic-btn--primary" disabled={billingBusy}>
@@ -3383,8 +3377,10 @@ export default function ClinicWorkspacePage() {
                     ))}
                   </ul>
                   <p>{t('clinic.billing.total')}: {invoiceDetail.total} {invoiceDetail.currency}</p>
-                  <p>{t('clinic.billing.paid')}: {invoiceDetail.amountPaid} {invoiceDetail.currency}</p>
-                  <p>{t('clinic.billing.balance')}: {invoiceDetail.balance} {invoiceDetail.currency}</p>
+                  {invoiceSettlementKnown(invoiceDetail)?<>
+                    <p>{t('clinic.billing.paid')}: {invoiceDetail.amountPaid} {invoiceDetail.currency}</p>
+                    <p>{t('clinic.billing.balance')}: {invoiceDetail.balance} {invoiceDetail.currency}</p>
+                  </>:<p>{t('clinic.safety.requiresReconciliation')} · {t('clinic.safety.settlementUnknown')}</p>}
                   <p className="clinic-print-sheet__footer">{t('clinic.poweredBy')}</p>
                 </div>
               </div>

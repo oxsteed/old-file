@@ -60584,6 +60584,21 @@
     "failed": "No se pudo confirmar la verificación. Inicia sesión e inténtalo de nuevo o contacta con el servicio de privacidad."
   },
   "clinic": {
+    "launch": {
+      "title": "Espacio de clínica",
+      "unavailable": "El espacio de clínica aún no está disponible. Vuelve a intentarlo después de la configuración aprobada.",
+      "homeSubtitle": "Abre un espacio de clínica aprobado.",
+      "noMembership": "No tienes ninguna asignación clínica activa.",
+      "provisioningUnavailable": "La creación de una clínica requiere un proceso de habilitación aprobado por separado."
+    },
+    "safety": {
+      "creditUnavailable": "OxSteed Credit no está disponible para liquidar pagos de clínica; una referencia por sí sola no constituye un pago.",
+      "requiresReconciliation": "Requiere conciliación",
+      "settlementUnknown": "El importe pagado y el saldo no están verificados.",
+      "recordedUnverified": "Registrado, no verificado",
+      "voidReference": "Anular referencia registrada",
+      "voidReferencePrompt": "Motivo para anular esta referencia (solo corrección del registro; no hay reembolso en la billetera):"
+    },
     "loading": "Cargando…",
     "loadError": "Algo salió mal. Inténtelo de nuevo.",
     "notMember": "Usted no forma parte del personal de esta clínica.",
