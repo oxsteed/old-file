@@ -12,6 +12,7 @@ const {
   spendWithCreditInTransaction,
   resolveSpendParticipant,
 } = require('../services/creditSpendAdapter');
+const quotePolicy=require('../services/businessOwner/policyService');
 const { PLATFORM_CURRENCY_MINOR_UNITS } = require('../utils/platformCurrencies');
 const { canAccessBusinessThread } = require('../services/businessMemberScope');
 const {
@@ -394,11 +395,11 @@ async function loadChatQuote(quoteKind, quoteId, client = pool, lock = false) {
   // (the catch swallowed the error, Postgres aborted the txn, and
   // the message insert then failed). Select per kind.
   const ownerColumns = quoteKind === 'business'
-    ? 'business_id, NULL::uuid AS helper_id, currency_code'
+    ? 'business_id, NULL::uuid AS helper_id, currency_code,version,approved_by,approved_total_cents,created_by'
     : 'NULL::bigint AS business_id, helper_id, currency_code';
   const { rows } = await client.query(
     `SELECT id, conversation_id, guest_session_id, ${ownerColumns},
-            status, total_cents, amount_paid_cents
+            status, total_cents, amount_paid_cents,superseded_at
        FROM ${table} WHERE id = ${idParam} LIMIT 1${lock ? ' FOR UPDATE' : ''}`,
     [String(quoteId)],
   ).catch(() => ({ rows: [] }));
@@ -409,11 +410,15 @@ async function requireExactPaymentQuote(client,context) {
   if (!validChatQuoteTuple(context.quoteKind,context.quoteId))
     throw new AppError('Invalid payment quote reference',409,'quote_thread_mismatch');
   if (!context.quoteKind) return null;
+  const policy=context.quoteKind==='business'&&!context.refund?await quotePolicy.lockQuotePolicy(client,context.businessId):null;
   const quote=await loadChatQuote(context.quoteKind,context.quoteId,client,true);
   if (!chatQuoteMatchesPayment(quote,context))
     throw new AppError('Quote does not match this payment context',409,'quote_thread_mismatch');
   if (PLATFORM_CURRENCY_MINOR_UNITS[quote.currency_code] !== 2 || quote.currency_code !== context.currency)
     throw new AppError('Quote currency cannot be verified for this payment',409,'quote_currency_unverified');
+  if (!context.refund && (quote.superseded_at || !['sent','accepted','approved'].includes(quote.status)))
+    throw new AppError('Quote is no longer payable',409,'quote_locked');
+  if (policy) await quotePolicy.assertQuoteAcceptanceAllowed(client,quote,{policy});
   const total=Number(quote.total_cents), paid=Number(quote.amount_paid_cents??0), amount=context.amountCents;
   if (!Number.isSafeInteger(total)||total<0||!Number.isSafeInteger(paid)||paid<0||!Number.isSafeInteger(amount)||amount<=0
       || (context.refund ? paid < amount : paid+amount>total))
@@ -885,6 +890,13 @@ exports.requestPayment = async (req, res, next) => {
       // infer it from a mutable profile (or nominal USD) at settlement.
       if (PLATFORM_CURRENCY_MINOR_UNITS[quoted.currency_code] !== 2 || quoted.currency_code !== normalized.currency)
         return bad(res,409,'Quote currency cannot be verified for this payment','quote_currency_unverified');
+      if (quoted.superseded_at || !['sent','accepted','approved'].includes(quoted.status)) return bad(res,409,'Quote is no longer payable','quote_locked');
+      if(normalized.quoteKind==='business') await withTransaction(pool,async client=>{
+        const policy=await quotePolicy.lockQuotePolicy(client,businessId);
+        const current=await loadChatQuote('business',quoted.id,client,true);
+        if(!chatQuoteMatchesPayment(current,{quoteKind:'business',quoteId:quoted.id,conversationId:normalized.conversationId,guestSessionId:normalized.guestSessionId,businessId,helperId})) throw new AppError('Quote changed before request',409,'quote_thread_mismatch');
+        await quotePolicy.assertQuoteAcceptanceAllowed(client,current,{policy});
+      },'business_chat_payment_request_policy');
       const total=Number(quoted.total_cents),paid=Number(quoted.amount_paid_cents??0);
       availableQuoteAmount=Number.isSafeInteger(total)&&Number.isSafeInteger(paid)&&paid>=0 ? total-paid : -1;
     }
@@ -1057,6 +1069,7 @@ exports.requestPayment = async (req, res, next) => {
       replayed,
     });
   } catch (err) {
+    if(err instanceof AppError&&err.status<500)return bad(res,err.status,err.message,err.code);
     next(err);
   }
 };

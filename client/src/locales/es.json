@@ -55764,6 +55764,7 @@
       "ownerOnly": "Solo el dueño puede cambiar estas políticas.",
       "thresholds": "Límites de aprobación",
       "thresholdsHelp": "Deja un campo vacío para no poner límite. Montos en dólares.",
+      "quoteCurrencyReviewRequired": "Los umbrales de cotización no tienen una moneda verificada. Mientras haya un umbral activo, toda cotización de un usuario que no sea propietario requiere aprobación independiente.",
       "quote": "Cotizaciones por encima requieren aprobación",
       "expense": "Gastos por encima requieren aprobación",
       "refund": "Reembolsos por encima: solo el dueño",

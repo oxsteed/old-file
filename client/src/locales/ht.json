@@ -55764,6 +55764,7 @@
       "ownerOnly": "Se pwopriyetè a sèlman ki ka chanje règ sa yo.",
       "thresholds": "Limit apwobasyon",
       "thresholdsHelp": "Kite yon chan vid pou pa gen limit. Montan an dola.",
+      "quoteCurrencyReviewRequired": "Limit devis yo pa gen yon lajan ki verifye. Lè yon limit aktif, tout devis yon moun ki pa pwopriyetè fè bezwen yon apwobasyon endepandan.",
       "quote": "Devi ki pi wo bezwen apwobasyon anvan yo voye",
       "expense": "Depans ki pi wo bezwen apwobasyon",
       "refund": "Ranbousman ki pi wo: pwopriyetè sèlman",

@@ -24,7 +24,9 @@ const {
   toPublicQuoteCard,
   toChatStatus,
 } = require('../services/chatQuotes');
-const { canAccessBusinessThread } = require('../services/businessMemberScope');
+const { canAccessBusinessThread,resolveMemberScopes } = require('../services/businessMemberScope');
+const quotePolicy=require('../services/businessOwner/policyService');
+const {isImpersonatedRequest}=require('../middleware/rejectImpersonated');
 const { checkScheduleAgreementGate } = require('../services/chatAgreements');
 const { issueBearerToken, matchesBearerToken } = require('../security/bearerTokens');
 const bookingLifecycle = require('../services/bookingRequestLifecycle');
@@ -81,6 +83,15 @@ async function assertProviderAccess(userId, { kind, businessId, helperId, conver
     return { ok: false, status: 403, error: 'Not allowed to share helper quotes for another user' };
   }
   return { ok: true, helperId: hid };
+}
+
+async function requireBusinessQuoteScope(userId,businessId,{client=pool,create=false,edit=false}={}){
+  const scope=(await resolveMemberScopes(userId,{client,fresh:true})).get(Number(businessId));
+  if(!scope || (scope.role!=='owner' && (!scope.permissions.has('quotes.send')
+      || (create && !scope.permissions.has('quotes.create')) || (edit && !scope.permissions.has('quotes.edit'))))){
+    throw new AppError('Quote send or create permission is required',403,'business_finance_write_required');
+  }
+  return scope;
 }
 
 async function postConversationMessage({
@@ -294,6 +305,7 @@ exports.shareQuote = async (req, res, next) => {
 
     const body = req.body || {};
     const kind = String(body.kind || body.quoteKind || '').toLowerCase();
+    if(kind==='business'&&isImpersonatedRequest(req))return bad(res,403,'Impersonated sessions cannot perform this action','impersonation_blocked');
     if (!QUOTE_KINDS.has(kind)) return bad(res, 400, 'kind must be business or helper', 'validation_failed');
     const clientRequestId = getClientRequestId(req);
     if (clientRequestId === false) {
@@ -336,6 +348,7 @@ exports.shareQuote = async (req, res, next) => {
     if (!access.ok) return abort(access.status, access.error, 'forbidden');
 
     const requestedId = body.quoteId || body.quote_id || null;
+    const quoteScope=kind==='business'?await requireBusinessQuoteScope(userId,businessId,{client,create:!requestedId}):null;
     const conflict = () => abort(409, 'Quote or request belongs to a different context', 'quote_thread_mismatch');
     const matchesDestination = row => same(row.conversation_id, conversationId) && same(row.guest_session_id, guestSessionId);
     const matchesProvider = row => kind === 'helper'
@@ -394,6 +407,9 @@ exports.shareQuote = async (req, res, next) => {
       // an authoritative share from an independently committed quote.
       if (partials.length) return conflict();
     }
+    const currentPolicy=kind==='business'?await quotePolicy.lockQuotePolicy(client,businessId):null;
+    // No draft or artifact is created when quick-build requires approval.
+    if (kind==='business' && !requestedId) await quotePolicy.assertQuoteSendAllowed(client,businessId,null,quoteScope.role,quoteScope.permissions,{quote:{created_by:userId},policy:currentPolicy});
     let quote = null;
     let quoteId = requestedId;
 
@@ -488,10 +504,15 @@ exports.shareQuote = async (req, res, next) => {
     }
 
     if (quote && body.expected_currency_code!=null && quote.currency_code!==body.expected_currency_code) return abort(409,'Quote currency changed','quote_currency_unverified');
+    if (quote?.superseded_at) return abort(409,'Quote was superseded','quote_locked');
     if (quote && PLATFORM_CURRENCY_MINOR_UNITS[quote.currency_code]!==2) return abort(409,'Quote currency requires reconciliation','quote_currency_unverified');
     if (!quote || !matchesProvider(quote) || !matchesClient(quote)
         || ((quote.conversation_id || quote.guest_session_id) && !matchesDestination(quote))) return conflict();
 
+    if (kind==='business') {
+      if (['draft','sent'].includes(quote.status)) await quotePolicy.authorizeQuotePublication(client,quote,quoteScope.role,quoteScope.permissions,userId,{policy:currentPolicy});
+      else await quotePolicy.assertQuoteSendAllowed(client,businessId,quote.id,quoteScope.role,quoteScope.permissions,{quote,policy:currentPolicy});
+    }
     // A concurrent first share may have claimed an unlinked draft since
     // the read. Never fall back to the stale row if the write lost.
 
@@ -683,6 +704,7 @@ exports.getQuote = async (req, res, next) => {
 exports.respondQuote = async (req, res, next) => {
   try {
     const kind = String(req.params.kind || '').toLowerCase();
+    if(kind==='business'&&isImpersonatedRequest(req))return bad(res,403,'Impersonated sessions cannot perform this action','impersonation_blocked');
     if (!QUOTE_KINDS.has(kind)) return bad(res, 400, 'Invalid kind');
     const action = String(req.body?.action || req.body?.response || '').toLowerCase();
     if (!RESPOND_ACTIONS.has(action)) {
@@ -761,7 +783,15 @@ exports.respondQuote = async (req, res, next) => {
     const table = kind === 'business' ? 'business_quotes' : 'helper_quotes';
     let updated = replayed ? quote : null;
     if (!updated) {
-      const { rows } = await pool.query(
+      const update = async client => {
+      if (kind==='business' && action==='accept') {
+        const policy=await quotePolicy.lockQuotePolicy(client,quote.business_id);
+        const current=await loadQuote(kind,quote.id,client,true);
+        if(!current || current.status!=='sent' || current.superseded_at || Number(current.total_cents)!==Number(quote.total_cents)
+          || current.currency_code!==quote.currency_code || Number(current.version||1)!==Number(quote.version||1)) return {rows:[]};
+        await quotePolicy.assertQuoteAcceptanceAllowed(client,current,{policy});
+      }
+      return client.query(
         `UPDATE ${table}
             SET status = $2,
                 decline_reason = $3,
@@ -772,6 +802,8 @@ exports.respondQuote = async (req, res, next) => {
           RETURNING *`,
         [quote.id, nextStatus, action === 'accept' ? null : reason, clientRequestId, action],
       );
+      };
+      const {rows}=kind==='business'&&action==='accept'?await withTransaction(pool,update,'chat_quote_accept_policy'):await update(pool);
       updated = rows[0] || null;
       if (!updated && clientRequestId) {
         const current = await loadQuote(kind, quote.id);
@@ -863,6 +895,7 @@ exports.respondQuote = async (req, res, next) => {
       idempotent: replayed,
     });
   } catch (err) {
+    if (err instanceof AppError && err.status<500) return bad(res,err.status,err.message,err.code);
     next(err);
   }
 };
@@ -876,6 +909,7 @@ exports.reviseQuote = async (req, res, next) => {
     const userId = req.user?.id;
     if (!userId) return bad(res, 401, 'Authentication required', 'auth_error');
     const kind = String(req.params.kind || '').toLowerCase();
+    if(kind==='business'&&isImpersonatedRequest(req))return bad(res,403,'Impersonated sessions cannot perform this action','impersonation_blocked');
     if (!QUOTE_KINDS.has(kind)) return bad(res, 400, 'Invalid kind');
 
     const parent = await loadQuote(kind, req.params.id);
@@ -928,16 +962,29 @@ exports.reviseQuote = async (req, res, next) => {
     const nextVersion = (Number(parent.version) || 1) + 1;
 
     if (PLATFORM_CURRENCY_MINOR_UNITS[parent.currency_code]!==2) return bad(res,409,'Quote currency requires reconciliation','quote_currency_unverified');
-    // Mark parent superseded
-    const table = kind === 'business' ? 'business_quotes' : 'helper_quotes';
-    await pool.query(
-      `UPDATE ${table} SET superseded_at = NOW(), updated_at = NOW() WHERE id = $1`,
-      [parent.id],
-    );
-
     let created;
     if (kind === 'business') {
-      const { rows } = await pool.query(
+      created=await withTransaction(pool,async client=>{
+      // Match share's lock order: destination first, then policy, then quote.
+      if(parent.conversation_id){
+        const conv=await assertConversationParticipant(userId,parent.conversation_id,{writable:true,client,lock:true});
+        if(!conv||String(conv.business_id)!==String(businessId)||!await canAccessBusinessThread(userId,businessId,{assignedHelperId:conv.helper_id,client,fresh:true,action:'reply'}))
+          throw new AppError('No access to this thread',403,'forbidden');
+      }
+      if(parent.guest_session_id && !await assertGuestInquiryAccess(userId,parent.guest_session_id,'reply',{client,lock:true}))
+        throw new AppError('No access to this guest inquiry',403,'forbidden');
+      const scope=await requireBusinessQuoteScope(userId,businessId,{client,create:true,edit:true});
+      const policy=await quotePolicy.lockQuotePolicy(client,businessId);
+      const current=await loadQuote(kind,parent.id,client,true);
+      if(!current||current.superseded_at||current.status!==parent.status||current.booking_request_id
+          || Number(current.total_cents)!==Number(parent.total_cents)||current.currency_code!==parent.currency_code
+          || Number(current.version||1)!==Number(parent.version||1)||String(current.updated_at)!==String(parent.updated_at)
+          || String(current.conversation_id)!==String(parent.conversation_id)||String(current.guest_session_id)!==String(parent.guest_session_id))
+        throw new AppError('Quote changed before revision',409,'quote_locked');
+      // Parent approval cannot authorize different terms. Fail before
+      // inserting or superseding when independent approval is required.
+      await quotePolicy.assertQuoteSendAllowed(client,businessId,null,scope.role,scope.permissions,{quote:{created_by:userId,total_cents:total,currency_code:current.currency_code},policy});
+      const { rows } = await client.query(
         `INSERT INTO business_quotes
            (business_id, client_name, client_email, title, line_items, subtotal_cents, tax_rate, total_cents,
             valid_until, token, status, conversation_id, guest_session_id, created_by, parent_quote_id, version,
@@ -965,8 +1012,14 @@ exports.reviseQuote = async (req, res, next) => {
           parent.booking_request_id || null,
         ],
       );
-      created = rows[0];
+      const revision=rows[0];
+      if(!revision) throw new Error('Quote revision was not created');
+      await quotePolicy.authorizeQuotePublication(client,revision,scope.role,scope.permissions,userId,{policy});
+      await client.query('UPDATE business_quotes SET superseded_at = NOW(), updated_at = NOW() WHERE id = $1',[current.id]);
+      return revision;
+      },'business_chat_quote_revision');
     } else {
+      await pool.query('UPDATE helper_quotes SET superseded_at = NOW(), updated_at = NOW() WHERE id = $1',[parent.id]);
       const { rows } = await pool.query(
         `INSERT INTO helper_quotes
            (job_id, helper_id, line_items, tax_rate, subtotal_cents, tax_cents, total_cents,
@@ -1062,6 +1115,7 @@ exports.reviseQuote = async (req, res, next) => {
       share: shareResult,
     });
   } catch (err) {
+    if (err instanceof AppError && err.status<500) return bad(res,err.status,err.message,err.code);
     next(err);
   }
 };

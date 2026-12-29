@@ -55,7 +55,7 @@ test('replays quote acceptance and repairs the durable status message', async ()
   const quote = {
     id: 'quote-1',
     status: 'sent',
-    title: 'Ceiling fan installation',currency_code:'USD',
+    title: 'Ceiling fan installation',currency_code:'USD',total_cents:1000,version:1,
     business_id: 'business-1',
     conversation_id: 'conversation-1',
     guest_session_id: null,
@@ -78,6 +78,9 @@ test('replays quote acceptance and repairs the durable status message', async ()
   mockQuery
     .mockResolvedValueOnce({ rows: [quote] }) // first quote load
     .mockResolvedValueOnce({ rows: [{ id: 'conversation-1', customer_id: 'customer-1' }] }) // participant
+    .mockResolvedValueOnce({rows:[]}) // policy advisory
+    .mockResolvedValueOnce({rows:[]}) // no configured policy
+    .mockResolvedValueOnce({rows:[quote]}) // locked quote
     .mockResolvedValueOnce({ rows: [updated] }) // response transition
     .mockResolvedValueOnce({ rows: [message] }) // timeline message insert
     .mockResolvedValueOnce({ rows: [] }) // conversation timestamp

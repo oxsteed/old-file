@@ -55764,6 +55764,7 @@
       "ownerOnly": "Only the owner can change these policies.",
       "thresholds": "Approval thresholds",
       "thresholdsHelp": "Leave a field empty for no limit. Amounts are in dollars.",
+      "quoteCurrencyReviewRequired": "Quote thresholds have no verified currency. While a threshold is enabled, every non-owner quote requires independent approval.",
       "quote": "Quotes above this need approval to send",
       "expense": "Expenses above this need approval",
       "refund": "Refunds above this: owner only",

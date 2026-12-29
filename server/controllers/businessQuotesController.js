@@ -2,6 +2,8 @@ const pool = require('../db');
 const crypto = require('crypto');
 const { PLATFORM_CURRENCY_MINOR_UNITS } = require('../utils/platformCurrencies');
 const { withTransaction } = require('../utils/transaction');
+const quotePolicy = require('../services/businessOwner/policyService');
+const {resolveMemberScopes}=require('../services/businessMemberScope');
 const { logBusinessAction } = require('../services/businessAuditLog');
 const {
   issueBearerToken, bearerTokenCandidates, withoutBearerToken,
@@ -226,12 +228,13 @@ exports.updateQuote = async (req, res, next) => {
     const row = await pool.query(
       `UPDATE business_quotes SET client_name=$1, client_email=$2, title=$3, line_items=$4,
        subtotal_cents=$5, tax_rate=$6, total_cents=$7, valid_until=$8, status=COALESCE($9,status), updated_at=NOW()
-       ,standard_terms=COALESCE($12,standard_terms)${clearApproval} WHERE id=$10 AND business_id=$11 RETURNING *`,
+       ,standard_terms=COALESCE($12,standard_terms)${clearApproval} WHERE id=$10 AND business_id=$11${contentChanged?" AND status='draft'":''} RETURNING *`,
       [nextContent.client_name, nextContent.client_email, nextContent.title,
         JSON.stringify(nextItems), subtotal, nextTaxRate,
         total, nextContent.valid_until,
         status, quoteId, businessId,req.body.standard_terms??null]
     );
+    if(!row.rows.length)return res.status(409).json({error:'Quote changed before update',code:'quote_content_locked'});
     res.json(serializeQuote(row.rows[0]));
   } catch (err) { next(err); }
 };
@@ -240,16 +243,18 @@ exports.sendQuote = async (req, res, next) => {
   const { businessId } = req.params;
   const quoteId = req.params.quoteId || req.params.id; // routes use :quoteId
   try {
-    // Groups 5-6 item 226: quotes above the approval threshold need an approver.
-    await require('../services/businessOwner/policyService').assertQuoteSendAllowed(pool, businessId, quoteId, req.businessRole, req.permissions);
-    // Sending mints the public link (D-2822): rotate so the shown-once
-    // plaintext in this response is the only usable copy; any link
-    // copied from the draft creation response stops working here.
-    const { token, stored: storedToken } = issueBearerToken();
-    const row = await pool.query(
-      `UPDATE business_quotes SET status='sent', token=$3, updated_at=NOW() WHERE id=$1 AND business_id=$2 AND status='draft' AND currency_code IS NOT NULL RETURNING *`,
-      [quoteId, businessId, storedToken]
-    );
+    // Use live permissions, the same policy lock as settings edits, and
+    // persist publication evidence in the very transaction that sends.
+    const {token,stored:storedToken}=issueBearerToken();
+    const row=await withTransaction(pool,async client=>{
+      const scope=(await resolveMemberScopes(req.user?.id,{client,fresh:true})).get(Number(businessId));
+      if(!scope) return {rows:[]};
+      const currentPolicy=await quotePolicy.lockQuotePolicy(client,businessId);
+      const {rows:[quote]}=await client.query("SELECT * FROM business_quotes WHERE id=$1 AND business_id=$2 AND status='draft' FOR UPDATE",[quoteId,businessId]);
+      if(!quote) return {rows:[]};
+      await quotePolicy.authorizeQuotePublication(client,quote,scope.role,scope.permissions,req.user.id,{policy:currentPolicy});
+      return client.query("UPDATE business_quotes SET status='sent', token=$3, updated_at=NOW() WHERE id=$1 AND business_id=$2 AND status='draft' AND currency_code IS NOT NULL RETURNING *",[quoteId,businessId,storedToken]);
+    },'business_quote_publish');
     if (!row.rows.length) return res.status(409).json({ error: 'Quote is not a sendable draft or its currency is unresolved',code:'quote_currency_unverified' });
     res.json({ ...serializeQuote(row.rows[0]), token });
   } catch (err) { next(err); }
@@ -298,6 +303,12 @@ exports.respondToQuote = async (req, res, next) => {
   }
   try {
     const outcome = await withTransaction(pool, async (client) => {
+      let lockedPolicy=null;
+      if(response==='approved'){
+        const {rows:[candidate]}=await client.query("SELECT business_id FROM business_quotes WHERE token=ANY($1::text[]) AND status='sent'",[bearerTokenCandidates(token)]);
+        if(!candidate)return null;
+        lockedPolicy=await quotePolicy.lockQuotePolicy(client,candidate.business_id);
+      }
       const { rows: [quote] } = await client.query(
         `SELECT * FROM business_quotes
           WHERE token = ANY($1::text[])
@@ -307,7 +318,7 @@ exports.respondToQuote = async (req, res, next) => {
         [bearerTokenCandidates(token)]
       );
       if (!quote) return null;
-      if (response==='approved' && !quote.currency_code) return {currencyUnverified:true};
+      if(response==='approved') await quotePolicy.assertQuoteAcceptanceAllowed(client,quote,{policy:lockedPolicy});
       const ip = responseIp(req);
       const ipHash = ip ? crypto.createHash('sha256').update(ip).digest('hex') : null;
       // The terms shown at response time, hashed so the consent can be
@@ -369,6 +380,7 @@ exports.convertToInvoice = async (req, res, next) => {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+    const currentPolicy=await quotePolicy.lockQuotePolicy(client,businessId);
     const quoteRow = await client.query(
       'SELECT * FROM business_quotes WHERE id=$1 AND business_id=$2 FOR UPDATE',
       [quoteId, businessId]
@@ -382,6 +394,7 @@ exports.convertToInvoice = async (req, res, next) => {
       await client.query('ROLLBACK');
       return res.status(409).json({error:'Quote currency requires reconciliation',code:'quote_currency_unverified'});
     }
+    if (quote.status==='sent') await quotePolicy.assertQuoteAcceptanceAllowed(client,quote,{policy:currentPolicy});
     if (!['approved', 'sent'].includes(quote.status)) {
       await client.query('ROLLBACK');
       return res.status(400).json({ error: 'Only approved or sent quotes can be converted to invoices' });

@@ -69,7 +69,9 @@ describe('F05 reviseQuote status gate', () => {
   function routeForRevise(parent) {
     mockQuery.mockImplementation(async (sql, params = []) => {
       const text = String(sql);
-      if (text.includes('FROM business_quotes WHERE id = $1')) return { rows: [parent] };
+      if (text.includes('FROM business_quotes WHERE id = $1')) return { rows: [{...parent,business_id:1,total_cents:1000}] };
+      if(text.includes('SELECT b.id AS business_id'))return {rows:[{business_id:1,role:'owner',membership_id:null}]};
+      if(text.includes('INSERT INTO business_quotes'))return {rows:[{...parent,id:'q2',business_id:1,total_cents:5000,currency_code:'USD',status:'sent',version:2}]};
       if (text.includes('FROM businesses b')) {
         return { rows: [{ id: 'b1', user_id: __ids.HELPER, business_name: 'Biz' }] };
       }
@@ -84,7 +86,7 @@ describe('F05 reviseQuote status gate', () => {
   test('accepted quote cannot be revised (409 quote_locked), no supersede write', async () => {
     routeForRevise({
       id: 'q1', status: 'approved', version: 1, superseded_at: null,
-      business_id: 'b1', conversation_id: __ids.CONV, guest_session_id: null,
+      business_id: 1, conversation_id: null, guest_session_id: null,
       booking_request_id: null, line_items: [], tax_rate: 0,
       title: 'T', client_name: 'C', client_email: 'c@x.com', valid_until: null,
     });
@@ -109,7 +111,7 @@ describe('F05 reviseQuote status gate', () => {
   test('declined quote stays revisable (reaches supersede write)', async () => {
     routeForRevise({
       id: 'q1', status: 'declined', version: 1, superseded_at: null,currency_code:'USD',
-      business_id: 'b1', conversation_id: __ids.CONV, guest_session_id: null,
+      business_id: 1, conversation_id: null, guest_session_id: null,
       booking_request_id: null, line_items: [], tax_rate: 0,
       title: 'T', client_name: 'C', client_email: 'c@x.com', valid_until: null,
     });

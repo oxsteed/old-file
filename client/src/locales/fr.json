@@ -55764,6 +55764,7 @@
       "ownerOnly": "Seul le propriétaire peut modifier ces règles.",
       "thresholds": "Seuils d’approbation",
       "thresholdsHelp": "Laissez un champ vide pour aucune limite. Montants en dollars.",
+      "quoteCurrencyReviewRequired": "La devise des seuils de devis n’est pas vérifiée. Tant qu’un seuil est actif, tout devis émis par une personne autre que le propriétaire nécessite une approbation indépendante.",
       "quote": "Devis au-delà : approbation requise avant envoi",
       "expense": "Dépenses au-delà : approbation requise",
       "refund": "Remboursements au-delà : propriétaire uniquement",
