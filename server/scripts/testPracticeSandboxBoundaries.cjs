@@ -220,3 +220,62 @@ test('practice RLS rehearsal fences foreign rows, foreign keys, materialized vie
     await db.exec('RESET ROLE;');
   } finally { await db.close(); }
 });
+
+test('actual standard-side handoff SQL denies inactive and current privileged/support assignments at issue and redemption', { skip: !process.env.PRACTICE_PGLITE_MODULE }, async () => {
+  const { PGlite } = require(process.env.PRACTICE_PGLITE_MODULE);
+  const { issueHandoffCode, redeemHandoffCode, isPracticeHandoffRoleEligible } = require('../services/practiceHandoffService');
+  const { randomUUID } = require('node:crypto');
+  const db = new PGlite(); // disposable in-memory database, no external DSN
+  const pool={connect:async()=>({query:(...args)=>db.query(...args),release(){}})};
+  const host='practice.test';
+  try {
+    await db.exec(`CREATE TABLE users (id uuid PRIMARY KEY, role text, is_active boolean, deleted_at timestamptz,
+      first_name text, last_name text, preferred_language text, country text);
+      CREATE TABLE support_agents (user_id uuid, status text);
+      CREATE TABLE business_members (member_id uuid, role text, status text);
+      CREATE TABLE practice_account_links (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid UNIQUE NOT NULL,
+        status text, deleted_at timestamptz, last_used_at timestamptz);
+      CREATE TABLE practice_handoff_codes (code_hash char(64) PRIMARY KEY, link_id uuid NOT NULL,
+        practice_host text NOT NULL, expires_at timestamptz NOT NULL, redeemed_at timestamptz);`);
+    const create=async(role='customer',active=true,deleted=false)=>{
+      const id=randomUUID();await db.query(`INSERT INTO users VALUES($1,$2,$3,
+        CASE WHEN $4::boolean THEN now() ELSE NULL END,'Synthetic','Persona','en','US')`,[id,role,active,deleted]);return id;
+    };
+    const issue=userId=>issueHandoffCode(pool,{userId,practiceHost:host});
+    const redeem=code=>redeemHandoffCode(pool,{code,practiceHost:host});
+    const total=async()=>Number((await db.query('SELECT count(*) FROM practice_account_links')).rows[0].count);
+    for(const role of ['admin','super_admin','employee','support_agent','']){
+      assert.equal(isPracticeHandoffRoleEligible(role),false);assert.equal(await issue(await create(role)),null);
+    }
+    assert.equal(await issue(await create('customer',false)),null);
+    assert.equal(await issue(await create('customer',true,true)),null);
+    for(const status of ['active','training','paused']){
+      const id=await create('helper');await db.query('INSERT INTO support_agents VALUES($1,$2)',[id,status]);assert.equal(await issue(id),null);
+    }
+    const businessSupport=await create('helper');await db.query("INSERT INTO business_members VALUES($1,'support_agent','active')",[businessSupport]);assert.equal(await issue(businessSupport),null);
+    assert.equal(await total(),0,'ineligible issue must never create link');
+    const ordinary=await create('helper');await db.query("INSERT INTO support_agents VALUES($1,'inactive')",[ordinary]);
+    await db.query("INSERT INTO business_members VALUES($1,'support_agent','revoked'),($1,'manager','active')",[ordinary]);
+    const valid=await issue(ordinary);assert.ok(valid?.code);assert.deepEqual(await redeem(valid.code),{linkId:valid.linkId,displayName:'Synthetic Persona',language:'en',country:'US'});
+    assert.equal(await redeem(valid.code),null,'single use remains enforced');
+    const transitions=[
+      ["UPDATE users SET role='admin' WHERE id=$1"],
+      ["UPDATE users SET role='super_admin' WHERE id=$1"],
+      ["UPDATE users SET role='employee' WHERE id=$1"],
+      ["UPDATE users SET role='support_agent' WHERE id=$1"],
+      ['UPDATE users SET is_active=false WHERE id=$1'],
+      ['UPDATE users SET deleted_at=now() WHERE id=$1'],
+      ["INSERT INTO support_agents VALUES($1,'active')"],
+      ["INSERT INTO support_agents VALUES($1,'training')"],
+      ["INSERT INTO support_agents VALUES($1,'paused')"],
+      ["INSERT INTO business_members VALUES($1,'support_agent','active')"],
+    ];
+    for(const [change] of transitions){
+      const id=await create();const code=await issue(id);assert.ok(code?.code);
+      await db.query(change,[id]);assert.equal(await redeem(code.code),null,'post-issuance current authorization must be checked');
+      const state=await db.query('SELECT last_used_at FROM practice_account_links WHERE id=$1',[code.linkId]);
+      assert.equal(state.rows[0].last_used_at,null,'denied redemption must not expose profile or touch link');
+      assert.equal(await issue(id),null,'changed state must also refuse new issue');
+    }
+  } finally { await db.close(); }
+});

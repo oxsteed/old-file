@@ -6,6 +6,25 @@ const { normalizePracticeUrl } = require('../practice/runtime');
 const HANDOFF_TTL_MS = 60_000;
 const CLOCK_SKEW_MS = 30_000;
 const CODE_PATTERN = /^[A-Za-z0-9_-]{43}$/;
+const INELIGIBLE_ROLES = Object.freeze(['admin', 'super_admin', 'employee', 'support_agent']);
+
+function isPracticeHandoffRoleEligible(role) {
+  const normalized = String(role || '').trim().toLowerCase();
+  return Boolean(normalized) && !INELIGIBLE_ROLES.includes(normalized);
+}
+
+// The global user-role enum alone cannot identify support staff assigned
+// through a business. Read canonical current assignments on both issuance
+// and redemption. Former inactive/revoked staff do not remain blocked.
+function eligibleAccountPredicate(roleParameter) {
+  return `u.deleted_at IS NULL AND u.is_active IS TRUE
+    AND NULLIF(BTRIM(u.role::text), '') IS NOT NULL
+    AND LOWER(BTRIM(u.role::text)) <> ALL(${roleParameter}::text[])
+    AND NOT EXISTS (SELECT 1 FROM support_agents sa
+      WHERE sa.user_id = u.id AND sa.status IN ('active','training','paused'))
+    AND NOT EXISTS (SELECT 1 FROM business_members bm
+      WHERE bm.member_id = u.id AND bm.status = 'active' AND bm.role = 'support_agent')`;
+}
 
 function sha256(value) {
   return crypto.createHash('sha256').update(String(value)).digest('hex');
@@ -64,6 +83,14 @@ async function issueHandoffCode(pool, { userId, practiceHost, now = Date.now() }
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+    const eligible = await client.query(
+      `SELECT u.id FROM users u WHERE u.id = $1 AND ${eligibleAccountPredicate('$2')} FOR SHARE OF u`,
+      [userId, INELIGIBLE_ROLES],
+    );
+    if (!eligible.rows[0]) {
+      await client.query('ROLLBACK');
+      return null;
+    }
     const { rows } = await client.query(
       `INSERT INTO practice_account_links (user_id, status, deleted_at)
        VALUES ($1, 'active', NULL)
@@ -126,8 +153,9 @@ async function redeemHandoffCode(pool, { code, practiceHost }) {
               u.preferred_language, u.country
          FROM redeemed
          JOIN practice_account_links l ON l.id = redeemed.link_id AND l.status = 'active'
-         JOIN users u ON u.id = l.user_id AND u.deleted_at IS NULL`,
-      [sha256(code), String(practiceHost).toLowerCase()],
+         JOIN users u ON u.id = l.user_id AND ${eligibleAccountPredicate('$3')}
+       FOR SHARE OF u, l`,
+      [sha256(code), String(practiceHost).toLowerCase(), INELIGIBLE_ROLES],
     );
     if (!rows[0]) {
       await client.query('ROLLBACK');
@@ -151,6 +179,7 @@ module.exports = {
   HANDOFF_TTL_MS,
   CLOCK_SKEW_MS,
   CODE_PATTERN,
+  isPracticeHandoffRoleEligible,
   sha256,
   practiceHostFromUrl,
   practiceEntryUrl,

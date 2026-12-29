@@ -595,3 +595,55 @@ Require exactly 25 fresh acknowledgements over two 12-persona worlds and
 reset customer. No direct POST shortcut, fake seed consent, real user
 legal acceptance or TermsGate bypass. Ordinary application consent and
 security policy unchanged; hosted retry is mandatory.
+
+## Schema-first disabled release and standard handoff hardening
+
+The confirmed hosted two-world/mounted/physical-purge acceptance is green
+before the updated default integration. This candidate is suitable for a
+**schema-only/disabled** review, not activation: standard deployment must
+keep `OXSTEED_APP_MODE` unset/standard, `PRACTICE_DEPLOYMENT` unset, and
+`PRACTICE_APP_URL` / `PRACTICE_HANDOFF_SECRET` unset. In that configuration
+status reports disabled, start returns unavailable before issuing a link,
+redeem cannot authenticate a signature, practice-only enter/current/persona/
+reset/inbox routes refuse standard mode, and the deletion worker does not
+connect to an external practice app. The additive migration creates six
+practice relations; the world-isolation installer runs only for explicitly
+identified practice databases and must never run against standard data.
+Before any release, verify standard env **presence/absence only** (never
+print values), migration identity/absence of an unexpected prior practice
+schema, verified backup/rollback, and post-migration ordinary app readiness.
+Never set practice endpoints or credentials merely to make a release pass.
+
+Independent review found the signed remote deletion route referenced the
+system-context helper without importing it, and standard handoff checked a
+stale role only at start. The corrected route imports the real context
+and runs the existing link/world locks and retirement in the trusted system
+scope only after signature verification. A regression exercises invalid
+signature, standard-mode refusal, system context, and exact retired-world
+payment-state forgetting.
+
+Handoff issue and redemption now both read live active/nondeleted ordinary
+account identity and reject privileged global roles (including support_agent),
+active/training/paused support-agent assignments, and active business
+support-agent memberships. Inactive or revoked former support assignments do
+not block an otherwise eligible current ordinary identity. User row shared
+lock holds during the eligibility check; redemption also locks the active
+link. The existing one-use code, signed host/timestamp, 60-second lifetime,
+minimal profile projection, and rollback on denied redemption remain.
+No new role grant, provider request, or real account was used. The focused
+in-memory PGlite fixture exercises actual issue/redeem SQL, initial denied
+states, valid former staff, one-use replay, and ten post-issuance state/role
+transitions; all blocked before disclosure. PGlite is supplementary evidence,
+not native PG16 production-side proof.
+
+Activation remains separately blocked pending native **standard-side**
+concurrent handoff/deletion acceptance against an isolated standard
+fixture, deployed host/credential separation, dedicated storage IAM and
+vendor certification, country/entitlement authorization review, and worker
+interaction/provider audit. Previously completed practice-only native PG16,
+real local browser, local private S3/ClamAV/Redis/TLS and physical purge are
+valuable but do not prove these deployment-side requirements. Verify current
+eligibility at redemption; do not assume a role grant occurring after the
+transaction is permanently fenced by a prior authorization. No activation,
+credential provisioning or live migration is authorized by this source-only
+checkpoint. Original PR #1252 remains preserved.

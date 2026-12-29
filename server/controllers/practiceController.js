@@ -10,7 +10,7 @@ const { decrypt } = require('../utils/encryption');
 const { authUserProjection, userContactRead: contactRead } = require('../security/userContactRead');
 const { isPracticeMode, normalizePracticeUrl } = require('../practice/runtime');
 const { forgetPracticeWorldPaymentState } = require('../practice/stripeClient');
-const { currentPracticeContext, withPracticeWorld } = require('../practice/worldContext');
+const { currentPracticeContext, withPracticeWorld, withPracticeSystemContext } = require('../practice/worldContext');
 const practiceWorldService = require('../services/practiceWorldService');
 const handoffService = require('../services/practiceHandoffService');
 const logger = require('../utils/logger');
@@ -44,7 +44,7 @@ async function startPractice(req, res) {
   noStore(res);
   if (isPracticeMode()) return res.status(404).json({ error: 'not_found' });
   if (req.isImpersonated) return res.status(403).json({ error: 'practice_not_available_during_impersonation' });
-  if (['admin', 'super_admin', 'employee'].includes(String(req.user?.role || '').toLowerCase())) {
+  if (!handoffService.isPracticeHandoffRoleEligible(req.user?.role)) {
     return res.status(403).json({ error: 'practice_not_available_for_this_account' });
   }
   let practiceUrl;
@@ -59,6 +59,7 @@ async function startPractice(req, res) {
       userId: req.user.id,
       practiceHost: practiceUrl.host,
     });
+    if (!handoff) return res.status(403).json({ error: 'practice_not_available_for_this_account' });
     return res.json({
       success: true,
       // Keep the one-use code out of the document request URL and access logs.
