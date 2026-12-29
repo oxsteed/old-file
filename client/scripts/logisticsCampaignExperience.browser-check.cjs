@@ -12,12 +12,12 @@ const apiNames=[...fs.readFileSync(path.join(root,'src/api/logistics.js'),'utf8'
 const api=apiNames.map(name=>`export const ${name}=(...args)=>window.fixtureApi('${name}',...args);`).join('\n');
 test('campaign browser, draft partial edits, lane scope, organizer and allocation read states', {timeout:120000},async()=>{
  const bundle=await build({stdin:{resolveDir:root,loader:'jsx',contents:`
-  import React from 'react';import{createRoot}from'react-dom/client';import{MemoryRouter,Routes,Route,useNavigate}from'react-router-dom';import i18n from'i18next';import{initReactI18next}from'react-i18next';
+  import React,{useLayoutEffect} from 'react';import{createRoot}from'react-dom/client';import{MemoryRouter,Routes,Route,useNavigate}from'react-router-dom';import i18n from'i18next';import{initReactI18next}from'react-i18next';
   import Campaigns from './src/pages/logistics/CampaignsPage';import New from './src/pages/logistics/NewCampaignPage';import Edit from './src/pages/logistics/EditCampaignPage';import Detail from './src/pages/logistics/CampaignDetailPage';import Organizer from './src/pages/logistics/OrganizerDashboardPage';import Allocation from './src/pages/logistics/AllocationDetailPage';
   const resources=Object.fromEntries(Object.entries(window.catalog).map(([lang,translation])=>[lang,{translation}]));
   i18n.use(initReactI18next).init({lng:'en',resources,interpolation:{escapeValue:false}});window.i18n=i18n;
-  function RouteHarness(){const navigate=useNavigate();window.nav=navigate;return <Routes><Route path="/logistics/campaigns" element={<Campaigns/>}/><Route path="/logistics/campaigns/new" element={<New/>}/><Route path="/logistics/campaigns/:id/edit" element={<Edit/>}/><Route path="/logistics/campaigns/:id" element={<Detail/>}/><Route path="/logistics/organizer" element={<Organizer/>}/><Route path="/logistics/allocations/:id" element={<Allocation/>}/><Route path="/logistics/distribution" element={<p>Distribution stub</p>}/><Route path="/login" element={<p>Login stub</p>}/></Routes>;}
-  const root=createRoot(document.getElementById('root'));window.render=(url,key)=>root.render(<MemoryRouter key={key} initialEntries={[url]}><RouteHarness/></MemoryRouter>);
+  function RouteHarness({serial}){const navigate=useNavigate();window.nav=navigate;useLayoutEffect(()=>{window.committedRouteSerial=serial;},[serial]);return <Routes><Route path="/logistics/campaigns" element={<Campaigns/>}/><Route path="/logistics/campaigns/new" element={<New/>}/><Route path="/logistics/campaigns/:id/edit" element={<Edit/>}/><Route path="/logistics/campaigns/:id" element={<Detail/>}/><Route path="/logistics/organizer" element={<Organizer/>}/><Route path="/logistics/allocations/:id" element={<Allocation/>}/><Route path="/logistics/distribution" element={<p>Distribution stub</p>}/><Route path="/login" element={<p>Login stub</p>}/></Routes>;}
+  const root=createRoot(document.getElementById('root'));window.render=(url,key)=>root.render(<MemoryRouter key={key} initialEntries={[url]}><RouteHarness serial={key}/></MemoryRouter>);
  `},bundle:true,write:false,jsx:'automatic',format:'esm',outdir:'fixture',loader:{'.css':'css'},define:{'import.meta.env':'{}'},plugins:[{name:'campaign-fixture',setup(b){
   const mocks={'../../api/logistics':api,'../../context/AuthContext':'export const useAuth=()=>({user:window.user});','../../components/PageShell':'export default function Shell({children}){return <main>{children}</main>}', '../../components/PageMeta':'export default function Meta(){return null}'};
   b.onResolve({filter:/.*/},a=>Object.hasOwn(mocks,a.path)?{path:a.path,namespace:'fixture'}:undefined);
@@ -62,7 +62,14 @@ test('campaign browser, draft partial edits, lane scope, organizer and allocatio
    };
   },{draft,open,lane,rows,own,counts});
  }
- async function show(url,user={id:'owner',role:'user',logistics_role:'individual_buyer',country_code:'US'}){await page.evaluate(({url,user,serial})=>{window.user=user;window.calls=[];window.writes=[];window.render(url,serial);},{url,user,serial:++serial});}
+ // React createRoot.render schedules work; when reopening the same draft,
+ // a visible title can still belong to the old keyed router. Await the new
+ // RouteHarness's layout commit before waiting for the newly loaded form.
+ async function show(url,user={id:'owner',role:'user',logistics_role:'individual_buyer',country_code:'US'}){
+  const next=++serial;
+  await page.evaluate(({url,user,serial})=>{window.user=user;window.calls=[];window.writes=[];window.render(url,serial);},{url,user,serial:next});
+  await page.waitForFunction(expected=>window.committedRouteSerial===expected,next);
+ }
  async function layout(name){await verifyLayout(page,'logistics-'+name+'-desktop');await page.setViewportSize({width:390,height:1000});await page.evaluate(async()=>{document.documentElement.className='dark';document.documentElement.dir='rtl';document.documentElement.lang='ar';await window.i18n.changeLanguage('ar');});if(name==='allocation')await page.getByRole('heading',{name:'ALC-ONE',exact:true}).waitFor();assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false,name);await page.screenshot({path:`/tmp/logistics-campaign-${name}-390-rtl.png`,fullPage:true});await page.setViewportSize({width:320,height:844});await page.evaluate(()=>{document.documentElement.style.fontSize='20px';document.body.style.fontSize='20px';});await verifyLayout(page,'logistics-'+name+'-320-ar');await page.evaluate(()=>{document.documentElement.style.fontSize='';document.body.style.fontSize='';});await page.evaluate(async()=>{document.documentElement.className='';document.documentElement.dir='ltr';document.documentElement.lang='en';await window.i18n.changeLanguage('en');});await page.setViewportSize({width:1360,height:1000});}
  try{
   await init();
@@ -79,8 +86,17 @@ test('campaign browser, draft partial edits, lane scope, organizer and allocatio
   await page.getByText(t('logisticsCampaignRedesign.pricingUnknown'),{exact:true}).waitFor();await layout('draft');
   await title.fill('Changed title only');await page.getByRole('link',{name:t('common.cancel'),exact:true}).click();await page.getByRole('dialog').waitFor();await page.getByRole('button',{name:t('logistics.forms.unsavedChanges.stay'),exact:true}).click();assert.equal(await title.inputValue(),'Changed title only');await page.getByRole('button',{name:t('logistics.campaigns.edit.saveChanges'),exact:true}).click();
   await page.waitForFunction(()=>window.writes.some(w=>w.name==='updateCampaign'));
-  assert.deepEqual(await page.evaluate(()=>window.writes[0].args[1]),{title:'Changed title only'});
-  await show('/logistics/campaigns/41/edit');await title.waitFor();await page.getByLabel('Unit product cost (USD)',{exact:true}).fill('0');await page.getByRole('button',{name:t('logistics.campaigns.edit.saveChanges'),exact:true}).click();await page.waitForFunction(()=>window.writes.some(w=>w.name==='updateCampaign'));assert.deepEqual(await page.evaluate(()=>window.writes[0].args[1]),{unit_product_cost_usd:0});
+  assert.deepEqual(await page.evaluate(()=>window.writes),[{name:'updateCampaign',args:['41',{title:'Changed title only'}]}]);
+  await show('/logistics/campaigns/41/edit');
+  await title.waitFor();assert.equal(await title.inputValue(),'Changed title only');
+  const unitCost=page.getByLabel('Unit product cost (USD)',{exact:true});
+  assert.equal(await unitCost.inputValue(),'');
+  const saveDraft=page.getByRole('button',{name:t('logistics.campaigns.edit.saveChanges'),exact:true});
+  assert.equal(await saveDraft.isDisabled(),true);
+  await unitCost.fill('0');assert.equal(await unitCost.inputValue(),'0');
+  await saveDraft.click();
+  await page.waitForFunction(()=>window.writes.some(w=>w.name==='updateCampaign'));
+  assert.deepEqual(await page.evaluate(()=>window.writes),[{name:'updateCampaign',args:['41',{unit_product_cost_usd:0}]}]);
   await page.evaluate(()=>window.fx.draftError=true);await show('/logistics/campaigns/41/edit');await page.getByRole('alert').waitFor();assert.equal(await title.count(),0);await page.evaluate(()=>window.fx.draftError=false);await page.getByRole('button',{name:t('common.retry'),exact:true}).click();await title.waitFor();
   await show('/logistics/campaigns/new');await title.waitFor();await layout('new');await title.fill('New draft fixture');await page.getByLabel(/Trade lane/).selectOption('7');await page.getByLabel(/Minimum quantity/).fill('25');await page.getByRole('button',{name:t('logistics.campaigns.new.saveDraft'),exact:true}).click();await page.waitForFunction(()=>window.writes.some(w=>w.name==='createCampaign'));assert.equal(await page.evaluate(()=>window.writes[0].args[0].target_moq),25);
   await show('/logistics/campaigns/42',{id:'buyer',role:'user',logistics_role:'individual_buyer',country_code:'US'});
