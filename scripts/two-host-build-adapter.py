@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Mac coordinator: exact Git object => guarded cloud build => private registry => verified Mac image."""
-import hashlib,json,os,pathlib,re,select,signal,subprocess,sys,tempfile,time
+import hashlib,json,os,pathlib,re,select,shlex,signal,struct,subprocess,sys,tempfile,time
 ROOT=pathlib.Path(__file__).resolve().parent
 HOME=pathlib.Path.home()
 SSH=["/usr/bin/ssh","-F",str(HOME/".ssh/oxsteed_gcp_build_config"),"-T","-o","ServerAliveInterval=15","-o","ServerAliveCountMax=2","-o","BatchMode=yes","oxsteed-gcp-build-arm-01"]
@@ -55,8 +55,31 @@ def stop_child(p):
   if f is not None:
    try:f.close()
    except OSError:pass
-def stream_archive(git_cmd,ssh_cmd,timeout=300):
- if timeout<=0:raise ValueError("invalid transfer timeout")
+RECEIVER_REASONS={"invalid_source","unsafe_parent","stage_exists","unsafe_stage","partial_stream","protocol_error","empty_archive","hash_mismatch","final_exists","remote_io"}
+def receiver_receipt(p,remaining):
+ # Called only after the child exits. A malicious/noisy child cannot make
+ # this an unbounded read; any oversized or non-machine response is refused.
+ try:
+  fd=p.stdout.fileno();os.set_blocking(fd,False);raw=bytearray()
+  while len(raw)<=1024:
+   r,_,_=select.select([fd],[],[],remaining())
+   if not r:raise BuildFailure("archive_receive","timeout")
+   try:data=os.read(fd,1025-len(raw))
+   except BlockingIOError:continue
+   if not data:return json.loads(raw)
+   raw.extend(data)
+  raise ValueError()
+ except BuildFailure:raise
+ except Exception:raise BuildFailure("archive_receive","receipt_invalid") from None
+def receiver_failure(p,rc,remaining):
+ if rc==255:raise BuildFailure("archive_transfer","ssh_transport")
+ v=receiver_receipt(p,remaining)
+ if isinstance(v,dict) and set(v)=={"status","reason"} and v.get("status")=="archive_refused" and v.get("reason") in RECEIVER_REASONS:
+  raise BuildFailure("archive_receive",v["reason"])
+ raise BuildFailure("archive_receive","receipt_invalid")
+def stream_archive(git_cmd,ssh_cmd,timeout=300,expected_sha=None):
+ if timeout<=0 or expected_sha is not None and not SHA.fullmatch(expected_sha):raise ValueError("invalid transfer input")
+ framed=expected_sha is not None
  a=b=None;h=hashlib.sha256();size=0;pending=b"";eof=False
  deadline=time.monotonic()+timeout
  def remaining():
@@ -66,7 +89,7 @@ def stream_archive(git_cmd,ssh_cmd,timeout=300):
  try:
   try:a=subprocess.Popen(git_cmd,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,start_new_session=True)
   except OSError:raise BuildFailure("archive_git_start","startup_or_io") from None
-  try:b=subprocess.Popen(ssh_cmd,stdin=subprocess.PIPE,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=True)
+  try:b=subprocess.Popen(ssh_cmd,stdin=subprocess.PIPE,stdout=subprocess.PIPE if framed else subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=True)
   except OSError:raise BuildFailure("archive_ssh_start","startup_or_io") from None
   src,dst=a.stdout.fileno(),b.stdin.fileno();os.set_blocking(src,False);os.set_blocking(dst,False)
   while not eof or pending:
@@ -76,14 +99,24 @@ def stream_archive(git_cmd,ssh_cmd,timeout=300):
    if r:
     try:data=os.read(src,65536)
     except BlockingIOError:continue
-    if data:pending=data;size+=len(data);h.update(data)
-    else:eof=True
+    if data:pending=(struct.pack(">I",len(data))+data) if framed else data;size+=len(data);h.update(data)
+    else:
+     eof=True
+     if framed:
+      # Only a successful producer can send the final content hash. An
+      # archive error closes the stream without a commit trailer.
+      try:gr=a.wait(timeout=remaining())
+      except subprocess.TimeoutExpired:raise BuildFailure("archive_transfer","timeout") from None
+      if gr!=0:raise BuildFailure("archive_transfer","git_exit")
+      if size<=0:raise BuildFailure("archive_transfer","empty_archive")
+      pending=struct.pack(">I",0)+h.digest()
    if w:
     try:sent=os.write(dst,pending)
     except BlockingIOError:continue
     except BrokenPipeError:
      try:rc=b.wait(timeout=min(remaining(),3))
      except subprocess.TimeoutExpired:rc=None
+     if framed and rc is not None and rc!=0:receiver_failure(b,rc,remaining)
      raise BuildFailure("archive_transfer","ssh_transport" if rc==255 else "broken_pipe") from None
     if sent<=0:raise BuildFailure("archive_transfer","broken_pipe")
     pending=pending[sent:]
@@ -91,8 +124,14 @@ def stream_archive(git_cmd,ssh_cmd,timeout=300):
   try:gr=a.wait(timeout=remaining());sr=b.wait(timeout=remaining())
   except subprocess.TimeoutExpired:raise BuildFailure("archive_transfer","timeout") from None
   if gr!=0:raise BuildFailure("archive_transfer","git_exit")
-  if sr!=0:raise BuildFailure("archive_transfer","ssh_transport" if sr==255 else "ssh_exit")
+  if sr!=0:
+   if framed:receiver_failure(b,sr,remaining)
+   raise BuildFailure("archive_transfer","ssh_transport" if sr==255 else "ssh_exit")
   if size<=0:raise BuildFailure("archive_transfer","empty_archive")
+  if framed:
+   v=receiver_receipt(b,remaining)
+   if not isinstance(v,dict) or set(v)!={"status","sha","archiveSha256","bytes"} or v.get("status")!="archive_ready" or v.get("sha")!=expected_sha or v.get("archiveSha256")!=h.hexdigest() or type(v.get("bytes")) is not int or v["bytes"]!=size:
+    raise BuildFailure("archive_receive","receipt_mismatch")
   return h.hexdigest()
  finally:
   try:stop_child(a)
@@ -100,12 +139,13 @@ def stream_archive(git_cmd,ssh_cmd,timeout=300):
 def archive(sha,cwd):
  if not SHA.fullmatch(sha):raise BuildFailure("archive_stage","operation_or_validation")
  dest="builds/auto-"+sha
- guarded("archive_stage",lambda:run(SSH+[f'set -eu; umask 077; test ! -e "$HOME/{dest}"; mkdir -p "$HOME/{dest}"; chmod 700 "$HOME/{dest}"']))
+ code=guarded("archive_stage",lambda:(ROOT/"two-host-archive-receiver.py").read_text())
+ # One command, one SSH startup: code is pinned trusted receiver source,
+ # never candidate source. SHA is already validated; quote each argument.
+ command="/usr/bin/python3 -c "+shlex.quote(code)+" "+shlex.quote(sha)
  checksum=guarded("archive_transfer",lambda:stream_archive(
   ["git","-C",str(cwd),"archive","--format=tar.gz",sha],
-  SSH+[f'umask 077; cat > "$HOME/{dest}/source.tar.gz"']))
- remote=guarded("archive_checksum",lambda:run(SSH+[f'sha256sum "$HOME/{dest}/source.tar.gz"']).decode().split()[0])
- if remote!=checksum:raise BuildFailure("archive_checksum","operation_or_validation")
+  SSH+[command],expected_sha=sha))
  return dest,checksum
 def cloud_build(sha,tree,dest,checksum):
  cmd=f'sudo -n python3 - --sha {sha} --tree {tree} --archive-sha256 {checksum} --stage "$HOME/{dest}"'

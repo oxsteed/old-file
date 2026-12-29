@@ -25,12 +25,12 @@ test('one retry only for known transient before archive, exact preserved failed 
  assert.deepEqual(verifyPreserved(p,preservation(p),now),{sha:rec.sha,tree:rec.tree,base,retryOf:p.attemptId,maxAdditionalAttempts:1});
 });
 test('unknown generic historical failure, build/publish failure, non-transient startup, completed step and repeat all refuse',()=>{
- for(const change of [{error:'trusted_operation_failed'},{error:'build_cloud_build_timeout'},{error:'build_archive_git_start_startup_or_io'},{error:'build_archive_transfer_git_exit'},{completed:['build']},{build:{}},{retryOf:'prior'},{pendingOperation:'build'},{status:'rolled_back'}])
+ for(const change of [{error:'trusted_operation_failed'},{error:'build_cloud_build_timeout'},{error:'build_archive_git_start_startup_or_io'},{error:'build_archive_transfer_git_exit'},{error:'build_archive_receive_partial_stream'},{error:'build_archive_receive_stage_exists'},{error:'build_archive_receive_hash_mismatch'},{error:'build_archive_receive_receipt_mismatch'},{error:'build_archive_receive_timeout'},{completed:['build']},{build:{}},{retryOf:'prior'},{pendingOperation:'build'},{status:'rolled_back'}])
   assert.throws(()=>eligible({...rec,...change},facts(),now),/not_known_prearchive_transient/);
 });
 test('every uncertainty in prearchive evidence prevents retry: partial file, symlink, process, image, registry/container, promotion, worker or stale CI',()=>{
  const changes=[
-  e=>e.stage.entries=['source.tar.gz'],e=>e.stage.symlink=true,e=>e.stage.mode='0755',e=>e.stage.ownerVerified=false,e=>e.stage.proxyProcesses=1,
+  e=>e.stage.entries=['source.tar.gz'],e=>e.stage.entries=['source.tar.gz.part'],e=>e.stage.symlink=true,e=>e.stage.mode='0755',e=>e.stage.ownerVerified=false,e=>e.stage.proxyProcesses=1,
   e=>e.stage.producerProcesses=1,e=>e.buildProcesses=1,e=>e.candidateImageCount=1,e=>e.registryManifestCount=1,e=>e.cloudCandidateContainers=1,e=>e.macCandidateContainers=1,
   e=>e.promotionStarted=true,e=>e.soleWorkerVerified=false,e=>e.ordinaryFlightExclusive=false,e=>e.defaultHead='f'.repeat(40),e=>e.requiredChecksGreen=false,e=>e.readiness.mac.sha='0'.repeat(40)
  ];
