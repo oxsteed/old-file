@@ -22,6 +22,7 @@ const {
   toPublicQuoteCard,
   toChatStatus,
 } = require('../services/chatQuotes');
+const { canAccessBusinessThread } = require('../services/businessMemberScope');
 const { checkScheduleAgreementGate } = require('../services/chatAgreements');
 const { issueBearerToken, matchesBearerToken } = require('../security/bearerTokens');
 const bookingLifecycle = require('../services/bookingRequestLifecycle');
@@ -276,38 +277,41 @@ exports.shareQuote = async (req, res, next) => {
 
     const conversationId = body.conversationId || body.conversation_id || null;
     const guestSessionId = body.guestSessionId || body.guest_session_id || null;
-    if (!conversationId && !guestSessionId) {
-      return bad(res, 400, 'conversationId or guestSessionId is required', 'validation_failed');
+    if (Boolean(conversationId) === Boolean(guestSessionId)) {
+      return bad(res, 400, 'Choose one destination', 'validation_failed');
     }
 
-    const businessId = body.businessId ?? body.business_id ?? null;
-    let helperId = body.helperId || body.helper_id || null;
-
-    if (conversationId) {
-      const conv = await assertConversationParticipant(userId, conversationId, { writable: true });
-      if (!conv) return bad(res, 403, 'Not a participant of this conversation', 'forbidden');
-      helperId = helperId || conv.helper_id;
-      if (kind === 'business' && !businessId && conv.business_id) {
-        body.businessId = conv.business_id;
-      }
+    // Membership alone includes customers and booking site contacts. Resolve
+    // the provider exclusively from the writable destination, including retries.
+    const thread = conversationId
+      ? await assertConversationParticipant(userId, conversationId, { writable: true })
+      : await assertGuestInquiryAccess(userId, guestSessionId, 'reply');
+    const businessId = thread?.business_id ?? null;
+    const helperId = thread?.helper_id;
+    const same = (a, b) => String(a ?? '') === String(b ?? '');
+    const requestedBusiness = body.businessId ?? body.business_id ?? businessId;
+    if (!thread || !same(businessId, requestedBusiness)
+        || (kind === 'business') !== (businessId != null)
+        || (kind === 'helper' && !same(helperId, userId))
+        || (businessId != null && !await canAccessBusinessThread(userId, businessId, {
+          assignedHelperId: helperId, action: 'reply', fresh: true,
+        }))) {
+      return bad(res, 403, 'Not a provider on this thread', 'forbidden');
     }
-    if (guestSessionId) {
-      const guest = await assertGuestInquiryAccess(userId, guestSessionId, 'reply');
-      if (!guest) return bad(res, 403, 'Not allowed for this guest inquiry', 'forbidden');
-      helperId = helperId || guest.helper_id;
-      if (kind === 'business' && !businessId && guest.business_id) {
-        body.businessId = guest.business_id;
-      }
-    }
-
-    const access = await assertProviderAccess(userId, {
-      kind,
-      businessId: body.businessId ?? businessId,
-      helperId: helperId || userId,
-      conversationId,
-      guestSessionId,
-    });
+    const access = await assertProviderAccess(userId, { kind, businessId, helperId });
     if (!access.ok) return bad(res, access.status, access.error, 'forbidden');
+
+    const requestedId = body.quoteId || body.quote_id || null;
+    const conflict = () => bad(res, 409, 'Quote or request belongs to a different context', 'quote_thread_mismatch');
+    const matchesDestination = row => same(row.conversation_id, conversationId) && same(row.guest_session_id, guestSessionId);
+    const matchesProvider = row => kind === 'helper'
+      ? same(row.helper_id, userId) : same(row.business_id, businessId);
+    const matchesClient = row => (!row.client_user_id || same(row.client_user_id, thread.customer_id))
+      && (!row.customer_id || same(row.customer_id, thread.customer_id))
+      && (!row.job_id || same(row.job_id, thread.job_id));
+    if (!matchesClient({ client_user_id: body.client_user_id ?? body.clientUserId, job_id: body.job_id ?? body.jobId })) {
+      return conflict();
+    }
 
     if (clientRequestId) {
       const { rows: existingShares } = await pool.query(
@@ -318,36 +322,38 @@ exports.shareQuote = async (req, res, next) => {
       );
       const existingShare = existingShares[0];
       if (existingShare) {
+        if (!matchesDestination(existingShare) || existingShare.quote_kind !== kind
+            || (requestedId && !same(existingShare.quote_id, requestedId))) return conflict();
         const existingQuote = await loadQuote(kind, existingShare.quote_id);
-        if (existingQuote) {
-          const existingCard = toPublicQuoteCard(kind, existingQuote);
-          const existingMarker = buildQuoteMarker({
-            kind,
-            id: existingQuote.id,
-            status: existingQuote.status,
-            totalCents: existingQuote.total_cents,
-            title: existingQuote.title || existingCard.title,
-            validUntil: existingQuote.valid_until,
-            version: existingQuote.version,
-          });
-          return res.status(200).json({
-            quote: existingCard,
-            marker: existingMarker,
-            message: existingShare.message_id ? { id: existingShare.message_id } : null,
-            idempotent: true,
-          });
-        }
+        if (!existingQuote || !matchesDestination(existingQuote) || !matchesProvider(existingQuote)
+            || !matchesClient(existingQuote)) return conflict();
+        const existingCard = toPublicQuoteCard(kind, existingQuote);
+        const existingMarker = buildQuoteMarker({
+          kind,
+          id: existingQuote.id,
+          status: existingQuote.status,
+          totalCents: existingQuote.total_cents,
+          title: existingQuote.title || existingCard.title,
+          validUntil: existingQuote.valid_until,
+          version: existingQuote.version,
+        });
+        return res.status(200).json({
+          quote: existingCard,
+          marker: existingMarker,
+          message: existingShare.message_id ? { id: existingShare.message_id } : null,
+          idempotent: true,
+        });
       }
     }
 
     let quote = null;
-    let quoteId = body.quoteId || body.quote_id || null;
+    let quoteId = requestedId;
 
     if (quoteId) {
       quote = await loadQuote(kind, quoteId);
       if (!quote) return bad(res, 404, 'Quote not found', 'not_found');
       if (kind === 'helper' && quote.negotiation_managed) return bad(res,409,'Open the job quote workspace for these terms','use_job_quote_workspace');
-      if (kind === 'business' && String(quote.business_id) !== String(body.businessId ?? businessId)) {
+      if (kind === 'business' && String(quote.business_id) !== String(businessId)) {
         return bad(res, 403, 'Quote does not belong to this business', 'forbidden');
       }
       if (kind === 'helper' && String(quote.helper_id) !== String(access.helperId || userId)) {
@@ -369,7 +375,7 @@ exports.shareQuote = async (req, res, next) => {
       const { stored: storedToken } = issueBearerToken();
 
       if (kind === 'business') {
-        const bid = body.businessId ?? businessId;
+        const bid = businessId;
         if (clientRequestId) {
           const { rows: existingQuotes } = await pool.query(
             'SELECT * FROM business_quotes WHERE business_id = $1 AND client_request_id = $2 LIMIT 1',
@@ -449,7 +455,12 @@ exports.shareQuote = async (req, res, next) => {
       }
     }
 
-    // Ensure sent + linkage
+    if (!quote || !matchesProvider(quote) || !matchesClient(quote)
+        || ((quote.conversation_id || quote.guest_session_id) && !matchesDestination(quote))) return conflict();
+
+    // A concurrent first share may have claimed an unlinked draft since
+    // the read. Never fall back to the stale row if the write lost.
+
     if (kind === 'business') {
       const { rows } = await pool.query(
         `UPDATE business_quotes
@@ -457,10 +468,12 @@ exports.shareQuote = async (req, res, next) => {
                 conversation_id = COALESCE($2, conversation_id),
                 guest_session_id = COALESCE($3, guest_session_id),
                 updated_at = NOW()
-          WHERE id = $1 RETURNING *`,
+          WHERE id = $1 AND (conversation_id IS NULL OR conversation_id = $2)
+            AND (guest_session_id IS NULL OR guest_session_id = $3) RETURNING *`,
         [quote.id, conversationId, guestSessionId],
       );
-      quote = rows[0] || quote;
+      if (!rows[0]) return conflict();
+      quote = rows[0];
     } else {
       if (!quote.token) {
         const { stored: storedToken } = issueBearerToken();
@@ -473,10 +486,12 @@ exports.shareQuote = async (req, res, next) => {
                 conversation_id = COALESCE($2, conversation_id),
                 guest_session_id = COALESCE($3, guest_session_id),
                 updated_at = NOW()
-          WHERE id = $1 RETURNING *`,
+          WHERE id = $1 AND (conversation_id IS NULL OR conversation_id = $2)
+            AND (guest_session_id IS NULL OR guest_session_id = $3) RETURNING *`,
         [quote.id, conversationId, guestSessionId],
       );
-      quote = rows[0] || quote;
+      if (!rows[0]) return conflict();
+      quote = rows[0];
     }
 
     const card = toPublicQuoteCard(kind, quote);
@@ -504,13 +519,15 @@ exports.shareQuote = async (req, res, next) => {
     let message = null;
     if (conversationId) {
       const conv = await assertConversationParticipant(userId, conversationId, { writable: true });
+      if (!conv || !same(conv.helper_id, helperId) || !same(conv.business_id, businessId)
+          || !same(conv.customer_id, thread.customer_id)) return conflict();
       message = await postConversationMessage({
         conversationId,
         senderId: userId,
         content,
         senderName,
         isProfileChat: !conv?.job_id,
-        businessId: body.businessId ?? businessId,
+        businessId,
         clientMessageId: clientRequestId,
         recipientIds: [conv.customer_id, conv.helper_id],
       });
@@ -655,12 +672,8 @@ exports.respondQuote = async (req, res, next) => {
     if (guest && quote.guest_session_id && String(guest.id) === String(quote.guest_session_id)) {
       allowed = true;
     }
-    // Guest with matching email on quote
-    if (guest?.guest_email && quote.client_email &&
-        String(guest.guest_email).toLowerCase() === String(quote.client_email).toLowerCase()) {
-      allowed = true;
-    }
-
+    // A verified address may have several guest sessions. Only the
+    // session bound to this quote may act through guest authentication.
     if (!allowed) {
       if (!userId && !guest) {
         return bad(res, 401, 'Sign in or verify as guest to respond', 'verify_required');
@@ -828,7 +841,11 @@ exports.reviseQuote = async (req, res, next) => {
     });
     if (!access.ok) return bad(res, access.status, access.error, 'forbidden');
     if (parent.conversation_id) {
-      await assertConversationParticipant(userId, parent.conversation_id, { writable: true });
+      const conversation = await assertConversationParticipant(userId, parent.conversation_id, { writable: true });
+      if (!conversation) return bad(res, 403, 'No access to this thread', 'forbidden');
+    }
+    if (parent.guest_session_id && !await assertGuestInquiryAccess(userId, parent.guest_session_id, 'reply')) {
+      return bad(res, 403, 'No access to this guest inquiry', 'forbidden');
     }
 
     // P2-10-F05: a quote that left the negotiable states must not be
@@ -851,6 +868,9 @@ exports.reviseQuote = async (req, res, next) => {
       kind === 'helper'
         ? Number(req.body?.tax_rate ?? req.body?.taxRate ?? (Number(parent.tax_rate) <= 1 ? Number(parent.tax_rate) * 100 : parent.tax_rate) ?? 0)
         : Number(req.body?.tax_rate ?? req.body?.taxRate ?? parent.tax_rate ?? 0);
+    if (!Number.isFinite(taxRate) || taxRate < 0 || taxRate > 100) {
+      return bad(res, 400, 'Tax rate must be between 0 and 100', 'validation_failed');
+    }
     const { subtotal, tax, total } = calculateTotals(normalized.items, taxRate);
     const title = String(req.body?.title || parent.title || 'Service quote').trim().slice(0, 300);
     const validUntil = req.body?.valid_until || req.body?.validUntil || parent.valid_until || null;

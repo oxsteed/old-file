@@ -889,7 +889,7 @@ exports.requestPayment = async (req, res, next) => {
       helperId = conv.helper_id;
       businessId = businessId || conv.business_id;
     } else if (normalized.guestSessionId) {
-      const guestInquiry = await assertGuestInquiryAccess(userId, normalized.guestSessionId);
+      const guestInquiry = await assertGuestInquiryAccess(userId, normalized.guestSessionId, 'reply');
       if (!guestInquiry) return bad(res, 403, 'Not allowed for this guest inquiry', 'forbidden');
       helperId = guestInquiry.helper_id;
       businessId = businessId || guestInquiry.business_id;
