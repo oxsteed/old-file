@@ -1459,6 +1459,11 @@
     "contactHint": false,
     "wildcardHint": false
   },
+  "security/logisticsRecordAddressEncryption.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
   "security/messageEditHistoryEncryption.js": {
     "status": "not-contact-reader",
     "contactHint": false,
@@ -1479,6 +1484,11 @@
     "contactHint": false,
     "wildcardHint": true
   },
+  "security/restaurantLocationRateEncryption.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
   "security/savedLocationEncryption.js": {
     "status": "not-contact-reader",
     "contactHint": false,
@@ -1490,6 +1500,11 @@
     "wildcardHint": false
   },
   "security/scheduledMessageContentEncryption.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "security/shiftVersionWageProof.js": {
     "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": true

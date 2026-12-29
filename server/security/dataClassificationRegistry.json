@@ -9,18 +9,18 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1723,
-   "columns": 20979,
+   "tables": 1727,
+   "columns": 20987,
    "jsonbColumns": 553,
    "byClass": {
-    "O1": 14963,
+    "O1": 14967,
     "S1": 340,
     "S3": 4508,
-    "S2": 1168
+    "S2": 1172
    },
    "byProtection": {
-    "plaintext-justified": 14963,
-    "encrypted": 124,
+    "plaintext-justified": 14967,
+    "encrypted": 128,
     "plaintext-debt": 5613,
     "hashed": 276,
     "never-stored": 3
@@ -21605,6 +21605,18 @@
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
    ]
   },
+  "public.business_shift_version_wage_private": {
+   "hourly_wage_cents_encrypted": [
+    "S2",
+    "encrypted",
+    "Proof-only exact immutable historical hourly wage snapshot with payroll purpose, source trigger/read/activation blocked"
+   ],
+   "version_id": [
+    "O1",
+    "plaintext-justified",
+    "Operational immutable shift version FK; follows original deletion, no wage value"
+   ]
+  },
   "public.business_skills": {
    "business_id": [
     "O1",
@@ -42622,6 +42634,18 @@
     "O1",
     "plaintext-justified",
     "Workflow status/enum needed for state machines and filtering; not user content."
+   ]
+  },
+  "public.delivery_order_address_private": {
+   "delivery_address_encrypted": [
+    "S2",
+    "encrypted",
+    "Source-disabled exact delivery address with recipient and nullable allocation/shipment/business scope AAD"
+   ],
+   "delivery_order_id": [
+    "O1",
+    "plaintext-justified",
+    "Operational SERIAL FK to exact delivery record; inherits parent retention"
    ]
   },
   "public.delivery_orders": {
@@ -82683,6 +82707,18 @@
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
    ]
   },
+  "public.pooled_participant_destination_private": {
+   "destination_address_encrypted": [
+    "S2",
+    "encrypted",
+    "Source-disabled typed destination with participant, campaign, user and nullable business AAD"
+   ],
+   "participant_id": [
+    "O1",
+    "plaintext-justified",
+    "Operational SERIAL FK to exact participant scope; inherits parent retention"
+   ]
+  },
   "public.pre_chat_forms": {
    "attachment_url": [
     "S3",
@@ -94535,6 +94571,18 @@
     "O1",
     "plaintext-justified",
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ]
+  },
+  "public.restaurant_location_rate_private": {
+   "assignment_id": [
+    "O1",
+    "plaintext-justified",
+    "Operational store assignment FK, follows parent retention, no wage value"
+   ],
+   "pay_rate_cents_encrypted": [
+    "S2",
+    "encrypted",
+    "Staged exact nullable store wage amount with recorded period and tenant/member/store scope; source OFF, non-null writer inventory incomplete"
    ]
   },
   "public.restaurant_location_readiness": {

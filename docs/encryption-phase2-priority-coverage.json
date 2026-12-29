@@ -1,15 +1,15 @@
 {
-  "asOf": "2026-12-27T15:21:57Z",
-  "verifiedDefault": "51c4d4cc46a1a92c80b49dc41b62a29abffeecee",
-  "referenceLocalWave": "bc67ae0841f84df6d9b784d101b9cf009e4dd7ff",
+  "asOf": "2026-12-27T16:03:47Z",
+  "verifiedDefault": "5f16156935acda63006535eef5719b4dea3ac366",
+  "referenceLocalWave": "c120ca77ea25f4282f35b6da0b6216064774431f",
   "registryDebtBaseline": 5613,
   "scope": "Only the four exact priority phase tags. Staging or proof does not count as encrypted production, historical data swept, plaintext retired or full writer/read coverage. Status no-stage-mapped means no prepared stage identified by this audit, not an assertion the field is used or should be encrypted unchanged.",
   "counts": {
     "phase2-address": {
       "total": 130,
-      "codeOrArchive": 18,
+      "codeOrArchive": 20,
       "proofOnly": 2,
-      "noStageMapped": 110
+      "noStageMapped": 108
     },
     "phase2-background": {
       "total": 7,
@@ -19,9 +19,9 @@
     },
     "phase2-payroll-payout": {
       "total": 27,
-      "codeOrArchive": 8,
-      "proofOnly": 0,
-      "noStageMapped": 19
+      "codeOrArchive": 9,
+      "proofOnly": 1,
+      "noStageMapped": 17
     },
     "phase2-identity-tax": {
       "total": 18,
@@ -166,7 +166,9 @@
     {
       "column": "public.business_staff_shift_versions.hourly_wage_cents",
       "phase": "phase2-payroll-payout",
-      "status": "no-stage-mapped"
+      "status": "proof-only",
+      "reviewedRef": "f3cdf4e9b",
+      "note": "Immutable captured wage evidence only; proof preserves exact historical currency/rules and body digest, original trigger/immutable row untouched; strict readers and plaintext capture blocked."
     },
     {
       "column": "public.businesses.address_city",
@@ -379,7 +381,9 @@
     {
       "column": "public.delivery_orders.delivery_address",
       "phase": "phase2-address",
-      "status": "no-stage-mapped"
+      "status": "staged-code",
+      "reviewedRef": "240097adb",
+      "note": "Scoped typed source-off warehouse shipment address, exact OFF single INSERT and staged transactional sidecar; guest/ownerless or unresolved retained rows block activation; routing and assignment unchanged."
     },
     {
       "column": "public.delivery_vehicles.plate",
@@ -692,7 +696,9 @@
     {
       "column": "public.pooled_order_participants.destination_address",
       "phase": "phase2-address",
-      "status": "no-stage-mapped"
+      "status": "staged-code",
+      "reviewedRef": "240097adb",
+      "note": "Scoped typed source-off writer within existing locked pooled join and funds/quantity semantics; inactive/retained order and unresolved user scope block activation."
     },
     {
       "column": "public.product_reviews.reviewer_ip_address",
@@ -749,7 +755,9 @@
     {
       "column": "public.restaurant_location_memberships.pay_rate_cents",
       "phase": "phase2-payroll-payout",
-      "status": "no-stage-mapped"
+      "status": "staged-code",
+      "reviewedRef": "492e67c91",
+      "note": "Partial source-off typed location wage, two known default-null writers only; non-null setter and effective payroll/forecast SQL reader coverage explicitly incomplete; no calc or currency inference."
     },
     {
       "column": "public.restaurant_locations.address_city",
