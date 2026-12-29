@@ -48,3 +48,23 @@ INSERT INTO team_roles VALUES (1,'manager'),(2,'representative'),(3,'employee');
 INSERT INTO team_role_permissions VALUES (1,1,true),(1,2,true),(2,2,true),(3,2,false);
 -- An unrelated principal has no privileges on the new schema.
 CREATE ROLE fixture_bystander NOLOGIN;
+
+-- Synthetic subset of parcels (20261217110000) and restaurant support (320).
+CREATE TABLE logistics_custody_events(id uuid PRIMARY KEY,shipment_id uuid REFERENCES logistics_shipments,
+ station_id uuid REFERENCES credit_stations,event_type text);
+CREATE TABLE restaurant_support_cases(id bigint PRIMARY KEY,restaurant_id bigint,order_id bigint REFERENCES food_orders,
+ status text,due_at timestamptz,archived_at timestamptz);
+INSERT INTO team_permissions VALUES (3,'support.view'),(4,'support.manage');
+-- No production role changes. Only this synthetic manager has support access by default.
+INSERT INTO team_role_permissions VALUES (1,3,true),(1,4,true);
+ALTER TABLE credit_stations ADD COLUMN cash_out_available boolean DEFAULT false;
+
+-- A missing external observation is a hard stop. This is deliberately test
+-- input, not a new source of device health, parcel capacity or cash proof.
+CREATE TABLE fixture_service_observations (
+ link_id uuid,desk_id uuid,service text,duty_id uuid,
+ observed_at timestamptz,valid_until timestamptz,
+ scheduled boolean,holiday_closed boolean,paused boolean,staffed boolean,device_ready boolean,
+ accepting boolean,space_confirmed boolean,currency char(3),cash_confirmed boolean,
+ PRIMARY KEY(link_id,desk_id,service)
+);

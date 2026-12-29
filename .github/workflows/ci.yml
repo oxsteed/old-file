@@ -213,6 +213,10 @@ jobs:
           test "${#files[@]}" -gt 0
           node --test "${files[@]}"
 
+      - name: S10 Station counter accessibility evidence (source only)
+        if: matrix.shard == 1
+        run: node --test server/staging/station-counter-accessibility/counter.browser.cjs
+
   client-pwa-matrix:
     name: PWA installed-mode recovery matrix
     needs: client-build
@@ -579,6 +583,42 @@ jobs:
             test "$?" -eq 1
           fi
           bash server/staging/staffed-station/test.sh
+
+      - name: Parcel depot native evidence (source only)
+        run: |
+          set -euo pipefail
+          export PATH="/usr/lib/postgresql/16/bin:$PATH"
+          if git grep -n -E 'parcel-depot|depot_proof\.' -- server ':!server/staging' ':!server/scripts' ':!server/__tests__'; then
+            echo "Unexpected runtime or migration reference to staged depot evidence"
+            exit 1
+          else
+            test "$?" -eq 1
+          fi
+          bash server/staging/parcel-depot/test.sh
+
+      - name: Parcel movement native evidence (source only)
+        run: |
+          set -euo pipefail
+          export PATH="/usr/lib/postgresql/16/bin:$PATH"
+          if git grep -n -E 'parcel-movement|movement_proof\.' -- server ':!server/staging' ':!server/scripts' ':!server/__tests__'; then
+            echo "Unexpected runtime or migration reference to staged movement evidence"
+            exit 1
+          else
+            test "$?" -eq 1
+          fi
+          bash server/staging/parcel-movement/test.sh
+
+      - name: Parcel local pickup native evidence (source only)
+        run: |
+          set -euo pipefail
+          export PATH="/usr/lib/postgresql/16/bin:$PATH"
+          if git grep -n -E 'parcel-local-pickup|local_pickup_proof\.' -- server ':!server/staging' ':!server/scripts' ':!server/__tests__'; then
+            echo "Unexpected runtime or migration reference to staged local pickup evidence"
+            exit 1
+          else
+            test "$?" -eq 1
+          fi
+          bash server/staging/parcel-local-pickup/test.sh
 
       - name: Restaurant LAN outage and printer recovery
         run: node --test scripts/restaurant-store-hub.test.cjs scripts/restaurant-store-hub.browser.test.cjs

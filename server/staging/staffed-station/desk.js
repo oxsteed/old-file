@@ -13,11 +13,13 @@ const profiles = {
 function check(condition, code='scope') {
   if (!condition) throw Object.assign(new Error('Station evidence unavailable'), {code});
 }
-function validate(actor, command) {
+function validateActor(actor) {
   check(actor && validId(actor.userId) && validId(actor.dutyId) && validId(actor.linkId)
     && validId(actor.bindingId) && positive(actor.deviceId) && positive(actor.sourceDeviceId)
     && Number.isSafeInteger(actor.businessId) && actor.businessId>0
     && actor.impersonated===false && actor.authenticated===true);
+}
+function validate(command) {
   check(command && typeof command.action==='string' && Object.hasOwn(profiles,command.action)
     && validId(command.requestId) && (command.previousId===null || validId(command.previousId)), 'input');
   const fields=['action','requestId','previousId',...profiles[command.action]];
@@ -31,6 +33,10 @@ function validate(actor, command) {
 // A locked live punch AND its original clock-in evidence are both necessary.
 const staffSql = `
  SELECT d.user_id,d.punch_id,d.lead_punch_id,d.can_lead,d.can_request_copy,
+        tc.expires_at IS NOT NULL AND isfinite(tc.expires_at) AS renewable,s.country_code,
+        floor(extract(epoch FROM least(upper(l.effective),upper(d.effective),upper(b.effective),
+          o.credential_expires_at,m.access_valid_until,m.expires_at,tc.expires_at,
+          a.device_token_expires_at))*1000)::bigint AS deadline,
         l.station_id,l.owner_id,l.business_id,l.location_id,r.id AS restaurant_id,
         b.id AS binding_id,b.device_id,b.source_device_id,
         m.id AS membership_id,m.role,lm.role_override,
@@ -100,11 +106,15 @@ async function resolve(db,actor,dutyId) {
   check(scope.mode==='assigned' && scope.assignments.some(row=>
     row.membership_id===x.membership_id && row.location_id===x.location_id));
   // A store override can narrow this evidence path, never widen it.
+  x.supportView=true;
+  x.supportManage=true;
   for (const role of new Set([x.role,x.role_override??x.role])) {
     check(role && role!=='owner');
     const {permissions}=await getEffectivePermissions({userId:x.user_id,businessId:x.business_id,
       role,membershipId:x.membership_id},{client:db,fresh:true});
     check(permissions.has('pos.manage') || (!x.can_lead && permissions.has('pos.use')));
+    x.supportView &&= permissions.has('support.view');
+    x.supportManage &&= permissions.has('support.manage');
   }
   return x;
 }
@@ -162,7 +172,7 @@ async function verifyCopy(db,scope,c) {
   check(rows.length===1 && rows[0].id===c.receiptId,'receipt');
 }
 
-async function append(db,actor,c) {
+async function lockedDesk(db,actor) {
   // READ COMMITTED is required: re-read everything after waiting for the site.
   const locked=await db.query('SELECT id FROM staffed_station.links WHERE id=$1 AND business_id=$2 FOR UPDATE',
     [actor.linkId,actor.businessId]);
@@ -170,6 +180,11 @@ async function append(db,actor,c) {
   const staff=await resolve(db,actor,actor.dutyId);
   const {rows:[last]}=await db.query(
     'SELECT * FROM staffed_station.events WHERE link_id=$1 ORDER BY seq DESC LIMIT 1',[actor.linkId]);
+  return {staff,last};
+}
+
+async function append(db,actor,c) {
+  const {staff,last}=await lockedDesk(db,actor);
   const {rows:[prior]}=await db.query('SELECT * FROM staffed_station.events WHERE request_id=$1',[c.requestId]);
   if (prior) {
     check(sameRequest(prior,actor,c),'conflict');
@@ -245,20 +260,27 @@ async function append(db,actor,c) {
   return {recorded:c.requestId,replay:false};
 }
 
-async function record(pool,actor,command) {
+async function execute(pool,actor,command,continuity) {
   check(process.env.NODE_ENV==='test');
   const who={...actor}, request={...command};
-  validate(who,request);
+  validateActor(who);
+  if (continuity) continuity.validate(request);
+  else validate(request);
   const db=await pool.connect();
   try {
     await db.query('BEGIN ISOLATION LEVEL READ COMMITTED');
     const {rows:[target]}=await db.query(`SELECT current_database()='staffed_station_test'
-      AND inet_server_addr() IS NULL AS disposable`);
+      AND inet_server_addr() IS NULL AS disposable,
+      current_setting('unix_socket_directories') AS socket`);
     check(target.disposable);
+    if (continuity) check(/^\/tmp\/oxsteed-staffed\.[a-zA-Z0-9]{8}$/.test(target.socket)
+      && target.socket===process.env.STATION_TEST_SOCKET);
     // All joins in this primary-key lookup already follow the pinned duty.
     // Bound planning work for the large authorization query, in this transaction only.
     await db.query('SET LOCAL join_collapse_limit=1');
-    const result=await append(db,who,request);
+    const result=continuity
+      ? await continuity.run(db,who,request,await lockedDesk(db,who),{resolve,check})
+      : await append(db,who,request);
     await db.query('COMMIT');
     return result;
   } catch(error) {
@@ -266,4 +288,6 @@ async function record(pool,actor,command) {
     throw error;
   } finally { db.release(); }
 }
-module.exports={record};
+const record=(pool,actor,command)=>execute(pool,actor,command,null);
+const review=(pool,actor,command)=>execute(pool,actor,command,require('./continuity'));
+module.exports={record,review};

@@ -2914,6 +2914,11 @@
     "contactHint": true,
     "wildcardHint": false
   },
+  "staging/staffed-station/continuityChecks.cjs": {
+    "status": "writer-or-audit-only",
+    "contactHint": false,
+    "wildcardHint": true
+  },
   "staging/staffed-station/desk.js": {
     "status": "not-contact-reader",
     "contactHint": false,
