@@ -60601,6 +60601,9 @@
       "provisioningUnavailable": "La creación de una clínica requiere un proceso de habilitación aprobado por separado."
     },
     "safety": {
+      "checkPendingOperation": "Comprobar operación pendiente",
+      "pendingOperationResolved": "Se encontró la operación original registrada. No se realizó ninguna nueva operación.",
+      "pendingOperation": "Puede haber una operación clínica pendiente. Reintente la misma entrada o concilie el registro original antes de una nueva operación.",
       "creditUnavailable": "OxSteed Credit no está disponible para liquidar pagos de clínica; una referencia por sí sola no constituye un pago.",
       "requiresReconciliation": "Requiere conciliación",
       "settlementUnknown": "El importe pagado y el saldo no están verificados.",

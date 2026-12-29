@@ -17,7 +17,8 @@ inject('../db',db);
 inject('../services/clinicService',{
  ClinicError,CLINICAL_WRITE_ROLES:['owner','clinician'],
  _shared:{
-  assertUuid(){},assertDateString(){},clinicLocalDate:async()=> '2026-12-29',encJson:()=>null,decJson:()=>({}),
+  assertUuid(value){if(!value)throw new ClinicError(400,'Invalid UUID');return value;},assertDateString(){},clinicLocalDate:async()=> '2026-12-29',encJson:()=>null,decJson:()=>({}),
+  async writeAccess(tx,c,p,u,r,action){assert.equal(tx,client);assert.equal(c,cid);assert.equal(p,pid);assert.equal(u,actor);audits.push({action});},
   async requireMembership(c,u,r,tx,options){
    assert.equal(c,cid);assert.equal(u,actor);checks.push({transaction:tx===client,options});
    if(tx){assert.equal(queries.at(-1),'BEGIN');if(mode==='revoked')throw new ClinicError(403,'Clinic authority revoked');}
@@ -35,7 +36,7 @@ const billingWrites=[
  ['removeLine',()=>billing.removeLine(cid,actor,id,pid)],
  ['setDiscount',()=>billing.setDiscount(cid,actor,id,{percent:5,reason:'Synthetic'})],
  ['issueInvoice',()=>billing.issueInvoice(cid,actor,id)],
- ['recordPayment',()=>billing.recordPayment(cid,actor,id,{tender:'cash_htg',amount:1})],
+ ['recordPayment',()=>billing.recordPayment(cid,actor,id,{operationId:crypto.randomUUID(),tender:'cash_htg',amount:1})],
  ['voidPayment',()=>billing.voidPayment(cid,actor,id,{reason:'Synthetic'})],
  ['voidInvoice',()=>billing.voidInvoice(cid,actor,id,{reason:'Synthetic'})]
 ];
@@ -45,7 +46,7 @@ const pharmacyWrites=[
  ['adjustStock',()=>pharmacy.adjustStock(cid,actor,id,{quantityDelta:1,reason:'Synthetic'})],
  ['prescribe',()=>pharmacy.prescribe(cid,actor,id,{medicationId:pid,quantity:1})],
  ['cancelPrescription',()=>pharmacy.cancelPrescription(cid,actor,id)],
- ['dispense',()=>pharmacy.dispense(cid,actor,{prescriptionId:id,quantity:1})],
+ ['dispense',()=>pharmacy.dispense(cid,actor,{operationId:crypto.randomUUID(),prescriptionId:id,quantity:1})],
  ['voidDispense',()=>pharmacy.voidDispense(cid,actor,id,{reason:'Synthetic'})],
  ['setMedicationPrice',()=>pharmacy.setMedicationPrice(cid,actor,id,{salePrice:1})]
 ];
@@ -104,8 +105,62 @@ test('invoice detail/list and prescription read audit commit before disclosure; 
  }
 });
 test('Credit remains unavailable before transaction despite authority',async()=>{
- reset('read');await assert.rejects(billing.recordPayment(cid,actor,id,{tender:'oxsteed_credit',amount:1,reference:'manual'}),{status:409});
+ reset('read');await assert.rejects(billing.recordPayment(cid,actor,id,{operationId:crypto.randomUUID(),tender:'oxsteed_credit',amount:1,reference:'manual'}),{status:409});
  assert.deepEqual(queries,[]);
+});
+test('same payment and dispense operation evidence replays without money or inventory writes; mismatches roll back',async()=>{
+ const op=crypto.randomUUID(),record=crypto.randomUUID(),med=crypto.randomUUID(),lot=crypto.randomUUID();
+ const pay={id:record,clinic_id:cid,invoice_id:id,operation_id:op,received_by_user_id:actor,
+  tender:'cash_htg',tender_amount:'1.00',reference:null,status:'voided'};
+ const disp={id:record,clinic_id:cid,prescription_id:id,patient_id:pid,operation_id:op,dispensed_by_user_id:actor,quantity:1,status:'voided'};
+ const paymentQuery=(sql)=>{
+  if(sql.includes('SELECT patient_id FROM clinic_invoices'))return {rows:[{patient_id:pid}]};
+  if(sql.includes('SELECT id FROM clinic_patients'))return {rows:[{id:pid}]};
+  if(sql.includes('SELECT i.*'))return {rows:[{...invoice,status:'paid'}]};
+  if(sql.includes('FROM clinic_payments WHERE clinic_id=$1 AND operation_id=$2'))return {rows:[pay]};
+  if(sql.includes('INSERT INTO clinic_access_log')){audits.push({action:'payment_replay_read'});return {rows:[]};}
+  throw Error('unexpected payment replay write: '+sql);
+ };
+ const dispenseQuery=(sql)=>{
+  if(sql.includes('SELECT patient_id FROM clinic_prescriptions'))return {rows:[{patient_id:pid}]};
+  if(sql.includes('SELECT id FROM clinic_patients'))return {rows:[{id:pid}]};
+  if(sql.includes('SELECT * FROM clinic_prescriptions'))return {rows:[{...rx,medication_id:med,status:'dispensed'}]};
+  if(sql.includes('FROM clinic_dispenses WHERE clinic_id=$1 AND operation_id=$2'))return {rows:[disp]};
+  if(sql.includes('FROM clinic_dispense_allocations'))return {rows:[{lot_id:lot,quantity:1}]};
+  if(sql.includes('SELECT rx.*'))return {rows:[{...rx,medication_id:med,status:'dispensed'}]};
+  throw Error('unexpected dispense replay write: '+sql);
+ };
+ const payInput={operationId:op,tender:'cash_htg',amount:1};
+ const dispenseInput={operationId:op,prescriptionId:id,quantity:1};
+ for(const [kind,fn,query,input,changed] of [
+  ['payment',x=>billing.recordPayment(cid,actor,id,x),paymentQuery,payInput,{...payInput,amount:2}],
+  ['dispense',x=>pharmacy.dispense(cid,actor,x),dispenseQuery,dispenseInput,{...dispenseInput,quantity:2}]
+ ]){
+   reset('read',query);
+   const replay=await fn(input);
+   assert.equal(replay.replayed,true);assert.equal(replay[kind].id,record);assert.equal(replay[kind].status,'voided');assert.equal(audits.length,1);
+   assert.equal(queries.at(-1),'COMMIT');
+   reset('read',query);
+   await assert.rejects(fn(changed),{status:409});assert.equal(queries.at(-1),'ROLLBACK');assert.equal(audits.length,0);
+   reset('read',query);
+   const missing={...input};delete missing.operationId;
+   await assert.rejects(fn(missing),{status:400});assert.deepEqual(queries,[]);
+ }
+});
+test('operation lookup is caller-scoped and absent evidence stays unknown without mutation',async()=>{
+ const op=crypto.randomUUID();
+ for(const [kind,fn,table] of [
+  ['payment',()=>billing.lookupPaymentOperation(cid,actor,{operationId:op}),'clinic_payments'],
+  ['dispense',()=>pharmacy.lookupDispenseOperation(cid,actor,{operationId:op}),'clinic_dispenses']
+ ]){
+   reset('revoked');await assert.rejects(fn(),{status:403});noMutationProof();
+   reset('read',(sql,params)=>{
+      assert.ok(sql.includes(table));assert.ok(sql.includes(kind==='payment'?'received_by_user_id=$3':'dispensed_by_user_id=$3'));
+      assert.deepEqual(params,[cid,op,actor]);return {rows:[]};
+   });
+   assert.deepEqual(await fn(),{recorded:false});
+   assert.equal(queries.at(-1),'COMMIT');assert.equal(audits.length,0);
+ }
 });
 test('unexpected controller error text suppressed from logs and client response',async()=>{
  const logs=[];inject('../utils/logger',{error:(...a)=>logs.push(a)});

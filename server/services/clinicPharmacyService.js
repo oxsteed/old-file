@@ -547,14 +547,21 @@ async function listPendingPrescriptions(clinicId, actorUserId) {
         AND rx.status IN ('pending','partially_dispensed') ORDER BY rx.created_at ASC`,[clinicId]);
 }
 
+function dispenseView(row,medicationId){
+  return {id:row.id,operationId:row.operation_id||null,clinicId:row.clinic_id,
+    prescriptionId:row.prescription_id,patientId:row.patient_id,medicationId,
+    quantity:row.quantity,status:row.status,createdAt:row.created_at};
+}
+
 async function dispense(clinicId, actorUserId, input) {
   assertUuid(clinicId, 'clinicId');
   await requireMembership(clinicId, actorUserId, PHARMACY_ROLES);
+  const operationId=assertUuid(input?.operationId,'operationId').toLowerCase();
   const quantity = positiveInt(input?.quantity, 'quantity');
   const client = await db.connect();
   try {
     await client.query('BEGIN');
-    await requireMembership(clinicId,actorUserId,PHARMACY_ROLES,client);
+    const actor=await requireMembership(clinicId,actorUserId,PHARMACY_ROLES,client);
     const today = await clinicLocalDate(client, clinicId);
     // Dispensing happens against a prescription only (second review
     // finding 15): the earlier direct path created stock-outs with
@@ -573,6 +580,26 @@ async function dispense(clinicId, actorUserId, input) {
       // remaining quantity is re-checked under the lock, so two
       // dispensers can never dispense past the prescribed amount.
       prescription=await lockPrescription(client,clinicId,input.prescriptionId);
+      const {rows:prior}=await client.query('SELECT * FROM clinic_dispenses WHERE clinic_id=$1 AND operation_id=$2',[clinicId,operationId]);
+      if(prior[0]){
+        const old=prior[0];
+        if(old.dispensed_by_user_id!==actorUserId || old.prescription_id!==prescription.id ||
+          old.patient_id!==prescription.patient_id || Number(old.quantity)!==quantity)
+          throw new ClinicError(409,'Dispense operation ID already belongs to a different request');
+        const {rows:storedAllocations}=await client.query(
+          `SELECT a.lot_id,a.quantity FROM clinic_dispense_allocations a
+             JOIN clinic_stock_lots l ON l.id=a.lot_id AND l.clinic_id=$1 AND l.medication_id=$3
+            WHERE a.dispense_id=$2 ORDER BY l.expires_on ASC NULLS LAST,l.created_at ASC,l.id ASC`,[clinicId,old.id,prescription.medication_id]);
+        if(storedAllocations.reduce((n,r)=>n+Number(r.quantity),0)!==quantity)
+          throw new ClinicError(409,'Dispense allocation evidence requires reconciliation');
+        const {rows:full}=await client.query(`${PRESCRIPTION_SELECT} WHERE rx.id=$1 AND rx.clinic_id=$2`,[prescription.id,clinicId]);
+        if(!full[0])throw new ClinicError(409,'Prescription evidence requires reconciliation');
+        await clinicService._shared.writeAccess(client,clinicId,prescription.patient_id,actorUserId,actor.role,'dispense_replay_read');
+        const response={dispense:dispenseView(old,prescription.medication_id),
+          allocations:storedAllocations.map(r=>({lotId:r.lot_id,quantity:r.quantity})),
+          prescription:prescriptionView(full[0]),replayed:true};
+        await client.query('COMMIT');return response;
+      }
       if (!['pending', 'partially_dispensed'].includes(prescription.status)) {
         throw new ClinicError(409, 'Prescription is not open for dispensing');
       }
@@ -606,12 +633,14 @@ async function dispense(clinicId, actorUserId, input) {
     }
     const { rows: dispenseRows } = await client.query(
       `INSERT INTO clinic_dispenses
-         (clinic_id, prescription_id, patient_id, quantity, dispensed_by_user_id)
-       VALUES ($1, $2, $3, $4, $5)
+         (clinic_id, prescription_id, patient_id, quantity, dispensed_by_user_id, operation_id)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       ON CONFLICT (clinic_id,operation_id) WHERE operation_id IS NOT NULL DO NOTHING
        RETURNING *`,
-      [clinicId, prescription?.id || null, patientId, quantity, actorUserId]
+      [clinicId, prescription?.id || null, patientId, quantity, actorUserId,operationId]
     );
     const dispenseRow = dispenseRows[0];
+    if(!dispenseRow)throw new ClinicError(409,'Dispense operation ID already belongs to a different request');
     let remainingToAllocate = quantity;
     const allocations = [];
     for (const lot of lots) {
@@ -655,20 +684,13 @@ async function dispense(clinicId, actorUserId, input) {
       );
       updatedPrescription = prescriptionView(full[0]);
     }
+    await clinicService._shared.writeAccess(client,clinicId,patientId,actorUserId,actor.role,'dispense_recorded');
     await client.query('COMMIT');
     return {
-      dispense: {
-        id: dispenseRow.id,
-        clinicId: dispenseRow.clinic_id,
-        prescriptionId: dispenseRow.prescription_id,
-        patientId: dispenseRow.patient_id,
-        medicationId,
-        quantity: dispenseRow.quantity,
-        status: dispenseRow.status,
-        createdAt: dispenseRow.created_at,
-      },
+      dispense:dispenseView(dispenseRow,medicationId),
       allocations,
       prescription: updatedPrescription,
+      replayed:false,
     };
   } catch (err) {
     await client.query('ROLLBACK');
@@ -676,6 +698,27 @@ async function dispense(clinicId, actorUserId, input) {
   } finally {
     client.release();
   }
+}
+
+// Read only the caller's own recorded operation after reauthorizing the
+// exact active patient/prescription. No medication instructions or identity.
+async function lookupDispenseOperation(clinicId,actorUserId,input){
+  assertUuid(clinicId,'clinicId');const operationId=assertUuid(input?.operationId,'operationId').toLowerCase();
+  await requireMembership(clinicId,actorUserId,PHARMACY_ROLES);
+  const client=await db.connect();
+  try{
+    await client.query('BEGIN');
+    const actor=await requireMembership(clinicId,actorUserId,PHARMACY_ROLES,client);
+    const {rows:hints}=await client.query('SELECT prescription_id FROM clinic_dispenses WHERE clinic_id=$1 AND operation_id=$2 AND dispensed_by_user_id=$3',[clinicId,operationId,actorUserId]);
+    if(!hints[0]){await client.query('COMMIT');return {recorded:false};}
+    const rx=await lockPrescription(client,clinicId,hints[0].prescription_id);
+    const {rows}=await client.query('SELECT id,prescription_id,operation_id,quantity,status FROM clinic_dispenses WHERE clinic_id=$1 AND operation_id=$2 AND dispensed_by_user_id=$3 AND prescription_id=$4 AND patient_id=$5',[clinicId,operationId,actorUserId,rx.id,rx.patient_id]);
+    if(!rows[0])throw new ClinicError(409,'Dispense record requires reconciliation');
+    const row=rows[0];
+    await clinicService._shared.writeAccess(client,clinicId,rx.patient_id,actorUserId,actor.role,'dispense_operation_read');
+    await client.query('COMMIT');
+    return {recorded:true,operationId:row.operation_id,kind:'dispense',status:row.status,intent:[row.prescription_id,Number(row.quantity)]};
+  }catch(err){await client.query('ROLLBACK');throw err;}finally{client.release();}
 }
 
 async function voidDispense(clinicId, actorUserId, dispenseId, input) {
@@ -851,5 +894,6 @@ module.exports = {
   listVisitPrescriptions,
   listPendingPrescriptions,
   dispense,
+  lookupDispenseOperation,
   voidDispense,
 };

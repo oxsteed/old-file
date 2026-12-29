@@ -10,16 +10,16 @@
   ],
   "summary": {
    "tables": 1794,
-   "columns": 21556,
+   "columns": 21558,
    "jsonbColumns": 554,
    "byClass": {
-    "O1": 15509,
+    "O1": 15511,
     "S1": 342,
     "S3": 4511,
     "S2": 1194
    },
    "byProtection": {
-    "plaintext-justified": 15510,
+    "plaintext-justified": 15512,
     "encrypted": 149,
     "plaintext-debt": 5613,
     "hashed": 280,
@@ -29653,6 +29653,11 @@
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
    ],
+   "operation_id": [
+    "O1",
+    "plaintext-justified",
+    "Opaque caller UUID required for new dispense, unique per clinic; binds retry to existing actor, prescription and quantity, not a credential. Historical NULL retained."
+   ],
    "patient_id": [
     "O1",
     "plaintext-justified",
@@ -30233,6 +30238,11 @@
     "O1",
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "operation_id": [
+    "O1",
+    "plaintext-justified",
+    "Opaque caller UUID required for new recorded cash payment, unique per clinic; retry only, never settlement evidence or credential. Historical NULL retained."
    ],
    "rate_used": [
     "O1",

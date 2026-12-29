@@ -60601,6 +60601,9 @@
       "provisioningUnavailable": "Pou mete yon nouvo klinik sou pye, fòk gen yon pwosesis apwobasyon apa."
     },
     "safety": {
+      "checkPendingOperation": "Verifye operasyon annatant",
+      "pendingOperationResolved": "Nou jwenn operasyon orijinal la ki te anrejistre. Pa gen nouvo operasyon ki fèt.",
+      "pendingOperation": "Yon operasyon klinik ka toujou annatant. Eseye menm antre a ankò oswa verifye dosye orijinal la anvan yon nouvo operasyon.",
       "creditUnavailable": "OxSteed Credit pa disponib pou regle peman klinik; yon referans sèlman se pa yon peman.",
       "requiresReconciliation": "Bezwen rekonsilyasyon",
       "settlementUnknown": "Montan ki peye a ak balans lan pa verifye.",

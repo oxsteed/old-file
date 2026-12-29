@@ -911,7 +911,8 @@ const CLINIC_AUDIT_ACTIONS=Object.freeze([
   'visit_checkin_clinical','appointment_read','appointment_metadata_read','appointment_reason_recorded','appointment_reason_handoff',
   'patient_phone_lookup','patient_code_lookup','patient_merge_pointer_lookup','patient_roster_read','patient_history_delete',
   'reminder_due_clinical','reminder_due_contact','reminder_chart_clinical','reminder_chart_metadata',
-  'lab_result_read','lab_order_create','lab_collect','lab_result_write','lab_amend','lab_cancel'
+  'lab_result_read','lab_order_create','lab_collect','lab_result_write','lab_amend','lab_cancel',
+  'dispense_recorded','dispense_replay_read','dispense_operation_read','payment_recorded','payment_replay_read','payment_operation_read'
 ]);
 async function writeAccess(client,clinicId,patientId,actorUserId,actorRole,action) {
   if (!CLINIC_AUDIT_ACTIONS.includes(action)||!CLINIC_ROLES.includes(actorRole))

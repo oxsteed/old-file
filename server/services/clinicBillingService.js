@@ -155,6 +155,7 @@ function lineView(row) {
 function paymentView(row) {
   return {
     id: row.id,
+    operationId: row.operation_id || null,
     invoiceId: row.invoice_id,
     tender: row.tender,
     tenderAmount: Number(row.tender_amount),
@@ -626,13 +627,27 @@ async function recordPayment(clinicId, actorUserId, invoiceId, input) {
   if (!TENDERS.includes(input?.tender)) {
     throw new ClinicError(400, 'Unknown tender');
   }
+  const operationId = assertUuid(input?.operationId, 'operationId').toLowerCase();
   const tenderAmount = money(input?.amount, 'amount');
+  const reference = input?.reference || null;
+  if(reference!==null && (typeof reference!=='string'||reference.length>512)) throw new ClinicError(400,'Invalid payment reference');
   if (tenderAmount <= 0) throw new ClinicError(400, 'amount must be above 0');
   const client = await db.connect();
   try {
     await client.query('BEGIN');
-    await requireMembership(clinicId,actorUserId,MONEY_ROLES,client);
+    const actor=await requireMembership(clinicId,actorUserId,MONEY_ROLES,client);
     const invoice = await loadInvoice(client, clinicId, invoiceId, true);
+    const {rows:prior}=await client.query(
+      'SELECT * FROM clinic_payments WHERE clinic_id=$1 AND operation_id=$2',[clinicId,operationId]);
+    if(prior[0]){
+      const old=prior[0];
+      if(old.received_by_user_id!==actorUserId || old.invoice_id!==invoiceId ||
+        old.tender!==input.tender || Number(old.tender_amount)!==tenderAmount ||
+        (old.reference||null)!==reference)throw new ClinicError(409,'Payment operation ID already belongs to a different request');
+      await auditBillingRead(client,clinicId,actorUserId,actor.role,[invoice.patient_id],'payment_replay_read');
+      const response={payment:paymentView(old),invoice:invoiceView(invoice),replayed:true};
+      await client.query('COMMIT');return response;
+    }
     requireSettledEvidence(invoice);
     if (!['issued', 'partially_paid'].includes(invoice.status)) {
       throw new ClinicError(409, 'Payments are recorded against an issued invoice');
@@ -652,21 +667,44 @@ async function recordPayment(clinicId, actorUserId, invoiceId, input) {
     const { rows } = await client.query(
       `INSERT INTO clinic_payments
          (clinic_id, invoice_id, tender, tender_amount, tender_currency,
-          rate_used, invoice_amount, reference, received_by_user_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+          rate_used, invoice_amount, reference, received_by_user_id, operation_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+       ON CONFLICT (clinic_id,operation_id) WHERE operation_id IS NOT NULL DO NOTHING
        RETURNING *`,
       [clinicId, invoiceId, input.tender, tenderAmount, tenderCurrency,
-        rateUsed, invoiceAmount, input?.reference || null, actorUserId]
+        rateUsed, invoiceAmount, reference, actorUserId,operationId]
     );
+    if(!rows[0])throw new ClinicError(409,'Payment operation ID already belongs to a different request');
     const updated = await recomputeInvoice(client, invoiceId);
+    await auditBillingRead(client,clinicId,actorUserId,actor.role,[invoice.patient_id],'payment_recorded');
     await client.query('COMMIT');
-    return { payment: paymentView(rows[0]), invoice: invoiceView(updated) };
+    return { payment: paymentView(rows[0]), invoice: invoiceView(updated), replayed:false };
   } catch (err) {
     await client.query('ROLLBACK');
     throw err;
   } finally {
     client.release();
   }
+}
+
+// Recovery of the caller's own operation is read-only, never a new payment.
+async function lookupPaymentOperation(clinicId,actorUserId,input){
+  assertUuid(clinicId,'clinicId');const operationId=assertUuid(input?.operationId,'operationId').toLowerCase();
+  await requireMembership(clinicId,actorUserId,MONEY_ROLES);
+  const client=await db.connect();
+  try{
+    await client.query('BEGIN');
+    const actor=await requireMembership(clinicId,actorUserId,MONEY_ROLES,client);
+    const {rows:hints}=await client.query('SELECT invoice_id FROM clinic_payments WHERE clinic_id=$1 AND operation_id=$2 AND received_by_user_id=$3',[clinicId,operationId,actorUserId]);
+    if(!hints[0]){await client.query('COMMIT');return {recorded:false};}
+    const invoice=await loadInvoice(client,clinicId,hints[0].invoice_id,true);
+    const {rows}=await client.query('SELECT id,invoice_id,operation_id,tender,tender_amount,status FROM clinic_payments WHERE clinic_id=$1 AND operation_id=$2 AND received_by_user_id=$3 AND invoice_id=$4',[clinicId,operationId,actorUserId,invoice.id]);
+    if(!rows[0]||!TENDERS.includes(rows[0].tender))throw new ClinicError(409,'Payment record requires reconciliation');
+    const row=rows[0];
+    await auditBillingRead(client,clinicId,actorUserId,actor.role,[invoice.patient_id],'payment_operation_read');
+    await client.query('COMMIT');
+    return {recorded:true,operationId:row.operation_id,kind:'payment',status:row.status,intent:[row.invoice_id,row.tender,Number(row.tender_amount)]};
+  }catch(err){await client.query('ROLLBACK');throw err;}finally{client.release();}
 }
 
 async function voidPayment(clinicId, actorUserId, paymentId, input) {
@@ -853,6 +891,7 @@ module.exports = {
   setDiscount,
   issueInvoice,
   recordPayment,
+  lookupPaymentOperation,
   voidPayment,
   voidInvoice,
   reconciliation,

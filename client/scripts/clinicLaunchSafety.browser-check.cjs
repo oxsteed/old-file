@@ -19,7 +19,7 @@ test('default-off clinic gate, no self-provisioning, reception profile/reminder 
  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'oxsteed-clinic-ui-'));let browser,server;
  try{
   const sourceFiles=['src/pages/clinic/ClinicLaunchGate.jsx','src/pages/clinic/ClinicHomePage.jsx','src/pages/clinic/ClinicWorkspacePage.jsx',
-   'src/pages/clinic/clinicSafetyPresentation.js','src/utils/clinicPrivacy.mjs','src/utils/sessionStorage.js','src/pages/clinic/ClinicWorkspace.css','src/index.css'];
+   'src/pages/clinic/clinicSafetyPresentation.js','src/utils/clinicPrivacy.mjs','src/utils/sessionStorage.js','src/utils/clinicPendingOperation.mjs','src/pages/clinic/ClinicWorkspace.css','src/index.css'];
   for(const file of sourceFiles){const dest=path.join(temp,file);fs.mkdirSync(path.dirname(dest),{recursive:true});fs.writeFileSync(dest,read('client/'+file));}
   fs.symlinkSync(deps,path.join(temp,'node_modules'),'dir');
   const clinicApiNames=[...new Set(['listMyClinics',
@@ -57,7 +57,8 @@ test('default-off clinic gate, no self-provisioning, reception profile/reminder 
     if(name==='getReconciliation')return {date:'2030-01-01',tenders:[{tender:'oxsteed_credit',tenderCurrency:'USD',invoiceCurrency:'HTG',payments:1,tenderTotal:1,settlementVerified:false,settlementMethod:'manual_unverified'}],
      invoices:[{currency:'HTG',status:'requires_reconciliation',recordedStatus:'paid',count:1,recordedPaid:130,settlementVerified:false}],
      unverifiedOutstanding:[{currency:'HTG',count:1,recordedTotal:130,balance:null,settlementVerified:false}],outstanding:[]};
-    if(name==='recordPayment'||name==='voidPayment')return {synthetic:true};
+    if(name==='recordPayment')return {payment:{id:'synthetic-payment',invoiceId:args[1],operationId:args[2].operationId},invoice:invoice(false),replayed:false};
+    if(name==='voidPayment')return {synthetic:true};
     if(name.startsWith('list'))return [];
     throw Error('unexpected synthetic call '+name);
    }
@@ -228,7 +229,8 @@ test('default-off clinic gate, no self-provisioning, reception profile/reminder 
   await page.getByRole('button',{name:words.billing.recordPayment,exact:true}).click();
   await page.waitForFunction(()=>window.calls.some(x=>x[0]==='recordPayment'));
   const pay=await page.evaluate(()=>window.calls.find(x=>x[0]==='recordPayment')[1].at(-1));
-  assert.deepEqual(pay,{tender:'cash_htg',amount:20});
+  assert.match(pay.operationId,/^[a-f0-9-]{36}$/);
+  assert.deepEqual({tender:pay.tender,amount:pay.amount},{tender:'cash_htg',amount:20});
   // Five-locale off screen, no medical component mounting, no mobile overflow.
   for(const lang of ['en','fr','ht','es','ar']){
     await page.setViewportSize({width:320,height:780});

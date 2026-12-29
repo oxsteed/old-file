@@ -106,3 +106,8 @@ exports.voidDispense = (req, res) => {
   return handle(res, pharmacy.voidDispense(
     req.params.clinicId, userId, req.params.dispenseId, req.body || {}));
 };
+
+exports.lookupDispenseOperation = (req,res) => {
+  const userId=requireUser(req,res);if(!userId)return;
+  return handle(res,pharmacy.lookupDispenseOperation(req.params.clinicId,userId,req.body||{}));
+};

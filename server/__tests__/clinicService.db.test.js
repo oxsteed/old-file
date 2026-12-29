@@ -11,6 +11,7 @@
  */
 
 jest.unmock('pg');
+const {randomUUID}=require('node:crypto');
 const { disposableDatabaseOptIn } = require('./helpers/statementTestDatabase');
 
 const database = disposableDatabaseOptIn('CLINIC_TEST_DATABASE_URL');
@@ -607,12 +608,12 @@ describeDatabase('clinic service (real DB)', () => {
     expect(rx.instructions.dosage).toBe('1 tablet');
 
     // FEFO: the soonest-expiring usable lot empties first.
-    const first = await pharmacy.dispense(clinic.id, users.pharmacist.id, {
+    const first = await pharmacy.dispense(clinic.id, users.pharmacist.id, { operationId:randomUUID(),
       prescriptionId: rx.id, quantity: 30,
     });
     expect(first.allocations).toEqual([{ lotId: lotSoon.id, quantity: 30 }]);
     expect(first.prescription.status).toBe('partially_dispensed');
-    const second = await pharmacy.dispense(clinic.id, users.pharmacist.id, {
+    const second = await pharmacy.dispense(clinic.id, users.pharmacist.id, { operationId:randomUUID(),
       prescriptionId: rx.id, quantity: 30,
     });
     expect(second.allocations).toEqual([
@@ -622,7 +623,7 @@ describeDatabase('clinic service (real DB)', () => {
     expect(second.prescription.status).toBe('dispensed');
     expect(second.prescription.quantityDispensed).toBe(60);
     // Nothing remains on the prescription.
-    await expect(pharmacy.dispense(clinic.id, users.pharmacist.id, {
+    await expect(pharmacy.dispense(clinic.id, users.pharmacist.id, { operationId:randomUUID(),
       prescriptionId: rx.id, quantity: 1,
     })).rejects.toMatchObject({ status: 409 });
 
@@ -630,7 +631,7 @@ describeDatabase('clinic service (real DB)', () => {
     const rx2 = await pharmacy.prescribe(clinic.id, users.clinician.id, visit.id, {
       medicationId: med.id, quantity: 10,
     });
-    await expect(pharmacy.dispense(clinic.id, users.pharmacist.id, {
+    await expect(pharmacy.dispense(clinic.id, users.pharmacist.id, { operationId:randomUUID(),
       prescriptionId: rx2.id, quantity: 11,
     })).rejects.toMatchObject({ status: 400 });
 
@@ -638,7 +639,7 @@ describeDatabase('clinic service (real DB)', () => {
     const rx3 = await pharmacy.prescribe(clinic.id, users.clinician.id, visit.id, {
       medicationId: med.id, quantity: 5000,
     });
-    await expect(pharmacy.dispense(clinic.id, users.pharmacist.id, {
+    await expect(pharmacy.dispense(clinic.id, users.pharmacist.id, { operationId:randomUUID(),
       prescriptionId: rx3.id, quantity: 5000,
     })).rejects.toMatchObject({ status: 409 });
     catalog = await pharmacy.listMedications(clinic.id, users.pharmacist.id);
@@ -646,12 +647,12 @@ describeDatabase('clinic service (real DB)', () => {
     expect(summary.usableStock).toBe(90);
 
     // Reception cannot dispense.
-    await expect(pharmacy.dispense(clinic.id, users.receptionist.id, {
+    await expect(pharmacy.dispense(clinic.id, users.receptionist.id, { operationId:randomUUID(),
       prescriptionId: rx2.id, quantity: 5,
     })).rejects.toMatchObject({ status: 403 });
 
     // Voiding returns units to the original lots and reopens the rx.
-    const dispensed = await pharmacy.dispense(clinic.id, users.pharmacist.id, {
+    const dispensed = await pharmacy.dispense(clinic.id, users.pharmacist.id, { operationId:randomUUID(),
       prescriptionId: rx2.id, quantity: 10,
     });
     expect(dispensed.prescription.status).toBe('dispensed');
@@ -674,13 +675,13 @@ describeDatabase('clinic service (real DB)', () => {
     const oldRx = await pharmacy.prescribe(clinic.id, users.clinician.id, visit.id, {
       medicationId: oldMed.id, quantity: 1,
     });
-    await expect(pharmacy.dispense(clinic.id, users.pharmacist.id, {
+    await expect(pharmacy.dispense(clinic.id, users.pharmacist.id, { operationId:randomUUID(),
       prescriptionId: oldRx.id, quantity: 1,
     })).rejects.toMatchObject({ status: 409 });
 
     // Dispensing without a prescription is refused outright (second
     // review finding 15): an unlinked dispense could never be billed.
-    await expect(pharmacy.dispense(clinic.id, users.pharmacist.id, {
+    await expect(pharmacy.dispense(clinic.id, users.pharmacist.id, { operationId:randomUUID(),
       patientId: patient.id, medicationId: med.id, quantity: 1,
     })).rejects.toMatchObject({ status: 400 });
 
@@ -724,7 +725,7 @@ describeDatabase('clinic service (real DB)', () => {
     const rx = await pharmacy.prescribe(clinic.id, users.clinician.id, visit.id, {
       medicationId: med.id, quantity: 10,
     });
-    await pharmacy.dispense(clinic.id, users.pharmacist.id, {
+    await pharmacy.dispense(clinic.id, users.pharmacist.id, { operationId:randomUUID(),
       prescriptionId: rx.id, quantity: 10,
     });
 
@@ -757,7 +758,7 @@ describeDatabase('clinic service (real DB)', () => {
 
     // Payments cannot land on a draft; discounts need a reason and a
     // money role.
-    await expect(billing.recordPayment(clinic.id, users.cashier.id, invoice.id, {
+    await expect(billing.recordPayment(clinic.id, users.cashier.id, invoice.id, { operationId:randomUUID(),
       tender: 'cash_htg', amount: 100,
     })).rejects.toMatchObject({ status: 409 });
     await expect(billing.setDiscount(clinic.id, users.cashier.id, invoice.id, {
@@ -774,21 +775,21 @@ describeDatabase('clinic service (real DB)', () => {
     const issued = await billing.issueInvoice(clinic.id, users.receptionist.id, invoice.id);
     expect(issued.status).toBe('issued');
     // Wrong-currency cash and overpayment are refused.
-    await expect(billing.recordPayment(clinic.id, users.cashier.id, invoice.id, {
+    await expect(billing.recordPayment(clinic.id, users.cashier.id, invoice.id, { operationId:randomUUID(),
       tender: 'cash_usd', amount: 5,
     })).rejects.toMatchObject({ status: 400 });
-    await expect(billing.recordPayment(clinic.id, users.cashier.id, invoice.id, {
+    await expect(billing.recordPayment(clinic.id, users.cashier.id, invoice.id, { operationId:randomUUID(),
       tender: 'cash_htg', amount: 601,
     })).rejects.toMatchObject({ status: 400 });
     // A clinician cannot take money.
-    await expect(billing.recordPayment(clinic.id, users.clinician.id, invoice.id, {
+    await expect(billing.recordPayment(clinic.id, users.clinician.id, invoice.id, { operationId:randomUUID(),
       tender: 'cash_htg', amount: 100,
     })).rejects.toMatchObject({ status: 403 });
-    const partial = await billing.recordPayment(clinic.id, users.cashier.id, invoice.id, {
+    const partial = await billing.recordPayment(clinic.id, users.cashier.id, invoice.id, { operationId:randomUUID(),
       tender: 'cash_htg', amount: 200,
     });
     expect(partial.invoice.status).toBe('partially_paid');
-    const paid = await billing.recordPayment(clinic.id, users.cashier.id, invoice.id, {
+    const paid = await billing.recordPayment(clinic.id, users.cashier.id, invoice.id, { operationId:randomUUID(),
       tender: 'cash_htg', amount: 400,
     });
     expect(paid.invoice.status).toBe('paid');
@@ -801,7 +802,7 @@ describeDatabase('clinic service (real DB)', () => {
     const rx2 = await pharmacy.prescribe(clinic.id, users.clinician.id, visit2.id, {
       medicationId: med.id, quantity: 10,
     });
-    await pharmacy.dispense(clinic.id, users.pharmacist.id, {
+    await pharmacy.dispense(clinic.id, users.pharmacist.id, { operationId:randomUUID(),
       prescriptionId: rx2.id, quantity: 10,
     });
     let invoice2 = await billing.createInvoice(clinic.id, users.receptionist.id, {
@@ -811,24 +812,24 @@ describeDatabase('clinic service (real DB)', () => {
       lineType: 'consultation', description: 'Consultation', unitAmount: 150,
     });
     await billing.issueInvoice(clinic.id, users.receptionist.id, invoice2.id);
-    await expect(billing.recordPayment(clinic.id, users.cashier.id, invoice2.id, {
+    await expect(billing.recordPayment(clinic.id, users.cashier.id, invoice2.id, { operationId:randomUUID(),
       tender: 'oxsteed_credit', amount: 2, reference: 'CR-TEST-1',
     })).rejects.toMatchObject({ status: 409 });
     await billing.setCreditRate(clinic.id, users.owner.id, { creditUsdHtgRate: 130 });
-    await expect(billing.recordPayment(clinic.id, users.cashier.id, invoice2.id, {
+    await expect(billing.recordPayment(clinic.id, users.cashier.id, invoice2.id, { operationId:randomUUID(),
       tender: 'oxsteed_credit', amount: 2,
     })).rejects.toMatchObject({ status: 409 });
-    await expect(billing.recordPayment(clinic.id, users.cashier.id, invoice2.id, {
+    await expect(billing.recordPayment(clinic.id, users.cashier.id, invoice2.id, { operationId:randomUUID(),
       tender: 'oxsteed_credit', amount: 2, reference: 'CR-TEST-1',
     })).rejects.toMatchObject({ status: 409 });
     const unchanged = await billing.getInvoice(clinic.id, users.cashier.id, invoice2.id);
     expect(unchanged.invoice?.balance ?? unchanged.balance).toBe(650);
     expect(unchanged.payments).toHaveLength(0);
-    const cashPartial = await billing.recordPayment(clinic.id, users.cashier.id, invoice2.id, {
+    const cashPartial = await billing.recordPayment(clinic.id, users.cashier.id, invoice2.id, { operationId:randomUUID(),
       tender: 'cash_htg', amount: 260,
     });
     expect(cashPartial.invoice.status).toBe('partially_paid');
-    const settled = await billing.recordPayment(clinic.id, users.cashier.id, invoice2.id, {
+    const settled = await billing.recordPayment(clinic.id, users.cashier.id, invoice2.id, { operationId:randomUUID(),
       tender: 'cash_htg', amount: 390,
     });
     expect(settled.invoice.status).toBe('paid');
@@ -871,14 +872,14 @@ describeDatabase('clinic service (real DB)', () => {
     const rx = await pharmacy.prescribe(clinic.id, users.clinician.id, visit.id, {
       medicationId: med.id, quantity: 6,
     });
-    await pharmacy.dispense(clinic.id, users.pharmacist.id, {
+    await pharmacy.dispense(clinic.id, users.pharmacist.id, { operationId:randomUUID(),
       prescriptionId: rx.id, quantity: 2,
     });
     // Partially dispensed: cancel stops the rest, the 2 out stay out.
     const cancelled = await pharmacy.cancelPrescription(clinic.id, users.clinician.id, rx.id);
     expect(cancelled.status).toBe('cancelled');
     expect(cancelled.quantityDispensed).toBe(2);
-    await expect(pharmacy.dispense(clinic.id, users.pharmacist.id, {
+    await expect(pharmacy.dispense(clinic.id, users.pharmacist.id, { operationId:randomUUID(),
       prescriptionId: rx.id, quantity: 1,
     })).rejects.toMatchObject({ status: 409 });
     await expect(pharmacy.cancelPrescription(clinic.id, users.clinician.id, rx.id))
@@ -922,7 +923,7 @@ describeDatabase('clinic service (real DB)', () => {
     const rx = await pharmacy.prescribe(clinic.id, users.clinician.id, visit.id, {
       medicationId: med.id, quantity: 2,
     });
-    const dispensed = await pharmacy.dispense(clinic.id, users.pharmacist.id, {
+    const dispensed = await pharmacy.dispense(clinic.id, users.pharmacist.id, { operationId:randomUUID(),
       prescriptionId: rx.id, quantity: 2,
     });
 
@@ -960,7 +961,7 @@ describeDatabase('clinic service (real DB)', () => {
     });
     await billing.issueInvoice(clinic.id, users.receptionist.id, invoiceA.id);
     await billing.setCreditRate(clinic.id, users.owner.id, { creditUsdHtgRate: 130 });
-    await expect(billing.recordPayment(clinic.id, users.cashier.id, invoiceA.id, {
+    await expect(billing.recordPayment(clinic.id, users.cashier.id, invoiceA.id, { operationId:randomUUID(),
       tender: 'oxsteed_credit', amount: 1, reference: 'CR-SEAM-1',
     })).rejects.toMatchObject({ status: 409 });
     const other = await svc.registerPatient(clinic.id, users.receptionist.id, {
@@ -973,7 +974,7 @@ describeDatabase('clinic service (real DB)', () => {
       lineType: 'consultation', description: 'Consult', quantity: 1, unitAmount: 130,
     });
     await billing.issueInvoice(clinic.id, users.receptionist.id, invoiceB.id);
-    await expect(billing.recordPayment(clinic.id, users.cashier.id, invoiceB.id, {
+    await expect(billing.recordPayment(clinic.id, users.cashier.id, invoiceB.id, { operationId:randomUUID(),
       tender: 'oxsteed_credit', amount: 1, reference: 'CR-SEAM-1',
     })).rejects.toMatchObject({ status: 409 });
   });

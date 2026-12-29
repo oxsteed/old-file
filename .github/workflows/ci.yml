@@ -665,7 +665,7 @@ jobs:
           env -i PATH="$PATH" LC_ALL=C NODE_ENV=test node --test --test-concurrency=1 server/scripts/clinicReminderScope.test.cjs server/scripts/clinic-billing-pharmacy-integrity-owner-native.cjs server/scripts/clinicAuthorizationScope.test.cjs
           env -i PATH="$PATH" LC_ALL=C NODE_ENV=test bash server/scripts/test-clinic-lab-encryption.sh
           env -i PATH="$PATH" LC_ALL=C NODE_ENV=test node --test server/scripts/clinic-billing-pharmacy-authority.test.cjs
-          node --test client/scripts/clinicPrivacy.test.mjs
+          node --test client/scripts/clinicPrivacy.test.mjs client/scripts/clinicPendingOperation.test.mjs
 
       - name: Restaurant LAN outage and printer recovery
         run: node --test scripts/restaurant-store-hub.test.cjs scripts/restaurant-store-hub.browser.test.cjs

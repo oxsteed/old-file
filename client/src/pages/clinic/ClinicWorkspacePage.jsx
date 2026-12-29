@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { AlertTriangle, ArrowLeft, ClipboardList, Search, UserPlus, Users } from 'lucide-react';
 import PageShell from '../../components/PageShell';
+import {withClinicPendingOperation,ClinicPendingOperationError,hasClinicPendingOperation,reconcileClinicPendingOperation} from '../../utils/clinicPendingOperation.mjs';
 import {
   addInvoiceLine,
   addStaffMember,
@@ -22,6 +23,8 @@ import {
   createReminder,
   dispense,
   getPatientAccessLog,
+  lookupPaymentOperation,
+  lookupDispenseOperation,
   listDueReminders,
   listLabTests,
   listLabWorklist,
@@ -112,6 +115,7 @@ export default function ClinicWorkspacePage() {
   const [clinic, setClinic] = useState(null);
   const [loadError, setLoadError] = useState(null);
   const [tab, setTab] = useState('queue');
+  const [pendingResolution,setPendingResolution]=useState(null);
 
   const [queue, setQueue] = useState(null);
   const [staleVisits, setStaleVisits] = useState([]);
@@ -521,14 +525,21 @@ export default function ClinicWorkspacePage() {
 
   const doDispense = async (rx) => {
     const quantity = Number(dispenseQty[rx.id] ?? rx.quantityRemaining);
-    if (!quantity) return;
+    if (!Number.isSafeInteger(quantity)||quantity<=0||quantity>rx.quantityRemaining) return;
     setPharmacyBusy(true);
     setPharmacyError(null);
     try {
-      await dispense(clinicId, { prescriptionId: rx.id, quantity });
+      await withClinicPendingOperation({clinicId,kind:'dispense',intent:[rx.id,quantity],
+        send:operationId=>dispense(clinicId,{prescriptionId:rx.id,quantity,operationId}),
+        accept:({prescription})=>{
+          if(!prescription || prescription.id!==rx.id)throw new ClinicPendingOperationError();
+          setPendingRx(rows=>(rows||[]).flatMap(r=>r.id!==rx.id?[r]:['pending','partially_dispensed'].includes(prescription.status)?[prescription]:[]));
+          setVisitRx(rows=>rows.map(r=>r.id===rx.id?prescription:r));
+          setDispenseQty(old=>({...old,[rx.id]:''}));
+        }});
       refreshPharmacy();
     } catch (err) {
-      setPharmacyError(err?.response?.data?.error || t('clinic.loadError'));
+      setPharmacyError(err instanceof ClinicPendingOperationError?t('clinic.safety.pendingOperation'):err?.response?.data?.error || t('clinic.safety.pendingOperation'));
     } finally {
       setPharmacyBusy(false);
     }
@@ -724,16 +735,37 @@ export default function ClinicWorkspacePage() {
     setBillingBusy(true);
     setBillingError(null);
     try {
-      await recordPayment(clinicId, invoiceDetail.id, {
-        tender: paymentForm.tender,
-        amount: Number(paymentForm.amount),
-      });
-      await refreshDetail(invoiceDetail.id);
+      const invoiceId=invoiceDetail.id,tender=paymentForm.tender,amount=Number(paymentForm.amount);
+      if(!Number.isFinite(amount)||amount<=0||amount>Number(invoiceDetail.balance)||!/^(?:\d+)(?:\.\d{1,2})?$/.test(String(paymentForm.amount))) return;
+      await withClinicPendingOperation({clinicId,kind:'payment',intent:[invoiceId,tender,amount],
+        send:operationId=>recordPayment(clinicId,invoiceId,{tender,amount,operationId}),
+        accept:({payment,invoice})=>{
+          if(!invoice||invoice.id!==invoiceId||payment.invoiceId!==invoiceId)throw new ClinicPendingOperationError();
+          setInvoiceDetail(old=>old?.id===invoiceId?{...old,...invoice,
+            payments:[...(old.payments||[]).filter(p=>p.id!==payment.id),payment]}:old);
+          setPaymentForm(old=>({...old,amount:''}));
+        }});
+      await refreshDetail(invoiceId);
     } catch (err) {
-      setBillingError(err?.response?.data?.error || t('clinic.loadError'));
+      setBillingError(err instanceof ClinicPendingOperationError?t('clinic.safety.pendingOperation'):err?.response?.data?.error || t('clinic.safety.pendingOperation'));
     } finally {
       setBillingBusy(false);
     }
+  };
+
+  const resolvePendingOperation=async(kind)=>{
+    const payment=kind==='payment',setBusy=payment?setBillingBusy:setPharmacyBusy;
+    const setError=payment?setBillingError:setPharmacyError;
+    setBusy(true);setError(null);setPendingResolution(null);
+    try{
+      const found=await reconcileClinicPendingOperation({clinicId,kind,
+        lookup:operationId=>payment?lookupPaymentOperation(clinicId,operationId):lookupDispenseOperation(clinicId,operationId)});
+      if(!found){setError(t('clinic.safety.pendingOperation'));return;}
+      setPendingResolution({kind,message:t('clinic.safety.pendingOperationResolved')});
+      if(payment){await refreshBilling();if(invoiceDetail)await refreshDetail(invoiceDetail.id);}
+      else refreshPharmacy();
+    }catch(_){setError(t('clinic.safety.pendingOperation'));}
+    finally{setBusy(false);}
   };
 
   const doVoidPayment = async (payment) => {
@@ -2782,6 +2814,8 @@ export default function ClinicWorkspacePage() {
         {tab === 'pharmacy' && (
           <section aria-label={t('clinic.tabs.pharmacy')}>
             {pharmacyError ? <p className="clinic-alert" role="alert">{pharmacyError}</p> : null}
+            {canPharmacy&&hasClinicPendingOperation(clinicId,'dispense')?<button type="button" className="clinic-btn" disabled={pharmacyBusy} onClick={()=>resolvePendingOperation('dispense')}>{t('clinic.safety.checkPendingOperation')}</button>:null}
+            {pendingResolution?.kind==='dispense'?<p role="status">{pendingResolution.message}</p>:null}
             {expiring.length > 0 ? (
               <div className="clinic-panel">
                 <h3>{t('clinic.pharmacy.expiringTitle')}</h3>
@@ -3073,6 +3107,8 @@ export default function ClinicWorkspacePage() {
         {tab === 'billing' && (
           <section aria-label={t('clinic.tabs.billing')}>
             {billingError ? <p className="clinic-alert" role="alert">{billingError}</p> : null}
+            {canMoney&&hasClinicPendingOperation(clinicId,'payment')?<button type="button" className="clinic-btn" disabled={billingBusy} onClick={()=>resolvePendingOperation('payment')}>{t('clinic.safety.checkPendingOperation')}</button>:null}
+            {pendingResolution?.kind==='payment'?<p role="status">{pendingResolution.message}</p>:null}
             {canMoney && recon ? (
               <div className="clinic-panel">
                 <h3>{t('clinic.billing.reconTitle')} · {recon.date}</h3>

@@ -60601,6 +60601,9 @@
       "provisioningUnavailable": "New clinic setup requires a separately approved provisioning process."
     },
     "safety": {
+      "checkPendingOperation": "Check pending operation",
+      "pendingOperationResolved": "The original recorded operation was found. No new operation was performed.",
+      "pendingOperation": "A clinic operation may still be pending. Retry the same entry or reconcile the original record before a new operation.",
       "creditUnavailable": "OxSteed Credit is not available for clinic settlement; reference-only claims are not payments.",
       "requiresReconciliation": "Requires reconciliation",
       "settlementUnknown": "Paid amount and balance are not verified.",

@@ -123,3 +123,8 @@ exports.reconciliation = (req, res) => {
   return handle(res, billing.reconciliation(
     req.params.clinicId, userId, req.query.date || null));
 };
+
+exports.lookupPaymentOperation = (req,res) => {
+  const userId=requireUser(req,res);if(!userId)return;
+  return handle(res,billing.lookupPaymentOperation(req.params.clinicId,userId,req.body||{}));
+};

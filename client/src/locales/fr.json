@@ -60601,6 +60601,9 @@
       "provisioningUnavailable": "La création d’une clinique nécessite une procédure d’ouverture approuvée séparément."
     },
     "safety": {
+      "checkPendingOperation": "Vérifier l’opération en attente",
+      "pendingOperationResolved": "L’opération initiale enregistrée a été retrouvée. Aucune nouvelle opération n’a été effectuée.",
+      "pendingOperation": "Une opération clinique peut être en attente. Réessayez la même saisie ou rapprochez le dossier initial avant une nouvelle opération.",
       "creditUnavailable": "OxSteed Credit n’est pas disponible pour régler une clinique ; une simple référence ne constitue pas un paiement.",
       "requiresReconciliation": "Rapprochement nécessaire",
       "settlementUnknown": "Le montant payé et le solde ne sont pas vérifiés.",

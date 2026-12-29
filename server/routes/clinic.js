@@ -63,6 +63,7 @@ router.get('/:clinicId/pharmacy/pending', clinicPharmacyController.listPendingPr
 router.post('/:clinicId/visits/:visitId/prescriptions', clinicPharmacyController.prescribe);
 router.get('/:clinicId/visits/:visitId/prescriptions', clinicPharmacyController.listVisitPrescriptions);
 router.post('/:clinicId/prescriptions/:prescriptionId/cancel', clinicPharmacyController.cancelPrescription);
+router.post('/:clinicId/dispense-operations/lookup', clinicPharmacyController.lookupDispenseOperation);
 router.post('/:clinicId/dispenses', clinicPharmacyController.dispense);
 router.post('/:clinicId/dispenses/:dispenseId/void', clinicPharmacyController.voidDispense);
 
@@ -77,6 +78,7 @@ router.post('/:clinicId/invoices/:invoiceId/lines', clinicBillingController.addL
 router.delete('/:clinicId/invoices/:invoiceId/lines/:lineId', clinicBillingController.removeLine);
 router.post('/:clinicId/invoices/:invoiceId/discount', clinicBillingController.setDiscount);
 router.post('/:clinicId/invoices/:invoiceId/issue', clinicBillingController.issueInvoice);
+router.post('/:clinicId/payment-operations/lookup', clinicBillingController.lookupPaymentOperation);
 router.post('/:clinicId/invoices/:invoiceId/payments', clinicBillingController.recordPayment);
 router.post('/:clinicId/invoices/:invoiceId/void', clinicBillingController.voidInvoice);
 router.post('/:clinicId/payments/:paymentId/void', clinicBillingController.voidPayment);

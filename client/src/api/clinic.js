@@ -356,3 +356,13 @@ export async function recordEncounter(clinicId, visitId, payload) {
   const { data } = await api.put(`/clinic/${clinicId}/visits/${visitId}/encounter`, payload);
   return data;
 }
+
+
+export async function lookupPaymentOperation(clinicId,operationId){
+  const {data}=await api.post(`/clinic/${clinicId}/payment-operations/lookup`,{operationId});
+  return data;
+}
+export async function lookupDispenseOperation(clinicId,operationId){
+  const {data}=await api.post(`/clinic/${clinicId}/dispense-operations/lookup`,{operationId});
+  return data;
+}
