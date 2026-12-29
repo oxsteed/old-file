@@ -130,6 +130,8 @@ const OVERRIDES = {
   'public.dock_operational_events.stage': ['O1','plaintext-justified','Closed staged door assignment, at-door, service-start, completion and departure event enum; not a driver identity.'],
   'public.dock_yard_spots.code': ['O1','plaintext-justified','Constrained physical yard spot code, never a trailer or driver identifier.'],
   'public.dock_yard_events.stage': ['O1','plaintext-justified','Closed yard spot assignment, parked observation and cleared observation enum.'],
+  'public.dock_driver_credentials.token_hash': ['S1','hashed','SHA-256 of 256-bit one-use opaque credential; no plaintext, no driver identity.'],
+  'public.dock_driver_credential_end.disposition': ['O1','plaintext-justified','Closed revocation, replacement and untrusted arrival request disposition.'],
   // WMS staged schema: field-specific operational identifiers and constrained
   // enums. No free-text notes or legacy merchant SKU copies. Direct labels must
   // identify products, locations or containers, never a person.
