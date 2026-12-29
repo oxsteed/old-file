@@ -70,18 +70,27 @@ async function createMedication(clinicId, actorUserId, input) {
   if (!Number.isInteger(reorderThreshold) || reorderThreshold < 0) {
     throw new ClinicError(400, 'reorderThreshold must be a whole number >= 0');
   }
-  const { rows } = await db.query(
-    `INSERT INTO clinic_medications
-       (clinic_id, name, generic_name, strength, form, unit_label,
-        reorder_threshold, created_by_user_id)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-     RETURNING *`,
-    [clinicId, name,
-      input?.genericName ? String(input.genericName).trim() : null,
-      strength, form,
-      input?.unitLabel ? String(input.unitLabel).trim() : 'unit',
-      reorderThreshold, actorUserId]
-  );
+  let rows;
+  try {
+    ({ rows } = await db.query(
+      `INSERT INTO clinic_medications
+         (clinic_id, name, generic_name, strength, form, unit_label,
+          reorder_threshold, created_by_user_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       RETURNING *`,
+      [clinicId, name,
+        input?.genericName ? String(input.genericName).trim() : null,
+        strength, form,
+        input?.unitLabel ? String(input.unitLabel).trim() : 'unit',
+        reorderThreshold, actorUserId]
+    ));
+  } catch (err) {
+    // The catalog unique index racing the dedupe check (finding 14).
+    if (err && err.code === '23505') {
+      throw new ClinicError(409, 'That medication already exists in the catalog');
+    }
+    throw err;
+  }
   return medicationView(rows[0]);
 }
 
@@ -482,9 +491,17 @@ async function dispense(clinicId, actorUserId, input) {
   try {
     await client.query('BEGIN');
     const today = await clinicLocalDate(client, clinicId);
+    // Dispensing happens against a prescription only (second review
+    // finding 15): the earlier direct path created stock-outs with
+    // no visit link, which billing's auto-pull could never see, so
+    // the medication left the shelf unbillable. An over-the-counter
+    // sale flow can return later as its own billable design.
+    if (!input?.prescriptionId) {
+      throw new ClinicError(400, 'Dispensing requires a prescription');
+    }
     let prescription = null;
-    let patientId = input?.patientId || null;
-    let medicationId = input?.medicationId || null;
+    let patientId = null;
+    let medicationId = null;
     if (input?.prescriptionId) {
       assertUuid(input.prescriptionId, 'prescriptionId');
       // Lock the prescription row first (review finding 21): the
@@ -508,19 +525,6 @@ async function dispense(clinicId, actorUserId, input) {
       }
       patientId = prescription.patient_id;
       medicationId = prescription.medication_id;
-    } else {
-      if (!patientId || !medicationId) {
-        throw new ClinicError(400,
-          'A direct dispense needs patientId and medicationId');
-      }
-      assertUuid(patientId, 'patientId');
-      assertUuid(medicationId, 'medicationId');
-      const { rows: patients } = await client.query(
-        `SELECT id FROM clinic_patients
-          WHERE id = $1 AND clinic_id = $2 AND deleted_at IS NULL`,
-        [patientId, clinicId]
-      );
-      if (!patients[0]) throw new ClinicError(404, 'Patient not found');
     }
     // FEFO allocation with the lot rows locked. Expired lots are
     // excluded by the date predicate, never by a flag a caller can set.

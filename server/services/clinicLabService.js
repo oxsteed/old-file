@@ -58,18 +58,28 @@ async function createLabTest(clinicId, actorUserId, input) {
   if (existing[0]) {
     throw new ClinicError(409, 'That lab test already exists in the catalog');
   }
-  const { rows } = await db.query(
-    `INSERT INTO clinic_lab_tests
-       (clinic_id, name, code, unit_label, reference_range, price,
-        price_currency, created_by_user_id)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-     RETURNING *`,
-    [clinicId, name,
-      input?.code ? String(input.code).trim() : null,
-      input?.unitLabel ? String(input.unitLabel).trim() : null,
-      input?.referenceRange ? String(input.referenceRange).trim() : null,
-      price, priceCurrency, actorUserId]
-  );
+  let rows;
+  try {
+    ({ rows } = await db.query(
+      `INSERT INTO clinic_lab_tests
+         (clinic_id, name, code, unit_label, reference_range, price,
+          price_currency, created_by_user_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       RETURNING *`,
+      [clinicId, name,
+        input?.code ? String(input.code).trim() : null,
+        input?.unitLabel ? String(input.unitLabel).trim() : null,
+        input?.referenceRange ? String(input.referenceRange).trim() : null,
+        price, priceCurrency, actorUserId]
+    ));
+  } catch (err) {
+    // The catalog unique index racing the dedupe check (second
+    // review finding 14).
+    if (err && err.code === '23505') {
+      throw new ClinicError(409, 'That lab test already exists in the catalog');
+    }
+    throw err;
+  }
   return labTestView(rows[0]);
 }
 

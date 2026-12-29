@@ -478,16 +478,25 @@ describeDatabase('clinic service (real DB)', () => {
     summary = catalog.find((m) => m.id === med.id);
     expect(summary.usableStock).toBe(90);
 
-    // Expired stock is never dispensed, even for a direct dispense.
+    // Expired stock is never dispensed.
     const oldMed = await pharmacy.createMedication(clinic.id, users.pharmacist.id, {
       name: 'Old Syrup', form: 'syrup', unitLabel: 'bottle',
     });
     await pharmacy.receiveStock(clinic.id, users.pharmacist.id, oldMed.id, {
       quantity: 5, expiresOn: daysFromNow(-2),
     });
+    const oldRx = await pharmacy.prescribe(clinic.id, users.clinician.id, visit.id, {
+      medicationId: oldMed.id, quantity: 1,
+    });
     await expect(pharmacy.dispense(clinic.id, users.pharmacist.id, {
-      patientId: patient.id, medicationId: oldMed.id, quantity: 1,
+      prescriptionId: oldRx.id, quantity: 1,
     })).rejects.toMatchObject({ status: 409 });
+
+    // Dispensing without a prescription is refused outright (second
+    // review finding 15): an unlinked dispense could never be billed.
+    await expect(pharmacy.dispense(clinic.id, users.pharmacist.id, {
+      patientId: patient.id, medicationId: med.id, quantity: 1,
+    })).rejects.toMatchObject({ status: 400 });
 
     // Expiring view: expired lots with stock show; the emptied soon
     // lot and the far-future lot correctly do not.
