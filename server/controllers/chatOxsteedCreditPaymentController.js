@@ -658,6 +658,20 @@ exports.payWithOxsteedCredit = async (req, res, next) => {
           const priorPay = await findChatPayReplay(client, payReplayArgs);
           if (priorPay) return replayResult(client, priorPay);
 
+          // Different keys can address the same open request. Serialize
+          // them on that request before spending, after the replay probe.
+          if (paymentRequest) {
+            const { rows: [locked] } = await client.query(
+              'SELECT * FROM chat_payment_requests WHERE id = $1 FOR UPDATE', [paymentRequest.id],
+            );
+            const pinned = ['conversation_id', 'business_id', 'helper_id', 'quote_kind', 'quote_id', 'currency', 'amount_cents'];
+            if (!locked || locked.status !== 'open' || isPaymentRequestExpired(locked)
+                || pinned.some(field => String(locked[field] ?? '') !== String(paymentRequest[field] ?? ''))
+                || locked.currency !== normalized.currency) {
+              throw new AppError('Payment request changed', 409, 'payment_request_changed');
+            }
+          }
+
           const spendResult = await spendWithCreditInTransaction(client, {
             participantRef,
             customerId: userId,
@@ -694,6 +708,8 @@ exports.payWithOxsteedCredit = async (req, res, next) => {
               : purchase?.id != null
                 ? String(purchase.id)
                 : null;
+
+          if (!creditTxnId) throw new AppError('Missing purchase transaction', 409, 'credit_purchase_unconfirmed');
 
           // Honor a journal replay exactly like the pre-spend
           // replay check: original POP, no new POP/quote/message.
@@ -760,12 +776,12 @@ exports.payWithOxsteedCredit = async (req, res, next) => {
           const pop = popRows[0];
 
           if (paymentRequest) {
-            // P2-10-F01: race-safe close; no-ops when the request expired
-            // between the load above and this write.
-            await closePaymentRequestAsPaid(client, paymentRequest.id, {
+            // A zero-row close must roll back the entire transaction.
+            const closed = await closePaymentRequestAsPaid(client, paymentRequest.id, {
               popId: pop.id,
               creditTxnId,
             });
+            if (!closed) throw new AppError('Payment request changed', 409, 'payment_request_changed');
           }
 
           const quoteMeta = await attachQuotePaymentMetadata(client, {
@@ -1204,13 +1220,17 @@ exports.refundChatCreditPayment = async (req, res, next) => {
     const userId = req.user?.id;
     if (!userId) return bad(res, 401, 'Authentication required', 'auth_required');
 
-    const paymentRequestIdParam = req.params.id || null;
+    const paymentRequestIdParam = req.params.id === 'by-pop' ? null : req.params.id || null;
     const normalized = normalizeCreditRefundPayload({
       ...(req.body || {}),
       paymentRequestId: (req.body || {}).paymentRequestId || (req.body || {}).payment_request_id || paymentRequestIdParam,
     });
     if (normalized.error) return bad(res, 400, normalized.error, normalized.code);
 
+    if ((paymentRequestIdParam && String(paymentRequestIdParam) !== normalized.paymentRequestId)
+        || (req.params.id === 'by-pop' && !normalized.popId)) {
+      return bad(res, 409, 'Payment request does not match the refund target', 'credit_txn_mismatch');
+    }
     let paymentRequest = null;
     if (normalized.paymentRequestId) {
       paymentRequest = await loadPaymentRequest(normalized.paymentRequestId);
@@ -1265,37 +1285,29 @@ exports.refundChatCreditPayment = async (req, res, next) => {
       return bad(res, 403, 'Only the provider can refund chat credit payments', 'provider_only');
     }
 
-    // Bind the refund to this payment's own purchase transaction. A
-    // body-supplied creditTxnId must equal the pop/payment-request's recorded
-    // transaction; a colluding provider could otherwise refund another
-    // customer's purchase through this conversation.
-    const boundPurchaseTxnId =
-      pop?.credit_txn_id ||
-      pop?.transaction_id ||
-      paymentRequest?.credit_txn_id ||
-      null;
-    if (normalized.creditTxnId && boundPurchaseTxnId && String(normalized.creditTxnId) !== String(boundPurchaseTxnId)) {
-      return bad(res, 409, 'The supplied credit transaction does not belong to this payment', 'credit_txn_mismatch');
+    // transaction_id is free text on uploaded receipts. Only the Credit
+    // posting path populates credit_txn_id. Never derive a purchase from
+    // the request, the receipt text or a conversation-wide reference.
+    const purchaseTxnId = pop?.credit_txn_id;
+    if (!normalized.paymentRequestId && pop?.payment_request_id) {
+      paymentRequest = await loadPaymentRequest(pop.payment_request_id);
     }
-    let purchaseTxnId = boundPurchaseTxnId || normalized.creditTxnId || null;
-    if (purchaseTxnId && !boundPurchaseTxnId) {
-      // No pop or payment request binds this transaction to the payment, so
-      // verify it is a chat payment for this conversation before refunding.
-      const { rows: txnRows } = await pool.query(
-        `SELECT id, reference_type, reference_id, metadata
-           FROM oxsteed_credit_transactions
-          WHERE id = $1`,
-        [purchaseTxnId]
-      );
-      const txn = txnRows[0];
-      const txnConversationId = txn?.metadata?.conversationId || txn?.metadata?.conversation_id || null;
-      if (!txn || txn.reference_type !== 'chat_payment'
-        || (String(txn.reference_id) !== String(conversationId) && String(txnConversationId) !== String(conversationId))) {
-        return bad(res, 409, 'The supplied credit transaction does not belong to this conversation', 'credit_txn_mismatch');
-      }
-    }
-    if (!purchaseTxnId) {
-      return bad(res, 409, 'No OxSteed Credit transaction found for this payment', 'no_credit_txn');
+    const same = (a, b) => String(a ?? '') === String(b ?? '');
+    const matchesPayment = (proof, request) => {
+      if (!proof?.credit_txn_id || !same(proof.credit_txn_id, purchaseTxnId)
+          || proof.payment_method !== CREDIT_PAY_METHOD || !same(proof.conversation_id, conversationId)
+          || !['confirmed', 'partially_refunded', 'refunded'].includes(proof.status)
+          || !same(proof.payment_request_id, request?.id)) return false;
+      if (!request) return !normalized.paymentRequestId;
+      return same(request.conversation_id, conversationId) && same(request.paid_pop_id, proof.id)
+        && same(request.credit_txn_id, purchaseTxnId) && ['paid', 'refunded'].includes(request.status)
+        && Number(request.amount_cents) === Number(proof.amount_cents)
+        && same(request.currency, proof.currency)
+        && Number(request.refunded_amount_cents || 0) === Number(proof.refunded_amount_cents || 0);
+    };
+    if (!matchesPayment(pop, paymentRequest)
+        || (normalized.creditTxnId && !same(normalized.creditTxnId, purchaseTxnId))) {
+      return bad(res, 409, 'Refund requires a matching chat Credit payment', 'credit_txn_mismatch');
     }
 
     // Fix12 B key planting: journal and stored keys are scoped by
@@ -1337,7 +1349,7 @@ exports.refundChatCreditPayment = async (req, res, next) => {
 
     const maxRefundable = Number(pop?.amount_cents || paymentRequest?.amount_cents || 0);
     const alreadyRefunded = Number(pop?.refunded_amount_cents || paymentRequest?.refunded_amount_cents || 0);
-    const remaining = Math.max(0, maxRefundable - alreadyRefunded);
+    const remaining = pop.status === 'refunded' ? 0 : Math.max(0, maxRefundable - alreadyRefunded);
     if (remaining <= 0) {
       return bad(res, 409, 'Payment is already fully refunded', 'already_refunded');
     }
@@ -1372,48 +1384,36 @@ exports.refundChatCreditPayment = async (req, res, next) => {
           );
         }
 
-        let refundTxn;
-        try {
-          refundTxn = await creditService.refundCreditInTransaction(client, {
-            purchaseTransactionId: purchaseTxnId,
-            amountCents: refundAmount,
-            idempotencyKey: scopedKey,
-            actorUserId: userId,
-            actorType: 'provider',
-            reason: normalized.reason,
-            correlationId,
-            requestIp: requestIp(req),
-            metadata: {
-              conversationId,
-              paymentRequestId: paymentRequest?.id || null,
-              popId: pop?.id || null,
-              channel: 'live_messenger',
-            },
-          });
-        } catch (e) {
-          // Fallback: by reference when purchase id lookup fails
-          if (paymentRequest?.id || conversationId) {
-            refundTxn = await creditService.refundCreditForReferenceInTransaction(client, {
-              referenceType: 'chat_payment',
-              referenceId: String(paymentRequest?.id || conversationId),
-              amountCents: refundAmount,
-              idempotencyKey: scopedKey,
-              actorUserId: userId,
-              actorType: 'provider',
-              reason: normalized.reason,
-              correlationId,
-              requestIp: requestIp(req),
-              metadata: {
-                conversationId,
-                paymentRequestId: paymentRequest?.id || null,
-                popId: pop?.id || null,
-                channel: 'live_messenger',
-              },
-            });
-          } else {
-            throw e;
-          }
+        // Different retry keys can target the same partial balance.
+        // Serialize on the actual rows and reject a changed snapshot.
+        const lockedRequest = paymentRequest ? (await client.query(
+          'SELECT * FROM chat_payment_requests WHERE id = $1 FOR UPDATE', [paymentRequest.id],
+        )).rows[0] : null;
+        const { rows: [lockedPop] } = await client.query(
+          'SELECT * FROM chat_proof_of_payments WHERE id = $1 FOR UPDATE', [pop.id],
+        );
+        if (!matchesPayment(lockedPop, lockedRequest) || lockedPop.status !== pop.status
+            || !same(lockedPop.payment_request_id, pop.payment_request_id)
+            || Number(lockedPop.amount_cents) !== maxRefundable || lockedPop.currency !== pop.currency
+            || Number(lockedPop.refunded_amount_cents || 0) !== alreadyRefunded) {
+          throw new AppError('Payment changed before refund', 409, 'credit_refund_changed');
         }
+        const refundTxn = await creditService.refundCreditInTransaction(client, {
+          purchaseTransactionId: purchaseTxnId,
+          amountCents: refundAmount,
+          idempotencyKey: scopedKey,
+          actorUserId: userId,
+          actorType: 'provider',
+          reason: normalized.reason,
+          correlationId,
+          requestIp: requestIp(req),
+          metadata: {
+            conversationId,
+            paymentRequestId: paymentRequest?.id || null,
+            popId: pop?.id || null,
+            channel: 'live_messenger',
+          },
+        });
 
         const refundTxnId =
           refundTxn?.transaction?.id != null
@@ -1421,6 +1421,8 @@ exports.refundChatCreditPayment = async (req, res, next) => {
             : refundTxn?.id != null
               ? String(refundTxn.id)
               : null;
+
+        if (!refundTxnId) throw new AppError('Missing refund transaction', 409, 'credit_refund_unconfirmed');
 
         // A journal replay with no refund row (checked above under
         // the lock) or a legacy leg that landed while the scoped
@@ -1453,7 +1455,8 @@ exports.refundChatCreditPayment = async (req, res, next) => {
               RETURNING *`,
             [pop.id, popStatus, newRefundedTotal, refundTxnId, normalized.reason],
           );
-          updatedPop = rows[0] || pop;
+          if (!rows[0]) throw new AppError('Missing payment proof', 409, 'credit_refund_changed');
+          updatedPop = rows[0];
         }
 
         let updatedPayReq = paymentRequest;
@@ -1469,7 +1472,8 @@ exports.refundChatCreditPayment = async (req, res, next) => {
               RETURNING *`,
             [paymentRequest.id, fullyRefunded, newRefundedTotal, refundTxnId],
           );
-          updatedPayReq = rows[0] || paymentRequest;
+          if (!rows[0]) throw new AppError('Missing payment request', 409, 'credit_refund_changed');
+          updatedPayReq = rows[0];
         }
 
         // P2-10-F08: roll the quote's paid metadata back by the refunded

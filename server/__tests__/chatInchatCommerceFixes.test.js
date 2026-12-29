@@ -494,3 +494,59 @@ describe('F13 intake follow-up rounds', () => {
     expect(savedResponses).toEqual({ field_1: 'A1', field_2: 'A2' });
   });
 });
+
+describe('messenger Credit refund binding and recovery', () => {
+  const controller = require('../controllers/chatOxsteedCreditPaymentController');
+  const credit = require('../services/oxsteedCreditService');
+  const proof = { id: 'proof', conversation_id: __ids.CONV, credit_txn_id: 'purchase', transaction_id: 'purchase',
+    payment_method: 'oxsteed_credit', status: 'confirmed', amount_cents: 1000, refunded_amount_cents: 0, currency: 'USD' };
+  async function attempt({ pop = proof, current = pop, payment = null, path = 'by-pop' } = {}) {
+    let readRequest = false;
+    mockQuery.mockImplementation(async sql => {
+      if (sql.includes('FROM chat_payment_requests WHERE id')) {
+        readRequest = true;
+        return { rows: payment ? [payment] : [] };
+      }
+      if (sql.includes('FROM chat_proof_of_payments WHERE id')) return { rows: [sql.includes('FOR UPDATE') ? current : pop] };
+      if (sql.includes('UPDATE chat_proof_of_payments')) return { rows: [current] };
+      if (sql.includes('INSERT INTO chat_credit_refunds')) return { rows: [{ id: 'refund', refund_txn_id: 'posted', amount_cents: 300 }] };
+      if (sql.includes('INSERT INTO messages')) return { rows: [{ id: 'm1' }] };
+      return { rows: [] };
+    });
+    const req = { params: { id: path }, user: { id: __ids.HELPER }, headers: {}, get: () => null,
+      body: { popId: 'proof', conversationId: __ids.CONV, reason: 'fixture', amountCents: 300, idempotencyKey: 'synthetic-refund-retry' } };
+    const res = mockRes();
+    const next = jest.fn();
+    await controller.refundChatCreditPayment(req, res, next);
+    expect(next).not.toHaveBeenCalled();
+    return { status: res.status.mock.calls[0][0], readRequest };
+  }
+
+  test.each([
+    ['manual receipt text', { pop: { ...proof, credit_txn_id: null } }],
+    ['unconfirmed receipt', { pop: { ...proof, status: 'submitted' } }],
+    ['unlinked payment request', { path: 'request', payment: { id: 'request', conversation_id: __ids.CONV, credit_txn_id: 'purchase' } }],
+    ['concurrent partial refund', { current: { ...proof, status: 'partially_refunded', refunded_amount_cents: 900 } }],
+  ])('rejects %s before ledger access', async (_, input) => {
+    expect((await attempt(input)).status).toBe(409);
+    expect(credit.refundCreditInTransaction).not.toHaveBeenCalled();
+    expect(credit.refundCreditForReferenceInTransaction).not.toHaveBeenCalled();
+  });
+
+  test('by-pop is a route selector, never a payment request ID', async () => {
+    expect(await attempt()).toEqual({ status: 201, readRequest: false });
+    expect(credit.refundCreditInTransaction).toHaveBeenCalledTimes(1);
+  });
+
+  test('ledger denial cannot retry another purchase by conversation', async () => {
+    credit.refundCreditInTransaction.mockRejectedValueOnce(Object.assign(new Error('denied'), { status: 409 }));
+    expect((await attempt()).status).toBe(409);
+    expect(credit.refundCreditForReferenceInTransaction).not.toHaveBeenCalled();
+  });
+
+  test('missing refund transaction aborts before updating proof', async () => {
+    credit.refundCreditInTransaction.mockResolvedValueOnce({});
+    expect((await attempt()).status).toBe(409);
+    expect(mockQuery.mock.calls.some(([sql]) => sql.includes('UPDATE chat_proof_of_payments'))).toBe(false);
+  });
+});

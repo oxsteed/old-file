@@ -296,6 +296,30 @@ describe('chat credit payee pin (Dec 1 batch A3, decision 3)', () => {
     creditSpendAdapter.resolveSpendParticipant.mockRejectedValue(notFound);
   });
 
+  test.each(['paid', 'missing purchase', 'lost close'])('aborts a competing payment or incomplete post: %s', async scenario => {
+    creditSpendAdapter.resolveSpendParticipant.mockResolvedValue({ partnerId: 'partner' });
+    creditSpendAdapter.spendWithCreditInTransaction.mockResolvedValue({
+      purchase: scenario === 'missing purchase' ? {} : { transaction: { id: 'fixture' } },
+    });
+    mockQuery.mockImplementation(async sql => {
+      if (sql.includes('FROM chat_payment_requests WHERE id')) {
+        return { rows: [openRequest({ status: sql.includes('FOR UPDATE') && scenario === 'paid' ? 'paid' : 'open' })] };
+      }
+      if (sql.includes('INSERT INTO chat_proof_of_payments')) return { rows: [{ id: 'proof' }] };
+      return { rows: [] };
+    });
+    const { req, res, next } = mockReqRes({
+      conversationId: 'conv-1', amountCents: 1000, currency: 'USD',
+      idempotencyKey: 'fixture-request-retry', paymentRequestId: 'pr-1',
+    });
+    await controller.payWithOxsteedCredit(req, res, next);
+    expect(next).not.toHaveBeenCalled();
+    expect(res.status).toHaveBeenCalledWith(409);
+    expect(creditSpendAdapter.spendWithCreditInTransaction).toHaveBeenCalledTimes(scenario === 'paid' ? 0 : 1);
+    expect(mockQuery.mock.calls.some(([sql]) => sql.includes('INSERT INTO chat_proof_of_payments'))).toBe(scenario === 'lost close');
+    expect(mockQuery.mock.calls.some(([sql]) => sql.includes('INSERT INTO messages'))).toBe(false);
+  });
+
   test('a bound request whose payee disagrees with the conversation is refused', async () => {
     mockQuery.mockResolvedValueOnce({ rows: [openRequest({ helper_id: 'other-helper' })] });
     const { req, res, next } = mockReqRes({

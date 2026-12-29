@@ -379,6 +379,34 @@ describeDb('credit wiring fix12 B chat/kiosk/counter key planting', () => {
     expect(victim.body.replayed).toBe(false);
   });
 
+  test('competing keys settle a bound request once and cannot over-refund the proof', async () => {
+    const { rows: [request] } = await pool.query(
+      `INSERT INTO chat_payment_requests
+         (conversation_id, helper_id, amount_cents, currency, requested_by,
+          idempotency_key, status, expires_at, request_type)
+       VALUES ($1,$2,500,$3,$2,$4,'open',NOW() + INTERVAL '7 days','payment') RETURNING id`,
+      [convPayer, providerId, CUR, `${tag}-concurrent-request`]);
+    const attempts = await Promise.all(['a', 'b'].map(suffix => pay(
+      payerId, convPayer, 500, `${tag}-competing-pay-${suffix}`, { paymentRequestId: request.id },
+    )));
+    expect(attempts.map(r => r.statusCode).sort()).toEqual([201, 409]);
+    const proof = attempts.find(r => r.statusCode === 201).body.pop;
+    const { rows } = await pool.query('SELECT id FROM chat_proof_of_payments WHERE payment_request_id=$1', [request.id]);
+    expect(rows.map(row => String(row.id))).toEqual([String(proof.id)]);
+    const attemptsToRefund = await Promise.all(['a', 'b'].map(suffix => refund({
+      popId: proof.id, conversationId: convPayer, amountCents: 300, reason: 'partial',
+      idempotencyKey: `${tag}-competing-refund-${suffix}`,
+    }, { id: 'by-pop' })));
+    expect(attemptsToRefund.filter(r => r.statusCode === 201)).toHaveLength(1);
+    expect([400, 409]).toContain(attemptsToRefund.find(r => r.statusCode !== 201).statusCode);
+    const { rows: [totals] } = await pool.query(
+      `SELECT p.refunded_amount_cents AS proof_total, r.refunded_amount_cents AS request_total
+         FROM chat_payment_requests r JOIN chat_proof_of_payments p ON p.id = r.paid_pop_id
+        WHERE r.id=$1`, [request.id]);
+    expect(Number(totals.proof_total)).toBe(300);
+    expect(Number(totals.request_total)).toBe(300);
+  });
+
   test('chat refund: full retry replays, planted purchase key does not block, payload mismatch 409s', async () => {
     const first = await pay(payerId, convPayer, 800, `${tag}-pay-refund-full`);
     expect(first.statusCode).toBe(201);
