@@ -31,7 +31,7 @@ function validateReceipt(r){
     !Number.isSafeInteger(r.schema)||r.schema<=0||!Number.isSafeInteger(r.requiredChecks)||r.requiredChecks<21||
     r.originModes?.cloud!=='delegated'||r.originModes?.mac!=='delegated'||r.originModes?.worker!=='combined'||
     !BACKUP.test(r.encryptedBackup?.snapshot)||!HASH.test(r.encryptedBackup?.manifestSha256)||
-    !r.encryptedBackup.cloud||!r.encryptedBackup.mac||!r.encryptedBackup.offsite||
+    r.encryptedBackup.cloud!==true||r.encryptedBackup.mac!==true||r.encryptedBackup.offsite!==true||
     !Number.isFinite(Date.parse(r.finishedAt)))failure();
  return r;
 }
