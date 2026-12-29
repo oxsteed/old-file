@@ -519,11 +519,20 @@ jobs:
         working-directory: server
         run: npm ci
 
-      - name: Synthetic bootstrap and offline keyring continuity proof (source-only)
+      - name: Synthetic bootstrap, offline and atomic owner continuity proof (source-only)
         run: |
+          # Real age roundtrip with disposable test identity only. Provision
+          # Ubuntu 24.04's signed distro package explicitly, never in tests.
+          if ! command -v age >/dev/null || ! command -v age-keygen >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends age
+          fi
+          command -v age >/dev/null
+          command -v age-keygen >/dev/null
           env -i PATH="$PATH" NODE_ENV=test node --test \
             server/scripts/bootstrap-keyring-continuity.test.cjs \
-            server/scripts/offline-snapshot-key-continuity.test.cjs
+            server/scripts/offline-snapshot-key-continuity.test.cjs \
+            server/scripts/atomic-bootstrap-wrap-owner.test.cjs
 
       - name: Native PostgreSQL invoice state and race regression
         run: |
