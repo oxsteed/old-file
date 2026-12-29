@@ -398,7 +398,7 @@ function newTrackingCode() {
 function sanitizeConfig(raw) {
   const cfg = { ...DEFAULTS };
   for (const [key, value] of Object.entries(raw || {})) {
-    if (!(key in DEFAULTS)) continue;
+    if (!Object.hasOwn(DEFAULTS, key)) continue;
     if (Array.isArray(DEFAULTS[key])) {
       if (Array.isArray(value) && value.every((v) => typeof v === 'string')) {
         cfg[key] = [...new Set([...CORE_PROHIBITED,
@@ -416,12 +416,55 @@ function sanitizeConfig(raw) {
   }
   return cfg;
 }
-async function getConfig(client = pool) {
-  const { rows } = await client.query(
-    'SELECT key, value FROM logistics_parcel_config').catch(() => ({ rows: [] }));
-  const raw = {};
-  for (const r of rows) raw[r.key] = r.value;
-  return sanitizeConfig(raw);
+function configUnavailable() {
+  fail('Parcel settings are unavailable', 'parcel_config_unavailable', 503);
+}
+function requireStoredBookingPolicy(raw) {
+  // Every price/custody policy value below is seeded in the existing
+  // migration. A new quote/booking must not invent a fee, cap or window
+  // from fallback defaults when authoritative configuration is missing.
+  for (const [key, [min, max]] of Object.entries(CONFIG_BOUNDS)) {
+    if (!Object.hasOwn(raw, key) || !Number.isSafeInteger(raw[key])
+        || raw[key] < min || raw[key] > max) configUnavailable();
+  }
+  const categories = raw.prohibited_categories;
+  if (!Array.isArray(categories) || categories.length > 100
+      || categories.some(value => typeof value !== 'string' || !normalizeCategory(value))
+      || raw.storage_hold_days < raw.storage_free_days) configUnavailable();
+}
+async function getConfig(client = pool, { bookingService = null, lockForBooking = false } = {}) {
+  let rows;
+  try {
+    if (lockForBooking) {
+      // The first reads in the new booking transaction: writer-first
+      // ordering sees the committed setting, and SHARE conflicts with
+      // the existing setter's INSERT/UPDATE (including a first row).
+      await client.query('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');
+      await client.query('LOCK TABLE logistics_parcel_config IN SHARE MODE');
+    }
+    ({ rows } = await client.query('SELECT key, value FROM logistics_parcel_config'));
+  } catch {
+    configUnavailable();
+  }
+  if (!Array.isArray(rows)) configUnavailable();
+  const raw = Object.create(null);
+  for (const row of rows) {
+    if (!row || typeof row.key !== 'string' || !Object.hasOwn(row, 'value')
+        || Object.hasOwn(raw, row.key)) configUnavailable();
+    raw[row.key] = row.value;
+  }
+  const cfg = sanitizeConfig(raw);
+  // Missing or malformed availability cannot become an enabled decision.
+  // Preserve a valid unrelated lane and existing custody/admin repair
+  // reads rather than treating every incomplete lane as a global pause.
+  for (const [key, value] of Object.entries(DEFAULTS)) {
+    if (typeof value === 'boolean') cfg[key] = raw[key] === true;
+  }
+  if (bookingService !== null) {
+    assertServiceEnabled(cfg, bookingService);
+    requireStoredBookingPolicy(raw);
+  }
+  return cfg;
 }
 function assertServiceEnabled(cfg, serviceType) {
   if (!cfg.enabled) fail('OxSteed Logistics is paused', 'parcel_disabled', 503);
@@ -433,7 +476,7 @@ function assertServiceEnabled(cfg, serviceType) {
   if (gate && !cfg[gate]) fail('This logistics service is paused', 'parcel_service_disabled', 503);
 }
 async function setConfig({ key, value, actorUserId }) {
-  if (!(key in DEFAULTS)) fail('Unknown logistics config key', 'parcel_config_invalid');
+  if (!Object.hasOwn(DEFAULTS, key)) fail('Unknown logistics config key', 'parcel_config_invalid');
   if (Array.isArray(DEFAULTS[key])) {
     if (!Array.isArray(value) || value.length > 100
       || value.some((v) => typeof v !== 'string' || !normalizeCategory(v))) {
@@ -481,8 +524,7 @@ async function listStations({ countryCode = null } = {}) {
   return { stations: rows };
 }
 async function quote(input) {
-  const cfg = await getConfig();
-  assertServiceEnabled(cfg, input.serviceType || 'station_station');
+  const cfg = await getConfig(pool, { bookingService: input.serviceType || 'station_station' });
   const origin = await stationRow(pool, input.originStationId || null);
   const dest = await stationRow(pool, input.destStationId || null);
   const currency = String(input.currency || 'USD').toUpperCase();
@@ -680,8 +722,7 @@ async function createShipment({ senderUserId, ...input }) {
   const category = normalizeCategory(input.contentsCategory || 'general');
   const fingerprint = createFingerprint(senderUserId, input, category, recipientFeeKeys);
   return withTransaction(pool, async (client) => {
-    const cfg = await getConfig(client);
-    assertServiceEnabled(cfg, input.serviceType || 'station_station');
+    const cfg = await getConfig(client, { bookingService: input.serviceType || 'station_station', lockForBooking: true });
     if (isProhibitedCategory(category, cfg)) {
       fail('This contents category cannot ship', 'parcel_prohibited_category');
     }

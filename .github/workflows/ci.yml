@@ -566,6 +566,8 @@ jobs:
           fi
           export PATH="/usr/lib/postgresql/16/bin:$PATH"
           bash server/scripts/test-business-invoice-edits.sh
+          bash server/scripts/test-station-config-integrity.sh
+          bash server/scripts/test-parcel-config-integrity.sh
 
       - name: Native PostgreSQL users-contact missing-pair repair (source only)
         run: |

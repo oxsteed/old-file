@@ -37,7 +37,7 @@ beforeEach(() => {
 describe('HIGH3: restored spend replay returns net live tender', () => {
   function spendRoutes(allocs) {
     route([
-      [/FROM credit_cashback_config/, { rows: [], rowCount: 0 }],
+      [/FROM credit_cashback_config/, { rows: [{ key: 'enabled', value: true }], rowCount: 1 }],
       [/pg_advisory_xact_lock/, { rows: [], rowCount: 1 }],
       [/FROM credit_bonus_ledger WHERE idempotency_key/, {
         rows: [{
@@ -211,7 +211,7 @@ describe('MED pure guards', () => {
 
   test('payout boost related-party and vertical gates record terminal zeros', async () => {
     route([
-      [/FROM credit_cashback_config/, { rows: [], rowCount: 0 }],
+      [/FROM credit_cashback_config/, { rows: [{ key: 'enabled', value: true }], rowCount: 1 }],
       [/pg_advisory_xact_lock/, { rows: [], rowCount: 1 }],
       [/FROM credit_bonus_earn_events WHERE idempotency_key/, { rows: [], rowCount: 0 }],
       [/FROM credit_bonus_lots WHERE idempotency_key/, { rows: [], rowCount: 0 }],

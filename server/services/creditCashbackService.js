@@ -109,11 +109,45 @@ function capForCurrency({ scalarValue = null, mapValue = null, currencyCode }) {
   return Math.floor(scalar / (10 ** (-shift)));
 }
 
-async function getConfig(client = pool) {
-  const { rows } = await client.query('SELECT key, value FROM credit_cashback_config').catch(() => ({ rows: [] }));
-  const cfg = { ...DEFAULTS };
-  for (const r of rows) cfg[r.key] = r.value;
-  return cfg;
+// These base limits are seeded, not optional. Per-currency override
+// maps are intentionally absent until configured (or explicitly null).
+const STATION_CONFIRM_REQUIRED = [
+  'station_aml_daily_cap_minor', 'station_customer_daily_cap_minor',
+  'station_pin_web_daily_cap_minor', 'station_provisional_monthly_cap_htg_minor',
+  'station_tier_daily_caps_minor', 'station_provisional_caps_minor',
+];
+async function getConfig(client = pool, { lockForConfirmation = false } = {}) {
+  try {
+    if (lockForConfirmation) {
+      // This must be the first operation inside the confirmation money
+      // transaction: fresh statement snapshot after any preceding writer.
+      // A row lock misses INSERT of an absent override. SHARE table mode
+      // allows concurrent readers/confirmations but conflicts with the
+      // ROW EXCLUSIVE lock automatically taken by every config UPSERT,
+      // including old binaries that have not learned this lock protocol.
+      await client.query('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');
+      await client.query('LOCK TABLE credit_cashback_config IN SHARE MODE');
+    }
+    const { rows } = await client.query('SELECT key, value FROM credit_cashback_config');
+    const stored = Object.create(null);
+    for (const row of rows) {
+      if (typeof row?.key !== 'string' || Object.hasOwn(stored, row.key)) throw Error('invalid config row');
+      validateConfigValue(row.key, row.value);
+      stored[row.key] = row.value;
+    }
+    // Treat failure, corruption and an absent master switch as unknown
+    // permission. Never invent an enabled decision or a zero earn outcome.
+    if (typeof stored.enabled !== 'boolean') throw Error('missing config switch');
+    // The pause decision itself requires no money authority. If enabled,
+    // every seeded Station control must be present before confirmation.
+    if (lockForConfirmation && stored.enabled &&
+        STATION_CONFIRM_REQUIRED.some(key => !Object.hasOwn(stored, key))) {
+      throw Error('missing Station confirmation controls');
+    }
+    return { ...DEFAULTS, ...stored };
+  } catch {
+    fail('Station and cashback settings are unavailable', 'bonus_config_unavailable', 503);
+  }
 }
 const CONFIG_RANGES = {
   headline_rate_bps: [0, 10000], commission_cap_fraction_bps: [0, 10000],
@@ -131,14 +165,14 @@ const CONFIG_RANGES = {
 };
 function validateConfigValue(key, value) {
   if (key === 'enabled') { if (typeof value !== 'boolean') fail('enabled must be boolean', 'bonus_config_invalid'); return; }
-  if (key in CONFIG_RANGES) {
+  if (Object.hasOwn(CONFIG_RANGES, key)) {
     if (value === null && ['payout_boost_monthly_cap_minor','velocity_daily_cap_minor','station_master_wholesale_discount_bps','station_volume_bonus_monthly_cap_minor'].includes(key)) return;
     const [lo, hi] = CONFIG_RANGES[key];
     if (!Number.isSafeInteger(value) || value < lo || value > hi) fail(`${key} out of range`, 'bonus_config_invalid');
     return;
   }
   if (key === 'verticals') {
-    if (!value || typeof value !== 'object' || Object.values(value).some((v) => typeof v !== 'boolean')) fail('verticals invalid', 'bonus_config_invalid');
+    if (!value || typeof value !== 'object' || Array.isArray(value) || Object.values(value).some((v) => typeof v !== 'boolean')) fail('verticals invalid', 'bonus_config_invalid');
     return;
   }
   if (key === 'expiry_warning_days') {
@@ -174,15 +208,25 @@ function validateConfigValue(key, value) {
     return;
   }
   if (key === 'station_provisional_caps_minor' || key === 'station_tier_daily_caps_minor') {
-    if (!value || typeof value !== 'object' || Object.values(value).some((v) => !Number.isSafeInteger(v) || v < 0)) fail(`${key} invalid`, 'bonus_config_invalid');
+    // Base station maps contain integer native minor-unit or USD-minor
+    // amounts. Never accept arrays/coerced strings/malformed keys as a
+    // configured limit and then silently fall back during confirmation.
+    const validKey = key === 'station_provisional_caps_minor'
+      ? (name) => /^[A-Z]{3}$/.test(name) : (name) => ['starter', 'station', 'master'].includes(name);
+    const max = key === 'station_tier_daily_caps_minor'
+      ? Math.floor(Number.MAX_SAFE_INTEGER / 10) : Number.MAX_SAFE_INTEGER;
+    if (!value || typeof value !== 'object' || Array.isArray(value)
+        || Object.entries(value).some(([name, v]) => !validKey(name) || !Number.isSafeInteger(v) || v < 0 || v > max)) {
+      fail(`${key} invalid`, 'bonus_config_invalid');
+    }
     return;
   }
   if (key === 'station_haiti_launch_until') {
-    if (value !== null && Number.isNaN(Date.parse(value))) fail('station_haiti_launch_until invalid', 'bonus_config_invalid');
+    if (value !== null && (typeof value !== 'string' || Number.isNaN(Date.parse(value)))) fail('station_haiti_launch_until invalid', 'bonus_config_invalid');
   }
 }
-async function assertEnabled(client = pool) {
-  const cfg = await getConfig(client);
+async function assertEnabled(client = pool, options) {
+  const cfg = await getConfig(client, options);
   if (!cfg.enabled) fail('OxSteed Credit cashback and Stations are paused', 'bonus_disabled', 503);
   return cfg;
 }
