@@ -166,3 +166,36 @@ On macOS, source syntax validation and fail-closed invocation checks only:
 for wrapper, plain browser/native invocation refuses, fixture seeding without
 namespace refuses, Linux wrapper on macOS refuses. No Docker, PG16 cluster,
 browser build, install, live credentials, provider calls, push or merge.
+
+## Hosted native CI successor
+
+The separate `Practice isolated native acceptance` GitHub Actions workflow
+(`.github/workflows/practice-isolated-acceptance.yml`) stages a reproducible
+**native-only** gate. It uses the repository's existing Ubuntu 24.04 hosted
+runner/pinned checkout and setup-node revisions, Node 22 and locked server npm
+dependencies. Checkout does not persist credentials; permissions are only
+contents: read. There is no deployment trigger, production environment,
+secrets reference, self-hosted runner, or provider API action.
+
+The existing migration job uses `postgis/postgis:16-3.4-alpine`; this gate
+installs native Ubuntu PG16/PostGIS before network isolation, so the exact
+PostGIS patch version can differ. No Docker service, mounted host socket,
+root app process or existing database is used. The workflow invokes the
+no-egress wrapper with the installed Node path passed only to the
+**unprivileged** local provisioner, which creates a fresh native PG16
+database with generated synthetic password and key material, explicitly
+revokes PUBLIC/probe CONNECT, runs real complete migration entrypoint
+twice (checksum replay), verifies all migration files appear as applied with
+checksums, and independently runs the native preflight before any world
+creation. The app-role-only seed process uses actual world and inbox
+services, creates 2 worlds × 12 identities, and then the native verifier
+checks actual RLS, ACL and cross-world denied SELECT/UPDATE/DELETE.
+The existing synthetic adapter deny suite runs inside the same kernel
+no-egress namespace. Both the kernel proof and every native assertion must
+pass; no skip or fallback. The temporary namespace and data are destroyed.
+
+This workflow does **not** start the mounted app, Redis, ClamAV, S3 emulator,
+or local TLS handoff/browser runner. It must not be treated as the mounted
+browser or physical cleanup gate. The fixture provisioner above remains
+required for those independently. Native CI and browser acceptance were not
+run in this source-only checkpoint; no workflow dispatch, push or merge.

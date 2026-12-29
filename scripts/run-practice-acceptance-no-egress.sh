@@ -11,7 +11,7 @@ fixture_uid="$3"; fixture_gid="$5"; shift 6
 [[ "$fixture_uid" =~ ^[1-9][0-9]*$ && "$fixture_gid" =~ ^[1-9][0-9]*$ ]] || exit 2
 [[ "$(uname -s)" == Linux ]] || { echo 'Linux network namespace required; no fallback' >&2; exit 2; }
 [[ "$EUID" -eq 0 ]] || { echo "Root required solely for isolated namespace setup on disposable Linux runner" >&2; exit 2; }
-for binary in unshare ip mount node readlink setpriv; do command -v "$binary" >/dev/null || exit 2; done
+for binary in unshare ip mount python3 readlink setpriv; do command -v "$binary" >/dev/null || exit 2; done
 outer_net="$(readlink /proc/self/ns/net)"
 fixture_root="$(mktemp -d)"
 trap 'rm -rf -- "$fixture_root"' EXIT
@@ -40,20 +40,22 @@ env -i PATH=/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin HOME="$fixture_root" TM
     [[ -z "$(ip -4 route show default)" && -z "$(ip -6 route show default)" ]]
     # Kernel proof, independent of app-level mocks. TEST-NET addresses never
     # resolve or contact actual providers. A route/connect success is failure.
-    node - <<'NODE'
-const assert = require("node:assert/strict");
-const net = require("node:net");
-async function deny(host) {
-  const outcome = await new Promise(resolve => {
-    const socket = net.connect({host, port:443});
-    socket.on("connect", () => { socket.destroy(); resolve("connected"); });
-    socket.on("error", error => resolve(error.code));
-    socket.setTimeout(1000, () => { socket.destroy(); resolve("timeout"); });
-  });
-  assert.ok(["ENETUNREACH","EHOSTUNREACH","EACCES","EPERM","EAFNOSUPPORT"].includes(outcome), "kernel did not explicitly deny external route");
-}
-Promise.all([deny("192.0.2.1"),deny("2001:db8::1")]).then(() => console.log("IPv4 and IPv6 external TCP denied by kernel")).catch(() => process.exit(1));
-NODE
+    python3 - <<'PYTHON'
+import errno
+import socket
+allowed = {errno.ENETUNREACH, errno.EHOSTUNREACH, errno.EACCES, errno.EPERM, errno.EAFNOSUPPORT}
+for family, address in ((socket.AF_INET, ("192.0.2.1",443)), (socket.AF_INET6, ("2001:db8::1",443,0,0))):
+    try:
+        with socket.socket(family, socket.SOCK_STREAM) as sock:
+            sock.settimeout(1)
+            sock.connect(address)
+    except OSError as error:
+        if error.errno not in allowed:
+            raise RuntimeError("kernel did not explicitly deny external route") from error
+    else:
+        raise RuntimeError("kernel allowed external TCP")
+print("IPv4 and IPv6 external TCP denied by kernel")
+PYTHON
     export PRACTICE_NO_EGRESS_NET="$(readlink /proc/self/ns/net)"
     export PRACTICE_NATIVE_DISPOSABLE=true
     unset PRACTICE_OUTER_NET
