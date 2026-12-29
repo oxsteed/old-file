@@ -6,8 +6,9 @@ const {requireAuth}=require('../../middleware/auth');
 const {rejectImpersonated}=require('../../middleware/rejectImpersonated');
 const {requireLogisticsCapability,requireCountryOnFile}=require('../../middleware/requireLogisticsAccess');
 const schedule=require('../../services/dockScheduling');
+const gate=require('../../services/dockGate');
 
-module.exports=function dockScheduling(pool) {
+module.exports=function dockScheduling(pool,{includeGate=false}={}) {
   const router=Router();
   router.use(requireAuth,rejectImpersonated,requireCountryOnFile());
   for (const mode of ['carrier','operator']) {
@@ -30,7 +31,10 @@ module.exports=function dockScheduling(pool) {
     };
     router.get(root,handle(schedule.listGrants));
     router.post(root+'/:id/board',handle(schedule.board));
-    if (mode==='operator') router.post(root+'/:id/floor',handle(schedule.floor));
+    if (mode==='operator') {
+      router.post(root+'/:id/floor',handle(schedule.floor));
+      if (includeGate===true) router.post(root+'/:id/arrival',handle(gate.recordArrival));
+    }
     router.post(root+'/:id/slots',handle(schedule.slots));
     router.post(root+'/:id/commands',handle(schedule.execute));
   }

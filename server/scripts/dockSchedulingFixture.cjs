@@ -3,11 +3,13 @@ const assert = require('node:assert/strict');
 const {randomUUID:id} = require('node:crypto');
 assert.equal(process.env.NODE_ENV,'test');
 const native=process.env.DOCK_TEST_NATIVE==='1';
+const gate=process.env.DOCK_TEST_GATE==='1';
 
 async function memoryPool() {
   const {PGlite}=require('@electric-sql/pglite');
   const pg = new PGlite('memory://',{parsers:{20:value=>value,1700:value=>value}});
   const layers = ['synthetic-base','physical-custody','floor-flows','outbound','synthetic-client','client-billing','integrations','../dock-yard/scheduling'];
+  if (gate) layers.push('../dock-yard/gate');
   for (const name of layers) {
     await pg.exec(require('node:fs').readFileSync(require('node:path').join(__dirname,'../staging/wms/'+name+'.sql'),'utf8'));
   }
@@ -69,6 +71,7 @@ async function fixture(pool) {
     GRANT USAGE ON SCHEMA public TO dock_runtime_test;
     GRANT EXECUTE ON FUNCTION dock_list(uuid,text,text),dock_board(uuid,text,text,uuid,date),
       dock_availability(uuid,text,text,uuid,date,text,uuid,uuid),dock_execute(uuid,text,text,uuid,jsonb) TO dock_runtime_test`);
+  if (gate) await q('GRANT EXECUTE ON FUNCTION dock_record_arrival(uuid,text,text,uuid,uuid,uuid,uuid) TO dock_runtime_test');
   const runtime={async connect(){
     const db=await pool.connect();
     return {release:()=>db.release(),query:async(sql,params)=>{
