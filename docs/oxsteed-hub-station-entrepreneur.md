@@ -112,6 +112,12 @@ The same contract module includes an evidence-only seller-net reconciliation. It
 
 `server/__tests__/capacityReservationContracts.test.js` passes 4/4 synthetic checks, and the earlier capacity, assembly, assignment and settlement suite passes 7/7 in the combined selection. The concurrency case uses a serialized in-memory adapter to demonstrate the required one-at-a-time decision; it is not production locking evidence. No migration slot, role, grant, route, feature flag, payment call or operator/merchant UI was added. A future migration remains unreserved until the WMS/Dock owners approve custody ownership, facility authority, pricing source, no-show/partial release policy and the exact lock/constraint plan after Wave 25.
 
+## Batch 8 • staged PostgreSQL persistence adapter
+
+[The repository adapter](../server/staging/wms/capacityReservationRepository.js) is the first source-only transactional implementation of the capacity contract. It opens a transaction, locks the tenant/facility resource row before expiring holds or summing overlapping active intervals, checks the current native currency/price/version, and inserts the held reservation with a database-clock expiry. It maps exact idempotent replays back to the existing row and uses a savepoint to recover from a concurrent unique-key race without weakening rollback. Lifecycle commands lock the same resource and reservation, guard expiry and legal transitions, and return already-applied commands as replays.
+
+[The disposable harness](../server/scripts/test-wms-capacity-reservations.sh) creates a private socket-only PostgreSQL cluster, loads only the staged SQL, and runs five independent-connection tests. They cover a blocked second connection and last-unit exclusion, exact replay versus changed fingerprint, foreign-tenant denial, pricing failure with zero persisted rows, expiry, confirm, occupy, cancel, release and replay. This is real local PostgreSQL evidence only; the adapter remains unmounted, ungranted and outside `server/migrations/`.
+
 ## Verification baseline and current branch
 
 The earlier browser and WMS evidence below was collected after Wave 19. This isolated branch was subsequently rebased onto the current protected default, Wave 20 [`cd07a2e`](https://github.com/oxsteed/old-file/commit/cd07a2ebcb8dcab000f9974c4b473b9ee4c0b0ed). Wave 20 changed no client files or files in this patch.
