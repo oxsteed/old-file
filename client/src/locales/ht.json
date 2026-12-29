@@ -23803,6 +23803,14 @@
       "on_hand_lpn_day": "Kontenè ki nan depo a nan fen jounen an (UTC)"
     },
     "custody": {
+      "runtimePending": "Sèvis depo a poko disponib. Mande administratè w la verifye konfigirasyon an, epi eseye ankò.",
+      "setupStatus": "Konfigirasyon resepsyon nan dènye lekti otorize a",
+      "setupReadOnly": "Sa yo se done konfigirasyon, se pa otorizasyon pou resevwa, lage oswa ekspedye machandiz fizik.",
+      "setupPolicyVersion": "Vèsyon pwosedi a",
+      "setupNotConfigured": "Pa konfigire",
+      "setupReceivingBins": "Espas resepsyon ki konfigire",
+      "setupOpenNotices": "Avi resepsyon ki ouvè",
+      "setupIncomplete": "Konfigirasyon resepsyon an poko konplè. Zouti konfigirasyon ou gen otorizasyon pou itilize yo toujou disponib.",
       "title": "Jesyon machandiz nan depo",
       "subtitle": "Pou depo fizik sèlman. Kòmann acha ak pakè yo rete nan pwòp pwosesis pa yo.",
       "open": "Ouvri envantè",
@@ -59282,6 +59290,7 @@
     "subtitle": "Voye l lakay. Swiv li. Yo pran l ak pyès idantite ak kòd yo.",
     "noCash": "Chofè pa janm pote lajan kach. Peye ak Kredi OxSteed oswa davans, pa janm kach nan pòt la.",
     "assisted": "Mòd asistans, li awotvwa",
+    "voiceNoCreole": "Aparèy sa a pa gen vwa kreyòl ayisyen. Enstriksyon ekri yo toujou sou ekran an.",
     "error": "Yon bagay mal pase. Eseye ankò.",
     "success": "Fini.",
     "sendTitle": "Voye yon pakè",

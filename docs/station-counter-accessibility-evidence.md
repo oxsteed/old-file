@@ -27,9 +27,12 @@ retain English, Spanish and Arabic.
   public phone-free counter entry. Do not bypass those guards.
 * `client/src/i18n/index.js` supports ht/fr/en/es/ar (and other languages);
   existing `creditVoice.js` selects an actual ht-HT device voice or refuses
-  French substitution. Parcel assisted speech independently translates ht to
-  fr-HT, without checking available Creole voice. This is a confirmed
-  inconsistency; the current source-only evidence does not modify it.
+  French substitution. The original source review identified parcel assisted
+  speech translating ht to fr-HT without checking an actual Creole voice.
+  The separate runtime-compatible parcel voice fix now reuses the shared
+  helper, shows the localized written fallback on French-only devices,
+  and treats audio failure independently of successful order mutations.
+  This addresses that code inconsistency, not field acceptance.
 * Tracking timestamps and credit confirmation expiration currently format in
   browser locale/timezone, not a selected Station timezone. A device already
   configured to America/Port-au-Prince displays local time; the system has not
@@ -39,7 +42,7 @@ retain English, Spanish and Arabic.
 ## Protected synthetic browser evidence
 
 `server/staging/station-counter-accessibility/counter.browser.cjs` materializes
-only the actual parcel component, existing print helper and CSS from the exact
+only the actual parcel component, existing print/voice helpers and CSS from the exact
 reviewed Git tree. It uses actual legacy catalogs and i18next language switching
 with synthetic authenticated-data/API stubs; no actual account, provider,
 money, order, PIN issuance, mutation, printer, or external browser network.
@@ -56,9 +59,12 @@ The test runs in the existing protected client browser job, shard 1.
 * Browser page at 320px with configured Haiti timezone displays tracking time
   in that local device timezone; language changes to English, Spanish, Arabic,
   French and Creole remain scroll-width safe and critical localized keys exist.
-* A separate check runs the existing credit speech helper with synthetic
-  French-only and actual-language voice metadata. French-only cannot become
-  Creole; ht-HT voice is selected when available. No audio played or recorded.
+* The real parcel component now displays its localized written fallback
+  with French-only voice metadata and clears it when genuine ht-HT is
+  available, without audio or mutation. The shared helper separately rejects
+  French substitution; the independent parcel voice browser test exercises
+  synthetic creation success, device failure and language-switch replay.
+  No audio played or recorded.
 
 These are component-level regression checks, not an actual fully authenticated
 route, end-to-end field rehearsal, translated screen-reader audit, real printed
