@@ -12,7 +12,7 @@ const payoutRails = require('../services/payoutRails');
 const chargeModel = require('../services/stripeChargeModel');
 const { applyPlatformFundedDiscount } = require('../utils/feeCalculator');
 const promoRedemption = require('../services/promoRedemptionService');
-const { currencyExponent } = require('../validation/money');
+const { currencyExponent, normalizeCurrency, toMinor } = require('../validation/money');
 const {
   withTransaction,
   withPaymentTransaction
@@ -376,8 +376,12 @@ exports.createPaymentIntent = async (req, res, next) => {
     // SECURITY: Prevent accidental or malicious payments of absurdly large amounts
     // Max single payment: $50,000 (can be overridden only by super_admin if needed)
     const MAX_PAYMENT_AMOUNT = 50000;
-    const jobCurrency = String(job.rows[0].settlement_currency || job.rows[0].currency_code || 'USD').trim().toUpperCase();
-    if (jobCurrency === 'USD' && job.rows[0].job_value > MAX_PAYMENT_AMOUNT) {
+    // Validate the persisted denomination and canonical amount before even
+    // consulting the helper's provider account. No native-to-USD fallback.
+    const jobFacts = stripeRail.jobCardFacts(job.rows[0]);
+    const jobCurrency = jobFacts.currency;
+    if (jobCurrency === 'USD' && (job.rows[0].job_value > MAX_PAYMENT_AMOUNT
+      || jobFacts.amountMinor > MAX_PAYMENT_AMOUNT * 100)) {
       throw new AppError(`Payment amount exceeds maximum allowed ($${MAX_PAYMENT_AMOUNT})`, 400, 'payment_amount_too_large', {
         job_value: `Maximum payment is $${MAX_PAYMENT_AMOUNT}. Contact support for exceptions.`
       });
@@ -393,15 +397,17 @@ exports.createPaymentIntent = async (req, res, next) => {
       'SELECT id, country, tier, membership_tier, subscription_status, didit_status FROM users WHERE id = $1',
       [job.rows[0].assigned_helper_id]
     );
-    const rawJobValueCents = job.rows[0].job_value_cents != null
-      ? Number(job.rows[0].job_value_cents)
-      : Math.round(job.rows[0].job_value * 100);
+    const rawJobValueCents = jobFacts.amountMinor;
     const plan = await stripeRail.planIntent(pool, {
       job: job.rows[0],
       helper: helperRows[0] || null,
       amountMinor: rawJobValueCents,
       requestedMethodType: req.body.payment_method_type || null,
     });
+    if (plan.currency !== jobFacts.currency || plan.amountMinor !== jobFacts.amountMinor
+      || (plan.feeCountry != null && plan.feeCountry !== jobFacts.country)) {
+      throw new AppError('The payment plan does not match the agreed job amount and currency.', 409, 'payment_intent_mismatch');
+    }
     const minorScale = 10 ** currencyExponent(plan.currency);
 
     // ── Apply referral credits (reduces amount charged to customer) ──────────
@@ -429,6 +435,15 @@ exports.createPaymentIntent = async (req, res, next) => {
         ? JSON.parse(lockedJob.metadata || '{}') : (lockedJob.metadata || {});
       if (lockedMeta.paymentAdjustmentRequired) {
         throw new AppError('The job price changed. Update the payment amount first.', 409, 'payment_reauthorization_required');
+      }
+      // The earlier plan was made before this lock. Compare the actual
+      // locked price, denomination and helper before reading or spending
+      // tender, or creating/reusing a Stripe authorization.
+      const lockedFacts = stripeRail.jobCardFacts(lockedJob);
+      if (lockedFacts.currency !== plan.currency || lockedFacts.amountMinor !== plan.amountMinor
+        || lockedFacts.country !== jobFacts.country
+        || String(lockedJob.assigned_helper_id) !== String(job.rows[0].assigned_helper_id)) {
+        throw new AppError('The agreed job price, country or helper changed. Refresh the job before paying.', 409, 'payment_intent_mismatch');
       }
       const { assertNoPendingBonusLeg } = require('../services/jobBonusNet');
       await assertNoPendingBonusLeg(client, job_id, lockedJob);
@@ -511,9 +526,14 @@ exports.createPaymentIntent = async (req, res, next) => {
               ? JSON.parse(existingRow.metadata || '{}') : (existingRow.metadata || {});
             const existingBonus = Math.max(0, Number(existingMeta.bonus_paid_minor) || 0);
             const promoRequested = Boolean(req.body.promo_code || req.body.promoCode);
+            // Match both the provider's intent and the persisted payment to
+            // the exact current denomination/amount. A null legacy currency
+            // denotes USD only; never return a mismatched intent secret.
+            const storedCurrency = existingRow.currency == null ? 'USD' : normalizeCurrency(existingRow.currency);
             const amountOk = Number(existingPi.amount) === jobValueCents
-              && String(existingPi.currency || '').toLowerCase() === String(plan.currency).toLowerCase()
-              && Math.round(Number(existingRow.amount) * minorScale) === jobValueCents;
+              && normalizeCurrency(existingPi.currency) === plan.currency
+              && storedCurrency === plan.currency
+              && toMinor(existingRow.amount, plan.currency) === jobValueCents;
             if (!amountOk || existingBonus !== bonusPaidMinor
               || (promoRequested && !existingMeta.promo_redemption_id)) {
               throw new AppError(
@@ -543,6 +563,7 @@ exports.createPaymentIntent = async (req, res, next) => {
             }
           };
         } catch (retrieveErr) {
+          if (retrieveErr.code === 'payment_intent_mismatch') throw retrieveErr;
           if (retrieveErr.code === 'payment_intent_unavailable' && existingRow.status === 'pending') {
             if (typeof stripe?.paymentIntents?.cancel === 'function') {
               await stripe.paymentIntents.cancel(existingRow.stripe_payment_intent_id, chargeModel.requestOptions(existingRow)).catch((cancelErr) => logger.warn('Failed to cancel unusable existing payment intent', {

@@ -7,6 +7,7 @@ const { logLogisticsAction } = require('./logisticsAuditService');
 const { applyTransition } = require('./logisticsStateMachine');
 const { registerLogisticsGuards } = require('./logisticsTransitionGuards');
 const { normalizeReceiptQuantities } = require('../utils/logisticsReceiptQuantities');
+const allocationIntegrity = require('./warehouseAllocationIntegrity');
 
 // Load the funding/fulfillment gates (allocation release requires the
 // buyer's final balance to be collected). Idempotent.
@@ -156,27 +157,56 @@ async function listInventoryReceipts({ warehouseId, status, limit = 50, offset =
 // ─── Allocations ──────────────────────────────────────────────
 
 async function createAllocation(data, actorUserId) {
-  const {
-    inventory_receipt_id, pooled_order_id, participant_id,
-    buyer_user_id, buyer_business_id, allocated_qty, release_method, notes,
-  } = data;
-  const result = await pool.query(
-    `INSERT INTO inventory_allocations
+  const request=allocationIntegrity.normalizeAllocation(data);
+  const client=await pool.connect();
+  let row,replayed=false;
+  try{
+    await client.query('BEGIN ISOLATION LEVEL READ COMMITTED');
+    const receipt=await allocationIntegrity.lockReceipt(client,request.inventory_receipt_id);
+    if(!receipt)throw svcError('Inventory receipt not found',404,'inventory_receipt_not_found');
+    if(allocationIntegrity.acceptedUnits(receipt)===null){
+      const b=allocationIntegrity.unready();throw svcError(b.message,409,b.code);
+    }
+    const {subject,blocker}=await allocationIntegrity.resolveSubject(client,receipt,request);
+    if(blocker)throw svcError(blocker.message,409,blocker.code);
+    // Re-read after the receipt and funding-subject locks. Existing data is
+    // never silently corrected or counted as new stock.
+    const existingBlocker=await allocationIntegrity.stockBlocker(client,receipt,subject);
+    if(existingBlocker)throw svcError(existingBlocker.message,409,existingBlocker.code);
+    const prior=await client.query(`SELECT * FROM inventory_allocations WHERE inventory_receipt_id=$1
+      AND participant_id IS NOT DISTINCT FROM $2::integer ORDER BY id LIMIT 2`,[receipt.id,subject.participant_id]);
+    if(prior.rows.length){
+      const old=prior.rows[0];
+      // One legacy allocation per receipt/payable subject. Exact retries
+      // return the original row; an intended split or correction needs a
+      // dedicated command rather than guessing from a changed payload.
+      if(prior.rows.length!==1||old.allocated_qty!==request.allocated_qty||old.pooled_order_id!==subject.pooled_order_id||
+        old.buyer_user_id!==subject.buyer_user_id||old.buyer_business_id!==subject.buyer_business_id||
+        old.release_method!==request.release_method||old.notes!==request.notes)
+        throw svcError('Allocation already exists for this receipt and buyer; review it before changing quantity or terms',409,'allocation_conflict');
+      row=old;replayed=true;
+    }else{
+      const stock=await allocationIntegrity.stockBlocker(client,receipt,subject,request.allocated_qty);
+      if(stock)throw svcError(stock.message,409,stock.code);
+      const result=await client.query(`INSERT INTO inventory_allocations
        (inventory_receipt_id,pooled_order_id,participant_id,buyer_user_id,buyer_business_id,allocated_qty,release_method,notes)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`,
-    [inventory_receipt_id,pooled_order_id,participant_id,buyer_user_id,buyer_business_id,allocated_qty,release_method||'warehouse_pickup',notes]
-  );
-  logLogisticsAction('inventory_allocation', result.rows[0].id, 'created', { actorUserId });
-  return result.rows[0];
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`,[receipt.id,subject.pooled_order_id,subject.participant_id,
+        subject.buyer_user_id,subject.buyer_business_id,request.allocated_qty,request.release_method,request.notes]);
+      row=result.rows[0];
+    }
+    await client.query('COMMIT');
+  }catch(err){await client.query('ROLLBACK').catch(()=>{});throw err;}finally{client.release();}
+  if(!replayed)logLogisticsAction('inventory_allocation',row.id,'created',{actorUserId});
+  return row;
 }
 
 async function releaseAllocation(id, actorUserId) {
   // Route the release through the canonical inventory-allocation machine:
   // the current status is re-read with FOR UPDATE and the move to released
   // is validated atomically (previously the status was written raw).
-  // A registered funding guard additionally requires the buyer's final
-  // balance to be collected (final installment 'succeeded' on the linked
-  // payment attempts); underfunded releases fail closed with a blocker.
+  // The registered guard requires reconciled net stock, matching procurement
+  // ownership and the buyer's verified final funding; retries preserve the
+  // original release record rather than stamping another physical handoff.
   const result = await applyTransition(pool, {
     entityType: 'inventory_allocation',
     id,
@@ -204,7 +234,7 @@ async function releaseAllocation(id, actorUserId) {
       { from: result.from, to: 'released', allowed: result.allowed }
     );
   }
-  logLogisticsAction('inventory_allocation', id, 'released', { actorUserId });
+  if (!result.replayed) logLogisticsAction('inventory_allocation', id, 'released', { actorUserId });
   return result.record;
 }
 
