@@ -54,7 +54,7 @@ describeDb('Groups 5-6: business policies', () => {
   });
 
   test('226: quote above threshold needs approval of the exact total; expenses above threshold wait for an approver who is not the requester', async () => {
-    const { rows: [q] } = await pool.query("INSERT INTO business_quotes(business_id,client_name,title,line_items,subtotal_cents,total_cents,status,created_by,currency_code) VALUES($1,'Client','Big job','[]',60000,60000,'draft',$2,public.business_quote_currency_snapshot($1,NULL)) RETURNING id", [bizId, manager]);
+    const { rows: [q] } = await pool.query("INSERT INTO business_quotes(business_id,client_name,title,line_items,subtotal_cents,total_cents,status,created_by,currency_code) VALUES($1,'Client','Big job','[]',60000,60000,'draft',$2,public.business_quote_currency_snapshot($1::integer,NULL)) RETURNING id", [bizId, manager]);
     const policy = require('../services/businessOwner/policyService');
     await expect(policy.assertQuoteSendAllowed(pool, bizId, q.id, 'representative', new Set(['quotes.create']))).rejects.toMatchObject({ code: 'quote_approval_required' });
     await expect(policy.assertQuoteSendAllowed(pool, bizId, q.id, 'owner', new Set())).resolves.toBeUndefined();
@@ -82,7 +82,7 @@ describeDb('Groups 5-6: business policies', () => {
   test('BOR-B2: decline with reason, no self-approval, decision history read-back', async () => {
     const items = JSON.stringify([{ description: 'Tile work', quantity: 2, unit_price_cents: 30000 }]);
     const mkQuote = async (creator, title) => (await pool.query(
-      "INSERT INTO business_quotes(business_id,client_name,title,line_items,subtotal_cents,tax_rate,total_cents,status,created_by,currency_code) VALUES($1,'Client Co',$2,$3,60000,0,60000,'draft',$4,public.business_quote_currency_snapshot($1,NULL)) RETURNING id",
+      "INSERT INTO business_quotes(business_id,client_name,title,line_items,subtotal_cents,tax_rate,total_cents,status,created_by,currency_code) VALUES($1,'Client Co',$2,$3,60000,0,60000,'draft',$4,public.business_quote_currency_snapshot($1::integer,NULL)) RETURNING id",
       [bizId, title, items, creator])).rows[0].id;
     const ownQuote = await mkQuote(owner, 'Owner quote');
     const selfApprove = await request(app).post(`/api/businesses/${bizId}/owner/quotes/${ownQuote}/approve`).set(as(owner)).send({});

@@ -153,7 +153,7 @@ exports.createQuote = async (req, res, next) => {
     const { token, stored: storedToken } = issueBearerToken();
     const row = await pool.query(
       `INSERT INTO business_quotes (business_id, client_name, client_email, title, line_items, subtotal_cents, tax_rate, total_cents, valid_until, token,standard_terms,created_by,currency_code)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,public.business_quote_currency_snapshot($1,NULL,$13)) RETURNING *`,
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,public.business_quote_currency_snapshot($1::integer,NULL,$13)) RETURNING *`,
       [businessId, client_name, client_email, title, JSON.stringify(normalizedItems.items), subtotal, taxRate, total, valid_until, storedToken,req.body.standard_terms??null,req.user?.id||null,req.body.expected_currency_code??null]
     );
     // Shown once (D-2822): the draft link activates on send, which

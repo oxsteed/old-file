@@ -20,7 +20,16 @@ await page.evaluate(()=>{window.form.line_items[0].unit_price_cents='1.00';});aw
 await page.getByLabel(tr.name,{exact:true}).fill('Updated preset');await page.getByRole('button',{name:tr.update,exact:true}).click();await page.waitForFunction(()=>window.settings.templates[0].name==='Updated preset');
 await page.getByLabel(tr.templates,{exact:true}).selectOption('template');await page.getByRole('button',{name:tr.delete,exact:true}).click();await page.waitForFunction(()=>window.settings.templates.length===0);
 await page.evaluate(()=>window.settings.defaults.version++);await page.getByLabel(tr.defaults,{exact:true}).fill('Unsaved draft');await page.getByRole('button',{name:tr.saveDefaults,exact:true}).click();await page.getByText(tr.conflict,{exact:true}).waitFor();assert.equal(await page.getByLabel(tr.defaults,{exact:true}).inputValue(),'Unsaved draft');assert.equal(await page.getByLabel(tr.terms,{exact:true}).inputValue(),'New standard');
-await page.evaluate(()=>window.openPublic());await page.getByText('Agreed terms',{exact:true}).waitFor();await page.getByRole('button',{name:tr.accept,exact:true}).focus();await page.keyboard.press('Enter');await page.waitForFunction(()=>window.quote.status==='approved');await page.getByText(en.businessQuotes.status.approved,{exact:true}).waitFor();assert.equal(await page.getByRole('button',{name:tr.accept,exact:true}).count(),0);
+await page.evaluate(()=>window.openPublic());await page.getByText('Agreed terms',{exact:true}).waitFor();
+ // Historical currency is unknown: no acceptance action or guessed dollar amount.
+ const accept=page.getByRole('button',{name:tr.accept,exact:true});assert.equal(await accept.isDisabled(),true);
+ assert.equal(await page.getByText(en.businessHub.financialAmountUnavailable,{exact:true}).count()>0,true);
+ assert.equal(await page.evaluate(()=>window.calls.filter(c=>c.path.includes('/quotes/view/')).length),0);
+ // A persisted snapshot makes the very same terms eligible for consent.
+ await page.evaluate(()=>{window.quote.currency_code='HTG'});await page.getByRole('button',{name:tr.reloadQuote,exact:true}).click();
+ await page.locator('button:enabled').filter({hasText:tr.accept}).waitFor();
+ assert.match(await page.locator('.helper-work').innerText(),/HTG|Gourde/);
+ await accept.focus();await page.keyboard.press('Enter');await page.waitForFunction(()=>window.quote.status==='approved');await page.getByText(en.businessQuotes.status.approved,{exact:true}).waitFor();assert.equal(await page.getByRole('button',{name:tr.accept,exact:true}).count(),0);
 await page.evaluate(()=>window.arabic());await page.getByRole('heading',{name:ar.businessStandards.terms,exact:true}).waitFor();assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);assert.deepEqual(errors,[]);
 }finally{await browser.close();}
 });

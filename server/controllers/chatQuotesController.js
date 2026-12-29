@@ -452,7 +452,7 @@ exports.shareQuote = async (req, res, next) => {
             `INSERT INTO business_quotes
              (business_id, client_name, client_email, title, line_items, subtotal_cents, tax_rate, total_cents,
               valid_until, token, status, conversation_id, guest_session_id, created_by, version, client_request_id,currency_code)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'sent',$11,$12,$13,1,$14,public.business_quote_currency_snapshot($1,NULL,$15))
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'sent',$11,$12,$13,1,$14,public.business_quote_currency_snapshot($1::integer,NULL,$15))
              ON CONFLICT (business_id, client_request_id)
              WHERE client_request_id IS NOT NULL DO NOTHING
              RETURNING *`,
@@ -989,7 +989,7 @@ exports.reviseQuote = async (req, res, next) => {
            (business_id, client_name, client_email, title, line_items, subtotal_cents, tax_rate, total_cents,
             valid_until, token, status, conversation_id, guest_session_id, created_by, parent_quote_id, version,
             booking_request_id,currency_code)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'sent',$11,$12,$13,$14,$15,$16,public.business_quote_currency_snapshot($1,$14))
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'sent',$11,$12,$13,$14,$15,$16,public.business_quote_currency_snapshot($1::integer,$14))
          RETURNING *`,
         [
           parent.business_id,

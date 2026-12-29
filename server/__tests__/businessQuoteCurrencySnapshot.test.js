@@ -19,3 +19,12 @@ test('public card exposes real snapshot and keeps historical unknown null; never
   expect(buildShareMessageContent({marker:'fixture',title:'Test',currency:'HTG',totalCents:1000})).toContain('HTG 10.00');
   expect(buildShareMessageContent({marker:'fixture',title:'Test',currency:null,totalCents:1000})).not.toContain('10.00');
 });
+
+test('the reused integer business foreign key is explicitly typed for the bigint snapshot function',()=>{
+  for(const f of ['controllers/businessQuotesController.js','controllers/chatQuotesController.js']){
+    const code=fs.readFileSync(path.join(__dirname,'..',f),'utf8');
+    const calls=[...code.matchAll(/business_quote_currency_snapshot\(([^,]+),/g)];
+    expect(calls.length).toBeGreaterThan(0);
+    for(const c of calls)expect(c[1]).toBe('$1::integer');
+  }
+});

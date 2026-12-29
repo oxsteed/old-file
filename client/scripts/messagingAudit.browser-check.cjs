@@ -257,15 +257,27 @@ test('search does not copy private text into the address bar and drafts survive 
   const page = await open(t, '/messages/one', 1200, 720);
   const composer = page.locator('.messages-composer textarea:visible').first();
   await composer.fill('Draft one');
+  // The composer saves synchronously to the signed-in account/thread key.
+  // Prove the actual persisted draft before navigation, not just the DOM.
+  const key = 'oxs:msg-draft:v2:'+JSON.stringify(['customer',null,'one']);
+  await page.waitForFunction(k=>localStorage.getItem(k)==='Draft one',key);
   const search = page.locator('.messages-search input').first();
   await search.fill('Sky');
   await page.locator('.messages-row').filter({ hasText: 'Sky' }).first().click();
   await page.waitForURL('**/messages/two*');
   assert.equal(new URL(page.url()).searchParams.has('q'), false);
+  // The URL changes before React commits the keyed composer. Wait for the
+  // mounted destination and then the restored draft; never skip the exact
+  // value or account-scoped persistence assertions.
+  await page.waitForFunction(()=>Array.from(document.querySelectorAll('.messages-composer textarea')).some(e=>e.getClientRects().length&&e.value===''));
   assert.equal(await composer.inputValue(), '');
+  assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),'Draft one');
   await page.goBack();
   await page.waitForURL('**/messages/one*');
+  await page.waitForFunction(()=>Array.from(document.querySelectorAll('.messages-composer textarea')).some(e=>e.getClientRects().length&&e.value==='Draft one'));
   assert.equal(await composer.inputValue(), 'Draft one');
+  assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),'Draft one');
+  await page.waitForFunction(()=>document.querySelector('.messages-search input')?.value==='Sky');
   assert.equal(await search.inputValue(), 'Sky');
 });
 test('in-thread search uses a private body, Escape closes just search', async t => {
