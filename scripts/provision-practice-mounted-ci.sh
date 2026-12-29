@@ -16,7 +16,7 @@ cd "$repo"
 export COMMIT_SHA="$(git rev-parse HEAD)"
 [[ "$COMMIT_SHA" =~ ^[a-f0-9]{40}$ ]]
 export GIT_SHA="$COMMIT_SHA" SOURCE_COMMIT="$COMMIT_SHA"
-export NODE_ENV=production OXSTEED_RUNTIME_ROLE=web OXSTEED_MANAGED_WORKER=false PRACTICE_MIGRATIONS_MANAGED=true
+export NODE_ENV=production OXSTEED_RUNTIME_ROLE=combined OXSTEED_MANAGED_WORKER=false PRACTICE_MIGRATIONS_MANAGED=true
 export PRACTICE_FIXTURE_CHROMIUM="$chrome" PORT=5000
 export PRACTICE_APP_URL=https://practice-app.test:8443 PRACTICE_PRODUCTION_API_URL=https://practice-handoff.test:9443
 export APP_URL="$PRACTICE_APP_URL" CLIENT_URL="$PRACTICE_APP_URL" CORS_ORIGINS="$PRACTICE_APP_URL"
@@ -105,8 +105,9 @@ const scan=require('./server/services/fileScanService'),assert=require('node:ass
 NODE
 "$node_bin" --test server/scripts/testPracticeMountedLocalProtocol.cjs
 # Same production app startup configuration, owner credentials stripped.
-# Web-only runtime deliberately excludes workers; worker interaction and
-# production safety certification remain separate acceptance requirements.
+# Match docker-compose.practice.yml: one actual combined runtime acquires
+# the isolated database worker lease. No invented delegated readiness or
+# ordinary production job endpoint. Kernel no-egress still applies.
 env -u MIGRATION_DATABASE_URL -u PRACTICE_NATIVE_OWNER_URL -u PRACTICE_NATIVE_STANDARD_PROBE_URL \
   "$node_bin" server/scripts/prepare-runtime-schema.cjs
 env -u MIGRATION_DATABASE_URL -u PRACTICE_NATIVE_OWNER_URL -u PRACTICE_NATIVE_STANDARD_PROBE_URL \
@@ -124,7 +125,7 @@ for i in $(seq 1 120);do
   sleep 1
 done
 [[ "$ready" == true ]] || { diagnose_startup; exit 1; }
-"$node_bin" -e 'const x=require(process.argv[1]);if(x.status!=="ready"||x.release!==process.env.COMMIT_SHA||x.checks?.creditRail?.enabled!==false)process.exit(1)' "$rootdir/app-ready.json"
+"$node_bin" -e 'const x=require(process.argv[1]);if(x.status!=="ready"||x.release!==process.env.COMMIT_SHA||x.checks?.creditRail?.enabled!==false||x.checks?.workers?.ok!==true||x.checks?.workers?.mode!=="combined")process.exit(1)' "$rootdir/app-ready.json"
 # Real mounted browser and independent physical cleanup run in namespace.
 "$node_bin" client/scripts/practiceMountedAcceptance.fixture.cjs --run-disposable-mounted
 printf 'Mounted local TLS/Redis/ClamAV/private S3/native cleanup gate passed; no external provider route.\n'

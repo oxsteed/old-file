@@ -52,3 +52,21 @@ test('startup diagnostic reports only verified fixed failure categories, never p
   expect(JSON.stringify(report)).not.toContain('SECRET');
   expect(JSON.stringify(report)).not.toContain(root);
 });
+
+test('mounted practice fixture matches deployed combined worker topology without fake delegated readiness',()=>{
+  const root=path.resolve(__dirname,'../..');
+  const read=relative=>execFileSync('git',['show',`HEAD:${relative}`],{cwd:root,encoding:'utf8'});
+  const compose=read('docker-compose.practice.yml').split('  practice-app:')[1];
+  const fixture=require('node:fs').readFileSync(path.join(root,'scripts/provision-practice-mounted-ci.sh'),'utf8');
+  expect(compose).toMatch(/OXSTEED_RUNTIME_ROLE: combined/);
+  expect(compose).toMatch(/OXSTEED_MANAGED_WORKER: "false"/);
+  const role=fixture.match(/OXSTEED_RUNTIME_ROLE=(\w+) OXSTEED_MANAGED_WORKER=(\w+)/);
+  expect(role?.slice(1)).toEqual(['combined','false']);
+  const {runtimeRole,runsBackgroundWorkers,usesManagedWorkerHandoff}=require('../utils/runtimeRole');
+  const env={OXSTEED_RUNTIME_ROLE:role[1],OXSTEED_MANAGED_WORKER:role[2]};
+  expect(runtimeRole(env)).toBe('combined');
+  expect(runsBackgroundWorkers(env)).toBe(true);
+  expect(usesManagedWorkerHandoff(env)).toBe(false);
+  expect(fixture).not.toMatch(/BACKGROUND_READINESS_(?:FALLBACK_)?URL=/);
+  expect(fixture).toContain('x.checks?.workers?.ok!==true||x.checks?.workers?.mode!=="combined"');
+});

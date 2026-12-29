@@ -426,3 +426,22 @@ PGlite isolation 10/10 proved the previously enabled fixture flag is
 suspended with RLS retained, fake checkout/provider egress 12/12 with zero
 attempted sinks, and syntax/refusal/diff checks passed. Hosted mounted
 retry is mandatory; browser and physical cleanup remain unverified.
+
+### Second mounted CI retry: actual practice runtime topology
+
+Run 52538959023 / job 162552189359 repeated the entire native PG16 migration
+ledger, actual CONNECT denial, kernel no-egress proof, ClamAV clean/flagged,
+SigV4 protocol and schema/asset preflight. The sanitized startup stack
+identified `delegatedWorkers.js:13`/`:30`, `applicationRuntime.js:40`, and
+`index.js:1193`. The mounted fixture selected `web` without the required
+private `BACKGROUND_READINESS_URL`, so the real constructor refused
+startup. Unlike the temporary web-only fixture, `docker-compose.practice.yml`
+selects `combined` and disables managed handoff for its single practice-app.
+Match that topology in the disposable mounted harness, keeping real
+worker ownership and readiness. Assert `checks.workers.ok === true` and
+`checks.workers.mode === "combined"` on the actual readiness response;
+never substitute a synthetic ready endpoint, bypass the worker guard,
+or change ordinary production readiness. All background activity stays inside
+the same kernel no-egress namespace, synthetic DB and local test endpoints.
+Hosted retry is required; this does not certify every worker operation or
+production provider/ACL/activation readiness.
