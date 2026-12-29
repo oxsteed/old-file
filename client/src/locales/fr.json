@@ -23754,7 +23754,19 @@
       "oversize": "Hors gabarit",
       "remove": "Retirer",
       "add": "Ajouter",
-      "publish": "Publier le calendrier"
+      "publish": "Publier le calendrier",
+      "floorEnter": "Écran des quais",
+      "floorExit": "Retour au calendrier des quais",
+      "floorTitle": "Planning des quais du jour",
+      "floorReadOnly": "Lecture seule · Cette affectation",
+      "floorAsOf": "Observé à",
+      "floorHint": "Créneaux réservés uniquement. Une colonne vide ne signifie pas qu’un quai est disponible ; les autres affectations et l’activité physique ne sont pas affichées.",
+      "floorEmpty": "Aucun rendez-vous visible pour cette affectation.",
+      "floor_upcoming": "Créneau à venir",
+      "floor_reserved": "Créneau réservé en cours",
+      "floor_elapsed": "Créneau prévu terminé",
+      "floorRefreshHint": "Actualisation toutes les 30 secondes après chaque réponse.",
+      "floorMetricsUnavailable": "L’arrivée réelle, le temps de présence et la ponctualité ne sont pas disponibles avant l’enregistrement de l’arrivée."
     },
     "wmsClient": {
       "title": "Stockage client",

@@ -23754,7 +23754,19 @@
       "oversize": "Oversize",
       "remove": "Remove",
       "add": "Add",
-      "publish": "Publish schedule"
+      "publish": "Publish schedule",
+      "floorEnter": "Floor display",
+      "floorExit": "Back to dock calendar",
+      "floorTitle": "Today's dock schedule",
+      "floorReadOnly": "Read-only · This assignment",
+      "floorAsOf": "Observed at",
+      "floorHint": "Reserved windows only. Empty columns do not mean a door is available; other assignments and physical activity are not shown.",
+      "floorEmpty": "No appointments visible for this assignment.",
+      "floor_upcoming": "Upcoming window",
+      "floor_reserved": "Reserved time now",
+      "floor_elapsed": "Scheduled window ended",
+      "floorRefreshHint": "Refreshes every 30 seconds after each response.",
+      "floorMetricsUnavailable": "Actual arrival, dwell and on-time metrics are unavailable until check-in evidence is recorded."
     },
     "wmsClient": {
       "title": "Client storage",

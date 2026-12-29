@@ -11,7 +11,7 @@ const {I18nextProvider}=require('react-i18next');
 test('carrier, operator, setup and repeated local clock labels in all five catalogs',async()=>{
   const bundle=await build({absWorkingDir:path.join(__dirname,'..'),
     stdin:{resolveDir:path.join(__dirname,'..'),contents:`
-      export {DayGrid,default as Room} from './src/pages/logistics/DockScheduling';
+      export {DayGrid,FloorDisplay,default as Room} from './src/pages/logistics/DockScheduling';
       export {default as Editor} from './src/pages/logistics/DockPlanEditor';
     `},bundle:true,write:false,platform:'node',packages:'external',format:'cjs',jsx:'automatic',outdir:'fixture',
     plugins:[{name:'offline',setup(b){
@@ -20,7 +20,7 @@ test('carrier, operator, setup and repeated local clock labels in all five catal
     }}]});
   const fixture={exports:{}};
   new Function('module','exports','require',bundle.outputFiles.find(f=>f.path.endsWith('.js')).text)(fixture,fixture.exports,require);
-  const {DayGrid,Room,Editor}=fixture.exports;
+  const {DayGrid,FloorDisplay,Room,Editor}=fixture.exports;
   const english=require('../src/locales/en.json').logistics.dock;
   const board={zone:'America/New_York',day:'2040-11-04',doors:['D1','D2'],appointments:[5,6].map(hour=>
     ({id:'E'+hour,door:'D1',load:'BOX',carrier:'SYNTH',future:true,start:'2040-11-04T0'+hour+':00:00Z',
@@ -44,6 +44,17 @@ test('carrier, operator, setup and repeated local clock labels in all five catal
         assert.match(html,/GMT-5/);
       }
     }
+    const floor=render(FloorDisplay,{snapshot:{zone:board.zone,day:board.day,asOf:'2040-11-04T06:00:00Z',
+      hasPlan:true,doors:['D1','D2'],appointments:board.appointments.map((row,index)=>({
+        door:row.door,load:row.load,start:row.start,end:row.end,window:index?'reserved':'elapsed',
+      }))}});
+    assert.ok(floor.replaceAll("&#x27;","'").includes(copy.floorTitle));
+    assert.ok(floor.includes(copy.floor_reserved)&&floor.includes(copy.floor_elapsed));
+    assert.ok(floor.includes(copy.floorHint)&&floor.includes(copy.floorMetricsUnavailable));
+    assert.doesNotMatch(floor,/SYNTH|<button|<input|<select|logistics\.|undefined|NaN/);
+    const empty=render(FloorDisplay,{snapshot:{zone:null,day:board.day,asOf:'2040-11-04T06:00:00Z',
+      hasPlan:false,doors:[],appointments:[]}});
+    assert.ok(empty.includes(copy.closed)&&empty.includes(copy.floorEmpty));
     const editor=render(Editor,{board});
     assert.ok(editor.includes(copy.publish));
     assert.doesNotMatch(editor,/logistics\.|undefined|NaN/);

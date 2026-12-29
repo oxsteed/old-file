@@ -95,6 +95,42 @@ function board(pool,actor,id,v) {
   return read(pool,async db=>(await db.query('SELECT dock_board($1,$2,$3,$4,$5) AS data',
     [...args(actor),uuid(id),day(v.day)])).rows[0].data);
 }
+// Floor visibility is not an arrival/occupancy sensor. The status describes
+// a reserved time window relative to the database clock, not physical custody.
+function floorSnapshot(board, observedAt) {
+  const at=new Date(observedAt);
+  if (!board || observedAt==null || !Number.isFinite(at.getTime()) || !Array.isArray(board.doors) ||
+    !board.doors.every(door=>typeof door==='string') || !Array.isArray(board.appointments))
+    fail('floor_unavailable',503);
+  const appointments=board.appointments.map(row=>{
+    if (!row) fail('floor_unavailable',503);
+    const start=new Date(row.start),end=new Date(row.end);
+    if (typeof row.start!=='string' || typeof row.end!=='string' ||
+      !Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || end<=start ||
+      typeof row.door!=='string' || typeof row.load!=='string') fail('floor_unavailable',503);
+    return {door:row.door,load:row.load,start:start.toISOString(),end:end.toISOString(),
+      window:at<start?'upcoming':at<end?'reserved':'elapsed'};
+  });
+  return {id:board.id,day:board.day,zone:board.zone,asOf:at.toISOString(),hasPlan:!!board.planId,
+    doors:[...new Set([...board.doors,...appointments.map(row=>row.door)])].sort(),appointments};
+}
+function floor(pool,actor,id,v) {
+  shape(v,[]);
+  if (actor.mode!=='operator') fail('permission',403);
+  const params=[...args(actor),uuid(id)];
+  return read(pool,async db=>{
+    // Existing restricted routines and a single repeatable-read transaction:
+    // resolve exactly this grant and sample today's local date on the server.
+    // No direct table privilege or production schema change is introduced.
+    const {rows}=await db.query(`WITH sampled AS MATERIALIZED (SELECT clock_timestamp() AS observed_at),
+      scope AS MATERIALIZED (SELECT id,zone FROM dock_list($1,$2,$3) WHERE id=$4)
+      SELECT sampled.observed_at,
+        dock_board($1,$2,$3,$4,(sampled.observed_at AT TIME ZONE coalesce(scope.zone,'UTC'))::date) AS data
+      FROM sampled CROSS JOIN scope`,params);
+    if (rows.length!==1) throw Object.assign(Error('unavailable scope'),{constraint:'dock_denied',code:'23514'});
+    return floorSnapshot(rows[0].data,rows[0].observed_at);
+  });
+}
 function slots(pool,actor,id,v) {
   shape(v,['day','load','appointmentId','windowId']);
   const params=[...args(actor),uuid(id),day(v.day),code(v.load),optional(v.appointmentId),optional(v.windowId)];
@@ -111,4 +147,4 @@ function execute(pool,actor,id,v) {
   },'dock_schedule');
 }
 
-module.exports={listGrants,board,slots,execute,command};
+module.exports={listGrants,board,floor,slots,execute,command,floorSnapshot};
