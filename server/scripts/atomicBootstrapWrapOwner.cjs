@@ -152,27 +152,35 @@ function readPrivate(file){
  }finally{if(fd!==undefined)fs.closeSync(fd);}
 }
 function syncDir(dir){const fd=fs.openSync(dir,fs.constants.O_RDONLY|fs.constants.O_DIRECTORY);try{fs.fsyncSync(fd);}finally{fs.closeSync(fd);}}
-function atomicReplace({file,expected,replacement}){
- // Requires external maintenance/writer exclusion. Cooperative lock prevents
- // overlapping invocations of THIS tool, not arbitrary Docker or editor writes.
+function directoryIdentity(file){
  if(typeof file!=='string'||!path.isAbsolute(file)||path.normalize(file)!==file)refuse('path');
  const dir=path.dirname(file);
  if(fs.realpathSync(dir)!==dir)refuse('path');
- const ds=fs.statSync(dir);
- if(ds.uid!==process.getuid()||(ds.mode&0o022)!==0)refuse('directory_permissions');
+ const stat=fs.statSync(dir);
+ if(!stat.isDirectory()||stat.uid!==process.getuid()||(stat.mode&0o022)!==0)refuse('directory_permissions');
+ return {dir,stat};
+}
+function sameDirectory(file,identity){
+ const actual=directoryIdentity(file);
+ if(actual.stat.dev!==identity.stat.dev||actual.stat.ino!==identity.stat.ino)refuse('directory_changed');
+}
+function atomicReplace({file,expected,replacement}){
+ // Requires external maintenance/writer exclusion. Cooperative lock prevents
+ // overlapping invocations of THIS tool, not arbitrary Docker or editor writes.
+ const identity=directoryIdentity(file),{dir}=identity;
  const lock=file+'.owner-wrap-lock';
  let locked=false,temp,created=false,fd,renamed=false,complete=false,before,again,after;
  try{
   fs.mkdirSync(lock,{mode:0o700});locked=true;syncDir(dir);
-  before=readPrivate(file);
+  sameDirectory(file,identity);before=readPrivate(file);
   if(!same(before.bytes,expected))refuse('snapshot');
   temp=path.join(dir,'.owner-wrap-'+crypto.randomBytes(16).toString('hex'));
   fd=fs.openSync(temp,fs.constants.O_WRONLY|fs.constants.O_CREAT|fs.constants.O_EXCL|fs.constants.O_NOFOLLOW,0o600);created=true;
   fs.fchmodSync(fd,0o600);fs.writeFileSync(fd,replacement);fs.fsyncSync(fd);fs.closeSync(fd);fd=undefined;
   again=readPrivate(file);
   if(again.stat.dev!==before.stat.dev||again.stat.ino!==before.stat.ino||!same(again.bytes,expected))refuse('file_changed');
-  fs.renameSync(temp,file);renamed=true;temp=undefined;syncDir(dir);
-  after=readPrivate(file);
+  sameDirectory(file,identity);fs.renameSync(temp,file);renamed=true;temp=undefined;sameDirectory(file,identity);syncDir(dir);
+  after=readPrivate(file);sameDirectory(file,identity);
   if(!same(after.bytes,replacement))refuse('post_write_uncertain');
   complete=true;
  }catch(e){
@@ -208,4 +216,86 @@ function verifyOwnerRecovery({packageBytes,adapter,id,file}){
   }finally{current?.bytes.fill(0);}
  }));
 }
-module.exports={prepareOwnerRecovery,applyOwnerRecovery,verifyOwnerRecovery};
+// The owner-side package remains local. Remote transport sees only a
+// transient bounded frame, never the owner identity or encrypted package.
+const FRAME_MAGIC=Buffer.from('OXSTEED-WRAP-PRIVATE-CAS-v1\0');
+const HEADER=FRAME_MAGIC.length+1+32+8;
+const OPERATIONS={install:1,rollback:2,verify:3};
+const OP_BY_CODE={1:'install',2:'rollback',3:'verify'};
+const REMOTE_FRAME_MAX=HEADER+2*MAX;
+function buildFrame(operation,nonce,old,next){
+ const header=Buffer.alloc(HEADER);
+ FRAME_MAGIC.copy(header);header[FRAME_MAGIC.length]=OPERATIONS[operation];nonce.copy(header,FRAME_MAGIC.length+1);
+ header.writeUInt32BE(old.length,HEADER-8);header.writeUInt32BE(next.length,HEADER-4);
+ return Buffer.concat([header,old,next]);
+}
+function decodeFrame(frame){
+ if(!Buffer.isBuffer(frame)||frame.length<HEADER||frame.length>REMOTE_FRAME_MAX||!same(frame.subarray(0,FRAME_MAGIC.length),FRAME_MAGIC))refuse('remote_frame');
+ const operation=OP_BY_CODE[frame[FRAME_MAGIC.length]],a=frame.readUInt32BE(HEADER-8),b=frame.readUInt32BE(HEADER-4);
+ if(!operation||!a||!b||a>MAX||b>MAX||frame.length!==HEADER+a+b)refuse('remote_frame');
+ const challenge=frame.subarray(FRAME_MAGIC.length+1,FRAME_MAGIC.length+33).toString('hex');
+ return {operation,challenge,old:frame.subarray(HEADER,HEADER+a),next:frame.subarray(HEADER+a)};
+}
+function lockPresent(file){
+ try{fs.lstatSync(file+'.owner-wrap-lock');return true;}catch(e){if(e?.code==='ENOENT')return false;refuse('lock_unavailable');}
+}
+function remoteClassification(file,old,next){
+ const identity=directoryIdentity(file);let current;
+ try{
+  current=readPrivate(file);sameDirectory(file,identity);
+  const state=same(current.bytes,old)?'source':same(current.bytes,next)?'candidate':'divergent';
+  return {state,cooperativeLockPresent:lockPresent(file)};
+ }finally{current?.bytes.fill(0);}
+}
+// Private remote primitive is root-owned code, exposed only to the trusted
+// fixed-path CLI, plus synthetic tests. It independently validates the pair;
+// caller authentication/external maintenance cannot be inferred from bytes.
+function runRemoteFrame({frame,file}){
+ return safe(()=>{
+  const {operation,challenge,old,next}=decodeFrame(frame);
+  verifyItems([{old,next}]);
+  if(operation!=='verify')atomicReplace({file,expected:operation==='install'?old:next,replacement:operation==='install'?next:old});
+  const observed=remoteClassification(file,old,next);
+  if(operation!=='verify'&&(observed.cooperativeLockPresent||observed.state!==(operation==='install'?'candidate':'source')))refuse('post_write_uncertain');
+  return Object.freeze({version:1,operation,challenge,...observed});
+ });
+}
+function ownerInvoke(operation,item,callback){
+ if(typeof callback!=='function')refuse('input');
+ let frame;
+ const nonce=crypto.randomBytes(32),challenge=nonce.toString('hex');
+ try{
+  frame=buildFrame(operation,nonce,item.old,item.next);
+  // Callback is explicitly trusted, synchronous, privately transports frame
+  // on stdin, returns only parsed metadata from its authenticated channel.
+  let result;try{result=callback(frame);}catch{refuse('remote_uncertain');}
+  if(!result||typeof result!=='object'||Array.isArray(result)||
+   Object.keys(result).sort().join(',')!=='challenge,cooperativeLockPresent,operation,state,version'||
+   result.version!==1||result.operation!==operation||result.challenge!==challenge||
+   !['source','candidate','divergent'].includes(result.state)||typeof result.cooperativeLockPresent!=='boolean')refuse('remote_uncertain');
+  return {state:result.state,cooperativeLockPresent:result.cooperativeLockPresent};
+ }finally{nonce.fill(0);frame?.fill(0);}
+}
+function verifyOwnerRemoteRecovery({packageBytes,adapter,id,invokeVerify}){
+ return safe(()=>withPackage(packageBytes,adapter,items=>{
+  verifyItems(items);const item=items.find(x=>x.id===id);if(!item)refuse('input');
+  const observed=ownerInvoke('verify',item,invokeVerify);
+  return Object.freeze({ok:observed.state!=='divergent'&&!observed.cooperativeLockPresent,...observed,activationChanged:false});
+ }));
+}
+function applyOwnerRemoteRecovery({packageBytes,adapter,id,direction,invokeApply,invokeVerify}){
+ return safe(()=>withPackage(packageBytes,adapter,items=>{
+  verifyItems(items);if(!['install','rollback'].includes(direction))refuse('direction');
+  const item=items.find(x=>x.id===id);if(!item||typeof invokeApply!=='function'||typeof invokeVerify!=='function'||invokeApply===invokeVerify)refuse('input');
+  const target=direction==='install'?'candidate':'source';
+  const receipt=ownerInvoke(direction,item,invokeApply);
+  if(receipt.state!==target||receipt.cooperativeLockPresent)refuse('remote_uncertain');
+  // Independently issued compare command with a fresh challenge. If receipt
+  // is lost or either comparison fails, never retry/reopen/auto-rollback.
+  const readback=ownerInvoke('verify',item,invokeVerify);
+  if(readback.state!==target||readback.cooperativeLockPresent)refuse('remote_uncertain');
+  return Object.freeze({ok:true,direction,state:target,remoteFileVerified:true,activationChanged:false});
+ }));
+}
+module.exports={prepareOwnerRecovery,applyOwnerRecovery,verifyOwnerRecovery,applyOwnerRemoteRecovery,verifyOwnerRemoteRecovery,
+ runRemoteFrame,REMOTE_FRAME_MAX};

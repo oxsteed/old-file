@@ -123,3 +123,74 @@ No actual production secret, identity, file, network, provider or database is
 accessed. Successful tests do not prove live operator permissions, recipient
 custody, non-cooperating writer exclusion, runtime convergence or entire contact
 sweep.
+
+## Owner-local age identity and private remote bridge
+
+The age identity (and existing owner recovery package) stays **on the Mac**.
+Do not upload, copy, mount, forward, or decrypt the age identity on the Google
+Cloud VM. The only authoritative config is the cloud root-owned
+`/var/lib/oxsteed-prod-591/app.env`. The narrow source peer
+`server/scripts/atomicBootstrapWrapRemote.cjs` has no age invocation or
+identity input; its executable main requires uid and euid 0, no arguments, and
+that exact fixed target. Install only an independently reviewed, pinned,
+root-owned copy of the peer and its trusted source dependencies; do not use a
+user-writable checkout as root, general-purpose sudo wrapper, or remote shell
+that interpolates secrets. The source does not install itself.
+
+Owner side:
+
+* `verifyOwnerRemoteRecovery({packageBytes,adapter,id:'cloud',invokeVerify})`
+  authenticates the package locally and re-proves old/new continuity. It
+  privately passes a bounded binary frame to the explicit trusted callback,
+  obtains a fresh challenge-bound classification receipt, returns only
+  source/candidate/divergent and cooperative-lock status. No remote write.
+* `applyOwnerRemoteRecovery({packageBytes,adapter,id:'cloud',direction:'install',invokeApply,invokeVerify})`
+  authenticates and independently verifies the full package locally; the
+  callbacks must be distinct, independently invoke the fixed remote command.
+  The first receives a bounded length-framed buffer containing old/new config
+  bytes + operation + random challenge. The remote peer has no package or
+  identity and revalidates old/new continuity and unchanged unrelated bytes.
+  It compares the exact expected file contents (old for install, new for
+  rollback), requires canonical owner directory and stable directory
+  device/inode, then applies the same fsync/rename/mode600/lock primitive.
+  Only a challenge-bound metadata receipt is returned. The second callback
+  receives a freshly challenged read-only verification frame; it independently
+  runs the fixed peer, reopens the exact remote file and compares bytes in
+  private memory, not by returning a file or digest to the Mac. Both receipts
+  must match intended state and no cooperative lock. No returned raw config.
+* Each callback is synchronous, sends the provided buffer directly to the
+  authenticated fixed peer **stdin** using the already approved private IAP/SSH
+  channel; use no PTY, shell expansion, secret command args, file staging,
+  tee/logging, history, persistent stdin capture, or debug tracing. The remote
+  program reads bounded input through EOF before any action, rejects truncated,
+  trailing or invalid frames, and never prints raw errors. Check exact peer
+  process exit code 0, one bounded JSON line and no stderr or unrelated output,
+  before returning the parsed receipt. Enforce finite timeout and abort on
+  transport ambiguity; never treat challenge echo as cryptographic proof of
+  remote identity. Authentication depends on a pinned host identity and
+  trusted root-owned command. A malicious callback, compromised host, or
+  dishonest sink is outside this source proof.
+* The callback receives the exact old/candidate bytes in a private buffer
+  (needed for remote byte equality), never age identity, age ciphertext package
+  or unwrapped per-purpose DEK output. Wiping is best effort after callback.
+  No raw bytes should be serialized to JSON or retained. The bridge does not
+  implement or install an SSH adapter, credential retrieval, protected runbook,
+  worker drain, or route maintenance itself.
+
+A lost apply receipt, bad challenge, failed independent compare, sticky lock
+or interrupted transport is **uncertain**: keep durable external maintenance
+and ordinary release inhibition in place, do not automatically retry, rollback
+or reopen. A successful atomic update may remove its cooperative lock before
+a transport acknowledgment is lost; the separate external fence must remain.
+Perform explicit fresh read-only classification from the locally authenticated
+package, investigate any divergent or locked state, and only then make a
+separately approved recovery decision. Rollback is an explicit inverse only
+from exact candidate state, with the same external maintenance. Actual
+production writer exclusion, root permission boundaries, encrypted custody,
+runtime convergence and release history remain outside these synthetic tests.
+
+The bridge's separate-process test uses actual disposable age encryption
+and decryption on the owner side, then a separate local peer process with an
+empty environment and only stdin; synthetic file paths are accessible solely
+through the imported test harness, not executable peer CLI arguments. Test:
+`node --test server/scripts/atomic-bootstrap-wrap-private-bridge.test.cjs server/scripts/atomic-bootstrap-wrap-owner.test.cjs server/scripts/offline-snapshot-key-continuity.test.cjs server/scripts/bootstrap-keyring-continuity.test.cjs`.
