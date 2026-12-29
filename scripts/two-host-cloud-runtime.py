@@ -70,9 +70,27 @@ def container_matches(name,release,role,build=None):
         raise ValueError("container release or runtime role mismatch")
     if build is not None and obj["Image"]!=build["imageId"]:raise ValueError("container image mismatch")
     return obj
+def runtime_policy(base):
+    # This initial deployment lane is valid only while explicit WMS/contact
+    # activation remains deferred. Do not silently disable an activated feature
+    # or activate a staged encryption flag from a changed root environment.
+    file=ROOT/"app.env"
+    if file.is_symlink() or file.stat().st_uid!=0 or file.stat().st_mode&0o077:return False
+    values={}
+    for line in file.read_text().splitlines():
+        k,sep,val=line.partition("=")
+        if not sep or k in values:return False
+        values[k]=val
+    if values.get("WMS_RUNTIME_ENABLED")!="false" or values.get("OXSTEED_USERS_CONTACT_ENCRYPTED_READS","false") not in ("false",""):return False
+    web,worker=names(base["sha"])
+    for n,role in ((web,"web"),(worker,"combined")):
+        obj=container_matches(n,base,role)
+        current=dict(e.split("=",1) for e in obj["Config"]["Env"] if "=" in e)
+        if current.get("OXSTEED_USERS_CONTACT_ENCRYPTED_READS","false") not in ("false",""):return False
+    return True
 def stage(base,b):
     oldweb,oldworker=names(base["sha"]);web,worker=names(b["sha"])
-    if not sole(base) or not ready(oldweb,base,"delegated"):raise ValueError("previous release not healthy")
+    if not runtime_policy(base) or not sole(base) or not ready(oldweb,base,"delegated"):raise ValueError("previous release not healthy")
     if exists(web) or exists(worker):raise ValueError("candidate names already exist")
     verify_image(b)
     src=ROOT/"app.env"
@@ -164,6 +182,7 @@ def main():
     if os.geteuid()!=0 or len(sys.argv)!=4:raise ValueError("root exact operation required")
     op=sys.argv[1];base=check_identity(json.loads(sys.argv[2]));b=check_identity(json.loads(sys.argv[3]))
     if op=="sole":return {"ok":sole(base)}
+    if op=="policy":return {"ok":runtime_policy(base)}
     if base["sha"]==b["sha"] or base["schema"]!=b["schema"]:raise ValueError("not ordinary release")
     if op=="stage":stage(base,b)
     elif op=="standby":return {"ok":verify_standby(base,b)}

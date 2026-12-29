@@ -13,7 +13,7 @@ The new controller is a locally installed, pinned control-plane bundle, not a sc
 
 ## Release gate
 
-Automatic promotion is deliberately conservative. Ordinary client/docs/release-helper-only changes can progress after exact CI and unchanged migration catalog. Server runtime, dependencies, workflows, Dockerfile, or other compatibility-sensitive changes need independent review of the exact base release, commit tree and paths using the protected local compatibility record. A candidate may not declare itself safe. Any historical migration edit is blocked; new SQL requires a separate exact reviewed additive-schema bridge and tested rollback. No automatic destructive migration or production encryption activation.
+Automatic promotion is deliberately conservative. Ordinary client/docs/release-helper-only changes can progress after exact CI and unchanged migration catalog. Server runtime, dependencies, workflows, Dockerfile, or other compatibility-sensitive changes need independent review of the exact base release, commit tree and paths using the protected local compatibility record. A candidate may not declare itself safe. Any historical migration edit is blocked; new SQL requires a separate exact reviewed additive-schema bridge and tested rollback. No automatic destructive migration or production encryption activation. The initial WMS/contact-read-disabled runtime policy is pinned: if either was activated separately, the controller stops before building rather than disabling that feature or activating it implicitly; update the trusted policy after verified activation.
 
 ## Recovery
 

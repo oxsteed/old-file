@@ -74,7 +74,7 @@ function opsFor({repo,approvalFile}){
   liveReadiness:read,
   rollingCompatibility:p=>{
    const raw=run('git',['-C',repo,'diff','--name-only','--no-renames','-z',p.base.sha,p.sha]);
-   return approvedCompatibility(p,raw.split('\0').filter(Boolean),approvalFile);
+   return approvedCompatibility(p,raw.split('\0').filter(Boolean),approvalFile)&&cloudRuntime('policy',p.base,p.base).ok===true;
   },
   buildVerifiedImage:p=>result(run('python3',[path.join(ROOT,'two-host-build-adapter.py'),p.sha,p.tree,repo],{timeout:3000000})),
   schemaPreflight:(b,base)=>{const r=result(run('python3',[path.join(ROOT,'two-host-schema-preflight.py'),b.sha,b.imageId,String(base.schema)],{timeout:120000}));return r.ok===true&&r.appliedMigrations===base.schema;},

@@ -44,6 +44,7 @@ def rewrite_env(raw,b):
         k,sep,value=line.partition("=")
         if not sep or not re.fullmatch(r"[A-Za-z_][A-Za-z_0-9]*",k) or k in v or "\r" in value or "\0" in value:raise ValueError("invalid env payload")
         v[k]=value
+    if v.get("WMS_RUNTIME_ENABLED")!="false" or v.get("OXSTEED_USERS_CONTACT_ENCRYPTED_READS","false") not in ("false",""):raise ValueError("activation policy changed; independent release review required")
     main=url.urlsplit(v["DATABASE_URL"])
     for k,role in (("WMS_OPERATOR_DATABASE_URL","oxsteed_wms_operator"),("WMS_CLIENT_DATABASE_URL","oxsteed_wms_client")):
         d=url.urlsplit(v[k])
