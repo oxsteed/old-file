@@ -10,17 +10,17 @@
   ],
   "summary": {
    "tables": 1794,
-   "columns": 21555,
+   "columns": 21556,
    "jsonbColumns": 554,
    "byClass": {
-    "O1": 15512,
+    "O1": 15510,
     "S1": 342,
-    "S3": 4513,
-    "S2": 1188
+    "S3": 4511,
+    "S2": 1193
    },
    "byProtection": {
-    "plaintext-justified": 15515,
-    "encrypted": 144,
+    "plaintext-justified": 15511,
+    "encrypted": 149,
     "plaintext-debt": 5613,
     "hashed": 280,
     "never-stored": 3
@@ -29493,7 +29493,7 @@
    "action": [
     "O1",
     "plaintext-justified",
-    "Closed access action enum (chart_open, visit_history_read)."
+    "Fixed operational audit action labels, including distinct chart identity/clinical/history, lab result, prescription and reminder reads; no clinical content."
    ],
    "actor_role": [
     "O1",
@@ -29889,20 +29889,20 @@
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
    ],
-   "result_flag": [
-    "O1",
-    "plaintext-justified",
-    "Closed lab result flag enum, check-constrained (normal, high, low, critical, positive, negative)."
+   "result_flag_encrypted": [
+    "S2",
+    "encrypted",
+    "v2 envelope (identity): validated closed clinical flag including positive/negative; authenticated to exact lab order ID and column, no plaintext copy."
    ],
    "result_notes_encrypted": [
     "S2",
     "encrypted",
     "v2 envelope (purpose identity): free-text result interpretation notes JSON; no plaintext copy exists."
    ],
-   "result_value": [
-    "S3",
-    "plaintext-justified",
-    "Structured lab result value (short coded or numeric result, for example Positive or 13.2) recorded by lab staff for care; retained plaintext by design like vitals so results can be listed, filtered, and printed without a decrypt pass. Named S3 personal."
+   "result_value_encrypted": [
+    "S2",
+    "encrypted",
+    "v2 envelope (identity): clinical value including coded or numeric result; authenticated to exact lab order ID and column, no plaintext copy."
    ],
    "resulted_at": [
     "O1",
@@ -29961,25 +29961,30 @@
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
    ],
-   "previous_flag": [
-    "O1",
-    "plaintext-justified",
-    "Superseded closed lab result flag enum, copied from clinic_lab_orders.result_flag at correction time."
+   "previous_flag_encrypted": [
+    "S2",
+    "encrypted",
+    "v2 envelope (identity): superseded clinical flag, re-encrypted to this amendment ID and column with parent and revision authenticated in payload, no plaintext copy."
    ],
    "previous_notes_encrypted": [
     "S2",
     "encrypted",
-    "v2 envelope (purpose identity): superseded result interpretation notes JSON, copied verbatim from clinic_lab_orders.result_notes_encrypted; no plaintext copy exists."
+    "v2 envelope (identity): superseded interpretation notes re-encrypted to this amendment ID/table/column with parent and revision authenticated in payload, never copied from the order envelope."
    ],
-   "previous_value": [
-    "S3",
-    "plaintext-justified",
-    "Superseded structured lab result value, copied from clinic_lab_orders.result_value at correction time; retained plaintext by the same design as the live value. Named S3 personal."
+   "previous_value_encrypted": [
+    "S2",
+    "encrypted",
+    "v2 envelope (identity): superseded result value, re-encrypted to this amendment ID and column with parent and revision authenticated in payload, no plaintext copy."
    ],
-   "reason": [
+   "reason_encrypted": [
+    "S2",
+    "encrypted",
+    "v2 envelope (identity): staff-entered correction reason may contain clinical information; authenticated to this amendment ID and column with parent and revision authenticated in payload, no plaintext copy."
+   ],
+   "revision": [
     "O1",
     "plaintext-justified",
-    "Staff-entered reason for correcting a lab result (for example transcription error); operational audit text about the correction."
+    "Monotonic correction sequence scoped to the lab order; operational chronology only, no clinical content."
    ]
   },
   "public.clinic_lab_tests": {

@@ -24,11 +24,11 @@ const {
 // Who works the bench: the lab role, plus nurse and clinician cover
 // in a small clinic, under owner/admin.
 const LAB_ROLES = Object.freeze(['owner', 'admin', 'lab', 'nurse', 'clinician']);
-// Who may read results (second review finding 7): the bench, the
-// clinical team, and the front desk that hands results to patients.
-// Cashier and pharmacist have no path to lab values.
+// Lab result content is clinical. Front desk may coordinate appointment
+// and collection but does not receive patient results, medication or PHI
+// on a shared chart/login. Cashier and pharmacist also cannot read these.
 const LAB_READ_ROLES = Object.freeze(
-  ['owner', 'admin', 'lab', 'clinician', 'nurse', 'receptionist']);
+  ['owner', 'admin', 'lab', 'clinician', 'nurse']);
 const RESULT_FLAGS = Object.freeze(
   ['normal', 'high', 'low', 'critical', 'positive', 'negative']);
 
@@ -328,11 +328,19 @@ async function orderLab(clinicId, actorUserId, visitId, input) {
 
 }
 
-async function listOrderSnapshot(sql, values) {
+async function listOrderSnapshot(clinicId, actorUserId, sql, values) {
   const client = await db.connect();
   try {
-    await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+    await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
+    const { rows: staff } = await client.query(
+      `SELECT role FROM clinic_staff WHERE clinic_id=$1 AND user_id=$2 AND is_active=TRUE FOR SHARE`,
+      [clinicId,actorUserId]);
+    if (!staff[0] || !LAB_READ_ROLES.includes(staff[0].role)) throw new ClinicError(403,'Your clinic role cannot do this');
     const { rows } = await client.query(sql, values);
+    for (const patientId of [...new Set(rows.map(r=>r.patient_id))].sort()) {
+      await client.query(`INSERT INTO clinic_access_log(clinic_id,patient_id,actor_user_id,actor_role,action)
+        VALUES($1,$2,$3,$4,'lab_result_read')`,[clinicId,patientId,actorUserId,staff[0].role]);
+    }
     const views = await attachAmendments(rows.map(labOrderView), client);
     await client.query('COMMIT');
     return views;
@@ -345,14 +353,14 @@ async function listVisitLabOrders(clinicId, actorUserId, visitId) {
   assertUuid(clinicId, 'clinicId');
   assertUuid(visitId, 'visitId');
   await requireMembership(clinicId, actorUserId, LAB_READ_ROLES);
-  return listOrderSnapshot(`${ORDER_SELECT}
+  return listOrderSnapshot(clinicId,actorUserId,`${ORDER_SELECT}
       WHERE o.clinic_id = $1 AND o.visit_id = $2 AND o.deleted_at IS NULL
       ORDER BY o.created_at ASC`, [clinicId, visitId]);
 }
 async function listLabWorklist(clinicId, actorUserId) {
   assertUuid(clinicId, 'clinicId');
   await requireMembership(clinicId, actorUserId, LAB_READ_ROLES);
-  return listOrderSnapshot(`${ORDER_SELECT}
+  return listOrderSnapshot(clinicId,actorUserId,`${ORDER_SELECT}
       WHERE o.clinic_id = $1 AND o.deleted_at IS NULL
         AND o.status IN ('ordered', 'sample_collected')
       ORDER BY (o.status = 'sample_collected') DESC, o.created_at ASC`, [clinicId]);

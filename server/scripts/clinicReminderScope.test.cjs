@@ -24,8 +24,8 @@ test('actual clinic reminder service on isolated native PostgreSQL',async t=>{
     }
   });
   run('initdb',['--no-sync','-E','UTF8','--locale=C','-D',data,'-A','trust','-U','synthetic']);
-  run('pg_ctl',['-D',data,'-o',`-k ${root} -c listen_addresses='' -c shared_buffers=16MB -c jit=off`,'-l',path.join(root,'pg.log'),'-w','start']);
-  started=true;
+  try {run('pg_ctl',['-D',data,'-o',`-k ${root} -c listen_addresses='' -c shared_buffers=16MB -c jit=off`,'-l',path.join(root,'pg.log'),'-w','start']);
+  started=true;}catch(e){throw new Error(fs.readFileSync(path.join(root,'pg.log'),'utf8'));}
   // Synthetic only. Actual encryption helper and AAD are exercised; no
   // production keyring, data, DB config or external provider is loaded.
   process.env.NODE_ENV='test';

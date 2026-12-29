@@ -51,7 +51,7 @@ describe('booking links (D-2860)', () => {
     expect(registry.header.summary.byProtection.hashed).toBe(280); // +1 exact background candidate HMAC +1 immutable resume source fingerprint +1 staged login IP HMAC and +1 session device HMAC, +2 clinic phone blind indexes, +2 WMS operation fingerprint and integration body digest (default, landed during the clinic rebase)
     expect(registry.tables['public.wms_operations'].fingerprint.slice(0,2)).toEqual(['S1','hashed']);
     expect(registry.tables['public.wms_integration_documents'].body_digest.slice(0,2)).toEqual(['S1','hashed']);
-    expect(registry.header.summary.byProtection.encrypted).toBe(144); // +89 combined staged ciphertext columns, +8 clinic envelope columns
+    expect(registry.header.summary.byProtection.encrypted).toBe(149); // +89 combined staged ciphertext columns, +13 clinic envelope columns
   });
 
   test('migration widens, adds delivery/contact storage, backfills nothing', () => {

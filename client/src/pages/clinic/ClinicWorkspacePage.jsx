@@ -417,11 +417,11 @@ export default function ClinicWorkspacePage() {
   }, [clinic, tab, clinicId]);
 
   useEffect(() => {
-    if (!activeVisit) { setVisitRx([]); return; }
+    if (!activeVisit || !(canClinical || canPharmacy)) { setVisitRx([]); return; }
     listVisitPrescriptions(clinicId, activeVisit.id)
       .then((rows) => setVisitRx(rows || []))
       .catch(() => setVisitRx([]));
-  }, [clinicId, activeVisit]);
+  }, [clinicId, activeVisit, canClinical, canPharmacy]);
 
   const submitMedication = async (event) => {
     event.preventDefault();
@@ -808,11 +808,11 @@ export default function ClinicWorkspacePage() {
   }, [clinic, tab, clinicId]);
 
   useEffect(() => {
-    if (!activeVisit) { setVisitLabOrders([]); return; }
+    if (!activeVisit || !canLab) { setVisitLabOrders([]); return; }
     listVisitLabOrders(clinicId, activeVisit.id)
       .then((rows) => setVisitLabOrders(rows || []))
       .catch(() => setVisitLabOrders([]));
-  }, [clinicId, activeVisit]);
+  }, [clinicId, activeVisit, canLab]);
 
   const submitLabTest = async (event) => {
     event.preventDefault();
@@ -2158,14 +2158,14 @@ export default function ClinicWorkspacePage() {
                             {t(`clinic.statuses.${activeVisit.status}`)}
                           </span>
                         </p>
-                        {encounter ? (
+                        {canClinical && encounter ? (
                           <div className="clinic-form__actions">
                             <button type="button" className="clinic-btn" onClick={() => printChartSheet('summary')}>
                               {t('clinic.chart.printVisitSummary')}
                             </button>
                           </div>
                         ) : null}
-                        {encounter ? (
+                        {canClinical && encounter ? (
                           <div className="clinic-form">
                             <fieldset className="clinic-vitals">
                               <legend>{t('clinic.vitals.title')}</legend>
@@ -2237,7 +2237,7 @@ export default function ClinicWorkspacePage() {
                             ) : null}
                           </div>
                         ) : null}
-                        <div className="clinic-panel">
+                        {(canClinical || canPharmacy) ? <div className="clinic-panel">
                           <h3>{t('clinic.chart.prescriptions')}</h3>
                           {visitRx.length === 0 ? (
                             <p className="clinic-empty">{t('clinic.chart.prescriptionsEmpty')}</p>
@@ -2316,12 +2316,12 @@ export default function ClinicWorkspacePage() {
                               </div>
                             </form>
                           ) : null}
-                        </div>
+                        </div> : null}
                       </>
                     )}
                   </div>
                 </div>
-                        {activeVisit ? (
+                        {activeVisit && canLab ? (
                         <div className="clinic-panel">
                           <h3>{t('clinic.chart.labOrders')}</h3>
                           {visitLabOrders.length === 0 ? (

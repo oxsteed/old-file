@@ -165,6 +165,10 @@ describe('transitionVisit', () => {
       if (sql.includes('FROM clinic_visits')) return { rows: [visitRow('waiting')] };
       return { rows: [] };
     });
+    mockClientQuery.mockImplementation(async (sql)=>{
+      if(sql.includes('FROM clinic_patients')) return {rows:[{id:visitRow('waiting').patient_id}]};
+      return mockQuery(sql);
+    });
     await expect(clinic.transitionVisit(CLINIC_ID, USER_ID, '33333333-3333-4333-8333-333333333333', 'completed'))
       .rejects.toMatchObject({ status: 409 });
   });
@@ -188,6 +192,10 @@ describe('transitionVisit', () => {
         return { rows: [{ ...visitRow('in_consultation'), clinician_user_id: params[4] }] };
       }
       return { rows: [] };
+    });
+    mockClientQuery.mockImplementation(async (sql,params)=>{
+      if(sql.includes('FROM clinic_patients')) return {rows:[{id:visitRow('waiting').patient_id}]};
+      return mockQuery(sql,params);
     });
     const started = await clinic.transitionVisit(
       CLINIC_ID, USER_ID, '33333333-3333-4333-8333-333333333333', 'in_consultation');

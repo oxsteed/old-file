@@ -3,15 +3,14 @@
 // external database. No actual patient, provider or payment operation.
 const {test,before,after}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),crypto=require('node:crypto'),{execFileSync}=require('node:child_process');
 const {Pool}=require('pg');
-const bin='/opt/homebrew/opt/postgresql@16/bin';
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'clinic-billing-synthetic-'));
 const pgdir=path.join(dir,'pg'),sock=path.join(dir,'sock'),port=54329;
 let pool,billing,pharmacy,started=false;
-const run=(name,args)=>execFileSync(path.join(bin,name),args,{stdio:'pipe'});
+const run=(name,args)=>execFileSync(name,args,{stdio:'pipe'});
 before(async()=>{
  fs.mkdirSync(sock,{mode:0o700});
  run('initdb',['-D',pgdir,'-A','trust','--no-locale','-U','synthetic_owner']);
- run('pg_ctl',['-D',pgdir,'-l',path.join(dir,'pg.log'),'-o',`-h '' -k ${sock} -p ${port} -c fsync=off -c max_connections=20`,'-w','start']);started=true;
+ try{run('pg_ctl',['-D',pgdir,'-l',path.join(dir,'pg.log'),'-o',`-h '' -k ${sock} -p ${port} -c fsync=off -c max_connections=20 -c shared_buffers=16MB -c jit=off`,'-w','start']);started=true;}catch(e){throw new Error(fs.readFileSync(path.join(dir,'pg.log'),'utf8'));}
  pool=new Pool({host:sock,port,user:'synthetic_owner',database:'postgres',max:10,connectionTimeoutMillis:3000,statement_timeout:5000});
  await pool.query('CREATE TABLE users(id UUID PRIMARY KEY DEFAULT gen_random_uuid())');
  const migrationDir=path.resolve(__dirname,'../migrations');
@@ -151,8 +150,10 @@ test('validated deferred composite FK migration refuses wrong scope and permits 
  await assert.rejects(q(migration),{code:'23503'});
  assert.equal((await q('SELECT count(*)::int n FROM clinic_payments WHERE id=$1',[bad]))[0].n,1);
  await q('DELETE FROM clinic_payments WHERE id=$1',[bad]);await q(migration);
- const constraints=await q("SELECT convalidated,condeferrable,condeferred FROM pg_constraint WHERE conname LIKE 'clinic%scope_fk'");
- assert.equal(constraints.length>=16,true);assert.equal(constraints.every(r=>r.convalidated&&r.condeferrable&&r.condeferred),true);
+ const names=[...migration.matchAll(/ADD CONSTRAINT (clinic_\w+_scope_fk)/g)].map(m=>m[1]);
+ assert.equal(names.length,16);
+ const constraints=await q("SELECT convalidated,condeferrable,condeferred FROM pg_constraint WHERE conname=ANY($1)",[names]);
+ assert.equal(constraints.length,names.length);assert.equal(constraints.every(r=>r.convalidated&&r.condeferrable&&r.condeferred),true);
  await assert.rejects(q("INSERT INTO clinic_payments(clinic_id,invoice_id,tender,tender_amount,tender_currency,invoice_amount) VALUES($1,$2,'cash_htg',1,'HTG',1)",[y.cid,i.id]),{code:'23503'});
  await assert.rejects(q("INSERT INTO clinic_dispenses(clinic_id,prescription_id,patient_id,quantity) VALUES($1,$2,$3,1)",[x.cid,y.rx.id,x.pid]),{code:'23503'});
  const merged=(await q("INSERT INTO clinic_patients(clinic_id,patient_code,identity_encrypted) VALUES($1,'P2','synthetic-not-read') RETURNING id",[x.cid]))[0].id;

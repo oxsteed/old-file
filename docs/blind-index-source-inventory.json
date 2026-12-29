@@ -1261,6 +1261,14 @@
       "calls": {},
       "columns": []
     },
+    "scripts/clinic-billing-pharmacy-integrity-owner-native.cjs": {
+      "imports": [],
+      "env": [
+        "OXSTEED_BLIND_INDEX_KEY"
+      ],
+      "calls": {},
+      "columns": []
+    },
     "scripts/offline-snapshot-key-continuity.test.cjs": {
       "imports": [
         "contactFields"
@@ -1983,7 +1991,7 @@
       ],
       "env": [],
       "calls": {
-        "blindIndex": 4
+        "blindIndex": 5
       },
       "columns": [
         "email_blind_index",

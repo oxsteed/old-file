@@ -24,11 +24,11 @@ const {
 // Who runs the pharmacy counter: the pharmacist, a nurse, or the
 // owner/admin. Clinicians prescribe; they do not manage stock.
 const PHARMACY_ROLES = Object.freeze(['owner', 'admin', 'pharmacist', 'nurse']);
-// Who may read prescriptions (second review finding 7): the pharmacy
-// counter, the clinical team, and the front desk. Lab and cashier
-// have no path to prescription instructions.
+// Prescription identity and instructions are clinical content. The
+// pharmacy and clinical team may read them; front desk, lab and
+// cashier do not receive these payloads.
 const RX_READ_ROLES = Object.freeze(
-  ['owner', 'admin', 'pharmacist', 'clinician', 'nurse', 'receptionist']);
+  ['owner', 'admin', 'pharmacist', 'clinician', 'nurse']);
 const MEDICATION_FORMS = Object.freeze([
   'tablet', 'capsule', 'syrup', 'injection', 'cream', 'drops',
   'inhaler', 'suppository', 'other',
@@ -479,30 +479,40 @@ async function cancelPrescription(clinicId, actorUserId, prescriptionId) {
   }
 }
 
+async function readPrescriptions(clinicId,actorUserId,sql,values) {
+  const client=await db.connect();
+  try {
+    await client.query('BEGIN');
+    const {rows:staff}=await client.query(
+      `SELECT role FROM clinic_staff WHERE clinic_id=$1 AND user_id=$2 AND is_active=TRUE FOR SHARE`,
+      [clinicId,actorUserId]);
+    if(!staff[0] || !RX_READ_ROLES.includes(staff[0].role)) throw new ClinicError(403,'Your clinic role cannot do this');
+    const {rows}=await client.query(sql,values);
+    for(const patientId of [...new Set(rows.map(r=>r.patient_id))].sort()) {
+      await client.query(`INSERT INTO clinic_access_log(clinic_id,patient_id,actor_user_id,actor_role,action)
+        VALUES($1,$2,$3,$4,'prescription_read')`,[clinicId,patientId,actorUserId,staff[0].role]);
+    }
+    const result=rows.map(prescriptionView);
+    await client.query('COMMIT');
+    return result;
+  } catch(err) {await client.query('ROLLBACK');throw err;} finally {client.release();}
+}
 async function listVisitPrescriptions(clinicId, actorUserId, visitId) {
   assertUuid(clinicId, 'clinicId');
   assertUuid(visitId, 'visitId');
   await requireMembership(clinicId, actorUserId, RX_READ_ROLES);
-  const { rows } = await db.query(
-    `${PRESCRIPTION_SELECT}
+  return readPrescriptions(clinicId,actorUserId,`${PRESCRIPTION_SELECT}
       WHERE rx.clinic_id = $1 AND rx.visit_id = $2 AND rx.deleted_at IS NULL
-      ORDER BY rx.created_at ASC`,
-    [clinicId, visitId]
-  );
-  return rows.map(prescriptionView);
+        AND p.deleted_at IS NULL AND p.merged_into_patient_id IS NULL
+      ORDER BY rx.created_at ASC`,[clinicId,visitId]);
 }
-
 async function listPendingPrescriptions(clinicId, actorUserId) {
   assertUuid(clinicId, 'clinicId');
   await requireMembership(clinicId, actorUserId, RX_READ_ROLES);
-  const { rows } = await db.query(
-    `${PRESCRIPTION_SELECT}
+  return readPrescriptions(clinicId,actorUserId,`${PRESCRIPTION_SELECT}
       WHERE rx.clinic_id = $1 AND rx.deleted_at IS NULL
-        AND rx.status IN ('pending', 'partially_dispensed')
-      ORDER BY rx.created_at ASC`,
-    [clinicId]
-  );
-  return rows.map(prescriptionView);
+        AND p.deleted_at IS NULL AND p.merged_into_patient_id IS NULL
+        AND rx.status IN ('pending','partially_dispensed') ORDER BY rx.created_at ASC`,[clinicId]);
 }
 
 async function dispense(clinicId, actorUserId, input) {

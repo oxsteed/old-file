@@ -5,7 +5,7 @@ const {Pool}=require('pg');
 const socket=fs.realpathSync(process.env.CLINIC_LAB_TEST_SOCKET || '/nonexistent');
 assert.match(socket,/^\/(?:private\/)?tmp\/oxsteed-clinic-lab\.[A-Za-z0-9]{8}$/);
 const id=n=>'11111111-1111-4111-8111-'+String(n).padStart(12,'0');
-const c=id(1),foreign=id(2),owner=id(3),lab=id(4),clinician=id(5),cashier=id(6),p=id(7),p2=id(8),alienPatient=id(9),v=id(10),v2=id(11),alienVisit=id(12);
+const c=id(1),foreign=id(2),owner=id(3),lab=id(4),clinician=id(5),cashier=id(6),p=id(7),p2=id(8),alienPatient=id(9),v=id(10),v2=id(11),alienVisit=id(12),receptionist=id(13);
 const migration=name=>fs.readFileSync(path.join(__dirname,'../migrations',name),'utf8');
 const pool=new Pool({host:socket,database:'clinic_lab_fixture',user:'synthetic',statement_timeout:5000,max:6});
 const query=(sql,args)=>pool.query(sql,args);
@@ -33,13 +33,14 @@ async function init(){
  await query('CREATE TABLE clinic_invoice_lines(id uuid PRIMARY KEY DEFAULT gen_random_uuid())');
  await query(migration('20261229094000_clinic_lab.sql'));
  await query(migration('20261229120000_clinic_lab_result_amendments.sql'));
+ await query(migration('20261229103000_clinic_access_log.sql'));
  // Exact parent keys are owned by the preceding staged reminder scope
  // migration; only its two relevant parent indexes are needed here.
  await query('CREATE UNIQUE INDEX clinic_scope_patients_key ON clinic_patients(clinic_id,id); CREATE UNIQUE INDEX clinic_scope_visits_key ON clinic_visits(clinic_id,patient_id,id)');
  await query(migration('20261229124002_clinic_lab_scope.sql'));
- await query('INSERT INTO users(id) VALUES($1),($2),($3),($4)',[owner,lab,clinician,cashier]);
+ await query('INSERT INTO users(id) VALUES($1),($2),($3),($4),($5)',[owner,lab,clinician,cashier,receptionist]);
  await query("INSERT INTO clinics(id,owner_user_id,name) VALUES($1,$3,'Fixture clinic'),($2,$3,'Foreign fixture')",[c,foreign,owner]);
- await query("INSERT INTO clinic_staff(clinic_id,user_id,role) VALUES($1,$3,'owner'),($1,$4,'lab'),($1,$5,'clinician'),($1,$6,'cashier'),($2,$3,'owner')",[c,foreign,owner,lab,clinician,cashier]);
+ await query("INSERT INTO clinic_staff(clinic_id,user_id,role) VALUES($1,$3,'owner'),($1,$4,'lab'),($1,$5,'clinician'),($1,$6,'cashier'),($2,$3,'owner'),($1,$7,'receptionist')",[c,foreign,owner,lab,clinician,cashier,receptionist]);
  for(const [patient,clinic] of [[p,c],[p2,c],[alienPatient,foreign]]){
   const cipher=enc.encrypt(JSON.stringify({firstName:'Fixture',lastName:'Patient'}),{purpose:'contact',table:'clinic_patients',column:'identity_encrypted',rowId:patient});
   await query('INSERT INTO clinic_patients(id,clinic_id,patient_code,identity_encrypted) VALUES($1,$2,$3,$4)',[patient,clinic,'P-'+patient.slice(-3),cipher]);
@@ -70,6 +71,8 @@ test('clinic lab encryption, correction provenance and patient lifecycle on nati
    await assert.rejects(query("UPDATE clinic_lab_orders SET result_value_encrypted='unsafe plaintext' WHERE id=$1",[order]),{code:'23514'});
    await assert.rejects(query("UPDATE clinic_lab_orders SET result_flag_encrypted=NULL WHERE id=$1",[order]),{code:'23514'});
    await assert.rejects(service.listVisitLabOrders(c,cashier,v),{status:403});
+   await assert.rejects(service.listVisitLabOrders(c,receptionist,v),{status:403});
+   await assert.rejects(service.listLabWorklist(c,receptionist),{status:403});
    await assert.rejects(service.amendLabResult(foreign,owner,order,{resultValue:'1',resultFlag:'normal',reason:'Not authorized'}),{status:404});
   });
   await t.test('multi-step corrections retain each value, flag, notes and reason with distinct amendment row AAD',async()=>{

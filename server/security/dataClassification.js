@@ -799,7 +799,7 @@ const OVERRIDES = {
   // chart, in which role. Operational accountability data about
   // staff, not patient content.
   'public.clinic_access_log.actor_role': ['O1', 'plaintext-justified', 'The clinic role the staff member held when they opened the chart; one of the closed clinic role set.'],
-  'public.clinic_access_log.action': ['O1', 'plaintext-justified', 'Closed access action enum (chart_open, visit_history_read).'],
+  'public.clinic_access_log.action': ['O1', 'plaintext-justified', 'Fixed operational audit action labels, including distinct chart identity/clinical/history, lab result, prescription and reminder reads; no clinical content.'],
   // Clinic lab corrections have their own per-row bound envelopes.
   // The order's prior values and notes are authenticated before a
   // new amendment is appended; ciphertext is never copied across IDs.

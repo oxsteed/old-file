@@ -45,6 +45,7 @@ test('default-off clinic gate, no self-provisioning, reception profile/reminder 
     if(name==='listMyClinics')return [fixture()];
     if(name==='listPatients')return [patient()];
     if(name==='getPatient')return patient();
+    if(name==='listPatientVisits')return [{id:'synthetic-visit',visitDate:'2030-01-01',queueToken:17,status:'waiting',chiefComplaint:'PRIVATE-COMPLAINT',diagnosis:'PRIVATE-DIAGNOSIS',vitals:{pulse:777}}];
     if(name==='registerPatient')return patient();
     if(name==='updatePatient')return {...patient(),firstName:args[2].firstName};
     if(name==='listPatientReminders')return [{id:'r2',kind:'follow_up',dueDate:'2030-01-01',status:'scheduled',message:'PRIVATE-REMINDER'}];
@@ -143,6 +144,12 @@ test('default-off clinic gate, no self-provisioning, reception profile/reminder 
     for(const field of ['bloodType','allergies','chronicConditions','notes'])assert.equal(Object.hasOwn(arg,field),false);
     assert.ok(arg.firstName);
   }
+  await page.getByRole('button',{name:/2030-01-01/}).first().click();
+  assert.equal(await page.getByRole('button',{name:words.chart.printVisitSummary,exact:true}).count(),0);
+  assert.equal(await page.getByText(words.chart.diagnosis,{exact:true}).count(),0);
+  assert.equal(await page.getByText(words.chart.prescriptions,{exact:true}).count(),0);
+  assert.equal(await page.getByText(words.chart.labOrders,{exact:true}).count(),0);
+  assert.equal(await page.evaluate(()=>window.calls.some(x=>['listVisitPrescriptions','listVisitLabOrders'].includes(x[0]))),false);
   assert.equal(await page.getByText(words.reminders.message,{exact:true}).count(),0);
   assert.equal(await page.getByText('PRIVATE-REMINDER',{exact:true}).count(),0);
   const follow=page.locator('form').filter({has:page.getByRole('button',{name:words.reminders.schedule,exact:true})});

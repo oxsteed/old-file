@@ -441,7 +441,9 @@ describeDatabase('clinic service (real DB)', () => {
     expect(appointment.status).toBe('arrived');
     expect(appointment.arrivedVisitId).toBe(visit.id);
     expect(visit.visitType).toBe('appointment');
-    expect(visit.chiefComplaint).toBe('Prenatal check');
+    expect(visit).not.toHaveProperty('chiefComplaint');
+    const clinicalHistory=await svc.listPatientVisits(clinic.id, users.clinician.id, patient.id);
+    expect(clinicalHistory.find(x=>x.id===visit.id).chiefComplaint).toBe('Prenatal check');
     const queue = await svc.listQueue(clinic.id, users.receptionist.id);
     expect(queue.map((v) => v.id)).toContain(visit.id);
     // A second arrival is refused.
@@ -685,7 +687,7 @@ describeDatabase('clinic service (real DB)', () => {
     expect(adjusted.quantityOnHand).toBe(85);
   });
 
-  test('billing: dual-currency invoices, cash and Credit tenders, waivers, reconciliation', async () => {
+  test('billing: cash invoices, unverified Credit denial, waivers, reconciliation', async () => {
     const pharmacy = require('../services/clinicPharmacyService');
     const billing = require('../services/clinicBillingService');
 
@@ -777,7 +779,7 @@ describeDatabase('clinic service (real DB)', () => {
     expect(paid.invoice.status).toBe('paid');
     expect(paid.invoice.balance).toBe(0);
 
-    // Second invoice: Credit needs a rate and a reference.
+    // Second invoice: a rate and a reference do not verify Credit funds.
     const visit2 = await svc.checkInVisit(clinic.id, users.receptionist.id, {
       patientId: patient.id, chiefComplaint: 'Refill', allowDuplicate: true,
     });
@@ -800,14 +802,17 @@ describeDatabase('clinic service (real DB)', () => {
     await billing.setCreditRate(clinic.id, users.owner.id, { creditUsdHtgRate: 130 });
     await expect(billing.recordPayment(clinic.id, users.cashier.id, invoice2.id, {
       tender: 'oxsteed_credit', amount: 2,
-    })).rejects.toMatchObject({ status: 400 });
-    const creditPaid = await billing.recordPayment(clinic.id, users.cashier.id, invoice2.id, {
+    })).rejects.toMatchObject({ status: 409 });
+    await expect(billing.recordPayment(clinic.id, users.cashier.id, invoice2.id, {
       tender: 'oxsteed_credit', amount: 2, reference: 'CR-TEST-1',
+    })).rejects.toMatchObject({ status: 409 });
+    const unchanged = await billing.getInvoice(clinic.id, users.cashier.id, invoice2.id);
+    expect(unchanged.invoice?.balance ?? unchanged.balance).toBe(650);
+    expect(unchanged.payments).toHaveLength(0);
+    const cashPartial = await billing.recordPayment(clinic.id, users.cashier.id, invoice2.id, {
+      tender: 'cash_htg', amount: 260,
     });
-    expect(creditPaid.payment.tenderCurrency).toBe('USD');
-    expect(creditPaid.payment.rateUsed).toBe(130);
-    expect(creditPaid.payment.invoiceAmount).toBe(260);
-    expect(creditPaid.invoice.status).toBe('partially_paid');
+    expect(cashPartial.invoice.status).toBe('partially_paid');
     const settled = await billing.recordPayment(clinic.id, users.cashier.id, invoice2.id, {
       tender: 'cash_htg', amount: 390,
     });
@@ -827,9 +832,8 @@ describeDatabase('clinic service (real DB)', () => {
     const rec = await billing.reconciliation(clinic.id, users.cashier.id, today);
     const cash = rec.tenders.find((row) => row.tender === 'cash_htg');
     const credit = rec.tenders.find((row) => row.tender === 'oxsteed_credit');
-    expect(cash.tenderTotal).toBe(600);
-    expect(credit.tenderTotal).toBe(2);
-    expect(credit.invoiceTotal).toBe(260);
+    expect(cash.tenderTotal).toBe(860);
+    expect(credit).toBeUndefined();
     const outstanding = rec.outstanding.find((row) => row.currency === 'HTG');
     expect(outstanding.balance).toBe(390);
   });
@@ -882,7 +886,7 @@ describeDatabase('clinic service (real DB)', () => {
     expect(pending.map((r) => r.id)).not.toContain(rx2.id);
   });
 
-  test('billing seams: void releases lines, billed dispense resists void, Credit reference is single-use', async () => {
+  test('billing seams: void releases lines, billed dispense resists void, unverified Credit references never settle', async () => {
     const pharmacy = require('../services/clinicPharmacyService');
     const billing = require('../services/clinicBillingService');
 
@@ -932,8 +936,7 @@ describeDatabase('clinic service (real DB)', () => {
       dispensed.dispense.id, { reason: 'Patient returned the box' });
     expect(voided.dispense.status).toBe('voided');
 
-    // One Credit reference pays once (finding 10): a second invoice
-    // cannot book the same reference, even for a different patient.
+    // A caller-asserted Credit reference cannot settle either invoice.
     const invoiceA = await billing.createInvoice(clinic.id, users.receptionist.id, {
       patientId: patient.id,
     });
@@ -942,10 +945,9 @@ describeDatabase('clinic service (real DB)', () => {
     });
     await billing.issueInvoice(clinic.id, users.receptionist.id, invoiceA.id);
     await billing.setCreditRate(clinic.id, users.owner.id, { creditUsdHtgRate: 130 });
-    const paidA = await billing.recordPayment(clinic.id, users.cashier.id, invoiceA.id, {
+    await expect(billing.recordPayment(clinic.id, users.cashier.id, invoiceA.id, {
       tender: 'oxsteed_credit', amount: 1, reference: 'CR-SEAM-1',
-    });
-    expect(paidA.invoice.status).toBe('paid');
+    })).rejects.toMatchObject({ status: 409 });
     const other = await svc.registerPatient(clinic.id, users.receptionist.id, {
       firstName: 'Ti', lastName: 'Jean', phone: '3555 0707',
     });
@@ -1147,16 +1149,19 @@ describeDatabase('clinic service (real DB)', () => {
     const byPhone = await svc.findPatientByPhone(
       clinic.id, users.lab.id, '3555 0909');
     expect(byPhone[0].allergies).toBeUndefined();
-    // Front desk opens the chart and sees the profile; the open logs.
-    const chart = await svc.getPatient(clinic.id, users.receptionist.id, patient.id);
+    // Front desk receives identity only, while the clinician sees the audited profile.
+    const identity = await svc.getPatient(clinic.id, users.receptionist.id, patient.id);
+    for (const field of ['allergies','notes','chronicConditions','bloodType']) expect(identity).not.toHaveProperty(field);
+    const chart = await svc.getPatient(clinic.id, users.clinician.id, patient.id);
     expect(chart.allergies).toBe('Penicillin');
     await expect(svc.listPatientAccessLog(clinic.id, users.clinician.id, patient.id))
       .rejects.toMatchObject({ status: 403 });
     const log = await svc.listPatientAccessLog(clinic.id, users.owner.id, patient.id);
     const chartOpens = log.filter(entry => entry.action === 'chart_open');
     expect(chartOpens).toHaveLength(1);
-    expect(chartOpens[0].actorRole).toBe('receptionist');
-    expect(chartOpens[0].actorName).toBe('Rita Test');
+    expect(chartOpens[0].actorRole).toBe('clinician');
+    expect(chartOpens[0].actorName).toBe('Claire Test');
+    expect(log.some(x=>x.action==='chart_identity_read' && x.actorRole==='receptionist')).toBe(true);
     expect(log.some(entry => entry.action === 'clinical_profile_update')).toBe(true);
 
     // Second review group 5 (findings 7, 11, 12): reading the visit
@@ -1186,6 +1191,15 @@ describeDatabase('clinic service (real DB)', () => {
       .rejects.toMatchObject({ status: 403 });
     await svc.transitionVisit(clinic.id, users.clinician.id, visit.id, 'in_consultation');
     await svc.recordEncounter(clinic.id, users.clinician.id, visit.id, { diagnosis: 'Fine' });
+    const frontHistory=await svc.listPatientVisits(clinic.id, users.receptionist.id, patient.id);
+    expect(frontHistory.find(x=>x.id===visit.id)).toBeDefined();
+    for (const field of ['diagnosis','vitals','chiefComplaint']) expect(frontHistory.find(x=>x.id===visit.id)).not.toHaveProperty(field);
+    for (const promise of [
+      lab.listLabWorklist(clinic.id, users.receptionist.id),
+      lab.listVisitLabOrders(clinic.id, users.receptionist.id, visit.id),
+      pharmacy.listVisitPrescriptions(clinic.id, users.receptionist.id, visit.id),
+      pharmacy.listPendingPrescriptions(clinic.id, users.receptionist.id)
+    ]) await expect(promise).rejects.toMatchObject({status:403});
     await expect(svc.transitionVisit(clinic.id, users.receptionist.id, visit.id, 'completed'))
       .rejects.toMatchObject({ status: 403 });
     const completed = await svc.transitionVisit(clinic.id, users.clinician.id, visit.id, 'completed');
