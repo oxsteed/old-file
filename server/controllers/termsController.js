@@ -1,4 +1,5 @@
 const db = require('../db');
+const { insertToolTerms } = require('../security/toolTermsIpEncryption');
 const logger = require('../utils/logger');
 const crypto = require('crypto');
 const { hashIP } = require('../utils/encryption');
@@ -88,13 +89,7 @@ const acceptTerms = async (req, res, next) => {
     }
 
     // Record acceptance with hashed IP and user-agent for privacy
-    const result = await db.query(
-      `INSERT INTO tool_rental_terms_acceptance
-       (booking_id, user_id, user_role, terms_version, ip_address, user_agent)
-       VALUES ($1, $2, $3, $4, $5, $6)
-       RETURNING id, accepted_at, user_role`,
-      [bookingId, userId, userRole, TERMS_VERSION, hashedIp, hashedUserAgent]
-    );
+    const result = await insertToolTerms(db, 'explicit', [bookingId, userId, userRole, TERMS_VERSION, hashedIp, hashedUserAgent]);
 
     const acceptance = result.rows[0];
 

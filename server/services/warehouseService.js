@@ -1,5 +1,7 @@
 'use strict';
 const pool = require('../db');
+const addressActivation = require('../security/deliveryOrderAddressActivation');
+const { afterLogisticsAddressWrite } = require('../security/logisticsRecordAddressEncryption');
 const crypto = require('crypto');
 const { logLogisticsAction } = require('./logisticsAuditService');
 const { applyTransition } = require('./logisticsStateMachine');
@@ -265,7 +267,7 @@ async function createDeliveryOrder(data, actorUserId) {
     allocation_id, shipment_id, recipient_user_id, recipient_name, recipient_phone,
     delivery_address, delivery_country, delivery_city, method, scheduled_date, delivery_notes,
   } = data;
-  const result = await pool.query(
+  const insert = runner => runner.query(
     `INSERT INTO delivery_orders
        (reference,allocation_id,shipment_id,recipient_user_id,recipient_name,recipient_phone,
         delivery_address,delivery_country,delivery_city,method,scheduled_date,delivery_notes)
@@ -273,6 +275,21 @@ async function createDeliveryOrder(data, actorUserId) {
     [reference,allocation_id,shipment_id,recipient_user_id,recipient_name,recipient_phone,
      delivery_address,delivery_country,delivery_city,method||'local_pickup',scheduled_date,delivery_notes]
   );
+
+  let result;
+  if (!addressActivation.dualWrite) {
+    result=await insert(pool); // original source-OFF standalone query
+  } else {
+    const client=await pool.connect();
+    try{
+      await client.query('BEGIN');
+      result=await insert(client);
+      await afterLogisticsAddressWrite('delivery',client,result.rows[0]);
+      await client.query('COMMIT');
+    }catch(err){
+      await client.query('ROLLBACK');throw err;
+    }finally{client.release();}
+  }
   logLogisticsAction('delivery_order', result.rows[0].id, 'created', { actorUserId });
   return result.rows[0];
 }

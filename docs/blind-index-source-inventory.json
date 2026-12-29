@@ -1,0 +1,2528 @@
+{
+  "version": 1,
+  "files": {
+    "controllers/accessControlController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/adminConsultingController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/adminController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/adminFeaturedPlacementController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/adminMessageController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": [
+        "email_blind_index"
+      ]
+    },
+    "controllers/adminOrdersController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/adminPermissionController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/adminSearchController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/adminSelfSettingsController.js": {
+      "imports": [
+        "contactFields",
+        "userContactRead",
+        "userContactSuccessor"
+      ],
+      "env": [],
+      "calls": {
+        "userContactColumns": 1,
+        "finishUserContactSuccessorWrite": 1
+      },
+      "columns": [
+        "phone_blind_index"
+      ]
+    },
+    "controllers/agentCreditAdjustmentController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/agentOnboardingController.js": {
+      "imports": [
+        "contactFields",
+        "userContactRead",
+        "userContactSuccessor"
+      ],
+      "env": [],
+      "calls": {
+        "userContactColumns": 1,
+        "finishUserContactSuccessorWrite": 1
+      },
+      "columns": [
+        "email_blind_index",
+        "phone_blind_index"
+      ]
+    },
+    "controllers/aiChatbotController.js": {
+      "imports": [
+        "supportAiDraftBodyEncryption"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/allPhasesConsultingController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/appointmentController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/authController.js": {
+      "imports": [
+        "blindIndex",
+        "contactFields",
+        "userContactRead",
+        "userContactSuccessor"
+      ],
+      "env": [],
+      "calls": {
+        "blindIndex": 3,
+        "userContactColumns": 3,
+        "finishUserContactSuccessorWrite": 3
+      },
+      "columns": [
+        "email_blind_index",
+        "phone_blind_index"
+      ]
+    },
+    "controllers/bookingController.js": {
+      "imports": [
+        "contactFields",
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {
+        "userEmailBlindIndex": 1
+      },
+      "columns": [
+        "email_blind_index"
+      ]
+    },
+    "controllers/bookingRecipientController.js": {
+      "imports": [
+        "contactFields",
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {
+        "userEmailBlindIndex": 1,
+        "bookingUpdateEmailBlindIndex": 2,
+        "encryptBookingUpdateEmail": 1
+      },
+      "columns": [
+        "delivered_to_email_blind_index",
+        "email_blind_index"
+      ]
+    },
+    "controllers/businessController.js": {
+      "imports": [
+        "businessEin"
+      ],
+      "env": [],
+      "calls": {
+        "encryptEin": 2
+      },
+      "columns": [
+        "ein_blind_index"
+      ]
+    },
+    "controllers/businessInvoiceController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/businessLaunchController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/businessMembersController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": [
+        "email_blind_index"
+      ]
+    },
+    "controllers/businessMessagingController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/businessModerationController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/businessStaffScheduleController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/businessTeamController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/businessWaitlistController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/calendarNotificationController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/ccpaController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/chatController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/chatQuotesController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/consultantChangeController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/consultantCloseoutController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/consultantConfidentialityController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/consultantDeliverableController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/consultantNetworkController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/consultantPracticeController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/consultantSchedulingController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/conversationAssignmentController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/conversationsAdminController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/corporateRolesController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/customer360Controller.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/deliveryTrackingOpsController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/directController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/enforcementPolicyController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/foodController.js": {
+      "imports": [
+        "contactFields",
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {
+        "userEmailBlindIndex": 1
+      },
+      "columns": [
+        "email_blind_index"
+      ]
+    },
+    "controllers/foodWalletController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/franchiseController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": [
+        "email_blind_index"
+      ]
+    },
+    "controllers/franchiseTerritoryController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/helperRegistrationController.js": {
+      "imports": [
+        "blindIndex",
+        "contactFields",
+        "phase2IdentityFields",
+        "userContactRead",
+        "userContactSuccessor"
+      ],
+      "env": [],
+      "calls": {
+        "blindIndex": 4,
+        "userContactColumns": 2,
+        "finishUserContactSuccessorWrite": 2
+      },
+      "columns": [
+        "email_blind_index",
+        "phone_blind_index"
+      ]
+    },
+    "controllers/householdController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/internalWorkspacesController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/investigationController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/invoiceController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/leadController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/learnController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/legalDocumentsController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/localDeliveryController.js": {
+      "imports": [
+        "phase2IdentityFields",
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {
+        "encryptPlate": 2
+      },
+      "columns": [
+        "plate_blind_index"
+      ]
+    },
+    "controllers/logisticsAdminController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/logisticsInternalAccessController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/loyaltyTiersController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/mainAppController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/maintenanceRequestController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/mediaAdminController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/mediaVerificationAdminController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/mediaVerificationController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/messageController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/mobileController.js": {
+      "imports": [
+        "contactFields",
+        "userContactRead",
+        "userContactSuccessor"
+      ],
+      "env": [],
+      "calls": {
+        "userContactColumns": 1,
+        "finishUserContactSuccessorWrite": 1
+      },
+      "columns": [
+        "phone_blind_index"
+      ]
+    },
+    "controllers/moderationController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/monitoringController.js": {
+      "imports": [
+        "blindIndex"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/oneTruthController.js": {
+      "imports": [
+        "blindIndex",
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {
+        "blindIndex": 1
+      },
+      "columns": [
+        "email_blind_index",
+        "phone_blind_index"
+      ]
+    },
+    "controllers/opsIntegrationsController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/passkeyController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/paymentController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/paymentDisputeAdminController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/paymentsAdminController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/profileVisibilityApprovalsController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/profileVisibilityController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/restaurantAppFlowController.js": {
+      "imports": [
+        "blindIndex",
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {
+        "blindIndex": 1
+      },
+      "columns": [
+        "phone_blind_index"
+      ]
+    },
+    "controllers/restaurantCreditAdminController.js": {
+      "imports": [
+        "contactFields",
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {
+        "userEmailBlindIndex": 1
+      },
+      "columns": [
+        "email_blind_index"
+      ]
+    },
+    "controllers/restaurantInventoryOperationsController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/restaurantLocationAccessController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/restaurantMediaController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/restaurantPayoutController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/restaurantSupportController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/runnerIndependentController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/safetyController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/sharedCartsController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/shoppingCartsController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/siteVisitController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/slaMetricsController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/subscriptionController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/superAdminController.js": {
+      "imports": [
+        "contactFields",
+        "userContactRead",
+        "userContactRestoration",
+        "userContactSuccessor"
+      ],
+      "env": [],
+      "calls": {
+        "userContactColumns": 2,
+        "finishUserContactSuccessorWrite": 2
+      },
+      "columns": [
+        "email_blind_index",
+        "phone_blind_index"
+      ]
+    },
+    "controllers/superAdminUserController.js": {
+      "imports": [
+        "contactFields",
+        "userContactRead",
+        "userContactSuccessor"
+      ],
+      "env": [],
+      "calls": {
+        "userContactColumns": 2,
+        "finishUserContactSuccessorWrite": 2
+      },
+      "columns": [
+        "email_blind_index",
+        "phone_blind_index"
+      ]
+    },
+    "controllers/supportAgentsController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/supportCallbackController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/supportChatController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/supportController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/supportConversationsController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": [
+        "email_blind_index"
+      ]
+    },
+    "controllers/supportFollowUpReminderController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/supportRoutingController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/templateController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/toolBookingsController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/twoFactorController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/userPasskeyController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/verificationController.js": {
+      "imports": [
+        "backgroundCheckIdentity",
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {
+        "insertBackgroundCheck": 1,
+        "completeBackgroundCheck": 1
+      },
+      "columns": []
+    },
+    "controllers/vortexController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/workAgreementController.js": {
+      "imports": [
+        "phase2IdentityFields"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "controllers/workforceController.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "growth/policyNotice.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "jobs/customer360Alerts.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "jobs/customerReengagementJob.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "jobs/directCalendarReminders.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "jobs/emailDigestBatch.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "jobs/franchiseStandardReminders.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "jobs/metricThresholdAlerts.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "jobs/policyNoticeDelivery.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "jobs/scheduledDeletionJob.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": [
+        "email_blind_index",
+        "phone_blind_index"
+      ]
+    },
+    "jobs/weeklySummary.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "middleware/adminAuth.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "middleware/auth.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "middleware/connectorAuth.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "models/userModel.js": {
+      "imports": [
+        "contactFields",
+        "userContactRead",
+        "userContactSuccessor"
+      ],
+      "env": [],
+      "calls": {
+        "userContactColumns": 1,
+        "finishUserContactSuccessorWrite": 1
+      },
+      "columns": [
+        "email_blind_index",
+        "phone_blind_index"
+      ]
+    },
+    "routes/auditRequests.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "routes/helperQuotes.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "routes/legalDocuments.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "routes/privacy.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": [
+        "email_blind_index",
+        "phone_blind_index"
+      ]
+    },
+    "routes/statementAdmin.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "routes/statementArchive.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "routes/statementInvestigation.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "routes/support.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "routes/tax.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": [
+        "email_blind_index"
+      ]
+    },
+    "scripts/background-check-sql-check.cjs": {
+      "imports": [
+        "backgroundCheckBackfill",
+        "backgroundCheckIdentity"
+      ],
+      "env": [
+        "OXSTEED_BLIND_INDEX_KEY"
+      ],
+      "calls": {
+        "insertBackgroundCheck": 2
+      },
+      "columns": [
+        "checkr_candidate_id_blind_index"
+      ]
+    },
+    "scripts/backgroundCheckBackfill.js": {
+      "imports": [
+        "backgroundCheckBackfill",
+        "backgroundCheckIdentity"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "scripts/business-ein-coverage-sql-check.cjs": {
+      "imports": [
+        "businessEin",
+        "businessEinCoverage"
+      ],
+      "env": [
+        "OXSTEED_BLIND_INDEX_KEY"
+      ],
+      "calls": {
+        "encryptEin": 6
+      },
+      "columns": [
+        "ein_blind_index"
+      ]
+    },
+    "scripts/businessEinCoverage.js": {
+      "imports": [
+        "businessEinCoverage"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "scripts/rehearseUserContactReadinessPglite.cjs": {
+      "imports": [],
+      "env": [
+        "OXSTEED_BLIND_INDEX_KEY"
+      ],
+      "calls": {
+        "userContactColumns": 4
+      },
+      "columns": [
+        "email_blind_index",
+        "phone_blind_index"
+      ]
+    },
+    "scripts/rehearseUserContactRestorePglite.cjs": {
+      "imports": [
+        "userContactRead",
+        "userContactRestoration"
+      ],
+      "env": [
+        "OXSTEED_BLIND_INDEX_KEY"
+      ],
+      "calls": {},
+      "columns": [
+        "email_blind_index",
+        "phone_blind_index"
+      ]
+    },
+    "scripts/supportAiDraftBodyEncryption.js": {
+      "imports": [
+        "supportAiDraftBodyEncryption"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "scripts/vehicle-plate-coverage-sql-check.cjs": {
+      "imports": [
+        "phase2IdentityFields",
+        "vehiclePlateCoverage"
+      ],
+      "env": [
+        "OXSTEED_BLIND_INDEX_KEY"
+      ],
+      "calls": {
+        "encryptPlate": 2
+      },
+      "columns": [
+        "plate_blind_index"
+      ]
+    },
+    "scripts/vehiclePlateCoverage.js": {
+      "imports": [
+        "vehiclePlateCoverage"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "scripts/verify-birth-year-coverage-sql-check.cjs": {
+      "imports": [
+        "phase2IdentityFields"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "scripts/w9-signature-coverage-sql-check.cjs": {
+      "imports": [
+        "phase2IdentityFields"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "security/accessGateRecoveryAuditIp.js": {
+      "imports": [],
+      "env": [
+        "OXSTEED_BLIND_INDEX_KEY"
+      ],
+      "calls": {},
+      "columns": []
+    },
+    "security/backgroundCandidateSuccessor.js": {
+      "imports": [
+        "backgroundCheckIdentity",
+        "blindIndexGeneration"
+      ],
+      "env": [
+        "OXSTEED_BLIND_INDEX_KEY",
+        "OXSTEED_BLIND_INDEX_NEXT_GENERATION_ID",
+        "OXSTEED_BLIND_INDEX_NEXT_KEY"
+      ],
+      "calls": {
+        "indexPair": 1
+      },
+      "columns": [
+        "checkr_candidate_id_blind_index"
+      ]
+    },
+    "security/backgroundCheckBackfill.js": {
+      "imports": [
+        "backgroundCheckIdentity"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "security/backgroundCheckIdentity.js": {
+      "imports": [
+        "blindIndex"
+      ],
+      "env": [],
+      "calls": {
+        "blindIndex": 1,
+        "insertBackgroundCheck": 1,
+        "completeBackgroundCheck": 1
+      },
+      "columns": []
+    },
+    "security/blindIndexGeneration.js": {
+      "imports": [
+        "blindIndex",
+        "blindIndexGenerationActivation"
+      ],
+      "env": [
+        "OXSTEED_BLIND_INDEX_KEY",
+        "OXSTEED_BLIND_INDEX_NEXT_GENERATION_ID",
+        "OXSTEED_BLIND_INDEX_NEXT_KEY"
+      ],
+      "calls": {
+        "blindIndex": 5,
+        "indexPair": 1
+      },
+      "columns": []
+    },
+    "security/bookingUpdateEmailSuccessor.js": {
+      "imports": [
+        "blindIndexGeneration",
+        "contactFields"
+      ],
+      "env": [
+        "OXSTEED_BLIND_INDEX_KEY",
+        "OXSTEED_BLIND_INDEX_NEXT_GENERATION_ID",
+        "OXSTEED_BLIND_INDEX_NEXT_KEY"
+      ],
+      "calls": {
+        "indexPair": 1
+      },
+      "columns": [
+        "email_blind_index"
+      ]
+    },
+    "security/businessEin.js": {
+      "imports": [
+        "blindIndex"
+      ],
+      "env": [],
+      "calls": {
+        "encryptEin": 1,
+        "blindIndex": 2
+      },
+      "columns": [
+        "ein_blind_index"
+      ]
+    },
+    "security/businessEinCoverage.js": {
+      "imports": [
+        "blindIndex",
+        "businessEin"
+      ],
+      "env": [
+        "OXSTEED_BLIND_INDEX_KEY"
+      ],
+      "calls": {
+        "encryptEin": 1
+      },
+      "columns": [
+        "ein_blind_index"
+      ]
+    },
+    "security/businessEinSuccessor.js": {
+      "imports": [
+        "blindIndexGeneration",
+        "businessEin"
+      ],
+      "env": [
+        "OXSTEED_BLIND_INDEX_KEY",
+        "OXSTEED_BLIND_INDEX_NEXT_GENERATION_ID",
+        "OXSTEED_BLIND_INDEX_NEXT_KEY"
+      ],
+      "calls": {
+        "indexPair": 1
+      },
+      "columns": [
+        "ein_blind_index"
+      ]
+    },
+    "security/contactFields.js": {
+      "imports": [
+        "blindIndex"
+      ],
+      "env": [],
+      "calls": {
+        "userContactColumns": 3,
+        "encryptBookingUpdateEmail": 1,
+        "blindIndex": 7,
+        "bookingUpdateEmailBlindIndex": 1,
+        "userEmailBlindIndex": 1
+      },
+      "columns": [
+        "email_blind_index",
+        "phone_blind_index"
+      ]
+    },
+    "security/dataClassification.js": {
+      "imports": [],
+      "env": [],
+      "calls": {},
+      "columns": [
+        "checkr_candidate_id_blind_index",
+        "delivered_to_email_blind_index",
+        "ein_blind_index",
+        "email_blind_index",
+        "phone_blind_index",
+        "plate_blind_index",
+        "source_content_blind_index",
+        "source_content_index_generation",
+        "source_content_index_probe"
+      ]
+    },
+    "security/discoverSearchIpHash.js": {
+      "imports": [],
+      "env": [
+        "OXSTEED_BLIND_INDEX_KEY"
+      ],
+      "calls": {},
+      "columns": []
+    },
+    "security/lastLoginIpEncryption.js": {
+      "imports": [],
+      "env": [
+        "OXSTEED_BLIND_INDEX_KEY"
+      ],
+      "calls": {},
+      "columns": []
+    },
+    "security/pendingRegistrationSuccessor.js": {
+      "imports": [
+        "blindIndex",
+        "blindIndexGeneration"
+      ],
+      "env": [
+        "OXSTEED_BLIND_INDEX_KEY",
+        "OXSTEED_BLIND_INDEX_NEXT_GENERATION_ID",
+        "OXSTEED_BLIND_INDEX_NEXT_KEY"
+      ],
+      "calls": {
+        "indexPair": 2
+      },
+      "columns": [
+        "email_blind_index",
+        "phone_blind_index"
+      ]
+    },
+    "security/phase2IdentityFields.js": {
+      "imports": [
+        "blindIndex"
+      ],
+      "env": [],
+      "calls": {
+        "encryptPlate": 1,
+        "blindIndex": 2
+      },
+      "columns": [
+        "plate_blind_index"
+      ]
+    },
+    "security/sessionDeviceContextEncryption.js": {
+      "imports": [],
+      "env": [
+        "OXSTEED_BLIND_INDEX_KEY"
+      ],
+      "calls": {},
+      "columns": []
+    },
+    "security/supportAiDraftBodyEncryption.js": {
+      "imports": [
+        "blindIndexGeneration",
+        "blindIndexGenerationActivation"
+      ],
+      "env": [],
+      "calls": {
+        "indexPair": 1
+      },
+      "columns": [
+        "source_content_blind_index",
+        "source_content_index_generation",
+        "source_content_index_probe"
+      ]
+    },
+    "security/userContactRead.js": {
+      "imports": [
+        "blindIndex",
+        "contactFields"
+      ],
+      "env": [],
+      "calls": {
+        "blindIndex": 1
+      },
+      "columns": [
+        "email_blind_index",
+        "phone_blind_index"
+      ]
+    },
+    "security/userContactReadAudit.js": {
+      "imports": [
+        "blindIndex",
+        "contactFields"
+      ],
+      "env": [],
+      "calls": {
+        "blindIndex": 1
+      },
+      "columns": []
+    },
+    "security/userContactRestoration.js": {
+      "imports": [
+        "blindIndex",
+        "contactFields",
+        "userContactRead",
+        "userContactSuccessor"
+      ],
+      "env": [],
+      "calls": {
+        "blindIndex": 1,
+        "userContactColumns": 1,
+        "finishUserContactSuccessorWrite": 1
+      },
+      "columns": [
+        "email_blind_index",
+        "phone_blind_index"
+      ]
+    },
+    "security/userContactSuccessor.js": {
+      "imports": [
+        "blindIndexGeneration",
+        "contactFields"
+      ],
+      "env": [
+        "OXSTEED_BLIND_INDEX_KEY",
+        "OXSTEED_BLIND_INDEX_NEXT_GENERATION_ID",
+        "OXSTEED_BLIND_INDEX_NEXT_KEY"
+      ],
+      "calls": {
+        "indexPair": 1,
+        "finishUserContactSuccessorWrite": 1
+      },
+      "columns": [
+        "email_blind_index",
+        "phone_blind_index"
+      ]
+    },
+    "security/vehiclePlateCoverage.js": {
+      "imports": [
+        "blindIndex",
+        "phase2IdentityFields"
+      ],
+      "env": [
+        "OXSTEED_BLIND_INDEX_KEY"
+      ],
+      "calls": {
+        "encryptPlate": 1
+      },
+      "columns": [
+        "plate_blind_index"
+      ]
+    },
+    "security/vehiclePlateSuccessor.js": {
+      "imports": [
+        "blindIndex",
+        "blindIndexGeneration",
+        "phase2IdentityFields"
+      ],
+      "env": [
+        "OXSTEED_BLIND_INDEX_KEY",
+        "OXSTEED_BLIND_INDEX_NEXT_GENERATION_ID",
+        "OXSTEED_BLIND_INDEX_NEXT_KEY"
+      ],
+      "calls": {
+        "indexPair": 1
+      },
+      "columns": [
+        "plate_blind_index"
+      ]
+    },
+    "security/verifyBirthYearCoverage.js": {
+      "imports": [
+        "phase2IdentityFields"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "security/w9SignatureCoverage.js": {
+      "imports": [
+        "phase2IdentityFields"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "security/workAgreementSignatureCoverage.js": {
+      "imports": [
+        "phase2IdentityFields"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/access/accessAreas.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/access/countryAccessService.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/access/featureAccessService.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/access/identitySummary.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/access/inviteContact.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": [
+        "email_blind_index"
+      ]
+    },
+    "services/access/policyManagement.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/access/reviewService.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/access/sectorAccessService.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/adminAccountLifecycle.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/adminAccountRequestService.js": {
+      "imports": [
+        "contactFields",
+        "userContactRead",
+        "userContactSuccessor"
+      ],
+      "env": [],
+      "calls": {
+        "userContactColumns": 1,
+        "finishUserContactSuccessorWrite": 1
+      },
+      "columns": [
+        "email_blind_index"
+      ]
+    },
+    "services/adminDiditStalledService.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/adminPhoneVerificationService.js": {
+      "imports": [
+        "contactFields",
+        "userContactRead",
+        "userContactSuccessor"
+      ],
+      "env": [],
+      "calls": {
+        "userContactColumns": 2,
+        "finishUserContactSuccessorWrite": 1
+      },
+      "columns": [
+        "phone_blind_index"
+      ]
+    },
+    "services/auditService.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/bookingRecipientService.js": {
+      "imports": [
+        "contactFields"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/bookingRequestLifecycle.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/broadcastDeliveryService.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/businessAuditLog.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/businessCategories.js": {
+      "imports": [
+        "businessEin"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/businessConversationSync.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/businessInvoiceStripeConnectService.js": {
+      "imports": [
+        "contactFields",
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/businessOwner/continuityService.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/businessOwner/listingClaimService.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/businessOwner/workStartService.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/businessSetupReadiness.js": {
+      "imports": [
+        "businessEin"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/careers/applications.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/careers/marketplace/resume.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/careers/marketplace/seeker.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/careers/notify.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/careers/onboardingRun.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/ccpaErasureService.js": {
+      "imports": [
+        "contactFields",
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/chargebackEvidenceService.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/complianceCaseService.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/consultantCutService.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/consultantEligibility.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/consultantSessionPayoutService.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/countryAccessService.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/creditCashoutService.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/creditCompliance/accessReviewService.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/creditCompliance/kycRequirementsService.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/creditCompliance/notices.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/creditCompliance/sarService.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/creditStatementService.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/creditStationsService.js": {
+      "imports": [
+        "contactFields",
+        "userContactRead",
+        "userContactSuccessor"
+      ],
+      "env": [],
+      "calls": {
+        "userContactColumns": 1,
+        "finishUserContactSuccessorWrite": 1
+      },
+      "columns": [
+        "email_blind_index",
+        "phone_blind_index"
+      ]
+    },
+    "services/customer360Inbox.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/customer360Links.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/customer360Playbooks.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/customer360Workspace.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/deliveryPayoutAdjustmentService.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/digestDelivery.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/directSlotEngine.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/dualApprovalService.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/encryptionRotationSweeper.js": {
+      "imports": [
+        "blindIndex",
+        "businessEin",
+        "contactFields",
+        "phase2IdentityFields"
+      ],
+      "env": [],
+      "calls": {
+        "encryptEin": 1,
+        "encryptPlate": 1,
+        "blindIndex": 3,
+        "encryptBookingUpdateEmail": 1,
+        "userContactColumns": 2
+      },
+      "columns": [
+        "delivered_to_email_blind_index",
+        "ein_blind_index",
+        "email_blind_index",
+        "phone_blind_index",
+        "plate_blind_index"
+      ]
+    },
+    "services/franchiseInviteContactLookup.js": {
+      "imports": [
+        "contactFields",
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {
+        "userEmailBlindIndex": 2
+      },
+      "columns": [
+        "email_blind_index"
+      ]
+    },
+    "services/helperJobSupportService.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/householdDelegationService.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/identityVerificationService.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/incidentAlertService.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/investorInvitationService.js": {
+      "imports": [
+        "contactFields",
+        "userContactRead",
+        "userContactSuccessor"
+      ],
+      "env": [],
+      "calls": {
+        "userContactColumns": 1,
+        "finishUserContactSuccessorWrite": 1
+      },
+      "columns": [
+        "email_blind_index",
+        "phone_blind_index"
+      ]
+    },
+    "services/learnerCloseAccess.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/learnerTraining.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/lender/adminOverviewService.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/lender/bankLinkService.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/lender/inviteService.js": {
+      "imports": [
+        "contactFields",
+        "userContactRead",
+        "userContactSuccessor"
+      ],
+      "env": [],
+      "calls": {
+        "userContactColumns": 1,
+        "finishUserContactSuccessorWrite": 1
+      },
+      "columns": [
+        "email_blind_index"
+      ]
+    },
+    "services/lender/notifications.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/loginAlertService.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/modePlatformApprovalService.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/notificationService.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/orderNotificationService.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/oxsteedCreditAdminService.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/oxsteedCreditCardSecurity.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/oxsteedCreditWithdrawalService.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/oxsteedVerifyService.js": {
+      "imports": [
+        "phase2IdentityFields",
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/pageVisibility.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/pooledOrderService.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/privacyRetentionService.js": {
+      "imports": [],
+      "env": [],
+      "calls": {},
+      "columns": [
+        "email_blind_index",
+        "phone_blind_index"
+      ]
+    },
+    "services/profileVisibilityNotifications.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/propertyManager/portfolioService.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/propertyManager/workService.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/restaurantCreditDeriskService.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/restaurantLaborBorrowService.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/restaurantPayrollService.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/restaurantScheduledReports.js": {
+      "imports": [
+        "contactFields",
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {
+        "userEmailBlindIndex": 1
+      },
+      "columns": [
+        "email_blind_index"
+      ]
+    },
+    "services/reviewCaseAssignmentNotifications.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/reviewCaseResponseNotifications.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/sanctionsScreeningService.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/serviceAccountCredentials.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/settlementStatementService.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/signupProvisioningService.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/smsNotificationService.js": {
+      "imports": [
+        "contactFields",
+        "userContactSuccessor"
+      ],
+      "env": [],
+      "calls": {
+        "userContactColumns": 2,
+        "finishUserContactSuccessorWrite": 1
+      },
+      "columns": [
+        "phone_blind_index"
+      ]
+    },
+    "services/statementEntryAnnotationService.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/statementSnapshotService.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/superAdminLifecycleNotifications.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/supportRoutingService.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/userContactReadiness.js": {
+      "imports": [
+        "blindIndex",
+        "contactFields"
+      ],
+      "env": [],
+      "calls": {
+        "blindIndex": 1
+      },
+      "columns": [
+        "email_blind_index",
+        "phone_blind_index"
+      ]
+    },
+    "services/userInvoicesService.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "services/websocketService.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    },
+    "utils/blindIndex.js": {
+      "imports": [],
+      "env": [
+        "OXSTEED_BLIND_INDEX_KEY"
+      ],
+      "calls": {
+        "blindIndex": 2,
+        "messageWordBlindIndexes": 1
+      },
+      "columns": []
+    },
+    "utils/disputeView.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": [
+        "email_blind_index",
+        "phone_blind_index"
+      ]
+    },
+    "utils/modeRole.js": {
+      "imports": [
+        "userContactRead"
+      ],
+      "env": [],
+      "calls": {},
+      "columns": []
+    }
+  }
+}

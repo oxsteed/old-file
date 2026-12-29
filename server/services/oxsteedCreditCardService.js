@@ -38,6 +38,7 @@ const { encrypt, decrypt } = require('../utils/encryption');
 const { AppError } = require('../middleware/errorHandler');
 const { withTransaction } = require('../utils/transaction');
 const cardSecurity = require('./oxsteedCreditCardSecurity');
+const cardAddressShadow = require('../security/creditCardShippingAddressEncryption');
 const creditService = require('./oxsteedCreditService');
 
 const {
@@ -440,6 +441,7 @@ async function requestPhysicalCard({ customerId, currencyCode, nickname, shippin
       throw new AppError('OxSteed Credit account is not active', 409, 'credit_account_inactive');
     }
 
+    const addressKeys = cardAddressShadow.prepareWriter();
     const { rows } = await client.query(
       `INSERT INTO oxsteed_credit_cards
          (customer_id, account_id, card_type, status, fulfillment_status,
@@ -448,6 +450,8 @@ async function requestPhysicalCard({ customerId, currencyCode, nickname, shippin
        RETURNING *`,
       [customerId, account.id, normalizeString(nickname, 80), JSON.stringify(shippingAddress), normalizedIdempotencyKey, actorUserId || null, JSON.stringify({ ...normalizeMetadata(metadata), ...(isAdmin ? { issuedByAdmin: true } : {}) })]
     );
+
+    await cardAddressShadow.persistAfterInsert(client, rows[0].id, customerId, addressKeys);
 
     await client.query(
       `INSERT INTO oxsteed_credit_audit_events

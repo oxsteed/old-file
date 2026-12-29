@@ -1,15 +1,15 @@
 {
-  "asOf": "2026-12-27T14:33:00Z",
-  "verifiedDefault": "2dc21e9d6665ffc20da9e220398921102ba3d8d8",
-  "referenceLocalWave": "ad1e3a9a2815a3c048b05ec38bd21d2112f00e28",
+  "asOf": "2026-12-27T16:19:51Z",
+  "verifiedDefault": "9714a25b268c71a117bde936dacf60c723ba4145",
+  "referenceLocalWave": "60a649cf599bcacffd3d527d5d89c391d2dec375",
   "registryDebtBaseline": 5613,
   "scope": "Only the four exact priority phase tags. Staging or proof does not count as encrypted production, historical data swept, plaintext retired or full writer/read coverage. Status no-stage-mapped means no prepared stage identified by this audit, not an assertion the field is used or should be encrypted unchanged.",
   "counts": {
     "phase2-address": {
       "total": 130,
-      "codeOrArchive": 13,
-      "proofOnly": 0,
-      "noStageMapped": 117
+      "codeOrArchive": 21,
+      "proofOnly": 2,
+      "noStageMapped": 107
     },
     "phase2-background": {
       "total": 7,
@@ -19,9 +19,9 @@
     },
     "phase2-payroll-payout": {
       "total": 27,
-      "codeOrArchive": 8,
-      "proofOnly": 0,
-      "noStageMapped": 19
+      "codeOrArchive": 10,
+      "proofOnly": 2,
+      "noStageMapped": 15
     },
     "phase2-identity-tax": {
       "total": 18,
@@ -166,7 +166,9 @@
     {
       "column": "public.business_staff_shift_versions.hourly_wage_cents",
       "phase": "phase2-payroll-payout",
-      "status": "no-stage-mapped"
+      "status": "proof-only",
+      "reviewedRef": "f3cdf4e9b",
+      "note": "Immutable captured wage evidence only; proof preserves exact historical currency/rules and body digest, original trigger/immutable row untouched; strict readers and plaintext capture blocked."
     },
     {
       "column": "public.businesses.address_city",
@@ -239,12 +241,16 @@
     {
       "column": "public.credit_bank_payout_instructions.bank_reference",
       "phase": "phase2-payroll-payout",
-      "status": "no-stage-mapped"
+      "status": "proof-only",
+      "reviewedRef": "072652456",
+      "note": "Exact opaque retained audit/settlement reference proof only; dual-admin confirmation/settlement and immutable raw audit mirror unchanged."
     },
     {
       "column": "public.credit_payout_destinations.bank_code",
       "phase": "phase2-payroll-payout",
-      "status": "no-stage-mapped"
+      "status": "staged-code",
+      "reviewedRef": "495a4171b",
+      "note": "Exact nullable routing mirror shadow source-off, canonical encrypted details/fingerprint and legacy CSV fallback unchanged; routing parity/duplicate integrity and read switch blocked."
     },
     {
       "column": "public.credit_payout_destinations.bank_name",
@@ -300,7 +306,9 @@
     {
       "column": "public.customer_policy_acceptance.ip_address",
       "phase": "phase2-address",
-      "status": "no-stage-mapped"
+      "status": "proof-only",
+      "reviewedRef": "38bb30577",
+      "note": "Dormant source no runtime writers/readers; retained acceptance proof only, no fabricated policy snapshot or consent activation."
     },
     {
       "column": "public.customer_saved_locations.address",
@@ -322,7 +330,9 @@
     {
       "column": "public.delivery_job_stops.address",
       "phase": "phase2-address",
-      "status": "no-stage-mapped"
+      "status": "staged-code",
+      "reviewedRef": "8cf104058",
+      "note": "Bounded stored-stop source-off shadow only pinned core/addStop writers; pool/read/sweep materialization, virtual/partial/missing core and parent source/lifecycle scope block full coverage and activation."
     },
     {
       "column": "public.delivery_job_stops.lat",
@@ -377,7 +387,9 @@
     {
       "column": "public.delivery_orders.delivery_address",
       "phase": "phase2-address",
-      "status": "no-stage-mapped"
+      "status": "staged-code",
+      "reviewedRef": "240097adb",
+      "note": "Scoped typed source-off warehouse shipment address, exact OFF single INSERT and staged transactional sidecar; guest/ownerless or unresolved retained rows block activation; routing and assignment unchanged."
     },
     {
       "column": "public.delivery_vehicles.plate",
@@ -553,7 +565,8 @@
     {
       "column": "public.jobs.location_address",
       "phase": "phase2-address",
-      "status": "no-stage-mapped"
+      "status": "no-stage-mapped",
+      "note": "Source-only design and synthetic role/template review 9e7bd1f7d; six inserts, dynamic revision JSONB/appointment mirror/exact reveal/arrival and public approximate geo blockers; no whole-field stage. Separate generated booking description correction reviewed in code-only PR #1563, no historical/live exposure claim."
     },
     {
       "column": "public.jobs.location_approx_lat",
@@ -593,7 +606,9 @@
     {
       "column": "public.login_agreements.ip_address",
       "phase": "phase2-address",
-      "status": "no-stage-mapped"
+      "status": "staged-code",
+      "reviewedRef": "ed1d93fcf",
+      "note": "Typed additive source-off dual-writer IP evidence; exact raw/nullable value and original nonfatal login logging retained; owner proof/cutover pending."
     },
     {
       "column": "public.logistics_audit_log.ip_address",
@@ -622,7 +637,9 @@
     {
       "column": "public.oxsteed_credit_cards.shipping_address",
       "phase": "phase2-address",
-      "status": "no-stage-mapped"
+      "status": "staged-code",
+      "reviewedRef": "766bf04cc",
+      "note": "Exact whole-value source-off JSONB shadow preserves unknown keys and numerics, shared physical request writer; strict reader and wildcard/fulfillment/retention proof pending. Not whole-field completion or key-path coverage."
     },
     {
       "column": "public.password_reset_attempts.ip_address",
@@ -686,7 +703,9 @@
     {
       "column": "public.pooled_order_participants.destination_address",
       "phase": "phase2-address",
-      "status": "no-stage-mapped"
+      "status": "staged-code",
+      "reviewedRef": "240097adb",
+      "note": "Scoped typed source-off writer within existing locked pooled join and funds/quantity semantics; inactive/retained order and unresolved user scope block activation."
     },
     {
       "column": "public.product_reviews.reviewer_ip_address",
@@ -743,7 +762,9 @@
     {
       "column": "public.restaurant_location_memberships.pay_rate_cents",
       "phase": "phase2-payroll-payout",
-      "status": "no-stage-mapped"
+      "status": "staged-code",
+      "reviewedRef": "492e67c91",
+      "note": "Partial source-off typed location wage, two known default-null writers only; non-null setter and effective payroll/forecast SQL reader coverage explicitly incomplete; no calc or currency inference."
     },
     {
       "column": "public.restaurant_locations.address_city",
@@ -865,7 +886,9 @@
     {
       "column": "public.tool_rental_terms_acceptance.ip_address",
       "phase": "phase2-address",
-      "status": "no-stage-mapped"
+      "status": "staged-code",
+      "reviewedRef": "b5c11664d",
+      "note": "Exact nullable retained IP source-off two existing consent writers; independent width repair fbce44acb. No consent/invoice or role change; owner proof pending."
     },
     {
       "column": "public.tool_rentals.hourly_rate",
@@ -919,7 +942,9 @@
     {
       "column": "public.user_legal_acceptances.ip_address",
       "phase": "phase2-address",
-      "status": "no-stage-mapped"
+      "status": "proof-only",
+      "reviewedRef": "a733102e1",
+      "note": "Retained legal evidence sidecar only; canonical document_id mismatch and immutable raw audit mirror block writer/read conversion and activation."
     },
     {
       "column": "public.user_legal_acceptances.signature_first_name",
@@ -948,12 +973,16 @@
     {
       "column": "public.users.address_line1",
       "phase": "phase2-address",
-      "status": "no-stage-mapped"
+      "status": "staged-code",
+      "reviewedRef": "b976cd15d",
+      "note": "Exact private street typed source-off four writer hooks; owner proof and lifecycle invalidation. Strict readers/Customer360 semantics and enabled OTP proof pending."
     },
     {
       "column": "public.users.address_line2",
       "phase": "phase2-address",
-      "status": "no-stage-mapped"
+      "status": "staged-code",
+      "reviewedRef": "b976cd15d",
+      "note": "Exact optional private street source-off, null versus empty preserved; old terminal retention gap verified separately, no policy change."
     },
     {
       "column": "public.users.background_check_id",

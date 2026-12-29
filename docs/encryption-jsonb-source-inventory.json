@@ -1,7 +1,7 @@
 {
-  "generatedFromCommit": "808e41cbb5dde22f3480314c0d2894d53f0f4c8c",
+  "generatedFromCommit": "60a649cf599bcacffd3d527d5d89c391d2dec375",
   "scope": "Static server source only; no production data. Table and column co-occurrence is deliberately conservative, not proven SQL read/write. Table-only SQL can include wildcard or dynamic operations; lack of a static candidate never proves absence.",
-  "sourceFiles": 2203,
+  "sourceFiles": 2236,
   "fields": 553,
   "byKeyPathStatus": {
     "unclassified-pending-jsonb-phase": 551,
@@ -1568,6 +1568,7 @@
         "services/businessOwner/workStartService.js",
         "services/businessRoleTemplates.js",
         "services/businessTeamReadiness.js",
+        "services/chatThreadAccess.js",
         "services/jobCrewMessaging.js",
         "services/permissionsService.js",
         "services/recurringProcurementService.js",
@@ -1620,6 +1621,7 @@
         "services/businessOwner/workStartService.js",
         "services/businessRoleTemplates.js",
         "services/businessTeamReadiness.js",
+        "services/chatThreadAccess.js",
         "services/jobCrewMessaging.js",
         "services/recurringProcurementService.js",
         "services/restaurantMerchantHomeService.js",
@@ -1668,6 +1670,7 @@
         "scripts/verify-oxsteed-credit.js",
         "security/businessMemberWage.js",
         "security/businessMemberWageMaintenance.js",
+        "security/restaurantLocationRateEncryption.js",
         "services/access/accessAreas.js",
         "services/access/accessService.js",
         "services/access/backfill.js",
@@ -1689,7 +1692,6 @@
         "services/careers/profileFacts.js",
         "services/careers/reports.js",
         "services/careers/talent.js",
-        "services/chatThreadAccess.js",
         "services/customer360Sources.js",
         "services/foodCashbackService.js",
         "services/helperBusinessTransitionService.js",
@@ -2106,10 +2108,13 @@
       "protection": "plaintext-justified",
       "keyPathStatus": "unclassified-pending-jsonb-phase",
       "literalMentionFiles": [
-        "security/dataClassification.js"
+        "security/dataClassification.js",
+        "security/shiftVersionWageProof.js"
       ],
       "possibleSqlWriteFiles": [],
-      "possibleSqlReadFiles": [],
+      "possibleSqlReadFiles": [
+        "security/shiftVersionWageProof.js"
+      ],
       "tableOnlySqlReviewFiles": [
         "scripts/business-member-wage-sql-check.cjs",
         "services/restaurantPortalSchedulePay.js"
@@ -2365,6 +2370,8 @@
         "scripts/writing-style-guide-strict-sql-check.cjs",
         "security/businessEinCoverage.js",
         "security/businessEinSuccessor.js",
+        "security/logisticsRecordAddressEncryption.js",
+        "security/shiftVersionWageProof.js",
         "services/access/accessAreas.js",
         "services/access/accessService.js",
         "services/access/backfill.js",
@@ -2646,6 +2653,8 @@
         "scripts/writing-style-guide-strict-sql-check.cjs",
         "security/businessEinCoverage.js",
         "security/businessEinSuccessor.js",
+        "security/logisticsRecordAddressEncryption.js",
+        "security/shiftVersionWageProof.js",
         "services/access/accessAreas.js",
         "services/access/accessService.js",
         "services/access/backfill.js",
@@ -2833,6 +2842,7 @@
         "services/businessTeamReadiness.js",
         "services/careers/access.js",
         "services/careers/marketplace/agency.js",
+        "services/chatThreadAccess.js",
         "services/customer360Workspace.js",
         "services/jobCrewMessaging.js",
         "services/permissionsService.js",
@@ -2892,6 +2902,7 @@
         "services/businessTeamReadiness.js",
         "services/careers/access.js",
         "services/careers/marketplace/agency.js",
+        "services/chatThreadAccess.js",
         "services/jobCrewMessaging.js",
         "services/recurringProcurementService.js",
         "services/restaurantPersona/access.js",
@@ -3013,6 +3024,8 @@
         "scripts/writing-style-guide-strict-sql-check.cjs",
         "security/businessEinCoverage.js",
         "security/businessEinSuccessor.js",
+        "security/logisticsRecordAddressEncryption.js",
+        "security/shiftVersionWageProof.js",
         "services/access/accessAreas.js",
         "services/access/accessService.js",
         "services/access/backfill.js",
@@ -3051,7 +3064,6 @@
         "services/careers/profile.js",
         "services/careers/searchExtras.js",
         "services/careers/talent.js",
-        "services/chatThreadAccess.js",
         "services/checkoutPickupLocations.js",
         "services/creditCashbackService.js",
         "services/creditLegsService.js",
@@ -5114,6 +5126,7 @@
         "controllers/localDeliveryProofController.js",
         "realtime/chatNamespace.js",
         "scripts/verify-local-delivery.js",
+        "security/deliveryStopAddressEncryption.js",
         "services/deliveryDelayEscalationService.js",
         "services/deliveryDriverShiftService.js",
         "services/deliveryEtaService.js",
@@ -5159,6 +5172,7 @@
         "controllers/localDeliveryItemPhotoController.js",
         "controllers/localDeliveryProofController.js",
         "realtime/chatNamespace.js",
+        "security/deliveryStopAddressEncryption.js",
         "services/deliveryDelayEscalationService.js",
         "services/deliveryDriverShiftService.js",
         "services/deliveryEtaService.js",
@@ -7011,6 +7025,8 @@
         "scripts/verify-credit-performance.js",
         "scripts/verify-oxsteed-credit.js",
         "scripts/verify-restaurant-screen-sync.cjs",
+        "security/restaurantLocationRateEncryption.js",
+        "security/shiftVersionWageProof.js",
         "services/abandonedRecoveryWorker.js",
         "services/access/accessAreas.js",
         "services/access/accessService.js",
@@ -7233,6 +7249,8 @@
         "scripts/verify-oxsteed-credit.js",
         "scripts/verify-restaurant-screen-sync.cjs",
         "scripts/verifyRestaurantStoreMenu.js",
+        "security/restaurantLocationRateEncryption.js",
+        "security/shiftVersionWageProof.js",
         "services/abandonedRecoveryWorker.js",
         "services/access/activation.js",
         "services/access/featureRegistry.js",
@@ -10306,6 +10324,7 @@
         "controllers/cartCheckoutController.js",
         "controllers/oneTruthController.js",
         "growth/rollups/domain.js",
+        "security/marketplaceOrderShippingPaths.js",
         "services/affiliateSupplierOrders.js",
         "services/marketplaceManualOrder.js"
       ],
@@ -10320,6 +10339,7 @@
         "controllers/cartCheckoutController.js",
         "controllers/oneTruthController.js",
         "growth/rollups/domain.js",
+        "security/marketplaceOrderShippingPaths.js",
         "services/affiliateSupplierOrders.js"
       ],
       "tableOnlySqlReviewFiles": [
@@ -10387,6 +10407,7 @@
         "jobs/affiliateCommissionBatch.js",
         "jobs/marketplacePendingOrderExpiry.js",
         "jobs/marketplaceRefundReconciliation.js",
+        "security/marketplaceOrderShippingPaths.js",
         "services/affiliateAntiFraudService.js",
         "services/affiliateProgramOffboarding.js",
         "services/affiliateSupplierOrders.js",
@@ -11601,6 +11622,7 @@
         "scripts/credit-card-security-rehearsal.js",
         "scripts/credit-isolated-kiosk.js",
         "scripts/verify-credit-failure-injection.js",
+        "security/creditCardShippingAddressEncryption.js",
         "services/creditKioskCashier.js",
         "services/oxsteedCreditCardRecovery.js",
         "services/oxsteedCreditCardSecurity.js",
@@ -11646,7 +11668,8 @@
       ],
       "tableOnlySqlReviewFiles": [
         "controllers/oneTruthController.js",
-        "jobs/scheduledDeletionJob.js"
+        "jobs/scheduledDeletionJob.js",
+        "security/creditCardShippingAddressEncryption.js"
       ],
       "disposition": "source-review-required"
     },
@@ -11658,6 +11681,7 @@
       "keyPathStatus": "unclassified-pending-jsonb-phase",
       "literalMentionFiles": [
         "controllers/oneTruthController.js",
+        "security/creditCardShippingAddressEncryption.js",
         "services/oxsteedCreditCardService.js"
       ],
       "possibleSqlWriteFiles": [
@@ -11665,6 +11689,7 @@
       ],
       "possibleSqlReadFiles": [
         "controllers/oneTruthController.js",
+        "security/creditCardShippingAddressEncryption.js",
         "services/oxsteedCreditCardService.js"
       ],
       "tableOnlySqlReviewFiles": [
@@ -14137,6 +14162,8 @@
         "scripts/business-member-wage-sql-check.cjs",
         "scripts/credit-isolated-kiosk.js",
         "scripts/verify-restaurant-screen-sync.cjs",
+        "security/restaurantLocationRateEncryption.js",
+        "security/shiftVersionWageProof.js",
         "services/access/accessService.js",
         "services/access/financeStanding.js",
         "services/businessAuditLog.js",
@@ -16246,6 +16273,7 @@
         "controllers/toolReviewsController.js",
         "controllers/userReportController.js",
         "routes/toolRentals.js",
+        "security/toolTermsIpEncryption.js",
         "services/equipmentOperations.js"
       ],
       "disposition": "source-review-required"
@@ -16278,6 +16306,7 @@
         "controllers/toolReviewsController.js",
         "controllers/userReportController.js",
         "routes/toolRentals.js",
+        "security/toolTermsIpEncryption.js",
         "utils/toolRentalRules.js"
       ],
       "disposition": "source-review-required"

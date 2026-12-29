@@ -1,3 +1,4 @@
+const { insertLoginAgreement } = require('../security/loginAgreementIpEncryption');
 // Phase 2 - Auth controller (3-step registration, login, OTP, refresh, logout)
 // + Customer Registration Flow (3-step)
 // + 2FA (TOTP) support on login
@@ -48,6 +49,7 @@ const { issueBearerToken, bearerTokenCandidates, isStoredBearerHash } = require(
 const { blindIndex } = require('../utils/blindIndex');
 const { generateUserId, userContactColumns } = require('../security/contactFields');
 const { finishUserContactSuccessorWrite } = require('../security/userContactSuccessor');
+const { afterStreetWrite } = require('../security/userProfileStreetEncryption');
 const { userContactRead: contactRead, authUserProjection } = require('../security/userContactRead');
 const { liftExpiredSuspension } = require('../utils/suspension');
 const {
@@ -643,11 +645,7 @@ async function login(req, res, next) {
         || req.ip
         || null;
       const ua = req.headers['user-agent'] || null;
-      await pool.query(
-        `INSERT INTO login_agreements (user_id, full_name, ip_address, user_agent)
-         VALUES ($1, $2, $3, $4)`,
-        [user.id, String(agreementName).trim(), ip, ua]
-      );
+      await insertLoginAgreement(pool, 'password', [user.id, String(agreementName).trim(), ip, ua]);
     } catch (logErr) {
       logger.warn('Failed to record login agreement', { userId: user.id, error: logErr.message });
     }
@@ -1935,6 +1933,7 @@ async function verifyRegistrationOTP(req, res) {
         ]
       );
       await finishUserContactSuccessorWrite(client, contact, result.rows[0]?.id);
+      await afterStreetWrite(client,{id:result.rows[0]?.id,expected:{address_line1:addr1,address_line2:null}});
       const growthRole = ['customer', 'helper'].includes(pendingRole) ? pendingRole : 'customer';
       await require('../growth/emit').emitDomainEvent(client, 'account.verified', {
         role: growthRole,
@@ -2619,6 +2618,8 @@ async function updateProfile(req, res) {
       updateParams
     );
     if (contact?.phone && rows[0]) await finishUserContactSuccessorWrite(client, contact, rows[0].id);
+    const streetTouched=Object.fromEntries(addressSets.filter(([field,value])=>['address_line1','address_line2'].includes(field)&&value!==undefined));
+    if (Object.keys(streetTouched).length&&rows[0]) await afterStreetWrite(client,{id:rows[0].id,expected:streetTouched});
     const finalRow = didModeSwitch && updatedUser
       ? { ...updatedUser, ...contactRead.hydrate(rows[0], ['email', 'phone']) }
       : contactRead.hydrate(rows[0], ['email', 'phone']);

@@ -30,6 +30,7 @@ const { accrueDriverPayout, approvePayout, markPayoutPaid, recordExternalEvidenc
 // Group 9 Slice C (items 462/463): multi-stop sequence + window warnings.
 const { loadJobStops, ensureJobStops, safeStopsWithRelay, normalizeStopInput, computeWindowWarnings, TERMINAL_STATUSES: STOP_TERMINAL_STATUSES } = require('../services/deliveryJobStopsService');
 const relayService = require('../services/deliveryPhoneRelayService');
+const {afterStopAddressWrite}=require('../security/deliveryStopAddressEncryption');
 // Group 9 Slice D (items 470/475): structured metadata for the wrong-item
 // and recipient-unavailable issue codes.
 const { normalizeIssueMetadata } = require('../services/deliveryIssueMetadata');
@@ -702,7 +703,7 @@ exports.create = async (req, res, next) => {
     // Group 9 Slice C (item 462): a new job starts as its two legacy
     // stops (origin pickup, destination dropoff), in the same transaction
     // as the job row, so the stop sequence always exists.
-    await ensureJobStops(client, rows[0]);
+    await ensureJobStops(client, rows[0],{pinned:true,actor:{kind:'owner',id:req.user.id}});
     await client.query('UPDATE delivery_jobs SET quote_accepted_at=NOW(),quote_accepted_by_user_id=$2 WHERE id=$1',[rows[0].id,req.user.id]);
     await client.query('UPDATE delivery_quotes SET delivery_job_id = $1, accepted_at = NOW(), accepted_by_user_id = $2 WHERE id = $3', [rows[0].id, req.user.id, quoteId]);
     if (requestId) await client.query('UPDATE delivery_request_idempotency SET delivery_job_id = $1, response_snapshot = $2 WHERE customer_user_id = $3 AND idempotency_key = $4', [rows[0].id, JSON.stringify(customerSafeJob(rows[0],req.user)), req.user.id, requestId]);
@@ -869,8 +870,8 @@ function stopAssigned(job, user) {
   return [job.helper_user_id, job.internal_driver_user_id].some((id) => id && String(id) === String(user.id));
 }
 
-async function loadStoredStops(client, job) {
-  await ensureJobStops(client, job);
+async function loadStoredStops(client, job,actor) {
+  await ensureJobStops(client, job,{pinned:true,actor});
   return loadJobStops(client, job);
 }
 
@@ -894,7 +895,7 @@ exports.addStop = async (req, res, next) => {
     await client.query('BEGIN');
     const { rows: [locked] } = await client.query('SELECT status FROM delivery_jobs WHERE id = $1 FOR UPDATE', [job.id]);
     if (!locked || !['posted', 'assigned'].includes(locked.status)) throw new AppError('Stops can only be added before pickup', 409, 'delivery_stop_unavailable');
-    const stops = await loadStoredStops(client, job);
+    const stops = await loadStoredStops(client, job,{kind:'owner',id:req.user.id});
     const order = Math.max(...stops.map((entry) => Number(entry.stop_order) || 0)) + 1;
     const { rows: [created] } = await client.query(
       `INSERT INTO delivery_job_stops
@@ -905,6 +906,7 @@ exports.addStop = async (req, res, next) => {
         stop.lat, stop.lng, stop.contactName, stop.contactPhone, stop.instructions,
         stop.windowStart, stop.windowEnd],
     );
+    await afterStopAddressWrite(client,job,created,{kind:'owner',id:req.user.id});
     await client.query('COMMIT');
     res.status(201).json({ success: true, stop: created });
   } catch (error) {
@@ -925,7 +927,7 @@ exports.reorderStops = async (req, res, next) => {
     await client.query('BEGIN');
     const { rows: [locked] } = await client.query('SELECT status FROM delivery_jobs WHERE id = $1 FOR UPDATE', [job.id]);
     if (!locked || STOP_TERMINAL_STATUSES.has(locked.status)) throw new AppError('Stops cannot be reordered on a finished job', 409, 'delivery_stop_unavailable');
-    const stops = await loadStoredStops(client, job);
+    const stops = await loadStoredStops(client, job,{kind:'assigned',id:req.user.id});
     const storedIds = stops.map((stop) => String(stop.id)).sort();
     const requestedIds = stopIds.map((id) => String(id)).sort();
     if (storedIds.length !== requestedIds.length || storedIds.some((id, index) => id !== requestedIds[index])) {
@@ -974,7 +976,7 @@ exports.completeStop = async (req, res, next) => {
     // materialization the virtual id resolves to the stored stop of
     // that type, and any other non-numeric id 404s cleanly instead of
     // reaching the bigint column at all.
-    await ensureJobStops(client, job);
+    await ensureJobStops(client, job,{pinned:true,actor:{kind:'assigned',id:req.user.id}});
     let stop;
     const virtualType = req.params.stopId === 'virtual-pickup' ? 'pickup'
       : req.params.stopId === 'virtual-dropoff' ? 'dropoff' : null;
@@ -1030,7 +1032,7 @@ exports.skipStop = async (req, res, next) => {
     await client.query('BEGIN');
     const { rows: [locked] } = await client.query('SELECT status FROM delivery_jobs WHERE id = $1 FOR UPDATE', [job.id]);
     if (!locked || STOP_TERMINAL_STATUSES.has(locked.status)) throw new AppError('Stops cannot be skipped on a finished job', 409, 'delivery_stop_unavailable');
-    await ensureJobStops(client, job);
+    await ensureJobStops(client, job,{pinned:true,actor:{kind:'assigned',id:req.user.id}});
     let stop;
     const virtualType = req.params.stopId === 'virtual-pickup' ? 'pickup'
       : req.params.stopId === 'virtual-dropoff' ? 'dropoff' : null;
@@ -1101,7 +1103,7 @@ exports.updateStopNote = async (req, res, next) => {
     await client.query('BEGIN');
     const { rows: [locked] } = await client.query('SELECT status FROM delivery_jobs WHERE id = $1 FOR UPDATE', [job.id]);
     if (!locked || STOP_TERMINAL_STATUSES.has(locked.status)) throw new AppError('Stop notes cannot be changed on a finished job', 409, 'delivery_stop_unavailable');
-    const stops = await loadStoredStops(client, job);
+    const stops = await loadStoredStops(client, job,{kind:'assigned',id:req.user.id});
     const stop = stops.find((entry) => String(entry.id) === String(req.params.stopId));
     if (!stop) throw new AppError('Delivery stop not found', 404, 'delivery_stop_not_found');
     const { rows: [updated] } = await client.query(
@@ -1485,7 +1487,7 @@ exports.updateStatus = async (req,res,next) => {
       // kept consistent in the same transaction. Materialize the stops
       // first: a job with no stored stops still reads its two legacy
       // stops, and the confirmation needs a stored row to land on.
-      await ensureJobStops(client, updated);
+      await ensureJobStops(client, updated,{pinned:true,actor:{kind:'assigned',id:req.user.id}});
       await client.query(
         `UPDATE delivery_job_stops SET confirmed_pieces=$2, pieces_mismatch=$3, condition_acknowledged=$4,
            condition_note=$5, condition_acknowledged_at=NOW(), condition_acknowledged_by_user_id=$6, updated_at=NOW()

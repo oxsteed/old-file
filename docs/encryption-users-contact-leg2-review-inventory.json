@@ -1424,6 +1424,26 @@
     "contactHint": true,
     "wildcardHint": false
   },
+  "security/creditBankReferenceProof.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "security/creditPayoutBankCodeEncryption.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "security/customerPolicyIpProof.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "security/deliveryStopAddressEncryption.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
   "security/directQuoteChallengeZipEncryption.js": {
     "status": "not-contact-reader",
     "contactHint": false,
@@ -1454,6 +1474,11 @@
     "contactHint": false,
     "wildcardHint": false
   },
+  "security/logisticsRecordAddressEncryption.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
   "security/messageEditHistoryEncryption.js": {
     "status": "not-contact-reader",
     "contactHint": false,
@@ -1474,6 +1499,11 @@
     "contactHint": false,
     "wildcardHint": true
   },
+  "security/restaurantLocationRateEncryption.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
   "security/savedLocationEncryption.js": {
     "status": "not-contact-reader",
     "contactHint": false,
@@ -1489,6 +1519,11 @@
     "contactHint": false,
     "wildcardHint": true
   },
+  "security/shiftVersionWageProof.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
+  },
   "security/supportAiDraftBodyEncryption.js": {
     "status": "not-contact-reader",
     "contactHint": false,
@@ -1498,6 +1533,11 @@
     "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
+  },
+  "security/toolTermsIpEncryption.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": true
   },
   "security/translationRequestContentEncryption.js": {
     "status": "not-contact-reader",
@@ -1527,6 +1567,11 @@
   "security/userInternalClassification.js": {
     "status": "writer-or-audit-only",
     "contactHint": true,
+    "wildcardHint": true
+  },
+  "security/userProfileStreetEncryption.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
     "wildcardHint": true
   },
   "security/vehiclePlateSuccessor.js": {

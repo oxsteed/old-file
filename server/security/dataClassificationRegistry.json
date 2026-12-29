@@ -9,18 +9,18 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1717,
-   "columns": 20966,
+   "tables": 1730,
+   "columns": 20993,
    "jsonbColumns": 553,
    "byClass": {
-    "O1": 14957,
+    "O1": 14970,
     "S1": 340,
     "S3": 4508,
-    "S2": 1161
+    "S2": 1175
    },
    "byProtection": {
-    "plaintext-justified": 14957,
-    "encrypted": 117,
+    "plaintext-justified": 14970,
+    "encrypted": 131,
     "plaintext-debt": 5613,
     "hashed": 276,
     "never-stored": 3
@@ -21605,6 +21605,18 @@
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
    ]
   },
+  "public.business_shift_version_wage_private": {
+   "hourly_wage_cents_encrypted": [
+    "S2",
+    "encrypted",
+    "Proof-only exact immutable historical hourly wage snapshot with payroll purpose, source trigger/read/activation blocked"
+   ],
+   "version_id": [
+    "O1",
+    "plaintext-justified",
+    "Operational immutable shift version FK; follows original deletion, no wage value"
+   ]
+  },
   "public.business_skills": {
    "business_id": [
     "O1",
@@ -35044,6 +35056,18 @@
     "Row identifier or foreign key needed for joins and references; carries no user content."
    ]
   },
+  "public.credit_bank_reference_private": {
+   "bank_reference_encrypted": [
+    "S2",
+    "encrypted",
+    "Proof-only exact retained bank reference with payout context, immutable audit and settlement fallback blockers; source OFF"
+   ],
+   "instruction_id": [
+    "O1",
+    "plaintext-justified",
+    "Operational bank instruction FK; follows original retention, no reference value"
+   ]
+  },
   "public.credit_bonus_accounts": {
    "closure_grace_until": [
     "O1",
@@ -35502,6 +35526,18 @@
     "O1",
     "plaintext-justified",
     "Public-by-design published field (display name, slug, menu, listing) shown to other users by product design."
+   ]
+  },
+  "public.credit_card_shipping_address_private": {
+   "card_id": [
+    "O1",
+    "plaintext-justified",
+    "Operational physical card FK; inherits parent deletion and holds no address value"
+   ],
+   "shipping_address_encrypted": [
+    "S2",
+    "encrypted",
+    "Source-disabled exact private physical card shipping JSONB address-purpose envelope, card and customer AAD; legacy source remains debt"
    ]
   },
   "public.credit_cashback_config": {
@@ -36799,6 +36835,18 @@
     "O1",
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.credit_payout_bank_code_private": {
+   "bank_code_encrypted": [
+    "S2",
+    "encrypted",
+    "Staged exact nullable routing shadow only; canonical routing/fingerprint/export parity unresolved, source OFF"
+   ],
+   "destination_id": [
+    "O1",
+    "plaintext-justified",
+    "Operational payout destination FK; no routing value, follows parent deletion"
    ]
   },
   "public.credit_payout_bank_name_private": {
@@ -40474,6 +40522,18 @@
     "phase4-hashing: HMAC hash with rotating salt: field-encrypt per spec section 6"
    ]
   },
+  "public.customer_policy_ip_private": {
+   "acceptance_id": [
+    "O1",
+    "plaintext-justified",
+    "Operational customer policy acceptance FK; follows parent deletion, no IP evidence"
+   ],
+   "ip_address_encrypted": [
+    "S2",
+    "encrypted",
+    "Proof-only exact retained nullable customer policy IP with identity purpose; no app writer, no inferred policy version, source OFF"
+   ]
+  },
   "public.customer_saved_locations": {
    "address": [
     "S2",
@@ -42600,6 +42660,18 @@
     "Workflow status/enum needed for state machines and filtering; not user content."
    ]
   },
+  "public.delivery_order_address_private": {
+   "delivery_address_encrypted": [
+    "S2",
+    "encrypted",
+    "Source-disabled exact delivery address with recipient and nullable allocation/shipment/business scope AAD"
+   ],
+   "delivery_order_id": [
+    "O1",
+    "plaintext-justified",
+    "Operational SERIAL FK to exact delivery record; inherits parent retention"
+   ]
+  },
   "public.delivery_orders": {
    "allocation_id": [
     "O1",
@@ -43486,6 +43558,18 @@
     "O1",
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.delivery_stop_address_private": {
+   "address_encrypted": [
+    "S2",
+    "encrypted",
+    "Source-disabled typed stored stop address, exact stop/job/customer/type/core AAD; mirrors and gates unchanged"
+   ],
+   "stop_id": [
+    "O1",
+    "plaintext-justified",
+    "Operational BIGINT FK to stored delivery stop; inherits parent retention"
    ]
   },
   "public.delivery_telematics_connections": {
@@ -65352,6 +65436,18 @@
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
    ]
   },
+  "public.legal_acceptance_ip_private": {
+   "acceptance_id": [
+    "O1",
+    "plaintext-justified",
+    "Operational acceptance FK, follows parent retention/deletion; no IP value"
+   ],
+   "ip_address_encrypted": [
+    "S2",
+    "encrypted",
+    "Proof-only exact nullable retained legal acceptance IP, identity purpose, independent row/subject/document/version/signer/time binding; writer and activation blocked"
+   ]
+  },
   "public.legal_audit_log": {
    "action_type": [
     "O1",
@@ -67350,6 +67446,18 @@
     "O1",
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.login_agreement_ip_private": {
+   "agreement_id": [
+    "O1",
+    "plaintext-justified",
+    "Operational login agreement FK, follows parent deletion, no IP value"
+   ],
+   "ip_address_encrypted": [
+    "S2",
+    "encrypted",
+    "Staged exact nullable login agreement IP legal evidence, identity purpose, dedicated row/subject/signer/time proof, source gates OFF"
    ]
   },
   "public.login_agreements": {
@@ -82635,6 +82743,18 @@
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
    ]
   },
+  "public.pooled_participant_destination_private": {
+   "destination_address_encrypted": [
+    "S2",
+    "encrypted",
+    "Source-disabled typed destination with participant, campaign, user and nullable business AAD"
+   ],
+   "participant_id": [
+    "O1",
+    "plaintext-justified",
+    "Operational SERIAL FK to exact participant scope; inherits parent retention"
+   ]
+  },
   "public.pre_chat_forms": {
    "attachment_url": [
     "S3",
@@ -94487,6 +94607,18 @@
     "O1",
     "plaintext-justified",
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ]
+  },
+  "public.restaurant_location_rate_private": {
+   "assignment_id": [
+    "O1",
+    "plaintext-justified",
+    "Operational store assignment FK, follows parent retention, no wage value"
+   ],
+   "pay_rate_cents_encrypted": [
+    "S2",
+    "encrypted",
+    "Staged exact nullable store wage amount with recorded period and tenant/member/store scope; source OFF, non-null writer inventory incomplete"
    ]
   },
   "public.restaurant_location_readiness": {
@@ -110895,6 +111027,18 @@
     "Row identifier or foreign key needed for joins and references; carries no user content."
    ]
   },
+  "public.tool_terms_ip_private": {
+   "acceptance_id": [
+    "O1",
+    "plaintext-justified",
+    "Operational tool terms acceptance FK; follows parent deletion, no IP value"
+   ],
+   "ip_address_encrypted": [
+    "S2",
+    "encrypted",
+    "Staged exact nullable tool-rental terms IP with recorded booking/subject/role/version/time binding, source OFF"
+   ]
+  },
   "public.totp_used_counters": {
    "max_counter": [
     "O1",
@@ -112734,6 +112878,23 @@
     "O1",
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.user_profile_street_private": {
+   "address_line1_encrypted": [
+    "S2",
+    "encrypted",
+    "Source-disabled exact profile street typed null/string with user UUID and field AAD"
+   ],
+   "address_line2_encrypted": [
+    "S2",
+    "encrypted",
+    "Source-disabled exact optional profile street typed null/string with user UUID and field AAD"
+   ],
+   "user_id": [
+    "O1",
+    "plaintext-justified",
+    "Operational profile UUID FK and exact street sidecar scope"
    ]
   },
   "public.user_reports": {
