@@ -4,7 +4,6 @@
 // flows into the Life Pulse regardless of how money was earned.
 
 const pool   = require('../db');
-const { randomUUID } = require('node:crypto');
 const {userContactRead:contactRead}=require('../security/userContactRead');
 async function invoiceRecipient(client,email){
  const address=String(email).toLowerCase();
@@ -25,7 +24,7 @@ const { logBusinessAction } = require('../services/businessAuditLog');
 const { isImpersonatedRequest } = require('../middleware/rejectImpersonated');
 const {
   reviewError, requiredReviewVersion, assertReviewVersion, balanceOf, requestedAmount,
-  canonicalProofReference, assertUnusedProof, requireBoundProof, appendProofUse, majorFromMinor,
+  canonicalProofReference, newPaymentProofBindingId, assertUnusedProof, requireBoundProof, appendProofUse, majorFromMinor,
 } = require('../utils/businessInvoicePaymentReview');
 
 const {
@@ -325,7 +324,7 @@ async function submitBusinessInvoicePaymentProof(req, res) {
          WHERE id = $1 AND business_id = $2
          RETURNING *`,
         [req.params.invoiceId, access.id, proofRef, attachment, req.user.id,
-          String(amount), String(balance.total), String(balance.prior), balance.currency, balance.digits, randomUUID()]);
+          String(amount), String(balance.total), String(balance.prior), balance.currency, balance.digits, newPaymentProofBindingId()]);
       if (!updated) throw reviewError(409, 'invoice_review_changed', 'The invoice changed. Reload before retrying.');
       await logBusinessAction(req, {
         client, throwOnError: true, business_id: access.id,

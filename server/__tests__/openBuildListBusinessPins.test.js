@@ -115,7 +115,11 @@ describe('route-level pins', () => {
     expect(src).toContain('/invoices/:invoiceId/pay/proof');
     expect(src).toContain('submitBusinessInvoicePaymentProof');
     const ctrl = read('controllers/businessInvoiceController.js');
-    expect(ctrl).toContain('invoice_payment_proof_required');
+    const review = read('utils/businessInvoicePaymentReview.js');
+    expect(review).toContain('invoice_payment_proof_required');
+    expect(ctrl).toContain('canonicalProofReference(req.body?.paymentProofReference');
+    expect(ctrl).toContain('requireBoundProof(existing, balance, amount)');
+    expect(ctrl).toContain('await appendProofUse(client, existing, balance, amount, confirmerId)');
     expect(ctrl).toContain('invoice_mark_paid_second_approver_required');
   });
 

@@ -2,6 +2,10 @@
 
 // Explicit opt-in to the shared disposable synthetic database; never load .env.
 jest.unmock('pg');
+// This suite exercises real PostgreSQL: the proof-use INSERT and invoice UPDATE
+// must be committed in the SAME backend transaction, not the global Jest
+// pool.query shim used by unit tests.
+jest.unmock('../utils/transaction');
 const databaseUrl = process.env.STATEMENT_TEST_DATABASE_URL;
 const permitted = (() => {
   try { const u = new URL(databaseUrl); return ['postgres:', 'postgresql:'].includes(u.protocol)
@@ -92,6 +96,17 @@ dbDescribe('source capture and integrated settlement builders on PostgreSQL (694
     const doc = await getDocument('business');
     expect(doc.receivables).toMatchObject({ invoicedCents: 10000, collectedOrAdjustedCents: 10000, closingOutstandingCents: 0 });
     expect(doc.receivables.movements.map(m => m.collectedOrAdjustedCents)).toEqual([0, 3000, 4000, 3000]);
+    const { rows: proofUses } = await pool.query(
+      `SELECT previous_paid_minor::text AS prior, amount_minor::text AS amount,
+              proof_ref_encrypted LIKE 'v2.%' AS encrypted,
+              maker_user_id <> checker_user_id AS distinct_approvers
+         FROM business_invoice_payment_proof_uses
+        WHERE invoice_id=$1 AND business_id=$2 ORDER BY previous_paid_minor`, [invoiceId, business]);
+    expect(proofUses).toEqual([
+      { prior: '0', amount: '3000', encrypted: true, distinct_approvers: true },
+      { prior: '3000', amount: '4000', encrypted: true, distinct_approvers: true },
+      { prior: '7000', amount: '3000', encrypted: true, distinct_approvers: true },
+    ]);
     expect(documentToCsv(doc, copy.en)).toContain('"\'=1+1"');
     expect(normalizeSettlementDocument(doc).summary.find(s => s.labelKey === 'collectedAdjusted').minor).toBe(10000);
     const pdf = await renderSettlementStatementPdf(doc);

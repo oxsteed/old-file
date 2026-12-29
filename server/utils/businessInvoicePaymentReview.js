@@ -84,6 +84,9 @@ function evidenceKey(value) {
   return key;
 }
 
+// Internal immutable review identity, never a public bearer token.
+function newPaymentProofBindingId() { return crypto.randomUUID(); }
+
 function referenceContext(row) {
   return { purpose: 'payout', table: 'business_invoice_payment_proof_uses',
     column: 'proof_ref_encrypted', rowId: [row.id, row.business_id, row.invoice_id, row.proof_binding_id].join(':') };
@@ -187,5 +190,5 @@ function majorFromMinor(minor, digits) {
 
 module.exports = {
   reviewError, requiredReviewVersion, assertReviewVersion, exactInvoiceMinor, balanceOf, requestedAmount,
-  canonicalProofReference, assertUnusedProof, requireBoundProof, appendProofUse, majorFromMinor,
+  canonicalProofReference, newPaymentProofBindingId, assertUnusedProof, requireBoundProof, appendProofUse, majorFromMinor,
 };
