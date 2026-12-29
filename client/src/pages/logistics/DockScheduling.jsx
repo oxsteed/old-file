@@ -49,6 +49,86 @@ export function DayGrid({board,mode,choose}) {
   </section>;
 }
 
+// Large read-only schedule signage. Never infer physical truck presence,
+// dwell or no-shows from a reservation; no carrier or request IDs displayed.
+export function FloorDisplay({snapshot,warehouse}) {
+  const {t,i18n}=useTranslation();
+  const l=labels(t);
+  const observed=new Intl.DateTimeFormat(i18n.language,{timeZone:snapshot.zone||'UTC',
+    dateStyle:'medium',timeStyle:'medium'}).format(new Date(snapshot.asOf));
+  return <section className="dy-floor" aria-label={l('floorTitle')}>
+    <header className="dy-floor-heading">
+      <h3>{l('floorTitle')}</h3>
+      <p>{l('floorReadOnly')}{warehouse&&<> · <bdi>{warehouse}</bdi></>}</p>
+      <p role="status">{l('floorAsOf')}: <bdi>{observed}</bdi> · <bdi dir="ltr">{snapshot.zone||'UTC'}</bdi></p>
+    </header>
+    <p className="dy-floor-hint">{l('floorHint')}</p>
+    {!snapshot.hasPlan&&<p role="status">{l('closed')}</p>}
+    {!snapshot.appointments.length&&<p role="status">{l('floorEmpty')}</p>}
+    <div className="dy-floor-grid">
+      {snapshot.doors.map(door=><section className="dy-floor-door" key={door}>
+        <h4>{l('door')} <bdi>{door}</bdi></h4>
+        {snapshot.appointments.filter(row=>row.door===door).map(row=><article
+          className="dy-floor-card" key={JSON.stringify([row.door,row.start,row.end])}>
+          <strong><bdi>{timeRange(row,snapshot.zone,i18n.language)}</bdi></strong>
+          <div><bdi>{row.load}</bdi></div>
+          <span className={'dy-floor-window dy-floor-'+row.window}>{l('floor_'+row.window)}</span>
+        </article>)}
+        {!snapshot.appointments.some(row=>row.door===door)&&<p>{l('floorEmpty')}</p>}
+      </section>)}
+    </div>
+    <p className="dy-floor-hint">{l('floorMetricsUnavailable')}</p>
+  </section>;
+}
+
+function FloorRoom({scope}) {
+  const {t}=useTranslation();
+  const l=labels(t);
+  const base=endpoint+'operator/'+scope.id;
+  const load=useCallback(async()=>{
+    const data=(await axios.post(base+'/floor',{}, {timeout:8000})).data?.data;
+    if (data?.id!==scope.id || typeof data.hasPlan!=='boolean' ||
+      typeof data.day!=='string' || typeof data.asOf!=='string' || !Number.isFinite(Date.parse(data.asOf)) ||
+      (data.zone!==null&&typeof data.zone!=='string') ||
+      !Array.isArray(data.doors)||!data.doors.every(d=>typeof d==='string')||
+      !Array.isArray(data.appointments)||!data.appointments.every(row=>hasTime(row)&&
+        typeof row.door==='string'&&typeof row.load==='string'&&data.doors.includes(row.door)&&
+        ['upcoming','reserved','elapsed'].includes(row.window)&&Date.parse(row.end)>Date.parse(row.start))) throw Error('Invalid floor display');
+    if ((!data.zone&&(data.hasPlan||data.appointments.length))) throw Error('Missing warehouse zone');
+    if (data.zone) new Intl.DateTimeFormat('en',{timeZone:data.zone});
+    return data;
+  },[base,scope.id]);
+  const state=useFulfillmentRead(base,load);
+  const {status,refresh}=state;
+  const [lastReady,setLastReady]=useState(null);
+  useEffect(()=>{
+    if (status==='ready') setLastReady(state.data);
+    else if (status!=='loading') setLastReady(null);
+  },[status,state.data]);
+  // Preserve a visibly timestamped snapshot briefly while polling; any
+  // failed response clears it. This room is keyed by grant and viewer.
+  const snapshot=status==='ready'?state.data:status==='loading'?lastReady:null;
+  // Schedule the next read only after the previous read has settled. Scope
+  // changes unmount this room and useFulfillmentRead discards old responses.
+  useEffect(()=>{
+    if (status==='loading') return undefined;
+    const timer=setTimeout(refresh,30000);
+    return ()=>clearTimeout(timer);
+  },[status,refresh]);
+  return <>
+    <div className="dy-toolbar">
+      <p>{l('floorRefreshHint')}</p>
+      <button type="button" className="lx-btn-secondary" disabled={status==='loading'} onClick={refresh}>
+        {t('logistics.custody.refresh')}
+      </button>
+    </div>
+    {snapshot?<div aria-busy={status==='loading'}>
+      {status==='loading'&&<p role="status">{t('logistics.modal.loading')}</p>}
+      <FloorDisplay snapshot={snapshot} warehouse={scope.warehouse}/>
+    </div>:<Read state={state}/>}
+  </>;
+}
+
 function Slots({base,board,action,load,day,windowId,send}) {
   const {t,i18n}=useTranslation();
   const l=labels(t);
@@ -199,6 +279,7 @@ function Workspace({mode,initialDay}) {
   const l=labels(t);
   const [grant,setGrant]=useState('');
   const [locked,setLocked]=useState(false);
+  const [floor,setFloor]=useState(false);
   const load=useCallback(async()=>{
     const rows=(await axios.get(endpoint+mode)).data?.data;
     if (!Array.isArray(rows)||!rows.every(r=>r.id&&r.warehouse&&r.operator_name)) throw Error('Invalid access list');
@@ -209,15 +290,20 @@ function Workspace({mode,initialDay}) {
   return <section className="dy-room logistics-experience" data-track-private aria-label={l(mode)}>
     <h2>{l(mode)}</h2>
     <Read state={read}>
-      {read.data?.length?<label>{l('scope')}
-        <select name="grant" value={grant} disabled={locked} onChange={e=>setGrant(e.target.value)}>
+      {read.data?.length?!(floor&&scope&&mode==='operator')&&<label>{l('scope')}
+        <select name="grant" value={grant} disabled={locked} onChange={e=>{setGrant(e.target.value);setFloor(false);}}>
           <option value="">—</option>
           {read.data.map(r=><option key={r.id} value={r.id} dir="auto">
             {[r.warehouse,r.operator_name,r.client_name||t('logistics.custody.house'),r.carrier_name].filter(Boolean).join(' / ')}
           </option>)}
         </select>
       </label>:<p role="status">{l('none')}</p>}
-      {scope&&<Schedule key={grant} {...{scope,mode,locked,setLocked,initialDay}}/>}
+      {scope&&mode==='operator'&&<div className="dy-toolbar">
+        <button type="button" className="lx-btn-secondary" disabled={locked}
+          onClick={()=>setFloor(v=>!v)}>{floor?l('floorExit'):l('floorEnter')}</button>
+      </div>}
+      {scope&&(floor&&mode==='operator'?<FloorRoom key={grant} scope={scope}/>:
+        <Schedule key={grant} {...{scope,mode,locked,setLocked,initialDay}}/>)}
     </Read>
   </section>;
 }

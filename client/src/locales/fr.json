@@ -23754,7 +23754,19 @@
       "oversize": "Hors gabarit",
       "remove": "Retirer",
       "add": "Ajouter",
-      "publish": "Publier le calendrier"
+      "publish": "Publier le calendrier",
+      "floorEnter": "Écran des quais",
+      "floorExit": "Retour au calendrier des quais",
+      "floorTitle": "Planning des quais du jour",
+      "floorReadOnly": "Lecture seule · Cette affectation",
+      "floorAsOf": "Observé à",
+      "floorHint": "Créneaux réservés uniquement. Une colonne vide ne signifie pas qu’un quai est disponible ; les autres affectations et l’activité physique ne sont pas affichées.",
+      "floorEmpty": "Aucun rendez-vous visible pour cette affectation.",
+      "floor_upcoming": "Créneau à venir",
+      "floor_reserved": "Créneau réservé en cours",
+      "floor_elapsed": "Créneau prévu terminé",
+      "floorRefreshHint": "Actualisation toutes les 30 secondes après chaque réponse.",
+      "floorMetricsUnavailable": "L’arrivée réelle, le temps de présence et la ponctualité ne sont pas disponibles avant l’enregistrement de l’arrivée."
     },
     "wmsClient": {
       "title": "Stockage client",
@@ -59244,6 +59256,14 @@
     "payoutBoostLine": "Bonus de versement en Crédit : les versements réglés en Crédit OxSteed rapportent 2 % en Crédit Bonus. Les versements par banque ou carte ne rapportent pas ce bonus."
   },
   "oxsteedParcels": {
+    "referenceTitle": "Fiche de suivi OxSteed Station",
+    "printReference": "Imprimer la fiche de suivi",
+    "referenceHelp": "Cette fiche sert à retrouver le colis. Elle n’autorise pas son retrait. Le destinataire doit se connecter sur un appareil de confiance et obtenir un code de retrait distinct.",
+    "printUnavailable": "Impression indisponible. Notez le numéro de suivi et la station de retrait.",
+    "deskLookup": "Rechercher un colis par code de suivi",
+    "deskHelp": "Saisissez le code complet. La recherche se limite à vos 100 derniers envois reçus dans vos stations figurant dans l’annuaire actif (jusqu’à 200 stations). L’absence de résultat ne prouve pas que le colis est absent. Vérifiez le code de retrait privé en ligne avant de remettre le colis.",
+    "deskNoMatch": "Aucun colis correspondant dans la liste récente des stations. Actualisez la liste ou vérifiez le code de suivi.",
+    "clearLookup": "Effacer la recherche",
     "adminDisable": "Désactiver",
     "adminEnable": "Activer",
     "adminSwitchLabel": {

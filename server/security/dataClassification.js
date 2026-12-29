@@ -127,6 +127,7 @@ const OVERRIDES = {
   'public.dock_templates.flow': ['O1','plaintext-justified','Closed inbound/outbound workflow enum.'],
   'public.dock_templates.needs': ['O1','plaintext-justified','Closed operational equipment requirement enum array.'],
   'public.dock_events.template': ['O1','plaintext-justified','Constrained template code, verified against plan/template composite foreign key.'],
+  'public.dock_operational_events.stage': ['O1','plaintext-justified','Closed staged door assignment, at-door, service-start, completion and departure event enum; not a driver identity.'],
   // WMS staged schema: field-specific operational identifiers and constrained
   // enums. No free-text notes or legacy merchant SKU copies. Direct labels must
   // identify products, locations or containers, never a person.

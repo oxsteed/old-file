@@ -554,6 +554,8 @@ jobs:
           bash scripts/test-wms-foundation.sh --client
           bash scripts/test-wms-foundation.sh --integrations
           bash scripts/test-wms-foundation.sh --dock
+          bash scripts/test-wms-foundation.sh --dock-gate
+          bash scripts/test-wms-foundation.sh --dock-operations
           bash server/scripts/test-wms-audit-trigger-fences.sh
 
       - name: Restaurant LAN outage and printer recovery

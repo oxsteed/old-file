@@ -121,3 +121,18 @@
 .dpx-page :is(.delivery-alert a,.delivery-panel p > a,.dpx-event-list a) { display:inline-flex; align-items:center; min-height:44px; }
 .dpx-parcels .dpx-driver-heading { justify-content:space-between; margin-block-end:10px; }
 .dpx-parcels .dpx-driver-heading h2 { margin:0; }
+
+.dpx-parcels .dpx-station-reference {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  min-width: 0;
+  border-inline-start: 3px solid var(--logistics-border);
+  padding-inline-start: 12px;
+  overflow-wrap: anywhere;
+}
+.dpx-parcels .dpx-station-reference p,
+.dpx-parcels .dpx-station-lookup p { margin: 0; line-height: 1.5; }
+.dpx-parcels .dpx-station-lookup { grid-template-columns: minmax(0, 1fr); margin-block-end: 16px; }
+.dpx-parcels .dpx-station-lookup input { max-width: 24rem; }
+.dpx-reference-frame { position: fixed; inset: 0; width: 0; height: 0; border: 0; pointer-events: none; }
