@@ -516,21 +516,26 @@ async function getPatient(clinicId, actorUserId, patientId) {
     [patientId, clinicId]
   );
   if (!rows[0]) throw new ClinicError(404, 'Patient not found');
+  await logAccess(clinicId, patientId, actorUserId, membership.role, 'chart_open');
+  return patientView(rows[0]);
+}
+
+// One audit writer for every clinical-content read (second review
+// finding 12): the write must never block care, so a failure is loud
+// in the server log instead of failing the read.
+async function logAccess(clinicId, patientId, actorUserId, actorRole, action) {
   try {
     await db.query(
       `INSERT INTO clinic_access_log
          (clinic_id, patient_id, actor_user_id, actor_role, action)
-       VALUES ($1, $2, $3, $4, 'chart_open')`,
-      [clinicId, patientId, actorUserId, membership.role]
+       VALUES ($1, $2, $3, $4, $5)`,
+      [clinicId, patientId, actorUserId, actorRole, action]
     );
   } catch (err) {
-    // The audit write must never block care; a failure is loud in the
-    // server log instead.
     require('../utils/logger').error('Clinic access log write failed', {
-      error: err.message, clinicId, patientId,
+      error: err.message, clinicId, patientId, action,
     });
   }
-  return patientView(rows[0]);
 }
 
 async function listPatientAccessLog(clinicId, actorUserId, patientId) {
@@ -833,9 +838,20 @@ async function transitionVisit(clinicId, actorUserId, visitId, nextStatus) {
         'Record something in the encounter before completing the visit');
     }
   }
-  if (nextStatus === 'in_consultation'
-      && !CLINICAL_WRITE_ROLES.includes(membership.role)) {
-    throw new ClinicError(403, 'Only clinical staff can start a consultation');
+  // Each transition belongs to a role family (second review finding
+  // 11): clinical staff start and complete consultations; the front
+  // desk (which includes the clinical roles) cancels, no-shows, and
+  // sends a visit back to waiting. Cashier, pharmacist, and lab move
+  // no visits at all.
+  const TRANSITION_ROLES = {
+    in_consultation: CLINICAL_WRITE_ROLES,
+    completed: CLINICAL_WRITE_ROLES,
+    cancelled: FRONT_DESK_ROLES,
+    no_show: FRONT_DESK_ROLES,
+    waiting: FRONT_DESK_ROLES,
+  };
+  if (!(TRANSITION_ROLES[nextStatus] || []).includes(membership.role)) {
+    throw new ClinicError(403, 'Your clinic role cannot move a visit to that status');
   }
   // Atomic compare-and-swap (review finding 6): the update only lands
   // when the visit is still in the status the transition was validated
@@ -919,7 +935,7 @@ async function recordEncounter(clinicId, actorUserId, visitId, input) {
 async function listPatientVisits(clinicId, actorUserId, patientId) {
   assertUuid(clinicId, 'clinicId');
   assertUuid(patientId, 'patientId');
-  await requireMembership(clinicId, actorUserId, CHART_READ_ROLES);
+  const membership = await requireMembership(clinicId, actorUserId, CHART_READ_ROLES);
   const { rows } = await db.query(
     `SELECT * FROM clinic_visits
       WHERE clinic_id = $1 AND patient_id = $2 AND deleted_at IS NULL
@@ -927,6 +943,10 @@ async function listPatientVisits(clinicId, actorUserId, patientId) {
       LIMIT 100`,
     [clinicId, patientId]
   );
+  // Encounter content is clinical content: reading the visit history
+  // is an audited chart read just like opening the profile (finding
+  // 12), not a silent side door around the access log.
+  await logAccess(clinicId, patientId, actorUserId, membership.role, 'visit_history_read');
   return rows.map(visitView);
 }
 

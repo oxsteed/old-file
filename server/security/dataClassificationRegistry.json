@@ -29493,7 +29493,7 @@
    "action": [
     "O1",
     "plaintext-justified",
-    "Closed access action enum (chart_open)."
+    "Closed access action enum (chart_open, visit_history_read)."
    ],
    "actor_role": [
     "O1",

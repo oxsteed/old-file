@@ -799,7 +799,7 @@ const OVERRIDES = {
   // chart, in which role. Operational accountability data about
   // staff, not patient content.
   'public.clinic_access_log.actor_role': ['O1', 'plaintext-justified', 'The clinic role the staff member held when they opened the chart; one of the closed clinic role set.'],
-  'public.clinic_access_log.action': ['O1', 'plaintext-justified', 'Closed access action enum (chart_open).'],
+  'public.clinic_access_log.action': ['O1', 'plaintext-justified', 'Closed access action enum (chart_open, visit_history_read).'],
   // Clinic lab result corrections (second review finding 3): each
   // amendment preserves the superseded result. Value and flag mirror
   // the live order columns they came from; the notes stay ciphertext,

@@ -319,7 +319,10 @@ async function loadInvoice(client, clinicId, invoiceId, lock = false) {
 async function getInvoice(clinicId, actorUserId, invoiceId) {
   assertUuid(clinicId, 'clinicId');
   assertUuid(invoiceId, 'invoiceId');
-  await requireMembership(clinicId, actorUserId);
+  // Money data is read by the roles that work billing (second review
+  // finding 7); pharmacist and lab have no path to invoices,
+  // payments, or Credit references.
+  await requireMembership(clinicId, actorUserId, INVOICE_WRITE_ROLES);
   const client = await db.connect();
   try {
     const invoice = await loadInvoice(client, clinicId, invoiceId);
@@ -343,7 +346,7 @@ async function getInvoice(clinicId, actorUserId, invoiceId) {
 
 async function listInvoices(clinicId, actorUserId, { status, limit = 50 } = {}) {
   assertUuid(clinicId, 'clinicId');
-  await requireMembership(clinicId, actorUserId);
+  await requireMembership(clinicId, actorUserId, INVOICE_WRITE_ROLES);
   const params = [clinicId];
   let where = 'i.clinic_id = $1 AND i.deleted_at IS NULL';
   if (status) {

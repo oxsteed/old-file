@@ -890,6 +890,38 @@ describeDatabase('clinic service (real DB)', () => {
     expect(log[0].action).toBe('chart_open');
     expect(log[0].actorRole).toBe('receptionist');
     expect(log[0].actorName).toBe('Rita Test');
+
+    // Second review group 5 (findings 7, 11, 12): reading the visit
+    // history is itself an audited chart read; lab values, prescription
+    // instructions, and money data are role-scoped; and only clinical
+    // and front-desk roles move visits.
+    const lab = require('../services/clinicLabService');
+    const pharmacy = require('../services/clinicPharmacyService');
+    const billing = require('../services/clinicBillingService');
+    const visit = await svc.checkInVisit(clinic.id, users.receptionist.id, {
+      patientId: patient.id, chiefComplaint: 'Check',
+    });
+    await svc.listPatientVisits(clinic.id, users.clinician.id, patient.id);
+    const log2 = await svc.listPatientAccessLog(clinic.id, users.owner.id, patient.id);
+    expect(log2.map((entry) => entry.action)).toContain('visit_history_read');
+    await expect(lab.listLabWorklist(clinic.id, users.cashier.id))
+      .rejects.toMatchObject({ status: 403 });
+    await expect(lab.listLabWorklist(clinic.id, users.pharmacist.id))
+      .rejects.toMatchObject({ status: 403 });
+    await expect(pharmacy.listVisitPrescriptions(clinic.id, users.cashier.id, visit.id))
+      .rejects.toMatchObject({ status: 403 });
+    await expect(pharmacy.listPendingPrescriptions(clinic.id, users.lab.id))
+      .rejects.toMatchObject({ status: 403 });
+    await expect(billing.listInvoices(clinic.id, users.lab.id, {}))
+      .rejects.toMatchObject({ status: 403 });
+    await expect(svc.transitionVisit(clinic.id, users.cashier.id, visit.id, 'cancelled'))
+      .rejects.toMatchObject({ status: 403 });
+    await svc.transitionVisit(clinic.id, users.clinician.id, visit.id, 'in_consultation');
+    await svc.recordEncounter(clinic.id, users.clinician.id, visit.id, { diagnosis: 'Fine' });
+    await expect(svc.transitionVisit(clinic.id, users.receptionist.id, visit.id, 'completed'))
+      .rejects.toMatchObject({ status: 403 });
+    const completed = await svc.transitionVisit(clinic.id, users.clinician.id, visit.id, 'completed');
+    expect(completed.status).toBe('completed');
   });
 
   test('a visit cannot complete on an empty encounter', async () => {

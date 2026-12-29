@@ -24,6 +24,11 @@ const {
 // Who runs the pharmacy counter: the pharmacist, a nurse, or the
 // owner/admin. Clinicians prescribe; they do not manage stock.
 const PHARMACY_ROLES = Object.freeze(['owner', 'admin', 'pharmacist', 'nurse']);
+// Who may read prescriptions (second review finding 7): the pharmacy
+// counter, the clinical team, and the front desk. Lab and cashier
+// have no path to prescription instructions.
+const RX_READ_ROLES = Object.freeze(
+  ['owner', 'admin', 'pharmacist', 'clinician', 'nurse', 'receptionist']);
 const MEDICATION_FORMS = Object.freeze([
   'tablet', 'capsule', 'syrup', 'injection', 'cream', 'drops',
   'inhaler', 'suppository', 'other',
@@ -401,7 +406,7 @@ async function prescribe(clinicId, actorUserId, visitId, input) {
 async function listVisitPrescriptions(clinicId, actorUserId, visitId) {
   assertUuid(clinicId, 'clinicId');
   assertUuid(visitId, 'visitId');
-  await requireMembership(clinicId, actorUserId);
+  await requireMembership(clinicId, actorUserId, RX_READ_ROLES);
   const { rows } = await db.query(
     `${PRESCRIPTION_SELECT}
       WHERE rx.clinic_id = $1 AND rx.visit_id = $2 AND rx.deleted_at IS NULL
@@ -413,7 +418,7 @@ async function listVisitPrescriptions(clinicId, actorUserId, visitId) {
 
 async function listPendingPrescriptions(clinicId, actorUserId) {
   assertUuid(clinicId, 'clinicId');
-  await requireMembership(clinicId, actorUserId);
+  await requireMembership(clinicId, actorUserId, RX_READ_ROLES);
   const { rows } = await db.query(
     `${PRESCRIPTION_SELECT}
       WHERE rx.clinic_id = $1 AND rx.deleted_at IS NULL
@@ -704,6 +709,7 @@ async function setMedicationPrice(clinicId, actorUserId, medicationId, input) {
 
 module.exports = {
   PHARMACY_ROLES,
+  RX_READ_ROLES,
   MEDICATION_FORMS,
   createMedication,
   setMedicationPrice,

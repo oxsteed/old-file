@@ -23,6 +23,11 @@ const {
 // Who works the bench: the lab role, plus nurse and clinician cover
 // in a small clinic, under owner/admin.
 const LAB_ROLES = Object.freeze(['owner', 'admin', 'lab', 'nurse', 'clinician']);
+// Who may read results (second review finding 7): the bench, the
+// clinical team, and the front desk that hands results to patients.
+// Cashier and pharmacist have no path to lab values.
+const LAB_READ_ROLES = Object.freeze(
+  ['owner', 'admin', 'lab', 'clinician', 'nurse', 'receptionist']);
 const RESULT_FLAGS = Object.freeze(
   ['normal', 'high', 'low', 'critical', 'positive', 'negative']);
 
@@ -206,7 +211,7 @@ async function orderLab(clinicId, actorUserId, visitId, input) {
 async function listVisitLabOrders(clinicId, actorUserId, visitId) {
   assertUuid(clinicId, 'clinicId');
   assertUuid(visitId, 'visitId');
-  await requireMembership(clinicId, actorUserId);
+  await requireMembership(clinicId, actorUserId, LAB_READ_ROLES);
   const { rows } = await db.query(
     `${ORDER_SELECT}
       WHERE o.clinic_id = $1 AND o.visit_id = $2 AND o.deleted_at IS NULL
@@ -218,7 +223,7 @@ async function listVisitLabOrders(clinicId, actorUserId, visitId) {
 
 async function listLabWorklist(clinicId, actorUserId) {
   assertUuid(clinicId, 'clinicId');
-  await requireMembership(clinicId, actorUserId);
+  await requireMembership(clinicId, actorUserId, LAB_READ_ROLES);
   const { rows } = await db.query(
     `${ORDER_SELECT}
       WHERE o.clinic_id = $1 AND o.deleted_at IS NULL
@@ -411,6 +416,7 @@ async function amendLabResult(clinicId, actorUserId, orderId, input) {
 
 module.exports = {
   LAB_ROLES,
+  LAB_READ_ROLES,
   RESULT_FLAGS,
   createLabTest,
   listLabTests,
