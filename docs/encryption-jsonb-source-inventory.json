@@ -1,7 +1,7 @@
 {
-  "generatedFromCommit": "808e41cbb5dde22f3480314c0d2894d53f0f4c8c",
+  "generatedFromCommit": "b719b54bbf4d9e5ecf13c924cdac70d52372a242",
   "scope": "Static server source only; no production data. Table and column co-occurrence is deliberately conservative, not proven SQL read/write. Table-only SQL can include wildcard or dynamic operations; lack of a static candidate never proves absence.",
-  "sourceFiles": 2203,
+  "sourceFiles": 2213,
   "fields": 553,
   "byKeyPathStatus": {
     "unclassified-pending-jsonb-phase": 551,
@@ -10306,6 +10306,7 @@
         "controllers/cartCheckoutController.js",
         "controllers/oneTruthController.js",
         "growth/rollups/domain.js",
+        "security/marketplaceOrderShippingPaths.js",
         "services/affiliateSupplierOrders.js",
         "services/marketplaceManualOrder.js"
       ],
@@ -10320,6 +10321,7 @@
         "controllers/cartCheckoutController.js",
         "controllers/oneTruthController.js",
         "growth/rollups/domain.js",
+        "security/marketplaceOrderShippingPaths.js",
         "services/affiliateSupplierOrders.js"
       ],
       "tableOnlySqlReviewFiles": [
@@ -10387,6 +10389,7 @@
         "jobs/affiliateCommissionBatch.js",
         "jobs/marketplacePendingOrderExpiry.js",
         "jobs/marketplaceRefundReconciliation.js",
+        "security/marketplaceOrderShippingPaths.js",
         "services/affiliateAntiFraudService.js",
         "services/affiliateProgramOffboarding.js",
         "services/affiliateSupplierOrders.js",

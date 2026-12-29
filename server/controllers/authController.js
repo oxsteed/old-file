@@ -1,3 +1,4 @@
+const { insertLoginAgreement } = require('../security/loginAgreementIpEncryption');
 // Phase 2 - Auth controller (3-step registration, login, OTP, refresh, logout)
 // + Customer Registration Flow (3-step)
 // + 2FA (TOTP) support on login
@@ -643,11 +644,7 @@ async function login(req, res, next) {
         || req.ip
         || null;
       const ua = req.headers['user-agent'] || null;
-      await pool.query(
-        `INSERT INTO login_agreements (user_id, full_name, ip_address, user_agent)
-         VALUES ($1, $2, $3, $4)`,
-        [user.id, String(agreementName).trim(), ip, ua]
-      );
+      await insertLoginAgreement(pool, 'password', [user.id, String(agreementName).trim(), ip, ua]);
     } catch (logErr) {
       logger.warn('Failed to record login agreement', { userId: user.id, error: logErr.message });
     }

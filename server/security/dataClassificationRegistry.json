@@ -9,18 +9,18 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1717,
-   "columns": 20966,
+   "tables": 1719,
+   "columns": 20970,
    "jsonbColumns": 553,
    "byClass": {
-    "O1": 14957,
+    "O1": 14959,
     "S1": 340,
     "S3": 4508,
-    "S2": 1161
+    "S2": 1163
    },
    "byProtection": {
-    "plaintext-justified": 14957,
-    "encrypted": 117,
+    "plaintext-justified": 14959,
+    "encrypted": 119,
     "plaintext-debt": 5613,
     "hashed": 276,
     "never-stored": 3
@@ -65352,6 +65352,18 @@
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
    ]
   },
+  "public.legal_acceptance_ip_private": {
+   "acceptance_id": [
+    "O1",
+    "plaintext-justified",
+    "Operational acceptance FK, follows parent retention/deletion; no IP value"
+   ],
+   "ip_address_encrypted": [
+    "S2",
+    "encrypted",
+    "Proof-only exact nullable retained legal acceptance IP, identity purpose, independent row/subject/document/version/signer/time binding; writer and activation blocked"
+   ]
+  },
   "public.legal_audit_log": {
    "action_type": [
     "O1",
@@ -67350,6 +67362,18 @@
     "O1",
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.login_agreement_ip_private": {
+   "agreement_id": [
+    "O1",
+    "plaintext-justified",
+    "Operational login agreement FK, follows parent deletion, no IP value"
+   ],
+   "ip_address_encrypted": [
+    "S2",
+    "encrypted",
+    "Staged exact nullable login agreement IP legal evidence, identity purpose, dedicated row/subject/signer/time proof, source gates OFF"
    ]
   },
   "public.login_agreements": {

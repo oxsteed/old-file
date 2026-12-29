@@ -1,15 +1,15 @@
 {
-  "asOf": "2026-12-27T14:33:00Z",
-  "verifiedDefault": "2dc21e9d6665ffc20da9e220398921102ba3d8d8",
-  "referenceLocalWave": "ad1e3a9a2815a3c048b05ec38bd21d2112f00e28",
+  "asOf": "2026-12-27T15:06:56Z",
+  "verifiedDefault": "2e59f1f7c2a53f35f8b4efef4182d712bd55779a",
+  "referenceLocalWave": "b719b54bbf4d9e5ecf13c924cdac70d52372a242",
   "registryDebtBaseline": 5613,
   "scope": "Only the four exact priority phase tags. Staging or proof does not count as encrypted production, historical data swept, plaintext retired or full writer/read coverage. Status no-stage-mapped means no prepared stage identified by this audit, not an assertion the field is used or should be encrypted unchanged.",
   "counts": {
     "phase2-address": {
       "total": 130,
-      "codeOrArchive": 13,
-      "proofOnly": 0,
-      "noStageMapped": 117
+      "codeOrArchive": 14,
+      "proofOnly": 1,
+      "noStageMapped": 115
     },
     "phase2-background": {
       "total": 7,
@@ -593,7 +593,9 @@
     {
       "column": "public.login_agreements.ip_address",
       "phase": "phase2-address",
-      "status": "no-stage-mapped"
+      "status": "staged-code",
+      "reviewedRef": "ed1d93fcf",
+      "note": "Typed additive source-off dual-writer IP evidence; exact raw/nullable value and original nonfatal login logging retained; owner proof/cutover pending."
     },
     {
       "column": "public.logistics_audit_log.ip_address",
@@ -919,7 +921,9 @@
     {
       "column": "public.user_legal_acceptances.ip_address",
       "phase": "phase2-address",
-      "status": "no-stage-mapped"
+      "status": "proof-only",
+      "reviewedRef": "a733102e1",
+      "note": "Retained legal evidence sidecar only; canonical document_id mismatch and immutable raw audit mirror block writer/read conversion and activation."
     },
     {
       "column": "public.user_legal_acceptances.signature_first_name",

@@ -3,6 +3,7 @@
 // Review P1-113: the per-login digital signature and consent records, shared
 // by password login and passkey login so both leave the same legal trail.
 const pool = require('../db');
+const { insertLoginAgreement } = require('../security/loginAgreementIpEncryption');
 const logger = require('../utils/logger');
 const { hashIP } = require('../utils/encryption');
 const { TERMS_CONFIG } = require('../constants/termsConfig');
@@ -45,10 +46,7 @@ async function recordLoginAgreement(req, user, agreementName, db = pool) {
   const ip = requestIp(req);
   const ua = req.headers['user-agent'] || null;
   try {
-    await db.query(
-      `INSERT INTO login_agreements (user_id, full_name, ip_address, user_agent) VALUES ($1, $2, $3, $4)`,
-      [user.id, String(agreementName).trim(), ip, ua]
-    );
+    await insertLoginAgreement(db, 'shared', [user.id, String(agreementName).trim(), ip, ua]);
   } catch (err) {
     logger.warn('Failed to record login agreement', { userId: user.id, error: err.message });
   }
