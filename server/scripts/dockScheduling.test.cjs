@@ -9,10 +9,31 @@ const book=(slot,load='LIGHT',date=day,windowId=null)=>({kind:'book',requestId:i
 const find=(slots,door,wall)=>slots.find(s=>s.door===door && s.wall===wall);
 const reject=async promise=>assert.rejects(promise,{code:'23514'});
 
+test('floor visibility uses scheduled window boundaries, never inferred arrival or private appointment data',()=>{
+  const observedAt='2040-03-13T14:00:00.000Z';
+  const appointment=(start,end,door)=>({start,end,door,load:'BOX',carrier:'PRIVATE-CARRIER',
+    id:'PRIVATE-APPOINTMENT',expected:'PRIVATE-EVENT',windowId:'PRIVATE-INVITATION',future:false});
+  const board={id:'scope',day:'2040-03-13',zone:'America/New_York',planId:'plan',doors:['A','B'],
+    setup:true,configuration:{secret:'PRIVATE-SETUP'},intents:['PRIVATE-INTENT'],appointments:[
+      appointment('2040-03-13T13:30:00Z','2040-03-13T14:00:00Z','A'),
+      appointment('2040-03-13T14:00:00Z','2040-03-13T14:30:00Z','B'),
+      appointment('2040-03-13T14:15:00Z','2040-03-13T14:45:00Z','C'),
+    ]};
+  const snapshot=service.floorSnapshot(board,observedAt);
+  assert.deepEqual(snapshot.appointments.map(row=>row.window),['elapsed','reserved','upcoming']);
+  assert.deepEqual(snapshot.doors,['A','B','C']);
+  assert.equal(snapshot.asOf,observedAt);
+  assert.deepEqual(Object.keys(snapshot).sort(),['id','day','zone','asOf','hasPlan','doors','appointments'].sort());
+  assert.deepEqual(Object.keys(snapshot.appointments[0]).sort(),['door','load','start','end','window'].sort());
+  assert.doesNotMatch(JSON.stringify(snapshot),/PRIVATE|carrier|arrival|dwell|no.show/i);
+  assert.throws(()=>service.floorSnapshot(board,null),{status:503});
+  assert.throws(()=>service.floorSnapshot({...board,appointments:[{...board.appointments[0],start:null}]},observedAt),{status:503});
+});
+
 test('dock scheduling on '+(native?'native PostgreSQL':'single-session PostgreSQL WASM'),async t=>{
   const pool=await database();
   t.after(()=>pool.end());
-  const {staff,one,two,other,q,site,owner,operator,runtime}=await fixture(pool);
+  const {staff,one,two,other,q,site,foreign,owner,operator,runtime}=await fixture(pool);
   await t.test('every staged Dock table column has a reviewed non-debt classification',async()=>{
     const {classifyColumn}=require('../security/dataClassification');
     const columns=await q(`SELECT c.table_name,c.column_name,c.data_type
@@ -228,9 +249,15 @@ test('dock scheduling on '+(native?'native PostgreSQL':'single-session PostgreSQ
     app.use(express.json());
     app.use('/api/logistics/dock-scheduling',require('../staging/dock-yard/router')(runtime));
     await request(app).get('/api/logistics/dock-scheduling/carrier').expect(401);
+    const operatorFloor='/api/logistics/dock-scheduling/operator/'+staff.grant+'/floor';
+    const carrierFloor='/api/logistics/dock-scheduling/carrier/'+one.grant+'/floor';
+    await request(app).post(operatorFloor).send({}).expect(401);
+
     viewer={id:one.actor.userId,role:'customer',logistics_role:'business_buyer'};
     await request(app).get('/api/logistics/dock-scheduling/carrier').set('x-fixture-impersonated','1').expect(403);
     await request(app).get('/api/logistics/dock-scheduling/operator').expect(403);
+    await request(app).post(operatorFloor).send({}).expect(403);
+    await request(app).post(carrierFloor).send({}).expect(404);
     const list=await request(app).get('/api/logistics/dock-scheduling/carrier').expect(200);
     assert.deepEqual(list.body.data.map(g=>g.id),[one.grant]);
     const url='/api/logistics/dock-scheduling/carrier/'+one.grant+'/commands';
@@ -241,8 +268,68 @@ test('dock scheduling on '+(native?'native PostgreSQL':'single-session PostgreSQ
     await request(app).post(url).send(cancel(result.body.data)).expect(201);
     viewer={id:one.actor.userId,role:'super_admin'};
     await request(app).post('/api/logistics/dock-scheduling/operator/'+staff.grant+'/board').send({day}).expect(404);
+    await request(app).post(operatorFloor).send({}).expect(404);
+    assert.throws(()=>service.floor(runtime,one.actor,one.grant,{}),{status:403});
     viewer={id:operator,role:'employee',logistics_role:'warehouse_operator'};
     await request(app).post('/api/logistics/dock-scheduling/operator/'+staff.grant+'/board').send({day}).expect(200);
+    await request(app).post(operatorFloor).send({day}).expect(400);
+    await request(app).post(operatorFloor).set('x-fixture-impersonated','1').send({}).expect(403);
+    const initial=await request(app).post(operatorFloor).send({}).expect(200);
+    const local=initial.body.data.day;
+    const next=new Date(Date.parse(local)+86400000).toISOString().slice(0,10);
+    const until=new Date(Date.parse(local)+2*86400000).toISOString().slice(0,10);
+    assert.equal(local,new Intl.DateTimeFormat('sv-SE',{timeZone:'America/New_York',
+      year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(initial.body.data.asOf)));
+    assert.equal(initial.headers['cache-control'],'private, no-store');
+
+    // Simulate authoritative historical and current reservations under the
+    // disposable schema owner; no real booking, carrier alert or WMS mutation.
+    const published=await staff.run({...plan(),first:local,until,revision:(await staff.board(local)).revision,
+      blackouts:[],hours:[1,2,3,4,5,6,7].map(weekday=>({weekday,opens:0,closes:1440}))});
+    const seed=async (partner,custody,door,template,localDay)=>{
+      const cmd=id();
+      await q(`INSERT INTO dock_commands(id,grant_id,actor_id,request_id,fingerprint,action)
+        VALUES($1,$2,$3,$4,sha256(convert_to('synthetic floor fixture','UTF8')),'book')`,
+        [cmd,partner.grant,partner.actor.userId,id()]);
+      await q(`INSERT INTO dock_events(id,appointment_id,carrier_id,custody_id,warehouse_id,plan_id,
+          template,door_id,starts_at,ends_at,cancelled)
+        SELECT $1,$1,$2,$3,1,$4,$5,d.id,
+          ($7::date+time '08:00') AT TIME ZONE 'America/New_York',
+          ($7::date+time '08:00'+make_interval(mins=>t.minutes)) AT TIME ZONE 'America/New_York',false
+        FROM dock_doors d JOIN dock_templates t ON t.plan_id=$4 AND t.code=$5
+        WHERE d.warehouse_id=1 AND d.code=$6`,
+        [cmd,partner.grant,custody,published.eventId,template,door,localDay]);
+      await q(`INSERT INTO dock_active(appointment_id,event_id,warehouse_id,door_id,starts_at,ends_at)
+        SELECT appointment_id,id,warehouse_id,door_id,starts_at,ends_at FROM dock_events WHERE id=$1`,[cmd]);
+      return cmd;
+    };
+    const privateIds=[];
+    for(const date of [local,next]) {
+      privateIds.push(await seed(one,site,'A','LIGHT',date));
+      privateIds.push(await seed(other,foreign,'B','HEAVY',date));
+    }
+    const before=(await q('SELECT count(*)::int AS n FROM dock_commands'))[0].n;
+    const loaded=await request(app).post(operatorFloor).send({}).expect(200);
+    const visible=loaded.body.data;
+    assert.equal(visible.id,staff.grant);
+    assert.ok([local,next].includes(visible.day));
+    assert.equal(visible.hasPlan,true);
+    assert.deepEqual(visible.doors,['A','B','C']);
+    assert.equal(visible.appointments.length,1);
+    assert.equal(visible.appointments[0].door,'A');
+    assert.equal(visible.appointments[0].load,'LIGHT');
+    assert.equal(visible.appointments[0].window,Date.parse(visible.asOf)<Date.parse(visible.appointments[0].start)?'upcoming':
+      Date.parse(visible.asOf)<Date.parse(visible.appointments[0].end)?'reserved':'elapsed');
+    const json=JSON.stringify(visible);
+    for(const privateValue of [...privateIds,'Carrier One','Other carrier','HEAVY','configuration','windowId']) {
+      assert.ok(!json.includes(privateValue),privateValue);
+    }
+    assert.equal((await q('SELECT count(*)::int AS n FROM dock_commands'))[0].n,before);
+    for(const table of ['wms_movements','wms_outbox','wms_unbilled']) assert.deepEqual(await q('SELECT * FROM '+table),[]);
+    await q('UPDATE dock_grants SET active=false WHERE id=$1',[staff.grant]);
+    await request(app).post(operatorFloor).send({}).expect(404);
+    await q('UPDATE dock_grants SET active=true WHERE id=$1',[staff.grant]);
+
     if (native && process.env.DOCK_TEST_BROWSER==='1') {
       await require('../../client/scripts/dockSchedulingMounted.cjs')({app,staff,one,day,setViewer:user=>{viewer=user;}});
     }

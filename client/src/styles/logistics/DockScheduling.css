@@ -61,3 +61,53 @@
   .dy-room button { inline-size: 100%; }
   .dy-room .dy-editor { padding: .55rem; }
 }
+
+/* Screen-friendly, text-first floor signage. Status is a scheduled window,
+   not actual door occupancy; labels are always visible without color. */
+.dy-room .dy-floor {
+  display: grid;
+  gap: clamp(.9rem,2vw,1.5rem);
+  min-inline-size: 0;
+  color: #f8fafc;
+  background: #0f172a;
+  border: 1px solid #94a3b8;
+  border-radius: var(--logistics-radius,12px);
+  padding: clamp(.85rem,3vw,2rem);
+  font-size: clamp(1rem,1.4vw,1.3rem);
+}
+.dy-room .dy-floor-heading { display: grid; gap: .5rem; }
+.dy-room .dy-floor-heading h3 { font-size: clamp(1.5rem,3vw,2.6rem); color: inherit; }
+.dy-room .dy-floor-hint { color: #e2e8f0; }
+.dy-room .dy-floor-grid {
+  display: grid;
+  gap: .85rem;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,15rem),1fr));
+}
+.dy-room .dy-floor-door {
+  min-inline-size: 0;
+  border: 1px solid #94a3b8;
+  border-radius: 10px;
+  background: #1e293b;
+  padding: .9rem;
+  display: grid;
+  align-content: start;
+  gap: .9rem;
+}
+.dy-room .dy-floor-door h4 { font-size: 1.15em; color: inherit; }
+.dy-room .dy-floor-card {
+  min-inline-size: 0;
+  display: grid;
+  gap: .35rem;
+  border-block-start: 1px solid #94a3b8;
+  padding-block-start: .7rem;
+}
+.dy-room .dy-floor-window {
+  border: 2px solid currentColor;
+  border-radius: 6px;
+  padding: .3rem .5rem;
+  justify-self: start;
+  font-weight: 700;
+}
+.dy-room .dy-floor-upcoming { color: #bfdbfe; }
+.dy-room .dy-floor-reserved { color: #fde68a; }
+.dy-room .dy-floor-elapsed { color: #e2e8f0; }

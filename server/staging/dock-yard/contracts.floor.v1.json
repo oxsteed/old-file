@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "phase": "2-floor-visibility",
+  "request": {
+    "method": "POST",
+    "path": "/operator/:grantId/floor",
+    "bodyKeys": []
+  },
+  "requires": ["warehouse.manage", "active_wms_assignment", "active_operator_dock_grant", "country_on_file", "not_impersonated"],
+  "scope": ["warehouse_id", "custody_id", "grant_id", "user_id", "country"],
+  "responseKeys": ["id", "day", "zone", "asOf", "hasPlan", "doors", "appointments"],
+  "appointmentKeys": ["door", "load", "start", "end", "window"],
+  "windowStates": {
+    "upcoming": "asOf < start",
+    "reserved": "start <= asOf < end",
+    "elapsed": "end <= asOf"
+  },
+  "clock": "database",
+  "date": "warehouse local civil date",
+  "refreshSecondsAfterSettledResponse": 30,
+  "allowCarrierNames": false,
+  "allowRequestOrAppointmentIdentityOnScreen": false,
+  "allowCarrierAccess": false,
+  "allowPhysicalOccupancyInference": false,
+  "allowArrivalDwellOrOnTimeInference": false,
+  "allowNotifications": false,
+  "allowStockMutation": false,
+  "allowShipmentMutation": false,
+  "allowBilling": false,
+  "mountRoutes": false
+}
