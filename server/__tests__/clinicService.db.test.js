@@ -432,9 +432,12 @@ describeDatabase('clinic service (real DB)', () => {
     });
     expect(appt.status).toBe('scheduled');
     expect(appt.patientCode).toBe(patient.patientCode);
-    expect(appt.reason).toBe('Prenatal check');
+    expect(appt.reason).toBeNull();
     const listed = await svc.listAppointments(clinic.id, users.receptionist.id, today);
     expect(listed.map((a) => a.id)).toContain(appt.id);
+    expect(listed.find(a=>a.id===appt.id).reason).toBeNull();
+    const clinicalAppointments=await svc.listAppointments(clinic.id,users.clinician.id,today);
+    expect(clinicalAppointments.find(a=>a.id===appt.id).reason).toBe('Prenatal check');
     // Arrival converts to a same-day appointment visit in the queue.
     const { appointment, visit } = await svc.arriveAppointment(
       clinic.id, users.receptionist.id, appt.id);
@@ -1146,9 +1149,12 @@ describeDatabase('clinic service (real DB)', () => {
       clinic.id, users.cashier.id, patient.patientCode);
     expect(found.firstName).toBe('Secret');
     expect('allergies' in found).toBe(false);
+    expect(found).not.toHaveProperty('phone');
+    expect(found).not.toHaveProperty('address');
     const byPhone = await svc.findPatientByPhone(
       clinic.id, users.lab.id, '3555 0909');
     expect(byPhone[0].allergies).toBeUndefined();
+    expect(byPhone[0]).not.toHaveProperty('phone');
     // Front desk receives identity only, while the clinician sees the audited profile.
     const identity = await svc.getPatient(clinic.id, users.receptionist.id, patient.id);
     for (const field of ['allergies','notes','chronicConditions','bloodType']) expect(identity).not.toHaveProperty(field);

@@ -8,7 +8,7 @@ const crypto = require('crypto');
 const db = require('../db');
 const clinicService = require('./clinicService');
 const { ClinicError } = clinicService;
-const { encJson, decJson, assertUuid, assertDateString, clinicLocalDate } = clinicService._shared;
+const { encJson, decJson, assertUuid, assertDateString, clinicLocalDate, requireMembership, writeAccess } = clinicService._shared;
 
 const REMINDER_WRITE_ROLES = Object.freeze(['owner', 'admin', 'clinician', 'nurse', 'receptionist']);
 const REMINDER_READ_ROLES = REMINDER_WRITE_ROLES;
@@ -16,24 +16,11 @@ const REMINDER_CLINICAL_ROLES = Object.freeze(['owner', 'admin', 'clinician', 'n
 const REMINDER_KINDS = Object.freeze(['appointment', 'follow_up', 'medication', 'lab_result', 'custom']);
 const CHANNELS = Object.freeze(['whatsapp', 'phone_call', 'in_person']);
 
-// Hold the active membership stable throughout the same transaction as
-// the scoped read/write and access audit. No role from the request body.
-async function membership(client, clinicId, actorUserId, roles) {
-  const { rows } = await client.query(
-    `SELECT role FROM clinic_staff
-       WHERE clinic_id=$1 AND user_id=$2 AND is_active=TRUE FOR SHARE`,
-    [clinicId, actorUserId]);
-  if (rows.length !== 1 || !roles.includes(rows[0].role)) {
-    throw new ClinicError(403, 'Your clinic role cannot do this');
-  }
-  return rows[0];
-}
-
 async function transaction(clinicId, actorUserId, roles, work) {
   const client = await db.connect();
   try {
     await client.query('BEGIN');
-    const member = await membership(client, clinicId, actorUserId, roles);
+    const member = await requireMembership(clinicId, actorUserId, roles, client);
     const result = await work(client, member);
     await client.query('COMMIT');
     return result;
@@ -118,9 +105,7 @@ async function scopedReminder(client, clinicId, reminderId) {
 async function reveal(client, clinicId, actorUserId, member, rows, { clinical, contact, action }) {
   const auditPatients = [...new Set(rows.map(r => r.patient_id))].sort();
   for (const patientId of auditPatients) {
-    await client.query(
-      `INSERT INTO clinic_access_log(clinic_id,patient_id,actor_user_id,actor_role,action)
-       VALUES($1,$2,$3,$4,$5)`, [clinicId, patientId, actorUserId, member.role, action]);
+    await writeAccess(client,clinicId,patientId,actorUserId,member.role,action);
   }
   return rows.map(row => reminderView(row, { clinical, contact }));
 }

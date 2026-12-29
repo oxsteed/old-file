@@ -18,7 +18,7 @@ const { classifyCiphertext } = require('../utils/encryption');
 
 const { ClinicError, CLINICAL_WRITE_ROLES } = clinicService;
 const {
-  requireMembership, encJson, decJson, assertUuid,
+  requireMembership, withClinicTransaction, writeAccess, encJson, decJson, assertUuid,
 } = clinicService._shared;
 
 // Who works the bench: the lab role, plus nurse and clinician cover
@@ -107,7 +107,7 @@ function readResult(row) {
 async function lockActivePatient(client, clinicId, patientId) {
   const { rows } = await client.query(
     `SELECT id FROM clinic_patients
-       WHERE id = $1 AND clinic_id = $2 AND deleted_at IS NULL FOR UPDATE`,
+       WHERE id = $1 AND clinic_id = $2 AND deleted_at IS NULL AND merged_into_patient_id IS NULL FOR UPDATE`,
     [patientId, clinicId]);
   if (!rows[0]) throw new ClinicError(409, 'Patient is no longer active; refresh the chart');
 }
@@ -144,7 +144,8 @@ async function createLabTest(clinicId, actorUserId, input) {
       throw new ClinicError(400, 'priceCurrency must be HTG or USD');
     }
   }
-  const { rows: existing } = await db.query(
+  return withClinicTransaction(clinicId,actorUserId,['owner','admin','lab'],async client=>{
+  const { rows: existing } = await client.query(
     `SELECT id FROM clinic_lab_tests
       WHERE clinic_id = $1 AND deleted_at IS NULL AND is_active = TRUE
         AND lower(name) = lower($2)`,
@@ -155,7 +156,7 @@ async function createLabTest(clinicId, actorUserId, input) {
   }
   let rows;
   try {
-    ({ rows } = await db.query(
+    ({ rows } = await client.query(
       `INSERT INTO clinic_lab_tests
          (clinic_id, name, code, unit_label, reference_range, price,
           price_currency, created_by_user_id)
@@ -176,6 +177,7 @@ async function createLabTest(clinicId, actorUserId, input) {
     throw err;
   }
   return labTestView(rows[0]);
+  });
 }
 
 function labTestView(row) {
@@ -195,14 +197,15 @@ function labTestView(row) {
 
 async function listLabTests(clinicId, actorUserId) {
   assertUuid(clinicId, 'clinicId');
-  await requireMembership(clinicId, actorUserId);
-  const { rows } = await db.query(
+  return withClinicTransaction(clinicId,actorUserId,null,async client=>{
+  const { rows } = await client.query(
     `SELECT * FROM clinic_lab_tests
       WHERE clinic_id = $1 AND deleted_at IS NULL AND is_active = TRUE
       ORDER BY name ASC`,
     [clinicId]
   );
   return rows.map(labTestView);
+  });
 }
 
 function amendmentView(row) {
@@ -274,7 +277,7 @@ const ORDER_SELECT = `
          t.unit_label, t.reference_range, p.patient_code
     FROM clinic_lab_orders o
     JOIN clinic_lab_tests t ON t.id = o.lab_test_id AND t.clinic_id = o.clinic_id
-    JOIN clinic_patients p ON p.id = o.patient_id AND p.clinic_id = o.clinic_id AND p.deleted_at IS NULL
+    JOIN clinic_patients p ON p.id = o.patient_id AND p.clinic_id = o.clinic_id AND p.deleted_at IS NULL AND p.merged_into_patient_id IS NULL
     JOIN clinic_visits v ON v.id = o.visit_id AND v.clinic_id = o.clinic_id AND v.patient_id = o.patient_id AND v.deleted_at IS NULL`;
 
 async function readOrderInTransaction(client, clinicId, orderId) {
@@ -293,6 +296,7 @@ async function orderLab(clinicId, actorUserId, visitId, input) {
   const client = await db.connect();
   try {
     await client.query('BEGIN');
+    const actor=await requireMembership(clinicId,actorUserId,CLINICAL_WRITE_ROLES,client);
     const { rows: prior } = await client.query(
       `SELECT patient_id FROM clinic_visits
         WHERE id = $1 AND clinic_id = $2 AND deleted_at IS NULL`, [visitId, clinicId]);
@@ -318,6 +322,7 @@ async function orderLab(clinicId, actorUserId, visitId, input) {
          (id, clinic_id, visit_id, patient_id, lab_test_id, ordered_by_user_id)
        VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
       [crypto.randomUUID(), clinicId, visitId, visit.patient_id, input.labTestId, actorUserId]);
+    await writeAccess(client,clinicId,visit.patient_id,actorUserId,actor.role,'lab_order_create');
     const view = await readOrderInTransaction(client, clinicId, rows[0].id);
     await client.query('COMMIT');
     return view;
@@ -328,19 +333,15 @@ async function orderLab(clinicId, actorUserId, visitId, input) {
 
 }
 
-async function listOrderSnapshot(clinicId, actorUserId, sql, values) {
+async function listOrderSnapshot(clinicId, actorUserId, sql, values, worklist=false) {
   const client = await db.connect();
   try {
     await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
-    const { rows: staff } = await client.query(
-      `SELECT role FROM clinic_staff WHERE clinic_id=$1 AND user_id=$2 AND is_active=TRUE FOR SHARE`,
-      [clinicId,actorUserId]);
-    if (!staff[0] || !LAB_READ_ROLES.includes(staff[0].role)) throw new ClinicError(403,'Your clinic role cannot do this');
-    const { rows } = await client.query(sql, values);
-    for (const patientId of [...new Set(rows.map(r=>r.patient_id))].sort()) {
-      await client.query(`INSERT INTO clinic_access_log(clinic_id,patient_id,actor_user_id,actor_role,action)
-        VALUES($1,$2,$3,$4,'lab_result_read')`,[clinicId,patientId,actorUserId,staff[0].role]);
-    }
+    const actor=await requireMembership(clinicId,actorUserId,LAB_READ_ROLES,client);
+    const {rows}=await client.query(sql,values);
+    for(const patientId of [...new Set(rows.map(r=>r.patient_id))].sort())
+      await writeAccess(client,clinicId,patientId,actorUserId,actor.role,'lab_result_read');
+    rows.sort((a,b)=>(worklist?Number(b.status==='sample_collected')-Number(a.status==='sample_collected'):0)||new Date(a.created_at)-new Date(b.created_at)||a.id.localeCompare(b.id));
     const views = await attachAmendments(rows.map(labOrderView), client);
     await client.query('COMMIT');
     return views;
@@ -355,7 +356,7 @@ async function listVisitLabOrders(clinicId, actorUserId, visitId) {
   await requireMembership(clinicId, actorUserId, LAB_READ_ROLES);
   return listOrderSnapshot(clinicId,actorUserId,`${ORDER_SELECT}
       WHERE o.clinic_id = $1 AND o.visit_id = $2 AND o.deleted_at IS NULL
-      ORDER BY o.created_at ASC`, [clinicId, visitId]);
+      ORDER BY p.id,o.id FOR SHARE OF p`, [clinicId, visitId]);
 }
 async function listLabWorklist(clinicId, actorUserId) {
   assertUuid(clinicId, 'clinicId');
@@ -363,17 +364,19 @@ async function listLabWorklist(clinicId, actorUserId) {
   return listOrderSnapshot(clinicId,actorUserId,`${ORDER_SELECT}
       WHERE o.clinic_id = $1 AND o.deleted_at IS NULL
         AND o.status IN ('ordered', 'sample_collected')
-      ORDER BY (o.status = 'sample_collected') DESC, o.created_at ASC`, [clinicId]);
+      ORDER BY p.id,o.id FOR SHARE OF p`, [clinicId],true);
 }
 
-async function transitionOrder(clinicId, actorUserId, orderId, fromStatus, update) {
+async function transitionOrder(clinicId, actorUserId, orderId, fromStatus, action, update, clinicWrite=false) {
   const client = await db.connect();
   try {
     await client.query('BEGIN');
+    const actor=await requireMembership(clinicId,actorUserId,LAB_ROLES,client,{clinicWrite});
     const order = await lockOrder(client, clinicId, orderId);
     if (![].concat(fromStatus).includes(order.status)) {
       throw new ClinicError(409, 'Lab order status changed; refresh the chart');
     }
+    await writeAccess(client,clinicId,order.patient_id,actorUserId,actor.role,action);
     const updated = await update(client, order);
     const view = await readOrderInTransaction(client, clinicId, updated.id);
     await client.query('COMMIT');
@@ -390,7 +393,7 @@ async function collectSample(clinicId, actorUserId, orderId) {
   assertUuid(clinicId, 'clinicId');
   assertUuid(orderId, 'orderId');
   await requireMembership(clinicId, actorUserId, LAB_ROLES);
-  return transitionOrder(clinicId, actorUserId, orderId, 'ordered', async (client, order) => {
+  return transitionOrder(clinicId, actorUserId, orderId, 'ordered', 'lab_collect', async (client, order) => {
     const { rows: clinics } = await client.query(
       `UPDATE clinics SET next_lab_seq = next_lab_seq + 1, updated_at = NOW()
         WHERE id = $1
@@ -407,7 +410,7 @@ async function collectSample(clinicId, actorUserId, orderId) {
       [sampleCode, actorUserId, orderId, clinicId, order.patient_id]
     );
     return rows[0];
-  });
+  },true);
 }
 
 async function resultLab(clinicId, actorUserId, orderId, input) {
@@ -419,7 +422,7 @@ async function resultLab(clinicId, actorUserId, orderId, input) {
   if (!RESULT_FLAGS.includes(input?.resultFlag)) {
     throw new ClinicError(400, 'Unknown result flag');
   }
-  return transitionOrder(clinicId, actorUserId, orderId, 'sample_collected',
+  return transitionOrder(clinicId, actorUserId, orderId, 'sample_collected', 'lab_result_write',
     async (client, order) => {
       const valueCipher = encryptClinical(resultValue, ORDER_TABLE, 'result_value_encrypted', order.id, 'value');
       const flagCipher = encryptClinical(input.resultFlag, ORDER_TABLE, 'result_flag_encrypted', order.id, 'flag');
@@ -441,7 +444,7 @@ async function cancelLabOrder(clinicId, actorUserId, orderId) {
   assertUuid(clinicId, 'clinicId');
   assertUuid(orderId, 'orderId');
   await requireMembership(clinicId, actorUserId, LAB_ROLES);
-  return transitionOrder(clinicId, actorUserId, orderId, ['ordered', 'sample_collected'], async (client, order) => {
+  return transitionOrder(clinicId, actorUserId, orderId, ['ordered', 'sample_collected'], 'lab_cancel', async (client, order) => {
     const { rows } = await client.query(
       `UPDATE clinic_lab_orders
           SET status = 'cancelled', updated_at = NOW()
@@ -466,7 +469,7 @@ async function amendLabResult(clinicId, actorUserId, orderId, input) {
   const reason = clinicalText(input?.reason, 'Correction reason', 4000);
   const notes = input?.notes !== undefined
     ? clinicalText(input.notes, 'Result notes', 12000, {required:false}) : undefined;
-  return transitionOrder(clinicId, actorUserId, orderId, 'resulted', async (client, order) => {
+  return transitionOrder(clinicId, actorUserId, orderId, 'resulted', 'lab_amend', async (client, order) => {
     // Authenticate and decode every old clinical field before writing any
     // record. Re-encrypt for the new immutable amendment's own UUID,
     // column and table; copying the order ciphertext is forbidden.
