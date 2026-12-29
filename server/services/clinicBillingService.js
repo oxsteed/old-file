@@ -1,0 +1,714 @@
+'use strict';
+
+/**
+ * Clinic Phase 4: billing (goal_9dcda01bcd86).
+ *
+ * Dual-currency invoices (HTG or USD, one currency per invoice),
+ * explicit waivers and sliding-scale discounts with a required
+ * reason, and three tenders at launch per Emile 2026-12-29: cash
+ * (in either currency, matching the invoice) and OxSteed Credit.
+ *
+ * Money rules, fail closed throughout:
+ * - Line prices are snapshotted onto the line when it is created;
+ *   catalog price changes never rewrite an existing bill.
+ * - Payments never exceed the remaining balance, and every payment
+ *   stores the tender amount, tender currency, and the exchange rate
+ *   actually used, so the daily reconciliation is a read, not a
+ *   recomputation.
+ * - OxSteed Credit is USD-denominated. Against an HTG invoice it
+ *   converts at the clinic's configured rate, snapshotted onto the
+ *   payment; no configured rate, no Credit payment. The payment also
+ *   carries the Credit reference the patient shows, because clinic
+ *   patients are clinic records, not OxSteed accounts (D-C3): the
+ *   clinic matches references against its Credit receipts at
+ *   reconciliation instead of debiting a wallet it cannot see.
+ * - Invoice status is derived from completed payments inside the
+ *   same transaction that records them, with the invoice row locked.
+ */
+
+const crypto = require('crypto');
+const db = require('../db');
+const clinicService = require('./clinicService');
+
+const { ClinicError } = clinicService;
+const { requireMembership, assertUuid, assertDateString, clinicLocalDate } = clinicService._shared;
+
+// Front desk builds invoices; only money roles take or void money.
+const INVOICE_WRITE_ROLES = Object.freeze(
+  ['owner', 'admin', 'clinician', 'nurse', 'receptionist', 'cashier']);
+const MONEY_ROLES = Object.freeze(['owner', 'admin', 'cashier']);
+const TENDERS = Object.freeze(['cash_htg', 'cash_usd', 'oxsteed_credit']);
+const LINE_TYPES = Object.freeze(['consultation', 'medication', 'lab', 'other']);
+
+function money(value, label) {
+  const num = Number(value);
+  if (!Number.isFinite(num) || num < 0) {
+    throw new ClinicError(400, `${label} must be a number >= 0`);
+  }
+  return Math.round(num * 100) / 100;
+}
+
+function round2(num) {
+  return Math.round(num * 100) / 100;
+}
+
+async function setCreditRate(clinicId, actorUserId, input) {
+  assertUuid(clinicId, 'clinicId');
+  await requireMembership(clinicId, actorUserId, ['owner', 'admin']);
+  const rate = Number(input?.creditUsdHtgRate);
+  if (!Number.isFinite(rate) || rate <= 0) {
+    throw new ClinicError(400, 'creditUsdHtgRate must be a number above 0');
+  }
+  const { rows } = await db.query(
+    `UPDATE clinics SET credit_usd_htg_rate = $1, updated_at = NOW()
+      WHERE id = $2 AND deleted_at IS NULL
+      RETURNING id, credit_usd_htg_rate`,
+    [rate, clinicId]
+  );
+  if (!rows[0]) throw new ClinicError(404, 'Clinic not found');
+  return { clinicId: rows[0].id, creditUsdHtgRate: Number(rows[0].credit_usd_htg_rate) };
+}
+
+async function getBillingSettings(clinicId, actorUserId) {
+  assertUuid(clinicId, 'clinicId');
+  await requireMembership(clinicId, actorUserId);
+  const { rows } = await db.query(
+    `SELECT id, default_currency, credit_usd_htg_rate FROM clinics
+      WHERE id = $1 AND deleted_at IS NULL`,
+    [clinicId]
+  );
+  if (!rows[0]) throw new ClinicError(404, 'Clinic not found');
+  return {
+    clinicId: rows[0].id,
+    defaultCurrency: rows[0].default_currency,
+    creditUsdHtgRate: rows[0].credit_usd_htg_rate === null
+      ? null : Number(rows[0].credit_usd_htg_rate),
+  };
+}
+
+function invoiceView(row) {
+  return {
+    id: row.id,
+    clinicId: row.clinic_id,
+    patientId: row.patient_id,
+    patientCode: row.patient_code || null,
+    visitId: row.visit_id,
+    invoiceNumber: row.invoice_number,
+    currency: row.currency,
+    status: row.status,
+    subtotal: Number(row.subtotal),
+    discountPercent: Number(row.discount_percent),
+    discountAmount: Number(row.discount_amount),
+    discountReason: row.discount_reason,
+    total: Number(row.total),
+    amountPaid: Number(row.amount_paid),
+    balance: round2(Number(row.total) - Number(row.amount_paid)),
+    voidReason: row.void_reason,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+function lineView(row) {
+  return {
+    id: row.id,
+    invoiceId: row.invoice_id,
+    lineType: row.line_type,
+    description: row.description,
+    quantity: Number(row.quantity),
+    unitAmount: Number(row.unit_amount),
+    lineTotal: Number(row.line_total),
+    dispenseId: row.dispense_id,
+    medicationId: row.medication_id,
+    createdAt: row.created_at,
+  };
+}
+
+function paymentView(row) {
+  return {
+    id: row.id,
+    invoiceId: row.invoice_id,
+    tender: row.tender,
+    tenderAmount: Number(row.tender_amount),
+    tenderCurrency: row.tender_currency,
+    rateUsed: Number(row.rate_used),
+    invoiceAmount: Number(row.invoice_amount),
+    reference: row.reference,
+    status: row.status,
+    voidReason: row.void_reason,
+    createdAt: row.created_at,
+  };
+}
+
+async function recomputeInvoice(client, invoiceId) {
+  const { rows } = await client.query(
+    `SELECT COALESCE(SUM(line_total), 0) AS subtotal
+       FROM clinic_invoice_lines WHERE invoice_id = $1`,
+    [invoiceId]
+  );
+  const { rows: invRows } = await client.query(
+    'SELECT discount_percent FROM clinic_invoices WHERE id = $1', [invoiceId]
+  );
+  const subtotal = round2(Number(rows[0].subtotal));
+  const discountAmount = round2(subtotal * Number(invRows[0].discount_percent) / 100);
+  const total = round2(subtotal - discountAmount);
+  const { rows: payRows } = await client.query(
+    `SELECT COALESCE(SUM(invoice_amount), 0) AS paid FROM clinic_payments
+      WHERE invoice_id = $1 AND status = 'completed'`,
+    [invoiceId]
+  );
+  const amountPaid = round2(Number(payRows[0].paid));
+  const { rows: current } = await client.query(
+    'SELECT status FROM clinic_invoices WHERE id = $1', [invoiceId]
+  );
+  let status = current[0].status;
+  if (!['draft', 'voided'].includes(status)) {
+    // A zero-total invoice (fully waived) is settled by definition.
+    status = amountPaid >= total
+      ? 'paid'
+      : amountPaid > 0 ? 'partially_paid' : 'issued';
+  }
+  const { rows: updated } = await client.query(
+    `UPDATE clinic_invoices
+        SET subtotal = $1, discount_amount = $2, total = $3,
+            amount_paid = $4, status = $5, updated_at = NOW()
+      WHERE id = $6
+      RETURNING *`,
+    [subtotal, discountAmount, total, amountPaid, status, invoiceId]
+  );
+  return updated[0];
+}
+
+async function createInvoice(clinicId, actorUserId, input) {
+  assertUuid(clinicId, 'clinicId');
+  assertUuid(input?.patientId, 'patientId');
+  await requireMembership(clinicId, actorUserId, INVOICE_WRITE_ROLES);
+  const currency = input?.currency || null;
+  if (currency && !['HTG', 'USD'].includes(currency)) {
+    throw new ClinicError(400, 'currency must be HTG or USD');
+  }
+  if (input?.visitId) assertUuid(input.visitId, 'visitId');
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows: patients } = await client.query(
+      `SELECT id, patient_code FROM clinic_patients
+        WHERE id = $1 AND clinic_id = $2 AND deleted_at IS NULL`,
+      [input.patientId, clinicId]
+    );
+    if (!patients[0]) throw new ClinicError(404, 'Patient not found');
+    if (input?.visitId) {
+      const { rows: visits } = await client.query(
+        `SELECT id FROM clinic_visits
+          WHERE id = $1 AND clinic_id = $2 AND patient_id = $3 AND deleted_at IS NULL`,
+        [input.visitId, clinicId, input.patientId]
+      );
+      if (!visits[0]) throw new ClinicError(404, 'Visit not found for this patient');
+    }
+    const { rows: clinics } = await client.query(
+      `UPDATE clinics
+          SET next_invoice_seq = next_invoice_seq + 1, updated_at = NOW()
+        WHERE id = $1 AND deleted_at IS NULL
+        RETURNING next_invoice_seq, default_currency`,
+      [clinicId]
+    );
+    if (!clinics[0]) throw new ClinicError(404, 'Clinic not found');
+    const invoiceNumber = `INV-${String(clinics[0].next_invoice_seq).padStart(5, '0')}`;
+    const { rows } = await client.query(
+      `INSERT INTO clinic_invoices
+         (id, clinic_id, patient_id, visit_id, invoice_number, currency, created_by_user_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
+       RETURNING *`,
+      [crypto.randomUUID(), clinicId, input.patientId, input?.visitId || null,
+        invoiceNumber, currency || clinics[0].default_currency, actorUserId]
+    );
+    let invoice = rows[0];
+    // Medication lines come from the visit's completed dispenses, one
+    // per dispense, priced from the catalog at build time and frozen
+    // on the line. A medication with no price blocks the build with a
+    // named error rather than billing zero.
+    if (input?.visitId) {
+      const { rows: dispenses } = await client.query(
+        `SELECT d.id AS dispense_id, d.quantity, m.id AS medication_id,
+                m.name, m.strength, m.sale_price, m.sale_currency
+           FROM clinic_dispenses d
+           JOIN clinic_prescriptions rx ON rx.id = d.prescription_id
+           JOIN clinic_medications m ON m.id = rx.medication_id
+          WHERE d.clinic_id = $1 AND rx.visit_id = $2 AND d.status = 'completed'
+            AND NOT EXISTS (
+              SELECT 1 FROM clinic_invoice_lines l WHERE l.dispense_id = d.id)
+          ORDER BY d.created_at ASC`,
+        [clinicId, input.visitId]
+      );
+      for (const d of dispenses) {
+        if (d.sale_price === null) {
+          throw new ClinicError(409,
+            `No sale price set for ${d.name}${d.strength ? ` ${d.strength}` : ''}; set it in the pharmacy catalog first`);
+        }
+        if (d.sale_currency !== invoice.currency) {
+          throw new ClinicError(409,
+            `${d.name} is priced in ${d.sale_currency} but this invoice is in ${invoice.currency}`);
+        }
+        const unit = Number(d.sale_price);
+        await client.query(
+          `INSERT INTO clinic_invoice_lines
+             (clinic_id, invoice_id, line_type, description, quantity,
+              unit_amount, line_total, dispense_id, medication_id)
+           VALUES ($1, $2, 'medication', $3, $4, $5, $6, $7, $8)`,
+          [clinicId, invoice.id,
+            `${d.name}${d.strength ? ` ${d.strength}` : ''}`,
+            d.quantity, unit, round2(unit * d.quantity), d.dispense_id, d.medication_id]
+        );
+      }
+      invoice = await recomputeInvoice(client, invoice.id);
+    }
+    await client.query('COMMIT');
+    return invoiceView({ ...invoice, patient_code: patients[0].patient_code });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+async function loadInvoice(client, clinicId, invoiceId, lock = false) {
+  const { rows } = await client.query(
+    `SELECT i.*, p.patient_code
+       FROM clinic_invoices i
+       JOIN clinic_patients p ON p.id = i.patient_id
+      WHERE i.id = $1 AND i.clinic_id = $2 AND i.deleted_at IS NULL
+      ${lock ? 'FOR UPDATE OF i' : ''}`,
+    [invoiceId, clinicId]
+  );
+  if (!rows[0]) throw new ClinicError(404, 'Invoice not found');
+  return rows[0];
+}
+
+async function getInvoice(clinicId, actorUserId, invoiceId) {
+  assertUuid(clinicId, 'clinicId');
+  assertUuid(invoiceId, 'invoiceId');
+  await requireMembership(clinicId, actorUserId);
+  const client = await db.connect();
+  try {
+    const invoice = await loadInvoice(client, clinicId, invoiceId);
+    const { rows: lines } = await client.query(
+      `SELECT * FROM clinic_invoice_lines WHERE invoice_id = $1 ORDER BY created_at ASC`,
+      [invoiceId]
+    );
+    const { rows: payments } = await client.query(
+      `SELECT * FROM clinic_payments WHERE invoice_id = $1 ORDER BY created_at ASC`,
+      [invoiceId]
+    );
+    return {
+      ...invoiceView(invoice),
+      lines: lines.map(lineView),
+      payments: payments.map(paymentView),
+    };
+  } finally {
+    client.release();
+  }
+}
+
+async function listInvoices(clinicId, actorUserId, { status, limit = 50 } = {}) {
+  assertUuid(clinicId, 'clinicId');
+  await requireMembership(clinicId, actorUserId);
+  const params = [clinicId];
+  let where = 'i.clinic_id = $1 AND i.deleted_at IS NULL';
+  if (status) {
+    if (!['draft', 'issued', 'partially_paid', 'paid', 'voided'].includes(status)) {
+      throw new ClinicError(400, 'Unknown invoice status');
+    }
+    params.push(status);
+    where += ` AND i.status = $${params.length}`;
+  }
+  const safeLimit = Math.min(Math.max(Number(limit) || 50, 1), 200);
+  params.push(safeLimit);
+  const { rows } = await db.query(
+    `SELECT i.*, p.patient_code
+       FROM clinic_invoices i
+       JOIN clinic_patients p ON p.id = i.patient_id
+      WHERE ${where}
+      ORDER BY i.created_at DESC
+      LIMIT $${params.length}`,
+    params
+  );
+  return rows.map(invoiceView);
+}
+
+async function addLine(clinicId, actorUserId, invoiceId, input) {
+  assertUuid(clinicId, 'clinicId');
+  assertUuid(invoiceId, 'invoiceId');
+  await requireMembership(clinicId, actorUserId, INVOICE_WRITE_ROLES);
+  if (!LINE_TYPES.includes(input?.lineType) || input?.lineType === 'medication') {
+    throw new ClinicError(400, 'Manual lines are consultation, lab, or other; medication lines come from dispenses');
+  }
+  const description = String(input?.description || '').trim();
+  if (!description) throw new ClinicError(400, 'A line description is required');
+  const quantity = input?.quantity === undefined ? 1 : Number(input.quantity);
+  if (!Number.isFinite(quantity) || quantity <= 0) {
+    throw new ClinicError(400, 'quantity must be above 0');
+  }
+  const unitAmount = money(input?.unitAmount, 'unitAmount');
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+    const invoice = await loadInvoice(client, clinicId, invoiceId, true);
+    if (invoice.status !== 'draft') {
+      throw new ClinicError(409, 'Lines can only change while the invoice is a draft');
+    }
+    const { rows } = await client.query(
+      `INSERT INTO clinic_invoice_lines
+         (clinic_id, invoice_id, line_type, description, quantity, unit_amount, line_total)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
+       RETURNING *`,
+      [clinicId, invoiceId, input.lineType, description, quantity,
+        unitAmount, round2(quantity * unitAmount)]
+    );
+    const updated = await recomputeInvoice(client, invoiceId);
+    await client.query('COMMIT');
+    return { line: lineView(rows[0]), invoice: invoiceView(updated) };
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+async function removeLine(clinicId, actorUserId, invoiceId, lineId) {
+  assertUuid(clinicId, 'clinicId');
+  assertUuid(invoiceId, 'invoiceId');
+  assertUuid(lineId, 'lineId');
+  await requireMembership(clinicId, actorUserId, INVOICE_WRITE_ROLES);
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+    const invoice = await loadInvoice(client, clinicId, invoiceId, true);
+    if (invoice.status !== 'draft') {
+      throw new ClinicError(409, 'Lines can only change while the invoice is a draft');
+    }
+    const { rows } = await client.query(
+      `DELETE FROM clinic_invoice_lines
+        WHERE id = $1 AND invoice_id = $2 AND dispense_id IS NULL
+        RETURNING id`,
+      [lineId, invoiceId]
+    );
+    if (!rows[0]) {
+      throw new ClinicError(404, 'Line not found, or it is a medication line tied to a dispense');
+    }
+    const updated = await recomputeInvoice(client, invoiceId);
+    await client.query('COMMIT');
+    return invoiceView(updated);
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+async function setDiscount(clinicId, actorUserId, invoiceId, input) {
+  assertUuid(clinicId, 'clinicId');
+  assertUuid(invoiceId, 'invoiceId');
+  await requireMembership(clinicId, actorUserId, MONEY_ROLES);
+  const percent = Number(input?.percent);
+  if (!Number.isFinite(percent) || percent < 0 || percent > 100) {
+    throw new ClinicError(400, 'percent must be between 0 and 100');
+  }
+  const reason = input?.reason ? String(input.reason).trim() : null;
+  if (percent > 0 && !reason) {
+    throw new ClinicError(400, 'A waiver or discount needs a reason');
+  }
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+    const invoice = await loadInvoice(client, clinicId, invoiceId, true);
+    if (['paid', 'voided'].includes(invoice.status)) {
+      throw new ClinicError(409, 'A closed invoice cannot change its discount');
+    }
+    if (Number(invoice.amount_paid) > 0) {
+      throw new ClinicError(409, 'Discount cannot change after a payment is recorded');
+    }
+    await client.query(
+      `UPDATE clinic_invoices
+          SET discount_percent = $1, discount_reason = $2, updated_at = NOW()
+        WHERE id = $3`,
+      [percent, reason, invoiceId]
+    );
+    const updated = await recomputeInvoice(client, invoiceId);
+    await client.query('COMMIT');
+    return invoiceView(updated);
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+async function issueInvoice(clinicId, actorUserId, invoiceId) {
+  assertUuid(clinicId, 'clinicId');
+  assertUuid(invoiceId, 'invoiceId');
+  await requireMembership(clinicId, actorUserId, INVOICE_WRITE_ROLES);
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+    const invoice = await loadInvoice(client, clinicId, invoiceId, true);
+    if (invoice.status !== 'draft') {
+      throw new ClinicError(409, 'Only a draft can be issued');
+    }
+    const { rows } = await client.query(
+      'SELECT COUNT(*)::int AS count FROM clinic_invoice_lines WHERE invoice_id = $1',
+      [invoiceId]
+    );
+    if (rows[0].count === 0) {
+      throw new ClinicError(400, 'An invoice needs at least one line to be issued');
+    }
+    await client.query(
+      `UPDATE clinic_invoices SET status = 'issued', updated_at = NOW() WHERE id = $1`,
+      [invoiceId]
+    );
+    const updated = await recomputeInvoice(client, invoiceId);
+    await client.query('COMMIT');
+    return invoiceView(updated);
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+async function recordPayment(clinicId, actorUserId, invoiceId, input) {
+  assertUuid(clinicId, 'clinicId');
+  assertUuid(invoiceId, 'invoiceId');
+  await requireMembership(clinicId, actorUserId, MONEY_ROLES);
+  if (!TENDERS.includes(input?.tender)) {
+    throw new ClinicError(400, 'Unknown tender');
+  }
+  const tenderAmount = money(input?.amount, 'amount');
+  if (tenderAmount <= 0) throw new ClinicError(400, 'amount must be above 0');
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+    const invoice = await loadInvoice(client, clinicId, invoiceId, true);
+    if (!['issued', 'partially_paid'].includes(invoice.status)) {
+      throw new ClinicError(409, 'Payments are recorded against an issued invoice');
+    }
+    const balance = round2(Number(invoice.total) - Number(invoice.amount_paid));
+    let tenderCurrency;
+    let rateUsed = 1;
+    let invoiceAmount;
+    if (input.tender === 'cash_htg' || input.tender === 'cash_usd') {
+      tenderCurrency = input.tender === 'cash_htg' ? 'HTG' : 'USD';
+      if (tenderCurrency !== invoice.currency) {
+        throw new ClinicError(400,
+          `This invoice is in ${invoice.currency}; record the payment as ${invoice.currency === 'HTG' ? 'cash_htg' : 'cash_usd'}`);
+      }
+      invoiceAmount = tenderAmount;
+    } else {
+      // OxSteed Credit: USD-denominated, reference required.
+      tenderCurrency = 'USD';
+      const reference = input?.reference ? String(input.reference).trim() : null;
+      if (!reference) {
+        throw new ClinicError(400, 'A Credit payment needs its transaction reference');
+      }
+      input.reference = reference;
+      if (invoice.currency === 'USD') {
+        invoiceAmount = tenderAmount;
+      } else {
+        const { rows: clinics } = await client.query(
+          'SELECT credit_usd_htg_rate FROM clinics WHERE id = $1', [clinicId]
+        );
+        const rate = clinics[0]?.credit_usd_htg_rate;
+        if (rate === null || rate === undefined) {
+          throw new ClinicError(409,
+            'Set the clinic Credit exchange rate (HTG per USD) before taking Credit on an HTG invoice');
+        }
+        rateUsed = Number(rate);
+        invoiceAmount = round2(tenderAmount * rateUsed);
+      }
+    }
+    if (invoiceAmount > balance) {
+      throw new ClinicError(400,
+        `Payment of ${invoiceAmount} ${invoice.currency} exceeds the remaining balance of ${balance}`);
+    }
+    const { rows } = await client.query(
+      `INSERT INTO clinic_payments
+         (clinic_id, invoice_id, tender, tender_amount, tender_currency,
+          rate_used, invoice_amount, reference, received_by_user_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+       RETURNING *`,
+      [clinicId, invoiceId, input.tender, tenderAmount, tenderCurrency,
+        rateUsed, invoiceAmount, input?.reference || null, actorUserId]
+    );
+    const updated = await recomputeInvoice(client, invoiceId);
+    await client.query('COMMIT');
+    return { payment: paymentView(rows[0]), invoice: invoiceView(updated) };
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+async function voidPayment(clinicId, actorUserId, paymentId, input) {
+  assertUuid(clinicId, 'clinicId');
+  assertUuid(paymentId, 'paymentId');
+  await requireMembership(clinicId, actorUserId, MONEY_ROLES);
+  const reason = input?.reason ? String(input.reason).trim() : null;
+  if (!reason) throw new ClinicError(400, 'A reason is required to void a payment');
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query(
+      `SELECT * FROM clinic_payments WHERE id = $1 AND clinic_id = $2 FOR UPDATE`,
+      [paymentId, clinicId]
+    );
+    const payment = rows[0];
+    if (!payment) throw new ClinicError(404, 'Payment not found');
+    if (payment.status !== 'completed') {
+      throw new ClinicError(409, 'Payment is already voided');
+    }
+    await loadInvoice(client, clinicId, payment.invoice_id, true);
+    const { rows: updated } = await client.query(
+      `UPDATE clinic_payments
+          SET status = 'voided', void_reason = $1, voided_by_user_id = $2, updated_at = NOW()
+        WHERE id = $3
+        RETURNING *`,
+      [reason, actorUserId, paymentId]
+    );
+    const invoice = await recomputeInvoice(client, payment.invoice_id);
+    await client.query('COMMIT');
+    return { payment: paymentView(updated[0]), invoice: invoiceView(invoice) };
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+async function voidInvoice(clinicId, actorUserId, invoiceId, input) {
+  assertUuid(clinicId, 'clinicId');
+  assertUuid(invoiceId, 'invoiceId');
+  await requireMembership(clinicId, actorUserId, MONEY_ROLES);
+  const reason = input?.reason ? String(input.reason).trim() : null;
+  if (!reason) throw new ClinicError(400, 'A reason is required to void an invoice');
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+    const invoice = await loadInvoice(client, clinicId, invoiceId, true);
+    if (invoice.status === 'voided') {
+      throw new ClinicError(409, 'Invoice is already voided');
+    }
+    if (Number(invoice.amount_paid) > 0) {
+      throw new ClinicError(409, 'Void the payments first, then the invoice');
+    }
+    const { rows } = await client.query(
+      `UPDATE clinic_invoices
+          SET status = 'voided', void_reason = $1, updated_at = NOW()
+        WHERE id = $2
+        RETURNING *`,
+      [reason, invoiceId]
+    );
+    await client.query('COMMIT');
+    return invoiceView(rows[0]);
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+async function reconciliation(clinicId, actorUserId, date) {
+  assertUuid(clinicId, 'clinicId');
+  await requireMembership(clinicId, actorUserId, MONEY_ROLES);
+  let day = date;
+  const client = await db.connect();
+  try {
+    if (day) assertDateString(day, 'date');
+    else day = await clinicLocalDate(client, clinicId);
+    const { rows: tenders } = await client.query(
+      `SELECT tender, tender_currency,
+              COUNT(*)::int AS payments,
+              SUM(tender_amount) AS tender_total,
+              SUM(invoice_amount) AS invoice_total
+         FROM clinic_payments
+        WHERE clinic_id = $1 AND status = 'completed'
+          AND (created_at AT TIME ZONE (
+                SELECT timezone FROM clinics WHERE id = $1))::date = $2::date
+        GROUP BY tender, tender_currency
+        ORDER BY tender`,
+      [clinicId, day]
+    );
+    const { rows: invoiceRows } = await client.query(
+      `SELECT currency, status, COUNT(*)::int AS count,
+              COALESCE(SUM(total), 0) AS total,
+              COALESCE(SUM(amount_paid), 0) AS paid
+         FROM clinic_invoices
+        WHERE clinic_id = $1 AND deleted_at IS NULL
+          AND (created_at AT TIME ZONE (
+                SELECT timezone FROM clinics WHERE id = $1))::date = $2::date
+        GROUP BY currency, status
+        ORDER BY currency, status`,
+      [clinicId, day]
+    );
+    const { rows: outstanding } = await client.query(
+      `SELECT currency, COUNT(*)::int AS count,
+              COALESCE(SUM(total - amount_paid), 0) AS balance
+         FROM clinic_invoices
+        WHERE clinic_id = $1 AND deleted_at IS NULL
+          AND status IN ('issued', 'partially_paid')
+        GROUP BY currency
+        ORDER BY currency`,
+      [clinicId]
+    );
+    return {
+      date: day,
+      tenders: tenders.map((row) => ({
+        tender: row.tender,
+        tenderCurrency: row.tender_currency,
+        payments: row.payments,
+        tenderTotal: Number(row.tender_total),
+        invoiceTotal: Number(row.invoice_total),
+      })),
+      invoices: invoiceRows.map((row) => ({
+        currency: row.currency,
+        status: row.status,
+        count: row.count,
+        total: Number(row.total),
+        paid: Number(row.paid),
+      })),
+      outstanding: outstanding.map((row) => ({
+        currency: row.currency,
+        count: row.count,
+        balance: Number(row.balance),
+      })),
+    };
+  } finally {
+    client.release();
+  }
+}
+
+module.exports = {
+  INVOICE_WRITE_ROLES,
+  MONEY_ROLES,
+  TENDERS,
+  setCreditRate,
+  getBillingSettings,
+  createInvoice,
+  getInvoice,
+  listInvoices,
+  addLine,
+  removeLine,
+  setDiscount,
+  issueInvoice,
+  recordPayment,
+  voidPayment,
+  voidInvoice,
+  reconciliation,
+};

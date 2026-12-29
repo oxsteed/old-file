@@ -60621,7 +60621,8 @@
       "chart": "Dosye pasyan",
       "staff": "Ekip",
       "appointments": "Randevou",
-      "pharmacy": "Famasi"
+      "pharmacy": "Famasi",
+      "billing": "Faktirasyon"
     },
     "queue": {
       "waitingCount": "k ap tann",
@@ -60807,6 +60808,67 @@
         "inhaler": "Inalatè",
         "suppository": "Sipositwa",
         "other": "Lòt"
+      },
+      "noPrice": "Pa gen pri",
+      "priceTitle": "Pri vant",
+      "salePrice": "Pri vant",
+      "priceSave": "Anrejistre pri a"
+    },
+    "billing": {
+      "reconTitle": "Kès la jodi a",
+      "reconEmpty": "Pa gen peman ki anrejistre jodi a.",
+      "payments": "peman",
+      "outstanding": "Ki rete pou peye",
+      "rateTitle": "To OxSteed Credit",
+      "rateLabel": "HTG pou 1 USD Credit",
+      "rateSave": "Anrejistre to a",
+      "createTitle": "Nouvo fakti",
+      "visit": "Vizit (si w vle)",
+      "noVisit": "Pa gen vizit",
+      "currency": "Deviz",
+      "createButton": "Kreye fakti a",
+      "listTitle": "Fakti yo",
+      "listEmpty": "Poko gen fakti.",
+      "open": "Ouvri",
+      "back": "Tounen nan fakti yo",
+      "print": "Enprime fakti a",
+      "voidInvoice": "Anile fakti a",
+      "total": "Total",
+      "paid": "Peye",
+      "balance": "Rès",
+      "removeLine": "Retire",
+      "lineType": "Tip",
+      "lineDescription": "Deskripsyon",
+      "unitAmount": "Pri pa inite",
+      "addLine": "Ajoute yon liy",
+      "issue": "Mete fakti a deyò",
+      "discountPercent": "Rabè %",
+      "discountReason": "Rezon rabè a",
+      "applyDiscount": "Aplike rabè a",
+      "tender": "Mwayen peman",
+      "amount": "Montan",
+      "reference": "Referans Credit",
+      "recordPayment": "Anrejistre peman an",
+      "voidPayment": "Anile",
+      "voided": "Anile",
+      "voidReasonPrompt": "Rezon anilasyon an:",
+      "statuses": {
+        "draft": "Bouyon",
+        "issued": "Pibliye",
+        "partially_paid": "Peye yon pati",
+        "paid": "Fin peye",
+        "voided": "Anile"
+      },
+      "tenders": {
+        "cash_htg": "Kach (HTG)",
+        "cash_usd": "Kach (USD)",
+        "oxsteed_credit": "OxSteed Credit"
+      },
+      "lineTypes": {
+        "consultation": "Konsiltasyon",
+        "lab": "Laboratwa",
+        "other": "Lòt",
+        "medication": "Medikaman"
       }
     }
   }

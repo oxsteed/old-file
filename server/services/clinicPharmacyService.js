@@ -91,6 +91,9 @@ function medicationView(row) {
     unitLabel: row.unit_label,
     reorderThreshold: row.reorder_threshold,
     isActive: row.is_active,
+    salePrice: row.sale_price === null || row.sale_price === undefined
+      ? null : Number(row.sale_price),
+    saleCurrency: row.sale_currency || null,
     createdAt: row.created_at,
   };
 }
@@ -654,10 +657,39 @@ async function voidDispense(clinicId, actorUserId, dispenseId, input) {
   }
 }
 
+async function setMedicationPrice(clinicId, actorUserId, medicationId, input) {
+  assertUuid(clinicId, 'clinicId');
+  assertUuid(medicationId, 'medicationId');
+  await requireMembership(clinicId, actorUserId, PHARMACY_ROLES);
+  let salePrice = null;
+  let saleCurrency = null;
+  if (input?.salePrice !== undefined && input?.salePrice !== null && input?.salePrice !== '') {
+    salePrice = Number(input.salePrice);
+    if (!Number.isFinite(salePrice) || salePrice < 0) {
+      throw new ClinicError(400, 'salePrice must be a number >= 0');
+    }
+    salePrice = Math.round(salePrice * 100) / 100;
+    saleCurrency = input?.saleCurrency || 'HTG';
+    if (!['HTG', 'USD'].includes(saleCurrency)) {
+      throw new ClinicError(400, 'saleCurrency must be HTG or USD');
+    }
+  }
+  const { rows } = await db.query(
+    `UPDATE clinic_medications
+        SET sale_price = $1, sale_currency = $2, updated_at = NOW()
+      WHERE id = $3 AND clinic_id = $4 AND deleted_at IS NULL
+      RETURNING *`,
+    [salePrice, saleCurrency, medicationId, clinicId]
+  );
+  if (!rows[0]) throw new ClinicError(404, 'Medication not found');
+  return medicationView(rows[0]);
+}
+
 module.exports = {
   PHARMACY_ROLES,
   MEDICATION_FORMS,
   createMedication,
+  setMedicationPrice,
   listMedications,
   receiveStock,
   listLots,

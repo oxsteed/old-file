@@ -51,6 +51,7 @@ describeDatabase('clinic service (real DB)', () => {
     await makeUser('receptionist', 'Rita');
     await makeUser('secondAdmin', 'Second');
     await makeUser('pharmacist', 'Pharma');
+    await makeUser('cashier', 'Katia');
     clinic = await svc.createClinic(users.owner.id, {
       name: `Clinic ${runId}`, commune: 'Delmas', department: 'Ouest',
     });
@@ -62,9 +63,14 @@ describeDatabase('clinic service (real DB)', () => {
       { userId: users.admin.id, role: 'admin' });
     await svc.addStaffMember(clinic.id, users.owner.id,
       { userId: users.pharmacist.id, role: 'pharmacist' });
+    await svc.addStaffMember(clinic.id, users.owner.id,
+      { userId: users.cashier.id, role: 'cashier' });
   });
 
   afterAll(async () => {
+    await pool.query('DELETE FROM clinic_payments WHERE clinic_id = $1', [clinic.id]);
+    await pool.query('DELETE FROM clinic_invoice_lines WHERE clinic_id = $1', [clinic.id]);
+    await pool.query('DELETE FROM clinic_invoices WHERE clinic_id = $1', [clinic.id]);
     await pool.query('DELETE FROM clinic_stock_movements WHERE clinic_id = $1', [clinic.id]);
     await pool.query('DELETE FROM clinic_dispenses WHERE clinic_id = $1', [clinic.id]);
     await pool.query('DELETE FROM clinic_stock_lots WHERE clinic_id = $1', [clinic.id]);
@@ -376,6 +382,155 @@ describeDatabase('clinic service (real DB)', () => {
       quantityDelta: -5, reason: 'Broken bottles', waste: 'other',
     });
     expect(adjusted.quantityOnHand).toBe(85);
+  });
+
+  test('billing: dual-currency invoices, cash and Credit tenders, waivers, reconciliation', async () => {
+    const pharmacy = require('../services/clinicPharmacyService');
+    const billing = require('../services/clinicBillingService');
+
+    const med = await pharmacy.createMedication(clinic.id, users.pharmacist.id, {
+      name: 'Ibuprofen', strength: '200mg', form: 'tablet', unitLabel: 'tablet',
+    });
+    await pharmacy.setMedicationPrice(clinic.id, users.pharmacist.id, med.id, {
+      salePrice: 50, saleCurrency: 'HTG',
+    });
+    await pharmacy.receiveStock(clinic.id, users.pharmacist.id, med.id, { quantity: 100 });
+
+    const patient = await svc.registerPatient(clinic.id, users.receptionist.id, {
+      firstName: 'Luc', lastName: 'Payeur', phone: '3111 0606',
+    });
+    const visit = await svc.checkInVisit(clinic.id, users.receptionist.id, {
+      patientId: patient.id, chiefComplaint: 'Back pain',
+    });
+    await svc.transitionVisit(clinic.id, users.clinician.id, visit.id, 'in_consultation');
+    const rx = await pharmacy.prescribe(clinic.id, users.clinician.id, visit.id, {
+      medicationId: med.id, quantity: 10,
+    });
+    await pharmacy.dispense(clinic.id, users.pharmacist.id, {
+      prescriptionId: rx.id, quantity: 10,
+    });
+
+    // Invoice builds from the visit: the dispense becomes a priced line.
+    let invoice = await billing.createInvoice(clinic.id, users.receptionist.id, {
+      patientId: patient.id, visitId: visit.id,
+    });
+    expect(invoice.invoiceNumber).toMatch(/^INV-\d{5}$/);
+    expect(invoice.currency).toBe('HTG');
+    expect(invoice.subtotal).toBe(500);
+    const built = await billing.getInvoice(clinic.id, users.cashier.id, invoice.id);
+    expect(built.lines).toHaveLength(1);
+    expect(built.lines[0].lineType).toBe('medication');
+    expect(built.lines[0].unitAmount).toBe(50);
+
+    // A later catalog price change never rewrites the built line.
+    await pharmacy.setMedicationPrice(clinic.id, users.pharmacist.id, med.id, {
+      salePrice: 75, saleCurrency: 'HTG',
+    });
+    const afterPriceChange = await billing.getInvoice(clinic.id, users.cashier.id, invoice.id);
+    expect(afterPriceChange.lines[0].unitAmount).toBe(50);
+    await pharmacy.setMedicationPrice(clinic.id, users.pharmacist.id, med.id, {
+      salePrice: 50, saleCurrency: 'HTG',
+    });
+
+    const withConsult = await billing.addLine(clinic.id, users.receptionist.id, invoice.id, {
+      lineType: 'consultation', description: 'Consultation', unitAmount: 250,
+    });
+    expect(withConsult.invoice.subtotal).toBe(750);
+
+    // Payments cannot land on a draft; discounts need a reason and a
+    // money role.
+    await expect(billing.recordPayment(clinic.id, users.cashier.id, invoice.id, {
+      tender: 'cash_htg', amount: 100,
+    })).rejects.toMatchObject({ status: 409 });
+    await expect(billing.setDiscount(clinic.id, users.cashier.id, invoice.id, {
+      percent: 20,
+    })).rejects.toMatchObject({ status: 400 });
+    await expect(billing.setDiscount(clinic.id, users.receptionist.id, invoice.id, {
+      percent: 20, reason: 'Sliding scale',
+    })).rejects.toMatchObject({ status: 403 });
+    const discounted = await billing.setDiscount(clinic.id, users.cashier.id, invoice.id, {
+      percent: 20, reason: 'Sliding scale',
+    });
+    expect(discounted.total).toBe(600);
+
+    const issued = await billing.issueInvoice(clinic.id, users.receptionist.id, invoice.id);
+    expect(issued.status).toBe('issued');
+    // Wrong-currency cash and overpayment are refused.
+    await expect(billing.recordPayment(clinic.id, users.cashier.id, invoice.id, {
+      tender: 'cash_usd', amount: 5,
+    })).rejects.toMatchObject({ status: 400 });
+    await expect(billing.recordPayment(clinic.id, users.cashier.id, invoice.id, {
+      tender: 'cash_htg', amount: 601,
+    })).rejects.toMatchObject({ status: 400 });
+    // A clinician cannot take money.
+    await expect(billing.recordPayment(clinic.id, users.clinician.id, invoice.id, {
+      tender: 'cash_htg', amount: 100,
+    })).rejects.toMatchObject({ status: 403 });
+    const partial = await billing.recordPayment(clinic.id, users.cashier.id, invoice.id, {
+      tender: 'cash_htg', amount: 200,
+    });
+    expect(partial.invoice.status).toBe('partially_paid');
+    const paid = await billing.recordPayment(clinic.id, users.cashier.id, invoice.id, {
+      tender: 'cash_htg', amount: 400,
+    });
+    expect(paid.invoice.status).toBe('paid');
+    expect(paid.invoice.balance).toBe(0);
+
+    // Second invoice: Credit needs a rate and a reference.
+    const visit2 = await svc.checkInVisit(clinic.id, users.receptionist.id, {
+      patientId: patient.id, chiefComplaint: 'Refill',
+    });
+    const rx2 = await pharmacy.prescribe(clinic.id, users.clinician.id, visit2.id, {
+      medicationId: med.id, quantity: 10,
+    });
+    await pharmacy.dispense(clinic.id, users.pharmacist.id, {
+      prescriptionId: rx2.id, quantity: 10,
+    });
+    let invoice2 = await billing.createInvoice(clinic.id, users.receptionist.id, {
+      patientId: patient.id, visitId: visit2.id,
+    });
+    await billing.addLine(clinic.id, users.receptionist.id, invoice2.id, {
+      lineType: 'consultation', description: 'Consultation', unitAmount: 150,
+    });
+    await billing.issueInvoice(clinic.id, users.receptionist.id, invoice2.id);
+    await expect(billing.recordPayment(clinic.id, users.cashier.id, invoice2.id, {
+      tender: 'oxsteed_credit', amount: 2, reference: 'CR-TEST-1',
+    })).rejects.toMatchObject({ status: 409 });
+    await billing.setCreditRate(clinic.id, users.owner.id, { creditUsdHtgRate: 130 });
+    await expect(billing.recordPayment(clinic.id, users.cashier.id, invoice2.id, {
+      tender: 'oxsteed_credit', amount: 2,
+    })).rejects.toMatchObject({ status: 400 });
+    const creditPaid = await billing.recordPayment(clinic.id, users.cashier.id, invoice2.id, {
+      tender: 'oxsteed_credit', amount: 2, reference: 'CR-TEST-1',
+    });
+    expect(creditPaid.payment.tenderCurrency).toBe('USD');
+    expect(creditPaid.payment.rateUsed).toBe(130);
+    expect(creditPaid.payment.invoiceAmount).toBe(260);
+    expect(creditPaid.invoice.status).toBe('partially_paid');
+    const settled = await billing.recordPayment(clinic.id, users.cashier.id, invoice2.id, {
+      tender: 'cash_htg', amount: 390,
+    });
+    expect(settled.invoice.status).toBe('paid');
+
+    // Voiding a payment reopens the balance; a paid invoice with
+    // payments cannot be voided directly.
+    const reopened = await billing.voidPayment(clinic.id, users.cashier.id,
+      settled.payment.id, { reason: 'Wrong bill handed over' });
+    expect(reopened.invoice.status).toBe('partially_paid');
+    await expect(billing.voidInvoice(clinic.id, users.owner.id, invoice2.id, {
+      reason: 'Duplicate',
+    })).rejects.toMatchObject({ status: 409 });
+
+    // The day reconciliation reads recorded tenders, per currency.
+    const today = new Date().toISOString().slice(0, 10);
+    const rec = await billing.reconciliation(clinic.id, users.cashier.id, today);
+    const cash = rec.tenders.find((row) => row.tender === 'cash_htg');
+    const credit = rec.tenders.find((row) => row.tender === 'oxsteed_credit');
+    expect(cash.tenderTotal).toBe(600);
+    expect(credit.tenderTotal).toBe(2);
+    expect(credit.invoiceTotal).toBe(260);
+    const outstanding = rec.outstanding.find((row) => row.currency === 'HTG');
+    expect(outstanding.balance).toBe(390);
   });
 
   test('queue projection: a damaged encounter row cannot take the board down', async () => {

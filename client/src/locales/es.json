@@ -60621,7 +60621,8 @@
       "chart": "Expediente",
       "staff": "Personal",
       "appointments": "Citas",
-      "pharmacy": "Farmacia"
+      "pharmacy": "Farmacia",
+      "billing": "Facturación"
     },
     "queue": {
       "waitingCount": "en espera",
@@ -60807,6 +60808,67 @@
         "inhaler": "Inhalador",
         "suppository": "Supositorio",
         "other": "Otro"
+      },
+      "noPrice": "Sin precio",
+      "priceTitle": "Precio de venta",
+      "salePrice": "Precio de venta",
+      "priceSave": "Guardar precio"
+    },
+    "billing": {
+      "reconTitle": "La caja de hoy",
+      "reconEmpty": "No se registraron pagos hoy.",
+      "payments": "pagos",
+      "outstanding": "Saldo pendiente",
+      "rateTitle": "Tasa de OxSteed Credit",
+      "rateLabel": "HTG por 1 USD de Credit",
+      "rateSave": "Guardar tasa",
+      "createTitle": "Nueva factura",
+      "visit": "Visita (opcional)",
+      "noVisit": "Sin visita",
+      "currency": "Moneda",
+      "createButton": "Crear factura",
+      "listTitle": "Facturas",
+      "listEmpty": "Todavía no hay facturas.",
+      "open": "Abrir",
+      "back": "Volver a las facturas",
+      "print": "Imprimir factura",
+      "voidInvoice": "Anular factura",
+      "total": "Total",
+      "paid": "Pagado",
+      "balance": "Saldo",
+      "removeLine": "Quitar",
+      "lineType": "Tipo",
+      "lineDescription": "Descripción",
+      "unitAmount": "Monto unitario",
+      "addLine": "Agregar línea",
+      "issue": "Emitir factura",
+      "discountPercent": "Descuento %",
+      "discountReason": "Motivo del descuento",
+      "applyDiscount": "Aplicar descuento",
+      "tender": "Forma de pago",
+      "amount": "Monto",
+      "reference": "Referencia de Credit",
+      "recordPayment": "Registrar pago",
+      "voidPayment": "Anular",
+      "voided": "Anulado",
+      "voidReasonPrompt": "Motivo de la anulación:",
+      "statuses": {
+        "draft": "Borrador",
+        "issued": "Emitida",
+        "partially_paid": "Pago parcial",
+        "paid": "Pagada",
+        "voided": "Anulada"
+      },
+      "tenders": {
+        "cash_htg": "Efectivo (HTG)",
+        "cash_usd": "Efectivo (USD)",
+        "oxsteed_credit": "OxSteed Credit"
+      },
+      "lineTypes": {
+        "consultation": "Consulta",
+        "lab": "Laboratorio",
+        "other": "Otro",
+        "medication": "Medicamento"
       }
     }
   }

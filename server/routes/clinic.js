@@ -4,6 +4,7 @@ const express = require('express');
 const router = express.Router();
 const clinicController = require('../controllers/clinicController');
 const clinicPharmacyController = require('../controllers/clinicPharmacyController');
+const clinicBillingController = require('../controllers/clinicBillingController');
 const { authenticate } = require('../middleware/auth');
 
 // Clinic module (Phase 1). Every route requires an OxSteed login; clinic
@@ -44,6 +45,21 @@ router.post('/:clinicId/visits/:visitId/prescriptions', clinicPharmacyController
 router.get('/:clinicId/visits/:visitId/prescriptions', clinicPharmacyController.listVisitPrescriptions);
 router.post('/:clinicId/dispenses', clinicPharmacyController.dispense);
 router.post('/:clinicId/dispenses/:dispenseId/void', clinicPharmacyController.voidDispense);
+
+router.get('/:clinicId/billing/settings', clinicBillingController.getSettings);
+router.put('/:clinicId/billing/settings', clinicBillingController.setCreditRate);
+router.get('/:clinicId/billing/reconciliation', clinicBillingController.reconciliation);
+router.put('/:clinicId/medications/:medicationId/price', clinicBillingController.setMedicationPrice);
+router.post('/:clinicId/invoices', clinicBillingController.createInvoice);
+router.get('/:clinicId/invoices', clinicBillingController.listInvoices);
+router.get('/:clinicId/invoices/:invoiceId', clinicBillingController.getInvoice);
+router.post('/:clinicId/invoices/:invoiceId/lines', clinicBillingController.addLine);
+router.delete('/:clinicId/invoices/:invoiceId/lines/:lineId', clinicBillingController.removeLine);
+router.post('/:clinicId/invoices/:invoiceId/discount', clinicBillingController.setDiscount);
+router.post('/:clinicId/invoices/:invoiceId/issue', clinicBillingController.issueInvoice);
+router.post('/:clinicId/invoices/:invoiceId/payments', clinicBillingController.recordPayment);
+router.post('/:clinicId/invoices/:invoiceId/void', clinicBillingController.voidInvoice);
+router.post('/:clinicId/payments/:paymentId/void', clinicBillingController.voidPayment);
 
 router.post('/:clinicId/visits', clinicController.checkInVisit);
 router.get('/:clinicId/queue', clinicController.listQueue);

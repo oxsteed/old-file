@@ -60779,7 +60779,8 @@
       "chart": "ملف المريض",
       "staff": "الفريق",
       "appointments": "المواعيد",
-      "pharmacy": "الصيدلية"
+      "pharmacy": "الصيدلية",
+      "billing": "الفواتير"
     },
     "queue": {
       "waitingCount": "في الانتظار",
@@ -60965,6 +60966,67 @@
         "inhaler": "بخاخ",
         "suppository": "تحميلة",
         "other": "آخر"
+      },
+      "noPrice": "لا يوجد سعر",
+      "priceTitle": "سعر البيع",
+      "salePrice": "سعر البيع",
+      "priceSave": "حفظ السعر"
+    },
+    "billing": {
+      "reconTitle": "الصندوق اليوم",
+      "reconEmpty": "لا توجد مدفوعات مسجلة اليوم.",
+      "payments": "مدفوعات",
+      "outstanding": "المتبقي",
+      "rateTitle": "سعر OxSteed Credit",
+      "rateLabel": "HTG مقابل 1 USD من Credit",
+      "rateSave": "حفظ السعر",
+      "createTitle": "فاتورة جديدة",
+      "visit": "الزيارة (اختياري)",
+      "noVisit": "بدون زيارة",
+      "currency": "العملة",
+      "createButton": "إنشاء الفاتورة",
+      "listTitle": "الفواتير",
+      "listEmpty": "لا توجد فواتير بعد.",
+      "open": "فتح",
+      "back": "عودة إلى الفواتير",
+      "print": "طباعة الفاتورة",
+      "voidInvoice": "إلغاء الفاتورة",
+      "total": "المجموع",
+      "paid": "المدفوع",
+      "balance": "المتبقي",
+      "removeLine": "إزالة",
+      "lineType": "النوع",
+      "lineDescription": "الوصف",
+      "unitAmount": "المبلغ للوحدة",
+      "addLine": "إضافة سطر",
+      "issue": "إصدار الفاتورة",
+      "discountPercent": "الخصم %",
+      "discountReason": "سبب الخصم",
+      "applyDiscount": "تطبيق الخصم",
+      "tender": "طريقة الدفع",
+      "amount": "المبلغ",
+      "reference": "مرجع Credit",
+      "recordPayment": "تسجيل الدفع",
+      "voidPayment": "إلغاء",
+      "voided": "ملغي",
+      "voidReasonPrompt": "سبب الإلغاء:",
+      "statuses": {
+        "draft": "مسودة",
+        "issued": "صادرة",
+        "partially_paid": "مدفوعة جزئيًا",
+        "paid": "مدفوعة",
+        "voided": "ملغاة"
+      },
+      "tenders": {
+        "cash_htg": "نقدًا (HTG)",
+        "cash_usd": "نقدًا (USD)",
+        "oxsteed_credit": "OxSteed Credit"
+      },
+      "lineTypes": {
+        "consultation": "استشارة",
+        "lab": "مختبر",
+        "other": "آخر",
+        "medication": "دواء"
       }
     }
   }

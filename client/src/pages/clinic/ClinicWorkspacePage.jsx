@@ -4,21 +4,35 @@ import { useTranslation } from 'react-i18next';
 import { AlertTriangle, ArrowLeft, ClipboardList, Search, UserPlus, Users } from 'lucide-react';
 import PageShell from '../../components/PageShell';
 import {
+  addInvoiceLine,
   addStaffMember,
   adjustStock,
   arriveAppointment,
   bookAppointment,
   cancelAppointment,
   checkInVisit,
+  createInvoice,
   createMedication,
   dispense,
+  getBillingSettings,
+  getInvoice,
+  getReconciliation,
+  issueInvoice,
   listExpiring,
+  listInvoices,
   listLots,
   listMedications,
   listPendingPrescriptions,
   listVisitPrescriptions,
   prescribe,
   receiveStock,
+  recordPayment,
+  removeInvoiceLine,
+  setCreditRate,
+  setInvoiceDiscount,
+  setMedicationPrice,
+  voidInvoice,
+  voidPayment,
   deactivateStaffMember,
   findPatientByCode,
   findPatientByPhone,
@@ -40,6 +54,7 @@ import './ClinicWorkspace.css';
 const CLINICAL_ROLES = ['owner', 'admin', 'clinician', 'nurse'];
 const FRONT_DESK_ROLES = ['owner', 'admin', 'clinician', 'nurse', 'receptionist'];
 const PHARMACY_ROLES = ['owner', 'admin', 'pharmacist', 'nurse'];
+const MONEY_ROLES = ['owner', 'admin', 'cashier'];
 const MEDICATION_FORMS = ['tablet', 'capsule', 'syrup', 'injection', 'cream', 'drops', 'inhaler', 'suppository', 'other'];
 const VISIT_TYPES = ['walk_in', 'appointment', 'follow_up', 'emergency'];
 const VITAL_KEYS = [
@@ -134,6 +149,23 @@ export default function ClinicWorkspacePage() {
   const [visitRx, setVisitRx] = useState([]);
   const [rxForm, setRxForm] = useState({ medicationId: '', quantity: '', dosage: '', frequency: '', duration: '', notes: '' });
 
+  const [invoices, setInvoices] = useState(null);
+  const [invoiceDetail, setInvoiceDetail] = useState(null);
+  const [billingError, setBillingError] = useState(null);
+  const [billingBusy, setBillingBusy] = useState(false);
+  const [recon, setRecon] = useState(null);
+  const [billingSettings, setBillingSettings] = useState(null);
+  const [rateForm, setRateForm] = useState('');
+  const [invQuery, setInvQuery] = useState('');
+  const [invResults, setInvResults] = useState(null);
+  const [invPatient, setInvPatient] = useState(null);
+  const [invVisits, setInvVisits] = useState([]);
+  const [invForm, setInvForm] = useState({ visitId: '', currency: 'HTG' });
+  const [lineForm, setLineForm] = useState({ lineType: 'consultation', description: '', quantity: '1', unitAmount: '' });
+  const [discountForm, setDiscountForm] = useState({ percent: '', reason: '' });
+  const [paymentForm, setPaymentForm] = useState({ tender: 'cash_htg', amount: '', reference: '' });
+  const [priceForm, setPriceForm] = useState({ medicationId: '', salePrice: '', saleCurrency: 'HTG' });
+
   const [staff, setStaff] = useState(null);
   const [staffError, setStaffError] = useState(null);
   const [staffForm, setStaffForm] = useState({ identifier: '', role: 'receptionist' });
@@ -143,6 +175,7 @@ export default function ClinicWorkspacePage() {
   const canClinical = CLINICAL_ROLES.includes(role);
   const canFrontDesk = FRONT_DESK_ROLES.includes(role);
   const canPharmacy = PHARMACY_ROLES.includes(role);
+  const canMoney = MONEY_ROLES.includes(role);
   const canManageStaff = role === 'owner' || role === 'admin';
 
   useEffect(() => {
@@ -423,6 +456,251 @@ export default function ClinicWorkspacePage() {
       setChartError(err?.response?.data?.error || t('clinic.loadError'));
     } finally {
       setSavingEncounter(false);
+    }
+  };
+
+  const refreshBilling = useCallback(() => {
+    listInvoices(clinicId, { limit: 50 })
+      .then((rows) => { setInvoices(rows || []); setBillingError(null); })
+      .catch(() => setBillingError(t('clinic.loadError')));
+    getBillingSettings(clinicId)
+      .then((settings) => {
+        setBillingSettings(settings);
+        setRateForm(settings.creditUsdHtgRate ?? '');
+        setInvForm((form) => ({ ...form, currency: settings.defaultCurrency || 'HTG' }));
+      })
+      .catch(() => {});
+    if (canMoney) {
+      getReconciliation(clinicId).then(setRecon).catch(() => setRecon(null));
+    }
+  }, [clinicId, t, canMoney]);
+
+  useEffect(() => { if (clinic && tab === 'billing') refreshBilling(); },
+    [clinic, tab, refreshBilling]);
+
+  const openInvoice = async (invoiceId) => {
+    setBillingError(null);
+    try {
+      const detail = await getInvoice(clinicId, invoiceId);
+      setInvoiceDetail(detail);
+      setDiscountForm({
+        percent: detail.discountPercent || '',
+        reason: detail.discountReason || '',
+      });
+      setPaymentForm({
+        tender: detail.currency === 'USD' ? 'cash_usd' : 'cash_htg',
+        amount: detail.balance > 0 ? String(detail.balance) : '',
+        reference: '',
+      });
+    } catch (err) {
+      setBillingError(err?.response?.data?.error || t('clinic.loadError'));
+    }
+  };
+
+  const refreshDetail = async (invoiceId) => {
+    await openInvoice(invoiceId);
+    listInvoices(clinicId, { limit: 50 }).then((rows) => setInvoices(rows || [])).catch(() => {});
+    if (canMoney) getReconciliation(clinicId).then(setRecon).catch(() => {});
+  };
+
+  const searchInvPatient = async () => {
+    const q = invQuery.trim();
+    if (!q) return;
+    setBillingError(null);
+    setInvResults(null);
+    try {
+      const rows = /^\+?[0-9][0-9\s-]*$/.test(q) && q.replace(/\D/g, '').length >= 8
+        ? await findPatientByPhone(clinicId, q)
+        : [await findPatientByCode(clinicId, q)];
+      setInvResults(rows || []);
+      if (rows && rows.length === 1) chooseInvPatient(rows[0]);
+    } catch (err) {
+      if (err?.response?.status === 404) setInvResults([]);
+      else setBillingError(err?.response?.data?.error || t('clinic.loadError'));
+    }
+  };
+
+  const chooseInvPatient = async (patient) => {
+    setInvPatient(patient);
+    setInvForm((form) => ({ ...form, visitId: '' }));
+    try {
+      const visits = await listPatientVisits(clinicId, patient.id);
+      setInvVisits(visits || []);
+    } catch {
+      setInvVisits([]);
+    }
+  };
+
+  const submitInvoiceCreate = async (event) => {
+    event.preventDefault();
+    if (!invPatient) return;
+    setBillingBusy(true);
+    setBillingError(null);
+    try {
+      const invoice = await createInvoice(clinicId, {
+        patientId: invPatient.id,
+        visitId: invForm.visitId || undefined,
+        currency: invForm.currency,
+      });
+      setInvPatient(null);
+      setInvQuery('');
+      setInvResults(null);
+      setInvVisits([]);
+      await refreshDetail(invoice.id);
+    } catch (err) {
+      setBillingError(err?.response?.data?.error || t('clinic.loadError'));
+    } finally {
+      setBillingBusy(false);
+    }
+  };
+
+  const submitLine = async (event) => {
+    event.preventDefault();
+    if (!invoiceDetail) return;
+    setBillingBusy(true);
+    setBillingError(null);
+    try {
+      await addInvoiceLine(clinicId, invoiceDetail.id, {
+        lineType: lineForm.lineType,
+        description: lineForm.description,
+        quantity: Number(lineForm.quantity),
+        unitAmount: Number(lineForm.unitAmount),
+      });
+      setLineForm({ lineType: 'consultation', description: '', quantity: '1', unitAmount: '' });
+      await refreshDetail(invoiceDetail.id);
+    } catch (err) {
+      setBillingError(err?.response?.data?.error || t('clinic.loadError'));
+    } finally {
+      setBillingBusy(false);
+    }
+  };
+
+  const doRemoveLine = async (line) => {
+    if (!invoiceDetail) return;
+    setBillingBusy(true);
+    setBillingError(null);
+    try {
+      await removeInvoiceLine(clinicId, invoiceDetail.id, line.id);
+      await refreshDetail(invoiceDetail.id);
+    } catch (err) {
+      setBillingError(err?.response?.data?.error || t('clinic.loadError'));
+    } finally {
+      setBillingBusy(false);
+    }
+  };
+
+  const submitDiscount = async (event) => {
+    event.preventDefault();
+    if (!invoiceDetail) return;
+    setBillingBusy(true);
+    setBillingError(null);
+    try {
+      await setInvoiceDiscount(clinicId, invoiceDetail.id, {
+        percent: Number(discountForm.percent || 0),
+        reason: discountForm.reason || undefined,
+      });
+      await refreshDetail(invoiceDetail.id);
+    } catch (err) {
+      setBillingError(err?.response?.data?.error || t('clinic.loadError'));
+    } finally {
+      setBillingBusy(false);
+    }
+  };
+
+  const doIssue = async () => {
+    if (!invoiceDetail) return;
+    setBillingBusy(true);
+    setBillingError(null);
+    try {
+      await issueInvoice(clinicId, invoiceDetail.id);
+      await refreshDetail(invoiceDetail.id);
+    } catch (err) {
+      setBillingError(err?.response?.data?.error || t('clinic.loadError'));
+    } finally {
+      setBillingBusy(false);
+    }
+  };
+
+  const submitPayment = async (event) => {
+    event.preventDefault();
+    if (!invoiceDetail) return;
+    setBillingBusy(true);
+    setBillingError(null);
+    try {
+      await recordPayment(clinicId, invoiceDetail.id, {
+        tender: paymentForm.tender,
+        amount: Number(paymentForm.amount),
+        reference: paymentForm.reference || undefined,
+      });
+      await refreshDetail(invoiceDetail.id);
+    } catch (err) {
+      setBillingError(err?.response?.data?.error || t('clinic.loadError'));
+    } finally {
+      setBillingBusy(false);
+    }
+  };
+
+  const doVoidPayment = async (payment) => {
+    const reason = window.prompt(t('clinic.billing.voidReasonPrompt'));
+    if (!reason) return;
+    setBillingBusy(true);
+    setBillingError(null);
+    try {
+      await voidPayment(clinicId, payment.id, { reason });
+      if (invoiceDetail) await refreshDetail(invoiceDetail.id);
+    } catch (err) {
+      setBillingError(err?.response?.data?.error || t('clinic.loadError'));
+    } finally {
+      setBillingBusy(false);
+    }
+  };
+
+  const doVoidInvoice = async () => {
+    if (!invoiceDetail) return;
+    const reason = window.prompt(t('clinic.billing.voidReasonPrompt'));
+    if (!reason) return;
+    setBillingBusy(true);
+    setBillingError(null);
+    try {
+      await voidInvoice(clinicId, invoiceDetail.id, { reason });
+      await refreshDetail(invoiceDetail.id);
+    } catch (err) {
+      setBillingError(err?.response?.data?.error || t('clinic.loadError'));
+    } finally {
+      setBillingBusy(false);
+    }
+  };
+
+  const submitRate = async (event) => {
+    event.preventDefault();
+    setBillingBusy(true);
+    setBillingError(null);
+    try {
+      const saved = await setCreditRate(clinicId, Number(rateForm));
+      setBillingSettings((s) => ({ ...(s || {}), creditUsdHtgRate: saved.creditUsdHtgRate }));
+    } catch (err) {
+      setBillingError(err?.response?.data?.error || t('clinic.loadError'));
+    } finally {
+      setBillingBusy(false);
+    }
+  };
+
+  const submitPrice = async (event) => {
+    event.preventDefault();
+    if (!priceForm.medicationId) return;
+    setPharmacyBusy(true);
+    setPharmacyError(null);
+    try {
+      await setMedicationPrice(clinicId, priceForm.medicationId, {
+        salePrice: priceForm.salePrice === '' ? null : Number(priceForm.salePrice),
+        saleCurrency: priceForm.saleCurrency,
+      });
+      setPriceForm({ medicationId: '', salePrice: '', saleCurrency: 'HTG' });
+      refreshPharmacy();
+    } catch (err) {
+      setPharmacyError(err?.response?.data?.error || t('clinic.loadError'));
+    } finally {
+      setPharmacyBusy(false);
     }
   };
 
@@ -781,6 +1059,9 @@ export default function ClinicWorkspacePage() {
           </button>
           <button type="button" className={tab === 'pharmacy' ? 'is-active' : ''} onClick={() => goTab('pharmacy')}>
             {t('clinic.tabs.pharmacy')}
+          </button>
+          <button type="button" className={tab === 'billing' ? 'is-active' : ''} onClick={() => goTab('billing')}>
+            {t('clinic.tabs.billing')}
           </button>
           <button
             type="button"
@@ -1762,6 +2043,54 @@ export default function ClinicWorkspacePage() {
               </form>
             ) : null}
 
+            {canPharmacy ? (
+              <form className="clinic-form" onSubmit={submitPrice}>
+                <h3>{t('clinic.pharmacy.priceTitle')}</h3>
+                <div className="clinic-form__grid">
+                  <label>
+                    <span>{t('clinic.pharmacy.medName')}</span>
+                    <select
+                      required
+                      value={priceForm.medicationId}
+                      onChange={(e) => {
+                        const med = (medications || []).find((m) => m.id === e.target.value);
+                        setPriceForm({
+                          medicationId: e.target.value,
+                          salePrice: med?.salePrice ?? '',
+                          saleCurrency: med?.saleCurrency || 'HTG',
+                        });
+                      }}
+                    >
+                      <option value="">{t('clinic.chart.chooseMedication')}</option>
+                      {(medications || []).map((med) => (
+                        <option key={med.id} value={med.id}>
+                          {med.name}{med.strength ? ` ${med.strength}` : ''}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    <span>{t('clinic.pharmacy.salePrice')}</span>
+                    <input type="number" min="0" step="0.01" value={priceForm.salePrice}
+                      onChange={(e) => setPriceForm({ ...priceForm, salePrice: e.target.value })} />
+                  </label>
+                  <label>
+                    <span>{t('clinic.pharmacy.costCurrency')}</span>
+                    <select value={priceForm.saleCurrency}
+                      onChange={(e) => setPriceForm({ ...priceForm, saleCurrency: e.target.value })}>
+                      <option value="HTG">HTG</option>
+                      <option value="USD">USD</option>
+                    </select>
+                  </label>
+                </div>
+                <div className="clinic-form__actions">
+                  <button type="submit" className="clinic-btn" disabled={pharmacyBusy}>
+                    {t('clinic.pharmacy.priceSave')}
+                  </button>
+                </div>
+              </form>
+            ) : null}
+
             <div className="clinic-panel">
               <h3>{t('clinic.pharmacy.catalogTitle')}</h3>
               {medications === null ? (
@@ -1777,6 +2106,11 @@ export default function ClinicWorkspacePage() {
                         <span className="clinic-muted">{t(`clinic.pharmacy.forms.${med.form}`)} · {med.unitLabel}</span>
                       </span>
                       <span className="clinic-chip">{med.usableStock} {med.unitLabel}</span>
+                      {med.salePrice !== null && med.salePrice !== undefined ? (
+                        <span className="clinic-chip">{med.salePrice} {med.saleCurrency}</span>
+                      ) : (
+                        <span className="clinic-chip clinic-chip--alert">{t('clinic.pharmacy.noPrice')}</span>
+                      )}
                       {med.expiredStock > 0 ? (
                         <span className="clinic-chip clinic-chip--alert">{med.expiredStock} {t('clinic.pharmacy.expired')}</span>
                       ) : null}
@@ -1885,6 +2219,322 @@ export default function ClinicWorkspacePage() {
                 </ul>
               )}
             </div>
+          </section>
+        )}
+
+        {tab === 'billing' && (
+          <section aria-label={t('clinic.tabs.billing')}>
+            {billingError ? <p className="clinic-alert" role="alert">{billingError}</p> : null}
+            {canMoney && recon ? (
+              <div className="clinic-panel">
+                <h3>{t('clinic.billing.reconTitle')} · {recon.date}</h3>
+                {recon.tenders.length === 0 ? (
+                  <p className="clinic-empty">{t('clinic.billing.reconEmpty')}</p>
+                ) : (
+                  <ul className="clinic-rows">
+                    {recon.tenders.map((row) => (
+                      <li key={row.tender} className="clinic-row">
+                        <span className="clinic-row__main">
+                          <strong>{t(`clinic.billing.tenders.${row.tender}`)}</strong>
+                          <span className="clinic-muted">{row.payments} {t('clinic.billing.payments')}</span>
+                        </span>
+                        <span className="clinic-chip">{row.tenderTotal} {row.tenderCurrency}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {recon.outstanding.map((row) => (
+                  <p key={row.currency} className="clinic-muted">
+                    {t('clinic.billing.outstanding')}: {row.balance} {row.currency} ({row.count})
+                  </p>
+                ))}
+              </div>
+            ) : null}
+            {(role === 'owner' || role === 'admin') ? (
+              <form className="clinic-form" onSubmit={submitRate}>
+                <h3>{t('clinic.billing.rateTitle')}</h3>
+                <div className="clinic-form__grid">
+                  <label>
+                    <span>{t('clinic.billing.rateLabel')}</span>
+                    <input type="number" min="0" step="0.01" value={rateForm}
+                      onChange={(e) => setRateForm(e.target.value)} placeholder="130" />
+                  </label>
+                </div>
+                <div className="clinic-form__actions">
+                  <button type="submit" className="clinic-btn" disabled={billingBusy}>
+                    {t('clinic.billing.rateSave')}
+                  </button>
+                </div>
+              </form>
+            ) : null}
+
+            {!invoiceDetail ? (
+              <>
+                <form className="clinic-form" onSubmit={submitInvoiceCreate}>
+                  <h3>{t('clinic.billing.createTitle')}</h3>
+                  <div className="clinic-search">
+                    <label className="clinic-search__field">
+                      <Search size={16} aria-hidden />
+                      <input
+                        value={invQuery}
+                        onChange={(e) => setInvQuery(e.target.value)}
+                        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); searchInvPatient(); } }}
+                        placeholder={t('clinic.checkin.searchPlaceholder')}
+                        inputMode="tel"
+                      />
+                    </label>
+                    <button type="button" className="clinic-btn" onClick={searchInvPatient}>
+                      {t('clinic.search')}
+                    </button>
+                  </div>
+                  {invResults !== null && !invPatient ? (
+                    invResults.length === 0 ? (
+                      <p className="clinic-muted">{t('clinic.checkin.notFound')}</p>
+                    ) : (
+                      <ul className="clinic-rows">
+                        {invResults.map((p) => (
+                          <li key={p.id} className="clinic-row">
+                            <span className="clinic-row__main">
+                              <strong>{p.firstName} {p.lastName}</strong>
+                              <span className="clinic-muted">{p.patientCode} · {p.phone || ''}</span>
+                            </span>
+                            <button type="button" className="clinic-btn" onClick={() => chooseInvPatient(p)}>
+                              {t('clinic.checkin.select')}
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )
+                  ) : null}
+                  {invPatient ? (
+                    <p className="clinic-muted">
+                      {t('clinic.appointments.forPatient')}: <strong>{invPatient.firstName} {invPatient.lastName}</strong> ({invPatient.patientCode})
+                    </p>
+                  ) : null}
+                  <div className="clinic-form__grid">
+                    <label>
+                      <span>{t('clinic.billing.visit')}</span>
+                      <select value={invForm.visitId} onChange={(e) => setInvForm({ ...invForm, visitId: e.target.value })}>
+                        <option value="">{t('clinic.billing.noVisit')}</option>
+                        {invVisits.map((v) => (
+                          <option key={v.id} value={v.id}>
+                            {v.visitDate} · {t(`clinic.visitTypes.${v.visitType}`)} · {t(`clinic.statuses.${v.status}`)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      <span>{t('clinic.billing.currency')}</span>
+                      <select value={invForm.currency} onChange={(e) => setInvForm({ ...invForm, currency: e.target.value })}>
+                        <option value="HTG">HTG</option>
+                        <option value="USD">USD</option>
+                      </select>
+                    </label>
+                  </div>
+                  <div className="clinic-form__actions">
+                    <button type="submit" className="clinic-btn clinic-btn--primary" disabled={billingBusy || !invPatient}>
+                      {t('clinic.billing.createButton')}
+                    </button>
+                  </div>
+                </form>
+
+                <div className="clinic-panel">
+                  <h3>{t('clinic.billing.listTitle')}</h3>
+                  {invoices === null ? (
+                    <p className="clinic-muted">{t('clinic.loading')}</p>
+                  ) : invoices.length === 0 ? (
+                    <p className="clinic-empty">{t('clinic.billing.listEmpty')}</p>
+                  ) : (
+                    <ul className="clinic-rows">
+                      {invoices.map((inv) => (
+                        <li key={inv.id} className="clinic-row">
+                          <span className="clinic-row__main">
+                            <strong>{inv.invoiceNumber}</strong>
+                            <span className="clinic-muted">{inv.patientCode}</span>
+                          </span>
+                          <span className="clinic-chip">{inv.total} {inv.currency}</span>
+                          {inv.balance > 0 ? (
+                            <span className="clinic-chip clinic-chip--alert">
+                              {t('clinic.billing.balance')}: {inv.balance}
+                            </span>
+                          ) : null}
+                          <span className="clinic-chip">{t(`clinic.billing.statuses.${inv.status}`)}</span>
+                          <button type="button" className="clinic-btn" onClick={() => openInvoice(inv.id)}>
+                            {t('clinic.billing.open')}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </>
+            ) : (
+              <div className="clinic-panel">
+                <div className="clinic-actions">
+                  <button type="button" className="clinic-btn clinic-btn--quiet" onClick={() => setInvoiceDetail(null)}>
+                    {t('clinic.billing.back')}
+                  </button>
+                  <button type="button" className="clinic-btn" onClick={() => window.print()}>
+                    {t('clinic.billing.print')}
+                  </button>
+                  {invoiceDetail.status !== 'voided' && invoiceDetail.status !== 'paid' ? (
+                    <button type="button" className="clinic-btn clinic-btn--quiet" disabled={billingBusy} onClick={doVoidInvoice}>
+                      {t('clinic.billing.voidInvoice')}
+                    </button>
+                  ) : null}
+                </div>
+                <h3>{invoiceDetail.invoiceNumber} · {invoiceDetail.patientCode}</h3>
+                <p>
+                  <span className="clinic-chip">{t(`clinic.billing.statuses.${invoiceDetail.status}`)}</span>{' '}
+                  <span className="clinic-muted">
+                    {t('clinic.billing.total')}: {invoiceDetail.total} {invoiceDetail.currency} ·{' '}
+                    {t('clinic.billing.paid')}: {invoiceDetail.amountPaid} ·{' '}
+                    {t('clinic.billing.balance')}: {invoiceDetail.balance}
+                  </span>
+                </p>
+                <ul className="clinic-rows">
+                  {invoiceDetail.lines.map((line) => (
+                    <li key={line.id} className="clinic-row">
+                      <span className="clinic-row__main">
+                        <strong>{line.description}</strong>
+                        <span className="clinic-muted">{line.quantity} × {line.unitAmount}</span>
+                      </span>
+                      <span className="clinic-chip">{line.lineTotal} {invoiceDetail.currency}</span>
+                      {invoiceDetail.status === 'draft' && !line.dispenseId ? (
+                        <button type="button" className="clinic-btn clinic-btn--quiet" disabled={billingBusy} onClick={() => doRemoveLine(line)}>
+                          {t('clinic.billing.removeLine')}
+                        </button>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+                {invoiceDetail.status === 'draft' ? (
+                  <>
+                    <form onSubmit={submitLine}>
+                      <div className="clinic-form__grid">
+                        <label>
+                          <span>{t('clinic.billing.lineType')}</span>
+                          <select value={lineForm.lineType} onChange={(e) => setLineForm({ ...lineForm, lineType: e.target.value })}>
+                            {['consultation', 'lab', 'other'].map((type) => (
+                              <option key={type} value={type}>{t(`clinic.billing.lineTypes.${type}`)}</option>
+                            ))}
+                          </select>
+                        </label>
+                        <label>
+                          <span>{t('clinic.billing.lineDescription')}</span>
+                          <input required value={lineForm.description} onChange={(e) => setLineForm({ ...lineForm, description: e.target.value })} />
+                        </label>
+                        <label>
+                          <span>{t('clinic.pharmacy.quantity')}</span>
+                          <input type="number" min="0" step="0.01" value={lineForm.quantity} onChange={(e) => setLineForm({ ...lineForm, quantity: e.target.value })} />
+                        </label>
+                        <label>
+                          <span>{t('clinic.billing.unitAmount')}</span>
+                          <input required type="number" min="0" step="0.01" value={lineForm.unitAmount} onChange={(e) => setLineForm({ ...lineForm, unitAmount: e.target.value })} />
+                        </label>
+                      </div>
+                      <div className="clinic-form__actions">
+                        <button type="submit" className="clinic-btn" disabled={billingBusy}>
+                          {t('clinic.billing.addLine')}
+                        </button>
+                        <button type="button" className="clinic-btn clinic-btn--primary" disabled={billingBusy} onClick={doIssue}>
+                          {t('clinic.billing.issue')}
+                        </button>
+                      </div>
+                    </form>
+                  </>
+                ) : null}
+                {canMoney && invoiceDetail.amountPaid === 0 && invoiceDetail.status !== 'voided' ? (
+                  <form onSubmit={submitDiscount}>
+                    <div className="clinic-form__grid">
+                      <label>
+                        <span>{t('clinic.billing.discountPercent')}</span>
+                        <input type="number" min="0" max="100" step="0.01" value={discountForm.percent}
+                          onChange={(e) => setDiscountForm({ ...discountForm, percent: e.target.value })} />
+                      </label>
+                      <label>
+                        <span>{t('clinic.billing.discountReason')}</span>
+                        <input value={discountForm.reason}
+                          onChange={(e) => setDiscountForm({ ...discountForm, reason: e.target.value })} />
+                      </label>
+                    </div>
+                    <div className="clinic-form__actions">
+                      <button type="submit" className="clinic-btn" disabled={billingBusy}>
+                        {t('clinic.billing.applyDiscount')}
+                      </button>
+                    </div>
+                  </form>
+                ) : null}
+                {invoiceDetail.payments.length > 0 ? (
+                  <ul className="clinic-rows">
+                    {invoiceDetail.payments.map((payment) => (
+                      <li key={payment.id} className="clinic-row">
+                        <span className="clinic-row__main">
+                          <strong>{t(`clinic.billing.tenders.${payment.tender}`)}</strong>
+                          <span className="clinic-muted">
+                            {payment.tenderAmount} {payment.tenderCurrency}
+                            {payment.reference ? ` · ${payment.reference}` : ''}
+                          </span>
+                        </span>
+                        <span className="clinic-chip">{payment.invoiceAmount} {invoiceDetail.currency}</span>
+                        {payment.status === 'voided' ? (
+                          <span className="clinic-chip clinic-chip--cancelled">{t('clinic.billing.voided')}</span>
+                        ) : canMoney ? (
+                          <button type="button" className="clinic-btn clinic-btn--quiet" disabled={billingBusy} onClick={() => doVoidPayment(payment)}>
+                            {t('clinic.billing.voidPayment')}
+                          </button>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+                {canMoney && (invoiceDetail.status === 'issued' || invoiceDetail.status === 'partially_paid') ? (
+                  <form onSubmit={submitPayment}>
+                    <div className="clinic-form__grid">
+                      <label>
+                        <span>{t('clinic.billing.tender')}</span>
+                        <select value={paymentForm.tender} onChange={(e) => setPaymentForm({ ...paymentForm, tender: e.target.value })}>
+                          {['cash_htg', 'cash_usd', 'oxsteed_credit'].map((tender) => (
+                            <option key={tender} value={tender}>{t(`clinic.billing.tenders.${tender}`)}</option>
+                          ))}
+                        </select>
+                      </label>
+                      <label>
+                        <span>{t('clinic.billing.amount')}</span>
+                        <input required type="number" min="0" step="0.01" value={paymentForm.amount}
+                          onChange={(e) => setPaymentForm({ ...paymentForm, amount: e.target.value })} />
+                      </label>
+                      {paymentForm.tender === 'oxsteed_credit' ? (
+                        <label>
+                          <span>{t('clinic.billing.reference')}</span>
+                          <input required value={paymentForm.reference}
+                            onChange={(e) => setPaymentForm({ ...paymentForm, reference: e.target.value })} />
+                        </label>
+                      ) : null}
+                    </div>
+                    <div className="clinic-form__actions">
+                      <button type="submit" className="clinic-btn clinic-btn--primary" disabled={billingBusy}>
+                        {t('clinic.billing.recordPayment')}
+                      </button>
+                    </div>
+                  </form>
+                ) : null}
+                <div className="clinic-print-sheet" aria-hidden="true">
+                  <h2>{clinic.name}</h2>
+                  <p>{invoiceDetail.invoiceNumber} · {invoiceDetail.patientCode}</p>
+                  <ul>
+                    {invoiceDetail.lines.map((line) => (
+                      <li key={line.id}>
+                        {line.description}: {line.quantity} × {line.unitAmount} = {line.lineTotal} {invoiceDetail.currency}
+                      </li>
+                    ))}
+                  </ul>
+                  <p>{t('clinic.billing.total')}: {invoiceDetail.total} {invoiceDetail.currency}</p>
+                  <p>{t('clinic.billing.paid')}: {invoiceDetail.amountPaid} {invoiceDetail.currency}</p>
+                  <p>{t('clinic.billing.balance')}: {invoiceDetail.balance} {invoiceDetail.currency}</p>
+                </div>
+              </div>
+            )}
           </section>
         )}
 

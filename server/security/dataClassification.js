@@ -765,6 +765,18 @@ const OVERRIDES = {
   'public.clinic_stock_movements.movement_type': ['O1', 'plaintext-justified', 'Closed stock movement enum, check-constrained.'],
   'public.clinic_stock_movements.reason': ['O1', 'plaintext-justified', 'Staff-entered reason for a manual stock adjustment or waste entry; operational audit text about inventory, contains no patient data by design.'],
   'public.clinic_appointments.reason_encrypted': ['S2', 'encrypted', 'v2 envelope (purpose identity): appointment reason for visit JSON; no plaintext copy exists.'],
+  // Clinic Phase 4 billing (goal_9dcda01bcd86): amounts ride the
+  // numeric/money rules; the text columns are operational records
+  // about services and money, written by staff about the transaction,
+  // never clinical notes or patient free text.
+  'public.clinics.credit_usd_htg_rate': ['O1', 'plaintext-justified', 'Clinic-configured HTG per USD rate used to accept OxSteed Credit against HTG invoices; snapshotted onto each payment.'],
+  'public.clinic_invoices.invoice_number': ['O1', 'plaintext-justified', 'Per-clinic sequential invoice number (INV-00001) printed on the patient bill; identifies the document inside one clinic only.'],
+  'public.clinic_invoices.discount_reason': ['O1', 'plaintext-justified', 'Staff-entered reason for a waiver or sliding-scale discount (for example indigent care); operational audit text about the money decision.'],
+  'public.clinic_invoices.void_reason': ['O1', 'plaintext-justified', 'Staff-entered reason for voiding an invoice; operational audit text about the money record.'],
+  'public.clinic_invoice_lines.description': ['O1', 'plaintext-justified', 'Bill line description: a service name or a medication name and strength copied from the catalog; operational billing text, not clinical notes.'],
+  'public.clinic_payments.tender': ['O1', 'plaintext-justified', 'Closed tender enum, check-constrained (cash HTG, cash USD, OxSteed Credit).'],
+  'public.clinic_payments.reference': ['O1', 'plaintext-justified', 'Payment reference shown by the payer (the OxSteed Credit transaction reference); an opaque transaction identifier used for reconciliation matching, not a credential.'],
+  'public.clinic_payments.void_reason': ['O1', 'plaintext-justified', 'Staff-entered reason for voiding a payment; operational audit text about the money record.'],
 };
 
 const O1_JUSTIFICATIONS = {

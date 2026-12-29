@@ -60621,7 +60621,8 @@
       "chart": "Patient chart",
       "staff": "Staff",
       "appointments": "Appointments",
-      "pharmacy": "Pharmacy"
+      "pharmacy": "Pharmacy",
+      "billing": "Billing"
     },
     "queue": {
       "waitingCount": "waiting",
@@ -60807,6 +60808,67 @@
         "inhaler": "Inhaler",
         "suppository": "Suppository",
         "other": "Other"
+      },
+      "noPrice": "No price",
+      "priceTitle": "Sale price",
+      "salePrice": "Sale price",
+      "priceSave": "Save price"
+    },
+    "billing": {
+      "reconTitle": "Today at the till",
+      "reconEmpty": "No payments recorded today.",
+      "payments": "payments",
+      "outstanding": "Outstanding",
+      "rateTitle": "OxSteed Credit rate",
+      "rateLabel": "HTG per 1 USD of Credit",
+      "rateSave": "Save rate",
+      "createTitle": "New invoice",
+      "visit": "Visit (optional)",
+      "noVisit": "No visit",
+      "currency": "Currency",
+      "createButton": "Create invoice",
+      "listTitle": "Invoices",
+      "listEmpty": "No invoices yet.",
+      "open": "Open",
+      "back": "Back to invoices",
+      "print": "Print invoice",
+      "voidInvoice": "Void invoice",
+      "total": "Total",
+      "paid": "Paid",
+      "balance": "Balance",
+      "removeLine": "Remove",
+      "lineType": "Type",
+      "lineDescription": "Description",
+      "unitAmount": "Unit amount",
+      "addLine": "Add line",
+      "issue": "Issue invoice",
+      "discountPercent": "Discount %",
+      "discountReason": "Discount reason",
+      "applyDiscount": "Apply discount",
+      "tender": "Tender",
+      "amount": "Amount",
+      "reference": "Credit reference",
+      "recordPayment": "Record payment",
+      "voidPayment": "Void",
+      "voided": "Voided",
+      "voidReasonPrompt": "Reason for voiding:",
+      "statuses": {
+        "draft": "Draft",
+        "issued": "Issued",
+        "partially_paid": "Partially paid",
+        "paid": "Paid",
+        "voided": "Voided"
+      },
+      "tenders": {
+        "cash_htg": "Cash (HTG)",
+        "cash_usd": "Cash (USD)",
+        "oxsteed_credit": "OxSteed Credit"
+      },
+      "lineTypes": {
+        "consultation": "Consultation",
+        "lab": "Lab",
+        "other": "Other",
+        "medication": "Medication"
       }
     }
   }

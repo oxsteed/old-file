@@ -60621,7 +60621,8 @@
       "chart": "Dossier patient",
       "staff": "Personnel",
       "appointments": "Rendez-vous",
-      "pharmacy": "Pharmacie"
+      "pharmacy": "Pharmacie",
+      "billing": "Facturation"
     },
     "queue": {
       "waitingCount": "en attente",
@@ -60807,6 +60808,67 @@
         "inhaler": "Inhalateur",
         "suppository": "Suppositoire",
         "other": "Autre"
+      },
+      "noPrice": "Aucun prix",
+      "priceTitle": "Prix de vente",
+      "salePrice": "Prix de vente",
+      "priceSave": "Enregistrer le prix"
+    },
+    "billing": {
+      "reconTitle": "La caisse aujourd'hui",
+      "reconEmpty": "Aucun paiement enregistré aujourd'hui.",
+      "payments": "paiements",
+      "outstanding": "Reste à payer",
+      "rateTitle": "Taux OxSteed Credit",
+      "rateLabel": "HTG pour 1 USD de Credit",
+      "rateSave": "Enregistrer le taux",
+      "createTitle": "Nouvelle facture",
+      "visit": "Visite (facultatif)",
+      "noVisit": "Aucune visite",
+      "currency": "Devise",
+      "createButton": "Créer la facture",
+      "listTitle": "Factures",
+      "listEmpty": "Aucune facture pour le moment.",
+      "open": "Ouvrir",
+      "back": "Retour aux factures",
+      "print": "Imprimer la facture",
+      "voidInvoice": "Annuler la facture",
+      "total": "Total",
+      "paid": "Payé",
+      "balance": "Reste",
+      "removeLine": "Retirer",
+      "lineType": "Type",
+      "lineDescription": "Description",
+      "unitAmount": "Montant unitaire",
+      "addLine": "Ajouter une ligne",
+      "issue": "Émettre la facture",
+      "discountPercent": "Remise %",
+      "discountReason": "Motif de la remise",
+      "applyDiscount": "Appliquer la remise",
+      "tender": "Mode de paiement",
+      "amount": "Montant",
+      "reference": "Référence Credit",
+      "recordPayment": "Enregistrer le paiement",
+      "voidPayment": "Annuler",
+      "voided": "Annulé",
+      "voidReasonPrompt": "Motif de l'annulation :",
+      "statuses": {
+        "draft": "Brouillon",
+        "issued": "Émise",
+        "partially_paid": "Partiellement payée",
+        "paid": "Payée",
+        "voided": "Annulée"
+      },
+      "tenders": {
+        "cash_htg": "Espèces (HTG)",
+        "cash_usd": "Espèces (USD)",
+        "oxsteed_credit": "OxSteed Credit"
+      },
+      "lineTypes": {
+        "consultation": "Consultation",
+        "lab": "Laboratoire",
+        "other": "Autre",
+        "medication": "Médicament"
       }
     }
   }

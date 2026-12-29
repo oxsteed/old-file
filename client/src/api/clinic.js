@@ -111,6 +111,78 @@ export async function voidDispense(clinicId, dispenseId, payload) {
   return data;
 }
 
+export async function getBillingSettings(clinicId) {
+  const { data } = await api.get(`/clinic/${clinicId}/billing/settings`);
+  return data;
+}
+
+export async function setCreditRate(clinicId, creditUsdHtgRate) {
+  const { data } = await api.put(`/clinic/${clinicId}/billing/settings`, { creditUsdHtgRate });
+  return data;
+}
+
+export async function getReconciliation(clinicId, date) {
+  const { data } = await api.get(`/clinic/${clinicId}/billing/reconciliation`, {
+    params: date ? { date } : {},
+  });
+  return data;
+}
+
+export async function setMedicationPrice(clinicId, medicationId, payload) {
+  const { data } = await api.put(`/clinic/${clinicId}/medications/${medicationId}/price`, payload);
+  return data;
+}
+
+export async function createInvoice(clinicId, payload) {
+  const { data } = await api.post(`/clinic/${clinicId}/invoices`, payload);
+  return data;
+}
+
+export async function listInvoices(clinicId, params = {}) {
+  const { data } = await api.get(`/clinic/${clinicId}/invoices`, { params });
+  return data;
+}
+
+export async function getInvoice(clinicId, invoiceId) {
+  const { data } = await api.get(`/clinic/${clinicId}/invoices/${invoiceId}`);
+  return data;
+}
+
+export async function addInvoiceLine(clinicId, invoiceId, payload) {
+  const { data } = await api.post(`/clinic/${clinicId}/invoices/${invoiceId}/lines`, payload);
+  return data;
+}
+
+export async function removeInvoiceLine(clinicId, invoiceId, lineId) {
+  const { data } = await api.delete(`/clinic/${clinicId}/invoices/${invoiceId}/lines/${lineId}`);
+  return data;
+}
+
+export async function setInvoiceDiscount(clinicId, invoiceId, payload) {
+  const { data } = await api.post(`/clinic/${clinicId}/invoices/${invoiceId}/discount`, payload);
+  return data;
+}
+
+export async function issueInvoice(clinicId, invoiceId) {
+  const { data } = await api.post(`/clinic/${clinicId}/invoices/${invoiceId}/issue`);
+  return data;
+}
+
+export async function recordPayment(clinicId, invoiceId, payload) {
+  const { data } = await api.post(`/clinic/${clinicId}/invoices/${invoiceId}/payments`, payload);
+  return data;
+}
+
+export async function voidPayment(clinicId, paymentId, payload) {
+  const { data } = await api.post(`/clinic/${clinicId}/payments/${paymentId}/void`, payload);
+  return data;
+}
+
+export async function voidInvoice(clinicId, invoiceId, payload) {
+  const { data } = await api.post(`/clinic/${clinicId}/invoices/${invoiceId}/void`, payload);
+  return data;
+}
+
 export async function updatePatient(clinicId, patientId, payload) {
   const { data } = await api.put(`/clinic/${clinicId}/patients/${patientId}`, payload);
   return data;
