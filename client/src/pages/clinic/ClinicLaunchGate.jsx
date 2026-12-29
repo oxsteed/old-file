@@ -6,6 +6,7 @@ import PageShell from '../../components/PageShell';
 import api from '../../api/axios';
 import { readSessionStorage } from '../../utils/sessionStorage';
 import './ClinicWorkspace.css';
+import { enterClinicPrivacy } from '../../utils/clinicPrivacy.mjs';
 
 // A direct clinic deep link is still subject to this server-backed gate.
 // No child page or clinical read mounts until the explicit server response.
@@ -23,9 +24,8 @@ function ClinicLaunchProbe({ viewerId, children }) {
   const [attempt,setAttempt] = useState(0);
   useEffect(()=>{
     let alive=true;
-    if(!viewerId){setState('unavailable');return ()=>{alive=false;};}
-    api.get('/clinic/availability')
-      .then(({data})=>{if(alive)setState(data?.available===true && data?.provisioningAvailable===false ? 'available':'unavailable');})
+    enterClinicPrivacy().then(()=>alive && viewerId ? api.get('/clinic/availability') : null)
+      .then(result=>{if(alive)setState(result?.data?.available===true && result?.data?.provisioningAvailable===false ? 'available':'unavailable');})
       .catch(()=>{if(alive)setState('unavailable');});
     return ()=>{alive=false;};
   },[viewerId,attempt]);

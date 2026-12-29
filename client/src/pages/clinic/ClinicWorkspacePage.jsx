@@ -1404,7 +1404,7 @@ export default function ClinicWorkspacePage() {
   if (loadError) {
     return (
       <PageShell>
-        <div className="clinic-work ox-density-operator">
+        <div className="clinic-work ox-density-operator" data-track-private>
           <p className="clinic-alert" role="alert">{loadError}</p>
           <Link to="/clinic" className="clinic-btn clinic-btn--quiet">
             <ArrowLeft size={16} aria-hidden /> {t('clinic.backToClinics')}
@@ -1417,7 +1417,7 @@ export default function ClinicWorkspacePage() {
   if (!clinic) {
     return (
       <PageShell>
-        <div className="clinic-work ox-density-operator">
+        <div className="clinic-work ox-density-operator" data-track-private>
           <p className="clinic-muted">{t('clinic.loading')}</p>
         </div>
       </PageShell>
@@ -1426,7 +1426,7 @@ export default function ClinicWorkspacePage() {
 
   return (
     <PageShell>
-      <div className="clinic-work ox-density-operator">
+      <div className="clinic-work ox-density-operator" data-track-private>
         <header className="clinic-work__head">
           <div className="clinic-work__identity">
             <h1>{clinic.name}</h1>
@@ -2506,7 +2506,7 @@ export default function ClinicWorkspacePage() {
                           </div>
                         ) : null}
                 {chartPatient && visitRx.length > 0 && chartPrint === 'rx' ? (
-                  <div className="clinic-print-sheet" aria-hidden="true">
+                  <div className="clinic-print-sheet" data-track-private aria-hidden="true">
                     <h2>{clinic.name}</h2>
                     <p>{chartPatient.firstName} {chartPatient.lastName} · {chartPatient.patientCode}</p>
                     <p>{activeVisit?.visitDate || ''}</p>
@@ -2528,7 +2528,7 @@ export default function ClinicWorkspacePage() {
                   </div>
                 ) : null}
                 {chartPatient && activeVisit && encounter && chartPrint === 'summary' ? (
-                  <div className="clinic-print-sheet" aria-hidden="true">
+                  <div className="clinic-print-sheet" data-track-private aria-hidden="true">
                     <h2>{clinic.name}</h2>
                     <p>{chartPatient.firstName} {chartPatient.lastName} · {chartPatient.patientCode}</p>
                     <p>{activeVisit.visitDate || ''}</p>
@@ -3366,7 +3366,7 @@ export default function ClinicWorkspacePage() {
                     </div>
                   </form>
                 ) : null}
-                <div className="clinic-print-sheet" aria-hidden="true">
+                <div className="clinic-print-sheet" data-track-private aria-hidden="true">
                   <h2>{clinic.name}</h2>
                   <p>{invoiceDetail.invoiceNumber} · {invoiceDetail.patientCode}</p>
                   <ul>

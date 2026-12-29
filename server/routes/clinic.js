@@ -33,8 +33,13 @@ router.delete('/:clinicId/staff/:userId', clinicController.deactivateStaffMember
 router.post('/:clinicId/patients', clinicController.registerPatient);
 router.put('/:clinicId/patients/:patientId', clinicController.updatePatient);
 router.get('/:clinicId/patients', clinicController.listPatients);
-router.get('/:clinicId/patients/by-phone', clinicController.findPatientByPhone);
-router.get('/:clinicId/patients/by-code', clinicController.findPatientByCode);
+// Explicitly terminate old query-string lookup URLs before the generic
+// patient-id GET can interpret them as a chart identifier.
+const lookupPostOnly = (_req,res) => res.status(405).set('Allow','POST').json({code:'clinic_lookup_post_required'});
+router.get('/:clinicId/patients/by-phone', lookupPostOnly);
+router.get('/:clinicId/patients/by-code', lookupPostOnly);
+router.post('/:clinicId/patients/by-phone', clinicController.findPatientByPhone);
+router.post('/:clinicId/patients/by-code', clinicController.findPatientByCode);
 router.get('/:clinicId/patients/:patientId', clinicController.getPatient);
 router.delete('/:clinicId/patients/:patientId', clinicController.deletePatient);
 router.post('/:clinicId/patients/:patientId/merge', clinicController.mergePatients);

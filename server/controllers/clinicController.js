@@ -13,7 +13,7 @@ function handle(res, promise, status = 200) {
         if (err.details) body.details = err.details;
         return res.status(err.status).json(body);
       }
-      logger.error('Clinic request failed', { error: err.message });
+      logger.error('Clinic request failed');
       return res.status(500).json({ error: 'Clinic request failed' });
     });
 }
@@ -118,15 +118,25 @@ exports.listPatientAccessLog = (req, res) => {
 exports.findPatientByPhone = (req, res) => {
   const userId = requireUser(req, res);
   if (!userId) return;
+  if (!req.is('application/json') || Object.keys(req.query || {}).length
+    || !req.body || Object.keys(req.body).length !== 1
+    || typeof req.body.phone !== 'string' || !req.body.phone.trim() || req.body.phone.length > 64) {
+    return res.status(400).json({code:'clinic_lookup_invalid'});
+  }
   return handle(res, clinicService.findPatientByPhone(
-    req.params.clinicId, userId, req.query.phone));
+    req.params.clinicId, userId, req.body.phone));
 };
 
 exports.findPatientByCode = (req, res) => {
   const userId = requireUser(req, res);
   if (!userId) return;
+  if (!req.is('application/json') || Object.keys(req.query || {}).length
+    || !req.body || Object.keys(req.body).length !== 1
+    || typeof req.body.code !== 'string' || !req.body.code.trim() || req.body.code.length > 64) {
+    return res.status(400).json({code:'clinic_lookup_invalid'});
+  }
   return handle(res, clinicService.findPatientByCode(
-    req.params.clinicId, userId, req.query.code));
+    req.params.clinicId, userId, req.body.code));
 };
 
 exports.listPatients = (req, res) => {

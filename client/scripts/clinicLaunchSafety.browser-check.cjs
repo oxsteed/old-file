@@ -19,7 +19,7 @@ test('default-off clinic gate, no self-provisioning, reception profile/reminder 
  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'oxsteed-clinic-ui-'));let browser,server;
  try{
   const sourceFiles=['src/pages/clinic/ClinicLaunchGate.jsx','src/pages/clinic/ClinicHomePage.jsx','src/pages/clinic/ClinicWorkspacePage.jsx',
-   'src/pages/clinic/clinicSafetyPresentation.js','src/utils/sessionStorage.js','src/pages/clinic/ClinicWorkspace.css','src/index.css'];
+   'src/pages/clinic/clinicSafetyPresentation.js','src/utils/clinicPrivacy.mjs','src/utils/sessionStorage.js','src/pages/clinic/ClinicWorkspace.css','src/index.css'];
   for(const file of sourceFiles){const dest=path.join(temp,file);fs.mkdirSync(path.dirname(dest),{recursive:true});fs.writeFileSync(dest,read('client/'+file));}
   fs.symlinkSync(deps,path.join(temp,'node_modules'),'dir');
   const clinicApiNames=[...new Set(['listMyClinics',
@@ -69,13 +69,17 @@ test('default-off clinic gate, no self-provisioning, reception profile/reminder 
    '../../components/PageShell':`export default function PageShell({children}){return <main>{children}</main>}`,
   };
   const bundle=await build({stdin:{resolveDir:temp,loader:'jsx',contents:`
-   import React from 'react';import {createRoot} from 'react-dom/client';import {BrowserRouter,Routes,Route} from 'react-router-dom';
+   import React from 'react';import {createRoot} from 'react-dom/client';import {BrowserRouter,Routes,Route,Link} from 'react-router-dom';
+   import {registerClinicRecordingStop,clinicTelemetryPrivate,clinicPrivateTransport} from './src/utils/clinicPrivacy.mjs';
+   window.telemetryPrivate=clinicTelemetryPrivate;window.transportCalls=[];
+   window.fixtureTransport=clinicPrivateTransport({send:async e=>{window.transportCalls.push(e);return {statusCode:200}},flush:async()=>true});
+   if(new URLSearchParams(location.search).has('defer'))registerClinicRecordingStop(()=>new Promise((resolve,reject)=>{window.releaseReplayStop=resolve;window.rejectReplayStop=reject;}));
    import i18n from 'i18next';import {initReactI18next} from 'react-i18next';
    import Gate from './src/pages/clinic/ClinicLaunchGate.jsx';import Home from './src/pages/clinic/ClinicHomePage.jsx';
    import Workspace from './src/pages/clinic/ClinicWorkspacePage.jsx';
    i18n.use(initReactI18next).init({resources:window.locales,lng:document.documentElement.lang,fallbackLng:'en',interpolation:{escapeValue:false}}).then(()=>{
     createRoot(document.getElementById('root')).render(<BrowserRouter><Routes>
-     <Route path="/clinic" element={<Gate><Home/></Gate>}/><Route path="/clinic/:clinicId" element={<Gate><Workspace/></Gate>}/>
+     <Route path="/fixture-public" element={<Link to="/clinic?available">Enter clinic fixture</Link>}/><Route path="/clinic" element={<Gate><Home/></Gate>}/><Route path="/clinic/:clinicId" element={<Gate><Workspace/></Gate>}/>
     </Routes></BrowserRouter>);});
   `},bundle:true,write:false,format:'esm',jsx:'automatic',plugins:[{name:'fixture',setup(b){
    b.onResolve({filter:/.*/},a=>mocks[a.path]?{path:a.path,namespace:'fixture'}:undefined);
@@ -101,10 +105,43 @@ test('default-off clinic gate, no self-provisioning, reception profile/reminder 
   const page=await browser.newPage({viewport:{width:390,height:844}});page.setDefaultTimeout(12000);
   const origin='http://127.0.0.1:'+server.address().port;
   await page.route('**/*',route=>route.request().url().startsWith(origin+'/')?route.continue():route.abort());
+  // A real SPA transition must stop replay before even the availability
+  // probe. The transport drops delayed replay/error envelopes during and
+  // after transition, including after navigating back. Fresh documents
+  // outside clinic retain ordinary telemetry.
+  await page.goto(origin+'/fixture-public?available&defer');
+  await page.getByRole('link',{name:'Enter clinic fixture'}).waitFor();
+  assert.equal(await page.evaluate(()=>window.telemetryPrivate()),false);
+  await page.evaluate(()=>window.fixtureTransport.send('ordinary fixture'));
+  assert.deepEqual(await page.evaluate(()=>window.transportCalls),['ordinary fixture']);
+  await page.getByRole('link',{name:'Enter clinic fixture'}).click();
+  await page.waitForFunction(()=>typeof window.releaseReplayStop==='function');
+  assert.equal(await page.evaluate(()=>window.availabilityReads),0);
+  assert.equal(await page.evaluate(()=>window.calls.length),0);
+  await page.evaluate(()=>window.fixtureTransport.send('late synthetic replay'));
+  assert.deepEqual(await page.evaluate(()=>window.transportCalls),['ordinary fixture']);
+  await page.evaluate(()=>window.releaseReplayStop());
+  await page.getByText(words.launch.provisioningUnavailable,{exact:true}).waitFor();
+  assert.equal(await page.locator('.clinic-home[data-track-private]').count(),1);
+  await page.goBack();
+  await page.getByRole('link',{name:'Enter clinic fixture'}).waitFor();
+  assert.equal(await page.evaluate(()=>window.telemetryPrivate()),true);
+  await page.evaluate(()=>window.fixtureTransport.send('late private error'));
+  assert.deepEqual(await page.evaluate(()=>window.transportCalls),['ordinary fixture']);
+  await page.goto(origin+'/fixture-public?available&defer');
+  await page.getByRole('link',{name:'Enter clinic fixture'}).click();
+  await page.waitForFunction(()=>typeof window.rejectReplayStop==='function');
+  await page.evaluate(()=>window.rejectReplayStop(new Error('Fixture replay stop failure')));
+  await page.getByText(words.launch.unavailable,{exact:true}).waitFor();
+  assert.equal(await page.evaluate(()=>window.availabilityReads),0);
+  assert.equal(await page.evaluate(()=>window.calls.length),0);
   for(const url of ['/clinic','/clinic/fixture-clinic']){
     await page.goto(origin+url);
     await page.getByText(words.launch.unavailable,{exact:true}).waitFor();
     assert.equal(await page.evaluate(()=>window.calls.length),0);
+    assert.equal(await page.evaluate(()=>window.telemetryPrivate()),true);
+    await page.evaluate(()=>window.fixtureTransport.send('direct private fixture'));
+    assert.deepEqual(await page.evaluate(()=>window.transportCalls),[]);
     await page.evaluate(()=>window.availability={available:'true',provisioningAvailable:false});
     await page.getByRole('button',{name:locales.en.translation.common.retry,exact:true}).click();
     await page.getByText(words.launch.unavailable,{exact:true}).waitFor();
@@ -122,6 +159,7 @@ test('default-off clinic gate, no self-provisioning, reception profile/reminder 
   assert.equal(await page.getByRole('form').count(),0);
   await page.getByRole('button',{name:/Fixture clinic/}).click();
   await page.getByRole('heading',{name:'Fixture clinic'}).waitFor();
+  assert.equal(await page.locator('.clinic-work[data-track-private]').count(),1);
   await page.getByRole('button',{name:words.tabs.patients,exact:true}).click();
   await page.getByRole('button',{name:words.patients.registerButton,exact:true}).click();
   const reg=page.locator('form').filter({has:page.getByRole('heading',{name:words.patients.registerTitle})});
@@ -176,6 +214,7 @@ test('default-off clinic gate, no self-provisioning, reception profile/reminder 
   assert.equal(await page.getByRole('button',{name:words.billing.recordPayment,exact:true}).count(),0);
   assert.equal(await page.getByRole('button',{name:words.billing.voidInvoice,exact:true}).count(),0);
   await page.getByRole('button',{name:words.safety.voidReference,exact:true}).waitFor();
+  assert.equal(await page.locator('.clinic-print-sheet[data-track-private]').count(),1);
   assert.match(await page.locator('.clinic-print-sheet').textContent(),new RegExp(words.safety.requiresReconciliation));
   assert.doesNotMatch(await page.locator('.clinic-print-sheet').textContent(),/Paid:\s*130|Balance:\s*0/);
   await page.getByRole('button',{name:words.billing.back,exact:true}).click();

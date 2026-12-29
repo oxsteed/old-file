@@ -24,7 +24,7 @@ export default function ClinicHomePage() {
 
   return (
     <PageShell>
-      <div className="clinic-home ox-density-operator">
+      <div className="clinic-home ox-density-operator" data-track-private>
         <header className="clinic-home__head">
           <Building2 size={26} aria-hidden />
           <div>
@@ -68,7 +68,7 @@ export default function ClinicHomePage() {
           </>
         )}
       </div>
-      <footer className="clinic-powered">{t('clinic.poweredBy')}</footer>
+      <footer className="clinic-powered" data-track-private>{t('clinic.poweredBy')}</footer>
     </PageShell>
   );
 }

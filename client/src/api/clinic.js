@@ -306,16 +306,12 @@ export async function listPatients(clinicId, params = {}) {
 }
 
 export async function findPatientByPhone(clinicId, phone) {
-  const { data } = await api.get(`/clinic/${clinicId}/patients/by-phone`, {
-    params: { phone },
-  });
+  const { data } = await api.post(`/clinic/${clinicId}/patients/by-phone`, { phone });
   return data;
 }
 
 export async function findPatientByCode(clinicId, code) {
-  const { data } = await api.get(`/clinic/${clinicId}/patients/by-code`, {
-    params: { code },
-  });
+  const { data } = await api.post(`/clinic/${clinicId}/patients/by-code`, { code });
   return data;
 }
 

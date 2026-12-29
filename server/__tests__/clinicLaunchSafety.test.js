@@ -78,3 +78,16 @@ test('enabled runtime rejects impersonation and actual practice world/persona ma
   }
   expect(mockController).not.toHaveBeenCalled();
 });
+
+test('legacy query lookups cannot reach a controller; POST only and no-store',async()=>{
+  process.env.OXSTEED_CLINIC_RUNTIME_ENABLED='true';
+  for(const key of ['phone','code']){
+    const path=base+'/00000000-0000-0000-0000-000000000001/patients/by-'+key;
+    const legacy=await ctx(request(app).get(path).query({[key]:'synthetic'})).expect(405);
+    expect(legacy.headers.allow).toBe('POST');expect(legacy.headers['cache-control']).toBe('private, no-store');
+    expect(legacy.body).toEqual({code:'clinic_lookup_post_required'});
+    const next=await ctx(request(app).post(path).set('Content-Type','application/json').send(JSON.stringify({[key]:'synthetic'}))).expect(200);
+    expect(next.headers['cache-control']).toBe('private, no-store');
+  }
+  expect(mockController).toHaveBeenCalledTimes(2);
+});
