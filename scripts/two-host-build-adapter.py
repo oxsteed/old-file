@@ -1,18 +1,21 @@
 #!/usr/bin/env python3
 """Mac coordinator: exact Git object => guarded cloud build => private registry => verified Mac image."""
-import hashlib,json,os,pathlib,re,subprocess,sys,tempfile
+import hashlib,json,os,pathlib,re,select,signal,subprocess,sys,tempfile,time
 ROOT=pathlib.Path(__file__).resolve().parent
 HOME=pathlib.Path.home()
-SSH=["ssh","-F",str(HOME/".ssh/oxsteed_gcp_build_config"),"-T","-o","ServerAliveInterval=15","-o","ServerAliveCountMax=2","oxsteed-gcp-build-arm-01"]
+SSH=["/usr/bin/ssh","-F",str(HOME/".ssh/oxsteed_gcp_build_config"),"-T","-o","ServerAliveInterval=15","-o","ServerAliveCountMax=2","-o","BatchMode=yes","oxsteed-gcp-build-arm-01"]
 CLOUDSDK=HOME/".local/share/oxsteed-gcp-cli"
 GCLOUD=CLOUDSDK/"google-cloud-sdk/bin/gcloud"
 GCP_ENV={**os.environ,"CLOUDSDK_CONFIG":str(CLOUDSDK/"config"),"CLOUDSDK_PYTHON":str(HOME/".local/share/uv/python/cpython-3.11-macos-aarch64-none/bin/python3.11"),"CLOUDSDK_CORE_DISABLE_USAGE_REPORTING":"true"}
 REGISTRY="us-central1-docker.pkg.dev"
 REPO=REGISTRY+"/oxsteed-build-trial/oxsteed-verified-images/combined"
 SHA=re.compile(r"[a-f0-9]{40}\Z");DIGEST=re.compile(r"sha256:[a-f0-9]{64}\Z");HASH=re.compile(r"[a-f0-9]{64}\Z")
+class SshTransportFailure(Exception):pass
 def run(cmd,inp=None,env=None,timeout=120):
- p=subprocess.run(cmd,input=inp,env=env,timeout=timeout,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
- if p.returncode:raise RuntimeError("release operation failed; output suppressed")
+ p=subprocess.run(cmd,input=inp,stdin=subprocess.DEVNULL if inp is None else None,env=env,timeout=timeout,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
+ if p.returncode:
+  if cmd[0]==SSH[0] and p.returncode==255:raise SshTransportFailure()
+  raise RuntimeError("release operation failed; output suppressed")
  return p.stdout
 def github_gate(sha,tree,cwd):
  if not SHA.fullmatch(sha) or not SHA.fullmatch(tree):raise ValueError("invalid source")
@@ -23,23 +26,86 @@ def github_gate(sha,tree,cwd):
 def token(kind):
  if kind not in ("writer","reader"):raise ValueError("invalid registry role")
  return run([str(GCLOUD),"auth","print-access-token","--quiet","--impersonate-service-account",f"oxsteed-image-{kind}@oxsteed-build-trial.iam.gserviceaccount.com"],env=GCP_ENV)
-def archive(sha,cwd):
- dest="builds/auto-"+sha
- run(SSH+[f'set -eu; umask 077; test ! -e "$HOME/{dest}"; mkdir -p "$HOME/{dest}"; chmod 700 "$HOME/{dest}"'])
- a=subprocess.Popen(["git","-C",str(cwd),"archive","--format=tar.gz",sha],stdout=subprocess.PIPE,stderr=subprocess.DEVNULL)
- b=subprocess.Popen(SSH+[f'umask 077; cat > "$HOME/{dest}/source.tar.gz"'],stdin=subprocess.PIPE,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
- h=hashlib.sha256();size=0
+class BuildFailure(Exception):
+ def __init__(self,stage,reason):
+  self.stage,self.reason=stage,reason
+  super().__init__(stage+":"+reason)
+ def receipt(self):
+  return {"status":"build_refused","stage":self.stage,"reason":self.reason}
+def guarded(stage,fn):
+ try:return fn()
+ except BuildFailure:raise
+ except subprocess.TimeoutExpired:raise BuildFailure(stage,"timeout") from None
+ except SshTransportFailure:raise BuildFailure(stage,"ssh_transport") from None
+ except OSError:raise BuildFailure(stage,"startup_or_io") from None
+ except Exception:raise BuildFailure(stage,"operation_or_validation") from None
+def stop_child(p):
+ if p is None:return
+ # Popen children have individual process groups, including SSH ProxyCommand.
+ # Don't leave a producer or proxy waiting on a pipe after adapter failure.
+ if p.poll() is None:
+  try:os.killpg(p.pid,signal.SIGTERM)
+  except ProcessLookupError:pass
+  try:p.wait(timeout=3)
+  except subprocess.TimeoutExpired:
+   try:os.killpg(p.pid,signal.SIGKILL)
+   except ProcessLookupError:pass
+   p.wait(timeout=3)
+ for f in (p.stdin,p.stdout):
+  if f is not None:
+   try:f.close()
+   except OSError:pass
+def stream_archive(git_cmd,ssh_cmd,timeout=300):
+ if timeout<=0:raise ValueError("invalid transfer timeout")
+ a=b=None;h=hashlib.sha256();size=0;pending=b"";eof=False
+ deadline=time.monotonic()+timeout
+ def remaining():
+  n=deadline-time.monotonic()
+  if n<=0:raise BuildFailure("archive_transfer","timeout")
+  return n
  try:
-  for data in iter(lambda:a.stdout.read(65536),b""):
-   h.update(data);size+=len(data);b.stdin.write(data)
+  try:a=subprocess.Popen(git_cmd,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,start_new_session=True)
+  except OSError:raise BuildFailure("archive_git_start","startup_or_io") from None
+  try:b=subprocess.Popen(ssh_cmd,stdin=subprocess.PIPE,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=True)
+  except OSError:raise BuildFailure("archive_ssh_start","startup_or_io") from None
+  src,dst=a.stdout.fileno(),b.stdin.fileno();os.set_blocking(src,False);os.set_blocking(dst,False)
+  while not eof or pending:
+   # At most 64 KiB buffered; bound both stalled producer and destination.
+   r,w,_=select.select([src] if not eof and not pending else [],[dst] if pending else [],[],remaining())
+   if not r and not w:raise BuildFailure("archive_transfer","timeout")
+   if r:
+    try:data=os.read(src,65536)
+    except BlockingIOError:continue
+    if data:pending=data;size+=len(data);h.update(data)
+    else:eof=True
+   if w:
+    try:sent=os.write(dst,pending)
+    except BlockingIOError:continue
+    except BrokenPipeError:
+     try:rc=b.wait(timeout=min(remaining(),3))
+     except subprocess.TimeoutExpired:rc=None
+     raise BuildFailure("archive_transfer","ssh_transport" if rc==255 else "broken_pipe") from None
+    if sent<=0:raise BuildFailure("archive_transfer","broken_pipe")
+    pending=pending[sent:]
   b.stdin.close()
-  if a.wait()!=0 or b.wait()!=0 or size<=0:raise RuntimeError("archive transfer failed")
+  try:gr=a.wait(timeout=remaining());sr=b.wait(timeout=remaining())
+  except subprocess.TimeoutExpired:raise BuildFailure("archive_transfer","timeout") from None
+  if gr!=0:raise BuildFailure("archive_transfer","git_exit")
+  if sr!=0:raise BuildFailure("archive_transfer","ssh_transport" if sr==255 else "ssh_exit")
+  if size<=0:raise BuildFailure("archive_transfer","empty_archive")
+  return h.hexdigest()
  finally:
-  for p in (a,b):
-   if p.poll() is None:p.terminate();p.wait()
- checksum=h.hexdigest()
- remote=run(SSH+[f'sha256sum "$HOME/{dest}/source.tar.gz"']).decode().split()[0]
- if remote!=checksum:raise ValueError("archive transfer mismatch")
+  try:stop_child(a)
+  finally:stop_child(b)
+def archive(sha,cwd):
+ if not SHA.fullmatch(sha):raise BuildFailure("archive_stage","operation_or_validation")
+ dest="builds/auto-"+sha
+ guarded("archive_stage",lambda:run(SSH+[f'set -eu; umask 077; test ! -e "$HOME/{dest}"; mkdir -p "$HOME/{dest}"; chmod 700 "$HOME/{dest}"']))
+ checksum=guarded("archive_transfer",lambda:stream_archive(
+  ["git","-C",str(cwd),"archive","--format=tar.gz",sha],
+  SSH+[f'umask 077; cat > "$HOME/{dest}/source.tar.gz"']))
+ remote=guarded("archive_checksum",lambda:run(SSH+[f'sha256sum "$HOME/{dest}/source.tar.gz"']).decode().split()[0])
+ if remote!=checksum:raise BuildFailure("archive_checksum","operation_or_validation")
  return dest,checksum
 def cloud_build(sha,tree,dest,checksum):
  cmd=f'sudo -n python3 - --sha {sha} --tree {tree} --archive-sha256 {checksum} --stage "$HOME/{dest}"'
@@ -65,16 +131,20 @@ def pull_mac(b,p):
  if obj["Architecture"]!="arm64" or obj["Os"]!="linux" or obj["Id"]!=b["imageId"] or obj["Config"]["Labels"].get("org.opencontainers.image.revision")!=b["sha"] or p["registryRef"] not in obj.get("RepoDigests",[]):raise ValueError("Mac image identity mismatch")
  run(["node",str(ROOT/"verify-container-shutdown.cjs"),"--image",p["registryRef"],"--context","colima"],timeout=120)
 def build(sha,tree,cwd):
- github_gate(sha,tree,cwd)
+ guarded("github_gate",lambda:github_gate(sha,tree,cwd))
  dest,checksum=archive(sha,cwd)
- b=cloud_build(sha,tree,dest,checksum)
+ b=guarded("cloud_build",lambda:cloud_build(sha,tree,dest,checksum))
  # Refuse to publish a stale default even if the build itself passed.
- github_gate(sha,tree,cwd)
- p=publish(b,dest);pull_mac(b,p)
+ guarded("github_publish_gate",lambda:github_gate(sha,tree,cwd))
+ p=guarded("registry_publish",lambda:publish(b,dest));guarded("mac_pull",lambda:pull_mac(b,p))
  return {**b,**p}
+def interrupted(signum,frame):raise BuildFailure("adapter","interrupted")
 if __name__=="__main__":
+ signal.signal(signal.SIGTERM,interrupted);signal.signal(signal.SIGINT,interrupted)
  try:
   if len(sys.argv)!=4:raise ValueError("Use exact SHA, tree and authorized checkout")
   print(json.dumps(build(sys.argv[1],sys.argv[2],pathlib.Path(sys.argv[3]).resolve())))
- except Exception as e:
-  print("Automatic build refused:",str(e) if isinstance(e,(ValueError,RuntimeError)) else type(e).__name__,file=sys.stderr);raise SystemExit(1)
+ except BuildFailure as e:
+  print(json.dumps(e.receipt()));raise SystemExit(1)
+ except Exception:
+  print(json.dumps(BuildFailure("adapter","operation_or_validation").receipt()));raise SystemExit(1)
