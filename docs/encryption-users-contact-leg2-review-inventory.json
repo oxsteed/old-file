@@ -2899,6 +2899,11 @@
     "contactHint": false,
     "wildcardHint": false
   },
+  "services/warehouseRuntime.js": {
+    "status": "not-contact-reader",
+    "contactHint": false,
+    "wildcardHint": false
+  },
   "services/warehouseService.js": {
     "status": "not-contact-reader",
     "contactHint": false,
