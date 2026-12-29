@@ -44,6 +44,35 @@ function limited(pool,role) {
   }};
 }
 
+// Exact envelope and line values protect against leaked fields and another
+// connection's item mapping. Opaque UUIDs are allowed to contain the letters
+// 'fee'; a substring search over serialized JSON is not a privacy assertion.
+function assertShopReceipt(body,{deliveryId,connectionId,sourceId,occurredAt}){
+  assert.deepEqual(JSON.parse(body),{
+    version:1,deliveryId,connectionId,provider:'shopify',eventType:'wms.book.receive.v1',
+    sourceId,occurredAt,reference:'NEW',
+    lines:[{item:'43',uom:'EA',bookDelta:'2'},{item:'9007199254740995',uom:'EA',bookDelta:'2'}],
+  });
+}
+
+test('receipt privacy assertions accept opaque UUID substrings but reject leaked fields and mappings',()=>{
+  const ids={deliveryId:'11111111-1111-4111-8111-111111111111',
+    connectionId:'22222222-2222-4222-8222-222222222222',
+    sourceId:'beaf6752-9699-4d18-8a3c-8fbd6fee7e60',occurredAt:'2026-12-29T00:00:00.000Z'};
+  const valid={version:1,deliveryId:ids.deliveryId,connectionId:ids.connectionId,provider:'shopify',
+    eventType:'wms.book.receive.v1',sourceId:ids.sourceId,occurredAt:ids.occurredAt,reference:'NEW',
+    lines:[{item:'43',uom:'EA',bookDelta:'2'},{item:'9007199254740995',uom:'EA',bookDelta:'2'}]};
+  // This exact legitimate UUID caused the original flaky /fee/ assertion.
+  assert.match(JSON.stringify(valid),/fee/);
+  assertShopReceipt(JSON.stringify(valid),ids);
+  for(const key of ['actor','customer','price','fee']){
+    assert.throws(()=>assertShopReceipt(JSON.stringify({...valid,[key]:'synthetic_private'}),ids));
+    assert.throws(()=>assertShopReceipt(JSON.stringify({...valid,lines:[{...valid.lines[0],[key]:'synthetic_private'},valid.lines[1]]}),ids));
+  }
+  assert.throws(()=>assertShopReceipt(JSON.stringify({...valid,lines:[{...valid.lines[0],item:'PART1'},valid.lines[1]]}),ids));
+  assert.throws(()=>assertShopReceipt(JSON.stringify({...valid,sourceId:'33333333-3333-4333-8333-333333333333'}),ids));
+});
+
 test('scoped staging and canonical export on '+(native?'independent native connections':'isolated PostgreSQL WASM'),async t=>{
   const pool = await database();
   t.after(()=>pool.end());
@@ -200,7 +229,12 @@ test('scoped staging and canonical export on '+(native?'independent native conne
     const scoped = await out(shop).prepare(shop.connectionId,source);
     assert.ok(shop.authentic(scoped));
     assert.notEqual(scoped.headers['Idempotency-Key'],a.headers['Idempotency-Key']);
-    assert.doesNotMatch(scoped.body,/PART1|actor|customer|price|fee/);
+    const [shopExport] = await q('SELECT id FROM wms_integration_exports WHERE connection_id=$1 AND source_id=$2',
+      [shop.connectionId,source]);
+    const [sourceEvent] = await q('SELECT occurred_at FROM wms_integration_sources WHERE event_id=$1',[source]);
+    assert.equal(scoped.headers['Idempotency-Key'],shopExport.id);
+    assertShopReceipt(scoped.body,{deliveryId:shopExport.id,connectionId:shop.connectionId,
+      sourceId:source,occurredAt:sourceEvent.occurred_at.toISOString()});
     await q('UPDATE wms_connections SET outbound=false WHERE id=$1',[erp.connectionId]);
     await assert.rejects(pub.prepare(erp.connectionId,source),{constraint:'wms_connection_denied'});
     assert.equal(await count('wms_integration_exports'),2);

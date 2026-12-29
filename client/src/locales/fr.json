@@ -23803,6 +23803,14 @@
       "on_hand_lpn_day": "Conteneurs présents en fin de journée (UTC)"
     },
     "custody": {
+      "runtimePending": "Le service d’entrepôt n’est pas encore disponible. Demandez à votre administrateur de vérifier sa configuration, puis réessayez.",
+      "setupStatus": "Configuration de réception lors de la dernière consultation autorisée",
+      "setupReadOnly": "Il s’agit de données de configuration, et non d’une autorisation de réceptionner, libérer ou expédier des stocks physiques.",
+      "setupPolicyVersion": "Version de la procédure",
+      "setupNotConfigured": "Non configurée",
+      "setupReceivingBins": "Emplacements de réception configurés",
+      "setupOpenNotices": "Avis de réception ouverts",
+      "setupIncomplete": "La configuration de réception est incomplète. Les outils de configuration autorisés restent disponibles.",
       "title": "Garde des marchandises",
       "subtitle": "Stockage physique uniquement. Les achats et les colis gardent leurs propres circuits.",
       "open": "Ouvrir le stock",
@@ -59282,6 +59290,7 @@
     "subtitle": "Envoyez-le chez vous. Suivez-le. On le récupère avec une pièce d'identité et un code.",
     "noCash": "Les chauffeurs ne transportent jamais d'espèces. Payez en Crédit OxSteed ou prépayé, jamais en espèces à la porte.",
     "assisted": "Mode assisté, lecture à voix haute",
+    "voiceNoCreole": "Cet appareil ne dispose pas de voix en créole haïtien. Les instructions écrites restent affichées à l’écran.",
     "error": "Une erreur est survenue. Réessayez.",
     "success": "Terminé.",
     "sendTitle": "Envoyer un colis",

@@ -3631,6 +3631,14 @@
       "on_hand_lpn_day": "Containers on hand at day end (UTC)"
     },
     "custody": {
+      "runtimePending": "Warehouse service is not available yet. Ask your administrator to verify its setup, then retry.",
+      "setupStatus": "Receiving setup at last authorized read",
+      "setupReadOnly": "These are configuration records, not permission to receive, release or ship physical stock.",
+      "setupPolicyVersion": "Workflow policy version",
+      "setupNotConfigured": "Not configured",
+      "setupReceivingBins": "Receiving bins configured",
+      "setupOpenNotices": "Open inbound notices",
+      "setupIncomplete": "Receiving setup is incomplete. Authorized configuration tools remain available.",
       "title": "Warehouse custody",
       "subtitle": "Physical storage only. Purchase orders and parcels stay in their own workflows.",
       "open": "Open inventory",
@@ -8749,6 +8757,7 @@
     }
   },
   "oxsteedParcels": {
+    "voiceNoCreole": "This device has no Haitian Creole voice. The written instructions remain on screen.",
     "referenceTitle": "OxSteed Station tracking slip",
     "printReference": "Print tracking slip",
     "referenceHelp": "Use this slip to find the parcel. It does not authorize pickup. The recipient must sign in on a trusted device and get a separate pickup code.",
