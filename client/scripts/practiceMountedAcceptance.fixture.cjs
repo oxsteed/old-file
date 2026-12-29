@@ -1,0 +1,222 @@
+'use strict';
+// Real mounted pages and API, not browser API stubs. Opt-in only; run under the
+// Linux no-egress wrapper with a fresh native PG16 practice schema, local TLS,
+// Redis, ClamAV and dedicated local synthetic S3 bucket. No real users.
+const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
+const https = require('node:https');
+const { execFileSync } = require('node:child_process');
+const ROOT = path.resolve(__dirname, '../..');
+const ORIGIN = 'https://practice-app.test:8443';
+const HANDOFF = 'https://practice-handoff.test:9443';
+const { verifyHandoffSignature } = require('../../server/services/practiceHandoffService');
+const { PRACTICE_PERSONAS, normalizeWorldId } = require('../../server/practice/worldScope');
+
+function preflight() {
+  assert.ok(process.argv.includes('--run-disposable-mounted'), 'Explicit disposable mounted opt-in required');
+  assert.equal(process.env.PRACTICE_NATIVE_DISPOSABLE, 'true');
+  assert.ok(process.env.PRACTICE_NO_EGRESS_NET &&
+    fs.readlinkSync('/proc/self/ns/net') === process.env.PRACTICE_NO_EGRESS_NET, 'Run only under Linux no-egress wrapper');
+  assert.ok(/^fixture-[0-9a-f]{32}$/.test(process.env.PRACTICE_NATIVE_MARKER));
+  assert.equal(process.env.OXSTEED_APP_MODE, 'practice');
+  assert.equal(process.env.PRACTICE_APP_URL, ORIGIN);
+  assert.equal(process.env.PRACTICE_PRODUCTION_API_URL, HANDOFF);
+  assert.ok(/^fixture-[0-9a-f]{64}$/.test(process.env.PRACTICE_HANDOFF_SECRET), 'Synthetic fixture secret only');
+  const root = fs.realpathSync(process.env.PRACTICE_DISPOSABLE_ROOT);
+  const fixturePath = name => {
+    const file = fs.realpathSync(path.join(root,name));
+    assert.equal(path.dirname(file),root); return file;
+  };
+  return { cert: fs.readFileSync(fixturePath('handoff-cert.pem')),
+    key: fs.readFileSync(fixturePath('handoff-key.pem')) };
+}
+function createBackchannel(tls) {
+  const flows = new Map();
+  const issue = label => {
+    const code = crypto.randomBytes(32).toString('base64url');
+    flows.set(code, { expires:Date.now()+60000, profile: { linkId:crypto.randomUUID(),
+      displayName:`Synthetic World ${label}`,language:'en',country:'US' } });
+    return code;
+  };
+  const server = https.createServer(tls, (req,res) => {
+    const reply = (status,value) => { res.writeHead(status,{'content-type':'application/json','cache-control':'no-store'});
+      res.end(JSON.stringify(value)); };
+    if(req.method!=='POST'||req.url!=='/api/practice/handoff/redeem') return reply(404,{});
+    let text='';
+    req.on('data', data => { text+=data; if(text.length>1024)req.destroy(); });
+    req.on('end', () => {
+      let code; try { code=JSON.parse(text).code; } catch { return reply(400,{}); }
+      if(!verifyHandoffSignature({secret:process.env.PRACTICE_HANDOFF_SECRET,code,
+        host:req.headers['x-oxsteed-practice-host'],expectedHost:new URL(ORIGIN).host,
+        timestamp:req.headers['x-oxsteed-practice-timestamp'],signature:req.headers['x-oxsteed-practice-signature']})) return reply(401,{});
+      const item=flows.get(code); if(!item||item.expires<Date.now())return reply(410,{});
+      flows.delete(code); return reply(200,{success:true,profile:item.profile});
+    });
+  });
+  return {server,issue};
+}
+async function main() {
+  const tls=preflight();
+  const copy = require('../src/locales/en.json').practiceAccount;
+  const verifyNative = (...flags) => {
+    const stdout=execFileSync(process.execPath,[path.join(ROOT,'server/scripts/verifyPracticeNativeFixture.cjs'),
+      '--run-disposable-native',...flags],{encoding:'utf8'});
+    const report=stdout.split('\n').map(line=>{try{return JSON.parse(line);}catch{return {};}}).find(row=>row.ready);
+    assert.ok(report, 'Native PG16 verification must succeed');
+    return report;
+  };
+  const nativePreflight=verifyNative('--preflight-only');
+  assert.equal(nativePreflight.publicConnect,'denied');
+  assert.equal(nativePreflight.standardRoleConnect,'denied');
+  const { chromium } = require('playwright-core'); // existing dependency
+  const { server,issue }=createBackchannel(tls);
+  await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(9443,'127.0.0.1',resolve);});
+  let browser;
+  const marker=process.env.PRACTICE_NATIVE_MARKER;
+  const contexts=[];
+  const seeded=new Map();
+  const blocked=new Set();
+  try {
+    browser=await chromium.launch({headless:true, executablePath:process.env.PRACTICE_FIXTURE_CHROMIUM});
+    const session=async viewport=>{
+      const context=await browser.newContext({viewport, serviceWorkers:'block',locale:'en-US'});
+      contexts.push(context);
+      await context.addInitScript(()=>{localStorage.setItem('oxs:language','en');
+        localStorage.setItem('theme','light');
+        localStorage.setItem('oxsteed_cookie_consent',JSON.stringify({version:'2026-10-13',essential:true,analytics:false,marketing:false,functional:false}));});
+      await context.route('**/*',route=>{
+        const url=new URL(route.request().url());
+        if(url.origin===ORIGIN)return route.continue();
+        blocked.add(url.origin);return route.abort();
+      });
+      const page=await context.newPage(); page.setDefaultTimeout(30000);
+      let csrf='';
+      page.on('response',response=>{if(response.url().startsWith(ORIGIN+'/api/')){const next=response.headers()['x-csrf-token'];if(next)csrf=next;}});
+      async function api(route,method='GET', body) {
+        assert.ok(route.startsWith('/api/'));
+        return page.evaluate(async ({route,method,body,csrf})=>{
+          const headers={}; if(csrf)headers['X-CSRF-Token']=csrf;
+          let payload;
+          if(body?.upload) {
+            payload=new FormData();
+            payload.append('file',new Blob([body.upload],{type:'application/pdf'}),'fixture.pdf');
+            payload.append('purpose','general');
+          } else if(body){headers['Content-Type']='application/json';payload=JSON.stringify(body);}
+          const res=await fetch(route,{method,headers,body:payload,credentials:'same-origin',redirect:'error'});
+          const text=await res.text();let data=null;try{data=JSON.parse(text);}catch{}
+          return {status:res.status,data,text,cache:res.headers.get('cache-control')};
+        },{route,method,body,csrf});
+      }
+      return {page,context,api};
+    };
+    const start=async(session,label)=>{
+      const code=issue(label);
+      await session.page.goto(ORIGIN+'/practice/enter#'+new URLSearchParams({code}));
+      await session.page.waitForURL(url=>url.pathname==='/practice/home');
+      await session.page.getByRole('heading',{name:copy.choosePersona,exact:true}).waitFor();
+      await session.page.getByRole('region',{name:copy.banner,exact:true}).waitFor();
+      assert.equal(new URL(session.page.url()).hash,'');
+      const current=await session.api('/api/practice/current');
+      assert.equal(current.status,200);
+      assert.equal(current.data.world.displayName,`Synthetic World ${label}`);
+      assert.deepEqual(current.data.personas.map(p=>p.persona).sort(),[...PRACTICE_PERSONAS].sort());
+      assert.equal(new Set(current.data.personas.map(p=>p.userId)).size,12);
+      const ids=current.data.personas;
+      for(const persona of ids) {
+        const button=session.page.locator('main').getByRole('button',{name:new RegExp('^'+copy.personas[persona.persona])});
+        await button.waitFor();
+      }
+      return {world:current.data.world.id,personas:ids,code};
+    };
+    const a=await session({width:1280,height:900}), b=await session({width:390,height:844});
+    const A=await start(a,'A'),B=await start(b,'B');
+    assert.ok(normalizeWorldId(A.world)&&normalizeWorldId(B.world)&&A.world!==B.world);
+    assert.equal(new Set([...A.personas,...B.personas].map(p=>p.userId)).size,24);
+    // Verify real persona switches on each mounted page and exact auth identity.
+    for(const [s,world] of [[a,A],[b,B]])for(const p of world.personas){
+      await s.page.locator('main').getByRole('button',{name:new RegExp('^'+copy.personas[p.persona])}).click();
+      await s.page.waitForURL(url=>url.pathname==='/');
+      const who=await s.api('/api/auth/me');
+      assert.equal(who.status,200); assert.equal((who.data.user||who.data).id,p.userId);
+      const same=await s.api('/api/practice/current');
+      assert.equal(same.data.world.id,world.world);
+      await s.page.goto(ORIGIN+'/practice/home');
+      await s.page.getByRole('heading',{name:copy.choosePersona,exact:true}).waitFor();
+    }
+    // Actual native capture function with same synthetic practice app-role DB;
+    // no outbound provider or direct plaintext fixture inserts.
+    for(const [w,label] of [[A,'A'],[B,'B']]){
+      const stdout=execFileSync(process.execPath,[path.join(ROOT,'server/scripts/seedPracticeMountedFixture.cjs'),w.world,marker,label],{encoding:'utf8'});
+      const row=stdout.split('\n').map(line=>{try{return JSON.parse(line);}catch{return {};}}).find(row=>row.fixtureMessageId);
+      assert.ok(row?.fixtureMessageId);seeded.set(label,row.fixtureMessageId);
+    }
+    const nativeWorldProof=verifyNative();
+    assert.equal(nativeWorldProof.worldCount,2);
+    for(const [s,label,foreign] of [[a,'A','B'],[b,'B','A']]){
+      await s.page.goto(ORIGIN+'/practice/inbox');
+      const own=s.page.locator('article').filter({hasText:`Synthetic fixture ${marker} world ${label}`});
+      await own.waitFor();
+      assert.equal(await s.page.locator('article').filter({hasText:`Synthetic fixture ${marker} world ${foreign}`}).count(),0);
+      await own.getByRole('button',{name:copy.markRead,exact:true}).click();
+      await own.getByRole('button',{name:copy.markRead,exact:true}).waitFor({state:'detached'});
+      const denied=await s.api('/api/practice/inbox/'+seeded.get(foreign)+'/read','POST',{});
+      assert.equal(denied.status,404);
+    }
+    // Real synthetic uploads: only own world may read the signed app URL.
+    function fixturePdf(label) {
+      // Minimal valid single-page PDF, ASCII bytes including distinct comment
+      // and correct xref offsets. No real document or identity data.
+      let pdf=`%PDF-1.4\n% Synthetic upload ${marker} ${label}\n`;
+      const objects=['<< /Type /Catalog /Pages 2 0 R >>','<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+        '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] >>'];
+      const offsets=[0];
+      for(let i=0;i<objects.length;i++){offsets.push(Buffer.byteLength(pdf));pdf+=`${i+1} 0 obj\n${objects[i]}\nendobj\n`;}
+      const xref=Buffer.byteLength(pdf);
+      pdf+='xref\n0 4\n0000000000 65535 f \n'+offsets.slice(1).map(n=>String(n).padStart(10,'0')+' 00000 n \n').join('');
+      return pdf+`trailer\n<< /Size 4 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+    }
+    async function upload(s,label){
+      const data=fixturePdf(label);
+      const up=await s.api('/api/upload','POST',{upload:data});
+      assert.equal(up.status,201);assert.equal(up.data.visibility,'private');
+      const url=new URL(up.data.url,ORIGIN);assert.equal(url.origin,ORIGIN);
+      assert.ok(url.pathname.startsWith('/api/'));
+      const route=url.pathname+url.search;
+      const own=await s.api(route);assert.equal(own.status,200);assert.equal(own.text,data);
+      return {route,data};
+    }
+    const fileA=await upload(a,'A'),fileB=await upload(b,'B');
+    for(const [s,file] of [[a,fileB],[b,fileA]]){
+      const denied=await s.api(file.route);assert.ok([401,403,404,410].includes(denied.status));assert.ok(!denied.text.includes(file.data));
+    }
+    const saved=await a.context.storageState();
+    const reset=a.page.getByRole('region',{name:copy.banner,exact:true}).getByRole('button',{name:copy.reset,exact:true});
+    a.page.once('dialog',dialog=>dialog.accept());await reset.click();
+    await a.page.waitForURL(url=>url.pathname==='/practice/home');
+    const newA=await a.api('/api/practice/current');assert.equal(newA.status,200);
+    assert.ok(newA.data.world.id!==A.world);assert.equal(newA.data.personas.length,12);
+    const oldFile=await a.api(fileA.route);assert.ok([401,403,404,410].includes(oldFile.status));
+    const inbox=await a.api('/api/practice/inbox');assert.ok(!inbox.data.messages.some(m=>m.id===seeded.get('A')));
+    const unchanged=await b.api('/api/practice/current');assert.equal(unchanged.data.world.id,B.world);
+    assert.equal((await b.api(fileB.route)).text,fileB.data);
+    const bInbox=await b.api('/api/practice/inbox');assert.ok(bInbox.data.messages.some(m=>m.id===seeded.get('B')));
+    const stale=await session({width:390,height:844});await stale.context.addCookies(saved.cookies);
+    await stale.page.goto(ORIGIN+'/practice/home');
+    assert.ok([401,403,404,410].includes((await stale.api('/api/practice/current')).status));
+    const replay=await session({width:390,height:844});
+    const replayResponse=replay.page.waitForResponse(response=>response.url()===ORIGIN+'/api/practice/enter');
+    await replay.page.goto(ORIGIN+'/practice/enter#'+new URLSearchParams({code:A.code}));
+    assert.equal((await replayResponse).status(),410);
+    await replay.page.getByRole('alert').filter({hasText:copy.handoffExpired}).waitFor();
+    console.log(JSON.stringify({ready:true,twoWorlds:true,personas:24,mountedSwitches:24,privateInbox:true,privateUploads:true,
+      resetAndOldSessionRevocation:true,oneUseHandoff:true,nativePg16Proof:true,blockedBrowserOrigins:[...blocked].sort(),
+      scope:'fixture handoff only; standard-app handoff and actual retired-object deletion still separately required'}));
+  } finally {
+    for(const c of contexts)await c.close().catch(()=>{});
+    if(browser)await browser.close();
+    await new Promise(resolve=>server.close(resolve));
+  }
+}
+if(require.main===module) main().catch(error=>{console.error('Mounted practice acceptance failed:',error.message);process.exitCode=1;});

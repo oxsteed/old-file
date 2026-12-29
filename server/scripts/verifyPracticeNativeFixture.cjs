@@ -67,6 +67,15 @@ async function main() {
     const probe = client(probeUrl);
     try { await assert.rejects(probe.connect(), error => error.code === '42501'); }
     finally { await probe.end().catch(() => {}); }
+    if (process.argv.includes('--preflight-only')) {
+      await app.connect(); appConnected = true;
+      await actualFixtureIdentity(app, APP, env.PRACTICE_NATIVE_MARKER);
+      const pool = { connect: async () => ({ query: (...args) => app.query(...args), release() {} }) };
+      const isolation = await verifyPracticeWorldIsolation(pool, { env: practiceEnv });
+      assert.equal(isolation.ready, true);
+      console.log(JSON.stringify({ ready:true, fixture:'native-pg16-preflight', publicConnect:'denied', standardRoleConnect:'denied', protectedTables:isolation.tableCount }));
+      return;
+    }
 
     const { rows: worlds } = await owner.query(`SELECT practice_world_id AS id FROM practice_worlds WHERE status='active' ORDER BY practice_world_id LIMIT 3`);
     assert.equal(worlds.length, 2, 'fixture must have exactly two synthetic active worlds');
