@@ -11,7 +11,10 @@ const inventory = require('../../docs/encryption-users-contact-leg2-review-inven
 const sqlRef = /\b(?:from|join|update|into|delete\s+from)\s+(?:["']?public["']?\.)?["']?users["']?\b/i;
 const dynamicRef = /["'`]users["'`]/i;
 const contactHint = /\b(?:email|phone|phone_number|phone_e164|email_blind_index|phone_blind_index|email_encrypted|phone_encrypted)\b/i;
-const operatorInfrastructure = ['scripts/userContactReadiness.js', 'scripts/rehearseUserContactReadinessPglite.cjs'];
+const operatorInfrastructure = [
+  'scripts/userContactReadiness.js', 'scripts/rehearseUserContactReadinessPglite.cjs',
+  'scripts/rehearseUserContactMissingPairRepairPglite.cjs', 'scripts/user-contact-missing-pair-proof.test.cjs',
+];
 // Named indirect query-builder consumer with no direct users SQL token.
 const reviewedIndirect = ['controllers/disputeAdminController.js'];
 const wildcard = /\b(?:select|returning)\b[^;\n]{0,180}\*/i;
