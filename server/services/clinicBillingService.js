@@ -66,32 +66,46 @@ async function setCreditRate(clinicId, actorUserId, input) {
   if (!Number.isFinite(rate) || rate <= 0) {
     throw new ClinicError(400, 'creditUsdHtgRate must be a number above 0');
   }
-  const { rows } = await db.query(
-    `UPDATE clinics SET credit_usd_htg_rate = $1, updated_at = NOW()
-      WHERE id = $2 AND deleted_at IS NULL
-      RETURNING id, credit_usd_htg_rate`,
-    [rate, clinicId]
-  );
-  if (!rows[0]) throw new ClinicError(404, 'Clinic not found');
-  return { clinicId: rows[0].id, creditUsdHtgRate: Number(rows[0].credit_usd_htg_rate) };
+  const client=await db.connect();
+  try {
+    await client.query('BEGIN');
+    await requireMembership(clinicId,actorUserId,['owner','admin'],client,{clinicWrite:true});
+    const { rows } = await client.query(
+      `UPDATE clinics SET credit_usd_htg_rate = $1, updated_at = NOW()
+        WHERE id = $2 AND deleted_at IS NULL AND is_active=TRUE
+        RETURNING id, credit_usd_htg_rate`,
+      [rate, clinicId]
+    );
+    if (!rows[0]) throw new ClinicError(404, 'Clinic not found');
+    await client.query('COMMIT');
+    return { clinicId: rows[0].id, creditUsdHtgRate: Number(rows[0].credit_usd_htg_rate) };
+  } catch(err){await client.query('ROLLBACK');throw err;}
+  finally{client.release();}
 }
 
 async function getBillingSettings(clinicId, actorUserId) {
   assertUuid(clinicId, 'clinicId');
   await requireMembership(clinicId, actorUserId);
-  const { rows } = await db.query(
-    `SELECT id, default_currency, credit_usd_htg_rate FROM clinics
-      WHERE id = $1 AND deleted_at IS NULL`,
-    [clinicId]
-  );
-  if (!rows[0]) throw new ClinicError(404, 'Clinic not found');
-  return {
-    clinicId: rows[0].id,
-    defaultCurrency: rows[0].default_currency,
-    creditSettlementAvailable: false,
-    creditUsdHtgRate: rows[0].credit_usd_htg_rate === null
-      ? null : Number(rows[0].credit_usd_htg_rate),
-  };
+  const client=await db.connect();
+  try {
+    await client.query('BEGIN');
+    await requireMembership(clinicId,actorUserId,undefined,client);
+    const { rows } = await client.query(
+      `SELECT id, default_currency, credit_usd_htg_rate FROM clinics
+        WHERE id = $1 AND deleted_at IS NULL`,
+      [clinicId]
+    );
+    if (!rows[0]) throw new ClinicError(404, 'Clinic not found');
+    await client.query('COMMIT');
+    return {
+      clinicId: rows[0].id,
+      defaultCurrency: rows[0].default_currency,
+      creditSettlementAvailable: false,
+      creditUsdHtgRate: rows[0].credit_usd_htg_rate === null
+        ? null : Number(rows[0].credit_usd_htg_rate),
+    };
+  } catch(err){await client.query('ROLLBACK');throw err;}
+  finally{client.release();}
 }
 
 function invoiceView(row) {
@@ -211,6 +225,7 @@ async function createInvoice(clinicId, actorUserId, input) {
   const client = await db.connect();
   try {
     await client.query('BEGIN');
+    await requireMembership(clinicId,actorUserId,INVOICE_WRITE_ROLES,client,{clinicWrite:true});
     const { rows: patients } = await client.query(
       `SELECT id, patient_code FROM clinic_patients
         WHERE id = $1 AND clinic_id = $2 AND deleted_at IS NULL FOR UPDATE`,
@@ -357,6 +372,22 @@ function requireSettledEvidence(invoice) {
   if (invoice.has_unverified_credit) throw new ClinicError(409, 'Unverified Credit record requires reconciliation before this invoice can change');
 }
 
+async function lockDisclosurePatients(client,clinicId,patientIds) {
+  const ids=[...new Set(patientIds)].sort();
+  if (!ids.length) return;
+  const {rows}=await client.query(
+    `SELECT id FROM clinic_patients WHERE clinic_id=$1 AND id=ANY($2::uuid[])
+       AND deleted_at IS NULL AND merged_into_patient_id IS NULL ORDER BY id FOR SHARE`,
+    [clinicId,ids]);
+  if(rows.length!==ids.length) throw new ClinicError(409,'Invoice patient scope changed; reload and retry');
+}
+async function auditBillingRead(client,clinicId,actorUserId,role,patientIds,action){
+  for(const patientId of [...new Set(patientIds)].sort()) {
+    await client.query(`INSERT INTO clinic_access_log(clinic_id,patient_id,actor_user_id,actor_role,action)
+     VALUES($1,$2,$3,$4,$5)`,[clinicId,patientId,actorUserId,role,action]);
+  }
+}
+
 async function getInvoice(clinicId, actorUserId, invoiceId) {
   assertUuid(clinicId, 'clinicId');
   assertUuid(invoiceId, 'invoiceId');
@@ -366,7 +397,12 @@ async function getInvoice(clinicId, actorUserId, invoiceId) {
   await requireMembership(clinicId, actorUserId, INVOICE_WRITE_ROLES);
   const client = await db.connect();
   try {
-    const invoice = await loadInvoice(client, clinicId, invoiceId);
+    await client.query('BEGIN');
+    const actor=await requireMembership(clinicId,actorUserId,INVOICE_WRITE_ROLES,client);
+    const prior=await loadInvoice(client,clinicId,invoiceId);
+    await lockDisclosurePatients(client,clinicId,[prior.patient_id]);
+    const invoice=await loadInvoice(client,clinicId,invoiceId);
+    if(invoice.patient_id!==prior.patient_id)throw new ClinicError(409,'Invoice patient scope changed; reload and retry');
     const { rows: lines } = await client.query(
       `SELECT * FROM clinic_invoice_lines WHERE invoice_id = $1 AND clinic_id=$2 ORDER BY created_at ASC`,
       [invoiceId,clinicId]
@@ -375,12 +411,15 @@ async function getInvoice(clinicId, actorUserId, invoiceId) {
       `SELECT * FROM clinic_payments WHERE invoice_id = $1 AND clinic_id=$2 ORDER BY created_at ASC`,
       [invoiceId,clinicId]
     );
-    return {
+    await auditBillingRead(client,clinicId,actorUserId,actor.role,[invoice.patient_id],'invoice_detail_read');
+    const result={
       ...invoiceView(invoice),
       lines: lines.map(lineView),
       payments: payments.map(paymentView),
     };
-  } finally {
+    await client.query('COMMIT');
+    return result;
+  } catch(err){await client.query('ROLLBACK');throw err;} finally {
     client.release();
   }
 }
@@ -399,16 +438,30 @@ async function listInvoices(clinicId, actorUserId, { status, limit = 50 } = {}) 
   }
   const safeLimit = Math.min(Math.max(Number(limit) || 50, 1), 200);
   params.push(safeLimit);
-  const { rows } = await db.query(
-    `SELECT i.*, p.patient_code, ${UNVERIFIED_CREDIT} AS has_unverified_credit, ${CROSS_SCOPE} AS has_cross_scope
-       FROM clinic_invoices i
-       JOIN clinic_patients p ON p.id = i.patient_id AND p.clinic_id=i.clinic_id
-      WHERE ${where}
-      ORDER BY i.created_at DESC
-      LIMIT $${params.length}`,
-    params
-  );
-  return rows.map(invoiceView);
+  const client=await db.connect();
+  try {
+    await client.query('BEGIN');
+    const actor=await requireMembership(clinicId,actorUserId,INVOICE_WRITE_ROLES,client);
+    const query=()=>client.query(
+      `SELECT i.*, p.patient_code, ${UNVERIFIED_CREDIT} AS has_unverified_credit, ${CROSS_SCOPE} AS has_cross_scope
+         FROM clinic_invoices i
+         JOIN clinic_patients p ON p.id = i.patient_id AND p.clinic_id=i.clinic_id
+        WHERE ${where}
+        ORDER BY i.created_at DESC,i.id DESC
+        LIMIT $${params.length}`,
+      params
+    );
+    const prior=(await query()).rows;
+    await lockDisclosurePatients(client,clinicId,prior.map(r=>r.patient_id));
+    const {rows}=await query();
+    const selected=prior.map(r=>r.id+':'+r.patient_id).sort().join(',');
+    if(rows.map(r=>r.id+':'+r.patient_id).sort().join(',')!==selected)
+      throw new ClinicError(409,'Invoice list changed; reload and retry');
+    const result=rows.map(invoiceView);
+    await auditBillingRead(client,clinicId,actorUserId,actor.role,rows.map(r=>r.patient_id),'invoice_list_read');
+    await client.query('COMMIT');
+    return result;
+  } catch(err){await client.query('ROLLBACK');throw err;} finally{client.release();}
 }
 
 async function addLine(clinicId, actorUserId, invoiceId, input) {
@@ -428,6 +481,7 @@ async function addLine(clinicId, actorUserId, invoiceId, input) {
   const client = await db.connect();
   try {
     await client.query('BEGIN');
+    await requireMembership(clinicId,actorUserId,INVOICE_WRITE_ROLES,client);
     const invoice = await loadInvoice(client, clinicId, invoiceId, true);
     requireSettledEvidence(invoice);
     if (invoice.status !== 'draft') {
@@ -460,6 +514,7 @@ async function removeLine(clinicId, actorUserId, invoiceId, lineId) {
   const client = await db.connect();
   try {
     await client.query('BEGIN');
+    await requireMembership(clinicId,actorUserId,INVOICE_WRITE_ROLES,client);
     const invoice = await loadInvoice(client, clinicId, invoiceId, true);
     requireSettledEvidence(invoice);
     if (invoice.status !== 'draft') {
@@ -500,6 +555,7 @@ async function setDiscount(clinicId, actorUserId, invoiceId, input) {
   const client = await db.connect();
   try {
     await client.query('BEGIN');
+    await requireMembership(clinicId,actorUserId,MONEY_ROLES,client);
     const invoice = await loadInvoice(client, clinicId, invoiceId, true);
     requireSettledEvidence(invoice);
     if (['paid', 'voided'].includes(invoice.status)) {
@@ -532,6 +588,7 @@ async function issueInvoice(clinicId, actorUserId, invoiceId) {
   const client = await db.connect();
   try {
     await client.query('BEGIN');
+    await requireMembership(clinicId,actorUserId,INVOICE_WRITE_ROLES,client);
     const invoice = await loadInvoice(client, clinicId, invoiceId, true);
     requireSettledEvidence(invoice);
     if (invoice.status !== 'draft') {
@@ -574,6 +631,7 @@ async function recordPayment(clinicId, actorUserId, invoiceId, input) {
   const client = await db.connect();
   try {
     await client.query('BEGIN');
+    await requireMembership(clinicId,actorUserId,MONEY_ROLES,client);
     const invoice = await loadInvoice(client, clinicId, invoiceId, true);
     requireSettledEvidence(invoice);
     if (!['issued', 'partially_paid'].includes(invoice.status)) {
@@ -620,6 +678,7 @@ async function voidPayment(clinicId, actorUserId, paymentId, input) {
   const client = await db.connect();
   try {
     await client.query('BEGIN');
+    await requireMembership(clinicId,actorUserId,MONEY_ROLES,client);
     const { rows: before } = await client.query(
       `SELECT invoice_id FROM clinic_payments WHERE id=$1 AND clinic_id=$2`, [paymentId,clinicId]);
     if (!before[0]) throw new ClinicError(404, 'Payment not found');
@@ -660,6 +719,7 @@ async function voidInvoice(clinicId, actorUserId, invoiceId, input) {
   const client = await db.connect();
   try {
     await client.query('BEGIN');
+    await requireMembership(clinicId,actorUserId,MONEY_ROLES,client);
     const invoice = await loadInvoice(client, clinicId, invoiceId, true);
     requireSettledEvidence(invoice);
     if (invoice.status === 'voided') {
@@ -700,6 +760,8 @@ async function reconciliation(clinicId, actorUserId, date) {
   let day = date;
   const client = await db.connect();
   try {
+    await client.query('BEGIN');
+    await requireMembership(clinicId,actorUserId,MONEY_ROLES,client);
     if (day) assertDateString(day, 'date');
     else day = await clinicLocalDate(client, clinicId);
     const { rows:bad }=await client.query(`SELECT i.id FROM clinic_invoices i WHERE i.clinic_id=$1 AND ${CROSS_SCOPE} LIMIT 1`,[clinicId]);
@@ -739,7 +801,7 @@ async function reconciliation(clinicId, actorUserId, date) {
     const { rows: unverifiedOutstanding }=await client.query(
       `SELECT i.currency,COUNT(*)::int AS count,COALESCE(SUM(i.total),0) AS recorded_total FROM clinic_invoices i
        WHERE i.clinic_id=$1 AND i.deleted_at IS NULL AND ${UNVERIFIED_CREDIT} GROUP BY i.currency ORDER BY i.currency`,[clinicId]);
-    return {
+    const result={
       date: day,
       unverifiedOutstanding: unverifiedOutstanding.map(row=>({currency:row.currency,count:row.count,recordedTotal:Number(row.recorded_total),balance:null,settlementVerified:false})),
 
@@ -770,7 +832,9 @@ async function reconciliation(clinicId, actorUserId, date) {
         balance: Number(row.balance),
       })),
     };
-  } finally {
+    await client.query('COMMIT');
+    return result;
+  } catch(err){await client.query('ROLLBACK');throw err;} finally {
     client.release();
   }
 }

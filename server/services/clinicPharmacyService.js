@@ -71,44 +71,52 @@ async function createMedication(clinicId, actorUserId, input) {
   const strength = input?.strength ? String(input.strength).trim() : null;
   // Catalog dedupe (review finding 20): the same name, strength, and
   // form twice fragments stock and FEFO, so refuse the second entry.
-  const { rows: existing } = await db.query(
-    `SELECT id FROM clinic_medications
-      WHERE clinic_id = $1 AND deleted_at IS NULL AND is_active = TRUE
-        AND lower(name) = lower($2)
-        AND lower(coalesce(strength, '')) = lower(coalesce($3, ''))
-        AND form = $4`,
-    [clinicId, name, strength, form]
-  );
-  if (existing[0]) {
-    throw new ClinicError(409, 'That medication already exists in the catalog');
-  }
-  const reorderThreshold = input?.reorderThreshold === undefined
-    ? 0 : Number(input.reorderThreshold);
-  if (!Number.isInteger(reorderThreshold) || reorderThreshold < 0) {
-    throw new ClinicError(400, 'reorderThreshold must be a whole number >= 0');
-  }
-  let rows;
+  const client=await db.connect();
   try {
-    ({ rows } = await db.query(
-      `INSERT INTO clinic_medications
-         (clinic_id, name, generic_name, strength, form, unit_label,
-          reorder_threshold, created_by_user_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-       RETURNING *`,
-      [clinicId, name,
-        input?.genericName ? String(input.genericName).trim() : null,
-        strength, form,
-        input?.unitLabel ? String(input.unitLabel).trim() : 'unit',
-        reorderThreshold, actorUserId]
-    ));
-  } catch (err) {
-    // The catalog unique index racing the dedupe check (finding 14).
-    if (err && err.code === '23505') {
+    await client.query('BEGIN');
+    await requireMembership(clinicId,actorUserId,PHARMACY_ROLES,client);
+    const { rows: existing } = await client.query(
+      `SELECT id FROM clinic_medications
+        WHERE clinic_id = $1 AND deleted_at IS NULL AND is_active = TRUE
+          AND lower(name) = lower($2)
+          AND lower(coalesce(strength, '')) = lower(coalesce($3, ''))
+          AND form = $4`,
+      [clinicId, name, strength, form]
+    );
+    if (existing[0]) {
       throw new ClinicError(409, 'That medication already exists in the catalog');
     }
-    throw err;
-  }
-  return medicationView(rows[0]);
+    const reorderThreshold = input?.reorderThreshold === undefined
+      ? 0 : Number(input.reorderThreshold);
+    if (!Number.isInteger(reorderThreshold) || reorderThreshold < 0) {
+      throw new ClinicError(400, 'reorderThreshold must be a whole number >= 0');
+    }
+    let rows;
+    try {
+      ({ rows } = await client.query(
+        `INSERT INTO clinic_medications
+           (clinic_id, name, generic_name, strength, form, unit_label,
+            reorder_threshold, created_by_user_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+         RETURNING *`,
+        [clinicId, name,
+          input?.genericName ? String(input.genericName).trim() : null,
+          strength, form,
+          input?.unitLabel ? String(input.unitLabel).trim() : 'unit',
+          reorderThreshold, actorUserId]
+      ));
+    } catch (err) {
+      // The catalog unique index racing the dedupe check (finding 14).
+      if (err && err.code === '23505') {
+        throw new ClinicError(409, 'That medication already exists in the catalog');
+      }
+      throw err;
+    }
+    const result=medicationView(rows[0]);
+    await client.query('COMMIT');
+    return result;
+  } catch(err){await client.query('ROLLBACK');throw err;}
+  finally{client.release();}
 }
 
 function medicationView(row) {
@@ -134,6 +142,8 @@ async function listMedications(clinicId, actorUserId) {
   await requireMembership(clinicId, actorUserId);
   const client = await db.connect();
   try {
+    await client.query('BEGIN');
+    await requireMembership(clinicId,actorUserId,undefined,client);
     const today = await clinicLocalDate(client, clinicId);
     const { rows } = await client.query(
       `SELECT m.*,
@@ -153,7 +163,7 @@ async function listMedications(clinicId, actorUserId) {
         ORDER BY m.name ASC`,
       [clinicId, today]
     );
-    return rows.map((row) => ({
+    const result=rows.map((row) => ({
       ...medicationView(row),
       usableStock: Number(row.usable_stock),
       expiredStock: Number(row.expired_stock),
@@ -161,7 +171,9 @@ async function listMedications(clinicId, actorUserId) {
         ? row.earliest_expiry.toISOString().slice(0, 10) : row.earliest_expiry,
       lowStock: Number(row.usable_stock) <= row.reorder_threshold,
     }));
-  } finally {
+    await client.query('COMMIT');
+    return result;
+  } catch(err){await client.query('ROLLBACK');throw err;} finally {
     client.release();
   }
 }
@@ -188,6 +200,7 @@ async function receiveStock(clinicId, actorUserId, medicationId, input) {
   const client = await db.connect();
   try {
     await client.query('BEGIN');
+    await requireMembership(clinicId,actorUserId,PHARMACY_ROLES,client);
     const { rows: meds } = await client.query(
       `SELECT id FROM clinic_medications
         WHERE id = $1 AND clinic_id = $2 AND deleted_at IS NULL AND is_active = TRUE`,
@@ -245,6 +258,8 @@ async function listLots(clinicId, actorUserId, medicationId) {
   await requireMembership(clinicId, actorUserId);
   const client = await db.connect();
   try {
+    await client.query('BEGIN');
+    await requireMembership(clinicId,actorUserId,undefined,client);
     const today = await clinicLocalDate(client, clinicId);
     const { rows } = await client.query(
       `SELECT * FROM clinic_stock_lots
@@ -252,8 +267,10 @@ async function listLots(clinicId, actorUserId, medicationId) {
         ORDER BY expires_on ASC NULLS LAST, created_at ASC`,
       [clinicId, medicationId]
     );
-    return rows.map((row) => lotView(row, today));
-  } finally {
+    const result=rows.map((row) => lotView(row, today));
+    await client.query('COMMIT');
+    return result;
+  } catch(err){await client.query('ROLLBACK');throw err;} finally {
     client.release();
   }
 }
@@ -275,6 +292,7 @@ async function adjustStock(clinicId, actorUserId, lotId, input) {
   const client = await db.connect();
   try {
     await client.query('BEGIN');
+    await requireMembership(clinicId,actorUserId,PHARMACY_ROLES,client);
     const { rows } = await client.query(
       `SELECT * FROM clinic_stock_lots
         WHERE id = $1 AND clinic_id = $2 AND deleted_at IS NULL
@@ -319,6 +337,8 @@ async function listExpiring(clinicId, actorUserId, withinDays = 30) {
   }
   const client = await db.connect();
   try {
+    await client.query('BEGIN');
+    await requireMembership(clinicId,actorUserId,undefined,client);
     const today = await clinicLocalDate(client, clinicId);
     const { rows } = await client.query(
       `SELECT l.*, m.name AS medication_name, m.strength, m.form, m.unit_label
@@ -330,14 +350,16 @@ async function listExpiring(clinicId, actorUserId, withinDays = 30) {
         ORDER BY l.expires_on ASC`,
       [clinicId, today, days]
     );
-    return rows.map((row) => ({
+    const result=rows.map((row) => ({
       ...lotView(row, today),
       medicationName: row.medication_name,
       strength: row.strength,
       form: row.form,
       unitLabel: row.unit_label,
     }));
-  } finally {
+    await client.query('COMMIT');
+    return result;
+  } catch(err){await client.query('ROLLBACK');throw err;} finally {
     client.release();
   }
 }
@@ -392,6 +414,7 @@ async function prescribe(clinicId, actorUserId, visitId, input) {
   const client=await db.connect();
   try {
     await client.query('BEGIN');
+    await requireMembership(clinicId,actorUserId,CLINICAL_WRITE_ROLES,client);
     const { rows: before }=await client.query(
       `SELECT patient_id FROM clinic_visits WHERE id=$1 AND clinic_id=$2 AND deleted_at IS NULL`,[visitId,clinicId]);
     if(!before[0])throw new ClinicError(404,'Visit not found');
@@ -455,6 +478,7 @@ async function cancelPrescription(clinicId, actorUserId, prescriptionId) {
   const client = await db.connect();
   try {
     await client.query('BEGIN');
+    await requireMembership(clinicId,actorUserId,RX_CANCEL_ROLES,client);
     const rx=await lockPrescription(client,clinicId,prescriptionId);
     if (!['pending', 'partially_dispensed'].includes(rx.status)) {
       throw new ClinicError(409, 'Prescription is no longer open');
@@ -483,14 +507,22 @@ async function readPrescriptions(clinicId,actorUserId,sql,values) {
   const client=await db.connect();
   try {
     await client.query('BEGIN');
-    const {rows:staff}=await client.query(
-      `SELECT role FROM clinic_staff WHERE clinic_id=$1 AND user_id=$2 AND is_active=TRUE FOR SHARE`,
-      [clinicId,actorUserId]);
-    if(!staff[0] || !RX_READ_ROLES.includes(staff[0].role)) throw new ClinicError(403,'Your clinic role cannot do this');
+    const actor=await requireMembership(clinicId,actorUserId,RX_READ_ROLES,client);
+    const prior=(await client.query(sql,values)).rows;
+    const ids=[...new Set(prior.map(r=>r.patient_id))].sort();
+    if(ids.length){
+      const {rows:patients}=await client.query(
+        `SELECT id FROM clinic_patients WHERE clinic_id=$1 AND id=ANY($2::uuid[])
+         AND deleted_at IS NULL AND merged_into_patient_id IS NULL ORDER BY id FOR SHARE`,
+        [clinicId,ids]);
+      if(patients.length!==ids.length)throw new ClinicError(409,'Prescription patient scope changed; reload and retry');
+    }
     const {rows}=await client.query(sql,values);
+    if(rows.map(r=>r.id+':'+r.patient_id).sort().join(',')!==prior.map(r=>r.id+':'+r.patient_id).sort().join(','))
+      throw new ClinicError(409,'Prescription list changed; reload and retry');
     for(const patientId of [...new Set(rows.map(r=>r.patient_id))].sort()) {
       await client.query(`INSERT INTO clinic_access_log(clinic_id,patient_id,actor_user_id,actor_role,action)
-        VALUES($1,$2,$3,$4,'prescription_read')`,[clinicId,patientId,actorUserId,staff[0].role]);
+        VALUES($1,$2,$3,$4,'prescription_read')`,[clinicId,patientId,actorUserId,actor.role]);
     }
     const result=rows.map(prescriptionView);
     await client.query('COMMIT');
@@ -522,6 +554,7 @@ async function dispense(clinicId, actorUserId, input) {
   const client = await db.connect();
   try {
     await client.query('BEGIN');
+    await requireMembership(clinicId,actorUserId,PHARMACY_ROLES,client);
     const today = await clinicLocalDate(client, clinicId);
     // Dispensing happens against a prescription only (second review
     // finding 15): the earlier direct path created stock-outs with
@@ -654,6 +687,7 @@ async function voidDispense(clinicId, actorUserId, dispenseId, input) {
   const client = await db.connect();
   try {
     await client.query('BEGIN');
+    await requireMembership(clinicId,actorUserId,PHARMACY_ROLES,client);
     const { rows: before }=await client.query(
       `SELECT patient_id,prescription_id FROM clinic_dispenses WHERE id=$1 AND clinic_id=$2`,[dispenseId,clinicId]);
     if(!before[0])throw new ClinicError(404,'Dispense not found');
@@ -782,15 +816,23 @@ async function setMedicationPrice(clinicId, actorUserId, medicationId, input) {
       throw new ClinicError(400, 'saleCurrency must be HTG or USD');
     }
   }
-  const { rows } = await db.query(
-    `UPDATE clinic_medications
-        SET sale_price = $1, sale_currency = $2, updated_at = NOW()
-      WHERE id = $3 AND clinic_id = $4 AND deleted_at IS NULL
-      RETURNING *`,
-    [salePrice, saleCurrency, medicationId, clinicId]
-  );
-  if (!rows[0]) throw new ClinicError(404, 'Medication not found');
-  return medicationView(rows[0]);
+  const client=await db.connect();
+  try {
+    await client.query('BEGIN');
+    await requireMembership(clinicId,actorUserId,PHARMACY_ROLES,client);
+    const { rows } = await client.query(
+      `UPDATE clinic_medications
+          SET sale_price = $1, sale_currency = $2, updated_at = NOW()
+        WHERE id = $3 AND clinic_id = $4 AND deleted_at IS NULL
+        RETURNING *`,
+      [salePrice, saleCurrency, medicationId, clinicId]
+    );
+    if (!rows[0]) throw new ClinicError(404, 'Medication not found');
+    const result=medicationView(rows[0]);
+    await client.query('COMMIT');
+    return result;
+  } catch(err){await client.query('ROLLBACK');throw err;}
+  finally{client.release();}
 }
 
 module.exports = {

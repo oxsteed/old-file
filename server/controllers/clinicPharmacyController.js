@@ -11,7 +11,8 @@ function handle(res, promise, status = 200) {
       if (err instanceof clinicService.ClinicError) {
         return res.status(err.status).json({ error: err.message });
       }
-      logger.error('Clinic pharmacy request failed', { error: err.message });
+      // Database/crypto errors may contain clinical or patient input.
+      logger.error('Clinic pharmacy request failed');
       return res.status(500).json({ error: 'Clinic pharmacy request failed' });
     });
 }
