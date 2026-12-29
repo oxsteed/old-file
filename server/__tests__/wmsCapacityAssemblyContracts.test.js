@@ -77,7 +77,7 @@ test('stock assignment requires every order line to name a variant and site evid
       quantity: '1', eligibleUnits: '5', policyVersion: 2, country: 'HT' }],
   };
   const assignment = assignOrderLines(input);
-  expect(assignment.status).toBe('ready_for_online_reservation');
+  expect(assignment).toMatchObject({ status: 'quantities_matched', canAllocate: false });
   expect(assignment.allocations).toHaveLength(2);
   expect(() => assignOrderLines({ ...input, allocations: input.allocations.slice(0, 1) }))
     .toThrow(expect.objectContaining({ code: 'wms_assignment_incomplete' }));
@@ -85,13 +85,33 @@ test('stock assignment requires every order line to name a variant and site evid
     .toThrow(expect.objectContaining({ code: 'wms_stock_evidence' }));
 });
 
-test('assisted Station lookup needs a current online-bound recipient session', () => {
+test('a site and variant have one pool of eligible units across all lines', () => {
+  const custodyId = 'abcdefab-1234-4123-8123-123456789abc';
+  const lines = ['11','12'].map(lineId => ({ lineId, variantId: U(5), quantity: '2' }));
+  const allocations = lines.map(line => ({ ...line, custodyId, warehouseId: 1,
+    policyVersion: 3, country: 'HT', eligibleUnits: '4' }));
+  const plan = parts => assignOrderLines({ orderId: '81', sellerBusinessId: 2, businessCountry: 'HT',
+    lines, allocations: parts });
+  expect(plan(allocations).allocations).toHaveLength(2);
+  const second = patch => [allocations[0], { ...allocations[1], ...patch }];
+  for (const parts of [
+    allocations.map(item => ({ ...item, eligibleUnits: '3' })),
+    second({ eligibleUnits: '5' }), second({ policyVersion: 4 }), second({ warehouseId: 2 }),
+    second({ lineId: '11', custodyId: custodyId.toUpperCase() }),
+    [...allocations, { ...allocations[1], lineId: '13' }], [...allocations, null],
+    second({ quantity: '0' }), second({ quantity: 2 }), second({ quantity: '9223372036854775808' }),
+  ]) expect(() => plan(parts)).toThrow(expect.objectContaining({ code: expect.stringMatching(/^wms_/) }));
+});
+
+test('an unverified session cannot issue a pickup code or release a parcel', () => {
   const input = { shipmentId: U(30), stationId: U(31), status: 'at_dest_station', destStationId: U(31),
     pendingHandoff: false, proof: { kind: 'recipient_session', sessionId: U(32), verifiedAt: '2027-01-03T10:00:00.000Z' },
     now: '2027-01-03T10:05:00.000Z' };
   const result = assistedStationPreflight(input);
   expect(result).toMatchObject({ mode: 'assisted_station', onlineRecheckRequired: true, offlineRelease: false });
-  expect(result.canRequestPickupCode).toBe(true);
+  expect(result).toMatchObject({ assistedSessionVerified: false, canRequestPickupCode: false, canReleasePickup: false });
+  expect(() => assistedStationPreflight({ ...input, pendingHandoff: null }))
+    .toThrow(expect.objectContaining({ code: 'wms_handoff_pending' }));
   expect(() => assistedStationPreflight({ ...input, status: 'in_transit' }))
     .toThrow(expect.objectContaining({ code: 'wms_station_scope' }));
   expect(() => assistedStationPreflight({ ...input, proof: { ...input.proof, verifiedAt: '2027-01-03T10:06:00.000Z' } }))
@@ -103,9 +123,11 @@ test('settlement evidence calculates seller net and stays open on any mismatch',
     settlementStatus: 'posted', grossMinor: '10000', taxMinor: '1000', platformFeeMinor: '500',
     transportFeeMinor: '250', storageFeeMinor: '0', refundMinor: '750', expectedSellerNetMinor: '7500',
     postedSellerNetMinor: '7500' };
-  expect(reconcileMerchantSettlement(input)).toMatchObject({ reconciled: true, calculatedSellerNetMinor: '7500', evidenceOnly: true });
+  expect(reconcileMerchantSettlement(input)).toMatchObject({ amountsMatch: true, calculatedSellerNetMinor: '7500',
+    evidenceOnly: true, reconciled: false, canPostSettlement: false });
   const pending = reconcileMerchantSettlement({ ...input, fulfillmentStatus: 'packed', postedSellerNetMinor: '7000' });
   expect(pending.reconciled).toBe(false);
+  expect(pending.amountsMatch).toBe(false);
   expect(pending.issues).toEqual(['fulfillment_unconfirmed', 'posted_net_mismatch']);
   expect(() => reconcileMerchantSettlement({ ...input, currency: 'HTG' }))
     .toThrow(expect.objectContaining({ code: 'checkout_currency_unsupported' }));

@@ -17,6 +17,8 @@ const SALE = `
         SELECT 1 FROM marketplace_manual_payments m WHERE m.order_id = o.id
       )) AS other_payment,
     EXISTS (SELECT 1 FROM marketplace_credit_allocations a WHERE a.order_id = o.id) AS has_credit,
+    EXISTS (SELECT 1 FROM order_return_requests r WHERE r.order_id = o.id
+      AND r.status NOT IN ('declined','cancelled')) AS has_returns,
     EXISTS (SELECT 1 FROM marketplace_transaction_refunds r
       WHERE r.order_id = o.id OR r.transaction_id IN (
         SELECT id FROM marketplace_transactions WHERE order_id = o.id
@@ -31,10 +33,28 @@ const SALE = `
                     WHERE other.order_id = o.id AND other.id <> s.id)`;
 
 const CHARGES = `
-  SELECT status, currency, amount_cents, refunded_amount_cents,
+  SELECT t.status, t.currency, t.amount_cents, t.refunded_amount_cents,
     completed_at IS NOT NULL AS completed,
-    payment_intent_id ~ '^pi_[A-Za-z0-9]+$' AS card_reference
-  FROM marketplace_transactions WHERE order_id = $1 LIMIT 2`;
+    payment_intent_id ~ '^pi_[A-Za-z0-9]+$' AS card_reference,
+    (coalesce(t.metadata ? 'externalDisputeIds', false) OR EXISTS (
+      SELECT 1 FROM stripe_chargebacks cb WHERE cb.stripe_payment_intent_id=t.payment_intent_id
+    )) AS dispute_flag,
+    r.settled, r.pending, r.invalid, r.duplicate
+  FROM marketplace_transactions t
+  CROSS JOIN LATERAL (
+    SELECT coalesce(sum(amount_cents) FILTER (WHERE status='succeeded'),0)::text AS settled,
+      count(*) FILTER (WHERE status='pending') > 0 AS pending,
+      count(*) <> count(DISTINCT idempotency_key)
+        OR count(provider_refund_id) <> count(DISTINCT provider_refund_id) AS duplicate,
+      count(*) FILTER (WHERE order_id <> t.order_id OR transaction_id <> t.id
+        OR payment_intent_id <> t.payment_intent_id OR amount_cents <= 0
+        OR nullif(trim(idempotency_key),'') IS NULL
+        OR (status='succeeded' AND (settled_at IS NULL OR nullif(trim(provider_refund_id),'') IS NULL))
+      ) > 0 AS invalid
+    FROM marketplace_transaction_refunds
+    WHERE order_id=t.order_id OR transaction_id=t.id
+  ) r
+  WHERE t.order_id = $1 LIMIT 2`;
 
 const LINES = `
   WITH ordered AS (
@@ -45,19 +65,31 @@ const LINES = `
   ), committed AS (
     SELECT product_id, quantity, status, catalog_stock_applied_at
       FROM marketplace_stock_reservations WHERE order_id = $1
-  ), deductions AS (
-    SELECT v.product_id, sum(-h.quantity_change::bigint) AS sold,
-      bool_and(h.change_type = 'sale' AND h.quantity_change < 0) AS sales_only
+  ), variant_changes AS (
+    SELECT v.product_id, h.variant_id,
+      sum(-h.quantity_change::bigint) FILTER (WHERE h.change_type='sale') AS sold,
+      sum(h.quantity_change::bigint) FILTER (WHERE h.change_type='return') AS returned,
+      bool_and((h.change_type='sale' AND h.quantity_change<0)
+        OR (h.change_type='return' AND h.quantity_change>0)) AS valid
     FROM business_product_stock_history h
-    JOIN business_product_variants v ON v.id = h.variant_id
+    LEFT JOIN business_product_variants v ON v.id = h.variant_id
     WHERE h.reference_type = 'marketplace_order' AND h.reference_id = $1::bigint::text
-    GROUP BY v.product_id
+    GROUP BY v.product_id, h.variant_id
+  ), deductions AS (
+    SELECT product_id, sum(sold) AS sold,
+      bool_and(valid AND returned IS NULL) AS sales_only,
+      bool_and(valid AND sold IS NOT NULL AND returned IS NOT NULL AND sold=returned) AS restored
+    FROM variant_changes GROUP BY product_id
   )
   SELECT sum(o.total)::text AS subtotal, count(*)::int AS products,
     bool_and(o.linked IS TRUE AND p.id IS NOT NULL AND mp.is_digital IS FALSE
-      AND mp.currency IS NOT DISTINCT FROM 'USD' AND r.status IS NOT DISTINCT FROM 'committed'
-      AND r.catalog_stock_applied_at IS NOT NULL AND r.quantity = o.quantity
-      AND d.sales_only IS TRUE AND d.sold = o.quantity) AS accounted
+      AND mp.currency IS NOT DISTINCT FROM 'USD' AND r.quantity = o.quantity
+      AND CASE $4::text
+        WHEN 'cancelled' THEN r.status='released' AND r.catalog_stock_applied_at IS NULL AND d.product_id IS NULL
+        WHEN 'refunded' THEN r.status='restocked' AND r.catalog_stock_applied_at IS NOT NULL
+          AND d.restored AND d.sold=o.quantity
+        ELSE r.status='committed' AND r.catalog_stock_applied_at IS NOT NULL AND d.sales_only AND d.sold=o.quantity
+      END IS TRUE AND r.product_id IS NOT NULL) AS accounted
   FROM ordered o FULL JOIN committed r ON r.product_id = o.product_id
   LEFT JOIN marketplace_products mp ON mp.id = o.product_id AND mp.source = 'business'
     AND mp.source_business_id = $3
@@ -66,15 +98,53 @@ const LINES = `
   FULL JOIN deductions d ON d.product_id = p.id`;
 
 function minor(value) {
-  if (typeof value === 'string' && /^(0|[1-9]\d{0,18})$/.test(value)) return BigInt(value);
+  if (typeof value === 'string' && /^(0|[1-9]\d{0,18})$/.test(value)
+      && BigInt(value) <= 9223372036854775807n) return BigInt(value);
   if (Number.isSafeInteger(value) && value >= 0) return BigInt(value);
   fail('invalid_order_amount', 409);
+}
+
+// A completed local card row is evidence of a recorded charge only. External
+// refunds can raise the cumulative counter without a matching refund row.
+function reviewCard(charges, orderStatus, total, issues) {
+  if (charges.length !== 1) {
+    issues.push('charge_unconfirmed');
+    return 'ambiguous_or_missing';
+  }
+  const [tx] = charges;
+  assertUsdCheckoutCurrency(tx.currency);
+  const amount = minor(tx.amount_cents);
+  const refunded = minor(tx.refunded_amount_cents);
+  if (tx.pending) issues.push('refund_pending');
+  if (tx.dispute_flag) issues.push('dispute_review');
+  if (tx.invalid || tx.duplicate || minor(tx.settled) !== refunded || refunded > amount) {
+    issues.push('refund_mismatch');
+  }
+  if (!tx.card_reference || amount !== total || amount === 0n) {
+    issues.push('charge_unconfirmed');
+    return 'unconfirmed';
+  }
+  if (orderStatus === 'cancelled' && tx.status === 'canceled' && !tx.completed && !refunded) {
+    return 'cancelled';
+  }
+  if (orderStatus === 'cancelled') issues.push('cancel_payment_conflict');
+  if (tx.completed && tx.status === 'refunded' && refunded === amount) {
+    if (orderStatus !== 'refunded') issues.push('refund_state_mismatch');
+    return 'fully_refunded';
+  }
+  if (orderStatus === 'refunded') issues.push('refund_state_mismatch');
+  if (!tx.completed || tx.status !== 'succeeded' || refunded >= amount) {
+    issues.push('charge_unconfirmed');
+    return 'unconfirmed';
+  }
+  if (refunded) return 'partially_refunded';
+  return 'succeeded';
 }
 
 async function inspect(pool, actor, orderId) {
   if (typeof orderId !== 'string' || !/^[1-9]\d{0,18}$/.test(orderId)
       || BigInt(orderId) > 9223372036854775807n) fail();
-  if (!Number.isSafeInteger(actor.businessId) || actor.businessId < 1 || actor.businessId > 2147483647
+  if (!Number.isSafeInteger(actor?.businessId) || actor.businessId < 1 || actor.businessId > 2147483647
       || typeof actor.country !== 'string' || !/^[A-Z]{2}$/.test(actor.country)) fail('scope', 404);
   const scope = [orderId, actor.businessId, uuid(actor.userId), actor.country];
   return withTransaction(pool, async db => {
@@ -85,8 +155,9 @@ async function inspect(pool, actor, orderId) {
     const issues = [];
     assertUsdCheckoutCurrency(o.currency_code);
     assertUsdCheckoutCurrency(o.child_currency);
-    if (o.status !== 'paid' || o.child_status !== o.status) issues.push('order_not_paid');
+    if (!['paid','processing','completed'].includes(o.status) || o.child_status !== o.status) issues.push('order_not_paid');
     if (o.has_refunds !== false) issues.push('refund_review');
+    if (o.has_returns !== false) issues.push('return_review');
     const total = minor(o.total_cents);
     const subtotal = minor(o.subtotal_cents);
     if (total === 0n || subtotal + minor(o.tax_cents) + minor(o.shipping_cents)
@@ -94,6 +165,7 @@ async function inspect(pool, actor, orderId) {
 
     // Never treat a manual confirmation, a wallet hold or a zero-value
     // transaction marker as a captured card. Leave these to their own rails.
+    let cardState = 'other_tender';
     if (o.other_payment !== false || o.has_credit !== false
         || minor(o.credit_paid_minor ?? 0) || minor(o.bonus_paid_minor ?? 0)) {
       issues.push('separate_tender_review');
@@ -105,20 +177,17 @@ async function inspect(pool, actor, orderId) {
           || child.id !== o.child_id || fields.some(field => minor(child[field]) !== minor(o[field]))
           || minor(child.bonus_paid_minor) || minor(child.credit_paid_minor)) issues.push('allocation_mismatch');
       const { rows: charges } = await db.query(CHARGES, [orderId]);
-      const tx = charges[0];
-      if (charges.length !== 1 || tx.status !== 'succeeded' || tx.completed !== true
-          || tx.card_reference !== true || minor(tx.amount_cents) !== total
-          || minor(tx.refunded_amount_cents) !== 0n) issues.push('charge_unconfirmed');
-      if (tx) assertUsdCheckoutCurrency(tx.currency);
+      cardState = reviewCard(charges, o.status, total, issues);
     }
-    const { rows: [lines] } = await db.query(LINES, [orderId, o.child_id, actor.businessId]);
+    const { rows: [lines] } = await db.query(LINES, [orderId, o.child_id, actor.businessId, o.status]);
     if (!lines?.products || lines.accounted !== true || minor(lines.subtotal) !== subtotal) {
       issues.push('catalog_deduction_mismatch');
     }
 
     // Neither a product-level reservation nor a stock-history deduction
     // binds the customer's selected variant to a facility or payout.
-    return { issues, unverified: ['variant_and_site_assignment', 'station_collection', 'merchant_settlement'] };
+    return { issues, cardState, orderStatus: o.status,
+      unverified: ['variant_and_site_assignment', 'station_collection', 'merchant_settlement'] };
   }, 'merchant_order_review');
 }
 

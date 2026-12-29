@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Synthetic, source-only evidence checks. No DATABASE_URL, migration runner,
-# provider, payment, parcel or warehouse write is used.
+# Separate socket-only databases for the marketplace and downstream cases.
+# Only synthetic WMS fixtures and static sale and parcel views are used.
 set -euo pipefail
-cd "$(dirname "$0")/.."
-node --test scripts/wmsOrderStationReconciliation.test.cjs
+cd "$(dirname "$0")/../.."
+bash scripts/test-wms-foundation.sh --merchant
+bash scripts/test-wms-foundation.sh --downstream

@@ -1,144 +1,21 @@
 'use strict';
 
-// Source-only, read-only evidence for the missing marketplace -> WMS ->
-// Station -> merchant settlement handoff. The canonical schemas currently
-// have no foreign key from marketplace_orders to wms_out_orders or
-// logistics_shipments, so this module never guesses a relationship from an
-// order number, amount, customer or timestamp. Callers must provide explicit
-// link evidence; absent links remain blockers.
-const AppError = require('../../utils/appError');
+// Separate read models. No caller-supplied payment, package, session or
+// payout can establish a link across these three different authorities.
+const { shape, uuid, fail } = require('../../services/warehouseCustodyInput');
+const merchant = require('./merchantOrderReview');
+const { inspectStationParcel } = require('./stationParcelEvidence');
 
-const UUID = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
-const ORDER_ID = /^[1-9]\d{0,18}$/;
-const NON_NEGATIVE = /^(0|[1-9]\d{0,18})$/;
-
-function fail(code, status = 400) {
-  throw new AppError('Order handoff evidence refused', status, `wms_${code}`);
-}
-function orderId(value) {
-  if (typeof value !== 'string' || !ORDER_ID.test(value)) fail('order_id');
-  return value;
-}
-function uuid(value, code = 'id') {
-  if (typeof value !== 'string' || !UUID.test(value)) fail(code);
-  return value.toLowerCase();
-}
-function minor(value, code = 'amount') {
-  if (typeof value !== 'string' || !NON_NEGATIVE.test(value)) fail(code);
-  return BigInt(value);
-}
-function exactObject(value, fields, code = 'request') {
-  if (!value || typeof value !== 'object' || Array.isArray(value)
-      || Object.keys(value).length !== fields.length
-      || !fields.every((field) => Object.hasOwn(value, field))) fail(code);
-}
-function issue(issues, code) {
-  if (!issues.includes(code)) issues.push(code);
-}
-
-function reviewOrderStationHandoff(input) {
-  exactObject(input, ['order', 'transactions', 'allocations', 'shipment', 'custodyEvents', 'settlement']);
-  const { order, transactions, allocations, shipment, custodyEvents, settlement } = input;
-  exactObject(order, ['id', 'status', 'totalMinor', 'currency']);
-  const id = orderId(order.id);
-  const total = minor(order.totalMinor, 'order_amount');
-  const currency = typeof order.currency === 'string' ? order.currency.toUpperCase() : '';
-  const issues = [];
-  if (currency !== 'USD') issue(issues, 'unsupported_or_missing_order_currency');
-  if (!['paid', 'processing', 'completed'].includes(order.status)) issue(issues, 'order_not_paid');
-
-  if (!Array.isArray(transactions) || transactions.length !== 1) {
-    issue(issues, 'charge_ambiguous_or_missing');
-  } else {
-    exactObject(transactions[0], ['orderId', 'status', 'amountMinor', 'currency', 'completed'], 'transaction');
-    const tx = transactions[0];
-    if (String(tx.orderId) !== id) issue(issues, 'charge_order_link_missing');
-    if (tx.status !== 'succeeded' || tx.completed !== true) issue(issues, 'charge_not_captured');
-    if (minor(tx.amountMinor) !== total) issue(issues, 'charge_amount_mismatch');
-    if (String(tx.currency || '').toUpperCase() !== currency) issue(issues, 'charge_currency_mismatch');
-  }
-
-  if (!Array.isArray(allocations) || allocations.length === 0) {
-    issue(issues, 'wms_allocation_missing');
-  } else {
-    const seenWmsLines = new Set();
-    for (const allocation of allocations) {
-      exactObject(allocation,
-        ['orderId', 'lineId', 'wmsOrderId', 'wmsLineId', 'custodyId', 'quantity', 'sellerBusinessId'],
-        'allocation');
-      if (String(allocation.orderId) !== id) issue(issues, 'wms_order_link_mismatch');
-      uuid(allocation.wmsOrderId, 'wms_order_id');
-      uuid(allocation.wmsLineId, 'wms_line_id');
-      uuid(allocation.custodyId, 'custody_id');
-      const allocationKey = `${allocation.wmsOrderId}:${allocation.wmsLineId}`;
-      if (seenWmsLines.has(allocationKey)) issue(issues, 'duplicate_wms_allocation');
-      seenWmsLines.add(allocationKey);
-      minor(String(allocation.quantity), 'allocation_quantity');
-      if (!Number.isSafeInteger(allocation.sellerBusinessId) || allocation.sellerBusinessId < 1) {
-        issue(issues, 'seller_scope_missing');
-      }
-    }
-  }
-
-  // logistics_shipments is a separate parcel network table. It has no
-  // marketplace order reference in the canonical migration, so only an
-  // explicit, reviewed link can satisfy this check.
-  if (!shipment) {
-    issue(issues, 'parcel_link_missing');
-  } else {
-    exactObject(shipment,
-      ['orderId', 'shipmentId', 'wmsOrderId', 'destStationId', 'status', 'pickupProof'],
-      'shipment');
-    if (String(shipment.orderId) !== id) issue(issues, 'parcel_order_link_mismatch');
-    uuid(shipment.shipmentId, 'shipment_id');
-    uuid(shipment.wmsOrderId, 'parcel_wms_link');
-    uuid(shipment.destStationId, 'destination_station_id');
-    if (shipment.status !== 'at_dest_station') issue(issues, 'parcel_not_at_station');
-    if (allocations.length && !allocations.some((allocation) =>
-      String(allocation.wmsOrderId).toLowerCase() === shipment.wmsOrderId.toLowerCase())) {
-      issue(issues, 'parcel_wms_link_mismatch');
-    }
-    if (!shipment.pickupProof) issue(issues, 'pickup_proof_missing');
-    else {
-      exactObject(shipment.pickupProof, ['sessionId', 'verifiedAt', 'online'], 'pickup_proof');
-      uuid(shipment.pickupProof.sessionId, 'pickup_session_id');
-      if (typeof shipment.pickupProof.verifiedAt !== 'string'
-          || !Number.isFinite(Date.parse(shipment.pickupProof.verifiedAt))) issue(issues, 'pickup_proof_invalid');
-      if (shipment.pickupProof.online !== true) issue(issues, 'offline_release_forbidden');
-    }
-  }
-  if (!Array.isArray(custodyEvents) || custodyEvents.length === 0) issue(issues, 'custody_proof_missing');
-
-  if (!settlement) {
-    issue(issues, 'merchant_settlement_missing');
-  } else {
-    exactObject(settlement,
-      ['orderId', 'sellerBusinessId', 'currency', 'grossMinor', 'taxMinor', 'platformFeeMinor',
-        'transportFeeMinor', 'storageFeeMinor', 'refundMinor', 'postedNetMinor', 'status', 'idempotencyKey'],
-      'settlement');
-    if (String(settlement.orderId) !== id) issue(issues, 'settlement_order_link_mismatch');
-    if (typeof settlement.sellerBusinessId !== 'number' || settlement.sellerBusinessId < 1) issue(issues, 'seller_scope_missing');
-    if (String(settlement.currency || '').toUpperCase() !== currency) issue(issues, 'settlement_currency_mismatch');
-    const amounts = ['grossMinor', 'taxMinor', 'platformFeeMinor', 'transportFeeMinor', 'storageFeeMinor', 'refundMinor']
-      .map((field) => [field, minor(settlement[field], `settlement_${field}`)]);
-    const byName = Object.fromEntries(amounts);
-    const deductions = byName.taxMinor + byName.platformFeeMinor + byName.transportFeeMinor
-      + byName.storageFeeMinor + byName.refundMinor;
-    if (deductions > byName.grossMinor) issue(issues, 'settlement_deductions_exceed_gross');
-    const expected = byName.grossMinor - deductions;
-    if (minor(settlement.postedNetMinor, 'settlement_posted_net') !== expected) issue(issues, 'settlement_net_mismatch');
-    if (settlement.status !== 'posted') issue(issues, 'settlement_unposted');
-    if (typeof settlement.idempotencyKey !== 'string' || settlement.idempotencyKey.length < 8) issue(issues, 'settlement_idempotency_missing');
-  }
-
+async function reviewOrderStationHandoff(pool, actor, selection) {
+  shape(selection, ['orderId']);
+  const sale = await merchant.inspect(pool, actor, selection.orderId);
   return Object.freeze({
-    orderId: id,
-    currency,
-    reconciled: issues.length === 0,
-    issues: Object.freeze(issues),
-    // Even a clean evidence fixture is advisory until durable FKs, custody
-    // events and settlement posting semantics are reviewed and activated.
+    orderStatus: sale.orderStatus,
+    cardState: sale.cardState,
+    issues: Object.freeze(sale.issues),
+    unverified: Object.freeze([...sale.unverified, 'package_to_parcel', 'assisted_recipient_session']),
     evidenceOnly: true,
+    reconciled: false,
     canAllocate: false,
     canShip: false,
     canReleasePickup: false,
@@ -146,4 +23,67 @@ function reviewOrderStationHandoff(input) {
   });
 }
 
-module.exports = { reviewOrderStationHandoff };
+// Compare demand per line, even when one line spans several receipt lots.
+// In outbound.sql an unreserve accompanies BOTH shipment and cancellation.
+// Match that event and its command to the reserve before counting a release.
+const OUTBOUND = `
+  WITH scoped AS (
+    SELECT o.id, o.custody_id, o.state, o.line_count, o.package_code, o.stage_bin, o.wave_id,
+      step.command_id AS terminal
+    FROM wms_portal_scopes p
+    JOIN wms_clients c ON c.id=p.client_id AND c.tenant_id=p.tenant_id
+    JOIN wms_out_status o ON o.custody_id=p.id
+    LEFT JOIN wms_out_steps step ON step.order_id=o.id AND step.custody_id=p.id AND step.phase=o.state
+    WHERE p.owner_id=$1 AND p.country=$2 AND c.business_id=$3
+      AND p.tenant_id=$4 AND p.id=$5 AND p.warehouse_id=$6 AND o.id=$7
+  ), lines AS (
+    SELECT o.id, l.id AS line_id, l.units,
+      count(t.id) AS tasks, coalesce(sum(r.reserve_delta),0) AS allocated,
+      coalesce(sum(-u.reserve_delta),0) AS released, coalesce(sum(s.ship_units),0) AS shipped,
+      bool_and(t.id IS NULL OR (
+        r.id IS NOT NULL AND r.reserve_delta>0 AND r.command_id=o.wave_id
+        AND CASE WHEN o.state IN ('shipped','cancelled')
+          THEN u.id IS NOT NULL AND u.reservation_id=t.id AND u.reserve_delta=-r.reserve_delta
+            AND u.command_id=o.terminal
+          ELSE u.id IS NULL END
+        AND CASE WHEN o.state='shipped'
+          THEN s.id IS NOT NULL AND s.ship_units=r.reserve_delta AND s.command_id=o.terminal
+          ELSE s.id IS NULL END
+      ) IS TRUE) AS balanced
+    FROM scoped o
+    JOIN wms_out_lines l ON l.order_id=o.id AND l.custody_id=o.custody_id
+    LEFT JOIN wms_pick_tasks t ON t.order_id=o.id AND t.order_line=l.id AND t.custody_id=o.custody_id
+    LEFT JOIN wms_movements r ON r.id=t.id AND r.task_id=t.id AND r.custody_id=o.custody_id AND r.kind='reserve'
+    LEFT JOIN wms_movements u ON u.task_id=t.id AND u.custody_id=o.custody_id AND u.kind='unreserve'
+    LEFT JOIN wms_movements s ON s.task_id=t.id AND s.custody_id=o.custody_id AND s.kind='ship'
+    GROUP BY o.id,l.id
+  )
+  SELECT o.state, o.line_count, count(l.line_id)::int AS observed,
+    o.package_code IS NOT NULL AND o.stage_bin IS NOT NULL AS staged_package,
+    bool_and(l.balanced AND CASE WHEN o.wave_id IS NULL THEN l.tasks=0 AND o.state IN ('new','cancelled')
+      ELSE l.allocated=l.units END) AS balanced,
+    sum(l.units)::text AS ordered, sum(l.allocated)::text AS allocated,
+    sum(l.released)::text AS released, sum(l.shipped)::text AS shipped
+  FROM scoped o LEFT JOIN lines l ON l.id=o.id
+  GROUP BY o.id,o.state,o.line_count,o.package_code,o.stage_bin`;
+
+async function inspectOutbound(db, actor, selection) {
+  shape(selection, ['tenantId', 'custodyId', 'warehouseId', 'outboundId']);
+  const { tenantId, custodyId, warehouseId, outboundId } = selection;
+  if (![actor?.businessId, warehouseId].every(n => Number.isSafeInteger(n) && n>0 && n<=2147483647)
+      || typeof actor.country !== 'string' || !/^[A-Z]{2}$/.test(actor.country)) fail('scope', 404);
+  const { rows } = await db.query(OUTBOUND, [uuid(actor.userId), actor.country, actor.businessId,
+    uuid(tenantId), uuid(custodyId), warehouseId, uuid(outboundId)]);
+  if (rows.length !== 1) fail('scope', 404);
+  const [o] = rows;
+  const issues = [];
+  if (o.balanced !== true || o.observed !== o.line_count) issues.push('movement_mismatch');
+  if (o.state === 'shipped' && (!o.staged_package || o.shipped !== o.ordered)) issues.push('shipment_mismatch');
+  if (o.state !== 'shipped') issues.push(o.state === 'cancelled' ? 'outbound_cancelled' : 'shipment_incomplete');
+  return Object.freeze({
+    state: o.state, ordered: o.ordered, allocated: o.allocated, released: o.released, shipped: o.shipped,
+    issues: Object.freeze(issues), evidenceOnly: true, marketplaceLinkVerified: false, parcelLinkVerified: false,
+  });
+}
+
+module.exports = { reviewOrderStationHandoff, inspectOutbound, inspectStationParcel };
