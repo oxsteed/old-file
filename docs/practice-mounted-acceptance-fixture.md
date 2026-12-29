@@ -304,3 +304,28 @@ error, callback and transaction behavior; no seed retries or bypasses.
 Local positive/negative and original-result/error assertions passed, as did
 plain invocation refusal. Hosted retry is required for a precise causal
 fix; no native world proof, browser or activation is claimed yet.
+
+### Native seed: administrative Credit issuance guard
+
+Run 52523356463 / job 162498117438 identified world A's SQLSTATE 23514
+as `validate_oxsteed_credit_issuance_actor_evidence` on INSERT INTO
+`oxsteed_credit_transactions`. Migration 487 correctly requires an
+identified administrator, admin actor type and actual reason for every
+load/adjustment. The optional source seed tried to mint $50 with system
+actor and no administrator. This conflicts with approved D-2483 (no admin,
+super-admin, employee or support-agent practice personas). Neither D-2483
+nor D-2484/D-2490 requires a pre-funded Credit wallet; the scoped internal
+simulated checkout is a different path. Remove only this optional
+administrative grant. New/reset practice worlds intentionally start
+unfunded; any future separate practice-only Credit balance simulation needs
+an independently approved and audited design, not an invented admin,
+fabricated issuance evidence, treasury mutation or relaxed financial fence.
+No real or simulated issuance occurs during provisioning. Existing payment
+simulation, persona set, seed version record, provider guards, money/ledger
+triggers and world isolation remain unchanged.
+
+The focused in-memory SQL regression applied the exact migration 487 trigger,
+reproduced 23514 for the original system adjustment and verified zero ledger
+rows; the actual customer-only seed then completed once, replayed idempotently,
+and left the ledger untouched. PASS. Full native PG16 retry and mounted
+acceptance remain required.

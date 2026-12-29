@@ -213,22 +213,11 @@ async function seedPracticeWorld(client, worldId, identities) {
     await client.query('UPDATE jobs SET bid_count = 1 WHERE id = $1', [jobRows[0].id]);
   }
 
-  if (customer) {
-    // Use the normal append-only double-entry ledger path. This is a
-    // synthetic $50 practice grant, posted only to this isolated database.
-    await require('../services/oxsteedCreditService').adjustCustomerCreditInTransaction(client, {
-      customerId: customer.userId,
-      amountCents: 5000,
-      currencyCode: 'USD',
-      direction: 'credit',
-      idempotencyKey: `practice-world-seed:${worldId}:credit-v${WORLD_SEED_VERSION}`,
-      actorType: 'system',
-      reason: 'Synthetic practice balance for the private practice world.',
-      referenceType: 'practice_world_seed',
-      referenceId: `${worldId}:v${WORLD_SEED_VERSION}`,
-      metadata: { practiceWorldId: worldId, seedVersion: WORLD_SEED_VERSION, synthetic: true },
-    });
-  }
+  // Credit issuance is deliberately not a practice provisioning side effect.
+  // Administrative loads/adjustments require an identified administrator and
+  // audited reason. Practice explicitly has no administrator personas; do
+  // not fabricate actor evidence, touch the shared treasury or mint a
+  // balance. The scoped simulated checkout is independent of Credit funding.
 
   const lender = byPersona.get('lender');
   if (lender) {
