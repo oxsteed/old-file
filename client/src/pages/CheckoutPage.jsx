@@ -229,6 +229,37 @@ function CardPaymentForm({ cartId, intent, disabled, onPaid, onPayingChange, onC
   );
 }
 
+function PracticeSimulationButton({ cartId, intent, disabled, onPaid }) {
+  const { t } = useTranslation();
+  const [paying, setPaying] = useState(false);
+  const [error, setError] = useState('');
+  const simulate = async () => {
+    if (disabled || paying) return;
+    setPaying(true);
+    setError('');
+    try {
+      const response = await api.post(`/carts/${cartId}/confirm`, {
+        paymentIntentId: intent.paymentIntentId,
+        orderId: intent.orderId,
+      });
+      onPaid(response.data);
+    } catch (requestError) {
+      setError(requestError?.response?.data?.message || requestError?.response?.data?.error || t('checkout.cardPayConfirmFailed'));
+    } finally {
+      setPaying(false);
+    }
+  };
+  return (
+    <div className="ox-checkout__card-element">
+      <p className="ox-checkout__muted">{t('checkout.practicePaymentNotice')}</p>
+      <button type="button" className="ox-checkout__pay-btn" disabled={disabled || paying} onClick={simulate} data-track="ui.137ad6cada.13">
+        {paying ? t('checkout.simulatingPracticePayment') : t('checkout.simulatePracticePayment')}
+      </button>
+      {error && <p className="ox-checkout__error" role="alert">{error}</p>}
+    </div>
+  );
+}
+
 export default function CheckoutPage() {
   const {cartId}=useParams();const {user}=useAuth();
   return (
@@ -429,6 +460,12 @@ function CheckoutPageContent() {
       }
       if (!created?.clientSecret || !created?.orderId || !created?.paymentIntentId) {
         throw new Error(t('checkout.cardPayIntentFailed'));
+      }
+      if (created.practiceSimulation) {
+        setSession((current) => (current.snapshotHash === snapshotHash
+          ? attachCheckoutIntent(current, created, null)
+          : current));
+        return;
       }
       const publishableKey = created.publishableKey || import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY;
       if (!publishableKey) {
@@ -852,13 +889,18 @@ function CheckoutPageContent() {
                       <span className="k">{totalsFinal ? t('checkout.totalDueToday') : t('checkout.subtotal')}</span>
                       <span className="v">{money(totalsFinal ? dueCents : subtotalCents)}</span>
                     </div>
-                    <p className="ox-checkout__secure">
-                      <span aria-hidden="true">🔒</span>
-                      {t('checkout.secureStripe')}
-                    </p>
-                    <ul className="ox-checkout__brands" aria-label={t('checkout.acceptedMethods')}>
-                      <li>VISA</li><li>MASTERCARD</li><li>AMEX</li><li>DISCOVER</li>
-                    </ul>
+                    {!intent?.practiceSimulation && (
+                      <>
+                        <p className="ox-checkout__secure">
+                          <span aria-hidden="true">🔒</span>
+                          {t('checkout.secureStripe')}
+                        </p>
+                        <ul className="ox-checkout__brands" aria-label={t('checkout.acceptedMethods')}>
+                          <li>VISA</li><li>MASTERCARD</li><li>AMEX</li><li>DISCOVER</li>
+                        </ul>
+                      </>
+                    )}
+
                     <p className="ox-checkout__muted">{t('checkout.cardPayBodyClear')}</p>
                     {session.intentError && <p className="ox-checkout__error" role="alert">{session.intentError}</p>}
 
@@ -874,25 +916,16 @@ function CheckoutPageContent() {
                         {primaryLabel}
                       </button>
                     )}
-                    {intent && session.stripePromise && !cardPaid && (
+                    {intent && (intent.practiceSimulation || session.stripePromise) && !cardPaid && (
                       <div>
                         <p className="ox-checkout__muted">
                           {t('checkout.cardPayIntentTotal', { total: money(dueCents) })}
                         </p>
-                        <Elements stripe={session.stripePromise} options={{
-                          clientSecret: intent.clientSecret,
-                          locale: ['en', 'es', 'fr', 'ar'].includes(i18n.language?.slice(0, 2)) ? i18n.language.slice(0, 2) : 'auto',
-                          appearance: {
-                            theme: document.documentElement.dataset.theme === 'dark' ? 'night' : 'stripe',
-                          },
-                        }}>
-                          <CardPaymentForm
+                        {intent.practiceSimulation ? (
+                          <PracticeSimulationButton
                             cartId={cartId}
                             intent={intent}
-                            disabled={!derived.canPay && !cardPaying && !cardConfirmed}
-                            onCardReadyChange={setCardReady}
-                            onPayingChange={(paying) => setSession((current) => ({ ...current, cardPaying: paying }))}
-                            onCardConfirmed={() => setSession((current) => ({ ...current, cardConfirmed: true }))}
+                            disabled={!derived.canPay}
                             onPaid={(data) => {
                               const paid = data?.data || data || {};
                               setSession((current) => ({
@@ -902,8 +935,34 @@ function CheckoutPageContent() {
                               }));
                             }}
                           />
-                        </Elements>
+                        ) : (
+                          <Elements stripe={session.stripePromise} options={{
+                                                    clientSecret: intent.clientSecret,
+                                                    locale: ['en', 'es', 'fr', 'ar'].includes(i18n.language?.slice(0, 2)) ? i18n.language.slice(0, 2) : 'auto',
+                                                    appearance: {
+                                                      theme: document.documentElement.dataset.theme === 'dark' ? 'night' : 'stripe',
+                                                    },
+                                                  }}>
+                                                    <CardPaymentForm
+                                                      cartId={cartId}
+                                                      intent={intent}
+                                                      disabled={!derived.canPay && !cardPaying && !cardConfirmed}
+                                                      onCardReadyChange={setCardReady}
+                                                      onPayingChange={(paying) => setSession((current) => ({ ...current, cardPaying: paying }))}
+                                                      onCardConfirmed={() => setSession((current) => ({ ...current, cardConfirmed: true }))}
+                                                      onPaid={(data) => {
+                                                        const paid = data?.data || data || {};
+                                                        setSession((current) => ({
+                                                          ...cancelCheckoutIntent({ ...current, cardConfirmed: false }),
+                                                          cardPaid: paid,
+                                                          phase: 'paid',
+                                                        }));
+                                                      }}
+                                                    />
+                                                  </Elements>
+                        )}
                         {!cardConfirmed && (
+                          !intent.practiceSimulation && (
                           <button
                             type="button"
                             onClick={async () => {
@@ -920,6 +979,7 @@ function CheckoutPageContent() {
                           >
                             {t('checkout.cardPayCancel')}
                           </button>
+                          )
                         )}
                       </div>
                     )}

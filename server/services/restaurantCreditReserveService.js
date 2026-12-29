@@ -39,7 +39,7 @@ function defaultGetStripe() {
   if (!process.env.STRIPE_SECRET_KEY) {
     throw new AppError('Stripe is not configured for credit reserve purchases', 503, 'credit_reserve_stripe_unavailable');
   }
-  return require('stripe')(process.env.STRIPE_SECRET_KEY);
+  return require('../practice/stripeClient.js').getStripeClient();
 }
 
 function fail(message, code, status = 400, details) {

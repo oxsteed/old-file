@@ -1,6 +1,7 @@
 'use strict';
 
 const pool = require('../db');
+const { isPracticeMode } = require('../practice/runtime');
 const crypto = require('crypto');
 const { AppError } = require('../middleware/errorHandler');
 const { withTransaction } = require('../utils/transaction');
@@ -28,6 +29,12 @@ const {
   isSecretConfigKey,
 } = require('../services/businessIntegrationConfigVersions');
 const { getLatestTestRun } = require('../services/businessIntegrationTestRuns');
+
+function rejectPracticeExternalIntegration(res) {
+  if (!isPracticeMode()) return false;
+  res.status(403).json({ error: 'External provider integrations are disabled in practice mode.', code: 'practice_external_integration_disabled' });
+  return true;
+}
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -693,6 +700,7 @@ async function regenerateApiKey(req, res, next) {
  * (D-1383) via upsertIntegrationConfig.
  */
 async function updateIntegration(req, res, next) {
+  if (rejectPracticeExternalIntegration(res)) return;
   const { businessId, integrationType } = req.params;
   const { enabled = true, setup_requested = false, environment = 'production', config: bodyConfig } = req.body || {};
 
@@ -953,6 +961,7 @@ async function getPromotionChecklist(req, res, next) {
  * scoped, not platform two-admin.
  */
 async function promoteIntegration(req, res, next) {
+  if (rejectPracticeExternalIntegration(res)) return;
   const { businessId, integrationType } = req.params;
   try {
     const result = await withTransaction(pool, async (client) => {
@@ -1167,6 +1176,7 @@ async function compareConfig(req, res, next) {
  * an owner transfer (item 980, next slice) and 409s here.
  */
 async function setProductionOwner(req, res, next) {
+  if (rejectPracticeExternalIntegration(res)) return;
   const { businessId, integrationType } = req.params;
   const { user_id: userId } = req.body || {};
   if (!userId || typeof userId !== 'string' || !UUID_RE.test(userId)) {
@@ -1299,7 +1309,10 @@ async function listWebhooks(req, res, next) {
  */
 async function createWebhook(req, res, next) {
   const { businessId } = req.params;
-  const { url, events, environment = 'production' } = req.body;
+  const { url, events } = req.body;
+  // Practice webhooks are test records only. The shared delivery choke point
+  // records a simulated 204 and never opens a socket to the submitted URL.
+  const environment = isPracticeMode() ? 'test' : (req.body?.environment || 'production');
 
   if (!url || !Array.isArray(events) || events.length === 0) {
     return res.status(400).json({ error: 'url and events are required' });
@@ -1334,15 +1347,18 @@ async function createWebhook(req, res, next) {
   // timeouts fail closed. Requires migration 622 (business_webhooks.pinned_ip).
   // Runs before any database write, so an internal target is refused with
   // no query at all.
-  const safety = await assertPublicWebhookTarget(url);
-  if (!safety.ok) {
-    return res.status(400).json({
-      error: 'Webhook URL must resolve to a public HTTPS endpoint',
-      code: 'webhook_url_not_public',
-      reason: safety.reason,
-    });
+  let pinnedIp = null;
+  if (!isPracticeMode()) {
+    const safety = await assertPublicWebhookTarget(url);
+    if (!safety.ok) {
+      return res.status(400).json({
+        error: 'Webhook URL must resolve to a public HTTPS endpoint',
+        code: 'webhook_url_not_public',
+        reason: safety.reason,
+      });
+    }
+    pinnedIp = safety.ips[0];
   }
-  const pinnedIp = safety.ips[0];
 
   // G19-A13: reject a duplicate active webhook for this business in the
   // SAME environment: same URL with overlapping event types would deliver
@@ -1797,6 +1813,7 @@ async function replayDelivery(req, res, next) {
  * Returns a Stripe Connect OAuth URL when platform credentials are configured.
  */
 async function stripeAuthUrl(req, res, next) {
+  if (rejectPracticeExternalIntegration(res)) return;
   const { businessId } = req.params;
   try {
     const clientId = process.env.STRIPE_CLIENT_ID;
@@ -1852,6 +1869,7 @@ async function stripeAuthUrl(req, res, next) {
  * Stripe redirects here after the merchant approves access.
  */
 async function stripeCallback(req, res, next) {
+  if (rejectPracticeExternalIntegration(res)) return;
   let { businessId } = req.params;
   const {
     code,
@@ -2022,12 +2040,13 @@ async function stripeCallback(req, res, next) {
  * POST /businesses/:businessId/integrations/stripe/disconnect
  */
 async function stripeContinueSetup(req, res, next) {
+  if (rejectPracticeExternalIntegration(res)) return;
   const { businessId } = req.params;
   try {
     if (!process.env.STRIPE_SECRET_KEY) {
       throw new AppError('Stripe Connect is not configured for this environment.', 424, 'configuration_missing');
     }
-    const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+    const stripe = require('../practice/stripeClient.js').getStripeClient();
     const { rows } = await pool.query(
       `SELECT stripe_account_id, stripe_charges_enabled
          FROM businesses
@@ -2058,6 +2077,7 @@ async function stripeContinueSetup(req, res, next) {
 }
 
 async function disconnectStripe(req, res, next) {
+  if (rejectPracticeExternalIntegration(res)) return;
   const { businessId } = req.params;
   try {
     const { rows: businessRows } = await pool.query(

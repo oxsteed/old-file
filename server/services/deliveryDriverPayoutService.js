@@ -37,7 +37,7 @@ const TRANSFER_ID_RE = /^tr_[A-Za-z0-9]+$/;
 
 function defaultStripeClient() {
   if (!process.env.STRIPE_SECRET_KEY) return null;
-  return require('stripe')(process.env.STRIPE_SECRET_KEY);
+  return require('../practice/stripeClient.js').getStripeClient();
 }
 
 function transferDestinationId(transfer) {

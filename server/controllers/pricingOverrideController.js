@@ -7,7 +7,7 @@ const pricingService = require('../services/pricingService');
 const logger = require('../utils/logger');
 const { AppError } = require('../middleware/errorHandler');
 const crypto = require('crypto');
-const Stripe = require('stripe');
+const { getStripeClient } = require('../practice/stripeClient.js');
 
 /**
  * Build the Stripe options for pricing updates when the server is configured
@@ -20,7 +20,7 @@ function buildStripeOptions() {
     return {};
   }
   return {
-    stripeClient: new Stripe(process.env.STRIPE_SECRET_KEY),
+    stripeClient: getStripeClient(),
     productId: process.env.STRIPE_PREMIUM_PRODUCT_ID,
   };
 }
@@ -217,7 +217,7 @@ exports.syncPricesToStripe = async (req, res, next) => {
       throw new AppError('STRIPE_PREMIUM_PRODUCT_ID is required to sync regional prices', 503, 'configuration_error');
     }
 
-    const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
+    const stripe = getStripeClient();
     const result = await pricingService.syncRegionalPricesToStripe({
       stripeClient: stripe,
       productId: process.env.STRIPE_PREMIUM_PRODUCT_ID,

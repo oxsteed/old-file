@@ -8,6 +8,8 @@ const { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand, ListO
 const { getSignedUrl } = require('@aws-sdk/s3-request-presigner');
 const logger = require('./logger');
 const { safeKeyExtension } = require('./storageContentSafety');
+const { isPracticeMode } = require('../practice/runtime');
+const { scopeNormalizedKey, logicalNormalizedKey } = require('../practice/storageBoundary');
 
 const BUCKET = process.env.AWS_S3_BUCKET || process.env.S3_BUCKET || 'oxsteed-uploads';
 const REGION = process.env.AWS_REGION || 'us-east-1';
@@ -86,6 +88,13 @@ function normalizeKey(key) {
   return normalized;
 }
 
+function scopePracticeObjectKey(value, options) {
+  return scopeNormalizedKey(normalizeKey(value), options);
+}
+function logicalPracticeObjectKey(value) {
+  return logicalNormalizedKey(normalizeKey(value));
+}
+
 // Default-deny public surface (audit P1). Only these key prefixes may ever be
 // served through /api/storage/public or minted a public URL. Every other key
 // is private and must be fetched through a signed download URL. This is an
@@ -116,7 +125,8 @@ const PUBLIC_KEY_PREFIXES = [
 const LEARN_SUBMISSION_FOLDER = 'learn-submissions';
 
 function isPublicKeyAllowed(key) {
-  const normalized = normalizeKey(key);
+  let normalized;
+  try { normalized = logicalPracticeObjectKey(key); } catch { return false; }
   if (!normalized) return false;
   return PUBLIC_KEY_PREFIXES.some((prefix) => normalized.startsWith(prefix));
 }
@@ -177,7 +187,7 @@ async function writeLocalObject(key, buffer, { contentType, originalName }) {
 }
 
 async function readLocalObjectMeta(key) {
-  const metaPath = localMetaPath(key);
+  const metaPath = localMetaPath(scopePracticeObjectKey(key));
   if (!metaPath) return null;
   try {
     const raw = await fs.readFile(metaPath, 'utf8');
@@ -219,6 +229,7 @@ async function uploadFile(arg1, arg2, arg3, arg4) {
   // invalid folder via generateKey; only the caller-supplied string key can
   // reach this as null.
   if (!key) return null;
+  key = scopePracticeObjectKey(key);
 
   abortSignal?.throwIfAborted();
   if (s3) {
@@ -242,23 +253,28 @@ async function uploadFile(arg1, arg2, arg3, arg4) {
 // this single home so no call site can mint a longer-lived link.
 const MAX_SIGNED_URL_SECONDS = 900;
 async function getSignedDownloadUrl(key, expiresIn = MAX_SIGNED_URL_SECONDS) {
+  key = scopePracticeObjectKey(key);
+  const logicalKey = logicalPracticeObjectKey(key);
   // Ciphertext shadows are never bearer-download objects.
-  if(normalizeKey(key)?.startsWith('private/encrypted-lender-proofs/'))throw Error('Encrypted proof requires authenticated download');
-  if(normalizeKey(key)?.startsWith('private/encrypted-franchise-standard-signatures/'))throw Error('Encrypted signature has no bearer download');
-  if(normalizeKey(key)?.startsWith('private/encrypted-restaurant-sop-signatures/'))throw Error('Encrypted signature requires authenticated download');
-  if (normalizeKey(key)?.startsWith('private/encrypted-staff-documents/'))
+  if(logicalKey?.startsWith('private/encrypted-lender-proofs/'))throw Error('Encrypted proof requires authenticated download');
+  if(logicalKey?.startsWith('private/encrypted-franchise-standard-signatures/'))throw Error('Encrypted signature has no bearer download');
+  if(logicalKey?.startsWith('private/encrypted-restaurant-sop-signatures/'))throw Error('Encrypted signature requires authenticated download');
+  if (logicalKey?.startsWith('private/encrypted-staff-documents/'))
     throw new Error('Encrypted staff document requires authenticated download');
-  if (normalizeKey(key)?.startsWith('private/encrypted-credit-dispute-evidence/'))
+  if (logicalKey?.startsWith('private/encrypted-credit-dispute-evidence/'))
     throw new Error('Encrypted credit evidence requires authenticated download');
-  if (normalizeKey(key)?.startsWith('private/encrypted-restaurant-support-attachments/'))
+  if (logicalKey?.startsWith('private/encrypted-restaurant-support-attachments/'))
     throw new Error('Encrypted support attachment requires authenticated download');
-  if (normalizeKey(key)?.startsWith('private/encrypted-career-resumes/'))
+  if (logicalKey?.startsWith('private/encrypted-career-resumes/'))
     throw new Error('Encrypted résumé requires authenticated download');
-  if (normalizeKey(key)?.startsWith('private/encrypted-access-request-attachments/'))
+  if (logicalKey?.startsWith('private/encrypted-access-request-attachments/'))
     throw new Error('Encrypted access attachment requires authenticated download');
-  if (normalizeKey(key)?.startsWith('private/encrypted-food-wallet-load-proofs/'))throw new Error('Encrypted receipt requires authenticated download');
-  if(normalizeKey(key)?.startsWith('private/encrypted-franchise-application-documents/'))throw Error('Encrypted document requires authenticated download');
+  if (logicalKey?.startsWith('private/encrypted-food-wallet-load-proofs/'))throw new Error('Encrypted receipt requires authenticated download');
+  if(logicalKey?.startsWith('private/encrypted-franchise-application-documents/'))throw Error('Encrypted document requires authenticated download');
   const bounded = Math.max(1, Math.min(Number(expiresIn) || MAX_SIGNED_URL_SECONDS, MAX_SIGNED_URL_SECONDS));
+  // Practice signed URLs always return to our world-authenticated proxy,
+  // even for S3/R2. A bearer S3 URL would bypass world authorization.
+  if (isPracticeMode()) return localSignedUrl(key, bounded);
   if (s3) {
     const command = new GetObjectCommand({ Bucket: BUCKET, Key: key });
     return getSignedUrl(s3, command, { expiresIn: bounded });
@@ -267,6 +283,7 @@ async function getSignedDownloadUrl(key, expiresIn = MAX_SIGNED_URL_SECONDS) {
 }
 
 async function deleteFile(key) {
+  key = scopePracticeObjectKey(key);
   if (s3) {
     await s3.send(new DeleteObjectCommand({ Bucket: BUCKET, Key: key }));
     return;
@@ -285,7 +302,7 @@ async function deleteFile(key) {
 // get paginated listing, local callers get a bounded directory walk. Sidecar
 // .meta.json files are excluded.
 async function listObjectsByPrefix(prefix, { limit = 1000 } = {}) {
-  const normalized = normalizeKey(String(prefix || '').replace(/\/+$/, ''));
+  const normalized = scopePracticeObjectKey(String(prefix || '').replace(/\/+$/, ''), { allowWorldRoot: true });
   if (!normalized) return [];
   const bounded = Math.max(1, Math.min(Number(limit) || 1000, 5000));
   const objects = [];
@@ -386,6 +403,9 @@ async function listCreditEvidenceSourcePage(options = {}) {
 }
 // Internal only: callers cannot nominate arbitrary object namespaces.
 async function listReservedObjectPage(prefix, label, pattern, { cursor = null, limit = 10 } = {}) {
+  // These are owner-only migration/inventory jobs, never a practice-world
+  // API. Do not allow a newer unscoped encryption sweeper into the sandbox.
+  if (isPracticeMode()) throw new Error('Reserved storage inventory is disabled in practice mode');
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > 10) throw new Error(`invalid ${label} page limit`);
   if (s3) {
     if (cursor !== null && (typeof cursor !== 'string' || !cursor.startsWith('s3:') || cursor.length < 4 || cursor.length > 4099))
@@ -455,8 +475,8 @@ async function listKeysByPrefix(prefix, options) {
  * the original key's visibility. Throws on invalid keys or copy failure.
  */
 async function copyObject(sourceKey, destKey) {
-  const source = normalizeKey(sourceKey);
-  const dest = normalizeKey(destKey);
+  const source = scopePracticeObjectKey(sourceKey);
+  const dest = scopePracticeObjectKey(destKey);
   if (!source || !dest) throw new Error('Invalid storage key');
   if (s3) {
     const { CopyObjectCommand } = require('@aws-sdk/client-s3');
@@ -489,6 +509,8 @@ function getPublicUrl(key) {
   if (!isPublicKeyAllowed(key)) {
     throw new Error('Refusing public URL for non-public storage key');
   }
+  // Public within this private world, never a world-readable CDN/S3 URL.
+  if (isPracticeMode()) return localPublicUrl(scopePracticeObjectKey(key));
   if (s3) {
     const encodedKey = String(key).split('/').map(encodeURIComponent).join('/');
     if (PUBLIC_BASE_URL) return `${PUBLIC_BASE_URL}/${encodedKey}`;
@@ -581,9 +603,10 @@ function extractKeyFromStoredUrl(stored) {
 }
 
 function verifyLocalDownloadSignature(key, exp, sig) {
-  const normalized = normalizeKey(key);
+  let normalized, logicalKey;
+  try { normalized = scopePracticeObjectKey(key); logicalKey = logicalPracticeObjectKey(normalized); } catch { return false; }
   const expiry = Number.parseInt(String(exp || ''), 10);
-  if (!normalized || (normalized.startsWith('private/encrypted-staff-documents/') || normalized.startsWith('private/encrypted-credit-dispute-evidence/') || normalized.startsWith('private/encrypted-restaurant-support-attachments/') || normalized.startsWith('private/encrypted-career-resumes/') || normalized.startsWith('private/encrypted-access-request-attachments/') || normalized.startsWith('private/encrypted-food-wallet-load-proofs/') || normalized.startsWith('private/encrypted-franchise-application-documents/') || normalized.startsWith('private/encrypted-lender-proofs/') || normalized.startsWith('private/encrypted-restaurant-sop-signatures/') || normalized.startsWith('private/encrypted-franchise-standard-signatures/')) || !Number.isFinite(expiry) || expiry < Math.floor(Date.now() / 1000)) return false;
+  if (!normalized || (logicalKey.startsWith('private/encrypted-staff-documents/') || logicalKey.startsWith('private/encrypted-credit-dispute-evidence/') || logicalKey.startsWith('private/encrypted-restaurant-support-attachments/') || logicalKey.startsWith('private/encrypted-career-resumes/') || logicalKey.startsWith('private/encrypted-access-request-attachments/') || logicalKey.startsWith('private/encrypted-food-wallet-load-proofs/') || logicalKey.startsWith('private/encrypted-franchise-application-documents/') || logicalKey.startsWith('private/encrypted-lender-proofs/') || logicalKey.startsWith('private/encrypted-restaurant-sop-signatures/') || logicalKey.startsWith('private/encrypted-franchise-standard-signatures/')) || !Number.isFinite(expiry) || expiry < Math.floor(Date.now() / 1000)) return false;
   const secret = signingSecret();
   if (!secret) return false;
   const expected = crypto.createHmac('sha256', secret).update(`${normalized}:${expiry}`).digest('hex');
@@ -592,7 +615,7 @@ function verifyLocalDownloadSignature(key, exp, sig) {
 }
 
 function resolveLocalStoragePath(key) {
-  return localFilePath(key);
+  return localFilePath(scopePracticeObjectKey(key));
 }
 
 /**
@@ -602,7 +625,7 @@ function resolveLocalStoragePath(key) {
  * stream lifecycle.
  */
 async function getObjectStream(key,{abortSignal}={}) {
-  const normalized = normalizeKey(key);
+  const normalized = scopePracticeObjectKey(key);
   if (!normalized) return null;
   if (s3) {
     try {
@@ -631,7 +654,7 @@ async function getObjectStream(key,{abortSignal}={}) {
  * Throws on invalid key or download failure.
  */
 async function downloadObjectToFile(key, destPath) {
-  const normalized = normalizeKey(key);
+  const normalized = scopePracticeObjectKey(key);
   if (!normalized) throw new Error('Invalid storage key');
   await fs.mkdir(path.dirname(destPath), { recursive: true });
   if (s3) {
@@ -655,6 +678,8 @@ async function downloadObjectToFile(key, destPath) {
 module.exports = {
   uploadFile,
   generateKey,
+  scopePracticeObjectKey,
+  logicalPracticeObjectKey,
   getSignedDownloadUrl,
   MAX_SIGNED_URL_SECONDS,
   deleteFile,
