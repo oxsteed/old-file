@@ -4,6 +4,7 @@
 Data service destinations remain static. Worker readiness selection fails closed
 if the exact current/candidate inventory is invalid or not uniquely ready.
 """
+import argparse
 import importlib.util
 import ipaddress
 import json
@@ -71,11 +72,11 @@ def select_worker(ips, workers, probe=worker_ready):
             continue
     return eligible[0] if len(eligible) == 1 else None
 
-def serve():
+def serve(targets):
     lock = threading.Lock()
     current = {}
     limit = threading.BoundedSemaphore(64)
-    fixed = {v[0] for v in TARGETS.values() if v[0] is not None}
+    fixed = {v[0] for v in targets.values() if v[0] is not None}
     def refresh():
         nonlocal current
         while True:
@@ -92,7 +93,7 @@ def serve():
             if not limit.acquire(blocking=False):
                 return
             try:
-                target, port = TARGETS[self.server.server_address[1]]
+                target, port = targets[self.server.server_address[1]]
                 with lock:
                     ips = dict(current)
                 # Read admission per connection: a removed candidate can no
@@ -122,7 +123,7 @@ def serve():
         daemon_threads = True
     threading.Thread(target=refresh, daemon=True).start()
     servers = []
-    for port in TARGETS:
+    for port in targets:
         server = Server(("127.0.0.1", port), Handler)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         servers.append(server)
@@ -130,4 +131,9 @@ def serve():
     threading.Event().wait()
 
 if __name__ == "__main__":
-    serve()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--worker-only", action="store_true", required=True)
+    parser.parse_args()
+    # A new independent endpoint prevents restarting the legacy service that
+    # carries the live PostgreSQL, Redis and scanner TCP streams.
+    serve({55206: (None, 5000)})
