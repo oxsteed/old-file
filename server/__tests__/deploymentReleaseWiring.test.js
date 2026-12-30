@@ -101,6 +101,14 @@ describe('deployment release identity wiring', () => {
     }
   });
 
+  test('loads the Coolify runtime environment only for the app in raw Compose', () => {
+    const compose = fs.readFileSync(path.join(repositoryRoot, 'docker-compose.coolify.yml'), 'utf8');
+    const [app, scannerAndVolumes] = compose.split('\n  clamav:\n');
+    const scanner = scannerAndVolumes.split('\nvolumes:')[0];
+    expect(app).toMatch(/\n    env_file:\n      - \.env\n/);
+    expect(scanner).not.toMatch(/\benv_file:/);
+  });
+
   test('keeps the malware scanner private and persistent in the Coolify deployment', () => {
     const compose = fs.readFileSync(path.join(repositoryRoot, 'docker-compose.coolify.yml'), 'utf8');
 
