@@ -255,3 +255,15 @@ describe('blocked conversations refuse new messages (Dec 1 batch A8)', () => {
     expect(mockQuery.mock.calls.filter(([sql]) => /INSERT INTO messages/.test(sql))).toHaveLength(0);
   });
 });
+
+test.each([{ sender_id: 'another' }, { content: 'Changed' }, { deleted_at: '2026-01-01' }])(
+  'rejects mismatched personal retries before mirroring or notifying (%p)', async changes => {
+    mockQuery.mockResolvedValueOnce({ rows: [conversation] })
+      .mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [{ ...message, ...changes }] });
+    const res = await request(buildApp()).post('/api/messages/conversations/conversation-1')
+      .send({ content: message.content, clientMessageId: message.client_message_id });
+    expect(res.body.code).toBe('message_retry_mismatch');
+    expect(socketService.broadcastToUser).not.toHaveBeenCalled();
+  }
+);

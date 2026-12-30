@@ -31,6 +31,7 @@ function app(){
    CREATE TABLE team_roles(id bigint PRIMARY KEY,code text);CREATE TABLE team_permissions(id bigint PRIMARY KEY,code text);
    CREATE TABLE team_role_permissions(role_id bigint,permission_id bigint,allow bool);
    CREATE TABLE membership_permission_overrides(membership_id bigint,permission_id bigint,effect text,expires_at timestamptz);
+   CREATE TABLE msg_conversation_leaves(conversation_id uuid,user_id uuid);
    CREATE TABLE booking_requests(conversation_id uuid,site_contact_user_id uuid);
    INSERT INTO team_roles VALUES(1,'assigned'),(2,'all'),(3,'denied');
    INSERT INTO team_permissions VALUES(1,'business.view'),(2,'messages.view_assigned'),(3,'messages.view_all');

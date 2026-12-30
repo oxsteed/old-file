@@ -53,7 +53,7 @@ test('Business Hub scoped CRM, product inventory and quote workflows',{timeout:1
  const client=(id,display_name)=>({id,display_name,email:'fixture@example.test',status:'active',total_jobs:1,lifetime_value_cents:1200,tags:[],internal_notes:'Initial note'});
  let crmRows=[client('c1','Fixture Client Alpha'),client('c2','Fixture Client Beta')];
  let productRows=[{id:'p1',name:'Fixture Product Alpha',sku:'ALPHA',category:'Fixture',price:'12.00',totalStock:4,variants:[{id:'v1',name:'Fixture Variant',sku:'V1',stock:4,reorderLevel:5}]}];
- let quoteRows=[{id:'q1',title:'Fixture Draft Quote',client_name:'Fixture Client',status:'draft',total_cents:2400,tax_rate:0,line_items:[{description:'Fixture line',quantity:2,unit_price_cents:1200}]},{id:'q2',title:'Fixture Sent Quote',client_name:'Fixture Client',status:'sent',total_cents:1000,tokenOnFile:true}];
+ let quoteRows=[{id:'q1',title:'Fixture Draft Quote',client_name:'Fixture Client',status:'draft',currency_code:'USD',total_cents:2400,tax_rate:0,line_items:[{description:'Fixture line',quantity:2,unit_price_cents:1200}]},{id:'q2',title:'Fixture Sent Quote',client_name:'Fixture Client',status:'sent',currency_code:'USD',total_cents:1000,tokenOnFile:true}];
  let crmState='error',filterState='ready',productState='error',alertsState='error',historyState='error',quoteState='error';
  let crmFail=true,productFail=true,variantFail=true,quoteFail=true;
  const writes=[],errors=[],calls=[];let browser;
@@ -89,7 +89,7 @@ test('Business Hub scoped CRM, product inventory and quote workflows',{timeout:1
     quoteRows=quoteRows.map(row=>row.id==='q1'?{...row,...payload}:row);return json({quote:quoteRows[0]});
    }
    if(m==='POST'&&p==='/api/businesses/301/quotes'){
-    quoteRows=[{id:'q3',status:'draft',total_cents:500,...payload},...quoteRows];return json({quote:quoteRows[0]});
+    quoteRows=[{id:'q3',status:'draft',currency_code:'USD',total_cents:500,...payload},...quoteRows];return json({quote:quoteRows[0]});
    }
    return route.fulfill({status:403,json:{error:'No unapproved fixture writes'}});
   }
@@ -125,9 +125,9 @@ test('Business Hub scoped CRM, product inventory and quote workflows',{timeout:1
   if(p==='/api/businesses/301/quotes'){
    if(quoteState==='error')return fail();
    if(quoteState==='malformed')return json({unexpected:true});
-   return json({quotes:quoteRows});
+   return json({quotes:quoteRows,newQuoteCurrency:'USD'});
   }
-  if(p==='/api/businesses/401/quotes')return json({quotes:[{id:'other-quote',title:'Fixture Other Tenant Quote',client_name:'Other',status:'draft',total_cents:300,line_items:[]}]});
+  if(p==='/api/businesses/401/quotes')return json({quotes:[{id:'other-quote',title:'Fixture Other Tenant Quote',client_name:'Other',status:'draft',currency_code:'USD',total_cents:300,line_items:[]}],newQuoteCurrency:'USD'});
   if(p==='/api/businesses/301/quote-standards')return json({defaults:{terms:'Fixture terms',version:1},templates:[]});
   if(p.endsWith('/operations-summary'))return json({data:{timezone:'America/New_York',partial:false,sections:{},tasks:[],canViewAnalytics:true}});
   if(p.endsWith('/analytics'))return json({analytics:{open_jobs:0,unread_messages:0,member_count:1}});
@@ -224,10 +224,10 @@ test('Business Hub scoped CRM, product inventory and quote workflows',{timeout:1
  await page.getByLabel('Client Name *',{exact:true}).fill('Fixture New Quote Customer');
  await page.getByLabel('Quote Title *',{exact:true}).fill('Fixture Newly Created Quote');
  await page.getByLabel('Description',{exact:true}).fill('New fixture item');
- await page.getByLabel('Unit $',{exact:true}).fill('5');
+ await page.getByLabel('Unit [USD]',{exact:true}).fill('5');
  await page.getByRole('button',{name:'Create Quote',exact:true}).click();await page.getByText('Fixture Newly Created Quote',{exact:true}).waitFor();
  const quoteCreate=writes.find(w=>w.p==='/api/businesses/301/quotes');
- assert.equal(quoteCreate.payload.line_items[0].unit_price_cents,500);
+ assert.equal(quoteCreate.payload.line_items[0].unit_price_cents,500);assert.equal(quoteCreate.payload.expected_currency_code,'USD');
  await navigate('/business/401/workspace/quotes');await page.getByText('Fixture Other Tenant Quote',{exact:true}).waitFor();assert.equal(await page.getByText('Fixture Updated Quote',{exact:true}).count(),0);
  // Arabic mobile actual mounted forms; no new writes, dirty product/CRM cancellation.
  const before=writes.length;

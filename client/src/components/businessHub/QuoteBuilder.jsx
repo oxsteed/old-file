@@ -12,7 +12,7 @@ import '../../styles/BusinessQuoteBuilder.css';
 
 const STATUS_COLORS = { draft:'#94a3b8', sent:'#3b82f6', approved:'#10b981', declined:'#ef4444', expired:'#f59e0b', converted:'#8b5cf6' };
 
-const quoteDisplay = (amount, t) => Number.isFinite(amount) ? `$${amount.toFixed(2)}` : t('businessHub.financialAmountUnavailable');
+const quoteDisplay = (amount, t,currency) => Number.isFinite(amount)&&currency ? `${currency} ${amount.toFixed(2)}` : t('businessHub.financialAmountUnavailable');
 
 const emptyLine = () => ({ description: '', quantity: 1, unit_price_cents: '' });
 
@@ -45,14 +45,16 @@ function QuoteBuilderContent({ businessId, scopeKey }) {
   const readQuotes = useCallback(async () => {
     const res = await api.get(`/businesses/${businessId}/quotes`);
     if (!Array.isArray(res.data?.quotes) || res.data.quotes.some(row => !row || typeof row !== 'object' || Array.isArray(row))) throw new Error('Invalid quote list');
-    return res.data.quotes;
+    return {quotes:res.data.quotes,newQuoteCurrency:res.data.newQuoteCurrency||null};
   }, [businessId]);
   const resource = useWorkspaceResource({ scopeKey: scopeKey || businessId, enabled: Boolean(businessId), read: readQuotes });
-  const quotes = resource.data || [];
+  const quotes = resource.data?.quotes || [];
+  const formCurrency=editing?editing.currency_code:resource.data?.newQuoteCurrency;
   const load = resource.reload;
 
   const save = async () => {
     if (saving) return;
+    if(!formCurrency)return setFormError(t('businessHub.financialAmountUnavailable'));
     if (!form.client_name) return setFormError(t('businessQuotes.toastClientNameRequired'));
     if (!form.title) return setFormError(t('businessHub.errTitleRequired'));
     setSaving(true); setFormError('');
@@ -62,7 +64,7 @@ function QuoteBuilderContent({ businessId, scopeKey }) {
         await api.put(`/businesses/${businessId}/quotes/${editing.id}`, { ...form, line_items: items });
         toast.success(t('businessQuotes.toastUpdated'));
       } else {
-        await api.post(`/businesses/${businessId}/quotes`, { ...form, line_items: items });
+        await api.post(`/businesses/${businessId}/quotes`, { ...form, line_items: items,expected_currency_code:formCurrency });
         toast.success(t('businessQuotes.toastCreated'));
       }
       setView('list'); setEditing(null); resetForm(); load();
@@ -151,21 +153,21 @@ function QuoteBuilderContent({ businessId, scopeKey }) {
             <div key={i} className="bq-line">
               <label className="bh-field"><span>{t('businessQuotes.form.lineItemDesc')}</span><input value={line.description} onChange={e => updateLine(i, 'description', e.target.value)} placeholder={t('businessQuotes.form.lineItemDesc')} /></label>
               <label className="bh-field"><span>{t('businessQuotes.form.lineItemQty')}</span><input type="number" min="1" value={line.quantity} onChange={e => updateLine(i, 'quantity', parseInt(e.target.value) || 1)} /></label>
-              <label className="bh-field"><span>{t('businessQuotes.form.lineItemUnitPrice')}</span><input type="number" step="0.01" value={line.unit_price_cents} onChange={e => updateLine(i, 'unit_price_cents', e.target.value)} /></label>
+              <label className="bh-field"><span>{t('businessQuotes.form.lineItemUnitPrice').replace(/\s*\$$/,'')}{formCurrency? ` [${formCurrency}]`:''}</span><input type="number" step="0.01" value={line.unit_price_cents} onChange={e => updateLine(i, 'unit_price_cents', e.target.value)} /></label>
               <button type="button" className="bh-btn danger" onClick={() => removeLine(i)} disabled={form.line_items.length === 1} aria-label={t('common.delete')+' '+(i+1)} data-track="ui.2ef93d209d.2"><Trash2 size={16} /></button>
             </div>
           ))}
         </div>
         <button type="button" className="bh-btn" onClick={addLine} data-track="ui.2ef93d209d.3"><Plus size={16} /> {t('businessQuotes.form.addLine')}</button>
         <div className="bq-totals">
-          <div>{t('businessQuotes.subtotal')}: {quoteDisplay(subtotal, t)}</div>
+          <div>{t('businessQuotes.subtotal')}: {quoteDisplay(subtotal, t,formCurrency)}</div>
           <label className="bh-field bq-tax"><span>{t('businessQuotes.form.taxRate')}</span><input type="number" min="0" max="50" step="0.5" value={form.tax_rate} onChange={e => setForm(f => ({ ...f, tax_rate: parseFloat(e.target.value) || 0 }))} /></label>
-          <strong>{t('businessQuotes.total')}: {quoteDisplay(total, t)}</strong>
+          <strong>{t('businessQuotes.total')}: {quoteDisplay(total, t,formCurrency)}</strong>
         </div>
         {formError && <p role="alert" className="bh-error">{formError}</p>}
         <div className="bh-modal-actions">
           <button type="button" className="bh-btn" onClick={closeForm} data-track="ui.2ef93d209d.4">{t('businessQuotes.form.cancel')}</button>
-          <button type="button" className="bh-btn primary" onClick={save} disabled={saving} data-track="ui.2ef93d209d.5">{editing ? t('businessQuotes.form.saveChanges') : t('businessQuotes.form.createQuote')}</button>
+          <button type="button" className="bh-btn primary" onClick={save} disabled={saving||!formCurrency} data-track="ui.2ef93d209d.5">{editing ? t('businessQuotes.form.saveChanges') : t('businessQuotes.form.createQuote')}</button>
         </div>
       </fieldset>
     </section>
@@ -185,7 +187,7 @@ function QuoteBuilderContent({ businessId, scopeKey }) {
                 <div className="bq-row-heading"><strong>{q.title}</strong><span className="bq-status" data-status={q.status}>{t(`businessQuotes.status.${q.status}`, { defaultValue: q.status })}</span></div>
                 <p>{q.client_name} {q.client_email && `· ${q.client_email}`}</p>
               </div>
-              <strong className="bq-amount">{quoteDisplay(q.total_cents == null || q.total_cents === '' ? NaN : q.total_cents / 100, t)}</strong>
+              <strong className="bq-amount">{quoteDisplay(q.total_cents == null || q.total_cents === '' ? NaN : q.total_cents / 100, t,q.currency_code)}</strong>
               <div className="bq-actions">
                 {q.status === 'draft' && <button type="button" className="bh-btn" onClick={() => sendQuote(q.id)} aria-label={t('businessQuotes.actions.send')} title={t('businessQuotes.actions.send')} data-track="ui.2ef93d209d.7"><Send size={16} /></button>}
                 {q.status !== 'draft' && q.tokenOnFile && <button type="button" className="bh-btn" onClick={() => copyFreshLink(q.id)} title={t('businessQuotes.actions.copyLink')} aria-label={t('businessQuotes.actions.copyLink')} data-track="ui.2ef93d209d.8">{copied === q.id ? <Check size={16} /> : <Copy size={16} />}</button>}

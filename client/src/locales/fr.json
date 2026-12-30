@@ -6724,6 +6724,8 @@
       "openJob": "Voir le travail"
     },
     "quoteShare": {
+      "loadFailed": "Impossible de charger les devis.",
+      "invalidLine": "Saisissez une description, une quantité positive et un prix valide pour chaque article.",
       "title": "Partager un devis",
       "button": "Devis",
       "pickTab": "Choisir existant",
@@ -6885,6 +6887,7 @@
     "unblockFailed": "Impossible de débloquer cet utilisateur.",
     "unblockConfirm": "Débloquer cette personne pour pouvoir vous écrire à nouveau ?",
     "blockConfirm": "Bloquer cette personne pour qu'elle ne vous écrive plus ?",
+    "businessReadOnly": "Vous pouvez lire cette conversation, mais vous n’avez pas l’autorisation de répondre.",
     "archivedReadOnly": "Cette conversation est archivée. Restaurez-la pour continuer à échanger."
   },
   "msgA11y": {
@@ -55762,6 +55765,7 @@
       "ownerOnly": "Seul le propriétaire peut modifier ces règles.",
       "thresholds": "Seuils d’approbation",
       "thresholdsHelp": "Laissez un champ vide pour aucune limite. Montants en dollars.",
+      "quoteCurrencyReviewRequired": "La devise des seuils de devis n’est pas vérifiée. Tant qu’un seuil est actif, tout devis émis par une personne autre que le propriétaire nécessite une approbation indépendante.",
       "quote": "Devis au-delà : approbation requise avant envoi",
       "expense": "Dépenses au-delà : approbation requise",
       "refund": "Remboursements au-delà : propriétaire uniquement",
@@ -59648,6 +59652,8 @@
     "pickerHelpers": "Prestataires",
     "pickerNoResults": "Aucun résultat pour cette recherche.",
     "inbox": {
+      "minimizeCall": "Réduire l’appel",
+      "restoreCall": "Revenir à l’appel",
       "verifiedHelper": "Prestataire vérifié",
       "job": "Mission : {{title}}",
       "status": "Statut : {{status}}",

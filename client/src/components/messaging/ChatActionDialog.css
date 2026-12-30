@@ -1,0 +1,76 @@
+dialog.chat-action-dialog[open] {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  max-width: none;
+  max-height: none;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  padding: max(6px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right))
+    max(6px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
+  background: transparent;
+  border: 0;
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+.chat-action-dialog::backdrop { background: rgb(15 23 42 / 55%); }
+dialog.chat-action-dialog > :is(.quote-share-panel, .messenger-share-panel) {
+  position: static;
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 36rem);
+  max-height: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 14px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  container-type: inline-size;
+}
+.chat-action-dialog .inbox-call-controls { width: 100%; flex: none; }
+.chat-action-dialog :is(.quote-share-panel__head,.quote-share-panel__foot,.messenger-share-panel-foot,.messenger-share-actions) {
+  flex: none;
+  padding: 5px 10px;
+  background: var(--color-surface);
+}
+.chat-action-dialog :is(.quote-share-panel__foot,.messenger-share-panel-foot,.messenger-share-actions) {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+}
+.chat-action-dialog :is(.quote-share-panel__body,.messenger-share-panel-body) {
+  flex: 1 1 auto;
+  min-height: 2.5rem;
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 6px;
+}
+.chat-action-dialog :is(input,textarea,select,label,.quote-share-panel__pick-main) {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.chat-action-dialog .quote-share-panel__form input { width: 100%; font-size: 1rem; }
+.chat-action-dialog button { min-height: 40px; min-width: 40px; overflow-wrap: anywhere; }
+.chat-action-dialog .quote-share-panel__tabs { padding: 0; }
+.chat-action-dialog .quote-share-panel__error { color: var(--color-text); overflow-wrap: anywhere; }
+.chat-action-dialog .messenger-share-close { margin-inline: auto 0; }
+@container (max-width: 420px) {
+  .chat-action-dialog .quote-share-panel__line { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
+  .chat-action-dialog .quote-share-panel__line > :first-child { grid-column: 1 / -1; }
+  .chat-action-dialog .quote-share-panel__meta { grid-template-columns: minmax(0, 1fr); }
+}
+.chat-action-dialog fieldset { border: 0; margin: 0; padding: 0; min-inline-size: 0; }
+.chat-action-dialog .quote-share-panel__head h3 { min-width: 0; overflow-wrap: anywhere; }
+.chat-action-dialog .quote-share-panel__send { background: var(--color-primary); color: var(--color-primary-text); }
+html.dark .chat-action-dialog .quote-share-panel__send { color: #111827; }

@@ -543,7 +543,7 @@ describe('BO-B1 quote update cannot bypass the send gate', () => {
     const calls = routeQueries(mockQuery, [
       [/SELECT \* FROM business_quotes/, { rows: [quoteRow('sent', 40000)] }],
       [/FROM business_operating_policies/, { rows: [{ quote_approval_cents: 50000 }] }],
-      [/SELECT total_cents, approved_total_cents, approved_by, created_by FROM business_quotes/, { rows: [{ total_cents: 40000, approved_total_cents: null, approved_by: null, created_by: null }] }],
+      [/SELECT total_cents, approved_total_cents, approved_by, created_by, currency_code FROM business_quotes/, { rows: [{ total_cents: 40000, approved_total_cents: null, approved_by: null, created_by: null }] }],
     ]);
     const res = mockRes();
     const next = jest.fn();
@@ -561,7 +561,7 @@ describe('BO-B1 quote update cannot bypass the send gate', () => {
     expect(findCall(calls, /UPDATE business_quotes/)).toBeUndefined();
   });
 
-  test('assertQuoteSendAllowed uses the new total when given', async () => {
+  test('unqualified threshold cannot infer that a new or lower total is below approval', async () => {
     routeQueries(mockQuery, [
       [/FROM business_operating_policies/, { rows: [{ quote_approval_cents: 50000 }] }],
       [/SELECT total_cents, approved_total_cents, approved_by, created_by FROM business_quotes/, { rows: [{ total_cents: 40000, approved_total_cents: null, approved_by: null, created_by: null }] }],
@@ -569,7 +569,7 @@ describe('BO-B1 quote update cannot bypass the send gate', () => {
     await expect(policy.assertQuoteSendAllowed(pool, BIZ, 1, 'manager', new Set(), { totalCents: 60000 }))
       .rejects.toMatchObject({ status: 409, code: 'quote_approval_required' });
     await expect(policy.assertQuoteSendAllowed(pool, BIZ, 1, 'manager', new Set()))
-      .resolves.toBeUndefined();
+      .rejects.toMatchObject({status:409,code:'quote_approval_required'});
     await expect(policy.assertQuoteSendAllowed(pool, BIZ, 1, 'owner', new Set(), { totalCents: 60000 }))
       .resolves.toBeUndefined();
   });

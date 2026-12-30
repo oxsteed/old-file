@@ -58,7 +58,7 @@ export function createIndexedDBStore(dbName = DB_NAME) {
         const tx = db.transaction(STORE_NAME, mode);
         const store = tx.objectStore(STORE_NAME);
         const request = fn(store);
-        request.onsuccess = () => resolve(request.result);
+        tx.oncomplete = () => resolve(request.result);
         request.onerror = () => reject(request.error || new Error('IndexedDB request failed'));
         tx.onabort = () => reject(tx.error || new Error('IndexedDB transaction aborted'));
       });
@@ -96,7 +96,8 @@ function createEntryId() {
  * stays queued and stops the flush so ordering is preserved.
  */
 export class OutboxQueue {
-  constructor(store) {
+  constructor(store, scope = null) {
+    this.scope = scope;
     this.store = store;
     this.flushing = false;
   }
@@ -104,6 +105,7 @@ export class OutboxQueue {
   async enqueue({ conversationId, content, attachments = [], clientMessageId, tempId, metadata = null, replyToMessageId = null, replyTo = null }) {
     const entry = {
       id: createEntryId(),
+      scope: this.scope,
       conversationId: String(conversationId),
       content: content || '',
       attachments: Array.isArray(attachments) ? attachments : [],
@@ -122,16 +124,16 @@ export class OutboxQueue {
     return entry;
   }
 
-  listPending() {
-    return this.store.list();
+  async listPending() {
+    return (await this.store.list()).filter(entry => entry.scope === this.scope);
   }
 
   async count() {
-    return (await this.store.list()).length;
+    return (await this.listPending()).length;
   }
 
   async countFor(conversationId) {
-    const pending = await this.store.list();
+    const pending = await this.listPending();
     return pending.filter((entry) => String(entry.conversationId) === String(conversationId)).length;
   }
 
@@ -139,7 +141,7 @@ export class OutboxQueue {
     if (this.flushing) return { sent: 0, remaining: await this.count(), skipped: true };
     this.flushing = true;
     try {
-      const pending = await this.store.list();
+      const pending = await this.listPending();
       let sent = 0;
       for (const entry of pending) {
         try {
@@ -164,7 +166,7 @@ export class OutboxQueue {
     if (this.flushing) return { sent: 0, remaining: await this.countFor(conversationId), skipped: true };
     this.flushing = true;
     try {
-      const pending = (await this.store.list())
+      const pending = (await this.listPending())
         .filter((entry) => String(entry.conversationId) === String(conversationId));
       let sent = 0;
       for (const entry of pending) {
@@ -183,13 +185,18 @@ export class OutboxQueue {
   }
 }
 
-/** Lazily created browser singleton; null outside a browser. */
-let browserQueue = null;
+// Keep existing unowned rows untouched. Never infer ownership from an
+// open conversation, which both participants may use on a shared device.
+export function outboxScope(userId, businessId) {
+  return userId ? JSON.stringify([String(userId), businessId == null ? null : String(businessId)]) : null;
+}
 
-export function getBrowserOutboxQueue() {
-  if (typeof indexedDB === 'undefined') return null;
-  if (!browserQueue) {
-    browserQueue = new OutboxQueue(createIndexedDBStore());
+let browserQueue = null;
+export function getBrowserOutboxQueue(userId, businessId) {
+  const scope = outboxScope(userId, businessId);
+  if (!scope || typeof indexedDB === 'undefined') return null;
+  if (browserQueue?.scope !== scope) {
+    browserQueue = new OutboxQueue(createIndexedDBStore(), scope);
   }
   return browserQueue;
 }

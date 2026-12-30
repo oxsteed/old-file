@@ -141,7 +141,7 @@ async function getMoneyContext(req, res, next) {
         [conversationId],
       ).catch(() => ({ rows: [] })),
       pool.query(
-        `SELECT id, status, total_cents, amount_paid_cents, 'USD' AS currency_code, valid_until, version, created_at
+        `SELECT id, status, total_cents, amount_paid_cents, currency_code, valid_until, version, created_at
            FROM business_quotes WHERE conversation_id = $1 AND superseded_at IS NULL
           ORDER BY created_at DESC`,
         [conversationId],
@@ -291,8 +291,8 @@ async function getMoneyContext(req, res, next) {
         totalCents: Number(q.total_cents || 0),
         amountPaidCents: Number(q.amount_paid_cents || 0),
         // D-1635: the header Pay modal pays in the quote's currency;
-        // helper quotes carry currency_code, business quotes are USD.
-        currency: q.currency_code || 'USD',
+        // both use the persisted quote currency; historical unknown stays null.
+        currency: q.currency_code || null,
         validUntil: q.valid_until || null,
         version: Number(q.version || 1),
       })),

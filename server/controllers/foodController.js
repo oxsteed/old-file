@@ -32,7 +32,8 @@ const { notifyRefundIssued } = require('../services/refundNotification');
 const emailService = require('../services/emailService');
 const { renderOxSteedEmail } = require('../utils/emailTemplate');
 const { maskEmail } = require('../utils/directQuote');
-const { sanitizeMessage } = require('../utils/messageSanitizer');
+const { prepareConversationSend } = require('../services/conversationSendPolicy');
+const { messageRecipientsSql } = require('../services/businessMemberScope');
 const { ensureBusinessConversation, mirrorMessage } = require('../services/businessConversationSync');
 const { createSupportCase } = require('../services/supportCaseService');
 const { scheduleSupportMessageNotifications } = require('../services/supportNotificationService');
@@ -10632,7 +10633,7 @@ exports.createRestaurantCustomerMessage = async (req, res, next) => {
          JOIN users owner ON owner.id = b.user_id
         WHERE fr.id = $1
           AND fr.status IN ('active', 'paused', 'draft')
-          AND b.is_active = TRUE
+          AND b.is_active = TRUE AND fr.owner_user_id = b.user_id
           AND b.deleted_at IS NULL
           AND owner.deleted_at IS NULL
           AND owner.is_active = TRUE
@@ -10656,101 +10657,65 @@ exports.createRestaurantCustomerMessage = async (req, res, next) => {
     }
 
     const cleanSubject = subject || `Question for ${restaurant.display_name}`;
-    const chatContent = sanitizeMessage(
-      cleanSubject ? `${cleanSubject}\n\n${message}` : message
-    ).slice(0, 4000);
+    const rawContent = `${cleanSubject}\n\n${message}`;
     const customerName = `${req.user.first_name || ''} ${req.user.last_name || ''}`.trim() || 'OxSteed customer';
     const customerEmail = req.user.email || null;
-    const canCreateInboxThread = restaurant.business_id
-      && restaurant.owner_user_id
-      && String(restaurant.owner_user_id) !== String(req.user.id);
-
     const result = await withTransaction(pool, async (client) => {
+      // Serialize first contact and retries for this customer and business.
+      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))',
+        [`restaurant-inquiry:${restaurant.business_id}:${req.user.id}`]);
+      let prior = null;
       if (clientMessageId) {
-        const { rows: replayRows } = await client.query(
-          `SELECT id, restaurant_id, business_id, customer_user_id, subject, message, status,
-                  conversation_id, chat_message_id, created_at
-             FROM food_restaurant_customer_messages
-            WHERE restaurant_id = $1
-              AND customer_user_id = $2
-              AND client_message_id = $3`,
+        const { rows } = await client.query(
+          `SELECT r.id, r.restaurant_id, r.business_id, r.customer_user_id, r.subject, r.message, r.status,
+                  r.conversation_id, r.chat_message_id, r.client_message_id, r.created_at,
+                  m.id AS live_message_id
+             FROM food_restaurant_customer_messages r
+             LEFT JOIN messages m ON m.id = r.chat_message_id AND m.conversation_id = r.conversation_id
+               AND m.sender_id = r.customer_user_id AND m.client_message_id = r.client_message_id
+               AND m.deleted_at IS NULL AND m.edited_at IS NULL
+            WHERE r.restaurant_id = $1 AND r.customer_user_id = $2 AND r.client_message_id = $3`,
           [restaurant.id, req.user.id, clientMessageId]
         );
-        if (replayRows[0]) {
-          return {
-            record: replayRows[0],
-            conversationId: replayRows[0].conversation_id,
-            chatMessageId: replayRows[0].chat_message_id,
-            replayed: true,
-          };
+        prior = rows[0];
+        if (prior && (!prior.live_message_id || String(prior.business_id) !== String(restaurant.business_id)
+            || prior.subject !== cleanSubject || prior.message !== message)) {
+          throw new AppError('Restaurant message retry does not match', 409, 'message_retry_mismatch');
         }
       }
 
-      let threadId = null;
-      let messageId = null;
-
-      if (canCreateInboxThread) {
-        const existing = await client.query(
-          `SELECT id
-             FROM conversations
-            WHERE customer_id = $1
-              AND helper_id = $2
-              AND job_id IS NULL
-              AND business_id = $3
-            LIMIT 1`,
+      const { rows } = await client.query(
+        `SELECT id, status, archived_at FROM conversations
+          WHERE customer_id = $1 AND helper_id = $2 AND job_id IS NULL AND business_id = $3
+            AND ($4::uuid IS NULL OR id = $4)
+          ORDER BY updated_at DESC NULLS LAST, id DESC LIMIT 1 FOR UPDATE`,
+        [req.user.id, restaurant.owner_user_id, restaurant.business_id, prior?.conversation_id || null]
+      );
+      let thread = rows[0];
+      if (!thread && !prior) {
+        const inserted = await client.query(
+          `INSERT INTO conversations (customer_id, helper_id, job_id, business_id, last_message_at)
+           VALUES ($1, $2, NULL, $3, NOW()) ON CONFLICT DO NOTHING RETURNING id, status, archived_at`,
           [req.user.id, restaurant.owner_user_id, restaurant.business_id]
         );
-
-        if (existing.rows[0]) {
-          threadId = existing.rows[0].id;
-        } else {
-          const insertedConversation = await client.query(
-            `INSERT INTO conversations (customer_id, helper_id, job_id, business_id, last_message_at)
-             VALUES ($1, $2, NULL, $3, NOW())
-             ON CONFLICT DO NOTHING
-             RETURNING id`,
-            [req.user.id, restaurant.owner_user_id, restaurant.business_id]
-          );
-
-          if (insertedConversation.rows[0]) {
-            threadId = insertedConversation.rows[0].id;
-          } else {
-            const concurrent = await client.query(
-              `SELECT id
-                 FROM conversations
-                WHERE customer_id = $1
-                  AND helper_id = $2
-                  AND job_id IS NULL
-                  AND business_id = $3
-                LIMIT 1`,
-              [req.user.id, restaurant.owner_user_id, restaurant.business_id]
-            );
-            threadId = concurrent.rows[0] && concurrent.rows[0].id;
-          }
-        }
-
-        if (!threadId) {
-          throw new AppError('Failed to create restaurant conversation', 500, 'restaurant_conversation_failed');
-        }
-
-        const insertedMessage = await primaryMessageEncryption.insertMessage(client, 'foodKeyed', true,
-          [threadId, req.user.id, chatContent, clientMessageId]
-        );
-        messageId = insertedMessage.rows[0] && insertedMessage.rows[0].id;
-        if (!messageId && clientMessageId) {
-          const { rows: existingMessageRows } = await client.query(
-            `SELECT id FROM messages
-              WHERE conversation_id = $1 AND client_message_id = $2`,
-            [threadId, clientMessageId]
-          );
-          messageId = existingMessageRows[0] && existingMessageRows[0].id;
-        }
-
-        await client.query(
-          'UPDATE conversations SET last_message_at = NOW(), updated_at = NOW() WHERE id = $1',
-          [threadId]
-        );
+        thread = inserted.rows[0];
       }
+      if (!thread) throw new AppError('Restaurant conversation unavailable', 409, 'restaurant_conversation_failed');
+      const threadId = thread.id;
+      const { content: chatContent } = await prepareConversationSend(client, {
+        conversationId: threadId, userId: req.user.id, rawContent,
+        conv: { ...thread, customer_id: req.user.id, helper_id: restaurant.owner_user_id, business_id: restaurant.business_id },
+      });
+      if (prior) {
+        return { record: prior, conversationId: threadId, chatMessageId: prior.chat_message_id, chatContent, replayed: true };
+      }
+      const insertedMessage = await primaryMessageEncryption.insertMessage(client, 'foodKeyed', true,
+        [threadId, req.user.id, chatContent, clientMessageId]
+      );
+      const messageId = insertedMessage.rows[0]?.id;
+      // A conflict with no matching restaurant record is never a successful retry.
+      if (!messageId) throw new AppError('Restaurant message conflict', 409, 'message_retry_mismatch');
+      await client.query('UPDATE conversations SET last_message_at = NOW(), updated_at = NOW() WHERE id = $1', [threadId]);
 
       const insertedRecord = await client.query(
         `INSERT INTO food_restaurant_customer_messages
@@ -10766,43 +10731,26 @@ exports.createRestaurantCustomerMessage = async (req, res, next) => {
           req.user.id,
           cleanSubject,
           message,
-          JSON.stringify({
-            source: 'oxsteed_main_ios',
-            userAgent: req.get('user-agent') || null,
-          }),
+          JSON.stringify({ source: 'restaurant_contact' }),
           threadId,
           messageId,
           clientMessageId,
         ]
       );
 
-      if (!insertedRecord.rows[0] && clientMessageId) {
-        const { rows: replayRows } = await client.query(
-          `SELECT id, restaurant_id, business_id, customer_user_id, subject, message, status,
-                  conversation_id, chat_message_id, client_message_id, created_at
-             FROM food_restaurant_customer_messages
-            WHERE restaurant_id = $1
-              AND customer_user_id = $2
-              AND client_message_id = $3`,
-          [restaurant.id, req.user.id, clientMessageId]
-        );
-        if (!replayRows[0]) throw new AppError('Restaurant message retry could not be recovered', 409, 'message_retry_failed');
-        return {
-          record: replayRows[0],
-          conversationId: replayRows[0].conversation_id,
-          chatMessageId: replayRows[0].chat_message_id,
-          replayed: true,
-        };
+      if (!insertedRecord.rows[0]) {
+        throw new AppError('Restaurant message conflict', 409, 'message_retry_mismatch');
       }
 
       return {
         record: insertedRecord.rows[0],
+        chatContent,
         conversationId: threadId,
         chatMessageId: messageId,
         replayed: false,
       };
     }, 'create_restaurant_customer_message');
-    const { record, conversationId, chatMessageId } = result;
+    const { record, conversationId, chatMessageId, chatContent } = result;
 
     if (conversationId && restaurant.business_id) {
       const businessConversationId = await ensureBusinessConversation({
@@ -10816,8 +10764,9 @@ exports.createRestaurantCustomerMessage = async (req, res, next) => {
         createdById: req.user.id,
       });
 
-      await mirrorMessage({
+      const mirrored = businessConversationId && await mirrorMessage({
         businessConversationId,
+        legacyConversationId: conversationId,
         senderId: req.user.id,
         senderName: customerName,
         senderEmail: customerEmail,
@@ -10827,18 +10776,13 @@ exports.createRestaurantCustomerMessage = async (req, res, next) => {
         legacyMessageId: chatMessageId,
         clientMessageId,
       });
+      if (!mirrored) throw new AppError('Restaurant inbox unavailable', 503, 'restaurant_inbox_unavailable');
     }
 
     if (!result?.replayed && restaurant.business_id) {
       const recipientIds = new Set();
-      if (restaurant.owner_user_id) recipientIds.add(String(restaurant.owner_user_id));
       try {
-        const { rows: reps } = await pool.query(
-          `SELECT member_id
-             FROM business_members
-            WHERE business_id = $1 AND status = 'active'`,
-          [restaurant.business_id]
-        );
+        const { rows: reps } = await pool.query(messageRecipientsSql(), [restaurant.business_id, conversationId]);
         reps.forEach((row) => recipientIds.add(String(row.member_id)));
       } catch (repError) {
         logger.warn('Failed to load restaurant business representatives', {

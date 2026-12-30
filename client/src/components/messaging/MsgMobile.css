@@ -365,6 +365,24 @@
     display: none;
   }
 
+  /* Keep the usual one-row mobile composer and dedicate that same row to
+     active voice controls (the existing draft stays in state). Avoid
+     stacking a second tool row below the viewport on short phones. */
+  .msg-mobile-sheet .msg-mobile-sheet-row:has(.msg-voice-recorder:is(.active, .preview, .starting)) .msg-mobile-action-bar {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+  .msg-mobile-sheet .msg-mobile-sheet-row:has(.msg-voice-recorder:is(.active, .preview, .starting)) :is(.msg-mobile-action-bar > button, textarea, button[type="submit"]) {
+    display: none !important;
+  }
+  .msg-mobile-sheet .msg-voice-recorder {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+  .msg-mobile-sheet .msg-voice-error {
+    max-width: min(100%, 180px);
+  }
+
   .msg-mobile-sheet .msg-mobile-sheet-row textarea {
     flex: 1 1 auto;
     min-width: 0;

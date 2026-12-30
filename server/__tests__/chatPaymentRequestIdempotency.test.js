@@ -27,7 +27,7 @@ jest.mock('../services/chatOxsteedCreditPayment', () => ({
   ...jest.requireActual('../services/chatOxsteedCreditPayment'),
   normalizePaymentRequestPayload: jest.fn((body) => ({
     conversationId: body.conversationId,
-    guestSessionId: null,
+    guestSessionId: body.guestSessionId || null,
     amountCents: body.amountCents,
     currency: body.currency || 'USD',
     memo: body.memo || null,
@@ -165,4 +165,14 @@ test('a client-supplied businessId naming another business is ignored', async ()
   // client-supplied one (Dec 1 batch A3, decision 3).
   expect(insert[1][2]).toBeNull();
   expect(insert[1][3]).toBe('provider-1');
+});
+
+test('a read-only guest inquiry grant cannot create payment requests', async () => {
+  const { assertGuestInquiryAccess } = require('../services/chatThreadAccess');
+  assertGuestInquiryAccess.mockResolvedValueOnce(null);
+  const res = await request(buildApp()).post('/api/chat/payments/request')
+    .send({ guestSessionId: 'inquiry', amountCents: 1200 });
+  expect(res.status).toBe(403);
+  expect(assertGuestInquiryAccess).toHaveBeenCalledWith('provider-1', 'inquiry', 'reply');
+  expect(mockQuery).not.toHaveBeenCalled();
 });

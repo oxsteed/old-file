@@ -1,4 +1,5 @@
 const guestMessageEncryption = require('../security/guestProfileMessageEncryption');
+const { refreshGuestAttachmentUrls } = require('../controllers/messageController');
 const router = require('express').Router();
 const {
   chatMessage,
@@ -169,26 +170,31 @@ router.post('/sessions/guest/verify/resend', authLimiter, profileChatLimiter, re
 // GET /api/chat/sessions/guest/messages - verified guest history for the bound session
 router.get('/sessions/guest/messages', chatLimiter, optionalAuth, async (req, res) => {
   try {
+    res.set('Cache-Control', 'no-store');
     const session = req.guestSession;
     if (!session) return res.status(401).json({ error: 'Verified guest session required', code: 'auth_error' });
     const strict = guestMessageEncryption.READ_GUEST_PROFILE_MESSAGES;
-    const fields = ['id','sender_type','sender_name','message','created_at'];
+    const fields = ['id','sender_type','sender_name','message','created_at','client_message_id','attachments'];
     const { rows } = await pool.query(
       `SELECT ${guestMessageEncryption.projection(fields,strict)}
          FROM guest_profile_chat_messages
         WHERE session_id = $1
-        ORDER BY created_at ASC
+        ORDER BY created_at DESC, id DESC
         LIMIT 500`,
       [session.id],
     );
-    res.json(guestMessageEncryption.presentRows(rows,fields,session.id,strict).map((row) => ({
+    res.json(await Promise.all(guestMessageEncryption.presentRows(rows,fields,session.id,strict).reverse().map(async (row) => ({
       id: String(row.id),
       itemType: 'message',
-      authorType: row.sender_type === 'guest' ? 'user' : 'helper_human',
+      authorType: row.sender_type === 'guest' ? 'user' : row.sender_type === 'system_ai' || row.sender_type === 'system' ? 'helper_ai' : 'helper_human',
+      ...(row.sender_type === 'guest' && row.client_message_id ? { clientMessageId: String(row.client_message_id) } : {}),
       sender_name: row.sender_name,
       content: row.message,
       timestamp: row.created_at,
-    })));
+      attachments: (await refreshGuestAttachmentUrls(row.attachments, session.id) || []).filter(a => a && typeof a.url === 'string' && a.url).map(a => ({
+        url: a.url, filename: a.filename, type: a.type, size: a.size,
+      })),
+    }))));
   } catch (err) {
     logger.error('Failed to load guest chat history', { error: err.message });
     res.status(500).json({ error: 'Failed to load guest chat history' });

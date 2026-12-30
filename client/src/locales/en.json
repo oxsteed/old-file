@@ -6724,6 +6724,8 @@
       "openJob": "View job"
     },
     "quoteShare": {
+      "loadFailed": "Could not load quotes.",
+      "invalidLine": "Enter a description, a positive quantity and a valid price for each item.",
       "title": "Share a quote",
       "button": "Quote",
       "pickTab": "Pick existing",
@@ -6885,6 +6887,7 @@
     "unblockFailed": "Could not unblock this user.",
     "unblockConfirm": "Unblock this person so you can message each other again?",
     "blockConfirm": "Block this person from messaging you?",
+    "businessReadOnly": "You can read this conversation, but you don’t have permission to reply.",
     "archivedReadOnly": "This conversation is archived. Restore it to continue messaging."
   },
   "msgA11y": {
@@ -55762,6 +55765,7 @@
       "ownerOnly": "Only the owner can change these policies.",
       "thresholds": "Approval thresholds",
       "thresholdsHelp": "Leave a field empty for no limit. Amounts are in dollars.",
+      "quoteCurrencyReviewRequired": "Quote thresholds have no verified currency. While a threshold is enabled, every non-owner quote requires independent approval.",
       "quote": "Quotes above this need approval to send",
       "expense": "Expenses above this need approval",
       "refund": "Refunds above this: owner only",
@@ -59648,6 +59652,8 @@
     "pickerHelpers": "Helpers",
     "pickerNoResults": "No matches for that search.",
     "inbox": {
+      "minimizeCall": "Minimize call",
+      "restoreCall": "Return to call",
       "verifiedHelper": "Verified Helper",
       "job": "Job: {{title}}",
       "status": "Status: {{status}}",

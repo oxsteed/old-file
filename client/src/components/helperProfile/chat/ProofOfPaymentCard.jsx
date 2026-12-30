@@ -13,6 +13,7 @@ export default function ProofOfPaymentCard({
   guestAuthHeaders = null,
   onStatusChange = null,
   onRefundRequest = null,
+  conversationId = null,
   readOnly = false,
   compact = false,
 }) {
@@ -33,10 +34,13 @@ export default function ProofOfPaymentCard({
     setError(null);
     try {
       const { data } = await api.get(`/chat/pop/${popId}`, { headers: guestAuthHeaders || undefined });
+      if (!data?.id || String(data.id) !== String(popId)
+          || (conversationId && String(data.conversation_id) !== String(conversationId))) throw new Error();
       setPop(data);
     } catch {
       if (parsed) {
         setPop({
+          preview: true,
           id: parsed.id,
           status: parsed.status,
           amount_cents: parsed.amountCents,
@@ -52,7 +56,7 @@ export default function ProofOfPaymentCard({
     } finally {
       setLoading(false);
     }
-  }, [popId, guestAuthHeaders, parsed, t]);
+  }, [popId, guestAuthHeaders, parsed, t, conversationId]);
 
   useEffect(() => {
     if (!initialPop) load();
@@ -62,7 +66,7 @@ export default function ProofOfPaymentCard({
   const amount = pop?.amount_cents ?? parsed?.amountCents ?? 0;
 
   const confirm = async (action) => {
-    if (readOnly || !popId || !isProvider) return;
+    if (readOnly || !popId || !isProvider || !pop?.id) return;
     setBusy(true);
     setError(null);
     try {
@@ -70,7 +74,8 @@ export default function ProofOfPaymentCard({
         action,
         reason: action === 'reject' ? rejectReason || undefined : undefined,
       });
-      setPop(data.pop || { ...pop, status: action === 'confirm' ? 'confirmed' : 'rejected' });
+      if (!data?.pop?.id || String(data.pop.id) !== String(popId)) throw new Error();
+      setPop(data.pop);
       onStatusChange?.(data.pop?.status);
     } catch {
       setError(t('helperProfile.messenger.popConfirmError'));
@@ -142,7 +147,7 @@ export default function ProofOfPaymentCard({
             <Download size={14} aria-hidden /> {t('helperProfile.messenger.popDownload')}
           </button>
         ) : null}
-        {!readOnly && isProvider && status === 'submitted' ? (
+        {!readOnly && isProvider && pop?.id && !pop.preview && status === 'submitted' ? (
           <>
             <button type="button" className="artifact-btn primary" disabled={busy} onClick={() => confirm('confirm')} data-track-private>
               <Check size={14} aria-hidden /> {t('helperProfile.messenger.popConfirm')}
@@ -159,7 +164,7 @@ export default function ProofOfPaymentCard({
           </>
         ) : null}
         {!readOnly && isProvider && onRefundRequest && (status === 'confirmed' || status === 'partially_refunded')
-          && String(pop?.payment_method || parsed?.paymentMethod || '').toLowerCase().includes('credit') ? (
+          && pop?.credit_refundable === true && conversationId && String(pop.conversation_id) === String(conversationId) ? (
           <button
             type="button"
             className="artifact-btn"
@@ -168,7 +173,7 @@ export default function ProofOfPaymentCard({
               onRefundRequest({
                 popId: pop?.id || parsed?.id,
                 paymentRequestId: pop?.payment_request_id || null,
-                creditTxnId: pop?.credit_txn_id || pop?.transaction_id || parsed?.transactionId || null,
+                reload: load,
                 amountCents: Math.max(
                   0,
                   Number(pop?.amount_cents ?? parsed?.amountCents ?? 0) -

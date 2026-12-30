@@ -154,6 +154,15 @@ function disconnectUserSockets(userId) {
   catch (err) { logger.warn('disconnectUserSockets failed', { userId: String(userId), error: err.message }); }
 }
 
+function revokeGuestSessionSockets(sessionId) {
+  if (!io || !sessionId) return;
+  try {
+    const room = io.in(`guest_session_${sessionId}`);
+    room.emit('guest_chat:revoked');
+    room.disconnectSockets(false);
+  } catch (err) { logger.warn('Guest session socket revocation failed', { error: err.message }); }
+}
+
 async function getSocketCount(roomName) {
   if (!io) return 0;
   try {
@@ -472,7 +481,7 @@ async function canSeeBusinessConversation(businessId, userId, conversationId) {
 
 function broadcastToBusinessOrders(businessId, event, data) {
   if (!io || !businessId) return;
-  io.to(`business_${businessId}_orders`).emit(event, idOnly(data));
+  io.to(`business_${businessId}_orders`).emit(event, { ...idOnly(data), business_id: businessId });
 }
 
 // Public, read-only restaurant-display namespace.
@@ -537,7 +546,7 @@ module.exports = {
   broadcastToRoom, broadcastToOpsDelivery, broadcastToJobRoom, broadcastCreditBalance,
   initMedia, broadcastToMediaPost,
   broadcastNewGuestSession, broadcastGuestSessionUpdate, broadcastGuestChatMessage,
-  disconnectUserSockets, getSocketCount, validateConversationAccess,
+  disconnectUserSockets, revokeGuestSessionSockets, getSocketCount, validateConversationAccess,
   joinBusinessRooms, listUserBusinessIds, refreshUserBusinessRooms, refreshBusinessRooms,
   scheduleBusinessRoomRevalidation, computeBusinessRooms, userHasBusinessPermission,
   canSeeBusinessConversation,

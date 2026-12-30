@@ -69,7 +69,9 @@ describe('F05 reviseQuote status gate', () => {
   function routeForRevise(parent) {
     mockQuery.mockImplementation(async (sql, params = []) => {
       const text = String(sql);
-      if (text.includes('FROM business_quotes WHERE id = $1')) return { rows: [parent] };
+      if (text.includes('FROM business_quotes WHERE id = $1')) return { rows: [{...parent,business_id:1,total_cents:1000}] };
+      if(text.includes('SELECT b.id AS business_id'))return {rows:[{business_id:1,role:'owner',membership_id:null}]};
+      if(text.includes('INSERT INTO business_quotes'))return {rows:[{...parent,id:'q2',business_id:1,total_cents:5000,currency_code:'USD',status:'sent',version:2}]};
       if (text.includes('FROM businesses b')) {
         return { rows: [{ id: 'b1', user_id: __ids.HELPER, business_name: 'Biz' }] };
       }
@@ -84,7 +86,7 @@ describe('F05 reviseQuote status gate', () => {
   test('accepted quote cannot be revised (409 quote_locked), no supersede write', async () => {
     routeForRevise({
       id: 'q1', status: 'approved', version: 1, superseded_at: null,
-      business_id: 'b1', conversation_id: __ids.CONV, guest_session_id: null,
+      business_id: 1, conversation_id: null, guest_session_id: null,
       booking_request_id: null, line_items: [], tax_rate: 0,
       title: 'T', client_name: 'C', client_email: 'c@x.com', valid_until: null,
     });
@@ -108,8 +110,8 @@ describe('F05 reviseQuote status gate', () => {
 
   test('declined quote stays revisable (reaches supersede write)', async () => {
     routeForRevise({
-      id: 'q1', status: 'declined', version: 1, superseded_at: null,
-      business_id: 'b1', conversation_id: __ids.CONV, guest_session_id: null,
+      id: 'q1', status: 'declined', version: 1, superseded_at: null,currency_code:'USD',
+      business_id: 1, conversation_id: null, guest_session_id: null,
       booking_request_id: null, line_items: [], tax_rate: 0,
       title: 'T', client_name: 'C', client_email: 'c@x.com', valid_until: null,
     });
@@ -251,14 +253,14 @@ describe('F08 refund rolls back quote paid metadata', () => {
 
   test('full refund decrements amount_paid_cents and recomputes payment_status', async () => {
     const pop = {
-      id: 'pop1', conversation_id: __ids.CONV, status: 'confirmed',
+      id: 'pop1', conversation_id: __ids.CONV, helper_id: __ids.HELPER, business_id:null, status: 'confirmed',
       amount_cents: 5000, refunded_amount_cents: 0, currency: 'USD',
       payment_method: 'oxsteed_credit', transaction_id: 'purchase-txn-1',
       credit_txn_id: 'purchase-txn-1', quote_kind: 'helper', quote_id: 'q9',
       payment_request_id: 'pr1',
     };
     const payReq = {
-      id: 'pr1', conversation_id: __ids.CONV, status: 'paid',
+      id: 'pr1', conversation_id: __ids.CONV, helper_id: __ids.HELPER, business_id:null, status: 'paid',
       amount_cents: 5000, refunded_amount_cents: 0, currency: 'USD',
       credit_txn_id: 'purchase-txn-1', paid_pop_id: 'pop1',
       quote_kind: 'helper', quote_id: 'q9',
@@ -269,6 +271,7 @@ describe('F08 refund rolls back quote paid metadata', () => {
       if (text.includes('FROM chat_payment_requests WHERE id = $1')) return { rows: [payReq] };
       if (text.includes('FROM chat_proof_of_payments WHERE id = $1')) return { rows: [pop] };
       if (text.includes('FROM chat_credit_refunds')) return { rows: [] };
+      if (text.includes('FROM helper_quotes WHERE id =')) return {rows:[{id:'q9',conversation_id:__ids.CONV,guest_session_id:null,helper_id:__ids.HELPER,business_id:null,currency_code:'USD',total_cents:5000,amount_paid_cents:5000}]};
       if (text.includes('UPDATE chat_proof_of_payments')) return { rows: [{ ...pop, status: 'refunded', refunded_amount_cents: 5000 }] };
       if (text.includes('UPDATE chat_payment_requests')) return { rows: [{ ...payReq, status: 'refunded', refunded_amount_cents: 5000 }] };
       if (text.includes('UPDATE helper_quotes') && text.includes('amount_paid_cents = GREATEST')) {
@@ -492,5 +495,71 @@ describe('F13 intake follow-up rounds', () => {
     // Prior answer kept, new answer merged; required validation passed
     // without re-submitting the old answer.
     expect(savedResponses).toEqual({ field_1: 'A1', field_2: 'A2' });
+  });
+});
+
+describe('messenger Credit refund binding and recovery', () => {
+  const controller = require('../controllers/chatOxsteedCreditPaymentController');
+  const credit = require('../services/oxsteedCreditService');
+  const proof = { id: 'proof', conversation_id: __ids.CONV, helper_id:__ids.HELPER, business_id:null, credit_txn_id: 'purchase', transaction_id: 'purchase',
+    payment_method: 'oxsteed_credit', status: 'confirmed', amount_cents: 1000, refunded_amount_cents: 0, currency: 'USD' };
+  async function attempt({ pop = proof, current = pop, payment = null, path = 'by-pop', quote = null } = {}) {
+    let readRequest = false;
+    mockQuery.mockImplementation(async sql => {
+      if (sql.includes('FROM chat_payment_requests WHERE id')) {
+        readRequest = true;
+        return { rows: payment ? [payment] : [] };
+      }
+      if (sql.includes('FROM chat_proof_of_payments WHERE id')) return { rows: [sql.includes('FOR UPDATE') ? current : pop] };
+      if (sql.includes('FROM helper_quotes WHERE id')) return {rows:quote?[quote]:[]};
+      if (sql.includes('UPDATE chat_proof_of_payments')) return { rows: [current] };
+      if (sql.includes('INSERT INTO chat_credit_refunds')) return { rows: [{ id: 'refund', refund_txn_id: 'posted', amount_cents: 300 }] };
+      if (sql.includes('INSERT INTO messages')) return { rows: [{ id: 'm1' }] };
+      return { rows: [] };
+    });
+    const req = { params: { id: path }, user: { id: __ids.HELPER }, headers: {}, get: () => null,
+      body: { popId: 'proof', conversationId: __ids.CONV, reason: 'fixture', amountCents: 300, idempotencyKey: 'synthetic-refund-retry' } };
+    const res = mockRes();
+    const next = jest.fn();
+    await controller.refundChatCreditPayment(req, res, next);
+    expect(next).not.toHaveBeenCalled();
+    return { status: res.status.mock.calls[0][0], readRequest };
+  }
+
+  test.each([
+    ['manual receipt text', { pop: { ...proof, credit_txn_id: null } }],
+    ['unconfirmed receipt', { pop: { ...proof, status: 'submitted' } }],
+    ['unlinked payment request', { path: 'request', payment: { id: 'request', conversation_id: __ids.CONV, credit_txn_id: 'purchase' } }],
+    ['concurrent partial refund', { current: { ...proof, status: 'partially_refunded', refunded_amount_cents: 900 } }],
+    ['foreign provider proof',{pop:{...proof,helper_id:'other-provider'}}],
+    ['foreign business on direct proof',{pop:{...proof,business_id:42}}],
+    ['foreign quote on proof',{pop:{...proof,quote_kind:'helper',quote_id:'q1'},
+      quote:{id:'q1',conversation_id:'other-conversation',helper_id:__ids.HELPER}}],
+    ['quote currency mismatch',{pop:{...proof,quote_kind:'helper',quote_id:'q1'},
+      quote:{id:'q1',conversation_id:__ids.CONV,helper_id:__ids.HELPER,currency_code:'HTG'}}],
+    ['concurrently changed quote',{pop:{...proof,quote_kind:'helper',quote_id:'q1'},
+      current:{...proof,quote_kind:'helper',quote_id:'q2'}}],
+
+  ])('rejects %s before ledger access', async (_, input) => {
+    expect((await attempt(input)).status).toBe(409);
+    expect(credit.refundCreditInTransaction).not.toHaveBeenCalled();
+    expect(credit.refundCreditForReferenceInTransaction).not.toHaveBeenCalled();
+  });
+
+  test('by-pop is a route selector, never a payment request ID', async () => {
+    expect(await attempt()).toEqual({ status: 201, readRequest: false });
+    expect(credit.refundCreditInTransaction).toHaveBeenCalledTimes(1);
+  });
+
+  test('ledger denial cannot retry another purchase by conversation', async () => {
+    credit.refundCreditInTransaction.mockRejectedValueOnce(Object.assign(new Error('denied'), { status: 409 }));
+    expect((await attempt()).status).toBe(409);
+    expect(credit.refundCreditForReferenceInTransaction).not.toHaveBeenCalled();
+  });
+
+  test('missing refund transaction aborts before updating proof', async () => {
+    credit.refundCreditInTransaction.mockResolvedValueOnce({});
+    expect((await attempt()).status).toBe(409);
+    expect(mockQuery.mock.calls.some(([sql]) => sql.includes('UPDATE chat_proof_of_payments'))).toBe(false);
   });
 });

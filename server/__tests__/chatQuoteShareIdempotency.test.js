@@ -54,7 +54,7 @@ test('replays a quick-built quote without creating another quote or message', as
     guest_session_id: null,
     title: 'Service quote',
     total_cents: 2900,
-    status: 'sent',
+    status: 'sent', currency_code:'USD',
     token: 'quote-token',
     version: 1,
   };
@@ -66,6 +66,7 @@ test('replays a quick-built quote without creating another quote or message', as
   };
   const share = {
     id: 'share-1',
+    conversation_id: 'conversation-1',
     quote_kind: 'helper',
     quote_id: 'quote-1',
     message_id: 'message-1',
@@ -74,8 +75,10 @@ test('replays a quick-built quote without creating another quote or message', as
   };
 
   mockQuery
+    .mockResolvedValueOnce({ rows: [] }) // advisory lock
     .mockResolvedValueOnce({ rows: [{ id: 'conversation-1', customer_id: 'customer-1', helper_id: 'provider-1', business_id: null, job_id: null }] }) // first participant check
     .mockResolvedValueOnce({ rows: [] }) // first share-key lookup
+    .mockResolvedValueOnce({ rows: [] }) // orphan probe
     .mockResolvedValueOnce({ rows: [] }) // quote-key lookup
     .mockResolvedValueOnce({ rows: [quote] }) // quote insert
     .mockResolvedValueOnce({ rows: [quote] }) // quote linkage update
@@ -85,6 +88,7 @@ test('replays a quick-built quote without creating another quote or message', as
     .mockResolvedValueOnce({ rows: [] }) // digest prefs lookup (slice H, item 74)
     .mockResolvedValueOnce({ rows: [] }) // message notification outbox (inside message transaction)
     .mockResolvedValueOnce({ rows: [share] }) // share audit insert
+    .mockResolvedValueOnce({ rows: [] }) // retry advisory lock
     .mockResolvedValueOnce({ rows: [{ id: 'conversation-1', customer_id: 'customer-1', helper_id: 'provider-1', business_id: null, job_id: null }] }) // retry participant check
     .mockResolvedValueOnce({ rows: [share] }) // retry share-key lookup
     .mockResolvedValueOnce({ rows: [quote] }); // retry quote load
@@ -131,7 +135,7 @@ test('share audit ON CONFLICT predicate matches migration 547 partial index pred
     guest_session_id: null,
     title: 'Service quote',
     total_cents: 2900,
-    status: 'sent',
+    status: 'sent', currency_code:'USD',
     token: 'quote-token',
     version: 1,
   };
@@ -143,6 +147,7 @@ test('share audit ON CONFLICT predicate matches migration 547 partial index pred
   };
   const share = {
     id: 'share-1',
+    conversation_id: 'conversation-1',
     quote_kind: 'helper',
     quote_id: 'quote-1',
     message_id: 'message-1',
@@ -152,8 +157,10 @@ test('share audit ON CONFLICT predicate matches migration 547 partial index pred
   const conversation = { id: 'conversation-1', customer_id: 'customer-1', helper_id: 'provider-1', business_id: null, job_id: null };
 
   mockQuery
+    .mockResolvedValueOnce({ rows: [] }) // advisory lock
     .mockResolvedValueOnce({ rows: [conversation] }) // participant check
     .mockResolvedValueOnce({ rows: [] }) // share-key lookup
+    .mockResolvedValueOnce({ rows: [] }) // orphan probe
     .mockResolvedValueOnce({ rows: [] }) // quote-key lookup
     .mockResolvedValueOnce({ rows: [quote] }) // quote insert
     .mockResolvedValueOnce({ rows: [quote] }) // quote linkage update
@@ -194,4 +201,86 @@ test('share audit ON CONFLICT predicate matches migration 547 partial index pred
   const normalize = (s) => s.replace(/\s+/g, ' ').trim().toLowerCase();
   expect(normalize(arbiter[1])).toBe(normalize(indexDef[1]));
   expect(normalize(arbiter[2])).toBe(normalize(indexDef[2]));
+});
+
+const thread = { id: 'conversation-1', customer_id: 'customer-1', helper_id: 'provider-1', business_id: null };
+const requestBody = { kind: 'helper', conversationId: thread.id, quoteId: 'q1', clientRequestId: REQUEST_ID };
+
+test.each([
+  ['customer with helper capability', { customer_id: 'provider-1', helper_id: 'other' }, { helperId: 'provider-1' }],
+  ['booking site contact', { helper_id: 'other' }, { helperId: 'provider-1' }],
+  ['another business', { business_id: 10 }, { kind: 'business', businessId: 11 }],
+  ['business on a personal thread', {}, { kind: 'business', businessId: 11 }],
+  ['personal quote on a business thread', { business_id: 10 }, {}],
+])('rejects %s before accessing quotes', async (_, scope, supplied) => {
+  mockQuery.mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [{ ...thread, ...scope }] });
+  const res = await request(buildApp()).post('/api/chat/quotes/share').send({ ...requestBody, ...supplied });
+  expect(res.status).toBe(403);
+  expect(mockQuery).toHaveBeenCalledTimes(2);
+});
+
+test('requires a single destination', async () => {
+  const res = await request(buildApp()).post('/api/chat/quotes/share').send({ ...requestBody, guestSessionId: 'g1' });
+  expect(res.status).toBe(400);
+  expect(mockQuery).not.toHaveBeenCalled();
+});
+
+test.each([
+  { conversation_id: 'other' }, { guest_session_id: 'g1' }, { quote_kind: 'business' }, { quote_id: 'q2' },
+])('rejects an incompatible retry before returning a card %j', async mismatch => {
+  mockQuery.mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [thread] }).mockResolvedValueOnce({ rows: [{
+    conversation_id: thread.id, quote_kind: 'helper', quote_id: 'q1', ...mismatch,
+  }] });
+  const res = await request(buildApp()).post('/api/chat/quotes/share').send(requestBody);
+  expect(res.status).toBe(409);
+  expect(mockQuery).toHaveBeenCalledTimes(3);
+});
+
+test.each([{ conversation_id: 'other' }, { guest_session_id: 'g1' }, { client_user_id: 'other' }])(
+  'cannot relink a quote belonging to another recipient %j', async mismatch => {
+    mockQuery.mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [thread] }).mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [{ id: 'q1', helper_id: 'provider-1', ...mismatch }] });
+    const res = await request(buildApp()).post('/api/chat/quotes/share').send(requestBody);
+    expect(res.status).toBe(409);
+    expect(mockQuery).toHaveBeenCalledTimes(5);
+  });
+
+test.each([
+  ['different sender', false, { sender_id: 'customer-1' }, 409],
+  ['unrelated text', false, { content: 'ordinary message' }, 409],
+  ['deleted message', false, { deleted_at: '2026-12-29' }, 409],
+  ['guest reply', true, { sender_type: 'guest' }, 409],
+  ['another guest quote', true, { message: 'Quote\n[quote:q2]' }, 409],
+  ['matching guest message (legacy orphan)', true, {}, 409],
+  ['matching registered message (legacy orphan)', false, {}, 409],
+])('partial share with a prior message: %s', async (_, guest, changes, expected) => {
+  const destination = guest ? { guest_session_id: 'g1' } : { conversation_id: thread.id };
+  const quote = { ...destination, id: 'q1', helper_id: 'provider-1', status: 'sent', currency_code:'USD', token: 'fixture' };
+  const text = 'Quote\n[quote:q1]';
+  const prior = guest ? { sender_type: 'helper', message: text } : { sender_id: 'provider-1', content: text };
+  mockQuery.mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [guest ? { id: 'g1', helper_id: 'provider-1' } : thread] })
+    .mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [] })
+    .mockResolvedValueOnce({ rows: [quote] })
+    .mockResolvedValueOnce({ rows: [quote] });
+  if (!guest) mockQuery.mockResolvedValueOnce({ rows: [thread] });
+  mockQuery.mockResolvedValueOnce({ rows: [] })
+    .mockResolvedValueOnce({ rows: [{ id: 'm1', ...prior, ...changes }] })
+    .mockResolvedValueOnce({ rows: [{ id: 'share1' }] });
+  const body = guest ? { ...requestBody, conversationId: null, guestSessionId: 'g1' } : requestBody;
+  const response = await request(buildApp()).post('/api/chat/quotes/share').send(body);
+  expect(response.status).toBe(expected);
+  expect(mockQuery.mock.calls.some(([sql]) => sql.includes('INSERT INTO chat_quote_shares'))).toBe(expected === 201);
+  expect(socketService.broadcastToConversation).not.toHaveBeenCalled();
+});
+
+test.each([['m1', 409], ['other', 409]])('refuses legacy bypass winner with message %s', async (messageId, expected) => {
+  const quote = { id: 'q1', helper_id: 'provider-1', conversation_id: thread.id, status: 'sent', currency_code:'USD', token: 'fixture' };
+  const existing = { id: 'm1', sender_id: 'provider-1', content: 'Quote\n[quote:q1]' };
+  const winner = { conversation_id: thread.id, quote_kind: 'helper', quote_id: 'q1', message_id: messageId };
+  for (const row of [null, thread, null, null, quote, quote, thread, {id:'fresh'}, null, null, null, null, winner]) {
+    mockQuery.mockResolvedValueOnce({ rows: row ? [row] : [] });
+  }
+  const response = await request(buildApp()).post('/api/chat/quotes/share').send(requestBody);
+  expect(response.status).toBe(expected);
+  expect(socketService.broadcastToConversation).not.toHaveBeenCalled();
 });

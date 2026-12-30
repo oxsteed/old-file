@@ -125,13 +125,13 @@ function stripQuoteMarkers(text) {
     .trim();
 }
 
-function buildShareMessageContent({ marker, title, totalCents, tPreface }) {
+function buildShareMessageContent({ marker, title, totalCents, currency, tPreface }) {
   if (!marker) return '';
   const dollars = ((Number(totalCents) || 0) / 100).toFixed(2);
   const preface =
     typeof tPreface === 'string' && tPreface.trim()
       ? tPreface.trim()
-      : `Quote: ${title || 'Estimate'} — $${dollars}`;
+      : `Quote: ${title || 'Estimate'}${currency ? ` — ${currency} ${dollars}` : ''}`;
   return `${preface}\n${marker}`;
 }
 
@@ -211,6 +211,9 @@ function toPublicQuoteCard(kind, row) {
     tax_rate: Number(row.tax_rate) || 0,
     tax_cents: Number(row.tax_cents) || Math.round(((Number(row.subtotal_cents) || 0) * (Number(row.tax_rate) || 0)) / 100),
     total_cents: Number(row.total_cents) || 0,
+    amount_paid_cents: Number(row.amount_paid_cents) || 0,
+    currency: row.currency_code || null,
+    currency_code: row.currency_code || null,
     status: chatStatus,
     db_status: row.status,
     valid_until: row.valid_until || null,

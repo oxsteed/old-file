@@ -21,6 +21,7 @@ const SENDER_CONTACT=[{alias:'u',prefix:'sender',fields:{email:'sender_email'},d
 const pool = require('../db');
 const logger = require('../utils/logger');
 const socketService = require('./socketService');
+const { belongsTo } = require('./businessMessageFiles');
 const { withTransaction } = require('../utils/transaction');
 
 /**
@@ -69,9 +70,10 @@ async function ensureBusinessConversation(args) {
       if (legacyConversationId) {
         const existing = await client.query(
           `SELECT id FROM business_conversations
-           WHERE business_id = $1 AND legacy_conversation_id = $2
+           WHERE business_id = $1 AND legacy_conversation_id = $2 AND conversation_type = 'customer'
+             AND customer_id IS NOT DISTINCT FROM $3::uuid
            LIMIT 1`,
-          [businessId, legacyConversationId]
+          [businessId, legacyConversationId, customerId]
         ).catch(() => ({ rows: [] }));
         if (existing.rows[0]) return existing.rows[0].id;
       }
@@ -81,11 +83,13 @@ async function ensureBusinessConversation(args) {
         customerId
           ? `SELECT id FROM business_conversations
               WHERE business_id = $1 AND conversation_type = 'customer' AND customer_id = $2
-              ORDER BY last_message_at DESC NULLS LAST LIMIT 1`
+                AND ($3::uuid IS NULL OR legacy_conversation_id IS NULL)
+              ORDER BY last_message_at DESC NULLS LAST LIMIT 1 FOR UPDATE`
           : `SELECT id FROM business_conversations
-              WHERE business_id = $1 AND conversation_type = 'customer' AND customer_email = $2
-              ORDER BY last_message_at DESC NULLS LAST LIMIT 1`,
-        [businessId, customerId || customerEmail]
+              WHERE business_id = $1 AND conversation_type = 'customer' AND customer_email = $2 AND customer_id IS NULL
+                AND ($3::uuid IS NULL OR legacy_conversation_id IS NULL)
+              ORDER BY last_message_at DESC NULLS LAST LIMIT 1 FOR UPDATE`,
+        [businessId, customerId || customerEmail, legacyConversationId]
       );
       if (byCustomer.rows[0]) {
         // Backfill legacy id if missing
@@ -166,12 +170,17 @@ async function mirrorMessage(args) {
     senderType,
     content,
     messageType = 'text',
+    legacyConversationId = null,
+    attachments = [],
     legacyMessageId = null,
     clientMessageId = null,
   } = args || {};
 
   if (!businessConversationId) return null;
-  if (!senderType || !content) return null;
+  const files = legacyConversationId && legacyMessageId && Array.isArray(attachments)
+    ? attachments.filter(file => belongsTo(file?.key, `chat-attachments/c-${legacyConversationId}`)).slice(0, 10)
+    : [];
+  if (!senderType || (!content && !files.length)) return null;
 
   try {
     const writeMessage = async (client) => {
@@ -199,6 +208,7 @@ async function mirrorMessage(args) {
           WHERE EXISTS (
             SELECT 1 FROM business_conversations
              WHERE id = $1 AND status NOT IN ('archived', 'spam')
+               AND ($10::uuid IS NULL OR (legacy_conversation_id = $10 AND customer_id = $2 AND conversation_type = 'customer'))
           )
          ON CONFLICT (conversation_id, client_message_id)
          WHERE client_message_id IS NOT NULL DO NOTHING
@@ -213,6 +223,7 @@ async function mirrorMessage(args) {
           messageType,
           legacyMessageId,
           clientMessageId,
+          legacyConversationId,
         ]
       );
       let messageId = inserted.rows[0] && inserted.rows[0].id;
@@ -220,12 +231,24 @@ async function mirrorMessage(args) {
       if (!messageId && clientMessageId) {
         const existing = await client.query(
           `SELECT id FROM business_messages
-            WHERE conversation_id = $1 AND client_message_id = $2
+            WHERE conversation_id = $1 AND client_message_id = $2 AND deleted_at IS NULL
+              AND sender_id IS NOT DISTINCT FROM $3::uuid AND legacy_message_id IS NOT DISTINCT FROM $4::uuid
             LIMIT 1`,
-          [businessConversationId, clientMessageId],
+          [businessConversationId, clientMessageId, senderId, legacyMessageId],
         );
         messageId = existing.rows[0] && existing.rows[0].id;
         replayed = Boolean(messageId);
+      }
+      if (messageId && !replayed && files.length) {
+        await client.query(
+          `INSERT INTO business_message_attachments (message_id, file_name, file_url, file_size_bytes, file_type)
+           SELECT $1, filename, file_url, size, mime FROM jsonb_to_recordset($2::jsonb)
+             AS a(filename text, file_url text, size bigint, mime text)`,
+          [messageId, JSON.stringify(files.map(file => ({
+            filename: file.filename || 'Attachment', file_url: `private://${file.key}`, size: file.size,
+            mime: file.type?.slice(0, 100) || null,
+          })))],
+        );
       }
       return { messageId, replayed };
     };
@@ -368,6 +391,7 @@ async function mirrorLegacyMessage({ legacyConversationId, businessId = null, me
          JOIN conversations c ON c.id = bc.legacy_conversation_id
          LEFT JOIN users u ON u.id = $3
         WHERE bc.legacy_conversation_id = $1 AND bc.business_id = $2
+          AND c.business_id = bc.business_id AND c.customer_id = bc.customer_id AND bc.conversation_type = 'customer'
         LIMIT 1`,
       [legacyConversationId, businessId, message.sender_id],
     );
