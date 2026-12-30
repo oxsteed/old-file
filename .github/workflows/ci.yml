@@ -547,6 +547,7 @@ jobs:
             server/scripts/bootstrap-keyring-continuity.test.cjs \
             server/scripts/user-contact-missing-pair-proof.test.cjs \
             server/__tests__/fixtures/contactLeg3/planning.test.cjs \
+            server/scripts/contactLeg3WriterProjection.test.cjs \
             server/scripts/offline-snapshot-key-continuity.test.cjs \
             server/scripts/atomic-bootstrap-wrap-owner.test.cjs \
             server/scripts/atomic-bootstrap-wrap-private-bridge.test.cjs \
