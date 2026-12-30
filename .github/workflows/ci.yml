@@ -97,6 +97,7 @@ jobs:
       - name: Immutable migration history and filename order
         run: |
           node --test scripts/check-migration-history.test.cjs
+          node --test scripts/historical-migration-inventory.test.cjs
           node scripts/check-migration-history.cjs
           node scripts/check-hardcoded-fees.cjs
 
