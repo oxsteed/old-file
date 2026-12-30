@@ -213,3 +213,21 @@ canonical crypto, not native DB proof; next required work is native PG
 fault injection with true backend PIDs and real durable journal rehearsal,
 then independent protected review and explicit owner-approved local
 adapter commissioning. No live data, keys, commands or production writes.
+
+### Durable local journal rehearsal
+
+The source-only \`server/scripts/contactRepairDurableJournal.cjs\` filesystem
+primitive creates a nonce directory exclusively in a pre-created, canonical,
+owner-only local directory, fsyncs its parent, and writes each allowed state
+as a new exclusive 0600 file, fsyncing file and directory before acknowledgment.
+The directory is never removed or reclaimed by the primitive, including after
+an interrupted or rolled-back transaction. A new process cannot take over the
+same nonce. Truncated or incomplete claims remain consumed. Mismatched counts,
+state, intent or additional payloads fail closed; the independent readback
+must match the commit-pending counts. This module accepts synthetic evidence
+only. It does not authorize DB or key operations or prove hardware durability
+on remote storage. The native fixture now uses it in the disposable socket
+cluster, including the lost-acknowledgment/readback cases; separate tests prove
+filesystem crash/restart behavior and another process cannot claim a held nonce.
+The future installed operator still requires independently authenticated owner
+intent, private local durable storage and actual externally fenced writer proof.

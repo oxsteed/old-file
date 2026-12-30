@@ -551,6 +551,7 @@ jobs:
           env -i PATH="$PATH" NODE_ENV=test node --test \
             server/scripts/bootstrap-keyring-continuity.test.cjs \
             server/scripts/user-contact-missing-pair-proof.test.cjs \
+            server/scripts/contact-repair-durable-journal.test.cjs \
             server/__tests__/fixtures/contactLeg3/planning.test.cjs \
             server/scripts/contactLeg3WriterProjection.test.cjs \
             server/scripts/offline-snapshot-key-continuity.test.cjs \

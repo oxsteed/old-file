@@ -40,6 +40,7 @@ async function fixtureDb(){
  return new PGlite();
 }
 const {generateExplicitKeyring}=require('../utils/encryptionKeyring');
+const {createContactRepairDurableJournal}=require('./contactRepairDurableJournal.cjs');
 const {userContactColumns,generateUserId}=require('../security/contactFields');
 const {repairMissingUserContacts,censusConfiguredUserContacts,testOnly}=require('../services/userContactMissingPairRepair');
 const kek='a'.repeat(64),oldRoot='b'.repeat(64);
@@ -169,8 +170,10 @@ const expectedKeyProof=testOnly.keyProof(env);
      const intent={operationNonce:nonce,sourceBase:'696759f976d8e221e59554764e31942e4c6389b8',
        ownerApprovalDigest:'1'.repeat(64),configDigest:'2'.repeat(64),backupDigest:'3'.repeat(64),fleetFenceDigest:'4'.repeat(64),
        expectedScope:scope,expectedKeyProof,approvedCounts:initial.counts,syntheticOnly:true};
-     const journalFile=path.join(nativeSocket,'operator-'+nonce+'.jsonl');
-     const fd=fs.openSync(journalFile,'wx',0o600),stamps=[],pids=[],closing=[];
+     const journalRoot=fs.realpathSync(nativeSocket);
+     const journalDir=path.join(journalRoot,nonce);
+     let durableJournal;
+     const stamps=[],pids=[],closing=[];
      const contender=proveFence?await connectNative():null;
      let sessions=0,contenderDenied=false,commitActuallyAcknowledged=false;
      const operatorPool={connect:async()=>{
@@ -188,7 +191,11 @@ const expectedKeyProof=testOnly.keyProof(env);
        }};
      }};
      async function journal(metadata){
-       stamps.push(metadata.state);fs.writeSync(fd,JSON.stringify(metadata)+'\n');fs.fsyncSync(fd);
+       if(!durableJournal){
+         assert.equal(metadata.state,'intent-recorded');
+         durableJournal=createContactRepairDurableJournal({root:journalRoot,operationNonce:nonce,intentDigest:metadata.intentDigest});
+       }
+       assert.equal(await durableJournal.stamp(metadata),true);stamps.push(metadata.state);
        if(contender&&metadata.state==='commit-pending'){
          await contender.query("SET lock_timeout='250ms'");
          await assert.rejects(contender.query('UPDATE public.users SET phone_number=$2 WHERE id=$1',[ids[0],'synthetic-contender']),
@@ -218,11 +225,13 @@ const expectedKeyProof=testOnly.keyProof(env);
        const {rows:counts}=await query("SELECT count(*) FILTER (WHERE email_encrypted IS NOT NULL AND email_blind_index IS NOT NULL)::int AS emails,count(*) FILTER (WHERE phone_encrypted IS NOT NULL AND phone_blind_index IS NOT NULL)::int AS phones,count(*) FILTER (WHERE phone_number='last-verified-unrelated')::int AS unchanged FROM public.users");
        assert.deepEqual(counts[0],{emails:16,phones:9,unchanged:16});
        assert.equal((await query('SELECT count(*)::int AS n FROM public.user_contact_successor_indexes')).rows[0].n,0);
-       const records=fs.readFileSync(journalFile,'utf8').trim().split('\n').map(JSON.parse);
+       const rawRecords=fs.readdirSync(journalDir).sort().map(name=>fs.readFileSync(path.join(journalDir,name),'utf8'));
+       const records=rawRecords.map(JSON.parse);
        assert.deepEqual(records.map(x=>x.state),stamps);
        assert(records.every(x=>x.syntheticOnly===true&&x.productionAuthorized===false&&!Object.hasOwn(x,'expectedKeyProof')));
-       assert(!fs.readFileSync(journalFile,'utf8').includes('example.test'));
-     }finally{fs.closeSync(fd);if(contender)await contender.end();await Promise.all(closing);}
+       assert(rawRecords.every(raw=>!raw.includes('example.test')));
+       assert.throws(()=>createContactRepairDurableJournal({root:journalRoot,operationNonce:nonce,intentDigest:records[0].intentDigest}));
+     }finally{if(durableJournal)durableJournal.close();if(contender)await contender.end();await Promise.all(closing);}
    }
    await nativeOperator({proveFence:true});
    await nativeOperator({loseCommit:true});
