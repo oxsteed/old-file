@@ -156,6 +156,8 @@ if [[ "$include_sensitive" == 1 ]]; then
  if ! psql_fixture -v fixture_start="$fixture_start" -v fixture_end="$fixture_end" -f scripts/migration-baseline-operational-reference-seeds.sql > "$sensitive/operational-reference.json" 2>"$rootdir/operational-metadata.log";then echo 'operational source metadata query failed' >&2;exit 1;fi
  python3 scripts/migration-baseline-catalog-history.py --repo "$repo" --reference-projection-sql | psql_fixture -v fixture_start="$fixture_start" -v fixture_end="$fixture_end" > "$sensitive/catalog-history.json"
  if ! psql_fixture -v fixture_start="$fixture_start" -v fixture_end="$fixture_end" -f scripts/migration-baseline-source-policy-seeds.sql > "$sensitive/source-policy-reference.json" 2>"$rootdir/policy-metadata.log";then echo 'source policy metadata query failed' >&2;exit 1;fi
+ "$node_bin" scripts/migration-baseline-static-graph.cjs --reference-projection-sql | psql_fixture -v fixture_start="$fixture_start" -v fixture_end="$fixture_end" > "$sensitive/graph-projection.json"
+ psql_fixture -f scripts/migration-baseline-user-safe-field-shape.sql > "$sensitive/user-safe-field-shape.json"
  "$node_bin" scripts/migration-baseline-sensitive-reference.cjs --verify "$sensitive"
 fi
 complete=1

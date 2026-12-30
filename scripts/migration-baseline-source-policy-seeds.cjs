@@ -17,6 +17,7 @@ const hashes={
  "762_payment_rails_foundation.sql": "58f1bc93248f3d9e31b741b18e264718562eb8c27d0d5f8bb7c280bc2f9f9150",
  "809_credit_single_admin_self_approval.sql": "ad78a8975401e6fe0ce642cca070a7403d46f727d735fbec44df2f2321ee1e4a",
  "825_remove_dead_feature_flags.sql": "129f1fe6039ff44c2ea43945749a099f945de49c5616e260ea78ac0adb149210",
+ "863_oxsteed_funding_instructions.sql": "cda59cae99a57fec3271f870d91be2ffe2bc8d8926efb71ab1aba17e62f8532c",
  "917_activity_tracking_rollout.sql": "7544fffcb92bf9b0e1adbf4604701d3971db18d7f61ac5c7d44b4ccd57d5037d",
  "958_region_geo_source.sql": "40e7e8de248d12cf2638df79c370dac0d201e49acb0a86ca20559859d32c6124",
  "20261027110100_credit_payout_destinations_bank_rail.sql": "df8ab53cd92369ecac6d0c70363ee25f686e75b015cf05234f0f4d14f2d50585",
@@ -32,8 +33,8 @@ const hashes={
  "20261222204500_verify_products.sql": "2fcab4afe197c572dd10cd70323aa797f629110eda13e75c4d88b69f43280a83"
 };
 const hash=b=>crypto.createHash('sha256').update(b).digest('hex');
-const tables=['feature_flags','payment_country_policies','plans','platform_config','platform_settings','pricing_rules','verify_config'];
-const conflictKeys={feature_flags:'key',payment_country_policies:'country_code',plans:'slug',platform_config:'key',platform_settings:'key',pricing_rules:"channel,version,COALESCE(country,''),COALESCE(currency,'')",verify_config:'key'};
+const tables=['feature_flags','payment_country_policies','plans','platform_config','platform_settings','pricing_rules','verify_config','oxsteed_funding_instructions'];
+const conflictKeys={feature_flags:'key',payment_country_policies:'country_code',plans:'slug',platform_config:'key',platform_settings:'key',pricing_rules:"channel,version,COALESCE(country,''),COALESCE(currency,'')",verify_config:'key',oxsteed_funding_instructions:'country_code,currency_code'};
 function source(file){const raw=cp.execFileSync('git',['show',SOURCE+':server/migrations/'+file],{maxBuffer:8*1024*1024});assert.equal(hash(raw),hashes[file]);return raw.toString('utf8');}
 function statements(){
  const result=[];
@@ -43,11 +44,17 @@ function statements(){
   for(const m of masked.matchAll(re)){
    const start=m.index+m[0].search(/(?:INSERT|UPDATE|DELETE)/i),end=masked.indexOf(';',start);
    assert(end>=0);const sql=text.slice(start,end+1);
+   if(m[2].toLowerCase()==='oxsteed_funding_instructions'){
+    assert.equal(file,'863_oxsteed_funding_instructions.sql');
+    assert(/INSERT INTO oxsteed_funding_instructions\s*\(country_code, currency_code, instructions, reference_hint, is_active\)/i.test(sql));
+    assert(/true\s*\)\s*ON CONFLICT/i.test(sql));
+    assert(!/(?:sk_live_|AKIA[A-Z0-9]{16}|-----BEGIN [A-Z ]*PRIVATE KEY|[A-Za-z0-9_.+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}|https?:\/\/|\b\d{6,}\b|\+\d{7,})/i.test(sql),'funding source shape unsafe');
+   }
    assert(sql.toUpperCase().startsWith(m[1].toUpperCase()));result.push({file,table:m[2].toLowerCase(),sql});
   }
  }
  const counts={};for(const r of result)counts[r.table]=(counts[r.table]||0)+1;
- assert.deepEqual(counts,{plans:11,feature_flags:7,platform_settings:8,platform_config:2,payment_country_policies:6,verify_config:4,pricing_rules:4});
+ assert.deepEqual(counts,{plans:11,feature_flags:7,platform_settings:8,platform_config:2,payment_country_policies:6,verify_config:4,pricing_rules:4,oxsteed_funding_instructions:1});
  return result;
 }
 function seedSql(){
@@ -61,5 +68,5 @@ function seedSql(){
  for(const t of tables)parts.push('DROP INDEX public.baseline_seed_tmp_'+t+';');
  parts.push("SET search_path='';");return parts.join('\n')+'\n';
 }
-if(require.main===module){const [mode,...args]=process.argv.slice(2);assert.equal(args.length,0);if(mode==='--verify'){const s=statements();seedSql();console.log(JSON.stringify({sourcePolicyTables:tables.length,sourceStatements:s.length,baselineActivationAuthorized:false,providerMappingOperationalApproval:false,fundingInstructionsExcluded:true}));}else if(mode==='--emit')process.stdout.write(seedSql());else throw Error('explicit source policy fixture command required');}
+if(require.main===module){const [mode,...args]=process.argv.slice(2);assert.equal(args.length,0);if(mode==='--verify'){const s=statements();seedSql();console.log(JSON.stringify({sourcePolicyTables:tables.length,sourceStatements:s.length,baselineActivationAuthorized:false,providerMappingOperationalApproval:false,ownerReviewedStaticLegacyFundingDefault:true,liveFundingOperationalApproval:false}));}else if(mode==='--emit')process.stdout.write(seedSql());else throw Error('explicit source policy fixture command required');}
 module.exports={statements,seedSql};

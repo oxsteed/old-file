@@ -45,3 +45,51 @@ candidateBootstrapVerified=false and baselineActivationAuthorized=false.
 Any schema/ACL mismatch fails closed; seed readiness remains a separate required
 gate. Existing runtime, migration directory, history/readiness code and archive
 remain byte-identical; no baseline activation or active count reduction claimed.
+
+## Full source-seed candidate (unmounted)
+
+The proposed fresh path now consists of the 15 immutable schema units, four
+reviewed static seed layers, source-only reserved identity, historical
+configuration/policy and source metadata layers, and exact synthetic sequence
+state / materialized view population. All sources are the pinned historic
+archive or reviewed static nonpersonal values captured from its independent,
+no-egress synthetic replay. There is no existing/production database export.
+
+The full hosted proof expects 76 source tables (6,104 rows) plus the PostGIS
+extension reference table (8,500 rows), 77 nonempty tables total. It separately
+checks exact source/clock projections for each reviewed cohort. Public catalog
+UUIDs map deterministically by natural key and parent relationship; the one
+illustrative mailbox description is constructed solely from exact archived
+source in the fixture, absent from graph export. Source history cohorts retain
+initial state/reason, null actor and statement order with natural key proof
+(no inbound history-ID FK). Reserved disabled identities retain source
+identity and historical dependent keys, never copy the old credential/hash;
+fresh unretained random passwords and genuine public-ID generation are an
+explicit semantic security treatment, not evidence of deployed auth denial.
+Source runbook and schema audit metadata are historical source defaults, not
+proof old remediation or actual operational incidents occurred.
+
+Owner decision: preserve the exact active legacy **static** funding
+instructions default for a newly provisioned database after source review.
+That archived row has no account/credential/QR or actor field, and active
+instructions only enable the legacy matching display/fallback path; actual
+financial publication/change remains subject to maker-checker authorization.
+The synthetic proof does not make banking/provider calls, transfers, approve
+a payment rail, or change any production funding settings. Provider-specific
+source plan references remain source-only, metadata hash checked and not
+authorization to connect a provider.
+
+The exact 813-sequence counter state was independently reproduced twice;
+it is restored only in a fresh disposable candidate after all seeds and
+compared byte-for-byte. The two materialized views are actually refreshed
+before initial source-derived schedule rows are inserted; no historical
+operational refresh is claimed. The separate original-runner proof applies
+1,600 prefix migrations, then resumes to 1,640 and repeats, preserving every
+previously applied row (including its original markers and timestamps).
+
+Even full synthetic source/schema parity is not an operational baseline
+activation. Existing 1,640 archive bytes, genuine deployed ledger,
+readiness/runner and runtime remain unchanged. Production-role/auth and
+provider readiness, a separately reviewed fresh/legacy path and baseline
+journal contract, owner activation and protected native/application acceptance
+remain required. No historical marker is fabricated in the fresh candidate.

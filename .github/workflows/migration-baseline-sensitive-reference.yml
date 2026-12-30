@@ -71,5 +71,7 @@ jobs:
             ${{ runner.temp }}/migration-baseline-reference-1640-sensitive-metadata/operational-reference.json
             ${{ runner.temp }}/migration-baseline-reference-1640-sensitive-metadata/catalog-history.json
             ${{ runner.temp }}/migration-baseline-reference-1640-sensitive-metadata/source-policy-reference.json
+            ${{ runner.temp }}/migration-baseline-reference-1640-sensitive-metadata/graph-projection.json
+            ${{ runner.temp }}/migration-baseline-reference-1640-sensitive-metadata/user-safe-field-shape.json
           if-no-files-found: error
           retention-days: 14
