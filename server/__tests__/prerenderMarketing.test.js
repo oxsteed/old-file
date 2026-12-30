@@ -38,7 +38,7 @@ describe('localized marketing SEO shell', () => {
 
     expect(res.status).toBe(200);
     expect(res.headers['content-language']).toBe('es');
-    expect(res.text).toContain('<html lang="es">');
+    expect(res.text).toMatch(/<html\b[^>]*\slang="es"(?=\s|>)[^>]*>/);
     expect(res.text).toContain('Explora OxSteed');
     expect(res.text).toContain('Consulta el \u00e1rea de servicio');
     expect(res.text).toContain('href="https://oxsteed.com/direct/service-area?lang=es"');
@@ -132,7 +132,7 @@ describe('localized marketing SEO shell', () => {
 
     expect(res.status).toBe(200);
     expect(res.headers['content-language']).toBe('es');
-    expect(res.text).toContain('<html lang="es">');
+    expect(res.text).toMatch(/<html\b[^>]*\slang="es"(?=\s|>)[^>]*>/);
     expect(res.text).toContain('<title data-rh="true">OxSteed Media | OxSteed</title>');
     expect(res.text).toContain('Actualizaciones locales de ayudantes, negocios y restaurantes verificados en OxSteed.');
     expect(res.text).toContain('property="og:locale" content="es_ES"');
@@ -145,7 +145,7 @@ describe('localized marketing SEO shell', () => {
     expect(res.status).toBe(200);
     expect(res.headers['content-language']).toBe('es');
     expect(res.headers['x-robots-tag']).toBeUndefined();
-    expect(res.text).toContain('<html lang="es">');
+    expect(res.text).toMatch(/<html\b[^>]*\slang="es"(?=\s|>)[^>]*>/);
     expect(res.text).toContain('<title data-rh="true">Empleos en OxSteed | OxSteed</title>');
     expect(res.text).toContain('rel="canonical" href="https://oxsteed.com/careers?lang=es"');
     expect(res.text).toContain('hreflang="fr" href="https://oxsteed.com/careers?lang=fr"');
@@ -230,7 +230,7 @@ describe('localized marketing SEO shell', () => {
 
     expect(res.status).toBe(200);
     expect(res.headers['content-language']).toBe('es');
-    expect(res.text).toContain('<html lang="es">');
+    expect(res.text).toMatch(/<html\b[^>]*\slang="es"(?=\s|>)[^>]*>/);
     expect(res.text).toContain('rel="canonical" href="https://oxsteed.com/helpers/123e4567-e89b-12d3-a456-426614174000?lang=es"');
     expect(res.text).toContain('hreflang="fr" href="https://oxsteed.com/helpers/123e4567-e89b-12d3-a456-426614174000?lang=fr"');
     expect(res.text).toContain('"inLanguage":"es"');
