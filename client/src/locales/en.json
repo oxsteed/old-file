@@ -14943,6 +14943,7 @@
       "evidenceClosed": "Evidence window closed. Awaiting admin review.",
       "evidenceDeadlinePassed": "The evidence deadline for this dispute has passed, so this evidence was not submitted.",
       "messagesTitle": "Messages",
+      "adminSupportBadge": "Support",
       "noMessages": "No messages yet. Send a message to communicate with the other party.",
       "typeMessage": "Type a message...",
       "failedSend": "Failed to send.",

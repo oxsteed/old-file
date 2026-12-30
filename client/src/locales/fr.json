@@ -14943,6 +14943,7 @@
       "evidenceClosed": "Fenêtre de preuve fermée. En attente de révision par l'administrateur.",
       "evidenceDeadlinePassed": "Le délai de dépôt des preuves pour ce litige est passé, ces preuves n'ont donc pas été envoyées.",
       "messagesTitle": "Messages",
+      "adminSupportBadge": "Assistance",
       "noMessages": "Aucun message pour l'instant. Envoyez un message pour communiquer avec l'autre partie.",
       "typeMessage": "Tapez un message...",
       "failedSend": "Échec de l'envoi.",

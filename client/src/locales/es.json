@@ -14943,6 +14943,7 @@
       "evidenceClosed": "Ventana de evidencia cerrada. Esperando revisión del administrador.",
       "evidenceDeadlinePassed": "El plazo para enviar evidencia en esta disputa ya venció, así que esta evidencia no se envió.",
       "messagesTitle": "Mensajes",
+      "adminSupportBadge": "Soporte",
       "noMessages": "Sin mensajes aún. Envía un mensaje para comunicarte con la otra parte.",
       "typeMessage": "Escribe un mensaje...",
       "failedSend": "Error al enviar.",

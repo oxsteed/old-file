@@ -1,6 +1,6 @@
 import { isImeComposing } from '../../../utils/keyboardInput.js';
 import React, { useState, useCallback, useEffect, useLayoutEffect, useRef } from 'react';
-import { X, Search, MessageCircle, Building2, LogIn, Trash2, Check, XCircle, Maximize2, Calendar, FileText } from 'lucide-react';
+import { X, Search, MessageCircle, Building2, LogIn, Trash2, Check, XCircle, Maximize2, Calendar, FileText, ShieldAlert } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
@@ -329,7 +329,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
   const [showProviderPopShare, setShowProviderPopShare] = useState(false);
   const [showProviderAgreementShare, setShowProviderAgreementShare] = useState(false);
   const [showProviderPayReqShare, setShowProviderPayReqShare] = useState(false);
-  const [showProviderContact, setShowProviderContact] = useState(false);
+  const [showContactDrawer, setShowContactDrawer] = useState(false);
   const [showCreditRefund, setShowCreditRefund] = useState(false);
   const [refundTarget, setRefundTarget] = useState<any>(null);
   const [schedulingQuote, setSchedulingQuote] = useState<null | { kind: string; id: string; token?: string }>(null);
@@ -1499,6 +1499,20 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
             {dockChrome.showPanelTitle ? (
               <StatusBadge status={currentStatus} />
             ) : null}
+            {user && conversationId && isProviderChatDestination(session.destination) ? (
+              <button
+                onClick={() => setShowContactDrawer(true)}
+                className="messages-thread-action-icon"
+                aria-label={t('msgTrust.panel.title')}
+                title={t('msgTrust.panel.title')}
+                type="button"
+                aria-pressed={showContactDrawer}
+                data-track-private
+              >
+                <ShieldAlert className="w-4 h-4" aria-hidden="true" />
+                <span className="visually-hidden">{t('msgTrust.panel.title')}</span>
+              </button>
+            ) : null}
             {isGuest && isProviderChatDestination(session.destination) && verifiedGuestSession ? (
               <button
                 onClick={() => setShowGuestQuoteHistory(true)}
@@ -2453,7 +2467,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
             setProposingBookingId(null);
             setShowAvailability(true);
           }}
-          onContact={() => setShowProviderContact(true)}
+          onContact={() => setShowContactDrawer(true)}
           onRefund={() => setShowCreditRefund(true)}
           showRefund={Boolean(refundTarget)}
         />
@@ -2504,7 +2518,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
             } else if (id === 'agreement') setShowProviderAgreementShare(true);
             else if (id === 'payment') setShowProviderPayReqShare(true);
             else if (id === 'proof') setShowProviderPopShare(true);
-            else if (id === 'contact') setShowProviderContact(true);
+            else if (id === 'contact') setShowContactDrawer(true);
           },
         }))}
       />
@@ -2582,11 +2596,16 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
           onShared={() => setShowProviderPayReqShare(false)}
         />
       ) : null}
-      {isProviderActor && showProviderContact ? (
+      {showContactDrawer ? (
         <ConversationContactDrawer
-          open={showProviderContact}
-          onClose={() => setShowProviderContact(false)}
+          open={showContactDrawer}
+          onClose={() => setShowContactDrawer(false)}
           conversationId={conversationId || null}
+          guestSessionId={
+            !conversationId && verifiedGuestSession?.sessionId
+              ? verifiedGuestSession.sessionId
+              : null
+          }
         />
       ) : null}
 

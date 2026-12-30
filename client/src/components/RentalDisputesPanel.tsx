@@ -3,16 +3,24 @@
 // thread, and the deposit-resolution acknowledgment. All actions are
 // party-checked on the server; the panel only shows the actions the
 // current side may take.
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { toolRentalsApi } from '../api/toolRentals';
 import { formatRentalMoney } from '../utils/toolRentalMoney';
 import SectionLoadError from './SectionLoadError';
+import {
+  AuxiliaryThreadPanel,
+  AuxiliaryThreadBubble,
+  AuxiliaryThreadComposer,
+  AuxiliaryThreadDaySeparator,
+} from './messaging/AuxiliaryMessengerThread';
+import { dayKeyOf, describeDay } from './messaging/msgThreadHelpers';
+import './messaging/SharedMessengerShell.css';
 
 export default function RentalDisputesPanel({ booking, isOwner, currentUserId, onChanged }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [claims, setClaims] = useState([]);
   const [escalations, setEscalations] = useState([]);
   const [loaded, setLoaded] = useState(false);
@@ -164,58 +172,90 @@ export default function RentalDisputesPanel({ booking, isOwner, currentUserId, o
   // on a pending booking with no history. The server never gated opening
   // an escalation by booking status, but the panel hid the form until a
   // claim, an escalation, or a claimable status existed (G11-B9).
+  const escalationDayLabel = (createdAt: string) => {
+    const block = describeDay(createdAt, new Date());
+    const shortDate = block.date.toLocaleDateString(i18n.language, { month: 'short', day: 'numeric' });
+    if (block.isToday) return `${t('msgThread.today')}, ${shortDate}`;
+    if (block.isYesterday) return `${t('msgThread.yesterday')}, ${shortDate}`;
+    return block.date.toLocaleDateString(i18n.language, {
+      weekday: 'short', month: 'short', day: 'numeric', year: 'numeric',
+    });
+  };
+  const escalationIsMine = (role: string) => (
+    (isOwner && role === 'owner') || (!isOwner && role === 'renter')
+  );
+
   const escalationSection = (
     <>
-      <h4>{t('toolRentals.escalationTitle') || 'Support escalation'}</h4>
-      {escalations.map((esc) => (
-        <div key={esc.id}>
-          <p>
-            {t(`toolRentals.escalationCategory_${esc.category}`) || esc.category}
-            {' · '}{t(`toolRentals.escalationStatus_${esc.status}`) || esc.status}
-            {esc.status === 'resolved' && esc.ack_status ? ` · ${t(`toolRentals.escalationAck_${esc.ack_status}`) || esc.ack_status}` : ''}
-          </p>
-          <ul>
-            {(esc.messages || []).map((m) => (
-              <li key={m.id}>
-                <strong>{t(`toolRentals.escalationRole_${m.author_role}`) || m.author_role}:</strong> {m.body}
-              </li>
-            ))}
-          </ul>
-          {esc.status !== 'resolved' && (
-            <div className="booking-card-actions">
-              <label>
-                {t('toolRentals.escalationReply') || 'Reply'}
-                <input
-                  type="text" maxLength={2000} value={escReply[esc.id] || ''}
+      <AuxiliaryThreadPanel
+        titleId={`rental-escalation-${booking.id}`}
+        title={t('toolRentals.escalationTitle') || 'Support escalation'}
+        scrollMinHeight="240px"
+      >
+        {escalations.map((esc) => {
+          let dayCursor = '';
+          return (
+            <div key={esc.id} className="messages-aux-escalation-card">
+              <p className="messages-aux-thread-sub">
+                {t(`toolRentals.escalationCategory_${esc.category}`) || esc.category}
+                {' · '}{t(`toolRentals.escalationStatus_${esc.status}`) || esc.status}
+                {esc.status === 'resolved' && esc.ack_status ? ` · ${t(`toolRentals.escalationAck_${esc.ack_status}`) || esc.ack_status}` : ''}
+              </p>
+              {(esc.messages || []).map((m) => {
+                const dk = dayKeyOf(m.created_at);
+                const showDay = Boolean(dk && dk !== dayCursor);
+                if (showDay) dayCursor = dk;
+                const roleLabel = t(`toolRentals.escalationRole_${m.author_role}`) || m.author_role;
+                return (
+                  <Fragment key={m.id}>
+                    {showDay && m.created_at ? (
+                      <AuxiliaryThreadDaySeparator label={escalationDayLabel(m.created_at)} />
+                    ) : null}
+                    <AuxiliaryThreadBubble
+                      mine={escalationIsMine(m.author_role)}
+                      time={m.created_at}
+                      locale={i18n.language}
+                      senderLabel={escalationIsMine(m.author_role) ? null : roleLabel}
+                    >
+                      {m.body}
+                    </AuxiliaryThreadBubble>
+                  </Fragment>
+                );
+              })}
+              {esc.status !== 'resolved' ? (
+                <AuxiliaryThreadComposer
+                  inputId={`esc-reply-${esc.id}`}
+                  value={escReply[esc.id] || ''}
                   onChange={(e) => setEscReply((prev) => ({ ...prev, [esc.id]: e.target.value }))}
+                  onSubmit={(e) => { e.preventDefault(); void handleEscReply(esc); }}
+                  placeholder={t('toolRentals.escalationReply') || 'Reply'}
+                  sendLabel={t('toolRentals.escalationSend') || t('messages.sendMessage')}
+                  maxLength={2000}
                 />
-              </label>
-              <button type="button" onClick={() => handleEscReply(esc)} className="booking-action-btn booking-action-approve" data-track-private>
-                {t('toolRentals.escalationSend') || 'Send'}
-              </button>
+              ) : null}
+              {esc.status === 'resolved' && esc.ack_status === 'pending' ? (
+                <div>
+                  <p>{t('toolRentals.escalationAckPrompt') || 'An admin closed this escalation. Accept the resolution, or dispute it to reopen the thread.'}</p>
+                  <div className="booking-card-actions">
+                    <button type="button" onClick={() => handleAckEscalation(esc, 'acknowledged')} className="booking-action-btn booking-action-approve" data-track-private>
+                      {t('toolRentals.resolutionAcknowledge') || 'Accept resolution'}
+                    </button>
+                    <button type="button" onClick={() => handleAckEscalation(esc, 'disputed')} className="booking-action-btn booking-action-decline" data-track-private>
+                      {t('toolRentals.resolutionDispute') || 'Dispute resolution'}
+                    </button>
+                  </div>
+                </div>
+              ) : null}
+              {esc.status === 'resolved' && esc.ack_status === 'acknowledged' ? (
+                <p>{t('toolRentals.resolutionAcknowledgedNote') || 'Resolution acknowledged by the other party.'}</p>
+              ) : null}
+              {esc.ack_status === 'disputed' ? (
+                <p>{t('toolRentals.escalationAckDisputedNote') || 'The resolution was disputed. The escalation is open again for admin review.'}</p>
+              ) : null}
             </div>
-          )}
-          {esc.status === 'resolved' && esc.ack_status === 'pending' && (
-            <div>
-              <p>{t('toolRentals.escalationAckPrompt') || 'An admin closed this escalation. Accept the resolution, or dispute it to reopen the thread.'}</p>
-              <div className="booking-card-actions">
-                <button type="button" onClick={() => handleAckEscalation(esc, 'acknowledged')} className="booking-action-btn booking-action-approve" data-track-private>
-                  {t('toolRentals.resolutionAcknowledge') || 'Accept resolution'}
-                </button>
-                <button type="button" onClick={() => handleAckEscalation(esc, 'disputed')} className="booking-action-btn booking-action-decline" data-track-private>
-                  {t('toolRentals.resolutionDispute') || 'Dispute resolution'}
-                </button>
-              </div>
-            </div>
-          )}
-          {esc.status === 'resolved' && esc.ack_status === 'acknowledged' && (
-            <p>{t('toolRentals.resolutionAcknowledgedNote') || 'Resolution acknowledged by the other party.'}</p>
-          )}
-          {esc.ack_status === 'disputed' && (
-            <p>{t('toolRentals.escalationAckDisputedNote') || 'The resolution was disputed. The escalation is open again for admin review.'}</p>
-          )}
-        </div>
-      ))}
+          );
+        })}
+      </AuxiliaryThreadPanel>
       <div className="booking-card-actions">
         <label>
           {t('toolRentals.escalationCategory') || 'Category'}
