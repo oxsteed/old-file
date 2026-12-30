@@ -620,6 +620,7 @@ jobs:
           node --test server/scripts/wmsMigrationContract.test.cjs \
             server/scripts/wmsOutboundContract.test.cjs \
             server/scripts/wmsClientContract.test.cjs \
+            server/scripts/legacyHandoffSimulation.test.cjs \
             server/scripts/wmsStagedCustodyIsolation.test.cjs
           # Source-only Hub custody proof. Each harness is fail-closed and
           # creates its own socket-only disposable cluster (not a service DB).
