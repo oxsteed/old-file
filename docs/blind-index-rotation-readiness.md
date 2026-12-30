@@ -39,3 +39,43 @@ A later source-approved activation needs a **fresh encrypted backup with authent
 `server/security/blindIndexRotationReadiness.js` represents source status; its report always returns ready=false, rotationAuthorized=false, legacyRootRetirementAuthorized=false, ownerEvidenceVerified=false and freshEncryptedRestoreVerified=false. It accepts no evidence parameter, does not query DB, keys, backup metadata, providers or env, and is not a product/runtime owner job. Fabricated “all complete” proof or env input cannot authorize anything. It lists evidence required for future human/source review, not an attestation validator.
 
 `server/scripts/blindIndexSourceInventory.cjs` records exact lexical consumer file list (267 at this base) for direct imports of old/candidate helpers and selected downstream modules, direct old/next env name references, central helper-call occurrence counts and exact SQL column tokens, including independent key separation and synthetic owner rehearsal scripts. The captured machine-readable inventory is `docs/blind-index-source-inventory.json`. It is conservative: comments and definitions can appear; it is **not a complete runtime call graph**, never proves dynamic SQL/alias reachability, all readers/writers, database functions, grants, deployed fleet, data or production readiness. CI compares against the full file inventory and the exact registry set of all 18 `*_blind_index` fields plus existing family/source gates and absence of candidate deployment wiring. Any new or removed import, tracked key reference, helper count, column or gate requires an explicit review and updated inventory, never blind regen after a source change. To regenerate only after review: `node server/scripts/blindIndexSourceInventory.cjs > docs/blind-index-source-inventory.json`. If integrating another cumulative source batch, first diff the generated inventory against this snapshot, review actual changes, rerun affected family tests and registry/history gate; then freeze the new report. No new migration in this inventory stage.
+
+## First dedicated root, only if exact current material is absent
+
+This narrower initial-provisioning path is not a rotation of populated indexes,
+and may not be used to skip the full rotation procedure. It still needs a
+separately approved real maintenance operation. The source-only
+`server/scripts/initialBlindIndexRootCensus.cjs` queries the exact PostgreSQL
+catalog in a repeatable-read, read-only, RLS-fail-closed transaction. It verifies
+the independently pinned database/role/migration snapshot/backend identity
+twice; compares all 20 reviewed persisted blind-index columns, nine generation
+metadata fields, and checks eight evidence tables (six successors, support AI
+draft cache and booking-link delivery HMAC-only evidence). It refuses unknown,
+missing or nonordinary relations. It returns counts only, never row material.
+Any nonzero result rules out the zero-material path. A zero count alone is not
+a proof of writer exclusion, Redis or cache state, or permission to apply.
+
+`server/scripts/initialBlindIndexRootTransition.cjs` independently verifies the
+candidate configuration differs only by adding the dedicated 32-byte key,
+distinct from every active/retired DEK and directly comparable configured
+root. Every active key and wrapped entry remains unchanged, both directions
+of v2 encryption/decryption and bare/v2 TIN survive, and all blind-index
+purpose/normalizer and scoped word probes intentionally change. No root values
+or probe values are returned. The verifier does not generate or persist a key
+or authorize any maintenance. Isolated tests cover malformed/reused roots,
+changed unrelated configuration, unexpected/missing columns, old persisted
+material, generation metadata and an independently checked read-only scope.
+
+Before the real operation, authenticate an owner-approved fresh encrypted
+recovery package and exact serving config. Verify source/CI, all actual BI
+consumers, Redis/cache impact, authoritative DB identity plus schema and
+maintenance lock; stop every old-root writer, including startup/worker/other
+jobs, and remeasure the entire zero-material inventory with the fence held.
+Generate a fresh key using CSPRNG in private memory, preserve the exact old
+root, all other values and owner recovery material, and install the one key via
+the authoritative Coolify config only with separate approval. Rehearse recovery
+using the exact candidate configuration before startup. Treat startup as the
+first possible new-root commit: once any new index exists, do not restore the
+old key/config unless a separate fully fenced zero-material proof or exact
+prewrite recovery demonstrates safety. No contact read activation or plaintext
+retirement follows merely from this proof.

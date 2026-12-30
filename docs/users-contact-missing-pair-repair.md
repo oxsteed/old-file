@@ -216,7 +216,7 @@ adapter commissioning. No live data, keys, commands or production writes.
 
 ### Durable local journal rehearsal
 
-The source-only \`server/scripts/contactRepairDurableJournal.cjs\` filesystem
+The source-only `server/scripts/contactRepairDurableJournal.cjs` filesystem
 primitive creates a nonce directory exclusively in a pre-created, canonical,
 owner-only local directory, fsyncs its parent, and writes each allowed state
 as a new exclusive 0600 file, fsyncing file and directory before acknowledgment.
