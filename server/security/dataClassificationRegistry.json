@@ -9,20 +9,20 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1801,
-   "columns": 21622,
+   "tables": 1802,
+   "columns": 21651,
    "jsonbColumns": 554,
    "byClass": {
-    "O1": 15565,
+    "O1": 15592,
     "S1": 343,
-    "S3": 4513,
+    "S3": 4515,
     "S2": 1201
    },
    "byProtection": {
-    "plaintext-justified": 15565,
+    "plaintext-justified": 15592,
     "encrypted": 155,
     "plaintext-debt": 5613,
-    "hashed": 281,
+    "hashed": 283,
     "never-stored": 8
    }
   }
@@ -13874,6 +13874,11 @@
     "plaintext-debt",
     "phase2-personal: unproven text column; encrypt or record a proven O1 justification in overrides"
    ],
+   "client_request_fingerprint": [
+    "S3",
+    "hashed",
+    "SHA-256 of normalized creation intent and request UUID; actor-scoped replay equality only, no raw address or contact content."
+   ],
    "client_request_id": [
     "O1",
     "plaintext-justified",
@@ -15466,6 +15471,16 @@
     "plaintext-justified",
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
    ],
+   "customer_delivered": [
+    "O1",
+    "plaintext-justified",
+    "Boolean operational flag needed for workflow gating."
+   ],
+   "delivery_attempts": [
+    "O1",
+    "plaintext-justified",
+    "Aggregate counter needed for limits and reporting; not user content."
+   ],
    "delivery_status": [
     "O1",
     "plaintext-justified",
@@ -15486,10 +15501,20 @@
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
    ],
+   "owner_delivered": [
+    "O1",
+    "plaintext-justified",
+    "Boolean operational flag needed for workflow gating."
+   ],
    "reminder_type": [
     "O1",
     "plaintext-justified",
     "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "retry_after": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
    ],
    "scheduled_at": [
     "O1",
@@ -23759,6 +23784,11 @@
     "plaintext-justified",
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
    ],
+   "delivered_channels": [
+    "O1",
+    "plaintext-justified",
+    "Closed enum of successfully delivered notification channels, no personal content."
+   ],
    "error_message": [
     "S2",
     "plaintext-debt",
@@ -28458,6 +28488,11 @@
     "O1",
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "review_revision": [
+    "S3",
+    "hashed",
+    "SHA-256 review digest scoped to share and reviewing account over canonical purchasable items, quantity, stamped price and currency. No raw cart snapshot is duplicated."
    ],
    "shared_cart_id": [
     "O1",
@@ -34165,6 +34200,21 @@
     "O1",
     "plaintext-justified",
     "Boolean operational flag needed for workflow gating."
+   ],
+   "reminder_1h_sent_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "reminder_24h_sent_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "reminder_schedule_revision": [
+    "O1",
+    "plaintext-justified",
+    "Schedule revision counter for reminder deduplication, no personal content."
    ],
    "reminder_sent_at": [
     "O1",
@@ -45786,6 +45836,11 @@
     "O1",
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "schedule_revision": [
+    "O1",
+    "plaintext-justified",
+    "Schedule revision counter for reminder deduplication, no personal content."
    ],
    "sent_at": [
     "O1",
@@ -89425,6 +89480,11 @@
     "plaintext-debt",
     "phase2-personal: unproven text column; encrypt or record a proven O1 justification in overrides"
    ],
+   "calendar_schedule_revision": [
+    "O1",
+    "plaintext-justified",
+    "Schedule revision counter for reminder deduplication, no personal content."
+   ],
    "closed_at": [
     "O1",
     "plaintext-justified",
@@ -98285,6 +98345,88 @@
     "S3",
     "plaintext-debt",
     "phase2-personal: unproven text column; encrypt or record a proven O1 justification in overrides"
+   ],
+   "restaurant_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "shift_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.restaurant_pos_late_cash_corrections": {
+   "amount_cents": [
+    "O1",
+    "plaintext-justified",
+    "Exact already-counted operational cash correction amount required for ledger aggregation and scope checks."
+   ],
+   "counted_cents": [
+    "O1",
+    "plaintext-justified",
+    "Original closed drawer aggregate counted cash amount, required to independently verify correction evidence."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "currency_code": [
+    "O1",
+    "plaintext-justified",
+    "Currency/locale/country code needed for formatting and jurisdiction rules."
+   ],
+   "expected_cents": [
+    "O1",
+    "plaintext-justified",
+    "Original closed drawer aggregate expected cash amount required to verify correction evidence."
+   ],
+   "food_order_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "location_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "manager_user_id": [
+    "O1",
+    "plaintext-justified",
+    "Historical authorizing manager UUID required by append-only financial audit."
+   ],
+   "original_staff_user_id": [
+    "O1",
+    "plaintext-justified",
+    "Historical accountable drawer actor UUID required to reconcile audited cash; no names or contact data."
+   ],
+   "overage_cents": [
+    "O1",
+    "plaintext-justified",
+    "Original closed drawer cash variance aggregate consumed by new correction records, not personal content."
+   ],
+   "pos_payment_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "prior_corrections_cents": [
+    "O1",
+    "plaintext-justified",
+    "Aggregate of earlier corrections under the original drawer lock, needed to prevent double use of counted cash."
+   ],
+   "reason_code": [
+    "O1",
+    "plaintext-justified",
+    "Closed manager attestation reason enum, not personal narrative."
    ],
    "restaurant_id": [
     "O1",
@@ -112592,6 +112734,11 @@
     "O1",
     "plaintext-justified",
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "return_reschedule_proposal_id": [
+    "O1",
+    "plaintext-justified",
+    "Random revision UUID for an existing booking return proposal; grants no authorization."
    ],
    "return_reschedule_proposed_at": [
     "O1",

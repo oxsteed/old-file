@@ -4,6 +4,9 @@ import api from '../api/axios';
 import toast from 'react-hot-toast';
 import PaymentRailChooser from './PaymentRailChooser';
 import BonusTenderToggle from './BonusTenderToggle.jsx';
+import { bidPrice, bidPriceLabel } from '../utils/bidMoney.mjs';
+import { detectLocale } from '../lib/format';
+import { formatMoney as formatMinorMoney } from '../shared/money.js';
 import usePaymentLayersConfig from '../hooks/usePaymentLayersConfig';
 
 export default function BidAcceptanceModal({
@@ -39,16 +42,29 @@ export default function BidAcceptanceModal({
   const policiesLoaded = helperPolicies != null;
   const canSelectCustom  = policiesLoaded ? (helperPolicies?.custom_enabled ?? true) : true;
   const launchFlags = usePaymentLayersConfig();
+  const price = bidPrice(bid);
+  const [verifiedFeeCap,setVerifiedFeeCap] = useState(null);
+  React.useEffect(() => {
+    setVerifiedFeeCap(null);
+    if (!launchFlags?.PLATFORM_PAYMENTS || !price?.currency) return;
+    let current = true;
+    api.get('/helper-settings/oxsteed-default',{params:{currency:price.currency}}).then(({data})=>{
+      const cap = Number(data?.data?.fee_cap_cents);
+      if(current && data?.data?.fee_cap_currency===price.currency && Number.isSafeInteger(cap) && cap>0) setVerifiedFeeCap({currency:price.currency,cap});
+    }).catch(()=>{});
+    return ()=>{current=false;};
+  },[launchFlags?.PLATFORM_PAYMENTS,price?.currency]);
   const canSelectProtected = policiesLoaded
     && Boolean(launchFlags?.PLATFORM_PAYMENTS)
-    && helperPolicies?.oxsteed_enabled === true;
+    && helperPolicies?.oxsteed_enabled === true
+    && verifiedFeeCap?.currency === price?.currency;
 
   // Cancellation fee cap for the protected option, mirroring assignHelper:
   // 10% of the bid, capped at $100.
-  const bidCents = bid?.amount_cents ?? Math.round(Number(bid?.amount || 0) * 100);
-  const escrowFeeCapCents = Math.min(Math.round(bidCents * 0.1), 10000);
-  const escrowFeeCap = `$${(escrowFeeCapCents / 100).toFixed(2)}`;
-  const escrowHalfFee = `$${(Math.round(escrowFeeCapCents * 0.5) / 100).toFixed(2)}`;
+  const bidCents = price?.amount ?? 0;
+  const escrowFeeCapCents = Math.min(Math.round(bidCents * 0.1), verifiedFeeCap?.cap ?? 0);
+  const escrowFeeCap = price && verifiedFeeCap ? formatMinorMoney(escrowFeeCapCents,price.currency,detectLocale()) : '—';
+  const escrowHalfFee = price && verifiedFeeCap ? formatMinorMoney(Math.round(escrowFeeCapCents * 0.5),price.currency,detectLocale()) : '—';
 
   // Default to direct payment if it is available.
   React.useEffect(() => {
@@ -60,6 +76,7 @@ export default function BidAcceptanceModal({
   }, [canSelectCustom, selectedPaymentMethod]);
 
   const handleConfirm = () => {
+    if (!price || (!railOptions && selectedPaymentMethod==='oxsteed' && !canSelectProtected)) return;
     if (railOptions) {
       if (!railSelection?.ready) {
         toast.error(t('paymentRail.chooseRail'));
@@ -296,6 +313,7 @@ export default function BidAcceptanceModal({
           )}
         </div>
 
+        <p className="mb-4 font-semibold" role="status">{bidPriceLabel(bid, detectLocale(), t('myBids.noAmount'))}</p>
         {/* Info Box */}
         <div className="bg-yellow-50 dark:bg-yellow-900/10 p-3 rounded-lg border border-line-yellow-200 dark:border-yellow-700 mb-6">
           <p className="text-xs text-yellow-800 dark:text-yellow-200">
@@ -315,7 +333,7 @@ export default function BidAcceptanceModal({
           </button>
           <button
             onClick={handleConfirm}
-            disabled={loading || (railOptions ? !railSelection?.ready : !selectedPaymentMethod)}
+            disabled={!price || loading || (railOptions ? !railSelection?.ready : !selectedPaymentMethod)}
             className="flex-1 px-4 py-3 bg-solid-orange hover:bg-solid-orange-hover disabled:bg-solid-orange-hover text-on-solid rounded-lg transition disabled:opacity-85 disabled:cursor-not-allowed font-semibold" data-track="ui.23ac95a2f4.5"
           >
             {loading

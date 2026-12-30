@@ -1,3 +1,4 @@
+import { ensureFullHomepageLocales } from '../i18n/homepageLocaleAccess.mjs';
 import { lazy, Suspense, useState, useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -407,7 +408,10 @@ function JoinExperience({embedded,entryScope,presetIntent,inviteId,invitedSector
   const handleOtpComplete = async code => {
     if (operation.current || user?.email_verified || !registrationToken || !/^\d{6}$/.test(code) || registrationExpired || otpExpired || lockedUntil > Date.now()) return;
     operation.current = true; setBusy('verify'); setOtpError(''); setNotice('');setDeferFooter(hasPendingTeamHandoff());
+    const epoch=currentAuthEpoch();
     try {
+      await ensureFullHomepageLocales();
+      if(!mounted.current||!isCurrentAuthEpoch(epoch))return;
       const response = await api.post('/auth/register/verify-otp', { token: registrationToken, otp: code, email: form.email.trim().toLowerCase() });
       if(!mounted.current||(response.config?._authEpoch!=null&&!isCurrentAuthEpoch(response.config._authEpoch)))return;
       const {data}=response;

@@ -2,6 +2,7 @@ const cron              = require('node-cron');
 const db                = require('../db');
 const logger            = require('../utils/logger');
 const { sendNotification } = require('../services/notificationService');
+const { withTransaction } = require('../utils/transaction');
 
 /**
  * Planned Needs Scheduler - runs daily at 6 AM Eastern.
@@ -48,21 +49,28 @@ async function tryPublishPlannedNeed(need) {
     // (e.g., manual + cron) can't both publish, and so a cancellation or
     // pause committed after candidate selection is honored.
     const { rows: lockRows } = await client.query(
-      `SELECT id, published_job_id, status, COALESCE(is_paused, FALSE) AS is_paused
-       FROM planned_needs
-       WHERE id = $1 FOR UPDATE`,
+      `SELECT pn.*, COALESCE(pn.is_paused, FALSE) AS is_paused,
+              (pn.due_date-pn.lead_time_days) <= CURRENT_DATE AS lead_eligible,
+              u.location_city,u.location_state,u.location_zip,
+              COALESCE(ph.is_active,FALSE) AND ph.deleted_at IS NULL AS helper_is_active
+       FROM planned_needs pn
+       JOIN users u ON u.id=pn.user_id
+       LEFT JOIN users ph ON ph.id=pn.preferred_helper_id
+       WHERE pn.id = $1 FOR UPDATE OF pn`,
       [need.id]
     );
     const locked = lockRows[0];
     const eligible = locked
       && !locked.published_job_id
       && ['planned', 'funding', 'activating_soon'].includes(locked.status)
-      && !locked.is_paused;
+      && !locked.is_paused && locked.lead_eligible === true;
     if (!eligible) {
       await client.query('ROLLBACK');
       return { published: false, reason: 'not eligible under lock' };
     }
 
+    // Candidate selection is only a hint; never publish its stale content.
+    need = locked;
     const categoryName = categoryToJobName(need.category);
     const cost = parseFloat(need.estimated_cost || 0);
     const budgetMin = cost > 0 ? Math.round(cost * 0.8 * 100) / 100 : null;
@@ -125,7 +133,7 @@ async function tryPublishPlannedNeed(need) {
         body:   `${need.title} is scheduled and they'd like you to handle it. You can accept or decline within 72 hours.`,
         data:   { job_id: jobId, planned_need_id: need.id },
         action_url: `/jobs/${jobId}`,
-        idempotencyKey: `planned-need-request:${need.id}:${need.preferred_helper_id}`,
+        idempotencyKey: `planned-need-request:${need.id}:${jobId}:${need.preferred_helper_id}`,
       }).catch(err => logger.warn('Preferred-helper notification failed', { plannedNeedId: need.id, error: err.message }));
 
       logger.info('Planned need published with helper hold', {
@@ -140,6 +148,8 @@ async function tryPublishPlannedNeed(need) {
         SET status = 'published',
             published_job_id = $2,
             published_at     = NOW(),
+            preferred_helper_status = NULL,
+            helper_notified_at = NULL,
             updated_at       = NOW()
         WHERE id = $1
       `, [need.id, jobId]);
@@ -330,57 +340,54 @@ async function runPlannedNeedsScheduler(database) {
 
     for (const row of expiredJobs) {
       try {
-        // Clear the hold - job stays published, now open to everyone
-        await dbClient.query(`
-          UPDATE jobs
-          SET held_for_helper_id = NULL,
-              hold_expires_at   = NULL,
-              updated_at        = NOW()
-          WHERE id = $1
-        `, [row.job_id]);
-
-        // Update planned_needs status
-        if (row.pn_id) {
-          await dbClient.query(`
-            UPDATE planned_needs
-            SET preferred_helper_status = 'expired', updated_at = NOW()
-            WHERE id = $1
-          `, [row.pn_id]);
-        }
-
-        const helperName = row.helper_first_name || 'Your preferred helper';
-        if (row.user_id) {
+        const notice = await expirePreferredHold(row);
+        if (notice?.user_id) {
           await sendNotification({
-            userId:     row.user_id,
-            type:       'planned_need_expired',
-            title:      'Preferred helper didn\'t respond',
-            body:       `${helperName} didn't confirm availability for "${row.title}" within 72 hours. The job is now open to all helpers nearby.`,
-            data:       { job_id: row.job_id, planned_need_id: row.pn_id },
-            action_url: `/jobs/${row.job_id}`,
-            idempotencyKey: `planned-need-expired:${row.job_id}:${row.user_id}`,
+            userId:notice.user_id, type:'planned_need_expired',
+            title:"Preferred helper didn't respond",
+            body:`The preferred helper didn't confirm availability for "${notice.title}" within 72 hours. The job is now open to all helpers nearby.`,
+            data:{job_id:row.job_id,planned_need_id:notice.id},
+            action_url:`/jobs/${row.job_id}`,
+            idempotencyKey:`planned-need-expired:${row.job_id}:${notice.user_id}`,
           });
         }
-        logger.info('Job hold expired, now open to all helpers', { jobId: row.job_id });
       } catch (innerErr) {
-        logger.error('Failed to expire job hold', {
-          jobId: row.job_id,
-          error: innerErr.message,
-        });
+        logger.error('Failed to expire job hold', {jobId:row.job_id,error:innerErr.message});
       }
     }
 
-    // Also clean up old planned_needs records still showing 'pending'
+    // Legacy pending plans with no corresponding job hold can expire
+    // without a misleading notification or overwriting an accepted decision.
     await dbClient.query(`
-      UPDATE planned_needs
-      SET preferred_helper_status = 'expired', updated_at = NOW()
-      WHERE preferred_helper_status = 'pending'
-        AND helper_notified_at <= NOW() - INTERVAL '72 hours'
+      UPDATE planned_needs pn SET preferred_helper_status='expired',updated_at=NOW()
+      WHERE pn.preferred_helper_status='pending' AND pn.helper_notified_at<=NOW()-INTERVAL '72 hours'
+        AND NOT EXISTS (SELECT 1 FROM jobs j WHERE j.id=pn.published_job_id AND j.held_for_helper_id=pn.preferred_helper_id)
     `);
-
     logger.info('Planned needs scheduler completed');
   } catch (err) {
     logger.error('Planned needs scheduler error', { error: err.message });
   }
+}
+
+async function expirePreferredHold(row) {
+  return withTransaction(db, async client=>{
+    const need = row.pn_id ? (await client.query(
+      'SELECT * FROM planned_needs WHERE id=$1 FOR UPDATE',[row.pn_id])).rows[0] : null;
+    // Expiry and acceptance share lock order. Only the transaction which
+    // clears an unchanged expired hold can transition a pending offer.
+    const {rowCount} = await client.query(`
+      UPDATE jobs SET held_for_helper_id=NULL,hold_expires_at=NULL,updated_at=NOW()
+      WHERE id=$1 AND held_for_helper_id=$2 AND hold_expires_at<=clock_timestamp()`,
+      [row.job_id,row.held_for_helper_id]);
+    if (!rowCount || !need || need.status!=='published'
+      || String(need.published_job_id)!==String(row.job_id)
+      || String(need.preferred_helper_id)!==String(row.held_for_helper_id)
+      || need.preferred_helper_status!=='pending') return null;
+    const {rows:[expired]}=await client.query(`
+      UPDATE planned_needs SET preferred_helper_status='expired',updated_at=NOW()
+      WHERE id=$1 AND preferred_helper_status='pending' RETURNING *`,[need.id]);
+    return expired || null;
+  },'planned_need_expire_hold');
 }
 
 const startPlannedNeedsScheduler = () => {
@@ -396,4 +403,4 @@ function categoryToJobName(category) {
   return map[category] || 'Other / Specify in Description';
 }
 
-module.exports = { startPlannedNeedsScheduler, tryPublishPlannedNeed, runPlannedNeedsScheduler };
+module.exports = { startPlannedNeedsScheduler, tryPublishPlannedNeed, runPlannedNeedsScheduler, expirePreferredHold };

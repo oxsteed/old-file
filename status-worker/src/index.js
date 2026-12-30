@@ -3,7 +3,7 @@ import { blindIndex, encryptPII, hashToken, hmacHex, randomToken, timingSafeEqua
 import { COMPONENTS } from './components.js';
 import { makeStore } from './store.js';
 import { componentExtras, runProbes } from './probes.js';
-import { notifySubscribers, sendEmail } from './notify.js';
+import { notifySubscribers, resumeNotificationJobs, sendEmail } from './notify.js';
 import { isPreview } from './environment.js';
 import { evaluateSoak, parseVantageRegistry, publicVantages } from './vantages.js';
 import { emailConfigured, normalizePhone, sendSms, smsConfigured, subscribeChannels, verifyTwilioSignature, SMS_STOP_WORDS } from './sms.js';
@@ -39,7 +39,7 @@ async function buildSnapshot(env, store, now = new Date()) {
   const maintenance = maintenanceAll;
   const headline = deriveHeadline(pub, { stale });
   const registry = parseVantageRegistry(env);
-  const vantages = publicVantages(registry, await store.getVantageReports(), now.getTime());
+  const vantages = publicVantages(registry, await store.getVantageReports(), now.getTime()).map(v => stale ? { ...v, state: 'unknown', stale: true, lastKnownState: v.state } : v);
   const rollups = await store.allRollups();
   const byComponent = {};
   for (const r of rollups) (byComponent[r.componentId] ||= []).push(r);
@@ -52,8 +52,16 @@ async function buildSnapshot(env, store, now = new Date()) {
     incidents: incidents.filter((i) => i.status !== 'resolved'),
     recentIncidents: incidents.slice(0, 20),
     maintenance: maintenance.filter((m) => new Date(m.endsAt) > now).sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt)),
-    uptimeFormula: 'Uptime is successful checks divided by total checks per day. Maintenance announced at least 72 hours ahead is excluded and marked.',
+    uptimeFormula: 'Uptime is successful checks divided by total checks per day. Checks inside maintenance announced at least 72 hours ahead are excluded when sample detail is available; otherwise history is retained and marked unadjusted.',
   };
+}
+
+function reconcileCachedSnapshot(cached, refreshFailed = false) {
+  const { stale, components } = applyStale(cached.components, cached.updatedAt, Date.now(), refreshFailed || cached.stale);
+  const headline = deriveHeadline(components, { stale });
+  return { ...cached, stale, components, headline, scope: headline.scope,
+    vantages: (cached.vantages || []).map(v => stale
+      ? { ...v, stale: true, state: 'unknown', lastKnownState: v.lastKnownState || v.state } : v) };
 }
 
 // Admin identity comes from Cloudflare Access, independent of app auth.
@@ -154,14 +162,12 @@ async function handleRequestInner(request, env, store = makeStore(env), fetchFn 
   async function currentSnapshot() {
     const cached = await store.getSnapshot().catch(() => null);
     if (cached && Date.now() - new Date(cached.generatedAt).getTime() < 30_000) {
-      const { stale, components } = applyStale(cached.components, cached.updatedAt);
-      return { ...cached, stale, components, headline: deriveHeadline(components, { stale }) };
+      return reconcileCachedSnapshot(cached);
     }
     try { return await buildSnapshot(env, store); }
     catch {
       if (!cached) throw new Error('status store unavailable');
-      const { stale, components } = applyStale(cached.components, cached.updatedAt);
-      return { ...cached, stale: true, components, headline: deriveHeadline(components, { stale: true }) };
+      return reconcileCachedSnapshot(cached, true);
     }
   }
   if (path === '/api/v2/status.json' || path === '/api/v2/components.json' || path === '/api/v2/incidents.json') {
@@ -408,7 +414,7 @@ async function handleRequestInner(request, env, store = makeStore(env), fetchFn 
       if (!incident.title) return err(400, 'Title required');
       await store.saveIncident(incident);
       await store.audit({ actor: admin.email, action: 'incident.create', detail: { id: incident.id } });
-      await notifySubscribers(env, store, { subject: `OxSteed status: ${incident.title}`, text: incident.updates[0].body, componentIds: incident.componentIds, ref: incident.id }, fetchFn);
+      await notifySubscribers(env, store, { subject: `OxSteed status: ${incident.title}`, text: incident.updates[0].body, componentIds: incident.componentIds, ref: incident.id, eventKey: incident.updates[0].at }, fetchFn);
       return json({ incident }, 201);
     }
     const updateMatch = path.match(/^\/api\/admin\/incidents\/([\w-]+)\/updates$/);
@@ -422,7 +428,7 @@ async function handleRequestInner(request, env, store = makeStore(env), fetchFn 
       incident.updates.unshift({ at: new Date().toISOString(), status, body: String(body.body || '').slice(0, 2000), author: admin.email });
       await store.saveIncident(incident);
       await store.audit({ actor: admin.email, action: 'incident.update', detail: { id: incident.id, status } });
-      await notifySubscribers(env, store, { subject: `OxSteed status update: ${incident.title}`, text: body.body || status, componentIds: incident.componentIds, ref: incident.id }, fetchFn);
+      await notifySubscribers(env, store, { subject: `OxSteed status update: ${incident.title}`, text: body.body || status, componentIds: incident.componentIds, ref: incident.id, eventKey: incident.updates[0].at }, fetchFn);
       return json({ incident });
     }
     if (path === '/api/admin/maintenance' && request.method === 'POST') {
@@ -435,7 +441,7 @@ async function handleRequestInner(request, env, store = makeStore(env), fetchFn 
       if (!m.title || !m.startsAt || !m.endsAt) return err(400, 'Title, startsAt, endsAt required');
       await store.saveMaintenance(m);
       await store.audit({ actor: admin.email, action: 'maintenance.create', detail: { id: m.id } });
-      await notifySubscribers(env, store, { subject: `OxSteed maintenance scheduled: ${m.title}`, text: m.description, componentIds: m.componentIds, ref: m.id, isMaintenance: true }, fetchFn);
+      await notifySubscribers(env, store, { subject: `OxSteed maintenance scheduled: ${m.title}`, text: m.description, componentIds: m.componentIds, ref: m.id, eventKey: m.cancelledAt || m.announcedAt, isMaintenance: true }, fetchFn);
       return json({ maintenance: m }, 201);
     }
     const thresholdMatch = path.match(/^\/api\/admin\/thresholds\/([\w-]+)$/);
@@ -478,6 +484,7 @@ async function handleRequestInner(request, env, store = makeStore(env), fetchFn 
           unsubscribed: subs.filter((x) => x.unsubscribedAt).length,
         },
         webhooks: { confirmed: hooks.filter((w) => w.confirmed && !w.disabledAt).length },
+        notificationBacklog: await store.notificationBacklog(),
       });
     }
     // Auto-draft lifecycle (D-2804): a human confirms (publishes with
@@ -502,7 +509,7 @@ async function handleRequestInner(request, env, store = makeStore(env), fetchFn 
       incident.updates.unshift({ at: new Date().toISOString(), status: incident.status, body: bodyText, author: admin.email });
       await store.saveIncident(incident);
       await store.audit({ actor: admin.email, action: 'incident.confirm-draft', detail: { id: incident.id } });
-      await notifySubscribers(env, store, { subject: `OxSteed status: ${incident.title}`, text: bodyText, componentIds: incident.componentIds, ref: incident.id }, fetchFn);
+      await notifySubscribers(env, store, { subject: `OxSteed status: ${incident.title}`, text: bodyText, componentIds: incident.componentIds, ref: incident.id, eventKey: incident.updates[0].at }, fetchFn);
       return json({ incident });
     }
     const maintCancel = path.match(/^\/api\/admin\/maintenance\/([\w-]+)\/cancel$/);
@@ -514,7 +521,7 @@ async function handleRequestInner(request, env, store = makeStore(env), fetchFn 
       m.endsAt = new Date(Math.min(Date.now(), new Date(m.endsAt).getTime())).toISOString();
       await store.saveMaintenance(m);
       await store.audit({ actor: admin.email, action: 'maintenance.cancel', detail: { id: m.id } });
-      await notifySubscribers(env, store, { subject: `OxSteed maintenance cancelled: ${m.title}`, text: m.description || '', componentIds: m.componentIds, ref: m.id, isMaintenance: true }, fetchFn);
+      await notifySubscribers(env, store, { subject: `OxSteed maintenance cancelled: ${m.title}`, text: m.description || '', componentIds: m.componentIds, ref: m.id, eventKey: m.cancelledAt || m.announcedAt, isMaintenance: true }, fetchFn);
       return json({ maintenance: m });
     }
     return err(404, 'Unknown admin route');
@@ -547,26 +554,47 @@ export default {
     ctx.waitUntil((async () => {
       const components = await runProbes(env, store);
       await store.prune();
-      await maintenanceNotifications(env, store);
-      const major = components.filter((c) => c.state === 'major_outage');
-      if (major.length) {
-        const open = (await store.listIncidents()).filter((i) => i.status !== 'resolved');
-        const majorIds = major.map((c) => c.id).sort().join(',');
-        if (!open.some((i) => i.autoDraft
-          && [...(i.componentIds || [])].sort().join(',') === majorIds)) {
-          await store.saveIncident({
-            id: randomToken(9), title: `Major outage: ${major.map((c) => c.name).join(', ')}`,
-            status: 'investigating', severity: 'major', autoDraft: true,
-            componentIds: major.map((c) => c.id), startedAt: new Date().toISOString(), resolvedAt: null,
-            updates: [{ at: new Date().toISOString(), status: 'investigating', body: 'Automated detection. A human update follows.', author: 'status-probes' }],
-            postmortemUrl: null,
-          });
-        }
+      try {
+        await maintenanceNotifications(env, store);
+        await resumeNotificationJobs(env, store);
+      } catch {
+        // Delivery backlog is retried separately; a stalled provider must
+        // not stop publishing measured status.
+        console.warn('Status notifications delayed');
       }
+      await ensureMajorOutageDraft(store, components);
       await store.publishSnapshot(await buildSnapshot(env, store));
     })());
   },
 };
+
+// A human decision changes the public draft lifecycle, not the measured
+// outage identity. Only a newly major component (or recovery followed by
+// a fresh failure) creates another draft.
+export async function ensureMajorOutageDraft(store, components) {
+  const major = components.filter(c => c.state === 'major_outage');
+  const previous = await store.getMajorOutageEvents();
+  const seen = new Set(previous);
+  const events = major.map(c => `${c.id}:${c.majorOutageStartedAt || c.lastCheckedAt || 'legacy'}`);
+  const fresh = major.some((_c, i) => !seen.has(events[i]));
+  if (fresh) {
+    // Stable identity means a crash after insertion but before recording
+    // the active set cannot re-create a confirmed or dismissed draft.
+    const id = `auto-${await hashToken(events.slice().sort().join('|'))}`;
+    const existing = await store.getIncident(id);
+    if (!existing) {
+      const now = new Date().toISOString();
+      await store.createIncidentIfAbsent({
+        id, title: `Major outage: ${major.map(c => c.name).join(', ')}`,
+        status: 'investigating', severity: 'major', autoDraft: true,
+        componentIds: major.map(c => c.id), startedAt: now, resolvedAt: null,
+        updates: [{ at: now, status: 'investigating', body: 'Automated detection. A human update follows.', author: 'status-probes' }],
+        postmortemUrl: null,
+      });
+    }
+  }
+  await store.setMajorOutageEvents(events);
+}
 
 // Maintenance notices at schedule (on create), 24h before, start, complete.
 export async function maintenanceNotifications(env, store, now = new Date(), fetchFn = fetch) {
@@ -581,12 +609,12 @@ export async function maintenanceNotifications(env, store, now = new Date(), fet
     ];
     for (const [phase, due] of phases) {
       if (due && !m.notified[phase]) {
-        m.notified[phase] = now.toISOString();
-        await store.saveMaintenance(m);
         await notifySubscribers(env, store, {
           subject: `OxSteed maintenance ${phase}: ${m.title}`, text: m.description || '',
-          componentIds: m.componentIds, ref: m.id, isMaintenance: true,
+          componentIds: m.componentIds, ref: m.id, eventKey: phase, isMaintenance: true,
         }, fetchFn);
+        m.notified[phase] = now.toISOString();
+        await store.saveMaintenance(m);
       }
     }
   }

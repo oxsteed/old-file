@@ -20,6 +20,7 @@
 
 const jwt = require('jsonwebtoken');
 const { rejectImpersonated } = require('../middleware/rejectImpersonated');
+const { requireAdmin } = require('../middleware/adminAuth');
 const adminRouter = require('../routes/admin');
 const franchiseRouter = require('../routes/franchise');
 const consultantNetworkRouter = require('../routes/consultantNetwork');
@@ -74,14 +75,27 @@ describe('S8-C1: admin.js mutations reject impersonated sessions', () => {
     // hide/restore routes (D-1756..D-1764), both carrying rejectImpersonated,
     // + 1 Site Links update route (D-1798..D-1802), carrying rejectImpersonated,
     // - 5 admin ticket mutations (claim/unclaim/status/priority/reply)
-    // deleted in Support One Case Phase 4 with the ticket endpoints.
-    expect(routes.length).toBe(212);
+    // deleted in Support One Case Phase 4 with the ticket endpoints,
+    // + 1 Customer360 support reply adapter (also guarded below). The
+    // self-settings PUT moved ahead of the generic settings key, not added.
+    expect(routes.length).toBe(213);
     const unguarded = routes.filter((r) => !r.handlers.includes(rejectImpersonated));
     expect(unguarded.map((r) => `${r.method.toUpperCase()} ${r.path}`).sort()).toEqual([
       'POST /users/:userId/impersonate',
       'POST /users/:userId/impersonate/end',
       'POST /users/impersonate/exchange',
     ]);
+  });
+
+  test('Customer360 support replies carry the guard after admin authentication', () => {
+    const path = '/users/:userId/workspace/inbox/support/:ticketId/reply';
+    expectGuarded(adminRouter, path, 'post');
+    const [route] = mutationRoutes(adminRouter).filter((r) => r.path === path && r.method === 'post');
+    const adminIdx = route.handlers.indexOf(requireAdmin);
+    const guardIdx = route.handlers.indexOf(rejectImpersonated);
+    expect(adminIdx).toBeGreaterThanOrEqual(0);
+    expect(guardIdx).toBeGreaterThan(adminIdx);
+    expect(guardIdx).toBeLessThan(route.handlers.length - 1);
   });
 
   test('the Dec 2 sweep routes now carry the guard', () => {

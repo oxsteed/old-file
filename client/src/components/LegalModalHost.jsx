@@ -1,3 +1,4 @@
+import { ensureFullHomepageLocales } from '../i18n/homepageLocaleAccess.mjs';
 import { useEffect, useRef, useState } from 'react';
 import {
   isPlainLegalClick,
@@ -46,8 +47,8 @@ export default function LegalModalHost() {
       setPending(request);
       if (loadingRef.current) return;
       loadingRef.current = true;
-      import('./LegalModal')
-        .then((module) => setModal(() => module.default))
+      Promise.all([ensureFullHomepageLocales(), import('./LegalModal')])
+        .then(([, module]) => setModal(() => module.default))
         .catch(() => {
           // No modal chunk, no dead click: land on the real page the
           // reader asked for.

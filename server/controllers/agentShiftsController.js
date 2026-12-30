@@ -1,7 +1,9 @@
 // Agent Shifts Controller
 // Manages shift scheduling, clock in/out, breaks, and shift tracking
 
-const { query, withTransaction } = require('../db');
+const db = require('../db');
+const { query } = db;
+const { withTransaction } = require('../utils/transaction');
 const { sendError, sendValidationError } = require('../utils/apiError');
 const logger = require('../utils/logger');
 const supportEmployerService = require('../services/supportEmployerService');
@@ -108,225 +110,156 @@ async function createShift(req, res) {
   }
 }
 
-// Agent clocks in
-async function clockIn(req, res) {
+// A per-agent row lock serializes all shift punches, including those on
+// different dates. Shift, availability, and availability history commit
+// together. Completed punches are never overwritten by a retry.
+async function shiftAction(req, res, name, action) {
   try {
-    const { agentId } = req.params;
-
     const agent = await loadAuthorizedAgent(req);
     if (!agent) return sendError(res, 403, 'Access denied');
-
-    // Get or create today's shift
-    const today = new Date().toISOString().split('T')[0];
-    const contextBizId = agent.business_id;
-
-    let shift = await query(
-      'SELECT * FROM agent_shifts WHERE agent_id = $1 AND business_id = $2 AND shift_date = $3',
-      [agentId, req.params.businessId, today]
-    );
-
-    if (!shift.rows.length) {
-      if (!contextBizId) {
-        return sendError(res, 400, 'Agent has no service business context; cannot create shift');
+    const result = await withTransaction(db, async (client) => {
+      const { rows } = await client.query(
+        `SELECT sa.id, sa.is_available,
+          (CURRENT_TIMESTAMP AT TIME ZONE COALESCE(tz.name, 'UTC'))::date AS local_date
+         FROM support_agents sa
+         JOIN businesses b ON b.id = sa.business_id
+         LEFT JOIN pg_timezone_names tz ON tz.name = b.timezone
+         WHERE sa.id = $1 AND sa.business_id = $2 FOR UPDATE OF sa`,
+        [agent.id, agent.business_id],
+      );
+      if (!rows.length) return { error: 'Agent not found', code: 404 };
+      const locked = rows[0];
+      const active = await client.query(
+        `SELECT * FROM agent_shifts WHERE agent_id = $1 AND business_id = $2
+          AND actual_clock_in IS NOT NULL AND actual_clock_out IS NULL
+          ORDER BY actual_clock_in DESC, id DESC FOR UPDATE`,
+        [agent.id, agent.business_id],
+      );
+      if (active.rows.length > 1) {
+        // Existing inconsistent historical data must be reconciled by a
+        // manager; do not invent clock-out times or silently erase shifts.
+        return { error: 'Multiple active shifts require correction', code: 409 };
       }
-      shift = await query(
-        `INSERT INTO agent_shifts
-         (agent_id, business_id, shift_date, status, actual_clock_in)
-         VALUES ($1, $2, $3, 'clocked_in', CURRENT_TIMESTAMP)
-         RETURNING *`,
-        [agentId, contextBizId, today]
-      );
-    } else if (shift.rows[0].actual_clock_in) {
-      return sendError(res, 400, 'Agent already clocked in');
-    } else {
-      // Update existing shift
-      shift = await query(
-        `UPDATE agent_shifts
-         SET actual_clock_in = CURRENT_TIMESTAMP, status = 'clocked_in'
-         WHERE id = $1
-         RETURNING *`,
-        [shift.rows[0].id]
-      );
-    }
-
-    // Mark agent as available
-    await query(
-      'UPDATE support_agents SET is_available = true WHERE id = $1',
-      [agentId]
-    );
-
-    // Log availability
-    await query(
-      `INSERT INTO agent_availability_log (agent_id, status, reason)
-       VALUES ($1, 'available', 'Clocked in')`,
-      [agentId]
-    );
-
-    logger.info('Agent clocked in', { agentId });
-
-    res.json({ success: true, data: shift.rows[0] });
+      return action(client, agent, locked, active.rows[0]);
+    }, name);
+    if (result.error) return sendError(res, result.code || 400, result.error);
+    return res.json({ success: true, data: result.shift });
   } catch (err) {
-    logger.error('clockIn error', { error: err.message });
-    sendError(res, 500, 'Failed to clock in');
+    logger.error(name + ' error', { error: err.message });
+    return sendError(res, 500, 'Failed to update shift');
   }
 }
 
-// Agent clocks out
+const hasOpenBreak = (shift) => Boolean(shift?.break_start && !shift.break_end);
+
+async function setPunchAvailability(client, agent, available, status, reason) {
+  await client.query(
+    'UPDATE support_agents SET is_available = $2 WHERE id = $1',
+    [agent.id, available],
+  );
+  await client.query(
+    'INSERT INTO agent_availability_log (agent_id, status, reason) VALUES ($1, $2, $3)',
+    [agent.id, status, reason],
+  );
+}
+
+async function clockIn(req, res) {
+  return shiftAction(req, res, 'clockIn', async (client, agent, locked, active) => {
+    if (active) {
+      const available = !hasOpenBreak(active);
+      if (locked.is_available !== available) {
+        await setPunchAvailability(client, agent, available, available ? 'available' : 'break', 'Clock-in recovery');
+      }
+      return { shift: active };
+    }
+    // Only use an unstarted scheduled shift; a finished shift never blocks
+    // a legitimate split shift later on the same local calendar date.
+    const { rows } = await client.query(
+      `SELECT id FROM agent_shifts WHERE agent_id = $1 AND business_id = $2
+        AND shift_date = $3 AND actual_clock_in IS NULL AND status = 'scheduled'
+        ORDER BY scheduled_start NULLS LAST, id LIMIT 1 FOR UPDATE`,
+      [agent.id, agent.business_id, locked.local_date],
+    );
+    const shift = rows.length
+      ? await client.query(
+        `UPDATE agent_shifts SET actual_clock_in = statement_timestamp()::timestamp, status = 'clocked_in',
+          updated_at = statement_timestamp()::timestamp WHERE id = $1 RETURNING *`, [rows[0].id])
+      : await client.query(
+        `INSERT INTO agent_shifts (agent_id, business_id, shift_date, status, actual_clock_in)
+          VALUES ($1, $2, $3, 'clocked_in', statement_timestamp()::timestamp) RETURNING *`,
+        [agent.id, agent.business_id, locked.local_date]);
+    await setPunchAvailability(client, agent, true, 'available', 'Clocked in');
+    return { shift: shift.rows[0] };
+  });
+}
+
 async function clockOut(req, res) {
-  try {
-    const { agentId } = req.params;
-
-    const agent = await loadAuthorizedAgent(req);
-    if (!agent) return sendError(res, 403, 'Access denied');
-
-    const today = new Date().toISOString().split('T')[0];
-
-    const shift = await query(
-      'SELECT * FROM agent_shifts WHERE agent_id = $1 AND business_id = $2 AND shift_date = $3',
-      [agentId, req.params.businessId, today]
-    );
-
-    if (!shift.rows.length || !shift.rows[0].actual_clock_in) {
-      return sendError(res, 400, 'No active shift found');
+  return shiftAction(req, res, 'clockOut', async (client, agent, _locked, active) => {
+    if (!active) {
+      // A lost-response replay returns the completed punch without changing
+      // its timestamps or adding another availability event.
+      const { rows } = await client.query(
+        `SELECT * FROM agent_shifts WHERE agent_id = $1 AND business_id = $2
+          AND actual_clock_out IS NOT NULL ORDER BY actual_clock_out DESC, id DESC LIMIT 1`,
+        [agent.id, agent.business_id],
+      );
+      return rows.length ? { shift: rows[0] } : { error: 'No active shift found' };
     }
-
-    // Calculate worked time (minus breaks)
-    const clockIn = new Date(shift.rows[0].actual_clock_in);
-    const clockOut = new Date();
-    const breakMinutes = shift.rows[0].total_break_minutes || 0;
-    const workedMinutes = Math.round((clockOut - clockIn) / 60000) - breakMinutes;
-
-    // Update shift
-    const result = await query(
+    const result = await client.query(
       `UPDATE agent_shifts
-       SET actual_clock_out = CURRENT_TIMESTAMP,
-           status = 'clocked_out',
-           total_worked_minutes = $2
-       WHERE id = $1
-       RETURNING *`,
-      [shift.rows[0].id, Math.max(0, workedMinutes)]
+         SET actual_clock_out = statement_timestamp()::timestamp, status = 'clocked_out',
+             break_end = CASE WHEN break_start IS NOT NULL AND break_end IS NULL
+                              THEN statement_timestamp()::timestamp ELSE break_end END,
+             total_break_minutes = COALESCE(total_break_minutes, 0) +
+               CASE WHEN break_start IS NOT NULL AND break_end IS NULL
+                    THEN GREATEST(0, ROUND(EXTRACT(EPOCH FROM statement_timestamp()::timestamp - break_start) / 60)::int)
+                    ELSE 0 END,
+             total_worked_minutes = GREATEST(0,
+               ROUND(EXTRACT(EPOCH FROM statement_timestamp()::timestamp - actual_clock_in) / 60)::int
+               - COALESCE(total_break_minutes, 0)
+               - CASE WHEN break_start IS NOT NULL AND break_end IS NULL
+                      THEN GREATEST(0, ROUND(EXTRACT(EPOCH FROM statement_timestamp()::timestamp - break_start) / 60)::int)
+                      ELSE 0 END),
+             updated_at = statement_timestamp()::timestamp
+       WHERE id = $1 AND actual_clock_out IS NULL RETURNING *`,
+      [active.id],
     );
-
-    // Mark agent as offline
-    await query(
-      'UPDATE support_agents SET is_available = false WHERE id = $1',
-      [agentId]
-    );
-
-    // Log availability
-    await query(
-      `INSERT INTO agent_availability_log (agent_id, status, reason)
-       VALUES ($1, 'offline', 'Clocked out')`,
-      [agentId]
-    );
-
-    logger.info('Agent clocked out', { agentId, workedMinutes });
-
-    res.json({ success: true, data: result.rows[0] });
-  } catch (err) {
-    logger.error('clockOut error', { error: err.message });
-    sendError(res, 500, 'Failed to clock out');
-  }
+    await setPunchAvailability(client, agent, false, 'offline', 'Clocked out');
+    return { shift: result.rows[0] };
+  });
 }
 
-// Start break
 async function startBreak(req, res) {
-  try {
-    const { agentId } = req.params;
-    const { reason } = req.body;
-
-    const agent = await loadAuthorizedAgent(req);
-    if (!agent) return sendError(res, 403, 'Access denied');
-
-    const today = new Date().toISOString().split('T')[0];
-
-    const shift = await query(
-      'SELECT * FROM agent_shifts WHERE agent_id = $1 AND business_id = $2 AND shift_date = $3',
-      [agentId, req.params.businessId, today]
+  return shiftAction(req, res, 'startBreak', async (client, agent, _locked, active) => {
+    if (!active) return { error: 'No active shift' };
+    if (hasOpenBreak(active)) return { shift: active };
+    // The last interval is represented by break_start/end; the completed
+    // duration accumulates, and each new interval clears its old end.
+    const { rows } = await client.query(
+      `UPDATE agent_shifts SET break_start = statement_timestamp()::timestamp, break_end = NULL,
+          status = 'on_break', updated_at = statement_timestamp()::timestamp WHERE id = $1 RETURNING *`,
+      [active.id],
     );
-
-    if (!shift.rows.length || !shift.rows[0].actual_clock_in) {
-      return sendError(res, 400, 'No active shift');
-    }
-
-    if (shift.rows[0].break_start) {
-      return sendError(res, 400, 'Already on break');
-    }
-
-    // Start break
-    const result = await query(
-      `UPDATE agent_shifts
-       SET break_start = CURRENT_TIMESTAMP
-       WHERE id = $1
-       RETURNING *`,
-      [shift.rows[0].id]
-    );
-
-    // Log status change
-    await query(
-      `INSERT INTO agent_availability_log (agent_id, status, reason)
-       VALUES ($1, 'break', $2)`,
-      [agentId, reason || 'Break']
-    );
-
-    logger.info('Agent started break', { agentId });
-
-    res.json({ success: true, data: result.rows[0] });
-  } catch (err) {
-    logger.error('startBreak error', { error: err.message });
-    sendError(res, 500, 'Failed to start break');
-  }
+    await setPunchAvailability(client, agent, false, 'break', req.body?.reason || 'Break');
+    return { shift: rows[0] };
+  });
 }
 
-// End break
 async function endBreak(req, res) {
-  try {
-    const { agentId } = req.params;
-
-    const agent = await loadAuthorizedAgent(req);
-    if (!agent) return sendError(res, 403, 'Access denied');
-
-    const today = new Date().toISOString().split('T')[0];
-
-    const shift = await query(
-      'SELECT * FROM agent_shifts WHERE agent_id = $1 AND business_id = $2 AND shift_date = $3',
-      [agentId, req.params.businessId, today]
+  return shiftAction(req, res, 'endBreak', async (client, agent, _locked, active) => {
+    if (!active?.break_start) return { error: 'No active break' };
+    if (active.break_end) return { shift: active };
+    const { rows } = await client.query(
+      `UPDATE agent_shifts SET break_end = statement_timestamp()::timestamp,
+          total_break_minutes = COALESCE(total_break_minutes, 0)
+            + GREATEST(0, ROUND(EXTRACT(EPOCH FROM statement_timestamp()::timestamp - break_start) / 60)::int),
+          status = 'clocked_in', updated_at = statement_timestamp()::timestamp
+        WHERE id = $1 AND break_end IS NULL RETURNING *`,
+      [active.id],
     );
-
-    if (!shift.rows.length || !shift.rows[0].break_start) {
-      return sendError(res, 400, 'No active break');
-    }
-
-    // Calculate break duration
-    const breakStart = new Date(shift.rows[0].break_start);
-    const breakEnd = new Date();
-    const breakMinutes = Math.round((breakEnd - breakStart) / 60000);
-    const totalBreakMinutes = (shift.rows[0].total_break_minutes || 0) + breakMinutes;
-
-    // End break
-    const result = await query(
-      `UPDATE agent_shifts
-       SET break_end = CURRENT_TIMESTAMP,
-           total_break_minutes = $2
-       WHERE id = $1
-       RETURNING *`,
-      [shift.rows[0].id, totalBreakMinutes]
-    );
-
-    // Log status change
-    await query(
-      `INSERT INTO agent_availability_log (agent_id, status, reason)
-       VALUES ($1, 'available', 'Break ended')`,
-      [agentId]
-    );
-
-    logger.info('Agent ended break', { agentId, breakMinutes });
-
-    res.json({ success: true, data: result.rows[0] });
-  } catch (err) {
-    logger.error('endBreak error', { error: err.message });
-    sendError(res, 500, 'Failed to end break');
-  }
+    await setPunchAvailability(client, agent, true, 'available', 'Break ended');
+    return { shift: rows[0] };
+  });
 }
 
 // Get shift template for recurring schedules

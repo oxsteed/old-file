@@ -59578,6 +59578,7 @@
     }
   },
   "reservationRequest": {
+    "invalidClock": "Scegli un orario non ambiguo nel fuso orario del ristorante.",
     "eyebrow": "Pianifica la tua visita",
     "steps": "Passaggi della richiesta di prenotazione",
     "visit": "La tua visita",

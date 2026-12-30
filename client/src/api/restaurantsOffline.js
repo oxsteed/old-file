@@ -11,12 +11,15 @@
 // idempotent-safe on replay (see offlineOutbox.js).
 
 import api from './axios';
+import { readLocalStorage } from '../utils/localStorage';
+import { currentAuthEpoch, assertCurrentAuthEpoch } from './authSessionEpoch';
 import {
   queueMutation,
   isNetworkFailure,
   newClientKey,
   flushOutbox,
   countPending,
+  listPending,
 } from './offlineOutbox';
 import {
   toggleRunItem,
@@ -28,11 +31,15 @@ import {
 } from './restaurants';
 
 async function liveOrQueue(restaurantId, method, url, body, liveFn) {
+  const operatorId = readLocalStorage('oxs:session-hint');
+  const epoch = currentAuthEpoch();
   try {
     return await liveFn();
   } catch (err) {
     if (!isNetworkFailure(err)) throw err;
-    await queueMutation({ restaurantId, method, url, body });
+    assertCurrentAuthEpoch(epoch);
+    if (readLocalStorage('oxs:session-hint') !== operatorId) throw err;
+    await queueMutation({ restaurantId, operatorId, method, url, body });
     return { queued: true };
   }
 }
@@ -97,8 +104,19 @@ export const addAuditFindingOffline = (restaurantId, auditId, payload) => {
 };
 
 // Replay everything queued for a restaurant, in FIFO order.
-export const syncPendingMutations = (restaurantId) =>
-  flushOutbox(restaurantId, (config) => api.request(config));
+export const syncPendingMutations = (restaurantId, operatorId, manual = false) => {
+  const epoch = currentAuthEpoch();
+  return flushOutbox(restaurantId, operatorId, config => {
+    assertCurrentAuthEpoch(epoch);
+    if (readLocalStorage('oxs:session-hint') !== String(operatorId)) throw new Error('Offline operator changed');
+    return api.request({...config, _authEpoch: epoch});
+  }, {manual});
+};
+export const listPendingMutations = async (restaurantId, operatorId) => {
+  const entries = await listPending(restaurantId);
+  return { own: entries.filter(entry => entry.operatorId != null && String(entry.operatorId) === String(operatorId)),
+    quarantined: entries.filter(entry => entry.operatorId == null || String(entry.operatorId) !== String(operatorId)).length };
+};
 
 export const countPendingMutations = (restaurantId) => countPending(restaurantId);
 

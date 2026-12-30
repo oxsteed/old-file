@@ -1,3 +1,4 @@
+import { collectPaged } from '../utils/collectPaged.mjs';
 import { useState, useEffect, useCallback } from 'react';
 import useLiveRefresh from '../hooks/useLiveRefresh';
 import { Link, useNavigate } from 'react-router-dom';
@@ -92,6 +93,7 @@ export default function MyJobsPage() {
   const [jobs, setJobs] = useState([]);
   const [bookingRequests, setBookingRequests] = useState([]);
   const [bidCounts, setBidCounts] = useState({});
+  const [bookingError, setBookingError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [filter, setFilter] = useState('all');
@@ -120,43 +122,23 @@ export default function MyJobsPage() {
   const { scheduleUndo } = useUndo({ notify: notifyUndo });
   const undoLabel = t('undoToast.undo');
 
-  const fetchJobs = useCallback(async ({ silent = false } = {}) => {
+  const fetchJobs = useCallback(async ({ silent = false, section = null } = {}) => {
     if (!silent) {
       setLoading(true);
-      setError(false);
+      if (section !== 'bookings') setError(false);
+      if (section !== 'jobs') setBookingError(false);
     }
     try {
-      const [jobsRes, bookingsRes] = await Promise.all([
-        api.get('/jobs/me/list'),
-        api.get('/bookings/')
+      const jobsRead = section === 'bookings' ? null : collectPaged(params => api.get('/jobs/me/list',{params}), r => Array.isArray(r.data) ? r.data : r.data?.jobs);
+      const bookingsRead = section === 'jobs' ? null : api.get('/bookings/').then(r => { if(!Array.isArray(r.data?.data)) throw Error('Invalid bookings'); return r.data.data; });
+      await Promise.allSettled([
+        jobsRead?.then(jobsData => {
+          setJobs(jobsData);
+          setBidCounts(Object.fromEntries(jobsData.map(j=>[j.id, Number(j.bid_count || 0)])));
+          setError(false);
+        }).catch(() => setError(true)),
+        bookingsRead?.then(data => { setBookingRequests(data); setBookingError(false); }).catch(() => setBookingError(true)),
       ]);
-
-      const jobsData = Array.isArray(jobsRes.data) ? jobsRes.data : (jobsRes.data?.jobs || []);
-      setJobs(jobsData);
-
-      // Booking requests from { success: true, data: [...] }
-      const bookingsData = Array.isArray(bookingsRes.data?.data) ? bookingsRes.data.data : [];
-      setBookingRequests(bookingsData);
-
-      // Fetch bid counts for all open jobs in parallel (best effort)
-      // 'matched' = has bids but still accepting more — treat as open
-      const openIds = jobsData
-        .filter(j => OPEN_STATUSES.includes(j.status) || j.status === 'in_progress')
-        .map(j => j.id);
-
-      if (openIds.length > 0) {
-        const results = await Promise.allSettled(
-          openIds.map(id => api.get(`/bids/job/${id}`))
-        );
-        const counts = {};
-        results.forEach((r, idx) => {
-          if (r.status === 'fulfilled') {
-            const bids = Array.isArray(r.value.data) ? r.value.data : (r.value.data?.bids || []);
-            counts[openIds[idx]] = bids.length;
-          }
-        });
-        setBidCounts(counts);
-      }
     } catch (err) {
       console.error('MyJobsPage: failed to load jobs', err);
       if (!silent) setError(true);
@@ -363,10 +345,10 @@ export default function MyJobsPage() {
         )}
 
         {/* Error */}
-        {error && (
+        {(activeTab === "jobs" ? error : bookingError) && (
           <div className="mb-4 p-3 bg-red-500/10 border border-line-red-500/55 rounded-xl text-sm text-fg-red-muted flex items-center justify-between">
             <span>{t('myJobs.loadError')}</span>
-            <button onClick={fetchJobs} className="text-fg-orange-muted hover:text-fg-orange font-medium" data-track="ui.d96328887d.6">
+            <button onClick={() => fetchJobs({section:activeTab})} className="text-fg-orange-muted hover:text-fg-orange font-medium" data-track="ui.d96328887d.6">
               {t('dashboard.pulse.retry')}
             </button>
           </div>
@@ -385,7 +367,7 @@ export default function MyJobsPage() {
         )}
 
         {/* Empty state */}
-        {!loading && !error && (
+        {!loading && !(activeTab === "jobs" ? error : bookingError) && (
           <>
             {activeTab === 'jobs' && displayed.length === 0 && (
               <div className="bg-surf-gray-900/50 border border-line-gray-700/70 rounded-2xl p-12 text-center">

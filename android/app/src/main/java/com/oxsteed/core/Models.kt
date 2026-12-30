@@ -70,7 +70,7 @@ data class Conversation(
                 },
                 jobTitle = o.optString("job_title").ifBlank { null },
                 lastMessage = o.optString("last_message").ifBlank { null },
-                lastMessageAt = o.optString("last_message_at").ifBlank { null },
+                lastMessageAt = if (o.isNull("last_message_at")) null else o.optString("last_message_at").ifBlank { null },
                 unreadCount = o.optInt("unread_count"),
                 needsReply = o.optBoolean("needs_reply"),
                 quoteAmountCents = if (o.has("quote_amount_cents") && !o.isNull("quote_amount_cents")) {
@@ -396,6 +396,7 @@ object DeepLinkRouter {
             "food" -> when {
                 // /food/orders is the order history surface, not the
                 // restaurant list; keep its established destination.
+                segments.getOrNull(1) == "orders" && segments.getOrNull(2)?.matches(Regex("[1-9][0-9]*")) == true -> "order-detail/${segments[2]}"
                 segments.getOrNull(1) == "orders" -> "orders"
                 segments.getOrNull(1) == "restaurants" &&
                     segments.getOrNull(2)?.all { it.isDigit() } == true ->

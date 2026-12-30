@@ -147,11 +147,17 @@ export default function FoodKitchenPage() {
 
   const replay = useCallback(async () => {
     if (!navigator.onLine) return;
-    const result = await replayKitchenActions(restaurantId);
-    refreshPending();
-    if (result.replayed > 0) {
-      toast.success(t('food.kds.syncedActions', { count: result.replayed }));
-      await retryNow();
+    try {
+      const result = await replayKitchenActions(restaurantId);
+      refreshPending();
+      if (result.replayed > 0) {
+        toast.success(t('food.kds.syncedActions', { count: result.replayed }));
+        await retryNow();
+      }
+    } catch {
+      refreshPending();
+      setError(true);
+      toast.error(t('food.kds.replayUnavailable'));
     }
   }, [retryNow, refreshPending, restaurantId, t]);
 
@@ -174,12 +180,14 @@ export default function FoodKitchenPage() {
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
     window.addEventListener('oxsteed:kitchen-queue-changed', refreshPending);
+    window.addEventListener('storage', refreshPending);
     return () => {
       clearInterval(clockRef.current);
       unsubscribe();
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
       window.removeEventListener('oxsteed:kitchen-queue-changed', refreshPending);
+      window.removeEventListener('storage', refreshPending);
     };
   }, [refreshPending, replay, retryNow, restaurantId]);
 
@@ -407,7 +415,8 @@ export default function FoodKitchenPage() {
         {pendingOffline > 0 && (
           <div className="fd-kds-sync-warning">
             {t('food.kds.pendingSync', { count: pendingOffline })}
-            {online && <button type="button" onClick={replay} data-track="ui.c0077c088e.1">{t('food.kds.syncNow')}</button>}
+            {!navigator.locks?.request && <span role="alert">{t('food.kds.replayUnavailable')}</span>}
+            {online && <button type="button" disabled={!navigator.locks?.request} onClick={replay} data-track="ui.c0077c088e.1">{t('food.kds.syncNow')}</button>}
           </div>
         )}
       </div>

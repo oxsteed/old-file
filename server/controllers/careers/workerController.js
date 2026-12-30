@@ -121,7 +121,9 @@ exports.unmute = handle(async (req, res) => {
 
 exports.listApplications = handle(async (req, res) => {
   const user = requireUser(req);
-  res.json({ applications: await applications.listMine(pool, user.id) });
+  const limit = Math.min(200, Math.max(1, parseInt(req.query.limit,10) || 200));
+  const offset = Math.max(0, parseInt(req.query.offset,10) || 0);
+  res.json({ applications: await applications.listMine(pool, user.id,{limit,offset}) });
 });
 
 exports.withdraw = handle(async (req, res) => {

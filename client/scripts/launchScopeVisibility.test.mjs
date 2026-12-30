@@ -121,6 +121,12 @@ test('order detail paths are not rewritten to the order list', () => {
   assert.equal(getLaunchRedirect('/orders/abc123/'), null);
 });
 
+test('published planned-need job detail is reachable without un-gating planning', () => {
+  assert.equal(getLaunchRedirect('/planned-needs'), '/dashboard');
+  assert.equal(getLaunchRedirect('/planned-needs/fixture'), '/dashboard');
+  assert.equal(getLaunchRedirect('/jobs/fixture'), null);
+});
+
 // The specialty intake redirect stays wired to its launch flag.
 test('specialty intake paths still honor the specializedProfileTemplates flag', () => {
   try {

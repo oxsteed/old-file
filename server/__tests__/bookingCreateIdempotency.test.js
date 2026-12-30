@@ -81,6 +81,9 @@ beforeEach(() => {
         status: 'pending',
         availability_mode: params[12],
         client_request_id: params[29],
+        client_request_fingerprint: params[30],
+        confirmation_hours: params[11],
+        booked_by_user_id: params[19],
         recipient_name: params[21],
         status_token: params[26],
         recipient_token: params[27],
@@ -199,4 +202,36 @@ test('without a key the legacy create path is unchanged', async () => {
   const inserts = mockQuery.mock.calls.filter(([sql]) => /INSERT INTO booking_requests/.test(sql));
   expect(inserts).toHaveLength(1);
   expect(inserts[0][1][29]).toBeNull();
+});
+
+test.each([
+  {serviceLocation:'123 Other Test Lane'}, {description:'New test instructions'},
+  {confirmationHours:48}, {recipientName:'Other recipient'}, {recipientEmail:'other@example.invalid'},
+  {siteContactName:'Other site contact'}, {siteContactEmail:'site@example.invalid'},
+])('changes in reviewed material fields conflict: %j', async changes => {
+  const app=buildApp();
+  const payload=body({serviceLocation:'456 Test Lane', description:'Test instructions', confirmationHours:24});
+  expect((await request(app).post('/api/bookings').send(payload)).status).toBe(201);
+  const retry=await request(app).post('/api/bookings').send({...payload,...changes});
+  expect(retry.status).toBe(409);
+  expect(retry.body.code).toBe('booking_idempotency_conflict');
+  expect(mockQuery.mock.calls.filter(([sql]) => /INSERT INTO booking_requests/.test(sql))).toHaveLength(1);
+});
+
+test('equivalent HH:mm and HH:mm:ss retry the same intent', async () => {
+  const app=buildApp();
+  const payload=body();
+  expect((await request(app).post('/api/bookings').send(payload)).status).toBe(201);
+  const retry=await request(app).post('/api/bookings').send({...payload,requestedStartTime:'10:00:00',requestedEndTime:'11:00:00'});
+  expect(retry.status).toBe(200);
+  expect(retry.body.idempotent).toBe(true);
+});
+
+test('booking filters apply to every viewer role', async () => {
+  const app=express();app.use((req,res,next)=>{req.user={id:CUSTOMER_ID};next();});app.get('/api/bookings/mine',controller.getMyBookingRequests);
+  const result=await request(app).get('/api/bookings/mine?status=pending&helperId='+HELPER_ID);
+  expect(result.status).toBe(200);
+  const [sql,params]=mockQuery.mock.calls.find(([sql])=>/SELECT \* FROM booking_requests WHERE/.test(sql));
+  expect(sql).toContain('(customer_id = $1 OR recipient_user_id = $1 OR site_contact_user_id = $1) AND status = $2 AND helper_id = $3');
+  expect(params).toEqual([CUSTOMER_ID,'pending',HELPER_ID]);
 });

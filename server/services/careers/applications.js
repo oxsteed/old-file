@@ -397,7 +397,7 @@ async function refreshClaimedApplication(db, user, app) {
 // ── Worker views ─────────────────────────────────────────────────────────────
 
 // C-07: account holders see applications by user_id only, never by email.
-async function listMine(db, userId) {
+async function listMine(db, userId, {limit=200,offset=0}={}) {
   const { rows } = await db.query(
     `SELECT a.id, a.opening_id, a.stage, a.created_at, a.updated_at, a.rejection_reason_code,
             a.rejection_requirement, a.rejection_fact_type, a.is_guest, a.applicant_number,
@@ -426,9 +426,9 @@ async function listMine(db, userId) {
        LEFT JOIN career_interviews i ON i.application_id = a.id AND i.cancelled_at IS NULL
       WHERE a.user_id = $1
       GROUP BY a.id, o.id, b.business_name
-      ORDER BY a.created_at DESC
-      LIMIT 200`,
-    [userId]
+      ORDER BY GREATEST(a.updated_at, MAX(of.created_at) FILTER (WHERE of.status <> 'awaiting_approval')) DESC NULLS LAST, a.id DESC
+      LIMIT $2 OFFSET $3`,
+    [userId,limit,offset]
   );
   if (!compensation.mode.strictRead) return rows;
   return rows.map(row=>({...row,offers:row.offers.map(offer=>{

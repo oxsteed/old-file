@@ -676,15 +676,51 @@ async function restoreStock(client, appointment, offeringRow) {
  * atomically; a priced offering creates its charge obligation. Replay
  * with the same idempotency key returns the original booking.
  */
+// New clients use a versioned offline key for the initial online call
+// as well as replay. Compare stored intent before acknowledging a retry.
+const isCanonicalOffline = key => key?.startsWith('offline:v2:');
+const sameOptionalId = (a,b) => String(a || '') === String(b || '');
+const conflictOffline = () => fail('idempotency_conflict', 409, 'This operation identifier belongs to another request');
+async function lockCanonicalOffline(client,user,key,otherTable) {
+  if (!isCanonicalOffline(key)) return;
+  // The lock belongs to this transaction and precedes the first read;
+  // concurrent retries cannot reserve capacity/pay before seeing its row.
+  await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`local-economy:${user.id}:${key}`]);
+  const {rows} = await client.query(`SELECT id FROM ${otherTable} WHERE user_id = $1 AND idempotency_key = $2`,[user.id,key]);
+  if(rows[0]) conflictOffline();
+}
+function sameReplayDetail(table, column, user, ciphertext, supplied) {
+  const decoded = decryptDetail(table,column,user.id,ciphertext);
+  if (ciphertext && decoded === null) return false;
+  return decoded === cleanText(supplied,2000);
+}
+async function assertAppointmentReplay(client,row,user,input) {
+  if (!sameOptionalId(row.offering_id,input.offeringId) || !sameOptionalId(row.slot_id,input.slotId) ||
+      Number(row.quantity) !== requireQuantity(input.quantity) ||
+      (row.consent_id && !input.consent) ||
+      !sameReplayDetail('le_appointments','reason_ciphertext',user,row.reason_ciphertext,input.reason)) conflictOffline();
+  const {rows:[charge]} = await client.query('SELECT savings_plan_id, subsidy_id FROM le_charges WHERE appointment_id = $1 AND user_id = $2', [row.id,user.id]);
+  if (!sameOptionalId(charge?.savings_plan_id,input.savingsPlanId) || !sameOptionalId(charge?.subsidy_id,input.subsidyId)) conflictOffline();
+}
+function assertTicketReplay(row,user,input) {
+  if (!sameOptionalId(row.facility_id,input.facilityId) || !sameOptionalId(row.offering_id,input.offeringId) ||
+      !sameOptionalId(row.meter_account_id,input.meterAccountId) ||
+      row.kind !== (input.kind || 'other') || row.priority !== (input.priority || 'normal') ||
+      !sameReplayDetail('le_tickets','detail_ciphertext',user,row.detail_ciphertext,input.detail)) conflictOffline();
+}
 async function bookAppointment(user, input = {}, db = pool) {
   const key = idempotencyKey(input.idempotencyKey);
   return withTx(async (client) => {
     if (key) {
+      await lockCanonicalOffline(client,user,key,'le_tickets');
       const { rows } = await client.query(
         'SELECT * FROM le_appointments WHERE user_id = $1 AND idempotency_key = $2',
         [user.id, key],
       );
-      if (rows[0]) return { appointment: rows[0], replayed: true };
+      if (rows[0]) {
+        if (isCanonicalOffline(key)) await assertAppointmentReplay(client,rows[0],user,input);
+        return { appointment: rows[0], replayed: true };
+      }
     }
     const offering = await getOrderableOffering(client, input.offeringId);
     // Ticket-flow and milestone-flow kinds have their own primitives;
@@ -838,11 +874,15 @@ async function createTicket(user, input = {}, db = pool) {
   const key = idempotencyKey(input.idempotencyKey);
   return withTx(async (client) => {
     if (key) {
+      await lockCanonicalOffline(client,user,key,'le_appointments');
       const { rows } = await client.query(
         'SELECT * FROM le_tickets WHERE user_id = $1 AND idempotency_key = $2',
         [user.id, key],
       );
-      if (rows[0]) return { ticket: rows[0], replayed: true };
+      if (rows[0]) {
+        if (isCanonicalOffline(key)) assertTicketReplay(rows[0],user,input);
+        return { ticket: rows[0], replayed: true };
+      }
     }
     const facilityId = requireUuid(input.facilityId, 'facilityId');
     const { rows: facilities } = await client.query(
@@ -2119,6 +2159,25 @@ async function syncOffline(user, input = {}, db = pool) {
       [user.id, clientSubmissionId],
     );
     if (existing[0]) {
+      if (clientSubmissionId.startsWith('v2:')) {
+        try {
+          if (existing[0].kind !== kind) conflictOffline();
+          if (existing[0].status === 'accepted') {
+            const payload = item.payload || {};
+            if (kind === 'ticket' || kind === 'appointment') {
+              const table = kind === 'ticket' ? 'le_tickets' : 'le_appointments';
+              const { rows: [row] } = await db.query(`SELECT * FROM ${table} WHERE id = $1 AND user_id = $2 AND idempotency_key = $3`, [existing[0].entity_id,user.id,`offline:${clientSubmissionId}`]);
+              if (!row) conflictOffline();
+              if (kind === 'ticket') assertTicketReplay(row,user,payload);
+              else await assertAppointmentReplay(db,row,user,payload);
+            } else if (!sameOptionalId(existing[0].entity_id,payload.alertId)) conflictOffline();
+          }
+        } catch (err) {
+          if (!(err instanceof LocalEconomyError)) throw err;
+          results.push({clientSubmissionId,kind,status:'rejected',errorCode:err.code,replayed:true});
+          continue;
+        }
+      }
       results.push({
         clientSubmissionId, kind: existing[0].kind,
         status: existing[0].status, entityId: existing[0].entity_id,

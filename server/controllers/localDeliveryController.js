@@ -2383,13 +2383,18 @@ exports.updateDriverDocument = async (req, res, next) => {
       ? existing.expires_at : isoDate(req.body.expiresAt ?? req.body.expires_at, 'expiresAt');
     const { rows } = await pool.query(
       `UPDATE driver_documents SET
-         document_type = $2, title = $3, expires_at = $4, notes = $5, updated_at = NOW()
-       WHERE id = $1 RETURNING *`,
+         document_type = $2, title = $3, expires_at = CASE WHEN $7 THEN $4 ELSE expires_at END, notes = $5,
+         reminder_30_sent_at = CASE WHEN $7 AND expires_at IS DISTINCT FROM $4::timestamptz THEN NULL ELSE reminder_30_sent_at END,
+         reminder_7_sent_at = CASE WHEN $7 AND expires_at IS DISTINCT FROM $4::timestamptz THEN NULL ELSE reminder_7_sent_at END,
+         reminder_1_sent_at = CASE WHEN $7 AND expires_at IS DISTINCT FROM $4::timestamptz THEN NULL ELSE reminder_1_sent_at END,
+         updated_at = NOW()
+       WHERE id = $1 AND driver_user_id = $6 RETURNING *`,
       [id,
         documentType !== undefined ? text(documentType, 32) : existing.document_type,
         req.body.title !== undefined ? (text(req.body.title, 160) || existing.title) : existing.title,
         nextExpiresAt,
-        req.body.notes !== undefined ? (text(req.body.notes, 2000) || null) : existing.notes],
+        req.body.notes !== undefined ? (text(req.body.notes, 2000) || null) : existing.notes,
+        req.user.id, (req.body.expiresAt ?? req.body.expires_at) !== undefined],
     );
     res.json({ success: true, document: rows[0] });
   } catch (error) {

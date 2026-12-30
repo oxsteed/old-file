@@ -701,7 +701,9 @@ async function reconcilePosOrderPayment(client, orderId) {
             COALESCE(SUM(amount_cents) FILTER (
                     WHERE payment_type = 'comp'
                       AND status IN ('recorded','captured')
-                  ), 0)::int AS comp_settled_cents
+                  ), 0)::int AS comp_settled_cents,
+            EXISTS (SELECT 1 FROM restaurant_pos_late_cash_corrections c
+                     WHERE c.food_order_id=$1) AS late_cash_correction
        FROM restaurant_pos_payments
       WHERE food_order_id = $1`,
     [orderId]
@@ -865,7 +867,7 @@ async function reconcilePosOrderPayment(client, orderId) {
   let kitchenTicket = null;
   try {
     const fireMeta = order.metadata && typeof order.metadata === 'object' ? order.metadata : {};
-    if (updatedOrder
+    if (!totals.late_cash_correction && updatedOrder
       && !updatedOrder.kitchen_ticket_fired_at
       && fireMeta.kitchenFireMode === 'on_pay'
       && paidCents > 0) {

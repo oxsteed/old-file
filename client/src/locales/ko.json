@@ -59578,6 +59578,7 @@
     }
   },
   "reservationRequest": {
+    "invalidClock": "레스토랑의 시간대에서 모호하지 않은 시간을 선택하세요.",
     "eyebrow": "방문 계획하기",
     "steps": "예약 요청 단계",
     "visit": "방문 정보",

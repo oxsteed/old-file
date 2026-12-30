@@ -64,6 +64,7 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack,
   const [retryNonce, setRetryNonce] = useState(0);
   const [messages, setMessages] = useState([]);
   const [loadingMessages, setLoadingMessages] = useState(false);
+  const [messagesLoadError, setMessagesLoadError] = useState(false);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const pendingMessageIdRef = useRef(null);
@@ -180,12 +181,14 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack,
   const loadMessages = useCallback(async () => {
     if (!inquiryUuid || !user) return;
     setLoadingMessages(true);
+    setMessagesLoadError(false);
     try {
       const { data } = await api.get(`/messages/guest-inquiries/${inquiryUuid}/messages`);
       setMessages(Array.isArray(data) ? data : []);
       notifyMessagesRead(`guest-${inquiryUuid}`);
     } catch {
       setMessages([]);
+      setMessagesLoadError(true);
     } finally {
       setLoadingMessages(false);
     }
@@ -594,10 +597,18 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack,
           <div className="messages-guest-scroll">
 
           <div className="messages-guest-thread" role="log" aria-live="polite">
-            {loadingMessages && threadMessages.length === 0 ? (
+            {loadingMessages && threadMessages.length === 0 && !messagesLoadError ? (
               <div className="messages-guest-thread-status">
                 <Loader2 size={16} className="animate-spin" aria-hidden />
                 {t('messages.guestInquiryLoadingThread')}
+              </div>
+            ) : null}
+            {messagesLoadError && threadMessages.length === 0 ? (
+              <div className="messages-guest-thread-status" role="alert">
+                <p>{t('messages.loadFailed')}</p>
+                <button type="button" className="msg-retry-btn" onClick={() => { void loadMessages(); }} data-track-private>
+                  {t('messages.retry')}
+                </button>
               </div>
             ) : null}
             {groupGuestMessagesByDay(threadMessages).map((group) => (

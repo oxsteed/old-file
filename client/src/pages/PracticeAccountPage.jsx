@@ -5,20 +5,23 @@ import { useTranslation } from 'react-i18next';
 import api from '../api/axios';
 
 export default function PracticeAccountPage() {
-  const { t } = useTranslation('common');
+  const { t } = useTranslation(['common', 'translation']);
   const [status, setStatus] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [statusError, setStatusError] = useState(false);
+  const [statusAttempt, setStatusAttempt] = useState(0);
 
   useEffect(() => {
     let live = true;
+    setStatusError(false);
     api.get('/practice/status').then((response) => {
       if (live) setStatus(response.data || {});
     }).catch(() => {
-      if (live) setStatus({ enabled: false });
+      if (live) setStatusError(true);
     });
     return () => { live = false; };
-  }, []);
+  }, [statusAttempt]);
 
   const start = async () => {
     setBusy(true);
@@ -50,7 +53,8 @@ export default function PracticeAccountPage() {
             {busy ? t('practiceAccount.working') : t('practiceAccount.start')}<ArrowRight size={16} />
           </button>
         )}
-        {!status?.enabled && status && <p className="mt-3 text-sm text-fg-slate">{t('practiceAccount.notAvailable')}</p>}
+        {!statusError && !status?.enabled && status && <p className="mt-3 text-sm text-fg-slate">{t('practiceAccount.notAvailable')}</p>}
+        {statusError && <p role="alert" className="mt-3 text-sm text-red-700 dark:text-red-300">{t('practiceAccount.actionFailed')} <button type="button" className="underline" onClick={() => setStatusAttempt(n => n + 1)}>{t('translation:common.retry')}</button></p>}
         {error && <p className="mt-3 text-sm text-red-700 dark:text-red-300" role="alert">{error}</p>}
       </div>
     </main>

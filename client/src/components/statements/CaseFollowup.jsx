@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { createMessageRequestId } from '../../lib/messageRequestId';
 import { MessagesSquare, Paperclip } from 'lucide-react';
 import { getSupportTicket, replyToSupportTicket, listDisputeMessages, postDisputeMessage } from '../../api/statementCases';
 import { listOxsteedCreditDisputes } from '../../api/oxsteedCredit';
@@ -39,6 +40,8 @@ export default function CaseFollowup({ caseRef }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [message, setMessage] = useState('');
+  const disputeAttempt = useRef(null);
+  const sendLock = useRef(false);
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState(null);
   const [sendDone, setSendDone] = useState(false);
@@ -59,6 +62,7 @@ export default function CaseFollowup({ caseRef }) {
     try {
       if (isTicket) {
         const payload = await getSupportTicket(caseRef.caseId, { signal });
+        if(signal?.aborted) return;
         setTicket(payload?.ticket || null);
         setMessages(Array.isArray(payload?.messages) ? payload.messages : []);
       } else {
@@ -66,6 +70,7 @@ export default function CaseFollowup({ caseRef }) {
           listOxsteedCreditDisputes({ signal }).catch(() => null),
           listDisputeMessages(caseRef.caseId, { signal }),
         ]);
+        if(signal?.aborted) return;
         const found = (Array.isArray(disputes) ? disputes : []).find((d) => String(d.id) === String(caseRef.caseId));
         setDispute(found || caseRef);
         const items = Array.isArray(thread?.messages) ? thread.messages : [];
@@ -77,7 +82,7 @@ export default function CaseFollowup({ caseRef }) {
     } finally {
       setLoading(false);
     }
-  }, [caseRef, isTicket, t]);
+  }, [caseRef?.caseId, isTicket, t]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -138,25 +143,30 @@ export default function CaseFollowup({ caseRef }) {
   const sendDisputeMessage = async (event) => {
     event.preventDefault();
     const content = message.trim();
-    if (!content) return;
+    if (!content || sendLock.current) return;
+    sendLock.current = true;
     setSending(true);
     setSendError(null);
     try {
-      await postDisputeMessage(caseRef.caseId, {
+      if (!disputeAttempt.current) disputeAttempt.current = {
         message: content,
         evidenceText: evidenceText.trim() || undefined,
         evidenceFileUrl: evidenceFile.trim() || undefined,
-        idempotencyKey: newIdempotencyKey(),
-      });
+        idempotencyKey: createMessageRequestId(),
+      };
+      await postDisputeMessage(caseRef.caseId, disputeAttempt.current);
+      disputeAttempt.current = null;
       setMessage('');
       setEvidenceText('');
       setEvidenceFile('');
       setSendDone(true);
       const controller = new AbortController();
       await load(controller.signal);
-    } catch {
+    } catch (err) {
+      if (err.response?.status >= 400 && err.response.status < 500 && err.response.status !== 409) disputeAttempt.current = null;
       setSendError(t('caseFollowup.messageError'));
     } finally {
+      sendLock.current = false;
       setSending(false);
     }
   };
@@ -239,7 +249,7 @@ export default function CaseFollowup({ caseRef }) {
                       value={message}
                       maxLength={10000}
                       placeholder={t('caseFollowup.disputeMessagePlaceholder')}
-                      onChange={(e) => setMessage(e.target.value)}
+                      disabled={sending || (!isTicket && Boolean(disputeAttempt.current))} onChange={(e) => setMessage(e.target.value)}
                     />
                   </label>
                   <label className="stc-field">
@@ -249,7 +259,7 @@ export default function CaseFollowup({ caseRef }) {
                       value={evidenceText}
                       maxLength={2000}
                       placeholder={t('caseFollowup.evidencePlaceholder')}
-                      onChange={(e) => setEvidenceText(e.target.value)}
+                      disabled={sending || (!isTicket && Boolean(disputeAttempt.current))} onChange={(e) => setEvidenceText(e.target.value)}
                     />
                   </label>
                   <label className="stc-field">
@@ -259,7 +269,7 @@ export default function CaseFollowup({ caseRef }) {
                       value={evidenceFile}
                       maxLength={2000}
                       placeholder="https://…"
-                      onChange={(e) => setEvidenceFile(e.target.value)}
+                      disabled={sending || (!isTicket && Boolean(disputeAttempt.current))} onChange={(e) => setEvidenceFile(e.target.value)}
                     />
                   </label>
                   <p className="stc-note">{t('caseFollowup.evidenceHint')}</p>
@@ -299,7 +309,7 @@ export default function CaseFollowup({ caseRef }) {
                         value={message}
                         maxLength={10000}
                         placeholder={t('caseFollowup.messagePlaceholder')}
-                        onChange={(e) => setMessage(e.target.value)}
+                        disabled={sending || (!isTicket && Boolean(disputeAttempt.current))} onChange={(e) => setMessage(e.target.value)}
                       />
                     </label>
                     {sendError ? <p className="stc-error-text" role="alert">{sendError}</p> : null}
@@ -324,7 +334,7 @@ export default function CaseFollowup({ caseRef }) {
                       value={evidenceText}
                       maxLength={2000}
                       placeholder={t('caseFollowup.evidencePlaceholder')}
-                      onChange={(e) => setEvidenceText(e.target.value)}
+                      disabled={sending || (!isTicket && Boolean(disputeAttempt.current))} onChange={(e) => setEvidenceText(e.target.value)}
                     />
                   </label>
                   <label className="stc-field">
@@ -334,7 +344,7 @@ export default function CaseFollowup({ caseRef }) {
                       value={evidenceFile}
                       maxLength={2000}
                       placeholder="https://…"
-                      onChange={(e) => setEvidenceFile(e.target.value)}
+                      disabled={sending || (!isTicket && Boolean(disputeAttempt.current))} onChange={(e) => setEvidenceFile(e.target.value)}
                     />
                   </label>
                   {evidenceError ? <p className="stc-error-text" role="alert">{evidenceError}</p> : null}

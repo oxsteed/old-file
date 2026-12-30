@@ -9,7 +9,7 @@ jest.mock('../services/websocketService', () => ({
   broadcastToAdmins: jest.fn(),
 }));
 jest.mock('../services/notificationService', () => ({
-  sendNotification: jest.fn().mockResolvedValue(undefined),
+  sendNotification: jest.fn().mockResolvedValue({ success: true }),
 }));
 
 beforeEach(() => {
@@ -63,4 +63,21 @@ test('does not query reminders when another worker owns the lock', async () => {
   await expect(processSupportFollowUpReminders()).resolves.toEqual({ locked: false, notified: 0 });
   expect(mockQuery).toHaveBeenCalledTimes(1);
   expect(notificationService.sendNotification).not.toHaveBeenCalled();
+});
+
+test('explicit rejected delivery stays due and retries with the same key', async () => {
+  const reminder = { id: 'reminder-failed', recipient_user_id: 'u1', conversation_id: 'c1' };
+  notificationService.sendNotification.mockResolvedValueOnce({ success: false });
+  mockQuery.mockResolvedValueOnce({ rows: [{ locked: true }] })
+    .mockResolvedValueOnce({ rows: [reminder] })
+    .mockResolvedValueOnce({ rows: [] });
+  await expect(processSupportFollowUpReminders()).resolves.toEqual({ locked: true, notified: 0 });
+  expect(mockQuery.mock.calls.some(([sql]) => sql.includes('SET notified_at'))).toBe(false);
+  mockQuery.mockResolvedValueOnce({ rows: [{ locked: true }] })
+    .mockResolvedValueOnce({ rows: [reminder] })
+    .mockResolvedValueOnce({ rows: [{ id: reminder.id }] })
+    .mockResolvedValueOnce({ rows: [] });
+  await expect(processSupportFollowUpReminders()).resolves.toEqual({ locked: true, notified: 1 });
+  expect(notificationService.sendNotification.mock.calls.map(([arg]) => arg.idempotencyKey))
+    .toEqual(['support-follow-up:reminder-failed', 'support-follow-up:reminder-failed']);
 });

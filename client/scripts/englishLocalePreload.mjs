@@ -1,8 +1,8 @@
-// This function is serialized into a tiny build-generated inline script.
-// Keep it self-contained and in sync with detectInitialLanguage. Failure
-// merely skips an optimization; mandatory dynamic imports still load.
-export function shouldPreloadEnglish({ search, stored, preferred, connection }) {
-  if (connection?.saveData || /^(slow-2g|2g|3g)$/.test(connection?.effectiveType || '')) return false;
+// Serialized into a small build-generated inline script. Keep language
+// resolution in sync with detectInitialLanguage. A failure only skips a hint.
+import { isHomepageBootCandidate, browserHomepageBootCandidate } from '../src/i18n/homepageBoot.mjs';
+
+export function preloadLanguage({ search, stored, preferred }) {
   const supported = ['en', 'es', 'fr', 'ht', 'ar', 'zh', 'ko', 'sw', 'pt', 'hi', 'vi', 'ru', 'ja', 'de', 'id', 'ur', 'bn', 'it', 'tr', 'th'];
   const normalize = value => {
     const normalized = String(value || '').trim().toLowerCase().split(/[-_]/)[0];
@@ -11,26 +11,45 @@ export function shouldPreloadEnglish({ search, stored, preferred, connection }) 
   const params = new URLSearchParams(search || '');
   for (const param of ['lang', 'lng', 'locale']) {
     const value = params.get(param);
-    if (value) return normalize(value) === 'en';
+    if (value) return normalize(value);
   }
-  if (stored) return normalize(stored) === 'en';
+  if (stored) return normalize(stored);
   for (const candidate of preferred || []) {
     const normalized = normalize(candidate);
-    if (normalized !== 'en' || String(candidate || '').toLowerCase().startsWith('en')) return normalized === 'en';
+    if (normalized !== 'en' || String(candidate || '').toLowerCase().startsWith('en')) return normalized;
   }
-  return true;
+  return 'en';
 }
 
-export function englishLocalePreloadScript(hrefs) {
+export function shouldPreloadEnglish({ search, stored, preferred, connection }) {
+  if (connection?.saveData || /^(slow-2g|2g|3g)$/.test(connection?.effectiveType || '')) return false;
+  return preloadLanguage({ search, stored, preferred }) === 'en';
+}
+
+export function englishLocalePreloadScript(hrefs, homepageLocaleHrefs = {}, homepageHrefs = [], authLocaleHrefs = {}, authRouteHrefs = {}) {
   return `(() => { try {
+    const preloadLanguage = ${preloadLanguage.toString()};
     const shouldPreloadEnglish = ${shouldPreloadEnglish.toString()};
-    if (!shouldPreloadEnglish({
+    const isHomepageBootCandidate = ${isHomepageBootCandidate.toString()};
+    const browserHomepageBootCandidate = ${browserHomepageBootCandidate.toString()};
+    const options = {
       search: window.location.search,
       stored: localStorage.getItem('oxs:language'),
       preferred: Array.isArray(navigator.languages) && navigator.languages.length ? navigator.languages : [navigator.language],
       connection: navigator.connection || navigator.mozConnection || navigator.webkitConnection,
-    })) return;
-    for (const href of ${JSON.stringify(hrefs)}) {
+    };
+    if (options.connection?.saveData || /^(slow-2g|2g|3g)$/.test(options.connection?.effectiveType || '')) return;
+    const homeLocales = ${JSON.stringify(homepageLocaleHrefs)};
+    const language = preloadLanguage(options);
+    const candidate = browserHomepageBootCandidate();
+    const authLocales = ${JSON.stringify(authLocaleHrefs)};
+    const authRoutes = ${JSON.stringify(authRouteHrefs)};
+    const urls = candidate === 'auth' && authLocales[language]
+      ? [...new Set([authLocales.en, authLocales[language], ...(authRoutes[window.location.pathname] || [])])].filter(Boolean)
+      : candidate === 'home' && homeLocales[language]
+      ? [...new Set([homeLocales.en, homeLocales[language], ...${JSON.stringify(homepageHrefs)}])].filter(Boolean)
+      : shouldPreloadEnglish(options) ? ${JSON.stringify(hrefs)} : [];
+    for (const href of urls) {
       const link = document.createElement('link');
       link.rel = 'modulepreload';
       link.crossOrigin = 'anonymous';

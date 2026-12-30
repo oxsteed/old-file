@@ -33,12 +33,15 @@ function reminderTypeFor(startAt) {
   return null;
 }
 
-async function claimDelivery(requestId, reminderType, recipientEmail) {
+async function claimDelivery(requestId, reminderType, recipientEmail, revision) {
   const { rows } = await db.query(
     `INSERT INTO direct_calendar_reminder_deliveries
-       (request_id, reminder_type, recipient_email, status, attempts, created_at, updated_at)
-     VALUES ($1, $2, $3, 'processing', 1, NOW(), NOW())
-     ON CONFLICT (request_id, reminder_type, recipient_email) DO UPDATE SET
+       (request_id, reminder_type, recipient_email, schedule_revision, status, attempts, created_at, updated_at)
+     SELECT $1, $2, $3, $4, 'processing', 1, NOW(), NOW()
+       FROM quote_requests q WHERE q.id = $1 AND q.calendar_schedule_revision = $4
+         AND q.scheduled_start_at > NOW()
+         AND q.status NOT IN ('cancelled','closed','completed')
+     ON CONFLICT (request_id, reminder_type, recipient_email, schedule_revision) DO UPDATE SET
        status = 'processing',
        attempts = direct_calendar_reminder_deliveries.attempts + 1,
        last_error = NULL,
@@ -47,13 +50,14 @@ async function claimDelivery(requestId, reminderType, recipientEmail) {
        AND direct_calendar_reminder_deliveries.attempts < 3
        AND direct_calendar_reminder_deliveries.updated_at < NOW() - INTERVAL '10 minutes'
      RETURNING id`,
-    [requestId, reminderType, recipientEmail]
+    [requestId, reminderType, recipientEmail, revision]
   );
   return rows[0]?.id || null;
 }
 
 async function deliverDirectCalendarReminder(request, reminderType, recipient) {
-  const deliveryId = await claimDelivery(request.id, reminderType, recipient);
+  const revision = request.calendar_schedule_revision || 0;
+  const deliveryId = await claimDelivery(request.id, reminderType, recipient, revision);
   if (!deliveryId) return null;
   try {
     const when = new Date(request.scheduled_start_at).toLocaleString('en-US', { dateStyle: 'full', timeStyle: 'short' });
@@ -80,7 +84,7 @@ async function deliverDirectCalendarReminder(request, reminderType, recipient) {
       subject: `OxSteed Direct reminder: ${request.service_category || 'scheduled service'}`,
       text: rendered.text,
       html: rendered.html,
-      idempotencyKey: `direct-calendar-reminder:${request.id}:${reminderType}:${recipient}`,
+      idempotencyKey: `direct-calendar-reminder:${request.id}:${reminderType}:${revision}:${recipient}`,
     });
     if (delivery?.success !== true) {
       throw new Error(delivery?.error || 'email send failed');
@@ -96,21 +100,31 @@ async function deliverDirectCalendarReminder(request, reminderType, recipient) {
 }
 
 async function processDirectCalendarReminders() {
-  const { rows: requests } = await db.query(
-    `SELECT quote_requests.id, quote_requests.first_name, quote_requests.email,
-            quote_requests.service_category, quote_requests.service_location,
-            quote_requests.scheduled_start_at,
-            ${contactRead.projectJoined(reminderContact)}
-       FROM quote_requests
-       LEFT JOIN users assignee ON assignee.id = quote_requests.assigned_to
-      WHERE COALESCE(quote_requests.metadata->>'flow', 'direct') = 'direct'
-        AND quote_requests.status NOT IN ('cancelled', 'closed', 'completed')
-        AND quote_requests.scheduled_start_at >= NOW() + INTERVAL '1 hour'
-        AND quote_requests.scheduled_start_at < NOW() + INTERVAL '25 hours'
-        AND quote_requests.email IS NOT NULL
-      ORDER BY quote_requests.scheduled_start_at ASC
-      LIMIT 200`
-  );
+  let sent = 0;
+  let failed = 0;
+  let cursorTime = null;
+  let cursorId = null;
+  // Keyset-page the actual due windows. A page containing previously
+  // notified recipients cannot starve the next page; claims still dedupe.
+  for (;;) {
+    const { rows: requests } = await db.query(
+      `SELECT quote_requests.id, quote_requests.first_name, quote_requests.email,
+              quote_requests.service_category, quote_requests.service_location,
+              quote_requests.scheduled_start_at, quote_requests.scheduled_start_at::text AS cursor_start_at, quote_requests.calendar_schedule_revision,
+              ${contactRead.projectJoined(reminderContact)}
+         FROM quote_requests
+         LEFT JOIN users assignee ON assignee.id = quote_requests.assigned_to
+        WHERE COALESCE(quote_requests.metadata->>'flow', 'direct') = 'direct'
+          AND quote_requests.status NOT IN ('cancelled', 'closed', 'completed')
+          AND ((quote_requests.scheduled_start_at >= NOW() + INTERVAL '1 hour'
+                  AND quote_requests.scheduled_start_at < NOW() + INTERVAL '3 hours')
+            OR (quote_requests.scheduled_start_at >= NOW() + INTERVAL '23 hours'
+                  AND quote_requests.scheduled_start_at < NOW() + INTERVAL '25 hours'))
+          AND quote_requests.email IS NOT NULL
+          AND ($1::timestamp IS NULL OR (quote_requests.scheduled_start_at, quote_requests.id) > ($1::timestamp, $2::bigint))
+        ORDER BY quote_requests.scheduled_start_at ASC, quote_requests.id ASC
+        LIMIT 200`, [cursorTime, cursorId]
+    );
   // Cost audit 2026-11-13 item 15: the old serial per-request loop sent up
   // to 400 emails one at a time per 5-min tick (LIMIT 200 x up to 2
   // recipients each). The claim-then-send-then-mark sequence per recipient
@@ -129,13 +143,16 @@ async function processDirectCalendarReminders() {
       tasks.push({ request, reminderType, recipient });
     }
   }
-  let sent = 0;
-  let failed = 0;
   await mapBounded(tasks, 5, async ({ request, reminderType, recipient }) => {
     const outcome = await deliverDirectCalendarReminder(request, reminderType, recipient);
     if (outcome === 'sent') sent++;
     else if (outcome === 'failed') failed++;
   });
+    if (requests.length < 200) break;
+    const last = requests[requests.length - 1];
+    cursorTime = last.cursor_start_at || last.scheduled_start_at;
+    cursorId = last.id;
+  }
   return { sent, failed };
 }
 

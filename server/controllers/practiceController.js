@@ -333,16 +333,33 @@ async function listPracticeInbox(req, res) {
   if (!isPracticeMode()) return res.status(404).json({ error: 'not_found' });
   const worldId = currentPracticeContext()?.worldId || req.practiceWorldId;
   if (!worldId) return res.status(401).json({ error: 'practice_world_required' });
+  const before = req.query?.before;
+  let cursor = null;
+  if (before !== undefined) {
+    try {
+      if (typeof before !== 'string' || before.length > 256) throw new Error('Invalid cursor');
+      cursor = JSON.parse(Buffer.from(before, 'base64url').toString('utf8'));
+      if (!Array.isArray(cursor) || cursor.length !== 2 || typeof cursor[0] !== 'string'
+          || !Number.isFinite(Date.parse(cursor[0])) || typeof cursor[1] !== 'string'
+          || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(cursor[1])) {
+        throw new Error('Invalid cursor');
+      }
+    } catch {
+      return res.status(400).json({ error: 'practice_inbox_cursor_invalid' });
+    }
+  }
   try {
     const { rows } = await pool.query(
-      `SELECT id, channel, to_address, subject, body, context, read_at, created_at
+      `SELECT id, channel, to_address, subject, body, context, read_at, created_at, created_at::text AS cursor_created_at
          FROM practice_inbox_messages
         WHERE practice_world_id = $1
+          AND ($2::timestamptz IS NULL OR (created_at, id) < ($2::timestamptz, $3::uuid))
         ORDER BY created_at DESC, id DESC
-        LIMIT 100`,
-      [worldId],
+        LIMIT 101`,
+      [worldId, cursor?.[0] || null, cursor?.[1] || null],
     );
-    const messages = rows.map((row) => ({
+    const page = rows.slice(0, 100);
+    const messages = page.map(({ cursor_created_at, ...row }) => ({
       ...row,
       to_address: decrypt(row.to_address, {
         purpose: 'contact', table: 'practice_inbox_messages', column: 'to_address', rowId: row.id,
@@ -357,7 +374,10 @@ async function listPracticeInbox(req, res) {
         purpose: 'messaging', table: 'practice_inbox_messages', column: 'context', rowId: row.id,
       })),
     }));
-    return res.json({ success: true, messages });
+    const last = page[page.length - 1];
+    const nextCursor = rows.length > 100 && last
+      ? Buffer.from(JSON.stringify([last.cursor_created_at, last.id])).toString('base64url') : null;
+    return res.json({ success: true, messages, nextCursor });
   } catch (error) {
     logger.error('Practice inbox could not be loaded', { code: error.code || null });
     return res.status(503).json({ error: 'practice_inbox_unavailable' });

@@ -48,7 +48,9 @@ describe('booking links (D-2860)', () => {
     }
     const registry = JSON.parse(read('security/dataClassificationRegistry.json'));
     expect(registry.header.summary.byProtection['plaintext-debt']).toBe(5613); // 5612 after One Case Phase 4, plus guest chat attachments
-    expect(registry.header.summary.byProtection.hashed).toBe(281); // clinic +2 and practice +1 hashed handoff; WMS unchanged
+    expect(registry.header.summary.byProtection.hashed).toBe(283); // +2 for booking request and cart approval review digests; no plaintext debt added
+    expect(registry.tables['public.booking_requests'].client_request_fingerprint.slice(0,2)).toEqual(['S3','hashed']);
+    expect(registry.tables['public.cart_approvals'].review_revision.slice(0,2)).toEqual(['S3','hashed']);
     expect(registry.tables['public.practice_handoff_codes'].code_hash.slice(0,2)).toEqual(['S1','hashed']);
     expect(registry.tables['public.wms_operations'].fingerprint.slice(0,2)).toEqual(['S1','hashed']);
     expect(registry.tables['public.wms_integration_documents'].body_digest.slice(0,2)).toEqual(['S1','hashed']);

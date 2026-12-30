@@ -1,9 +1,12 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   checklistItems,
   discardEntry,
   enqueueAction,
+  deliveryActionKey,
+  newActionId,
+  hasProofFile,
   flushOutbox,
   holdProofFile,
   isNetworkFailure,
@@ -66,6 +69,7 @@ export default function DriverOfflineChecklist({ job, stops = [], itemPhotos = [
   const [recipientContact, setRecipientContact] = useState('');
   const [proofConfirmed, setProofConfirmed] = useState(false);
   const [proofFile, setProofFile] = useState(null);
+  const pendingDirect = useRef(new Map());
   // Group 9 partials Wave 2 Batch N (468, D-542): the customer photos
   // for the condition acknowledgment, passed down from the detail page.
   const pickupPhotos = (itemPhotos || []).filter((photo) => photo.url);
@@ -82,26 +86,41 @@ export default function DriverOfflineChecklist({ job, stops = [], itemPhotos = [
       flushOutbox(window.localStorage, jobId, executors).then(() => {
         refreshEntries();
         onChanged?.();
-      });
+      }).catch(() => setError(t('delivery.offline.syncFailed')));
     };
+    if (navigator.onLine && readOutbox(window.localStorage, jobId).some(entry => entry.state === 'syncing')) handleOnline();
     window.addEventListener('online', handleOnline);
     return () => window.removeEventListener('online', handleOnline);
-  }, [jobId, executors, refreshEntries, onChanged]);
+  }, [jobId, executors, refreshEntries, onChanged, t]);
 
   const queueOrRun = useCallback(async (kind, payload, runOnline) => {
     setBusy(true); setError(''); setNotice('');
+    const fingerprint = JSON.stringify([jobId, kind, payload, kind === 'proof' && proofFile ? [proofFile.name,proofFile.size,proofFile.lastModified] : null]);
+    const pending = pendingDirect.current.get(fingerprint) || {id:newActionId()};
+    pendingDirect.current.set(fingerprint, pending);
+    const actionId = pending.id;
+    const key = deliveryActionKey(actionId);
+    if (pending.uploadId) payload.uploadId = pending.uploadId;
     try {
-      await runOnline();
+      await runOnline(key);
+      pendingDirect.current.delete(fingerprint);
       setNotice(t('delivery.offline.actionDone'));
       onChanged?.();
       return true;
     } catch (failure) {
+      if (payload.uploadId) pending.uploadId = payload.uploadId;
       if (isNetworkFailure(failure)) {
-        const entry = enqueueAction(window.localStorage, jobId, kind, payload);
-        if (kind === 'proof' && proofFile) holdProofFile(entry.id, proofFile);
-        setNotice(t('delivery.offline.actionQueued'));
-        refreshEntries();
-        return true;
+        try {
+          const entry = enqueueAction(window.localStorage, jobId, kind, { ...payload, idempotencyKey: key }, actionId);
+          if (kind === 'proof' && proofFile && !payload.uploadId) holdProofFile(entry.id, proofFile);
+          pendingDirect.current.delete(fingerprint);
+          setNotice(t('delivery.offline.actionQueued'));
+          refreshEntries();
+          return true;
+        } catch {
+          setError(t('delivery.offline.storageFailed', 'Unable to save this action. Keep the details and try again.'));
+          return false;
+        }
       }
       setError(deliveryError(failure, t, 'delivery.errors.status'));
       return false;
@@ -131,15 +150,15 @@ export default function DriverOfflineChecklist({ job, stops = [], itemPhotos = [
       pickupConfirmedPieces: pieces,
       pieceConditions,
     };
-    queueOrRun('status', payload, () => updateDeliveryStatus(jobId, 'picked_up', {
-      pickupConfirmedPieces: pieces, pieceConditions,
+    queueOrRun('status', payload, key => updateDeliveryStatus(jobId, 'picked_up', {
+      pickupConfirmedPieces: pieces, pieceConditions, idempotencyKey: key,
     }));
   };
 
   const handleInTransit = () => queueOrRun(
     'status',
     { status: 'in_transit' },
-    () => updateDeliveryStatus(jobId, 'in_transit'),
+    key => updateDeliveryStatus(jobId, 'in_transit', { idempotencyKey: key }),
   );
 
   const handleCompleteStop = (stopId) => queueOrRun(
@@ -150,7 +169,7 @@ export default function DriverOfflineChecklist({ job, stops = [], itemPhotos = [
 
   const handleIssue = async () => {
     const payload = { code: issueCode, description: issueDescription };
-    const done = await queueOrRun('issue', payload, () => reportDeliveryIssue(jobId, payload));
+    const done = await queueOrRun('issue', payload, key => reportDeliveryIssue(jobId, { ...payload, idempotencyKey: key }));
     if (done) setIssueDescription('');
   };
 
@@ -161,14 +180,17 @@ export default function DriverOfflineChecklist({ job, stops = [], itemPhotos = [
     if (proofType === 'recipient_confirmation') {
       Object.assign(payload, { recipientName, recipientContact, confirmed: proofConfirmed });
     }
-    queueOrRun('proof', payload, async () => {
+    queueOrRun('proof', payload, async key => {
       if (['photo', 'signature'].includes(proofType)) {
-        if (!proofFile) throw new Error('Missing proof');
-        const uploaded = await uploadDeliveryProof(jobId, proofFile, proofType);
-        if (!uploaded?.uploadId) throw new Error('Missing upload receipt');
-        await updateDeliveryStatus(jobId, 'delivered', { proofType, uploadId: uploaded.uploadId });
+        if (!payload.uploadId && !proofFile) { const failure = new Error('Missing proof'); failure.response = {status:400}; throw failure; }
+        if (!payload.uploadId) {
+          const uploaded = await uploadDeliveryProof(jobId, proofFile, proofType);
+          if (!uploaded?.uploadId) throw new Error('Missing upload receipt');
+          payload.uploadId = uploaded.uploadId;
+        }
+        await updateDeliveryStatus(jobId, 'delivered', { proofType, uploadId: payload.uploadId, idempotencyKey: key });
       } else {
-        await updateDeliveryStatus(jobId, 'delivered', payload);
+        await updateDeliveryStatus(jobId, 'delivered', { ...payload, idempotencyKey: key });
       }
       setProofValue(''); setProofFile(null);
     });
@@ -178,9 +200,10 @@ export default function DriverOfflineChecklist({ job, stops = [], itemPhotos = [
     if (!executors) return;
     setBusy(true); setError(''); setNotice('');
     try {
-      await flushOutbox(window.localStorage, jobId, executors);
+      const after = await flushOutbox(window.localStorage, jobId, executors);
       refreshEntries();
-      setNotice(t('delivery.offline.synced'));
+      if (after.some(entry => entry.state !== 'synced')) setError(t('delivery.offline.syncFailed'));
+      else setNotice(t('delivery.offline.synced'));
       onChanged?.();
     } catch {
       setError(t('delivery.offline.syncFailed'));
@@ -190,14 +213,18 @@ export default function DriverOfflineChecklist({ job, stops = [], itemPhotos = [
   };
 
   const handleRetry = (id) => {
-    retryEntry(window.localStorage, jobId, id);
-    refreshEntries();
-    handleSyncNow();
+    try {
+      retryEntry(window.localStorage, jobId, id);
+      refreshEntries();
+      handleSyncNow();
+    } catch { setError(t('delivery.offline.syncFailed')); }
   };
 
   const handleDiscard = (id) => {
-    discardEntry(window.localStorage, jobId, id);
-    refreshEntries();
+    try {
+      discardEntry(window.localStorage, jobId, id);
+      refreshEntries();
+    } catch { setError(t('delivery.offline.syncFailed')); }
   };
 
   const items = checklistItems(job, stops, entries);
@@ -347,10 +374,14 @@ export default function DriverOfflineChecklist({ job, stops = [], itemPhotos = [
                 <span>{t(`delivery.offline.states.${entryStateKey(entry.state)}`)}</span>
                 {entry.needsFile && <span>{` · ${t('delivery.offline.needsFile')}`}</span>}
                 {entry.error && !entry.needsFile && <span>{` · ${entry.error}`}</span>}
+                {entry.needsFile && <label className="delivery-field">{t('delivery.detail.proofFile')}
+                  <input type="file" disabled={busy} accept={entry.payload?.proofType === 'signature' ? 'image/jpeg,image/png,image/webp,application/pdf' : 'image/jpeg,image/png,image/webp'}
+                    onChange={event => { const file = event.target.files?.[0]; if (file) { holdProofFile(entry.id, file); refreshEntries(); } }} />
+                </label>}
                 {entry.state === 'failed' && (
                   <>
                     {' '}
-                    <button type="button" className="delivery-button delivery-button--secondary" disabled={busy} onClick={() => handleRetry(entry.id)} data-track="ui.53919f0dd7.8">
+                    <button type="button" className="delivery-button delivery-button--secondary" disabled={busy || (entry.needsFile && !hasProofFile(entry.id))} onClick={() => handleRetry(entry.id)} data-track="ui.53919f0dd7.8">
                       {t('delivery.offline.retry')}
                     </button>
                     {' '}

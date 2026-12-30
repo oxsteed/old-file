@@ -116,6 +116,35 @@ class SessionManager(
         _state.value = SessionState.SignedOut
     }
 
+    private fun requireAccount(accountId: String) {
+        if ((_state.value as? SessionState.SignedIn)?.user?.id != accountId) {
+            throw ApiException(409, "Authentication account changed")
+        }
+    }
+
+    // A retained screen's coroutine must not use another account's token,
+    // even after a 401 refresh or while its Compose scope is being disposed.
+    fun forAccount(accountId: String): AccessTokenProvider = object : AccessTokenProvider {
+        override suspend fun <T> withAccessToken(block: suspend (String) -> T): T =
+            this@SessionManager.withAccountAccessToken(accountId, block)
+    }
+
+    private suspend fun <T> withAccountAccessToken(accountId: String, block: suspend (String) -> T): T {
+        requireAccount(accountId)
+        val token = accessToken ?: throw ApiException(401, null)
+        val result = try {
+            block(token)
+        } catch (e: ApiException) {
+            if (!e.isUnauthorized) throw e
+            requireAccount(accountId)
+            val refreshed = refreshAccessToken(accountId)
+            requireAccount(accountId)
+            block(refreshed)
+        }
+        requireAccount(accountId)
+        return result
+    }
+
     /** Run an authenticated call, refreshing once on 401. */
     override suspend fun <T> withAccessToken(block: suspend (String) -> T): T {
         val token = accessToken ?: throw ApiException(401, null)
@@ -127,14 +156,19 @@ class SessionManager(
         }
     }
 
-    private suspend fun refreshAccessToken(): String = refreshMutex.withLock {
+    private suspend fun refreshAccessToken(expectedAccount: String? = null): String = refreshMutex.withLock {
+        if (expectedAccount != null) requireAccount(expectedAccount)
         val refresh = tokenStore.loadRefreshToken() ?: throw ApiException(401, null)
         try {
             val session = api.refresh(refresh)
+            if (expectedAccount != null) {
+                requireAccount(expectedAccount)
+                if (session.user.id != expectedAccount) throw ApiException(409, "Authentication account changed")
+            }
             adopt(session)
             session.accessToken
         } catch (e: Exception) {
-            if (e is ApiException && e.isUnauthorized) {
+            if (e is ApiException && e.isUnauthorized && (expectedAccount == null || (_state.value as? SessionState.SignedIn)?.user?.id == expectedAccount)) {
                 tokenStore.clear()
                 accessToken = null
                 _state.value = SessionState.SignedOut

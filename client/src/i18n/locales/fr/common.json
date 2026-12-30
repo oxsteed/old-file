@@ -8511,6 +8511,7 @@
     "uploaded": "Image téléversée en privé. Envoyez la demande pour que le client puisse la consulter."
   },
   "businessStandards": {
+    "quoteExpired": "Ce devis a expiré. Contactez l’entreprise qui l’a émis pour en demander un nouveau.",
     "title": "Conditions et modèles de prix",
     "help": "Les prix utilisent les unités mineures USD. Les valeurs par défaut s’appliquent aux nouveaux devis sans modifier les conditions déjà envoyées. Les modèles remplacent les prix et conditions du brouillon actuel.",
     "terms": "Conditions de ce devis",

@@ -10,6 +10,7 @@
 
 const db = require('../db');
 const logger = require('../utils/logger');
+const { withTransaction } = require('../utils/transaction');
 const socketService = require('../services/socketService');
 const { AppError } = require('../middleware/errorHandler');
 const {
@@ -41,7 +42,8 @@ function presentCase(row) {
     category: row.area || row.category || 'other',
     priority: row.priority,
     status: row.status,
-    reopened: Boolean(row.reopened_at) && !TERMINAL_STATUSES.includes(row.status),
+    reopened: Boolean(row.reopened_at) && row.status !== 'merged' && !TERMINAL_STATUSES.includes(row.status),
+    ...(row.owned_merge_target_id ? { merged_into_case_id: row.owned_merge_target_id } : {}),
     linked_type: row.linked_type,
     linked_id: row.linked_id,
     created_at: row.created_at,
@@ -52,13 +54,13 @@ function presentCase(row) {
 }
 
 const CASE_COLUMNS = `id, case_number, subject, area, category, priority,
-  status, reopened_at, linked_type, linked_id, created_at, updated_at,
+  status, reopened_at, linked_type, linked_id, merged_into_conversation_id, created_at, updated_at,
   last_message_at, message_count`;
 
-async function loadOwnedCase(caseId, userId) {
-  const { rows } = await db.query(
-    `SELECT ${CASE_COLUMNS}, agent_id FROM support_conversations
-      WHERE id = $1 AND customer_id = $2`,
+async function loadOwnedCase(caseId, userId, client = db) {
+  const { rows } = await client.query(
+    `SELECT ${CASE_COLUMNS}, agent_id, business_id FROM support_conversations
+      WHERE id = $1 AND customer_id = $2 ${client === db ? '' : 'FOR UPDATE'}`,
     [caseId, userId],
   );
   return rows[0] || null;
@@ -76,6 +78,35 @@ async function loadCaseMessages(caseId) {
 }
 
 async function appendCustomerMessage(client, { caseRow, userId, name, email, content, clientMessageId }) {
+  // Verify the exact sender and content before applying current case eligibility.
+  // The row lock held by both customer and guest handlers prevents resolution
+  // or merging between this check and insertion.
+  async function recoverReplay() {
+    const { rows } = await client.query(
+      `SELECT id, sender_name, content, is_agent AS is_from_admin, created_at,
+              sender_id, sender_email
+         FROM support_conversation_messages
+        WHERE conversation_id = $1 AND client_message_id = $2`,
+      [caseRow.id, clientMessageId],
+    );
+    if (!rows.length) return null;
+    const { sender_id, sender_email, ...message } = rows[0];
+    if (message.is_from_admin || sender_id !== userId
+        || (userId === null && sender_email !== email) || message.content !== content) {
+      throw new AppError('Message key already used', 409, 'message_key_conflict');
+    }
+    return { message, replayed: true };
+  }
+  if (clientMessageId) {
+    const replay = await recoverReplay();
+    if (replay) return replay;
+  }
+  if (caseRow.status === 'merged') {
+    throw new AppError('This case was merged. Continue in the other case or contact support for help.', 409, 'case_merged');
+  }
+  if (TERMINAL_STATUSES.includes(caseRow.status)) {
+    throw new AppError('This case is closed. Reopen it to continue the same thread.', 409, 'case_closed');
+  }
   const insert = await client.query(
     clientMessageId
       ? `INSERT INTO support_conversation_messages
@@ -94,20 +125,13 @@ async function appendCustomerMessage(client, { caseRow, userId, name, email, con
       ? [caseRow.id, userId, name, email, content, clientMessageId]
       : [caseRow.id, userId, name, email, content],
   );
-  let message = insert.rows[0];
-  let replayed = false;
+  const message = insert.rows[0];
   if (!message && clientMessageId) {
-    const existing = await client.query(
-      `SELECT id, sender_name, content, is_agent AS is_from_admin, created_at
-         FROM support_conversation_messages
-        WHERE conversation_id = $1 AND client_message_id = $2`,
-      [caseRow.id, clientMessageId],
-    );
-    message = existing.rows[0];
-    replayed = Boolean(message);
+    const replay = await recoverReplay();
+    if (replay) return replay;
   }
   if (!message) throw new AppError('Message retry could not be recovered', 409, 'message_retry_failed');
-  if (!replayed) {
+  {
     // A customer reply while staff wait on them moves the case back to
     // the working queue state; the counts and thread clock follow.
     await client.query(
@@ -124,7 +148,7 @@ async function appendCustomerMessage(client, { caseRow, userId, name, email, con
       [caseRow.id],
     );
   }
-  return { message, replayed };
+  return { message, replayed: false };
 }
 
 // Reopen semantics (approved 2026-12-24): same case, same thread. The
@@ -141,6 +165,9 @@ async function reopenCaseRow(client, caseRow) {
             reopened_at = NOW(),
             resolved_at = NULL,
             closed_at = NULL,
+            resolution_status = NULL,
+            resolution_summary = NULL,
+            resolution_reason_code = NULL,
             sla_due_at = $2,
             sla_escalated_at = NULL,
             updated_at = NOW()
@@ -148,6 +175,48 @@ async function reopenCaseRow(client, caseRow) {
       RETURNING ${CASE_COLUMNS}`,
     [caseRow.id, new Date(Date.now() + windowMs)],
   );
+  await releaseCaseAssignments(client, caseRow.id);
+  if (caseRow.business_id != null) {
+    // Restore only one queue entry; retire historical duplicates.
+    await client.query(
+      `UPDATE support_queue SET status = 'removed', removed_at = NOW()
+        WHERE conversation_id = $1 AND status <> 'removed'`, [caseRow.id]);
+    const restored = await client.query(
+      `UPDATE support_queue
+          SET status = 'waiting', removed_at = NULL, reason_removed = NULL,
+              routed_to_agent_id = NULL, claimed_at = NULL, queued_at = NOW(),
+              time_in_queue_seconds = NULL, priority = $2
+        WHERE id = (SELECT id FROM support_queue WHERE conversation_id = $1
+                     AND business_id = $3 ORDER BY created_at DESC, id DESC LIMIT 1)
+        RETURNING id`, [caseRow.id, caseRow.priority, caseRow.business_id]);
+    if (!restored.rows.length) {
+      await client.query(`INSERT INTO support_queue (business_id, conversation_id, priority, status)
+        VALUES ($1, $2, $3, 'waiting')`, [caseRow.business_id, caseRow.id, caseRow.priority]);
+    }
+  }
+  return rows[0];
+}
+
+async function releaseCaseAssignments(client, caseId) {
+  await client.query(
+    `UPDATE conversation_assignments SET status = 'completed',
+            released_at = COALESCE(released_at, NOW()),
+            duration_seconds = COALESCE(duration_seconds, EXTRACT(EPOCH FROM NOW() - claimed_at)::integer)
+       WHERE conversation_id = $1 AND status = 'active'`, [caseId]);
+}
+
+async function resolveCaseRow(client, caseRow) {
+  if (caseRow.status === 'merged') {
+    throw new AppError('This case was merged and cannot be resolved separately.', 409, 'case_merged');
+  }
+  const { rows } = TERMINAL_STATUSES.includes(caseRow.status) ? { rows: [caseRow] } :
+    await client.query(
+      `UPDATE support_conversations SET status = 'resolved', resolved_at = NOW(), updated_at = NOW()
+        WHERE id = $1 RETURNING ${CASE_COLUMNS}`, [caseRow.id]);
+  await client.query(
+    `UPDATE support_queue SET status = 'removed', removed_at = NOW(), reason_removed = 'resolved'
+      WHERE conversation_id = $1 AND status <> 'removed'`, [caseRow.id]);
+  await releaseCaseAssignments(client, caseRow.id);
   return rows[0];
 }
 
@@ -193,117 +262,106 @@ exports.getMyCase = async (req, res, next) => {
   try {
     const caseRow = await loadOwnedCase(req.params.caseId, req.user.id);
     if (!caseRow) throw new AppError('Support case not found', 404, 'case_not_found');
+    // A merge may span guest and registered cases. Only expose the target
+    // when this signed-in account independently owns it. Never transfer a
+    // guest case token to another case or disclose its destination.
+    let ownedMergeTargetId = null;
+    if (caseRow.status === 'merged' && caseRow.merged_into_conversation_id) {
+      const target = await loadOwnedCase(caseRow.merged_into_conversation_id, req.user.id);
+      if (target) ownedMergeTargetId = target.id;
+    }
     const messages = await loadCaseMessages(caseRow.id);
-    return res.json({ case: presentCase(caseRow), messages });
+    return res.json({ case: presentCase({ ...caseRow, owned_merge_target_id: ownedMergeTargetId }), messages });
   } catch (err) {
     return next(err);
   }
 };
 
-/** POST /api/support/my-cases/:caseId/reply */
-exports.replyToMyCase = async (req, res, next) => {
-  try {
-    const { content } = req.body || {};
-    const clientMessageId = req.get('Idempotency-Key')
-      || req.body?.clientMessageId
-      || req.body?.client_message_id
-      || null;
-    if (clientMessageId && !isUuid(clientMessageId)) {
-      throw new AppError('clientMessageId must be a valid UUID', 400, 'validation_failed');
-    }
-    if (!content?.trim()) {
-      throw new AppError('Message content is required', 400, 'validation_failed', { content: 'Message content cannot be empty' });
-    }
-    const caseRow = await loadOwnedCase(req.params.caseId, req.user.id);
-    if (!caseRow) throw new AppError('Support case not found', 404, 'case_not_found');
-    if (TERMINAL_STATUSES.includes(caseRow.status)) {
-      throw new AppError('This case is closed. Reopen it to continue the same thread.', 409, 'case_closed');
-    }
-    const name = [req.user.first_name, req.user.last_name].filter(Boolean).join(' ').trim() || null;
-    const client = await db.connect();
+// All mutation endpoints acquire the authorized case row lock before reading
+// status. The same lock serializes customer replies, resolution, staff claims,
+// and reopening in PostgreSQL.
+const loadMyCaseForUpdate = (req, client) => loadOwnedCase(req.params.caseId, req.user.id, client);
+
+function makeReply(loadCase, guest = false) {
+  return async (req, res, next) => {
     try {
-      await client.query('BEGIN');
-      const { message, replayed } = await appendCustomerMessage(client, {
-        caseRow,
-        userId: req.user.id,
-        name,
-        email: req.user.email || null,
-        content: content.trim().slice(0, 10000),
-        clientMessageId,
-      });
-      await client.query('COMMIT');
+      const { content } = req.body || {};
+      const clientMessageId = req.get('Idempotency-Key') || req.body?.clientMessageId || req.body?.client_message_id || null;
+      if (clientMessageId && !isUuid(clientMessageId)) {
+        throw new AppError('clientMessageId must be a valid UUID', 400, 'validation_failed');
+      }
+      if (typeof content !== 'string' || !content.trim()) {
+        throw new AppError('Message content is required', 400, 'validation_failed', { content: 'Message content cannot be empty' });
+      }
+      const { message, replayed } = await withTransaction(db, async (client) => {
+        const caseRow = await loadCase(req, client);
+        if (!caseRow) throw new AppError('Support case not found', 404, 'case_not_found');
+        return appendCustomerMessage(client, {
+          caseRow,
+          userId: guest ? null : req.user.id,
+          name: guest ? caseRow.guest_name : [req.user.first_name, req.user.last_name].filter(Boolean).join(' ').trim() || null,
+          email: guest ? caseRow.guest_email : req.user.email || null,
+          content: content.trim().slice(0, 10000),
+          clientMessageId,
+        });
+      }, 'customer_case_reply');
       return res.status(replayed ? 200 : 201).json({ message });
     } catch (err) {
-      await client.query('ROLLBACK').catch(() => {});
-      throw err;
-    } finally {
-      client.release();
+      return next(err);
     }
-  } catch (err) {
-    return next(err);
-  }
-};
+  };
+}
 
-/** POST /api/support/my-cases/:caseId/reopen */
-exports.reopenMyCase = async (req, res, next) => {
-  try {
-    const caseRow = await loadOwnedCase(req.params.caseId, req.user.id);
-    if (!caseRow) throw new AppError('Support case not found', 404, 'case_not_found');
-    if (!TERMINAL_STATUSES.includes(caseRow.status)) {
-      throw new AppError('Only a resolved or closed case can be reopened', 409, 'case_not_terminal');
-    }
-    const previousAgentId = caseRow.agent_id;
-    const client = await db.connect();
+function makeReopen(loadCase) {
+  return async (req, res, next) => {
     try {
-      await client.query('BEGIN');
-      const updated = await reopenCaseRow(client, caseRow);
-      await client.query('COMMIT');
+      const { updated, previousAgentId } = await withTransaction(db, async (client) => {
+        const caseRow = await loadCase(req, client);
+        if (!caseRow) throw new AppError('Support case not found', 404, 'case_not_found');
+        if (!TERMINAL_STATUSES.includes(caseRow.status)) {
+          throw new AppError('Only a resolved or closed case can be reopened', 409, 'case_not_terminal');
+        }
+        return { updated: await reopenCaseRow(client, caseRow), previousAgentId: caseRow.agent_id };
+      }, 'customer_case_reopen');
       await notifyOriginalAgent(updated, previousAgentId);
       return res.json({ case: presentCase(updated) });
     } catch (err) {
-      await client.query('ROLLBACK').catch(() => {});
-      throw err;
-    } finally {
-      client.release();
+      return next(err);
     }
-  } catch (err) {
-    return next(err);
-  }
-};
+  };
+}
 
-/** POST /api/support/my-cases/:caseId/resolve */
-exports.resolveMyCase = async (req, res, next) => {
-  try {
-    const caseRow = await loadOwnedCase(req.params.caseId, req.user.id);
-    if (!caseRow) throw new AppError('Support case not found', 404, 'case_not_found');
-    if (TERMINAL_STATUSES.includes(caseRow.status)) {
-      return res.json({ case: presentCase(caseRow) });
+function makeResolve(loadCase) {
+  return async (req, res, next) => {
+    try {
+      const updated = await withTransaction(db, async (client) => {
+        const caseRow = await loadCase(req, client);
+        if (!caseRow) throw new AppError('Support case not found', 404, 'case_not_found');
+        return resolveCaseRow(client, caseRow);
+      }, 'customer_case_resolve');
+      return res.json({ case: presentCase(updated) });
+    } catch (err) {
+      return next(err);
     }
-    const { rows } = await db.query(
-      `UPDATE support_conversations
-          SET status = 'resolved', resolved_at = NOW(), updated_at = NOW()
-        WHERE id = $1
-        RETURNING ${CASE_COLUMNS}`,
-      [caseRow.id],
-    );
-    return res.json({ case: presentCase(rows[0]) });
-  } catch (err) {
-    return next(err);
-  }
-};
+  };
+}
+
+exports.replyToMyCase = makeReply(loadMyCaseForUpdate);
+exports.reopenMyCase = makeReopen(loadMyCaseForUpdate);
+exports.resolveMyCase = makeResolve(loadMyCaseForUpdate);
 
 // ─── GUEST TOKEN SURFACE ─────────────────────────────────────────────
 // The emailed case link carries a one-time-shown token; only its hash
 // is stored. The token opens exactly one case: thread, reply, reopen,
 // resolve. It never lists anything else.
 
-async function loadGuestCase(req) {
+async function loadGuestCase(req, client = db) {
   const token = req.get('X-Case-Token') || req.query?.t || req.body?.token || '';
   if (!token) return null;
-  const { rows } = await db.query(
-    `SELECT ${CASE_COLUMNS}, agent_id, guest_name, guest_email
+  const { rows } = await client.query(
+    `SELECT ${CASE_COLUMNS}, agent_id, business_id, guest_name, guest_email
        FROM support_conversations
-      WHERE id = $1 AND access_token_hash = $2`,
+      WHERE id = $1 AND access_token_hash = $2 ${client === db ? '' : 'FOR UPDATE'}`,
     [req.params.caseId, hashAccessToken(token)],
   );
   return rows[0] || null;
@@ -321,93 +379,9 @@ exports.getGuestCase = async (req, res, next) => {
   }
 };
 
-/** POST /api/support/guest/cases/:caseId/reply */
-exports.replyToGuestCase = async (req, res, next) => {
-  try {
-    const { content } = req.body || {};
-    const clientMessageId = req.body?.clientMessageId || req.body?.client_message_id || null;
-    if (clientMessageId && !isUuid(clientMessageId)) {
-      throw new AppError('clientMessageId must be a valid UUID', 400, 'validation_failed');
-    }
-    if (!content?.trim()) {
-      throw new AppError('Message content is required', 400, 'validation_failed', { content: 'Message content cannot be empty' });
-    }
-    const caseRow = await loadGuestCase(req);
-    if (!caseRow) throw new AppError('Support case not found', 404, 'case_not_found');
-    if (TERMINAL_STATUSES.includes(caseRow.status)) {
-      throw new AppError('This case is closed. Reopen it to continue the same thread.', 409, 'case_closed');
-    }
-    const client = await db.connect();
-    try {
-      await client.query('BEGIN');
-      const { message, replayed } = await appendCustomerMessage(client, {
-        caseRow,
-        userId: null,
-        name: caseRow.guest_name,
-        email: caseRow.guest_email,
-        content: content.trim().slice(0, 10000),
-        clientMessageId,
-      });
-      await client.query('COMMIT');
-      return res.status(replayed ? 200 : 201).json({ message });
-    } catch (err) {
-      await client.query('ROLLBACK').catch(() => {});
-      throw err;
-    } finally {
-      client.release();
-    }
-  } catch (err) {
-    return next(err);
-  }
-};
-
-/** POST /api/support/guest/cases/:caseId/reopen */
-exports.reopenGuestCase = async (req, res, next) => {
-  try {
-    const caseRow = await loadGuestCase(req);
-    if (!caseRow) throw new AppError('Support case not found', 404, 'case_not_found');
-    if (!TERMINAL_STATUSES.includes(caseRow.status)) {
-      throw new AppError('Only a resolved or closed case can be reopened', 409, 'case_not_terminal');
-    }
-    const previousAgentId = caseRow.agent_id;
-    const client = await db.connect();
-    try {
-      await client.query('BEGIN');
-      const updated = await reopenCaseRow(client, caseRow);
-      await client.query('COMMIT');
-      await notifyOriginalAgent(updated, previousAgentId);
-      return res.json({ case: presentCase(updated) });
-    } catch (err) {
-      await client.query('ROLLBACK').catch(() => {});
-      throw err;
-    } finally {
-      client.release();
-    }
-  } catch (err) {
-    return next(err);
-  }
-};
-
-/** POST /api/support/guest/cases/:caseId/resolve */
-exports.resolveGuestCase = async (req, res, next) => {
-  try {
-    const caseRow = await loadGuestCase(req);
-    if (!caseRow) throw new AppError('Support case not found', 404, 'case_not_found');
-    if (TERMINAL_STATUSES.includes(caseRow.status)) {
-      return res.json({ case: presentCase(caseRow) });
-    }
-    const { rows } = await db.query(
-      `UPDATE support_conversations
-          SET status = 'resolved', resolved_at = NOW(), updated_at = NOW()
-        WHERE id = $1
-        RETURNING ${CASE_COLUMNS}`,
-      [caseRow.id],
-    );
-    return res.json({ case: presentCase(rows[0]) });
-  } catch (err) {
-    return next(err);
-  }
-};
+exports.replyToGuestCase = makeReply(loadGuestCase, true);
+exports.reopenGuestCase = makeReopen(loadGuestCase);
+exports.resolveGuestCase = makeResolve(loadGuestCase);
 
 module.exports.hashAccessToken = hashAccessToken;
 module.exports.presentCase = presentCase;

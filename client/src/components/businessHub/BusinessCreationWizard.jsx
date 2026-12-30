@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import CountrySelect from '../CountrySelect';
 import PostalCodeInput from '../PostalCodeInput';
@@ -8,7 +8,9 @@ import api from '../../api/axios';
 import { getDefaultCurrency } from '../../lib/countries';
 import '../../styles/BusinessCreationWizard.css';
 
-const DRAFT_KEY = 'oxs:business-creation:v2';
+const DRAFT_KEY = 'oxs:business-creation:v3:';
+const MAX_DRAFT_AGE = 7 * 86400000;
+const completed = new Set();
 const STEPS = ['kind', 'category', 'identity', 'review'];
 
 function newIdempotencyKey() {
@@ -37,9 +39,12 @@ function defaultDraft(country = 'US') {
   };
 }
 
-function readDraft(country) {
+function readDraft(country, key) {
   try {
-    const saved = JSON.parse(localStorage.getItem(DRAFT_KEY));
+    const entry = key && JSON.parse(localStorage.getItem(key));
+    if (!entry || entry.completed || !Number.isFinite(entry.savedAt) || Date.now() - entry.savedAt > MAX_DRAFT_AGE) return defaultDraft(country);
+    const saved = entry.draft;
+    if (completed.has(saved?.idempotencyKey)) return defaultDraft(country);
     if (!saved || typeof saved !== 'object') return defaultDraft(country);
     return { ...defaultDraft(country), ...saved, step: Math.min(Math.max(Number(saved.step) || 0, 0), STEPS.length - 1) };
   } catch (_) {
@@ -47,10 +52,18 @@ function readDraft(country) {
   }
 }
 
-export default function BusinessCreationWizard({ initialCountry = 'US', initialKind = '', helperHandoff = false, onCancel, onCreated }) {
+export default function BusinessCreationWizard(props) {
+  return <ScopedBusinessCreationWizard key={props.ownerId || 'anonymous'} {...props} />;
+}
+function ScopedBusinessCreationWizard({ ownerId, initialCountry = 'US', initialKind = '', helperHandoff = false, onCancel, onCreated }) {
   const { t } = useTranslation();
+  const draftKey = ownerId ? DRAFT_KEY + encodeURIComponent(String(ownerId)) : null;
+  const finished = useRef(false);
+  const alive = useRef(true);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  const [storageFailed, setStorageFailed] = useState(false);
   const [draft, setDraft] = useState(() => {
-    const saved = readDraft(initialCountry);
+    const saved = readDraft(initialCountry, draftKey);
     if (!['restaurant', 'service'].includes(initialKind) || saved.business_kind === initialKind) return saved;
     return {
       ...defaultDraft(initialCountry),
@@ -110,8 +123,13 @@ export default function BusinessCreationWizard({ initialCountry = 'US', initialK
   }, [t]);
 
   useEffect(() => {
-    localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
-  }, [draft]);
+    if (finished.current) return;
+    try {
+      if (!draftKey) throw new Error('Unscoped draft');
+      localStorage.setItem(draftKey, JSON.stringify({ savedAt: Date.now(), draft }));
+      setStorageFailed(false);
+    } catch { setStorageFailed(true); }
+  }, [draft, draftKey]);
 
   const operatingModels = catalog.operatingModels.length ? catalog.operatingModels : [
     { id: 'restaurant', title: 'Restaurant', description: 'Customers browse a menu and place food orders.', category_ids: ['food'] },
@@ -178,14 +196,20 @@ export default function BusinessCreationWizard({ initialCountry = 'US', initialK
           .map(([key, value]) => [key, typeof value === 'string' ? value.trim() : value])
       );
       const result = await createBusinessWithSetup(payload, draft.idempotencyKey);
-      localStorage.removeItem(DRAFT_KEY);
+      finished.current = true;
+      completed.add(draft.idempotencyKey);
+      if (draftKey) {
+        try { localStorage.setItem(draftKey, JSON.stringify({ completed: true, savedAt: Date.now() })); } catch {}
+        try { localStorage.removeItem(draftKey); } catch {}
+      }
+      if (!alive.current) return;
       // Item 199: attach the helper's read-only history record to the new
       // business. Best effort: the business exists either way, and the
       // helper can attach it later from the helper dashboard.
       if (helperHandoff && result?.business?.id) {
         await api.post(`/helpers/me/business-transition/records/${encodeURIComponent(result.business.id)}`).catch(() => {});
       }
-      onCreated(result);
+      if (alive.current) onCreated(result);
     } catch (requestError) {
       const fields = requestError?.response?.data?.fields;
       const firstFieldError = fields && Object.values(fields)[0];
@@ -213,6 +237,7 @@ export default function BusinessCreationWizard({ initialCountry = 'US', initialK
         </div>
 
         <div className="bcw-body">
+          {storageFailed && <p role="status">{t("pwaExperience.storageFailed")}</p>}
           {prefilled && <p className="bcw-eyebrow" role="status">{t('helperG4.growth.prefilled')}</p>}
           {draft.step === 0 && (
             <div className="bcw-scene">

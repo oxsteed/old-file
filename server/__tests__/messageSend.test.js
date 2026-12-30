@@ -267,3 +267,11 @@ test.each([{ sender_id: 'another' }, { content: 'Changed' }, { deleted_at: '2026
     expect(socketService.broadcastToUser).not.toHaveBeenCalled();
   }
 );
+
+test('offline sender assertion refuses a replay after the browser account changes', async () => {
+  const res = await request(buildApp()).post('/api/messages/conversations/conversation-1')
+    .send({ content: 'Queued from another account', expectedSenderId: 'former-customer' });
+  expect(res.status).toBe(409);
+  expect(res.body.code).toBe('outbox_sender_changed');
+  expect(mockQuery).not.toHaveBeenCalled();
+});

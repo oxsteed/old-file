@@ -51,7 +51,10 @@ const routes = `window.routes=[
     channels:{email:{available:true,verified:true,to:'c***@example.com'},sms:{available:false,enabled:false,to:'********1234'}},language:'ht',firstName:'Rose',languages:['en','es','fr','ht','ar'],templates:['general','verification','payment','resolved']})],
   ['get',/\\/workspace\\/inbox\\/templates\\/verification$/,(o)=>({key:'verification',language:o.params.language,subject:'Subject '+o.params.language,body:'Body '+o.params.language})],
   ['post',/\\/workspace\\/inbox\\/send$/,(o,b)=>{window.inboxItems=[{channel:'email',id:'9',at:new Date().toISOString(),outbound:true,internal:false,author:'Admin',subject:b.subject,body:b.body,status:'sent'},...window.inboxItems];return{message:{id:'9',status:'sent'}};}],
-  ['post',/\\/admin\\/support\\/tickets\\/11\\/reply$/,()=>({ok:true})],
+  ['post',/\\/admin\\/users\\/[0-9a-f-]+\\/workspace\\/inbox\\/support\\/11\\/reply$/,(o,b)=>{
+    if(o.url !== '/admin/users/${id}/workspace/inbox/support/11/reply' || b.is_internal !== false || !/^[0-9a-f-]{36}$/i.test(o.headers?.['Idempotency-Key'] || '')) throw Error('Invalid scoped support reply');
+    window.inboxItems=[{channel:'support',id:'support-reply-11',at:new Date().toISOString(),outbound:true,internal:false,author:'Admin',subject:null,body:b.content,thread_label:'T-11'},...window.inboxItems];return {message:{id:'support-reply-11'}};
+  }],
   ['get',/\\/workspace\\/playbooks$/,()=>({playbooks:[{key:'verification_help',version:1,steps:[{key:'check_unverified',kind:'check'},{key:'resend_verification',kind:'safe_action'},{key:'confirm_with_customer',kind:'manual'}]},
     {key:'payment_issue',version:1,steps:[{key:'review_payments',kind:'check'},{key:'contact_customer',kind:'manual',route:'inbox'},{key:'refund_or_credit',kind:'money_handoff',route:'/admin/payments'}]}],runs:window.pbRuns})],
   ['post',/\\/workspace\\/playbooks\\/payment_issue\\/run$/,()=>{window.pbRuns=[{id:'3',playbook_key:'payment_issue',status:'open',started_by_name:'Admin',created_at:new Date().toISOString(),
@@ -85,7 +88,7 @@ window.healthFixture={advisory:true,modelVersion:'c360-health-v1',computedAt:'20
 async function bundle() {
   const mocks = {
     "react-i18next": `export const useTranslation=()=>({i18n:{language:window.lang,resolvedLanguage:window.lang},t:(key,o={})=>{let v=key.startsWith('customerWorkspace.')?key.slice(18).split('.').reduce((a,k)=>a?.[k],window.catalogs[window.lang]):null;return String(v||o.defaultValue||key).replace(/\\{\\{(\\w+)\\}\\}/g,(_,k)=>o[k]??'');}});`,
-    "../../lib/adminApi": `const call=async(method,url,body,o={})=>{window.calls.push({method,url,body,params:o.params});if(url.endsWith('/workspace'))return{data:structuredClone(window.fixture)};for(const [m,re,fn] of window.routes){if(m===method&&re.test(url))return{data:fn(o.params?{...o,url}:{params:{},...o,url},body),status:200};}throw new Error('unmocked '+method+' '+url);};const api={get:(u,o={})=>call('get',u,undefined,{params:{},...o}),post:(u,b,o)=>call('post',u,b,o),put:(u,b,o)=>call('put',u,b,o),patch:(u,b,o)=>call('patch',u,b,o),delete:(u,o)=>call('delete',u,undefined,o)};export default api;`,
+    "../../lib/adminApi": `const call=async(method,url,body,o={})=>{window.calls.push({method,url,body,params:o.params,headers:o.headers});if(url.endsWith('/workspace'))return{data:structuredClone(window.fixture)};for(const [m,re,fn] of window.routes){if(m===method&&re.test(url))return{data:fn(o.params?{...o,url}:{params:{},...o,url},body),status:200};}throw new Error('unmocked '+method+' '+url);};const api={get:(u,o={})=>call('get',u,undefined,{params:{},...o}),post:(u,b,o)=>call('post',u,b,o),put:(u,b,o)=>call('put',u,b,o),patch:(u,b,o)=>call('patch',u,b,o),delete:(u,o)=>call('delete',u,undefined,o)};export default api;`,
     "../../../lib/adminApi": "export { default } from '../../lib/adminApi';",
     "../../lib/GrantGuard": `export const useHasGrant=()=>({allowed:true});`,
     "../../../hooks/useAuth": `export const useAuth=()=>({user:window.viewer});`,
@@ -273,13 +276,19 @@ test("customer 360 upgrade panels work and lay out in five languages", async () 
     assert.equal(sendCall.templateKey, "verification");
     assert.match(sendCall.clientMessageId, /^[0-9a-f-]{36}$/);
     await ib.locator('li[data-channel="email"]').waitFor();
-    // Support replies go to the existing ticket reply endpoint.
+    // Support replies go to the explicitly customer-scoped inbox adapter.
     await ib.getByLabel(copy.en.inbox.channel).selectOption("support");
     await ib.getByLabel(copy.en.inbox.body, { exact: true }).fill("We reset your link.");
     await ib.getByRole("button", { name: copy.en.inbox.review, exact: true }).click();
+    assert.equal(await page.evaluate(() => window.calls.filter(c=>c.method==='post'&&c.url.endsWith('/inbox/support/11/reply')).length),0);
     await ib.getByRole("button", { name: copy.en.inbox.sendNow, exact: true }).click();
     await ib.getByText(copy.en.inbox.sent).waitFor();
-    assert.ok(await page.evaluate(() => window.calls.some((c) => c.url === "/admin/support/tickets/11/reply" && c.body.is_internal === false)));
+    const supportCalls = await page.evaluate(()=>window.calls.filter(c=>c.method==='post'&&c.url.endsWith('/inbox/support/11/reply')));
+    assert.equal(supportCalls.length,1);
+    assert.equal(supportCalls[0].url,`/admin/users/${id}/workspace/inbox/support/11/reply`);
+    assert.deepEqual(supportCalls[0].body,{content:'We reset your link.',is_internal:false});
+    assert.match(supportCalls[0].headers['Idempotency-Key'],/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
+    await ib.locator('li[data-channel="support"][data-direction="out"]').getByText('We reset your link.').waitFor();
 
     // Upgrade 9: playbooks; nothing runs before the confirmation; the money step is a hand-off.
     await page.getByRole("button", { name: copy.en.areas.playbooks, exact: true }).click();

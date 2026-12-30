@@ -86,9 +86,30 @@ test('guest history returns only scoped attachment URLs, never raw storage keys'
   expect(JSON.stringify(res.body)).not.toContain(foreignKey);
 });
 
+test('provider guest inquiry messages query newest 500 DESC and return chronological order', async () => {
+  const inquiry = { id: session, helper_id: helper, business_id: null, guest_name: 'Fixture' };
+  const newestFirst = [
+    encrypted(600, session, 'helper', 'body-600'),
+    encrypted(101, session, 'guest', 'body-101'),
+  ];
+  mockQuery
+    .mockResolvedValueOnce({ rows: [inquiry] })
+    .mockResolvedValueOnce({ rows: [] })
+    .mockResolvedValueOnce({ rows: newestFirst });
+  const res = await request(inboxApp(helper)).get(`/inquiry/${session}/messages`);
+  expect(res.status).toBe(200);
+  expect(res.body.map((row) => row.content)).toEqual(['body-101', 'body-600']);
+  const historyCall = mockQuery.mock.calls.find(
+    ([sql]) => String(sql).includes('FROM guest_profile_chat_messages') && String(sql).includes('LIMIT 500'),
+  );
+  expect(historyCall).toBeTruthy();
+  expect(historyCall[0]).toMatch(/ORDER BY created_at DESC/);
+  resetMocks();
+});
+
 test('helper thread strict body read preserves authorization, scoped rows and true empty case without inbound plaintext seed',async()=>{
   const inquiry={id:session,helper_id:helper,business_id:null,guest_name:'Fixture'};
-  mockQuery.mockResolvedValueOnce({rows:[inquiry]}).mockResolvedValueOnce({rows:[]}).mockResolvedValueOnce({rows});
+  mockQuery.mockResolvedValueOnce({rows:[inquiry]}).mockResolvedValueOnce({rows:[]}).mockResolvedValueOnce({rows:[...rows].reverse()});
   const res=await request(inboxApp(helper)).get('/inquiry/'+session+'/messages');
   expect(res.status).toBe(200);expect(res.body.map(r=>r.content)).toEqual(['Synthetic guest','Synthetic reply']);
   expect(JSON.stringify(res.body)).not.toContain('message_encrypted');

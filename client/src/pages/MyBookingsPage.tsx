@@ -115,6 +115,7 @@ interface Booking {
   return_reschedule_proposed_end_date?: string | null;
   return_reschedule_proposed_time?: string | null;
   return_reschedule_reason?: string | null;
+  return_reschedule_proposal_id?: string | null;
   agreement_snapshot?: { rental?: { fulfillment?: string; returnTime?: string | null }; tool?: { cleaningInstructions?: string | null } } | null;
   renter_identity?: { status: string; verified: boolean; verifiedAt?: string | null };
   owner_identity?: { status: string; verified: boolean; verifiedAt?: string | null };
@@ -179,8 +180,8 @@ const MyBookingsPageContent = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   type BookingTab = 'my-rentals' | 'my-tools' | 'helper-bookings' | 'my-sponsorships';
   const requestedOwnerTab = searchParams.get('tab') === 'my-tools';
-  const invoiceBooking = Number.parseInt(searchParams.get('bookingId') || '', 10);
-  const hasValidInvoiceLink = Number.isInteger(invoiceBooking) && invoiceBooking >= 1;
+  const invoiceBooking = searchParams.get('bookingId') || '';
+  const hasValidInvoiceLink = /^[1-9]\d*$/.test(invoiceBooking);
   type NonOwnerTab = Exclude<BookingTab, 'my-tools'>;
   const [nonOwnerTab, setNonOwnerTab] = useState<NonOwnerTab>('helper-bookings');
   // Keep the URL-owned tab derived from the router location, not a second
@@ -197,8 +198,9 @@ const MyBookingsPageContent = () => {
     if(next.toString()!==searchParams.toString())setSearchParams(next);
   };
   // G11-A16 (D-1919): invoice-email deep link (?bookingId=<id>&openPayment=1).
-  const [deepLinkedBookingId, setDeepLinkedBookingId] = useState<number | null>(null);
-  const deepLinkHandledRef = useRef(false);
+  const [deepLinkedBookingId, setDeepLinkedBookingId] = useState<string | null>(null);
+  const deepLinkHandledRef = useRef<string | null>(null);
+  const loadingMyPageRef = useRef(false);
   const [myBookings, setMyBookings] = useState<Booking[]>([]);
   const [ownerBookings, setOwnerBookings] = useState<Booking[]>([]);
   const [helperBookings, setHelperBookings] = useState<HelperBooking[]>([]);
@@ -260,7 +262,10 @@ const MyBookingsPageContent = () => {
   }, []);
 
   const loadMoreMyBookings = useCallback(async () => {
+    if (loadingMyPageRef.current) return;
+    loadingMyPageRef.current = true;
     const page = await toolRentalsApi.getMyBookings({ limit: 30, offset: myBookings.length }).catch(() => null);
+    loadingMyPageRef.current = false;
     if (!page) { setError(t('toolRentals.loadingError')); return; }
     setMyBookings((prev) => [...prev, ...page]);
     setMyHasMore(page.length === 30);
@@ -286,9 +291,9 @@ const MyBookingsPageContent = () => {
   // once handled so a refresh does not re-scroll.
   useEffect(() => {
     const raw = searchParams.get('bookingId');
-    if (!raw || deepLinkHandledRef.current) return;
-    const id = parseInt(raw, 10);
-    if (!Number.isInteger(id) || id < 1) return;
+    if (!raw) { deepLinkHandledRef.current=null; return; }
+    if (deepLinkHandledRef.current === raw || !/^[1-9]\d*$/.test(raw)) return;
+    const id = raw;
     setNonOwnerTab('my-rentals');
     const clearParams = () => {
       const next = new URLSearchParams(searchParams);
@@ -297,9 +302,9 @@ const MyBookingsPageContent = () => {
       if(next.get('tab')==='my-tools')next.delete('tab');
       setSearchParams(next, { replace: true });
     };
-    const found = myBookings.find((b) => b.id === id);
+    const found = myBookings.find((b) => String(b.id) === id);
     if (found) {
-      deepLinkHandledRef.current = true;
+      deepLinkHandledRef.current = raw;
       setDeepLinkedBookingId(id);
       requestAnimationFrame(() => {
         const el = document.getElementById(`booking-${id}`);
@@ -316,9 +321,9 @@ const MyBookingsPageContent = () => {
       loadMoreMyBookings();
       return;
     }
-    // No more pages and the booking never appeared: stop trying.
-    deepLinkHandledRef.current = true;
-    clearParams();
+    // Keep the requested identifier on failure so reloading can recover.
+    deepLinkHandledRef.current = raw;
+    setError(t('toolRentals.loadingError'));
   }, [searchParams, myBookings, myHasMore, loading, loadMoreMyBookings, setSearchParams]);
 
   const loadBookings = useCallback(async () => {
@@ -529,7 +534,7 @@ const MyBookingsPageContent = () => {
       serviceName: b.serviceName || '',
       serviceLocation: b.serviceLocation || '',
       description: b.description || '',
-    });
+    }, user?.id);
     navigate(`/book/${b.helperId}`);
   };
 
@@ -656,10 +661,11 @@ const MyBookingsPageContent = () => {
 
   const handleApproveReturnReschedule = async (booking: Booking) => {
     try {
-      await toolRentalsApi.approveReturnReschedule(booking.id);
+      await toolRentalsApi.approveReturnReschedule(booking.id, booking.return_reschedule_proposal_id);
       toast.success(t('toolRentals.returnRescheduleApproved') || 'New return date approved');
       loadBookings();
     } catch (err: any) {
+      if (err?.response?.data?.code === 'return_proposal_changed') loadBookings();
       if (err?.response?.data?.code === 'conflict') {
         toast.error(t('toolRentals.returnRescheduleConflict') || 'The new return date overlaps another booking for this tool.');
       } else {
@@ -679,10 +685,11 @@ const MyBookingsPageContent = () => {
       return;
     }
     try {
-      await toolRentalsApi.declineReturnReschedule(booking.id, reason.trim());
+      await toolRentalsApi.declineReturnReschedule(booking.id, reason.trim(), booking.return_reschedule_proposal_id);
       toast.success(t('toolRentals.returnRescheduleDeclined') || 'Return reschedule declined');
       loadBookings();
     } catch {
+      loadBookings();
       toast.error(t('toolRentals.returnRescheduleFailed') || 'Could not decline the new return date');
     }
   };
@@ -1253,7 +1260,7 @@ const MyBookingsPageContent = () => {
   };
 
   const renderBookingCard = (booking: Booking, isOwner: boolean = false) => (
-    <div key={booking.id} id={`booking-${booking.id}`} className={`booking-card${deepLinkedBookingId === booking.id ? ' booking-card--deep-linked' : ''}`}>
+    <div key={booking.id} id={`booking-${booking.id}`} className={`booking-card${deepLinkedBookingId === String(booking.id) ? ' booking-card--deep-linked' : ''}`}>
       <EquipmentBookingPanel bookingId={booking.id}/>
       <div className="booking-card-header">
         <div className="booking-card-info">

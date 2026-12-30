@@ -3,10 +3,11 @@ import PageShell from './components/PageShell';
 import PageLoadingState from './components/PageLoadingState';
 import { FeatureAccessProvider } from './components/featureAccess/FeatureAccessContext';
 import FeatureAccessRouteGate from './components/featureAccess/FeatureAccessRouteGate';
+import { hasPartialHomepageLocales } from './i18n/homepageLocaleAccess.mjs';
 import ModeHomeRoute from './components/ModeHomeRoute';
 import SessionRecoveryBoundary from './components/SessionRecoveryBoundary';
 import LogisticsRouteBoundary from './components/logistics/LogisticsRouteBoundary';
-import { Suspense, useEffect, useState } from 'react';
+import { Fragment, Suspense, useEffect, useState } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation, useParams } from 'react-router-dom';
 import { HelmetProvider } from 'react-helmet-async';
 import { Toaster } from 'react-hot-toast';
@@ -56,6 +57,7 @@ const HiddenPageRouteGate = lazyWithRetry(() => import('./components/HiddenPageR
 // page so they stay out of the PWA startup bundle.
 const EarlyAccessPage = lazyWithRetry(() => import('./pages/EarlyAccessPage'));
 const SectorEarlyAccessPage = lazyWithRetry(() => import('./pages/SectorEarlyAccessPage'));
+const HomepageLocaleGate = lazyWithRetry(() => import('./components/HomepageLocaleGate'));
 const HomePage = lazyWithRetry(() => import('./pages/HomePage'));
 const StarterHome = lazyWithRetry(() => import('./components/featureAccess/StarterHome'));
 const Login = lazyWithRetry(() => import('./pages/Login'));
@@ -65,6 +67,7 @@ const JoinPage = lazyWithRetry(() => import('./pages/JoinPage'));
 const deferredMediaRoute = name => () => import('./utils/deferredMediaRoutes').then(module => module.routes[name]());
 const deferredCareerRoute = name => () => import('./utils/deferredCareerRoutes').then(module => module.routes[name]());
 const deferredDiscoveryRoute = name => () => import('./utils/deferredDiscoveryRoutes').then(module => module.routes[name]());
+const deferredLogisticsRoute = name => () => import('./utils/deferredLogisticsRoutes').then(module => module.routes[name]());
 const ConsultingIntakePage = lazyWithRetry(deferredDiscoveryRoute('ConsultingIntakePage'));
 const ClinicLaunchGate = lazyWithRetry(() => import('./pages/clinic/ClinicLaunchGate'));
 const ClinicHomePage = lazyWithRetry(() => import('./pages/clinic/ClinicHomePage'));
@@ -224,26 +227,26 @@ const RestrictionsAdmin = lazyWithRetry(() => import('./admin/pages/logistics/Re
 const LogisticsOperatorLoginPage = lazyWithRetry(() => import('./pages/logistics/LogisticsOperatorLoginPage'));
 const InternalWorkspaceLoginPage = lazyWithRetry(() => import('./pages/internal/InternalWorkspaceLoginPage'));
 const InternalDepartmentWorkspacePage = lazyWithRetry(() => import('./pages/internal/InternalDepartmentWorkspacePage'));
-const CampaignsPage = lazyWithRetry(() => import('./pages/logistics/CampaignsPage'));
-const CampaignDetailPage = lazyWithRetry(() => import('./pages/logistics/CampaignDetailPage'));
-const NewCampaignPage = lazyWithRetry(() => import('./pages/logistics/NewCampaignPage'));
-const EditCampaignPage = lazyWithRetry(() => import('./pages/logistics/EditCampaignPage'));
-const SourcingPage = lazyWithRetry(() => import('./pages/logistics/SourcingPage'));
-const MarketplaceReturnsRoutesPage = lazyWithRetry(() => import('./pages/logistics/MarketplaceReturnsRoutesPage'));
-const NewRequestPage = lazyWithRetry(() => import('./pages/logistics/NewRequestPage'));
-const RequestDetailPage = lazyWithRetry(() => import('./pages/logistics/RequestDetailPage'));
-const OrdersPage = lazyWithRetry(() => import('./pages/logistics/OrdersPage'));
-const OrderDetailPage = lazyWithRetry(() => import('./pages/logistics/OrderDetailPage'));
-const ShipmentsPage = lazyWithRetry(() => import('./pages/logistics/ShipmentsPage'));
-const ShipmentDetailPage = lazyWithRetry(() => import('./pages/logistics/ShipmentDetailPage'));
-const WarehousingPage = lazyWithRetry(() => import('./pages/logistics/WarehousingPage'));
-const DistributionPage = lazyWithRetry(() => import('./pages/logistics/DistributionPage'));
-const CompliancePage = lazyWithRetry(() => import('./pages/logistics/CompliancePage'));
-const LogisticsFinancePage = lazyWithRetry(() => import('./pages/logistics/LogisticsFinancePage'));
+const CampaignsPage = lazyWithRetry(deferredLogisticsRoute('CampaignsPage'));
+const CampaignDetailPage = lazyWithRetry(deferredLogisticsRoute('CampaignDetailPage'));
+const NewCampaignPage = lazyWithRetry(deferredLogisticsRoute('NewCampaignPage'));
+const EditCampaignPage = lazyWithRetry(deferredLogisticsRoute('EditCampaignPage'));
+const SourcingPage = lazyWithRetry(deferredLogisticsRoute('SourcingPage'));
+const MarketplaceReturnsRoutesPage = lazyWithRetry(deferredLogisticsRoute('MarketplaceReturnsRoutesPage'));
+const NewRequestPage = lazyWithRetry(deferredLogisticsRoute('NewRequestPage'));
+const RequestDetailPage = lazyWithRetry(deferredLogisticsRoute('RequestDetailPage'));
+const OrdersPage = lazyWithRetry(deferredLogisticsRoute('OrdersPage'));
+const OrderDetailPage = lazyWithRetry(deferredLogisticsRoute('OrderDetailPage'));
+const ShipmentsPage = lazyWithRetry(deferredLogisticsRoute('ShipmentsPage'));
+const ShipmentDetailPage = lazyWithRetry(deferredLogisticsRoute('ShipmentDetailPage'));
+const WarehousingPage = lazyWithRetry(deferredLogisticsRoute('WarehousingPage'));
+const DistributionPage = lazyWithRetry(deferredLogisticsRoute('DistributionPage'));
+const CompliancePage = lazyWithRetry(deferredLogisticsRoute('CompliancePage'));
+const LogisticsFinancePage = lazyWithRetry(deferredLogisticsRoute('LogisticsFinancePage'));
 const LogisticsCheckoutPage = lazyWithRetry(() => import('./pages/logistics/CheckoutPage'));
 const LogisticsOperationsFinancePage=lazyWithRetry(()=>import('./pages/logistics/OperationsFinancePage'));
 const AllocationDetailPage=lazyWithRetry(()=>import('./pages/logistics/AllocationDetailPage'));
-const LogisticsPaymentsPage = lazyWithRetry(() => import('./pages/logistics/LogisticsPaymentsPage'));
+const LogisticsPaymentsPage = lazyWithRetry(deferredLogisticsRoute('LogisticsPaymentsPage'));
 const BusinessHubPage = lazyWithRetry(routeLoaders.businessWorkspace, { name: 'businessWorkspace' });
 // F-A4 (G7 slice 4): external property owners (owner_user_id, not
 // business members) get a user-scoped approvals and incidents surface
@@ -607,6 +610,9 @@ function DisplayInstallRestore() {
 }
 
 export default function App() {
+  // Stable for this document: hydration must not replace the wrapper or remount
+  // the app after the full catalog becomes ready. Other entry routes use Fragment.
+  const [LocaleGate] = useState(() => hasPartialHomepageLocales() ? HomepageLocaleGate : Fragment);
   const isStatusHost = typeof window !== 'undefined'
     && window.location.hostname.toLowerCase() === 'status.oxsteed.com';
 
@@ -647,6 +653,8 @@ export default function App() {
             <CookieConsentProvider>
               <RouterAwareErrorBoundary>
                 <AuthProvider>
+                <Suspense fallback={<RouteLoadingFallback />}>
+                <LocaleGate>
                 <PwaRuntime />
                 <ActivityTracker>
                 <PolicyNotice />
@@ -955,6 +963,7 @@ export default function App() {
                     <Route path="/affiliate" element={<Guarded><ProtectedRoute><RouteErrorBoundary><AffiliateDashboardPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     <Route path="/helper-dashboard" element={<Guarded><ProtectedRoute requireOnboarded><RouteErrorBoundary><HelperDashboard /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     <Route path="/helper/clients" element={<Guarded><ProtectedRoute><RouteErrorBoundary><ClientManagementPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
+                    <Route path="/notifications" element={<Navigate to="/activity?filter=notifications" replace />} />
                     <Route path="/activity"      element={<Guarded><ProtectedRoute><RouteErrorBoundary><ActivityPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     <Route path="/upgrade"        element={<Guarded><ProtectedRoute><UpgradePage /></ProtectedRoute></Guarded>} />
                     <Route path="/templates"      element={<Guarded><ProtectedRoute><TemplatePicker /></ProtectedRoute></Guarded>} />
@@ -1192,6 +1201,8 @@ export default function App() {
                 {!isStatusHost && <CookieConsent />}
                 {!isStatusHost && <SupportWidgetGate />}
                 </ActivityTracker>
+                </LocaleGate>
+                </Suspense>
                 </AuthProvider>
               </RouterAwareErrorBoundary>
             </CookieConsentProvider>

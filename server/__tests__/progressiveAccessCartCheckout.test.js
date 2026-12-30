@@ -31,7 +31,12 @@ describe('progressive access cart and checkout boundary (WP-040)', () => {
     const source = read('controllers/sharedCartsController.js');
     expect(source).toMatch(/marketplace-cart-approval:/);
     expect(source).toMatch(/pg_advisory_xact_lock/);
-    expect(source).toMatch(/status === 'approved'/);
+    // The current approval path checks approved status and the exact review
+    // revision inside the locked SQL query instead of a post-query JS test.
+    // The companion cartApprovalReviewRevision.test exercises real stale/
+    // unchanged review behavior through the controller.
+    expect(source).toMatch(/review_revision = \$3 AND status = 'approved'/);
+    expect(source).toMatch(/revision !== reviewRevision/);
     expect(source).toMatch(/replayed: true/);
   });
 

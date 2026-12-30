@@ -22,6 +22,9 @@ const recurring = require('../controllers/businessRecurringBillingController');
 // surfaces). Owners hold every code.
 const financeMember = requireBusinessAccess({ minRole: 'any' });
 const financeRead = requireFinanceRead();
+// A representative may review and send quotes without general invoice access.
+// This gate is used only for quote-list and quote-detail resources.
+const quoteRead = requireFinanceRead(['invoices.view','payments.view','payouts.view','invoices.create','quotes.send']);
 const financeWrite = requireFinanceWrite('invoices.create');
 const standards=require('../services/businessQuoteStandards');
 const standardHandler=fn=>async(req,res,next)=>{res.set('Cache-Control','no-store');try{await fn(req,res);}catch(error){next(error);}};
@@ -63,8 +66,8 @@ router.put   ('/:businessId/expenses/:expenseId',    requireAuth, rejectImperson
 router.delete('/:businessId/expenses/:expenseId',    requireAuth, rejectImpersonated, financeMember, financeWrite, expenses.deleteExpense);
 
 // Quotes
-router.get   ('/:businessId/quotes',                 requireAuth, financeMember, financeRead, quotes.listQuotes);
-router.get   ('/:businessId/quotes/:quoteId',        requireAuth, financeMember, financeRead, quotes.getQuote);
+router.get   ('/:businessId/quotes',                 requireAuth, financeMember, quoteRead, quotes.listQuotes);
+router.get   ('/:businessId/quotes/:quoteId',        requireAuth, financeMember, quoteRead, quotes.getQuote);
 router.post  ('/:businessId/quotes',                 requireAuth, rejectImpersonated, financeMember, financeWrite, quotes.createQuote);
 router.put   ('/:businessId/quotes/:quoteId',        requireAuth, rejectImpersonated, financeMember, financeWrite, quotes.updateQuote);
 // D-2029 (BO-B1 residual): sending gates on quotes.send, the code

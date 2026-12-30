@@ -82,7 +82,9 @@ export async function probeComponent(component, env, store, now = new Date(), fe
   const checkedAt = now.toISOString();
   await store.addSample({ componentId: component.id, ...result, checkedAt });
   const transition = nextComponentState(component, result.rawState);
-  return { ...component, ...transition, lastCheckedAt: checkedAt, lastRawState: result.rawState, vantageStates };
+  return { ...component, ...transition, lastCheckedAt: checkedAt, lastRawState: result.rawState, vantageStates,
+    majorOutageStartedAt: transition.state === 'major_outage'
+      ? component.majorOutageStartedAt || checkedAt : null };
 }
 
 export async function runProbes(env, store, { now = new Date(), fetchFn = fetch } = {}) {
@@ -93,20 +95,43 @@ export async function runProbes(env, store, { now = new Date(), fetchFn = fetch 
   return updated;
 }
 
-export async function componentExtras(store, componentId) {
+export async function componentExtras(store, componentId, now = new Date()) {
   const samples = await store.recentSamples(componentId);
   const { uptimeBars } = await import('./status.js');
   const maintenanceDays = new Set();
-  for (const m of await store.listMaintenance()) {
-    if (!(m.componentIds || []).includes(componentId)) continue;
-    if (new Date(m.startsAt) - new Date(m.announcedAt || m.startsAt) < 72 * 3600 * 1000) continue;
-    const startDay = new Date(`${m.startsAt.slice(0, 10)}T00:00:00Z`);
-    const endDay = new Date(`${m.endsAt.slice(0, 10)}T00:00:00Z`);
-    for (let d = startDay; d <= endDay; d = new Date(d.getTime() + 86400e3)) {
-      maintenanceDays.add(d.toISOString().slice(0, 10));
+  const intervals = (await store.listMaintenance()).filter(m => (m.componentIds || []).includes(componentId)
+    && new Date(m.startsAt) - new Date(m.announcedAt || m.startsAt) >= 72 * 3600 * 1000
+    && new Date(m.endsAt) > new Date(m.startsAt));
+  const rollups = await store.getRollups(componentId);
+  const adjusted = [];
+  for (const r of rollups) {
+    const start = new Date(`${r.day}T00:00:00Z`);
+    if (now - start > 90 * 86400e3) continue;
+    const end = new Date(start.getTime() + 86400e3);
+    const windows = intervals.filter(m => new Date(m.startsAt) < end && new Date(m.endsAt) > start)
+      .map(m => [new Date(Math.max(start, new Date(m.startsAt))).toISOString(),
+        new Date(Math.min(end, new Date(m.endsAt))).toISOString()]);
+    if (!windows.length) { adjusted.push(r); continue; }
+    // Merge overlaps before counting so each sample is excluded at most once.
+    windows.sort((a, b) => a[0].localeCompare(b[0]));
+    const merged = [];
+    for (const window of windows) {
+      const last = merged.at(-1);
+      if (last && window[0] <= last[1]) last[1] = window[1] > last[1] ? window[1] : last[1];
+      else merged.push(window);
     }
+    const totals = await store.summarizeMaintenanceSamples(componentId, start.toISOString(), end.toISOString(), merged);
+    if (totals.checks !== r.checks || totals.failures !== r.failures) {
+      // Raw samples expire sooner than rollups. Never erase entire historic
+      // days when the maintenance-specific outcome is no longer knowable.
+      adjusted.push({ ...r, maintenance: true, maintenanceUnadjusted: true });
+      continue;
+    }
+    maintenanceDays.add(r.day);
+    adjusted.push({ ...r, maintenance: true,
+      checks: r.checks - totals.excludedChecks, failures: r.failures - totals.excludedFailures });
   }
-  const bars = uptimeBars(await store.getRollups(componentId), 90, new Date(), maintenanceDays);
+  const bars = uptimeBars(adjusted, 90, now, maintenanceDays);
   return {
     latency: latencyStats(samples.map((s) => s.latencyMs)),
     uptime90d: bars.uptime90d, historySince: bars.historySince, bars: bars.bars,
