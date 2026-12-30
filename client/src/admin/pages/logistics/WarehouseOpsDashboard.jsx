@@ -1,11 +1,16 @@
-import React,{useCallback,useState} from 'react';
+import React,{lazy,Suspense,useCallback,useState} from 'react';
 import {useTranslation} from 'react-i18next';
 import axios from '../../../api/axios';
 import {adminListWarehouses,adminListAllocations} from '../../../api/logistics';
 import {actualCount,actualRows,useFulfillmentRead} from '../../../components/logistics/fulfillmentReads';
 import SectionLoadError from '../../../components/SectionLoadError';
 import {ROOT,ScopedAdmin,Header,ReadState,Metrics,Table,PageControls,useRows,useWarehouseCapability,Notice,number} from './FulfillmentAdminShared';
-import WarehouseCustody from './WarehouseCustody';
+import PageLoadingState from '../../../components/PageLoadingState';
+import RouteErrorBoundary from '../../../components/RouteErrorBoundary';
+// The existing exact capability decision remains authoritative. A read-only
+// dashboard does not need the scanner/label/custody module or its barcode
+// library. Start this chunk only inside the already-authorized branch.
+const WarehouseCustody=lazy(()=>import('./WarehouseCustody'));
 const SIZE=10;
 export default function WarehouseOpsDashboard(){return <ScopedAdmin component={WarehouseOps}/>;}
 function WarehouseOps({scope,user}){
@@ -31,7 +36,8 @@ function WarehouseOps({scope,user}){
      [tx('stats.deliveries'),actualCount(counts.data?.totalDeliveries)],
    ]}/></ReadState>
    <ReadState read={caps}>{caps.data===false&&<Notice kind="info">{t('logisticsAdminFulfillment.readOnly')}</Notice>}</ReadState>
-   {caps.status==='ready'&&caps.data===true&&<WarehouseCustody scope={scope} viewerId={user?.id}/>}
+   {caps.status==='ready'&&caps.data===true&&
+     <RouteErrorBoundary><Suspense fallback={<PageLoadingState/>}><WarehouseCustody scope={scope} viewerId={user?.id}/></Suspense></RouteErrorBoundary>}
    <section className="lx-card lx-admin-section"><h2>{tx('stats.warehouses')}</h2>
     <ReadState read={warehouses} empty={tx('noWarehouses')}><Table label={tx('title')} headers={[tx('table.warehouse'),tx('table.country'),t('logisticsAdminFulfillment.receiptsNotClosed'),tx('table.pendingAllocations')]}>
       {visible.map(w=><WarehouseLine key={w.id} warehouse={w} scope={scope} locale={i18n.language} canRead={caps.status==='ready'&&caps.data===true}/>)}
