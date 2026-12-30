@@ -26,7 +26,14 @@ import { initPwaInstall } from './utils/pwaInstall';
  */
 function warmServiceWorkerAssets() {
   if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
+  const permitsOptionalWarm = () => {
+    const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+    return navigator.onLine && !document.hidden && !connection?.saveData
+      && !/^(slow-2g|2g|3g)$/.test(connection?.effectiveType || '');
+  };
+  if (!permitsOptionalWarm()) return;
   const warm = () => {
+    if (!permitsOptionalWarm()) return;
     try {
       const urls = new Set();
       document.querySelectorAll('script[src]').forEach((s) => urls.add(s.src));

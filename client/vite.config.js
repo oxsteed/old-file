@@ -5,6 +5,7 @@ import { resolve } from 'path';
 import { fileURLToPath } from 'url';
 import { dirname } from 'path';
 import { execSync } from 'child_process';
+import { englishLocalePreloadScript } from './scripts/englishLocalePreload.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -24,20 +25,20 @@ function pageAssets() {
     transformIndexHtml(_html, { bundle, filename }) {
       if (!filename.endsWith('index.html')) return [];
       const tags = [];
+      const englishLocaleHrefs = [];
       for (const chunk of Object.values(bundle)) {
         if (chunk.type !== 'chunk') continue;
         const id = chunk.facadeModuleId?.replaceAll('\\', '/') || '';
         const href = '/' + chunk.fileName;
-        // Every language uses English as fallback. Start these downloads
-        // while the entry script is still loading instead of after it runs.
-        if (/\/locales\/generated\/en-\d+\.json$/.test(id)) {
-          tags.push({ tag: 'link', attrs: { rel: 'modulepreload', crossorigin: '', href, fetchpriority: 'low' } });
-        }
+        // Only English bootstrap consumes the complete English shards.
+        // A universal preload would negate non-English compact fallback.
+        if (/\/locales\/generated\/en-\d+\.json$/.test(id)) englishLocaleHrefs.push(href);
         const page = id.match(/\/src\/pages\/(?:food\/|logistics\/)?(\w+)\.[jt]sx?$/)?.[1];
         if (page && Object.hasOwn(pages, page)) {
           tags.push({ tag: 'meta', attrs: { name: 'oxs-route-' + pages[page], content: href } });
         }
       }
+      if (englishLocaleHrefs.length) tags.push({ tag: 'script', children: englishLocalePreloadScript(englishLocaleHrefs), injectTo: 'head-prepend' });
       return tags;
     },
   };

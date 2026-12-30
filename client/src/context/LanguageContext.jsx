@@ -98,8 +98,10 @@ export function LanguageProvider({ children }) {
 
   const setLanguage = useCallback((code) => {
     const normalizedCode = normalizeLanguage(code);
-    if (normalizedCode === language) return;
+    // A re-selection of the currently displayed language cancels an
+    // in-flight different-language choice before its catalogs finish.
     writeLocalStorage('oxs:language', normalizedCode);
+    if (normalizedCode === language) return;
     void ensureLanguageLoaded(normalizedCode).then(() => {
       if (readLocalStorage('oxs:language') !== normalizedCode) return;
       setLanguageState(normalizedCode);
