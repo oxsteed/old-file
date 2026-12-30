@@ -6,7 +6,8 @@
 # production data, or baseline activation.
 set -euo pipefail
 umask 077
-[[ $# -eq 4 && "$1" == --capture-reference-only ]]
+[[ ( $# -eq 4 || ( $# -eq 5 && "$5" == --include-static-catalog ) ) && "$1" == --capture-reference-only ]]
+include_static=0; [[ $# -ne 5 ]] || include_static=1
 [[ "$(uname -s)" == Linux && "$EUID" -ne 0 ]]
 [[ "${PRACTICE_NATIVE_DISPOSABLE:-}" == true &&
    "${PRACTICE_NO_EGRESS_NET:-}" == "$(readlink /proc/self/ns/net)" ]]
@@ -47,8 +48,10 @@ cd "$repo"
  if(v.historicalCount!==1640)process.exit(1);
 '
 meta="$out-seed-state"
+static="$out-static-catalog"
 [[ ! -e "$meta" && ! -L "$meta" ]]
 mkdir -m 700 "$out" "$meta"
+if [[ "$include_static" == 1 ]];then [[ ! -e "$static" && ! -L "$static" ]];mkdir -m 700 "$static";fi
 complete=0
 cleanup(){
   code=$?
@@ -59,6 +62,7 @@ cleanup(){
   if [[ "$complete" != 1 ]]; then
     # Remove only this fresh exact fixture artifact directory.
     rm -rf -- "$out" "$meta"
+    if [[ "$include_static" == 1 ]];then rm -rf -- "$static";fi
   fi
   exit "$code"
 }
@@ -102,5 +106,13 @@ psql_fixture -v fixture_start="$fixture_start" -v fixture_end="$fixture_end" -f 
 psql_fixture -f scripts/migration-baseline-sequence-state.sql > "$meta/sequence-state.ndjson"
 psql_fixture -f scripts/migration-baseline-mv-state.sql > "$meta/mv-state.ndjson"
 "$node_bin" scripts/migration-baseline-reference-evidence.cjs --capture "$out"
+if [[ "$include_static" == 1 ]]; then
+ # Owner-approved table/column-scoped, static nonpersonal synthetic data
+ # only. Approval is not production access or baseline activation.
+ "$node_bin" scripts/migration-baseline-static-catalog.cjs --export-sql | psql_fixture > "$static/static-catalog.sql"
+ "$node_bin" scripts/migration-baseline-static-catalog.cjs --projection-sql | psql_fixture -v fixture_start="$fixture_start" -v fixture_end="$fixture_end" > "$static/projection.json"
+ "$node_bin" scripts/migration-baseline-static-catalog.cjs --ownership-sql | psql_fixture > "$static/owned-sequences.ndjson"
+ "$node_bin" scripts/migration-baseline-static-catalog.cjs --verify-export "$static" "$meta/sequence-state.ndjson" "$out/reference-evidence.json"
+fi
 complete=1
 printf 'Synthetic reference captured; baseline NOT activated or operationally approved.\n'
