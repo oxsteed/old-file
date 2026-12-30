@@ -1,5 +1,9 @@
 services:
   app:
+    # Coolify writes the runtime .env beside the deployed Compose file. Only
+    # the application consumes it: the scanner must never inherit app secrets.
+    env_file:
+      - .env
     build:
       context: .
       dockerfile: Dockerfile
