@@ -24,6 +24,25 @@ function staticKeys(manifest,entry){
  function visit(k){if(seen.has(k))return;assert.ok(manifest[k],k+' missing manifest entry');seen.add(k);for(const i of manifest[k].imports||[])visit(i);}
  visit(entry);return seen;
 }
+// Vite can emit a source module shared with another lazy route as a
+// generated `_Name-hash.js` manifest key rather than its source path.
+// Accept only one direct dynamic edge with matching exact chunk name and
+// generated file identity. Still require absent from entire static graph.
+function dynamicKey(manifest,parent,source){
+ const direct=manifest[parent].dynamicImports||[];
+ if(manifest[source]){
+  assert.ok(direct.includes(source),source+' is not a direct dynamic entry');
+  return source;
+ }
+ const name=path.basename(source,'.jsx');
+ const matches=direct.filter(k=>{
+  const chunk=manifest[k];
+  return chunk?.name===name && k.startsWith('_'+name+'-') && k.endsWith('.js')
+   && chunk.file==='assets/'+k.slice(1);
+ });
+ assert.equal(matches.length,1,source+' must have exactly one matching direct generated dynamic entry');
+ return matches[0];
+}
 function assets(manifest,keys){
  return new Set([...keys].flatMap(k=>[manifest[k].file,...manifest[k].css||[]]));
 }
@@ -55,14 +74,26 @@ test('merchant authorization and offline review remain at existing active-tab bo
  assert.match(w,/const WarehouseCustody=lazy\(\(\)=>import\('\.\/WarehouseCustody'\)\)/);
  assert.match(w,/caps\.status==='ready'&&caps\.data===true&&[\s\S]*?<WarehouseCustody scope=\{scope\} viewerId=\{user\?\.id\}/);
 });
+test('generated dynamic alias identity is exact and cannot bypass direct/static graph proof',()=>{
+ const source='src/pages/food/RestaurantTrainingPanels.jsx';
+ const alias='_RestaurantTrainingPanels-hash.js';
+ const chunk={name:'RestaurantTrainingPanels',file:'assets/RestaurantTrainingPanels-hash.js'};
+ const manifest={ merchant:{dynamicImports:[alias]}, [alias]:chunk };
+ assert.equal(dynamicKey(manifest,'merchant',source),alias);
+ assert.throws(()=>dynamicKey({...manifest,merchant:{dynamicImports:[]}},'merchant',source),/exactly one/);
+ assert.throws(()=>dynamicKey({...manifest,[alias]:{...chunk,file:'assets/unrelated.js'}},'merchant',source),/exactly one/);
+ assert.throws(()=>dynamicKey({...manifest,[alias]:{...chunk,name:'Other'}},'merchant',source),/exactly one/);
+ const second='_RestaurantTrainingPanels-other.js';
+ assert.throws(()=>dynamicKey({...manifest,merchant:{dynamicImports:[alias,second]},[second]:{...chunk,file:'assets/'+second.slice(1)}},'merchant',source),/exactly one/);
+ assert.throws(()=>dynamicKey({...manifest,[source]:chunk},'merchant',source),/not a direct dynamic entry/);
+});
 test('production manifest excludes optional merchant and warehouse chunks until the authorized interaction',()=>{
  const manifest=JSON.parse(fs.readFileSync(path.join(dist,'.vite/manifest.json'),'utf8'));
  const main=assets(manifest,staticKeys(manifest,'index.html'));
  const merchantKeys=staticKeys(manifest,merchant);
- for(const key of optional){
-  assert.ok(manifest[key],key+' must exist as a dynamically importable entry');
-  assert.ok(!merchantKeys.has(key),key+' was pulled into the initial merchant dependency graph');
-  assert.ok((manifest[merchant].dynamicImports||[]).includes(key),key+' is not a merchant dynamic entry');
+ for(const source of optional){
+  const key=dynamicKey(manifest,merchant,source);
+  assert.ok(!merchantKeys.has(key),source+' was pulled into the initial merchant dependency graph');
  }
  const wKeys=staticKeys(manifest,warehouse),custody='src/admin/pages/logistics/WarehouseCustody.jsx';
  assert.ok(manifest[custody]);
