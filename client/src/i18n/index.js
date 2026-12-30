@@ -482,10 +482,10 @@ async function initialResources() {
     try {
       const { loadHomepageLanguage } = await import('./homepageLocaleLoader.js');
       const resources = await Promise.all([
-        loadHomepageLanguage('en'),
-        initialLanguage === 'en' ? null : loadHomepageLanguage(initialLanguage),
+        loadHomepageLanguage('en', homepageBootstrap),
+        initialLanguage === 'en' ? null : loadHomepageLanguage(initialLanguage, homepageBootstrap),
       ]);
-      homepageLocalesPartial = true;
+      homepageLocalesPartial = homepageBootstrap;
       return resources;
     } catch {
       // A missing/stale home chunk never strands the landing page.

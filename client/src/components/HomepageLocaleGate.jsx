@@ -13,7 +13,9 @@ export default function HomepageLocaleGate({ children }) {
   const { user, sessionRecovering } = useAuth();
   const { t } = useTranslation();
   const [attempt, setAttempt] = useState(0);
-  const needsFull = hasPartialHomepageLocales() && (pathname !== '/' || Boolean(user || sessionRecovering));
+  const partial = hasPartialHomepageLocales();
+  const covered = partial === 'auth' ? pathname === '/login' || pathname === '/join' : pathname === '/';
+  const needsFull = partial && (!covered || Boolean(user || sessionRecovering));
   useEffect(() => {
     if (!needsFull || attempt < 0) return undefined;
     let active = true;

@@ -26,7 +26,7 @@ export function shouldPreloadEnglish({ search, stored, preferred, connection }) 
   return preloadLanguage({ search, stored, preferred }) === 'en';
 }
 
-export function englishLocalePreloadScript(hrefs, homepageLocaleHrefs = {}, homepageHrefs = []) {
+export function englishLocalePreloadScript(hrefs, homepageLocaleHrefs = {}, homepageHrefs = [], authLocaleHrefs = {}, authRouteHrefs = {}) {
   return `(() => { try {
     const preloadLanguage = ${preloadLanguage.toString()};
     const shouldPreloadEnglish = ${shouldPreloadEnglish.toString()};
@@ -41,7 +41,12 @@ export function englishLocalePreloadScript(hrefs, homepageLocaleHrefs = {}, home
     if (options.connection?.saveData || /^(slow-2g|2g|3g)$/.test(options.connection?.effectiveType || '')) return;
     const homeLocales = ${JSON.stringify(homepageLocaleHrefs)};
     const language = preloadLanguage(options);
-    const urls = browserHomepageBootCandidate() && homeLocales[language]
+    const candidate = browserHomepageBootCandidate();
+    const authLocales = ${JSON.stringify(authLocaleHrefs)};
+    const authRoutes = ${JSON.stringify(authRouteHrefs)};
+    const urls = candidate === 'auth' && authLocales[language]
+      ? [...new Set([authLocales.en, authLocales[language], ...(authRoutes[window.location.pathname] || [])])].filter(Boolean)
+      : candidate === 'home' && homeLocales[language]
       ? [...new Set([homeLocales.en, homeLocales[language], ...${JSON.stringify(homepageHrefs)}])].filter(Boolean)
       : shouldPreloadEnglish(options) ? ${JSON.stringify(hrefs)} : [];
     for (const href of urls) {

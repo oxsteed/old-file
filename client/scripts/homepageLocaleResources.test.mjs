@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import vm from 'node:vm';
-import { pickHomepageTranslations } from './homepageLocaleResources.mjs';
+import { pickHomepageTranslations, pickAuthTranslations } from './homepageLocaleResources.mjs';
 import { isHomepageBootCandidate } from '../src/i18n/homepageBoot.mjs';
 import { englishLocalePreloadScript } from './englishLocalePreload.mjs';
 
@@ -43,10 +43,10 @@ test('homepage preloads only selected locale plus English fallback and route, wh
   function run({ path = '/', language = 'en', hint = false, saveData = false } = {}) {
     const links = [];
     vm.runInNewContext(script, {
-      URLSearchParams, window: { location: { pathname: path, hostname: 'oxsteed.com', search: `?lang=${language}` } },
+      URLSearchParams, window: { navigator: { standalone: false }, location: { pathname: path, hostname: 'oxsteed.com', search: `?lang=${language}` } },
       navigator: { languages: [language], connection: { saveData } },
       localStorage: { getItem: key => key === 'oxs:session-hint' && hint ? 'account' : null },
-      document: { createElement: () => ({}), head: { append: node => links.push(node.href) } },
+      document: { documentElement: { hasAttribute: () => true }, createElement: () => ({}), head: { append: node => links.push(node.href) } },
     });
     return links;
   }
@@ -55,4 +55,29 @@ test('homepage preloads only selected locale plus English fallback and route, wh
   assert.deepEqual(run({ hint: true }), ['/assets/en-0.js']);
   assert.deepEqual(run({ path: '/jobs' }), ['/assets/en-0.js']);
   assert.deepEqual(run({ saveData: true }), []);
+});
+
+test('all twenty auth catalogs preserve exact guest and form translations within a small budget', () => {
+  for (const language of languages) {
+    const translation = read(`../src/locales/${language}.json`);
+    const common = read(`../src/i18n/locales/${language}/common.json`);
+    const partial = pickAuthTranslations(translation, common);
+    equalRetained(partial.translation, translation, language);
+    equalRetained(partial.common, common, language + ':common');
+    for (const root of ['login','join','register','signupUpgrade','auth','errors','postalCode']) {
+      assert.deepEqual(partial.translation[root], translation[root], `${language}:${root}`);
+    }
+    assert.ok(!Object.hasOwn(partial.translation, 'homePage'));
+    assert.ok(!Object.hasOwn(partial.translation, 'credit'));
+    assert.ok(gzipSync(JSON.stringify(partial)).length < 65 * 1024, language);
+  }
+});
+test('only eligible guest login and join select the shared auth locale group', () => {
+  for (const pathname of ['/login','/join']) {
+    const settings = { pathname, hostname: 'oxsteed.com', search: '?returnTo=%2Fdashboard', sessionHint: false, standalone: false };
+    assert.equal(isHomepageBootCandidate(settings), 'auth');
+    for (const patch of [{ sessionHint:true },{ standalone:true },{ search:'?previewAs=guest' },{ hostname:'status.oxsteed.com' }]) {
+      assert.equal(isHomepageBootCandidate({...settings,...patch}), false);
+    }
+  }
 });

@@ -63,3 +63,11 @@ the exact deployed Git SHA. Aim for LCP <=2.5 s, Lighthouse >=90, no layout
 shift regression. If the site is still slow, inspect the fresh waterfall
 before changing CDN/cache policy or expanding route-first boot to other
 pages. Do not cache authenticated or personalized responses.
+
+### Guest sign-in and registration extension (same PR)
+
+DebugBear mobile baseline for sign-in: [report](https://www.debugbear.com/test/website-speed/cT0JnKsh/overview), score 85, LCP 3.06s, FCP 1.17s, 1.65 MB, TBT 371ms. Registration: [report](https://www.debugbear.com/test/website-speed/rP3USDMM/overview), score 86, LCP 2.96s, FCP 1.08s, 1.68 MB, TBT 366ms. The cookie banner was the LCP element, not necessarily the form; these numbers do not establish form readiness.
+
+Both pages downloaded about 850 KB of English/common/Credit catalog assets. Guest /login and /join now share a separate route-specific catalog for all 20 languages, retaining auth, validation, consent, verification, shared shell and footer translations. Ordinary bootstrap remains for hinted accounts, preview, standalone, other routes and embedded fixtures. A real production document marker prevents pathname alone from enabling this optimization in unrelated embedded apps. Full locales load before session-establishing credential/OTP requests (with original account-epoch checks), before leaving the covered route group, on a language change, and on demand for optional widgets. The server remains authoritative for authentication and access. No change to account requirements or legal agreements.
+
+Separate budgets cover auth English locale <= 50 KiB gzip, sign-in critical assets <= 430 KiB and registration <= 450 KiB with fonts counted raw. Homepage/PWA limits remain unchanged. A preliminary production build measured sign-in 436,620 bytes, registration 452,981 bytes, auth English catalog 37,018 bytes gzip (before final footer coverage and marker adjustments). Record final integrated build/test evidence before merge. Live DebugBear measurements must be repeated only after authorized deployment.

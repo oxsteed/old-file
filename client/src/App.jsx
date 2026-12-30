@@ -652,7 +652,7 @@ export default function App() {
             <CookieConsentProvider>
               <RouterAwareErrorBoundary>
                 <AuthProvider>
-                <Suspense fallback={<PageLoadingState />}>
+                <Suspense fallback={<RouteLoadingFallback />}>
                 <LocaleGate>
                 <PwaRuntime />
                 <ActivityTracker>

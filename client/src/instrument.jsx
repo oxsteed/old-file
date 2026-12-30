@@ -83,7 +83,7 @@ if (!dsn) {
   }
 
   const clinicInitial = clinicTelemetryPrivate();
-  const deferHomeReplay = !clinicInitial && browserHomepageBootCandidate();
+  const deferHomeReplay = !clinicInitial && browserHomepageBootCandidate() === 'home';
   const createReplay = () => Sentry.replayIntegration({
     maskAllText: true, maskAllInputs: true, blockAllMedia: true,
     block: ['[data-track-private]'],

@@ -3,12 +3,13 @@ const assert = require('node:assert/strict');
 const { chromium } = require('playwright-core');
 const { setTimeout: delay } = require('node:timers/promises');
 const { startPwaFixture } = require('./pwa-fixture-server.cjs');
+const chromeOptions = process.env.HOME_TEST_CHROME ? { executablePath: process.env.HOME_TEST_CHROME, headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] } : { channel: 'chrome', headless: true };
 const catalogs = { en: require('../src/locales/en.json'), ar: require('../src/locales/ar.json') };
 
 test('the built homepage stays in the customer workspace on desktop and mobile', { timeout: 180000 }, async () => {
   const fixture = await startPwaFixture();
   const baseUser = { ...fixture.state.user };
-  const browser = await chromium.launch({ channel: 'chrome', headless: true });
+  const browser = await chromium.launch(chromeOptions);
   const modes = ['guest', 'customer', 'helper', 'business_owner', 'business_manager', 'business_representative', 'business_employee'];
   const membership = { business_manager: 'manager', business_representative: 'representative', business_employee: 'employee' };
   const results = [];
@@ -106,7 +107,7 @@ test('locale bootstrap keeps cold mobile compact, warm navigation translated, an
   const manifest = JSON.parse(fs.readFileSync(path.join(buildRoot,'.vite/manifest.json'),'utf8'));
   const files = expression => new Set(Object.entries(manifest).filter(([key])=>expression.test(key)).map(([,entry])=>`/${entry.file}`));
   const full = files(/^src\/locales\/generated\/en-\d+\.json$/);
-  const compact = files(/^src\/locales\/generated\/en-fallback-\d+\.json$/);
+  const compact = files(/^src\/locales\/generated\/home-en\.json$/);
   const fullOnly = new Set([...full].filter(file=>!compact.has(file)));
   const compactOnly = new Set([...compact].filter(file=>!full.has(file)));
   assert.ok(fullOnly.size && compactOnly.size, 'separate English bootstrap assets exist in actual manifest');
@@ -115,7 +116,7 @@ test('locale bootstrap keeps cold mobile compact, warm navigation translated, an
   const localCatalogs = Object.fromEntries(['en','ht','fr','ar'].map(code=>[code,require(`../src/locales/${code}.json`)]));
   const fixture = await startPwaFixture();
   fixture.state.user = null;
-  const browser = await chromium.launch({channel:'chrome',headless:true});
+  const browser = await chromium.launch(chromeOptions);
   const samples=[];
   const heading = (page,language) => page.getByRole('heading',{name:localCatalogs[language].hero.title.replace(/\s+/g,' '),exact:true});
   const timings = page => page.evaluate(()=>performance.getEntriesByType('resource').filter(entry=>new URL(entry.name).pathname.startsWith('/assets/')).reduce((sum,entry)=>({
@@ -151,19 +152,15 @@ test('locale bootstrap keeps cold mobile compact, warm navigation translated, an
         await cta.scrollIntoViewIfNeeded();
         const ctaBounds=await cta.boundingBox();
         assert.ok(ctaBounds&&ctaBounds.x>=0&&ctaBounds.x+ctaBounds.width<=320&&ctaBounds.height>=44,`${language} CTA remains visible and tappable`);
-        if(language==='en'){
-          assert.ok([...requested].some(file=>fullOnly.has(file)));
-          assert.equal([...requested].some(file=>compactOnly.has(file)),false);
-        }else{
-          assert.ok([...requested].some(file=>compactOnly.has(file)));
-          assert.equal([...requested].some(file=>fullOnly.has(file)),false,`${language} must not fetch full English at mount`);
-        }
+        assert.ok([...requested].some(file=>compactOnly.has(file)), `${language} must load the homepage fallback`);
+        assert.equal([...requested].some(file=>fullOnly.has(file)),false,`${language} must not fetch full English at mount`);
+        assert.ok([...requested].some(file=>files(new RegExp(`^src/locales/generated/home-${language}\\.json$`)).has(file)));
         const cold={ms:Date.now()-started,requestAssets:requested.size,...await timings(page)};
         requested.clear();
         const warmStarted=Date.now();
         await page.reload({timeout:90000});
         await heading(page,language).waitFor({timeout:90000});
-        if(language!=='en')assert.equal([...requested].some(file=>fullOnly.has(file)),false,`${language} warm must remain compact`);
+        assert.equal([...requested].some(file=>fullOnly.has(file)),false,`${language} warm must remain compact`);
         assert.deepEqual(errors,[]);
         samples.push({language,width:320,syntheticSlowSaveData:language==='ht',cold,warm:{ms:Date.now()-warmStarted,requestAssets:requested.size,...await timings(page)}});
       }finally{await context.close()}
@@ -211,7 +208,7 @@ test('locale bootstrap keeps cold mobile compact, warm navigation translated, an
 test('offline first English switch keeps Haitian Creole preference through the honest offline reload and recovery', {timeout:120000}, async () => {
   const fixture=await startPwaFixture();
   fixture.state.user=null;
-  const browser=await chromium.launch({channel:'chrome',headless:true});
+  const browser=await chromium.launch(chromeOptions);
   const context=await browser.newContext({viewport:{width:1440,height:900},serviceWorkers:'allow'});
   const page=await context.newPage();
   const ht=require('../src/locales/ht.json'), en=require('../src/locales/en.json');
@@ -270,7 +267,7 @@ test('rare route preload registries stay off the guest shell and denied private 
   }
   const fixture=await startPwaFixture();
   fixture.state.user=null;
-  const browser=await chromium.launch({channel:'chrome',headless:true});
+  const browser=await chromium.launch(chromeOptions);
   try {
     for(const [route,heading,expected,finalPath] of [
       ['/', catalogs.en.hero.title, null, '/'],

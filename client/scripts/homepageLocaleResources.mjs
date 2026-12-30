@@ -40,3 +40,17 @@ export function pickHomepageTranslations(catalog, common) {
     common: pick(common, HOME_COMMON_ROOTS, HOME_NAV_LABELS),
   };
 }
+
+// Guest auth shares the shell but not homepage marketing content. Keep legal
+// documents and unrelated feature namespaces in the existing deferred assets.
+const AUTH_ROOTS = [
+  ...HOME_TRANSLATION_ROOTS.filter(key => !['hero', 'homePage', 'liveHelpers'].includes(key)),
+  'auth', 'errors', 'login', 'join', 'register', 'signupUpgrade', 'postalCode',
+  'validation', 'countries', 'regions',
+];
+export function pickAuthTranslations(catalog, common) {
+  return {
+    translation: pick(catalog, AUTH_ROOTS, HOME_NAV_LABELS),
+    common: pick(common, [...AUTH_ROOTS, ...HOME_COMMON_ROOTS.filter(key => !HOME_TRANSLATION_ROOTS.includes(key))], HOME_NAV_LABELS),
+  };
+}
