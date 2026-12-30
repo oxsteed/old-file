@@ -80,7 +80,8 @@ function docker(args) {
 
 // Measure both archives with the same deterministic compression method without
 // writing a multi-gigabyte tar to disk. This measures Docker-save gzip bytes,
-// not a registry's independently compressed OCI layer descriptors.
+// not a registry's independently compressed OCI layer descriptors; the tar
+// stream may itself contain compressed layer blobs.
 async function archiveBytes(image) {
   const child=spawn('docker',['image','save',image],{stdio:['ignore','pipe','ignore']});
   let raw=0,compressed=0;
@@ -92,7 +93,7 @@ async function archiveBytes(image) {
       new Promise((resolve,reject)=>{child.stdout.on('data',b=>raw+=b.length);child.stdout.on('error',reject);gz.on('data',b=>compressed+=b.length);gz.once('error',reject);gz.once('end',resolve);child.stdout.pipe(gz);}),
     ]);
     assert(raw>0&&compressed>0);
-    return {dockerSaveUncompressedBytes:raw,dockerSaveGzipBytes:compressed};
+    return {dockerSaveTarBytes:raw,dockerSaveGzipBytes:compressed};
   } finally {clearTimeout(timeout);if(child.exitCode===null)child.kill('SIGKILL');}
 }
 
@@ -106,9 +107,22 @@ function inspectImage(image) {
   assert.deepEqual(x.Config.Healthcheck.Test,['CMD-SHELL','curl -fsS "http://localhost:${PORT:-5000}/ready" || exit 1']);
   const fields=['SENTRY_RELEASE','COMMIT_SHA','SOURCE_COMMIT'];
   for(const key of fields)assert.equal(x.Config.Env.filter(v=>v.startsWith(key+'=')).length,1);
+  // Docker's history API returns exact layer byte sizes rather than the
+  // rounded human-readable CLI history. Restrict to the local Unix daemon
+  // on the disposable hosted runner; never access a remote Docker endpoint.
+  const host=process.env.DOCKER_HOST||docker(['context','inspect','--format','{{.Endpoints.docker.Host}}']);
+  assert.match(host,/^unix:\/\/\//);
+  const socket=host.slice('unix://'.length);
+  const history=JSON.parse(execFileSync('curl',['--fail','--silent','--show-error','--max-time','30','--unix-socket',socket,
+    'http://localhost/images/'+encodeURIComponent(x.Id)+'/history'],{encoding:'utf8',maxBuffer:2*1024*1024,stdio:['ignore','pipe','pipe']}));
+  assert(Array.isArray(history)&&history.length>0);
+  const layerBytes=history.map(layer=>layer.Size);
+  assert(layerBytes.every(size=>Number.isSafeInteger(size)&&size>=0));
+  const unpackedHistoryBytes=layerBytes.reduce((sum,size)=>sum+size,0);
+  assert(unpackedHistoryBytes>0);
   const revision=x.Config.Labels['org.opencontainers.image.revision'];
   assert.match(revision,/^[a-f0-9]{40}$/);
-  return {id:x.Id,reportedSize:x.Size,revision,health:x.Config.Healthcheck,entry:x.Config.Entrypoint,cmd:x.Config.Cmd};
+  return {id:x.Id,reportedSize:x.Size,unpackedHistoryBytes,largestHistoryLayerBytes:Math.max(...layerBytes),revision,health:x.Config.Healthcheck,entry:x.Config.Entrypoint,cmd:x.Config.Cmd};
 }
 
 async function runMountScenario(image, legacy, dir) {
@@ -166,10 +180,12 @@ async function verify(baseline,candidate) {
     assert.equal(after.files.server.count,before.files.server.count);
     assert.deepEqual(after.files.sourceLocales,before.files.sourceLocales);
     assert(after.files.browser.count>0);
-    assert(after.archive.dockerSaveUncompressedBytes<before.archive.dockerSaveUncompressedBytes);
+    assert(after.config.unpackedHistoryBytes<before.config.unpackedHistoryBytes);
+    assert(after.archive.dockerSaveTarBytes<before.archive.dockerSaveTarBytes);
     assert(after.archive.dockerSaveGzipBytes<before.archive.dockerSaveGzipBytes);
     return {baseline:before,candidate:after,
-      savedDockerSaveUncompressedBytes:before.archive.dockerSaveUncompressedBytes-after.archive.dockerSaveUncompressedBytes,
+      savedUnpackedHistoryBytes:before.config.unpackedHistoryBytes-after.config.unpackedHistoryBytes,
+      savedDockerSaveTarBytes:before.archive.dockerSaveTarBytes-after.archive.dockerSaveTarBytes,
       savedDockerSaveGzipBytes:before.archive.dockerSaveGzipBytes-after.archive.dockerSaveGzipBytes,
       nativeDependenciesVerified:true,applicationReadinessVerified:false,syntheticMountStartupVerified:true};
   } finally {fs.rmSync(dir,{recursive:true,force:true});}
