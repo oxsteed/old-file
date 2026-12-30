@@ -5,6 +5,7 @@ import { formatVoiceDuration } from './msgComposerUtils';
 import { pickVoiceMimeType } from './msgMobileUtils';
 
 const MAX_VOICE_SECONDS = 120;
+const STOP_FINALIZATION_TIMEOUT_MS = 3000;
 const FALLBACK_PEAKS = () => Array.from({ length: 32 }, () => 0.3);
 
 function stopStream(stream, ended) {
@@ -17,6 +18,7 @@ function stopStream(stream, ended) {
 function releaseCapture(capture, stopRecorder = true) {
   if (!capture) return;
   clearInterval(capture.timer);
+  clearTimeout(capture.stopTimer);
   const recorder = capture.recorder;
   if (recorder) {
     // A cancellation invalidates all delayed data/stop/error callbacks.
@@ -46,7 +48,7 @@ export default function VoiceRecorder({ disabled = false, onAttach, onCancel, on
   const { t } = useTranslation();
   const recordingError = () => `${t('msgComposer.voiceNote')}: ${t('common.failed')}. ${t('common.tryAgain')}`;
   const startingLabel = `${t('msgComposer.voiceRecord')} · ${t('common.loading')}`;
-  const [state, setState] = useState('idle'); // idle | starting | recording | preview
+  const [state, setState] = useState('idle'); // idle | starting | recording | stopping | preview
   const [seconds, setSeconds] = useState(0);
   const [peaks, setPeaks] = useState([]);
   const [audioUrl, setAudioUrl] = useState(null);
@@ -91,7 +93,7 @@ export default function VoiceRecorder({ disabled = false, onAttach, onCancel, on
   // Desktop and mobile message composers can both be mounted. Rotation,
   // a hidden tab, or a closed surface must never leave an invisible mic on.
   useEffect(() => {
-    if (state !== 'recording' && state !== 'starting') return undefined;
+    if (state !== 'recording' && state !== 'starting' && state !== 'stopping') return undefined;
     const checkVisibility = () => {
       const capture = captureRef.current;
       if (!capture || (!document.hidden && rootRef.current?.getClientRects().length)) return;
@@ -138,9 +140,23 @@ export default function VoiceRecorder({ disabled = false, onAttach, onCancel, on
   const stopCapture = (capture) => {
     if (captureRef.current !== capture || capture.stopRequested) return;
     capture.stopRequested = true;
+    capture.stoppedAt = Date.now();
     clearInterval(capture.timer);
     try {
-      if (capture.recorder?.state !== 'inactive') capture.recorder.stop();
+      if (!capture.recorder || capture.recorder.state === 'inactive') {
+        failCapture(capture);
+        return;
+      }
+      // MediaRecorder.stop queues final data/stop callbacks. Do not hold
+      // the hardware microphone open waiting for a browser callback.
+      capture.recorder.stop();
+      if (captureRef.current !== capture) return; // synchronous callback
+      stopStream(capture.stream, capture.ended);
+      capture.stream = null;
+      setState('stopping');
+      // If final data never arrives, invalidate this capture and allow
+      // retry. Late callbacks cannot attach to another capture.
+      capture.stopTimer = setTimeout(() => failCapture(capture), STOP_FINALIZATION_TIMEOUT_MS);
     } catch {
       failCapture(capture);
     }
@@ -228,7 +244,7 @@ export default function VoiceRecorder({ disabled = false, onAttach, onCancel, on
           failCapture(capture);
           return;
         }
-        const elapsed = (Date.now() - capture.startedAt) / 1000;
+        const elapsed = (capture.stoppedAt - capture.startedAt) / 1000;
         if (elapsed < minDurationSeconds) {
           failCapture(capture, 'msgMobile.voiceTooShort');
           return;
@@ -339,9 +355,9 @@ export default function VoiceRecorder({ disabled = false, onAttach, onCancel, on
     );
   }
 
-  if (state === 'starting') {
+  if (state === 'starting' || state === 'stopping') {
     return (
-      <span ref={rootRef} className="msg-voice-recorder starting" role="status" aria-label={startingLabel}>
+      <span ref={rootRef} className="msg-voice-recorder starting" role="status" aria-label={state === 'stopping' ? `${t('msgComposer.voiceStop')} · ${t('common.loading')}` : startingLabel}>
         <Loader2 size={16} className="animate-spin" aria-hidden />
         <button type="button" onClick={discard} aria-label={t('msgComposer.voiceCancel')} title={t('msgComposer.voiceCancel')} data-track="ui.0300d8df35.7">
           <X size={16} aria-hidden />
