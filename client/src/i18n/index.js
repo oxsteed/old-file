@@ -307,6 +307,24 @@ const localeLoaders = {
   ]),
 };
 
+// Only used for the original non-English public-shell bootstrap. Each
+// shard is generated from the ordinary English shard after proving all
+// twenty source catalogs; alternate language switches install full English.
+function loadCompactEnglishResources() {
+  return Promise.all([
+    import('../locales/generated/en-fallback-0.json'),
+    import('../locales/generated/en-fallback-1.json'),
+    import('../locales/generated/en-fallback-2.json'),
+    import('../locales/generated/en-fallback-3.json'),
+    import('../locales/generated/en-fallback-4.json'),
+    optionalLocaleModule(import('./locales/en/common.json')),
+    optionalLocaleModule(import('./locales/en/translator.json')),
+    optionalLocaleModule(import('./locales/en/credit.json')),
+    optionalLocaleModule(import('./locales/en/attention.json')),
+    optionalLocaleModule(import('./locales/en/statements.json')),
+  ]).then(modules => getLocaleResources(modules, localeLegacyShardCounts.en));
+}
+
 const localeLegacyShardCounts = { en: 5, es: 5, fr: 6, ht: 5, ar: 6, hi: 9, vi: 6, ru: 8, ja: 6, ur: 7, bn: 9, th: 9, de: 5, it: 5, ko: 5, pt: 5, tr: 5, sw: 5, id: 5, zh: 5 };
 
 // Only the separate admin entry needs these catalogs. Keep this mapping
@@ -427,11 +445,37 @@ export function detectInitialLanguage() {
 }
 
 const initialLanguage = detectInitialLanguage();
+const compactBootstrap = !adminShell && initialLanguage !== 'en';
+let fullEnglishInstalled = !compactBootstrap;
+let fullEnglishPending;
+
+function installFullEnglish() {
+  if (fullEnglishInstalled) return Promise.resolve();
+  if (!fullEnglishPending) {
+    fullEnglishPending = loadLanguageResources('en').then(resources => {
+      Object.entries(resources).forEach(([namespace, bundle]) => {
+        i18n.addResourceBundle('en', namespace, bundle, true, true);
+      });
+      fullEnglishInstalled = true;
+    }).finally(() => { fullEnglishPending = undefined; });
+  }
+  return fullEnglishPending;
+}
+
+function bootstrapEnglishResources() {
+  if (!compactBootstrap) return loadLanguageResources('en');
+  return loadCompactEnglishResources().catch(() => loadLanguageResources('en').then(resources => {
+    // A stale/missing new compact asset must fall back to the complete,
+    // existing catalog rather than mounting partially translated UI.
+    fullEnglishInstalled = true;
+    return resources;
+  }));
+}
 
 // Initialize before React mounts so the first render never flashes raw i18n
 // keys. Other languages are added on demand by LanguageProvider.
 export const i18nReady = Promise.all([
-  loadLanguageResources('en'),
+  bootstrapEnglishResources(),
   initialLanguage === 'en' ? null : loadLanguageResources(initialLanguage),
 ]).then(([enResources, initialResources]) => {
   const initialResourcesMap = { en: enResources };
@@ -451,13 +495,21 @@ export const i18nReady = Promise.all([
 
 export function ensureLanguageLoaded(code) {
   const normalizedCode = normalizeInitialLanguage(code);
-  return i18nReady.then(() => {
-    if (NAMESPACES.every((namespace) => i18n.hasResourceBundle(normalizedCode, namespace))) return;
-    return loadLanguageResources(normalizedCode).then((resourcesForLanguage) => {
+  return i18nReady.then(async () => {
+    // hasResourceBundle('en', ...) is true even with a compact catalog.
+    // Hydrate full English before ANY different language can be displayed,
+    // including a direct switch to English. The original selected language
+    // is already complete and must not cause eager hydration on mount.
+    const fullFallback = normalizedCode === initialLanguage ? Promise.resolve() : installFullEnglish();
+    const selected = NAMESPACES.every((namespace) => i18n.hasResourceBundle(normalizedCode, namespace))
+      ? Promise.resolve(null)
+      : loadLanguageResources(normalizedCode);
+    const [, resourcesForLanguage] = await Promise.all([fullFallback, selected]);
+    if (resourcesForLanguage) {
       Object.entries(resourcesForLanguage).forEach(([namespace, resources]) => {
         i18n.addResourceBundle(normalizedCode, namespace, resources, true, true);
       });
-    });
+    }
   });
 }
 
@@ -489,6 +541,7 @@ export function initializeEnglishFallback() {
     if (!resources.support.workspace || !resources.adminQuoteRequests.statusNew) {
       throw new Error('English fallback resources unavailable');
     }
+    fullEnglishInstalled = true;
     return i18n.use(initReactI18next).init({
       resources: { en: resources },
       lng: 'en',
