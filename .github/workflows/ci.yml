@@ -599,6 +599,7 @@ jobs:
         run: |
           export PATH="/usr/lib/postgresql/16/bin:$PATH"
           bash server/scripts/test-primary-message-subject-export.sh
+          bash server/scripts/test-primary-message-body-census.sh
 
       - name: Native Station counter reconciliation evidence (source-only)
         run: |

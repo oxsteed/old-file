@@ -332,6 +332,81 @@ async function ownerRun({db,transaction,afterId=null,limit=50,mode='backfill',en
   }
   return result;
 }
+// Private read-only inventory, separate from the mutating staged owner batch.
+// An operator supplies an independently authenticated key/config and exact
+// serving catalog scope; no CLI/runtime invocation is added by this proof.
+async function censusPrimaryMessageBodies(pool,{env,expectedScope,expectedMessagingKeyId,batchSize=100,maxRows=10000}={}){
+  const crypto=require('node:crypto');
+  const hash=x=>crypto.createHash('sha256').update(x).digest('hex');
+  const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+  const refused=()=>failure('primary_message_census_refused');
+  const need=ok=>{if(!ok)throw refused();};
+  const n=v=>{need(/^\d+$/.test(String(v))&&Number.isSafeInteger(Number(v)));return Number(v);};
+  const s=expectedScope;
+  need(s&&Object.keys(s).sort().join(',')==='databaseName,migrationCatalogSha256,roleName,schemaMigrationCount'
+    &&[s.databaseName,s.roleName].every(v=>typeof v==='string'&&/^[A-Za-z0-9_]{1,63}$/.test(v))
+    &&Number.isSafeInteger(s.schemaMigrationCount)&&s.schemaMigrationCount>0&&s.schemaMigrationCount<=10000
+    &&/^[a-f0-9]{64}$/.test(s.migrationCatalogSha256||'')&&Number.isSafeInteger(batchSize)&&batchSize>=1&&batchSize<=100
+    &&Number.isSafeInteger(maxRows)&&maxRows>=1&&maxRows<=10000&&env&&typeof expectedMessagingKeyId==='string');
+  const pinned=Object.freeze(Object.fromEntries(['ENCRYPTION_KEY','OXSTEED_KEK','OXSTEED_DEK_KEYRING'].map(k=>[k,env[k]])));
+  let client,tx=false;
+  async function proveScope(){
+    const {rows}=await client.query(`SELECT current_database() db,current_user role,session_user login,
+      pg_catalog.pg_is_in_recovery() recovery,current_setting('transaction_read_only') ro,
+      current_setting('transaction_isolation') isolation,current_setting('row_security') rls,
+      (SELECT relkind FROM pg_catalog.pg_class WHERE oid=pg_catalog.to_regclass('public.messages')) AS source_kind,
+      (SELECT relkind FROM pg_catalog.pg_class WHERE oid=pg_catalog.to_regclass('public.message_content_envelopes')) AS shadow_kind`);
+    need(rows.length===1&&rows[0].db===s.databaseName&&rows[0].role===s.roleName&&rows[0].login===s.roleName&&rows[0].recovery===false
+      &&rows[0].ro==='on'&&rows[0].isolation==='repeatable read'&&rows[0].rls==='off'&&rows[0].source_kind==='r'&&rows[0].shadow_kind==='r');
+    const migrations=(await client.query(`SELECT filename,status,checksum FROM public._migrations ORDER BY filename COLLATE "C" LIMIT $1`,[s.schemaMigrationCount+1])).rows;
+    need(migrations.length===s.schemaMigrationCount&&new Set(migrations.map(r=>r.filename)).size===migrations.length
+      &&migrations.every(r=>typeof r.filename==='string'&&/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,255}\.sql$/.test(r.filename)&&r.status==='applied'&&(r.checksum===null||/^[a-f0-9]{64}$/.test(r.checksum)))
+      &&hash(JSON.stringify(migrations.map(r=>[r.filename,r.status,r.checksum])))===s.migrationCatalogSha256);
+  }
+  try{
+    keyring.validateKeyringOrThrow(pinned);need(keyId(pinned)===expectedMessagingKeyId);
+    client=await pool.connect();await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');tx=true;
+    await client.query("SET LOCAL statement_timeout='30s'");await client.query("SET LOCAL lock_timeout='3s'");
+    await client.query("SET LOCAL idle_in_transaction_session_timeout='30s'");await client.query('SET LOCAL row_security=off');
+    await client.query('SET LOCAL search_path TO pg_catalog, public');await proveScope();
+    const {rows:[totals]}=await client.query(`SELECT (SELECT count(*)::bigint FROM public.messages) total,
+      (SELECT count(*)::bigint FROM public.messages WHERE deleted_at IS NOT NULL) deleted,
+      (SELECT count(*)::bigint FROM public.message_content_envelopes) envelopes,
+      (SELECT count(*)::bigint FROM public.message_content_envelopes e LEFT JOIN public.messages m ON m.id=e.message_id WHERE m.id IS NULL) orphan`);
+    const total=n(totals.total),deleted=n(totals.deleted),envelopes=n(totals.envelopes),orphan=n(totals.orphan);
+    need(total<=maxRows&&deleted<=total&&orphan===0&&envelopes<=total);
+    const counts={total,deletedRows:0,envelopeRows:0,deletedWithEnvelope:0,missing:0,oversizeBody:0,invalidContextOrBody:0,invalidEnvelope:0,mismatchedBody:0,nonCurrentKey:0,verified:0};
+    let after=null,scanned=0;
+    for(;;){
+      const {rows}=await client.query(`SELECT m.id::text,m.conversation_id::text,m.sender_id::text,m.message_type,m.client_message_id::text,
+        CASE WHEN octet_length(m.content)<=$3 THEN m.content ELSE NULL END AS content,
+        octet_length(m.content) AS body_bytes,(m.deleted_at IS NOT NULL) AS deleted,
+        e.message_id::text,CASE WHEN octet_length(e.content_encrypted)<=$4 THEN e.content_encrypted ELSE NULL END AS content_encrypted,e.encryption_version
+        FROM public.messages m LEFT JOIN public.message_content_envelopes e ON e.message_id=m.id
+        WHERE ($1::uuid IS NULL OR m.id>$1::uuid) ORDER BY m.id LIMIT $2`,[after,batchSize,MAX_BODY_BYTES,MAX_ENVELOPE_BYTES]);
+      need(Array.isArray(rows)&&rows.length<=batchSize);if(!rows.length)break;
+      for(const row of rows){
+        need(typeof row.id==='string'&&UUID.test(row.id)&&(!after||row.id>after)&&typeof row.deleted==='boolean');after=row.id;scanned++;need(scanned<=total);
+        if(row.deleted)counts.deletedRows++;const hasShadow=row.message_id!==null;
+        if(hasShadow){need(sameId(row.message_id,row.id));counts.envelopeRows++;if(row.deleted)counts.deletedWithEnvelope++;}
+        if(row.body_bytes!=null&&n(row.body_bytes)>MAX_BODY_BYTES){counts.oversizeBody++;continue;}
+        try{context(row);body(row.content);}catch(_){counts.invalidContextOrBody++;continue;}
+        if(!hasShadow){counts.missing++;continue;}
+        let text,p;try{p=parts(row.content_encrypted);text=decrypt(row,pinned);}catch(_){counts.invalidEnvelope++;continue;}
+        if(text!==row.content){counts.mismatchedBody++;continue;}
+        if(p[1]!==expectedMessagingKeyId){counts.nonCurrentKey++;continue;}
+        counts.verified++;
+      }
+    }
+    need(scanned===total&&counts.deletedRows===deleted&&counts.envelopeRows===envelopes
+      &&['missing','oversizeBody','invalidContextOrBody','invalidEnvelope','mismatchedBody','nonCurrentKey','verified'].reduce((sum,k)=>sum+counts[k],0)===total);
+    await proveScope();need(same(pinned,Object.fromEntries(Object.keys(pinned).map(k=>[k,env[k]])))&&keyId(pinned)===expectedMessagingKeyId);
+    await client.query('COMMIT');tx=false;
+    return Object.freeze({version:'primary-message-body-census-v1',readOnly:true,scopeVerified:true,censusComplete:true,counts:Object.freeze(counts),
+      stageChanged:false,readChanged:false,strictReadiness:false,globalSweep:false});
+  }catch(_){if(tx)try{await client.query('ROLLBACK');}catch(__){}throw refused();}
+  finally{if(client)client.release();}
+}
 async function ownerBatch(options){
   assert(STAGE_PRIMARY_MESSAGES,'primary_message_encryption_stage_disabled');
   return ownerRun(options);
@@ -339,4 +414,4 @@ async function ownerBatch(options){
 
 module.exports={STAGE_PRIMARY_MESSAGES,READ_PRIMARY_MESSAGES,PRIMARY_MESSAGE_CUTOVER_APPROVED,MAX_BODY_BYTES,MESSAGE_EDIT_WINDOW_MS,VERSION,
   insertMessage,editWithHistory,eraseBodiesForUser,seal,decrypt,bodyProjection,fullProjection,outerBodyProjection,
-  hasBody,stripInternal,readBody,present,presentRows,searchUnavailable,ownerRun,ownerBatch,failure};
+  hasBody,stripInternal,readBody,present,presentRows,searchUnavailable,ownerRun,ownerBatch,censusPrimaryMessageBodies,failure};
