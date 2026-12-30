@@ -126,7 +126,7 @@ function useScopedPanel(scope, load) {
 
 function panelStatus(panel, t) {
   return panel.status === 'error'
-    ? <p role="alert" className="clinic-alert">{t('clinic.loadError')} <button type="button" className="clinic-btn" onClick={panel.retry}>{t('common.retry', { defaultValue: 'Retry' })}</button></p>
+    ? <p role="alert" className="clinic-alert">{t('clinic.loadError')} <button type="button" className="clinic-btn" onClick={panel.retry}>{t('common.retry')}</button></p>
     : <p role="status">{t('clinic.loading')}</p>;
 }
 

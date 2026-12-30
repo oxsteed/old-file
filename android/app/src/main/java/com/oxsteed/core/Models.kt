@@ -70,7 +70,7 @@ data class Conversation(
                 },
                 jobTitle = o.optString("job_title").ifBlank { null },
                 lastMessage = o.optString("last_message").ifBlank { null },
-                lastMessageAt = o.optString("last_message_at").ifBlank { null },
+                lastMessageAt = if (o.isNull("last_message_at")) null else o.optString("last_message_at").ifBlank { null },
                 unreadCount = o.optInt("unread_count"),
                 needsReply = o.optBoolean("needs_reply"),
                 quoteAmountCents = if (o.has("quote_amount_cents") && !o.isNull("quote_amount_cents")) {

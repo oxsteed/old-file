@@ -126,20 +126,20 @@ class CustomerCoreTest {
     @Test fun continuationPagesAndDirectOrderUseAuthorizedApi() = runBlocking {
         val anchor = "3c4981a0-2084-4da3-ad4b-370c1d705121"
         val transport = FakeTransport(mutableMapOf(
-            "/food/my/orders?limit=30" to (200 to """{"orders":[],"total":31,"stats":{"active":1}}"""),
-            "/food/my/orders?limit=30&offset=30" to (200 to """{"orders":[{"id":31}],"total":31}"""),
+            "/food/my/orders?limit=30&pagination=stable" to (200 to """{"orders":[],"total":31,"stats":{"active":1},"nextCursor":"order-cursor"}"""),
+            "/food/my/orders?limit=30&pagination=stable&cursor=order-cursor" to (200 to """{"orders":[{"id":31}],"total":1,"nextCursor":null}"""),
             "/food/orders/31" to (200 to """{"order":{"id":31}}"""),
-            "/messages/conversations?limit=50" to (200 to """{"conversations":[],"hasMore":true}"""),
-            "/messages/conversations?limit=50&offset=50" to (200 to """{"conversations":[{"id":"old"}],"hasMore":false}"""),
+            "/messages/conversations?limit=50&pagination=stable" to (200 to """{"conversations":[],"hasMore":true,"nextCursor":"thread-cursor"}"""),
+            "/messages/conversations?limit=50&pagination=stable&cursor=thread-cursor" to (200 to """{"conversations":[{"id":"old"}],"hasMore":false,"nextCursor":null}"""),
             "/messages/conversations/c1?limit=50&order=desc&mark_read=true&beforeMessageId=$anchor" to
                 (200 to """[{"id":"older","content":"example"}]"""),
         ))
         val api = fakeSessionApi(transport)
-        assertEquals(30, api.foodOrders().nextOffset)
-        assertEquals("31", api.foodOrders(30).orders.single().id)
+        assertEquals("order-cursor", api.foodOrders().nextCursor)
+        assertEquals("31", api.foodOrders("order-cursor").orders.single().id)
         assertEquals("31", api.foodOrder("31").id)
-        assertEquals(50, api.conversationPage().nextOffset)
-        assertEquals("old", api.conversationPage(50).items.single().id)
+        assertEquals("thread-cursor", api.conversationPage().nextCursor)
+        assertEquals("old", api.conversationPage("thread-cursor").items.single().id)
         assertEquals("older", api.messages("c1", anchor).single().id)
     }
 

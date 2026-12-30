@@ -64,28 +64,30 @@ fun <T> rememberLoad(key: Any?, loader: suspend () -> T): Pair<LoadState<T>, () 
     return state to { reloadTick++ }
 }
 
-data class PageBatch<T>(val items: List<T>, val nextOffset: Int?)
+data class PageBatch<T>(val items: List<T>, val nextCursor: String?)
 data class PagedResult<T>(
     val state: LoadState<List<T>>, val hasMore: Boolean, val loadingMore: Boolean,
-    val moreFailed: Boolean, val reload: () -> Unit, val loadMore: () -> Unit,
+    val moreFailed: Boolean, val reload: () -> Unit, val loadMore: () -> Unit, val refreshRequired: Boolean = false,
 )
 
 @Composable
-fun <T> rememberPaged(key: Any?, id: (T) -> String, loader: suspend (Int) -> PageBatch<T>): PagedResult<T> {
+fun <T> rememberPaged(key: Any?, id: (T) -> String, orderMerged: (List<T>) -> List<T> = { it }, loader: suspend (String?) -> PageBatch<T>): PagedResult<T> {
     val scope = rememberCoroutineScope()
     var generation by remember(key) { mutableIntStateOf(0) }
     var state by remember(key) { mutableStateOf<LoadState<List<T>>>(LoadState.Loading) }
-    var nextOffset by remember(key) { mutableStateOf<Int?>(null) }
+    var nextCursor by remember(key) { mutableStateOf<String?>(null) }
     var loadingMore by remember(key) { mutableStateOf(false) }
     var moreFailed by remember(key) { mutableStateOf(false) }
+    var refreshRequired by remember(key) { mutableStateOf(false) }
     LaunchedEffect(key, generation) {
         state = LoadState.Loading
-        nextOffset = null
+        nextCursor = null
         loadingMore = false
         moreFailed = false
+        refreshRequired = false
         state = try {
-            val page = loader(0)
-            nextOffset = page.nextOffset
+            val page = loader(null)
+            nextCursor = page.nextCursor
             LoadState.Content(page.items.distinctBy(id))
         } catch (e: ApiException) {
             LoadState.Failed(offline = e.status == 0)
@@ -93,19 +95,26 @@ fun <T> rememberPaged(key: Any?, id: (T) -> String, loader: suspend (Int) -> Pag
             LoadState.Failed(offline = false)
         }
     }
-    return PagedResult(state, nextOffset != null, loadingMore, moreFailed, { generation++ }, loadMore@{
-        val offset = nextOffset ?: return@loadMore
+    return PagedResult(state, nextCursor != null, loadingMore, moreFailed, { generation++ }, loadMore@{
+        if (refreshRequired) { generation++; return@loadMore }
+        val cursor = nextCursor ?: return@loadMore
         if (loadingMore) return@loadMore
         val version = generation
         loadingMore = true
         moreFailed = false
         scope.launch {
             try {
-                val page = loader(offset)
+                val page = loader(cursor)
                 if (version == generation) {
                     val existing = (state as? LoadState.Content)?.data ?: emptyList()
-                    state = LoadState.Content((existing + page.items).distinctBy(id))
-                    nextOffset = page.nextOffset
+                    if (page.nextCursor == cursor) throw ApiException(400, null)
+                    state = LoadState.Content(orderMerged((existing + page.items).distinctBy(id)))
+                    nextCursor = page.nextCursor
+                }
+            } catch (e: ApiException) {
+                if (version == generation) {
+                    moreFailed = true
+                    refreshRequired = e.status == 400
                 }
             } catch (_: Exception) {
                 if (version == generation) moreFailed = true
@@ -113,13 +122,13 @@ fun <T> rememberPaged(key: Any?, id: (T) -> String, loader: suspend (Int) -> Pag
                 if (version == generation) loadingMore = false
             }
         }
-    })
+    }, refreshRequired = refreshRequired)
 }
 
 @Composable
-fun MorePageButton(loading: Boolean, failed: Boolean, onClick: () -> Unit) {
+fun MorePageButton(loading: Boolean, failed: Boolean, refreshRequired: Boolean = false, onClick: () -> Unit) {
     Button(enabled = !loading, onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-        Text(stringResource(if (failed) R.string.retry else if (loading) R.string.loading else R.string.load_more))
+        Text(stringResource(if (refreshRequired) R.string.refresh else if (failed) R.string.retry else if (loading) R.string.loading else R.string.load_more))
     }
 }
 

@@ -46,11 +46,22 @@ class CustomerApi(
             .mapObjects(DiscoverResult::fromJson)
     }
 
-    data class ConversationPage(val items: List<Conversation>, val nextOffset: Int?)
-    suspend fun conversationPage(offset: Int = 0): ConversationPage {
-        val json = get("/messages/conversations?limit=50" + if (offset > 0) "&offset=$offset" else "")
+    data class ConversationPage(val items: List<Conversation>, val nextCursor: String?)
+    private fun historyCursor(path: String, cursor: String?): String =
+        "$path&pagination=stable" + (cursor?.let { "&cursor=" + URLEncoder.encode(it, "UTF-8") } ?: "")
+    private fun nextHistoryCursor(json: JSONObject): String? {
+        // Older servers must not silently truncate these lists; require its
+        // stable continuation contract rather than falling back to offsets.
+        if (!json.has("nextCursor")) throw ApiException(502, null)
+        if (json.isNull("nextCursor")) return null
+        return (json.opt("nextCursor") as? String)?.takeIf { it.isNotBlank() } ?: throw ApiException(502, null)
+    }
+    suspend fun conversationPage(cursor: String? = null): ConversationPage {
+        val json = get(historyCursor("/messages/conversations?limit=50", cursor))
         val items = json.optJSONArray("conversations").mapObjects(Conversation::fromJson)
-        return ConversationPage(items, if (json.optBoolean("hasMore")) offset + 50 else null)
+        val next = nextHistoryCursor(json)
+        if (json.optBoolean("hasMore") && next == null) throw ApiException(502, null)
+        return ConversationPage(items, next)
     }
     suspend fun conversations(): List<Conversation> = conversationPage().items
 
@@ -94,14 +105,14 @@ class CustomerApi(
         post("/notifications/mark-read", JSONObject().put("ids", "all"))
     }
 
-    data class OrdersPage(val orders: List<FoodOrder>, val activeCount: Int, val nextOffset: Int? = null)
+    data class OrdersPage(val orders: List<FoodOrder>, val activeCount: Int, val nextCursor: String? = null)
 
-    suspend fun foodOrders(offset: Int = 0): OrdersPage {
-        val json = get("/food/my/orders?limit=30" + if (offset > 0) "&offset=$offset" else "")
+    suspend fun foodOrders(cursor: String? = null): OrdersPage {
+        val json = get(historyCursor("/food/my/orders?limit=30", cursor))
         return OrdersPage(
             orders = json.optJSONArray("orders").mapObjects(FoodOrder::fromJson),
             activeCount = json.optJSONObject("stats")?.optInt("active") ?: 0,
-            nextOffset = if (offset + 30 < json.optInt("total")) offset + 30 else null,
+            nextCursor = nextHistoryCursor(json),
         )
     }
 

@@ -157,9 +157,9 @@ private fun DiscoverRow(
 
 @Composable
 fun OrdersScreen(api: CustomerApi, onOrder: (FoodOrder) -> Unit) {
-    val pages = rememberPaged(Unit, { order: FoodOrder -> order.id }) { offset ->
-        val page = api.foodOrders(offset)
-        PageBatch(page.orders, page.nextOffset)
+    val pages = rememberPaged(Unit, { order: FoodOrder -> order.id }) { cursor ->
+        val page = api.foodOrders(cursor)
+        PageBatch(page.orders, page.nextCursor)
     }
     val ordersState = pages.state
     val reloadOrders = pages.reload
@@ -208,7 +208,7 @@ fun OrdersScreen(api: CustomerApi, onOrder: (FoodOrder) -> Unit) {
                             }
                         }
                     }
-                    if (pages.hasMore) item { MorePageButton(pages.loadingMore, pages.moreFailed, pages.loadMore) }
+                    if (pages.hasMore) item { MorePageButton(pages.loadingMore, pages.moreFailed, pages.refreshRequired, pages.loadMore) }
                 }
             }
             item {

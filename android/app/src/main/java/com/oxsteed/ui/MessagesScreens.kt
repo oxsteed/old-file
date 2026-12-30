@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import com.oxsteed.R
 import com.oxsteed.auth.ApiException
 import com.oxsteed.core.ChatMessage
+import com.oxsteed.core.Conversation
 import com.oxsteed.core.CustomerApi
 import com.oxsteed.core.Money
 import com.oxsteed.core.PendingMessage
@@ -51,9 +52,13 @@ import java.util.UUID
 
 @Composable
 fun ConversationsScreen(api: CustomerApi, onConversation: (String, String) -> Unit) {
-    val pages = rememberPaged(Unit, { item: com.oxsteed.core.Conversation -> item.id }) { offset ->
-        val page = api.conversationPage(offset)
-        PageBatch(page.items, page.nextOffset)
+    val pages = rememberPaged(Unit, { item: Conversation -> item.id }, orderMerged = { loaded ->
+        // Server continuation uses immutable creation order, while the
+        // visible loaded conversations remain in recent-message order.
+        loaded.sortedWith(compareByDescending<Conversation> { it.lastMessageAt ?: "" }.thenByDescending { it.id })
+    }) { cursor ->
+        val page = api.conversationPage(cursor)
+        PageBatch(page.items, page.nextCursor)
     }
     val state = pages.state
     val reload = pages.reload
@@ -134,7 +139,7 @@ fun ConversationsScreen(api: CustomerApi, onConversation: (String, String) -> Un
                                 }
                             }
                         }
-                        if (pages.hasMore) item { MorePageButton(pages.loadingMore, pages.moreFailed, pages.loadMore) }
+                        if (pages.hasMore) item { MorePageButton(pages.loadingMore, pages.moreFailed, pages.refreshRequired, pages.loadMore) }
                     }
                 }
             }
