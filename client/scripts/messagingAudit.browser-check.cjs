@@ -53,7 +53,7 @@ before(async () => {
   css = '*{box-sizing:border-box}body,h2,h3,p{margin:0}button,input{font:inherit}button{border:none}svg{max-width:20px;max-height:20px}'
     + read('index.css').replace(/^@.*$/gm, line => /^@(import|config)/.test(line) ? '' : line)
     + files.outputFiles.find(f => f.path.endsWith('.css')).text;
-  browser = await chromium.launch({ channel: 'chrome', headless: true });
+  browser = await chromium.launch({ ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' }), headless: true });
 });
 after(() => browser?.close());
 async function open(t, route, width, height, rtl = false, pair = {}) {
@@ -577,4 +577,191 @@ test('merchant mobile sends the upload key for the selected customer and keeps s
   assert.equal(post.url, '/businesses/41/messages/counter');
   assert.equal(post.body.attachments[0].file_key, 'chat-attachments/c-one/b-41/c-counter/' + 'a'.repeat(32) + '.pdf');
   assert.equal(post.body.attachments[0].file_url, undefined);
+});
+
+
+test('voice recording cancel stops the microphone and ignores a delayed recorder stop', async t => {
+  const page = await open(t, '/messages/one', 1160, 650);
+  const recorder = page.locator('.msg-voice-recorder:visible').first();
+  await recorder.locator('.msg-voice-record-button').click();
+  await recorder.locator('.msg-voice-dot').waitFor();
+  await recorder.getByRole('button', { name: 'Cancel recording' }).click();
+  await recorder.locator('.msg-voice-record-button').waitFor();
+  await page.waitForFunction(() => tracks.length === 1 && tracks.every(track => track.stopped));
+  assert.equal(await page.evaluate(() => voiceMedia.recorders[0].state), 'inactive');
+  await page.waitForTimeout(100);
+  assert.equal(await page.locator('.msg-voice-recorder.preview').count(), 0);
+});
+
+
+async function recordPreview(page) {
+  const recorder = page.locator('.msg-voice-recorder:visible').first();
+  await recorder.locator('.msg-voice-record-button').click();
+  await recorder.locator('.msg-voice-dot').waitFor();
+  if (await recorder.locator('xpath=ancestor::*[contains(@class,"msg-mobile-sheet")]').count()) await page.waitForTimeout(1100);
+  await recorder.getByRole('button', { name: 'Stop recording' }).click();
+  const preview = page.locator('.msg-voice-recorder.preview:visible').first();
+  await preview.getByRole('button', { name: 'Attach voice note' }).waitFor();
+  return preview;
+}
+
+test('voice permission pending is single-flight and late permission after thread change releases mic', async t => {
+  const page = await open(t, '/messages/one', 1160, 650);
+  await page.evaluate(() => { voiceMedia.deferMic = true; });
+  const record = page.locator('.msg-voice-record-button:visible').first();
+  await record.evaluate(button => { button.click(); button.click(); });
+  await page.waitForFunction(() => typeof voiceMedia.releaseMic === 'function');
+  assert.equal(await page.evaluate(() => voiceMedia.permissionRequests), 1);
+  await page.getByRole('button', { name: 'Cancel recording' }).first().waitFor();
+  await page.evaluate(() => go('/messages/two'));
+  await page.locator('.messages-thread-name').filter({ hasText: 'Sky' }).first().waitFor();
+  await page.evaluate(() => voiceMedia.releaseMic());
+  await page.waitForFunction(() => tracks.length === 1 && tracks.every(track => track.stopped));
+  assert.equal(await page.evaluate(() => voiceMedia.recorders.length), 0);
+  assert.equal(await page.locator('.msg-voice-recorder.preview').count(), 0);
+});
+
+test('voice recorder start and runtime errors release tracks and allow a clean retry', async t => {
+  const page = await open(t, '/messages/one', 1160, 650);
+  const recorder = page.locator('.msg-voice-recorder:visible').first();
+  await page.evaluate(() => { voiceMedia.failStart = true; });
+  await recorder.locator('.msg-voice-record-button').click();
+  await recorder.getByRole('alert').filter({ hasText: 'Voice note: Failed' }).waitFor();
+  assert.equal(await page.evaluate(() => tracks.every(track => track.stopped)), true);
+  await page.evaluate(() => { voiceMedia.failStart = false; });
+  await recorder.locator('.msg-voice-record-button').click();
+  await recorder.locator('.msg-voice-dot').waitFor();
+  await page.evaluate(() => voiceMedia.recorders.at(-1).onerror?.());
+  await recorder.getByRole('alert').filter({ hasText: 'Voice note: Failed' }).waitFor();
+  assert.equal(await page.evaluate(() => tracks.every(track => track.stopped)), true);
+  await recorder.locator('.msg-voice-record-button').click();
+  await recorder.locator('.msg-voice-dot').waitFor();
+  await page.evaluate(() => tracks.at(-1).dispatchEvent(new Event('ended')));
+  await recorder.getByRole('alert').filter({ hasText: 'Voice note: Failed' }).waitFor();
+  assert.equal(await page.evaluate(() => tracks.every(track => track.stopped)), true);
+  const preview = await recordPreview(page);
+  await preview.getByRole('button', { name: 'Discard voice note' }).click();
+  assert.equal(await page.evaluate(() => tracks.every(track => track.stopped)), true);
+});
+
+test('registered voice attachment failure retains preview, double press does not duplicate, retry attaches once', async t => {
+  const page = await open(t, '/messages/one', 1160, 650);
+  const preview = await recordPreview(page);
+  await page.evaluate(() => { voiceMedia.failedUpload = true; });
+  await preview.getByRole('button', { name: 'Attach voice note' }).evaluate(button => { button.click(); button.click(); });
+  await preview.getByRole('alert').filter({ hasText: 'Upload failed' }).waitFor();
+  assert.equal(await page.evaluate(() => voiceMedia.uploadCalls.length), 1);
+  await page.evaluate(() => { voiceMedia.failedUpload = false; voiceMedia.missingUpload = true; });
+  await preview.getByRole('button', { name: 'Attach voice note' }).click();
+  await page.waitForFunction(() => voiceMedia.uploadCalls.length === 2);
+  await preview.getByRole('alert').filter({ hasText: 'Upload failed' }).waitFor();
+  await page.evaluate(() => { voiceMedia.missingUpload = false; });
+  await preview.getByRole('button', { name: 'Attach voice note' }).click();
+  await preview.waitFor({ state: 'detached' });
+  await page.waitForFunction(() => voiceMedia.uploadCalls.length === 3);
+  assert.equal(await page.locator('.msg-voice-recorder.preview').count(), 0);
+});
+
+test('switching threads during voice upload aborts it and discards the scoped preview', async t => {
+  const page = await open(t, '/messages/one', 1160, 650);
+  const preview = await recordPreview(page);
+  await page.evaluate(() => { voiceMedia.deferUpload = true; });
+  await preview.getByRole('button', { name: 'Attach voice note' }).click();
+  await page.waitForFunction(() => typeof voiceMedia.releaseUpload === 'function');
+  await page.evaluate(() => go('/messages/two'));
+  await page.locator('.messages-thread-name').filter({ hasText: 'Sky' }).first().waitFor();
+  await page.evaluate(() => voiceMedia.releaseUpload());
+  await page.waitForFunction(() => voiceMedia.uploadAborted === true);
+  assert.equal(await page.locator('.msg-voice-recorder.preview').count(), 0);
+  assert.equal(await page.getByText(/voice-note.*\.webm/).count(), 0);
+});
+
+
+test('mobile guest voice upload failure retains recording and confirmed retry stays in that inquiry', async t => {
+  const id = '11111111-1111-4111-8111-111111111111';
+  const page = await open(t, '/helper/messages/guest/' + id, 375, 640);
+  const preview = await recordPreview(page);
+  await page.evaluate(() => { voiceMedia.failedUpload = true; });
+  await preview.getByRole('button', { name: 'Attach voice note' }).click();
+  await preview.getByRole('alert').filter({ hasText: 'Upload failed' }).waitFor();
+  assert.equal(await page.evaluate(() => voiceMedia.uploadCalls.length), 1);
+  await page.evaluate(() => { voiceMedia.failedUpload = false; });
+  await preview.getByRole('button', { name: 'Attach voice note' }).click();
+  await preview.waitFor({ state: 'detached' });
+  const calls = await page.evaluate(() => voiceMedia.uploadCalls);
+  assert.equal(calls.length, 2);
+  assert.ok(calls.every(call => call.url === `/messages/guest-inquiries/${id}/attachments` && call.size > 0));
+  await page.getByText(/voice-note.*\.webm/).first().waitFor();
+});
+
+test('switching guest inquiry while voice upload is pending cannot populate the next guest', async t => {
+  const first = '11111111-1111-4111-8111-111111111111';
+  const second = '22222222-2222-4222-8222-222222222222';
+  const page = await open(t, '/helper/messages/guest/' + first, 375, 640);
+  const preview = await recordPreview(page);
+  await page.evaluate(() => { voiceMedia.deferUpload = true; });
+  await preview.getByRole('button', { name: 'Attach voice note' }).click();
+  await page.waitForFunction(() => typeof voiceMedia.releaseUpload === 'function');
+  await page.evaluate(id => go('/helper/messages/guest/' + id), second);
+  await page.waitForURL('**/' + second);
+  await page.locator('.msg-voice-record-button:visible').first().waitFor();
+  await page.evaluate(() => voiceMedia.releaseUpload());
+  await page.waitForFunction(() => voiceMedia.uploadAborted === true);
+  assert.equal(await page.locator('.msg-voice-recorder.preview').count(), 0);
+  assert.equal(await page.getByText(/voice-note.*\.webm/).count(), 0);
+});
+
+
+test('voice cancel while permission is pending stops a late granted microphone without starting recorder', async t => {
+  const page = await open(t, '/messages/one', 1160, 650);
+  await page.evaluate(() => { voiceMedia.deferMic = true; });
+  const recorder = page.locator('.msg-voice-recorder:visible').first();
+  await recorder.locator('.msg-voice-record-button').click();
+  await page.waitForFunction(() => typeof voiceMedia.releaseMic === 'function');
+  await recorder.getByRole('button', { name: 'Cancel recording' }).click();
+  await page.evaluate(() => voiceMedia.releaseMic());
+  await page.waitForFunction(() => tracks.length === 1 && tracks.every(track => track.stopped));
+  assert.equal(await page.evaluate(() => voiceMedia.recorders.length), 0);
+  await recorder.locator('.msg-voice-record-button').waitFor();
+});
+
+test('320 px registered composer keeps voice preview and discard controls reachable', async t => {
+  const page = await open(t, '/messages/one', 320, 568);
+  const preview = await recordPreview(page);
+  await visible(page, '.msg-voice-recorder.preview:visible button[aria-label="Attach voice note"]');
+  await visible(page, '.msg-voice-recorder.preview:visible button[aria-label="Discard voice note"]');
+  assert.equal(await page.locator('.msg-mobile-sheet textarea:visible').count(), 0);
+  assert.equal(await page.locator('.msg-mobile-sheet button[type=submit]:visible').count(), 0);
+  await page.evaluate(() => { voiceMedia.deferUpload = true; });
+  await preview.getByRole('button', { name: 'Attach voice note' }).click();
+  await page.waitForFunction(() => typeof voiceMedia.releaseUpload === 'function');
+  await preview.getByRole('button', { name: 'Discard voice note' }).click();
+  await page.evaluate(() => voiceMedia.releaseUpload());
+  await page.waitForFunction(() => voiceMedia.uploadAborted === true);
+  assert.equal(await page.getByText(/voice-note.*\.webm/).count(), 0);
+  await page.locator('.msg-voice-record-button:visible').first().waitFor();
+});
+
+
+test('rotating from desktop to mobile never leaves the hidden voice recorder capturing', async t => {
+  const page = await open(t, '/messages/one', 1160, 650);
+  const record = page.locator('.msg-voice-record-button:visible').first();
+  await record.click();
+  await page.locator('.msg-voice-dot:visible').waitFor();
+  await page.setViewportSize({ width: 375, height: 640 });
+  await page.waitForFunction(() => tracks.length === 1 && tracks.every(track => track.stopped));
+  assert.equal(await page.evaluate(() => voiceMedia.recorders[0].state), 'inactive');
+  await page.locator('.msg-voice-record-button:visible').first().waitFor();
+});
+
+
+test('mobile voice recorder preserves the supported MP4 container on retryable attach', async t => {
+  const page = await open(t, '/messages/one', 375, 640);
+  await page.evaluate(() => { voiceMedia.supportedTypes = ['video/mp4']; });
+  const preview = await recordPreview(page);
+  await preview.getByRole('button', { name: 'Attach voice note' }).click();
+  await preview.waitFor({ state: 'detached' });
+  const [uploaded] = await page.evaluate(() => voiceMedia.uploadCalls);
+  assert.equal(uploaded.mimeType, 'video/mp4');
+  assert.match(uploaded.name, /\.mp4$/);
 });

@@ -57,7 +57,17 @@ window.api = {
     if (url === '/chat/quotes/helper/fixture') data = quote;
     return { data };
   },
-  async post(url, body) {
+  async post(url, body, options = {}) {
+    if (/^\/messages\/(conversations|guest-inquiries)\/[^/]+\/attachments$/.test(url)) {
+      const file = body.get('file');
+      voiceMedia.uploadCalls.push({ url, name: file.name, size: file.size, mimeType: file.type });
+      options.signal?.addEventListener('abort', () => { voiceMedia.uploadAborted = true; }, { once: true });
+      if (voiceMedia.deferUpload) await new Promise(resolve => { voiceMedia.releaseUpload = resolve; });
+      if (voiceMedia.failedUpload) throw Error('synthetic upload failure');
+      if (voiceMedia.missingUpload) return { data: {} };
+      return { data: { url: 'https://fixture.invalid/voice-note', key: 'chat-attachments/fixture/' + file.name,
+        name: file.name, mimeType: file.type, size: file.size } };
+    }
     if (url === '/businesses/41/messages/counter/attachments') {
       return { data: { key: 'chat-attachments/c-one/b-41/c-counter/' + 'a'.repeat(32) + '.pdf',
         url: 'https://fixture.invalid/receipt', name: 'fixture.pdf', mimeType: 'application/pdf', size: 10 } };
@@ -115,8 +125,32 @@ window.socket = {
   },
 };
 window.tracks = [];
+window.voiceMedia = { recorders: [], uploadCalls: [], failedUpload: false };
+window.MediaRecorder = class {
+  static isTypeSupported(type) { return (voiceMedia.supportedTypes || ['audio/webm;codecs=opus', 'audio/webm', 'video/webm']).includes(type); }
+  constructor(stream, options) {
+    this.stream = stream;
+    this.mimeType = options?.mimeType || 'audio/webm';
+    this.state = 'inactive';
+    voiceMedia.recorders.push(this);
+  }
+  start() {
+    if (voiceMedia.failStart) throw Error('synthetic recording start failure');
+    this.state = 'recording';
+  }
+  stop() {
+    if (this.state === 'inactive') return;
+    this.state = 'inactive';
+    setTimeout(() => {
+      this.ondataavailable?.({ data: new Blob(['synthetic audio'], { type: 'audio/webm' }) });
+      this.onstop?.();
+    }, 20);
+  }
+};
 Object.defineProperty(navigator, 'mediaDevices', { value: {
   async getUserMedia({ video }) {
+    voiceMedia.permissionRequests = (voiceMedia.permissionRequests || 0) + 1;
+    if (voiceMedia.deferMic) await new Promise(resolve => { voiceMedia.releaseMic = resolve; });
     if (window.denied) throw Error('denied');
     const list = (video ? ['audio', 'video'] : ['audio']).map(kind => {
       const track = Object.assign(new EventTarget(), { kind, enabled: true, stop() { this.stopped = true; } });

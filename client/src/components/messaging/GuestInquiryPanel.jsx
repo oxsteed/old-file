@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Mail, ArrowLeft, Send, Loader2, FileText, Pin, Receipt, ScrollText, ClipboardList, Star, ChevronDown, ChevronUp, MoreHorizontal, Plus, Smile, HelpCircle, Check, Image, Paperclip, X } from 'lucide-react';
 import EmojiPicker from './EmojiPicker';
 import VoiceRecorder from './VoiceRecorder';
+import { voiceNoteFileName } from './msgComposerUtils';
 import MessageAttachments from './MessageAttachments';
 import QuoteCard from '../helperProfile/chat/QuoteCard';
 import QuoteSharePanel from '../helperProfile/chat/QuoteSharePanel';
@@ -38,6 +39,7 @@ import { parseClientIntakeMarker, parseClientIntakeResponseMarker, stripClientIn
 import '../helperProfile/chat/MessengerDock.css';
 import api from '../../api/axios';
 import { uploadGuestInquiryAttachment } from '../../api/chat';
+import { toStoredAttachment } from '../../utils/messageAttachments';
 import { createMessageRequestId } from '../../lib/messageRequestId';
 import { useAuth } from '../../context/AuthContext';
 import { useSocket } from '../../hooks/useSocket';
@@ -106,6 +108,11 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack,
     return UUID_RE.test(stripped) ? stripped : null;
   }, [rawId]);
 
+  const uploadScope = JSON.stringify([user?.id, inquiryUuid]);
+  const uploadScopeRef = useRef(uploadScope);
+  uploadScopeRef.current = uploadScope;
+  const uploadControllerRef = useRef(null);
+
   const [payload, setPayload] = useState(null);
   const [loading, setLoading] = useState(Boolean(inquiryUuid));
 
@@ -129,7 +136,11 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack,
     setToolsOpen(false);
     setEmojiOpen(false);
     pendingMessageIdRef.current = null;
-  }, [inquiryUuid]);
+    return () => {
+      uploadControllerRef.current?.abort();
+      uploadControllerRef.current = null;
+    };
+  }, [inquiryUuid, uploadScope]);
 
   useEffect(() => {
     if (!inquiryUuid) {
@@ -311,29 +322,44 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack,
     }
   };
 
-  const uploadGuestAttachment = async (file) => {
-    if (!file || !inquiryUuid) return;
+  const uploadGuestAttachment = async (file, { signal } = {}) => {
+    if (!file || !inquiryUuid || signal?.aborted || uploadControllerRef.current) return false;
+    const requestedScope = uploadScope;
+    const controller = new AbortController();
+    const abort = () => controller.abort();
+    signal?.addEventListener('abort', abort, { once: true });
+    uploadControllerRef.current = controller;
     setUploading(true);
     setSendError('');
     try {
-      const meta = await uploadGuestInquiryAttachment(inquiryUuid, file);
+      const meta = await uploadGuestInquiryAttachment(inquiryUuid, file, { signal: controller.signal });
+      if (uploadScopeRef.current !== requestedScope || controller.signal.aborted) return false;
+      if (!toStoredAttachment(meta)) throw new Error('guest_upload_not_confirmed');
       setPendingAttachment(meta);
+      return true;
     } catch {
-      setSendError(t('messages.attachUploadFailed'));
+      if (uploadScopeRef.current === requestedScope && !controller.signal.aborted) {
+        setSendError(t('messages.attachUploadFailed'));
+      }
+      return false;
     } finally {
-      setUploading(false);
+      signal?.removeEventListener('abort', abort);
+      if (uploadControllerRef.current === controller) {
+        uploadControllerRef.current = null;
+        setUploading(false);
+      }
     }
   };
 
   const handleImageChange = (event) => {
     const file = event.target.files?.[0];
     event.target.value = '';
-    uploadGuestAttachment(file);
+    void uploadGuestAttachment(file);
   };
 
-  const handleVoiceAttach = (blob) => {
-    const file = new File([blob], `voice-note-${Date.now()}.webm`, { type: 'video/webm' });
-    uploadGuestAttachment(file);
+  const handleVoiceAttach = (blob, _duration, { signal, mimeType = 'video/webm', extension = 'webm' } = {}) => {
+    const file = new File([blob], voiceNoteFileName(extension), { type: mimeType });
+    return uploadGuestAttachment(file, { signal });
   };
 
   // D-1653: composer quick actions insert text only; nothing sends until
@@ -890,6 +916,7 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack,
                   <Image size={18} aria-hidden />
                 </button>
                 <VoiceRecorder
+                  key={uploadScope}
                   disabled={sending || uploading}
                   onAttach={handleVoiceAttach}
                   onCancel={() => {}}
