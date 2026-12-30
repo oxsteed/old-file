@@ -11,7 +11,7 @@ import Footer                          from '../../components/Footer';
 
 export default function DisputeDetail() {
   const { disputeId }            = useParams();
-  const { t }                    = useTranslation();
+  const { t, i18n }              = useTranslation();
   const { user }                 = useAuth();
   const { socket }               = useSocket();
   const [dispute,   setDispute]  = useState(null);
@@ -572,14 +572,15 @@ export default function DisputeDetail() {
                           isMe
                             ? 'bg-solid-orange text-on-solid rounded-br-sm'
                             : msg.sender_role === 'admin'
-                            ? 'bg-purple-100 text-purple-900 rounded-bl-sm'
-                            : 'bg-gray-100 text-gray-800 rounded-bl-sm'
+                            ? 'bg-purple-100 text-purple-900 dark:bg-purple-950/40 dark:text-purple-100 rounded-bl-sm'
+                            : 'bg-surf-gray-100 text-fg-gray-strong dark:bg-surf-gray-800 dark:text-fg-gray rounded-bl-sm'
                         }`}>
                           {msg.message}
                         </div>
                         <p className="text-xs text-fg-gray-muted mt-1 px-1">
                           {new Date(msg.created_at).toLocaleTimeString(
-                            'en-US', { hour: '2-digit', minute: '2-digit' }
+                            i18n.language || undefined,
+                            { hour: '2-digit', minute: '2-digit' },
                           )}
                         </p>
                       </div>
@@ -593,7 +594,7 @@ export default function DisputeDetail() {
               {isOpen && !isBusinessReader && (
                 <form
                   onSubmit={handleSendMessage}
-                  className="border-t border-gray-100 p-3 flex gap-2"
+                  className="border-t border-line-gray-800 p-3 flex gap-2"
                 >
                   <input
                     type="text"
@@ -601,14 +602,15 @@ export default function DisputeDetail() {
                     onChange={e => { setMessage(e.target.value); setMessageSendError(null); }}
                     maxLength={1000}
                     placeholder={t('disputes.detail.typeMessage')}
-                    className="flex-1 px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-line-orange-400"
+                    className="flex-1 px-3 py-2 bg-surf-gray-900 border border-line-gray-700 rounded-xl text-sm text-fg-gray focus:outline-none focus:ring-2 focus:ring-line-orange-400"
                   />
                   <button
                     type="submit"
                     disabled={sending || !message.trim()}
                     className="p-2.5 bg-solid-orange text-on-solid rounded-xl hover:bg-solid-orange-hover disabled:opacity-85 transition"
+                    aria-label={t('messages.sendMessage')}
                   >
-                    <Send size={16} />
+                    <Send size={16} aria-hidden="true" />
                   </button>
                   {messageSendError && (
                     <div className="flex items-center gap-2 text-xs text-fg-red-muted" role="alert">

@@ -67,6 +67,8 @@
     <string name="back">رجوع</string>
     <string name="empty_conversations">لا محادثات بعد.</string>
     <string name="empty_messages">لا رسائل بعد. قل مرحبًا.</string>
+    <string name="loading_messages">جارٍ تحميل الرسائل…</string>
+    <string name="load_older_messages">تحميل رسائل أقدم</string>
     <string name="message_hint">رسالة</string>
     <string name="send">إرسال</string>
     <string name="waiting_to_send">محفوظ على الهاتف. في انتظار الاتصال.</string>

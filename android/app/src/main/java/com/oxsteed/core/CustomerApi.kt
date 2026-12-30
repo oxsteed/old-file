@@ -46,12 +46,17 @@ class CustomerApi(
             .mapObjects(DiscoverResult::fromJson)
     }
 
-    suspend fun conversations(): List<Conversation> =
-        get("/messages/conversations?limit=50").optJSONArray("conversations")
+    suspend fun conversations(limit: Int = 100): List<Conversation> =
+        get("/messages/conversations?limit=${limit.coerceIn(1, 100)}").optJSONArray("conversations")
             .mapObjects(Conversation::fromJson)
 
-    suspend fun messages(conversationId: String): List<ChatMessage> {
-        val body = request("GET", "/messages/conversations/$conversationId?limit=50&order=desc&mark_read=true", null)
+    suspend fun messages(conversationId: String, offset: Int = 0): List<ChatMessage> {
+        val safeOffset = offset.coerceAtLeast(0)
+        val body = request(
+            "GET",
+            "/messages/conversations/$conversationId?limit=50&order=desc&offset=$safeOffset&mark_read=true",
+            null,
+        )
         val array = try {
             JSONArray(body)
         } catch (_: Exception) {

@@ -46,6 +46,8 @@ import com.oxsteed.core.PendingMessageStore
 import com.oxsteed.core.PendingQueue
 import com.oxsteed.core.PendingState
 import com.oxsteed.core.isoDate
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.util.UUID
 
@@ -160,7 +162,38 @@ fun ConversationScreen(
     }
     var draft by remember { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
+    var hasMore by remember { mutableStateOf(true) }
+    var olderLoading by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
+
+    fun mergeMessages(prev: List<ChatMessage>?, fresh: List<ChatMessage>): List<ChatMessage> {
+        val byId = linkedMapOf<String, ChatMessage>()
+        for (message in fresh) byId[message.id] = message
+        for (message in prev.orEmpty()) if (!byId.containsKey(message.id)) byId[message.id] = message
+        return byId.values.sortedBy { it.createdAt.orEmpty() }
+    }
+
+    suspend fun refreshMessages() {
+        val fresh = api.messages(conversationId)
+        messages = mergeMessages(messages, fresh)
+        hasMore = fresh.size >= 50
+        failedOffline = null
+    }
+
+    suspend fun loadOlder() {
+        if (olderLoading || !hasMore) return
+        olderLoading = true
+        try {
+            val offset = messages?.size ?: 0
+            val page = api.messages(conversationId, offset)
+            if (page.size < 50) hasMore = false
+            val prev = messages.orEmpty()
+            val prepend = page.filter { older -> prev.none { it.id == older.id } }
+            messages = (prepend + prev).sortedBy { it.createdAt.orEmpty() }
+        } finally {
+            olderLoading = false
+        }
+    }
 
     fun persist(next: List<PendingMessage>) {
         val all = pendingStore.load(userId).filterNot { it.conversationId == conversationId } + next
@@ -204,8 +237,7 @@ fun ConversationScreen(
 
     LaunchedEffect(conversationId) {
         try {
-            messages = api.messages(conversationId)
-            failedOffline = null
+            refreshMessages()
         } catch (e: ApiException) {
             failedOffline = e.status == 0
         } catch (_: Exception) {
@@ -215,6 +247,14 @@ fun ConversationScreen(
         // so order is preserved and nothing is marked sent early.
         for (message in pending.filter { it.state == PendingState.WAITING }) {
             if (!attempt(message)) break
+        }
+        while (isActive) {
+            delay(15_000)
+            try {
+                refreshMessages()
+            } catch (_: Exception) {
+                // Best-effort polling while the thread is open.
+            }
         }
     }
 
@@ -242,8 +282,7 @@ fun ConversationScreen(
             IconButton(onClick = {
                 scope.launch {
                     try {
-                        messages = api.messages(conversationId)
-                        failedOffline = null
+                        refreshMessages()
                     } catch (e: ApiException) {
                         failedOffline = e.status == 0
                     } catch (_: Exception) {
@@ -261,8 +300,7 @@ fun ConversationScreen(
             current == null && pending.isEmpty() -> LoadFailed(failedOffline == true) {
                 scope.launch {
                     try {
-                        messages = api.messages(conversationId)
-                        failedOffline = null
+                        refreshMessages()
                     } catch (e: ApiException) {
                         failedOffline = e.status == 0
                     } catch (_: Exception) {
@@ -280,6 +318,23 @@ fun ConversationScreen(
                         modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
+                        if (hasMore) {
+                            item(key = "load-older") {
+                                TextButton(
+                                    enabled = !olderLoading,
+                                    onClick = { scope.launch { loadOlder() } },
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Text(
+                                        if (olderLoading) {
+                                            stringResource(R.string.loading_messages)
+                                        } else {
+                                            stringResource(R.string.load_older_messages)
+                                        },
+                                    )
+                                }
+                            }
+                        }
                         items(shown, key = { "msg-${it.id}" }) { message ->
                             val mine = message.senderId != null &&
                                 message.senderId == userId.toString()
