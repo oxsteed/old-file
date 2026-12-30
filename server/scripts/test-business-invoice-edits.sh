@@ -9,4 +9,4 @@ unset PGHOST PGHOSTADDR PGPORT PGUSER PGDATABASE PGOPTIONS PGSERVICE PGSERVICEFI
 initdb --no-sync -E UTF8 --locale=C -D "$dir/data" -A trust -U synthetic >/dev/null
 pg_ctl -D "$dir/data" -o "-k $dir -c listen_addresses='' -c shared_buffers=16MB -c jit=off" -l "$dir/log" -w start >/dev/null
 createdb -h "$dir" -U synthetic invoice_edit_test
-NODE_ENV=test INVOICE_EDIT_TEST_SOCKET="$dir" node_modules/.bin/jest --runInBand --runTestsByPath __tests__/businessInvoiceEdits.db.test.js "$@"
+OXSTEED_KEK='' OXSTEED_DEK_KEYRING='' ENCRYPTION_KEY='aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' NODE_ENV=test INVOICE_EDIT_TEST_SOCKET="$dir" node_modules/.bin/jest --runInBand --runTestsByPath __tests__/businessInvoiceEdits.db.test.js "$@"

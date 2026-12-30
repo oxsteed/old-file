@@ -9,18 +9,18 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1794,
-   "columns": 21559,
+   "tables": 1795,
+   "columns": 21579,
    "jsonbColumns": 554,
    "byClass": {
-    "O1": 15509,
+    "O1": 15528,
     "S1": 342,
     "S3": 4512,
-    "S2": 1196
+    "S2": 1197
    },
    "byProtection": {
-    "plaintext-justified": 15509,
-    "encrypted": 149,
+    "plaintext-justified": 15528,
+    "encrypted": 150,
     "plaintext-debt": 5613,
     "hashed": 280,
     "never-stored": 8
@@ -18080,6 +18080,78 @@
     "Workflow status/enum needed for state machines and filtering; not user content."
    ]
   },
+  "public.business_invoice_payment_proof_uses": {
+   "amount_minor": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "business_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "checker_user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "confirmed_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "currency_code": [
+    "O1",
+    "plaintext-justified",
+    "Currency/locale/country code needed for formatting and jurisdiction rules."
+   ],
+   "currency_minor_units": [
+    "O1",
+    "plaintext-justified",
+    "Currency/locale/country code needed for formatting and jurisdiction rules."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "invoice_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "maker_user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "previous_paid_minor": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "proof_binding_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "proof_ref_encrypted": [
+    "S2",
+    "encrypted",
+    "v2 payout DEK envelope; bound to ledger ID, business and invoice; retained decrypt key required"
+   ],
+   "review_version": [
+    "O1",
+    "plaintext-justified",
+    "Invoice row-version marker, compared only for concurrency; grants no authorization"
+   ],
+   "total_minor": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ]
+  },
   "public.business_invoices": {
    "amount_paid": [
     "O1",
@@ -18180,10 +18252,35 @@
     "plaintext-justified",
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
    ],
+   "payment_proof_amount_minor": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
    "payment_proof_attachment": [
     "S3",
     "plaintext-debt",
     "phase2-personal: unproven text column; encrypt or record a proven O1 justification in overrides"
+   ],
+   "payment_proof_binding_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "payment_proof_currency_code": [
+    "O1",
+    "plaintext-justified",
+    "Currency/locale/country code needed for formatting and jurisdiction rules."
+   ],
+   "payment_proof_currency_minor_units": [
+    "O1",
+    "plaintext-justified",
+    "Currency/locale/country code needed for formatting and jurisdiction rules."
+   ],
+   "payment_proof_previous_paid_minor": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
    ],
    "payment_proof_reference": [
     "S3",
@@ -18199,6 +18296,11 @@
     "S3",
     "plaintext-debt",
     "phase2-personal: default-deny classification; encrypt or justify in overrides"
+   ],
+   "payment_proof_total_minor": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
    ],
    "payment_reminder_milestones": [
     "S3",

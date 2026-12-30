@@ -2,6 +2,10 @@
 
 // Explicit opt-in to the shared disposable synthetic database; never load .env.
 jest.unmock('pg');
+// This suite exercises real PostgreSQL: the proof-use INSERT and invoice UPDATE
+// must be committed in the SAME backend transaction, not the global Jest
+// pool.query shim used by unit tests.
+jest.unmock('../utils/transaction');
 const databaseUrl = process.env.STATEMENT_TEST_DATABASE_URL;
 const permitted = (() => {
   try { const u = new URL(databaseUrl); return ['postgres:', 'postgresql:'].includes(u.protocol)
@@ -63,34 +67,59 @@ dbDescribe('source capture and integrated settlement builders on PostgreSQL (694
     const { rows: [source] } = await pool.query('SELECT total::text, amount_paid::text FROM business_invoices WHERE id=$1', [invoiceId]);
     expect(source).toMatchObject({ total: '100.00', amount_paid: '0.00' });
   });
-  test('existing invoice writer captures partial/multiple payments and source correction', async () => {
+  test('reviewed invoice writer captures partial/multiple payments and refuses ambiguous corrections', async () => {
     const initial = await getDocument('business');
     expect(initial.receivables).toMatchObject({ invoicedCents: 10000, collectedOrAdjustedCents: 0, closingOutstandingCents: 10000 });
-    for (const amount of [30, 40, 60, 100]) {
-      const proofRef = `WIRE-${amount}-${suiteTag}`;
+    const reviewVersion = async () => (await pool.query("SELECT id::text || '.' || xmin::text AS version FROM business_invoices WHERE id=$1",[invoiceId])).rows[0].version;
+    for (const amount of [30, 40, 30]) {
+      const proofRef = `WIRE-${amount}-${crypto.randomBytes(4).toString('hex')}-${suiteTag}`;
       const resProof = { status: jest.fn().mockReturnThis(), json: jest.fn() };
       await invoicesController.submitBusinessInvoicePaymentProof({
         user: { id: owner },
         params: { id: String(business), invoiceId: String(invoiceId) },
-        body: { paymentProofReference: proofRef },
+        body: { expectedPaymentVersion: await reviewVersion(), amount, paymentProofReference: proofRef },
       }, resProof);
       expect(resProof.status).not.toHaveBeenCalled();
       const res = { status: jest.fn().mockReturnThis(), json: jest.fn() };
       await invoicesController.markInvoicePaid({
         user: { id: confirmer },
         params: { id: String(business), invoiceId: String(invoiceId) },
-        body: { amount, paymentProofReference: proofRef },
+        body: { expectedPaymentVersion: await reviewVersion(), amount, paymentProofReference: proofRef },
       }, res);
       expect(res.status).not.toHaveBeenCalled();
       expect(res.json.mock.calls[0][0].invoice).toBeDefined();
     }
+    const correction = { status: jest.fn().mockReturnThis(), json: jest.fn() };
+    await invoicesController.markInvoicePaid({ user:{id:confirmer},params:{id:String(business),invoiceId:String(invoiceId)},
+      body:{expectedPaymentVersion:await reviewVersion(),amount:60}}, correction);
+    expect(correction.status).toHaveBeenCalledWith(409);
     const doc = await getDocument('business');
     expect(doc.receivables).toMatchObject({ invoicedCents: 10000, collectedOrAdjustedCents: 10000, closingOutstandingCents: 0 });
-    expect(doc.receivables.movements.map(m => m.collectedOrAdjustedCents)).toEqual([0, 3000, 4000, -1000, 4000]);
+    expect(doc.receivables.movements.map(m => m.collectedOrAdjustedCents)).toEqual([0, 3000, 4000, 3000]);
+    const { rows: proofUses } = await pool.query(
+      `SELECT previous_paid_minor::text AS prior, amount_minor::text AS amount,
+              proof_ref_encrypted LIKE 'v2.%' AS encrypted,
+              maker_user_id <> checker_user_id AS distinct_approvers
+         FROM business_invoice_payment_proof_uses
+        WHERE invoice_id=$1 AND business_id=$2 ORDER BY previous_paid_minor`, [invoiceId, business]);
+    expect(proofUses).toEqual([
+      { prior: '0', amount: '3000', encrypted: true, distinct_approvers: true },
+      { prior: '3000', amount: '4000', encrypted: true, distinct_approvers: true },
+      { prior: '7000', amount: '3000', encrypted: true, distinct_approvers: true },
+    ]);
     expect(documentToCsv(doc, copy.en)).toContain('"\'=1+1"');
     expect(normalizeSettlementDocument(doc).summary.find(s => s.labelKey === 'collectedAdjusted').minor).toBe(10000);
     const pdf = await renderSettlementStatementPdf(doc);
     expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
+  });
+  test('a separate authoritative correction observation still appears in statement history', async () => {
+    // Synthetic source correction only; no new production correction route.
+    await pool.query("UPDATE business_invoices SET amount_paid=60,status='partial' WHERE id=$1",[invoiceId]);
+    const corrected = await getDocument('business');
+    expect(corrected.receivables).toMatchObject({collectedOrAdjustedCents:6000,closingOutstandingCents:4000});
+    expect(corrected.receivables.movements.map(m=>m.collectedOrAdjustedCents)).toContain(-4000);
+    await pool.query("UPDATE business_invoices SET amount_paid=100,status='paid' WHERE id=$1",[invoiceId]);
+    expect((await getDocument('business')).receivables.closingOutstandingCents).toBe(0);
   });
   test('capture is atomic with source transaction rollback', async () => {
     const client = await pool.connect();

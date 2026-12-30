@@ -9,7 +9,7 @@ export default function BusinessInvoiceDialogs({
   modal, canOpen, canWriteInvoice, loadingBiz, saving, invoiceFormDirty,
   form, selected, formErr, businessCurrency, closeModal, openInvoiceEdit,
   fc, updateLineItem, removeLineItem, addLineItem, calcTotals,
-  handleSaveInvoice, handleMarkInvoicePaid,
+  handleSaveInvoice,
 }) {
   const { t } = useTranslation();
   return <>
@@ -81,23 +81,6 @@ export default function BusinessInvoiceDialogs({
           </BusinessWorkspaceDialog>
         )}
 
-        {/* ── Modal: Mark Invoice Paid ──────────────────────────────── */}
-        {modal === 'pay-inv' && selected && canOpen && (
-          <BusinessWorkspaceDialog title={t('businessHub.modalMarkInvoicePaid')} onClose={closeModal} dirty={invoiceFormDirty} busy={saving || loadingBiz}>
-              <p style={{ fontSize: '0.88rem', color: 'var(--muted-text)', marginBottom: '1rem' }}>
-                {t('businessHub.invoiceTotalLabel', { num: selected.invoice_number, total: hubMajor(selected.total, selected.currency_code, t, selected.currencyMinorUnits) })}
-              </p>
-              <p className="text-sm text-fg-gray-muted mb-3">{t('businessHub.invoiceMarkPaidMakerCheckerNote')}</p>
-              <div className="bh-field"><label htmlFor="bh-invoice-proof">{t('businessHub.fieldPaymentProofReference')}</label><input id="bh-invoice-proof" name="paymentProofReference" value={form.paymentProofReference || ''} onChange={fc} required placeholder={t('businessHub.placeholderPaymentProof')} /></div>
-              <div className="bh-field"><label htmlFor="bh-invoice-attachment">{t('businessHub.fieldPaymentProofAttachment')}</label><input id="bh-invoice-attachment" name="paymentProofAttachment" value={form.paymentProofAttachment || ''} onChange={fc} placeholder={t('businessHub.placeholderPaymentProofAttachment')} /></div>
-              <div className="bh-field"><label htmlFor="bh-invoice-amount">{t('businessHub.fieldAmountReceived')}</label><input type="number" id="bh-invoice-amount" name="amount" value={form.amount || ''} onChange={fc} min="0" step="0.01" /></div>
-              {formErr && <p role="alert" className="bh-invpay-error">{formErr}</p>}
-              <div className="bh-modal-actions">
-                <button type="button" className="bh-btn" data-workspace-dialog-cancel disabled={saving || loadingBiz} data-track="ui.83b215c0c9.18">{t('businessHub.btnCancel')}</button>
-                <button className="bh-btn primary" onClick={handleMarkInvoicePaid} disabled={saving || !canWriteInvoice} data-track="ui.83b215c0c9.19">{saving ? t('businessHub.btnSaving') : t('businessHub.btnMarkPaid')}</button>
-              </div>
-          </BusinessWorkspaceDialog>
-        )}
 
   </>;
 }

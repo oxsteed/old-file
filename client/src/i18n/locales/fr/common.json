@@ -1,4 +1,17 @@
 {
+  "businessHub": {
+    "paymentReview": "Vérifier le paiement",
+    "paymentSubmit": "Envoyer le justificatif",
+    "paymentConfirm": "Confirmer le paiement",
+    "paymentProofSubmitted": "Justificatif envoyé. Un autre membre de l’équipe peut maintenant le vérifier.",
+    "paymentProofLabel": "Justificatif de paiement",
+    "paymentBalance": "Déjà payé {{paid}} · Reste à payer {{remaining}}",
+    "paymentReceived": "Montant reçu ({{currency}})",
+    "paymentInvalidAmount": "Saisissez un montant supérieur à zéro et inférieur ou égal à {{remaining}}.",
+    "paymentPartial": "Paiement partiel enregistré.",
+    "paymentReviewRefresh": "Rechargez la facture pour vérifier le dernier état du paiement avant de réessayer.",
+    "invoiceMarkPaidMakerCheckerNote": "Envoyez le justificatif pour qu’un autre membre de l’équipe financière vérifie et confirme le paiement."
+  },
   "pricingPage": {
     "title": "Prix",
     "heading": "Des prix simples. Aucun frais caché.",
