@@ -2314,7 +2314,7 @@ export default function ConversationThread({
             placeholder={inbox && otherName ? t('msgShell.inbox.compose', { name: otherName }) : role === 'helper' ? t('messages.typeReply') : t('messages.typeAMessage')}
             disabled={composerDisabled}
             uploadAttachment={isBusinessConversation
-              ? (id, file) => uploadBusinessMessageAttachment(workspaceBusinessId, id, file)
+              ? (id, file, options) => uploadBusinessMessageAttachment(workspaceBusinessId, id, file, options)
               : undefined}
           />
         </>

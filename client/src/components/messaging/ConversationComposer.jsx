@@ -178,6 +178,10 @@ const ConversationComposer = forwardRef(function ConversationComposer({
     setScheduledError(false);
     closePopovers();
     loadScheduled();
+    return () => {
+      for (const controller of uploadAbortRef.current) controller.abort();
+      uploadAbortRef.current.clear();
+    };
   }, [conversationId, loadScheduled, closePopovers]);
 
   const autoResize = (el) => {
@@ -388,28 +392,33 @@ const ConversationComposer = forwardRef(function ConversationComposer({
     }
   };
 
-  const handleVoiceAttach = async (blob, durationSeconds) => {
-    const file = new File([blob], voiceNoteFileName(), { type: 'video/webm' });
-    if (!conversationId) {
-      toast.error(t('messages.attachNeedsConversation'));
-      return;
-    }
+  const handleVoiceAttach = async (blob, durationSeconds, { signal, mimeType = 'video/webm', extension = 'webm' } = {}) => {
+    const file = new File([blob], voiceNoteFileName(extension), { type: mimeType });
+    if (!conversationId || signal?.aborted) return false;
     const uploadConversationId = conversationId;
+    const controller = new AbortController();
+    const abort = () => controller.abort();
+    signal?.addEventListener('abort', abort, { once: true });
+    uploadAbortRef.current.add(controller);
     setUploadingCount((count) => count + 1);
     try {
-      const meta = await uploadAttachment(conversationId, file);
-      const stored = toStoredAttachment(meta) || meta;
-      if (stored && conversationIdRef.current === uploadConversationId) {
-        setPendingAttachments((prev) => [
-          ...prev,
-          { ...stored, durationSeconds, filename: stored.filename || 'voice-note.webm' },
-        ]);
-      }
+      const meta = await uploadAttachment(uploadConversationId, file, { signal: controller.signal });
+      const stored = toStoredAttachment(meta);
+      if (conversationIdRef.current !== uploadConversationId || controller.signal.aborted) return false;
+      if (!stored) throw new Error('voice_upload_not_confirmed');
+      setPendingAttachments((prev) => [
+        ...prev,
+        { ...stored, durationSeconds, filename: stored.filename || `voice-note.${extension}` },
+      ]);
+      return true;
     } catch {
-      if (conversationIdRef.current === uploadConversationId) {
+      if (conversationIdRef.current === uploadConversationId && !controller.signal.aborted) {
         toast.error(t('messages.attachUploadFailed'));
       }
+      return false;
     } finally {
+      signal?.removeEventListener('abort', abort);
+      uploadAbortRef.current.delete(controller);
       setUploadingCount((count) => Math.max(0, count - 1));
     }
   };
@@ -845,7 +854,7 @@ const ConversationComposer = forwardRef(function ConversationComposer({
         </button>}
         {(inbox || plusOpen) && (
         <span className="msg-composer-extra-tools">
-          <VoiceRecorder disabled={disabled || uploading || !conversationId} onAttach={handleVoiceAttach} />
+          <VoiceRecorder key={conversationId} disabled={disabled || sending || uploading || !conversationId} onAttach={handleVoiceAttach} />
           <button
             type="button"
             onClick={() => setPopover(popover === 'emoji' ? null : 'emoji')}
@@ -938,11 +947,11 @@ const ConversationComposer = forwardRef(function ConversationComposer({
           <span className="msg-draft-saved">{t('msgComposer.draftSaved')}</span>
         )}
         {footer.characterHint.kind === 'remaining' ? (
-          <span className={remaining < 0 ? 'over' : ''}>
+          <span className={`msg-composer-char-hint${remaining < 0 ? ' over' : ''}`}>
             {t('messages.characterCount', { count: remaining })}
           </span>
         ) : (
-          <span className={inbox ? 'msg-a11y-sr-only' : undefined}>{t('messages.characterMax', { max: footer.characterHint.max.toLocaleString() })}</span>
+          <span className={inbox ? 'msg-a11y-sr-only' : 'msg-composer-char-hint'}>{t('messages.characterMax', { max: footer.characterHint.max.toLocaleString() })}</span>
         )}
       </div>
 

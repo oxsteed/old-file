@@ -2248,6 +2248,8 @@ const textMsg = buildSlotRequestMessage({
       ) : null}
       <div className={isDockMode ? 'chat-panel__composer chat-panel__composer--dock messages-composer-host' : 'chat-panel__composer'}>
       <MessageComposer
+        key={JSON.stringify([user?.id || 'guest', helperId, businessId, session.destination])}
+        voiceEnabled={!isDockMode || dockOpen}
         status={composerStatus}
         onSend={handleSend}
         compact={!!(isGuest && isProviderChatDestination(session.destination)) && !roomy}
