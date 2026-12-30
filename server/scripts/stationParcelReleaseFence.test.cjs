@@ -10,13 +10,13 @@ const ops=['stationConfirm','cashbackConfigWrite','parcelQuote','parcelCreate','
 test('only exact canonical root control contract; malformed, missing/duplicate/unknown values denied',()=>{
  assert.deepEqual(decodeState(bytes()),{state:'open',generation});
  assert.deepEqual(decodeState(bytes('closed',next)),{state:'closed',generation:next});
- for(const x of [null,Buffer.alloc(0),Buffer.from('{}'),Buffer.from('{"generation":"'+generation+'","state":"closed","state":"open","version":1}\n'),Buffer.from(JSON.stringify({state:'open',generation,version:1})+'\n'),bytes('paused'),bytes('open','guess'),Buffer.from(bytes().toString().trim())]) assert.throws(()=>decodeState(x));
+ for(const x of [null,Buffer.alloc(0),Buffer.from('{}'),Buffer.from('{"generation":"'+generation+'","state":"closed","state":"open","version":1}\n'),Buffer.from(JSON.stringify({state:'open',generation,version:1})+'\n'),bytes('paused'),bytes('open','guess'),bytes('open',[generation]),Buffer.from(bytes().toString().trim())]) assert.throws(()=>decodeState(x));
 });
 test('all five actual service operations deny before invocation while closed or invalid; unrelated operations remain untouched',async()=>{
  let state={state:'closed',generation:next},calls=0;
  const fence=createFence({readState:()=>{if(!state)throw Error('no control');return state;}});
  const guarded=ops.map(name=>fence.wrap(name,()=>++calls));
- for(const mode of [state,null]){
+ for(const mode of [state,null,{state:'open',generation:[generation]}]){
   state=mode;
   for(const fn of guarded)await assert.rejects(fn(),e=>e.status===503&&e.code==='station_parcel_release_fenced');
   assert.equal(calls,0);assert.equal(fence.status().activeTotal,0);

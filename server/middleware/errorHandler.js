@@ -108,7 +108,17 @@ const errorHandler = (err, req, res, next) => {
 
   // Sanitize message for production (don't leak database errors, etc.)
   // The db_pool_saturated message above is already generic and safe.
-  if (status >= 500 && !IS_DEV && code !== 'db_pool_saturated'
+  // A trusted, scoped rollout refusal is intentionally user-visible, not
+  // a generic internal failure. Require the exact AppError authority and
+  // render a constant message, never arbitrary error text or an auto-retry.
+  const stationParcelReleaseFenced = err instanceof AppError &&
+    err.status === 503 && err.code === 'station_parcel_release_fenced' &&
+    status === 503 && code === 'station_parcel_release_fenced';
+  if (stationParcelReleaseFenced) {
+    message = 'This Station or parcel operation is temporarily unavailable during an update.';
+    fields = {};
+    if (typeof res.set === 'function') res.set('Cache-Control', 'no-store');
+  } else if (status >= 500 && !IS_DEV && code !== 'db_pool_saturated'
     && code !== 'db_statement_timeout' && code !== 'db_lock_timeout') {
     message = 'Internal server error';
   }

@@ -18,7 +18,10 @@ const DEFINITIONS = Object.freeze({
   businessInvoiceManual: Object.freeze({
     operations: Object.freeze(['submitProof','confirmPayment']),
     controlFilename: 'business-invoice-manual-release-fence.json',
-    deny: (_req,res) => res.status(503).json({error:'Manual business invoice payment review is temporarily unavailable during an update. Reload before retrying.',code:'business_invoice_manual_release_fenced'}),
+    deny: (_req,res) => {
+      if(typeof res.set==='function')res.set('Cache-Control','no-store');
+      return res.status(503).json({error:'Manual business invoice payment review is temporarily unavailable during an update. Reload before retrying.',code:'business_invoice_manual_release_fenced'});
+    },
   }),
 });
 function definition(scope){if(!Object.hasOwn(DEFINITIONS,scope))throw TypeError('unknown fenced scope');return DEFINITIONS[scope];}
@@ -29,7 +32,7 @@ function decodeState(bytes) {
   const value = JSON.parse(raw);
   if (!value || Object.getPrototypeOf(value) !== Object.prototype ||
       Object.keys(value).sort().join(',') !== 'generation,state,version' ||
-      value.version !== 1 || !H.test(value.generation) ||
+      value.version !== 1 || typeof value.generation !== 'string' || !H.test(value.generation) ||
       !['open','closed'].includes(value.state)) throw Error('invalid fence');
   // Reject duplicate keys, alternate encodings and ambiguous controls.
   if (raw !== JSON.stringify({generation:value.generation,state:value.state,version:1})+'\n') throw Error('invalid fence');
@@ -45,7 +48,7 @@ function readControl(scope) {
   const fd = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK);
   try {
     const st = fs.fstatSync(fd);
-    if (!st.isFile() || st.uid !== 0 || (st.mode & 0o022) || st.size <= 0 || st.size > 256) throw Error('invalid fence file');
+    if (!st.isFile() || st.uid !== 0 || st.nlink !== 1 || (st.mode & 0o022) || st.size <= 0 || st.size > 256) throw Error('invalid fence file');
     // Read the exact opened inode, not a second path lookup.
     const buffer = Buffer.alloc(257);
     const count = fs.readSync(fd, buffer, 0, buffer.length, 0);
@@ -60,7 +63,7 @@ function createFence(scope,{readState}) {
   const current=()=>{try {
     const x=readState();
     if (!x || !['open','closed','local-not-enforced'].includes(x.state) ||
-      (x.state==='local-not-enforced'?x.generation!==null:!H.test(x.generation))) throw Error('invalid fence');
+      (x.state==='local-not-enforced'?x.generation!==null:(typeof x.generation!=='string'||!H.test(x.generation)))) throw Error('invalid fence');
     return x;
   } catch { return {state:'invalid',generation:null}; }};
   function wrap(name, fn) {

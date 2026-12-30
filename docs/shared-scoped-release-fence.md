@@ -50,3 +50,27 @@ Proof: independent prior six Station/parcel and three invoice synthetic
 tests plus two shared scope/early-diagnostic tests. Actual deployment
 requires protected CI and source/role/mount preflight. No live testing,
 provider call, or production change by author.
+
+## Independent successor review
+
+The canonical generation is a primitive lowercase 64-hex string (not a
+coercible array), and a valid control is a root-owned regular single-link
+file with no writable group/world mode, read through a bounded opened inode.
+Missing, symlink, FIFO, malformed or mismatched controls deny the scoped
+operation only. Actual metadata volume must remain read-only; mode checks
+alone do not prove effective host mount permissions. The production error
+handler returns a fixed safe maintenance 503 plus no-store for the exact
+trusted Station/parcel AppError. Arbitrary same-code errors still use
+generic sanitization. Invoice 503 also carries no-store. Neither returns a
+Retry-After instruction; no money mutation is retried automatically.
+
+Fresh local 13/13 pure/source/real local HTTP tests include simulated fixed
+file ownership/ACL/TOCTOU read failure boundaries and actual production
+errorHandler source in an isolated VM. The hosted mounted fixture uses
+actual Express router definitions (Station/parcel/business), actual
+production errorHandler and originLock, synthetic service operations and
+auth dependencies only; tests case/trailing aliases, all seven intended
+503/admission paths, locality of both diagnostic endpoints before the
+origin lock, and unrelated live reads. Local Express require stalled on
+the Mac's cloud-backed dependency checkout; no new install or production
+call. Hosted test is explicitly mandatory, not claimed passed locally.

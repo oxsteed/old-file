@@ -2,7 +2,7 @@
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const {createFence,decodeState,localOnly}=require('../services/businessInvoiceManualReleaseFence');
 const G='a'.repeat(64),H='b'.repeat(64),state=(generation=G,kind='open')=>({generation,state:kind});
-function response(){return {statusCode:200,status(n){this.statusCode=n;return this;},json(value){this.value=value;return this;}};}
+function response(){return {statusCode:200,headers:{},set(k,v){this.headers[k]=v;return this;},status(n){this.statusCode=n;return this;},json(value){this.value=value;return this;}};}
 test('closed gate denies both exact manual handlers; old in-flight counter survives disconnect and finally drains',async()=>{
  let control=state(),finish,called=0;
  const gate=createFence({readState:()=>control});
@@ -11,7 +11,7 @@ test('closed gate denies both exact manual handlers; old in-flight counter survi
  const res=response(),ongoing=first({destroyed:false},res);
  assert.deepEqual(gate.status().active,{submitProof:1,confirmPayment:0});
  control=state(H,'closed');
- const denied=response();assert.equal(await pay({},denied),denied);assert.equal(denied.statusCode,503);assert.equal(denied.value.code,'business_invoice_manual_release_fenced');
+ const denied=response();assert.equal(await pay({},denied),denied);assert.equal(denied.statusCode,503);assert.equal(denied.value.code,'business_invoice_manual_release_fenced');assert.equal(denied.headers['Cache-Control'],'no-store');
  const deniedProof=response();await first({},deniedProof);assert.equal(deniedProof.statusCode,503);
  assert.equal(called,1);assert.equal(gate.status().activeTotal,1);
  finish();assert.equal(await ongoing,'committed');assert.equal(gate.status().activeTotal,0);
