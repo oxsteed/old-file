@@ -6,11 +6,12 @@
 # production data, or baseline activation.
 set -euo pipefail
 umask 077
-[[ ( $# -eq 4 || ( $# -eq 5 && ( "$5" == --include-static-catalog || "$5" == --include-static-graph ) ) ) && "$1" == --capture-reference-only ]]
-include_static=0; include_graph=0
+[[ ( $# -eq 4 || ( $# -eq 5 && ( "$5" == --include-static-catalog || "$5" == --include-static-graph || "$5" == --include-sensitive-metadata ) ) ) && "$1" == --capture-reference-only ]]
+include_static=0; include_graph=0; include_sensitive=0
 if [[ $# -eq 5 ]];then
  [[ "$5" != --include-static-catalog ]] || include_static=1
  [[ "$5" != --include-static-graph ]] || include_graph=1
+ [[ "$5" != --include-sensitive-metadata ]] || include_sensitive=1
 fi
 [[ "$(uname -s)" == Linux && "$EUID" -ne 0 ]]
 [[ "${PRACTICE_NATIVE_DISPOSABLE:-}" == true &&
@@ -54,10 +55,12 @@ cd "$repo"
 meta="$out-seed-state"
 static="$out-static-catalog"
 graph="$out-static-graph"
+sensitive="$out-sensitive-metadata"
 [[ ! -e "$meta" && ! -L "$meta" ]]
 mkdir -m 700 "$out" "$meta"
 if [[ "$include_static" == 1 ]];then [[ ! -e "$static" && ! -L "$static" ]];mkdir -m 700 "$static";fi
 if [[ "$include_graph" == 1 ]];then [[ ! -e "$graph" && ! -L "$graph" ]];mkdir -m 700 "$graph";fi
+if [[ "$include_sensitive" == 1 ]];then [[ ! -e "$sensitive" && ! -L "$sensitive" ]];mkdir -m 700 "$sensitive";fi
 complete=0
 cleanup(){
   code=$?
@@ -70,6 +73,7 @@ cleanup(){
     rm -rf -- "$out" "$meta"
     if [[ "$include_static" == 1 ]];then rm -rf -- "$static";fi
     if [[ "$include_graph" == 1 ]];then rm -rf -- "$graph";fi
+    if [[ "$include_sensitive" == 1 ]];then rm -rf -- "$sensitive";fi
   fi
   exit "$code"
 }
@@ -126,6 +130,14 @@ if [[ "$include_graph" == 1 ]]; then
  "$node_bin" scripts/migration-baseline-static-graph.cjs --export-sql | psql_fixture > "$graph/graph-catalog.sql"
  "$node_bin" scripts/migration-baseline-static-graph.cjs --reference-projection-sql | psql_fixture -v fixture_start="$fixture_start" -v fixture_end="$fixture_end" > "$graph/projection.json"
  "$node_bin" scripts/migration-baseline-static-graph.cjs --verify-export "$graph" "$out/reference-evidence.json"
+fi
+if [[ "$include_sensitive" == 1 ]]; then
+ # No raw system identities/password values, runbook/audit values, or
+ # operational source rows in stdout or artifacts. Queries return metadata.
+ if ! "$node_bin" scripts/migration-baseline-system-seeds.cjs --metadata-sql | psql_fixture -v fixture_start="$fixture_start" -v fixture_end="$fixture_end" > "$sensitive/system-reference.json" 2>"$rootdir/system-metadata.log";then echo 'reserved system metadata query failed' >&2;exit 1;fi
+ if ! psql_fixture -v fixture_start="$fixture_start" -v fixture_end="$fixture_end" -f scripts/migration-baseline-operational-reference-seeds.sql > "$sensitive/operational-reference.json" 2>"$rootdir/operational-metadata.log";then echo 'operational source metadata query failed' >&2;exit 1;fi
+ python3 scripts/migration-baseline-catalog-history.py --repo "$repo" --reference-projection-sql | psql_fixture -v fixture_start="$fixture_start" -v fixture_end="$fixture_end" > "$sensitive/catalog-history.json"
+ "$node_bin" scripts/migration-baseline-sensitive-reference.cjs --verify "$sensitive"
 fi
 complete=1
 printf 'Synthetic reference captured; baseline NOT activated or operationally approved.\n'

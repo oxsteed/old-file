@@ -87,11 +87,11 @@ function projection(raw){
  for(let i=0;i<expected.length;i++){const r=rows[i],t=expected[i];assert.equal(r.table,t.table);assert.equal(r.rows,t.expectedRows);assert.equal(r.graphAndClockBoundVerified,true,'graph/time bound unresolved: '+t.table);assert.match(r.sha256,/^[0-9a-f]{64}$/);}
  return rows;
 }
-function validateSeedSql(sql){
+function validateSeedSql(sql,onLiteral=()=>{}){
  const tables=spec().tables;let i=0;
  for(const t of tables){const prefix='INSERT INTO public.'+ident(t.table)+' ('+t.columns.map(ident).join(',')+') VALUES (';
   for(let row=0;row<Number(t.expectedRows);row++){assert(sql.startsWith(prefix,i),'static graph SQL table/order');i+=prefix.length;
-   for(let col=0;col<t.columns.length;col++){const c=t.columns[col];let isNull=false;
+   for(let col=0;col<t.columns.length;col++){const c=t.columns[col];let isNull=false;const start=i;
     if(sql.startsWith('NULL',i)){i+=4;isNull=true;}
     else if(t.optionalGeneratedTimestamps.includes(c)&&sql.startsWith('pg_catalog.now()',i))i+='pg_catalog.now()'.length;
     else {
@@ -102,6 +102,7 @@ function validateSeedSql(sql){
      assert(closed);
     }
     if(t.mustBeNull.includes(c))assert(isNull);
+    onLiteral(t.table,c,sql.slice(start,i));
     const sep=col+1===t.columns.length?');\n':',';assert(sql.startsWith(sep,i),'static graph SQL delimiter');i+=sep.length;
    }
   }
@@ -115,7 +116,11 @@ function verifyExport(dir,referenceEvidence){
  assert.equal(ref.catalogAclSha256,'92193d3f7a8dd5125e81560c719aaecad705eb65f5330bbc799f8b19263edd91');assert.equal(ref.baselineActivationAuthorized,false);
  assert.deepEqual(fs.readdirSync(dir).sort(),['graph-catalog.sql','projection.json']);
  const sql=fs.readFileSync(path.join(dir,'graph-catalog.sql'),'utf8');validateSeedSql(sql);
- assert(!/(?:sk_live_[A-Za-z0-9]+|AKIA[A-Z0-9]{16}|-----BEGIN [A-Z ]*PRIVATE KEY|https?:\/\/[^\s/:]+:[^\s/@]+@|[A-Za-z0-9_.+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})/i.test(sql),'credential/contact-shaped content blocked');assert(!/^\\/m.test(sql));
+ const blocked=new Map();
+ const patterns={credential:/(?:sk_live_[A-Za-z0-9]+|AKIA[A-Z0-9]{16}|-----BEGIN [A-Z ]*PRIVATE KEY|https?:\/\/[^\s/:]+:[^\s/@]+@)/i,contact:/[A-Za-z0-9_.+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/i};
+ validateSeedSql(sql,(table,column,literal)=>{for(const [kind,pattern] of Object.entries(patterns))if(pattern.test(literal)){const key=table+'.'+column+':'+kind;blocked.set(key,(blocked.get(key)||0)+1);}});
+ if(blocked.size)console.error(JSON.stringify({blockedStaticGraphColumnCounts:Object.fromEntries(blocked)}));
+ assert.equal(blocked.size,0,'credential/contact-shaped content blocked');assert(!/^\\/m.test(sql));
  const p=projection(fs.readFileSync(path.join(dir,'projection.json')));
  const r={kind:'approved-static-synthetic-catalog-graph-export',tableCount:10,rowCount:1330,sourceCommit:spec().sourceCommit,specSha256:SPEC,referenceEvidenceSha256:hash(receiptRaw),sqlSha256:hash(sql),projectionSha256:hash(JSON.stringify(p)),baselineActivationAuthorized:false,seedReviewComplete:false};
  fs.writeFileSync(path.join(dir,'graph-catalog-export-evidence.json'),JSON.stringify(r)+'\n',{flag:'wx',mode:0o600});return r;
