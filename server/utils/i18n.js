@@ -3893,6 +3893,34 @@ const T = {
       ar: 'مرحبًا %{recipientName}،\n\nتم تغيير وقت أحد المواعيد. يرجى مراجعة التفاصيل المحدثة في لوحة تحكم OxSteed.',
     },
   },
+  reschedule_proposed: {
+    title: {
+      en: 'Appointment time change proposed', fr: 'Modification de rendez-vous proposée',
+      es: 'Cambio de hora de cita propuesto', ht: 'Chanjman lè randevou pwopoze',
+      ar: 'تم اقتراح تغيير وقت الموعد',
+    },
+    body: {
+      en: 'A new time has been proposed. Your original appointment at %{when} still stands until accepted.',
+      fr: 'Un nouvel horaire est proposé. Votre rendez-vous initial à %{when} reste valable jusqu’à acceptation.',
+      es: 'Se ha propuesto otra hora. Su cita original a las %{when} sigue vigente hasta su aceptación.',
+      ht: 'Yo pwopoze yon lòt lè. Randevou orijinal ou a %{when} rete menm jan jiskaske ou aksepte.',
+      ar: 'تم اقتراح وقت جديد. يبقى موعدك الأصلي في %{when} قائمًا حتى الموافقة.',
+    },
+  },
+  reschedule_declined: {
+    title: {
+      en: 'Appointment time change declined', fr: 'Modification de rendez-vous refusée',
+      es: 'Cambio de hora de cita rechazado', ht: 'Chanjman lè randevou refize',
+      ar: 'تم رفض تغيير وقت الموعد',
+    },
+    body: {
+      en: 'The proposed time change was declined. Your original appointment at %{when} still stands.',
+      fr: 'Le changement proposé a été refusé. Votre rendez-vous initial à %{when} reste valable.',
+      es: 'Se rechazó el cambio propuesto. Su cita original a las %{when} sigue vigente.',
+      ht: 'Yo refize chanjman lè a. Randevou orijinal ou a %{when} rete menm jan.',
+      ar: 'تم رفض تغيير الوقت المقترح. يبقى موعدك الأصلي في %{when} قائمًا.',
+    },
+  },
   reminder_24h: {
     title: {
       en: 'Reminder: appointment tomorrow',

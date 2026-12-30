@@ -66,7 +66,12 @@ test('kiosk receipt preserves real tenant identity, managed credit and single re
       await page.getByText('#42',{exact:true}).waitFor();
       assert.equal(await page.getByText('Synthetic Kitchen',{exact:true}).count(),1);
       assert.equal(await creditText.count(),1);
-      assert.equal(await page.getByRole('button',{name:'Start over',exact:true}).evaluate(el=>el.getBoundingClientRect().height>=56),true);
+      await page.waitForFunction(() => {
+        const startOver = [...document.querySelectorAll('button')].find(
+          (button) => button.textContent?.trim() === 'Start over',
+        );
+        return startOver && startOver.getBoundingClientRect().height >= 56;
+      });
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
     }
     assert.deepEqual(errors,[]);

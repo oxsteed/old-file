@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useSocket } from '../../../hooks/useSocket';
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
 import { deleteMessageTemplate, getTeamCareerInbox, listMessageTemplates, saveMessageTemplate } from '../../../api/careers';
@@ -10,9 +11,18 @@ import MessageThread from './MessageThread';
 export default function TeamInboxPanel({ ctx }) {
   const { t, i18n } = useTranslation();
   const errorText = useCareerErrors();
+  const { socket } = useSocket();
   const inbox = useLoad(() => getTeamCareerInbox(ctx), [ctx.employerType, ctx.businessId]);
   const templates = useLoad(() => listMessageTemplates(ctx), [ctx.employerType, ctx.businessId]);
   const [open, setOpen] = useState(null);
+
+  useEffect(() => {
+    if (!socket) return undefined;
+    const onMessage = () => { inbox.reload(); };
+    socket.on('careers:message', onMessage);
+    return () => socket.off('careers:message', onMessage);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [socket, ctx?.employerType, ctx?.businessId]);
   const [tpl, setTpl] = useState({ id: null, name: '', body: '' });
   return (
     <div className="ox-careers-grid">

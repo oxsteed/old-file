@@ -1,3 +1,4 @@
+import { useModalFocus } from '../hooks/useModalFocus';
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { Link, useLocation, useParams, useNavigate } from 'react-router-dom';
@@ -21,6 +22,9 @@ import api from '../api/axios';
 import PageMeta from '../components/PageMeta';
 import PageShell from '../components/PageShell';
 import OrderErrorBoundary from '../components/OrderErrorBoundary';
+import { createMessageRequestId } from '../lib/messageRequestId';
+import { parseDisputeAmount } from '../utils/disputeAmount.mjs';
+import { formatMoney as formatMinor } from '../shared/money.js';
 import { formatCents, formatDateTime } from '../lib/format';
 import {
   cancelFoodOrder,
@@ -144,6 +148,7 @@ function OrderDetailsPageContent() {
   const [cancelLoading, setCancelLoading] = useState(false);
   const [liveStatus, setLiveStatus] = useState(null);
   const [helpOpen, setHelpOpen] = useState(false);
+  const helpDialog = useModalFocus(helpOpen,()=>setHelpOpen(false));
   const [helpMessage, setHelpMessage] = useState('');
   const [helpSending, setHelpSending] = useState(false);
   const [helpSent, setHelpSent] = useState(false);
@@ -163,6 +168,8 @@ function OrderDetailsPageContent() {
   const [reviewError, setReviewError] = useState(null);
   // Structured food-order dispute intake (job-scoped disputes do not cover
   // food orders): opens a restaurant support case linked to this order.
+  const disputeAttempt = useRef(null);
+  const disputeLock = useRef(false);
   const [disputeMode, setDisputeMode] = useState(false);
   const [disputeIssueType, setDisputeIssueType] = useState('missing_item');
   const [disputeResolution, setDisputeResolution] = useState('refund');
@@ -312,26 +319,36 @@ function OrderDetailsPageContent() {
   };
 
   const submitFoodDispute = async () => {
-    if (disputeSending || !disputeDescription.trim()) return;
+    if (disputeSending || disputeLock.current || !disputeDescription.trim()) return;
+    const locale = i18n.resolvedLanguage || i18n.language;
+    const code = order?.currency_code || order?.currency;
+    const amountCents = disputeResolution === 'partial_refund' ? parseDisputeAmount(disputeAmount, code, locale) : undefined;
+    if (disputeResolution === 'partial_refund' && amountCents == null) return;
+    disputeLock.current = true;
     setDisputeSending(true);
     setDisputeError(null);
     try {
-      const idempotencyKey = globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-      const amountCents = disputeResolution === 'partial_refund'
-        ? Math.round(Number.parseFloat(disputeAmount.replace(/[^0-9.]/g, '')) * 100) || 0
-        : undefined;
-      const result = await createFoodOrderDispute({
+      const payload = {
         orderId: Number(orderId),
         restaurantId: order?.restaurant_id,
         issueType: disputeIssueType,
         requestedResolution: disputeResolution,
-        requestedRefundAmountCents: amountCents || undefined,
+        requestedRefundAmountCents: amountCents,
         description: disputeDescription.trim(),
-      }, idempotencyKey);
+      };
+      // Reuse the exact original request after uncertain delivery.
+      if (!disputeAttempt.current || disputeAttempt.current.payload.orderId !== payload.orderId) {
+        disputeAttempt.current = { payload, key: createMessageRequestId() };
+      }
+      const result = await createFoodOrderDispute(disputeAttempt.current.payload, disputeAttempt.current.key);
       setDisputeResult(result?.case || result);
+      disputeAttempt.current = null;
     } catch (err) {
+      const status = err.response?.status;
+      if (status >= 400 && 500 > status && status !== 409) disputeAttempt.current = null;
       setDisputeError(err.response?.data?.error || err.message || null);
     } finally {
+      disputeLock.current = false;
       setDisputeSending(false);
     }
   };
@@ -637,7 +654,7 @@ function OrderDetailsPageContent() {
 
       {helpOpen && (
         <div className={`order-help-overlay${isFoodOrder ? ' food-experience' : ''}`} onClick={() => setHelpOpen(false)}>
-          <div className="order-help-panel" onClick={e => e.stopPropagation()}>
+          <div className="order-help-panel" role="dialog" aria-modal="true" aria-label={t("orders.helpTitle")} ref={helpDialog} tabIndex={-1} onClick={e => e.stopPropagation()}>
             <div className="order-help-head">
               <h3>{t('orders.helpTitle')}</h3>
               <button type="button" className="order-help-close" onClick={() => setHelpOpen(false)} aria-label={t('common.close')} data-track="ui.74ee342991.11">×</button>
@@ -671,28 +688,32 @@ function OrderDetailsPageContent() {
                 ) : (
                   <>
                     <p>{t('orders.disputeDescription')}</p>
-                    <label>{t('orders.disputeIssueType')}</label>
-                    <select value={disputeIssueType} onChange={(e) => setDisputeIssueType(e.target.value)} className="order-help-textarea order-help-select">
+                    <label htmlFor="dispute-issue">{t('orders.disputeIssueType')}</label>
+                    <select id="dispute-issue" disabled={disputeSending || Boolean(disputeAttempt.current)} value={disputeIssueType} onChange={(e) => setDisputeIssueType(e.target.value)} className="order-help-textarea order-help-select">
                       {['missing_item', 'wrong_item', 'food_quality', 'late_order', 'payment_problem', 'delivery_issue', 'other'].map((issue) => (
                         <option key={issue} value={issue}>{t(`orders.disputeIssues.${issue}`)}</option>
                       ))}
                     </select>
-                    <label>{t('orders.disputeResolution')}</label>
-                    <select value={disputeResolution} onChange={(e) => setDisputeResolution(e.target.value)} className="order-help-textarea order-help-select">
+                    <label htmlFor="dispute-resolution">{t('orders.disputeResolution')}</label>
+                    <select id="dispute-resolution" disabled={disputeSending || Boolean(disputeAttempt.current)} value={disputeResolution} onChange={(e) => setDisputeResolution(e.target.value)} className="order-help-textarea order-help-select">
                       {['refund', 'partial_refund', 'store_credit', 'replacement_item', 'remake_order', 'discount_code', 'apology_only'].map((resolution) => (
                         <option key={resolution} value={resolution}>{t(`orders.disputeResolutions.${resolution}`)}</option>
                       ))}
                     </select>
                     {disputeResolution === 'partial_refund' && (
-                      <input
+                      <><label htmlFor="dispute-amount">{t('orders.disputeAmountPlaceholder')}</label><input
+                        id="dispute-amount"
+                        disabled={disputeSending || Boolean(disputeAttempt.current)}
                         value={disputeAmount}
                         onChange={(e) => setDisputeAmount(e.target.value)}
                         placeholder={t('orders.disputeAmountPlaceholder')}
                         inputMode="decimal"
                         className="order-help-textarea order-help-select"
-                      />
+                      /><output htmlFor="dispute-amount">{formatMinor(parseDisputeAmount(disputeAmount, order?.currency_code || order?.currency, i18n.resolvedLanguage || i18n.language), order?.currency_code || order?.currency, i18n.resolvedLanguage || i18n.language)}</output></>
                     )}
-                    <textarea
+                    <label htmlFor="dispute-description">{t('orders.disputeDetailPlaceholder')}</label>
+                    <textarea id="dispute-description"
+                      disabled={disputeSending || Boolean(disputeAttempt.current)}
                       value={disputeDescription}
                       onChange={(e) => setDisputeDescription(e.target.value)}
                       placeholder={t('orders.disputeDetailPlaceholder')}
@@ -709,7 +730,7 @@ function OrderDetailsPageContent() {
                         type="button"
                         className="orders-btn orders-btn-primary"
                         onClick={submitFoodDispute}
-                        disabled={disputeSending || !disputeDescription.trim()} data-track="ui.74ee342991.21"
+                        disabled={disputeSending || !disputeDescription.trim() || (disputeResolution === 'partial_refund' && parseDisputeAmount(disputeAmount, order?.currency_code || order?.currency, i18n.resolvedLanguage || i18n.language) == null)} data-track="ui.74ee342991.21"
                       >
                         {disputeSending ? t('common.sending') : t('orders.disputeSubmit')}
                       </button>

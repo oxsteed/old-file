@@ -67,6 +67,8 @@
     <string name="back">Retour</string>
     <string name="empty_conversations">Aucune conversation pour le moment.</string>
     <string name="empty_messages">Aucun message pour le moment. Dites bonjour.</string>
+    <string name="loading_messages">Chargement des messages…</string>
+    <string name="load_older_messages">Charger les messages plus anciens</string>
     <string name="message_hint">Message</string>
     <string name="send">Envoyer</string>
     <string name="waiting_to_send">Enregistré sur le téléphone. En attente de connexion.</string>
@@ -443,4 +445,6 @@
     <string name="le_confirm_amount">Confirmer %1$s</string>
     <string name="update_required">Une mise à jour obligatoire est disponible. Mettez OxSteed à jour pour continuer.</string>
     <string name="update_now">Mettre à jour</string>
+    <string name="load_more">Charger plus</string>
+    <string name="loading">Chargement…</string>
 </resources>

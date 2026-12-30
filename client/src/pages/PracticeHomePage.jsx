@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Inbox, RotateCcw, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -13,6 +13,7 @@ export default function PracticeHomePage() {
   const [busyPersona, setBusyPersona] = useState('');
   const [resetting, setResetting] = useState(false);
   const [error, setError] = useState('');
+  const actionLock = useRef(false);
 
   const load = useCallback(async () => {
     const response = await api.get('/practice/current');
@@ -24,6 +25,8 @@ export default function PracticeHomePage() {
   }, [load, t]);
 
   const choose = async (persona) => {
+    if (actionLock.current) return;
+    actionLock.current = true;
     setBusyPersona(persona);
     setError('');
     try {
@@ -31,14 +34,17 @@ export default function PracticeHomePage() {
       await refreshUser();
       navigate('/');
     } catch {
+      await Promise.allSettled([refreshUser(), load()]);
       setError(t('practiceAccount.actionFailed'));
     } finally {
+      actionLock.current = false;
       setBusyPersona('');
     }
   };
 
   const reset = async () => {
-    if (!window.confirm(t('practiceAccount.resetConfirm'))) return;
+    if (actionLock.current || !window.confirm(t('practiceAccount.resetConfirm'))) return;
+    actionLock.current = true;
     setResetting(true);
     setError('');
     try {
@@ -46,8 +52,10 @@ export default function PracticeHomePage() {
       await refreshUser();
       await load();
     } catch {
+      await Promise.allSettled([refreshUser(), load()]);
       setError(t('practiceAccount.actionFailed'));
     } finally {
+      actionLock.current = false;
       setResetting(false);
     }
   };
@@ -61,7 +69,7 @@ export default function PracticeHomePage() {
       </header>
       <div className="grid gap-4 sm:grid-cols-2">
         {(practice?.personas || []).map((persona) => (
-          <button key={persona.persona} type="button" disabled={!!busyPersona} onClick={() => choose(persona.persona)} className="group rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-6 text-left shadow-sm transition hover:border-indigo-400 hover:shadow-md disabled:opacity-85">
+          <button key={persona.persona} type="button" disabled={!!busyPersona || resetting} onClick={() => choose(persona.persona)} className="group rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-6 text-left shadow-sm transition hover:border-indigo-400 hover:shadow-md disabled:opacity-85">
             <Users className="mb-4 text-indigo-600 dark:text-indigo-300" size={24} aria-hidden="true" />
             <span className="block text-lg font-semibold text-slate-900 dark:text-white">{t(`practiceAccount.personas.${persona.persona}`, { defaultValue: persona.persona })}</span>
             <span className="mt-2 block text-sm text-fg-slate">{t('practiceAccount.sampleIdentity')}</span>
@@ -71,7 +79,7 @@ export default function PracticeHomePage() {
       </div>
       <div className="mt-7 flex flex-wrap gap-3">
         <Link to="/practice/inbox" className="inline-flex items-center gap-2 rounded-lg border border-slate-300 dark:border-slate-600 px-4 py-2.5 font-semibold text-slate-800 dark:text-slate-100"><Inbox size={17} aria-hidden="true" />{t('practiceAccount.inbox')}</Link>
-        <button type="button" onClick={reset} disabled={resetting} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 dark:border-slate-600 px-4 py-2.5 font-semibold text-slate-800 dark:text-slate-100 disabled:opacity-85"><RotateCcw size={16} aria-hidden="true" />{resetting ? t('practiceAccount.working') : t('practiceAccount.reset')}</button>
+        <button type="button" onClick={reset} disabled={resetting || !!busyPersona} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 dark:border-slate-600 px-4 py-2.5 font-semibold text-slate-800 dark:text-slate-100 disabled:opacity-85"><RotateCcw size={16} aria-hidden="true" />{resetting ? t('practiceAccount.working') : t('practiceAccount.reset')}</button>
       </div>
       {error && <p className="mt-4 text-sm text-red-700 dark:text-red-300" role="alert">{error}</p>}
     </main>

@@ -65,6 +65,8 @@ export function jobDetailView({ job, user, bids = [], bidsStatus = 'idle', canAp
   const visibleBids = isOwner ? validBids : validBids.filter(bid => user && samePartyId(bid.helper_id, user.id));
   const hasAlreadyBid = visibleBids.some(bid => user && samePartyId(bid.helper_id, user.id));
   const totalBids = job.bid_count != null && Number.isFinite(Number(job.bid_count)) && Number(job.bid_count) >= 0 ? Number(job.bid_count) : null;
+  const heldForOther = !job.is_preferred_helper && job.preferred_hold_until
+    && new Date(job.preferred_hold_until).getTime() > now;
   const isDone = ['completed', 'closed'].includes(job.status);
   let action = null;
   if (isDone && (isOwner || isAssignedHelper) && reviewEligible) action = 'review';
@@ -80,7 +82,7 @@ export function jobDetailView({ job, user, bids = [], bidsStatus = 'idle', canAp
   } else if (isAssignedHelper && isHelper && job.status === 'accepted') action = 'start';
   else if (isAssignedHelper && isHelper && job.status === 'in_progress') action = 'messages';
   else if (isHelper && hasAlreadyBid && bidsStatus === 'success') action = 'manageBid';
-  else if (isHelper && posting.biddable) {
+  else if (isHelper && posting.biddable && !heldForOther) {
     if (bidsStatus === 'error') action = 'retry';
     else if (bidsStatus === 'success' && needsOnboarding) action = 'onboarding';
     else if (bidsStatus === 'success' && canApplyToJobs) action = 'bid';
@@ -95,7 +97,7 @@ export function jobDetailView({ job, user, bids = [], bidsStatus = 'idle', canAp
     // Review P1-133: either party can close a completed job.
     canClose: (isOwner || isAssignedHelper) && job.status === 'completed',
     expiryDaysLeft: acceptedExpiryDaysLeft(job),
-    canSubmitBid: !isOwner && isHelper && posting.biddable && bidsStatus === 'success' && !hasAlreadyBid && canApplyToJobs,
+    canSubmitBid: !isOwner && isHelper && !heldForOther && posting.biddable && bidsStatus === 'success' && !hasAlreadyBid && canApplyToJobs,
     canCancelBeforeAcceptance: isOwner && ['published', 'matched', 'negotiating'].includes(job.status),
     canCancelAfterAcceptance: (isOwner || (isAssignedHelper && isHelper)) && ['accepted', 'in_progress'].includes(job.status),
   };

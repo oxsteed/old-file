@@ -5,6 +5,8 @@
 
 import api from './axios';
 import { getCsrfToken } from './csrfToken';
+import { hasDisplayDeviceStaffSession } from './displayDeviceSession';
+export { setDisplayDeviceStaffSession } from './displayDeviceSession';
 import { formatCreditMinorUnits } from '../lib/creditCurrency';
 
 // H12: the server requires an order idempotency key for every payment mode.
@@ -30,15 +32,8 @@ export function readDisplayToken(restaurantId) {
   }
 }
 
-// Mirrors AuthContext: true while a staff user session is active, so the
-// device token is never attached on top of a staff session.
-let staffSessionActive = false;
-export function setDisplayDeviceStaffSession(active) {
-  staffSessionActive = Boolean(active);
-}
-
 function displayDeviceAuthHeaders(restaurantId) {
-  if (staffSessionActive) return undefined;
+  if (hasDisplayDeviceStaffSession()) return undefined;
   const token = readDisplayToken(restaurantId);
   if (!token) return undefined;
   return { Authorization: `Bearer ${token}` };

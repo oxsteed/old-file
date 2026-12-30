@@ -237,3 +237,32 @@ test('countStrandedOutbox is empty when nothing is queued', () => {
   const counted = countStrandedOutbox(stubStorage());
   assert.deepEqual(counted, { jobs: [], totalQueuedActions: 0, totalUnsyncedPoints: 0, totalJobs: 0 });
 });
+
+test('proof upload failure retains file; status failure retains upload receipt and operation key', async () => {
+  const storage = stubStorage();
+  const entry = enqueueAction(storage,7,'proof',{proofType:'photo'});
+  holdProofFile(entry.id,{name:'proof.jpg'});
+  let uploads=0,statuses=0;
+  const executors=buildOutboxExecutors(7,{
+    uploadDeliveryProof:async()=>{if (++uploads===1) throw networkError(); return {uploadId:'receipt'};},
+    updateDeliveryStatus:async(_,__,payload)=>{assert.equal(payload.uploadId,'receipt'); if (++statuses===1) throw networkError();},
+  });
+  assert.equal((await flushOutbox(storage,7,executors))[0].state,'queued');
+  assert.equal((await flushOutbox(storage,7,executors))[0].payload.uploadId,'receipt');
+  assert.equal((await flushOutbox(storage,7,executors))[0].state,'synced');
+  assert.equal(uploads,2);
+  assert.equal(statuses,2);
+});
+test('interrupted syncing action retries original operation ID after reload',async()=>{
+  const storage=stubStorage();
+  const entry=enqueueAction(storage,7,'issue',{description:'sample',idempotencyKey:'same-key'},'original-action');
+  storage.setItem('delivery-outbox:7',JSON.stringify([{...entry,state:'syncing'}]));
+  const after=await flushOutbox(storage,7,buildOutboxExecutors(7,{reportDeliveryIssue:async(_,payload)=>assert.equal(payload.idempotencyKey,'same-key')}));
+  assert.equal(after[0].state,'synced');
+});
+test('enqueue propagates failed persistence rather than reporting a false saved action',()=>{
+  const storage=stubStorage();
+  storage.setItem=()=>{throw new Error('quota')};
+  assert.throws(()=>enqueueAction(storage,7,'issue',{description:'sample'}),/quota/);
+  assert.equal(readOutbox(storage,7).length,0);
+});

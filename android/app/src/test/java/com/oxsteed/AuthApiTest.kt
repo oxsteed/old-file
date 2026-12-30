@@ -2,6 +2,7 @@ package com.oxsteed
 
 import com.oxsteed.auth.ApiException
 import com.oxsteed.auth.AuthApi
+import com.oxsteed.auth.AuthUser
 import com.oxsteed.auth.HttpTransport
 import com.oxsteed.auth.LoginResult
 import kotlinx.coroutines.test.runTest
@@ -32,6 +33,20 @@ class AuthApiTest {
         "email":"ana@example.com","role":"customer","default_mode":"customer",
         "email_verified":true},"accessToken":"a-token","refreshToken":"r-token"}
     """.trimIndent()
+
+    @Test fun uuidAccountsRemainDistinctAndMissingIdFailsClosed() {
+        val a = "ca5e0535-6f4f-4ebd-a147-d5c3b0752391"
+        val b = "66c26118-51b9-4509-b4e7-08a26fde02f6"
+        assertEquals(a, AuthUser.fromJson(JSONObject().put("id", a)).id)
+        assertEquals(b, AuthUser.fromJson(JSONObject().put("id", b)).id)
+        assertEquals("7", AuthUser.fromJson(JSONObject().put("id", 7)).id)
+        for (invalid in listOf(JSONObject(), JSONObject().put("id", JSONObject.NULL), JSONObject().put("id", 0))) {
+            try {
+                AuthUser.fromJson(invalid)
+                fail("Ambiguous account ID accepted")
+            } catch (_: ApiException) { }
+        }
+    }
 
     @Test fun loginSendsNativeHeaderAndSignature() = runTest {
         val fake = FakeTransport(ArrayDeque(listOf(200 to sessionJson)))

@@ -272,6 +272,23 @@ exports.inboxSend = handle(async (req, res) => {
   res.status(result.replayed ? 200 : 201).json(result);
 });
 
+exports.inboxSupportReply = handle(async (req, res) => {
+  const user = await workspace.target(req);
+  const grants = await inboxGrants(req);
+  if (!grants.support || !grants.messages) throw new AppError("Support and global messaging grants required", 403, "message_grant_required");
+  const ticketId = String(req.params.ticketId || '');
+  if (!/^\d+$/.test(ticketId) && !/^[0-9a-f-]{36}$/i.test(ticketId)) throw new AppError("Conversation not found", 404, "not_found");
+  const requestId = req.get("Idempotency-Key");
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId || '')) throw new AppError("A valid request UUID is required", 400, "validation_error");
+  await audit(req, "customer360_inbox_support_reply", { after: { conversationId: ticketId } });
+  // This internal predicate is derived from the authorized target, never
+  // the body, URL customer fields, or arbitrary client headers.
+  req.customer360TargetId = user.id;
+  req.params.conversationId = ticketId;
+  req.body = { content: req.body?.content, clientMessageId: requestId, isInternal: false, messageType:'text' };
+  await require("../controllers/supportConversationsController").addMessage(req,res);
+});
+
 // ── Upgrade 9: playbooks (safe steps only; money steps are hand-offs) ──────
 const playbooks = require("../services/customer360Playbooks");
 const playbookAudit = (req) => (action, { client = null, after = null } = {}) => audit(req, action, { client, after });

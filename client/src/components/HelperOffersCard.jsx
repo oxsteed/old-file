@@ -14,6 +14,9 @@ export default function HelperOffersCard() {
   const { t } = useTranslation();
   const [offers, setOffers] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [now,setNow]=useState(Date.now());
+  const [busy,setBusy]=useState(null);
+  const expired=offer=>new Date(offer.expires_at).getTime()<=now;
 
   const fetchOffers = async () => {
     try {
@@ -26,27 +29,37 @@ export default function HelperOffersCard() {
     }
   };
 
-  useEffect(() => { fetchOffers(); }, []);
+  useEffect(() => {
+    fetchOffers();
+    const interval=setInterval(()=>{setNow(Date.now());fetchOffers();},30000);
+    return()=>clearInterval(interval);
+  }, []);
 
   const handleAccept = async (id) => {
+    if(busy||!offers.some(o=>o.id===id&&new Date(o.expires_at).getTime()>Date.now()))return;
+    setBusy(id);
     try {
-      await api.post(`/planned-needs/${id}/helper/accept`);
-      toast.success(t('helperOffers.accepted'));
+      await api.post(`/planned-needs/${id}/helper/accept`,{jobId:offers.find(o=>o.id===id)?.published_job_id});
+      toast.success(t('preferredHelper.availabilityConfirmed'));
       fetchOffers();
     } catch (err) {
       toast.error(err.response?.data?.error || t('helperOffers.failedAccept'));
-    }
+      fetchOffers();
+    } finally {setBusy(null);}
   };
 
   const handleDecline = async (id) => {
+    if(busy||!offers.some(o=>o.id===id&&new Date(o.expires_at).getTime()>Date.now()))return;
     if (!window.confirm(t('helperOffers.confirmDecline'))) return;
+    setBusy(id);
     try {
-      await api.post(`/planned-needs/${id}/helper/decline`);
+      await api.post(`/planned-needs/${id}/helper/decline`,{jobId:offers.find(o=>o.id===id)?.published_job_id});
       toast.success(t('helperOffers.declined'));
       fetchOffers();
     } catch (err) {
       toast.error(err.response?.data?.error || t('helperOffers.failedDecline'));
-    }
+      fetchOffers();
+    } finally {setBusy(null);}
   };
 
   if (loading) return null;
@@ -79,14 +92,14 @@ export default function HelperOffersCard() {
                 {offer.estimated_cost && <> &middot; {t('helperOffers.estCost', { amount: parseFloat(offer.estimated_cost).toFixed(2) })}</>}
               </p>
               <p style={{ margin: '2px 0', color: '#9ca3af', fontSize: '12px' }}>
-                {offer.hours_remaining > 0
-                  ? t('helperOffers.hoursRemaining', { hours: Math.round(offer.hours_remaining) })
+                {!expired(offer)
+                  ? t('helperOffers.hoursRemaining', { hours: Math.max(1,Math.ceil((new Date(offer.expires_at).getTime()-now)/3600000)) })
                   : t('helperOffers.expiringSoon')}
               </p>
             </div>
             <div style={{ display: 'flex', gap: '8px', flexShrink: 0 }}>
               <button
-                onClick={() => handleAccept(offer.id)}
+                onClick={() => handleAccept(offer.id)} disabled={Boolean(busy)||expired(offer)}
                 style={{
                   background: '#16a34a', color: 'white', border: 'none',
                   borderRadius: '6px', padding: '6px 14px', cursor: 'pointer',
@@ -94,7 +107,7 @@ export default function HelperOffersCard() {
                 }} data-track="ui.5f0480923e.1"
               >{t('helperOffers.accept')}</button>
               <button
-                onClick={() => handleDecline(offer.id)}
+                onClick={() => handleDecline(offer.id)} disabled={Boolean(busy)||expired(offer)}
                 style={{
                   background: 'white', color: '#dc2626', border: '1px solid #fca5a5',
                   borderRadius: '6px', padding: '6px 14px', cursor: 'pointer',

@@ -73,6 +73,30 @@ async function call(handler, req) {
   return { res, next, err: next.mock.calls[0] ? next.mock.calls[0][0] : null };
 }
 
+// Clock-out deliberately queues best-effort notifications after committing
+// the punch. Under parallel CI, a fixed 500ms sleep races real database
+// inserts. Wait for the exact expected recipients for this entry instead;
+// missing or misdirected notifications still fail the assertions below.
+async function waitForBreakNotifications(entryId, expectedRecipients) {
+  const deadline = Date.now() + 8000;
+  let rows;
+  do {
+    ({ rows } = await pool.query(
+      `SELECT user_id, type, title, body FROM notifications
+        WHERE type = 'business_clock_out_on_break'
+          AND data->>'time_entry_id' = $1`,
+      [String(entryId)]
+    ));
+    const seen = new Set(rows.map((row) => String(row.user_id)));
+    if (expectedRecipients.every((id) => seen.has(String(id)))) break;
+    if (Date.now() >= deadline) break;
+    await new Promise((resolve) => { setTimeout(resolve, 100); });
+  } while (Date.now() < deadline);
+  expect(rows.map((row) => String(row.user_id)).sort())
+    .toEqual(expectedRecipients.map(String).sort());
+  return rows;
+}
+
 async function makeUser(first, last) {
   const id = crypto.randomUUID();
   const tag = crypto.randomUUID().slice(0, 8);
@@ -266,13 +290,8 @@ ddescribe('Portal Phase 0 backend', () => {
     expect(closed.breaks[0].ended_at).toBeTruthy();
     expect(closed.breaks[0].ended_by_clock_out).toBe(true);
     expect(closed.punch_meta.break_clock_out.reason).toBe('Family emergency');
-    // Manager notification is best-effort async; give it a beat.
-    await new Promise((resolve) => { setTimeout(resolve, 500); });
-    const { rows: notes } = await pool.query(
-      `SELECT user_id, type, title, body FROM notifications
-        WHERE type = 'business_clock_out_on_break' AND user_id = $1`,
-      [fx.manager]
-    );
+    const notes = (await waitForBreakNotifications(entry.id, [fx.owner, fx.manager]))
+      .filter((note) => String(note.user_id) === String(fx.manager));
     expect(notes.length).toBeGreaterThan(0);
     // The free-text reason stays in punch_meta, never the notification.
     expect(notes[0].body).not.toContain('Family emergency');
@@ -330,13 +349,8 @@ ddescribe('Portal Phase 0 backend', () => {
     );
     expect(closed2.breaks.every((b) => b.ended_at)).toBe(true);
     expect(closed2.punch_meta.break_clock_out.reason).toBe('');
-    await new Promise((resolve) => { setTimeout(resolve, 500); });
-    const { rows: workerNotes } = await pool.query(
-      `SELECT body FROM notifications
-        WHERE type = 'business_clock_out_on_break' AND user_id = $1
-          AND data->>'time_entry_id' = $2`,
-      [fx.server, String(entry2.id)]
-    );
+    const workerNotes = (await waitForBreakNotifications(entry2.id, [fx.owner, fx.server]))
+      .filter((note) => String(note.user_id) === String(fx.server));
     expect(workerNotes.length).toBeGreaterThan(0);
     const { rows: actorNotes } = await pool.query(
       `SELECT id FROM notifications

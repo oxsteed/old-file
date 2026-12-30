@@ -54,7 +54,8 @@ async function loadOverview() {
   document.querySelector('#subscribers').innerHTML =
     `<p>Confirmed email ${d.subscribers.confirmedEmail}, confirmed SMS ${d.subscribers.confirmedSms},`
     + ` pending ${d.subscribers.pending}, unsubscribed ${d.subscribers.unsubscribed},`
-    + ` webhooks ${d.webhooks.confirmed}. No export exists by design.</p>`;
+    + ` webhooks ${d.webhooks.confirmed}. No export exists by design.</p>`
+    + `<p>Delivery backlog: ${Number(d.notificationBacklog?.jobs || 0)} notice(s), ${Number(d.notificationBacklog?.failedRecipients || 0)} recipient retry(s).</p>`;
 
   const drafts = d.incidents.filter((i) => i.autoDraft);
   document.querySelector('#drafts').innerHTML = drafts.length ? drafts.map((i) => `

@@ -49,16 +49,27 @@ public final class OfflineTerminalCoordinator: NSObject, OfflineDelegate {
         self.reconcile = reconcile
         if FileManager.default.fileExists(atPath: storageURL.path) {
             attempts = try JSONDecoder().decode([String: Attempt].self, from: Data(contentsOf: storageURL))
+            // A process restart terminates active SDK callbacks; retain the
+            // last verified intent reference and expose unknown outcomes.
+            for (id, value) in attempts {
+                if ["creating", "collecting", "confirming"].contains(value.state) {
+                    var recovered = value
+                    recovered.state = value.state + "_interrupted"
+                    attempts[id] = recovered
+                }
+            }
         } else { attempts = [:] }
         super.init()
         Terminal.shared.offlineDelegate = self
     }
 
     private func save(_ attempt: Attempt) throws {
-        attempts[attempt.permitId] = attempt
+        var updated = attempts
+        updated[attempt.permitId] = attempt
         try FileManager.default.createDirectory(at: storageURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-        let data = try JSONEncoder().encode(attempts)
+        let data = try JSONEncoder().encode(updated)
         try data.write(to: storageURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        attempts = updated
         onChange?(attempt)
     }
 
@@ -72,21 +83,37 @@ public final class OfflineTerminalCoordinator: NSObject, OfflineDelegate {
         guard Terminal.shared.connectedReader != nil else { completion(.failure(Failure.readerRequired)); return }
         guard attempts[permit.id] == nil else { completion(.failure(Failure.unresolvedAttempt)); return }
         do {
-            // Persist BEFORE calling the SDK. A crash or unknown create outcome
-            // blocks another attempt; it must never create a second card intent.
-            try save(Attempt(permitId: permit.id, orderId: permit.orderId, intentId: nil, state: "creating"))
+            // Build parameters before reserving SDK work. A local builder
+            // failure cannot leave a record pretending the SDK was called.
             let parameters = try PaymentIntentParametersBuilder(amount: UInt(permit.amountCents), currency: permit.currencyCode.lowercased())
                 .setCaptureMethod(.manual).setMetadata(permit.metadata).build()
             let configuration = try CreateConfigurationBuilder().setOfflineBehavior(.preferOnline).build()
+            // Persist BEFORE calling the SDK. A crash or unknown create
+            // outcome remains reserved; never create another card intent.
+            try save(Attempt(permitId: permit.id, orderId: permit.orderId, intentId: nil, state: "creating"))
             Terminal.shared.createPaymentIntent(parameters, createConfig: configuration) { [weak self] intent, error in
                 DispatchQueue.main.async {
                     guard let self else { return }
-                    if let error { completion(.failure(error)); return }
-                    guard let intent else { completion(.failure(Failure.invalidIntent)); return }
+                    if let error {
+                        try? self.advance(permit.id, state: "create_unknown", intentId: intent?.stripeId)
+                        completion(.failure(error)); return
+                    }
+                    guard let intent else {
+                        try? self.advance(permit.id, state: "create_unknown")
+                        completion(.failure(Failure.invalidIntent)); return
+                    }
+                    do { try self.advance(permit.id, state: "collecting", intentId: intent.stripeId) }
+                    catch { completion(.failure(error)); return }
                     Terminal.shared.collectPaymentMethod(intent) { collected, error in
                         DispatchQueue.main.async {
-                            if let error { completion(.failure(error)); return }
-                            guard let collected else { completion(.failure(Failure.invalidIntent)); return }
+                            if let error {
+                                try? self.advance(permit.id, state: "collection_unknown", intentId: collected?.stripeId ?? intent.stripeId)
+                                completion(.failure(error)); return
+                            }
+                            guard let collected else {
+                                try? self.advance(permit.id, state: "collection_unknown", intentId: intent.stripeId)
+                                completion(.failure(Failure.invalidIntent)); return
+                            }
                             let brand: String
                             switch collected.paymentMethod?.cardPresent?.brand {
                             case .visa: brand = "visa"
@@ -95,13 +122,18 @@ public final class OfflineTerminalCoordinator: NSObject, OfflineDelegate {
                             case .discover: brand = "discover"
                             default: brand = "unsupported"
                             }
-                            guard permit.allowedBrands.contains(brand) else { completion(.failure(Failure.unsupportedBrand)); return }
+                            guard permit.allowedBrands.contains(brand) else {
+                                try? self.advance(permit.id, state: "unsupported_brand", intentId: collected.stripeId ?? intent.stripeId)
+                                completion(.failure(Failure.unsupportedBrand)); return
+                            }
+                            do { try self.advance(permit.id, state: "confirming", intentId: collected.stripeId ?? intent.stripeId) }
+                            catch { completion(.failure(error)); return }
                             Terminal.shared.confirmPaymentIntent(collected) { confirmed, error in
                                 DispatchQueue.main.async {
                                     if let advanced = self.attempts[permit.id], ["forwarded", "forwarded_to_backend"].contains(advanced.state) {
                                         completion(error.map { .failure($0) } ?? .success(advanced)); return
                                     }
-                                    let attempt = Attempt(permitId: permit.id, orderId: permit.orderId, intentId: confirmed?.stripeId, state: error == nil ? "queued_for_forwarding" : "requires_reconciliation")
+                                    let attempt = Attempt(permitId: permit.id, orderId: permit.orderId, intentId: confirmed?.stripeId ?? collected.stripeId ?? intent.stripeId, state: error == nil ? "queued_for_forwarding" : "requires_reconciliation")
                                     do { try self.save(attempt) } catch { completion(.failure(error)); return }
                                     if let error { completion(.failure(error)) } else { completion(.success(attempt)) }
                                     if attempt.intentId != nil { self.forward(attempt) }
@@ -112,6 +144,54 @@ public final class OfflineTerminalCoordinator: NSObject, OfflineDelegate {
                 }
             }
         } catch { completion(.failure(error)) }
+    }
+
+    private func advance(_ permitId: String, state: String, intentId: String? = nil) throws {
+        guard var attempt = attempts[permitId] else { throw Failure.invalidPermit }
+        // An SDK forwarding callback may already have advanced this intent.
+        if ["forwarded", "forwarded_to_backend"].contains(attempt.state) { return }
+        attempt.intentId = intentId ?? attempt.intentId
+        attempt.state = state
+        try save(attempt)
+    }
+
+    /// Host reconciliation screens must list all attempts, including those
+    /// without an intent ID after an interrupted create. No local discard
+    /// or status override is provided.
+    public func recoveryAttempts() -> [Attempt] {
+        precondition(Thread.isMainThread)
+        return attempts.values.sorted { $0.permitId < $1.permitId }
+    }
+
+    /// A manager may supply the provider intent reference found for this
+    /// permit in the connected Stripe account. The backend must verify the
+    /// account, metadata, amount, currency and actual provider status before
+    /// acknowledging. This never creates or confirms another intent.
+    public func reconcileReference(permitId: String, intentId: String, completion: @escaping (Result<Void, Error>) -> Void) {
+        guard Thread.isMainThread else {
+            DispatchQueue.main.async { self.reconcileReference(permitId: permitId, intentId: intentId, completion: completion) }; return
+        }
+        guard var attempt = attempts[permitId], !forwarding.contains(permitId),
+              intentId.range(of: "^pi_[A-Za-z0-9]+$", options: .regularExpression) != nil,
+              attempt.intentId == nil || attempt.intentId == intentId else {
+            completion(.failure(Failure.invalidIntent)); return
+        }
+        // Do not store an unverified manually-entered reference: a typo must
+        // not permanently prevent reconciliation with the correct reference.
+        attempt.intentId = intentId
+        forwarding.insert(permitId)
+        reconcile(attempt) { [weak self] result in
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.forwarding.remove(permitId)
+                if case .success = result {
+                    var acknowledged = attempt
+                    acknowledged.state = "forwarded_to_backend"
+                    do { try self.save(acknowledged) } catch { completion(.failure(error)); return }
+                }
+                completion(result)
+            }
+        }
     }
 
     private func forward(_ attempt: Attempt) {
@@ -128,7 +208,7 @@ public final class OfflineTerminalCoordinator: NSObject, OfflineDelegate {
     }
     public func retryReconciliation() {
         guard Thread.isMainThread else { DispatchQueue.main.async { self.retryReconciliation() }; return }
-        for attempt in attempts.values where attempt.state != "forwarded_to_backend" { forward(attempt) }
+        for attempt in attempts.values where attempt.state != "forwarded_to_backend" && !["creating", "collecting", "confirming"].contains(attempt.state) { forward(attempt) }
     }
     public func terminal(_ terminal: Terminal, didChange offlineStatus: OfflineStatus) { retryReconciliation() }
     public func terminal(_ terminal: Terminal, didReportForwardingError error: Error) { /* SDK retains its encrypted queue. */ }

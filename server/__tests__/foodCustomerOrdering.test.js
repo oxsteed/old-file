@@ -263,3 +263,34 @@ describe('merchant accepting truth on discovery cards (D-3030)', () => {
     expect(res.body.pagination).toMatchObject({ hasMore: false, nextOffset: null, totalIsLowerBound: true });
   });
 });
+
+describe('stable Android order history',()=>{
+  const created=n=>`2026-12-30 18:00:00.${String(n).padStart(6,'0')}+00`;
+  test('keyset survives inserting newer orders and removing an anchor; same-millisecond precision is retained',async()=>{
+    const firstRows=[4,3].map(id=>orderRow({id,_cursor_at:created(id),total_count:4}));
+    const stats={rows:[{total:4,completed:0,cancelled:0,active:4}]};
+    mockQuery.mockResolvedValueOnce({rows:firstRows}).mockResolvedValueOnce(stats);
+    const app=buildApp({id:CUSTOMER_ID});
+    const first=await request(app).get('/api/food/my/orders?limit=2&pagination=stable');
+    expect(first.status).toBe(200);
+    expect(first.body.orders.map(row=>row.id)).toEqual([4,3]);
+    expect(first.body.orders[0]).not.toHaveProperty('_cursor_at');
+    const live=[5,4,2,1].map(id=>orderRow({id,_cursor_at:created(id)}));
+    mockQuery.mockImplementation(async(sql,params)=>{
+      if(sql.includes('COUNT(*) FILTER (WHERE status'))return stats;
+      expect(sql).toContain("WHERE fo.customer_id = $1");
+      expect(sql).toContain("(COALESCE(fo.created_at,'-infinity'::timestamptz),fo.id) < ($4::timestamptz,$5::bigint)");
+      expect(params).toEqual([CUSTOMER_ID,2,0,created(3),'3']);
+      const remaining=live.filter(row=>row._cursor_at<params[3] || (row._cursor_at===params[3]&&row.id<Number(params[4])))
+        .sort((a,b)=>b._cursor_at.localeCompare(a._cursor_at)||b.id-a.id);
+      return {rows:remaining.slice(0,params[1]).map(row=>({...row,total_count:remaining.length}))};
+    });
+    const second=await request(app).get('/api/food/my/orders').query({limit:2,pagination:'stable',cursor:first.body.nextCursor});
+    expect(second.status).toBe(200);
+    expect(second.body.orders.map(row=>row.id)).toEqual([2,1]);
+    expect(second.body.nextCursor).toBeNull();
+    const wrong=await request(buildApp({id:OTHER_ID})).get('/api/food/my/orders').query({cursor:first.body.nextCursor});
+    expect(wrong.status).toBe(400);
+    expect(wrong.body.code).toBe('invalid_history_cursor');
+  });
+});

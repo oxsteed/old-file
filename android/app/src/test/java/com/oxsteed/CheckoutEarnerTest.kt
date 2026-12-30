@@ -61,6 +61,18 @@ class CheckoutEarnerTest {
         ),
     )
 
+    @Test fun acknowledgedFoodRetryRemovesPurchasedQuantitiesAndPreservesLaterEdits() {
+        val attempt = PendingAttempt("food_order", "id", "r", "Restaurant",
+            """{"items":[{"menuItemId":10,"quantity":2,"modifierIds":["m2"]}]}""",
+            1000, "USD", 1)
+        val cart = listOf(CartLine("10", "Soup", 3, listOf("m2"), listOf("Large")),
+            CartLine("11", "Bread", 1, emptyList(), emptyList()))
+        val remaining = Cart.afterPurchase(cart, attempt)
+        assertEquals(2, remaining.size)
+        assertEquals(1, remaining.first().quantity)
+        assertEquals("11", remaining.last().menuItemId)
+    }
+
     @Test
     fun cartMergesSameModifiersAndRoundTrips() {
         val line = CartLine("10", "Soup", 1, listOf("m2"), listOf("Large"))

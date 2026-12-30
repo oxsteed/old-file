@@ -130,6 +130,11 @@ exports.createBid = async (req, res, next) => {
       if (!jobRow || jobRow.deleted_at || !jobStatusPolicy.isBiddable(jobRow.status)) {
         throw new AppError('Job is not accepting bids', 400, 'job_not_accepting_bids');
       }
+      if (jobRow.held_for_helper_id && jobRow.hold_expires_at
+        && new Date(jobRow.hold_expires_at).getTime()>Date.now()
+        && String(jobRow.held_for_helper_id)!==String(req.user.id)) {
+        throw new AppError('This planned job is temporarily reserved for its preferred helper.',409,'preferred_helper_hold');
+      }
       const expectedRevision = req.body.job_revision;
       if (expectedRevision !== undefined && expectedRevision !== null && Number(expectedRevision) !== Number(jobRow.revision)) {
         throw new AppError('The job changed while you were writing your bid. Review the latest details.', 409,
@@ -237,7 +242,7 @@ exports.getJobBids = async (req, res, next) => {
       JOIN users u ON b.helper_id = u.id
       LEFT JOIN helper_profiles hp ON hp.user_id = b.helper_id
       WHERE b.job_id = $1 ${helperFilter}
-      ORDER BY b.created_at DESC
+      ORDER BY b.created_at DESC, b.id DESC
       LIMIT $${limitIdx} OFFSET $${offsetIdx}`,
       paginationParams
     );
@@ -334,7 +339,7 @@ exports.getMyBids = async (req, res, next) => {
          FROM bids b
          JOIN jobs j ON b.job_id = j.id
          ${where}
-         ORDER BY b.created_at DESC
+         ORDER BY b.created_at DESC, b.id DESC
          LIMIT $${limitIdx} OFFSET $${offsetIdx}`,
       params
     );
@@ -567,7 +572,7 @@ exports.getRecentBids = async (req, res, next) => {
       JOIN users u ON b.helper_id = u.id
       LEFT JOIN helper_profiles hp ON hp.user_id = b.helper_id
       WHERE b.status = 'pending' AND j.status IN ('published', 'matched')
-      ORDER BY b.created_at DESC
+      ORDER BY b.created_at DESC, b.id DESC
       LIMIT 6`
     );
     res.json(result.rows);

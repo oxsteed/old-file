@@ -13,6 +13,7 @@ async function emailContactById(userId) {
 }
 
 const db = require('../db');
+const { randomUUID } = require('crypto');
 const logger = require('../utils/logger');
 const { AppError } = require('../middleware/errorHandler');
 const bookingEmailService = require('../services/bookingEmailService');
@@ -676,7 +677,8 @@ const updateBookingStatus = async (req, res, next) => {
           SET status = $1,
               returned_at = CASE WHEN $4 = 'returned' THEN NOW() ELSE returned_at END,
               completed_at = CASE WHEN $4 = 'completed' THEN NOW() ELSE completed_at END,
-              return_condition_note = CASE WHEN $4 = 'returned' THEN $3 ELSE return_condition_note END
+              return_condition_note = CASE WHEN $4 = 'returned' THEN $3 ELSE return_condition_note END,
+              return_reschedule_status = CASE WHEN $4 IN ('returned','cancelled') AND return_reschedule_status = 'proposed' THEN 'none' ELSE return_reschedule_status END
         WHERE id = $2 AND status = $5 RETURNING *`,
       [status, bookingId, returnNote, status, booking.status]
     );
@@ -1094,18 +1096,21 @@ const proposeReturnReschedule = async (req, res, next) => {
               return_reschedule_proposed_time = $3,
               return_reschedule_proposed_by = $4,
               return_reschedule_proposed_at = NOW(),
+              return_reschedule_proposal_id = $5,
               return_reschedule_decided_at = NULL,
               return_reschedule_reason = NULL
-        WHERE id = $1
+        WHERE id = $1 AND customer_id = $4 AND status = 'payment_confirmed'
+          AND return_reschedule_status IS DISTINCT FROM 'proposed'
         RETURNING *`,
-      [bookingId, proposedEndDate, proposedTime, req.user.id]
+      [bookingId, proposedEndDate, proposedTime, req.user.id, randomUUID()]
     );
+    if (!rows[0]) throw new AppError('The booking or proposal changed; refresh and try again', 409, 'state_conflict');
     // G11-B2 (D-609): the owner decides, so the owner is told.
     await notifyRental({
       userId: booking.owner_id,
       type: 'tool_rental_reschedule_proposed',
       bookingId,
-      eventKey: `proposed:${rows[0].return_reschedule_proposed_at}`,
+      eventKey: `proposed:${rows[0].return_reschedule_proposal_id}`,
     });
     res.json(rows[0]);
   } catch (err) {
@@ -1126,6 +1131,10 @@ const approveReturnReschedule = async (req, res, next) => {
     }
     if (booking.return_reschedule_status !== 'proposed' || !booking.return_reschedule_proposed_end_date) {
       throw new AppError('There is no return reschedule waiting for a decision', 409, 'state_conflict');
+    }
+    const proposalId = req.body?.proposalId;
+    if (!proposalId || proposalId !== booking.return_reschedule_proposal_id) {
+      throw new AppError('The return proposal changed; refresh and try again', 409, 'return_proposal_changed');
     }
     const proposedEnd = booking.return_reschedule_proposed_end_date;
     // G11R-B7: recheck at approve time; a proposal approved after its
@@ -1166,16 +1175,26 @@ const approveReturnReschedule = async (req, res, next) => {
       throw new AppError('The new return date overlaps another booking for this tool', 409, 'conflict');
     }
     const { rows } = await db.query(
-      `UPDATE tool_rentals_bookings
-          SET end_date = $2,
-              return_time = COALESCE($3, return_time),
+      `WITH live_tool AS (
+          SELECT id, return_window_start, return_window_end FROM tool_rentals
+          WHERE id = $3 FOR SHARE
+        )
+        UPDATE tool_rentals_bookings b
+          SET end_date = b.return_reschedule_proposed_end_date,
+              return_time = COALESCE(b.return_reschedule_proposed_time, b.return_time),
               return_reschedule_status = 'approved',
               return_reschedule_decided_at = NOW()
-        WHERE id = $1 AND return_reschedule_status = 'proposed'
-        RETURNING *`,
-      [bookingId, proposedEnd, booking.return_reschedule_proposed_time]
+        FROM live_tool t
+        WHERE b.id = $1 AND b.status = 'payment_confirmed'
+          AND b.return_reschedule_status = 'proposed' AND b.return_reschedule_proposal_id = $2
+          AND b.tool_id = t.id AND b.owner_id = $4
+          AND (COALESCE(b.return_reschedule_proposed_time, b.return_time) IS NULL
+            OR t.return_window_start IS NULL OR t.return_window_end IS NULL
+            OR COALESCE(b.return_reschedule_proposed_time, b.return_time) BETWEEN t.return_window_start AND t.return_window_end)
+        RETURNING b.*`,
+      [bookingId, proposalId, booking.tool_id, req.user.id]
     );
-    if (!rows[0]) throw new AppError('There is no return reschedule waiting for a decision', 409, 'state_conflict');
+    if (!rows[0]) throw new AppError('The booking, proposal, or return window changed; refresh and try again', 409, 'return_proposal_changed');
     // G11-B2 (D-609): the renter proposed, so the renter is told.
     await notifyRental({
       userId: booking.customer_id,
@@ -1207,14 +1226,19 @@ const declineReturnReschedule = async (req, res, next) => {
     if (booking.return_reschedule_status !== 'proposed') {
       throw new AppError('There is no return reschedule waiting for a decision', 409, 'state_conflict');
     }
+    const proposalId = req.body?.proposalId;
+    if (!proposalId || proposalId !== booking.return_reschedule_proposal_id) {
+      throw new AppError('The return proposal changed; refresh and try again', 409, 'return_proposal_changed');
+    }
     const { rows } = await db.query(
       `UPDATE tool_rentals_bookings
           SET return_reschedule_status = 'declined',
               return_reschedule_decided_at = NOW(),
               return_reschedule_reason = $2
-        WHERE id = $1 AND return_reschedule_status = 'proposed'
+        WHERE id = $1 AND status = 'payment_confirmed' AND owner_id = $4
+          AND return_reschedule_status = 'proposed' AND return_reschedule_proposal_id = $3
         RETURNING *`,
-      [bookingId, reason]
+      [bookingId, reason, proposalId, req.user.id]
     );
     if (!rows[0]) throw new AppError('There is no return reschedule waiting for a decision', 409, 'state_conflict');
     // G11-B2 (D-609): the renter proposed, so the renter is told.

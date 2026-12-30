@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
+import { SUPPORT_DESTINATIONS, supportCasePath } from '../../shared/supportDestinations';
 import { createMessageRequestId } from '../../lib/messageRequestId';
 
 // One Case thread (Phase 2): the shared conversation surface for a
@@ -45,7 +47,7 @@ export default function SupportCaseThread({ caseData, messages, adapter, onCaseC
   }, [messages?.length]);
 
   const terminal = caseData.status === 'resolved' || caseData.status === 'closed';
-  const actionable=terminal||['open','assigned','in_progress','waiting_for_customer','waiting_for_agent','pending','escalated','merged','reopened'].includes(caseData.status);
+  const actionable=terminal||['open','assigned','in_progress','waiting_for_customer','waiting_for_agent','pending','escalated','reopened'].includes(caseData.status);
   useEffect(()=>{
     if(!menuOpen)return;menuAction.current?.focus();
     const close=e=>{if(e.type==='keydown'&&e.key==='Escape'){e.preventDefault();setMenuOpen(false);menuButton.current?.focus();}else if(e.type==='pointerdown'&&!menuRef.current?.contains(e.target))setMenuOpen(false);};
@@ -176,7 +178,15 @@ export default function SupportCaseThread({ caseData, messages, adapter, onCaseC
         <p className="mt-6 rounded-2xl border border-line-slate-700 bg-surf-slate-900 p-4 text-sm text-fg-slate" role="status">
           {t('support.hub.caseClosedNote')}
         </p>
-      ) : !actionable?<p role="status" className="ox-account-state">{t('support.hub.statusUnknown')}</p>: (
+      ) : !actionable?<div role="status" className="ox-account-state">
+        {t(caseData.status === 'merged' ? 'support.hub.statusMerged' : 'support.hub.statusUnknown')}
+        {caseData.status === 'merged' && (
+          <Link data-track-private className="ox-account-action ox-account-action--secondary"
+            to={caseData.merged_into_case_id ? supportCasePath(caseData.merged_into_case_id) : SUPPORT_DESTINATIONS.hub}>
+            {t(caseData.merged_into_case_id ? 'support.hub.viewCase' : 'support.hub.newCase')}
+          </Link>
+        )}
+      </div>: (
         <form onSubmit={send} className="mt-6 space-y-3" data-track-private>
           <label htmlFor={replyId} className="block text-sm text-fg-white">{t('support.hub.replyLabel')}
             <textarea

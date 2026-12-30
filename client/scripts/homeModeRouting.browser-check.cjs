@@ -3,12 +3,13 @@ const assert = require('node:assert/strict');
 const { chromium } = require('playwright-core');
 const { setTimeout: delay } = require('node:timers/promises');
 const { startPwaFixture } = require('./pwa-fixture-server.cjs');
+const chromeOptions = process.env.HOME_TEST_CHROME ? { executablePath: process.env.HOME_TEST_CHROME, headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] } : { channel: 'chrome', headless: true };
 const catalogs = { en: require('../src/locales/en.json'), ar: require('../src/locales/ar.json') };
 
 test('the built homepage stays in the customer workspace on desktop and mobile', { timeout: 180000 }, async () => {
   const fixture = await startPwaFixture();
   const baseUser = { ...fixture.state.user };
-  const browser = await chromium.launch({ channel: 'chrome', headless: true });
+  const browser = await chromium.launch(chromeOptions);
   const modes = ['guest', 'customer', 'helper', 'business_owner', 'business_manager', 'business_representative', 'business_employee'];
   const membership = { business_manager: 'manager', business_representative: 'representative', business_employee: 'employee' };
   const results = [];
@@ -83,10 +84,15 @@ test('the built homepage stays in the customer workspace on desktop and mobile',
       assert.ok(await Promise.race([chunkRequested, delay(15000, false, { ref: false })]), 'expected the discovery chunk within 15 seconds');
       // Suspense can retain the auth-loading shell with display:none while
       // showing the chunk fallback. Count the UI users can see and access.
-      await page.locator('.ox-loading-state:visible').waitFor();
+      // Wait for the accessible loading shell, not merely the outgoing
+      // auth spinner: the HomePage preload request starts before React
+      // commits the next Suspense fallback. The chunk stays held throughout
+      // this assertion, so a missing landmark cannot pass on the real page.
+      const fallbackMain = page.getByRole('main').filter({ has: page.locator('.ox-loading-state:visible') });
+      await fallbackMain.waitFor({ state: 'visible', timeout: 15000 });
+      assert.equal(await page.getByRole('main').count(), 1, 'fallback keeps one accessible main landmark');
       assert.equal(await page.locator('.ox-loading-state:visible').count(), 1, 'one visible loading announcement');
       assert.equal(await page.locator('.ox-navbar:visible').count(), 1, 'navigation remains available during loading');
-      assert.equal(await page.getByRole('main').count(), 1, 'fallback keeps one accessible main landmark');
       releaseChunk();
       await page.getByRole('heading', { name: catalogs.en.hero.title.replace(/\s+/g, ' '), exact: true }).waitFor();
       assert.equal(await page.locator('.ox-loading-state:visible').count(), 0, 'loading clears when discovery is ready');
@@ -106,7 +112,7 @@ test('locale bootstrap keeps cold mobile compact, warm navigation translated, an
   const manifest = JSON.parse(fs.readFileSync(path.join(buildRoot,'.vite/manifest.json'),'utf8'));
   const files = expression => new Set(Object.entries(manifest).filter(([key])=>expression.test(key)).map(([,entry])=>`/${entry.file}`));
   const full = files(/^src\/locales\/generated\/en-\d+\.json$/);
-  const compact = files(/^src\/locales\/generated\/en-fallback-\d+\.json$/);
+  const compact = files(/^src\/locales\/generated\/home-en\.json$/);
   const fullOnly = new Set([...full].filter(file=>!compact.has(file)));
   const compactOnly = new Set([...compact].filter(file=>!full.has(file)));
   assert.ok(fullOnly.size && compactOnly.size, 'separate English bootstrap assets exist in actual manifest');
@@ -115,7 +121,7 @@ test('locale bootstrap keeps cold mobile compact, warm navigation translated, an
   const localCatalogs = Object.fromEntries(['en','ht','fr','ar'].map(code=>[code,require(`../src/locales/${code}.json`)]));
   const fixture = await startPwaFixture();
   fixture.state.user = null;
-  const browser = await chromium.launch({channel:'chrome',headless:true});
+  const browser = await chromium.launch(chromeOptions);
   const samples=[];
   const heading = (page,language) => page.getByRole('heading',{name:localCatalogs[language].hero.title.replace(/\s+/g,' '),exact:true});
   const timings = page => page.evaluate(()=>performance.getEntriesByType('resource').filter(entry=>new URL(entry.name).pathname.startsWith('/assets/')).reduce((sum,entry)=>({
@@ -151,19 +157,15 @@ test('locale bootstrap keeps cold mobile compact, warm navigation translated, an
         await cta.scrollIntoViewIfNeeded();
         const ctaBounds=await cta.boundingBox();
         assert.ok(ctaBounds&&ctaBounds.x>=0&&ctaBounds.x+ctaBounds.width<=320&&ctaBounds.height>=44,`${language} CTA remains visible and tappable`);
-        if(language==='en'){
-          assert.ok([...requested].some(file=>fullOnly.has(file)));
-          assert.equal([...requested].some(file=>compactOnly.has(file)),false);
-        }else{
-          assert.ok([...requested].some(file=>compactOnly.has(file)));
-          assert.equal([...requested].some(file=>fullOnly.has(file)),false,`${language} must not fetch full English at mount`);
-        }
+        assert.ok([...requested].some(file=>compactOnly.has(file)), `${language} must load the homepage fallback`);
+        assert.equal([...requested].some(file=>fullOnly.has(file)),false,`${language} must not fetch full English at mount`);
+        assert.ok([...requested].some(file=>files(new RegExp(`^src/locales/generated/home-${language}\\.json$`)).has(file)));
         const cold={ms:Date.now()-started,requestAssets:requested.size,...await timings(page)};
         requested.clear();
         const warmStarted=Date.now();
         await page.reload({timeout:90000});
         await heading(page,language).waitFor({timeout:90000});
-        if(language!=='en')assert.equal([...requested].some(file=>fullOnly.has(file)),false,`${language} warm must remain compact`);
+        assert.equal([...requested].some(file=>fullOnly.has(file)),false,`${language} warm must remain compact`);
         assert.deepEqual(errors,[]);
         samples.push({language,width:320,syntheticSlowSaveData:language==='ht',cold,warm:{ms:Date.now()-warmStarted,requestAssets:requested.size,...await timings(page)}});
       }finally{await context.close()}
@@ -211,7 +213,7 @@ test('locale bootstrap keeps cold mobile compact, warm navigation translated, an
 test('offline first English switch keeps Haitian Creole preference through the honest offline reload and recovery', {timeout:120000}, async () => {
   const fixture=await startPwaFixture();
   fixture.state.user=null;
-  const browser=await chromium.launch({channel:'chrome',headless:true});
+  const browser=await chromium.launch(chromeOptions);
   const context=await browser.newContext({viewport:{width:1440,height:900},serviceWorkers:'allow'});
   const page=await context.newPage();
   const ht=require('../src/locales/ht.json'), en=require('../src/locales/en.json');
@@ -258,7 +260,7 @@ test('offline first English switch keeps Haitian Creole preference through the h
 test('rare route preload registries stay off the guest shell and denied private deep links', {timeout:120000}, async () => {
   const fs = require('node:fs'), path = require('node:path');
   const manifest = JSON.parse(fs.readFileSync(path.join(__dirname,'../dist/.vite/manifest.json'),'utf8'));
-  const names = ['Media','Career','Discovery'];
+  const names = ['Media','Career','Discovery','Logistics'];
   const keys = Object.fromEntries(names.map(name => [name, 'src/utils/deferred'+name+'Routes.js']));
   const groupAssets = Object.fromEntries(names.map(name => [name,'/'+manifest[keys[name]].file]));
   const staticClosure = new Set();
@@ -270,12 +272,13 @@ test('rare route preload registries stay off the guest shell and denied private 
   }
   const fixture=await startPwaFixture();
   fixture.state.user=null;
-  const browser=await chromium.launch({channel:'chrome',headless:true});
+  const browser=await chromium.launch(chromeOptions);
   try {
     for(const [route,heading,expected,finalPath] of [
       ['/', catalogs.en.hero.title, null, '/'],
       ['/franchise/my-locations', null, null, '/login'],
       ['/media/messages', null, null, '/login'],
+      ['/logistics/orders', null, null, '/login'],
       ['/blog',catalogs.en.blog.title,'Discovery','/blog'],
       ['/careers/salaries',catalogs.en.careers.mk.salaries.insightTitle,'Career','/careers/salaries'],
       ['/media',catalogs.en.media.landing.discoverTitle,'Media','/media'],

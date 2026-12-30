@@ -59578,6 +59578,7 @@
     }
   },
   "reservationRequest": {
+    "invalidClock": "请选择餐厅时区中明确无歧义的时间。",
     "eyebrow": "规划您的到访",
     "steps": "预订申请步骤",
     "visit": "您的到访",

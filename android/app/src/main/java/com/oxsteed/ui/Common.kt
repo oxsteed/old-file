@@ -21,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -33,6 +34,7 @@ import com.oxsteed.core.FoodOrder
 import com.oxsteed.core.Money
 import com.oxsteed.core.MoneyLineKind
 import com.oxsteed.core.moneyLines
+import kotlinx.coroutines.launch
 
 /**
  * Honest load state for every customer surface: skeleton while loading,
@@ -60,6 +62,74 @@ fun <T> rememberLoad(key: Any?, loader: suspend () -> T): Pair<LoadState<T>, () 
         }
     }
     return state to { reloadTick++ }
+}
+
+data class PageBatch<T>(val items: List<T>, val nextCursor: String?)
+data class PagedResult<T>(
+    val state: LoadState<List<T>>, val hasMore: Boolean, val loadingMore: Boolean,
+    val moreFailed: Boolean, val reload: () -> Unit, val loadMore: () -> Unit, val refreshRequired: Boolean = false,
+)
+
+@Composable
+fun <T> rememberPaged(key: Any?, id: (T) -> String, orderMerged: (List<T>) -> List<T> = { it }, loader: suspend (String?) -> PageBatch<T>): PagedResult<T> {
+    val scope = rememberCoroutineScope()
+    var generation by remember(key) { mutableIntStateOf(0) }
+    var state by remember(key) { mutableStateOf<LoadState<List<T>>>(LoadState.Loading) }
+    var nextCursor by remember(key) { mutableStateOf<String?>(null) }
+    var loadingMore by remember(key) { mutableStateOf(false) }
+    var moreFailed by remember(key) { mutableStateOf(false) }
+    var refreshRequired by remember(key) { mutableStateOf(false) }
+    LaunchedEffect(key, generation) {
+        state = LoadState.Loading
+        nextCursor = null
+        loadingMore = false
+        moreFailed = false
+        refreshRequired = false
+        state = try {
+            val page = loader(null)
+            nextCursor = page.nextCursor
+            LoadState.Content(page.items.distinctBy(id))
+        } catch (e: ApiException) {
+            LoadState.Failed(offline = e.status == 0)
+        } catch (_: Exception) {
+            LoadState.Failed(offline = false)
+        }
+    }
+    return PagedResult(state, nextCursor != null, loadingMore, moreFailed, { generation++ }, loadMore@{
+        if (refreshRequired) { generation++; return@loadMore }
+        val cursor = nextCursor ?: return@loadMore
+        if (loadingMore) return@loadMore
+        val version = generation
+        loadingMore = true
+        moreFailed = false
+        scope.launch {
+            try {
+                val page = loader(cursor)
+                if (version == generation) {
+                    val existing = (state as? LoadState.Content)?.data ?: emptyList()
+                    if (page.nextCursor == cursor) throw ApiException(400, null)
+                    state = LoadState.Content(orderMerged((existing + page.items).distinctBy(id)))
+                    nextCursor = page.nextCursor
+                }
+            } catch (e: ApiException) {
+                if (version == generation) {
+                    moreFailed = true
+                    refreshRequired = e.status == 400
+                }
+            } catch (_: Exception) {
+                if (version == generation) moreFailed = true
+            } finally {
+                if (version == generation) loadingMore = false
+            }
+        }
+    }, refreshRequired = refreshRequired)
+}
+
+@Composable
+fun MorePageButton(loading: Boolean, failed: Boolean, refreshRequired: Boolean = false, onClick: () -> Unit) {
+    Button(enabled = !loading, onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+        Text(stringResource(if (refreshRequired) R.string.refresh else if (failed) R.string.retry else if (loading) R.string.loading else R.string.load_more))
+    }
 }
 
 @Composable

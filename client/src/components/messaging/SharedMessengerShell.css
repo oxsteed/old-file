@@ -2534,3 +2534,135 @@ html:not(.dark) .msg-thread-context-badge {
   background: rgba(37, 99, 235, 0.1);
   color: #1d4ed8;
 }
+
+/* Satellite threads (careers, disputes, tool-rental escalations) */
+.messages-aux-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  border: 1px solid var(--messages-border);
+  border-radius: 14px;
+  background: var(--messages-surface);
+  color: var(--messages-text);
+  padding: 0.75rem;
+  min-height: 0;
+}
+
+.messages-aux-thread-head h3 {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.messages-aux-thread-sub {
+  margin: 0.25rem 0 0;
+  font-size: 0.8rem;
+  color: var(--messages-text-muted);
+}
+
+.messages-aux-thread-scroll {
+  max-height: 420px;
+  padding: 0.35rem 0.15rem;
+}
+
+.messages-aux-load-earlier {
+  align-self: center;
+  border: 1px solid var(--messages-border);
+  background: var(--messages-surface-muted);
+  color: var(--messages-text);
+  border-radius: 999px;
+  padding: 0.35rem 0.85rem;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.messages-aux-load-earlier:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.messages-aux-sender {
+  margin: 0 0 0.2rem 0.35rem;
+  font-size: 0.72rem;
+  color: var(--messages-text-muted);
+}
+
+.messages-aux-badge {
+  margin-inline-start: 0.35rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  background: var(--messages-chip-bg);
+  font-size: 0.65rem;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+
+.messages-aux-composer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem;
+  margin-top: 0.35rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--messages-border);
+}
+
+.messages-aux-composer-input {
+  flex: 1 1 12rem;
+  min-width: 0;
+  border: 1px solid var(--messages-border);
+  border-radius: 12px;
+  background: var(--messages-surface-muted);
+  color: var(--messages-text);
+  padding: 0.5rem 0.65rem;
+  font-size: 0.875rem;
+  resize: vertical;
+}
+
+.messages-aux-composer-send {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 0;
+  border-radius: 12px;
+  background: #ea580c;
+  color: #fff;
+  cursor: pointer;
+}
+
+.messages-aux-composer-send:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.messages-aux-composer-error {
+  flex: 1 1 100%;
+  font-size: 0.75rem;
+  color: #f87171;
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.messages-aux-composer-retry {
+  font-weight: 600;
+  text-decoration: underline;
+  background: none;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+}
+
+.messages-aux-escalation-card {
+  margin-bottom: 0.75rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--messages-border);
+}
+
+.messages-aux-escalation-card:last-child {
+  border-bottom: 0;
+  margin-bottom: 0;
+  padding-bottom: 0;
+}

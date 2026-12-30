@@ -142,7 +142,10 @@ async function routeNextConversation(req, res) {
     const convResult = await query(
       `SELECT sq.id as queue_id, sq.conversation_id
       FROM support_queue sq
+      JOIN support_conversations sc ON sc.id = sq.conversation_id AND sc.business_id = sq.business_id
       WHERE sq.business_id = $1 AND sq.status = 'waiting'
+        AND sc.agent_id IS NULL
+        AND sc.status NOT IN ('resolved', 'closed', 'merged', 'pending_verification')
       ORDER BY
         CASE sq.priority
           WHEN 'urgent' THEN 1
@@ -163,7 +166,6 @@ async function routeNextConversation(req, res) {
       });
     }
 
-    const { conversation_id } = convResult.rows[0];
 
     const employerId = await supportEmployerService.ensureBusinessEmployer(businessId);
 
@@ -195,6 +197,29 @@ async function routeNextConversation(req, res) {
     const agent = agents.rows[0];
 
     const assignment = await withTransaction(pool, async (client) => {
+      // The agent row is the same lock used by shift punches. Recheck
+      // availability and capacity after acquiring it, so a newly started
+      // break cannot be assigned work by an earlier queue selection.
+      const lockedAgent = await client.query(
+        `SELECT id, max_concurrent_chats FROM support_agents
+          WHERE id = $1 AND employer_id = $2 AND status = 'active'
+            AND is_available = true FOR UPDATE`, [agent.id, employerId]);
+      if (!lockedAgent.rows.length) return null;
+      const active = await client.query(
+        "SELECT COUNT(*)::int AS count FROM conversation_assignments WHERE agent_id = $1 AND status = 'active'", [agent.id]);
+      if (active.rows[0].count >= lockedAgent.rows[0].max_concurrent_chats) return null;
+      // Select the highest eligible conversation inside the claim
+      // transaction; stale and concurrently claimed/resolved rows cannot
+      // monopolize routing. The earlier read is only an empty-queue hint.
+      const next = await client.query(
+        `SELECT sq.conversation_id FROM support_queue sq
+          JOIN support_conversations sc ON sc.id = sq.conversation_id AND sc.business_id = sq.business_id
+          WHERE sq.business_id = $1 AND sq.status = 'waiting' AND sc.agent_id IS NULL
+            AND sc.status NOT IN ('resolved', 'closed', 'merged', 'pending_verification')
+          ORDER BY CASE sq.priority WHEN 'urgent' THEN 1 WHEN 'high' THEN 2 WHEN 'normal' THEN 3 WHEN 'low' THEN 4 END,
+            sq.queued_at, sq.id LIMIT 1 FOR UPDATE OF sc SKIP LOCKED`, [businessId]);
+      if (!next.rows.length) return null;
+      const { conversation_id } = next.rows[0];
       // Assignment, conversation ownership, and queue visibility must move
       // together. Otherwise a failed second write leaves the router and the
       // support UI disagreeing about who owns the conversation.
@@ -235,8 +260,9 @@ async function routeNextConversation(req, res) {
       return created.rows[0];
     });
 
+    if (!assignment) return res.json({ success: true, data: null, message: 'No conversations or agents currently available' });
     logger.info('Conversation routed to agent', {
-      conversationId: conversation_id,
+      conversationId: assignment.conversation_id,
       agentId: agent.id
     });
 

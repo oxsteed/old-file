@@ -206,7 +206,7 @@ claimRouter.post('/:claimId/withdraw', authenticate, rejectImpersonated, h(async
 
 const meRouter = express.Router();
 // 225 customer: own recent business visits and their issue status.
-meRouter.get('/', authenticate, h(async (req, res) => res.json(await oversight.myVisits(req.user.id))));
+meRouter.get('/', authenticate, h(async (req, res) => res.json(await oversight.myVisits(req.user.id, req.query.appointmentId))));
 
 const formerRouter = express.Router();
 formerRouter.get('/', authenticate, h(async (req, res) => res.json(await continuity.myFormerWorkplaces(req.user.id))));

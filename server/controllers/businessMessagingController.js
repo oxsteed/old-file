@@ -342,6 +342,12 @@ async function getConversation(req, res, next) {
 
 async function sendMessage(req, res, next) {
   try {
+    // Cookie auth can change in another tab before an offline replay is
+    // transmitted. The client-provided sender is an assertion only; the
+    // authenticated session and existing access checks remain authoritative.
+    if (req.body?.expectedSenderId != null && String(req.body.expectedSenderId) !== String(req.user.id)) {
+      throw new AppError('The sending account changed', 409, 'outbox_sender_changed');
+    }
     const { businessId, conversationId } = req.params;
     const { content, message_type = 'text', attachments = [] } = req.body;
     let normalizedContent = typeof content === 'string' ? content.trim() : '';

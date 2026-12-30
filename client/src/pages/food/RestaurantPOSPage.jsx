@@ -11,6 +11,7 @@ import api from '../../api/axios';
 import { getFoodRestaurant, formatFoodMoney, listRestaurantTables, updateFoodMenuItem } from '../../api/food';
 import TenantIdentity, { PoweredByOxSteed } from '../../components/TenantIdentity';
 import { isNetworkFailure, usePosSync } from './usePosSync';
+import LateCashCorrectionPanel from './LateCashCorrectionPanel';
 import { clearPersistedCheckout, readPersistedCheckout, writePersistedCheckout } from './posCheckoutPersistence';
 import PosStaffSessionBar from './PosStaffSession';
 import {subscribeRestaurantDisplay} from '../../api/restaurantDisplaySocket';
@@ -369,6 +370,10 @@ export default function RestaurantPOSPage() {
     outboxCount: syncOutbox,
     reportFailedOperation,
     queueOfflineCashCheckout,
+    cashEntries,
+    retryCash,
+    verifyCashReceipt,
+    cashReceipt,reviewCashCorrection,confirmCashCorrection,cashCorrectionReview,cashCorrectionResult,cashCorrectionBusy,cashCorrectionError,cancelCashCorrection,
   } = usePosSync(restaurantId, canManage || canUsePos);
 
   const ticketRef = useRef(null);
@@ -731,33 +736,11 @@ export default function RestaurantPOSPage() {
       if (err?.response?.data?.code === 'discount_approval_required') {
         return { errorCode: 'discount_approval_required' };
       }
+      // Reviewing an unpriced ticket is not a cash tender. Retain the
+      // ticket and stable checkout ID; never queue a sale before confirm.
       if (method === 'cash' && isNetworkFailure(err)) {
-        const queued = queueOfflineCashCheckout({
-          method,
-          orderPayload: payload,
-          paymentPayload: {
-            paymentType: 'cash',
-            paymentMode: 'pay_at_restaurant',
-            shiftId: activeShift.id,
-            idempotencyKey: `pos-payment:${activeCheckoutId}`,
-          },
-        });
-        if (!queued) {
-          const message = t('food.pos.offlineCashReplayWaiting');
-          reportFailedOperation('pos_order', message);
-          toast.error(message);
-          return null;
-        }
-        setTicket([]);
-        setTableName('');
-        setTableId('');
-        setCovers('');
-        setGuestName('');
-        resetCheckout();
-        clearPersistedCheckout(restaurantId);
-        setShowPay(false);
-        toast.success(t('food.pos.offlineCashSaved'));
-        return { offlineQueued: true };
+        toast.error(t('food.pos.cashCorrection.needsOrder'));
+        return null;
       }
       const message = err?.response?.data?.message || t('food.pos.orderError');
       reportFailedOperation('pos_order', message);
@@ -802,10 +785,15 @@ export default function RestaurantPOSPage() {
     } catch (err) {
       const message = err?.response?.data?.message || t('food.pos.orderError');
       if (method === 'cash' && isNetworkFailure(err)) {
-        const queued = queueOfflineCashCheckout({
+        const originalActorId=checkoutOrder.metadata?.posCreatedByUserId || checkoutOrder.acting_staff_user_id;
+        const queued = String(originalActorId||'')===String(activeShift.staff_user_id||'') && queueOfflineCashCheckout({
           method,
           orderId: checkoutOrder.id,
           orderTotalCents: checkoutOrder.total_cents,
+          clientOrderId:checkoutOrder.client_order_id || checkoutId,
+          originalActorId,
+          currencyCode:checkoutOrder.currency_code,
+          confirmedTender: true,
           paymentPayload: {
             paymentType: 'cash',
             paymentMode: 'pay_at_restaurant',
@@ -902,8 +890,24 @@ export default function RestaurantPOSPage() {
               pending: syncPending,
               outbox: syncOutbox,
             })}
+            {cashEntries.length > 0 && (
+              <section aria-label={t('food.pos.offlineCashReviewTitle')}>
+                <ul>{cashEntries.map(entry => <li key={entry.operationId}>
+                  {entry.paymentPayload?.idempotencyKey || entry.operationId} · {localTime(entry.createdAt)} · {entry.lastError || t('food.pos.offlineCashReplayWaiting', {ns:'common'})}
+                  {entry.orderId && <span> · {t('food.pos.offlineCashOrder', {orderId:entry.orderId})}</span>}
+                </li>)}</ul>
+                <p>{!navigator.locks?.request ? t('food.pos.offlineCashBrowserUnsupported') : t('food.pos.offlineCashReviewHelp')}</p>
+                <button type="button" onClick={retryCash} disabled={!browserOnline || !navigator.locks?.request} data-track-private>{t('common.retry')}</button>
+                <button type="button" onClick={() => verifyCashReceipt(cashEntries[0])} disabled={!browserOnline || !navigator.locks?.request} data-track-private>{t('food.pos.offlineCashVerifyReceipt')}</button>
+                {cashReceipt && <p role="status">{cashReceipt.verified ? t('food.pos.offlineCashVerified', cashReceipt) : t('food.pos.offlineCashUnverified')}</p>}
+              </section>
+            )}
           </div>
         )}
+        {canManage && <LateCashCorrectionPanel restaurantId={restaurantId} entry={cashEntries?.[0]}
+          online={browserOnline} onReview={reviewCashCorrection} onConfirm={confirmCashCorrection}
+          review={cashCorrectionReview} result={cashCorrectionResult} busy={cashCorrectionBusy}
+          failed={cashCorrectionError} onCancel={cancelCashCorrection}/>}
         {/* Header */}
         <header className="fd-pos-header">
           <div className="fd-pos-identity-row">

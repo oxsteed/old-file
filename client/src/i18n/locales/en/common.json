@@ -8511,6 +8511,7 @@
     "uploaded": "Image uploaded privately. Send the request so the customer can preview it."
   },
   "businessStandards": {
+    "quoteExpired": "This quote has expired. Contact the issuing business for a replacement.",
     "title": "Quote standards and pricing templates",
     "help": "Prices use USD minor units. Defaults apply to new quotes; changing defaults never rewrites sent terms. Templates replace only the current draft’s pricing and terms.",
     "terms": "Terms for this quote",

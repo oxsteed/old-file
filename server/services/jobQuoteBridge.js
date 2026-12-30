@@ -22,7 +22,7 @@ async function assertCanQuoteJob(jobId, helperId, db = pool, { allowCapability =
        ) AS helper_capability_granted`
     : 'FALSE AS helper_capability_granted';
   const { rows } = await db.query(
-    `SELECT j.id, j.client_id, j.status, u.role AS helper_role,
+    `SELECT j.id, j.client_id, j.status, j.held_for_helper_id, j.hold_expires_at, u.role AS helper_role,
             ${capabilityProjection}
        FROM jobs j JOIN users u ON u.id = $2
       WHERE j.id = $1`,
@@ -35,6 +35,8 @@ async function assertCanQuoteJob(jobId, helperId, db = pool, { allowCapability =
     return { ok: false, status: 403, error: 'Only helpers can quote on jobs', code: 'helper_required' };
   }
   if (!['published', 'matched', 'negotiating'].includes(job.status)) return { ok: false, status: 409, error: 'This job is not accepting quotes', code: 'invalid_job_state' };
+  if (job.held_for_helper_id && new Date(job.hold_expires_at).getTime()>Date.now() && String(job.held_for_helper_id)!==String(helperId))
+    return {ok:false,status:409,error:'This planned job is temporarily reserved for its preferred helper.',code:'preferred_helper_hold'};
   return { ok: true, job };
 }
 

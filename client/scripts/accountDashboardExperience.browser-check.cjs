@@ -47,7 +47,7 @@ test('actual dashboard dispatcher and body journeys render from scoped synthetic
  let browser;
  try{
  browser=await chromium.launch({channel:'chrome',headless:true});const page=await browser.newPage({viewport:{width:1280,height:900},timezoneId:'America/New_York'});page.setDefaultTimeout(12000);
- const errors=[],requests=[];let mode='customer',projected=true,fail=false,denyMembership=false,account='fixture-a';
+ const errors=[],requests=[];let mode='customer',projected=true,fail=false,denyMembership=false,account='fixture-a';let rentalRows=[];const rentalOffsets=[];
  page.on('pageerror',e=>{errors.push(e.message);console.error('PAGE ERROR',e.stack);});
  await page.route('**/*',async route=>{
   const req=route.request(),u=new URL(req.url());if(u.origin!==origin)return route.abort();if(!u.pathname.startsWith('/api/'))return route.continue();
@@ -71,7 +71,8 @@ test('actual dashboard dispatcher and body journeys render from scoped synthetic
   if(p==='/vehicles/my')return ok({vehicles:[]});
   if(p==='/house/my')return ok([]);
   if(p==='/tool-rentals/me')return fail?bad():ok({tools:Array.from({length:8},(_,i)=>({id:i+1,title:'Fixture tool '+(i+1),name:'Fixture tool '+(i+1),status:'active',is_active:true,available:true,daily_rate:'12.34',currency:'USD'})),hasMore:false});
-  if(p==='/tool-rentals/bookings/owner'||p==='/tool-rentals/bookings/my')return ok([]);
+  if(p==='/tool-rentals/bookings/owner')return ok([]);
+  if(p==='/tool-rentals/bookings/my'){const offset=Number(u.searchParams.get('offset')||0);rentalOffsets.push(offset);return ok(rentalRows.slice(offset,offset+30));}
   if(p==='/bookings'||p==='/bookings/sponsorships/mine')return ok({data:[]});
   if(p==='/me/businesses')return ok({data:{items:[{business_id:41,business_name:'Fixture workspace',role:mode.replace('business_',''),status:'active',business_kind:'service'},{business_id:42,business_name:'Pending workspace',role:mode.replace('business_',''),status:'pending'}]}});
   if(p==='/businesses/41/me'&&denyMembership)return route.fulfill({status:403,json:{}});
@@ -125,6 +126,20 @@ test('actual dashboard dispatcher and body journeys render from scoped synthetic
  await page.locator('button.my-bookings-tab.active').filter({hasText:/My Tools Rented/}).waitFor();
  await page.goto(origin+'/my-bookings?mode=customer&tab=my-tools');await ownerTab.waitFor();assert.match(await ownerTab.innerText(),/0/);
  await page.goto(origin+'/my-bookings?mode=customer&tab=my-tools&bookingId=200');await page.locator('button.my-bookings-tab.active').filter({hasText:/Tools I Rented/}).waitFor();assert.match(await page.getByRole('button',{name:/Tools I Rented/i}).getAttribute('class'),/\bactive\b/);
+ // Exact PostgreSQL BIGINT strings, including one beyond MAX_SAFE_INTEGER,
+ // must locate the correct invoice once across paginated responses.
+ rentalRows=Array.from({length:31},(_,i)=>({id:String(i+1),tool_id:i+1,customer_id:'fixture-a',owner_id:'fixture-owner',name:'Fixture invoice rental '+i,start_date:'2099-01-01',end_date:'2099-01-03',created_at:'2098-12-01',currency:'USD',total_price:20,status:'invoice_sent',invoice_id:i+10,invoice_number:'INV-'+i,invoice_total_amount:20,invoice_currency:'USD'}));
+ rentalRows[30]={...rentalRows[30],id:'9007199254740993'};
+ for(const id of ['1','9007199254740993']){
+   rentalOffsets.length=0;
+   await page.goto(origin+'/my-bookings?mode=customer&bookingId='+id+'&openPayment=1');
+   const card=page.locator('[id="booking-'+id+'"]');
+   await card.waitFor();await page.waitForFunction(id=>document.getElementById('booking-'+id)?.classList.contains('booking-card--deep-linked'),id);
+   await page.waitForFunction(id=>document.activeElement===document.querySelector('[id="booking-'+id+'"] [data-payment-reference]'),id);
+   assert.deepEqual(rentalOffsets,id==='1'?[0]:[0,30]);
+   assert.equal(new URL(page.url()).searchParams.has('bookingId'),false);
+ }
+ rentalRows=[];
  await page.setViewportSize({width:320,height:850});await goto('life_only',false,'ar');await page.locator('.ox-life-dashboard').waitFor();await page.addStyleTag({content:'html{font-size:20px!important}'});await noOverflow();await page.screenshot({path:'/tmp/account-dashboard-life-ar-320.png',fullPage:true});
  for(const [m,selector] of [['customer','.ox-customer-dashboard'],['tool_owner','.ox-tool-dashboard'],['helper','.ox-helper-dashboard'],['business_manager','.ox-business-role-dashboard']]){
   await page.setViewportSize({width:390,height:850});await goto(m,m==='customer','ar');await page.locator(selector).waitFor();await page.addStyleTag({content:'html{font-size:20px!important}'});await noOverflow();

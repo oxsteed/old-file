@@ -735,6 +735,53 @@ jobs:
           NODE_ENV: test
         run: npm run migrate
 
+      - name: Restaurant POS late-cash and integrity PostgreSQL regression
+        working-directory: server
+        env:
+          NODE_ENV: test
+          FR_T2_TEST_DATABASE_URL: postgresql://oxsteed:statement-test-password@127.0.0.1:5432/fr_t2?sslmode=disable
+          FR_T2_REQUIRE_DB_TESTS: '1'
+        run: |
+          set -euo pipefail
+          node - <<'NODE'
+          const { Client } = require('pg');
+          const expected = 'postgresql://oxsteed:statement-test-password@127.0.0.1:5432/fr_t2?sslmode=disable';
+          if (process.env.FR_T2_TEST_DATABASE_URL !== expected || process.env.NODE_ENV !== 'test') {
+            throw new Error('Expected the disposable POS CI database on the loopback service');
+          }
+          const url = new URL(expected);
+          url.pathname = '/postgres';
+          const db = new Client({ connectionString: url.toString() });
+          (async () => {
+            await db.connect();
+            try {
+              for (let attempt = 0; ; attempt++) {
+                try {
+                  // The preceding step ran the full, current migration catalog
+                  // on this job's disposable PostgreSQL service.
+                  await db.query('CREATE DATABASE fr_t2 TEMPLATE credit_statement_test');
+                  break;
+                } catch (error) {
+                  if (error.code !== '55006' || attempt >= 4) throw error;
+                  await new Promise(resolve => setTimeout(resolve, 1000));
+                }
+              }
+            } finally { await db.end(); }
+          })().catch(error => { console.error(error.message); process.exitCode = 1; });
+          NODE
+          npx jest --runInBand --runTestsByPath __tests__/restaurantPosIntegrity.db.test.js --json --outputFile=pos-integrity-db-results.json
+          node - <<'NODE'
+          const assert = require('node:assert/strict');
+          const result = require('./pos-integrity-db-results.json');
+          assert.equal(result.numPendingTests, 0, 'POS database suite must not skip any tests');
+          assert.equal(result.numTodoTests, 0, 'POS database suite must not contain unexecuted TODOs');
+          assert.equal(result.numFailedTests, 0);
+          assert.equal(result.numPassedTestSuites, 1);
+          assert.ok(result.testResults[0].assertionResults.some(test =>
+            test.status === 'passed' && test.title.startsWith('PO5 concurrent closed-drawer corrections')),
+            'The actual PO5 concurrency test must have executed');
+          NODE
+
       - name: Clinic migrated disposable database regression
         working-directory: server
         env:

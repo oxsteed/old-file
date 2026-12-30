@@ -1185,6 +1185,11 @@
     "title": "Network"
   },
   {
+    "path": "/notifications",
+    "section": "notifications",
+    "title": "Notifications"
+  },
+  {
     "path": "/offers/:id",
     "section": "offers",
     "title": "Offers Id"

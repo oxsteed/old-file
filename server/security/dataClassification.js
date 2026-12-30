@@ -110,6 +110,24 @@ const ENCRYPTED_COLUMNS = new Set([
  * "schema.table.column": [class, protection, note]
  */
 const OVERRIDES = {
+  // Closed-drawer correction is restricted financial operation evidence. No
+  // narrative, customer contact, provider credentials or raw receipt data.
+  'public.restaurant_pos_late_cash_corrections.reason_code': ['O1','plaintext-justified','Closed manager attestation reason enum, not personal narrative.'],
+  'public.restaurant_pos_late_cash_corrections.original_staff_user_id': ['O1','plaintext-justified','Historical accountable drawer actor UUID required to reconcile audited cash; no names or contact data.'],
+  'public.restaurant_pos_late_cash_corrections.manager_user_id': ['O1','plaintext-justified','Historical authorizing manager UUID required by append-only financial audit.'],
+  'public.restaurant_pos_late_cash_corrections.amount_cents': ['O1','plaintext-justified','Exact already-counted operational cash correction amount required for ledger aggregation and scope checks.'],
+  'public.restaurant_pos_late_cash_corrections.counted_cents': ['O1','plaintext-justified','Original closed drawer aggregate counted cash amount, required to independently verify correction evidence.'],
+  'public.restaurant_pos_late_cash_corrections.expected_cents': ['O1','plaintext-justified','Original closed drawer aggregate expected cash amount required to verify correction evidence.'],
+  'public.restaurant_pos_late_cash_corrections.overage_cents': ['O1','plaintext-justified','Original closed drawer cash variance aggregate consumed by new correction records, not personal content.'],
+  'public.restaurant_pos_late_cash_corrections.prior_corrections_cents': ['O1','plaintext-justified','Aggregate of earlier corrections under the original drawer lock, needed to prevent double use of counted cash.'],
+
+  'public.consulting_sessions_scheduled.reminder_schedule_revision': ['O1', 'plaintext-justified', 'Schedule revision counter for reminder deduplication, no personal content.'],
+  'public.quote_requests.calendar_schedule_revision': ['O1', 'plaintext-justified', 'Schedule revision counter for reminder deduplication, no personal content.'],
+  'public.direct_calendar_reminder_deliveries.schedule_revision': ['O1', 'plaintext-justified', 'Schedule revision counter for reminder deduplication, no personal content.'],
+  'public.calendar_notifications.delivered_channels': ['O1', 'plaintext-justified', 'Closed enum of successfully delivered notification channels, no personal content.'],
+  'public.booking_requests.client_request_fingerprint': ['S3','hashed','SHA-256 of normalized creation intent and request UUID; actor-scoped replay equality only, no raw address or contact content.'],
+  'public.tool_rentals_bookings.return_reschedule_proposal_id': ['O1','plaintext-justified','Random revision UUID for an existing booking return proposal; grants no authorization.'],
+  'public.cart_approvals.review_revision': ['S3', 'hashed', 'SHA-256 review digest scoped to share and reviewing account over canonical purchasable items, quantity, stamped price and currency. No raw cart snapshot is duplicated.'],
   // Manual invoice proof-use receipts use a row-bound payout envelope. The
   // version is an operational PostgreSQL concurrency marker, not a credential.
   'public.business_invoice_payment_proof_uses.proof_ref_encrypted': ['S2', 'encrypted', 'v2 payout DEK envelope; bound to ledger ID, business and invoice; retained decrypt key required'],

@@ -44,18 +44,33 @@ window.__rx = [];
 window.__dispenseOperations = [];
 export default {
   get: async (url) => {
-    if (url === '/clinic/mine') return { data: [{ id: 'c1', name: 'Clinique Espoir', commune: 'Delmas', department: 'Ouest', default_currency: 'HTG', role: 'nurse' }] };
+    if (url === '/clinic/mine') return { data: [{ id: 'c1', name: 'Clinique Espoir', commune: 'Delmas', department: 'Ouest', default_currency: 'HTG', role: 'owner' }] };
     if (url === '/clinic/c1/queue') return { data: structuredClone(window.__queue) };
+    if (url === '/clinic/c1/patients/p1') return { data: {...window.__patient, id:'p1', firstName:'Synthetic', lastName:'A', patientCode:'P-00001'} };
+    if (url === '/clinic/c1/patients/p1/visits') return { data: [{...window.__visit, id:'v1',patientId:'p1'}] };
+    if (url === '/clinic/c1/visits/v1/prescriptions') return new Promise(resolve => { window.__resolveA = () => resolve({data:[{...window.__rx[0],id:'old',medicationName:'OLD A MEDICATION'}]}); });
+    if (url === '/clinic/c1/visits/v1/lab-orders') return new Promise(resolve => { window.__resolveLabA = () => resolve({data:[{id:'old-lab',testName:'OLD A LAB',status:'ordered'}]}); });
+    if (url === '/clinic/c1/visits/v2/lab-orders') { if(window.__failLab)throw new Error('synthetic lab failure'); return {data:[]}; }
     if (url === '/clinic/c1/patients/p2') return { data: structuredClone(window.__patient) };
     if (url === '/clinic/c1/patients/p2/visits') return { data: [structuredClone(window.__visit)] };
     if (url === '/clinic/c1/patients') return { data: [structuredClone(window.__patient)] };
     if (url === '/clinic/c1/medications') return { data: structuredClone(window.__meds) };
     if (url === '/clinic/c1/visits/v2/prescriptions') return { data: structuredClone(window.__rx) };
     if (url === '/clinic/c1/pharmacy/pending') return { data: structuredClone(window.__rx.filter((r) => r.status === 'pending' || r.status === 'partially_dispensed')) };
-    if (url === '/clinic/c1/pharmacy/expiring') return { data: [] };
+    if (url === '/clinic/c1/pharmacy/expiring') { if(window.__failExpiry) throw Error('synthetic expiry read failure'); return { data: [] }; }
+    if (url.endsWith('/access-log')) { if(window.__failAccess) throw Error('synthetic access read failure'); return { data: [] }; }
+    if (url === '/clinic/c1/billing/reconciliation') return {data:{tenders:[],invoices:[],unverifiedOutstanding:[]}};
+    if (['/clinic/c1/lab/tests','/clinic/c1/appointments','/clinic/c1/appointments/overdue','/clinic/c1/reminders/due','/clinic/c1/invoices'].includes(url) || url.endsWith('/reminders')) return {data:[]};
     throw new Error('unexpected GET ' + url);
   },
   post: async (url, body) => {
+    if (url === '/clinic/c1/patients/by-code') {
+      if(body.code==='ERROR')throw Error('synthetic read failure');
+      if(body.code==='NONE')throw {response:{status:404}};
+      return {data:structuredClone(window.__patient)};
+    }
+    if (url === '/clinic/c1/patients/by-phone') return {data:[structuredClone(window.__patient),{...window.__patient,id:'p1',patientCode:'P-00001',firstName:'Synthetic',lastName:'A'}]};
+
     if (url === '/clinic/c1/visits/v1/transition') {
       const row = window.__queue.find((v) => v.id === 'v1');
       row.status = body.status;
@@ -87,6 +102,11 @@ export default {
       Object.assign(window.__visit, body, { vitals: body.vitals || window.__visit.vitals });
       return { data: structuredClone(window.__visit) };
     }
+    if (url === '/clinic/c1/patients/p1') return { data: {...window.__patient, id:'p1', firstName:'Synthetic', lastName:'A', patientCode:'P-00001'} };
+    if (url === '/clinic/c1/patients/p1/visits') return { data: [{...window.__visit, id:'v1',patientId:'p1'}] };
+    if (url === '/clinic/c1/visits/v1/prescriptions') return new Promise(resolve => { window.__resolveA = () => resolve({data:[{...window.__rx[0],id:'old',medicationName:'OLD A MEDICATION'}]}); });
+    if (url === '/clinic/c1/visits/v1/lab-orders') return new Promise(resolve => { window.__resolveLabA = () => resolve({data:[{id:'old-lab',testName:'OLD A LAB',status:'ordered'}]}); });
+    if (url === '/clinic/c1/visits/v2/lab-orders') { if(window.__failLab)throw new Error('synthetic lab failure'); return {data:[]}; }
     if (url === '/clinic/c1/patients/p2') {
       for (const [k, v] of Object.entries(body)) if (v !== undefined) window.__patient[k] = v;
       return { data: structuredClone(window.__patient) };
@@ -101,7 +121,7 @@ export default {
       },
     }],
   });
-  const browser = await chromium.launch({ headless: true, channel: 'chrome' });
+  const browser = await chromium.launch({ headless: true, ...(process.env.CLINIC_CHROME ? { executablePath: process.env.CLINIC_CHROME } : { channel: 'chrome' }) });
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
     page.setDefaultTimeout(9000);
@@ -169,6 +189,52 @@ export default {
     assert.equal(dispenseProof.quantityDispensed,30);
     assert.match(dispenseProof.operations[0].operationId,/^[a-f0-9-]{36}$/i);
     assert.equal(dispenseProof.pending,null);
+
+    // CL1: force A to complete after B. A is never rendered under B's header.
+    await page.getByRole('button', { name: tr.tabs.queue, exact: true }).click();
+    await firstRow.getByRole('button', { name: tr.queue.openChart, exact: true }).click();
+    await page.getByRole('heading', { name: 'Synthetic A' }).waitFor();
+    await page.waitForFunction(() => typeof window.__resolveA === 'function');
+    await page.getByRole('button', { name: tr.tabs.queue, exact: true }).click();
+    await secondRow.getByRole('button', { name: tr.queue.openChart, exact: true }).click();
+    await page.getByRole('heading', { name: 'Marie Jean' }).waitFor();
+    await page.waitForFunction(() => typeof window.__resolveLabA === 'function');
+    await page.evaluate(() => {window.__resolveA();window.__resolveLabA();});
+    await page.getByText('Paracetamol', { exact: false }).first().waitFor();
+    assert.equal(await page.getByText('OLD A MEDICATION', { exact: false }).count(), 0);
+    assert.equal(await page.getByText('OLD A LAB', { exact: false }).count(), 0);
+
+    // CL2: both appointment and invoice creation require a new explicit
+    // patient selection after zero results, ambiguity, or a failed lookup.
+    for (const [tab, submit] of [[tr.tabs.appointments,tr.appointments.bookButton],[tr.tabs.billing,tr.billing.createButton]]) {
+      await page.getByRole('button',{name:tab,exact:true}).click();
+      const query=page.getByPlaceholder(tr.checkin.searchPlaceholder);
+      const search=page.getByRole('button',{name:tr.search,exact:true});
+      const submitButton=page.getByRole('button',{name:submit,exact:true});
+      for (const invalid of ['NONE','1234567890','ERROR']) {
+        await query.fill('P-00002');await search.click();
+        await page.getByRole('button',{name:tr.checkin.select,exact:true}).first().click();
+        await page.waitForFunction(() => [...document.querySelectorAll('button[type="submit"]')].some(button=>!button.disabled));
+        await query.fill(invalid);
+        assert.equal(await submitButton.isDisabled(),true);
+        await search.click();
+        if(invalid==='1234567890') await page.getByText('Synthetic A',{exact:true}).waitFor();
+        else if(invalid==='NONE') await page.getByText(tr.checkin.notFound,{exact:true}).waitFor();
+        else await page.getByText(tr.loadError,{exact:false}).first().waitFor();
+        assert.equal(await submitButton.isDisabled(),true);
+      }
+    }
+
+    // CL3: a failed prescription read is not rendered as empty; independent
+    // expiry panel failure preserves pending prescriptions and offers retry.
+    await page.evaluate(()=>{window.__failExpiry=true;});
+    await page.getByRole('button',{name:tr.tabs.pharmacy,exact:true}).click();
+    const retry = page.getByRole('button',{name:en.common.retry,exact:true});
+    await retry.waitFor();
+    await page.getByText(tr.pharmacy.pendingEmpty,{exact:true}).waitFor();
+    await page.evaluate(()=>{window.__failExpiry=false;});await retry.click();
+    await retry.waitFor({state:'hidden'});
+
 
     // Creole: the same workspace renders Haitian Creole labels.
     await page.evaluate(() => window.creole());

@@ -326,6 +326,7 @@ test('rare route registries defer all page imports and preserve exact lazy targe
   const groups = {
     Media: 'MediaShell MediaFeedPage MediaPostDetailPage MediaComposePage MediaBookmarksPage MediaSearchPage MediaCommunitiesPage MediaCommunityPage MediaNotificationsPage MediaMessagesPage MediaActorPage MediaVerificationPage MediaCreatorPage',
     Career: 'CareerOpeningPage MyCareerApplicationsPage CareerEmployersPage CareerEmployerPage CareerSalariesPage CareerInterviewTipsPage CareerInterviewRoomPage',
+    Logistics: 'CampaignsPage CampaignDetailPage NewCampaignPage EditCampaignPage SourcingPage MarketplaceReturnsRoutesPage NewRequestPage RequestDetailPage OrdersPage OrderDetailPage ShipmentsPage ShipmentDetailPage WarehousingPage DistributionPage CompliancePage LogisticsFinancePage LogisticsPaymentsPage',
     Discovery: 'ConsultingIntakePage ConsultingFeedbackPage FranchiseIntakePage FranchiseApplicantDashboard FranchiseTerritoryOpsPage FranchiseMyLocations FranchiseTerritoryInvitationPage CommunityPage BlogPage PressPage ToolRentalsBrowse ToolRentalsAnalytics ConsultingFullPortal ConsultingPortalPage LearnModePage',
   };
   let count = 0;
@@ -348,7 +349,7 @@ test('rare route registries defer all page imports and preserve exact lazy targe
     for (const name of expected) {
       count++;
       assert.ok(app.includes(`const ${name} = lazyWithRetry(deferred${group}Route('${name}'));`), name);
-      const target = '../pages/' + (group === 'Media' ? 'media/' : '') + name;
+      const target = '../pages/' + (group === 'Media' ? 'media/' : group === 'Logistics' ? 'logistics/' : '') + name;
       requests.length = 0;
       assert.equal((await module.exports.routes[name]()).default, target);
       assert.deepEqual(requests, [target]);
@@ -358,8 +359,8 @@ test('rare route registries defer all page imports and preserve exact lazy targe
     assert.ok(app.includes(`const deferred${group}Route = name => () => import('./utils/deferred${group}Routes').then(module => module.routes[name]());`));
     assert.ok(!root('src/utils/routePrefetch.js').includes('deferred' + group + 'Routes'));
   }
-  assert.equal(count, 35);
-  assert.equal((app.match(/lazyWithRetry\(deferred(?:Media|Career|Discovery)Route\(/g) || []).length, count);
+  assert.equal(count, 52);
+  assert.equal((app.match(/lazyWithRetry\(deferred(?:Media|Career|Discovery|Logistics)Route\(/g) || []).length, count);
   for (const gate of ['MediaLaunchGate', 'CreatorMarketplaceLaunchGate']) {
     assert.match(app, new RegExp('const ' + gate + ' = lazyWithRetry\\(\\(\\) => import\\('));
   }
