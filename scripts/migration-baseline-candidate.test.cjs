@@ -20,3 +20,16 @@ test('tampered unit and activation flag fail closed',()=>{
   assert.throws(()=>candidate.verify(temp),{code:'unit_hash'});
  }finally{fs.rmSync(temp,{recursive:true,force:true});}
 });
+
+test('exact parser-form proof is restricted to two pinned full-schema hashes',()=>{
+ const parity=require('./migration-baseline-schema-parity.cjs');
+ const {schema}=candidate.verify(root);
+ const restored=parity.transformation(schema);
+ const p=parity.compare(schema,restored.schema);
+ assert.equal(p.arrayCastRewrites,1037);assert.equal(p.orderedObjectIdentityCount,15918);
+ assert.equal(p.andFlattenedChecks.length,2);assert.equal(p.exactTransformedBytesVerified,true);
+ assert.throws(()=>parity.compare(schema,Buffer.concat([restored.schema,Buffer.from('-- extra')])));
+ assert.throws(()=>parity.transformation(Buffer.concat([schema,Buffer.from('-- extra')])));
+ const sql=parity.truthSql(schema);
+ assert(sql.includes("array_proof.count=1038"));assert(sql.includes("and_proof.count=81"));
+});

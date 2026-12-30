@@ -46,6 +46,8 @@ psql_fixture -c "SELECT coalesce(jsonb_agg(jsonb_build_object('filename',filenam
 PGPASSWORD="$pw" "$pg/pg_dump" --schema-only --no-password --lock-wait-timeout=5s -h 127.0.0.1 -p 5432 -U "$owner" -d "$db" > "$out/schema.sql"
 psql_fixture -f scripts/migration-baseline-reference-catalog.sql > "$out/catalog.json"
 psql_fixture -f scripts/migration-baseline-reference-seeds.sql > "$out/seed-candidates.ndjson"
+"$node_bin" scripts/migration-baseline-schema-parity.cjs --truth-sql "$ref/schema.sql" | psql_fixture > "$out/schema-truth-proof.txt"
+grep -Fxq schema_cast_and_truth_verified "$out/schema-truth-proof.txt"
 if ! "$node_bin" scripts/migration-baseline-candidate.cjs --compare-schema-only "$ref" "$out"; then
  # Exact failed schema diagnostic ONLY: synthetic schema/catalog, no rows,
  # migration log, ledger, seed data, credentials, or postgres directory.

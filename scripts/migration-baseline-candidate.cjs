@@ -49,7 +49,8 @@ function compareSchema(reference,candidate,root=ROOT){
  const evidence=require('./migration-baseline-reference-evidence.cjs');
  const a=evidence.artifactEvidence(reference),b=evidence.artifactEvidence(candidate);
  need(a.schemaSha256===m.referenceSchemaSha256&&a.catalogAclSha256===m.referenceCatalogAclSha256,'reference_schema_catalog');
- need(b.schemaSha256===a.schemaSha256,'candidate_schema_mismatch');
+ const parity=require('./migration-baseline-schema-parity.cjs').compare(read(reference,'schema.sql'),read(candidate,'schema.sql'));
+ need(read(candidate,'schema-truth-proof.txt').toString('utf8')==='schema_cast_and_truth_verified\n','native_truth_proof_missing');
  need(b.catalogAclSha256===a.catalogAclSha256,'candidate_catalog_acl_mismatch');
  const ledger=JSON.parse(read(candidate,'ledger.json'));
  need(Array.isArray(ledger)&&ledger.length===0,'fabricated_history');
@@ -58,7 +59,8 @@ function compareSchema(reference,candidate,root=ROOT){
  const matched=rows.filter(r=>seeds.tables.some(s=>s.schema===r.schema&&s.table===r.table&&s.rows===r.rows&&s.sha256===r.sha256));
  need(rows.length===1&&matched.length===1&&matched[0].table==='spatial_ref_sys','unexpected_schema_only_seed_state');
  return {version:1,kind:'synthetic-schema-only-candidate-proof',schemaUnits:m.units.length,
-  schemaSha256:b.schemaSha256,catalogAclSha256:b.catalogAclSha256,legacyHistoryRows:0,
+  schemaSha256:b.schemaSha256,referenceRawSchemaSha256:a.rawSchemaSha256,candidateRawSchemaSha256:b.rawSchemaSha256,
+  ...parity,nativeTruthVerified:true,catalogAclSha256:b.catalogAclSha256,legacyHistoryRows:0,
   candidateSchemaOnlyVerified:true,referenceSeedCandidateTables:seeds.tables.length,
   extensionReferenceTablesVerified:matched.length,seedTablesBlocked:seeds.tables.length-matched.length,
   seedReviewComplete:false,sequenceStateVerified:false,materializedViewPopulationVerified:false,
