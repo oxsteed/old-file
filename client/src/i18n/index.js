@@ -1,5 +1,7 @@
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
+import { registerHomepageLocaleAccess } from './homepageLocaleAccess.mjs';
+import { browserHomepageBootCandidate } from './homepageBoot.mjs';
 import { readLocalStorage, writeLocalStorage } from '../utils/localStorage.js';
 
 export const LANGUAGES = [
@@ -446,7 +448,10 @@ export function detectInitialLanguage() {
 
 const initialLanguage = detectInitialLanguage();
 const compactBootstrap = !adminShell && initialLanguage !== 'en';
-let fullEnglishInstalled = !compactBootstrap;
+const homepageBootstrap = !adminShell && browserHomepageBootCandidate();
+let homepageLocalesPartial = false;
+let homepageFullPending;
+let fullEnglishInstalled = !compactBootstrap && !homepageBootstrap;
 let fullEnglishPending;
 
 function installFullEnglish() {
@@ -472,14 +477,32 @@ function bootstrapEnglishResources() {
   }));
 }
 
+async function initialResources() {
+  if (homepageBootstrap) {
+    try {
+      const { loadHomepageLanguage } = await import('./homepageLocaleLoader.js');
+      const resources = await Promise.all([
+        loadHomepageLanguage('en'),
+        initialLanguage === 'en' ? null : loadHomepageLanguage(initialLanguage),
+      ]);
+      homepageLocalesPartial = true;
+      return resources;
+    } catch {
+      // A missing/stale home chunk never strands the landing page.
+      fullEnglishInstalled = !compactBootstrap;
+    }
+  }
+  return Promise.all([
+    bootstrapEnglishResources(),
+    initialLanguage === 'en' ? null : loadLanguageResources(initialLanguage),
+  ]);
+}
+
 // Initialize before React mounts so the first render never flashes raw i18n
-// keys. Other languages are added on demand by LanguageProvider.
-export const i18nReady = Promise.all([
-  bootstrapEnglishResources(),
-  initialLanguage === 'en' ? null : loadLanguageResources(initialLanguage),
-]).then(([enResources, initialResources]) => {
+// keys. Other routes and account-specific screens wait for the full catalog.
+export const i18nReady = initialResources().then(([enResources, selectedResources]) => {
   const initialResourcesMap = { en: enResources };
-  if (initialLanguage !== 'en') initialResourcesMap[initialLanguage] = initialResources;
+  if (initialLanguage !== 'en') initialResourcesMap[initialLanguage] = selectedResources;
   return i18n.use(initReactI18next).init({
     resources: initialResourcesMap,
     lng: initialLanguage,
@@ -493,9 +516,39 @@ export const i18nReady = Promise.all([
   });
 });
 
+export function hasPartialHomepageLocales() {
+  return homepageLocalesPartial;
+}
+
+// Called by the route/account gate and by optional home overlays on demand.
+// An error leaves the partial catalog usable and permits an explicit retry.
+export function ensureFullHomepageLocales() {
+  return i18nReady.then(() => {
+    if (!homepageLocalesPartial) return;
+    if (!homepageFullPending) {
+      homepageFullPending = Promise.all([
+        installFullEnglish(),
+        initialLanguage === 'en' ? null : loadLanguageResources(initialLanguage),
+      ]).then(([, selected]) => {
+        if (selected) Object.entries(selected).forEach(([namespace, bundle]) => {
+          i18n.addResourceBundle(initialLanguage, namespace, bundle, true, true);
+        });
+        homepageLocalesPartial = false;
+      }).finally(() => { homepageFullPending = undefined; });
+    }
+    return homepageFullPending;
+  });
+}
+
+registerHomepageLocaleAccess(hasPartialHomepageLocales, ensureFullHomepageLocales);
+
 export function ensureLanguageLoaded(code) {
   const normalizedCode = normalizeInitialLanguage(code);
   return i18nReady.then(async () => {
+    if (homepageLocalesPartial) {
+      if (normalizedCode === initialLanguage) return;
+      await ensureFullHomepageLocales();
+    }
     // hasResourceBundle('en', ...) is true even with a compact catalog.
     // Hydrate full English before ANY different language can be displayed,
     // including a direct switch to English. The original selected language

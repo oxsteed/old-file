@@ -80,7 +80,10 @@ test('instrument and clinic client bind the privacy fence before probes and do n
   const source=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
   const instrument=source('src/instrument.jsx');
   assert.match(instrument,/clinicInitial\s*=\s*clinicTelemetryPrivate\(\)/);
-  assert.match(instrument,/clinicInitial\s*\?\s*null\s*:\s*Sentry\.replayIntegration/);
+  assert.match(instrument,/createReplay\s*=\s*\(\)\s*=>\s*Sentry\.replayIntegration/);
+  assert.match(instrument,/clinicInitial \|\| deferHomeReplay \? null : createReplay\(\)/);
+  assert.match(instrument,/if \(replay \|\| clinicTelemetryPrivate\(\)\) return;/);
+  assert.match(instrument,/Sentry\.addIntegration\(replay\)/);
   assert.match(instrument,/clinicPrivateTransport\(Sentry\.makeFetchTransport\(options\)\)/);
   assert.match(instrument,/registerClinicRecordingStop\(\(\)\s*=>\s*replay\s*\?\s*replay\.stop\(\)/);
   assert.match(instrument,/beforeSendTransaction:\s*scrubEvent/);

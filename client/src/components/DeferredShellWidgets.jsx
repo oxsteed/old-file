@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ensureFullHomepageLocales, hasPartialHomepageLocales } from '../i18n/homepageLocaleAccess.mjs';
 // Optional widgets must never trigger automatic chunk-recovery reloads over forms.
 function useDeferredModule(load, enabled) {
   const [component, setComponent] = useState(null),
@@ -9,8 +10,8 @@ function useDeferredModule(load, enabled) {
     if (!enabled) return;
     let active = true;
     setError(false);
-    load()
-      .then((module) => {
+    Promise.all([ensureFullHomepageLocales(), load()])
+      .then(([, module]) => {
         if (active) setComponent(() => module.default);
       })
       .catch(() => {
@@ -36,7 +37,7 @@ export function DeferredSupportWidget() {
   const { Component, error, retry } = useDeferredModule(loadSupport, ready);
   useEffect(() => {
     let idle;
-    const timer = setTimeout(() => {
+    const timer = hasPartialHomepageLocales() ? null : setTimeout(() => {
       idle = window.requestIdleCallback
         ? window.requestIdleCallback(() => setReady(true), { timeout: 4000 })
         : setTimeout(() => setReady(true), 0);

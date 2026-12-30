@@ -65,6 +65,17 @@ describe('localized marketing SEO shell', () => {
     expect(res.text).toContain('https://oxsteed.com/helpers?lang=es&q={search_term_string}');
   });
 
+  test('initial homepage HTML exposes the real localized hero without waiting for React', async () => {
+    const en = await request(buildApp()).get('/');
+    const es = await request(buildApp()).get('/?lang=es');
+    expect(en.status).toBe(200);
+    expect(es.status).toBe(200);
+    expect(en.text).toContain('<h1>Local Help, When You Need It</h1>');
+    expect(es.text).toContain('<h1>Ayuda Local, Cuando la Necesitas</h1>');
+    expect(en.text).toContain('OxSteed - Hire Local Help Today');
+    expect(en.text).toContain('href="https://oxsteed.com/helpers"');
+  });
+
   test('localizes the Direct geographic schema label', async () => {
     const res = await request(buildApp()).get('/direct?lang=fr');
 

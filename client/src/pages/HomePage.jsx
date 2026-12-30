@@ -591,6 +591,15 @@ function HomeSearch() {
 }
 
 export default function HomePage() {
+  useEffect(() => {
+    // Two animation frames give the browser an opportunity to paint the
+    // meaningful hero before the optional session recorder snapshots the DOM.
+    let second;
+    const first = requestAnimationFrame(() => {
+      second = requestAnimationFrame(() => window.dispatchEvent(new Event('oxsteed:homepage-painted')));
+    });
+    return () => { cancelAnimationFrame(first); if (second) cancelAnimationFrame(second); };
+  }, []);
   const { user, logout } = useAuth();
   const { t } = useTranslation();
   const [skillsExpanded, setSkillsExpanded] = useState(false);

@@ -26,7 +26,6 @@ import { useNavDisclosure } from '../hooks/useNavDisclosure';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useSupportWorkspaceAccess } from '../hooks/useSupportWorkspaceAccess';
 import { openCommandPalette } from './CommandPalette';
-import '../styles/BusinessSwitcher.css';
 import { OxSteedIcon } from './OxSteedIcon';
 import { useFeatureAccess } from './featureAccess/FeatureAccessContext';
 import { filterNavItems } from '../utils/featureAccess';

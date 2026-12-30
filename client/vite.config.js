@@ -26,6 +26,8 @@ function pageAssets() {
       if (!filename.endsWith('index.html')) return [];
       const tags = [];
       const englishLocaleHrefs = [];
+      const homepageLocaleHrefs = {};
+      const homepageHrefs = [];
       for (const chunk of Object.values(bundle)) {
         if (chunk.type !== 'chunk') continue;
         const id = chunk.facadeModuleId?.replaceAll('\\', '/') || '';
@@ -33,12 +35,15 @@ function pageAssets() {
         // Only English bootstrap consumes the complete English shards.
         // A universal preload would negate non-English compact fallback.
         if (/\/locales\/generated\/en-\d+\.json$/.test(id)) englishLocaleHrefs.push(href);
+        const homeLocale = id.match(/\/locales\/generated\/home-([a-z]+)\.json$/)?.[1];
+        if (homeLocale) homepageLocaleHrefs[homeLocale] = href;
+        if (/\/src\/(?:pages\/HomePage|components\/HomepageLocaleGate)\.[jt]sx?$/.test(id)) homepageHrefs.push(href);
         const page = id.match(/\/src\/pages\/(?:food\/|logistics\/)?(\w+)\.[jt]sx?$/)?.[1];
         if (page && Object.hasOwn(pages, page)) {
           tags.push({ tag: 'meta', attrs: { name: 'oxs-route-' + pages[page], content: href } });
         }
       }
-      if (englishLocaleHrefs.length) tags.push({ tag: 'script', children: englishLocalePreloadScript(englishLocaleHrefs), injectTo: 'head-prepend' });
+      if (englishLocaleHrefs.length) tags.push({ tag: 'script', children: englishLocalePreloadScript(englishLocaleHrefs, homepageLocaleHrefs, homepageHrefs), injectTo: 'head-prepend' });
       return tags;
     },
   };
