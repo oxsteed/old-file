@@ -1,6 +1,7 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { pickHomepageTranslations, pickAuthTranslations } from './homepageLocaleResources.mjs';
 import { compactEnglishShard, constrainFallbackRoots, containsNestedLookup, eligibleFallbackRoots } from './compactEnglishFallback.mjs';
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
@@ -59,6 +60,15 @@ for (const language of languages) {
   const catalog = JSON.parse(
     await readFile(join(localeDirectory, `${language}.json`), 'utf8'),
   );
+  const homepagePath = join(outputDirectory, `home-${language}.json`);
+  const homepageTmp = `${homepagePath}.${process.pid}.tmp`;
+  const homepageCommon = JSON.parse(await readFile(join(localeDirectory, '../i18n/locales', language, 'common.json'), 'utf8'));
+  await writeFile(homepageTmp, `${JSON.stringify(pickHomepageTranslations(catalog, homepageCommon))}\n`);
+  await rename(homepageTmp, homepagePath);
+  const authPath = join(outputDirectory, `auth-${language}.json`);
+  const authTmp = `${authPath}.${process.pid}.tmp`;
+  await writeFile(authTmp, `${JSON.stringify(pickAuthTranslations(catalog, homepageCommon))}\n`);
+  await rename(authTmp, authPath);
   nestingPresent ||= containsNestedLookup(catalog);
   if (language === 'en') {
     englishCatalog = catalog;

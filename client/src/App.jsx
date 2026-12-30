@@ -3,10 +3,11 @@ import PageShell from './components/PageShell';
 import PageLoadingState from './components/PageLoadingState';
 import { FeatureAccessProvider } from './components/featureAccess/FeatureAccessContext';
 import FeatureAccessRouteGate from './components/featureAccess/FeatureAccessRouteGate';
+import { hasPartialHomepageLocales } from './i18n/homepageLocaleAccess.mjs';
 import ModeHomeRoute from './components/ModeHomeRoute';
 import SessionRecoveryBoundary from './components/SessionRecoveryBoundary';
 import LogisticsRouteBoundary from './components/logistics/LogisticsRouteBoundary';
-import { Suspense, useEffect, useState } from 'react';
+import { Fragment, Suspense, useEffect, useState } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation, useParams } from 'react-router-dom';
 import { HelmetProvider } from 'react-helmet-async';
 import { Toaster } from 'react-hot-toast';
@@ -56,6 +57,7 @@ const HiddenPageRouteGate = lazyWithRetry(() => import('./components/HiddenPageR
 // page so they stay out of the PWA startup bundle.
 const EarlyAccessPage = lazyWithRetry(() => import('./pages/EarlyAccessPage'));
 const SectorEarlyAccessPage = lazyWithRetry(() => import('./pages/SectorEarlyAccessPage'));
+const HomepageLocaleGate = lazyWithRetry(() => import('./components/HomepageLocaleGate'));
 const HomePage = lazyWithRetry(() => import('./pages/HomePage'));
 const StarterHome = lazyWithRetry(() => import('./components/featureAccess/StarterHome'));
 const Login = lazyWithRetry(() => import('./pages/Login'));
@@ -607,6 +609,9 @@ function DisplayInstallRestore() {
 }
 
 export default function App() {
+  // Stable for this document: hydration must not replace the wrapper or remount
+  // the app after the full catalog becomes ready. Other entry routes use Fragment.
+  const [LocaleGate] = useState(() => hasPartialHomepageLocales() ? HomepageLocaleGate : Fragment);
   const isStatusHost = typeof window !== 'undefined'
     && window.location.hostname.toLowerCase() === 'status.oxsteed.com';
 
@@ -647,6 +652,8 @@ export default function App() {
             <CookieConsentProvider>
               <RouterAwareErrorBoundary>
                 <AuthProvider>
+                <Suspense fallback={<RouteLoadingFallback />}>
+                <LocaleGate>
                 <PwaRuntime />
                 <ActivityTracker>
                 <PolicyNotice />
@@ -1193,6 +1200,8 @@ export default function App() {
                 {!isStatusHost && <CookieConsent />}
                 {!isStatusHost && <SupportWidgetGate />}
                 </ActivityTracker>
+                </LocaleGate>
+                </Suspense>
                 </AuthProvider>
               </RouterAwareErrorBoundary>
             </CookieConsentProvider>

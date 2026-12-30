@@ -1,3 +1,4 @@
+import { ensureFullHomepageLocales } from '../i18n/homepageLocaleAccess.mjs';
 import { useState, useEffect, useRef, useLayoutEffect } from 'react';
 import { Link, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
@@ -131,6 +132,8 @@ export default function Login({ embedded = false, returnTo } = {}) {
       if(!data?.token||!data?.options)throw new Error('Passkey challenge unavailable');
       const response=await startAuthentication({optionsJSON:data.options});
       if(!mounted.current||!isCurrentAuthEpoch(epoch))return;
+      await ensureFullHomepageLocales();
+      if(!mounted.current||!isCurrentAuthEpoch(epoch))return;
       const result=await userPasskeyAPI.verifyAuthentication(data.token,response,{termsAgreed:true,agreementName:signatureName.trim()});
       if(!mounted.current||(result?.config?._authEpoch!=null&&!isCurrentAuthEpoch(result.config._authEpoch)))return;
       finishLogin(result?.data||result,{hydrate:true});
@@ -142,7 +145,10 @@ export default function Login({ embedded = false, returnTo } = {}) {
   const handleSubmit=async(event)=>{
     event.preventDefault();
     if(!canSubmit||mfaToken||!start('password'))return;
+    const epoch=currentAuthEpoch();
     try{
+      await ensureFullHomepageLocales();
+      if(!mounted.current||!isCurrentAuthEpoch(epoch))return;
       const result=await login({email:email.trim(),password,termsAgreed:true,agreementName:signatureName.trim(),rememberMe});
       if(mounted.current)finishLogin(result);
     }catch(err){fail(errorKey(err,'password'));}
@@ -155,6 +161,8 @@ export default function Login({ embedded = false, returnTo } = {}) {
     }
     if(!validMfa(twoFactorCode,mfaMethod)||!start('mfa'))return;
     try{
+      await ensureFullHomepageLocales();
+      if(!mounted.current||!isCurrentAuthEpoch(mfaEpoch.current))return;
       const result=await completeTwoFactor({mfaToken,token:twoFactorCode,isBackupCode:mfaMethod==='backup'});
       if(mounted.current)finishLogin(result);
     }catch(err){
