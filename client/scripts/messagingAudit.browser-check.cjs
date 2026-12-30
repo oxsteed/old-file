@@ -1,0 +1,580 @@
+// node --test scripts/messagingAudit.browser-check.cjs (installed Chrome, no API server)
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const { readFileSync } = require('node:fs');
+const { chromium } = require('playwright-core');
+const { build } = require('esbuild');
+const src = path.resolve(__dirname, '../src');
+const read = name => readFileSync(path.join(src, name), 'utf8');
+let browser, js, css;
+before(async () => {
+  const routes = [...read('App.jsx').matchAll(/<Route path="(\/(?:helper\/)?messages[^"]*)"[^\n]*?<RouteErrorBoundary><(\w+) /g)];
+  assert.equal(routes.length, 7);
+  const modules = [...new Set(routes.map(m => m[2]))];
+  const workspace = read('pages/BusinessHubPage.jsx').match(/<MessagingWorkspace key=\{workspaceScopeKey\}[^>]*embedded \/>/)?.[0];
+  assert.ok(workspace && read('App.jsx').includes('path="/business/:businessId/workspace/:tab"'));
+  const files = await build({
+    entryPoints: [path.join(__dirname, 'messagingAudit.fixture.jsx')], bundle: true, write: false, outdir: 'unused',
+    preserveSymlinks: true, minify: true, jsx: 'automatic', define: { 'process.env.NODE_ENV': '"production"', 'import.meta.env': '{}' },
+    mainFields: ['browser', 'main', 'module'], loader: { '.js': 'jsx' }, logLevel: 'silent',
+    plugins: [{ name: 'synthetic', setup(b) {
+      b.onLoad({ filter: /locales\/(en|ar)\.json$/ }, args => {
+        const all = JSON.parse(readFileSync(args.path, 'utf8'));
+        const selected = Object.fromEntries(Object.entries(all).filter(([key]) =>
+          /^(msg|messages|helperProfile|common|partsList)/.test(key)));
+        return { loader: 'json', contents: JSON.stringify(selected) };
+      });
+      b.onResolve({ filter: /^(mounted-message-routes|.*\/(AuthContext|useSocket|axios|Navbar|Footer|PageMeta)(\.jsx?)?)$/ },
+        args => ({ path: path.basename(args.path).split('.')[0], namespace: 'fixtures' }));
+      b.onLoad({ filter: /.*/, namespace: 'fixtures' }, ({ path: id }) => ({
+        loader: 'jsx', resolveDir: src, contents: ({
+          'mounted-message-routes': modules.map(m => `import ${m} from './pages/${m}';`).join('\n')
+            + `
+               import MessagingWorkspace from './components/messaging/MessagingWorkspace';
+               import { useParams } from 'react-router-dom';
+               function MerchantMessages() {
+                 const { businessId: bizId } = useParams();
+                 const workspaceScopeKey = JSON.stringify([window.user.id, bizId]);
+                 return ${workspace};
+               }`
+            + "export default [['/business/:businessId/workspace/messages', MerchantMessages]," + routes.map(m => `['${m[1]}', ${m[2]}]`).join(',') + ']',
+          AuthContext: 'export function useAuth(){ return {user: window.user, hasHelperAccess: window.user.id==="provider"} }',
+          useSocket: 'export function subscribeSocketReconnect(fn){window.socket.on("reconnect", fn);return () => window.socket.off("reconnect", fn)} export function useSocket(){return {socket: window.socket, joinConversation() {}, leaveConversation() {}, connected:true}}',
+          axios: 'export default new Proxy({}, {get: (_,key) => window.api[key]})',
+          Navbar: 'export default () => <nav style={{flex:"0 0 56px"}}/>',
+          Footer: 'export default () => <footer className="site-footer">Footer</footer>',
+          PageMeta: 'export default () => null',
+        })[id],
+      }));
+    } }],
+  });
+  js = files.outputFiles.find(f => f.path.endsWith('.js')).text;
+  css = '*{box-sizing:border-box}body,h2,h3,p{margin:0}button,input{font:inherit}button{border:none}svg{max-width:20px;max-height:20px}'
+    + read('index.css').replace(/^@.*$/gm, line => /^@(import|config)/.test(line) ? '' : line)
+    + files.outputFiles.find(f => f.path.endsWith('.css')).text;
+  browser = await chromium.launch({ channel: 'chrome', headless: true });
+});
+after(() => browser?.close());
+async function open(t, route, width, height, rtl = false, pair = {}) {
+  const page = await browser.newPage({ viewport: { width, height } });
+  t.after(() => page.close());
+  page.setDefaultTimeout(7000);
+  page.on('pageerror', err => console.error(err.message.slice(0, 250)));
+  const self = route.startsWith('/helper') ? 'helper' : 'customer';
+  pair[self] = page;
+  await page.exposeFunction('relay', (event, data) => {
+    const other = pair[self === 'helper' ? 'customer' : 'helper'];
+    if (other && !other.isClosed()) return other.evaluate(([e, d]) => window.receive(e, d), [event, data]);
+  });
+  await page.route('**/*', r => r.request().isNavigationRequest() && r.request().url() === 'https://fixture.invalid' + route
+    ? r.fulfill({ contentType: 'text/html', body: `<!doctype html><html lang="${rtl ? 'ar' : 'en'}" dir="${rtl ? 'rtl' : 'ltr'}" class="${rtl ? 'dark' : ''}"><meta name="viewport" content="width=device-width"><style>${css}</style><body><div id="root"></div></body></html>` })
+    : r.abort());
+  await page.goto('https://fixture.invalid' + route);
+  await page.addScriptTag({ content: js });
+  await page.locator('.messages-page').waitFor();
+  return page;
+}
+const quoteButton = '.provider-messenger-toolbar button:first-child';
+const send = '.quote-share-panel__send';
+async function visible(page, selector) {
+  const result = await page.locator(selector).evaluate(el => {
+    const { left, right, top, bottom } = el.getBoundingClientRect();
+    const vv = window.visualViewport;
+    return { left, right, top, bottom, reachable: top >= vv.offsetTop && bottom <= vv.height + vv.offsetTop
+      && left >= 0 && right <= innerWidth && el.contains(document.elementFromPoint((left + right)/2, (top + bottom)/2)) };
+  });
+  assert.ok(result.reachable, selector + JSON.stringify(result));
+}
+test('two participants can minimize, send and open a quote', async t => {
+  const pair = {};
+  const a = await open(t, '/helper/messages/one', 1160, 650, false, pair);
+  const b = await open(t, '/messages/one', 375, 650, false, pair);
+  await a.locator('.inbox-call').last().click();
+  await b.locator('.inbox-call-controls button').first().click();
+  for (const p of [a, b]) {
+    await p.waitForFunction(() => window.peer?.connectionState === 'connected');
+    assert.equal(await p.locator('dialog:modal').count(), 0);
+    await p.locator('.inbox-call-toggle').click();
+  }
+  const input = a.locator('.messages-composer textarea:visible').first();
+  await input.fill('Test chat');
+  await a.locator('.messages-composer button[type=submit]:visible').first().click();
+  await b.locator('.messages-bubble').getByText('Test chat', { exact: true }).first().waitFor();
+  await a.locator(quoteButton).click();
+  await visible(a, send);
+  await a.locator('dialog .inbox-call-controls button[aria-pressed]').first().click();
+  assert.equal(await a.evaluate(() => tracks[0].enabled), false);
+  await a.keyboard.press('Escape');
+  await a.locator('dialog.chat-action-dialog').waitFor({ state: 'detached' });
+  assert.equal(await a.evaluate(selector => document.activeElement.matches(selector), quoteButton), true);
+  await a.evaluate(() => go('/helper/messages'));
+  await a.locator('.messages-row').first().waitFor();
+  await a.evaluate(() => go('/helper/messages/two'));
+  await a.locator('.messages-thread-name').filter({ hasText: 'Sky' }).first().waitFor();
+  assert.match(await a.locator('.inbox-call-panel').innerText(), /Jamie/);
+  await a.locator('.inbox-call-toggle').click();
+  await a.waitForURL('**/helper/messages/one');
+  assert.equal(await a.evaluate(() => tracks.length), 2);
+  await b.locator('.inbox-end').click();
+  for (const page of [a,b]) {
+    await page.waitForFunction(() => peer.closed && tracks.every(track => track.stopped));
+    assert.equal(await page.locator('.inbox-call-panel').count(), 0);
+  }
+});
+test('portrait quote submit', async t => {
+  const a = await open(t, '/helper/messages/one', 375, 667);
+  await a.locator(quoteButton).click();
+  await a.locator('.quote-share-panel__tabs button').last().click();
+  await visible(a, send);
+});
+test('quote actions remain above a simulated keyboard', async t => {
+  const page = await open(t, '/helper/messages/one', 320, 568);
+  await page.locator(quoteButton).click();
+  await page.locator('.quote-share-panel__tabs button').last().click();
+  await page.locator('.quote-share-panel__line input').first().fill('test work');
+  await page.evaluate(() => {
+    Object.defineProperty(visualViewport, 'height', { value: 263, configurable: true });
+    visualViewport.dispatchEvent(new Event('resize'));
+  });
+  await visible(page, send);
+  await page.locator(send).click();
+  assert.equal(await page.locator('.quote-share-panel__line input').last().evaluate(el => document.activeElement === el), true);
+  await page.locator('.quote-share-panel__line input').last().fill('12');
+  await page.evaluate(() => { window.failShare = true; });
+  await page.locator(send).evaluate(el => { el.click(); el.click(); });
+  await page.locator('.quote-share-panel__error').waitFor();
+  assert.equal(await page.evaluate(() => shares.length), 1);
+  await page.evaluate(() => { window.failShare = false; });
+  await page.locator(send).click();
+  await page.locator('.messenger-quote-card__title').waitFor();
+  const ids = await page.evaluate(() => shares.map(s => s.clientRequestId));
+  assert.equal(ids.length, 2);
+  assert.equal(ids[0], ids[1]);
+  assert.equal(await page.locator('.messenger-quote-card').count(), 1);
+});
+test('Arabic dark mode, rotation, short desktop, zoom and long quote', async t => {
+  const page = await open(t, '/helper/messages/one', 375, 667, true);
+  await page.locator(quoteButton).click();
+  await page.locator('.quote-share-panel__tabs button').last().click();
+  const input = page.locator('.quote-share-panel__line input').first();
+  await input.fill('Synthetic draft');
+  for (let i = 0; i < 7; i++) await page.locator('.quote-share-panel__add-line').click();
+  for (const [width,height] of [[640,320],[1180,400],[320,568]]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForFunction(() => document.querySelector('dialog').offsetWidth === innerWidth);
+    await visible(page, send);
+    assert.equal(await input.inputValue(), 'Synthetic draft');
+  }
+  await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+  await visible(page, send);
+  await page.keyboard.press('Escape');
+  await page.locator(quoteButton).waitFor();
+});
+test('guest inquiry uses scoped quote actions and no direct call action', async t => {
+  const id = '11111111-1111-4111-8111-111111111111';
+  const page = await open(t, '/helper/messages/guest/' + id, 375, 640);
+  await page.locator('.messages-guest-composer-row button[aria-expanded]').first().click();
+  await page.locator('.messages-guest-composer-tools button').first().click();
+  await page.locator('.quote-share-panel__tabs button').last().click();
+  await page.locator('.quote-share-panel__line input').first().fill('Test work');
+  await page.locator('.quote-share-panel__line input').last().fill('12');
+  await page.locator(send).click();
+  await page.locator('.messenger-quote-card').first().waitFor();
+  assert.equal(await page.evaluate(() => shares[0].guestSessionId), id);
+  assert.equal(await page.locator('.inbox-call').count(), 0);
+});
+test('decline, denial, audio retry, network recovery and lost permission', async t => {
+  const pair = {};
+  const a = await open(t, '/helper/messages/one', 375, 667, false, pair);
+  const b = await open(t, '/messages/one', 1100, 700, false, pair);
+  assert.equal(await b.locator(quoteButton).count(), 0);
+  const call = a.locator('.inbox-call').first();
+  await call.click();
+  await b.locator('.inbox-end').click();
+  await call.waitFor();
+  assert.equal(await a.evaluate(() => tracks.length), 0);
+  await a.evaluate(() => { window.denied = true; });
+  await call.click();
+  await b.locator('.inbox-call-controls button').first().click();
+  await call.waitFor();
+  await a.evaluate(() => { window.denied = false; });
+  await call.click();
+  await b.locator('.inbox-call-controls button').first().click();
+  await a.waitForFunction(() => window.peer?.connectionState === 'connected');
+  await a.evaluate(() => {
+    receive('call:signal', { id: 'fixture', type: 'accept' });
+    peer.connectionState = 'disconnected';
+    peer.onconnectionstatechange();
+  });
+  await a.getByText(/Connecting…/).first().waitFor();
+  await a.evaluate(() => peer.connect());
+  assert.equal(await a.evaluate(() => tracks.length), 1);
+  await a.evaluate(() => tracks[0].dispatchEvent(new Event('ended')));
+  await b.waitForFunction(() => peer.closed && tracks.every(track => track.stopped));
+  await call.waitFor();
+});
+test('customer payment needs eligibility and retries with one key after a missing receipt', async t => {
+  const page = await open(t, '/messages/one', 375, 667);
+  await page.locator('.inbox-call').first().waitFor();
+  await page.evaluate(() => receive('message:new', { conversationId: 'one', message: {
+    id: 'quote', sender_id: 'provider', content: '[quote:helper|fixture|none|sent|1200|Test||v1]',
+    created_at: new Date().toISOString(),
+  } }));
+  await page.getByText('Pay with OxSteed Credit', { exact: true }).first().click();
+  const confirm = page.locator('dialog .artifact-btn.primary');
+  assert.equal(await confirm.isDisabled(), true);
+  await page.evaluate(() => { window.eligible = true; });
+  await page.locator('dialog').getByText('Retry').click();
+  await confirm.click();
+  await page.locator('dialog .artifact-error').waitFor();
+  await confirm.click();
+  const keys = await page.evaluate(() => payments);
+  assert.equal(keys.length, 2);
+  assert.equal(keys[0], keys[1]);
+  assert.ok(keys[0]);
+  await visible(page, 'dialog .artifact-btn.primary');
+});
+test('isolation: guest timeline rejects unrelated profile traffic', async t => {
+  const id = '11111111-1111-4111-8111-111111111111';
+  const page = await open(t, '/helper/messages/guest/' + id, 375, 640);
+  await page.locator('.messages-guest-thread').waitFor();
+  await page.evaluate(guestSessionId => {
+    const message = { id: 'different', content: 'Other thread' };
+    receive('profile_chat:new_message', { conversationId: 'two', message });
+    receive('guest_chat:message', { guestSessionId: 'foreign', message });
+    receive('profile_chat:new_message', { guestSessionId, message: { id: 'matching', content: 'For this guest' } });
+  }, id);
+  await page.getByText('For this guest', { exact: true }).first().waitFor();
+  assert.doesNotMatch(await page.locator('.messages-guest-thread').innerText(), /Other thread/);
+});
+test('two socket channels update the unread count once and preserve the newest preview', async t => {
+  const page = await open(t, '/messages/one', 1200, 720);
+  const row = page.locator('.messages-row').filter({ hasText: 'Sky' }).first();
+  await row.waitFor();
+  const deliver = (id, content, stamp, channel) => page.evaluate(([id, content, stamp, channel]) =>
+    receive(channel, { conversationId: 'two', message: { id, sender_id: 'third', content, created_at: stamp } }),
+  [id, content, stamp, channel]);
+  await deliver('m2', 'Newest', '2026-01-03', 'message:new');
+  await row.getByText('Newest').waitFor();
+  await deliver('m2', 'Newest', '2026-01-03', 'profile_chat:new_message');
+  await deliver('m1', 'Earlier', '2026-01-02', 'message:new');
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  assert.equal(await row.locator('.messages-unread').innerText(), '2');
+  assert.match(await row.innerText(), /Newest/);
+});
+test('search does not copy private text into the address bar and drafts survive switching', async t => {
+  const page = await open(t, '/messages/one', 1200, 720);
+  const composer = page.locator('.messages-composer textarea:visible').first();
+  await composer.fill('Draft one');
+  // The composer saves synchronously to the signed-in account/thread key.
+  // Prove the actual persisted draft before navigation, not just the DOM.
+  const key = 'oxs:msg-draft:v2:'+JSON.stringify(['customer',null,'one']);
+  await page.waitForFunction(k=>localStorage.getItem(k)==='Draft one',key);
+  const search = page.locator('.messages-search input').first();
+  await search.fill('Sky');
+  await page.locator('.messages-row').filter({ hasText: 'Sky' }).first().click();
+  await page.waitForURL('**/messages/two*');
+  assert.equal(new URL(page.url()).searchParams.has('q'), false);
+  // The URL changes before React commits the keyed composer. Wait for the
+  // mounted destination and then the restored draft; never skip the exact
+  // value or account-scoped persistence assertions.
+  await page.waitForFunction(()=>Array.from(document.querySelectorAll('.messages-composer textarea')).some(e=>e.getClientRects().length&&e.value===''));
+  assert.equal(await composer.inputValue(), '');
+  assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),'Draft one');
+  await page.goBack();
+  await page.waitForURL('**/messages/one*');
+  await page.waitForFunction(()=>Array.from(document.querySelectorAll('.messages-composer textarea')).some(e=>e.getClientRects().length&&e.value==='Draft one'));
+  assert.equal(await composer.inputValue(), 'Draft one');
+  assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),'Draft one');
+  await page.waitForFunction(()=>document.querySelector('.messages-search input')?.value==='Sky');
+  assert.equal(await search.inputValue(), 'Sky');
+});
+test('in-thread search uses a private body, Escape closes just search', async t => {
+  const page = await open(t, '/messages/one', 1160, 650);
+  await page.locator('.inbox-call').first().waitFor();
+  await page.evaluate(() => {
+    const post = api.post.bind(api);
+    api.post = async (url, data) => {
+      if (url.endsWith('/search')) window.searchRequest = { url, data };
+      return post(url, data);
+    };
+  });
+  await page.keyboard.press('Control+f');
+  await page.locator('.msg-thread-search input').fill('fixture phrase');
+  await page.waitForFunction(() => window.searchRequest?.data.q === 'fixture phrase');
+  assert.equal(await page.evaluate(() => searchRequest.url), '/messages/conversations/one/search');
+  await page.keyboard.press('Escape');
+  await page.locator('.msg-thread-search').waitFor({ state: 'detached' });
+  assert.equal(new URL(page.url()).pathname, '/messages/one');
+});
+test('unrelated own echo does not replace a pending send or duplicate its acknowledgment', async t => {
+  const page = await open(t, '/messages/one', 1160, 650);
+  await page.locator('.inbox-call').first().waitFor();
+  await page.evaluate(() => {
+    const original = api.post;
+    api.post = async (url, body) => {
+      if (!url.endsWith('/one')) return original(url, body);
+      const deliver = message => receive('message:new', { conversationId: 'one', message });
+      const sent = { id: 'mine', content: body.content, sender_id: user.id,
+        client_message_id: body.clientMessageId, created_at: new Date().toISOString() };
+      deliver({ ...sent, id: 'other', content: 'Other device', client_message_id: 'other-device' });
+      await new Promise(resolve => { window.confirmPending = resolve; });
+      deliver(sent);
+      deliver(sent);
+      return { data: sent };
+    };
+  });
+  await page.locator('.messages-composer textarea:visible').first().fill('Pending here');
+  await page.locator('.messages-composer button[type=submit]:visible').first().click();
+  await page.locator('.messages-bubble').filter({ hasText: 'Other device' }).waitFor();
+  const mine = page.locator('.messages-bubble').filter({ hasText: 'Pending here' });
+  assert.equal(await mine.count(), 1);
+  await page.evaluate(() => confirmPending());
+  await page.locator('#msg-mine').waitFor();
+  assert.equal(await mine.count(), 1);
+});
+test('busy, duplicate invite, page hide and account change release media without redial', async t => {
+  const page = await open(t, '/messages/one', 375, 667);
+  const call = page.locator('.inbox-call').first();
+  await page.evaluate(() => { window.busy = true; });
+  await call.click();
+  await call.waitFor();
+  assert.equal(await page.evaluate(() => tracks.length), 0);
+  for (const reason of ['pagehide', 'identity']) {
+    await page.evaluate(() => { window.busy = false; });
+    await call.click();
+    await page.evaluate(() => {
+      receive('call:signal', { id: 'fixture', type: 'accept' });
+      receive('call:incoming', { id: 'fixture', name: 'Duplicate' });
+    });
+    await page.waitForFunction(() => window.peer && !peer.closed && peer.localDescription);
+    await page.evaluate(reason => {
+      if (reason === 'pagehide') dispatchEvent(new Event('pagehide'));
+      else { window.user = { id: 'replacement' }; go('/messages'); }
+    }, reason);
+    await page.waitForFunction(() => peer.closed && tracks.every(t => t.stopped));
+    await page.locator('.inbox-call-panel').waitFor({ state: 'detached' });
+  }
+  assert.equal(await page.evaluate(() => tracks.length), 2);
+});
+test('reconnect fills a history gap without dropping a newer socket message or offline send', async t => {
+  const page = await open(t, '/messages/one', 375, 667);
+  await page.locator('.inbox-call').first().waitFor();
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'onLine', { value: false, configurable: true });
+    dispatchEvent(new Event('offline'));
+    const get = api.get;
+    api.get = async (url, options) => {
+      if (url.endsWith('/one') && options?.params?.limit > 1) {
+        await new Promise(resolve => { window.returnHistory = resolve; });
+        return { data: [{ id: 'gap', content: 'While disconnected', sender_id: 'provider', created_at: '2026-01-02' }] };
+      }
+      return get(url, options);
+    };
+  });
+  await page.locator('.msg-mobile-sheet textarea:visible').first().fill('Send when online');
+  await page.locator('.msg-mobile-sheet button[type=submit]:visible').first().click();
+  const queued = page.locator('.messages-bubble').filter({ hasText: 'Send when online' });
+  await queued.waitFor();
+  await page.evaluate(() => receive('reconnect'));
+  await page.waitForFunction(() => typeof window.returnHistory === 'function');
+  await page.evaluate(() => {
+    receive('message:new', { conversationId: 'one', message: { id: 'live', content: 'Just arrived', sender_id: 'provider', created_at: '2026-01-03' } });
+    returnHistory();
+  });
+  await page.locator('#msg-gap').waitFor();
+  assert.equal(await page.locator('#msg-live').count(), 1);
+  assert.equal(await queued.count(), 1);
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'onLine', { value: true, configurable: true });
+    dispatchEvent(new Event('online'));
+  });
+  await page.locator('#msg-posted').waitFor();
+  assert.equal(await queued.count(), 1);
+});
+
+async function showProof(page, verified) {
+  await page.locator(quoteButton).waitFor();
+  await page.evaluate(verified => {
+    const get = api.get;
+    api.get = async (url, options) => {
+      if (url === '/chat/pop/receipt') {
+        if (!verified) throw new Error('Unavailable');
+        return { data: { id: 'receipt', conversation_id: 'one', status: 'partially_refunded',
+          amount_cents: 1200, refunded_amount_cents: 200, payment_method: 'oxsteed_credit', credit_refundable: true } };
+      }
+      return get(url, options);
+    };
+    window.refunds = [];
+    const post = api.post;
+    api.post = async (url, body) => {
+      if (!url.endsWith('/refund')) return post(url, body);
+      refunds.push({ url, ...body });
+      if (window.returnReceipt) return { data: { refund: {
+        id: 'posted', refundTxnId: 'posted-txn', status: 'posted', conversationId: 'one',
+        popId: 'receipt', amountCents: 1000, currency: 'USD',
+      } } };
+      return { data: {} };
+    };
+    receive('message:new', { conversationId: 'one', message: {
+      id: 'proof', sender_id: 'customer', content: '[pop:receipt|confirmed|1200|oxsteed_credit|none||none|none]',
+      created_at: new Date().toISOString(),
+    } });
+  }, verified);
+  await page.locator('.pop-card .artifact-card-actions').waitFor({ state: 'attached' });
+}
+test('a proof marker alone does not authorize a refund', async t => {
+  const page = await open(t, '/helper/messages/one', 375, 667);
+  await showProof(page, false);
+  assert.equal(await page.locator('.pop-card button').count(), 0);
+});
+test('partial refund requires a posted receipt and retries only once per click with the original key', async t => {
+  const page = await open(t, '/helper/messages/one', 375, 667);
+  await showProof(page, true);
+  await page.locator('.pop-card button').click();
+  assert.equal(await page.locator('dialog input').inputValue(), '10.00');
+  await page.locator('dialog textarea').fill('Fixture reason');
+  const submit = page.locator('dialog button[type=submit]');
+  await submit.click();
+  await page.locator('dialog [role=alert]').waitFor();
+  await submit.click();
+  const results = await page.evaluate(() => refunds);
+  assert.equal(results.length, 2);
+  assert.equal(results[0].url, '/chat/payments/by-pop/refund');
+  assert.ok(results[0].idempotencyKey);
+  assert.equal(results[0].idempotencyKey, results[1].idempotencyKey);
+  assert.equal(results[0].amountCents, 1000);
+  await page.evaluate(() => { window.returnReceipt = true; });
+  await submit.click();
+  await page.locator('dialog.credit-refund-panel, dialog .credit-refund-panel').waitFor({ state: 'detached' });
+  assert.equal(await page.evaluate(() => refunds[2].idempotencyKey), results[0].idempotencyKey);
+});
+for (const [action, index] of [['agreement', 4], ['proof', 5]]) {
+  test(action + ' rejects a missing share result, keeps the draft and reconciles a confirmed message', async t => {
+    const page = await open(t, '/helper/messages/one', 320, 568);
+    await page.locator('.provider-messenger-toolbar button[data-track$=".' + index + '"]').click();
+    const input = page.locator('dialog input').first();
+    await input.fill(action === 'agreement' ? 'Test agreement' : '10');
+    await page.evaluate(() => {
+      window.artifactKeys = [];
+      const post = api.post;
+      api.post = async (url, body, options) => {
+        if (!url.endsWith('/share')) return post(url, body, options);
+        artifactKeys.push(options.headers['Idempotency-Key']);
+        if (artifactKeys.length === 1) return { data: {} };
+        return { data: { [url.includes('agreements') ? 'agreement' : 'pop']: { id: 'artifact' },
+          message: { id: 'artifact', sender_id: user.id, content: 'Shared fixture', created_at: new Date().toISOString() } } };
+      };
+    });
+    const selector = 'dialog .artifact-btn.primary';
+    await visible(page, selector);
+    await page.locator(selector).click();
+    await page.locator('dialog [role=alert]').waitFor();
+    assert.ok(await input.inputValue());
+    await page.locator(selector).click();
+    await page.locator('#msg-artifact').waitFor();
+    const keys = await page.evaluate(() => artifactKeys);
+    assert.ok(keys[0]);
+    assert.equal(keys[0], keys[1]);
+  });
+}
+
+test('payment request rejects a fractional cent, focuses amount and preserves its retry key', async t => {
+  const page = await open(t, '/helper/messages/one', 375, 667);
+  await page.locator('.provider-messenger-toolbar button[data-track$=".3"]').click();
+  await page.evaluate(() => {
+    window.paymentRequests = [];
+    const post = api.post;
+    api.post = async (url, data) => {
+      if (!url.endsWith('/request')) return post(url, data);
+      paymentRequests.push(data);
+      return { data: {} };
+    };
+  });
+  const amount = page.locator('dialog input[type=number]');
+  const sendRequest = page.locator('dialog .artifact-btn.primary');
+  await amount.fill('10.005');
+  await sendRequest.click();
+  assert.equal(await amount.evaluate(el => el === document.activeElement), true);
+  assert.equal(await page.evaluate(() => paymentRequests.length), 0);
+  await amount.fill('10.05');
+  await sendRequest.click();
+  await page.locator('dialog [role=alert]').waitFor();
+  await sendRequest.click();
+  const attempts = await page.evaluate(() => paymentRequests);
+  assert.equal(attempts.length, 2);
+  assert.equal(attempts[0].amountCents, 1005);
+  assert.ok(attempts[0].idempotencyKey);
+  assert.equal(attempts[0].idempotencyKey, attempts[1].idempotencyKey);
+});
+
+const shopRoute = '/business/41/workspace/messages';
+const merchantRow = page => page.locator('.messages-row').filter({ hasText: 'Jamie' }).first();
+test('merchant viewer can inspect an authorized order without reply, quote or personal mark-all controls', async t => {
+  const page = await open(t, shopRoute + '?viewer', 1190, 700);
+  await merchantRow(page).click();
+  const rail = page.locator('.msg-order-rail');
+  await rail.getByText(/Fixture plate/).waitFor();
+  assert.match(await rail.innerText(), /HTG/);
+  assert.equal(await page.locator('.provider-messenger-toolbar, .messages-composer textarea, .msg-mobile-sheet textarea').count(), 0);
+  assert.equal(await page.locator('.msg-list-mark-read-btn').count(), 0);
+  assert.equal(await page.evaluate(() => merchant.posts.length), 0);
+});
+test('merchant active inbox can reach the 101st thread and send a team message on mobile', async t => {
+  const page = await open(t, shopRoute + '?pages', 375, 667);
+  await merchantRow(page).waitFor();
+  const more = page.locator('.messages-archive-more');
+  assert.equal(await more.count(), 1);
+  await more.click();
+  await page.waitForFunction(() => merchant.offsets.includes(100));
+  await page.locator('.messages-row').filter({ hasText: 'Staff huddle' }).first().click();
+  const composer = page.locator('.msg-mobile-sheet textarea:visible');
+  await composer.fill('Staff fixture');
+  await page.locator('.msg-mobile-sheet button[type=submit]').click();
+  await page.locator('#msg-shop-post').waitFor();
+  assert.equal(await page.evaluate(() => merchant.posts[0].url), '/businesses/41/messages/staff');
+  assert.equal(await page.locator('.msg-order-rail, .provider-messenger-toolbar').count(), 0);
+});
+test('merchant order update clears stale details and never marks a background refresh read', async t => {
+  const page = await open(t, shopRoute, 375, 667);
+  await merchantRow(page).click();
+  await page.locator('.msg-order-rail').waitFor();
+  await page.evaluate(() => {
+    merchant.rail = { state: 'multiple' };
+    receive('food:order:updated', { business_id: 41, order_id: 'order1' });
+  });
+  await page.waitForFunction(() => merchant.reads.length > 1);
+  await page.locator('.msg-order-rail').waitFor({ state: 'detached' });
+  assert.equal(await page.evaluate(() => merchant.reads.at(-1).markRead), false);
+});
+test('merchant socket refresh ignores another business and removes controls after reply access changes', async t => {
+  const page = await open(t, shopRoute, 1180, 640);
+  await merchantRow(page).click();
+  await page.locator(quoteButton).waitFor();
+  await page.evaluate(() => receive('business_inbox:message', { business_id: 55, conversation_id: 'counter' }));
+  await page.waitForTimeout(200); // exceed the business event coalescing window
+  assert.equal(await page.evaluate(() => merchant.reads.length), 1);
+  await page.evaluate(() => {
+    merchant.canReply = false;
+    receive('business_inbox:message', { business_id: 41, conversation_id: 'counter' });
+  });
+  await page.locator(quoteButton).waitFor({ state: 'detached' });
+  assert.equal(await page.locator('.messages-composer textarea:visible').count(), 0);
+});
+
+test('merchant mobile sends the upload key for the selected customer and keeps signed links out of the request', async t => {
+  const page = await open(t, shopRoute, 375, 667);
+  await merchantRow(page).click();
+  const sheet = page.locator('.msg-mobile-sheet');
+  await sheet.locator('input[type=file]').first().setInputFiles({
+    name: 'fixture.pdf', mimeType: 'application/pdf', buffer: Buffer.from('synthetic'),
+  });
+  await sheet.getByText('fixture.pdf').first().waitFor();
+  await sheet.locator('button[type=submit]').click();
+  await page.waitForFunction(() => merchant.posts.length > 0);
+  const [post] = await page.evaluate(() => merchant.posts);
+  assert.equal(post.url, '/businesses/41/messages/counter');
+  assert.equal(post.body.attachments[0].file_key, 'chat-attachments/c-one/b-41/c-counter/' + 'a'.repeat(32) + '.pdf');
+  assert.equal(post.body.attachments[0].file_url, undefined);
+});

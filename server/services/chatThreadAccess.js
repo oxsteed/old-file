@@ -43,13 +43,14 @@ function conversationParticipantSql(userParam, { action = 'view', includeSiteCon
   )`;
 }
 
-async function assertConversationParticipant(userId, conversationId, { writable = false } = {}) {
+async function assertConversationParticipant(userId, conversationId, { writable = false, client = pool, lock = false } = {}) {
+  if (lock && client === pool) throw new Error('Conversation lock requires a transaction client');
   if (!userId || !conversationId) return null;
-  const { rows } = await pool.query(
+  const { rows } = await client.query(
     `SELECT c.id, c.customer_id, c.helper_id, c.business_id, c.job_id,
             c.status, c.archived_at
        FROM conversations c
-      WHERE c.id = $1 AND ${conversationParticipantSql('$2', { action: writable ? 'reply' : 'view' })}`,
+      WHERE c.id = $1 AND ${conversationParticipantSql('$2', { action: writable ? 'reply' : 'view' })}${lock ? ' FOR UPDATE OF c' : ''}`,
     [conversationId, userId],
   );
   let conversation = rows[0] || null;
@@ -61,7 +62,7 @@ async function assertConversationParticipant(userId, conversationId, { writable 
     // (isProviderOnConversation / isCustomerOnConversation /
     // assertMembershipForCustomerPay) all stay false for the contact:
     // admission here never grants agreement, payment, or booking powers.
-    const { rows: linked } = await pool.query(
+    const { rows: linked } = await client.query(
       `SELECT c.id, c.customer_id, c.helper_id, c.business_id, c.job_id,
               c.status, c.archived_at
          FROM conversations c
@@ -70,7 +71,7 @@ async function assertConversationParticipant(userId, conversationId, { writable 
             SELECT 1 FROM booking_requests br
              WHERE br.conversation_id = c.id
                AND br.site_contact_user_id = $2
-          )`,
+          )${lock ? ' FOR UPDATE OF c' : ''}`,
       [conversationId, userId],
     );
     conversation = linked[0] || null;
@@ -139,7 +140,7 @@ async function assertBusinessAccess(userId, businessId) {
   if (!userId || !businessId) return null;
   const { rows } = await pool
     .query(
-      `SELECT b.id, b.user_id, b.business_name
+      `SELECT b.id, b.user_id, b.business_name,b.currency_code
          FROM businesses b
         WHERE b.id = $1 AND b.is_active = TRUE
           AND (

@@ -188,7 +188,7 @@ describe('F-12 broadcasts carry identifiers only', () => {
     });
     const e = io.emits.pop();
     expect(e.rooms).toEqual(['business_5_orders']);
-    expect(e.payload).toEqual({ order_id: 99, order_status: 'ready' });
+    expect(e.payload).toEqual({ business_id: 5, order_id: 99, order_status: 'ready' });
   });
 
   test('calendar events are reduced to identifiers', () => {

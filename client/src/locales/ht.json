@@ -7025,6 +7025,8 @@
       "openJob": "Gade travay la"
     },
     "quoteShare": {
+      "loadFailed": "Nou pa t ka chaje devi yo.",
+      "invalidLine": "Mete yon deskripsyon, yon kantite ki pi gran pase zewo ak yon pri ki valab pou chak atik.",
       "title": "Pataje yon devi",
       "button": "Devi",
       "pickTab": "Chwazi ki egziste",
@@ -7186,6 +7188,7 @@
     "unblockFailed": "Nou pa t kapab debloke itilizatè sa a.",
     "unblockConfirm": "Debloke moun sa a pou nou ka voye mesaj youn bay lòt ankò?",
     "blockConfirm": "Bloke moun sa a pou li pa voye mesaj ba ou?",
+    "businessReadOnly": "Ou ka li konvèsasyon sa a, men ou pa gen pèmisyon pou reponn.",
     "archivedReadOnly": "Konvèsasyon sa a achive. Retabli li pou kontinye voye mesaj."
   },
   "msgA11y": {
@@ -55762,6 +55765,7 @@
       "ownerOnly": "Se pwopriyetè a sèlman ki ka chanje règ sa yo.",
       "thresholds": "Limit apwobasyon",
       "thresholdsHelp": "Kite yon chan vid pou pa gen limit. Montan an dola.",
+      "quoteCurrencyReviewRequired": "Limit devis yo pa gen yon lajan ki verifye. Lè yon limit aktif, tout devis yon moun ki pa pwopriyetè fè bezwen yon apwobasyon endepandan.",
       "quote": "Devi ki pi wo bezwen apwobasyon anvan yo voye",
       "expense": "Depans ki pi wo bezwen apwobasyon",
       "refund": "Ranbousman ki pi wo: pwopriyetè sèlman",
@@ -59648,6 +59652,8 @@
     "pickerHelpers": "Èd yo",
     "pickerNoResults": "Pa gen rezilta pou rechèch sa a.",
     "inbox": {
+      "minimizeCall": "Minimize apèl la",
+      "restoreCall": "Retounen nan apèl la",
       "verifiedHelper": "Èd verifye",
       "job": "Travay: {{title}}",
       "status": "Eta: {{status}}",

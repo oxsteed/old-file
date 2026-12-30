@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import ChatActionDialog from '../../messaging/ChatActionDialog';
+import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Loader2, Wallet, X } from 'lucide-react';
 import api from '../../../api/axios';
@@ -34,12 +35,16 @@ export default function PayWithCreditModal({
   const locale = i18n.language || 'en';
   const [hint, setHint] = useState(null);
   const [loadingHint, setLoadingHint] = useState(false);
+  const pending = useRef(null);
+  const submitting = useRef(false);
+  const [retry, setRetry] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
 
   useEffect(() => {
     if (!open || !isAuthenticated || !conversationId) return undefined;
     let cancelled = false;
+    setHint(null);
     setLoadingHint(true);
     api
       .get('/chat/payments/credit-hint', {
@@ -63,7 +68,7 @@ export default function PayWithCreditModal({
     return () => {
       cancelled = true;
     };
-  }, [open, isAuthenticated, conversationId, payeeBusinessId, amountCents]);
+  }, [open, isAuthenticated, conversationId, payeeBusinessId, amountCents, retry]);
 
   if (!open) return null;
 
@@ -84,16 +89,12 @@ export default function PayWithCreditModal({
       setError(t('helperProfile.messenger.creditPayInvalidAmount'));
       return;
     }
+    if (submitting.current || loadingHint || hint?.canPay !== true || hint?.partnerEligible !== true) return;
+    submitting.current = true;
     setBusy(true);
     setError(null);
     try {
-      const idempotencyKey = makeCreditPayIdempotencyKey({
-        conversationId,
-        quoteId,
-        paymentRequestId,
-        amountCents: amountCheck.amountCents,
-      });
-      const { data } = await api.post('/chat/payments/oxsteed-credit', {
+      const payload = {
         conversationId,
         amountCents: amountCheck.amountCents,
         currency,
@@ -103,8 +104,17 @@ export default function PayWithCreditModal({
         payeeBusinessId: payeeBusinessId || undefined,
         payeeHelperId: payeeHelperId || undefined,
         memo: memo || undefined,
-        idempotencyKey,
+      };
+      // An interrupted response may follow a committed debit. The same
+      // confirmation must reuse its key until a receipt is authoritative.
+      const signature = JSON.stringify(payload);
+      if (pending.current?.signature !== signature) {
+        pending.current = { signature, key: makeCreditPayIdempotencyKey(payload) };
+      }
+      const { data } = await api.post('/chat/payments/oxsteed-credit', {
+        ...payload, idempotencyKey: pending.current.key,
       });
+      if (!data?.creditTransactionId || !data?.pop?.id) throw new Error();
       onPaid?.(data);
       onClose?.();
     } catch (err) {
@@ -119,19 +129,20 @@ export default function PayWithCreditModal({
         setError(msg || t('helperProfile.messenger.creditPayFailed'));
       }
     } finally {
+      submitting.current = false;
       setBusy(false);
     }
   };
 
   return (
-    <div className="messenger-share-panel" role="dialog" aria-label={t('helperProfile.messenger.creditPayTitle')}>
+    <ChatActionDialog busy={busy} onClose={onClose} className="messenger-share-panel" aria-label={t('helperProfile.messenger.creditPayTitle')}>
       <div className="messenger-share-panel-head">
         <Wallet size={16} aria-hidden />
         <strong>{t('helperProfile.messenger.creditPayTitle')}</strong>
         <button
           type="button"
           className="messenger-share-close"
-          onClick={onClose}
+          onClick={onClose} disabled={busy}
           aria-label={t('common.close')} data-track-private
         >
           <X size={16} />
@@ -171,6 +182,11 @@ export default function PayWithCreditModal({
             {hint.partnerError || t('helperProfile.messenger.creditPayProviderIneligible')}
           </p>
         ) : null}
+        {gate.ok && !loadingHint && !hint?.canPay && !hint?.partnerError && (
+          <p role="alert">{t('helperProfile.messenger.creditPayFailed')}
+            <button type="button" onClick={() => setRetry(n => n + 1)} data-track-private>{t('common.retry')}</button>
+          </p>
+        )}
         {!gate.ok ? (
           <p className="artifact-meta">{t('helperProfile.messenger.creditPaySignIn')}</p>
         ) : null}
@@ -179,7 +195,8 @@ export default function PayWithCreditModal({
             {error}
           </p>
         ) : null}
-        <div className="artifact-card-actions" style={{ marginTop: 12 }}>
+      </div>
+      <div className="messenger-share-panel-foot artifact-card-actions">
           {!gate.ok ? (
             <button type="button" className="artifact-btn primary" onClick={() => onRequestSignIn?.()} data-track-private>
               {t('helperProfile.messenger.creditPaySignInCta')}
@@ -188,7 +205,7 @@ export default function PayWithCreditModal({
             <button
               type="button"
               className="artifact-btn primary"
-              disabled={busy || hint?.partnerEligible === false || !amountCheck.ok}
+              disabled={busy || loadingHint || !hint?.canPay || !hint?.partnerEligible || !amountCheck.ok}
               onClick={pay} data-track-private
             >
               {busy ? <Loader2 className="spin" size={14} /> : <Wallet size={14} />}{' '}
@@ -198,8 +215,7 @@ export default function PayWithCreditModal({
           <button type="button" className="artifact-btn" onClick={onClose} disabled={busy} data-track-private>
             {t('common.cancel')}
           </button>
-        </div>
       </div>
-    </div>
+    </ChatActionDialog>
   );
 }

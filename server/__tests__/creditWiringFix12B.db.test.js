@@ -33,7 +33,7 @@ describeDb('credit wiring fix12 B chat/kiosk/counter key planting', () => {
   let pool; let credit; let chatCtrl; let msgMoney; let cardService; let cardCtrl;
   let screensCtrl; let foodCtrl;
   let adminId; let admin2Id; let payerId; let attackerId; let providerId; let ownerId;
-  let partnerId; let kioskPartnerId; let chatAgreementId; let kioskAgreementId; let restaurantId; let locationId; let menuItemId;
+  let providerBizId; let partnerId; let kioskPartnerId; let chatAgreementId; let kioskAgreementId; let restaurantId; let locationId; let menuItemId;
   let device1Id; let device2Id; let displayDeviceId; let displayToken;
   let convPayer; let convAttacker; let convTip; let quoteId;
   let priorRail;
@@ -123,7 +123,7 @@ describeDb('credit wiring fix12 B chat/kiosk/counter key planting', () => {
       `INSERT INTO businesses (user_id, business_name, is_active, is_listed, setup_status)
        VALUES ($1,$2,TRUE,TRUE,'active') RETURNING id`,
       [owner, `${tag} ${name}`])).rows[0].id;
-    const providerBiz = await biz(providerId, 'provider shop');
+    const providerBiz = await biz(providerId, 'provider shop'); providerBizId=providerBiz;
     const restaurantBiz = await biz(ownerId, 'grill');
 
     const mkPartner = async ({ restaurant = null, business = null }) => {
@@ -211,9 +211,9 @@ describeDb('credit wiring fix12 B chat/kiosk/counter key planting', () => {
        VALUES ($1,$2,$3,'Job',CURRENT_DATE,'09:00:00','10:00:00','Home','completed')`,
       [payerId, providerId, convTip]);
     const { rows: [quote] } = await pool.query(
-      `INSERT INTO helper_quotes (helper_id, conversation_id, status, total_cents, amount_paid_cents)
-       VALUES ($1,$2,'sent',5000,0) RETURNING id`,
-      [providerId, convPayer]);
+      `INSERT INTO helper_quotes (helper_id, conversation_id, status, total_cents, amount_paid_cents,currency_code)
+       VALUES ($1,$2,'sent',5000,0,$3) RETURNING id`,
+      [providerId, convPayer,CUR]);
     quoteId = quote.id;
 
     for (const [uid, key] of [[payerId, 'seed-payer'], [attackerId, 'seed-attacker']]) {
@@ -276,11 +276,17 @@ describeDb('credit wiring fix12 B chat/kiosk/counter key planting', () => {
   test('chat pay retry bound and unbound replays one journal/POP/quote increment/message', async () => {
     const reqRes = await call(chatCtrl.requestPayment, chatReq(providerId, {
       conversationId: convPayer, amountCents: 500, currency: CUR,
-      idempotencyKey: `${tag}-req-bound`,
+      idempotencyKey: `${tag}-req-bound`, quoteKind:'helper',quoteId:String(quoteId),
     }));
     expect(reqRes.statusCode).toBe(201);
     const paymentRequestId = reqRes.body.paymentRequest.id;
 
+    const balanceBeforeMismatch=await walletBalance(payerId);
+    const mismatch=await pay(payerId,convPayer,500,`${tag}-wrong-quote-ref`,{
+      paymentRequestId,quoteKind:'helper',quoteId:'different-quote',
+    });
+    expect(mismatch.statusCode).toBe(409);
+    expect(await walletBalance(payerId)).toBe(balanceBeforeMismatch);
     const messagesBefore = await messageCount(convPayer);
     const first = await pay(payerId, convPayer, 500, `${tag}-pay-bound`, {
       paymentRequestId, quoteKind: 'helper', quoteId: String(quoteId),
@@ -377,6 +383,34 @@ describeDb('credit wiring fix12 B chat/kiosk/counter key planting', () => {
     const victim = await pay(payerId, convPayer, 200, plantedKey);
     expect(victim.statusCode).toBe(201);
     expect(victim.body.replayed).toBe(false);
+  });
+
+  test('competing keys settle a bound request once and cannot over-refund the proof', async () => {
+    const { rows: [request] } = await pool.query(
+      `INSERT INTO chat_payment_requests
+         (conversation_id, helper_id, amount_cents, currency, requested_by,
+          idempotency_key, status, expires_at, request_type)
+       VALUES ($1,$2,500,$3,$2,$4,'open',NOW() + INTERVAL '7 days','payment') RETURNING id`,
+      [convPayer, providerId, CUR, `${tag}-concurrent-request`]);
+    const attempts = await Promise.all(['a', 'b'].map(suffix => pay(
+      payerId, convPayer, 500, `${tag}-competing-pay-${suffix}`, { paymentRequestId: request.id },
+    )));
+    expect(attempts.map(r => r.statusCode).sort()).toEqual([201, 409]);
+    const proof = attempts.find(r => r.statusCode === 201).body.pop;
+    const { rows } = await pool.query('SELECT id FROM chat_proof_of_payments WHERE payment_request_id=$1', [request.id]);
+    expect(rows.map(row => String(row.id))).toEqual([String(proof.id)]);
+    const attemptsToRefund = await Promise.all(['a', 'b'].map(suffix => refund({
+      popId: proof.id, conversationId: convPayer, amountCents: 300, reason: 'partial',
+      idempotencyKey: `${tag}-competing-refund-${suffix}`,
+    }, { id: 'by-pop' })));
+    expect(attemptsToRefund.filter(r => r.statusCode === 201)).toHaveLength(1);
+    expect([400, 409]).toContain(attemptsToRefund.find(r => r.statusCode !== 201).statusCode);
+    const { rows: [totals] } = await pool.query(
+      `SELECT p.refunded_amount_cents AS proof_total, r.refunded_amount_cents AS request_total
+         FROM chat_payment_requests r JOIN chat_proof_of_payments p ON p.id = r.paid_pop_id
+        WHERE r.id=$1`, [request.id]);
+    expect(Number(totals.proof_total)).toBe(300);
+    expect(Number(totals.request_total)).toBe(300);
   });
 
   test('chat refund: full retry replays, planted purchase key does not block, payload mismatch 409s', async () => {
@@ -687,4 +721,94 @@ describeDb('credit wiring fix12 B chat/kiosk/counter key planting', () => {
     await expect(deviceOrder('not-a-uuid'))
       .rejects.toMatchObject({ code: 'screen_kiosk_attempt_required' });
   });
+  test('native quote sharing serializes cross-thread key, replays lost ACK, refuses orphan and rolls back audit failure', async () => {
+    const quoteCtrl = require('../controllers/chatQuotesController');
+    const body = (conversationId, clientRequestId, extra={}) => ({kind:'helper',conversationId,clientRequestId,
+      title:'Synthetic atomic quote',line_items:[{description:'Synthetic line',quantity:1,unit_price:10}],...extra});
+    const share = (thread,key,extra={}) => call(quoteCtrl.shareQuote,chatReq(providerId,body(thread,key,extra)));
+    const count = async (table,key) => {
+      const sql = table === 'messages' ? 'SELECT count(*)::int AS n FROM messages WHERE client_message_id=$1'
+        : table === 'helper_quotes' ? 'SELECT count(*)::int AS n FROM helper_quotes WHERE client_request_id=$1 AND helper_id=$2'
+        : 'SELECT count(*)::int AS n FROM chat_quote_shares WHERE client_request_id=$1 AND shared_by=$2';
+      return (await pool.query(sql,table==='messages'?[key]:[key,providerId])).rows[0].n;
+    };
+    const key=crypto.randomUUID();
+    const [a,b]=await Promise.all([share(convPayer,key),share(convAttacker,key)]);
+    expect([a.statusCode,b.statusCode].sort()).toEqual([201,409]);
+    const winner=a.statusCode===201?a:b;
+    const thread=a.statusCode===201?convPayer:convAttacker;
+    expect(await count('helper_quotes',key)).toBe(1);
+    expect(await count('messages',key)).toBe(1);
+    expect(await count('chat_quote_shares',key)).toBe(1);
+    const replay=await share(thread,key);
+    expect(replay.statusCode).toBe(200);
+    expect(String(replay.body.quote.id)).toBe(String(winner.body.quote.id));
+    expect(await count('messages',key)).toBe(1);
+    const orphan=crypto.randomUUID();
+    await pool.query(`INSERT INTO helper_quotes(helper_id,conversation_id,status,total_cents,client_request_id)
+      VALUES($1,$2,'sent',100,$3)`,[providerId,thread,orphan]);
+    expect((await share(thread,orphan)).statusCode).toBe(409);
+    expect(await count('messages',orphan)).toBe(0);
+    expect(await count('chat_quote_shares',orphan)).toBe(0);
+
+    // The scoped trigger rejects only this synthetic audit record. It
+    // runs after quote, artifact and outbox writes, proving real rollback.
+    const failure=crypto.randomUUID();
+    const suffix=crypto.randomBytes(8).toString('hex');
+    const fn=`fixture_quote_audit_${suffix}`, tr=`fixture_quote_tr_${suffix}`;
+    await pool.query(`CREATE FUNCTION ${fn}() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+      RAISE EXCEPTION 'synthetic quote audit failure'; END; $$`);
+    try {
+      await pool.query(`CREATE TRIGGER ${tr} BEFORE INSERT ON chat_quote_shares FOR EACH ROW
+        WHEN (NEW.client_request_id = '${failure}'::uuid) EXECUTE FUNCTION ${fn}()`);
+      await expect(share(thread,failure)).rejects.toThrow('synthetic quote audit failure');
+      expect(await count('helper_quotes',failure)).toBe(0);
+      expect(await count('messages',failure)).toBe(0);
+      expect(await count('chat_quote_shares',failure)).toBe(0);
+    } finally {
+      await pool.query(`DROP TRIGGER IF EXISTS ${tr} ON chat_quote_shares`);
+      await pool.query(`DROP FUNCTION IF EXISTS ${fn}()`);
+    }
+  });
+
+  test('native business quote snapshots denomination, refuses drift/overpay, supports exact request/pay/refund', async () => {
+    const quoteCtrl=require('../controllers/chatQuotesController');
+    // Synthetic exact business enrollment. It must not fall back to the
+    // helper participant even though both belong to the same fixture owner.
+    await pool.query(`INSERT INTO credit_participants
+      (partner_id,participant_type,business_id,status,didit_verified,didit_verified_at,allowed_surfaces)
+      VALUES($1,'business',$2,'active',TRUE,NOW(),'{chat}')`,[partnerId,providerBizId]);
+    await pool.query('UPDATE businesses SET currency_code=$2 WHERE id=$1',[providerBizId,CUR]);
+    await pool.query('UPDATE conversations SET business_id=$2 WHERE id=$1',[convAttacker,providerBizId]);
+    const create = expected => call(quoteCtrl.shareQuote,chatReq(providerId,{kind:'business',businessId:providerBizId,
+      conversationId:convAttacker,clientRequestId:crypto.randomUUID(),expected_currency_code:expected,
+      title:'Native currency fixture',line_items:[{description:'Fixture',quantity:1,unit_price_cents:1000}]}));
+    expect((await create('USD')).statusCode).toBe(409);
+    const created=await create(CUR);expect(created.statusCode).toBe(201);
+    const id=created.body.quote.id;
+    expect(created.body.quote.currency_code).toBe(CUR);
+    await expect(pool.query('UPDATE business_quotes SET currency_code=$2 WHERE id=$1',[id,'USD']))
+      .rejects.toThrow('business quote currency lineage is immutable');
+    await pool.query('UPDATE businesses SET currency_code=$2 WHERE id=$1',[providerBizId,'USD']);
+    expect((await pool.query('SELECT currency_code FROM business_quotes WHERE id=$1',[id])).rows[0].currency_code).toBe(CUR);
+    const request=(amount,currency)=>call(chatCtrl.requestPayment,chatReq(providerId,{conversationId:convAttacker,
+      quoteKind:'business',quoteId:id,amountCents:amount,currency,idempotencyKey:crypto.randomUUID()}));
+    expect((await request(1000,'USD')).statusCode).toBe(409);
+    expect((await request(1001,CUR)).statusCode).toBe(409);
+    const bound=await request(1000,CUR);expect(bound.statusCode).toBe(201);
+    const before=await walletBalance(attackerId);
+    const paid=await pay(attackerId,convAttacker,1000,`${tag}-business-exact-pay`,{paymentRequestId:bound.body.paymentRequest.id});
+    expect(paid.statusCode).toBe(201);
+    expect(await walletBalance(attackerId)).toBe(before-1000);
+    const over=await pay(attackerId,convAttacker,1,`${tag}-business-overpay`,{quoteKind:'business',quoteId:id});
+    expect(over.statusCode).toBe(409);
+    expect(await walletBalance(attackerId)).toBe(before-1000);
+    const refunded=await refund({conversationId:convAttacker,popId:paid.body.pop.id,amountCents:1000,
+      reason:'Synthetic currency proof',idempotencyKey:`${tag}-business-exact-refund`},{id:'by-pop'});
+    expect(refunded.statusCode).toBe(201);
+    expect(await walletBalance(attackerId)).toBe(before);
+    const row=(await pool.query('SELECT currency_code, amount_paid_cents FROM business_quotes WHERE id=$1',[id])).rows[0];
+    expect(row.currency_code).toBe(CUR);expect(Number(row.amount_paid_cents)).toBe(0);
+  });
+
 });

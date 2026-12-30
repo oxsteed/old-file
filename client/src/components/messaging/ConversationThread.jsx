@@ -491,11 +491,15 @@ export default function ConversationThread({
     }
   };
 
-  const canUseProviderTools = providerMode
+  const businessReadOnly = isBusinessConversation && businessMeta?.canReply !== true;
+  useEffect(() => {
+    if (businessReadOnly) closeThreadOverlays();
+  }, [businessReadOnly]); // eslint-disable-line react-hooks/exhaustive-deps -- close only on access change
+  const canUseProviderTools = !businessReadOnly && (providerMode || (helperId && String(helperId) === String(user?.id)))
     && !isArchived
     && isBusinessCustomerConversation
     && Boolean(artifactConversationId);
-  const archiveAction = isArchived ? onRestore : onArchive;
+  const archiveAction = businessReadOnly ? null : (isArchived ? onRestore : onArchive);
 
   // v2 slice 4: persona thread hero. The thread's `role` prop IS
   // conversationSide (MessagingWorkspace.jsx:900), so the persona here
@@ -601,7 +605,7 @@ export default function ConversationThread({
     if (id === 'askUpdate') return t('msgMoney.hero.askUpdate');
     if (id === 'changeTime') return t('msgMoney.hero.changeTime');
     if (id === 'sendPhoto') return t('msgMoney.hero.sendPhoto');
-    if (id === 'pay') return t('msgMoney.pay.shortcut', { amount: formatCents(headerPay.amountCents, i18n.language || 'en') });
+    if (id === 'pay') return t('msgMoney.pay.shortcut', { amount: formatCents(headerPay.amountCents, i18n.language || 'en',headerPay.quote.currency) });
     if (id === 'sendQuote') return t('msgMoney.hero.sendQuote');
     if (id === 'proposeTime') return t('msgMoney.hero.proposeTime');
     if (id === 'onMyWay') return t('messages.quickReplies.onMyWay');
@@ -780,7 +784,7 @@ export default function ConversationThread({
         await api.post(`/messages/conversations/${conversationId}/${message.id}/star`);
       }
     } catch (error) {
-      console.error('Failed to toggle star:', error);
+      console.error('Failed to toggle star:', error?.response?.status);
       setStarOverrides((prev) => new Map(prev).set(message.id, starred));
       toast.error(t('msgThread.starFailed'));
     }
@@ -800,7 +804,7 @@ export default function ConversationThread({
       const { data } = await api.get(`/messages/conversations/${conversationId}/${messageId}/edit-history`);
       setHistoryData(data);
     } catch (error) {
-      console.error('Failed to load edit history:', error);
+      console.error('Failed to load edit history:', error?.response?.status);
       setHistoryError(true);
     } finally {
       setHistoryLoading(false);
@@ -1021,6 +1025,12 @@ export default function ConversationThread({
     );
   }
 
+  const reconcileShare = (data) => {
+    if (!isBusinessConversation && data.message?.content) chat.appendMessageIfNew(data.message);
+    else fetchMessages({ markRead: false });
+    money.refresh?.();
+    scrollToLatest('auto');
+  };
   const composerDisabled = sendBlocked || counterpartInactive || conversationBlocked || paused;
 
   const searchLabel = t('msgSearch.inThreadSearch');
@@ -1193,7 +1203,7 @@ export default function ConversationThread({
               data-track-private
             >
               {t('msgMoney.pay.shortcut', {
-                amount: formatCents(headerPay.amountCents, i18n.language || 'en'),
+                amount: formatCents(headerPay.amountCents, i18n.language || 'en',headerPay.quote.currency),
               })}
             </button>
           ) : null}
@@ -1730,7 +1740,7 @@ export default function ConversationThread({
                             <QuoteCard
                               markerText={msg.content}
                               isProvider={canUseProviderTools}
-                              readOnly={isArchived}
+                              readOnly={isArchived || businessReadOnly}
                               isAuthenticated
                               guestVerified={false}
                               conversationId={artifactConversationId}
@@ -1753,9 +1763,10 @@ export default function ConversationThread({
                           ) : null}
                           {popParsed ? (
                             <ProofOfPaymentCard
+                              conversationId={artifactConversationId}
                               markerText={msg.content}
                               isProvider={canUseProviderTools}
-                              readOnly={isArchived}
+                              readOnly={isArchived || businessReadOnly}
                               onRefundRequest={(target) => {
                                 setRefundTarget(target);
                                 openThreadOverlay('refund');
@@ -1767,7 +1778,7 @@ export default function ConversationThread({
                               markerText={msg.content}
                               conversationId={artifactConversationId}
                               isProvider={canUseProviderTools}
-                              readOnly={isArchived}
+                              readOnly={isArchived || businessReadOnly}
                               isAuthenticated
                               payeeBusinessId={businessId}
                               payeeHelperId={helperId}
@@ -1777,7 +1788,7 @@ export default function ConversationThread({
                             <AgreementCard
                               markerText={msg.content}
                               isProvider={canUseProviderTools}
-                              readOnly={isArchived}
+                              readOnly={isArchived || businessReadOnly}
                               isAuthenticated
                             />
                           ) : null}
@@ -1785,7 +1796,7 @@ export default function ConversationThread({
                             <BookingRequestCard
                               markerText={msg.content}
                               isProvider={canUseProviderTools}
-                              readOnly={isArchived}
+                              readOnly={isArchived || businessReadOnly}
                               isAuthenticated
                               conversationId={artifactConversationId}
                               onProposeTime={({ booking }) => {
@@ -2105,7 +2116,7 @@ export default function ConversationThread({
                 setProposingBookingId(null);
                 setReschedulingBooking(null);
               } catch (err) {
-                console.error('schedule/propose failed', err);
+                console.error('schedule/propose failed', err?.response?.status);
                 const code = err?.response?.data?.code;
                 const agreements = err?.response?.data?.agreements;
                 if (code === 'agreement_required') {
@@ -2139,13 +2150,7 @@ export default function ConversationThread({
           kind={businessId ? 'business' : 'helper'}
           businessId={businessId}
           conversationId={artifactConversationId}
-          onShared={(data) => {
-            // Optimistic append if socket lags
-            if (data?.message) {
-              /* useConversationChat will pick up via socket */
-            }
-            setShowQuoteShare(false);
-          }}
+          onShared={reconcileShare}
         />
       )}
       {showPartsList && (
@@ -2163,7 +2168,7 @@ export default function ConversationThread({
           onClose={() => setShowPopShare(false)}
           conversationId={artifactConversationId}
           businessId={businessId}
-          onShared={() => setShowPopShare(false)}
+          onShared={reconcileShare}
         />
       )}
       {showAgreementShare && (
@@ -2172,7 +2177,7 @@ export default function ConversationThread({
           onClose={() => setShowAgreementShare(false)}
           conversationId={artifactConversationId}
           businessId={businessId}
-          onShared={() => setShowAgreementShare(false)}
+          onShared={reconcileShare}
         />
       )}
       {showCreditRefund && (
@@ -2185,7 +2190,13 @@ export default function ConversationThread({
           creditTxnId={refundTarget?.creditTxnId || null}
           maxAmountCents={refundTarget?.amountCents || null}
           currency={refundTarget?.currency || 'USD'}
-          onRefunded={() => { setShowCreditRefund(false); setRefundTarget(null); }}
+          onRefunded={() => {
+            refundTarget?.reload?.();
+            fetchMessages({ markRead: false });
+            money.refresh?.();
+            setShowCreditRefund(false);
+            setRefundTarget(null);
+          }}
         />
       )}
       {showPaymentRequestShare && (
@@ -2194,7 +2205,7 @@ export default function ConversationThread({
           onClose={() => setShowPaymentRequestShare(false)}
           conversationId={artifactConversationId}
           businessId={businessId}
-          onShared={() => setShowPaymentRequestShare(false)}
+          onShared={reconcileShare}
         />
       )}
       {/* D-1635: header Pay modal. Same PayWithCreditModal and server pay
@@ -2206,7 +2217,7 @@ export default function ConversationThread({
           onClose={() => setShowHeaderPay(false)}
           conversationId={artifactConversationId}
           amountCents={headerPay.amountCents}
-          currency={headerPay.quote.currency || 'USD'}
+          currency={headerPay.quote.currency}
           quoteKind={headerPay.quote.kind}
           quoteId={headerPay.quote.id}
           payeeBusinessId={businessId}
@@ -2233,10 +2244,10 @@ export default function ConversationThread({
           ) : null}
         </div>
       )}
-      {isArchived ? (
+      {isArchived || businessReadOnly ? (
         <div className="messages-archived-notice" role="status">
-          <p>{t('messages.archivedReadOnly')}</p>
-          {onRestore ? (
+          <p>{businessReadOnly ? t('messages.businessReadOnly') : t('messages.archivedReadOnly')}</p>
+          {!businessReadOnly && onRestore ? (
             <button type="button" onClick={onRestore} data-track="ui.5e3226263f.15">
               <RotateCcw size={15} aria-hidden />
               {t('messages.restore')}

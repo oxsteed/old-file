@@ -2054,6 +2054,11 @@
     "contactHint": true,
     "wildcardHint": true
   },
+  "services/conversationSendPolicy.js": {
+    "status": "not-contact-reader",
+    "contactHint": true,
+    "wildcardHint": false
+  },
   "services/countryAccessService.js": {
     "status": "staged",
     "contactHint": true,

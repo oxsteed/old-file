@@ -472,7 +472,7 @@ async function canSeeBusinessConversation(businessId, userId, conversationId) {
 
 function broadcastToBusinessOrders(businessId, event, data) {
   if (!io || !businessId) return;
-  io.to(`business_${businessId}_orders`).emit(event, idOnly(data));
+  io.to(`business_${businessId}_orders`).emit(event, { ...idOnly(data), business_id: businessId });
 }
 
 // Public, read-only restaurant-display namespace.

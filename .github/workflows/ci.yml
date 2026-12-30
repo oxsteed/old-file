@@ -567,6 +567,17 @@ jobs:
           export PATH="/usr/lib/postgresql/16/bin:$PATH"
           bash server/scripts/test-business-invoice-edits.sh
 
+      - name: Native PostgreSQL guest messaging intake transaction races
+        working-directory: server
+        run: |
+          set -euo pipefail
+          # Reuse PG16 from the invoice proof. The intake suite creates its own
+          # socket-only fixture and does not read credentials or the service DB.
+          test -x /usr/lib/postgresql/16/bin/initdb
+          env -i PATH="$PATH" HOME="$HOME" LC_ALL=C NODE_ENV=test \
+            INTAKE_TEST_NATIVE_BIN=/usr/lib/postgresql/16/bin \
+            node node_modules/jest/bin/jest.js --runInBand --runTestsByPath __tests__/chatClientIntakeTransaction.test.js
+
       - name: Native PostgreSQL users-contact missing-pair repair (source only)
         run: |
           # Reuse the existing PostgreSQL 16 binaries, never the service DB.

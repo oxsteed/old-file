@@ -50,8 +50,8 @@ export default function ConversationSearch({
     const timer = setTimeout(async () => {
       const requestId = ++requestIdRef.current;
       try {
-        const { data } = await api.get(`/messages/conversations/${conversationId}/search`, {
-          params: { q: needle, limit: 100 },
+        const { data } = await api.post(`/messages/conversations/${conversationId}/search`, {
+          q: needle, limit: 100,
         });
         if (requestIdRef.current !== requestId) return;
         // Server returns newest-first; prev/next walks chronologically.
@@ -68,7 +68,7 @@ export default function ConversationSearch({
         if (requestIdRef.current === requestId) setLoading(false);
       }
     }, 250);
-    return () => clearTimeout(timer);
+    return () => { clearTimeout(timer); requestIdRef.current += 1; };
   }, [query, conversationId, searchRetry]);
 
   const jumpToIndex = (index) => {
@@ -107,7 +107,7 @@ export default function ConversationSearch({
                 event.preventDefault();
                 step(event.shiftKey ? -1 : 1);
               }
-              if (event.key === 'Escape') onClose?.();
+              if (event.key === 'Escape') { event.stopPropagation(); onClose?.(); }
             }}
             placeholder={t('msgSearch.inThreadPlaceholder')}
             aria-label={t('msgSearch.inThreadPlaceholder')}

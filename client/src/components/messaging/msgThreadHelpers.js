@@ -213,7 +213,7 @@ export function resolveReplyQuote(msg, messages = []) {
 export function pickPayableQuote({ quotes = [], isCustomer = false, unpaidPaymentRequest = null } = {}) {
   if (!isCustomer || unpaidPaymentRequest) return null;
   const list = Array.isArray(quotes) ? quotes : [];
-  const quote = list.find((item) => ['accepted', 'approved'].includes(String(item?.status || '').toLowerCase())
+  const quote = list.find((item) => /^[A-Z]{3}$/.test(item?.currency || '') && ['accepted', 'approved'].includes(String(item?.status || '').toLowerCase())
     && Number(item?.totalCents || 0) - Number(item?.amountPaidCents || 0) > 0);
   if (!quote) return null;
   return {

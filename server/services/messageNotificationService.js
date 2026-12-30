@@ -95,21 +95,15 @@ async function resolveConversationRecipients({ dbClient = db, conversationId, se
   const conversation = rows[0];
   if (!conversation) return { conversation: null, recipientIds: [] };
 
-  const recipientIds = new Set([
-    conversation.customer_id,
-    conversation.helper_id,
-  ].filter(Boolean));
-
+  const recipientIds = new Set([conversation.customer_id].filter(Boolean));
   if (conversation.business_id) {
-    const reps = await dbClient.query(
-      `SELECT member_id
-         FROM business_members
-        WHERE business_id = $1 AND status = 'active'
-          AND (access_valid_until IS NULL OR access_valid_until > NOW())
-          AND (expires_at IS NULL OR expires_at > NOW())`,
-      [conversation.business_id]
-    );
-    reps.rows.forEach((row) => recipientIds.add(row.member_id));
+    const { messageRecipientsSql } = require('./businessMemberScope');
+    const reps = await dbClient.query(messageRecipientsSql(), [conversation.business_id, conversationId]);
+    const permitted = new Set(reps.rows.map(row => row.member_id));
+    if (permitted.has(conversation.helper_id)) recipientIds.add(conversation.helper_id);
+    for (const id of permitted) recipientIds.add(id);
+  } else if (conversation.helper_id) {
+    recipientIds.add(conversation.helper_id);
   }
 
   return {

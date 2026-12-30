@@ -33,11 +33,12 @@ const controller = require('../controllers/chatQuotesController');
 
 const REQUEST_ID = '77777777-7777-4777-8777-777777777777';
 
-function buildApp() {
+function buildApp(guest) {
   const app = express();
   app.use(express.json());
   app.use((req, _res, next) => {
-    req.user = { id: 'customer-1', first_name: 'Customer', last_name: 'One' };
+    if (guest) req.guestSession = guest;
+    else req.user = { id: 'customer-1', first_name: 'Customer', last_name: 'One' };
     next();
   });
   app.post('/api/chat/quotes/:kind/:id/respond', controller.respondQuote);
@@ -54,7 +55,7 @@ test('replays quote acceptance and repairs the durable status message', async ()
   const quote = {
     id: 'quote-1',
     status: 'sent',
-    title: 'Ceiling fan installation',
+    title: 'Ceiling fan installation',currency_code:'USD',total_cents:1000,version:1,
     business_id: 'business-1',
     conversation_id: 'conversation-1',
     guest_session_id: null,
@@ -77,6 +78,9 @@ test('replays quote acceptance and repairs the durable status message', async ()
   mockQuery
     .mockResolvedValueOnce({ rows: [quote] }) // first quote load
     .mockResolvedValueOnce({ rows: [{ id: 'conversation-1', customer_id: 'customer-1' }] }) // participant
+    .mockResolvedValueOnce({rows:[]}) // policy advisory
+    .mockResolvedValueOnce({rows:[]}) // no configured policy
+    .mockResolvedValueOnce({rows:[quote]}) // locked quote
     .mockResolvedValueOnce({ rows: [updated] }) // response transition
     .mockResolvedValueOnce({ rows: [message] }) // timeline message insert
     .mockResolvedValueOnce({ rows: [] }) // conversation timestamp
@@ -107,4 +111,13 @@ test('rejects malformed quote response retry keys before database access', async
   expect(response.status).toBe(400);
   expect(response.body.code).toBe('validation_failed');
   expect(mockQuery).not.toHaveBeenCalled();
+});
+
+test('a verified guest with the same address cannot act on a different inquiry', async () => {
+  const address = 'fixture@example.invalid';
+  mockQuery.mockResolvedValueOnce({ rows: [{ id: 'q1', guest_session_id: 'one', client_email: address }] });
+  const res = await request(buildApp({ id: 'two', guest_email: address }))
+    .post('/api/chat/quotes/helper/q1/respond').send({ action: 'accept' });
+  expect(res.status).toBe(403);
+  expect(mockQuery).toHaveBeenCalledTimes(1);
 });

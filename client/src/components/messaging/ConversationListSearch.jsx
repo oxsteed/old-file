@@ -92,8 +92,8 @@ export default function ConversationListSearch({ onSearchStateChange, onJumpToMe
       const messageParams = buildGlobalSearchParams({ ...state, limit: 10 });
       try {
         const [convRes, msgRes] = await Promise.all([
-          api.get('/messages/search/conversations', { params }),
-          api.get('/messages/search', { params: messageParams }),
+          api.post('/messages/search/conversations', params),
+          api.post('/messages/search', messageParams),
         ]);
         if (requestIdRef.current !== requestId) return;
         const conversations = convRes.data?.conversations || [];
