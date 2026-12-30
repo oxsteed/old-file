@@ -9,7 +9,7 @@ const {execFileSync}=require('node:child_process');
 const {REPOSITORY,BRANCH,ghJson}=require('./verify-web-release.cjs');
 const {verifyHostedSource}=require('./verify-hosted-web-source.cjs');
 const {verifyHostedReceipt}=require('./verify-hosted-web-receipt.cjs');
-const IMAGE='ghcr.io/oxsteed/old-file-web';
+const IMAGE='ghcr.io/oxsteed/old-file-web-private';
 const DIGEST=/^sha256:[a-f0-9]{64}$/;
 const SHA=/^[a-f0-9]{40}$/;
 const RUN=/^[1-9]\d{0,19}$/;
@@ -24,24 +24,35 @@ function ghZip(id){
   requireThat(RUN.test(String(id)),'Invalid artifact id');
   return command('gh',['api','repos/'+REPOSITORY+'/actions/artifacts/'+id+'/zip']);
 }
-function decodeZip(bytes){
+function decodeZip(bytes,attest){
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'ox-pull-receipt-'));
   try{
     const file=path.join(dir,'artifact.zip');fs.writeFileSync(file,bytes,{flag:'wx',mode:0o600});
     const members=command('unzip',['-Z1',file],4096).toString();
     requireThat(members==='web-image-receipt.json\n','Unexpected artifact members');
     const data=command('unzip',['-p',file,'web-image-receipt.json'],4096);
+    const extracted=path.join(dir,'web-image-receipt.json');
+    fs.writeFileSync(extracted,data,{flag:'wx',mode:0o600});
+    attest(extracted);
     return JSON.parse(data);
   }finally{fs.rmSync(dir,{recursive:true,force:true});}
 }
 function verifyRun(run,id){
-  requireThat(run && String(run.id)===id && run.path==='.github/workflows/web-image.yml'
-    &&run.status==='completed'&&run.conclusion==='success'&&run.event==='workflow_dispatch'
+  requireThat(run && String(run.id)===id && run.path==='.github/workflows/web-image-private.yml'
+    &&run.status==='completed'&&run.conclusion==='success'&&['workflow_dispatch','workflow_run'].includes(run.event)
     &&run.head_branch===BRANCH&&SHA.test(run.head_sha)&&run.repository?.full_name===REPOSITORY
     &&run.head_repository?.full_name===REPOSITORY&&Number.isSafeInteger(run.run_attempt)&&run.run_attempt>0,
     'Artifact run is not a trusted successful default publication');
 }
-function loadReceipt(id,{api=ghJson,zip=ghZip,decode=decodeZip}={}){
+function verifyAttestation(subject,sha){
+  requireThat(SHA.test(sha),'Invalid attestation source');
+  command('gh',['attestation','verify',subject,'--repo',REPOSITORY,
+    '--signer-workflow',REPOSITORY+'/.github/workflows/web-image-private.yml',
+    '--source-ref','refs/heads/'+BRANCH,'--source-digest',sha,
+    '--deny-self-hosted-runners','--predicate-type','https://slsa.dev/provenance/v1'],4*MAX_ZIP,60000);
+  return true;
+}
+function loadReceipt(id,{api=ghJson,zip=ghZip,decode=decodeZip,attest=verifyAttestation}={}){
   requireThat(RUN.test(id),'Numeric workflow run ID required');
   const get=route=>api(['api','repos/'+REPOSITORY+'/'+route]);
   const run=get('actions/runs/'+id);verifyRun(run,id);
@@ -58,9 +69,10 @@ function loadReceipt(id,{api=ghJson,zip=ghZip,decode=decodeZip}={}){
     &&Date.parse(item.created_at)<=Date.parse(run.updated_at),'Artifact metadata is stale or unrelated');
   const bytes=zip(String(item.id));
   requireThat(Buffer.isBuffer(bytes)&&bytes.length<=MAX_ZIP&&bytes.length===item.size_in_bytes&&hash(bytes)===item.digest,'Artifact ZIP size or SHA256 mismatch');
-  const receipt=decode(bytes);
+  const receipt=decode(bytes,file=>{requireThat(attest(file,run.head_sha)===true,'Receipt signature verification refused')});
   requireThat(receipt&&receipt.kind===undefined&&receipt.gitSha===run.head_sha&&receipt.runId===id
     &&receipt.runAttempt===String(run.run_attempt)&&receipt.image===IMAGE&&receipt.architecture==='arm64'
+    &&receipt.ciRunId===sourceProof.ciRunId&&receipt.packageVisibility==='private'&&receipt.buildProfile==='source-only-no-provider-config'&&receipt.nativeAppReady===true
     &&DIGEST.test(receipt.digest)&&DIGEST.test(receipt.configId),'Malformed or non-deployable publication receipt');
   return {receipt,run,sourceProof,artifact:{id:String(item.id),digest:item.digest}};
 }
@@ -95,9 +107,13 @@ function localImage(reference){
   const format='{"id":{{json .Id}},"os":{{json .Os}},"architecture":{{json .Architecture}},"revision":{{json (index .Config.Labels "org.opencontainers.image.revision")}},"repoDigests":{{json .RepoDigests}}}';
   return JSON.parse(command('docker',['--context','colima','image','inspect',reference,'--format',format],16384));
 }
-function inspectPullOnly(id,{api=ghJson,zip=ghZip,decode=decodeZip,raw=registryRaw,readImage=localImage}={}){
-  const evidence=loadReceipt(id,{api,zip,decode});
+function inspectPullOnly(id,{api=ghJson,zip=ghZip,decode=decodeZip,raw=registryRaw,readImage=localImage,attest=verifyAttestation}={}){
+  const evidence=loadReceipt(id,{api,zip,decode,attest});
   const {receipt}=evidence;
+  const packageInfo=api(['api','users/oxsteed/packages/container/old-file-web-private']);
+  requireThat(packageInfo.name==='old-file-web-private'&&packageInfo.visibility==='private'
+    &&packageInfo.repository?.full_name===REPOSITORY,'Registry publication is not the approved private package');
+  requireThat(attest('oci://'+IMAGE+'@'+receipt.digest,receipt.gitSha)===true,'Manifest signature verification refused');
   const manifest=verifyRegistry(receipt.digest,raw);
   requireThat(manifest.configDigest===receipt.configId,'Registry config differs from tested image');
   const info=readImage(IMAGE+'@'+receipt.digest);
@@ -105,6 +121,17 @@ function inspectPullOnly(id,{api=ghJson,zip=ghZip,decode=decodeZip,raw=registryR
   const sourceProof=verifyHostedSource(receipt.gitSha,api);
   const verified=verifyHostedReceipt({...evidence,sourceProof,manifest,info});
   return {...verified,artifact:evidence.artifact,compressedLayerBytes:manifest.compressedLayerBytes,
-    liveInvocation:false,readOnly:true,releaseMutexAcquired:false,promotionPerformed:false};
+    liveInvocation:false,readOnly:true,releaseMutexAcquired:false,promotionPerformed:false,attestationsVerified:true,privatePackageVerified:true,buildProfile:receipt.buildProfile};
 }
-module.exports={inspectPullOnly,loadReceipt,verifyRegistry,parseManifest,hash};
+function currentPublication({api=ghJson}={}){
+  const branch=api(['api','repos/'+REPOSITORY+'/branches/'+BRANCH]);
+  const proof=verifyHostedSource(branch.commit?.sha,api);
+  const runs=api(['api','repos/'+REPOSITORY+'/actions/workflows/web-image-private.yml/runs?branch='+BRANCH+'&per_page=30']);
+  requireThat(Array.isArray(runs.workflow_runs),'Publication runs unavailable');
+  const run=runs.workflow_runs.filter(r=>r.head_sha===proof.gitSha&&['workflow_dispatch','workflow_run'].includes(r.event))
+    .sort((a,b)=>Number(b.id)-Number(a.id))[0];
+  if(!run||run.status!=='completed'||run.conclusion!=='success')return {status:'waiting_for_current_verified_publication',gitSha:proof.gitSha};
+  verifyRun(run,String(run.id));
+  return {status:'publication_requires_receipt_and_attestation',runId:String(run.id),gitSha:proof.gitSha,productionAuthorized:false};
+}
+module.exports={inspectPullOnly,loadReceipt,verifyRegistry,parseManifest,hash,currentPublication,verifyAttestation};

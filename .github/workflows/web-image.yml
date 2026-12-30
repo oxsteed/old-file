@@ -9,6 +9,14 @@ on:
       - scripts/verify-hosted-web-source.cjs
       - scripts/verify-hosted-web-source.test.cjs
       - scripts/verify-container-footprint.cjs
+      - .github/workflows/web-image-private.yml
+      - scripts/verify-native-app-database.cjs
+      - scripts/inspect-hosted-pull-only.cjs
+      - scripts/inspect-hosted-pull-only.test.cjs
+      - scripts/plan-hosted-pull-only.cjs
+      - scripts/plan-hosted-pull-only.test.cjs
+      - scripts/verify-native-app-database.test.cjs
+      - scripts/hosted-private-workflow-policy.test.cjs
   workflow_dispatch:
     inputs:
       release_sha:
@@ -30,7 +38,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   image:
-    if: github.event_name == 'workflow_dispatch' && inputs.publish == true
+    if: github.event_name == 'workflow_dispatch' && inputs.publish == true && vars.OXSTEED_LEGACY_PUBLIC_PUBLISH == 'true'
     permissions:
       contents: read
       actions: read
@@ -119,9 +127,11 @@ jobs:
   arm64-rehearsal:
     if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 35
+    timeout-minutes: 45
     permissions:
       contents: read
+      attestations: write
+      id-token: write
     env:
       SOURCE_SHA: ${{ github.event.pull_request.head.sha }}
       BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -136,7 +146,7 @@ jobs:
           set -euo pipefail
           test "$(uname -m)" = aarch64
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
-          node --test scripts/verify-hosted-web-source.test.cjs scripts/verify-hosted-web-receipt.test.cjs
+          node --test scripts/verify-hosted-web-source.test.cjs scripts/verify-hosted-web-receipt.test.cjs scripts/inspect-hosted-pull-only.test.cjs scripts/plan-hosted-pull-only.test.cjs scripts/verify-native-app-database.test.cjs scripts/hosted-private-workflow-policy.test.cjs
           docker buildx build --platform linux/arm64 --load \
             --tag oxsteed-rehearsal:candidate --build-arg "SOURCE_COMMIT=$SOURCE_SHA" \
             --label "org.opencontainers.image.source=https://github.com/oxsteed/old-file" .
@@ -160,6 +170,8 @@ jobs:
             }
             console.log(JSON.stringify({exactSnapshot:full,emptyMissingDuplicateChangedRefused:true,nativeImage:true}));
           ' > schema-proof.json
+      - name: Real isolated candidate readiness with full disposable PostgreSQL and Redis
+        run: node scripts/verify-native-app-database.cjs oxsteed-rehearsal:candidate "$SOURCE_SHA" > native-app-proof.json
       - name: Compare exact baseline and candidate footprint when the reviewed harness is present
         run: |
           set -euo pipefail
@@ -179,10 +191,14 @@ jobs:
           const receipt={kind:'non-deployable-native-rehearsal',gitSha:process.env.SOURCE_SHA,
             baseSha:process.env.BASE_SHA,runId:process.env.GITHUB_RUN_ID,runAttempt:process.env.GITHUB_RUN_ATTEMPT,
             os:'linux',architecture:'arm64',imageConfigId:id,registryPublished:false,productionAuthorized:false,
-            shutdown:JSON.parse(fs.readFileSync('shutdown-proof.json')),schema:JSON.parse(fs.readFileSync('schema-proof.json'))};
+            shutdown:JSON.parse(fs.readFileSync('shutdown-proof.json')),schema:JSON.parse(fs.readFileSync('schema-proof.json')),nativeApp:JSON.parse(fs.readFileSync('native-app-proof.json'))};
           if(fs.existsSync('footprint-proof.json')) receipt.footprint=JSON.parse(fs.readFileSync('footprint-proof.json'));
           fs.writeFileSync('web-image-rehearsal.json',JSON.stringify(receipt,null,2)+'\n');
           JS
+      - name: Sign non-deployable synthetic rehearsal metadata
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: web-image-rehearsal.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: web-image-rehearsal

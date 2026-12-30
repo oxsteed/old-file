@@ -8,10 +8,10 @@ const UUID='tdrapz1vvcoftfwsk7fcdq0h';
 const SHA=/^[a-f0-9]{40}$/;
 const DIGEST=/^sha256:[a-f0-9]{64}$/;
 function need(v,message){if(!v)throw Error(message);}
-function planDryRun({candidate,current,rollback,authority,schema,backup}){
-  need(candidate?.readOnly===true&&candidate.productionAuthorized===false&&candidate.pullVerified===true
+function planDryRun({candidate,current,rollback,authority,schema,backup,browserParity}){
+  need(candidate?.readOnly===true&&candidate.productionAuthorized===false&&candidate.pullVerified===true&&candidate.attestationsVerified===true&&candidate.privatePackageVerified===true
     &&SHA.test(candidate.gitSha)&&DIGEST.test(candidate.digest)&&DIGEST.test(candidate.configId)
-    &&candidate.reference==='ghcr.io/oxsteed/old-file-web@'+candidate.digest,'Candidate immutable receipt is unverified');
+    &&candidate.reference==='ghcr.io/oxsteed/old-file-web-private@'+candidate.digest,'Candidate immutable receipt is unverified');
   need(current?.resourceUuid===UUID&&SHA.test(current.gitSha)&&DIGEST.test(current.configId)
     &&current.publicReady===true&&current.privateReady===true&&current.role==='combined'&&current.workerOwners===1,'Current combined runtime is unverified');
   need(rollback?.configId===current.configId&&rollback.gitSha===current.gitSha
@@ -22,6 +22,10 @@ function planDryRun({candidate,current,rollback,authority,schema,backup}){
     &&schema.duplicate===0&&schema.legacyUnverified===0,'Exact same-schema proof is required');
   need(backup?.sourceSha===current.gitSha&&backup.encrypted===true&&backup.offsiteVerified===true
     &&backup.restoreVerified===true&&DIGEST.test(backup.receiptDigest),'Authenticated recoverable backup is required');
+  need(browserParity?.sourceSha===current.gitSha&&browserParity.targetSha===candidate.gitSha
+    &&browserParity.buildProfile===candidate.buildProfile&&browserParity.allowlistedBrowserFeaturesEquivalent===true
+    &&browserParity.noPrivateBuildInputs===true&&DIGEST.test(browserParity.receiptDigest),
+    'Browser-public configuration parity must be independently verified');
   // Do not synthesize a lock path or infer old native trigger has stopped.
   if(authority?.provisioned!==true||authority.nativeAutoDeployDisabled!==true||authority.nativeQueueEmpty!==true
     ||authority.localReleaseMutexVerified!==true||authority.noCompetingController!==true)

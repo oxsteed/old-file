@@ -6,11 +6,12 @@ const digest=/^sha256:[a-f0-9]{64}$/;
 const sha=/^[a-f0-9]{40}$/;
 function verifyHostedReceipt({receipt,run,sourceProof,manifest,info}) {
   if (!receipt || !run || !sourceProof || !manifest || !info
-    || receipt.kind !== undefined || receipt.image !== 'ghcr.io/oxsteed/old-file-web'
+    || receipt.kind !== undefined || receipt.image !== 'ghcr.io/oxsteed/old-file-web-private'
     || !sha.test(receipt.gitSha) || receipt.gitSha!==sourceProof.gitSha
     || sourceProof.repository!==REPOSITORY || sourceProof.branch!==BRANCH
-    || !/^\d+$/.test(sourceProof.ciRunId)
-    || run.path!=='.github/workflows/web-image.yml' || run.event!=='workflow_dispatch'
+    || !/^\d+$/.test(sourceProof.ciRunId) || receipt.ciRunId!==sourceProof.ciRunId
+    || receipt.packageVisibility!=='private' || receipt.buildProfile!=='source-only-no-provider-config' || receipt.nativeAppReady!==true
+    || run.path!=='.github/workflows/web-image-private.yml' || !['workflow_dispatch','workflow_run'].includes(run.event)
     || run.status!=='completed' || run.conclusion!=='success'
     || run.head_branch!==BRANCH || run.head_sha!==receipt.gitSha
     || run.repository?.full_name!==REPOSITORY || run.head_repository?.full_name!==REPOSITORY
