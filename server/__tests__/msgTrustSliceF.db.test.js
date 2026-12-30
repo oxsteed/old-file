@@ -48,7 +48,14 @@ dbDescribe('msgTrust slice F end to end', () => {
   let conv2Id;
 
   const tokenFor = (user) => require('../middleware/auth').generateTokens(user).accessToken;
-  const auth = (call, user) => call.set('Authorization', `Bearer ${tokenFor(user)}`);
+  // strictLimiter uses a 10/hour per-IP bucket. Each synthetic test case
+  // gets its own documentation-range IP through this test-only proxy,
+  // preserving the real rate limiter while avoiding cross-test exhaustion.
+  let fixtureIp;
+  let fixtureIndex = 0;
+  beforeEach(() => { fixtureIp = `198.51.100.${++fixtureIndex}`; });
+  const auth = (call, user) => call.set('Authorization', `Bearer ${tokenFor(user)}`)
+    .set('X-Forwarded-For', fixtureIp);
 
   async function makeUser(firstName, role, didit) {
     const id = crypto.randomUUID();
@@ -64,6 +71,7 @@ dbDescribe('msgTrust slice F end to end', () => {
   beforeAll(async () => {
     pool = require('../db');
     app = express();
+    app.set('trust proxy', 1); // only this synthetic mounted test app
     app.use(express.json());
     // msgTrust mounts first: the messages router applies authenticate to
     // every /api/messages/* request, which would 401 the public signed
@@ -393,12 +401,16 @@ dbDescribe('msgTrust slice F end to end', () => {
       const { rows } = await pool.query('SELECT 1 FROM user_blocks WHERE blocker_id = $1 AND blocked_id = $2', [representative.id, customer.id]);
       expect(rows).toHaveLength(1);
     } finally {
-      await clearBlock(customer, helper);
-      await clearBlock(representative, customer);
-      if (businessId) {
-        await pool.query('UPDATE conversations SET business_id = NULL WHERE id = $1', [convId]);
-        await pool.query('DELETE FROM business_members WHERE business_id = $1', [businessId]);
-        await pool.query('DELETE FROM businesses WHERE id = $1', [businessId]);
+      // Restore the one-to-one fixture even if route cleanup regresses.
+      try {
+        await clearBlock(customer, helper);
+        await clearBlock(representative, customer);
+      } finally {
+        if (businessId) {
+          await pool.query('UPDATE conversations SET business_id = NULL WHERE id = $1', [convId]);
+          await pool.query('DELETE FROM business_members WHERE business_id = $1', [businessId]);
+          await pool.query('DELETE FROM businesses WHERE id = $1', [businessId]);
+        }
       }
     }
   });
