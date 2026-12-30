@@ -618,8 +618,8 @@ exports.getMyQuoteRequests = async (req, res) => {
   }
 
   try {
-    const limit = Math.min(100, Math.max(1, parseInt(req.query.limit,10) || 50));
-    const offset = Math.max(0, parseInt(req.query.offset,10) || 0);
+    const limit = Math.min(100, Math.max(1, parseInt(req.query?.limit,10) || 50));
+    const offset = Math.max(0, parseInt(req.query?.offset,10) || 0);
     const result = await db.query(
       `SELECT *
        FROM quote_requests

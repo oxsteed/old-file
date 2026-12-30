@@ -142,6 +142,22 @@ describe('Planned need edit and preferred offer regressions (PN01–04)', () => 
     expect(mockQuery.mock.calls[1][0]).toContain('hold_expires_at > clock_timestamp()');
     expect(mockQuery.mock.calls).toHaveLength(2);
   });
+  test.each(['accepted', 'declined'])('a %s offer notifies the owning customer with the published job link',async decision=>{
+    const send=jest.spyOn(require('../services/notificationService'),'sendNotification').mockResolvedValue({success:true});
+    try {
+      mockQuery.mockResolvedValueOnce({rows:[offer]})
+        .mockResolvedValueOnce({rows:[{id:'j1'}]})
+        .mockResolvedValueOnce({rows:[{...offer,preferred_helper_status:decision}]});
+      const res=makeRes();
+      const respond=decision==='accepted'?ctrl.helperAccept:ctrl.helperDecline;
+      await respond({user:{id:'old'},params:{id:'n1'},body:{jobId:'j1'}},res);
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({status:decision}));
+      expect(send).toHaveBeenCalledWith(expect.objectContaining({
+        userId:'owner',type:`preferred_helper_${decision}`,action_url:'/jobs/j1',
+        data:{planned_need_id:'n1',job_id:'j1'},
+      }));
+    } finally { send.mockRestore(); }
+  });
   test('expiry releases accepted offer hold without misreporting as unanswered',async()=>{
     mockQuery.mockResolvedValueOnce({rows:[{...offer,preferred_helper_status:'accepted'}]}).mockResolvedValueOnce({rowCount:1,rows:[]});
     const expired=await scheduler.expirePreferredHold({pn_id:'n1',job_id:'j1',held_for_helper_id:'old'});

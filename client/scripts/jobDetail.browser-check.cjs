@@ -132,10 +132,11 @@ test('job details: viewer actions, asynchronous guards, dialogs, keyboard galler
     await configure({user:owner,bids:[accepted],job:{status:'accepted'}});await page.getByRole('button',{name:/Record direct payment/i}).click();await page.locator('form select').waitFor();await page.locator('form:has(select) button[type="submit"]').click();await page.waitForFunction(()=>window.calls.some(c=>c.path==='/main-app/payment-requests'));
     const payment=await page.evaluate(()=>window.calls.find(c=>c.path==='/main-app/payment-requests').body);assert.equal(payment.amountCents,90000);assert.equal(payment.sourceType,'job');assert.equal(payment.payerId,'1');assert.equal(payment.payeeId,'2');
     await configure({user:owner,bids:[{...accepted,currency_code:'JPY',amount_cents:1200,amount:1200}],job:{status:'accepted',currency_code:'JPY',settlement_currency:'JPY'}});
+    const priorPaymentCount=await page.evaluate(()=>window.calls.filter(c=>c.path==='/main-app/payment-requests'&&c.method==='post').length);
     await page.getByRole('button',{name:/Record direct payment/i}).click();
     await page.locator('form select').waitFor();await page.locator('form:has(select) button[type="submit"]').click();
-    await page.waitForFunction(()=>window.calls.some(c=>c.path==='/main-app/payment-requests'));
-    const yenPayment=await page.evaluate(()=>window.calls.find(c=>c.path==='/main-app/payment-requests').body);
+    await page.waitForFunction(count=>window.calls.filter(c=>c.path==='/main-app/payment-requests'&&c.method==='post').length===count+1,priorPaymentCount);
+    const yenPayment=await page.evaluate(count=>window.calls.filter(c=>c.path==='/main-app/payment-requests'&&c.method==='post')[count].body,priorPaymentCount);
     assert.equal(yenPayment.amountCents,1200);assert.equal(yenPayment.currencyCode,'JPY');
 
     for(const user of [owner,helper]){await configure({user,bids:[accepted],job:{status:'accepted'}});await page.locator('.jdp-secondary-action button').first().click();const panel=page.locator(user===owner?'.jcc-panel':'.hcc-panel');await panel.waitFor();const submit=panel.locator(user===owner?'.jcc-btn-cancel':'.hcc-btn-cancel');assert.equal(await submit.isDisabled(),true);await panel.locator('input[type="checkbox"]').check();await submit.click();await panel.waitFor({state:'detached'});}

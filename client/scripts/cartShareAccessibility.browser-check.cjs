@@ -4,7 +4,7 @@ test('cart share stays reachable across core locales, returns focus, and does no
  const root=path.resolve(__dirname,'..');
  const locales=Object.fromEntries(['en','es','fr','ht','ar'].map(l=>[l,{translation:JSON.parse(fs.readFileSync(path.join(root,'src/locales',l+'.json')))}]));
  const mocks={
-  '../hooks/useShoppingCart':`export default ()=>({cart:{name:'Synthetic cart',currency:'USD'},items:[{id:1,product_name:'Synthetic product',quantity:2,unit_price_cents:100}],loading:false,calculateTotals:()=>({subtotal:200}),shareCart:async()=>({shareUrl:'https://example.invalid/share/synthetic',sharedCartId:'synthetic'}),updateCart:async()=>{},updateItem:async()=>{},removeItem:async()=>{}});`,
+  '../hooks/useShoppingCart':`export default ()=>({cart:{name:'Synthetic cart',currency:'USD'},items:[{id:1,product_name:'Synthetic product',quantity:2,unit_price_cents:100}],loading:false,isItemPending:()=>false,calculateTotals:()=>({subtotal:200}),shareCart:async()=>({shareUrl:'https://example.invalid/share/synthetic',sharedCartId:'synthetic'}),updateCart:async()=>{},updateItem:async()=>{},removeItem:async()=>{}});`,
   '../api/marketplaceApi':`export const shareApi={};`, '../components/PageMeta':`export default()=>null;`, '../components/PageLoadingState':`export default()=>null;`,
   'sonner':`export const toast={success:m=>window.copyNotices.push({kind:'success',m}),error:m=>window.copyNotices.push({kind:'error',m})};`,
  };
@@ -16,6 +16,7 @@ test('cart share stays reachable across core locales, returns focus, and does no
  const page=await browser.newPage(); const errors=[];page.on('pageerror',err=>errors.push(err.message));
  await page.route('http://127.0.0.1/**',r=>new URL(r.request().url()).pathname==='/fixture.js'?r.fulfill({contentType:'text/javascript',body:bundle.outputFiles[0].text}):r.fulfill({contentType:'text/html',body:`<meta name="viewport" content="width=device-width"><style>body{margin:0}*{box-sizing:border-box}${css}</style><div id="root"></div><script type="module" src="/fixture.js"></script>`}));
  await page.goto('http://127.0.0.1/'); await page.waitForFunction(()=>typeof window.changeLang==='function');
+ await page.getByText('Synthetic product',{exact:true}).waitFor();
  for(const [lang,resources] of Object.entries(locales)){
   await page.evaluate(l=>{document.documentElement.dir=l==='ar'?'rtl':'ltr';return window.changeLang(l);},lang);
   const tr=resources.translation;

@@ -228,18 +228,18 @@ function QuoteBuilderContent({ businessId, scopeKey, canWrite, canSend, canReadI
         <div><h2 ref={roomHeading} tabIndex={-1}>{t('businessQuotes.title')}</h2><p>{t('businessQuotes.emptyBody')}</p></div>
         {canWrite && <button type="button" className="bh-btn primary" onClick={() => { setFormError(''); setView('form'); }} data-track="ui.2ef93d209d.6"><Plus size={16} /> {t('businessQuotes.form.new')}</button>}
       </header>
-      <form onSubmit={e=>{e.preventDefault();setOffset(0);setSearch(searchInput.trim());}} className="bh-field">
+      <form onSubmit={e=>{e.preventDefault();setOffset(0);setSearch(searchInput.trim());}} className="bh-field" data-track-private>
         <label htmlFor={id+'-search'}>{t('common.search')}</label>
         <input id={id+'-search'} type="search" value={searchInput} onChange={e=>setSearchInput(e.target.value)} maxLength={200}/>
-        <button type="submit" className="bh-btn">{t('common.search')}</button>
+        <button type="submit" className="bh-btn" data-track-private>{t('common.search')}</button>
       </form>
       {invoice && canReadInvoice && <section className="bh-card" aria-label={t('publicInvoice.invoiceDetails')}>
         <header className="bq-heading"><h3>{t('publicInvoice.invoice')} {invoice.invoice_number}</h3>
-          <button type="button" className="bh-btn" onClick={()=>{invoiceGeneration.current++;setInvoice(null);}}>{t('common.close')}</button></header>
+          <button type="button" className="bh-btn" onClick={()=>{invoiceGeneration.current++;setInvoice(null);}} data-track-private>{t('common.close')}</button></header>
         <p>{invoice.client_name}</p><p>{t('businessQuotes.total')}: {quoteDisplay(invoice.total==null||invoice.total===''?NaN:Number(invoice.total),t,invoice.currency_code)}</p>
         <p>{invoice.status}</p>
         <ul>{(invoice.line_items||[]).map((line,index)=><li key={index}>{line.description} × {line.quantity}</li>)}</ul>
-        <a href={`/business/${businessId}/workspace/invoices`}>{t('businessHub.invoicesSection')}</a>
+        <a href={`/business/${businessId}/workspace/invoices`} data-track-private>{t('businessHub.invoicesSection')}</a>
       </section>}
       <WorkspaceRoomState resource={resource} loadingLabel={t('businessQuotes.loading')}>
         {quotes.length === 0 ? <div className="bh-empty"><FileText size={32} aria-hidden="true" /><p>{t('businessQuotes.emptyTitle')}</p><p>{t('businessQuotes.emptyBody')}</p></div> :
@@ -255,14 +255,14 @@ function QuoteBuilderContent({ businessId, scopeKey, canWrite, canSend, canReadI
                 {canSend && q.status !== 'draft' && q.tokenOnFile && <button type="button" className="bh-btn" onClick={() => copyFreshLink(q.id)} title={t('businessQuotes.actions.copyLink')} aria-label={t('businessQuotes.actions.copyLink')} data-track="ui.2ef93d209d.8">{copied === q.id ? <Check size={16} /> : <Copy size={16} />}</button>}
                 {canWrite && q.status === 'draft' && <button type="button" className="bh-btn" onClick={() => beginEdit(q)} aria-label={t('businessQuotes.form.edit')} title={t('businessQuotes.form.edit')} data-track="ui.2ef93d209d.9"><FileText size={16} /></button>}
                 {canWrite && q.status === 'draft' && <button type="button" className="bh-btn danger" onClick={() => deleteQuote(q.id)} aria-label={t('common.delete')} data-track="ui.2ef93d209d.10"><Trash2 size={16} /></button>}
-                {canWrite && q.status === 'approved' && <button type="button" className="bh-btn" disabled={converting!=null} onClick={()=>convertQuote(q)}>{t('businessQuotes.actions.convertToInvoice')}</button>}
-                {canReadInvoice && q.status === 'converted' && q.invoice_id && <button type="button" className="bh-btn" disabled={openingInvoice!=null} onClick={()=>openInvoice(q.invoice_id)}>{t('publicInvoice.invoiceDetails')}</button>}
+                {canWrite && q.status === 'approved' && <button type="button" className="bh-btn" disabled={converting!=null} onClick={()=>convertQuote(q)} data-track-private>{t('businessQuotes.actions.convertToInvoice')}</button>}
+                {canReadInvoice && q.status === 'converted' && q.invoice_id && <button type="button" className="bh-btn" disabled={openingInvoice!=null} onClick={()=>openInvoice(q.invoice_id)} data-track-private>{t('publicInvoice.invoiceDetails')}</button>}
               </div>
             </article>)}
           </div>}
         <p role="status">{t('businessQuotes.totalQuotes',{count:totalQuotes})}</p>
-        {offset>0 && <button type="button" className="bh-btn" onClick={()=>setOffset(v=>Math.max(0,v-PAGE_SIZE))}>{t('reviewW11Learn.previousPage')}</button>}
-        {offset+PAGE_SIZE<totalQuotes && <button type="button" className="bh-btn" onClick={()=>setOffset(v=>v+PAGE_SIZE)}>{t('common.next')}</button>}
+        {offset>0 && <button type="button" className="bh-btn" onClick={()=>setOffset(v=>Math.max(0,v-PAGE_SIZE))} data-track="ui.2ef93d209d.17">{t('reviewW11Learn.previousPage')}</button>}
+        {offset+PAGE_SIZE<totalQuotes && <button type="button" className="bh-btn" onClick={()=>setOffset(v=>v+PAGE_SIZE)} data-track="ui.2ef93d209d.18">{t('common.next')}</button>}
       </WorkspaceRoomState>
     </section>
   );

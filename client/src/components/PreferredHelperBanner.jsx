@@ -68,8 +68,8 @@ export default function PreferredHelperBanner({ job, onChanged }) {
             )}
           </p>
           {status==='pending' && offerId && <div>
-            <button type="button" onClick={()=>decide('accept')} disabled={busy}>{t('helperOffers.accept')}</button>
-            <button type="button" onClick={()=>decide('decline')} disabled={busy}>{t('helperOffers.decline')}</button>
+            <button type="button" onClick={()=>decide('accept')} disabled={busy} data-track="ui.2448a17c0c.1">{t('helperOffers.accept')}</button>
+            <button type="button" onClick={()=>decide('decline')} disabled={busy} data-track="ui.2448a17c0c.2">{t('helperOffers.decline')}</button>
           </div>}
           {status==='accepted' && <p>{t('preferredHelper.availabilityConfirmed')}</p>}
         </>

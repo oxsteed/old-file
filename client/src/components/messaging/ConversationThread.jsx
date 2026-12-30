@@ -2292,7 +2292,7 @@ export default function ConversationThread({
                 </span>
               )}
               {outboxPending > 0 && isOnline && !outboxBlocked && !composerDisabled && (
-                <button type="button" onClick={() => retryOutbox().catch(() => toast.error(t('messages.sendFailedRetry')))}>{t('common.retry')}</button>
+                <button type="button" onClick={() => retryOutbox().catch(() => toast.error(t('messages.sendFailedRetry')))} data-track-private>{t('common.retry')}</button>
               )}
             </div>
           )}

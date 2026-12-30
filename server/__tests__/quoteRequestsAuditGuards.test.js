@@ -361,6 +361,8 @@ describe('customer quote request reads hide staff-only fields (C-2)', () => {
     const res = response();
     await getMyQuoteRequests({ user: { id: 'user-1' } }, res);
 
+    expect(mockQuery.mock.calls[0][0]).toMatch(/WHERE user_id = \$1[\s\S]*ORDER BY created_at DESC, id DESC[\s\S]*LIMIT \$2 OFFSET \$3/);
+    expect(mockQuery.mock.calls[0][1]).toEqual(['user-1',50,0]);
     const { requests } = res.json.mock.calls[0][0];
     expect(requests).toHaveLength(1);
     expect(requests[0]).toEqual(expect.objectContaining({
@@ -370,6 +372,14 @@ describe('customer quote request reads hide staff-only fields (C-2)', () => {
       expect(requests[0]).not.toHaveProperty(field);
     }
     expect(JSON.stringify(res.json.mock.calls[0][0])).not.toContain('INTERNAL');
+  });
+
+  test('getMyQuoteRequests pagination binds authenticated owner and caps requested page size', async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [{ ...staffRow }] }).mockResolvedValueOnce({ rows: [] });
+    const res = response();
+    await getMyQuoteRequests({ user: { id: 'user-1' }, query: { limit: '500', offset: '100', user_id: 'other-user' } }, res);
+    expect(mockQuery.mock.calls[0][1]).toEqual(['user-1',100,100]);
+    expect(res.json.mock.calls[0][0].requests[0]).not.toHaveProperty('admin_notes');
   });
 
   test('getQuoteRequest (owner view) omits the same staff-only fields', async () => {
