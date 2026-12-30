@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const REQUIRED = [
+  'inactiveAuthRecovery.db.test.js',
   'statementJobService.test.js', 'statementJobReclaim.test.js',
   'statementAdmin.db.test.js', 'statementInvestigation.test.js', 'adminGrantLookup.test.js',
   'statementIssuance.test.js', 'statementSettlementIssuance.test.js',

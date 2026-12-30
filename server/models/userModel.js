@@ -343,7 +343,7 @@ exports.setResetToken = async (email) => {
          reset_token_expires = $2,
          updated_at          = now()
      WHERE ${lookup.where}
-       AND deleted_at IS NULL
+       AND is_active IS TRUE AND deleted_at IS NULL
      RETURNING id, ${contactRead.project(['email'])}, first_name`,
     [tokenHash, expires, ...lookup.params]
   );
@@ -365,6 +365,7 @@ exports.resetPassword = async (token, newPassword) => {
          updated_at          = now()
      WHERE reset_token         = ANY($2::text[])
        AND reset_token_expires > now()
+       AND is_active IS TRUE AND deleted_at IS NULL
      RETURNING id, ${contactRead.project(['email'])}, first_name`,
     [hash, tokenCandidates]
   );
