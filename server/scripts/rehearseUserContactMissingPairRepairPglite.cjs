@@ -26,7 +26,7 @@ async function connectNative(){
     current_setting('server_version_num')::int AS version`);
   const r=rows[0];
   assert(rows.length===1&&r.db==='contact_missing_pair_test'&&r.usr==='synthetic'
-    &&r.datadir===path.join(nativeSocket,'data')&&r.listen===''&&r.version>=160000&&r.version<170000);
+    &&fs.realpathSync(r.datadir)===fs.realpathSync(path.join(nativeSocket,'data'))&&r.listen===''&&r.version>=160000&&r.version<170000);
   return client;
  }catch(e){await client.end();throw e;}
 }
@@ -143,6 +143,92 @@ const expectedKeyProof=testOnly.keyProof(env);
   assert.equal((await run()).counts.erasedOrRetiring,1);
   await query('UPDATE users SET pseudonymized_at=NULL,email=$2 WHERE id=$1',[a.id,'not-an-email']);
   assert.equal((await run()).counts.invalidCanonical,1);
+  if(native){
+   // Real fresh fixture cluster only: reuse this already validated socket,
+   // never accept a DSN or another cluster. Both migrations/constraints are
+   // actual source SQL; the original synthetic rows are deliberately reset.
+   await db.exec(fs.readFileSync(path.join(__dirname,'../migrations/20261227051400_users_contact_successor_indexes.sql'),'utf8'));
+   const marker=['00001_fixture.sql','applied','a'.repeat(64)];
+   const scope={databaseName:'contact_missing_pair_test',roleName:'synthetic',schemaMigrationCount:1,
+     migrationCatalogSha256:crypto.createHash('sha256').update(JSON.stringify([marker])).digest('hex')};
+   async function resetSixteen(){
+     await db.exec('TRUNCATE public.user_contact_successor_indexes, public.users');
+     const ids=[];
+     for(let i=0;i<16;i++){
+       const contact=userContactColumns(generateUserId(),{email:'operator-'+i+'@example.test',phone:i<9?'+1555010'+String(1000+i):null},env);
+       ids.push(contact.id);
+       await insert({...contact,email_encrypted:null,email_blind_index:null,phone_encrypted:null,phone_blind_index:null});
+     }
+     return ids;
+   }
+   async function nativeOperator({loseCommit=false,failReadback=false,proveFence=false}={}){
+     const ids=await resetSixteen();
+     const initial=await censusConfiguredUserContacts(pool,{env,expectedKeyProof,expectedScope:scope,batchSize:5});
+     assert.equal(initial.counts.activeRows,16);assert.equal(initial.counts.missingPairs,25);assert.equal(initial.counts.repairableRows,16);
+     const nonce=crypto.randomBytes(32).toString('hex');
+     const intent={operationNonce:nonce,sourceBase:'696759f976d8e221e59554764e31942e4c6389b8',
+       ownerApprovalDigest:'1'.repeat(64),configDigest:'2'.repeat(64),backupDigest:'3'.repeat(64),fleetFenceDigest:'4'.repeat(64),
+       expectedScope:scope,expectedKeyProof,approvedCounts:initial.counts,syntheticOnly:true};
+     const journalFile=path.join(nativeSocket,'operator-'+nonce+'.jsonl');
+     const fd=fs.openSync(journalFile,'wx',0o600),stamps=[],pids=[],closing=[];
+     const contender=proveFence?await connectNative():null;
+     let sessions=0,contenderDenied=false,commitActuallyAcknowledged=false;
+     const operatorPool={connect:async()=>{
+       const session=++sessions;
+       if(session===2&&failReadback)throw Error('synthetic readback connection lost');
+       const c=await connectNative();
+       const pid=(await c.query('SELECT pg_backend_pid() AS pid')).rows[0].pid;pids.push(pid);
+       return {release(){closing.push(c.end());},query:async(sql,params)=>{
+         const result=await c.query(sql,params);
+         if(session===1&&sql==='COMMIT'){
+           commitActuallyAcknowledged=true;
+           if(loseCommit)throw Error('synthetic lost acknowledgement after real native COMMIT');
+         }
+         return result;
+       }};
+     }};
+     async function journal(metadata){
+       stamps.push(metadata.state);fs.writeSync(fd,JSON.stringify(metadata)+'\n');fs.fsyncSync(fd);
+       if(contender&&metadata.state==='commit-pending'){
+         await contender.query("SET lock_timeout='250ms'");
+         await assert.rejects(contender.query('UPDATE public.users SET phone_number=$2 WHERE id=$1',[ids[0],'synthetic-contender']),
+           error=>error.code==='55P03');
+         contenderDenied=true;
+       }
+       return true;
+     }
+     try{
+       const op=testOnly.operatorFixture(operatorPool,{env,expectedScope:scope,intent,journal,batchSize:5});
+       if(loseCommit||failReadback){
+         await assert.rejects(op,{code:'contact_missing_pair_operator_commit_or_readback_uncertain'});
+         assert.equal(stamps.at(-1),'reconciliation-required-no-retry');
+       }else{
+         const result=await op;
+         assert.equal(result.updatedRows,16);assert.equal(result.counts.verifiedRows,16);
+         assert.equal(result.counts.missingPairs,0);assert.equal(result.independentReadbackVerified,true);
+         assert.equal(result.productionAuthorized,false);
+         assert.deepEqual(stamps,['intent-recorded','commit-pending','commit-acknowledged','readback-verified']);
+         assert.equal(sessions,2);assert.equal(new Set(pids).size,2);assert(contenderDenied);
+       }
+       assert(commitActuallyAcknowledged);
+       // Independent control session observes actual committed state even
+       // when ACK or second-session readback was deliberately lost.
+       const final=await censusConfiguredUserContacts(pool,{env,expectedKeyProof,expectedScope:scope,batchSize:5});
+       assert.equal(final.counts.verifiedRows,16);assert.equal(final.counts.missingPairs,0);
+       const {rows:counts}=await query("SELECT count(*) FILTER (WHERE email_encrypted IS NOT NULL AND email_blind_index IS NOT NULL)::int AS emails,count(*) FILTER (WHERE phone_encrypted IS NOT NULL AND phone_blind_index IS NOT NULL)::int AS phones,count(*) FILTER (WHERE phone_number='last-verified-unrelated')::int AS unchanged FROM public.users");
+       assert.deepEqual(counts[0],{emails:16,phones:9,unchanged:16});
+       assert.equal((await query('SELECT count(*)::int AS n FROM public.user_contact_successor_indexes')).rows[0].n,0);
+       const records=fs.readFileSync(journalFile,'utf8').trim().split('\n').map(JSON.parse);
+       assert.deepEqual(records.map(x=>x.state),stamps);
+       assert(records.every(x=>x.syntheticOnly===true&&x.productionAuthorized===false&&!Object.hasOwn(x,'expectedKeyProof')));
+       assert(!fs.readFileSync(journalFile,'utf8').includes('example.test'));
+     }finally{fs.closeSync(fd);if(contender)await contender.end();await Promise.all(closing);}
+   }
+   await nativeOperator({proveFence:true});
+   await nativeOperator({loseCommit:true});
+   await nativeOperator({failReadback:true});
+   console.log('PASS native scoped operator: exact sixteen/twenty-five, distinct backend readback, real NOWAIT writer fence and native committed ACK/readback uncertainty; synthetic only');
+  }
   // Dedicated root accepted independently, without switching active config or
   // pretending a changed dedicated root proves fallback continuity.
   assert.equal(testOnly.keyProof({...env,OXSTEED_BLIND_INDEX_KEY:oldRoot}).blindIndexKeySource,'dedicated');
