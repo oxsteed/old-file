@@ -58,6 +58,6 @@ python3 scripts/migration-baseline-catalog-history.py --repo "$repo" --candidate
 }
 export -f psql_fixture capture_native_journal_parity
 export rootdir owner db pw pg repo ref out node_bin fixture_start
-PGPASSWORD="$pw" "$node_bin" scripts/migration-baseline-native-journal-fixture.cjs --prove-disposable-native-journal "$out"
+PGPASSWORD="$pw" OXSTEED_MIGRATION_STRATEGY=fresh-baseline OXSTEED_BASELINE_PROVISIONER_ROLE=baseline_fixture_owner "$node_bin" server/scripts/bootstrap-fresh-baseline.cjs --prove-disposable-native-journal "$out"
 unset pw
 complete=1

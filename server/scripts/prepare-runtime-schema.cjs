@@ -18,6 +18,21 @@ async function verifyUsingEnvironment(env) {
 async function prepareRuntimeSchema({ env = process.env, verify = verifyUsingEnvironment,
   migrate = () => require('../migrate').migrate() } = {}) {
   assertStandardDatabaseTarget(env);
+  // A regular application process must never provision a fresh baseline.
+  // The separate command owns that opt-in and independently verifies its
+  // restricted disposable database. Actual production runtime admission remains off.
+  const strategy=env.OXSTEED_MIGRATION_STRATEGY;
+  if(strategy==='fresh-baseline'){
+    // Only the restricted synthetic web process can use completed journal
+    // admission. No combined worker or production trust is installed.
+    if(env.OXSTEED_RUNTIME_ROLE!=='web'||env.NODE_ENV!=='test'||env.PRACTICE_NATIVE_DISPOSABLE!=='true'||env.OXSTEED_BASELINE_PROVISIONER_ROLE){
+      throw Object.assign(Error('Fresh baseline runtime authority is not installed'),{code:'FRESH_BASELINE_APPLICATION_STARTUP_REFUSED'});
+    }
+    return require('../services/migrationFreshReadiness').verifyFreshUsingEnvironment(env);
+  }
+  if(strategy!==undefined&&strategy!==''&&strategy!=='legacy'){
+    throw Object.assign(Error('Unknown migration strategy'),{code:'FRESH_BASELINE_APPLICATION_STARTUP_REFUSED'});
+  }
   // Staged replacements check the schema without loading the migration writer.
   if (usesManagedWorkerHandoff(env) || runtimeRole(env) === 'web'
     || (isPracticeMode(env) && env.PRACTICE_MIGRATIONS_MANAGED === 'true')) return verify(env);

@@ -16,6 +16,17 @@ journal can be marked complete. The journal itself is separately verified
 with owner-only ACL and exact unit readback. Only its exact schema is
 excluded from the original historical schema/seed projection.
 
+The application package exposes `npm run migrate:fresh-baseline` as the separate
+explicit provisioning command. It requires the exact fresh-baseline strategy,
+fixture provisioner role and kernel-isolated disposable namespace, and runs
+the actual native proof driver. Normal combined/worker and production application startup refuse fresh
+strategy. A restricted synthetic web role may verify read-only admission
+after the completed journal, exact source/native receipt and privilege
+fences are proven. The no-argument fixed-search-path projection is
+execute-only; app role cannot read raw journal tables or write schema/
+migration metadata. Actual production provisioner authority remains
+uninstalled. Merely setting an environment flag cannot bootstrap a live DB.
+
 The fixture then creates disposable roles and checks actual denials for
 legacy writer CONNECT and app CREATE/write privileges. This is not proof that
 any production role or old container image has been reconfigured. It also
@@ -33,6 +44,9 @@ The legacy runtime now checks the entire immutable archive before it connects,
 uses verified SQL bytes and rejects any baseline journal under the legacy
 migration lock before changing schema or metadata. Standard web preflight
 uses the exact full catalog. Docker includes the pinned archive manifest.
+Readiness separately reports 27 actual baseline units, zero genuine
+historical markers, 1,640 logically satisfied historical archive files,
+and genuine later migration markers; it never reports fake applied rows.
 No Docker image role provisioning, activation policy or physical archive
 relocation is changed here.
 

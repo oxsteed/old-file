@@ -5,10 +5,13 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const active=require('./migration-baseline-active-units.cjs'),legacy=require('../server/services/logicalMigrationCatalog'),j=require('./migration-baseline-synthetic-journal.cjs').__testOnly;
 const hash=b=>crypto.createHash('sha256').update(b).digest('hex');
 const J='oxsteed_baseline_control';
+const projection=require('./migration-baseline-runtime-projection.cjs');
 async function main(){
  const [mode,out]=process.argv.slice(2);assert.equal(mode,'--prove-disposable-native-journal');assert.equal(process.argv.length,4);
  assert.equal(process.platform,'linux');assert(process.getuid()>0);
  assert.equal(process.env.PRACTICE_NATIVE_DISPOSABLE,'true');
+ assert.equal(process.env.OXSTEED_MIGRATION_STRATEGY,'fresh-baseline');
+ assert.equal(process.env.OXSTEED_BASELINE_PROVISIONER_ROLE,'baseline_fixture_owner');
  assert.equal(process.env.PRACTICE_NO_EGRESS_NET,fs.readlinkSync('/proc/self/ns/net'));
  const output=(bin,args)=>cp.execFileSync(bin,args,{encoding:'utf8'}).trim();
  assert.equal(output('ip',['-o','link','show']).split('\n').length,1);
@@ -23,12 +26,13 @@ async function main(){
   if(r.status!==0||r.error){const code=(r.stderr||'').match(/ERROR:\s*([A-Z0-9]{5})/)?.[1];throw Error('Native journal SQL failed (unknown completion): '+(code||'NO_ACK'));}
   return r.stdout.trim();
  }
- const identity=JSON.parse(exec("SELECT jsonb_build_object('database',current_database(),'role',session_user,'data',current_setting('data_directory'),'system',(SELECT system_identifier::text FROM pg_catalog.pg_control_system()),'version',current_setting('server_version_num'));"));
+ const identityRaw=exec(`SELECT (${projection.identitySql})::text;`),identity=JSON.parse(identityRaw);
+ assert.equal(exec('SELECT session_user;'),owner);
  assert.equal(identity.database,db);assert.equal(identity.role,owner);assert.equal(identity.data,path.join(root,'baseline-pgdata'));assert.equal(identity.version,'160016');
- const targetIdentity=hash(JSON.stringify(identity)),operationId=crypto.randomUUID();
+ const targetIdentity=hash(identityRaw),operationId=crypto.randomUUID();
  const verified=active.verifySyntheticUnits(fs.readFileSync(path.resolve(__dirname,'../docs/migration-consolidation/candidate-1640/active-unit-manifest.json')),active.PIN);
  function readJournal(){
-  return JSON.parse(exec(`SELECT jsonb_build_object('header',(SELECT jsonb_build_object('epoch',epoch,'cutoffFilename',cutoff_filename,'historicalManifestSha256',historical_manifest_sha256,'authority',authority,'state',state,'manifestSha256',manifest_sha256,'operationId',operation_id,'targetIdentity',target_identity,'validationReceiptSha256',validation_receipt_sha256) FROM ${J}.epoch),'legacyRows',(SELECT count(*) FROM public._migrations),'units',(SELECT jsonb_agg(jsonb_build_object('ordinal',ordinal,'unitId',unit_id,'sha256',sha256,'operationId',operation_id,'status',status) ORDER BY ordinal) FROM ${J}.unit),'journalOwnerOnly',NOT EXISTS(SELECT 1 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace CROSS JOIN LATERAL pg_catalog.aclexplode(coalesce(c.relacl,pg_catalog.acldefault('r',c.relowner))) a WHERE n.nspname='${J}' AND c.relkind='r' AND a.grantee<>c.relowner) AND NOT EXISTS(SELECT 1 FROM pg_catalog.pg_namespace n CROSS JOIN LATERAL pg_catalog.aclexplode(coalesce(n.nspacl,pg_catalog.acldefault('n',n.nspowner))) a WHERE n.nspname='${J}' AND a.grantee<>n.nspowner));`));
+  return JSON.parse(exec(`SELECT jsonb_build_object('header',(SELECT jsonb_build_object('epoch',epoch,'cutoffFilename',cutoff_filename,'historicalManifestSha256',historical_manifest_sha256,'authority',authority,'state',state,'manifestSha256',manifest_sha256,'operationId',operation_id,'targetIdentity',target_identity,'validationReceiptSha256',validation_receipt_sha256) FROM ${J}.epoch),'legacyRows',(SELECT count(*) FROM public._migrations),'units',(SELECT jsonb_agg(jsonb_build_object('ordinal',ordinal,'unitId',unit_id,'sha256',sha256,'operationId',operation_id,'status',status) ORDER BY ordinal) FROM ${J}.unit),'journalOwnerOnly',${projection.tableOwnerOnly} AND ${projection.schemaOwnerOrAppUsage});`));
  }
  const adapter={
   classifyFresh:async()=>{
@@ -88,18 +92,38 @@ async function main(){
  fs.symlinkSync(path.join(server,'node_modules'),path.join(oldServer,'node_modules'),'dir');
  function migrationStartup(dir,user,password){
   const env={...process.env,NODE_ENV:'test',DATABASE_URL:`postgresql://${user}:${password}@127.0.0.1:5432/${db}?sslmode=disable`};
-  for(const k of ['PGPASSWORD','MIGRATION_DATABASE_URL','PRACTICE_DEPLOYMENT','OXSTEED_RUNTIME_MODE'])delete env[k];
+  for(const k of ['PGPASSWORD','MIGRATION_DATABASE_URL','PRACTICE_DEPLOYMENT','OXSTEED_RUNTIME_MODE','OXSTEED_MIGRATION_STRATEGY','OXSTEED_BASELINE_PROVISIONER_ROLE'])delete env[k];
   return cp.spawnSync(process.execPath,[path.join(dir,'migrate.js')],{cwd:dir,env,encoding:'utf8',timeout:20000,maxBuffer:2*1024*1024});
  }
+ console.log('Native proof: exact prior migration entrypoint refusal');
  const oldProcess=migrationStartup(oldServer,'baseline_legacy_writer',legacyPassword);
  assert(oldProcess.status!==0&&!oldProcess.error&&/42501|permission denied for database/i.test((oldProcess.stdout||'')+(oldProcess.stderr||'')),'Exact old runner did not prove actual CONNECT denial');
  assert.equal(JSON.stringify(readJournal()),durableBefore,'Old runner changed baseline journal');
  // The newly mounted source guard also refuses even an authenticated
  // fixture owner before its old DDL loop. This is a disposable DB only.
+ console.log('Native proof: current migration entrypoint refusal');
  const newProcess=migrationStartup(server,owner,process.env.PGPASSWORD);
  assert(newProcess.status!==0&&!newProcess.error&&/LEGACY_BASELINE_TARGET_REFUSED|Legacy migration runner refuses baseline/i.test((newProcess.stdout||'')+(newProcess.stderr||'')),'New legacy runner did not refuse baseline target');
  assert.equal(JSON.stringify(readJournal()),durableBefore,'New runner changed baseline journal');
  fs.rmSync(oldRoot,{recursive:true,force:true});
+ console.log('Native proof: restricted fresh runtime read-only admission');
+ exec(projection.projectionSql);
+ const deniedRead=asRole('baseline_runtime_app',appPassword,`SELECT * FROM ${J}.epoch;`);
+ assert(deniedRead.status!==0&&/permission denied|42501/i.test(deniedRead.stderr||''),'App has raw journal access');
+ const denialAgain=asRole('baseline_runtime_app',appPassword,`UPDATE ${J}.epoch SET state=state WHERE false;`);
+ assert(denialAgain.status!==0&&/permission denied|42501/i.test(denialAgain.stderr||''),'App has raw journal write');
+ const appEnv={...process.env,NODE_ENV:'test',OXSTEED_RUNTIME_ROLE:'web',OXSTEED_MIGRATION_STRATEGY:'fresh-baseline',OXSTEED_BASELINE_NATIVE_RECEIPT:path.join(out,'full-candidate-evidence.json'),DATABASE_URL:`postgresql://baseline_runtime_app:${appPassword}@127.0.0.1:5432/${db}?sslmode=disable`};
+ for(const k of ['PGPASSWORD','OXSTEED_BASELINE_PROVISIONER_ROLE','MIGRATION_DATABASE_URL'])delete appEnv[k];
+ const freshProcess=cp.spawnSync(process.execPath,[path.join(server,'scripts/prepare-runtime-schema.cjs')],{cwd:server,env:appEnv,encoding:'utf8',timeout:20000,maxBuffer:2*1024*1024});
+ assert.equal(freshProcess.status,0,'Restricted actual schema prep refused');
+ const freshLine=(freshProcess.stdout||'').split('\n').find(l=>l.includes('"migrationStrategy":"fresh-baseline"'));
+ assert(freshLine,'Fresh startup admission result missing');
+ const freshReport=JSON.parse(freshLine);
+ assert.equal(freshReport.activeBaselineUnits,27);assert.equal(freshReport.logicalHistoricalSatisfied,1640);assert.equal(freshReport.genuineHistoricalApplied,0);assert.equal(freshReport.genuineTailApplied,0);assert.equal(freshReport.productionActivationAuthorized,false);
+ const freshDenied=cp.spawnSync(process.execPath,[path.join(server,'scripts/prepare-runtime-schema.cjs')],{cwd:server,env:{...appEnv,OXSTEED_RUNTIME_ROLE:'combined'},encoding:'utf8',timeout:20000,maxBuffer:2*1024*1024});
+ assert(freshDenied.status!==0,'Combined fresh runtime startup must remain refused');
+ assert.equal(JSON.stringify(readJournal()),durableBefore,'Fresh read-only admission mutated journal');
+
  // Actual future-tail proof: one source-only synthetic additive unit,
  // after verified baseline journal, genuine _migrations entry only.
  const tailDir=fs.mkdtempSync(path.join(root,'future-tail-'));
@@ -115,15 +139,21 @@ async function main(){
   }
  };
  const tailRunner=require('./migration-baseline-synthetic-tail.cjs').__testOnly;
+ console.log('Native proof: genuine future-tail marker and no-op replay');
  const tail=await tailRunner.runSyntheticTail({layout,unitManifest:verified.manifest,adapter:tailAdapter});
  assert.equal(tail.newTailUnitsApplied,1);assert.equal(tail.genuineTailApplied,1);assert.equal(tail.activeFreshUnits,28);assert.equal(tail.genuineHistoricalMarkers,0);
  const replay=await tailRunner.runSyntheticTail({layout,unitManifest:verified.manifest,adapter:tailAdapter});
  assert.equal(replay.newTailUnitsApplied,0);assert.equal(replay.genuineTailApplied,1);
  assert.equal(exec("SELECT pg_catalog.to_regclass('public.baseline_synthetic_tail_fixture') IS NOT NULL;"),'t');
+ const projectionRead=asRole('baseline_runtime_app',appPassword,`BEGIN READ ONLY; SELECT ${J}.runtime_readiness(); COMMIT;`);
+ assert.equal(projectionRead.status,0);
+ const tailFresh=require('../server/services/migrationFreshReadiness').assessFreshRuntimeEvidence({layout,unitManifest:verified.manifest,evidence:JSON.parse(projectionRead.stdout.trim()),receiptBytes:fs.readFileSync(path.join(out,'full-candidate-evidence.json'))});
+ assert.equal(tailFresh.activeBaselineUnits,27);assert.equal(tailFresh.genuineHistoricalApplied,0);assert.equal(tailFresh.genuineTailApplied,1);assert.equal(tailFresh.expected,28);
  const trows=(await tailAdapter.readSnapshot()).legacyRows;
  assert.deepEqual(trows,[{filename:tailFilename,status:'applied',checksum:layout.tail[0].sha256}]);
  fs.rmSync(tailDir,{recursive:true,force:true});
- const report={...receipt,...acl,actualNativeJournalReadbackVerified:true,actualCompletedUnitReplayDenied:true,actualLegacyWriterConnectionDeniedVerified:true,actualLegacySourceStartupDeniedVerified:true,actualLegacySourceCommit:oldCommit,actualLegacyContainerImageStartupVerified:false,actualNewLegacyRunnerRefusalVerified:true,actualAppLoginVerified:true,actualFutureTailVerified:true,actualTailReplayNoAdditionalMarker:true,actualTailUnitCount:tail.genuineTailApplied,activeFreshUnitsWithSyntheticTail:tail.activeFreshUnits,actualRuntimeActivationAuthorized:false};
+ const report={...receipt,...acl,applicationProvisionerEntrypointVerified:true,actualNativeJournalReadbackVerified:true,actualCompletedUnitReplayDenied:true,actualLegacyWriterConnectionDeniedVerified:true,actualLegacySourceStartupDeniedVerified:true,actualLegacySourceCommit:oldCommit,actualLegacyContainerImageStartupVerified:false,actualNewLegacyRunnerRefusalVerified:true,actualAppLoginVerified:true,actualFreshReadOnlySchemaAdmissionVerified:true,actualFreshCombinedStartupRefused:true,actualFreshTailLogicalReadinessVerified:true,actualFullApplicationBootVerified:false,actualFutureTailVerified:true,actualTailReplayNoAdditionalMarker:true,actualTailUnitCount:tail.genuineTailApplied,activeFreshUnitsWithSyntheticTail:tail.activeFreshUnits,actualRuntimeActivationAuthorized:false};
  fs.writeFileSync(path.join(out,'native-journal-evidence.json'),JSON.stringify(report)+'\n',{flag:'wx',mode:0o600});console.log(JSON.stringify(report));
 }
-if(require.main===module)main().catch(e=>{console.error('Native journal fixture refused:',e.code||e.message);process.exitCode=1;});
+module.exports={main};
+if(require.main===module){console.error('Use the explicitly gated application provisioner entrypoint');process.exitCode=1;}
