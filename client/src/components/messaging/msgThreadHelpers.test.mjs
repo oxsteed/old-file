@@ -25,10 +25,10 @@ function msg(id, senderId, createdAt, extra = {}) {
 }
 
 test('dayKeyOf groups by local calendar day', () => {
-  assert.equal(dayKeyOf('2026-12-07T09:00:00.000Z'), dayKeyOf('2026-12-07T23:59:00.000Z'));
-  assert.notEqual(dayKeyOf('2026-12-07T09:00:00.000Z'), dayKeyOf('2026-12-06T09:00:00.000Z'));
+  assert.equal(dayKeyOf('2026-12-07T09:00:00.000'), dayKeyOf('2026-12-07T23:59:00.000'));
+  assert.notEqual(dayKeyOf('2026-12-07T09:00:00.000'), dayKeyOf('2026-12-06T09:00:00.000'));
   assert.equal(dayKeyOf('bad-date'), '');
-  assert.equal(isSameDay('2026-12-07T01:00:00Z', '2026-12-07T22:00:00Z'), true);
+  assert.equal(isSameDay('2026-12-07T01:00:00', '2026-12-07T22:00:00'), true);
 });
 
 test('describeDay flags today and yesterday', () => {
@@ -190,12 +190,12 @@ test('resolveReplyQuote prefers the server quote and marks deleted originals', (
 });
 
 test('pickPayableQuote (D-1635): accepted quote with unpaid balance shows Pay for the remaining balance', () => {
-  const quote = { id: 'q1', kind: 'helper', status: 'accepted', totalCents: 18500, amountPaidCents: 0 };
+  const quote = { id: 'q1', kind: 'helper', currency:'USD', status: 'accepted', totalCents: 18500, amountPaidCents: 0 };
   assert.deepEqual(
     pickPayableQuote({ quotes: [quote], isCustomer: true, unpaidPaymentRequest: null }),
     { quote, amountCents: 18500 },
   );
-  const partial = { id: 'q2', kind: 'business', status: 'approved', totalCents: 20000, amountPaidCents: 5000 };
+  const partial = { id: 'q2', kind: 'business',currency:'HTG', status: 'approved', totalCents: 20000, amountPaidCents: 5000 };
   assert.deepEqual(
     pickPayableQuote({ quotes: [partial], isCustomer: true, unpaidPaymentRequest: null }),
     { quote: partial, amountCents: 15000 },
@@ -203,17 +203,17 @@ test('pickPayableQuote (D-1635): accepted quote with unpaid balance shows Pay fo
 });
 
 test('pickPayableQuote (D-1635): fully-paid, unaccepted, helper-role, and payment-request cases show no Pay', () => {
-  const paid = { id: 'q1', kind: 'helper', status: 'accepted', totalCents: 18500, amountPaidCents: 18500 };
+  const paid = { id: 'q1', kind: 'helper', currency:'USD', status: 'accepted', totalCents: 18500, amountPaidCents: 18500 };
   assert.equal(pickPayableQuote({ quotes: [paid], isCustomer: true, unpaidPaymentRequest: null }), null);
-  const sent = { id: 'q2', kind: 'helper', status: 'sent', totalCents: 18500, amountPaidCents: 0 };
+  const sent = { id: 'q2', kind: 'helper', currency:'USD', status: 'sent', totalCents: 18500, amountPaidCents: 0 };
   assert.equal(pickPayableQuote({ quotes: [sent], isCustomer: true, unpaidPaymentRequest: null }), null);
-  const accepted = { id: 'q3', kind: 'helper', status: 'accepted', totalCents: 18500, amountPaidCents: 0 };
+  const accepted = { id: 'q3', kind: 'helper', currency:'USD', status: 'accepted', totalCents: 18500, amountPaidCents: 0 };
   assert.equal(pickPayableQuote({ quotes: [accepted], isCustomer: false, unpaidPaymentRequest: null }), null);
   assert.equal(pickPayableQuote({ quotes: [], isCustomer: true, unpaidPaymentRequest: null }), null);
 });
 
 test('pickPayableQuote (D-1635): unpaid payment request wins precedence over an accepted quote', () => {
-  const accepted = { id: 'q1', kind: 'helper', status: 'accepted', totalCents: 18500, amountPaidCents: 0 };
+  const accepted = { id: 'q1', kind: 'helper', currency:'USD', status: 'accepted', totalCents: 18500, amountPaidCents: 0 };
   assert.equal(
     pickPayableQuote({
       quotes: [accepted],
@@ -225,12 +225,17 @@ test('pickPayableQuote (D-1635): unpaid payment request wins precedence over an 
 });
 
 test('pickPayableQuote (D-1635): first accepted quote with a balance wins', () => {
-  const paidFirst = { id: 'q1', kind: 'helper', status: 'accepted', totalCents: 10000, amountPaidCents: 10000 };
-  const withBalance = { id: 'q2', kind: 'helper', status: 'accepted', totalCents: 18500, amountPaidCents: 0 };
+  const paidFirst = { id: 'q1', kind: 'helper', currency:'USD', status: 'accepted', totalCents: 10000, amountPaidCents: 10000 };
+  const withBalance = { id: 'q2', kind: 'helper', currency:'USD', status: 'accepted', totalCents: 18500, amountPaidCents: 0 };
   assert.deepEqual(
     pickPayableQuote({ quotes: [paidFirst, withBalance], isCustomer: true, unpaidPaymentRequest: null }),
     { quote: withBalance, amountCents: 18500 },
   );
+});
+
+test('unknown historical quote currency must never expose a USD payment shortcut',()=> {
+ const quote={id:'legacy',kind:'business',status:'approved',totalCents:100};
+ assert.equal(pickPayableQuote({quotes:[quote],isCustomer:true}),null);
 });
 
 test('resolveVerifiedCounterpart (D-1636): trust endpoint wins, chat fallback otherwise', () => {

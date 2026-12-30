@@ -1,3 +1,4 @@
+import ChatActionDialog from '../../messaging/ChatActionDialog';
 import React, { useMemo, useState } from 'react';
 import {
   CheckCircle2,
@@ -64,6 +65,7 @@ export default function ClientIntakeSharePanel({ open = false, onClose, guestSes
           description: description.trim(),
           fields: cleanedFields,
         });
+      if (!data?.intake?.id || !data.messageId) throw new Error();
       onShared?.(data);
       onClose?.();
     } catch (err) {
@@ -81,7 +83,7 @@ export default function ClientIntakeSharePanel({ open = false, onClose, guestSes
   };
 
   return (
-    <div className="quote-share-panel client-intake-panel" role="dialog" aria-modal="true" aria-labelledby="client-intake-panel-title">
+    <ChatActionDialog onClose={onClose} busy={busy} className="quote-share-panel client-intake-panel" aria-labelledby="client-intake-panel-title">
       <header className="client-intake-panel__header">
         <div className="client-intake-panel__header-main">
           <span className="client-intake-panel__icon" aria-hidden="true"><ClipboardList /></span>
@@ -91,7 +93,7 @@ export default function ClientIntakeSharePanel({ open = false, onClose, guestSes
             <p className="client-intake-panel__subtitle">{isFollowUp ? t('messages.clientIntake.followUpSubtitle') : t('messages.clientIntake.shareSubtitle')}</p>
           </div>
         </div>
-        <button type="button" className="quote-share-panel__close client-intake-panel__close" onClick={onClose} aria-label={t('common.close')} data-track-private><X aria-hidden="true" /></button>
+        <button type="button" className="quote-share-panel__close client-intake-panel__close" disabled={busy} onClick={onClose} aria-label={t('common.close')} data-track-private><X aria-hidden="true" /></button>
       </header>
 
       <div className="client-intake-panel__progress" aria-live="polite">
@@ -163,6 +165,6 @@ export default function ClientIntakeSharePanel({ open = false, onClose, guestSes
           </div>
         </footer>
       </form>
-    </div>
+    </ChatActionDialog>
   );
 }

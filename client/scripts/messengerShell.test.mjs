@@ -159,7 +159,8 @@ test('provider chat tools stay shared across helper and business routes', async 
     join(root, 'src/components/messaging/ProviderMessengerToolbar.jsx'),
     'utf8',
   );
-  assert.ok(workspace.includes('providerMode={helperRoute}'));
+  assert.equal(workspace.split("providerMode={Boolean(businessId || (selectedConversation && threadRole === 'helper'))}").length - 1, 2);
+  assert.ok(!workspace.includes('providerMode={helperRoute}'), 'a route alone cannot grant provider tools');
   assert.ok(thread.includes('providerMode = role === \'helper\''));
   assert.ok(thread.includes('{canUseProviderTools ? ('));
   assert.ok(toolbar.includes('onClick={onQuote}'));
@@ -221,7 +222,7 @@ test('archived conversation rows expose a direct restore action', async () => {
   assert.match(list, /onRestore = null/);
   assert.match(list, /className="messages-row-restore"/);
   assert.match(list, /onRestore\(conv\)/);
-  assert.match(workspace, /onRestore=\{\(conversation\) => restoreArchived\(conversation\.id\)\}/);
+  assert.match(workspace, /onRestore=\{canManageThreads \? \(conversation\) => restoreArchived\(conversation\.id\) : null\}/);
   assert.match(styles, /\.messages-row-restore\s*\{/);
 });
 
@@ -239,7 +240,7 @@ test('archive recovery uses the business store and supports direct-linked thread
   assert.match(workspace, /fetchArchived\(\{ append: true \}\)/);
   assert.match(workspace, /businessId=\{businessId\}/);
   assert.match(thread, /businessId: workspaceBusinessId = null/);
-  assert.match(thread, /const archiveAction = isArchived \? onRestore : onArchive/);
+  assert.match(thread, /const archiveAction = businessReadOnly \? null : \(isArchived \? onRestore : onArchive\)/);
   // Business thread reads go through the business messages endpoint with an
   // explicit markRead param (read receipts only when the tab is visible).
   assert.match(hook, /\/businesses\/\$\{workspaceBusinessId\}\/messages\/\$\{conversationId\}/);

@@ -244,7 +244,7 @@ describe('BO-B1 residual quote approval model (D-2029)', () => {
     ]);
   }
   const bigQuote = (over = {}) => ({
-    total_cents: 60000, approved_total_cents: null, approved_by: null, created_by: CREATOR, ...over,
+    total_cents: 60000, approved_total_cents: null, approved_by: null, created_by: CREATOR,currency_code:'USD', ...over,
   });
 
   test('a manager holding quotes.approve_discounts is still bound by the threshold without a recorded approval', async () => {

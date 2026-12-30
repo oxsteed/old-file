@@ -15,11 +15,11 @@ const fixture = {
   uncategorizedItems: [{ id: 13, name: 'Lemonade', price_cents: 400 }],
 };
 
-test('restaurant survives loading, deduplicates dish suggestions, and recovers from not found', async () => {
+test('restaurant survives loading, deduplicates dish suggestions, recovers from not found and retries contact safely', async () => {
   const mocks = {
     'react-i18next': `const t = (key, options = {}) => options.defaultValue || key;
       export const useTranslation = () => ({ t, i18n: { resolvedLanguage: 'en' } });`,
-    '../../context/AuthContext': `import { createContext } from 'react'; export const AuthContext = createContext(null); export const useAuth = () => ({ user: null });`,
+    '../../context/AuthContext': `import { createContext } from 'react'; export const AuthContext = createContext(null); export const useAuth = () => ({ user: window.buyer || null });`,
     '../../api/food': `export const getFoodRestaurant = id => new Promise((resolve, reject) => {
         window.restaurantRequests[id] = { resolve, reject };
       });
@@ -33,9 +33,16 @@ test('restaurant survives loading, deduplicates dish suggestions, and recovers f
       export const listFavoriteItems = async () => ({ favoriteItemIds: [] });
       export const formatFoodMoney = cents => '$' + (Number(cents || 0) / 100).toFixed(2);
       const noWrite = () => { throw new Error('Unexpected API write in render test'); };
+      export const sendFoodRestaurantMessage = async (id, body, options) => {
+        window.inquiries.push({id, body, options});
+        if (window.inquiries.length === 1) throw new Error('Synthetic timeout');
+        if (window.inquiries.length === 2) return { conversationId: 'wrong' };
+        return { conversationId: 'thread', message: { id: 'record', chat_message_id: 'message',
+          conversation_id: 'thread', restaurant_id: 2, customer_user_id: 'buyer', client_message_id: options.clientMessageId } };
+      };
       export const placeFoodOrder = noWrite, quoteFoodOrder = noWrite,
         toggleFavoriteRestaurant = noWrite, toggleFavoriteItem = noWrite,
-        uploadFoodAsset = noWrite, uploadFoodWalletLoadProof = noWrite, sendFoodRestaurantMessage = noWrite,
+        uploadFoodAsset = noWrite, uploadFoodWalletLoadProof = noWrite,
         createFoodCardPaymentIntent = noWrite, createRestaurantTopupIntent = noWrite,
         getRestaurantTopup = noWrite, getRestaurantTopupEligibility = noWrite,
         issueRestaurantTopupStepupChallenge = noWrite,
@@ -67,11 +74,12 @@ test('restaurant survives loading, deduplicates dish suggestions, and recovers f
         createRoot(document.getElementById('root')).render(<React.StrictMode><BrowserRouter>
           <nav><Link to="/restaurants/r/missing?tab=menu">Missing fixture</Link>
             <Link to="/restaurants/r/2?tab=menu">Valid fixture</Link></nav>
-          <Boundary><Routes><Route path="/restaurants/r/:restaurantId" element={<Page />} /></Routes></Boundary>
+          <Boundary><Routes><Route path="/restaurants/r/:restaurantId" element={<Page />} />
+            <Route path="/messages/:id" element={<p>Opened inquiry</p>} /></Routes></Boundary>
         </BrowserRouter></React.StrictMode>);`,
       resolveDir: path.resolve(__dirname, '..'), loader: 'jsx',
     },
-    bundle: true, write: false, jsx: 'automatic',
+    bundle: true, write: false, preserveSymlinks: true, jsx: 'automatic',
     loader: { '.css': 'empty' }, define: { 'import.meta.env': '{}' },
     plugins: [{ name: 'restaurant-render-dependencies', setup(plugin) {
       plugin.onResolve({ filter: /.*/ }, args => mocks[args.path]
@@ -127,6 +135,29 @@ test('restaurant survives loading, deduplicates dish suggestions, and recovers f
     await page.getByRole('heading', { name: 'Hook-safe Kitchen' }).waitFor();
     assert.deepEqual(errors, []);
     assert.equal(await page.getByRole('alert').count(), 0);
+
+    await page.setViewportSize({ width: 375, height: 550 });
+    await page.evaluate(() => { window.buyer = { id: 'buyer' }; window.inquiries = []; });
+    await search.fill('rice'); // re-render with the signed-in fixture
+    await page.getByRole('button', { name: 'food.restaurant.messageAria' }).click({ timeout: 3500 });
+    const dialog = page.getByRole('dialog');
+    const body = dialog.locator('textarea');
+    await body.fill('Synthetic pickup inquiry', { timeout: 3500 });
+    const send = dialog.getByRole('button', { name: 'food.restaurant.sendMessage' });
+    await send.evaluate(button => { button.click(); button.click(); });
+    await page.waitForFunction(() => window.inquiries.length > 0);
+    assert.equal(await page.evaluate(() => window.inquiries.length), 1);
+    await send.click();
+    await page.waitForFunction(() => window.inquiries.length > 1);
+    const requests = await page.evaluate(() => window.inquiries);
+    assert.ok(requests[0].options.clientMessageId);
+    assert.equal(requests[0].options.clientMessageId, requests[1].options.clientMessageId);
+    assert.equal(await body.inputValue({ timeout: 3500 }), 'Synthetic pickup inquiry');
+    await body.fill('Edited pickup inquiry');
+    await send.click();
+    await page.getByText('Opened inquiry').waitFor({ timeout: 3500 });
+    assert.notEqual(await page.evaluate(() => window.inquiries[2].options.clientMessageId), requests[0].options.clientMessageId);
+    assert.deepEqual(errors, []);
   } finally {
     if (browser) await browser.close();
     await new Promise(resolve => server.close(resolve));

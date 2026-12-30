@@ -33,6 +33,7 @@ jest.mock('../analytics/promotionAttribution', () => ({
 
 const { sendNotification } = require('../services/notificationService');
 const controller = require('../controllers/bookingController');
+const { matchesBearerToken } = require('../security/bearerTokens');
 
 const REQUEST_ID = '55555555-5555-4555-8555-555555555555';
 const HELPER_ID = '66666666-6666-4666-8666-666666666666';
@@ -80,7 +81,9 @@ beforeEach(() => {
         status: 'pending',
         availability_mode: params[12],
         client_request_id: params[29],
-        recipient_token: null,
+        recipient_name: params[21],
+        status_token: params[26],
+        recipient_token: params[27],
       };
       return { rows: [storedBooking] };
     }
@@ -131,6 +134,32 @@ test('a retry with the same key replays the original booking, one insert, one no
   expect(inserts).toHaveLength(1);
   expect(inserts[0][1][29]).toBe(REQUEST_ID);
   expect(sendNotification).toHaveBeenCalledTimes(1);
+});
+
+test('named-recipient tokens are only shown on create, hashed at rest, never returned on replay', async () => {
+  const app = buildApp();
+  const payload = body({ recipientName: 'Test recipient' });
+  const first = await request(app).post('/api/bookings').send(payload);
+  expect(first.status).toBe(201);
+  const { statusToken, recipientToken } = first.body.data;
+  expect(typeof statusToken).toBe('string');
+  expect(typeof recipientToken).toBe('string');
+  expect(statusToken).not.toBe(recipientToken);
+  expect(storedBooking.status_token).not.toBe(statusToken);
+  expect(storedBooking.recipient_token).not.toBe(recipientToken);
+  expect(matchesBearerToken(statusToken, storedBooking.status_token)).toBe(true);
+  expect(matchesBearerToken(recipientToken, storedBooking.recipient_token)).toBe(true);
+  const retry = await request(app).post('/api/bookings').send(payload);
+  expect(retry.status).toBe(200);
+  expect(retry.body.idempotent).toBe(true);
+  expect(retry.body.data.id).toBe(first.body.data.id);
+  expect(retry.body.data).not.toHaveProperty('statusToken');
+  expect(retry.body.data).not.toHaveProperty('recipientToken');
+  expect(JSON.stringify(retry.body)).not.toContain(statusToken);
+  expect(JSON.stringify(retry.body)).not.toContain(recipientToken);
+  expect(JSON.stringify(retry.body)).not.toContain(storedBooking.status_token);
+  expect(JSON.stringify(retry.body)).not.toContain(storedBooking.recipient_token);
+  expect(mockQuery.mock.calls.filter(([sql]) => /INSERT INTO booking_requests/.test(sql))).toHaveLength(1);
 });
 
 test('the same key with a different request is a 409, never a second booking', async () => {

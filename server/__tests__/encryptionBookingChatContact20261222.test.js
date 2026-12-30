@@ -78,7 +78,11 @@ describe('booking links (D-2860)', () => {
     const src = read('controllers/bookingController.js');
     expect(src).toContain('issueBearerToken()');
     expect(src).toContain('statusIssue?.stored');
-    expect(src).toContain('data: { ...transformBooking(booking), statusToken, recipientToken }');
+    // Optional chat mirror metadata follows the two fresh tokens.
+    expect(src).toContain('data: { ...transformBooking(booking), statusToken, recipientToken, ...(chatMessage ? {mirrorConfirmed:true,chatMessage} : {}) }');
+    expect(src.match(/data: \{ \.\.\.transformBooking\(booking\), statusToken, recipientToken/g)).toHaveLength(1);
+    expect(src).toContain('data: { ...transformBooking(existing), ...(chatMessage ? {mirrorConfirmed:true,chatMessage} : {}) }');
+    expect(src).toContain('recipientIssue?.stored');
     expect(src).not.toContain('recipientToken: booking.recipient_token');
     expect(src).not.toContain('recipientToken: existing.recipient_token');
     expect(src).not.toContain('statusToken: booking.status_token');

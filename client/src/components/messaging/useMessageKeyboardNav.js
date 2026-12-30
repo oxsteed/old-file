@@ -1,3 +1,4 @@
+import { isImeComposing } from '../../utils/keyboardInput.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { moveListIndex } from './messageKeyboardNav';
 
@@ -40,7 +41,7 @@ export function useMessageKeyboardNav({
   }, [focusedIndex]);
 
   const handleListKeyDown = useCallback((event) => {
-    if (!count) return;
+    if (!count || isImeComposing(event)) return;
     const { key } = event;
     if (key === 'ArrowDown' || key === 'ArrowUp' || key === 'Home' || key === 'End') {
       event.preventDefault();
@@ -57,7 +58,7 @@ export function useMessageKeyboardNav({
   }, [count, focusedIndex, items, onSelect]);
 
   const handleThreadKeyDown = useCallback((event) => {
-    if (event.key === 'Escape' && hasThread) {
+    if (!isImeComposing(event) && event.key === 'Escape' && hasThread) {
       event.preventDefault();
       onCloseThread?.();
     }

@@ -12,10 +12,12 @@ const {
   spendWithCreditInTransaction,
   resolveSpendParticipant,
 } = require('../services/creditSpendAdapter');
+const quotePolicy=require('../services/businessOwner/policyService');
+const { PLATFORM_CURRENCY_MINOR_UNITS } = require('../utils/platformCurrencies');
+const { canAccessBusinessThread } = require('../services/businessMemberScope');
 const {
   assertConversationParticipant,
   assertGuestInquiryAccess,
-  assertBusinessAccess,
   isProviderOnConversation,
   isCustomerOnConversation,
 } = require('../services/chatThreadAccess');
@@ -27,6 +29,7 @@ const {
 } = require('../services/chatProofOfPayment');
 const {
   CREDIT_PAY_METHOD,
+  sameChatId, validChatQuoteTuple, sameChatQuote, chatPaymentPayeeMatches, bindChatPaymentQuote, chatQuoteMatchesPayment,
   normalizeCreditPayPayload,
   normalizePaymentRequestPayload,
   buildPaymentRequestMarker,
@@ -305,6 +308,7 @@ async function resolveChatParticipant({ businessId, helperId, client = pool } = 
   if (businessId) {
     const found = await tryParticipant('business', businessId);
     if (found) return found;
+    throw new AppError('This business is not enrolled for OxSteed Credit',403,'credit_provider_not_eligible');
   }
 
   if (helperId) {
@@ -382,7 +386,7 @@ async function loadPaymentRequest(id, client = pool) {
 
 // P2-10-F07: resolve a caller-supplied quote reference to its owning thread
 // so payment metadata can never be attached to an unrelated quote.
-async function loadChatQuote(quoteKind, quoteId, client = pool) {
+async function loadChatQuote(quoteKind, quoteId, client = pool, lock = false) {
   if (!quoteKind || quoteId == null || String(quoteId).trim() === '') return null;
   const table = quoteKind === 'business' ? 'business_quotes' : 'helper_quotes';
   const idParam = quoteKind === 'business' ? '$1::bigint' : '$1';
@@ -391,101 +395,57 @@ async function loadChatQuote(quoteKind, quoteId, client = pool) {
   // (the catch swallowed the error, Postgres aborted the txn, and
   // the message insert then failed). Select per kind.
   const ownerColumns = quoteKind === 'business'
-    ? 'business_id, NULL::uuid AS helper_id'
-    : 'NULL::bigint AS business_id, helper_id';
+    ? 'business_id, NULL::uuid AS helper_id, currency_code,version,approved_by,approved_total_cents,created_by'
+    : 'NULL::bigint AS business_id, helper_id, currency_code';
   const { rows } = await client.query(
     `SELECT id, conversation_id, guest_session_id, ${ownerColumns},
-            status, total_cents, amount_paid_cents
-       FROM ${table} WHERE id = ${idParam} LIMIT 1`,
+            status, total_cents, amount_paid_cents,superseded_at
+       FROM ${table} WHERE id = ${idParam} LIMIT 1${lock ? ' FOR UPDATE' : ''}`,
     [String(quoteId)],
   ).catch(() => ({ rows: [] }));
   return rows[0] || null;
 }
 
-async function attachQuotePaymentMetadata(client, { quoteKind, quoteId, amountCents, creditTxnId, conversationId }) {
-  if (!quoteKind || !quoteId) return null;
-  // Thread ownership check: the quote must belong to the conversation being
-  // paid in. On mismatch, skip the metadata attach (fail closed) while the
-  // payment itself still settles.
-  const quoted = await loadChatQuote(quoteKind, quoteId, client);
-  if (!quoted || String(quoted.conversation_id || '') !== String(conversationId || '')) {
-    logger.warn('[chatCreditPay] quote thread mismatch; skipping paid-metadata attach', {
-      quoteKind,
-      quoteId,
-    });
-    return null;
-  }
-  const table = quoteKind === 'business' ? 'business_quotes' : 'helper_quotes';
-  let row;
-  try {
-    const { rows } = await client.query(
-      `UPDATE ${table}
-          SET amount_paid_cents = COALESCE(amount_paid_cents, 0) + $2,
-              last_payment_method = $3,
-              last_payment_at = NOW(),
-              last_credit_txn_id = $4
-        WHERE id = ${quoteKind === 'business' ? '$1::bigint' : '$1'}
-        RETURNING id, total_cents, amount_paid_cents, status`,
-      [quoteId, amountCents, CREDIT_PAY_METHOD, creditTxnId ? String(creditTxnId) : null],
-    );
-    row = rows[0];
-  } catch (e) {
-    logger.warn('[chatCreditPay] quote payment metadata update skipped', {
-      quoteKind,
-      quoteId,
-      error: e.message,
-    });
-    return null;
-  }
-  if (!row) return null;
-  const paymentStatus = deriveQuotePaymentStatus(row.total_cents, row.amount_paid_cents);
-  try {
-    await client.query(`UPDATE ${table} SET payment_status = $2 WHERE id = $1`, [
-      row.id,
-      paymentStatus,
-    ]);
-  } catch {
-    /* payment_status column may be missing on older DBs mid-migrate */
-  }
-  return { ...row, payment_status: paymentStatus };
+async function requireExactPaymentQuote(client,context) {
+  if (!validChatQuoteTuple(context.quoteKind,context.quoteId))
+    throw new AppError('Invalid payment quote reference',409,'quote_thread_mismatch');
+  if (!context.quoteKind) return null;
+  const policy=context.quoteKind==='business'&&!context.refund?await quotePolicy.lockQuotePolicy(client,context.businessId):null;
+  const quote=await loadChatQuote(context.quoteKind,context.quoteId,client,true);
+  if (!chatQuoteMatchesPayment(quote,context))
+    throw new AppError('Quote does not match this payment context',409,'quote_thread_mismatch');
+  if (PLATFORM_CURRENCY_MINOR_UNITS[quote.currency_code] !== 2 || quote.currency_code !== context.currency)
+    throw new AppError('Quote currency cannot be verified for this payment',409,'quote_currency_unverified');
+  if (!context.refund && (quote.superseded_at || !['sent','accepted','approved'].includes(quote.status)))
+    throw new AppError('Quote is no longer payable',409,'quote_locked');
+  if (policy) await quotePolicy.assertQuoteAcceptanceAllowed(client,quote,{policy});
+  const total=Number(quote.total_cents), paid=Number(quote.amount_paid_cents??0), amount=context.amountCents;
+  if (!Number.isSafeInteger(total)||total<0||!Number.isSafeInteger(paid)||paid<0||!Number.isSafeInteger(amount)||amount<=0
+      || (context.refund ? paid < amount : paid+amount>total))
+    throw new AppError('Quote payment exceeds verified balance',409,'quote_amount_mismatch');
+  return quote;
 }
 
-// P2-10-F08: mirror of attachQuotePaymentMetadata. A refund must roll the
-// quote's paid metadata back, otherwise the quote keeps
-// payment_status='paid' after the money was returned.
-async function decrementQuotePaymentMetadata(client, { quoteKind, quoteId, amountCents }) {
-  if (!quoteKind || !quoteId || !(amountCents > 0)) return null;
-  const table = quoteKind === 'business' ? 'business_quotes' : 'helper_quotes';
-  let row;
-  try {
-    const { rows } = await client.query(
-      `UPDATE ${table}
-          SET amount_paid_cents = GREATEST(0, COALESCE(amount_paid_cents, 0) - $2),
-              updated_at = NOW()
-        WHERE id = ${quoteKind === 'business' ? '$1::bigint' : '$1'}
-        RETURNING id, total_cents, amount_paid_cents, status`,
-      [String(quoteId), Math.round(amountCents)],
-    );
-    row = rows[0];
-  } catch (e) {
-    logger.warn('[chatCreditPay] quote payment metadata rollback skipped', {
-      quoteKind,
-      quoteId,
-      error: e.message,
-    });
-    return null;
-  }
-  if (!row) return null;
-  const paymentStatus = deriveQuotePaymentStatus(row.total_cents, row.amount_paid_cents);
-  try {
-    await client.query(`UPDATE ${table} SET payment_status = $2 WHERE id = $1`, [
-      row.id,
-      paymentStatus,
-    ]);
-  } catch {
-    /* payment_status column may be missing on older DBs mid-migrate */
-  }
-  return { ...row, payment_status: paymentStatus };
+async function updateQuotePaymentMetadata(client,context,amountCents,creditTxnId,decrement=false) {
+  if (!context.quoteKind) return null;
+  // The exact row was locked and ownership checked before any Credit
+  // posting. Require the same row and full scoped identity on update.
+  const table=context.quoteKind==='business'?'business_quotes':'helper_quotes';
+  const owner=context.quoteKind==='business'?'business_id':'helper_id';
+  const ownerId=context.quoteKind==='business'?context.businessId:context.helperId;
+  const {rows}=await client.query(
+    `UPDATE ${table} SET
+       amount_paid_cents = ${decrement?'GREATEST(0,COALESCE(amount_paid_cents,0)-$2)':'COALESCE(amount_paid_cents,0)+$2'},
+       updated_at=NOW()${decrement?'':', last_payment_method=$6,last_payment_at=NOW(),last_credit_txn_id=$7'}
+      WHERE id=${context.quoteKind==='business'?'$1::bigint':'$1'}
+        AND conversation_id=$3 AND guest_session_id IS NOT DISTINCT FROM $4
+        AND ${owner}=$5 RETURNING id,total_cents,amount_paid_cents,status`,
+    [String(context.quoteId),Math.round(amountCents),context.conversationId,context.guestSessionId??null,ownerId,
+      ...(!decrement?[CREDIT_PAY_METHOD,String(creditTxnId)]:[])]);
+  if (!rows[0]) throw new AppError('Payment quote changed',409,'quote_thread_mismatch');
+  const row=rows[0],paymentStatus=deriveQuotePaymentStatus(row.total_cents,row.amount_paid_cents);
+  await client.query(`UPDATE ${table} SET payment_status=$2 WHERE id=$1`,[row.id,paymentStatus]);
+  return {...row,payment_status:paymentStatus};
 }
 
 /**
@@ -532,21 +492,14 @@ exports.payWithOxsteedCredit = async (req, res, next) => {
     // conversation's. If the request and the conversation disagree on the
     // payee, the payment is refused rather than paid to the wrong
     // provider (fail closed, money path).
-    const businessId = paymentRequest?.business_id || conv.business_id || null;
-    const helperId = paymentRequest?.helper_id || conv.helper_id || null;
-    if (paymentRequest) {
-      const businessMismatch = paymentRequest.business_id != null
-        && conv.business_id != null
-        && String(paymentRequest.business_id) !== String(conv.business_id);
-      const helperMismatch = paymentRequest.helper_id != null
-        && conv.helper_id != null
-        && String(paymentRequest.helper_id) !== String(conv.helper_id);
-      if (businessMismatch || helperMismatch) {
-        return bad(res, 409, 'Payment request payee does not match this conversation', 'payee_mismatch');
-      }
+    const businessId=conv.business_id??null,helperId=conv.helper_id??null;
+    if(paymentRequest && (!chatPaymentPayeeMatches(paymentRequest,conv) || paymentRequest.guest_session_id!=null)) {
+      return bad(res,409,'Payment request payee does not match this conversation','payee_mismatch');
     }
-    const quoteKind = normalized.quoteKind || paymentRequest?.quote_kind || null;
-    const quoteId = normalized.quoteId || paymentRequest?.quote_id || null;
+    const boundQuote=bindChatPaymentQuote(normalized,paymentRequest);
+    if(!boundQuote) return bad(res,409,'Payment quote does not match this request','quote_thread_mismatch');
+    const {quoteKind,quoteId}=boundQuote;
+    const quoteContext={quoteKind,quoteId,conversationId:normalized.conversationId,guestSessionId:null,businessId,helperId,currency:normalized.currency,amountCents:normalized.amountCents};
 
     // Resolve the payee to a Credit participant (no restaurant row required).
     let participantRef;
@@ -600,6 +553,7 @@ exports.payWithOxsteedCredit = async (req, res, next) => {
         if (isPaymentRequestExpired(paymentRequest)) {
           return bad(res, 410, 'Payment request has expired', 'payment_request_expired');
         }
+        if (paymentRequest.currency !== normalized.currency) return bad(res,409,'Currency does not match payment request','currency_mismatch');
         if (Number(paymentRequest.amount_cents) !== Number(normalized.amountCents)) {
           return bad(res, 409, 'Amount does not match the payment request', 'amount_mismatch');
         }
@@ -616,6 +570,12 @@ exports.payWithOxsteedCredit = async (req, res, next) => {
     // three beside a journal replay that moved no money).
     const replayResult = async (client, replay) => {
       const pop = replay.pop;
+      if(!pop || !sameChatId(pop.conversation_id,quoteContext.conversationId) ||
+         !sameChatId(pop.payment_request_id,paymentRequest?.id) ||
+         !sameChatQuote(pop.quote_kind??null,pop.quote_id??null,quoteKind,quoteId) ||
+         !chatPaymentPayeeMatches(pop,conv)) {
+        throw new AppError('Payment retry belongs to a different context',409,'chat_idempotency_conflict');
+      }
       let message = null;
       if (pop.message_id) {
         const { rows } = await client.query(
@@ -658,6 +618,27 @@ exports.payWithOxsteedCredit = async (req, res, next) => {
           const priorPay = await findChatPayReplay(client, payReplayArgs);
           if (priorPay) return replayResult(client, priorPay);
 
+          // Different keys can address the same open request. Serialize
+          // them on that request before spending, after the replay probe.
+          if (paymentRequest) {
+            const { rows: [locked] } = await client.query(
+              'SELECT * FROM chat_payment_requests WHERE id = $1 FOR UPDATE', [paymentRequest.id],
+            );
+            const pinned = ['conversation_id', 'guest_session_id', 'business_id', 'helper_id', 'quote_kind', 'quote_id', 'currency', 'amount_cents'];
+            if (!locked || locked.status !== 'open' || isPaymentRequestExpired(locked)
+                || pinned.some(field => !sameChatId(locked[field],paymentRequest[field]))
+                || locked.currency !== normalized.currency) {
+              throw new AppError('Payment request changed', 409, 'payment_request_changed');
+            }
+          }
+
+          const lockedConv = await assertConversationParticipant(userId, normalized.conversationId,
+            { writable: true, client, lock: true });
+          if (!lockedConv || !chatPaymentPayeeMatches(lockedConv,conv) || !sameChatId(lockedConv.customer_id,conv.customer_id)) {
+            throw new AppError('Conversation changed before payment',409,'payment_request_changed');
+          }
+          await requireExactPaymentQuote(client,quoteContext);
+
           const spendResult = await spendWithCreditInTransaction(client, {
             participantRef,
             customerId: userId,
@@ -694,6 +675,8 @@ exports.payWithOxsteedCredit = async (req, res, next) => {
               : purchase?.id != null
                 ? String(purchase.id)
                 : null;
+
+          if (!creditTxnId) throw new AppError('Missing purchase transaction', 409, 'credit_purchase_unconfirmed');
 
           // Honor a journal replay exactly like the pre-spend
           // replay check: original POP, no new POP/quote/message.
@@ -760,21 +743,15 @@ exports.payWithOxsteedCredit = async (req, res, next) => {
           const pop = popRows[0];
 
           if (paymentRequest) {
-            // P2-10-F01: race-safe close; no-ops when the request expired
-            // between the load above and this write.
-            await closePaymentRequestAsPaid(client, paymentRequest.id, {
+            // A zero-row close must roll back the entire transaction.
+            const closed = await closePaymentRequestAsPaid(client, paymentRequest.id, {
               popId: pop.id,
               creditTxnId,
             });
+            if (!closed) throw new AppError('Payment request changed', 409, 'payment_request_changed');
           }
 
-          const quoteMeta = await attachQuotePaymentMetadata(client, {
-            quoteKind,
-            quoteId,
-            amountCents: normalized.amountCents,
-            creditTxnId,
-            conversationId: normalized.conversationId,
-          });
+          const quoteMeta=await updateQuotePaymentMetadata(client,quoteContext,normalized.amountCents,creditTxnId);
 
           const marker = buildPopMarker({
             id: pop.id,
@@ -880,8 +857,9 @@ exports.requestPayment = async (req, res, next) => {
       if (!conv) return bad(res, 403, 'Not a conversation participant', 'forbidden');
       conversationParticipants = [conv.customer_id, conv.helper_id];
       const isProvider =
-        isProviderOnConversation(userId, conv) ||
-        (conv.business_id && (await assertBusinessAccess(userId, conv.business_id)));
+        conv.business_id != null
+        ? await canAccessBusinessThread(userId, conv.business_id, { assignedHelperId: conv.helper_id, action: 'reply', fresh: true })
+        : isProviderOnConversation(userId, conv);
       if (!isProvider && isCustomerOnConversation(userId, conv)) {
         return bad(res, 403, 'Only the provider can request payment', 'provider_only');
       }
@@ -889,7 +867,7 @@ exports.requestPayment = async (req, res, next) => {
       helperId = conv.helper_id;
       businessId = businessId || conv.business_id;
     } else if (normalized.guestSessionId) {
-      const guestInquiry = await assertGuestInquiryAccess(userId, normalized.guestSessionId);
+      const guestInquiry = await assertGuestInquiryAccess(userId, normalized.guestSessionId, 'reply');
       if (!guestInquiry) return bad(res, 403, 'Not allowed for this guest inquiry', 'forbidden');
       helperId = guestInquiry.helper_id;
       businessId = businessId || guestInquiry.business_id;
@@ -898,22 +876,29 @@ exports.requestPayment = async (req, res, next) => {
     // P2-10-F07: a quote bound to a payment request must belong to this thread
     // and to this provider. A caller-supplied quote id is never trusted
     // verbatim; on mismatch the request is refused (fail closed).
+    let availableQuoteAmount = null;
     if (normalized.quoteKind && normalized.quoteId) {
       const quoted = await loadChatQuote(normalized.quoteKind, normalized.quoteId);
       if (!quoted) {
         return bad(res, 404, 'Quote not found', 'not_found');
       }
-      const threadMatches = normalized.conversationId
-        ? String(quoted.conversation_id || '') === String(normalized.conversationId)
-        : normalized.guestSessionId
-          ? String(quoted.guest_session_id || '') === String(normalized.guestSessionId)
-          : false;
-      const providerMatches = normalized.quoteKind === 'business'
-        ? businessId != null && String(quoted.business_id || '') === String(businessId)
-        : helperId != null && String(quoted.helper_id || '') === String(helperId);
-      if (!threadMatches || !providerMatches) {
-        return bad(res, 403, 'This quote does not belong to this conversation', 'quote_thread_mismatch');
+      if (!chatQuoteMatchesPayment(quoted,{quoteKind:normalized.quoteKind,quoteId:normalized.quoteId,
+        conversationId:normalized.conversationId,guestSessionId:normalized.guestSessionId,businessId,helperId})) {
+        return bad(res,403,'This quote does not belong to this conversation','quote_thread_mismatch');
       }
+      // Legacy business quotes have no immutable stored currency. Never
+      // infer it from a mutable profile (or nominal USD) at settlement.
+      if (PLATFORM_CURRENCY_MINOR_UNITS[quoted.currency_code] !== 2 || quoted.currency_code !== normalized.currency)
+        return bad(res,409,'Quote currency cannot be verified for this payment','quote_currency_unverified');
+      if (quoted.superseded_at || !['sent','accepted','approved'].includes(quoted.status)) return bad(res,409,'Quote is no longer payable','quote_locked');
+      if(normalized.quoteKind==='business') await withTransaction(pool,async client=>{
+        const policy=await quotePolicy.lockQuotePolicy(client,businessId);
+        const current=await loadChatQuote('business',quoted.id,client,true);
+        if(!chatQuoteMatchesPayment(current,{quoteKind:'business',quoteId:quoted.id,conversationId:normalized.conversationId,guestSessionId:normalized.guestSessionId,businessId,helperId})) throw new AppError('Quote changed before request',409,'quote_thread_mismatch');
+        await quotePolicy.assertQuoteAcceptanceAllowed(client,current,{policy});
+      },'business_chat_payment_request_policy');
+      const total=Number(quoted.total_cents),paid=Number(quoted.amount_paid_cents??0);
+      availableQuoteAmount=Number.isSafeInteger(total)&&Number.isSafeInteger(paid)&&paid>=0 ? total-paid : -1;
     }
 
     // Idempotent replay for provider request. The message is repaired below if
@@ -956,6 +941,8 @@ exports.requestPayment = async (req, res, next) => {
     }
 
     if (!payReq) {
+      if (availableQuoteAmount!==null && normalized.amountCents>availableQuoteAmount)
+        return bad(res,409,'Quote payment exceeds verified balance','quote_amount_mismatch');
       const { rows } = await pool.query(
         `INSERT INTO chat_payment_requests (
            conversation_id, guest_session_id, business_id, helper_id,
@@ -1009,6 +996,11 @@ exports.requestPayment = async (req, res, next) => {
       }
     }
     if (!payReq) throw new Error('Failed to create chat payment request');
+    if (!chatPaymentPayeeMatches(payReq,{business_id:businessId,helper_id:helperId}) ||
+      !sameChatId(payReq.conversation_id,normalized.conversationId) || !sameChatId(payReq.guest_session_id,normalized.guestSessionId) ||
+      !sameChatQuote(payReq.quote_kind??null,payReq.quote_id??null,normalized.quoteKind,normalized.quoteId))
+      return bad(res,409,'Payment request belongs to a different context','payee_mismatch');
+
 
     const marker = buildPaymentRequestMarker({
       id: payReq.id,
@@ -1077,6 +1069,7 @@ exports.requestPayment = async (req, res, next) => {
       replayed,
     });
   } catch (err) {
+    if(err instanceof AppError&&err.status<500)return bad(res,err.status,err.message,err.code);
     next(err);
   }
 };
@@ -1204,13 +1197,17 @@ exports.refundChatCreditPayment = async (req, res, next) => {
     const userId = req.user?.id;
     if (!userId) return bad(res, 401, 'Authentication required', 'auth_required');
 
-    const paymentRequestIdParam = req.params.id || null;
+    const paymentRequestIdParam = req.params.id === 'by-pop' ? null : req.params.id || null;
     const normalized = normalizeCreditRefundPayload({
       ...(req.body || {}),
       paymentRequestId: (req.body || {}).paymentRequestId || (req.body || {}).payment_request_id || paymentRequestIdParam,
     });
     if (normalized.error) return bad(res, 400, normalized.error, normalized.code);
 
+    if ((paymentRequestIdParam && String(paymentRequestIdParam) !== normalized.paymentRequestId)
+        || (req.params.id === 'by-pop' && !normalized.popId)) {
+      return bad(res, 409, 'Payment request does not match the refund target', 'credit_txn_mismatch');
+    }
     let paymentRequest = null;
     if (normalized.paymentRequestId) {
       paymentRequest = await loadPaymentRequest(normalized.paymentRequestId);
@@ -1259,43 +1256,41 @@ exports.refundChatCreditPayment = async (req, res, next) => {
     if (!conv) return bad(res, 403, 'Not a conversation participant', 'forbidden');
 
     const isProvider =
-      isProviderOnConversation(userId, conv) ||
-      (conv.business_id && (await assertBusinessAccess(userId, conv.business_id)));
+      conv.business_id != null
+      ? await canAccessBusinessThread(userId, conv.business_id, { assignedHelperId: conv.helper_id, action: 'reply', fresh: true })
+      : isProviderOnConversation(userId, conv);
     if (!isProvider) {
       return bad(res, 403, 'Only the provider can refund chat credit payments', 'provider_only');
     }
 
-    // Bind the refund to this payment's own purchase transaction. A
-    // body-supplied creditTxnId must equal the pop/payment-request's recorded
-    // transaction; a colluding provider could otherwise refund another
-    // customer's purchase through this conversation.
-    const boundPurchaseTxnId =
-      pop?.credit_txn_id ||
-      pop?.transaction_id ||
-      paymentRequest?.credit_txn_id ||
-      null;
-    if (normalized.creditTxnId && boundPurchaseTxnId && String(normalized.creditTxnId) !== String(boundPurchaseTxnId)) {
-      return bad(res, 409, 'The supplied credit transaction does not belong to this payment', 'credit_txn_mismatch');
+    // transaction_id is free text on uploaded receipts. Only the Credit
+    // posting path populates credit_txn_id. Never derive a purchase from
+    // the request, the receipt text or a conversation-wide reference.
+    const purchaseTxnId = pop?.credit_txn_id;
+    if (!normalized.paymentRequestId && pop?.payment_request_id) {
+      paymentRequest = await loadPaymentRequest(pop.payment_request_id);
     }
-    let purchaseTxnId = boundPurchaseTxnId || normalized.creditTxnId || null;
-    if (purchaseTxnId && !boundPurchaseTxnId) {
-      // No pop or payment request binds this transaction to the payment, so
-      // verify it is a chat payment for this conversation before refunding.
-      const { rows: txnRows } = await pool.query(
-        `SELECT id, reference_type, reference_id, metadata
-           FROM oxsteed_credit_transactions
-          WHERE id = $1`,
-        [purchaseTxnId]
-      );
-      const txn = txnRows[0];
-      const txnConversationId = txn?.metadata?.conversationId || txn?.metadata?.conversation_id || null;
-      if (!txn || txn.reference_type !== 'chat_payment'
-        || (String(txn.reference_id) !== String(conversationId) && String(txnConversationId) !== String(conversationId))) {
-        return bad(res, 409, 'The supplied credit transaction does not belong to this conversation', 'credit_txn_mismatch');
-      }
-    }
-    if (!purchaseTxnId) {
-      return bad(res, 409, 'No OxSteed Credit transaction found for this payment', 'no_credit_txn');
+    const same = (a, b) => String(a ?? '') === String(b ?? '');
+    const matchesPayment = (proof, request) => {
+      if (!proof?.credit_txn_id || !same(proof.credit_txn_id, purchaseTxnId)
+          || proof.payment_method !== CREDIT_PAY_METHOD || !same(proof.conversation_id, conversationId)
+          || proof.guest_session_id!=null || !chatPaymentPayeeMatches(proof,conv)
+          || !validChatQuoteTuple(proof.quote_kind??null,proof.quote_id??null)
+          || !['confirmed', 'partially_refunded', 'refunded'].includes(proof.status)
+          || !same(proof.payment_request_id, request?.id)) return false;
+      if (!request) return !normalized.paymentRequestId;
+      return same(request.conversation_id, conversationId) && request.guest_session_id==null
+        && chatPaymentPayeeMatches(request,conv)
+        && sameChatQuote(request.quote_kind??null,request.quote_id??null,proof.quote_kind??null,proof.quote_id??null)
+        && same(request.paid_pop_id, proof.id)
+        && same(request.credit_txn_id, purchaseTxnId) && ['paid', 'refunded'].includes(request.status)
+        && Number(request.amount_cents) === Number(proof.amount_cents)
+        && same(request.currency, proof.currency)
+        && Number(request.refunded_amount_cents || 0) === Number(proof.refunded_amount_cents || 0);
+    };
+    if (!matchesPayment(pop, paymentRequest)
+        || (normalized.creditTxnId && !same(normalized.creditTxnId, purchaseTxnId))) {
+      return bad(res, 409, 'Refund requires a matching chat Credit payment', 'credit_txn_mismatch');
     }
 
     // Fix12 B key planting: journal and stored keys are scoped by
@@ -1337,7 +1332,7 @@ exports.refundChatCreditPayment = async (req, res, next) => {
 
     const maxRefundable = Number(pop?.amount_cents || paymentRequest?.amount_cents || 0);
     const alreadyRefunded = Number(pop?.refunded_amount_cents || paymentRequest?.refunded_amount_cents || 0);
-    const remaining = Math.max(0, maxRefundable - alreadyRefunded);
+    const remaining = pop.status === 'refunded' ? 0 : Math.max(0, maxRefundable - alreadyRefunded);
     if (remaining <= 0) {
       return bad(res, 409, 'Payment is already fully refunded', 'already_refunded');
     }
@@ -1372,48 +1367,49 @@ exports.refundChatCreditPayment = async (req, res, next) => {
           );
         }
 
-        let refundTxn;
-        try {
-          refundTxn = await creditService.refundCreditInTransaction(client, {
-            purchaseTransactionId: purchaseTxnId,
-            amountCents: refundAmount,
-            idempotencyKey: scopedKey,
-            actorUserId: userId,
-            actorType: 'provider',
-            reason: normalized.reason,
-            correlationId,
-            requestIp: requestIp(req),
-            metadata: {
-              conversationId,
-              paymentRequestId: paymentRequest?.id || null,
-              popId: pop?.id || null,
-              channel: 'live_messenger',
-            },
-          });
-        } catch (e) {
-          // Fallback: by reference when purchase id lookup fails
-          if (paymentRequest?.id || conversationId) {
-            refundTxn = await creditService.refundCreditForReferenceInTransaction(client, {
-              referenceType: 'chat_payment',
-              referenceId: String(paymentRequest?.id || conversationId),
-              amountCents: refundAmount,
-              idempotencyKey: scopedKey,
-              actorUserId: userId,
-              actorType: 'provider',
-              reason: normalized.reason,
-              correlationId,
-              requestIp: requestIp(req),
-              metadata: {
-                conversationId,
-                paymentRequestId: paymentRequest?.id || null,
-                popId: pop?.id || null,
-                channel: 'live_messenger',
-              },
-            });
-          } else {
-            throw e;
-          }
+        // Different retry keys can target the same partial balance.
+        // Serialize on the actual rows and reject a changed snapshot.
+        const lockedRequest = paymentRequest ? (await client.query(
+          'SELECT * FROM chat_payment_requests WHERE id = $1 FOR UPDATE', [paymentRequest.id],
+        )).rows[0] : null;
+        const { rows: [lockedPop] } = await client.query(
+          'SELECT * FROM chat_proof_of_payments WHERE id = $1 FOR UPDATE', [pop.id],
+        );
+        if (!matchesPayment(lockedPop, lockedRequest) || lockedPop.status !== pop.status
+            || !same(lockedPop.payment_request_id, pop.payment_request_id)
+            || !sameChatQuote(lockedPop.quote_kind??null,lockedPop.quote_id??null,pop.quote_kind??null,pop.quote_id??null)
+            || Number(lockedPop.amount_cents) !== maxRefundable || lockedPop.currency !== pop.currency
+            || Number(lockedPop.refunded_amount_cents || 0) !== alreadyRefunded) {
+          throw new AppError('Payment changed before refund', 409, 'credit_refund_changed');
         }
+        const lockedConv = await assertConversationParticipant(userId, conversationId,
+          { writable: true, client, lock: true });
+        if (!lockedConv || !chatPaymentPayeeMatches(lockedConv,conv) || !sameChatId(lockedConv.customer_id,conv.customer_id)) {
+          throw new AppError('Conversation changed before refund',409,'credit_refund_changed');
+        }
+        if (lockedConv.business_id != null && !await canAccessBusinessThread(userId, lockedConv.business_id,
+          { assignedHelperId: lockedConv.helper_id, action:'reply', fresh:true, client })) {
+          throw new AppError('Provider access changed before refund',403,'provider_only');
+        }
+        const refundQuoteContext={quoteKind:lockedPop.quote_kind??null,quoteId:lockedPop.quote_id??null,
+          conversationId,guestSessionId:null,businessId:conv.business_id??null,helperId:conv.helper_id??null,currency:lockedPop.currency,amountCents:refundAmount,refund:true};
+        await requireExactPaymentQuote(client,refundQuoteContext);
+        const refundTxn = await creditService.refundCreditInTransaction(client, {
+          purchaseTransactionId: purchaseTxnId,
+          amountCents: refundAmount,
+          idempotencyKey: scopedKey,
+          actorUserId: userId,
+          actorType: 'provider',
+          reason: normalized.reason,
+          correlationId,
+          requestIp: requestIp(req),
+          metadata: {
+            conversationId,
+            paymentRequestId: paymentRequest?.id || null,
+            popId: pop?.id || null,
+            channel: 'live_messenger',
+          },
+        });
 
         const refundTxnId =
           refundTxn?.transaction?.id != null
@@ -1421,6 +1417,8 @@ exports.refundChatCreditPayment = async (req, res, next) => {
             : refundTxn?.id != null
               ? String(refundTxn.id)
               : null;
+
+        if (!refundTxnId) throw new AppError('Missing refund transaction', 409, 'credit_refund_unconfirmed');
 
         // A journal replay with no refund row (checked above under
         // the lock) or a legacy leg that landed while the scoped
@@ -1453,7 +1451,8 @@ exports.refundChatCreditPayment = async (req, res, next) => {
               RETURNING *`,
             [pop.id, popStatus, newRefundedTotal, refundTxnId, normalized.reason],
           );
-          updatedPop = rows[0] || pop;
+          if (!rows[0]) throw new AppError('Missing payment proof', 409, 'credit_refund_changed');
+          updatedPop = rows[0];
         }
 
         let updatedPayReq = paymentRequest;
@@ -1469,22 +1468,15 @@ exports.refundChatCreditPayment = async (req, res, next) => {
               RETURNING *`,
             [paymentRequest.id, fullyRefunded, newRefundedTotal, refundTxnId],
           );
-          updatedPayReq = rows[0] || paymentRequest;
+          if (!rows[0]) throw new AppError('Missing payment request', 409, 'credit_refund_changed');
+          updatedPayReq = rows[0];
         }
 
         // P2-10-F08: roll the quote's paid metadata back by the refunded
         // amount so a refunded quote does not keep payment_status='paid'.
         // Idempotent replays return before this point, so a replay never
         // decrements twice.
-        const refundQuoteKind = updatedPop?.quote_kind || updatedPayReq?.quote_kind || null;
-        const refundQuoteId = updatedPop?.quote_id || updatedPayReq?.quote_id || null;
-        if (refundQuoteKind && refundQuoteId) {
-          await decrementQuotePaymentMetadata(client, {
-            quoteKind: refundQuoteKind,
-            quoteId: refundQuoteId,
-            amountCents: refundAmount,
-          });
-        }
+        await updateQuotePaymentMetadata(client,refundQuoteContext,refundAmount,refundTxnId,true);
 
         const { rows: refundRows } = await client.query(
           `INSERT INTO chat_credit_refunds (

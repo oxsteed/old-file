@@ -1,3 +1,4 @@
+const { businessFileFolder, normalizeBusinessFiles, businessFileUrl, sameBusinessFiles } = require('../services/businessMessageFiles');
 const { messageScopeClause } = require('../middleware/requireBusinessMessageAccess');
 // Business messaging controller
 // Handles team and customer messaging conversations per business
@@ -10,6 +11,9 @@ const { canAccessBusinessTeam } = require('../utils/businessOwnership');
 const { getClientRequestId } = require('../utils/idempotency');
 const { withTransaction } = require('../utils/transaction');
 const socketService = require('../services/socketService');
+const { messageRecipientsSql } = require('../services/businessMemberScope');
+const { prepareConversationSend, insertConversationMessage } = require('../services/conversationSendPolicy');
+const { enqueueMessageNotifications } = require('../services/messageNotificationService');
 const { sendNotification } = require('../services/notificationService');
 const { uploadFile, getSignedDownloadUrl, deleteFile } = require('../utils/storage');
 const { ensureLegacyConversationLink } = require('../services/businessConversationSync');
@@ -26,31 +30,21 @@ function isUuid(value) {
     && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 }
 
-function scheduleBusinessMessageNotifications({ businessId, conversationId, message, senderId, body }) {
+function scheduleBusinessMessageNotifications({ businessId, conversationId, message, senderId, customerId }) {
   setImmediate(async () => {
     try {
       const { rows: recipientRows } = await pool.query(
-        `SELECT user_id AS member_id
-           FROM businesses
-          WHERE id = $1
-         UNION
-         SELECT member_id
-           FROM business_members
-          WHERE business_id = $1 AND status = 'active'
-         UNION
-         SELECT customer_id AS member_id
-           FROM business_conversations
-          WHERE id = $2 AND customer_id IS NOT NULL`,
+        messageRecipientsSql(true),
         [businessId, conversationId]
       );
       const recipients = recipientRows
         .map((row) => row.member_id)
-        .filter((recipientId) => String(recipientId) !== String(senderId));
+        .filter(id => id && String(id) !== String(senderId) && String(id) !== String(customerId));
       await Promise.allSettled(recipients.map((recipientId) => sendNotification({
         userId: recipientId,
         type: 'new_message',
-        title: `New message from ${message.sender_name || 'your OxSteed business'}`,
-        body: body || 'You received a new message.',
+        title: 'New business message',
+        body: 'You received a new message.',
         data: {
           businessId: String(businessId),
           conversationId: String(conversationId),
@@ -139,7 +133,7 @@ async function getConversations(req, res, next) {
     `;
     const params = [...filterParams];
 
-    query += ` ORDER BY bc.last_message_at DESC NULLS LAST, bc.created_at DESC
+    query += ` ORDER BY bc.last_message_at DESC NULLS LAST, bc.created_at DESC, bc.id DESC
                LIMIT $${params.length + 1} OFFSET $${params.length + 2}`;
     params.push(safeLimit, safeOffset);
 
@@ -203,12 +197,13 @@ async function getConversation(req, res, next) {
     const requestedLimit = Number.parseInt(limit,10), requestedOffset = Number.parseInt(offset,10);
     const safeLimit = Number.isFinite(requestedLimit) ? Math.min(Math.max(requestedLimit,1),100) : 50;
     const safeOffset = Number.isFinite(requestedOffset) ? Math.max(requestedOffset,0) : 0;
+    const markRead = !['false', '0'].includes(String(req.query.markRead ?? req.query.mark_read ?? 'true'));
     const messageParams = [conversationId,safeLimit,safeOffset,req.user.id,businessId];
     const messageScope = messageScopeClause(req,messageParams);
     const messages = await pool.query(
       `WITH allowed_conversation AS (
-         SELECT id FROM business_conversations WHERE id = $1 AND business_id = $5${messageScope}
-       ), latest_message AS (
+         SELECT id FROM business_conversations WHERE id = $1 AND business_id = $5${messageScope} AND $4::uuid IS NOT NULL
+       )${markRead ? `, latest_message AS (
          SELECT m.id, m.created_at
          FROM business_messages m JOIN allowed_conversation c ON c.id = m.conversation_id
          WHERE m.conversation_id = $1 AND m.deleted_at IS NULL
@@ -221,7 +216,9 @@ async function getConversation(req, res, next) {
          ON CONFLICT (conversation_id, user_id) DO UPDATE
            SET last_read_message_id = EXCLUDED.last_read_message_id,
                last_read_at = EXCLUDED.last_read_at
-       )
+           WHERE business_conversation_participants.last_read_at IS NULL
+              OR business_conversation_participants.last_read_at <= EXCLUDED.last_read_at
+       )` : ''}
        SELECT
          bm.id, bm.sender_id, bm.sender_type, bm.content, bm.message_type, bm.created_at,
          COALESCE(NULLIF(bm.sender_name, ''), ${senderNameSql('u')}) AS sender_name,
@@ -246,14 +243,10 @@ async function getConversation(req, res, next) {
       messageParams
     );
 
+    const folder = businessFileFolder(businessId, conversationId, convCheck.rows[0]);
     const hydratedMessages = await Promise.all(messages.rows.map(async (message) => {
       const attachments = await Promise.all((Array.isArray(message.attachments) ? message.attachments : []).map(async (attachment) => {
-        const storedUrl = String(attachment.file_url || '');
-        if (!storedUrl.startsWith('private://')) return attachment;
-        return {
-          ...attachment,
-          file_url: await getSignedDownloadUrl(storedUrl.slice('private://'.length), 3600),
-        };
+        return { ...attachment, file_url: await businessFileUrl(attachment.file_url, folder) };
       }));
       return { ...message, attachments };
     }));
@@ -273,17 +266,25 @@ async function getConversation(req, res, next) {
       assignedName = assigned.rows[0]?.assigned_name || null;
     }
     let orderRail = null;
-    if (conversation.conversation_type === 'customer' && conversation.customer_id) {
+    const canViewOrders = req.businessRole === 'owner'
+      || ['orders.view', 'orders.manage', 'kitchen.view', 'kitchen.update'].some(code => req.permissions?.has(code));
+    if (canViewOrders && conversation.conversation_type === 'customer' && conversation.customer_id) {
       // Store boundary: a location-assigned member only sees rail orders
       // at their assigned locations (mirrors needsAttention countFoodOrders);
       // the owner and members with no location assignment keep all stores.
+      const orderParams = [businessId, conversation.customer_id, ACTIVE_ORDER_STATUSES, req.user.id, conversationId];
+      const orderScope = messageScopeClause(req, orderParams, 'bc');
       const activeOrders = await pool.query(
         `SELECT fo.id, fo.status, fo.fulfillment_type, fo.payment_status,
                 fo.total_cents, fo.currency_code, fo.queue_number,
-                fo.promised_at, fo.pickup_code, fo.pickup_code_verified_at
+                fo.promised_at, NULLIF(fo.pickup_code::text, '') IS NOT NULL AS has_pickup_code,
+                fo.pickup_code_verified_at
            FROM food_orders fo
           WHERE fo.business_id = $1 AND fo.customer_id = $2
             AND fo.status = ANY($3::text[])
+            AND EXISTS (SELECT 1 FROM business_conversations bc
+                         WHERE bc.id = $5 AND bc.business_id = fo.business_id
+                           AND bc.customer_id = fo.customer_id${orderScope})
             AND (
               EXISTS (SELECT 1 FROM businesses b
                        WHERE b.id = fo.business_id AND b.user_id = $4)
@@ -306,7 +307,7 @@ async function getConversation(req, res, next) {
             )
           ORDER BY fo.created_at DESC, fo.id DESC
           LIMIT 2`,
-        [businessId, conversation.customer_id, ACTIVE_ORDER_STATUSES, req.user.id]
+        orderParams
       );
       let itemRows = [];
       if (activeOrders.rows.length === 1) {
@@ -323,12 +324,14 @@ async function getConversation(req, res, next) {
       orderRail = resolveBusinessOrderRail(activeOrders.rows, itemRows);
     }
 
+    const canDeliver = conversation.conversation_type !== 'customer'
+      || Boolean(conversation.customer_id && conversation.legacy_conversation_id);
     res.json({
       ...conversation,
       assigned_name: assignedName,
       order_rail: orderRail,
       messages: hydratedMessages.reverse(),
-      ...(req.messageAccess ? { permissions: req.messageAccess } : {}),
+      ...(req.messageAccess ? { permissions: { ...req.messageAccess, canReply: req.messageAccess.canReply && canDeliver } } : {}),
     });
   } catch (error) {
     if (error instanceof AppError) return next(error);
@@ -341,46 +344,17 @@ async function sendMessage(req, res, next) {
   try {
     const { businessId, conversationId } = req.params;
     const { content, message_type = 'text', attachments = [] } = req.body;
-    const normalizedContent = typeof content === 'string' ? content.trim() : '';
-    const normalizedAttachments = Array.isArray(attachments)
-      ? attachments.flatMap((attachment) => {
-        if (!attachment || typeof attachment !== 'object') return [];
-        const fileUrl = typeof attachment.file_url === 'string'
-          ? attachment.file_url.trim()
-          : typeof attachment.url === 'string'
-            ? attachment.url.trim()
-            : '';
-        const fileName = typeof attachment.file_name === 'string'
-          ? attachment.file_name.trim()
-          : typeof attachment.filename === 'string'
-            ? attachment.filename.trim()
-            : typeof attachment.name === 'string'
-              ? attachment.name.trim()
-              : '';
-        if (!fileUrl || !fileName) return [];
-        return [{
-          file_url: fileUrl,
-          file_name: fileName.slice(0, 255),
-          file_size_bytes: Number.isFinite(Number(attachment.file_size_bytes || attachment.size))
-            ? Number(attachment.file_size_bytes || attachment.size)
-            : null,
-          file_type: typeof attachment.file_type === 'string'
-            ? attachment.file_type.slice(0, 100)
-            : typeof attachment.type === 'string'
-              ? attachment.type.slice(0, 100)
-              : typeof attachment.mimeType === 'string'
-                ? attachment.mimeType.slice(0, 100)
-                : null,
-        }];
-      }).slice(0, 10)
-      : [];
+    let normalizedContent = typeof content === 'string' ? content.trim() : '';
+    if (!Array.isArray(attachments) || attachments.length > 10) {
+      throw new AppError('Invalid attachments', 400, 'validation_failed');
+    }
     const clientMessageId = req.get('Idempotency-Key')
       || req.body.clientMessageId
       || req.body.client_message_id
       || null;
     await assertBusinessAccess(req, businessId);
 
-    if (!normalizedContent && normalizedAttachments.length === 0) {
+    if (!normalizedContent && attachments.length === 0) {
       return next(new AppError('Message content or attachment is required', 400, 'validation_failed'));
     }
     if (normalizedContent.length > 4000) {
@@ -390,7 +364,7 @@ async function sendMessage(req, res, next) {
       return next(new AppError('Invalid client message id', 400, 'validation_failed'));
     }
 
-    const { message, replayed } = await withTransaction(pool, async (client) => {
+    const { message, replayed, delivery } = await withTransaction(pool, async (client) => {
       const conversationParams = [conversationId, businessId];
       const conversationScope = messageScopeClause(req, conversationParams);
       const convCheck = await client.query(
@@ -400,6 +374,34 @@ async function sendMessage(req, res, next) {
       if (!convCheck.rows.length) throw new AppError('Conversation not found',404,'not_found');
       if (convCheck.rows[0].status === 'archived') throw new AppError('Conversation is archived',409,'conversation_archived');
 
+      const thread = convCheck.rows[0];
+      if (thread.status === 'spam' || message_type !== 'text') {
+        throw new AppError('Message cannot be sent', 409, 'message_not_allowed');
+      }
+      const linkedId = thread.legacy_conversation_id;
+      let linked = null;
+      if (thread.conversation_type === 'customer') {
+        // The workspace grant covers the locked assignment. Never accept a
+        // client-provided destination or guess a thread by customer alone.
+        if (!linkedId || !thread.customer_id || String(thread.customer_id) === String(req.user.id)) {
+          throw new AppError('Customer conversation unavailable', 409, 'customer_thread_unavailable');
+        }
+        const result = await client.query(
+          `SELECT c.*, b.business_name FROM conversations c
+           JOIN businesses b ON b.id = c.business_id AND b.is_active = TRUE
+           WHERE c.id = $1 AND c.business_id = $2 AND c.customer_id = $3
+           FOR UPDATE OF c`,
+          [linkedId, businessId, thread.customer_id]
+        );
+        linked = result.rows[0];
+        if (!linked) throw new AppError('Customer conversation unavailable', 409, 'customer_thread_unavailable');
+        ({ content: normalizedContent } = await prepareConversationSend(client, {
+          conv: linked, conversationId: linkedId, userId: req.user.id, rawContent: normalizedContent,
+        }));
+      }
+
+      const folder = businessFileFolder(businessId, conversationId, thread);
+      const normalizedAttachments = normalizeBusinessFiles(attachments, folder);
       const msgResult = await client.query(
         `INSERT INTO business_messages
            (conversation_id, sender_id, sender_name, sender_type, content, message_type, client_message_id)
@@ -416,14 +418,20 @@ async function sendMessage(req, res, next) {
 
       if (!msgResult.rows.length) {
         const replay = await client.query(
-          `SELECT * FROM business_messages
-           WHERE conversation_id = $1 AND client_message_id = $2`,
+          `SELECT bm.*, ARRAY(SELECT json_build_array(a.file_url, a.file_name, a.file_size_bytes, a.file_type)
+                              FROM business_message_attachments a WHERE a.message_id = bm.id) AS saved_files
+           FROM business_messages bm
+           WHERE bm.conversation_id = $1 AND bm.client_message_id = $2`,
           [conversationId, clientMessageId]
         );
-        if (!replay.rows.length) {
-          throw new AppError('Failed to send message', 500);
+        const previous = replay.rows[0];
+        if (!previous || (linked && !previous.legacy_message_id) || previous.deleted_at || String(previous.sender_id) !== String(req.user.id)
+            || !sameBusinessFiles(previous.saved_files || [], normalizedAttachments)
+            || previous.content !== normalizedContent || previous.message_type !== message_type) {
+          throw new AppError('Message retry does not match', 409, 'message_retry_mismatch');
         }
-        return { message: replay.rows[0], replayed: true };
+        const { saved_files, ...message } = previous;
+        return { message, replayed: true };
       }
 
       await client.query(
@@ -447,10 +455,44 @@ async function sendMessage(req, res, next) {
         );
       }
 
-      return { message: msgResult.rows[0], replayed: false };
+      const saved = msgResult.rows[0];
+      if (!linked) return { message: saved, replayed: false };
+      const customerAttachments = normalizedAttachments.map(file => ({
+        key: file.file_url.slice('private://'.length), filename: file.file_name,
+        type: file.file_type, size: file.file_size_bytes, url: null,
+      }));
+      const inserted = await insertConversationMessage(client, {
+        conversationId: linkedId, userId: req.user.id, content: normalizedContent,
+        attachments: customerAttachments, clientMessageId,
+      });
+      const primary = inserted.rows[0];
+      // A conflict here did not match the locked workspace row. Do not
+      // adopt an existing primary message, even for the same sender.
+      if (!primary) throw new AppError('Message retry does not match', 409, 'message_retry_mismatch');
+      await client.query('UPDATE business_messages SET legacy_message_id = $1 WHERE id = $2', [primary.id, saved.id]);
+      await client.query('UPDATE conversations SET last_message_at = NOW(), updated_at = NOW() WHERE id = $1', [linkedId]);
+      const senderName = linked.business_name || 'OxSteed';
+      await enqueueMessageNotifications({
+        dbClient: client, messageId: primary.id, conversationId: linkedId, recipientIds: [linked.customer_id],
+        senderId: req.user.id, senderName, body: normalizedContent, actionUrl: `/messages/${linkedId}`,
+      });
+      return {
+        message: { ...saved, legacy_message_id: primary.id }, replayed: false,
+        delivery: { customerId: linked.customer_id, conversationId: linkedId, message: { ...primary, sender_name: senderName } },
+      };
     }, 'send_business_message');
 
     if (!replayed) {
+      if (delivery) {
+        // Re-sign only after commit. A temporary storage failure must
+        // not turn a committed send into an apparent failed delivery.
+        const files = await Promise.all((delivery.message.attachments || []).map(async file => ({
+          ...file, url: await getSignedDownloadUrl(file.key, 3600).catch(() => null),
+        })));
+        const payload = { conversationId: delivery.conversationId, message: { ...delivery.message, attachments: files } };
+        socketService.broadcastToConversation(delivery.conversationId, 'message:new', payload);
+        socketService.broadcastToUser(delivery.customerId, 'message:new', payload);
+      }
       socketService.broadcastToBusinessInbox(businessId, 'business_inbox:message', {
         business_id: businessId,
         conversation_id: conversationId,
@@ -464,7 +506,7 @@ async function sendMessage(req, res, next) {
         conversationId,
         message,
         senderId: req.user.id,
-        body: normalizedContent,
+        customerId: delivery?.customerId,
       });
     }
 
@@ -489,7 +531,8 @@ async function uploadAttachment(req, res, next) {
     const params = [conversationId, businessId];
     const scope = messageScopeClause(req, params);
     const conversation = await pool.query(
-      `SELECT id FROM business_conversations WHERE id = $1 AND business_id = $2${scope}`,
+      `SELECT id, conversation_type, legacy_conversation_id FROM business_conversations
+       WHERE id = $1 AND business_id = $2${scope}`,
       params,
     );
     if (!conversation.rows.length) {
@@ -497,7 +540,8 @@ async function uploadAttachment(req, res, next) {
     }
 
     const { buffer, originalname, mimetype, size } = req.file;
-    uploadedKey = await uploadFile(buffer, 'business-message-attachments', originalname, mimetype);
+    const folder = businessFileFolder(businessId, conversationId, conversation.rows[0]);
+    uploadedKey = await uploadFile(buffer, folder, originalname, mimetype);
     if (!uploadedKey) return next(new AppError('File storage unavailable', 503, 'storage_unavailable'));
     const url = await getSignedDownloadUrl(uploadedKey, 900);
     if (!url) throw new AppError('File storage unavailable', 503, 'storage_unavailable');
@@ -546,7 +590,8 @@ async function listConversationAttachments(req, res, next) {
     const params = [conversationId, businessId];
     const scope = messageScopeClause(req, params);
     const conversation = await pool.query(
-      `SELECT id FROM business_conversations WHERE id = $1 AND business_id = $2${scope}`,
+      `SELECT id, conversation_type, legacy_conversation_id FROM business_conversations
+       WHERE id = $1 AND business_id = $2${scope}`,
       params,
     );
     if (!conversation.rows.length) {
@@ -571,11 +616,9 @@ async function listConversationAttachments(req, res, next) {
     const attachmentsTruncated = scannedRows.length > ATTACHMENT_LIST_LIMIT;
     const rows = attachmentsTruncated ? scannedRows.slice(0, ATTACHMENT_LIST_LIMIT) : scannedRows;
 
+    const folder = businessFileFolder(businessId, conversationId, conversation.rows[0]);
     let attachments = await Promise.all(rows.map(async (row) => {
-      let url = row.file_url;
-      if (typeof url === 'string' && url.startsWith('private://')) {
-        url = await getSignedDownloadUrl(url.slice('private://'.length), 3600);
-      }
+      const url = await businessFileUrl(row.file_url, folder);
       return {
         messageId: row.message_id,
         senderId: row.sender_id,
@@ -709,8 +752,8 @@ async function archiveConversation(req, res, next) {
         await client.query(
           `UPDATE conversations
               SET status = 'archived', archived_at = NOW(), archived_by = $2, updated_at = NOW()
-            WHERE id = $1 AND status <> 'blocked'`,
-          [legacyConversationId, req.user.id],
+            WHERE id = $1 AND status <> 'blocked' AND business_id = $3 AND customer_id = $4`,
+          [legacyConversationId, req.user.id, businessId, archived.rows[0].customer_id],
         );
       }
       return archived.rows[0];
@@ -755,8 +798,9 @@ async function restoreConversation(req, res, next) {
         await client.query(
           `UPDATE conversations
               SET status = 'active', archived_at = NULL, archived_by = NULL, updated_at = NOW()
-            WHERE id = $1 AND (archived_at IS NOT NULL OR status = 'archived')`,
-          [legacyConversationId],
+            WHERE id = $1 AND status <> 'blocked' AND (archived_at IS NOT NULL OR status = 'archived')
+              AND business_id = $2 AND customer_id = $3`,
+          [legacyConversationId, businessId, restored.rows[0].customer_id],
         );
       }
       return restored.rows[0];

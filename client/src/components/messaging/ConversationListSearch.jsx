@@ -1,3 +1,4 @@
+import { isImeComposing } from '../../utils/keyboardInput.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Bookmark, BookmarkPlus, Search, SlidersHorizontal, X } from 'lucide-react';
@@ -92,8 +93,8 @@ export default function ConversationListSearch({ onSearchStateChange, onJumpToMe
       const messageParams = buildGlobalSearchParams({ ...state, limit: 10 });
       try {
         const [convRes, msgRes] = await Promise.all([
-          api.get('/messages/search/conversations', { params }),
-          api.get('/messages/search', { params: messageParams }),
+          api.post('/messages/search/conversations', params),
+          api.post('/messages/search', messageParams),
         ]);
         if (requestIdRef.current !== requestId) return;
         const conversations = convRes.data?.conversations || [];
@@ -328,7 +329,7 @@ export default function ConversationListSearch({ onSearchStateChange, onJumpToMe
               value={saveName}
               maxLength={120}
               onChange={(event) => setSaveName(event.target.value)}
-              onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); saveSearch(); } }}
+              onKeyDown={(event) => { if (!isImeComposing(event) && event.key === 'Enter') { event.preventDefault(); saveSearch(); } }}
               placeholder={t('msgSearch.saveNamePlaceholder')}
               aria-label={t('msgSearch.saveNamePlaceholder')}
             />

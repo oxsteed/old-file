@@ -104,6 +104,20 @@ export default function PublicProfileMessenger({
     setGuestContactSaved(true);
   }, [helperId, businessId]);
 
+  // Own the expiry at the dock level as well as the live socket. Closing
+  // the dock disconnects the socket; expiry must still reopen the gate.
+  useEffect(() => {
+    if (!isGuest || !guestVerified) return undefined;
+    const current = readGuestVerifiedSession(helperId, businessId);
+    if (!current) {
+      handleGuestSessionExpired();
+      return undefined;
+    }
+    if (!current.expiresAt) return undefined;
+    const timer = window.setTimeout(handleGuestSessionExpired, Math.max(0, current.expiresAt - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [isGuest, guestVerified, helperId, businessId, handleGuestSessionExpired]);
+
   const { isAvailable: capabilityAvailable } = useCapabilities();
   const aiIsAvailable = capabilityAvailable('aiSupport') && resolveAiAvailable({ aiAvailable, session });
   const statusLine = resolveStatusLine({
@@ -130,7 +144,7 @@ export default function PublicProfileMessenger({
   );
 
   const showGate = open && (phase === 'guest_gate' || phase === 'guest_otp');
-  const showThread = hasOpened && !showGate;
+  const showThread = hasOpened && !showGate && (!isGuest || guestVerified || !allowGuestContact);
 
   return (
     <>
@@ -168,6 +182,7 @@ export default function PublicProfileMessenger({
       >
         {showGate ? (
           <MessengerGuestGate
+            key={JSON.stringify([helperId, businessId])}
             displayName={helperName}
             helperId={helperId}
             businessId={businessId}
@@ -180,7 +195,7 @@ export default function PublicProfileMessenger({
         ) : null}
         {showThread ? (
           <ChatPanel
-            key={isGuest ? `guest-${guestVerified ? 'verified' : guestContactSaved ? 'otp' : 'pending'}` : 'auth'}
+            key={JSON.stringify([helperId, businessId, isGuest ? `guest-${guestVerified ? 'verified' : guestContactSaved ? 'otp' : 'pending'}` : 'auth'])}
             session={session}
             helperName={helperName}
             helperId={helperId}

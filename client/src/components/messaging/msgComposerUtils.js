@@ -165,8 +165,9 @@ export function formatVoiceDuration(totalSeconds) {
 }
 
 /** File name for a recorded voice note (see D-1475). */
-export function voiceNoteFileName() {
-  return `voice-note-${Date.now()}.webm`;
+export function voiceNoteFileName(extension = 'webm') {
+  const safe = ['webm', 'ogg', 'mp4'].includes(extension) ? extension : 'webm';
+  return `voice-note-${Date.now()}.${safe}`;
 }
 
 // ── Location sharing (msg 25) ───────────────────────────────────────

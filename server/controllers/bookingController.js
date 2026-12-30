@@ -1,3 +1,4 @@
+const { canLinkBookingThread } = require('../services/bookingThreadScope');
 const { userContactRead: contactRead } = require('../security/userContactRead');
 const pool = require('../db');
 const crypto = require('crypto');
@@ -292,7 +293,7 @@ function getBookingClientRequestId(req) {
 }
 
 function bookingReplayConflicts(existing, expected) {
-  const dateOf = (value) => (value ? String(value).slice(0, 10) : null);
+  const dateOf = (value) => value instanceof Date ? value.toISOString().slice(0,10) : (value ? String(value).slice(0, 10) : null);
   const timeOf = (value) => (value ? String(value).slice(0, 5) : null);
   return String(existing.helper_id || '') !== String(expected.helperId || '')
     || String(existing.business_id || '') !== String(expected.businessId || '')
@@ -300,7 +301,31 @@ function bookingReplayConflicts(existing, expected) {
     || dateOf(existing.requested_date) !== dateOf(expected.requestedDate)
     || timeOf(existing.requested_start_time) !== timeOf(expected.requestedStartTime)
     || timeOf(existing.requested_end_time) !== timeOf(expected.requestedEndTime)
+    || String(existing.conversation_id || '') !== String(expected.conversationId || '')
+    || String(existing.guest_session_id || '') !== String(expected.guestSessionId || '')
     || String(existing.availability_mode || 'scheduled') !== String(expected.availabilityMode || 'scheduled');
+}
+
+// The messenger picker must not use the profile AI/live routing endpoint
+// to post a booking card into an existing primary thread. Lifecycle posting
+// is durable and idempotent even when the provider is offline.
+async function ensureMessengerBookingMessage(booking, actor) {
+  if (booking.source !== 'messenger_picker' || !booking.conversation_id) return null;
+  if (String(actor.id) !== String(booking.customer_id)) {
+    const err=new Error('Booking thread does not match the booking parties');err.code='booking_thread_forbidden';throw err;
+  }
+  const chat = require('./chatBookingRequestsController');
+  const message = await chat.postStatusToThreadForLifecycle({
+    booking:{...booking,guest_session_id:null}, event:'requested', actorId:actor.id,
+    actorName:[actor.first_name,actor.last_name].filter(Boolean).join(' ') || 'Customer',
+    senderType:'customer', clientMessageId:booking.client_request_id || booking.id,
+  });
+  if (!message?.id || String(chat.parseBookingRequestMarker(message.content)?.id || '') !== String(booking.id)) {
+    const err = new Error('Booking chat recovery required');
+    err.code='booking_chat_recovery';throw err;
+  }
+  return {id:message.id,content:message.content,created_at:message.created_at,
+    sender_id:message.sender_id,client_message_id:message.client_message_id};
 }
 
 async function findBookingReplay(customerId, clientRequestId) {
@@ -398,6 +423,13 @@ exports.createBookingRequest = async (req, res) => {
       if (!helperId) helperId = business.user_id;
     }
 
+    if (source === 'messenger_picker' && conversationId && String(customerId) !== String(req.user.id)) {
+      return sendError(res,403,'Only the conversation customer can create a messenger booking','booking_thread_forbidden');
+    }
+    if ((conversationId || guestSessionId) && !await canLinkBookingThread(pool, {
+      conversationId, guestSessionId, customerId, helperId, businessId,
+    })) return sendError(res, 403, 'Booking thread does not match the booking parties', 'booking_thread_forbidden');
+
     const normalizedAvailabilityModeEarly = String(availabilityMode || 'scheduled').trim().toLowerCase();
     if (clientRequestId) {
       const existing = await findBookingReplay(customerId, clientRequestId);
@@ -409,15 +441,16 @@ exports.createBookingRequest = async (req, res) => {
           requestedDate,
           requestedStartTime: normalizedAvailabilityModeEarly === 'request_only' ? null : requestedStartTime,
           requestedEndTime: normalizedAvailabilityModeEarly === 'request_only' ? null : requestedEndTime,
-          availabilityMode: normalizedAvailabilityModeEarly,
+          availabilityMode: normalizedAvailabilityModeEarly, conversationId, guestSessionId,
         };
         if (bookingReplayConflicts(existing, expected)) {
           return sendError(res, 409, 'Idempotency-Key was already used for a different booking request', 'booking_idempotency_conflict');
         }
+        const chatMessage = await ensureMessengerBookingMessage(existing, req.user);
         return res.status(200).json({
           success: true,
           idempotent: true,
-          data: transformBooking(existing),
+          data: { ...transformBooking(existing), ...(chatMessage ? {mirrorConfirmed:true,chatMessage} : {}) },
         });
       }
     }
@@ -716,17 +749,18 @@ const bookingId = uuidv4();
         requestedDate,
         requestedStartTime: requestOnly ? null : requestedStartTime,
         requestedEndTime: requestOnly ? null : requestedEndTime,
-        availabilityMode: normalizedAvailabilityMode,
+        availabilityMode: normalizedAvailabilityMode, conversationId, guestSessionId,
       };
       if (!booking || bookingReplayConflicts(booking, expected)) {
         return sendError(res, 409, 'Idempotency-Key was already used for a different booking request', 'booking_idempotency_conflict');
       }
+      const chatMessage = await ensureMessengerBookingMessage(booking, req.user);
       return res.status(200).json({
         success: true,
         idempotent: true,
         // D-2860: a replay cannot read the links back (hash at rest);
         // the booker renews to mint fresh shown-once links.
-        data: transformBooking(booking),
+        data: { ...transformBooking(booking), ...(chatMessage ? {mirrorConfirmed:true,chatMessage} : {}) },
       });
     }
 
@@ -745,17 +779,20 @@ const bookingId = uuidv4();
       confirmationHours: hours,
     });
 
+    const chatMessage = await ensureMessengerBookingMessage(booking, req.user);
     res.status(201).json({
       success: true,
       idempotent: false,
       // D-2860: shown once to the booker alone, to share with named
       // parties; reads carry on-file flags only.
-      data: { ...transformBooking(booking), statusToken, recipientToken },
+      data: { ...transformBooking(booking), statusToken, recipientToken, ...(chatMessage ? {mirrorConfirmed:true,chatMessage} : {}) },
     });
     // Growth Center attribution (visit -> booking); after the response.
     attributePromotionConversion(req, { businessId: booking.business_id, helperUserId: booking.helper_id,
       conversionType: 'booking', referenceId: booking.id });
   } catch (err) {
+    if (err.code === 'booking_thread_forbidden') return sendError(res,403,err.message,err.code);
+    if (err.code === 'booking_chat_recovery') return sendError(res,503,'Booking chat recovery required; retry the same request','booking_chat_recovery');
     logger.error('Error creating booking request', { error: err.message, stack: err.stack });
     sendError(res, 500, 'Failed to create booking request');
   }

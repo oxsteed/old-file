@@ -90,3 +90,13 @@ are unchanged. Recheck latest default migration history before any release.
 The default pricing migration, schema bridge, and hard-off practice behavior
 are preserved. Fresh combined hosted native/browser and protected CI remain
 mandatory; actual practice activation requires separate approval.
+
+## Subsequent default reconciliation
+Default `2b07738cbc13c3ab1e43a5ae6a5ac5e94c005cab` contains the landed
+business quote currency snapshot through `20261229125100`. The unlanded
+practice migration is now `20261229125300_practice_account_sandbox.sql`, after
+the reserved invoice slot `20261229125200`; its SQL and checksum are identical.
+The classification registry was regenerated and reviewed against both parent
+trees; all previously classified columns and frozen debt are retained.
+Native PG16 and mounted browser checks must rerun on this combined release.
+Practice activation remains excluded.

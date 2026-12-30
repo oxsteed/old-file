@@ -23,7 +23,9 @@ function buildSearchApp() {
   app.use(express.json());
   app.use((req, _res, next) => { req.user = USER; next(); });
   app.get('/api/messages/search', searchController.searchAllMessages);
+  app.post('/api/messages/search', searchController.searchAllMessages);
   app.get('/api/messages/search/conversations', searchController.searchConversations);
+  app.post('/api/messages/search/conversations', searchController.searchConversations);
   app.get('/api/messages/saved-searches', searchController.listSavedSearches);
   app.post('/api/messages/saved-searches', searchController.createSavedSearch);
   app.delete('/api/messages/saved-searches/:id', searchController.deleteSavedSearch);
@@ -38,6 +40,7 @@ function buildThreadSearchApp() {
   app.use(express.json());
   app.use((req, _res, next) => { req.user = { id: 'customer-1' }; next(); });
   app.get('/api/messages/conversations/:conversationId/search', messageController.searchMessages);
+  app.post('/api/messages/conversations/:conversationId/search', messageController.searchMessages);
   app.use((error, _req, res, _next) => {
     res.status(error.status || 500).json({ error: error.message, code: error.code });
   });
@@ -243,4 +246,35 @@ describe('in-thread search filters (items 61, 63)', () => {
       .get('/api/messages/conversations/conv-1/search?q=sink');
     expect(res.status).toBe(403);
   });
+});
+
+test.each(['/search', '/search/conversations'])('private search body keeps scoped filtering on %s', async path => {
+  mockQuery.mockResolvedValue({ rows: [] });
+  const res = await request(buildSearchApp()).post('/api/messages' + path).send({ q: 'fixture' });
+  expect(res.status).toBe(200);
+  const [sql, params] = mockQuery.mock.calls[0];
+  expect(sql).toContain('c.customer_id = $1');
+  expect(sql).toContain('FROM msg_conversation_leaves ml');
+  expect(sql).toContain('ml.conversation_id = c.id AND ml.user_id = $1');
+  expect(params[0]).toBe(USER.id);
+  expect(params).toContain('%fixture%');
+});
+
+test('thread search with a private body still denies a non-participant', async () => {
+  mockQuery.mockResolvedValue({ rows: [] });
+  const response = await request(buildThreadSearchApp()).post('/api/messages/conversations/conv-1/search')
+    .send({ q: 'fixture' });
+  expect(response.status).toBe(403);
+  expect(mockQuery.mock.calls.some(([sql]) => sql.includes('WITH filtered_messages'))).toBe(false);
+});
+
+test('a previously authorized participant who left cannot retrieve thread search results', async () => {
+  mockQuery.mockImplementation(async sql => ({
+    rows: sql.includes('FROM conversations c') && !sql.includes('msg_conversation_leaves')
+      ? [{ customer_id: 'customer-1', helper_id: 'helper-1' }] : [],
+  }));
+  const response = await request(buildThreadSearchApp()).post('/api/messages/conversations/conv-1/search')
+    .send({ q: 'fixture' });
+  expect(response.status).toBe(403);
+  expect(mockQuery.mock.calls.some(([sql]) => sql.includes('WITH filtered_messages'))).toBe(false);
 });

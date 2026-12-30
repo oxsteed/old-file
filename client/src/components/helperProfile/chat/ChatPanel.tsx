@@ -1,3 +1,4 @@
+import { isImeComposing } from '../../../utils/keyboardInput.js';
 import React, { useState, useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { X, Search, MessageCircle, Building2, LogIn, Trash2, Check, XCircle, Maximize2, Calendar, FileText } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -34,7 +35,6 @@ import {
   resolveClientTimezone,
 } from './messengerAvailability.js';
 import {
-  appendBookingRequestMarker,
   buildProposeBookingPayload,
 } from './messengerBookingRequests.js';
 import { createBookingRequest } from '../../../api/bookings';
@@ -49,6 +49,7 @@ import {
   readGuestVerifiedSession,
   clearGuestVerifiedSession,
   shouldAppendGuestLiveMessage,
+  mergeGuestHistory,
 } from './messengerDockState.js';
 import { buildSupportEscalationHandoff } from './supportEscalationHandoff.js';
 import {
@@ -235,6 +236,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
   // shared destructive-confirm dialog instead of window.confirm.
   const { confirmDestructive, dialog: confirmDialog } = useDestructiveConfirm();
   const [sending,          setSending]          = useState(false);
+  const sendingRef = useRef(false);
   const [guestName,        setGuestName]        = useState('');
   const [guestEmail,       setGuestEmail]       = useState('');
   /** Guest saved contact locally - send button sends message + this contact */
@@ -332,7 +334,9 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
   const prevHelperStatusRef = useRef<string | null>(null);
   const autoRetryLiveRef = useRef(false);
   const pendingProfileMessageIdRef = useRef<string | null>(null);
-  const pendingBookingRequestIdRef = useRef<string | null>(null);
+  const pendingBookingRequestIdsRef = useRef(new Map<string, string>());
+  const bookingSubmittingRef = useRef(false);
+  const [bookingSubmitting, setBookingSubmitting] = useState(false);
 
   // ── Live status polling ───────────────────────────────────────────────────
   useEffect(() => {
@@ -622,6 +626,65 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
     onExpired: handleGuestSocketExpired,
   });
 
+  // A verified guest's history is server-owned. The socket is intentionally
+  // disconnected while the dock is closed, so fetch on open and reconnect
+  // instead of assuming every message was delivered live.
+  const [guestHistoryLoading, setGuestHistoryLoading] = useState(false);
+  const [guestHistoryFailed, setGuestHistoryFailed] = useState(false);
+  const [guestHistoryRetry, setGuestHistoryRetry] = useState(0);
+  const guestToken = verifiedGuestSession?.guestToken || '';
+  const guestSessionId = verifiedGuestSession?.sessionId || '';
+  const guestHistoryScope = JSON.stringify([helperId, businessId, guestSessionId, guestToken]);
+  const guestHistoryScopeRef = useRef(guestHistoryScope);
+  guestHistoryScopeRef.current = guestHistoryScope;
+  const latestTimelineRef = useRef(session.timeline);
+  latestTimelineRef.current = session.timeline;
+  const guestHistoryEnabled = Boolean(isGuest && dockOpen && guestToken && guestSessionId && isProviderChatDestination(session.destination));
+  const guestHistoryConnected = guestConnectionState === 'connected';
+
+  useEffect(() => {
+    if (!guestHistoryEnabled) {
+      setGuestHistoryLoading(false);
+      setGuestHistoryFailed(false);
+      return undefined;
+    }
+    const requestedScope = guestHistoryScope;
+    const controller = new AbortController();
+    const isCurrent = () => !controller.signal.aborted && guestHistoryScopeRef.current === requestedScope;
+    setGuestHistoryLoading(true);
+    setGuestHistoryFailed(false);
+    void api.get('/chat/sessions/guest/messages', {
+      headers: { 'X-Guest-Profile-Token': guestToken, 'X-Guest-Session-Id': guestSessionId },
+      signal: controller.signal,
+    }).then(({ data }) => {
+      if (!isCurrent()) return;
+      if (!Array.isArray(data)) throw new Error('guest_history_unconfirmed');
+      // When reading older messages, report newly recovered provider rows
+      // as unread; never drop a more recent socket arrival or pending send.
+      const previous = latestTimelineRef.current;
+      const merged = mergeGuestHistory(previous, data) as TimelineItem[];
+      if (!stickToBottomRef.current && previous.length) {
+        for (const item of merged) {
+          if (item.itemType === 'message' && item.authorType !== 'user'
+            && !previous.some(old => String(old.id) === String(item.id))) markIncomingMessageUnread(item.id);
+        }
+      }
+      setSession(prev => ({ ...prev, timeline: mergeGuestHistory(prev.timeline, data) as TimelineItem[] }));
+    }).catch(err => {
+      if (!isCurrent()) return;
+      if (err?.response?.status === 401) {
+        const current = readGuestVerifiedSession(helperId, businessId);
+        if (current?.guestToken === guestToken && current.sessionId === guestSessionId) handleGuestSocketExpired();
+        return;
+      }
+      setGuestHistoryFailed(true);
+    }).finally(() => {
+      if (isCurrent()) setGuestHistoryLoading(false);
+    });
+    return () => controller.abort();
+  }, [guestHistoryEnabled, guestHistoryConnected, guestHistoryScope, guestToken, guestSessionId,
+    helperId, businessId, guestHistoryRetry, handleGuestSocketExpired, markIncomingMessageUnread]);
+
   // Item 13 (D-2263): AI surfaces exist only while the server has just
   // verified the provider healthy. Otherwise the helper destination is
   // plain message mode for the human and the OxSteed destination is gone.
@@ -848,7 +911,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
   ]);
 
   const handleSend = useCallback(async (text: string, attachment?: { url: string; key: string | null; name: string; size: number; mimeType: string }, retryMessage?: ChatMessage) => {
-    if (sending) return;
+    if (sendingRef.current || bookingSubmittingRef.current) return;
 
     if (isGuest && isProviderChatDestination(session.destination)) {
       const name = guestName.trim();
@@ -859,6 +922,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
       }
     }
 
+    sendingRef.current = true;
     const msgContent = retryMessage
       ? retryMessage.content
       : attachment
@@ -928,7 +992,11 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
           }),
       }, guestHeaders ? { headers: guestHeaders } : undefined);
 
-      updateMessageDeliveryStatus(userMsg.id, 'delivered');
+      if (isGuest && verifiedGuest && data?.type === 'live' && data?.messageId
+        && String(data.guestSessionId) === String(verifiedGuest.sessionId)) {
+        setSession(prev => ({ ...prev, timeline: prev.timeline.map(item => item.itemType === 'message'
+          && item.id === userMsg.id ? { ...item, id: String(data.messageId), deliveryStatus: 'delivered' } : item) }));
+      } else updateMessageDeliveryStatus(userMsg.id, 'delivered');
 
       if (data?.aiFailed || data?.type === 'ai_error') {
         await applyAiFailureRouting({ data, userMsg, clientMessageId });
@@ -1035,6 +1103,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
       updateMessageDeliveryStatus(userMsg.id, recoveredByLiveChat ? 'delivered' : 'failed');
       pendingProfileMessageIdRef.current = null;
     } finally {
+      sendingRef.current = false;
       setSending(false);
     }
   }, [
@@ -1220,8 +1289,8 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
     }
 
     try {
-      const { data } = await api.get(`/messages/conversations/${conversationId}/search`, {
-        params: { q: normalizedQuery, sender: 'all', limit: 50, offset: 0 },
+      const { data } = await api.post(`/messages/conversations/${conversationId}/search`, {
+        q: normalizedQuery, sender: 'all', limit: 50, offset: 0,
       });
       if (requestId === searchRequestRef.current) {
         setSearchResults(Array.isArray(data?.results) ? data.results : []);
@@ -1445,7 +1514,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
               value={searchQuery}
               onChange={event => handleSearchQueryChange(event.target.value)}
               onKeyDown={event => {
-                if (event.key === 'Escape') handleSearchToggle();
+                if (!isImeComposing(event) && event.key === 'Escape') handleSearchToggle();
               }}
               placeholder={t('helperProfile.chat.searchPlaceholder')}
               aria-label={t('helperProfile.chat.searchPlaceholder')}
@@ -1745,6 +1814,15 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
             }}
             className="flex-1 overflow-y-auto overflow-x-hidden min-h-0"
           >
+            {guestHistoryEnabled && guestHistoryLoading && (
+              <p className="px-4 pt-2 text-center text-xs text-fg-gray-muted" role="status">{t('messages.loadingMessages')}</p>
+            )}
+            {guestHistoryEnabled && guestHistoryFailed && (
+              <div className="px-4 py-2 text-xs text-fg-rose" role="alert">
+                <span>{t('common.sectionLoadFailed')}</span>{' '}
+                <button type="button" className="underline" onClick={() => setGuestHistoryRetry(n => n + 1)} data-track-private>{t('common.retry')}</button>
+              </div>
+            )}
             {loadingOlder && (
               <p
                 className="px-4 pt-2 text-center text-xs text-fg-gray-muted"
@@ -1754,7 +1832,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
                 {t('common.loading')}
               </p>
             )}
-            {displayTimeline.length === 0 && !sending ? (
+            {displayTimeline.length === 0 && !sending && !(guestHistoryEnabled && (guestHistoryLoading || guestHistoryFailed)) ? (
               <div className={`messages-thread-empty chat-panel__empty ${isDockMode ? 'chat-panel__empty--dock' : ''} flex flex-col items-center justify-center gap-2 px-6 py-10 text-center h-full min-h-[10rem]`}>
                 <MessageCircle className="w-8 h-8 text-fg-gray" aria-hidden="true" />
                 <p className="text-sm text-fg-gray font-medium">{t('messages.noMessagesStart')}</p>
@@ -1878,11 +1956,30 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
             helperId={helperId}
             businessId={businessId}
             open={showAvailability}
+            submitting={bookingSubmitting || sending}
             onClose={() => {
               setShowAvailability(false);
               setProposingBookingId(null);
             }}
             onSelectSlot={async (slot) => {
+              if (bookingSubmittingRef.current || sendingRef.current) return;
+              bookingSubmittingRef.current = true;
+              setBookingSubmitting(true);
+              const scopeForConversation = (id: string | null) => JSON.stringify([user?.id, helperId, businessId, id,
+                readGuestVerifiedSession(helperId, businessId)?.sessionId, proposingBookingId,
+                schedulingQuote?.kind, schedulingQuote?.id, slot.serviceId, slot.date, slot.start, slot.end,
+                slot.startIso, slot.endIso, slot.timezone]);
+              let requestScope = scopeForConversation(conversationId);
+              const bookingRequestId = () => {
+                const pending = pendingBookingRequestIdsRef.current;
+                const existing = pending.get(requestScope);
+                if (existing) return existing;
+                const id = createMessageRequestId();
+                pending.set(requestScope, id);
+                return id;
+              };
+              const completeRequest = () => pendingBookingRequestIdsRef.current.delete(requestScope);
+              try {
               const locale = localStorage.getItem('oxs:language') || 'en';
               const tz = slot.timezone || resolveClientTimezone();
 
@@ -1890,7 +1987,8 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
                 const payload = buildProposeBookingPayload({ ...slot, timezone: tz });
                 if (!payload) return;
                 try {
-                  await api.post(`/chat/booking-requests/${proposingBookingId}/propose`, payload);
+                  const { data } = await api.post(`/chat/booking-requests/${proposingBookingId}/propose`, payload);
+                  if (data?.success !== true || !data?.booking?.id) throw new Error('booking_not_confirmed');
                   try {
                     window.dispatchEvent(new CustomEvent('oxs:booking-chat-updated', {
                       detail: { bookingId: proposingBookingId },
@@ -1913,8 +2011,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
 
               if (schedulingQuote?.kind && schedulingQuote?.id) {
                 const verified = isGuest ? readGuestVerifiedSession(helperId, businessId) : null;
-                const clientRequestId = pendingBookingRequestIdRef.current || createMessageRequestId();
-                pendingBookingRequestIdRef.current = clientRequestId;
+                const clientRequestId = bookingRequestId();
                 try {
                   const { data } = await api.post(
                     `/chat/quotes/${schedulingQuote.kind}/${schedulingQuote.id}/schedule`,
@@ -1941,7 +2038,8 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
                         }
                       : undefined,
                   );
-                  pendingBookingRequestIdRef.current = null;
+                  if (data?.success !== true || !data?.bookingId) throw new Error('booking_not_confirmed');
+                  completeRequest();
                   toast.success(t('helperProfile.messenger.slotBookingToast'));
                   const whenBits = `${slot.date} ${slot.start}–${slot.end}`;
                   const confirm: TimelineEvent = {
@@ -1975,7 +2073,11 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
               }
 
               
-              // Provider inbox/profile schedule with no quote: durable booking for conversation customer
+              // Provider inbox/profile schedule must target a real customer thread.
+              if (isProviderActor && !conversationId) {
+                toast.error(t('helperProfile.messenger.slotBookingFailed'));
+                return;
+              }
               if (isProviderActor && conversationId) {
                 try {
                   const tz = slot.timezone || resolveClientTimezone();
@@ -1990,8 +2092,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
                     serviceName: slot.serviceName,
                     timezone: tz,
                   });
-                  const clientRequestId = pendingBookingRequestIdRef.current || createMessageRequestId();
-                  pendingBookingRequestIdRef.current = clientRequestId;
+                  const clientRequestId = bookingRequestId();
                   const { data } = await api.post('/chat/booking-requests', {
                     conversationId,
                     helperId,
@@ -2008,7 +2109,8 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
                     source: 'messenger_provider_schedule',
                     clientRequestId,
                   });
-                  pendingBookingRequestIdRef.current = null;
+                  if (data?.success !== true || !(data?.booking?.id || data?.bookingId)) throw new Error('booking_not_confirmed');
+                  completeRequest();
                   toast.success(t('helperProfile.messenger.slotBookingToast'));
                   try {
                     window.dispatchEvent(new CustomEvent('oxs:booking-chat-updated', {
@@ -2062,7 +2164,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
                 return;
               }
 
-const textMsg = buildSlotRequestMessage({
+              const textMsg = buildSlotRequestMessage({
                 date: slot.date,
                 start: slot.start,
                 end: slot.end,
@@ -2074,11 +2176,7 @@ const textMsg = buildSlotRequestMessage({
                 timezone: tz,
               });
               if (!textMsg) return;
-              setShowAvailability(false);
-              const clientRequestId = isGuest
-                ? (pendingBookingRequestIdRef.current || createMessageRequestId())
-                : null;
-              if (clientRequestId) pendingBookingRequestIdRef.current = clientRequestId;
+              let clientRequestId = bookingRequestId();
 
               const payload = buildMessengerBookingPayload({
                 helperId,
@@ -2096,9 +2194,25 @@ const textMsg = buildSlotRequestMessage({
                 description: textMsg,
               });
 
-              let bookingMeta: { bookingId?: string; appointmentId?: string } = {};
+              let bookingMeta: { bookingId?: string; appointmentId?: string; status?: string; chatMessage?: any } = {};
               try {
-                if (user && payload) {
+                if (!payload) throw new Error('booking_payload_invalid');
+                if (user && !isGuest) {
+                  // The request needs a real primary thread even when the
+                  // provider is offline or the business hides its owner ID.
+                  // Opening it uses the normal authenticated ACL/block checks.
+                  let bookingConversationId = conversationId;
+                  if (!bookingConversationId) {
+                    const { data: opened } = await api.post('/messages/conversations', { helperId, businessId });
+                    if (typeof opened?.id !== 'string' || !opened.id.trim()) throw new Error('booking_thread_not_confirmed');
+                    bookingConversationId = opened.id;
+                    const oldScope = requestScope;
+                    requestScope = scopeForConversation(bookingConversationId);
+                    clientRequestId = pendingBookingRequestIdsRef.current.get(requestScope) || clientRequestId;
+                    pendingBookingRequestIdsRef.current.set(requestScope, clientRequestId);
+                    if (oldScope !== requestScope) pendingBookingRequestIdsRef.current.delete(oldScope);
+                    setConversationId(bookingConversationId);
+                  }
                   const row = await createBookingRequest({
                     helperId: payload.helperId,
                     businessId: payload.businessId,
@@ -2108,14 +2222,15 @@ const textMsg = buildSlotRequestMessage({
                     requestedEndTime: payload.requestedEndTime,
                     description: payload.description,
                     confirmationHours: 24,
-                    conversationId: (session as any)?.conversationId || undefined,
+                    conversationId: bookingConversationId,
+                    clientRequestId,
                     serviceId: payload.serviceId,
                     timezone: payload.timezone,
                     source: 'messenger_picker',
                   });
-                  bookingMeta = { bookingId: row?.id || row?.bookingId };
-                  toast.success(t('helperProfile.messenger.slotBookingToast'));
-                } else if (isGuest && payload) {
+                  bookingMeta = { bookingId: row?.id || row?.bookingId, status: row?.status, chatMessage: row?.chatMessage };
+                  if (!bookingMeta.bookingId || row?.mirrorConfirmed !== true || !row?.chatMessage?.id) throw new Error('booking_not_confirmed');
+                } else if (isGuest) {
                   const verified = readGuestVerifiedSession(helperId, businessId);
                   if (!verified) {
                     toast.error(t('helperProfile.messenger.guestSessionExpired'));
@@ -2135,11 +2250,20 @@ const textMsg = buildSlotRequestMessage({
                   bookingMeta = {
                     appointmentId: data?.appointmentId || data?.appointment?.id,
                     bookingId: data?.bookingId,
+                    status: data?.booking?.status,
                   };
-                  pendingBookingRequestIdRef.current = null;
-                  toast.success(t('helperProfile.messenger.slotBookingToast'));
+                  if (data?.success !== true || !bookingMeta.bookingId || !bookingMeta.appointmentId || data?.mirrorConfirmed !== true) throw new Error('booking_not_confirmed');
+                } else {
+                  throw new Error('booking_actor_missing');
                 }
+                completeRequest();
+                toast.success(t('helperProfile.messenger.slotBookingToast'));
+                setShowAvailability(false);
               } catch (err: any) {
+                if (isGuest && err?.response?.status === 401) {
+                  handleGuestSocketExpired();
+                  return;
+                }
                 const code = err?.response?.data?.code;
                 const agreements = err?.response?.data?.agreements;
                 if (code === 'agreement_required') {
@@ -2156,9 +2280,10 @@ const textMsg = buildSlotRequestMessage({
                       : t('helperProfile.messenger.slotBookingFailed'),
                   );
                 }
+                return;
               }
 
-              // Optimistic confirmation chip in the timeline
+              // Confirmation only after the durable request was verified.
               const whenBits = `${slot.date} ${slot.start}–${slot.end}`;
               const confirm: TimelineEvent = {
                 id: `evt-${Date.now()}-booking`,
@@ -2185,19 +2310,27 @@ const textMsg = buildSlotRequestMessage({
                 timeline: [...prev.timeline, confirm],
               }));
 
-              // Still post the structured chat message so the provider sees intent in-thread
-              const withBookingMarker = bookingMeta.bookingId
-                ? appendBookingRequestMarker(textMsg, {
-                    id: bookingMeta.bookingId,
-                    status: 'pending',
-                    date: slot.date,
-                    start: slot.start,
-                    end: slot.end,
-                    serviceName: slot.serviceName || '',
-                    serviceId: slot.serviceId,
-                  })
-                : textMsg;
-              await handleSend(withBookingMarker);
+              // The guest endpoint already mirrors the durable booking to its
+              // guest thread with the request ID. Do not send a second copy.
+              if (isGuest) {
+                setGuestHistoryRetry(n => n + 1);
+                return;
+              }
+              if (bookingMeta.chatMessage?.id) {
+                // Existing primary thread has a durable server-authored
+                // marker, independent of the provider's realtime presence.
+                const m = bookingMeta.chatMessage;
+                setSession(prev => prev.timeline.some(i => String(i.id)===String(m.id)) ? prev : ({
+                  ...prev,timeline:[...prev.timeline,{id:String(m.id),itemType:'message',authorType:'user',
+                    content:String(m.content || ''),timestamp:String(m.created_at || new Date().toISOString()),
+                    clientMessageId:m.client_message_id,deliveryStatus:'delivered'} as ChatMessage],
+                }));
+                return;
+              }
+              } finally {
+                bookingSubmittingRef.current = false;
+                setBookingSubmitting(false);
+              }
             }}
           />
         </>
@@ -2248,6 +2381,8 @@ const textMsg = buildSlotRequestMessage({
       ) : null}
       <div className={isDockMode ? 'chat-panel__composer chat-panel__composer--dock messages-composer-host' : 'chat-panel__composer'}>
       <MessageComposer
+        key={JSON.stringify([user?.id || 'guest', helperId, businessId, session.destination])}
+        voiceEnabled={!isDockMode || dockOpen}
         status={composerStatus}
         onSend={handleSend}
         compact={!!(isGuest && isProviderChatDestination(session.destination)) && !roomy}
@@ -2260,6 +2395,7 @@ const textMsg = buildSlotRequestMessage({
           ) : undefined
         }
         disabled={!!(isGuest && isProviderChatDestination(session.destination) && !guestContactSaved)}
+        sendLocked={bookingSubmitting || sending}
         conversationId={conversationId}
         placeholder={
           session.destination === 'oxsteed'
