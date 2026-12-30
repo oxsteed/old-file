@@ -343,7 +343,7 @@ export default function VoiceRecorder({ disabled = false, onAttach, onCancel, on
     return (
       <span ref={rootRef} className="msg-voice-recorder starting" role="status" aria-label={startingLabel}>
         <Loader2 size={16} className="animate-spin" aria-hidden />
-        <button type="button" onClick={discard} aria-label={t('msgComposer.voiceCancel')} title={t('msgComposer.voiceCancel')}>
+        <button type="button" onClick={discard} aria-label={t('msgComposer.voiceCancel')} title={t('msgComposer.voiceCancel')} data-track="ui.0300d8df35.7">
           <X size={16} aria-hidden />
         </button>
       </span>
