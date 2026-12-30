@@ -1,6 +1,6 @@
 // OxSteed Food - merchant dashboard: onboarding, menu manager, live orders,
 // and links to the in-store screens (kitchen display, queue board, kiosk).
-import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
@@ -24,22 +24,17 @@ import OxSteedIcon from '../../components/OxSteedIcon';
 import { createStableIdempotencyKeyStore } from '../../lib/idempotency';
 import { parseRefundAmountMinor } from '../../lib/refundAmountParse';
 import RestaurantSetupGuide, { shouldShowRestaurantSetup } from './RestaurantSetupGuide';
-import RestaurantMenuManager from './RestaurantMenuManager';
-import RestaurantFinanceWorkspace from './RestaurantFinanceWorkspace';
 import ScreenControlCenter from '../../restaurantScreens/ControlCenter';
 import LocationsPanel from './FoodLocationsPanel';
 import TimezoneSelect, { DETECTED_TIMEZONE } from './TimezoneSelect.jsx';
 import PromotionsPanel from './FoodPromotionsPanel';
 import { ChecklistsPanel, SopsPanel, InventoryPanel, TemperatureLogsPanel } from './RestaurantOpsPanels';
 import { TrainingPanel } from './RestaurantTrainingPanels';
-import RestaurantMyShiftPanel from './RestaurantMyShiftPanel';
 import { AuditsPanel } from './RestaurantAuditPanels';
 import { ReportsPanel } from './RestaurantReportsPanel';
 import PrinterSettingsPanel from './PrinterSettingsPanel';
 import RestaurantDiscountsPanel from './RestaurantDiscountsPanel';
-import { StaffScheduler } from '../../components/businessHub/StaffScheduler';
 import GiftCardProductsPanel from './GiftCardProductsPanel';
-import DisplayFleetPanel from './DisplayFleetPanel';
 import RestaurantHostingPanel from './RestaurantHostingPanel';
 import RestaurantHQPanel from './RestaurantHQPanel';
 import BrandHQPanel from './BrandHQPanel';
@@ -54,6 +49,32 @@ import RestaurantOperatorShell from './RestaurantOperatorShell';
 import { localDate, storeInstant } from './restaurantOperationsContext';
 import '../../styles/FoodPages.css';
 import '../../styles/BusinessOperatorAcceptance.css';
+import PageLoadingState from '../../components/PageLoadingState';
+import RouteErrorBoundary from '../../components/RouteErrorBoundary';
+import { lazyWithRetry } from '../../utils/lazyWithRetry';
+
+// The merchant shell and active-order/offline recovery code remain eager.
+// These component identities are declared once, outside the workspace:
+// only an already-authorized active tab can start its module import. Scope,
+// tab selection, role checks, component keys and existing mount lifetimes
+// are unchanged. Keep loading/error states inside the affected panel.
+const RestaurantMenuManager = lazyWithRetry(() => import('./RestaurantMenuManager'), { name: 'merchant-menu' });
+const RestaurantFinanceWorkspace = lazyWithRetry(() => import('./RestaurantFinanceWorkspace'), { name: 'merchant-finance' });
+const RestaurantMyShiftPanel = lazyWithRetry(() => import('./RestaurantMyShiftPanel'), { name: 'merchant-my-shift' });
+const DisplayFleetPanel = lazyWithRetry(() => import('./DisplayFleetPanel'), { name: 'merchant-displays' });
+const StaffScheduler = lazyWithRetry(
+  () => import('../../components/businessHub/StaffScheduler').then(module => ({ default: module.StaffScheduler })),
+  { name: 'merchant-schedule' },
+);
+
+function DeferredMerchantPanel({ children }) {
+  return (
+    <RouteErrorBoundary>
+      <Suspense fallback={<PageLoadingState />}>{children}</Suspense>
+    </RouteErrorBoundary>
+  );
+}
+
 
 const NEXT_STATUS = {
   received: 'preparing',
@@ -2523,16 +2544,20 @@ function MerchantWorkspace({authPending}) {
             />
           )}
           {effectiveTab === 'myshift' && (
-            <RestaurantMyShiftPanel
-              restaurant={selected}
-              canManageRestaurant={canManageRestaurant}
-            />
+            <DeferredMerchantPanel>
+              <RestaurantMyShiftPanel
+                restaurant={selected}
+                canManageRestaurant={canManageRestaurant}
+              />
+            </DeferredMerchantPanel>
           )}
           {effectiveTab === 'orders' && <OrdersTab t={t} restaurant={selected} />}
-          {effectiveTab === 'menu' && <RestaurantMenuManager t={t} restaurant={selected} />}
+          {effectiveTab === 'menu' && <DeferredMerchantPanel><RestaurantMenuManager t={t} restaurant={selected} /></DeferredMerchantPanel>}
           {effectiveTab === 'payouts' && (
             <>
-              <RestaurantFinanceWorkspace key={selected.id} restaurant={selected} canManagePayouts={canManagePayouts} canReadPayouts={canReadPayouts} canManageCredit={canManageCredit} />
+              <DeferredMerchantPanel>
+                <RestaurantFinanceWorkspace key={selected.id} restaurant={selected} canManagePayouts={canManagePayouts} canReadPayouts={canReadPayouts} canManageCredit={canManageCredit} />
+              </DeferredMerchantPanel>
               {canManageRestaurant && <RestaurantOfflineCardQueue key={`offline-${selected.id}`} restaurant={selected} />}
             </>
           )}
@@ -2549,7 +2574,9 @@ function MerchantWorkspace({authPending}) {
           )}
           {effectiveTab === 'schedule' && canManageRestaurant && selected.business_id && (
             <div className="fd-section">
-              <StaffScheduler businessId={selected.business_id} isManager={canManageRestaurant} restaurantExperience />
+              <DeferredMerchantPanel>
+                <StaffScheduler businessId={selected.business_id} isManager={canManageRestaurant} restaurantExperience />
+              </DeferredMerchantPanel>
             </div>
           )}
           {effectiveTab === 'operations' && (
@@ -2561,7 +2588,7 @@ function MerchantWorkspace({authPending}) {
             />
           )}
           {effectiveTab === 'displays' && (
-            <DisplayFleetPanel t={t} restaurant={selected} />
+            <DeferredMerchantPanel><DisplayFleetPanel t={t} restaurant={selected} /></DeferredMerchantPanel>
           )}
         </div>
       </RestaurantOperatorShell>

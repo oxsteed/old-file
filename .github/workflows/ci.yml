@@ -52,6 +52,10 @@ jobs:
         working-directory: client
         run: npm run build:ci
 
+      - name: Verify deferred merchant and warehouse initial route budgets
+        working-directory: client
+        run: node --test scripts/merchantDeferredRouteBudget.test.mjs
+
       - name: Independent status Worker tests (tunnel-stopped and stale-unknown gates)
         working-directory: status-worker
         run: npm ci && npm test && npm run validate:config
