@@ -1455,9 +1455,12 @@ async function getInvoicePayments(req, res) {
   }
 }
 
+const manualInvoiceFence = require('../services/businessInvoiceManualReleaseFence');
 module.exports = {
   listInvoices, getInvoice, getPublicInvoice, createInvoice,
-  updateInvoice, markInvoicePaid, submitBusinessInvoicePaymentProof, deleteInvoice, sendInvoice,
+  updateInvoice, markInvoicePaid: manualInvoiceFence.wrap('confirmPayment', markInvoicePaid),
+  submitBusinessInvoicePaymentProof: manualInvoiceFence.wrap('submitProof', submitBusinessInvoicePaymentProof),
+  deleteInvoice, sendInvoice,
   listHelperInvoices, createHelperInvoice, updateHelperInvoice,
   markHelperInvoicePaid, deleteHelperInvoice, sendHelperInvoice,
   voidInvoice, voidHelperInvoice,
