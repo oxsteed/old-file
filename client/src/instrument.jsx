@@ -11,6 +11,7 @@ import {
   useNavigationType,
 } from 'react-router-dom';
 
+import { createReplayAttachment } from './utils/deferredReplay.mjs';
 import { browserHomepageBootCandidate } from './i18n/homepageBoot.mjs';
 import { clinicTelemetryPrivate, clinicPrivateTransport, clinicReference, registerClinicRecordingStop } from './utils/clinicPrivacy.mjs';
 
@@ -83,19 +84,15 @@ if (!dsn) {
   }
 
   const clinicInitial = clinicTelemetryPrivate();
-  const deferHomeReplay = !clinicInitial && browserHomepageBootCandidate() === 'home';
-  const createReplay = () => Sentry.replayIntegration({
-    maskAllText: true, maskAllInputs: true, blockAllMedia: true,
-    block: ['[data-track-private]'],
-    networkCaptureBodies: false,
-    networkDetailDenyUrls: [/\/api\/clinic(?:\/|$)/i],
-    beforeAddRecordingEvent: event => clinicTelemetryPrivate() ? null : event,
-    beforeErrorSampling: () => !clinicTelemetryPrivate(),
+  const deferPublicReplay = !clinicInitial && Boolean(browserHomepageBootCandidate());
+  const recorder = createReplayAttachment({
+    blocked: clinicTelemetryPrivate,
+    load: () => import('./utils/maskedReplay'),
+    add: replay => Sentry.addIntegration(replay),
   });
-  let replay = clinicInitial || deferHomeReplay ? null : createReplay();
   // This callback is installed before React mounts; the route gate waits
   // for stop() and cannot expose any clinic data if it fails.
-  registerClinicRecordingStop(() => replay ? replay.stop() : undefined);
+  registerClinicRecordingStop(recorder.stop);
   Sentry.init({
     dsn,
     transport: options => clinicPrivateTransport(Sentry.makeFetchTransport(options)),
@@ -114,7 +111,6 @@ if (!dsn) {
         createRoutesFromChildren,
         matchRoutes,
       }),
-      ...(replay ? [replay] : []),
     ],
 
     tracesSampleRate: import.meta.env.PROD ? 0.2 : 1.0,
@@ -131,23 +127,23 @@ if (!dsn) {
     replaysSessionSampleRate: clinicInitial ? 0 : 0.1,
     replaysOnErrorSampleRate: clinicInitial ? 0 : 1.0,
   });
-  // DebugBear traced a forced layout to Replay's initial DOM snapshot.
-  // Keep normal error/trace reporting from startup, but don't record the
-  // ordinary public homepage's loading shell before the hero has painted.
-  // Re-check the permanently latched clinic boundary before any late attach.
-  if (deferHomeReplay) {
-    const attachReplay = () => {
-      if (replay || clinicTelemetryPrivate()) return;
-      replay = createReplay();
-      Sentry.addIntegration(replay);
-    };
-    const afterHero = () => {
+  // Error reporting/tracing is already installed. The optional Replay SDK
+  // must not enter the critical bundle or capture a loading/auth shell.
+  const attachReplay = recorder.attach;
+  if (deferPublicReplay) {
+    const afterPaint = () => {
       if (window.requestIdleCallback) window.requestIdleCallback(attachReplay, { timeout: 3000 });
       else window.setTimeout(attachReplay, 0);
     };
-    window.addEventListener('oxsteed:homepage-painted', afterHero, { once: true });
-    // If a visitor navigates away or never reaches the hero, still enable
-    // the masked recorder later, unless the private boundary has latched.
-    window.setTimeout(attachReplay, 10000);
+    window.addEventListener('oxsteed:homepage-painted', afterPaint, { once: true });
+    window.addEventListener('oxsteed:auth-form-painted', afterPaint, { once: true });
+    // A visitor may leave before the form or hero mounts.
+    window.setTimeout(() => {
+      // Do not start recording a slow guest loading shell; the real paint
+      // signal still owns its recorder. A different route can opt back in.
+      if (!['/', '/login', '/join'].includes(window.location.pathname)) attachReplay();
+    }, 10000);
+  } else if (!clinicInitial) {
+    attachReplay();
   }
 }

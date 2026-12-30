@@ -29,11 +29,18 @@ function pageAssets() {
       const homepageLocaleHrefs = {};
       const homepageHrefs = [];
       const authLocaleHrefs = {};
+      const routeStyles = {};
       const authRouteHrefs = { '/login': [], '/join': [] };
       for (const chunk of Object.values(bundle)) {
         if (chunk.type !== 'chunk') continue;
         const id = chunk.facadeModuleId?.replaceAll('\\', '/') || '';
         const href = '/' + chunk.fileName;
+        const route = /\/src\/pages\/HomePage\.[jt]sx?$/.test(id) ? '/'
+          : /\/src\/pages\/Login\.[jt]sx?$/.test(id) ? '/login'
+          : /\/src\/pages\/JoinPage\.[jt]sx?$/.test(id) ? '/join' : null;
+        // Preload only the selected route's own CSS; it is still applied by
+        // Vite when the real route imports, never on unrelated pages.
+        if (route) routeStyles[route] = [...(chunk.viteMetadata?.importedCss || [])].map(file => '/' + file);
         // Only English bootstrap consumes the complete English shards.
         // A universal preload would negate non-English compact fallback.
         if (/\/locales\/generated\/en-\d+\.json$/.test(id)) englishLocaleHrefs.push(href);
@@ -50,7 +57,7 @@ function pageAssets() {
           tags.push({ tag: 'meta', attrs: { name: 'oxs-route-' + pages[page], content: href } });
         }
       }
-      if (englishLocaleHrefs.length) tags.push({ tag: 'script', children: englishLocalePreloadScript(englishLocaleHrefs, homepageLocaleHrefs, homepageHrefs, authLocaleHrefs, authRouteHrefs), injectTo: 'head-prepend' });
+      if (englishLocaleHrefs.length) tags.push({ tag: 'script', children: englishLocalePreloadScript(englishLocaleHrefs, homepageLocaleHrefs, homepageHrefs, authLocaleHrefs, authRouteHrefs, routeStyles), injectTo: 'head-prepend' });
       return tags;
     },
   };
