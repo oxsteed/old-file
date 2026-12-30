@@ -1,3 +1,4 @@
+import { isImeComposing } from '../../utils/keyboardInput.js';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronDown, ChevronUp, Image, Loader2, Paperclip, Send, Smile, X } from 'lucide-react';
@@ -78,6 +79,7 @@ export default function MobileComposerSheet({
   };
 
   const handleKeyDown = (event) => {
+    if (isImeComposing(event)) return;
     if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault();
       submit();

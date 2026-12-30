@@ -800,3 +800,141 @@ test('reaction counts and own selected state stay correct for both participants'
   assert.equal(await chip(b).getAttribute('aria-pressed'),'true');
   assert.equal(await chip(a).getAttribute('aria-pressed'),'false');
 });
+
+
+test('IME candidate selection preserves drafts on desktop and narrow composer', async t=>{
+  for(const [width,height] of [[1160,650],[375,650]]){
+    const p=await open(t,'/messages/one',width,height);
+    const input=p.locator('textarea:visible').last();
+    await input.fill('Composition fixture');
+    await input.evaluate(el=>el.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',isComposing:true,bubbles:true,cancelable:true})));
+    assert.equal(await input.inputValue(),'Composition fixture');
+    await input.evaluate(el=>el.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',isComposing:true,bubbles:true,cancelable:true})));
+    assert.equal(await input.isVisible(),true);
+    assert.equal(await p.locator('.messages-bubble').getByText('Composition fixture',{exact:true}).count(),0);
+    await input.evaluate(el=>el.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',keyCode:229,bubbles:true,cancelable:true})));
+    assert.equal(await input.inputValue(),'Composition fixture');
+    await input.press('Enter');
+    await p.locator('.messages-bubble').getByText('Composition fixture',{exact:true}).waitFor();
+  }
+});
+
+test('loaded older history survives reconnect; unrelated booking event does not refetch open thread',async t=>{
+  const p=await open(t,'/messages/one',1160,650);
+  await p.evaluate(()=>{
+    const get=api.get;window.fixtureHistoryRequests=[];
+    const all=Array.from({length:80},(_,i)=>({id:'hist-'+i,content:'History fixture '+i,sender_id:'provider',created_at:new Date(Date.UTC(2026,0,1,0,79-i)).toISOString()}));
+    api.get=async(url,config)=>{
+      if(url==='/messages/conversations/one' && config?.params?.limit){
+        window.fixtureHistoryRequests.push(config.params);
+        const current=window.fixtureOlderMutations?all.filter(m=>m.id!=='hist-79').map(m=>m.id==='hist-78'?{...m,content:'Updated older fixture'}:m):all;
+        return {data:current.slice(config.params.offset,config.params.offset+config.params.limit)};
+      }
+      return get(url,config);
+    };
+    receive('reconnect');
+  });
+  await p.locator('#msg-hist-0').waitFor();
+  await p.getByRole('button',{name:/load earlier|load more/i}).click();
+  await p.locator('#msg-hist-79').waitFor();
+  const before=await p.evaluate(()=>window.fixtureHistoryRequests.length);
+  await p.evaluate(()=>receive('booking:chat_updated',{conversationId:'elsewhere',bookingId:'foreign'}));
+  await p.waitForTimeout(150);
+  assert.equal(await p.evaluate(()=>window.fixtureHistoryRequests.length),before);
+  await p.evaluate(()=>{window.fixtureOlderMutations=true;receive('reconnect');});
+  await p.waitForFunction(n=>window.fixtureHistoryRequests.length>n,before);
+  await p.getByText('Updated older fixture',{exact:true}).waitFor();
+  assert.equal(await p.locator('#msg-hist-79').count(),0);
+  assert.equal(await p.locator('#msg-hist-77').count(),1);
+  assert.equal(await p.locator('#msg-hist-0').count(),1);
+});
+
+
+test('a delayed older page cannot populate the next conversation',async t=>{
+  const p=await open(t,'/messages/one',1160,650);
+  await p.evaluate(()=>{
+    const get=api.get;window.returnOlder=null;
+    const latest=Array.from({length:50},(_,i)=>({id:'first-'+i,content:'First thread '+i,sender_id:'provider',created_at:new Date(Date.UTC(2026,0,1,0,50-i)).toISOString()}));
+    api.get=async(url,opts)=>{
+      if(url==='/messages/conversations/one'&&opts?.params?.limit){
+        if(opts.params.offset>0){
+          await new Promise(resolve=>window.returnOlder=resolve);
+          return {data:[{id:'foreign-old',content:'Never show in other thread',sender_id:'provider',created_at:'2025-12-01'}]};
+        }
+        return {data:latest};
+      }
+      return get(url,opts);
+    };
+    receive('reconnect');
+  });
+  await p.locator('#msg-first-0').waitFor();
+  await p.locator('.messages-archive-more').click();
+  await p.waitForFunction(()=>typeof window.returnOlder==='function');
+  await p.evaluate(()=>go('/messages/two'));
+  await p.locator('.messages-thread-name').filter({hasText:'Sky'}).first().waitFor();
+  await p.evaluate(()=>window.returnOlder());
+  await p.waitForTimeout(150);
+  assert.equal(await p.locator('#msg-foreign-old').count(),0);
+});
+
+
+test('reconnect with an entire missing page recovers the contiguous gap and respects read visibility',async t=>{
+  const p=await open(t,'/messages/one',1160,650);
+  await p.evaluate(()=>{
+    const get=api.get;window.testReadParams=[];window.largeGap=false;
+    const msg=i=>({id:'gap-row-'+i,content:'Gap fixture '+i,sender_id:'provider',created_at:new Date(Date.UTC(2026,0,1,0,i)).toISOString()});
+    api.get=async(url,opts)=>{
+      if(url==='/messages/conversations/one'&&opts?.params?.limit){
+        window.testReadParams.push(opts.params);
+        const all=Array.from({length:window.largeGap?180:40},(_,i)=>msg((window.largeGap?179:39)-i));
+        return {data:all.slice(opts.params.offset,opts.params.offset+opts.params.limit)};
+      }
+      return get(url,opts);
+    };
+    receive('reconnect');
+  });
+  await p.locator('#msg-gap-row-39').waitFor();
+  assert.equal(await p.evaluate(()=>window.testReadParams.at(-1).markRead),true);
+  await p.evaluate(()=>{
+    window.largeGap=true;
+    Object.defineProperty(document,'visibilityState',{value:'hidden',configurable:true});
+    receive('reconnect');
+  });
+  await p.locator('#msg-gap-row-179').waitFor();
+  assert.notEqual(await p.evaluate(()=>window.testReadParams.at(-1).markRead),true);
+  assert.equal(await p.locator('#msg-gap-row-39').count(),0);
+  await p.locator('.messages-archive-more').click();
+  await p.locator('#msg-gap-row-89').waitFor();
+  assert.equal(await p.evaluate(()=>window.testReadParams.at(-1).offset),90);
+  await p.locator('.messages-archive-more').click();
+  await p.locator('#msg-gap-row-39').waitFor();
+});
+
+
+test('a local delete survives an in-flight history snapshot without socket echo',async t=>{
+  const p=await open(t,'/messages/one',1160,650);
+  await p.evaluate(()=>{
+    const get=api.get;
+    const row={id:'local-delete',sender_id:'customer',content:'Delete this fixture',created_at:'2026-01-01T00:00:00Z'};
+    api.get=async(url,opts)=>{
+      if(url==='/messages/conversations/one'&&opts?.params?.limit){
+        if(window.delayDeleteSnapshot)await new Promise(resolve=>window.releaseDeleteSnapshot=resolve);
+        return {data:[row]};
+      }
+      return get(url,opts);
+    };
+    api.delete=async()=>({data:{success:true}});
+    receive('reconnect');
+  });
+  await p.locator('#msg-local-delete').waitFor();
+  await p.evaluate(()=>{window.delayDeleteSnapshot=true;receive('reconnect');});
+  await p.waitForFunction(()=>typeof window.releaseDeleteSnapshot==='function');
+  await p.locator('#msg-local-delete').hover();
+  await p.locator('#msg-local-delete .messages-bubble-menu-btn').click();
+  await p.getByRole('menuitem',{name:/delete/i}).click();
+  await p.getByRole('alertdialog').getByRole('button').last().click();
+  await p.locator('#msg-local-delete').waitFor({state:'detached'});
+  await p.evaluate(()=>window.releaseDeleteSnapshot());
+  await p.waitForTimeout(150);
+  assert.equal(await p.locator('#msg-local-delete').count(),0);
+});

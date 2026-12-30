@@ -1,3 +1,4 @@
+import { isImeComposing } from '../../utils/keyboardInput.js';
 import { useMemo, useState, useEffect, useCallback, useRef, Fragment } from 'react';
 import SkeletonRows from './SkeletonRows';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -949,6 +950,7 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack,
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
                 onKeyDown={(e) => {
+                  if (isImeComposing(e)) return;
                   if (e.key === 'Enter' && !e.shiftKey) {
                     e.preventDefault();
                     sendReply();

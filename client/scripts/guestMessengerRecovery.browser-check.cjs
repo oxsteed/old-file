@@ -40,7 +40,9 @@ test('verified guest code recovery and history through mounted dock with synthet
   await gate.locator('button[type=submit]').click();
   const otp=gate.locator('input[inputmode=numeric]'),access=gate.locator('input[inputmode=text]');
   await otp.waitFor();
-  await p.evaluate(()=>window.setDockOpen(false));
+  await otp.evaluate(el=>el.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',isComposing:true,bubbles:true,cancelable:true})));
+  assert.equal(await otp.isVisible(),true);
+  await otp.press('Escape');
   await gate.waitFor({state:'hidden'});
   await p.evaluate(()=>window.setDockOpen(true));
   await otp.waitFor();

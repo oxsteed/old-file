@@ -1,3 +1,4 @@
+import { isImeComposing } from '../../../utils/keyboardInput.js';
 import React, { useEffect, useRef, useState } from 'react';
 import { Send, Paperclip, Image, X, Loader2, Plus } from 'lucide-react';
 import VoiceRecorder from '../../messaging/VoiceRecorder.jsx';
@@ -85,6 +86,7 @@ const MessageComposer: React.FC<MessageComposerProps> = ({
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (isImeComposing(e)) return;
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       submit();

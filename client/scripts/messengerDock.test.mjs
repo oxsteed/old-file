@@ -180,7 +180,7 @@ test('buildSupportEscalationHandoff: query carries profile ids and returnTo', ()
     returnTo: '/helpers/h-1',
     timeline: [
       { itemType: 'message', authorType: 'visitor', content: 'Need billing help' },
-      { itemType: 'message', authorType: 'ai', content: 'I am an AI assistant.' },
+      { itemType: 'message', authorType: 'oxsteed_ai', content: 'I am an AI assistant.' },
     ],
   });
   assert.equal(handoff.pathname, '/support/escalation');
@@ -1019,4 +1019,16 @@ test('guest attachment-only live and persisted replies retain usable files, dedu
   assert.equal(normalizeGuestLiveSocketMessage({messageId:'bad',senderType:'helper',message:'',attachments:[{url:'javascript:alert(1)'}]},'guest_chat:message'),null);
   const merged=mergeGuestHistory([live],[{...live,attachments:[{...attachment,url:'https://fixture.invalid/refreshed.pdf'}]}]);
   assert.equal(merged[0].attachments[0].url,'https://fixture.invalid/refreshed.pdf');
+});
+
+
+test('support handoff distinguishes provider human and assistant from platform support',()=>{
+  const roles=['user','helper_human','helper_ai','oxsteed_ai','oxsteed_human','unknown'];
+  const handoff=buildSupportEscalationHandoff({helperName:'Fixture provider',timeline:roles.map(authorType=>({itemType:'message',authorType,content:authorType}))});
+  assert.match(handoff.state.messageSummary,/Visitor: user/);
+  assert.match(handoff.state.messageSummary,/Provider: helper_human/);
+  assert.match(handoff.state.messageSummary,/Provider assistant: helper_ai/);
+  assert.match(handoff.state.messageSummary,/OxSteed AI: oxsteed_ai/);
+  assert.match(handoff.state.messageSummary,/OxSteed support: oxsteed_human/);
+  assert.match(handoff.state.messageSummary,/Participant: unknown/);
 });

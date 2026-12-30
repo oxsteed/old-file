@@ -242,3 +242,17 @@ export function reactionsForViewer(rows, viewerId) {
       && String(user.user_id) === String(viewerId)) };
   });
 }
+
+/** A filled latest-page response is authoritative only from its oldest row
+ * onward. Loaded older pages are outside that window, not deleted messages. */
+export function olderLoadedMessageIds(previous, latest, pageSize = 50) {
+  if (!Array.isArray(latest) || latest.length < pageSize) return new Set();
+  const oldest = sortMessagesChronologically(latest)[0];
+  const cutoff = Date.parse(oldest?.created_at || '');
+  if (!Number.isFinite(cutoff)) return new Set();
+  const boundaryId = String(oldest.id);
+  return new Set((Array.isArray(previous) ? previous : []).filter(m => {
+    const time = Date.parse(m.created_at || '');
+    return Number.isFinite(time) && (time < cutoff || (time === cutoff && String(m.id) < boundaryId));
+  }).map(m=>m.id));
+}

@@ -1,3 +1,4 @@
+import { isImeComposing } from '../../utils/keyboardInput.js';
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import {
   CalendarClock, Check, Clock, Image, Loader2, Paperclip, Plus, Send, Smile, X,
@@ -234,6 +235,7 @@ const ConversationComposer = forwardRef(function ConversationComposer({
   };
 
   const handleKeyDown = (event) => {
+    if (isImeComposing(event)) return;
     if (mention) {
       const filtered = filterMembers(members, mention.query);
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {

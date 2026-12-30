@@ -1,3 +1,4 @@
+import { isImeComposing } from '../../../utils/keyboardInput.js';
 import React, { useState, useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { X, Search, MessageCircle, Building2, LogIn, Trash2, Check, XCircle, Maximize2, Calendar, FileText } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -1513,7 +1514,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
               value={searchQuery}
               onChange={event => handleSearchQueryChange(event.target.value)}
               onKeyDown={event => {
-                if (event.key === 'Escape') handleSearchToggle();
+                if (!isImeComposing(event) && event.key === 'Escape') handleSearchToggle();
               }}
               placeholder={t('helperProfile.chat.searchPlaceholder')}
               aria-label={t('helperProfile.chat.searchPlaceholder')}
