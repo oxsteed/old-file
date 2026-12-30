@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Disposable hosted SCHEMA ONLY replay. No legacy markers fabricated, no seed
+# data copied, no real DB/provider and no baseline activation.
+set -euo pipefail
+umask 077
+[[ $# -eq 5 && "$1" == --prove-schema-only ]]
+[[ "$(uname -s)" == Linux && "$EUID" -ne 0 ]]
+[[ "${PRACTICE_NATIVE_DISPOSABLE:-}" == true && "${PRACTICE_NO_EGRESS_NET:-}" == "$(readlink /proc/self/ns/net)" ]]
+[[ "$(ip -o link show | wc -l)" -eq 1 && -z "$(ip -4 route show default)" && -z "$(ip -6 route show default)" ]]
+[[ -z "${DATABASE_URL:-}${MIGRATION_DATABASE_URL:-}${PGHOST:-}${PGPASSWORD:-}${PGSERVICE:-}" ]]
+repo="$(realpath "$2")"; node_bin="$(realpath "$3")"; ref="$(realpath "$4")";out="$5"
+[[ "$(basename "$ref")" == migration-baseline-reference-1640 && -O "$ref" ]]
+[[ "$out" == /* && "$(basename "$out")" == migration-baseline-candidate-1640 && ! -e "$out" && ! -L "$out" ]]
+[[ "$(realpath "$(dirname "$out")")" == "$(dirname "$out")" && -O "$(dirname "$out")" ]]
+rootdir="${PRACTICE_DISPOSABLE_ROOT:?}"
+[[ -d "$rootdir" && -O "$rootdir" && ! -L "$rootdir" && ! -e "$rootdir/baseline-pgdata" ]]
+pg=/usr/lib/postgresql/16/bin
+for x in initdb pg_ctl createdb psql pg_dump; do [[ -x "$pg/$x" ]]; done
+cd "$repo"; [[ ! -e .env && ! -e server/.env ]]
+"$node_bin" scripts/migration-baseline-candidate.cjs --verify
+mkdir -m 700 "$out"
+complete=0
+cleanup(){
+ code=$?;trap - EXIT
+ if [[ -s "$rootdir/baseline-pgdata/postmaster.pid" ]]; then
+   "$pg/pg_ctl" -D "$rootdir/baseline-pgdata" -m fast -w stop >/dev/null 2>&1 || code=1
+ fi
+ if [[ "$complete" != 1 ]]; then rm -rf -- "$out";fi
+ exit "$code"
+}
+trap cleanup EXIT
+owner=baseline_fixture_owner; db=baseline_reference_fixture; pw="$(openssl rand -hex 32)"
+printf '%s\n' "$pw" > "$rootdir/baseline-password"
+"$pg/initdb" -D "$rootdir/baseline-pgdata" --username="$owner" --pwfile="$rootdir/baseline-password" --auth-host=scram-sha-256 --auth-local=scram-sha-256 --encoding=UTF8 --locale=C >/dev/null
+rm -- "$rootdir/baseline-password"
+"$pg/pg_ctl" -D "$rootdir/baseline-pgdata" -l "$rootdir/baseline-pg.log" -o "-h 127.0.0.1 -p 5432 -k $rootdir -c max_locks_per_transaction=4096 -c shared_buffers=128MB -c max_connections=30" -w -t 45 start >/dev/null
+PGPASSWORD="$pw" "$pg/createdb" -h 127.0.0.1 -p 5432 -U "$owner" "$db"
+psql_fixture(){ PGPASSWORD="$pw" "$pg/psql" -X -qAt -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 5432 -U "$owner" -d "$db" "$@"; }
+# Exact reference fixture role, not a production authority. Database owner
+# and built-in role memberships derive from identical initdb.
+psql_fixture -c 'CREATE ROLE authenticated_user NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE INHERIT NOREPLICATION NOBYPASSRLS'
+# Emit only all 15 hash-verified ordered SQL units. No COPY seed rows and
+# no baseline data marker. All schema SQL executes in one fresh connection.
+"$node_bin" scripts/migration-baseline-candidate.cjs --emit-schema | psql_fixture
+psql_fixture -c "SELECT coalesce(jsonb_agg(jsonb_build_object('filename',filename,'status',status,'checksum',checksum) ORDER BY filename),'[]'::jsonb) FROM _migrations" > "$out/ledger.json"
+PGPASSWORD="$pw" "$pg/pg_dump" --schema-only --no-password --lock-wait-timeout=5s -h 127.0.0.1 -p 5432 -U "$owner" -d "$db" > "$out/schema.sql"
+psql_fixture -f scripts/migration-baseline-reference-catalog.sql > "$out/catalog.json"
+psql_fixture -f scripts/migration-baseline-reference-seeds.sql > "$out/seed-candidates.ndjson"
+"$node_bin" scripts/migration-baseline-candidate.cjs --compare-schema-only "$ref" "$out"
+complete=1

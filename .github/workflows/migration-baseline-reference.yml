@@ -10,6 +10,10 @@ on:
       - 'docs/migration-consolidation/historical-migration-inventory-1640.json'
       - 'scripts/historical-migration-inventory*.cjs'
       - 'scripts/logical-migration-catalog.test.cjs'
+      - 'scripts/migration-baseline-candidate*'
+      - 'scripts/generate-migration-baseline-candidate.py'
+      - 'scripts/provision-migration-baseline-candidate-ci.sh'
+      - 'docs/migration-consolidation/candidate-1640/**'
       - 'scripts/migration-baseline-reference-*'
       - 'scripts/provision-migration-baseline-reference-ci.sh'
       - 'scripts/run-practice-acceptance-no-egress.sh'
@@ -45,6 +49,8 @@ jobs:
         run: |
           node scripts/historical-migration-inventory.cjs
           node --test scripts/historical-migration-inventory.test.cjs scripts/logical-migration-catalog.test.cjs scripts/migration-baseline-reference-evidence.test.cjs
+          node --test scripts/migration-baseline-candidate.test.cjs
+          bash -n scripts/provision-migration-baseline-candidate-ci.sh
           bash -n scripts/provision-migration-baseline-reference-ci.sh
           bash -n scripts/run-practice-acceptance-no-egress.sh
       - name: Provision native PG16 and PostGIS binaries before isolation
@@ -106,5 +112,20 @@ jobs:
             ${{ runner.temp }}/migration-baseline-reference-1640/seed-candidates.ndjson
             ${{ runner.temp }}/migration-baseline-reference-1640/ledger.json
             ${{ runner.temp }}/migration-baseline-reference-1640/reference-evidence.json
+          if-no-files-found: error
+          retention-days: 14
+      - name: Prove independent schema-only candidate in a new isolated database
+        run: |
+          out="$RUNNER_TEMP/migration-baseline-candidate-1640"
+          sudo bash scripts/run-practice-acceptance-no-egress.sh --run-disposable \
+            --uid "$(id -u)" --gid "$(id -g)" -- \
+            bash "$PWD/scripts/provision-migration-baseline-candidate-ci.sh" \
+            --prove-schema-only "$PWD" "$(command -v node)" \
+            "$RUNNER_TEMP/migration-baseline-reference-1640" "$out"
+      - name: Upload schema-only candidate proof (not baseline approval)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: migration-baseline-candidate-schema-only-1640-${{ github.sha }}
+          path: ${{ runner.temp }}/migration-baseline-candidate-1640/candidate-evidence.json
           if-no-files-found: error
           retention-days: 14
