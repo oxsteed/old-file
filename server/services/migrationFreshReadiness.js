@@ -30,7 +30,7 @@ function assessFreshRuntimeEvidence({layout,unitManifest,evidence,receiptBytes})
  need(proof.kind==='synthetic-full-source-baseline-parity-proof'&&proof.fullSyntheticSchemaAndSourceSeedParityVerified===true&&proof.legacyHistoryRows===0&&proof.seedTables===77&&proof.totalSeedRows===14604&&proof.sequenceStateExact===true&&proof.sequenceCount===813&&proof.materializedViewStateExact===true&&proof.materializedViewCount===2&&proof.baselineActivationAuthorized===false,'BASELINE_NATIVE_RECEIPT_INVALID');
  need(Object.entries(PINNED_PARITY).every(([k,v])=>proof[k]===v)&&proof.exactTransformedBytesVerified===true&&proof.orderedObjectIdentityCount===15918&&proof.arrayCastRewrites===1037,'BASELINE_PINNED_NATIVE_PARITY_MISMATCH');
  const digest=hash(receiptBytes);
- need(evidence?.actualRestrictedRole==='baseline_runtime_app'&&evidence?.journalProjectionExecuteOnly===true&&evidence?.actualTargetIdentity===evidence?.journalHeader?.targetIdentity,'BASELINE_ACTUAL_ROLE_OR_DB_IDENTITY');
+ need(evidence?.actualRestrictedRole==='baseline_runtime_app'&&evidence?.actualRestrictedRoleProof===true&&evidence?.journalProjectionExecuteOnly===true&&evidence?.actualTargetIdentity===evidence?.journalHeader?.targetIdentity,'BASELINE_ACTUAL_ROLE_OR_DB_IDENTITY');
  need(evidence.journalHeader.validationReceiptSha256===digest&&evidence.journalHeader.manifestSha256===PIN&&unitManifest.sha256===PIN,'BASELINE_RECEIPT_JOURNAL_BINDING');
  const snapshot={...evidence,targetIdentity:evidence.actualTargetIdentity,nativeCatalogAclVerified:true,independentReceiptSha256:digest};
  const report=classifyDatabase({layout,unitManifest,snapshot,requestedMode:'fresh-baseline'});

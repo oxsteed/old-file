@@ -25,7 +25,11 @@ after the completed journal, exact source/native receipt and privilege
 fences are proven. The no-argument fixed-search-path projection is
 execute-only; app role cannot read raw journal tables or write schema/
 migration metadata. Actual production provisioner authority remains
-uninstalled. Merely setting an environment flag cannot bootstrap a live DB.
+uninstalled. The separate native reserved-identity proof uses a disposable
+clone after baseline parity, never the original reference: both source
+identities are denied password login and reset/OTP issuance/consumption
+with no delivery, revocation, credential or grant change. This is scoped
+login/recovery proof, not every authentication surface. Merely setting an environment flag cannot bootstrap a live DB.
 
 The fixture then creates disposable roles and checks actual denials for
 legacy writer CONNECT and app CREATE/write privileges. This is not proof that
@@ -58,3 +62,21 @@ name is not a production identity. The original live migration count remains
 1,640 (plus any tail), until a separately approved integration is completed.
 All native tests use a fresh disposable loopback-only database with no
 provider credentials, no live data, and no actual network services.
+
+## Future physical archive relocation (not in this release)
+
+The logical active-unit reduction is independent of the physical source archive.
+A source census at the reviewed baseline branch found 236 direct migration-path
+references across server/scripts/CI (163 server test paths, 46 other server
+paths, 25 root scripts, 2 CI/Docker paths). This is a conservative literal
+reference census, not exhaustive consumer acceptance.
+
+A later physical move should first migrate all runtime/CI readers to the
+verified common layout resolver; preserve all historical Git blob IDs and
+SHA256 checksums at an explicit frozen archive path; adapt append-only
+history validation to the verified logical archive+tail; and prove ordinary
+legacy, partial upgrade, practice, full fresh bootstrap, future-tail, and
+old-image rollback independently. The old image keeps its own historical
+files, and the real historical ledger is never rewritten or filled with
+fabricated applied records. Until these gates pass the 1,640 originals stay
+exactly where they are.
