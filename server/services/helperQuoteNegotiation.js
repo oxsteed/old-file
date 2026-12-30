@@ -42,12 +42,13 @@ async function notifyQuoteEvent({userId,type,title,body,data,actionUrl,key}){
 async function helper(db,userId){if(!(await access.can(userId,'helper.offer_services',undefined,db)).allowed)fail(403,'access_required');}
 async function job(db,jobId,userId,{write=false,provider=false}={}){
  id(jobId);
- const {rows:[row]}=await db.query(`SELECT id,client_id,title,status,revision,currency_code FROM jobs WHERE id=$1 AND deleted_at IS NULL${write?' FOR UPDATE':''}`,[jobId]);
+ const {rows:[row]}=await db.query(`SELECT id,client_id,title,status,revision,currency_code,held_for_helper_id,hold_expires_at FROM jobs WHERE id=$1 AND deleted_at IS NULL${write?' FOR UPDATE':''}`,[jobId]);
  if(!row)fail(404,'not_found');
  if(!money.normalizeCurrency(row.currency_code||'USD'))fail(409,'unsupported_currency');
  if(String(row.client_id)!==String(userId))await helper(db,userId);
  if(provider&&String(row.client_id)===String(userId))fail(403,'own_job_quote');
  if(write&&!['published','matched','negotiating'].includes(row.status))fail(409,'job_not_open');
+ if(write&&String(row.client_id)!==String(userId)&&row.held_for_helper_id&&new Date(row.hold_expires_at).getTime()>Date.now()&&String(row.held_for_helper_id)!==String(userId))fail(409,'preferred_helper_hold');
  return row;
 }
 async function quote(db,quoteId,userId,write=true){
@@ -177,7 +178,7 @@ async function list(jobId,userId){
  const customer=String(owner.client_id)===String(userId);
  const {rows:quotes}=await pool.query(`SELECT hq.*, (SELECT b.id FROM bids b WHERE b.job_id=hq.job_id AND b.helper_id=hq.helper_id AND b.metadata->>'quote_id'=hq.id::text LIMIT 1) AS bid_id FROM helper_quotes hq WHERE hq.job_id=$1 AND hq.negotiation_managed AND ($2 OR hq.helper_id=$3) ORDER BY hq.created_at DESC,hq.id DESC LIMIT 200`,[jobId,customer,userId]);
  const {rows:counters}=await pool.query('SELECT * FROM helper_quote_counters WHERE quote_id=ANY($1::uuid[]) ORDER BY created_at DESC',[quotes.map(row=>row.id)]);
- return {quotes:quotes.map(stripQuote),counters,customer,currency_code:owner.currency_code||'USD',job_revision:owner.revision,open:['published','matched','negotiating'].includes(owner.status)};
+ return {quotes:quotes.map(stripQuote),counters,customer,currency_code:owner.currency_code||'USD',job_revision:owner.revision,open:['published','matched','negotiating'].includes(owner.status)&&(customer||!owner.held_for_helper_id||!(new Date(owner.hold_expires_at).getTime()>Date.now())||String(owner.held_for_helper_id)===String(userId))};
 }
 async function templates(userId){await helper(pool,userId);return (await pool.query('SELECT id,name,currency_code,line_items,version FROM helper_material_templates WHERE helper_id=$1 ORDER BY created_at DESC LIMIT 50',[userId])).rows;}
 async function templateCreate(userId,body){

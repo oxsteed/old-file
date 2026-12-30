@@ -97,8 +97,8 @@ export default function WorkList({
                         <button
                           type="button"
                           onClick={() => onQuantity(row, -1)}
-                          disabled={mutating}
-                          aria-label={t('workList.decrease')}
+                          disabled={mutating || row.mutating}
+                          aria-label={`${t('workList.decrease')}: ${row.title}`}
                           data-track-private
                         >
                           <Minus className="w-4 h-4" aria-hidden />
@@ -107,8 +107,8 @@ export default function WorkList({
                         <button
                           type="button"
                           onClick={() => onQuantity(row, 1)}
-                          disabled={mutating}
-                          aria-label={t('workList.increase')}
+                          disabled={mutating || row.mutating}
+                          aria-label={`${t('workList.increase')}: ${row.title}`}
                           data-track-private
                         >
                           <Plus className="w-4 h-4" aria-hidden />
@@ -120,8 +120,8 @@ export default function WorkList({
                         type="button"
                         className="work-list__remove"
                         onClick={() => onRemove(row)}
-                        disabled={mutating}
-                        aria-label={t('workList.remove')}
+                        disabled={mutating || row.mutating}
+                        aria-label={`${t('workList.remove')}: ${row.title}`}
                         data-track-private
                       >
                         <Trash2 className="w-4 h-4" aria-hidden />

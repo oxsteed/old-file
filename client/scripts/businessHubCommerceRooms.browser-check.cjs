@@ -48,7 +48,7 @@ test('Business Hub scoped CRM, product inventory and quote workflows',{timeout:1
  });
  await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve)});
  const origin='http://127.0.0.1:'+server.address().port;
- const biz=(id,name,role='owner')=>({id,user_id:role==='owner'?'fixture-owner':'other-owner',business_name:name,business_kind:'service',setup_status:'active',status:'active',is_owner:role==='owner',role,permissions:role==='owner'?['*']:['business.view','customers.view_assigned','customers.edit_notes'],is_listed:true});
+ const biz=(id,name,role='owner')=>({id,user_id:role==='owner'?'fixture-owner':'other-owner',business_name:name,business_kind:'service',setup_status:'active',status:'active',is_owner:role==='owner',role,permissions:role==='owner'?['*']:['business.view','customers.view_assigned','customers.edit_notes','quotes.send'],is_listed:true});
  const owned=[biz(301,'Fixture Merchant'),biz(401,'Fixture Other Merchant')],managed=[biz(202,'Fixture Assigned CRM','representative')];
  const client=(id,display_name)=>({id,display_name,email:'fixture@example.test',status:'active',total_jobs:1,lifetime_value_cents:1200,tags:[],internal_notes:'Initial note'});
  let crmRows=[client('c1','Fixture Client Alpha'),client('c2','Fixture Client Beta')];
@@ -88,6 +88,10 @@ test('Business Hub scoped CRM, product inventory and quote workflows',{timeout:1
     if(quoteFail)return fail('Fixture quote save failed');
     quoteRows=quoteRows.map(row=>row.id==='q1'?{...row,...payload}:row);return json({quote:quoteRows[0]});
    }
+   if(m==='POST'&&p==='/api/businesses/301/quotes/approved-q/convert'){
+    quoteRows=quoteRows.map(row=>row.id==='approved-q'?{...row,status:'converted',invoice_id:71}:row);
+    return json({id:71,business_id:301,currency_code:'USD'});
+   }
    if(m==='POST'&&p==='/api/businesses/301/quotes'){
     quoteRows=[{id:'q3',status:'draft',currency_code:'USD',total_cents:500,...payload},...quoteRows];return json({quote:quoteRows[0]});
    }
@@ -125,9 +129,14 @@ test('Business Hub scoped CRM, product inventory and quote workflows',{timeout:1
   if(p==='/api/businesses/301/quotes'){
    if(quoteState==='error')return fail();
    if(quoteState==='malformed')return json({unexpected:true});
-   return json({quotes:quoteRows,newQuoteCurrency:'USD'});
+   const query=url.searchParams.get('search')?.toLowerCase();
+   const offset=Number(url.searchParams.get('offset')||0),limit=Number(url.searchParams.get('limit')||20);
+   const filtered=query?quoteRows.filter(row=>row.title.toLowerCase().includes(query)):quoteRows;
+   return json({quotes:filtered.slice(offset,offset+limit),newQuoteCurrency:'USD',total:filtered.length});
   }
-  if(p==='/api/businesses/401/quotes')return json({quotes:[{id:'other-quote',title:'Fixture Other Tenant Quote',client_name:'Other',status:'draft',currency_code:'USD',total_cents:300,line_items:[]}],newQuoteCurrency:'USD'});
+  if(p==='/api/businesses/202/quotes')return json({quotes:[{id:'assigned-q',title:'Fixture Sales Quote',client_name:'Fixture',status:'draft',currency_code:'USD',total_cents:1000}],newQuoteCurrency:'USD',total:1});
+  if(p==='/api/businesses/301/invoices/71')return json({invoice:{id:71,business_id:301,client_name:'Fixture Client',invoice_number:'INV-FIXTURE-71',currency_code:'USD',total:12,status:'draft',line_items:[{description:'Fixture approved service',quantity:1}]}});
+  if(p==='/api/businesses/401/quotes')return json({quotes:[{id:'other-quote',title:'Fixture Other Tenant Quote',client_name:'Other',status:'draft',currency_code:'USD',total_cents:300,line_items:[]}],newQuoteCurrency:'USD',total:1});
   if(p==='/api/businesses/301/quote-standards')return json({defaults:{terms:'Fixture terms',version:1},templates:[]});
   if(p.endsWith('/operations-summary'))return json({data:{timezone:'America/New_York',partial:false,sections:{},tasks:[],canViewAnalytics:true}});
   if(p.endsWith('/analytics'))return json({analytics:{open_jobs:0,unread_messages:0,member_count:1}});
@@ -229,6 +238,31 @@ test('Business Hub scoped CRM, product inventory and quote workflows',{timeout:1
  const quoteCreate=writes.find(w=>w.p==='/api/businesses/301/quotes');
  assert.equal(quoteCreate.payload.line_items[0].unit_price_cents,500);assert.equal(quoteCreate.payload.expected_currency_code,'USD');
  await navigate('/business/401/workspace/quotes');await page.getByText('Fixture Other Tenant Quote',{exact:true}).waitFor();assert.equal(await page.getByText('Fixture Updated Quote',{exact:true}).count(),0);
+ // A dedicated sender can reach quotes without profile or invoice edit powers.
+ await navigate('/business/202/workspace/quotes');const senderRow=page.locator('.bq-row').filter({hasText:'Fixture Sales Quote'});await senderRow.waitFor();
+ assert.equal(await senderRow.getByRole('button',{name:'Send',exact:true}).count(),1);
+ assert.equal(await senderRow.getByRole('button',{name:'Edit Quote',exact:true}).count(),0);
+ assert.equal(await senderRow.getByRole('button',{name:'Delete',exact:true}).count(),0);
+ assert.equal(await page.getByRole('button',{name:'New Quote',exact:true}).count(),0);
+ // Converted invoice opens via the scoped invoice API; issued records cannot be deleted.
+ quoteRows=[{id:'approved-q',title:'Fixture Approved Quote',client_name:'Fixture',status:'approved',currency_code:'USD',total_cents:1200},...quoteRows,
+   ...Array.from({length:41},(_,i)=>({id:'old-'+i,title:'Fixture Older Quote '+i,client_name:'Fixture',status:'draft',currency_code:'USD',total_cents:100}))];
+ await navigate('/business/301/workspace/quotes');const approvedRow=page.locator('.bq-row').filter({hasText:'Fixture Approved Quote'});await approvedRow.waitFor();
+ assert.equal(await approvedRow.getByRole('button',{name:'Delete',exact:true}).count(),0);
+ await approvedRow.getByRole('button',{name:'Convert to Invoice'}).click();
+ await page.getByText('INV-FIXTURE-71',{exact:false}).waitFor();
+ await page.locator('.bq-workspace').getByRole('button',{name:'Close',exact:true}).click();
+ await approvedRow.getByRole('button',{name:'Invoice details',exact:true}).click();
+ await page.getByText('INV-FIXTURE-71',{exact:false}).waitFor();
+ await page.locator('.bq-workspace').getByRole('button',{name:'Close',exact:true}).click();
+ await page.locator('.bq-workspace').getByRole('button',{name:'Next',exact:true}).click();
+ await page.getByText('Fixture Older Quote 20',{exact:true}).waitFor();
+ await page.locator('.bq-workspace').getByRole('button',{name:'Next',exact:true}).click();
+ await page.getByText('Fixture Older Quote 40',{exact:true}).waitFor();
+ const quoteSearch=page.locator('.bq-workspace').getByRole('searchbox');
+ await quoteSearch.fill('Fixture Older Quote 40');await page.locator('.bq-workspace').getByRole('button',{name:'Search',exact:true}).click();
+ await page.getByText('Fixture Older Quote 40',{exact:true}).waitFor();
+ assert.equal(await page.locator('.bq-row').count(),1);
  // Arabic mobile actual mounted forms; no new writes, dirty product/CRM cancellation.
  const before=writes.length;
  await page.setViewportSize({width:320,height:740});
@@ -246,6 +280,6 @@ test('Business Hub scoped CRM, product inventory and quote workflows',{timeout:1
  assert.equal(await page.locator('.bq-heading h2').evaluate(el=>el===document.activeElement),true);
  if(process.env.MERCHANT_SCREENSHOTS){await page.locator('.bq-heading').scrollIntoViewIfNeeded();await page.screenshot({path:'/tmp/business-quotes-ar-320.png'});await page.locator('.bq-line').first().scrollIntoViewIfNeeded();await page.screenshot({path:'/tmp/business-quotes-lines-ar-320.png'});}
  await page.locator('.bq-workspace .bh-modal-actions .bh-btn').first().click();await page.locator('.bq-list').waitFor();
- assert.equal(writes.length,before);assert.equal(writes.length,10);assert.deepEqual(errors,[]);
+ assert.equal(writes.length,before);assert.equal(writes.length,11);assert.deepEqual(errors,[]);
  }finally{if(browser)await browser.close();await new Promise(r=>server.close(r))}
 });

@@ -77,6 +77,8 @@ class CustomerCoreTest {
         assertEquals("conversation/abc-1", DeepLinkRouter.routeFor("oxsteed://messages/abc-1"))
         assertEquals("wallet", DeepLinkRouter.routeFor("https://oxsteed.com/oxsteed-credit"))
         assertEquals("orders", DeepLinkRouter.routeFor("/food/orders"))
+        assertEquals("order-detail/31", DeepLinkRouter.routeFor("/food/orders/31"))
+        assertEquals("orders", DeepLinkRouter.routeFor("/orders/31"))
         assertEquals("notifications", DeepLinkRouter.routeFor("/notifications?x=1"))
         assertEquals("messages", DeepLinkRouter.routeFor("/messages/a%2Fb"))
         assertEquals("messages", DeepLinkRouter.routeFor("oxsteed://messages/..%2Fadmin"))
@@ -119,6 +121,26 @@ class CustomerCoreTest {
             val path = url.substringAfter("/api")
             return responses[path] ?: (404 to """{"error":"not found"}""")
         }
+    }
+
+    @Test fun continuationPagesAndDirectOrderUseAuthorizedApi() = runBlocking {
+        val anchor = "3c4981a0-2084-4da3-ad4b-370c1d705121"
+        val transport = FakeTransport(mutableMapOf(
+            "/food/my/orders?limit=30&pagination=stable" to (200 to """{"orders":[],"total":31,"stats":{"active":1},"nextCursor":"order-cursor"}"""),
+            "/food/my/orders?limit=30&pagination=stable&cursor=order-cursor" to (200 to """{"orders":[{"id":31}],"total":1,"nextCursor":null}"""),
+            "/food/orders/31" to (200 to """{"order":{"id":31}}"""),
+            "/messages/conversations?limit=50&pagination=stable" to (200 to """{"conversations":[],"hasMore":true,"nextCursor":"thread-cursor"}"""),
+            "/messages/conversations?limit=50&pagination=stable&cursor=thread-cursor" to (200 to """{"conversations":[{"id":"old"}],"hasMore":false,"nextCursor":null}"""),
+            "/messages/conversations/c1?limit=50&order=desc&mark_read=true&beforeMessageId=$anchor" to
+                (200 to """[{"id":"older","content":"example"}]"""),
+        ))
+        val api = fakeSessionApi(transport)
+        assertEquals("order-cursor", api.foodOrders().nextCursor)
+        assertEquals("31", api.foodOrders("order-cursor").orders.single().id)
+        assertEquals("31", api.foodOrder("31").id)
+        assertEquals("thread-cursor", api.conversationPage().nextCursor)
+        assertEquals("old", api.conversationPage("thread-cursor").items.single().id)
+        assertEquals("older", api.messages("c1", anchor).single().id)
     }
 
     @Test

@@ -20,6 +20,7 @@ async function caseFilter(restaurant,userId,params,alias='rsc') {
 const permissionsService = require('../services/permissionsService');
 const { logAdminAction } = require('../services/auditService');
 const { withTransaction } = require('../utils/transaction');
+const { remainingCents } = require('../services/foodOrderRefundCounter');
 const { processExternalRefund } = require('../services/externalRefundService');
 const storage = require('../utils/storage');
 const { uploadFile, generateKey, getSignedDownloadUrl, extractKeyFromStoredUrl } = storage;
@@ -559,7 +560,14 @@ exports.createCase = async (req, res, next) => {
       const currencyCode = normalizeCurrency(req.body.currencyCode || req.body.currency_code || order?.currency_code || restaurant.currency_code);
       const source = normalizeString(req.body.source, 40) || 'customer_app';
       const customerLocale = normalizeString(req.body.customerLocale || req.body.customer_locale, 32);
-      const requestedRefundAmountCents = cents(req.body.requestedRefundAmountCents ?? req.body.requested_refund_amount_cents);
+      const requestedRaw = req.body.requestedRefundAmountCents ?? req.body.requested_refund_amount_cents;
+      const requestedRefundAmountCents = requestedRaw == null || requestedRaw === '' ? null : Number(requestedRaw);
+      if (requestedRefundAmountCents !== null && (!Number.isSafeInteger(requestedRefundAmountCents) || requestedRefundAmountCents <= 0)) {
+        throw new AppError('Refund request must be a positive integer amount in minor units', 400, 'invalid_refund_amount');
+      }
+      if (requestedResolution === 'partial_refund' && requestedRefundAmountCents === null) {
+        throw new AppError('Partial refund request needs an amount', 400, 'invalid_refund_amount');
+      }
       const customerAppVersion = req.body.appVersion || req.body.app_version || null;
       const creationIntent = {
         customerUserId: req.user.id,
@@ -636,6 +644,10 @@ exports.createCase = async (req, res, next) => {
         return { case: replay, replayed: true };
       }
 
+      if (order && requestedRefundAmountCents !== null &&
+          (currencyCode !== normalizeCurrency(order.currency_code) || requestedRefundAmountCents > remainingCents(order.total_cents, order.metadata))) {
+        throw new AppError('Refund request exceeds the remaining refundable amount or uses the wrong currency', 400, 'invalid_refund_amount');
+      }
       await addMessage(client, supportCase, {
         senderUserId: req.user.id,
         senderType: 'customer',

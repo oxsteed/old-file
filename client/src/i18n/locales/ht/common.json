@@ -8511,6 +8511,7 @@
     "uploaded": "Imaj la telechaje an prive. Voye demann nan pou kliyan an ka wè li."
   },
   "businessStandards": {
+    "quoteExpired": "Devi sa a ekspire. Kontakte biznis ki te bay li a pou mande yon lòt.",
     "title": "Kondisyon devis ak modèl pri",
     "help": "Pri yo sèvi ak inite minè USD. Kondisyon pa defo yo aplike pou nouvo devis; chanje yo pa chanje kondisyon ki te voye deja. Modèl yo ranplase pri ak kondisyon bouyon aktyèl la.",
     "terms": "Kondisyon pou devis sa a",

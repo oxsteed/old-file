@@ -33,26 +33,29 @@ export default function BookingConfirmation({
   onBack,
   loading,
   initialAgreed = false,
+  initialConfirmation,
+  responsibilityRevision,
   initialRecipientName = '',
   initialRecipientPhone = '',
   onAgreementChange,
+  onReviewChange,
 }) {
   const { t, i18n } = useTranslation();
   const locale = i18n.language || 'en';
   const [agreed, setAgreed] = useState(initialAgreed);
-  const [confirmationHours, setConfirmationHours] = useState(24);
+  const [confirmationHours, setConfirmationHours] = useState(initialConfirmation?.confirmationHours ?? 24);
   // G-6: book for another person (recipient name + phone, no account needed).
   // Wave 4, item 64: a household template prefill names the recipient.
-  const [forSomeoneElse, setForSomeoneElse] = useState(Boolean(initialRecipientName));
-  const [recipientName, setRecipientName] = useState(initialRecipientName);
-  const [recipientPhone, setRecipientPhone] = useState(initialRecipientPhone);
+  const [forSomeoneElse, setForSomeoneElse] = useState(Boolean(initialConfirmation?.recipientName || initialConfirmation?.recipientPhone || initialConfirmation?.recipientEmail || initialRecipientName));
+  const [recipientName, setRecipientName] = useState(initialConfirmation?.recipientName ?? initialRecipientName);
+  const [recipientPhone, setRecipientPhone] = useState(initialConfirmation?.recipientPhone ?? initialRecipientPhone);
   // G-6: an email links an existing OxSteed account as the recipient, so
   // they get the invite in-app instead of only through a shared link.
-  const [recipientEmail, setRecipientEmail] = useState('');
+  const [recipientEmail, setRecipientEmail] = useState(initialConfirmation?.recipientEmail ?? '');
   // G-7: site contact who coordinates arrival on site.
-  const [siteContactName, setSiteContactName] = useState('');
-  const [siteContactPhone, setSiteContactPhone] = useState('');
-  const [siteContactEmail, setSiteContactEmail] = useState('');
+  const [siteContactName, setSiteContactName] = useState(initialConfirmation?.siteContactName ?? '');
+  const [siteContactPhone, setSiteContactPhone] = useState(initialConfirmation?.siteContactPhone ?? '');
+  const [siteContactEmail, setSiteContactEmail] = useState(initialConfirmation?.siteContactEmail ?? '');
   const deadlineLimitHours = useMemo(
     () => getDeadlineLimitHours(bookingData.requestedDate, bookingData.requestedStartTime),
     [bookingData.requestedDate, bookingData.requestedStartTime],
@@ -72,6 +75,15 @@ export default function BookingConfirmation({
   useEffect(() => {
     setConfirmationHours((current) => Math.min(deadlineLimitHours, Math.max(1, Number(current) || 1)));
   }, [deadlineLimitHours]);
+
+  const review = useMemo(() => ({
+    confirmationHours: effectiveConfirmationHours,
+    recipientName: forSomeoneElse ? recipientName : '',
+    recipientPhone: forSomeoneElse ? recipientPhone : '',
+    recipientEmail: forSomeoneElse ? recipientEmail : '',
+    siteContactName, siteContactPhone, siteContactEmail,
+  }), [effectiveConfirmationHours, forSomeoneElse, recipientName, recipientPhone, recipientEmail, siteContactName, siteContactPhone, siteContactEmail]);
+  useEffect(() => { setAgreed(false); onReviewChange?.(review); }, [review, onReviewChange, responsibilityRevision]);
 
   const handleConfirm = () => {
     if (!agreed) {

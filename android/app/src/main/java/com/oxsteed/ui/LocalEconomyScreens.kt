@@ -75,16 +75,18 @@ private data class LeScreenData(
 fun LocalEconomyScreen(
     api: LocalEconomyApi,
     store: LocalEconomyStore,
-    userId: Long,
+    userId: String,
 ) {
     val scope = rememberCoroutineScope()
     var tick by remember { mutableIntStateOf(0) }
     var notice by remember { mutableStateOf<String?>(null) }
-    var queue by remember { mutableStateOf(store.loadQueue(userId)) }
+    var queue by remember(userId) { mutableStateOf(store.loadQueue(userId)) }
     var selected by remember { mutableStateOf<LeOffering?>(null) }
     val successText = stringResource(R.string.le_success)
     val savedOfflineText = stringResource(R.string.le_saved_offline)
     val syncedText = stringResource(R.string.le_synced)
+    val rejectedText = stringResource(R.string.le_rejected)
+    var syncing by remember(userId) { mutableStateOf(false) }
     val loadFailedText = stringResource(R.string.load_failed)
 
     val (state, reload) = rememberLoad(tick) {
@@ -129,20 +131,27 @@ fun LocalEconomyScreen(
 
     fun syncQueue() {
         val waiting = queue.filter { it.state == LePendingState.WAITING }
-        if (waiting.isEmpty()) return
+        if (waiting.isEmpty() || syncing) return
+        syncing = true
         scope.launch {
             try {
-                val results = api.syncOffline(waiting)
-                persistQueue(LeOfflineQueue.applyResults(queue, results))
-                notice = syncedText
+                var rejected = false
+                for (batch in waiting.chunked(20)) {
+                    val results = api.syncOffline(batch)
+                    rejected = rejected || results.any { it.status == "rejected" }
+                    persistQueue(LeOfflineQueue.applyResults(queue, results))
+                }
+                notice = if (rejected) rejectedText else syncedText
                 tick++
-            } catch (_: ApiException) {
-                notice = savedOfflineText
+            } catch (e: ApiException) {
+                notice = if (e.status == 0) savedOfflineText else loadFailedText
+            } finally {
+                syncing = false
             }
         }
     }
 
-    LaunchedEffect(Unit) { syncQueue() }
+    LaunchedEffect(userId) { syncQueue() }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
@@ -966,6 +975,8 @@ private fun LeOfferingForm(
     var applySavings by remember(offering.offeringId) { mutableStateOf(false) }
     var target by remember(offering.offeringId) { mutableStateOf("") }
     var slotId by remember(offering.offeringId) { mutableStateOf<String?>(null) }
+    val submissionId = remember(offering.offeringId) { "v2:${UUID.randomUUID()}" }
+    var submitting by remember(offering.offeringId) { mutableStateOf(false) }
     val successText = stringResource(R.string.le_success)
     val (slotsState, _) = rememberLoad(offering.offeringId) {
         if (offering.requiresAppointment) api.slots(offering.offeringId)
@@ -1049,9 +1060,11 @@ private fun LeOfferingForm(
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
+                    enabled = !submitting,
                     onClick = {
+                        submitting = true
                         scope.launch {
-                            val key = "${offering.offeringId}:${UUID.randomUUID()}"
+                            val key = "offline:$submissionId"
                             try {
                                 when (offering.kind) {
                                     "elder_care_plan" -> api.post(
@@ -1112,7 +1125,7 @@ private fun LeOfferingForm(
                                 // Offline: queue ticket/appointment intents
                                 // only; plan and money intents stay honest
                                 // errors instead of queued promises.
-                                if (e.status == 0 && LeKinds.isOfflineQueueable(offering.kind)) {
+                                if (e.status == 0 && LeKinds.isOfflineQueueable(offering.kind) && !applySavings) {
                                     val isTicket = offering.kind in LeKinds.ticket
                                     val payload = if (isTicket) {
                                         JSONObject()
@@ -1129,7 +1142,7 @@ private fun LeOfferingForm(
                                     }
                                     onQueued(
                                         PendingLeSubmission(
-                                            clientSubmissionId = UUID.randomUUID().toString(),
+                                            clientSubmissionId = submissionId,
                                             kind = if (isTicket) "ticket" else "appointment",
                                             payloadJson = payload.toString(),
                                             createdAtMillis = System.currentTimeMillis(),
@@ -1138,6 +1151,8 @@ private fun LeOfferingForm(
                                 } else {
                                     onError()
                                 }
+                            } finally {
+                                submitting = false
                             }
                         }
                     },

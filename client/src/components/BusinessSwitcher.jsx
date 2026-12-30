@@ -1,3 +1,4 @@
+import '../styles/BusinessSwitcher.css';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import toast from 'react-hot-toast';
 import { Link, useNavigate, useLocation, useParams, matchPath } from 'react-router-dom';

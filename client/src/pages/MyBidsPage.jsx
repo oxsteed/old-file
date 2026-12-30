@@ -1,9 +1,11 @@
+import { collectPaged } from '../utils/collectPaged.mjs';
 import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import api from '../api/axios';
-import { formatCents } from '../lib/format';
+import { detectLocale } from '../lib/format';
+import { bidPriceLabel } from '../utils/bidMoney.mjs';
 import useLiveRefresh from '../hooks/useLiveRefresh';
 import PageShell from '../components/PageShell';
 import HelperWorkNotice from '../components/HelperWorkNotice';
@@ -78,8 +80,7 @@ export default function MyBidsPage() {
       setError(false);
     }
     try {
-      const res = await api.get('/bids/me');
-      const data = Array.isArray(res.data) ? res.data : (res.data?.bids || []);
+      const data = await collectPaged(params => api.get('/bids/me',{params}), res=>Array.isArray(res.data) ? res.data : res.data?.bids);
       setBids(data);
     } catch (err) {
       console.error('MyBidsPage: failed to load bids', err);
@@ -272,9 +273,7 @@ export default function MyBidsPage() {
 
                       {/* Bid amount */}
                       <p className="text-sm font-semibold text-[var(--color-success)] mt-1">
-                        {bid.amount
-                          ? formatCents(Math.round(parseFloat(bid.amount) * 100), { currency: bid.currency_code || 'USD' })
-                          : t('myBids.noAmount')}
+                        {bidPriceLabel(bid, detectLocale(), t('myBids.noAmount'))}
                         {bid.eta_hours && (
                           <span className="text-[var(--color-text-faint)] font-normal ml-2">
                             · {bid.eta_hours}h {t('myBids.estimated')}

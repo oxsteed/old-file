@@ -181,7 +181,7 @@ exports.groups56SliceENotifications = {
     body: empty,
   },
   preferred_helper_accepted: {
-    title: t('Your preferred helper accepted!', '¡Tu ayudante preferido aceptó!', 'Votre aide préférée a accepté !', 'Edè ou pi renmen an aksepte!', 'قبل المساعد المفضل لديك!'),
+    title: t('Your preferred helper confirmed availability', 'Tu ayudante preferido confirmó su disponibilidad', 'Votre prestataire préféré a confirmé sa disponibilité', 'Èd prefere ou konfime li disponib', 'أكد المساعد المفضل لديك توفره'),
     body: empty,
   },
   preferred_helper_declined: {

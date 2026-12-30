@@ -100,7 +100,7 @@ internal fun PoweredByFooter() {
 internal suspend fun syncRunnerQueue(
     api: OperatorApi,
     store: OperatorQueueStore,
-    userId: Long,
+    userId: String,
     restaurantId: Long,
     state: SignedQueueState,
 ): SignedQueueState {
@@ -122,7 +122,7 @@ internal suspend fun syncRunnerQueue(
 internal suspend fun syncPunchQueue(
     api: OperatorApi,
     store: OperatorQueueStore,
-    userId: Long,
+    userId: String,
     businessId: Long,
     state: SignedQueueState,
 ): SignedQueueState {
@@ -179,7 +179,7 @@ internal fun QueueStatusCard(
 fun RunnerSection(
     api: OperatorApi,
     queueStore: OperatorQueueStore,
-    userId: Long,
+    userId: String,
     online: Boolean,
 ) {
     val scope = rememberCoroutineScope()
@@ -1026,7 +1026,7 @@ private fun DispatchTaskCard(
 fun PortalSection(
     api: OperatorApi,
     queueStore: OperatorQueueStore,
-    userId: Long,
+    userId: String,
     online: Boolean,
     workspaces: List<RunnerWorkspace>,
 ) {
@@ -1073,7 +1073,7 @@ fun PortalSection(
 private fun PortalBody(
     api: OperatorApi,
     queueStore: OperatorQueueStore,
-    userId: Long,
+    userId: String,
     online: Boolean,
     bootstrap: PortalBootstrap,
 ) {

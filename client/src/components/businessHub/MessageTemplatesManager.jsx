@@ -3,12 +3,14 @@ import api from '../../api/axios';
 import toast from 'react-hot-toast';
 import { Plus, Trash2, Edit2, Copy, Check, MessageSquare } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import useDestructiveConfirm from '../../admin/hooks/useDestructiveConfirm';
 
 const CATEGORIES = ['general', 'appointment', 'follow_up', 'invoice', 'promotion', 'review_request', 'welcome', 'cancellation'];
 const VARIABLES = ['{client_name}', '{business_name}', '{service_name}', '{appointment_date}', '{appointment_time}', '{amount}'];
 
 export function MessageTemplatesManager({ businessId }) {
   const { t } = useTranslation();
+  const { confirmDestructive, dialog: confirmDialog } = useDestructiveConfirm();
   const [templates, setTemplates] = useState([]);
   const [loading, setLoading] = useState(false);
   const [filter, setFilter] = useState('');
@@ -53,7 +55,7 @@ export function MessageTemplatesManager({ businessId }) {
   };
 
   const remove = async (id) => {
-    if (!window.confirm(t('businessMessageTemplates.deleteConfirm'))) return;
+    if (!(await confirmDestructive({ description: t('businessMessageTemplates.deleteConfirm') }))) return;
     try {
       await api.delete(`/businesses/${businessId}/message-templates/${id}`);
       toast.success(t('businessMessageTemplates.deleteSuccess'));
@@ -317,6 +319,7 @@ export function MessageTemplatesManager({ businessId }) {
           </div>
         ))
       )}
+      {confirmDialog}
     </div>
   );
 }

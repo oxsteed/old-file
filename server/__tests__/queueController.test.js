@@ -56,3 +56,34 @@ describe('support queue business boundaries', () => {
     expect(mockQuery.mock.calls.some(([sql]) => /UPDATE support_queue/.test(sql))).toBe(false);
   });
 });
+
+test('route next selects a fresh eligible conversation under lock and skips stale candidates', async () => {
+  mockQuery.mockResolvedValueOnce({ rows: [{ queue_id: 'q-stale', conversation_id: 'stale' }] })
+    .mockResolvedValueOnce({ rows: [{ id: 'employer' }] })
+    .mockResolvedValueOnce({ rows: [{ id: 'agent' }] })
+    .mockResolvedValueOnce({ rows: [{ id: 'agent', max_concurrent_chats: 3 }] })
+    .mockResolvedValueOnce({ rows: [{ count: 0 }] })
+    .mockResolvedValueOnce({ rows: [{ conversation_id: 'eligible' }] })
+    .mockResolvedValueOnce({ rows: [{ id: 'eligible' }], rowCount: 1 })
+    .mockResolvedValueOnce({ rows: [{ id: 'assignment', conversation_id: 'eligible' }] })
+    .mockResolvedValueOnce({ rows: [{ id: 'q-next' }], rowCount: 1 });
+  const res = response();
+  await controller.routeNextConversation(requestFor('super_admin'), res);
+  const select = mockQuery.mock.calls.find(([sql]) => sql.includes('SKIP LOCKED'));
+  expect(select[0]).toContain("sc.status NOT IN ('resolved', 'closed', 'merged', 'pending_verification')");
+  expect(res.json).toHaveBeenCalledWith({ success: true, data: {
+    assignment: { id: 'assignment', conversation_id: 'eligible' }, agent: { id: 'agent' },
+  } });
+});
+
+test('route next refuses to assign once the chosen agent starts a break', async () => {
+  mockQuery.mockResolvedValueOnce({ rows: [{ conversation_id: 'eligible' }] })
+    .mockResolvedValueOnce({ rows: [{ id: 'employer' }] })
+    .mockResolvedValueOnce({ rows: [{ id: 'agent' }] })
+    .mockResolvedValueOnce({ rows: [] });
+  const res = response();
+  await controller.routeNextConversation(requestFor('super_admin'), res);
+  expect(mockQuery.mock.calls[3][0]).toContain('is_available = true FOR UPDATE');
+  expect(mockQuery.mock.calls.some(([sql]) => sql.includes('INSERT INTO conversation_assignments'))).toBe(false);
+  expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true, data: null }));
+});

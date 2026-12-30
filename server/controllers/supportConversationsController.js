@@ -2156,8 +2156,9 @@ async function addMessage(req, res) {
        LEFT JOIN users u ON u.id = sc.customer_id
        LEFT JOIN notification_preferences np ON np.user_id = sc.customer_id
        WHERE sc.id = $1
-         AND ($2::integer IS NULL OR sc.business_id = $2::integer)`,
-      [conversationId, req.params.businessId || null]
+         AND ($2::integer IS NULL OR sc.business_id = $2::integer)
+         ${req.customer360TargetId ? 'AND sc.customer_id::text = $3::text' : ''}`,
+      [conversationId, req.params.businessId || null, ...(req.customer360TargetId ? [req.customer360TargetId] : [])]
     );
     if (!convResult.rows.length) return sendError(res, 404, 'Conversation not found');
 

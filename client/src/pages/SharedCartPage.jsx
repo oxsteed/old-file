@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { CheckCircle, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
@@ -7,6 +7,7 @@ import PageMeta from '../components/PageMeta';
 import PageLoadingState from '../components/PageLoadingState';
 import WorkList from '../components/workList/WorkList';
 import { shareApi } from '../api/marketplaceApi';
+import { useAuth } from '../context/AuthContext';
 import '../styles/SharedCartPage.css';
 import { formatMoney } from '../shared/money.js';
 import { marketplaceCategoryLabel } from '../utils/marketplaceCategories';
@@ -18,8 +19,17 @@ import { marketplaceCategoryLabel } from '../utils/marketplaceCategories';
 // checkout from the funding source, so the rail shows it unknown, never
 // as a made-up number. Currency comes from the server cart row.
 export default function SharedCartPage() {
+  const { shareToken, sharedCartId } = useParams();
+  const { user, loading } = useAuth();
+  return <SharedCartReview key={JSON.stringify([shareToken, sharedCartId, user?.id || null, loading])} />;
+}
+function SharedCartReview() {
   const { t, i18n } = useTranslation();
   const { shareToken, sharedCartId } = useParams();
+  const { user, loading: authLoading } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [revisionTick, setRevisionTick] = useState(0);
   const [cart, setCart] = useState(null);
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -30,38 +40,63 @@ export default function SharedCartPage() {
   const [approved, setApproved] = useState(false);
 
   useEffect(() => {
+    let cancelled = false;
     const loadSharedCart = async () => {
+      setLoading(true);
       try {
         const response = sharedCartId
           ? await shareApi.viewSharedCartById(sharedCartId)
           : await shareApi.viewSharedCart(shareToken);
+        if (cancelled) return;
         setCart(response.data);
         setItems(response.data.items || []);
         setError(null);
+        if (user?.id && response.data.sharedCartId) {
+          try {
+            const key = `ox.shared-cart-note:${response.data.sharedCartId}`;
+            const draft = JSON.parse(sessionStorage.getItem(key) || 'null');
+            sessionStorage.removeItem(key);
+            if (draft && Date.now() - draft.at < 10 * 60 * 1000) setApprovalNotes(String(draft.notes || ''));
+          } catch { /* note draft is optional */ }
+        }
       } catch (err) {
+        if (cancelled) return;
         const message =
           err.response?.data?.error || t('marketplace.failedToLoadCart');
         setError(message);
         toast.error(message);
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
 
     if (shareToken || sharedCartId) {
       loadSharedCart();
     }
-  }, [shareToken, sharedCartId, t]);
+    return () => { cancelled = true; };
+  }, [shareToken, sharedCartId, t, user?.id, revisionTick]);
 
   const handleApproveCart = async () => {
+    if (!user?.id) {
+      try {
+        if (cart?.sharedCartId && approvalNotes) sessionStorage.setItem(`ox.shared-cart-note:${cart.sharedCartId}`, JSON.stringify({notes:approvalNotes,at:Date.now()}));
+      } catch { /* sign-in still available */ }
+      navigate('/login', { state: { from: { pathname: location.pathname, search: location.search } } });
+      return;
+    }
+    if (!cart?.reviewRevision || isApproving) return;
     setIsApproving(true);
     try {
-      if (sharedCartId) await shareApi.approveCartById(sharedCartId, approvalNotes);
-      else await shareApi.approveCart(shareToken, approvalNotes);
+      if (sharedCartId) await shareApi.approveCartById(sharedCartId, approvalNotes, cart.reviewRevision);
+      else await shareApi.approveCart(shareToken, approvalNotes, cart.reviewRevision);
       setApproved(true);
       toast.success(t('marketplace.cartApproved'));
       setShowApprovalForm(false);
     } catch (err) {
+      if (err.response?.data?.code === 'shared_cart_review_required') {
+        setShowApprovalForm(false);
+        setRevisionTick(tick => tick + 1);
+      }
       const message =
         err.response?.data?.error || t('common.errorUpdating');
       toast.error(message);
@@ -138,20 +173,22 @@ export default function SharedCartPage() {
               },
               { label: t('partsList.taxUnknown'), unknown: true },
             ],
-            note: t('marketplace.youCanReviewAndApproveThisCart'),
+            note: user?.id ? t('marketplace.youCanReviewAndApproveThisCart') : t('marketplace.signInToApproveCart', 'Sign in to approve this cart. You can review it first.'),
             // Orderable-only: an empty cart has nothing to approve, so
             // the primary action does not render at all.
             primary: items.length === 0
               ? null
               : showApprovalForm
                 ? {
-                    label: t('common.approve'),
+                    label: user?.id ? t('common.approve') : t('auth.signIn'),
+                    disabled: authLoading,
                     onClick: handleApproveCart,
                     loading: isApproving,
                   }
                 : {
                     label: t('marketplace.approveAndProceed'),
                     onClick: () => setShowApprovalForm(true),
+                    disabled: authLoading,
                   },
             secondary: showApprovalForm
               ? {

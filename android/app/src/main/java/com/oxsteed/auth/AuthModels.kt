@@ -22,7 +22,7 @@ enum class Persona(val mode: String) {
 }
 
 data class AuthUser(
-    val id: Long,
+    val id: String,
     val firstName: String?,
     val lastName: String?,
     val email: String?,
@@ -38,8 +38,18 @@ data class AuthUser(
     val persona: Persona get() = Persona.fromMode(defaultMode)
 
     companion object {
+        private fun accountId(o: JSONObject): String {
+            // UUIDs and valid legacy numeric IDs are opaque strings. Never
+            // coerce missing/null/UUID values into the shared legacy zero key.
+            val id = if (o.isNull("id")) "" else o.optString("id")
+            if (!id.matches(Regex("[A-Za-z0-9-]{1,128}")) || id == "0" || id == "null") {
+                throw ApiException(502, "Missing account identity")
+            }
+            return id
+        }
+
         fun fromJson(o: JSONObject): AuthUser = AuthUser(
-            id = o.optLong("id"),
+            id = accountId(o),
             firstName = o.optString("first_name").ifBlank { null },
             lastName = o.optString("last_name").ifBlank { null },
             email = o.optString("email").ifBlank { null },

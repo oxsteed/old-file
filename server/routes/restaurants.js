@@ -143,6 +143,17 @@ router.post('/:restaurantId/kitchen/orders/:orderId/courses/:courseNumber/action
 // All routes require a signed-in user; the controller verifies the user belongs
 // to the restaurant (and that nested rows belong to it) on every call.
 router.use(authenticate);
+// Replay may have started on a shared device before its login changed.
+// Bind the originating operator to the authenticated actor, never trust the
+// supplied header as authorization. Legacy clients without replay headers
+// continue through the existing tenant/permission checks.
+router.use((req, res, next) => {
+  const operator = req.get('X-OxSteed-Offline-Operator');
+  if (operator && String(req.user?.id) !== operator) {
+    return res.status(409).json({ code: 'offline_operator_mismatch', error: 'Offline operation belongs to a different operator' });
+  }
+  next();
+});
 
 // Open build list P-4: impersonated admin sessions must not run POS or payroll
 // money mutations.
@@ -608,6 +619,10 @@ router.patch('/:restaurantId/pos/discount-definitions/:definitionId', requireRes
 router.delete('/:restaurantId/pos/discount-definitions/:definitionId', requireRestaurantAccess(), pos.deactivateDiscountDefinition);
 router.post('/:restaurantId/pos/sync/ack', requireRestaurantAccess(), appFlow.ackPendingOperations);
 router.post('/:restaurantId/pos/pending-operations/ack', requireRestaurantAccess(), appFlow.ackPendingOperations);
+router.post('/:restaurantId/pos/sync/cash-receipt', requireRestaurantAccess(), appFlow.lookupOfflineCashReceipt);
+router.post('/:restaurantId/pos/sync/cash-corrections/preview', rejectImpersonated, requireRestaurantAccess(), appFlow.previewOfflineCashCorrection);
+router.post('/:restaurantId/pos/sync/cash-corrections', rejectImpersonated, requireRestaurantAccess(), appFlow.confirmOfflineCashCorrection);
+router.get('/:restaurantId/pos/sync/cash-corrections', rejectImpersonated, requireRestaurantAccess(), appFlow.listOfflineCashCorrections);
 router.get('/:restaurantId/pos/sync/status', requireRestaurantAccess(), appFlow.getPosSyncStatus);
 router.get('/:restaurantId/pos/sync/health', requireRestaurantAccess(), appFlow.getPosSyncStatus);
 router.get('/:restaurantId/pos/customer-wallet', requireRestaurantAccess(), appFlow.lookupPosCustomerWallet);

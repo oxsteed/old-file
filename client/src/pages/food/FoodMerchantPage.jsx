@@ -39,7 +39,7 @@ import BrandHQPanel from './BrandHQPanel';
 import StoreHubPanel from './StoreHubPanel';
 import RestaurantAccountingPanel from './RestaurantAccountingPanel';
 import RestaurantOpsPanel from '../../components/businessHub/g56/RestaurantOpsPanel';
-import { syncPendingMutations, countPendingMutations, isDeviceOnline } from '../../api/restaurantsOffline';
+import { syncPendingMutations, countPendingMutations, listPendingMutations, isDeviceOnline } from '../../api/restaurantsOffline';
 import { resolveOperationsDesk } from './merchantOperationsDesk';
 import PageShell from '../../components/PageShell';
 import MerchantHomeV2 from './MerchantHomeV2';
@@ -1800,6 +1800,8 @@ function VisitedOperation({ active, children }) {
 }
 
 function OperationsView({ t, restaurant, canManageRestaurant }) {
+  const { user } = useAuth();
+  const operatorId = user?.id;
   const [searchParams, setSearchParams] = useSearchParams();
   const [stats, setStats] = useState({});
   const report = useCallback((s) => setStats((prev) => ({ ...prev, ...s })), []);
@@ -1813,34 +1815,37 @@ function OperationsView({ t, restaurant, canManageRestaurant }) {
   // mutations replay in order when connectivity returns.
   const [online, setOnline] = useState(isDeviceOnline());
   const [pendingSync, setPendingSync] = useState(0);
+  const [pendingReview, setPendingReview] = useState({ own: [], quarantined: 0 });
   const [syncing, setSyncing] = useState(false);
 
   const refreshPending = useCallback(async () => {
     try {
       setPendingSync(await countPendingMutations(restaurant.id));
+      setPendingReview(await listPendingMutations(restaurant.id, operatorId));
     } catch {
       setPendingSync(0);
     }
-  }, [restaurant.id]);
+  }, [restaurant.id, operatorId]);
 
-  const flush = useCallback(async () => {
+  const flush = useCallback(async (manual = false) => {
     if (!isDeviceOnline() || syncing) return;
     setSyncing(true);
     try {
-      const { sent, dropped, remaining } = await syncPendingMutations(restaurant.id);
+      const { sent, blocked, quarantined, remaining } = await syncPendingMutations(restaurant.id, operatorId, manual);
+      setPendingReview(await listPendingMutations(restaurant.id, operatorId));
       setPendingSync(remaining);
       if (sent > 0) toast.success(t('restaurants.ops.offline.synced', '{{count}} change(s) synced', { count: sent }));
-      if (dropped > 0) toast.error(t('restaurants.ops.offline.syncDropped', '{{count}} change(s) could not sync', { count: dropped }));
+      if (manual && (blocked > 0 || quarantined > 0)) toast.error(t('restaurants.ops.offline.syncDropped', '{{count}} change(s) could not sync', { count: blocked + quarantined }));
     } catch {
-      // IndexedDB unavailable or similar: leave the queue alone.
+      if (manual) toast.error(t('restaurants.ops.offline.replayUnavailable', 'Unable to sync safely. Saved changes remain on this device.'));
     } finally {
       setSyncing(false);
     }
-  }, [restaurant.id, syncing, t]);
+  }, [restaurant.id, operatorId, syncing, t]);
 
   useEffect(() => {
     refreshPending();
-    const onOnline = () => { setOnline(true); flush(); };
+    const onOnline = () => { setOnline(true); flush(false); };
     const onOffline = () => setOnline(false);
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
@@ -1849,6 +1854,13 @@ function OperationsView({ t, restaurant, canManageRestaurant }) {
       window.removeEventListener('offline', onOffline);
     };
   }, [refreshPending, flush]);
+
+  const waitingEntry = pendingReview.own[0];
+  useEffect(() => {
+    if (!online || syncing || !waitingEntry || waitingEntry.state !== 'waiting' || !navigator.locks?.request) return;
+    const timer = setTimeout(() => flush(false), Math.max(1000, Number(waitingEntry.retryAfter || 0) - Date.now()));
+    return () => clearTimeout(timer);
+  }, [waitingEntry, online, syncing, flush]);
 
   const checklistCount = stats.checklists;
   const runCount = stats.runs;
@@ -1868,12 +1880,21 @@ function OperationsView({ t, restaurant, canManageRestaurant }) {
     });
   } else if (pendingSync > 0) {
     chips.push({
-      key: 'pending', target: null, tone: 'warn', action: flush,
+      key: 'pending', target: null, tone: 'warn', action: () => flush(true),
       label: syncing
         ? t('restaurants.ops.offline.syncing', 'Syncing…')
         : t('restaurants.ops.offline.pendingSync', '{{count}} to sync', { count: pendingSync }),
     });
   }
+  if (pendingReview.quarantined > 0) chips.push({
+    key: 'offline-isolated', target: null, tone: 'warn',
+    label: t('restaurants.ops.offline.otherOperator', '{{count}} isolated change(s) require the original operator or support', { count: pendingReview.quarantined }),
+  });
+  const reviewEntry = pendingReview.own.find(entry => entry.errorCode);
+  if (reviewEntry) chips.push({
+    key: 'offline-review', target: null, tone: 'warn', action: () => flush(true),
+    label: t('restaurants.ops.offline.review', 'Change #{{id}} needs review ({{code}})', { id: reviewEntry.id, code: reviewEntry.errorCode }),
+  });
   if (canManageRestaurant) {
     chips.push(
       {

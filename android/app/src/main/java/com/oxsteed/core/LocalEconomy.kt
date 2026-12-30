@@ -389,18 +389,18 @@ object LeOfflineQueue {
 class LocalEconomyStore(context: Context) {
     private val store = SecureStore(context, PREFS, ALIAS)
 
-    fun loadQueue(userId: Long): List<PendingLeSubmission> =
+    fun loadQueue(userId: String): List<PendingLeSubmission> =
         LeOfflineQueue.deserialize(store.get("queue_$userId"))
 
-    fun saveQueue(userId: Long, queue: List<PendingLeSubmission>) {
+    fun saveQueue(userId: String, queue: List<PendingLeSubmission>) {
         if (queue.isEmpty()) store.remove("queue_$userId")
         else store.put("queue_$userId", LeOfflineQueue.serialize(queue))
     }
 
-    fun saveSnapshot(userId: Long, snapshotJson: String) =
+    fun saveSnapshot(userId: String, snapshotJson: String) =
         store.put("snapshot_$userId", snapshotJson)
 
-    fun loadSnapshot(userId: Long): LeSnapshot? =
+    fun loadSnapshot(userId: String): LeSnapshot? =
         store.get("snapshot_$userId")?.let { text ->
             try {
                 LeSnapshot.fromJson(JSONObject(text))
@@ -409,7 +409,7 @@ class LocalEconomyStore(context: Context) {
             }
         }
 
-    fun clear(userId: Long) {
+    fun clear(userId: String) {
         store.remove("queue_$userId")
         store.remove("snapshot_$userId")
     }

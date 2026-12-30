@@ -92,3 +92,19 @@ describe('getMessages order parameter', () => {
       .toBeLessThan(new Date(first.body[0].created_at).getTime());
   });
 });
+
+test('earlier history uses a conversation-scoped keyset anchor for both page and read receipt', async () => {
+  const id = '3c4981a0-2084-4da3-ad4b-370c1d705121';
+  mockGetMessages([messageRow('older', '2026-12-07T08:00:00.000Z')]);
+  const res = await request(buildApp()).get(`/api/messages/conversations/conv-1?limit=50&order=desc&mark_read=true&beforeMessageId=${id}`);
+  expect(res.status).toBe(200);
+  const main = mockQuery.mock.calls.find(args => /FROM messages m/.test(args[0]));
+  expect(main[0]).toContain('anchor.conversation_id = $1');
+  expect(main[0]).toContain('(m.created_at, m.id) <');
+  expect(main[1]).toEqual(['conv-1','customer-1',50,0,id]);
+  const receipt = mockQuery.mock.calls.find(args=> /UPDATE messages\s+SET is_read/.test(args[0]));
+  expect(receipt[0]).toContain('anchor.conversation_id = $1');
+  expect(receipt[1]).toEqual(main[1]);
+  const invalid = await request(buildApp()).get('/api/messages/conversations/conv-1?order=desc&beforeMessageId=bad');
+  expect(invalid.status).toBe(400);
+});

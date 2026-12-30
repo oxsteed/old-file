@@ -120,6 +120,7 @@ export const SECTION_NAMES = {
   'my-properties': 'My Properties',
   'my-quotes': 'My Quotes',
   network: 'Network',
+  notifications: 'Notifications',
   offers: 'Offers',
   orders: 'Orders',
   parcels: 'Parcels',

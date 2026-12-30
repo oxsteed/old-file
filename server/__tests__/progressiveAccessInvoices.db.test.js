@@ -5,8 +5,8 @@ const { seedHelperPayoutReadiness } = require('./helpers/helperPayoutReadiness')
 /**
  * WP-054 invoices, quotes and recurring billing — PostgreSQL evidence with one
  * identity issuing a personal (helper) invoice and, as a manager, a business
- * invoice. After the business finance role is revoked the business surfaces
- * close, the personal invoice is untouched, the business invoice stays the
+ * invoice. After the business finance role is revoked the invoice and billing surfaces
+ * close; the separately granted quote sender can still read scoped quotes, the personal invoice is untouched, the business invoice stays the
  * business's (issuer = owner), and a committed recurring invoice is never
  * duplicated. */
 
@@ -118,7 +118,7 @@ ddescribe('personal and business invoices from one identity (WP-054, real databa
   });
   afterAll(async () => { if (pool) await pool.end(); });
 
-  test('revoking business finance rights closes business surfaces only, with no duplicate billing', async () => {
+  test('revoking business finance rights closes invoice and billing surfaces; scoped quote permissions stay independent', async () => {
     const owner = await newUser('owner'); const mgr = await newUser('mgr');
     const { rows: [b] } = await pool.query(
       `INSERT INTO businesses (user_id, business_name, is_primary, is_active, is_listed,currency_code) VALUES ($1, 'Ledger Cleaning', FALSE, TRUE, FALSE,NULL) RETURNING id`, [owner]);
@@ -157,16 +157,45 @@ ddescribe('personal and business invoices from one identity (WP-054, real databa
     await pool.query(`UPDATE business_members SET role = 'representative', role_updated_by = $2 WHERE id = $1`, [m.id, owner]);
 
     const bizInv = business.body.invoice.id;
+    const qid = quote.body.id;
     for (const res of [
       await as(mgr).get(`/api/businesses/${biz}/invoices`),
       await as(mgr).put(`/api/businesses/${biz}/invoices/${bizInv}`, { client_name: 'Changed' }),
       await as(mgr).post(`/api/businesses/${biz}/invoices/${bizInv}/send`),
       await as(mgr).post(`/api/businesses/${biz}/recurring-billing/${plan.body.id}/generate-invoice`),
-      await as(mgr).get(`/api/businesses/${biz}/quotes`),
+      await as(mgr).post(`/api/businesses/${biz}/quotes`, {client_name:'Unexpected quote',title:'Unauthorized',line_items:line}),
+      await as(mgr).put(`/api/businesses/${biz}/quotes/${qid}`, {title:'Changed quote'}),
+      await as(mgr).post(`/api/businesses/${biz}/quotes/${qid}/convert`),
+      await as(mgr).del(`/api/businesses/${biz}/quotes/${qid}`),
       await as(mgr).get(`/api/businesses/${biz}/recurring-billing`),
     ]) {
       expect([403, 404]).toContain(res.status);
       expect(JSON.stringify(res.body)).not.toMatch(/Corporate Carl|Monthly Mona/);
+    }
+    // The representative retains quotes.send from migration 245. That
+    // deliberate BQ07 capability is independent of general finance access.
+    const quoteList = await as(mgr).get(`/api/businesses/${biz}/quotes`);
+    expect(quoteList.status).toBe(200);
+    expect(quoteList.body.quotes).toHaveLength(1);
+    expect(quoteList.body.quotes[0]).toMatchObject({id:qid,title:'Windows'});
+    expect(JSON.stringify(quoteList.body)).not.toMatch(/Corporate Carl|Monthly Mona|Neighbour Nia/);
+    const quoteDetail = await as(mgr).get(`/api/businesses/${biz}/quotes/${qid}`);
+    expect(quoteDetail.status).toBe(200);
+    expect(quoteDetail.body).toMatchObject({id:qid,title:'Windows'});
+    // A revoked quote permission must close both reads without granting
+    // finance rights. Direct fixture SQL needs the same cache invalidation
+    // the membership permission API performs.
+    await pool.query(
+      `INSERT INTO membership_permission_overrides (membership_id, permission_id, effect, granted_by_user_id)
+       SELECT $1, id, 'deny', $2 FROM team_permissions WHERE code='quotes.send'`, [m.id,owner]);
+    require('../services/permissionsService').invalidateCache(biz,mgr);
+    for (const result of [
+      await as(mgr).get(`/api/businesses/${biz}/quotes`),
+      await as(mgr).get(`/api/businesses/${biz}/quotes/${qid}`),
+      await as(mgr).post(`/api/businesses/${biz}/quotes/${qid}/send`),
+    ]) {
+      expect([403,404]).toContain(result.status);
+      expect(JSON.stringify(result.body)).not.toContain('Quote Quinn');
     }
     expect((await pool.query('SELECT client_name FROM business_invoices WHERE id = $1', [bizInv])).rows[0].client_name).toBe('Corporate Carl');
 
@@ -185,7 +214,6 @@ ddescribe('personal and business invoices from one identity (WP-054, real databa
     expect((await pool.query('SELECT COUNT(*)::int AS n FROM business_invoices WHERE recurring_billing_id = $1', [plan.body.id])).rows[0].n).toBe(1);
 
     // Quote ids route correctly (:quoteId) and foreign ids are a plain 404.
-    const qid = quote.body.id;
     expect((await as(owner).get(`/api/businesses/${biz}/quotes/${qid}`)).status).toBe(200);
     expect((await as(owner).del(`/api/businesses/${biz}/quotes/999999999`)).status).toBe(404);
     expect((await as(owner).del(`/api/businesses/${biz}/quotes/${qid}`)).status).toBe(200);

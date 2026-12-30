@@ -292,6 +292,27 @@ function publicReservationPayload(body, idempotencyKey) {
   };
 }
 
+function checkVenueWallTime(body, location, input) {
+  // Older API consumers already send absolute instants. A wall-clock
+  // request must match the authoritative store zone and both UTC instants.
+  if (body.timezone === undefined && body.startsAtLocal === undefined && body.endsAtLocal === undefined) return;
+  if (!location.timezone || body.timezone !== location.timezone) {
+    throw new AppError('Restaurant time zone changed; please refresh and choose your time again', 409, 'reservation_timezone_changed');
+  }
+  try {
+    const formatter = new Intl.DateTimeFormat('en-CA', {
+      timeZone: location.timezone, year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+    });
+    const local = instant => {
+      const parts = Object.fromEntries(formatter.formatToParts(new Date(instant)).map(p => [p.type, p.value]));
+      return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
+    };
+    if (local(input.startsAt) === body.startsAtLocal && local(input.endsAt) === body.endsAtLocal) return;
+  } catch { /* invalid timezone or instant */ }
+  throw new AppError('Reservation times do not match the restaurant time zone', 400, 'reservation_timezone_mismatch');
+}
+
 function publicReservationShape(row) {
   return {
     id: Number(row.id),
@@ -336,10 +357,11 @@ exports.createPublicReservationRequest = async (req, res, next) => {
         if (existing) {
           assertReservationReplay(existing, location.id, input, "public");
           return {
-            reservation: publicReservationShape(existing),
+            reservation: { ...publicReservationShape(existing), timezone: location.timezone },
             idempotent: true,
           };
         }
+        checkVenueWallTime(req.body || {}, location, input);
         const {
           rows: [created],
         } = await client.query(
@@ -361,7 +383,7 @@ exports.createPublicReservationRequest = async (req, res, next) => {
           ],
         );
         return {
-          reservation: publicReservationShape(created),
+          reservation: { ...publicReservationShape(created), timezone: location.timezone },
           idempotent: false,
         };
       },

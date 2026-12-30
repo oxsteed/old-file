@@ -38,7 +38,7 @@ describe('localized marketing SEO shell', () => {
 
     expect(res.status).toBe(200);
     expect(res.headers['content-language']).toBe('es');
-    expect(res.text).toContain('<html lang="es">');
+    expect(res.text).toMatch(/<html\b[^>]*\slang="es"(?=\s|>)[^>]*>/);
     expect(res.text).toContain('Explora OxSteed');
     expect(res.text).toContain('Consulta el \u00e1rea de servicio');
     expect(res.text).toContain('href="https://oxsteed.com/direct/service-area?lang=es"');
@@ -63,6 +63,17 @@ describe('localized marketing SEO shell', () => {
     expect(res.text).toContain('"name":"Únete a OxSteed"');
     expect(res.text).toContain('"url":"https://oxsteed.com/helpers?lang=es"');
     expect(res.text).toContain('https://oxsteed.com/helpers?lang=es&q={search_term_string}');
+  });
+
+  test('initial homepage HTML exposes the real localized hero without waiting for React', async () => {
+    const en = await request(buildApp()).get('/');
+    const es = await request(buildApp()).get('/?lang=es');
+    expect(en.status).toBe(200);
+    expect(es.status).toBe(200);
+    expect(en.text).toContain('<h1>Local Help, When You Need It</h1>');
+    expect(es.text).toContain('<h1>Ayuda Local, Cuando la Necesitas</h1>');
+    expect(en.text).toContain('OxSteed - Hire Local Help Today');
+    expect(en.text).toContain('href="https://oxsteed.com/helpers"');
   });
 
   test('localizes the Direct geographic schema label', async () => {
@@ -121,7 +132,7 @@ describe('localized marketing SEO shell', () => {
 
     expect(res.status).toBe(200);
     expect(res.headers['content-language']).toBe('es');
-    expect(res.text).toContain('<html lang="es">');
+    expect(res.text).toMatch(/<html\b[^>]*\slang="es"(?=\s|>)[^>]*>/);
     expect(res.text).toContain('<title data-rh="true">OxSteed Media | OxSteed</title>');
     expect(res.text).toContain('Actualizaciones locales de ayudantes, negocios y restaurantes verificados en OxSteed.');
     expect(res.text).toContain('property="og:locale" content="es_ES"');
@@ -134,7 +145,7 @@ describe('localized marketing SEO shell', () => {
     expect(res.status).toBe(200);
     expect(res.headers['content-language']).toBe('es');
     expect(res.headers['x-robots-tag']).toBeUndefined();
-    expect(res.text).toContain('<html lang="es">');
+    expect(res.text).toMatch(/<html\b[^>]*\slang="es"(?=\s|>)[^>]*>/);
     expect(res.text).toContain('<title data-rh="true">Empleos en OxSteed | OxSteed</title>');
     expect(res.text).toContain('rel="canonical" href="https://oxsteed.com/careers?lang=es"');
     expect(res.text).toContain('hreflang="fr" href="https://oxsteed.com/careers?lang=fr"');
@@ -219,7 +230,7 @@ describe('localized marketing SEO shell', () => {
 
     expect(res.status).toBe(200);
     expect(res.headers['content-language']).toBe('es');
-    expect(res.text).toContain('<html lang="es">');
+    expect(res.text).toMatch(/<html\b[^>]*\slang="es"(?=\s|>)[^>]*>/);
     expect(res.text).toContain('rel="canonical" href="https://oxsteed.com/helpers/123e4567-e89b-12d3-a456-426614174000?lang=es"');
     expect(res.text).toContain('hreflang="fr" href="https://oxsteed.com/helpers/123e4567-e89b-12d3-a456-426614174000?lang=fr"');
     expect(res.text).toContain('"inLanguage":"es"');

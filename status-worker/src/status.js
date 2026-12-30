@@ -26,7 +26,7 @@ export function nextComponentState(prev, raw, confirm = 3) {
 }
 
 export function isStale(updatedAt, now = Date.now()) {
-  if (!updatedAt) return true;
+  if (!updatedAt || !Number.isFinite(new Date(updatedAt).getTime())) return true;
   return now - new Date(updatedAt).getTime() > STALE_AFTER_MS;
 }
 
@@ -64,11 +64,11 @@ export function deriveHeadline(components, { stale = false } = {}) {
   return { state: 'operational', title: 'Core systems operational', scope };
 }
 
-export function applyStale(components, updatedAt, now = Date.now()) {
-  const stale = isStale(updatedAt, now);
+export function applyStale(components, updatedAt, now = Date.now(), refreshFailed = false) {
+  const stale = refreshFailed || isStale(updatedAt, now);
   return {
     stale,
-    components: stale ? components.map((c) => ({ ...c, state: 'unknown', stale: true })) : components,
+    components: stale ? components.map((c) => ({ ...c, state: 'unknown', stale: true, lastKnownState: c.lastKnownState || c.state, lastKnownAt: c.lastCheckedAt || c.lastKnownAt || updatedAt, vantageStates: c.vantageStates ? Object.fromEntries(Object.keys(c.vantageStates).map(id => [id, 'unknown'])) : null })) : components,
   };
 }
 
@@ -80,11 +80,11 @@ export function uptimeBars(rollups, days = 90, now = new Date(), maintenanceDays
     const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - i));
     const day = d.toISOString().slice(0, 10);
     const r = byDay.get(day);
-    if (maintenanceDays.has(day)) bars.push({ day, state: 'maintenance', uptime: null, checks: 0, failures: 0 });
+    if (maintenanceDays.has(day) && (!r || !r.checks)) bars.push({ day, state: 'maintenance', uptime: null, checks: 0, failures: 0 });
     else if (!r || !r.checks) bars.push({ day, state: 'no_data', uptime: null });
     else {
       const uptime = r.checks ? ((r.checks - r.failures) / r.checks) * 100 : null;
-      bars.push({ day, state: r.failures === 0 ? 'operational' : uptime >= 99 ? 'degraded' : 'outage', uptime: round2(uptime), checks: r.checks, failures: r.failures });
+      bars.push({ day, state: r.failures === 0 ? 'operational' : uptime >= 99 ? 'degraded' : 'outage', uptime: round2(uptime), checks: r.checks, failures: r.failures, ...(r.maintenance ? { maintenance: true, maintenanceUnadjusted: Boolean(r.maintenanceUnadjusted) } : {}) });
     }
   }
   const known = bars.filter((b) => b.uptime !== null);
@@ -125,6 +125,7 @@ export function publicComponent(c, extra = {}) {
   // No internals: no probe URLs, hostnames, versions, or error strings.
   return {
     id: c.id, name: c.name, description: c.description, state: c.state || 'unknown',
+    ...(c.stale ? { stale: true, lastKnownState: c.lastKnownState, lastKnownAt: c.lastKnownAt } : {}),
     probeType: c.probe, dependencies: c.dependencies || [], money: Boolean(c.money),
     // Plain-language probe location (spec 3.3): heartbeat components are
     // proven by the app heartbeat, everything else by named vantages.

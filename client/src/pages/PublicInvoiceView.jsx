@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   AlertCircle,
@@ -74,6 +74,7 @@ function PublicInvoiceView() {
 }
 function PublicInvoiceContent({token,user,authLoading}){
   const { t,i18n } = useTranslation();
+  const location = useLocation();
 
   const [invoice, setInvoice] = useState(null);
   const [business, setBusiness] = useState(null);
@@ -338,7 +339,7 @@ function PublicInvoiceContent({token,user,authLoading}){
                       onPaid={() => setReloadKey((key) => key + 1)}
                     />
                   ) : !authLoading && !user && canTryOnline ? (
-                    <p className="piv-credit-signin"><Link to="/login" className="piv-button piv-button-secondary">{t('publicInvoice.loginToPayCredit')}</Link></p>
+                    <p className="piv-credit-signin"><Link to="/login" state={{ from: { pathname: location.pathname, search: location.search, hash: location.hash } }} className="piv-button piv-button-secondary">{t('publicInvoice.loginToPayCredit')}</Link></p>
                   ) : null}
                 </>
               )}

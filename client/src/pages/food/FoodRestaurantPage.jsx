@@ -1,3 +1,4 @@
+import { copyOrSelect } from '../../utils/copyOrSelect.mjs';
 // Local Food Directory — public restaurant profile (v3 design comp).
 // 1:1 port of the design prototype, wired to the live /food API and rendered
 // inside the real site shell (Navbar + Footer). Per-restaurant accent theming,
@@ -17,6 +18,7 @@ import toast from 'react-hot-toast';
 import { loadStripe } from '@stripe/stripe-js/pure';
 import { CardElement, Elements, ExpressCheckoutElement, useElements, useStripe } from '@stripe/react-stripe-js';
 import { useAuth } from '../../context/AuthContext';
+import { foodCheckoutScope, loadCheckout, saveCheckout, clearCheckout, persistableDraft, coordinateOrNull, prepareGuestCartHandoff, consumeGuestCartHandoff } from './foodCheckoutStorage';
 import {
   createFoodCardPaymentIntent,
   createRestaurantTopupIntent,
@@ -100,62 +102,12 @@ const CREDIT_TOPUP_STEPUP_CENTS = 25000;
 const CREDIT_TOPUP_POLL_INTERVAL_MS = 3000;
 const CREDIT_TOPUP_POLL_MAX_ATTEMPTS = 40;
 
-// ── Active-order persistence ─────────────────────────────────────────────────
-// Keeps the public tracking token so a guest can recover their order status
-// after closing the tab (orders are considered stale after 2 hours).
-const ACTIVE_ORDER_KEY = (restaurantId) => `ox.food.activeOrder.${restaurantId}`;
-const ACTIVE_ORDER_TTL_MS = 2 * 60 * 60 * 1000;
-const DRAFT_ORDER_KEY = (restaurantId) => `ox.food.draft.${restaurantId}`;
-
-function loadActiveOrder(restaurantId) {
-  try {
-    const raw = localStorage.getItem(ACTIVE_ORDER_KEY(restaurantId));
-    if (!raw) return null;
-    const saved = JSON.parse(raw);
-    if (!saved?.trackingToken || Date.now() - Number(saved.at || 0) > ACTIVE_ORDER_TTL_MS) {
-      localStorage.removeItem(ACTIVE_ORDER_KEY(restaurantId));
-      return null;
-    }
-    return saved;
-  } catch {
-    return null;
-  }
-}
-
-function saveActiveOrder(restaurantId, entry) {
-  try {
-    localStorage.setItem(ACTIVE_ORDER_KEY(restaurantId), JSON.stringify({ ...entry, at: Date.now() }));
-  } catch { /* storage full / private mode — non-fatal */ }
-}
-
-function clearActiveOrder(restaurantId) {
-  try { localStorage.removeItem(ACTIVE_ORDER_KEY(restaurantId)); } catch { /* non-fatal */ }
-}
-
-function loadDraftOrder(restaurantId) {
-  try {
-    const raw = localStorage.getItem(DRAFT_ORDER_KEY(restaurantId));
-    if (!raw) return null;
-    const saved = JSON.parse(raw);
-    if (!saved || typeof saved !== 'object') {
-      localStorage.removeItem(DRAFT_ORDER_KEY(restaurantId));
-      return null;
-    }
-    return saved;
-  } catch {
-    return null;
-  }
-}
-
-function saveDraftOrder(restaurantId, entry) {
-  try {
-    localStorage.setItem(DRAFT_ORDER_KEY(restaurantId), JSON.stringify({ ...entry, at: Date.now() }));
-  } catch { /* storage full / private mode — non-fatal */ }
-}
-
-function clearDraftOrder(restaurantId) {
-  try { localStorage.removeItem(DRAFT_ORDER_KEY(restaurantId)); } catch { /* non-fatal */ }
-}
+const loadActiveOrder = scope => loadCheckout(scope, 'active');
+const saveActiveOrder = (scope, entry) => saveCheckout(scope, 'active', entry);
+const clearActiveOrder = scope => clearCheckout(scope, 'active');
+const loadDraftOrder = scope => loadCheckout(scope, 'draft');
+const saveDraftOrder = (scope, entry) => saveCheckout(scope, 'draft', entry);
+const clearDraftOrder = scope => clearCheckout(scope, 'draft');
 
 const SERIF = "'Instrument Serif', Georgia, 'Times New Roman', serif";
 
@@ -232,7 +184,9 @@ const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 export default function FoodRestaurantPage(props={}) {
   const {restaurantId}=useParams(),location=useLocation();
   const explicitLocation=new URLSearchParams(location.search).get('locationId')||'';
-  return <FoodRestaurantPageBody key={JSON.stringify([restaurantId,explicitLocation])} {...props}/>;
+  const {user, loading, verificationUnavailable} = useAuth();
+  const identity = loading || verificationUnavailable ? 'pending' : user?.id == null ? 'guest' : `account:${user.id}`;
+  return <FoodRestaurantPageBody key={JSON.stringify([restaurantId,explicitLocation,identity])} {...props}/>;
 }
 function FoodRestaurantPageBody({ customerSnapshot = null, snapshotTab = 'menu', snapshotCategory = null } = {}) {
   const { restaurantId } = useParams();
@@ -240,13 +194,14 @@ function FoodRestaurantPageBody({ customerSnapshot = null, snapshotTab = 'menu',
   const location = useLocation();
   const { t, i18n } = useTranslation();
   const { t: tCredit } = useTranslation('credit');
-  const { user } = useAuth();
+  const { user, loading: authLoading, verificationUnavailable } = useAuth();
 
   // Data
   const [storeId, setStoreId] = useState(() => new URLSearchParams(location.search).get('locationId') || '');
   const menuScope=JSON.stringify([restaurantId,storeId]);
   const [menuRecord,setMenuRecord]=useState(()=>customerSnapshot?{scope:menuScope,data:customerSnapshot}:null);
   const data=menuRecord?.scope===menuScope?menuRecord.data:null;
+  const storageScope = authLoading || verificationUnavailable || !data ? null : foodCheckoutScope(restaurantId, data?.location?.id || storeId, user?.id);
   const [menuRevision, setMenuRevision] = useState(0);
   useEffect(() => { setStoreId(new URLSearchParams(location.search).get('locationId') || ''); }, [restaurantId, location.search]);
   const [loading, setLoading] = useState(!customerSnapshot);
@@ -382,7 +337,8 @@ function FoodRestaurantPageBody({ customerSnapshot = null, snapshotTab = 'menu',
   const orderIdempotencyRef = useRef({ key: null, fingerprint: null });
   // Recovered order from a previous visit (tracking token in localStorage).
   const [recoveredOrder, setRecoveredOrder] = useState(null);
-  const [draftHydrated, setDraftHydrated] = useState(false);
+  const [hydratedScope, setHydratedScope] = useState(null);
+  const draftHydrated = storageScope !== null && hydratedScope === storageScope;
   const [draftHasContent, setDraftHasContent] = useState(false);
 
   const restaurant = data?.restaurant;
@@ -889,12 +845,13 @@ function FoodRestaurantPageBody({ customerSnapshot = null, snapshotTab = 'menu',
   // Restore a checkout draft so the same order reappears after sign-in or page
   // refresh. The draft is kept separate from the live tracking token.
   useEffect(() => {
-    if (!restaurantId) return;
+    if (!storageScope) return;
 
-    setDraftHydrated(false);
+    setHydratedScope(null);
     setDraftHasContent(false);
 
-    const draft = loadDraftOrder(restaurantId);
+    const handoff = consumeGuestCartHandoff(storageScope);
+    const draft = loadDraftOrder(storageScope) || (handoff?.length ? {cartItems: handoff, cartStep: 'cart', cartOpen: true} : null);
     if (!draft) {
       setCartItems([]);
       setCartOpen(false);
@@ -925,11 +882,10 @@ function FoodRestaurantPageBody({ customerSnapshot = null, snapshotTab = 'menu',
       setPickupContactPhone('');
       setPaymentProof(null);
       setProofMethod('upload');
-      setDraftHydrated(true);
+      setHydratedScope(storageScope);
       return;
     }
 
-    if (draft.locationId && !new URLSearchParams(location.search).has('locationId')) setStoreId(String(draft.locationId));
     const savedCartItems = Array.isArray(draft.cartItems) ? draft.cartItems : [];
     const savedStep = draft.cartStep === 'login'
       ? 'details'
@@ -965,8 +921,8 @@ function FoodRestaurantPageBody({ customerSnapshot = null, snapshotTab = 'menu',
     setAddressState(String(draft.addressState || ''));
     setAddressZip(String(draft.addressZip || ''));
     setAddressInstructions(String(draft.addressInstructions || ''));
-    setAddressLat(Number.isFinite(Number(draft.addressLat)) ? Number(draft.addressLat) : null);
-    setAddressLng(Number.isFinite(Number(draft.addressLng)) ? Number(draft.addressLng) : null);
+    setAddressLat(coordinateOrNull(draft.addressLat));
+    setAddressLng(coordinateOrNull(draft.addressLng));
     setGuestName(String(draft.guestName || ''));
     setGuestPhone(String(draft.guestPhone || ''));
     setGuestEmail(String(draft.guestEmail || ''));
@@ -988,14 +944,14 @@ function FoodRestaurantPageBody({ customerSnapshot = null, snapshotTab = 'menu',
     if (draft.deliveryMode === 'delivery' || draft.deliveryMode === 'pickup') {
       setDeliveryMode(draft.deliveryMode);
     }
-    setDraftHydrated(true);
-  }, [restaurantId]);
+    setHydratedScope(storageScope);
+  }, [storageScope]);
 
   // Restore a still-active order from a previous visit so guests can find
   // their queue number again after closing the tab.
   useEffect(() => {
-    setRecoveredOrder(loadActiveOrder(restaurantId));
-  }, [restaurantId]);
+    setRecoveredOrder(loadActiveOrder(storageScope));
+  }, [storageScope]);
 
   // Live status (socket + poll) for the just-placed order on the confirmation
   // step, and for the recovered-order banner.
@@ -1017,10 +973,10 @@ function FoodRestaurantPageBody({ customerSnapshot = null, snapshotTab = 'menu',
     if (!recoveredOrder) return;
     const status = recoveredLiveOrder?.status;
     if (status && ['completed', 'cancelled', 'refunded'].includes(status)) {
-      clearActiveOrder(restaurantId);
+      clearActiveOrder(storageScope);
       setRecoveredOrder(null);
     }
-  }, [recoveredOrder, recoveredLiveOrder?.status, restaurantId]);
+  }, [recoveredOrder, recoveredLiveOrder?.status, storageScope]);
 
   // Default fulfillment from supported modes
   useEffect(() => {
@@ -1034,35 +990,13 @@ function FoodRestaurantPageBody({ customerSnapshot = null, snapshotTab = 'menu',
   }, [restaurant, draftHasContent]);
 
   useEffect(() => {
-    if (!restaurantId || !draftHydrated) return;
-    const hasMeaningfulDraft = cartItems.length > 0
-      || cartOpen
-      || ['login', 'details', 'payment'].includes(cartStep)
-      || addressLine1.trim().length > 0
-      || addressLine2.trim().length > 0
-      || addressCity.trim().length > 0
-      || addressZip.trim().length > 0
-      || addressInstructions.trim().length > 0
-      || guestName.trim().length > 0
-      || guestPhone.trim().length > 0
-      || guestEmail.trim().length > 0
-      || promoCode.trim().length > 0
-      || deliverySlot !== 'asap'
-      || tipPreset !== 'none'
-      || customTipText.trim().length > 0
-      || paymentMethod !== 'pay_at_restaurant'
-      || paymentReference.trim().length > 0
-      || paymentNote.trim().length > 0
-      || kitchenNotes.trim().length > 0
-      || Boolean(scheduledFor)
-      || pickupContactName.trim().length > 0
-      || pickupContactPhone.trim().length > 0
-      || Boolean(paymentProof);
+    if (!storageScope || !draftHydrated) return;
+    const hasMeaningfulDraft = persistableDraft(cartItems, cartStep);
     if (!hasMeaningfulDraft) {
-      clearDraftOrder(restaurantId);
+      clearDraftOrder(storageScope);
       return;
     }
-    saveDraftOrder(restaurantId, {
+    saveDraftOrder(storageScope, {
       locationId: data?.location?.id ?? storeId,
       cartItems,
       cartOpen,
@@ -1096,7 +1030,7 @@ function FoodRestaurantPageBody({ customerSnapshot = null, snapshotTab = 'menu',
       deliveryMode,
     });
   }, [
-    restaurantId,
+    storageScope,
     data?.location?.id,
     storeId,
     draftHydrated,
@@ -1223,6 +1157,10 @@ function FoodRestaurantPageBody({ customerSnapshot = null, snapshotTab = 'menu',
   };
   const checkoutScope=JSON.stringify([restaurantId,user?.id??null]);
   activeCheckoutScope.current=checkoutScope;
+  useEffect(() => {
+    activeCheckoutScope.current = checkoutScope;
+    return () => { activeCheckoutScope.current = null; };
+  }, [checkoutScope]);
   const quoteKey = JSON.stringify([restaurantId, user?.id ?? null, currency, quotePayload]);
   const recoveryQuoteId=paidQuoteScopeRef.current===checkoutScope?paidQuoteRef.current:null;
   const canRequestQuote = cartOpen && cartItems.length > 0 && !!restaurantId && !!restaurant
@@ -1546,7 +1484,7 @@ function FoodRestaurantPageBody({ customerSnapshot = null, snapshotTab = 'menu',
         setPlacedOrder(order || {});
         setPlacedTrackingToken(trackingToken || null);
         if (trackingToken) {
-          saveActiveOrder(restaurantId, {
+          saveActiveOrder(storageScope, {
             trackingToken,
             queueNumber: order?.queue_number ?? null,
             paymentMode,
@@ -1554,7 +1492,7 @@ function FoodRestaurantPageBody({ customerSnapshot = null, snapshotTab = 'menu',
           });
           setRecoveredOrder(null);
         }
-        clearDraftOrder(restaurantId);
+        clearDraftOrder(storageScope);
         setDraftHasContent(false);
         setCartStep('confirmed');
         // Value moments, sequenced: install prompt first, push soft-ask only
@@ -1562,6 +1500,20 @@ function FoodRestaurantPageBody({ customerSnapshot = null, snapshotTab = 'menu',
         const installShown = notifyMoneyMoment('food_order');
         if (!installShown) notifyPushMoment('food_order', { installEligible: false });
         setCartItems([]);
+        setAddressLine1('');
+        setAddressLine2('');
+        setAddressCity('');
+        setAddressState('');
+        setAddressZip('');
+        setAddressInstructions('');
+        setAddressLat(null);
+        setAddressLng(null);
+        setGuestName('');
+        setGuestPhone('');
+        setGuestEmail('');
+        setPromoCode('');
+        setDeliverySlot('asap');
+        setPaymentMethod('pay_at_restaurant');
         setTipPreset('none');
         setCustomTipText('');
         setQuoteRecord(null);
@@ -2267,12 +2219,11 @@ function FoodRestaurantPageBody({ customerSnapshot = null, snapshotTab = 'menu',
     if (dropped.length > 0) toast(t('food.restaurant.reorderDropped', { items: dropped.join(', ') }), { icon: '⚠️' });
   };
 
-  const onShare = () => {
+  const onShare = async () => {
     if (navigator.share) {
       navigator.share({ title: restaurant.display_name, url: window.location.href }).catch(() => {});
-    } else if (navigator.clipboard) {
-      navigator.clipboard.writeText(window.location.href);
-      toast.success(t('food.restaurant.linkCopied'));
+    } else {
+      if (await copyOrSelect(window.location.href,{fallback:value=>window.prompt(t('delivery.tracking.customer.copyFailed'),value)})) toast.success(t('food.restaurant.linkCopied'));
     }
   };
 
@@ -2521,7 +2472,7 @@ function FoodRestaurantPageBody({ customerSnapshot = null, snapshotTab = 'menu',
                 <button
                   type="button"
                   aria-label={t('food.restaurant.dismissOrderStatus')}
-                  onClick={() => { clearActiveOrder(restaurantId); setRecoveredOrder(null); }}
+                  onClick={() => { clearActiveOrder(storageScope); setRecoveredOrder(null); }}
                   style={{ width: 28, height: 28, borderRadius: '50%', border: 'none', background: 'var(--color-surface-2)', color: 'var(--color-text-muted)', fontSize: 15, cursor: 'pointer', lineHeight: 1, flexShrink: 0 }} data-track="ui.a612ceb6f0.1"
                 >
                   ×
@@ -2672,6 +2623,7 @@ function FoodRestaurantPageBody({ customerSnapshot = null, snapshotTab = 'menu',
                 restaurantId={restaurantId}
                 locationId={data?.location?.id || storeId}
                 locations={data?.locations || []}
+                timezone={data?.location?.timezone || data?.restaurant?.timezone}
                 accent={accent}
               />
               {address && (
@@ -2885,6 +2837,7 @@ function FoodRestaurantPageBody({ customerSnapshot = null, snapshotTab = 'menu',
                     restaurantId={restaurantId}
                     locationId={data?.location?.id || storeId}
                     locations={data?.locations || []}
+                    timezone={data?.location?.timezone || data?.restaurant?.timezone}
                     accent={accent}
                   />
                   </div>
@@ -3098,7 +3051,7 @@ function FoodRestaurantPageBody({ customerSnapshot = null, snapshotTab = 'menu',
                         <p style={{ fontSize: 14, lineHeight: 1.7, color: '#64748b' }}>
                           {t('food.restaurant.guestCheckoutNote')}
                         </p>
-                        <button type="button" onClick={openLoginGate} className="rp-text-btn-accent" data-track="ui.a612ceb6f0.52">
+                        <button type="button" onClick={() => { prepareGuestCartHandoff(storageScope, cartItems); openLoginGate(); }} className="rp-text-btn-accent" data-track="ui.a612ceb6f0.52">
                           {t('food.restaurant.signInContinue')}
                         </button>
                       </div>
@@ -3116,8 +3069,8 @@ function FoodRestaurantPageBody({ customerSnapshot = null, snapshotTab = 'menu',
                                 if (place.city) setAddressCity(place.city);
                                 if (place.state) setAddressState(place.state);
                                 if (place.zip) setAddressZip(place.zip);
-                                setAddressLat(Number.isFinite(Number(place.lat)) ? Number(place.lat) : null);
-                                setAddressLng(Number.isFinite(Number(place.lng)) ? Number(place.lng) : null);
+                                setAddressLat(coordinateOrNull(place.lat));
+                                setAddressLng(coordinateOrNull(place.lng));
                                 if (addressError) setAddressError('');
                               }}
                               placeholder={t('food.restaurant.streetPlaceholder')}
@@ -3129,15 +3082,15 @@ function FoodRestaurantPageBody({ customerSnapshot = null, snapshotTab = 'menu',
                             <p style={{ ...sectionLabel, color: '#64748b', marginBottom: 6 }}>{t('food.restaurant.aptSuite')} <span style={{ textTransform: 'none', fontWeight: 400, color: '#94a3b8' }}>({t('food.restaurant.optional')})</span></p>
                             <input value={addressLine2} onChange={(e) => setAddressLine2(e.target.value)} placeholder={t('food.restaurant.aptPlaceholder')} style={{ ...inputStyle, marginBottom: 20 }} />
                             <p className="rp-field-label">{t('food.restaurant.deliveryCity')}</p>
-                            <input value={addressCity} onChange={(e) => setAddressCity(e.target.value)} placeholder={t('food.restaurant.deliveryCityPlaceholder')} autoComplete="address-level2" className="rp-field-input rp-field-input-mb20" />
+                            <input value={addressCity} onChange={(e) => { setAddressCity(e.target.value); setAddressLat(null); setAddressLng(null); }} placeholder={t('food.restaurant.deliveryCityPlaceholder')} autoComplete="address-level2" className="rp-field-input rp-field-input-mb20" />
                             <div className="rp-field-row">
                               <div className="rp-field-col">
                                 <p className="rp-field-label">{t('food.restaurant.deliveryState')}</p>
-                                <input value={addressState} onChange={(e) => setAddressState(e.target.value)} placeholder={t('food.restaurant.deliveryStatePlaceholder')} autoComplete="address-level1" className="rp-field-input rp-field-input-mb20" />
+                                <input value={addressState} onChange={(e) => { setAddressState(e.target.value); setAddressLat(null); setAddressLng(null); }} placeholder={t('food.restaurant.deliveryStatePlaceholder')} autoComplete="address-level1" className="rp-field-input rp-field-input-mb20" />
                               </div>
                               <div className="rp-field-col">
                                 <p className="rp-field-label">{t('food.restaurant.deliveryZip')}</p>
-                                <input value={addressZip} onChange={(e) => setAddressZip(e.target.value)} placeholder={t('food.restaurant.deliveryZipPlaceholder')} autoComplete="postal-code" className="rp-field-input rp-field-input-mb20" />
+                                <input value={addressZip} onChange={(e) => { setAddressZip(e.target.value); setAddressLat(null); setAddressLng(null); }} placeholder={t('food.restaurant.deliveryZipPlaceholder')} autoComplete="postal-code" className="rp-field-input rp-field-input-mb20" />
                               </div>
                             </div>
                             <p className="rp-field-label">{t('food.restaurant.deliveryInstructions')} <span className="rp-field-label-optional">({t('food.restaurant.optional')})</span></p>
@@ -3697,7 +3650,7 @@ function FoodRestaurantPageBody({ customerSnapshot = null, snapshotTab = 'menu',
                       )}
                       <div className="rp-confirmed-row">
                       <Link to={`/restaurants/queue/${restaurant.id}`} style={{ flex: 1, textAlign: 'center', height: 44, lineHeight: '44px', background: '#f1f5f9', color: '#0f172a', borderRadius: 10, fontSize: 14, fontWeight: 600, textDecoration: 'none' }}>{t('food.order.watchQueue')}</Link>
-                      <button onClick={() => { setCartOpen(false); setCartStep('cart'); setPlacedOrder(null); setPlacedTrackingToken(null); setRecoveredOrder(loadActiveOrder(restaurantId)); setPaymentReference(''); setPaymentNote(''); setKitchenNotes(''); setScheduledFor(null); setScheduleDay('today'); setScheduleTime(''); setItemsExpanded(false); setCardError(''); setPaymentProof(null); setProofMethod('upload'); setPaymentMethod('pay_at_restaurant'); }} style={{ flex: 1, height: 44, background: accent, color: '#fff', border: 'none', borderRadius: 10, fontSize: 14, fontWeight: 600, cursor: 'pointer' }} data-track="ui.a612ceb6f0.50">{t('food.restaurant.backToMenu')}</button>
+                      <button onClick={() => { setCartOpen(false); setCartStep('cart'); setPlacedOrder(null); setPlacedTrackingToken(null); setRecoveredOrder(loadActiveOrder(storageScope)); setPaymentReference(''); setPaymentNote(''); setKitchenNotes(''); setScheduledFor(null); setScheduleDay('today'); setScheduleTime(''); setItemsExpanded(false); setCardError(''); setPaymentProof(null); setProofMethod('upload'); setPaymentMethod('pay_at_restaurant'); }} style={{ flex: 1, height: 44, background: accent, color: '#fff', border: 'none', borderRadius: 10, fontSize: 14, fontWeight: 600, cursor: 'pointer' }} data-track="ui.a612ceb6f0.50">{t('food.restaurant.backToMenu')}</button>
                       </div>
                       {placedTrackingToken && (
                         <p className="rp-confirmed-note">

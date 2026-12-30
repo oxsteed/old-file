@@ -16,7 +16,8 @@ const demoUser = {
   preferred_currency: 'USD',
   onboarding_completed: true,
 };
-exports.startPwaFixture = async () => {
+exports.startPwaFixture = async ({ distDirectory = path.join(client, 'dist'), compressAssets = false } = {}) => {
+  distDirectory = path.resolve(distDirectory);
   const state = {
     user: demoUser,
     release: 1,
@@ -138,14 +139,14 @@ exports.startPwaFixture = async () => {
       return json({});
     }
     const relative = decodeURIComponent(url.pathname).replace(/^\/+/, ''),
-      file = path.resolve(client, 'dist', relative || 'index.html');
-    if (!file.startsWith(path.join(client, 'dist') + path.sep))
+      file = path.resolve(distDirectory, relative || 'index.html');
+    if (!file.startsWith(distDirectory + path.sep))
       return json({}, 404);
     let target = file;
     if (!fs.existsSync(target) || !fs.statSync(target).isFile())
       target = url.pathname.startsWith('/assets/')
         ? null
-        : path.join(client, 'dist/index.html');
+        : path.join(distDirectory, 'index.html');
     if (!target) return json({}, 404);
     const ext = path.extname(target),
       mime = {
@@ -167,7 +168,10 @@ exports.startPwaFixture = async () => {
           '\n// isolated test release ' +
           state.release,
       );
-    fs.createReadStream(target).pipe(res);
+    if (compressAssets && ['.html', '.js', '.css', '.json', '.svg'].includes(ext) && /\bgzip\b/.test(req.headers['accept-encoding'] || '')) {
+      res.setHeader('Content-Encoding', 'gzip');
+      fs.createReadStream(target).pipe(require('node:zlib').createGzip()).pipe(res);
+    } else fs.createReadStream(target).pipe(res);
   });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   return {

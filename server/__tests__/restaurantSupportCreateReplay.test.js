@@ -210,3 +210,15 @@ test('verified guest order token allows matching signed-in actor replay but does
  const unverified=await send(CUSTOMER,original);
  expect(unverified.status).toBe(404);expect(unverified.body.case).toBeUndefined();
 });
+
+test('partial refund creation rejects excessive minor amount, signed/fractional input, and currency mismatch without side effects',async()=>{
+ for(const patch of [{requestedRefundAmountCents:501},{requestedRefundAmountCents:-125},{requestedRefundAmountCents:12.5},{currencyCode:'EUR'}]){
+   resetMocks();const fixture=creationFixture();
+   const base=mockQuery.getMockImplementation();
+   mockQuery.mockImplementation((sql,params)=>/FROM food_orders fo/.test(sql)?Promise.resolve({rows:[{id:'77',restaurant_id:'5',customer_id:CUSTOMER,total_cents:2000,currency_code:'USD',metadata:{refunded_cents:1500}}]}):base(sql,params));
+   const res=await send(CUSTOMER,{...original,...patch});
+   expect(res.status).toBe(400);
+   expect(res.body.code).toBe('invalid_refund_amount');
+   expect(fixture.sideEffects).toEqual({messages:0,events:0,assignments:0,notifications:0});
+ }
+});

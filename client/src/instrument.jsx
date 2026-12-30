@@ -11,6 +11,7 @@ import {
   useNavigationType,
 } from 'react-router-dom';
 
+import { browserHomepageBootCandidate } from './i18n/homepageBoot.mjs';
 import { clinicTelemetryPrivate, clinicPrivateTransport, clinicReference, registerClinicRecordingStop } from './utils/clinicPrivacy.mjs';
 
 const dsn = import.meta.env.VITE_SENTRY_DSN;
@@ -82,7 +83,8 @@ if (!dsn) {
   }
 
   const clinicInitial = clinicTelemetryPrivate();
-  const replay = clinicInitial ? null : Sentry.replayIntegration({
+  const deferHomeReplay = !clinicInitial && browserHomepageBootCandidate() === 'home';
+  const createReplay = () => Sentry.replayIntegration({
     maskAllText: true, maskAllInputs: true, blockAllMedia: true,
     block: ['[data-track-private]'],
     networkCaptureBodies: false,
@@ -90,6 +92,7 @@ if (!dsn) {
     beforeAddRecordingEvent: event => clinicTelemetryPrivate() ? null : event,
     beforeErrorSampling: () => !clinicTelemetryPrivate(),
   });
+  let replay = clinicInitial || deferHomeReplay ? null : createReplay();
   // This callback is installed before React mounts; the route gate waits
   // for stop() and cannot expose any clinic data if it fails.
   registerClinicRecordingStop(() => replay ? replay.stop() : undefined);
@@ -128,4 +131,23 @@ if (!dsn) {
     replaysSessionSampleRate: clinicInitial ? 0 : 0.1,
     replaysOnErrorSampleRate: clinicInitial ? 0 : 1.0,
   });
+  // DebugBear traced a forced layout to Replay's initial DOM snapshot.
+  // Keep normal error/trace reporting from startup, but don't record the
+  // ordinary public homepage's loading shell before the hero has painted.
+  // Re-check the permanently latched clinic boundary before any late attach.
+  if (deferHomeReplay) {
+    const attachReplay = () => {
+      if (replay || clinicTelemetryPrivate()) return;
+      replay = createReplay();
+      Sentry.addIntegration(replay);
+    };
+    const afterHero = () => {
+      if (window.requestIdleCallback) window.requestIdleCallback(attachReplay, { timeout: 3000 });
+      else window.setTimeout(attachReplay, 0);
+    };
+    window.addEventListener('oxsteed:homepage-painted', afterHero, { once: true });
+    // If a visitor navigates away or never reaches the hero, still enable
+    // the masked recorder later, unless the private boundary has latched.
+    window.setTimeout(attachReplay, 10000);
+  }
 }

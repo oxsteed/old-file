@@ -13,7 +13,7 @@ test('reservation card layouts and request lifecycle preserve all fields and pen
     import React from 'react';import {createRoot} from 'react-dom/client';
     import Reservation from './src/pages/food/PublicReservationRequest';
     createRoot(document.getElementById('root')).render(<Reservation t={window.t} restaurantId="restaurant-2" locationId="store-1"
-      locations={[{id:'store-1',name:'Downtown'},{id:'store-2',name:'Riverside'},{id:'store-3',name:'Archived',status:'archived'}]}/>);`},
+      locations={[{id:'store-1',name:'Downtown',timezone:'America/New_York'},{id:'store-2',name:'Riverside',timezone:'America/Port-au-Prince'},{id:'store-3',name:'Archived',status:'archived'}]}/>);`},
     bundle:true,write:false,outfile:'app.js',jsx:'automatic',define:{'import.meta.env':'{}'},plugins:[{name:'reservation-services',setup(p){
       const mocks={
         // Match the guest context without pulling every locale shard into the single browser bundle.
@@ -24,10 +24,13 @@ test('reservation card layouts and request lifecycle preserve all fields and pen
       p.onResolve({filter:/.*/},a=>mocks[a.path]?{path:a.path,namespace:'fixture'}:undefined);
       p.onLoad({filter:/.*/,namespace:'fixture'},a=>({contents:mocks[a.path],loader:'jsx',resolveDir:root}));
     }}]});
-  const browser = await chromium.launch({headless:true,channel:'chrome'});
+  const browser = await chromium.launch({
+    headless:true,
+    ...(process.env.CHROME_EXECUTABLE_PATH ? {executablePath:process.env.CHROME_EXECUTABLE_PATH,args:['--no-sandbox','--disable-dev-shm-usage']} : {channel:'chrome'}),
+  });
   try {
     for (const [language,width,dark] of [['en',320,true],['en',420,false],['ar',360,true]]) {
-      const page=await browser.newPage({viewport:{width,height:1000},timezoneId:'America/New_York'});page.setDefaultTimeout(7000);page.setDefaultNavigationTimeout(20_000);
+      const page=await browser.newPage({viewport:{width,height:1000},timezoneId:'America/Los_Angeles'});page.setDefaultTimeout(7000);page.setDefaultNavigationTimeout(20_000);
       const locale=JSON.parse(fs.readFileSync(path.join(root,`src/locales/${language}.json`)));
       const tr=locale.reservationRequest, old=locale.food.restaurant.reservation;
       const catalog={reservationRequest:tr,food:{restaurant:{reservation:old}}};
@@ -61,7 +64,7 @@ test('reservation card layouts and request lifecycle preserve all fields and pen
       assert.equal(await page.getByLabel(old.email,{exact:true}).inputValue(),'synthetic@example.test');
       await page.evaluate(()=>window.failRequest=false);await page.getByRole('button',{name:old.submit,exact:true}).click();
       await page.getByRole('heading',{name:old.received,exact:true}).waitFor();await page.getByRole('status').getByText(old.pendingHint,{exact:true}).waitFor();
-      const sent=await page.evaluate(()=>window.calls.at(-1));assert.equal(sent.id,'restaurant-2');assert.equal(sent.body.locationId,'store-2');assert.equal(sent.body.partySize,4);assert.equal(sent.body.guestName,'Synthetic Guest');assert.equal(sent.body.guestEmail,'synthetic@example.test');assert.equal(sent.body.notes,'Step-free access, please.');assert.equal(sent.body.startsAt,'2030-05-20T22:30:00.000Z');assert.equal(sent.body.endsAt,'2030-05-20T23:30:00.000Z');assert.ok(sent.key);
+      const sent=await page.evaluate(()=>window.calls.at(-1));assert.equal(sent.id,'restaurant-2');assert.equal(sent.body.locationId,'store-2');assert.equal(sent.body.partySize,4);assert.equal(sent.body.guestName,'Synthetic Guest');assert.equal(sent.body.guestEmail,'synthetic@example.test');assert.equal(sent.body.notes,'Step-free access, please.');assert.equal(sent.body.startsAt,'2030-05-20T22:30:00.000Z');assert.equal(sent.body.endsAt,'2030-05-20T23:30:00.000Z');assert.equal(sent.body.timezone,'America/Port-au-Prince');assert.equal(sent.body.startsAtLocal,'2030-05-20T18:30');assert.ok(sent.key);
       assert.equal(await page.getByRole('heading',{name:old.received,exact:true}).evaluate(el=>el===document.activeElement),true);
       await page.getByRole('button',{name:old.requestAnother,exact:true}).click();await page.getByLabel(tr.arrival,{exact:true}).waitFor();
       assert.equal(await page.getByLabel(old.partySize,{exact:true}).inputValue(),'2');assert.deepEqual(errors,[]);await page.close();

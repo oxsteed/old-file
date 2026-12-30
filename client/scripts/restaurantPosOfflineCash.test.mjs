@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isNetworkFailure, replayCashOutboxEntries } from '../src/pages/food/offlineCashReplay.js';
+import { isNetworkFailure, replayCashOutboxEntries, flushDurableCashQueue } from '../src/pages/food/offlineCashReplay.js';
 
 test('cash replay removes only completed entries and preserves order after a failure', async () => {
   const entries = [
@@ -23,4 +23,36 @@ test('cash replay removes only completed entries and preserves order after a fai
 test('network failures are replayable while server responses remain fail-closed', () => {
   assert.equal(isNetworkFailure({ code: 'ERR_NETWORK' }), true);
   assert.equal(isNetworkFailure({ response: { status: 422 } }), false);
+});
+
+test('acknowledging a sale with a concurrent append keeps the later sale', async () => {
+  const { durableQueue } = await import('../src/api/durableLocalQueue.js');
+  const records = new Map();
+  const storage = {
+    get length() { return records.size; },
+    getItem: k => records.get(k) ?? null,
+    setItem: (k, v) => records.set(k, v),
+    removeItem: k => records.delete(k),
+    key: i => [...records.keys()][i],
+  };
+  storage.setItem('cash', JSON.stringify([{operationId:'A',createdAt:'2026-01-01'}]));
+  const queue = durableQueue('cash', 'operationId', storage);
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  Object.defineProperty(globalThis, 'navigator', {configurable:true, value:{locks:{request: async (_, __, cb) => cb({})}}});
+  try {
+    await flushDurableCashQueue(queue, 'cash', async () => {
+      queue.put({operationId:'B',createdAt:'2026-01-02'});
+    });
+  } finally {
+    if (previous) Object.defineProperty(globalThis, 'navigator', previous);
+    else delete globalThis.navigator;
+  }
+  assert.deepEqual(queue.list().map(x => x.operationId), ['B']);
+});
+
+test('POS hook dispatches durable acknowledgement path', async () => {
+  const {readFileSync} = await import('node:fs');
+  const source = readFileSync(new URL('../src/pages/food/usePosSync.js', import.meta.url), 'utf8');
+  assert.match(source, /await flushDurableCashQueue\(cashQueue\(restaurantId\), CASH_OUTBOX_KEY\(restaurantId\), replayCashEntry\)/);
+  assert.doesNotMatch(source, /writeCashOutbox|setCashOutboxCount/);
 });

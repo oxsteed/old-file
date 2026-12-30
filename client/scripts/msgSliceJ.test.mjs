@@ -277,3 +277,63 @@ test('shared browser never flushes another account, business or unowned legacy m
   }
   assert.deepEqual((await store.list()).map(entry => entry.id), ['old']);
 });
+
+test('reconnect drains independent conversations even when first thread is stalled', async () => {
+  const queue = new OutboxQueue(createMemoryStore(), outboxScope('staff1', 1));
+  await queue.enqueue({ conversationId: 'slow', content: 'A' });
+  await queue.enqueue({ conversationId: 'fast', content: 'B' });
+  let unblock;
+  const gate = new Promise(resolve => { unblock = resolve; });
+  const first = queue.flushFor('slow', async () => gate);
+  const fast = await queue.flushFor('fast', async () => {});
+  assert.equal(fast.sent, 1);
+  unblock();
+  assert.equal((await first).sent, 1);
+  assert.equal(await queue.count(), 0);
+});
+
+test('permanent entry is recoverable, later entries await a deliberate discard and send once', async () => {
+  const store = createMemoryStore();
+  const scope = outboxScope('staff1', 1);
+  const firstQueue = new OutboxQueue(store, scope);
+  const bad = await firstQueue.enqueue({ conversationId: 'thread', content: 'invalid' });
+  await firstQueue.enqueue({ conversationId: 'thread', content: 'valid' });
+  const sent = [];
+  const send = async entry => {
+    if (entry.id === bad.id) throw Object.assign(new Error('permanent'), { permanent: true });
+    sent.push(entry.content);
+  };
+  await firstQueue.flushFor('thread', send);
+  const reopened = new OutboxQueue(store, scope);
+  assert.equal((await reopened.listFor('thread'))[0].blocked, true);
+  await reopened.flushFor('thread', send);
+  assert.deepEqual(sent, []);
+  const other = new OutboxQueue(store, outboxScope('staff2', 1));
+  assert.equal(await other.resolveBlocked('thread', bad.id, true), false);
+  assert.equal(await reopened.resolveBlocked('thread', bad.id, true), true);
+  await reopened.flushFor('thread', send);
+  assert.deepEqual(sent, ['valid']);
+  assert.equal(await reopened.count(), 0);
+});
+
+test('same-thread flush started while first send is pending drains newly queued entries', async () => {
+  const queue = new OutboxQueue(createMemoryStore(), outboxScope('staff1', 1));
+  await queue.enqueue({ conversationId: 'thread', content: 'first' });
+  let release;
+  let firstStarted;
+  const started = new Promise(resolve => { firstStarted = resolve; });
+  const gate = new Promise(resolve => { release = resolve; });
+  const sent = [];
+  const first = queue.flushFor('thread', async entry => {
+    firstStarted();
+    await gate;
+    sent.push(entry.content);
+  });
+  await started;
+  await queue.enqueue({ conversationId: 'thread', content: 'second' });
+  const second = queue.flushFor('thread', async entry => { sent.push(entry.content); });
+  release();
+  await Promise.all([first, second]);
+  assert.deepEqual(sent, ['first', 'second']);
+  assert.equal(await queue.count(), 0);
+});

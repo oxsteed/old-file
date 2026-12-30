@@ -1,5 +1,5 @@
 import React, { useCallback,useEffect,useRef,useState } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../context/AuthContext';
 import { getCampaign, joinCampaign, checkLaneAccess, submitCampaignForReview, withdrawCampaign, reviewCampaign } from '../../api/logistics';
@@ -33,6 +33,7 @@ function CampaignDetailRecord() {
   const tx = (key, fallback, opts = {}) => t(key, { defaultValue: fallback, ...opts });
   const { user }     = useAuth();
   const navigate     = useNavigate();
+  const location = useLocation();
 
   const [campaign, setCampaign]     = useState(null);
   const [loading, setLoading]       = useState(true);
@@ -67,6 +68,20 @@ function CampaignDetailRecord() {
   },[id]);
   const reload=load;
   useEffect(()=>{load();return()=>{fetchSequence.current++;};},[load]);
+  useEffect(() => {
+    if (!user?.id || !campaign) return;
+    try {
+      const key = `ox:campaign-join:${id}`;
+      const cached = JSON.parse(sessionStorage.getItem(key) || 'null');
+      sessionStorage.removeItem(key);
+      if (cached && cached.expiresAt > Date.now() && Number.isSafeInteger(cached.qty) && cached.qty >= 1
+          && campaign.approval_state === 'approved' && ['open','pledging'].includes(campaign.status)
+          && !campaign.my_participation) {
+        setJoinData(current => ({ ...current, committed_qty: cached.qty }));
+        setShowJoinForm(true);
+      }
+    } catch { /* optional storage */ }
+  }, [user?.id, campaign, id]);
   const laneCountry=String(joinData.destination_country||user?.country_code||user?.country||campaign?.destination_country||'').trim().toUpperCase();
   const laneRole=user?.logistics_role||user?.role;
   const verified=String(Boolean(user?.business_verified||user?.is_business_verified));
@@ -90,7 +105,13 @@ function CampaignDetailRecord() {
   const qty=Number(joinData.committed_qty);
   const qtyValid=Number.isSafeInteger(qty)&&qty>=1;
   const handleJoin = async () => {
-    if (!user) { navigate('/login'); return; }
+    if (!user) {
+      // Non-sensitive quantity only, tab-scoped and short-lived. Do not
+      // persist destination/address details or automatically commit on return.
+      try { sessionStorage.setItem(`ox:campaign-join:${id}`, JSON.stringify({ qty, expiresAt: Date.now() + 15 * 60 * 1000 })); } catch { /* optional storage */ }
+      navigate('/login', { state: { from: { pathname: location.pathname, search: location.search, hash: location.hash } } });
+      return;
+    }
     if(!canConfirmJoin)return;
     setJoining(true);setJoinError('');
     try {

@@ -1,5 +1,7 @@
 package com.oxsteed.core
 
+import com.oxsteed.auth.ApiException
+
 import org.json.JSONArray
 import org.json.JSONObject
 import java.math.BigDecimal
@@ -698,12 +700,16 @@ data class OperatorAccess(
 
 class OperatorApi(private val api: CustomerApi) {
 
-    /** Probe for tab visibility; a failed probe proves nothing and hides. */
-    suspend fun access(): OperatorAccess {
-        val workspaces = runCatching { workspaces() }.getOrDefault(emptyList())
-        val stations = runCatching { myStations() }.getOrDefault(emptyList())
-        return OperatorAccess(workspaces, stations)
-    }
+    // Only a definitive denied/nonexistent role is empty. Transient errors
+    // propagate to an unverified state so the shell can retry without
+    // advertising any private work surface.
+    private suspend fun <T> accessible(block: suspend () -> List<T>): List<T> =
+        try { block() } catch (e: ApiException) {
+            if (e.status == 403 || e.status == 404) emptyList() else throw e
+        }
+    suspend fun access(): OperatorAccess = OperatorAccess(
+        accessible { workspaces() }, accessible { myStations() },
+    )
 
     suspend fun workspaces(): List<RunnerWorkspace> =
         api.get("/runner/workspaces").optJSONArray("workspaces")

@@ -179,7 +179,7 @@ test('confirmed subscriber preferences cannot be hijacked without confirmation',
 });
 
 
-test('overnight maintenance window excludes its final calendar day', async () => {
+test('overnight maintenance with no sample details retains final-day failures', async () => {
   const { componentExtras } = await import('../src/probes.js');
   const store = new MemoryStore();
   const end = new Date(); end.setUTCHours(1, 0, 0, 0);
@@ -190,8 +190,9 @@ test('overnight maintenance window excludes its final calendar day', async () =>
   store.rollups.push({ componentId: 'web', day: end.toISOString().slice(0, 10), checks: 100, failures: 50 });
   const extras = await componentExtras(store, 'web');
   const bar = extras.bars.find((b) => b.day === end.toISOString().slice(0, 10));
-  assert.equal(bar.state, 'maintenance');
-  assert.equal(extras.uptime90d, null);
+  assert.equal(bar.state, 'outage');
+  assert.equal(bar.maintenanceUnadjusted, true);
+  assert.equal(extras.uptime90d, 50);
 });
 
 test('wired probe defaults cover payments credit verify search database', async () => {
@@ -230,4 +231,57 @@ test('heartbeat proves heartbeat components only, never web or payments', async 
   assert.equal((await beat('web')).status, 404);
   assert.equal((await beat('payments')).status, 404);
   assert.equal((await beat('api')).status, 404);
+});
+
+test('refresh failure makes recent cached components and vantage state unknown', async () => {
+  const store = new MemoryStore();
+  const updatedAt = new Date(Date.now() - 45_000).toISOString();
+  const generatedAt = updatedAt;
+  await store.publishSnapshot({ updatedAt, generatedAt, components: [{ id: 'web', name: 'Web', state: 'operational', vantageStates: { edge: 'operational' } }],
+    vantages: [{ id: 'edge', state: 'operational' }] });
+  store.getComponents = async () => { throw new Error('store unavailable'); };
+  const response = await handleRequest(new Request('https://status.oxsteed.com/api/v2/snapshot.json'), {}, store);
+  const snapshot = await response.json();
+  assert.equal(snapshot.stale, true);
+  assert.equal(snapshot.headline.state, 'unknown');
+  assert.equal(snapshot.components[0].state, 'unknown');
+  assert.equal(snapshot.components[0].lastKnownState, 'operational');
+  assert.equal(snapshot.components[0].lastKnownAt, updatedAt);
+  assert.equal(snapshot.components[0].vantageStates.edge, 'unknown');
+  assert.equal(snapshot.vantages[0].state, 'unknown');
+});
+
+test('maintenance excludes only in-window samples including exclusive midnight end', async () => {
+  const { componentExtras } = await import('../src/probes.js');
+  const store = new MemoryStore();
+  const now = new Date('2026-12-30T02:00:00Z');
+  await store.saveMaintenance({ id: 'm', componentIds: ['web'], startsAt: '2026-12-29T23:55:00.000Z',
+    endsAt: '2026-12-30T00:00:00.000Z', announcedAt: '2026-12-25T00:00:00.000Z' });
+  for (const [checkedAt, ok] of [
+    ['2026-12-29T23:54:00.000Z', false], ['2026-12-29T23:56:00.000Z', false],
+    ['2026-12-29T23:59:00.000Z', true], ['2026-12-30T00:00:00.000Z', false],
+    ['2026-12-30T00:01:00.000Z', true],
+  ]) await store.addSample({ componentId: 'web', checkedAt, ok, rawState: ok ? 'operational' : 'major_outage' });
+  const { bars, uptime90d } = await componentExtras(store, 'web', now);
+  assert.equal(bars.at(-2).checks, 1);
+  assert.equal(bars.at(-2).failures, 1);
+  assert.equal(bars.at(-1).checks, 2);
+  assert.equal(bars.at(-1).maintenance, undefined);
+  assert.equal(uptime90d, 33.33);
+});
+
+test('human confirmation/dismissal does not repeat one outage; recovery allows new draft', async () => {
+  const { ensureMajorOutageDraft } = await import('../src/index.js');
+  const store = new MemoryStore();
+  const outage = { id: 'web', name: 'Web', state: 'major_outage', majorOutageStartedAt: '2026-12-29T00:00:00Z' };
+  await ensureMajorOutageDraft(store, [outage]);
+  const first = store.incidents[0];
+  await store.saveIncident({ ...first, autoDraft: false });
+  await ensureMajorOutageDraft(store, [outage]);
+  await store.saveIncident({ ...first, autoDraft: false, dismissed: true, status: 'resolved' });
+  await ensureMajorOutageDraft(store, [outage]);
+  assert.equal(store.incidents.length, 1);
+  await ensureMajorOutageDraft(store, [{ ...outage, state: 'operational' }]);
+  await ensureMajorOutageDraft(store, [{ ...outage, majorOutageStartedAt: '2026-12-30T00:00:00Z' }]);
+  assert.equal(store.incidents.length, 2);
 });

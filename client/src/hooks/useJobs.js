@@ -1,3 +1,4 @@
+import { collectPaged } from '../utils/collectPaged.mjs';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import api from '../api/axios';
 // D-2768: no stored-profile gate. The httpOnly cookie is authoritative;
@@ -128,8 +129,7 @@ export default function useJobs() {
   };
 
   const getJobBids = useCallback(async (jobId) => {
-    const { data } = await api.get(`/bids/job/${jobId}`);
-    return data;
+    return collectPaged(params => api.get(`/bids/job/${jobId}`,{params}),r=>r.data);
   }, []);
 
   const getMyBids = async (status) => {

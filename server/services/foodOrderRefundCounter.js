@@ -59,7 +59,7 @@ const RESERVED_FOOD_ORDER_METADATA_KEYS = [
   'creditTransactionId', 'oxsteedCreditTransactionId', 'walletAccountId',
   'walletLedgerEntryId', 'originalDebitEntryId', 'originalPaymentId',
   'trackingToken', 'tracking_token', 'pickupCodeAttempts', 'creditKioskDeviceId',
-  'idempotency', 'idempotencyRequestFingerprint', 'clientOrderId', 'client_order_id',
+  'idempotency', 'idempotencyRequestFingerprint', 'clientOrderId', 'client_order_id', 'posCreatedByUserId',
   'posDiscount', 'posDiscounts', 'promotion', 'loyaltyRedemption', 'pricing',
   'splitFromOrderId', 'splitSeats',
 ];

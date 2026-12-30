@@ -59603,6 +59603,7 @@
     }
   },
   "reservationRequest": {
+    "invalidClock": "Restoranın saat diliminde belirsiz olmayan bir saat seçin.",
     "eyebrow": "Ziyaretinizi planlayın",
     "steps": "Rezervasyon isteği adımları",
     "visit": "Ziyaretiniz",

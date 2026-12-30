@@ -67,6 +67,8 @@
     <string name="back">Retounen</string>
     <string name="empty_conversations">Pa gen konvèsasyon ankò.</string>
     <string name="empty_messages">Pa gen mesaj ankò. Di bonjou.</string>
+    <string name="loading_messages">Ap chaje mesaj yo…</string>
+    <string name="load_older_messages">Chaje mesaj ki pi ansyen</string>
     <string name="message_hint">Mesaj</string>
     <string name="send">Voye</string>
     <string name="waiting_to_send">Sove sou telefòn nan. N ap tann koneksyon.</string>
@@ -443,4 +445,6 @@
     <string name="le_confirm_amount">Konfime %1$s</string>
     <string name="update_required">Gen yon mizajou obligatwa ki disponib. Tanpri mete OxSteed ajou pou w kontinye.</string>
     <string name="update_now">Mete ajou kounye a</string>
+    <string name="load_more">Chaje plis</string>
+    <string name="loading">Ap chaje…</string>
 </resources>

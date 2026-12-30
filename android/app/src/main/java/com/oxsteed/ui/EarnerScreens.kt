@@ -67,7 +67,7 @@ fun WorkScreen(
     operatorApi: OperatorApi? = null,
     operatorAccess: OperatorAccess? = null,
     queueStore: OperatorQueueStore? = null,
-    userId: Long = 0,
+    userId: String = "",
     online: Boolean = true,
 ) {
     val hasWorkspaces = operatorAccess?.workspaces?.isNotEmpty() == true

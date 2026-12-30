@@ -890,9 +890,18 @@ async function handleHomepage(template, res, req) {
   );
   html = addLanguageAlternates(html, baseUrl);
   html = injectJsonLd(html, jsonLd);
+  // The first HTML should carry the landing page's actual headline, not
+  // alternate SEO-only copy that disappears when JavaScript initializes.
+  // Keep title/description metadata and all crawlable links unchanged.
+  const hero = getSeoLocale(language)?.hero;
+  const shellPage = {
+    ...page,
+    title: typeof hero?.title === 'string' && hero.title.trim() ? hero.title.replace(/\s+/g, ' ') : page.title,
+    description: typeof hero?.subtitle === 'string' && hero.subtitle.trim() ? hero.subtitle : page.description,
+  };
   html = html.replace(
     '<div id="root"></div>',
-    `<div id="root">${buildMarketingStaticShell(page, '/', req)}</div>`,
+    `<div id="root">${buildMarketingStaticShell(shellPage, '/', req)}</div>`,
   );
   res.set('Content-Type', 'text/html');
   res.set('Content-Language', language);

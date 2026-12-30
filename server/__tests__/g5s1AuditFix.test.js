@@ -166,8 +166,7 @@ describe('G5R-B1 quote approval binds content, sent content locked', () => {
     const res = mockRes(); const next = jest.fn();
     await quotes.updateQuote(req({ client_name: 'Ana', title: 'Job', line_items: items, tax_rate: 0 }), res, next);
     expect(res.statusCode).toBe(200);
-    const upd = calls.find((c) => /UPDATE business_quotes/.test(c.sql));
-    expect(upd.sql).not.toMatch(/approved_by\s*=\s*NULL/);
+    expect(calls.some(c => /UPDATE business_quotes/.test(c.sql))).toBe(false);
   });
 
   test('content edit on a sent quote is refused 409, nothing written', async () => {

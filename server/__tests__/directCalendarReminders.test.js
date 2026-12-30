@@ -45,7 +45,7 @@ describe('direct calendar reminders', () => {
     await expect(processDirectCalendarReminders()).resolves.toEqual({ sent: 1, failed: 0 });
 
     expect(sendEmail).toHaveBeenCalledWith(expect.objectContaining({
-      idempotencyKey: expect.stringMatching(/^direct-calendar-reminder:44:24_hour:customer@example.com$/),
+      idempotencyKey: expect.stringMatching(/^direct-calendar-reminder:44:24_hour:0:customer@example.com$/),
     }));
     const payload = sendEmail.mock.calls[0][0];
     expect(payload.html).not.toContain('<script>alert(1)</script>');
@@ -82,7 +82,7 @@ describe('direct calendar reminders', () => {
     const scheduled = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
     let deliverySeq = 0;
     db.query.mockImplementation(async (sql) => {
-      if (String(sql).includes('FROM quote_requests')) {
+      if (String(sql).includes('SELECT quote_requests.id')) {
         return { rows: [{
           id: 46,
           first_name: 'Jo',
@@ -107,10 +107,31 @@ describe('direct calendar reminders', () => {
     expect(recipients).toEqual(['customer@example.com', 'helper@example.com']);
     const keys = sendEmail.mock.calls.map(([arg]) => arg.idempotencyKey).sort();
     expect(keys).toEqual([
-      'direct-calendar-reminder:46:24_hour:customer@example.com',
-      'direct-calendar-reminder:46:24_hour:helper@example.com',
+      'direct-calendar-reminder:46:24_hour:0:customer@example.com',
+      'direct-calendar-reminder:46:24_hour:0:helper@example.com',
     ]);
     const sentMarks = db.query.mock.calls.filter(([sql]) => String(sql).includes("status = 'sent'"));
     expect(sentMarks).toHaveLength(2);
   });
+});
+
+test('DR01 scans actual due windows and pages past 200 already-delivered visits', async () => {
+  const scheduled = new Date(Date.now() + 2 * 3600000).toISOString();
+  const row = id => ({id,email:'customer@example.invalid',scheduled_start_at:scheduled,calendar_schedule_revision:3});
+  let page = 0;
+  db.query.mockImplementation(async (sql, params) => {
+    if (sql.includes('SELECT quote_requests.id')) {
+      page++;
+      expect(sql).toContain("INTERVAL '3 hours'");
+      expect(sql).toContain("INTERVAL '23 hours'");
+      if(page===1) return {rows:Array.from({length:200},(_,i)=>row(i+1))};
+      expect(params).toEqual([scheduled,200]);
+      return {rows:[row(201)]};
+    }
+    if (sql.includes('INSERT INTO direct_calendar_reminder_deliveries')) return {rows:params[0]===201?[{id:201}]:[]};
+    return {rows:[]};
+  });
+  sendEmail.mockResolvedValue({success:true});
+  expect(await processDirectCalendarReminders()).toEqual({sent:1,failed:0});
+  expect(sendEmail).toHaveBeenCalledWith(expect.objectContaining({idempotencyKey:'direct-calendar-reminder:201:2_hour:3:customer@example.invalid'}));
 });

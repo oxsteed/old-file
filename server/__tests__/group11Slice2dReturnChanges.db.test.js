@@ -317,6 +317,7 @@ describeDb('Group 11 Slice 2d: Return + Changes (576, 580, 583, 584)', () => {
       const approved = await request(app)
         .post(`/api/tool-rentals/bookings/${booking.id}/return-reschedule/approve`)
         .set('x-test-user', owner)
+        .send({ proposalId: proposed.body.return_reschedule_proposal_id })
         .expect(200);
       expect(approved.body.return_reschedule_status).toBe('approved');
       expect(String(approved.body.end_date)).toContain('2026-12-14');
@@ -327,7 +328,7 @@ describeDb('Group 11 Slice 2d: Return + Changes (576, 580, 583, 584)', () => {
 
     test('owner declines a proposed return date with a reason; the date does not move', async () => {
       const { owner, renter, booking } = await paidBooking();
-      await request(app)
+      const proposed = await request(app)
         .post(`/api/tool-rentals/bookings/${booking.id}/return-reschedule`)
         .set('x-test-user', renter)
         .send({ proposedEndDate: '2026-12-14' })
@@ -335,7 +336,7 @@ describeDb('Group 11 Slice 2d: Return + Changes (576, 580, 583, 584)', () => {
       const declined = await request(app)
         .post(`/api/tool-rentals/bookings/${booking.id}/return-reschedule/decline`)
         .set('x-test-user', owner)
-        .send({ reason: 'I need the tool back that day for another job.' })
+        .send({ reason: 'I need the tool back that day for another job.', proposalId: proposed.body.return_reschedule_proposal_id })
         .expect(200);
       expect(declined.body.return_reschedule_status).toBe('declined');
       expect(declined.body.return_reschedule_reason).toBe('I need the tool back that day for another job.');
@@ -376,6 +377,36 @@ describeDb('Group 11 Slice 2d: Return + Changes (576, 580, 583, 584)', () => {
         .expect(404);
     });
 
+    test('competing proposals, replacement revisions and changed live hours are rejected', async () => {
+      const day=offset=>new Date(Date.now()+offset*86400000).toISOString().slice(0,10);
+      const owner=await addUser(),renter=await addUser();
+      await grantToolOwner(owner);
+      const tool=await insertTool(owner,{name:'Revision fixture tool',return_window_start:'09:00',return_window_end:'17:00'});
+      const booking=await insertBooking(tool.id,renter,owner,day(1),day(3),'payment_confirmed',{return_time:'16:00'});
+      const offer = (date) => request(app)
+        .post(`/api/tool-rentals/bookings/${booking.id}/return-reschedule`)
+        .set('x-test-user', renter)
+        .send({ proposedEndDate: date, proposedTime: '15:00' });
+      const [a, b] = await Promise.all([offer(day(5)), offer(day(6))]);
+      expect([a.status, b.status].sort()).toEqual([200, 409]);
+      const old = (a.status === 200 ? a : b).body.return_reschedule_proposal_id;
+      const decision = (action, proposalId) => request(app)
+        .post(`/api/tool-rentals/bookings/${booking.id}/return-reschedule/${action}`)
+        .set('x-test-user', owner).send({ proposalId, reason: 'Fixture reason' });
+      await decision('decline', old).expect(200);
+      const newer = await offer(day(7)).expect(200);
+      const current = newer.body.return_reschedule_proposal_id;
+      expect(current).not.toBe(old);
+      await decision('approve', old).expect(409);
+      await decision('decline', old).expect(409);
+      await db.query("UPDATE tool_rentals SET return_window_start='08:00', return_window_end='12:00' WHERE id=$1", [tool.id]);
+      await decision('approve', current).expect(409);
+      const state = await db.query('SELECT *, end_date::text AS recorded_end_date FROM tool_rentals_bookings WHERE id=$1', [booking.id]);
+      expect(state.rows[0].return_reschedule_proposal_id).toBe(current);
+      expect(state.rows[0].return_reschedule_status).toBe('proposed');
+      expect(state.rows[0].recorded_end_date).toBe(day(3));
+    });
+
     test('reschedule needs payment_confirmed and a return date after pickup', async () => {
       const owner = await addUser();
       const renter = await addUser();
@@ -407,21 +438,22 @@ describeDb('Group 11 Slice 2d: Return + Changes (576, 580, 583, 584)', () => {
       const booking = await insertBooking(tool.id, renter, owner, '2026-12-10', '2026-12-12', 'payment_confirmed');
       // Another live booking starts the day after the current return.
       await insertBooking(tool.id, otherRenter, owner, '2026-12-13', '2026-12-15', 'payment_confirmed');
-      await request(app)
+      const proposed = await request(app)
         .post(`/api/tool-rentals/bookings/${booking.id}/return-reschedule`)
         .set('x-test-user', renter)
         .send({ proposedEndDate: '2026-12-14' })
         .expect(200);
       const blocked = await request(app)
         .post(`/api/tool-rentals/bookings/${booking.id}/return-reschedule/approve`)
-        .set('x-test-user', owner);
+        .set('x-test-user', owner)
+        .send({ proposalId: proposed.body.return_reschedule_proposal_id });
       expect(blocked.status).toBe(409);
       expect(blocked.body.code).toBe('conflict');
       // The proposal is still waiting, so the owner can decline it.
       const declined = await request(app)
         .post(`/api/tool-rentals/bookings/${booking.id}/return-reschedule/decline`)
         .set('x-test-user', owner)
-        .send({ reason: 'Another booking starts then.' })
+        .send({ reason: 'Another booking starts then.', proposalId: proposed.body.return_reschedule_proposal_id })
         .expect(200);
       expect(declined.body.return_reschedule_status).toBe('declined');
     });

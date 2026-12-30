@@ -164,6 +164,17 @@ describe('POST /api/bids', () => {
     ...extra,
   ];
 
+  test('an unrelated helper cannot bid during a preferred helper hold', async () => {
+    const calls=routeQueries(mockQuery, [
+      [/SELECT \* FROM jobs WHERE id = \$1 FOR SHARE/, {rows:[{...JOB,held_for_helper_id:'someone-else',hold_expires_at:new Date(Date.now()+3600000)}]}],
+      ...routesFor(),
+    ]);
+    const res=await auth(request(buildApp()).post('/api/bids').send({job_id:10,amount:150,message:'Fixture bid'}));
+    expect(res.status).toBe(409);
+    expect(res.body.code).toBe('preferred_helper_hold');
+    expect(calls.some(c=>/INSERT INTO bids/.test(c.sql))).toBe(false);
+  });
+
   test('returns 409 when bid already placed', async () => {
     routeQueries(mockQuery, routesFor([[/SELECT id FROM bids WHERE job_id = \$1 AND helper_id = \$2 FOR UPDATE/, { rows: [{ id: 5 }] }]]));
     const res = await auth(

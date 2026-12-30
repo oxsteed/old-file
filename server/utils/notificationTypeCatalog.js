@@ -398,6 +398,8 @@ const NOTIFICATION_TYPES = [
   { type: 'appointment_reminder', group: 'appointments' },
   { type: 'appointment_requested', group: 'appointments' },
   { type: 'appointment_rescheduled', group: 'appointments' },
+  { type: 'reschedule_proposed', group: 'appointments' },
+  { type: 'reschedule_declined', group: 'appointments' },
   { type: 'appointment_staff_reassigned', group: 'appointments' },
   { type: 'reminder_24h', group: 'appointments' },
   { type: 'reminder_2h', group: 'appointments' },

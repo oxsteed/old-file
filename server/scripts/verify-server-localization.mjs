@@ -50,6 +50,8 @@ function verifyNotificationCopy() {
     'appointment_confirmed',
     'appointment_cancelled',
     'appointment_rescheduled',
+    'reschedule_proposed',
+    'reschedule_declined',
     'appointment_completed',
     'reminder_24h',
     'reminder_2h',

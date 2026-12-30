@@ -612,7 +612,8 @@ describeDb('G11 findings batch: payment, delete guard, identity, notifications',
       expect(proposed.body.return_reschedule_status).toBe('proposed');
       const approved = await request(app)
         .post(`/api/tool-rentals/bookings/${booking.id}/return-reschedule/approve`)
-        .set('x-test-user', owner);
+        .set('x-test-user', owner)
+        .send({ proposalId: proposed.body.return_reschedule_proposal_id });
       expect(approved.status).toBe(200);
       expect(approved.body.return_reschedule_status).toBe('approved');
       expect(String(approved.body.end_date).slice(0, 10)).toBe('2026-12-20');
@@ -620,7 +621,7 @@ describeDb('G11 findings batch: payment, delete guard, identity, notifications',
 
     test('owner can decline with a reason', async () => {
       const { owner, renter, booking } = await paymentConfirmedBooking();
-      await request(app)
+      const proposed = await request(app)
         .post(`/api/tool-rentals/bookings/${booking.id}/return-reschedule`)
         .set('x-test-user', renter)
         .send({ proposedEndDate: '2026-12-20' })
@@ -628,7 +629,7 @@ describeDb('G11 findings batch: payment, delete guard, identity, notifications',
       const declined = await request(app)
         .post(`/api/tool-rentals/bookings/${booking.id}/return-reschedule/decline`)
         .set('x-test-user', owner)
-        .send({ reason: 'Need it back for another job.' });
+        .send({ reason: 'Need it back for another job.', proposalId: proposed.body.return_reschedule_proposal_id });
       expect(declined.status).toBe(200);
       expect(declined.body.return_reschedule_status).toBe('declined');
     });
@@ -773,7 +774,7 @@ describeDb('G11 findings batch: payment, delete guard, identity, notifications',
 
     test('reschedule proposed, approved and declined notify the waiting party', async () => {
       const first = await paymentConfirmedBooking();
-      await request(app)
+      const firstProposal = await request(app)
         .post(`/api/tool-rentals/bookings/${first.booking.id}/return-reschedule`)
         .set('x-test-user', first.renter)
         .send({ proposedEndDate: '2026-12-20' })
@@ -782,11 +783,12 @@ describeDb('G11 findings batch: payment, delete guard, identity, notifications',
       await request(app)
         .post(`/api/tool-rentals/bookings/${first.booking.id}/return-reschedule/approve`)
         .set('x-test-user', first.owner)
+        .send({ proposalId: firstProposal.body.return_reschedule_proposal_id })
         .expect(200);
       expect(notified('tool_rental_reschedule_approved', first.renter).length).toBe(1);
 
       const second = await paymentConfirmedBooking();
-      await request(app)
+      const secondProposal = await request(app)
         .post(`/api/tool-rentals/bookings/${second.booking.id}/return-reschedule`)
         .set('x-test-user', second.renter)
         .send({ proposedEndDate: '2026-12-20' })
@@ -794,7 +796,7 @@ describeDb('G11 findings batch: payment, delete guard, identity, notifications',
       await request(app)
         .post(`/api/tool-rentals/bookings/${second.booking.id}/return-reschedule/decline`)
         .set('x-test-user', second.owner)
-        .send({ reason: 'Need it back for another job.' })
+        .send({ reason: 'Need it back for another job.', proposalId: secondProposal.body.return_reschedule_proposal_id })
         .expect(200);
       expect(notified('tool_rental_reschedule_declined', second.renter).length).toBe(1);
     });
