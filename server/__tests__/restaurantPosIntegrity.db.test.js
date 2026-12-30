@@ -83,6 +83,10 @@ function staffApp(userId) {
   });
   app.post('/api/restaurants/:restaurantId/pos/orders', appFlow.createPosOrder);
   app.post('/api/restaurants/:restaurantId/pos/orders/:orderId/payments', appFlow.recordPosPayment);
+  app.post('/api/restaurants/:restaurantId/pos/sync/cash-corrections/preview',appFlow.previewOfflineCashCorrection);
+  app.post('/api/restaurants/:restaurantId/pos/sync/cash-corrections',appFlow.confirmOfflineCashCorrection);
+  app.get('/api/restaurants/:restaurantId/pos/sync/cash-corrections',appFlow.listOfflineCashCorrections);
+  app.get('/api/restaurants/:restaurantId/pos/shifts',appFlow.listShifts);
   app.post('/api/restaurants/:restaurantId/pos/orders/:orderId/hold', appFlow.holdPosOrder);
   app.post('/api/restaurants/:restaurantId/pos/orders/:orderId/reopen', appFlow.reopenPosOrder);
   app.post('/api/restaurants/:restaurantId/pos/payments/:paymentId/capture', appFlow.capturePosCardPayment);
@@ -303,6 +307,75 @@ ddescribe('POS integrity (franchise F-03/F-04/F-12/F-13/F-16/F-17/F-31)', () => 
       expect(res.status).toBe(201);
       expect(res.body.order.table_label).toBe('Patio 4');
     });
+  });
+
+  test('PO5 concurrent closed-drawer corrections consume one overage, never change closeout or fire kitchen', async () => {
+    const {rows:[store]}=await pool.query('SELECT id FROM restaurant_locations WHERE restaurant_id=$1 ORDER BY id LIMIT 1',[F.restaurantId]);
+    const closeMetadata={currencyCode:'USD',closingCashCents:2000,expectedCashCents:1000,cashOverShortCents:1000};
+    const {rows:[shift]}=await pool.query(
+      `INSERT INTO restaurant_pos_shifts(restaurant_id,staff_user_id,location_id,status,opening_cash_cents,closing_cash_cents,opened_at,closed_at,metadata)
+       VALUES($1,$2,$3,'closed',1000,2000,NOW()-interval '2 hours',NOW()-interval '1 hour',$4::jsonb) RETURNING *`,
+      [F.restaurantId,F.employee,store.id,JSON.stringify(closeMetadata)]);
+    const create=async()=>{
+      const key=crypto.randomUUID();
+      const meta={pos:true,shiftId:shift.id,posCreatedByUserId:F.employee,restaurantPaymentMode:'pay_at_restaurant',kitchenFireMode:'on_pay'};
+      const {rows:[order]}=await pool.query(
+        `INSERT INTO food_orders(restaurant_id,business_id,status,payment_status,fulfillment_type,order_source,
+          subtotal_cents,total_cents,currency_code,queue_number,metadata,location_id,client_order_id,created_at,pos_ticket_state)
+         VALUES($1,$2,'received','unpaid','pickup','counter',700,700,'USD',$3,$4::jsonb,$5,$6,NOW()-interval '90 minutes','open') RETURNING id`,
+        [F.restaurantId,F.businessId,queue++,JSON.stringify(meta),store.id,key]);
+      return {orderId:String(order.id),shiftId:String(shift.id),clientOrderId:key,paymentKey:'pos-payment:'+key,
+        originalActorId:F.employee,amountCents:700,currencyCode:'USD',confirmedTender:true};
+    };
+    const a=await create(),b=await create();
+    const root=`/api/restaurants/${F.restaurantId}/pos/sync/cash-corrections`;
+    expect((await request(staffApp(F.employee)).post(root+'/preview').send(a)).status).toBe(403);
+    const manager=staffApp(F.owner);
+    const otherRoot=`/api/restaurants/${F.restaurant2Id}/pos/sync/cash-corrections`;
+    expect((await request(manager).post(otherRoot+'/preview').send(a)).status).toBe(409);
+    expect((await request(staffApp(F.employee)).get(root)).status).toBe(403);
+    expect((await request(manager).post(root+'/preview').send({...a,clientOrderId:b.clientOrderId,paymentKey:b.paymentKey})).status).toBe(409);
+    const previewA=await request(manager).post(root+'/preview').send(a);
+    const previewB=await request(manager).post(root+'/preview').send(b);
+    expect(previewA.status).toBe(200);expect(previewB.status).toBe(200);
+    expect(previewA.body.review.remainingOverageCents).toBe(1000);
+    const confirm=sale=>({...sale,countReviewed:true,cashTenderVerified:true,reasonCode:'verified_closed_drawer_cash_overage',
+      countedCents:2000,expectedCents:1000,overageCents:1000,priorCorrectionsCents:0});
+    expect((await request(staffApp(F.employee)).post(root).send(confirm(a))).status).toBe(403);
+    expect((await request(manager).post(otherRoot).send(confirm(a))).status).toBe(409);
+    const outcomes=await Promise.all([request(manager).post(root).send(confirm(a)),request(manager).post(root).send(confirm(b))]);
+    expect(outcomes.map(r=>r.status).sort()).toEqual([201,409]);
+    const winner=outcomes[0].status===201?a:b;
+    const result=outcomes.find(r=>r.status===201).body.correction;
+    const retry=await request(manager).post(root).send(confirm(winner));
+    expect(retry.status).toBe(200);expect(retry.body.replayed).toBe(true);
+    expect(retry.body.correction.correctionId).toBe(result.correctionId);
+    const identical=await Promise.all([request(manager).post(root).send(confirm(winner)),request(manager).post(root).send(confirm(winner))]);
+    expect(identical.map(r=>r.status)).toEqual([200,200]);
+    expect(identical.every(r=>r.body.correction.correctionId===result.correctionId)).toBe(true);
+    expect((await request(manager).post(root).send({...confirm(winner),amountCents:701})).status).toBe(409);
+    const {rows:[after]}=await pool.query('SELECT * FROM restaurant_pos_shifts WHERE id=$1',[shift.id]);
+    expect(after.metadata).toEqual(shift.metadata);expect(after.closing_cash_cents).toBe(shift.closing_cash_cents);
+    const {rows:[paid]}=await pool.query('SELECT payment_status,kitchen_ticket_fired_at FROM food_orders WHERE id=$1',[winner.orderId]);
+    expect(paid.payment_status).toBe('paid');expect(paid.kitchen_ticket_fired_at).toBeNull();
+    const {rows}=await pool.query('SELECT shift_id,payment_type,status,amount_cents FROM restaurant_pos_payments WHERE food_order_id=$1',[winner.orderId]);
+    expect(rows).toEqual([{shift_id:null,payment_type:'cash',status:'recorded',amount_cents:700}]);
+    const normalReplay=await request(manager).post(`/api/restaurants/${F.restaurantId}/pos/orders/${winner.orderId}/payments`).send({
+      paymentType:'cash',amountCents:700,shiftId:shift.id,idempotencyKey:winner.paymentKey
+    });
+    expect(normalReplay.status).toBe(200);expect(normalReplay.body.replayed).toBe(true);
+    const {rows:[stillPaid]}=await pool.query('SELECT kitchen_ticket_fired_at FROM food_orders WHERE id=$1',[winner.orderId]);
+    expect(stillPaid.kitchen_ticket_fired_at).toBeNull();
+    const report=await request(manager).get(root);expect(report.status).toBe(200);
+    expect(report.body.corrections.find(c=>c.correctionId===result.correctionId)).toMatchObject({shiftId:String(shift.id),amountCents:700});
+    const shiftReport=await request(manager).get(`/api/restaurants/${F.restaurantId}/pos/shifts`);
+    expect(shiftReport.status).toBe(200);
+    expect(shiftReport.body.shifts.find(s=>String(s.id)===String(shift.id))).toMatchObject({
+      payments_cents:0,late_cash_correction_cents:700,late_cash_correction_count:1
+    });
+    expect((await request(manager).get(otherRoot)).body.corrections).toEqual([]);
+    await expect(pool.query('UPDATE restaurant_pos_late_cash_corrections SET amount_cents=1 WHERE id=$1',[result.correctionId])).rejects.toMatchObject({code:'23514'});
+    await expect(pool.query('DELETE FROM restaurant_pos_late_cash_corrections WHERE id=$1',[result.correctionId])).rejects.toMatchObject({code:'23514'});
   });
 
   describe('F-03 cashier tender inside own drawer shift', () => {

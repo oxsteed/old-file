@@ -620,6 +620,9 @@ router.delete('/:restaurantId/pos/discount-definitions/:definitionId', requireRe
 router.post('/:restaurantId/pos/sync/ack', requireRestaurantAccess(), appFlow.ackPendingOperations);
 router.post('/:restaurantId/pos/pending-operations/ack', requireRestaurantAccess(), appFlow.ackPendingOperations);
 router.post('/:restaurantId/pos/sync/cash-receipt', requireRestaurantAccess(), appFlow.lookupOfflineCashReceipt);
+router.post('/:restaurantId/pos/sync/cash-corrections/preview', rejectImpersonated, requireRestaurantAccess(), appFlow.previewOfflineCashCorrection);
+router.post('/:restaurantId/pos/sync/cash-corrections', rejectImpersonated, requireRestaurantAccess(), appFlow.confirmOfflineCashCorrection);
+router.get('/:restaurantId/pos/sync/cash-corrections', rejectImpersonated, requireRestaurantAccess(), appFlow.listOfflineCashCorrections);
 router.get('/:restaurantId/pos/sync/status', requireRestaurantAccess(), appFlow.getPosSyncStatus);
 router.get('/:restaurantId/pos/sync/health', requireRestaurantAccess(), appFlow.getPosSyncStatus);
 router.get('/:restaurantId/pos/customer-wallet', requireRestaurantAccess(), appFlow.lookupPosCustomerWallet);
