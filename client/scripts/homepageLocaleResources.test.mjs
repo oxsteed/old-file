@@ -39,14 +39,14 @@ test('homepage optimization never selects status, protected/deep routes, hinted 
   }
 });
 test('homepage preloads only selected locale plus English fallback and route, while other routes retain ordinary hints', () => {
-  const script = englishLocalePreloadScript(['/assets/en-0.js'], { en: '/assets/home-en.js', fr: '/assets/home-fr.js' }, ['/assets/HomePage.js', '/assets/HomepageLocaleGate.js']);
-  function run({ path = '/', language = 'en', hint = false, saveData = false } = {}) {
+  const script = englishLocalePreloadScript(['/assets/en-0.js'], { en: '/assets/home-en.js', fr: '/assets/home-fr.js' }, ['/assets/HomePage.js', '/assets/HomepageLocaleGate.js'], { en: '/assets/auth-en.js', fr: '/assets/auth-fr.js' }, { '/login': ['/assets/Login.js'], '/join': ['/assets/JoinPage.js'] });
+  function run({ path = '/', language = 'en', hint = false, saveData = false, realEntry = true } = {}) {
     const links = [];
     vm.runInNewContext(script, {
       URLSearchParams, window: { navigator: { standalone: false }, location: { pathname: path, hostname: 'oxsteed.com', search: `?lang=${language}` } },
       navigator: { languages: [language], connection: { saveData } },
       localStorage: { getItem: key => key === 'oxs:session-hint' && hint ? 'account' : null },
-      document: { documentElement: { hasAttribute: () => true }, createElement: () => ({}), head: { append: node => links.push(node.href) } },
+      document: { documentElement: { hasAttribute: () => realEntry }, createElement: () => ({}), head: { append: node => links.push(node.href) } },
     });
     return links;
   }
@@ -55,6 +55,11 @@ test('homepage preloads only selected locale plus English fallback and route, wh
   assert.deepEqual(run({ hint: true }), ['/assets/en-0.js']);
   assert.deepEqual(run({ path: '/jobs' }), ['/assets/en-0.js']);
   assert.deepEqual(run({ saveData: true }), []);
+  assert.deepEqual(run({ path: '/login' }), ['/assets/auth-en.js', '/assets/Login.js']);
+  assert.deepEqual(run({ path: '/join', language: 'fr' }), ['/assets/auth-en.js','/assets/auth-fr.js','/assets/JoinPage.js']);
+  assert.deepEqual(run({ path: '/login', hint: true }), ['/assets/en-0.js']);
+  assert.deepEqual(run({ realEntry: false }), ['/assets/en-0.js']);
+
 });
 
 test('all twenty auth catalogs preserve exact guest and form translations within a small budget', () => {
