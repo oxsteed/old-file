@@ -41,7 +41,7 @@
 
 ## Tests run (agent)
 
-- `client`: `npm run test:messenger-shell`, `node --test scripts/messengerDock.test.mjs`, `node --test scripts/foodKioskConfirmation.browser-check.cjs` (layout wait after managed re-render), `npm run verify:i18n`
+- `client`: `npm run test:messenger-shell`, `node --test scripts/messengerDock.test.mjs`, `foodKioskConfirmation.browser-check.cjs`, `messageDraftRecovery.browser-check.cjs` (CI-stable session/draft waits), `npm run verify:i18n`
 - `server`: `guestProfileMessageStrictReads.test.js` (incl. newest-500 DESC + chronological order), `profileChatIdempotency.test.js`
 - CI: see PR checks (build:ci on GitHub)
 
