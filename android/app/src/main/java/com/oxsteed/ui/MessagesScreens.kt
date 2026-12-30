@@ -47,7 +47,12 @@ import com.oxsteed.core.PendingMessageStore
 import com.oxsteed.core.PendingQueue
 import com.oxsteed.core.PendingState
 import com.oxsteed.core.isoDate
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.util.UUID
 
 @Composable
@@ -176,6 +181,7 @@ fun ConversationScreen(
     var draft by remember { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
+    val latestMutex = remember(conversationId) { Mutex() }
 
     fun persist(next: List<PendingMessage>) {
         val all = pendingStore.load(userId).filterNot { it.conversationId == conversationId } + next
@@ -218,7 +224,7 @@ fun ConversationScreen(
         }
     }
 
-    suspend fun loadLatest() {
+    suspend fun loadLatest(autoScroll: Boolean = true) = latestMutex.withLock {
         val latest = api.messages(conversationId)
         val existing = messages
         if (existing == null) {
@@ -231,7 +237,8 @@ fun ConversationScreen(
             messages = (existing.filterNot { it.id in newestIds } + latest)
                 .distinctBy { it.id }.sortedWith(compareBy({ it.createdAt }, { it.id }))
         }
-        scrollOnUpdate = true
+        scrollOnUpdate = autoScroll
+        failedOffline = null
     }
 
     LaunchedEffect(conversationId) {
@@ -247,6 +254,21 @@ fun ConversationScreen(
         // so order is preserved and nothing is marked sent early.
         for (message in pending.filter { it.state == PendingState.WAITING }) {
             if (!attempt(message)) break
+        }
+        // Poll the newest page, retaining the audit's stable history cursor.
+        // A background refresh must not jump away from the older page being read.
+        while (isActive) {
+            delay(15_000)
+            try {
+                val layout = listState.layoutInfo
+                val atLatest = layout.totalItemsCount == 0 ||
+                    (layout.visibleItemsInfo.lastOrNull()?.index ?: -1) >= layout.totalItemsCount - 1
+                loadLatest(autoScroll = atLatest && !loadingOlder)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Best-effort polling; retain loaded pages on failure.
+            }
         }
     }
 

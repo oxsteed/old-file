@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Bot, Building2, User, UserCheck, ThumbsUp, ThumbsDown, MessageSquare } from 'lucide-react';
 import type { ChatMessage, MessageAuthorType } from '../../../types/helperProfile';
 import api from '../../../api/axios';
+import useDestructiveConfirm from '../../../admin/hooks/useDestructiveConfirm';
 import { useCapabilities } from '../../../hooks/useCapabilities';
 import AutoTranslatedMessage from '../../AutoTranslatedMessage';
 import MessageBubbleActions from '../../messaging/MessageBubbleActions';
@@ -141,6 +142,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({
   assistantLabel = null,
 }) => {
   const { t } = useTranslation();
+  const { confirmDestructive, dialog: confirmDialog } = useDestructiveConfirm();
   const { isAvailable } = useCapabilities();
   const aiAvailable = isAvailable('aiSupport');
   const config = AUTHOR_CONFIG[message.authorType] || AUTHOR_CONFIG.user;
@@ -180,10 +182,9 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({
     }
   };
 
-  const handleDelete = () => {
-    if (window.confirm(t('helperProfile.chat.deleteConfirm'))) {
-      onDelete?.(message.id);
-    }
+  const handleDelete = async () => {
+    if (!(await confirmDestructive({ description: t('helperProfile.chat.deleteConfirm') }))) return;
+    onDelete?.(message.id);
   };
 
   const handleFeedback = async (value: 'up' | 'down') => {
@@ -465,7 +466,14 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({
   // D-1633: a status-only message renders as a centered system pill (same
   // language as TimelineEventItem); a follow-up or booking card keeps the
   // bubble underneath the pill.
-  if (!statusEvent) return bubbleEl;
+  if (!statusEvent) {
+    return (
+      <>
+        {bubbleEl}
+        {confirmDialog}
+      </>
+    );
+  }
   const eventPill = (
     <div className="flex items-center gap-2 justify-center" role="status" aria-label={statusEvent.eventText}>
       <div className="flex-1 h-px bg-surf-gray-800" aria-hidden="true" />
@@ -478,11 +486,19 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({
       <div className="flex-1 h-px bg-surf-gray-800" aria-hidden="true" />
     </div>
   );
-  if (!statusEvent.followUp && !statusBookingParsed) return eventPill;
+  if (!statusEvent.followUp && !statusBookingParsed) {
+    return (
+      <>
+        {eventPill}
+        {confirmDialog}
+      </>
+    );
+  }
   return (
     <>
       {eventPill}
       {bubbleEl}
+      {confirmDialog}
     </>
   );
 };

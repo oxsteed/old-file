@@ -448,3 +448,63 @@ export function mergeGuestHistory(timeline, history) {
     return true;
   }).sort((a, b) => (Date.parse(a.timestamp || '') || 0) - (Date.parse(b.timestamp || '') || 0));
 }
+
+const PRIMARY_MESSAGE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+/** True for durable rows from the primary `messages` table (not local optimistic ids). */
+export function isPrimaryServerMessageId(id) {
+  return PRIMARY_MESSAGE_ID.test(String(id || '').trim());
+}
+
+/** Map one GET /messages/conversations row onto the dock timeline shape. */
+export function mapPrimaryConversationMessage(row, viewerId) {
+  if (!row || row.id == null) return null;
+  const senderId = row.sender_id != null ? String(row.sender_id) : '';
+  const viewer = viewerId != null ? String(viewerId) : '';
+  const authorType = senderId && viewer && senderId === viewer ? 'user' : 'helper_human';
+  return {
+    id: String(row.id),
+    itemType: 'message',
+    authorType,
+    content: String(row.content || ''),
+    timestamp: String(row.created_at || row.createdAt || new Date().toISOString()),
+    ...(row.sender_name ? { sender_name: row.sender_name } : {}),
+    ...(row.client_message_id ? { clientMessageId: String(row.client_message_id) } : {}),
+    ...(authorType === 'user' ? { deliveryStatus: 'delivered' } : {}),
+    ...(row.is_read != null ? { isRead: Boolean(row.is_read) } : {}),
+  };
+}
+
+/**
+ * Merge authoritative conversation pages into a mixed timeline (system
+ * events, booking markers, messages). Chronological sort keeps one scroll
+ * truth with the inbox contract (D-1546 / D-3110).
+ */
+export function mergeConversationHistory(timeline, rows, viewerId) {
+  const merged = Array.isArray(timeline) ? [...timeline] : [];
+  for (const row of Array.isArray(rows) ? rows : []) {
+    const msg = mapPrimaryConversationMessage(row, viewerId);
+    if (!msg) continue;
+    const index = merged.findIndex((item) => item?.itemType === 'message'
+      && (String(item.id) === msg.id
+        || (msg.clientMessageId && item.authorType === 'user'
+          && String(item.clientMessageId || '') === msg.clientMessageId)));
+    if (index === -1) merged.push(msg);
+    else merged[index] = { ...merged[index], ...msg };
+  }
+  const seen = new Set();
+  return merged.filter((item) => {
+    if (item?.itemType !== 'message') return true;
+    const id = String(item.id);
+    if (seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  }).sort((a, b) => (Date.parse(a.timestamp || '') || 0) - (Date.parse(b.timestamp || '') || 0));
+}
+
+/** Offset for `order=desc` pagination: count durable server message rows already shown. */
+export function countPrimaryConversationMessageOffset(timeline) {
+  return (Array.isArray(timeline) ? timeline : []).filter(
+    (item) => item?.itemType === 'message' && isPrimaryServerMessageId(item.id),
+  ).length;
+}

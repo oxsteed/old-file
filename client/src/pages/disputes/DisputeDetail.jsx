@@ -1,17 +1,25 @@
-import { useEffect, useState, useRef } from 'react';
+import { Fragment, useEffect, useState, useRef } from 'react';
 import { useParams }                   from 'react-router-dom';
 import { useTranslation }              from 'react-i18next';
-import { Send, Upload, AlertTriangle } from 'lucide-react';
+import { Upload, AlertTriangle } from 'lucide-react';
 import { useAuth }                     from '../../hooks/useAuth';
 import { useSocket }                   from '../../hooks/useSocket';
 import api                             from '../../api/axios';
 import { createMessageRequestId }       from '../../lib/messageRequestId';
 import Navbar                          from '../../components/Navbar';
 import Footer                          from '../../components/Footer';
+import {
+  AuxiliaryThreadPanel,
+  AuxiliaryThreadBubble,
+  AuxiliaryThreadComposer,
+  AuxiliaryThreadDaySeparator,
+} from '../../components/messaging/AuxiliaryMessengerThread';
+import { dayKeyOf, describeDay } from '../../components/messaging/msgThreadHelpers';
+import '../../components/messaging/SharedMessengerShell.css';
 
 export default function DisputeDetail() {
   const { disputeId }            = useParams();
-  const { t }                    = useTranslation();
+  const { t, i18n }              = useTranslation();
   const { user }                 = useAuth();
   const { socket }               = useSocket();
   const [dispute,   setDispute]  = useState(null);
@@ -210,6 +218,16 @@ export default function DisputeDetail() {
     .some((id) => id != null && String(id) === String(user.id)));
   const myRole    = dispute.client_id === user?.id ? 'client' : 'helper';
   const deadlinePassed = new Date(dispute.evidence_deadline) < new Date();
+  const dayLabel = (createdAt) => {
+    const block = describeDay(createdAt, new Date());
+    const shortDate = block.date.toLocaleDateString(i18n.language, { month: 'short', day: 'numeric' });
+    if (block.isToday) return `${t('msgThread.today')}, ${shortDate}`;
+    if (block.isYesterday) return `${t('msgThread.yesterday')}, ${shortDate}`;
+    return block.date.toLocaleDateString(i18n.language, {
+      weekday: 'short', month: 'short', day: 'numeric', year: 'numeric',
+    });
+  };
+  let disputeMsgDayKey = '';
 
   return (
     <div className="min-h-screen bg-surf-gray-950 flex flex-col">
@@ -218,7 +236,7 @@ export default function DisputeDetail() {
         <div className="max-w-4xl mx-auto px-4 py-8">
 
         {/* Header */}
-        <div className="bg-white border border-gray-200 rounded-2xl p-6 mb-6">
+        <div className="bg-surf-gray-900/90 border border-line-gray-800 rounded-2xl p-6 mb-6">
           <div className="flex items-start justify-between gap-4 flex-wrap">
             <div>
               <div className="flex items-center gap-2 mb-2">
@@ -227,7 +245,7 @@ export default function DisputeDetail() {
                   {t('disputes.detail.disputeNumber', { number: disputeId.split('-')[0] })}
                 </span>
               </div>
-              <h1 className="text-xl font-bold text-gray-900">
+              <h1 className="text-xl font-bold text-fg-white">
                 {dispute.job_title}
               </h1>
               <p className="text-sm text-fg-gray-muted mt-1 capitalize">
@@ -237,7 +255,7 @@ export default function DisputeDetail() {
             <div className="text-right">
               <DisputeStatusBadge status={dispute.status} />
               {dispute.job_amount && (
-                <p className="text-lg font-bold text-gray-800 mt-2">
+                <p className="text-lg font-bold text-fg-gray-strong mt-2">
                   ${parseFloat(dispute.job_amount).toFixed(2)}
                 </p>
               )}
@@ -245,11 +263,11 @@ export default function DisputeDetail() {
           </div>
 
           {/* Description */}
-          <div className="mt-4 bg-gray-50 rounded-xl p-4">
+          <div className="mt-4 bg-surf-gray-800/50 rounded-xl p-4">
             <p className="text-xs font-semibold text-fg-gray-muted uppercase tracking-wider mb-1">
               {t('disputes.detail.originalDescription')}
             </p>
-            <p className="text-sm text-gray-700 leading-relaxed">
+            <p className="text-sm text-fg-gray leading-relaxed">
               {dispute.description}
             </p>
           </div>
@@ -265,15 +283,15 @@ export default function DisputeDetail() {
                 role: dispute.opened_by_role === 'client' ? 'helper' : 'client' }
             ].map(({ label, name, avatar, role }) => (
               <div key={label}
-                   className="flex items-center gap-3 bg-gray-50 rounded-xl p-3">
+                   className="flex items-center gap-3 bg-surf-gray-800/50 rounded-xl p-3">
                 <img
                   src={avatar || '/default-avatar.png'}
                   alt=""
-                  className="w-9 h-9 rounded-full object-cover border border-gray-200"
+                  className="w-9 h-9 rounded-full object-cover border border-line-gray-800"
                 />
                 <div>
                   <p className="text-xs text-fg-gray-muted">{label}</p>
-                  <p className="text-sm font-semibold text-gray-800">{name}</p>
+                  <p className="text-sm font-semibold text-fg-gray-strong">{name}</p>
                   <p className="text-xs text-fg-gray-muted capitalize">{role}</p>
                 </div>
               </div>
@@ -282,44 +300,44 @@ export default function DisputeDetail() {
 
           {/* Resolution (if resolved) */}
           {dispute.resolution && (
-            <div className="mt-4 bg-green-50 border border-line-green-200 rounded-xl p-4">
-              <p className="text-xs font-semibold text-green-700 uppercase tracking-wider mb-1">
+            <div className="mt-4 bg-green-500/10 border border-line-green-500/65 rounded-xl p-4">
+              <p className="text-xs font-semibold text-fg-green-muted uppercase tracking-wider mb-1">
                 {t('disputes.detail.resolutionTitle')}
               </p>
-              <p className="text-sm font-semibold text-green-800 capitalize">
+              <p className="text-sm font-semibold text-fg-green-strong capitalize">
                 {dispute.resolution.replace(/_/g, ' ')}
               </p>
               {dispute.resolution_summary && (
-                <p className="text-sm text-green-800 leading-relaxed mt-2 whitespace-pre-wrap">
+                <p className="text-sm text-fg-green leading-relaxed mt-2 whitespace-pre-wrap">
                   {dispute.resolution_summary}
                 </p>
               )}
               {dispute.refund_amount && (
-                <p className="text-sm font-bold text-green-800 mt-1">
+                <p className="text-sm font-bold text-fg-green-strong mt-1">
                   {t('disputes.detail.refund', { amount: parseFloat(dispute.refund_amount).toFixed(2) })}
                 </p>
               )}
-              <p className="text-xs text-green-600 mt-2">
-                {t('disputes.detail.resolvedBy', { name: dispute.resolved_by_name })} · {new Date(dispute.resolved_at).toLocaleString()}
+              <p className="text-xs text-fg-green-muted mt-2">
+                {t('disputes.detail.resolvedBy', { name: dispute.resolved_by_name })} · {new Date(dispute.resolved_at).toLocaleString(i18n.language)}
               </p>
             </div>
           )}
 
           {/* Slice C item 27: appeal a resolved dispute. */}
           {dispute.status === 'resolved' && !isBusinessReader && (
-            <div className="mt-4 bg-amber-50 border border-line-amber-200 rounded-xl p-4">
-              <p className="text-xs font-semibold text-amber-700 uppercase tracking-wider mb-1">
+            <div className="mt-4 bg-amber-500/10 border border-line-amber-500/55 rounded-xl p-4">
+              <p className="text-xs font-semibold text-fg-amber-muted uppercase tracking-wider mb-1">
                 {t('disputes.detail.appealTitle')}
               </p>
-              <p className="text-sm text-amber-800 leading-relaxed mb-3">
+              <p className="text-sm text-fg-amber leading-relaxed mb-3">
                 {t('disputes.detail.appealBody')}
               </p>
               {appealDone ? (
-                <p className="text-sm font-semibold text-amber-800">
+                <p className="text-sm font-semibold text-fg-amber-strong">
                   {t('disputes.detail.appealSubmitted')}
                 </p>
               ) : dispute.appeal_already_decided ? (
-                <p className="text-sm font-semibold text-amber-800">
+                <p className="text-sm font-semibold text-fg-amber-strong">
                   {t('disputes.detail.appealAlreadyDecided')}
                 </p>
               ) : (
@@ -330,7 +348,7 @@ export default function DisputeDetail() {
                     rows={3}
                     maxLength={2000}
                     placeholder={t('disputes.detail.appealPh')}
-                    className="w-full px-3 py-2.5 border border-line-amber-200 rounded-lg text-sm focus:ring-2 focus:ring-line-amber-400 focus:outline-none resize-none mb-2"
+                    className="w-full px-3 py-2.5 border border-line-amber-800 bg-surf-gray-900 text-fg-gray rounded-lg text-sm focus:ring-2 focus:ring-line-amber-400 focus:outline-none resize-none mb-2"
                   />
                   {appealError && (
                     <p className="text-xs text-fg-red-muted mb-2">{appealError}</p>
@@ -348,8 +366,8 @@ export default function DisputeDetail() {
           )}
 
           {dispute.status === 'appeal_pending' && (
-            <div className="mt-4 bg-amber-50 border border-line-amber-200 rounded-xl p-4">
-              <p className="text-sm text-amber-800 leading-relaxed">
+            <div className="mt-4 bg-amber-500/10 border border-line-amber-500/55 rounded-xl p-4">
+              <p className="text-sm text-fg-amber leading-relaxed">
                 {t('disputes.detail.appealPending')}
               </p>
             </div>
@@ -360,12 +378,12 @@ export default function DisputeDetail() {
 
           {/* ── Evidence Panel ── */}
           <div className="space-y-4">
-            <h2 className="font-semibold text-gray-800">
+            <h2 className="font-semibold text-fg-white">
               {t('disputes.detail.evidenceTitle', { count: evidence.length })}
             </h2>
 
             {evidence.length === 0 ? (
-              <div className="bg-gray-50 rounded-xl p-6 text-center text-fg-gray-muted text-sm">
+              <div className="bg-surf-gray-800/50 border border-line-gray-800 rounded-xl p-6 text-center text-fg-gray-muted text-sm">
                 {t('disputes.detail.noEvidence')}
               </div>
             ) : (
@@ -374,8 +392,8 @@ export default function DisputeDetail() {
                   <div key={item.id}
                        className={`border rounded-xl p-4 ${
                     item.submitted_by === user?.id
-                      ? 'border-line-orange-200 bg-orange-50'
-                      : 'border-gray-200 bg-white'
+                      ? 'border-line-orange-500/55 bg-orange-500/10'
+                      : 'border-line-gray-800 bg-surf-gray-900/80'
                   }`}>
                     <div className="flex items-center gap-2 mb-2">
                       <img
@@ -383,23 +401,23 @@ export default function DisputeDetail() {
                         alt=""
                         className="w-6 h-6 rounded-full object-cover"
                       />
-                      <p className="text-xs font-semibold text-gray-700">
+                      <p className="text-xs font-semibold text-fg-gray">
                         {item.submitted_by_name}
                       </p>
                       <span className={`text-xs px-1.5 py-0.5 rounded-full capitalize ml-auto ${
                         item.submitter_role === 'client'
-                          ? 'bg-blue-100 text-blue-600'
+                          ? 'bg-blue-500/15 text-fg-blue-muted'
                           : item.submitter_role === 'admin'
-                          ? 'bg-purple-100 text-purple-600'
-                          : 'bg-green-100 text-green-600'
+                          ? 'bg-purple-500/15 text-fg-purple-muted'
+                          : 'bg-green-500/15 text-fg-green-muted'
                       }`}>
                         {item.submitter_role}
                       </span>
                       {/* Slice C item 28: per-evidence visibility. */}
                       <span className={`text-xs px-1.5 py-0.5 rounded-full ${
                         item.visibility === 'shared'
-                          ? 'bg-teal-100 text-teal-700'
-                          : 'bg-gray-200 text-fg-gray'
+                          ? 'bg-teal-500/15 text-fg-teal-muted'
+                          : 'bg-surf-gray-700 text-fg-gray-muted'
                       }`}>
                         {item.visibility === 'shared'
                           ? t('disputes.detail.evidenceShared')
@@ -422,7 +440,7 @@ export default function DisputeDetail() {
                     </div>
 
                     {item.type === 'text' && item.content && (
-                      <p className="text-sm text-gray-700 leading-relaxed">
+                      <p className="text-sm text-fg-gray leading-relaxed">
                         {item.content}
                       </p>
                     )}
@@ -436,7 +454,7 @@ export default function DisputeDetail() {
                           <img
                             src={item.file_url}
                             alt={item.file_name}
-                            className="w-full max-h-48 object-cover rounded-lg border border-gray-200"
+                            className="w-full max-h-48 object-cover rounded-lg border border-line-gray-800"
                           />
                         ) : (
                           <div className="bg-surf-gray-900 text-fg-white text-xs rounded-lg px-3 py-2 flex items-center gap-2">
@@ -456,7 +474,7 @@ export default function DisputeDetail() {
                     )}
 
                     <p className="text-xs text-fg-gray-muted mt-2">
-                      {new Date(item.created_at).toLocaleString()}
+                      {new Date(item.created_at).toLocaleString(i18n.language)}
                     </p>
                   </div>
                 ))}
@@ -466,8 +484,8 @@ export default function DisputeDetail() {
             {/* Submit evidence form */}
             {isOpen && !deadlinePassed && (
               <form onSubmit={handleSubmitEvidence}
-                    className="bg-white border border-gray-200 rounded-xl p-4">
-                <p className="text-sm font-semibold text-gray-700 mb-3">
+                    className="bg-surf-gray-900/90 border border-line-gray-800 rounded-xl p-4">
+                <p className="text-sm font-semibold text-fg-gray-strong mb-3">
                   {t('disputes.detail.submitEvidence')}
                 </p>
 
@@ -477,7 +495,7 @@ export default function DisputeDetail() {
                   rows={3}
                   maxLength={2000}
                   placeholder={t('disputes.detail.evidencePh')}
-                  className="w-full px-3 py-2.5 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-line-orange-400 focus:outline-none resize-none mb-3"
+                  className="w-full px-3 py-2.5 border border-line-gray-700 bg-surf-gray-900 text-fg-gray rounded-lg text-sm focus:ring-2 focus:ring-line-orange-400 focus:outline-none resize-none mb-3"
                 />
 
                 {/* File upload */}
@@ -497,7 +515,7 @@ export default function DisputeDetail() {
                   <div className="flex flex-wrap gap-1.5 mb-3">
                     {evFiles.map((f, i) => (
                       <span key={i}
-                            className="text-xs bg-orange-50 text-orange-600 px-2 py-0.5 rounded-full border border-line-orange-200">
+                            className="text-xs bg-orange-500/10 text-fg-orange-muted px-2 py-0.5 rounded-full border border-line-orange-500/55">
                         {f.name}
                       </span>
                     ))}
@@ -530,101 +548,68 @@ export default function DisputeDetail() {
             )}
 
             {deadlinePassed && isOpen && (
-              <div className="bg-gray-50 border border-gray-200 rounded-xl p-4 text-center text-sm text-fg-gray-muted">
+              <div className="bg-surf-gray-800/50 border border-line-gray-800 rounded-xl p-4 text-center text-sm text-fg-gray-muted">
                 {t('disputes.detail.evidenceClosed')}
               </div>
             )}
           </div>
 
           {/* ── Message Thread ── */}
-          <div className="flex flex-col">
-            <h2 className="font-semibold text-gray-800 mb-4">
-              {t('disputes.detail.messagesTitle')}
-            </h2>
-
-            <div className="flex-1 bg-white border border-gray-200 rounded-xl overflow-hidden flex flex-col"
-                 style={{ minHeight: '400px' }}>
-              <div className="flex-1 overflow-y-auto p-4 space-y-3">
-                {messages.length === 0 ? (
-                  <p className="text-center text-fg-gray-muted text-sm py-8">
-                    {t('disputes.detail.noMessages')}
-                  </p>
-                ) : messages.map(msg => {
-                  const isMe = msg.sender_id === user?.id;
-                  return (
-                    <div key={msg.id}
-                         className={`flex items-end gap-2 ${isMe ? 'flex-row-reverse' : ''}`}>
-                      <img
-                        src={msg.sender_avatar || '/default-avatar.png'}
-                        alt=""
-                        className="w-7 h-7 rounded-full object-cover border border-gray-200 shrink-0"
-                      />
-                      <div className={`max-w-xs ${isMe ? 'items-end' : ''} flex flex-col`}>
-                        <div className="flex items-center gap-1.5 mb-1">
-                          <p className="text-xs text-fg-gray-muted">{msg.sender_name}</p>
-                          {msg.sender_role === 'admin' && (
-                            <span className="text-xs px-1.5 py-0.5 bg-purple-100 text-purple-600 rounded-full font-medium">
-                              Support
-                            </span>
-                          )}
-                        </div>
-                        <div className={`px-4 py-2.5 rounded-2xl text-sm leading-relaxed ${
-                          isMe
-                            ? 'bg-solid-orange text-on-solid rounded-br-sm'
-                            : msg.sender_role === 'admin'
-                            ? 'bg-purple-100 text-purple-900 rounded-bl-sm'
-                            : 'bg-gray-100 text-gray-800 rounded-bl-sm'
-                        }`}>
-                          {msg.message}
-                        </div>
-                        <p className="text-xs text-fg-gray-muted mt-1 px-1">
-                          {new Date(msg.created_at).toLocaleTimeString(
-                            'en-US', { hour: '2-digit', minute: '2-digit' }
-                          )}
-                        </p>
-                      </div>
-                    </div>
-                  );
-                })}
-                <div ref={messagesEndRef} />
-              </div>
-
-              {/* Message input: original parties and admin only (G-21). */}
-              {isOpen && !isBusinessReader && (
-                <form
-                  onSubmit={handleSendMessage}
-                  className="border-t border-gray-100 p-3 flex gap-2"
-                >
-                  <input
-                    type="text"
+          <AuxiliaryThreadPanel
+            titleId="dispute-messages-title"
+            title={t('disputes.detail.messagesTitle')}
+            scrollMinHeight="400px"
+            footer={(
+              <>
+                {isOpen && !isBusinessReader ? (
+                  <AuxiliaryThreadComposer
+                    inputId="dispute-message-input"
                     value={message}
-                    onChange={e => { setMessage(e.target.value); setMessageSendError(null); }}
-                    maxLength={1000}
+                    onChange={(e) => { setMessage(e.target.value); setMessageSendError(null); }}
+                    onSubmit={handleSendMessage}
+                    sending={sending}
                     placeholder={t('disputes.detail.typeMessage')}
-                    className="flex-1 px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-line-orange-400"
+                    sendLabel={t('messages.sendMessage')}
+                    maxLength={1000}
+                    error={messageSendError}
+                    onRetry={() => { void handleSendMessage({ preventDefault: () => {} }); }}
                   />
-                  <button
-                    type="submit"
-                    disabled={sending || !message.trim()}
-                    className="p-2.5 bg-solid-orange text-on-solid rounded-xl hover:bg-solid-orange-hover disabled:opacity-85 transition"
+                ) : null}
+                {isOpen && isBusinessReader ? (
+                  <p className="text-xs text-fg-gray-muted px-1 py-2">{t('disputes.detail.businessReaderNote')}</p>
+                ) : null}
+              </>
+            )}
+          >
+            {messages.length === 0 ? (
+              <p className="text-center text-fg-gray-muted text-sm py-8">
+                {t('disputes.detail.noMessages')}
+              </p>
+            ) : messages.map((msg) => {
+              const isMe = msg.sender_id === user?.id;
+              const dk = dayKeyOf(msg.created_at);
+              const showDay = dk && dk !== disputeMsgDayKey;
+              if (showDay) disputeMsgDayKey = dk;
+              const adminBadge = msg.sender_role === 'admin'
+                ? t('disputes.detail.adminSupportBadge')
+                : null;
+              return (
+                <Fragment key={msg.id}>
+                  {showDay ? <AuxiliaryThreadDaySeparator label={dayLabel(msg.created_at)} /> : null}
+                  <AuxiliaryThreadBubble
+                    mine={isMe}
+                    time={msg.created_at}
+                    locale={i18n.language}
+                    senderLabel={isMe ? null : msg.sender_name}
+                    badge={!isMe ? adminBadge : null}
                   >
-                    <Send size={16} />
-                  </button>
-                  {messageSendError && (
-                    <div className="flex items-center gap-2 text-xs text-fg-red-muted" role="alert">
-                      <span>{messageSendError}</span>
-                      <button type="submit" disabled={sending} className="font-semibold underline">
-                        {t('messages.retry')}
-                      </button>
-                    </div>
-                  )}
-                </form>
-              )}
-              {isOpen && isBusinessReader && (
-                <p className="border-t border-gray-100 p-3 text-xs text-fg-gray-muted">{t('disputes.detail.businessReaderNote')}</p>
-              )}
-            </div>
-          </div>
+                    {msg.message}
+                  </AuxiliaryThreadBubble>
+                </Fragment>
+              );
+            })}
+            <div ref={messagesEndRef} />
+          </AuxiliaryThreadPanel>
         </div>
         </div>
       </main>
@@ -635,11 +620,11 @@ export default function DisputeDetail() {
 
 function DisputeStatusBadge({ status }) {
   const map = {
-    open:         'bg-yellow-100 text-yellow-700',
-    under_review: 'bg-blue-100   text-blue-700',
-    resolved:     'bg-green-100  text-green-700',
-    appeal_pending: 'bg-amber-100 text-amber-700',
-    closed:       'bg-gray-100   text-fg-gray-muted'
+    open:         'bg-yellow-500/15 text-fg-yellow-muted',
+    under_review: 'bg-blue-500/15 text-fg-blue-muted',
+    resolved:     'bg-green-500/15 text-fg-green-muted',
+    appeal_pending: 'bg-amber-500/15 text-fg-amber-muted',
+    closed:       'bg-surf-gray-800 text-fg-gray-muted',
   };
   return (
     <span className={`inline-flex px-3 py-1 rounded-full text-xs font-semibold capitalize ${

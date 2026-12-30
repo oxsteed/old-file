@@ -60,6 +60,7 @@ const MessageComposer: React.FC<MessageComposerProps> = ({
   const internalTextareaRef = useRef<HTMLTextAreaElement>(null);
   const textareaRef = externalTextareaRef || internalTextareaRef;
   const imageInputRef = useRef<HTMLInputElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const isDisabled = disabledProp || DISABLED_STATUSES.includes(status);
   const conversationIdRef = useRef(conversationId);
   conversationIdRef.current = conversationId;
@@ -212,6 +213,14 @@ const MessageComposer: React.FC<MessageComposerProps> = ({
         onChange={handleFileChange}
         aria-hidden="true"
       />
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".pdf,.doc,.docx,.mp4,.webm,.mov,.m4v,.3gp,.3g2"
+        className="hidden"
+        onChange={handleFileChange}
+        aria-hidden="true"
+      />
 
       {toolsOpen && dealTools.length > 0 && (
         <div className="helper-chat-tools" role="menu" aria-label={t('helperProfile.messenger.v2MoreActions')}>
@@ -245,16 +254,28 @@ const MessageComposer: React.FC<MessageComposerProps> = ({
           </button>
         )}
         {canAttach && (
-          <button
-            type="button"
-            className="helper-chat-composer__btn"
-            aria-label={t('messages.attachImage')}
-            title={t('messages.attachImage')}
-            disabled={uploading}
-            onClick={() => imageInputRef.current?.click()} data-track-private
-          >
-            {uploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Image className="w-4 h-4" aria-hidden="true" />}
-          </button>
+          <>
+            <button
+              type="button"
+              className="helper-chat-composer__btn"
+              aria-label={t('messages.attachImage')}
+              title={t('messages.attachImage')}
+              disabled={uploading}
+              onClick={() => imageInputRef.current?.click()} data-track-private
+            >
+              {uploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Image className="w-4 h-4" aria-hidden="true" />}
+            </button>
+            <button
+              type="button"
+              className="helper-chat-composer__btn"
+              aria-label={t('messages.attachFile')}
+              title={t('messages.attachFile')}
+              disabled={uploading}
+              onClick={() => fileInputRef.current?.click()} data-track-private
+            >
+              <Paperclip className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </>
         )}
         <textarea
           ref={textareaRef}

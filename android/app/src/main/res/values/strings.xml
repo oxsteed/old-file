@@ -67,6 +67,8 @@
     <string name="back">Back</string>
     <string name="empty_conversations">No conversations yet.</string>
     <string name="empty_messages">No messages yet. Say hello.</string>
+    <string name="loading_messages">Loading messages…</string>
+    <string name="load_older_messages">Load older messages</string>
     <string name="message_hint">Message</string>
     <string name="send">Send</string>
     <string name="waiting_to_send">Saved on phone. Waiting for connection.</string>
