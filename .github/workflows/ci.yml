@@ -595,6 +595,11 @@ jobs:
           export PATH="/usr/lib/postgresql/16/bin:$PATH"
           bash server/scripts/test-user-contact-missing-pair-repair.sh
 
+      - name: Native PostgreSQL primary message subject export
+        run: |
+          export PATH="/usr/lib/postgresql/16/bin:$PATH"
+          bash server/scripts/test-primary-message-subject-export.sh
+
       - name: Native Station counter reconciliation evidence (source-only)
         run: |
           export PATH="/usr/lib/postgresql/16/bin:$PATH"

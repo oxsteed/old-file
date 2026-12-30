@@ -223,12 +223,12 @@ describe('CCPA access export download (Dec 2 A11, D-1104)', () => {
     mockQuery.mockImplementation(async (text) => {
       const sql = String(text);
       if (sql.includes('FROM ccpa_data_requests WHERE id = $1')) {
-        return { rows: [{ id: 7, user_id: 'user-1', request_type: 'access', email: 'user@example.com', status: 'pending' }] };
+        return { rows: [{ id: 7, user_id: '11111111-1111-4111-8111-111111111111', request_type: 'access', email: 'user@example.com', status: 'pending' }] };
       }
       if (sql.includes('FROM users WHERE id = $1')) {
-        return { rows: [{ id: 'user-1', email: 'user@example.com', preferred_language: 'en' }] };
+        return { rows: [{ id: '11111111-1111-4111-8111-111111111111', email: 'user@example.com', preferred_language: 'en' }] };
       }
-      if (sql.includes('FROM messages')) return { rows: [] };
+      if (sql.includes('WITH candidates AS MATERIALIZED')) return { rows: [{ review_required:false,over_limit:false,rows:[] }] };
       if (sql.includes('FROM payments')) return { rows: [] };
       if (sql.includes('INSERT INTO ccpa_data_exports')) return { rows: [{ id: 'export-1' }] };
       if (sql.includes('UPDATE ccpa_data_requests SET data_provided')) return { rows: [] };
@@ -266,6 +266,25 @@ describe('CCPA access export download (Dec 2 A11, D-1104)', () => {
     const delivery = JSON.parse(deliveryUpdate[1][1]);
     expect(delivery).toMatchObject({ status: 'accepted', provider_reference: 'email-test', export_id: 'export-1' });
     expect(delivery.download_expires_at).toBeTruthy();
+  });
+
+  test('ambiguous business message scope neither stores nor sends a partial access export', async () => {
+    const {sendEmail}=require('../utils/email');
+    sendEmail.mockClear();
+    const subject='11111111-1111-4111-8111-111111111111';
+    mockQuery.mockImplementation(async(text)=>{
+      const sql=String(text);
+      if(sql.includes('FROM ccpa_data_requests WHERE id = $1'))return {rows:[{id:7,user_id:subject,request_type:'access',email:'user@example.com',status:'pending'}]};
+      if(sql.includes('FROM users WHERE id = $1'))return {rows:[{id:subject,email:'user@example.com',preferred_language:'en'}]};
+      if(sql.includes('WITH candidates AS MATERIALIZED'))return {rows:[{review_required:true,over_limit:false,rows:[]}]};
+      return {rows:[],rowCount:0};
+    });
+    const response=await applyHeaders(request(buildApp()).post('/api/legal/ccpa-requests/7/send-notification')
+      .send({attachData:true}),userHeaders('admin-1','super_admin'));
+    expect(response.status).toBe(409);
+    expect(response.body).toMatchObject({code:'primary_message_export_scope_review_required'});
+    expect(sendEmail).not.toHaveBeenCalled();
+    expect(mockQuery.mock.calls.some(([sql])=>String(sql).includes('INSERT INTO ccpa_data_exports'))).toBe(false);
   });
 
   test('an expired link returns 410 for a valid token', async () => {

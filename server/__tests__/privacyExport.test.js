@@ -287,7 +287,7 @@ describe('GET /api/privacy/export (extended sections)', () => {
         .mockResolvedValueOnce({ rows: [] })
         .mockResolvedValueOnce({ rows: [] })
         .mockResolvedValueOnce({ rows: [] })
-        .mockResolvedValueOnce({ rows: [] })
+        .mockResolvedValueOnce({ rows: [{ review_required:false,over_limit:false,rows:[] }] })
         .mockResolvedValueOnce({ rows: [] })
         .mockResolvedValueOnce({ rows: [] })
         .mockResolvedValueOnce({ rows: [] })
@@ -330,4 +330,23 @@ describe('GET /api/privacy/export (extended sections)', () => {
       process.env.NODE_ENV = savedEnv;
     }
   });
+});
+
+test('ambiguous primary message scope refuses export and does not consume verified token', async () => {
+ const savedEnv=process.env.NODE_ENV;
+ process.env.NODE_ENV='production';
+ try {
+  mockQuery.mockImplementation(async(sql)=>{
+   if(sql.includes('FROM users u')&&sql.includes('LEFT JOIN businesses'))return {rows:[{id:USER_ID,email:'export@example.com',role:'customer',is_active:true,email_verified:false}]};
+   if(sql.includes('FROM privacy_export_verifications'))return {rows:[{id:'verification-1'}]};
+   if(sql.includes('WITH candidates AS MATERIALIZED'))return {rows:[{review_required:true,over_limit:false,rows:[]}]};
+   if(sql.includes('FROM users WHERE'))return {rows:[{id:USER_ID,first_name:'Export'}]};
+   return {rows:[]};
+  });
+  const response=await request(buildApp()).get('/api/privacy/export')
+   .set('Authorization',authHeader()).set('X-Export-Verification-Token','a'.repeat(64));
+  expect(response.status).toBe(409);
+  expect(response.body).toMatchObject({code:'PRIMARY_MESSAGE_EXPORT_SCOPE_REVIEW_REQUIRED'});
+  expect(mockQuery.mock.calls.some(([sql])=>sql.includes('UPDATE privacy_export_verifications')&&sql.includes('consumed_at'))).toBe(false);
+ }finally{process.env.NODE_ENV=savedEnv;}
 });
