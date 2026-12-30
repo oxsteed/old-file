@@ -35,6 +35,7 @@ function buildApp() {
   const app = express();
   app.use(express.json());
   app.use('/api/legal', legalRoutes);
+  app.use(require('../middleware/errorHandler').errorHandler);
   return app;
 }
 

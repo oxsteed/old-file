@@ -33,7 +33,11 @@ function fixture(notification){
    .mockResolvedValueOnce({rows:[{id:userId,email:'fixture@example.test',first_name:'Fixture',role:'customer',is_active:true,email_verified:false}]})
    .mockResolvedValueOnce({rows:[{id:'verification-1'}]})
    .mockResolvedValueOnce({rows:[{id:userId,first_name:'Fixture'}]});
- for(let i=0;i<13;i++)mockQuery.mockResolvedValueOnce({rows:[]});
+ // Four base sections, the mandatory scoped message result, then eight
+ // payment/invoice and extended-section results preceding notifications.
+ for(let i=0;i<4;i++)mockQuery.mockResolvedValueOnce({rows:[]});
+ mockQuery.mockResolvedValueOnce({rows:[{review_required:false,over_limit:false,rows:[]}]});
+ for(let i=0;i<8;i++)mockQuery.mockResolvedValueOnce({rows:[]});
  mockQuery.mockResolvedValueOnce({rows:[notification]});
  for(let i=0;i<4;i++)mockQuery.mockResolvedValueOnce({rows:[]});
  mockQuery.mockResolvedValueOnce({rows:[{started:false}]}).mockResolvedValueOnce({rows:[{id:'verification-1'}]});
