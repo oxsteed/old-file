@@ -17,3 +17,26 @@ test('instrumentation ignores capitalized text and string attribute values', () 
   assert.equal(refs.has('PrivatePage'), false);
   assert.equal(refs.has('HiddenPage'), false);
 });
+
+import { lazyRoutePageImports } from './growthRouteReferences.mjs';
+
+test('only selected route imports are seeded through a literal deferred registry', () => {
+  const app = [
+    "const PublicPage = lazyWithRetry(() => import('./pages/PublicPage'));",
+    "const deferredDiscoveryRoute = name => () => import('./utils/deferredDiscoveryRoutes').then(module => module.routes[name]());",
+    "const BlogPage = lazyWithRetry(deferredDiscoveryRoute('BlogPage'));",
+    "const PrivatePage = lazyWithRetry(deferredDiscoveryRoute('PrivatePage'));",
+  ].join('\n');
+  const source = "// fixture\nexport const routes = Object.freeze({\n  BlogPage: () => import('../pages/BlogPage'),\n  PrivatePage: () => import('../pages/PrivatePage'),\n});\n";
+  const selected = new Set(['PublicPage','BlogPage']);
+  const read = name => { assert.equal(name,'./utils/deferredDiscoveryRoutes'); return source; };
+  assert.deepEqual(lazyRoutePageImports(app,selected,read),[
+    { importPath:'./pages/PublicPage' },
+    { registry:'./utils/deferredDiscoveryRoutes',importPath:'../pages/BlogPage' },
+  ]);
+  assert.throws(()=>lazyRoutePageImports(app.replace("('BlogPage')","('PrivatePage')"),selected,read),/Invalid deferred route mapping/);
+  assert.throws(()=>lazyRoutePageImports(app, selected, ()=>source.replace('BlogPage:', 'OtherPage:')),/Missing deferred route entry/);
+  assert.throws(()=>lazyRoutePageImports(app, selected, ()=>source.replace('PrivatePage:', 'BlogPage:')),/Invalid deferred route entry/);
+  assert.throws(()=>lazyRoutePageImports(app, selected, ()=>source.replace("import('../pages/BlogPage')","import(variable)")),/Invalid deferred route entry/);
+  assert.throws(()=>lazyRoutePageImports(app.replace('module.routes[name]()','module.unknown[name]()'),selected,read),/Invalid deferred route mapping/);
+});
