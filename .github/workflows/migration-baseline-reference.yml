@@ -1,0 +1,110 @@
+name: Migration baseline reference
+# Dedicated synthetic reference capture only; no release/deployment triggers,
+# production environments, secrets, provider access, or write token.
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [old-files-claude, backup]
+    paths:
+      - '.github/workflows/migration-baseline-reference.yml'
+      - 'docs/migration-consolidation/historical-migration-inventory-1640.json'
+      - 'scripts/historical-migration-inventory*.cjs'
+      - 'scripts/logical-migration-catalog.test.cjs'
+      - 'scripts/migration-baseline-reference-*'
+      - 'scripts/provision-migration-baseline-reference-ci.sh'
+      - 'scripts/run-practice-acceptance-no-egress.sh'
+      - 'server/services/logicalMigrationCatalog.js'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: migration-baseline-reference-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  synthetic-reference:
+    name: Synthetic PG16 baseline reference (no egress)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout complete historical objects without credentials
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - name: Verify exact historical bytes and pure catalog contracts
+        run: |
+          node scripts/historical-migration-inventory.cjs
+          node --test scripts/historical-migration-inventory.test.cjs scripts/logical-migration-catalog.test.cjs scripts/migration-baseline-reference-evidence.test.cjs
+          bash -n scripts/provision-migration-baseline-reference-ci.sh
+          bash -n scripts/run-practice-acceptance-no-egress.sh
+      - name: Provision native PG16 and PostGIS binaries before isolation
+        # Hosted disposable runner only. Match existing native acceptance
+        # architecture; record exact installed/server/extension versions in
+        # reference evidence, not a claim of parity with production.
+        run: |
+          printf '#!/bin/sh\nexit 101\n' > "$RUNNER_TEMP/baseline-policy-rc.d"
+          sudo install -m 755 "$RUNNER_TEMP/baseline-policy-rc.d" /usr/sbin/policy-rc.d
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends postgresql-16 postgresql-16-postgis-3 postgresql-contrib
+          /usr/lib/postgresql/16/bin/postgres --version
+          test -r /usr/share/postgresql/16/extension/postgis.control
+      - name: Install locked dependencies before isolated replay
+        working-directory: server
+        run: npm ci
+      - name: Capture exact historical replay in the kernel-isolated namespace
+        run: |
+          test "$(uname -s)" = Linux
+          test ! -e .env
+          test ! -e server/.env
+          out="$RUNNER_TEMP/migration-baseline-reference-1640"
+          sudo bash scripts/run-practice-acceptance-no-egress.sh --run-disposable \
+            --uid "$(id -u)" --gid "$(id -g)" -- \
+            bash "$PWD/scripts/provision-migration-baseline-reference-ci.sh" \
+            --capture-reference-only "$PWD" "$(command -v node)" "$out"
+      - name: Verify exact artifact allowlist and captured reference receipt
+        run: |
+          out="$RUNNER_TEMP/migration-baseline-reference-1640"
+          node - "$out" <<'JS'
+          const assert=require('node:assert/strict');
+          const fs=require('node:fs'),path=require('node:path');
+          const crypto=require('node:crypto');
+          const evidence=require('./scripts/migration-baseline-reference-evidence.cjs');
+          const out=process.argv[2];
+          const names=['catalog.json','ledger.json','reference-evidence.json','schema.sql','seed-candidates.ndjson'];
+          assert.deepEqual(fs.readdirSync(out).sort(),names);
+          for(const name of names){
+            const info=fs.lstatSync(path.join(out,name));
+            assert(info.isFile()&&!info.isSymbolicLink()&&(info.mode&0o077)===0);
+          }
+          const receipt=JSON.parse(fs.readFileSync(path.join(out,'reference-evidence.json')));
+          assert.equal(receipt.historicalApplied,1640);
+          assert.equal(receipt.historicalChecksumVerified,1640);
+          assert.equal(receipt.seedReviewComplete,false);
+          assert.equal(receipt.candidateBootstrapVerified,false);
+          assert.equal(receipt.baselineActivationAuthorized,false);
+          for(const [k,v] of Object.entries(evidence.artifactEvidence(out)))assert.equal(receipt[k],v);
+          const expected=crypto.createHash('sha256').update(fs.readFileSync('docs/migration-consolidation/historical-migration-inventory-1640.json')).digest('hex');
+          assert.equal(receipt.historicalManifestSha256,expected);
+          JS
+      - name: Upload only validated synthetic schema and evidence files
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: migration-baseline-reference-1640-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/migration-baseline-reference-1640/schema.sql
+            ${{ runner.temp }}/migration-baseline-reference-1640/catalog.json
+            ${{ runner.temp }}/migration-baseline-reference-1640/seed-candidates.ndjson
+            ${{ runner.temp }}/migration-baseline-reference-1640/ledger.json
+            ${{ runner.temp }}/migration-baseline-reference-1640/reference-evidence.json
+          if-no-files-found: error
+          retention-days: 14
