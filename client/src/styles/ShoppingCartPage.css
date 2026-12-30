@@ -425,6 +425,9 @@
   border-radius: 8px;
   max-width: 400px;
   width: 90%;
+  box-sizing: border-box;
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
 }
 
@@ -464,6 +467,8 @@
 
 .scp-share-link-input {
   flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
   padding: 0.75rem 1rem;
   border: 1px solid var(--border-color);
   border-radius: 6px;
@@ -586,3 +591,10 @@
 .scp-header { overflow: visible; }
 .scp-header-content { flex-wrap: wrap; }
 .scp-back-btn { min-width: 44px; min-height: 44px; }
+
+@media(max-width: 520px) {
+  .scp-share-link-container { flex-direction:column; }
+  .scp-share-link-input, .scp-copy-btn { width:100%; box-sizing:border-box; }
+  .scp-copy-btn { white-space:normal; justify-content:center; }
+  .scp-modal { padding:1rem; }
+}

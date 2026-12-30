@@ -72,6 +72,7 @@ function buildApp(userId = USER_ID) {
   app.patch('/api/restaurants/:restaurantId/devices/:deviceId', appFlow.updateDeviceConfig);
   app.post('/api/restaurants/:restaurantId/pos/sync/ack', appFlow.ackPendingOperations);
   app.get('/api/restaurants/:restaurantId/pos/sync/status', appFlow.getPosSyncStatus);
+  app.post('/api/restaurants/:restaurantId/pos/sync/cash-receipt', appFlow.lookupOfflineCashReceipt);
   app.get('/api/restaurants/:restaurantId/pos/orders', appFlow.listPosOrders);
   app.get('/api/restaurants/:restaurantId/pos/held-tickets', appFlow.listHeldTickets);
   app.post('/api/restaurants/:restaurantId/pos/orders', appFlow.createPosOrder);
@@ -2378,4 +2379,23 @@ describe('restaurant app-flow backend', () => {
     expect(toggleRes.body.favorited).toBe(true);
     expect(toggleRes.body.favoriteItemIds).toEqual([11]);
   });
+});
+
+test('cash replay recovery only acknowledges a matching recorded cash receipt', async () => {
+  const input = {paymentKey:'pos-payment:sample',orderId:100,shiftId:55};
+  mockQuery.mockResolvedValueOnce({rows:[accessRow()]}).mockResolvedValueOnce({rows:[]});
+  const missing = await request(buildApp()).post('/api/restaurants/3/pos/sync/cash-receipt').send(input);
+  expect(missing.status).toBe(200);
+  expect(missing.body).toEqual({verified:false});
+  mockQuery.mockResolvedValueOnce({rows:[accessRow()]}).mockResolvedValueOnce({rows:[{
+    payment_id: 10, order_id: 100, location_id: 7, amount_cents: 1200, created_by: USER_ID, status:'recorded'
+  }]});
+  const found = await request(buildApp()).post('/api/restaurants/3/pos/sync/cash-receipt').send(input);
+  expect(found.status).toBe(200);
+  expect(found.body).toEqual({verified:true, orderId:100, paymentId:10, amountCents:1200});
+  const [sql, params] = mockQuery.mock.calls.filter(([sql])=>/SELECT p.id AS payment_id/.test(sql)).at(-1);
+  expect(params).toEqual([3,'pos-payment:sample',100,null,55]);
+  expect(sql).toContain("p.payment_type='cash'");
+  expect(sql).toContain("p.status IN ('recorded','captured')");
+  expect(sql).toContain('p.amount_cents=fo.total_cents');
 });

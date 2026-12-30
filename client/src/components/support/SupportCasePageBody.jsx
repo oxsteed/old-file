@@ -30,7 +30,10 @@ export default function SupportCasePageBody({caseId,token,scope,guest=false}) {
     };
     return {
       reply:async(content,clientMessageId)=>{
-        await post('reply',{content,clientMessageId});
+        try { await post('reply',{content,clientMessageId}); } catch (error) {
+          if (error?.response?.status === 409 && current()) await load();
+          throw error;
+        }
         // Server accepted this reply. Refresh current canonical thread;
         // failed refresh is a separate named read, not a failed send.
         if(current())await load();

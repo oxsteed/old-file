@@ -21,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -33,6 +34,7 @@ import com.oxsteed.core.FoodOrder
 import com.oxsteed.core.Money
 import com.oxsteed.core.MoneyLineKind
 import com.oxsteed.core.moneyLines
+import kotlinx.coroutines.launch
 
 /**
  * Honest load state for every customer surface: skeleton while loading,
@@ -60,6 +62,65 @@ fun <T> rememberLoad(key: Any?, loader: suspend () -> T): Pair<LoadState<T>, () 
         }
     }
     return state to { reloadTick++ }
+}
+
+data class PageBatch<T>(val items: List<T>, val nextOffset: Int?)
+data class PagedResult<T>(
+    val state: LoadState<List<T>>, val hasMore: Boolean, val loadingMore: Boolean,
+    val moreFailed: Boolean, val reload: () -> Unit, val loadMore: () -> Unit,
+)
+
+@Composable
+fun <T> rememberPaged(key: Any?, id: (T) -> String, loader: suspend (Int) -> PageBatch<T>): PagedResult<T> {
+    val scope = rememberCoroutineScope()
+    var generation by remember(key) { mutableIntStateOf(0) }
+    var state by remember(key) { mutableStateOf<LoadState<List<T>>>(LoadState.Loading) }
+    var nextOffset by remember(key) { mutableStateOf<Int?>(null) }
+    var loadingMore by remember(key) { mutableStateOf(false) }
+    var moreFailed by remember(key) { mutableStateOf(false) }
+    LaunchedEffect(key, generation) {
+        state = LoadState.Loading
+        nextOffset = null
+        loadingMore = false
+        moreFailed = false
+        state = try {
+            val page = loader(0)
+            nextOffset = page.nextOffset
+            LoadState.Content(page.items.distinctBy(id))
+        } catch (e: ApiException) {
+            LoadState.Failed(offline = e.status == 0)
+        } catch (_: Exception) {
+            LoadState.Failed(offline = false)
+        }
+    }
+    return PagedResult(state, nextOffset != null, loadingMore, moreFailed, { generation++ }, loadMore@{
+        val offset = nextOffset ?: return@loadMore
+        if (loadingMore) return@loadMore
+        val version = generation
+        loadingMore = true
+        moreFailed = false
+        scope.launch {
+            try {
+                val page = loader(offset)
+                if (version == generation) {
+                    val existing = (state as? LoadState.Content)?.data ?: emptyList()
+                    state = LoadState.Content((existing + page.items).distinctBy(id))
+                    nextOffset = page.nextOffset
+                }
+            } catch (_: Exception) {
+                if (version == generation) moreFailed = true
+            } finally {
+                if (version == generation) loadingMore = false
+            }
+        }
+    })
+}
+
+@Composable
+fun MorePageButton(loading: Boolean, failed: Boolean, onClick: () -> Unit) {
+    Button(enabled = !loading, onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+        Text(stringResource(if (failed) R.string.retry else if (loading) R.string.loading else R.string.load_more))
+    }
 }
 
 @Composable

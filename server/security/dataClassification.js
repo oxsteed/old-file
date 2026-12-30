@@ -110,6 +110,13 @@ const ENCRYPTED_COLUMNS = new Set([
  * "schema.table.column": [class, protection, note]
  */
 const OVERRIDES = {
+  'public.consulting_sessions_scheduled.reminder_schedule_revision': ['O1', 'plaintext-justified', 'Schedule revision counter for reminder deduplication, no personal content.'],
+  'public.quote_requests.calendar_schedule_revision': ['O1', 'plaintext-justified', 'Schedule revision counter for reminder deduplication, no personal content.'],
+  'public.direct_calendar_reminder_deliveries.schedule_revision': ['O1', 'plaintext-justified', 'Schedule revision counter for reminder deduplication, no personal content.'],
+  'public.calendar_notifications.delivered_channels': ['O1', 'plaintext-justified', 'Closed enum of successfully delivered notification channels, no personal content.'],
+  'public.booking_requests.client_request_fingerprint': ['S3','hashed','SHA-256 of normalized creation intent and request UUID; actor-scoped replay equality only, no raw address or contact content.'],
+  'public.tool_rentals_bookings.return_reschedule_proposal_id': ['O1','plaintext-justified','Random revision UUID for an existing booking return proposal; grants no authorization.'],
+  'public.cart_approvals.review_revision': ['S3', 'hashed', 'SHA-256 review digest scoped to share and reviewing account over canonical purchasable items, quantity, stamped price and currency. No raw cart snapshot is duplicated.'],
   // Manual invoice proof-use receipts use a row-bound payout envelope. The
   // version is an operational PostgreSQL concurrency marker, not a credential.
   'public.business_invoice_payment_proof_uses.proof_ref_encrypted': ['S2', 'encrypted', 'v2 payout DEK envelope; bound to ledger ID, business and invoice; retained decrypt key required'],

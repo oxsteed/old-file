@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { cartApi, shareApi } from '../api/marketplaceApi';
 import { toast } from 'sonner';
 import i18next from 'i18next';
@@ -12,6 +12,26 @@ export const useShoppingCart = (cartId) => {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [pendingRows, setPendingRows] = useState(new Set());
+  const actionTail = useRef(new Map());
+  const scope = useRef(cartId);
+  scope.current = cartId;
+  const mutationVersion = useRef(0);
+  const serializeItem = useCallback((itemId, action) => {
+    const key = JSON.stringify([cartId, itemId]);
+    const prior = actionTail.current.get(key) || Promise.resolve();
+    setPendingRows(prev => new Set([...prev, key]));
+    const next = prior.catch(() => {}).then(action);
+    actionTail.current.set(key, next);
+    const finish = () => {
+      if (actionTail.current.get(key) === next) {
+        actionTail.current.delete(key);
+        setPendingRows(prev => { const result = new Set(prev); result.delete(key); return result; });
+      }
+    };
+    next.then(finish, finish);
+    return next;
+  }, [cartId]);
 
   // Fetch cart details
   const fetchCart = useCallback(async () => {
@@ -20,8 +40,10 @@ export const useShoppingCart = (cartId) => {
     setLoading(true);
     setError(null);
 
+    const version = mutationVersion.current;
     try {
       const { data } = await cartApi.getCart(cartId);
+      if (scope.current !== cartId || version !== mutationVersion.current) return;
       setCart(data);
       setItems(data.items || []);
     } catch (err) {
@@ -29,13 +51,15 @@ export const useShoppingCart = (cartId) => {
       setError(message);
       toast.error(message);
     } finally {
-      setLoading(false);
+      if (scope.current === cartId) setLoading(false);
     }
   }, [cartId]);
 
   // Fetch cart on mount or when cartId changes
   useEffect(() => {
     if (cartId) {
+      setCart(null);
+      setItems([]);
       fetchCart();
     }
   }, [cartId, fetchCart]);
@@ -45,7 +69,8 @@ export const useShoppingCart = (cartId) => {
     async (productId, quantity = 1, notes) => {
       try {
         const { data } = await cartApi.addItem(cartId, productId, quantity, notes);
-        setItems([...items, data]);
+        mutationVersion.current++;
+        if (scope.current === cartId) setItems(prev => [...prev.filter(item => item.id !== data.id), data]);
         toast.success(i18next.t('shoppingCart.toast.itemAdded'));
         return data;
       } catch (err) {
@@ -54,15 +79,17 @@ export const useShoppingCart = (cartId) => {
         throw err;
       }
     },
-    [cartId, items]
+    [cartId]
   );
 
   // Update item in cart
   const updateItem = useCallback(
-    async (itemId, quantity, notes) => {
+    (itemId, quantity, notes) => serializeItem(itemId, async () => {
       try {
         const { data } = await cartApi.updateItem(cartId, itemId, quantity, notes);
-        setItems(items.map((item) => (item.id === itemId ? { ...item, ...data } : item)));
+        if (!data?.id) throw new Error('Cart item update was not acknowledged');
+        mutationVersion.current++;
+        if (scope.current === cartId) setItems(prev => prev.map(item => item.id === itemId ? { ...item, ...data } : item));
         toast.success(i18next.t('shoppingCart.toast.itemUpdated'));
         return data;
       } catch (err) {
@@ -70,24 +97,25 @@ export const useShoppingCart = (cartId) => {
         toast.error(message);
         throw err;
       }
-    },
-    [cartId, items]
+    }),
+    [cartId, serializeItem]
   );
 
   // Remove item from cart
   const removeItem = useCallback(
-    async (itemId) => {
+    itemId => serializeItem(itemId, async () => {
       try {
         await cartApi.removeItem(cartId, itemId);
-        setItems(items.filter((item) => item.id !== itemId));
+        mutationVersion.current++;
+        if (scope.current === cartId) setItems(prev => prev.filter(item => item.id !== itemId));
         toast.success(i18next.t('shoppingCart.toast.itemRemoved'));
       } catch (err) {
         const message = err.response?.data?.error || i18next.t('shoppingCart.errors.removeItem');
         toast.error(message);
         throw err;
       }
-    },
-    [cartId, items]
+    }),
+    [cartId, serializeItem]
   );
 
   // Update cart metadata
@@ -177,6 +205,7 @@ export const useShoppingCart = (cartId) => {
     items,
     loading,
     error,
+    isItemPending: id => pendingRows.has(JSON.stringify([cartId,id])),
 
     // Actions
     addItem,

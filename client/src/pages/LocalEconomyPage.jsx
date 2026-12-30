@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import api from '../api/axios';
 import PageShell from '../components/PageShell';
@@ -7,7 +7,7 @@ import { moneyMinor } from '../lib/moneyExact';
 import { useAuth } from '../hooks/useAuth';
 import {
   applySyncResults, dismissOffline, enqueueOffline, loadOfflineQueue,
-  newClientSubmissionId, saveOfflineQueue,
+  newClientSubmissionId, saveOfflineQueue, offlineBatch,
 } from './localEconomyOfflineQueue';
 import './LocalEconomyPage.css';
 
@@ -39,8 +39,13 @@ const ALERT_KINDS = [
 ];
 
 export default function LocalEconomyPage() {
-  const { t, i18n } = useTranslation();
   const { user } = useAuth();
+  return <LocalEconomyContent key={user?.id || 'anonymous'} user={user}/>;
+}
+function LocalEconomyContent({user}) {
+  const {t,i18n}=useTranslation();
+  const alive=useRef(true);
+  useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
   const [state, setState] = useState({ phase: 'loading' });
   const [townId, setTownId] = useState('');
   const [domain, setDomain] = useState('');
@@ -51,6 +56,9 @@ export default function LocalEconomyPage() {
   const [form, setForm] = useState({});
   const [alertForm, setAlertForm] = useState({ kind: 'weather', severity: 'info', status: 'draft' });
   const [priceForm, setPriceForm] = useState({ status: 'draft' });
+  const operation = useRef(null);
+  const submitting = useRef(false);
+  const syncing = useRef(false);
   const [offlineQueue, setOfflineQueue] = useState([]);
   const [partnerTownId, setPartnerTownId] = useState('');
   const [partnerOverview, setPartnerOverview] = useState(null);
@@ -112,29 +120,42 @@ export default function LocalEconomyPage() {
   }, [user?.id]);
 
   const persistQueue = (queue) => {
+    if (!user?.id || !saveOfflineQueue(user.id, queue)) {
+      setError(t("pwaExperience.storageFailed"));
+      return false;
+    }
     setOfflineQueue(queue);
-    if (user?.id) saveOfflineQueue(user.id, queue);
+    return true;
   };
 
   const syncOffline = useCallback(async () => {
-    const waiting = loadOfflineQueue(user?.id)
-      .filter((entry) => entry.state === 'waiting');
-    if (!waiting.length) return;
+    if (!user?.id || syncing.current || !alive.current) return;
+    syncing.current = true;
+    let rejected = 0;
+    let attempted = false;
     try {
-      const { data } = await api.post('/local-economy/offline/sync', {
-        items: waiting.map((entry) => ({
-          clientSubmissionId: entry.clientSubmissionId,
-          kind: entry.kind,
-          payload: entry.payload,
-        })),
-      });
-      const applied = applySyncResults(loadOfflineQueue(user?.id), data.results || []);
-      persistQueue(applied.queue);
-      setNotice(t(applied.rejected ? 'localEconomy.offlineRejected' : 'localEconomy.offlineSynced'));
-      await load();
+      for (;;) {
+        if (!alive.current) return;
+        const waiting = offlineBatch(loadOfflineQueue(user.id));
+        if (!waiting.length) break;
+        attempted = true;
+        const { data } = await api.post('/local-economy/offline/sync', {
+          items: waiting.map(({ clientSubmissionId, kind, payload }) => ({ clientSubmissionId, kind, payload })),
+        });
+        if (!alive.current) return;
+        const applied = applySyncResults(loadOfflineQueue(user.id), data.results || []);
+        if (!applied.accepted && !applied.rejected) throw new Error('Missing sync results');
+        if (!persistQueue(applied.queue)) return;
+        rejected += applied.rejected;
+      }
+      if (attempted) {
+        setNotice(t(rejected ? 'localEconomy.offlineRejected' : 'localEconomy.offlineSynced'));
+        await load();
+      }
     } catch {
-      // Still offline: items stay waiting, never shown as sent.
-      setError(t('localEconomy.offlineSaved'));
+      setError(t('localEconomy.error'));
+    } finally {
+      syncing.current = false;
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id, load, t]);
@@ -172,7 +193,7 @@ export default function LocalEconomyPage() {
   };
 
   const submitSelected = async () => {
-    if (!selected) return;
+    if (!selected || submitting.current) return;
     const key = `${selected.offeringId}:${Date.now()}`;
     if (selected.kind === 'utility_account') {
       run(() => api.post('/local-economy/meter-accounts', {
@@ -238,26 +259,42 @@ export default function LocalEconomyPage() {
         savingsPlanId: savingsPlan?.id,
       };
     const endpoint = isTicket ? '/local-economy/tickets' : '/local-economy/appointments';
+    const intent = JSON.stringify([user?.id, endpoint, payload]);
+    if (operation.current && operation.current.intent !== intent) {
+      // A previous request may have committed; do not create a different
+      // operation until the original form is restored and reconciled.
+      setError(t('localEconomy.error'));
+      return;
+    }
+    operation.current ||= { intent, id: `v2:${newClientSubmissionId()}` };
+    const submissionId = operation.current.id;
+    submitting.current = true;
     setError(''); setNotice('');
     try {
-      await api.post(endpoint, { ...payload, idempotencyKey: key });
+      await api.post(endpoint, { ...payload, idempotencyKey: `offline:${submissionId}` });
+      operation.current = null;
       setNotice(t(isTicket ? 'localEconomy.ticketSuccess' : 'localEconomy.bookSuccess'));
       setSelected(null);
       await load();
     } catch (e) {
+      if (!alive.current) return;
       if (!e?.response && user?.id && !savingsPlan) {
-        persistQueue(enqueueOffline(loadOfflineQueue(user.id), {
-          clientSubmissionId: newClientSubmissionId(),
+        const saved = persistQueue(enqueueOffline(loadOfflineQueue(user.id), {
+          clientSubmissionId: submissionId,
           kind: isTicket ? 'ticket' : 'appointment',
           payload,
           createdAt: new Date().toISOString(),
         }));
-        setNotice(t('localEconomy.offlineSaved'));
-        setSelected(null);
+        if (saved) {
+          operation.current = null;
+          setNotice(t('localEconomy.offlineSaved'));
+          setSelected(null);
+        }
       } else {
+        if (e?.response?.status >= 400 && e.response.status < 500) operation.current = null;
         setError(e?.response?.data?.error || t('localEconomy.error'));
       }
-    }
+    } finally { submitting.current = false; }
   };
 
   const money = (minor, currency) => (minor === null || minor === undefined

@@ -46,18 +46,22 @@ class CustomerApi(
             .mapObjects(DiscoverResult::fromJson)
     }
 
-    suspend fun conversations(): List<Conversation> =
-        get("/messages/conversations?limit=50").optJSONArray("conversations")
-            .mapObjects(Conversation::fromJson)
+    data class ConversationPage(val items: List<Conversation>, val nextOffset: Int?)
+    suspend fun conversationPage(offset: Int = 0): ConversationPage {
+        val json = get("/messages/conversations?limit=50" + if (offset > 0) "&offset=$offset" else "")
+        val items = json.optJSONArray("conversations").mapObjects(Conversation::fromJson)
+        return ConversationPage(items, if (json.optBoolean("hasMore")) offset + 50 else null)
+    }
+    suspend fun conversations(): List<Conversation> = conversationPage().items
 
-    suspend fun messages(conversationId: String): List<ChatMessage> {
-        val body = request("GET", "/messages/conversations/$conversationId?limit=50&order=desc&mark_read=true", null)
+    suspend fun messages(conversationId: String, beforeMessageId: String? = null): List<ChatMessage> {
+        val cursor = beforeMessageId?.let { "&beforeMessageId=" + URLEncoder.encode(it, "UTF-8") } ?: ""
+        val body = request("GET", "/messages/conversations/$conversationId?limit=50&order=desc&mark_read=true$cursor", null)
         val array = try {
             JSONArray(body)
         } catch (_: Exception) {
             throw ApiException(502, null)
         }
-        // Newest page first from the server; display oldest-to-newest.
         return array.mapObjects(ChatMessage::fromJson).reversed()
     }
 
@@ -90,14 +94,21 @@ class CustomerApi(
         post("/notifications/mark-read", JSONObject().put("ids", "all"))
     }
 
-    data class OrdersPage(val orders: List<FoodOrder>, val activeCount: Int)
+    data class OrdersPage(val orders: List<FoodOrder>, val activeCount: Int, val nextOffset: Int? = null)
 
-    suspend fun foodOrders(): OrdersPage {
-        val json = get("/food/my/orders?limit=30")
+    suspend fun foodOrders(offset: Int = 0): OrdersPage {
+        val json = get("/food/my/orders?limit=30" + if (offset > 0) "&offset=$offset" else "")
         return OrdersPage(
             orders = json.optJSONArray("orders").mapObjects(FoodOrder::fromJson),
             activeCount = json.optJSONObject("stats")?.optInt("active") ?: 0,
+            nextOffset = if (offset + 30 < json.optInt("total")) offset + 30 else null,
         )
+    }
+
+    suspend fun foodOrder(orderId: String): FoodOrder {
+        if (!orderId.matches(Regex("[1-9][0-9]*"))) throw ApiException(404, null)
+        val json = get("/food/orders/$orderId")
+        return json.optJSONObject("order")?.let(FoodOrder::fromJson) ?: throw ApiException(502, null)
     }
 
     suspend fun bookings(): List<Booking> =

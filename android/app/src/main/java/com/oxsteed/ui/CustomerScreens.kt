@@ -157,7 +157,12 @@ private fun DiscoverRow(
 
 @Composable
 fun OrdersScreen(api: CustomerApi, onOrder: (FoodOrder) -> Unit) {
-    val (ordersState, reloadOrders) = rememberLoad(Unit) { api.foodOrders() }
+    val pages = rememberPaged(Unit, { order: FoodOrder -> order.id }) { offset ->
+        val page = api.foodOrders(offset)
+        PageBatch(page.orders, page.nextOffset)
+    }
+    val ordersState = pages.state
+    val reloadOrders = pages.reload
     val (bookingsState, reloadBookings) = rememberLoad(Unit) { api.bookings() }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -174,10 +179,10 @@ fun OrdersScreen(api: CustomerApi, onOrder: (FoodOrder) -> Unit) {
                 LoadState.Loading -> item { SkeletonRows(3) }
                 is LoadState.Failed -> item { LoadFailed(current.offline, reloadOrders) }
                 is LoadState.Content -> {
-                    if (current.data.orders.isEmpty()) {
+                    if (current.data.isEmpty()) {
                         item { Text(stringResource(R.string.no_orders)) }
                     }
-                    items(current.data.orders, key = { "order-${it.id}" }) { order ->
+                    items(current.data, key = { "order-${it.id}" }) { order ->
                         Card(Modifier.fillMaxWidth().clickable { onOrder(order) }) {
                             Column(
                                 Modifier.padding(16.dp),
@@ -203,6 +208,7 @@ fun OrdersScreen(api: CustomerApi, onOrder: (FoodOrder) -> Unit) {
                             }
                         }
                     }
+                    if (pages.hasMore) item { MorePageButton(pages.loadingMore, pages.moreFailed, pages.loadMore) }
                 }
             }
             item {

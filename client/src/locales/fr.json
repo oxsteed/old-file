@@ -1312,6 +1312,7 @@
     }
   },
   "reservationRequest": {
+    "invalidClock": "Choisissez une heure sans ambiguïté dans le fuseau horaire du restaurant.",
     "eyebrow": "Préparez votre visite",
     "steps": "Étapes de la demande de réservation",
     "visit": "Votre visite",
@@ -15282,6 +15283,9 @@
     }
   },
   "preferredHelper": {
+    "customerAvailabilityConfirmed": "Le prestataire préféré a confirmé sa disponibilité ; il n’est pas encore engagé.",
+    "reservedTemporarily": "Cette mission est temporairement réservée à un prestataire préféré.",
+    "availabilityConfirmed": "Disponibilité confirmée. Soumettez une offre pour continuer ; vous n’êtes pas encore engagé.",
     "preferredTitle": "Vous êtes le Prestataire Préféré",
     "preferredDesc": "Ce client vous a spécifiquement sélectionné pour cette mission.",
     "hoursRemaining": "Vous avez {{hours}} heures pour répondre.",
@@ -19189,6 +19193,7 @@
     "approvalPending": "En Attente d'Approbation",
     "thisCartIsBeingSharedWithYou": "Ce panier est partagé avec vous pour examen et approbation",
     "youCanReviewAndApproveThisCart": "Vous pouvez examiner tous les articles et leurs prix, puis approuver ce panier pour l'achat.",
+    "signInToApproveCart": "Connectez-vous pour approuver ce panier. Vous pouvez d’abord le consulter.",
     "thanksForApproving": "Merci!",
     "yourApprovalHasBeenRecorded": "Votre approbation a été enregistrée. Le professionnel peut désormais procéder à l'achat en votre nom.",
     "optionalNotes": "Ajouter des Notes Optionnelles (facultatif)",
@@ -27052,6 +27057,7 @@
       },
       "actionDone": "Enregistré.",
       "actionQueued": "Pas de connexion — enregistré hors ligne. Ce sera envoyé à la reconnexion.",
+      "storageFailed": "Impossible d’enregistrer cette action. Conservez les informations et réessayez.",
       "synced": "Actions en file envoyées.",
       "syncNow": "Synchroniser maintenant",
       "syncFailed": "Impossible d’envoyer les actions en file. Elles restent enregistrées.",
@@ -34854,6 +34860,7 @@
       "courseHeld": "Service en attente",
       "courseFired": "Service lancé",
       "syncedActions": "{{count}} mises à jour cuisine synchronisées",
+      "replayUnavailable": "Ce navigateur ne peut pas synchroniser les mises à jour de cuisine de façon sûre. Les actions enregistrées restent sur cet appareil ; contactez l’assistance.",
       "reconnecting": "Reconnexion. Les tickets restent visibles et les nouvelles actions seront conservées.",
       "itemStatus": {
         "queued": "En attente",
@@ -34984,6 +34991,13 @@
       "cardTerminalRequired": "Les paiements par carte nécessitent un terminal PDV connecté. Utilisez l'app PDV pour encaisser par carte.",
       "amountGiven": "Montant reçu",
       "syncDegraded": "Synchronisation dégradée : {{failed}} en échec, {{pending}} en attente, {{outbox}} non envoyées",
+      "offlineCashReviewTitle": "Ventes en espèces en attente",
+      "offlineCashOrder": "Commande {{orderId}}",
+      "offlineCashBrowserUnsupported": "Ce navigateur ne peut pas rejouer les ventes en espèces de façon sûre. Conservez les enregistrements et contactez l’assistance pour les rapprocher.",
+      "offlineCashReviewHelp": "Examinez d’abord la vente la plus ancienne. Relancez la même transaction ou vérifiez son reçu. Une vente non confirmée reste en attente de contrôle par un responsable.",
+      "offlineCashVerifyReceipt": "Vérifier le reçu",
+      "offlineCashVerified": "Reçu en espèces vérifié : commande {{orderId}}, paiement {{paymentId}}.",
+      "offlineCashUnverified": "Aucun reçu correspondant confirmé. Conservez cette vente en attente de contrôle par un responsable.",
       "closeShift": "Clôturer le service",
       "closeShiftTitle": "Clôturer le service n° {{id}}",
       "closeShiftHint": "Comptez les espèces dans le tiroir-caisse et saisissez le montant ci-dessous. La clôture est définitive.",
@@ -37913,6 +37927,9 @@
         "queued": "Enregistré hors ligne. Se synchronisera au retour en ligne.",
         "synced": "{{count}} modification(s) synchronisée(s)",
         "syncDropped": "{{count}} modification(s) n'ont pas pu se synchroniser",
+        "replayUnavailable": "Impossible de synchroniser de façon sûre. Les modifications enregistrées restent sur cet appareil.",
+        "otherOperator": "{{count}} modification(s) isolée(s) nécessitent l’opérateur d’origine ou l’assistance.",
+        "review": "La modification n° {{id}} doit être vérifiée ({{code}})",
         "offlinePending": "Hors ligne · {{count}} à synchroniser",
         "offline": "Hors ligne",
         "syncing": "Synchronisation…",
@@ -54917,6 +54934,7 @@
     "uploaded": "Image téléversée en privé. Envoyez la demande pour que le client puisse la consulter."
   },
   "businessStandards": {
+    "quoteExpired": "Ce devis a expiré. Contactez l’entreprise qui l’a émis pour en demander un nouveau.",
     "title": "Conditions et modèles de prix",
     "help": "Les prix utilisent les unités mineures USD. Les valeurs par défaut s’appliquent aux nouveaux devis sans modifier les conditions déjà envoyées. Les modèles remplacent les prix et conditions du brouillon actuel.",
     "terms": "Conditions de ce devis",

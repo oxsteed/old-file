@@ -1312,6 +1312,7 @@
     }
   },
   "reservationRequest": {
+    "invalidClock": "Elige una hora no ambigua en la zona horaria del restaurante.",
     "eyebrow": "Planea tu visita",
     "steps": "Pasos para solicitar una reserva",
     "visit": "Tu visita",
@@ -15282,6 +15283,9 @@
     }
   },
   "preferredHelper": {
+    "customerAvailabilityConfirmed": "El ayudante preferido confirmó su disponibilidad; aún no está contratado.",
+    "reservedTemporarily": "Este trabajo está reservado temporalmente para un ayudante preferido.",
+    "availabilityConfirmed": "Disponibilidad confirmada. Envía una oferta para continuar; aún no te han contratado.",
     "preferredTitle": "Eres el Ayudante Preferido",
     "preferredDesc": "Este cliente te ha seleccionado específicamente para este trabajo.",
     "hoursRemaining": "Tienes {{hours}} horas para responder.",
@@ -19189,6 +19193,7 @@
     "approvalPending": "Pendiente de Aprobación",
     "thisCartIsBeingSharedWithYou": "Este carrito está siendo compartido contigo para revisión y aprobación",
     "youCanReviewAndApproveThisCart": "Puedes revisar todos los artículos y sus precios, luego aprobar este carrito para comprar.",
+    "signInToApproveCart": "Inicia sesión para aprobar este carrito. Puedes revisarlo antes.",
     "thanksForApproving": "¡Gracias!",
     "yourApprovalHasBeenRecorded": "Tu aprobación ha sido registrada. El profesional puede proceder con la compra en tu nombre.",
     "optionalNotes": "Agregar Notas Opcionales (opcional)",
@@ -27052,6 +27057,7 @@
       },
       "actionDone": "Guardado.",
       "actionQueued": "Sin conexión: guardado sin conexión. Se enviará cuando te reconectes.",
+      "storageFailed": "No se pudo guardar esta acción. Conserva los datos e inténtalo de nuevo.",
       "synced": "Acciones en cola enviadas.",
       "syncNow": "Sincronizar ahora",
       "syncFailed": "No se pudieron enviar las acciones en cola. Siguen guardadas.",
@@ -34854,6 +34860,7 @@
       "courseHeld": "Curso retenido",
       "courseFired": "Curso lanzado",
       "syncedActions": "Se sincronizaron {{count}} actualizaciones de cocina",
+      "replayUnavailable": "Este navegador no puede sincronizar las actualizaciones de cocina de forma segura. Las acciones guardadas permanecen en este dispositivo; contacta con soporte.",
       "reconnecting": "Reconectando. Los pedidos actuales siguen visibles y las nuevas acciones se guardarán.",
       "itemStatus": {
         "queued": "En cola",
@@ -34984,6 +34991,13 @@
       "cardTerminalRequired": "Los pagos con tarjeta requieren un terminal POS conectado. Usa la app POS para cobrar con tarjeta.",
       "amountGiven": "Importe recibido",
       "syncDegraded": "Sincronización degradada: {{failed}} fallidas, {{pending}} pendientes, {{outbox}} sin enviar",
+      "offlineCashReviewTitle": "Ventas en efectivo pendientes",
+      "offlineCashOrder": "Pedido {{orderId}}",
+      "offlineCashBrowserUnsupported": "Este navegador no puede reenviar ventas en efectivo de forma segura. Conserva los registros y contacta con soporte para conciliarlos.",
+      "offlineCashReviewHelp": "Revisa primero la venta más antigua. Reintenta la misma transacción o verifica su recibo. Una venta sin confirmar queda pendiente de revisión por un gerente.",
+      "offlineCashVerifyReceipt": "Verificar recibo",
+      "offlineCashVerified": "Recibo de efectivo verificado: pedido {{orderId}}, pago {{paymentId}}.",
+      "offlineCashUnverified": "No se ha confirmado un recibo correspondiente. Conserva esta venta pendiente de revisión por un gerente.",
       "closeShift": "Cerrar turno",
       "closeShiftTitle": "Cerrar turno n.º {{id}}",
       "closeShiftHint": "Cuenta el efectivo de la caja e ingrésalo abajo. El cierre no se puede deshacer.",
@@ -37913,6 +37927,9 @@
         "queued": "Guardado sin conexión. Se sincronizará al volver en línea.",
         "synced": "{{count}} cambio(s) sincronizados",
         "syncDropped": "{{count}} cambio(s) no se pudieron sincronizar",
+        "replayUnavailable": "No se puede sincronizar de forma segura. Los cambios guardados permanecen en este dispositivo.",
+        "otherOperator": "{{count}} cambio(s) aislado(s) requieren al operador original o a soporte.",
+        "review": "El cambio #{{id}} requiere revisión ({{code}})",
         "offlinePending": "Sin conexión · {{count}} por sincronizar",
         "offline": "Sin conexión",
         "syncing": "Sincronizando…",
@@ -54917,6 +54934,7 @@
     "uploaded": "Imagen subida de forma privada. Envía la solicitud para que el cliente pueda verla."
   },
   "businessStandards": {
+    "quoteExpired": "Esta cotización ha caducado. Contacta con la empresa emisora para solicitar otra.",
     "title": "Condiciones y plantillas de precios",
     "help": "Los precios usan unidades menores de USD. Los valores predeterminados se aplican a nuevas cotizaciones; cambiarlos no modifica condiciones enviadas. Las plantillas reemplazan precios y condiciones del borrador actual.",
     "terms": "Condiciones de esta cotización",

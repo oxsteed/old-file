@@ -87,7 +87,7 @@ export function useConversationChat(
   const [olderLoading, setOlderLoading] = useState(false);
   const [hasMoreMessages, setHasMoreMessages] = useState(false);
   // Slice J, item 93: offline outbox state (D-1544).
-  const [outboxPending, setOutboxPending] = useState(0);
+  const [outboxState, setOutboxState] = useState({ scope: null, pending: 0, blocked: null });
   const [online, setOnline] = useState(() => isBrowserOnline());
 
   const messagesEndRef = useRef(null);
@@ -107,6 +107,8 @@ export function useConversationChat(
   const scope = JSON.stringify([user?.id, conversationId, workspaceBusinessId]);
   const scopeRef = useRef(scope);
   scopeRef.current = scope;
+  const outboxPending = outboxState.scope === scope ? outboxState.pending : 0;
+  const outboxBlocked = outboxState.scope === scope ? outboxState.blocked : null;
   const olderRequestRef = useRef(null);
   const deletedMessageIdsRef = useRef(new Set());
   const draftKey = draftStorageKey(user?.id, conversationId, workspaceBusinessId);
@@ -670,20 +672,25 @@ export function useConversationChat(
   const refreshOutboxCount = useCallback(async () => {
     const queue = getBrowserOutboxQueue(user?.id, workspaceBusinessId);
     if (!queue || !conversationId) {
-      setOutboxPending(0);
+      setOutboxState({ scope, pending: 0, blocked: null });
       return;
     }
     try {
-      setOutboxPending(await queue.countFor(conversationId));
+      const pending = await queue.listFor(conversationId);
+      if (scopeRef.current === scope) setOutboxState({ scope, pending: pending.length, blocked: pending[0]?.blocked ? pending[0] : null });
     } catch {
       // Outbox state is best effort; a failed count must not break sends.
     }
-  }, [conversationId, user?.id, workspaceBusinessId]);
+  }, [conversationId, user?.id, workspaceBusinessId, scope]);
 
   // Returns true when the server accepted the message, false otherwise.
   // `fromOutbox` skips re-enqueueing: a flushed entry is already queued
   // and stays there until a flush attempt succeeds.
   const sendContent = useCallback(async (content, tempId, attachments = [], clientMessageId, metadata = null, reply = null, fromOutbox = false) => {
+    if (scopeRef.current !== scope || !user?.id) {
+      if (fromOutbox) throw new Error('Workspace changed');
+      return false;
+    }
     try {
       const businessAttachments = attachments.map((attachment) => ({
         file_key: attachment.key,
@@ -696,11 +703,13 @@ export function useConversationChat(
           content,
           attachments: businessAttachments,
           clientMessageId,
+          expectedSenderId: user.id,
         })
         : await api.post(`/messages/conversations/${conversationId}`, {
           content,
           attachments,
           clientMessageId,
+          expectedSenderId: user.id,
           // Slice C: voice/location/GIF/mention metadata rides with the send.
           ...(metadata && Object.keys(metadata).length ? { metadata } : {}),
           // Slice B (D-1473): reply target rides with the send; the
@@ -709,6 +718,7 @@ export function useConversationChat(
           ...(reply?.replyToMessageId ? { replyToMessageId: reply.replyToMessageId } : {}),
         }).then((response) => response.data);
       if (!res?.id) throw new Error('Missing message confirmation');
+      if (scopeRef.current !== scope) return true;
       replaceTempMessage(tempId, workspaceBusinessId
         ? { ...res, attachments }
         : res);
@@ -723,7 +733,19 @@ export function useConversationChat(
       }
       return true;
     } catch (err) {
+      if (scopeRef.current !== scope) {
+        if (fromOutbox) throw new Error('Workspace changed');
+        return false;
+      }
       const terminalState = resolveSendErrorState(err);
+      const rejectOutbox = () => {
+        if (!fromOutbox) return false;
+        const status = err?.response?.status;
+        const failure = new Error('Outbox send rejected');
+        failure.permanent = err?.response?.data?.code !== 'outbox_sender_changed'
+          && (Boolean(terminalState) || [400, 403, 404, 409, 410, 413, 415, 422].includes(status));
+        throw failure;
+      };
       if (terminalState === 'blocked_by_user') {
         // The viewer was blocked: terminal state, composer stays disabled,
         // and no retry loop is offered.
@@ -732,7 +754,7 @@ export function useConversationChat(
           prev.map((m) => (m.id === tempId ? { ...m, _pending: false, _failed: true } : m))
         );
         toast.error(t('messages.blockedSendText'));
-        return false;
+        return rejectOutbox();
       }
       if (terminalState === 'recipient_inactive') {
         setCounterpartInactive(true);
@@ -740,7 +762,7 @@ export function useConversationChat(
           prev.map((m) => (m.id === tempId ? { ...m, _pending: false, _failed: true } : m))
         );
         toast.error(t('messages.recipientInactiveText'));
-        return false;
+        return rejectOutbox();
       }
       if (terminalState === 'conversation_blocked') {
         // Dec 1 audit batch (C2, D-1158): the conversation was blocked by
@@ -750,7 +772,7 @@ export function useConversationChat(
           prev.map((m) => (m.id === tempId ? { ...m, _pending: false, _failed: true } : m))
         );
         toast.error(t('messages.conversationBlockedText'));
-        return false;
+        return rejectOutbox();
       }
       // Slice J, item 93: a send that fails while offline is queued, not
       // failed. The bubble shows "Waiting for connection" until the flush.
@@ -778,9 +800,34 @@ export function useConversationChat(
       setMessages((prev) =>
         prev.map((m) => (m.id === tempId ? { ...m, _pending: false, _failed: true } : m))
       );
-      return false;
+      return rejectOutbox();
     }
-  }, [conversationId, user?.id, replaceTempMessage, workspaceBusinessId, t, refreshOutboxCount]);
+  }, [conversationId, user?.id, replaceTempMessage, workspaceBusinessId, t, refreshOutboxCount, scope]);
+
+  // Slice J, item 93: flush this thread's queued messages in FIFO order
+  // when the connection returns (or when the thread opens while online).
+  const flushOutbox = useCallback(async (isCurrent) => {
+    if (businessSendDisabled) return;
+    const queue = getBrowserOutboxQueue(user?.id, workspaceBusinessId);
+    if (!queue || !conversationId) return;
+    await queue.flushFor(conversationId, async (entry) => {
+      if (!isCurrent() || scopeRef.current !== scope) throw new Error('Workspace changed');
+      // D-2466: flush replays the queued payload exactly, with
+      // fromOutbox in its own slot. Passing true as metadata lost the
+      // reply/metadata and re-enqueued failures as duplicates.
+      const ok = await sendContent(
+        entry.content,
+        entry.tempId || `temp_${entry.id}`,
+        entry.attachments || [],
+        entry.clientMessageId,
+        entry.metadata || null,
+        { replyToMessageId: entry.replyToMessageId || null, replyTo: entry.replyTo || null },
+        true,
+      );
+      if (!ok) throw new Error('Outbox send failed');
+    });
+    await refreshOutboxCount();
+  }, [conversationId, user?.id, workspaceBusinessId, businessSendDisabled, sendContent, refreshOutboxCount, scope]);
 
   const sendMessage = useCallback(async ({ content, attachments, metadata, replyToMessageId = null, replyTo = null } = {}) => {
     // Terminal states: the composer is disabled, so never attempt a send.
@@ -840,8 +887,11 @@ export function useConversationChat(
 
     // Slice J, item 93: offline sends queue in the outbox (D-1544) and
     // flush when the connection returns; the bubble shows the waiting state.
-    if (!isBrowserOnline()) {
-      const queue = getBrowserOutboxQueue(user?.id, workspaceBusinessId);
+    const queue = getBrowserOutboxQueue(user?.id, workspaceBusinessId);
+    let queuedBeforeSend = false;
+    try { queuedBeforeSend = Boolean(queue && await queue.countFor(conversationId)); } catch { /* best effort */ }
+    if (scopeRef.current !== scope) return;
+    if (!isBrowserOnline() || queuedBeforeSend) {
       if (queue) {
         setMessages((prev) =>
           prev.map((m) => (m.id === tempId ? { ...m, _queued: true } : m))
@@ -858,6 +908,7 @@ export function useConversationChat(
             replyTo: replyTo || null,
           });
           await refreshOutboxCount();
+          if (isBrowserOnline()) await flushOutbox(() => scopeRef.current === scope);
         } catch {
           setMessages((prev) =>
             prev.map((m) => (m.id === tempId ? { ...m, _pending: false, _failed: true } : m))
@@ -868,31 +919,20 @@ export function useConversationChat(
     }
 
     await sendContent(text, tempId, storedAttachments, clientMessageId, metadata || null, { replyToMessageId, replyTo });
-  }, [newMessage, draftKey, sending, stopTypingEmit, conversationId, user, sendContent, sendBlocked, counterpartInactive, conversationBlocked, businessSendDisabled, workspaceBusinessId, refreshOutboxCount]);
-  // Slice J, item 93: flush this thread's queued messages in FIFO order
-  // when the connection returns (or when the thread opens while online).
-  const flushOutbox = useCallback(async (isCurrent) => {
-    if (businessSendDisabled) return;
+  }, [newMessage, draftKey, sending, stopTypingEmit, conversationId, user, sendContent, sendBlocked, counterpartInactive, conversationBlocked, businessSendDisabled, workspaceBusinessId, refreshOutboxCount, flushOutbox, scope]);
+  const resolveOutboxBlocked = useCallback(async (discard) => {
     const queue = getBrowserOutboxQueue(user?.id, workspaceBusinessId);
-    if (!queue || !conversationId) return;
-    const result = await queue.flushFor(conversationId, async (entry) => {
-      if (!isCurrent()) throw new Error('Workspace changed');
-      // D-2466: flush replays the queued payload exactly, with
-      // fromOutbox in its own slot. Passing true as metadata lost the
-      // reply/metadata and re-enqueued failures as duplicates.
-      const ok = await sendContent(
-        entry.content,
-        entry.tempId || `temp_${entry.id}`,
-        entry.attachments || [],
-        entry.clientMessageId,
-        entry.metadata || null,
-        { replyToMessageId: entry.replyToMessageId || null, replyTo: entry.replyTo || null },
-        true,
-      );
-      if (!ok) throw new Error('Outbox send failed');
-    });
-    if (result.sent > 0) await refreshOutboxCount();
-  }, [conversationId, user?.id, workspaceBusinessId, businessSendDisabled, sendContent, refreshOutboxCount]);
+    if (!queue || !outboxBlocked || scopeRef.current !== scope) return;
+    try {
+      if (!(await queue.resolveBlocked(conversationId, outboxBlocked.id, discard))) return;
+      if (scopeRef.current !== scope) return;
+      if (discard && outboxBlocked.tempId) removeMessage(outboxBlocked.tempId);
+      await refreshOutboxCount();
+      if (isBrowserOnline()) await flushOutbox(() => scopeRef.current === scope);
+    } catch {
+      toast.error(t('messages.sendFailedRetry'));
+    }
+  }, [user?.id, workspaceBusinessId, outboxBlocked, conversationId, scope, removeMessage, refreshOutboxCount, flushOutbox, t]);
 
   useEffect(() => {
     let current = true;
@@ -925,6 +965,10 @@ export function useConversationChat(
         return prev;
       });
     });
+    if (msg?._queued) {
+      await refreshOutboxCount();
+      return;
+    }
     if (msg?.content || (msg?.attachments || []).length) {
       const clientMessageId = msg._clientMessageId || createMessageRequestId();
       if (!msg._clientMessageId) {
@@ -938,7 +982,7 @@ export function useConversationChat(
         replyTo: msg.reply_to || null,
       });
     }
-  }, [sendContent, sendBlocked, counterpartInactive, conversationBlocked, businessSendDisabled]);
+  }, [sendContent, sendBlocked, counterpartInactive, conversationBlocked, businessSendDisabled, refreshOutboxCount]);
 
   const handleKeyDown = (e) => {
     if (isImeComposing(e)) return;
@@ -1008,6 +1052,9 @@ export function useConversationChat(
     isBusinessConversation: Boolean(workspaceBusinessId),
     // Slice J, item 93: offline outbox state for the waiting banner.
     outboxPending,
+    outboxBlocked,
+    retryOutbox: () => flushOutbox(() => scopeRef.current === scope),
+    resolveOutboxBlocked,
     isOnline: online,
     messagesEndRef,
     threadRef,

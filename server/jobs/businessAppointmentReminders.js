@@ -4,9 +4,8 @@
 // rows that no worker ever read, so appointment reminders never sent. This
 // job drains those rows every 15 minutes: due reminders go to the customer
 // (in-app + email via the notification service, or direct email for guest
-// bookings) and to the business owner. Delivery is claimed with an atomic
-// UPDATE ... WHERE delivery_status='pending' so concurrent workers cannot
-// double-send. Reminders whose appointment already started are marked failed
+// bookings) and to the business owner. A recoverable lease and stable
+// per-recipient idempotency key avoid marking reminders sent on claim. Reminders whose appointment already started are marked failed
 // as superseded instead of being sent late.
 
 const db = require('../db');
@@ -29,10 +28,10 @@ async function processDueReminders() {
     `UPDATE business_appointment_reminders r
         SET delivery_status = 'failed',
             failure_reason = 'superseded: appointment already started'
-      WHERE r.delivery_status = 'pending'
+      WHERE r.delivery_status IN ('pending','failed')
         AND EXISTS (
           SELECT 1 FROM business_appointments ba
-          WHERE ba.id = r.appointment_id AND ba.start_time <= NOW()
+          WHERE ba.id = r.appointment_id AND (ba.start_time <= NOW() OR ba.status IN ('cancelled','completed','no_show'))
         )`
   ).catch((err) => logger.warn('Business appointment reminder supersede sweep failed', { error: err.message }));
 
@@ -47,7 +46,9 @@ async function processDueReminders() {
        JOIN business_appointments ba ON ba.id = r.appointment_id
        JOIN businesses b ON b.id = ba.business_id
   LEFT JOIN business_services bs ON bs.id = ba.service_id
-      WHERE r.delivery_status = 'pending'
+      WHERE r.delivery_status IN ('pending','failed')
+        AND r.delivery_attempts < 5
+        AND (r.retry_after IS NULL OR r.retry_after <= NOW())
         AND r.sent_at IS NULL
         AND r.scheduled_at <= NOW()
         AND ba.start_time > NOW()
@@ -60,15 +61,22 @@ async function processDueReminders() {
   let failed = 0;
 
   for (const row of due) {
-    // Atomic claim: only one worker processes a reminder.
-    const { rows: claimed } = await db.query(
-      `UPDATE business_appointment_reminders
-          SET delivery_status = 'sent', sent_at = NOW()
-        WHERE id = $1 AND delivery_status = 'pending'
-        RETURNING id`,
-      [row.reminder_id]
+    // Claim a recoverable lease, not a sent stamp. The attempt number fences
+    // final and per-recipient writes from a worker that has lost its lease.
+    const { rows: [claim] } = await db.query(
+      `UPDATE business_appointment_reminders r
+          SET delivery_attempts = r.delivery_attempts + 1,
+              retry_after = NOW() + interval '15 minutes'
+        FROM business_appointments ba
+        WHERE r.id = $1 AND r.appointment_id = ba.id
+          AND r.delivery_status IN ('pending','failed') AND r.delivery_attempts < 5
+          AND r.sent_at IS NULL AND (r.retry_after IS NULL OR r.retry_after <= NOW())
+          AND ba.start_time = $2 AND ba.start_time > NOW()
+          AND ba.status NOT IN ('cancelled','completed','no_show')
+        RETURNING r.id, r.delivery_attempts, r.customer_delivered, r.owner_delivered`,
+      [row.reminder_id, row.start_time]
     );
-    if (!claimed.length) continue;
+    if (!claim) continue;
 
     const when = new Date(row.start_time).toLocaleString('en-US', {
       weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
@@ -83,40 +91,71 @@ async function processDueReminders() {
     const idempotencyKey = `business-appointment-reminder:${row.reminder_id}`;
 
     try {
-      const recipientIds = [...new Set(
-        [row.customer_id, row.owner_id].filter(Boolean).map(String)
-      )];
-      await Promise.allSettled(recipientIds.map((userId) => sendNotification({
-        userId,
-        type: 'appointment_reminder',
-        title: subject,
-        body: `${row.service_name || 'Appointment'} on ${when}.`,
-        data: {
-          appointment_id: String(row.appointment_id),
-          business_id: String(row.business_id),
-        },
-        action_url: `/business/${row.business_id}/workspace/calendar`,
-        idempotencyKey: `${idempotencyKey}:${userId}`,
-      })));
-
-      // Guest bookings have no customer_id: email the contact address directly.
-      if (!row.customer_id && row.customer_email) {
-        const rendered = renderOxSteedEmail({
-          language: 'en',
-          eyebrow: 'APPOINTMENT REMINDER',
+      let customerDelivered = claim.customer_delivered === true;
+      let ownerDelivered = claim.owner_delivered === true || !row.owner_id;
+      const sameParty = row.customer_id && row.owner_id && String(row.customer_id) === String(row.owner_id);
+      const sendToAccount = async (userId, actionUrl) => {
+        const delivered = await sendNotification({
+          userId,
+          type: 'appointment_reminder',
           title: subject,
-          intro: `Hi ${row.customer_name || 'there'},`,
-          bodyText,
-          bodyHtml: `<p>${escapeHtml(bodyText).replace(/\n/g, '<br>')}</p>`,
-          footerText: 'You are receiving this message because you booked an appointment.',
+          body: `${row.service_name || 'Appointment'} on ${when}.`,
+          data: { appointment_id: String(row.appointment_id), business_id: String(row.business_id) },
+          action_url: actionUrl,
+          idempotencyKey: `${idempotencyKey}:${userId}`,
         });
-        await sendEmailOrThrow({
-          to: row.customer_email,
-          idempotencyKey: `${idempotencyKey}:guest`,
-          subject,
-          text: rendered.text,
-          html: rendered.html,
-        });
+        if (delivered?.success !== true) throw new Error(delivered?.error || delivered?.reason || 'notification failed');
+      };
+      const outcomes = await Promise.allSettled([
+        (async () => {
+          if (customerDelivered) return;
+          if (row.customer_id) {
+            await sendToAccount(row.customer_id, sameParty
+              ? `/business/${row.business_id}/workspace/calendar`
+              : `/my-bookings?businessAppointment=${encodeURIComponent(row.appointment_id)}`);
+          } else if (row.customer_email) {
+            const rendered = renderOxSteedEmail({
+              language: 'en',
+              eyebrow: 'APPOINTMENT REMINDER',
+              title: subject,
+              intro: `Hi ${row.customer_name || 'there'},`,
+              bodyText,
+              bodyHtml: `<p>${escapeHtml(bodyText).replace(/\n/g, '<br>')}</p>`,
+              footerText: 'You are receiving this message because you booked an appointment.',
+            });
+            await sendEmailOrThrow({
+              to: row.customer_email, idempotencyKey: `${idempotencyKey}:guest`,
+              subject, text: rendered.text, html: rendered.html,
+            });
+          } else {
+            // No guest contact was collected.
+            return;
+          }
+          customerDelivered = true;
+          if (sameParty) ownerDelivered = true;
+        })(),
+        (async () => {
+          if (ownerDelivered || sameParty) return;
+          await sendToAccount(row.owner_id, `/business/${row.business_id}/workspace/calendar`);
+          ownerDelivered = true;
+        })(),
+      ]);
+      if (!row.customer_id && !row.customer_email) customerDelivered = true;
+      if (sameParty && customerDelivered) ownerDelivered = true;
+      const done = customerDelivered && ownerDelivered;
+      await db.query(
+        `UPDATE business_appointment_reminders
+            SET customer_delivered = $3, owner_delivered = $4,
+                delivery_status = CASE WHEN $5 THEN 'sent' ELSE 'failed' END,
+                sent_at = CASE WHEN $5 THEN NOW() ELSE NULL END,
+                failure_reason = CASE WHEN $5 THEN NULL ELSE 'one or more recipient deliveries failed' END,
+                retry_after = CASE WHEN $5 THEN NULL ELSE retry_after END
+          WHERE id = $1 AND delivery_attempts = $2 AND sent_at IS NULL`,
+        [row.reminder_id, claim.delivery_attempts, customerDelivered, ownerDelivered, done]
+      );
+      if (!done || outcomes.some(o => o.status === 'rejected')) {
+        failed++;
+        continue;
       }
       sent++;
     } catch (err) {
@@ -129,8 +168,8 @@ async function processDueReminders() {
       await db.query(
         `UPDATE business_appointment_reminders
             SET delivery_status = 'failed', failure_reason = $2
-          WHERE id = $1`,
-        [row.reminder_id, String(err.message || 'send failed').slice(0, 500)]
+          WHERE id = $1 AND delivery_attempts = $3 AND sent_at IS NULL`,
+        [row.reminder_id, 'reminder delivery failed', claim.delivery_attempts]
       ).catch(() => {});
     }
   }

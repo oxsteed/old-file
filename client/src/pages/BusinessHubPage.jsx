@@ -1,3 +1,4 @@
+import { copyOrSelect } from '../utils/copyOrSelect.mjs';
 import { Fragment, lazy, Suspense, useState, useEffect, useCallback, useRef } from 'react';
 import { Link, useSearchParams, useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -222,6 +223,10 @@ function BusinessHubInner() {
   const financeAccess = businessHubFinanceAccess(currentRole, currentBiz?.permissions, Boolean(currentBiz && currentBiz.is_active !== false));
   const canViewFinanceHub = financeAccess.invoiceRead;
   const canWriteInvoice = financeAccess.invoiceWrite && !loadingBiz;
+  const liveQuoteAccess = Boolean(currentBiz && currentBiz.is_active !== false && !loadingBiz);
+  const canSendQuote = liveQuoteAccess && hasPermission('quotes.send');
+  const canWriteQuote = liveQuoteAccess && hasPermission('invoices.create');
+  const canReadQuotes = liveQuoteAccess && (financeAccess.invoiceRead || canSendQuote || canWriteQuote);
   const workspaceScopeKey = JSON.stringify([user?.id, epoch, bizId, currentRole, [...(Array.isArray(currentBiz?.permissions) ? currentBiz.permissions : [])].sort(), currentBiz?.is_active !== false]);
   const isRestaurantBusiness = currentBiz?.business_kind === 'restaurant'
     || (!currentBiz?.business_kind && currentBiz?.business_mode === 'food');
@@ -318,7 +323,8 @@ function BusinessHubInner() {
       if (tb === 'integrations' && currentRole !== 'owner') return false;
       // Groups 5-6: owner console is owner/manager; the server re-checks every call.
       if (tb === 'owner-console' && !['owner', 'manager'].includes(currentRole)) return false;
-      if (['property-ops','trades-ops','beauty-ops','creative-ops','professional-ops','continuity-ops','expenses','quotes','recurring','staff','reviews-mgmt','marketing','waitlist','packages','health','leads','msg-templates'].includes(tb) && !canEditBizProfile) return false;
+      if (tb === 'quotes' && !canReadQuotes) return false;
+      if (['property-ops','trades-ops','beauty-ops','creative-ops','professional-ops','continuity-ops','expenses','recurring','staff','reviews-mgmt','marketing','waitlist','packages','health','leads','msg-templates'].includes(tb) && !canEditBizProfile) return false;
       return true;
     });
 
@@ -770,8 +776,9 @@ function BusinessHubInner() {
         toast.success(t('businessHub.toastInvoiceSentInternal'));
       } else if (publicToken) {
         const publicUrl = `${window.location.origin}/invoice/p/${publicToken}`;
-        navigator.clipboard.writeText(publicUrl);
-        toast.success(t('businessHub.toastInvoiceSentExternal'));
+        toast.success(t('toolRentals.invoiceSent'));
+        const copied = await copyOrSelect(publicUrl, {fallback:url=>window.prompt(t('delivery.tracking.customer.copyFailed'),url)});
+        if (copied) toast.success(t('common.copiedToClipboard'));
       }
       await loadInvoices();
     } catch (err) {
@@ -1761,8 +1768,8 @@ function BusinessHubInner() {
             )}
 
             {/* ── Quote Builder ────────────────────────────────────── */}
-            {tab === 'quotes' && bizId && canEditBizProfile && (
-              <QuoteBuilder key={workspaceScopeKey} businessId={bizId} scopeKey={workspaceScopeKey} />
+            {tab === 'quotes' && bizId && canReadQuotes && (
+              <QuoteBuilder key={workspaceScopeKey} businessId={bizId} scopeKey={workspaceScopeKey} canWrite={canWriteQuote} canSend={canSendQuote} canReadInvoice={financeAccess.invoiceRead} />
             )}
 
             {/* ── Recurring Billing ────────────────────────────────── */}
@@ -1812,6 +1819,7 @@ function BusinessHubInner() {
         {modal === 'add-biz' && (
           <Suspense fallback={<WorkspaceDialogLoading onClose={closeModal} />}>
           <BusinessCreationWizard
+            ownerId={user?.id}
             initialCountry={user?.country || 'US'}
             initialKind={requestedCreateKind}
             helperHandoff={searchParams.get('from') === 'helper'}

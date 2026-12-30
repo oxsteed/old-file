@@ -396,13 +396,14 @@ object DeepLinkRouter {
             "food" -> when {
                 // /food/orders is the order history surface, not the
                 // restaurant list; keep its established destination.
+                segments.getOrNull(1) == "orders" && segments.getOrNull(2)?.matches(Regex("[1-9][0-9]*")) == true -> "order-detail/${segments[2]}"
                 segments.getOrNull(1) == "orders" -> "orders"
                 segments.getOrNull(1) == "restaurants" &&
                     segments.getOrNull(2)?.all { it.isDigit() } == true ->
                     "restaurant/${segments[2]}"
                 else -> "food"
             }
-            "orders" -> "orders"
+            "orders" -> segments.getOrNull(1)?.takeIf { it.matches(Regex("[1-9][0-9]*")) }?.let { "order-detail/$it" } ?: "orders"
             "bookings" -> "orders"
             "notifications" -> "notifications"
             "profile", "account" -> "profile"

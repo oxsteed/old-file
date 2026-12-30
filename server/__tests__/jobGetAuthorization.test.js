@@ -129,6 +129,20 @@ describe('jobSerializer party scoping (P1-1)', () => {
 });
 
 describe('GET /api/jobs/:id authorization (P1-1)', () => {
+  test('planned hold summary is viewer-specific and never reveals the reserved helper', async () => {
+    wire({job:{...BASE_JOB,status:'published',from_planned_need:true,is_preferred_helper:false,preferred_offer_id:null,preferred_offer_status:null,preferred_helper_id:'private-other-helper',preferred_helper_name:'Private Name',preferred_hold_until:new Date(Date.now()+3600000)}});
+    const stranger=await getJob({token:tokenFor(STRANGER_ID)});
+    expect(stranger.status).toBe(200);
+    expect(stranger.body).toMatchObject({from_planned_need:true,is_preferred_helper:false});
+    expect(stranger.body.preferred_offer_id).toBeUndefined();
+    expect(stranger.body.preferred_helper_id).toBeUndefined();
+    expect(stranger.body.preferred_helper_name).toBeUndefined();
+    wire({job:{...BASE_JOB,status:'published',from_planned_need:true,is_preferred_helper:true,preferred_offer_id:'offer-id',preferred_offer_status:'pending',preferred_hold_until:new Date(Date.now()+3600000)}});
+    const invited=await getJob({token:tokenFor(STRANGER_ID)});
+    expect(invited.status).toBe(200);
+    expect(invited.body).toMatchObject({is_preferred_helper:true,preferred_offer_id:'offer-id',preferred_offer_status:'pending'});
+  });
+
   test('non-party gets 404 for a non-public job', async () => {
     wire({ job: { ...BASE_JOB, status: 'in_progress' } });
     const res = await getJob({ token: tokenFor(STRANGER_ID) });

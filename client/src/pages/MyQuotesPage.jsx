@@ -1,3 +1,4 @@
+import { collectPaged } from '../utils/collectPaged.mjs';
 import React, { useEffect, useMemo, useState } from 'react';
 import useLiveRefresh from '../hooks/useLiveRefresh';
 import { Link } from 'react-router-dom';
@@ -73,16 +74,16 @@ export default function MyQuotesPage() {
 
   // C-10: quotes answered while the page is open appear without a reload.
   useLiveRefresh(async () => {
-    const r = await api.get('/quote-requests/my');
-    setRequests(Array.isArray(r.data?.requests) ? r.data.requests : []);
+    const requests = await collectPaged(params => api.get('/quote-requests/my',{params}),r=>r.data?.requests);
+    setRequests(requests);
   }, { notificationTypes: ['quote_*', 'quote'] });
 
   const load = React.useCallback(() => {
     setLoading(true);
     setFailed(false);
-    return api.get('/quote-requests/my')
-      .then((r) => {
-        setRequests(Array.isArray(r.data?.requests) ? r.data.requests : []);
+    return collectPaged(params => api.get('/quote-requests/my',{params}),r=>r.data?.requests)
+      .then((rows) => {
+        setRequests(rows);
       })
       .catch(() => {
         setFailed(true);

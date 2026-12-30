@@ -37,12 +37,7 @@ function readRaw(storage, key, fallback) {
 }
 
 function writeRaw(storage, key, value) {
-  try {
-    storage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Storage unavailable (private mode, quota): the queue lives in
-    // memory only for this tab. Never throw out of a queue write.
-  }
+  storage.setItem(key, JSON.stringify(value));
 }
 
 export function readOutbox(storage, jobId) {
@@ -63,9 +58,9 @@ export function newActionId() {
 
 // Queue one driver action. `kind` is one of: status | proof | issue |
 // stop_complete. `payload` is the API payload for that action.
-export function enqueueAction(storage, jobId, kind, payload) {
+export function enqueueAction(storage, jobId, kind, payload, actionId = newActionId()) {
   const entry = {
-    id: newActionId(),
+    id: actionId,
     jobId: String(jobId),
     kind,
     payload,
@@ -74,7 +69,11 @@ export function enqueueAction(storage, jobId, kind, payload) {
     error: null,
     needsFile: false,
   };
-  const entries = readOutbox(storage, jobId);
+  const raw = storage.getItem(outboxKey(jobId));
+  const entries = raw == null ? [] : JSON.parse(raw);
+  if (!Array.isArray(entries)) throw new Error('Invalid delivery outbox');
+  const existing = entries.find(candidate => candidate.id === actionId);
+  if (existing) return existing;
   entries.push(entry);
   writeOutbox(storage, jobId, entries);
   return entry;
@@ -91,6 +90,7 @@ export function updateEntry(storage, jobId, id, patch) {
 // entry. Nothing in the flush path ever removes an entry silently.
 export function discardEntry(storage, jobId, id) {
   writeOutbox(storage, jobId, readOutbox(storage, jobId).filter((entry) => entry.id !== id));
+  releaseProofFile(id);
 }
 
 export function retryEntry(storage, jobId, id) {
@@ -164,10 +164,9 @@ export function holdProofFile(actionId, file) {
 }
 
 export function takeProofFile(actionId) {
-  const file = proofFiles.get(actionId) || null;
-  proofFiles.delete(actionId);
-  return file;
+  return proofFiles.get(actionId) || null;
 }
+function releaseProofFile(actionId) { proofFiles.delete(actionId); }
 
 export function hasProofFile(actionId) {
   return proofFiles.has(actionId);
@@ -191,8 +190,9 @@ export function isNetworkFailure(error) {
 // applying the action twice. A photo proof re-uploads its file on
 // retry, but the delivered transition underneath it carries the
 // same stable key, so the delivery itself can never double-apply.
+export const deliveryActionKey = id => `delivery-outbox:${id}`;
 export function buildOutboxExecutors(jobId, api) {
-  const replayKey = (entry) => `delivery-outbox:${entry.id}`;
+  const replayKey = entry => entry.payload?.idempotencyKey || deliveryActionKey(entry.id);
   return {
     async status(entry) {
       const { status, ...details } = entry.payload || {};
@@ -214,18 +214,25 @@ export function buildOutboxExecutors(jobId, api) {
         throw error;
       }
     },
-    async proof(entry) {
+    async proof(entry, persist) {
       const payload = entry.payload || {};
       if (['photo', 'signature'].includes(payload.proofType)) {
-        const file = takeProofFile(entry.id);
-        if (!file) {
-          const error = new Error('proof file missing');
-          error.needsFile = true;
-          throw error;
+        let uploadId = payload.uploadId;
+        if (!uploadId) {
+          const file = takeProofFile(entry.id);
+          if (!file) {
+            const error = new Error('proof file missing');
+            error.needsFile = true;
+            throw error;
+          }
+          const uploaded = await api.uploadDeliveryProof(jobId, file, payload.proofType);
+          if (!uploaded?.uploadId) throw new Error('proof upload missing receipt');
+          uploadId = uploaded.uploadId;
+          // Persist the receipt before releasing the only copy of the file.
+          persist({ payload: { ...payload, uploadId } });
+          releaseProofFile(entry.id);
         }
-        const uploaded = await api.uploadDeliveryProof(jobId, file, payload.proofType);
-        if (!uploaded?.uploadId) throw new Error('proof upload missing receipt');
-        await api.updateDeliveryStatus(jobId, 'delivered', { proofType: payload.proofType, uploadId: uploaded.uploadId, idempotencyKey: replayKey(entry) });
+        await api.updateDeliveryStatus(jobId, 'delivered', { proofType: payload.proofType, uploadId, idempotencyKey: replayKey(entry) });
         return;
       }
       await api.updateDeliveryStatus(jobId, 'delivered', { ...payload, idempotencyKey: replayKey(entry) });
@@ -240,10 +247,20 @@ export function buildOutboxExecutors(jobId, api) {
 // action never blocks the rest — but the failed entry stays visible
 // with its error until the driver retries or explicitly discards it.
 export async function flushOutbox(storage, jobId, executors) {
+  // The exclusive lock is released when the tab closes; any persisted
+  // syncing row can then be retried using the original operation key.
+  if (typeof window !== 'undefined') {
+    if (!navigator.locks?.request) throw new Error('Safe delivery replay is unavailable in this browser');
+    return navigator.locks.request(outboxKey(jobId), {ifAvailable:true}, lock =>
+      lock ? flushEntries(storage, jobId, executors) : readOutbox(storage,jobId));
+  }
+  return flushEntries(storage, jobId, executors);
+}
+async function flushEntries(storage, jobId, executors) {
   const entries = readOutbox(storage, jobId)
     .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
   for (const entry of entries) {
-    if (entry.state !== 'queued') continue;
+    if (entry.state !== 'queued' && entry.state !== 'syncing') continue;
     const executor = executors?.[entry.kind];
     if (typeof executor !== 'function') {
       updateEntry(storage, jobId, entry.id, { state: 'failed', error: 'unknown action' });
@@ -251,8 +268,9 @@ export async function flushOutbox(storage, jobId, executors) {
     }
     updateEntry(storage, jobId, entry.id, { state: 'syncing', error: null });
     try {
-      await executor(entry);
+      await executor(entry, patch => updateEntry(storage, jobId, entry.id, patch));
       updateEntry(storage, jobId, entry.id, { state: 'synced', error: null, needsFile: false });
+      releaseProofFile(entry.id);
     } catch (error) {
       if (error?.needsFile) {
         updateEntry(storage, jobId, entry.id, { state: 'failed', error: 'proof file missing', needsFile: true });

@@ -59603,6 +59603,7 @@
     }
   },
   "reservationRequest": {
+    "invalidClock": "Wähle eine eindeutige Uhrzeit in der Zeitzone des Restaurants.",
     "eyebrow": "Planen Sie Ihren Besuch",
     "steps": "Schritte der Reservierungsanfrage",
     "visit": "Ihr Besuch",

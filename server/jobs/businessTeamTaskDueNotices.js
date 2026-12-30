@@ -43,7 +43,7 @@ async function sweepBusinessTeamTaskDueNotices(db) {
   let failed = 0;
   for (const row of rows) {
     try {
-      await sendNotification({
+      const result = await sendNotification({
         userId: row.assignee_id,
         type: 'business_task_due',
         data: {
@@ -54,6 +54,7 @@ async function sweepBusinessTeamTaskDueNotices(db) {
         action_url: `/business/${row.business_id}/workspace/my-work`,
         idempotencyKey: `business-task-due:${row.id}`,
       });
+      if (result?.success !== true) throw new Error(result?.error || result?.reason || 'Notification failed');
       await db.query(
         `UPDATE business_team_tasks
             SET due_notified_at = NOW()

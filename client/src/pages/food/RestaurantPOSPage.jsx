@@ -369,6 +369,10 @@ export default function RestaurantPOSPage() {
     outboxCount: syncOutbox,
     reportFailedOperation,
     queueOfflineCashCheckout,
+    cashEntries,
+    retryCash,
+    verifyCashReceipt,
+    cashReceipt,
   } = usePosSync(restaurantId, canManage || canUsePos);
 
   const ticketRef = useRef(null);
@@ -902,6 +906,18 @@ export default function RestaurantPOSPage() {
               pending: syncPending,
               outbox: syncOutbox,
             })}
+            {cashEntries.length > 0 && (
+              <section aria-label={t('food.pos.offlineCashReviewTitle')}>
+                <ul>{cashEntries.map(entry => <li key={entry.operationId}>
+                  {entry.paymentPayload?.idempotencyKey || entry.operationId} · {localTime(entry.createdAt)} · {entry.lastError || t('food.pos.offlineCashReplayWaiting', {ns:'common'})}
+                  {entry.orderId && <span> · {t('food.pos.offlineCashOrder', {orderId:entry.orderId})}</span>}
+                </li>)}</ul>
+                <p>{!navigator.locks?.request ? t('food.pos.offlineCashBrowserUnsupported') : t('food.pos.offlineCashReviewHelp')}</p>
+                <button type="button" onClick={retryCash} disabled={!browserOnline || !navigator.locks?.request}>{t('common.retry')}</button>
+                <button type="button" onClick={() => verifyCashReceipt(cashEntries[0])} disabled={!browserOnline || !navigator.locks?.request}>{t('food.pos.offlineCashVerifyReceipt')}</button>
+                {cashReceipt && <p role="status">{cashReceipt.verified ? t('food.pos.offlineCashVerified', cashReceipt) : t('food.pos.offlineCashUnverified')}</p>}
+              </section>
+            )}
           </div>
         )}
         {/* Header */}

@@ -51,7 +51,12 @@ import java.util.UUID
 
 @Composable
 fun ConversationsScreen(api: CustomerApi, onConversation: (String, String) -> Unit) {
-    val (state, reload) = rememberLoad(Unit) { api.conversations() }
+    val pages = rememberPaged(Unit, { item: com.oxsteed.core.Conversation -> item.id }) { offset ->
+        val page = api.conversationPage(offset)
+        PageBatch(page.items, page.nextOffset)
+    }
+    val state = pages.state
+    val reload = pages.reload
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) { ScreenTitle(R.string.messages) }
@@ -129,6 +134,7 @@ fun ConversationsScreen(api: CustomerApi, onConversation: (String, String) -> Un
                                 }
                             }
                         }
+                        if (pages.hasMore) item { MorePageButton(pages.loadingMore, pages.moreFailed, pages.loadMore) }
                     }
                 }
             }
@@ -147,7 +153,7 @@ fun ConversationsScreen(api: CustomerApi, onConversation: (String, String) -> Un
 fun ConversationScreen(
     api: CustomerApi,
     pendingStore: PendingMessageStore,
-    userId: Long,
+    userId: String,
     conversationId: String,
     title: String,
     onBack: () -> Unit,
@@ -155,6 +161,10 @@ fun ConversationScreen(
     val scope = rememberCoroutineScope()
     var messages by remember { mutableStateOf<List<ChatMessage>?>(null) }
     var failedOffline by remember { mutableStateOf<Boolean?>(null) }
+    var hasOlder by remember(conversationId) { mutableStateOf(false) }
+    var loadingOlder by remember(conversationId) { mutableStateOf(false) }
+    var olderFailed by remember(conversationId) { mutableStateOf(false) }
+    var scrollOnUpdate by remember(conversationId) { mutableStateOf(true) }
     var pending by remember {
         mutableStateOf(PendingQueue.forConversation(pendingStore.load(userId), conversationId))
     }
@@ -171,6 +181,7 @@ fun ConversationScreen(
     suspend fun attempt(message: PendingMessage): Boolean {
         return try {
             val sent = api.sendMessage(conversationId, message.content, message.clientId)
+            scrollOnUpdate = true
             messages = (messages ?: emptyList()).filterNot { it.id == sent.id } + sent
             persist(PendingQueue.remove(pending, message.clientId))
             true
@@ -202,9 +213,25 @@ fun ConversationScreen(
         }
     }
 
+    suspend fun loadLatest() {
+        val latest = api.messages(conversationId)
+        val existing = messages
+        if (existing == null) {
+            hasOlder = latest.size >= 50
+            messages = latest
+        } else {
+            // Existing earlier pages stay visible; newest copies take
+            // precedence for receipts and edits.
+            val newestIds = latest.map { it.id }.toSet()
+            messages = (existing.filterNot { it.id in newestIds } + latest)
+                .distinctBy { it.id }.sortedWith(compareBy({ it.createdAt }, { it.id }))
+        }
+        scrollOnUpdate = true
+    }
+
     LaunchedEffect(conversationId) {
         try {
-            messages = api.messages(conversationId)
+            loadLatest()
             failedOffline = null
         } catch (e: ApiException) {
             failedOffline = e.status == 0
@@ -220,7 +247,7 @@ fun ConversationScreen(
 
     LaunchedEffect(messages?.size, pending.size) {
         val count = (messages?.size ?: 0) + pending.size
-        if (count > 0) listState.animateScrollToItem(count - 1)
+        if (count > 0 && scrollOnUpdate) listState.animateScrollToItem(count - 1 + if (hasOlder) 1 else 0)
     }
 
     Column(Modifier.fillMaxSize()) {
@@ -242,7 +269,7 @@ fun ConversationScreen(
             IconButton(onClick = {
                 scope.launch {
                     try {
-                        messages = api.messages(conversationId)
+                        loadLatest()
                         failedOffline = null
                     } catch (e: ApiException) {
                         failedOffline = e.status == 0
@@ -261,7 +288,7 @@ fun ConversationScreen(
             current == null && pending.isEmpty() -> LoadFailed(failedOffline == true) {
                 scope.launch {
                     try {
-                        messages = api.messages(conversationId)
+                        loadLatest()
                         failedOffline = null
                     } catch (e: ApiException) {
                         failedOffline = e.status == 0
@@ -280,9 +307,29 @@ fun ConversationScreen(
                         modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
+                        if (hasOlder) item {
+                            MorePageButton(loadingOlder, olderFailed) {
+                                val cursor = messages?.firstOrNull()?.id ?: return@MorePageButton
+                                if (loadingOlder) return@MorePageButton
+                                loadingOlder = true
+                                olderFailed = false
+                                scope.launch {
+                                    try {
+                                        val page = api.messages(conversationId, cursor)
+                                        scrollOnUpdate = false
+                                        messages = (page + (messages ?: emptyList())).distinctBy { it.id }
+                                        hasOlder = page.size >= 50
+                                    } catch (_: Exception) {
+                                        olderFailed = true
+                                    } finally {
+                                        loadingOlder = false
+                                    }
+                                }
+                            }
+                        }
                         items(shown, key = { "msg-${it.id}" }) { message ->
                             val mine = message.senderId != null &&
-                                message.senderId == userId.toString()
+                                message.senderId == userId
                             Card(Modifier.fillMaxWidth()) {
                                 Column(
                                     Modifier.padding(12.dp),

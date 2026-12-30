@@ -77,6 +77,8 @@ class CustomerCoreTest {
         assertEquals("conversation/abc-1", DeepLinkRouter.routeFor("oxsteed://messages/abc-1"))
         assertEquals("wallet", DeepLinkRouter.routeFor("https://oxsteed.com/oxsteed-credit"))
         assertEquals("orders", DeepLinkRouter.routeFor("/food/orders"))
+        assertEquals("order-detail/31", DeepLinkRouter.routeFor("/food/orders/31"))
+        assertEquals("order-detail/31", DeepLinkRouter.routeFor("/orders/31"))
         assertEquals("notifications", DeepLinkRouter.routeFor("/notifications?x=1"))
         assertEquals("messages", DeepLinkRouter.routeFor("/messages/a%2Fb"))
         assertEquals("messages", DeepLinkRouter.routeFor("oxsteed://messages/..%2Fadmin"))
@@ -119,6 +121,26 @@ class CustomerCoreTest {
             val path = url.substringAfter("/api")
             return responses[path] ?: (404 to """{"error":"not found"}""")
         }
+    }
+
+    @Test fun continuationPagesAndDirectOrderUseAuthorizedApi() = runBlocking {
+        val anchor = "3c4981a0-2084-4da3-ad4b-370c1d705121"
+        val transport = FakeTransport(mutableMapOf(
+            "/food/my/orders?limit=30" to (200 to """{"orders":[],"total":31,"stats":{"active":1}}"""),
+            "/food/my/orders?limit=30&offset=30" to (200 to """{"orders":[{"id":31}],"total":31}"""),
+            "/food/orders/31" to (200 to """{"order":{"id":31}}"""),
+            "/messages/conversations?limit=50" to (200 to """{"conversations":[],"hasMore":true}"""),
+            "/messages/conversations?limit=50&offset=50" to (200 to """{"conversations":[{"id":"old"}],"hasMore":false}"""),
+            "/messages/conversations/c1?limit=50&order=desc&mark_read=true&beforeMessageId=$anchor" to
+                (200 to """[{"id":"older","content":"example"}]"""),
+        ))
+        val api = fakeSessionApi(transport)
+        assertEquals(30, api.foodOrders().nextOffset)
+        assertEquals("31", api.foodOrders(30).orders.single().id)
+        assertEquals("31", api.foodOrder("31").id)
+        assertEquals(50, api.conversationPage().nextOffset)
+        assertEquals("old", api.conversationPage(50).items.single().id)
+        assertEquals("older", api.messages("c1", anchor).single().id)
     }
 
     @Test

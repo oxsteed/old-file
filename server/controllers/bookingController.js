@@ -292,18 +292,72 @@ function getBookingClientRequestId(req) {
     : false;
 }
 
-function bookingReplayConflicts(existing, expected) {
-  const dateOf = (value) => value instanceof Date ? value.toISOString().slice(0,10) : (value ? String(value).slice(0, 10) : null);
-  const timeOf = (value) => (value ? String(value).slice(0, 5) : null);
-  return String(existing.helper_id || '') !== String(expected.helperId || '')
-    || String(existing.business_id || '') !== String(expected.businessId || '')
-    || String(existing.service_name || '').trim() !== String(expected.serviceName || '').trim()
-    || dateOf(existing.requested_date) !== dateOf(expected.requestedDate)
-    || timeOf(existing.requested_start_time) !== timeOf(expected.requestedStartTime)
-    || timeOf(existing.requested_end_time) !== timeOf(expected.requestedEndTime)
-    || String(existing.conversation_id || '') !== String(expected.conversationId || '')
-    || String(existing.guest_session_id || '') !== String(expected.guestSessionId || '')
-    || String(existing.availability_mode || 'scheduled') !== String(expected.availabilityMode || 'scheduled');
+function normalizeBookingTime(value) {
+  if (!value) return '';
+  const raw = String(value);
+  const m = /^([0-2]\d):([0-5]\d)(?::([0-5]\d))?$/.exec(raw);
+  return m ? `${m[1]}:${m[2]}:${m[3] || '00'}` : raw;
+}
+const bookingIntentText = value => String(value ?? '');
+const bookingIntentDate = value => value instanceof Date ? value.toISOString().slice(0,10) : bookingIntentText(value).slice(0,10);
+
+function bookingIntentFingerprint(body, { helperId, customerId, bookedByUserId, availabilityMode, clientRequestId }) {
+  const text = bookingIntentText;
+  const scheduled = availabilityMode !== 'request_only';
+  const hours = body.confirmationHours == null || body.confirmationHours === '' ? 'default' : text(body.confirmationHours);
+  // Only creation intent, not mutable current booking fields. Include the
+  // caller as well as household owner and raw email (account resolution can change).
+  return crypto.createHash('sha256').update(JSON.stringify([
+    text(clientRequestId), text(customerId), text(bookedByUserId), text(helperId), text(body.businessId),
+    text(body.serviceName).trim(), bookingIntentDate(body.requestedDate),
+    scheduled ? normalizeBookingTime(body.requestedStartTime) : '',
+    scheduled ? normalizeBookingTime(body.requestedEndTime) : '',
+    text(body.serviceLocation), text(body.description), hours, availabilityMode,
+    !scheduled && Boolean(body.autoPostOnExpiry),
+    text(body.conversationId), text(body.guestSessionId),
+    text(body.source || (body.conversationId || body.guestSessionId ? 'messenger_picker' : 'calendar')),
+    text(body.serviceId), text(body.timezone),
+    text(body.recipientUserId), text(body.recipientName).trim().slice(0,200),
+    text(body.recipientPhone).trim().slice(0,40), text(body.recipientEmail).trim().toLowerCase(),
+    text(body.siteContactUserId), text(body.siteContactName).trim().slice(0,200),
+    text(body.siteContactPhone).trim().slice(0,40), text(body.siteContactEmail).trim().toLowerCase(),
+    text(body.estimatedAmountCents), text(body.estimatedCurrency).toUpperCase(),
+    // An approval ID may appear/disappear on a retry as it is consumed.
+    // Its authorization is checked before creating, not on replay.
+  ])).digest('hex');
+}
+
+function bookingReplayConflicts(existing, expected, fingerprint) {
+  if (existing.client_request_fingerprint) return existing.client_request_fingerprint !== fingerprint;
+  // Historical pre-fingerprint rows: preserve safe retries against stored
+  // material values; don't mistake a different location/contact for the same booking.
+  const text = bookingIntentText;
+  return text(existing.helper_id) !== text(expected.helperId)
+    || text(existing.business_id) !== text(expected.businessId)
+    || text(existing.service_name).trim() !== text(expected.serviceName).trim()
+    || bookingIntentDate(existing.requested_date) !== bookingIntentDate(expected.requestedDate)
+    || normalizeBookingTime(existing.requested_start_time) !== normalizeBookingTime(expected.requestedStartTime)
+    || normalizeBookingTime(existing.requested_end_time) !== normalizeBookingTime(expected.requestedEndTime)
+    || text(existing.conversation_id) !== text(expected.conversationId)
+    || text(existing.guest_session_id) !== text(expected.guestSessionId)
+    || text(existing.availability_mode || 'scheduled') !== text(expected.availabilityMode || 'scheduled')
+    || text(existing.service_location) !== text(expected.serviceLocation)
+    || text(existing.description) !== text(expected.description)
+    || (expected.confirmationHours != null && expected.confirmationHours !== '' && Number(existing.confirmation_hours) !== Number(expected.confirmationHours))
+    || text(existing.recipient_name) !== text(expected.recipientName).trim().slice(0,200)
+    || text(existing.recipient_phone) !== text(expected.recipientPhone).trim().slice(0,40)
+    || text(existing.site_contact_name) !== text(expected.siteContactName).trim().slice(0,200)
+    || text(existing.site_contact_phone) !== text(expected.siteContactPhone).trim().slice(0,40)
+    || (expected.recipientUserId && text(existing.recipient_user_id) !== text(expected.recipientUserId))
+    || (expected.siteContactUserId && text(existing.site_contact_user_id) !== text(expected.siteContactUserId))
+    || text(existing.booked_by_user_id || existing.customer_id) !== text(expected.bookedByUserId)
+    || text(existing.service_id) !== text(expected.serviceId)
+    || text(existing.timezone) !== text(expected.timezone)
+    || text(existing.source || (existing.conversation_id || existing.guest_session_id ? 'messenger_picker' : 'calendar')) !== text(expected.source || (expected.conversationId || expected.guestSessionId ? 'messenger_picker' : 'calendar'))
+    // These legacy requests have no stored creation-intent representation
+    // for raw contact emails or spending estimate. Do not claim equality.
+    || Boolean(expected.recipientEmail || expected.siteContactEmail || expected.estimatedAmountCents != null || expected.estimatedCurrency)
+    || Boolean(existing.auto_post_on_expiry) !== (expected.availabilityMode === 'request_only' && Boolean(expected.autoPostOnExpiry));
 }
 
 // The messenger picker must not use the profile AI/live routing endpoint
@@ -431,6 +485,9 @@ exports.createBookingRequest = async (req, res) => {
     })) return sendError(res, 403, 'Booking thread does not match the booking parties', 'booking_thread_forbidden');
 
     const normalizedAvailabilityModeEarly = String(availabilityMode || 'scheduled').trim().toLowerCase();
+    const requestFingerprint = clientRequestId ? bookingIntentFingerprint(req.body, {
+      helperId, customerId, bookedByUserId, availabilityMode: normalizedAvailabilityModeEarly, clientRequestId,
+    }) : null;
     if (clientRequestId) {
       const existing = await findBookingReplay(customerId, clientRequestId);
       if (existing) {
@@ -442,8 +499,11 @@ exports.createBookingRequest = async (req, res) => {
           requestedStartTime: normalizedAvailabilityModeEarly === 'request_only' ? null : requestedStartTime,
           requestedEndTime: normalizedAvailabilityModeEarly === 'request_only' ? null : requestedEndTime,
           availabilityMode: normalizedAvailabilityModeEarly, conversationId, guestSessionId,
+          serviceLocation, description, confirmationHours, recipientName, recipientPhone, siteContactName, siteContactPhone,
+          recipientUserId, siteContactUserId, serviceId, timezone, autoPostOnExpiry, bookedByUserId,
+          recipientEmail, siteContactEmail, source, estimatedAmountCents:req.body.estimatedAmountCents, estimatedCurrency:req.body.estimatedCurrency,
         };
-        if (bookingReplayConflicts(existing, expected)) {
+        if (bookingReplayConflicts(existing, expected, requestFingerprint)) {
           return sendError(res, 409, 'Idempotency-Key was already used for a different booking request', 'booking_idempotency_conflict');
         }
         const chatMessage = await ensureMessengerBookingMessage(existing, req.user);
@@ -681,9 +741,9 @@ const bookingId = uuidv4();
           conversation_id, guest_session_id, source, service_id, timezone,
           booked_by_user_id, recipient_user_id, recipient_name, recipient_phone,
           site_contact_name, site_contact_phone, site_contact_user_id, status_token,
-          recipient_token, status_token_expires_at, client_request_id
+          recipient_token, status_token_expires_at, client_request_id, client_request_fingerprint
         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19,
-                  $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30)
+                  $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31)
          ON CONFLICT (customer_id, client_request_id)
            WHERE customer_id IS NOT NULL AND client_request_id IS NOT NULL
            DO NOTHING
@@ -718,7 +778,7 @@ const bookingId = uuidv4();
           statusIssue?.stored || null,
           recipientIssue?.stored || null,
           statusTokenExpiresAt,
-          clientRequestId,
+          clientRequestId, requestFingerprint,
         ]
       );
       if (!inserted.rows.length) {
@@ -750,8 +810,11 @@ const bookingId = uuidv4();
         requestedStartTime: requestOnly ? null : requestedStartTime,
         requestedEndTime: requestOnly ? null : requestedEndTime,
         availabilityMode: normalizedAvailabilityMode, conversationId, guestSessionId,
+        serviceLocation, description, confirmationHours, recipientName, recipientPhone, siteContactName, siteContactPhone,
+        recipientUserId, siteContactUserId, serviceId, timezone, autoPostOnExpiry, bookedByUserId,
+          recipientEmail, siteContactEmail, source, estimatedAmountCents:req.body.estimatedAmountCents, estimatedCurrency:req.body.estimatedCurrency,
       };
-      if (!booking || bookingReplayConflicts(booking, expected)) {
+      if (!booking || bookingReplayConflicts(booking, expected, requestFingerprint)) {
         return sendError(res, 409, 'Idempotency-Key was already used for a different booking request', 'booking_idempotency_conflict');
       }
       const chatMessage = await ensureMessengerBookingMessage(booking, req.user);
@@ -1306,7 +1369,7 @@ exports.getMyBookingRequests = async (req, res) => {
 
     // G-6/G-7: the booker's own list also carries the bookings they are
     // the recipient or the site contact of, each shaped for that role.
-    let query = 'SELECT * FROM booking_requests WHERE customer_id = $1 OR recipient_user_id = $1 OR site_contact_user_id = $1';
+    let query = 'SELECT * FROM booking_requests WHERE (customer_id = $1 OR recipient_user_id = $1 OR site_contact_user_id = $1)';
     const params = [customerId];
 
     if (status) {

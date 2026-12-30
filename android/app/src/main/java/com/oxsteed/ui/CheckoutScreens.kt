@@ -74,7 +74,7 @@ import java.util.UUID
 fun FoodScreen(
     api: CheckoutApi,
     store: CheckoutStore,
-    userId: Long,
+    userId: String,
     onRestaurant: (String) -> Unit,
 ) {
     var query by remember { mutableStateOf("") }
@@ -166,29 +166,36 @@ fun FoodScreen(
 fun PendingAttemptsCard(
     api: CheckoutApi,
     store: CheckoutStore,
-    userId: Long,
+    userId: String,
     kind: String,
-    onResolved: () -> Unit = {},
+    targetId: String? = null,
+    matches: (PendingAttempt) -> Boolean = { true },
+    currentCart: (() -> List<CartLine>)? = null,
+    onResolved: (PendingAttempt, String, List<CartLine>?) -> Unit = { _, _, _ -> },
+    onChanged: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
-    var attempts by remember(userId, kind) {
-        mutableStateOf(store.loadAttempts(userId).filter { it.kind == kind })
+    fun readAttempts() = store.loadAttempts(userId).filter { it.kind == kind && (targetId == null || it.targetId == targetId) && matches(it) }
+    var attempts by remember(userId, kind, targetId) {
+        mutableStateOf(readAttempts())
     }
     var busyId by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(userId, kind) {
-        attempts = store.loadAttempts(userId).filter { it.kind == kind }
+    var receiptId by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(userId, kind, targetId) {
+        attempts = readAttempts()
     }
-    if (attempts.isEmpty()) return
-    fun persist(next: List<PendingAttempt>) {
-        val others = store.loadAttempts(userId).filterNot { it.kind == kind }
-        store.saveAttempts(userId, others + next)
-        attempts = next
+    if (attempts.isEmpty() && receiptId == null) return
+    fun persist(transform: (List<PendingAttempt>) -> List<PendingAttempt>) {
+        store.saveAttempts(userId, transform(store.loadAttempts(userId)))
+        attempts = readAttempts()
+        onChanged()
     }
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(stringResource(R.string.pending_attempts), style = MaterialTheme.typography.titleMedium)
+        if (attempts.isNotEmpty()) Text(stringResource(R.string.pending_attempts), style = MaterialTheme.typography.titleMedium)
+        receiptId?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         attempts.forEach { attempt ->
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -215,22 +222,23 @@ fun PendingAttemptsCard(
                                 busyId = attempt.clientId
                                 scope.launch {
                                     try {
-                                        if (kind == "food_order") api.placeOrder(attempt)
-                                        else api.createBooking(attempt)
-                                        persist(AttemptQueue.remove(attempts, attempt.clientId))
-                                        onResolved()
+                                        if (kind == "food_order") {
+                                            val placed = api.placeOrder(attempt)
+                                            val remaining = store.resolveFoodAttempt(userId, attempt, currentCart?.invoke())
+                                            attempts = readAttempts()
+                                            receiptId = placed.order.id
+                                            onResolved(attempt, placed.order.id, remaining)
+                                            onChanged()
+                                        } else {
+                                            val booking = api.createBooking(attempt)
+                                            persist { AttemptQueue.remove(it, attempt.clientId) }
+                                            receiptId = booking.id
+                                            onResolved(attempt, booking.id, null)
+                                        }
                                     } catch (e: ApiException) {
-                                        persist(
-                                            if (AttemptQueue.stateAfter(e.status) ==
-                                                AttemptState.FAILED
-                                            ) {
-                                                AttemptQueue.markFailed(
-                                                    attempts, attempt.clientId, e.serverMessage,
-                                                )
-                                            } else {
-                                                attempts
-                                            },
-                                        )
+                                        if (AttemptQueue.stateAfter(e.status) == AttemptState.FAILED) {
+                                            persist { AttemptQueue.markFailed(it, attempt.clientId, e.serverMessage) }
+                                        }
                                     } catch (_: Exception) {
                                         // Unknown outcome: stays waiting, same key.
                                     } finally {
@@ -243,9 +251,9 @@ fun PendingAttemptsCard(
                         ) { Text(stringResource(R.string.retry_same)) }
                         OutlinedButton(
                             onClick = {
-                                persist(AttemptQueue.remove(attempts, attempt.clientId))
+                                persist { AttemptQueue.remove(it, attempt.clientId) }
                             },
-                            enabled = busyId == null,
+                            enabled = busyId == null && attempt.state == AttemptState.FAILED,
                             modifier = Modifier.heightIn(min = 48.dp),
                         ) { Text(stringResource(R.string.discard_attempt)) }
                     }
@@ -263,7 +271,7 @@ fun PendingAttemptsCard(
 fun RestaurantScreen(
     api: CheckoutApi,
     store: CheckoutStore,
-    userId: Long,
+    userId: String,
     restaurantId: String,
     online: Boolean,
     onBack: () -> Unit,
@@ -291,6 +299,9 @@ fun RestaurantScreen(
     var attemptTick by remember(restaurantId) { mutableStateOf(0) }
 
     LaunchedEffect(cart) { store.saveCart(userId, restaurantId, cart) }
+    val unresolved = remember(attemptTick, userId, restaurantId) {
+        store.loadAttempts(userId).any { it.kind == "food_order" && it.targetId == restaurantId }
+    }
 
     val menu = (menuState as? LoadState.Content)?.data
     val currency = menu?.restaurant?.currencyCode ?: ""
@@ -444,13 +455,13 @@ fun RestaurantScreen(
                             quoteError = quoteError,
                             online = online,
                             canQuote = canQuote,
-                            placing = placing,
+                            placing = placing || unresolved,
                             placedMessage = placedMessage,
                             restaurantName = data.restaurant.name,
                             onPlace = {
                                 val freshQuote = quote ?: return@CheckoutSection
                                 if (freshQuote.inputsFingerprint != fingerprint ||
-                                    freshQuote.isExpired() || placing
+                                    freshQuote.isExpired() || placing || store.loadAttempts(userId).any { it.kind == "food_order" && it.targetId == restaurantId }
                                 ) {
                                     return@CheckoutSection
                                 }
@@ -467,20 +478,12 @@ fun RestaurantScreen(
                                 )
                                 // Persist before sending: an unknown
                                 // outcome retries with this same key.
-                                store.saveAttempts(
-                                    userId,
-                                    AttemptQueue.enqueue(store.loadAttempts(userId), attempt),
-                                )
                                 scope.launch {
                                     try {
+                                        store.saveAttempts(userId, AttemptQueue.enqueue(store.loadAttempts(userId), attempt))
                                         val placed = api.placeOrder(attempt)
-                                        store.saveAttempts(
-                                            userId,
-                                            AttemptQueue.remove(
-                                                store.loadAttempts(userId), attempt.clientId,
-                                            ),
-                                        )
-                                        cart = emptyList()
+                                        cart = store.resolveFoodAttempt(userId, attempt, cart)
+                                        attemptTick++
                                         quote = null
                                         placedMessage = placed.order.id
                                     } catch (e: ApiException) {
@@ -510,7 +513,12 @@ fun RestaurantScreen(
                     item {
                         // Re-read attempts after a place outcome.
                         key(attemptTick) {
-                            PendingAttemptsCard(api, store, userId, kind = "food_order")
+                            PendingAttemptsCard(api, store, userId, kind = "food_order", targetId = restaurantId,
+                                currentCart = { cart }, onResolved = { _, orderId, remaining ->
+                                    cart = remaining ?: cart
+                                    quote = null
+                                    placedMessage = orderId
+                                }, onChanged = { attemptTick++ })
                         }
                     }
                 }
@@ -905,7 +913,7 @@ private fun QuoteBreakdownCard(quote: OrderQuote, restaurantName: String) {
 fun BookingScreen(
     api: CheckoutApi,
     store: CheckoutStore,
-    userId: Long,
+    userId: String,
     providerKind: String,
     providerId: String,
     providerName: String,
@@ -922,8 +930,20 @@ fun BookingScreen(
     var requestOnly by remember(providerId) { mutableStateOf(false) }
     var sending by remember(providerId) { mutableStateOf(false) }
     var sent by remember(providerId) { mutableStateOf(false) }
+    var resolvedBooking by remember(providerId) { mutableStateOf<String?>(null) }
     var showInvalid by remember(providerId) { mutableStateOf(false) }
-    var attemptTick by remember(providerId) { mutableStateOf(0) }
+    var attemptTick by remember(providerKind, providerId) { mutableStateOf(0) }
+    fun currentDraft() = BookingDraft(providerKind, providerId, providerName, serviceName, date.trim(), start.trim(), end.trim(), location, details, requestOnly)
+    fun sameProvider(attempt: PendingAttempt): Boolean = runCatching {
+        val payload = org.json.JSONObject(attempt.payloadJson)
+        attempt.targetId == providerId && payload.has(if (providerKind == "business") "businessId" else "helperId")
+    }.getOrDefault(false)
+    fun sameDraft(attempt: PendingAttempt): Boolean = sameProvider(attempt) && runCatching {
+        org.json.JSONObject(attempt.payloadJson).toString() == currentDraft().payload(attempt.clientId).toString()
+    }.getOrDefault(false)
+    val unresolved = remember(attemptTick, userId, providerKind, providerId) {
+        store.loadAttempts(userId).any { it.kind == "booking" && sameProvider(it) }
+    }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
@@ -1014,6 +1034,7 @@ fun BookingScreen(
             stringResource(R.string.booking_no_charge),
             style = MaterialTheme.typography.bodySmall,
         )
+        resolvedBooking?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         if (showInvalid) {
             Text(
                 stringResource(R.string.booking_invalid),
@@ -1022,18 +1043,8 @@ fun BookingScreen(
         }
         Button(
             onClick = {
-                val draft = BookingDraft(
-                    providerKind = providerKind,
-                    providerId = providerId,
-                    providerName = providerName,
-                    serviceName = serviceName,
-                    requestedDate = date.trim(),
-                    requestedStartTime = start.trim(),
-                    requestedEndTime = end.trim(),
-                    serviceLocation = location,
-                    description = details,
-                    requestOnly = requestOnly,
-                )
+                if (store.loadAttempts(userId).any { it.kind == "booking" && sameProvider(it) }) return@Button
+                val draft = currentDraft()
                 if (!BookingDraft.isValid(draft)) {
                     showInvalid = true
                     return@Button
@@ -1051,18 +1062,17 @@ fun BookingScreen(
                     currencyCode = null,
                     createdAtMillis = System.currentTimeMillis(),
                 )
-                store.saveAttempts(
-                    userId,
-                    AttemptQueue.enqueue(store.loadAttempts(userId), attempt),
-                )
                 scope.launch {
                     try {
-                        api.createBooking(attempt)
+                        store.saveAttempts(userId, AttemptQueue.enqueue(store.loadAttempts(userId), attempt))
+                        val booking = api.createBooking(attempt)
+                        resolvedBooking = booking.id
                         store.saveAttempts(
                             userId,
                             AttemptQueue.remove(store.loadAttempts(userId), clientId),
                         )
-                        sent = true
+                        if (sameDraft(attempt)) sent = true
+                        attemptTick++
                     } catch (e: ApiException) {
                         if (AttemptQueue.stateAfter(e.status) == AttemptState.FAILED) {
                             store.saveAttempts(
@@ -1080,7 +1090,7 @@ fun BookingScreen(
                     }
                 }
             },
-            enabled = !sending,
+            enabled = !sending && !unresolved,
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
         ) {
             Text(
@@ -1090,7 +1100,8 @@ fun BookingScreen(
             )
         }
         key(attemptTick) {
-            PendingAttemptsCard(api, store, userId, kind = "booking", onResolved = { sent = true })
+            PendingAttemptsCard(api, store, userId, kind = "booking", targetId = providerId, matches = { sameProvider(it) },
+                onResolved = { attempt, bookingId, _ -> resolvedBooking = bookingId; if (sameDraft(attempt)) sent = true }, onChanged = { attemptTick++ })
         }
         TextButton(onClick = onBack) { Text(stringResource(R.string.back)) }
     }

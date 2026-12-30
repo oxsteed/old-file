@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import useLiveRefresh from '../hooks/useLiveRefresh';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -17,7 +17,8 @@ import toast from 'react-hot-toast';
 import api from '../api/axios';
 import PageMeta from '../components/PageMeta';
 import { useAuth } from '../hooks/useAuth';
-import { formatCents, formatDateTime, formatMoney } from '../lib/format';
+import { bidPriceLabel } from '../utils/bidMoney.mjs';
+import { detectLocale, formatDateTime, formatMoney } from '../lib/format';
 
 function normalizeBid(responseData) {
   return responseData?.data || responseData || null;
@@ -80,11 +81,7 @@ export default function BidDetailPage() {
 
   const isHelperOwner = String(user?.id || '') === String(bid?.helper_id || '');
   const canWithdraw = isHelperOwner && bid?.status === 'pending';
-  const amountCents = useMemo(() => {
-    if (!bid) return 0;
-    if (Number.isFinite(Number(bid.amount_cents))) return Number(bid.amount_cents);
-    return Math.round(Number(bid.amount || 0) * 100);
-  }, [bid]);
+
 
   const handleWithdraw = async () => {
     if (!canWithdraw) return;
@@ -149,7 +146,7 @@ export default function BidDetailPage() {
     );
   }
 
-  const amountLabel = formatCents(amountCents, { currency: bid.currency_code });
+  const amountLabel = bidPriceLabel(bid, detectLocale(), t("myBids.noAmount"));
   const etaLabel = bid.eta_hours ? `${bid.eta_hours} ${t('common.hours')}` : t('common.notSet');
   const jobLink = `/jobs/${bid.job_id}`;
 
@@ -240,7 +237,7 @@ export default function BidDetailPage() {
                 </div>
                 <div>
                   <dt className="text-xs uppercase tracking-[0.18em] text-[var(--color-text-faint)]">{t('activity.currency')}</dt>
-                  <dd className="mt-1 text-sm text-[var(--color-text)]">{bid.currency_code || 'USD'}</dd>
+                  <dd className="mt-1 text-sm text-[var(--color-text)]">{bid.currency_code || '—'}</dd>
                 </div>
               </dl>
             </Section>

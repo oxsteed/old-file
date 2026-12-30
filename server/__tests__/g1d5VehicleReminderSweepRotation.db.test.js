@@ -111,21 +111,14 @@ ddescribe('G1-D5 vehicle reminder sweep rotation', () => {
     await pool.end().catch(() => {});
   });
 
-  test('the sweep rotates past the first 500 and wraps to the start', async () => {
+  test('the weekly sweep drains multiple pages and begins the next cycle at the start', async () => {
     const first = await runVehicleServiceReminderJob();
-    expect(first.checked).toBe(500);
+    expect(first.checked).toBe(505);
     expect(first.notified).toBe(0);
-    // Cursor persisted at the last id of the first window.
-    expect(await readCursor()).toBe(vehicleIds[499]);
-
-    const second = await runVehicleServiceReminderJob();
-    expect(second.checked).toBe(5);
-    expect(second.notified).toBe(0);
-    // Window reached the end: the cursor wraps so the next tick restarts.
     expect(await readCursor()).toBe(0);
-
-    const third = await runVehicleServiceReminderJob();
-    expect(third.checked).toBe(500);
-    expect(await readCursor()).toBe(vehicleIds[499]);
+    const second = await runVehicleServiceReminderJob();
+    expect(second.checked).toBe(505);
+    expect(second.notified).toBe(0);
+    expect(await readCursor()).toBe(0);
   });
 });

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Mail, MessageSquare } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -9,15 +9,36 @@ export default function PracticeInboxPage() {
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [loaded, setLoaded] = useState(false);
+  const [nextCursor, setNextCursor] = useState(null);
+  const [failedCursor, setFailedCursor] = useState(null);
+  const loadingRef = useRef(false);
 
-  const load = useCallback(async () => {
-    const response = await api.get('/practice/inbox');
-    setMessages(response.data?.messages || []);
-  }, []);
+  const load = useCallback(async (before = null) => {
+    if (loadingRef.current) return;
+    loadingRef.current = true;
+    setLoading(true);
+    setError('');
+    try {
+      const response = await api.get('/practice/inbox', { params: before ? { before } : {} });
+      const page = response.data?.messages || [];
+      setMessages(items => {
+        if (!before) return page;
+        const seen = new Set(items.map(item => item.id));
+        return [...items, ...page.filter(item => !seen.has(item.id))];
+      });
+      setNextCursor(response.data?.nextCursor || null);
+      setLoaded(true);
+    } catch {
+      setError(t('practiceAccount.actionFailed'));
+      setFailedCursor(before);
+    } finally {
+      setLoading(false);
+      loadingRef.current = false;
+    }
+  }, [t]);
 
-  useEffect(() => {
-    load().catch(() => setError(t('practiceAccount.actionFailed'))).finally(() => setLoading(false));
-  }, [load, t]);
+  useEffect(() => { void load(); }, [load]);
 
   const markRead = async (id) => {
     try {
@@ -33,7 +54,7 @@ export default function PracticeInboxPage() {
       <Link to="/practice/home" className="inline-flex items-center gap-2 text-sm font-semibold text-indigo-700 dark:text-indigo-300"><ArrowLeft size={16} aria-hidden="true" />{t('practiceAccount.choosePersona')}</Link>
       <h1 className="mt-5 text-3xl font-bold text-slate-900 dark:text-white">{t('practiceAccount.inbox')}</h1>
       {loading && <p className="mt-5 text-fg-slate">{t('practiceAccount.working')}</p>}
-      {!loading && messages.length === 0 && <p className="mt-5 rounded-xl border border-slate-200 dark:border-slate-700 p-5 text-fg-slate">{t('practiceAccount.inboxEmpty')}</p>}
+      {!loading && loaded && !error && messages.length === 0 && <p className="mt-5 rounded-xl border border-slate-200 dark:border-slate-700 p-5 text-fg-slate">{t('practiceAccount.inboxEmpty')}</p>}
       <div className="mt-5 space-y-3">
         {messages.map((message) => (
           <article key={message.id} className={`rounded-xl border p-5 ${message.read_at ? 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900' : 'border-indigo-300 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/40'}`}>
@@ -48,7 +69,8 @@ export default function PracticeInboxPage() {
           </article>
         ))}
       </div>
-      {error && <p className="mt-4 text-sm text-red-700 dark:text-red-300" role="alert">{error}</p>}
+      {nextCursor && !error && <button disabled={loading} type="button" onClick={() => load(nextCursor)} className="mt-4 text-sm font-semibold underline">{t('common.loadMore')}</button>}
+      {error && <p className="mt-4 text-sm text-red-700 dark:text-red-300" role="alert">{error} <button disabled={loading} type="button" className="underline" onClick={() => load(failedCursor)}>{t('common.retry')}</button></p>}
     </main>
   );
 }

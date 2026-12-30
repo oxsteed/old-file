@@ -1,3 +1,4 @@
+import { copyOrSelect } from '../utils/copyOrSelect.mjs';
 import React, { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -773,8 +774,8 @@ const QRGeneratorBody = ({user}) => {
     }
   };
 
-  const handleCopyURL = (url) => {
-    navigator.clipboard.writeText(url);
+  const handleCopyURL = async (url) => {
+    if (!await copyOrSelect(url,{fallback:value=>window.prompt(t("delivery.tracking.customer.copyFailed"),value)})) return;
     toast.success(t('common.copiedToClipboard'));
     setCopiedId(url);
     setTimeout(() => setCopiedId(null), 2000);

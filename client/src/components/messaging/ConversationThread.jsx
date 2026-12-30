@@ -326,7 +326,7 @@ export default function ConversationThread({
     handleInputChange, handleBlur, sendMessage, retryMessage,
     handleThreadScroll, scrollToLatest, user,
     // Slice J, item 93: offline outbox state for the waiting banner.
-    outboxPending, isOnline,
+    outboxPending, outboxBlocked, resolveOutboxBlocked, retryOutbox, isOnline,
   } = chat;
 
   // Reference behavior (Emile, 2026-12-25): tapping the composer, or the
@@ -1837,7 +1837,7 @@ export default function ConversationThread({
                     {msg._failed && (
                       <span className="failed">
                         {t('messages.failed')}
-                        {!composerDisabled && (
+                        {!composerDisabled && !msg._queued && (
                           <button type="button" onClick={() => retryMessage(msg.id)} data-track="ui.5e3226263f.13">
                             {t('messages.retry')}
                           </button>
@@ -2228,6 +2228,16 @@ export default function ConversationThread({
           onPaid={() => { setShowHeaderPay(false); money.refresh?.(); }}
         />
       ) : null}
+      {outboxBlocked && (
+        <div className="messages-inline-alert" role="alert" data-track-private>
+          <p>{t('messages.sendFailedRetry')}</p>
+          <p>{outboxBlocked.content || t('messages.failed')}</p>
+          {!composerDisabled && (
+            <button type="button" onClick={() => resolveOutboxBlocked(false)}>{t('common.retry')}</button>
+          )}
+          <button type="button" onClick={() => resolveOutboxBlocked(true)}>{t('common.delete')}</button>
+        </div>
+      )}
       {composerDisabled && (
         <div className="messages-inline-alert" role="alert">
           <p>
@@ -2280,6 +2290,9 @@ export default function ConversationThread({
                 <span>
                   {t('msgMobile.queuedMessages', { count: outboxPending })}
                 </span>
+              )}
+              {outboxPending > 0 && isOnline && !outboxBlocked && !composerDisabled && (
+                <button type="button" onClick={() => retryOutbox().catch(() => toast.error(t('messages.sendFailedRetry')))}>{t('common.retry')}</button>
               )}
             </div>
           )}

@@ -618,13 +618,15 @@ exports.getMyQuoteRequests = async (req, res) => {
   }
 
   try {
+    const limit = Math.min(100, Math.max(1, parseInt(req.query.limit,10) || 50));
+    const offset = Math.max(0, parseInt(req.query.offset,10) || 0);
     const result = await db.query(
       `SELECT *
        FROM quote_requests
        WHERE user_id = $1
-       ORDER BY created_at DESC
-       LIMIT 50`,
-      [req.user.id]
+       ORDER BY created_at DESC, id DESC
+       LIMIT $2 OFFSET $3`,
+      [req.user.id,limit,offset]
     );
 
     // Group 1, item 9: itemized comparison needs the service lines each

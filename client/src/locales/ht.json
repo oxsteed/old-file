@@ -1312,6 +1312,7 @@
     }
   },
   "reservationRequest": {
+    "invalidClock": "Chwazi yon lè ki klè nan zòn orè restoran an.",
     "eyebrow": "Planifye vizit ou",
     "steps": "Etap pou mande yon rezèvasyon",
     "visit": "Vizit ou",
@@ -15282,6 +15283,9 @@
     }
   },
   "preferredHelper": {
+    "customerAvailabilityConfirmed": "Èd prefere a konfime li disponib; li poko anboche.",
+    "reservedTemporarily": "Travay sa a rezève tanporèman pou yon èd prefere.",
+    "availabilityConfirmed": "Disponibilite konfime. Voye yon òf pou kontinye; yo poko anboche ou.",
     "preferredTitle": "Ou se Aidè Prefere",
     "preferredDesc": "Kliyan sa a espesyalman chwazi ou pou travay sa a.",
     "hoursRemaining": "Ou gen {{hours}} èdtan pou reponn.",
@@ -19189,6 +19193,7 @@
     "approvalPending": "An atant Apwobasyon",
     "thisCartIsBeingSharedWithYou": "Charit sa a ap pataje avèk ou pou revize epi apwouve",
     "youCanReviewAndApproveThisCart": "Ou ka revize tout atik yo epi pri yo, epi apwouve charit la pou achè.",
+    "signInToApproveCart": "Konekte pou apwouve panye sa a. Ou ka verifye li anvan.",
     "thanksForApproving": "Mèsi!",
     "yourApprovalHasBeenRecorded": "Apwobasyon ou te anrejistre. Èd la kapab kontinye avèk achè a sou vòt rapò.",
     "optionalNotes": "Ajoute Nòt Opsyonèl (opsyonèl)",
@@ -27052,6 +27057,7 @@
       },
       "actionDone": "Anrejistre.",
       "actionQueued": "Pa gen koneksyon — anrejistre san koneksyon. L ap voye lè ou rekonekte.",
+      "storageFailed": "Pa t kapab anrejistre aksyon sa a. Kenbe detay yo epi eseye ankò.",
       "synced": "Aksyon nan fil datant yo voye.",
       "syncNow": "Senkronize kounye a",
       "syncFailed": "Nou pa t kapab voye aksyon nan fil datant yo. Yo rete anrejistre.",
@@ -34854,6 +34860,7 @@
       "courseHeld": "Sèvis la kenbe",
       "courseFired": "Sèvis la lanse",
       "syncedActions": "{{count}} mizajou kwizin senkronize",
+      "replayUnavailable": "Navigatè sa a pa ka senkronize mizajou kwizin san danje. Aksyon ki anrejistre yo rete sou aparèy sa a; kontakte sipò.",
       "reconnecting": "Ap rekonekte. Tikè yo rete vizib epi nouvo aksyon yo ap sove an sekirite.",
       "itemStatus": {
         "queued": "Nan fil",
@@ -34984,6 +34991,13 @@
       "cardTerminalRequired": "Peman kat yo mande yon tèminal PDV konekte. Itilize aplikasyon PDV a pou touche kat.",
       "amountGiven": "Kob resevwa",
       "syncDegraded": "Senkronizasyon an degrade: {{failed}} echwe, {{pending}} annatant, {{outbox}} poko voye",
+      "offlineCashReviewTitle": "Vant lajan kach ki annatant",
+      "offlineCashOrder": "Kòmand {{orderId}}",
+      "offlineCashBrowserUnsupported": "Navigatè sa a pa ka rejwe vant lajan kach san danje. Kenbe dosye yo epi kontakte sipò pou rekonsilye yo.",
+      "offlineCashReviewHelp": "Verifye vant ki pi ansyen an an premye. Eseye menm tranzaksyon an ankò oswa verifye resi li. Yon vant ki pa konfime rete annatant pou yon manadjè verifye.",
+      "offlineCashVerifyReceipt": "Verifye resi",
+      "offlineCashVerified": "Resi lajan kach verifye: kòmand {{orderId}}, peman {{paymentId}}.",
+      "offlineCashUnverified": "Pa gen resi ki koresponn ki konfime. Kenbe vant sa a annatant pou yon manadjè verifye.",
       "closeShift": "Fèmen chif",
       "closeShiftTitle": "Fèmen chif #{{id}}",
       "closeShiftHint": "Konte lajan kach nan tiwa a epi antre l anba a. Fèmen chif la pa ka defèt.",
@@ -37913,6 +37927,9 @@
         "queued": "Anrejistre san koneksyon. Ap senkronize lè ou gen entènèt.",
         "synced": "{{count}} chanjman senkronize",
         "syncDropped": "{{count}} chanjman pa t kapab senkronize",
+        "replayUnavailable": "Pa ka senkronize san danje. Chanjman ki anrejistre yo rete sou aparèy sa a.",
+        "otherOperator": "{{count}} chanjman izole bezwen operatè orijinal la oswa sipò.",
+        "review": "Chanjman #{{id}} bezwen verifikasyon ({{code}})",
         "offlinePending": "Pa gen koneksyon · {{count}} ap tann",
         "offline": "Pa gen koneksyon",
         "syncing": "Ap senkronize…",
@@ -54917,6 +54934,7 @@
     "uploaded": "Imaj la telechaje an prive. Voye demann nan pou kliyan an ka wè li."
   },
   "businessStandards": {
+    "quoteExpired": "Devi sa a ekspire. Kontakte biznis ki te bay li a pou mande yon lòt.",
     "title": "Kondisyon devis ak modèl pri",
     "help": "Pri yo sèvi ak inite minè USD. Kondisyon pa defo yo aplike pou nouvo devis; chanje yo pa chanje kondisyon ki te voye deja. Modèl yo ranplase pri ak kondisyon bouyon aktyèl la.",
     "terms": "Kondisyon pou devis sa a",

@@ -522,7 +522,7 @@ const getConversations = async (req, res) => {
          SELECT 1 FROM msg_conversation_leaves ml
          WHERE ml.conversation_id = c.id AND ml.user_id = $1
        )${bizFilter}${statusFilter}
-       ORDER BY c.last_message_at DESC NULLS LAST
+       ORDER BY c.last_message_at DESC NULLS LAST, c.id DESC
        LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
       [...params, limit, offset]
     );
@@ -755,6 +755,14 @@ const getMessages = async (req, res, next) => {
     // Slice J, item 97 (D-1546): ?order=desc returns the newest page first
     // so "Load earlier messages" loads genuinely earlier pages. The default
     // stays ASC so existing callers are unaffected.
+    const before = req.query.beforeMessageId == null ? null : String(req.query.beforeMessageId);
+    if (before && (req.query.order !== 'desc' || offset !== 0 || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(before))) {
+      throw new AppError('Invalid message cursor', 400, 'invalid_message_cursor');
+    }
+    const pageParams = before ? [conversationId, userId, limit, offset, before] : [conversationId, userId, limit, offset];
+    // Keyset anchor is looked up only in this already-authorized conversation.
+    // Retain deleted anchors (messages are soft-deleted) to avoid losing pages.
+    const cursor = before ? `AND (m.created_at, m.id) < (SELECT anchor.created_at, anchor.id FROM messages anchor WHERE anchor.id = $5 AND anchor.conversation_id = $1)` : '';
     const orderDesc = req.query.order === 'desc';
     const orderClause = orderDesc
       ? 'ORDER BY m.created_at DESC, m.id DESC'
@@ -821,11 +829,12 @@ const getMessages = async (req, res, next) => {
          WHERE id IN (
            SELECT id FROM messages
            WHERE conversation_id = $1 AND deleted_at IS NULL
+           ${cursor.replaceAll('m.', '')}
            ${orderClause.replaceAll('m.', '')}
            LIMIT $3 OFFSET $4
          ) AND sender_id != $2 AND is_read = FALSE
          RETURNING id`,
-        [conversationId, userId, limit, offset]
+        pageParams
       );
 
       // Notify the sender that their messages were seen
@@ -877,9 +886,10 @@ const getMessages = async (req, res, next) => {
        LEFT JOIN messages rm ON rm.id = m.reply_to_message_id AND rm.deleted_at IS NULL${primaryMessageEncryption.READ_PRIMARY_MESSAGES ? ' AND rm.conversation_id=m.conversation_id' : ''}
        LEFT JOIN users ru ON ru.id = rm.sender_id
        WHERE m.conversation_id = $1 AND m.deleted_at IS NULL
+       ${cursor}
        ${orderClause}
        LIMIT $3 OFFSET $4`,
-      [conversationId, userId, limit, offset]
+      pageParams
     );
 
     // Re-sign attachment URLs on every read; stored keys make the 1h expiry
@@ -1161,6 +1171,12 @@ const searchMessages = async (req, res) => {
 // Send a message
 const sendMessage = async (req, res, next) => {
   try {
+    // Cookie auth can change in another tab before an offline replay is
+    // transmitted. The client-provided sender is an assertion only; the
+    // authenticated session and existing access checks remain authoritative.
+    if (req.body?.expectedSenderId != null && String(req.body.expectedSenderId) !== String(req.user.id)) {
+      throw new AppError('The sending account changed', 409, 'outbox_sender_changed');
+    }
     const userId = req.user.id;
     const { conversationId } = req.params;
     const rawContent = (req.body.content || '').trim();

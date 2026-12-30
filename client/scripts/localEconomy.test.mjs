@@ -171,3 +171,13 @@ test('remainder surfaces: vault, referrals, lots, withdrawals, settlement', () =
     }
   }
 });
+
+test('offline queues use bounded batches and report durable-write failure', async () => {
+  const q = await import('../src/pages/localEconomyOfflineQueue.js');
+  const items = Array.from({length:41}, (_,i)=>({clientSubmissionId:String(i),kind:'ticket',state:'waiting',payload:{}}));
+  assert.equal(q.offlineBatch(items).length,20);
+  const accepted = q.applySyncResults(items,q.offlineBatch(items).map(item=>({...item,status:'accepted'})));
+  assert.equal(accepted.queue.length,21);
+  assert.equal(q.offlineBatch(accepted.queue).length,20);
+  assert.equal(q.saveOfflineQueue('u',items,{setItem(){throw Error('quota')} }),false);
+});

@@ -94,7 +94,7 @@ describe('T20-F02: scheduler revalidates eligibility under lock', () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [] })  // BEGIN
       .mockResolvedValueOnce({
-        rows: [{ id: 'n4', published_job_id: null, status: 'planned', is_paused: false }],
+        rows: [{ id:'n4',user_id:'u1',title:'Current title',category:'other', estimated_cost:100,due_date:'2026-10-10',preferred_helper_id:null,location_city:'Columbus',location_state:'OH',location_zip:'43085',published_job_id:null,status:'planned',is_paused:false,lead_eligible:true }],
       })
       .mockResolvedValueOnce({ rows: [{ id: 'job-1' }] })  // INSERT job
       .mockResolvedValueOnce({ rows: [] });                // UPDATE planned_needs
@@ -107,5 +107,54 @@ describe('T20-F02: scheduler revalidates eligibility under lock', () => {
 
     expect(result.published).toBe(true);
     expect(result.jobId).toBe('job-1');
+    expect(mockQuery.mock.calls.find(([sql])=>sql.includes('INSERT INTO jobs'))[1][1]).toBe('Current title');
+  });
+});
+
+describe('Planned need edit and preferred offer regressions (PN01–04)', () => {
+  const ctrl=require('../controllers/plannedNeedsController');
+  const scheduler=require('../jobs/plannedNeedsScheduler');
+  const plan={id:'n1',user_id:'owner',status:'planned',lead_time_days:7,due_date:'2099-10-10',recurrence_type:'none',preferred_helper_id:'old',vehicle_id:'19',home_id:'77',title:'Fixture',is_paused:false};
+  test('clears all three nullable relationships and keeps omitted links on partial patch', async()=>{
+    const next=jest.fn(),res=makeRes();
+    mockQuery.mockResolvedValueOnce({rows:[plan]}).mockResolvedValueOnce({rows:[{...plan,vehicle_id:null,home_id:null,preferred_helper_id:null}]});
+    await ctrl.updatePlannedNeed({params:{id:'n1'},user:{id:'owner'},body:{preferred_helper_id:null,vehicle_id:null,home_id:null}},res,next);
+    expect(next).not.toHaveBeenCalled();
+    expect(mockQuery.mock.calls[0][0]).toContain('FOR UPDATE');
+    expect(mockQuery.mock.calls[1][1].filter((_,i)=>[11,13,14].includes(i))).toEqual([null,null,null]);
+    mockQuery.mockClear();
+    mockQuery.mockResolvedValueOnce({rows:[plan]}).mockResolvedValueOnce({rows:[plan]});
+    await ctrl.updatePlannedNeed({params:{id:'n1'},user:{id:'owner'},body:{title:'Edited'}},res,next);
+    expect(mockQuery.mock.calls[1][1].filter((_,i)=>[11,13,14].includes(i))).toEqual(['old','19','77']);
+  });
+  test('postponing beyond lead time while scheduler waits prevents publication', async()=>{
+    mockQuery.mockResolvedValueOnce({rows:[]}).mockResolvedValueOnce({rows:[{...plan,lead_eligible:false,published_job_id:null}]});
+    const result=await scheduler.tryPublishPlannedNeed({...plan,lead_eligible:true});
+    expect(result.published).toBe(false);
+    expect(mockQuery.mock.calls.some(([sql])=>sql.includes('INSERT INTO jobs'))).toBe(false);
+  });
+  const offer={...plan,status:'published',published_job_id:'j1',preferred_helper_status:'pending'};
+  test('overdue hold cannot be accepted even with stale pending card',async()=>{
+    mockQuery.mockResolvedValueOnce({rows:[offer]}).mockResolvedValueOnce({rows:[]});
+    const res=makeRes();
+    await ctrl.helperAccept({user:{id:'old'},params:{id:'n1'},body:{jobId:'j1'}},res);
+    expect(res.status).toHaveBeenCalledWith(409);
+    expect(mockQuery.mock.calls[1][0]).toContain('hold_expires_at > clock_timestamp()');
+    expect(mockQuery.mock.calls).toHaveLength(2);
+  });
+  test('expiry releases accepted offer hold without misreporting as unanswered',async()=>{
+    mockQuery.mockResolvedValueOnce({rows:[{...offer,preferred_helper_status:'accepted'}]}).mockResolvedValueOnce({rowCount:1,rows:[]});
+    const expired=await scheduler.expirePreferredHold({pn_id:'n1',job_id:'j1',held_for_helper_id:'old'});
+    expect(expired).toBeNull();
+    expect(mockQuery.mock.calls[1][0]).toContain('hold_expires_at<=clock_timestamp()');
+    expect(mockQuery.mock.calls).toHaveLength(2);
+  });
+  test('only winning expiry transition emits unanswered result; duplicate sweep is no-op',async()=>{
+    mockQuery.mockResolvedValueOnce({rows:[offer]}).mockResolvedValueOnce({rowCount:1}).mockResolvedValueOnce({rows:[{...offer,preferred_helper_status:'expired'}]});
+    expect(await scheduler.expirePreferredHold({pn_id:'n1',job_id:'j1',held_for_helper_id:'old'})).toMatchObject({preferred_helper_status:'expired'});
+    mockQuery.mockClear();
+    mockQuery.mockResolvedValueOnce({rows:[{...offer,preferred_helper_status:'expired'}]}).mockResolvedValueOnce({rowCount:0});
+    expect(await scheduler.expirePreferredHold({pn_id:'n1',job_id:'j1',held_for_helper_id:'old'})).toBeNull();
+    expect(mockQuery).toHaveBeenCalledTimes(2);
   });
 });

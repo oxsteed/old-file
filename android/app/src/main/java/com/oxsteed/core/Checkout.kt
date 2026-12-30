@@ -175,6 +175,23 @@ object Cart {
             lines.map { if (it.key == key) it.copy(quantity = minOf(99, quantity)) else it }
         }
 
+    // The acknowledged purchase removes exactly its submitted quantities;
+    // cart edits made after the original request are not cleared wholesale.
+    fun afterPurchase(lines: List<CartLine>, attempt: PendingAttempt): List<CartLine> {
+        val payload = JSONObject(attempt.payloadJson)
+        val bought = payload.optJSONArray("items") ?: throw IllegalStateException("Missing purchased items")
+        var remaining = lines
+        for (i in 0 until bought.length()) {
+            val item = bought.getJSONObject(i)
+            val modifiers = item.optJSONArray("modifierIds") ?: JSONArray()
+            val key = item.optString("menuItemId") + "|" +
+                (0 until modifiers.length()).map { modifiers.optString(it) }.sorted().joinToString(",")
+            val line = remaining.firstOrNull { it.key == key } ?: continue
+            remaining = setQuantity(remaining, key, line.quantity - item.getInt("quantity"))
+        }
+        return remaining
+    }
+
     /** Modifier picks satisfy every group minimum and maximum. */
     fun modifiersValid(item: MenuItem, selectedIds: Set<String>): Boolean =
         item.modifierGroups.all { group ->
@@ -542,29 +559,44 @@ object AttemptQueue {
 
 /**
  * Encrypted, owner-scoped store for pending attempts and cart drafts.
- * Cleared on sign-out so the next person on the phone never sees or
- * replays another account's money attempts.
+ * Owner-scoped records survive sign-out for same-account reconciliation.
+ * Ambiguous legacy zero-key records are left isolated, never auto-replayed.
  */
 class CheckoutStore(context: Context) {
     private val store = SecureStore(context, PREFS, ALIAS)
 
-    fun loadAttempts(userId: Long): List<PendingAttempt> =
+    fun loadAttempts(userId: String): List<PendingAttempt> =
         AttemptQueue.deserialize(store.get("attempts_$userId"))
 
-    fun saveAttempts(userId: Long, queue: List<PendingAttempt>) {
-        if (queue.isEmpty()) store.remove("attempts_$userId")
-        else store.put("attempts_$userId", AttemptQueue.serialize(queue))
+    fun saveAttempts(userId: String, queue: List<PendingAttempt>) {
+        store.putBatch(mapOf("attempts_$userId" to queue.takeIf { it.isNotEmpty() }?.let(AttemptQueue::serialize)))
     }
 
-    fun loadCart(userId: Long, restaurantId: String): List<CartLine> =
+    fun loadCart(userId: String, restaurantId: String): List<CartLine> =
         Cart.fromJson(store.get("cart_${userId}_$restaurantId"))
 
-    fun saveCart(userId: Long, restaurantId: String, lines: List<CartLine>) {
+    fun saveCart(userId: String, restaurantId: String, lines: List<CartLine>) {
         if (lines.isEmpty()) store.remove("cart_${userId}_$restaurantId")
         else store.put("cart_${userId}_$restaurantId", Cart.toJson(lines))
     }
 
-    fun clear(userId: Long) {
+    // Acknowledgement may be reached from the checkout or the history
+    // recovery card. Reconcile only an extant attempt (exactly once).
+    @Synchronized
+    fun resolveFoodAttempt(userId: String, attempt: PendingAttempt, currentCart: List<CartLine>? = null): List<CartLine> {
+        val queue = loadAttempts(userId)
+        val cart = currentCart ?: loadCart(userId, attempt.targetId)
+        if (queue.none { it.clientId == attempt.clientId }) return cart
+        val remaining = Cart.afterPurchase(cart, attempt)
+        val pending = AttemptQueue.remove(queue, attempt.clientId)
+        store.putBatch(mapOf(
+            "attempts_$userId" to pending.takeIf { it.isNotEmpty() }?.let(AttemptQueue::serialize),
+            "cart_${userId}_${attempt.targetId}" to remaining.takeIf { it.isNotEmpty() }?.let(Cart::toJson),
+        ))
+        return remaining
+    }
+
+    fun clear(userId: String) {
         store.remove("attempts_$userId")
         // Cart keys are per-restaurant; the attempt queue is the money
         // record and always clears. Carts clear when their restaurant

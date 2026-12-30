@@ -7,7 +7,7 @@ jest.mock('../services/notificationService', () => ({
 const { sendEmailOrThrow } = require('../utils/email');
 const { processDueReminders } = require('../jobs/businessAppointmentReminders');
 
-beforeEach(() => { resetMocks(); mockSendNotification.mockClear(); sendEmailOrThrow.mockClear(); });
+beforeEach(() => { resetMocks(); mockSendNotification.mockReset().mockResolvedValue({success:true}); sendEmailOrThrow.mockClear(); });
 
 const dueRow = {
   reminder_id: 'rem-1',
@@ -32,12 +32,15 @@ describe('processDueReminders (P2-3-F04)', () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [] }) // supersede sweep
       .mockResolvedValueOnce({ rows: [dueRow] }) // due reminders
-      .mockResolvedValueOnce({ rows: [{ id: 'rem-1' }] }); // atomic claim
+      .mockResolvedValueOnce({ rows: [{ id: 'rem-1', delivery_attempts: 1 }] }); // atomic claim
     const result = await processDueReminders();
     expect(result).toMatchObject({ sent: 1, failed: 0 });
     const notified = mockSendNotification.mock.calls.map(([arg]) => arg.userId).sort();
     expect(notified).toEqual(['cust-1', 'owner-1']);
     expect(mockSendNotification.mock.calls[0][0].type).toBe('appointment_reminder');
+    const destinations = Object.fromEntries(mockSendNotification.mock.calls.map(([arg]) => [arg.userId,arg.action_url]));
+    expect(destinations['cust-1']).toBe('/my-bookings?businessAppointment=appt-1');
+    expect(destinations['owner-1']).toBe('/business/7/workspace/calendar');
     // guest email path not needed when customer_id exists
     expect(sendEmailOrThrow).not.toHaveBeenCalled();
   });
@@ -47,7 +50,7 @@ describe('processDueReminders (P2-3-F04)', () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({ rows: [guestRow] })
-      .mockResolvedValueOnce({ rows: [{ id: 'rem-2' }] });
+      .mockResolvedValueOnce({ rows: [{ id: 'rem-2', delivery_attempts: 1 }] });
     const result = await processDueReminders();
     expect(result.sent).toBe(1);
     expect(sendEmailOrThrow).toHaveBeenCalledTimes(1);
@@ -73,4 +76,23 @@ describe('processDueReminders (P2-3-F04)', () => {
     const dueQuery = mockQuery.mock.calls[1][0];
     expect(dueQuery).toMatch(/NOT IN \('cancelled', 'completed', 'no_show'\)/);
   });
+});
+
+test('BA01 both rejected recipients count as a failed reminder and do not mark sent', async () => {
+  mockSendNotification.mockRejectedValue(new Error('synthetic outage'));
+  mockQuery.mockResolvedValueOnce({rows:[]}).mockResolvedValueOnce({rows:[dueRow]}).mockResolvedValueOnce({rows:[{id:'rem-1',delivery_attempts:1}]});
+  expect(await processDueReminders()).toEqual({sent:0,failed:1});
+  const final = mockQuery.mock.calls.find(([sql])=>sql.includes('SET customer_delivered'))[1];
+  expect(final).toEqual(['rem-1',1,false,false,false]);
+});
+test('BA01 partial failure saves successful recipient and retries only the outstanding one', async () => {
+  mockSendNotification.mockResolvedValueOnce({success:false}).mockResolvedValueOnce({success:true});
+  mockQuery.mockResolvedValueOnce({rows:[]}).mockResolvedValueOnce({rows:[dueRow]}).mockResolvedValueOnce({rows:[{id:'rem-1',delivery_attempts:1}]});
+  expect(await processDueReminders()).toEqual({sent:0,failed:1});
+  expect(mockQuery.mock.calls.find(([sql])=>sql.includes('SET customer_delivered'))[1]).toEqual(['rem-1',1,false,true,false]);
+  resetMocks(); mockSendNotification.mockClear();
+  mockQuery.mockResolvedValueOnce({rows:[]}).mockResolvedValueOnce({rows:[dueRow]}).mockResolvedValueOnce({rows:[{id:'rem-1',delivery_attempts:2,owner_delivered:true}]});
+  expect(await processDueReminders()).toEqual({sent:1,failed:0});
+  expect(mockSendNotification).toHaveBeenCalledTimes(1);
+  expect(mockSendNotification).toHaveBeenCalledWith(expect.objectContaining({userId:'cust-1'}));
 });

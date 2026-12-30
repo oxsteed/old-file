@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -25,10 +25,12 @@ const EMPTY_CALENDAR_DRAFT = {
   // back on the confirmation step with both intact.
   selectedSlot: null,
   agreementAccepted: false,
+  confirmation: null,
+  clientRequestId: null,
 };
 
-function bookingDraftKey(helperId, businessId) {
-  return `oxs:booking-draft:${businessId ? `biz-${businessId}` : `helper-${helperId || 'none'}`}`;
+function bookingDraftKey(helperId, businessId, userId, bookFor = '') {
+  return `oxs:booking-draft:v2:${JSON.stringify([userId || 'guest', bookFor || 'self', helperId || null, businessId || null])}`;
 }
 
 // Wave 4, item 64: a household template hands its prefill to the booking
@@ -53,7 +55,7 @@ function loadBookingDraft(key, serviceHint) {
       fallbackChoice: parsed.fallbackChoice === 'expire' ? 'expire' : 'post',
       selectedDateStr: typeof parsed.selectedDateStr === 'string' ? parsed.selectedDateStr : '',
       selectedSlot: parsed.selectedSlot && typeof parsed.selectedSlot === 'object' ? parsed.selectedSlot : null,
-      agreementAccepted: parsed.agreementAccepted === true,
+      agreementAccepted: false,
     };
   } catch {
     return base;
@@ -79,10 +81,12 @@ function clearBookingDraft(key) {
 // RB1 — One-tap "Book again": seed the calendar-step draft from a past
 // booking so the booking flow opens prefilled with the previous service,
 // provider, location, and description.
-export function prefillBookingDraft(helperId, businessId, draft) {
-  const key = bookingDraftKey(helperId, businessId);
+export function prefillBookingDraft(helperId, businessId, draft, userId) {
+  if (!userId) return;
+  const key = bookingDraftKey(helperId, businessId, userId);
+  if (loadBookingDraft(key, '').clientRequestId) return;
   saveBookingDraft(key, {
-    ...loadBookingDraft(key, ''),
+    ...EMPTY_CALENDAR_DRAFT,
     serviceName: typeof draft?.serviceName === 'string' ? draft.serviceName : '',
     serviceLocation: typeof draft?.serviceLocation === 'string' ? draft.serviceLocation : '',
     description: typeof draft?.description === 'string' ? draft.description : '',
@@ -93,9 +97,36 @@ export function prefillBookingDraft(helperId, businessId, draft) {
  * Direct booking: calendar → confirm → track status.
  * Fallback: Post Job wizard with pre-filled fields from a finished booking.
  */
-export default function BookingFlow({ helperId, helperName, businessId, businessName, onClose, onBookingCreated }) {
-  const { t } = useTranslation();
+export default function BookingFlow(props) {
   const { user } = useAuth();
+  const {helperId, businessId} = props;
+  // Route and identity changes must remount before any effect writes to storage.
+  return <BookingPartyFlow key={bookingDraftKey(helperId, businessId, user?.id)} {...props} user={user} />;
+}
+function BookingPartyFlow(props) {
+  const { user, helperId, businessId } = props;
+  const [templatePrefill] = useState(() => {
+    try {
+      const raw = user?.id && sessionStorage.getItem(`${TEMPLATE_PREFILL_KEY}:${user.id}`);
+      const parsed = raw && JSON.parse(raw);
+      return parsed && typeof parsed === 'object' ? parsed : null;
+    } catch { return null; }
+  });
+  const partyKey = `${bookingDraftKey(helperId, businessId, user?.id)}:party`;
+  const [bookFor, setBookFor] = useState(() => {
+    try { return templatePrefill?.ownerId || (user?.id ? sessionStorage.getItem(partyKey) || '' : ''); } catch { return ''; }
+  });
+  useEffect(() => {
+    try { if (user?.id) sessionStorage.setItem(partyKey, bookFor); } catch { /* storage disabled */ }
+  }, [partyKey, bookFor, user?.id]);
+  useEffect(() => {
+    try { if (user?.id) sessionStorage.removeItem(`${TEMPLATE_PREFILL_KEY}:${user.id}`); } catch { /* storage disabled */ }
+  }, [user?.id]);
+  return <ScopedBookingFlow key={bookingDraftKey(helperId, businessId, user?.id, bookFor)} {...props}
+    bookFor={bookFor} setBookFor={setBookFor} templatePrefill={templatePrefill} />;
+}
+function ScopedBookingFlow({ helperId, helperName, businessId, businessName, onClose, onBookingCreated, user, bookFor, setBookFor, templatePrefill }) {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const serviceHint = searchParams.get('serviceHint') || '';
@@ -103,25 +134,22 @@ export default function BookingFlow({ helperId, helperName, businessId, business
   // Calendar-step draft lifted out of BookingCalendar so going Back (which
   // unmounts it) doesn't drop the typed service details. Also mirrored to
   // sessionStorage so a refresh restores the draft. Scoped per helper/business.
-  const draftKey = bookingDraftKey(helperId, businessId);
-  // Wave 4, item 64: consume a pending household-template prefill once.
-  // It fills the draft's service fields (only where the draft is empty)
-  // and, when the template belongs to a household the viewer holds a book
-  // delegation for, defaults the "book for" picker to that owner (D-599).
-  const [templatePrefill] = useState(() => {
+  const draftKey = bookingDraftKey(helperId, businessId, user?.id, bookFor);
+  const resumeToken = searchParams.get('bookingResume');
+  const [resumeDraft] = useState(() => {
+    if (loadBookingDraft(draftKey, serviceHint).clientRequestId || !user?.id || bookFor || !resumeToken || !/^[a-f0-9-]{36}$/i.test(resumeToken)) return null;
     try {
-      const raw = sessionStorage.getItem(TEMPLATE_PREFILL_KEY);
-      if (!raw) return null;
-      sessionStorage.removeItem(TEMPLATE_PREFILL_KEY);
-      const parsed = JSON.parse(raw);
-      return parsed && typeof parsed === 'object' ? parsed : null;
-    } catch {
-      return null;
-    }
+      const handoff = JSON.parse(sessionStorage.getItem(`oxs:booking-resume:${resumeToken}`) || 'null');
+      if (handoff?.provider !== bookingDraftKey(helperId, businessId, null)) return null;
+      return handoff.draft;
+    } catch { return null; }
   });
+  useEffect(() => {
+    try { if (resumeDraft) sessionStorage.removeItem(`oxs:booking-resume:${resumeToken}`); } catch { /* storage disabled */ }
+  }, [resumeDraft, resumeToken]);
   const [calendarDraft, setCalendarDraft] = useState(() => {
-    const draft = loadBookingDraft(draftKey, serviceHint);
-    if (templatePrefill) {
+    const draft = resumeDraft ? {...EMPTY_CALENDAR_DRAFT, ...resumeDraft, agreementAccepted: false} : loadBookingDraft(draftKey, serviceHint);
+    if (templatePrefill && (templatePrefill.ownerId || '') === bookFor) {
       if (!draft.serviceName && templatePrefill.serviceName) draft.serviceName = templatePrefill.serviceName;
       if (!draft.serviceLocation && templatePrefill.serviceLocation) draft.serviceLocation = templatePrefill.serviceLocation;
       if (!draft.description && templatePrefill.description) draft.description = templatePrefill.description;
@@ -130,11 +158,10 @@ export default function BookingFlow({ helperId, helperName, businessId, business
   });
   // Wave 4, item 51 (D-599): households the viewer may book for.
   const [heldBookDelegations, setHeldBookDelegations] = useState([]);
-  const [bookFor, setBookFor] = useState('');
   // G2R-B1 (D-2007): when the selected household set a spending
   // limit, the delegate declares an estimate and, after the owner
   // approves, retries with that recorded approval.
-  const [spendingEstimate, setSpendingEstimate] = useState('');
+  const [spendingEstimate, setSpendingEstimate] = useState(() => calendarDraft.spendingEstimate || '');
   const [spendingApprovals, setSpendingApprovals] = useState([]);
   const bookForDelegation = heldBookDelegations.find((d) => d.ownerId === bookFor) || null;
   const spendingLimit = bookForDelegation && bookForDelegation.spendingThresholdCents != null
@@ -156,58 +183,71 @@ export default function BookingFlow({ helperId, helperName, businessId, business
         const held = (Array.isArray(r.data?.delegations) ? r.data.delegations : [])
           .filter((d) => d.status === 'accepted' && (d.scopes || []).includes('book'));
         setHeldBookDelegations(held);
-        if (templatePrefill?.ownerId && held.some((d) => d.ownerId === templatePrefill.ownerId)) {
-          setBookFor(templatePrefill.ownerId);
-        }
+        if (bookFor && !held.some(d => d.ownerId === bookFor)) setBookFor('');
       })
       .catch(() => {});
     return () => { cancelled = true; };
-  }, [user, templatePrefill]);
+  }, [user, bookFor, setBookFor]);
   // UI gaps item 6: a draft carrying a picked slot restores straight onto
   // the confirmation step, so a guest returning from sign-in does not
   // have to re-pick the slot or re-check the agreement.
-  const [step, setStep] = useState(() => (loadBookingDraft(draftKey, serviceHint).selectedSlot ? 'confirmation' : 'calendar'));
-  const [bookingData, setBookingData] = useState(() => loadBookingDraft(draftKey, serviceHint).selectedSlot || null);
+  const [step, setStep] = useState(() => calendarDraft.selectedSlot ? 'confirmation' : 'calendar');
+  const [bookingData, setBookingData] = useState(() => calendarDraft.selectedSlot || null);
   const [bookingRequest, setBookingRequest] = useState(null);
   const [loading, setLoading] = useState(false);
+  const submitting = useRef(false);
   const [error, setError] = useState(null);
 
   const updateCalendarDraft = useCallback(
     (patch) => setCalendarDraft((prev) => ({ ...prev, ...patch })),
     []
   );
+  const updateReview = useCallback((review) => setCalendarDraft(prev => ({...prev, confirmation: review})), []);
   useEffect(() => {
-    saveBookingDraft(draftKey, calendarDraft);
-  }, [draftKey, calendarDraft]);
+    if (step !== 'status') saveBookingDraft(draftKey, calendarDraft);
+  }, [draftKey, calendarDraft, step]);
 
   const isLoggedIn = !!user;
 
   const handleSelectSlot = (data) => {
     setBookingData(data);
-    setCalendarDraft((prev) => ({ ...prev, selectedSlot: data, agreementAccepted: false }));
+    setCalendarDraft((prev) => ({ ...prev, selectedSlot: data, agreementAccepted: false, confirmation: null }));
     setStep('confirmation');
     setError(null);
   };
 
   const handleConfirmBooking = async (formData) => {
     if (!isLoggedIn) {
-      // UI gaps item 6: save the picked slot and the (already accepted)
-      // agreement synchronously before navigating away. Relying on the
-      // setState-plus-effect save would lose them when the flow unmounts.
-      saveBookingDraft(draftKey, { ...calendarDraft, selectedSlot: bookingData, agreementAccepted: true });
-      // Preserve whichever flow the customer started in (helper or business)
-      const returnPath = businessId
-        ? `/book/business/${businessId}${businessName ? `?businessName=${encodeURIComponent(businessName)}` : ''}`
-        : `/book/${helperId}${helperName ? `?helperName=${encodeURIComponent(helperName)}` : ''}`;
-      navigate('/login', { state: { from: returnPath } });
+      // Explicit sign-in handoff: carry the selected slot once, not consent or contacts.
+      const token = crypto.randomUUID();
+      try {
+        sessionStorage.setItem(`oxs:booking-resume:${token}`, JSON.stringify({
+          provider: draftKey, draft: {...calendarDraft, selectedSlot: bookingData, agreementAccepted: false, confirmation: null, clientRequestId: null},
+        }));
+      } catch { /* storage unavailable: start a new draft after sign-in */ }
+      const returnPath = businessId ? `/book/business/${businessId}` : `/book/${helperId}`;
+      const params = new URLSearchParams({ bookingResume: token });
+      if (businessName) params.set('businessName', businessName);
+      if (helperName) params.set('helperName', helperName);
+      navigate('/login', { state: { from: `${returnPath}?${params}` } });
       return;
     }
 
+    if (submitting.current || (bookFor && !bookForDelegation)) return;
+    submitting.current = true;
     setLoading(true);
     setError(null);
 
     try {
+      // Persist before the network request: a lost response must replay the
+      // same intent/key even after remount. A changed intent conflicts server-side.
+      const clientRequestId = calendarDraft.clientRequestId || crypto.randomUUID();
+      const confirmation = { ...formData };
+      const nextDraft = { ...calendarDraft, clientRequestId, confirmation, spendingEstimate, agreementAccepted: false };
+      saveBookingDraft(draftKey, nextDraft);
+      setCalendarDraft(nextDraft);
       const bookingRow = await createBookingRequest({
+        clientRequestId,
         helperId: helperId || undefined,
         businessId: businessId || undefined,
         serviceName: formData.serviceName,
@@ -252,6 +292,11 @@ export default function BookingFlow({ helperId, helperName, businessId, business
       setCalendarDraft({ ...EMPTY_CALENDAR_DRAFT, serviceName: serviceHint || '' });
       onBookingCreated?.(bookingRow);
     } catch (err) {
+      // Validation or a required owner approval is known to be rejected
+      // before a new booking exists. Permit intentional correction/retry.
+      if ([400, 422].includes(err?.response?.status) || ['SPENDING_APPROVAL_REQUIRED','SPENDING_ESTIMATE_REQUIRED','SPENDING_CURRENCY_MISMATCH','SPENDING_APPROVAL_INVALID'].includes(err?.response?.data?.code)) {
+        setCalendarDraft(prev => ({...prev, clientRequestId: null}));
+      }
       const msg = err?.response?.data?.code === 'SPENDING_APPROVAL_REQUIRED'
         ? t('booking.spendingApprovalPending')
         : err?.response?.data?.fields &&
@@ -262,6 +307,7 @@ export default function BookingFlow({ helperId, helperName, businessId, business
             'Failed to create booking request';
       setError(msg);
     } finally {
+      submitting.current = false;
       setLoading(false);
     }
   };
@@ -275,14 +321,16 @@ export default function BookingFlow({ helperId, helperName, businessId, business
     if (terminal.includes(bookingRequest.status)) return;
 
     const id = bookingRequest.id;
+    let alive = true, generation = 0;
     const tick = async () => {
       // Cost audit 2026-11-13 P5: the 8s confirm-step poll used to run
       // with the tab hidden. It now skips hidden tabs and refreshes once
       // on return to visible. The terminal-state stop below is unchanged.
       if (document.visibilityState === 'hidden') return;
+      const current = ++generation;
       try {
         const { data } = await api.get(`/bookings/${id}`);
-        if (data?.success && data.data) {
+        if (alive && current === generation && data?.success && data.data) {
           setBookingRequest(data.data);
         }
       } catch {
@@ -293,7 +341,7 @@ export default function BookingFlow({ helperId, helperName, businessId, business
     const iv = setInterval(tick, 8000);
     const onVisible = () => { if (document.visibilityState === 'visible') void tick(); };
     document.addEventListener('visibilitychange', onVisible);
-    return () => { clearInterval(iv); document.removeEventListener('visibilitychange', onVisible); };
+    return () => { alive = false; clearInterval(iv); document.removeEventListener('visibilitychange', onVisible); };
   }, [step, bookingRequest?.id, bookingRequest?.status]);
 
   // Going back deliberately abandons the picked slot, so a later return
@@ -301,7 +349,7 @@ export default function BookingFlow({ helperId, helperName, businessId, business
   const backToCalendar = () => {
     setStep('calendar');
     setBookingData(null);
-    setCalendarDraft((prev) => ({ ...prev, selectedSlot: null, agreementAccepted: false }));
+    setCalendarDraft((prev) => ({ ...prev, selectedSlot: null, agreementAccepted: false, confirmation: null }));
   };
 
   const handleGoBack = () => {
@@ -398,7 +446,7 @@ export default function BookingFlow({ helperId, helperName, businessId, business
         {heldBookDelegations.length > 0 && step !== 'status' && (
           <label className="booking-bookfor-label">
             <span>{t('booking.bookForLabel')}</span>
-            <select value={bookFor} onChange={(e) => setBookFor(e.target.value)}>
+            <select value={bookFor} disabled={loading} onChange={(e) => setBookFor(e.target.value)}>
               <option value="">{t('booking.bookForMyself')}</option>
               {heldBookDelegations.map((d) => (
                 <option key={d.id} value={d.ownerId}>{d.ownerName || d.ownerId}</option>
@@ -419,7 +467,7 @@ export default function BookingFlow({ helperId, helperName, businessId, business
               min="0"
               step={currencyExponent(spendingLimit.spendingThresholdCurrency || 'USD') === 0 ? '1' : '0.01'}
               value={spendingEstimate}
-              onChange={(e) => setSpendingEstimate(e.target.value)}
+              onChange={(e) => { setSpendingEstimate(e.target.value); setCalendarDraft(prev => ({...prev, spendingEstimate: e.target.value})); }}
             />
           </label>
         )}
@@ -443,11 +491,13 @@ export default function BookingFlow({ helperId, helperName, businessId, business
             helperName={helperName}
             onConfirm={handleConfirmBooking}
             onBack={backToCalendar}
-            loading={loading}
-            initialRecipientName={templatePrefill?.recipientName || ''}
-            initialRecipientPhone={templatePrefill?.recipientPhone || ''}
-            initialAgreed={calendarDraft.agreementAccepted}
-            onAgreementChange={(agreed) => setCalendarDraft((prev) => ({ ...prev, agreementAccepted: agreed }))}
+            loading={loading || Boolean(bookFor && !bookForDelegation)}
+            initialRecipientName={(templatePrefill?.ownerId || '') === bookFor ? templatePrefill?.recipientName || '' : ''}
+            initialRecipientPhone={(templatePrefill?.ownerId || '') === bookFor ? templatePrefill?.recipientPhone || '' : ''}
+            initialConfirmation={calendarDraft.confirmation}
+            responsibilityRevision={spendingEstimate}
+            onReviewChange={updateReview}
+            initialAgreed={false}
           />
         )}
         {/* Group 3 (item 116): what the recipient and site contact will

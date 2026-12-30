@@ -160,7 +160,7 @@ export default function RescheduleModal({ appointment, isCustomer, onClose, onRe
               value={proposedStart}
               onChange={e => setProposedStart(e.target.value)}
               required
-              min={new Date().toISOString().slice(0, 16)}
+              min={toLocalInputValue(new Date())}
             />
           </div>
 
@@ -172,7 +172,7 @@ export default function RescheduleModal({ appointment, isCustomer, onClose, onRe
               value={proposedEnd}
               onChange={e => setProposedEnd(e.target.value)}
               required
-              min={proposedStart || new Date().toISOString().slice(0, 16)}
+              min={proposedStart || toLocalInputValue(new Date())}
             />
           </div>
 

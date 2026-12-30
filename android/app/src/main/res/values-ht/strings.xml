@@ -443,4 +443,6 @@
     <string name="le_confirm_amount">Konfime %1$s</string>
     <string name="update_required">Gen yon mizajou obligatwa ki disponib. Tanpri mete OxSteed ajou pou w kontinye.</string>
     <string name="update_now">Mete ajou kounye a</string>
+    <string name="load_more">Chaje plis</string>
+    <string name="loading">Ap chaje…</string>
 </resources>

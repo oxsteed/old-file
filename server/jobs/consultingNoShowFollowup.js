@@ -10,16 +10,17 @@ const logger = require('../utils/logger');
  * and send follow-up emails to customers and notification to admins.
  * Only sends follow-ups once per no-show via tracking table.
  */
-const startConsultingNoShowFollowup = () => {
-  cron.schedule('0 * * * *', async () => {
+async function processConsultingNoShowFollowup() {
     try {
       // Find no-show sessions that haven't been followed up yet
       const { rows: noShowSessions } = await db.query(
         `SELECT
           css.id,
           css.session_id,
-          css.scheduled_date,
+          css.scheduled_date::text AS scheduled_date,
           css.scheduled_time,
+          css.timezone,
+          ((css.scheduled_date + css.scheduled_time) AT TIME ZONE COALESCE((SELECT name FROM pg_timezone_names WHERE name = css.timezone LIMIT 1), 'America/New_York')) AS starts_at,
           css.duration_minutes,
           cs.email,
           cs.first_name,
@@ -44,11 +45,14 @@ const startConsultingNoShowFollowup = () => {
 
       for (const session of noShowSessions) {
         try {
-          const sessionDateTime = new Date(`${session.scheduled_date}T${session.scheduled_time}`);
+          const sessionDateTime = new Date(session.starts_at);
+          if (!Number.isFinite(sessionDateTime.getTime())) throw new Error('Invalid session start');
+          const { DEFAULT_TIMEZONE, isValidIanaZone } = require('../utils/consultingTimezone');
+          const zone = isValidIanaZone(session.timezone) ? session.timezone : DEFAULT_TIMEZONE;
 
           // Send no-show follow-up email to customer.
           // P3-3-F19: branded template + text part instead of raw inline HTML.
-          const noShowWhen = `${sessionDateTime.toLocaleDateString('en-US')} at ${sessionDateTime.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}`;
+          const noShowWhen = `${sessionDateTime.toLocaleDateString('en-US', { timeZone: zone })} at ${sessionDateTime.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', timeZone: zone, timeZoneName: 'short' })}`;
           const noShowCustomer = renderOxSteedEmail({
             language: 'en',
             eyebrow: 'OXSTEED CONSULTING',
@@ -78,14 +82,14 @@ const startConsultingNoShowFollowup = () => {
               eyebrow: 'OXSTEED CONSULTING',
               title: 'No-show alert',
               intro: 'A customer did not show up for their consulting session.',
-              bodyText: `Customer: ${session.first_name || ''} (${session.email || ''})\nScheduled date and time: ${sessionDateTime.toLocaleString('en-US')}\nAssigned consultant: ${session.consultant_first_name} ${session.consultant_last_name || ''}\n\nA follow-up email has been sent to the customer offering to reschedule.\n\nPlease follow up with the consultant and customer as needed.`,
-              bodyHtml: `<p>A customer did not show up for their consulting session:</p><ul><li><strong>Customer:</strong> ${escapeHtml(session.first_name || '')} (${escapeHtml(session.email || '')})</li><li><strong>Scheduled date and time:</strong> ${escapeHtml(sessionDateTime.toLocaleString('en-US'))}</li><li><strong>Assigned consultant:</strong> ${escapeHtml(session.consultant_first_name)} ${escapeHtml(session.consultant_last_name || '')}</li></ul><p>A follow-up email has been sent to the customer offering to reschedule.</p><p>Please follow up with the consultant and customer as needed.</p>`,
+              bodyText: `Customer: ${session.first_name || ''} (${session.email || ''})\nScheduled date and time: ${sessionDateTime.toLocaleString('en-US', { timeZone: zone, timeZoneName: 'short' })}\nAssigned consultant: ${session.consultant_first_name} ${session.consultant_last_name || ''}\n\nA follow-up email has been sent to the customer offering to reschedule.\n\nPlease follow up with the consultant and customer as needed.`,
+              bodyHtml: `<p>A customer did not show up for their consulting session:</p><ul><li><strong>Customer:</strong> ${escapeHtml(session.first_name || '')} (${escapeHtml(session.email || '')})</li><li><strong>Scheduled date and time:</strong> ${escapeHtml(sessionDateTime.toLocaleString('en-US', { timeZone: zone, timeZoneName: 'short' }))}</li><li><strong>Assigned consultant:</strong> ${escapeHtml(session.consultant_first_name)} ${escapeHtml(session.consultant_last_name || '')}</li></ul><p>A follow-up email has been sent to the customer offering to reschedule.</p><p>Please follow up with the consultant and customer as needed.</p>`,
               footerText: 'OxSteed Consulting operations alert.',
             });
             await sendEmailOrThrow({
               to: process.env.ADMIN_EMAIL || 'admin@oxsteed.com',
               idempotencyKey: `consulting-no-show-admin:${session.id}`,
-              subject: `No-Show Alert: Consulting Session on ${sessionDateTime.toLocaleDateString('en-US')}`,
+              subject: `No-Show Alert: Consulting Session on ${sessionDateTime.toLocaleDateString('en-US', { timeZone: zone })}`,
               text: noShowAdmin.text,
               html: noShowAdmin.html,
             });
@@ -118,7 +122,7 @@ const startConsultingNoShowFollowup = () => {
     } catch (err) {
       logger.error('Consulting no-show follow-up job failed', { error: err.message });
     }
-  }, { timezone: 'America/New_York' });
-};
+}
+const startConsultingNoShowFollowup = () => cron.schedule('0 * * * *', processConsultingNoShowFollowup, {timezone: 'America/New_York'});
 
-module.exports = { startConsultingNoShowFollowup };
+module.exports = { startConsultingNoShowFollowup, processConsultingNoShowFollowup };

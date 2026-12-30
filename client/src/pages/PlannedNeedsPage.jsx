@@ -488,9 +488,9 @@ export default function PlannedNeedsPage() {
         recurrence_interval_days: form.recurrence_interval_days
           ? parseInt(form.recurrence_interval_days, 10)
           : undefined,
-        preferred_helper_id: form.preferred_helper_id || undefined,
-        vehicle_id: form.vehicle_id ? parseInt(form.vehicle_id, 10) : undefined,
-        home_id: form.home_id ? parseInt(form.home_id, 10) : undefined,
+        preferred_helper_id: form.preferred_helper_id || null,
+        vehicle_id: form.vehicle_id || null,
+        home_id: form.home_id || null,
       };
       if (modal === 'add') await api.post('/planned-needs', payload);
       else await api.put(`/planned-needs/${selected.id}`, payload);
@@ -1643,7 +1643,7 @@ function NeedCard({ need, currency = 'USD', onEdit, onCancel, onComplete, onUpda
 
   const PREF_HELPER_LABELS = {
     pending: t('plannedNeeds.prefStatusPending'),
-    accepted: t('plannedNeeds.prefStatusAccepted'),
+    accepted: t('preferredHelper.customerAvailabilityConfirmed'),
     declined: t('plannedNeeds.prefStatusDeclined'),
     expired: t('plannedNeeds.prefStatusExpired'),
   };

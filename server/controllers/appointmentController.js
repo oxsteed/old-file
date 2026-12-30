@@ -648,27 +648,18 @@ exports.confirmAppointment = async (req, res) => {
       return upd.rows[0];
     }, 'appointment_confirm');
 
-    // Best-effort customer / guest email + websocket
-    (contactRead.encrypted && updated.source === 'ai_chat' ? Promise.resolve({ rows: [] }) : currentAppointmentEmailQuery(updated.customer_id))
-      .then(r => {
-        const customer = contactRead.hydrate(r.rows[0], ['email']);
-        const recipientEmail = updated.source === 'ai_chat' ? updated.guest_email : customer?.email;
-        if (!recipientEmail) return;
-        const html = renderAppointmentEmail('appointment_confirmed', {
-          recipientName: updated.source === 'ai_chat'
-            ? (updated.guest_name || 'there')
-            : displayName(customer),
+    // Registered customers use the durable calendar event exclusively.
+    // Guests have no calendar account; keep their direct email.
+    if (updated.source === 'ai_chat' && updated.guest_email) {
+      emailService.send({
+        to: updated.guest_email,
+        subject: tNotif('appointment_confirmed', 'en').title,
+        html: renderAppointmentEmail('appointment_confirmed', {
+          recipientName: updated.guest_name || 'there',
           when: new Date(updated.scheduled_start_time),
-        }, updated.source === 'ai_chat' ? 'en' : (customer?.preferred_language || 'en'));
-        const confirmLang = updated.source === 'ai_chat' ? 'en' : (customer?.preferred_language || 'en');
-        const confirmTitle = tNotif('appointment_confirmed', confirmLang).title;
-        return emailService.send({
-          to: recipientEmail,
-          subject: confirmTitle,
-          html,
-        });
-      })
-      .catch(err => logger.warn('Confirmation email failed', { error: err?.message }));
+        }, 'en'),
+      }).catch(err => logger.warn('Confirmation email failed', { error: err?.message }));
+    }
 
     try {
       broadcastToUser(updated.customer_id, 'appointment:confirmed', { appointment: updated });
@@ -735,6 +726,11 @@ exports.cancelAppointment = async (req, res) => {
       await client.query(
         `UPDATE calendar_notifications
             SET status = 'cancelled'
+          WHERE appointment_id = $1 AND status IN ('pending', 'failed')`,
+        [id]
+      );
+      await client.query(
+        `UPDATE appointment_reschedule_requests SET status = 'cancelled', responded_at = now()
           WHERE appointment_id = $1 AND status = 'pending'`,
         [id]
       );
@@ -801,52 +797,56 @@ exports.requestReschedule = async (req, res) => {
   if (!pStart || !pEnd) {
     return sendError(res, 400, 'proposed_start and proposed_end are required ISO timestamps', 'VALIDATION_FAILED');
   }
-  if (pEnd <= pStart) {
-    return sendError(res, 400, 'proposed_end must be after proposed_start', 'VALIDATION_FAILED');
+  if (pEnd <= pStart || pStart <= new Date()) {
+    return sendError(res, 400, 'Proposed start must be in the future and end after start', 'VALIDATION_FAILED');
   }
 
   try {
-    // Verify the appointment exists and the caller is involved
-    const apptRes = await pool.query(
-      'SELECT * FROM appointments WHERE id = $1',
-      [id]
-    );
-    if (!apptRes.rows.length) return sendError(res, 404, 'Appointment not found', 'NOT_FOUND');
-    const appt = apptRes.rows[0];
+    const { req_row, otherUserId, role } = await withTransaction(pool, async (client) => {
+      const apptRes = await client.query(
+        'SELECT * FROM appointments WHERE id = $1 FOR UPDATE', [id]
+      );
+      if (!apptRes.rows.length) throw Object.assign(new Error('Appointment not found'), { code: 'NOT_FOUND' });
+      const appt = apptRes.rows[0];
 
-    if (appt.customer_id !== userId && appt.helper_id !== userId) {
-      return sendError(res, 403, 'Not authorized', 'FORBIDDEN');
-    }
-    if (!['confirmed', 'requested'].includes(appt.status)) {
-      return sendError(res, 409, 'Can only reschedule confirmed or requested appointments', 'INVALID_STATE');
-    }
+      if (appt.customer_id !== userId && appt.helper_id !== userId) {
+        throw Object.assign(new Error('Not authorized'), { code: 'FORBIDDEN' });
+      }
+      if (!['confirmed', 'requested'].includes(appt.status)) {
+        throw Object.assign(new Error('Invalid appointment state'), { code: 'INVALID_STATE' });
+      }
+      if (pStart <= new Date()) throw Object.assign(new Error('Proposed start has passed'), { code: 'PAST_START' });
 
-    const role = appt.customer_id === userId ? 'customer' : 'helper';
-    const otherUserId = role === 'customer' ? appt.helper_id : appt.customer_id;
+      const role = appt.customer_id === userId ? 'customer' : 'helper';
+      const otherUserId = role === 'customer' ? appt.helper_id : appt.customer_id;
 
-    // Expire any existing pending reschedule requests
-    await pool.query(
-      `UPDATE appointment_reschedule_requests
-          SET status = 'expired'
-        WHERE appointment_id = $1 AND status = 'pending'`,
-      [id]
-    );
-
-    const { rows: [req_row] } = await pool.query(
-      `INSERT INTO appointment_reschedule_requests
-         (appointment_id, requested_by, requested_by_role, proposed_start, proposed_end, message)
-       VALUES ($1, $2, $3, $4, $5, $6)
-       RETURNING *`,
-      [id, userId, role, pStart, pEnd, message]
-    );
-
-    // Notify the other party
-    await pool.query(
-      `INSERT INTO calendar_notifications
-         (user_id, appointment_id, notification_type, channel, scheduled_send_at, status)
-       VALUES ($1, $2, 'appointment_rescheduled', 'in_app', now(), 'pending')`,
-      [otherUserId, id]
-    );
+      // Serialize replacements with cancellation and responses on the appointment.
+      // The old pending proposal is preserved if either insert fails.
+      await client.query(
+        `UPDATE appointment_reschedule_requests SET status = 'expired'
+          WHERE appointment_id = $1 AND status = 'pending'`, [id]
+      );
+      await client.query(
+        `UPDATE calendar_notifications SET status = 'cancelled'
+          WHERE appointment_id = $1 AND status IN ('pending','failed')
+            AND notification_type = 'reschedule_proposed'`, [id]
+      );
+      const { rows: [req_row] } = await client.query(
+        `INSERT INTO appointment_reschedule_requests
+           (appointment_id, requested_by, requested_by_role, proposed_start, proposed_end, message)
+         VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
+        [id, userId, role, pStart, pEnd, message]
+      );
+      if (!(appt.source === 'ai_chat' && otherUserId === appt.customer_id)) {
+        await client.query(
+          `INSERT INTO calendar_notifications
+             (user_id, appointment_id, notification_type, channel, scheduled_send_at, status)
+           VALUES ($1, $2, 'reschedule_proposed', 'in_app', now(), 'pending')`,
+          [otherUserId, id]
+        );
+      }
+      return { req_row, otherUserId, role };
+    }, 'appointment_reschedule_request');
 
     try {
       broadcastToUser(otherUserId, 'appointment:reschedule_requested', {
@@ -862,6 +862,9 @@ exports.requestReschedule = async (req, res) => {
     logger.info('Reschedule request created', { appointmentId: id, requestId: req_row.id, role });
     return sendSuccess(res, req_row, 201);
   } catch (err) {
+    if (err.code === 'NOT_FOUND') return sendError(res, 404, err.message, err.code);
+    if (err.code === 'FORBIDDEN') return sendError(res, 403, err.message, err.code);
+    if (err.code === 'INVALID_STATE' || err.code === 'PAST_START') return sendError(res, 409, err.message, err.code);
     logger.error('Failed to create reschedule request', { appointmentId: id, error: err.message });
     return sendError(res, 500, 'Failed to request reschedule', 'INTERNAL_ERROR');
   }
@@ -893,9 +896,14 @@ exports.respondToReschedule = async (req, res) => {
         throw Object.assign(new Error('Forbidden'), { code: 'FORBIDDEN' });
       }
 
+      if (!['confirmed', 'requested'].includes(appt.status)) {
+        throw Object.assign(new Error('Invalid appointment state'), { code: 'INVALID_STATE' });
+      }
+
       const reqRes = await client.query(
         `SELECT * FROM appointment_reschedule_requests
           WHERE id = $1 AND appointment_id = $2 AND status = 'pending'
+            AND expires_at > clock_timestamp() AND proposed_start > clock_timestamp()
           FOR UPDATE`,
         [reqId, id]
       );
@@ -914,6 +922,11 @@ exports.respondToReschedule = async (req, res) => {
         [action === 'accept' ? 'accepted' : 'declined', reqId]
       );
 
+      await client.query(
+        `UPDATE calendar_notifications SET status = 'cancelled'
+          WHERE appointment_id = $1 AND status IN ('pending','failed')
+            AND notification_type = 'reschedule_proposed'`, [id]
+      );
       let updatedAppt = appt;
       if (action === 'accept') {
         const upd = await client.query(
@@ -936,7 +949,7 @@ exports.respondToReschedule = async (req, res) => {
           `UPDATE calendar_notifications
               SET status = 'cancelled'
             WHERE appointment_id = $1
-              AND status = 'pending'
+              AND status IN ('pending', 'failed')
               AND notification_type IN ('reminder_24h','reminder_2h','reminder_same_day')`,
           [id]
         );
@@ -955,7 +968,7 @@ exports.respondToReschedule = async (req, res) => {
         for (const [type, uid] of reminders) {
           const offsetMin = REMINDER_OFFSETS_MINUTES[type];
           const sendAt = new Date(apptStart.getTime() + offsetMin * 60_000);
-          if (sendAt > new Date()) {
+          if (sendAt > new Date() && !(updatedAppt.source === 'ai_chat' && uid === updatedAppt.customer_id)) {
             await client.query(
               `INSERT INTO calendar_notifications
                  (user_id, appointment_id, notification_type, channel, scheduled_send_at, status)
@@ -972,7 +985,7 @@ exports.respondToReschedule = async (req, res) => {
         `INSERT INTO calendar_notifications
            (user_id, appointment_id, notification_type, channel, scheduled_send_at, status)
          VALUES ($1, $2, $3, 'in_app', now(), 'pending')`,
-        [notifyUserId, id, action === 'accept' ? 'appointment_confirmed' : 'appointment_cancelled']
+        [notifyUserId, id, action === 'accept' ? 'appointment_rescheduled' : 'reschedule_declined']
       );
 
       return { appointment: updatedAppt, reschedReq, notifyUserId };
@@ -993,6 +1006,7 @@ exports.respondToReschedule = async (req, res) => {
     if (err.code === 'NOT_FOUND')         return sendError(res, 404, 'Appointment not found', 'NOT_FOUND');
     if (err.code === 'FORBIDDEN')         return sendError(res, 403, 'Not authorized', 'FORBIDDEN');
     if (err.code === 'REQUEST_NOT_FOUND') return sendError(res, 404, 'Reschedule request not found or already handled', 'NOT_FOUND');
+    if (err.code === 'INVALID_STATE') return sendError(res, 409, err.message, err.code);
     if (err.code === 'OWN_REQUEST')       return sendError(res, 409, 'Cannot respond to your own reschedule request', 'OWN_REQUEST');
     logger.error('Failed to respond to reschedule', { appointmentId: id, error: err.message });
     return sendError(res, 500, 'Failed to respond to reschedule request', 'INTERNAL_ERROR');
@@ -1014,7 +1028,11 @@ exports.getRescheduleRequests = async (req, res) => {
     }
 
     const { rows } = await pool.query(
-      `SELECT * FROM appointment_reschedule_requests
+      `SELECT id, appointment_id, requested_by, requested_by_role, proposed_start, proposed_end,
+                message, responded_at, expires_at, created_at,
+                CASE WHEN status = 'pending' AND (expires_at <= now() OR proposed_start <= now())
+                     THEN 'expired' ELSE status END AS status
+         FROM appointment_reschedule_requests
         WHERE appointment_id = $1
         ORDER BY created_at DESC
         LIMIT 10`,

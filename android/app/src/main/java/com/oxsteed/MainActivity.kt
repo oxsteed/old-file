@@ -102,7 +102,9 @@ import com.oxsteed.core.checkAppVersion
 import com.oxsteed.ui.WalletScreen
 import com.oxsteed.ui.rememberLoad
 import com.oxsteed.ui.theme.OxSteedTheme
+import androidx.compose.runtime.key
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
     private val deepLinkState = mutableStateOf<String?>(null)
@@ -179,8 +181,10 @@ fun OxSteedApp(session: SessionManager, deepLink: String? = null) {
             }
         }
         SessionState.SignedOut -> AuthScreen(session) { /* state flow drives UI */ }
-        is SessionState.SignedIn -> SignedInShell(session, current.user, deepLink) {
-            scope.launch { session.logout() }
+        is SessionState.SignedIn -> key(current.user.id) {
+            SignedInShell(session, current.user, deepLink) {
+                scope.launch { session.logout() }
+            }
         }
     }
 }
@@ -196,7 +200,7 @@ private fun SignedInShell(
     val nav = rememberNavController()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val api = remember(session) { CustomerApi(session) }
+    val api = remember(session, user.id) { CustomerApi(session.forAccount(user.id)) }
     val checkoutApi = remember(api) { CheckoutApi(api) }
     val earnerApi = remember(api) { EarnerApi(api) }
     val operatorApi = remember(api) { OperatorApi(api) }
@@ -223,7 +227,18 @@ private fun SignedInShell(
     // and its runner/dispatch/portal/station sections exist only after
     // workspaces or stations prove this account operates them. Offline
     // or unproven, nothing of the surface shows.
-    val (operatorState, _) = rememberLoad(onlineForProbe) { operatorApi.access() }
+    val (operatorState, reloadOperator) = rememberLoad(onlineForProbe) { operatorApi.access() }
+    var probeFailures by remember(user.id) { mutableIntStateOf(0) }
+    LaunchedEffect(operatorState, onlineForProbe) {
+        if (!onlineForProbe) return@LaunchedEffect
+        if (operatorState is LoadState.Failed) {
+            probeFailures++
+            delay(minOf(60_000L, 1000L * (1L shl minOf(probeFailures, 6))))
+            reloadOperator()
+        } else if (operatorState is LoadState.Content) {
+            probeFailures = 0
+        }
+    }
     val operatorAccess = (operatorState as? LoadState.Content)?.data
     val hasOperatorSurface = operatorAccess?.hasOperatorSurface == true
     val pendingStore = remember(context) { PendingMessageStore(context.applicationContext) }
@@ -430,6 +445,15 @@ private fun SignedInShell(
                     }
                 }
             }
+            composable("order-detail/{id}") { entry ->
+                val id = entry.arguments?.getString("id").orEmpty()
+                val (state, reload) = rememberLoad(id) { api.foodOrder(id) }
+                when (val order = state) {
+                    LoadState.Loading -> com.oxsteed.ui.SkeletonRows()
+                    is LoadState.Failed -> com.oxsteed.ui.LoadFailed(order.offline, reload)
+                    is LoadState.Content -> OrderDetailScreen(order.data) { nav.popBackStack() }
+                }
+            }
             composable("order-detail") {
                 val order = selectedOrder
                 if (order == null) {
@@ -507,7 +531,7 @@ private fun SignedInShell(
                             // signing out discards them rather than leaking
                             // them to the next person on this phone.
                             pendingStore.clear(user.id)
-                            checkoutStore.clear(user.id)
+                            // Encrypted owner-scoped money attempts remain for reconciliation on next sign-in.
                             localEconomyStore.clear(user.id)
                             // Signed operator queues stay: they are
                             // encrypted, scoped to this user, and hold

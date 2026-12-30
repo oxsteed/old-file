@@ -1066,6 +1066,10 @@ function restaurantListResponse(rows, limit, offset) {
   };
 }
 
+function isPresentCoordinate(value) {
+  return ['number', 'string'].includes(typeof value) && String(value).trim() !== '' && Number.isFinite(Number(value));
+}
+
 function normalizeDeliveryAddress(value) {
   if (!value || typeof value !== 'object') return null;
   const line1 = normalizeString(value.line1 || value.line_1 || value.street, 255);
@@ -1078,8 +1082,8 @@ function normalizeDeliveryAddress(value) {
     zip: normalizeString(value.postalCode || value.postal_code || value.zip, 40),
     country: normalizeCountry(value.country),
     instructions: normalizeString(value.instructions || value.notes, 500),
-    lat: Number.isFinite(Number(value.lat ?? value.latitude)) ? Number(value.lat ?? value.latitude) : null,
-    lng: Number.isFinite(Number(value.lng ?? value.longitude)) ? Number(value.lng ?? value.longitude) : null,
+    lat: isPresentCoordinate(value.lat ?? value.latitude) ? Number(value.lat ?? value.latitude) : null,
+    lng: isPresentCoordinate(value.lng ?? value.longitude) ? Number(value.lng ?? value.longitude) : null,
   };
 }
 
@@ -2964,7 +2968,7 @@ async function respondRestaurantProfile(req, res, next, adminPreview) {
     const { rows: restaurants } = await pool.query(
       `SELECT fr.*, ${storeMenu.locationSql('$2')}, ${onlineChannelPausesSql('fr')},
               (SELECT COALESCE(jsonb_agg(jsonb_build_object('id', ls.id, 'name', ls.name,
-                'address_city', ls.address_city, 'status', ls.status) ORDER BY ls.is_primary DESC, ls.id), '[]'::jsonb)
+                'address_city', ls.address_city, 'status', ls.status, 'timezone', ls.timezone) ORDER BY ls.is_primary DESC, ls.id), '[]'::jsonb)
                 FROM restaurant_locations ls WHERE ls.restaurant_id=fr.id) AS public_locations,
               -- Single Connect source of truth: restaurant_connect_accounts
               -- (P0 fix). The public profile's card-payments signal must match
@@ -3560,7 +3564,7 @@ exports.quoteOrder = async (req, res, next) => {
       const deliveryRadiusMeters = resolveDeliveryRadiusMeters(restaurant);
       if (deliveryRadiusMeters) {
         if (![restaurant.latitude, restaurant.longitude, deliveryAddress.lat, deliveryAddress.lng]
-          .every((coordinate) => Number.isFinite(Number(coordinate)))) {
+          .every(isPresentCoordinate)) {
           throw new AppError('Delivery coordinates are required to verify the delivery area', 400, 'delivery_coordinates_required');
         }
         const deliveryDistanceMeters = distanceMeters(
@@ -4410,7 +4414,7 @@ exports.createOrder = async (req, res, next) => {
         const deliveryRadiusMeters = resolveDeliveryRadiusMeters(restaurant);
         if (deliveryRadiusMeters) {
           if (![restaurant.latitude, restaurant.longitude, deliveryAddress.lat, deliveryAddress.lng]
-            .every((coordinate) => Number.isFinite(Number(coordinate)))) {
+            .every(isPresentCoordinate)) {
             throw new AppError('Delivery coordinates are required to verify the delivery area', 400, 'delivery_coordinates_required');
           }
           const deliveryDistanceMeters = distanceMeters(
@@ -9205,7 +9209,7 @@ exports.listMyOrders = async (req, res, next) => {
          LEFT JOIN food_order_items foi ON foi.order_id = fo.id
         WHERE fo.customer_id = $1${statusFilter}
         GROUP BY fo.id, fr.display_name, fr.logo_url
-        ORDER BY fo.created_at DESC
+        ORDER BY fo.created_at DESC, fo.id DESC
         LIMIT $2 OFFSET $3`,
       [req.user.id, limit, offset]
     );

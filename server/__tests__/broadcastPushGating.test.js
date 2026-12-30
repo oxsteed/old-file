@@ -103,6 +103,7 @@ describe('item 13: broadcast push gating and dedupe', () => {
     await svc.deliverOne(db, delivery('push'), { webPush, mobilePush });
     expect(webPush.sendToUser).not.toHaveBeenCalled();
     expect(mobilePush.sendToUser).toHaveBeenCalledTimes(1);
+    expect(mobilePush.sendToUser.mock.calls[0][1]).toEqual(expect.objectContaining({ action_url: '/activity?filter=notifications' }));
     const completeCall = db.query.mock.calls.find(([sql]) => sql.includes('UPDATE business_broadcast_deliveries SET'));
     expect(completeCall[1]).toContain('sent');
   });

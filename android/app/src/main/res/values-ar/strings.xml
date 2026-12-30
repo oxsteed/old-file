@@ -443,4 +443,6 @@
     <string name="le_confirm_amount">تأكيد %1$s</string>
     <string name="update_required">يتوفر تحديث إلزامي. يرجى تحديث OxSteed للمتابعة.</string>
     <string name="update_now">حدّث الآن</string>
+    <string name="load_more">تحميل المزيد</string>
+    <string name="loading">جارٍ التحميل…</string>
 </resources>

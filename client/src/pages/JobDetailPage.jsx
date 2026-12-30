@@ -23,6 +23,8 @@ import DirectPaymentRecordModal from '../components/DirectPaymentRecordModal';
 import JobAutoExpiryWarning from '../components/JobAutoExpiryWarning';
 import { useTranslation } from 'react-i18next';
 import { analytics } from '../utils/analytics';
+import { bidPrice, bidPriceLabel } from '../utils/bidMoney.mjs';
+import { normalizeCurrency, currencyExponent } from '../shared/money.js';
 import { detectLocale, formatDate, formatDateTime, formatMoney } from '../lib/format';
 import { LAUNCH_VISIBILITY } from '../utils/launchScope';
 
@@ -54,11 +56,9 @@ import SectionLoadError from '../components/SectionLoadError';
 function formatBudget(job, t) {
   if (!job) return '-';
   if (job.budget_type === 'open' || (!job.budget_min && !job.budget_max)) return t('jobDetail.openToBids');
-  const moneyOptions = {
-    currency: job.currency || 'USD',
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  };
+  const currency = normalizeCurrency(job.currency_code || job.settlement_currency);
+  if (!currency) return '—';
+  const moneyOptions = { currency, minimumFractionDigits: 0, maximumFractionDigits: currencyExponent(currency) };
   if (job.budget_type === 'hourly') {
     return t('jobDetail.hourlyRate', { amount: formatMoney(job.budget_min ?? job.budget_max, moneyOptions) });
   }
@@ -209,7 +209,7 @@ function JobRefundRequestSection({ job, fieldId }) {
       <>
         <label htmlFor={`${fieldId}-refund-amount`}>{t('jobDetail.refundAmountLabel')}</label>
         <div className="jdp-input-prefix">
-          <span>{job.currency || 'USD'}</span>
+          <span>{job.currency_code || job.settlement_currency || '—'}</span>
           <input id={`${fieldId}-refund-amount`} type="number" min="0" step="0.01" inputMode="decimal"
             placeholder={t('jobDetail.refundAmountPlaceholder')} value={amount} onChange={(e) => setAmount(e.target.value)} />
         </div>
@@ -411,13 +411,15 @@ function JobDetailContent() {
 
   async function handleBidSubmit(e) {
     e.preventDefault();
-    if (!jobDetailView({ job, user, bids, bidsStatus, canApplyToJobs, hasHelperAccess }).canSubmitBid) return;
+    const bidCurrency = normalizeCurrency(job?.settlement_currency || job?.currency_code);
+    if (!bidCurrency || !jobDetailView({ job, user, bids, bidsStatus, canApplyToJobs, hasHelperAccess }).canSubmitBid) return;
     setBidLoading(true);
     setBidError(null);
     try {
       await createBid({
         job_id: id,
         amount: parseFloat(bidForm.amount),
+        currency_code: bidCurrency,
         message: bidForm.message,
         estimated_hours: parseInt(bidForm.eta_hours, 10),
         // The job terms this bid is priced against; the server refuses a bid
@@ -460,6 +462,7 @@ function JobDetailContent() {
 
   // Opens the BidAcceptanceModal (payment method selection step) before calling assignHelper.
   async function handleAcceptClick(bid) {
+    if (!bidPrice(bid)) return;
     setLoadingPolicies(true);
     try {
       // Fetch helper's cancellation policies (path must NOT include /api/ prefix)
@@ -767,6 +770,7 @@ function JobDetailContent() {
   const { isOwner, isHelper, isAssignedHelper, visibleBids, totalBids, action } = view;
   const partialBids = isOwner && bidsStatus === 'success' && totalBids > visibleBids.length;
   const acceptedBid = visibleBids.find(bid => bid.status === 'accepted');
+  const acceptedPrice = bidPrice(acceptedBid);
   // G1-A4: chronological status timeline from the timestamps the job
   // payload already carries plus the earliest visible bid. Events that
   // have not happened yet are omitted, never fabricated.
@@ -822,7 +826,7 @@ function JobDetailContent() {
     else if (action === 'signIn') navigate(`/login?next=${encodeURIComponent(`/jobs/${id}`)}`);
     else if (action === 'start') handleStart();
     else if (action === 'complete') handleComplete();
-    else if (action === 'payment') setPaymentRecordOpen(true);
+    else if (action === 'payment' && acceptedPrice) setPaymentRecordOpen(true);
     else if (action === 'retry') loadBids();
     else if (action === 'repost') navigate(`/post-job?flow=quick&repost=${encodeURIComponent(id)}`);
   }
@@ -881,7 +885,7 @@ function JobDetailContent() {
                           </div>
                         </div>
                         <div className="jdp-bid-right">
-                          <div className="jdp-bid-amount">{formatMoney(bid.amount, { currency: job.currency || 'USD', minimumFractionDigits: 0, maximumFractionDigits: 0 })}</div>
+                          <div className="jdp-bid-amount">{bidPriceLabel(bid, detectLocale(), t('myBids.noAmount'))}</div>
                           <div className="jdp-bid-eta">⏱ {t('jobDetail.hoursEstimated', { hours: bid.eta_hours ?? bid.estimated_hours })}</div>
                           <span className={`jdp-bid-status ${bid.status}`}>{t(`jobDetail.bidStatus.${bid.status}`, { defaultValue: bid.status })}</span>
                           {bid.status === 'pending' && bid.needs_reconfirm && <span className="jdp-bid-status pending">{t('jobEdit.awaitingReconfirm')}</span>}
@@ -912,7 +916,7 @@ function JobDetailContent() {
                           <button
                             className="jdp-btn-accept"
                             onClick={() => handleAcceptClick(bid)}
-                            disabled={actionLoading || loading || loadingPolicies || Boolean(bid.needs_reconfirm)}
+                            disabled={actionLoading || loading || loadingPolicies || !bidPrice(bid) || Boolean(bid.needs_reconfirm)}
                             title={bid.needs_reconfirm ? t('jobEdit.acceptNeedsReconfirm') : undefined} data-track="ui.573dfef74b.3"
                           >
                             {t('jobDetail.acceptBid')}
@@ -943,7 +947,7 @@ function JobDetailContent() {
           </dl><p className="jdp-description">{job.description}</p>
           {Number(job.revision) > 1 && <p className="jdp-count">{t('jobEdit.updatedNotice', { revision: job.revision })}</p>}
         </div>
-        <div className="jdp-budget"><h2>{t('jobDetail.budgetLabel')}</h2><p className="jdp-budget-value">{formatBudget(job, t)}</p>
+        <div className="jdp-budget"><h2>{t('jobDetail.budgetLabel')}</h2><p className="jdp-budget-value">{formatBudget(job, t)}</p>{job.settlement_currency && job.settlement_currency !== job.currency_code && <p>{t('activity.currency')}: {job.settlement_currency}</p>}
           {job.budget_type === 'open' && <p>{t('jobDetail.openBudgetHelp')}</p>}
           {job.budget_type === 'hourly' && <p>{t('jobDetail.hourlyBudgetHelp')}</p>}
         </div>
@@ -965,7 +969,7 @@ function JobDetailContent() {
           <h2 id={`${fieldId}-next-step`} className="jdp-section-title">{t('jobDetail.nextStep')}</h2>
           {action ? <><p>{t(`jobDetail.${actionHelp[action] || 'reviewHelp'}`)}</p>
             {action === 'review' ? <ReviewModal jobId={id} revieweeName={isOwner ? (formatNameForPrivacy(job.helper_name) || t('jobDetail.yourHelper')) : (formatNameForPrivacy(job.client_name) || t('jobDetail.yourCustomer'))} onComplete={() => setReviewEligible(false)} />
-              : <button type="button" className="jdp-btn-primary" onClick={runNextStep} disabled={actionLoading || loading} data-track="ui.573dfef74b.4">{actionLoading ? t('jobDetail.processing') : t(`jobDetail.${actionLabels[action]}`)}</button>}
+              : <button type="button" className="jdp-btn-primary" onClick={runNextStep} disabled={actionLoading || loading || (action === 'payment' && !acceptedPrice)} data-track="ui.573dfef74b.4">{actionLoading ? t('jobDetail.processing') : t(`jobDetail.${actionLabels[action]}`)}</button>}
           </> : <p role="status">{t(`jobDetail.${['loading', 'idle'].includes(bidsStatus) && user && view.biddable ? 'checkingBids' : 'noNextStep'}`)}</p>}
           {view.expiryDaysLeft !== null && <JobAutoExpiryWarning status={job.status} acceptedAt={job.accepted_at} daysUntilExpiry={view.expiryDaysLeft} />}
           {view.completionPending && <p role="status" className="jdp-completion-pending">
@@ -1120,7 +1124,7 @@ function JobDetailContent() {
           </div>}
         </section>
         <div className="jdp-main">
-          <PreferredHelperBanner job={job} />
+          <PreferredHelperBanner job={job} onChanged={()=>fetchJob(id)} />
           {(isOwner || isAssignedHelper) && job.assigned_helper_id && ['accepted', 'in_progress', 'completed', 'closed'].includes(job.status) && <JobWorkRecord jobId={id} />}
           {(isOwner || isAssignedHelper) && job.assigned_helper_id && <JobRescheduleProposals jobId={id} userId={user?.id} canPropose={job.status === 'accepted'} onChanged={() => fetchJob(id)} />}
           {(isOwner || isAssignedHelper) && job.assigned_helper_id && <JobChangeRequests jobId={id} userId={user?.id} isHelper={isAssignedHelper} canWrite={['accepted', 'in_progress'].includes(job.status)} currency={job.currency_code || 'USD'} onChanged={() => fetchJob(id)} />}
@@ -1182,8 +1186,8 @@ function JobDetailContent() {
                   <div className="jdp-field">
                     <label htmlFor={`${fieldId}-amount`}>{t('jobDetail.bidPrice')}</label>
                     <div className="jdp-input-prefix">
-                      <span>{job.currency || 'USD'}</span>
-                      <input id={`${fieldId}-amount`} type="number" step="0.01" min="1" required
+                      <span>{job.settlement_currency || job.currency_code || '—'}</span>
+                      <input id={`${fieldId}-amount`} type="number" step={10 ** -currencyExponent(job.settlement_currency || job.currency_code)} min={10 ** -currencyExponent(job.settlement_currency || job.currency_code)} required
                         value={bidForm.amount}
                         onChange={e => setBidForm(p => ({ ...p, amount: e.target.value }))}
                         placeholder="0.00" />
@@ -1331,22 +1335,22 @@ function JobDetailContent() {
       )}
 
       {/* ── Direct Payment Record Modal ─────────────────────────── */}
-      <DirectPaymentRecordModal
+      {acceptedPrice && <DirectPaymentRecordModal
         isOpen={paymentRecordOpen}
         title={t('jobDetail.recordDirectPaymentTitle')}
         subtitle={t('jobDetail.recordDirectPaymentSubtitle')}
         sourceType="job"
         sourceId={job?.id}
         sourceLabel={job?.title ? t('jobDetail.jobPaymentFor', { title: job.title }) : t('jobDetail.jobPayment')}
-        amountCents={Math.round((acceptedBid?.amount || job?.budget_max || job?.budget_min || 0) * 100)}
-        currencyCode={job?.currency || 'USD'}
+        amountCents={acceptedPrice.amount}
+        currencyCode={acceptedPrice.currency}
         payerId={job?.client_id}
         payeeId={job?.assigned_helper_id}
         onClose={() => setPaymentRecordOpen(false)}
         onSuccess={() => {
           fetchJob(id);
         }}
-      />
+      />}
 
     </main><Footer /></>
   );
