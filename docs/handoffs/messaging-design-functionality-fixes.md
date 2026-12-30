@@ -43,7 +43,7 @@
 
 - `client`: `npm run test:messenger-shell`, `node --test scripts/messengerDock.test.mjs`, `foodKioskConfirmation.browser-check.cjs`, `messageDraftRecovery.browser-check.cjs` (CI-stable session/draft waits), `npm run verify:i18n`
 - `server`: `guestProfileMessageStrictReads.test.js` (incl. newest-500 DESC + chronological order), `profileChatIdempotency.test.js`
-- CI: see PR checks (build:ci on GitHub)
+- CI: **all 23 checks green** on `03aadac61` (2026-12-30), including client browser shard 3/4 and Server and Client Verification
 
 ## Remaining (intentional)
 
