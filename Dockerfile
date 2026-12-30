@@ -67,6 +67,8 @@ LABEL org.opencontainers.image.revision="${SOURCE_COMMIT}" \
 
 # Copy server code
 COPY server/ .
+# Runtime validates every frozen historical SQL byte before a migration.
+COPY docs/migration-consolidation/historical-migration-inventory-1640.json /app/docs/migration-consolidation/historical-migration-inventory-1640.json
 
 # Copy built client to correct location expected by server (../client/dist)
 COPY --from=client-build /app/client/dist /app/client/dist
