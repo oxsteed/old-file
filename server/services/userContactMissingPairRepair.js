@@ -361,14 +361,22 @@ function requireCompletedCensus(before,after){
 async function runOperatorFixture(pool,{env,expectedScope,intent,journal,batchSize=250}={}){
   check(env&&env!==process.env&&typeof journal==='function'&&Number.isSafeInteger(batchSize)&&batchSize>=1&&batchSize<=MAX_ROWS,'synthetic_operator_required');
   const scope=validatedScope(expectedScope),ctx=proofContext(env),binding=fixtureIntent(intent,scope,ctx);
+  return runBoundOperator(pool,{env,scope,ctx,binding,journal,batchSize,syntheticOnly:true});
+}
+async function assertOwnerDatabaseFence(client,address,otherClients){
+  const {rows}=await client.query(`SELECT host(inet_server_addr()) AS address,
+    (SELECT count(*)::bigint FROM pg_stat_activity WHERE datname=current_database()
+      AND backend_type='client backend' AND pid<>pg_backend_pid()) AS other_clients`);
+  check(rows.length===1&&rows[0].address===address&&count(rows[0].other_clients)===otherClients,'operator_external_db_fence');
+}
+async function runBoundOperator(pool,{env,scope,ctx,binding,journal,batchSize,syntheticOnly,expectedDbAddress}){
   let phase='new',writer,reader;
   async function stamp(state,counts){
-    // No actual durability is asserted by the injected fixture callback.
-    // Future installed journal must fsync exclusive owner-private intent
-    // and permanently prohibit automatic replay after commit-pending.
-    const metadata=Object.freeze({version:1,syntheticOnly:true,operationNonce:binding.nonce,
+    // Synthetic callback and private fsynced owner journal share the exact
+    // state graph. An uncertain COMMIT never permits automatic replay.
+    const metadata=Object.freeze({version:1,syntheticOnly,operationNonce:binding.nonce,
       intentDigest:binding.intentDigest,state,...(counts?{counts:Object.freeze({...counts})}:{}),
-      productionAuthorized:false});
+      productionAuthorized:!syntheticOnly});
     check(await journal(metadata)===true,'operator_journal_unacknowledged');
   }
   try{
@@ -377,6 +385,7 @@ async function runOperatorFixture(pool,{env,expectedScope,intent,journal,batchSi
     await setupScoped(writer,true);
     const writerPid=await proveScopedTransaction(writer,scope,{write:true});
     check(Number.isSafeInteger(writerPid)&&writerPid>0,'operator_writer_identity');
+    if(!syntheticOnly){check(Date.now()<binding.expiresAt,'owner_intent_expired');await assertOwnerDatabaseFence(writer,expectedDbAddress,0);}
     await writer.query('LOCK TABLE public.users, public.user_contact_successor_indexes IN SHARE ROW EXCLUSIVE MODE NOWAIT');
     await requireEmptySuccessor(writer);
     const {tally,plans}=await census(writer,ctx,batchSize);
@@ -387,6 +396,7 @@ async function runOperatorFixture(pool,{env,expectedScope,intent,journal,batchSi
     await requireEmptySuccessor(writer);
     check(await proveScopedTransaction(writer,scope,{write:true})===writerPid,'operator_writer_identity');
     requireProof(proofContext(env),ctx.proof);
+    if(!syntheticOnly){check(Date.now()<binding.expiresAt,'owner_intent_expired');await assertOwnerDatabaseFence(writer,expectedDbAddress,0);}
     await stamp('commit-pending',post);phase='commit-pending';
     await writer.query('COMMIT');phase='committed-unverified';
     // Keep the acknowledged writer checked out until the distinct reader
@@ -397,15 +407,17 @@ async function runOperatorFixture(pool,{env,expectedScope,intent,journal,batchSi
     await setupScoped(reader,false);
     const readerPid=await proveScopedTransaction(reader,scope);
     check(Number.isSafeInteger(readerPid)&&readerPid>0&&readerPid!==writerPid,'operator_independent_reader');
+    if(!syntheticOnly)await assertOwnerDatabaseFence(reader,expectedDbAddress,1);
     await requireEmptySuccessor(reader);
     const independent=(await census(reader,ctx,batchSize,{collectPlans:false})).tally;
     requireCompletedCensus(tally,independent);
     check(equalCounts(post,independent),'operator_post_readback_mismatch');
     check(await proveScopedTransaction(reader,scope)===readerPid,'operator_independent_reader');
     requireProof(proofContext(env),ctx.proof);
+    if(!syntheticOnly)await assertOwnerDatabaseFence(reader,expectedDbAddress,1);
     await reader.query('COMMIT');
     await stamp('readback-verified',independent);phase='verified';
-    return Object.freeze({syntheticOnly:true,productionAuthorized:false,strictReadiness:false,activationChanged:false,
+    return Object.freeze({syntheticOnly,productionAuthorized:!syntheticOnly,strictReadiness:false,activationChanged:false,
       intentDigest:binding.intentDigest,updatedRows:plans.length,independentReadbackVerified:true,counts:Object.freeze({...independent})});
   }catch(error){
     if(phase==='commit-pending'||phase==='committed-unverified'){
@@ -422,8 +434,8 @@ async function runOperatorFixture(pool,{env,expectedScope,intent,journal,batchSi
     throw fail('operator_refused');
   }finally{
     // Unknown COMMIT/session state must not return a pooled writer as clean.
-    if(writer)writer.release(['commit-pending','rollback-uncertain'].includes(phase)?Error('Uncertain synthetic transaction'):undefined);
-    if(reader)reader.release(phase==='verified'?undefined:Error('Unverified synthetic readback'));
+    if(writer)writer.release(['commit-pending','rollback-uncertain'].includes(phase)?Error('Uncertain scoped transaction'):undefined);
+    if(reader)reader.release(phase==='verified'?undefined:Error('Unverified scoped readback'));
   }
 }
 
@@ -431,7 +443,30 @@ async function runOperatorFixture(pool,{env,expectedScope,intent,journal,batchSi
 // reviewed source change must supply a trusted owner package adapter/fleet
 // lock and approval binding, not expose this function via env or a CLI flag.
 async function repairMissingUserContacts(){throw fail('owner_maintenance_inactive');}
-module.exports=Object.freeze({repairMissingUserContacts,censusConfiguredUserContacts,...(process.env.NODE_ENV==='test'?{
+// Explicit private maintenance entry only. There is still no public/web/
+// scheduled repair path. The local coordinator separately verifies actual
+// owner approval, recovery, source, backup and external writer fence;
+// the signed one-use intent binds those independently verified facts.
+async function runPrivateOwnerContactRepair(pool,{authority,configBytes,journalRoot,batchSize=250}={}){
+  check(process.env.NODE_ENV!=='test'&&Buffer.isBuffer(configBytes)&&configBytes.length>0&&configBytes.length<=2*1024*1024
+    &&Number.isSafeInteger(batchSize)&&batchSize>=1&&batchSize<=MAX_ROWS,'owner_maintenance_inactive');
+  const {consumeOwnerContactRepairIntent}=require('../scripts/contactRepairOwnerIntent.cjs');
+  const signed=consumeOwnerContactRepairIntent(authority),intent=signed.intent;
+  check(digestEqual(crypto.createHash('sha256').update(configBytes).digest('hex'),intent.configDigest),'owner_config_digest');
+  const env=Object.create(null),{TextDecoder}=require('node:util');let durable;
+  try{
+    const text=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(configBytes);
+    check(!text.includes('\u0000')&&!text.includes('\r'),'owner_config_format');
+    const lines=text.endsWith('\n')?text.slice(0,-1).split('\n'):text.split('\n');
+    for(const line of lines){const i=line.indexOf('=');check(i>0&&/^[A-Za-z_][A-Za-z0-9_]*$/.test(line.slice(0,i))&&!Object.hasOwn(env,line.slice(0,i)),'owner_config_format');env[line.slice(0,i)]=line.slice(i+1);}
+    const scope=validatedScope(intent.expectedScope),ctx=proofContext(env);requireProof(ctx,intent.expectedKeyProof);
+    check(ctx.proof.blindIndexKeySource==='dedicated','owner_dedicated_root_required');
+    const binding=Object.freeze({nonce:intent.operationNonce,intentDigest:signed.intentDigest,approvedCounts:intent.approvedCounts,expiresAt:intent.expiresAt});
+    durable=require('../scripts/contactRepairDurableJournal.cjs').createOwnerContactRepairDurableJournal({root:journalRoot,binding:signed});
+    return await runBoundOperator(pool,{env,scope,ctx,binding,journal:durable.stamp,batchSize,syntheticOnly:false,expectedDbAddress:intent.expectedDbAddress});
+  }finally{durable?.close();for(const k of Object.keys(env))delete env[k];}
+}
+module.exports=Object.freeze({repairMissingUserContacts,censusConfiguredUserContacts,runPrivateOwnerContactRepair,...(process.env.NODE_ENV==='test'?{
   testOnly:Object.freeze({
     keyProof(env){check(env&&env!==process.env,'synthetic_env_required');return proofContext(env).proof;},
     run(pool,options){check(options?.env&&options.env!==process.env,'synthetic_env_required');return runSynthetic(pool,options);},

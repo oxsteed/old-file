@@ -1398,6 +1398,23 @@
         "source_content_index_generation"
       ]
     },
+    "scripts/rehearsePrivateOwnerContactRepair.cjs": {
+      "imports": [
+        "blindIndex",
+        "contactFields"
+      ],
+      "env": [
+        "OXSTEED_BLIND_INDEX_KEY"
+      ],
+      "calls": {
+        "blindIndex": 1,
+        "userContactColumns": 1
+      },
+      "columns": [
+        "email_blind_index",
+        "phone_blind_index"
+      ]
+    },
     "scripts/rehearseUserContactMissingPairRepairPglite.cjs": {
       "imports": [
         "contactFields"

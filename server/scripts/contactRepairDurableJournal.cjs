@@ -39,10 +39,10 @@ function openDir(p){
   const fd=fs.openSync(p,O_RDONLY|O_DIRECTORY|O_NOFOLLOW);
   try{checkDir(p,fd);return fd;}catch(e){fs.closeSync(fd);throw e;}
 }
-function checkedEvent(raw,expectedNonce,expectedDigest,state){
+function checkedEvent(raw,expectedNonce,expectedDigest,state,syntheticOnly){
   const withCounts=raw?.state==='commit-pending'||raw?.state==='readback-verified';
   const keys=['version','syntheticOnly','operationNonce','intentDigest','state','productionAuthorized',...(withCounts?['counts']:[])];
-  must(descriptor(raw,keys)&&raw.version===1&&raw.syntheticOnly===true&&raw.productionAuthorized===false
+  must(descriptor(raw,keys)&&raw.version===1&&raw.syntheticOnly===syntheticOnly&&raw.productionAuthorized===!syntheticOnly
     &&raw.operationNonce===expectedNonce&&raw.intentDigest===expectedDigest&&NEXT[state].includes(raw.state));
   let counts;
   if(withCounts){
@@ -54,13 +54,13 @@ function checkedEvent(raw,expectedNonce,expectedDigest,state){
         .every(k=>raw.counts[k]===0));
     counts=Object.fromEntries(COUNTS.map(k=>[k,raw.counts[k]]));
   }
-  return {version:1,syntheticOnly:true,operationNonce:expectedNonce,intentDigest:expectedDigest,
-    state:raw.state,productionAuthorized:false,...(counts?{counts}:{})};
+  return {version:1,syntheticOnly,operationNonce:expectedNonce,intentDigest:expectedDigest,
+    state:raw.state,productionAuthorized:!syntheticOnly,...(counts?{counts}:{})};
 }
 // root MUST be a pre-created, trusted owner-only directory on local durable
 // storage, outside the repo, and its ancestor hierarchy must be owner-controlled.
 // This does not authenticate an approval; use only with synthetic fixtures now.
-function createContactRepairDurableJournal({root,operationNonce,intentDigest}){
+function createJournal({root,operationNonce,intentDigest,syntheticOnly}){
   let rootFd;
   try{
     must(typeof root==='string'&&path.isAbsolute(root)&&root===fs.realpathSync(root)
@@ -86,7 +86,7 @@ function createContactRepairDurableJournal({root,operationNonce,intentDigest}){
   async function stamp(raw){
     must(!closed&&!failed);
     try{
-      const event=checkedEvent(raw,operationNonce,intentDigest,state);
+      const event=checkedEvent(raw,operationNonce,intentDigest,state,syntheticOnly);
       if(event.state==='readback-verified')must(JSON.stringify(event.counts)===postCounts);
       checkDir(root,rootFd);checkDir(dir,fd);
       const target=path.join(dir,String(sequence+1).padStart(2,'0')+'-'+event.state+'.json');
@@ -104,4 +104,11 @@ function createContactRepairDurableJournal({root,operationNonce,intentDigest}){
   }
   return Object.freeze({stamp,close});
 }
-module.exports=Object.freeze({createContactRepairDurableJournal});
+function createContactRepairDurableJournal({root,operationNonce,intentDigest}){
+ return createJournal({root,operationNonce,intentDigest,syntheticOnly:true});
+}
+function createOwnerContactRepairDurableJournal({root,binding}){
+ must(require('./contactRepairOwnerIntent.cjs').isVerifiedOwnerContactRepairBinding(binding));
+ return createJournal({root,operationNonce:binding.intent.operationNonce,intentDigest:binding.intentDigest,syntheticOnly:false});
+}
+module.exports=Object.freeze({createContactRepairDurableJournal,createOwnerContactRepairDurableJournal});

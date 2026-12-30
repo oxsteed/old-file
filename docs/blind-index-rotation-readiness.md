@@ -149,3 +149,32 @@ and validate a fresh count-only database/Redis inventory before invoking
 it. Still required: the actual stopped-writer preflight and independently
 verified runtime injection/restart, fresh authenticated backup, then
 separate contact repair/activation approval.
+
+### Count-bound private contact repair operator
+The source-only owner maintenance entry now consumes a one-use opaque
+capability derived from an Ed25519-signed canonical local coordinator
+intent. It binds the exact owner-verified approval receipt, source,
+configuration digest, authenticated backup/recovery, external writer
+fence, actual DB address, migration/role scope, approved counts and
+dedicated key probe. The pinned signer and independent expected context
+come from the private coordinator; a local signature is not a claim that
+the user cryptographically signed a remote message. No web route, schedule
+or environment flag authorizes a repair. The legacy repair entry remains
+hard-off; the private entry rejects NODE_ENV=test, verifies raw
+configuration digest and exact dedicated key proof, and opens an exclusive
+fsynced journal before connecting. The existing canonical transaction and
+locked CAS update only missing ciphertext/index companions. Native
+database address and other client sessions are checked before writing
+and before commit, with a distinct physical read-back session afterward.
+An ambiguous commit/readback never permits automatic retry.
+
+The new tests verify signed intent tamper/replay/expiry/signer/count
+refusal, real durable owner journal, and a fresh native PG16 loopback-only
+synthetic fixture performing exactly 25 missing pairs across 16 synthetic
+rows, two real PostgreSQL sessions, unchanged verified-phone aliases,
+complete journal and replay refusal. On the Mac source rehearsal the
+existing app image was exercised in an isolated, network-none disposable
+PostgreSQL namespace. No provider, live credentials, live DB or actual
+contact data was used for this source change. A separate exact owner
+approval and externally fenced Mac procedure remain required to run the
+production repair; no read cutover or plaintext retirement is implied.
