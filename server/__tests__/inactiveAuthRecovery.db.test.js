@@ -1,5 +1,9 @@
 'use strict';
 
+// The common setup replaces transactions with direct callbacks. Exercise
+// the real BEGIN/COMMIT/ROLLBACK wrapper for eligibility and lock proofs.
+jest.unmock('../utils/transaction');
+
 // Native row-lock races against the existing disposable migrated PG16 CI DB.
 // Never load / use production credentials. No external providers are called.
 jest.unmock('pg');

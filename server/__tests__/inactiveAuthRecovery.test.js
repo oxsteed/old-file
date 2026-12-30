@@ -1,5 +1,9 @@
 'use strict';
 
+// The common setup replaces transactions with direct callbacks. Exercise
+// the real BEGIN/COMMIT/ROLLBACK wrapper for eligibility and lock proofs.
+jest.unmock('../utils/transaction');
+
 // All DB, email/SMS and Redis revocation effects use the existing isolated
 // unit mocks. These cases prove the guards and ordering, not network delivery.
 const { mockQuery, resetMocks } = require('./setup');
