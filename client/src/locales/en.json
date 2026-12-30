@@ -6474,7 +6474,7 @@
     },
     "emptyDesc": "Your message history is empty",
     "clearChat": "Clear chat",
-    "clearChatConfirm": "Are you sure you want to clear this conversation?",
+    "clearChatConfirm": "Clear messages from this view only? Your conversation history on the server is not deleted.",
     "guestContactIntro": "Add your contact so the helper can reach you.",
     "guestNamePlaceholder": "Your name",
     "guestEmailPlaceholder": "Your email",
@@ -40787,6 +40787,7 @@
         "hidden": "This message was removed by OxSteed moderators.",
         "contactWarning": "This message includes contact details or a link. Be careful and keep payments on OxSteed.",
         "write": "Write a message",
+        "loadEarlier": "Load earlier messages",
         "safety": "Messages are checked for scams. Employers never need you to pay to get hired.",
         "send": "Send"
       },

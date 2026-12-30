@@ -2130,16 +2130,23 @@ const getGuestInquiryMessages = async (req, res) => {
 
     const strict = guestMessageEncryption.READ_GUEST_PROFILE_MESSAGES;
     const fields = guestMessageEncryption.ATTACHMENT_FIELDS;
+    // F8 (Dec 30 review): return the newest 500 rows chronologically, not the
+    // oldest 500, so long guest threads still show recent messages.
     const result = await pool.query(
       `SELECT ${guestMessageEncryption.projection(fields,strict)}
        FROM guest_profile_chat_messages
        WHERE session_id = $1
-       ORDER BY created_at ASC
+       ORDER BY created_at DESC, id DESC
        LIMIT 500`,
       [inquiryId]
     );
 
-    const rows = guestMessageEncryption.presentRows(result.rows,fields,inquiryId,strict);
+    const rows = guestMessageEncryption.presentRows(
+      [...result.rows].reverse(),
+      fields,
+      inquiryId,
+      strict,
+    );
     // A strict child read cannot use a plaintext seed. The independent
     // inbound gate permits an authenticated original only; empty stays empty.
     if (strict && !inboundEncryption.READ_GUEST_INBOUND_BODY && !rows.length) {

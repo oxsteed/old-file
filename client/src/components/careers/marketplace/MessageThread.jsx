@@ -27,6 +27,15 @@ export default function MessageThread({ applicationId, side = 'candidate', ctx =
   const [templateId, setTemplateId] = useState('');
   const [sending, setSending] = useState(false);
   const [reporting, setReporting] = useState(null);
+  const [allMessages, setAllMessages] = useState([]);
+  const [hasMore, setHasMore] = useState(false);
+  const [olderLoading, setOlderLoading] = useState(false);
+
+  useEffect(() => {
+    const rows = thread.data?.messages || [];
+    setAllMessages(rows);
+    setHasMore(rows.length >= 50);
+  }, [thread.data]);
 
   useEffect(() => {
     if (!socket) return undefined;
@@ -35,6 +44,28 @@ export default function MessageThread({ applicationId, side = 'candidate', ctx =
     return () => socket.off('careers:message', onMessage);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [socket, applicationId]);
+
+  const loadEarlier = async () => {
+    const oldest = allMessages[0];
+    if (!oldest?.id || olderLoading || !hasMore) return;
+    setOlderLoading(true);
+    try {
+      const data = employer
+        ? await getTeamCareerMessages(applicationId, { before: oldest.id, limit: 50 })
+        : await getMyCareerMessages(applicationId, { before: oldest.id, limit: 50 });
+      const older = data?.messages || [];
+      setAllMessages((prev) => {
+        const ids = new Set(prev.map((m) => m.id));
+        const prepend = older.filter((m) => !ids.has(m.id));
+        return prepend.length ? [...prepend, ...prev] : prev;
+      });
+      setHasMore(older.length >= 50);
+    } catch (err) {
+      toast.error(errorText(err));
+    } finally {
+      setOlderLoading(false);
+    }
+  };
 
   const send = async (e) => {
     e.preventDefault();
@@ -52,7 +83,7 @@ export default function MessageThread({ applicationId, side = 'candidate', ctx =
     }
   };
 
-  const messages = thread.data?.messages || [];
+  const messages = allMessages;
   return (
     <section className="ox-careers-section" aria-label={t('careers.mk.messages.thread')}>
       <h3>{t('careers.mk.messages.thread')}</h3>
@@ -60,6 +91,11 @@ export default function MessageThread({ applicationId, side = 'candidate', ctx =
       {thread.loading && !thread.data ? <Loading /> : null}
       <LoadError error={thread.error} onRetry={thread.reload} />
       {!thread.loading && !messages.length && !thread.error ? <Empty>{t('careers.mk.messages.empty')}</Empty> : null}
+      {hasMore ? (
+        <button type="button" className="ox-careers-btn" disabled={olderLoading} onClick={() => { void loadEarlier(); }} data-track-private>
+          {olderLoading ? t('messages.loadingMessages') : t('careers.mk.messages.loadEarlier')}
+        </button>
+      ) : null}
       <ol className="ox-careers-thread">
         {messages.map((m) => (
           <li key={m.id} className={`ox-careers-message${m.mine ? ' mine' : ''}`}>

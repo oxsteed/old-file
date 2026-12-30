@@ -347,6 +347,11 @@ export function useConversationChat(
         if (res.data.helper_id) setHelperId(res.data.helper_id);
         if (res.data.business_id != null) setBusinessId(res.data.business_id);
         setIsArchived(res.data.status === 'archived' || Boolean(res.data.archived_at));
+        // F7 (Dec 30 review): disable the composer before send when admin-blocked.
+        if (res.data.status === 'blocked') {
+          setConversationBlocked(true);
+          setSendBlocked(true);
+        }
       })
       .catch(() => {});
   }, [conversationId, workspaceBusinessId]);

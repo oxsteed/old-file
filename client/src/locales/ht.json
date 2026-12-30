@@ -6775,7 +6775,7 @@
     },
     "emptyDesc": "Istwa mesaj ou a vid",
     "clearChat": "Klè chat",
-    "clearChatConfirm": "Èske w sèten ou vle netwaye konvèsasyon sa a?",
+    "clearChatConfirm": "Efase mesaj yo sèlman nan vi sa a? Istwa konvèsasyon an sou sèvè a pa efase.",
     "guestContactIntro": "Ajoute kontak ou pou asistan an ka reponn ou.",
     "guestNamePlaceholder": "Non ou",
     "guestEmailPlaceholder": "Imèl ou",
@@ -40787,6 +40787,7 @@
         "hidden": "Moderatè OxSteed yo retire mesaj sa a.",
         "contactWarning": "Mesaj sa a gen enfòmasyon kontak oswa yon lyen. Fè atansyon epi peye sèlman sou OxSteed.",
         "write": "Ekri yon mesaj",
+        "loadEarlier": "Chaje mesaj ki pi ansyen",
         "safety": "Nou tcheke mesaj yo pou eskwokri. Pa gen okenn anplwayè ki bezwen ou peye pou yo anboche w.",
         "send": "Voye"
       },
