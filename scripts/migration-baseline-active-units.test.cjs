@@ -13,7 +13,7 @@ test('27 actual source-only logical unit bytes compile exactly to pinned manifes
  assert.throws(()=>c.verifySyntheticUnits(Buffer.concat([raw,Buffer.from('\n')]),PIN),/HASH/);
 });
 function fixture({failAt=-1,proof=true,fresh=true}={}){
- const calls=[];const adapter={classifyFresh:async()=>({isolatedSynthetic:true,legacyRows:0,journalPresent:!fresh,appObjectCount:0,targetIdentity:target}),execute:async s=>{calls.push(s);if(calls.length===failAt)throw Error('unknown commit');},independentProof:async()=>({allNativeParityVerified:proof,legacyRows:0,unitCount:27,targetIdentity:target,operationId:op,receiptSha256:'b'.repeat(64)})};
+ const calls=[];const adapter={classifyFresh:async()=>({isolatedSynthetic:true,legacyRows:0,journalPresent:!fresh,appObjectCount:0,targetIdentity:target}),execute:async s=>{calls.push(s);if(calls.length===failAt)throw Error('unknown commit');return s.includes('RETURNING 1;')?1:undefined;},independentProof:async()=>({allNativeParityVerified:proof,legacyRows:0,unitCount:27,targetIdentity:target,operationId:op,receiptSha256:'b'.repeat(64)}),readCompletedJournal:async()=>({header:{state:'complete',manifestSha256:v.manifest.sha256,operationId:op,targetIdentity:target,validationReceiptSha256:'b'.repeat(64)},legacyRows:0,journalOwnerOnly:true,units:v.units.map(x=>({ordinal:x.ordinal,unitId:x.id,sha256:x.sha256,operationId:op,status:'applied'}))})};
  return{calls,adapter};
 }
 const run=f=>j.runSyntheticJournal({adapter:f.adapter,verified:v,targetIdentity:target,historicalManifestSha256:history,operationId:op});

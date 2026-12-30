@@ -74,13 +74,14 @@ function classifyDatabase({layout,unitManifest,snapshot,requestedMode='legacy'})
   return {...common,classification:'empty-fresh-baseline-provisioner-required',activeFreshUnits:unitManifest.units.length+layout.tail.length,baselineEligibleForIndependentProvisionerReview:true,baselineEligible:false};
  }
  need(requestedMode==='fresh-baseline','LEGACY_RUNTIME_MUST_NOT_OPEN_BASELINE_DATABASE');
+ need(snapshot.legacyLedgerPresent,'BASELINE_MIGRATION_LEDGER_ABSENT');
  const journal=assessJournal(unitManifest,snapshot.journalHeader,snapshot.journalRows,snapshot.targetIdentity);
  const tail=assessTail(layout,snapshot.legacyRows);
  need(journal.headerComplete||snapshot.legacyRows.length===0,'BASELINE_TAIL_BEFORE_JOURNAL_COMPLETE');
  // Independent, actual DB privilege/identity proof must ultimately be
  // verified; these booleans are readback classification only.
  const fences=snapshot.legacyWriterConnectDenied===true&&snapshot.runtimeAppJournalWriteDenied===true&&snapshot.runtimeAppSchemaCreateDenied===true&&snapshot.runtimeAppMigrationWriteDenied===true;
- const ready=journal.headerComplete&&tail.tailComplete&&fences;
+ const ready=journal.headerComplete&&tail.tailComplete&&fences&&snapshot.nativeCatalogAclVerified===true&&snapshot.independentReceiptSha256===journal.receiptSha256&&snapshot.journalOwnerOnly===true;
  return {...common,classification:ready?'baseline-synthetic-proof-only':'baseline-incomplete-or-fence-unverified',
   logicalHistoricalSatisfied:journal.headerComplete?legacy.HISTORY_COUNT:0,genuineHistoricalMarkers:0,
   activeFreshUnits:unitManifest.units.length+layout.tail.length,journal,tail,rollbackFenceEvidence:fences,

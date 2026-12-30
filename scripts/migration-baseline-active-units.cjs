@@ -7,6 +7,8 @@ const root=path.resolve(__dirname,'../docs/migration-consolidation/candidate-164
 const repo=path.resolve(__dirname,'..');
 const layout=require('../server/services/migrationBaselineRuntimePlan');
 const legacy=require('../server/services/logicalMigrationCatalog');
+const verifiedProofs=new WeakSet();
+const PIN='2270e9aa2ba7d616edf88c5ee0e7845368e68ace998c5ec52376e23ea5b80fdc';
 const hash=b=>crypto.createHash('sha256').update(b).digest('hex');
 function compileSyntheticUnits(){
  const schema=require('./migration-baseline-candidate.cjs').verify();
@@ -42,9 +44,11 @@ function compileSyntheticUnits(){
 }
 function manifestFor(units){return {version:1,kind:'fresh-baseline-unit-manifest',cutoffFilename:legacy.CUTOFF,historicalManifestSha256:legacy.MANIFEST_SHA256,baselineActivationAuthorized:false,units:units.map(({ordinal,id,sha256})=>({ordinal,id,sha256}))};}
 function verifySyntheticUnits(raw,pinnedSha256){
- const manifest=layout.parsePinnedUnitManifest(raw,pinnedSha256);
+ assert.equal(pinnedSha256,PIN);
+ const manifest=layout.parsePinnedUnitManifest(raw,PIN);
  const units=compileSyntheticUnits();
  assert.deepEqual([...manifest.units],manifestFor(units).units);
- return Object.freeze({manifest,units});
+ const proof=Object.freeze({manifest,units:Object.freeze(units.map(Object.freeze))});verifiedProofs.add(proof);return proof;
 }
-module.exports={compileSyntheticUnits,manifestFor,verifySyntheticUnits};
+function assertVerified(proof){assert(verifiedProofs.has(proof),'Unverified synthetic units');return proof;}
+module.exports={PIN,compileSyntheticUnits,manifestFor,verifySyntheticUnits,assertVerified};
