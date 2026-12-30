@@ -54,7 +54,7 @@ migrated PostgreSQL or multi-process socket test.
   72 passed, 13 opt-in/skipped. Verified bound encrypted reads, no-store,
   attachment scope and no raw keys, existing cost controls and socket tests.
 - New native database fixture is opt-in via the explicit disposable
-  migrated `GUEST_RECOVERY_TEST_DATABASE_URL`. Includes concurrent resend,
+  migrated `STATEMENT_TEST_DATABASE_URL` (or `GUEST_RECOVERY_TEST_DATABASE_URL` alias). Includes concurrent resend,
   returning-code rotation, rate-limits, delivery rollback, claimed/expired
   verification and pre-claim bearer revocation. It was not run against a
   native migrated database locally.

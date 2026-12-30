@@ -1,3 +1,4 @@
+const { canLinkBookingThread, matchesGuestBookingRequest } = require('../services/bookingThreadScope');
 const primaryMessageEncryption = require('../security/primaryMessageContentEncryption');
 const {userContactRead: contactRead}=require('../security/userContactRead');
 const guestMessageEncryption = require('../security/guestProfileMessageEncryption');
@@ -2089,6 +2090,52 @@ exports.resendGuestProfileChatCode = async (req, res, next) => {
 };
 
 
+// Success requires the durable booking marker to reach the verified guest's
+// thread. Exact retries repair an interrupted mirror without another booking.
+async function ensureGuestBookingMirror({ guest, booking, marker, clientRequestId, guestName, guestEmail }) {
+  if (!guest?.id || !booking?.id || !marker) throw new AppError('Booking chat mirror unavailable', 503, 'booking_chat_recovery');
+  const key = clientRequestId || booking.id;
+  const fields = ['id','message','client_message_id'];
+  const strict = guestMessageEncryption.READ_GUEST_PROFILE_MESSAGES;
+  const find = async () => {
+    const { rows } = await pool.query(
+      `SELECT ${guestMessageEncryption.projection(fields, strict)}
+         FROM guest_profile_chat_messages
+        WHERE session_id=$1 AND client_message_id=$2 AND sender_type='guest' LIMIT 1`,
+      [guest.id, key]
+    );
+    return guestMessageEncryption.presentRows(rows, fields, guest.id, strict)[0] || null;
+  };
+  const existing = await find();
+  if (existing) {
+    const parsed = chatBookingReqCtl.parseBookingRequestMarker(existing.message);
+    if (String(parsed?.id || '') !== String(booking.id)) throw new AppError('Booking chat mirror conflict', 409, 'booking_chat_recovery');
+    return;
+  }
+  const date = booking.requested_date instanceof Date ? booking.requested_date.toISOString().slice(0,10) : String(booking.requested_date).slice(0,10);
+  const summary = `${marker}\nBooking request: ${booking.service_name} · ${date} ${String(booking.requested_start_time).slice(0,5)}–${String(booking.requested_end_time).slice(0,5)}`;
+  try {
+    const { rows } = await guestMessageEncryption.insertGuestMessage(pool, 'guestKeyed', [guest.id, guestName || 'Guest', summary, key]);
+    if (!rows.length) {
+      const raced = await find();
+      if (String(chatBookingReqCtl.parseBookingRequestMarker(raced?.message)?.id || '') !== String(booking.id)) {
+        throw new Error('booking_mirror_not_confirmed');
+      }
+      return;
+    }
+    try {
+      socketService.broadcastToUser(booking.helper_id, 'profile_chat:new_message', {
+        conversationId:null, guestInquiry:true, guestSessionId:guest.id,
+        message:{id:rows[0].id,content:summary,sender_type:'guest',sender_name:guestName || 'Guest'},
+        senderName:guestName,guestName,guestEmail,bookingId:booking.id,
+      });
+    } catch { /* Durable mirror remains available even if realtime fails. */ }
+  } catch (err) {
+    logger.warn('[MessengerBooking] guest chat mirror unavailable', { error: err.message });
+    throw new AppError('Booking chat recovery required; retry the same request', 503, 'booking_chat_recovery');
+  }
+}
+
 /**
  * POST /api/chat/sessions/guest/booking-request
  * Verified guest (or optional JWT) creates a pending appointment from a messenger slot.
@@ -2139,10 +2186,22 @@ exports.createMessengerGuestBooking = async (req, res, next) => {
       throw new AppError('helperId or businessId is required', 400, 'validation_failed', { helperId: 'helperId or businessId is required' });
     }
 
+    const suppliedConversationId = body.conversationId || body.conversation_id || null;
+    const suppliedGuestId = body.guestSessionId || body.guest_session_id || null;
+    if (verifiedGuestSession) {
+      if (!guestProfileVerify.tokenMatchesProfile(verifiedGuestSession, { helperId, businessId })
+        || suppliedConversationId || (suppliedGuestId && String(suppliedGuestId) !== String(verifiedGuestSession.id))) {
+        throw new AppError('Guest session does not match this profile', 403, 'forbidden');
+      }
+    } else if ((suppliedConversationId || suppliedGuestId) && !await canLinkBookingThread(pool, {
+      conversationId:suppliedConversationId,guestSessionId:suppliedGuestId,customerId:req.user.id,helperId,businessId,
+    })) {
+      throw new AppError('Booking thread does not match the booking parties', 403, 'booking_thread_forbidden');
+    }
     {
       const agreementGate = await checkScheduleAgreementGate(pool, {
-        conversationId: body.conversationId || body.conversation_id || null,
-        guestSessionId: verifiedGuestSession?.id || body.guestSessionId || body.guest_session_id || null,
+        conversationId: suppliedConversationId,
+        guestSessionId: verifiedGuestSession?.id || suppliedGuestId,
       });
       if (agreementGate.blocked) {
         return res.status(409).json({
@@ -2152,10 +2211,7 @@ exports.createMessengerGuestBooking = async (req, res, next) => {
         });
       }
     }
-    if (verifiedGuestSession && !guestProfileVerify.tokenMatchesProfile(verifiedGuestSession, { helperId, businessId })) {
-      throw new AppError('Guest session does not match this profile', 403, 'forbidden');
-    }
-
+    let existingBooking = null;
     if (verifiedGuestSession?.id && clientRequestId) {
       const { rows: existingRows } = await pool.query(
         `SELECT * FROM booking_requests
@@ -2163,8 +2219,11 @@ exports.createMessengerGuestBooking = async (req, res, next) => {
           LIMIT 1`,
         [verifiedGuestSession.id, clientRequestId],
       );
-      const existingBooking = existingRows[0];
-      if (existingBooking) {
+      existingBooking = existingRows[0] || null;
+      if (existingBooking && !matchesGuestBookingRequest(existingBooking,{guestId:verifiedGuestSession.id,helperId,businessId,body})) {
+        throw new AppError('Booking request ID was used for a different slot',409,'booking_idempotency_conflict');
+      }
+      if (existingBooking?.appointment_id) {
         let appointment = null;
         if (existingBooking.appointment_id) {
           const { rows: appointmentRows } = await pool.query(
@@ -2173,14 +2232,8 @@ exports.createMessengerGuestBooking = async (req, res, next) => {
           );
           appointment = appointmentRows[0] || null;
         }
-        return res.status(200).json({
-          success: true,
-          type: 'appointment',
-          appointmentId: appointment?.id || existingBooking.appointment_id || null,
-          appointment,
-          bookingId: existingBooking.id,
-          booking: existingBooking,
-          marker: chatBookingReqCtl.buildBookingRequestMarker({
+        if (!appointment?.id) throw new AppError('Booking appointment recovery required',503,'booking_chat_recovery');
+        const marker = chatBookingReqCtl.buildBookingRequestMarker({
             id: existingBooking.id,
             status: existingBooking.status,
             date: existingBooking.requested_date,
@@ -2188,9 +2241,11 @@ exports.createMessengerGuestBooking = async (req, res, next) => {
             end: existingBooking.requested_end_time,
             serviceName: existingBooking.service_name,
             serviceId: existingBooking.service_id,
-          }),
-          idempotent: true,
         });
+        await ensureGuestBookingMirror({guest:verifiedGuestSession,booking:existingBooking,marker,clientRequestId,
+          guestName:verifiedGuestSession.guest_name,guestEmail:verifiedGuestSession.guest_email});
+        return res.status(200).json({success:true,type:'appointment',appointmentId:appointment.id,
+          appointment,bookingId:existingBooking.id,booking:existingBooking,marker,idempotent:true,mirrorConfirmed:true});
       }
     }
 
@@ -2339,7 +2394,8 @@ exports.createMessengerGuestBooking = async (req, res, next) => {
       });
     }
 
-    const threadId = `messenger:${verifiedGuestSession?.id || req.user.id}:${date}|${start}|${end}|${serviceId || 'na'}`;
+    const legacyThreadId = `messenger:${verifiedGuestSession.id}:${date}|${start}|${end}|${serviceId || 'na'}`;
+    const threadForBooking = bookingId => `messenger:${verifiedGuestSession.id}:booking:${bookingId}`;
     const action = {
       guest_name: guestName,
       guest_email: guestEmail,
@@ -2368,7 +2424,19 @@ exports.createMessengerGuestBooking = async (req, res, next) => {
     // an orphaned appointment no lifecycle action could ever see.
     // Verify the slot is free before the request exists (mirrors the
     // authenticated branch above).
-    const guestSlotCheck = await bookingLifecycle.validateBookingSlot({
+    let recoveredAppointment = null;
+    if (existingBooking) {
+      const { rows } = await pool.query(
+        `SELECT a.* FROM appointments a
+          WHERE a.helper_id=$1 AND a.ai_thread_id IN ($2,$3) AND a.source='ai_chat'
+            AND NOT EXISTS(SELECT 1 FROM booking_requests b
+              WHERE b.appointment_id=a.id AND b.id<>$4)
+          ORDER BY CASE WHEN a.ai_thread_id=$2 THEN 0 ELSE 1 END LIMIT 1`,
+        [helperId, threadForBooking(existingBooking.id), legacyThreadId, existingBooking.id]
+      );
+      recoveredAppointment = rows[0] || null;
+    }
+    const guestSlotCheck = recoveredAppointment ? { ok:true } : await bookingLifecycle.validateBookingSlot({
       helperId: businessId ? null : helperId,
       businessId: businessId || null,
       date,
@@ -2384,7 +2452,7 @@ exports.createMessengerGuestBooking = async (req, res, next) => {
     // below are idempotent on clientRequestId / ai_thread_id).
     let bookingRow;
     try {
-      bookingRow = await chatBookingReqCtl.createGuestChatBookingRequest({
+      bookingRow = existingBooking || await chatBookingReqCtl.createGuestChatBookingRequest({
         helperId,
         businessId,
         guestSessionId: verifiedGuestSession?.id || null,
@@ -2408,10 +2476,20 @@ exports.createMessengerGuestBooking = async (req, res, next) => {
       throw new AppError('Could not create booking request', 500, 'booking_failed');
     }
 
-    const result = await createAiBookingFromAction(
+    // The helper may return a concurrent INSERT winner after the first
+    // lookup saw no booking. Validate again before creating or linking an
+    // appointment to that winner.
+    if (!matchesGuestBookingRequest(bookingRow,{guestId:verifiedGuestSession.id,helperId,businessId,body})) {
+      throw new AppError('Booking request ID was used for a different slot',409,'booking_idempotency_conflict');
+    }
+    if (!bookingRow.appointment_id && bookingRow.status !== 'pending') {
+      throw new AppError('This booking request is no longer pending',409,'invalid_status');
+    }
+
+    const result = recoveredAppointment ? {ok:true,appointment:recoveredAppointment} : await createAiBookingFromAction(
       action,
       helperId,
-      threadId,
+      threadForBooking(bookingRow.id),
       req.user?.id || null,
       { name: guestName, email: guestEmail },
     );
@@ -2438,13 +2516,26 @@ exports.createMessengerGuestBooking = async (req, res, next) => {
     const appointment = result.appointment;
     // Link the appointment back to the durable request.
     try {
-      const linked = await chatBookingReqCtl.linkBookingToChat(bookingRow.id, {
-        appointmentId: appointment.id,
-        source: 'messenger_picker',
-      });
-      if (linked) bookingRow = linked;
+      const linked = await withTransaction(pool, async client => {
+        await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',
+          [`booking-appointment-link:${appointment.id}`]);
+        const conflict = await client.query(
+          'SELECT 1 FROM booking_requests WHERE appointment_id=$1 AND id<>$2 LIMIT 1',
+          [appointment.id,bookingRow.id]);
+        if (conflict.rows.length) throw new AppError('Appointment already belongs to another booking',409,'booking_idempotency_conflict');
+        const { rows } = await client.query(
+          `UPDATE booking_requests SET appointment_id=$1,source='messenger_picker',updated_at=NOW()
+           WHERE id=$2 AND guest_session_id=$3 AND (appointment_id IS NULL OR appointment_id=$1)
+           RETURNING *`,
+          [appointment.id,bookingRow.id,verifiedGuestSession.id]);
+        return rows[0] || null;
+      }, 'guest_messenger_booking_link');
+      if (!linked || String(linked.appointment_id) !== String(appointment.id)) throw new Error('appointment_link_not_confirmed');
+      bookingRow = linked;
     } catch (e) {
       logger.warn('[MessengerBooking] appointment link failed', { error: e.message, bookingId: bookingRow.id });
+      if (e.status === 409) throw e;
+      throw new AppError('Booking appointment recovery required; retry the same request',503,'booking_chat_recovery');
     }
 
     const marker = chatBookingReqCtl.buildBookingRequestMarker({
@@ -2462,34 +2553,7 @@ exports.createMessengerGuestBooking = async (req, res, next) => {
       });
     } catch { /* ignore */ }
 
-    // Mirror into guest chat so the helper inbox shows the request (+ durable marker when available)
-    if (verifiedGuestSession?.id && appointment?.id) {
-      const summary = marker
-        ? `${marker}\nBooking request: ${serviceName} · ${date} ${start}–${end}`
-        : `Booking request: ${serviceName} · ${date} ${start}–${end}`;
-      try {
-        const { rows: mirrorRows } = await guestMessageEncryption.insertGuestMessage(pool, 'guestKeyed', [verifiedGuestSession.id, guestName || 'Guest', summary, clientRequestId]);
-        const socketPayload = {
-          conversationId: null,
-          guestInquiry: true,
-          guestSessionId: verifiedGuestSession.id,
-          message: {
-            content: summary,
-            sender_type: 'guest',
-            sender_name: guestName || 'Guest',
-          },
-          senderName: guestName || 'Guest',
-          guestName,
-          guestEmail,
-          bookingId: bookingRow?.id || null,
-        };
-        if (mirrorRows.length) {
-          socketService.broadcastToUser(helperId, 'profile_chat:new_message', socketPayload);
-        }
-      } catch (e) {
-        logger.warn('[MessengerBooking] guest message mirror failed', { error: e.message });
-      }
-    }
+    await ensureGuestBookingMirror({guest:verifiedGuestSession,booking:bookingRow,marker,clientRequestId,guestName,guestEmail});
 
     return res.status(201).json({
       success: true,
@@ -2499,6 +2563,7 @@ exports.createMessengerGuestBooking = async (req, res, next) => {
       bookingId: bookingRow?.id || null,
       booking: bookingRow,
       marker,
+      mirrorConfirmed: true,
     });
   } catch (err) {
     if (err.code === 'SCHEDULING_CONFLICT') {

@@ -13,7 +13,7 @@ before(async()=>{
     plugins:[{name:'synthetic',setup(b){
       b.onResolve({filter:/^(socket\.io-client|.*\/(AuthContext|useSocket|axios)(\.jsx?)?)$/},args=>({path:path.basename(args.path).split('.')[0],namespace:'fixtures'}));
       b.onLoad({filter:/.*/,namespace:'fixtures'},({path:id})=>({loader:'jsx',resolveDir:src,contents:({
-        AuthContext:'export function useAuth(){return {user:null,hasHelperAccess:false}}',
+        AuthContext:'export function useAuth(){return {user:window.authUser,hasHelperAccess:false}}',
         useSocket:'export function useSocket(){return {socket:null,connectionState:"offline"}} export function subscribeSocketReconnect(){return ()=>{}}',
         axios:'export default new Proxy({}, {get:(_,key)=>window.api[key]})',
         socket:'export function io(...args){return window.fakeIo(...args)}',
@@ -96,4 +96,75 @@ test('verified guest code recovery and history through mounted dock with synthet
   await p.evaluate(()=>window.fixture.sockets.at(-1).fire('guest_chat:revoked'));
   await gate.locator('input[type=email]').waitFor();
   assert.equal(await p.evaluate(()=>sessionStorage.getItem('oxs:guest-verified:'+window.fixture.helperId+':personal')),null);
+});
+
+
+async function bookingFixture(t,auth) {
+  const p=await browser.newPage({viewport:{width:420,height:780}});
+  t.after(()=>p.close());
+  p.setDefaultTimeout(10000);
+  p.on('pageerror',err=>console.error(err.message));
+  const url='https://fixture.invalid/guest-profile'+(auth?'?auth=1':'');
+  if(!auth)await p.addInitScript(()=>{
+    const helperId='00000000-0000-4000-8000-000000000001';
+    sessionStorage.setItem('oxs:guest-contact:'+helperId+':personal',JSON.stringify({name:'Synthetic guest',email:'synthetic@example.invalid'}));
+    sessionStorage.setItem('oxs:guest-verified:'+helperId+':personal',JSON.stringify({guestToken:'a'.repeat(64),sessionId:'00000000-0000-4000-8000-000000000002',helperId,businessId:null,name:'Synthetic guest',email:'synthetic@example.invalid',expiresAt:Date.now()+3600000}));
+  });
+  await p.route('**/*',r=>r.request().isNavigationRequest()&&r.request().url()===url
+    ?r.fulfill({contentType:'text/html',body:`<!doctype html><html><meta name="viewport" content="width=device-width"><style>${css}</style><div id="root"></div></html>`})
+    :r.abort());
+  await p.goto(url);await p.addScriptTag({content:js});
+  return p;
+}
+
+for(const auth of [false,true])test('booking failure stays unconfirmed; confirmed retry stays scoped ('+(auth?'registered':'guest')+')',async t=>{
+  const p=await bookingFixture(t,auth);
+  if(auth){
+    await p.locator('textarea').first().fill('Establish fixture conversation');
+    await p.locator('.helper-chat-composer__send').click();
+    await p.waitForFunction(()=>window.fixture.posts.some(x=>x.url==='/chat/profile-message'));
+    await p.waitForTimeout(100);
+  }else await p.getByText('Previous fixture reply',{exact:true}).waitFor();
+  await p.locator('.messenger-availability-toggle').click();
+  const slots=p.locator('.messenger-availability__slot');
+  await slots.first().waitFor();
+  const bookingPath=auth?'/bookings':'/chat/sessions/guest/booking-request';
+  const posts=()=>p.evaluate(path=>window.fixture.posts.filter(x=>x.url===path).map(x=>x.body),bookingPath);
+  await slots.first().click();
+  await p.waitForFunction(()=>document.querySelector('.messenger-availability__slot')?.disabled===false);
+  assert.equal((await posts()).length,1);
+  assert.equal(await p.getByText(/Booking request sent/).count(),0);
+  assert.equal(await p.locator('.messenger-availability__slot').count(),2);
+  await p.evaluate(()=>window.fixture.bookingMode='ambiguous');
+  await slots.first().click();
+  await p.waitForFunction(()=>document.querySelector('.messenger-availability__slot')?.disabled===false);
+  assert.equal((await posts()).length,2);
+  assert.equal((await posts())[0].clientRequestId,(await posts())[1].clientRequestId);
+  assert.equal(await p.getByText(/Booking request sent/).count(),0);
+  await slots.nth(1).click();
+  await p.waitForFunction(()=>document.querySelector('.messenger-availability__slot')?.disabled===false);
+  assert.notEqual((await posts())[0].clientRequestId,(await posts())[2].clientRequestId);
+  await p.evaluate(()=>{window.fixture.bookingMode='success';window.fixture.bookingDelay=900;});
+  await slots.first().evaluate(el=>{el.click();el.click()});
+  if(auth){
+    await p.locator('textarea').first().fill('Draft during booking');
+    assert.equal(await p.locator('.helper-chat-composer__send').isDisabled(),true);
+  }
+  await p.getByRole('status',{name:'Event: Booking request sent'}).waitFor();
+  const sent=await posts();
+  assert.equal(sent.length,4);
+  assert.equal(sent[0].clientRequestId,sent[3].clientRequestId);
+  if(auth){
+    assert.equal(sent[3].conversationId,'fixture-conversation');
+    await p.getByText('Confirmed registered booking fixture',{exact:true}).waitFor();
+    assert.equal(await p.evaluate(()=>window.fixture.posts.filter(x=>x.url==='/chat/profile-message').length),1);
+    assert.equal(await p.locator('textarea').first().inputValue(),'Draft during booking');
+    await p.locator('.helper-chat-composer__send').click();
+    await p.waitForFunction(()=>window.fixture.posts.filter(x=>x.url==='/chat/profile-message').length===2);
+    const messages=await p.evaluate(()=>window.fixture.posts.filter(x=>x.url==='/chat/profile-message').map(x=>x.body));
+    assert.notEqual(messages[1].clientMessageId,sent[3].clientRequestId);
+  }else{
+    await p.getByText('Confirmed server booking fixture',{exact:true}).waitFor();
+    assert.equal(await p.evaluate(()=>window.fixture.posts.filter(x=>x.url==='/chat/profile-message').length),0);
+  }
 });

@@ -16,6 +16,8 @@ window.fixture={helperId,sessionId,guestToken,historyRequests:[],posts:[],socket
   {id:'file',itemType:'message',authorType:'helper_human',content:'',timestamp:'2026-01-01T00:00:01Z',attachments:[{filename:'synthetic.pdf',type:'application/pdf',url:'https://fixture.invalid/synthetic.pdf'}]},
 ]};
 const f=window.fixture;
+window.authUser=location.search.includes('auth=1')?{id:'00000000-0000-4000-8000-000000000003'}:null;
+f.bookingMode='fail';
 const error=status=>Object.assign(new Error('synthetic failure'),{response:{status}});
 window.api={
   async get(url,config={}){
@@ -24,6 +26,7 @@ window.api={
       if(f.historyFail)throw error(f.historyFail);
       return {data:structuredClone(f.historyRows)};
     }
+    if(url.endsWith('/available-slots'))return {data:{hasTemplate:true,slots:[{date:'2027-01-02',start:'09:00',end:'10:00'},{date:'2027-01-02',start:'11:00',end:'12:00'}]}};
     if(url==='/config/capabilities')return {data:{capabilities:{aiSupport:{available:false}}}};
     return {data:{helperStatus:'live'}};
   },
@@ -38,6 +41,18 @@ window.api={
       if(body.code!=='654321')throw error(400);
       return {data:{success:true,sessionId,helperId,businessId:null,guestToken,expiresInSeconds:1800,providerOnline:true}};
     }
+    if(url==='/chat/sessions/guest/booking-request'||url==='/bookings'){
+      await new Promise(resolve=>setTimeout(resolve,f.bookingDelay||250));
+      if(f.bookingMode==='fail')throw Object.assign(error(409),{response:{status:409,data:{code:'conflict'}}});
+      if(f.bookingMode==='ambiguous')return {data:{success:true}};
+      const bookingId='00000000-0000-4000-8000-000000000004';
+      if(url==='/chat/sessions/guest/booking-request'){
+        f.historyRows.push({id:'booking-confirmed',itemType:'message',authorType:'user',content:'Confirmed server booking fixture',timestamp:new Date().toISOString(),clientMessageId:body.clientRequestId});
+        return {data:{success:true,bookingId,appointmentId:'fixture-appointment',mirrorConfirmed:true}};
+      }
+      return {data:{success:true,data:{id:bookingId,mirrorConfirmed:true,chatMessage:{id:'registered-booking-marker',content:'Confirmed registered booking fixture',created_at:new Date().toISOString(),client_message_id:body.clientRequestId}}}};
+    }
+    if(url==='/chat/profile-message')return {data:{type:'live',conversationId:'fixture-conversation',messageId:'fixture-message'}};
     throw error(404);
   },
 };
@@ -62,7 +77,7 @@ function App(){
   const [destination,setDestination]=useState('helper');
   window.setDockOpen=setOpen;
   return <PublicProfileMessenger open={open} onOpen={()=>setOpen(true)} onClose={()=>setOpen(false)}
-    session={session} helperId={helperId} helperName="Synthetic helper" isGuest destination={destination}
+    session={session} helperId={helperId} helperName="Synthetic helper" isGuest={!window.authUser} destination={destination}
     onDestinationChange={setDestination} allowGuestContact allowLiveChat showLauncher={false}/>;
 }
 i18n.use(initReactI18next).init({lng:'en',fallbackLng:'en',resources:{en:{translation:en}},interpolation:{escapeValue:false}}).then(()=>{

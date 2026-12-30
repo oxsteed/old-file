@@ -113,13 +113,16 @@ describe('profile chat delivery', () => {
       status: 'pending',
     };
     const appointment = { id: 44, status: 'requested' };
+    const mirror = {id:'mirror-1',message:'[booking_req:booking-1|pending|2026-09-25|10:00|11:00]',client_message_id:requestId};
     mockQuery
       .mockResolvedValueOnce({ rows: [] }) // agreement gate
       .mockResolvedValueOnce({ rows: [booking] })
       .mockResolvedValueOnce({ rows: [appointment] })
+      .mockResolvedValueOnce({ rows: [mirror] })
       .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({ rows: [booking] })
-      .mockResolvedValueOnce({ rows: [appointment] });
+      .mockResolvedValueOnce({ rows: [appointment] })
+      .mockResolvedValueOnce({ rows: [mirror] });
 
     const req = {
       body: {
@@ -155,6 +158,87 @@ describe('profile chat delivery', () => {
     }));
     expect(mockQuery.mock.calls.filter(([sql]) => /INSERT INTO appointments/.test(sql))).toHaveLength(0);
     expect(mockQuery.mock.calls.filter(([sql]) => /INSERT INTO guest_profile_chat_messages/.test(sql))).toHaveLength(0);
+  });
+
+  test('a missing guest booking mirror fails closed, then exact retry repairs it once', async () => {
+    const requestId='33333333-3333-4333-8333-333333333333';
+    const booking={id:'booking-1',appointment_id:44,guest_session_id:'guest-session-1',helper_id:'helper-1',
+      business_id:null,service_name:'Fixture service',requested_date:'2026-09-25',
+      requested_start_time:'10:00:00',requested_end_time:'11:00:00',status:'pending'};
+    let stored=null, fail=true;
+    mockQuery.mockImplementation(async (sql,params)=>{
+      if(sql.includes('FROM booking_requests'))return {rows:[booking]};
+      if(sql.includes('FROM appointments'))return {rows:[{id:44}]};
+      if(sql.includes('FROM guest_profile_chat_messages'))return {rows:stored?[stored]:[]};
+      if(sql.includes('INSERT INTO guest_profile_chat_messages')){
+        if(fail)throw new Error('synthetic mirror failure');
+        stored={id:'mirror-1',message:params[2],client_message_id:params[3]};
+        return {rows:[{id:stored.id}]};
+      }
+      return {rows:[]};
+    });
+    const req={body:{helperId:'helper-1',clientRequestId:requestId,requestedDate:'2026-09-25',requestedStartTime:'10:00',requestedEndTime:'11:00'},
+      guestSession:{id:'guest-session-1',helper_id:'helper-1',business_id:null,guest_name:'Guest One',guest_email:'guest@example.invalid'},
+      user:null,get:()=>undefined};
+    const call=async()=>{const r={status:jest.fn().mockReturnThis(),json:jest.fn().mockReturnThis()};await chatController.createMessengerGuestBooking(req,r,jest.fn());return r;};
+    expect((await call()).status).toHaveBeenCalledWith(503);
+    fail=false;
+    const repaired=await call();
+    expect(repaired.status).toHaveBeenCalledWith(200);
+    expect(repaired.json).toHaveBeenCalledWith(expect.objectContaining({mirrorConfirmed:true,bookingId:'booking-1',appointmentId:44}));
+    expect((await call()).status).toHaveBeenCalledWith(200);
+    expect(mockQuery.mock.calls.filter(([sql])=>sql.includes('INSERT INTO guest_profile_chat_messages'))).toHaveLength(2);
+    expect(mockQuery.mock.calls.filter(([sql])=>sql.includes('INSERT INTO appointments'))).toHaveLength(0);
+    expect(socketService.broadcastToUser).toHaveBeenCalledTimes(1);
+    req.body.requestedStartTime='12:00';
+    expect((await call()).status).toHaveBeenCalledWith(409);
+  });
+
+  test('concurrent guest booking winner with different slot cannot receive an appointment from the losing request', async () => {
+    const svc=require('../controllers/chatBookingRequestsController');
+    const lifecycle=require('../services/bookingRequestLifecycle');
+    const create=jest.spyOn(svc,'createGuestChatBookingRequest').mockResolvedValue({id:'winner',guest_session_id:'guest-session-1',
+      helper_id:'helper-1',business_id:null,service_name:'Fixture',requested_date:'2026-09-25',requested_start_time:'12:00:00',
+      requested_end_time:'13:00:00',status:'pending'});
+    const slots=jest.spyOn(lifecycle,'validateBookingSlot').mockResolvedValue({ok:true});
+    mockQuery.mockResolvedValue({rows:[]});
+    const req={body:{helperId:'helper-1',clientRequestId:'33333333-3333-4333-8333-333333333333',requestedDate:'2026-09-25',
+      requestedStartTime:'10:00',requestedEndTime:'11:00',serviceName:'Fixture'},
+      guestSession:{id:'guest-session-1',helper_id:'helper-1',business_id:null,guest_name:'Guest One',guest_email:'guest@example.invalid'},user:null,get:()=>undefined};
+    const res={status:jest.fn().mockReturnThis(),json:jest.fn().mockReturnThis()};
+    try {
+      await chatController.createMessengerGuestBooking(req,res,jest.fn());
+      expect(create).toHaveBeenCalledTimes(1);
+      expect(res.status).toHaveBeenCalledWith(409);
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({code:'booking_idempotency_conflict'}));
+      expect(mockQuery.mock.calls.some(([sql])=>sql.includes('INSERT INTO appointments'))).toBe(false);
+    } finally {create.mockRestore();slots.mockRestore();}
+  });
+
+  test('partial guest booking recovery locks the appointment link and refuses another booking association', async () => {
+    const booking={id:'booking-incomplete',appointment_id:null,guest_session_id:'guest-session-1',helper_id:'helper-1',business_id:null,
+      service_name:'Fixture',requested_date:'2026-09-25',requested_start_time:'10:00:00',requested_end_time:'11:00:00',status:'pending'};
+    let conflict=true;
+    mockQuery.mockImplementation(async (sql,params)=>{
+      if(sql.includes('WHERE guest_session_id = $1 AND client_request_id = $2'))return {rows:[booking]};
+      if(sql.includes('SELECT a.* FROM appointments'))return {rows:[{id:44}]};
+      if(sql.includes('SELECT 1 FROM booking_requests WHERE appointment_id'))return {rows:conflict?[{one:1}]:[]};
+      if(sql.includes('UPDATE booking_requests SET appointment_id'))return {rows:[{...booking,appointment_id:44}]};
+      if(sql.includes('INSERT INTO guest_profile_chat_messages'))return {rows:[{id:'mirror'}]};
+      return {rows:[]};
+    });
+    const req={body:{helperId:'helper-1',clientRequestId:'33333333-3333-4333-8333-333333333333',serviceName:'Fixture',
+      requestedDate:'2026-09-25',requestedStartTime:'10:00',requestedEndTime:'11:00'},
+      guestSession:{id:'guest-session-1',helper_id:'helper-1',business_id:null,guest_name:'Guest One',guest_email:'guest@example.invalid'},user:null,get:()=>undefined};
+    const call=async()=>{const r={status:jest.fn().mockReturnThis(),json:jest.fn().mockReturnThis()};await chatController.createMessengerGuestBooking(req,r,jest.fn());return r;};
+    expect((await call()).status).toHaveBeenCalledWith(409);
+    expect(mockQuery.mock.calls.some(([sql])=>sql.includes('UPDATE booking_requests SET appointment_id'))).toBe(false);
+    conflict=false;
+    const repaired=await call();
+    expect(repaired.status).toHaveBeenCalledWith(201);
+    expect(repaired.json).toHaveBeenCalledWith(expect.objectContaining({mirrorConfirmed:true,appointmentId:44,bookingId:booking.id}));
+    expect(mockQuery.mock.calls.some(([sql])=>sql.includes('pg_advisory_xact_lock'))).toBe(true);
+    expect(mockQuery.mock.calls.some(([sql])=>sql.includes('INSERT INTO appointments'))).toBe(false);
   });
 
   test('rejects a malformed guest booking request id before touching the database', async () => {

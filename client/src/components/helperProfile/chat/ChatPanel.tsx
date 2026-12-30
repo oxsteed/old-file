@@ -236,6 +236,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
   // shared destructive-confirm dialog instead of window.confirm.
   const { confirmDestructive, dialog: confirmDialog } = useDestructiveConfirm();
   const [sending,          setSending]          = useState(false);
+  const sendingRef = useRef(false);
   const [guestName,        setGuestName]        = useState('');
   const [guestEmail,       setGuestEmail]       = useState('');
   /** Guest saved contact locally - send button sends message + this contact */
@@ -333,7 +334,9 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
   const prevHelperStatusRef = useRef<string | null>(null);
   const autoRetryLiveRef = useRef(false);
   const pendingProfileMessageIdRef = useRef<string | null>(null);
-  const pendingBookingRequestIdRef = useRef<string | null>(null);
+  const pendingBookingRequestIdsRef = useRef(new Map<string, string>());
+  const bookingSubmittingRef = useRef(false);
+  const [bookingSubmitting, setBookingSubmitting] = useState(false);
 
   // ── Live status polling ───────────────────────────────────────────────────
   useEffect(() => {
@@ -907,8 +910,8 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
     user,
   ]);
 
-  const handleSend = useCallback(async (text: string, attachment?: { url: string; key: string | null; name: string; size: number; mimeType: string }, retryMessage?: ChatMessage) => {
-    if (sending) return;
+  const handleSend = useCallback(async (text: string, attachment?: { url: string; key: string | null; name: string; size: number; mimeType: string }, retryMessage?: ChatMessage, bookingMessageId?: string) => {
+    if (sendingRef.current || (bookingSubmittingRef.current && !bookingMessageId)) return;
 
     if (isGuest && isProviderChatDestination(session.destination)) {
       const name = guestName.trim();
@@ -919,12 +922,14 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
       }
     }
 
+    sendingRef.current = true;
     const msgContent = retryMessage
       ? retryMessage.content
       : attachment
         ? `${text ? text + '\n' : ''}[attachment:${attachment.url}|${attachment.name}|${attachment.mimeType}]`
         : text;
     const clientMessageId = retryMessage?.clientMessageId
+      || bookingMessageId
       || pendingProfileMessageIdRef.current
       || createMessageRequestId();
     pendingProfileMessageIdRef.current = clientMessageId;
@@ -1099,6 +1104,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
       updateMessageDeliveryStatus(userMsg.id, recoveredByLiveChat ? 'delivered' : 'failed');
       pendingProfileMessageIdRef.current = null;
     } finally {
+      sendingRef.current = false;
       setSending(false);
     }
   }, [
@@ -1951,11 +1957,29 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
             helperId={helperId}
             businessId={businessId}
             open={showAvailability}
+            submitting={bookingSubmitting || sending}
             onClose={() => {
               setShowAvailability(false);
               setProposingBookingId(null);
             }}
             onSelectSlot={async (slot) => {
+              if (bookingSubmittingRef.current || sendingRef.current) return;
+              bookingSubmittingRef.current = true;
+              setBookingSubmitting(true);
+              const requestScope = JSON.stringify([user?.id, helperId, businessId, conversationId,
+                readGuestVerifiedSession(helperId, businessId)?.sessionId, proposingBookingId,
+                schedulingQuote?.kind, schedulingQuote?.id, slot.serviceId, slot.date, slot.start, slot.end,
+                slot.startIso, slot.endIso, slot.timezone]);
+              const bookingRequestId = () => {
+                const pending = pendingBookingRequestIdsRef.current;
+                const existing = pending.get(requestScope);
+                if (existing) return existing;
+                const id = createMessageRequestId();
+                pending.set(requestScope, id);
+                return id;
+              };
+              const completeRequest = () => pendingBookingRequestIdsRef.current.delete(requestScope);
+              try {
               const locale = localStorage.getItem('oxs:language') || 'en';
               const tz = slot.timezone || resolveClientTimezone();
 
@@ -1963,7 +1987,8 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
                 const payload = buildProposeBookingPayload({ ...slot, timezone: tz });
                 if (!payload) return;
                 try {
-                  await api.post(`/chat/booking-requests/${proposingBookingId}/propose`, payload);
+                  const { data } = await api.post(`/chat/booking-requests/${proposingBookingId}/propose`, payload);
+                  if (data?.success !== true || !data?.booking?.id) throw new Error('booking_not_confirmed');
                   try {
                     window.dispatchEvent(new CustomEvent('oxs:booking-chat-updated', {
                       detail: { bookingId: proposingBookingId },
@@ -1986,8 +2011,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
 
               if (schedulingQuote?.kind && schedulingQuote?.id) {
                 const verified = isGuest ? readGuestVerifiedSession(helperId, businessId) : null;
-                const clientRequestId = pendingBookingRequestIdRef.current || createMessageRequestId();
-                pendingBookingRequestIdRef.current = clientRequestId;
+                const clientRequestId = bookingRequestId();
                 try {
                   const { data } = await api.post(
                     `/chat/quotes/${schedulingQuote.kind}/${schedulingQuote.id}/schedule`,
@@ -2014,7 +2038,8 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
                         }
                       : undefined,
                   );
-                  pendingBookingRequestIdRef.current = null;
+                  if (data?.success !== true || !data?.bookingId) throw new Error('booking_not_confirmed');
+                  completeRequest();
                   toast.success(t('helperProfile.messenger.slotBookingToast'));
                   const whenBits = `${slot.date} ${slot.start}–${slot.end}`;
                   const confirm: TimelineEvent = {
@@ -2048,7 +2073,11 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
               }
 
               
-              // Provider inbox/profile schedule with no quote: durable booking for conversation customer
+              // Provider inbox/profile schedule must target a real customer thread.
+              if (isProviderActor && !conversationId) {
+                toast.error(t('helperProfile.messenger.slotBookingFailed'));
+                return;
+              }
               if (isProviderActor && conversationId) {
                 try {
                   const tz = slot.timezone || resolveClientTimezone();
@@ -2063,8 +2092,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
                     serviceName: slot.serviceName,
                     timezone: tz,
                   });
-                  const clientRequestId = pendingBookingRequestIdRef.current || createMessageRequestId();
-                  pendingBookingRequestIdRef.current = clientRequestId;
+                  const clientRequestId = bookingRequestId();
                   const { data } = await api.post('/chat/booking-requests', {
                     conversationId,
                     helperId,
@@ -2081,7 +2109,8 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
                     source: 'messenger_provider_schedule',
                     clientRequestId,
                   });
-                  pendingBookingRequestIdRef.current = null;
+                  if (data?.success !== true || !(data?.booking?.id || data?.bookingId)) throw new Error('booking_not_confirmed');
+                  completeRequest();
                   toast.success(t('helperProfile.messenger.slotBookingToast'));
                   try {
                     window.dispatchEvent(new CustomEvent('oxs:booking-chat-updated', {
@@ -2135,7 +2164,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
                 return;
               }
 
-const textMsg = buildSlotRequestMessage({
+              const textMsg = buildSlotRequestMessage({
                 date: slot.date,
                 start: slot.start,
                 end: slot.end,
@@ -2147,11 +2176,7 @@ const textMsg = buildSlotRequestMessage({
                 timezone: tz,
               });
               if (!textMsg) return;
-              setShowAvailability(false);
-              const clientRequestId = isGuest
-                ? (pendingBookingRequestIdRef.current || createMessageRequestId())
-                : null;
-              if (clientRequestId) pendingBookingRequestIdRef.current = clientRequestId;
+              const clientRequestId = bookingRequestId();
 
               const payload = buildMessengerBookingPayload({
                 helperId,
@@ -2169,9 +2194,10 @@ const textMsg = buildSlotRequestMessage({
                 description: textMsg,
               });
 
-              let bookingMeta: { bookingId?: string; appointmentId?: string } = {};
+              let bookingMeta: { bookingId?: string; appointmentId?: string; status?: string; chatMessage?: any } = {};
               try {
-                if (user && payload) {
+                if (!payload) throw new Error('booking_payload_invalid');
+                if (user && !isGuest) {
                   const row = await createBookingRequest({
                     helperId: payload.helperId,
                     businessId: payload.businessId,
@@ -2181,14 +2207,15 @@ const textMsg = buildSlotRequestMessage({
                     requestedEndTime: payload.requestedEndTime,
                     description: payload.description,
                     confirmationHours: 24,
-                    conversationId: (session as any)?.conversationId || undefined,
+                    conversationId: conversationId || undefined,
+                    clientRequestId,
                     serviceId: payload.serviceId,
                     timezone: payload.timezone,
                     source: 'messenger_picker',
                   });
-                  bookingMeta = { bookingId: row?.id || row?.bookingId };
-                  toast.success(t('helperProfile.messenger.slotBookingToast'));
-                } else if (isGuest && payload) {
+                  bookingMeta = { bookingId: row?.id || row?.bookingId, status: row?.status, chatMessage: row?.chatMessage };
+                  if (!bookingMeta.bookingId || (conversationId && (row?.mirrorConfirmed !== true || !row?.chatMessage?.id))) throw new Error('booking_not_confirmed');
+                } else if (isGuest) {
                   const verified = readGuestVerifiedSession(helperId, businessId);
                   if (!verified) {
                     toast.error(t('helperProfile.messenger.guestSessionExpired'));
@@ -2208,11 +2235,20 @@ const textMsg = buildSlotRequestMessage({
                   bookingMeta = {
                     appointmentId: data?.appointmentId || data?.appointment?.id,
                     bookingId: data?.bookingId,
+                    status: data?.booking?.status,
                   };
-                  pendingBookingRequestIdRef.current = null;
-                  toast.success(t('helperProfile.messenger.slotBookingToast'));
+                  if (data?.success !== true || !bookingMeta.bookingId || !bookingMeta.appointmentId || data?.mirrorConfirmed !== true) throw new Error('booking_not_confirmed');
+                } else {
+                  throw new Error('booking_actor_missing');
                 }
+                completeRequest();
+                toast.success(t('helperProfile.messenger.slotBookingToast'));
+                setShowAvailability(false);
               } catch (err: any) {
+                if (isGuest && err?.response?.status === 401) {
+                  handleGuestSocketExpired();
+                  return;
+                }
                 const code = err?.response?.data?.code;
                 const agreements = err?.response?.data?.agreements;
                 if (code === 'agreement_required') {
@@ -2229,9 +2265,10 @@ const textMsg = buildSlotRequestMessage({
                       : t('helperProfile.messenger.slotBookingFailed'),
                   );
                 }
+                return;
               }
 
-              // Optimistic confirmation chip in the timeline
+              // Confirmation only after the durable request was verified.
               const whenBits = `${slot.date} ${slot.start}–${slot.end}`;
               const confirm: TimelineEvent = {
                 id: `evt-${Date.now()}-booking`,
@@ -2258,11 +2295,29 @@ const textMsg = buildSlotRequestMessage({
                 timeline: [...prev.timeline, confirm],
               }));
 
-              // Still post the structured chat message so the provider sees intent in-thread
+              // The guest endpoint already mirrors the durable booking to its
+              // guest thread with the request ID. Do not send a second copy.
+              if (isGuest) {
+                setGuestHistoryRetry(n => n + 1);
+                return;
+              }
+              if (bookingMeta.chatMessage?.id) {
+                // Existing primary thread has a durable server-authored
+                // marker, independent of the provider's realtime presence.
+                const m = bookingMeta.chatMessage;
+                setSession(prev => prev.timeline.some(i => String(i.id)===String(m.id)) ? prev : ({
+                  ...prev,timeline:[...prev.timeline,{id:String(m.id),itemType:'message',authorType:'user',
+                    content:String(m.content || ''),timestamp:String(m.created_at || new Date().toISOString()),
+                    clientMessageId:m.client_message_id,deliveryStatus:'delivered'} as ChatMessage],
+                }));
+                return;
+              }
+              // No primary thread yet: use the established profile message
+              // creation path with a separate durable ID and visible retry.
               const withBookingMarker = bookingMeta.bookingId
                 ? appendBookingRequestMarker(textMsg, {
                     id: bookingMeta.bookingId,
-                    status: 'pending',
+                    status: bookingMeta.status || 'pending',
                     date: slot.date,
                     start: slot.start,
                     end: slot.end,
@@ -2270,7 +2325,11 @@ const textMsg = buildSlotRequestMessage({
                     serviceId: slot.serviceId,
                   })
                 : textMsg;
-              await handleSend(withBookingMarker);
+              await handleSend(withBookingMarker, undefined, undefined, clientRequestId);
+              } finally {
+                bookingSubmittingRef.current = false;
+                setBookingSubmitting(false);
+              }
             }}
           />
         </>
@@ -2335,6 +2394,7 @@ const textMsg = buildSlotRequestMessage({
           ) : undefined
         }
         disabled={!!(isGuest && isProviderChatDestination(session.destination) && !guestContactSaved)}
+        sendLocked={bookingSubmitting || sending}
         conversationId={conversationId}
         placeholder={
           session.destination === 'oxsteed'

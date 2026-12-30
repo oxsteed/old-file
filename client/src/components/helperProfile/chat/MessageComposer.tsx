@@ -24,6 +24,7 @@ interface MessageComposerProps {
   /** Extra hint above the textarea (e.g. guest flow: contact saved) */
   hint?: React.ReactNode;
   disabled?: boolean;
+  sendLocked?: boolean;
   /** A closed dock must never keep a hidden microphone or preview active. */
   voiceEnabled?: boolean;
   /** conversationId needed for server-side upload; omit to disable upload */
@@ -44,6 +45,7 @@ const MessageComposer: React.FC<MessageComposerProps> = ({
   roomy = false,
   hint,
   disabled: disabledProp = false,
+  sendLocked = false,
   voiceEnabled = true,
   conversationId,
   textareaRef: externalTextareaRef,
@@ -148,7 +150,7 @@ const MessageComposer: React.FC<MessageComposerProps> = ({
 
   const submit = () => {
     const trimmed = text.trim();
-    if ((!trimmed && !pendingAttachment) || isDisabled || uploading) return;
+    if ((!trimmed && !pendingAttachment) || isDisabled || uploading || sendLocked) return;
     onSend(trimmed, pendingAttachment ?? undefined);
     setText('');
     setPendingAttachment(null);
@@ -271,7 +273,7 @@ const MessageComposer: React.FC<MessageComposerProps> = ({
         )}
         <button
           onClick={submit}
-          disabled={(!text.trim() && !pendingAttachment) || isDisabled || uploading}
+          disabled={(!text.trim() && !pendingAttachment) || isDisabled || uploading || sendLocked}
           className="helper-chat-composer__send"
           aria-label={t('messages.sendMessage')} data-track-private
         >
