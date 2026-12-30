@@ -103,6 +103,7 @@ psql_fixture -f scripts/migration-baseline-reference-seeds.sql > "$out/seed-cand
 fixture_end="$(psql_fixture -c 'SELECT clock_timestamp()')"
 psql_fixture -v fixture_start="$fixture_start" -v fixture_end="$fixture_end" -f scripts/migration-baseline-seed-stage-one.sql > "$meta/seed-stage-one.json"
 psql_fixture -v fixture_start="$fixture_start" -v fixture_end="$fixture_end" -f scripts/migration-baseline-seed-stage-two.sql > "$meta/seed-stage-two.json"
+"$node_bin" scripts/migration-baseline-static-catalog.cjs --projection-sql | psql_fixture -v fixture_start="$fixture_start" -v fixture_end="$fixture_end" > "$meta/static-catalog-projection.json"
 psql_fixture -f scripts/migration-baseline-sequence-state.sql > "$meta/sequence-state.ndjson"
 psql_fixture -f scripts/migration-baseline-mv-state.sql > "$meta/mv-state.ndjson"
 "$node_bin" scripts/migration-baseline-reference-evidence.cjs --capture "$out"

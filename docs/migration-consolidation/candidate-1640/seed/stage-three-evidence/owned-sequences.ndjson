@@ -1,0 +1,13 @@
+{"table": "career_retention_rules", "column": "id", "schema": "public", "sequence": "career_retention_rules_id_seq"}
+{"table": "categories", "column": "id", "schema": "public", "sequence": "categories_id_seq"}
+{"table": "consulting_packages", "column": "id", "schema": "public", "sequence": "consulting_packages_id_seq"}
+{"table": "corporate_departments", "column": "id", "schema": "public", "sequence": "corporate_departments_id_seq"}
+{"table": "corporate_titles", "column": "id", "schema": "public", "sequence": "corporate_titles_id_seq"}
+{"table": "credit_limit_rules", "column": "id", "schema": "public", "sequence": "credit_limit_rules_id_seq"}
+{"table": "demand_taxonomy_nodes", "column": "id", "schema": "public", "sequence": "demand_taxonomy_nodes_id_seq"}
+{"table": "demand_taxonomy_rules", "column": "id", "schema": "public", "sequence": "demand_taxonomy_rules_id_seq"}
+{"table": "fee_config", "column": "id", "schema": "public", "sequence": "fee_config_id_seq"}
+{"table": "licenses_lookup", "column": "id", "schema": "public", "sequence": "licenses_lookup_id_seq"}
+{"table": "skills_lookup", "column": "id", "schema": "public", "sequence": "skills_lookup_id_seq"}
+{"table": "team_permissions", "column": "id", "schema": "public", "sequence": "team_permissions_id_seq"}
+{"table": "template_pricing", "column": "id", "schema": "public", "sequence": "template_pricing_id_seq"}

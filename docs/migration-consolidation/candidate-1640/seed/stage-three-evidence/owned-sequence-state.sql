@@ -1,0 +1,13 @@
+SELECT pg_catalog.setval('public.career_retention_rules_id_seq'::regclass,33,true);
+SELECT pg_catalog.setval('public.categories_id_seq'::regclass,85,true);
+SELECT pg_catalog.setval('public.consulting_packages_id_seq'::regclass,4,true);
+SELECT pg_catalog.setval('public.corporate_departments_id_seq'::regclass,8,true);
+SELECT pg_catalog.setval('public.corporate_titles_id_seq'::regclass,74,true);
+SELECT pg_catalog.setval('public.credit_limit_rules_id_seq'::regclass,8,true);
+SELECT pg_catalog.setval('public.demand_taxonomy_nodes_id_seq'::regclass,4,true);
+SELECT pg_catalog.setval('public.demand_taxonomy_rules_id_seq'::regclass,10,true);
+SELECT pg_catalog.setval('public.fee_config_id_seq'::regclass,8,true);
+SELECT pg_catalog.setval('public.licenses_lookup_id_seq'::regclass,750,true);
+SELECT pg_catalog.setval('public.skills_lookup_id_seq'::regclass,1257,true);
+SELECT pg_catalog.setval('public.team_permissions_id_seq'::regclass,108,true);
+SELECT pg_catalog.setval('public.template_pricing_id_seq'::regclass,42,true);

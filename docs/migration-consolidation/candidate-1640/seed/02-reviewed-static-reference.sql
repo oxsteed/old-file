@@ -152,7 +152,8 @@ VALUES
   ('NG', 14000, 'NGN', TRUE, NOW()), -- PPP adjusted (~$3 USD equivalent)
   ('PH', 1600, 'PHP', TRUE, NOW()),  -- PPP adjusted (~$3 USD equivalent)
   ('TH', 10500, 'THB', TRUE, NOW()), -- PPP adjusted (~$3 USD equivalent)
-  ('VN', 670000, 'VND', TRUE, NOW()) -- PPP adjusted (~$3 USD equivalent);
+  ('VN', 670000, 'VND', TRUE, NOW()) -- PPP adjusted (~$3 USD equivalent)
+;
 
 -- Exact reviewed source: 20261209133310_site_links.sql
 INSERT INTO public.site_links (key, url) VALUES

@@ -94,6 +94,32 @@ function sequenceSql(ownership,states){
  }
  return output.join('\n')+'\n';
 }
+// Independent lexer for the narrow generated INSERT-only grammar.
+// No function, expression, identifier, raw token or statement outside
+// exact static column lists and quoted literals/NULL is allowed.
+function validateSeedSql(sql){
+ const tables=spec().tables;let i=0;
+ for(const t of tables){
+  const prefix='INSERT INTO public.'+ident(t.table)+' ('+t.columns.map(ident).join(',')+') VALUES (';
+  for(let row=0;row<Number(t.expectedRows);row++){
+   assert(sql.startsWith(prefix,i),'static SQL statement/table order');i+=prefix.length;
+   for(let col=0;col<t.columns.length;col++){
+    let isNull=false;
+    if(sql.startsWith('NULL',i)){i+=4;isNull=true;}
+    else{
+     const escaped=sql.startsWith("E'",i);if(escaped)i++;
+     assert.equal(sql[i++],"'","static SQL literal expected");let closed=false;
+     while(i<sql.length){const c=sql[i++];if(escaped&&c==='\\'){assert(i<sql.length);i++;continue;}if(c==="'"){if(sql[i]==="'"){i++;continue;}closed=true;break;}}
+     assert(closed,'unterminated static literal');
+    }
+    if(t.mustBeNull.includes(t.columns[col]))assert(isNull,'non-null actor/review field');
+    const sep=col+1===t.columns.length?');\n':',';
+    assert(sql.startsWith(sep,i),'static SQL literal delimiter');i+=sep.length;
+   }
+  }
+ }
+ assert.equal(i,sql.length,'unexpected static SQL tail');
+}
 function verifyExport(dir,sequenceFile,referenceEvidence){
  const refBytes=fs.readFileSync(referenceEvidence),ref=JSON.parse(refBytes);
  assert.equal(ref.historicalApplied,1640);assert.equal(ref.historicalChecksumVerified,1640);assert.equal(ref.baselineActivationAuthorized,false);
@@ -110,6 +136,7 @@ function verifyExport(dir,sequenceFile,referenceEvidence){
  // column and row-count guarded source fixture.
  assert(!/(?:sk_live_[A-Za-z0-9]+|AKIA[A-Z0-9]{16}|-----BEGIN [A-Z ]*PRIVATE KEY|https?:\/\/[^\s/:]+:[^\s/@]+@|[A-Za-z0-9_.+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})/i.test(sql),'credential/contact-shaped content blocked');
  assert(!/^\\/m.test(sql),'psql meta-command-shaped text blocked');
+ validateSeedSql(sql);
  const counts={};for(const m of sql.matchAll(/^INSERT INTO public\."([a-z_][a-z_0-9]*)" \(([^)]*)\) VALUES \(/gm)){const t=spec().tables.find(t=>t.table===m[1]);assert(t&&m[2]===t.columns.map(ident).join(','));counts[m[1]]=(counts[m[1]]||0)+1;}
  assert.deepEqual(Object.keys(counts).sort(),spec().tables.map(t=>t.table).sort());
  for(const t of spec().tables)assert.equal(counts[t.table],Number(t.expectedRows),t.table+' export row count');
@@ -125,4 +152,4 @@ if(require.main===module){const [mode,...args]=process.argv.slice(2);
  else if(mode==='--verify-export'&&args.length===3)console.log(JSON.stringify(verifyExport(...args)));
  else throw Error('explicit static catalog export command required');
 }
-module.exports={spec,exportSql,projectionSql,ownershipSql,validateProjection,sequenceSql,verifyExport};
+module.exports={spec,exportSql,projectionSql,ownershipSql,validateProjection,sequenceSql,verifyExport,validateSeedSql};

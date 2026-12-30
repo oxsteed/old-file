@@ -3,7 +3,7 @@
 # data copied, no real DB/provider and no baseline activation.
 set -euo pipefail
 umask 077
-[[ $# -eq 5 && ( "$1" == --prove-schema-only || "$1" == --prove-first-seeds || "$1" == --prove-second-seeds ) ]]
+[[ $# -eq 5 && ( "$1" == --prove-schema-only || "$1" == --prove-first-seeds || "$1" == --prove-second-seeds || "$1" == --prove-static-catalog ) ]]
 mode="$1"
 [[ "$(uname -s)" == Linux && "$EUID" -ne 0 ]]
 [[ "${PRACTICE_NATIVE_DISPOSABLE:-}" == true && "${PRACTICE_NO_EGRESS_NET:-}" == "$(readlink /proc/self/ns/net)" ]]
@@ -14,6 +14,7 @@ repo="$(realpath "$2")"; node_bin="$(realpath "$3")"; ref="$(realpath "$4")";out
 expected_out=migration-baseline-candidate-1640
 [[ "$mode" != --prove-first-seeds ]] || expected_out=migration-baseline-candidate-1640-first-seeds
 [[ "$mode" != --prove-second-seeds ]] || expected_out=migration-baseline-candidate-1640-second-seeds
+[[ "$mode" != --prove-static-catalog ]] || expected_out=migration-baseline-candidate-1640-static-catalog
 [[ "$out" == /* && "$(basename "$out")" == "$expected_out" && ! -e "$out" && ! -L "$out" ]]
 [[ "$(realpath "$(dirname "$out")")" == "$(dirname "$out")" && -O "$(dirname "$out")" ]]
 rootdir="${PRACTICE_DISPOSABLE_ROOT:?}"
@@ -55,7 +56,7 @@ if [[ "$mode" != --prove-schema-only ]]; then
 DO $$ BEGIN IF EXISTS(SELECT 1 FROM public.currency_minor_units) OR EXISTS(SELECT 1 FROM public.credit_business_holidays) OR EXISTS(SELECT 1 FROM public.activity_tracking_rollout) OR EXISTS(SELECT 1 FROM public.country_access) THEN RAISE EXCEPTION 'seed target not empty'; END IF; END $$;
 SQL
    "$node_bin" scripts/migration-baseline-seed-stage-one.cjs --emit
-   if [[ "$mode" == --prove-second-seeds ]]; then
+   if [[ "$mode" == --prove-second-seeds || "$mode" == --prove-static-catalog ]]; then
      "$node_bin" - <<'JS'
  const s=require('./scripts/migration-baseline-seed-stage-two.cjs');s.verify();
  const tables=Object.keys(s.expected);
@@ -63,10 +64,22 @@ SQL
 JS
      "$node_bin" scripts/migration-baseline-seed-stage-two.cjs --emit
    fi
+   if [[ "$mode" == --prove-static-catalog ]]; then
+     "$node_bin" - <<'JS'
+ const s=require('./scripts/migration-baseline-static-catalog.cjs');
+ const r=require('./scripts/migration-baseline-static-catalog-roundtrip.cjs');r.verify();
+ const tables=s.spec().tables.map(t=>t.table);
+ console.log("DO $$ BEGIN IF "+tables.map(t=>"EXISTS(SELECT 1 FROM public."+t+")").join(" OR ")+" THEN RAISE EXCEPTION 'static seed target not empty'; END IF; END $$;");
+JS
+     "$node_bin" scripts/migration-baseline-static-catalog-roundtrip.cjs --emit
+   fi
    "$node_bin" scripts/migration-baseline-candidate.cjs --emit-post-data
  } | psql_fixture
 else
  "$node_bin" scripts/migration-baseline-candidate.cjs --emit-schema | psql_fixture
+fi
+if [[ "$mode" == --prove-static-catalog ]]; then
+ "$node_bin" scripts/migration-baseline-final-state.cjs --emit | psql_fixture >/dev/null
 fi
 fixture_end="$(psql_fixture -c 'SELECT clock_timestamp()')"
 psql_fixture -c "SELECT coalesce(jsonb_agg(jsonb_build_object('filename',filename,'status',status,'checksum',checksum) ORDER BY filename),'[]'::jsonb) FROM _migrations" > "$out/ledger.json"
@@ -90,13 +103,19 @@ if [[ "$mode" != --prove-schema-only ]]; then
  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(out,'ledger.json'))),[]);
  assert.equal(fs.readFileSync(path.join(out,'schema-truth-proof.txt'),'utf8'),'schema_cast_and_truth_verified\n');
  const expected=['activity_tracking_rollout','country_access','credit_business_holidays','currency_minor_units','spatial_ref_sys'];
- if(mode==='--prove-second-seeds')expected.push(...Object.keys(require('./scripts/migration-baseline-seed-stage-two.cjs').expected));
+ if(['--prove-second-seeds','--prove-static-catalog'].includes(mode))expected.push(...Object.keys(require('./scripts/migration-baseline-seed-stage-two.cjs').expected));
+ if(mode==='--prove-static-catalog')expected.push(...require('./scripts/migration-baseline-static-catalog.cjs').spec().tables.map(t=>t.table));
  assert.deepEqual(e.seedRows(fs.readFileSync(path.join(out,'seed-candidates.ndjson'))).map(r=>r.table),expected.sort());
 JS
  "$node_bin" scripts/migration-baseline-seed-stage-one.cjs --compare "$ref-seed-state" "$out"
- if [[ "$mode" == --prove-second-seeds ]]; then
+ if [[ "$mode" == --prove-second-seeds || "$mode" == --prove-static-catalog ]]; then
    psql_fixture -v fixture_start="$fixture_start" -v fixture_end="$fixture_end" -f scripts/migration-baseline-seed-stage-two.sql > "$out/seed-stage-two.json"
    "$node_bin" scripts/migration-baseline-seed-stage-two.cjs --compare "$ref-seed-state" "$out"
+ fi
+ if [[ "$mode" == --prove-static-catalog ]]; then
+   "$node_bin" scripts/migration-baseline-static-catalog.cjs --projection-sql | psql_fixture -v fixture_start="$fixture_start" -v fixture_end="$fixture_end" > "$out/static-catalog-projection.json"
+   "$node_bin" scripts/migration-baseline-static-catalog-roundtrip.cjs --compare "$ref-seed-state" "$out"
+   "$node_bin" scripts/migration-baseline-final-state.cjs --compare "$ref-seed-state" "$out"
  fi
  complete=1
  exit 0
