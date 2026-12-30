@@ -206,6 +206,10 @@ test('merchant home v2 command center states and writes', { timeout: 120000 }, a
     write: false,
     outdir: 'fixture',
     format: 'esm',
+    splitting: true,
+    metafile: true,
+    entryNames: 'fixture',
+    chunkNames: 'chunk-[name]-[hash]',
     define: { 'import.meta.env': '{}' },
     loader: { '.css': 'css', '.svg': 'dataurl' },
     plugins: [{
@@ -235,15 +239,25 @@ test('merchant home v2 command center states and writes', { timeout: 120000 }, a
     }],
   });
 
-  const js = bundle.outputFiles.find((file) => file.path.endsWith('.js')).text;
-  const css = bundle.outputFiles.find((file) => file.path.endsWith('.css'))?.text || '';
+  // Keep all fixture CSS available for visual assertions, but serve JS as
+  // genuine split modules so requests prove when optional panels load.
+  const jsFiles = new Map(bundle.outputFiles.filter(file => file.path.endsWith('.js'))
+    .map(file => ['/' + path.basename(file.path), file.contents]));
+  assert.ok(jsFiles.has('/fixture.js'));
+  const css = bundle.outputFiles.filter(file => file.path.endsWith('.css')).map(file => file.text).join('\n');
+  const deferred = Object.fromEntries(['RestaurantMenuManager','RestaurantFinanceWorkspace','RestaurantMyShiftPanel','StaffScheduler','DisplayFleetPanel'].map(name => {
+    const output = Object.entries(bundle.metafile.outputs).find(([file, data]) => file.endsWith('.js') && data.entryPoint?.endsWith('/' + name + '.jsx'));
+    assert.ok(output, 'missing split entry ' + name);
+    return [name, '/' + path.basename(output[0])];
+  }));
   const styles = fs.readFileSync(path.join(root, 'src/styles/FoodPages.css'), 'utf8');
   const server = http.createServer((req, res) => {
-    if (req.url === '/fixture.js') {
+    if (jsFiles.has(req.url)) {
       res.setHeader('content-type', 'text/javascript');
-      res.end(js);
+      res.end(jsFiles.get(req.url));
       return;
     }
+    if (req.url.endsWith('.js')) { res.statusCode = 404; res.end(); return; }
     res.setHeader('content-type', 'text/html');
     res.end(`<!doctype html><html lang="en"><head><meta charset="utf-8"><style>
       :root{--primary-color:#9a3412;--app-text:#142036;--muted-text:#475569;--card-bg:#fff;--border-color:#dbe3ef;--soft-bg:#f1f5f9;--app-bg:#f7f9fc;--color-text:#0f172a;--color-text-faint:#374151;--color-surface:#ffffff;--color-surface-2:#f1f5f9;--color-border-strong:#cbd5e1;--color-action:#c2410c;--color-action-hover:#9a3412;--color-success:#166534;--color-success-bg:rgba(22,163,74,.08);--color-error:#b91c1c;--color-error-bg:rgba(220,38,38,.08);--color-warning:#854d0e;--color-warning-bg:rgba(202,138,4,.08);--color-info:#1d4ed8;--color-card-bg:#ffffff;--color-border:rgba(203,213,225,0.7);--color-primary:#9a3412;--color-text-muted:#1f2937}
@@ -262,6 +276,14 @@ test('merchant home v2 command center states and writes', { timeout: 120000 }, a
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   page.setDefaultTimeout(15000);
   const errors = [];
+  const moduleRequests = new Set();
+  const origin = 'http://127.0.0.1:' + server.address().port;
+  page.on('request', request => {
+    const url = new URL(request.url());
+    if (url.origin === origin) moduleRequests.add(url.pathname);
+  });
+  // Synthetic browser: no third-party SDK, provider, media or network work.
+  await page.route('**/*', route => route.request().url().startsWith(origin + '/') ? route.continue() : route.abort());
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => { if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) errors.push(`console: ${message.text()}`); });
   const artifactDir = process.env.ARTIFACT_DIR || path.join(require('node:os').tmpdir(), 'oxsteed-merchant-home');
@@ -367,6 +389,9 @@ test('merchant home v2 command center states and writes', { timeout: 120000 }, a
     assert.equal(await page.locator('[data-hide-nav="true"]').count(), 1, 'dashboard hides consumer nav');
     assert.equal(await page.locator('[data-hide-footer="true"]').count(), 1, 'dashboard hides consumer footer');
     assert.equal(await page.getByRole('tablist', { name: 'Merchant sections' }).count(), 1);
+    for (const [name, url] of Object.entries(deferred)) {
+      assert.equal(moduleRequests.has(url), false, name + ' must not load with the home shell');
+    }
 
     // Error: unknown with retry, still no all clear.
     await installHandler({ mode: 'error' });
@@ -647,7 +672,11 @@ test('merchant home v2 command center states and writes', { timeout: 120000 }, a
 
     // Other tabs smoke plus schedule/displays deep links.
     for (const label of ['Orders', 'Menu', 'Displays', 'Home']) {
+      const expected = { Menu: deferred.RestaurantMenuManager, Displays: deferred.DisplayFleetPanel }[label];
+      const moduleLoaded = expected && !moduleRequests.has(expected)
+        ? page.waitForRequest(request => new URL(request.url()).pathname === expected) : Promise.resolve();
       await page.getByRole('tab', { name: label, exact: true }).click();
+      await moduleLoaded;
       await page.waitForFunction(
         (name) => [...document.querySelectorAll('[role="tab"]')]
           .some((tab) => tab.textContent.trim() === name && tab.getAttribute('aria-selected') === 'true'),
@@ -657,6 +686,10 @@ test('merchant home v2 command center states and writes', { timeout: 120000 }, a
     await page.evaluate(() => window.render('/restaurants/merchant?business=3&tab=schedule'));
     await page.waitForFunction(() => [...document.querySelectorAll('[role="tab"]')]
       .some((tab) => tab.textContent.trim() === 'Staff schedule' && tab.getAttribute('aria-selected') === 'true'));
+    await page.waitForFunction(() => window.calls.some(call => call.url.includes('/staff/shifts')));
+    assert.ok(moduleRequests.has(deferred.StaffScheduler), 'authorized schedule actually loaded its split module');
+    assert.ok(moduleRequests.has(deferred.RestaurantMenuManager), 'menu module loaded on menu tab');
+    assert.ok(moduleRequests.has(deferred.DisplayFleetPanel), 'display module loaded on display tab');
     await page.evaluate(() => window.render('/restaurants/merchant?business=3&tab=displays'));
     await page.waitForFunction(() => [...document.querySelectorAll('[role="tab"]')]
       .some((tab) => tab.textContent.trim() === 'Displays' && tab.getAttribute('aria-selected') === 'true'));

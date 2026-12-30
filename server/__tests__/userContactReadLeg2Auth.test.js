@@ -64,7 +64,7 @@ test('corrupt encrypted OTP/reset contact returns neutral response before claimi
 
 test('reset reads exact encrypted email and sends existing link after scoped lookup', async () => {
   const row = makeRow();
-  mockQuery.mockResolvedValueOnce({ rows: [row] });
+  mockQuery.mockResolvedValueOnce({ rows: [row] }).mockResolvedValueOnce({ rows: [{ id: row.id }] });
   const res = await post('forgot-password', { email });
   expect(res.status).toBe(200);
   assertLookup(row, ...mockQuery.mock.calls[0]);

@@ -320,3 +320,47 @@ test('production builds emit an asset manifest and release version', () => {
   assert.match(repo('Dockerfile'), /VITE_APP_VERSION/);
   assert.match(repo('docker-compose.coolify.yml'), /VITE_APP_VERSION/);
 });
+
+test('rare route registries defer all page imports and preserve exact lazy targets and rejection', async () => {
+  const app = root('src/App.jsx');
+  const groups = {
+    Media: 'MediaShell MediaFeedPage MediaPostDetailPage MediaComposePage MediaBookmarksPage MediaSearchPage MediaCommunitiesPage MediaCommunityPage MediaNotificationsPage MediaMessagesPage MediaActorPage MediaVerificationPage MediaCreatorPage',
+    Career: 'CareerOpeningPage MyCareerApplicationsPage CareerEmployersPage CareerEmployerPage CareerSalariesPage CareerInterviewTipsPage CareerInterviewRoomPage',
+    Discovery: 'ConsultingIntakePage ConsultingFeedbackPage FranchiseIntakePage FranchiseApplicantDashboard FranchiseTerritoryOpsPage FranchiseMyLocations FranchiseTerritoryInvitationPage CommunityPage BlogPage PressPage ToolRentalsBrowse ToolRentalsAnalytics ConsultingFullPortal ConsultingPortalPage LearnModePage',
+  };
+  let count = 0;
+  for (const [group, names] of Object.entries(groups)) {
+    const groupPath = 'src/utils/deferred' + group + 'Routes.js';
+    const source = root(groupPath);
+    const requests = [];
+    let fail = false;
+    const module = { exports: {} };
+    const code = transformSync(source, { format: 'cjs', supported: { 'dynamic-import': false } }).code;
+    vm.runInNewContext(code, { module, exports: module.exports, require(name) {
+      requests.push(name);
+      if (fail) throw new Error('synthetic failed page import');
+      return { __esModule: true, default: name };
+    } });
+    assert.deepEqual(requests, [], 'registry import must not load any page');
+    const expected = names.split(' ');
+    assert.deepEqual(Object.keys(module.exports.routes), expected);
+    assert.ok(Object.isFrozen(module.exports.routes));
+    for (const name of expected) {
+      count++;
+      assert.ok(app.includes(`const ${name} = lazyWithRetry(deferred${group}Route('${name}'));`), name);
+      const target = '../pages/' + (group === 'Media' ? 'media/' : '') + name;
+      requests.length = 0;
+      assert.equal((await module.exports.routes[name]()).default, target);
+      assert.deepEqual(requests, [target]);
+    }
+    fail = true;
+    await assert.rejects(module.exports.routes[expected[0]](), /synthetic failed page import/);
+    assert.ok(app.includes(`const deferred${group}Route = name => () => import('./utils/deferred${group}Routes').then(module => module.routes[name]());`));
+    assert.ok(!root('src/utils/routePrefetch.js').includes('deferred' + group + 'Routes'));
+  }
+  assert.equal(count, 35);
+  assert.equal((app.match(/lazyWithRetry\(deferred(?:Media|Career|Discovery)Route\(/g) || []).length, count);
+  for (const gate of ['MediaLaunchGate', 'CreatorMarketplaceLaunchGate']) {
+    assert.match(app, new RegExp('const ' + gate + ' = lazyWithRetry\\(\\(\\) => import\\('));
+  }
+});

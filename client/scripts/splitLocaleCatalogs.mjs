@@ -1,6 +1,7 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { compactEnglishShard, constrainFallbackRoots, containsNestedLookup, eligibleFallbackRoots } from './compactEnglishFallback.mjs';
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
 const localeDirectory = join(scriptDirectory, '../src/locales');
@@ -49,10 +50,31 @@ const adminOnly = new Set([
 
 await mkdir(outputDirectory, { recursive: true });
 
+let englishCatalog;
+let compactRoots;
+let englishShardCount;
+let nestingPresent = false;
+
 for (const language of languages) {
   const catalog = JSON.parse(
     await readFile(join(localeDirectory, `${language}.json`), 'utf8'),
   );
+  nestingPresent ||= containsNestedLookup(catalog);
+  if (language === 'en') {
+    englishCatalog = catalog;
+    compactRoots = eligibleFallbackRoots(catalog);
+  } else {
+    constrainFallbackRoots(compactRoots, englishCatalog, catalog);
+  }
+  // Namespaced resources remain full, but a nested translation there can
+  // refer to a legacy English key. Disable compaction if that appears.
+  for (const namespace of ['common', 'translator', 'credit', 'attention', 'statements']) {
+    const namespacePath = join(localeDirectory, '../i18n/locales', language, `${namespace}.json`);
+    let namespaceCatalog;
+    try { namespaceCatalog = JSON.parse(await readFile(namespacePath, 'utf8')); }
+    catch (error) { if (error?.code !== 'ENOENT') throw error; nestingPresent = true; }
+    if (namespaceCatalog) nestingPresent ||= containsNestedLookup(namespaceCatalog);
+  }
   // Preserve the shard numbering used by the existing loaders. Partition
   // after balancing to avoid stale numbered files when a catalog shrinks.
   const entries = Object.entries(catalog);
@@ -106,6 +128,7 @@ for (const language of languages) {
   }
 
   const { shards } = split;
+  if (language === 'en') englishShardCount = shards.length;
   const admin = entries.filter(([key]) => adminOnly.has(key));
   const adminPath = join(outputDirectory, `${language}-admin.json`);
   const adminTmp = `${adminPath}.${process.pid}.tmp`;
@@ -119,4 +142,16 @@ for (const language of languages) {
     await writeFile(temporaryPath, `${JSON.stringify(Object.fromEntries(shared))}\n`);
     await rename(temporaryPath, outputPath);
   }));
+}
+
+// Reuse the exact English shard order so existing full English recovery
+// remains unchanged and the compact entry is capped by the same shard size.
+if (nestingPresent) compactRoots.clear();
+for (let index = 0; index < englishShardCount; index += 1) {
+  const original = JSON.parse(await readFile(join(outputDirectory, `en-${index}.json`), 'utf8'));
+  const compact = compactEnglishShard(original, compactRoots);
+  const outputPath = join(outputDirectory, `en-fallback-${index}.json`);
+  const temporaryPath = `${outputPath}.${process.pid}.tmp`;
+  await writeFile(temporaryPath, `${JSON.stringify(compact)}\n`);
+  await rename(temporaryPath, outputPath);
 }

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import ts from 'typescript';
-import { routePageReferences } from './growthRouteReferences.mjs';
+import { routePageReferences, lazyRoutePageImports } from './growthRouteReferences.mjs';
 const root = path.resolve(import.meta.dirname, '..');
 const routes = new Set(
   JSON.parse(fs.readFileSync(path.join(root, 'src/growth/routes.json'))),
@@ -46,10 +46,12 @@ visit(app);
 // The globally mounted palette is interaction-lazy, no longer reachable
 // through the Navbar's synchronous trigger module. Keep its existing keys.
 const seeds = [path.resolve(root, 'src/components/CommandPaletteExperience')];
-for (const match of appText.matchAll(
-  /const (\w+) = lazyWithRetry\(\(\) => import\('([^']+)'\)/g,
-))
-  if (components.has(match[1])) seeds.push(path.resolve(root, 'src', match[2]));
+for (const { registry, importPath } of lazyRoutePageImports(appText, components, file =>
+  fs.readFileSync(path.resolve(root, 'src', file + '.js'), 'utf8'),
+)) {
+  const base = registry ? path.dirname(path.resolve(root, 'src', registry)) : path.resolve(root, 'src');
+  seeds.push(path.resolve(base, importPath));
+}
 const resolve = (file) =>
   ['', '.jsx', '.tsx', '.js', '.ts', '/index.jsx', '/index.tsx', '/index.js']
     .map((s) => file + s)

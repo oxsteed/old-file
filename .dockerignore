@@ -30,3 +30,4 @@ chess-cheat-sheet.pdf
 !**/.env.production.example
 
 scripts/docker-build-cache.test.cjs
+scripts/verify-container-footprint.cjs

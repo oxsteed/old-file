@@ -8,7 +8,7 @@ const {build}=require('esbuild');
 const {chromium}=require('playwright-core');
 const root=path.resolve(__dirname,'..');
 
-async function mount(app,staff,clientViewer=null) {
+async function mount(app,staff,clientViewer=null,includeChunkMetadata=false) {
   const catalog=Object.fromEntries(['en','ar','fr','ht','es'].map(lang=>{
     const data=JSON.parse(fs.readFileSync(path.join(root,'src/locales/'+lang+'.json'),'utf8'));
     return [lang,Object.fromEntries(Object.entries(data).filter(([k])=>
@@ -36,7 +36,7 @@ async function mount(app,staff,clientViewer=null) {
       }
       createRoot(document.getElementById('root')).render(<App/>);
     `},
-    bundle:true,write:false,jsx:'automatic',format:'esm',outdir:'fixture',loader:{'.css':'css'},define:{'import.meta.env':'{}'},
+    bundle:true,write:false,jsx:'automatic',format:'esm',outdir:'fixture',splitting:true,metafile:true,entryNames:'fixture',chunkNames:'chunk-[name]-[hash]',loader:{'.css':'css'},define:{'import.meta.env':'{}'},
     plugins:[{name:'synthetic',setup(b){
       const mocks={
         AuthContext:'export const useAuth=()=>({user:window.viewer});',
@@ -53,10 +53,14 @@ async function mount(app,staff,clientViewer=null) {
       b.onLoad({filter:/.*/,namespace:'mock'},a=>({contents:mocks[a.path],loader:'jsx',resolveDir:root}));
     }}],
   });
-  const js=bundle.outputFiles.find(f=>f.path.endsWith('.js')).text;
-  const css=bundle.outputFiles.find(f=>f.path.endsWith('.css')).text;
+  const jsFiles=new Map(bundle.outputFiles.filter(f=>f.path.endsWith('.js')).map(f=>['/'+path.basename(f.path),f.contents]));
+  assert.ok(jsFiles.has('/fixture.js'));
+  const css=bundle.outputFiles.filter(f=>f.path.endsWith('.css')).map(f=>f.text).join('\n');
+  const custodyEntry=Object.entries(bundle.metafile.outputs).find(([f,d])=>f.endsWith('.js')&&d.entryPoint?.endsWith('/WarehouseCustody.jsx'));
+  assert.ok(custodyEntry,'warehouse custody must remain a split entry');
+  const custodyChunk='/'+path.basename(custodyEntry[0]);
   const base=fs.readFileSync(path.join(root,'src/index.css'),'utf8');
-  app.get('/fixture.js',(req,res)=>res.type('js').send(js));
+  for(const [url,contents] of jsFiles)app.get(url,(_req,res)=>res.type('js').send(Buffer.from(contents)));
   app.get('/api/logistics/allocations',(req,res)=>res.json({total:0,data:[]}));
   app.get('/api/logistics/warehouses',(req,res)=>res.json({data:[{id:1,name:'Port',country:'HT'}]}));
   app.get('/api/logistics/dashboard/warehouse-counts',(req,res)=>res.json({counts:{totalWarehouses:1,openReceipts:0,totalAllocations:0,totalDeliveries:0}}));
@@ -68,11 +72,11 @@ async function mount(app,staff,clientViewer=null) {
       <body><div id="root"></div><script>window.viewer=${JSON.stringify(viewer)};window.catalog=${JSON.stringify({[lang]:catalog[lang]}).replace(/</g,'\\u003c')}</script>
       <script type="module" src="/fixture.js"></script></body></html>`);
   });
-  return catalog;
+  return includeChunkMetadata?{catalog,custodyChunk}:catalog;
 }
 
 module.exports=async function run({app,staff,merchant,house,unassigned}){
-  const catalog=await mount(app,staff);
+  const {catalog,custodyChunk}=await mount(app,staff,null,true);
   const server=await new Promise(resolve=>{const s=app.listen(0,'127.0.0.1',()=>resolve(s))});
   let browser;
   try {
@@ -82,6 +86,9 @@ module.exports=async function run({app,staff,merchant,house,unassigned}){
     page.setDefaultTimeout(18000);
     const errors=[];
     page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
+    const moduleRequests=new Set();
+    page.on('request',request=>{const url=new URL(request.url());if(url.origin===origin)moduleRequests.add(url.pathname);});
+    let capabilityDenied=true;
     let drop=false, attempts=[],breakRead=false,breakRoute=false,releaseRead;
     let listFault=null, setupFault=null, setupHeld=false, signalSetup, releaseSetup, unassignedList=false;
     let destinationReads=0, holdDestination=false, heldDestination, releaseDestination, scaleBalances=false, scaleSeed, snapshotReads=0, delayedSearch, releaseSearch, hideBox200=false, directoryError=false, hideCoffee=false, itemDirectoryError=false, itemScanError=false;
@@ -89,6 +96,7 @@ module.exports=async function run({app,staff,merchant,house,unassigned}){
     await page.route('**/*',async route=>{
       const req=route.request();
       if(!req.url().startsWith(origin+'/'))return route.abort();
+      if(capabilityDenied&&req.url().endsWith('/logistics/capabilities'))return route.fulfill({status:200,json:{data:{warehouse:{manage:false}}}});
       if(req.url().endsWith('/warehouse-custody')){
         if(unassignedList)return route.continue({headers:{...req.headers(),'x-fixture':unassigned}});
         if(listFault==='pending')return route.fulfill({status:503,json:{code:'wms_pending'}});
@@ -211,9 +219,18 @@ module.exports=async function run({app,staff,merchant,house,unassigned}){
     // responses only to exercise user-facing boundaries. No operations before
     // a successful exact authenticated setup read.
     t=catalog.en.logistics.custody;
+    // First enter with a real operator identity but an explicitly denied
+    // capability. This must render the overview, not request/mount custody.
+    await page.goto(origin+'/logistics/warehousing?lang=en');
+    await page.getByRole('link',{name:t.title,exact:true}).click();
+    await page.getByText(catalog.en.logisticsAdminFulfillment.readOnly,{exact:true}).waitFor();
+    assert.equal(await desk.count(),0);
+    assert.equal(moduleRequests.has(custodyChunk),false);
+    capabilityDenied=false;
     await page.goto(origin+'/logistics/warehousing?lang=en');
     await page.getByRole('link',{name:t.title,exact:true}).click();
     listFault='pending';await click('open');
+    assert.equal(moduleRequests.has(custodyChunk),true);
     await desk.getByText(t.runtimePending,{exact:true}).waitFor();
     assert.equal(await field('assignment').count(),0);
     assert.equal(await desk.getByText(t.unassigned,{exact:true}).count(),0);

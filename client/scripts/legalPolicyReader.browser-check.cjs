@@ -20,7 +20,7 @@ test('actual legal policy reader: full-page, embedded, language, search/hash, po
     '../components/PageShell':'export default({children,hideNav,hideFooter})=><div>{!hideNav&&<header data-test-shell>Header</header>}<main>{children}</main>{!hideFooter&&<footer data-test-shell>Footer</footer>}</div>',
     '../components/PageMeta':'export default()=>null',
     '../components/JsonLd':'export default()=>null; export const buildBreadcrumbList=()=>({});',
-    '../i18n':`export async function ensureLegalContentLoaded(lang){if(window.failLocale)throw Error('load failed'); for(const[k,v]of Object.entries(window.legalContent[lang]))window.fixtureI18n.addResource(lang,'translation',k,v);}`,
+    '../i18n':`export async function ensureLanguageLoaded(lang){(window.languageLoads ||= []).push(lang);if(window.holdLanguage)await new Promise(resolve=>{window.releaseLanguage=resolve});if(window.failLanguage||!window.fixtureI18n.hasResourceBundle(lang,'translation'))throw Error('language unavailable');} export async function ensureLegalContentLoaded(lang){if(window.failLocale)throw Error('load failed'); for(const[k,v]of Object.entries(window.legalContent[lang]))window.fixtureI18n.addResource(lang,'translation',k,v);}`,
   };
   const bundle=await build({stdin:{contents:`import React from'react';import{createRoot}from'react-dom/client';import{BrowserRouter}from'react-router-dom';import{createInstance}from'i18next';import{I18nextProvider}from'react-i18next';import Terms from'./src/pages/terms';import Privacy from'./src/pages/privacy';
  const fixture=await fetch('/fixture.json').then(r=>r.json());window.legalContent=fixture.content;window.next=fixture.next;
@@ -69,6 +69,19 @@ test('actual legal policy reader: full-page, embedded, language, search/hash, po
       assert.equal(await contact.textContent(),'legal@oxsteed.com');
       assert.ok(await contact.evaluate(e=>e.previousSibling?.textContent===' '),'email separated from preceding text');
     }
+    // Explicit privacy URL language must wait for the verified locale
+    // loader; a rejected choice cannot switch the policy underneath it.
+    await page.addInitScript(()=>{window.holdLanguage=sessionStorage.getItem('hold-language')==='true';window.failLanguage=sessionStorage.getItem('fail-language')==='true';});
+    await page.evaluate(()=>sessionStorage.setItem('hold-language','true'));await page.goto(url+'/privacy?lang=ht');
+    await page.waitForFunction(()=>window.languageLoads?.includes('ht')&&typeof window.releaseLanguage==='function');
+    assert.equal(await page.evaluate(()=>window.fixtureI18n.language),'en');
+    await page.evaluate(()=>{sessionStorage.removeItem('hold-language');window.releaseLanguage();});
+    await page.waitForFunction(()=>window.fixtureI18n.language==='ht'&&document.querySelector('.legal-policy-experience')?.lang==='ht');
+    await page.evaluate(()=>sessionStorage.setItem('fail-language','true'));await page.goto(url+'/privacy?lang=ht');
+    await page.waitForFunction(()=>window.languageLoads?.includes('ht'));
+    await page.locator('#privacy-section-1').waitFor();
+    assert.equal(await page.evaluate(()=>window.fixtureI18n.language),'en');
+    await page.evaluate(()=>sessionStorage.removeItem('fail-language'));
     policy={state:'effective',effective_at:'2026-01-01T12:00:00Z'};await page.goto(url+'/privacy#privacy-section-14');await page.locator('#privacy-section-14').waitFor();await page.waitForFunction(()=>(()=>{const rect=document.querySelector('#privacy-section-14').getBoundingClientRect();return rect.top < innerHeight && rect.bottom > 0 && scrollY > 0;})());
     assert.ok(calls>=5);assert.deepEqual(errors,[]);
     if(process.env.LEGAL_SCREENSHOT_DIR){fs.mkdirSync(process.env.LEGAL_SCREENSHOT_DIR,{recursive:true});for(const [width,lang,theme]of [[1360,'en','light'],[390,'en','light'],[320,'ar','dark']]){await page.setViewportSize({width,height:900});await page.evaluate(async({lang,theme})=>{document.documentElement.dataset.theme=theme;await window.configure({kind:'terms',language:lang});},{lang,theme});await page.locator('#terms-section-1').waitFor();await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:path.join(process.env.LEGAL_SCREENSHOT_DIR,`legal-${width}-${lang}-${theme}.png`)});}}
