@@ -9,14 +9,13 @@ const { recordScan } = require('../services/msgMediaScanRecord');
 const socketService = require('../services/socketService');
 const { broadcastGuestChatMessage } = socketService;
 const logger        = require('../utils/logger');
-const { sanitizeMessage, detectOffPlatformContact } = require('../utils/messageSanitizer');
+const { sanitizeMessage } = require('../utils/messageSanitizer');
 const { logAdminAction } = require('../services/auditService');
 const { diditVerifiedSql } = require('../utils/diditGate');
 // Slice C (msg 22/24/25/27): structured per-message metadata, and the
 // scheduled-message due-check that runs when a thread loads.
 const { sanitizeMessageMetadata } = require('../utils/messageMetadata');
 const { deliverDueScheduledMessages } = require('../services/scheduledMessageDelivery');
-const contactMasking = require('../services/contactMaskingService');
 const { uploadFile, getSignedDownloadUrl, normalizeStorageKey, deleteFile, getObjectStream } = require('../utils/storage');
 const { withTransaction } = require('../utils/transaction');
 const { verifyConversationAccess } = require('../utils/conversationAccess');
@@ -193,91 +192,7 @@ async function refreshGuestAttachmentUrls(attachments, inquiryId) {
   return refreshAttachmentUrlsInFolder(attachments, guestChatAttachmentFolder(inquiryId));
 }
 
-/**
- * True when a user_blocks row exists between userId and any participant of
- * the conversation: the customer, the helper, or an active business rep.
- * Used to keep blocked users from sending, editing, deleting, or reacting
- * in a shared thread.
- *
- * Slice F (D-1505): a block recorded in msg_conversation_blocks with a
- * duration can expire. When a user_blocks row exists, the matching record
- * is checked: day-based blocks lift at expires_at, job_end blocks lift
- * when the linked job reaches completed/cancelled/closed, and an ended
- * record lifts immediately. The stale user_blocks row is cleaned up
- * best-effort. No extra query runs on the common no-block path, so existing
- * mocked call sequences are unaffected. Legacy blocks with no record stay
- * permanent, and any lookup failure fails closed (still blocked).
- */
-async function hasConversationBlock(db, conversationId, userId) {
-  const result = await db.query(
-    `SELECT 1
-     FROM conversations c
-     WHERE c.id = $1
-       AND EXISTS (
-         SELECT 1 FROM user_blocks ub
-         WHERE (ub.blocker_id = $2 AND ub.blocked_id IN (c.customer_id, c.helper_id))
-            OR (ub.blocked_id = $2 AND ub.blocker_id IN (c.customer_id, c.helper_id))
-            OR (ub.blocker_id = $2 AND ub.blocked_id IN (
-                  SELECT member_id FROM business_members
-                  WHERE business_id = c.business_id AND status = 'active'
-                ))
-            OR (ub.blocked_id = $2 AND ub.blocker_id IN (
-                  SELECT member_id FROM business_members
-                  WHERE business_id = c.business_id AND status = 'active'
-                ))
-       )
-     LIMIT 1`,
-    [conversationId, userId]
-  );
-  if (result.rows.length === 0) return false;
-  if (await isBlockExpired(db, conversationId, userId)) return false;
-  return true;
-}
-
-// Slice F (D-1505): true when the recorded block for this conversation has
-// run out (expiry passed, job ended, or manually ended). Also removes the
-// stale user_blocks row best-effort so the block does not linger.
-async function isBlockExpired(db, conversationId, userId) {
-  let record = null;
-  try {
-    const result = await db.query(
-      `SELECT mb.duration, mb.expires_at, mb.ended_at, mb.blocker_id, mb.blocked_id,
-              j.status AS job_status
-       FROM msg_conversation_blocks mb
-       LEFT JOIN conversations c ON c.id = mb.conversation_id
-       LEFT JOIN jobs j ON j.id = c.job_id
-       WHERE mb.conversation_id = $1 AND mb.ended_at IS NULL
-         AND ((mb.blocker_id = $2 AND mb.blocked_id IN (c.customer_id, c.helper_id))
-           OR (mb.blocked_id = $2 AND mb.blocker_id IN (c.customer_id, c.helper_id)))
-       ORDER BY mb.created_at DESC LIMIT 1`,
-      [conversationId, userId]
-    );
-    record = result?.rows?.[0] || null;
-  } catch {
-    return false;
-  }
-  if (!record) return false;
-  if (record.duration === 'permanent') return false;
-  let expired = false;
-  if (record.duration === 'job_end') {
-    expired = ['completed', 'cancelled', 'closed'].includes(record.job_status);
-  } else if (record.expires_at) {
-    expired = new Date(record.expires_at) <= new Date();
-  }
-  if (!expired) return false;
-  try {
-    await db.query(
-      'DELETE FROM user_blocks WHERE blocker_id = $1 AND blocked_id = $2',
-      [record.blocker_id, record.blocked_id]
-    );
-    await db.query(
-      `UPDATE msg_conversation_blocks SET ended_at = NOW()
-       WHERE conversation_id = $1 AND blocker_id = $2 AND blocked_id = $3 AND ended_at IS NULL`,
-      [conversationId, record.blocker_id, record.blocked_id]
-    );
-  } catch { /* cleanup is best-effort; the block is already treated as expired */ }
-  return true;
-}
+const { hasConversationBlock, prepareConversationSend, insertConversationMessage } = require('../services/conversationSendPolicy');
 
 /** Server-enforced window during which a message may be edited. */
 const MESSAGE_EDIT_WINDOW_MS = primaryMessageEncryption.MESSAGE_EDIT_WINDOW_MS;
@@ -1242,14 +1157,7 @@ const sendMessage = async (req, res, next) => {
       throw new AppError('Validation failed', 400, 'validation_failed', fields);
     }
 
-    // Sanitize message to prevent XSS (also masks phone numbers in storage)
-    let content = sanitizeMessage(rawContent);
-
-    // Off-platform contact deterrence: warn + mask, never block.
-    const contactFlags = detectOffPlatformContact(rawContent);
-    const warnings = (contactFlags.phone || contactFlags.email || contactFlags.url)
-      ? ['off_platform_contact']
-      : [];
+    let content, warnings;
 
     // Send message atomically with race condition prevention
     const {
@@ -1296,47 +1204,7 @@ const sendMessage = async (req, res, next) => {
       } else {
         conv = convResult.rows[0];
       }
-      if (conv.status === 'archived' || conv.archived_at) {
-        throw new AppError('Conversation is archived', 409, 'conversation_archived');
-      }
-      // Dec 1 audit batch (A8): a blocked conversation refuses new
-      // messages exactly like an archived one.
-      if (conv.status === 'blocked') {
-        throw new AppError('Conversation is blocked', 409, 'conversation_blocked');
-      }
-
-      // Contact details are hidden until a hire; gentle reminder after.
-      const masking = await contactMasking.evaluate(client, conv);
-      if (masking.mask && (warnings.length || contactMasking.hasContactDetails(rawContent))) {
-        content = contactMasking.maskContactDetails(content);
-        warnings.splice(0, warnings.length, 'contact_masked_before_hire');
-      } else if (masking.remind && warnings.length) {
-        warnings.splice(0, warnings.length, 'off_platform_reminder');
-      }
-
-      // Blocked users (either direction, including business reps) cannot
-      // send into the shared thread.
-      if (await hasConversationBlock(client, conversationId, userId)) {
-        throw new AppError('Access denied', 403, 'blocked_by_user');
-      }
-
-      // The counterpart's account must not be soft-deleted. Suspension,
-      // restriction and ban are reversible and messages persist in the
-      // thread, so they do not make the recipient unreachable (Dec 1 audit
-      // batch C4, D-1156: the old comment claimed "exist and be active",
-      // which the query never tested).
-      const counterpartId = String(userId) === String(conv.customer_id)
-        ? conv.helper_id
-        : conv.customer_id;
-      if (counterpartId) {
-        const recipientResult = await client.query(
-          'SELECT 1 FROM users WHERE id = $1 AND deleted_at IS NOT NULL',
-          [counterpartId]
-        );
-        if (recipientResult.rows.length > 0) {
-          throw new AppError('Recipient is no longer active', 410, 'recipient_inactive');
-        }
-      }
+      ({ content, warnings } = await prepareConversationSend(client, { conv, conversationId, userId, rawContent }));
       const senderName = (conv.business_id && conv.business_name)
         ? conv.business_name
         : `${req.user.first_name || ''} ${req.user.last_name || ''}`.trim();
@@ -1369,18 +1237,9 @@ const sendMessage = async (req, res, next) => {
       }
 
       // Insert message
-      const msgResult = await primaryMessageEncryption.insertMessage(client, 'messageFull', true,
-        [
-          conversationId,
-          userId,
-          content,
-          attachments.length > 0 && !content ? 'attachment' : 'text',
-          JSON.stringify(attachments),
-          JSON.stringify(metadata),
-          clientMessageId,
-          replyToMessageId,
-        ]
-      );
+      const msgResult = await insertConversationMessage(client, {
+        conversationId, userId, content, attachments, metadata, clientMessageId, replyToMessageId,
+      });
 
       if (!msgResult.rows.length) {
         const replayResult = await client.query(
@@ -1391,6 +1250,13 @@ const sendMessage = async (req, res, next) => {
         if (!replayResult.rows.length) {
           throw new Error('Failed to create message');
         }
+        const prior = primaryMessageEncryption.present(replayResult.rows[0], conversationId);
+        const files = items => (items || []).map(item => [item.key || item.url, item.filename, item.size, item.type, item.caption, item.altText]);
+        if (prior.deleted_at || String(prior.sender_id) !== String(userId) || prior.content !== content
+            || (prior.reply_to_message_id || null) !== replyToMessageId
+            || JSON.stringify(files(prior.attachments)) !== JSON.stringify(files(attachments))) {
+          throw new AppError('Message retry does not match', 409, 'message_retry_mismatch');
+        }
         let replayReplyTarget = null;
         if (replayResult.rows[0].reply_to_message_id) {
           const targetResult = await client.query(
@@ -1398,12 +1264,12 @@ const sendMessage = async (req, res, next) => {
                     u.first_name || ' ' || u.last_name AS sender_name, m.created_at
              FROM messages m
              LEFT JOIN users u ON u.id = m.sender_id
-             WHERE m.id = $1 AND m.deleted_at IS NULL${primaryMessageEncryption.READ_PRIMARY_MESSAGES ? ' AND m.conversation_id=$2' : ''}`,
-            primaryMessageEncryption.READ_PRIMARY_MESSAGES ? [replayResult.rows[0].reply_to_message_id, conversationId] : [replayResult.rows[0].reply_to_message_id]
+             WHERE m.id = $1 AND m.deleted_at IS NULL AND m.conversation_id=$2`,
+            [replayResult.rows[0].reply_to_message_id, conversationId]
           );
           replayReplyTarget = targetResult.rows[0] ? primaryMessageEncryption.present(targetResult.rows[0], conversationId) : null;
         }
-        return { messagePayload: primaryMessageEncryption.present(replayResult.rows[0], conversationId), conv, replayed: true, senderName, replyTarget: replayReplyTarget };
+        return { messagePayload: prior, conv, replayed: true, senderName, replyTarget: replayReplyTarget };
       }
 
       // Update conversation last_message_at (atomic within transaction)
@@ -1415,11 +1281,7 @@ const sendMessage = async (req, res, next) => {
       let repIds = [];
       if (conv.business_id) {
         const repsResult = await client.query(
-          `SELECT member_id FROM business_members
-             WHERE business_id = $1 AND status = 'active'
-               AND (access_valid_until IS NULL OR access_valid_until > NOW())
-               AND (expires_at IS NULL OR expires_at > NOW())`,
-          [conv.business_id]
+          memberScope.messageRecipientsSql(), [conv.business_id, conversationId]
         );
         repIds = repsResult.rows.map(row => row.member_id).filter(id => String(id) !== String(userId));
       }
@@ -1428,18 +1290,9 @@ const sendMessage = async (req, res, next) => {
       const addRecipient = (recipientId) => {
         if (recipientId && String(recipientId) !== String(userId)) notificationRecipients.add(recipientId);
       };
-      // Dec 1 audit batch (C3, D-1155): id comparisons normalized with
-      // String() on both sides (Messenger #15 hardening; the sender was
-      // already filtered by addRecipient, so this changes no behavior).
-      if (String(userId) === String(conv.customer_id)) addRecipient(conv.helper_id);
-      else if (String(userId) === String(conv.helper_id)) addRecipient(conv.customer_id);
-      else {
-        addRecipient(conv.customer_id);
-        addRecipient(conv.helper_id);
-      }
-      for (const repId of repIds) {
-        if (String(repId) !== String(conv.helper_id)) addRecipient(repId);
-      }
+      addRecipient(conv.customer_id);
+      if (!conv.business_id) addRecipient(conv.helper_id);
+      for (const repId of repIds) addRecipient(repId);
 
       await enqueueMessageNotifications({
         dbClient: client,
@@ -1519,7 +1372,9 @@ const sendMessage = async (req, res, next) => {
             senderEmail: sender.email || null,
             senderType: 'customer',
             content,
-            messageType: messagePayload.message_type || 'text',
+            messageType: 'text',
+            attachments: messagePayload.attachments || [],
+            legacyConversationId: conversationId,
             legacyMessageId: messagePayload.id,
             clientMessageId,
           });
@@ -1575,22 +1430,10 @@ const sendMessage = async (req, res, next) => {
     // Notify the appropriate recipient(s) via their personal room so inbox pages
     // update even when they're not currently in the conversation thread.
 
-    if (userId === customer_id) {
-      // Customer sent - notify the helper/owner
-      socketService.broadcastToUser(helper_id, 'message:new', { conversationId, message: fullMessagePayload });
-    } else if (userId === helper_id) {
-      // Owner sent - notify the customer
-      socketService.broadcastToUser(customer_id, 'message:new', { conversationId, message: fullMessagePayload });
-    } else {
-      // Rep sent - notify the customer; also ping the owner so they see it in their inbox
-      socketService.broadcastToUser(customer_id, 'message:new', { conversationId, message: fullMessagePayload });
-      socketService.broadcastToUser(helper_id, 'message:new', { conversationId, message: fullMessagePayload });
-    }
-
-    // Notify all other active reps so their inbox refreshes in real time
-    for (const repId of repIds) {
-      if (repId !== helper_id) { // owner already notified above
-        socketService.broadcastToUser(repId, 'message:new', { conversationId, message: fullMessagePayload });
+    const recipients = new Set([customer_id, ...(business_id ? repIds : [helper_id])]);
+    for (const recipient of recipients) {
+      if (recipient && String(recipient) !== String(userId)) {
+        socketService.broadcastToUser(recipient, 'message:new', { conversationId, message: fullMessagePayload });
       }
     }
 

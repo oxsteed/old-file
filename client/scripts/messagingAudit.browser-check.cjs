@@ -562,3 +562,19 @@ test('merchant socket refresh ignores another business and removes controls afte
   await page.locator(quoteButton).waitFor({ state: 'detached' });
   assert.equal(await page.locator('.messages-composer textarea:visible').count(), 0);
 });
+
+test('merchant mobile sends the upload key for the selected customer and keeps signed links out of the request', async t => {
+  const page = await open(t, shopRoute, 375, 667);
+  await merchantRow(page).click();
+  const sheet = page.locator('.msg-mobile-sheet');
+  await sheet.locator('input[type=file]').first().setInputFiles({
+    name: 'fixture.pdf', mimeType: 'application/pdf', buffer: Buffer.from('synthetic'),
+  });
+  await sheet.getByText('fixture.pdf').first().waitFor();
+  await sheet.locator('button[type=submit]').click();
+  await page.waitForFunction(() => merchant.posts.length > 0);
+  const [post] = await page.evaluate(() => merchant.posts);
+  assert.equal(post.url, '/businesses/41/messages/counter');
+  assert.equal(post.body.attachments[0].file_key, 'chat-attachments/c-one/b-41/c-counter/' + 'a'.repeat(32) + '.pdf');
+  assert.equal(post.body.attachments[0].file_url, undefined);
+});

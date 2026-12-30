@@ -222,7 +222,7 @@ test('archived conversation rows expose a direct restore action', async () => {
   assert.match(list, /onRestore = null/);
   assert.match(list, /className="messages-row-restore"/);
   assert.match(list, /onRestore\(conv\)/);
-  assert.match(workspace, /onRestore=\{\(conversation\) => restoreArchived\(conversation\.id\)\}/);
+  assert.match(workspace, /onRestore=\{canManageThreads \? \(conversation\) => restoreArchived\(conversation\.id\) : null\}/);
   assert.match(styles, /\.messages-row-restore\s*\{/);
 });
 
@@ -240,7 +240,7 @@ test('archive recovery uses the business store and supports direct-linked thread
   assert.match(workspace, /fetchArchived\(\{ append: true \}\)/);
   assert.match(workspace, /businessId=\{businessId\}/);
   assert.match(thread, /businessId: workspaceBusinessId = null/);
-  assert.match(thread, /const archiveAction = isArchived \? onRestore : onArchive/);
+  assert.match(thread, /const archiveAction = businessReadOnly \? null : \(isArchived \? onRestore : onArchive\)/);
   // Business thread reads go through the business messages endpoint with an
   // explicit markRead param (read receipts only when the tab is visible).
   assert.match(hook, /\/businesses\/\$\{workspaceBusinessId\}\/messages\/\$\{conversationId\}/);

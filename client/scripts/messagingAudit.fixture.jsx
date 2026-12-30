@@ -58,6 +58,10 @@ window.api = {
     return { data };
   },
   async post(url, body) {
+    if (url === '/businesses/41/messages/counter/attachments') {
+      return { data: { key: 'chat-attachments/c-one/b-41/c-counter/' + 'a'.repeat(32) + '.pdf',
+        url: 'https://fixture.invalid/receipt', name: 'fixture.pdf', mimeType: 'application/pdf', size: 10 } };
+    }
     if (url.startsWith('/businesses/41/messages/')) {
       window.merchant.posts.push({ url, body });
       const message = { id: 'shop-post', content: body.content, sender_id: user.id, created_at: new Date().toISOString() };

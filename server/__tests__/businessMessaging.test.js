@@ -145,7 +145,7 @@ describe('business hub messaging tab', () => {
     const clientMessageId = '44444444-4444-4444-8444-444444444444';
     const attachment = {
       file_name: 'receipt.pdf',
-      file_url: 'https://cdn.example.com/receipt.pdf',
+      file_key: 'business-message-attachments/b-1/c-conv-1/' + 'a'.repeat(32) + '.pdf',
       file_size_bytes: 1024,
       file_type: 'application/pdf',
     };
@@ -159,7 +159,8 @@ describe('business hub messaging tab', () => {
       .mockResolvedValueOnce({ rows: [{ id: 1, effective_role: 'owner', owner_id: OWNER.id }] })
       .mockResolvedValueOnce({ rows: [{ id: 'conv-1', business_id: 1 }] })
       .mockResolvedValueOnce({ rows: [] })
-      .mockResolvedValueOnce({ rows: [{ id: 1, sender_id: OWNER.id, message_type: 'text', content: 'See the receipt', client_message_id: clientMessageId }] });
+      .mockResolvedValueOnce({ rows: [{ id: 1, sender_id: OWNER.id, message_type: 'text', content: 'See the receipt', client_message_id: clientMessageId,
+        saved_files: [['private://' + attachment.file_key, 'receipt.pdf', 1024, 'application/pdf']] }] });
 
     const app = buildApp();
     const body = { content: 'See the receipt', attachments: [attachment] };

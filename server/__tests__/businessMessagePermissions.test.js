@@ -149,3 +149,38 @@ test.each(['another-author', 'different-content', 'deleted'])('a conflicting bus
   expect(next.mock.calls[0]?.[0]?.statusCode).toBe(409);
   expect(f.res.json).not.toHaveBeenCalled();
 });
+
+const fileLeaf = 'a'.repeat(32) + '.pdf';
+const teamFolder = 'business-message-attachments/b-4/c-7';
+test.each([
+  'business-message-attachments/b-5/c-7/' + fileLeaf,
+  'business-message-attachments/b-4/c-8/' + fileLeaf,
+  teamFolder + '/../c-8/' + fileLeaf,
+  teamFolder + '/%2e%2e/' + fileLeaf,
+  'other-files/' + fileLeaf,
+  '',
+])('business messages reject an attachment outside the upload scope (%s)', async key => {
+  const f = grant(['messages.view_all', 'messages.reply'], 'reply');
+  mockQuery.mockResolvedValueOnce({ rows: [{ id: '7', conversation_type: 'team' }] }).mockResolvedValue({ rows: [] });
+  f.req.body = { content: 'Fixture', attachments: [{ file_url: 'private://' + key, file_key: key, file_name: 'test.pdf' }] };
+  const next = jest.fn();
+  await controller.sendMessage(f.req, f.res, next);
+  expect(next.mock.calls[0]?.[0]?.statusCode).toBe(400);
+  expect(mockQuery.mock.calls.some(([sql]) => sql.includes('INSERT INTO business_messages'))).toBe(false);
+  expect(storage.getSignedDownloadUrl).not.toHaveBeenCalled();
+});
+
+test.each(['getConversation', 'listConversationAttachments'])('%s only signs keys from this workspace and thread', async method => {
+  const f = grant(['messages.view_all']);
+  const files = [teamFolder + '/' + fileLeaf, 'private-order-files/' + fileLeaf, teamFolder + '/../' + fileLeaf]
+    .map(key => ({ file_url: 'private://' + key, file_name: 'receipt.pdf' }));
+  mockQuery.mockResolvedValueOnce({ rows: [{ id: '7', conversation_type: 'team' }] })
+    .mockResolvedValueOnce({ rows: method === 'getConversation' ? [{ attachments: files }] : files });
+  storage.getSignedDownloadUrl.mockResolvedValue('https://fixture.invalid/receipt');
+  const next = jest.fn();
+  await controller[method](f.req, f.res, next);
+  expect(next).not.toHaveBeenCalled();
+  expect(storage.getSignedDownloadUrl).toHaveBeenCalledTimes(1);
+  expect(storage.getSignedDownloadUrl).toHaveBeenCalledWith(teamFolder + '/' + fileLeaf, 3600);
+  expect(JSON.stringify(f.res.json.mock.calls)).not.toContain('private://');
+});

@@ -609,7 +609,7 @@ export function useConversationChat(
   const sendContent = useCallback(async (content, tempId, attachments = [], clientMessageId, metadata = null, reply = null, fromOutbox = false) => {
     try {
       const businessAttachments = attachments.map((attachment) => ({
-        file_url: attachment.url,
+        file_key: attachment.key,
         file_name: attachment.filename || attachment.name || 'Attachment',
         file_size_bytes: attachment.size || attachment.file_size_bytes || null,
         file_type: attachment.type || attachment.mimeType || attachment.file_type || null,
