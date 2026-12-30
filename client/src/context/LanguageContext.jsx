@@ -1,6 +1,9 @@
-import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import i18n, { LANGUAGES, detectInitialLanguage, ensureLanguageLoaded } from '../i18n';
 import api from '../api/axios';
+import toast from 'react-hot-toast';
+import { deferAppUpdates } from '../utils/appUpdateSafety';
+import { createVerifiedLanguageSelection } from '../i18n/verifiedLanguageSelection.mjs';
 import { hasExplicitLanguagePreference } from '../lib/languagePreference';
 import { readLocalStorage, writeLocalStorage } from '../utils/localStorage.js';
 
@@ -70,13 +73,38 @@ export function LanguageProvider({ children }) {
     () => getStoredPreferredLanguage() || normalizeLanguage(getStoredLanguage())
   );
 
+  const verifiedLanguage = useRef(language);
+  const selection = useRef(null);
+  if (!selection.current) {
+    selection.current = createVerifiedLanguageSelection({
+      getVerified: () => verifiedLanguage.current,
+      readPreference: () => readLocalStorage('oxs:language'),
+      persist: code => writeLocalStorage('oxs:language', code),
+      load: ensureLanguageLoaded,
+      deferUpdates: deferAppUpdates,
+      commit: code => {
+        verifiedLanguage.current = code;
+        setLanguageState(code);
+        void i18n.changeLanguage(code);
+        applyDocumentLanguage(code);
+        persistLanguageInUrl(code);
+      },
+      onFailure: () => {
+        // The old language remains verified and selected. The user can
+        // retry the same language from the menu; no automatic reload.
+        toast.error(`${i18n.t('common.errorLoading')}. ${i18n.t('common.retry')}`, { id: 'language-load-error' });
+      },
+    });
+  }
+  useEffect(() => () => selection.current.supersede(), []);
+
   useEffect(() => {
     applyDocumentLanguage(language);
     persistLanguageInUrl(language);
     let active = true;
     void ensureLanguageLoaded(language).then(() => {
-      if (active && i18n.language !== language) i18n.changeLanguage(language);
-    });
+      if (active && verifiedLanguage.current === language && i18n.language !== language) i18n.changeLanguage(language);
+    }).catch(() => { /* retain the verified language */ });
     return () => { active = false; };
   }, [language]);
 
@@ -85,30 +113,15 @@ export function LanguageProvider({ children }) {
     const handleStorage = (event) => {
       if (event.key !== 'oxs:language') return;
       const normalizedCode = normalizeLanguage(event.newValue);
-      void ensureLanguageLoaded(normalizedCode).then(() => {
-        if (readLocalStorage('oxs:language') !== normalizedCode) return;
-        setLanguageState(normalizedCode);
-        i18n.changeLanguage(normalizedCode);
-        applyDocumentLanguage(normalizedCode);
-      });
+      void selection.current.choose(normalizedCode, 'storage');
     };
     window.addEventListener('storage', handleStorage);
     return () => window.removeEventListener('storage', handleStorage);
   }, []);
 
   const setLanguage = useCallback((code) => {
-    const normalizedCode = normalizeLanguage(code);
-    // A re-selection of the currently displayed language cancels an
-    // in-flight different-language choice before its catalogs finish.
-    writeLocalStorage('oxs:language', normalizedCode);
-    if (normalizedCode === language) return;
-    void ensureLanguageLoaded(normalizedCode).then(() => {
-      if (readLocalStorage('oxs:language') !== normalizedCode) return;
-      setLanguageState(normalizedCode);
-      i18n.changeLanguage(normalizedCode);
-      applyDocumentLanguage(normalizedCode);
-    });
-  }, [language]);
+    void selection.current.choose(normalizeLanguage(code));
+  }, []);
 
   const setPreferredLanguage = useCallback((code) => {
     const normalizedCode = normalizeLanguage(code);
@@ -123,21 +136,14 @@ export function LanguageProvider({ children }) {
     if (!code) return;
     // A local choice is an explicit user preference; do not let the next
     // authenticated profile fetch silently overwrite it with the server copy.
-    if (hasExplicitLanguagePreference()) return;
+    if (hasExplicitLanguagePreference() || selection.current.hasLocalPending()) return;
     const normalizedCode = normalizeLanguage(code);
     // The server's preferred_language becomes both the display language
     // (first load) and the preferred language for outbound communication.
     writeLocalStorage('oxs:preferred-language', normalizedCode);
     setPreferredLanguageState(normalizedCode);
-    if (normalizedCode === language) return;
-    writeLocalStorage('oxs:language', normalizedCode);
-    void ensureLanguageLoaded(normalizedCode).then(() => {
-      if (readLocalStorage('oxs:language') !== normalizedCode) return;
-      setLanguageState(normalizedCode);
-      i18n.changeLanguage(normalizedCode);
-      applyDocumentLanguage(normalizedCode);
-    });
-  }, [language]);
+    void selection.current.choose(normalizedCode, 'server');
+  }, []);
 
   return (
     <LanguageContext.Provider value={{ language, setLanguage, preferredLanguage, setPreferredLanguage, syncLanguageFromServer, availableLanguages: LANGUAGES }}>

@@ -203,3 +203,50 @@ test('locale bootstrap keeps cold mobile compact, warm navigation translated, an
     console.log(JSON.stringify({localeBootstrap:samples,fullEnglishBuildGzip:gzipSet(full),compactEnglishBuildGzip:gzipSet(compact)}));
   }finally{await browser.close();await fixture.close()}
 });
+
+test('offline first English switch keeps Haitian Creole preference through the honest offline reload and recovery', {timeout:120000}, async () => {
+  const fixture=await startPwaFixture();
+  fixture.state.user=null;
+  const browser=await chromium.launch({channel:'chrome',headless:true});
+  const context=await browser.newContext({viewport:{width:1440,height:900},serviceWorkers:'allow'});
+  const page=await context.newPage();
+  const ht=require('../src/locales/ht.json'), en=require('../src/locales/en.json');
+  const errors=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  await context.route('**/*',route=>new URL(route.request().url()).origin===fixture.origin?route.continue():route.abort());
+  const chooseEnglish=async ()=>{
+    await page.locator('[data-nav-preferences="desktop-guest"] button[aria-haspopup="listbox"]').click();
+    await page.getByRole('option').filter({hasText:'English'}).first().click();
+  };
+  const showHt=()=>page.getByRole('heading',{name:ht.hero.title.replace(/\s+/g,' '),exact:true}).waitFor();
+  try{
+    // Do not write the preference in an init script: doing so would mask
+    // an erroneous write of the failed English choice on reload.
+    await page.goto(fixture.origin+'/?lang=ht');
+    await showHt();
+    await page.waitForFunction(()=>navigator.serviceWorker.controller?.state==='activated');
+    await context.setOffline(true);
+    await chooseEnglish();
+    await page.getByText(`${ht.common.errorLoading}. ${ht.common.retry}`,{exact:true}).waitFor({timeout:30000});
+    assert.equal(await page.locator('html').getAttribute('lang'),'ht');
+    assert.equal(await page.evaluate(()=>localStorage.getItem('oxs:language')),'ht');
+    assert.equal(new URL(page.url()).searchParams.get('lang'),'ht');
+    await showHt();
+    assert.deepEqual(errors,[],'optional locale failure is handled rather than unhandled');
+    // The application deliberately never caches private document HTML.
+    // Offline navigation yields the existing honest 503 page, not a fake
+    // application success, and the last verified preference survives it.
+    const offlineResponse=await page.reload();
+    assert.equal(offlineResponse.status(),503);
+    assert.equal(await page.evaluate(()=>localStorage.getItem('oxs:language')),'ht');
+    await context.setOffline(false);
+    await page.reload();
+    await showHt();
+    assert.equal(await page.evaluate(()=>localStorage.getItem('oxs:language')),'ht');
+    await chooseEnglish();
+    await page.getByRole('heading',{name:en.hero.title.replace(/\s+/g,' '),exact:true}).waitFor();
+    assert.equal(await page.locator('html').getAttribute('lang'),'en');
+    assert.equal(await page.evaluate(()=>localStorage.getItem('oxs:language')),'en');
+    assert.deepEqual(errors,[]);
+  }finally{await context.setOffline(false);await context.close();await browser.close();await fixture.close()}
+});
