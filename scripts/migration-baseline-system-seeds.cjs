@@ -12,7 +12,8 @@ const hashes={
  "158_batch1_templates.sql": "a4de49cc34152bb7e02b392f585e27407eac095f8ae7ad776ffe7d4da6523967",
  "167_template_free_trial.sql": "fdb49f01a84d45b2e5bd563a43eedd55edd81e4ee52e508a0ba7732ef2cb16ae",
  "169_reputation_and_reports.sql": "1db977212461b69ddb3c55644bf4fc1029e16b738d6d52148a588f47252b82ac",
- "670_entity_ids.sql": "4df8cd3afba151f65f5de6d646a8623074756e796514c91811f6365c59ebd462"
+ "670_entity_ids.sql": "4df8cd3afba151f65f5de6d646a8623074756e796514c91811f6365c59ebd462",
+ "270_user_default_mode.sql": "84d781e364cd6098b7ae94b5c1a3dad81d9ba18adcf0b0e1f802faa1c9b29509"
 };
 
 function source(file){
@@ -53,11 +54,18 @@ function templateCohort(){
 function seedSql(){
  const {idA,idB,sql}=identitySeeds(),cohort=templateCohort();
  source('169_reputation_and_reports.sql');source('670_entity_ids.sql');
+ const modeSource=source('270_user_default_mode.sql');
+ assert(modeSource.includes("SET default_mode = 'helper'")&&modeSource.includes("SET default_mode = 'admin'")&&modeSource.includes("SET default_mode = 'customer'"));
  // Run after the static template_pricing seed; pre-data no unique indexes
  // yet. Source cohort exact (first system identity existed before 812).
  return `SET search_path=public,pg_catalog;
 DO $$ BEGIN IF EXISTS(SELECT 1 FROM public.users) OR EXISTS(SELECT 1 FROM public.template_access) OR EXISTS(SELECT 1 FROM public.user_reputation_scores) OR EXISTS(SELECT 1 FROM public.entity_ids) THEN RAISE EXCEPTION 'reserved system seed fixture not empty'; END IF; END $$;
 ${sql}
+-- Migration270 ran before the second reserved identity was present.
+-- Exactly reproduce its ordered NULL mode backfill on the first only.
+UPDATE public.users u SET default_mode='helper' WHERE u.id=${idA}::uuid AND u.default_mode IS NULL AND EXISTS(SELECT 1 FROM public.helper_profiles hp WHERE hp.user_id=u.id);
+UPDATE public.users SET default_mode='admin' WHERE id=${idA}::uuid AND default_mode IS NULL AND role IN ('admin','super_admin');
+UPDATE public.users SET default_mode='customer' WHERE id=${idA}::uuid AND default_mode IS NULL;
 INSERT INTO public.template_access(user_id,template_slug,access_type,grant_type,start_date,expiry_date,status,internal_note)
 SELECT ${idA}::uuid,tp.slug,'free_trial','timed',now(),now()+INTERVAL '1 year','active','1-year launch free trial'
 FROM public.template_pricing tp WHERE tp.slug IN (${cohort.map(x=>"'"+x+"'").join(',')}) ORDER BY tp.id;
