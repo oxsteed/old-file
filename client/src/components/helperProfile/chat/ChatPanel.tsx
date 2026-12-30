@@ -34,7 +34,6 @@ import {
   resolveClientTimezone,
 } from './messengerAvailability.js';
 import {
-  appendBookingRequestMarker,
   buildProposeBookingPayload,
 } from './messengerBookingRequests.js';
 import { createBookingRequest } from '../../../api/bookings';
@@ -910,8 +909,8 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
     user,
   ]);
 
-  const handleSend = useCallback(async (text: string, attachment?: { url: string; key: string | null; name: string; size: number; mimeType: string }, retryMessage?: ChatMessage, bookingMessageId?: string) => {
-    if (sendingRef.current || (bookingSubmittingRef.current && !bookingMessageId)) return;
+  const handleSend = useCallback(async (text: string, attachment?: { url: string; key: string | null; name: string; size: number; mimeType: string }, retryMessage?: ChatMessage) => {
+    if (sendingRef.current || bookingSubmittingRef.current) return;
 
     if (isGuest && isProviderChatDestination(session.destination)) {
       const name = guestName.trim();
@@ -929,7 +928,6 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
         ? `${text ? text + '\n' : ''}[attachment:${attachment.url}|${attachment.name}|${attachment.mimeType}]`
         : text;
     const clientMessageId = retryMessage?.clientMessageId
-      || bookingMessageId
       || pendingProfileMessageIdRef.current
       || createMessageRequestId();
     pendingProfileMessageIdRef.current = clientMessageId;
@@ -1966,10 +1964,11 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
               if (bookingSubmittingRef.current || sendingRef.current) return;
               bookingSubmittingRef.current = true;
               setBookingSubmitting(true);
-              const requestScope = JSON.stringify([user?.id, helperId, businessId, conversationId,
+              const scopeForConversation = (id: string | null) => JSON.stringify([user?.id, helperId, businessId, id,
                 readGuestVerifiedSession(helperId, businessId)?.sessionId, proposingBookingId,
                 schedulingQuote?.kind, schedulingQuote?.id, slot.serviceId, slot.date, slot.start, slot.end,
                 slot.startIso, slot.endIso, slot.timezone]);
+              let requestScope = scopeForConversation(conversationId);
               const bookingRequestId = () => {
                 const pending = pendingBookingRequestIdsRef.current;
                 const existing = pending.get(requestScope);
@@ -2176,7 +2175,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
                 timezone: tz,
               });
               if (!textMsg) return;
-              const clientRequestId = bookingRequestId();
+              let clientRequestId = bookingRequestId();
 
               const payload = buildMessengerBookingPayload({
                 helperId,
@@ -2198,6 +2197,21 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
               try {
                 if (!payload) throw new Error('booking_payload_invalid');
                 if (user && !isGuest) {
+                  // The request needs a real primary thread even when the
+                  // provider is offline or the business hides its owner ID.
+                  // Opening it uses the normal authenticated ACL/block checks.
+                  let bookingConversationId = conversationId;
+                  if (!bookingConversationId) {
+                    const { data: opened } = await api.post('/messages/conversations', { helperId, businessId });
+                    if (typeof opened?.id !== 'string' || !opened.id.trim()) throw new Error('booking_thread_not_confirmed');
+                    bookingConversationId = opened.id;
+                    const oldScope = requestScope;
+                    requestScope = scopeForConversation(bookingConversationId);
+                    clientRequestId = pendingBookingRequestIdsRef.current.get(requestScope) || clientRequestId;
+                    pendingBookingRequestIdsRef.current.set(requestScope, clientRequestId);
+                    if (oldScope !== requestScope) pendingBookingRequestIdsRef.current.delete(oldScope);
+                    setConversationId(bookingConversationId);
+                  }
                   const row = await createBookingRequest({
                     helperId: payload.helperId,
                     businessId: payload.businessId,
@@ -2207,14 +2221,14 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
                     requestedEndTime: payload.requestedEndTime,
                     description: payload.description,
                     confirmationHours: 24,
-                    conversationId: conversationId || undefined,
+                    conversationId: bookingConversationId,
                     clientRequestId,
                     serviceId: payload.serviceId,
                     timezone: payload.timezone,
                     source: 'messenger_picker',
                   });
                   bookingMeta = { bookingId: row?.id || row?.bookingId, status: row?.status, chatMessage: row?.chatMessage };
-                  if (!bookingMeta.bookingId || (conversationId && (row?.mirrorConfirmed !== true || !row?.chatMessage?.id))) throw new Error('booking_not_confirmed');
+                  if (!bookingMeta.bookingId || row?.mirrorConfirmed !== true || !row?.chatMessage?.id) throw new Error('booking_not_confirmed');
                 } else if (isGuest) {
                   const verified = readGuestVerifiedSession(helperId, businessId);
                   if (!verified) {
@@ -2312,20 +2326,6 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
                 }));
                 return;
               }
-              // No primary thread yet: use the established profile message
-              // creation path with a separate durable ID and visible retry.
-              const withBookingMarker = bookingMeta.bookingId
-                ? appendBookingRequestMarker(textMsg, {
-                    id: bookingMeta.bookingId,
-                    status: bookingMeta.status || 'pending',
-                    date: slot.date,
-                    start: slot.start,
-                    end: slot.end,
-                    serviceName: slot.serviceName || '',
-                    serviceId: slot.serviceId,
-                  })
-                : textMsg;
-              await handleSend(withBookingMarker, undefined, undefined, clientRequestId);
               } finally {
                 bookingSubmittingRef.current = false;
                 setBookingSubmitting(false);

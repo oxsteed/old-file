@@ -17,6 +17,7 @@ window.fixture={helperId,sessionId,guestToken,historyRequests:[],posts:[],socket
 ]};
 const f=window.fixture;
 window.authUser=location.search.includes('auth=1')?{id:'00000000-0000-4000-8000-000000000003'}:null;
+const businessOnly=location.search.includes('business=1');
 f.bookingMode='fail';
 const error=status=>Object.assign(new Error('synthetic failure'),{response:{status}});
 window.api={
@@ -26,6 +27,8 @@ window.api={
       if(f.historyFail)throw error(f.historyFail);
       return {data:structuredClone(f.historyRows)};
     }
+    if(url==='/businesses/7/services')return {data:[{id:42,name:'Fixture service',is_active:true,allow_online_booking:true}]};
+    if(url==='/businesses/7/services/42/slots')return {data:{slots:[{start:'2027-01-02T15:00:00Z',end:'2027-01-02T16:00:00Z'}]}};
     if(url.endsWith('/available-slots'))return {data:{hasTemplate:true,slots:[{date:'2027-01-02',start:'09:00',end:'10:00'},{date:'2027-01-02',start:'11:00',end:'12:00'}]}};
     if(url==='/config/capabilities')return {data:{capabilities:{aiSupport:{available:false}}}};
     return {data:{helperStatus:'live'}};
@@ -52,6 +55,7 @@ window.api={
       }
       return {data:{success:true,data:{id:bookingId,mirrorConfirmed:true,chatMessage:{id:'registered-booking-marker',content:'Confirmed registered booking fixture',created_at:new Date().toISOString(),client_message_id:body.clientRequestId}}}};
     }
+    if(url==='/messages/conversations')return {data:{id:'fixture-conversation'}};
     if(url==='/chat/profile-message')return {data:{type:'live',conversationId:'fixture-conversation',messageId:'fixture-message'}};
     throw error(404);
   },
@@ -71,13 +75,13 @@ window.fakeIo=(_url,options)=>{
   setTimeout(()=>s.fire('connect'),10);
   return s;
 };
-const session={id:'fixture',destination:'helper',status:'live',helperStatus:'live',oxsteedStatus:'offline',timeline:[]};
+const session={id:'fixture',destination:businessOnly?'business':'helper',status:'live',helperStatus:'live',oxsteedStatus:'offline',timeline:[]};
 function App(){
   const [open,setOpen]=useState(true);
-  const [destination,setDestination]=useState('helper');
+  const [destination,setDestination]=useState(session.destination);
   window.setDockOpen=setOpen;
   return <PublicProfileMessenger open={open} onOpen={()=>setOpen(true)} onClose={()=>setOpen(false)}
-    session={session} helperId={helperId} helperName="Synthetic helper" isGuest={!window.authUser} destination={destination}
+    session={session} helperId={businessOnly?null:helperId} businessId={businessOnly?7:null} helperName="Synthetic helper" isGuest={!window.authUser} destination={destination}
     onDestinationChange={setDestination} allowGuestContact allowLiveChat showLauncher={false}/>;
 }
 i18n.use(initReactI18next).init({lng:'en',fallbackLng:'en',resources:{en:{translation:en}},interpolation:{escapeValue:false}}).then(()=>{

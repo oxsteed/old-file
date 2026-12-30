@@ -99,12 +99,12 @@ test('verified guest code recovery and history through mounted dock with synthet
 });
 
 
-async function bookingFixture(t,auth) {
+async function bookingFixture(t,auth,business=false) {
   const p=await browser.newPage({viewport:{width:420,height:780}});
   t.after(()=>p.close());
   p.setDefaultTimeout(10000);
   p.on('pageerror',err=>console.error(err.message));
-  const url='https://fixture.invalid/guest-profile'+(auth?'?auth=1':'');
+  const url='https://fixture.invalid/guest-profile'+(auth?'?auth=1':'')+(business?'&business=1':'');
   if(!auth)await p.addInitScript(()=>{
     const helperId='00000000-0000-4000-8000-000000000001';
     sessionStorage.setItem('oxs:guest-contact:'+helperId+':personal',JSON.stringify({name:'Synthetic guest',email:'synthetic@example.invalid'}));
@@ -167,4 +167,30 @@ for(const auth of [false,true])test('booking failure stays unconfirmed; confirme
     await p.getByText('Confirmed server booking fixture',{exact:true}).waitFor();
     assert.equal(await p.evaluate(()=>window.fixture.posts.filter(x=>x.url==='/chat/profile-message').length),0);
   }
+});
+
+
+test('business-only profile obtains its first scoped thread before booking, without provider ID or duplicate marker',async t=>{
+  const p=await bookingFixture(t,true,true);
+  await p.locator('.messenger-availability-toggle').click();
+  const slot=p.locator('.messenger-availability__slot').first();
+  await slot.waitFor(); await slot.click();
+  await p.waitForFunction(()=>document.querySelector('.messenger-availability__slot')?.disabled===false);
+  assert.equal(await p.getByText(/Booking request sent/).count(),0);
+  const first=await p.evaluate(()=>window.fixture.posts);
+  const created=first.find(x=>x.url==='/messages/conversations').body;
+  assert.equal(created.helperId,null);
+  assert.equal(created.businessId,7);
+  const initial=first.find(x=>x.url==='/bookings').body;
+  assert.equal(initial.conversationId,'fixture-conversation');
+  await p.evaluate(()=>window.fixture.bookingMode='success');
+  await slot.click();
+  await p.getByRole('status',{name:'Event: Booking request sent'}).waitFor();
+  await p.getByText('Confirmed registered booking fixture',{exact:true}).waitFor();
+  const posts=await p.evaluate(()=>window.fixture.posts);
+  assert.equal(posts.filter(x=>x.url==='/messages/conversations').length,1);
+  assert.equal(posts.filter(x=>x.url==='/chat/profile-message').length,0);
+  const bookings=posts.filter(x=>x.url==='/bookings');
+  assert.equal(bookings[0].body.clientRequestId,bookings[1].body.clientRequestId);
+  assert.equal(bookings[1].body.conversationId,'fixture-conversation');
 });

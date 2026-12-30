@@ -586,12 +586,28 @@ const getOrCreateConversation = async (req, res) => {
   try {
     const userId = req.user.id;
     const { jobId, businessId } = req.body;
-    const helperId = req.body.helperId || req.body.userId || req.body.ownerId;
+    let helperId = req.body.helperId || req.body.userId || req.body.ownerId;
+    let resolvedBusinessOwner = false;
+    // Public business profiles deliberately omit their owner's user ID.
+    // Resolve an active, visible business on the server when opening its
+    // authenticated booking conversation; never accept a foreign owner.
+    if (!helperId && businessId) {
+      const id = Number(businessId);
+      if (!Number.isSafeInteger(id) || id <= 0) return res.status(400).json({error:'Invalid business ID'});
+      const {rows:[business]} = await pool.query(
+        `SELECT user_id FROM businesses WHERE id=$1 AND is_active=TRUE AND is_listed=TRUE
+          AND deleted_at IS NULL AND COALESCE(is_hidden_by_admin,FALSE)=FALSE`,[id]);
+      if (!business?.user_id) return res.status(404).json({error:'Business not found'});
+      helperId=business.user_id;
+      resolvedBusinessOwner=true;
+    }
 
     if (!helperId) return res.status(400).json({ error: 'Helper ID is required' });
 
     // Helpers, tool owners, and anyone with a rental listing can be messaged.
-    const helperCheck = await pool.query(
+    const helperCheck = resolvedBusinessOwner
+      ? await pool.query('SELECT id FROM users WHERE id=$1 AND deleted_at IS NULL AND is_active=TRUE',[helperId])
+      : await pool.query(
       `SELECT id FROM users
        WHERE id = $1
          AND deleted_at IS NULL

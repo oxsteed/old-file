@@ -45,13 +45,22 @@ than the actual live conversation state.
   email or storage was used. Native migrated PostgreSQL race rehearsal,
   full hosted CI and physical-device acceptance remain necessary.
 
-## Remaining case
+## First-time business and helper threads
 
-For a registered public business/helper profile visitor who has **never**
-opened a primary conversation, a booking can be durably created with
-no conversation yet. The client retains the existing separate profile-message
-creation fallback with its own request key and visible retry; it is not a
-guarantee of durable chat mirroring if the provider is offline. Follow-up
-should establish/link an authorized primary thread before posting the
-booking marker, including business profiles where the provider ID is not
-public. This patch does not claim that case is solved.
+The final follow-up removes the offline/AI profile-message fallback. Before
+a registered visitor books from a new profile, the canonical authenticated
+conversation-create endpoint opens or reuses the primary thread with its
+normal membership, standing, self-message and block checks. A business-only
+profile resolves the active visible business's owner on the server; no
+provider ID is required in the client's request. If booking fails after the
+thread opens, a retry reuses the same booking request UUID. Registered
+bookings require the server-confirmed durable chat marker, just like guest
+bookings. No duplicate marker is sent through the generic profile-message
+route.
+
+Additional evidence: 4/4 mounted guest/registered/business-only dock cases
+were green, including a failed first business booking, one canonical
+conversation creation, retry using the same UUID and no duplicate profile
+message. 45 scoped server tests passed (2 opt-in skipped), including
+conversation creation, progressive access, guest/registered recovery,
+reaction scope and blocked business membership checks.
