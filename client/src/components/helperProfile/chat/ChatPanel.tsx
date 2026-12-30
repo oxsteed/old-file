@@ -50,6 +50,9 @@ import {
   clearGuestVerifiedSession,
   shouldAppendGuestLiveMessage,
   mergeGuestHistory,
+  mergeConversationHistory,
+  countPrimaryConversationMessageOffset,
+  isPrimaryServerMessageId,
 } from './messengerDockState.js';
 import { buildSupportEscalationHandoff } from './supportEscalationHandoff.js';
 import {
@@ -229,7 +232,13 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
     )
   );
 
-  const { socket, connectionState: userConnectionState } = useSocket();
+  const {
+    socket,
+    connectionState: userConnectionState,
+    joinConversation,
+    leaveConversation,
+    connected: socketConnected,
+  } = useSocket();
 
   const [session,          setSession]          = useState<ChatSession>(initialSession);
   // Dec 1 audit batch (C2, D-1158): clear-chat confirm goes through the
@@ -270,8 +279,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
   const [unreadCount, setUnreadCount] = useState(0);
   const unreadMessageIdsRef = useRef(new Set<string>());
 
-  // Pagination state
-  const [messageOffset,    setMessageOffset]    = useState(0);
+  // Pagination state (D-3110: offset = durable server rows, order=desc)
   const [hasMoreMessages,  setHasMoreMessages]  = useState(true);
   const [loadingOlder,     setLoadingOlder]     = useState(false);
   const timelineScrollRef = useRef<HTMLDivElement | null>(null);
@@ -515,13 +523,75 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
 
   // Reset pagination when conversation changes
   useEffect(() => {
-    setMessageOffset(0);
     setHasMoreMessages(true);
   }, [conversationId]);
+
+  // F1 (Dec 30 review): resolve an existing primary thread when a signed-in
+  // user opens the profile dock, so history is not empty until the first send.
+  const resolveConversationRequest = useRef(0);
+  useEffect(() => {
+    if (isGuest || !user?.id || !helperId || !dockOpen) return undefined;
+    if (!isProviderChatDestination(session.destination)) return undefined;
+    const request = ++resolveConversationRequest.current;
+    void api.post('/messages/conversations', {
+      helperId,
+      ...(businessId ? { businessId } : {}),
+      ...(jobContextProp?.jobId ? { jobId: jobContextProp.jobId } : {}),
+    }).then(({ data }) => {
+      if (request !== resolveConversationRequest.current) return;
+      if (data?.id) setConversationId(String(data.id));
+    }).catch(() => {
+      // No thread yet is normal before the first message.
+    });
+    return () => { resolveConversationRequest.current += 1; };
+  }, [
+    isGuest,
+    user?.id,
+    helperId,
+    businessId,
+    dockOpen,
+    session.destination,
+    jobContextProp?.jobId,
+  ]);
+
+  // Hydrate live threads from the primary messages API (newest page first).
+  const conversationHistoryRequest = useRef(0);
+  useEffect(() => {
+    if (!conversationId || !user?.id) return undefined;
+    const request = ++conversationHistoryRequest.current;
+    const requestedId = conversationId;
+    const controller = new AbortController();
+    const tabVisible = typeof document === 'undefined' || document.visibilityState === 'visible';
+    void api.get(`/messages/conversations/${conversationId}`, {
+      params: {
+        limit: 50,
+        offset: 0,
+        order: 'desc',
+        markRead: Boolean(dockOpen && tabVisible),
+      },
+      signal: controller.signal,
+    }).then(({ data }) => {
+      if (request !== conversationHistoryRequest.current || requestedId !== conversationId) return;
+      const rows = Array.isArray(data) ? data : [];
+      setSession((prev) => ({
+        ...prev,
+        timeline: mergeConversationHistory(prev.timeline, rows, user.id),
+      }));
+      setHasMoreMessages(rows.length >= 50);
+      if (dockOpen && tabVisible) clearUnreadMessages();
+    }).catch((err) => {
+      if (controller.signal.aborted) return;
+      if (request === conversationHistoryRequest.current) {
+        console.error('Error loading conversation history:', err);
+      }
+    });
+    return () => controller.abort();
+  }, [conversationId, user?.id, dockOpen, clearUnreadMessages]);
 
   // ── Real-time: listen for helper replies via Socket.IO ───────────────────
   useEffect(() => {
     if (!socket || !conversationId) return;
+    if (socketConnected) joinConversation(conversationId);
 
     const handleNewMessage = (payload: { conversationId: string; message: any }) => {
       if (payload.conversationId !== conversationId) return;
@@ -589,13 +659,14 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
     socket.on('messages:read', handleMessagesRead);
     socket.on('booking:chat_updated', handleBookingChatUpdated);
     return () => {
+      if (socketConnected) leaveConversation(conversationId);
       socket.off('message:new', handleNewMessage);
       socket.off('message:edited', handleMessageEdited);
       socket.off('message:deleted', handleMessageDeleted);
       socket.off('messages:read', handleMessagesRead);
       socket.off('booking:chat_updated', handleBookingChatUpdated);
     };
-  }, [socket, conversationId, markIncomingMessageUnread]);
+  }, [socket, conversationId, markIncomingMessageUnread, socketConnected, joinConversation, leaveConversation]);
 
   // ── Guest live /chat socket (OTP-verified; separate from JWT useSocket) ───
   const verifiedGuestSession = isGuest ? readGuestVerifiedSession(helperId, businessId) : null;
@@ -1209,12 +1280,22 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
   const showCloseButton = variant === 'modal';
   const handleClose = onClose ?? (() => {});
 
-  const handleMessageDelete = useCallback((messageId: string) => {
+  const handleMessageDelete = useCallback(async (messageId: string) => {
+    if (conversationId && isPrimaryServerMessageId(messageId)) {
+      try {
+        await api.delete(`/messages/conversations/${conversationId}/${messageId}`);
+        toast.success(t('messages.deleted'));
+      } catch (error: unknown) {
+        const status = (error as { response?: { status?: number } })?.response?.status;
+        toast.error(status === 429 ? t('messages.rateLimitedWait') : t('common.error'));
+        return;
+      }
+    }
     setSession(prev => ({
       ...prev,
       timeline: prev.timeline.filter((item) => !(item.itemType === 'message' && item.id === messageId)),
     }));
-  }, []);
+  }, [conversationId, t]);
 
   const handleMessageEdit = useCallback((messageId: string) => {
     const item = session.timeline.find(i => i.id === messageId);
@@ -1352,18 +1433,16 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
     loadingOlderRef.current = true;
     setLoadingOlder(true);
     try {
-      const newOffset = messageOffset + 50;
+      const offset = countPrimaryConversationMessageOffset(latestTimelineRef.current);
       const { data } = await api.get(`/messages/conversations/${conversationId}`, {
-        params: { limit: 50, offset: newOffset },
+        params: { limit: 50, offset, order: 'desc' },
       });
 
       if (data && data.length > 0) {
-        const messageIds = new Set(data.map((m: ChatMessage) => m.id));
-        setSession(prev => ({
+        setSession((prev) => ({
           ...prev,
-          timeline: [...data, ...prev.timeline.filter(item => !(item.itemType === 'message' && messageIds.has(item.id)))],
+          timeline: mergeConversationHistory(prev.timeline, data, user?.id),
         }));
-        setMessageOffset(newOffset);
         if (data.length < 50) setHasMoreMessages(false);
       } else {
         pendingOlderScrollRef.current = null;
@@ -1376,7 +1455,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
       loadingOlderRef.current = false;
       setLoadingOlder(false);
     }
-  }, [conversationId, messageOffset, hasMoreMessages]);
+  }, [conversationId, hasMoreMessages, user?.id]);
 
   const handleTimelineScroll = useCallback((container: HTMLDivElement) => {
     if (container.scrollTop > 24 || !hasMoreMessages || loadingOlderRef.current) return;

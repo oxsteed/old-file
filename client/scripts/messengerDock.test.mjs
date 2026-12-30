@@ -19,6 +19,9 @@ import {
   normalizeGuestLiveSocketMessage,
   shouldAppendGuestLiveMessage,
   mergeGuestHistory,
+  mergeConversationHistory,
+  countPrimaryConversationMessageOffset,
+  isPrimaryServerMessageId,
   readGuestPendingChallenge,
   writeGuestPendingChallenge,
   clearGuestPendingChallenge,
@@ -1021,6 +1024,29 @@ test('guest attachment-only live and persisted replies retain usable files, dedu
   assert.equal(merged[0].attachments[0].url,'https://fixture.invalid/refreshed.pdf');
 });
 
+
+test('primary conversation history merge keeps events and chronological order', () => {
+  const row = (id, sender, content, ts) => ({
+    id,
+    sender_id: sender,
+    content,
+    created_at: ts,
+  });
+  const timeline = [
+    { id: 'evt-1', itemType: 'system', content: 'Queued', timestamp: '2026-01-01T00:00:00Z' },
+    { id: 'msg-local', itemType: 'message', authorType: 'user', content: 'draft', timestamp: '2026-01-01T00:00:01Z' },
+  ];
+  const merged = mergeConversationHistory(
+    timeline,
+    [row('a0000001-0001-4001-8000-000000000001', 'cust', 'hello', '2026-01-01T00:00:02Z')],
+    'cust',
+  );
+  assert.equal(merged.length, 3);
+  assert.equal(merged[0].id, 'evt-1');
+  assert.equal(merged[2].id, 'a0000001-0001-4001-8000-000000000001');
+  assert.equal(countPrimaryConversationMessageOffset(merged), 1);
+  assert.equal(isPrimaryServerMessageId('msg-local'), false);
+});
 
 test('support handoff distinguishes provider human and assistant from platform support',()=>{
   const roles=['user','helper_human','helper_ai','oxsteed_ai','oxsteed_human','unknown'];
