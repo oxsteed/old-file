@@ -1,0 +1,12 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+const {planDryRun,withProvisionedMutex}=require('./plan-hosted-pull-only.cjs');
+const a='a'.repeat(40),b='b'.repeat(40),d='sha256:'+'c'.repeat(64);
+function f(){return {candidate:{readOnly:true,productionAuthorized:false,pullVerified:true,gitSha:b,digest:d,configId:d,reference:'ghcr.io/oxsteed/old-file-web@'+d},
+current:{resourceUuid:'tdrapz1vvcoftfwsk7fcdq0h',gitSha:a,configId:d,publicReady:true,privateReady:true,role:'combined',workerOwners:1,managedWorker:true},
+rollback:{gitSha:a,configId:d,localImageVerified:true,pinned:true},schema:{candidateSha:b,sourceSha:a,checksumVerified:1640,appliedMigrations:1640,pending:0,unexpected:0,changed:0,incomplete:0,duplicate:0,legacyUnverified:0},
+backup:{sourceSha:a,encrypted:true,offsiteVerified:true,restoreVerified:true,receiptDigest:d},
+authority:{provisioned:true,nativeAutoDeployDisabled:true,nativeQueueEmpty:true,localReleaseMutexVerified:true,noCompetingController:true,stablePrivateRouteVerified:true,workerHandoffVerified:true}}}
+test('no native authority transfer or unmanaged incumbent means no rollout',()=>{const x=f();x.authority.provisioned=false;assert.equal(planDryRun(x).status,'blocked_native_authority_not_transferred');const y=f();y.current.managedWorker=false;assert.equal(planDryRun(y).status,'blocked_combined_transition_not_rehearsed');assert.equal(planDryRun(f()).productionAuthorized,false)});
+test('wrong rollback, checksum, pending schema and absent backup refuse',()=>{for(const [key,patch] of [['candidate',{reference:'foreign/image:latest'}],['rollback',{configId:'sha256:'+'d'.repeat(64)}],['schema',{pending:1}],['schema',{checksumVerified:1639}],['backup',{restoreVerified:false}],['current',{workerOwners:2}]]){const x=f();Object.assign(x[key],patch);assert.throws(()=>planDryRun(x));}});
+test('one private explicit lock, no stale takeover; cleanup only owned inode',()=>{const dir=fs.mkdtempSync(path.join(os.tmpdir(),'ox-pull-lock-'));try{const lock=path.join(dir,'active.lock');assert.equal(withProvisionedMutex(lock,()=>{assert.throws(()=>withProvisionedMutex(lock,()=>true));return 1;}),1);assert.equal(fs.existsSync(lock),false);fs.writeFileSync(lock,'old');assert.throws(()=>withProvisionedMutex(lock,()=>true));assert.equal(fs.readFileSync(lock,'utf8'),'old');}finally{fs.rmSync(dir,{recursive:true,force:true});}});
