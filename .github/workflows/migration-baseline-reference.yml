@@ -11,6 +11,10 @@ on:
       - 'scripts/historical-migration-inventory*.cjs'
       - 'scripts/logical-migration-catalog.test.cjs'
       - 'scripts/migration-baseline-candidate*'
+      - 'scripts/migration-baseline-seed-stage-one*'
+      - 'scripts/migration-baseline-sequence-state.sql'
+      - 'scripts/migration-baseline-mv-state.sql'
+      - 'scripts/migration-baseline-schema-parity.cjs'
       - 'scripts/generate-migration-baseline-candidate.py'
       - 'scripts/provision-migration-baseline-candidate-ci.sh'
       - 'docs/migration-consolidation/candidate-1640/**'
@@ -50,6 +54,8 @@ jobs:
           node scripts/historical-migration-inventory.cjs
           node --test scripts/historical-migration-inventory.test.cjs scripts/logical-migration-catalog.test.cjs scripts/migration-baseline-reference-evidence.test.cjs
           node --test scripts/migration-baseline-candidate.test.cjs
+          node --test scripts/migration-baseline-seed-stage-one.test.cjs
+          node scripts/migration-baseline-seed-stage-one.cjs --verify
           bash -n scripts/provision-migration-baseline-candidate-ci.sh
           bash -n scripts/provision-migration-baseline-reference-ci.sh
           bash -n scripts/run-practice-acceptance-no-egress.sh
@@ -114,6 +120,18 @@ jobs:
             ${{ runner.temp }}/migration-baseline-reference-1640/reference-evidence.json
           if-no-files-found: error
           retention-days: 14
+      - name: Verify synthetic seed state metadata allowlist
+        run: node scripts/migration-baseline-seed-stage-one.cjs --verify-reference "$RUNNER_TEMP/migration-baseline-reference-1640-seed-state"
+      - name: Upload reviewed synthetic seed state metadata
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: migration-baseline-reference-seed-state-1640-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/migration-baseline-reference-1640-seed-state/seed-stage-one.json
+            ${{ runner.temp }}/migration-baseline-reference-1640-seed-state/sequence-state.ndjson
+            ${{ runner.temp }}/migration-baseline-reference-1640-seed-state/mv-state.ndjson
+          if-no-files-found: error
+          retention-days: 14
       - name: Prove independent schema-only candidate in a new isolated database
         run: |
           out="$RUNNER_TEMP/migration-baseline-candidate-1640"
@@ -127,6 +145,21 @@ jobs:
         with:
           name: migration-baseline-candidate-schema-only-1640-${{ github.sha }}
           path: ${{ runner.temp }}/migration-baseline-candidate-1640/candidate-evidence.json
+          if-no-files-found: error
+          retention-days: 14
+      - name: Prove four curated seed tables in pre-data seed post-data order
+        run: |
+          out="$RUNNER_TEMP/migration-baseline-candidate-1640-first-seeds"
+          sudo bash scripts/run-practice-acceptance-no-egress.sh --run-disposable \
+            --uid "$(id -u)" --gid "$(id -g)" -- \
+            bash "$PWD/scripts/provision-migration-baseline-candidate-ci.sh" \
+            --prove-first-seeds "$PWD" "$(command -v node)" \
+            "$RUNNER_TEMP/migration-baseline-reference-1640" "$out"
+      - name: Upload partial source seed acceptance receipt (not baseline approval)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: migration-baseline-first-seeds-1640-${{ github.sha }}
+          path: ${{ runner.temp }}/migration-baseline-candidate-1640-first-seeds/seed-stage-one-evidence.json
           if-no-files-found: error
           retention-days: 14
       - name: Upload synthetic schema-only mismatch diagnostic (failure remains failure)

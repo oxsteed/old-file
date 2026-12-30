@@ -46,7 +46,9 @@ cd "$repo"
  const v=c.fromDirectory({migrationsDir:"server/migrations",manifestFile:"docs/migration-consolidation/historical-migration-inventory-1640.json"});
  if(v.historicalCount!==1640)process.exit(1);
 '
-mkdir -m 700 "$out"
+meta="$out-seed-state"
+[[ ! -e "$meta" && ! -L "$meta" ]]
+mkdir -m 700 "$out" "$meta"
 complete=0
 cleanup(){
   code=$?
@@ -56,7 +58,7 @@ cleanup(){
   fi
   if [[ "$complete" != 1 ]]; then
     # Remove only this fresh exact fixture artifact directory.
-    rm -rf -- "$out"
+    rm -rf -- "$out" "$meta"
   fi
   exit "$code"
 }
@@ -74,12 +76,14 @@ export DATABASE_SSL_ALLOW_PLAINTEXT=true DATABASE_SSL_REQUIRE_TLS=false
 export ENCRYPTION_KEY="$(openssl rand -hex 32)" OXSTEED_BLIND_INDEX_KEY="$(openssl rand -hex 32)"
 export DATABASE_URL="postgresql://$owner:$pw@127.0.0.1:5432/$db?sslmode=disable"
 export MIGRATION_DATABASE_URL="$DATABASE_URL"
+psql_fixture(){ PGPASSWORD="$pw" "$pg/psql" -X -qAt -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 5432 -U "$owner" -d "$db" "$@"; }
+fixture_start="$(psql_fixture -c 'SELECT clock_timestamp()')"
 cutoff=20261229125300_practice_account_sandbox.sql
 # EXACT deployed historical runner, twice; no SQL concatenation or fake
 # markers. Future appended migrations intentionally not part of this epoch.
 "$node_bin" server/migrate.js --through "$cutoff" > "$rootdir/baseline-migrate-first.log" 2>&1
 "$node_bin" server/migrate.js --through "$cutoff" > "$rootdir/baseline-migrate-repeat.log" 2>&1
-psql_fixture(){ PGPASSWORD="$pw" "$pg/psql" -X -qAt -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 5432 -U "$owner" -d "$db" "$@"; }
+
 # Actual historical markers include SHA256, status and filename. No
 # backdating/marker generation; evidence is produced only by migrate.js.
 psql_fixture -c "SELECT coalesce(jsonb_agg(jsonb_build_object('filename',filename,'status',status,'checksum',checksum) ORDER BY filename),'[]'::jsonb) FROM _migrations" > "$out/ledger.json"
@@ -92,6 +96,10 @@ psql_fixture -f scripts/migration-baseline-reference-catalog.sql > "$out/catalog
 # row JSON in this *synthetic* database. Never export rows. Timestamps,
 # generated IDs etc may differ across replays: a mismatch is not waived.
 psql_fixture -f scripts/migration-baseline-reference-seeds.sql > "$out/seed-candidates.ndjson"
+fixture_end="$(psql_fixture -c 'SELECT clock_timestamp()')"
+psql_fixture -v fixture_start="$fixture_start" -v fixture_end="$fixture_end" -f scripts/migration-baseline-seed-stage-one.sql > "$meta/seed-stage-one.json"
+psql_fixture -f scripts/migration-baseline-sequence-state.sql > "$meta/sequence-state.ndjson"
+psql_fixture -f scripts/migration-baseline-mv-state.sql > "$meta/mv-state.ndjson"
 "$node_bin" scripts/migration-baseline-reference-evidence.cjs --capture "$out"
 complete=1
 printf 'Synthetic reference captured; baseline NOT activated or operationally approved.\n'

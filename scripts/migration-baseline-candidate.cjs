@@ -71,6 +71,7 @@ if(require.main===module){
   const [mode,...args]=process.argv.slice(2);
   if(mode==='--verify'&&!args.length){const {m}=verify();console.log(JSON.stringify({units:m.units.length,schemaSha256:m.referenceSchemaSha256,baselineActivationAuthorized:false}));}
   else if(mode==='--emit-schema'&&!args.length)process.stdout.write(verify().schema);
+  else if(['--emit-pre-data','--emit-post-data'].includes(mode)&&!args.length){const {m}=verify();const phase=mode==='--emit-pre-data'?'pre':'post';for(const u of m.units.filter(x=>x.phase===phase))process.stdout.write(read(path.join(ROOT,'schema'),u.filename));}
   else if(mode==='--compare-schema-only'&&args.length===2){const r=compareSchema(...args);fs.writeFileSync(path.join(args[1],'candidate-evidence.json'),JSON.stringify(r)+'\n',{flag:'wx',mode:0o600});console.log(JSON.stringify(r));}
   else throw Error('Explicit candidate command required');
  }catch(e){console.error('Schema-only candidate refused: '+(e.code||'invalid_input'));process.exitCode=1;}
