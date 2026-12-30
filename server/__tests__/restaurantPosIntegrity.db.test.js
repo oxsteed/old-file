@@ -51,6 +51,7 @@ const ddescribe = CAN_RUN_DB ? describe : describe.skip;
 
 test('suite targets only the disposable fr_t2 database', () => {
   expect(isTrackDatabase(RAW_URL)).toBe(CAN_RUN_DB);
+  if (process.env.FR_T2_REQUIRE_DB_TESTS === '1') expect(CAN_RUN_DB).toBe(true);
 });
 
 if (CAN_RUN_DB) {
@@ -566,9 +567,14 @@ ddescribe('POS integrity (franchise F-03/F-04/F-12/F-13/F-16/F-17/F-31)', () => 
     test('a manager override with a reason completes and is audit-logged', async () => {
       const orderId = await seedOrder();
       const reason = 'House account guest, billed monthly';
+      // The current handoff gate independently requires the generated pickup
+      // code. Supply its real fixture value to exercise the unpaid override
+      // without bypassing or weakening the code check.
+      const { rows: [pickup] } = await pool.query('SELECT pickup_code FROM food_orders WHERE id=$1', [orderId]);
+      expect(pickup.pickup_code).toMatch(/^\d{4,6}$/);
       const res = await request(staffApp(F.manager))
         .patch(`/api/food/restaurants/${F.restaurantId}/orders/${orderId}/status`)
-        .send({ status: 'completed', complete_unpaid_reason: reason });
+        .send({ status: 'completed', complete_unpaid_reason: reason, pickupCode: pickup.pickup_code });
       expect(res.status).toBe(200);
       expect(res.body.order.status).toBe('completed');
 
@@ -587,11 +593,18 @@ ddescribe('POS integrity (franchise F-03/F-04/F-12/F-13/F-16/F-17/F-31)', () => 
 
     test('paid orders complete normally for staff', async () => {
       const orderId = await seedOrder({ paymentStatus: 'paid' });
-      const res = await request(staffApp(F.employee))
-        .patch(`/api/food/restaurants/${F.restaurantId}/orders/${orderId}/status`)
-        .send({ status: 'completed' });
+      const path = `/api/food/restaurants/${F.restaurantId}/orders/${orderId}/status`;
+      const denied = await request(staffApp(F.employee)).patch(path).send({ status: 'completed' });
+      expect(denied.status).toBe(409);
+      expect(denied.body.code).toBe('pickup_code_required');
+      const { rows: [pickup] } = await pool.query('SELECT pickup_code FROM food_orders WHERE id=$1', [orderId]);
+      expect(pickup.pickup_code).toMatch(/^\d{4,6}$/);
+      const res = await request(staffApp(F.employee)).patch(path)
+        .send({ status: 'completed', pickupCode: pickup.pickup_code });
       expect(res.status).toBe(200);
       expect(res.body.order.status).toBe('completed');
+      const { rows: [completed] } = await pool.query('SELECT pickup_code_verified_at FROM food_orders WHERE id=$1', [orderId]);
+      expect(completed.pickup_code_verified_at).not.toBeNull();
     });
   });
 });
