@@ -40,14 +40,6 @@ RUN release="$(cat /tmp/oxsteed-release)"; \
 # Stage 3: Build and run server + client
 FROM node:22.23.4-alpine
 LABEL maintainer="OxSteed Team"
-ARG SENTRY_RELEASE
-ARG COMMIT_SHA
-ARG SOURCE_COMMIT
-ENV SENTRY_RELEASE=${SENTRY_RELEASE}
-ENV COMMIT_SHA=${COMMIT_SHA}
-ENV SOURCE_COMMIT=${SOURCE_COMMIT}
-LABEL org.opencontainers.image.revision="${SOURCE_COMMIT}" \
-      org.opencontainers.image.version="${SENTRY_RELEASE}"
 
 # FFmpeg/ffprobe are required by the quarantine-gated video processing worker.
 # Install them in the final runtime stage, not only the CI runner/build stage.
@@ -62,6 +54,17 @@ COPY server/package*.json server/
 WORKDIR /app/server
 # Keep test and development tooling out of the production runtime image.
 RUN npm ci --omit=dev
+# Release-dependent ARG/ENV/LABEL values must follow the invariant OS and
+# dependency installation layers so changing Git identity does not reinstall them.
+ARG SENTRY_RELEASE
+ARG COMMIT_SHA
+ARG SOURCE_COMMIT
+ENV SENTRY_RELEASE=${SENTRY_RELEASE}
+ENV COMMIT_SHA=${COMMIT_SHA}
+ENV SOURCE_COMMIT=${SOURCE_COMMIT}
+LABEL org.opencontainers.image.revision="${SOURCE_COMMIT}" \
+      org.opencontainers.image.version="${SENTRY_RELEASE}"
+
 # Copy server code
 COPY server/ .
 

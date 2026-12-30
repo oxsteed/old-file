@@ -28,3 +28,5 @@ chess-cheat-sheet.pdf
 **/.env.*
 !**/.env.example
 !**/.env.production.example
+
+scripts/docker-build-cache.test.cjs
