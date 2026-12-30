@@ -51,15 +51,15 @@ export function AuxiliaryThreadBubble({
 
 export function AuxiliaryThreadPanel({
   className = '',
-  titleId,
-  title,
-  subtitle,
-  loadEarlier,
-  loadEarlierLabel,
-  loadingEarlier,
+  titleId = undefined,
+  title = undefined,
+  subtitle = undefined,
+  loadEarlier = undefined,
+  loadEarlierLabel = undefined,
+  loadingEarlier = false,
   children,
-  footer,
-  scrollMinHeight,
+  footer = undefined,
+  scrollMinHeight = undefined,
 }) {
   return (
     <section
@@ -100,10 +100,10 @@ export function AuxiliaryThreadComposer({
   onSubmit,
   sending = false,
   disabled = false,
-  placeholder,
-  sendLabel,
+  placeholder = undefined,
+  sendLabel = undefined,
   error = null,
-  onRetry,
+  onRetry = undefined,
   maxLength = 4000,
   inputId = 'aux-thread-composer',
   multiline = false,
