@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import api from '../api/axios';
 
 export default function PracticeInboxPage() {
-  const { t } = useTranslation('common');
+  const { t } = useTranslation(['common', 'translation']);
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -69,8 +69,8 @@ export default function PracticeInboxPage() {
           </article>
         ))}
       </div>
-      {nextCursor && !error && <button disabled={loading} type="button" onClick={() => load(nextCursor)} className="mt-4 text-sm font-semibold underline">{t('common.loadMore')}</button>}
-      {error && <p className="mt-4 text-sm text-red-700 dark:text-red-300" role="alert">{error} <button disabled={loading} type="button" className="underline" onClick={() => load(failedCursor)}>{t('common.retry')}</button></p>}
+      {nextCursor && !error && <button disabled={loading} type="button" onClick={() => load(nextCursor)} className="mt-4 text-sm font-semibold underline">{t('translation:common.loadMore')}</button>}
+      {error && <p className="mt-4 text-sm text-red-700 dark:text-red-300" role="alert">{error} <button disabled={loading} type="button" className="underline" onClick={() => load(failedCursor)}>{t('translation:common.retry')}</button></p>}
     </main>
   );
 }

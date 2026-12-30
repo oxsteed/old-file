@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import api from '../api/axios';
 
 export default function PracticeAccountPage() {
-  const { t } = useTranslation('common');
+  const { t } = useTranslation(['common', 'translation']);
   const [status, setStatus] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -54,7 +54,7 @@ export default function PracticeAccountPage() {
           </button>
         )}
         {!statusError && !status?.enabled && status && <p className="mt-3 text-sm text-fg-slate">{t('practiceAccount.notAvailable')}</p>}
-        {statusError && <p role="alert" className="mt-3 text-sm text-red-700 dark:text-red-300">{t('practiceAccount.actionFailed')} <button type="button" className="underline" onClick={() => setStatusAttempt(n => n + 1)}>{t('common.retry')}</button></p>}
+        {statusError && <p role="alert" className="mt-3 text-sm text-red-700 dark:text-red-300">{t('practiceAccount.actionFailed')} <button type="button" className="underline" onClick={() => setStatusAttempt(n => n + 1)}>{t('translation:common.retry')}</button></p>}
         {error && <p className="mt-3 text-sm text-red-700 dark:text-red-300" role="alert">{error}</p>}
       </div>
     </main>

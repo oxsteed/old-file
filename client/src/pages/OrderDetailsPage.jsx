@@ -344,7 +344,8 @@ function OrderDetailsPageContent() {
       setDisputeResult(result?.case || result);
       disputeAttempt.current = null;
     } catch (err) {
-      if (err.response?.status >= 400 && err.response.status < 500 && err.response.status !== 409) disputeAttempt.current = null;
+      const status = err.response?.status;
+      if (status >= 400 && 500 > status && status !== 409) disputeAttempt.current = null;
       setDisputeError(err.response?.data?.error || err.message || null);
     } finally {
       disputeLock.current = false;
