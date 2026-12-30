@@ -1,3 +1,4 @@
+import { isImeComposing } from '../../../utils/keyboardInput.js';
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { X, Minus, Maximize2, BadgeCheck, Star } from 'lucide-react';
@@ -68,6 +69,7 @@ export default function MessengerDock({
     document.body.style.overflow = 'hidden';
 
     const onKeyDown = (event) => {
+      if (isImeComposing(event)) return;
       if (event.key === 'Escape') {
         event.preventDefault();
         onClose?.();

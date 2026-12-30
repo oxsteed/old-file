@@ -30,9 +30,11 @@ beforeEach(() => resetMocks());
 
 test('verified guest history loads from the bound session', async () => {
   mockQuery.mockResolvedValueOnce({
+    // SQL fetches the latest 500 in descending order; the API presents
+    // that window chronologically for reconnect and transcript recovery.
     rows: [
-      { id: 1, sender_type: 'guest', sender_name: 'Ana', message: 'Hi', created_at: '2026-10-19T12:00:00Z' },
       { id: 2, sender_type: 'helper', sender_name: 'Bo', message: 'Hello', created_at: '2026-10-19T12:01:00Z' },
+      { id: 1, sender_type: 'guest', sender_name: 'Ana', message: 'Hi', created_at: '2026-10-19T12:00:00Z' },
     ],
   });
   const res = await request(buildApp())
@@ -41,8 +43,11 @@ test('verified guest history loads from the bound session', async () => {
   expect(res.status).toBe(200);
   expect(res.body).toHaveLength(2);
   expect(res.body[0]).toMatchObject({ id: '1', authorType: 'user', content: 'Hi' });
-  expect(res.body[1]).toMatchObject({ authorType: 'helper_human' });
-  expect(mockQuery.mock.calls[0][1]).toEqual(['sess-1']);
+  expect(res.body[1]).toMatchObject({ id: '2', authorType: 'helper_human', content: 'Hello' });
+  const [sql, params] = mockQuery.mock.calls[0];
+  expect(sql).toMatch(/WHERE session_id = \$1\s+ORDER BY created_at DESC, id DESC\s+LIMIT 500/);
+  expect(params).toEqual(['sess-1']);
+  expect(res.headers['cache-control']).toBe('no-store');
 });
 
 test('history without a verified guest session is rejected', async () => {

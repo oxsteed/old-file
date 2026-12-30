@@ -5,6 +5,7 @@
 const pool = require('../../db');
 const { withTransaction } = require('../../utils/transaction');
 const { fail, invalid, int, text } = require('./common');
+const {PLATFORM_CURRENCY_MINOR_UNITS}=require('../../utils/platformCurrencies');
 
 const DEFAULTS = { quote_approval_cents: null, expense_approval_cents: null, refund_approval_cents: null, work_start_requires: 'none',
   work_start_min_role: 'employee', default_cancellation_fee_percent: 0, no_show_fee_percent: 0, version: 0,
@@ -33,9 +34,9 @@ async function read(businessId) {
       FROM business_expenses e LEFT JOIN users u ON u.id=e.created_by WHERE e.business_id=$1 AND e.approval_status='pending'
     UNION ALL
     SELECT 'quote', q.id::text, q.total_cents, q.title, q.created_at, TRIM(CONCAT(u.first_name,' ',u.last_name)),
-        jsonb_build_object('client_name', q.client_name, 'line_items', q.line_items, 'subtotal_cents', q.subtotal_cents, 'tax_rate', q.tax_rate, 'valid_until', q.valid_until)
+        jsonb_build_object('client_name', q.client_name, 'line_items', q.line_items, 'subtotal_cents', q.subtotal_cents, 'tax_rate', q.tax_rate, 'valid_until', q.valid_until,'currency_code',q.currency_code)
       FROM business_quotes q LEFT JOIN users u ON u.id=q.created_by
-     WHERE q.business_id=$1 AND q.status='draft' AND $2::int IS NOT NULL AND q.total_cents > $2 AND (q.approved_total_cents IS DISTINCT FROM q.total_cents OR q.approved_by IS NULL OR q.approved_by = q.created_by)
+     WHERE q.business_id=$1 AND q.status='draft' AND q.superseded_at IS NULL AND $2::int IS NOT NULL AND (q.approved_total_cents IS DISTINCT FROM q.total_cents OR q.approved_by IS NULL OR q.created_by IS NULL OR q.approved_by = q.created_by)
     ORDER BY created_at DESC LIMIT 100`, [businessId, policy.quote_approval_cents]);
   // D-2034 (BOR-B4): the inbox caps at 100; report the true pending count.
   // G6 C-1: the count uses the exact pending-list predicate above,
@@ -43,8 +44,8 @@ async function read(businessId) {
   // approved total is counted the same way it is listed (never X > Y).
   const { rows: [pt] } = await pool.query(`SELECT
       (SELECT COUNT(*) FROM business_expenses WHERE business_id=$1 AND approval_status='pending')
-    + (SELECT COUNT(*) FROM business_quotes WHERE business_id=$1 AND status='draft' AND $2::int IS NOT NULL
-         AND total_cents > $2 AND (approved_total_cents IS DISTINCT FROM total_cents OR approved_by IS NULL OR approved_by = created_by)) AS n`,
+    + (SELECT COUNT(*) FROM business_quotes WHERE business_id=$1 AND status='draft' AND superseded_at IS NULL AND $2::int IS NOT NULL
+         AND (approved_total_cents IS DISTINCT FROM total_cents OR approved_by IS NULL OR created_by IS NULL OR approved_by = created_by)) AS n`,
     [businessId, policy.quote_approval_cents]);
   const decisionHistory = await decisions(businessId);
   return {
@@ -126,16 +127,51 @@ const isApprover = (role, perms, code) => role === 'owner' || Boolean(perms && p
 // approver as distinct. The optional totalCents override (D-1876) lets
 // updateQuote re-check the gate against the new total before it is
 // stored, instead of the stored one.
-async function assertQuoteSendAllowed(db, businessId, quoteId, role, perms, { totalCents } = {}) { // eslint-disable-line no-unused-vars -- perms kept for call-site compatibility
-  const policy = await policyRow(db, businessId);
-  if (!policy.quote_approval_cents || role === 'owner') return;
-  const { rows: [q] } = await db.query('SELECT total_cents, approved_total_cents, approved_by, created_by FROM business_quotes WHERE id=$1 AND business_id=$2', [quoteId, businessId]);
-  if (!q) return;
-  const total = totalCents != null ? Number(totalCents) : Number(q.total_cents);
-  const recordedApproval = Number(q.approved_total_cents) === total
-    && q.approved_by != null
-    && String(q.approved_by) !== String(q.created_by ?? '');
-  if (total > policy.quote_approval_cents && !recordedApproval) fail(409, 'quote_approval_required', 'This quote needs approval before it can be sent');
+async function assertQuoteSendAllowed(db, businessId, quoteId, role, perms, { totalCents, quote, policy: loadedPolicy } = {}) {
+  const policy = loadedPolicy || await policyRow(db,businessId);
+  if (!policy.quote_approval_cents || role==='owner') return;
+  const q=quote || (await db.query('SELECT total_cents, approved_total_cents, approved_by, created_by, currency_code FROM business_quotes WHERE id=$1 AND business_id=$2',[quoteId,businessId])).rows[0];
+  if(!q) fail(409,'quote_approval_required','This quote needs approval before it can be sent');
+  const total=totalCents!=null?Number(totalCents):Number(q.total_cents);
+  // Historical threshold has no currency snapshot. Comparing nominal
+  // cents across currencies is not proof of being below threshold. An
+  // independent approval of this immutable-currency, exact total is safe.
+  const approved=PLATFORM_CURRENCY_MINOR_UNITS[q.currency_code]===2 && Number.isSafeInteger(total) && q.created_by!=null
+    && q.approved_total_cents!=null && Number(q.approved_total_cents)===total && q.approved_by!=null
+    && String(q.approved_by)!==String(q.created_by??'');
+  if(!approved) fail(409,'quote_approval_required','This quote needs independent approval before it can be sent');
+}
+
+async function lockQuotePolicy(db,businessId){
+  await db.query('SELECT pg_advisory_xact_lock(hashtext($1))',[`business-policy:${businessId}`]);
+  return policyRow(db,businessId);
+}
+async function authorizeQuotePublication(db, quote, role, perms, actorId, {policy}={}){
+  const current=policy||await lockQuotePolicy(db,quote.business_id);
+  if(PLATFORM_CURRENCY_MINOR_UNITS[quote.currency_code]!==2) fail(409,'quote_currency_unverified','Quote currency requires reconciliation');
+  if(role!=='owner' && !perms?.has('quotes.send')) fail(403,'business_finance_write_required','Quote send permission is required');
+  await assertQuoteSendAllowed(db,quote.business_id,quote.id,role,perms,{quote,policy:current});
+  // Called only inside the same transaction as the actual publication.
+  await db.query(`INSERT INTO business_audit_log(business_id,actor_user_id,actor_role,action,target_type,target_id,after_state)
+    VALUES($1,$2,$3,'business.quote.published','business_quotes',$4,$5)`,[quote.business_id,actorId,role,String(quote.id),
+    JSON.stringify({currency_code:quote.currency_code,total_cents:Number(quote.total_cents),quote_version:Number(quote.version||1),
+      policy_version:Number(current.version||0),created_by:quote.created_by??null,approved_by:quote.approved_by??null,
+      approved_total_cents:quote.approved_total_cents??null,authorization:role==='owner'?'owner':(current.quote_approval_cents?'independent_approval':'no_policy')})]);
+}
+async function assertQuoteAcceptanceAllowed(db,quote,{policy}={}){
+  if(PLATFORM_CURRENCY_MINOR_UNITS[quote.currency_code]!==2) fail(409,'quote_currency_unverified','Quote currency requires reconciliation');
+  const current=policy||await lockQuotePolicy(db,quote.business_id);
+  if(!current.quote_approval_cents) return;
+  const {rows}=await db.query(`SELECT 1 FROM business_audit_log
+    WHERE business_id=$1 AND action='business.quote.published' AND target_type='business_quotes' AND target_id=$2
+      AND after_state->>'currency_code'=$3 AND after_state->>'total_cents'=$4
+      AND after_state->>'quote_version'=$5 AND after_state->>'policy_version'=$6
+      AND ((after_state->>'authorization'='owner' AND actor_role='owner')
+        OR (after_state->>'authorization'='independent_approval'
+          AND after_state->>'approved_by'=$7 AND after_state->>'approved_total_cents'=$4
+          AND $7 IS NOT NULL AND $7 IS DISTINCT FROM $8)) LIMIT 1`,
+    [quote.business_id,String(quote.id),quote.currency_code,String(Number(quote.total_cents)),String(Number(quote.version||1)),String(Number(current.version||0)),quote.approved_by==null||quote.created_by==null||quote.approved_total_cents==null||Number(quote.approved_total_cents)!==Number(quote.total_cents)?null:String(quote.approved_by),quote.created_by==null?null:String(quote.created_by)]);
+  if(!rows.length) fail(409,'quote_approval_required','Quote publication requires current policy approval');
 }
 // BOR-B2 (D-2033): every approval decision writes a business_audit_log row
 // in the same transaction as the decision, so the history surface below
@@ -164,8 +200,9 @@ async function approveQuote(businessId, actorId, quoteId, body) {
   const id = int(quoteId, { min: 1, field: 'quote' });
   const note = text(body?.note, 500, { required: false });
   return withTransaction(pool, async db => {
-    const { rows: [cur] } = await db.query("SELECT id, title, total_cents, created_by FROM business_quotes WHERE id=$1 AND business_id=$2 AND status='draft' FOR UPDATE", [id, businessId]);
+    const { rows: [cur] } = await db.query("SELECT id, title, total_cents, created_by,currency_code FROM business_quotes WHERE id=$1 AND business_id=$2 AND status='draft' AND superseded_at IS NULL FOR UPDATE", [id, businessId]);
     if (!cur) fail(404, 'not_found');
+    if(PLATFORM_CURRENCY_MINOR_UNITS[cur.currency_code]!==2 || !cur.created_by) fail(409,'quote_currency_unverified','Quote currency requires reconciliation');
     // Self-approval never counts: the requester cannot be the approver,
     // matching decideExpense. Someone else must approve, or the quote
     // stays pending (fail closed).
@@ -173,7 +210,7 @@ async function approveQuote(businessId, actorId, quoteId, body) {
     const { rows: [q] } = await db.query(`UPDATE business_quotes SET approved_by=$3, approved_at=NOW(), approved_total_cents=total_cents, updated_at=NOW()
       WHERE id=$1 AND business_id=$2 RETURNING id, total_cents, approved_total_cents, approved_at`, [id, businessId, actorId]);
     await auditDecision(db, businessId, actorId, 'business.approval.quote_approved', 'quote', id,
-      { amount_cents: Number(cur.total_cents), label: cur.title, reason: note });
+      { amount_cents: Number(cur.total_cents), currency_code:cur.currency_code,label: cur.title, reason: note });
     return q;
   }, 'business_quote_approve');
 }
@@ -247,4 +284,4 @@ async function defaultFees(db, businessId) {
   return { fee: p.default_cancellation_fee_percent, noShow: p.no_show_fee_percent };
 }
 
-module.exports = { policyRow, read, update, assertQuoteSendAllowed, approveQuote, declineQuote, decisions, expenseStatusFor, expenseApprovalFor, canApproveExpense, decideExpense, assertRefundRequestAllowed, assertWorkStart, defaultFees };
+module.exports = { policyRow, read, update, assertQuoteSendAllowed,lockQuotePolicy,authorizeQuotePublication,assertQuoteAcceptanceAllowed, approveQuote, declineQuote, decisions, expenseStatusFor, expenseApprovalFor, canApproveExpense, decideExpense, assertRefundRequestAllowed, assertWorkStart, defaultFees };

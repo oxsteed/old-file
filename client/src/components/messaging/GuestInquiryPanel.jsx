@@ -1,3 +1,4 @@
+import { isImeComposing } from '../../utils/keyboardInput.js';
 import { useMemo, useState, useEffect, useCallback, useRef, Fragment } from 'react';
 import SkeletonRows from './SkeletonRows';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -5,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { Mail, ArrowLeft, Send, Loader2, FileText, Pin, Receipt, ScrollText, ClipboardList, Star, ChevronDown, ChevronUp, MoreHorizontal, Plus, Smile, HelpCircle, Check, Image, Paperclip, X } from 'lucide-react';
 import EmojiPicker from './EmojiPicker';
 import VoiceRecorder from './VoiceRecorder';
+import { voiceNoteFileName } from './msgComposerUtils';
 import MessageAttachments from './MessageAttachments';
 import QuoteCard from '../helperProfile/chat/QuoteCard';
 import QuoteSharePanel from '../helperProfile/chat/QuoteSharePanel';
@@ -38,6 +40,7 @@ import { parseClientIntakeMarker, parseClientIntakeResponseMarker, stripClientIn
 import '../helperProfile/chat/MessengerDock.css';
 import api from '../../api/axios';
 import { uploadGuestInquiryAttachment } from '../../api/chat';
+import { toStoredAttachment } from '../../utils/messageAttachments';
 import { createMessageRequestId } from '../../lib/messageRequestId';
 import { useAuth } from '../../context/AuthContext';
 import { useSocket } from '../../hooks/useSocket';
@@ -106,6 +109,11 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack,
     return UUID_RE.test(stripped) ? stripped : null;
   }, [rawId]);
 
+  const uploadScope = JSON.stringify([user?.id, inquiryUuid]);
+  const uploadScopeRef = useRef(uploadScope);
+  uploadScopeRef.current = uploadScope;
+  const uploadControllerRef = useRef(null);
+
   const [payload, setPayload] = useState(null);
   const [loading, setLoading] = useState(Boolean(inquiryUuid));
 
@@ -129,7 +137,11 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack,
     setToolsOpen(false);
     setEmojiOpen(false);
     pendingMessageIdRef.current = null;
-  }, [inquiryUuid]);
+    return () => {
+      uploadControllerRef.current?.abort();
+      uploadControllerRef.current = null;
+    };
+  }, [inquiryUuid, uploadScope]);
 
   useEffect(() => {
     if (!inquiryUuid) {
@@ -146,6 +158,7 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack,
         const { data } = await api.get(`/messages/guest-inquiries/${inquiryUuid}`);
         if (cancelled) return;
         const next = {
+          businessId: data.business_id,
           guestName: data.other_user_name,
           guestEmail: data.guest_email,
           message: data.guest_message_full || data.last_message,
@@ -196,12 +209,13 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack,
         incoming?.guestSessionId ||
         incoming?.guestInquiryId ||
         incoming?.sessionId;
-      if (sid != null && String(sid) !== String(inquiryUuid)) return;
+      if (!sid || String(sid) !== String(inquiryUuid) || incoming?.conversationId) return;
+      if (incoming.message?.session_id && String(incoming.message.session_id) !== String(sid)) return;
       if (!incoming?.guestInquiry && !incoming?.message && !incoming?.messageId) return;
       const content = String(
         incoming?.message?.content ||
           incoming?.message?.message ||
-          incoming?.message ||
+          (typeof incoming?.message === 'string' ? incoming.message : '') ||
           incoming?.content ||
           '',
       ).trim();
@@ -274,6 +288,14 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack,
     else navigate('/helper/messages');
   };
 
+  const reconcileShare = (data) => {
+    const content = data.content || data.message.message || data.message.content;
+    if (!content) return void loadMessages();
+    setMessages(prev => appendGuestMessage(prev, {
+      ...data.message, sender_type: 'helper', message: content, content,
+    }));
+  };
+
   const sendReply = async (event) => {
     event?.preventDefault?.();
     const text = draft.trim();
@@ -301,29 +323,44 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack,
     }
   };
 
-  const uploadGuestAttachment = async (file) => {
-    if (!file || !inquiryUuid) return;
+  const uploadGuestAttachment = async (file, { signal } = {}) => {
+    if (!file || !inquiryUuid || signal?.aborted || uploadControllerRef.current) return false;
+    const requestedScope = uploadScope;
+    const controller = new AbortController();
+    const abort = () => controller.abort();
+    signal?.addEventListener('abort', abort, { once: true });
+    uploadControllerRef.current = controller;
     setUploading(true);
     setSendError('');
     try {
-      const meta = await uploadGuestInquiryAttachment(inquiryUuid, file);
+      const meta = await uploadGuestInquiryAttachment(inquiryUuid, file, { signal: controller.signal });
+      if (uploadScopeRef.current !== requestedScope || controller.signal.aborted) return false;
+      if (!toStoredAttachment(meta)) throw new Error('guest_upload_not_confirmed');
       setPendingAttachment(meta);
+      return true;
     } catch {
-      setSendError(t('messages.attachUploadFailed'));
+      if (uploadScopeRef.current === requestedScope && !controller.signal.aborted) {
+        setSendError(t('messages.attachUploadFailed'));
+      }
+      return false;
     } finally {
-      setUploading(false);
+      signal?.removeEventListener('abort', abort);
+      if (uploadControllerRef.current === controller) {
+        uploadControllerRef.current = null;
+        setUploading(false);
+      }
     }
   };
 
   const handleImageChange = (event) => {
     const file = event.target.files?.[0];
     event.target.value = '';
-    uploadGuestAttachment(file);
+    void uploadGuestAttachment(file);
   };
 
-  const handleVoiceAttach = (blob) => {
-    const file = new File([blob], `voice-note-${Date.now()}.webm`, { type: 'video/webm' });
-    uploadGuestAttachment(file);
+  const handleVoiceAttach = (blob, _duration, { signal, mimeType = 'video/webm', extension = 'webm' } = {}) => {
+    const file = new File([blob], voiceNoteFileName(extension), { type: mimeType });
+    return uploadGuestAttachment(file, { signal });
   };
 
   // D-1653: composer quick actions insert text only; nothing sends until
@@ -735,23 +772,12 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack,
             <QuoteSharePanel
               open={showQuoteShare}
               onClose={() => setShowQuoteShare(false)}
-              kind="helper"
+              kind={payload?.businessId ? 'business' : 'helper'}
+              businessId={payload?.businessId}
               guestSessionId={inquiryUuid}
               clientName={guestName}
               clientEmail={guestEmail}
-              onShared={(data) => {
-                if (data?.message) {
-                  setMessages((prev) => [...prev, {
-                    id: data.message.id || `share-${Date.now()}`,
-                    sender_type: 'helper',
-                    sender_name: data.message.sender_name || '',
-                    message: data.content || data.message.message || data.message.content,
-                    content: data.content || data.message.message || data.message.content,
-                    created_at: data.message.created_at || new Date().toISOString(),
-                  }]);
-                }
-                setShowQuoteShare(false);
-              }}
+              onShared={reconcileShare}
             />
           )}
           {showPopShare && (
@@ -759,19 +785,7 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack,
               open={showPopShare}
               onClose={() => setShowPopShare(false)}
               guestSessionId={inquiryUuid}
-              onShared={(data) => {
-                if (data?.message) {
-                  setMessages((prev) => [...prev, {
-                    id: data.message.id || `pop-${Date.now()}`,
-                    sender_type: 'helper',
-                    sender_name: '',
-                    message: data.message.message || data.message.content,
-                    content: data.message.message || data.message.content,
-                    created_at: data.message.created_at || new Date().toISOString(),
-                  }]);
-                }
-                setShowPopShare(false);
-              }}
+              onShared={reconcileShare}
             />
           )}
           {showAgreementShare && (
@@ -779,19 +793,7 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack,
               open={showAgreementShare}
               onClose={() => setShowAgreementShare(false)}
               guestSessionId={inquiryUuid}
-              onShared={(data) => {
-                if (data?.message) {
-                  setMessages((prev) => [...prev, {
-                    id: data.message.id || `agr-${Date.now()}`,
-                    sender_type: 'helper',
-                    sender_name: '',
-                    message: data.message.message || data.message.content,
-                    content: data.message.message || data.message.content,
-                    created_at: data.message.created_at || new Date().toISOString(),
-                  }]);
-                }
-                setShowAgreementShare(false);
-              }}
+              onShared={reconcileShare}
             />
           )}
           {showIntakeShare && (
@@ -800,32 +802,7 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack,
               onClose={() => { setFollowUpIntakeId(null); setShowIntakeShare(false); }}
               guestSessionId={inquiryUuid}
               followUpFor={followUpIntakeId}
-              onShared={(data) => {
-                if (data?.intake) {
-                  const markerPayload = {
-                    id: data.intake.id,
-                    title: data.intake.title,
-                    description: data.intake.description,
-                    fields: data.intake.fields,
-                    status: data.intake.status,
-                  };
-                  if (followUpIntakeId) {
-                    markerPayload.responses = data.intake.responses || {};
-                    markerPayload.followUp = true;
-                  }
-                  const marker = `[[OXS_CLIENT_INTAKE]]${JSON.stringify(markerPayload)}`;
-                  setMessages((prev) => [...prev, {
-                    id: data.messageId || `intake-${Date.now()}`,
-                    sender_type: 'helper',
-                    sender_name: '',
-                    message: marker,
-                    content: marker,
-                    created_at: new Date().toISOString(),
-                  }]);
-                }
-                setFollowUpIntakeId(null);
-                setShowIntakeShare(false);
-              }}
+              onShared={() => { void loadMessages(); }}
             />
           )}
           <form className="messages-composer messages-guest-composer" onSubmit={sendReply} data-track="ui.ad1a37c5b3.10">
@@ -940,6 +917,7 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack,
                   <Image size={18} aria-hidden />
                 </button>
                 <VoiceRecorder
+                  key={uploadScope}
                   disabled={sending || uploading}
                   onAttach={handleVoiceAttach}
                   onCancel={() => {}}
@@ -972,6 +950,7 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack,
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
                 onKeyDown={(e) => {
+                  if (isImeComposing(e)) return;
                   if (e.key === 'Enter' && !e.shiftKey) {
                     e.preventDefault();
                     sendReply();

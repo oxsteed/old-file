@@ -36,6 +36,7 @@ export default function OwnerPolicies({ businessId, role }) {
       <fieldset disabled={!owner || p.busy}>
         <h4>{p.tr('thresholds')}</h4>
         <p>{p.tr('thresholdsHelp')}</p>
+        {p.data.policy.quote_approval_cents!=null && <p role="status">{p.tr('quoteCurrencyReviewRequired',{defaultValue:'Quote thresholds have no verified currency. Every non-owner quote requires independent approval while a threshold is enabled.'})}</p>}
         <div className="g56-row">
           <label>{p.tr('quote')}<input type="number" min="0" step="0.01" inputMode="decimal" value={f.quote} onChange={set('quote')} /></label>
           <label>{p.tr('expense')}<input type="number" min="0" step="0.01" inputMode="decimal" value={f.expense} onChange={set('expense')} /></label>
@@ -66,21 +67,21 @@ export default function OwnerPolicies({ businessId, role }) {
           const reason = (reasons[key] || '').trim();
           const detail = item.detail || {};
           return (
-          <li key={key}><span className="g56-badge">{p.tr(`kind.${item.kind}`)}</span> {item.label} · {(Number(item.amount_cents) / 100).toFixed(2)} · {item.requester}
+          <li key={key}><span className="g56-badge">{p.tr(`kind.${item.kind}`)}</span> {item.label} · {item.kind==='quote' ? (detail.currency_code ? `${detail.currency_code} ${(Number(item.amount_cents)/100).toFixed(2)}` : '—') : (Number(item.amount_cents)/100).toFixed(2)} · {item.requester}
             {item.kind === 'quote' && (
               <div>
                 {detail.client_name && <p>{p.tr('client')}: {detail.client_name}</p>}
                 {Array.isArray(detail.line_items) && detail.line_items.length > 0 && (
                   <ul className="g56-list">{detail.line_items.map((line, i) => (
-                    <li key={i}>{line.description} × {line.quantity} · {((Number(line.unit_price_cents ?? Math.round(Number(line.unit_price || 0) * 100)) * Number(line.quantity || 0)) / 100).toFixed(2)}</li>))}</ul>)}
-                <p>{p.tr('subtotal')} {(Number(detail.subtotal_cents || 0) / 100).toFixed(2)} · {p.tr('tax')} {Number(detail.tax_rate || 0)}% · {p.tr('total')} {(Number(item.amount_cents) / 100).toFixed(2)}</p>
+                    <li key={i}>{line.description} × {line.quantity} · {detail.currency_code ? `${detail.currency_code} ${((Number(line.unit_price_cents ?? Math.round(Number(line.unit_price||0)*100))*Number(line.quantity||0))/100).toFixed(2)}` : '—'}</li>))}</ul>)}
+                <p>{p.tr('subtotal')} {detail.currency_code ? `${detail.currency_code} ${(Number(detail.subtotal_cents||0)/100).toFixed(2)}` : '—'} · {p.tr('tax')} {Number(detail.tax_rate || 0)}% · {p.tr('total')} {detail.currency_code ? `${detail.currency_code} ${(Number(item.amount_cents)/100).toFixed(2)}` : '—'}</p>
               </div>)}
             {item.kind === 'expense' && detail.description && <p>{detail.description}{detail.expense_date ? ` · ${String(detail.expense_date).slice(0, 10)}` : ''}</p>}
             <div className="g56-row">
               <label>{p.tr('reason')}<input maxLength={500} value={reasons[key] || ''} onChange={e => setReasons({ ...reasons, [key]: e.target.value })} /></label>
               {item.kind === 'quote'
                 ? <>
-                  <button type="button" disabled={p.busy} onClick={() => p.send('post', `/businesses/${businessId}/owner/quotes/${item.id}/approve`, { note: reason || null })} data-track="ui.71b99d1d52.3">{p.tr('approve')}</button>
+                  <button type="button" disabled={p.busy||!detail.currency_code} onClick={() => p.send('post', `/businesses/${businessId}/owner/quotes/${item.id}/approve`, { note: reason || null })} data-track="ui.71b99d1d52.3">{p.tr('approve')}</button>
                   <button type="button" disabled={p.busy || !reason} onClick={() => p.send('post', `/businesses/${businessId}/owner/quotes/${item.id}/decline`, { reason })} data-track="ui.71b99d1d52.6">{p.tr('decline')}</button></>
                 : <>
                   <button type="button" disabled={p.busy} onClick={() => p.send('post', `/businesses/${businessId}/owner/expenses/${item.id}/decision`, { decision: 'approved', note: reason || null })} data-track="ui.71b99d1d52.4">{p.tr('approve')}</button>

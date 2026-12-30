@@ -1,0 +1,940 @@
+// node --test scripts/messagingAudit.browser-check.cjs (installed Chrome, no API server)
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const { readFileSync } = require('node:fs');
+const { chromium } = require('playwright-core');
+const { build } = require('esbuild');
+const src = path.resolve(__dirname, '../src');
+const read = name => readFileSync(path.join(src, name), 'utf8');
+let browser, js, css;
+before(async () => {
+  const routes = [...read('App.jsx').matchAll(/<Route path="(\/(?:helper\/)?messages[^"]*)"[^\n]*?<RouteErrorBoundary><(\w+) /g)];
+  assert.equal(routes.length, 7);
+  const modules = [...new Set(routes.map(m => m[2]))];
+  const workspace = read('pages/BusinessHubPage.jsx').match(/<MessagingWorkspace key=\{workspaceScopeKey\}[^>]*embedded \/>/)?.[0];
+  assert.ok(workspace && read('App.jsx').includes('path="/business/:businessId/workspace/:tab"'));
+  const files = await build({
+    entryPoints: [path.join(__dirname, 'messagingAudit.fixture.jsx')], bundle: true, write: false, outdir: 'unused',
+    preserveSymlinks: true, minify: true, jsx: 'automatic', define: { 'process.env.NODE_ENV': '"production"', 'import.meta.env': '{}' },
+    mainFields: ['browser', 'main', 'module'], loader: { '.js': 'jsx' }, logLevel: 'silent',
+    plugins: [{ name: 'synthetic', setup(b) {
+      b.onLoad({ filter: /locales\/(en|ar)\.json$/ }, args => {
+        const all = JSON.parse(readFileSync(args.path, 'utf8'));
+        const selected = Object.fromEntries(Object.entries(all).filter(([key]) =>
+          /^(msg|messages|helperProfile|common|partsList)/.test(key)));
+        return { loader: 'json', contents: JSON.stringify(selected) };
+      });
+      b.onResolve({ filter: /^(mounted-message-routes|.*\/(AuthContext|useSocket|axios|Navbar|Footer|PageMeta)(\.jsx?)?)$/ },
+        args => ({ path: path.basename(args.path).split('.')[0], namespace: 'fixtures' }));
+      b.onLoad({ filter: /.*/, namespace: 'fixtures' }, ({ path: id }) => ({
+        loader: 'jsx', resolveDir: src, contents: ({
+          'mounted-message-routes': modules.map(m => `import ${m} from './pages/${m}';`).join('\n')
+            + `
+               import MessagingWorkspace from './components/messaging/MessagingWorkspace';
+               import { useParams } from 'react-router-dom';
+               function MerchantMessages() {
+                 const { businessId: bizId } = useParams();
+                 const workspaceScopeKey = JSON.stringify([window.user.id, bizId]);
+                 return ${workspace};
+               }`
+            + "export default [['/business/:businessId/workspace/messages', MerchantMessages]," + routes.map(m => `['${m[1]}', ${m[2]}]`).join(',') + ']',
+          AuthContext: 'export function useAuth(){ return {user: window.user, hasHelperAccess: window.user.id==="provider"} }',
+          useSocket: 'export function subscribeSocketReconnect(fn){window.socket.on("reconnect", fn);return () => window.socket.off("reconnect", fn)} export function useSocket(){return {socket: window.socket, joinConversation() {}, leaveConversation() {}, connected:true}}',
+          axios: 'export default new Proxy({}, {get: (_,key) => window.api[key]})',
+          Navbar: 'export default () => <nav style={{flex:"0 0 56px"}}/>',
+          Footer: 'export default () => <footer className="site-footer">Footer</footer>',
+          PageMeta: 'export default () => null',
+        })[id],
+      }));
+    } }],
+  });
+  js = files.outputFiles.find(f => f.path.endsWith('.js')).text;
+  css = '*{box-sizing:border-box}body,h2,h3,p{margin:0}button,input{font:inherit}button{border:none}svg{max-width:20px;max-height:20px}'
+    + read('index.css').replace(/^@.*$/gm, line => /^@(import|config)/.test(line) ? '' : line)
+    + files.outputFiles.find(f => f.path.endsWith('.css')).text;
+  browser = await chromium.launch({ ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' }), headless: true });
+});
+after(() => browser?.close());
+async function open(t, route, width, height, rtl = false, pair = {}) {
+  const page = await browser.newPage({ viewport: { width, height } });
+  t.after(() => page.close());
+  page.setDefaultTimeout(7000);
+  page.on('pageerror', err => console.error(err.message.slice(0, 250)));
+  const self = route.startsWith('/helper') ? 'helper' : 'customer';
+  pair[self] = page;
+  await page.exposeFunction('relay', (event, data) => {
+    const other = pair[self === 'helper' ? 'customer' : 'helper'];
+    if (other && !other.isClosed()) return other.evaluate(([e, d]) => window.receive(e, d), [event, data]);
+  });
+  await page.route('**/*', r => r.request().isNavigationRequest() && r.request().url() === 'https://fixture.invalid' + route
+    ? r.fulfill({ contentType: 'text/html', body: `<!doctype html><html lang="${rtl ? 'ar' : 'en'}" dir="${rtl ? 'rtl' : 'ltr'}" class="${rtl ? 'dark' : ''}"><meta name="viewport" content="width=device-width"><style>${css}</style><body><div id="root"></div></body></html>` })
+    : r.abort());
+  await page.goto('https://fixture.invalid' + route);
+  await page.addScriptTag({ content: js });
+  await page.locator('.messages-page').waitFor();
+  return page;
+}
+const quoteButton = '.provider-messenger-toolbar button:first-child';
+const send = '.quote-share-panel__send';
+async function visible(page, selector) {
+  const result = await page.locator(selector).evaluate(el => {
+    const { left, right, top, bottom } = el.getBoundingClientRect();
+    const vv = window.visualViewport;
+    return { left, right, top, bottom, reachable: top >= vv.offsetTop && bottom <= vv.height + vv.offsetTop
+      && left >= 0 && right <= innerWidth && el.contains(document.elementFromPoint((left + right)/2, (top + bottom)/2)) };
+  });
+  assert.ok(result.reachable, selector + JSON.stringify(result));
+}
+test('two participants can minimize, send and open a quote', async t => {
+  const pair = {};
+  const a = await open(t, '/helper/messages/one', 1160, 650, false, pair);
+  const b = await open(t, '/messages/one', 375, 650, false, pair);
+  await a.locator('.inbox-call').last().click();
+  await b.locator('.inbox-call-controls button').first().click();
+  for (const p of [a, b]) {
+    await p.waitForFunction(() => window.peer?.connectionState === 'connected');
+    assert.equal(await p.locator('dialog:modal').count(), 0);
+    await p.locator('.inbox-call-toggle').click();
+  }
+  const input = a.locator('.messages-composer textarea:visible').first();
+  await input.fill('Test chat');
+  await a.locator('.messages-composer button[type=submit]:visible').first().click();
+  await b.locator('.messages-bubble').getByText('Test chat', { exact: true }).first().waitFor();
+  await a.locator(quoteButton).click();
+  await visible(a, send);
+  await a.locator('dialog .inbox-call-controls button[aria-pressed]').first().click();
+  assert.equal(await a.evaluate(() => tracks[0].enabled), false);
+  await a.keyboard.press('Escape');
+  await a.locator('dialog.chat-action-dialog').waitFor({ state: 'detached' });
+  assert.equal(await a.evaluate(selector => document.activeElement.matches(selector), quoteButton), true);
+  await a.evaluate(() => go('/helper/messages'));
+  await a.locator('.messages-row').first().waitFor();
+  await a.evaluate(() => go('/helper/messages/two'));
+  await a.locator('.messages-thread-name').filter({ hasText: 'Sky' }).first().waitFor();
+  assert.match(await a.locator('.inbox-call-panel').innerText(), /Jamie/);
+  await a.locator('.inbox-call-toggle').click();
+  await a.waitForURL('**/helper/messages/one');
+  assert.equal(await a.evaluate(() => tracks.length), 2);
+  await b.locator('.inbox-end').click();
+  for (const page of [a,b]) {
+    await page.waitForFunction(() => peer.closed && tracks.every(track => track.stopped));
+    assert.equal(await page.locator('.inbox-call-panel').count(), 0);
+  }
+});
+test('portrait quote submit', async t => {
+  const a = await open(t, '/helper/messages/one', 375, 667);
+  await a.locator(quoteButton).click();
+  await a.locator('.quote-share-panel__tabs button').last().click();
+  await visible(a, send);
+});
+test('quote actions remain above a simulated keyboard', async t => {
+  const page = await open(t, '/helper/messages/one', 320, 568);
+  await page.locator(quoteButton).click();
+  await page.locator('.quote-share-panel__tabs button').last().click();
+  await page.locator('.quote-share-panel__line input').first().fill('test work');
+  await page.evaluate(() => {
+    Object.defineProperty(visualViewport, 'height', { value: 263, configurable: true });
+    visualViewport.dispatchEvent(new Event('resize'));
+  });
+  await visible(page, send);
+  await page.locator(send).click();
+  assert.equal(await page.locator('.quote-share-panel__line input').last().evaluate(el => document.activeElement === el), true);
+  await page.locator('.quote-share-panel__line input').last().fill('12');
+  await page.evaluate(() => { window.failShare = true; });
+  await page.locator(send).evaluate(el => { el.click(); el.click(); });
+  await page.locator('.quote-share-panel__error').waitFor();
+  assert.equal(await page.evaluate(() => shares.length), 1);
+  await page.evaluate(() => { window.failShare = false; });
+  await page.locator(send).click();
+  await page.locator('.messenger-quote-card__title').waitFor();
+  const ids = await page.evaluate(() => shares.map(s => s.clientRequestId));
+  assert.equal(ids.length, 2);
+  assert.equal(ids[0], ids[1]);
+  assert.equal(await page.locator('.messenger-quote-card').count(), 1);
+});
+test('Arabic dark mode, rotation, short desktop, zoom and long quote', async t => {
+  const page = await open(t, '/helper/messages/one', 375, 667, true);
+  await page.locator(quoteButton).click();
+  await page.locator('.quote-share-panel__tabs button').last().click();
+  const input = page.locator('.quote-share-panel__line input').first();
+  await input.fill('Synthetic draft');
+  for (let i = 0; i < 7; i++) await page.locator('.quote-share-panel__add-line').click();
+  for (const [width,height] of [[640,320],[1180,400],[320,568]]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForFunction(() => document.querySelector('dialog').offsetWidth === innerWidth);
+    await visible(page, send);
+    assert.equal(await input.inputValue(), 'Synthetic draft');
+  }
+  await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+  await visible(page, send);
+  await page.keyboard.press('Escape');
+  await page.locator(quoteButton).waitFor();
+});
+test('guest inquiry uses scoped quote actions and no direct call action', async t => {
+  const id = '11111111-1111-4111-8111-111111111111';
+  const page = await open(t, '/helper/messages/guest/' + id, 375, 640);
+  await page.locator('.messages-guest-composer-row button[aria-expanded]').first().click();
+  await page.locator('.messages-guest-composer-tools button').first().click();
+  await page.locator('.quote-share-panel__tabs button').last().click();
+  await page.locator('.quote-share-panel__line input').first().fill('Test work');
+  await page.locator('.quote-share-panel__line input').last().fill('12');
+  await page.locator(send).click();
+  await page.locator('.messenger-quote-card').first().waitFor();
+  assert.equal(await page.evaluate(() => shares[0].guestSessionId), id);
+  assert.equal(await page.locator('.inbox-call').count(), 0);
+});
+test('decline, denial, audio retry, network recovery and lost permission', async t => {
+  const pair = {};
+  const a = await open(t, '/helper/messages/one', 375, 667, false, pair);
+  const b = await open(t, '/messages/one', 1100, 700, false, pair);
+  assert.equal(await b.locator(quoteButton).count(), 0);
+  const call = a.locator('.inbox-call').first();
+  await call.click();
+  await b.locator('.inbox-end').click();
+  await call.waitFor();
+  assert.equal(await a.evaluate(() => tracks.length), 0);
+  await a.evaluate(() => { window.denied = true; });
+  await call.click();
+  await b.locator('.inbox-call-controls button').first().click();
+  await call.waitFor();
+  await a.evaluate(() => { window.denied = false; });
+  await call.click();
+  await b.locator('.inbox-call-controls button').first().click();
+  await a.waitForFunction(() => window.peer?.connectionState === 'connected');
+  await a.evaluate(() => {
+    receive('call:signal', { id: 'fixture', type: 'accept' });
+    peer.connectionState = 'disconnected';
+    peer.onconnectionstatechange();
+  });
+  await a.getByText(/Connecting…/).first().waitFor();
+  await a.evaluate(() => peer.connect());
+  assert.equal(await a.evaluate(() => tracks.length), 1);
+  await a.evaluate(() => tracks[0].dispatchEvent(new Event('ended')));
+  await b.waitForFunction(() => peer.closed && tracks.every(track => track.stopped));
+  await call.waitFor();
+});
+test('customer payment needs eligibility and retries with one key after a missing receipt', async t => {
+  const page = await open(t, '/messages/one', 375, 667);
+  await page.locator('.inbox-call').first().waitFor();
+  await page.evaluate(() => receive('message:new', { conversationId: 'one', message: {
+    id: 'quote', sender_id: 'provider', content: '[quote:helper|fixture|none|sent|1200|Test||v1]',
+    created_at: new Date().toISOString(),
+  } }));
+  await page.getByText('Pay with OxSteed Credit', { exact: true }).first().click();
+  const confirm = page.locator('dialog .artifact-btn.primary');
+  assert.equal(await confirm.isDisabled(), true);
+  await page.evaluate(() => { window.eligible = true; });
+  await page.locator('dialog').getByText('Retry').click();
+  await confirm.click();
+  await page.locator('dialog .artifact-error').waitFor();
+  await confirm.click();
+  const keys = await page.evaluate(() => payments);
+  assert.equal(keys.length, 2);
+  assert.equal(keys[0], keys[1]);
+  assert.ok(keys[0]);
+  await visible(page, 'dialog .artifact-btn.primary');
+});
+test('isolation: guest timeline rejects unrelated profile traffic', async t => {
+  const id = '11111111-1111-4111-8111-111111111111';
+  const page = await open(t, '/helper/messages/guest/' + id, 375, 640);
+  await page.locator('.messages-guest-thread').waitFor();
+  await page.evaluate(guestSessionId => {
+    const message = { id: 'different', content: 'Other thread' };
+    receive('profile_chat:new_message', { conversationId: 'two', message });
+    receive('guest_chat:message', { guestSessionId: 'foreign', message });
+    receive('profile_chat:new_message', { guestSessionId, message: { id: 'matching', content: 'For this guest' } });
+  }, id);
+  await page.getByText('For this guest', { exact: true }).first().waitFor();
+  assert.doesNotMatch(await page.locator('.messages-guest-thread').innerText(), /Other thread/);
+});
+test('two socket channels update the unread count once and preserve the newest preview', async t => {
+  const page = await open(t, '/messages/one', 1200, 720);
+  const row = page.locator('.messages-row').filter({ hasText: 'Sky' }).first();
+  await row.waitFor();
+  const deliver = (id, content, stamp, channel) => page.evaluate(([id, content, stamp, channel]) =>
+    receive(channel, { conversationId: 'two', message: { id, sender_id: 'third', content, created_at: stamp } }),
+  [id, content, stamp, channel]);
+  await deliver('m2', 'Newest', '2026-01-03', 'message:new');
+  await row.getByText('Newest').waitFor();
+  await deliver('m2', 'Newest', '2026-01-03', 'profile_chat:new_message');
+  await deliver('m1', 'Earlier', '2026-01-02', 'message:new');
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  assert.equal(await row.locator('.messages-unread').innerText(), '2');
+  assert.match(await row.innerText(), /Newest/);
+});
+test('search does not copy private text into the address bar and drafts survive switching', async t => {
+  const page = await open(t, '/messages/one', 1200, 720);
+  const composer = page.locator('.messages-composer textarea:visible').first();
+  await composer.fill('Draft one');
+  // The composer saves synchronously to the signed-in account/thread key.
+  // Prove the actual persisted draft before navigation, not just the DOM.
+  const key = 'oxs:msg-draft:v2:'+JSON.stringify(['customer',null,'one']);
+  await page.waitForFunction(k=>localStorage.getItem(k)==='Draft one',key);
+  const search = page.locator('.messages-search input').first();
+  await search.fill('Sky');
+  await page.locator('.messages-row').filter({ hasText: 'Sky' }).first().click();
+  await page.waitForURL('**/messages/two*');
+  assert.equal(new URL(page.url()).searchParams.has('q'), false);
+  // The URL changes before React commits the keyed composer. Wait for the
+  // mounted destination and then the restored draft; never skip the exact
+  // value or account-scoped persistence assertions.
+  await page.waitForFunction(()=>Array.from(document.querySelectorAll('.messages-composer textarea')).some(e=>e.getClientRects().length&&e.value===''));
+  assert.equal(await composer.inputValue(), '');
+  assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),'Draft one');
+  await page.goBack();
+  await page.waitForURL('**/messages/one*');
+  await page.waitForFunction(()=>Array.from(document.querySelectorAll('.messages-composer textarea')).some(e=>e.getClientRects().length&&e.value==='Draft one'));
+  assert.equal(await composer.inputValue(), 'Draft one');
+  assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),'Draft one');
+  await page.waitForFunction(()=>document.querySelector('.messages-search input')?.value==='Sky');
+  assert.equal(await search.inputValue(), 'Sky');
+});
+test('in-thread search uses a private body, Escape closes just search', async t => {
+  const page = await open(t, '/messages/one', 1160, 650);
+  await page.locator('.inbox-call').first().waitFor();
+  await page.evaluate(() => {
+    const post = api.post.bind(api);
+    api.post = async (url, data) => {
+      if (url.endsWith('/search')) window.searchRequest = { url, data };
+      return post(url, data);
+    };
+  });
+  await page.keyboard.press('Control+f');
+  await page.locator('.msg-thread-search input').fill('fixture phrase');
+  await page.waitForFunction(() => window.searchRequest?.data.q === 'fixture phrase');
+  assert.equal(await page.evaluate(() => searchRequest.url), '/messages/conversations/one/search');
+  await page.keyboard.press('Escape');
+  await page.locator('.msg-thread-search').waitFor({ state: 'detached' });
+  assert.equal(new URL(page.url()).pathname, '/messages/one');
+});
+test('unrelated own echo does not replace a pending send or duplicate its acknowledgment', async t => {
+  const page = await open(t, '/messages/one', 1160, 650);
+  await page.locator('.inbox-call').first().waitFor();
+  await page.evaluate(() => {
+    const original = api.post;
+    api.post = async (url, body) => {
+      if (!url.endsWith('/one')) return original(url, body);
+      const deliver = message => receive('message:new', { conversationId: 'one', message });
+      const sent = { id: 'mine', content: body.content, sender_id: user.id,
+        client_message_id: body.clientMessageId, created_at: new Date().toISOString() };
+      deliver({ ...sent, id: 'other', content: 'Other device', client_message_id: 'other-device' });
+      await new Promise(resolve => { window.confirmPending = resolve; });
+      deliver(sent);
+      deliver(sent);
+      return { data: sent };
+    };
+  });
+  await page.locator('.messages-composer textarea:visible').first().fill('Pending here');
+  await page.locator('.messages-composer button[type=submit]:visible').first().click();
+  await page.locator('.messages-bubble').filter({ hasText: 'Other device' }).waitFor();
+  const mine = page.locator('.messages-bubble').filter({ hasText: 'Pending here' });
+  assert.equal(await mine.count(), 1);
+  await page.evaluate(() => confirmPending());
+  await page.locator('#msg-mine').waitFor();
+  assert.equal(await mine.count(), 1);
+});
+test('busy, duplicate invite, page hide and account change release media without redial', async t => {
+  const page = await open(t, '/messages/one', 375, 667);
+  const call = page.locator('.inbox-call').first();
+  await page.evaluate(() => { window.busy = true; });
+  await call.click();
+  await call.waitFor();
+  assert.equal(await page.evaluate(() => tracks.length), 0);
+  for (const reason of ['pagehide', 'identity']) {
+    await page.evaluate(() => { window.busy = false; });
+    await call.click();
+    await page.evaluate(() => {
+      receive('call:signal', { id: 'fixture', type: 'accept' });
+      receive('call:incoming', { id: 'fixture', name: 'Duplicate' });
+    });
+    await page.waitForFunction(() => window.peer && !peer.closed && peer.localDescription);
+    await page.evaluate(reason => {
+      if (reason === 'pagehide') dispatchEvent(new Event('pagehide'));
+      else { window.user = { id: 'replacement' }; go('/messages'); }
+    }, reason);
+    await page.waitForFunction(() => peer.closed && tracks.every(t => t.stopped));
+    await page.locator('.inbox-call-panel').waitFor({ state: 'detached' });
+  }
+  assert.equal(await page.evaluate(() => tracks.length), 2);
+});
+test('reconnect fills a history gap without dropping a newer socket message or offline send', async t => {
+  const page = await open(t, '/messages/one', 375, 667);
+  await page.locator('.inbox-call').first().waitFor();
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'onLine', { value: false, configurable: true });
+    dispatchEvent(new Event('offline'));
+    const get = api.get;
+    api.get = async (url, options) => {
+      if (url.endsWith('/one') && options?.params?.limit > 1) {
+        await new Promise(resolve => { window.returnHistory = resolve; });
+        return { data: [{ id: 'gap', content: 'While disconnected', sender_id: 'provider', created_at: '2026-01-02' }] };
+      }
+      return get(url, options);
+    };
+  });
+  await page.locator('.msg-mobile-sheet textarea:visible').first().fill('Send when online');
+  await page.locator('.msg-mobile-sheet button[type=submit]:visible').first().click();
+  const queued = page.locator('.messages-bubble').filter({ hasText: 'Send when online' });
+  await queued.waitFor();
+  await page.evaluate(() => receive('reconnect'));
+  await page.waitForFunction(() => typeof window.returnHistory === 'function');
+  await page.evaluate(() => {
+    receive('message:new', { conversationId: 'one', message: { id: 'live', content: 'Just arrived', sender_id: 'provider', created_at: '2026-01-03' } });
+    returnHistory();
+  });
+  await page.locator('#msg-gap').waitFor();
+  assert.equal(await page.locator('#msg-live').count(), 1);
+  assert.equal(await queued.count(), 1);
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'onLine', { value: true, configurable: true });
+    dispatchEvent(new Event('online'));
+  });
+  await page.locator('#msg-posted').waitFor();
+  assert.equal(await queued.count(), 1);
+});
+
+async function showProof(page, verified) {
+  await page.locator(quoteButton).waitFor();
+  await page.evaluate(verified => {
+    const get = api.get;
+    api.get = async (url, options) => {
+      if (url === '/chat/pop/receipt') {
+        if (!verified) throw new Error('Unavailable');
+        return { data: { id: 'receipt', conversation_id: 'one', status: 'partially_refunded',
+          amount_cents: 1200, refunded_amount_cents: 200, payment_method: 'oxsteed_credit', credit_refundable: true } };
+      }
+      return get(url, options);
+    };
+    window.refunds = [];
+    const post = api.post;
+    api.post = async (url, body) => {
+      if (!url.endsWith('/refund')) return post(url, body);
+      refunds.push({ url, ...body });
+      if (window.returnReceipt) return { data: { refund: {
+        id: 'posted', refundTxnId: 'posted-txn', status: 'posted', conversationId: 'one',
+        popId: 'receipt', amountCents: 1000, currency: 'USD',
+      } } };
+      return { data: {} };
+    };
+    receive('message:new', { conversationId: 'one', message: {
+      id: 'proof', sender_id: 'customer', content: '[pop:receipt|confirmed|1200|oxsteed_credit|none||none|none]',
+      created_at: new Date().toISOString(),
+    } });
+  }, verified);
+  await page.locator('.pop-card .artifact-card-actions').waitFor({ state: 'attached' });
+}
+test('a proof marker alone does not authorize a refund', async t => {
+  const page = await open(t, '/helper/messages/one', 375, 667);
+  await showProof(page, false);
+  assert.equal(await page.locator('.pop-card button').count(), 0);
+});
+test('partial refund requires a posted receipt and retries only once per click with the original key', async t => {
+  const page = await open(t, '/helper/messages/one', 375, 667);
+  await showProof(page, true);
+  await page.locator('.pop-card button').click();
+  assert.equal(await page.locator('dialog input').inputValue(), '10.00');
+  await page.locator('dialog textarea').fill('Fixture reason');
+  const submit = page.locator('dialog button[type=submit]');
+  await submit.click();
+  await page.locator('dialog [role=alert]').waitFor();
+  await submit.click();
+  const results = await page.evaluate(() => refunds);
+  assert.equal(results.length, 2);
+  assert.equal(results[0].url, '/chat/payments/by-pop/refund');
+  assert.ok(results[0].idempotencyKey);
+  assert.equal(results[0].idempotencyKey, results[1].idempotencyKey);
+  assert.equal(results[0].amountCents, 1000);
+  await page.evaluate(() => { window.returnReceipt = true; });
+  await submit.click();
+  await page.locator('dialog.credit-refund-panel, dialog .credit-refund-panel').waitFor({ state: 'detached' });
+  assert.equal(await page.evaluate(() => refunds[2].idempotencyKey), results[0].idempotencyKey);
+});
+for (const [action, index] of [['agreement', 4], ['proof', 5]]) {
+  test(action + ' rejects a missing share result, keeps the draft and reconciles a confirmed message', async t => {
+    const page = await open(t, '/helper/messages/one', 320, 568);
+    await page.locator('.provider-messenger-toolbar button[data-track$=".' + index + '"]').click();
+    const input = page.locator('dialog input').first();
+    await input.fill(action === 'agreement' ? 'Test agreement' : '10');
+    await page.evaluate(() => {
+      window.artifactKeys = [];
+      const post = api.post;
+      api.post = async (url, body, options) => {
+        if (!url.endsWith('/share')) return post(url, body, options);
+        artifactKeys.push(options.headers['Idempotency-Key']);
+        if (artifactKeys.length === 1) return { data: {} };
+        return { data: { [url.includes('agreements') ? 'agreement' : 'pop']: { id: 'artifact' },
+          message: { id: 'artifact', sender_id: user.id, content: 'Shared fixture', created_at: new Date().toISOString() } } };
+      };
+    });
+    const selector = 'dialog .artifact-btn.primary';
+    await visible(page, selector);
+    await page.locator(selector).click();
+    await page.locator('dialog [role=alert]').waitFor();
+    assert.ok(await input.inputValue());
+    await page.locator(selector).click();
+    await page.locator('#msg-artifact').waitFor();
+    const keys = await page.evaluate(() => artifactKeys);
+    assert.ok(keys[0]);
+    assert.equal(keys[0], keys[1]);
+  });
+}
+
+test('payment request rejects a fractional cent, focuses amount and preserves its retry key', async t => {
+  const page = await open(t, '/helper/messages/one', 375, 667);
+  await page.locator('.provider-messenger-toolbar button[data-track$=".3"]').click();
+  await page.evaluate(() => {
+    window.paymentRequests = [];
+    const post = api.post;
+    api.post = async (url, data) => {
+      if (!url.endsWith('/request')) return post(url, data);
+      paymentRequests.push(data);
+      return { data: {} };
+    };
+  });
+  const amount = page.locator('dialog input[type=number]');
+  const sendRequest = page.locator('dialog .artifact-btn.primary');
+  await amount.fill('10.005');
+  await sendRequest.click();
+  assert.equal(await amount.evaluate(el => el === document.activeElement), true);
+  assert.equal(await page.evaluate(() => paymentRequests.length), 0);
+  await amount.fill('10.05');
+  await sendRequest.click();
+  await page.locator('dialog [role=alert]').waitFor();
+  await sendRequest.click();
+  const attempts = await page.evaluate(() => paymentRequests);
+  assert.equal(attempts.length, 2);
+  assert.equal(attempts[0].amountCents, 1005);
+  assert.ok(attempts[0].idempotencyKey);
+  assert.equal(attempts[0].idempotencyKey, attempts[1].idempotencyKey);
+});
+
+const shopRoute = '/business/41/workspace/messages';
+const merchantRow = page => page.locator('.messages-row').filter({ hasText: 'Jamie' }).first();
+test('merchant viewer can inspect an authorized order without reply, quote or personal mark-all controls', async t => {
+  const page = await open(t, shopRoute + '?viewer', 1190, 700);
+  await merchantRow(page).click();
+  const rail = page.locator('.msg-order-rail');
+  await rail.getByText(/Fixture plate/).waitFor();
+  assert.match(await rail.innerText(), /HTG/);
+  assert.equal(await page.locator('.provider-messenger-toolbar, .messages-composer textarea, .msg-mobile-sheet textarea').count(), 0);
+  assert.equal(await page.locator('.msg-list-mark-read-btn').count(), 0);
+  assert.equal(await page.evaluate(() => merchant.posts.length), 0);
+});
+test('merchant active inbox can reach the 101st thread and send a team message on mobile', async t => {
+  const page = await open(t, shopRoute + '?pages', 375, 667);
+  await merchantRow(page).waitFor();
+  const more = page.locator('.messages-archive-more');
+  assert.equal(await more.count(), 1);
+  await more.click();
+  await page.waitForFunction(() => merchant.offsets.includes(100));
+  await page.locator('.messages-row').filter({ hasText: 'Staff huddle' }).first().click();
+  const composer = page.locator('.msg-mobile-sheet textarea:visible');
+  await composer.fill('Staff fixture');
+  await page.locator('.msg-mobile-sheet button[type=submit]').click();
+  await page.locator('#msg-shop-post').waitFor();
+  assert.equal(await page.evaluate(() => merchant.posts[0].url), '/businesses/41/messages/staff');
+  assert.equal(await page.locator('.msg-order-rail, .provider-messenger-toolbar').count(), 0);
+});
+test('merchant order update clears stale details and never marks a background refresh read', async t => {
+  const page = await open(t, shopRoute, 375, 667);
+  await merchantRow(page).click();
+  await page.locator('.msg-order-rail').waitFor();
+  await page.evaluate(() => {
+    merchant.rail = { state: 'multiple' };
+    receive('food:order:updated', { business_id: 41, order_id: 'order1' });
+  });
+  await page.waitForFunction(() => merchant.reads.length > 1);
+  await page.locator('.msg-order-rail').waitFor({ state: 'detached' });
+  assert.equal(await page.evaluate(() => merchant.reads.at(-1).markRead), false);
+});
+test('merchant socket refresh ignores another business and removes controls after reply access changes', async t => {
+  const page = await open(t, shopRoute, 1180, 640);
+  await merchantRow(page).click();
+  await page.locator(quoteButton).waitFor();
+  await page.evaluate(() => receive('business_inbox:message', { business_id: 55, conversation_id: 'counter' }));
+  await page.waitForTimeout(200); // exceed the business event coalescing window
+  assert.equal(await page.evaluate(() => merchant.reads.length), 1);
+  await page.evaluate(() => {
+    merchant.canReply = false;
+    receive('business_inbox:message', { business_id: 41, conversation_id: 'counter' });
+  });
+  await page.locator(quoteButton).waitFor({ state: 'detached' });
+  assert.equal(await page.locator('.messages-composer textarea:visible').count(), 0);
+});
+
+test('merchant mobile sends the upload key for the selected customer and keeps signed links out of the request', async t => {
+  const page = await open(t, shopRoute, 375, 667);
+  await merchantRow(page).click();
+  const sheet = page.locator('.msg-mobile-sheet');
+  await sheet.locator('input[type=file]').first().setInputFiles({
+    name: 'fixture.pdf', mimeType: 'application/pdf', buffer: Buffer.from('synthetic'),
+  });
+  await sheet.getByText('fixture.pdf').first().waitFor();
+  await sheet.locator('button[type=submit]').click();
+  await page.waitForFunction(() => merchant.posts.length > 0);
+  const [post] = await page.evaluate(() => merchant.posts);
+  assert.equal(post.url, '/businesses/41/messages/counter');
+  assert.equal(post.body.attachments[0].file_key, 'chat-attachments/c-one/b-41/c-counter/' + 'a'.repeat(32) + '.pdf');
+  assert.equal(post.body.attachments[0].file_url, undefined);
+});
+
+
+test('voice recording cancel stops the microphone and ignores a delayed recorder stop', async t => {
+  const page = await open(t, '/messages/one', 1160, 650);
+  const recorder = page.locator('.msg-voice-recorder:visible').first();
+  await recorder.locator('.msg-voice-record-button').click();
+  await recorder.locator('.msg-voice-dot').waitFor();
+  await recorder.getByRole('button', { name: 'Cancel recording' }).click();
+  await recorder.locator('.msg-voice-record-button').waitFor();
+  await page.waitForFunction(() => tracks.length === 1 && tracks.every(track => track.stopped));
+  assert.equal(await page.evaluate(() => voiceMedia.recorders[0].state), 'inactive');
+  await page.waitForTimeout(100);
+  assert.equal(await page.locator('.msg-voice-recorder.preview').count(), 0);
+});
+
+
+async function recordPreview(page) {
+  const recorder = page.locator('.msg-voice-recorder:visible').first();
+  await recorder.locator('.msg-voice-record-button').click();
+  await recorder.locator('.msg-voice-dot').waitFor();
+  if (await recorder.locator('xpath=ancestor::*[contains(@class,"msg-mobile-sheet")]').count()) await page.waitForTimeout(1100);
+  await recorder.getByRole('button', { name: 'Stop recording' }).click();
+  const preview = page.locator('.msg-voice-recorder.preview:visible').first();
+  await preview.getByRole('button', { name: 'Attach voice note' }).waitFor();
+  return preview;
+}
+
+test('voice permission pending is single-flight and late permission after thread change releases mic', async t => {
+  const page = await open(t, '/messages/one', 1160, 650);
+  await page.evaluate(() => { voiceMedia.deferMic = true; });
+  const record = page.locator('.msg-voice-record-button:visible').first();
+  await record.evaluate(button => { button.click(); button.click(); });
+  await page.waitForFunction(() => typeof voiceMedia.releaseMic === 'function');
+  assert.equal(await page.evaluate(() => voiceMedia.permissionRequests), 1);
+  await page.getByRole('button', { name: 'Cancel recording' }).first().waitFor();
+  await page.evaluate(() => go('/messages/two'));
+  await page.locator('.messages-thread-name').filter({ hasText: 'Sky' }).first().waitFor();
+  await page.evaluate(() => voiceMedia.releaseMic());
+  await page.waitForFunction(() => tracks.length === 1 && tracks.every(track => track.stopped));
+  assert.equal(await page.evaluate(() => voiceMedia.recorders.length), 0);
+  assert.equal(await page.locator('.msg-voice-recorder.preview').count(), 0);
+});
+
+test('voice recorder start and runtime errors release tracks and allow a clean retry', async t => {
+  const page = await open(t, '/messages/one', 1160, 650);
+  const recorder = page.locator('.msg-voice-recorder:visible').first();
+  await page.evaluate(() => { voiceMedia.failStart = true; });
+  await recorder.locator('.msg-voice-record-button').click();
+  await recorder.getByRole('alert').filter({ hasText: 'Voice note: Failed' }).waitFor();
+  assert.equal(await page.evaluate(() => tracks.every(track => track.stopped)), true);
+  await page.evaluate(() => { voiceMedia.failStart = false; });
+  await recorder.locator('.msg-voice-record-button').click();
+  await recorder.locator('.msg-voice-dot').waitFor();
+  await page.evaluate(() => voiceMedia.recorders.at(-1).onerror?.());
+  await recorder.getByRole('alert').filter({ hasText: 'Voice note: Failed' }).waitFor();
+  assert.equal(await page.evaluate(() => tracks.every(track => track.stopped)), true);
+  await recorder.locator('.msg-voice-record-button').click();
+  await recorder.locator('.msg-voice-dot').waitFor();
+  await page.evaluate(() => tracks.at(-1).dispatchEvent(new Event('ended')));
+  await recorder.getByRole('alert').filter({ hasText: 'Voice note: Failed' }).waitFor();
+  assert.equal(await page.evaluate(() => tracks.every(track => track.stopped)), true);
+  const preview = await recordPreview(page);
+  await preview.getByRole('button', { name: 'Discard voice note' }).click();
+  assert.equal(await page.evaluate(() => tracks.every(track => track.stopped)), true);
+});
+
+test('registered voice attachment failure retains preview, double press does not duplicate, retry attaches once', async t => {
+  const page = await open(t, '/messages/one', 1160, 650);
+  const preview = await recordPreview(page);
+  await page.evaluate(() => { voiceMedia.failedUpload = true; });
+  await preview.getByRole('button', { name: 'Attach voice note' }).evaluate(button => { button.click(); button.click(); });
+  await preview.getByRole('alert').filter({ hasText: 'Upload failed' }).waitFor();
+  assert.equal(await page.evaluate(() => voiceMedia.uploadCalls.length), 1);
+  await page.evaluate(() => { voiceMedia.failedUpload = false; voiceMedia.missingUpload = true; });
+  await preview.getByRole('button', { name: 'Attach voice note' }).click();
+  await page.waitForFunction(() => voiceMedia.uploadCalls.length === 2);
+  await preview.getByRole('alert').filter({ hasText: 'Upload failed' }).waitFor();
+  await page.evaluate(() => { voiceMedia.missingUpload = false; });
+  await preview.getByRole('button', { name: 'Attach voice note' }).click();
+  await preview.waitFor({ state: 'detached' });
+  await page.waitForFunction(() => voiceMedia.uploadCalls.length === 3);
+  assert.equal(await page.locator('.msg-voice-recorder.preview').count(), 0);
+});
+
+test('switching threads during voice upload aborts it and discards the scoped preview', async t => {
+  const page = await open(t, '/messages/one', 1160, 650);
+  const preview = await recordPreview(page);
+  await page.evaluate(() => { voiceMedia.deferUpload = true; });
+  await preview.getByRole('button', { name: 'Attach voice note' }).click();
+  await page.waitForFunction(() => typeof voiceMedia.releaseUpload === 'function');
+  await page.evaluate(() => go('/messages/two'));
+  await page.locator('.messages-thread-name').filter({ hasText: 'Sky' }).first().waitFor();
+  await page.evaluate(() => voiceMedia.releaseUpload());
+  await page.waitForFunction(() => voiceMedia.uploadAborted === true);
+  assert.equal(await page.locator('.msg-voice-recorder.preview').count(), 0);
+  assert.equal(await page.getByText(/voice-note.*\.webm/).count(), 0);
+});
+
+
+test('mobile guest voice upload failure retains recording and confirmed retry stays in that inquiry', async t => {
+  const id = '11111111-1111-4111-8111-111111111111';
+  const page = await open(t, '/helper/messages/guest/' + id, 375, 640);
+  const preview = await recordPreview(page);
+  await page.evaluate(() => { voiceMedia.failedUpload = true; });
+  await preview.getByRole('button', { name: 'Attach voice note' }).click();
+  await preview.getByRole('alert').filter({ hasText: 'Upload failed' }).waitFor();
+  assert.equal(await page.evaluate(() => voiceMedia.uploadCalls.length), 1);
+  await page.evaluate(() => { voiceMedia.failedUpload = false; });
+  await preview.getByRole('button', { name: 'Attach voice note' }).click();
+  await preview.waitFor({ state: 'detached' });
+  const calls = await page.evaluate(() => voiceMedia.uploadCalls);
+  assert.equal(calls.length, 2);
+  assert.ok(calls.every(call => call.url === `/messages/guest-inquiries/${id}/attachments` && call.size > 0));
+  await page.getByText(/voice-note.*\.webm/).first().waitFor();
+});
+
+test('switching guest inquiry while voice upload is pending cannot populate the next guest', async t => {
+  const first = '11111111-1111-4111-8111-111111111111';
+  const second = '22222222-2222-4222-8222-222222222222';
+  const page = await open(t, '/helper/messages/guest/' + first, 375, 640);
+  const preview = await recordPreview(page);
+  await page.evaluate(() => { voiceMedia.deferUpload = true; });
+  await preview.getByRole('button', { name: 'Attach voice note' }).click();
+  await page.waitForFunction(() => typeof voiceMedia.releaseUpload === 'function');
+  await page.evaluate(id => go('/helper/messages/guest/' + id), second);
+  await page.waitForURL('**/' + second);
+  await page.locator('.msg-voice-record-button:visible').first().waitFor();
+  await page.evaluate(() => voiceMedia.releaseUpload());
+  await page.waitForFunction(() => voiceMedia.uploadAborted === true);
+  assert.equal(await page.locator('.msg-voice-recorder.preview').count(), 0);
+  assert.equal(await page.getByText(/voice-note.*\.webm/).count(), 0);
+});
+
+
+test('voice cancel while permission is pending stops a late granted microphone without starting recorder', async t => {
+  const page = await open(t, '/messages/one', 1160, 650);
+  await page.evaluate(() => { voiceMedia.deferMic = true; });
+  const recorder = page.locator('.msg-voice-recorder:visible').first();
+  await recorder.locator('.msg-voice-record-button').click();
+  await page.waitForFunction(() => typeof voiceMedia.releaseMic === 'function');
+  await recorder.getByRole('button', { name: 'Cancel recording' }).click();
+  await page.evaluate(() => voiceMedia.releaseMic());
+  await page.waitForFunction(() => tracks.length === 1 && tracks.every(track => track.stopped));
+  assert.equal(await page.evaluate(() => voiceMedia.recorders.length), 0);
+  await recorder.locator('.msg-voice-record-button').waitFor();
+});
+
+test('320 px registered composer keeps voice preview and discard controls reachable', async t => {
+  const page = await open(t, '/messages/one', 320, 568);
+  const preview = await recordPreview(page);
+  await visible(page, '.msg-voice-recorder.preview:visible button[aria-label="Attach voice note"]');
+  await visible(page, '.msg-voice-recorder.preview:visible button[aria-label="Discard voice note"]');
+  assert.equal(await page.locator('.msg-mobile-sheet textarea:visible').count(), 0);
+  assert.equal(await page.locator('.msg-mobile-sheet button[type=submit]:visible').count(), 0);
+  await page.evaluate(() => { voiceMedia.deferUpload = true; });
+  await preview.getByRole('button', { name: 'Attach voice note' }).click();
+  await page.waitForFunction(() => typeof voiceMedia.releaseUpload === 'function');
+  await preview.getByRole('button', { name: 'Discard voice note' }).click();
+  await page.evaluate(() => voiceMedia.releaseUpload());
+  await page.waitForFunction(() => voiceMedia.uploadAborted === true);
+  assert.equal(await page.getByText(/voice-note.*\.webm/).count(), 0);
+  await page.locator('.msg-voice-record-button:visible').first().waitFor();
+});
+
+
+test('rotating from desktop to mobile never leaves the hidden voice recorder capturing', async t => {
+  const page = await open(t, '/messages/one', 1160, 650);
+  const record = page.locator('.msg-voice-record-button:visible').first();
+  await record.click();
+  await page.locator('.msg-voice-dot:visible').waitFor();
+  await page.setViewportSize({ width: 375, height: 640 });
+  await page.waitForFunction(() => tracks.length === 1 && tracks.every(track => track.stopped));
+  assert.equal(await page.evaluate(() => voiceMedia.recorders[0].state), 'inactive');
+  await page.locator('.msg-voice-record-button:visible').first().waitFor();
+});
+
+
+test('mobile voice recorder preserves the supported MP4 container on retryable attach', async t => {
+  const page = await open(t, '/messages/one', 375, 640);
+  await page.evaluate(() => { voiceMedia.supportedTypes = ['video/mp4']; });
+  const preview = await recordPreview(page);
+  await preview.getByRole('button', { name: 'Attach voice note' }).click();
+  await preview.waitFor({ state: 'detached' });
+  const [uploaded] = await page.evaluate(() => voiceMedia.uploadCalls);
+  assert.equal(uploaded.mimeType, 'video/mp4');
+  assert.match(uploaded.name, /\.mp4$/);
+});
+
+
+test('reaction counts and own selected state stay correct for both participants', async t => {
+  const pair={};
+  const a=await open(t,'/helper/messages/one',1160,650,false,pair);
+  const b=await open(t,'/messages/one',760,650,false,pair);
+  for(const p of [a,b]) await p.evaluate(()=>window.enableReactionFixture=true);
+  const input=a.locator('.messages-composer textarea:visible').first();
+  await input.fill('Reaction fixture');
+  await a.locator('.messages-composer button[type=submit]:visible').first().click();
+  await b.locator('.messages-bubble').getByText('Reaction fixture',{exact:true}).waitFor();
+  const chip=p=>p.locator('.msg-reaction-chip').first();
+  await a.locator('.msg-reactions-add:visible').first().click();
+  await a.locator('.msg-reactions-picker-btn').nth(1).click();
+  await chip(a).waitFor(); await chip(b).waitFor();
+  assert.equal(await chip(a).getAttribute('aria-pressed'),'true');
+  assert.equal(await chip(b).getAttribute('aria-pressed'),'false');
+  await b.evaluate(()=>window.receive('message:reaction',{conversationId:'foreign',messageId:'posted',allReactions:[]}));
+  assert.equal(await chip(b).count(),1);
+  await chip(b).click();
+  await a.waitForFunction(()=>document.querySelector('.msg-reaction-chip')?.textContent.includes('2'));
+  assert.equal(await chip(b).getAttribute('aria-pressed'),'true');
+  await chip(a).click();
+  await a.waitForFunction(()=>document.querySelector('.msg-reaction-chip')?.textContent.includes('1'));
+  assert.equal(await chip(a).getAttribute('aria-pressed'),'false');
+  assert.equal(await chip(b).getAttribute('aria-pressed'),'true');
+  await chip(b).click();
+  await chip(a).waitFor({state:'detached'}); await chip(b).waitFor({state:'detached'});
+  await b.setViewportSize({width:375,height:650});
+  await b.locator('.msg-reactions-add:visible').first().click();
+  await b.locator('.msg-reactions-picker-btn').first().click();
+  await chip(a).waitFor(); await chip(b).waitFor();
+  assert.equal(await chip(b).getAttribute('aria-pressed'),'true');
+  assert.equal(await chip(a).getAttribute('aria-pressed'),'false');
+});
+
+
+test('IME candidate selection preserves drafts on desktop and narrow composer', async t=>{
+  for(const [width,height] of [[1160,650],[375,650]]){
+    const p=await open(t,'/messages/one',width,height);
+    const input=p.locator('textarea:visible').last();
+    await input.fill('Composition fixture');
+    await input.evaluate(el=>el.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',isComposing:true,bubbles:true,cancelable:true})));
+    assert.equal(await input.inputValue(),'Composition fixture');
+    await input.evaluate(el=>el.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',isComposing:true,bubbles:true,cancelable:true})));
+    assert.equal(await input.isVisible(),true);
+    assert.equal(await p.locator('.messages-bubble').getByText('Composition fixture',{exact:true}).count(),0);
+    await input.evaluate(el=>el.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',keyCode:229,bubbles:true,cancelable:true})));
+    assert.equal(await input.inputValue(),'Composition fixture');
+    await input.press('Enter');
+    await p.locator('.messages-bubble').getByText('Composition fixture',{exact:true}).waitFor();
+  }
+});
+
+test('loaded older history survives reconnect; unrelated booking event does not refetch open thread',async t=>{
+  const p=await open(t,'/messages/one',1160,650);
+  await p.evaluate(()=>{
+    const get=api.get;window.fixtureHistoryRequests=[];
+    const all=Array.from({length:80},(_,i)=>({id:'hist-'+i,content:'History fixture '+i,sender_id:'provider',created_at:new Date(Date.UTC(2026,0,1,0,79-i)).toISOString()}));
+    api.get=async(url,config)=>{
+      if(url==='/messages/conversations/one' && config?.params?.limit){
+        window.fixtureHistoryRequests.push(config.params);
+        const current=window.fixtureOlderMutations?all.filter(m=>m.id!=='hist-79').map(m=>m.id==='hist-78'?{...m,content:'Updated older fixture'}:m):all;
+        return {data:current.slice(config.params.offset,config.params.offset+config.params.limit)};
+      }
+      return get(url,config);
+    };
+    receive('reconnect');
+  });
+  await p.locator('#msg-hist-0').waitFor();
+  await p.getByRole('button',{name:/load earlier|load more/i}).click();
+  await p.locator('#msg-hist-79').waitFor();
+  const before=await p.evaluate(()=>window.fixtureHistoryRequests.length);
+  await p.evaluate(()=>receive('booking:chat_updated',{conversationId:'elsewhere',bookingId:'foreign'}));
+  await p.waitForTimeout(150);
+  assert.equal(await p.evaluate(()=>window.fixtureHistoryRequests.length),before);
+  await p.evaluate(()=>{window.fixtureOlderMutations=true;receive('reconnect');});
+  await p.waitForFunction(n=>window.fixtureHistoryRequests.length>n,before);
+  await p.getByText('Updated older fixture',{exact:true}).waitFor();
+  assert.equal(await p.locator('#msg-hist-79').count(),0);
+  assert.equal(await p.locator('#msg-hist-77').count(),1);
+  assert.equal(await p.locator('#msg-hist-0').count(),1);
+});
+
+
+test('a delayed older page cannot populate the next conversation',async t=>{
+  const p=await open(t,'/messages/one',1160,650);
+  await p.evaluate(()=>{
+    const get=api.get;window.returnOlder=null;
+    const latest=Array.from({length:50},(_,i)=>({id:'first-'+i,content:'First thread '+i,sender_id:'provider',created_at:new Date(Date.UTC(2026,0,1,0,50-i)).toISOString()}));
+    api.get=async(url,opts)=>{
+      if(url==='/messages/conversations/one'&&opts?.params?.limit){
+        if(opts.params.offset>0){
+          await new Promise(resolve=>window.returnOlder=resolve);
+          return {data:[{id:'foreign-old',content:'Never show in other thread',sender_id:'provider',created_at:'2025-12-01'}]};
+        }
+        return {data:latest};
+      }
+      return get(url,opts);
+    };
+    receive('reconnect');
+  });
+  await p.locator('#msg-first-0').waitFor();
+  await p.locator('.messages-archive-more').click();
+  await p.waitForFunction(()=>typeof window.returnOlder==='function');
+  await p.evaluate(()=>go('/messages/two'));
+  await p.locator('.messages-thread-name').filter({hasText:'Sky'}).first().waitFor();
+  await p.evaluate(()=>window.returnOlder());
+  await p.waitForTimeout(150);
+  assert.equal(await p.locator('#msg-foreign-old').count(),0);
+});
+
+
+test('reconnect with an entire missing page recovers the contiguous gap and respects read visibility',async t=>{
+  const p=await open(t,'/messages/one',1160,650);
+  await p.evaluate(()=>{
+    const get=api.get;window.testReadParams=[];window.largeGap=false;
+    const msg=i=>({id:'gap-row-'+i,content:'Gap fixture '+i,sender_id:'provider',created_at:new Date(Date.UTC(2026,0,1,0,i)).toISOString()});
+    api.get=async(url,opts)=>{
+      if(url==='/messages/conversations/one'&&opts?.params?.limit){
+        window.testReadParams.push(opts.params);
+        const all=Array.from({length:window.largeGap?180:40},(_,i)=>msg((window.largeGap?179:39)-i));
+        return {data:all.slice(opts.params.offset,opts.params.offset+opts.params.limit)};
+      }
+      return get(url,opts);
+    };
+    receive('reconnect');
+  });
+  await p.locator('#msg-gap-row-39').waitFor();
+  assert.equal(await p.evaluate(()=>window.testReadParams.at(-1).markRead),true);
+  await p.evaluate(()=>{
+    window.largeGap=true;
+    Object.defineProperty(document,'visibilityState',{value:'hidden',configurable:true});
+    receive('reconnect');
+  });
+  await p.locator('#msg-gap-row-179').waitFor();
+  assert.notEqual(await p.evaluate(()=>window.testReadParams.at(-1).markRead),true);
+  assert.equal(await p.locator('#msg-gap-row-39').count(),0);
+  await p.locator('.messages-archive-more').click();
+  await p.locator('#msg-gap-row-89').waitFor();
+  assert.equal(await p.evaluate(()=>window.testReadParams.at(-1).offset),90);
+  await p.locator('.messages-archive-more').click();
+  await p.locator('#msg-gap-row-39').waitFor();
+});
+
+
+test('a local delete survives an in-flight history snapshot without socket echo',async t=>{
+  const p=await open(t,'/messages/one',1160,650);
+  await p.evaluate(()=>{
+    const get=api.get;
+    const row={id:'local-delete',sender_id:'customer',content:'Delete this fixture',created_at:'2026-01-01T00:00:00Z'};
+    api.get=async(url,opts)=>{
+      if(url==='/messages/conversations/one'&&opts?.params?.limit){
+        if(window.delayDeleteSnapshot)await new Promise(resolve=>window.releaseDeleteSnapshot=resolve);
+        return {data:[row]};
+      }
+      return get(url,opts);
+    };
+    api.delete=async()=>({data:{success:true}});
+    receive('reconnect');
+  });
+  await p.locator('#msg-local-delete').waitFor();
+  await p.evaluate(()=>{window.delayDeleteSnapshot=true;receive('reconnect');});
+  await p.waitForFunction(()=>typeof window.releaseDeleteSnapshot==='function');
+  await p.locator('#msg-local-delete').hover();
+  await p.locator('#msg-local-delete .messages-bubble-menu-btn').click();
+  await p.getByRole('menuitem',{name:/delete/i}).click();
+  await p.getByRole('alertdialog').getByRole('button').last().click();
+  await p.locator('#msg-local-delete').waitFor({state:'detached'});
+  await p.evaluate(()=>window.releaseDeleteSnapshot());
+  await p.waitForTimeout(150);
+  assert.equal(await p.locator('#msg-local-delete').count(),0);
+});

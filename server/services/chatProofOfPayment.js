@@ -134,6 +134,10 @@ function toPublicPopCard(row, { includeAttachmentMeta = true } = {}) {
     id: String(row.id),
     status: row.status,
     amount_cents: row.amount_cents,
+    refunded_amount_cents: Number(row.refunded_amount_cents || 0),
+    credit_refundable: Boolean(row.credit_txn_id && row.payment_method === 'oxsteed_credit'
+      && ['confirmed', 'partially_refunded'].includes(row.status)
+      && Number(row.amount_cents) > Number(row.refunded_amount_cents || 0)),
     currency: row.currency || 'USD',
     payment_method: row.payment_method,
     transaction_id: row.transaction_id,

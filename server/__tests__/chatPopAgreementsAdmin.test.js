@@ -179,3 +179,12 @@ describe('admin break-glass reason', () => {
     expect(ok.reason).toMatch(/dispute/);
   });
 });
+
+test('only posted Credit proof can present a refundable balance', () => {
+  const proof = { id: 'proof', payment_method: 'oxsteed_credit', transaction_id: 'text',
+    status: 'confirmed', amount_cents: 1000 };
+  expect(toPublicPopCard(proof).credit_refundable).toBe(false);
+  const posted = { ...proof, credit_txn_id: 'purchase', status: 'partially_refunded', refunded_amount_cents: 350 };
+  expect(toPublicPopCard(posted)).toMatchObject({ credit_refundable: true, refunded_amount_cents: 350 });
+  expect(toPublicPopCard({ ...posted, refunded_amount_cents: 1000 }).credit_refundable).toBe(false);
+});

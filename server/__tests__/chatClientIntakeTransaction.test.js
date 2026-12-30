@@ -73,6 +73,9 @@ async function fixture(){
     for(const n of ['085_allow_guest_contact_and_guest_chat.sql','098_guest_chat_enhanced.sql','099_guest_chat_constraints.sql','100_guest_chat_messages.sql',
       '544_profile_chat_idempotency.sql','559_guest_profile_chat_schema_repair.sql','562_guest_chat_client_intakes.sql',
       '20261225000000_guest_profile_chat_attachments.sql','20261227030600_guest_profile_message_encryption.sql'])await db.exec(file(n));
+    // Migration 360 also touches unrelated dispute/conversation tables.
+    // Its claimed-user FK is required by the current guest bearer lookup.
+    await db.exec('ALTER TABLE guest_profile_chat_inbound ADD COLUMN claimed_user_id UUID REFERENCES users(id) ON DELETE SET NULL');
     for(const id of [helper,businessOwner,member,stranger,removed,viewOnly])await db.query("INSERT INTO users(id,role) VALUES($1,'helper')",[id]);
     await db.query("INSERT INTO businesses VALUES(1,$1,true,true,'Fixture business')",[businessOwner]);
     await db.exec("INSERT INTO team_roles VALUES(1,'support_agent'),(2,'employee'); INSERT INTO team_permissions VALUES(1,'business.view'),(2,'messages.view_all'),(3,'messages.reply'),(4,'messages.view_assigned'); INSERT INTO team_role_permissions VALUES(1,1,true),(1,2,true),(1,3,true),(2,1,true),(2,2,true)");
@@ -105,9 +108,11 @@ async function fixture(){
     });
     const app=express();app.use(express.json());
     const verifiedGuest=async(req,res,next)=>{
-      const {token,sessionId}=guestVerify.extractGuestAuth(req);
-      if(token&&sessionId){const session=await guestVerify.loadVerifiedGuestSession(token,sessionId);if(session){req.guestSession=session;req.guestToken=token;}}
-      next();
+      try {
+        const {token,sessionId}=guestVerify.extractGuestAuth(req);
+        if(token&&sessionId){const session=await guestVerify.loadVerifiedGuestSession(token,sessionId);if(session){req.guestSession=session;req.guestToken=token;}}
+        next();
+      } catch(err) { next(err); }
     };
     app.post('/intakes',authenticate,controller.createIntake);
     app.post('/intakes/:id/follow-up',authenticate,controller.addFollowUpRound);
@@ -162,6 +167,18 @@ async function fixture(){
     expect((await f.respond(id,{q:'A'})).status).toBe(401);
     f.hooks.before=null;expect(revoked).toBe(true);expect((await f.rows())[0]).toEqual(initial);
     await f.db.query("UPDATE guest_profile_chat_inbound SET guest_token_expires_at=NOW()+INTERVAL '1 day' WHERE id=$1",[a]);
+    // Account claim invalidates even a previously verified guest bearer,
+    // including a claim racing the transaction's parent-lock recheck.
+    let claimed=false;
+    f.hooks.before=async(sql,_params,kind)=>{
+      if(!claimed&&kind==='client'&&/SELECT id FROM guest_profile_chat_inbound WHERE id = \$1 FOR UPDATE/.test(sql)){
+        claimed=true;await f.db.query('UPDATE guest_profile_chat_inbound SET claimed_user_id=$2 WHERE id=$1',[a,stranger]);
+      }
+    };
+    expect((await f.respond(id,{q:'A'})).status).toBe(401);
+    f.hooks.before=null;expect(claimed).toBe(true);expect((await f.rows())[0]).toEqual(initial);
+    expect((await f.respond(id,{q:'A'})).status).toBe(401);
+    await f.db.query('UPDATE guest_profile_chat_inbound SET claimed_user_id=NULL WHERE id=$1',[a]);
     mockStage=true;mockEnv={ENCRYPTION_KEY:'a'.repeat(64)};
     expect((await f.respond(id,{q:'A'})).status).toBe(503);
     expect((await f.rows())[0]).toEqual(initial);expect(await f.messages()).toHaveLength(1);

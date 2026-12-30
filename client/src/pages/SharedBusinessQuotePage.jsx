@@ -18,11 +18,11 @@ function Quote({token}){
  return <div className="helper-work" data-track-private>{quote?.business_name&&<p className="helper-work__issuer">{quote.business_logo_url&&/^https?:\/\//i.test(quote.business_logo_url)&&<img src={quote.business_logo_url} alt="" width="32" height="32"/>}<strong>{quote.business_name}</strong></p>}<h1>{quote?.title||tr('quoteTitle')}</h1>{error&&<p role="alert">{tr(error)}</p>}
   {!quote&&!error&&<p role="status">{tr('loading')}</p>}
   {quote&&<><p>{quote.client_name}</p><p>{t(`businessQuotes.status.${quote.status}`)}</p>
-   <ul>{(quote.line_items||[]).map((row,index)=><li key={index}>{row.description} × {row.quantity} · {formatCents(Math.round(Number(row.quantity)*Number(row.unit_price_cents??Number(row.unit_price)*100)),{locale:i18n.language,currency:quote.currency_code})}</li>)}</ul>
-   <p>{t('businessQuotes.total')}: {formatCents(quote.total_cents,{locale:i18n.language,currency:quote.currency_code})}</p>
+   <ul>{(quote.line_items||[]).map((row,index)=><li key={index}>{row.description} × {row.quantity} · {quote.currency_code?formatCents(Math.round(Number(row.quantity)*Number(row.unit_price_cents??Number(row.unit_price)*100)),{locale:i18n.language,currency:quote.currency_code}):t('businessHub.financialAmountUnavailable')}</li>)}</ul>
+   <p>{t('businessQuotes.total')}: {quote.currency_code?formatCents(quote.total_cents,{locale:i18n.language,currency:quote.currency_code}):t('businessHub.financialAmountUnavailable')}</p>
    {quote.valid_until&&<p>{tr('validUntil')}: {formatDate(quote.valid_until)}</p>}
    <h2>{tr('terms')}</h2><p className="helper-work__text">{quote.standard_terms||tr('noTerms')}</p>
-   {quote.status==='sent'&&<><label>{tr('responderNameLabel')}<input type="text" value={responderName} onChange={(event)=>setResponderName(event.target.value)} placeholder={tr('responderNamePlaceholder')} maxLength={200} /></label><p>{tr('consent')}</p><button type="button" disabled={busy} onClick={()=>respond('approved')}>{tr('accept')}</button><button type="button" disabled={busy} onClick={()=>respond('declined')}>{tr('decline')}</button></>}
+   {quote.status==='sent'&&<><label>{tr('responderNameLabel')}<input type="text" value={responderName} onChange={(event)=>setResponderName(event.target.value)} placeholder={tr('responderNamePlaceholder')} maxLength={200} /></label><p>{tr('consent')}</p><button type="button" disabled={busy||!quote.currency_code} onClick={()=>respond('approved')}>{tr('accept')}</button><button type="button" disabled={busy} onClick={()=>respond('declined')}>{tr('decline')}</button></>}
   </>}
   <button type="button" disabled={busy} onClick={()=>setReload(value=>value+1)}>{tr('reloadQuote')}</button>
  </div>;

@@ -21,6 +21,25 @@ const describeDatabase = database ? describe : describe.skip;
 
 jest.setTimeout(60000);
 
+// Service date rules use the clinic's calendar (not the runner's UTC day).
+// Extract that local day first, then add civil days without DST hour math.
+function clinicCalendarDate(timezone, offset = 0, instant = new Date()) {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
+    timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(instant).map(({ type, value }) => [type, value]));
+  return new Date(Date.UTC(Number(parts.year), Number(parts.month) - 1,
+    Number(parts.day) + offset)).toISOString().slice(0, 10);
+}
+
+test.each([
+  ['America/Port-au-Prince', '2026-12-30T00:43:59Z', 0, '2026-12-29'],
+  ['America/Port-au-Prince', '2026-12-30T00:43:59Z', -1, '2026-12-28'],
+  ['America/New_York', '2026-03-08T04:30:00Z', 2, '2026-03-09'],
+  ['Asia/Tokyo', '2026-12-31T16:00:00Z', 0, '2027-01-01'],
+])('clinic fixture calendar day in %s at %s plus %i is %s', (timezone, instant, offset, expected) => {
+  expect(clinicCalendarDate(timezone, offset, new Date(instant))).toBe(expected);
+});
+
 test('clinic service DB tests require an explicit disposable database opt-in', () => {
   expect(database === '' || database.includes('/credit_statement_test')).toBe(true);
 });
@@ -32,6 +51,7 @@ describeDatabase('clinic service (real DB)', () => {
   const { blindIndex } = require('../utils/blindIndex');
   const runId = `clisvc-${Date.now().toString(36)}`;
   const users = {};
+  const clinicDay = (offset = 0) => clinicCalendarDate(clinic.timezone, offset);
 
   async function makeUser(key, firstName) {
     const email = `${runId}-${key}@example.invalid`;
@@ -435,7 +455,7 @@ describeDatabase('clinic service (real DB)', () => {
     const patient = await svc.registerPatient(clinic.id, users.receptionist.id, {
       firstName: 'Rose', lastName: 'Casseus', phone: '3888 0404',
     });
-    const today = new Date().toISOString().slice(0, 10);
+    const today = clinicDay();
     // Past bookings are refused.
     await expect(svc.bookAppointment(clinic.id, users.receptionist.id, {
       patientId: patient.id, date: '2020-01-01',
@@ -479,8 +499,7 @@ describeDatabase('clinic service (real DB)', () => {
 
   test('appointments: double arrival creates one visit; cancel and no-show close the reminder', async () => {
     const reminders = require('../services/clinicReminderService');
-    const daysFromNow = (n) => new Date(Date.now() + n * 86400000)
-      .toISOString().slice(0, 10);
+    const daysFromNow = clinicDay;
 
     const patient = await svc.registerPatient(clinic.id, users.receptionist.id, {
       firstName: 'Guerda', lastName: 'Toussaint', phone: '3999 0808',
@@ -534,7 +553,7 @@ describeDatabase('clinic service (real DB)', () => {
     const visit = await svc.checkInVisit(clinic.id, users.receptionist.id, {
       patientId: patient.id, chiefComplaint: 'Late arrival',
     });
-    const today = new Date().toISOString().slice(0, 10);
+    const today = clinicDay();
     const appt = await svc.bookAppointment(clinic.id, users.receptionist.id, {
       patientId: patient.id, date: today, time: '08:00',
     });
@@ -563,10 +582,7 @@ describeDatabase('clinic service (real DB)', () => {
 
   test('pharmacy: FEFO dispense, expired lots refused, void returns stock', async () => {
     const pharmacy = require('../services/clinicPharmacyService');
-    const daysFromNow = (n) => {
-      const d = new Date(Date.now() + n * 86400000);
-      return d.toISOString().slice(0, 10);
-    };
+    const daysFromNow = clinicDay;
     // Catalog dedupe is case-insensitive on name + strength + form.
     const med = await pharmacy.createMedication(clinic.id, users.pharmacist.id, {
       name: 'Paracetamol', strength: '500mg', form: 'tablet',
@@ -844,7 +860,7 @@ describeDatabase('clinic service (real DB)', () => {
     })).rejects.toMatchObject({ status: 409 });
 
     // The day reconciliation reads recorded tenders, per currency.
-    const today = new Date().toISOString().slice(0, 10);
+    const today = clinicDay();
     const rec = await billing.reconciliation(clinic.id, users.cashier.id, today);
     const cash = rec.tenders.find((row) => row.tender === 'cash_htg');
     const credit = rec.tenders.find((row) => row.tender === 'oxsteed_credit');
@@ -1080,8 +1096,7 @@ describeDatabase('clinic service (real DB)', () => {
 
   test('reminders: bookings write their own, due list decrypts, sent is one-way', async () => {
     const reminders = require('../services/clinicReminderService');
-    const daysFromNow = (n) => new Date(Date.now() + n * 86400000)
-      .toISOString().slice(0, 10);
+    const daysFromNow = clinicDay;
 
     const patient = await svc.registerPatient(clinic.id, users.receptionist.id, {
       firstName: 'Ruth', lastName: 'Rapel', phone: '3444 0808',

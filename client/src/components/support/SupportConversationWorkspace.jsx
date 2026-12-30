@@ -1,3 +1,4 @@
+import { isImeComposing } from '../../utils/keyboardInput.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import io from 'socket.io-client';
@@ -2030,6 +2031,7 @@ function SupportConversationWorkspaceContent({ businessId = null, embedded = fal
                     placeholder={internalNote ? copy('privateContextPlaceholder') : copy('replyPlaceholder')}
                     className="min-w-0 flex-1 resize-none rounded-2xl border border-line-slate-700 bg-surf-slate-900 px-4 py-3 text-sm outline-none focus:border-line-orange-500 disabled:opacity-85"
                     onKeyDown={(event) => {
+                      if (isImeComposing(event)) return;
                       if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) sendMessage(event);
                     }}
                   />

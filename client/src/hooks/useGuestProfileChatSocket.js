@@ -105,6 +105,7 @@ export function useGuestProfileChatSocket({
     });
 
     const handleIncoming = (eventName) => (payload) => {
+      if (cancelled) return;
       // Ignore broadcasts for a different guest session when the payload carries an id.
       const payloadSessionId =
         payload?.guestSessionId ||
@@ -163,9 +164,15 @@ export function useGuestProfileChatSocket({
     socket.io.on('reconnect', managerHandlers.reconnected);
     socket.io.on('reconnect_failed', managerHandlers.failed);
 
+    socket.on('guest_chat:revoked', () => {
+      if (cancelled) return;
+      disconnect();
+      onExpiredRef.current?.();
+    });
     socket.on('guest_chat:message', handleIncoming('guest_chat:message'));
     socket.on('profile_chat:new_message', handleIncoming('profile_chat:new_message'));
     socket.on('booking:chat_updated', (payload) => {
+      if (cancelled) return;
       const payloadSessionId =
         payload?.guestSessionId ||
         payload?.sessionId ||

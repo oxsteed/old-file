@@ -1,16 +1,16 @@
+import { isImeComposing } from '../../utils/keyboardInput.js';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ChevronDown, ChevronUp, Image, Loader2, Mic, Paperclip, Send, Smile, Square, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, Image, Loader2, Paperclip, Send, Smile, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { uploadMessageAttachment } from '../../api/chat';
 import { toStoredAttachment, attachmentLabel, isImageAttachment } from '../../utils/messageAttachments';
-import { formatRecordingTime, pickVoiceMimeType } from './msgMobileUtils';
+import VoiceRecorder from './VoiceRecorder';
+import { voiceNoteFileName } from './msgComposerUtils';
 import { triggerHaptic } from './mobileHaptics';
 import './MsgMobile.css';
 
 const MAX_CHARS = 4000;
-const MAX_VOICE_SECONDS = 120;
-const MIN_VOICE_SECONDS = 1;
 
 // Fixed common-emoji grid (D-1553): no search here; full emoji and GIF
 // search stay with items 21 and 24.
@@ -49,22 +49,23 @@ export default function MobileComposerSheet({
   const [uploading, setUploading] = useState(false);
   const [showEmoji, setShowEmoji] = useState(false);
   const [expanded, setExpanded] = useState(false);
-  const [recording, setRecording] = useState(false);
-  const [recordingSeconds, setRecordingSeconds] = useState(0);
+  const [voiceState, setVoiceState] = useState('idle');
+  const voiceBusy = voiceState !== 'idle';
   const fileInputRef = useRef(null);
   const imageInputRef = useRef(null);
   const textareaRef = useRef(null);
-  const mediaRecorderRef = useRef(null);
-  const mediaStreamRef = useRef(null);
-  const recordingChunksRef = useRef([]);
-  const recordingStartedAtRef = useRef(0);
-  const recordingTimerRef = useRef(null);
-
-  useEffect(() => () => {
-    clearInterval(recordingTimerRef.current);
-    try { mediaRecorderRef.current?.stop(); } catch { /* already stopped */ }
-    mediaStreamRef.current?.getTracks().forEach((track) => track.stop());
-  }, []);
+  const conversationIdRef = useRef(conversationId);
+  conversationIdRef.current = conversationId;
+  const uploadControllerRef = useRef(null);
+  useEffect(() => {
+    setPendingAttachment(null);
+    setUploading(false);
+    setVoiceState('idle');
+    return () => {
+      uploadControllerRef.current?.abort();
+      uploadControllerRef.current = null;
+    };
+  }, [conversationId]);
 
   const autoResize = (el) => {
     if (!el) return;
@@ -78,13 +79,43 @@ export default function MobileComposerSheet({
   };
 
   const handleKeyDown = (event) => {
+    if (isImeComposing(event)) return;
     if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault();
       submit();
     }
   };
 
-  const handleFileChange = async (event) => {
+  const uploadFile = async (file, { signal, durationSeconds } = {}) => {
+    if (!conversationId || signal?.aborted || uploadControllerRef.current) return false;
+    const requestedConversationId = conversationId;
+    const controller = new AbortController();
+    const abort = () => controller.abort();
+    signal?.addEventListener('abort', abort, { once: true });
+    uploadControllerRef.current = controller;
+    setUploading(true);
+    try {
+      const meta = await uploadAttachment(requestedConversationId, file, { signal: controller.signal });
+      if (conversationIdRef.current !== requestedConversationId || controller.signal.aborted) return false;
+      const stored = toStoredAttachment(meta);
+      if (!stored) throw new Error('upload_not_confirmed');
+      setPendingAttachment(durationSeconds ? { ...stored, durationSeconds } : stored);
+      return true;
+    } catch {
+      if (conversationIdRef.current === requestedConversationId && !controller.signal.aborted) {
+        toast.error(t('messages.attachUploadFailed'));
+      }
+      return false;
+    } finally {
+      signal?.removeEventListener('abort', abort);
+      if (uploadControllerRef.current === controller) {
+        uploadControllerRef.current = null;
+        setUploading(false);
+      }
+    }
+  };
+
+  const handleFileChange = (event) => {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
@@ -92,20 +123,17 @@ export default function MobileComposerSheet({
       toast.error(t('messages.attachNeedsConversation'));
       return;
     }
-    setUploading(true);
-    try {
-      const meta = await uploadAttachment(conversationId, file);
-      setPendingAttachment(toStoredAttachment(meta) || meta);
-    } catch {
-      toast.error(t('messages.attachUploadFailed'));
-    } finally {
-      setUploading(false);
-    }
+    void uploadFile(file);
+  };
+
+  const handleVoiceAttach = (blob, durationSeconds, { signal, mimeType = 'video/webm', extension = 'webm' } = {}) => {
+    const file = new File([blob], voiceNoteFileName(extension), { type: mimeType });
+    return uploadFile(file, { signal, durationSeconds });
   };
 
   const submit = () => {
     const trimmed = (value || '').trim();
-    if (disabled || (!trimmed && !pendingAttachment) || sending || uploading || recording) return;
+    if (disabled || (!trimmed && !pendingAttachment) || sending || uploading || voiceBusy) return;
     // Haptic on send lives in useConversationChat (covers starters too).
     onSend({
       content: trimmed,
@@ -148,96 +176,10 @@ export default function MobileComposerSheet({
     }
   };
 
-  const stopRecordingTracks = () => {
-    mediaStreamRef.current?.getTracks().forEach((track) => track.stop());
-    mediaStreamRef.current = null;
-    mediaRecorderRef.current = null;
-    clearInterval(recordingTimerRef.current);
-    setRecording(false);
-    setRecordingSeconds(0);
-  };
-
-  const startRecording = async () => {
-    if (disabled || recording || !conversationId) return;
-    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
-      toast.error(t('msgMobile.voiceNotSupported'));
-      return;
-    }
-    const picked = pickVoiceMimeType(
-      (mimeType) => MediaRecorder.isTypeSupported(mimeType),
-    );
-    if (!picked) {
-      toast.error(t('msgMobile.voiceNotSupported'));
-      return;
-    }
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      mediaStreamRef.current = stream;
-      recordingChunksRef.current = [];
-      const recorder = new MediaRecorder(stream, { mimeType: picked.mimeType });
-      recorder.ondataavailable = (event) => {
-        if (event.data?.size) recordingChunksRef.current.push(event.data);
-      };
-      recorder.onstop = async () => {
-        const seconds = (Date.now() - recordingStartedAtRef.current) / 1000;
-        const chunks = recordingChunksRef.current;
-        stopRecordingTracks();
-        if (seconds < MIN_VOICE_SECONDS || chunks.length === 0) {
-          toast.error(t('msgMobile.voiceTooShort'));
-          return;
-        }
-        const blob = new Blob(chunks, { type: picked.mimeType });
-        const file = new File([blob], `voice-note.${picked.extension}`, { type: picked.mimeType });
-        setUploading(true);
-        try {
-          const meta = await uploadAttachment(conversationId, file);
-          setPendingAttachment(toStoredAttachment(meta) || meta);
-          toast.success(t('msgMobile.voiceNote'));
-        } catch {
-          toast.error(t('messages.attachUploadFailed'));
-        } finally {
-          setUploading(false);
-        }
-      };
-      mediaRecorderRef.current = recorder;
-      recordingStartedAtRef.current = Date.now();
-      recorder.start();
-      setRecording(true);
-      setRecordingSeconds(0);
-      triggerHaptic('send');
-      recordingTimerRef.current = setInterval(() => {
-        const elapsed = Math.floor((Date.now() - recordingStartedAtRef.current) / 1000);
-        setRecordingSeconds(elapsed);
-        if (elapsed >= MAX_VOICE_SECONDS) {
-          try { recorder.stop(); } catch { /* already stopped */ }
-        }
-      }, 500);
-    } catch {
-      toast.error(t('msgMobile.voiceNotSupported'));
-    }
-  };
-
-  const stopRecording = () => {
-    try { mediaRecorderRef.current?.stop(); } catch { /* already stopped */ }
-  };
-
-  const cancelRecording = () => {
-    recordingChunksRef.current = [];
-    recordingStartedAtRef.current = 0;
-    try {
-      const recorder = mediaRecorderRef.current;
-      if (recorder) {
-        recorder.onstop = null;
-        recorder.stop();
-      }
-    } catch { /* already stopped */ }
-    stopRecordingTracks();
-  };
-
   const remaining = MAX_CHARS - (value || '').length;
   const canSend = !disabled
     && Boolean((value || '').trim() || pendingAttachment)
-    && !sending && !uploading && !recording;
+    && !sending && !uploading && !voiceBusy;
 
   return (
     <div className={`msg-mobile-sheet${expanded ? ' msg-mobile-sheet--expanded' : ''}`} aria-label={t('msgMobile.composerSheet')}>
@@ -320,7 +262,7 @@ export default function MobileComposerSheet({
         </div>
       )}
 
-      {showEmoji && !recording && (
+      {showEmoji && !voiceBusy && (
         <div className="msg-emoji-grid" role="group" aria-label={t('msgMobile.emojiPicker')}>
           {COMMON_EMOJIS.map((emoji) => (
             <button key={emoji} type="button" onClick={() => insertEmoji(emoji)} aria-label={emoji} data-track="ui.4aa71a6c2b.12">
@@ -347,25 +289,6 @@ export default function MobileComposerSheet({
         aria-hidden="true"
       />
 
-      {recording ? (
-        <div className="msg-voice-recording" role="status" aria-label={t('msgMobile.recording')}>
-          <span className="msg-voice-dot" aria-hidden="true" />
-          <span>{t('msgMobile.recording')} {formatRecordingTime(recordingSeconds)}</span>
-          <button type="button" onClick={cancelRecording} aria-label={t('msgMobile.cancelRecording')} data-track="ui.4aa71a6c2b.5">
-            <X size={16} aria-hidden />
-            {t('msgMobile.cancelRecording')}
-          </button>
-          <button
-            type="button"
-            className="msg-voice-stop"
-            onClick={stopRecording}
-            aria-label={t('msgMobile.stopRecording')}
-           data-track="ui.4aa71a6c2b.6">
-            <Square size={16} aria-hidden />
-            {t('msgMobile.sendVoiceNote')}
-          </button>
-        </div>
-      ) : (
         <form
           className="messages-composer-row msg-mobile-sheet-row"
           onSubmit={(event) => {
@@ -377,7 +300,7 @@ export default function MobileComposerSheet({
           <button
             type="button"
             onClick={() => imageInputRef.current?.click()}
-            disabled={disabled || uploading || recording || !conversationId}
+            disabled={disabled || uploading || voiceBusy || !conversationId}
             aria-label={t('msgMobile.attachPhoto')}
             title={t('msgMobile.attachPhoto')}
           data-track="ui.4aa71a6c2b.8">
@@ -386,7 +309,7 @@ export default function MobileComposerSheet({
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            disabled={disabled || uploading || recording || !conversationId}
+            disabled={disabled || uploading || voiceBusy || !conversationId}
             aria-label={t('msgMobile.attachFile')}
             title={t('msgMobile.attachFile')}
           data-track="ui.4aa71a6c2b.9">
@@ -396,22 +319,21 @@ export default function MobileComposerSheet({
             type="button"
             className={showEmoji ? 'on' : ''}
             onClick={() => setShowEmoji((value) => !value)}
-            disabled={disabled || recording}
+            disabled={disabled || voiceBusy}
             aria-label={t('msgMobile.emojiPicker')}
             aria-pressed={showEmoji}
             title={t('msgMobile.emojiPicker')}
           data-track="ui.4aa71a6c2b.10">
             <Smile size={20} />
           </button>
-          <button
-            type="button"
-            onClick={startRecording}
-            disabled={disabled || uploading || recording || !conversationId}
-            aria-label={t('msgMobile.startRecording')}
-            title={t('msgMobile.startRecording')}
-           data-track="ui.4aa71a6c2b.11">
-            <Mic size={20} />
-          </button>
+          <VoiceRecorder
+            key={conversationId}
+            disabled={disabled || sending || uploading || !conversationId}
+            onAttach={handleVoiceAttach}
+            onStateChange={setVoiceState}
+            onRecordingStart={() => triggerHaptic('send')}
+            minDurationSeconds={1}
+          />
           <span className="msg-mobile-action-hint">
             {remaining < 500 && (
               <span className={remaining < 0 ? 'over' : ''}>
@@ -437,7 +359,6 @@ export default function MobileComposerSheet({
             {sending || uploading ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
           </button>
         </form>
-      )}
 
     </div>
   );

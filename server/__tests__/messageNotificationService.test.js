@@ -115,3 +115,16 @@ test('muted recipients are skipped by the outbox insert (slice A, D-1457)', asyn
   expect(sql).toContain('conversation_mutes');
   expect(params).toEqual(['message-9', 'conversation-9', 'user-9', expect.any(String), 0, 'conversation-9']);
 });
+
+test('business notifications exclude a former helper and require live message scope', async () => {
+  db.query
+    .mockResolvedValueOnce({ rows: [{ customer_id: 'customer', helper_id: 'former', business_id: 7 }] })
+    .mockResolvedValueOnce({ rows: [{ member_id: 'owner' }] });
+  const result = await resolveConversationRecipients({ conversationId: 'thread', senderId: 'customer' });
+  expect(result.recipientIds).toEqual(['owner']);
+  const [sql, args] = db.query.mock.calls.at(-1);
+  expect(args).toEqual([7, 'thread']);
+  for (const code of ['business.view', 'messages.view_all', 'messages.view_assigned', 'access_valid_until', 'expires_at']) {
+    expect(sql).toContain(code);
+  }
+});

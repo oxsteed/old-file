@@ -296,6 +296,30 @@ describe('chat credit payee pin (Dec 1 batch A3, decision 3)', () => {
     creditSpendAdapter.resolveSpendParticipant.mockRejectedValue(notFound);
   });
 
+  test.each(['paid', 'missing purchase', 'lost close'])('aborts a competing payment or incomplete post: %s', async scenario => {
+    creditSpendAdapter.resolveSpendParticipant.mockResolvedValue({ partnerId: 'partner' });
+    creditSpendAdapter.spendWithCreditInTransaction.mockResolvedValue({
+      purchase: scenario === 'missing purchase' ? {} : { transaction: { id: 'fixture' } },
+    });
+    mockQuery.mockImplementation(async sql => {
+      if (sql.includes('FROM chat_payment_requests WHERE id')) {
+        return { rows: [openRequest({ status: sql.includes('FOR UPDATE') && scenario === 'paid' ? 'paid' : 'open' })] };
+      }
+      if (sql.includes('INSERT INTO chat_proof_of_payments')) return { rows: [{ id: 'proof' }] };
+      return { rows: [] };
+    });
+    const { req, res, next } = mockReqRes({
+      conversationId: 'conv-1', amountCents: 1000, currency: 'USD',
+      idempotencyKey: 'fixture-request-retry', paymentRequestId: 'pr-1',
+    });
+    await controller.payWithOxsteedCredit(req, res, next);
+    expect(next).not.toHaveBeenCalled();
+    expect(res.status).toHaveBeenCalledWith(409);
+    expect(creditSpendAdapter.spendWithCreditInTransaction).toHaveBeenCalledTimes(scenario === 'paid' ? 0 : 1);
+    expect(mockQuery.mock.calls.some(([sql]) => sql.includes('INSERT INTO chat_proof_of_payments'))).toBe(scenario === 'lost close');
+    expect(mockQuery.mock.calls.some(([sql]) => sql.includes('INSERT INTO messages'))).toBe(false);
+  });
+
   test('a bound request whose payee disagrees with the conversation is refused', async () => {
     mockQuery.mockResolvedValueOnce({ rows: [openRequest({ helper_id: 'other-helper' })] });
     const { req, res, next } = mockReqRes({
@@ -312,6 +336,104 @@ describe('chat credit payee pin (Dec 1 batch A3, decision 3)', () => {
     expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ code: 'payee_mismatch' }));
     expect(creditSpendAdapter.resolveSpendParticipant).not.toHaveBeenCalled();
     expect(next).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ['missing stored helper', {helper_id:null}],
+    ['legacy foreign business on direct thread',{business_id:42}],
+    ['wrong destination dual record',{guest_session_id:'guest'}],
+  ])('bound payment denies %s before participant resolution',async(_,badRequest)=>{
+    mockQuery.mockResolvedValueOnce({rows:[openRequest(badRequest)]});
+    const {req,res,next}=mockReqRes({conversationId:'conv-1',amountCents:1000,currency:'USD',
+      idempotencyKey:'fixture-unsafe-payee',paymentRequestId:'pr-1'});
+    await controller.payWithOxsteedCredit(req,res,next);
+    expect(next).not.toHaveBeenCalled();expect(res.status).toHaveBeenCalledWith(409);
+    expect(creditSpendAdapter.resolveSpendParticipant).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ['override bound quote',{quote_kind:'helper',quote_id:'q1'},{quoteKind:'helper',quoteId:'q2'}],
+    ['attach quote to unbound request',{}, {quoteKind:'helper',quoteId:'q2'}],
+    ['corrupt partial stored quote',{quote_kind:'helper'},{}],
+  ])('bound payment denies %s before any ledger access',async(_,stored,supplied)=>{
+    mockQuery.mockResolvedValueOnce({rows:[openRequest(stored)]});
+    const {req,res,next}=mockReqRes({conversationId:'conv-1',amountCents:1000,currency:'USD',
+      idempotencyKey:'fixture-wrong-quote',paymentRequestId:'pr-1',...supplied});
+    await controller.payWithOxsteedCredit(req,res,next);
+    expect(next).not.toHaveBeenCalled();expect(res.status).toHaveBeenCalledWith(409);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({code:'quote_thread_mismatch'}));
+    expect(creditSpendAdapter.resolveSpendParticipant).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ['different thread',{conversation_id:'other'}],['different provider',{helper_id:'other'}],
+    ['both guest and conversation',{guest_session_id:'other'}],
+  ])('unbound pay validates exact quote before spending: %s',async(_,drift)=>{
+    creditSpendAdapter.resolveSpendParticipant.mockResolvedValue({partnerId:'partner'});
+    mockQuery.mockImplementation(async sql=>{
+      if(sql.includes('FROM helper_quotes WHERE id'))return {rows:[{id:'q1',conversation_id:'conv-1',
+        guest_session_id:null,helper_id:'help-1',business_id:null,...drift}]};
+      return {rows:[]};
+    });
+    const {req,res,next}=mockReqRes({conversationId:'conv-1',amountCents:1000,currency:'USD',
+      idempotencyKey:'fixture-unbound-wrong-quote',quoteKind:'helper',quoteId:'q1'});
+    await controller.payWithOxsteedCredit(req,res,next);
+    expect(next).not.toHaveBeenCalled();expect(res.status).toHaveBeenCalledWith(409);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({code:'quote_thread_mismatch'}));
+    expect(creditSpendAdapter.spendWithCreditInTransaction).not.toHaveBeenCalled();
+    expect(mockQuery.mock.calls.some(([sql])=>sql.includes('INSERT INTO chat_proof_of_payments'))).toBe(false);
+  });
+
+  test.each(['guest destination changed','conversation helper changed'])(
+    'locks and rejects %s before any Credit posting', async drift => {
+      creditSpendAdapter.resolveSpendParticipant.mockResolvedValue({partnerId:'partner'});
+      mockQuery.mockImplementation(async sql => {
+        if (sql.includes('FROM chat_payment_requests WHERE id')) return {rows:[openRequest(
+          sql.includes('FOR UPDATE') && drift === 'guest destination changed' ? {guest_session_id:'foreign'} : {})]};
+        return {rows:[]};
+      });
+      chatThreadAccess.assertConversationParticipant.mockImplementation(async (_user,_id,opts) => ({
+        id:'conv-1', customer_id:'cust-1', helper_id:opts?.lock && drift === 'conversation helper changed' ? 'new-helper' : 'help-1',
+      }));
+      const {req,res,next}=mockReqRes({conversationId:'conv-1',amountCents:1000,currency:'USD',
+        idempotencyKey:'fixture-race-pin',paymentRequestId:'pr-1'});
+      await controller.payWithOxsteedCredit(req,res,next);
+      expect(next).not.toHaveBeenCalled(); expect(res.status).toHaveBeenCalledWith(409);
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({code:'payment_request_changed'}));
+      expect(creditSpendAdapter.spendWithCreditInTransaction).not.toHaveBeenCalled();
+    });
+
+  test.each(['HTG',null])('unbound quote payment rejects unverified currency %s before spending',async currency_code=>{
+    creditSpendAdapter.resolveSpendParticipant.mockResolvedValue({partnerId:'partner'});
+    mockQuery.mockImplementation(async sql=>{
+      if(sql.includes('FROM helper_quotes WHERE id'))return {rows:[{id:'q1',conversation_id:'conv-1',
+        guest_session_id:null,helper_id:'help-1',business_id:null,currency_code}]};
+      return {rows:[]};
+    });
+    const {req,res,next}=mockReqRes({conversationId:'conv-1',amountCents:1000,currency:'USD',
+      idempotencyKey:'fixture-wrong-currency',quoteKind:'helper',quoteId:'q1'});
+    await controller.payWithOxsteedCredit(req,res,next);
+    expect(next).not.toHaveBeenCalled();expect(res.status).toHaveBeenCalledWith(409);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({code:'quote_currency_unverified'}));
+    expect(creditSpendAdapter.spendWithCreditInTransaction).not.toHaveBeenCalled();
+  });
+
+  test('same-key replay with a different quote does not claim success',async()=>{
+    creditSpendAdapter.resolveSpendParticipant.mockResolvedValue({partnerId:'partner'});
+    mockQuery.mockImplementation(async sql=>{
+      if(sql.includes('FROM oxsteed_credit_transactions t'))return {rows:[{id:'journal',transaction_type:'purchase',
+        reference_type:'chat_payment',reference_id:'conv-1',debit_customer_id:'cust-1',partner_id:'partner',
+        metadata:{conversationId:'conv-1'},status:'posted',amount_cents:1000,currency_code:'USD'}]};
+      if(sql.includes('FROM chat_proof_of_payments')&&sql.includes('credit_txn_id'))return {rows:[{id:'proof',
+        conversation_id:'conv-1',helper_id:'help-1',business_id:null,quote_kind:'helper',quote_id:'original'}]};
+      return {rows:[]};
+    });
+    const {req,res,next}=mockReqRes({conversationId:'conv-1',amountCents:1000,currency:'USD',
+      idempotencyKey:'fixture-replay-wrong-quote',quoteKind:'helper',quoteId:'different'});
+    await controller.payWithOxsteedCredit(req,res,next);
+    expect(next).not.toHaveBeenCalled();expect(res.status).toHaveBeenCalledWith(409);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({code:'chat_idempotency_conflict'}));
+    expect(creditSpendAdapter.spendWithCreditInTransaction).not.toHaveBeenCalled();
   });
 
   test('client-supplied payee ids never reach participant resolution', async () => {
