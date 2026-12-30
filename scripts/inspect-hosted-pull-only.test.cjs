@@ -26,3 +26,20 @@ const index=Buffer.from(JSON.stringify({manifests:[{platform:{os:'linux',archite
 assert.equal(verifyRegistry(hash(index),d=>d===digest?manifest:index).configDigest,configId);
 const dup=Buffer.from(JSON.stringify({manifests:[{platform:{os:'linux',architecture:'arm64'},digest},{platform:{os:'linux',architecture:'arm64'},digest}]}));
 assert.throws(()=>verifyRegistry(hash(dup),()=>dup));});
+test('real bounded disposable ZIP extraction enforces one exact receipt member',()=>{
+ const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),{execFileSync}=require('node:child_process');
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'ox-synthetic-receipt-'));
+ try {
+   const data={gitSha:sha,configId,digest,image,architecture:'arm64',runId:'123',runAttempt:'1'};
+   fs.writeFileSync(path.join(dir,'web-image-receipt.json'),JSON.stringify(data));
+   fs.writeFileSync(path.join(dir,'unrelated.txt'),'fixture');
+   for(const members of [['web-image-receipt.json'],['web-image-receipt.json','unrelated.txt']]){
+     const file=path.join(dir,'artifact.zip'); if(fs.existsSync(file))fs.unlinkSync(file);
+     execFileSync('zip',['-q','-X',file,...members],{cwd:dir});
+     const bytes=fs.readFileSync(file),f=fixture({artifact:{size_in_bytes:bytes.length,digest:hash(bytes)},bytes});
+     delete f.decode;
+     if(members.length===1)assert.deepEqual(loadReceipt('123',f).receipt,data);
+     else assert.throws(()=>loadReceipt('123',f),/Unexpected artifact members/);
+   }
+ }finally{fs.rmSync(dir,{recursive:true,force:true})}
+});
