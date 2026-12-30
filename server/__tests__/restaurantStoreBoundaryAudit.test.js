@@ -66,6 +66,7 @@ const STORE_TABLES = [
   'restaurant_order_issues',
   'restaurant_pos_approvals',
   'restaurant_pos_drawer_events',
+  'restaurant_pos_late_cash_corrections',
   'restaurant_pos_payments',
   'restaurant_pos_pending_operations',
   'restaurant_pos_receipt_events',
@@ -238,6 +239,10 @@ const REVIEWED = {
   // store in the request fingerprint) before use. No staff caller.
   'services/restaurantOrderQuoteService.js': CUSTOMER_OR_SELF,
   'services/restaurantOrderTaxService.js': SCOPED_CALLER,
+  // Late-cash reconciliation reads only whether the locked, caller-scoped
+  // order has an immutable correction (food_order_id); it never exposes
+  // correction history or selects a different store. All correction review,
+  // posting and history access independently uses restaurant/location scope.
   'services/restaurantPosPaymentLedgerService.js': SCOPED_CALLER,
   'services/restaurantPrepTimeService.js': SCOPED_CALLER,
   'services/restaurantStoreMenuService.js': SCOPED_CALLER,
