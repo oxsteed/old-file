@@ -10,16 +10,16 @@
   ],
   "summary": {
    "tables": 1795,
-   "columns": 21578,
+   "columns": 21579,
    "jsonbColumns": 554,
    "byClass": {
-    "O1": 15527,
+    "O1": 15528,
     "S1": 342,
     "S3": 4512,
     "S2": 1197
    },
    "byProtection": {
-    "plaintext-justified": 15527,
+    "plaintext-justified": 15528,
     "encrypted": 150,
     "plaintext-debt": 5613,
     "hashed": 280,
@@ -20059,6 +20059,11 @@
     "S3",
     "plaintext-debt",
     "phase2-personal: default-deny classification; encrypt or justify in overrides"
+   ],
+   "currency_code": [
+    "O1",
+    "plaintext-justified",
+    "Currency/locale/country code needed for formatting and jurisdiction rules."
    ],
    "decline_reason": [
     "S3",

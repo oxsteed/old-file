@@ -1,3 +1,4 @@
+import { isImeComposing } from '../../utils/keyboardInput.js';
 import InboxNavigation from './InboxNavigation';
 import NewMessagePicker from './NewMessagePicker.jsx';
 import { MessageCallProvider } from './MessageCalls';
@@ -147,13 +148,12 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   const convFetchSeqRef = useRef(0);
   const archivedFetchSeqRef = useRef(0);
   const fetchArchivedRef = useRef(null);
+  const [businessCanReply, setBusinessCanReply] = useState(false);
+  const canManageThreads = !businessId || businessCanReply;
   const [convHasMore, setConvHasMore] = useState(false);
   const [convLoadingMore, setConvLoadingMore] = useState(false);
-  // Mobile refactor v2: pane, conversation, search, and filter live in
-  // the URL. The conversation is the route; search/filter/scope are
-  // query params, so Back returns to the list with state kept and a
-  // shared link lands on the same filtered list. Embedded workspaces
-  // (Business Hub, media) keep local state and never touch the URL.
+  // Only non-sensitive filters belong in shareable URLs. Keep names
+  // and search text in this account's workspace while switching threads.
   const [searchParams, setSearchParams] = useSearchParams();
   const showArchived = embedded ? embeddedArchived : searchParams.get('archive') === '1';
   const [query, setQueryState] = useState(() => (embedded ? '' : searchParams.get('q') || ''));
@@ -236,7 +236,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   // the panel so a remembered collapsed rail never reads as blank.
   useEffect(() => {
     if (!detailsOpen) return undefined;
-    const onKey = (event) => { if (event.key === 'Escape') setDetailsOpen(false); };
+    const onKey = (event) => { if (!isImeComposing(event) && event.key === 'Escape') setDetailsOpen(false); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [detailsOpen]);
@@ -272,7 +272,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
       return next;
     }, { replace: true });
   };
-  const setQuery = (value) => { setQueryState(value); writeListParams({ q: value }); };
+  const setQuery = setQueryState;
   const setFilter = (value) => { setFilterState(value); writeListParams({ filter: value }); };
   const setSideFilter = (value) => { setSideFilterState(value); writeListParams({ side: value }); };
   const setShowArchived = (value) => {
@@ -307,7 +307,6 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   const listSearchString = (archive = showArchived) => {
     if (embedded) return '';
     const params = new URLSearchParams();
-    if (query) params.set('q', query);
     if (filter !== 'all') params.set('filter', filter);
     if (sideFilter !== 'all') params.set('side', sideFilter);
     if (archive) params.set('archive', '1');
@@ -315,16 +314,16 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
     return text ? `?${text}` : '';
   };
 
-  // D-2465: the URL is the list-state truth, so Back/forward and shared
-  // links re-drive query/filter/side instead of leaving the state the
-  // page first mounted with. Local writes use replace, so this only
-  // fires on real navigation.
+  // Back/forward re-drives filters and side without serializing the search.
   useEffect(() => {
     if (embedded) return;
-    const nextQuery = searchParams.get('q') || '';
+    if (searchParams.has('q')) {
+      // Consume legacy deep links once and scrub the address bar.
+      setQueryState(searchParams.get('q') || '');
+      writeListParams({ q: null });
+    }
     const nextFilter = searchParams.get('filter') || 'all';
     const nextSide = searchParams.get('side') || 'all';
-    setQueryState((value) => (value === nextQuery ? value : nextQuery));
     setFilterState((value) => {
       const valid = ['all', 'unread', 'needs-reply', 'bookings', 'active-jobs', 'guests', 'pinned', 'starred', 'muted'].includes(nextFilter) ? nextFilter : 'all';
       return value === valid ? value : valid;
@@ -446,11 +445,15 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
         setLoading(true);
       }
       if (businessId) {
+        const offset = append ? page.offset : 0;
         const settled = await settleSections({
-          conversations: getBusinessConversations(businessId, { limit: 100, offset: 0 }),
-          guestInquiries: api.get('/messages/guest-inquiries', { params: { business_id: businessId } }),
+          conversations: getBusinessConversations(businessId, { limit: 100, offset }),
+          guestInquiries: append ? Promise.resolve({ data: [] }) : api.get('/messages/guest-inquiries', { params: { business_id: businessId } }),
         });
         if (!isCurrentFetch()) return;
+        if (append && settled.errors.conversations) throw settled.errors.conversations;
+        const payload = settled.values.conversations;
+        setBusinessCanReply(payload?.permissions?.canReply === true);
         if (settled.allFailed) throw settled.errors.conversations;
         if (settled.hasFailure) {
           setLoadError(isRateLimited(settled.errors.guestInquiries || settled.errors.conversations)
@@ -460,7 +463,14 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
           .map((conversation) => normalizeBusinessConversation(conversation, { team: t('messages.teamConversation'), business: t('messages.businessConversation') }));
         const guestInquiries = Array.isArray(settled.values.guestInquiries?.data)
           ? settled.values.guestInquiries.data : [];
-        setConversations(sortConversationsByActivity([...guestInquiries, ...businessConversations]));
+        setConversations(previous => {
+          const initial = append ? previous : guestInquiries;
+          const seen = new Set(initial.map(item => String(item.id)));
+          return sortConversationsByActivity([...initial, ...businessConversations.filter(item => !seen.has(String(item.id)))]);
+        });
+        page.offset = offset + businessConversations.length;
+        page.hasMore = businessConversations.length > 0 && page.offset < Number(payload?.total);
+        setConvHasMore(page.hasMore);
         return;
       }
       const baseParams = businessFilter !== 'all' ? { business_id: businessFilter } : undefined;
@@ -501,7 +511,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
       setConvHasMore(pageHasMore);
     } catch (err) {
       if (!isCurrentFetch()) return;
-      console.error('Failed to load conversations:', err);
+      console.error('Failed to load conversations:', err?.response?.status);
       setLoadError(isRateLimited(err) ? t('messages.rateLimitedWait') : t('messages.loadFailed'));
     } finally {
       if (isCurrentFetch()) {
@@ -529,6 +539,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
           offset: nextOffset,
         });
         if (!isCurrentFetch()) return;
+        setBusinessCanReply(data?.permissions?.canReply === true);
         const incoming = (data?.conversations || []).map((conversation) => normalizeBusinessConversation(conversation, { team: t('messages.teamConversation'), business: t('messages.businessConversation') }));
         setArchivedConversations((previous) => {
           if (!append) return incoming;
@@ -596,17 +607,18 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   // the top immediately instead of waiting for the socket echo.
   useEffect(() => {
     const handleSent = (event) => {
+      if (String(event?.detail?.workspaceBusinessId || '') !== String(businessId || '')) return;
       const id = String(event?.detail?.conversationId || '');
       if (!id) return;
       const updated = applySentConversationUpdate(conversationsRef.current, id, {
         lastMessage: event?.detail?.message?.content,
         lastMessageAt: event?.detail?.message?.created_at,
       });
-      if (updated) setConversations(updated);
+      if (updated) { conversationsRef.current = updated; setConversations(updated); }
     };
     window.addEventListener('oxs:conversation-sent', handleSent);
     return () => window.removeEventListener('oxs:conversation-sent', handleSent);
-  }, []);
+  }, [businessId]);
 
   // Targeted list update for an inbound socket message: refresh the
   // conversation's snippet/timestamp and re-sort. Falls back to a full
@@ -614,18 +626,28 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   // Slice A (item 6, D-1458): an inbound message for a conversation that is
   // not open bumps that row's unread_count by one so the badge shows the
   // real number; muted rows stay silent.
+  // The personal room, conversation room and profile channel can all
+  // deliver the same durable row. Deduplicate before badges AND sound.
+  const recentDeliveries = useRef(new Set());
   const applyInboundMessage = useCallback(({ conversationId: id, message }) => {
     if (!id) {
       void fetchConversations();
       return;
     }
     const targetId = String(id);
+    if (message?.id != null) {
+      const key = JSON.stringify([userId, businessId, targetId, String(message.id)]);
+      const recent = recentDeliveries.current;
+      if (recent.has(key)) return;
+      recent.add(key);
+      if (recent.size > 512) recent.delete(recent.values().next().value);
+    }
     const target = conversationsRef.current.find((conv) => String(conv.id) === targetId);
     const senderId = message?.sender_id ?? message?.senderId;
     const isOwn = senderId != null
       ? String(senderId) === String(userId)
       : message?.sender_type === 'helper';
-    const isOpen = targetId === String(selectedId);
+    const isOpen = targetId === String(selectedId) && document.visibilityState === 'visible';
     const muted = Boolean(target?.is_muted);
     const inboundUnread = !isOwn && !isOpen && !muted;
     const updated = applyIncomingConversationUpdate(conversationsRef.current, targetId, {
@@ -636,6 +658,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
       unreadDelta: inboundUnread ? 1 : 0,
     });
     if (updated) {
+      conversationsRef.current = updated;
       setConversations(updated);
     } else {
       void fetchConversations();
@@ -663,24 +686,31 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
         }];
         return next.slice(-3);
       });
-    } else if (!isOwn) {
+    } else if (!isOwn && !muted) {
       playMessageAlertSound();
     }
-  }, [fetchConversations, selectedId, userId]);
+  }, [fetchConversations, selectedId, userId, businessId]);
 
   useEffect(() => {
     if (!socket) return undefined;
     const handleMessageNew = (payload) => {
+      if (businessId) return;
       applyInboundMessage(payload || {});
     };
     const handleProfileChat = (payload) => {
-      if (payload?.guestInquiry && payload?.guestInquiryId != null) {
-        applyInboundMessage({ conversationId: `guest-${payload.guestInquiryId}`, message: payload?.message });
+      if (businessId) {
+        if (payload?.guestInquiry) void fetchConversations();
+        return;
+      }
+      const guestId = payload?.guestInquiryId ?? payload?.guestSessionId;
+      if (payload?.guestInquiry && guestId != null) {
+        applyInboundMessage({ conversationId: `guest-${guestId}`, message: payload?.message });
         return;
       }
       if (payload?.conversationId) applyInboundMessage(payload);
     };
     const handleMessagesRead = (payload) => {
+      if (businessId) return;
       if (String(payload?.readBy) !== String(userId)) return;
       const id = String(payload?.conversationId || '');
       if (!id) return;
@@ -695,10 +725,14 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
         previous.map((conv) => (String(conv.id) === id ? { ...conv, unread_count: 0 } : conv))
       );
     };
+    let businessRefresh;
     const handleBusinessConversation = (payload) => {
       if (!businessId || String(payload?.business_id) !== String(businessId)) return;
-      fetchConversations();
-      if (showArchived) fetchArchived();
+      clearTimeout(businessRefresh);
+      businessRefresh = setTimeout(() => {
+        void fetchConversations();
+        if (showArchived) void fetchArchived();
+      }, 100);
     };
     const handleArchiveUpdated = (payload) => {
       const changedId = payload?.conversationId;
@@ -714,6 +748,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
       if (showArchived) fetchArchived();
     };
     const handleListFlag = (payload) => {
+      if (businessId) return;
       const field = { pinned: 'is_pinned', muted: 'is_muted', starred: 'is_starred' }[payload?.flag];
       if (!field || !payload?.conversationId) return;
       const apply = (previous) => previous.map((item) => (
@@ -727,13 +762,16 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
     socket.on('profile_chat:new_message', handleProfileChat);
     socket.on('messages:read', handleMessagesRead);
     if (businessId) socket.on('business_inbox:conversation', handleBusinessConversation);
+    if (businessId) socket.on('business_inbox:message', handleBusinessConversation);
     if (!businessId) socket.on('conversation:archive_updated', handleArchiveUpdated);
     return () => {
+      clearTimeout(businessRefresh);
       socket.off('conversation:list_flag_updated', handleListFlag);
       socket.off('message:new', handleMessageNew);
       socket.off('profile_chat:new_message', handleProfileChat);
       socket.off('messages:read', handleMessagesRead);
       if (businessId) socket.off('business_inbox:conversation', handleBusinessConversation);
+      if (businessId) socket.off('business_inbox:message', handleBusinessConversation);
       if (!businessId) socket.off('conversation:archive_updated', handleArchiveUpdated);
     };
   }, [businessId, fetchArchived, fetchConversations, showArchived, socket, userId, applyInboundMessage]);
@@ -854,6 +892,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
 
   // Slice H (item 79): mark every direct conversation read.
   const handleMarkAllRead = async () => {
+    if (businessId) return;
     try {
       await api.post('/messages/notify/read-all');
       setNewInbound(new Set());
@@ -1296,7 +1335,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                   )}
                 </button>}
                 <span className="msg-list-title-spacer" />
-                {unreadCount > 0 && (
+                {!businessId && unreadCount > 0 && (
                   <button
                     type="button"
                     className="msg-list-mark-read-btn"
@@ -1451,12 +1490,12 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                     </button>
                   </div>
                   <div className="msg-list-sections">
-                    <section>
+                    {!businessId && <section>
                       <button type="button" className="msg-list-section-btn" aria-expanded={openSection === 'advanced'} onClick={() => toggleSection('advanced')} data-track="ui.ff5a46a66a.20">
                         <span>{t('msgShell.moreFilters')}</span>
                         <ChevronDown size={15} aria-hidden className={openSection === 'advanced' ? 'is-open' : ''} />
                       </button>
-                    </section>
+                    </section>}
                     <section>
                       <button type="button" className="msg-list-section-btn" aria-expanded={openSection === 'archived'} aria-pressed={showArchived} onClick={() => { if (showArchived && openSection === 'archived') toggleArchived(); toggleSection('archived'); if (!showArchived) toggleArchived(); }} data-track="ui.ff5a46a66a.7">
                         <span><Archive size={15} aria-hidden /> {t('messages.viewArchived')}</span>
@@ -1492,9 +1531,9 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                               <FileText size={14} aria-hidden /> {t('messages.quoteHistory.button')}
                             </button>
                           )}
-                          <button type="button" aria-pressed={selectMode} onClick={() => handleSelectModeChange(!selectMode)} data-track="ui.ff5a46a66a.21">
+                          {canManageThreads && <button type="button" aria-pressed={selectMode} onClick={() => handleSelectModeChange(!selectMode)} data-track="ui.ff5a46a66a.21">
                             {selectMode ? t('msgList.selectDone') : t('msgShell.selectBulk')}
-                          </button>
+                          </button>}
                           <button type="button" aria-pressed={compactListMode} onClick={() => setCompactListMode((value) => !value)} data-track="ui.ff5a46a66a.19">
                             {compactListMode ? t('msgMobile.comfortableList') : t('msgMobile.compactList')}
                           </button>
@@ -1560,7 +1599,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                     getDraftPreview={(conv) => loadConversationDraftPreview({
                       userId, conversationId: conv.id, businessId,
                     })}                    className={compactListMode ? 'msg-compact' : ''}
-                    onRestore={(conversation) => restoreArchived(conversation.id)}
+                    onRestore={canManageThreads ? (conversation) => restoreArchived(conversation.id) : null}
                     restorePendingId={archiveActionId}
                     restoreLabel={t('messages.restore')}
                     ariaLabel={t('messages.viewArchived')}
@@ -1655,13 +1694,13 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                   onToggleMute={businessId ? null : toggleMute}
                   onToggleStar={businessId ? null : toggleStar}
                   onMarkRead={businessId ? null : markReadRow}
-                  onArchive={archiveRow}
-                  selectMode={selectMode}
-                  onSelectModeChange={handleSelectModeChange}
+                  onArchive={canManageThreads ? archiveRow : null}
+                  selectMode={canManageThreads && selectMode}
+                  onSelectModeChange={canManageThreads ? handleSelectModeChange : null}
                   selectedIds={selectedIds}
                   onToggleSelect={toggleSelect}
                   onBulkMarkRead={businessId ? null : bulkMarkRead}
-                  onBulkArchive={bulkArchive}
+                  onBulkArchive={canManageThreads ? bulkArchive : null}
                   onBulkMute={businessId ? null : bulkMute}
                   presence={presence}
                 />                </MobilePullToRefresh>
@@ -1685,7 +1724,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
           <div className="messages-thread-pane" onKeyDown={keyboardNav.handleThreadKeyDown}>
             {inquiryId || selectedGuestId ? (
               <GuestInquiryPanel
-                key={`guest-${selectedGuestId}`}
+                key={JSON.stringify([userId, businessId, 'guest', selectedGuestId])}
                 inquiryId={selectedGuestId}
                 embedded
                 onBack={closeThread}
@@ -1699,13 +1738,13 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                 sharedMoney={businessId ? null : inboxMoney}
                 inbox={!embedded}
                 jobActionRef={jobActionRef}
-                key={`thread-${conversationId}`}
+                key={JSON.stringify([userId, businessId, conversationId])}
                 conversationId={conversationId}
                 role={threadRole}
-                providerMode={helperRoute}
+                providerMode={Boolean(businessId || (selectedConversation && threadRole === 'helper'))}
                 onBack={closeThread}
-                onArchive={() => archiveConversation(conversationId)}
-                onRestore={() => restoreArchived(conversationId)}
+                onArchive={canManageThreads ? () => archiveConversation(conversationId) : null}
+                onRestore={canManageThreads ? () => restoreArchived(conversationId) : null}
                 businessId={businessId}
                 displayPrefs={displayPrefs}
                 onDisplayPrefsChange={saveDisplayPrefs}
@@ -1759,13 +1798,13 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
               </button>
             <MessageContextPanel
               sharedMoney={businessId ? null : inboxMoney}
-              key={`details-${conversationId}`}
+              key={JSON.stringify([userId, businessId, 'details', conversationId])}
               conversationId={conversationId}
               role={threadRole}
               collapsed={contextPanelCollapsed}
               exceptionCount={contextPanelCollapsed ? detailsExceptionCount(selectedConversation, { userId, newInbound }) : 0}
               onToggleCollapsed={() => setContextPanelCollapsed((value) => !value)}
-              providerMode={helperRoute}
+              providerMode={Boolean(businessId || (selectedConversation && threadRole === 'helper'))}
               isBusinessConversation={Boolean(businessId)}
               isArchived={isSelectedArchived}
               showInboxSummary={!embedded && !businessId}
@@ -1807,7 +1846,9 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
         <div className="messages-embedded-workspace">{workspaceContent}</div>
       ) : (
         <PageShell>
-          <MessageCallProvider socket={socket} connected={connected} enabled={!businessId}>
+          <MessageCallProvider socket={socket} connected={connected} enabled={Boolean(userId && !businessId)} onReturn={(id) => {
+            if (id !== conversationId) navigate(`${basePath}/${id}${listSearchString()}`);
+          }}>
             {workspaceContent}
           </MessageCallProvider>
         </PageShell>

@@ -85,8 +85,8 @@ export function resolveMessageShortcut(event, { threadOpen = false } = {}) {
   return null;
 }
 
-// Build the query params for GET /messages/search and
-// GET /messages/search/conversations, omitting empty values so the server
+// Build request bodies for POST /messages/search and
+// POST /messages/search/conversations, omitting empty values so the server
 // sees a clean filter set.
 export function buildGlobalSearchParams({
   q = '',

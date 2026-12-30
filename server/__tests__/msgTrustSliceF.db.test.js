@@ -48,7 +48,14 @@ dbDescribe('msgTrust slice F end to end', () => {
   let conv2Id;
 
   const tokenFor = (user) => require('../middleware/auth').generateTokens(user).accessToken;
-  const auth = (call, user) => call.set('Authorization', `Bearer ${tokenFor(user)}`);
+  // strictLimiter uses a 10/hour per-IP bucket. Each synthetic test case
+  // gets its own documentation-range IP through this test-only proxy,
+  // preserving the real rate limiter while avoiding cross-test exhaustion.
+  let fixtureIp;
+  let fixtureIndex = 0;
+  beforeEach(() => { fixtureIp = `198.51.100.${++fixtureIndex}`; });
+  const auth = (call, user) => call.set('Authorization', `Bearer ${tokenFor(user)}`)
+    .set('X-Forwarded-For', fixtureIp);
 
   async function makeUser(firstName, role, didit) {
     const id = crypto.randomUUID();
@@ -64,6 +71,7 @@ dbDescribe('msgTrust slice F end to end', () => {
   beforeAll(async () => {
     pool = require('../db');
     app = express();
+    app.set('trust proxy', 1); // only this synthetic mounted test app
     app.use(express.json());
     // msgTrust mounts first: the messages router applies authenticate to
     // every /api/messages/* request, which would 401 the public signed
@@ -291,6 +299,143 @@ dbDescribe('msgTrust slice F end to end', () => {
       customer,
     ).send({ content: 'Job is done, block should have lifted' });
     expect(sent.status).toBe(201);
+  });
+
+  async function setBlock(thread, actor, duration) {
+    const result = await auth(request(app).post(`/api/messages/conversations/${thread}/block`), actor)
+      .send({ reason: 'harassment', duration });
+    expect(result.status).toBe(201);
+  }
+
+  async function expireBlock(thread, actor) {
+    await pool.query(`UPDATE msg_conversation_blocks SET expires_at = NOW() - INTERVAL '1 day'
+      WHERE conversation_id = $1 AND blocker_id = $2 AND ended_at IS NULL
+        AND duration = 'days_7'`, [thread, actor.id]);
+  }
+
+  async function clearBlock(actor, other) {
+    const result = await auth(request(app).delete(`/api/messages/users/${other.id}/block`), actor);
+    expect(result.status).toBe(200);
+  }
+
+  test('an expired block cannot release the opposite active block or misreport trust status', async () => {
+    try {
+      await setBlock(convId, helper, 'permanent');
+      await setBlock(convId, customer, 'days_7');
+      await expireBlock(convId, customer);
+      const trust = await auth(request(app).get(`/api/messages/conversations/${convId}/trust`), customer);
+      expect(trust.status).toBe(200);
+      expect(trust.body.block).toMatchObject({ blocked: true, blockedByMe: false, duration: 'permanent' });
+      for (const actor of [customer, helper]) {
+        const denied = await auth(request(app).post(`/api/messages/conversations/${convId}`), actor)
+          .send({ content: 'Expired block must not allow send' });
+        expect(denied.status).toBe(403);
+        expect(denied.body.code).toBe('blocked_by_user');
+      }
+      const { rows } = await pool.query('SELECT 1 FROM user_blocks WHERE blocker_id = $1 AND blocked_id = $2', [helper.id, customer.id]);
+      expect(rows).toHaveLength(1);
+    } finally {
+      await clearBlock(customer, helper);
+      await clearBlock(helper, customer);
+    }
+  });
+
+  test('an expired record cannot remove a global pair with an active block in another thread', async () => {
+    try {
+      await setBlock(conv2Id, customer, 'permanent');
+      await setBlock(convId, customer, 'days_7');
+      await expireBlock(convId, customer);
+      const denied = await auth(request(app).post(`/api/messages/conversations/${convId}`), customer)
+        .send({ content: 'Other thread still blocks this pair' });
+      expect(denied.status).toBe(403);
+      expect(denied.body.code).toBe('blocked_by_user');
+      const { rows } = await pool.query('SELECT 1 FROM user_blocks WHERE blocker_id = $1 AND blocked_id = $2', [customer.id, helper.id]);
+      expect(rows).toHaveLength(1);
+    } finally {
+      await clearBlock(customer, helper);
+    }
+    const sent = await auth(request(app).post(`/api/messages/conversations/${convId}`), customer)
+      .send({ content: 'Explicit unblock restored messaging' });
+    expect(sent.status).toBe(201);
+  });
+
+  test('an explicit permanent re-block is not silently released by an older timer', async () => {
+    try {
+      await setBlock(convId, customer, 'days_7');
+      await expireBlock(convId, customer);
+      const reblocked = await auth(request(app).post(`/api/messages/users/${helper.id}/block`), customer);
+      expect(reblocked.status).toBe(200);
+      const trust = await auth(request(app).get(`/api/messages/conversations/${convId}/trust`), customer);
+      expect(trust.body.block).toMatchObject({ blocked: true, blockedByMe: true, duration: 'permanent' });
+      const denied = await auth(request(app).post(`/api/messages/conversations/${convId}`), customer)
+        .send({ content: 'Later permanent block must remain' });
+      expect(denied.status).toBe(403);
+      expect(denied.body.code).toBe('blocked_by_user');
+      const { rows } = await pool.query('SELECT 1 FROM user_blocks WHERE blocker_id = $1 AND blocked_id = $2', [customer.id, helper.id]);
+      expect(rows).toHaveLength(1);
+    } finally {
+      await clearBlock(customer, helper);
+    }
+  });
+
+  test('an active business representative legacy block is not masked by an expired customer timer', async () => {
+    const representative = await makeUser('MsgfRepresentative', 'helper', true);
+    let businessId;
+    try {
+      const { rows: [business] } = await pool.query(
+        `INSERT INTO businesses (user_id, business_name, is_primary, is_active)
+         VALUES ($1, 'Synthetic message block business', FALSE, TRUE) RETURNING id`, [helper.id]);
+      businessId = business.id;
+      await pool.query(`INSERT INTO business_members
+        (business_id, owner_id, member_id, invite_email, role, status, accepted_at)
+        VALUES ($1, $2, $3, $4, 'employee', 'active', NOW())`,
+      [businessId, helper.id, representative.id, representative.email]);
+      await pool.query('UPDATE conversations SET business_id = $1 WHERE id = $2', [businessId, convId]);
+      await setBlock(convId, customer, 'days_7');
+      await expireBlock(convId, customer);
+      await pool.query('INSERT INTO user_blocks (blocker_id, blocked_id) VALUES ($1, $2)', [representative.id, customer.id]);
+      const denied = await auth(request(app).post(`/api/messages/conversations/${convId}`), customer)
+        .send({ content: 'Representative still blocks this thread' });
+      expect(denied.status).toBe(403);
+      expect(denied.body.code).toBe('blocked_by_user');
+      const { rows } = await pool.query('SELECT 1 FROM user_blocks WHERE blocker_id = $1 AND blocked_id = $2', [representative.id, customer.id]);
+      expect(rows).toHaveLength(1);
+    } finally {
+      // Restore the one-to-one fixture even if route cleanup regresses.
+      try {
+        await clearBlock(customer, helper);
+        await clearBlock(representative, customer);
+      } finally {
+        if (businessId) {
+          await pool.query('UPDATE conversations SET business_id = NULL WHERE id = $1', [convId]);
+          await pool.query('DELETE FROM business_members WHERE business_id = $1', [businessId]);
+          await pool.query('DELETE FROM businesses WHERE id = $1', [businessId]);
+        }
+      }
+    }
+  });
+
+  test('a permanent re-block between expiry-read and guarded delete keeps the block', async () => {
+    const { hasConversationBlock } = require('../services/conversationSendPolicy');
+    try {
+      await setBlock(convId, customer, 'days_7');
+      await expireBlock(convId, customer);
+      let reblocked = false;
+      const interleaved = { query: async (sql, params) => {
+        if (!reblocked && sql.includes('DELETE FROM user_blocks ub')) {
+          reblocked = true;
+          const result = await auth(request(app).post(`/api/messages/users/${helper.id}/block`), customer);
+          expect(result.status).toBe(200);
+        }
+        return pool.query(sql, params);
+      } };
+      await expect(hasConversationBlock(interleaved, convId, customer.id)).resolves.toBe(true);
+      expect(reblocked).toBe(true);
+      const { rows } = await pool.query('SELECT 1 FROM user_blocks WHERE blocker_id = $1 AND blocked_id = $2', [customer.id, helper.id]);
+      expect(rows).toHaveLength(1);
+    } finally {
+      await clearBlock(customer, helper);
+    }
   });
 
   test('item 56: one-to-one conversations cannot be left', async () => {

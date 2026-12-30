@@ -127,6 +127,7 @@ function createChatAuthenticator({ pool, jwtSecret, allowedOrigins } = {}) {
             WHERE id = $1
               AND guest_access_token_hash = $2
               AND guest_token_expires_at > NOW()
+              AND claimed_user_id IS NULL
               AND guest_verified_at IS NOT NULL`,
           [guestSessionId, tokenHash]
         );

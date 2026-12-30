@@ -15,9 +15,9 @@ const read = (name) => readFileSync(join(here, name), 'utf8');
 
 test('wrong-person leak: thread, guest, and details panels are keyed per conversation', () => {
   const workspace = read('MessagingWorkspace.jsx');
-  assert.match(workspace, /key=\{`guest-\$\{selectedGuestId\}`\}/);
-  assert.match(workspace, /key=\{`thread-\$\{conversationId\}`\}/);
-  assert.match(workspace, /key=\{`details-\$\{conversationId\}`\}/);
+  assert.ok(workspace.includes("key={JSON.stringify([userId, businessId, 'guest', selectedGuestId])}"));
+  assert.ok(workspace.includes('key={JSON.stringify([userId, businessId, conversationId])}'));
+  assert.ok(workspace.includes("key={JSON.stringify([userId, businessId, 'details', conversationId])}"));
 });
 
 test('wrong-person leak: composer clears and guards every per-thread state', () => {
@@ -128,7 +128,7 @@ test('live flaws D-2409..D-2412: chronological state, one home, support, attachm
   const support = readFileSync(join(here, '../SupportWidget.jsx'), 'utf8');
   const css = read('MsgShellV2.css');
 
-  assert.match(hook, /sortMessagesChronologically\(data\)/);
+  assert.ok(hook.includes('sortMessagesChronologically([...page, ...prev.filter(m => keep(m.id))])'));
   assert.match(hook, /sortMessagesChronologically\(\[\.\.\.prev, \.\.\.fresh\]\)/);
   assert.match(hook, /sortMessagesChronologically\(\[\.\.\.prev, incomingMessage\]\)/);
   assert.match(thread, /ChevronDown size=\{16\}[\s\S]*messages\.jumpToLatest/);

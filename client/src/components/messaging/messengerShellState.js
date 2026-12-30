@@ -135,6 +135,7 @@ export function applySentConversationUpdate(conversations, conversationId, updat
   next[index] = {
     ...conv,
     last_message: update.lastMessage ?? conv.last_message,
+    last_message_preview: update.lastMessage ?? conv.last_message_preview,
     last_message_at: update.lastMessageAt || new Date().toISOString(),
   };
   next.sort((a, b) => {
@@ -164,13 +165,17 @@ export function applyIncomingConversationUpdate(conversations, conversationId, u
   const conv = conversations[index];
   const next = [...conversations];
   const unreadCount = Math.max(0, (parseInt(conv.unread_count, 10) || 0) + (update.unreadDelta || 0));
-  const lastSenderId = update.lastMessageSenderId ?? conv.last_message_sender_id;
+  const earlier = Date.parse(update.lastMessageAt) < Date.parse(conv.last_message_at);
+  const lastSenderId = earlier ? conv.last_message_sender_id : update.lastMessageSenderId ?? conv.last_message_sender_id;
   const isGuestRow = Boolean(conv.is_guest_inquiry || String(conv.id || '').startsWith('guest-'));
   next[index] = {
     ...conv,
-    last_message: update.lastMessage ?? conv.last_message,
-    last_message_at: update.lastMessageAt || conv.last_message_at,
-    last_message_sender_id: lastSenderId,
+    ...(!earlier && {
+      last_message: update.lastMessage ?? conv.last_message,
+      last_message_preview: update.lastMessage ?? conv.last_message_preview,
+      last_message_at: update.lastMessageAt || conv.last_message_at,
+      last_message_sender_id: lastSenderId,
+    }),
     unread_count: unreadCount,
     // Guest rows carry no sender id; any unread guest message needs a reply.
     ...(update.viewerId != null

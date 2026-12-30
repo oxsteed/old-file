@@ -6724,6 +6724,8 @@
       "openJob": "Ver trabajo"
     },
     "quoteShare": {
+      "loadFailed": "No se pudieron cargar las cotizaciones.",
+      "invalidLine": "Ingresa una descripción, una cantidad positiva y un precio válido para cada artículo.",
       "title": "Compartir presupuesto",
       "button": "Presupuesto",
       "pickTab": "Elegir existente",
@@ -6885,6 +6887,7 @@
     "unblockFailed": "No se pudo desbloquear a este usuario.",
     "unblockConfirm": "¿Desbloquear a esta persona para que puedan enviarse mensajes de nuevo?",
     "blockConfirm": "¿Bloquear a esta persona para que no te envíe mensajes?",
+    "businessReadOnly": "Puedes leer esta conversación, pero no tienes permiso para responder.",
     "archivedReadOnly": "Esta conversación está archivada. Restáurala para seguir enviando mensajes."
   },
   "msgA11y": {
@@ -55772,6 +55775,7 @@
       "ownerOnly": "Solo el dueño puede cambiar estas políticas.",
       "thresholds": "Límites de aprobación",
       "thresholdsHelp": "Deja un campo vacío para no poner límite. Montos en dólares.",
+      "quoteCurrencyReviewRequired": "Los umbrales de cotización no tienen una moneda verificada. Mientras haya un umbral activo, toda cotización de un usuario que no sea propietario requiere aprobación independiente.",
       "quote": "Cotizaciones por encima requieren aprobación",
       "expense": "Gastos por encima requieren aprobación",
       "refund": "Reembolsos por encima: solo el dueño",
@@ -59658,6 +59662,8 @@
     "pickerHelpers": "Ayudantes",
     "pickerNoResults": "Sin resultados para esa búsqueda.",
     "inbox": {
+      "minimizeCall": "Minimizar llamada",
+      "restoreCall": "Volver a la llamada",
       "verifiedHelper": "Ayudante verificado",
       "job": "Trabajo: {{title}}",
       "status": "Estado: {{status}}",

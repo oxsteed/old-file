@@ -320,6 +320,17 @@
   color: #c0392b;
 }
 
+@media (max-width: 640px) {
+  .msg-voice-recorder {
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+  .msg-voice-waveform { gap: 1px; }
+  .msg-voice-waveform span { width: 2px; }
+  .msg-voice-error { max-width: 100%; overflow-wrap: anywhere; }
+}
+
+
 .msg-voice-note {
   display: inline-flex;
   align-items: center;

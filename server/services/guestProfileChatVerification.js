@@ -157,11 +157,37 @@ async function isLiveChatAllowed(helperId) {
 }
 
 async function sendVerificationCode(sessionId, email, name, db = pool, language = 'en') {
-  const reserved = await db.query(`UPDATE guest_profile_chat_inbound
-    SET verification_last_sent_at=NOW(), verification_send_count=verification_send_count+1
-    WHERE id=$1 AND verification_send_count<5
+  // Legacy guest-session creation calls this after its own commit. Keep
+  // reservation, replacement challenge and delivery in one transaction,
+  // just as the profile start flow does; failure preserves the prior code.
+  if (db === pool) {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const result = await sendVerificationCode(sessionId, email, name, client, language);
+      await client.query('COMMIT');
+      return result;
+    } catch (error) {
+      try { await client.query('ROLLBACK'); } catch { /* preserve original failure */ }
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+  // Keep the lifetime counter for audit while allowing returning guests
+  // to recover after a bounded rolling day. Retained challenge rows are
+  // the per-session 24-hour send budget; the row update still serializes
+  // the existing one-minute cooldown. Route/IP limits remain unchanged.
+  const reserved = await db.query(`UPDATE guest_profile_chat_inbound g
+    SET verification_last_sent_at=NOW(), verification_send_count=verification_send_count+1,
+        verification_status='pending'
+    WHERE g.id=$1 AND lower(g.guest_email)=$2 AND g.claimed_user_id IS NULL
+      AND (g.verification_status='pending'
+        OR (g.verification_status='unverified' AND g.guest_verified_at IS NULL))
+      AND (SELECT COUNT(*) FROM guest_profile_chat_verifications v
+        WHERE v.session_id=g.id AND v.created_at > NOW()-INTERVAL '24 hours')<5
       AND (verification_last_sent_at IS NULL OR verification_last_sent_at<=NOW()-INTERVAL '60 seconds')
-    RETURNING id`, [sessionId]);
+    RETURNING g.id`, [sessionId, email]);
   if (!reserved.rows.length) {
     const error = new Error('Verification resend limit reached; wait before trying again');
     error.status=429; error.code='verification_send_limited'; throw error;
@@ -209,7 +235,6 @@ async function sendVerificationCode(sessionId, email, name, db = pool, language 
   logger.info('guest profile chat OTP sent', {
     sessionId,
     email: maskEmail(email),
-    guestName: name,
   });
   return { code, accessCode };
 }
@@ -331,7 +356,9 @@ async function verifyGuestCode({ sessionId, guestEmail, code, accessCode = '' })
       `SELECT id, helper_id, business_id, guest_email, guest_verified_at,
               guest_history_access_code_hash, guest_history_access_code_expires_at
        FROM guest_profile_chat_inbound
-       WHERE id = $1 AND lower(guest_email) = $2
+       WHERE id = $1 AND lower(guest_email) = $2 AND claimed_user_id IS NULL
+         AND (verification_status = 'pending'
+           OR (verification_status = 'unverified' AND guest_verified_at IS NULL))
        FOR UPDATE`,
       [sessionId, email]
     );
@@ -430,25 +457,43 @@ async function resendGuestCode({ sessionId, guestEmail, language = 'en' }) {
     throw err;
   }
 
-  const { rows } = await pool.query(
-    `SELECT id, guest_name, guest_verified_at
-     FROM guest_profile_chat_inbound
-     WHERE id = $1 AND lower(guest_email) = $2`,
-    [sessionId, email]
-  );
-  if (!rows.length || rows[0].guest_verified_at) {
-    const err = new Error('Unable to resend verification code');
-    err.status = 400;
-    err.code = 'resend_failed';
-    throw err;
+  // A returning guest retains guest_verified_at to require the history
+  // access code; that timestamp is not proof that this new challenge has
+  // completed. Lock the matching pending session and renew both codes
+  // atomically. Never revive expired history or a claimed/completed session.
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query(
+      `SELECT id, guest_name, guest_verified_at
+       FROM guest_profile_chat_inbound
+       WHERE id = $1 AND lower(guest_email) = $2 AND claimed_user_id IS NULL
+         AND ((guest_verified_at IS NULL AND created_at > NOW() - INTERVAL '24 hours'
+               AND verification_status IN ('pending', 'unverified'))
+           OR (guest_verified_at IS NOT NULL AND verification_status = 'pending'
+               AND guest_history_access_code_expires_at > NOW()))
+       FOR UPDATE`,
+      [sessionId, email]
+    );
+    if (!rows.length) {
+      const err = new Error('Unable to resend verification code');
+      err.status = 400;
+      err.code = 'resend_failed';
+      throw err;
+    }
+    await sendVerificationCode(sessionId, email, rows[0].guest_name, client, language);
+    await client.query('COMMIT');
+    return {
+      sessionId,
+      emailMasked: maskEmail(email),
+      expiresInSeconds: CODE_TTL_MINUTES * 60,
+    };
+  } catch (error) {
+    try { await client.query('ROLLBACK'); } catch { /* preserve original failure */ }
+    throw error;
+  } finally {
+    client.release();
   }
-
-  await sendVerificationCode(sessionId, email, rows[0].guest_name, pool, language);
-  return {
-    sessionId,
-    emailMasked: maskEmail(email),
-    expiresInSeconds: CODE_TTL_MINUTES * 60,
-  };
 }
 
 /** Invalidate guest history codes as soon as the matching email becomes an account. */
@@ -475,6 +520,7 @@ async function loadVerifiedGuestSession(token, sessionId, { client = pool, lock 
             guest_verified_at, guest_token_expires_at, verification_status
      FROM guest_profile_chat_inbound
      WHERE id = $1
+       AND claimed_user_id IS NULL
        AND guest_access_token_hash = $2
        AND guest_token_expires_at > ${lock ? 'statement_timestamp()' : 'NOW()'}
        AND guest_verified_at IS NOT NULL`,

@@ -1,3 +1,4 @@
+import { isImeComposing } from '../../../utils/keyboardInput.js';
 import React, { useRef, useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronDown, Building2, User } from 'lucide-react';
@@ -51,7 +52,7 @@ const ChatDestinationDropdown: React.FC<ChatDestinationDropdownProps> = ({
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && openRef.current) {
+      if (!isImeComposing(e) && e.key === 'Escape' && openRef.current) {
         e.stopImmediatePropagation();
         setOpen(false);
       }

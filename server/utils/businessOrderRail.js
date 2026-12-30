@@ -24,6 +24,7 @@ function knownOrNull(value, known) {
 }
 
 function nonNegativeCents(value) {
+  if (value == null || String(value).trim() === '') return null;
   const cents = Number(value);
   return Number.isFinite(cents) && cents >= 0 ? Math.round(cents) : null;
 }
@@ -66,10 +67,10 @@ function resolveBusinessOrderRail(orderRows, itemRows = []) {
       currencyCode: /^[A-Za-z]{3}$/.test(String(order.currency_code || ''))
         ? String(order.currency_code).toUpperCase()
         : null,
-      queueNumber: Number.isFinite(Number(order.queue_number)) ? Number(order.queue_number) : null,
+      queueNumber: nonNegativeCents(order.queue_number),
       promisedAt: order.promised_at || null,
       // D-2370: state only, never the code.
-      pickupCodeState: fulfillmentType === 'pickup' && order.pickup_code
+      pickupCodeState: fulfillmentType === 'pickup' && (order.has_pickup_code || order.pickup_code)
         ? (order.pickup_code_verified_at ? 'verified' : 'pending')
         : null,
       items,

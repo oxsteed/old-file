@@ -249,4 +249,28 @@ dbDescribe('message search (slice G)', () => {
     const gone = await auth(request(app).get('/api/messages/saved-searches'), customer);
     expect(gone.body.savedSearches.some((s) => s.id === savedSearchId)).toBe(false);
   });
+
+  test('leaving hides message text and previews from GET and POST search for that account', async () => {
+    await pool.query('INSERT INTO msg_conversation_leaves (conversation_id, user_id) VALUES ($1, $2)',
+      [conversation.id, customer.id]);
+    try {
+      for (const path of ['/search', '/search/conversations']) {
+        const legacy = await auth(request(app).get('/api/messages' + path + '?q=zebraplugh'), customer);
+        const current = await auth(request(app).post('/api/messages' + path), customer).send({ q: 'zebraplugh' });
+        for (const result of [legacy, current]) {
+          expect(result.status).toBe(200);
+          expect(result.body.total).toBe(0);
+        }
+      }
+      const path = '/api/messages/conversations/' + conversation.id + '/search';
+      expect((await auth(request(app).post(path), customer).send({ q: 'zebraplugh' })).status).toBe(403);
+      expect((await auth(request(app).get(path + '?q=zebraplugh'), customer)).status).toBe(403);
+      const other = await auth(request(app).post(path), helper).send({ q: 'zebraplugh' });
+      expect(other.status).toBe(200);
+      expect(other.body.total).toBe(2);
+    } finally {
+      await pool.query('DELETE FROM msg_conversation_leaves WHERE conversation_id = $1 AND user_id = $2',
+        [conversation.id, customer.id]);
+    }
+  });
 });

@@ -10,6 +10,7 @@
 
 import React, { useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import PageLoadingState from '../../components/PageLoadingState';
+import { createMessageRequestId } from '../../lib/messageRequestId';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
@@ -281,6 +282,14 @@ function FoodRestaurantPageBody({ customerSnapshot = null, snapshotTab = 'menu',
   const [messageSubject, setMessageSubject] = useState('');
   const [messageBody, setMessageBody] = useState('');
   const [sendingMessage, setSendingMessage] = useState(false);
+  const pendingInquiry = useRef(null);
+  useEffect(() => {
+    setMessageOpen(false);
+    setMessageBody('');
+    setMessageSubject('');
+    setSendingMessage(false);
+    return () => { pendingInquiry.current = null; };
+  }, [user?.id, restaurantId]);
   // Media-tab dish deep link: item id the Media feed asked to jump to.
   const [highlightItemId, setHighlightItemId] = useState(null);
   // Request-credit modal (opens in place, no page navigation).
@@ -1358,43 +1367,46 @@ function FoodRestaurantPageBody({ customerSnapshot = null, snapshotTab = 'menu',
       openLoginGate();
       return;
     }
+    if (pendingInquiry.current?.busy) return;
+    pendingInquiry.current = null;
     setMessageSubject('');
     setMessageBody('');
     setMessageOpen(true);
   };
 
   const handleSendMessage = async () => {
-    if (sendingMessage) return;
+    if (sendingMessage || pendingInquiry.current?.busy || !user?.id) return;
     const body = messageBody.trim();
     if (!body) {
       toast.error(t('food.restaurant.messageRequired'));
       return;
     }
+    const payload = { subject: messageSubject.trim(), message: body };
+    const signature = JSON.stringify([user.id, restaurantId, payload]);
+    if (pendingInquiry.current?.signature !== signature) {
+      pendingInquiry.current = { signature, clientMessageId: createMessageRequestId() };
+    }
+    const attempt = pendingInquiry.current;
+    attempt.busy = true;
     setSendingMessage(true);
     try {
-      // Fresh idempotency key per composer submit: double-submits replay the
-      // same record instead of posting twice; the server still reuses the one
-      // conversation thread for this customer + restaurant.
-      const clientMessageId = typeof crypto !== 'undefined' && crypto.randomUUID
-        ? crypto.randomUUID()
-        : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
-            const r = (Math.random() * 16) | 0;
-            return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);
-          });
-      const result = await sendFoodRestaurantMessage(
-        restaurantId,
-        { subject: messageSubject.trim(), message: body },
-        { clientMessageId },
-      );
+      const result = await sendFoodRestaurantMessage(restaurantId, payload, { clientMessageId: attempt.clientMessageId });
+      if (pendingInquiry.current !== attempt) return;
+      const record = result?.message;
+      if (!record?.id || !record.chat_message_id || !result.conversationId
+          || String(record.conversation_id) !== String(result.conversationId)
+          || String(record.customer_user_id) !== String(user.id)
+          || String(record.restaurant_id) !== String(restaurantId)
+          || record.client_message_id !== attempt.clientMessageId) {
+        toast.error(t('food.restaurant.messageError'));
+        return;
+      }
       setMessageOpen(false);
       setMessageSubject('');
       setMessageBody('');
-      if (result?.conversationId) {
-        navigate(`/messages/${result.conversationId}`);
-      } else {
-        toast.success(t('food.restaurant.messageSent'));
-      }
+      navigate(`/messages/${result.conversationId}`);
     } catch (err) {
+      if (pendingInquiry.current !== attempt) return;
       const status = err?.response?.status;
       const code = err?.response?.data?.code;
       if (code === 'cannot_message_own_restaurant') {
@@ -1404,12 +1416,15 @@ function FoodRestaurantPageBody({ customerSnapshot = null, snapshotTab = 'menu',
         setMessageOpen(false);
         toast.error(t('food.restaurant.messageUnreachable'));
       } else if (status === 429) {
-        toast.error(err?.response?.data?.error || t('food.restaurant.messageRateLimited'));
+        toast.error(t('food.restaurant.messageRateLimited'));
       } else {
-        toast.error(err?.response?.data?.error?.message || t('food.restaurant.messageError'));
+        toast.error(t('food.restaurant.messageError'));
       }
     } finally {
-      setSendingMessage(false);
+      if (pendingInquiry.current === attempt) {
+        attempt.busy = false;
+        setSendingMessage(false);
+      }
     }
   };
 
@@ -3733,6 +3748,7 @@ function FoodRestaurantPageBody({ customerSnapshot = null, snapshotTab = 'menu',
               <div style={{ flex: 1, overflowY: 'auto', padding: '16px 20px' }}>
                 <p style={{ ...sectionLabel, marginBottom: 8 }}>{t('food.restaurant.messageSubjectLabel')}</p>
                 <input
+                  aria-label={t('food.restaurant.messageSubjectLabel')}
                   value={messageSubject}
                   onChange={(e) => setMessageSubject(e.target.value)}
                   maxLength={160}
@@ -3742,6 +3758,7 @@ function FoodRestaurantPageBody({ customerSnapshot = null, snapshotTab = 'menu',
                 />
                 <p style={{ ...sectionLabel, marginBottom: 8 }}>{t('food.restaurant.messageBodyLabel')}</p>
                 <textarea
+                  aria-label={t('food.restaurant.messageBodyLabel')}
                   value={messageBody}
                   onChange={(e) => setMessageBody(e.target.value)}
                   maxLength={2500}

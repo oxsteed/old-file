@@ -869,8 +869,8 @@
   color: #f87171;
 }
 
-.messages-composer-tools span:last-child {
-  margin-left: auto;
+.messages-composer-tools > .msg-composer-char-hint:last-child {
+  margin-inline-start: auto;
 }
 
 .messages-composer-row {
@@ -1270,9 +1270,31 @@ html:not(.dark) .messages-page .messages-guest-quick-actions .messages-quote-sha
     gap: 2px;
   }
 
-  .messages-composer-tools span:nth-of-type(1) {
+  /* Hide only the decorative character hint, never the first interactive
+     span (guest voice recorder or the registered composer action group). */
+  .messages-composer-tools > .msg-composer-char-hint:not(.over) {
     display: none;
   }
+
+  .messages-composer-row textarea {
+    min-width: 0;
+  }
+
+  .messages-composer-row:has(.msg-voice-recorder:is(.active, .preview, .starting), .msg-voice-error, .msg-plus-open) {
+    flex-wrap: wrap;
+  }
+
+  .messages-composer-row:has(.msg-voice-recorder:is(.active, .preview, .starting), .msg-voice-error, .msg-plus-open) > .messages-composer-tools {
+    flex: 1 1 100%;
+    min-width: 0;
+    flex-wrap: wrap;
+  }
+
+  .messages-composer-tools .msg-composer-extra-tools {
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+
 }
 
 .messages-guest-card--live {

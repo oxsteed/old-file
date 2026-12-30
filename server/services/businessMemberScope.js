@@ -145,6 +145,30 @@ function permissionSql(code) {
   )`;
 }
 
+// The workspace assigns business_conversations to individual members.
+// The personal inbox instead uses conversations.helper_id. Do not mix
+// the two grants when constructing notification and personal-room lists.
+function messageRecipientsSql(workspace = false) {
+  const table = workspace ? 'business_conversations' : 'conversations';
+  const assigned = workspace
+    ? "(c.conversation_type = 'team' OR c.assigned_to_user_id = bm.member_id)"
+    : 'c.helper_id = bm.member_id';
+  return `WITH thread AS (
+    SELECT c.*, b.user_id AS business_owner_id FROM ${table} c
+    JOIN businesses b ON b.id = c.business_id AND b.is_active = TRUE
+    WHERE c.business_id = $1 AND c.id = $2
+  )
+  SELECT business_owner_id AS member_id FROM thread
+  UNION
+  SELECT bm.member_id FROM business_members bm JOIN thread c ON c.business_id = bm.business_id
+  WHERE bm.status = 'active'
+    AND (bm.access_valid_until IS NULL OR bm.access_valid_until > NOW())
+    AND (bm.expires_at IS NULL OR bm.expires_at > NOW())
+    AND ${permissionSql('business.view')}
+    AND (${permissionSql('messages.view_all')}
+         OR (${assigned} AND ${permissionSql('messages.view_assigned')}))`;
+}
+
 function businessMessageScopeSql({ businessExpr, helperExpr, userParam, action = 'view' }) {
   if (!/^[a-z_]+\.[a-z_]+$/.test(businessExpr) || !/^[a-z_]+\.[a-z_]+$/.test(helperExpr)
     || !/^\$\d+$/.test(userParam) || !['view', 'reply'].includes(action)) {
@@ -197,7 +221,7 @@ module.exports = {
   messageScopeFor,
   resolveMessageBusinessIds,
   canAccessBusinessThread,
-  businessMessageScopeSql,
+  businessMessageScopeSql, messageRecipientsSql,
   businessHelperPartySql,
   helperPartyAllowed,
 };

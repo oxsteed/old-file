@@ -19,6 +19,7 @@ export function toStoredAttachment(meta) {
     : null;
   return {
     url,
+    ...(typeof meta.key === 'string' && meta.key ? { key: meta.key } : {}),
     type: meta.type || meta.mimeType || null,
     filename: meta.filename || meta.name || null,
     ...(altText ? { altText } : {}),

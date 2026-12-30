@@ -1,4 +1,5 @@
-import React, { useRef, useState } from 'react';
+import { isImeComposing } from '../../../utils/keyboardInput.js';
+import React, { useEffect, useRef, useState } from 'react';
 import { Send, Paperclip, Image, X, Loader2, Plus } from 'lucide-react';
 import VoiceRecorder from '../../messaging/VoiceRecorder.jsx';
 import { voiceNoteFileName } from '../../messaging/msgComposerUtils.js';
@@ -24,6 +25,9 @@ interface MessageComposerProps {
   /** Extra hint above the textarea (e.g. guest flow: contact saved) */
   hint?: React.ReactNode;
   disabled?: boolean;
+  sendLocked?: boolean;
+  /** A closed dock must never keep a hidden microphone or preview active. */
+  voiceEnabled?: boolean;
   /** conversationId needed for server-side upload; omit to disable upload */
   conversationId?: string | null;
   /** External ref to control textarea focus/scroll */
@@ -42,6 +46,8 @@ const MessageComposer: React.FC<MessageComposerProps> = ({
   roomy = false,
   hint,
   disabled: disabledProp = false,
+  sendLocked = false,
+  voiceEnabled = true,
   conversationId,
   textareaRef: externalTextareaRef,
   dealTools = [],
@@ -55,6 +61,17 @@ const MessageComposer: React.FC<MessageComposerProps> = ({
   const textareaRef = externalTextareaRef || internalTextareaRef;
   const imageInputRef = useRef<HTMLInputElement>(null);
   const isDisabled = disabledProp || DISABLED_STATUSES.includes(status);
+  const conversationIdRef = useRef(conversationId);
+  conversationIdRef.current = conversationId;
+  const uploadControllerRef = useRef<AbortController | null>(null);
+  useEffect(() => {
+    setPendingAttachment(null);
+    setUploading(false);
+    return () => {
+      uploadControllerRef.current?.abort();
+      uploadControllerRef.current = null;
+    };
+  }, [conversationId]);
 
   const autoResize = () => {
     const el = textareaRef.current;
@@ -69,6 +86,7 @@ const MessageComposer: React.FC<MessageComposerProps> = ({
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (isImeComposing(e)) return;
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       submit();
@@ -83,49 +101,58 @@ const MessageComposer: React.FC<MessageComposerProps> = ({
     }, 300);
   };
 
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const uploadFile = async (file: File, signal?: AbortSignal): Promise<boolean> => {
+    if (!conversationId || signal?.aborted || uploadControllerRef.current) return false;
+    const requestedConversationId = conversationId;
+    const controller = new AbortController();
+    const abort = () => controller.abort();
+    signal?.addEventListener('abort', abort, { once: true });
+    uploadControllerRef.current = controller;
+    setUploading(true);
+    try {
+      const { uploadMessageAttachment } = await import('../../../api/chat');
+      const meta = await uploadMessageAttachment(requestedConversationId, file, { signal: controller.signal });
+      if (conversationIdRef.current !== requestedConversationId || controller.signal.aborted) return false;
+      if (typeof meta?.url !== 'string' || !meta.url.trim() || typeof meta.mimeType !== 'string') {
+        throw new Error('upload_not_confirmed');
+      }
+      setPendingAttachment(meta);
+      return true;
+    } catch {
+      if (conversationIdRef.current === requestedConversationId && !controller.signal.aborted) {
+        toast.error(t('messages.attachUploadFailed'));
+      }
+      return false;
+    } finally {
+      signal?.removeEventListener('abort', abort);
+      if (uploadControllerRef.current === controller) {
+        uploadControllerRef.current = null;
+        setUploading(false);
+      }
+    }
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     e.target.value = '';
-
-    if (!conversationId) return;
-
-    setUploading(true);
-    try {
-      // Lazy-import to keep initial bundle small
-      const { uploadMessageAttachment } = await import('../../../api/chat');
-      const meta = await uploadMessageAttachment(conversationId, file);
-      setPendingAttachment(meta);
-    } catch {
-      toast.error(t('messages.attachUploadFailed') || 'Upload failed. Please try again.');
-    } finally {
-      setUploading(false);
-    }
+    void uploadFile(file);
   };
 
-  const handleVoiceAttach = async (blob: Blob) => {
-    if (!conversationId) return;
-    const file = new File([blob], voiceNoteFileName(), { type: 'video/webm' });
-    setUploading(true);
-    try {
-      const { uploadMessageAttachment } = await import('../../../api/chat');
-      setPendingAttachment(await uploadMessageAttachment(conversationId, file));
-    } catch {
-      toast.error(t('messages.attachUploadFailed'));
-    } finally {
-      setUploading(false);
-    }
+  const handleVoiceAttach = (blob: Blob, _duration: number, { signal, mimeType = 'video/webm', extension = 'webm' }: { signal?: AbortSignal; mimeType?: string; extension?: string } = {}) => {
+    const file = new File([blob], voiceNoteFileName(extension), { type: mimeType });
+    return uploadFile(file, signal);
   };
 
   const canAttach = Boolean(conversationId) && !isDisabled;
-  const canVoice = canAttach
+  const canVoice = canAttach && voiceEnabled
     && typeof navigator !== 'undefined'
     && Boolean(navigator.mediaDevices?.getUserMedia)
     && typeof MediaRecorder !== 'undefined';
 
   const submit = () => {
     const trimmed = text.trim();
-    if ((!trimmed && !pendingAttachment) || isDisabled || uploading) return;
+    if ((!trimmed && !pendingAttachment) || isDisabled || uploading || sendLocked) return;
     onSend(trimmed, pendingAttachment ?? undefined);
     setText('');
     setPendingAttachment(null);
@@ -244,11 +271,11 @@ const MessageComposer: React.FC<MessageComposerProps> = ({
           style={{ maxHeight: roomy ? '220px' : '120px', fontSize: '16px' }}
         />
         {canVoice && !text.trim() && (
-          <VoiceRecorder disabled={uploading} onAttach={handleVoiceAttach} onCancel={() => {}} />
+          <VoiceRecorder key={conversationId} disabled={uploading} onAttach={handleVoiceAttach} onCancel={() => {}} />
         )}
         <button
           onClick={submit}
-          disabled={(!text.trim() && !pendingAttachment) || isDisabled || uploading}
+          disabled={(!text.trim() && !pendingAttachment) || isDisabled || uploading || sendLocked}
           className="helper-chat-composer__send"
           aria-label={t('messages.sendMessage')} data-track-private
         >
