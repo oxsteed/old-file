@@ -2612,6 +2612,7 @@ const getThreadGallery = async (req, res) => {
 };
 
 module.exports = {
+  refreshGuestAttachmentUrls,
   getOrCreateJobConversation,
   getConversations,
   getGuestInquiries,

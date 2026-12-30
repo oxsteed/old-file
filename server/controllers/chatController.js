@@ -1631,7 +1631,8 @@ exports.claimGuestProfileChatSessions = async (req, res, next) => {
                     guest_id = COALESCE(guest_id, $1),
                     claimed_at = NOW(),
                     guest_history_access_code_used_at = NOW(),
-                    guest_history_access_code_expires_at = NOW()
+                    guest_history_access_code_expires_at = NOW(),
+                    guest_access_token_hash = NULL, guest_token_expires_at = NOW()
               WHERE id = $2`,
             [userId, session.id]
           );
@@ -1739,7 +1740,8 @@ exports.claimGuestProfileChatSessions = async (req, res, next) => {
                   claimed_conversation_id = $2,
                   claimed_at = NOW(),
                   guest_history_access_code_used_at = NOW(),
-                  guest_history_access_code_expires_at = NOW()
+                  guest_history_access_code_expires_at = NOW(),
+                  guest_access_token_hash = NULL, guest_token_expires_at = NOW()
             WHERE id = $3`,
           [userId, conversationId, session.id]
         );
@@ -1757,6 +1759,7 @@ exports.claimGuestProfileChatSessions = async (req, res, next) => {
     }, 'claim_guest_profile_chat_sessions');
 
     for (const item of claimed) {
+      socketService.revokeGuestSessionSockets?.(item.inquiryId);
       if (!item.conversationId) continue;
       socketService.broadcastToUser(String(userId), 'conversation:claimed', item);
       socketService.broadcastToUser(String(item.helperId), 'conversation:claimed', item);

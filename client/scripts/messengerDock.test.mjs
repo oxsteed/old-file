@@ -18,6 +18,11 @@ import {
   shouldConnectGuestProfileChatSocket,
   normalizeGuestLiveSocketMessage,
   shouldAppendGuestLiveMessage,
+  mergeGuestHistory,
+  readGuestPendingChallenge,
+  writeGuestPendingChallenge,
+  clearGuestPendingChallenge,
+  writeGuestContact,
 } from '../src/components/helperProfile/chat/messengerDockState.js';
 import {
   buildSupportEscalationHandoff,
@@ -967,4 +972,51 @@ test('StatusBadge supports iconOnly mode for dock header', async () => {
   );
   assert.ok(src.includes('iconOnly'));
   assert.ok(src.includes('sr-only'));
+});
+
+test('guest history reconciles confirmed sends, preserves local and live events, and retains repeated text', () => {
+  const ts = n => `2026-01-01T00:00:0${n}.000Z`;
+  const msg = (id, authorType, content, n, extra={}) => ({id,itemType:'message',authorType,content,timestamp:ts(n),...extra});
+  const pending = msg('optimistic', 'user', 'hello', 2, {clientMessageId:'client-one', deliveryStatus:'sending'});
+  const failed = msg('failed', 'user', 'retry me', 5, {clientMessageId:'client-two',deliveryStatus:'failed'});
+  const local = {id:'system',itemType:'event',timestamp:ts(3)};
+  const live = msg('live','helper_human','same text',4);
+  const timeline = [pending,local,live,failed];
+  const rows = [msg('older','helper_human','same text',1),msg('server-one','user','hello',2,{clientMessageId:'client-one'}),live,msg('invalid','unknown','no',6)];
+  const merged = mergeGuestHistory(timeline,rows);
+  assert.deepEqual(merged.map(row=>row.id),['older','server-one','system','live','failed']);
+  assert.equal(merged[1].deliveryStatus,'delivered');
+  assert.deepEqual(merged[4],failed);
+  assert.deepEqual(mergeGuestHistory(merged,rows),merged);
+  assert.equal(timeline[0].id,'optimistic');
+});
+
+test('pending challenge restores only scoped metadata, never codes or a foreign email', () => {
+  const map = new Map();
+  const storage = { getItem:k=>map.get(k),setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k) };
+  const contact = {name:'Synthetic',email:'synthetic@example.invalid'};
+  assert.equal(writeGuestContact('a',null,contact,storage),true);
+  writeGuestPendingChallenge('a',null,{...contact,sessionId:'one',emailMasked:'s***',resendAt:Date.now()+60000,
+    accessCodeRequired:true,historyExpired:false,expiresInSeconds:900,code:'never-store',accessCode:'never-store'},storage);
+  assert.equal(readGuestPendingChallenge('a',null,storage).sessionId,'one');
+  assert.equal(readGuestPendingChallenge('b',null,storage),null);
+  assert.equal(JSON.stringify([...map.values()]).includes('never-store'),false);
+  writeGuestContact('a',null,{...contact,email:'different@example.invalid'},storage);
+  assert.equal(readGuestPendingChallenge('a',null,storage),null);
+  clearGuestPendingChallenge('a',null,storage);
+});
+
+test('guest attachment-only live and persisted replies retain usable files, dedupe by confirmed ID not captions', () => {
+  const timestamp='2026-01-01T00:00:02Z';
+  const attachment={filename:'fixture.pdf',url:'https://fixture.invalid/one.pdf',type:'application/pdf',key:'never-render'};
+  const live=normalizeGuestLiveSocketMessage({messageId:'one',senderType:'helper',message:'',attachments:[attachment],createdAt:timestamp},'guest_chat:message');
+  assert.equal(live.content,'');
+  assert.equal(live.attachments[0].name,'fixture.pdf');
+  assert.equal(live.attachments[0].key,undefined);
+  const sameCaption=normalizeGuestLiveSocketMessage({messageId:'two',senderType:'helper',message:'',attachments:[attachment],createdAt:timestamp},'guest_chat:message');
+  assert.equal(shouldAppendGuestLiveMessage([live],sameCaption),true);
+  assert.equal(shouldAppendGuestLiveMessage([live],live),false);
+  assert.equal(normalizeGuestLiveSocketMessage({messageId:'bad',senderType:'helper',message:'',attachments:[{url:'javascript:alert(1)'}]},'guest_chat:message'),null);
+  const merged=mergeGuestHistory([live],[{...live,attachments:[{...attachment,url:'https://fixture.invalid/refreshed.pdf'}]}]);
+  assert.equal(merged[0].attachments[0].url,'https://fixture.invalid/refreshed.pdf');
 });

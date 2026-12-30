@@ -49,6 +49,7 @@ import {
   readGuestVerifiedSession,
   clearGuestVerifiedSession,
   shouldAppendGuestLiveMessage,
+  mergeGuestHistory,
 } from './messengerDockState.js';
 import { buildSupportEscalationHandoff } from './supportEscalationHandoff.js';
 import {
@@ -622,6 +623,65 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
     onExpired: handleGuestSocketExpired,
   });
 
+  // A verified guest's history is server-owned. The socket is intentionally
+  // disconnected while the dock is closed, so fetch on open and reconnect
+  // instead of assuming every message was delivered live.
+  const [guestHistoryLoading, setGuestHistoryLoading] = useState(false);
+  const [guestHistoryFailed, setGuestHistoryFailed] = useState(false);
+  const [guestHistoryRetry, setGuestHistoryRetry] = useState(0);
+  const guestToken = verifiedGuestSession?.guestToken || '';
+  const guestSessionId = verifiedGuestSession?.sessionId || '';
+  const guestHistoryScope = JSON.stringify([helperId, businessId, guestSessionId, guestToken]);
+  const guestHistoryScopeRef = useRef(guestHistoryScope);
+  guestHistoryScopeRef.current = guestHistoryScope;
+  const latestTimelineRef = useRef(session.timeline);
+  latestTimelineRef.current = session.timeline;
+  const guestHistoryEnabled = Boolean(isGuest && dockOpen && guestToken && guestSessionId && isProviderChatDestination(session.destination));
+  const guestHistoryConnected = guestConnectionState === 'connected';
+
+  useEffect(() => {
+    if (!guestHistoryEnabled) {
+      setGuestHistoryLoading(false);
+      setGuestHistoryFailed(false);
+      return undefined;
+    }
+    const requestedScope = guestHistoryScope;
+    const controller = new AbortController();
+    const isCurrent = () => !controller.signal.aborted && guestHistoryScopeRef.current === requestedScope;
+    setGuestHistoryLoading(true);
+    setGuestHistoryFailed(false);
+    void api.get('/chat/sessions/guest/messages', {
+      headers: { 'X-Guest-Profile-Token': guestToken, 'X-Guest-Session-Id': guestSessionId },
+      signal: controller.signal,
+    }).then(({ data }) => {
+      if (!isCurrent()) return;
+      if (!Array.isArray(data)) throw new Error('guest_history_unconfirmed');
+      // When reading older messages, report newly recovered provider rows
+      // as unread; never drop a more recent socket arrival or pending send.
+      const previous = latestTimelineRef.current;
+      const merged = mergeGuestHistory(previous, data) as TimelineItem[];
+      if (!stickToBottomRef.current && previous.length) {
+        for (const item of merged) {
+          if (item.itemType === 'message' && item.authorType !== 'user'
+            && !previous.some(old => String(old.id) === String(item.id))) markIncomingMessageUnread(item.id);
+        }
+      }
+      setSession(prev => ({ ...prev, timeline: mergeGuestHistory(prev.timeline, data) as TimelineItem[] }));
+    }).catch(err => {
+      if (!isCurrent()) return;
+      if (err?.response?.status === 401) {
+        const current = readGuestVerifiedSession(helperId, businessId);
+        if (current?.guestToken === guestToken && current.sessionId === guestSessionId) handleGuestSocketExpired();
+        return;
+      }
+      setGuestHistoryFailed(true);
+    }).finally(() => {
+      if (isCurrent()) setGuestHistoryLoading(false);
+    });
+    return () => controller.abort();
+  }, [guestHistoryEnabled, guestHistoryConnected, guestHistoryScope, guestToken, guestSessionId,
+    helperId, businessId, guestHistoryRetry, handleGuestSocketExpired, markIncomingMessageUnread]);
+
   // Item 13 (D-2263): AI surfaces exist only while the server has just
   // verified the provider healthy. Otherwise the helper destination is
   // plain message mode for the human and the OxSteed destination is gone.
@@ -928,7 +988,11 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
           }),
       }, guestHeaders ? { headers: guestHeaders } : undefined);
 
-      updateMessageDeliveryStatus(userMsg.id, 'delivered');
+      if (isGuest && verifiedGuest && data?.type === 'live' && data?.messageId
+        && String(data.guestSessionId) === String(verifiedGuest.sessionId)) {
+        setSession(prev => ({ ...prev, timeline: prev.timeline.map(item => item.itemType === 'message'
+          && item.id === userMsg.id ? { ...item, id: String(data.messageId), deliveryStatus: 'delivered' } : item) }));
+      } else updateMessageDeliveryStatus(userMsg.id, 'delivered');
 
       if (data?.aiFailed || data?.type === 'ai_error') {
         await applyAiFailureRouting({ data, userMsg, clientMessageId });
@@ -1745,6 +1809,15 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
             }}
             className="flex-1 overflow-y-auto overflow-x-hidden min-h-0"
           >
+            {guestHistoryEnabled && guestHistoryLoading && (
+              <p className="px-4 pt-2 text-center text-xs text-fg-gray-muted" role="status">{t('messages.loadingMessages')}</p>
+            )}
+            {guestHistoryEnabled && guestHistoryFailed && (
+              <div className="px-4 py-2 text-xs text-fg-rose" role="alert">
+                <span>{t('common.sectionLoadFailed')}</span>{' '}
+                <button type="button" className="underline" onClick={() => setGuestHistoryRetry(n => n + 1)} data-track-private>{t('common.retry')}</button>
+              </div>
+            )}
             {loadingOlder && (
               <p
                 className="px-4 pt-2 text-center text-xs text-fg-gray-muted"
@@ -1754,7 +1827,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
                 {t('common.loading')}
               </p>
             )}
-            {displayTimeline.length === 0 && !sending ? (
+            {displayTimeline.length === 0 && !sending && !(guestHistoryEnabled && (guestHistoryLoading || guestHistoryFailed)) ? (
               <div className={`messages-thread-empty chat-panel__empty ${isDockMode ? 'chat-panel__empty--dock' : ''} flex flex-col items-center justify-center gap-2 px-6 py-10 text-center h-full min-h-[10rem]`}>
                 <MessageCircle className="w-8 h-8 text-fg-gray" aria-hidden="true" />
                 <p className="text-sm text-fg-gray font-medium">{t('messages.noMessagesStart')}</p>
