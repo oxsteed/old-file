@@ -13,7 +13,7 @@ const allowed = (() => {
       && /^\/(credit_statement_test|pa_t\d+)$/.test(u.pathname);
   } catch { return false; }
 })();
-if (raw && !allowed) throw Error('Auth recovery race tests require a disposable loopback database');
+if ((raw || process.env.STATEMENT_REQUIRE_DB_TESTS === 'true') && !allowed) throw Error('Auth recovery race tests require a disposable loopback database');
 if (allowed) process.env.DATABASE_URL = raw;
 process.env.OTP_HMAC_SECRET = 'synthetic-recovery-race-otp-secret';
 const { issueBearerToken } = require('../security/bearerTokens');
