@@ -1,0 +1,141 @@
+name: Practice isolated acceptance
+# No workflow_run, release or deployment hooks. No production secrets,
+# environment, self-hosted runner, provider key or write token.
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [old-files-claude, backup]
+    paths:
+      - '.github/workflows/practice-isolated-acceptance.yml'
+      - 'server/practice/**'
+      - 'server/scripts/*Practice*Fixture.cjs'
+      - 'server/services/practice*'
+      - 'server/controllers/practiceController.js'
+      - 'server/migrations/*practice*'
+      - 'scripts/run-practice-acceptance-no-egress.sh'
+      - 'scripts/provision-practice-native-ci.sh'
+      - 'scripts/provision-practice-mounted-ci.sh'
+      - 'client/scripts/practiceMountedAcceptance.fixture.cjs'
+      - 'server/scripts/practiceMountedLocalDependencies.cjs'
+      - 'server/practice/cleanup.js'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: practice-native-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  practice-native:
+    name: Practice PG16 full-chain and kernel isolation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout candidate without persisted credentials
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - name: Install PostgreSQL 16 and PostGIS on the disposable runner
+        # Existing CI uses postgis/postgis:16-3.4-alpine. Native binaries
+        # support the equivalent PG16 full chain inside our isolated network
+        # namespace; apt may supply a different PostGIS patch/minor version.
+        # Do not use a Docker or host DB service through the namespace.
+        run: |
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends postgresql-16 postgresql-16-postgis-3 postgresql-contrib
+          /usr/lib/postgresql/16/bin/postgres --version
+          test -r /usr/share/postgresql/16/extension/postgis.control
+      - name: Install locked server dependencies before network isolation
+        working-directory: server
+        run: npm ci
+      - name: Refuse unisolated fixture and run full synthetic native acceptance
+        run: |
+          test "$(uname -s)" = Linux
+          test ! -e .env
+          test ! -e server/.env
+          sudo ./scripts/run-practice-acceptance-no-egress.sh --run-disposable \
+            --uid "$(id -u)" --gid "$(id -g)" -- \
+            "$PWD/scripts/provision-practice-native-ci.sh" --run-disposable-native "$PWD" "$(command -v node)"
+
+
+  practice-mounted:
+    name: Practice mounted two-world and physical purge
+    needs: practice-native
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout candidate without persisted credentials
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            server/package-lock.json
+            client/package-lock.json
+      - name: Install local native fixture binaries only
+        run: |
+          # Never start a host daemon or freshclam updater during installation.
+          # This disposable runner is not the OxSteed deployment.
+          if [ -e /usr/sbin/policy-rc.d ] || [ -L /usr/sbin/policy-rc.d ]; then
+            sudo mv /usr/sbin/policy-rc.d "$RUNNER_TEMP/practice-original-policy-rc.d"
+          fi
+          printf '#!/bin/sh\nexit 101\n' > "$RUNNER_TEMP/practice-policy-rc.d"
+          sudo install -m 755 "$RUNNER_TEMP/practice-policy-rc.d" /usr/sbin/policy-rc.d
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            postgresql-16 postgresql-16-postgis-3 postgresql-contrib redis-server clamav-daemon libnss3-tools
+          test -x /usr/lib/postgresql/16/bin/postgres
+          command -v redis-server
+          command -v clamd
+          command -v certutil
+      - name: Restore immutable packaged stable Chrome before candidate code
+        # The disposable runner does not configure the Google repository.
+        # Use only its pinned signing key and dedicated signed-by HTTPS source;
+        # no global APT trust or host AppArmor/namespace policy edits.
+        # Restrict only the three canonical root-owned Chrome directories.
+        run: bash scripts/install-practice-fixture-chrome.sh
+      - name: Install locked dependencies before namespace isolation
+        run: |
+          npm ci --prefix server
+          npm ci --prefix client
+      - name: Build real client without provider keys
+        working-directory: client
+        run: |
+          node scripts/splitLocaleCatalogs.mjs
+          npm run build:ci
+      - name: Verify distribution-profiled stable Chrome
+        # Ubuntu 24.04 already supplies an AppArmor user-namespace profile
+        # for the Google Chrome stable package's canonical executable. The
+        # Chrome-for-Testing zip path lacks that profile. Do not change host
+        # AppArmor policy or global namespace controls, use the supported
+        # package and refuse any unexpected or writable executable.
+        run: |
+          bash scripts/verify-practice-fixture-chrome.sh
+      - name: Start isolated native fixture and mounted browser test
+        env:
+          FIXTURE_CHROME_PATH: /opt/google/chrome/chrome
+        run: |
+          test "$(uname -s)" = Linux
+          test ! -e .env
+          test ! -e server/.env
+          test ! -e client/.env
+          test -x "$FIXTURE_CHROME_PATH"
+          sudo ./scripts/run-practice-acceptance-no-egress.sh --run-disposable \
+            --uid "$(id -u)" --gid "$(id -g)" -- \
+            "$PWD/scripts/provision-practice-native-ci.sh" --run-disposable-mounted \
+            "$PWD" "$(command -v node)" "$FIXTURE_CHROME_PATH"

@@ -121,7 +121,7 @@ function defaultGetStripe() {
   if (!process.env.STRIPE_SECRET_KEY) {
     throw new AppError('Stripe is not configured for restaurant top-ups', 503, 'restaurant_topup_stripe_unavailable');
   }
-  return require('stripe')(process.env.STRIPE_SECRET_KEY);
+  return require('../practice/stripeClient.js').getStripeClient();
 }
 
 function restaurantTopupRequiresStepup(amountCents) {

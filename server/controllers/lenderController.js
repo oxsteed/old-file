@@ -116,7 +116,7 @@ async function fundRaise(req, res, next) {
           if (!process.env.STRIPE_SECRET_KEY) {
             throw new AppError('Card and ACH funding are not configured.', 503, 'lender_stripe_unavailable');
           }
-          const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+          const stripe = require('../practice/stripeClient.js').getStripeClient();
           const existingPi = await stripe.paymentIntents.retrieve(commitment.stripe_payment_intent_id);
           if (existingPi.id !== commitment.stripe_payment_intent_id
             || existingPi.amount !== Number(commitment.amount_cents)

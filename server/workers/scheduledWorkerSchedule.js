@@ -7,6 +7,8 @@ const cron = require('node-cron');
 const logger = require('../utils/logger');
 const { withFencedJobLock } = require('../jobs/jobLockingService');
 const incidentStore = require('../services/incidentStore');
+const { isPracticeMode } = require('../practice/runtime');
+const { withPracticeSystemContext } = require('../practice/worldContext');
 
 /**
  * Item 30: start a schedule entry's timer. Entries whose options carry
@@ -52,6 +54,9 @@ function buildSchedule() {
 
   return [
     ...require('../growth/workerSchedule').entries(),
+    ['practiceWorldDeletionRequests',
+      options => require('../jobs/practiceWorldDeletionWorker').processPracticeWorldDeletionRequests(options),
+      5 * 60 * 1000, { limit: 20 }],
     ['cancellationStatsRefresh', () => require('../services/cancellationStatsRefresh').refresh(), 60 * 60 * 1000, {}],
     ['incidentNotificationDispatch', options => require('../jobs/incidentNotificationDispatch').dispatchPendingIncidentNotifications(options), 60 * 1000, { limit: 50 }],
     ['safetySOSEscalation', options => require('../services/safetySOSService').escalateUnacknowledgedSOS(options), 60 * 1000, { limit: 50 }],
@@ -278,7 +283,9 @@ function runScheduledWorkerOnce([name, workerFn, intervalMs, options], { log = l
   // JobLockAcquisitionError instead of reading as contention, so the
   // catch below can log and count it distinctly. The handler never runs
   // on this path: fail closed.
-  return withFencedJobLock(`scheduled-worker:${name}`, (fence) => workerFn({ ...options, fence }), lockTtlSeconds(intervalMs), { throwOnLockError: true })
+  const run = () => withFencedJobLock(`scheduled-worker:${name}`,
+    (fence) => workerFn({ ...options, fence }), lockTtlSeconds(intervalMs), { throwOnLockError: true });
+  return (isPracticeMode() ? withPracticeSystemContext(run) : run())
     .then(async (summary) => {
       const state = getFleetWorkerState(name, intervalMs);
       state.lastRunAt = new Date().toISOString();

@@ -46,6 +46,8 @@ const ImpersonatePage = lazyWithRetry(() => import('./pages/ImpersonatePage'));
 // of the PWA startup bundle; it renders null for everyone except admins
 // on a hidden page.
 const HiddenPageBanner = lazyWithRetry(() => import('./components/HiddenPageBanner'));
+// Do not download the private practice banner for ordinary deployments.
+const PracticeBanner = lazyWithRetry(() => import('./components/PracticeBanner'));
 // Page Visibility route guard (ADMIN-A8/D-1974): lazy like the banner so
 // it stays out of the PWA startup bundle; it renders NotFound for guests
 // and non-admins who reach a hidden route inside the loaded SPA.
@@ -132,6 +134,10 @@ const SavedLocations = lazyWithRetry(() => import('./pages/Settings/SavedLocatio
 const HouseholdPage = lazyWithRetry(() => import('./pages/HouseholdPage'));
 const CountrySettings = lazyWithRetry(() => import('./pages/Settings/Country'));
 const SettingsPage = lazyWithRetry(() => import('./pages/SettingsPage'));
+const PracticeAccountPage = lazyWithRetry(() => import('./pages/PracticeAccountPage'));
+const PracticeEnterPage = lazyWithRetry(() => import('./pages/PracticeEnterPage'));
+const PracticeHomePage = lazyWithRetry(() => import('./pages/PracticeHomePage'));
+const PracticeInboxPage = lazyWithRetry(() => import('./pages/PracticeInboxPage'));
 const HelperCancellationSettings = lazyWithRetry(() => import('./pages/HelperCancellationSettings'));
 const PublicProfile = lazyWithRetry(() => import('./pages/PublicProfile'));
 const BookHelperPage = lazyWithRetry(() => import('./pages/BookHelperPage'));
@@ -532,6 +538,24 @@ function RouteMeta() {
   return null;
 }
 
+// The old banner already queried this public no-store status endpoint on
+// each navigation. Cache only the confirmed deployment mode in component
+// memory; normal pages never download practice-only UI or query a world.
+function PracticeBannerGate() {
+  const { pathname } = useLocation();
+  const [mode, setMode] = useState(null);
+  useEffect(() => {
+    if (mode !== null) return undefined;
+    let live = true;
+    api.get('/practice/status').then(({ data }) => {
+      if (live && typeof data?.practiceMode === 'boolean') setMode(data);
+    }).catch(() => {}); // unknown: fail closed and retry on navigation
+    return () => { live = false; };
+  }, [pathname, mode]);
+  if (mode?.practiceMode !== true) return null;
+  return <Suspense fallback={null}><PracticeBanner returnUrl={mode.returnUrl} /></Suspense>;
+}
+
 function LaunchScopeRouteGate({ children }) {
   const location = useLocation();
   const redirect = getLaunchRedirect(location.pathname);
@@ -631,6 +655,7 @@ export default function App() {
                 <RouteMeta />
                 <PageviewBeacon />
                 <ImpersonationBanner />
+                <PracticeBannerGate />
                 <Suspense fallback={null}>
                   <HiddenPageBanner />
                 </Suspense>
@@ -647,6 +672,10 @@ export default function App() {
                   <LaunchScopeRouteGate>
                   <Suspense fallback={<RouteLoadingFallback />}>
                   <Routes>
+                    <Route path="/practice/enter" element={<Guarded><PracticeEnterPage /></Guarded>} />
+                    <Route path="/practice/home" element={<Guarded><ProtectedRoute><PracticeHomePage /></ProtectedRoute></Guarded>} />
+                    <Route path="/practice/inbox" element={<Guarded><ProtectedRoute><PracticeInboxPage /></ProtectedRoute></Guarded>} />
+                    <Route path="/settings/practice" element={<Guarded><ProtectedRoute><PracticeAccountPage /></ProtectedRoute></Guarded>} />
                     {/* ── Impersonation landing (super-admin only, new tab) ── */}
                     <Route path="/impersonate"             element={<ImpersonatePage />} />
                     {/* ── Access control center: early access / private invite ── */}
