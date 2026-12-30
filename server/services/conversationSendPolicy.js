@@ -5,90 +5,126 @@ const { AppError } = require('../utils/apiError');
 const { sanitizeMessage, detectOffPlatformContact } = require('../utils/messageSanitizer');
 const contactMasking = require('./contactMaskingService');
 
-/**
- * True when a user_blocks row exists between userId and any participant of
- * the conversation: the customer, the helper, or an active business rep.
- * Used to keep blocked users from sending, editing, deleting, or reacting
- * in a shared thread.
- *
- * Slice F (D-1505): a block recorded in msg_conversation_blocks with a
- * duration can expire. When a user_blocks row exists, the matching record
- * is checked: day-based blocks lift at expires_at, job_end blocks lift
- * when the linked job reaches completed/cancelled/closed, and an ended
- * record lifts immediately. The stale user_blocks row is cleaned up
- * best-effort. No extra query runs on the common no-block path, so existing
- * mocked call sequences are unaffected. Legacy blocks with no record stay
- * permanent, and any lookup failure fails closed (still blocked).
- */
-async function hasConversationBlock(db, conversationId, userId) {
+// A user block is directional and global; timed records explain that exact
+// pair in a thread. Never use one expired record to lift a different block.
+// Keep the metadata read separate so legacy rows and lookup failures fail closed.
+async function matchingUserBlocks(db, conversationId, userId) {
   const result = await db.query(
-    `SELECT 1
-     FROM conversations c
-     WHERE c.id = $1
-       AND EXISTS (
-         SELECT 1 FROM user_blocks ub
-         WHERE (ub.blocker_id = $2 AND ub.blocked_id IN (c.customer_id, c.helper_id))
-            OR (ub.blocked_id = $2 AND ub.blocker_id IN (c.customer_id, c.helper_id))
-            OR (ub.blocker_id = $2 AND ub.blocked_id IN (
-                  SELECT member_id FROM business_members
-                  WHERE business_id = c.business_id AND status = 'active'
-                ))
-            OR (ub.blocked_id = $2 AND ub.blocker_id IN (
-                  SELECT member_id FROM business_members
-                  WHERE business_id = c.business_id AND status = 'active'
-                ))
-       )
-     LIMIT 1`,
+    `SELECT ub.id, ub.blocker_id, ub.blocked_id, ub.created_at::text AS block_version
+     FROM user_blocks ub
+     JOIN conversations AS c ON c.id = $1
+       AND ((ub.blocker_id = $2 AND ub.blocked_id IN (c.customer_id, c.helper_id))
+         OR (ub.blocked_id = $2 AND ub.blocker_id IN (c.customer_id, c.helper_id))
+         OR (ub.blocker_id = $2 AND ub.blocked_id IN (
+               SELECT member_id FROM business_members
+               WHERE business_id = c.business_id AND status = 'active'
+             ))
+         OR (ub.blocked_id = $2 AND ub.blocker_id IN (
+               SELECT member_id FROM business_members
+               WHERE business_id = c.business_id AND status = 'active'
+             )))
+     ORDER BY (ub.blocker_id = $2) DESC, ub.id`,
     [conversationId, userId]
   );
-  if (result.rows.length === 0) return false;
-  if (await isBlockExpired(db, conversationId, userId)) return false;
-  return true;
+  return result.rows;
 }
 
-// Slice F (D-1505): true when the recorded block for this conversation has
-// run out (expiry passed, job ended, or manually ended). Also removes the
-// stale user_blocks row best-effort so the block does not linger.
-async function isBlockExpired(db, conversationId, userId) {
-  let record = null;
+function timedBlockExpired(record) {
+  if (record.duration === 'job_end') {
+    return ['completed', 'cancelled', 'closed'].includes(record.job_status);
+  }
+  return ['days_7', 'days_30'].includes(record.duration) && Boolean(record.expired_by_clock);
+}
+
+async function inspectBlock(db, conversationId, block) {
+  if (!block.id || !block.blocker_id || !block.blocked_id || !block.block_version) {
+    return { expired: false, record: null };
+  }
   try {
-    const result = await db.query(
-      `SELECT mb.duration, mb.expires_at, mb.ended_at, mb.blocker_id, mb.blocked_id,
-              j.status AS job_status
+    const { rows } = await db.query(
+      `SELECT mb.id, mb.conversation_id, mb.reason, mb.duration, mb.expires_at,
+              mb.created_at, j.status AS job_status,
+              mb.created_at >= $3::timestamptz AS current_generation,
+              COALESCE(mb.expires_at <= NOW(), FALSE) AS expired_by_clock
        FROM msg_conversation_blocks mb
        LEFT JOIN conversations c ON c.id = mb.conversation_id
        LEFT JOIN jobs j ON j.id = c.job_id
-       WHERE mb.conversation_id = $1 AND mb.ended_at IS NULL
-         AND ((mb.blocker_id = $2 AND mb.blocked_id IN (c.customer_id, c.helper_id))
-           OR (mb.blocked_id = $2 AND mb.blocker_id IN (c.customer_id, c.helper_id)))
-       ORDER BY mb.created_at DESC LIMIT 1`,
-      [conversationId, userId]
+       WHERE mb.blocker_id = $1 AND mb.blocked_id = $2 AND mb.ended_at IS NULL
+       ORDER BY mb.created_at DESC, mb.id DESC`,
+      [block.blocker_id, block.blocked_id, block.block_version]
     );
-    record = result?.rows?.[0] || null;
+    // The most recent record per thread controls that thread. An active
+    // record in another thread still prevents deleting the global pair.
+    const latestByThread = new Map();
+    for (const row of rows) {
+      const key = String(row.conversation_id);
+      if (!latestByThread.has(key)) latestByThread.set(key, row);
+    }
+    const here = latestByThread.get(String(conversationId));
+    const latest = [...latestByThread.values()];
+    // Legacy/global permanent block, or a later explicit re-block with no
+    // corresponding timed metadata: don't infer expiry from old records.
+    if (!here || !latest.some(row => row.current_generation)) {
+      return { expired: false, record: null };
+    }
+    if (latest.some(row => !timedBlockExpired(row))) {
+      return { expired: false, record: timedBlockExpired(here) ? null : here };
+    }
+    return { expired: true, records: rows.map(row => row.id) };
+  } catch {
+    return { expired: false, record: null };
+  }
+}
+
+async function clearExpiredBlock(db, block, records) {
+  try {
+    // The exact row/version is the fence against any later explicit block.
+    // Refuse cleanup if an unobserved open record appeared in the meantime.
+    const removed = await db.query(
+      `DELETE FROM user_blocks ub
+       WHERE ub.id = $1 AND ub.blocker_id = $2 AND ub.blocked_id = $3
+         AND ub.created_at = $4::timestamptz
+         AND NOT EXISTS (
+           SELECT 1 FROM msg_conversation_blocks mb
+           WHERE mb.blocker_id = ub.blocker_id AND mb.blocked_id = ub.blocked_id
+             AND mb.ended_at IS NULL AND NOT (mb.id = ANY($5::uuid[]))
+         )
+       RETURNING ub.id`,
+      [block.id, block.blocker_id, block.blocked_id, block.block_version, records]
+    );
+    if (!removed.rows.length) return false;
+    // Only the inspected records of the deleted pair are ended; a later
+    // explicit block never inherits this cleanup.
+    await db.query(
+      `UPDATE msg_conversation_blocks SET ended_at = NOW()
+       WHERE id = ANY($1::uuid[]) AND blocker_id = $2 AND blocked_id = $3 AND ended_at IS NULL`,
+      [records, block.blocker_id, block.blocked_id]
+    );
+    return true;
   } catch {
     return false;
   }
-  if (!record) return false;
-  if (record.duration === 'permanent') return false;
-  let expired = false;
-  if (record.duration === 'job_end') {
-    expired = ['completed', 'cancelled', 'closed'].includes(record.job_status);
-  } else if (record.expires_at) {
-    expired = new Date(record.expires_at) <= new Date();
+}
+
+async function getActiveConversationBlock(db, conversationId, userId, { expire = false } = {}) {
+  const blocks = await matchingUserBlocks(db, conversationId, userId);
+  for (const block of blocks) {
+    const state = await inspectBlock(db, conversationId, block);
+    if (state.expired && (!expire || await clearExpiredBlock(db, block, state.records))) continue;
+    const record = state.record;
+    return {
+      blocked: true,
+      blockedByMe: String(block.blocker_id) === String(userId),
+      reason: record?.reason || null,
+      duration: record?.duration || 'permanent',
+      expiresAt: record?.expires_at || null,
+    };
   }
-  if (!expired) return false;
-  try {
-    await db.query(
-      'DELETE FROM user_blocks WHERE blocker_id = $1 AND blocked_id = $2',
-      [record.blocker_id, record.blocked_id]
-    );
-    await db.query(
-      `UPDATE msg_conversation_blocks SET ended_at = NOW()
-       WHERE conversation_id = $1 AND blocker_id = $2 AND blocked_id = $3 AND ended_at IS NULL`,
-      [conversationId, record.blocker_id, record.blocked_id]
-    );
-  } catch { /* cleanup is best-effort; the block is already treated as expired */ }
-  return true;
+  return null;
+}
+
+async function hasConversationBlock(db, conversationId, userId) {
+  return Boolean(await getActiveConversationBlock(db, conversationId, userId, { expire: true }));
 }
 
 // Both entry points must already have authorized the exact thread and sender.
@@ -157,4 +193,4 @@ function insertConversationMessage(client, {
   ]);
 }
 
-module.exports = { hasConversationBlock, prepareConversationSend, insertConversationMessage };
+module.exports = { hasConversationBlock, getActiveConversationBlock, prepareConversationSend, insertConversationMessage };
