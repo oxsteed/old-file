@@ -777,18 +777,27 @@ test('reaction counts and own selected state stay correct for both participants'
   await a.locator('.messages-composer button[type=submit]:visible').first().click();
   await b.locator('.messages-bubble').getByText('Reaction fixture',{exact:true}).waitFor();
   const chip=p=>p.locator('.msg-reaction-chip').first();
+  // The fixture relays the socket event to the peer before resolving the
+  // initiating page's API call. Both independent renders must settle; the
+  // peer's count alone is not evidence that the initiating state is ready.
+  const waitChip=(p,pressed,count)=>p.waitForFunction(({pressed,count})=>{
+    const chip=document.querySelector('.msg-reaction-chip');
+    return chip?.getAttribute('aria-pressed')===pressed
+      && !chip.disabled
+      && chip.querySelector('span:nth-child(2)')?.textContent===String(count);
+  },{pressed,count});
   await a.locator('.msg-reactions-add:visible').first().click();
   await a.locator('.msg-reactions-picker-btn').nth(1).click();
-  await chip(a).waitFor(); await chip(b).waitFor();
+  await waitChip(a,'true',1); await waitChip(b,'false',1);
   assert.equal(await chip(a).getAttribute('aria-pressed'),'true');
   assert.equal(await chip(b).getAttribute('aria-pressed'),'false');
   await b.evaluate(()=>window.receive('message:reaction',{conversationId:'foreign',messageId:'posted',allReactions:[]}));
   assert.equal(await chip(b).count(),1);
   await chip(b).click();
-  await a.waitForFunction(()=>document.querySelector('.msg-reaction-chip')?.textContent.includes('2'));
+  await waitChip(a,'true',2); await waitChip(b,'true',2);
   assert.equal(await chip(b).getAttribute('aria-pressed'),'true');
   await chip(a).click();
-  await a.waitForFunction(()=>document.querySelector('.msg-reaction-chip')?.textContent.includes('1'));
+  await waitChip(a,'false',1); await waitChip(b,'true',1);
   assert.equal(await chip(a).getAttribute('aria-pressed'),'false');
   assert.equal(await chip(b).getAttribute('aria-pressed'),'true');
   await chip(b).click();
@@ -796,7 +805,7 @@ test('reaction counts and own selected state stay correct for both participants'
   await b.setViewportSize({width:375,height:650});
   await b.locator('.msg-reactions-add:visible').first().click();
   await b.locator('.msg-reactions-picker-btn').first().click();
-  await chip(a).waitFor(); await chip(b).waitFor();
+  await waitChip(a,'false',1); await waitChip(b,'true',1);
   assert.equal(await chip(b).getAttribute('aria-pressed'),'true');
   assert.equal(await chip(a).getAttribute('aria-pressed'),'false');
 });
