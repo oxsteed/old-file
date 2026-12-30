@@ -8,8 +8,8 @@ test('synthetic environment uses only exact local fixture endpoints and fresh in
  assert.equal(new URL(a.REDIS_URL).hostname,'fixture-redis');
  assert.equal(a.NODE_ENV,'production');assert.equal(a.OXSTEED_MANAGED_WORKER,'true');
  assert.equal(a.OXSTEED_RUNTIME_ROLE,'combined');assert.equal(a.GROWTH_TRACKING_HARD_OFF,'true');
- assert.equal(a.FILE_SCAN_REQUIRE_MALWARE,'true');assert.equal(a.SENTRY_ENABLED,'false');
- for(const k of ['JWT_SECRET','ENCRYPTION_KEY','SIGNED_URL_SECRET','CAREERS_IP_PEPPER','OXSTEED_CREDIT_LEDGER_HMAC_SECRET']){
+ assert.equal(a.FILE_SCAN_REQUIRE_MALWARE,'true');assert.equal(a.ORIGIN_LOCK_DISABLED,undefined);assert.equal(a.SENTRY_ENABLED,'false');
+ for(const k of ['JWT_SECRET','ENCRYPTION_KEY','SIGNED_URL_SECRET','CAREERS_IP_PEPPER','OXSTEED_CREDIT_LEDGER_HMAC_SECRET','ORIGIN_SHARED_SECRET']){
    assert.match(a[k],/^[a-f0-9]{64}$/);assert.notEqual(a[k],b[k]);
  }
  assert.match(a.STRIPE_SECRET_KEY,/^fixture_[a-f0-9]{64}$/);

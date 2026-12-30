@@ -15,8 +15,8 @@ function docker(args,{input,timeout=120000}={}){
 }
 function clean(args){try{docker(args)}catch{}}
 function inspect(name,format){return docker(['inspect','--format',format,name]);}
-async function retry(check,label,limit=90){
-  for(let i=0;i<limit;i++){try{if(check())return}catch{}await delay(1000);}
+async function retry(check,label,limit=90,terminal=()=>{}){
+  for(let i=0;i<limit;i++){try{if(check())return}catch{}terminal();await delay(1000);}
   throw Error(label+' did not become ready');
 }
 function fixtureEnv(pg,redis,password,redisPassword,sha){
@@ -25,6 +25,7 @@ function fixtureEnv(pg,redis,password,redisPassword,sha){
     DATABASE_URL:`postgresql://oxsteed:${password}@${pg}:5432/oxsteed_fixture`,
     REDIS_URL:`redis://:${redisPassword}@${redis}:6379`,
     JWT_SECRET:random(),ENCRYPTION_KEY:random(),SIGNED_URL_SECRET:random(),CAREERS_IP_PEPPER:random(),
+    ORIGIN_SHARED_SECRET:random(),
     OXSTEED_CREDIT_LEDGER_HMAC_SECRET:random(),STRIPE_SECRET_KEY:'fixture_'+random(),
     STRIPE_WEBHOOK_SECRET:'fixture_'+random(),SENTRY_ENABLED:'false',GROWTH_TRACKING_HARD_OFF:'true',
     GROWTH_CAMPAIGN_DELIVERY_ENABLED:'false',GROWTH_POLICY_NOTICE_DELIVERY_ENABLED:'false',
@@ -85,14 +86,40 @@ async function verify(image,sha){
     docker(['run','-d','--name',app,...base,'--env-file',envfile,image]);
     assert.equal(inspect(app,'{{len .NetworkSettings.Networks}}/{{len .HostConfig.PortBindings}}'),'1/0');
     let ready;
-    await retry(()=>{
-      const raw=docker(['exec',app,'curl','--fail','--silent','--max-time','4','http://127.0.0.1:5000/ready']);
-      ready=JSON.parse(raw);return ready.status==='ready';
-    },'Actual app with PG/Redis',120);
+    const checks=['release','productionConfiguration','database','migrations','adminControlPlane','redis','creditLedger','creditRail','realtime','workers','traffic','shutdown'];
+    function diagnoseFailedApp(){
+      const status=inspect(app,'{{.State.Status}}');
+      const exitCode=Number(inspect(app,'{{.State.ExitCode}}'));
+      let log='';
+      try{log=docker(['logs',app]);}catch{}
+      // Logs from this synthetic-only app never leave the runner. Report
+      // classifications and readiness booleans, never raw messages/env.
+      const markers={
+        originLockMissing:/ORIGIN_SHARED_SECRET is not set in production|origin_lock_not_configured/,
+        productionConfigRejected:/Unsafe production environment configuration|Production startup blocked/,
+        schemaRejected:/Runtime schema preparation refused|WEB_SCHEMA_NOT_READY/,
+        encryptionKeyRejected:/Encryption keyring configuration is invalid/,
+        dependencyReadinessRejected:/Application dependencies are not ready|Realtime coordination is not ready/,
+        runtimeStartupFailure:/startup_failure|Fatal startup failure/,
+      };
+      console.error(JSON.stringify({fixtureAppStatus:status,fixtureAppExitCode:exitCode,
+        knownFailureClasses:Object.keys(markers).filter(k=>markers[k].test(log)),
+        failedReadinessChecks:checks.filter(k=>ready?.checks?.[k]?.ok===false),rawLogsReturned:false}));
+    }
+    try{
+      await retry(()=>{
+        const raw=docker(['exec',app,'curl','--silent','--max-time','4','http://127.0.0.1:5000/ready']);
+        ready=JSON.parse(raw);return ready.status==='ready';
+      },'Actual app with PG/Redis',120,()=>{
+        if(inspect(app,'{{.State.Status}}')!=='running')throw Error('Fixture app exited before readiness');
+      });
+    }catch(error){diagnoseFailedApp();throw error;}
     assert.equal(ready.releaseMetadata.gitSha,sha);
     for(const key of ['release','productionConfiguration','database','migrations','adminControlPlane','redis','creditLedger','realtime','workers','traffic','shutdown'])
       assert.equal(ready.checks[key]?.ok,true,key);
     assert.equal(ready.checks.workers.mode,'combined-standby');
+    const unauthenticated=docker(['exec',app,'curl','--silent','--max-time','4','-o','/dev/null','-w','%{http_code}','http://127.0.0.1:5000/']);
+    assert.equal(unauthenticated,'403','Origin lock must refuse unauthenticated traffic while readiness remains exempt');
     assert.equal(ready.checks.migrations.expected,expected);
     assert.equal(ready.checks.migrations.applied,expected);
     docker(['exec',app,'sh','-c','test ! -e /run/oxsteed-worker-active && ! awk \'$2=="00000000" && $8=="00000000"{found=1} END{exit !found}\' /proc/net/route']);
@@ -111,7 +138,7 @@ async function verify(image,sha){
     docker(['stop','--time','25',app]);
     assert.equal(inspect(app,'{{.State.ExitCode}}'),'0');
     return {gitSha:sha,realAppReady:true,productionConfigurationReady:true,nativePostgreSQL:true,nativeRedis:true,
-      exactAppliedMigrationCount:ledger,managedStandby:true,advisoryWorkerLockAbsent:true,realRedisLossRefused:true,
+      exactAppliedMigrationCount:ledger,managedStandby:true,advisoryWorkerLockAbsent:true,originLockUnauthenticatedRefused:true,readinessExempt:true,realRedisLossRefused:true,
       realRedisRecovery:true,gracefulShutdown:true,networkInternal:true,publishedPorts:0,providerCredentials:false,
       applicationActivated:false,productionAuthorized:false};
   }finally{
