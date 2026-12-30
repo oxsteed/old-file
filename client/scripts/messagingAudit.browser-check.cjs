@@ -765,3 +765,38 @@ test('mobile voice recorder preserves the supported MP4 container on retryable a
   assert.equal(uploaded.mimeType, 'video/mp4');
   assert.match(uploaded.name, /\.mp4$/);
 });
+
+
+test('reaction counts and own selected state stay correct for both participants', async t => {
+  const pair={};
+  const a=await open(t,'/helper/messages/one',1160,650,false,pair);
+  const b=await open(t,'/messages/one',760,650,false,pair);
+  for(const p of [a,b]) await p.evaluate(()=>window.enableReactionFixture=true);
+  const input=a.locator('.messages-composer textarea:visible').first();
+  await input.fill('Reaction fixture');
+  await a.locator('.messages-composer button[type=submit]:visible').first().click();
+  await b.locator('.messages-bubble').getByText('Reaction fixture',{exact:true}).waitFor();
+  const chip=p=>p.locator('.msg-reaction-chip').first();
+  await a.locator('.msg-reactions-add:visible').first().click();
+  await a.locator('.msg-reactions-picker-btn').nth(1).click();
+  await chip(a).waitFor(); await chip(b).waitFor();
+  assert.equal(await chip(a).getAttribute('aria-pressed'),'true');
+  assert.equal(await chip(b).getAttribute('aria-pressed'),'false');
+  await b.evaluate(()=>window.receive('message:reaction',{conversationId:'foreign',messageId:'posted',allReactions:[]}));
+  assert.equal(await chip(b).count(),1);
+  await chip(b).click();
+  await a.waitForFunction(()=>document.querySelector('.msg-reaction-chip')?.textContent.includes('2'));
+  assert.equal(await chip(b).getAttribute('aria-pressed'),'true');
+  await chip(a).click();
+  await a.waitForFunction(()=>document.querySelector('.msg-reaction-chip')?.textContent.includes('1'));
+  assert.equal(await chip(a).getAttribute('aria-pressed'),'false');
+  assert.equal(await chip(b).getAttribute('aria-pressed'),'true');
+  await chip(b).click();
+  await chip(a).waitFor({state:'detached'}); await chip(b).waitFor({state:'detached'});
+  await b.setViewportSize({width:375,height:650});
+  await b.locator('.msg-reactions-add:visible').first().click();
+  await b.locator('.msg-reactions-picker-btn').first().click();
+  await chip(a).waitFor(); await chip(b).waitFor();
+  assert.equal(await chip(b).getAttribute('aria-pressed'),'true');
+  assert.equal(await chip(a).getAttribute('aria-pressed'),'false');
+});

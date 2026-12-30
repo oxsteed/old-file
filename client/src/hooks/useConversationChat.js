@@ -16,7 +16,7 @@ import {
 } from '../components/messaging/OutboxQueue';
 import { triggerHaptic } from '../components/messaging/mobileHaptics';
 import { isOlderPage } from '../components/messaging/msgMobileUtils';
-import { sortMessagesChronologically } from '../components/messaging/msgThreadHelpers';
+import { sortMessagesChronologically, reactionsForViewer } from '../components/messaging/msgThreadHelpers';
 
 const TYPING_EMIT_COOLDOWN = 2000;
 const TYPING_AUTO_CLEAR_MS = 5000; // clear indicator if no stop event received (e.g. disconnect)
@@ -458,6 +458,13 @@ export function useConversationChat(
     };
 
 
+    const onMessageReaction = ({ conversationId: cid, messageId, allReactions }) => {
+      if (workspaceBusinessId || String(cid) !== String(conversationId) || !Array.isArray(allReactions)) return;
+      const reactions = reactionsForViewer(allReactions, user?.id);
+      setMessages(prev => prev.map(message => String(message.id) === String(messageId)
+        ? { ...message, reactions } : message));
+    };
+
     const onBookingChatUpdated = (payload) => {
       try {
         if (typeof window !== 'undefined') {
@@ -513,6 +520,8 @@ export function useConversationChat(
     socket.on('messages:read', onMessagesRead);
     socket.on('message:deleted', onMessageDeleted);
     socket.on('message:updated', onMessageUpdated);
+    socket.on('message:reaction', onMessageReaction);
+    socket.on('message:reaction_removed', onMessageReaction);
     if (listenProfileChat) {
       socket.on('profile_chat:new_message', onProfileChatNew);
     }
@@ -538,6 +547,8 @@ export function useConversationChat(
       socket.off('messages:read', onMessagesRead);
       socket.off('message:deleted', onMessageDeleted);
       socket.off('message:updated', onMessageUpdated);
+      socket.off('message:reaction', onMessageReaction);
+      socket.off('message:reaction_removed', onMessageReaction);
       if (listenProfileChat) {
         socket.off('profile_chat:new_message', onProfileChatNew);
       }

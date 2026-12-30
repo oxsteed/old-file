@@ -230,3 +230,15 @@ export function pickPayableQuote({ quotes = [], isCustomer = false, unpaidPaymen
 export function resolveVerifiedCounterpart(trust, otherVerified) {
   return Boolean(trust?.otherVerified ?? otherVerified);
 }
+
+
+/** Socket payloads carry a shared aggregate; each viewer's pressed state is
+ * derived from their own ID, not the actor who initiated the mutation. */
+export function reactionsForViewer(rows, viewerId) {
+  return (Array.isArray(rows) ? rows : []).map(row => {
+    const users = (Array.isArray(row.users) ? row.users : []).map(user =>
+      typeof user === 'object' && user !== null ? user : { user_id: user });
+    return { ...row, users, user_reacted: users.some(user => viewerId != null
+      && String(user.user_id) === String(viewerId)) };
+  });
+}
