@@ -148,15 +148,15 @@ jobs:
           node scripts/verify-container-shutdown.cjs --image oxsteed-rehearsal:candidate > shutdown-proof.json
           docker run --rm --network none --read-only --cap-drop ALL --entrypoint node \
             oxsteed-rehearsal:candidate -e '
-            const {loadMigrationCatalog,verifyMigrationSnapshot}=require("./services/webSchemaPreflight");
+            const {verifyMigrationSnapshot}=require("./services/webSchemaPreflight");
+            const fs=require("node:fs"),crypto=require("node:crypto");
             const assert=require("node:assert/strict");
-            const catalog=loadMigrationCatalog();
-            const rows=[...catalog].map(([filename,checksum])=>({filename,checksum,status:"applied"}));
+            const rows=fs.readdirSync("./migrations").filter(filename=>filename.endsWith(".sql")).map(filename=>({filename,checksum:crypto.createHash("sha256").update(fs.readFileSync("./migrations/"+filename,"utf8")).digest("hex"),status:"applied"}));
             assert(rows.length>0);
-            const full=verifyMigrationSnapshot(rows,catalog);
+            const full=verifyMigrationSnapshot(rows);
             assert.equal(full.checksumVerified,rows.length);
             for(const bad of [[],[...rows.slice(1)], [...rows,{...rows[0]}],[{...rows[0],checksum:"bad"},...rows.slice(1)]]) {
-              assert.throws(()=>verifyMigrationSnapshot(bad,catalog), { code:"WEB_SCHEMA_NOT_READY" });
+              assert.throws(()=>verifyMigrationSnapshot(bad), { code:"WEB_SCHEMA_NOT_READY" });
             }
             console.log(JSON.stringify({exactSnapshot:full,emptyMissingDuplicateChangedRefused:true,nativeImage:true}));
           ' > schema-proof.json
