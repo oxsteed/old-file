@@ -229,6 +229,10 @@ const modePlatformApprovalRoutes = require('./routes/modePlatformApprovals');
 const app = express();
 // Per-request method context for deep access checks (decision 5).
 app.use(require('./utils/requestContext').requestContextMiddleware);
+// Direct app-container loopback only, before public-origin middleware so the
+// local operator probe never needs an origin secret. Remote requests get 404.
+app.get('/internal/release/business-invoice-manual-fence', require('./services/businessInvoiceManualReleaseFence').localStatus);
+app.get('/internal/release/station-parcel-fence', require('./services/stationParcelReleaseFence').localStatus);
 const httpServer = http.createServer(app);
 // SECURITY: number of trusted proxy hops for req.ip resolution.
 // Production path is Cloudflare -> Coolify/Traefik -> app, i.e. 2 hops, so

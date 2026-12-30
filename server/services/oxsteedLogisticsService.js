@@ -2408,14 +2408,15 @@ async function adminOverview() {
   };
 }
 
+const releaseFence = require('./stationParcelReleaseFence');
 module.exports = {
   DEFAULTS, CONFIG_BOUNDS, TRANSITIONS, RECIPIENT_FEE_KEYS,
   computeQuote, storageFeeMinor, storageAccruedMinor, driverBondOk,
   senderReweighDueMinor, presentShipment, isStationOwnerDriver,
   requiredBondMinor, isProhibitedCategory, normalizeCategory,
   LOSS_ATTRIBUTIONS, bondCustodyEvidence, bondSlashMinor, isBondReduction,
-  convertUsdMinor, sanitizeConfig, haversineKm, getConfig, setConfig,
-  listStations, quote, createShipment, getShipment, listMine, trackPublic,
+  convertUsdMinor, sanitizeConfig, haversineKm, getConfig, setConfig: releaseFence.wrap('parcelConfigWrite', setConfig),
+  listStations, quote: releaseFence.wrap('parcelQuote', quote), createShipment: releaseFence.wrap('parcelCreate', createShipment), getShipment, listMine, trackPublic,
   recipientConsent, senderConsent, issuePickupCode, confirmPrepaidFunding, intake,
   registerDriver, driverOffers, driverAccept, arriveDest, outForDelivery,
   confirmHandoff, markException, resumeException, returnShipment, deliver,
