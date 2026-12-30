@@ -11,6 +11,7 @@ on:
       - 'scripts/migration-baseline-system-seeds*'
       - 'scripts/migration-baseline-operational-reference-seeds*'
       - 'scripts/migration-baseline-catalog-history*'
+      - 'scripts/migration-baseline-source-policy-seeds*'
 
 permissions:
   contents: read
@@ -39,7 +40,7 @@ jobs:
       - name: Verify exact history and static allowlist
         run: |
           node scripts/historical-migration-inventory.cjs
-          node --test scripts/migration-baseline-system-seeds.test.cjs scripts/migration-baseline-operational-reference-seeds.test.cjs
+          node --test scripts/migration-baseline-system-seeds.test.cjs scripts/migration-baseline-operational-reference-seeds.test.cjs scripts/migration-baseline-source-policy-seeds.test.cjs
           python3 scripts/migration-baseline-catalog-history.py --verify
           bash -n scripts/provision-migration-baseline-reference-ci.sh
       - name: Provision PG16 and PostGIS before isolation
@@ -69,5 +70,6 @@ jobs:
             ${{ runner.temp }}/migration-baseline-reference-1640-sensitive-metadata/system-reference.json
             ${{ runner.temp }}/migration-baseline-reference-1640-sensitive-metadata/operational-reference.json
             ${{ runner.temp }}/migration-baseline-reference-1640-sensitive-metadata/catalog-history.json
+            ${{ runner.temp }}/migration-baseline-reference-1640-sensitive-metadata/source-policy-reference.json
           if-no-files-found: error
           retention-days: 14

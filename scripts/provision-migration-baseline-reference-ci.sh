@@ -6,12 +6,13 @@
 # production data, or baseline activation.
 set -euo pipefail
 umask 077
-[[ ( $# -eq 4 || ( $# -eq 5 && ( "$5" == --include-static-catalog || "$5" == --include-static-graph || "$5" == --include-sensitive-metadata ) ) ) && "$1" == --capture-reference-only ]]
-include_static=0; include_graph=0; include_sensitive=0
+[[ ( $# -eq 4 || ( $# -eq 5 && ( "$5" == --include-static-catalog || "$5" == --include-static-graph || "$5" == --include-sensitive-metadata || "$5" == --prove-existing-ledger ) ) ) && "$1" == --capture-reference-only ]]
+include_static=0; include_graph=0; include_sensitive=0; prove_ledger=0
 if [[ $# -eq 5 ]];then
  [[ "$5" != --include-static-catalog ]] || include_static=1
  [[ "$5" != --include-static-graph ]] || include_graph=1
  [[ "$5" != --include-sensitive-metadata ]] || include_sensitive=1
+ [[ "$5" != --prove-existing-ledger ]] || prove_ledger=1
 fi
 [[ "$(uname -s)" == Linux && "$EUID" -ne 0 ]]
 [[ "${PRACTICE_NATIVE_DISPOSABLE:-}" == true &&
@@ -56,11 +57,13 @@ meta="$out-seed-state"
 static="$out-static-catalog"
 graph="$out-static-graph"
 sensitive="$out-sensitive-metadata"
+ledgerProof="$out-existing-ledger"
 [[ ! -e "$meta" && ! -L "$meta" ]]
 mkdir -m 700 "$out" "$meta"
 if [[ "$include_static" == 1 ]];then [[ ! -e "$static" && ! -L "$static" ]];mkdir -m 700 "$static";fi
 if [[ "$include_graph" == 1 ]];then [[ ! -e "$graph" && ! -L "$graph" ]];mkdir -m 700 "$graph";fi
 if [[ "$include_sensitive" == 1 ]];then [[ ! -e "$sensitive" && ! -L "$sensitive" ]];mkdir -m 700 "$sensitive";fi
+if [[ "$prove_ledger" == 1 ]];then [[ ! -e "$ledgerProof" && ! -L "$ledgerProof" ]];mkdir -m 700 "$ledgerProof";fi
 complete=0
 cleanup(){
   code=$?
@@ -74,6 +77,7 @@ cleanup(){
     if [[ "$include_static" == 1 ]];then rm -rf -- "$static";fi
     if [[ "$include_graph" == 1 ]];then rm -rf -- "$graph";fi
     if [[ "$include_sensitive" == 1 ]];then rm -rf -- "$sensitive";fi
+    if [[ "$prove_ledger" == 1 ]];then rm -rf -- "$ledgerProof";fi
   fi
   exit "$code"
 }
@@ -96,8 +100,22 @@ fixture_start="$(psql_fixture -c 'SELECT clock_timestamp()')"
 cutoff=20261229125300_practice_account_sandbox.sql
 # EXACT deployed historical runner, twice; no SQL concatenation or fake
 # markers. Future appended migrations intentionally not part of this epoch.
+if [[ "$prove_ledger" == 1 ]];then
+ # Genuine old runner partial cutoff, not fabricated markers. Private
+ # synthetic ledger rows compared completely (IDs/timestamps/status/hash),
+ # only proof digests/counts ever uploaded.
+ "$node_bin" server/migrate.js --through 20261227054400_customer_policy_acceptance_ip_proof.sql > "$rootdir/baseline-migrate-prefix.log" 2>&1
+ psql_fixture -c "SELECT coalesce(jsonb_agg(to_jsonb(m) ORDER BY id),'[]'::jsonb) FROM _migrations m" > "$rootdir/ledger-prefix.json"
+fi
 "$node_bin" server/migrate.js --through "$cutoff" > "$rootdir/baseline-migrate-first.log" 2>&1
+if [[ "$prove_ledger" == 1 ]];then
+ psql_fixture -c "SELECT coalesce(jsonb_agg(to_jsonb(m) ORDER BY id),'[]'::jsonb) FROM _migrations m" > "$rootdir/ledger-resumed.json"
+fi
 "$node_bin" server/migrate.js --through "$cutoff" > "$rootdir/baseline-migrate-repeat.log" 2>&1
+if [[ "$prove_ledger" == 1 ]];then
+ psql_fixture -c "SELECT coalesce(jsonb_agg(to_jsonb(m) ORDER BY id),'[]'::jsonb) FROM _migrations m" > "$rootdir/ledger-repeat.json"
+ "$node_bin" scripts/migration-baseline-existing-ledger.cjs --verify "$rootdir/ledger-prefix.json" "$rootdir/ledger-resumed.json" "$rootdir/ledger-repeat.json" "$ledgerProof/existing-ledger-evidence.json"
+fi
 
 # Actual historical markers include SHA256, status and filename. No
 # backdating/marker generation; evidence is produced only by migrate.js.
@@ -127,7 +145,7 @@ if [[ "$include_static" == 1 ]]; then
  "$node_bin" scripts/migration-baseline-static-catalog.cjs --verify-export "$static" "$meta/sequence-state.ndjson" "$out/reference-evidence.json"
 fi
 if [[ "$include_graph" == 1 ]]; then
- "$node_bin" scripts/migration-baseline-static-graph.cjs --export-sql | psql_fixture > "$graph/graph-catalog.sql"
+ if ! "$node_bin" scripts/migration-baseline-static-graph.cjs --export-sql | psql_fixture > "$graph/graph-catalog.sql" 2>"$rootdir/graph-export.log";then echo 'static graph source-only field or export preflight refused' >&2;exit 1;fi
  "$node_bin" scripts/migration-baseline-static-graph.cjs --reference-projection-sql | psql_fixture -v fixture_start="$fixture_start" -v fixture_end="$fixture_end" > "$graph/projection.json"
  "$node_bin" scripts/migration-baseline-static-graph.cjs --verify-export "$graph" "$out/reference-evidence.json"
 fi
@@ -137,6 +155,7 @@ if [[ "$include_sensitive" == 1 ]]; then
  if ! "$node_bin" scripts/migration-baseline-system-seeds.cjs --metadata-sql | psql_fixture -v fixture_start="$fixture_start" -v fixture_end="$fixture_end" > "$sensitive/system-reference.json" 2>"$rootdir/system-metadata.log";then echo 'reserved system metadata query failed' >&2;exit 1;fi
  if ! psql_fixture -v fixture_start="$fixture_start" -v fixture_end="$fixture_end" -f scripts/migration-baseline-operational-reference-seeds.sql > "$sensitive/operational-reference.json" 2>"$rootdir/operational-metadata.log";then echo 'operational source metadata query failed' >&2;exit 1;fi
  python3 scripts/migration-baseline-catalog-history.py --repo "$repo" --reference-projection-sql | psql_fixture -v fixture_start="$fixture_start" -v fixture_end="$fixture_end" > "$sensitive/catalog-history.json"
+ if ! psql_fixture -v fixture_start="$fixture_start" -v fixture_end="$fixture_end" -f scripts/migration-baseline-source-policy-seeds.sql > "$sensitive/source-policy-reference.json" 2>"$rootdir/policy-metadata.log";then echo 'source policy metadata query failed' >&2;exit 1;fi
  "$node_bin" scripts/migration-baseline-sensitive-reference.cjs --verify "$sensitive"
 fi
 complete=1

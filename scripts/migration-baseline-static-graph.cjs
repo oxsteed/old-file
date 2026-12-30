@@ -1,7 +1,7 @@
 'use strict';
 // Reviewed generated static catalog graph only. Deterministic identifiers
 // are public catalog identity, never authentication/recovery/session tokens.
-const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),assert=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),assert=require('node:assert/strict'),cp=require('node:child_process');
 const root=path.resolve(__dirname,'../docs/migration-consolidation/candidate-1640/seed');
 const hash=b=>crypto.createHash('sha256').update(b).digest('hex');
 const SPEC='6a47672f1758ec921029e1ef1ac0911f0597601f246922789481c7b76b4027d5';
@@ -15,6 +15,26 @@ function spec(){
  for(const t of m.tables){ident(t.table);const cols=[...t.columns,...t.generatedTimestamps];cols.forEach(ident);assert.equal(new Set(cols).size,cols.length);
   for(const c of [...t.optionalGeneratedTimestamps,...t.naturalKey,...t.mustBeNull,...t.mustBeZeroOrNull])assert(t.columns.includes(c));}
  return m;
+}
+// One archived static illustrative mailbox description is source-only:
+// never export its contact-shaped string in the static graph artifact.
+function sourceOnlyDescription(){
+ const source=cp.execFileSync('git',['show','2c44de09ce9ed4d49badb0d20fd84199bde87da7:server/migrations/415_business_launch_direct_catalog.sql']);
+ assert.equal(hash(source),'2286c0ac86c75ba5ce47ee4f649c61322484247f00b08ddc0721c0c07ea38522');
+ const lines=source.toString('utf8').split('\n').filter(l=>l.includes("('digital-identity', 'professional-email-setup',"));
+ assert.equal(lines.length,1);
+ const vals=[...lines[0].matchAll(/'((?:[^']|'')*)'/g)].map(x=>x[1].replaceAll("''","'"));
+ assert.equal(vals[0],'digital-identity');assert.equal(vals[1],'professional-email-setup');
+ const desc=JSON.parse(vals[3]);assert.deepEqual(Object.keys(desc).sort(),['ar','en','es','fr','ht']);
+ for(const value of Object.values(desc)){
+  const matches=value.match(/[A-Za-z0-9_.+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g)||[];
+  assert.equal(matches.length,1);assert.equal(hash(matches[0]),'14dfb613a3d20acb5e26f87818a396c5d50d085f8f5024e1c143df9b941efd11');
+ }
+ return vals[3];
+}
+function sourceDescriptionSupplement(){
+ const json=sourceOnlyDescription();
+ return "DO $$ BEGIN UPDATE public.direct_catalog_services SET description_i18n="+lit(json)+"::jsonb WHERE slug='professional-email-setup' AND description_i18n='{}'::jsonb; IF NOT FOUND THEN RAISE EXCEPTION 'source-only description target refused'; END IF; END $$;\n";
 }
 function mappedId(t,alias='t'){
  return `pg_catalog.md5(${lit('oxsteed:baseline-1640:catalog:'+t.table+':')}||pg_catalog.array_to_string(ARRAY[${t.naturalKey.map(c=>alias+'.'+ident(c)+'::text').join(',')}],pg_catalog.chr(31)))::uuid`;
@@ -46,9 +66,10 @@ function exportSql(){
  for(const t of spec().tables){
   const table='public.'+ident(t.table),cols=t.columns.map(ident),inputs=[],formats=[];
   parts.push(checks(t));
+  if(t.table==='direct_catalog_services')parts.push("DO $$ BEGIN IF (SELECT count(*) FROM public.direct_catalog_services WHERE slug='professional-email-setup' AND description_i18n="+lit(sourceOnlyDescription())+"::jsonb)<>1 THEN RAISE EXCEPTION 'source-only description provenance refused'; END IF; END $$;");
   for(const c of t.columns){
    if(t.optionalGeneratedTimestamps.includes(c)){formats.push('%s');inputs.push(`CASE WHEN t.${ident(c)} IS NULL THEN 'NULL' ELSE 'pg_catalog.now()' END`);}
-   else {formats.push('%L');inputs.push(c==='id'&&t.remapUuid?`(${mappedId(t)})::text`:c==='category_id'&&t.table==='direct_catalog_services'?`(${mappedCategory(t)})::text`:'t.'+ident(c)+'::text');}
+   else {formats.push('%L');inputs.push(t.table==='direct_catalog_services'&&c==='description_i18n'?"CASE WHEN t.slug='professional-email-setup' THEN '{}' ELSE t.description_i18n::text END":c==='id'&&t.remapUuid?`(${mappedId(t)})::text`:c==='category_id'&&t.table==='direct_catalog_services'?`(${mappedCategory(t)})::text`:'t.'+ident(c)+'::text');}
   }
   const fmt=`INSERT INTO ${table} (${cols.join(',')}) VALUES (${formats.join(',')});`;
   parts.push(`SELECT format(${lit(fmt)},${inputs.join(',')}) FROM ${table} t ORDER BY ${t.naturalKey.map(c=>'t.'+ident(c)).join(',')};`);
@@ -88,9 +109,9 @@ function projection(raw){
  return rows;
 }
 function validateSeedSql(sql,onLiteral=()=>{}){
- const tables=spec().tables;let i=0;
+ const tables=spec().tables;let i=0,sourceOnlyRows=0;
  for(const t of tables){const prefix='INSERT INTO public.'+ident(t.table)+' ('+t.columns.map(ident).join(',')+') VALUES (';
-  for(let row=0;row<Number(t.expectedRows);row++){assert(sql.startsWith(prefix,i),'static graph SQL table/order');i+=prefix.length;
+  for(let row=0;row<Number(t.expectedRows);row++){assert(sql.startsWith(prefix,i),'static graph SQL table/order');i+=prefix.length;let sourceOnly=false;
    for(let col=0;col<t.columns.length;col++){const c=t.columns[col];let isNull=false;const start=i;
     if(sql.startsWith('NULL',i)){i+=4;isNull=true;}
     else if(t.optionalGeneratedTimestamps.includes(c)&&sql.startsWith('pg_catalog.now()',i))i+='pg_catalog.now()'.length;
@@ -102,12 +123,15 @@ function validateSeedSql(sql,onLiteral=()=>{}){
      assert(closed);
     }
     if(t.mustBeNull.includes(c))assert(isNull);
-    onLiteral(t.table,c,sql.slice(start,i));
+    const value=sql.slice(start,i);
+    if(t.table==='direct_catalog_services'&&c==='slug'&&value==="'professional-email-setup'")sourceOnly=true;
+    if(sourceOnly&&c==='description_i18n'){assert.equal(value,"'{}'");sourceOnlyRows++;}
+    onLiteral(t.table,c,value);
     const sep=col+1===t.columns.length?');\n':',';assert(sql.startsWith(sep,i),'static graph SQL delimiter');i+=sep.length;
    }
   }
  }
- assert.equal(i,sql.length,'unexpected graph SQL tail');
+ assert.equal(i,sql.length,'unexpected graph SQL tail');assert.equal(sourceOnlyRows,1,'source-only description placeholder count');
 }
 function verifyExport(dir,referenceEvidence){
  const receiptRaw=fs.readFileSync(referenceEvidence),ref=JSON.parse(receiptRaw);
@@ -122,14 +146,15 @@ function verifyExport(dir,referenceEvidence){
  if(blocked.size)console.error(JSON.stringify({blockedStaticGraphColumnCounts:Object.fromEntries(blocked)}));
  assert.equal(blocked.size,0,'credential/contact-shaped content blocked');assert(!/^\\/m.test(sql));
  const p=projection(fs.readFileSync(path.join(dir,'projection.json')));
- const r={kind:'approved-static-synthetic-catalog-graph-export',tableCount:10,rowCount:1330,sourceCommit:spec().sourceCommit,specSha256:SPEC,referenceEvidenceSha256:hash(receiptRaw),sqlSha256:hash(sql),projectionSha256:hash(JSON.stringify(p)),baselineActivationAuthorized:false,seedReviewComplete:false};
+ const r={kind:'approved-static-synthetic-catalog-graph-export',tableCount:10,rowCount:1330,sourceCommit:spec().sourceCommit,specSha256:SPEC,referenceEvidenceSha256:hash(receiptRaw),sqlSha256:hash(sql),projectionSha256:hash(JSON.stringify(p)),sourceOnlyDescriptionFields:1,sourceOnlyFiveLocaleMatchesVerified:true,sourceOnlyDerivationRequired:true,baselineActivationAuthorized:false,seedReviewComplete:false};
  fs.writeFileSync(path.join(dir,'graph-catalog-export-evidence.json'),JSON.stringify(r)+'\n',{flag:'wx',mode:0o600});return r;
 }
 if(require.main===module){const [mode,...args]=process.argv.slice(2);
  if(mode==='--export-sql'&&!args.length)process.stdout.write(exportSql());
  else if(mode==='--reference-projection-sql'&&!args.length)process.stdout.write(projectionSql(false));
  else if(mode==='--candidate-projection-sql'&&!args.length)process.stdout.write(projectionSql(true));
+ else if(mode==='--emit-source-description-supplement'&&!args.length)process.stdout.write(sourceDescriptionSupplement());
  else if(mode==='--verify-export'&&args.length===2)console.log(JSON.stringify(verifyExport(...args)));
  else throw Error('explicit static graph command required');
 }
-module.exports={spec,exportSql,projectionSql,projection,validateSeedSql,verifyExport};
+module.exports={spec,exportSql,projectionSql,projection,validateSeedSql,verifyExport,sourceOnlyDescription,sourceDescriptionSupplement};

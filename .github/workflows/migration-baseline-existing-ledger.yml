@@ -1,0 +1,66 @@
+name: Migration baseline existing ledger
+# Approved static synthetic catalog only. No deployment, real DB, provider
+# credentials, secrets, ordinary users, funding or operational/audit data.
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [old-files-claude, backup]
+    paths:
+      - '.github/workflows/migration-baseline-existing-ledger.yml'
+      - 'scripts/migration-baseline-existing-ledger*'
+      - 'server/services/logicalMigrationCatalog.js'
+
+permissions:
+  contents: read
+concurrency:
+  group: migration-baseline-existing-ledger-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  existing-ledger:
+    name: Original legacy runner partial and existing ledger proof
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout exact historical Git objects
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - name: Verify exact history and static allowlist
+        run: |
+          node scripts/historical-migration-inventory.cjs
+          node --test scripts/logical-migration-catalog.test.cjs scripts/historical-migration-inventory.test.cjs
+          bash -n scripts/provision-migration-baseline-reference-ci.sh
+      - name: Provision PG16 and PostGIS before isolation
+        run: |
+          printf '#!/bin/sh\nexit 101\n' > "$RUNNER_TEMP/static-catalog-policy-rc.d"
+          sudo install -m 755 "$RUNNER_TEMP/static-catalog-policy-rc.d" /usr/sbin/policy-rc.d
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends postgresql-16 postgresql-16-postgis-3 postgresql-contrib
+      - name: Install locked dependencies before isolation
+        working-directory: server
+        run: npm ci
+      - name: Prove exact original runner prefix resume and repeat in isolated database
+        run: |
+          test ! -e .env
+          test ! -e server/.env
+          sudo bash scripts/run-practice-acceptance-no-egress.sh --run-disposable \
+            --uid "$(id -u)" --gid "$(id -g)" -- \
+            bash "$PWD/scripts/provision-migration-baseline-reference-ci.sh" \
+            --capture-reference-only "$PWD" "$(command -v node)" \
+            "$RUNNER_TEMP/migration-baseline-reference-1640" --prove-existing-ledger
+      - name: Upload existing legacy ledger proof counts and hashes only
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: migration-baseline-existing-ledger-1640-${{ github.sha }}
+          path: ${{ runner.temp }}/migration-baseline-reference-1640-existing-ledger/existing-ledger-evidence.json
+          if-no-files-found: error
+          retention-days: 14
