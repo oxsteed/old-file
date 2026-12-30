@@ -953,7 +953,7 @@ async function requestOTP(req, res) {
       ? `${contactRead.project(['email', 'phone'])}, phone_number` : 'phone';
     const { rows: userRows } = await pool.query(
       `SELECT id, preferred_language, otp_locked_until, otp_last_sent_at, ${otpContact}, phone_verified
-         FROM users WHERE ${lookup.where}`,
+         FROM users WHERE ${lookup.where} AND is_active IS TRUE AND deleted_at IS NULL`,
       lookup.params
     );
     const pending = contactRead.hydrate(userRows[0], contactRead.encrypted ? ['email', 'phone'] : ['phone'], { matchedEmail: email });
@@ -980,6 +980,7 @@ async function requestOTP(req, res) {
       `UPDATE users
           SET otp_code = $1, otp_expires_at = $2
         WHERE id = $3
+          AND is_active IS TRUE AND deleted_at IS NULL
           AND (otp_locked_until IS NULL OR otp_locked_until <= NOW())
           AND (otp_last_sent_at IS NULL
                OR otp_last_sent_at <= NOW() - ($4::int * interval '1 millisecond'))
@@ -994,7 +995,7 @@ async function requestOTP(req, res) {
       logger.warn('OTP delivery failed', { userId: pending.id, channel: smsTarget ? 'sms' : 'email' });
       return uniform();
     }
-    await pool.query('UPDATE users SET otp_last_sent_at = NOW() WHERE id = $1', [pending.id]);
+    await pool.query('UPDATE users SET otp_last_sent_at = NOW() WHERE id = $1 AND is_active IS TRUE AND deleted_at IS NULL', [pending.id]);
     return uniform();
   } catch (err) {
     logger.error('OTP error', { err });
@@ -1008,7 +1009,7 @@ async function verifyOTP(req, res) {
     const { email, otp } = req.body;
     const lookup = contactRead.emailLookup(email.toLowerCase());
     const { rows } = await pool.query(
-      `SELECT id, ${contactRead.project(['email'])}, otp_code, otp_expires_at, otp_attempts, otp_locked_until, role, country, membership_tier FROM users WHERE ${lookup.where}`,
+      `SELECT id, ${contactRead.project(['email'])}, otp_code, otp_expires_at, otp_attempts, otp_locked_until, role, country, membership_tier FROM users WHERE ${lookup.where} AND is_active IS TRUE AND deleted_at IS NULL`,
       lookup.params
     );
     // Return same 400 for missing user to prevent account enumeration.
@@ -1037,12 +1038,18 @@ async function verifyOTP(req, res) {
               ELSE otp_locked_until
             END
           WHERE id = $1
+            AND is_active IS TRUE AND deleted_at IS NULL
             AND (otp_locked_until IS NULL OR otp_locked_until <= NOW())
           RETURNING otp_attempts, otp_locked_until`,
         [user.id],
       );
       if (!bumped.length) {
-        return res.status(429).json({ error: 'Account locked due to too many failed attempts. Try again in 1 hour.' });
+        const { rows: locked } = await pool.query(
+          'SELECT id FROM users WHERE id = $1 AND is_active IS TRUE AND deleted_at IS NULL AND otp_locked_until > NOW()',
+          [user.id]
+        );
+        if (locked.length) return res.status(429).json({ error: 'Account locked due to too many failed attempts. Try again in 1 hour.' });
+        return res.status(400).json({ error: 'Invalid or expired OTP' });
       }
       const newAttempts = bumped[0]?.otp_attempts || 1;
       if (newAttempts >= 3) {
@@ -1052,7 +1059,7 @@ async function verifyOTP(req, res) {
     }
     const { rows: verifyRows, minted } = await withTransaction(pool, async (client) => {
       const result = await client.query(
-        'UPDATE users SET email_verified = true, otp_code = NULL, otp_expires_at = NULL, otp_attempts = 0, otp_locked_until = NULL WHERE id = $1 AND otp_code = $2 AND (otp_locked_until IS NULL OR otp_locked_until <= NOW()) RETURNING id',
+        'UPDATE users SET email_verified = true, otp_code = NULL, otp_expires_at = NULL, otp_attempts = 0, otp_locked_until = NULL WHERE id = $1 AND otp_code = $2 AND is_active IS TRUE AND deleted_at IS NULL AND otp_expires_at > NOW() AND (otp_locked_until IS NULL OR otp_locked_until <= NOW()) RETURNING id',
         [user.id, user.otp_code]
       );
       let minted = { feature: [], investor: [] };
@@ -1076,7 +1083,7 @@ async function verifyOTP(req, res) {
       return { rows: result.rows, minted };
     }, 'account_verified_growth');
     if (verifyRows.length === 0) {
-      return res.status(400).json({ error: 'OTP verification failed. Please try again.' });
+      return res.status(400).json({ error: 'Invalid or expired OTP' });
     }
     if (minted?.feature?.length || minted?.investor?.length) {
       try { require('../services/access/featureRegistry').invalidateUser(user.id); } catch { /* cache only; grants are already committed */ }
@@ -2227,7 +2234,7 @@ async function forgotPassword(req, res) {
     const normalizedEmail = email.toLowerCase().trim();
     const lookup = contactRead.emailLookup(normalizedEmail);
     const { rows: rawRows } = await pool.query(
-      `SELECT id, ${contactRead.project(['email'])}, preferred_language FROM users WHERE ${lookup.where} AND deleted_at IS NULL`,
+      `SELECT id, ${contactRead.project(['email'])}, preferred_language FROM users WHERE ${lookup.where} AND is_active IS TRUE AND deleted_at IS NULL`,
       lookup.params
     );
     const rows = rawRows.map(row => contactRead.hydrate(row, ['email'], { matchedEmail: normalizedEmail }));
@@ -2244,12 +2251,17 @@ async function forgotPassword(req, res) {
     const { token: resetToken, stored: resetTokenHash } = issueBearerToken();
     const resetExpires = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
     // D-2640: store only the v1 bearer hash; plaintext travels in the link.
-    await pool.query(
+    const { rows: claimed } = await pool.query(
       `UPDATE users
        SET reset_token = $1, reset_token_expires = $2, updated_at = NOW()
-       WHERE id = $3`,
+       WHERE id = $3 AND is_active IS TRUE AND deleted_at IS NULL
+       RETURNING id`,
       [resetTokenHash, resetExpires, rows[0].id]
     );
+
+    // The row update serializes with deactivation/deletion. A lost claim
+    // must not send an unusable link or reveal account existence.
+    if (!claimed.length) return res.json(genericResponse);
 
     const appUrl = process.env.APP_URL || process.env.CLIENT_URL || '';
     const resetUrl = `${appUrl.replace(/\/$/, '')}/reset-password/${resetToken}`;
@@ -2280,30 +2292,24 @@ async function resetPassword(req, res) {
     // D-2640 dual-read: v1 hash or legacy bare SHA-256; reset tokens
     // were never plaintext, so plaintext stays out of the query.
     const presentedTokenCandidates = bearerTokenCandidates(token, { legacyPlaintext: false });
-    const { rows: resetUsers } = await pool.query(
-      `SELECT id FROM users
-       WHERE reset_token = ANY($1::text[])
-         AND reset_token_expires > NOW()`,
-      [presentedTokenCandidates],
-    );
-    if (resetUsers.length === 0) {
-      return res.status(400).json({ error: 'Reset link is invalid or expired.' });
-    }
-
-    try {
-      await tokenRevocationService.revokeAllUserTokens(resetUsers[0].id);
-    } catch (err) {
-      if (err?.code === 'token_revocation_unavailable') {
-        return res.status(503).json({
-          error: 'Password reset is temporarily unavailable. Please retry.',
-          code: 'token_revocation_unavailable',
-          retryable: true,
-        });
-      }
-      throw err;
-    }
-
+    // Lock and re-check eligibility before any token revocation. A concurrent
+    // deactivation, deletion, or token replacement that wins the row lock
+    // must not revoke credentials or mutate the account.
     const { rows } = await withTransaction(pool, async (client) => {
+      const { rows: resetUsers } = await client.query(
+        `SELECT id FROM users
+         WHERE reset_token = ANY($1::text[])
+           AND reset_token_expires > NOW()
+           AND is_active IS TRUE AND deleted_at IS NULL
+         FOR UPDATE`,
+        [presentedTokenCandidates],
+      );
+      if (resetUsers.length !== 1) return { rows: [] };
+
+      // Fail closed if distributed revocation is unavailable, rolling back
+      // the transaction before any password/session/passkey state changes.
+      await tokenRevocationService.revokeAllUserTokens(resetUsers[0].id);
+
       const result = await client.query(
         `UPDATE users
          SET password_hash = $1,
@@ -2313,6 +2319,7 @@ async function resetPassword(req, res) {
          WHERE id = $3
            AND reset_token = ANY($2::text[])
            AND reset_token_expires > NOW()
+           AND is_active IS TRUE AND deleted_at IS NULL
          RETURNING id`,
         [passwordHash, presentedTokenCandidates, resetUsers[0].id]
       );
@@ -2354,6 +2361,13 @@ async function resetPassword(req, res) {
 
     return res.json({ message: 'Password reset successful.' });
   } catch (err) {
+    if (err?.code === 'token_revocation_unavailable') {
+      return res.status(503).json({
+        error: 'Password reset is temporarily unavailable. Please retry.',
+        code: 'token_revocation_unavailable',
+        retryable: true,
+      });
+    }
     logger.error('Reset password error', { err });
     return res.status(500).json({ error: 'Failed to reset password' });
   }

@@ -1161,3 +1161,34 @@ body:has(.hp-root) .ox-navbar a[href='/post-job'] { background: transparent !imp
 .hp-cta-actions { display: flex; flex-direction: column; align-items: flex-end; gap: .625rem; }
 .hp-cta-quiet { font-size: .9rem; font-weight: 600; color: var(--hp-text-muted); text-decoration: none; }
 .hp-cta-quiet:hover { color: var(--hp-primary); }
+
+/* The single-column helper CTA must shrink with localized labels. At 320px,
+   French's primary action otherwise forces the implicit grid track wider
+   than the viewport (the old actions column inherited white-space:nowrap). */
+@media (max-width: 720px) {
+  .hp-cta-inner {
+    grid-template-columns: minmax(0, 1fr);
+    padding: clamp(1rem, 6vw, 2rem);
+  }
+  .hp-cta-text,
+  .hp-cta-actions { min-width: 0; }
+  .hp-cta-actions { align-items: stretch; white-space: normal; }
+  .hp-cta-actions .hp-btn {
+    min-width: 0;
+    max-width: 100%;
+    justify-content: center;
+    text-align: center;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .hp-cta-actions .hp-btn > svg { flex-shrink: 0; }
+  .hp-cta-quiet {
+    align-self: flex-end;
+    max-width: 100%;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    overflow-wrap: anywhere;
+    text-align: end;
+  }
+}

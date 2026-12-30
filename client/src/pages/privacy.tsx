@@ -1,6 +1,7 @@
 import { Shield } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ensureLanguageLoaded } from '../i18n';
 import enPrivacy from '../locales/privacy/en.content.json';
 import LegalPolicyPage, { type LegalContentFile } from './LegalPolicyPage';
 
@@ -24,7 +25,14 @@ export default function PrivacyPolicy({ embedded = false, upcoming = false }: { 
   const [contentRead, setContentRead] = useState<{ scope: string; content?: LegalContentFile; error?: true } | null>(null);
   useEffect(() => {
     const locale = new URLSearchParams(window.location.search).get('lang');
-    if (locale && nextPolicies[`../locales/privacy/next/${locale}.content.json`]) void i18n.changeLanguage(locale);
+    if (!locale || !nextPolicies[`../locales/privacy/next/${locale}.content.json`]) return;
+    let active = true;
+    void ensureLanguageLoaded(locale).then(() => {
+      if (active && new URLSearchParams(window.location.search).get('lang') === locale) {
+        return i18n.changeLanguage(locale);
+      }
+    }).catch(() => { /* retain the currently verified language */ });
+    return () => { active = false; };
   }, [i18n]);
   useEffect(() => {
     const controller = new AbortController();

@@ -20,7 +20,7 @@ test('legal modal: form preserved, history, full page, mobile sheet, media exclu
     './PageShell': 'export default ({ children }) => <main>{children}</main>;',
     '../components/PageMeta': 'export default () => null;',
     './PageMeta': 'export default () => null;',
-    '../i18n': 'export const ensureLegalContentLoaded = async () => {};',
+    '../i18n': 'export const ensureLegalContentLoaded = async () => {}; export async function ensureLanguageLoaded(lang) { if (!window.fixtureI18n.hasResourceBundle(lang, "translation")) throw Error("language unavailable"); }',
     '../components/SuggestDropdown': 'export const SuggestDropdown = ({ ariaLabel, value, onQueryChange }) => <input aria-label={ariaLabel} value={value} onChange={(e) => onQueryChange(e.target.value)} />;',
     // The modal now covers every footer legal document; the five added
     // pages render embedded placeholders here (their real content is
@@ -44,7 +44,7 @@ test('legal modal: form preserved, history, full page, mobile sheet, media exclu
         import Terms from './src/pages/terms';
         import Privacy from './src/pages/privacy';
         const i18n = createInstance();
-        await i18n.init({ lng: 'en', fallbackLng: 'en', resources: ${JSON.stringify({ en: { translation } })} });
+        await i18n.init({ lng: 'en', fallbackLng: 'en', resources: ${JSON.stringify({ en: { translation } })} }); window.fixtureI18n = i18n;
         function Join() {
           return (
             <form>

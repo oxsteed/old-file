@@ -94,3 +94,206 @@ test('the built homepage stays in the customer workspace on desktop and mobile',
     console.log(JSON.stringify({ homeModes: results }));
   } finally { await browser.close(); await fixture.close(); }
 });
+
+// Exact deployed-client build contract: compact non-English bootstrap must
+// never request eliminated English shards, even through speculative hints.
+// This uses the built app and synthetic fixture, not an isolated hook mock.
+test('locale bootstrap keeps cold mobile compact, warm navigation translated, and switching complete', {timeout:240000}, async () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const {gzipSync} = require('node:zlib');
+  const buildRoot = path.join(__dirname,'../dist');
+  const manifest = JSON.parse(fs.readFileSync(path.join(buildRoot,'.vite/manifest.json'),'utf8'));
+  const files = expression => new Set(Object.entries(manifest).filter(([key])=>expression.test(key)).map(([,entry])=>`/${entry.file}`));
+  const full = files(/^src\/locales\/generated\/en-\d+\.json$/);
+  const compact = files(/^src\/locales\/generated\/en-fallback-\d+\.json$/);
+  const fullOnly = new Set([...full].filter(file=>!compact.has(file)));
+  const compactOnly = new Set([...compact].filter(file=>!full.has(file)));
+  assert.ok(fullOnly.size && compactOnly.size, 'separate English bootstrap assets exist in actual manifest');
+  const gzipSet = set => [...set].reduce((total,file)=>total+gzipSync(fs.readFileSync(path.join(buildRoot,file))).length,0);
+  assert.ok(gzipSet(full)-gzipSet(compact)>100*1024, 'measured production build compact savings');
+  const localCatalogs = Object.fromEntries(['en','ht','fr','ar'].map(code=>[code,require(`../src/locales/${code}.json`)]));
+  const fixture = await startPwaFixture();
+  fixture.state.user = null;
+  const browser = await chromium.launch({channel:'chrome',headless:true});
+  const samples=[];
+  const heading = (page,language) => page.getByRole('heading',{name:localCatalogs[language].hero.title.replace(/\s+/g,' '),exact:true});
+  const timings = page => page.evaluate(()=>performance.getEntriesByType('resource').filter(entry=>new URL(entry.name).pathname.startsWith('/assets/')).reduce((sum,entry)=>({
+    entries:sum.entries+1,transferBytes:sum.transferBytes+entry.transferSize,encodedBodyBytes:sum.encodedBodyBytes+entry.encodedBodySize,
+  }),{entries:0,transferBytes:0,encodedBodyBytes:0}));
+  try {
+    for (const language of ['ht','fr','ar','en']) {
+      const context=await browser.newContext({viewport:{width:320,height:800}});
+      await context.addInitScript(({language,slow})=>{
+        localStorage.setItem('oxs:language',language);
+        if (slow) {
+          Object.defineProperty(navigator,'connection',{configurable:true,value:{saveData:true,effectiveType:'3g',downlink:1,rtt:250}});
+        }
+      },{language,slow:language==='ht'});
+      const page=await context.newPage(), requested=new Set(), errors=[];
+      page.on('request',request=>{const url=new URL(request.url());if(url.origin===fixture.origin&&url.pathname.startsWith('/assets/'))requested.add(url.pathname)});
+      page.on('pageerror',error=>errors.push(error.message));
+      await context.route('**/*',route=>new URL(route.request().url()).origin===fixture.origin?route.continue():route.abort());
+      try {
+        if(language==='ht'){
+          // Controlled slow/mobile transfer profile; fixture serves raw
+          // static bytes, not production Brotli. Do not assert Haiti latency.
+          const cdp=await context.newCDPSession(page);
+          await cdp.send('Network.enable');
+          await cdp.send('Network.emulateNetworkConditions',{offline:false,latency:120,downloadThroughput:1000000,uploadThroughput:250000,connectionType:'cellular3g'});
+        }
+        const started=Date.now();
+        await page.goto(fixture.origin+`/?lang=${language}`,{timeout:90000});
+        await heading(page,language).waitFor({timeout:90000});
+        assert.equal(await page.locator('html').getAttribute('dir'),language==='ar'?'rtl':'ltr');
+        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,`${language} mobile viewport must not overflow`);
+        const cta=page.locator('.hp-cta-actions .hp-btn-primary');
+        await cta.scrollIntoViewIfNeeded();
+        const ctaBounds=await cta.boundingBox();
+        assert.ok(ctaBounds&&ctaBounds.x>=0&&ctaBounds.x+ctaBounds.width<=320&&ctaBounds.height>=44,`${language} CTA remains visible and tappable`);
+        if(language==='en'){
+          assert.ok([...requested].some(file=>fullOnly.has(file)));
+          assert.equal([...requested].some(file=>compactOnly.has(file)),false);
+        }else{
+          assert.ok([...requested].some(file=>compactOnly.has(file)));
+          assert.equal([...requested].some(file=>fullOnly.has(file)),false,`${language} must not fetch full English at mount`);
+        }
+        const cold={ms:Date.now()-started,requestAssets:requested.size,...await timings(page)};
+        requested.clear();
+        const warmStarted=Date.now();
+        await page.reload({timeout:90000});
+        await heading(page,language).waitFor({timeout:90000});
+        if(language!=='en')assert.equal([...requested].some(file=>fullOnly.has(file)),false,`${language} warm must remain compact`);
+        assert.deepEqual(errors,[]);
+        samples.push({language,width:320,syntheticSlowSaveData:language==='ht',cold,warm:{ms:Date.now()-warmStarted,requestAssets:requested.size,...await timings(page)}});
+      }finally{await context.close()}
+    }
+
+    // Hold one real full English shard during a language switch. Choosing
+    // the currently displayed language again must cancel the pending switch.
+    const context=await browser.newContext({viewport:{width:1440,height:900}});
+    await context.addInitScript(()=>localStorage.setItem('oxs:language','ht'));
+    const page=await context.newPage();
+    const errors=[];
+    page.on('pageerror',error=>errors.push(error.message));
+    await context.route('**/*',route=>new URL(route.request().url()).origin===fixture.origin?route.continue():route.abort());
+    let releaseShard,noteHeld;
+    const blocked=new Promise(resolve=>{releaseShard=resolve});
+    const held=new Promise(resolve=>{noteHeld=resolve});
+    const heldAsset=[...fullOnly][0];
+    await context.route(`**${heldAsset}`,async route=>{noteHeld();await blocked;await route.continue()});
+    const choose=async nativeName=>{
+      await page.locator('[data-nav-preferences="desktop-guest"] button[aria-haspopup="listbox"]').click();
+      await page.getByRole('option').filter({hasText:nativeName}).first().click();
+    };
+    try {
+      await page.goto(fixture.origin+'/?lang=ht');
+      await heading(page,'ht').waitFor();
+      await choose('English');
+      assert.ok(await Promise.race([held.then(()=>true),delay(15000,false,{ref:false})]),'full English starts only on language switch');
+      await choose('Kreyòl ayisyen');
+      const completed=page.waitForResponse(response=>new URL(response.url()).pathname===heldAsset);
+      releaseShard();
+      await completed;
+      await page.waitForFunction(()=>localStorage.getItem('oxs:language')==='ht');
+      await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+      assert.equal(await page.locator('html').getAttribute('lang'),'ht');
+      await heading(page,'ht').waitFor();
+      await choose('English');
+      await heading(page,'en').waitFor();
+      assert.equal(await page.locator('html').getAttribute('lang'),'en');
+      assert.deepEqual(errors,[]);
+    }finally{releaseShard();await context.close()}
+    console.log(JSON.stringify({localeBootstrap:samples,fullEnglishBuildGzip:gzipSet(full),compactEnglishBuildGzip:gzipSet(compact)}));
+  }finally{await browser.close();await fixture.close()}
+});
+
+test('offline first English switch keeps Haitian Creole preference through the honest offline reload and recovery', {timeout:120000}, async () => {
+  const fixture=await startPwaFixture();
+  fixture.state.user=null;
+  const browser=await chromium.launch({channel:'chrome',headless:true});
+  const context=await browser.newContext({viewport:{width:1440,height:900},serviceWorkers:'allow'});
+  const page=await context.newPage();
+  const ht=require('../src/locales/ht.json'), en=require('../src/locales/en.json');
+  const errors=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  await context.route('**/*',route=>new URL(route.request().url()).origin===fixture.origin?route.continue():route.abort());
+  const chooseEnglish=async ()=>{
+    await page.locator('[data-nav-preferences="desktop-guest"] button[aria-haspopup="listbox"]').click();
+    await page.getByRole('option').filter({hasText:'English'}).first().click();
+  };
+  const showHt=()=>page.getByRole('heading',{name:ht.hero.title.replace(/\s+/g,' '),exact:true}).waitFor();
+  try{
+    // Do not write the preference in an init script: doing so would mask
+    // an erroneous write of the failed English choice on reload.
+    await page.goto(fixture.origin+'/?lang=ht');
+    await showHt();
+    await page.waitForFunction(()=>navigator.serviceWorker.controller?.state==='activated');
+    await context.setOffline(true);
+    await chooseEnglish();
+    await page.getByText(`${ht.common.errorLoading}. ${ht.common.retry}`,{exact:true}).waitFor({timeout:30000});
+    assert.equal(await page.locator('html').getAttribute('lang'),'ht');
+    assert.equal(await page.evaluate(()=>localStorage.getItem('oxs:language')),'ht');
+    assert.equal(new URL(page.url()).searchParams.get('lang'),'ht');
+    await showHt();
+    assert.deepEqual(errors,[],'optional locale failure is handled rather than unhandled');
+    // The application deliberately never caches private document HTML.
+    // Offline navigation yields the existing honest 503 page, not a fake
+    // application success, and the last verified preference survives it.
+    const offlineResponse=await page.reload();
+    assert.equal(offlineResponse.status(),503);
+    assert.equal(await page.evaluate(()=>localStorage.getItem('oxs:language')),'ht');
+    await context.setOffline(false);
+    await page.reload();
+    await showHt();
+    assert.equal(await page.evaluate(()=>localStorage.getItem('oxs:language')),'ht');
+    await chooseEnglish();
+    await page.getByRole('heading',{name:en.hero.title.replace(/\s+/g,' '),exact:true}).waitFor();
+    assert.equal(await page.locator('html').getAttribute('lang'),'en');
+    assert.equal(await page.evaluate(()=>localStorage.getItem('oxs:language')),'en');
+    assert.deepEqual(errors,[]);
+  }finally{await context.setOffline(false);await context.close();await browser.close();await fixture.close()}
+});
+
+test('rare route preload registries stay off the guest shell and denied private deep links', {timeout:120000}, async () => {
+  const fs = require('node:fs'), path = require('node:path');
+  const manifest = JSON.parse(fs.readFileSync(path.join(__dirname,'../dist/.vite/manifest.json'),'utf8'));
+  const names = ['Media','Career','Discovery'];
+  const keys = Object.fromEntries(names.map(name => [name, 'src/utils/deferred'+name+'Routes.js']));
+  const groupAssets = Object.fromEntries(names.map(name => [name,'/'+manifest[keys[name]].file]));
+  const staticClosure = new Set();
+  const visit = key => { if(staticClosure.has(key)) return; staticClosure.add(key); for(const next of manifest[key].imports || []) visit(next); };
+  visit('index.html');
+  for(const name of names) {
+    assert.ok(!staticClosure.has(keys[name]), name+' must not be a static shell import');
+    assert.ok(manifest[keys[name]].dynamicImports?.length, name+' has actual dynamic page import entries');
+  }
+  const fixture=await startPwaFixture();
+  fixture.state.user=null;
+  const browser=await chromium.launch({channel:'chrome',headless:true});
+  try {
+    for(const [route,heading,expected,finalPath] of [
+      ['/', catalogs.en.hero.title, null, '/'],
+      ['/franchise/my-locations', null, null, '/login'],
+      ['/media/messages', null, null, '/login'],
+      ['/blog',catalogs.en.blog.title,'Discovery','/blog'],
+      ['/careers/salaries',catalogs.en.careers.mk.salaries.insightTitle,'Career','/careers/salaries'],
+      ['/media',catalogs.en.media.landing.discoverTitle,'Media','/media'],
+    ]) {
+      const context=await browser.newContext({viewport:{width:1440,height:900},serviceWorkers:'block'});
+      const page=await context.newPage();
+      const assets=new Set(), errors=[];
+      page.on('pageerror',error=>errors.push(error.message));
+      page.on('request',request=>assets.add(new URL(request.url()).pathname));
+      await context.route('**/*',r=>new URL(r.request().url()).origin===fixture.origin?r.continue():r.abort());
+      try {
+        await page.goto(fixture.origin+route+'?lang=en');
+        await page.waitForURL(url=>url.pathname===finalPath);
+        if(heading) await page.getByRole('heading',{name:heading.replace(/\s+/g,' '),exact:true}).first().waitFor();
+        else await page.locator('input[type="email"]').first().waitFor();
+        for(const name of names) assert.equal(assets.has(groupAssets[name]),name===expected,route+': '+name);
+        assert.deepEqual(errors,[]);
+      } finally { await context.close(); }
+    }
+  } finally { await browser.close(); await fixture.close(); }
+});

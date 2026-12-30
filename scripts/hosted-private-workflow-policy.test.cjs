@@ -1,0 +1,21 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const read=f=>fs.readFileSync(path.resolve(__dirname,'../.github/workflows/'+f),'utf8');
+test('private publishing hard-off, exact default triggering CI and pinned signing, no PR packages write',()=>{
+ const privateWorkflow=read('web-image-private.yml'),rehearsal=read('web-image.yml');
+ assert.match(privateWorkflow,/workflow_run:\s+workflows: \[CI\]\s+types: \[completed\]\s+branches: \[old-files-claude\]/);
+ assert.match(privateWorkflow,/vars\.OXSTEED_HOSTED_PRIVATE_PUBLISH == 'true'/);
+ assert.match(privateWorkflow,/workflow_run\.event == 'push'/);
+ assert.match(privateWorkflow,/workflow_run\.head_repository\.full_name == github\.repository/);
+ assert.match(privateWorkflow,/TRIGGER_CI_RUN/);assert.match(privateWorkflow,/test "\$GITHUB_SHA" = "\$RELEASE_SHA"/);
+ assert.match(privateWorkflow,/verify-hosted-web-source\.cjs/);
+ assert.match(privateWorkflow,/ghcr\.io\/oxsteed\/old-file-web-private/);
+ assert.match(privateWorkflow,/actions\/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8/);
+ assert.doesNotMatch(privateWorkflow,/secrets\.|pull_request:|self-hosted/);
+ assert.match(rehearsal,/vars\.OXSTEED_LEGACY_PUBLIC_PUBLISH == 'true'/);
+ const prJob=rehearsal.split('\n  arm64-rehearsal:')[1];
+ assert.match(prJob,/head\.repo\.full_name == github\.repository/);
+ assert.doesNotMatch(prJob,/packages: write|docker push|docker login|secrets\./);
+ assert.match(prJob,/subject-path: web-image-rehearsal\.json/);
+ assert.match(prJob,/productionAuthorized:false/);
+});

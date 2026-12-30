@@ -60,6 +60,10 @@ test('merchant operations desk opens one tool at a time', { timeout: 120000 }, a
     write: false,
     outdir: 'fixture',
     format: 'esm',
+    splitting: true,
+    entryNames: 'fixture',
+    chunkNames: 'chunk-[name]-[hash]',
+    metafile: true,
     define: { 'import.meta.env': '{}' },
     loader: { '.css': 'css', '.svg': 'dataurl' },
     plugins: [{
@@ -92,15 +96,23 @@ test('merchant operations desk opens one tool at a time', { timeout: 120000 }, a
     }],
   });
 
-  const js = bundle.outputFiles.find((file) => file.path.endsWith('.js')).text;
-  const css = bundle.outputFiles.find((file) => file.path.endsWith('.css'))?.text || '';
+  const jsFiles = new Map(bundle.outputFiles.filter(file => file.path.endsWith('.js'))
+    .map(file => ['/' + path.basename(file.path), file.contents]));
+  assert.ok(jsFiles.has('/fixture.js'));
+  const css = bundle.outputFiles.filter(file => file.path.endsWith('.css')).map(file => file.text).join('\n');
+  const deferred = Object.fromEntries(['RestaurantTrainingPanels', 'RestaurantReportsPanel'].map(name => {
+    const output = Object.entries(bundle.metafile.outputs).find(([file, data]) => file.endsWith('.js') && data.entryPoint?.endsWith('/' + name + '.jsx'));
+    assert.ok(output, 'missing split entry ' + name);
+    return [name, '/' + path.basename(output[0])];
+  }));
   const styles = fs.readFileSync(path.join(root, 'src/styles/FoodPages.css'), 'utf8');
   const server = http.createServer((req, res) => {
-    if (req.url === '/fixture.js') {
+    if (jsFiles.has(req.url)) {
       res.setHeader('content-type', 'text/javascript');
-      res.end(js);
+      res.end(jsFiles.get(req.url));
       return;
     }
+    if (req.url.endsWith('.js')) { res.statusCode = 404; res.end(); return; }
     res.setHeader('content-type', 'text/html');
     res.end(`<!doctype html><html><head><meta charset="utf-8"><style>
       :root{--primary-color:#9a3412;--app-text:#142036;--muted-text:#475569;--card-bg:#fff;--border-color:#dbe3ef;--soft-bg:#f1f5f9;--app-bg:#f7f9fc}
@@ -119,11 +131,16 @@ test('merchant operations desk opens one tool at a time', { timeout: 120000 }, a
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   page.setDefaultTimeout(15000);
   const errors = [];
+  const moduleRequests = new Set();
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.hostname !== '127.0.0.1') return route.abort();
+    if (jsFiles.has(url.pathname)) moduleRequests.add(url.pathname);
+    return route.continue();
+  });
   page.on('pageerror', (error) => errors.push(error.message));
-  // A failed third-party script (Stripe.js) is an environment limit,
-  // not a page defect: the sandbox cannot reach js.stripe.com, while
-  // CI can. First-party resource failures still fail the test. Same
-  // pattern as restaurantMultiLocation.browser-check.cjs.
+  // Synthetic mounted test never contacts third-party providers.
+  // First-party resource failures still fail the test.
   page.on('console', (message) => {
     if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) errors.push(`console: ${message.text()}`);
   });
@@ -177,6 +194,7 @@ test('merchant operations desk opens one tool at a time', { timeout: 120000 }, a
 
     await page.getByRole('heading', { name: 'Operations', exact: true }).waitFor();
     await page.getByRole('heading', { name: 'Floor', exact: true }).waitFor();
+    for (const file of Object.values(deferred)) assert.equal(moduleRequests.has(file), false, 'unopened Operations tool loaded initially');
     // Ops panels mount on first visit only, so their counts are unknown
     // on the board: unknown hides, it never reads as a count or an
     // all-clear. The low-stock chip appears only after Inventory has
@@ -185,7 +203,7 @@ test('merchant operations desk opens one tool at a time', { timeout: 120000 }, a
     assert.equal(await page.getByRole('heading', { name: 'In-store screen control center' }).count(), 0);
     assert.equal(await page.getByRole('heading', { name: 'HQ console', exact: true }).count(), 0);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false);
-    assert.deepEqual(await page.evaluate(() => window.calls.filter(({ url }) => /\/screens\/control|\/reports\/|\/accounting\/|\/hq\/|\/inventory\/items|\/checklists|\/sops/.test(url))), [], 'unopened tools should not load their data behind the board');
+    assert.deepEqual(await page.evaluate(() => window.calls.filter(({ url }) => /\/screens\/control|\/reports\/|\/accounting\/|\/hq\/|\/inventory\/items|\/checklists|\/sops|\/training\//.test(url))), [], 'unopened tools should not load their data behind the board');
 
     await page.getByRole('searchbox', { name: 'Find a tool' }).fill('ingredients');
     assert.equal(await page.locator('.fd-ops-tile:visible').count(), 1);
@@ -230,9 +248,20 @@ test('merchant operations desk opens one tool at a time', { timeout: 120000 }, a
     assert.equal(await page.getByLabel('Item name', { exact: true }).inputValue(), 'Unsaved ingredient');
     assert.equal(await page.getByRole('navigation', { name: 'Operating tools' }).getByRole('button', { name: 'Inventory', exact: true }).getAttribute('aria-current'), 'page');
 
+    // Training is an authorized owner tool. The first click requests the actual
+    // split entry and its scoped APIs; no unrelated deferred Reports module.
+    await page.getByRole('navigation', { name: 'Operating tools' }).getByRole('button', { name: 'Staff training', exact: true }).click();
+    await page.waitForFunction(() => window.calls.some(({ url }) => url === '/restaurants/9/training/modules'));
+    assert.ok(moduleRequests.has(deferred.RestaurantTrainingPanels));
+    assert.equal(moduleRequests.has(deferred.RestaurantReportsPanel), false);
+    await page.getByRole('navigation', { name: 'Operating tools' }).getByRole('button', { name: 'Inventory', exact: true }).click();
+    await page.getByRole('heading', { name: 'Inventory', exact: true }).waitFor();
+    assert.equal(await page.getByLabel('Item name', { exact: true }).inputValue(), 'Unsaved ingredient');
+
     // A deferred tool loads on first visit and keeps its controls on return.
     await page.getByRole('navigation', { name: 'Operating tools' }).getByRole('button', { name: 'Reports', exact: true }).click();
     await page.locator('#rpt-from').fill('2026-01-01');
+    assert.ok(moduleRequests.has(deferred.RestaurantReportsPanel), 'Reports module loaded on first visit');
     await page.waitForFunction(() => window.calls.some(({ url }) => url.endsWith('/reports/sales')));
     await page.getByRole('navigation', { name: 'Operating tools' }).getByRole('button', { name: 'Inventory', exact: true }).click();
     await page.getByRole('heading', { name: 'Inventory', exact: true }).waitFor();
