@@ -16,6 +16,8 @@ const first = { id: 'one', customer_id: 'customer', helper_id: 'provider',
   status: 'active', last_message_at: '2026-01-01', last_message_preview: 'Hello' };
 const conversations = [first, { ...first, id: 'two', other_user_id: 'third', other_user_name: 'Sky' }];
 const messages = [];
+const reactionRows = new Map();
+const forViewer = rows => rows.map(row => ({ ...row, user_reacted: row.users.some(u => u.user_id === user.id) }));
 const quote = { kind: 'helper', id: 'fixture', title: 'Test estimate', total_cents: 1200, currency:'USD',currency_code:'USD',status: 'sent' };
 window.shares = [];
 window.payments = [];
@@ -51,13 +53,35 @@ window.api = {
     if (url === '/chat/payments/credit-hint') data = { partnerEligible: true, canPay: !!window.eligible };
     if (url === '/messages/conversations') data = { conversations };
     if (url.endsWith('/meta')) data = conversations.find(c => url.includes('/' + c.id + '/'));
-    if (url === '/messages/conversations/one') data = [...messages];
+    if (url === '/messages/conversations/one') data = messages.map(m => ({...m, ...(window.enableReactionFixture ? {reactions:forViewer(reactionRows.get(m.id)||[])} : {})}));
     if (url.includes('guest-inquiries/')) data = url.endsWith('/messages') ? [] : { other_user_name: 'Guest' };
     if (url === '/chat/quotes/list') data = { quotes: [],newQuoteCurrency:'USD' };
     if (url === '/chat/quotes/helper/fixture') data = quote;
     return { data };
   },
-  async post(url, body) {
+  async post(url, body, options = {}) {
+    if (window.enableReactionFixture && url.endsWith('/reactions')) {
+      const id=url.split('/').at(-2);
+      const byReaction=new Map((reactionRows.get(id)||[]).map(r=>[r.reaction,r.users]));
+      const users=byReaction.get(body.reaction)||[];
+      if(!users.some(u=>u.user_id===user.id))users.push({user_id:user.id,name:helper?'Provider':'Customer'});
+      byReaction.set(body.reaction,users);
+      const all=[...byReaction].map(([reaction,users])=>({reaction,users,count:users.length}));
+      reactionRows.set(id,all);
+      await relay('message:reaction',{conversationId:'one',messageId:id,allReactions:all});
+      return {data:{allReactions:forViewer(all)}};
+    }
+
+    if (/^\/messages\/(conversations|guest-inquiries)\/[^/]+\/attachments$/.test(url)) {
+      const file = body.get('file');
+      voiceMedia.uploadCalls.push({ url, name: file.name, size: file.size, mimeType: file.type });
+      options.signal?.addEventListener('abort', () => { voiceMedia.uploadAborted = true; }, { once: true });
+      if (voiceMedia.deferUpload) await new Promise(resolve => { voiceMedia.releaseUpload = resolve; });
+      if (voiceMedia.failedUpload) throw Error('synthetic upload failure');
+      if (voiceMedia.missingUpload) return { data: {} };
+      return { data: { url: 'https://fixture.invalid/voice-note', key: 'chat-attachments/fixture/' + file.name,
+        name: file.name, mimeType: file.type, size: file.size } };
+    }
     if (url === '/businesses/41/messages/counter/attachments') {
       return { data: { key: 'chat-attachments/c-one/b-41/c-counter/' + 'a'.repeat(32) + '.pdf',
         url: 'https://fixture.invalid/receipt', name: 'fixture.pdf', mimeType: 'application/pdf', size: 10 } };
@@ -90,11 +114,24 @@ window.api = {
     }
     return { data: {} };
   },
+  async delete(url,{data}={}) {
+    const id=url.split('/').at(-2);
+    const all=(reactionRows.get(id)||[]).map(r=>({...r,users:r.reaction===data.reaction?r.users.filter(u=>u.user_id!==user.id):r.users})).map(r=>({...r,count:r.users.length})).filter(r=>r.count);
+    reactionRows.set(id,all);
+    await relay('message:reaction_removed',{conversationId:'one',messageId:id,allReactions:all});
+    return {data:{allReactions:forViewer(all)}};
+  },
   async patch() { return { data: {} }; },
   async put() { return { data: {} }; },
 };
 const listeners = new Map();
-window.receive = (event, data) => listeners.get(event)?.forEach(fn => fn(data));
+window.receive = (event, data) => {
+  if (window.enableReactionFixture && data.conversationId==='one') {
+    if (event==='message:new' && !messages.some(m=>m.id===data.message.id)) messages.push(data.message);
+    if (event==='message:reaction' || event==='message:reaction_removed') reactionRows.set(data.messageId,data.allReactions);
+  }
+  listeners.get(event)?.forEach(fn => fn(data));
+};
 window.socket = {
   connected: true,
   on(event, fn) {
@@ -115,8 +152,32 @@ window.socket = {
   },
 };
 window.tracks = [];
+window.voiceMedia = { recorders: [], uploadCalls: [], failedUpload: false };
+window.MediaRecorder = class {
+  static isTypeSupported(type) { return (voiceMedia.supportedTypes || ['audio/webm;codecs=opus', 'audio/webm', 'video/webm']).includes(type); }
+  constructor(stream, options) {
+    this.stream = stream;
+    this.mimeType = options?.mimeType || 'audio/webm';
+    this.state = 'inactive';
+    voiceMedia.recorders.push(this);
+  }
+  start() {
+    if (voiceMedia.failStart) throw Error('synthetic recording start failure');
+    this.state = 'recording';
+  }
+  stop() {
+    if (this.state === 'inactive') return;
+    this.state = 'inactive';
+    setTimeout(() => {
+      this.ondataavailable?.({ data: new Blob(['synthetic audio'], { type: 'audio/webm' }) });
+      this.onstop?.();
+    }, 20);
+  }
+};
 Object.defineProperty(navigator, 'mediaDevices', { value: {
   async getUserMedia({ video }) {
+    voiceMedia.permissionRequests = (voiceMedia.permissionRequests || 0) + 1;
+    if (voiceMedia.deferMic) await new Promise(resolve => { voiceMedia.releaseMic = resolve; });
     if (window.denied) throw Error('denied');
     const list = (video ? ['audio', 'video'] : ['audio']).map(kind => {
       const track = Object.assign(new EventTarget(), { kind, enabled: true, stop() { this.stopped = true; } });

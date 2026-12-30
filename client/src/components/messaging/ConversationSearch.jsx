@@ -1,3 +1,4 @@
+import { isImeComposing } from '../../utils/keyboardInput.js';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronDown, ChevronUp, Search, X } from 'lucide-react';
@@ -103,6 +104,7 @@ export default function ConversationSearch({
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             onKeyDown={(event) => {
+              if (isImeComposing(event)) return;
               if (event.key === 'Enter') {
                 event.preventDefault();
                 step(event.shiftKey ? -1 : 1);

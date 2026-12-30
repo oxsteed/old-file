@@ -251,9 +251,11 @@ router.post('/users/:userId/block', strictLimiter, async (req, res) => {
     );
     if (!target) return res.status(404).json({ error: 'User not found', code: 'user_not_found' });
     await pool.query(
+      // Explicit permanent re-block refreshes the generation; old timed
+      // records must not silently release it.
       `INSERT INTO user_blocks (blocker_id, blocked_id)
        VALUES ($1, $2)
-       ON CONFLICT (blocker_id, blocked_id) DO NOTHING`,
+       ON CONFLICT (blocker_id, blocked_id) DO UPDATE SET created_at = NOW()`,
       [blockerId, blockedId]
     );
     logger.info('User blocked', { blockerId, blockedId });
@@ -289,7 +291,11 @@ router.delete('/users/:userId/block', strictLimiter, async (req, res) => {
     );
     if (!target) return res.status(404).json({ error: 'User not found', code: 'user_not_found' });
     await pool.query(
-      'DELETE FROM user_blocks WHERE blocker_id = $1 AND blocked_id = $2',
+      `WITH removed AS (
+         DELETE FROM user_blocks WHERE blocker_id = $1 AND blocked_id = $2
+       )
+       UPDATE msg_conversation_blocks SET ended_at = NOW(), ended_by = $1
+       WHERE blocker_id = $1 AND blocked_id = $2 AND ended_at IS NULL`,
       [blockerId, blockedId]
     );
     await logUserAction({

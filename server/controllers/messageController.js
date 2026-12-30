@@ -586,12 +586,28 @@ const getOrCreateConversation = async (req, res) => {
   try {
     const userId = req.user.id;
     const { jobId, businessId } = req.body;
-    const helperId = req.body.helperId || req.body.userId || req.body.ownerId;
+    let helperId = req.body.helperId || req.body.userId || req.body.ownerId;
+    let resolvedBusinessOwner = false;
+    // Public business profiles deliberately omit their owner's user ID.
+    // Resolve an active, visible business on the server when opening its
+    // authenticated booking conversation; never accept a foreign owner.
+    if (!helperId && businessId) {
+      const id = Number(businessId);
+      if (!Number.isSafeInteger(id) || id <= 0) return res.status(400).json({error:'Invalid business ID'});
+      const {rows:[business]} = await pool.query(
+        `SELECT user_id FROM businesses WHERE id=$1 AND is_active=TRUE AND is_listed=TRUE
+          AND deleted_at IS NULL AND COALESCE(is_hidden_by_admin,FALSE)=FALSE`,[id]);
+      if (!business?.user_id) return res.status(404).json({error:'Business not found'});
+      helperId=business.user_id;
+      resolvedBusinessOwner=true;
+    }
 
     if (!helperId) return res.status(400).json({ error: 'Helper ID is required' });
 
     // Helpers, tool owners, and anyone with a rental listing can be messaged.
-    const helperCheck = await pool.query(
+    const helperCheck = resolvedBusinessOwner
+      ? await pool.query('SELECT id FROM users WHERE id=$1 AND deleted_at IS NULL AND is_active=TRUE',[helperId])
+      : await pool.query(
       `SELECT id FROM users
        WHERE id = $1
          AND deleted_at IS NULL
@@ -842,7 +858,20 @@ const getMessages = async (req, res, next) => {
               EXISTS (
                 SELECT 1 FROM message_stars s
                 WHERE s.message_id = m.id AND s.user_id = $2
-              ) AS starred_by_me
+              ) AS starred_by_me,
+              COALESCE((
+                SELECT json_agg(reaction_row ORDER BY reaction_row.reaction)
+                FROM (
+                  SELECT mr.reaction, COUNT(*)::int AS count,
+                    array_agg(json_build_object('user_id', reactor.id, 'name', reactor.first_name || ' ' || reactor.last_name))
+                      FILTER (WHERE reactor.id IS NOT NULL) AS users,
+                    BOOL_OR(mr.user_id = $2) AS user_reacted
+                  FROM message_reactions mr
+                  LEFT JOIN users reactor ON reactor.id = mr.user_id
+                  WHERE mr.message_id = m.id
+                  GROUP BY mr.reaction
+                ) reaction_row
+              ), '[]'::json) AS reactions
        FROM messages m
        LEFT JOIN users u ON m.sender_id = u.id
        LEFT JOIN messages rm ON rm.id = m.reply_to_message_id AND rm.deleted_at IS NULL${primaryMessageEncryption.READ_PRIMARY_MESSAGES ? ' AND rm.conversation_id=m.conversation_id' : ''}
@@ -1618,6 +1647,30 @@ const editMessage = async (req, res) => {
   }
 };
 
+// Reaction data is authorized per conversation AND message. These identifiers
+// must never be independently trusted: a caller can choose both in the URL.
+async function readScopedMessageReactions(conversationId, messageId, userId) {
+  const result = await pool.query(
+    `SELECT mr.reaction, COUNT(*)::int AS count,
+            array_agg(json_build_object('user_id', u.id, 'name', u.first_name || ' ' || u.last_name))
+              FILTER (WHERE u.id IS NOT NULL) AS users,
+            BOOL_OR(mr.user_id = $3) AS user_reacted
+       FROM message_reactions mr
+       JOIN messages m ON m.id = mr.message_id
+       LEFT JOIN users u ON mr.user_id = u.id
+       WHERE m.id = $1 AND m.conversation_id = $2 AND m.deleted_at IS NULL
+       GROUP BY mr.reaction`,
+    [messageId, conversationId, userId]
+  );
+  return result.rows;
+}
+
+function reactionBroadcastRows(rows) {
+  // The actor-specific user_reacted value belongs only in their HTTP reply.
+  // Other viewers can derive their own value from reaction users.
+  return rows.map(({ user_reacted, ...row }) => row);
+}
+
 // Add a reaction to a message
 const addReaction = async (req, res) => {
   try {
@@ -1658,20 +1711,15 @@ const addReaction = async (req, res) => {
     // Insert or ignore if reaction already exists (upsert behavior)
     const result = await pool.query(
       `INSERT INTO message_reactions (message_id, user_id, reaction)
-       VALUES ($1, $2, $3)
+       SELECT m.id, $2, $3 FROM messages m
+       WHERE m.id = $1 AND m.conversation_id = $4 AND m.deleted_at IS NULL
        ON CONFLICT (message_id, user_id, reaction) DO NOTHING
        RETURNING *`,
-      [messageId, userId, reaction]
+      [messageId, userId, reaction, conversationId]
     );
 
     // Fetch all reactions for this message to broadcast the updated state
-    const reactionsResult = await pool.query(
-      `SELECT reaction, COUNT(*) as count, array_agg(user_id) as users
-       FROM message_reactions
-       WHERE message_id = $1
-       GROUP BY reaction`,
-      [messageId]
-    );
+    const reactions = await readScopedMessageReactions(conversationId, messageId, userId);
 
     // Broadcast reaction update to all participants in the conversation
     socketService.broadcastToConversation(conversationId, 'message:reaction', {
@@ -1679,10 +1727,10 @@ const addReaction = async (req, res) => {
       messageId,
       reaction,
       userId,
-      allReactions: reactionsResult.rows,
+      allReactions: reactionBroadcastRows(reactions),
     });
 
-    res.status(201).json({ reaction, allReactions: reactionsResult.rows });
+    res.status(201).json({ reaction, allReactions: reactions });
   } catch (error) {
     logger.error('Error adding reaction', { err: error.message });
     res.status(500).json({ error: 'Failed to add reaction' });
@@ -1723,8 +1771,10 @@ const removeReaction = async (req, res) => {
     const deleteResult = await pool.query(
       `DELETE FROM message_reactions
        WHERE message_id = $1 AND user_id = $2 AND reaction = $3
+         AND EXISTS (SELECT 1 FROM messages m
+           WHERE m.id = $1 AND m.conversation_id = $4 AND m.deleted_at IS NULL)
        RETURNING *`,
-      [messageId, userId, reaction]
+      [messageId, userId, reaction, conversationId]
     );
 
     if (deleteResult.rows.length === 0) {
@@ -1732,13 +1782,7 @@ const removeReaction = async (req, res) => {
     }
 
     // Fetch updated reactions for this message
-    const reactionsResult = await pool.query(
-      `SELECT reaction, COUNT(*) as count, array_agg(user_id) as users
-       FROM message_reactions
-       WHERE message_id = $1
-       GROUP BY reaction`,
-      [messageId]
-    );
+    const reactions = await readScopedMessageReactions(conversationId, messageId, userId);
 
     // Broadcast reaction update
     socketService.broadcastToConversation(conversationId, 'message:reaction_removed', {
@@ -1746,10 +1790,10 @@ const removeReaction = async (req, res) => {
       messageId,
       reaction,
       userId,
-      allReactions: reactionsResult.rows,
+      allReactions: reactionBroadcastRows(reactions),
     });
 
-    res.json({ reaction, allReactions: reactionsResult.rows });
+    res.json({ reaction, allReactions: reactions });
   } catch (error) {
     logger.error('Error removing reaction', { err: error.message });
     res.status(500).json({ error: 'Failed to remove reaction' });
@@ -1990,22 +2034,13 @@ const getMessageReactions = async (req, res) => {
     );
     if (conv.rows.length === 0) return res.status(403).json({ error: 'Access denied' });
 
-    // Fetch all reactions and details
-    const result = await pool.query(
-      `SELECT
-         mr.reaction,
-         COUNT(*) as count,
-         array_agg(json_build_object('user_id', u.id, 'name', u.first_name || ' ' || u.last_name))
-           FILTER (WHERE u.id IS NOT NULL) as users,
-         BOOL_OR(mr.user_id = $2) as user_reacted
-       FROM message_reactions mr
-       LEFT JOIN users u ON mr.user_id = u.id
-       WHERE mr.message_id = $1
-       GROUP BY mr.reaction`,
-      [messageId, userId]
+    const msg = await pool.query(
+      'SELECT id FROM messages WHERE id = $1 AND conversation_id = $2 AND deleted_at IS NULL',
+      [messageId, conversationId]
     );
+    if (msg.rows.length === 0) return res.status(404).json({ error: 'Message not found' });
 
-    res.json(result.rows);
+    res.json(await readScopedMessageReactions(conversationId, messageId, userId));
   } catch (error) {
     logger.error('Error fetching reactions', { err: error.message });
     res.status(500).json({ error: 'Failed to fetch reactions' });
@@ -2612,6 +2647,7 @@ const getThreadGallery = async (req, res) => {
 };
 
 module.exports = {
+  refreshGuestAttachmentUrls,
   getOrCreateJobConversation,
   getConversations,
   getGuestInquiries,

@@ -15,6 +15,7 @@ const { logUserAction } = require('../services/auditService');
 const { isDiditVerificationFresh } = require('../utils/diditGate');
 const { redactTranscriptLine } = require('../utils/msgTrustRedact');
 const { conversationParticipantSql } = require('../services/chatThreadAccess');
+const { getActiveConversationBlock } = require('../services/conversationSendPolicy');
 
 const ID_PATTERN = /^(?:[1-9][0-9]*|[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i;
 const BLOCK_REASONS = ['spam', 'harassment', 'fraud', 'scam', 'inappropriate', 'other'];
@@ -165,40 +166,7 @@ async function getTrustStatus(req, res) {
 
     let block = null;
     try {
-      const blocked = await pool.query(
-        `SELECT mb.reason, mb.duration, mb.expires_at, mb.created_at,
-                mb.ended_at, ub.blocker_id, ub.blocked_id, j.status AS job_status
-         FROM user_blocks ub
-         LEFT JOIN msg_conversation_blocks mb
-           ON mb.conversation_id = $1
-          AND ((mb.blocker_id = ub.blocker_id AND mb.blocked_id = ub.blocked_id)
-            OR (mb.blocker_id = ub.blocked_id AND mb.blocked_id = ub.blocker_id))
-          AND mb.ended_at IS NULL
-         LEFT JOIN conversations c ON c.id = $1
-         LEFT JOIN jobs j ON j.id = c.job_id
-         WHERE (ub.blocker_id = $2 AND ub.blocked_id = $3)
-            OR (ub.blocker_id = $3 AND ub.blocked_id = $2)
-         ORDER BY mb.created_at DESC NULLS LAST LIMIT 1`,
-        [conversationId, conv.customer_id, conv.helper_id]
-      );
-      const row = blocked?.rows?.[0];
-      if (row) {
-        // D-1505: an expired record (day limit passed, job ended, or ended)
-        // is not an active block; the stale user_blocks row is cleaned up
-        // lazily by hasConversationBlock on the next send/edit attempt.
-        const expired = Boolean(row.ended_at)
-          || (row.duration === 'job_end' && JOB_END_STATUSES.includes(row.job_status))
-          || (row.expires_at && new Date(row.expires_at) <= new Date());
-        if (!expired) {
-          block = {
-            blocked: true,
-            blockedByMe: String(row.blocker_id) === String(userId),
-            reason: row.reason || null,
-            duration: row.duration || 'permanent',
-            expiresAt: row.expires_at || null,
-          };
-        }
-      }
+      block = await getActiveConversationBlock(pool, conversationId, userId);
     } catch (err) {
       logger.warn('Trust block lookup failed', { error: err.message });
     }
@@ -260,14 +228,16 @@ async function blockConversation(req, res) {
     if (duration === 'days_7') expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
     if (duration === 'days_30') expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
 
+    // Atomic refresh of the directed pair and its timed evidence. The row
+    // timestamp is a generation fence against stale expiry cleanup.
     await pool.query(
-      `INSERT INTO user_blocks (blocker_id, blocked_id) VALUES ($1, $2)
-       ON CONFLICT (blocker_id, blocked_id) DO NOTHING`,
-      [userId, otherId]
-    );
-    await pool.query(
-      `INSERT INTO msg_conversation_blocks (blocker_id, blocked_id, conversation_id, reason, duration, expires_at)
-       VALUES ($1, $2, $3, $4, $5, $6)`,
+      `WITH blocked AS (
+         INSERT INTO user_blocks (blocker_id, blocked_id) VALUES ($1, $2)
+         ON CONFLICT (blocker_id, blocked_id) DO UPDATE SET created_at = NOW()
+         RETURNING blocker_id, blocked_id
+       )
+       INSERT INTO msg_conversation_blocks (blocker_id, blocked_id, conversation_id, reason, duration, expires_at)
+       SELECT blocker_id, blocked_id, $3, $4, $5, $6 FROM blocked`,
       [userId, otherId, conversationId, reason, duration, expiresAt]
     );
     try {
@@ -296,15 +266,15 @@ async function unblockConversation(req, res) {
     const conv = await findConversation(pool, conversationId, userId);
     if (!conv) return res.status(403).json({ error: 'Access denied' });
     const otherId = otherParticipantId(conv, userId);
+    // Unblocking already removes the global directed pair. Close its open
+    // metadata across threads atomically so it cannot revive on re-block.
     await pool.query(
-      'DELETE FROM user_blocks WHERE blocker_id = $1 AND blocked_id = $2',
+      `WITH removed AS (
+         DELETE FROM user_blocks WHERE blocker_id = $1 AND blocked_id = $2
+       )
+       UPDATE msg_conversation_blocks SET ended_at = NOW(), ended_by = $1
+       WHERE blocker_id = $1 AND blocked_id = $2 AND ended_at IS NULL`,
       [userId, otherId]
-    );
-    await pool.query(
-      `UPDATE msg_conversation_blocks
-       SET ended_at = NOW(), ended_by = $1
-       WHERE conversation_id = $2 AND blocker_id = $1 AND blocked_id = $3 AND ended_at IS NULL`,
-      [userId, conversationId, otherId]
     );
     try {
       await logUserAction({

@@ -1,5 +1,5 @@
 /**
- * Build a real handoff from profile-messenger OxSteed AI → /support/escalation.
+ * Build a real handoff from the profile messenger → /support/escalation.
  * Query params survive refresh; location.state carries optional message summary.
  */
 
@@ -45,7 +45,7 @@ export function buildSupportEscalationHandoff({
 
   let prefillMessage = '';
   if (contextLines.length || summary) {
-    const parts = ['[From profile OxSteed AI chat — requesting human support]'];
+    const parts = ['[From profile messenger — requesting human support]'];
     if (contextLines.length) parts.push(contextLines.join('\n'));
     if (summary) parts.push('', 'Recent messages:', summary);
     prefillMessage = parts.join('\n').slice(0, 5000);
@@ -76,12 +76,13 @@ function summarizeTimeline(timeline) {
   if (!messages.length) return '';
 
   const lines = messages.map((item) => {
-    const role =
-      item.authorType === 'visitor' || item.authorType === 'user' || item.authorType === 'customer'
-        ? 'Visitor'
-        : item.authorType === 'helper' || item.authorType === 'business'
-          ? 'Helper'
-          : 'OxSteed AI';
+    const roles = {
+      visitor:'Visitor', user:'Visitor', customer:'Visitor',
+      helper:'Provider', business:'Provider', helper_human:'Provider',
+      helper_ai:'Provider assistant', oxsteed_ai:'OxSteed AI',
+      oxsteed_human:'OxSteed support', ai:'AI assistant',
+    };
+    const role = Object.hasOwn(roles, item.authorType) ? roles[item.authorType] : 'Participant';
     const content = String(item.content).replace(/\s+/g, ' ').trim().slice(0, 280);
     return `${role}: ${content}`;
   });

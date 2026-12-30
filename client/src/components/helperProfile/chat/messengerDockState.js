@@ -123,6 +123,48 @@ export function writeGuestContact(
 }
 
 
+/** Keep only non-secret pending challenge metadata, never either emailed code. */
+function guestPendingKey(helperId, businessId) {
+  return `oxs:guest-pending:${helperId}:${businessId ?? 'personal'}`;
+}
+
+export function readGuestPendingChallenge(helperId, businessId, storage = globalThis.sessionStorage) {
+  try {
+    const key = guestPendingKey(helperId, businessId);
+    const record = JSON.parse(storage?.getItem?.(key) || 'null');
+    const contact = readGuestContact(helperId, businessId, storage);
+    if (!record?.sessionId || !contact || contact.email !== record.email ||
+        !Number.isFinite(record.expiresAt) || record.expiresAt <= Date.now()) {
+      storage?.removeItem?.(key);
+      return null;
+    }
+    return {
+      sessionId: String(record.sessionId),
+      emailMasked: String(record.emailMasked || ''),
+      accessCodeRequired: Boolean(record.accessCodeRequired),
+      historyExpired: Boolean(record.historyExpired),
+      resendAt: Number(record.resendAt) || 0,
+    };
+  } catch { return null; }
+}
+
+export function writeGuestPendingChallenge(helperId, businessId, data, storage = globalThis.sessionStorage) {
+  try {
+    const {sessionId, email, emailMasked, accessCodeRequired, historyExpired, resendAt, expiresInSeconds} = data;
+    const ttl = Number(expiresInSeconds);
+    if (!sessionId || !isValidGuestEmail(email) || !Number.isFinite(ttl) || ttl <= 0) return false;
+    storage?.setItem?.(guestPendingKey(helperId, businessId), JSON.stringify({
+      sessionId, email, emailMasked, accessCodeRequired, historyExpired, resendAt,
+      expiresAt: Date.now() + Math.min(ttl, 900) * 1000,
+    }));
+    return true;
+  } catch { return false; }
+}
+
+export function clearGuestPendingChallenge(helperId, businessId, storage = globalThis.sessionStorage) {
+  try { storage?.removeItem?.(guestPendingKey(helperId, businessId)); } catch { /* ignore */ }
+}
+
 /** Session key for verified guest token bound to a helper/business profile. */
 export function guestVerifiedStorageKey(helperId, businessId) {
   return `oxs:guest-verified:${helperId}:${businessId ?? 'personal'}`;
@@ -247,6 +289,19 @@ export function shouldConnectGuestProfileChatSocket({
   return true;
 }
 
+/** Normalize only usable attachment links and metadata (never expose a raw storage key). */
+function normalizeGuestAttachments(items, messageId) {
+  return (Array.isArray(items) ? items : []).flatMap((item, index) => {
+    const url = typeof item?.url === 'string' ? item.url : '';
+    if (!/^https?:\/\//i.test(url) && !/^data:(?:image\/(?:png|jpeg|gif|webp)|audio\/[a-z0-9.+-]+|application\/(?:pdf|octet-stream));base64,/i.test(url)) return [];
+    const mime = String(item.type || item.mimeType || '');
+    const name = String(item.filename || item.name || 'Attachment');
+    return [{ id: `${messageId}-attachment-${index}`, url, name,
+      type: mime.startsWith('image/') ? 'image' : mime === 'application/pdf' ? 'document' : 'other',
+      ...(Number.isFinite(Number(item.size)) && Number(item.size) > 0 ? { size: Number(item.size) } : {}) }];
+  });
+}
+
 /**
  * Map guest_chat:message / profile_chat:new_message payloads into a timeline message.
  * Skips guest-authored echoes (guest UI already appended those from HTTP send).
@@ -265,13 +320,16 @@ export function normalizeGuestLiveSocketMessage(payload, eventName = '') {
     const senderType = String(payload.senderType || payload.sender_type || '').toLowerCase();
     if (senderType === 'guest') return null;
     const content = String(payload.message || payload.content || '').trim();
-    if (!content) return null;
+    const id = String(payload.messageId || payload.id || `guest-live-${Date.now()}`);
+    const attachments = normalizeGuestAttachments(payload.attachments, id);
+    if (!content && !attachments.length) return null;
     const authorType =
       senderType === 'system' || senderType === 'system_ai' || senderType === 'ai'
         ? 'helper_ai'
         : 'helper_human';
     return {
-      id: String(payload.messageId || payload.id || `guest-live-${Date.now()}`),
+      id,
+      ...(attachments.length ? { attachments } : {}),
       itemType: 'message',
       authorType,
       content,
@@ -288,9 +346,11 @@ export function normalizeGuestLiveSocketMessage(payload, eventName = '') {
   if (senderType === 'guest') return null;
 
   const content = String(
-    msg?.content || msg?.message || payload.content || payload.message || '',
+    msg?.content || msg?.message || payload.content || (typeof payload.message === 'string' ? payload.message : ''),
   ).trim();
-  if (!content) return null;
+  const id = String(msg?.id || payload.messageId || payload.id || `guest-live-${Date.now()}`);
+  const attachments = normalizeGuestAttachments(msg?.attachments || payload.attachments, id);
+  if (!content && !attachments.length) return null;
 
   // Guest-inquiry broadcasts to helpers often lack helper sender_type; ignore those
   // unless this is clearly a provider/system reply for this guest session.
@@ -304,12 +364,8 @@ export function normalizeGuestLiveSocketMessage(payload, eventName = '') {
       : 'helper_human';
 
   return {
-    id: String(
-      msg?.id ||
-        payload.messageId ||
-        payload.id ||
-        `guest-live-${Date.now()}`,
-    ),
+    id,
+    ...(attachments.length ? { attachments } : {}),
     itemType: 'message',
     authorType,
     content,
@@ -338,11 +394,13 @@ export function normalizeGuestLiveSocketMessage(payload, eventName = '') {
  * True when an incoming live message should append (same id or identical recent body).
  */
 export function shouldAppendGuestLiveMessage(timeline, incoming) {
-  if (!incoming?.id || !incoming?.content) return false;
+  if (!incoming?.id || (!incoming?.content && !incoming?.attachments?.length)) return false;
   const items = Array.isArray(timeline) ? timeline : [];
   if (items.some((item) => item?.itemType === 'message' && String(item.id) === String(incoming.id))) {
     return false;
   }
+  // Distinct attachment messages must not be deduped merely by caption or empty body.
+  if (incoming.attachments?.length) return true;
   const incomingTs = Date.parse(incoming.timestamp || '') || 0;
   const duplicate = items.some((item) => {
     if (item?.itemType !== 'message') return false;
@@ -353,4 +411,40 @@ export function shouldAppendGuestLiveMessage(timeline, incoming) {
     return Math.abs(incomingTs - itemTs) < 15_000;
   });
   return !duplicate;
+}
+
+/** Merge authoritative guest history without dropping drafts, local AI events
+ * or new socket messages. Reconcile an own optimistic send by its durable
+ * client id; identical text from distinct server rows is not a duplicate. */
+export function mergeGuestHistory(timeline, history) {
+  const merged = Array.isArray(timeline) ? [...timeline] : [];
+  const knownAuthors = new Set(['user', 'helper_human', 'helper_ai']);
+  for (const row of Array.isArray(history) ? history : []) {
+    if (!row || row.itemType !== 'message' || !String(row.id ?? '').trim()
+      || !knownAuthors.has(row.authorType) || typeof row.content !== 'string'
+      || !Number.isFinite(Date.parse(row.timestamp))) continue;
+    const id = String(row.id);
+    const clientMessageId = row.authorType === 'user' && row.clientMessageId ? String(row.clientMessageId) : undefined;
+    const serverMessage = {
+      id, itemType: 'message', authorType: row.authorType, content: row.content,
+      timestamp: row.timestamp,
+      ...(Array.isArray(row.attachments) ? { attachments: normalizeGuestAttachments(row.attachments, id) } : {}),
+      ...(typeof row.sender_name === 'string' ? { sender_name: row.sender_name } : {}),
+      ...(clientMessageId ? { clientMessageId } : {}),
+      ...(row.authorType === 'user' ? { deliveryStatus: 'delivered' } : {}),
+    };
+    const index = merged.findIndex(item => item?.itemType === 'message'
+      && (String(item.id) === id || (clientMessageId && item.authorType === 'user'
+        && String(item.clientMessageId || '') === clientMessageId)));
+    if (index === -1) merged.push(serverMessage);
+    else merged[index] = { ...merged[index], ...serverMessage };
+  }
+  const seen = new Set();
+  return merged.filter(item => {
+    if (item?.itemType !== 'message') return true;
+    const id = String(item.id);
+    if (seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  }).sort((a, b) => (Date.parse(a.timestamp || '') || 0) - (Date.parse(b.timestamp || '') || 0));
 }

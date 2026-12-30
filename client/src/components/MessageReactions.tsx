@@ -7,7 +7,7 @@ import toast from 'react-hot-toast';
 interface Reaction {
   reaction: string;
   count: number;
-  users?: { user_id: number; name: string }[];
+  users?: { user_id: number | string; name: string }[];
   user_reacted?: boolean;
 }
 
@@ -111,7 +111,7 @@ export default function MessageReactions({
   }
 
   return (
-    <div className="msg-reactions">
+    <div className="msg-reactions" data-expanded={showPicker}>
       {/* Display existing reactions */}
       {reactions.map((r) => (
         <button
