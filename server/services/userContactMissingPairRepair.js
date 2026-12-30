@@ -312,6 +312,83 @@ async function censusConfiguredUserContacts(pool,options={}){
   }finally{if(client)client.release();}
 }
 
+// A separate contact-only verification receipt, never a global rotation sweep.
+// Private operator API only: the caller must authenticate the actual owner
+// approval, config, serving release and repair journal before invoking it.
+// The transaction independently recomputes every row and writes only an
+// aggregate evidence record; it cannot touch user/contact or successor data.
+const CONTACT_VERIFY_MODE='contact_verify';
+const CONTACT_VERIFY_VERSION='users-contact-verification-v1';
+function evidenceDigest(value){
+  return crypto.createHash('sha256').update(JSON.stringify(Object.fromEntries(Object.keys(value).sort().map(k=>[k,value[k]])))).digest('hex');
+}
+function verifyEvidenceOptions(options){
+  check(options&&Object.keys(options).every(k=>['env','expectedKeyProof','expectedScope','expectedCounts','repairIntentDigest','batchSize','runId'].includes(k)),'verification_input');
+  const {env,expectedKeyProof,expectedScope,expectedCounts,repairIntentDigest,batchSize=250,runId}=options;
+  const ctx=proofContext(env),scope=validatedScope(expectedScope);requireProof(ctx,expectedKeyProof);
+  check(ctx.proof.blindIndexKeySource==='dedicated'&&HASH.test(repairIntentDigest||'')
+    &&Number.isSafeInteger(batchSize)&&batchSize>=1&&batchSize<=MAX_ROWS
+    &&expectedCounts&&Object.keys(expectedCounts).sort().join(',')===COUNTS.slice().sort().join(',')
+    &&COUNTS.every(k=>Number.isSafeInteger(expectedCounts[k])&&expectedCounts[k]>=0)
+    &&expectedCounts.activeRows>0&&expectedCounts.activeRows<=MAX_ROWS
+    &&expectedCounts.deletedWithContactMaterial===0&&expectedCounts.missingPairs===0&&expectedCounts.missingIndexes===0
+    &&expectedCounts.repairableRows===0&&expectedCounts.verifiedRows===expectedCounts.activeRows&&!blockers(expectedCounts),'verification_input');
+  return {env,ctx,scope,batchSize,runId,report:Object.freeze({version:CONTACT_VERIFY_VERSION,mode:CONTACT_VERIFY_MODE,
+    scope:'users.email_phone_only',repairIntentDigest,scopeDigest:evidenceDigest(scope),keyProofDigest:evidenceDigest(ctx.proof),
+    counts:Object.freeze(Object.fromEntries(COUNTS.map(k=>[k,expectedCounts[k]]))),globalSweep:false,activationChanged:false})};
+}
+function matchingReceipt(a,b){
+  return a&&Object.keys(a).sort().join(',')===Object.keys(b).sort().join(',')
+    &&Object.keys(b).every(k=>k==='counts'?equalCounts(b.counts,a.counts):a[k]===b[k]);
+}
+async function scopedContactVerification(pool,options,record){
+  const {env,ctx,scope,batchSize,runId,report}=verifyEvidenceOptions(options);
+  check(record?runId===undefined:typeof runId==='string'&&/^[1-9][0-9]{0,18}$/.test(runId)&&BigInt(runId)<=9223372036854775807n,'verification_input');
+  let client,transaction=false,commitPending=false;
+  try{
+    client=await pool.connect();await setupScoped(client,record);transaction=true;
+    if(record){
+      // Prevent competing verifier receipts and concurrent contact changes
+      // during the census. NOWAIT is intentionally fail-closed.
+      await client.query('LOCK TABLE public.users, public.user_contact_successor_indexes IN SHARE MODE NOWAIT');
+      await client.query('LOCK TABLE public.encryption_rotation_runs IN SHARE ROW EXCLUSIVE MODE NOWAIT');
+    }
+    await proveScopedTransaction(client,scope,{write:record});
+    await requireEmptySuccessor(client);
+    const {tally}=await census(client,ctx,batchSize,{collectPlans:false});
+    check(equalCounts(tally,report.counts),'verification_census_changed');
+    requireProof(proofContext(env),ctx.proof);
+    await proveScopedTransaction(client,scope,{write:record});
+    let row;
+    if(record){
+      const prior=await client.query(`SELECT id::text FROM public.encryption_rotation_runs WHERE mode=$1 AND report->>'repairIntentDigest'=$2 LIMIT 2`,[CONTACT_VERIFY_MODE,report.repairIntentDigest]);
+      check(prior.rows.length===0,'verification_receipt_already_exists');
+      const inserted=await client.query(`INSERT INTO public.encryption_rotation_runs(mode,converted,skipped_concurrent,errors,report)
+        VALUES($1,0,0,0,$2::jsonb) RETURNING id::text,created_at`,[CONTACT_VERIFY_MODE,JSON.stringify(report)]);
+      check(inserted.rows.length===1,'verification_receipt_missing');row=inserted.rows[0];
+    }else{
+      const selected=await client.query(`SELECT id::text,mode,converted,skipped_concurrent,errors,report,created_at,transaction_timestamp() AS snapshot_at
+        FROM public.encryption_rotation_runs WHERE id=$1::bigint`,[runId]);
+      check(selected.rows.length===1,'verification_receipt_missing');row=selected.rows[0];
+      check(row.mode===CONTACT_VERIFY_MODE&&count(row.converted)===0&&count(row.skipped_concurrent)===0&&count(row.errors)===0
+        &&matchingReceipt(row.report,report)&&Number.isFinite(Date.parse(row.created_at))&&Number.isFinite(Date.parse(row.snapshot_at))
+        &&Date.parse(row.snapshot_at)-Date.parse(row.created_at)>=0&&Date.parse(row.snapshot_at)-Date.parse(row.created_at)<=24*60*60*1000,'verification_receipt_invalid');
+    }
+    commitPending=record;await client.query('COMMIT');transaction=false;commitPending=false;
+    return Object.freeze({runId:row.id,recorded:record,independentVerification:!record,scope:'users.email_phone_only',
+      counts:report.counts,globalSweep:false,strictReadiness:false,activationChanged:false});
+  }catch(e){
+    if(commitPending)throw fail('verification_commit_uncertain_no_retry');
+    if(transaction)try{await client.query('ROLLBACK');}catch(_){}
+    if(typeof e?.code==='string'&&e.code.startsWith('contact_missing_pair_'))throw e;
+    throw fail('verification_refused');
+  }finally{if(client)client.release(commitPending?Error('Uncertain evidence commit'):undefined);}
+}
+// No HTTP, scheduler or CLI entry point. A recorded receipt is not itself
+// proof of activation; a fresh independent read must re-authenticate it.
+async function recordScopedContactVerification(pool,options){return scopedContactVerification(pool,options,true);}
+async function verifyScopedContactVerification(pool,options){return scopedContactVerification(pool,options,false);}
+
 // Concrete operator transaction protocol, not a production authority.
 // The fixture seam below shares the exact canonical census/CAS primitives.
 // A future private Mac adapter must independently authenticate the signed
@@ -466,7 +543,7 @@ async function runPrivateOwnerContactRepair(pool,{authority,configBytes,journalR
     return await runBoundOperator(pool,{env,scope,ctx,binding,journal:durable.stamp,batchSize,syntheticOnly:false,expectedDbAddress:intent.expectedDbAddress});
   }finally{durable?.close();for(const k of Object.keys(env))delete env[k];}
 }
-module.exports=Object.freeze({repairMissingUserContacts,censusConfiguredUserContacts,runPrivateOwnerContactRepair,...(process.env.NODE_ENV==='test'?{
+module.exports=Object.freeze({repairMissingUserContacts,censusConfiguredUserContacts,runPrivateOwnerContactRepair,recordScopedContactVerification,verifyScopedContactVerification,...(process.env.NODE_ENV==='test'?{
   testOnly:Object.freeze({
     keyProof(env){check(env&&env!==process.env,'synthetic_env_required');return proofContext(env).proof;},
     run(pool,options){check(options?.env&&options.env!==process.env,'synthetic_env_required');return runSynthetic(pool,options);},

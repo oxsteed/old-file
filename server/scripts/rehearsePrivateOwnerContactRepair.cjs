@@ -6,7 +6,7 @@ const {Pool}=require('pg');
 const {generateExplicitKeyring,keyringStatus}=require('../utils/encryptionKeyring');
 const {blindIndex}=require('../utils/blindIndex');
 const {userContactColumns,generateUserId}=require('../security/contactFields');
-const {censusConfiguredUserContacts,runPrivateOwnerContactRepair}=require('../services/userContactMissingPairRepair');
+const {censusConfiguredUserContacts,runPrivateOwnerContactRepair,recordScopedContactVerification,verifyScopedContactVerification}=require('../services/userContactMissingPairRepair');
 const {verifyOwnerContactRepairIntent,intentBytes}=require('./contactRepairOwnerIntent.cjs');
 const sha=b=>crypto.createHash('sha256').update(b).digest('hex');
 const root=process.argv[3],port=Number(process.argv[4]),pass=process.env.SYNTHETIC_FIXTURE_PASSWORD;
@@ -42,7 +42,7 @@ function authorize(counts,override={}){
  CREATE UNIQUE INDEX uq_users_email_blind_index_active ON public.users(email_blind_index) WHERE email_blind_index IS NOT NULL AND deleted_at IS NULL;
  CREATE TABLE public._migrations(filename text PRIMARY KEY,status text,checksum text);`);
   await pool.query('INSERT INTO public._migrations VALUES($1,$2,$3)',marker);
-  for(const n of ['20261227025501_user_internal_system_classification.sql','20261227051400_users_contact_successor_indexes.sql'])await pool.query(fs.readFileSync(path.join(__dirname,'../migrations',n),'utf8'));
+  for(const n of ['20261227025501_user_internal_system_classification.sql','20261227051400_users_contact_successor_indexes.sql','20261217200000_encryption_rotation_runs.sql'])await pool.query(fs.readFileSync(path.join(__dirname,'../migrations',n),'utf8'));
   for(let i=0;i<16;i++){
    const row=userContactColumns(generateUserId(),{email:'synthetic-'+i+'@example.invalid',phone:i<9?'+1555010'+String(1000+i):null},env);
    await pool.query('INSERT INTO users(id,email,phone,phone_number) VALUES($1,$2,$3,$4)',[row.id,row.email,row.phone,'unrelated']);
@@ -62,6 +62,22 @@ function authorize(counts,override={}){
   assert.deepEqual(fs.readdirSync(path.join(journalRoot,auth.nonce)).sort(),['01-intent-recorded.json','02-commit-pending.json','03-commit-acknowledged.json','04-readback-verified.json']);
   await assert.rejects(runPrivateOwnerContactRepair(pool,{authority:auth.token,configBytes:raw,journalRoot}));
   const final=await censusConfiguredUserContacts(pool,{env,expectedKeyProof,expectedScope});assert.equal(final.counts.missingPairs,0);
+  const evidence={env,expectedKeyProof,expectedScope,expectedCounts:final.counts,repairIntentDigest:result.intentDigest,batchSize:3};
+  const usersBefore=(await pool.query('SELECT to_jsonb(u) AS row FROM public.users u ORDER BY id')).rows;
+  const verified=await recordScopedContactVerification(pool,evidence);
+  assert(verified.recorded&&!verified.globalSweep&&!verified.strictReadiness&&!verified.activationChanged);
+  assert.deepEqual((await pool.query('SELECT to_jsonb(u) AS row FROM public.users u ORDER BY id')).rows,usersBefore);
+  assert.deepEqual((await pool.query('SELECT mode,converted,skipped_concurrent,errors FROM encryption_rotation_runs')).rows,[{mode:'contact_verify',converted:0,skipped_concurrent:0,errors:0}]);
+  assert((await verifyScopedContactVerification(pool,{...evidence,runId:verified.runId})).independentVerification);
+  await assert.rejects(recordScopedContactVerification(pool,evidence),{code:'contact_missing_pair_verification_receipt_already_exists'});
+  await assert.rejects(verifyScopedContactVerification(pool,{...evidence,runId:'9999'}),{code:'contact_missing_pair_verification_receipt_missing'});
+  await assert.rejects(verifyScopedContactVerification(pool,{...evidence,repairIntentDigest:'0'.repeat(64),runId:verified.runId}),{code:'contact_missing_pair_verification_receipt_invalid'});
+  await pool.query('UPDATE encryption_rotation_runs SET created_at=now()-interval \'25 hours\' WHERE id=$1',[verified.runId]);
+  await assert.rejects(verifyScopedContactVerification(pool,{...evidence,runId:verified.runId}),{code:'contact_missing_pair_verification_receipt_invalid'});
+  await pool.query('UPDATE encryption_rotation_runs SET created_at=now() WHERE id=$1',[verified.runId]);
+  await pool.query('UPDATE users SET email_blind_index=NULL WHERE id=(SELECT id FROM users LIMIT 1)');
+  await assert.rejects(verifyScopedContactVerification(pool,{...evidence,runId:verified.runId}),{code:'contact_missing_pair_verification_census_changed'});
+  console.log('PASS contact-only persisted verification: independent native census, same users, duplicate/stale/wrong receipt and changed rows refused; no global sweep or activation');
   console.log('PASS synthetic native private owner adapter: signed count-bound 25-pair repair, two real sessions, journal, exact unchanged fields, one-use refusal; no live data');
  }finally{await pool.end();raw.fill(0);}
 })().catch(e=>{console.error('Private native owner fixture refused',e?.code||e?.name||'failure');process.exitCode=1;});
