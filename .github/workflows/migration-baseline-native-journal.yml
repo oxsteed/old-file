@@ -14,6 +14,7 @@ on:
       - 'server/services/migrationLegacyAdmission.js'
       - 'server/migrate.js'
       - 'scripts/migration-baseline-synthetic-journal*'
+      - 'scripts/migration-baseline-synthetic-tail.cjs'
       - 'server/services/migrationRuntimeLayout.js'
       - 'server/services/migrationBaselineRuntimePlan.js'
       - 'scripts/migration-baseline-system-seeds*'

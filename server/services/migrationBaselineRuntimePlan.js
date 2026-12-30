@@ -37,7 +37,7 @@ function assessJournal(manifest,header,rows,target){
  need(manifests.has(manifest),'BASELINE_UNIT_MANIFEST_UNVERIFIED');
  need(header&&header.epoch==='1640-v1'&&header.manifestSha256===manifest.sha256&&header.cutoffFilename===legacy.CUTOFF&&header.historicalManifestSha256===legacy.MANIFEST_SHA256,'BASELINE_JOURNAL_HEADER');
  need(header.targetIdentity===target&&H.test(target),'BASELINE_TARGET_IDENTITY_MISMATCH');
- need(/^[a-f0-9-]{36}$/.test(header.operationId||'')&&header.authority==='synthetic-only','BASELINE_JOURNAL_AUTHORITY_UNINSTALLED');
+ need(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(header.operationId||'')&&header.authority==='synthetic-only','BASELINE_JOURNAL_AUTHORITY_UNINSTALLED');
  need(['prepared','applying','complete','blocked'].includes(header.state),'BASELINE_JOURNAL_STATE');
  need(header.state!=='blocked','BASELINE_JOURNAL_BLOCKED');need(Array.isArray(rows),'BASELINE_JOURNAL_ROWS');
  const seen=new Set();let applied=0;
@@ -76,6 +76,7 @@ function classifyDatabase({layout,unitManifest,snapshot,requestedMode='legacy'})
  need(requestedMode==='fresh-baseline','LEGACY_RUNTIME_MUST_NOT_OPEN_BASELINE_DATABASE');
  need(snapshot.legacyLedgerPresent,'BASELINE_MIGRATION_LEDGER_ABSENT');
  const journal=assessJournal(unitManifest,snapshot.journalHeader,snapshot.journalRows,snapshot.targetIdentity);
+ need(unitManifest.units.length+layout.tail.length<100,'BASELINE_ACTIVE_UNIT_LIMIT');
  const tail=assessTail(layout,snapshot.legacyRows);
  need(journal.headerComplete||snapshot.legacyRows.length===0,'BASELINE_TAIL_BEFORE_JOURNAL_COMPLETE');
  // Independent, actual DB privilege/identity proof must ultimately be

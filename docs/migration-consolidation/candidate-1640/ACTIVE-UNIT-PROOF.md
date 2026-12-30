@@ -18,7 +18,13 @@ excluded from the original historical schema/seed projection.
 
 The fixture then creates disposable roles and checks actual denials for
 legacy writer CONNECT and app CREATE/write privileges. This is not proof that
-any production role or old release binary has been reconfigured. The
+any production role or old container image has been reconfigured. It also
+executes the exact previous release Node migration entrypoint with its
+unchanged dependency lock against the restricted role, then the new
+legacy entrypoint as synthetic fixture owner, verifying both refusals
+and unchanged journal. A single synthetic future-tail unit is executed
+after full baseline proof; it adds only its genuine migration marker,
+and repeat execution adds no marker. The
 runtime classifier refuses legacy mode on a baseline journal and refuses
 fresh mode on historical or mixed state. Unverified receipt/roles or an
 incomplete journal are not ready.

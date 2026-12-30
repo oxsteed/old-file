@@ -28,7 +28,7 @@ async function main(){
  const targetIdentity=hash(JSON.stringify(identity)),operationId=crypto.randomUUID();
  const verified=active.verifySyntheticUnits(fs.readFileSync(path.resolve(__dirname,'../docs/migration-consolidation/candidate-1640/active-unit-manifest.json')),active.PIN);
  function readJournal(){
-  return JSON.parse(exec(`SELECT jsonb_build_object('header',(SELECT jsonb_build_object('state',state,'manifestSha256',manifest_sha256,'operationId',operation_id,'targetIdentity',target_identity,'validationReceiptSha256',validation_receipt_sha256) FROM ${J}.epoch),'legacyRows',(SELECT count(*) FROM public._migrations),'units',(SELECT jsonb_agg(jsonb_build_object('ordinal',ordinal,'unitId',unit_id,'sha256',sha256,'operationId',operation_id,'status',status) ORDER BY ordinal) FROM ${J}.unit),'journalOwnerOnly',NOT EXISTS(SELECT 1 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace CROSS JOIN LATERAL pg_catalog.aclexplode(coalesce(c.relacl,pg_catalog.acldefault('r',c.relowner))) a WHERE n.nspname='${J}' AND c.relkind='r' AND a.grantee<>c.relowner) AND NOT EXISTS(SELECT 1 FROM pg_catalog.pg_namespace n CROSS JOIN LATERAL pg_catalog.aclexplode(coalesce(n.nspacl,pg_catalog.acldefault('n',n.nspowner))) a WHERE n.nspname='${J}' AND a.grantee<>n.nspowner));`));
+  return JSON.parse(exec(`SELECT jsonb_build_object('header',(SELECT jsonb_build_object('epoch',epoch,'cutoffFilename',cutoff_filename,'historicalManifestSha256',historical_manifest_sha256,'authority',authority,'state',state,'manifestSha256',manifest_sha256,'operationId',operation_id,'targetIdentity',target_identity,'validationReceiptSha256',validation_receipt_sha256) FROM ${J}.epoch),'legacyRows',(SELECT count(*) FROM public._migrations),'units',(SELECT jsonb_agg(jsonb_build_object('ordinal',ordinal,'unitId',unit_id,'sha256',sha256,'operationId',operation_id,'status',status) ORDER BY ordinal) FROM ${J}.unit),'journalOwnerOnly',NOT EXISTS(SELECT 1 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace CROSS JOIN LATERAL pg_catalog.aclexplode(coalesce(c.relacl,pg_catalog.acldefault('r',c.relowner))) a WHERE n.nspname='${J}' AND c.relkind='r' AND a.grantee<>c.relowner) AND NOT EXISTS(SELECT 1 FROM pg_catalog.pg_namespace n CROSS JOIN LATERAL pg_catalog.aclexplode(coalesce(n.nspacl,pg_catalog.acldefault('n',n.nspowner))) a WHERE n.nspname='${J}' AND a.grantee<>n.nspowner));`));
  }
  const adapter={
   classifyFresh:async()=>{
@@ -70,7 +70,60 @@ async function main(){
   const x=asRole('baseline_runtime_app',appPassword,'BEGIN; '+sql+' ROLLBACK;');
   assert(x.status!==0&&/permission denied|42501/i.test(x.stderr||''),'Restricted app operation not denied');
  }
- const report={...receipt,...acl,actualNativeJournalReadbackVerified:true,actualCompletedUnitReplayDenied:true,actualLegacyWriterConnectionDeniedVerified:true,actualLegacyBinaryStartupVerified:false,actualAppLoginVerified:true,actualRuntimeActivationAuthorized:false};
+ // Run the *unchanged* previous migration entrypoint from the exact
+ // historical release commit, with its genuine locked dependency set.
+ // No old image is built; this tests real old Node startup, not a mock.
+ const oldCommit='71bf50bb65499fbc973728596ff32303d1b32224';
+ const repo=path.resolve(__dirname,'..');
+ const oldRoot=fs.mkdtempSync(path.join(root,'old-runtime-'));
+ const oldTar=path.join(oldRoot,'old-server.tar'),fd=fs.openSync(oldTar,'wx',0o600);
+ try {
+  const a=cp.spawnSync('git',['-C',repo,'archive','--format=tar',oldCommit,'server'],{stdio:['ignore',fd,'pipe'],timeout:30000});
+  assert.equal(a.status,0,'Exact old runtime source extraction failed');
+ } finally {fs.closeSync(fd);}
+ const untar=cp.spawnSync('tar',['-xf',oldTar,'-C',oldRoot],{stdio:['ignore','ignore','pipe'],timeout:30000});
+ assert.equal(untar.status,0);fs.unlinkSync(oldTar);
+ const oldServer=path.join(oldRoot,'server'),server=path.join(repo,'server');
+ assert.equal(hash(fs.readFileSync(path.join(oldServer,'package-lock.json'))),hash(fs.readFileSync(path.join(server,'package-lock.json'))),'Exact old dependencies changed');
+ fs.symlinkSync(path.join(server,'node_modules'),path.join(oldServer,'node_modules'),'dir');
+ function migrationStartup(dir,user,password){
+  const env={...process.env,NODE_ENV:'test',DATABASE_URL:`postgresql://${user}:${password}@127.0.0.1:5432/${db}?sslmode=disable`};
+  for(const k of ['PGPASSWORD','MIGRATION_DATABASE_URL','PRACTICE_DEPLOYMENT','OXSTEED_RUNTIME_MODE'])delete env[k];
+  return cp.spawnSync(process.execPath,[path.join(dir,'migrate.js')],{cwd:dir,env,encoding:'utf8',timeout:20000,maxBuffer:2*1024*1024});
+ }
+ const oldProcess=migrationStartup(oldServer,'baseline_legacy_writer',legacyPassword);
+ assert(oldProcess.status!==0&&!oldProcess.error&&/42501|permission denied for database/i.test((oldProcess.stdout||'')+(oldProcess.stderr||'')),'Exact old runner did not prove actual CONNECT denial');
+ assert.equal(JSON.stringify(readJournal()),durableBefore,'Old runner changed baseline journal');
+ // The newly mounted source guard also refuses even an authenticated
+ // fixture owner before its old DDL loop. This is a disposable DB only.
+ const newProcess=migrationStartup(server,owner,process.env.PGPASSWORD);
+ assert(newProcess.status!==0&&!newProcess.error&&/LEGACY_BASELINE_TARGET_REFUSED|Legacy migration runner refuses baseline/i.test((newProcess.stdout||'')+(newProcess.stderr||'')),'New legacy runner did not refuse baseline target');
+ assert.equal(JSON.stringify(readJournal()),durableBefore,'New runner changed baseline journal');
+ fs.rmSync(oldRoot,{recursive:true,force:true});
+ // Actual future-tail proof: one source-only synthetic additive unit,
+ // after verified baseline journal, genuine _migrations entry only.
+ const tailDir=fs.mkdtempSync(path.join(root,'future-tail-'));
+ const tailFilename='20261229125400_synthetic_tail.sql';
+ fs.writeFileSync(path.join(tailDir,tailFilename),'CREATE TABLE public.baseline_synthetic_tail_fixture(id integer PRIMARY KEY);\n',{mode:0o600});
+ const layout=require('../server/services/migrationRuntimeLayout').loadLayout({legacyDir:path.join(repo,'server/migrations'),tailDir,manifestFile:path.join(repo,'docs/migration-consolidation/historical-migration-inventory-1640.json')});
+ const tailAdapter={
+  execute:async sql=>Number(exec(sql)),
+  readSnapshot:async()=>{
+   const q=readJournal();
+   const rows=JSON.parse(exec("SELECT coalesce(jsonb_agg(jsonb_build_object('filename',filename,'status',status,'checksum',checksum) ORDER BY filename),'[]'::jsonb) FROM public._migrations"));
+   return {legacyLedgerPresent:true,legacyRows:rows,baselineJournalPresent:true,journalHeader:q.header,journalRows:q.units,userSchemaObjectCount:Number(exec("SELECT count(*) FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname NOT IN('pg_catalog','information_schema','oxsteed_baseline_control') AND n.nspname NOT LIKE 'pg_toast%' AND n.nspname NOT LIKE 'pg_temp_%'")),targetIdentity,...acl,nativeCatalogAclVerified:true,independentReceiptSha256:receipt.receiptSha256,journalOwnerOnly:q.journalOwnerOnly};
+  }
+ };
+ const tailRunner=require('./migration-baseline-synthetic-tail.cjs').__testOnly;
+ const tail=await tailRunner.runSyntheticTail({layout,unitManifest:verified.manifest,adapter:tailAdapter});
+ assert.equal(tail.newTailUnitsApplied,1);assert.equal(tail.genuineTailApplied,1);assert.equal(tail.activeFreshUnits,28);assert.equal(tail.genuineHistoricalMarkers,0);
+ const replay=await tailRunner.runSyntheticTail({layout,unitManifest:verified.manifest,adapter:tailAdapter});
+ assert.equal(replay.newTailUnitsApplied,0);assert.equal(replay.genuineTailApplied,1);
+ assert.equal(exec("SELECT pg_catalog.to_regclass('public.baseline_synthetic_tail_fixture') IS NOT NULL;"),'t');
+ const trows=(await tailAdapter.readSnapshot()).legacyRows;
+ assert.deepEqual(trows,[{filename:tailFilename,status:'applied',checksum:layout.tail[0].sha256}]);
+ fs.rmSync(tailDir,{recursive:true,force:true});
+ const report={...receipt,...acl,actualNativeJournalReadbackVerified:true,actualCompletedUnitReplayDenied:true,actualLegacyWriterConnectionDeniedVerified:true,actualLegacySourceStartupDeniedVerified:true,actualLegacySourceCommit:oldCommit,actualLegacyContainerImageStartupVerified:false,actualNewLegacyRunnerRefusalVerified:true,actualAppLoginVerified:true,actualFutureTailVerified:true,actualTailReplayNoAdditionalMarker:true,actualTailUnitCount:tail.genuineTailApplied,activeFreshUnitsWithSyntheticTail:tail.activeFreshUnits,actualRuntimeActivationAuthorized:false};
  fs.writeFileSync(path.join(out,'native-journal-evidence.json'),JSON.stringify(report)+'\n',{flag:'wx',mode:0o600});console.log(JSON.stringify(report));
 }
 if(require.main===module)main().catch(e=>{console.error('Native journal fixture refused:',e.code||e.message);process.exitCode=1;});

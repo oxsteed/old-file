@@ -53,3 +53,17 @@ test('fresh journal proof does not fabricate legacy history or authorize product
  const wrong={...snap,targetIdentity:'e'.repeat(64)};assert.throws(()=>p.classifyDatabase({layout:split,snapshot:wrong,unitManifest:manifest,requestedMode:'fresh-baseline'}),{code:'BASELINE_TARGET_IDENTITY_MISMATCH'});
  const fence={...snap,legacyWriterConnectDenied:false};assert.equal(p.classifyDatabase({layout:split,snapshot:fence,unitManifest:manifest,requestedMode:'fresh-baseline'}).classification,'baseline-incomplete-or-fence-unverified');
 });
+
+test('synthetic tail uses genuine exact marker only and lost intent ack is not retried',async()=>{
+ const t=require('./migration-baseline-synthetic-tail.cjs').__testOnly,op='00000000-0000-0000-0000-000000000001',target='c'.repeat(64);
+ const header={epoch:'1640-v1',manifestSha256:manifest.sha256,cutoffFilename:logical.CUTOFF,historicalManifestSha256:logical.MANIFEST_SHA256,targetIdentity:target,operationId:op,authority:'synthetic-only',state:'complete',validationReceiptSha256:'d'.repeat(64)};
+ const journalRows=manifest.units.map(u=>({ordinal:u.ordinal,unitId:u.id,sha256:u.sha256,operationId:op,status:'applied'}));
+ const existing=()=>census({legacyLedgerPresent:true,baselineJournalPresent:true,journalHeader:header,journalRows,targetIdentity:target,userSchemaObjectCount:1,legacyWriterConnectDenied:true,runtimeAppJournalWriteDenied:true,runtimeAppSchemaCreateDenied:true,runtimeAppMigrationWriteDenied:true,nativeCatalogAclVerified:true,independentReceiptSha256:header.validationReceiptSha256,journalOwnerOnly:true});
+ let rows=[],calls=[];
+ const adapter={readSnapshot:async()=>({...existing(),legacyRows:rows}),execute:async sql=>{calls.push(sql);if(calls.length===1)rows=[{...row(split.tail[0]),status:'applying'}];else rows=[row(split.tail[0])];return 1;}};
+ const a=await t.runSyntheticTail({layout:split,unitManifest:manifest,adapter});assert.equal(a.newTailUnitsApplied,1);assert.equal(a.genuineHistoricalMarkers,0);assert.equal(calls.length,2);assert.match(calls[0],/INSERT INTO public._migrations/);assert.match(calls[1],/SELECT 1;/);
+ assert.equal((await t.runSyntheticTail({layout:split,unitManifest:manifest,adapter})).newTailUnitsApplied,0);assert.equal(calls.length,2);
+ rows=[];const lost={readSnapshot:adapter.readSnapshot,execute:async sql=>{calls.push(sql);rows=[{...row(split.tail[0]),status:'applying'}];throw Error('lost intent acknowledgement');}};
+ await assert.rejects(t.runSyntheticTail({layout:split,unitManifest:manifest,adapter:lost}),/lost intent acknowledgement/);assert.equal(calls.length,3);
+ await assert.rejects(t.runSyntheticTail({layout:split,unitManifest:manifest,adapter}),{code:'BASELINE_TAIL_UNKNOWN_COMMIT'});assert.equal(calls.length,3);
+});

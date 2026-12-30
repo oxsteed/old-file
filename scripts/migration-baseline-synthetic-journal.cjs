@@ -12,6 +12,8 @@ function need(ok,code){if(!ok)throw Object.assign(Error('Synthetic baseline jour
 function headerSql({manifest,operationId,targetIdentity,historicalManifestSha256}){
  need(H.test(manifest.sha256)&&H.test(targetIdentity)&&historicalManifestSha256===legacy.MANIFEST_SHA256&&manifest.cutoffFilename===legacy.CUTOFF&&manifest.sha256===active.PIN&&UUID.test(operationId),'JOURNAL_IDENTITY');
  return `BEGIN;
+SELECT pg_catalog.pg_advisory_xact_lock(88421931);
+DO $$ BEGIN IF EXISTS(SELECT 1 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname NOT IN('pg_catalog','information_schema') AND n.nspname NOT LIKE 'pg_toast%' AND n.nspname NOT LIKE 'pg_temp_%') OR EXISTS(SELECT 1 FROM pg_catalog.pg_namespace WHERE nspname='${J}') THEN RAISE EXCEPTION 'baseline fresh scope changed under migration lock'; END IF; END $$;
 CREATE SCHEMA ${J};
 REVOKE ALL ON SCHEMA ${J} FROM PUBLIC;
 CREATE TABLE ${J}.epoch(epoch text PRIMARY KEY CHECK(epoch='1640-v1'),manifest_sha256 text NOT NULL,cutoff_filename text NOT NULL,historical_manifest_sha256 text NOT NULL,operation_id uuid NOT NULL,target_identity text NOT NULL,authority text NOT NULL CHECK(authority='synthetic-only'),state text NOT NULL CHECK(state IN ('prepared','applying','complete','blocked')),validation_receipt_sha256 text);
