@@ -89,10 +89,10 @@ function RouteErrorFallback({ error, errorInfo, onReset }) {
         )}
 
         <div style={styles.actions}>
-          <button onClick={onReset} style={{ ...styles.button, ...styles.primaryButton }}>
+          <button onClick={onReset} style={{ ...styles.button, ...styles.primaryButton }} data-track-private>
             {t('errorBoundary.tryAgain')}
           </button>
-          <button onClick={() => navigate('/')} style={{ ...styles.button, ...styles.secondaryButton }}>
+          <button onClick={() => navigate('/')} style={{ ...styles.button, ...styles.secondaryButton }} data-track-private>
             {t('errorBoundary.goHome')}
           </button>
         </div>
