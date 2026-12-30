@@ -58,14 +58,14 @@ INSERT INTO public.customer360_queues (queue_key, name, description, sla_minutes
 INSERT INTO public.logistics_lanes
   (code, name, origin_country, destination_country, freight_options, customs_complexity, risk_tier, default_markup_pct, requires_business_verification)
 VALUES
-  ('cn_us_wholesale',         'China → US Wholesale',              'CN','US', ARRAY['sea_fcl','sea_lcl','air']::freight_option[], 3, 'managed',    0.20, true),
-  ('cn_ht_pooled',            'China → Haiti Pooled Import',       'CN','HT', ARRAY['sea_lcl','sea_fcl']::freight_option[],       4, 'managed',    0.25, false),
-  ('us_ht_diaspora',          'US → Haiti Diaspora Distribution',  'US','HT', ARRAY['air','courier','sea_lcl']::freight_option[],  3, 'managed',    0.18, false),
-  ('us_domestic_wholesale',   'US Domestic Pooled Wholesale',      'US','US', ARRAY['road','courier']::freight_option[],           1, 'low',        0.12, false),
-  ('cn_ca_business',          'China → Canada Business',           'CN','CA', ARRAY['sea_fcl','sea_lcl']::freight_option[],        3, 'managed',    0.20, true),
-  ('us_mx_wholesale',         'US → Mexico Wholesale',             'US','MX', ARRAY['road','sea_lcl']::freight_option[],           2, 'managed',    0.15, true),
-  ('cn_uk_wholesale',         'China → UK Wholesale',              'CN','GB', ARRAY['sea_fcl','sea_lcl','air']::freight_option[],  3, 'managed',    0.20, true),
-  ('us_caribbean_distribution','US → Caribbean Distribution',      'US','*',  ARRAY['sea_lcl','air','courier']::freight_option[],  3, 'managed',    0.18, false);
+  ('cn_us_wholesale',         'China → US Wholesale',              'CN','US', ARRAY['sea_fcl','sea_lcl','air']::public.freight_option[], 3, 'managed',    0.20, true),
+  ('cn_ht_pooled',            'China → Haiti Pooled Import',       'CN','HT', ARRAY['sea_lcl','sea_fcl']::public.freight_option[],       4, 'managed',    0.25, false),
+  ('us_ht_diaspora',          'US → Haiti Diaspora Distribution',  'US','HT', ARRAY['air','courier','sea_lcl']::public.freight_option[],  3, 'managed',    0.18, false),
+  ('us_domestic_wholesale',   'US Domestic Pooled Wholesale',      'US','US', ARRAY['road','courier']::public.freight_option[],           1, 'low',        0.12, false),
+  ('cn_ca_business',          'China → Canada Business',           'CN','CA', ARRAY['sea_fcl','sea_lcl']::public.freight_option[],        3, 'managed',    0.20, true),
+  ('us_mx_wholesale',         'US → Mexico Wholesale',             'US','MX', ARRAY['road','sea_lcl']::public.freight_option[],           2, 'managed',    0.15, true),
+  ('cn_uk_wholesale',         'China → UK Wholesale',              'CN','GB', ARRAY['sea_fcl','sea_lcl','air']::public.freight_option[],  3, 'managed',    0.20, true),
+  ('us_caribbean_distribution','US → Caribbean Distribution',      'US','*',  ARRAY['sea_lcl','air','courier']::public.freight_option[],  3, 'managed',    0.18, false);
 
 -- Exact reviewed source: 247_oxsteed_logistics.sql
 INSERT INTO public.fee_rules (fee_type, scope, pct_of_product, priority, is_active)

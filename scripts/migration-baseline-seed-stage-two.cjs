@@ -2,7 +2,7 @@
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),assert=require('node:assert/strict'),cp=require('node:child_process');
 const root=path.resolve(__dirname,'../docs/migration-consolidation/candidate-1640/seed');
 const hash=b=>crypto.createHash('sha256').update(b).digest('hex');
-const expectedHash='d3a2aeb9736e813c9ba2f469257f2198161d6b99026c99c181568bfb2ba0825e';
+const expectedHash='1eb1c0e43c0414a37870e063dec75d4fd88a556527ca8e387c6a4dfd880e6de6';
 const expected=Object.freeze({corporate_permissions:'51',credit_limit_reference_rates:'50',credit_sanctions_list_sources:'7',customer360_queues:'3',fee_rules:'6',franchise_programs:'1',growth_grants:'6',growth_programs:'3',logistics_lanes:'8',logistics_parcel_config:'19',markets:'1',planned_need_templates:'8',pricing_overrides:'24',site_links:'1',team_job_roles:'4',team_roles:'5',wholesale_listings:'2',writing_assistant_settings:'1'});
 function verify(){
  const data=fs.readFileSync(path.join(root,'02-reviewed-static-reference.sql'));
@@ -17,7 +17,8 @@ function verify(){
   const statement=old.toString('utf8').match(new RegExp('^INSERT INTO '+t.table+'\\s*\\([\\s\\S]*?;','m'))[0];
   assert.equal(hash(statement),t.sourceStatementSha256);
   assert(statement.includes('VALUES'));
-  const transformed=statement.replace(/\nON CONFLICT[\s\S]*?;$/,';').replace('INSERT INTO '+t.table,'INSERT INTO public.'+t.table);
+  let transformed=statement.replace(/\nON CONFLICT[\s\S]*?;$/,';').replace('INSERT INTO '+t.table,'INSERT INTO public.'+t.table);
+  if(t.table==='logistics_lanes'){assert.equal((transformed.match(/::freight_option\[\]/g)||[]).length,8);transformed=transformed.replaceAll('::freight_option[]','::public.freight_option[]');}
   assert.equal(hash(transformed),t.candidateStatementSha256);assert(data.includes(transformed));
  }
  return data;
