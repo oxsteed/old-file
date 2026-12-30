@@ -37,8 +37,8 @@ COPY --from=release-meta /release /tmp/oxsteed-release
 RUN release="$(cat /tmp/oxsteed-release)"; \
     SENTRY_RELEASE="$release" VITE_SENTRY_RELEASE="$release" VITE_APP_VERSION="$release" npm run build
 
-# Stage 3: Build and run server + client
-FROM node:22.23.4-alpine
+# Stage 3: Invariant runtime OS and native dependencies.
+FROM node:22.23.4-alpine AS runtime-base
 LABEL maintainer="OxSteed Team"
 
 # FFmpeg/ffprobe are required by the quarantine-gated video processing worker.
@@ -49,11 +49,31 @@ RUN apk add --no-cache dumb-init curl ffmpeg su-exec \
 
 WORKDIR /app
 
+# Stage 4: Preserve the existing root npm installation and native ABI. Only
+# the installed application tree, not the build user cache, reaches runtime.
+FROM runtime-base AS server-deps
+
 # Copy server dependencies
 COPY server/package*.json server/
 WORKDIR /app/server
 # Keep test and development tooling out of the production runtime image.
 RUN npm ci --omit=dev
+
+# Stage 5: Install each final artifact with its original node ownership.
+# Prepare only directory entries here, before any large file copies. This
+# avoids a release-specific recursive chown copying every lower-layer file.
+FROM runtime-base AS runtime
+RUN mkdir -p /app/server/uploads /app/server/runtime/web-assets \
+      /app/server/runtime/uploads /app/client/dist /app/client/src/i18n/locales \
+      /app/client/src/locales /tmp \
+    && chown node:node /app /app/server /app/server/uploads \
+      /app/server/runtime /app/server/runtime/web-assets /app/server/runtime/uploads \
+      /app/client /app/client/dist /app/client/src /app/client/src/i18n \
+      /app/client/src/i18n/locales /app/client/src/locales
+
+WORKDIR /app/server
+COPY --from=server-deps --chown=node:node /app/server/ /app/server/
+
 # Release-dependent ARG/ENV/LABEL values must follow the invariant OS and
 # dependency installation layers so changing Git identity does not reinstall them.
 ARG SENTRY_RELEASE
@@ -66,16 +86,16 @@ LABEL org.opencontainers.image.revision="${SOURCE_COMMIT}" \
       org.opencontainers.image.version="${SENTRY_RELEASE}"
 
 # Copy server code
-COPY server/ .
+COPY --chown=node:node server/ .
 
 # Copy built client to correct location expected by server (../client/dist)
-COPY --from=client-build /app/client/dist /app/client/dist
+COPY --from=client-build --chown=node:node /app/client/dist /app/client/dist
 # Keep the source locale catalogs available for server-rendered SEO metadata.
-COPY --from=client-build /app/client/src/locales /app/client/src/locales
-COPY --from=client-build /app/client/src/i18n/locales /app/client/src/i18n/locales
+COPY --from=client-build --chown=node:node /app/client/src/locales /app/client/src/locales
+COPY --from=client-build --chown=node:node /app/client/src/i18n/locales /app/client/src/i18n/locales
 # Keep a non-secret content release when Coolify does not inject commit metadata.
-COPY --from=release-meta /release /app/server/.release
-COPY --from=release-meta /release-metadata.json /app/server/.release-metadata.json
+COPY --from=release-meta --chown=node:node /release /app/server/.release
+COPY --from=release-meta --chown=node:node /release-metadata.json /app/server/.release-metadata.json
 
 WORKDIR /app/server
 
@@ -83,9 +103,6 @@ WORKDIR /app/server
 # so fresh named volumes inherit that ownership; Compose services mounting
 # pre-existing root-owned volumes start as root and the entrypoint migrates
 # ownership, then drops to node via su-exec before exec'ing the app.
-RUN mkdir -p /app/server/uploads /app/server/runtime/web-assets \
-      /app/server/runtime/uploads /tmp \
-    && chown -R node:node /app
 USER node
 
 # Readiness check: migrations, database, configured Redis, realtime, and workers.

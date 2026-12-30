@@ -1,0 +1,155 @@
+name: Verified private ARM64 image
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [old-files-claude]
+  workflow_dispatch:
+    inputs:
+      release_sha:
+        description: Exact successful default-branch commit to build
+        required: false
+        type: string
+      publish:
+        description: Explicitly authorize publishing a source-only immutable image (no production deployment)
+        required: false
+        default: false
+        type: boolean
+permissions:
+  contents: read
+  actions: read
+  checks: read
+  pull-requests: read
+concurrency:
+  group: verified-private-web-image
+  cancel-in-progress: false
+jobs:
+  image:
+    if: >-
+      vars.OXSTEED_HOSTED_PRIVATE_PUBLISH == 'true' &&
+      ((github.event_name == 'workflow_dispatch' && inputs.publish == true) ||
+       (github.event_name == 'workflow_run' &&
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.head_branch == 'old-files-claude' &&
+        github.event.workflow_run.head_repository.full_name == github.repository))
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+      pull-requests: read
+      packages: write
+      attestations: write
+      id-token: write
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    env:
+      RELEASE_SHA: ${{ github.event.workflow_run.head_sha || inputs.release_sha || github.sha }}
+      TRIGGER_CI_RUN: ${{ github.event.workflow_run.id }}
+      IMAGE: ghcr.io/oxsteed/old-file-web-private
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.RELEASE_SHA }}
+          persist-credentials: false
+      - name: Require verified default-branch source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "${GITHUB_REF_NAME}" = old-files-claude
+          test "$(git rev-parse HEAD)" = "$RELEASE_SHA"
+          node --test scripts/verify-hosted-web-source.test.cjs scripts/verify-hosted-web-receipt.test.cjs scripts/inspect-hosted-pull-only.test.cjs scripts/plan-hosted-pull-only.test.cjs scripts/verify-native-app-database.test.cjs scripts/hosted-private-workflow-policy.test.cjs
+          node scripts/verify-hosted-web-source.cjs "$RELEASE_SHA" > exact-ci-proof.json
+          test "$GITHUB_SHA" = "$RELEASE_SHA"
+          if [ "$GITHUB_EVENT_NAME" = workflow_run ]; then
+            test "$(node -p 'require("./exact-ci-proof.json").ciRunId')" = "$TRIGGER_CI_RUN"
+          fi
+      - name: Build source-only local ARM64 image
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = aarch64
+          docker buildx build --platform linux/arm64 --load \
+            --tag "$IMAGE:sha-$RELEASE_SHA" \
+            --label "org.opencontainers.image.source=https://github.com/oxsteed/old-file" \
+            --build-arg "SOURCE_COMMIT=$RELEASE_SHA" .
+          test "$(docker image inspect "$IMAGE:sha-$RELEASE_SHA" --format '{{.Os}}/{{.Architecture}}')" = linux/arm64
+          test "$(docker image inspect "$IMAGE:sha-$RELEASE_SHA" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" = "$RELEASE_SHA"
+      - name: Verify native shutdown and schema preflight before publication
+        run: |
+          set -euo pipefail
+          local_ref="$IMAGE:sha-$RELEASE_SHA"
+          node scripts/verify-container-shutdown.cjs --image "$local_ref"
+          schema_result="$(printf '[]' | docker run --rm --interactive --pull=never --network=none \
+            --read-only --cap-drop=ALL --no-healthcheck --memory=128m --cpus=0.5 \
+            --workdir /app/server --entrypoint node "$local_ref" scripts/check-web-schema-snapshot.cjs)"
+          node -e '
+            const { ok, counts } = JSON.parse(process.argv[1]);
+            if (ok !== false || !Number.isSafeInteger(counts?.pending) || counts.pending < 1) throw Error("Missing migrations were accepted");
+          ' "$schema_result"
+      - name: Real isolated candidate readiness with full disposable PostgreSQL and Redis
+        run: |
+          docker tag "$IMAGE:sha-$RELEASE_SHA" oxsteed-rehearsal:candidate
+          node scripts/verify-native-app-database.cjs oxsteed-rehearsal:candidate "$RELEASE_SHA" > native-app-proof.json
+      - name: Publish verified image and independently bind digest to local configuration
+        id: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          node scripts/verify-hosted-web-source.cjs "$RELEASE_SHA"
+          local_ref="$IMAGE:sha-$RELEASE_SHA"
+          local_id="$(docker image inspect "$local_ref" --format '{{.Id}}')"
+          # A personal-account package starts private by documented default.
+          # Existing package must be confirmed private, not merely assumed.
+          if gh api users/oxsteed/packages/container/old-file-web-private > "$RUNNER_TEMP/ox-private-package.json" 2>"$RUNNER_TEMP/ox-package-error"; then
+            node -e 'const p=require(process.argv[1]);if(p.visibility!=="private")throw Error("Private package visibility required")' "$RUNNER_TEMP/ox-private-package.json"
+          else
+            grep -Eq 'HTTP 404|404 Not Found' "$RUNNER_TEMP/ox-package-error"
+          fi
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$local_ref" > "$RUNNER_TEMP/ox-push.log"
+          digest="$(sed -n 's/^.*digest: \(sha256:[a-f0-9]\{64\}\) size: [0-9]*$/\1/p' "$RUNNER_TEMP/ox-push.log")"
+          test "$(printf '%s' "$digest" | grep -Ec '^sha256:[a-f0-9]{64}$')" = 1
+          gh api users/oxsteed/packages/container/old-file-web-private --jq '.visibility' | grep -x private
+          docker pull "$IMAGE@$digest"
+          test "$(docker image inspect "$IMAGE@$digest" --format '{{.Id}}')" = "$local_id"
+          test "$(docker image inspect "$IMAGE@$digest" --format '{{.Os}}/{{.Architecture}}')" = linux/arm64
+          node scripts/verify-hosted-web-source.cjs "$RELEASE_SHA"
+          DIGEST="$digest" CONFIG_ID="$local_id" node -e 'require("fs").writeFileSync("image-metadata.json",JSON.stringify({"containerimage.digest":process.env.DIGEST,configId:process.env.CONFIG_ID}))'
+          printf 'digest=%s\n' "$digest" >> "$GITHUB_OUTPUT"
+      - name: Record immutable image receipt
+        run: |
+          node - <<'JS'
+          const fs = require('fs');
+          const metadata = JSON.parse(fs.readFileSync('image-metadata.json'));
+          const digest = metadata['containerimage.digest'];
+          if (!/^sha256:[a-f0-9]{64}$/.test(digest)) throw Error('Missing image digest');
+          fs.writeFileSync('web-image-receipt.json', JSON.stringify({
+            gitSha: process.env.RELEASE_SHA, image: process.env.IMAGE, digest,
+            runId: process.env.GITHUB_RUN_ID, architecture: 'arm64', configId: metadata.configId,
+            runAttempt: process.env.GITHUB_RUN_ATTEMPT,
+            ciRunId: JSON.parse(fs.readFileSync('exact-ci-proof.json')).ciRunId,
+            packageVisibility: 'private',
+            buildProfile: 'source-only-no-provider-config',
+            nativeAppReady: JSON.parse(fs.readFileSync('native-app-proof.json')).realAppReady === true,
+          }, null, 2));
+          JS
+      - name: Attest exact private manifest
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.publish.outputs.digest }}
+          push-to-registry: true
+      - name: Attest exact release receipt bytes
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: web-image-receipt.json
+      - name: Remove short-lived registry authentication
+        if: always()
+        run: docker logout ghcr.io || true
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: web-image-receipt
+          path: web-image-receipt.json
+          retention-days: 30
+          if-no-files-found: error

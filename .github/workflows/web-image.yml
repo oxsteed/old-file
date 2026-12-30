@@ -1,22 +1,50 @@
 name: Verified web image
 on:
+  pull_request:
+    branches: [old-files-claude]
+    paths:
+      - .github/workflows/web-image.yml
+      - Dockerfile
+      - .dockerignore
+      - scripts/verify-hosted-web-source.cjs
+      - scripts/verify-hosted-web-source.test.cjs
+      - scripts/verify-container-footprint.cjs
+      - .github/workflows/web-image-private.yml
+      - scripts/verify-native-app-database.cjs
+      - scripts/inspect-hosted-pull-only.cjs
+      - scripts/inspect-hosted-pull-only.test.cjs
+      - scripts/plan-hosted-pull-only.cjs
+      - scripts/plan-hosted-pull-only.test.cjs
+      - scripts/verify-native-app-database.test.cjs
+      - scripts/hosted-private-workflow-policy.test.cjs
   workflow_dispatch:
     inputs:
       release_sha:
         description: Exact successful default-branch commit to build
         required: false
         type: string
+      publish:
+        description: Explicitly authorize publishing a source-only immutable image (no production deployment)
+        required: false
+        default: false
+        type: boolean
 permissions:
   contents: read
   actions: read
   checks: read
   pull-requests: read
-  packages: write
 concurrency:
-  group: verified-web-image
+  group: verified-web-image-${{ github.event_name == 'pull_request' && github.event.pull_request.number || 'default' }}
   cancel-in-progress: false
 jobs:
   image:
+    if: github.event_name == 'workflow_dispatch' && inputs.publish == true && vars.OXSTEED_LEGACY_PUBLIC_PUBLISH == 'true'
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+      pull-requests: read
+      packages: write
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 30
     env:
@@ -26,54 +54,56 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ env.RELEASE_SHA }}
+          persist-credentials: false
       - name: Require verified default-branch source
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           test "${GITHUB_REF_NAME}" = old-files-claude
-          node scripts/verify-web-release.cjs "$RELEASE_SHA"
-      - name: Build and publish immutable ARM64 image away from production
-        env:
-          GHCR_TOKEN: ${{ github.token }}
-          VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
-          VITE_SENTRY_SEND_DEFAULT_PII: ${{ secrets.VITE_SENTRY_SEND_DEFAULT_PII }}
-          VITE_AWS_LOCATION_API_KEY: ${{ secrets.VITE_AWS_LOCATION_API_KEY }}
-          VITE_AWS_LOCATION_REGION: ${{ secrets.VITE_AWS_LOCATION_REGION }}
+          test "$(git rev-parse HEAD)" = "$RELEASE_SHA"
+          node --test scripts/verify-hosted-web-source.test.cjs scripts/verify-hosted-web-receipt.test.cjs
+          node scripts/verify-hosted-web-source.cjs "$RELEASE_SHA"
+          test "$GITHUB_SHA" = "$RELEASE_SHA"
+      - name: Build source-only local ARM64 image
         run: |
-          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker buildx create --use --driver docker-container
-          docker buildx build --platform linux/arm64 --push \
+          set -euo pipefail
+          test "$(uname -m)" = aarch64
+          docker buildx build --platform linux/arm64 --load \
             --tag "$IMAGE:sha-$RELEASE_SHA" \
             --label "org.opencontainers.image.source=https://github.com/oxsteed/old-file" \
-            --build-arg "SOURCE_COMMIT=$RELEASE_SHA" \
-            --build-arg VITE_SENTRY_DSN --build-arg VITE_SENTRY_SEND_DEFAULT_PII \
-            --build-arg VITE_AWS_LOCATION_API_KEY --build-arg VITE_AWS_LOCATION_REGION \
-            --metadata-file image-metadata.json .
-      - name: Verify container shutdown and schema preflight before issuing a release receipt
+            --build-arg "SOURCE_COMMIT=$RELEASE_SHA" .
+          test "$(docker image inspect "$IMAGE:sha-$RELEASE_SHA" --format '{{.Os}}/{{.Architecture}}')" = linux/arm64
+          test "$(docker image inspect "$IMAGE:sha-$RELEASE_SHA" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" = "$RELEASE_SHA"
+      - name: Verify native shutdown and schema preflight before publication
         run: |
-          image_ref="$IMAGE@$(node -p 'JSON.parse(require("fs").readFileSync("image-metadata.json"))["containerimage.digest"]')"
-          # The pushed digest can take a few seconds to become readable.
-          for delay in 0 2 4 8 16; do
-            sleep "$delay"
-            if pull_output="$(docker pull "$image_ref" 2>&1)"; then
-              printf '%s\n' "$pull_output"
-              break
-            fi
-            printf '%s\n' "$pull_output" >&2
-            if [[ "$pull_output" != *'manifest unknown'* || "$delay" == 16 ]]; then
-              exit 1
-            fi
-          done
-          node scripts/verify-container-shutdown.cjs --image "$image_ref"
+          set -euo pipefail
+          local_ref="$IMAGE:sha-$RELEASE_SHA"
+          node scripts/verify-container-shutdown.cjs --image "$local_ref"
           schema_result="$(printf '[]' | docker run --rm --interactive --pull=never --network=none \
             --read-only --cap-drop=ALL --no-healthcheck --memory=128m --cpus=0.5 \
-            --workdir /app/server --entrypoint node "$image_ref" scripts/check-web-schema-snapshot.cjs)"
+            --workdir /app/server --entrypoint node "$local_ref" scripts/check-web-schema-snapshot.cjs)"
           node -e '
             const { ok, counts } = JSON.parse(process.argv[1]);
-            if (ok !== false || !Number.isSafeInteger(counts?.pending) || counts.pending < 1) {
-              throw new Error("Image did not detect missing migrations in an empty snapshot");
-            }
+            if (ok !== false || !Number.isSafeInteger(counts?.pending) || counts.pending < 1) throw Error("Missing migrations were accepted");
           ' "$schema_result"
+      - name: Publish verified image and independently bind digest to local configuration
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          node scripts/verify-hosted-web-source.cjs "$RELEASE_SHA"
+          local_ref="$IMAGE:sha-$RELEASE_SHA"
+          local_id="$(docker image inspect "$local_ref" --format '{{.Id}}')"
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$local_ref" > "$RUNNER_TEMP/ox-push.log"
+          digest="$(sed -n 's/^.*digest: \(sha256:[a-f0-9]\{64\}\) size: [0-9]*$/\1/p' "$RUNNER_TEMP/ox-push.log")"
+          test "$(printf '%s' "$digest" | grep -Ec '^sha256:[a-f0-9]{64}$')" = 1
+          docker pull "$IMAGE@$digest"
+          test "$(docker image inspect "$IMAGE@$digest" --format '{{.Id}}')" = "$local_id"
+          test "$(docker image inspect "$IMAGE@$digest" --format '{{.Os}}/{{.Architecture}}')" = linux/arm64
+          node scripts/verify-hosted-web-source.cjs "$RELEASE_SHA"
+          DIGEST="$digest" CONFIG_ID="$local_id" node -e 'require("fs").writeFileSync("image-metadata.json",JSON.stringify({"containerimage.digest":process.env.DIGEST,configId:process.env.CONFIG_ID}))'
+          docker logout ghcr.io
       - name: Record immutable image receipt
         run: |
           node - <<'JS'
@@ -83,7 +113,8 @@ jobs:
           if (!/^sha256:[a-f0-9]{64}$/.test(digest)) throw Error('Missing image digest');
           fs.writeFileSync('web-image-receipt.json', JSON.stringify({
             gitSha: process.env.RELEASE_SHA, image: process.env.IMAGE, digest,
-            runId: process.env.GITHUB_RUN_ID, architecture: 'arm64',
+            runId: process.env.GITHUB_RUN_ID, architecture: 'arm64', configId: metadata.configId,
+            runAttempt: process.env.GITHUB_RUN_ATTEMPT,
           }, null, 2));
           JS
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -91,4 +122,86 @@ jobs:
           name: web-image-receipt
           path: web-image-receipt.json
           retention-days: 30
+          if-no-files-found: error
+
+  arm64-rehearsal:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      attestations: write
+      id-token: write
+    env:
+      SOURCE_SHA: ${{ github.event.pull_request.head.sha }}
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Build exact source on native ARM64 without credentials or registry publishing
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = aarch64
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          node --test scripts/verify-hosted-web-source.test.cjs scripts/verify-hosted-web-receipt.test.cjs scripts/inspect-hosted-pull-only.test.cjs scripts/plan-hosted-pull-only.test.cjs scripts/verify-native-app-database.test.cjs scripts/hosted-private-workflow-policy.test.cjs
+          docker buildx build --platform linux/arm64 --load \
+            --tag oxsteed-rehearsal:candidate --build-arg "SOURCE_COMMIT=$SOURCE_SHA" \
+            --label "org.opencontainers.image.source=https://github.com/oxsteed/old-file" .
+          test "$(docker image inspect oxsteed-rehearsal:candidate --format '{{.Os}}/{{.Architecture}}')" = linux/arm64
+          test "$(docker image inspect oxsteed-rehearsal:candidate --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" = "$SOURCE_SHA"
+      - name: Verify exact candidate shutdown and complete schema snapshot behavior
+        run: |
+          set -euo pipefail
+          node scripts/verify-container-shutdown.cjs --image oxsteed-rehearsal:candidate > shutdown-proof.json
+          docker run --rm --network none --read-only --cap-drop ALL --entrypoint node \
+            oxsteed-rehearsal:candidate -e '
+            const {verifyMigrationSnapshot}=require("./services/webSchemaPreflight");
+            const fs=require("node:fs"),crypto=require("node:crypto");
+            const assert=require("node:assert/strict");
+            const rows=fs.readdirSync("./migrations").filter(filename=>filename.endsWith(".sql")).map(filename=>({filename,checksum:crypto.createHash("sha256").update(fs.readFileSync("./migrations/"+filename,"utf8")).digest("hex"),status:"applied"}));
+            assert(rows.length>0);
+            const full=verifyMigrationSnapshot(rows);
+            assert.equal(full.checksumVerified,rows.length);
+            for(const bad of [[],[...rows.slice(1)], [...rows,{...rows[0]}],[{...rows[0],checksum:"bad"},...rows.slice(1)]]) {
+              assert.throws(()=>verifyMigrationSnapshot(bad), { code:"WEB_SCHEMA_NOT_READY" });
+            }
+            console.log(JSON.stringify({exactSnapshot:full,emptyMissingDuplicateChangedRefused:true,nativeImage:true}));
+          ' > schema-proof.json
+      - name: Real isolated candidate readiness with full disposable PostgreSQL and Redis
+        run: node scripts/verify-native-app-database.cjs oxsteed-rehearsal:candidate "$SOURCE_SHA" > native-app-proof.json
+      - name: Compare exact baseline and candidate footprint when the reviewed harness is present
+        run: |
+          set -euo pipefail
+          if test -f scripts/verify-container-footprint.cjs; then
+            git worktree add --detach "$RUNNER_TEMP/ox-footprint-base" "$BASE_SHA"
+            docker buildx build --platform linux/arm64 --load \
+              --tag oxsteed-rehearsal:baseline --build-arg "SOURCE_COMMIT=$BASE_SHA" "$RUNNER_TEMP/ox-footprint-base"
+            node scripts/verify-container-footprint.cjs --baseline oxsteed-rehearsal:baseline --candidate oxsteed-rehearsal:candidate > footprint-proof.json
+          fi
+      - name: Record non-deployable rehearsal receipt
+        run: |
+          set -euo pipefail
+          IMAGE_ID="$(docker image inspect oxsteed-rehearsal:candidate --format '{{.Id}}')" node - <<'JS'
+          const fs=require('node:fs'), assert=require('node:assert/strict');
+          const id=process.env.IMAGE_ID;
+          assert.match(id,/^sha256:[a-f0-9]{64}$/);
+          const receipt={kind:'non-deployable-native-rehearsal',gitSha:process.env.SOURCE_SHA,
+            baseSha:process.env.BASE_SHA,runId:process.env.GITHUB_RUN_ID,runAttempt:process.env.GITHUB_RUN_ATTEMPT,
+            os:'linux',architecture:'arm64',imageConfigId:id,registryPublished:false,productionAuthorized:false,
+            shutdown:JSON.parse(fs.readFileSync('shutdown-proof.json')),schema:JSON.parse(fs.readFileSync('schema-proof.json')),nativeApp:JSON.parse(fs.readFileSync('native-app-proof.json'))};
+          if(fs.existsSync('footprint-proof.json')) receipt.footprint=JSON.parse(fs.readFileSync('footprint-proof.json'));
+          fs.writeFileSync('web-image-rehearsal.json',JSON.stringify(receipt,null,2)+'\n');
+          JS
+      - name: Sign non-deployable synthetic rehearsal metadata
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: web-image-rehearsal.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: web-image-rehearsal
+          path: web-image-rehearsal.json
+          retention-days: 14
           if-no-files-found: error
