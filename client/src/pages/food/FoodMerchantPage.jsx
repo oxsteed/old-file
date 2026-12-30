@@ -29,9 +29,7 @@ import LocationsPanel from './FoodLocationsPanel';
 import TimezoneSelect, { DETECTED_TIMEZONE } from './TimezoneSelect.jsx';
 import PromotionsPanel from './FoodPromotionsPanel';
 import { ChecklistsPanel, SopsPanel, InventoryPanel, TemperatureLogsPanel } from './RestaurantOpsPanels';
-import { TrainingPanel } from './RestaurantTrainingPanels';
 import { AuditsPanel } from './RestaurantAuditPanels';
-import { ReportsPanel } from './RestaurantReportsPanel';
 import PrinterSettingsPanel from './PrinterSettingsPanel';
 import RestaurantDiscountsPanel from './RestaurantDiscountsPanel';
 import GiftCardProductsPanel from './GiftCardProductsPanel';
@@ -65,6 +63,16 @@ const DisplayFleetPanel = lazyWithRetry(() => import('./DisplayFleetPanel'), { n
 const StaffScheduler = lazyWithRetry(
   () => import('../../components/businessHub/StaffScheduler').then(module => ({ default: module.StaffScheduler })),
   { name: 'merchant-schedule' },
+);
+
+// Only the visited, already-authorized Operations tool can request these.
+const TrainingPanel = lazyWithRetry(
+  () => import('./RestaurantTrainingPanels').then(module => ({ default: module.TrainingPanel })),
+  { name: 'merchant-ops-training' },
+);
+const ReportsPanel = lazyWithRetry(
+  () => import('./RestaurantReportsPanel').then(module => ({ default: module.ReportsPanel })),
+  { name: 'merchant-ops-reports' },
 );
 
 function DeferredMerchantPanel({ children }) {
@@ -2173,7 +2181,7 @@ function OperationsView({ t, restaurant, canManageRestaurant }) {
         )}
         {canManageRestaurant && (
           <SettingsCard icon={GraduationCap} title={t('restaurants.ops.training.title', 'Staff training')} desc={t('restaurants.ops.opTrainingDesc', 'Lessons and quizzes assigned to your team, with completion tracking.')} cardKey="training" registerRef={registerCard} wide hidden={active !== 'training'}>
-            <VisitedOperation active={active === 'training'}><TrainingPanel t={t} restaurant={restaurant} bare onStats={report} isManager={canManageRestaurant} /></VisitedOperation>
+            <VisitedOperation active={active === 'training'}><DeferredMerchantPanel><TrainingPanel t={t} restaurant={restaurant} bare onStats={report} isManager={canManageRestaurant} /></DeferredMerchantPanel></VisitedOperation>
           </SettingsCard>
         )}
         {canManageRestaurant && (
@@ -2183,7 +2191,7 @@ function OperationsView({ t, restaurant, canManageRestaurant }) {
         )}
         {canManageRestaurant && (
           <SettingsCard icon={BarChart3} title={t('restaurants.ops.reports.title', 'Reports')} desc={t('restaurants.ops.opReportsDesc', 'Sales, inventory, and operations performance at a glance.')} cardKey="reports" registerRef={registerCard} wide hidden={active !== 'reports'}>
-            <VisitedOperation active={active === 'reports'}><ReportsPanel t={t} restaurant={restaurant} bare onStats={report} /></VisitedOperation>
+            <VisitedOperation active={active === 'reports'}><DeferredMerchantPanel><ReportsPanel t={t} restaurant={restaurant} bare onStats={report} /></DeferredMerchantPanel></VisitedOperation>
           </SettingsCard>
         )}
         {canManageRestaurant && (

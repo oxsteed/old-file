@@ -16,6 +16,8 @@ const optional=[
  'src/pages/food/RestaurantMyShiftPanel.jsx',
  'src/components/businessHub/StaffScheduler.jsx',
  'src/pages/food/DisplayFleetPanel.jsx',
+ 'src/pages/food/RestaurantTrainingPanels.jsx',
+ 'src/pages/food/RestaurantReportsPanel.jsx',
 ];
 function staticKeys(manifest,entry){
  const seen=new Set();
@@ -37,7 +39,7 @@ function measures(files){
 }
 test('merchant authorization and offline review remain at existing active-tab boundaries',()=>{
  const source=fs.readFileSync(path.join(root,merchant),'utf8');
- for(const name of ['RestaurantMenuManager','RestaurantFinanceWorkspace','RestaurantMyShiftPanel','StaffScheduler','DisplayFleetPanel']){
+ for(const name of ['RestaurantMenuManager','RestaurantFinanceWorkspace','RestaurantMyShiftPanel','StaffScheduler','DisplayFleetPanel','TrainingPanel','ReportsPanel']){
   assert.doesNotMatch(source,new RegExp('^import (?:\\{ )?'+name+'(?: \\})? from','m'));
   assert.match(source,new RegExp('const '+name+' = lazyWithRetry'));
  }
@@ -47,6 +49,8 @@ test('merchant authorization and offline review remain at existing active-tab bo
  assert.match(source,/canManageRestaurant && <RestaurantOfflineCardQueue/);
  assert.match(source,/function VisitedOperation\(\{ active, children \}\)[\s\S]*?return active \|\| visited \? children : null/);
  assert.match(source,/<Suspense fallback=\{<PageLoadingState \/>\}>\{children\}<\/Suspense>/);
+ assert.match(source,/<VisitedOperation active=\{active === 'training'\}><DeferredMerchantPanel><TrainingPanel/);
+ assert.match(source,/<VisitedOperation active=\{active === 'reports'\}><DeferredMerchantPanel><ReportsPanel/);
  const w=fs.readFileSync(path.join(root,warehouse),'utf8');
  assert.match(w,/const WarehouseCustody=lazy\(\(\)=>import\('\.\/WarehouseCustody'\)\)/);
  assert.match(w,/caps\.status==='ready'&&caps\.data===true&&[\s\S]*?<WarehouseCustody scope=\{scope\} viewerId=\{user\?\.id\}/);
@@ -74,6 +78,8 @@ test('production manifest excludes optional merchant and warehouse chunks until 
  // KiB raw (251.3 KiB gzip), warehouse 133.1 KiB raw. Enforce meaningful
  // raw-JS reduction without claiming every optional module or asset is
  // absent from every other route. Gzip is reported separately.
- assert.ok(merchantWeight.rawJs<=930*1024,'merchant initial incremental JS did not shrink below 930 KiB');
+ // #1647 exact first cut was 693.35 KiB raw. Require an additional
+ // meaningful reduction with the two retained Operations tools deferred.
+ assert.ok(merchantWeight.rawJs<=665*1024,'merchant initial incremental JS did not shrink below 665 KiB');
  assert.ok(warehouseWeight.rawJs<=100*1024,'read-only warehouse JS did not shrink below 100 KiB');
 });
