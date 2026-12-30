@@ -115,6 +115,7 @@ interface Booking {
   return_reschedule_proposed_end_date?: string | null;
   return_reschedule_proposed_time?: string | null;
   return_reschedule_reason?: string | null;
+  return_reschedule_proposal_id?: string | null;
   agreement_snapshot?: { rental?: { fulfillment?: string; returnTime?: string | null }; tool?: { cleaningInstructions?: string | null } } | null;
   renter_identity?: { status: string; verified: boolean; verifiedAt?: string | null };
   owner_identity?: { status: string; verified: boolean; verifiedAt?: string | null };
@@ -656,10 +657,11 @@ const MyBookingsPageContent = () => {
 
   const handleApproveReturnReschedule = async (booking: Booking) => {
     try {
-      await toolRentalsApi.approveReturnReschedule(booking.id);
+      await toolRentalsApi.approveReturnReschedule(booking.id, booking.return_reschedule_proposal_id);
       toast.success(t('toolRentals.returnRescheduleApproved') || 'New return date approved');
       loadBookings();
     } catch (err: any) {
+      if (err?.response?.data?.code === 'return_proposal_changed') loadBookings();
       if (err?.response?.data?.code === 'conflict') {
         toast.error(t('toolRentals.returnRescheduleConflict') || 'The new return date overlaps another booking for this tool.');
       } else {
@@ -679,10 +681,11 @@ const MyBookingsPageContent = () => {
       return;
     }
     try {
-      await toolRentalsApi.declineReturnReschedule(booking.id, reason.trim());
+      await toolRentalsApi.declineReturnReschedule(booking.id, reason.trim(), booking.return_reschedule_proposal_id);
       toast.success(t('toolRentals.returnRescheduleDeclined') || 'Return reschedule declined');
       loadBookings();
     } catch {
+      loadBookings();
       toast.error(t('toolRentals.returnRescheduleFailed') || 'Could not decline the new return date');
     }
   };
