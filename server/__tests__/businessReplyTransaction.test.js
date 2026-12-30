@@ -180,7 +180,53 @@ const mod = process.env.PGLITE_MODULE;
     await pg.query("UPDATE conversations SET status='active', customer_id=$2 WHERE id=$1", [linked, stranger]);
     await changeStatus('archiveConversation');
     expect(await primaryStatus()).toBe('active');
+    await checkStorefront(pg);
+
   } finally {
     await pg.close();
   }
-}, 30000);
+}, 45000);
+
+async function checkStorefront(pg) {
+  const { createRestaurantCustomerMessage } = require('../controllers/foodController');
+  const buyer = uuid(31);
+  await pg.exec(`
+    ALTER TABLE users ADD COLUMN is_active boolean DEFAULT true, ADD COLUMN email_verified boolean DEFAULT true,
+      ADD COLUMN onboarding_completed boolean DEFAULT true;
+    INSERT INTO users(id) VALUES ('${buyer}');
+    ALTER TABLE businesses ADD COLUMN deleted_at timestamptz;
+    ALTER TABLE conversations ALTER COLUMN id SET DEFAULT gen_random_uuid(), ALTER COLUMN status SET DEFAULT 'active';
+    ALTER TABLE messages ADD COLUMN edited_at timestamptz, ADD COLUMN created_at timestamptz DEFAULT now(),
+      ADD COLUMN is_read boolean DEFAULT false;
+    CREATE TABLE food_restaurants(id int, business_id int, owner_user_id uuid, display_name text, status text, is_hidden_by_admin bool);
+    INSERT INTO food_restaurants VALUES (55,4,'${owner}','Fixture kitchen','active',false);
+    CREATE TABLE food_restaurant_customer_messages(id serial,restaurant_id int,business_id int,customer_user_id uuid,
+      subject text,message text,metadata jsonb,status text DEFAULT 'open',conversation_id uuid,chat_message_id uuid,
+      client_message_id uuid,created_at timestamptz DEFAULT now(),UNIQUE(restaurant_id,customer_user_id,client_message_id));
+  `);
+  const submit = async (message, key = uuid(32)) => {
+    const req = { user: { id: buyer }, params: { restaurantId: '55' }, body: { message, clientMessageId: key },
+      get: () => undefined };
+    const res = { json: jest.fn(), status: jest.fn().mockReturnThis() };
+    const next = jest.fn();
+    await createRestaurantCustomerMessage(req, res, next);
+    return { status: next.mock.calls[0]?.[0]?.statusCode ?? res.status.mock.calls[0]?.[0], data: res.json.mock.calls[0]?.[0] };
+  };
+  sendNotification.mockClear();
+  const first = await submit('Synthetic question');
+  expect(first.status).toBe(201);
+  const retry = await submit('Synthetic question');
+  expect(retry.status).toBe(200);
+  expect(retry.data.conversationId).toBe(first.data.conversationId);
+  expect(retry.data.message.chat_message_id).toBe(first.data.message.chat_message_id);
+  expect(await submit('Different question')).toEqual({ status: 409 });
+  expect(sendNotification.mock.calls.map(([payload]) => payload.userId)).toEqual([owner]);
+  await pg.query("UPDATE conversations SET status='blocked' WHERE id=$1", [first.data.conversationId]);
+  expect((await submit('Blocked', uuid(33))).status).toBe(409);
+  const copies = await pg.query(`SELECT r.id FROM food_restaurant_customer_messages r
+    JOIN messages m ON m.id=r.chat_message_id AND m.conversation_id=r.conversation_id
+    JOIN business_messages bm ON bm.legacy_message_id=m.id AND bm.content=m.content
+    JOIN business_conversations bc ON bc.id=bm.conversation_id AND bc.legacy_conversation_id=m.conversation_id
+    WHERE bc.customer_id=$1 AND bc.business_id=4`, [buyer]);
+  expect(copies.rows).toEqual([{ id: first.data.message.id }]);
+}

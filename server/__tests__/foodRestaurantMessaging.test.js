@@ -72,12 +72,15 @@ function queueRestaurantLookup() {
 }
 
 function queueFirstMessageFlow({ clientMessageId, conversationId, chatMessageId, recordId }) {
+  mockQuery.mockResolvedValueOnce({ rows: [] }); // serialize contacts
   // replay check -> none
   mockQuery.mockResolvedValueOnce({ rows: [] });
   // existing conversation lookup -> none (first message)
   mockQuery.mockResolvedValueOnce({ rows: [] });
   // INSERT INTO conversations
   mockQuery.mockResolvedValueOnce({ rows: [{ id: conversationId }] });
+  mockQuery.mockResolvedValueOnce({ rows: [] }); // no blocks
+  mockQuery.mockResolvedValueOnce({ rows: [] }); // recipient active
   // INSERT INTO messages
   mockQuery.mockResolvedValueOnce({ rows: [{ id: chatMessageId }] });
   // UPDATE conversations last_message_at
@@ -99,14 +102,17 @@ function queueFirstMessageFlow({ clientMessageId, conversationId, chatMessageId,
     }],
   });
   // business_members lookup
-  mockQuery.mockResolvedValueOnce({ rows: [{ member_id: MEMBER_ID }] });
+  mockQuery.mockResolvedValueOnce({ rows: [{ member_id: OWNER_ID }, { member_id: MEMBER_ID }] });
 }
 
 function queueSecondMessageFlow({ clientMessageId, conversationId, chatMessageId, recordId }) {
+  mockQuery.mockResolvedValueOnce({ rows: [] }); // serialize contacts
   // replay check -> none (fresh idempotency key)
   mockQuery.mockResolvedValueOnce({ rows: [] });
   // existing conversation lookup -> the same thread
   mockQuery.mockResolvedValueOnce({ rows: [{ id: conversationId }] });
+  mockQuery.mockResolvedValueOnce({ rows: [] }); // no blocks
+  mockQuery.mockResolvedValueOnce({ rows: [] }); // recipient active
   // INSERT INTO messages
   mockQuery.mockResolvedValueOnce({ rows: [{ id: chatMessageId }] });
   // UPDATE conversations last_message_at
@@ -128,7 +134,7 @@ function queueSecondMessageFlow({ clientMessageId, conversationId, chatMessageId
     }],
   });
   // business_members lookup
-  mockQuery.mockResolvedValueOnce({ rows: [{ member_id: MEMBER_ID }] });
+  mockQuery.mockResolvedValueOnce({ rows: [{ member_id: OWNER_ID }, { member_id: MEMBER_ID }] });
 }
 
 beforeEach(() => {
@@ -428,5 +434,30 @@ describe('restaurant side visibility and claim/release', () => {
       .map(([sql, params]) => ({ sql, params }))
       .find(({ sql }) => /UPDATE business_conversations[\s\S]*assigned_to_user_id = NULL/.test(sql));
     expect(releaseUpdate).toBeDefined();
+  });
+});
+
+describe('restaurant contact delivery boundaries', () => {
+  const key = '00000000-0000-4000-8000-000000000a04';
+  const send = () => request(buildFoodApp()).post('/api/food/restaurants/3/messages')
+    .send({ message: 'Pickup question', clientMessageId: key });
+  test('a blocked customer thread refuses a storefront message', async () => {
+    queueRestaurantLookup();
+    mockQuery.mockResolvedValueOnce({ rows: [] }); // lock
+    mockQuery.mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [{ id: 'thread', status: 'blocked' }] });
+    const res = await send();
+    expect(res.status).toBe(409);
+    expect(mockQuery.mock.calls.some(([sql]) => /INSERT INTO messages/.test(sql))).toBe(false);
+    expect(mirrorMessage).not.toHaveBeenCalled();
+  });
+  test('a changed retry cannot mirror another body to the business', async () => {
+    queueRestaurantLookup();
+    mockQuery.mockResolvedValueOnce({ rows: [] }); // lock
+    mockQuery.mockResolvedValueOnce({ rows: [{ id: 17, live_message_id: 'original', business_id: 7, restaurant_id: 3, customer_user_id: USER.id,
+      subject: 'Question for Ox Burger Lab', message: 'Original', chat_message_id: 'original', conversation_id: 'thread' }] });
+    const res = await send();
+    expect(res.status).toBe(409);
+    expect(mirrorMessage).not.toHaveBeenCalled();
+    expect(notificationService.sendNotification).not.toHaveBeenCalled();
   });
 });
