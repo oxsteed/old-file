@@ -146,7 +146,11 @@ test('locale bootstrap keeps cold mobile compact, warm navigation translated, an
         await page.goto(fixture.origin+`/?lang=${language}`,{timeout:90000});
         await heading(page,language).waitFor({timeout:90000});
         assert.equal(await page.locator('html').getAttribute('dir'),language==='ar'?'rtl':'ltr');
-        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,`${language} mobile viewport must not overflow`);
+        const cta=page.locator('.hp-cta-actions .hp-btn-primary');
+        await cta.scrollIntoViewIfNeeded();
+        const ctaBounds=await cta.boundingBox();
+        assert.ok(ctaBounds&&ctaBounds.x>=0&&ctaBounds.x+ctaBounds.width<=320&&ctaBounds.height>=44,`${language} CTA remains visible and tappable`);
         if(language==='en'){
           assert.ok([...requested].some(file=>fullOnly.has(file)));
           assert.equal([...requested].some(file=>compactOnly.has(file)),false);
