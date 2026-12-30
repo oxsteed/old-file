@@ -1,0 +1,184 @@
+{
+  "version": 1,
+  "reviewedDefault": "1f9519130daee2e8e95f4c65eff816b266aa1912",
+  "historicalDraft": "e240de284ac65879fc27bae827fc6dd28ecf7e96",
+  "sourceContract": "server/__tests__/userContactWriterCoverageContract.test.js",
+  "ordinaryCanonicalSites": 21,
+  "ordinarySuccessorHooksStaged": 20,
+  "isolatedPracticeCanonicalSites": 1,
+  "isolatedPracticeSuccessorHooksStaged": 1,
+  "leg3RuntimeVariantsIntegrated": 0,
+  "operationalCoverageProven": false,
+  "ownerEvidenceVerified": false,
+  "strictReaderActivated": false,
+  "encryptedOnlyWritesActivated": false,
+  "plaintextRetirementAuthorized": false,
+  "writers": [
+    {
+      "source": "server/controllers/adminSelfSettingsController.js",
+      "scope": "ordinary",
+      "canonicalHelperLexicalOccurrences": 1,
+      "successorHookLexicalOccurrences": 1,
+      "logicalSites": 1,
+      "successorStagedSites": 1,
+      "leg3Disposition": "unreconciled_preserve_current_writers"
+    },
+    {
+      "source": "server/controllers/agentOnboardingController.js",
+      "scope": "ordinary",
+      "canonicalHelperLexicalOccurrences": 1,
+      "successorHookLexicalOccurrences": 1,
+      "logicalSites": 1,
+      "successorStagedSites": 1,
+      "leg3Disposition": "unreconciled_preserve_current_writers"
+    },
+    {
+      "source": "server/controllers/authController.js",
+      "scope": "ordinary",
+      "canonicalHelperLexicalOccurrences": 3,
+      "successorHookLexicalOccurrences": 3,
+      "logicalSites": 3,
+      "successorStagedSites": 3,
+      "leg3Disposition": "unreconciled_preserve_current_writers"
+    },
+    {
+      "source": "server/controllers/helperRegistrationController.js",
+      "scope": "ordinary",
+      "canonicalHelperLexicalOccurrences": 2,
+      "successorHookLexicalOccurrences": 2,
+      "logicalSites": 2,
+      "successorStagedSites": 2,
+      "leg3Disposition": "unreconciled_preserve_current_writers"
+    },
+    {
+      "source": "server/controllers/mobileController.js",
+      "scope": "ordinary",
+      "canonicalHelperLexicalOccurrences": 1,
+      "successorHookLexicalOccurrences": 1,
+      "logicalSites": 1,
+      "successorStagedSites": 1,
+      "leg3Disposition": "unreconciled_preserve_current_writers"
+    },
+    {
+      "source": "server/controllers/superAdminController.js",
+      "scope": "ordinary",
+      "canonicalHelperLexicalOccurrences": 2,
+      "successorHookLexicalOccurrences": 2,
+      "logicalSites": 2,
+      "successorStagedSites": 2,
+      "leg3Disposition": "unreconciled_preserve_current_writers"
+    },
+    {
+      "source": "server/controllers/superAdminUserController.js",
+      "scope": "ordinary",
+      "canonicalHelperLexicalOccurrences": 2,
+      "successorHookLexicalOccurrences": 2,
+      "logicalSites": 2,
+      "successorStagedSites": 2,
+      "leg3Disposition": "unreconciled_preserve_current_writers"
+    },
+    {
+      "source": "server/models/userModel.js",
+      "scope": "ordinary",
+      "canonicalHelperLexicalOccurrences": 1,
+      "successorHookLexicalOccurrences": 1,
+      "logicalSites": 1,
+      "successorStagedSites": 1,
+      "leg3Disposition": "unreconciled_preserve_current_writers"
+    },
+    {
+      "source": "server/security/userContactRestoration.js",
+      "scope": "ordinary",
+      "canonicalHelperLexicalOccurrences": 1,
+      "successorHookLexicalOccurrences": 1,
+      "logicalSites": 1,
+      "successorStagedSites": 1,
+      "leg3Disposition": "unreconciled_preserve_current_writers"
+    },
+    {
+      "source": "server/services/adminAccountRequestService.js",
+      "scope": "ordinary",
+      "canonicalHelperLexicalOccurrences": 1,
+      "successorHookLexicalOccurrences": 1,
+      "logicalSites": 1,
+      "successorStagedSites": 1,
+      "leg3Disposition": "unreconciled_preserve_current_writers"
+    },
+    {
+      "source": "server/services/adminPhoneVerificationService.js",
+      "scope": "ordinary",
+      "canonicalHelperLexicalOccurrences": 2,
+      "successorHookLexicalOccurrences": 1,
+      "logicalSites": 1,
+      "successorStagedSites": 1,
+      "leg3Disposition": "unreconciled_preserve_current_writers"
+    },
+    {
+      "source": "server/services/creditStationsService.js",
+      "scope": "ordinary",
+      "canonicalHelperLexicalOccurrences": 1,
+      "successorHookLexicalOccurrences": 1,
+      "logicalSites": 1,
+      "successorStagedSites": 1,
+      "leg3Disposition": "unreconciled_preserve_current_writers"
+    },
+    {
+      "source": "server/services/encryptionRotationSweeper.js",
+      "scope": "ordinary",
+      "canonicalHelperLexicalOccurrences": 2,
+      "successorHookLexicalOccurrences": 0,
+      "logicalSites": 1,
+      "successorStagedSites": 0,
+      "leg3Disposition": "unreconciled_preserve_current_writers"
+    },
+    {
+      "source": "server/services/investorInvitationService.js",
+      "scope": "ordinary",
+      "canonicalHelperLexicalOccurrences": 1,
+      "successorHookLexicalOccurrences": 1,
+      "logicalSites": 1,
+      "successorStagedSites": 1,
+      "leg3Disposition": "unreconciled_preserve_current_writers"
+    },
+    {
+      "source": "server/services/lender/inviteService.js",
+      "scope": "ordinary",
+      "canonicalHelperLexicalOccurrences": 1,
+      "successorHookLexicalOccurrences": 1,
+      "logicalSites": 1,
+      "successorStagedSites": 1,
+      "leg3Disposition": "unreconciled_preserve_current_writers"
+    },
+    {
+      "source": "server/services/smsNotificationService.js",
+      "scope": "ordinary",
+      "canonicalHelperLexicalOccurrences": 2,
+      "successorHookLexicalOccurrences": 1,
+      "logicalSites": 1,
+      "successorStagedSites": 1,
+      "leg3Disposition": "unreconciled_preserve_current_writers"
+    },
+    {
+      "source": "server/services/practiceWorldService.js",
+      "scope": "isolated_practice",
+      "canonicalHelperLexicalOccurrences": 1,
+      "successorHookLexicalOccurrences": 1,
+      "logicalSites": 1,
+      "successorStagedSites": 1,
+      "leg3Disposition": "unreconciled_preserve_current_writers"
+    }
+  ],
+  "separateErasureReview": [
+    "server/jobs/scheduledDeletionJob.js",
+    "server/routes/privacy.js",
+    "server/services/privacyRetentionService.js"
+  ],
+  "separateProofAndRetirementReview": [
+    "server/services/userContactMissingPairRepair.js",
+    "server/services/userContactReadiness.js",
+    "server/scripts/userContactReadiness.js",
+    "server/security/userContactSuccessor.js",
+    "server/security/blindIndexRotationReadiness.js",
+    "server/migrations/20261227051400_users_contact_successor_indexes.sql"
+  ]
+}

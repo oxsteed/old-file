@@ -546,6 +546,7 @@ jobs:
           env -i PATH="$PATH" NODE_ENV=test node --test \
             server/scripts/bootstrap-keyring-continuity.test.cjs \
             server/scripts/user-contact-missing-pair-proof.test.cjs \
+            server/__tests__/fixtures/contactLeg3/planning.test.cjs \
             server/scripts/offline-snapshot-key-continuity.test.cjs \
             server/scripts/atomic-bootstrap-wrap-owner.test.cjs \
             server/scripts/atomic-bootstrap-wrap-private-bridge.test.cjs \
@@ -620,6 +621,7 @@ jobs:
           node --test server/scripts/wmsMigrationContract.test.cjs \
             server/scripts/wmsOutboundContract.test.cjs \
             server/scripts/wmsClientContract.test.cjs \
+            server/scripts/legacyHandoffSimulation.test.cjs \
             server/scripts/wmsStagedCustodyIsolation.test.cjs
           # Source-only Hub custody proof. Each harness is fail-closed and
           # creates its own socket-only disposable cluster (not a service DB).
