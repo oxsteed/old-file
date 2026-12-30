@@ -176,9 +176,25 @@ jobs:
         run: |
           set -euo pipefail
           if test -f scripts/verify-container-footprint.cjs; then
-            git worktree add --detach "$RUNNER_TEMP/ox-footprint-base" "$BASE_SHA"
+            # Isolate the build-recipe change even when the combined release
+            # legitimately changes app or locale source. Same exact candidate
+            # source, with only the unoptimized base's Docker recipe restored.
+            control="$RUNNER_TEMP/ox-footprint-base"
+            git worktree add --detach "$control" "$SOURCE_SHA"
+            git show "${BASE_SHA}:Dockerfile" > "$control/Dockerfile"
+            git show "${BASE_SHA}:.dockerignore" > "$control/.dockerignore"
+            test "$(git -C "$control" rev-parse HEAD)" = "$SOURCE_SHA"
+            test -z "$(git -C "$control" diff --name-only -- . ':!Dockerfile' ':!.dockerignore')"
+            CONTROL_DOCKERFILE_SHA="$(sha256sum "$control/Dockerfile" | cut -d' ' -f1)" \
+              CONTROL_IGNORE_SHA="$(sha256sum "$control/.dockerignore" | cut -d' ' -f1)" node -e '
+              require("fs").writeFileSync("footprint-control.json",JSON.stringify({
+                kind:"synthetic-unoptimized-build-recipe-control",sourceSha:process.env.SOURCE_SHA,
+                recipeBaseSha:process.env.BASE_SHA,dockerfileSha256:process.env.CONTROL_DOCKERFILE_SHA,
+                dockerignoreSha256:process.env.CONTROL_IGNORE_SHA,deployable:false
+              }));
+            '
             docker buildx build --platform linux/arm64 --load \
-              --tag oxsteed-rehearsal:baseline --build-arg "SOURCE_COMMIT=$BASE_SHA" "$RUNNER_TEMP/ox-footprint-base"
+              --tag oxsteed-rehearsal:baseline --build-arg "SOURCE_COMMIT=$SOURCE_SHA" "$control"
             node scripts/verify-container-footprint.cjs --baseline oxsteed-rehearsal:baseline --candidate oxsteed-rehearsal:candidate > footprint-proof.json
           fi
       - name: Record non-deployable rehearsal receipt
@@ -192,7 +208,10 @@ jobs:
             baseSha:process.env.BASE_SHA,runId:process.env.GITHUB_RUN_ID,runAttempt:process.env.GITHUB_RUN_ATTEMPT,
             os:'linux',architecture:'arm64',imageConfigId:id,registryPublished:false,productionAuthorized:false,
             shutdown:JSON.parse(fs.readFileSync('shutdown-proof.json')),schema:JSON.parse(fs.readFileSync('schema-proof.json')),nativeApp:JSON.parse(fs.readFileSync('native-app-proof.json'))};
-          if(fs.existsSync('footprint-proof.json')) receipt.footprint=JSON.parse(fs.readFileSync('footprint-proof.json'));
+          if(fs.existsSync('footprint-proof.json')) {
+            receipt.footprint=JSON.parse(fs.readFileSync('footprint-proof.json'));
+            receipt.footprintControl=JSON.parse(fs.readFileSync('footprint-control.json'));
+          }
           fs.writeFileSync('web-image-rehearsal.json',JSON.stringify(receipt,null,2)+'\n');
           JS
       - name: Sign non-deployable synthetic rehearsal metadata
