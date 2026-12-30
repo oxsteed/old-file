@@ -11,6 +11,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import api from '../../api/axios';
 import { durableQueue, withQueueReplayLock } from '../../api/durableLocalQueue';
 import { isNetworkFailure, flushDurableCashQueue } from './offlineCashReplay';
+import { cashCorrectionIdentity, matchesCashCorrection } from './lateCashCorrection';
 
 export { isNetworkFailure, replayCashOutboxEntries } from './offlineCashReplay';
 
@@ -51,6 +52,10 @@ export function usePosSync(restaurantId, enabled) {
   const [outboxCount, setOutboxCount] = useState(0);
   const [cashEntries, setCashEntries] = useState([]);
   const [cashReceipt, setCashReceipt] = useState(null);
+  const [cashCorrectionReview,setCashCorrectionReview]=useState(null);
+  const [cashCorrectionResult,setCashCorrectionResult]=useState(null);
+  const [cashCorrectionBusy,setCashCorrectionBusy]=useState(false);
+  const [cashCorrectionError,setCashCorrectionError]=useState(false);
   const cashOutboxCount = cashEntries.length;
   const flushingCash = useRef(false);
   const restaurantRef = useRef(restaurantId);
@@ -96,17 +101,12 @@ export function usePosSync(restaurantId, enabled) {
   }, [restaurantId, pollStatus]);
 
   const replayCashEntry = useCallback(async (entry) => {
-    let order = entry.orderId ? { id: entry.orderId, total_cents: entry.orderTotalCents } : null;
-    if (!order) {
-      const response = await api.post(`/restaurants/${restaurantId}/pos/orders`, entry.orderPayload);
-      order = response.data?.order;
-      if (!order?.id) throw new Error('Cash order replay did not return an order');
-    }
-    await api.post(`/restaurants/${restaurantId}/pos/orders/${order.id}/payments`, {
-      ...entry.paymentPayload,
-      amountCents: Number(entry.paymentPayload?.amountCents || order.total_cents || 0),
-    });
-    return order;
+    const identity=cashCorrectionIdentity(entry);
+    if(!identity) throw new Error('Unverified cash intent; receipt proof is required');
+    // No new order creation, repricing, shift movement or actor change.
+    await api.post(`/restaurants/${restaurantId}/pos/orders/${identity.orderId}/payments`, {
+      ...entry.paymentPayload, amountCents: identity.amountCents, offlineCashEvidence:identity,
+    }, { headers:{'X-OxSteed-Offline-Operator':identity.originalActorId} });
   }, [restaurantId]);
 
   const flushCashOutbox = useCallback(async () => {
@@ -134,7 +134,7 @@ export function usePosSync(restaurantId, enabled) {
         if (queue.list()[0]?.operationId !== entry.operationId) return;
         const {data} = await api.post(`/restaurants/${restaurantId}/pos/sync/cash-receipt`, {
           paymentKey: entry.paymentPayload?.idempotencyKey,
-          clientOrderId: entry.orderPayload?.client_order_id,
+          clientOrderId: entry.clientOrderId || entry.orderPayload?.client_order_id,
           orderId: entry.orderId,
           shiftId: entry.paymentPayload?.shiftId,
         });
@@ -151,6 +151,48 @@ export function usePosSync(restaurantId, enabled) {
     }
   }, [restaurantId,pollStatus]);
 
+  const reviewCashCorrection=useCallback(async entry=>{
+    const identity=cashCorrectionIdentity(entry);
+    if(!identity||flushingCash.current||!navigator.onLine)return;
+    setCashCorrectionBusy(true);setCashCorrectionError(false);setCashCorrectionReview(null);setCashCorrectionResult(null);
+    flushingCash.current=true;
+    try{
+      await withQueueReplayLock(CASH_OUTBOX_KEY(restaurantId),async()=>{
+        const queue=cashQueue(restaurantId);
+        if(queue.list()[0]?.operationId!==entry.operationId)throw new Error('Cash queue changed');
+        const {data}=await api.post(`/restaurants/${restaurantId}/pos/sync/cash-corrections/preview`,identity);
+        if(data?.corrected===true&&data.correction?.correctionId&&matchesCashCorrection(data.correction,identity)){
+          // Durable correction proof, never labelled a receipt.
+          queue.remove(entry);setCashCorrectionResult(data.correction);
+        }else if(data?.corrected===false&&matchesCashCorrection(data.review,identity)){
+          setCashCorrectionReview({operationId:entry.operationId,identity,review:data.review});
+        }else throw new Error('Unverified correction review');
+      },()=>{throw new Error('Cash queue busy');});
+    }catch{setCashCorrectionError(true);}
+    finally{setCashEntries(readCashOutbox(restaurantId));setCashCorrectionBusy(false);flushingCash.current=false;}
+  },[restaurantId]);
+
+  const confirmCashCorrection=useCallback(async()=>{
+    const pending=cashCorrectionReview;
+    if(!pending||flushingCash.current||!navigator.onLine)return;
+    setCashCorrectionBusy(true);setCashCorrectionError(false);flushingCash.current=true;
+    try{
+      await withQueueReplayLock(CASH_OUTBOX_KEY(restaurantId),async()=>{
+        const queue=cashQueue(restaurantId);const entry=queue.list()[0];
+        if(entry?.operationId!==pending.operationId||!matchesCashCorrection(pending.review,cashCorrectionIdentity(entry)))throw new Error('Cash queue changed');
+        const {review,identity}=pending;
+        const {data}=await api.post(`/restaurants/${restaurantId}/pos/sync/cash-corrections`,{
+          ...identity,countedCents:review.countedCents,expectedCents:review.expectedCents,
+          overageCents:review.overageCents,priorCorrectionsCents:review.priorCorrectionsCents,
+          reasonCode:'verified_closed_drawer_cash_overage',countReviewed:true,cashTenderVerified:true,
+        });
+        if(data?.corrected!==true||!data.correction?.correctionId||!matchesCashCorrection(data.correction,identity))throw new Error('Missing correction acknowledgement');
+        queue.remove(entry);setCashCorrectionResult(data.correction);setCashCorrectionReview(null);
+      },()=>{throw new Error('Cash queue busy');});
+    }catch{setCashCorrectionError(true);setCashCorrectionReview(null);}
+    finally{setCashEntries(readCashOutbox(restaurantId));setCashCorrectionBusy(false);flushingCash.current=false;pollStatus();}
+  },[restaurantId,cashCorrectionReview,pollStatus]);
+
   const queueOfflineCashCheckout = useCallback((payload) => {
     if (!payload || payload.method !== 'cash' || !payload.paymentPayload?.idempotencyKey || payload.orderPayload?.approval_pin || payload.orderPayload?.approvalPin) return false;
     const entry = {
@@ -159,9 +201,14 @@ export function usePosSync(restaurantId, enabled) {
       attempts: 0,
       orderId: payload.orderId || null,
       orderTotalCents: payload.orderTotalCents || null,
-      orderPayload: payload.orderPayload || null,
+      orderPayload: null,
+      clientOrderId:payload.clientOrderId,
+      originalActorId:payload.originalActorId,
+      currencyCode:payload.currencyCode,
+      confirmedTender:payload.confirmedTender===true,
       paymentPayload: payload.paymentPayload,
     };
+    if(!cashCorrectionIdentity(entry))return false;
     try {
       const queue = cashQueue(restaurantId);
       const existing = queue.list();
@@ -196,6 +243,10 @@ export function usePosSync(restaurantId, enabled) {
       });
     }
   }, [restaurantId, ackOperations]);
+
+  useEffect(() => {
+    setCashCorrectionReview(null);setCashCorrectionResult(null);setCashCorrectionError(false);
+  }, [restaurantId,enabled]);
 
   useEffect(() => {
     if (!enabled) return;
@@ -236,6 +287,8 @@ export function usePosSync(restaurantId, enabled) {
     retryCash: flushCashOutbox,
     verifyCashReceipt,
     cashReceipt,
+    reviewCashCorrection,confirmCashCorrection,cashCorrectionReview,cashCorrectionResult,cashCorrectionBusy,cashCorrectionError,
+    cancelCashCorrection:()=>setCashCorrectionReview(null),
     degraded,
     reportFailedOperation,
     queueOfflineCashCheckout,

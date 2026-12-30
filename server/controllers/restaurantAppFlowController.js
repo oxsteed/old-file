@@ -4101,7 +4101,7 @@ async function requireOpenPosShift(client, restaurantId, shiftId, userId, canMan
     : '';
   const { rows: [shift] } = await client.query(
     `SELECT * FROM restaurant_pos_shifts
-      WHERE id = $1 AND restaurant_id = $2 AND status = 'open'${locationFilter}`,
+      WHERE id = $1 AND restaurant_id = $2 AND status = 'open'${locationFilter} FOR UPDATE`,
     params
   );
   if (!shift) throw new AppError('Open POS shift not found', 409, 'open_pos_shift_required');
@@ -4166,7 +4166,7 @@ exports.openShift = async (req, res, next) => {
         normalizeString(req.body.staffLabel || req.body.staff_label, 160),
         normalizeString(req.body.drawerName || req.body.drawer_name, 120),
         parseCents(req.body.openingCashCents ?? req.body.opening_cash_cents, 'openingCashCents'),
-        safeJson(req.body.metadata),
+        { ...safeJson(req.body.metadata), currencyCode: normalizeCurrency(restaurant.currency_code) || null },
         shiftLocationId,
       ]
     );
@@ -4276,6 +4276,8 @@ exports.closeShift = async (req, res, next) => {
       const cashOverShortCents = closingCashCents - expectedCashCents;
       const closeSummary = {
         ...safeJson(req.body.metadata),
+        // Open-drawer currency is server-owned, not a closing-form override.
+        currencyCode: currentShift.metadata?.currencyCode || null,
         expectedCashCents,
         closingCashCents,
         cashOverShortCents,
@@ -4321,6 +4323,17 @@ exports.listShifts = async (req, res, next) => {
                    AND p.payment_type <> 'refund'
                    AND p.status IN ('recorded','captured')
               ), 0)::int AS payments_cents,
+              -- These are already-counted historical corrections; never fold
+              -- them into the original drawer payment/variance figures.
+              COALESCE((
+                SELECT SUM(c.amount_cents)
+                  FROM restaurant_pos_late_cash_corrections c
+                 WHERE c.restaurant_id = s.restaurant_id AND c.shift_id = s.id
+              ), 0)::int AS late_cash_correction_cents,
+              (
+                SELECT COUNT(*) FROM restaurant_pos_late_cash_corrections c
+                 WHERE c.restaurant_id = s.restaurant_id AND c.shift_id = s.id
+              )::int AS late_cash_correction_count,
               COALESCE((
                 SELECT SUM(p.amount_cents)
                   FROM restaurant_pos_payments p
@@ -4455,6 +4468,52 @@ exports.lookupOfflineCashReceipt = async (req, res, next) => {
     }
     return res.json({verified:true, orderId:receipt.order_id, paymentId:receipt.payment_id, amountCents:receipt.amount_cents});
   } catch (error) { next(error); }
+};
+
+// Manager-only closed-drawer review and audited settlement. The preview
+// never posts a payment; the confirm route rechecks all evidence under locks.
+async function lateCashContext(req) {
+  if (req.impersonatedBy || req.isImpersonated) throw new AppError('Impersonated payments are prohibited',403,'impersonation_forbidden');
+  const restaurantId=parsePositiveInt(req.params.restaurantId);
+  const restaurant=await requireRestaurantAccess(req.user.id,restaurantId);
+  await assertRestaurantPermission(restaurant,req.user.id,['pos.manage']);
+  const locationScope=await getLocationScope(restaurant,req.user.id);
+  return {restaurantId,restaurant,locationScope,managerId:String(req.user.id)};
+}
+exports.previewOfflineCashCorrection=async(req,res,next)=>{
+  try {
+    const ctx=await lateCashContext(req);
+    res.set('Cache-Control','no-store').json(await withTransaction(pool,client=>require('../services/restaurantLateCashCorrection').preview(client,ctx,req.body),'pos_late_cash_preview'));
+  }catch(error){next(error);}
+};
+exports.confirmOfflineCashCorrection=async(req,res,next)=>{
+  try {
+    const ctx=await lateCashContext(req);
+    const result=await withTransaction(pool,async client=>{
+      const result=await require('../services/restaurantLateCashCorrection').correct(client,ctx,req.body);
+      if(!result.replayed) await logBusinessAction(req,{
+        business_id:ctx.restaurant.business_id,actor_role:ctx.restaurant.effective_role,
+        action:'restaurant.pos.late_cash_corrected',target_type:'pos_late_cash_correction',
+        target_id:result.correction.correctionId,
+        metadata:{locationId:result.correction.locationId,shiftId:result.correction.shiftId,
+          orderId:result.correction.orderId,paymentId:result.correction.paymentId,
+          amountCents:result.correction.amountCents,currencyCode:result.correction.currencyCode,
+          reasonCode:result.correction.reasonCode,alreadyCounted:true},
+        client,throwOnError:true,
+      });
+      return result;
+    },'pos_late_cash_correct');
+    res.set('Cache-Control','no-store').status(result.replayed?200:201).json(result);
+  }catch(error){next(error);}
+};
+exports.listOfflineCashCorrections=async(req,res,next)=>{
+  try{
+    const ctx=await lateCashContext(req);
+    const limit=Math.min(parsePositiveInt(req.query.limit,50),100);
+    const offset=parsePositiveInt(req.query.offset,0);
+    const rows=await require('../services/restaurantLateCashCorrection').list(pool,ctx,limit,offset);
+    res.set('Cache-Control','no-store').json({corrections:rows,limit,offset});
+  }catch(error){next(error);}
 };
 
 exports.listHeldTickets = async (req, res, next) => {
@@ -4964,6 +5023,7 @@ exports.createPosOrder = async (req, res, next) => {
         ...stripReservedFoodOrderMetadata(safeJson(req.body.metadata)),
         pos: true,
         shiftId,
+        posCreatedByUserId: String(req.user.id),
         clientOrderId,
         paymentMode: paymentContract.legacy,
         payment_mode: paymentContract.legacy,
@@ -6291,6 +6351,13 @@ exports.recordPosPayment = async (req, res, next) => {
             ? 'oxsteed_credit'
           : 'pay_at_restaurant'
     );
+    const offlineCash = require('../services/restaurantLateCashCorrection');
+    const offlineSale = req.body.offlineCashEvidence == null ? null : offlineCash.parseSale(req.body.offlineCashEvidence);
+    if (offlineSale && (paymentType !== 'cash' || String(orderId) !== offlineSale.orderId ||
+      String(shiftId) !== offlineSale.shiftId || idempotencyKey !== offlineSale.paymentKey ||
+      amountCents !== offlineSale.amountCents)) {
+      throw new AppError('Offline cash evidence does not match the payment',409,'late_cash_unverified');
+    }
     const result = await withTransaction(pool, async (client) => {
       const { rows: [order] } = await client.query(
         `SELECT * FROM food_orders WHERE id = $1 AND restaurant_id = $2
@@ -6299,6 +6366,7 @@ exports.recordPosPayment = async (req, res, next) => {
         [orderId, restaurantId, ...(locationScope.mode === 'assigned' ? [locationScope.location_ids] : [])]
       );
       if (!order) throw new AppError('Order not found', 404, 'order_not_found');
+      if (offlineSale) offlineCash.validateOpenReplayOrder(order,offlineSale,req.user.id);
       // A blank refund replays the amount its first attempt recorded.
       let blankReplayCents = null;
       if (paymentType === 'refund' && idempotencyKey) {
@@ -6439,7 +6507,12 @@ exports.recordPosPayment = async (req, res, next) => {
       // any open shift. Staff tender only inside their own open shift:
       // canManage=false makes requireOpenPosShift enforce ownership.
       if (shiftId) {
-        await requireOpenPosShift(client, restaurantId, shiftId, req.user.id, isManager, locationScope);
+        const openShift = await requireOpenPosShift(client, restaurantId, shiftId, req.user.id, isManager, locationScope);
+        if (offlineSale) offlineCash.validateOpenReplayShift(openShift,order,offlineSale);
+      }
+      if (offlineSale && (Number(availableCents)!==offlineSale.amountCents ||
+        Number(payable.cashDueCents)!==offlineSale.amountCents)) {
+        throw new AppError('Offline cash order amount changed',409,'late_cash_unverified');
       }
       if (amountCents > availableCents) {
         throw new AppError(

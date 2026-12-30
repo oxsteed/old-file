@@ -9,17 +9,17 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1801,
-   "columns": 21635,
+   "tables": 1802,
+   "columns": 21651,
    "jsonbColumns": 554,
    "byClass": {
-    "O1": 15576,
+    "O1": 15592,
     "S1": 343,
     "S3": 4515,
     "S2": 1201
    },
    "byProtection": {
-    "plaintext-justified": 15576,
+    "plaintext-justified": 15592,
     "encrypted": 155,
     "plaintext-debt": 5613,
     "hashed": 283,
@@ -98345,6 +98345,88 @@
     "S3",
     "plaintext-debt",
     "phase2-personal: unproven text column; encrypt or record a proven O1 justification in overrides"
+   ],
+   "restaurant_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "shift_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.restaurant_pos_late_cash_corrections": {
+   "amount_cents": [
+    "O1",
+    "plaintext-justified",
+    "Exact already-counted operational cash correction amount required for ledger aggregation and scope checks."
+   ],
+   "counted_cents": [
+    "O1",
+    "plaintext-justified",
+    "Original closed drawer aggregate counted cash amount, required to independently verify correction evidence."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "currency_code": [
+    "O1",
+    "plaintext-justified",
+    "Currency/locale/country code needed for formatting and jurisdiction rules."
+   ],
+   "expected_cents": [
+    "O1",
+    "plaintext-justified",
+    "Original closed drawer aggregate expected cash amount required to verify correction evidence."
+   ],
+   "food_order_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "location_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "manager_user_id": [
+    "O1",
+    "plaintext-justified",
+    "Historical authorizing manager UUID required by append-only financial audit."
+   ],
+   "original_staff_user_id": [
+    "O1",
+    "plaintext-justified",
+    "Historical accountable drawer actor UUID required to reconcile audited cash; no names or contact data."
+   ],
+   "overage_cents": [
+    "O1",
+    "plaintext-justified",
+    "Original closed drawer cash variance aggregate consumed by new correction records, not personal content."
+   ],
+   "pos_payment_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "prior_corrections_cents": [
+    "O1",
+    "plaintext-justified",
+    "Aggregate of earlier corrections under the original drawer lock, needed to prevent double use of counted cash."
+   ],
+   "reason_code": [
+    "O1",
+    "plaintext-justified",
+    "Closed manager attestation reason enum, not personal narrative."
    ],
    "restaurant_id": [
     "O1",

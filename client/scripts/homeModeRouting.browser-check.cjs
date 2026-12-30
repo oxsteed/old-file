@@ -255,7 +255,7 @@ test('offline first English switch keeps Haitian Creole preference through the h
 test('rare route preload registries stay off the guest shell and denied private deep links', {timeout:120000}, async () => {
   const fs = require('node:fs'), path = require('node:path');
   const manifest = JSON.parse(fs.readFileSync(path.join(__dirname,'../dist/.vite/manifest.json'),'utf8'));
-  const names = ['Media','Career','Discovery'];
+  const names = ['Media','Career','Discovery','Logistics'];
   const keys = Object.fromEntries(names.map(name => [name, 'src/utils/deferred'+name+'Routes.js']));
   const groupAssets = Object.fromEntries(names.map(name => [name,'/'+manifest[keys[name]].file]));
   const staticClosure = new Set();
@@ -273,6 +273,7 @@ test('rare route preload registries stay off the guest shell and denied private 
       ['/', catalogs.en.hero.title, null, '/'],
       ['/franchise/my-locations', null, null, '/login'],
       ['/media/messages', null, null, '/login'],
+      ['/logistics/orders', null, null, '/login'],
       ['/blog',catalogs.en.blog.title,'Discovery','/blog'],
       ['/careers/salaries',catalogs.en.careers.mk.salaries.insightTitle,'Career','/careers/salaries'],
       ['/media',catalogs.en.media.landing.discoverTitle,'Media','/media'],
