@@ -153,4 +153,3 @@ jobs:
           path: web-image-receipt.json
           retention-days: 30
           if-no-files-found: error
-
