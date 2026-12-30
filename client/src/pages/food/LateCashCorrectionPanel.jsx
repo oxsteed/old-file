@@ -40,7 +40,7 @@ export default function LateCashCorrectionPanel({restaurantId,entry,online,onRev
     <dt>{t(key+'overage')}</dt><dd>{money(r.overageCents,r.currencyCode)}</dd>
     <dt>{t(key+'priorCorrections')}</dt><dd>{money(r.priorCorrectionsCents,r.currencyCode)}</dd>
   </dl>;
-  return <section className="fd-pos-sync-banner" aria-label={t(key+'title')}>
+  return <section className="fd-pos-sync-banner" aria-label={t(key+'title')} data-track-private>
     <h3>{t(key+'title')}</h3>
     <p>{t(key+'explanation')}</p>
     {entry&&<>{!available&&<p role="alert">{t(key+'legacyHeld')}</p>}
